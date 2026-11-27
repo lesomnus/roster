@@ -22,7 +22,6 @@ const (
 	SiteMembershipService_Add_FullMethodName   = "/roster.SiteMembershipService/Add"
 	SiteMembershipService_Get_FullMethodName   = "/roster.SiteMembershipService/Get"
 	SiteMembershipService_Patch_FullMethodName = "/roster.SiteMembershipService/Patch"
-	SiteMembershipService_Apply_FullMethodName = "/roster.SiteMembershipService/Apply"
 	SiteMembershipService_Erase_FullMethodName = "/roster.SiteMembershipService/Erase"
 	SiteMembershipService_List_FullMethodName  = "/roster.SiteMembershipService/List"
 	SiteMembershipService_Watch_FullMethodName = "/roster.SiteMembershipService/Watch"
@@ -38,23 +37,29 @@ type SiteMembershipServiceClient interface {
 	Get(ctx context.Context, in *SiteMembershipGetRequest, opts ...grpc.CallOption) (*SiteMembership, error)
 	// Patch updates an existing SiteMembership
 	Patch(ctx context.Context, in *SiteMembershipPatchRequest, opts ...grpc.CallOption) (*SiteMembership, error)
-	// Apply applies a patch document to an existing SiteMembership
-	Apply(ctx context.Context, in *SiteMembershipApplyRequest, opts ...grpc.CallOption) (*SiteMembership, error)
 	// Erase deletes a SiteMembership
 	Erase(ctx context.Context, in *SiteMembershipRef, opts ...grpc.CallOption) (*SiteMembershipEraseResponse, error)
 	// List reads SiteMemberships a page at a time.
 	List(ctx context.Context, in *SiteMembershipListRequest, opts ...grpc.CallOption) (*SiteMembershipListResponse, error)
 	// Watch the SiteMemberships this caller may see, as they are now and as they change.
 	//
-	// What arrives is **state and never a delta**, so a client converges rather
-	// than replays: it keeps what it was last told about a row and replaces it.
-	// An event it did not receive is one it does not need, since the next one
-	// about that row carries the whole of it.
+	// What arrives is **state and never a delta**: an item is the whole of a row
+	// as this caller's Get reads it when the item is sent, and a client replaces
+	// what it held of that row. An item is sent when a write touches a row the
+	// stream is about, so a row erased, or taken out of this caller's sight by a
+	// write, arrives with no value. A row that leaves this caller's sight with no
+	// write to it -- what they may see changed, not the row -- is not said, and a
+	// client goes on holding it for as long as the stream is open.
+	//
+	// A stream that cannot keep up is ended, and is not let skip: an open stream
+	// has missed nothing. One that ended has, and asking again is how it is put
+	// right, since the first message of the new one is everything that matches
+	// then; a row that stopped matching in between is in no message of either.
 	//
 	// The first message is everything that matches right now, so a client does
 	// not have to List first and race the subscription. A row may arrive twice --
 	// once in that first message and once as a change that happened while it was
-	// being read -- and that is harmless for the same reason.
+	// being read -- and that is harmless, since each is the whole row.
 	Watch(ctx context.Context, in *SiteMembershipWatchRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[SiteMembershipWatchResponse], error)
 }
 
@@ -90,16 +95,6 @@ func (c *siteMembershipServiceClient) Patch(ctx context.Context, in *SiteMembers
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SiteMembership)
 	err := c.cc.Invoke(ctx, SiteMembershipService_Patch_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *siteMembershipServiceClient) Apply(ctx context.Context, in *SiteMembershipApplyRequest, opts ...grpc.CallOption) (*SiteMembership, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(SiteMembership)
-	err := c.cc.Invoke(ctx, SiteMembershipService_Apply_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -155,23 +150,29 @@ type SiteMembershipServiceServer interface {
 	Get(context.Context, *SiteMembershipGetRequest) (*SiteMembership, error)
 	// Patch updates an existing SiteMembership
 	Patch(context.Context, *SiteMembershipPatchRequest) (*SiteMembership, error)
-	// Apply applies a patch document to an existing SiteMembership
-	Apply(context.Context, *SiteMembershipApplyRequest) (*SiteMembership, error)
 	// Erase deletes a SiteMembership
 	Erase(context.Context, *SiteMembershipRef) (*SiteMembershipEraseResponse, error)
 	// List reads SiteMemberships a page at a time.
 	List(context.Context, *SiteMembershipListRequest) (*SiteMembershipListResponse, error)
 	// Watch the SiteMemberships this caller may see, as they are now and as they change.
 	//
-	// What arrives is **state and never a delta**, so a client converges rather
-	// than replays: it keeps what it was last told about a row and replaces it.
-	// An event it did not receive is one it does not need, since the next one
-	// about that row carries the whole of it.
+	// What arrives is **state and never a delta**: an item is the whole of a row
+	// as this caller's Get reads it when the item is sent, and a client replaces
+	// what it held of that row. An item is sent when a write touches a row the
+	// stream is about, so a row erased, or taken out of this caller's sight by a
+	// write, arrives with no value. A row that leaves this caller's sight with no
+	// write to it -- what they may see changed, not the row -- is not said, and a
+	// client goes on holding it for as long as the stream is open.
+	//
+	// A stream that cannot keep up is ended, and is not let skip: an open stream
+	// has missed nothing. One that ended has, and asking again is how it is put
+	// right, since the first message of the new one is everything that matches
+	// then; a row that stopped matching in between is in no message of either.
 	//
 	// The first message is everything that matches right now, so a client does
 	// not have to List first and race the subscription. A row may arrive twice --
 	// once in that first message and once as a change that happened while it was
-	// being read -- and that is harmless for the same reason.
+	// being read -- and that is harmless, since each is the whole row.
 	Watch(*SiteMembershipWatchRequest, grpc.ServerStreamingServer[SiteMembershipWatchResponse]) error
 	mustEmbedUnimplementedSiteMembershipServiceServer()
 }
@@ -191,9 +192,6 @@ func (UnimplementedSiteMembershipServiceServer) Get(context.Context, *SiteMember
 }
 func (UnimplementedSiteMembershipServiceServer) Patch(context.Context, *SiteMembershipPatchRequest) (*SiteMembership, error) {
 	return nil, status.Error(codes.Unimplemented, "method Patch not implemented")
-}
-func (UnimplementedSiteMembershipServiceServer) Apply(context.Context, *SiteMembershipApplyRequest) (*SiteMembership, error) {
-	return nil, status.Error(codes.Unimplemented, "method Apply not implemented")
 }
 func (UnimplementedSiteMembershipServiceServer) Erase(context.Context, *SiteMembershipRef) (*SiteMembershipEraseResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Erase not implemented")
@@ -279,24 +277,6 @@ func _SiteMembershipService_Patch_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SiteMembershipService_Apply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(SiteMembershipApplyRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(SiteMembershipServiceServer).Apply(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: SiteMembershipService_Apply_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SiteMembershipServiceServer).Apply(ctx, req.(*SiteMembershipApplyRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _SiteMembershipService_Erase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(SiteMembershipRef)
 	if err := dec(in); err != nil {
@@ -364,10 +344,6 @@ var SiteMembershipService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _SiteMembershipService_Patch_Handler,
 		},
 		{
-			MethodName: "Apply",
-			Handler:    _SiteMembershipService_Apply_Handler,
-		},
-		{
 			MethodName: "Erase",
 			Handler:    _SiteMembershipService_Erase_Handler,
 		},
@@ -390,7 +366,6 @@ const (
 	TeamMembershipService_Add_FullMethodName   = "/roster.TeamMembershipService/Add"
 	TeamMembershipService_Get_FullMethodName   = "/roster.TeamMembershipService/Get"
 	TeamMembershipService_Patch_FullMethodName = "/roster.TeamMembershipService/Patch"
-	TeamMembershipService_Apply_FullMethodName = "/roster.TeamMembershipService/Apply"
 	TeamMembershipService_Erase_FullMethodName = "/roster.TeamMembershipService/Erase"
 	TeamMembershipService_List_FullMethodName  = "/roster.TeamMembershipService/List"
 	TeamMembershipService_Watch_FullMethodName = "/roster.TeamMembershipService/Watch"
@@ -406,23 +381,29 @@ type TeamMembershipServiceClient interface {
 	Get(ctx context.Context, in *TeamMembershipGetRequest, opts ...grpc.CallOption) (*TeamMembership, error)
 	// Patch updates an existing TeamMembership
 	Patch(ctx context.Context, in *TeamMembershipPatchRequest, opts ...grpc.CallOption) (*TeamMembership, error)
-	// Apply applies a patch document to an existing TeamMembership
-	Apply(ctx context.Context, in *TeamMembershipApplyRequest, opts ...grpc.CallOption) (*TeamMembership, error)
 	// Erase deletes a TeamMembership
 	Erase(ctx context.Context, in *TeamMembershipRef, opts ...grpc.CallOption) (*TeamMembershipEraseResponse, error)
 	// List reads TeamMemberships a page at a time.
 	List(ctx context.Context, in *TeamMembershipListRequest, opts ...grpc.CallOption) (*TeamMembershipListResponse, error)
 	// Watch the TeamMemberships this caller may see, as they are now and as they change.
 	//
-	// What arrives is **state and never a delta**, so a client converges rather
-	// than replays: it keeps what it was last told about a row and replaces it.
-	// An event it did not receive is one it does not need, since the next one
-	// about that row carries the whole of it.
+	// What arrives is **state and never a delta**: an item is the whole of a row
+	// as this caller's Get reads it when the item is sent, and a client replaces
+	// what it held of that row. An item is sent when a write touches a row the
+	// stream is about, so a row erased, or taken out of this caller's sight by a
+	// write, arrives with no value. A row that leaves this caller's sight with no
+	// write to it -- what they may see changed, not the row -- is not said, and a
+	// client goes on holding it for as long as the stream is open.
+	//
+	// A stream that cannot keep up is ended, and is not let skip: an open stream
+	// has missed nothing. One that ended has, and asking again is how it is put
+	// right, since the first message of the new one is everything that matches
+	// then; a row that stopped matching in between is in no message of either.
 	//
 	// The first message is everything that matches right now, so a client does
 	// not have to List first and race the subscription. A row may arrive twice --
 	// once in that first message and once as a change that happened while it was
-	// being read -- and that is harmless for the same reason.
+	// being read -- and that is harmless, since each is the whole row.
 	Watch(ctx context.Context, in *TeamMembershipWatchRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[TeamMembershipWatchResponse], error)
 }
 
@@ -458,16 +439,6 @@ func (c *teamMembershipServiceClient) Patch(ctx context.Context, in *TeamMembers
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(TeamMembership)
 	err := c.cc.Invoke(ctx, TeamMembershipService_Patch_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *teamMembershipServiceClient) Apply(ctx context.Context, in *TeamMembershipApplyRequest, opts ...grpc.CallOption) (*TeamMembership, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(TeamMembership)
-	err := c.cc.Invoke(ctx, TeamMembershipService_Apply_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -523,23 +494,29 @@ type TeamMembershipServiceServer interface {
 	Get(context.Context, *TeamMembershipGetRequest) (*TeamMembership, error)
 	// Patch updates an existing TeamMembership
 	Patch(context.Context, *TeamMembershipPatchRequest) (*TeamMembership, error)
-	// Apply applies a patch document to an existing TeamMembership
-	Apply(context.Context, *TeamMembershipApplyRequest) (*TeamMembership, error)
 	// Erase deletes a TeamMembership
 	Erase(context.Context, *TeamMembershipRef) (*TeamMembershipEraseResponse, error)
 	// List reads TeamMemberships a page at a time.
 	List(context.Context, *TeamMembershipListRequest) (*TeamMembershipListResponse, error)
 	// Watch the TeamMemberships this caller may see, as they are now and as they change.
 	//
-	// What arrives is **state and never a delta**, so a client converges rather
-	// than replays: it keeps what it was last told about a row and replaces it.
-	// An event it did not receive is one it does not need, since the next one
-	// about that row carries the whole of it.
+	// What arrives is **state and never a delta**: an item is the whole of a row
+	// as this caller's Get reads it when the item is sent, and a client replaces
+	// what it held of that row. An item is sent when a write touches a row the
+	// stream is about, so a row erased, or taken out of this caller's sight by a
+	// write, arrives with no value. A row that leaves this caller's sight with no
+	// write to it -- what they may see changed, not the row -- is not said, and a
+	// client goes on holding it for as long as the stream is open.
+	//
+	// A stream that cannot keep up is ended, and is not let skip: an open stream
+	// has missed nothing. One that ended has, and asking again is how it is put
+	// right, since the first message of the new one is everything that matches
+	// then; a row that stopped matching in between is in no message of either.
 	//
 	// The first message is everything that matches right now, so a client does
 	// not have to List first and race the subscription. A row may arrive twice --
 	// once in that first message and once as a change that happened while it was
-	// being read -- and that is harmless for the same reason.
+	// being read -- and that is harmless, since each is the whole row.
 	Watch(*TeamMembershipWatchRequest, grpc.ServerStreamingServer[TeamMembershipWatchResponse]) error
 	mustEmbedUnimplementedTeamMembershipServiceServer()
 }
@@ -559,9 +536,6 @@ func (UnimplementedTeamMembershipServiceServer) Get(context.Context, *TeamMember
 }
 func (UnimplementedTeamMembershipServiceServer) Patch(context.Context, *TeamMembershipPatchRequest) (*TeamMembership, error) {
 	return nil, status.Error(codes.Unimplemented, "method Patch not implemented")
-}
-func (UnimplementedTeamMembershipServiceServer) Apply(context.Context, *TeamMembershipApplyRequest) (*TeamMembership, error) {
-	return nil, status.Error(codes.Unimplemented, "method Apply not implemented")
 }
 func (UnimplementedTeamMembershipServiceServer) Erase(context.Context, *TeamMembershipRef) (*TeamMembershipEraseResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Erase not implemented")
@@ -647,24 +621,6 @@ func _TeamMembershipService_Patch_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
-func _TeamMembershipService_Apply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(TeamMembershipApplyRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(TeamMembershipServiceServer).Apply(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: TeamMembershipService_Apply_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(TeamMembershipServiceServer).Apply(ctx, req.(*TeamMembershipApplyRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _TeamMembershipService_Erase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(TeamMembershipRef)
 	if err := dec(in); err != nil {
@@ -732,10 +688,6 @@ var TeamMembershipService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _TeamMembershipService_Patch_Handler,
 		},
 		{
-			MethodName: "Apply",
-			Handler:    _TeamMembershipService_Apply_Handler,
-		},
-		{
 			MethodName: "Erase",
 			Handler:    _TeamMembershipService_Erase_Handler,
 		},
@@ -758,7 +710,6 @@ const (
 	GroupMembershipService_Add_FullMethodName   = "/roster.GroupMembershipService/Add"
 	GroupMembershipService_Get_FullMethodName   = "/roster.GroupMembershipService/Get"
 	GroupMembershipService_Patch_FullMethodName = "/roster.GroupMembershipService/Patch"
-	GroupMembershipService_Apply_FullMethodName = "/roster.GroupMembershipService/Apply"
 	GroupMembershipService_Erase_FullMethodName = "/roster.GroupMembershipService/Erase"
 	GroupMembershipService_List_FullMethodName  = "/roster.GroupMembershipService/List"
 )
@@ -773,8 +724,6 @@ type GroupMembershipServiceClient interface {
 	Get(ctx context.Context, in *GroupMembershipGetRequest, opts ...grpc.CallOption) (*GroupMembership, error)
 	// Patch updates an existing GroupMembership
 	Patch(ctx context.Context, in *GroupMembershipPatchRequest, opts ...grpc.CallOption) (*GroupMembership, error)
-	// Apply applies a patch document to an existing GroupMembership
-	Apply(ctx context.Context, in *GroupMembershipApplyRequest, opts ...grpc.CallOption) (*GroupMembership, error)
 	// Erase deletes a GroupMembership
 	Erase(ctx context.Context, in *GroupMembershipRef, opts ...grpc.CallOption) (*GroupMembershipEraseResponse, error)
 	// List reads GroupMemberships a page at a time.
@@ -819,16 +768,6 @@ func (c *groupMembershipServiceClient) Patch(ctx context.Context, in *GroupMembe
 	return out, nil
 }
 
-func (c *groupMembershipServiceClient) Apply(ctx context.Context, in *GroupMembershipApplyRequest, opts ...grpc.CallOption) (*GroupMembership, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GroupMembership)
-	err := c.cc.Invoke(ctx, GroupMembershipService_Apply_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (c *groupMembershipServiceClient) Erase(ctx context.Context, in *GroupMembershipRef, opts ...grpc.CallOption) (*GroupMembershipEraseResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GroupMembershipEraseResponse)
@@ -859,8 +798,6 @@ type GroupMembershipServiceServer interface {
 	Get(context.Context, *GroupMembershipGetRequest) (*GroupMembership, error)
 	// Patch updates an existing GroupMembership
 	Patch(context.Context, *GroupMembershipPatchRequest) (*GroupMembership, error)
-	// Apply applies a patch document to an existing GroupMembership
-	Apply(context.Context, *GroupMembershipApplyRequest) (*GroupMembership, error)
 	// Erase deletes a GroupMembership
 	Erase(context.Context, *GroupMembershipRef) (*GroupMembershipEraseResponse, error)
 	// List reads GroupMemberships a page at a time.
@@ -883,9 +820,6 @@ func (UnimplementedGroupMembershipServiceServer) Get(context.Context, *GroupMemb
 }
 func (UnimplementedGroupMembershipServiceServer) Patch(context.Context, *GroupMembershipPatchRequest) (*GroupMembership, error) {
 	return nil, status.Error(codes.Unimplemented, "method Patch not implemented")
-}
-func (UnimplementedGroupMembershipServiceServer) Apply(context.Context, *GroupMembershipApplyRequest) (*GroupMembership, error) {
-	return nil, status.Error(codes.Unimplemented, "method Apply not implemented")
 }
 func (UnimplementedGroupMembershipServiceServer) Erase(context.Context, *GroupMembershipRef) (*GroupMembershipEraseResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Erase not implemented")
@@ -969,24 +903,6 @@ func _GroupMembershipService_Patch_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
-func _GroupMembershipService_Apply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GroupMembershipApplyRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(GroupMembershipServiceServer).Apply(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: GroupMembershipService_Apply_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(GroupMembershipServiceServer).Apply(ctx, req.(*GroupMembershipApplyRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _GroupMembershipService_Erase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GroupMembershipRef)
 	if err := dec(in); err != nil {
@@ -1041,10 +957,6 @@ var GroupMembershipService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Patch",
 			Handler:    _GroupMembershipService_Patch_Handler,
-		},
-		{
-			MethodName: "Apply",
-			Handler:    _GroupMembershipService_Apply_Handler,
 		},
 		{
 			MethodName: "Erase",

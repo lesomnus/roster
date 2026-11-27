@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"github.com/lesomnus/roster/cmd"
@@ -40,8 +41,9 @@ func NewCmdLdap(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 	}
 }
 
-// LdapKeyPrefix is the environment form of `--key`: `ROSTER_LDAP_KEY_<ALIAS>`.
-const LdapKeyPrefix = "ROSTER_LDAP_KEY_"
+// LdapKeyPrefix is the environment form of `--tenant-key`:
+// `ROSTER_LDAP_TENANT_KEY_<ALIAS>`.
+const LdapKeyPrefix = "ROSTER_LDAP_TENANT_KEY_"
 
 func newCmdLdapServe(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 	return &xli.Command{
@@ -56,8 +58,8 @@ func newCmdLdapServe(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 			cfg.Bind(l, &c.Ldap.AddrTls, &flg.String{Name: "listen-tls", Brief: "where to speak LDAPS; needs --tls"}),
 			cfg.Bind(l, &c.Ldap.Roster, &flg.String{Name: "roster", Brief: "roster's data plane, gRPC: host:port"}),
 			cfg.Bind(l, &c.Ldap.Insecure, &flg.Switch{Name: "insecure", Brief: "dial roster without TLS"}),
-			&flg.Strings{Name: "key", Brief: "a tenant key, as alias=rt_…; repeat per tenant fronted. Or " + LdapKeyPrefix + "<ALIAS> in the environment"},
-			cfg.Bind(l, &c.Ldap.Key, &flg.String{Name: "deployment-key", Brief: "one deployment key for every tenant that nominated it, as rk_…, env:NAME or file:PATH; instead of --key"}),
+			&flg.Strings{Name: "tenant-key", Brief: "a tenant key, as alias=rt_…; repeat per tenant fronted. Or " + LdapKeyPrefix + "<ALIAS> in the environment"},
+			cfg.BindText(l, &c.Ldap.DeploymentKey, &flg.String{Name: "deployment-key", Brief: "one deployment key for every tenant that nominated it: rk_…, or one reference as the whole value, '${file:/run/key}' or '${env:NAME}' in single quotes; instead of --tenant-key"}),
 			&flg.Strings{Name: "base", Brief: "a tenant's suffix, as alias=dc=…; o=<alias> if not given"},
 			cfg.Bind(l, &c.Ldap.Bind, &flg.String{Name: "bind", Brief: "what a bind's password may be: key (an app password the person minted; the default), password (their own), either"}),
 			cfg.BindFunc(l, &c.Ldap.Tls, &flg.String{Name: "tls", Brief: "this server's certificate and key, as cert.pem,key.pem; offers StartTLS and enables --listen-tls"}, certPair),
@@ -83,27 +85,28 @@ func newCmdLdapServe(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 				for _, v := range vs {
 					alias, suffix, ok := strings.Cut(v, "=")
 					if !ok || alias == "" || suffix == "" {
-						return fmt.Errorf("--base %q: alias=dc=…", v)
+						return invocation(fmt.Errorf("--base %q: alias=dc=…", v))
 					}
 					lc.Bases[alias] = suffix
 				}
 			}
 
-			if lc.Key != "" {
-				key, err := tokenOrRef(lc.Key)
-				if err != nil {
-					return fmt.Errorf("--deployment-key (ldap.key): %w", err)
+			// `--tenant-key` is merged with the block and the environment by
+			// [keysOf], so it is read here and not bound either.
+			given, _ := flg.Find[[]string](cl, "tenant-key")
+			if err := oneWay("ldap", lc.DeploymentKey, lc.TenantKeys, LdapKeyPrefix, given); err != nil {
+				return err
+			}
+
+			var f appKeys
+			if !lc.DeploymentKey.IsZero() {
+				if f.key, err = lc.DeploymentKey.Value(); err != nil {
+					return fmt.Errorf("--deployment-key (ldap.deployment_key): %w", err)
 				}
-				lc.Key = key
 			} else {
-				// `--key` is merged with the block and the environment by
-				// [keysOf], so it is read here and not bound either.
-				given, _ := flg.Find[[]string](cl, "key")
-				keys, err := keysOf(lc.Keys, LdapKeyPrefix, given)
-				if err != nil {
+				if f.keys, err = keysOf(lc.TenantKeys, LdapKeyPrefix, given); err != nil {
 					return err
 				}
-				lc.Keys = keys
 			}
 
 			if lc.Roster == "" {
@@ -115,7 +118,7 @@ func newCmdLdapServe(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 				lc.Addr = ":389"
 			}
 
-			return serveLdap(ctx, lc)
+			return serveLdap(ctx, lc, f)
 		}),
 	}
 }
@@ -123,6 +126,9 @@ func newCmdLdapServe(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 // certPair is `--tls cert.pem,key.pem`, as the `ldap.tls` block it sets whole.
 // Empty is an empty block, which is what `--tls=` asks for: no certificate,
 // whatever the file named.
+//
+// Two paths, because a flag names files as a shell does; each is set as a
+// reference to its file, so that `roster config` shows where they are.
 func certPair(v string) (cmd.TlsConfig, error) {
 	if v == "" {
 		return cmd.TlsConfig{}, nil
@@ -133,16 +139,71 @@ func certPair(v string) (cmd.TlsConfig, error) {
 		return cmd.TlsConfig{}, fmt.Errorf("%q: cert.pem,key.pem", v)
 	}
 
-	return cmd.TlsConfig{Cert: certFile, Key: keyFile}, nil
+	var c cmd.TlsConfig
+	if err := c.Cert.SetFile(certFile); err != nil {
+		return cmd.TlsConfig{}, err
+	}
+	if err := c.Key.SetFile(keyFile); err != nil {
+		return cmd.TlsConfig{}, err
+	}
+
+	return c, nil
+}
+
+// directoryDefaults is what `ldap:` holds before the file is read, where `c`
+// does not hold it already: the bounds on connections, which are `ldap/wire`'s
+// and are the root's here so that `roster config` shows the number in effect.
+// Nought is the same number wherever it is read ([wire.Server]), so this is
+// what is shown and not what is served.
+func directoryDefaults(c *cmd.LdapConfig) {
+	if c.MaxConns == 0 {
+		c.MaxConns = wire.DefaultMaxConns
+	}
+	if c.MaxConnsPerAddr == 0 {
+		c.MaxConnsPerAddr = wire.DefaultMaxConnsPerAddr
+	}
+}
+
+// directoryCertificate is `ldap.tls` as the listener's certificate, read now.
+//
+// Each refusal names the keys as the file writes them, with the flag beside
+// them, and none says what a key holds: one of them is a private key, and the
+// value may be the PEM itself.
+func directoryCertificate(c cmd.TlsConfig) (tls.Certificate, error) {
+	switch {
+	case c.Cert.IsZero():
+		return tls.Certificate{}, errors.New("ldap.tls.cert (--tls): ldap.tls.key is named, and no certificate beside it. name both, or neither")
+	case c.Key.IsZero():
+		return tls.Certificate{}, errors.New("ldap.tls.key (--tls): ldap.tls.cert is named, and no key beside it. name both, or neither")
+	}
+
+	cert, err := c.Cert.Value()
+	if err != nil {
+		return tls.Certificate{}, fmt.Errorf("ldap.tls.cert (--tls): %w", err)
+	}
+	key, err := c.Key.Value()
+	if err != nil {
+		return tls.Certificate{}, fmt.Errorf("ldap.tls.key (--tls): %w", err)
+	}
+	if !x509.NewCertPool().AppendCertsFromPEM([]byte(cert)) {
+		return tls.Certificate{}, errors.New("ldap.tls.cert (--tls): holds no certificate")
+	}
+	pair, err := tls.X509KeyPair([]byte(cert), []byte(key))
+	if err != nil {
+		return tls.Certificate{}, fmt.Errorf("ldap.tls.cert, ldap.tls.key (--tls): not a certificate and its key: %w", err)
+	}
+
+	return pair, nil
 }
 
 // serveLdap answers LDAP until ctx is done.
 //
-// Told a [cmd.LdapConfig] and nothing else, for the reason `serveAccount` is:
+// Told a [cmd.LdapConfig] and the keys read from it, for the reason
+// `serveAccount` is:
 // it is called from the command above and from `roster serve` when `ldap:`
 // names an address, and both have to build the same thing. It builds no
 // telemetry; both callers already have.
-func serveLdap(ctx context.Context, lc cmd.LdapConfig) error {
+func serveLdap(ctx context.Context, lc cmd.LdapConfig, f appKeys) error {
 	// Both names, in every refusal below. The value reached here from a block
 	// or from a flag and this cannot tell which, so naming one would be right
 	// half the time -- and a reader who has only ever used the other would be
@@ -159,12 +220,9 @@ func serveLdap(ctx context.Context, lc cmd.LdapConfig) error {
 
 	var tlsConfig *tls.Config
 	if lc.Tls.IsSet() {
-		if lc.Tls.Cert == "" || lc.Tls.Key == "" {
-			return errors.New("ldap.tls (--tls): both a cert and a key")
-		}
-		cert, err := tls.LoadX509KeyPair(lc.Tls.Cert, lc.Tls.Key)
+		cert, err := directoryCertificate(lc.Tls)
 		if err != nil {
-			return fmt.Errorf("ldap.tls (--tls): %w", err)
+			return err
 		}
 		tlsConfig = &tls.Config{Certificates: []tls.Certificate{cert}}
 	}
@@ -177,8 +235,8 @@ func serveLdap(ctx context.Context, lc cmd.LdapConfig) error {
 
 	cfg := ldap.Config{
 		Roster:   lc.Roster,
-		Keys:     lc.Keys,
-		Key:      lc.Key,
+		Keys:     f.keys,
+		Key:      f.key,
 		Bases:    lc.Bases,
 		Bind:     mode,
 		Insecure: lc.Insecure,
@@ -195,7 +253,10 @@ func serveLdap(ctx context.Context, lc cmd.LdapConfig) error {
 	}
 	defer d.Close()
 
-	s := &wire.Server{Handler: d.Handler(), TLS: tlsConfig, RequireTLS: lc.RequireTls, Log: log.From(ctx)}
+	s := &wire.Server{
+		Handler: d.Handler(), TLS: tlsConfig, RequireTLS: lc.RequireTls, Log: log.From(ctx),
+		MaxConns: lc.MaxConns, MaxConnsPerAddr: lc.MaxConnsPerAddr,
+	}
 	defer s.Close()
 
 	errs := make(chan error, 2)

@@ -79,7 +79,7 @@ function keyOf(v: ApiKey): SignInKey {
 		id: v.id,
 		alias: v.alias,
 		methods: v.methods,
-		dateExpires: v.dateExpires,
+		dateExpired: v.dateExpired,
 		dateUsed: v.dateUsed,
 	})
 }
@@ -396,7 +396,7 @@ export function Person(props: {
 					onClick={() => {
 						say(null)
 						void props.writes.credential
-							.issue({ ref: who })
+							.issue({ whose: { case: 'holder', value: who } })
 							.then((r) => say({ kind: 'secret', text: r.secret }))
 							.catch((e: unknown) =>
 								say({ kind: 'bad', text: e instanceof Error ? e.message : 'no' }),
@@ -413,7 +413,7 @@ export function Person(props: {
 				<Button
 					disabled={!props.may('/roster.CredentialService/Unlock')}
 					onClick={() =>
-						run(props.writes.credential.unlock({ ref: who }), 'the account is open')
+						run(props.writes.credential.unlock({ holder: who }), 'the account is open')
 					}
 				>
 					unlock
@@ -502,7 +502,7 @@ export function Person(props: {
 }
 
 /**
- * Reaches is what this person may call, as the gate decides it.
+ * Reaches is what this person may call at roster, as the gate decides it.
  *
  * `Holder.Reaches` answers the same union `MeService.Get` answers about the
  * caller -- bindings, groups, teams, added up by the policy's own function --
@@ -511,8 +511,10 @@ export function Person(props: {
  */
 function Reaches(props: { holder: Uint8Array; may: (method: string) => boolean }): React.ReactNode {
 	const allowed = props.may('/roster.HolderService/Reaches')
+	// At roster: what this page draws is roster's, of roster's roles.
 	const vs = useQuery(HolderService.method.reaches, {
 		ref: allowed ? { key: { case: 'id', value: props.holder } } : undefined,
+		at: { case: 'roster', value: true },
 	})
 
 	if (!allowed) {
@@ -629,8 +631,14 @@ function Keys(props: {
 								    than the person it hangs off, so this is how
 								    much narrower it was made -- which is the only
 								    thing worth reading before revoking one. */}
-								<TableCell className="mono">{v.methods.join(', ')}</TableCell>
-								<TableCell className={v.dateExpires === undefined ? 'none' : ''}>{until(v.dateExpires)}</TableCell>
+								{/* And the app's own word about it, its scope, where
+								    it has one: what the app narrows it to, which
+								    roster keeps and does not read. */}
+								<TableCell className="mono">
+									{v.methods.join(', ')}
+									{v.scope !== '' && <span className="none"> · scope at the app: {v.scope}</span>}
+								</TableCell>
+								<TableCell className={v.dateExpired === undefined ? 'none' : ''}>{until(v.dateExpired)}</TableCell>
 								<TableCell>
 									{v.dateUsed === undefined ? (
 										<span className="none">never</span>
@@ -692,13 +700,13 @@ function Keys(props: {
 					onClick={() => {
 						void props.writes.apiKey
 							.issue({
-								holder: who,
+								whose: { case: 'holder', value: who },
 								alias,
 								methods: methods
 									.split(',')
 									.map((v) => v.trim())
 									.filter((v) => v !== ''),
-								dateExpires: expiresAt(expires),
+								dateExpired: expiresAt(expires),
 							})
 							.then((r) => {
 								props.say({ kind: 'secret', text: r.token })
@@ -722,8 +730,8 @@ function Ways(props: {
 	creds: SignInCredential[]
 	may: (method: string) => boolean
 }): React.ReactNode {
-	// Unlinking is `Identity.Erase`, the operator's side of what a person does
-	// to themselves through `MeService.Unlink`. Taking a way in away is not
+	// Unlinking is `Identity.Erase`, the verb a person calls about their own
+	// and an operator about somebody else's. Taking a way in away is not
 	// adding one, so no escalation rule stands in front of it -- only the wall,
 	// and the role naming it.
 	const unlink = useCall(IdentityService.method.erase)
@@ -753,8 +761,8 @@ function Ways(props: {
 						<TableCell>{v.name === '' ? <span className="none">the only one</span> : v.name}</TableCell>
 						<TableCell>{v.dateRotated === undefined ? 'never changed' : when(v.dateRotated)}</TableCell>
 						<TableCell>
-							{v.dateLocked !== undefined && (
-								<span className="bad">closed until {when(v.dateLocked)}</span>
+							{v.dateUnlocked !== undefined && (
+								<span className="bad">closed until {when(v.dateUnlocked)}</span>
 							)}
 						</TableCell>
 					</TableRow>
@@ -957,6 +965,7 @@ function Profile(props: { holder: Holder; may: (method: string) => boolean }): R
 								displayName: s('display_name'),
 								picture: s('picture'),
 								department: s('department'),
+								title: s('title'),
 								employeeNo: s('employee_no'),
 								locale: s('locale'),
 							},
@@ -966,8 +975,10 @@ function Profile(props: { holder: Holder; may: (method: string) => boolean }): R
 				}}
 			>
 				<Input name="display_name" placeholder="display name" defaultValue={p?.displayName ?? ''} />
-				<Input name="department" placeholder="department" defaultValue={p?.department ?? ''} />
-				<Input name="employee_no" placeholder="employee no" defaultValue={p?.employeeNo ?? ''} />
+				{/* Bounded as the server bounds them (`server/core/form.go`). */}
+				<Input name="department" placeholder="department" maxLength={256} defaultValue={p?.department ?? ''} />
+				<Input name="title" placeholder="title" maxLength={256} defaultValue={p?.title ?? ''} />
+				<Input name="employee_no" placeholder="employee no" maxLength={64} defaultValue={p?.employeeNo ?? ''} />
 				<Input name="locale" placeholder="locale, e.g. ko-KR" defaultValue={p?.locale ?? ''} />
 				<Input name="picture" placeholder="picture url" defaultValue={p?.picture ?? ''} />
 				<Button type="submit" disabled={update.state === 'pending' || !props.may('/roster.HolderService/Update')}>
@@ -1000,7 +1011,7 @@ function EnrolFor(props: {
 				onClick={() => {
 					props.say(null)
 					void props.writes.credential
-						.enrol({ ref: { key: { case: 'id', value: props.holder } }, kind: 'totp', name })
+						.enrol({ holder: { key: { case: 'id', value: props.holder } }, kind: 'totp', name })
 						.then((r) => {
 							setName('')
 							props.say({ kind: 'secret', text: r.uri })

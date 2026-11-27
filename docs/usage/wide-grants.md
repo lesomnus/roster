@@ -12,16 +12,20 @@ not say. Each example is something a served deployment did, or what a test
 named beside it holds.
 
 Read it before binding a role to somebody, before minting a key, and before
-writing a role whose methods end in `*`.
+writing a role whose methods end in `*`. A terminal says these when a role is
+written or bound: `roster role add`, `role widen` and `binding add` print each
+one the grant they made hands over, with its heading here, and a grant of all
+of roster once, as what it is ([below](#what-says-so-when-one-is-granted)).
 
 | | reads as | is |
 | --- | --- | --- |
-| [A person's verb, across the tenant](#a-persons-verb-across-the-tenant) | *may manage keys*, *may add an address* | every colleague who holds no more |
+| [A person's verb, across the tenant](#a-persons-verb-across-the-tenant) | *may manage keys*, *may add an address*, *may hand out badges* | every colleague who holds no more |
 | [`VouchService/Link` with `Redeem`](#vouchservicelink-with-redeem) | *may send recovery links* | every account of the tenant |
 | [`VouchService/Accept`](#vouchserviceaccept) | *may sign people in* | a credential for anybody, on the caller's word |
 | [`ConnectionService/Add` and `Update`](#connectionserviceadd-and-update) | *may set up sign-in through a directory* | everybody who signs in through it |
-| [`EmailService/Verify` with `Confirm`](#emailserviceverify-with-confirm) | *may confirm addresses* | any address, proved with no mailbox |
+| [`EmailService/Claim` with `Confirm`](#emailserviceclaim-with-confirm) | *may confirm addresses* | any address, proved with no mailbox |
 | [`EmailService/Attest`](#emailserviceattest) | *may record a directory's address* | an address proved on the caller's word |
+| [`IdentityService/Attest`](#identityserviceattest) | *may connect the accounts people sign in with* | any account a person connects through it, on its word |
 | [`NominationService/Add`](#nominationserviceadd) | *may install an app* | an app's key answered as somebody |
 | [The same verbs at `admin.addr`](#the-same-verbs-at-adminaddr) | an operator's helpdesk role | any account in any tenant |
 | [`BindingService/Add`](#bindingserviceadd) | *may assign roles* | everything its holder holds, to anybody |
@@ -33,6 +37,7 @@ writing a role whose methods end in `*`.
 | [`VouchService/LeaveLink` with `Leave`](#vouchserviceleavelink-with-leave) | *may mail a link that deletes an account* | anybody's account, deleted |
 | [`AuditService`](#auditservice) | *may read the audit log* | what every write said, of every row |
 | [`HolderService/SignsIn`](#holderservicesignsin) | *may see how somebody signs in* | everybody's keys and sessions, by name |
+| [`SyncService/Watch`](#syncservicewatch) | *may hear when a sign-in stops being good* | when everybody in sight is suspended, erased, signed out or closed, unrecorded |
 | [A deployment key](#a-deployment-key) | a key for one app | its list, in every tenant |
 | [A key that mints keys](#a-key-that-mints-keys) | a key that lists one method | everything its holder holds |
 | [A directory's key](#a-directorys-key) | a sync job | makes people, writes anybody's profile, reads everybody's addresses and accounts, and suspends the last administrator |
@@ -42,9 +47,12 @@ writing a role whose methods end in `*`.
 
 ### A person's verb, across the tenant
 
-`ApiKeyService/Issue`, `CredentialService/Issue`, `/Enrol`, `/Unlock`,
-`IdentityService/Add`, `/Resubject`, `EmailService/Add`, `PhoneService/Add` --
-each writes a way into an account, and each takes a *whose*.
+`ApiKeyService/Issue`, `DelegationService/Issue`, `CredentialService/Issue`,
+`/Enrol`, `/Unlock`, `IdentityService/Add`, `/Resubject`, `EmailService/Add`,
+`PhoneService/Add`, `BadgeService/Enrol`, `BadgeService/Unlock` -- each writes
+a way into an account, and each takes a *whose*. A badge is a way in at every
+station that asks, as whoever it was written for, and a badge unlocked is five
+guesses more at it.
 
 **Reads as** *may manage their keys*. **Is** *may write a way into anybody who
 holds no more than they do* -- which, bound to two people, is each other.
@@ -124,14 +132,14 @@ issuer says a person's proved address is verified is linked to that person.
 **It is for** whoever administers the tenant, and nobody narrower. `Erase`
 alone signs nobody in.
 
-### `EmailService/Verify` with `Confirm`
+### `EmailService/Claim` with `Confirm`
 
 **Reads as** *may confirm addresses*. **Is** any address, proved, with no
 mailbox read.
 
 > 1. Somebody whose role names both writes `ceo@contoso.example` onto their own
 >    account. Writing an address onto your own account is nobody's to refuse.
-> 2. `Email.Verify` answers the link that proves it -- to the caller.
+> 2. `Email.Claim` answers the link that proves it -- to the caller.
 > 3. `Email.Confirm` spends it. The address is theirs, and proved.
 
 A proved address names them to every relying party that reads one, and its
@@ -139,7 +147,7 @@ owner cannot take it back: a proved address does not change hands.
 
 **It is for** a front door, which mints the link as itself and mails it. Neither
 verb is somebody's own to call, and `Confirm` alone is one step from this the
-day `Verify` is granted beside it.
+day `Claim` is granted beside it.
 
 ### `EmailService/Attest`
 
@@ -157,8 +165,22 @@ hold no more than the caller.
 > if somebody had written it onto their own account without proving it, it has
 > been taken from them.
 
-**It is for** a front door. Beside `Verify` with `Confirm` it is the shorter
+**It is for** a front door. Beside `Claim` with `Confirm` it is the shorter
 road to the same place, and it is not somebody's own to call.
+
+### `IdentityService/Attest`
+
+**Reads as** *may connect the accounts people sign in with*. **Is** whoever
+holds it vouches for any account a person of the tenant connects through it.
+
+A person calls it, about their own row, through the delegation an app was
+handed at their sign-in; roster takes it from an app that holds it across the
+tenant, and from no other. What it takes on the app's word is the round trip
+to the provider, which roster cannot see: an app that says a subject is the
+person's has given them that account as a way in.
+
+**It is for** a front door that makes the round trip itself, as the account
+app does.
 
 ### `NominationService/Add`
 
@@ -192,7 +214,17 @@ Nobody hands out what they do not hold, so this never makes more than there
 was. What it does is spread: an administrator who gives one person
 `BindingService/Add` beside `/roster.*/*` has let that person make
 administrators. `RoleService/Add` and `/Widen` are the same act one step
-earlier, since a role is written to be bound.
+earlier, since a role is written to be bound. And it is at every app they hold
+something: what they hold at Loft, through a role of Loft's, they hand out at
+Loft (`Role.app`), with the one verb of roster's.
+
+Held **for one app** (`Binding.app`, [permissions.md](permissions.md) § *Held
+for one app*), it spreads no wider than that app: an app's administrator who
+holds `BindingService/Add` for Loft makes a second administrator of Loft, binds
+Loft's roles to anybody of the tenant and puts anybody in Loft's groups -- and
+makes nobody anything at another app or across the tenant. Read *administrator
+of Loft* as **somebody who decides who uses Loft**, which is every person of the
+tenant they can name.
 
 ### A role bound to a group
 
@@ -243,8 +275,10 @@ say who is in its own reach.
 and every one a later release adds to it, the day it is added.
 
 `/roster.*/*` is the tenant: that is what `everything` holds, and the role a
-tenant is made with. A pattern narrower than that is still a grant of methods
-nobody had read when it was written.
+tenant is made with. It holds every grant on this page, and is said as that,
+once: a role or a key that names it is not told each of them. A pattern
+narrower than that is still a grant of methods nobody had read when it was
+written, and is told each grant it covers, by the grant's own methods.
 
 ## Stopping somebody
 
@@ -315,6 +349,17 @@ tenant, it is what turns `ApiKeyService/List` from *my keys* into
 
 **It is for** an auditor and an administrator.
 
+### `SyncService/Watch`
+
+**Reads as** *may hear when a sign-in stops being good*, which is what an app
+that signs people in holds it for. **Is** the identifier, the tenant and four
+moments -- suspended, erased, signed out everywhere, their tenant closed -- of
+everybody in its holder's sight, held alone and with no other method: across
+the tenant, everybody of it. No row travels on it, and no row of the access
+record is written for it, so who was told of whom is not on the record.
+
+**It is for** an app's own key, and not for a person.
+
 ## Keys
 
 ### A deployment key
@@ -333,7 +378,8 @@ trail -- is the other kind, and should be the only kind that is not narrowed
 
 ### A key that mints keys
 
-A key, or a delegation, that lists `ApiKeyService/Issue`. **Reads as** a
+A key, or a delegation, that lists `ApiKeyService/Issue` or
+`DelegationService/Issue`. **Reads as** a
 narrow credential: its list says one method. **Is** as wide as whoever it
 is for. What a caller may put on a key is what its **holder** is bound, and
 the list on the credential it called with is not asked -- so a key that lists
@@ -344,6 +390,17 @@ anything they hold.
 > `ApiKeyService/Issue` alone, to mint short-lived keys for its steps.
 > Whoever reads that job's environment mints one listing `/roster.*/*`.
 
+`DelegationService/Issue` is the same act, for a delegation: what one carries
+is asked of what the person it is of may call, and not of the list of the
+credential that asks. It is handed to any holder of the tenant but them -- an
+app's, or anybody's, since roster does not tell an app from a person -- and
+everybody holds it over their own, in the tenant's `self-service` role.
+
+> erin's key lists `DelegationService/Issue` and nothing else. With it Foo is
+> handed a delegation of erin's naming `GroupMembershipService/Add`, which the
+> key does not list, and Foo puts people into its group as erin
+> (`TestSomebodyHandsAnAppADelegationOfTheirOwn`).
+
 It is meant. A terminal is signed in this way: the account page's delegation
 lists the dozen methods the page calls, and when somebody approves
 `roster sign-in` it mints the key the terminal asked for, as wide as the
@@ -353,9 +410,9 @@ be narrow does not list `Issue`, and a key that has to mint is put on a holder
 bound only what it should hand out -- which is the bound that is asked
 (`TestAKeyThatMintsKeysMintsWhatItsHolderHolds`).
 
-A **delegation** is the other way round: an app is handed one for the methods
-it may itself call, by its key's list and by what it is bound, and for no other
-([rules.md](rules.md)).
+A **delegation** an app is handed at a sign-in (`Exchange`) is the other way
+round: it is for the methods the app may itself call, by its key's list and by
+what it is bound, and for no other ([rules.md](rules.md)).
 
 ### A directory's key
 
@@ -392,15 +449,16 @@ over what is their own, the moment a method is in it.
 
 It names only what is somebody's own to do, and a write that would put
 anything else there is refused. Of what it does name, one is worth knowing:
-`IdentityService/Add` writes an account at a provider onto the caller's own
-row with no proof that the account is theirs. Not at the connection the
+`IdentityService/Attest` writes an account at a provider onto the caller's own
+row on the word of any app the tenant bound it across the tenant
+([`IdentityService/Attest`](#identityserviceattest)). Not at the connection the
 tenant's directory provisions through: an account there is who the directory
 means by somebody, so it is the directory's to say, and one's own write is
 refused ([scim.md](../scim.md)). A tenant whose people do not link a second
 directory themselves takes it out:
 
 ```sh
-roster --as admin role narrow @newco/self-service '{"methods":["/roster.IdentityService/Add"]}'
+roster --as admin role narrow @newco/self-service '{"methods":["/roster.IdentityService/Attest"]}'
 ```
 
 ## What says so when one is granted
@@ -416,17 +474,27 @@ roster --as admin role hands-over '{"methods":["/roster.ApiKeyService/Issue","/r
 ```
 
 ```
-grants (1)
+grants (2)
   grant      a-persons-verb-across-the-tenant
   methods    (1)
     /roster.ApiKeyService/Issue
   reads_as   may manage somebody's keys, password or addresses
   hands_over a way into the account of anybody of the tenant who holds no more than whoever is given it -- which, given to two people, is each other
+  grant      a-key-that-mints-keys
+  methods    (1)
+    /roster.ApiKeyService/Issue
+  reads_as   on a key, one method
+  hands_over listed on a key or a delegation, everything whoever it is for holds across the tenant: the key or the delegation it mints lists anything they are bound, and the list it was itself minted with is not asked
 ```
 
-`grant` is the heading here, as its link is written. `methods` is which of the
-ones asked about reach it, as they were written, so a pattern is answered for
-everything it covers. A list that means what it says is answered nothing.
+`grant` is the heading here, as its link is written. `methods` is the grant's
+own methods that the ones asked about cover, by their whole names: asked of
+`/roster.CredentialService/*`, *a person's verb* is answered
+`CredentialService/Issue`, `/Enrol` and `/Unlock`, since the pattern is not
+what the grant reads as, and [a pattern](#a-pattern) is answered the pattern.
+A method that covers every grant here -- `/roster.*/*` -- is answered one,
+[a pattern](#a-pattern), saying how many others it holds where it would be
+held. A list that means what it says is answered nothing.
 
 Where it would be held is `held`, and it changes the answer, because a sentence
 said of the wrong place is one nobody reads the next time:
@@ -441,16 +509,64 @@ Asked of the control plane -- `roster control role hands-over` -- the answer is
 a deployment's: every tenant, since that is where an operator's role and a
 deployment key are exercised.
 
-Three entries above are not about a method and are not answered: a role bound
-to a group, a deployment key, and a directory's key. Whoever is making one of
-those knows it is one.
+One entry above is not about a method and is not answered: a deployment key.
+Whoever is making one knows it is one. A role bound to a group is answered of
+`GroupMembershipService/Add`, the verb it is handed out by, and a directory's
+key of the directory's verbs, `HolderService/Provision`, `/Deactivate` and
+`/Tell`.
 
 **A key is told at the terminal.** `roster key add` and `roster control key
-add` print a note when a key's methods reach the trail, `VouchService/Accept`
-or `VouchService/Link`, and the note is the one for that kind of key -- a
-tenant's, or every tenant's.
+add` print a note when a key's methods reach the trail, `VouchService/Accept`,
+`VouchService/Link` or `DelegationService/Issue`, naming the method and the
+pattern that named it, and the note is the one for that kind of key -- a
+tenant's, or every tenant's (`TestAKeyThatMintsDelegationsIsToldSo`). A key
+that lists all of roster is told that, once, with how many grants of this page
+it holds.
 
-**Nothing refuses.** A page that asks may still not say, and `roster role add`
-and `roster binding add` print nothing of their own. Whether a write should
-wait until it is said to be meant is
-[#310](https://github.com/lesomnus/roster/issues/310).
+**A role is told at the terminal, where it is written or bound.** After
+`roster role add`, `role widen` and `binding add` have made their write and
+printed the row, each asks `RoleService/HandsOver` on the same connection, as
+the same caller, and prints on standard error what it answered, a grant to a
+line with its heading here:
+
+```
+NOTE: `/roster.ApiKeyService/Issue` reads as "may manage somebody's keys, password or addresses", and is a way into the account of anybody of the tenant who holds no more than whoever is given it -- which, given to two people, is each other.
+  docs/usage/wide-grants.md#a-persons-verb-across-the-tenant
+```
+
+A pattern is told each grant it covers by the grant's methods, and the pattern
+that named them:
+
+```
+NOTE: `/roster.CredentialService/Issue`, `/roster.CredentialService/Enrol`, `/roster.CredentialService/Unlock` (named by `/roster.CredentialService/*`) reads as "may manage somebody's keys, password or addresses", and is a way into the account of anybody of the tenant who holds no more than whoever is given it -- which, given to two people, is each other.
+  docs/usage/wide-grants.md#a-persons-verb-across-the-tenant
+
+NOTE: `/roster.CredentialService/*` reads as "the methods a service has today", and is every method it covers, and every one a later release adds, the day it is added.
+  docs/usage/wide-grants.md#a-pattern
+```
+
+And all of roster -- binding `everything`, which is how a second administrator
+is made -- is one note (`TestAGrantOfAllOfRosterIsToldOnce`):
+
+```
+NOTE: `/roster.*/*` reads as "every method roster serves", and is every one a later release adds too, the day it is added: all 19 other grants on the page, across the tenant, which is the tenant itself, as `everything` holds it.
+  docs/usage/wide-grants.md#a-pattern
+```
+
+`role add` asks of the methods the role names, and `role widen` of the ones it
+added, where the role can be held widest: across the tenant, in its site where
+it is a site's, nowhere where it is the tenant's `self-service` role. `binding
+add` asks of the methods of the role it bound, where the binding was made:
+across the tenant, or in its site. A role that names an app (`Role.app`) names
+that app's methods, which are not on this page, and it and its bindings print
+nothing; a role of roster's bound for an app is roster's and is asked about as
+any. On `roster control`'s tree the answer is a deployment's.
+
+What the answer is, stdout is: `-o json` and a pipe read the row alone. A
+caller who may not call `RoleService/HandsOver` is told, in one line with the
+code, that what the write hands over could not be asked. Either way the exit
+status is the write's.
+
+**Nothing refuses.** A page that asks may still not say, and a write does not
+wait until it is said to be meant: the owner's decision of 2026-11-15
+([#310](https://github.com/lesomnus/roster/issues/310)).

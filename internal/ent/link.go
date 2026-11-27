@@ -26,10 +26,10 @@ type Link struct {
 	Leave bool `json:"leave,omitempty"`
 	// Secret holds the value of the "secret" field.
 	Secret []byte `json:"secret,omitempty"`
-	// Issuer holds the value of the "issuer" field.
-	Issuer []byte `json:"issuer,omitempty"`
-	// DateExpires holds the value of the "date_expires" field.
-	DateExpires *time.Time `json:"date_expires,omitempty"`
+	// IssuedTo holds the value of the "issued_to" field.
+	IssuedTo []byte `json:"issued_to,omitempty"`
+	// DateExpired holds the value of the "date_expired" field.
+	DateExpired *time.Time `json:"date_expired,omitempty"`
 	// DateUpdated holds the value of the "date_updated" field.
 	DateUpdated time.Time `json:"date_updated,omitempty"`
 	// DateErased holds the value of the "date_erased" field.
@@ -84,13 +84,13 @@ func (*Link) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case link.FieldSecret, link.FieldIssuer:
+		case link.FieldSecret, link.FieldIssuedTo:
 			values[i] = new([]byte)
 		case link.FieldLeave:
 			values[i] = new(sql.NullBool)
 		case link.FieldAt:
 			values[i] = new(sql.NullString)
-		case link.FieldDateExpires, link.FieldDateUpdated, link.FieldDateErased, link.FieldDateCreated:
+		case link.FieldDateExpired, link.FieldDateUpdated, link.FieldDateErased, link.FieldDateCreated:
 			values[i] = new(sql.NullTime)
 		case link.FieldEmailId:
 			values[i] = new(sql.Null[uuid.UUID])
@@ -138,21 +138,21 @@ func (_m *Link) assignValues(columns []string, values []any) error {
 					_m.Secret = []byte{}
 				}
 			}
-		case link.FieldIssuer:
+		case link.FieldIssuedTo:
 			if value, ok := values[i].(*[]byte); !ok {
-				return fmt.Errorf("unexpected type %T for field issuer", values[i])
+				return fmt.Errorf("unexpected type %T for field issued_to", values[i])
 			} else if value != nil {
-				_m.Issuer = *value
-				if _m.Issuer == nil {
-					_m.Issuer = []byte{}
+				_m.IssuedTo = *value
+				if _m.IssuedTo == nil {
+					_m.IssuedTo = []byte{}
 				}
 			}
-		case link.FieldDateExpires:
+		case link.FieldDateExpired:
 			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field date_expires", values[i])
+				return fmt.Errorf("unexpected type %T for field date_expired", values[i])
 			} else if value.Valid {
-				_m.DateExpires = new(time.Time)
-				*_m.DateExpires = value.Time
+				_m.DateExpired = new(time.Time)
+				*_m.DateExpired = value.Time
 			}
 		case link.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -240,11 +240,11 @@ func (_m *Link) String() string {
 	builder.WriteString("secret=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Secret))
 	builder.WriteString(", ")
-	builder.WriteString("issuer=")
-	builder.WriteString(fmt.Sprintf("%v", _m.Issuer))
+	builder.WriteString("issued_to=")
+	builder.WriteString(fmt.Sprintf("%v", _m.IssuedTo))
 	builder.WriteString(", ")
-	if v := _m.DateExpires; v != nil {
-		builder.WriteString("date_expires=")
+	if v := _m.DateExpired; v != nil {
+		builder.WriteString("date_expired=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
 	builder.WriteString(", ")

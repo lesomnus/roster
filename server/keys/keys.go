@@ -46,10 +46,13 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
+	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
+	"github.com/lesomnus/otx/log"
 	"github.com/lesomnus/z"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -232,7 +235,16 @@ func Store(deployment app.Server, tenant app.Server) auth.TokenStore {
 			// The store could not be reached, which is not the caller's fault:
 			// told unauthenticated, a service throws away a perfectly good key
 			// and its operator goes looking for a problem that is not there.
-			return auth.Identity{}, fmt.Errorf("%w: %w", auth.ErrUnavailable, err)
+			//
+			return auth.Identity{}, unasked(ctx, err)
+		}
+		if !v.ForRoster() {
+			// A key for an app is spent at that app, and is no key here: its
+			// methods are that app's, and a name they share with one of
+			// roster's -- `/roster.HolderService/Erase` written into a key for
+			// Foo -- opens nothing at roster (`ApiKey.app`). Refused as a key
+			// roster does not have, so that nothing says whose it is.
+			return auth.Identity{}, status.Error(codes.Unauthenticated, "no")
 		}
 
 		id := auth.Identity{
@@ -243,7 +255,7 @@ func Store(deployment app.Server, tenant app.Server) auth.TokenStore {
 
 			// Carried so that a stream ends when the key does; see
 			// `auth.InterceptorStream`.
-			DateExpires: v.Expires,
+			DateExpired: v.Expires,
 		}
 
 		who := v.Id
@@ -282,6 +294,59 @@ func Store(deployment app.Server, tenant app.Server) auth.TokenStore {
 	})
 }
 
+// unasked is the answer of a handler whose store could not be asked:
+// [auth.ErrUnavailable], which the door answers `Unavailable`, in its own
+// words.
+//
+// Not `Unauthenticated`, which tells a client to throw away a credential that
+// may be perfectly good and fetch another from what is already having a bad
+// day. And not the store's words, which the door puts in the message whole
+// and which are a stranger's to read without holding anything: on PostgreSQL
+// they name the database's user, its name and its address. What the store said
+// is the log's, for the one who can mend it.
+//
+// One function for every road a credential is read by -- a key, a
+// delegation, a key narrowed by `roster-at` -- so that no road says it
+// differently.
+//
+// # A caller who left is not a store that failed
+//
+// A read fails too when the call it is made for has ended, and what the store
+// says of it is its driver's: SQLite says `interrupted`, PostgreSQL's driver
+// wraps the context's error. So with the call's own context ended this answers
+// the context's error, and payday answers that as the context's code,
+// `Canceled` or `DeadlineExceeded`, on every road (lesomnus/payday#322). The
+// line follows payday's rule: none for a caller who hung up, whose call the
+// call log already records; and for a deadline that passed, the line naming
+// the store's words, as it was, since a read that did not come back in time is
+// a slow store and this is the line that says which.
+//
+// The context, and not the store's words. A store that says `interrupted` to
+// a call that is still there was interrupted by something else -- an
+// operator, a database shutting down -- and that is a store that could not be
+// asked, which is what the line is for.
+func unasked(ctx context.Context, err error) error {
+	ended := ctx.Err()
+	if errors.Is(ended, context.Canceled) {
+		return ended
+	}
+
+	log.From(ctx).ErrorContext(ctx, "keys: could not ask whether a credential is good", slog.Any("err", err))
+	if ended != nil {
+		return ended
+	}
+
+	return auth.ErrUnavailable
+}
+
+// unaskable is whether `err` is a store that could not be asked, and not a
+// refusal: it carries no status, where every refusal of a read does.
+func unaskable(err error) bool {
+	_, ok := status.FromError(err)
+
+	return err != nil && !ok
+}
+
 // lookup finds the row a token stands for, or says there is none.
 //
 // It is separate from [Store] because there are two answers to give about one
@@ -300,7 +365,7 @@ func lookup(ctx context.Context, s app.Server, token string) (*app.ApiKey, error
 			Secret:      z.Ptr(true),
 			Methods:     z.Ptr(true),
 			DateUsed:    z.Ptr(true),
-			DateExpires: z.Ptr(true),
+			DateExpired: z.Ptr(true),
 			DateUpdated: z.Ptr(true),
 
 			// The holder and its tenant, which [Service] answers with and
@@ -314,6 +379,15 @@ func lookup(ctx context.Context, s app.Server, token string) (*app.ApiKey, error
 				Tenant:       app.TenantSelect_builder{DateClosed: z.Ptr(true)}.Build(),
 				DateDisabled: z.Ptr(true),
 			}.Build(),
+
+			// And the app it is spent at, which decides where it is a
+			// credential at all (`ApiKey.app`): see [Store].
+			App: app.HolderSelect_builder{}.Build(),
+
+			// And the app's word about it, which [Service] answers that app
+			// and [Store] does not use: a key presented to roster is one of
+			// roster's, which carries none.
+			Scope: z.Ptr(true),
 		}.Build(),
 	}.Build())
 	if err != nil {
@@ -325,11 +399,11 @@ func lookup(ctx context.Context, s app.Server, token string) (*app.ApiKey, error
 	// independent of how a mismatched hash sorts, and it costs one comparison
 	// of thirty-two bytes.
 	if subtle.ConstantTimeCompare(v.GetSecret(), Sum(token)) != 1 {
-		return nil, status.Error(codes.NotFound, "no such key")
+		return nil, status.Error(codes.NotFound, "no such token")
 	}
 
-	if u := v.GetDateExpires(); u != nil && !time.Now().Before(u.AsTime()) {
-		return nil, status.Error(codes.NotFound, "no such key")
+	if u := v.GetDateExpired(); u != nil && !time.Now().Before(u.AsTime()) {
+		return nil, status.Error(codes.NotFound, "no such token")
 	}
 
 	touch(ctx, s, v)
@@ -338,7 +412,7 @@ func lookup(ctx context.Context, s app.Server, token string) (*app.ApiKey, error
 }
 
 // Used is the act a key's last use is on the trail as.
-const Used = "roster.keys.use"
+const Used = "roster.apikey.use"
 
 // touch records that the key was used, rarely.
 //
@@ -378,7 +452,7 @@ func touch(ctx context.Context, s app.Server, v *app.ApiKey) {
 }
 
 func expiryOf(v *app.ApiKey) time.Time {
-	if u := v.GetDateExpires(); u != nil {
+	if u := v.GetDateExpired(); u != nil {
 		return u.AsTime()
 	}
 

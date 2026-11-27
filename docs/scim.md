@@ -258,8 +258,9 @@ reaches, and one that can write any record of the zone: the environment is of
 | `userName`, `emails` | an `Email` row, written **unverified** when they are made, and what the directory last said after that (`Holder.directory_address`); a lookup by `userName` finds a person by any address of theirs, or by the one it last said. Answered, one address is their `work` one and the primary -- the one a directory said, which is what it reads back by `emails[type eq "work"]` -- and any they have here beside it are `other` |
 | `externalId` | their `Identity` at the provisioning connection when they are made; written onto somebody already here, kept as said and believed by nothing (`Holder.directory_subject`) |
 | `userName` | what the directory looks them up by, kept where it is not their address (`Holder.directory_name`) |
-| `displayName` | `Holder.name` when made, `profile.display_name` after; `name.formatted` is read as it where a directory says no `displayName` |
+| `displayName` | `Holder.name` and `profile.display_name` when made, `profile.display_name` after; `name.formatted` is read as it where a directory says no `displayName` |
 | enterprise `department`, `employeeNumber` | `profile.department`, `profile.employee_no` |
+| `title` | `profile.title`: the core User's (RFC 7643 §4.1.1), not the enterprise extension's |
 | enterprise `manager` | a `Relation` from them to their manager, labelled `manager` |
 | `preferredLanguage`, `locale` | `profile.locale` |
 | `phoneNumbers` | a `Phone` row each, one number a kind (`type`) |
@@ -271,8 +272,12 @@ somewhere else takes them out of the mapping and must not have them wiped every
 cycle. Taking a value away is a `remove`. The person it is about is told so: the
 account page says, on the form somebody a directory provisions edits their
 profile in, that what the directory says of them is written over what is there.
+Of that, their department, employee number and title are not theirs to change
+on their own profile at all: they are what their organisation says of them,
+written by the directory and by the tenant's administrators
+([usage/permissions.md](usage/permissions.md)).
 What it sends that is not kept here --
-a title, a postal address -- is answered as accepted and written to the log.
+a postal address, a nickname -- is answered as accepted and written to the log.
 An attribute written behind its schema's URN, as RFC 7644 §3.10 allows --
 `urn:ietf:params:scim:schemas:core:2.0:User:active`, in a path or as a key of
 an operation with no path -- is the attribute it names, and so for a group's
@@ -389,14 +394,18 @@ on the person. Run it after a directory's first cycle, and again when the log
 says so.
 
 The list is of people. A holder an app acts as (`roster app install`) is nobody
-who signs in, so one the directory said an id for is left off it and never
-linked, and a sentence after the list names it. Nor does a directory say
-anything of its own holder: `Tell` of the caller's own row is refused.
+who signs in -- one a nomination names, and one whose row says it is no person,
+as above, which an app's still does after it is uninstalled -- so one the
+directory said an id for is left off it and never linked, and a sentence after
+the list names it. Nor does a directory say
+anything of its own holder: `Tell` of the caller's own row is refused. Nor of a
+holder whose row says it is no person: `Tell` of a front door's or an app's is
+`FailedPrecondition` at a port.
 
 **An account at the connection is not somebody's own to write.** Anywhere else
-a person may write an account at a provider onto their own row, and roster
-checks nothing about it (`IdentityService/Add`, in the tenant's `self-service`
-role). At the connection a directory provisions through, that row is who the
+a person may write an account at a provider onto their own row through a front
+door that vouches for it, and roster checks nothing more about it
+(`IdentityService/Attest`, in the tenant's `self-service` role). At the connection a directory provisions through, that row is who the
 directory means: it finds its user by `externalId` through it and speaks for
 whoever has one. Somebody who wrote a colleague's id onto their own row would
 be that colleague to the directory -- found by its lookup, the reason creating
@@ -414,7 +423,7 @@ of them. So before a tenant's connection is marked, whoever turns provisioning
 on reads the tenant's accounts at providers (`roster identity list`; each says
 its provider) for the ones at that connection, beside what the directory calls
 each of those people, and a tenant that does not want one written in the
-meantime takes `IdentityService/Add` out of its `self-service` role first.
+meantime takes `IdentityService/Attest` out of its `self-service` role first.
 
 **Nor theirs to take away.** The same row is what makes somebody one the
 directory speaks for. Somebody it made, who also has a password, could
@@ -451,15 +460,31 @@ in the directory before erasing them here, and the people a directory provisions
 do not delete their own account, whatever their tenant offers
 (`MeService.Leave`).
 
+**A filter is one attribute, `eq`, and one value**, which is what a directory
+asks before it writes. Of a person: `userName`, whoever the directory last
+called that (`Holder.directory_name`), else whose address it is, else whoever
+it last said the address of (`Holder.directory_address`); `emails.value`, or
+`emails[type eq "work"].value` or `emails[primary eq true].value`, the same
+without the first; `externalId`, whoever has that account at the connection,
+else whoever the directory said it of (`Holder.directory_subject`); and `id`.
+Of a group, among the ones it made: `displayName`, without regard to case,
+`externalId` and `id`. Any other is `400 invalidFilter`.
+
 **A list with no filter is the people who sign in through its connection.**
-Its `totalResults` is counted by asking after each of them what reads nothing
-personal, so it may count somebody no page shows -- a row a file declares that
+A holder whose row says it is no person is not among them: one that carries
+`roster.declared`, a front door's, or `roster.app`, which `roster app install`
+writes on an app's (`rstr.Holder.NoPerson`, the test the directory asks too,
+[ldap.md](ldap.md)). `GET /Users/{id}` of one is `404`, no page and no filter
+answers it, and a write that names it as a member is refused as one naming
+nobody. Its `totalResults` is counted by asking after each of them what reads nothing
+personal, so it may count somebody no page shows -- such a row that
 has an account at the connection, which only an operator writing one makes, or
 somebody erased between the count and the page -- and a page skips them.
 
 **The directory lifts its own suspensions and no other.** It is one way: it never
 hears that an operator suspended somebody, and restarting its provisioning says
-`active` for everybody in scope. So `Holder.directory` says whose a suspension is,
+`active` for everybody in scope. So `Holder.directory_standing` says whose a
+suspension is,
 `Activate` refuses an operator's, an operator's `Disable` or `Enable` makes a
 suspension theirs, and somebody the directory deleted is an operator's to bring
 back ([operating.md](operating.md) § *Stopping somebody*).
@@ -520,9 +545,9 @@ a group inside a group is not followed, and roster has none. Somebody erased
 since, or deleted by the directory, keeps their place in roster as an erase
 leaves it, and is not among `members`. Who is listed is asked with nothing
 personal, so a read of a group leaves no row of the access record for its
-members; what that does not ask is whether a file declared somebody, so a row
-a file declares that somebody else put in the group would be listed, though a
-read of it is `404`. Nothing the endpoint does puts one there.
+members; what that does not ask is whether a row says it is no person, so a
+front door's holder or an app's that somebody else put in the group would be
+listed, though a read of it is `404`. Nothing the endpoint does puts one there.
 
 **A list of members is written whole or not at all.** Every id an `add` or a
 whole list names is looked up before anything is written, and one that is
@@ -564,7 +589,7 @@ Three things were turned on, and each goes by itself.
 
 ```sh
 roster --as admin key list                  # the directory's is @contoso/scim/scim
-roster key revoke --id <its identifier>
+roster --as admin key revoke <its identifier>
 ```
 
 Every request after that asks roster is `401`, and every write asks it. What
@@ -626,6 +651,9 @@ scim: roster did not answer - method=GET path=/scim/v2/Users err=… tls: first 
 The directory is answered `503` and tries again on its next cycle, so this is
 the only place the reason is. That one is `scim.insecure` left out in front of
 a listener with no TLS ([operating.md](operating.md) § *One process, or five*).
+Where roster answered with a failure that says no more -- `Internal`,
+`Unknown` -- the directory is answered `500` and the line is `scim:
+unexpected`, at `ERROR`, with the error.
 
 Three answers leave no line: `404`, which a directory is told as a matter of
 course -- it looks before every create, and after every delete -- `405`, a path
@@ -642,7 +670,7 @@ it.
 | `HolderService/Provision` | somebody new: the person, their identity, their address, in one write |
 | `HolderService/Deactivate`, `Activate` | a suspension of the directory's, for people who sign in through the connection |
 | `HolderService/Update`, `Get` | a profile, and reading it back: anybody's of the tenant no file declares, an administrator's among them |
-| `HolderService/Tell` | what it calls somebody, kept beside them: reaches anybody but its own holder, and is believed by nothing |
+| `HolderService/Tell` | what it calls somebody, kept beside them: reaches anybody but its own holder, a front door's and an app's, and is believed by nothing |
 | `PhoneService/Add`, `Erase`, `List` | where somebody is reached: written onto whoever holds no more than this key does, which is everybody it provisions |
 | `RelationService/Add`, `Erase`, `List` | who somebody reports to: a record no rule reads |
 | `EmailService/Get`, `List`, `IdentityService/Get`, `List` | finding somebody by an address or an `externalId`; asked of roster itself, every person's addresses and accounts at providers |

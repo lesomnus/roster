@@ -21,6 +21,7 @@ import (
 	"github.com/lesomnus/roster/cmd"
 	"github.com/lesomnus/roster/internal/ent/audit"
 	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/forget"
 	"github.com/lesomnus/roster/server/keys"
 	"github.com/lesomnus/roster/server/pd"
@@ -102,19 +103,19 @@ func TestWhatASweepCollectsIsSaidUnderTheTenantItWasOf(t *testing.T) {
 		who := app.HolderRef_builder{Id: of.who.Bytes()}.Build()
 
 		attempt, err := b.Ungated.Continuation().Add(ctx, app.ContinuationAddRequest_builder{
-			Holder: who, Secret: sweepable(t), Issuer: by, DateExpires: past,
+			Holder: who, Secret: sweepable(t), IssuedTo: by, DateExpired: past,
 		}.Build())
 		x.NoError(err)
 		gone[mustId(t, attempt.GetId())] = of.tenant
 
 		link, err := b.Ungated.Link().Add(ctx, app.LinkAddRequest_builder{
-			Holder: who, Secret: sweepable(t), Issuer: by, DateExpires: past,
+			Holder: who, Secret: sweepable(t), IssuedTo: by, DateExpired: past,
 		}.Build())
 		x.NoError(err)
 		gone[mustId(t, link.GetId())] = of.tenant
 
 		delegation, err := b.Ungated.Delegation().Add(ctx, app.DelegationAddRequest_builder{
-			Holder: who, Secret: sweepable(t), Issuer: by, Methods: []string{app.HolderService_Get_FullMethodName}, DateExpires: past,
+			Holder: who, Secret: sweepable(t), IssuedTo: by, Methods: []string{app.HolderService_Get_FullMethodName}, DateExpired: past,
 		}.Build())
 		x.NoError(err)
 		gone[mustId(t, delegation.GetId())] = of.tenant
@@ -126,7 +127,7 @@ func TestWhatASweepCollectsIsSaidUnderTheTenantItWasOf(t *testing.T) {
 		}.Build())
 		x.NoError(err)
 		_, err = b.Ungated.HostProof().Patch(ctx, app.HostProofPatchRequest_builder{
-			Ref: app.HostProofRef_builder{Id: claim.GetId()}.Build(), DateExpires: past, DateUpdated: claim.GetDateUpdated(),
+			Ref: app.HostProofRef_builder{Id: claim.GetId()}.Build(), DateExpired: past, DateUpdated: claim.GetDateUpdated(),
 		}.Build())
 		x.NoError(err)
 		gone[mustId(t, claim.GetId())] = of.tenant
@@ -175,7 +176,7 @@ func TestWhatASweepCollectsIsSaidUnderTheTenantItWasOf(t *testing.T) {
 		x.NotZero(n)
 	}
 
-	wentUnder(t, ctx, b, gone, keys.Expired, vouch.Expired, prove.Expired, session.Expired, forget.DestroyedConsent)
+	wentUnder(t, ctx, b, gone, keys.Expired, vouch.ContinuationExpired, vouch.LinkExpired, prove.Expired, session.Expired, forget.DestroyedConsent)
 	x.NoError(rows())
 
 	// So a tenant's own reader of its trail is answered what went of theirs,
@@ -245,7 +246,7 @@ func TestWhatGoesWithAPersonOrATenantIsSaidUnderThatTenant(t *testing.T) {
 
 	seoul := b.site(t, ctx, b.Fabrikam, "seoul")
 	ops := b.team(t, ctx, seoul, "ops")
-	x.NoError(b.Ent.Tenant.UpdateOneId(b.Fabrikam.Uuid()).SetDateClosed(time.Now()).Exec(ctx))
+	x.NoError(b.Ent.Tenant.UpdateOneId(b.Fabrikam.Uuid()).SetDateClosed(time.Now()).Exec(bare.TrustAdmission(ctx)))
 	_, err = forget.DestroyTenant(ctx, b.Ent, b.Fabrikam, p, cs, nil)
 	x.NoError(err)
 	wentUnder(t, ctx, b, map[pdid.Id]pdid.Id{seoul: b.Fabrikam, ops: b.Fabrikam}, forget.DestroyedTenant)

@@ -10,12 +10,10 @@ import (
 	"io"
 	"net"
 	"os"
-	"slices"
 	"strings"
 
 	"github.com/lesomnus/xli"
 	"github.com/lesomnus/xli/arg"
-	"github.com/lesomnus/xli/flg"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
@@ -38,8 +36,8 @@ import (
 //
 // Nothing here says which entities there are or which verbs they have. `ls`
 // exists for an entity that declared `list:` and not otherwise, so the commands
-// and the schema cannot disagree; see `payday/pdcmd`. One verb is taken back
-// out by hand, since the schema declares it and no server does it: a tenant's
+// and the schema cannot disagree; see `payday/pdcmd`. One verb is put in by
+// hand where the schema has none, to say what is done instead: a tenant's
 // `erase` ([newCmdTenantNotErased]).
 //
 // # Two ways in, and `client.addr` chooses -- or `--HAL` does
@@ -195,11 +193,12 @@ func NewCmdEntities(c *cmd.Config) xli.Commands {
 	}
 
 	overlays(t)
+	handsOverSaid(t)
 	nowhere(t)
 
-	if err := t.Replace("tenant/erase", newCmdTenantNotErased()); err != nil {
-		// A path the schema no longer has, which is a mistake in this file
-		// rather than something a deployment can cause.
+	if err := t.Add("tenant/erase", newCmdTenantNotErased()); err != nil {
+		// A path the schema has, which is a mistake in this file rather than
+		// something a deployment can cause.
 		panic(err)
 	}
 
@@ -224,10 +223,7 @@ func NewCmdEntities(c *cmd.Config) xli.Commands {
 	}
 	add.Handler = xli.Chain(xli.OnRun(tenantNamed), add.Handler)
 
-	cs := t.Commands()
-	formatsFirst(cs)
-
-	return cs
+	return t.Commands()
 }
 
 // tenantNamed refuses `tenant add` that names no alias, by NAME or in REQ.
@@ -269,60 +265,17 @@ func tenantNamed(ctx context.Context, cl *xli.Command, next xli.Next) error {
 		}
 	}
 
-	return errors.New("NAME: which tenant, as @alias -- roster tenant add @contoso -- or an alias in REQ. " +
-		"A tenant is not erased, so one added under an alias nobody chose costs a close and a forget")
-}
-
-// formatsFirst puts [formatsOf] in front of every command of `cs`, and of the
-// commands under them, that reads `-o` or `--in`: before the connection is
-// opened, which each generated command opens first.
-//
-// payday's verbs merge the request, make the call, and only then resolve the
-// printer: `roster --as admin holder add -o yaml @acme/f1` answered `-o yaml:
-// not a format` with status 1, and the person had been added; `erase` the
-// same (#284). A failure said of a write that was made is worse than either
-// alone. The order is payday's to mend; until it is, the tree roster builds
-// asks first.
-func formatsFirst(cs xli.Commands) {
-	for _, v := range cs {
-		formatsFirst(v.Commands)
-		if v.Flags.Get("output") == nil && v.Flags.Get("in") == nil {
-			continue
-		}
-
-		v.Handler = xli.Chain(xli.OnRun(formatsOf), v.Handler)
-	}
-}
-
-// formatsOf refuses an `-o` or an `--in` that is none of payday's, in payday's
-// own words, and lets every other through: a format it names, and a template
-// that parses.
-func formatsOf(ctx context.Context, cl *xli.Command, next xli.Next) error {
-	if v, ok := flg.Find[string](cl, "output"); ok && v != "" {
-		switch {
-		case slices.Contains([]string{"pretty", "json", "protojson", "prototext", "name", "table", "wide"}, v):
-		case strings.HasPrefix(v, "template="):
-			if _, err := pdcmd.Template(strings.TrimPrefix(v, "template=")); err != nil {
-				return fmt.Errorf("-o %s: %w", v, err)
-			}
-		default:
-			return fmt.Errorf("-o %s: not a format; one of pretty, json, prototext, protojson, name, table, wide, template=...", v)
-		}
-	}
-	if v, ok := flg.Find[string](cl, "in"); ok && v != "" && v != "json" && v != "protojson" {
-		return fmt.Errorf("--in %s: not an input format; one of json, protojson", v)
-	}
-
-	return next(ctx)
+	return invocation(errors.New("NAME: which tenant, as @alias -- roster tenant add @contoso -- or an alias in REQ. " +
+		"A tenant is not erased, so one added under an alias nobody chose costs a close and a forget"))
 }
 
 // nowhere takes out of `t` the commands the schema builds that work in neither
-// mode: the trail's general writes, which no server takes (*the trail is
-// written by what happened, not by anybody asking*). They were offered by
-// `--help` on both planes, and each could only refuse (#284). A function
-// because both trees have them, as [overlays] is.
+// mode: the trail's `add`, which payday's recorder calls in process and no
+// server takes from a caller (*the trail is written by what happened, not by
+// anybody asking*). It was offered by `--help` on both planes, and could only
+// refuse (#284). A function because both trees have them, as [overlays] is.
 func nowhere(t *pdcmd.Tree) {
-	for _, path := range []string{"audit/add", "audit/patch", "audit/erase"} {
+	for _, path := range []string{"audit/add"} {
 		if err := t.Drop(path); err != nil {
 			// A path the schema no longer has, which is a mistake in this
 			// file rather than something a deployment can cause.
@@ -331,13 +284,14 @@ func nowhere(t *pdcmd.Tree) {
 	}
 }
 
-// newCmdTenantNotErased is what stands where `tenant erase` was built.
+// newCmdTenantNotErased is what stands where `tenant erase` would be.
 //
-// The tree is built from the schema, and `Tenant` declares an erase, so there
+// The tree is built from the schema, and `Tenant` declared an erase, so there
 // was a `roster tenant erase`. It could never work: every row of a tenant is
 // keyed to it, and what the command printed was the database's own words about
-// a foreign key, at every point of a tenant's life (#279). The server refuses
-// the method now, in a sentence ([core.NotErased]).
+// a foreign key, at every point of a tenant's life (#279). `Tenant` has no
+// `Erase` now, so the tree builds no command, and this one says what does end
+// a tenant ([core.NotErased]).
 //
 // # Not offered, and answered all the same
 //
@@ -361,7 +315,7 @@ func newCmdTenantNotErased() *xli.Command {
 		Args: arg.Args{&arg.RestStrings{Name: "REF", Brief: "ignored"}},
 
 		Handler: xli.OnRun(func(context.Context, *xli.Command, xli.Next) error {
-			return errors.New(core.NotErased)
+			return invocation(errors.New(core.NotErased))
 		}),
 	}
 }
@@ -408,7 +362,7 @@ func overlays(t *pdcmd.Tree) {
 		{"holder/enable", "roster.HolderService.Enable", "let a disabled somebody back in"},
 		{"holder/invalidate", "roster.HolderService.Invalidate", "void everything issued to somebody before now"},
 		{"holder/signs-in", "roster.HolderService.SignsIn", "how somebody signs in: identities, credentials, keys"},
-		{"holder/reaches", "roster.HolderService.Reaches", "what somebody may call, from every role they hold"},
+		{"holder/reaches", "roster.HolderService.Reaches", "what somebody may call at an app, from its roles; {\"roster\": true} for roster's"},
 		{"holder/search", "roster.HolderService.Search", "find people by a fragment of a name or alias, a department, an employee number"},
 		{"holder/portray", "roster.HolderService.Portray", "keep an image as somebody's picture, or take theirs away; roster makes the sizes"},
 		{"holder/fill", "roster.HolderService.Fill", "write a name or a picture where somebody's profile has none, and nothing else"},
@@ -422,8 +376,11 @@ func overlays(t *pdcmd.Tree) {
 		{"role/narrow", "roster.RoleService.Narrow", "take methods out of a role and add none; only what you hold, and never the tenant's last administrator"},
 		{"role/hands-over", "roster.RoleService.HandsOver", "which of a list of methods hand over more than they read as, where they would be held"},
 		{"connection/update", "roster.ConnectionService.Update", "a provider's issuer, client id, scopes, secret ref, subject claim, note; never its name"},
+		{"badge/enrol", "roster.BadgeService.Enrol", "give somebody a badge and a PIN, or replace theirs whole; the request on stdin, as -, so the PIN is in no history"},
+		{"badge/unlock", "roster.BadgeService.Unlock", "open a badge too many wrong PINs locked, leaving the PIN"},
+		{"badge/verify", "roster.BadgeService.Verify", "ask whether a PIN is the one for a badge, as a station of the caller's tenant does; the request on stdin, as -"},
 		{"identity/resubject", "roster.IdentityService.Resubject", "move somebody's identity to the claim their connection now names; once, and only from `sub`"},
-		{"email/verify", "roster.EmailService.Verify", "mint a link that proves an address, printed once; delivering it is yours"},
+		{"email/claim", "roster.EmailService.Claim", "mint a link that proves an address, printed once; delivering it is yours"},
 		{"email/confirm", "roster.EmailService.Confirm", "spend a verify link, and stamp the address it was minted for"},
 		{"consent/agree", "roster.ConsentService.Agree", "record somebody agreeing to an app's documents, each at the version they read; as the app"},
 		{"consent/withdraw", "roster.ConsentService.Withdraw", "record somebody withdrawing their agreement to an optional document; as the app"},
@@ -551,13 +508,17 @@ func (l local) Connect(ctx context.Context) (pdcmd.Conn, func(), error) {
 }
 
 // saidWho refuses a command at the box that was not told who is at the shell,
-// where the deployment has operators to name: one with a control plane.
+// where the deployment has operators to name: one with a control plane. The
+// entity commands, `key list`, and every command that writes somebody's way
+// in ask it -- `key add|revoke`, `control key add`, `vouch reset|set|unlock`
+// on either plane, `control vouch enrol|prove`, `restore` -- and
+// `docs/usage/cli.md` lists them (#284).
 //
 // Asked of the configuration, before anything is opened. Without a control
 // plane there is nobody `--as` could name, and [atTheBox] says the deployment.
 func saidWho(c *cmd.Config) error {
 	if c.Control.Serves() && strings.TrimSpace(c.Client.As) == "" {
-		return cmd.ErrUnnamed
+		return invocation(cmd.ErrUnnamed)
 	}
 
 	return nil
@@ -606,8 +567,9 @@ func namedAt(ctx context.Context, c *cmd.Config, s *cmd.Server) (*cmd.Operator, 
 // shell by `by` where a name was given ([cmd.Server.AtTheShell]): what a
 // command writing somebody's way in or their standing does, so that the write
 // is a row of the access record naming who made it, as the same write through
-// the entity tree is (#284). Where no name was given it is the write alone, as
-// it was: whether these commands require one is the owner's to decide.
+// the entity tree is (#284). Each of those refuses to run without a name where
+// the deployment has a control plane ([saidWho]), so no name is a deployment
+// with no operators to name, and the write is the deployment's alone.
 //
 // `method` is the RPC the act is over the wire, which is what a reviewer reads
 // the row by -- and what every line of the trail the act writes is called,
@@ -731,7 +693,8 @@ func unheard(_ any, _ grpc.ServerStream, info *grpc.StreamServerInfo, _ grpc.Str
 //
 // There is no `--credential` flag and there will not be, for the reason
 // `roster key add` takes no key: an argument is in the shell history and in the
-// process list. `client.auth.credential_file` is what a mounted secret uses.
+// process list. `client.auth.credential: ${file:/path}` is what a mounted
+// secret uses.
 type remote struct{ c *cmd.Config }
 
 func (r remote) Connect(ctx context.Context) (pdcmd.Conn, func(), error) {

@@ -98,8 +98,9 @@ func (s *Server) listUsers(ctx context.Context, w http.ResponseWriter, r *http.R
 	}
 	items := []any{}
 	for i := start - 1; i < len(ids) && len(items) < count; i++ {
-		// Somebody counted and not answered -- erased since, or a row a file
-		// declares -- is skipped, where the whole list was `404`.
+		// Somebody counted and not answered -- erased since, or a front
+		// door's row or an app's -- is skipped, where the whole list was
+		// `404`.
 		p, err := s.read(ctx, t, ids[i])
 		if err != nil {
 			var nf *problem
@@ -254,7 +255,7 @@ func (s *Server) told(ctx context.Context, ref *rstr.HolderRef) ([]byte, error) 
 // the refusal itself arrives only on the day they leave.
 func (s *Server) tell(ctx context.Context, r *http.Request, t *tenancy, p *person, c *changes) error {
 	h := p.holder
-	req := rstr.HolderTellRequest_builder{Ref: rstr.HolderRef_builder{Id: h.GetId()}.Build()}
+	entry := rstr.DirectoryEntry_builder{}
 	said := false
 
 	if c.externalId != nil {
@@ -263,7 +264,7 @@ func (s *Server) tell(ctx context.Context, r *http.Request, t *tenancy, p *perso
 			want = ""
 		}
 		if want != h.GetDirectorySubject() {
-			req.Subject, said = proto.String(want), true
+			entry.Subject, said = proto.String(want), true
 			if want != "" && p.linked == "" {
 				s.c.Log.WarnContext(r.Context(),
 					"scim: matched by their address and not linked, so the directory cannot suspend them; "+
@@ -284,7 +285,7 @@ func (s *Server) tell(ctx context.Context, r *http.Request, t *tenancy, p *perso
 			want = ""
 		}
 		if want != h.GetDirectoryAddress() {
-			req.Address, said = proto.String(want), true
+			entry.Address, said = proto.String(want), true
 		}
 	}
 	if want := c.name(); want != "" {
@@ -292,14 +293,17 @@ func (s *Server) tell(ctx context.Context, r *http.Request, t *tenancy, p *perso
 			want = ""
 		}
 		if want != h.GetDirectoryName() {
-			req.Name, said = proto.String(want), true
+			entry.Name, said = proto.String(want), true
 		}
 	}
 	if !said {
 		return nil
 	}
 
-	_, err := s.roster.Holder().Tell(ctx, req.Build())
+	_, err := s.roster.Holder().Tell(ctx, rstr.HolderTellRequest_builder{
+		Ref:   rstr.HolderRef_builder{Id: h.GetId()}.Build(),
+		Entry: entry.Build(),
+	}.Build())
 
 	return err
 }
@@ -321,8 +325,8 @@ func asProblem(err error, p **problem) bool {
 //
 // Each is asked [Server.present], one call that reads nothing personal. It
 // read each person whole, three calls and three rows of the access record, on
-// every page. So the count may hold somebody no page shows: a holder a file
-// declares who has an account at the connection, which nothing makes unless
+// every page. So the count may hold somebody no page shows: a front door's
+// holder or an app's with an account at the connection, which nothing makes unless
 // an operator writes one, or somebody erased between the count and the page,
 // which skips whom [Server.read] does not answer. It is not made exact by
 // reading `labels`, which are personal, for everybody.
@@ -456,6 +460,9 @@ func (s *Server) createUser(ctx context.Context, w http.ResponseWriter, r *http.
 	if u.department != nil {
 		profile.Department = *u.department
 	}
+	if u.title != nil {
+		profile.Title = *u.title
+	}
 	if u.employeeNo != nil {
 		profile.EmployeeNo = *u.employeeNo
 	}
@@ -514,7 +521,7 @@ func (s *Server) named(ctx context.Context, u *incoming, address string, id []by
 		}
 	}
 	if n := front.Address(u.userName); n != address {
-		if _, err := s.roster.Holder().Tell(ctx, rstr.HolderTellRequest_builder{Ref: ref, Name: proto.String(n)}.Build()); err != nil {
+		if _, err := s.roster.Holder().Tell(ctx, rstr.HolderTellRequest_builder{Ref: ref, Entry: rstr.DirectoryEntry_builder{Name: proto.String(n)}.Build()}.Build()); err != nil {
 			return err
 		}
 	}
@@ -624,8 +631,10 @@ func (s *Server) change(ctx context.Context, w http.ResponseWriter, r *http.Requ
 			if err == nil {
 				break
 			}
-			code := status.Code(err)
-			if (code == codes.Aborted || code == codes.FailedPrecondition) && try < 3 {
+			// `Aborted` is the version that moved, and it alone: a rule's
+			// refusal is `FailedPrecondition`, which asking again does not
+			// mend, and was asked three times more while the two shared it.
+			if status.Code(err) == codes.Aborted && try < 3 {
 				continue
 			}
 
@@ -679,6 +688,9 @@ func (s *Server) reprofile(ctx context.Context, ref *rstr.HolderRef, c *changes)
 	}
 	if c.department != nil {
 		now.SetDepartment(*c.department)
+	}
+	if c.title != nil {
+		now.SetTitle(*c.title)
 	}
 	if c.employeeNo != nil {
 		now.SetEmployeeNo(*c.employeeNo)

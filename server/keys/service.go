@@ -2,6 +2,7 @@ package keys
 
 import (
 	"context"
+	"crypto/subtle"
 	"strings"
 
 	"google.golang.org/grpc/codes"
@@ -29,7 +30,9 @@ import (
 // and nobody introspects them -- they are presented *to* roster, never received
 // by anybody else.
 //
-// This is a product app asking about a token one of **its** users holds. Its
+// This is a product app asking about a token one of **its** users holds --
+// one minted for that app, which is answered to it and to no other
+// ([spentAt]). Its
 // rows are about people, its resolver looks up a holder, and a key identifier
 // handed to it resolves to nobody -- or worse, to a holder it creates on the
 // spot for a row that is not a person. So what crosses here is the holder the
@@ -49,9 +52,10 @@ import (
 //
 // `s` has no wall on it, for the reason `cmd.Resolver` and `vouch.Verify` do:
 // this is asked before anybody has been resolved to a person, so there is no
-// frame to narrow by. It is also the only way to read the row at all --
-// `ApiKeyService`'s generated reads are shut a method at a time, precisely
-// because its `Get` answers with the verifier.
+// frame to narrow by. No read a caller has would do: `ApiKeyService/Get` and
+// `/List` are served behind the gate and the wall, which ask for the person
+// this is asked to find, answer no verifier, and refuse a key named by one at
+// every port.
 func Service(s app.Server) pdpb.TokenServiceServer { return service{s: s} }
 
 type service struct {
@@ -98,7 +102,8 @@ func (v service) Introspect(ctx context.Context, req *pdpb.TokenIntrospectReques
 	}
 
 	k, err := find(ctx, v.s, token)
-	if status.Code(err) == codes.PermissionDenied {
+	switch status.Code(err) {
+	case codes.PermissionDenied:
 		// The read was refused by `server/core`'s reach rule, which is about
 		// the row's holder and not about this caller holding the token: a
 		// caller narrower than whoever the token is about is told so by name.
@@ -106,6 +111,12 @@ func (v service) Introspect(ctx context.Context, req *pdpb.TokenIntrospectReques
 		// that a found string tells its holder nothing -- not that it is real,
 		// and not whose. The one caller the read is not refused to is the one it
 		// was issued to (`coreDelegation`), which is the caller this answers.
+		err = status.Error(codes.NotFound, "no such token")
+	case codes.NotFound:
+		// And in one sentence, the door's. The code was one and the words
+		// were three -- the generated read's for a row nobody has, `no such
+		// key` for one expired, `no such token` for a holder suspended -- and
+		// an app holding this method read which by the message.
 		err = status.Error(codes.NotFound, "no such token")
 	}
 	if err != nil {
@@ -124,6 +135,11 @@ func (v service) Introspect(ctx context.Context, req *pdpb.TokenIntrospectReques
 			return nil, status.Error(codes.NotFound, "no such token")
 		}
 		if err := issued(k, f.Actor); err != nil {
+			return nil, err
+		}
+	}
+	if strings.HasPrefix(token, PrefixTenant) {
+		if err := spentAt(ctx, k); err != nil {
 			return nil, err
 		}
 	}
@@ -148,12 +164,42 @@ func (v service) Introspect(ctx context.Context, req *pdpb.TokenIntrospectReques
 		TenantId: h.GetTenant().GetId(),
 
 		Grant: grantOf(k.Methods),
+
+		// The app's word about the key, as it was given (`ApiKey.scope`).
+		// Only the app the key is for gets this far ([spentAt]), so it is
+		// answered to that app and to nobody else, and nothing here has read
+		// it: what it names is the app's to apply.
+		Scope: k.Scope,
 	}
 	if !k.Expires.IsZero() {
-		res.DateExpires = timestamppb.New(k.Expires)
+		res.DateExpired = timestamppb.New(k.Expires)
 	}
 
 	return res.Build(), nil
+}
+
+// spentAt says whether the caller is the app a tenant's key is for.
+//
+// # A key is answered to the app it is for
+//
+// Any app that could call this was answered whose a key is and what it names,
+// so a key minted for one app was the same key at every app that read the
+// same names (`ApiKey.app`). A key for an app is answered to that app alone:
+// the caller is the holder the key says, by the frame's actor -- the app's own
+// key resolved to it, or a deployment key narrowed to the holder a tenant
+// nominated -- as a delegation is answered only to the caller it was issued
+// to. And a key of roster's own is spent by presenting it to roster, and is
+// answered to no app.
+//
+// Anything else is the answer a token that is none gets, in its one sentence:
+// told apart, it says the string is a real key, and whose app's.
+func spentAt(ctx context.Context, k *bearer) error {
+	f, ok := frame.From(ctx)
+	if !ok || k.ForRoster() || f.Actor.IsZero() || subtle.ConstantTimeCompare(k.App, f.Actor.Bytes()) != 1 {
+		return status.Error(codes.NotFound, "no such token")
+	}
+
+	return nil
 }
 
 // grantOf is what the key was narrowed to, encoded the way payday reads one.

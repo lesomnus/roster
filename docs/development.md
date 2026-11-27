@@ -36,6 +36,13 @@ packages cannot have an edge between them and the tenant wall is an edge.
 `pd gen` refuses the alternative rather than generating an app whose wall has
 nothing to stand on.
 
+**And one file in a second proto package, `roster.hook.v1`**: `proto/hook/v1/hook.proto`,
+the contract of the service a deployment names to refuse writes, which roster
+calls and does not serve. It is versioned apart from the entities, and in the
+same Go package as everything generated, since an app is one; so
+`proto/app/apikey.proto` says `option (payday.app) = {}`, which tells `pd gen`
+that `roster` is the package payday's entities are copied into.
+
 ## Generating
 
 ```sh
@@ -82,10 +89,13 @@ Neither says anything when it cannot -- a `replace`, a workspace, a build with n
 version are all somebody developing. While developing, `db.migrate: true` swaps
 the second refusal for `ent.Schema.Create`; that is a decision about who may
 alter tables, so it should be made on purpose rather than left on. There is no
-migrations directory. From the first app's launch on, what a change means for a
-running deployment is written beside the change; until then, a change that breaks
-what one stored moves the compatibility epoch instead and says which roster to
-migrate on first ([CLAUDE.md](../CLAUDE.md)).
+migrations directory. What a change means for a running deployment is written
+beside the change, and a change to what roster stores carries what is stored: a
+rename through payday's rename lists, a default for a required column that comes
+to a table with rows, a mapping for a value whose shape changes. The
+compatibility epoch moves only where what an earlier build stored cannot be read
+by the next one, and only on the owner's word, asked before the change is
+written ([CLAUDE.md](../CLAUDE.md)).
 
 ## Adding an entity
 
@@ -171,8 +181,8 @@ dependency.
 is the generator's to decide.
 
 React is a **peer** dependency of payday and an optional one. `payday/store` and
-`payday/query` know nothing about it; `payday/react` is thirty lines of
-`useSyncExternalStore` over them.
+`payday/query` know nothing about it; `payday/react` is a few hooks (`useQuery`,
+`useCall`, `useRow`, `useWrites`) of `useSyncExternalStore` over them.
 
 ### The sandbox
 
@@ -346,9 +356,10 @@ uses the real account backend.
 
 `npm run dev:sandbox` compiles the server into the page -- `GOOS=js GOARCH=wasm`,
 SQLite in a Worker, a message port instead of HTTP/2. A reload is a fresh
-deployment. One instance serves **two** servers, because the admin console reaches
-`control.http` and `admin.http`, and the page dials the second by name on the
-same socket. The cookie cannot work over a message port, so `wasm/sandbox`
+deployment. One instance serves a server per listener a deployment would open
+-- the control plane, the data plane with no wall that the admin console's
+tenants screen reaches at `admin.http`, and the walled one the user console
+reaches -- and a page dials each by name on the same socket. The cookie cannot work over a message port, so `wasm/sandbox`
 remembers who signed in -- a sandbox being a sandbox, and `wasm/main.go` says how
 far that goes.
 
@@ -386,6 +397,24 @@ hands `set-cookie` metadata to the browser as one -- so the admin console's sign
 `AuthService.SignIn`, an RPC like every other call the page makes. It also
 removed what the route cost, which was the data plane's port answering an
 operator's password with a cookie that opened nothing.
+
+## Running the suite with every write asked of a hook
+
+```sh
+ROSTERTEST_ADMIT_EVERYTHING=1 go test ./...
+```
+
+builds every data plane the suite builds with a policy that lets every write
+through, asked about every write a hook could be (`/roster.*/*`), over every
+entity payday's admission can be installed for (`cmd.AdmitEverything`). The
+suite passes with it as it does without. That is what holds the promise a hook
+rests on: payday guards a direct write of an entity it protects, so every write
+roster makes beneath its own servers -- a sweep, a session the store writes, a
+lock, what `server/forget` destroys -- either goes through them or says it is
+the deployment's own (`bare.TrustAdmission`), and a write that does neither
+fails here and nowhere else. A test that writes a row past the servers to set
+something up says so the same way. The variable is read in a test binary
+alone; `go test` of one package takes it too.
 
 ## What the generator refuses
 

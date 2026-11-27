@@ -22,7 +22,6 @@ const (
 	CredentialService_Add_FullMethodName    = "/roster.CredentialService/Add"
 	CredentialService_Get_FullMethodName    = "/roster.CredentialService/Get"
 	CredentialService_Patch_FullMethodName  = "/roster.CredentialService/Patch"
-	CredentialService_Apply_FullMethodName  = "/roster.CredentialService/Apply"
 	CredentialService_Erase_FullMethodName  = "/roster.CredentialService/Erase"
 	CredentialService_List_FullMethodName   = "/roster.CredentialService/List"
 	CredentialService_Watch_FullMethodName  = "/roster.CredentialService/Watch"
@@ -42,23 +41,29 @@ type CredentialServiceClient interface {
 	Get(ctx context.Context, in *CredentialGetRequest, opts ...grpc.CallOption) (*Credential, error)
 	// Patch updates an existing Credential
 	Patch(ctx context.Context, in *CredentialPatchRequest, opts ...grpc.CallOption) (*Credential, error)
-	// Apply applies a patch document to an existing Credential
-	Apply(ctx context.Context, in *CredentialApplyRequest, opts ...grpc.CallOption) (*Credential, error)
 	// Erase deletes a Credential
 	Erase(ctx context.Context, in *CredentialRef, opts ...grpc.CallOption) (*CredentialEraseResponse, error)
 	// List reads Credentials a page at a time.
 	List(ctx context.Context, in *CredentialListRequest, opts ...grpc.CallOption) (*CredentialListResponse, error)
 	// Watch the Credentials this caller may see, as they are now and as they change.
 	//
-	// What arrives is **state and never a delta**, so a client converges rather
-	// than replays: it keeps what it was last told about a row and replaces it.
-	// An event it did not receive is one it does not need, since the next one
-	// about that row carries the whole of it.
+	// What arrives is **state and never a delta**: an item is the whole of a row
+	// as this caller's Get reads it when the item is sent, and a client replaces
+	// what it held of that row. An item is sent when a write touches a row the
+	// stream is about, so a row erased, or taken out of this caller's sight by a
+	// write, arrives with no value. A row that leaves this caller's sight with no
+	// write to it -- what they may see changed, not the row -- is not said, and a
+	// client goes on holding it for as long as the stream is open.
+	//
+	// A stream that cannot keep up is ended, and is not let skip: an open stream
+	// has missed nothing. One that ended has, and asking again is how it is put
+	// right, since the first message of the new one is everything that matches
+	// then; a row that stopped matching in between is in no message of either.
 	//
 	// The first message is everything that matches right now, so a client does
 	// not have to List first and race the subscription. A row may arrive twice --
 	// once in that first message and once as a change that happened while it was
-	// being read -- and that is harmless for the same reason.
+	// being read -- and that is harmless, since each is the whole row.
 	Watch(ctx context.Context, in *CredentialWatchRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[CredentialWatchResponse], error)
 	// Unlock opens an account too many wrong answers closed, without touching the
 	// secret. Whose credential it is, by reference -- an operator naming somebody
@@ -71,9 +76,9 @@ type CredentialServiceClient interface {
 	// so "may open a locked account" is grantable only by being nameable, apart
 	// from "may rewrite the row". The same argument `HolderService.Enable` makes.
 	Unlock(ctx context.Context, in *CredentialUnlockRequest, opts ...grpc.CallOption) (*CredentialUnlockResponse, error)
-	// Set writes somebody's secret to the one given, hashing it. The operator
-	// write `Vouch.Set` was, now on the entity, named by a reference rather than
-	// a sign-in form -- the email/address addressing stays with the recovery
+	// Set writes the caller's own secret to the one given, hashing it. What
+	// `Vouch.Set` was, now on the entity, named by a reference rather than a
+	// sign-in form -- the email/address addressing stays with the recovery
 	// flow, which is where the Email lookup belongs.
 	//
 	// It hashes because it compares (D14): the caller sends plaintext, the layer
@@ -166,18 +171,18 @@ type CredentialServiceClient interface {
 	//
 	// # Whose, three ways, and never two at once
 	//
-	// `ref` is one of a customer's, in full, on a plane with many tenants where a
-	// name alone answers to more than one. `email` is one of their addresses,
+	// `holder` is one of a customer's, in full, on a plane with many tenants
+	// where a name alone answers to more than one. `email` is one of their addresses,
 	// which is the form an operator's console has when somebody writes in.
 	// `holder_alias` is a bare alias on the control plane's one tenant, **created
 	// if it is not there**, because a row a console has just named is not one set
-	// up on purpose beforehand. Giving more than one is refused rather than
-	// resolved in an order this comment would then have to define.
+	// up on purpose beforehand. The three are a `oneof`, so a request carries
+	// one or none, and none is refused.
 	//
 	// Which plane a caller is on is not a field: it is `WithPrefix`, one per
 	// stack, the same fact `ApiKey.Issue` reads. So `holder_alias` off the
-	// control plane and `ref`/`email` on it are each refused by the wiring rather
-	// than by a flag somebody could send.
+	// control plane and `holder`/`email` on it are each refused by the wiring
+	// rather than by a flag somebody could send.
 	Issue(ctx context.Context, in *CredentialIssueRequest, opts ...grpc.CallOption) (*CredentialIssueResponse, error)
 }
 
@@ -213,16 +218,6 @@ func (c *credentialServiceClient) Patch(ctx context.Context, in *CredentialPatch
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Credential)
 	err := c.cc.Invoke(ctx, CredentialService_Patch_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *credentialServiceClient) Apply(ctx context.Context, in *CredentialApplyRequest, opts ...grpc.CallOption) (*Credential, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(Credential)
-	err := c.cc.Invoke(ctx, CredentialService_Apply_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -318,23 +313,29 @@ type CredentialServiceServer interface {
 	Get(context.Context, *CredentialGetRequest) (*Credential, error)
 	// Patch updates an existing Credential
 	Patch(context.Context, *CredentialPatchRequest) (*Credential, error)
-	// Apply applies a patch document to an existing Credential
-	Apply(context.Context, *CredentialApplyRequest) (*Credential, error)
 	// Erase deletes a Credential
 	Erase(context.Context, *CredentialRef) (*CredentialEraseResponse, error)
 	// List reads Credentials a page at a time.
 	List(context.Context, *CredentialListRequest) (*CredentialListResponse, error)
 	// Watch the Credentials this caller may see, as they are now and as they change.
 	//
-	// What arrives is **state and never a delta**, so a client converges rather
-	// than replays: it keeps what it was last told about a row and replaces it.
-	// An event it did not receive is one it does not need, since the next one
-	// about that row carries the whole of it.
+	// What arrives is **state and never a delta**: an item is the whole of a row
+	// as this caller's Get reads it when the item is sent, and a client replaces
+	// what it held of that row. An item is sent when a write touches a row the
+	// stream is about, so a row erased, or taken out of this caller's sight by a
+	// write, arrives with no value. A row that leaves this caller's sight with no
+	// write to it -- what they may see changed, not the row -- is not said, and a
+	// client goes on holding it for as long as the stream is open.
+	//
+	// A stream that cannot keep up is ended, and is not let skip: an open stream
+	// has missed nothing. One that ended has, and asking again is how it is put
+	// right, since the first message of the new one is everything that matches
+	// then; a row that stopped matching in between is in no message of either.
 	//
 	// The first message is everything that matches right now, so a client does
 	// not have to List first and race the subscription. A row may arrive twice --
 	// once in that first message and once as a change that happened while it was
-	// being read -- and that is harmless for the same reason.
+	// being read -- and that is harmless, since each is the whole row.
 	Watch(*CredentialWatchRequest, grpc.ServerStreamingServer[CredentialWatchResponse]) error
 	// Unlock opens an account too many wrong answers closed, without touching the
 	// secret. Whose credential it is, by reference -- an operator naming somebody
@@ -347,9 +348,9 @@ type CredentialServiceServer interface {
 	// so "may open a locked account" is grantable only by being nameable, apart
 	// from "may rewrite the row". The same argument `HolderService.Enable` makes.
 	Unlock(context.Context, *CredentialUnlockRequest) (*CredentialUnlockResponse, error)
-	// Set writes somebody's secret to the one given, hashing it. The operator
-	// write `Vouch.Set` was, now on the entity, named by a reference rather than
-	// a sign-in form -- the email/address addressing stays with the recovery
+	// Set writes the caller's own secret to the one given, hashing it. What
+	// `Vouch.Set` was, now on the entity, named by a reference rather than a
+	// sign-in form -- the email/address addressing stays with the recovery
 	// flow, which is where the Email lookup belongs.
 	//
 	// It hashes because it compares (D14): the caller sends plaintext, the layer
@@ -442,18 +443,18 @@ type CredentialServiceServer interface {
 	//
 	// # Whose, three ways, and never two at once
 	//
-	// `ref` is one of a customer's, in full, on a plane with many tenants where a
-	// name alone answers to more than one. `email` is one of their addresses,
+	// `holder` is one of a customer's, in full, on a plane with many tenants
+	// where a name alone answers to more than one. `email` is one of their addresses,
 	// which is the form an operator's console has when somebody writes in.
 	// `holder_alias` is a bare alias on the control plane's one tenant, **created
 	// if it is not there**, because a row a console has just named is not one set
-	// up on purpose beforehand. Giving more than one is refused rather than
-	// resolved in an order this comment would then have to define.
+	// up on purpose beforehand. The three are a `oneof`, so a request carries
+	// one or none, and none is refused.
 	//
 	// Which plane a caller is on is not a field: it is `WithPrefix`, one per
 	// stack, the same fact `ApiKey.Issue` reads. So `holder_alias` off the
-	// control plane and `ref`/`email` on it are each refused by the wiring rather
-	// than by a flag somebody could send.
+	// control plane and `holder`/`email` on it are each refused by the wiring
+	// rather than by a flag somebody could send.
 	Issue(context.Context, *CredentialIssueRequest) (*CredentialIssueResponse, error)
 	mustEmbedUnimplementedCredentialServiceServer()
 }
@@ -473,9 +474,6 @@ func (UnimplementedCredentialServiceServer) Get(context.Context, *CredentialGetR
 }
 func (UnimplementedCredentialServiceServer) Patch(context.Context, *CredentialPatchRequest) (*Credential, error) {
 	return nil, status.Error(codes.Unimplemented, "method Patch not implemented")
-}
-func (UnimplementedCredentialServiceServer) Apply(context.Context, *CredentialApplyRequest) (*Credential, error) {
-	return nil, status.Error(codes.Unimplemented, "method Apply not implemented")
 }
 func (UnimplementedCredentialServiceServer) Erase(context.Context, *CredentialRef) (*CredentialEraseResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Erase not implemented")
@@ -569,24 +567,6 @@ func _CredentialService_Patch_Handler(srv interface{}, ctx context.Context, dec 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(CredentialServiceServer).Patch(ctx, req.(*CredentialPatchRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _CredentialService_Apply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(CredentialApplyRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(CredentialServiceServer).Apply(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: CredentialService_Apply_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(CredentialServiceServer).Apply(ctx, req.(*CredentialApplyRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -728,10 +708,6 @@ var CredentialService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Patch",
 			Handler:    _CredentialService_Patch_Handler,
-		},
-		{
-			MethodName: "Apply",
-			Handler:    _CredentialService_Apply_Handler,
 		},
 		{
 			MethodName: "Erase",

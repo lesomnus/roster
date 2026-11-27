@@ -55,11 +55,11 @@ const getMe = "/roster.MeService/Get"
 
 // namesNobody is a set of field names that are somebody rather than something.
 //
-// A request may carry an identifier without being about a person -- `Unlink`
-// takes the identifier of an `Identity` row, which is a *which* and never a
-// *whose*, because the query that finds it is narrowed by the caller first. So
-// the test below cannot simply refuse every field; what it refuses is a field
-// that names a **subject**, and these are the names this schema gives one.
+// A request may carry an identifier without being about a person -- one that
+// names a row of the caller's own, found by a query narrowed by the caller
+// first, is a *which* and never a *whose*. So the test below cannot simply
+// refuse every field; what it refuses is a field that names a **subject**, and
+// these are the names this schema gives one.
 var namesNobody = map[string]bool{
 	"actor":    true,
 	"email":    true,
@@ -508,9 +508,9 @@ func TestNobodyEnrolsASecondFactorOnSomebodyWiderThanThey(t *testing.T) {
 
 	enrol := func(c context.Context, who pdid.Id, name string) error {
 		_, err := b.Walled.Credential().Enrol(c, app.CredentialEnrolRequest_builder{
-			Ref:  app.HolderRef_builder{Id: who.Bytes()}.Build(),
-			Kind: vouch.KindTotp,
-			Name: name,
+			Holder: app.HolderRef_builder{Id: who.Bytes()}.Build(),
+			Kind:   vouch.KindTotp,
+			Name:   name,
 		}.Build())
 
 		return err
@@ -631,7 +631,7 @@ func TestAResetIsMadeByWhoeverIsAskingAndNotByTheDeployment(t *testing.T) {
 	v := b.operated()
 	reset := func(c context.Context, who pdid.Id) (string, error) {
 		res, err := v.Issue(c, app.CredentialIssueRequest_builder{
-			Ref: app.HolderRef_builder{Id: who.Bytes()}.Build(),
+			Holder: app.HolderRef_builder{Id: who.Bytes()}.Build(),
 		}.Build())
 
 		return res.GetSecret(), err

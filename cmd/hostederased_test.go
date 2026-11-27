@@ -39,7 +39,7 @@ func TestANameErasedAnswersNobodyAndANameMovedAnswersWhoHasIt(t *testing.T) {
 	// Somebody of each tenant, under the same alias, with a password each.
 	password := func(who pdid.Id) string {
 		res, err := b.Ungated.Credential().Issue(ctx, app.CredentialIssueRequest_builder{
-			Ref: app.HolderRef_builder{Id: who.Bytes()}.Build(),
+			Holder: app.HolderRef_builder{Id: who.Bytes()}.Build(),
 		}.Build())
 		require.NoError(t, err)
 
@@ -51,7 +51,7 @@ func TestANameErasedAnswersNobodyAndANameMovedAnswersWhoHasIt(t *testing.T) {
 	auth := app.NewAuthServiceClient(pdtest.Serve(t, b.grpc(t)))
 	signIn := func(secret string) error {
 		at := metadata.NewOutgoingContext(ctx, arrivingAt(t, name))
-		_, err := auth.SignIn(at, app.AuthSignInRequest_builder{Alias: "someone", Password: secret}.Build())
+		_, err := auth.SignIn(at, app.AuthSignInRequest_builder{Alias: "someone", Secret: []byte(secret)}.Build())
 
 		return err
 	}

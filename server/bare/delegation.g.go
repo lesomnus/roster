@@ -11,7 +11,6 @@ import (
 	delegation "github.com/lesomnus/roster/internal/ent/delegation"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
 	rstr "github.com/lesomnus/roster/rstr"
-	ent1 "github.com/protobuf-orm/ent"
 	dialect "github.com/protobuf-orm/ent/dialect"
 	sql "github.com/protobuf-orm/ent/dialect/sql"
 	sqlgraph "github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -35,11 +34,14 @@ type DelegationServiceServer struct {
 //
 // It takes the options of [Server] so that what is built here can be told
 // where to report its writes and what it may see. Built without them, it
-// reports nowhere and sees everything.
+// reports nowhere and sees everything. An invalid option panics; use NewServer
+// to handle configuration errors before constructing individual services.
 func NewDelegationServiceServer(db *ent.Client, opts ...Option) rstr.DelegationServiceServer {
 	s := Server{Store: Store{Db: db}}
 	for _, opt := range opts {
-		opt(&s)
+		if err := opt(&s); err != nil {
+			panic(err)
+		}
 	}
 	return DelegationServiceServer{Store: s.Store}
 }
@@ -147,9 +149,9 @@ func (st DelegationServiceServer) create(ctx context.Context, req *rstr.Delegati
 		q.SetMethods(u)
 	}
 	q.SetSecret(req.GetSecret())
-	q.SetIssuer(req.GetIssuer())
-	if req.HasDateExpires() {
-		q.SetDateExpires(req.GetDateExpires().AsTime())
+	q.SetIssuedTo(req.GetIssuedTo())
+	if req.HasDateExpired() {
+		q.SetDateExpired(req.GetDateExpired().AsTime())
 	}
 	if req.HasDateAuthenticated() {
 		q.SetDateAuthenticated(req.GetDateAuthenticated().AsTime())
@@ -164,7 +166,10 @@ func (st DelegationServiceServer) create(ctx context.Context, req *rstr.Delegati
 }
 
 func (s DelegationServiceServer) Add(ctx context.Context, req *rstr.DelegationAddRequest) (*rstr.Delegation, error) {
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
+	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -179,7 +184,7 @@ func (s DelegationServiceServer) Add(ctx context.Context, req *rstr.DelegationAd
 	}
 
 	var stored *ent.Delegation
-	if snapshotOptions(s.Rec, rstr.DelegationService_Add_FullMethodName).Value {
+	if s.images(rstr.DelegationService_Add_FullMethodName).Value {
 		q.Stored(&stored)
 	}
 
@@ -205,10 +210,11 @@ func (s DelegationServiceServer) Add(ctx context.Context, req *rstr.DelegationAd
 	if stored != nil {
 		value = s.image(stored.Proto())
 	}
-	if err := record(ctx, s.Rec, st.Db, Change{
-		By:    rstr.DelegationService_Add_FullMethodName,
-		Key:   u.Id,
-		Value: value,
+	if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+		Entity: "roster.Delegation",
+		By:     rstr.DelegationService_Add_FullMethodName,
+		Key:    u.Id,
+		Value:  value,
 	}); err != nil {
 		return nil, err
 	}
@@ -295,11 +301,11 @@ func DelegationSelectedFields(m *rstr.DelegationSelect) []string {
 	if m.GetSecret() {
 		vs = append(vs, delegation.FieldSecret)
 	}
-	if m.GetIssuer() {
-		vs = append(vs, delegation.FieldIssuer)
+	if m.GetIssuedTo() {
+		vs = append(vs, delegation.FieldIssuedTo)
 	}
-	if m.GetDateExpires() {
-		vs = append(vs, delegation.FieldDateExpires)
+	if m.GetDateExpired() {
+		vs = append(vs, delegation.FieldDateExpired)
 	}
 	if m.GetDateAuthenticated() {
 		vs = append(vs, delegation.FieldDateAuthenticated)
@@ -354,6 +360,9 @@ func DelegationSelectInit(ctx context.Context, scope Scope, q *ent.DelegationQue
 }
 
 func (s DelegationServiceServer) Patch(ctx context.Context, req *rstr.DelegationPatchRequest) (*rstr.Delegation, error) {
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
 	doc, err := ormpatch.FromPatchRequest(delegationOrmEntity, req.ProtoReflect(), nil)
 	if err != nil {
 		if _, ok := status.FromError(err); ok {
@@ -400,14 +409,7 @@ func DelegationGetKey(ctx context.Context, db *ent.Client, ref *rstr.DelegationR
 var delegationOrmEntity = ormpatch.MustEntityOf(rstr.File_app_delegation_proto, "Delegation")
 
 var delegationPatchColumns = entpatch.Columns{
-	1: delegation.FieldId, 2: delegation.HolderColumn, 8: delegation.FieldMethods, 9: delegation.FieldSecret, 10: delegation.FieldIssuer, 11: delegation.FieldDateExpires, 12: delegation.FieldDateAuthenticated, 13: delegation.FieldDateUpdated, 14: delegation.FieldDateErased, 15: delegation.FieldDateCreated}
-
-func (s DelegationServiceServer) Apply(ctx context.Context, req *rstr.DelegationApplyRequest) (*rstr.Delegation, error) {
-	if !req.HasPatch() {
-		return nil, status.Errorf(codes.InvalidArgument, "%s", ormpatch.ErrNoPatch)
-	}
-	return s.apply(ctx, req.GetRef(), req.GetPatch(), rstr.DelegationService_Apply_FullMethodName)
-}
+	1: delegation.FieldId, 2: delegation.HolderColumn, 8: delegation.FieldMethods, 9: delegation.FieldSecret, 10: delegation.FieldIssuedTo, 11: delegation.FieldDateExpired, 12: delegation.FieldDateAuthenticated, 13: delegation.FieldDateUpdated, 14: delegation.FieldDateErased, 15: delegation.FieldDateCreated}
 
 func (s DelegationServiceServer) apply(ctx context.Context, ref *rstr.DelegationRef, doc *patchpb.Patch, by string) (*rstr.Delegation, error) {
 	plan := &ormpatch.Plan{Entity: delegationOrmEntity}
@@ -430,7 +432,7 @@ func (s DelegationServiceServer) apply(ctx context.Context, ref *rstr.Delegation
 		return nil, status.Errorf(codes.Internal, "%s", err)
 	}
 
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, true)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -451,7 +453,7 @@ func (s DelegationServiceServer) apply(ctx context.Context, ref *rstr.Delegation
 	}
 
 	var previous *rstr.Delegation
-	images := snapshotOptions(s.Rec, by)
+	images := s.images(by)
 	if images.Previous && mod != nil {
 		u, err := st.snapshot(ctx, p, true)
 		if err != nil {
@@ -520,7 +522,8 @@ func (s DelegationServiceServer) apply(ctx context.Context, ref *rstr.Delegation
 		if images.Value {
 			value = s.image(out)
 		}
-		if err := record(ctx, s.Rec, st.Db, Change{
+		if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+			Entity:   "roster.Delegation",
 			By:       by,
 			Key:      k,
 			Patch:    doc,
@@ -537,6 +540,9 @@ func (s DelegationServiceServer) apply(ctx context.Context, ref *rstr.Delegation
 }
 
 func (s DelegationServiceServer) Erase(ctx context.Context, req *rstr.DelegationRef) (*rstr.DelegationEraseResponse, error) {
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
 	p, err := DelegationPick(req)
 	if err != nil {
 		return nil, err
@@ -546,7 +552,7 @@ func (s DelegationServiceServer) Erase(ctx context.Context, req *rstr.Delegation
 		return nil, err
 	}
 
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -557,8 +563,8 @@ func (s DelegationServiceServer) Erase(ctx context.Context, req *rstr.Delegation
 
 	var k any
 	var previous *rstr.Delegation
-	if s.Rec != nil {
-		images := snapshotOptions(s.Rec, rstr.DelegationService_Erase_FullMethodName)
+	if s.Rec != nil || s.admission != nil {
+		images := s.images(rstr.DelegationService_Erase_FullMethodName)
 		var v *ent.Delegation
 		var err error
 		if images.Previous {
@@ -589,7 +595,8 @@ func (s DelegationServiceServer) Erase(ctx context.Context, req *rstr.Delegation
 		return nil, err
 	}
 	if n > 0 {
-		if err := record(ctx, s.Rec, st.Db, Change{
+		if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+			Entity:   "roster.Delegation",
 			By:       rstr.DelegationService_Erase_FullMethodName,
 			Key:      k,
 			Previous: previous,

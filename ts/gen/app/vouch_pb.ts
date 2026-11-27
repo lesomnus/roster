@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/vouch.proto.
  */
 export const file_app_vouch: GenFile = /*@__PURE__*/
-  fileDesc("Cg9hcHAvdm91Y2gucHJvdG8SBnJvc3RlciJGCghWb3VjaFdobxIKCgJpZBgBIAEoDBIOCgZ0ZW5hbnQYAiABKAkSDQoFYWxpYXMYAyABKAkSDwoHYWRkcmVzcxgEIAEoCSJ3CgpWb3VjaENsYWltEg4KBnRlbmFudBgBIAEoDBIQCghwcm92aWRlchgCIAEoCRIPCgdzdWJqZWN0GAMgASgJEjYKEmRhdGVfYXV0aGVudGljYXRlZBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiXwoSVm91Y2hWZXJpZnlSZXF1ZXN0Eh0KA3dobxgBIAEoCzIQLnJvc3Rlci5Wb3VjaFdobxIMCgRraW5kGAggASgJEg4KBnNlY3JldBgJIAEoDBIMCgRuYW1lGAUgASgJIoQBCgtWb3VjaEZhY3RvchIMCgRraW5kGAggASgJEgwKBG5hbWUYBSABKAkSLwoLZGF0ZV9sb2NrZWQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDWNyZWRlbnRpYWxfaWQYCSABKAkSEQoJY2hhbGxlbmdlGAogASgJIsMBChNWb3VjaFZlcmlmeVJlc3BvbnNlEgoKAm9rGAEgASgIEg4KBmhvbGRlchgCIAEoDBIOCgZ0ZW5hbnQYAyABKAwSLwoLZGF0ZV9sb2NrZWQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCXNhdGlzZmllZBgKIAMoCRImCglhdmFpbGFibGUYCyADKAsyEy5yb3N0ZXIuVm91Y2hGYWN0b3ISFAoMY29udGludWF0aW9uGAwgASgJIlgKFFZvdWNoQ29udGludWVSZXF1ZXN0EhQKDGNvbnRpbnVhdGlvbhgBIAEoCRIMCgRraW5kGAggASgJEg4KBnNlY3JldBgJIAEoDBIMCgRuYW1lGAUgASgJIkYKFVZvdWNoQ29udGludWVSZXNwb25zZRItCgh2ZXJpZmllZBgBIAEoCzIbLnJvc3Rlci5Wb3VjaFZlcmlmeVJlc3BvbnNlIroBChRWb3VjaERlbGVnYXRlUmVxdWVzdBIdCgN3aG8YASABKAsyEC5yb3N0ZXIuVm91Y2hXaG8SDAoEa2luZBgIIAEoCRIOCgZzZWNyZXQYCSABKAwSFAoMY29udGludWF0aW9uGAwgASgJEgwKBG5hbWUYBSABKAkSDwoHbWV0aG9kcxgKIAMoCRIwCgxkYXRlX2V4cGlyZXMYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIoYBChJWb3VjaEFjY2VwdFJlcXVlc3QSIQoFY2xhaW0YASABKAsyEi5yb3N0ZXIuVm91Y2hDbGFpbRIPCgdtZXRob2RzGAIgAygJEjAKDGRhdGVfZXhwaXJlcxgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASCgoCYXQYBCABKAkizAEKFVZvdWNoRGVsZWdhdGVSZXNwb25zZRItCgh2ZXJpZmllZBgBIAEoCzIbLnJvc3Rlci5Wb3VjaFZlcmlmeVJlc3BvbnNlEg0KBXRva2VuGAogASgJEjAKDGRhdGVfZXhwaXJlcxgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEbGluaxgMIAEoCRI1ChFkYXRlX2xpbmtfZXhwaXJlcxgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiYwoQVm91Y2hMaW5rUmVxdWVzdBIdCgN3aG8YASABKAsyEC5yb3N0ZXIuVm91Y2hXaG8SMAoMZGF0ZV9leHBpcmVzGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJUChFWb3VjaExpbmtSZXNwb25zZRINCgV0b2tlbhgBIAEoCRIwCgxkYXRlX2V4cGlyZXMYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkcKFVZvdWNoTGVhdmVMaW5rUmVxdWVzdBIdCgN3aG8YASABKAsyEC5yb3N0ZXIuVm91Y2hXaG8SDwoHYWRkcmVzcxgCIAEoCSJqChZWb3VjaExlYXZlTGlua1Jlc3BvbnNlEg0KBXRva2VuGAEgASgJEg8KB2FkZHJlc3MYAiABKAkSMAoMZGF0ZV9leHBpcmVzGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIzChFWb3VjaExlYXZlUmVxdWVzdBINCgV0b2tlbhgBIAEoCRIPCgdjb25maXJtGAIgASgJImYKElZvdWNoUmVkZWVtUmVxdWVzdBINCgV0b2tlbhgBIAEoCRIPCgdtZXRob2RzGAogAygJEjAKDGRhdGVfZXhwaXJlcxgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAyswQKDFZvdWNoU2VydmljZRJBCgZWZXJpZnkSGi5yb3N0ZXIuVm91Y2hWZXJpZnlSZXF1ZXN0Ghsucm9zdGVyLlZvdWNoVmVyaWZ5UmVzcG9uc2USRwoIRGVsZWdhdGUSHC5yb3N0ZXIuVm91Y2hEZWxlZ2F0ZVJlcXVlc3QaHS5yb3N0ZXIuVm91Y2hEZWxlZ2F0ZVJlc3BvbnNlEjsKBExpbmsSGC5yb3N0ZXIuVm91Y2hMaW5rUmVxdWVzdBoZLnJvc3Rlci5Wb3VjaExpbmtSZXNwb25zZRJDCgZSZWRlZW0SGi5yb3N0ZXIuVm91Y2hSZWRlZW1SZXF1ZXN0Gh0ucm9zdGVyLlZvdWNoRGVsZWdhdGVSZXNwb25zZRJKCglMZWF2ZUxpbmsSHS5yb3N0ZXIuVm91Y2hMZWF2ZUxpbmtSZXF1ZXN0Gh4ucm9zdGVyLlZvdWNoTGVhdmVMaW5rUmVzcG9uc2USOwoFTGVhdmUSGS5yb3N0ZXIuVm91Y2hMZWF2ZVJlcXVlc3QaFy5yb3N0ZXIuTWVMZWF2ZVJlc3BvbnNlEkcKCENvbnRpbnVlEhwucm9zdGVyLlZvdWNoQ29udGludWVSZXF1ZXN0Gh0ucm9zdGVyLlZvdWNoQ29udGludWVSZXNwb25zZRJDCgZBY2NlcHQSGi5yb3N0ZXIuVm91Y2hBY2NlcHRSZXF1ZXN0Gh0ucm9zdGVyLlZvdWNoRGVsZWdhdGVSZXNwb25zZUImWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RykgMCCAJiCGVkaXRpb25zcOgH", [file_app_me, file_google_protobuf_timestamp]);
+  fileDesc("Cg9hcHAvdm91Y2gucHJvdG8SBnJvc3RlciJhCghWb3VjaFdobxIKCgJpZBgBIAEoDBIjCgZ0ZW5hbnQYBSABKAsyEy5yb3N0ZXIuVm91Y2hUZW5hbnQSDQoFYWxpYXMYAyABKAkSDwoHYWRkcmVzcxgEIAEoCUoECAIQAyIzCgtWb3VjaFRlbmFudBIMCgJpZBgBIAEoDEgAEg8KBWFsaWFzGAQgASgJSABCBQoDa2V5IncKClZvdWNoQ2xhaW0SDgoGdGVuYW50GAEgASgMEhAKCHByb3ZpZGVyGAIgASgJEg8KB3N1YmplY3QYAyABKAkSNgoSZGF0ZV9hdXRoZW50aWNhdGVkGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJfChJWb3VjaFZlcmlmeVJlcXVlc3QSHQoDd2hvGAEgASgLMhAucm9zdGVyLlZvdWNoV2hvEgwKBGtpbmQYCCABKAkSDgoGc2VjcmV0GAkgASgMEgwKBG5hbWUYBSABKAkihgEKC1ZvdWNoRmFjdG9yEgwKBGtpbmQYCCABKAkSDAoEbmFtZRgFIAEoCRIxCg1kYXRlX3VubG9ja2VkGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIVCg1jcmVkZW50aWFsX2lkGAkgASgJEhEKCWNoYWxsZW5nZRgKIAEoCSLFAQoTVm91Y2hWZXJpZnlSZXNwb25zZRIKCgJvaxgBIAEoCBIOCgZob2xkZXIYAiABKAwSDgoGdGVuYW50GAMgASgMEjEKDWRhdGVfdW5sb2NrZWQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCXNhdGlzZmllZBgKIAMoCRImCglhdmFpbGFibGUYCyADKAsyEy5yb3N0ZXIuVm91Y2hGYWN0b3ISFAoMY29udGludWF0aW9uGAwgASgJIlgKFFZvdWNoQ29udGludWVSZXF1ZXN0EhQKDGNvbnRpbnVhdGlvbhgBIAEoCRIMCgRraW5kGAggASgJEg4KBnNlY3JldBgJIAEoDBIMCgRuYW1lGAUgASgJIkYKFVZvdWNoQ29udGludWVSZXNwb25zZRItCgh2ZXJpZmllZBgBIAEoCzIbLnJvc3Rlci5Wb3VjaFZlcmlmeVJlc3BvbnNlIroBChRWb3VjaERlbGVnYXRlUmVxdWVzdBIdCgN3aG8YASABKAsyEC5yb3N0ZXIuVm91Y2hXaG8SDAoEa2luZBgIIAEoCRIOCgZzZWNyZXQYCSABKAwSFAoMY29udGludWF0aW9uGAwgASgJEgwKBG5hbWUYBSABKAkSDwoHbWV0aG9kcxgKIAMoCRIwCgxkYXRlX2V4cGlyZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIoYBChJWb3VjaEFjY2VwdFJlcXVlc3QSIQoFY2xhaW0YASABKAsyEi5yb3N0ZXIuVm91Y2hDbGFpbRIPCgdtZXRob2RzGAIgAygJEjAKDGRhdGVfZXhwaXJlZBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASCgoCYXQYBCABKAkizAEKFVZvdWNoRGVsZWdhdGVSZXNwb25zZRItCgh2ZXJpZmllZBgBIAEoCzIbLnJvc3Rlci5Wb3VjaFZlcmlmeVJlc3BvbnNlEg0KBXRva2VuGAogASgJEjAKDGRhdGVfZXhwaXJlZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEbGluaxgMIAEoCRI1ChFkYXRlX2xpbmtfZXhwaXJlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiYwoQVm91Y2hMaW5rUmVxdWVzdBIdCgN3aG8YASABKAsyEC5yb3N0ZXIuVm91Y2hXaG8SMAoMZGF0ZV9leHBpcmVkGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJUChFWb3VjaExpbmtSZXNwb25zZRINCgV0b2tlbhgBIAEoCRIwCgxkYXRlX2V4cGlyZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkcKFVZvdWNoTGVhdmVMaW5rUmVxdWVzdBIdCgN3aG8YASABKAsyEC5yb3N0ZXIuVm91Y2hXaG8SDwoHYWRkcmVzcxgCIAEoCSJqChZWb3VjaExlYXZlTGlua1Jlc3BvbnNlEg0KBXRva2VuGAEgASgJEg8KB2FkZHJlc3MYAiABKAkSMAoMZGF0ZV9leHBpcmVkGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIzChFWb3VjaExlYXZlUmVxdWVzdBINCgV0b2tlbhgBIAEoCRIPCgdjb25maXJtGAIgASgJImYKElZvdWNoUmVkZWVtUmVxdWVzdBINCgV0b2tlbhgBIAEoCRIPCgdtZXRob2RzGAogAygJEjAKDGRhdGVfZXhwaXJlZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAyswQKDFZvdWNoU2VydmljZRJBCgZWZXJpZnkSGi5yb3N0ZXIuVm91Y2hWZXJpZnlSZXF1ZXN0Ghsucm9zdGVyLlZvdWNoVmVyaWZ5UmVzcG9uc2USRwoIRGVsZWdhdGUSHC5yb3N0ZXIuVm91Y2hEZWxlZ2F0ZVJlcXVlc3QaHS5yb3N0ZXIuVm91Y2hEZWxlZ2F0ZVJlc3BvbnNlEjsKBExpbmsSGC5yb3N0ZXIuVm91Y2hMaW5rUmVxdWVzdBoZLnJvc3Rlci5Wb3VjaExpbmtSZXNwb25zZRJDCgZSZWRlZW0SGi5yb3N0ZXIuVm91Y2hSZWRlZW1SZXF1ZXN0Gh0ucm9zdGVyLlZvdWNoRGVsZWdhdGVSZXNwb25zZRJKCglMZWF2ZUxpbmsSHS5yb3N0ZXIuVm91Y2hMZWF2ZUxpbmtSZXF1ZXN0Gh4ucm9zdGVyLlZvdWNoTGVhdmVMaW5rUmVzcG9uc2USOwoFTGVhdmUSGS5yb3N0ZXIuVm91Y2hMZWF2ZVJlcXVlc3QaFy5yb3N0ZXIuTWVMZWF2ZVJlc3BvbnNlEkcKCENvbnRpbnVlEhwucm9zdGVyLlZvdWNoQ29udGludWVSZXF1ZXN0Gh0ucm9zdGVyLlZvdWNoQ29udGludWVSZXNwb25zZRJDCgZBY2NlcHQSGi5yb3N0ZXIuVm91Y2hBY2NlcHRSZXF1ZXN0Gh0ucm9zdGVyLlZvdWNoRGVsZWdhdGVSZXNwb25zZUImWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RykgMCCAJiCGVkaXRpb25zcOgH", [file_app_me, file_google_protobuf_timestamp]);
 
 /**
  * VouchWho names somebody in the words a sign-in form collects.
@@ -45,8 +45,10 @@ export type VouchWho = Message<"roster.VouchWho"> & {
    * make -- or the tenant and an [VouchWho.address], which is what a form that
    * asks for an email collects.
    *
-   * The tenant comes from the front door rather than from the form:
-   * `FrontService.WhoseHost` turns the name a browser arrived at into one.
+   * The tenant by its identifier or by its alias ([VouchTenant]), and it comes
+   * from the front door rather than from the form: `FrontService.WhoseHost`
+   * answers the identifier of the tenant a browser arrived at, and that is
+   * passed as it is.
    *
    * **Optional for a caller that is inside a tenant**, which a front door
    * holding one key per tenant is: the key already says which one, `Verify`
@@ -56,9 +58,9 @@ export type VouchWho = Message<"roster.VouchWho"> & {
    * tenant -- an `rk_`, or one with no frame at all -- must still name it, and
    * naming none is the error it was.
    *
-   * @generated from field: string tenant = 2;
+   * @generated from field: roster.VouchTenant tenant = 5;
    */
-  tenant: string;
+  tenant?: VouchTenant | undefined;
 
   /**
    * @generated from field: string alias = 3;
@@ -101,6 +103,44 @@ export type VouchWho = Message<"roster.VouchWho"> & {
  */
 export const VouchWhoSchema: GenMessage<VouchWho> = /*@__PURE__*/
   messageDesc(file_app_vouch, 0);
+
+/**
+ * VouchTenant names a tenant: `TenantRef`'s `oneof key`, arm for arm, the
+ * same names, numbers and types.
+ *
+ * Written here rather than named, for [VouchWho]'s reason: the references are
+ * generated from the entities in a later step than this file, so a service
+ * written by hand cannot name `TenantRef`. It is that shape and nothing else,
+ * so a caller holding a `TenantRef`, or the identifier
+ * `FrontService.WhoseHost` answers, fills it in as it is.
+ *
+ * @generated from message roster.VouchTenant
+ */
+export type VouchTenant = Message<"roster.VouchTenant"> & {
+  /**
+   * @generated from oneof roster.VouchTenant.key
+   */
+  key: {
+    /**
+     * @generated from field: bytes id = 1;
+     */
+    value: Uint8Array;
+    case: "id";
+  } | {
+    /**
+     * @generated from field: string alias = 4;
+     */
+    value: string;
+    case: "alias";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message roster.VouchTenant.
+ * Use `create(VouchTenantSchema)` to create a new message.
+ */
+export const VouchTenantSchema: GenMessage<VouchTenant> = /*@__PURE__*/
+  messageDesc(file_app_vouch, 1);
 
 /**
  * VouchClaim is what a front door read out of a token it verified.
@@ -177,7 +217,7 @@ export type VouchClaim = Message<"roster.VouchClaim"> & {
  * Use `create(VouchClaimSchema)` to create a new message.
  */
 export const VouchClaimSchema: GenMessage<VouchClaim> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 1);
+  messageDesc(file_app_vouch, 2);
 
 /**
  * @generated from message roster.VouchVerifyRequest
@@ -234,15 +274,15 @@ export type VouchVerifyRequest = Message<"roster.VouchVerifyRequest"> & {
  * Use `create(VouchVerifyRequestSchema)` to create a new message.
  */
 export const VouchVerifyRequestSchema: GenMessage<VouchVerifyRequest> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 2);
+  messageDesc(file_app_vouch, 3);
 
 /**
  * VouchFactor is one way somebody can prove themselves, and when.
  *
- * A message rather than a bare kind, for the reason `MeCredential` is one: a
- * person may be locked out of their second factor with their password fine, and
- * a page told only the kind draws a form that is already dead. Both fields are
- * **facts**; a display name, an order or a "required" flag is where D21's
+ * A message rather than a bare kind, for the reason `SignInCredential` is one:
+ * a person may be locked out of their second factor with their password fine,
+ * and a page told only the kind draws a form that is already dead. Both fields
+ * are **facts**; a display name, an order or a "required" flag is where D21's
  * warning about Kratos bites, and the shape is what makes that boundary
  * visible rather than tempting.
  *
@@ -267,9 +307,9 @@ export type VouchFactor = Message<"roster.VouchFactor"> & {
   /**
    * When they may try this one again, and unset for one that is open.
    *
-   * @generated from field: google.protobuf.Timestamp date_locked = 4;
+   * @generated from field: google.protobuf.Timestamp date_unlocked = 4;
    */
-  dateLocked?: Timestamp | undefined;
+  dateUnlocked?: Timestamp | undefined;
 
   /**
    * For `webauthn`: the credential identifier the authenticator chose, as a
@@ -306,7 +346,7 @@ export type VouchFactor = Message<"roster.VouchFactor"> & {
  * Use `create(VouchFactorSchema)` to create a new message.
  */
 export const VouchFactorSchema: GenMessage<VouchFactor> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 3);
+  messageDesc(file_app_vouch, 4);
 
 /**
  * @generated from message roster.VouchVerifyResponse
@@ -349,9 +389,9 @@ export type VouchVerifyResponse = Message<"roster.VouchVerifyResponse"> & {
    * product where somebody locked out is told nothing and tries forever, and
    * being locked out is already something they can discover by succeeding.
    *
-   * @generated from field: google.protobuf.Timestamp date_locked = 4;
+   * @generated from field: google.protobuf.Timestamp date_unlocked = 4;
    */
-  dateLocked?: Timestamp | undefined;
+  dateUnlocked?: Timestamp | undefined;
 
   /**
    * What has been proved so far, and what else this person has.
@@ -392,7 +432,7 @@ export type VouchVerifyResponse = Message<"roster.VouchVerifyResponse"> & {
  * Use `create(VouchVerifyResponseSchema)` to create a new message.
  */
 export const VouchVerifyResponseSchema: GenMessage<VouchVerifyResponse> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 4);
+  messageDesc(file_app_vouch, 5);
 
 /**
  * @generated from message roster.VouchContinueRequest
@@ -428,7 +468,7 @@ export type VouchContinueRequest = Message<"roster.VouchContinueRequest"> & {
  * Use `create(VouchContinueRequestSchema)` to create a new message.
  */
 export const VouchContinueRequestSchema: GenMessage<VouchContinueRequest> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 5);
+  messageDesc(file_app_vouch, 6);
 
 /**
  * @generated from message roster.VouchContinueResponse
@@ -448,7 +488,7 @@ export type VouchContinueResponse = Message<"roster.VouchContinueResponse"> & {
  * Use `create(VouchContinueResponseSchema)` to create a new message.
  */
 export const VouchContinueResponseSchema: GenMessage<VouchContinueResponse> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 6);
+  messageDesc(file_app_vouch, 7);
 
 /**
  * @generated from message roster.VouchDelegateRequest
@@ -541,9 +581,9 @@ export type VouchDelegateRequest = Message<"roster.VouchDelegateRequest"> & {
    *
    * A time in the past is refused rather than clamped.
    *
-   * @generated from field: google.protobuf.Timestamp date_expires = 11;
+   * @generated from field: google.protobuf.Timestamp date_expired = 11;
    */
-  dateExpires?: Timestamp | undefined;
+  dateExpired?: Timestamp | undefined;
 };
 
 /**
@@ -551,7 +591,7 @@ export type VouchDelegateRequest = Message<"roster.VouchDelegateRequest"> & {
  * Use `create(VouchDelegateRequestSchema)` to create a new message.
  */
 export const VouchDelegateRequestSchema: GenMessage<VouchDelegateRequest> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 7);
+  messageDesc(file_app_vouch, 8);
 
 /**
  * @generated from message roster.VouchAcceptRequest
@@ -576,9 +616,9 @@ export type VouchAcceptRequest = Message<"roster.VouchAcceptRequest"> & {
   /**
    * When it stops working. Unset is `keys.DelegateFor`, which is minutes.
    *
-   * @generated from field: google.protobuf.Timestamp date_expires = 3;
+   * @generated from field: google.protobuf.Timestamp date_expired = 3;
    */
-  dateExpires?: Timestamp | undefined;
+  dateExpired?: Timestamp | undefined;
 
   /**
    * A name the person's own tenant answers at, to also mint a **link** for:
@@ -629,7 +669,7 @@ export type VouchAcceptRequest = Message<"roster.VouchAcceptRequest"> & {
  * Use `create(VouchAcceptRequestSchema)` to create a new message.
  */
 export const VouchAcceptRequestSchema: GenMessage<VouchAcceptRequest> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 8);
+  messageDesc(file_app_vouch, 9);
 
 /**
  * @generated from message roster.VouchDelegateResponse
@@ -662,9 +702,9 @@ export type VouchDelegateResponse = Message<"roster.VouchDelegateResponse"> & {
   /**
    * When it stops working, which is always set when a token is.
    *
-   * @generated from field: google.protobuf.Timestamp date_expires = 11;
+   * @generated from field: google.protobuf.Timestamp date_expired = 11;
    */
-  dateExpires?: Timestamp | undefined;
+  dateExpired?: Timestamp | undefined;
 
   /**
    * The link, when [VouchAcceptRequest.at] asked for one, and the only time it
@@ -683,9 +723,9 @@ export type VouchDelegateResponse = Message<"roster.VouchDelegateResponse"> & {
   /**
    * When the link stops working, set exactly when the link is.
    *
-   * @generated from field: google.protobuf.Timestamp date_link_expires = 13;
+   * @generated from field: google.protobuf.Timestamp date_link_expired = 13;
    */
-  dateLinkExpires?: Timestamp | undefined;
+  dateLinkExpired?: Timestamp | undefined;
 };
 
 /**
@@ -693,7 +733,7 @@ export type VouchDelegateResponse = Message<"roster.VouchDelegateResponse"> & {
  * Use `create(VouchDelegateResponseSchema)` to create a new message.
  */
 export const VouchDelegateResponseSchema: GenMessage<VouchDelegateResponse> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 9);
+  messageDesc(file_app_vouch, 10);
 
 /**
  * @generated from message roster.VouchLinkRequest
@@ -712,9 +752,9 @@ export type VouchLinkRequest = Message<"roster.VouchLinkRequest"> & {
    * caller's to know -- but how long a way into somebody's account may lie
    * around is not.
    *
-   * @generated from field: google.protobuf.Timestamp date_expires = 11;
+   * @generated from field: google.protobuf.Timestamp date_expired = 11;
    */
-  dateExpires?: Timestamp | undefined;
+  dateExpired?: Timestamp | undefined;
 };
 
 /**
@@ -722,7 +762,7 @@ export type VouchLinkRequest = Message<"roster.VouchLinkRequest"> & {
  * Use `create(VouchLinkRequestSchema)` to create a new message.
  */
 export const VouchLinkRequestSchema: GenMessage<VouchLinkRequest> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 10);
+  messageDesc(file_app_vouch, 11);
 
 /**
  * @generated from message roster.VouchLinkResponse
@@ -740,9 +780,9 @@ export type VouchLinkResponse = Message<"roster.VouchLinkResponse"> & {
   token: string;
 
   /**
-   * @generated from field: google.protobuf.Timestamp date_expires = 11;
+   * @generated from field: google.protobuf.Timestamp date_expired = 11;
    */
-  dateExpires?: Timestamp | undefined;
+  dateExpired?: Timestamp | undefined;
 };
 
 /**
@@ -750,7 +790,7 @@ export type VouchLinkResponse = Message<"roster.VouchLinkResponse"> & {
  * Use `create(VouchLinkResponseSchema)` to create a new message.
  */
 export const VouchLinkResponseSchema: GenMessage<VouchLinkResponse> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 11);
+  messageDesc(file_app_vouch, 12);
 
 /**
  * @generated from message roster.VouchLeaveLinkRequest
@@ -777,7 +817,7 @@ export type VouchLeaveLinkRequest = Message<"roster.VouchLeaveLinkRequest"> & {
  * Use `create(VouchLeaveLinkRequestSchema)` to create a new message.
  */
 export const VouchLeaveLinkRequestSchema: GenMessage<VouchLeaveLinkRequest> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 12);
+  messageDesc(file_app_vouch, 13);
 
 /**
  * @generated from message roster.VouchLeaveLinkResponse
@@ -799,9 +839,9 @@ export type VouchLeaveLinkResponse = Message<"roster.VouchLeaveLinkResponse"> & 
   address: string;
 
   /**
-   * @generated from field: google.protobuf.Timestamp date_expires = 11;
+   * @generated from field: google.protobuf.Timestamp date_expired = 11;
    */
-  dateExpires?: Timestamp | undefined;
+  dateExpired?: Timestamp | undefined;
 };
 
 /**
@@ -809,7 +849,7 @@ export type VouchLeaveLinkResponse = Message<"roster.VouchLeaveLinkResponse"> & 
  * Use `create(VouchLeaveLinkResponseSchema)` to create a new message.
  */
 export const VouchLeaveLinkResponseSchema: GenMessage<VouchLeaveLinkResponse> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 13);
+  messageDesc(file_app_vouch, 14);
 
 /**
  * @generated from message roster.VouchLeaveRequest
@@ -836,7 +876,7 @@ export type VouchLeaveRequest = Message<"roster.VouchLeaveRequest"> & {
  * Use `create(VouchLeaveRequestSchema)` to create a new message.
  */
 export const VouchLeaveRequestSchema: GenMessage<VouchLeaveRequest> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 14);
+  messageDesc(file_app_vouch, 15);
 
 /**
  * @generated from message roster.VouchRedeemRequest
@@ -861,9 +901,9 @@ export type VouchRedeemRequest = Message<"roster.VouchRedeemRequest"> & {
   /**
    * When the delegation stops working. Unset takes the default.
    *
-   * @generated from field: google.protobuf.Timestamp date_expires = 11;
+   * @generated from field: google.protobuf.Timestamp date_expired = 11;
    */
-  dateExpires?: Timestamp | undefined;
+  dateExpired?: Timestamp | undefined;
 };
 
 /**
@@ -871,7 +911,7 @@ export type VouchRedeemRequest = Message<"roster.VouchRedeemRequest"> & {
  * Use `create(VouchRedeemRequestSchema)` to create a new message.
  */
 export const VouchRedeemRequestSchema: GenMessage<VouchRedeemRequest> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 15);
+  messageDesc(file_app_vouch, 16);
 
 /**
  * VouchService is how a secret is used without ever leaving the store.
@@ -907,9 +947,9 @@ export const VouchRedeemRequestSchema: GenMessage<VouchRedeemRequest> = /*@__PUR
  *
  * [VouchService.Delegate] answers with a string and is not an exception to
  * that. What it hands back is a secret roster **made**, whose verifier goes
- * into a row before the answer leaves -- which is `IssueService`'s established
- * shape, and the opposite of answering with a verifier somebody else's password
- * is checked against.
+ * into a row before the answer leaves -- which is the shape `ApiKey.Issue` and
+ * `Credential.Issue` have, and the opposite of answering with a verifier
+ * somebody else's password is checked against.
  *
  * The distinction is the same one `Credential` states about comparison. A hash
  * that has left the store puts timing-safe comparison, attempt counting and

@@ -49,6 +49,10 @@ func everyPage[P interface {
 // name had a length (`TestAListOfPeopleAtTheirLongestIsAnswered`). Right is
 // that each write is refused, naming `subject` and the bound.
 //
+// What everybody holds is `IdentityService/Attest` now, through a front door,
+// and it writes through `Add`; so the writer here is somebody a role lets
+// call `Add` about their own row, and the bound is the form's, whoever writes.
+//
 // 255 bytes, which is what OpenID Connect lets a subject be and what a
 // directory's id for somebody already was. And a hundred accounts at that
 // length, which is the most a page holds, are one answer.
@@ -59,6 +63,7 @@ func TestAListOfAccountsAtTheirLongestIsAnswered(t *testing.T) {
 	ids, holders := app.NewIdentityServiceClient(conn), app.NewHolderServiceClient(conn)
 
 	who := b.holder(t, ctx, b.Contoso, "plain")
+	b.binds(t, who, b.role(t, ctx, "links-themselves", app.IdentityService_Add_FullMethodName), nil)
 	ref := app.HolderRef_builder{Id: who.Bytes()}.Build()
 	wire := asOverTheWire(ctx, who)
 
@@ -142,6 +147,7 @@ func TestAListOfKeysAtTheirLongestIsAnswered(t *testing.T) {
 
 	// Somebody who holds one role, and may list on a key what it covers.
 	who := b.holder(t, ctx, b.Contoso, "plain")
+	b.binds(t, who, b.role(t, ctx, "links-themselves", app.IdentityService_Add_FullMethodName), nil)
 	ref := app.HolderRef_builder{Id: who.Bytes()}.Build()
 	b.binds(t, who, b.role(t, ctx, "reads-people", "/roster.HolderService/*"), nil)
 	wire := asOverTheWire(ctx, who)
@@ -248,8 +254,13 @@ func TestWhatARoleAndADelegationListHasALength(t *testing.T) {
 		refusedAt(t, err, "methods")
 	})
 
+	// A role of an app's, which is taken as written: these are no methods
+	// roster serves, and a role of roster's is refused them for that first.
+	loft := b.holder(t, ctx, b.Contoso, "loft")
+	b.binds(t, b.ContosoUser, b.roleAtApp(t, ctx, loft, "loft-holders", "/roster.HolderService/*"), nil)
+
 	t.Run("a role widened", func(t *testing.T) {
-		role := b.role(t, ctx, "widened", "/roster.HolderService/Get")
+		role := b.roleAtApp(t, ctx, loft, "widened", "/roster.HolderService/Get")
 		_, err := b.Walled.Role().Widen(admin, app.RoleWidenRequest_builder{
 			Ref: app.RoleRef_builder{Id: role.Bytes()}.Build(), Methods: tooMany,
 		}.Build())
@@ -273,6 +284,7 @@ func TestWhatARoleAndADelegationListHasALength(t *testing.T) {
 				Tenant: at, Alias: fmt.Sprintf("longest-%d", i),
 				Name: strings.Repeat(wide, core.MaxName), Desc: strings.Repeat(wide, core.MaxDesc), Labels: labels,
 				Methods: methodsOf(keys.MaxMethodsSize/keys.MaxMethod, keys.MaxMethod),
+				App:     app.HolderRef_builder{Id: loft.Bytes()}.Build(),
 			}.Build())
 			require.NoError(t, err)
 		}

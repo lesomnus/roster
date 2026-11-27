@@ -109,7 +109,9 @@ func Admin(s *Server) (app.Server, error) {
 			core.WithKeyring(s.Keyring),
 			core.WithLockout(s.Lockout),
 			core.WithPassword(s.Password),
+			core.WithBadge(s.Badge),
 			core.WithRestoreWithin(s.RestoreWithin),
+			core.WithDelegationLife(s.DelegationLife),
 
 			// The data plane's kind: the admin port mints `rt_` for a customer's
 			// person, the same key that plane serves through `MeService`.
@@ -333,11 +335,13 @@ func (s *Server) GrpcAdmin(ctx context.Context, c Config, opts ...grpc.ServerOpt
 	rate := c.Admin.Limiter()
 
 	// An operator's stream is asked again who opened it, as a customer's is
-	// ([AskedAgain]): a session ended is a console that stops being told.
+	// ([AskedAgain]): a session ended is a console that stops being told. Asked
+	// through `Recheck`, which is no use of the session, so a console left open
+	// on a stream idles out as one left on a page does (#275).
 	policy := Policy(s.Control.Ent)
 
 	chain := grpcx.Serving(ctx, grpcx.WithDeadline(c.Admin.CallTimeout())).
-		WithStream(AskedAgain(s.recheck, s.Sessions.Handler(), Resolver(s.Control.Ungated, nil), Public, policy)).
+		WithStream(AskedAgain(s.recheck, s.Sessions.Recheck(), Resolver(s.Control.Ungated, nil), Public, policy)).
 		WithUnary(auth.InterceptorUnary(s.Sessions.Handler(), Resolver(s.Control.Ungated, nil), Public)).
 		WithStream(auth.InterceptorStream(s.Sessions.Handler(), Resolver(s.Control.Ungated, nil), Public)).
 
@@ -370,10 +374,12 @@ func (s *Server) GrpcAdmin(ctx context.Context, c Config, opts ...grpc.ServerOpt
 		With(s.accessed().Interceptor()).
 		With(gate.Interceptor(policy)).
 		WithUnary(Intent(s.Control.Ent)).
+		WithUnary(s.admitted()...).
 		With(s.Watch.Interceptor()).
 		WithUnary(grpcx.ClosedUnary(shut)).
 		WithStream(grpcx.ClosedStream(shut)).
 		WithUnary(Undeclared()).
+		With(NotByVerifier()).
 		WithUnary(Undated())
 
 	vs, err := c.Admin.GrpcOptions()
@@ -508,15 +514,23 @@ func (s *Server) GrpcAdmin(ctx context.Context, c Config, opts ...grpc.ServerOpt
 // And `Bound` and `Unsited`, which are whether a customer's binding or team
 // is there already: asked of the control plane neither ever is, and an
 // operator made each twice.
+//
+// And `Serves`, which is what a customer's role of roster's may name: what
+// this build serves, which [Build] worked out once for both planes.
+//
+// And `TenantOf`, which is of whom a customer's delegation was issued to: on
+// the control plane nobody of a customer's is anybody.
 func adminRules(s *Server) core.Rules {
 	r := Rules(s.Control.Ent)
-	r.Held = core.Held(Everything(s.Ent, s.policySources...))
+	r.Held = HeldAt(s.Ent, s.policySources...)
 	r.Everywhere = Everywhere(s.Ent, s.policySources...)
+	r.TenantOf = TenantOf(s.Ent)
 	r.Releasing = Releasing(s.Ent, s.contents)
 	r.Giving = Giving(s.Ent)
 	r.Sited = Sited(s.Ent)
 	r.Bound = Bound(s.Ent)
 	r.Unsited = Unsited(s.Ent)
+	r.Serves = Serves(s.served)
 
 	return r
 }

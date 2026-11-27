@@ -14,6 +14,7 @@ import (
 	"github.com/protobuf-orm/ent/dialect/sql"
 
 	"github.com/lesomnus/payday/audit"
+	"github.com/lesomnus/payday/grpcx"
 	"github.com/lesomnus/payday/pdid"
 	"github.com/lesomnus/payday/spin"
 	"github.com/lesomnus/payday/trail"
@@ -59,7 +60,7 @@ import (
 // # What stays
 //
 // The tenant row, and the blank `Holder` rows, because the trail names them by
-// identifier and seventeen foreign keys reach a holder. A forgotten person is a
+// identifier and twenty-two foreign keys reach a holder. A forgotten person is a
 // pseudonym reaching nothing; a destroyed tenant is the same, and for a while
 // it keeps its alias so that nobody else can be that name to its former people
 // (`Tenant.date_destroyed`).
@@ -136,6 +137,12 @@ func (r TenantResult) String() string {
 // closed tenant's people were heard shut out when it closed, and this is them
 // heard erased.
 func DestroyTenant(ctx context.Context, db *ent.Client, t pdid.Id, p trail.Policy, cs audit.Contents, q bare.Recorder) (TenantResult, error) {
+	// Through ent, past the servers, on purpose, and the deployment's own
+	// whoever runs it -- a person's window running out, an operator at the
+	// box: so where a hook is installed it is asked nothing, and payday's
+	// guard is told so (`cmd/hook.go`).
+	ctx = bare.TrustAdmission(ctx)
+
 	var out TenantResult
 
 	v, err := db.Tenant.Get(ctx, t.Uuid())
@@ -408,6 +415,14 @@ func tenanted() []subject {
 // -- that no person would choose, and that is this tenant's alone.
 func Gone(t pdid.Id) string { return "gone-" + hex.EncodeToString(t.Bytes()) }
 
+// AliasFreed is what a tenant's alias freed is called on the trail, wherever
+// it is freed: by `roster forget`, or by [SweepTenants] once its hold is over.
+// It is a patch of the tenant, and was filed under the generated method that
+// wrote it, `/roster.TenantService/Patch`, which the sweep's line still was
+// after #487 named the command's. One act, one name: [FreeAlias] gives it,
+// so that whoever calls it next cannot file the act under another.
+const AliasFreed = "roster.alias.free"
+
 // FreeAlias gives a destroyed tenant's alias back, now. Through `at` -- the
 // server the wall was never installed on -- rather than ent, so that the trail
 // records it: the sweep doing it when the hold is over, and an operator doing
@@ -436,7 +451,7 @@ func FreeAlias(ctx context.Context, at app.Server, t pdid.Id) error {
 		return fmt.Errorf("%w since %s: %s", ErrHeld, held.AsTime().Format(time.RFC3339), v.GetHold())
 	}
 
-	_, err = at.Tenant().Patch(ctx, app.TenantPatchRequest_builder{
+	_, err = at.Tenant().Patch(grpcx.AsMethod(ctx, AliasFreed), app.TenantPatchRequest_builder{
 		Ref:              app.TenantRef_builder{Id: t.Bytes()}.Build(),
 		Alias:            z.Ptr(Gone(t)),
 		DateUpdatedForce: z.Ptr(true),

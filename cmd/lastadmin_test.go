@@ -2,7 +2,6 @@ package cmd_test
 
 import (
 	"context"
-	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -182,42 +181,43 @@ func TestTwoWritesCannotBothTakeTheLast(t *testing.T) {
 		seconds[i] = ls[i].second(t, ctx)
 	}
 
-	var wg sync.WaitGroup
-	errs := make([][2]error, tenants)
+	// A pair at a time, both behind one gate: started as they were made, the
+	// first of a pair was often answered before the second began, and the
+	// test passed most runs with the tenant's lock taken out.
 	for i, l := range ls {
 		one, two := l.as, framed(ctx, seconds[i], l.tenant)
 		theirs := b.bindingOf(t, ctx, seconds[i])
-		wg.Add(2)
+		var errs []error
 		if i%2 == 0 {
-			go func() {
-				defer wg.Done()
-				_, errs[i][0] = b.Walled.Binding().Erase(one, theirs)
-			}()
-			go func() {
-				defer wg.Done()
-				_, errs[i][1] = b.Walled.Binding().Erase(two, l.binding)
-			}()
-
-			continue
+			errs = answeredByTheRule(
+				func() error {
+					_, err := b.Walled.Binding().Erase(one, theirs)
+					return err
+				},
+				func() error {
+					_, err := b.Walled.Binding().Erase(two, l.binding)
+					return err
+				},
+			)
+		} else {
+			errs = answeredByTheRule(
+				func() error {
+					_, err := b.Walled.Holder().Disable(one, app.HolderDisableRequest_builder{
+						Ref: app.HolderRef_builder{Id: seconds[i].Bytes()}.Build(),
+					}.Build())
+					return err
+				},
+				func() error {
+					_, err := b.Walled.Holder().Disable(two, app.HolderDisableRequest_builder{
+						Ref: app.HolderRef_builder{Id: l.admin.Bytes()}.Build(),
+					}.Build())
+					return err
+				},
+			)
 		}
-		go func() {
-			defer wg.Done()
-			_, errs[i][0] = b.Walled.Holder().Disable(one, app.HolderDisableRequest_builder{
-				Ref: app.HolderRef_builder{Id: seconds[i].Bytes()}.Build(),
-			}.Build())
-		}()
-		go func() {
-			defer wg.Done()
-			_, errs[i][1] = b.Walled.Holder().Disable(two, app.HolderDisableRequest_builder{
-				Ref: app.HolderRef_builder{Id: l.admin.Bytes()}.Build(),
-			}.Build())
-		}()
-	}
-	wg.Wait()
 
-	for i, l := range ls {
-		x.True(l.administered(t, ctx), "tenant %d left with nobody administering it: %v", i, errs[i])
-		x.True(errs[i][0] == nil || errs[i][1] == nil, "neither went through in tenant %d: %v", i, errs[i])
+		x.True(l.administered(t, ctx), "tenant %d left with nobody administering it: %v", i, errs)
+		x.True(errs[0] == nil || errs[1] == nil, "neither went through in tenant %d: %v", i, errs)
 	}
 }
 
@@ -231,19 +231,19 @@ func TestTwoWritesCannotBothTakeTheLast(t *testing.T) {
 func TestNobodyTakesAwayWhatARowGaveThem(t *testing.T) {
 	x := require.New(t)
 	b, ctx := build(t)
-	steward := b.grantee(t, ctx, "steward",
+	loft := b.holder(t, ctx, b.Contoso, "loft")
+	steward := b.granteeAt(t, ctx, "steward", loft, []string{
 		app.BindingService_Erase_FullMethodName,
 		app.RoleService_Erase_FullMethodName,
 		app.GroupService_Erase_FullMethodName,
 		app.GroupMembershipService_Erase_FullMethodName,
 		app.TeamMembershipService_Erase_FullMethodName,
-		"/loft.*/*",
-	)
+	}, "/loft.*/*")
 	as := framed(ctx, steward, b.Contoso)
 	victim := b.holder(t, ctx, b.Contoso, "victim")
 
 	wide := b.role(t, ctx, "wide", "/roster.HolderService/Erase")
-	narrow := b.role(t, ctx, "narrow", "/loft.AssetService/Get")
+	narrow := b.roleAtApp(t, ctx, loft, "narrow", "/loft.AssetService/Get")
 
 	// A binding.
 	b.binds(t, victim, wide, nil)
@@ -352,13 +352,13 @@ func TestAnErasedRoleGrantsNothing(t *testing.T) {
 	b.binds(t, who, r, nil)
 	held := cmd.Everything(b.Ent)
 
-	ms, _, _, err := held(ctx, who)
+	ms, _, _, _, err := held(ctx, who)
 	x.NoError(err)
 	x.Equal([]string{"/roster.HolderService/Get"}, ms)
 
 	_, err = b.Ungated.Role().Erase(ctx, roleRef(r))
 	x.NoError(err)
-	ms, sites, every, err := held(ctx, who)
+	ms, sites, _, every, err := held(ctx, who)
 	x.NoError(err)
 	x.Empty(ms, "an erased role went on granting")
 	x.Empty(sites)
@@ -388,7 +388,7 @@ func TestATeamErasedHandsOutNothing(t *testing.T) {
 	b.inTeam(t, ctx, who, team, b.role(t, ctx, "west-admin", "/roster.HolderService/Get"))
 
 	held := cmd.Everything(b.Ent)
-	ms, sites, _, err := held(ctx, who)
+	ms, sites, _, _, err := held(ctx, who)
 	x.NoError(err)
 	x.Equal([]string{"/roster.HolderService/Get"}, ms)
 	x.Len(sites, 1, "the team's site, which a place on it reaches")
@@ -397,7 +397,7 @@ func TestATeamErasedHandsOutNothing(t *testing.T) {
 	x.NoError(err)
 	x.True(gone.GetErased())
 
-	ms, sites, every, err := held(ctx, who)
+	ms, sites, _, every, err := held(ctx, who)
 	x.NoError(err)
 	x.Empty(ms, "a team that was erased went on handing out its role")
 	x.Empty(sites, "and its site")

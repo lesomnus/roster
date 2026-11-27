@@ -10,8 +10,7 @@ import type { Team, TeamSchema } from "./team_pb.js";
 import { file_app_team } from "./team_pb.js";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import type { Patch } from "../patch/patch_pb.js";
-import { file_patch_patch } from "../patch/patch_pb.js";
+import { file_orm } from "../orm_pb.js";
 import type { TenantRef, TenantSelect } from "../roster/payday/tenant_svc_pb.js";
 import { file_roster_payday_tenant_svc_g } from "../roster/payday/tenant_svc_pb.js";
 import type { Message } from "@bufbuild/protobuf";
@@ -20,7 +19,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/team_svc.g.proto.
  */
 export const file_app_team_svc_g: GenFile = /*@__PURE__*/
-  fileDesc("ChRhcHAvdGVhbV9zdmMuZy5wcm90bxIGcm9zdGVyItABCg5UZWFtQWRkUmVxdWVzdBIKCgJpZBgBIAEoDBIhCgZ0ZW5hbnQYAiABKAsyES5yb3N0ZXIuVGVuYW50UmVmEh0KBHNpdGUYAyABKAsyDy5yb3N0ZXIuU2l0ZVJlZhIUCgVhbGlhcxgEIAEoCUIFqgECCAISEwoEbmFtZRgFIAEoCUIFqgECCAISEwoEZGVzYxgGIAEoCUIFqgECCAISMAoMZGF0ZV9jcmVhdGVkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJSCg5UZWFtR2V0UmVxdWVzdBIcCgNyZWYYASABKAsyDy5yb3N0ZXIuVGVhbVJlZhIiCgZzZWxlY3QYAiABKAsyEi5yb3N0ZXIuVGVhbVNlbGVjdCJFCgdUZWFtUmVmEgwKAmlkGAEgASgMSAASJQoEc2x1ZxgEIAEoCzIVLnJvc3Rlci5UZWFtUmVmQnlTbHVnSABCBQoDa2V5Ij0KDVRlYW1SZWZCeVNsdWcSDQoFYWxpYXMYBCABKAkSHQoEc2l0ZRgDIAEoCzIPLnJvc3Rlci5TaXRlUmVmIs0BCgpUZWFtU2VsZWN0EgsKA2FsbBgBIAEoCBIkCgZ0ZW5hbnQYAiABKAsyFC5yb3N0ZXIuVGVuYW50U2VsZWN0EiAKBHNpdGUYAyABKAsyEi5yb3N0ZXIuU2l0ZVNlbGVjdBINCgVhbGlhcxgEIAEoCBIMCgRuYW1lGAUgASgIEgwKBGRlc2MYBiABKAgSFAoMZGF0ZV91cGRhdGVkGA0gASgIEhMKC2RhdGVfZXJhc2VkGA4gASgIEhQKDGRhdGVfY3JlYXRlZBgPIAEoCCKpAQoQVGVhbVBhdGNoUmVxdWVzdBIcCgNyZWYYASABKAsyDy5yb3N0ZXIuVGVhbVJlZhINCgVhbGlhcxgIIAEoCRIMCgRuYW1lGAogASgJEgwKBGRlc2MYDCABKAkSMAoMZGF0ZV91cGRhdGVkGBogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIaChJkYXRlX3VwZGF0ZWRfZm9yY2UYGyABKAgiTQoQVGVhbUFwcGx5UmVxdWVzdBIcCgNyZWYYASABKAsyDy5yb3N0ZXIuVGVhbVJlZhIbCgVwYXRjaBgCIAEoCzIMLnBhdGNoLlBhdGNoIiMKEVRlYW1FcmFzZVJlc3BvbnNlEg4KBmVyYXNlZBgBIAEoCCJ5Cg9UZWFtTGlzdFJlcXVlc3QSIwoHZmlsdGVycxgBIAMoCzISLnJvc3Rlci5UZWFtRmlsdGVyEhMKBHNpemUYAiABKAVCBaoBAggCEhQKBWFmdGVyGAMgASgJQgWqAQIIAhIWCgdyZXZlcnNlGAQgASgIQgWqAQIIAiJEChBUZWFtTGlzdFJlc3BvbnNlEhsKBWl0ZW1zGAEgAygLMgwucm9zdGVyLlRlYW0SEwoEbmV4dBgCIAEoCUIFqgECCAIibAoKVGVhbUZpbHRlchIcCgNyZWYYASABKAsyDy5yb3N0ZXIuVGVhbVJlZhIhCgZ0ZW5hbnQYAiABKAsyES5yb3N0ZXIuVGVuYW50UmVmEh0KBHNpdGUYAyABKAsyDy5yb3N0ZXIuU2l0ZVJlZiJVChBUZWFtV2F0Y2hSZXF1ZXN0EiMKB2ZpbHRlcnMYASADKAsyEi5yb3N0ZXIuVGVhbUZpbHRlchIcCg1za2lwX3NuYXBzaG90GAIgASgIQgWqAQIIAiI5ChFUZWFtV2F0Y2hSZXNwb25zZRIkCgVpdGVtcxgBIAMoCzIVLnJvc3Rlci5UZWFtV2F0Y2hJdGVtIk8KDVRlYW1XYXRjaEl0ZW0SCgoCaWQYASABKAwSGwoFdmFsdWUYAiABKAsyDC5yb3N0ZXIuVGVhbRIVCgZhY3Rpb24YAyABKAlCBaoBAggCMvkCCgtUZWFtU2VydmljZRIrCgNBZGQSFi5yb3N0ZXIuVGVhbUFkZFJlcXVlc3QaDC5yb3N0ZXIuVGVhbRIrCgNHZXQSFi5yb3N0ZXIuVGVhbUdldFJlcXVlc3QaDC5yb3N0ZXIuVGVhbRIvCgVQYXRjaBIYLnJvc3Rlci5UZWFtUGF0Y2hSZXF1ZXN0Ggwucm9zdGVyLlRlYW0SLwoFQXBwbHkSGC5yb3N0ZXIuVGVhbUFwcGx5UmVxdWVzdBoMLnJvc3Rlci5UZWFtEjMKBUVyYXNlEg8ucm9zdGVyLlRlYW1SZWYaGS5yb3N0ZXIuVGVhbUVyYXNlUmVzcG9uc2USOQoETGlzdBIXLnJvc3Rlci5UZWFtTGlzdFJlcXVlc3QaGC5yb3N0ZXIuVGVhbUxpc3RSZXNwb25zZRI+CgVXYXRjaBIYLnJvc3Rlci5UZWFtV2F0Y2hSZXF1ZXN0Ghkucm9zdGVyLlRlYW1XYXRjaFJlc3BvbnNlMAFCIVofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cmIIZWRpdGlvbnNw6Ac", [file_app_site_svc_g, file_app_team, file_google_protobuf_timestamp, file_patch_patch, file_roster_payday_tenant_svc_g]);
+  fileDesc("ChRhcHAvdGVhbV9zdmMuZy5wcm90bxIGcm9zdGVyItgBCg5UZWFtQWRkUmVxdWVzdBISCgJpZBgBIAEoDEIG6oIWAhBAEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSHQoEc2l0ZRgDIAEoCzIPLnJvc3Rlci5TaXRlUmVmEhQKBWFsaWFzGAQgASgJQgWqAQIIAhITCgRuYW1lGAUgASgJQgWqAQIIAhITCgRkZXNjGAYgASgJQgWqAQIIAhIwCgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIlIKDlRlYW1HZXRSZXF1ZXN0EhwKA3JlZhgBIAEoCzIPLnJvc3Rlci5UZWFtUmVmEiIKBnNlbGVjdBgCIAEoCzISLnJvc3Rlci5UZWFtU2VsZWN0Ik0KB1RlYW1SZWYSFAoCaWQYASABKAxCBuqCFgIQQEgAEiUKBHNsdWcYBCABKAsyFS5yb3N0ZXIuVGVhbVJlZkJ5U2x1Z0gAQgUKA2tleSI9Cg1UZWFtUmVmQnlTbHVnEg0KBWFsaWFzGAQgASgJEh0KBHNpdGUYAyABKAsyDy5yb3N0ZXIuU2l0ZVJlZiLNAQoKVGVhbVNlbGVjdBILCgNhbGwYASABKAgSJAoGdGVuYW50GAIgASgLMhQucm9zdGVyLlRlbmFudFNlbGVjdBIgCgRzaXRlGAMgASgLMhIucm9zdGVyLlNpdGVTZWxlY3QSDQoFYWxpYXMYBCABKAgSDAoEbmFtZRgFIAEoCBIMCgRkZXNjGAYgASgIEhQKDGRhdGVfdXBkYXRlZBgNIAEoCBITCgtkYXRlX2VyYXNlZBgOIAEoCBIUCgxkYXRlX2NyZWF0ZWQYDyABKAgiqQEKEFRlYW1QYXRjaFJlcXVlc3QSHAoDcmVmGAEgASgLMg8ucm9zdGVyLlRlYW1SZWYSDQoFYWxpYXMYCCABKAkSDAoEbmFtZRgKIAEoCRIMCgRkZXNjGAwgASgJEjAKDGRhdGVfdXBkYXRlZBgaIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZGF0ZV91cGRhdGVkX2ZvcmNlGBsgASgIIiMKEVRlYW1FcmFzZVJlc3BvbnNlEg4KBmVyYXNlZBgBIAEoCCKdAQoPVGVhbUxpc3RSZXF1ZXN0EiMKB2ZpbHRlcnMYASADKAsyEi5yb3N0ZXIuVGVhbUZpbHRlchITCgRzaXplGAIgASgFQgWqAQIIAhIUCgVhZnRlchgDIAEoCUIFqgECCAISFgoHcmV2ZXJzZRgEIAEoCEIFqgECCAISIgoGc2VsZWN0GAYgASgLMhIucm9zdGVyLlRlYW1TZWxlY3QiRAoQVGVhbUxpc3RSZXNwb25zZRIbCgVpdGVtcxgBIAMoCzIMLnJvc3Rlci5UZWFtEhMKBG5leHQYAiABKAlCBaoBAggCImwKClRlYW1GaWx0ZXISHAoDcmVmGAEgASgLMg8ucm9zdGVyLlRlYW1SZWYSIQoGdGVuYW50GAIgASgLMhEucm9zdGVyLlRlbmFudFJlZhIdCgRzaXRlGAMgASgLMg8ucm9zdGVyLlNpdGVSZWYiVQoQVGVhbVdhdGNoUmVxdWVzdBIjCgdmaWx0ZXJzGAEgAygLMhIucm9zdGVyLlRlYW1GaWx0ZXISHAoNc2tpcF9zbmFwc2hvdBgCIAEoCEIFqgECCAIiOQoRVGVhbVdhdGNoUmVzcG9uc2USJAoFaXRlbXMYASADKAsyFS5yb3N0ZXIuVGVhbVdhdGNoSXRlbSJPCg1UZWFtV2F0Y2hJdGVtEgoKAmlkGAEgASgMEhsKBXZhbHVlGAIgASgLMgwucm9zdGVyLlRlYW0SFQoGYWN0aW9uGAMgASgJQgWqAQIIAjLIAgoLVGVhbVNlcnZpY2USKwoDQWRkEhYucm9zdGVyLlRlYW1BZGRSZXF1ZXN0Ggwucm9zdGVyLlRlYW0SKwoDR2V0EhYucm9zdGVyLlRlYW1HZXRSZXF1ZXN0Ggwucm9zdGVyLlRlYW0SLwoFUGF0Y2gSGC5yb3N0ZXIuVGVhbVBhdGNoUmVxdWVzdBoMLnJvc3Rlci5UZWFtEjMKBUVyYXNlEg8ucm9zdGVyLlRlYW1SZWYaGS5yb3N0ZXIuVGVhbUVyYXNlUmVzcG9uc2USOQoETGlzdBIXLnJvc3Rlci5UZWFtTGlzdFJlcXVlc3QaGC5yb3N0ZXIuVGVhbUxpc3RSZXNwb25zZRI+CgVXYXRjaBIYLnJvc3Rlci5UZWFtV2F0Y2hSZXF1ZXN0Ghkucm9zdGVyLlRlYW1XYXRjaFJlc3BvbnNlMAFCIVofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cmIIZWRpdGlvbnNw6Ac", [file_app_site_svc_g, file_app_team, file_google_protobuf_timestamp, file_orm, file_roster_payday_tenant_svc_g]);
 
 /**
  * @generated from message roster.TeamAddRequest
@@ -256,28 +255,6 @@ export const TeamPatchRequestSchema: GenMessage<TeamPatchRequest> = /*@__PURE__*
   messageDesc(file_app_team_svc_g, 5);
 
 /**
- * @generated from message roster.TeamApplyRequest
- */
-export type TeamApplyRequest = Message<"roster.TeamApplyRequest"> & {
-  /**
-   * @generated from field: roster.TeamRef ref = 1;
-   */
-  ref?: TeamRef | undefined;
-
-  /**
-   * @generated from field: patch.Patch patch = 2;
-   */
-  patch?: Patch | undefined;
-};
-
-/**
- * Describes the message roster.TeamApplyRequest.
- * Use `create(TeamApplyRequestSchema)` to create a new message.
- */
-export const TeamApplyRequestSchema: GenMessage<TeamApplyRequest> = /*@__PURE__*/
-  messageDesc(file_app_team_svc_g, 6);
-
-/**
  * @generated from message roster.TeamEraseResponse
  */
 export type TeamEraseResponse = Message<"roster.TeamEraseResponse"> & {
@@ -298,7 +275,7 @@ export type TeamEraseResponse = Message<"roster.TeamEraseResponse"> & {
  * Use `create(TeamEraseResponseSchema)` to create a new message.
  */
 export const TeamEraseResponseSchema: GenMessage<TeamEraseResponse> = /*@__PURE__*/
-  messageDesc(file_app_team_svc_g, 7);
+  messageDesc(file_app_team_svc_g, 6);
 
 /**
  * @generated from message roster.TeamListRequest
@@ -340,6 +317,20 @@ export type TeamListRequest = Message<"roster.TeamListRequest"> & {
    * @generated from field: bool reverse = 4 [features.field_presence = IMPLICIT];
    */
   reverse: boolean;
+
+  /**
+   * Which fields of each row to answer with, and which edges filled and how
+   * deep, as a Get's select says it. Unset is what a list answers without
+   * one. Each row is read as a Get of it with this select would read it, each
+   * edge through what the caller may see of its entity; a list costs one
+   * read for the rows and one for each edge selected, at any depth, however
+   * many rows the page holds.
+   *
+   * Field 6 in every entity: 5 is the order's, declared or not.
+   *
+   * @generated from field: roster.TeamSelect select = 6;
+   */
+  select?: TeamSelect | undefined;
 };
 
 /**
@@ -347,7 +338,7 @@ export type TeamListRequest = Message<"roster.TeamListRequest"> & {
  * Use `create(TeamListRequestSchema)` to create a new message.
  */
 export const TeamListRequestSchema: GenMessage<TeamListRequest> = /*@__PURE__*/
-  messageDesc(file_app_team_svc_g, 8);
+  messageDesc(file_app_team_svc_g, 7);
 
 /**
  * @generated from message roster.TeamListResponse
@@ -377,7 +368,7 @@ export type TeamListResponse = Message<"roster.TeamListResponse"> & {
  * Use `create(TeamListResponseSchema)` to create a new message.
  */
 export const TeamListResponseSchema: GenMessage<TeamListResponse> = /*@__PURE__*/
-  messageDesc(file_app_team_svc_g, 9);
+  messageDesc(file_app_team_svc_g, 8);
 
 /**
  * @generated from message roster.TeamFilter
@@ -404,20 +395,22 @@ export type TeamFilter = Message<"roster.TeamFilter"> & {
  * Use `create(TeamFilterSchema)` to create a new message.
  */
 export const TeamFilterSchema: GenMessage<TeamFilter> = /*@__PURE__*/
-  messageDesc(file_app_team_svc_g, 10);
+  messageDesc(file_app_team_svc_g, 9);
 
 /**
  * @generated from message roster.TeamWatchRequest
  */
 export type TeamWatchRequest = Message<"roster.TeamWatchRequest"> & {
   /**
-   * Which rows to watch, in the same words List takes them: what is watched is
-   * what that list would answer with, now and afterwards.
+   * Which rows to watch, each named by its filter's ref. A filter that names
+   * no row is refused, though List takes it: what a stream is about is the
+   * rows its filters name, resolved once when it opens, and not what a List
+   * of the same filters would answer later. The first message is that List's
+   * answer now.
    *
-   * Required, and bounded the way a List is -- for a heavier reason. A list
-   * runs its filters once; a watch runs them again for every write that touches
-   * the entity, for as long as the stream is open. A watch with no filters is
-   * the whole table, forever, which is the one shape that has no cap at all.
+   * Required, and bounded as a List's filters are. A watch with no filters
+   * would be the whole table, forever, which is the one shape that has no cap
+   * at all.
    *
    * @generated from field: repeated roster.TeamFilter filters = 1;
    */
@@ -440,7 +433,7 @@ export type TeamWatchRequest = Message<"roster.TeamWatchRequest"> & {
  * Use `create(TeamWatchRequestSchema)` to create a new message.
  */
 export const TeamWatchRequestSchema: GenMessage<TeamWatchRequest> = /*@__PURE__*/
-  messageDesc(file_app_team_svc_g, 11);
+  messageDesc(file_app_team_svc_g, 10);
 
 /**
  * @generated from message roster.TeamWatchResponse
@@ -459,7 +452,7 @@ export type TeamWatchResponse = Message<"roster.TeamWatchResponse"> & {
  * Use `create(TeamWatchResponseSchema)` to create a new message.
  */
 export const TeamWatchResponseSchema: GenMessage<TeamWatchResponse> = /*@__PURE__*/
-  messageDesc(file_app_team_svc_g, 12);
+  messageDesc(file_app_team_svc_g, 11);
 
 /**
  * @generated from message roster.TeamWatchItem
@@ -474,7 +467,7 @@ export type TeamWatchItem = Message<"roster.TeamWatchItem"> & {
 
   /**
    * The row as it is now, and **absent when it is no longer one this caller may
-   * see**: erased, or moved out of the filters this stream named.
+   * see** as a write to it left it: erased, or out of this caller's sight.
    *
    * Absence is the whole of how a removal is said. There is no flag for it, and
    * there is deliberately no way to tell those two apart -- a stream that
@@ -482,7 +475,8 @@ export type TeamWatchItem = Message<"roster.TeamWatchItem"> & {
    * about rows that stopped being theirs, which is the thing the wall is for.
    *
    * It is only ever said about a row this stream has already carried. One that
-   * never matched is not news.
+   * never matched is not news. And only of a row a write touched: a row that
+   * left this caller's sight because what they may see changed is not said.
    *
    * @generated from field: roster.Team value = 2;
    */
@@ -506,7 +500,7 @@ export type TeamWatchItem = Message<"roster.TeamWatchItem"> & {
  * Use `create(TeamWatchItemSchema)` to create a new message.
  */
 export const TeamWatchItemSchema: GenMessage<TeamWatchItem> = /*@__PURE__*/
-  messageDesc(file_app_team_svc_g, 13);
+  messageDesc(file_app_team_svc_g, 12);
 
 /**
  * @generated from service roster.TeamService
@@ -543,16 +537,6 @@ export const TeamService: GenService<{
     output: typeof TeamSchema;
   },
   /**
-   * Apply applies a patch document to an existing Team
-   *
-   * @generated from rpc roster.TeamService.Apply
-   */
-  apply: {
-    methodKind: "unary";
-    input: typeof TeamApplyRequestSchema;
-    output: typeof TeamSchema;
-  },
-  /**
    * Erase deletes a Team
    *
    * @generated from rpc roster.TeamService.Erase
@@ -575,15 +559,23 @@ export const TeamService: GenService<{
   /**
    * Watch the Teams this caller may see, as they are now and as they change.
    *
-   * What arrives is **state and never a delta**, so a client converges rather
-   * than replays: it keeps what it was last told about a row and replaces it.
-   * An event it did not receive is one it does not need, since the next one
-   * about that row carries the whole of it.
+   * What arrives is **state and never a delta**: an item is the whole of a row
+   * as this caller's Get reads it when the item is sent, and a client replaces
+   * what it held of that row. An item is sent when a write touches a row the
+   * stream is about, so a row erased, or taken out of this caller's sight by a
+   * write, arrives with no value. A row that leaves this caller's sight with no
+   * write to it -- what they may see changed, not the row -- is not said, and a
+   * client goes on holding it for as long as the stream is open.
+   *
+   * A stream that cannot keep up is ended, and is not let skip: an open stream
+   * has missed nothing. One that ended has, and asking again is how it is put
+   * right, since the first message of the new one is everything that matches
+   * then; a row that stopped matching in between is in no message of either.
    *
    * The first message is everything that matches right now, so a client does
    * not have to List first and race the subscription. A row may arrive twice --
    * once in that first message and once as a change that happened while it was
-   * being read -- and that is harmless for the same reason.
+   * being read -- and that is harmless, since each is the whole row.
    *
    * @generated from rpc roster.TeamService.Watch
    */

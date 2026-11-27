@@ -2,7 +2,6 @@ edition = "2023";
 
 package roster;
 
-import "roster/payday/holder.proto";
 import "roster/payday/tenant.proto";
 import "google/protobuf/timestamp.proto";
 import "orm.proto";
@@ -186,7 +185,12 @@ message Host {
   }];
 
   option (orm.message) = {
-    rpc: {crud: true}
+    rpc: {
+      add: {}
+      get: {}
+      patch: {}
+      erase: {}
+    }
     indexes: [
       {
         name: "page"
@@ -304,7 +308,12 @@ message MailDomain {
   }];
 
   option (orm.message) = {
-    rpc: {crud: true}
+    rpc: {
+      add: {}
+      get: {}
+      patch: {}
+      erase: {}
+    }
     indexes: [
       {
         name: "page"
@@ -442,7 +451,7 @@ message HostProof {
   // what the window is for is that a token lying in DNS forever is a name
   // provable by whoever finds it. Abandoned claims are collected by
   // `prove.Sweep`; the expiry is what makes them refused before then.
-  google.protobuf.Timestamp date_expires = 10 [(orm.field) = {nullable: true}];
+  google.protobuf.Timestamp date_expired = 10 [(orm.field) = {nullable: true}];
 
   string desc = 6 [(payday.field) = {personal: false}];
 
@@ -454,7 +463,12 @@ message HostProof {
   }];
 
   option (orm.message) = {
-    rpc: {crud: true}
+    rpc: {
+      add: {}
+      get: {}
+      patch: {}
+      erase: {}
+    }
     indexes: [
       {
         name: "page"

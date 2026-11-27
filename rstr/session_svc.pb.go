@@ -7,10 +7,9 @@
 package rstr
 
 import (
-	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
+	_ "github.com/protobuf-orm/protobuf-orm/ormpb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
-	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	unsafe "unsafe"
 )
@@ -22,218 +21,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-type SessionAddRequest struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Id          []byte                 `protobuf:"bytes,1,opt,name=id"`
-	xxx_hidden_Holder      *HolderRef             `protobuf:"bytes,2,opt,name=holder"`
-	xxx_hidden_Grant       []byte                 `protobuf:"bytes,8,opt,name=grant"`
-	xxx_hidden_Secret      []byte                 `protobuf:"bytes,9,opt,name=secret"`
-	xxx_hidden_DateExpires *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expires,json=dateExpires"`
-	xxx_hidden_DateIdle    *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=date_idle,json=dateIdle"`
-	xxx_hidden_DateCreated *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
-}
-
-func (x *SessionAddRequest) Reset() {
-	*x = SessionAddRequest{}
-	mi := &file_app_session_svc_g_proto_msgTypes[0]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SessionAddRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SessionAddRequest) ProtoMessage() {}
-
-func (x *SessionAddRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_session_svc_g_proto_msgTypes[0]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *SessionAddRequest) GetId() []byte {
-	if x != nil {
-		return x.xxx_hidden_Id
-	}
-	return nil
-}
-
-func (x *SessionAddRequest) GetHolder() *HolderRef {
-	if x != nil {
-		return x.xxx_hidden_Holder
-	}
-	return nil
-}
-
-func (x *SessionAddRequest) GetGrant() []byte {
-	if x != nil {
-		return x.xxx_hidden_Grant
-	}
-	return nil
-}
-
-func (x *SessionAddRequest) GetSecret() []byte {
-	if x != nil {
-		return x.xxx_hidden_Secret
-	}
-	return nil
-}
-
-func (x *SessionAddRequest) GetDateExpires() *timestamppb.Timestamp {
-	if x != nil {
-		return x.xxx_hidden_DateExpires
-	}
-	return nil
-}
-
-func (x *SessionAddRequest) GetDateIdle() *timestamppb.Timestamp {
-	if x != nil {
-		return x.xxx_hidden_DateIdle
-	}
-	return nil
-}
-
-func (x *SessionAddRequest) GetDateCreated() *timestamppb.Timestamp {
-	if x != nil {
-		return x.xxx_hidden_DateCreated
-	}
-	return nil
-}
-
-func (x *SessionAddRequest) SetId(v []byte) {
-	if v == nil {
-		v = []byte{}
-	}
-	x.xxx_hidden_Id = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
-}
-
-func (x *SessionAddRequest) SetHolder(v *HolderRef) {
-	x.xxx_hidden_Holder = v
-}
-
-func (x *SessionAddRequest) SetGrant(v []byte) {
-	if v == nil {
-		v = []byte{}
-	}
-	x.xxx_hidden_Grant = v
-}
-
-func (x *SessionAddRequest) SetSecret(v []byte) {
-	if v == nil {
-		v = []byte{}
-	}
-	x.xxx_hidden_Secret = v
-}
-
-func (x *SessionAddRequest) SetDateExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateExpires = v
-}
-
-func (x *SessionAddRequest) SetDateIdle(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateIdle = v
-}
-
-func (x *SessionAddRequest) SetDateCreated(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateCreated = v
-}
-
-func (x *SessionAddRequest) HasId() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
-}
-
-func (x *SessionAddRequest) HasHolder() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Holder != nil
-}
-
-func (x *SessionAddRequest) HasDateExpires() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_DateExpires != nil
-}
-
-func (x *SessionAddRequest) HasDateIdle() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_DateIdle != nil
-}
-
-func (x *SessionAddRequest) HasDateCreated() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_DateCreated != nil
-}
-
-func (x *SessionAddRequest) ClearId() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
-	x.xxx_hidden_Id = nil
-}
-
-func (x *SessionAddRequest) ClearHolder() {
-	x.xxx_hidden_Holder = nil
-}
-
-func (x *SessionAddRequest) ClearDateExpires() {
-	x.xxx_hidden_DateExpires = nil
-}
-
-func (x *SessionAddRequest) ClearDateIdle() {
-	x.xxx_hidden_DateIdle = nil
-}
-
-func (x *SessionAddRequest) ClearDateCreated() {
-	x.xxx_hidden_DateCreated = nil
-}
-
-type SessionAddRequest_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	Id          []byte
-	Holder      *HolderRef
-	Grant       []byte
-	Secret      []byte
-	DateExpires *timestamppb.Timestamp
-	DateIdle    *timestamppb.Timestamp
-	DateCreated *timestamppb.Timestamp
-}
-
-func (b0 SessionAddRequest_builder) Build() *SessionAddRequest {
-	m0 := &SessionAddRequest{}
-	b, x := &b0, m0
-	_, _ = b, x
-	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
-		x.xxx_hidden_Id = b.Id
-	}
-	x.xxx_hidden_Holder = b.Holder
-	x.xxx_hidden_Grant = b.Grant
-	x.xxx_hidden_Secret = b.Secret
-	x.xxx_hidden_DateExpires = b.DateExpires
-	x.xxx_hidden_DateIdle = b.DateIdle
-	x.xxx_hidden_DateCreated = b.DateCreated
-	return m0
-}
-
 type SessionGetRequest struct {
 	state             protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref    *SessionRef            `protobuf:"bytes,1,opt,name=ref"`
@@ -244,7 +31,7 @@ type SessionGetRequest struct {
 
 func (x *SessionGetRequest) Reset() {
 	*x = SessionGetRequest{}
-	mi := &file_app_session_svc_g_proto_msgTypes[1]
+	mi := &file_app_session_svc_g_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -256,7 +43,7 @@ func (x *SessionGetRequest) String() string {
 func (*SessionGetRequest) ProtoMessage() {}
 
 func (x *SessionGetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_session_svc_g_proto_msgTypes[1]
+	mi := &file_app_session_svc_g_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -336,7 +123,7 @@ type SessionRef struct {
 
 func (x *SessionRef) Reset() {
 	*x = SessionRef{}
-	mi := &file_app_session_svc_g_proto_msgTypes[2]
+	mi := &file_app_session_svc_g_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -348,7 +135,7 @@ func (x *SessionRef) String() string {
 func (*SessionRef) ProtoMessage() {}
 
 func (x *SessionRef) ProtoReflect() protoreflect.Message {
-	mi := &file_app_session_svc_g_proto_msgTypes[2]
+	mi := &file_app_session_svc_g_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -473,7 +260,7 @@ func (b0 SessionRef_builder) Build() *SessionRef {
 type case_SessionRef_Key protoreflect.FieldNumber
 
 func (x case_SessionRef_Key) String() string {
-	md := file_app_session_svc_g_proto_msgTypes[2].Descriptor()
+	md := file_app_session_svc_g_proto_msgTypes[1].Descriptor()
 	if x == 0 {
 		return "not set"
 	}
@@ -497,25 +284,26 @@ func (*sessionRef_Id) isSessionRef_Key() {}
 func (*sessionRef_Secret) isSessionRef_Key() {}
 
 type SessionSelect struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_All         bool                   `protobuf:"varint,1,opt,name=all"`
-	xxx_hidden_Holder      *HolderSelect          `protobuf:"bytes,2,opt,name=holder"`
-	xxx_hidden_Grant       bool                   `protobuf:"varint,8,opt,name=grant"`
-	xxx_hidden_Secret      bool                   `protobuf:"varint,9,opt,name=secret"`
-	xxx_hidden_DateExpires bool                   `protobuf:"varint,11,opt,name=date_expires,json=dateExpires"`
-	xxx_hidden_DateIdle    bool                   `protobuf:"varint,12,opt,name=date_idle,json=dateIdle"`
-	xxx_hidden_DateUpdated bool                   `protobuf:"varint,13,opt,name=date_updated,json=dateUpdated"`
-	xxx_hidden_DateErased  bool                   `protobuf:"varint,14,opt,name=date_erased,json=dateErased"`
-	xxx_hidden_DateCreated bool                   `protobuf:"varint,15,opt,name=date_created,json=dateCreated"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state                        protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_All               bool                   `protobuf:"varint,1,opt,name=all"`
+	xxx_hidden_Holder            *HolderSelect          `protobuf:"bytes,2,opt,name=holder"`
+	xxx_hidden_Grant             bool                   `protobuf:"varint,8,opt,name=grant"`
+	xxx_hidden_Secret            bool                   `protobuf:"varint,9,opt,name=secret"`
+	xxx_hidden_DateAuthenticated bool                   `protobuf:"varint,10,opt,name=date_authenticated,json=dateAuthenticated"`
+	xxx_hidden_DateExpired       bool                   `protobuf:"varint,11,opt,name=date_expired,json=dateExpired"`
+	xxx_hidden_DateIdle          bool                   `protobuf:"varint,12,opt,name=date_idle,json=dateIdle"`
+	xxx_hidden_DateUpdated       bool                   `protobuf:"varint,13,opt,name=date_updated,json=dateUpdated"`
+	xxx_hidden_DateErased        bool                   `protobuf:"varint,14,opt,name=date_erased,json=dateErased"`
+	xxx_hidden_DateCreated       bool                   `protobuf:"varint,15,opt,name=date_created,json=dateCreated"`
+	XXX_raceDetectHookData       protoimpl.RaceDetectHookData
+	XXX_presence                 [1]uint32
+	unknownFields                protoimpl.UnknownFields
+	sizeCache                    protoimpl.SizeCache
 }
 
 func (x *SessionSelect) Reset() {
 	*x = SessionSelect{}
-	mi := &file_app_session_svc_g_proto_msgTypes[3]
+	mi := &file_app_session_svc_g_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -527,7 +315,7 @@ func (x *SessionSelect) String() string {
 func (*SessionSelect) ProtoMessage() {}
 
 func (x *SessionSelect) ProtoReflect() protoreflect.Message {
-	mi := &file_app_session_svc_g_proto_msgTypes[3]
+	mi := &file_app_session_svc_g_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -566,9 +354,16 @@ func (x *SessionSelect) GetSecret() bool {
 	return false
 }
 
-func (x *SessionSelect) GetDateExpires() bool {
+func (x *SessionSelect) GetDateAuthenticated() bool {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateAuthenticated
+	}
+	return false
+}
+
+func (x *SessionSelect) GetDateExpired() bool {
+	if x != nil {
+		return x.xxx_hidden_DateExpired
 	}
 	return false
 }
@@ -603,7 +398,7 @@ func (x *SessionSelect) GetDateCreated() bool {
 
 func (x *SessionSelect) SetAll(v bool) {
 	x.xxx_hidden_All = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 10)
 }
 
 func (x *SessionSelect) SetHolder(v *HolderSelect) {
@@ -612,37 +407,42 @@ func (x *SessionSelect) SetHolder(v *HolderSelect) {
 
 func (x *SessionSelect) SetGrant(v bool) {
 	x.xxx_hidden_Grant = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 10)
 }
 
 func (x *SessionSelect) SetSecret(v bool) {
 	x.xxx_hidden_Secret = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 10)
 }
 
-func (x *SessionSelect) SetDateExpires(v bool) {
-	x.xxx_hidden_DateExpires = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 9)
+func (x *SessionSelect) SetDateAuthenticated(v bool) {
+	x.xxx_hidden_DateAuthenticated = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 10)
+}
+
+func (x *SessionSelect) SetDateExpired(v bool) {
+	x.xxx_hidden_DateExpired = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 10)
 }
 
 func (x *SessionSelect) SetDateIdle(v bool) {
 	x.xxx_hidden_DateIdle = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 10)
 }
 
 func (x *SessionSelect) SetDateUpdated(v bool) {
 	x.xxx_hidden_DateUpdated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 10)
 }
 
 func (x *SessionSelect) SetDateErased(v bool) {
 	x.xxx_hidden_DateErased = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 10)
 }
 
 func (x *SessionSelect) SetDateCreated(v bool) {
 	x.xxx_hidden_DateCreated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 10)
 }
 
 func (x *SessionSelect) HasAll() bool {
@@ -673,39 +473,46 @@ func (x *SessionSelect) HasSecret() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
 }
 
-func (x *SessionSelect) HasDateExpires() bool {
+func (x *SessionSelect) HasDateAuthenticated() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
 }
 
-func (x *SessionSelect) HasDateIdle() bool {
+func (x *SessionSelect) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
 }
 
-func (x *SessionSelect) HasDateUpdated() bool {
+func (x *SessionSelect) HasDateIdle() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
 }
 
-func (x *SessionSelect) HasDateErased() bool {
+func (x *SessionSelect) HasDateUpdated() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
 }
 
-func (x *SessionSelect) HasDateCreated() bool {
+func (x *SessionSelect) HasDateErased() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 8)
+}
+
+func (x *SessionSelect) HasDateCreated() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 9)
 }
 
 func (x *SessionSelect) ClearAll() {
@@ -727,43 +534,49 @@ func (x *SessionSelect) ClearSecret() {
 	x.xxx_hidden_Secret = false
 }
 
-func (x *SessionSelect) ClearDateExpires() {
+func (x *SessionSelect) ClearDateAuthenticated() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
-	x.xxx_hidden_DateExpires = false
+	x.xxx_hidden_DateAuthenticated = false
+}
+
+func (x *SessionSelect) ClearDateExpired() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	x.xxx_hidden_DateExpired = false
 }
 
 func (x *SessionSelect) ClearDateIdle() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
 	x.xxx_hidden_DateIdle = false
 }
 
 func (x *SessionSelect) ClearDateUpdated() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
 	x.xxx_hidden_DateUpdated = false
 }
 
 func (x *SessionSelect) ClearDateErased() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 8)
 	x.xxx_hidden_DateErased = false
 }
 
 func (x *SessionSelect) ClearDateCreated() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 8)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
 	x.xxx_hidden_DateCreated = false
 }
 
 type SessionSelect_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	All         *bool
-	Holder      *HolderSelect
-	Grant       *bool
-	Secret      *bool
-	DateExpires *bool
-	DateIdle    *bool
-	DateUpdated *bool
-	DateErased  *bool
-	DateCreated *bool
+	All               *bool
+	Holder            *HolderSelect
+	Grant             *bool
+	Secret            *bool
+	DateAuthenticated *bool
+	DateExpired       *bool
+	DateIdle          *bool
+	DateUpdated       *bool
+	DateErased        *bool
+	DateCreated       *bool
 }
 
 func (b0 SessionSelect_builder) Build() *SessionSelect {
@@ -771,406 +584,41 @@ func (b0 SessionSelect_builder) Build() *SessionSelect {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.All != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 10)
 		x.xxx_hidden_All = *b.All
 	}
 	x.xxx_hidden_Holder = b.Holder
 	if b.Grant != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 10)
 		x.xxx_hidden_Grant = *b.Grant
 	}
 	if b.Secret != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 10)
 		x.xxx_hidden_Secret = *b.Secret
 	}
-	if b.DateExpires != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 9)
-		x.xxx_hidden_DateExpires = *b.DateExpires
+	if b.DateAuthenticated != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 10)
+		x.xxx_hidden_DateAuthenticated = *b.DateAuthenticated
+	}
+	if b.DateExpired != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 10)
+		x.xxx_hidden_DateExpired = *b.DateExpired
 	}
 	if b.DateIdle != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 10)
 		x.xxx_hidden_DateIdle = *b.DateIdle
 	}
 	if b.DateUpdated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 10)
 		x.xxx_hidden_DateUpdated = *b.DateUpdated
 	}
 	if b.DateErased != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 10)
 		x.xxx_hidden_DateErased = *b.DateErased
 	}
 	if b.DateCreated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 10)
 		x.xxx_hidden_DateCreated = *b.DateCreated
-	}
-	return m0
-}
-
-type SessionPatchRequest struct {
-	state                       protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref              *SessionRef            `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_DateIdle         *timestamppb.Timestamp `protobuf:"bytes,24,opt,name=date_idle,json=dateIdle"`
-	xxx_hidden_DateIdleNull     bool                   `protobuf:"varint,25,opt,name=date_idle_null,json=dateIdleNull"`
-	xxx_hidden_DateUpdated      *timestamppb.Timestamp `protobuf:"bytes,26,opt,name=date_updated,json=dateUpdated"`
-	xxx_hidden_DateUpdatedForce bool                   `protobuf:"varint,27,opt,name=date_updated_force,json=dateUpdatedForce"`
-	XXX_raceDetectHookData      protoimpl.RaceDetectHookData
-	XXX_presence                [1]uint32
-	unknownFields               protoimpl.UnknownFields
-	sizeCache                   protoimpl.SizeCache
-}
-
-func (x *SessionPatchRequest) Reset() {
-	*x = SessionPatchRequest{}
-	mi := &file_app_session_svc_g_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SessionPatchRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SessionPatchRequest) ProtoMessage() {}
-
-func (x *SessionPatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_session_svc_g_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *SessionPatchRequest) GetRef() *SessionRef {
-	if x != nil {
-		return x.xxx_hidden_Ref
-	}
-	return nil
-}
-
-func (x *SessionPatchRequest) GetDateIdle() *timestamppb.Timestamp {
-	if x != nil {
-		return x.xxx_hidden_DateIdle
-	}
-	return nil
-}
-
-func (x *SessionPatchRequest) GetDateIdleNull() bool {
-	if x != nil {
-		return x.xxx_hidden_DateIdleNull
-	}
-	return false
-}
-
-func (x *SessionPatchRequest) GetDateUpdated() *timestamppb.Timestamp {
-	if x != nil {
-		return x.xxx_hidden_DateUpdated
-	}
-	return nil
-}
-
-func (x *SessionPatchRequest) GetDateUpdatedForce() bool {
-	if x != nil {
-		return x.xxx_hidden_DateUpdatedForce
-	}
-	return false
-}
-
-func (x *SessionPatchRequest) SetRef(v *SessionRef) {
-	x.xxx_hidden_Ref = v
-}
-
-func (x *SessionPatchRequest) SetDateIdle(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateIdle = v
-}
-
-func (x *SessionPatchRequest) SetDateIdleNull(v bool) {
-	x.xxx_hidden_DateIdleNull = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
-}
-
-func (x *SessionPatchRequest) SetDateUpdated(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateUpdated = v
-}
-
-func (x *SessionPatchRequest) SetDateUpdatedForce(v bool) {
-	x.xxx_hidden_DateUpdatedForce = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 5)
-}
-
-func (x *SessionPatchRequest) HasRef() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Ref != nil
-}
-
-func (x *SessionPatchRequest) HasDateIdle() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_DateIdle != nil
-}
-
-func (x *SessionPatchRequest) HasDateIdleNull() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
-}
-
-func (x *SessionPatchRequest) HasDateUpdated() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_DateUpdated != nil
-}
-
-func (x *SessionPatchRequest) HasDateUpdatedForce() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
-}
-
-func (x *SessionPatchRequest) ClearRef() {
-	x.xxx_hidden_Ref = nil
-}
-
-func (x *SessionPatchRequest) ClearDateIdle() {
-	x.xxx_hidden_DateIdle = nil
-}
-
-func (x *SessionPatchRequest) ClearDateIdleNull() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
-	x.xxx_hidden_DateIdleNull = false
-}
-
-func (x *SessionPatchRequest) ClearDateUpdated() {
-	x.xxx_hidden_DateUpdated = nil
-}
-
-func (x *SessionPatchRequest) ClearDateUpdatedForce() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
-	x.xxx_hidden_DateUpdatedForce = false
-}
-
-type SessionPatchRequest_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	Ref      *SessionRef
-	DateIdle *timestamppb.Timestamp
-	// Clear date_idle instead of writing it.
-	// It takes a field of its own because an unset value already means
-	// "leave it alone", so no value could have meant NULL. It wins
-	// outright: setting both this and date_idle clears.
-	DateIdleNull *bool
-	// The version this update requires the stored date_updated to be.
-	// It is a precondition, not a write: the update applies only if the row
-	// still holds this value, and the server stamps the new version itself.
-	// Setting it together with date_updated_force is an error --
-	// the version is the token every client's compare-and-swap is measured
-	// against, so it is not the caller's to choose.
-	DateUpdated *timestamppb.Timestamp
-	// Update whatever the stored date_updated is, with no precondition.
-	// The server still stamps a new version, so other clients' tokens are
-	// invalidated as usual; this declines the check for THIS update only.
-	// One of date_updated or this must be set. An omitted version is
-	// refused rather than assumed, because an unset field cannot be told
-	// apart from a caller who never considered locking at all.
-	DateUpdatedForce *bool
-}
-
-func (b0 SessionPatchRequest_builder) Build() *SessionPatchRequest {
-	m0 := &SessionPatchRequest{}
-	b, x := &b0, m0
-	_, _ = b, x
-	x.xxx_hidden_Ref = b.Ref
-	x.xxx_hidden_DateIdle = b.DateIdle
-	if b.DateIdleNull != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
-		x.xxx_hidden_DateIdleNull = *b.DateIdleNull
-	}
-	x.xxx_hidden_DateUpdated = b.DateUpdated
-	if b.DateUpdatedForce != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 5)
-		x.xxx_hidden_DateUpdatedForce = *b.DateUpdatedForce
-	}
-	return m0
-}
-
-type SessionApplyRequest struct {
-	state            protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref   *SessionRef            `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_Patch *patchpb.Patch         `protobuf:"bytes,2,opt,name=patch"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *SessionApplyRequest) Reset() {
-	*x = SessionApplyRequest{}
-	mi := &file_app_session_svc_g_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SessionApplyRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SessionApplyRequest) ProtoMessage() {}
-
-func (x *SessionApplyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_session_svc_g_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *SessionApplyRequest) GetRef() *SessionRef {
-	if x != nil {
-		return x.xxx_hidden_Ref
-	}
-	return nil
-}
-
-func (x *SessionApplyRequest) GetPatch() *patchpb.Patch {
-	if x != nil {
-		return x.xxx_hidden_Patch
-	}
-	return nil
-}
-
-func (x *SessionApplyRequest) SetRef(v *SessionRef) {
-	x.xxx_hidden_Ref = v
-}
-
-func (x *SessionApplyRequest) SetPatch(v *patchpb.Patch) {
-	x.xxx_hidden_Patch = v
-}
-
-func (x *SessionApplyRequest) HasRef() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Ref != nil
-}
-
-func (x *SessionApplyRequest) HasPatch() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Patch != nil
-}
-
-func (x *SessionApplyRequest) ClearRef() {
-	x.xxx_hidden_Ref = nil
-}
-
-func (x *SessionApplyRequest) ClearPatch() {
-	x.xxx_hidden_Patch = nil
-}
-
-type SessionApplyRequest_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	Ref   *SessionRef
-	Patch *patchpb.Patch
-}
-
-func (b0 SessionApplyRequest_builder) Build() *SessionApplyRequest {
-	m0 := &SessionApplyRequest{}
-	b, x := &b0, m0
-	_, _ = b, x
-	x.xxx_hidden_Ref = b.Ref
-	x.xxx_hidden_Patch = b.Patch
-	return m0
-}
-
-type SessionEraseResponse struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Erased      bool                   `protobuf:"varint,1,opt,name=erased"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
-}
-
-func (x *SessionEraseResponse) Reset() {
-	*x = SessionEraseResponse{}
-	mi := &file_app_session_svc_g_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SessionEraseResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SessionEraseResponse) ProtoMessage() {}
-
-func (x *SessionEraseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_session_svc_g_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *SessionEraseResponse) GetErased() bool {
-	if x != nil {
-		return x.xxx_hidden_Erased
-	}
-	return false
-}
-
-func (x *SessionEraseResponse) SetErased(v bool) {
-	x.xxx_hidden_Erased = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 1)
-}
-
-func (x *SessionEraseResponse) HasErased() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
-}
-
-func (x *SessionEraseResponse) ClearErased() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
-	x.xxx_hidden_Erased = false
-}
-
-type SessionEraseResponse_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	// Erased is whether this call is the one that erased the row.
-	//
-	// False for a row that was already gone, was never there, or is out
-	// of this caller's reach -- which are one answer on purpose, and the
-	// reason the RPC does not fail instead.
-	Erased *bool
-}
-
-func (b0 SessionEraseResponse_builder) Build() *SessionEraseResponse {
-	m0 := &SessionEraseResponse{}
-	b, x := &b0, m0
-	_, _ = b, x
-	if b.Erased != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 1)
-		x.xxx_hidden_Erased = *b.Erased
 	}
 	return m0
 }
@@ -1181,13 +629,14 @@ type SessionListRequest struct {
 	xxx_hidden_Size    int32                  `protobuf:"varint,2,opt,name=size"`
 	xxx_hidden_After   string                 `protobuf:"bytes,3,opt,name=after"`
 	xxx_hidden_Reverse bool                   `protobuf:"varint,4,opt,name=reverse"`
+	xxx_hidden_Select  *SessionSelect         `protobuf:"bytes,6,opt,name=select"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *SessionListRequest) Reset() {
 	*x = SessionListRequest{}
-	mi := &file_app_session_svc_g_proto_msgTypes[7]
+	mi := &file_app_session_svc_g_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1199,7 +648,7 @@ func (x *SessionListRequest) String() string {
 func (*SessionListRequest) ProtoMessage() {}
 
 func (x *SessionListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_session_svc_g_proto_msgTypes[7]
+	mi := &file_app_session_svc_g_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1240,6 +689,13 @@ func (x *SessionListRequest) GetReverse() bool {
 	return false
 }
 
+func (x *SessionListRequest) GetSelect() *SessionSelect {
+	if x != nil {
+		return x.xxx_hidden_Select
+	}
+	return nil
+}
+
 func (x *SessionListRequest) SetFilters(v []*SessionFilter) {
 	x.xxx_hidden_Filters = &v
 }
@@ -1254,6 +710,21 @@ func (x *SessionListRequest) SetAfter(v string) {
 
 func (x *SessionListRequest) SetReverse(v bool) {
 	x.xxx_hidden_Reverse = v
+}
+
+func (x *SessionListRequest) SetSelect(v *SessionSelect) {
+	x.xxx_hidden_Select = v
+}
+
+func (x *SessionListRequest) HasSelect() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Select != nil
+}
+
+func (x *SessionListRequest) ClearSelect() {
+	x.xxx_hidden_Select = nil
 }
 
 type SessionListRequest_builder struct {
@@ -1276,6 +747,15 @@ type SessionListRequest_builder struct {
 	// from the other end. A cursor is of the way it was read, so the next page
 	// carries on that way, and one of the other way is refused.
 	Reverse bool
+	// Which fields of each row to answer with, and which edges filled and how
+	// deep, as a Get's select says it. Unset is what a list answers without
+	// one. Each row is read as a Get of it with this select would read it, each
+	// edge through what the caller may see of its entity; a list costs one
+	// read for the rows and one for each edge selected, at any depth, however
+	// many rows the page holds.
+	//
+	// Field 6 in every entity: 5 is the order's, declared or not.
+	Select *SessionSelect
 }
 
 func (b0 SessionListRequest_builder) Build() *SessionListRequest {
@@ -1286,6 +766,7 @@ func (b0 SessionListRequest_builder) Build() *SessionListRequest {
 	x.xxx_hidden_Size = b.Size
 	x.xxx_hidden_After = b.After
 	x.xxx_hidden_Reverse = b.Reverse
+	x.xxx_hidden_Select = b.Select
 	return m0
 }
 
@@ -1299,7 +780,7 @@ type SessionListResponse struct {
 
 func (x *SessionListResponse) Reset() {
 	*x = SessionListResponse{}
-	mi := &file_app_session_svc_g_proto_msgTypes[8]
+	mi := &file_app_session_svc_g_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1311,7 +792,7 @@ func (x *SessionListResponse) String() string {
 func (*SessionListResponse) ProtoMessage() {}
 
 func (x *SessionListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_session_svc_g_proto_msgTypes[8]
+	mi := &file_app_session_svc_g_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1378,7 +859,7 @@ type SessionFilter struct {
 
 func (x *SessionFilter) Reset() {
 	*x = SessionFilter{}
-	mi := &file_app_session_svc_g_proto_msgTypes[9]
+	mi := &file_app_session_svc_g_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1390,7 +871,7 @@ func (x *SessionFilter) String() string {
 func (*SessionFilter) ProtoMessage() {}
 
 func (x *SessionFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_app_session_svc_g_proto_msgTypes[9]
+	mi := &file_app_session_svc_g_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1441,114 +922,71 @@ var File_app_session_svc_g_proto protoreflect.FileDescriptor
 
 const file_app_session_svc_g_proto_rawDesc = "" +
 	"\n" +
-	"\x17app/session_svc.g.proto\x12\x06roster\x1a\x11app/session.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x11patch/patch.proto\x1a roster/payday/holder_svc.g.proto\"\xc1\x02\n" +
-	"\x11SessionAddRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\fR\x02id\x12)\n" +
-	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\x12\x1b\n" +
-	"\x05grant\x18\b \x01(\fB\x05\xaa\x01\x02\b\x02R\x05grant\x12\x1d\n" +
-	"\x06secret\x18\t \x01(\fB\x05\xaa\x01\x02\b\x02R\x06secret\x12=\n" +
-	"\fdate_expires\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpires\x127\n" +
-	"\tdate_idle\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\bdateIdle\x12=\n" +
-	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vdateCreated\"h\n" +
+	"\x17app/session_svc.g.proto\x12\x06roster\x1a\x11app/session.proto\x1a\torm.proto\x1a roster/payday/holder_svc.g.proto\"h\n" +
 	"\x11SessionGetRequest\x12$\n" +
 	"\x03ref\x18\x01 \x01(\v2\x12.roster.SessionRefR\x03ref\x12-\n" +
-	"\x06select\x18\x02 \x01(\v2\x15.roster.SessionSelectR\x06select\"?\n" +
+	"\x06select\x18\x02 \x01(\v2\x15.roster.SessionSelectR\x06select\"G\n" +
 	"\n" +
-	"SessionRef\x12\x10\n" +
-	"\x02id\x18\x01 \x01(\fH\x00R\x02id\x12\x18\n" +
+	"SessionRef\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@H\x00R\x02id\x12\x18\n" +
 	"\x06secret\x18\t \x01(\fH\x00R\x06secretB\x05\n" +
-	"\x03key\"\xa4\x02\n" +
+	"\x03key\"\xd3\x02\n" +
 	"\rSessionSelect\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\x12,\n" +
 	"\x06holder\x18\x02 \x01(\v2\x14.roster.HolderSelectR\x06holder\x12\x14\n" +
 	"\x05grant\x18\b \x01(\bR\x05grant\x12\x16\n" +
-	"\x06secret\x18\t \x01(\bR\x06secret\x12!\n" +
-	"\fdate_expires\x18\v \x01(\bR\vdateExpires\x12\x1b\n" +
+	"\x06secret\x18\t \x01(\bR\x06secret\x12-\n" +
+	"\x12date_authenticated\x18\n" +
+	" \x01(\bR\x11dateAuthenticated\x12!\n" +
+	"\fdate_expired\x18\v \x01(\bR\vdateExpired\x12\x1b\n" +
 	"\tdate_idle\x18\f \x01(\bR\bdateIdle\x12!\n" +
 	"\fdate_updated\x18\r \x01(\bR\vdateUpdated\x12\x1f\n" +
 	"\vdate_erased\x18\x0e \x01(\bR\n" +
 	"dateErased\x12!\n" +
-	"\fdate_created\x18\x0f \x01(\bR\vdateCreated\"\x87\x02\n" +
-	"\x13SessionPatchRequest\x12$\n" +
-	"\x03ref\x18\x01 \x01(\v2\x12.roster.SessionRefR\x03ref\x127\n" +
-	"\tdate_idle\x18\x18 \x01(\v2\x1a.google.protobuf.TimestampR\bdateIdle\x12$\n" +
-	"\x0edate_idle_null\x18\x19 \x01(\bR\fdateIdleNull\x12=\n" +
-	"\fdate_updated\x18\x1a \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12,\n" +
-	"\x12date_updated_force\x18\x1b \x01(\bR\x10dateUpdatedForce\"_\n" +
-	"\x13SessionApplyRequest\x12$\n" +
-	"\x03ref\x18\x01 \x01(\v2\x12.roster.SessionRefR\x03ref\x12\"\n" +
-	"\x05patch\x18\x02 \x01(\v2\f.patch.PatchR\x05patch\".\n" +
-	"\x14SessionEraseResponse\x12\x16\n" +
-	"\x06erased\x18\x01 \x01(\bR\x06erased\"\x9e\x01\n" +
+	"\fdate_created\x18\x0f \x01(\bR\vdateCreated\"\xcd\x01\n" +
 	"\x12SessionListRequest\x12/\n" +
 	"\afilters\x18\x01 \x03(\v2\x15.roster.SessionFilterR\afilters\x12\x19\n" +
 	"\x04size\x18\x02 \x01(\x05B\x05\xaa\x01\x02\b\x02R\x04size\x12\x1b\n" +
 	"\x05after\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05after\x12\x1f\n" +
-	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\"W\n" +
+	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\x12-\n" +
+	"\x06select\x18\x06 \x01(\v2\x15.roster.SessionSelectR\x06select\"W\n" +
 	"\x13SessionListResponse\x12%\n" +
 	"\x05items\x18\x01 \x03(\v2\x0f.roster.SessionR\x05items\x12\x19\n" +
 	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"5\n" +
 	"\rSessionFilter\x12$\n" +
-	"\x03ref\x18\x01 \x01(\v2\x12.roster.SessionRefR\x03ref2\xe0\x02\n" +
+	"\x03ref\x18\x01 \x01(\v2\x12.roster.SessionRefR\x03ref2\x84\x01\n" +
 	"\x0eSessionService\x121\n" +
-	"\x03Add\x12\x19.roster.SessionAddRequest\x1a\x0f.roster.Session\x121\n" +
-	"\x03Get\x12\x19.roster.SessionGetRequest\x1a\x0f.roster.Session\x125\n" +
-	"\x05Patch\x12\x1b.roster.SessionPatchRequest\x1a\x0f.roster.Session\x125\n" +
-	"\x05Apply\x12\x1b.roster.SessionApplyRequest\x1a\x0f.roster.Session\x129\n" +
-	"\x05Erase\x12\x12.roster.SessionRef\x1a\x1c.roster.SessionEraseResponse\x12?\n" +
+	"\x03Get\x12\x19.roster.SessionGetRequest\x1a\x0f.roster.Session\x12?\n" +
 	"\x04List\x12\x1a.roster.SessionListRequest\x1a\x1b.roster.SessionListResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
-var file_app_session_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_app_session_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_app_session_svc_g_proto_goTypes = []any{
-	(*SessionAddRequest)(nil),     // 0: roster.SessionAddRequest
-	(*SessionGetRequest)(nil),     // 1: roster.SessionGetRequest
-	(*SessionRef)(nil),            // 2: roster.SessionRef
-	(*SessionSelect)(nil),         // 3: roster.SessionSelect
-	(*SessionPatchRequest)(nil),   // 4: roster.SessionPatchRequest
-	(*SessionApplyRequest)(nil),   // 5: roster.SessionApplyRequest
-	(*SessionEraseResponse)(nil),  // 6: roster.SessionEraseResponse
-	(*SessionListRequest)(nil),    // 7: roster.SessionListRequest
-	(*SessionListResponse)(nil),   // 8: roster.SessionListResponse
-	(*SessionFilter)(nil),         // 9: roster.SessionFilter
-	(*HolderRef)(nil),             // 10: roster.HolderRef
-	(*timestamppb.Timestamp)(nil), // 11: google.protobuf.Timestamp
-	(*HolderSelect)(nil),          // 12: roster.HolderSelect
-	(*patchpb.Patch)(nil),         // 13: patch.Patch
-	(*Session)(nil),               // 14: roster.Session
+	(*SessionGetRequest)(nil),   // 0: roster.SessionGetRequest
+	(*SessionRef)(nil),          // 1: roster.SessionRef
+	(*SessionSelect)(nil),       // 2: roster.SessionSelect
+	(*SessionListRequest)(nil),  // 3: roster.SessionListRequest
+	(*SessionListResponse)(nil), // 4: roster.SessionListResponse
+	(*SessionFilter)(nil),       // 5: roster.SessionFilter
+	(*HolderSelect)(nil),        // 6: roster.HolderSelect
+	(*Session)(nil),             // 7: roster.Session
 }
 var file_app_session_svc_g_proto_depIdxs = []int32{
-	10, // 0: roster.SessionAddRequest.holder:type_name -> roster.HolderRef
-	11, // 1: roster.SessionAddRequest.date_expires:type_name -> google.protobuf.Timestamp
-	11, // 2: roster.SessionAddRequest.date_idle:type_name -> google.protobuf.Timestamp
-	11, // 3: roster.SessionAddRequest.date_created:type_name -> google.protobuf.Timestamp
-	2,  // 4: roster.SessionGetRequest.ref:type_name -> roster.SessionRef
-	3,  // 5: roster.SessionGetRequest.select:type_name -> roster.SessionSelect
-	12, // 6: roster.SessionSelect.holder:type_name -> roster.HolderSelect
-	2,  // 7: roster.SessionPatchRequest.ref:type_name -> roster.SessionRef
-	11, // 8: roster.SessionPatchRequest.date_idle:type_name -> google.protobuf.Timestamp
-	11, // 9: roster.SessionPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
-	2,  // 10: roster.SessionApplyRequest.ref:type_name -> roster.SessionRef
-	13, // 11: roster.SessionApplyRequest.patch:type_name -> patch.Patch
-	9,  // 12: roster.SessionListRequest.filters:type_name -> roster.SessionFilter
-	14, // 13: roster.SessionListResponse.items:type_name -> roster.Session
-	2,  // 14: roster.SessionFilter.ref:type_name -> roster.SessionRef
-	0,  // 15: roster.SessionService.Add:input_type -> roster.SessionAddRequest
-	1,  // 16: roster.SessionService.Get:input_type -> roster.SessionGetRequest
-	4,  // 17: roster.SessionService.Patch:input_type -> roster.SessionPatchRequest
-	5,  // 18: roster.SessionService.Apply:input_type -> roster.SessionApplyRequest
-	2,  // 19: roster.SessionService.Erase:input_type -> roster.SessionRef
-	7,  // 20: roster.SessionService.List:input_type -> roster.SessionListRequest
-	14, // 21: roster.SessionService.Add:output_type -> roster.Session
-	14, // 22: roster.SessionService.Get:output_type -> roster.Session
-	14, // 23: roster.SessionService.Patch:output_type -> roster.Session
-	14, // 24: roster.SessionService.Apply:output_type -> roster.Session
-	6,  // 25: roster.SessionService.Erase:output_type -> roster.SessionEraseResponse
-	8,  // 26: roster.SessionService.List:output_type -> roster.SessionListResponse
-	21, // [21:27] is the sub-list for method output_type
-	15, // [15:21] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	1, // 0: roster.SessionGetRequest.ref:type_name -> roster.SessionRef
+	2, // 1: roster.SessionGetRequest.select:type_name -> roster.SessionSelect
+	6, // 2: roster.SessionSelect.holder:type_name -> roster.HolderSelect
+	5, // 3: roster.SessionListRequest.filters:type_name -> roster.SessionFilter
+	2, // 4: roster.SessionListRequest.select:type_name -> roster.SessionSelect
+	7, // 5: roster.SessionListResponse.items:type_name -> roster.Session
+	1, // 6: roster.SessionFilter.ref:type_name -> roster.SessionRef
+	0, // 7: roster.SessionService.Get:input_type -> roster.SessionGetRequest
+	3, // 8: roster.SessionService.List:input_type -> roster.SessionListRequest
+	7, // 9: roster.SessionService.Get:output_type -> roster.Session
+	4, // 10: roster.SessionService.List:output_type -> roster.SessionListResponse
+	9, // [9:11] is the sub-list for method output_type
+	7, // [7:9] is the sub-list for method input_type
+	7, // [7:7] is the sub-list for extension type_name
+	7, // [7:7] is the sub-list for extension extendee
+	0, // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_app_session_svc_g_proto_init() }
@@ -1558,7 +996,7 @@ func file_app_session_svc_g_proto_init() {
 	}
 	file_app_session_proto_init()
 	file_roster_payday_holder_svc_g_proto_init()
-	file_app_session_svc_g_proto_msgTypes[2].OneofWrappers = []any{
+	file_app_session_svc_g_proto_msgTypes[1].OneofWrappers = []any{
 		(*sessionRef_Id)(nil),
 		(*sessionRef_Secret)(nil),
 	}
@@ -1568,7 +1006,7 @@ func file_app_session_svc_g_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_session_svc_g_proto_rawDesc), len(file_app_session_svc_g_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

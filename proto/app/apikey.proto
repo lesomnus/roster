@@ -10,6 +10,12 @@ import "payday.proto";
 option features.field_presence = IMPLICIT;
 option go_package = "github.com/lesomnus/roster/rstr";
 
+// `roster` is this app's own package, where payday's entities are copied: said
+// since a second package beside it, `roster.hook.v1`, is the contract of a
+// service a deployment serves and roster calls (`hook.proto`). One file of
+// the package says it for all of them, and this is the first.
+option (payday.app) = {};
+
 // ApiKey is what one service may call this deployment for.
 //
 // # Where these live
@@ -88,8 +94,9 @@ message ApiKey {
   repeated string methods = 8 [(payday.field) = {personal: false}];
 
   // The verifier, never the key: a hash of it, and the key itself is shown once
-  // when it is made and never again. The same rule `Credential` states, and the
-  // reason this service's generated reads are shut a method at a time.
+  // when it is made and never again. The same rule `Credential` states.
+  // Declared `secret`, so it is in no answer, which is what lets this
+  // service's reads be served.
   //
   // # Why it is unsalted, and indexed
   //
@@ -123,7 +130,7 @@ message ApiKey {
   // When it stops working. Null is a key that does not expire, which is what a
   // service running unattended needs and what makes rotation somebody's job
   // rather than an outage.
-  google.protobuf.Timestamp date_expires = 11 [(orm.field) = {nullable: true}];
+  google.protobuf.Timestamp date_expired = 11 [(orm.field) = {nullable: true}];
 
   // When the person it acts as proved who they are, for a key they issued
   // themselves: the authentication the credential they issued it with carried
@@ -143,6 +150,71 @@ message ApiKey {
     (payday.field) = {stamped: true}
   ];
 
+  // The app this key is spent at, as the holder that app is answered as in
+  // the tenant of the key's holder; empty is roster's own: a key presented to
+  // roster itself.
+  //
+  // # A key is for one app
+  //
+  // A key's `methods` were a list of names, read by whoever the key was
+  // presented to: a key minted for one app was the same key at every app that
+  // read the same names, and at roster. Said here, a key's methods are that
+  // app's, held to what its minter holds **at that app**
+  // (`server/core/escalate.go`). And it is no credential at roster: presented
+  // to roster, in `authorization` or beside `roster-as`, it is refused as a
+  // key roster does not have is (`server/keys`), whatever its methods are
+  // called -- a name it shares with one of roster's opens nothing here.
+  //
+  // `TokenService.Introspect` answers a key for an app to that app alone,
+  // and a key of roster's to no app: it is spent by presenting it to roster.
+  // And a key for an app is that app's row: whoever holds roster's verbs for
+  // it (`Binding.app`) -- the app itself, and its administrators -- lists the
+  // keys that are for it and ends one, whoever's it is. Minting one is still
+  // the person's.
+  //
+  // One of the key's holder's tenant and not erased, and nothing more is
+  // asked of it. Set when the key is minted and never after. A key of the
+  // control plane's (`rk_`) is the deployment's own and is for no app.
+  //
+  // The holder's row is not deleted while a key names it here: the store
+  // refuses it, since a key that named no app would be one of roster's.
+  Holder app = 16 [(orm.edge) = {
+    immutable: true
+    nullable: true
+    on_delete: ON_DELETE_RESTRICT
+  }];
+
+  // The app's own word about this key, given when it is minted and answered
+  // to the app by `TokenService.Introspect` as it was given
+  // (`payday.TokenIntrospectResponse.scope`): an identifier of a row of the
+  // app's that lists what the key reaches there -- a collection of assets, a
+  // list of cameras. Empty is a key that carries none, which every key minted
+  // before there was such a thing is.
+  //
+  // # roster keeps it and does not read it
+  //
+  // No rule here compares it and nothing narrows by it: what a key may call
+  // at roster and at the app is its `methods`, held to what its minter holds
+  // at the app, as it was. The app narrows by it, in its own scope or handler,
+  // or nobody does: an app that does not has a key as wide as its methods.
+  //
+  // So it is only on a key for an app, and a key of roster's own that says one
+  // is refused: nobody would read it, and a narrowing nobody applies is one
+  // its holder would believe in. At most 256 bytes. Set when the key is
+  // minted and never after: a key's reach is what it was minted with, as its
+  // app is.
+  //
+  // Not personal, as `methods` is not: it says what the key is narrowed to,
+  // and an app puts an identifier here rather than a description of
+  // somebody (docs/apps.md).
+  string scope = 17 [
+    (orm.field) = {
+      immutable: true
+      default: ""
+    },
+    (payday.field) = {personal: false}
+  ];
+
   google.protobuf.Timestamp date_updated = 13 [(orm.field) = {version: {}}];
   google.protobuf.Timestamp date_erased = 14 [(orm.field) = {erased: {}}];
   google.protobuf.Timestamp date_created = 15 [(orm.field) = {
@@ -151,7 +223,12 @@ message ApiKey {
   }];
 
   option (orm.message) = {
-    rpc: {crud: true}
+    rpc: {
+      add: {}
+      get: {}
+      patch: {}
+      erase: {}
+    }
     indexes: [
       {
         name: "page"
@@ -172,6 +249,12 @@ message ApiKey {
           {name: "holder", number: 2}
         ]
         unique: true
+      },
+      // What a list of one app's keys reads through (`list.by` names
+      // `app`).
+      {
+        name: "by_app"
+        refs: [{name: "app", number: 16}]
       }
     ]
   };
@@ -186,14 +269,14 @@ message ApiKey {
       // And by holder, which is what "how does this person sign in" needs one
       // service over: `HolderService.SignsIn` reads one person's rows, and a
       // page that listed them by reading everything and sifting would be
-      // reading every customer's to draw one. It grants nothing -- this
-      // service's generated reads are shut a method at a time and closed to
-      // the batch, because its `Get` answers with the verifier, so the only
-      // thing that can ask is this process. The same sentence `Credential`
-      // carries.
+      // reading every customer's to draw one. It grants nothing: a filter
+      // narrows what a list answers, and what its caller may read is the
+      // gate's and the wall's to say. No answer carries the verifier, which
+      // is declared `secret`.
       by: [
         {name: "ref"},
-        {name: "holder"}
+        {name: "holder"},
+        {name: "app"}
       ]
       size: 20
       max: 100

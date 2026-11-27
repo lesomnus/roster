@@ -48,6 +48,12 @@ those, before it is written into a role or bound
 roster --as admin role hands-over '{"methods":["/roster.VouchService/Link"]}'
 ```
 
+And after: `role add`, `role widen` and `binding add` print on standard error
+each grant the write made that hands over more than it reads as -- what it
+reads as, what it is where it is held, and its heading on that page -- below the
+row they print as ever; of all of roster, `/roster.*/*`, one note saying so. Nothing is refused, stdout is the row alone, and the
+exit status is the write's.
+
 And fewer with `role narrow`, which takes out every entry a method you name
 covers -- so a pattern takes everything under it -- and adds none:
 
@@ -81,15 +87,15 @@ gate from the roles.
 
 ## Four ways a binding reaches somebody
 
-`cmd/policy.go` answers from three sets, and a fourth entity narrows rather than
-widens. Getting this wrong in either direction is how permission systems leak,
+`cmd/policy.go` answers from four sets, and a binding's site narrows rather
+than widens. Getting this wrong in either direction is how permission systems leak,
 so it is worth reading once:
 
 | | | |
 | --- | --- | --- |
 | **Binding** → holder | a role written to one person | widens |
 | **Binding** → group | a role written to a **group**, so everybody in it | widens |
-| **TeamMembership** | a role held inside one team | widens, at the team's site |
+| **TeamMembership** | a role of roster's held inside one team | widens, at the team's site |
 | **GroupMembership** with a role | a manager's, for one group: its maker's, or somebody appointed | widens, to that group's membership writes and its name |
 | **Binding.site** | the same role, but only within one site | narrows |
 
@@ -102,7 +108,7 @@ may be made again.
 > **A grant is any write that changes what the gate will answer for somebody.**
 
 Which is wider than the writes that name a role. `GroupMembership.Add` names
-none and hands over every binding written to that group; `ApiKey.Add` names none
+none and hands over every binding written to that group; `ApiKey.Issue` names none
 and hands over a credential that acts as somebody, and so does
 `NominationService/Add` -- an app's key answered as somebody in this tenant. All
 of them are refused unless the caller already holds what they are handing out.
@@ -125,6 +131,24 @@ echo '{"role": {"slug":{"alias":"support","tenant":{"alias":"newco"}}},
 
 A group is a **tenant-wide** set. Its members may sit in different sites, which
 is the difference from a team.
+
+**A group says whose it is** (`app`, the holder an app is answered as; none is
+the tenant's own), fixed when it is made. An app's users are the people in its
+groups and the people bound its roles, so a role of an app's is bound to a
+person or to a group of **that** app, and a group of an app's takes that app's
+roles and no other:
+
+```
+group: a role of @newco/loft's is bound to a person or to a group of @newco/loft's, and @newco/oncall is the tenant's own
+group: @newco/loft-users is a group of @newco/loft's, which is bound a role of @newco/loft's and no other, and @newco/support is roster's
+```
+
+So taking somebody out of an app is ending their place in its group, or their
+binding, and there is no exclusion to write. Bound to a group somebody else
+keeps -- the directory's `employees` -- a person would hold the app's role for
+as long as they were in it. A role of roster's bound to a group of the tenant's
+is as it always was. What ends the app's holder ends its groups, with its roles,
+and a restore of the holder brings back neither.
 
 ### Its managers
 
@@ -154,8 +178,9 @@ any other group -- the gate lets him through for the method, and `server/core`
 refuses every group but the one he holds it in. Being a plain member of a group
 is not managing it.
 
-- **Such a role names those three methods and nothing else**, and belongs to no
-  site. The gate holds a role held in a group everywhere; only these writes are
+- **Such a role is roster's, names those three methods and nothing else**, and
+  belongs to no site: a role of an app's is refused, since it names nothing a
+  manager does at roster. The gate holds a role held in a group everywhere; only these writes are
   narrowed back to the group. A tenant's own `group-manager` naming fewer is
   used as it stands -- one whose managers do not rename groups keeps them so --
   and one naming anything else is refused where a group is made.
@@ -321,6 +346,78 @@ A role that names a site may only be bound in that site.
 being of a site gives somebody no sight of it and nothing to do there. What
 does is a binding made in that site, to them.
 
+## Held for one app
+
+A binding narrows a role of roster's by a site, or **by an app** (`app`, the
+holder the app is answered as) -- never both. Held for an app, it reaches what
+is that app's and nothing else of the tenant's:
+
+- a role whose `app` it is, and a binding of such a role;
+- a binding of a role of roster's that is for that app;
+- a group whose `app` it is (§ *A group*), and a place in such a group;
+- a key whose `app` it is ([ways-in.md](ways-in.md) § *A key for an app*),
+  whoever's key it is.
+
+```sh
+echo '{"role":  {"slug":{"alias":"app-administrator","tenant":{"alias":"newco"}}},
+       "holder":{"slug":{"alias":"alice",            "tenant":{"alias":"newco"}}},
+       "app":   {"slug":{"alias":"loft",             "tenant":{"alias":"newco"}}}}' \
+  | roster --as admin binding add -
+```
+
+That is **an app's administrator**: alice makes Loft's roles and groups, binds
+the one to the other and to people, puts people in and takes them out, lists
+Loft's roles, bindings, groups and members -- and sees nothing of another app's
+or the tenant's, refused writing any of it:
+
+```
+role: you hold /roster.BindingService/Add for @newco/loft, and this binding is not @newco/loft's
+```
+
+What it takes:
+
+- **A role of roster's naming nothing but the verbs that reach an app's rows**:
+  `RoleService`'s `Add`, `Get`, `List`, `Widen`, `Narrow` and `Erase`,
+  `BindingService`'s `Add`, `Get`, `List` and `Erase`, `GroupService`'s `Add`,
+  `Get`, `List`, `Update` and `Erase`, `GroupMembershipService`'s `Add`,
+  `Get`, `List` and `Erase`, `ApiKeyService`'s `Get`, `List` and `Erase`, and
+  `HolderService/Reaches`, each by its whole name -- and not
+  `ApiKeyService/Issue`: minting a key is the person's own. One naming anything else is
+  refused a binding for an app, as a manager's role naming anything else is.
+  roster makes `app-administrator`, naming these, the first time it is needed
+  (`roster app install`), and a tenant's own of that name naming fewer is used
+  as it stands.
+- **The gate counts it for those verbs and no other**, whatever the role names
+  after it is bound: for anything else of roster's it is as if it were not
+  held.
+- **Each of them is held to the app's rows** unless the caller also holds it
+  across the tenant: a list answers the app's rows, a read of another row is
+  `NotFound`, and a write of one is refused, as above. A role or a group made by
+  somebody who holds `Add` for one app alone is the app's, and is refused
+  without that `app` rather than given it. `Reaches` held for one app alone is
+  answered at that app, and refused at roster and at every other app.
+- **Held for an app and in a site both**, they are two grants, and each
+  reaches what it reaches: a list answers the rows of that site and the rows
+  of that app, each once, and a write is let through where either reaches the
+  row. Neither reaches past itself by the other: a binding of the site's role
+  to somebody who is not of the site is `NotFound`, as it is to the grant in
+  the site alone, and a row that is neither the site's nor the app's is
+  refused as above.
+- **A binding of an app's own role says no app**: the role says whose it is.
+- **What they hand out at the app itself** -- its methods, in a role of the
+  app's -- is a role of the app's bound to them as well (§ *You cannot hand out
+  what you do not hold*).
+
+- **What ends the app's holder ends the bindings for it**, with its roles, its
+  groups and the keys for it, whoever's they are, and a restore of the holder
+  brings back none of the four.
+
+`MeService/Get` and `Reaches` at roster say the verbs among `methods`, as the
+gate would let them through -- *may they ever call this* -- and say which apps
+they are held for in `apps`, beside `sites`, each once in the order of their
+identifiers. `everywhere` holds none of them: it is what is held across the
+whole tenant. `Reaches` at that app is answered to them ([apps.md](../apps.md)).
+
 ## A team
 
 A set of people **within a site**, each holding a role in it.
@@ -387,15 +484,15 @@ joining a group is refused unless you hold what the group's bindings hand out.
 nothing roster knows of.
 
 So an app must not grant on membership. It asks `HolderService/Reaches` and
-checks the method it is about to serve ([apps.md](../apps.md)); anything finer
+checks the method it is about to serve ([apps.md](../apps.md#how-a-call-is-decided)); anything finer
 than one RPC is a method of a permission service the app declares. A product that
 checked *is she on the ops team* would be granting something any holder of
 `TeamMembership.Add` could hand out, past the rule above.
 
 A client that can only grant on membership -- an LDAP client reading `memberOf`
 ([ldap.md](../ldap.md)), a relying party reading a token's `groups`
-([login.md](../login.md) § *A relying party that grants on groups*) -- gets a
-guard one of two ways.
+([login.md](../login.md) § *A relying party that grants on groups*) -- gets its
+guard from the group's managers.
 
 **Give the group managers**, and decide who manages it (§ *Its managers*).
 Only they, and whoever may change every group's members, put somebody in; a
@@ -403,28 +500,13 @@ token carries the group only to a client a `GroupExposure` shows it to. The
 membership is then guarded by who may change it, and what it grants is the
 relying party's mapping.
 
-**Or bind the group to a role naming what it grants**, even though no RPC by
-that name exists, and the membership is guarded like a binding:
-
-```sh
-roster --as admin role add @newco/jenkins-admin '{"methods": ["/ext.jenkins.Admin/*"]}'
-
-echo '{"role": {"slug":{"alias":"jenkins-admin","tenant":{"alias":"newco"}}},
-       "group":{"slug":{"alias":"jenkins-admins","tenant":{"alias":"newco"}}}}' \
-  | roster --as admin binding add -
-```
-
-Joining that group is then refused to anybody who does not hold
-`/ext.jenkins.Admin/*` themselves. That includes a tenant's first administrator,
-whose role from `tenant add` is `/roster.*/*` and covers no other app's methods:
-somebody has to be bound the external permission -- or a pattern over it -- before
-they can hand it out, and a roster operator on the admin listener is who starts
-that. The same is true of every app's own methods, `/loft.*/*` included.
-
-The two differ in who may hand the permission out: a group's managers, appointed
-by somebody holding the membership writes across the tenant -- or only somebody
-who holds the permission itself. A team carries neither guard, so map an
-external permission to a group and never to a team.
+A role naming what the group grants is a second guard only in a group of an
+app's. A role of roster's names what roster serves, so `/ext.jenkins.Admin/*` is
+refused in one (§ *A role of roster's names what roster serves*); a role of an
+app's names what it likes, and is bound to a person or to a group of that app
+(§ *A group*), so joining such a group is refused to anybody who does not hold
+the role at the app. A team carries no guard at all, so map an external
+permission to a group and never to a team.
 
 ## You cannot hand out what you do not hold
 
@@ -432,7 +514,7 @@ Every write above is refused if the caller does not already hold what the write
 hands over:
 
 ```
-role.methods: you do not hold /roster.HolderService/Erase here, so you may not grant it
+methods: you do not hold "/roster.HolderService/Erase" here, so you may not grant it
 ```
 
 Each method must be covered by **one** thing the caller holds, on its own.
@@ -443,6 +525,54 @@ added.
 What counts is what they hold **wide**, through a binding. A role held inside
 one team does not let them write a tenant-wide binding of it, because that would
 be widening a scope rather than passing a permission on.
+
+And what they hold **at the app** the role names (`Role.app`; none is roster's
+own). A method is a name, and the same name at two apps is two grants: what
+somebody holds at roster hands out nothing at Loft, and what they hold at Loft
+nothing at roster or at levyan. The refusal names the app:
+
+```
+methods: you do not hold "/loft.BookingService/Cancel" at @acme/loft, so you may not grant it
+```
+
+A role of an app's is bound to a person or to a group of that app (§ *A group*),
+and held in no team: a place on a team carries a role of roster's, and one of
+an app's is refused, naming the app --
+
+```
+role: a role of @acme/loft's is bound to a person or to a group of @acme/loft's, and a place on a team carries a role of roster's and no other
+```
+
+-- so the app's own lists are everybody who holds anything at it. It takes no alias roster
+finds a role of its own by -- `self-service`, `group-manager`, `everything`,
+`app-administrator`, `login-app`, `account`, `scim` -- and it ends with the app: erasing the holder
+the app is answered as erases the roles of it in the same act, and a restore of
+the holder does not bring them back.
+
+A key is at an app too (`ApiKey.app`; none is roster's own): its methods are
+the methods of the app it is for, so somebody who holds
+`/loft.BookingService/Cancel` at Loft mints a key for Loft naming it, and is
+refused the same key for levyan or for roster, as above
+([ways-in.md](ways-in.md) § *A key for an app*).
+
+And **for what it is held for** (§ *Held for one app*): what somebody holds
+across the tenant they hand out across it or for any app, and what they hold
+for one app they hand out **for that app** and no wider. So an app's first
+administrator makes a second, and makes nobody anything at another app or
+across the tenant. Taking away is the mirror.
+
+### A role of roster's names what roster serves
+
+A role with no `app` is read by roster's gate and by nothing else, so one that
+names a method no port of this deployment serves would grant nothing anywhere.
+It is refused where it is written -- `Role.Add`, `Role.Widen`, at a port and at
+the box alike -- and said for what it is:
+
+```
+methods: "/loft.*/*" names no method of roster's; an app's methods are written in a role of that app (app)
+```
+
+A role of an app's is taken as written: roster does not know an app's methods.
 
 ### And the reason the first role can be written at all
 
@@ -468,7 +598,7 @@ and erasing a team is that for every role held in it, since a team erased hands
 out nothing:
 
 ```
-methods: you do not hold /roster.HolderService/Erase here, so you may not take it away
+methods: you do not hold "/roster.HolderService/Erase" here, so you may not take it away
 ```
 
 Nobody takes away what they could not have given. What somebody holds is also
@@ -502,8 +632,8 @@ or to a group they are in; a write that takes that from the last of them is
 refused, since nobody in the tenant could put it back --
 
 ```
-methods: taking /roster.*/* out of everything leaves nobody administering the tenant -- …
-ref: erasing role everything leaves nobody administering the tenant -- …
+taking /roster.*/* out of everything leaves nobody administering the tenant -- …
+erasing role everything leaves nobody administering the tenant -- …
 ```
 
 -- whichever way it would: narrowing the role, erasing it, unbinding it,
@@ -529,13 +659,14 @@ unless that person's permissions are a subset of the caller's:
 | --- | --- |
 | `CredentialService/Set`, `/Issue`, `/Unlock` | their secret |
 | `CredentialService/Enrol` | their second factor |
-| `IdentityService/Add` | an account at a provider that signs in as them |
+| `IdentityService/Add`, `/Attest` | an account at a provider that signs in as them |
 | `EmailService/Add` | a mailbox a recovery link is sent to |
 | `PhoneService/Add` | a number, which says who they are to whoever reads it, and is where a code is sent the day one is |
-| `ApiKeyService/Add`, `/Issue` | a key that **acts as** them |
+| `ApiKeyService/Add`, `/Issue`, `DelegationService/Issue` | a key, or a delegation handed to an app, that **acts as** them |
+| `BadgeService/Enrol`, `/Unlock` | a badge, which opens every station that asks as them |
 | `NominationService/Add`, `/Patch` | an app's deployment key answered **as** them in this tenant |
 
-The middle two are worth reading twice before granting. They sound like keeping a
+The account and the mailbox are worth reading twice before granting. They sound like keeping a
 directory tidy, and each is a way to sign in as whoever the row is about: link an
 account you control to somebody's `Holder`, or put a mailbox you read on it and
 ask for a link.
@@ -546,6 +677,16 @@ holds those permissions *for this rule* even though they may not bind them
 anywhere. The two readings differ on purpose: missing a path in the first rule
 refuses a grant somebody could have made, which is a conversation, and missing one
 in the second lets an administrator be reset by anybody.
+
+**And it is compared at roster.** What a role of an app's gives is not counted,
+on either side: an account's ways in are roster's, and a person who uses Loft is
+no wider for it than a tenant's administrator who holds nothing there. So
+whoever may write a way into an account may act as that person at an app. What
+is roster's counts wherever it is held: an app's own holder is wider than a
+caller who does not hold what its role at roster names. And a verb held for one
+app (§ *Held for one app*) is roster's: an app's administrator is wider than a
+helpdesk that holds no such verb, and no wider than whoever holds it across the
+tenant.
 
 **Three verbs are not held to it, and cannot be. Each is every account of the
 tenant.** A front door -- the app a tenant's people sign in at -- holds nothing
@@ -564,8 +705,8 @@ one.
 
 **Taking one away is asked the same.** `EmailService/Erase`,
 `PhoneService/Erase` and `IdentityService/Erase` are refused unless that
-person's permissions are a subset of the caller's, as `ApiKeyService/Erase` and `DelegationService/Erase`
-are: an address erased is the mail-borne way back gone, and -- an address being
+person's permissions are a subset of the caller's, as `ApiKeyService/Erase`, `DelegationService/Erase`
+and `BadgeService/Erase` are: an address erased is the mail-borne way back gone, and -- an address being
 one person's in a tenant -- free to be written onto another row, which the
 caller's own is.
 
@@ -575,8 +716,8 @@ deliberately not covered. `server/core/escalate.go` is both rules, with the file
 comment that says how they were arrived at.
 
 ⚠️ On `admin.addr` these are **waived**, because an operator's standing there comes
-from the port rather than from a role: [operating.md](../operating.md) § "What the
-admin port waives" is the whole of it.
+from the port rather than from a role: [operating.md](../operating.md) § *`admin.addr` is
+root, and a role on it is not a fence* is the whole of it.
 
 ## What somebody does to their own account
 
@@ -590,13 +731,31 @@ roster --as admin role get @newco/self-service
 ```
 
 ```
-methods   /roster.HolderService/Get  /roster.HolderService/Update  /roster.HolderService/Portray
-          /roster.EmailService/Get   /roster.EmailService/List     /roster.EmailService/Add   /roster.EmailService/Erase
-          /roster.PhoneService/Get   /roster.PhoneService/List     /roster.PhoneService/Add   /roster.PhoneService/Erase
-          /roster.IdentityService/Add
-          /roster.CredentialService/Set  /roster.CredentialService/Enrol  /roster.CredentialService/Erase
-          /roster.ApiKeyService/List /roster.ApiKeyService/Issue   /roster.ApiKeyService/Erase
-          /roster.DelegationService/List  /roster.DelegationService/Erase
+…
+methods      (22)
+  /roster.HolderService/Get
+  /roster.HolderService/Update
+  /roster.HolderService/Portray
+  /roster.EmailService/Get
+  /roster.EmailService/List
+  /roster.EmailService/Add
+  /roster.EmailService/Erase
+  /roster.PhoneService/Get
+  /roster.PhoneService/List
+  /roster.PhoneService/Add
+  /roster.PhoneService/Erase
+  /roster.IdentityService/Attest
+  /roster.IdentityService/Erase
+  /roster.CredentialService/Set
+  /roster.CredentialService/Enrol
+  /roster.CredentialService/Erase
+  /roster.ApiKeyService/List
+  /roster.ApiKeyService/Issue
+  /roster.ApiKeyService/Erase
+  /roster.DelegationService/List
+  /roster.DelegationService/Erase
+  /roster.DelegationService/Issue
+…
 ```
 
 It is the entity's own verb each time, with the person's own reference:
@@ -606,14 +765,25 @@ narrowed to where its caller holds the method ([A site](#a-site)), so one held
 in no site and not across the tenant reaches the caller's own rows. Somebody
 else's address is `NotFound` to them.
 
-**`HolderService/Update` is the whole profile.** Somebody who may write their
-own name may write their own department, their employee number and whatever an
-app keeps in `data` beside them: it is one verb, and it replaces all of it. A
-directory that provisions people writes those again the next time it sends
-them, and until then they say what the person said. Nothing roster decides
-reads any of them, and a product that grants on one is trusting whoever may
-write it. A tenant whose people's profiles are an organisation's to say takes
-the verb out, as below.
+**`HolderService/Update` is the whole profile, and what an organisation says
+of somebody is not theirs to change.** It is one verb and it replaces all of
+it: a person writes their own name, picture, locale and whatever an app keeps
+in `data` beside them. Three fields are what their organisation says of them
+-- `department`, `employee_no` and `title` -- fixed in roster and no tenant's
+setting: on their own row, a profile that differs from what is stored in one
+of them is refused, `PermissionDenied`, naming the field (`profile.department:
+it is what your organisation says of you, …`), and the row is as it was. One
+that carries all three as they are stored is written, so a page that reads the
+profile, changes the name and sends the whole of it back is not refused; one
+that leaves one out where one is stored would clear it, and is refused.
+Whoever holds the verb otherwise than over their own row -- bound a role
+naming it, across the tenant, in a site or on a team; a directory's
+provisioner -- writes the three for anybody they reach, their own among them,
+and so does the box. An app acting for somebody through a delegation is that
+person, and the three are kept from it too. What is asked is whether the
+caller holds the verb by any binding, place on a team or group at all, not
+whether that one reaches their own row: the two differ only for somebody who
+administers a site they are not of.
 
 **It is the tenant's to narrow.** Take a method out and nobody of the tenant
 does that to their own account any more:
@@ -627,12 +797,18 @@ Erase the role and there is none of it. It names only what is on the list
 above: a write that would put `HolderService/Erase` there is refused, and one
 that got there another way is not held through it.
 
-`EmailService/Verify` is **not** on the list, though an address is confirmed
+`EmailService/Claim` is **not** on the list, though an address is confirmed
 from somebody's own page. It answers the link that proves an address to
 whoever called it, and a link is spent by whoever minted it -- so a person who
 may call it is one verb, `EmailService/Confirm`, from proving an address they
 do not read. Both are a front door's: the account app mints the link as itself
 and mails it.
+
+`IdentityService/Add` is not on it either: it writes an account under any
+provider's name and any subject, with no proof. What is on it is
+`IdentityService/Attest`, which roster takes about one's own row only through
+the delegation a sign-in handed an app that holds it across the tenant: the
+account app makes the round trip to the provider and vouches for what it saw.
 
 **So a role that names these verbs is for somebody who manages other people.**
 `EmailService/Add` in a role bound across the tenant is *may add an address to
@@ -655,6 +831,7 @@ and by whoever holds **`HolderService/SignsIn` across the tenant**.
 | --- | --- |
 | `ApiKeyService/List`, however it reaches them | their own keys; a list that names nobody is their own |
 | and `HolderService/SignsIn`, by a binding with no site | everybody's, an administrator's among them |
+| `ApiKeyService/List` or `/Get` **for an app** (§ *Held for one app*) | and the keys that are for that app, of anybody: a list that names nobody is their own and those |
 
 `SignsIn` answers **all** of somebody's accounts, credentials and keys, and not
 a page of them: it has no cursor, and it is what is read to end the keys of an
@@ -664,7 +841,11 @@ So a role that lets people mint and end their own keys can be bound to everybody
 without showing anybody anybody else's, and an auditor is the reads and
 `SignsIn` and nothing that writes. `DelegationService`'s reads and
 `HolderService/SignsIn` itself go by the same rule. Ending somebody else's key is
-a write, and is held to the rule above.
+a write, and is held to the rule above -- but for a key for an app, ended by
+whoever holds `ApiKeyService/Erase` for that app, whoever's key it is: what it
+takes away is a way in at that app and nowhere else. Held for an app alone,
+`Erase` ends nobody's key of roster's or of another app's, refused naming the
+app.
 
 ## Seeing what somebody holds
 
@@ -677,18 +858,35 @@ roster --as admin role list -o wide
 Each `list` is a page of twenty, and `-o wide` does not say when there are
 more: `-n` and `--next` ask for the rest ([cli.md](cli.md#how-anything-is-named)).
 
+`role list`, `group list`, `binding list` and `api-key list` take an app, as
+they take a tenant or a holder: the rows whose `app` is that holder, of what
+the caller may see. With none they answer every row the caller may see, as
+before, and an app's administrator is answered that app's rows either way and
+nothing for another app's. There is no filter for roster's own: a reference
+that names nothing is refused, `InvalidArgument`, as it is for every edge a
+list takes.
+
+```sh
+roster --as admin role list '{"filters":[{"app":{"slug":{"alias":"loft","tenant":{"alias":"newco"}}}}]}'
+```
+
 and, as the person themselves, over the wire:
 
 ```
 MeService.Get → { alias, tenant, methods: ["/roster.*/*"], own: [...], sites, every_site, teams }
 ```
 
-`methods` comes back as the **pattern**, not what it expands to. A page that
+`methods` is what they hold **at roster**, of roster's roles: a role of an
+app's gives nothing here, and is what that app is answered with
+(`HolderService/Reaches`, [../apps.md](../apps.md)). It comes back as the
+**pattern**, not what it expands to. A page that
 expanded it would show what exists in one binary.
 
 Each list in that answer is in an order a page can rely on. `sites` says each
 site once, in the order of their identifiers, which is the order the sites were
-made in, and `HolderService/Reaches` says the same of somebody else. Teams are
+made in, and `HolderService/Reaches` with `roster` says the same of somebody
+else, to whoever holds `/roster.BindingService/List` across the tenant:
+`roster holder reaches @newco/kim '{"roster": true}'`. Teams are
 in the order of their sites' aliases and then their own, groups of their
 aliases; addresses are the proved ones in the order they were proved and then
 the rest; and how somebody signs in -- accounts, credentials, keys -- is in the

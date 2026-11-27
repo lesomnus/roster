@@ -31,7 +31,7 @@ import (
 const (
 	leaveLink    = "/roster.VouchService/LeaveLink"
 	leaveByLink  = "/roster.VouchService/Leave"
-	verifyEmail  = "/roster.EmailService/Verify"
+	claimEmail   = "/roster.EmailService/Claim"
 	confirmEmail = "/roster.EmailService/Confirm"
 )
 
@@ -48,7 +48,7 @@ type leavingBy struct {
 
 func leavingFor(t *testing.T, with func(*cmd.Config)) *leavingBy {
 	t.Helper()
-	b := keyedFor(t, with, leaveLink, leaveByLink, link, redeem, verifyEmail, confirmEmail, listHolders,
+	b := keyedFor(t, with, leaveLink, leaveByLink, link, redeem, claimEmail, confirmEmail, listHolders,
 		// And what hearing the sync stream takes (`syncing`).
 		watchSync, invalidate)
 	ctx := t.Context()
@@ -107,7 +107,7 @@ func TestALinkThatConfirmsLeavingSignsNobodyIn(t *testing.T) {
 	x.NoError(err)
 	x.True(strings.HasPrefix(made.GetToken(), vouch.PrefixLink))
 	x.Equal("someone@contoso.example", made.GetAddress(), "the address roster holds, which is what is mailed")
-	x.WithinDuration(time.Now().Add(vouch.LeaveFor), made.GetDateExpires().AsTime(), time.Minute)
+	x.WithinDuration(time.Now().Add(vouch.LeaveFor), made.GetDateExpired().AsTime(), time.Minute)
 	token := made.GetToken()
 
 	t.Run("not at the door a recovery link is spent at", func(t *testing.T) {
@@ -306,8 +306,8 @@ func TestALinkThatConfirmsLeavingAsksWhatLeavingAsks(t *testing.T) {
 			Email:       app.EmailRef_builder{Id: l.address(t, "someone@contoso.example")}.Build(),
 			Leave:       z.Ptr(true),
 			Secret:      sum,
-			Issuer:      issuerOf(t, ctx, l.keyedBuilt),
-			DateExpires: timestamppb.New(time.Now().Add(-time.Minute)),
+			IssuedTo:    issuerOf(t, ctx, l.keyedBuilt),
+			DateExpired: timestamppb.New(time.Now().Add(-time.Minute)),
 		}.Build())
 		x.NoError(err)
 
@@ -318,7 +318,7 @@ func TestALinkThatConfirmsLeavingAsksWhatLeavingAsks(t *testing.T) {
 			Who: app.VouchWho_builder{Id: l.Who.Bytes()}.Build(),
 		}.Build())
 		x.NoError(err)
-		verification, err := app.NewEmailServiceClient(l.Conn).Verify(l.as, app.EmailVerifyRequest_builder{
+		verification, err := app.NewEmailServiceClient(l.Conn).Claim(l.as, app.EmailClaimRequest_builder{
 			Ref: app.EmailRef_builder{Id: l.address(t, "someone@contoso.example")}.Build(),
 		}.Build())
 		x.NoError(err)

@@ -230,7 +230,7 @@ func allow(ctx context.Context, at app.Server, in pdid.Id, to pdid.Id) error {
 		r, err = at.Role().Add(ctx, app.RoleAddRequest_builder{
 			Tenant: app.TenantRef_builder{Id: in.Bytes()}.Build(),
 			Alias:  Everyverb,
-			Desc:   "Every Rpc roster serves, including ones added by a later release.",
+			Desc:   "Every RPC roster serves, including ones added by a later release.",
 
 			// A pattern rather than an enumeration, for the reason in
 			// `Role.methods`: a list written here is what existed the day it
@@ -437,7 +437,7 @@ func seedOperator(ctx context.Context, s *Server, alias, given string) (pdid.Id,
 	// are in one place. A hash computed here would be a second set of them, and
 	// the weaker of the two is the one that matters.
 	if _, err := at.Credential().Set(ctx, app.CredentialSetRequest_builder{
-		Ref:    app.HolderRef_builder{Id: who.Bytes()}.Build(),
+		Holder: app.HolderRef_builder{Id: who.Bytes()}.Build(),
 		Secret: []byte(secret),
 	}.Build()); err != nil {
 		return pdid.Nil, false, "", err

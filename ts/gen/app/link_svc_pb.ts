@@ -10,8 +10,7 @@ import type { Link, LinkSchema } from "./link_pb.js";
 import { file_app_link } from "./link_pb.js";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import type { Patch } from "../patch/patch_pb.js";
-import { file_patch_patch } from "../patch/patch_pb.js";
+import { file_orm } from "../orm_pb.js";
 import type { HolderRef, HolderSelect } from "../roster/payday/holder_svc_pb.js";
 import { file_roster_payday_holder_svc_g } from "../roster/payday/holder_svc_pb.js";
 import type { Message } from "@bufbuild/protobuf";
@@ -20,7 +19,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/link_svc.g.proto.
  */
 export const file_app_link_svc_g: GenFile = /*@__PURE__*/
-  fileDesc("ChRhcHAvbGlua19zdmMuZy5wcm90bxIGcm9zdGVyIpQCCg5MaW5rQWRkUmVxdWVzdBIKCgJpZBgBIAEoDBIhCgZob2xkZXIYAiABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEh8KBWVtYWlsGAwgASgLMhAucm9zdGVyLkVtYWlsUmVmEhEKAmF0GAggASgJQgWqAQIIAhINCgVsZWF2ZRgQIAEoCBIVCgZzZWNyZXQYCSABKAxCBaoBAggCEhUKBmlzc3VlchgKIAEoDEIFqgECCAISMAoMZGF0ZV9leHBpcmVzGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIlIKDkxpbmtHZXRSZXF1ZXN0EhwKA3JlZhgBIAEoCzIPLnJvc3Rlci5MaW5rUmVmEiIKBnNlbGVjdBgCIAEoCzISLnJvc3Rlci5MaW5rU2VsZWN0IjAKB0xpbmtSZWYSDAoCaWQYASABKAxIABIQCgZzZWNyZXQYCSABKAxIAEIFCgNrZXki9QEKCkxpbmtTZWxlY3QSCwoDYWxsGAEgASgIEiQKBmhvbGRlchgCIAEoCzIULnJvc3Rlci5Ib2xkZXJTZWxlY3QSIgoFZW1haWwYDCABKAsyEy5yb3N0ZXIuRW1haWxTZWxlY3QSCgoCYXQYCCABKAgSDQoFbGVhdmUYECABKAgSDgoGc2VjcmV0GAkgASgIEg4KBmlzc3VlchgKIAEoCBIUCgxkYXRlX2V4cGlyZXMYCyABKAgSFAoMZGF0ZV91cGRhdGVkGA0gASgIEhMKC2RhdGVfZXJhc2VkGA4gASgIEhQKDGRhdGVfY3JlYXRlZBgPIAEoCCJ+ChBMaW5rUGF0Y2hSZXF1ZXN0EhwKA3JlZhgBIAEoCzIPLnJvc3Rlci5MaW5rUmVmEjAKDGRhdGVfdXBkYXRlZBgaIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZGF0ZV91cGRhdGVkX2ZvcmNlGBsgASgIIk0KEExpbmtBcHBseVJlcXVlc3QSHAoDcmVmGAEgASgLMg8ucm9zdGVyLkxpbmtSZWYSGwoFcGF0Y2gYAiABKAsyDC5wYXRjaC5QYXRjaCIjChFMaW5rRXJhc2VSZXNwb25zZRIOCgZlcmFzZWQYASABKAgieQoPTGlua0xpc3RSZXF1ZXN0EiMKB2ZpbHRlcnMYASADKAsyEi5yb3N0ZXIuTGlua0ZpbHRlchITCgRzaXplGAIgASgFQgWqAQIIAhIUCgVhZnRlchgDIAEoCUIFqgECCAISFgoHcmV2ZXJzZRgEIAEoCEIFqgECCAIiRAoQTGlua0xpc3RSZXNwb25zZRIbCgVpdGVtcxgBIAMoCzIMLnJvc3Rlci5MaW5rEhMKBG5leHQYAiABKAlCBaoBAggCIioKCkxpbmtGaWx0ZXISHAoDcmVmGAEgASgLMg8ucm9zdGVyLkxpbmtSZWYyuQIKC0xpbmtTZXJ2aWNlEisKA0FkZBIWLnJvc3Rlci5MaW5rQWRkUmVxdWVzdBoMLnJvc3Rlci5MaW5rEisKA0dldBIWLnJvc3Rlci5MaW5rR2V0UmVxdWVzdBoMLnJvc3Rlci5MaW5rEi8KBVBhdGNoEhgucm9zdGVyLkxpbmtQYXRjaFJlcXVlc3QaDC5yb3N0ZXIuTGluaxIvCgVBcHBseRIYLnJvc3Rlci5MaW5rQXBwbHlSZXF1ZXN0Ggwucm9zdGVyLkxpbmsSMwoFRXJhc2USDy5yb3N0ZXIuTGlua1JlZhoZLnJvc3Rlci5MaW5rRXJhc2VSZXNwb25zZRI5CgRMaXN0Ehcucm9zdGVyLkxpbmtMaXN0UmVxdWVzdBoYLnJvc3Rlci5MaW5rTGlzdFJlc3BvbnNlQiFaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHJiCGVkaXRpb25zcOgH", [file_app_email_svc_g, file_app_link, file_google_protobuf_timestamp, file_patch_patch, file_roster_payday_holder_svc_g]);
+  fileDesc("ChRhcHAvbGlua19zdmMuZy5wcm90bxIGcm9zdGVyIp8CCg5MaW5rQWRkUmVxdWVzdBISCgJpZBgBIAEoDEIG6oIWAhBAEiEKBmhvbGRlchgCIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSHwoFZW1haWwYDCABKAsyEC5yb3N0ZXIuRW1haWxSZWYSEQoCYXQYCCABKAlCBaoBAggCEg0KBWxlYXZlGBAgASgIEhUKBnNlY3JldBgJIAEoDEIFqgECCAISGAoJaXNzdWVkX3RvGAogASgMQgWqAQIIAhIwCgxkYXRlX2V4cGlyZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiUgoOTGlua0dldFJlcXVlc3QSHAoDcmVmGAEgASgLMg8ucm9zdGVyLkxpbmtSZWYSIgoGc2VsZWN0GAIgASgLMhIucm9zdGVyLkxpbmtTZWxlY3QiOAoHTGlua1JlZhIUCgJpZBgBIAEoDEIG6oIWAhBASAASEAoGc2VjcmV0GAkgASgMSABCBQoDa2V5IvgBCgpMaW5rU2VsZWN0EgsKA2FsbBgBIAEoCBIkCgZob2xkZXIYAiABKAsyFC5yb3N0ZXIuSG9sZGVyU2VsZWN0EiIKBWVtYWlsGAwgASgLMhMucm9zdGVyLkVtYWlsU2VsZWN0EgoKAmF0GAggASgIEg0KBWxlYXZlGBAgASgIEg4KBnNlY3JldBgJIAEoCBIRCglpc3N1ZWRfdG8YCiABKAgSFAoMZGF0ZV9leHBpcmVkGAsgASgIEhQKDGRhdGVfdXBkYXRlZBgNIAEoCBITCgtkYXRlX2VyYXNlZBgOIAEoCBIUCgxkYXRlX2NyZWF0ZWQYDyABKAgiIwoRTGlua0VyYXNlUmVzcG9uc2USDgoGZXJhc2VkGAEgASgIIp0BCg9MaW5rTGlzdFJlcXVlc3QSIwoHZmlsdGVycxgBIAMoCzISLnJvc3Rlci5MaW5rRmlsdGVyEhMKBHNpemUYAiABKAVCBaoBAggCEhQKBWFmdGVyGAMgASgJQgWqAQIIAhIWCgdyZXZlcnNlGAQgASgIQgWqAQIIAhIiCgZzZWxlY3QYBiABKAsyEi5yb3N0ZXIuTGlua1NlbGVjdCJEChBMaW5rTGlzdFJlc3BvbnNlEhsKBWl0ZW1zGAEgAygLMgwucm9zdGVyLkxpbmsSEwoEbmV4dBgCIAEoCUIFqgECCAIiKgoKTGlua0ZpbHRlchIcCgNyZWYYASABKAsyDy5yb3N0ZXIuTGlua1JlZjLXAQoLTGlua1NlcnZpY2USKwoDQWRkEhYucm9zdGVyLkxpbmtBZGRSZXF1ZXN0Ggwucm9zdGVyLkxpbmsSKwoDR2V0EhYucm9zdGVyLkxpbmtHZXRSZXF1ZXN0Ggwucm9zdGVyLkxpbmsSMwoFRXJhc2USDy5yb3N0ZXIuTGlua1JlZhoZLnJvc3Rlci5MaW5rRXJhc2VSZXNwb25zZRI5CgRMaXN0Ehcucm9zdGVyLkxpbmtMaXN0UmVxdWVzdBoYLnJvc3Rlci5MaW5rTGlzdFJlc3BvbnNlQiFaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHJiCGVkaXRpb25zcOgH", [file_app_email_svc_g, file_app_link, file_google_protobuf_timestamp, file_orm, file_roster_payday_holder_svc_g]);
 
 /**
  * @generated from message roster.LinkAddRequest
@@ -57,14 +56,14 @@ export type LinkAddRequest = Message<"roster.LinkAddRequest"> & {
   secret: Uint8Array;
 
   /**
-   * @generated from field: bytes issuer = 10 [features.field_presence = IMPLICIT];
+   * @generated from field: bytes issued_to = 10 [features.field_presence = IMPLICIT];
    */
-  issuer: Uint8Array;
+  issuedTo: Uint8Array;
 
   /**
-   * @generated from field: google.protobuf.Timestamp date_expires = 11;
+   * @generated from field: google.protobuf.Timestamp date_expired = 11;
    */
-  dateExpires?: Timestamp | undefined;
+  dateExpired?: Timestamp | undefined;
 
   /**
    * @generated from field: google.protobuf.Timestamp date_created = 15;
@@ -165,14 +164,14 @@ export type LinkSelect = Message<"roster.LinkSelect"> & {
   secret: boolean;
 
   /**
-   * @generated from field: bool issuer = 10;
+   * @generated from field: bool issued_to = 10;
    */
-  issuer: boolean;
+  issuedTo: boolean;
 
   /**
-   * @generated from field: bool date_expires = 11;
+   * @generated from field: bool date_expired = 11;
    */
-  dateExpires: boolean;
+  dateExpired: boolean;
 
   /**
    * @generated from field: bool date_updated = 13;
@@ -198,69 +197,6 @@ export const LinkSelectSchema: GenMessage<LinkSelect> = /*@__PURE__*/
   messageDesc(file_app_link_svc_g, 3);
 
 /**
- * @generated from message roster.LinkPatchRequest
- */
-export type LinkPatchRequest = Message<"roster.LinkPatchRequest"> & {
-  /**
-   * @generated from field: roster.LinkRef ref = 1;
-   */
-  ref?: LinkRef | undefined;
-
-  /**
-   * The version this update requires the stored date_updated to be.
-   * It is a precondition, not a write: the update applies only if the row
-   * still holds this value, and the server stamps the new version itself.
-   * Setting it together with date_updated_force is an error --
-   * the version is the token every client's compare-and-swap is measured
-   * against, so it is not the caller's to choose.
-   *
-   * @generated from field: google.protobuf.Timestamp date_updated = 26;
-   */
-  dateUpdated?: Timestamp | undefined;
-
-  /**
-   * Update whatever the stored date_updated is, with no precondition.
-   * The server still stamps a new version, so other clients' tokens are
-   * invalidated as usual; this declines the check for THIS update only.
-   * One of date_updated or this must be set. An omitted version is
-   * refused rather than assumed, because an unset field cannot be told
-   * apart from a caller who never considered locking at all.
-   *
-   * @generated from field: bool date_updated_force = 27;
-   */
-  dateUpdatedForce: boolean;
-};
-
-/**
- * Describes the message roster.LinkPatchRequest.
- * Use `create(LinkPatchRequestSchema)` to create a new message.
- */
-export const LinkPatchRequestSchema: GenMessage<LinkPatchRequest> = /*@__PURE__*/
-  messageDesc(file_app_link_svc_g, 4);
-
-/**
- * @generated from message roster.LinkApplyRequest
- */
-export type LinkApplyRequest = Message<"roster.LinkApplyRequest"> & {
-  /**
-   * @generated from field: roster.LinkRef ref = 1;
-   */
-  ref?: LinkRef | undefined;
-
-  /**
-   * @generated from field: patch.Patch patch = 2;
-   */
-  patch?: Patch | undefined;
-};
-
-/**
- * Describes the message roster.LinkApplyRequest.
- * Use `create(LinkApplyRequestSchema)` to create a new message.
- */
-export const LinkApplyRequestSchema: GenMessage<LinkApplyRequest> = /*@__PURE__*/
-  messageDesc(file_app_link_svc_g, 5);
-
-/**
  * @generated from message roster.LinkEraseResponse
  */
 export type LinkEraseResponse = Message<"roster.LinkEraseResponse"> & {
@@ -281,7 +217,7 @@ export type LinkEraseResponse = Message<"roster.LinkEraseResponse"> & {
  * Use `create(LinkEraseResponseSchema)` to create a new message.
  */
 export const LinkEraseResponseSchema: GenMessage<LinkEraseResponse> = /*@__PURE__*/
-  messageDesc(file_app_link_svc_g, 6);
+  messageDesc(file_app_link_svc_g, 4);
 
 /**
  * @generated from message roster.LinkListRequest
@@ -323,6 +259,20 @@ export type LinkListRequest = Message<"roster.LinkListRequest"> & {
    * @generated from field: bool reverse = 4 [features.field_presence = IMPLICIT];
    */
   reverse: boolean;
+
+  /**
+   * Which fields of each row to answer with, and which edges filled and how
+   * deep, as a Get's select says it. Unset is what a list answers without
+   * one. Each row is read as a Get of it with this select would read it, each
+   * edge through what the caller may see of its entity; a list costs one
+   * read for the rows and one for each edge selected, at any depth, however
+   * many rows the page holds.
+   *
+   * Field 6 in every entity: 5 is the order's, declared or not.
+   *
+   * @generated from field: roster.LinkSelect select = 6;
+   */
+  select?: LinkSelect | undefined;
 };
 
 /**
@@ -330,7 +280,7 @@ export type LinkListRequest = Message<"roster.LinkListRequest"> & {
  * Use `create(LinkListRequestSchema)` to create a new message.
  */
 export const LinkListRequestSchema: GenMessage<LinkListRequest> = /*@__PURE__*/
-  messageDesc(file_app_link_svc_g, 7);
+  messageDesc(file_app_link_svc_g, 5);
 
 /**
  * @generated from message roster.LinkListResponse
@@ -360,7 +310,7 @@ export type LinkListResponse = Message<"roster.LinkListResponse"> & {
  * Use `create(LinkListResponseSchema)` to create a new message.
  */
 export const LinkListResponseSchema: GenMessage<LinkListResponse> = /*@__PURE__*/
-  messageDesc(file_app_link_svc_g, 8);
+  messageDesc(file_app_link_svc_g, 6);
 
 /**
  * @generated from message roster.LinkFilter
@@ -377,7 +327,7 @@ export type LinkFilter = Message<"roster.LinkFilter"> & {
  * Use `create(LinkFilterSchema)` to create a new message.
  */
 export const LinkFilterSchema: GenMessage<LinkFilter> = /*@__PURE__*/
-  messageDesc(file_app_link_svc_g, 9);
+  messageDesc(file_app_link_svc_g, 7);
 
 /**
  * @generated from service roster.LinkService
@@ -401,26 +351,6 @@ export const LinkService: GenService<{
   get: {
     methodKind: "unary";
     input: typeof LinkGetRequestSchema;
-    output: typeof LinkSchema;
-  },
-  /**
-   * Patch updates an existing Link
-   *
-   * @generated from rpc roster.LinkService.Patch
-   */
-  patch: {
-    methodKind: "unary";
-    input: typeof LinkPatchRequestSchema;
-    output: typeof LinkSchema;
-  },
-  /**
-   * Apply applies a patch document to an existing Link
-   *
-   * @generated from rpc roster.LinkService.Apply
-   */
-  apply: {
-    methodKind: "unary";
-    input: typeof LinkApplyRequestSchema;
     output: typeof LinkSchema;
   },
   /**

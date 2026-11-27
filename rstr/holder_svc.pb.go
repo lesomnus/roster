@@ -7,7 +7,7 @@
 package rstr
 
 import (
-	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
+	_ "github.com/protobuf-orm/protobuf-orm/ormpb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	anypb "google.golang.org/protobuf/types/known/anypb"
@@ -24,27 +24,27 @@ const (
 )
 
 type HolderAddRequest struct {
-	state                       protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Id               []byte                 `protobuf:"bytes,1,opt,name=id"`
-	xxx_hidden_Tenant           *TenantRef             `protobuf:"bytes,2,opt,name=tenant"`
-	xxx_hidden_Alias            string                 `protobuf:"bytes,4,opt,name=alias"`
-	xxx_hidden_Name             string                 `protobuf:"bytes,5,opt,name=name"`
-	xxx_hidden_Desc             string                 `protobuf:"bytes,6,opt,name=desc"`
-	xxx_hidden_Labels           map[string]string      `protobuf:"bytes,7,rep,name=labels" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	xxx_hidden_DateCreated      *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
-	xxx_hidden_Profile          *Profile               `protobuf:"bytes,9,opt,name=profile"`
-	xxx_hidden_Data             *anypb.Any             `protobuf:"bytes,10,opt,name=data"`
-	xxx_hidden_DateInvalidated  *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_invalidated,json=dateInvalidated"`
-	xxx_hidden_DateDisabled     *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=date_disabled,json=dateDisabled"`
-	xxx_hidden_Directory        string                 `protobuf:"bytes,8,opt,name=directory"`
-	xxx_hidden_Portrait         *Portrait              `protobuf:"bytes,16,opt,name=portrait"`
-	xxx_hidden_DirectorySubject *string                `protobuf:"bytes,17,opt,name=directory_subject,json=directorySubject"`
-	xxx_hidden_DirectoryAddress *string                `protobuf:"bytes,18,opt,name=directory_address,json=directoryAddress"`
-	xxx_hidden_DirectoryName    *string                `protobuf:"bytes,19,opt,name=directory_name,json=directoryName"`
-	XXX_raceDetectHookData      protoimpl.RaceDetectHookData
-	XXX_presence                [1]uint32
-	unknownFields               protoimpl.UnknownFields
-	sizeCache                   protoimpl.SizeCache
+	state                        protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Id                []byte                 `protobuf:"bytes,1,opt,name=id"`
+	xxx_hidden_Tenant            *TenantRef             `protobuf:"bytes,2,opt,name=tenant"`
+	xxx_hidden_Alias             string                 `protobuf:"bytes,4,opt,name=alias"`
+	xxx_hidden_Name              string                 `protobuf:"bytes,5,opt,name=name"`
+	xxx_hidden_Desc              string                 `protobuf:"bytes,6,opt,name=desc"`
+	xxx_hidden_Labels            map[string]string      `protobuf:"bytes,7,rep,name=labels" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	xxx_hidden_DateCreated       *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
+	xxx_hidden_Profile           *Profile               `protobuf:"bytes,9,opt,name=profile"`
+	xxx_hidden_Data              *anypb.Any             `protobuf:"bytes,10,opt,name=data"`
+	xxx_hidden_DateInvalidated   *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_invalidated,json=dateInvalidated"`
+	xxx_hidden_DateDisabled      *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=date_disabled,json=dateDisabled"`
+	xxx_hidden_DirectoryStanding DirectoryStanding      `protobuf:"varint,20,opt,name=directory_standing,json=directoryStanding,enum=roster.DirectoryStanding"`
+	xxx_hidden_Portrait          *Portrait              `protobuf:"bytes,16,opt,name=portrait"`
+	xxx_hidden_DirectorySubject  *string                `protobuf:"bytes,17,opt,name=directory_subject,json=directorySubject"`
+	xxx_hidden_DirectoryAddress  *string                `protobuf:"bytes,18,opt,name=directory_address,json=directoryAddress"`
+	xxx_hidden_DirectoryName     *string                `protobuf:"bytes,19,opt,name=directory_name,json=directoryName"`
+	XXX_raceDetectHookData       protoimpl.RaceDetectHookData
+	XXX_presence                 [1]uint32
+	unknownFields                protoimpl.UnknownFields
+	sizeCache                    protoimpl.SizeCache
 }
 
 func (x *HolderAddRequest) Reset() {
@@ -149,11 +149,11 @@ func (x *HolderAddRequest) GetDateDisabled() *timestamppb.Timestamp {
 	return nil
 }
 
-func (x *HolderAddRequest) GetDirectory() string {
+func (x *HolderAddRequest) GetDirectoryStanding() DirectoryStanding {
 	if x != nil {
-		return x.xxx_hidden_Directory
+		return x.xxx_hidden_DirectoryStanding
 	}
-	return ""
+	return DirectoryStanding_DIRECTORY_STANDING_UNSPECIFIED
 }
 
 func (x *HolderAddRequest) GetPortrait() *Portrait {
@@ -241,8 +241,8 @@ func (x *HolderAddRequest) SetDateDisabled(v *timestamppb.Timestamp) {
 	x.xxx_hidden_DateDisabled = v
 }
 
-func (x *HolderAddRequest) SetDirectory(v string) {
-	x.xxx_hidden_Directory = v
+func (x *HolderAddRequest) SetDirectoryStanding(v DirectoryStanding) {
+	x.xxx_hidden_DirectoryStanding = v
 }
 
 func (x *HolderAddRequest) SetPortrait(v *Portrait) {
@@ -392,22 +392,22 @@ func (x *HolderAddRequest) ClearDirectoryName() {
 type HolderAddRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	Id               []byte
-	Tenant           *TenantRef
-	Alias            string
-	Name             string
-	Desc             string
-	Labels           map[string]string
-	DateCreated      *timestamppb.Timestamp
-	Profile          *Profile
-	Data             *anypb.Any
-	DateInvalidated  *timestamppb.Timestamp
-	DateDisabled     *timestamppb.Timestamp
-	Directory        string
-	Portrait         *Portrait
-	DirectorySubject *string
-	DirectoryAddress *string
-	DirectoryName    *string
+	Id                []byte
+	Tenant            *TenantRef
+	Alias             string
+	Name              string
+	Desc              string
+	Labels            map[string]string
+	DateCreated       *timestamppb.Timestamp
+	Profile           *Profile
+	Data              *anypb.Any
+	DateInvalidated   *timestamppb.Timestamp
+	DateDisabled      *timestamppb.Timestamp
+	DirectoryStanding DirectoryStanding
+	Portrait          *Portrait
+	DirectorySubject  *string
+	DirectoryAddress  *string
+	DirectoryName     *string
 }
 
 func (b0 HolderAddRequest_builder) Build() *HolderAddRequest {
@@ -428,7 +428,7 @@ func (b0 HolderAddRequest_builder) Build() *HolderAddRequest {
 	x.xxx_hidden_Data = b.Data
 	x.xxx_hidden_DateInvalidated = b.DateInvalidated
 	x.xxx_hidden_DateDisabled = b.DateDisabled
-	x.xxx_hidden_Directory = b.Directory
+	x.xxx_hidden_DirectoryStanding = b.DirectoryStanding
 	x.xxx_hidden_Portrait = b.Portrait
 	if b.DirectorySubject != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 16)
@@ -1253,29 +1253,29 @@ func (b0 HolderRefByNamed_builder) Build() *HolderRefByNamed {
 }
 
 type HolderSelect struct {
-	state                       protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_All              bool                   `protobuf:"varint,1,opt,name=all"`
-	xxx_hidden_Tenant           *TenantSelect          `protobuf:"bytes,2,opt,name=tenant"`
-	xxx_hidden_Alias            bool                   `protobuf:"varint,4,opt,name=alias"`
-	xxx_hidden_Name             bool                   `protobuf:"varint,5,opt,name=name"`
-	xxx_hidden_Desc             bool                   `protobuf:"varint,6,opt,name=desc"`
-	xxx_hidden_Labels           bool                   `protobuf:"varint,7,opt,name=labels"`
-	xxx_hidden_DateUpdated      bool                   `protobuf:"varint,13,opt,name=date_updated,json=dateUpdated"`
-	xxx_hidden_DateErased       bool                   `protobuf:"varint,14,opt,name=date_erased,json=dateErased"`
-	xxx_hidden_DateCreated      bool                   `protobuf:"varint,15,opt,name=date_created,json=dateCreated"`
-	xxx_hidden_Profile          bool                   `protobuf:"varint,9,opt,name=profile"`
-	xxx_hidden_Data             bool                   `protobuf:"varint,10,opt,name=data"`
-	xxx_hidden_DateInvalidated  bool                   `protobuf:"varint,11,opt,name=date_invalidated,json=dateInvalidated"`
-	xxx_hidden_DateDisabled     bool                   `protobuf:"varint,12,opt,name=date_disabled,json=dateDisabled"`
-	xxx_hidden_Directory        bool                   `protobuf:"varint,8,opt,name=directory"`
-	xxx_hidden_Portrait         bool                   `protobuf:"varint,16,opt,name=portrait"`
-	xxx_hidden_DirectorySubject bool                   `protobuf:"varint,17,opt,name=directory_subject,json=directorySubject"`
-	xxx_hidden_DirectoryAddress bool                   `protobuf:"varint,18,opt,name=directory_address,json=directoryAddress"`
-	xxx_hidden_DirectoryName    bool                   `protobuf:"varint,19,opt,name=directory_name,json=directoryName"`
-	XXX_raceDetectHookData      protoimpl.RaceDetectHookData
-	XXX_presence                [1]uint32
-	unknownFields               protoimpl.UnknownFields
-	sizeCache                   protoimpl.SizeCache
+	state                        protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_All               bool                   `protobuf:"varint,1,opt,name=all"`
+	xxx_hidden_Tenant            *TenantSelect          `protobuf:"bytes,2,opt,name=tenant"`
+	xxx_hidden_Alias             bool                   `protobuf:"varint,4,opt,name=alias"`
+	xxx_hidden_Name              bool                   `protobuf:"varint,5,opt,name=name"`
+	xxx_hidden_Desc              bool                   `protobuf:"varint,6,opt,name=desc"`
+	xxx_hidden_Labels            bool                   `protobuf:"varint,7,opt,name=labels"`
+	xxx_hidden_DateUpdated       bool                   `protobuf:"varint,13,opt,name=date_updated,json=dateUpdated"`
+	xxx_hidden_DateErased        bool                   `protobuf:"varint,14,opt,name=date_erased,json=dateErased"`
+	xxx_hidden_DateCreated       bool                   `protobuf:"varint,15,opt,name=date_created,json=dateCreated"`
+	xxx_hidden_Profile           bool                   `protobuf:"varint,9,opt,name=profile"`
+	xxx_hidden_Data              bool                   `protobuf:"varint,10,opt,name=data"`
+	xxx_hidden_DateInvalidated   bool                   `protobuf:"varint,11,opt,name=date_invalidated,json=dateInvalidated"`
+	xxx_hidden_DateDisabled      bool                   `protobuf:"varint,12,opt,name=date_disabled,json=dateDisabled"`
+	xxx_hidden_DirectoryStanding bool                   `protobuf:"varint,20,opt,name=directory_standing,json=directoryStanding"`
+	xxx_hidden_Portrait          bool                   `protobuf:"varint,16,opt,name=portrait"`
+	xxx_hidden_DirectorySubject  bool                   `protobuf:"varint,17,opt,name=directory_subject,json=directorySubject"`
+	xxx_hidden_DirectoryAddress  bool                   `protobuf:"varint,18,opt,name=directory_address,json=directoryAddress"`
+	xxx_hidden_DirectoryName     bool                   `protobuf:"varint,19,opt,name=directory_name,json=directoryName"`
+	XXX_raceDetectHookData       protoimpl.RaceDetectHookData
+	XXX_presence                 [1]uint32
+	unknownFields                protoimpl.UnknownFields
+	sizeCache                    protoimpl.SizeCache
 }
 
 func (x *HolderSelect) Reset() {
@@ -1394,9 +1394,9 @@ func (x *HolderSelect) GetDateDisabled() bool {
 	return false
 }
 
-func (x *HolderSelect) GetDirectory() bool {
+func (x *HolderSelect) GetDirectoryStanding() bool {
 	if x != nil {
-		return x.xxx_hidden_Directory
+		return x.xxx_hidden_DirectoryStanding
 	}
 	return false
 }
@@ -1493,8 +1493,8 @@ func (x *HolderSelect) SetDateDisabled(v bool) {
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 18)
 }
 
-func (x *HolderSelect) SetDirectory(v bool) {
-	x.xxx_hidden_Directory = v
+func (x *HolderSelect) SetDirectoryStanding(v bool) {
+	x.xxx_hidden_DirectoryStanding = v
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 18)
 }
 
@@ -1609,7 +1609,7 @@ func (x *HolderSelect) HasDateDisabled() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 12)
 }
 
-func (x *HolderSelect) HasDirectory() bool {
+func (x *HolderSelect) HasDirectoryStanding() bool {
 	if x == nil {
 		return false
 	}
@@ -1708,9 +1708,9 @@ func (x *HolderSelect) ClearDateDisabled() {
 	x.xxx_hidden_DateDisabled = false
 }
 
-func (x *HolderSelect) ClearDirectory() {
+func (x *HolderSelect) ClearDirectoryStanding() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 13)
-	x.xxx_hidden_Directory = false
+	x.xxx_hidden_DirectoryStanding = false
 }
 
 func (x *HolderSelect) ClearPortrait() {
@@ -1736,24 +1736,24 @@ func (x *HolderSelect) ClearDirectoryName() {
 type HolderSelect_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	All              *bool
-	Tenant           *TenantSelect
-	Alias            *bool
-	Name             *bool
-	Desc             *bool
-	Labels           *bool
-	DateUpdated      *bool
-	DateErased       *bool
-	DateCreated      *bool
-	Profile          *bool
-	Data             *bool
-	DateInvalidated  *bool
-	DateDisabled     *bool
-	Directory        *bool
-	Portrait         *bool
-	DirectorySubject *bool
-	DirectoryAddress *bool
-	DirectoryName    *bool
+	All               *bool
+	Tenant            *TenantSelect
+	Alias             *bool
+	Name              *bool
+	Desc              *bool
+	Labels            *bool
+	DateUpdated       *bool
+	DateErased        *bool
+	DateCreated       *bool
+	Profile           *bool
+	Data              *bool
+	DateInvalidated   *bool
+	DateDisabled      *bool
+	DirectoryStanding *bool
+	Portrait          *bool
+	DirectorySubject  *bool
+	DirectoryAddress  *bool
+	DirectoryName     *bool
 }
 
 func (b0 HolderSelect_builder) Build() *HolderSelect {
@@ -1809,9 +1809,9 @@ func (b0 HolderSelect_builder) Build() *HolderSelect {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 18)
 		x.xxx_hidden_DateDisabled = *b.DateDisabled
 	}
-	if b.Directory != nil {
+	if b.DirectoryStanding != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 18)
-		x.xxx_hidden_Directory = *b.Directory
+		x.xxx_hidden_DirectoryStanding = *b.DirectoryStanding
 	}
 	if b.Portrait != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 18)
@@ -1849,7 +1849,7 @@ type HolderPatchRequest struct {
 	xxx_hidden_DateInvalidatedNull  bool                   `protobuf:"varint,23,opt,name=date_invalidated_null,json=dateInvalidatedNull"`
 	xxx_hidden_DateDisabled         *timestamppb.Timestamp `protobuf:"bytes,24,opt,name=date_disabled,json=dateDisabled"`
 	xxx_hidden_DateDisabledNull     bool                   `protobuf:"varint,25,opt,name=date_disabled_null,json=dateDisabledNull"`
-	xxx_hidden_Directory            *string                `protobuf:"bytes,16,opt,name=directory"`
+	xxx_hidden_DirectoryStanding    DirectoryStanding      `protobuf:"varint,40,opt,name=directory_standing,json=directoryStanding,enum=roster.DirectoryStanding"`
 	xxx_hidden_Portrait             *Portrait              `protobuf:"bytes,32,opt,name=portrait"`
 	xxx_hidden_PortraitNull         bool                   `protobuf:"varint,33,opt,name=portrait_null,json=portraitNull"`
 	xxx_hidden_DirectorySubject     *string                `protobuf:"bytes,34,opt,name=directory_subject,json=directorySubject"`
@@ -2003,14 +2003,13 @@ func (x *HolderPatchRequest) GetDateDisabledNull() bool {
 	return false
 }
 
-func (x *HolderPatchRequest) GetDirectory() string {
+func (x *HolderPatchRequest) GetDirectoryStanding() DirectoryStanding {
 	if x != nil {
-		if x.xxx_hidden_Directory != nil {
-			return *x.xxx_hidden_Directory
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 15) {
+			return x.xxx_hidden_DirectoryStanding
 		}
-		return ""
 	}
-	return ""
+	return DirectoryStanding_DIRECTORY_STANDING_UNSPECIFIED
 }
 
 func (x *HolderPatchRequest) GetPortrait() *Portrait {
@@ -2146,8 +2145,8 @@ func (x *HolderPatchRequest) SetDateDisabledNull(v bool) {
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 24)
 }
 
-func (x *HolderPatchRequest) SetDirectory(v string) {
-	x.xxx_hidden_Directory = &v
+func (x *HolderPatchRequest) SetDirectoryStanding(v DirectoryStanding) {
+	x.xxx_hidden_DirectoryStanding = v
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 24)
 }
 
@@ -2288,7 +2287,7 @@ func (x *HolderPatchRequest) HasDateDisabledNull() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 14)
 }
 
-func (x *HolderPatchRequest) HasDirectory() bool {
+func (x *HolderPatchRequest) HasDirectoryStanding() bool {
 	if x == nil {
 		return false
 	}
@@ -2415,9 +2414,9 @@ func (x *HolderPatchRequest) ClearDateDisabledNull() {
 	x.xxx_hidden_DateDisabledNull = false
 }
 
-func (x *HolderPatchRequest) ClearDirectory() {
+func (x *HolderPatchRequest) ClearDirectoryStanding() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 15)
-	x.xxx_hidden_Directory = nil
+	x.xxx_hidden_DirectoryStanding = DirectoryStanding_DIRECTORY_STANDING_UNSPECIFIED
 }
 
 func (x *HolderPatchRequest) ClearPortrait() {
@@ -2504,9 +2503,9 @@ type HolderPatchRequest_builder struct {
 	// It takes a field of its own because an unset value already means
 	// "leave it alone", so no value could have meant NULL. It wins
 	// outright: setting both this and date_disabled clears.
-	DateDisabledNull *bool
-	Directory        *string
-	Portrait         *Portrait
+	DateDisabledNull  *bool
+	DirectoryStanding *DirectoryStanding
+	Portrait          *Portrait
 	// Clear portrait instead of writing it.
 	// It takes a field of its own because an unset value already means
 	// "leave it alone", so no value could have meant NULL. It wins
@@ -2575,9 +2574,9 @@ func (b0 HolderPatchRequest_builder) Build() *HolderPatchRequest {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 24)
 		x.xxx_hidden_DateDisabledNull = *b.DateDisabledNull
 	}
-	if b.Directory != nil {
+	if b.DirectoryStanding != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 24)
-		x.xxx_hidden_Directory = b.Directory
+		x.xxx_hidden_DirectoryStanding = *b.DirectoryStanding
 	}
 	x.xxx_hidden_Portrait = b.Portrait
 	if b.PortraitNull != nil {
@@ -2611,99 +2610,6 @@ func (b0 HolderPatchRequest_builder) Build() *HolderPatchRequest {
 	return m0
 }
 
-type HolderApplyRequest struct {
-	state            protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref   *HolderRef             `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_Patch *patchpb.Patch         `protobuf:"bytes,2,opt,name=patch"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *HolderApplyRequest) Reset() {
-	*x = HolderApplyRequest{}
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *HolderApplyRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*HolderApplyRequest) ProtoMessage() {}
-
-func (x *HolderApplyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *HolderApplyRequest) GetRef() *HolderRef {
-	if x != nil {
-		return x.xxx_hidden_Ref
-	}
-	return nil
-}
-
-func (x *HolderApplyRequest) GetPatch() *patchpb.Patch {
-	if x != nil {
-		return x.xxx_hidden_Patch
-	}
-	return nil
-}
-
-func (x *HolderApplyRequest) SetRef(v *HolderRef) {
-	x.xxx_hidden_Ref = v
-}
-
-func (x *HolderApplyRequest) SetPatch(v *patchpb.Patch) {
-	x.xxx_hidden_Patch = v
-}
-
-func (x *HolderApplyRequest) HasRef() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Ref != nil
-}
-
-func (x *HolderApplyRequest) HasPatch() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Patch != nil
-}
-
-func (x *HolderApplyRequest) ClearRef() {
-	x.xxx_hidden_Ref = nil
-}
-
-func (x *HolderApplyRequest) ClearPatch() {
-	x.xxx_hidden_Patch = nil
-}
-
-type HolderApplyRequest_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	Ref   *HolderRef
-	Patch *patchpb.Patch
-}
-
-func (b0 HolderApplyRequest_builder) Build() *HolderApplyRequest {
-	m0 := &HolderApplyRequest{}
-	b, x := &b0, m0
-	_, _ = b, x
-	x.xxx_hidden_Ref = b.Ref
-	x.xxx_hidden_Patch = b.Patch
-	return m0
-}
-
 type HolderEraseResponse struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Erased      bool                   `protobuf:"varint,1,opt,name=erased"`
@@ -2715,7 +2621,7 @@ type HolderEraseResponse struct {
 
 func (x *HolderEraseResponse) Reset() {
 	*x = HolderEraseResponse{}
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[10]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2727,7 +2633,7 @@ func (x *HolderEraseResponse) String() string {
 func (*HolderEraseResponse) ProtoMessage() {}
 
 func (x *HolderEraseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[10]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2790,13 +2696,14 @@ type HolderListRequest struct {
 	xxx_hidden_Size    int32                  `protobuf:"varint,2,opt,name=size"`
 	xxx_hidden_After   string                 `protobuf:"bytes,3,opt,name=after"`
 	xxx_hidden_Reverse bool                   `protobuf:"varint,4,opt,name=reverse"`
+	xxx_hidden_Select  *HolderSelect          `protobuf:"bytes,6,opt,name=select"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *HolderListRequest) Reset() {
 	*x = HolderListRequest{}
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[11]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2808,7 +2715,7 @@ func (x *HolderListRequest) String() string {
 func (*HolderListRequest) ProtoMessage() {}
 
 func (x *HolderListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[11]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2849,6 +2756,13 @@ func (x *HolderListRequest) GetReverse() bool {
 	return false
 }
 
+func (x *HolderListRequest) GetSelect() *HolderSelect {
+	if x != nil {
+		return x.xxx_hidden_Select
+	}
+	return nil
+}
+
 func (x *HolderListRequest) SetFilters(v []*HolderFilter) {
 	x.xxx_hidden_Filters = &v
 }
@@ -2863,6 +2777,21 @@ func (x *HolderListRequest) SetAfter(v string) {
 
 func (x *HolderListRequest) SetReverse(v bool) {
 	x.xxx_hidden_Reverse = v
+}
+
+func (x *HolderListRequest) SetSelect(v *HolderSelect) {
+	x.xxx_hidden_Select = v
+}
+
+func (x *HolderListRequest) HasSelect() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Select != nil
+}
+
+func (x *HolderListRequest) ClearSelect() {
+	x.xxx_hidden_Select = nil
 }
 
 type HolderListRequest_builder struct {
@@ -2885,6 +2814,15 @@ type HolderListRequest_builder struct {
 	// from the other end. A cursor is of the way it was read, so the next page
 	// carries on that way, and one of the other way is refused.
 	Reverse bool
+	// Which fields of each row to answer with, and which edges filled and how
+	// deep, as a Get's select says it. Unset is what a list answers without
+	// one. Each row is read as a Get of it with this select would read it, each
+	// edge through what the caller may see of its entity; a list costs one
+	// read for the rows and one for each edge selected, at any depth, however
+	// many rows the page holds.
+	//
+	// Field 6 in every entity: 5 is the order's, declared or not.
+	Select *HolderSelect
 }
 
 func (b0 HolderListRequest_builder) Build() *HolderListRequest {
@@ -2895,6 +2833,7 @@ func (b0 HolderListRequest_builder) Build() *HolderListRequest {
 	x.xxx_hidden_Size = b.Size
 	x.xxx_hidden_After = b.After
 	x.xxx_hidden_Reverse = b.Reverse
+	x.xxx_hidden_Select = b.Select
 	return m0
 }
 
@@ -2908,7 +2847,7 @@ type HolderListResponse struct {
 
 func (x *HolderListResponse) Reset() {
 	*x = HolderListResponse{}
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[12]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2920,7 +2859,7 @@ func (x *HolderListResponse) String() string {
 func (*HolderListResponse) ProtoMessage() {}
 
 func (x *HolderListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[12]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2989,7 +2928,7 @@ type HolderFilter struct {
 
 func (x *HolderFilter) Reset() {
 	*x = HolderFilter{}
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[13]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3001,7 +2940,7 @@ func (x *HolderFilter) String() string {
 func (*HolderFilter) ProtoMessage() {}
 
 func (x *HolderFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[13]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3095,7 +3034,7 @@ type HolderWatchRequest struct {
 
 func (x *HolderWatchRequest) Reset() {
 	*x = HolderWatchRequest{}
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[14]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3107,7 +3046,7 @@ func (x *HolderWatchRequest) String() string {
 func (*HolderWatchRequest) ProtoMessage() {}
 
 func (x *HolderWatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[14]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3145,13 +3084,15 @@ func (x *HolderWatchRequest) SetSkipSnapshot(v bool) {
 type HolderWatchRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// Which rows to watch, in the same words List takes them: what is watched is
-	// what that list would answer with, now and afterwards.
+	// Which rows to watch, each named by its filter's ref. A filter that names
+	// no row is refused, though List takes it: what a stream is about is the
+	// rows its filters name, resolved once when it opens, and not what a List
+	// of the same filters would answer later. The first message is that List's
+	// answer now.
 	//
-	// Required, and bounded the way a List is -- for a heavier reason. A list
-	// runs its filters once; a watch runs them again for every write that touches
-	// the entity, for as long as the stream is open. A watch with no filters is
-	// the whole table, forever, which is the one shape that has no cap at all.
+	// Required, and bounded as a List's filters are. A watch with no filters
+	// would be the whole table, forever, which is the one shape that has no cap
+	// at all.
 	Filters []*HolderFilter
 	// Skip what is there now and send only what changes from here.
 	//
@@ -3179,7 +3120,7 @@ type HolderWatchResponse struct {
 
 func (x *HolderWatchResponse) Reset() {
 	*x = HolderWatchResponse{}
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[15]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3191,7 +3132,7 @@ func (x *HolderWatchResponse) String() string {
 func (*HolderWatchResponse) ProtoMessage() {}
 
 func (x *HolderWatchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[15]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3243,7 +3184,7 @@ type HolderWatchItem struct {
 
 func (x *HolderWatchItem) Reset() {
 	*x = HolderWatchItem{}
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[16]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3255,7 +3196,7 @@ func (x *HolderWatchItem) String() string {
 func (*HolderWatchItem) ProtoMessage() {}
 
 func (x *HolderWatchItem) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[16]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3332,7 +3273,7 @@ type HolderWatchItem_builder struct {
 	// Which row. Always said, since one that is gone still has to be named.
 	Id []byte
 	// The row as it is now, and **absent when it is no longer one this caller may
-	// see**: erased, or moved out of the filters this stream named.
+	// see** as a write to it left it: erased, or out of this caller's sight.
 	//
 	// Absence is the whole of how a removal is said. There is no flag for it, and
 	// there is deliberately no way to tell those two apart -- a stream that
@@ -3340,7 +3281,8 @@ type HolderWatchItem_builder struct {
 	// about rows that stopped being theirs, which is the thing the wall is for.
 	//
 	// It is only ever said about a row this stream has already carried. One that
-	// never matched is not news.
+	// never matched is not news. And only of a row a write touched: a row that
+	// left this caller's sight because what they may see changed is not said.
 	Value *Holder
 	// The RPC that changed it, by the name gRPC knows it by. It is what the
 	// caller of *that* RPC asked for and not the write it became, so an RPC
@@ -3376,7 +3318,7 @@ type HolderUpdateRequest struct {
 
 func (x *HolderUpdateRequest) Reset() {
 	*x = HolderUpdateRequest{}
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[17]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3388,7 +3330,7 @@ func (x *HolderUpdateRequest) String() string {
 func (*HolderUpdateRequest) ProtoMessage() {}
 
 func (x *HolderUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[17]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3491,9 +3433,10 @@ type HolderUpdateRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Ref *HolderRef
-	// Optimistic locking, as `Patch` takes it: the version this caller read. A
-	// write against a row that has moved is refused rather than applied to
-	// whatever it became.
+	// The version this caller read, and required: this replaces what they read,
+	// so one left out is refused. A write against a row that has moved is
+	// answered `Aborted` rather than applied to whatever it became, and the
+	// caller reads again.
 	DateUpdated *timestamppb.Timestamp
 	// Replaced **whole**, both of them, which is the shape each was chosen for:
 	// one fact from one moment, whatever last told us. Sending neither changes
@@ -3517,16 +3460,14 @@ type HolderRealiasRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref         *HolderRef             `protobuf:"bytes,1,opt,name=ref"`
 	xxx_hidden_DateUpdated *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=date_updated,json=dateUpdated"`
-	xxx_hidden_Alias       *string                `protobuf:"bytes,4,opt,name=alias"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
+	xxx_hidden_Alias       string                 `protobuf:"bytes,4,opt,name=alias"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
 
 func (x *HolderRealiasRequest) Reset() {
 	*x = HolderRealiasRequest{}
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[18]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3538,7 +3479,7 @@ func (x *HolderRealiasRequest) String() string {
 func (*HolderRealiasRequest) ProtoMessage() {}
 
 func (x *HolderRealiasRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[18]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3565,10 +3506,7 @@ func (x *HolderRealiasRequest) GetDateUpdated() *timestamppb.Timestamp {
 
 func (x *HolderRealiasRequest) GetAlias() string {
 	if x != nil {
-		if x.xxx_hidden_Alias != nil {
-			return *x.xxx_hidden_Alias
-		}
-		return ""
+		return x.xxx_hidden_Alias
 	}
 	return ""
 }
@@ -3582,8 +3520,7 @@ func (x *HolderRealiasRequest) SetDateUpdated(v *timestamppb.Timestamp) {
 }
 
 func (x *HolderRealiasRequest) SetAlias(v string) {
-	x.xxx_hidden_Alias = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 3)
+	x.xxx_hidden_Alias = v
 }
 
 func (x *HolderRealiasRequest) HasRef() bool {
@@ -3600,13 +3537,6 @@ func (x *HolderRealiasRequest) HasDateUpdated() bool {
 	return x.xxx_hidden_DateUpdated != nil
 }
 
-func (x *HolderRealiasRequest) HasAlias() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
-}
-
 func (x *HolderRealiasRequest) ClearRef() {
 	x.xxx_hidden_Ref = nil
 }
@@ -3615,22 +3545,19 @@ func (x *HolderRealiasRequest) ClearDateUpdated() {
 	x.xxx_hidden_DateUpdated = nil
 }
 
-func (x *HolderRealiasRequest) ClearAlias() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
-	x.xxx_hidden_Alias = nil
-}
-
 type HolderRealiasRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Ref *HolderRef
-	// Optimistic locking, as `Patch` takes it: the version this caller read.
+	// The version this caller read, and required: this replaces what they read,
+	// so one left out is refused. One that has moved since is answered `Aborted`,
+	// and the caller reads again.
 	DateUpdated *timestamppb.Timestamp
 	// The new one, on the field number it lands in. Refused if it is not an
 	// alias, and refused if somebody in this tenant already has it -- both by
 	// rules that were there before this method was, which is most of why this is
 	// a narrow write rather than a special case.
-	Alias *string
+	Alias string
 }
 
 func (b0 HolderRealiasRequest_builder) Build() *HolderRealiasRequest {
@@ -3639,10 +3566,7 @@ func (b0 HolderRealiasRequest_builder) Build() *HolderRealiasRequest {
 	_, _ = b, x
 	x.xxx_hidden_Ref = b.Ref
 	x.xxx_hidden_DateUpdated = b.DateUpdated
-	if b.Alias != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 3)
-		x.xxx_hidden_Alias = b.Alias
-	}
+	x.xxx_hidden_Alias = b.Alias
 	return m0
 }
 
@@ -3656,7 +3580,7 @@ type HolderDisableRequest struct {
 
 func (x *HolderDisableRequest) Reset() {
 	*x = HolderDisableRequest{}
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[19]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3668,7 +3592,7 @@ func (x *HolderDisableRequest) String() string {
 func (*HolderDisableRequest) ProtoMessage() {}
 
 func (x *HolderDisableRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[19]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3727,7 +3651,11 @@ type HolderDisableRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Ref *HolderRef
-	// Optimistic locking, as `Update` takes it.
+	// The version this caller read, or nothing: a suspension is a decision about
+	// somebody and not an edit of what was read, so left out, the row is taken as
+	// whatever it is now (`lock`, in `server/core`, says why). One that has moved
+	// since is answered `Aborted`, and the caller reads again. `Enable` and
+	// `Invalidate` take theirs the same way.
 	DateUpdated *timestamppb.Timestamp
 }
 
@@ -3750,7 +3678,7 @@ type HolderEnableRequest struct {
 
 func (x *HolderEnableRequest) Reset() {
 	*x = HolderEnableRequest{}
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[20]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3762,7 +3690,7 @@ func (x *HolderEnableRequest) String() string {
 func (*HolderEnableRequest) ProtoMessage() {}
 
 func (x *HolderEnableRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[20]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3843,7 +3771,7 @@ type HolderInvalidateRequest struct {
 
 func (x *HolderInvalidateRequest) Reset() {
 	*x = HolderInvalidateRequest{}
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[21]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3855,7 +3783,7 @@ func (x *HolderInvalidateRequest) String() string {
 func (*HolderInvalidateRequest) ProtoMessage() {}
 
 func (x *HolderInvalidateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[21]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3935,7 +3863,7 @@ type HolderSignsInRequest struct {
 
 func (x *HolderSignsInRequest) Reset() {
 	*x = HolderSignsInRequest{}
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[22]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3947,7 +3875,7 @@ func (x *HolderSignsInRequest) String() string {
 func (*HolderSignsInRequest) ProtoMessage() {}
 
 func (x *HolderSignsInRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[22]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3999,13 +3927,14 @@ type HolderSignsInResponse struct {
 	xxx_hidden_Identities  *[]*SignInIdentity     `protobuf:"bytes,13,rep,name=identities"`
 	xxx_hidden_Credentials *[]*SignInCredential   `protobuf:"bytes,14,rep,name=credentials"`
 	xxx_hidden_Keys        *[]*SignInKey          `protobuf:"bytes,15,rep,name=keys"`
+	xxx_hidden_Badge       *SignInBadge           `protobuf:"bytes,16,opt,name=badge"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
 
 func (x *HolderSignsInResponse) Reset() {
 	*x = HolderSignsInResponse{}
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[23]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4017,7 +3946,7 @@ func (x *HolderSignsInResponse) String() string {
 func (*HolderSignsInResponse) ProtoMessage() {}
 
 func (x *HolderSignsInResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[23]
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4055,6 +3984,13 @@ func (x *HolderSignsInResponse) GetKeys() []*SignInKey {
 	return nil
 }
 
+func (x *HolderSignsInResponse) GetBadge() *SignInBadge {
+	if x != nil {
+		return x.xxx_hidden_Badge
+	}
+	return nil
+}
+
 func (x *HolderSignsInResponse) SetIdentities(v []*SignInIdentity) {
 	x.xxx_hidden_Identities = &v
 }
@@ -4065,6 +4001,21 @@ func (x *HolderSignsInResponse) SetCredentials(v []*SignInCredential) {
 
 func (x *HolderSignsInResponse) SetKeys(v []*SignInKey) {
 	x.xxx_hidden_Keys = &v
+}
+
+func (x *HolderSignsInResponse) SetBadge(v *SignInBadge) {
+	x.xxx_hidden_Badge = v
+}
+
+func (x *HolderSignsInResponse) HasBadge() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Badge != nil
+}
+
+func (x *HolderSignsInResponse) ClearBadge() {
+	x.xxx_hidden_Badge = nil
 }
 
 type HolderSignsInResponse_builder struct {
@@ -4083,6 +4034,11 @@ type HolderSignsInResponse_builder struct {
 	// too (`me.proto` says why). This is the screen that ends one of somebody
 	// else's.
 	Keys []*SignInKey
+	// And the badge that opens a station for them, where they have one: a
+	// field of its own and not among `credentials`, since a badge is no way
+	// into roster (`badge.proto`). Unset is none. What the badge says and the
+	// PIN's verifier are not here.
+	Badge *SignInBadge
 }
 
 func (b0 HolderSignsInResponse_builder) Build() *HolderSignsInResponse {
@@ -4092,12 +4048,112 @@ func (b0 HolderSignsInResponse_builder) Build() *HolderSignsInResponse {
 	x.xxx_hidden_Identities = &b.Identities
 	x.xxx_hidden_Credentials = &b.Credentials
 	x.xxx_hidden_Keys = &b.Keys
+	x.xxx_hidden_Badge = b.Badge
+	return m0
+}
+
+// SignInBadge is what `SignsIn` says of somebody's badge: that there is one,
+// when its PIN was set, and whether it is locked. Numbered as `Badge` is.
+type SignInBadge struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_DateRotated *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=date_rotated,json=dateRotated"`
+	xxx_hidden_DateLocked  *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_locked,json=dateLocked"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *SignInBadge) Reset() {
+	*x = SignInBadge{}
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SignInBadge) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SignInBadge) ProtoMessage() {}
+
+func (x *SignInBadge) ProtoReflect() protoreflect.Message {
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *SignInBadge) GetDateRotated() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateRotated
+	}
+	return nil
+}
+
+func (x *SignInBadge) GetDateLocked() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateLocked
+	}
+	return nil
+}
+
+func (x *SignInBadge) SetDateRotated(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateRotated = v
+}
+
+func (x *SignInBadge) SetDateLocked(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateLocked = v
+}
+
+func (x *SignInBadge) HasDateRotated() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateRotated != nil
+}
+
+func (x *SignInBadge) HasDateLocked() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateLocked != nil
+}
+
+func (x *SignInBadge) ClearDateRotated() {
+	x.xxx_hidden_DateRotated = nil
+}
+
+func (x *SignInBadge) ClearDateLocked() {
+	x.xxx_hidden_DateLocked = nil
+}
+
+type SignInBadge_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// When the PIN was set: when the badge was last enrolled.
+	DateRotated *timestamppb.Timestamp
+	// When it locked, while it is locked; unset while it is not, and once a
+	// lock the deployment gave a time to has lifted.
+	DateLocked *timestamppb.Timestamp
+}
+
+func (b0 SignInBadge_builder) Build() *SignInBadge {
+	m0 := &SignInBadge{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_DateRotated = b.DateRotated
+	x.xxx_hidden_DateLocked = b.DateLocked
 	return m0
 }
 
 type HolderReachesRequest struct {
-	state          protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref *HolderRef             `protobuf:"bytes,1,opt,name=ref"`
+	state          protoimpl.MessageState    `protogen:"opaque.v1"`
+	xxx_hidden_Ref *HolderRef                `protobuf:"bytes,1,opt,name=ref"`
+	xxx_hidden_At  isHolderReachesRequest_At `protobuf_oneof:"at"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -4134,8 +4190,38 @@ func (x *HolderReachesRequest) GetRef() *HolderRef {
 	return nil
 }
 
+func (x *HolderReachesRequest) GetApp() *HolderRef {
+	if x != nil {
+		if x, ok := x.xxx_hidden_At.(*holderReachesRequest_App); ok {
+			return x.App
+		}
+	}
+	return nil
+}
+
+func (x *HolderReachesRequest) GetRoster() bool {
+	if x != nil {
+		if x, ok := x.xxx_hidden_At.(*holderReachesRequest_Roster); ok {
+			return x.Roster
+		}
+	}
+	return false
+}
+
 func (x *HolderReachesRequest) SetRef(v *HolderRef) {
 	x.xxx_hidden_Ref = v
+}
+
+func (x *HolderReachesRequest) SetApp(v *HolderRef) {
+	if v == nil {
+		x.xxx_hidden_At = nil
+		return
+	}
+	x.xxx_hidden_At = &holderReachesRequest_App{v}
+}
+
+func (x *HolderReachesRequest) SetRoster(v bool) {
+	x.xxx_hidden_At = &holderReachesRequest_Roster{v}
 }
 
 func (x *HolderReachesRequest) HasRef() bool {
@@ -4145,14 +4231,82 @@ func (x *HolderReachesRequest) HasRef() bool {
 	return x.xxx_hidden_Ref != nil
 }
 
+func (x *HolderReachesRequest) HasAt() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_At != nil
+}
+
+func (x *HolderReachesRequest) HasApp() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.xxx_hidden_At.(*holderReachesRequest_App)
+	return ok
+}
+
+func (x *HolderReachesRequest) HasRoster() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.xxx_hidden_At.(*holderReachesRequest_Roster)
+	return ok
+}
+
 func (x *HolderReachesRequest) ClearRef() {
 	x.xxx_hidden_Ref = nil
+}
+
+func (x *HolderReachesRequest) ClearAt() {
+	x.xxx_hidden_At = nil
+}
+
+func (x *HolderReachesRequest) ClearApp() {
+	if _, ok := x.xxx_hidden_At.(*holderReachesRequest_App); ok {
+		x.xxx_hidden_At = nil
+	}
+}
+
+func (x *HolderReachesRequest) ClearRoster() {
+	if _, ok := x.xxx_hidden_At.(*holderReachesRequest_Roster); ok {
+		x.xxx_hidden_At = nil
+	}
+}
+
+const HolderReachesRequest_At_not_set_case case_HolderReachesRequest_At = 0
+const HolderReachesRequest_App_case case_HolderReachesRequest_At = 2
+const HolderReachesRequest_Roster_case case_HolderReachesRequest_At = 3
+
+func (x *HolderReachesRequest) WhichAt() case_HolderReachesRequest_At {
+	if x == nil {
+		return HolderReachesRequest_At_not_set_case
+	}
+	switch x.xxx_hidden_At.(type) {
+	case *holderReachesRequest_App:
+		return HolderReachesRequest_App_case
+	case *holderReachesRequest_Roster:
+		return HolderReachesRequest_Roster_case
+	default:
+		return HolderReachesRequest_At_not_set_case
+	}
 }
 
 type HolderReachesRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Ref *HolderRef
+	// Which app's roles to answer of, and neither is the caller itself: an app
+	// asking what somebody may call at it. A caller asking about another app
+	// holds `/roster.BindingService/List` across the tenant or for that app,
+	// and one asking about roster holds it across the tenant.
+
+	// Fields of oneof xxx_hidden_At:
+	// One app, as the holder it is answered as in the tenant.
+	App *HolderRef
+	// roster's own API, of roster's roles: what the consoles draw.
+	Roster *bool
+	// -- end of xxx_hidden_At
 }
 
 func (b0 HolderReachesRequest_builder) Build() *HolderReachesRequest {
@@ -4160,19 +4314,52 @@ func (b0 HolderReachesRequest_builder) Build() *HolderReachesRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Ref = b.Ref
+	if b.App != nil {
+		x.xxx_hidden_At = &holderReachesRequest_App{b.App}
+	}
+	if b.Roster != nil {
+		x.xxx_hidden_At = &holderReachesRequest_Roster{*b.Roster}
+	}
 	return m0
 }
 
+type case_HolderReachesRequest_At protoreflect.FieldNumber
+
+func (x case_HolderReachesRequest_At) String() string {
+	md := file_roster_payday_holder_svc_g_proto_msgTypes[24].Descriptor()
+	if x == 0 {
+		return "not set"
+	}
+	return protoimpl.X.MessageFieldStringOf(md, protoreflect.FieldNumber(x))
+}
+
+type isHolderReachesRequest_At interface {
+	isHolderReachesRequest_At()
+}
+
+type holderReachesRequest_App struct {
+	// One app, as the holder it is answered as in the tenant.
+	App *HolderRef `protobuf:"bytes,2,opt,name=app,oneof"`
+}
+
+type holderReachesRequest_Roster struct {
+	// roster's own API, of roster's roles: what the consoles draw.
+	Roster bool `protobuf:"varint,3,opt,name=roster,oneof"`
+}
+
+func (*holderReachesRequest_App) isHolderReachesRequest_At() {}
+
+func (*holderReachesRequest_Roster) isHolderReachesRequest_At() {}
+
 type HolderReachesResponse struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Methods     []string               `protobuf:"bytes,10,rep,name=methods"`
-	xxx_hidden_Sites       [][]byte               `protobuf:"bytes,11,rep,name=sites"`
-	xxx_hidden_EverySite   bool                   `protobuf:"varint,12,opt,name=every_site,json=everySite"`
-	xxx_hidden_Everywhere  []string               `protobuf:"bytes,13,rep,name=everywhere"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state                 protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Methods    []string               `protobuf:"bytes,10,rep,name=methods"`
+	xxx_hidden_Sites      [][]byte               `protobuf:"bytes,11,rep,name=sites"`
+	xxx_hidden_EverySite  bool                   `protobuf:"varint,12,opt,name=every_site,json=everySite"`
+	xxx_hidden_Everywhere []string               `protobuf:"bytes,13,rep,name=everywhere"`
+	xxx_hidden_Apps       [][]byte               `protobuf:"bytes,14,rep,name=apps"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *HolderReachesResponse) Reset() {
@@ -4228,6 +4415,13 @@ func (x *HolderReachesResponse) GetEverywhere() []string {
 	return nil
 }
 
+func (x *HolderReachesResponse) GetApps() [][]byte {
+	if x != nil {
+		return x.xxx_hidden_Apps
+	}
+	return nil
+}
+
 func (x *HolderReachesResponse) SetMethods(v []string) {
 	x.xxx_hidden_Methods = v
 }
@@ -4238,28 +4432,21 @@ func (x *HolderReachesResponse) SetSites(v [][]byte) {
 
 func (x *HolderReachesResponse) SetEverySite(v bool) {
 	x.xxx_hidden_EverySite = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
 }
 
 func (x *HolderReachesResponse) SetEverywhere(v []string) {
 	x.xxx_hidden_Everywhere = v
 }
 
-func (x *HolderReachesResponse) HasEverySite() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
-}
-
-func (x *HolderReachesResponse) ClearEverySite() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
-	x.xxx_hidden_EverySite = false
+func (x *HolderReachesResponse) SetApps(v [][]byte) {
+	x.xxx_hidden_Apps = v
 }
 
 type HolderReachesResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
+	// Each of these is of the roles of the app asked about, and of no other's.
+	//
 	// The patterns, as the roles wrote them, in the shape `frame.Covers` reads
 	// and `covers()` reads in the browser. Not expanded.
 	Methods []string
@@ -4268,7 +4455,7 @@ type HolderReachesResponse_builder struct {
 	// identifiers, which is the order they were made in.
 	Sites [][]byte
 	// A binding with no site is the tenant's whole width.
-	EverySite *bool
+	EverySite bool
 	// The patterns held **across the whole tenant**: through a binding with no
 	// site, and not a role held in a team or in a group. What an app with no
 	// sites of its own grants on.
@@ -4278,7 +4465,17 @@ type HolderReachesResponse_builder struct {
 	// that has no such wall (its tenants are its customers, not a site of this
 	// one) cannot narrow, and reading `methods` it handed somebody bound at one
 	// site everything, everywhere. This is the part that needs no narrowing.
+	//
+	// Nothing held for one app alone is in it (`Binding.app`): a verb of
+	// roster's held for an app reaches that app's rows and no other, and this
+	// is what is held across the whole tenant.
 	Everywhere []string
+	// The apps a binding of a role of roster's that reaches them is for
+	// (`Binding.app`), as the holders those apps are answered as: what of
+	// `methods` is held for one app is held over that app's rows alone. Each is
+	// said once, in the order of their identifiers, as `sites` is. Of an answer
+	// about roster; at an app there is none, and it is empty.
+	Apps [][]byte
 }
 
 func (b0 HolderReachesResponse_builder) Build() *HolderReachesResponse {
@@ -4287,11 +4484,9 @@ func (b0 HolderReachesResponse_builder) Build() *HolderReachesResponse {
 	_, _ = b, x
 	x.xxx_hidden_Methods = b.Methods
 	x.xxx_hidden_Sites = b.Sites
-	if b.EverySite != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
-		x.xxx_hidden_EverySite = *b.EverySite
-	}
+	x.xxx_hidden_EverySite = b.EverySite
 	x.xxx_hidden_Everywhere = b.Everywhere
+	x.xxx_hidden_Apps = b.Apps
 	return m0
 }
 
@@ -4867,6 +5062,7 @@ type HolderPortrayRequest_builder struct {
 	Ref *HolderRef
 	// Optimistic locking, as `Update` takes it: this replaces their picture and
 	// clears the profile's URL, so it is a write against what the caller read.
+	// One that has moved since is answered `Aborted`, and the caller reads again.
 	DateUpdated *timestamppb.Timestamp
 	// JPEG, PNG, GIF or WebP, at most 2 MiB and 2048 pixels a side. How large
 	// one is, is read from its header, and one larger is refused before any of
@@ -5150,7 +5346,9 @@ type HolderDeactivateRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Ref *HolderRef
-	// Optimistic locking, as `Disable` takes it.
+	// The version this caller read, or nothing, as `Disable` takes it: left
+	// out, the row is taken as whatever it is now. One that has moved since is
+	// answered `Aborted`, and the caller reads again.
 	DateUpdated *timestamppb.Timestamp
 	// The directory deleted them, rather than said they are inactive.
 	Deleted bool
@@ -5262,12 +5460,8 @@ func (b0 HolderActivateRequest_builder) Build() *HolderActivateRequest {
 type HolderTellRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref         *HolderRef             `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_Subject     *string                `protobuf:"bytes,2,opt,name=subject"`
-	xxx_hidden_Address     *string                `protobuf:"bytes,3,opt,name=address"`
-	xxx_hidden_Name        *string                `protobuf:"bytes,4,opt,name=name"`
+	xxx_hidden_Entry       *DirectoryEntry        `protobuf:"bytes,5,opt,name=entry"`
 	xxx_hidden_DateUpdated *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=date_updated,json=dateUpdated"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -5304,34 +5498,11 @@ func (x *HolderTellRequest) GetRef() *HolderRef {
 	return nil
 }
 
-func (x *HolderTellRequest) GetSubject() string {
+func (x *HolderTellRequest) GetEntry() *DirectoryEntry {
 	if x != nil {
-		if x.xxx_hidden_Subject != nil {
-			return *x.xxx_hidden_Subject
-		}
-		return ""
+		return x.xxx_hidden_Entry
 	}
-	return ""
-}
-
-func (x *HolderTellRequest) GetAddress() string {
-	if x != nil {
-		if x.xxx_hidden_Address != nil {
-			return *x.xxx_hidden_Address
-		}
-		return ""
-	}
-	return ""
-}
-
-func (x *HolderTellRequest) GetName() string {
-	if x != nil {
-		if x.xxx_hidden_Name != nil {
-			return *x.xxx_hidden_Name
-		}
-		return ""
-	}
-	return ""
+	return nil
 }
 
 func (x *HolderTellRequest) GetDateUpdated() *timestamppb.Timestamp {
@@ -5345,19 +5516,8 @@ func (x *HolderTellRequest) SetRef(v *HolderRef) {
 	x.xxx_hidden_Ref = v
 }
 
-func (x *HolderTellRequest) SetSubject(v string) {
-	x.xxx_hidden_Subject = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
-}
-
-func (x *HolderTellRequest) SetAddress(v string) {
-	x.xxx_hidden_Address = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
-}
-
-func (x *HolderTellRequest) SetName(v string) {
-	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
+func (x *HolderTellRequest) SetEntry(v *DirectoryEntry) {
+	x.xxx_hidden_Entry = v
 }
 
 func (x *HolderTellRequest) SetDateUpdated(v *timestamppb.Timestamp) {
@@ -5371,25 +5531,11 @@ func (x *HolderTellRequest) HasRef() bool {
 	return x.xxx_hidden_Ref != nil
 }
 
-func (x *HolderTellRequest) HasSubject() bool {
+func (x *HolderTellRequest) HasEntry() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
-}
-
-func (x *HolderTellRequest) HasAddress() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
-}
-
-func (x *HolderTellRequest) HasName() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+	return x.xxx_hidden_Entry != nil
 }
 
 func (x *HolderTellRequest) HasDateUpdated() bool {
@@ -5403,19 +5549,8 @@ func (x *HolderTellRequest) ClearRef() {
 	x.xxx_hidden_Ref = nil
 }
 
-func (x *HolderTellRequest) ClearSubject() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
-	x.xxx_hidden_Subject = nil
-}
-
-func (x *HolderTellRequest) ClearAddress() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
-	x.xxx_hidden_Address = nil
-}
-
-func (x *HolderTellRequest) ClearName() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
-	x.xxx_hidden_Name = nil
+func (x *HolderTellRequest) ClearEntry() {
+	x.xxx_hidden_Entry = nil
 }
 
 func (x *HolderTellRequest) ClearDateUpdated() {
@@ -5426,17 +5561,12 @@ type HolderTellRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Ref *HolderRef
-	// What the directory calls them. Unset is not said, and leaves what was
-	// kept; empty takes it away, which is what a link made since is answered
-	// with.
-	Subject *string
-	// The address the directory says is theirs, lowercased and trimmed. Unset
-	// and empty as `subject`: empty is the address having been moved here.
-	Address *string
-	// The name the directory looks them up by, lowercased and trimmed. Unset
-	// and empty as `subject`: empty is their first address being that name.
-	Name *string
-	// Optimistic locking, as `Disable` takes it.
+	// What the directory says of them. Left out, nothing is said and nothing
+	// changes.
+	Entry *DirectoryEntry
+	// The version this caller read, or nothing, as `Disable` takes it: left
+	// out, the row is taken as whatever it is now. One that has moved since is
+	// answered `Aborted`, and the caller reads again.
 	DateUpdated *timestamppb.Timestamp
 }
 
@@ -5445,19 +5575,170 @@ func (b0 HolderTellRequest_builder) Build() *HolderTellRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Ref = b.Ref
+	x.xxx_hidden_Entry = b.Entry
+	x.xxx_hidden_DateUpdated = b.DateUpdated
+	return m0
+}
+
+// DirectoryEntry is what a directory says of somebody: the words it has for
+// them, kept beside the person (`Holder.directory_subject`,
+// `Holder.directory_address`, `Holder.directory_name`) and believed by
+// nothing.
+//
+// A message of its own so that each word means one column: the same three
+// words in `HolderProvisionRequest` are other columns, the identity a sign-in
+// finds, an address written unverified, and roster's name for them. That
+// request could take this message one day; it does not now.
+//
+// Each field says whether it was said: unset leaves what was kept, and empty
+// takes it away.
+type DirectoryEntry struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Subject     *string                `protobuf:"bytes,1,opt,name=subject"`
+	xxx_hidden_Address     *string                `protobuf:"bytes,2,opt,name=address"`
+	xxx_hidden_Name        *string                `protobuf:"bytes,3,opt,name=name"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *DirectoryEntry) Reset() {
+	*x = DirectoryEntry{}
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DirectoryEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DirectoryEntry) ProtoMessage() {}
+
+func (x *DirectoryEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *DirectoryEntry) GetSubject() string {
+	if x != nil {
+		if x.xxx_hidden_Subject != nil {
+			return *x.xxx_hidden_Subject
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *DirectoryEntry) GetAddress() string {
+	if x != nil {
+		if x.xxx_hidden_Address != nil {
+			return *x.xxx_hidden_Address
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *DirectoryEntry) GetName() string {
+	if x != nil {
+		if x.xxx_hidden_Name != nil {
+			return *x.xxx_hidden_Name
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *DirectoryEntry) SetSubject(v string) {
+	x.xxx_hidden_Subject = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 3)
+}
+
+func (x *DirectoryEntry) SetAddress(v string) {
+	x.xxx_hidden_Address = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 3)
+}
+
+func (x *DirectoryEntry) SetName(v string) {
+	x.xxx_hidden_Name = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 3)
+}
+
+func (x *DirectoryEntry) HasSubject() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *DirectoryEntry) HasAddress() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *DirectoryEntry) HasName() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *DirectoryEntry) ClearSubject() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Subject = nil
+}
+
+func (x *DirectoryEntry) ClearAddress() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Address = nil
+}
+
+func (x *DirectoryEntry) ClearName() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Name = nil
+}
+
+type DirectoryEntry_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// What the directory calls them. Empty is what a link made since is
+	// answered with.
+	Subject *string
+	// The address the directory says is theirs, lowercased and trimmed. Empty
+	// is the address having been moved here.
+	Address *string
+	// The name the directory looks them up by, lowercased and trimmed. Empty is
+	// their first address being that name.
+	Name *string
+}
+
+func (b0 DirectoryEntry_builder) Build() *DirectoryEntry {
+	m0 := &DirectoryEntry{}
+	b, x := &b0, m0
+	_, _ = b, x
 	if b.Subject != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 3)
 		x.xxx_hidden_Subject = b.Subject
 	}
 	if b.Address != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 3)
 		x.xxx_hidden_Address = b.Address
 	}
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 3)
 		x.xxx_hidden_Name = b.Name
 	}
-	x.xxx_hidden_DateUpdated = b.DateUpdated
 	return m0
 }
 
@@ -5465,9 +5746,9 @@ var File_roster_payday_holder_svc_g_proto protoreflect.FileDescriptor
 
 const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"\n" +
-	" roster/payday/holder_svc.g.proto\x12\x06roster\x1a\fapp/me.proto\x1a\x19google/protobuf/any.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x11patch/patch.proto\x1a\x1aroster/payday/holder.proto\x1a roster/payday/tenant_svc.g.proto\"\x89\x06\n" +
-	"\x10HolderAddRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\fR\x02id\x12)\n" +
+	" roster/payday/holder_svc.g.proto\x12\x06roster\x1a\fapp/me.proto\x1a\x19google/protobuf/any.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\x1aroster/payday/holder.proto\x1a roster/payday/tenant_svc.g.proto\"\xbd\x06\n" +
+	"\x10HolderAddRequest\x12\x16\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@R\x02id\x12)\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\x12\x1b\n" +
 	"\x05alias\x18\x04 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05alias\x12\x19\n" +
 	"\x04name\x18\x05 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04name\x12\x19\n" +
@@ -5478,8 +5759,8 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"\x04data\x18\n" +
 	" \x01(\v2\x14.google.protobuf.AnyR\x04data\x12E\n" +
 	"\x10date_invalidated\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\x0fdateInvalidated\x12?\n" +
-	"\rdate_disabled\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\fdateDisabled\x12#\n" +
-	"\tdirectory\x18\b \x01(\tB\x05\xaa\x01\x02\b\x02R\tdirectory\x12,\n" +
+	"\rdate_disabled\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\fdateDisabled\x12O\n" +
+	"\x12directory_standing\x18\x14 \x01(\x0e2\x19.roster.DirectoryStandingB\x05\xaa\x01\x02\b\x02R\x11directoryStanding\x12,\n" +
 	"\bportrait\x18\x10 \x01(\v2\x10.roster.PortraitR\bportrait\x12+\n" +
 	"\x11directory_subject\x18\x11 \x01(\tR\x10directorySubject\x12+\n" +
 	"\x11directory_address\x18\x12 \x01(\tR\x10directoryAddress\x12%\n" +
@@ -5489,9 +5770,9 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"e\n" +
 	"\x10HolderGetRequest\x12#\n" +
 	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12,\n" +
-	"\x06select\x18\x02 \x01(\v2\x14.roster.HolderSelectR\x06select\"\xe6\x01\n" +
-	"\tHolderRef\x12\x10\n" +
-	"\x02id\x18\x01 \x01(\fH\x00R\x02id\x12-\n" +
+	"\x06select\x18\x02 \x01(\v2\x14.roster.HolderSelectR\x06select\"\xee\x01\n" +
+	"\tHolderRef\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@H\x00R\x02id\x12-\n" +
 	"\x04slug\x18\x04 \x01(\v2\x17.roster.HolderRefBySlugH\x00R\x04slug\x120\n" +
 	"\x05known\x18\x11 \x01(\v2\x18.roster.HolderRefByKnownH\x00R\x05known\x12-\n" +
 	"\x04said\x18\x12 \x01(\v2\x17.roster.HolderRefBySaidH\x00R\x04said\x120\n" +
@@ -5508,7 +5789,7 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\"d\n" +
 	"\x10HolderRefByNamed\x12%\n" +
 	"\x0edirectory_name\x18\x13 \x01(\tR\rdirectoryName\x12)\n" +
-	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\"\xc4\x04\n" +
+	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\"\xd5\x04\n" +
 	"\fHolderSelect\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\x12,\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x14.roster.TenantSelectR\x06tenant\x12\x14\n" +
@@ -5524,12 +5805,12 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"\x04data\x18\n" +
 	" \x01(\bR\x04data\x12)\n" +
 	"\x10date_invalidated\x18\v \x01(\bR\x0fdateInvalidated\x12#\n" +
-	"\rdate_disabled\x18\f \x01(\bR\fdateDisabled\x12\x1c\n" +
-	"\tdirectory\x18\b \x01(\bR\tdirectory\x12\x1a\n" +
+	"\rdate_disabled\x18\f \x01(\bR\fdateDisabled\x12-\n" +
+	"\x12directory_standing\x18\x14 \x01(\bR\x11directoryStanding\x12\x1a\n" +
 	"\bportrait\x18\x10 \x01(\bR\bportrait\x12+\n" +
 	"\x11directory_subject\x18\x11 \x01(\bR\x10directorySubject\x12+\n" +
 	"\x11directory_address\x18\x12 \x01(\bR\x10directoryAddress\x12%\n" +
-	"\x0edirectory_name\x18\x13 \x01(\bR\rdirectoryName\"\xec\b\n" +
+	"\x0edirectory_name\x18\x13 \x01(\bR\rdirectoryName\"\x98\t\n" +
 	"\x12HolderPatchRequest\x12#\n" +
 	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12\x14\n" +
 	"\x05alias\x18\b \x01(\tR\x05alias\x12\x12\n" +
@@ -5546,8 +5827,8 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"\x10date_invalidated\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\x0fdateInvalidated\x122\n" +
 	"\x15date_invalidated_null\x18\x17 \x01(\bR\x13dateInvalidatedNull\x12?\n" +
 	"\rdate_disabled\x18\x18 \x01(\v2\x1a.google.protobuf.TimestampR\fdateDisabled\x12,\n" +
-	"\x12date_disabled_null\x18\x19 \x01(\bR\x10dateDisabledNull\x12\x1c\n" +
-	"\tdirectory\x18\x10 \x01(\tR\tdirectory\x12,\n" +
+	"\x12date_disabled_null\x18\x19 \x01(\bR\x10dateDisabledNull\x12H\n" +
+	"\x12directory_standing\x18( \x01(\x0e2\x19.roster.DirectoryStandingR\x11directoryStanding\x12,\n" +
 	"\bportrait\x18  \x01(\v2\x10.roster.PortraitR\bportrait\x12#\n" +
 	"\rportrait_null\x18! \x01(\bR\fportraitNull\x12+\n" +
 	"\x11directory_subject\x18\" \x01(\tR\x10directorySubject\x124\n" +
@@ -5558,17 +5839,15 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"\x13directory_name_null\x18' \x01(\bR\x11directoryNameNull\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"]\n" +
-	"\x12HolderApplyRequest\x12#\n" +
-	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12\"\n" +
-	"\x05patch\x18\x02 \x01(\v2\f.patch.PatchR\x05patch\"-\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"-\n" +
 	"\x13HolderEraseResponse\x12\x16\n" +
-	"\x06erased\x18\x01 \x01(\bR\x06erased\"\x9c\x01\n" +
+	"\x06erased\x18\x01 \x01(\bR\x06erased\"\xca\x01\n" +
 	"\x11HolderListRequest\x12.\n" +
 	"\afilters\x18\x01 \x03(\v2\x14.roster.HolderFilterR\afilters\x12\x19\n" +
 	"\x04size\x18\x02 \x01(\x05B\x05\xaa\x01\x02\b\x02R\x04size\x12\x1b\n" +
 	"\x05after\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05after\x12\x1f\n" +
-	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\"U\n" +
+	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\x12,\n" +
+	"\x06select\x18\x06 \x01(\v2\x14.roster.HolderSelectR\x06select\"U\n" +
 	"\x12HolderListResponse\x12$\n" +
 	"\x05items\x18\x01 \x03(\v2\x0e.roster.HolderR\x05items\x12\x19\n" +
 	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"\xd3\x01\n" +
@@ -5593,11 +5872,11 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12)\n" +
 	"\aprofile\x18\t \x01(\v2\x0f.roster.ProfileR\aprofile\x12(\n" +
 	"\x04data\x18\n" +
-	" \x01(\v2\x14.google.protobuf.AnyR\x04data\"\x90\x01\n" +
+	" \x01(\v2\x14.google.protobuf.AnyR\x04data\"\x97\x01\n" +
 	"\x14HolderRealiasRequest\x12#\n" +
 	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12=\n" +
-	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12\x14\n" +
-	"\x05alias\x18\x04 \x01(\tR\x05alias\"z\n" +
+	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12\x1b\n" +
+	"\x05alias\x18\x04 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05alias\"z\n" +
 	"\x14HolderDisableRequest\x12#\n" +
 	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12=\n" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\"y\n" +
@@ -5608,24 +5887,33 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12=\n" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\";\n" +
 	"\x14HolderSignsInRequest\x12#\n" +
-	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\"\xb2\x01\n" +
+	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\"\xdd\x01\n" +
 	"\x15HolderSignsInResponse\x126\n" +
 	"\n" +
 	"identities\x18\r \x03(\v2\x16.roster.SignInIdentityR\n" +
 	"identities\x12:\n" +
 	"\vcredentials\x18\x0e \x03(\v2\x18.roster.SignInCredentialR\vcredentials\x12%\n" +
-	"\x04keys\x18\x0f \x03(\v2\x11.roster.SignInKeyR\x04keys\";\n" +
+	"\x04keys\x18\x0f \x03(\v2\x11.roster.SignInKeyR\x04keys\x12)\n" +
+	"\x05badge\x18\x10 \x01(\v2\x13.roster.SignInBadgeR\x05badge\"\x89\x01\n" +
+	"\vSignInBadge\x12=\n" +
+	"\fdate_rotated\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\vdateRotated\x12;\n" +
+	"\vdate_locked\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"dateLocked\"\x82\x01\n" +
 	"\x14HolderReachesRequest\x12#\n" +
-	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\"\x86\x01\n" +
+	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12%\n" +
+	"\x03app\x18\x02 \x01(\v2\x11.roster.HolderRefH\x00R\x03app\x12\x18\n" +
+	"\x06roster\x18\x03 \x01(\bH\x00R\x06rosterB\x04\n" +
+	"\x02at\"\xb1\x01\n" +
 	"\x15HolderReachesResponse\x12\x18\n" +
 	"\amethods\x18\n" +
-	" \x03(\tR\amethods\x12\x14\n" +
-	"\x05sites\x18\v \x03(\fR\x05sites\x12\x1d\n" +
+	" \x03(\tR\amethods\x12\x1c\n" +
+	"\x05sites\x18\v \x03(\fB\x06\xea\x82\x16\x02\x10@R\x05sites\x12$\n" +
 	"\n" +
-	"every_site\x18\f \x01(\bR\teverySite\x12\x1e\n" +
+	"every_site\x18\f \x01(\bB\x05\xaa\x01\x02\b\x02R\teverySite\x12\x1e\n" +
 	"\n" +
 	"everywhere\x18\r \x03(\tR\n" +
-	"everywhere\"\xcc\x01\n" +
+	"everywhere\x12\x1a\n" +
+	"\x04apps\x18\x0e \x03(\fB\x06\xea\x82\x16\x02\x10@R\x04apps\"\xcc\x01\n" +
 	"\x13HolderSearchRequest\x12.\n" +
 	"\afilters\x18\x01 \x03(\v2\x14.roster.HolderFilterR\afilters\x12\f\n" +
 	"\x01q\x18\b \x01(\tR\x01q\x12\x1e\n" +
@@ -5667,18 +5955,19 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"\adeleted\x18\x02 \x01(\bB\x05\xaa\x01\x02\b\x02R\adeleted\"{\n" +
 	"\x15HolderActivateRequest\x12#\n" +
 	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12=\n" +
-	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\"\xbf\x01\n" +
+	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\"\xab\x01\n" +
 	"\x11HolderTellRequest\x12#\n" +
-	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12\x18\n" +
-	"\asubject\x18\x02 \x01(\tR\asubject\x12\x18\n" +
-	"\aaddress\x18\x03 \x01(\tR\aaddress\x12\x12\n" +
-	"\x04name\x18\x04 \x01(\tR\x04name\x12=\n" +
-	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated2\xed\t\n" +
+	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12,\n" +
+	"\x05entry\x18\x05 \x01(\v2\x16.roster.DirectoryEntryR\x05entry\x12=\n" +
+	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdatedJ\x04\b\x02\x10\x05\"X\n" +
+	"\x0eDirectoryEntry\x12\x18\n" +
+	"\asubject\x18\x01 \x01(\tR\asubject\x12\x18\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name2\xb8\t\n" +
 	"\rHolderService\x12/\n" +
 	"\x03Add\x12\x18.roster.HolderAddRequest\x1a\x0e.roster.Holder\x12/\n" +
 	"\x03Get\x12\x18.roster.HolderGetRequest\x1a\x0e.roster.Holder\x123\n" +
-	"\x05Patch\x12\x1a.roster.HolderPatchRequest\x1a\x0e.roster.Holder\x123\n" +
-	"\x05Apply\x12\x1a.roster.HolderApplyRequest\x1a\x0e.roster.Holder\x127\n" +
+	"\x05Patch\x12\x1a.roster.HolderPatchRequest\x1a\x0e.roster.Holder\x127\n" +
 	"\x05Erase\x12\x11.roster.HolderRef\x1a\x1b.roster.HolderEraseResponse\x12=\n" +
 	"\x04List\x12\x19.roster.HolderListRequest\x1a\x1a.roster.HolderListResponse\x12B\n" +
 	"\x05Watch\x12\x1a.roster.HolderWatchRequest\x1a\x1b.roster.HolderWatchResponse0\x01\x125\n" +
@@ -5699,7 +5988,7 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"\bActivate\x12\x1d.roster.HolderActivateRequest\x1a\x0e.roster.Holder\x121\n" +
 	"\x04Tell\x12\x19.roster.HolderTellRequest\x1a\x0e.roster.HolderB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
-var file_roster_payday_holder_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
+var file_roster_payday_holder_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
 var file_roster_payday_holder_svc_g_proto_goTypes = []any{
 	(*HolderAddRequest)(nil),        // 0: roster.HolderAddRequest
 	(*HolderGetRequest)(nil),        // 1: roster.HolderGetRequest
@@ -5710,21 +5999,21 @@ var file_roster_payday_holder_svc_g_proto_goTypes = []any{
 	(*HolderRefByNamed)(nil),        // 6: roster.HolderRefByNamed
 	(*HolderSelect)(nil),            // 7: roster.HolderSelect
 	(*HolderPatchRequest)(nil),      // 8: roster.HolderPatchRequest
-	(*HolderApplyRequest)(nil),      // 9: roster.HolderApplyRequest
-	(*HolderEraseResponse)(nil),     // 10: roster.HolderEraseResponse
-	(*HolderListRequest)(nil),       // 11: roster.HolderListRequest
-	(*HolderListResponse)(nil),      // 12: roster.HolderListResponse
-	(*HolderFilter)(nil),            // 13: roster.HolderFilter
-	(*HolderWatchRequest)(nil),      // 14: roster.HolderWatchRequest
-	(*HolderWatchResponse)(nil),     // 15: roster.HolderWatchResponse
-	(*HolderWatchItem)(nil),         // 16: roster.HolderWatchItem
-	(*HolderUpdateRequest)(nil),     // 17: roster.HolderUpdateRequest
-	(*HolderRealiasRequest)(nil),    // 18: roster.HolderRealiasRequest
-	(*HolderDisableRequest)(nil),    // 19: roster.HolderDisableRequest
-	(*HolderEnableRequest)(nil),     // 20: roster.HolderEnableRequest
-	(*HolderInvalidateRequest)(nil), // 21: roster.HolderInvalidateRequest
-	(*HolderSignsInRequest)(nil),    // 22: roster.HolderSignsInRequest
-	(*HolderSignsInResponse)(nil),   // 23: roster.HolderSignsInResponse
+	(*HolderEraseResponse)(nil),     // 9: roster.HolderEraseResponse
+	(*HolderListRequest)(nil),       // 10: roster.HolderListRequest
+	(*HolderListResponse)(nil),      // 11: roster.HolderListResponse
+	(*HolderFilter)(nil),            // 12: roster.HolderFilter
+	(*HolderWatchRequest)(nil),      // 13: roster.HolderWatchRequest
+	(*HolderWatchResponse)(nil),     // 14: roster.HolderWatchResponse
+	(*HolderWatchItem)(nil),         // 15: roster.HolderWatchItem
+	(*HolderUpdateRequest)(nil),     // 16: roster.HolderUpdateRequest
+	(*HolderRealiasRequest)(nil),    // 17: roster.HolderRealiasRequest
+	(*HolderDisableRequest)(nil),    // 18: roster.HolderDisableRequest
+	(*HolderEnableRequest)(nil),     // 19: roster.HolderEnableRequest
+	(*HolderInvalidateRequest)(nil), // 20: roster.HolderInvalidateRequest
+	(*HolderSignsInRequest)(nil),    // 21: roster.HolderSignsInRequest
+	(*HolderSignsInResponse)(nil),   // 22: roster.HolderSignsInResponse
+	(*SignInBadge)(nil),             // 23: roster.SignInBadge
 	(*HolderReachesRequest)(nil),    // 24: roster.HolderReachesRequest
 	(*HolderReachesResponse)(nil),   // 25: roster.HolderReachesResponse
 	(*HolderSearchRequest)(nil),     // 26: roster.HolderSearchRequest
@@ -5736,136 +6025,141 @@ var file_roster_payday_holder_svc_g_proto_goTypes = []any{
 	(*HolderDeactivateRequest)(nil), // 32: roster.HolderDeactivateRequest
 	(*HolderActivateRequest)(nil),   // 33: roster.HolderActivateRequest
 	(*HolderTellRequest)(nil),       // 34: roster.HolderTellRequest
-	nil,                             // 35: roster.HolderAddRequest.LabelsEntry
-	nil,                             // 36: roster.HolderPatchRequest.LabelsEntry
-	nil,                             // 37: roster.HolderFilter.LabelsEntry
-	(*TenantRef)(nil),               // 38: roster.TenantRef
-	(*timestamppb.Timestamp)(nil),   // 39: google.protobuf.Timestamp
-	(*Profile)(nil),                 // 40: roster.Profile
-	(*anypb.Any)(nil),               // 41: google.protobuf.Any
-	(*Portrait)(nil),                // 42: roster.Portrait
-	(*TenantSelect)(nil),            // 43: roster.TenantSelect
-	(*patchpb.Patch)(nil),           // 44: patch.Patch
-	(*Holder)(nil),                  // 45: roster.Holder
-	(*SignInIdentity)(nil),          // 46: roster.SignInIdentity
-	(*SignInCredential)(nil),        // 47: roster.SignInCredential
-	(*SignInKey)(nil),               // 48: roster.SignInKey
+	(*DirectoryEntry)(nil),          // 35: roster.DirectoryEntry
+	nil,                             // 36: roster.HolderAddRequest.LabelsEntry
+	nil,                             // 37: roster.HolderPatchRequest.LabelsEntry
+	nil,                             // 38: roster.HolderFilter.LabelsEntry
+	(*TenantRef)(nil),               // 39: roster.TenantRef
+	(*timestamppb.Timestamp)(nil),   // 40: google.protobuf.Timestamp
+	(*Profile)(nil),                 // 41: roster.Profile
+	(*anypb.Any)(nil),               // 42: google.protobuf.Any
+	(DirectoryStanding)(0),          // 43: roster.DirectoryStanding
+	(*Portrait)(nil),                // 44: roster.Portrait
+	(*TenantSelect)(nil),            // 45: roster.TenantSelect
+	(*Holder)(nil),                  // 46: roster.Holder
+	(*SignInIdentity)(nil),          // 47: roster.SignInIdentity
+	(*SignInCredential)(nil),        // 48: roster.SignInCredential
+	(*SignInKey)(nil),               // 49: roster.SignInKey
 }
 var file_roster_payday_holder_svc_g_proto_depIdxs = []int32{
-	38, // 0: roster.HolderAddRequest.tenant:type_name -> roster.TenantRef
-	35, // 1: roster.HolderAddRequest.labels:type_name -> roster.HolderAddRequest.LabelsEntry
-	39, // 2: roster.HolderAddRequest.date_created:type_name -> google.protobuf.Timestamp
-	40, // 3: roster.HolderAddRequest.profile:type_name -> roster.Profile
-	41, // 4: roster.HolderAddRequest.data:type_name -> google.protobuf.Any
-	39, // 5: roster.HolderAddRequest.date_invalidated:type_name -> google.protobuf.Timestamp
-	39, // 6: roster.HolderAddRequest.date_disabled:type_name -> google.protobuf.Timestamp
-	42, // 7: roster.HolderAddRequest.portrait:type_name -> roster.Portrait
-	2,  // 8: roster.HolderGetRequest.ref:type_name -> roster.HolderRef
-	7,  // 9: roster.HolderGetRequest.select:type_name -> roster.HolderSelect
-	3,  // 10: roster.HolderRef.slug:type_name -> roster.HolderRefBySlug
-	4,  // 11: roster.HolderRef.known:type_name -> roster.HolderRefByKnown
-	5,  // 12: roster.HolderRef.said:type_name -> roster.HolderRefBySaid
-	6,  // 13: roster.HolderRef.named:type_name -> roster.HolderRefByNamed
-	38, // 14: roster.HolderRefBySlug.tenant:type_name -> roster.TenantRef
-	38, // 15: roster.HolderRefByKnown.tenant:type_name -> roster.TenantRef
-	38, // 16: roster.HolderRefBySaid.tenant:type_name -> roster.TenantRef
-	38, // 17: roster.HolderRefByNamed.tenant:type_name -> roster.TenantRef
-	43, // 18: roster.HolderSelect.tenant:type_name -> roster.TenantSelect
-	2,  // 19: roster.HolderPatchRequest.ref:type_name -> roster.HolderRef
-	36, // 20: roster.HolderPatchRequest.labels:type_name -> roster.HolderPatchRequest.LabelsEntry
-	39, // 21: roster.HolderPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
-	40, // 22: roster.HolderPatchRequest.profile:type_name -> roster.Profile
-	41, // 23: roster.HolderPatchRequest.data:type_name -> google.protobuf.Any
-	39, // 24: roster.HolderPatchRequest.date_invalidated:type_name -> google.protobuf.Timestamp
-	39, // 25: roster.HolderPatchRequest.date_disabled:type_name -> google.protobuf.Timestamp
-	42, // 26: roster.HolderPatchRequest.portrait:type_name -> roster.Portrait
-	2,  // 27: roster.HolderApplyRequest.ref:type_name -> roster.HolderRef
-	44, // 28: roster.HolderApplyRequest.patch:type_name -> patch.Patch
-	13, // 29: roster.HolderListRequest.filters:type_name -> roster.HolderFilter
-	45, // 30: roster.HolderListResponse.items:type_name -> roster.Holder
-	2,  // 31: roster.HolderFilter.ref:type_name -> roster.HolderRef
-	38, // 32: roster.HolderFilter.tenant:type_name -> roster.TenantRef
-	37, // 33: roster.HolderFilter.labels:type_name -> roster.HolderFilter.LabelsEntry
-	13, // 34: roster.HolderWatchRequest.filters:type_name -> roster.HolderFilter
-	16, // 35: roster.HolderWatchResponse.items:type_name -> roster.HolderWatchItem
-	45, // 36: roster.HolderWatchItem.value:type_name -> roster.Holder
-	2,  // 37: roster.HolderUpdateRequest.ref:type_name -> roster.HolderRef
-	39, // 38: roster.HolderUpdateRequest.date_updated:type_name -> google.protobuf.Timestamp
-	40, // 39: roster.HolderUpdateRequest.profile:type_name -> roster.Profile
-	41, // 40: roster.HolderUpdateRequest.data:type_name -> google.protobuf.Any
-	2,  // 41: roster.HolderRealiasRequest.ref:type_name -> roster.HolderRef
-	39, // 42: roster.HolderRealiasRequest.date_updated:type_name -> google.protobuf.Timestamp
-	2,  // 43: roster.HolderDisableRequest.ref:type_name -> roster.HolderRef
-	39, // 44: roster.HolderDisableRequest.date_updated:type_name -> google.protobuf.Timestamp
-	2,  // 45: roster.HolderEnableRequest.ref:type_name -> roster.HolderRef
-	39, // 46: roster.HolderEnableRequest.date_updated:type_name -> google.protobuf.Timestamp
-	2,  // 47: roster.HolderInvalidateRequest.ref:type_name -> roster.HolderRef
-	39, // 48: roster.HolderInvalidateRequest.date_updated:type_name -> google.protobuf.Timestamp
-	2,  // 49: roster.HolderSignsInRequest.ref:type_name -> roster.HolderRef
-	46, // 50: roster.HolderSignsInResponse.identities:type_name -> roster.SignInIdentity
-	47, // 51: roster.HolderSignsInResponse.credentials:type_name -> roster.SignInCredential
-	48, // 52: roster.HolderSignsInResponse.keys:type_name -> roster.SignInKey
-	2,  // 53: roster.HolderReachesRequest.ref:type_name -> roster.HolderRef
-	13, // 54: roster.HolderSearchRequest.filters:type_name -> roster.HolderFilter
-	45, // 55: roster.HolderSearchResponse.items:type_name -> roster.Holder
-	2,  // 56: roster.HolderFillRequest.ref:type_name -> roster.HolderRef
-	2,  // 57: roster.HolderPortrayRequest.ref:type_name -> roster.HolderRef
-	39, // 58: roster.HolderPortrayRequest.date_updated:type_name -> google.protobuf.Timestamp
-	38, // 59: roster.HolderProvisionRequest.tenant:type_name -> roster.TenantRef
-	40, // 60: roster.HolderProvisionRequest.profile:type_name -> roster.Profile
-	2,  // 61: roster.HolderDeactivateRequest.ref:type_name -> roster.HolderRef
-	39, // 62: roster.HolderDeactivateRequest.date_updated:type_name -> google.protobuf.Timestamp
-	2,  // 63: roster.HolderActivateRequest.ref:type_name -> roster.HolderRef
-	39, // 64: roster.HolderActivateRequest.date_updated:type_name -> google.protobuf.Timestamp
-	2,  // 65: roster.HolderTellRequest.ref:type_name -> roster.HolderRef
-	39, // 66: roster.HolderTellRequest.date_updated:type_name -> google.protobuf.Timestamp
-	0,  // 67: roster.HolderService.Add:input_type -> roster.HolderAddRequest
-	1,  // 68: roster.HolderService.Get:input_type -> roster.HolderGetRequest
-	8,  // 69: roster.HolderService.Patch:input_type -> roster.HolderPatchRequest
-	9,  // 70: roster.HolderService.Apply:input_type -> roster.HolderApplyRequest
-	2,  // 71: roster.HolderService.Erase:input_type -> roster.HolderRef
-	11, // 72: roster.HolderService.List:input_type -> roster.HolderListRequest
-	14, // 73: roster.HolderService.Watch:input_type -> roster.HolderWatchRequest
-	17, // 74: roster.HolderService.Update:input_type -> roster.HolderUpdateRequest
-	18, // 75: roster.HolderService.Realias:input_type -> roster.HolderRealiasRequest
-	19, // 76: roster.HolderService.Disable:input_type -> roster.HolderDisableRequest
-	20, // 77: roster.HolderService.Enable:input_type -> roster.HolderEnableRequest
-	21, // 78: roster.HolderService.Invalidate:input_type -> roster.HolderInvalidateRequest
-	22, // 79: roster.HolderService.SignsIn:input_type -> roster.HolderSignsInRequest
-	24, // 80: roster.HolderService.Reaches:input_type -> roster.HolderReachesRequest
-	26, // 81: roster.HolderService.Search:input_type -> roster.HolderSearchRequest
-	28, // 82: roster.HolderService.Fill:input_type -> roster.HolderFillRequest
-	30, // 83: roster.HolderService.Portray:input_type -> roster.HolderPortrayRequest
-	31, // 84: roster.HolderService.Provision:input_type -> roster.HolderProvisionRequest
-	32, // 85: roster.HolderService.Deactivate:input_type -> roster.HolderDeactivateRequest
-	33, // 86: roster.HolderService.Activate:input_type -> roster.HolderActivateRequest
-	34, // 87: roster.HolderService.Tell:input_type -> roster.HolderTellRequest
-	45, // 88: roster.HolderService.Add:output_type -> roster.Holder
-	45, // 89: roster.HolderService.Get:output_type -> roster.Holder
-	45, // 90: roster.HolderService.Patch:output_type -> roster.Holder
-	45, // 91: roster.HolderService.Apply:output_type -> roster.Holder
-	10, // 92: roster.HolderService.Erase:output_type -> roster.HolderEraseResponse
-	12, // 93: roster.HolderService.List:output_type -> roster.HolderListResponse
-	15, // 94: roster.HolderService.Watch:output_type -> roster.HolderWatchResponse
-	45, // 95: roster.HolderService.Update:output_type -> roster.Holder
-	45, // 96: roster.HolderService.Realias:output_type -> roster.Holder
-	45, // 97: roster.HolderService.Disable:output_type -> roster.Holder
-	45, // 98: roster.HolderService.Enable:output_type -> roster.Holder
-	45, // 99: roster.HolderService.Invalidate:output_type -> roster.Holder
-	23, // 100: roster.HolderService.SignsIn:output_type -> roster.HolderSignsInResponse
-	25, // 101: roster.HolderService.Reaches:output_type -> roster.HolderReachesResponse
-	27, // 102: roster.HolderService.Search:output_type -> roster.HolderSearchResponse
-	29, // 103: roster.HolderService.Fill:output_type -> roster.HolderFillResponse
-	45, // 104: roster.HolderService.Portray:output_type -> roster.Holder
-	45, // 105: roster.HolderService.Provision:output_type -> roster.Holder
-	45, // 106: roster.HolderService.Deactivate:output_type -> roster.Holder
-	45, // 107: roster.HolderService.Activate:output_type -> roster.Holder
-	45, // 108: roster.HolderService.Tell:output_type -> roster.Holder
-	88, // [88:109] is the sub-list for method output_type
-	67, // [67:88] is the sub-list for method input_type
-	67, // [67:67] is the sub-list for extension type_name
-	67, // [67:67] is the sub-list for extension extendee
-	0,  // [0:67] is the sub-list for field type_name
+	39, // 0: roster.HolderAddRequest.tenant:type_name -> roster.TenantRef
+	36, // 1: roster.HolderAddRequest.labels:type_name -> roster.HolderAddRequest.LabelsEntry
+	40, // 2: roster.HolderAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	41, // 3: roster.HolderAddRequest.profile:type_name -> roster.Profile
+	42, // 4: roster.HolderAddRequest.data:type_name -> google.protobuf.Any
+	40, // 5: roster.HolderAddRequest.date_invalidated:type_name -> google.protobuf.Timestamp
+	40, // 6: roster.HolderAddRequest.date_disabled:type_name -> google.protobuf.Timestamp
+	43, // 7: roster.HolderAddRequest.directory_standing:type_name -> roster.DirectoryStanding
+	44, // 8: roster.HolderAddRequest.portrait:type_name -> roster.Portrait
+	2,  // 9: roster.HolderGetRequest.ref:type_name -> roster.HolderRef
+	7,  // 10: roster.HolderGetRequest.select:type_name -> roster.HolderSelect
+	3,  // 11: roster.HolderRef.slug:type_name -> roster.HolderRefBySlug
+	4,  // 12: roster.HolderRef.known:type_name -> roster.HolderRefByKnown
+	5,  // 13: roster.HolderRef.said:type_name -> roster.HolderRefBySaid
+	6,  // 14: roster.HolderRef.named:type_name -> roster.HolderRefByNamed
+	39, // 15: roster.HolderRefBySlug.tenant:type_name -> roster.TenantRef
+	39, // 16: roster.HolderRefByKnown.tenant:type_name -> roster.TenantRef
+	39, // 17: roster.HolderRefBySaid.tenant:type_name -> roster.TenantRef
+	39, // 18: roster.HolderRefByNamed.tenant:type_name -> roster.TenantRef
+	45, // 19: roster.HolderSelect.tenant:type_name -> roster.TenantSelect
+	2,  // 20: roster.HolderPatchRequest.ref:type_name -> roster.HolderRef
+	37, // 21: roster.HolderPatchRequest.labels:type_name -> roster.HolderPatchRequest.LabelsEntry
+	40, // 22: roster.HolderPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	41, // 23: roster.HolderPatchRequest.profile:type_name -> roster.Profile
+	42, // 24: roster.HolderPatchRequest.data:type_name -> google.protobuf.Any
+	40, // 25: roster.HolderPatchRequest.date_invalidated:type_name -> google.protobuf.Timestamp
+	40, // 26: roster.HolderPatchRequest.date_disabled:type_name -> google.protobuf.Timestamp
+	43, // 27: roster.HolderPatchRequest.directory_standing:type_name -> roster.DirectoryStanding
+	44, // 28: roster.HolderPatchRequest.portrait:type_name -> roster.Portrait
+	12, // 29: roster.HolderListRequest.filters:type_name -> roster.HolderFilter
+	7,  // 30: roster.HolderListRequest.select:type_name -> roster.HolderSelect
+	46, // 31: roster.HolderListResponse.items:type_name -> roster.Holder
+	2,  // 32: roster.HolderFilter.ref:type_name -> roster.HolderRef
+	39, // 33: roster.HolderFilter.tenant:type_name -> roster.TenantRef
+	38, // 34: roster.HolderFilter.labels:type_name -> roster.HolderFilter.LabelsEntry
+	12, // 35: roster.HolderWatchRequest.filters:type_name -> roster.HolderFilter
+	15, // 36: roster.HolderWatchResponse.items:type_name -> roster.HolderWatchItem
+	46, // 37: roster.HolderWatchItem.value:type_name -> roster.Holder
+	2,  // 38: roster.HolderUpdateRequest.ref:type_name -> roster.HolderRef
+	40, // 39: roster.HolderUpdateRequest.date_updated:type_name -> google.protobuf.Timestamp
+	41, // 40: roster.HolderUpdateRequest.profile:type_name -> roster.Profile
+	42, // 41: roster.HolderUpdateRequest.data:type_name -> google.protobuf.Any
+	2,  // 42: roster.HolderRealiasRequest.ref:type_name -> roster.HolderRef
+	40, // 43: roster.HolderRealiasRequest.date_updated:type_name -> google.protobuf.Timestamp
+	2,  // 44: roster.HolderDisableRequest.ref:type_name -> roster.HolderRef
+	40, // 45: roster.HolderDisableRequest.date_updated:type_name -> google.protobuf.Timestamp
+	2,  // 46: roster.HolderEnableRequest.ref:type_name -> roster.HolderRef
+	40, // 47: roster.HolderEnableRequest.date_updated:type_name -> google.protobuf.Timestamp
+	2,  // 48: roster.HolderInvalidateRequest.ref:type_name -> roster.HolderRef
+	40, // 49: roster.HolderInvalidateRequest.date_updated:type_name -> google.protobuf.Timestamp
+	2,  // 50: roster.HolderSignsInRequest.ref:type_name -> roster.HolderRef
+	47, // 51: roster.HolderSignsInResponse.identities:type_name -> roster.SignInIdentity
+	48, // 52: roster.HolderSignsInResponse.credentials:type_name -> roster.SignInCredential
+	49, // 53: roster.HolderSignsInResponse.keys:type_name -> roster.SignInKey
+	23, // 54: roster.HolderSignsInResponse.badge:type_name -> roster.SignInBadge
+	40, // 55: roster.SignInBadge.date_rotated:type_name -> google.protobuf.Timestamp
+	40, // 56: roster.SignInBadge.date_locked:type_name -> google.protobuf.Timestamp
+	2,  // 57: roster.HolderReachesRequest.ref:type_name -> roster.HolderRef
+	2,  // 58: roster.HolderReachesRequest.app:type_name -> roster.HolderRef
+	12, // 59: roster.HolderSearchRequest.filters:type_name -> roster.HolderFilter
+	46, // 60: roster.HolderSearchResponse.items:type_name -> roster.Holder
+	2,  // 61: roster.HolderFillRequest.ref:type_name -> roster.HolderRef
+	2,  // 62: roster.HolderPortrayRequest.ref:type_name -> roster.HolderRef
+	40, // 63: roster.HolderPortrayRequest.date_updated:type_name -> google.protobuf.Timestamp
+	39, // 64: roster.HolderProvisionRequest.tenant:type_name -> roster.TenantRef
+	41, // 65: roster.HolderProvisionRequest.profile:type_name -> roster.Profile
+	2,  // 66: roster.HolderDeactivateRequest.ref:type_name -> roster.HolderRef
+	40, // 67: roster.HolderDeactivateRequest.date_updated:type_name -> google.protobuf.Timestamp
+	2,  // 68: roster.HolderActivateRequest.ref:type_name -> roster.HolderRef
+	40, // 69: roster.HolderActivateRequest.date_updated:type_name -> google.protobuf.Timestamp
+	2,  // 70: roster.HolderTellRequest.ref:type_name -> roster.HolderRef
+	35, // 71: roster.HolderTellRequest.entry:type_name -> roster.DirectoryEntry
+	40, // 72: roster.HolderTellRequest.date_updated:type_name -> google.protobuf.Timestamp
+	0,  // 73: roster.HolderService.Add:input_type -> roster.HolderAddRequest
+	1,  // 74: roster.HolderService.Get:input_type -> roster.HolderGetRequest
+	8,  // 75: roster.HolderService.Patch:input_type -> roster.HolderPatchRequest
+	2,  // 76: roster.HolderService.Erase:input_type -> roster.HolderRef
+	10, // 77: roster.HolderService.List:input_type -> roster.HolderListRequest
+	13, // 78: roster.HolderService.Watch:input_type -> roster.HolderWatchRequest
+	16, // 79: roster.HolderService.Update:input_type -> roster.HolderUpdateRequest
+	17, // 80: roster.HolderService.Realias:input_type -> roster.HolderRealiasRequest
+	18, // 81: roster.HolderService.Disable:input_type -> roster.HolderDisableRequest
+	19, // 82: roster.HolderService.Enable:input_type -> roster.HolderEnableRequest
+	20, // 83: roster.HolderService.Invalidate:input_type -> roster.HolderInvalidateRequest
+	21, // 84: roster.HolderService.SignsIn:input_type -> roster.HolderSignsInRequest
+	24, // 85: roster.HolderService.Reaches:input_type -> roster.HolderReachesRequest
+	26, // 86: roster.HolderService.Search:input_type -> roster.HolderSearchRequest
+	28, // 87: roster.HolderService.Fill:input_type -> roster.HolderFillRequest
+	30, // 88: roster.HolderService.Portray:input_type -> roster.HolderPortrayRequest
+	31, // 89: roster.HolderService.Provision:input_type -> roster.HolderProvisionRequest
+	32, // 90: roster.HolderService.Deactivate:input_type -> roster.HolderDeactivateRequest
+	33, // 91: roster.HolderService.Activate:input_type -> roster.HolderActivateRequest
+	34, // 92: roster.HolderService.Tell:input_type -> roster.HolderTellRequest
+	46, // 93: roster.HolderService.Add:output_type -> roster.Holder
+	46, // 94: roster.HolderService.Get:output_type -> roster.Holder
+	46, // 95: roster.HolderService.Patch:output_type -> roster.Holder
+	9,  // 96: roster.HolderService.Erase:output_type -> roster.HolderEraseResponse
+	11, // 97: roster.HolderService.List:output_type -> roster.HolderListResponse
+	14, // 98: roster.HolderService.Watch:output_type -> roster.HolderWatchResponse
+	46, // 99: roster.HolderService.Update:output_type -> roster.Holder
+	46, // 100: roster.HolderService.Realias:output_type -> roster.Holder
+	46, // 101: roster.HolderService.Disable:output_type -> roster.Holder
+	46, // 102: roster.HolderService.Enable:output_type -> roster.Holder
+	46, // 103: roster.HolderService.Invalidate:output_type -> roster.Holder
+	22, // 104: roster.HolderService.SignsIn:output_type -> roster.HolderSignsInResponse
+	25, // 105: roster.HolderService.Reaches:output_type -> roster.HolderReachesResponse
+	27, // 106: roster.HolderService.Search:output_type -> roster.HolderSearchResponse
+	29, // 107: roster.HolderService.Fill:output_type -> roster.HolderFillResponse
+	46, // 108: roster.HolderService.Portray:output_type -> roster.Holder
+	46, // 109: roster.HolderService.Provision:output_type -> roster.Holder
+	46, // 110: roster.HolderService.Deactivate:output_type -> roster.Holder
+	46, // 111: roster.HolderService.Activate:output_type -> roster.Holder
+	46, // 112: roster.HolderService.Tell:output_type -> roster.Holder
+	93, // [93:113] is the sub-list for method output_type
+	73, // [73:93] is the sub-list for method input_type
+	73, // [73:73] is the sub-list for extension type_name
+	73, // [73:73] is the sub-list for extension extendee
+	0,  // [0:73] is the sub-list for field type_name
 }
 
 func init() { file_roster_payday_holder_svc_g_proto_init() }
@@ -5883,13 +6177,17 @@ func file_roster_payday_holder_svc_g_proto_init() {
 		(*holderRef_Said)(nil),
 		(*holderRef_Named)(nil),
 	}
+	file_roster_payday_holder_svc_g_proto_msgTypes[24].OneofWrappers = []any{
+		(*holderReachesRequest_App)(nil),
+		(*holderReachesRequest_Roster)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_roster_payday_holder_svc_g_proto_rawDesc), len(file_roster_payday_holder_svc_g_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   38,
+			NumMessages:   39,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

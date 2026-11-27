@@ -18,10 +18,10 @@ const (
 	FieldLeave = "leave"
 	// FieldSecret holds the string denoting the secret field in the database.
 	FieldSecret = "secret"
-	// FieldIssuer holds the string denoting the issuer field in the database.
-	FieldIssuer = "issuer"
-	// FieldDateExpires holds the string denoting the date_expires field in the database.
-	FieldDateExpires = "date_expires"
+	// FieldIssuedTo holds the string denoting the issued_to field in the database.
+	FieldIssuedTo = "issued_to"
+	// FieldDateExpired holds the string denoting the date_expired field in the database.
+	FieldDateExpired = "date_expired"
 	// FieldDateUpdated holds the string denoting the date_updated field in the database.
 	FieldDateUpdated = "date_updated"
 	// FieldDateErased holds the string denoting the date_erased field in the database.
@@ -60,8 +60,8 @@ var Columns = []string{
 	FieldAt,
 	FieldLeave,
 	FieldSecret,
-	FieldIssuer,
-	FieldDateExpires,
+	FieldIssuedTo,
+	FieldDateExpired,
 	FieldDateUpdated,
 	FieldDateErased,
 	FieldDateCreated,
@@ -102,9 +102,9 @@ func ByLeave(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLeave, opts...).ToFunc()
 }
 
-// ByDateExpires orders the results by the date_expires field.
-func ByDateExpires(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldDateExpires, opts...).ToFunc()
+// ByDateExpired orders the results by the date_expired field.
+func ByDateExpired(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDateExpired, opts...).ToFunc()
 }
 
 // ByDateUpdated orders the results by the date_updated field.

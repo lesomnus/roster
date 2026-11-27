@@ -3,7 +3,7 @@
 // # Why the join is roster's and not a page's
 //
 // Every part of the answer is readable on its own. What is not is the
-// **union**: which Rpcs somebody effectively holds is bindings, plus the groups
+// **union**: which RPCs somebody effectively holds is bindings, plus the groups
 // carrying bindings, plus a role held in a team, and an app that added those up
 // from the parts would be a second implementation of `gate.Policy` -- one that
 // decides what to show, drifting from the one that decides what is allowed.
@@ -42,7 +42,6 @@ import (
 
 	"github.com/protobuf-orm/ent/dialect"
 	"github.com/protobuf-orm/protoc-gen-orm-ent/runtime/enttx"
-	"github.com/protobuf-orm/protoc-gen-orm-ent/runtime/entuuid"
 
 	"github.com/lesomnus/roster/internal/ent"
 	"github.com/lesomnus/roster/internal/ent/apikey"
@@ -60,6 +59,7 @@ import (
 	"github.com/lesomnus/roster/internal/ent/tenant"
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/keys"
+	"github.com/lesomnus/roster/server/pd"
 )
 
 // Held is the union `gate.Policy` enforces, asked here so that what a page
@@ -69,10 +69,11 @@ import (
 // already reads it, and a second implementation of one question is two that
 // drift.
 //
-// The methods are in the order of their spelling. The sites are each said
+// The methods are in the order of their spelling. The sites, and the apps a
+// binding of roster's that reaches them is for (`Binding.app`), are each said
 // once, in the order of their identifiers, which is the order they were made
 // in.
-type Held func(ctx context.Context, who pdid.Id) (methods []string, sites []pdid.Id, every bool, err error)
+type Held func(ctx context.Context, who pdid.Id) (methods []string, sites, apps []pdid.Id, every bool, err error)
 
 // Own is what somebody may call about their own account and nobody else's:
 // what the gate lets through for everybody of their tenant, by its
@@ -86,16 +87,14 @@ type Server struct {
 	held Held
 	own  Own
 
-	// walled is the stack the two writes go through: `Unlink` and
-	// `SignOutEverywhere`, the waived ones. What a person does beyond those is
-	// the entity's verb with their own reference, and not this service's.
-	//
+	// walled is the stack the writes go through: `SignOutEverywhere` and
+	// `Leave`, the waived ones. What a person does beyond those is the
+	// entity's verb with their own reference, and not this service's.
 	//
 	// The reads here go to ent because the missing subject has already narrowed
 	// them and there is nothing left for a wall to do. A write is different: the
-	// rules that make one safe -- refusing the removal of somebody's only way in
-	// -- live in a layer, and going around them would be a button that locks
-	// somebody out of their own account.
+	// rules that make one safe live in a layer, and going around them would be
+	// a button that does what no rule allowed.
 	//
 	// Nil is a server that answers and does not write, which is what `cmd`
 	// hands the admin port and what a caller gets `Unimplemented` from.
@@ -135,6 +134,15 @@ func (s *Server) Get(ctx context.Context, _ *app.MeGetRequest) (*app.MeGetRespon
 	f, ok := frame.From(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "who is asking?")
+	}
+	if f.Actor.Domain() == pd.ApiKeyDomain {
+		// A deployment's key is answered as the key itself, and is nobody's
+		// row of a tenant until a request names one and the tenant's
+		// nominee answers for it. Said as what it is: it was answered the
+		// sentence below, written for somebody erased between two lines, to
+		// every deployment key there is.
+		return nil, status.Error(codes.NotFound,
+			"this credential is a deployment's key, and is nobody of a tenant until it names one")
 	}
 
 	v, err := s.db.Holder.Query().
@@ -184,7 +192,7 @@ func (s *Server) Get(ctx context.Context, _ *app.MeGetRequest) (*app.MeGetRespon
 	}
 
 	if s.held != nil {
-		ms, sites, every, err := s.held(ctx, f.Actor)
+		ms, sites, apps, every, err := s.held(ctx, f.Actor)
 		if err != nil {
 			return nil, err
 		}
@@ -218,6 +226,12 @@ func (s *Server) Get(ctx context.Context, _ *app.MeGetRequest) (*app.MeGetRespon
 		res.EverySite = every
 		for _, k := range sites {
 			res.Sites = append(res.Sites, k.Bytes())
+		}
+
+		// And which apps what of `methods` is held for one app is for: over
+		// that app's rows alone (`Binding.app`).
+		for _, k := range apps {
+			res.Apps = append(res.Apps, k.Bytes())
 		}
 	}
 
@@ -494,11 +508,11 @@ func (s *Server) credentials(ctx context.Context, who pdid.Id) ([]*app.SignInCre
 		if v.DateRotated != nil {
 			c.DateRotated = timestamppb.New(*v.DateRotated)
 		}
-		if v.DateLocked != nil && v.DateLocked.After(time.Now()) {
+		if v.DateUnlocked != nil && v.DateUnlocked.After(time.Now()) {
 			// Only while it is closed. A stamp left over from a lockout that
 			// has expired would put "locked until" on a page for an account
 			// somebody can sign into right now.
-			c.DateLocked = timestamppb.New(*v.DateLocked)
+			c.DateUnlocked = timestamppb.New(*v.DateUnlocked)
 		}
 
 		out = append(out, c.Build())
@@ -521,6 +535,7 @@ func (s *Server) credentials(ctx context.Context, who pdid.Id) ([]*app.SignInCre
 func (s *Server) keys(ctx context.Context, who pdid.Id) ([]*app.SignInKey, error) {
 	vs, err := s.db.ApiKey.Query().
 		Where(apikey.DateErasedIsNil(), apikey.HasHolderWith(holder.IdEQ(who.Uuid()))).
+		WithApp().
 		Order(apikey.ByDateCreated(), apikey.ById()).
 		All(ctx)
 	if err != nil {
@@ -534,71 +549,27 @@ func (s *Server) keys(ctx context.Context, who pdid.Id) ([]*app.SignInKey, error
 			Alias:   v.Alias,
 			Methods: v.Methods,
 		}
-		if v.DateExpires != nil {
-			k.DateExpires = timestamppb.New(*v.DateExpires)
+		if v.DateExpired != nil {
+			k.DateExpired = timestamppb.New(*v.DateExpired)
 		}
 		if v.DateUsed != nil {
 			k.DateUsed = timestamppb.New(*v.DateUsed)
+		}
+		if v.AppId != uuid.Nil() {
+			// The app it is spent at (`ApiKey.app`), and none for roster's.
+			k.App = v.AppId[:]
+			if a := v.Edges.App; a != nil {
+				k.AppAlias = a.Alias
+			}
+
+			// And the app's word about it, as it was given (`ApiKey.scope`).
+			k.Scope = v.Scope
 		}
 
 		out = append(out, k.Build())
 	}
 
 	return out, nil
-}
-
-// Unlink removes one of the caller's own ways in.
-//
-// # A which, never a whose
-//
-// The identifier names one of **their** rows and the query says so: the read
-// that finds it is narrowed by the caller before it is narrowed by the
-// identifier, so one that belongs to somebody else is `NotFound` rather than
-// refused. Told apart, this would answer whether an identity exists.
-//
-// # And it goes through the stack rather than around it
-//
-// Unlike everything else in this file. The read here goes to ent because there
-// is nothing to narrow that the missing subject has not already narrowed; the
-// **write** has a rule on it -- `server/core` refuses the removal of somebody's
-// only way in -- and that rule lives in a layer. Going around it would be a
-// button that locks somebody out of their own account.
-func (s *Server) Unlink(ctx context.Context, req *app.MeUnlinkRequest) (*app.MeUnlinkResponse, error) {
-	f, ok := frame.From(ctx)
-	if !ok {
-		return nil, status.Error(codes.Unauthenticated, "who is asking?")
-	}
-	if s.walled == nil {
-		return nil, status.Error(codes.Unimplemented, "this server cannot write")
-	}
-
-	id, err := entuuid.FromBytes(req.GetId())
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
-	}
-
-	// Theirs, or nothing. The holder is the first predicate and the identifier
-	// the second, which is the order that makes the answer about the caller.
-	n, err := s.db.Identity.Query().
-		Where(
-			identity.DateErasedIsNil(),
-			identity.HasHolderWith(holder.IdEQ(f.Actor.Uuid())),
-			identity.IdEQ(id),
-		).
-		Count(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if n == 0 {
-		return nil, status.Error(codes.NotFound, "no such way in")
-	}
-
-	if _, err := s.walled.Identity().Erase(ctx,
-		app.IdentityRef_builder{Id: req.GetId()}.Build()); err != nil {
-		return nil, err
-	}
-
-	return app.MeUnlinkResponse_builder{}.Build(), nil
 }
 
 // SignOutEverywhere voids everything issued to the caller before now.

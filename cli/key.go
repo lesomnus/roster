@@ -8,6 +8,7 @@ import (
 	"os"
 
 	"github.com/lesomnus/xli"
+	"github.com/lesomnus/xli/arg"
 	"github.com/lesomnus/xli/flg"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -91,6 +92,7 @@ func newCmdKeyAdd(c *cmd.Config) *xli.Command {
 		Flags: append(flg.Flags{
 			&flg.String{Name: "tenant", Brief: "the customer, by alias or identifier"},
 			&flg.String{Name: "holder", Brief: "whose key this is, inside --tenant"},
+			&flg.String{Name: "app", Brief: "the app it is spent at, by alias inside --tenant; none is a key of roster's"},
 		}, mintFlags()...),
 
 		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
@@ -99,13 +101,13 @@ func newCmdKeyAdd(c *cmd.Config) *xli.Command {
 
 			switch {
 			case tenant == "" && holder == "":
-				return errors.New(
+				return invocation(errors.New(
 					"--tenant and --holder: whose key this is; " +
-						"a key for one of this deployment's own services is `roster control key add`")
+						"a key for one of this deployment's own services is `roster control key add`"))
 			case tenant == "":
-				return fmt.Errorf("--tenant: which customer's %q, since an alias names one per tenant", holder)
+				return invocation(fmt.Errorf("--tenant: which customer's %q, since an alias names one per tenant", holder))
 			case holder == "":
-				return fmt.Errorf("--holder: whose key this is, inside %q", tenant)
+				return invocation(fmt.Errorf("--holder: whose key this is, inside %q", tenant))
 			}
 
 			m, err := mintingOf(cl, false)
@@ -119,6 +121,11 @@ func newCmdKeyAdd(c *cmd.Config) *xli.Command {
 			// plane is named it would work with every other such key (#284).
 			if !c.Control.Serves() {
 				return needsControl("key add")
+			}
+			// Somebody's way in, written: named, as an entity command's
+			// write is, before anything is opened (#284).
+			if err := saidWho(c); err != nil {
+				return err
 			}
 
 			s, err := built(ctx, *c)
@@ -135,6 +142,16 @@ func newCmdKeyAdd(c *cmd.Config) *xli.Command {
 			who, err := cmd.CustomerOf(ctx, s, tenant, holder)
 			if err != nil {
 				return err
+			}
+
+			// The app it is for (`ApiKey.app`), looked up as the holder is:
+			// one that is nobody there is refused, and nothing is minted.
+			if v, _ := flg.Find[string](cl, "app"); v != "" {
+				of, err := cmd.CustomerOf(ctx, s, tenant, v)
+				if err != nil {
+					return invocation(fmt.Errorf("--app %s: %w", v, err))
+				}
+				m.app, m.appName = of, "@"+tenant+"/"+v
 			}
 
 			by, err := namedAt(ctx, c, s)
@@ -162,6 +179,11 @@ type minting struct {
 	name    string
 	methods []string
 	expires *timestamppb.Timestamp
+
+	// The app it is spent at, and how a sentence names it: none is a key of
+	// roster's own (`ApiKey.app`). A tenant's alone.
+	app     pdid.Id
+	appName string
 }
 
 // mintingOf is what a command was asked to mint. `narrows` is whether it has
@@ -176,7 +198,7 @@ func mintingOf(cl *xli.Command, narrows bool) (minting, error) {
 	allow, _ := flg.Find[[]string](cl, "allow")
 	methods, err := cmd.MethodsOf("--allow", allow)
 	if err != nil {
-		return minting{}, err
+		return minting{}, invocation(err)
 	}
 	narrowed, _ := flg.Find[bool](cl, "narrowed")
 	if len(methods) == 0 && !narrowed {
@@ -188,16 +210,16 @@ func mintingOf(cl *xli.Command, narrows bool) (minting, error) {
 		// `--narrowed` is the one key with nothing on it that works, and it
 		// has to be said: see [narrowedFlag].
 		if !narrows {
-			return minting{}, errors.New("--allow: a key that allows nothing is not a key; name the methods")
+			return minting{}, invocation(errors.New("--allow: a key that allows nothing is not a key; name the methods"))
 		}
 
-		return minting{}, errors.New("--allow: a key that allows nothing is not a key; name the methods, or say --narrowed")
+		return minting{}, invocation(errors.New("--allow: a key that allows nothing is not a key; name the methods, or say --narrowed"))
 	}
 	if len(methods) > 0 && narrowed {
 		// Two keys in one: narrowed is nothing as itself, and `--allow` is
 		// something as itself across every tenant. Taken silently, the second
 		// wins and the key is wider than the word on the command line.
-		return minting{}, errors.New("--narrowed: a narrowed key allows nothing as itself; drop --allow, or drop --narrowed")
+		return minting{}, invocation(errors.New("--narrowed: a narrowed key allows nothing as itself; drop --allow, or drop --narrowed"))
 	}
 
 	expires, err := expiresOf(cl)
@@ -224,14 +246,19 @@ func (m minting) mint(ctx context.Context, at *cmd.Server, by *cmd.Operator, who
 
 	var v *app.ApiKey
 	err = keptBy(ctx, at, by, app.ApiKeyService_Issue_FullMethodName, func(ctx context.Context) error {
-		var err error
-		v, err = at.Ungated.ApiKey().Add(ctx, app.ApiKeyAddRequest_builder{
+		req := app.ApiKeyAddRequest_builder{
 			Holder:      app.HolderRef_builder{Id: who.Bytes()}.Build(),
 			Alias:       m.name,
 			Secret:      sum,
 			Methods:     m.methods,
-			DateExpires: m.expires,
-		}.Build())
+			DateExpired: m.expires,
+		}
+		if m.app != pdid.Nil {
+			req.App = app.HolderRef_builder{Id: m.app.Bytes()}.Build()
+		}
+
+		var err error
+		v, err = at.Ungated.ApiKey().Add(ctx, req.Build())
 
 		return err
 	})
@@ -250,6 +277,16 @@ func (m minting) mint(ctx context.Context, at *cmd.Server, by *cmd.Operator, who
 	// To stdout and nowhere else. It is not logged, because a credential that
 	// reaches a log has been given away.
 	fmt.Fprintf(os.Stdout, "%s\n", token)
+	if m.app != pdid.Nil {
+		// Spent at that app and nowhere else, which is the whole of what is
+		// to be known about where it may be presented: roster refuses it.
+		fmt.Fprintf(os.Stderr,
+			"key %s for %s, for %s, allowing %d of its method(s); it is presented there, and roster refuses it. "+
+				"This is the only time it is shown.\n",
+			k, whose, m.appName, len(m.methods))
+
+		return nil
+	}
 	if len(m.methods) == 0 {
 		fmt.Fprintf(os.Stderr,
 			"key %s for %s, narrowed: nothing as itself, and in a tenant whatever that tenant's nomination holds. "+
@@ -323,19 +360,25 @@ func newCmdKeyRevoke(c *cmd.Config) *xli.Command {
 		Name:  "revoke",
 		Brief: "stop a key, now",
 
-		Flags: flg.Flags{
-			&flg.String{Name: "id", Brief: "the key, as `key list` prints it"},
+		// An argument, as `me revoke-key KEY` and `api-key erase` take the
+		// key (#284).
+		Args: arg.Args{
+			&arg.String{Name: "KEY", Brief: "the key, as `key list` prints it"},
 		},
 
 		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
-			v, _ := flg.Find[string](cl, "id")
+			v, _ := arg.Get[string](cl, "KEY")
 			if v == "" {
-				return errors.New("--id: which key")
+				return invocation(errors.New("KEY: which key"))
 			}
 
 			k, err := pdid.Parse(v)
 			if err != nil {
-				return fmt.Errorf("--id: %w", err)
+				return invocation(fmt.Errorf("KEY: %w", err))
+			}
+			// Somebody's way in, taken away: named, as `key add` is (#284).
+			if err := saidWho(c); err != nil {
+				return err
 			}
 
 			s, err := built(ctx, *c)

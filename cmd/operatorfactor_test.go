@@ -44,6 +44,7 @@ func TestAnOperatorHoldsASecondFactor(t *testing.T) {
 		c.Vouch.Keys = []string{"one:" + base64.StdEncoding.EncodeToString(freshKey(t))}
 	})
 	password := passwordFrom(t, out)
+	c.Client.As = "admin" // who `init` made, named at the box (#284)
 
 	g, err := s.GrpcAdmin(t.Context(), c)
 	x.NoError(err)
@@ -59,7 +60,7 @@ func TestAnOperatorHoldsASecondFactor(t *testing.T) {
 	// Enrolled at the box, and printed once as what an authenticator app scans.
 	uri := stdoutOf(t, cli.NewCmdControl(&c), "vouch", "enrol", "@admin")
 	u, err := url.Parse(uri)
-	x.NoError(err, "what `enrol` printed is not a Uri: %q", uri)
+	x.NoError(err, "what `enrol` printed is not a URI: %q", uri)
 	x.Equal("otpauth", u.Scheme)
 	seed := seedOf(t, u.Query().Get("secret"))
 
@@ -68,7 +69,7 @@ func TestAnOperatorHoldsASecondFactor(t *testing.T) {
 
 		// A seed nobody has proved is a QR somebody may have mis-scanned, and
 		// asking for its code would be locking them out with it.
-		res, cookie, err := signIn(app.AuthSignInRequest_builder{Alias: "admin", Password: password}.Build())
+		res, cookie, err := signIn(app.AuthSignInRequest_builder{Alias: "admin", Secret: []byte(password)}.Build())
 		x.NoError(err)
 		x.NotEmpty(cookie)
 		x.Empty(res.GetContinuation())
@@ -89,7 +90,7 @@ func TestAnOperatorHoldsASecondFactor(t *testing.T) {
 	t.Run("and then the password alone is not a session", func(t *testing.T) {
 		x := require.New(t)
 
-		res, cookie, err := signIn(app.AuthSignInRequest_builder{Alias: "admin", Password: password}.Build())
+		res, cookie, err := signIn(app.AuthSignInRequest_builder{Alias: "admin", Secret: []byte(password)}.Build())
 		x.NoError(err)
 		x.Empty(cookie, "an operator with a second factor was handed a session for the first")
 		x.Len(res.GetAvailable(), 1)
@@ -101,7 +102,7 @@ func TestAnOperatorHoldsASecondFactor(t *testing.T) {
 		x.Equal(codes.Unauthenticated, status.Code(err), "%v", err)
 		x.Empty(cookie)
 
-		res, _, err = signIn(app.AuthSignInRequest_builder{Alias: "admin", Password: password}.Build())
+		res, _, err = signIn(app.AuthSignInRequest_builder{Alias: "admin", Secret: []byte(password)}.Build())
 		x.NoError(err)
 
 		_, cookie, err = signIn(app.AuthSignInRequest_builder{

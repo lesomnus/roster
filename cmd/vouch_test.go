@@ -32,7 +32,7 @@ func (b *built) sets(t *testing.T, ctx context.Context, who pdid.Id, secret stri
 	t.Helper()
 
 	_, err := b.Ungated.Credential().Set(ctx, app.CredentialSetRequest_builder{
-		Ref:    app.HolderRef_builder{Id: who.Bytes()}.Build(),
+		Holder: app.HolderRef_builder{Id: who.Bytes()}.Build(),
 		Secret: []byte(secret),
 	}.Build())
 	require.NoError(t, err)
@@ -157,7 +157,7 @@ func TestSomebodyWhoIsNotHereIsRefusedTheSameWay(t *testing.T) {
 	for _, v := range []*app.VouchVerifyResponse{nobody, unset, wrong} {
 		x.False(v.GetOk())
 		x.Empty(v.GetHolder())
-		x.Nil(v.GetDateLocked())
+		x.Nil(v.GetDateUnlocked())
 	}
 }
 
@@ -175,14 +175,14 @@ func TestEnoughWrongAnswersCloseTheAccount(t *testing.T) {
 	}
 
 	x.False(last.GetOk())
-	x.NotNil(last.GetDateLocked(), "%d wrong answers did not close it", vouch.MaxFailures)
-	x.WithinDuration(time.Now().Add(vouch.LockFor), last.GetDateLocked().AsTime(), time.Minute)
+	x.NotNil(last.GetDateUnlocked(), "%d wrong answers did not close it", vouch.MaxFailures)
+	x.WithinDuration(time.Now().Add(vouch.LockFor), last.GetDateUnlocked().AsTime(), time.Minute)
 
 	// And the right one is refused for as long as it is closed. Otherwise the
 	// lockout is only a delay for whoever guesses correctly on the next try.
 	v := b.verifies(t, ctx, b.ContosoUser, "correct horse battery staple")
 	x.False(v.GetOk())
-	x.NotNil(v.GetDateLocked())
+	x.NotNil(v.GetDateUnlocked())
 }
 
 // TestTypingAtALockedAccountDoesNotPushTheLockOut is why an attempt made during
@@ -214,7 +214,7 @@ func TestTypingAtALockedAccountDoesNotPushTheLockOut(t *testing.T) {
 
 	after, err := b.Ent.Credential.Query().Only(ctx)
 	x.NoError(err)
-	x.Equal(before.DateLocked, after.DateLocked, "typing at a locked account pushed the lock out")
+	x.Equal(before.DateUnlocked, after.DateUnlocked, "typing at a locked account pushed the lock out")
 }
 
 // TestGettingItRightClearsWhatGettingItWrongLeftBehind, so that a mistake
@@ -292,7 +292,7 @@ func TestSettingASecretUnlocksTheAccount(t *testing.T) {
 
 	v := b.verifies(t, ctx, b.ContosoUser, "a different one entirely")
 	x.True(v.GetOk())
-	x.Nil(v.GetDateLocked())
+	x.Nil(v.GetDateUnlocked())
 }
 
 // TestSomebodyNamedByTenantAndAlias, which is what a username field and a
@@ -304,12 +304,66 @@ func TestSomebodyNamedByTenantAndAlias(t *testing.T) {
 	b.sets(t, ctx, b.ContosoUser, "correct horse battery staple")
 
 	v, err := b.vouched().Verify(ctx, app.VouchVerifyRequest_builder{
-		Who:    app.VouchWho_builder{Tenant: "contoso", Alias: "someone"}.Build(),
+		Who:    app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build(), Alias: "someone"}.Build(),
 		Secret: []byte("correct horse battery staple"),
 	}.Build())
 	x.NoError(err)
 	x.True(v.GetOk())
 	x.Equal(b.ContosoUser.Bytes(), v.GetHolder())
+}
+
+// TestVouchWhoNamesATenantEitherWay: `VouchWho.tenant` is a tenant by its
+// identifier or by its alias, as a `TenantRef` names one.
+//
+// It took the alias alone, so a front door that asked `FrontService/WhoseHost`
+// which tenant a name is, and was answered an identifier, read the tenant
+// again for its alias only to fill this field. Answered: an identifier is not
+// a tenant here; right is either. The rule about the tenant is as it was: a
+// caller inside a tenant may leave it out, and one it names is checked against
+// the caller's own.
+func TestVouchWhoNamesATenantEitherWay(t *testing.T) {
+	b, ctx := build(t)
+	b.sets(t, ctx, b.ContosoUser, "correct horse battery staple")
+
+	byId := app.VouchTenant_builder{Id: b.Contoso.Bytes()}.Build()
+	byAlias := app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build()
+	theirs := app.VouchTenant_builder{Id: b.Fabrikam.Bytes()}.Build()
+
+	verify := func(t *testing.T, s *vouch.Server, ctx context.Context, tenant *app.VouchTenant) *app.VouchVerifyResponse {
+		t.Helper()
+		v, err := s.Verify(ctx, app.VouchVerifyRequest_builder{
+			Who:    app.VouchWho_builder{Tenant: tenant, Alias: "someone"}.Build(),
+			Secret: []byte("correct horse battery staple"),
+		}.Build())
+		require.NoError(t, err)
+
+		return v
+	}
+
+	t.Run("by its identifier", func(t *testing.T) {
+		v := verify(t, b.vouched(), ctx, byId)
+		require.True(t, v.GetOk())
+		require.Equal(t, b.ContosoUser.Bytes(), v.GetHolder())
+	})
+	t.Run("by its alias", func(t *testing.T) {
+		v := verify(t, b.vouched(), ctx, byAlias)
+		require.True(t, v.GetOk())
+		require.Equal(t, b.ContosoUser.Bytes(), v.GetHolder())
+	})
+
+	// A front door inside contoso: one key per tenant it fronts.
+	door := b.holder(t, ctx, b.Contoso, "front-door")
+	inside := b.mayCall(t, ctx, door, "verifies", app.VouchService_Verify_FullMethodName)
+
+	t.Run("by none, from inside a tenant", func(t *testing.T) {
+		v := verify(t, b.vouchedWalled(), inside, nil)
+		require.True(t, v.GetOk())
+	})
+	t.Run("by one that is not the caller's own, which names nobody", func(t *testing.T) {
+		v := verify(t, b.vouchedWalled(), inside, theirs)
+		require.False(t, v.GetOk())
+		require.Empty(t, v.GetHolder())
+	})
 }
 
 // TestAnAliasInAnotherTenantIsAnotherPerson, which is what makes an alias a
@@ -323,7 +377,7 @@ func TestAnAliasInAnotherTenantIsAnotherPerson(t *testing.T) {
 	b.sets(t, ctx, theirs, "a different one entirely")
 
 	v, err := b.vouched().Verify(ctx, app.VouchVerifyRequest_builder{
-		Who:    app.VouchWho_builder{Tenant: "fabrikam", Alias: "someone"}.Build(),
+		Who:    app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("fabrikam")}.Build(), Alias: "someone"}.Build(),
 		Secret: []byte("correct horse battery staple"),
 	}.Build())
 	x.NoError(err)
@@ -341,7 +395,7 @@ func TestARequestThatNamesNobodyOrTwoBodiesIsRefused(t *testing.T) {
 		{"nobody", app.VouchWho_builder{}.Build()},
 		{"half a name", app.VouchWho_builder{Alias: "someone"}.Build()},
 		{"both ways", app.VouchWho_builder{
-			Id: b.ContosoUser.Bytes(), Tenant: "contoso", Alias: "someone",
+			Id: b.ContosoUser.Bytes(), Tenant: app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build(), Alias: "someone",
 		}.Build()},
 	} {
 		t.Run(tt.what, func(t *testing.T) {
@@ -359,7 +413,7 @@ func TestAnEmptySecretIsNotASecret(t *testing.T) {
 	b, ctx := build(t)
 
 	_, err := b.Ungated.Credential().Set(ctx, app.CredentialSetRequest_builder{
-		Ref: app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
+		Holder: app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
 	}.Build())
 	require.Equal(t, codes.InvalidArgument, status.Code(err))
 }
@@ -541,7 +595,7 @@ func TestAnErasedHolderCannotAuthenticate(t *testing.T) {
 		for range vouch.MaxFailures + 1 {
 			v := b.verifies(t, ctx, b.ContosoUser, "wrong")
 			x.False(v.GetOk())
-			x.Nil(v.GetDateLocked(), "a lockout tells a caller the account is there")
+			x.Nil(v.GetDateUnlocked(), "a lockout tells a caller the account is there")
 		}
 	})
 
@@ -556,7 +610,7 @@ func TestAnErasedHolderCannotAuthenticate(t *testing.T) {
 		erase(t, b, ctx, who)
 
 		_, err := b.Ungated.Credential().Set(ctx, app.CredentialSetRequest_builder{
-			Ref:    app.HolderRef_builder{Id: who.Bytes()}.Build(),
+			Holder: app.HolderRef_builder{Id: who.Bytes()}.Build(),
 			Secret: []byte("a fresh one"),
 		}.Build())
 		x.Equal(codes.NotFound, status.Code(err), "somebody who is gone was given a password")

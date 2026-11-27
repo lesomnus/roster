@@ -19,6 +19,7 @@ import (
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/front"
 	"github.com/lesomnus/roster/server/keys"
+	"github.com/lesomnus/roster/server/quote"
 )
 
 // Delegate is [Server.Verify], and on a yes it mints a credential for the
@@ -110,7 +111,7 @@ func (s *Server) Delegate(ctx context.Context, req *app.VouchDelegateRequest) (*
 	}
 
 	// Proved now: the last secret of the sign-in was checked a moment ago.
-	return s.mint(ctx, res, who, issuer, methods, req.GetDateExpires(), time.Now())
+	return s.mint(ctx, res, who, issuer, methods, req.GetDateExpired(), time.Now())
 }
 
 // mint is the credential a finished sign-in answers with.
@@ -149,7 +150,7 @@ func (s *Server) mint(ctx context.Context, res *app.VouchVerifyResponse, who, is
 		// actually stored is the difference between a caller knowing when this
 		// stops working and a caller knowing what somebody meant.
 		Token:       token,
-		DateExpires: row.GetDateExpires(),
+		DateExpired: row.GetDateExpired(),
 	}.Build(), nil
 }
 
@@ -193,7 +194,7 @@ func (s *Server) mint(ctx context.Context, res *app.VouchVerifyResponse, who, is
 //
 // # How hard it bites
 //
-// As hard as the caller is narrow, by either reading. `auth.Plain` and mTls
+// As hard as the caller is narrow, by either reading. `auth.Plain` and mTLS
 // carry `frame.Whole`, because a header and a certificate have nowhere to put
 // an attenuation, and what bounds a caller there is what they are bound.
 //
@@ -217,7 +218,7 @@ func (s *Server) mayDelegate(ctx context.Context, methods []string) error {
 	for _, m := range methods {
 		if !f.Grant.Allows(m) {
 			return status.Errorf(codes.PermissionDenied,
-				"methods: you may not call %s, so you may not hand it out", m)
+				"methods: you may not call %s, so you may not hand it out", quote.Sent(m))
 		}
 	}
 
@@ -235,7 +236,7 @@ func (s *Server) mayDelegate(ctx context.Context, methods []string) error {
 			// In this rule's words and not the gate's, which are about a call
 			// that was made: nothing here was called.
 			return status.Errorf(codes.PermissionDenied,
-				"methods: you may not call %s, so you may not hand it out", m)
+				"methods: you may not call %s, so you may not hand it out", quote.Sent(m))
 		}
 		if err != nil {
 			return err
@@ -406,7 +407,7 @@ func (s *Server) Accept(ctx context.Context, req *app.VouchAcceptRequest) (*app.
 		authenticated = v.AsTime()
 	}
 
-	out, err := s.mint(ctx, res, holder, issuer, methods, req.GetDateExpires(), authenticated)
+	out, err := s.mint(ctx, res, holder, issuer, methods, req.GetDateExpired(), authenticated)
 	if err != nil {
 		return nil, err
 	}
@@ -417,7 +418,7 @@ func (s *Server) Accept(ctx context.Context, req *app.VouchAcceptRequest) (*app.
 			return nil, err
 		}
 		out.SetLink(link)
-		out.SetDateLinkExpires(until)
+		out.SetDateLinkExpired(until)
 	}
 
 	return out, nil

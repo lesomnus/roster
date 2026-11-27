@@ -89,7 +89,9 @@ func (s *said) lines() []string {
 	return out
 }
 
-func stand(t *testing.T) *deployment {
+// stand is the deployment; `opts` are handed to the server roster answers the
+// endpoint from.
+func stand(t *testing.T, opts ...grpc.ServerOption) *deployment {
 	t.Helper()
 	x := require.New(t)
 	ctx := t.Context()
@@ -139,7 +141,7 @@ func stand(t *testing.T) *deployment {
 	x.NoError(err)
 	d.key = d.mint(t, h.GetId(), "scim", scim.Methods)
 
-	g, err := s.Grpc(ctx, cmd.Config{})
+	g, err := s.Grpc(ctx, cmd.Config{}, opts...)
 	x.NoError(err)
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	x.NoError(err)
@@ -312,7 +314,7 @@ func TestADirectoryProvisionsSomebodyTheWayEntraDoes(t *testing.T) {
 		x.Equal(false, got["active"])
 		h := d.holder(t, id)
 		x.NotNil(h.GetDateDisabled())
-		x.Equal("inactive", h.GetDirectory())
+		x.Equal(rstr.DirectoryStanding_DIRECTORY_STANDING_INACTIVE, h.GetDirectoryStanding())
 
 		code, got, _ = d.call(t, d.key, http.MethodPatch, scim.Base+"/Users/"+id,
 			`{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"replace","value":{"active":true}}]}`)
@@ -334,7 +336,7 @@ func TestADirectoryProvisionsSomebodyTheWayEntraDoes(t *testing.T) {
 
 		h := d.holder(t, id)
 		x.NotNil(h.GetDateDisabled())
-		x.Equal("deleted", h.GetDirectory())
+		x.Equal(rstr.DirectoryStanding_DIRECTORY_STANDING_DELETED, h.GetDirectoryStanding())
 		x.Nil(h.GetDateErased(), "the row is the operator's to erase")
 	})
 }
@@ -558,6 +560,49 @@ func TestTheEndpointSpeaksOnlyOfPeople(t *testing.T) {
 	code, got, _ = d.call(t, d.key, http.MethodGet, scim.Base+"/Users", nil)
 	x.Equal(http.StatusOK, code)
 	x.EqualValues(1, got["totalResults"], "%v", got)
+}
+
+// TestTheEndpointSpeaksOfNoAppsHolder: the holder `roster app install` makes
+// for an app in a tenant carries `roster.app`, and the endpoint speaks of it
+// as it speaks of a front door's: `GET /Users/{id}` of it is `404`, and no
+// list answers it, though it has an account at the connection.
+//
+// It carried nothing, and was answered as a user like anybody (#451). A
+// person beside it is answered as before.
+func TestTheEndpointSpeaksOfNoAppsHolder(t *testing.T) {
+	d := stand(t)
+	x := require.New(t)
+	ctx := t.Context()
+	at := rstr.TenantRef_builder{Id: d.contoso.Bytes()}.Build()
+
+	// An app's holder, as `roster app install` writes it (`cli/app.go`), with
+	// an account at the connection the directory provisions through.
+	loft, err := d.s.Ungated.Holder().Add(ctx, rstr.HolderAddRequest_builder{
+		Tenant: at, Alias: "loft", Labels: map[string]string{"roster.app": "loft"},
+	}.Build())
+	x.NoError(err)
+	_, err = d.s.Ungated.Identity().Add(ctx, rstr.IdentityAddRequest_builder{
+		Holder: rstr.HolderRef_builder{Id: loft.GetId()}.Build(), Provider: "entra", Subject: "7a6b5c4d-3e2f-1a0b-9c8d-7e6f5a4b3c2d",
+	}.Build())
+	x.NoError(err)
+
+	k, err := pdid.From(loft.GetId())
+	x.NoError(err)
+	code, got, _ := d.call(t, d.key, http.MethodGet, scim.Base+"/Users/"+k.String(), nil)
+	x.Equal(http.StatusNotFound, code, "an app's holder was answered as a user: %v", got)
+	code, got, _ = d.call(t, d.key, http.MethodGet, filter("externalId", "7a6b5c4d-3e2f-1a0b-9c8d-7e6f5a4b3c2d"), nil)
+	x.Equal(http.StatusOK, code)
+	x.EqualValues(0, got["totalResults"], "a filter found an app's holder: %v", got)
+
+	code, got, _ = d.call(t, d.key, http.MethodPost, scim.Base+"/Users", erin())
+	x.Equal(http.StatusCreated, code, "%v", got)
+	code, got, _ = d.call(t, d.key, http.MethodGet, scim.Base+"/Users", nil)
+	x.Equal(http.StatusOK, code)
+	names := []any{}
+	for _, v := range got["Resources"].([]any) {
+		names = append(names, v.(map[string]any)["userName"])
+	}
+	x.Equal([]any{"erin@contoso.example"}, names, "the list answered an app's holder, or not the person beside it")
 }
 
 // TestSomebodyMatchedIsNotSuspendedByTheirDirectoryUntilTheyAreLinked:
@@ -977,7 +1022,7 @@ func TestADirectoryDeletesAGroupAsFarAsItsRoleGoes(t *testing.T) {
 	x.NoError(err)
 	at := rstr.TenantRef_builder{Id: d.contoso.Bytes()}.Build()
 	reads, err := d.s.Ungated.Role().Add(ctx, rstr.RoleAddRequest_builder{
-		Tenant: at, Alias: "auditor", Methods: []string{rstr.AccessService_List_FullMethodName},
+		Tenant: at, Alias: "auditor", Methods: []string{rstr.AuditService_List_FullMethodName},
 	}.Build())
 	x.NoError(err)
 	_, err = d.s.Ungated.Binding().Add(ctx, rstr.BindingAddRequest_builder{
@@ -996,13 +1041,13 @@ func TestADirectoryDeletesAGroupAsFarAsItsRoleGoes(t *testing.T) {
 
 		return v.GetMethods()
 	}
-	x.Contains(holds(), rstr.AccessService_List_FullMethodName)
+	x.Contains(holds(), rstr.AuditService_List_FullMethodName)
 
 	code, got = d.group(t, http.MethodDelete, "/"+id, nil)
 	x.Equal(http.StatusNoContent, code, "%v", got)
 	code, _ = d.group(t, http.MethodGet, "/"+id, nil)
 	x.Equal(http.StatusNotFound, code)
-	x.NotContains(holds(), rstr.AccessService_List_FullMethodName, "what the group handed out went with it")
+	x.NotContains(holds(), rstr.AuditService_List_FullMethodName, "what the group handed out went with it")
 }
 
 // TestADirectoryChangesTheGroupsItMadeAndNoOther: the directory's key holds
@@ -1059,7 +1104,7 @@ func TestADirectoryChangesTheGroupsItMadeAndNoOther(t *testing.T) {
 		}.Build())
 		x.NoError(err)
 		reads, err := d.s.Ungated.Role().Add(ctx, rstr.RoleAddRequest_builder{
-			Tenant: at, Alias: "payroll-reader", Methods: []string{rstr.AccessService_List_FullMethodName},
+			Tenant: at, Alias: "payroll-reader", Methods: []string{rstr.AuditService_List_FullMethodName},
 		}.Build())
 		x.NoError(err)
 		_, err = d.s.Ungated.Binding().Add(ctx, rstr.BindingAddRequest_builder{

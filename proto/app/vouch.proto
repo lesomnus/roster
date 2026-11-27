@@ -41,9 +41,9 @@ option go_package = "github.com/lesomnus/roster/rstr";
 //
 // [VouchService.Delegate] answers with a string and is not an exception to
 // that. What it hands back is a secret roster **made**, whose verifier goes
-// into a row before the answer leaves -- which is `IssueService`'s established
-// shape, and the opposite of answering with a verifier somebody else's password
-// is checked against.
+// into a row before the answer leaves -- which is the shape `ApiKey.Issue` and
+// `Credential.Issue` have, and the opposite of answering with a verifier
+// somebody else's password is checked against.
 //
 // The distinction is the same one `Credential` states about comparison. A hash
 // that has left the store puts timing-safe comparison, attempt counting and
@@ -301,8 +301,10 @@ message VouchWho {
   // make -- or the tenant and an [VouchWho.address], which is what a form that
   // asks for an email collects.
   //
-  // The tenant comes from the front door rather than from the form:
-  // `FrontService.WhoseHost` turns the name a browser arrived at into one.
+  // The tenant by its identifier or by its alias ([VouchTenant]), and it comes
+  // from the front door rather than from the form: `FrontService.WhoseHost`
+  // answers the identifier of the tenant a browser arrived at, and that is
+  // passed as it is.
   //
   // **Optional for a caller that is inside a tenant**, which a front door
   // holding one key per tenant is: the key already says which one, `Verify`
@@ -311,8 +313,11 @@ message VouchWho {
   // guarantee. Left out, there is one thing: pick the right key. A caller in no
   // tenant -- an `rk_`, or one with no frame at all -- must still name it, and
   // naming none is the error it was.
-  string tenant = 2;
+  VouchTenant tenant = 5;
   string alias = 3;
+
+  // The tenant is a `VouchTenant` at 5, and a number does not change its type.
+  reserved 2;
 
   // An address, within a tenant. What most sign-in forms actually collect.
   //
@@ -338,6 +343,21 @@ message VouchWho {
   // tenant is a lookup a front door that forgot to think about which one
   // compiles a wrong answer for.
   string address = 4;
+}
+
+// VouchTenant names a tenant: `TenantRef`'s `oneof key`, arm for arm, the
+// same names, numbers and types.
+//
+// Written here rather than named, for [VouchWho]'s reason: the references are
+// generated from the entities in a later step than this file, so a service
+// written by hand cannot name `TenantRef`. It is that shape and nothing else,
+// so a caller holding a `TenantRef`, or the identifier
+// `FrontService.WhoseHost` answers, fills it in as it is.
+message VouchTenant {
+  oneof key {
+    bytes id = 1;
+    string alias = 4;
+  }
 }
 
 // VouchClaim is what a front door read out of a token it verified.
@@ -424,10 +444,10 @@ message VouchVerifyRequest {
 
 // VouchFactor is one way somebody can prove themselves, and when.
 //
-// A message rather than a bare kind, for the reason `MeCredential` is one: a
-// person may be locked out of their second factor with their password fine, and
-// a page told only the kind draws a form that is already dead. Both fields are
-// **facts**; a display name, an order or a "required" flag is where D21's
+// A message rather than a bare kind, for the reason `SignInCredential` is one:
+// a person may be locked out of their second factor with their password fine,
+// and a page told only the kind draws a form that is already dead. Both fields
+// are **facts**; a display name, an order or a "required" flag is where D21's
 // warning about Kratos bites, and the shape is what makes that boundary
 // visible rather than tempting.
 message VouchFactor {
@@ -439,7 +459,7 @@ message VouchFactor {
   string name = 5;
 
   // When they may try this one again, and unset for one that is open.
-  google.protobuf.Timestamp date_locked = 4;
+  google.protobuf.Timestamp date_unlocked = 4;
 
   // For `webauthn`: the credential identifier the authenticator chose, as a
   // browser is told to look for it (`allowCredentials`), base64url. What a
@@ -487,7 +507,7 @@ message VouchVerifyResponse {
   // which every other refusal here is careful not to. The alternative is a
   // product where somebody locked out is told nothing and tries forever, and
   // being locked out is already something they can discover by succeeding.
-  google.protobuf.Timestamp date_locked = 4;
+  google.protobuf.Timestamp date_unlocked = 4;
 
   // What has been proved so far, and what else this person has.
   //
@@ -592,7 +612,7 @@ message VouchDelegateRequest {
   // it was minted for.
   //
   // A time in the past is refused rather than clamped.
-  google.protobuf.Timestamp date_expires = 11;
+  google.protobuf.Timestamp date_expired = 11;
 }
 
 message VouchAcceptRequest {
@@ -605,7 +625,7 @@ message VouchAcceptRequest {
   repeated string methods = 2;
 
   // When it stops working. Unset is `keys.DelegateFor`, which is minutes.
-  google.protobuf.Timestamp date_expires = 3;
+  google.protobuf.Timestamp date_expired = 3;
 
   // A name the person's own tenant answers at, to also mint a **link** for:
   // one the front door hands the browser, and the user console at that name
@@ -665,7 +685,7 @@ message VouchDelegateResponse {
   string token = 10;
 
   // When it stops working, which is always set when a token is.
-  google.protobuf.Timestamp date_expires = 11;
+  google.protobuf.Timestamp date_expired = 11;
 
   // The link, when [VouchAcceptRequest.at] asked for one, and the only time it
   // is readable -- `link.proto` says what is stored. A browser carries it to
@@ -678,7 +698,7 @@ message VouchDelegateResponse {
   string link = 12;
 
   // When the link stops working, set exactly when the link is.
-  google.protobuf.Timestamp date_link_expires = 13;
+  google.protobuf.Timestamp date_link_expired = 13;
 }
 
 message VouchLinkRequest {
@@ -690,7 +710,7 @@ message VouchLinkRequest {
   // channel roster knows nothing about, and how long that channel takes is the
   // caller's to know -- but how long a way into somebody's account may lie
   // around is not.
-  google.protobuf.Timestamp date_expires = 11;
+  google.protobuf.Timestamp date_expired = 11;
 }
 
 message VouchLinkResponse {
@@ -701,7 +721,7 @@ message VouchLinkResponse {
   // here* to anybody who types into it.
   string token = 1;
 
-  google.protobuf.Timestamp date_expires = 11;
+  google.protobuf.Timestamp date_expired = 11;
 }
 
 message VouchLeaveLinkRequest {
@@ -721,7 +741,7 @@ message VouchLeaveLinkResponse {
   // not what it was asked.
   string address = 2;
 
-  google.protobuf.Timestamp date_expires = 11;
+  google.protobuf.Timestamp date_expired = 11;
 }
 
 message VouchLeaveRequest {
@@ -743,5 +763,5 @@ message VouchRedeemRequest {
   repeated string methods = 10;
 
   // When the delegation stops working. Unset takes the default.
-  google.protobuf.Timestamp date_expires = 11;
+  google.protobuf.Timestamp date_expired = 11;
 }

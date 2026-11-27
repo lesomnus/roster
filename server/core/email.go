@@ -5,8 +5,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
-	"fmt"
-	"strconv"
 
 	"github.com/lesomnus/payday/frame"
 	"github.com/lesomnus/payday/pderr"
@@ -22,6 +20,7 @@ import (
 
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/front"
+	"github.com/lesomnus/roster/server/quote"
 )
 
 // An address is a way in, and it is stored as it will be looked up.
@@ -145,22 +144,11 @@ func (s coreEmail) Patch(ctx context.Context, req *app.EmailPatchRequest) (*app.
 func mailboxed(field, v string) error {
 	if w := front.Address(v); w != "" {
 		if why := front.NotAddress(w); why != "" {
-			return pderr.Invalidf(field, "%s is not an address: %s", quoted(v), why)
+			return pderr.Invalidf(field, "%s is not an address: %s", quote.Sent(v), why)
 		}
 	}
 
 	return normalised(field, v, front.Address)
-}
-
-// quoted is a value said back in a refusal, cut where it is long: what was
-// refused may be a megabyte, and a refusal is not where it is kept.
-func quoted(v string) string {
-	const most = 80
-	if len(v) <= most {
-		return strconv.Quote(v)
-	}
-
-	return strconv.Quote(strings.ToValidUTF8(v[:most], "")) + fmt.Sprintf("... (%d bytes)", len(v))
 }
 
 // Erase takes an address away from somebody, and is held to what writing one
@@ -191,7 +179,7 @@ func (s coreEmail) Erase(ctx context.Context, req *app.EmailRef) (*app.EmailEras
 	return s.EmailServiceServer.Erase(ctx, req)
 }
 
-// Verify mints a link that proves this address, and answers with it once.
+// Claim mints a link that proves this address, and answers with it once.
 //
 // Through the wall first (`Get`), so a caller who cannot see the row cannot
 // mint for it; then `mayReach` on the row's holder, because an address is where
@@ -216,7 +204,7 @@ func (s coreEmail) Erase(ctx context.Context, req *app.EmailRef) (*app.EmailEras
 //
 // See [coreEmail.Confirm] for where the address actually moves, and
 // `email_svc.ext.proto` for why a **proved** address does not.
-func (s coreEmail) Verify(ctx context.Context, req *app.EmailVerifyRequest) (*app.EmailVerifyResponse, error) {
+func (s coreEmail) Claim(ctx context.Context, req *app.EmailClaimRequest) (*app.EmailClaimResponse, error) {
 	f, ok := frame.From(ctx)
 	if !ok || f.Actor.IsZero() {
 		return nil, status.Error(codes.Unauthenticated, "a link is minted by whoever asked, and nothing here said who that is")
@@ -294,7 +282,7 @@ func (s coreEmail) Verify(ctx context.Context, req *app.EmailVerifyRequest) (*ap
 	}
 
 	expires := time.Now().Add(vouch.LinkFor)
-	if u := req.GetDateExpires(); u != nil {
+	if u := req.GetDateExpired(); u != nil {
 		if at := u.AsTime(); at.After(time.Now()) && at.Before(expires) {
 			expires = at
 		}
@@ -313,20 +301,20 @@ func (s coreEmail) Verify(ctx context.Context, req *app.EmailVerifyRequest) (*ap
 		Holder:      app.HolderRef_builder{Id: whose}.Build(),
 		Email:       app.EmailRef_builder{Id: v.GetId()}.Build(),
 		Secret:      sum,
-		Issuer:      f.Actor.Bytes(),
-		DateExpires: timestamppb.New(expires),
+		IssuedTo:    f.Actor.Bytes(),
+		DateExpired: timestamppb.New(expires),
 	}.Build()); err != nil {
 		return nil, err
 	}
 
-	return app.EmailVerifyResponse_builder{Token: token, DateExpires: timestamppb.New(expires)}.Build(), nil
+	return app.EmailClaimResponse_builder{Token: token, DateExpired: timestamppb.New(expires)}.Build(), nil
 }
 
 // provable refuses a link for somebody nothing is proved for: erased or
 // suspended, or of a tenant that is closed.
 //
 // It is what [coreEmail.Confirm] asks before it spends one (#277), asked where
-// the link is minted. `Verify` asked none of it: it minted a link for somebody
+// the link is minted. `Claim` asked none of it: it minted a link for somebody
 // suspended and answered it, a front door mailed it, and whoever clicked it
 // was told there was no such link -- until they were enabled, when the same
 // link confirmed. A refusal belongs where there is somebody to tell, and a
@@ -537,14 +525,14 @@ func (s coreEmail) vouching(ctx context.Context, ref *app.IdentityRef, whose []b
 // # And it is where an address changes hands
 //
 // A link whose `holder` is not the row's holder is a **claim**, minted by
-// [coreEmail.Verify] for somebody who does not hold the address. Spending one is
+// [coreEmail.Claim] for somebody who does not hold the address. Spending one is
 // three writes in one transaction -- erase the row that held it, write the
 // address on the claimant, stamp it -- which is `coreHost.proved`'s shape for
 // `coreHost.proved`'s reason: an address that is two rows for a moment is an
 // address the unique index refuses, and one that is no rows for a moment is an
 // address somebody else can take in between.
 //
-// What may be taken is an address nobody proved. `Verify` is where that is
+// What may be taken is an address nobody proved. `Claim` is where that is
 // checked, because that is where there is somebody to tell -- and it is checked
 // again here rather than trusted, for the reason every hop in this app rechecks:
 // minutes pass between the two, and what the row said then is not what it says
@@ -580,8 +568,8 @@ func (s coreEmail) Confirm(ctx context.Context, req *app.EmailConfirmRequest) (*
 		Ref: app.LinkRef_builder{Secret: sum[:]}.Build(),
 		Select: app.LinkSelect_builder{
 			Secret:      z.Ptr(true),
-			Issuer:      z.Ptr(true),
-			DateExpires: z.Ptr(true),
+			IssuedTo:    z.Ptr(true),
+			DateExpired: z.Ptr(true),
 			Leave:       z.Ptr(true),
 			Email:       app.EmailSelect_builder{}.Build(),
 			// Whose claim it is, which for an ordinary verification is the row's
@@ -604,8 +592,8 @@ func (s coreEmail) Confirm(ctx context.Context, req *app.EmailConfirmRequest) (*
 	}
 	switch {
 	case subtle.ConstantTimeCompare(l.GetSecret(), sum[:]) != 1,
-		l.GetDateExpires() == nil || !time.Now().Before(l.GetDateExpires().AsTime()),
-		subtle.ConstantTimeCompare(l.GetIssuer(), f.Actor.Bytes()) != 1,
+		l.GetDateExpired() == nil || !time.Now().Before(l.GetDateExpired().AsTime()),
+		subtle.ConstantTimeCompare(l.GetIssuedTo(), f.Actor.Bytes()) != 1,
 		len(l.GetEmail().GetId()) == 0,
 		// A link that confirms somebody leaving names the address it was
 		// mailed to as well, and is not a verification of it: spent here, it
@@ -701,12 +689,12 @@ func (s coreEmail) Confirm(ctx context.Context, req *app.EmailConfirmRequest) (*
 // A crash between them would otherwise leave an address that is nobody's with a
 // link already spent.
 //
-// # What it checks again, having been checked at `Verify`
+// # What it checks again, having been checked at `Claim`
 //
 // That the row is still unproved. Fifteen minutes pass between minting a link and
 // clicking it (`vouch.LinkFor`), and what the row said then is not what it says
 // now: somebody who proved the address in that window keeps it, and the claim is
-// the thing that expires. Answered as the refusal `Verify` would have made, rather
+// the thing that expires. Answered as the refusal `Claim` would have made, rather
 // than `NotFound`, because the caller is a front door holding a spent link and the
 // honest thing to tell it is why.
 //

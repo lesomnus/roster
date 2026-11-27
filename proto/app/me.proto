@@ -3,6 +3,7 @@ edition = "2023";
 package roster;
 
 import "google/protobuf/timestamp.proto";
+import "orm.proto";
 
 option features.field_presence = IMPLICIT;
 option go_package = "github.com/lesomnus/roster/rstr";
@@ -31,19 +32,20 @@ option go_package = "github.com/lesomnus/roster/rstr";
 //
 // # Only what no role can be asked for
 //
-// Four methods, and each is one somebody **must** be able to do with no role
-// at all: read their own record, take back a way in, sign out of every session
-// they no longer trust, and -- where their tenant offers it -- leave. `cmd.Policy` waives a binding for exactly these, and a
-// method can be waived only if it takes no subject -- `cmd/asself_test.go`
-// refuses one that carries a field that could name somebody -- so these are
-// subject-less by necessity, not by preference.
+// Three methods, and each is one somebody **must** be able to do with no role
+// at all: read their own record, sign out of every session they no longer
+// trust, and -- where their tenant offers it -- leave. `cmd.Policy` waives a
+// binding for exactly these, and a method can be waived only if it takes no
+// subject -- `cmd/asself_test.go` refuses one that carries a field that could
+// name somebody -- so these are subject-less by necessity, not by preference.
 //
 // Everything else a person does to their own account is the entity's own verb
-// with their own reference: `Identity.Add` to attach a provider account,
-// `ApiKey.Issue` to mint a key that acts as them, `ApiKey.Erase` to end
-// one, `Credential.Set`/`Enrol` for a password and a factor. Those were once
-// `Link`, `IssueKey` and `RevokeKey` here -- a self-only twin of each verb, for
-// the grant it let a role name -- and were folded back by the rule in CLAUDE.md,
+// with their own reference: `Identity.Add` to attach a provider account and
+// `Identity.Erase` to take one away, `ApiKey.Issue` to mint a key that acts as
+// them, `ApiKey.Erase` to end one, `Credential.Set`/`Enrol` for a password and
+// a factor. Those were once `Link`, `IssueKey` and `RevokeKey` here -- a
+// self-only twin of each verb, for the grant it let a role name -- and were
+// folded back by the rule in CLAUDE.md,
 // *no self-only twin of a verb*: RBAC grants the method, *whose row* is the
 // layer's (`mayReach`), and the app that serves a person is what passes only
 // their reference.
@@ -54,27 +56,6 @@ option go_package = "github.com/lesomnus/roster/rstr";
 // answer is true when it was made.
 service MeService {
   rpc Get(MeGetRequest) returns (MeGetResponse);
-
-  // Unlink removes one of the caller's own ways in.
-  //
-  // # Why it is here and not on IdentityService
-  //
-  // The same reason `MeGetResponse` carries identities at all: `Identity` is
-  // narrowed by the **tenant**, so a person removing their own through that
-  // service would be doing it with a permission that reaches everybody else's
-  // -- which is the leak D17 named and D23 exists to remove, arriving on the
-  // one screen it is most tempting on.
-  //
-  // This takes an identifier and refuses one that is not the caller's, so the
-  // argument is a *which*, never a *whose*. That is what keeps it in the same
-  // category as `Get`: it cannot be pointed at anybody else.
-  //
-  // # What it does not let go of
-  //
-  // The last one. `server/core` refuses the removal of somebody's only way in,
-  // and this goes through it -- so a person cannot lock themselves out with a
-  // button, which is a rule no deployment would want configured differently.
-  rpc Unlink(MeUnlinkRequest) returns (MeUnlinkResponse);
 
   // SignOutEverywhere voids everything issued to the caller before now.
   //
@@ -158,17 +139,6 @@ service MeService {
 
 message MeGetRequest {}
 
-message MeUnlinkRequest {
-  // Which one, by the identifier `MeGetResponse` answers with.
-  //
-  // A *which* and never a *whose*: one that is not the caller's is `NotFound`,
-  // told apart from nothing, so this cannot be used to ask whether somebody
-  // else's identity exists.
-  bytes id = 1;
-}
-
-message MeUnlinkResponse {}
-
 message MeSignOutEverywhereRequest {}
 
 message MeSignOutEverywhereResponse {
@@ -239,12 +209,22 @@ message MeGetResponse {
   // looked.
   repeated string methods = 10;
 
-  // The sites they are narrowed to, and empty means every site of their
-  // tenant. It is `frame.Sets` as an answer; see `cmd.Sets`. Each is said
-  // once, in the order of their identifiers, which is the order they were
-  // made in.
-  repeated bytes sites = 11;
+  // The sites what they hold reaches, each said once, in the order of their
+  // identifiers, which is the order they were made in. It is `frame.Sets` as
+  // an answer; see `cmd.Sets`.
+  repeated bytes sites = 11 [(orm.field) = {type: TYPE_UUID}];
+
+  // Whether something they hold reaches the whole tenant: a binding with no
+  // site. Empty `sites` is not every site; it is every site only beside this,
+  // and somebody who holds nothing is answered no sites and not this.
   bool every_site = 12;
+
+  // The apps a binding of a role of roster's that reaches them is for
+  // (`Binding.app`), as the holders those apps are answered as: what of
+  // `methods` is held for one app is held over that app's rows alone. Each is
+  // said once, in the order of their identifiers, as `sites` is; what
+  // `HolderService.Reaches` answers at roster as `apps`.
+  repeated bytes apps = 19 [(orm.field) = {type: TYPE_UUID}];
 
   // What they may call about **their own account**, and nobody else's: the
   // methods of their tenant's `self-service` role, which everybody of the
@@ -264,10 +244,11 @@ message MeGetResponse {
   //
   // # Why they are here and not read from their own services
   //
-  // Because neither can be. `IdentityService` narrows by the **tenant**, so a
-  // person asking for their own identities through it is asking for their whole
-  // tenant's and filtering -- which is the leak D17 named and D23 exists to
-  // remove, and it is exactly the shape a self-service screen would reach for.
+  // Because neither can be. `IdentityService` is held to the **tenant**: the
+  // grant that lists a person's own identities lists their whole tenant's,
+  // and `IdentityFilter.holder` narrows what a list answers, not what its
+  // caller may read -- which is the leak D17 named and D23 exists to remove,
+  // and it is exactly the shape a self-service screen would reach for.
   // `CredentialService`'s generated reads are shut a method at a time, because
   // its `Get` answers with the verifier (D13) -- so there is no read there to
   // narrow either.
@@ -287,10 +268,11 @@ message MeGetResponse {
   // question a person asks about it is *is this still being used* rather than
   // *what is it*.
   //
-  // Here for the same reason as the two above and one more. `ApiKeyService`'s
-  // generated reads are shut a method at a time -- its `Get` answers with the
-  // verifier -- so there is no read to narrow, and the read an operator uses,
-  // `HolderService.SignsIn`, takes a subject and reaches their whole tenant.
+  // `ApiKeyService/List` answers the same rows, behind a role, and they are
+  // here as well for two reasons. `MeService.Get` needs no role, so somebody
+  // whose tenant took `ApiKeyService/List` out of `self-service` still sees
+  // what acts as them; and this answers every key with no cursor, as
+  // `HolderService.SignsIn` answers an administrator about them.
   //
   // The secret is not here and there is nowhere it could come from: what is
   // stored is a hash. A key is readable exactly once, at
@@ -315,11 +297,12 @@ message MeGetResponse {
 
 // SignInKey is one API key that acts as somebody.
 //
-// A key is a way in like the other two, and it is the one a screen most needs
-// help to show: `ApiKeyService`'s generated reads are shut a method at a time
-// -- its `Get` answers with the verifier -- so a page listing one person's keys
-// by reading and sifting would be reading every customer's to draw one. The
-// same sentence `HolderService.SignsIn` already carries about identities.
+// A key is a way in like the other two, and a screen of somebody's ways in
+// draws it beside them, from one answer. `ApiKeyService/List` answers the row
+// too, behind a role and a page at a time; this is answered by `MeService.Get`,
+// which needs no role, so a tenant that takes `ApiKeyService/List` out of
+// `self-service` still lets its people see what acts as them, and by
+// `HolderService.SignsIn`, every key with no cursor.
 //
 // What is **not** here is the secret, and there is nowhere it could come from:
 // what is stored is a hash. A key is readable exactly once, at the moment
@@ -337,11 +320,27 @@ message SignInKey {
   repeated string methods = 8;
 
   // When it stops working, unset for one that does not.
-  google.protobuf.Timestamp date_expires = 9;
+  google.protobuf.Timestamp date_expired = 9;
 
   // When it was last used, unset for never -- which is the field that answers
   // *is anything still calling with this* before somebody revokes it.
   google.protobuf.Timestamp date_used = 10;
+
+  // The app it is spent at, as the holder that app is answered as, and empty
+  // for one of roster's own (`ApiKey.app`): which `methods` are of, and
+  // where the key is a credential at all. Said here because this is every key
+  // somebody has, of every app, in one list.
+  bytes app = 16;
+
+  // The app's alias in the tenant, beside `app` as `MeTeam` says `site_alias`
+  // beside `site`: what a screen draws, `@loft`. Empty for a key of roster's.
+  string app_alias = 17;
+
+  // The app's own word about the key, as it was given when the key was
+  // minted, and empty for one that carries none (`ApiKey.scope`). roster does
+  // not read it; it is said here so that whoever lists the key sees what it
+  // was said to be narrowed to at the app.
+  string scope = 18;
 }
 
 // SignInIdentity is one way somebody arrives from outside.
@@ -389,7 +388,7 @@ message SignInCredential {
   // Until when they may not try again, and null for an account that is open.
   // Shown because somebody locked out being told nothing is somebody who tries
   // forever -- the trade `VouchVerifyResponse` already took.
-  google.protobuf.Timestamp date_locked = 11;
+  google.protobuf.Timestamp date_unlocked = 11;
 }
 
 message MeEmail {

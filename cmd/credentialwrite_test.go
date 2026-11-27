@@ -61,13 +61,11 @@ func TestAGeneralWriteDoesNotOpenACredentialsRow(t *testing.T) {
 		x.Equal(codes.Unimplemented, status.Code(err), "Patch: %v", err)
 		x.ErrorContains(err, "is not served")
 
-		_, err = c.Apply(wire, app.CredentialApplyRequest_builder{Ref: theirs}.Build())
-		x.Equal(codes.Unimplemented, status.Code(err), "Apply: %v", err)
-		x.ErrorContains(err, "is not served")
+		// And a credential has no `Apply`, which nothing here calls (#531).
 	}
 
 	t.Run("on the data plane", func(t *testing.T) {
-		g, err := b.Grpc(ctx, cmd.Config{Server: on})
+		g, err := b.Grpc(ctx, cmd.Config{Server: cmd.ServerConfig{ServerConfig: on}})
 		require.NoError(t, err)
 
 		refused(t, app.NewCredentialServiceClient(pdtest.Serve(t, g)))
@@ -75,7 +73,7 @@ func TestAGeneralWriteDoesNotOpenACredentialsRow(t *testing.T) {
 
 	t.Run("and the verbs of its own are still there", func(t *testing.T) {
 		x := require.New(t)
-		g, err := b.Grpc(ctx, cmd.Config{Server: on})
+		g, err := b.Grpc(ctx, cmd.Config{Server: cmd.ServerConfig{ServerConfig: on}})
 		x.NoError(err)
 
 		// Held to its rule, which is the point of a verb of its own: they hold

@@ -12,6 +12,7 @@ import (
 
 	"github.com/lesomnus/roster/internal/ent"
 	"github.com/lesomnus/roster/internal/ent/hostproof"
+	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/expire"
 )
 
@@ -77,6 +78,11 @@ func Sweep(db *ent.Client, cs audit.Contents, every time.Duration) spin.Func {
 // Separate so that a test can run one rather than start a loop, and so that a
 // deployment with an opinion about when this happens has something to call.
 func Collect(ctx context.Context, db *ent.Client, cs audit.Contents) (int, error) {
+	// What has expired, collected by the deployment through ent: its own
+	// write, which no hook is asked about and payday's guard is told so
+	// (`cmd/hook.go`).
+	ctx = bare.TrustAdmission(ctx)
+
 	now := time.Now()
 
 	return expire.Rows(ctx, db, cs, Expired,
@@ -84,7 +90,7 @@ func Collect(ctx context.Context, db *ent.Client, cs audit.Contents) (int, error
 		// line that says it went is filed under the tenant that made the claim
 		// (`expire.Rows`).
 		func(ctx context.Context, db *ent.Client) ([]expire.Row, error) {
-			vs, err := db.HostProof.Query().Where(hostproof.DateExpiresLT(now)).Limit(audit.RowsPage).All(ctx)
+			vs, err := db.HostProof.Query().Where(hostproof.DateExpiredLT(now)).Limit(audit.RowsPage).All(ctx)
 			if err != nil {
 				return nil, err
 			}
@@ -103,4 +109,4 @@ func Collect(ctx context.Context, db *ent.Client, cs audit.Contents) (int, error
 }
 
 // Expired is the act a claim the sweep collected is on the trail as.
-const Expired = "roster.prove.expire"
+const Expired = "roster.hostproof.expire"

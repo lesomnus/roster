@@ -4,7 +4,7 @@ package roster;
 import "app/me.proto";
 import "google/protobuf/any.proto";
 import "google/protobuf/timestamp.proto";
-import "patch/patch.proto";
+import "orm.proto";
 import "roster/payday/holder.proto";
 import "roster/payday/tenant_svc.g.proto";
 
@@ -17,30 +17,35 @@ service HolderService {
   rpc Get(HolderGetRequest) returns (Holder);
   // Patch updates an existing Holder
   rpc Patch(HolderPatchRequest) returns (Holder);
-  // Apply applies a patch document to an existing Holder
-  rpc Apply(HolderApplyRequest) returns (Holder);
   // Erase deletes a Holder
   rpc Erase(HolderRef) returns (HolderEraseResponse);
   // List reads Holders a page at a time.
   rpc List(HolderListRequest) returns (HolderListResponse);
   // Watch the Holders this caller may see, as they are now and as they change.
   //
-  // What arrives is **state and never a delta**, so a client converges rather
-  // than replays: it keeps what it was last told about a row and replaces it.
-  // An event it did not receive is one it does not need, since the next one
-  // about that row carries the whole of it.
+  // What arrives is **state and never a delta**: an item is the whole of a row
+  // as this caller's Get reads it when the item is sent, and a client replaces
+  // what it held of that row. An item is sent when a write touches a row the
+  // stream is about, so a row erased, or taken out of this caller's sight by a
+  // write, arrives with no value. A row that leaves this caller's sight with no
+  // write to it -- what they may see changed, not the row -- is not said, and a
+  // client goes on holding it for as long as the stream is open.
+  //
+  // A stream that cannot keep up is ended, and is not let skip: an open stream
+  // has missed nothing. One that ended has, and asking again is how it is put
+  // right, since the first message of the new one is everything that matches
+  // then; a row that stopped matching in between is in no message of either.
   //
   // The first message is everything that matches right now, so a client does
   // not have to List first and race the subscription. A row may arrive twice --
   // once in that first message and once as a change that happened while it was
-  // being read -- and that is harmless for the same reason.
+  // being read -- and that is harmless, since each is the whole row.
   rpc Watch(HolderWatchRequest) returns (stream HolderWatchResponse);
   // Update is the narrow write, and the one a caller is given.
   //
-  // `Patch` and `Apply` write anything the schema holds, which is why they are
-  // closed at the transport unless a deployment says otherwise -- *what a
-  // caller may change, and under what conditions, is not something a general
-  // write can be told*.
+  // `Patch` and `Apply` write anything the schema holds, which is why no port
+  // serves them and no setting opens one -- *what a caller may change, and
+  // under what conditions, is not something a general write can be told*.
   //
   // This can be told. Two fields, both of them things a holder carries about
   // itself and neither of them anything the wall, the trail or a permission
@@ -126,10 +131,11 @@ service HolderService {
   // # Why it cannot be read any other way
   //
   // `CredentialService`'s generated reads are shut a method at a time, because
-  // its `Get` answers with the verifier (D13). And `IdentityService` narrows by
-  // the **tenant**, so an operator's list of one person's identities is that
-  // whole tenant's, filtered in the app -- which is the leak D17 named and D23
-  // exists to remove.
+  // its `Get` answers with the verifier (D13). And `IdentityService` is held
+  // to the **tenant**: the grant that lists one person's identities lists the
+  // whole tenant's, and `IdentityFilter.holder` narrows what a list answers,
+  // not what its caller may read -- which is the leak D17 named and D23 exists
+  // to remove.
   //
   // # Why it is not MeService
   //
@@ -150,8 +156,21 @@ service HolderService {
   // `DelegationService`): the same fact about the same person, so one
   // permission.
   rpc SignsIn(HolderSignsInRequest) returns (HolderSignsInResponse);
-  // Reaches is what somebody may call, as the gate would decide it -- the same
-  // answer `MeService.Get` gives about the caller, about somebody else.
+  // Reaches is what somebody may call at an app, as the gate would decide it
+  // there -- at roster, the same answer `MeService.Get` gives about the
+  // caller, about somebody else.
+  //
+  // # At an app
+  //
+  // A role says whose methods it names (`Role.app`), so what somebody may
+  // call is held at an app, and the answer is of the roles of one: the app
+  // asking, which is the caller itself, unless the request says `app` or
+  // `roster`. An app asks about itself and is answered as it was. About
+  // another app, only a caller who holds `/roster.BindingService/List` across
+  // the tenant or for that app (`Binding.app`) is answered, and about roster
+  // only one who holds it across the tenant: this adds up what the lists
+  // already answer that caller, and an app installed with `reach.Methods`
+  // holds no list.
   //
   // # Why it is the policy's function and not a read of the parts
   //
@@ -270,7 +289,7 @@ service HolderService {
   // # Why it is not `Disable`
   //
   // Because the directory may lift what it put there and nothing else
-  // (`Holder.directory`), and one verb for both could not say whose a
+  // (`Holder.directory_standing`), and one verb for both could not say whose a
   // suspension is. A suspension already an operator's stays theirs.
   //
   // Held to people the directory speaks for: somebody with an identity at the
@@ -309,7 +328,7 @@ service HolderService {
 }
 
 message HolderAddRequest {
-  bytes id = 1;
+  bytes id = 1 [(orm.field) = {type: TYPE_UUID}];
   TenantRef tenant = 2;
   string alias = 4 [features.field_presence = IMPLICIT];
   string name = 5 [features.field_presence = IMPLICIT];
@@ -320,7 +339,7 @@ message HolderAddRequest {
   google.protobuf.Any data = 10;
   google.protobuf.Timestamp date_invalidated = 11;
   google.protobuf.Timestamp date_disabled = 12;
-  string directory = 8 [features.field_presence = IMPLICIT];
+  DirectoryStanding directory_standing = 20 [features.field_presence = IMPLICIT];
   Portrait portrait = 16;
   string directory_subject = 17;
   string directory_address = 18;
@@ -334,7 +353,7 @@ message HolderGetRequest {
 
 message HolderRef {
   oneof key {
-    bytes id = 1;
+    bytes id = 1 [(orm.field) = {type: TYPE_UUID}];
     HolderRefBySlug slug = 4;
     HolderRefByKnown known = 17;
     HolderRefBySaid said = 18;
@@ -376,7 +395,7 @@ message HolderSelect {
   bool data = 10;
   bool date_invalidated = 11;
   bool date_disabled = 12;
-  bool directory = 8;
+  bool directory_standing = 20;
   bool portrait = 16;
   bool directory_subject = 17;
   bool directory_address = 18;
@@ -427,7 +446,7 @@ message HolderPatchRequest {
   // "leave it alone", so no value could have meant NULL. It wins
   // outright: setting both this and date_disabled clears.
   bool date_disabled_null = 25;
-  string directory = 16;
+  DirectoryStanding directory_standing = 40;
   Portrait portrait = 32;
   // Clear portrait instead of writing it.
   // It takes a field of its own because an unset value already means
@@ -452,11 +471,6 @@ message HolderPatchRequest {
   // "leave it alone", so no value could have meant NULL. It wins
   // outright: setting both this and directory_name clears.
   bool directory_name_null = 39;
-}
-
-message HolderApplyRequest {
-  HolderRef ref = 1;
-  patch.Patch patch = 2;
 }
 
 message HolderEraseResponse {
@@ -489,6 +503,16 @@ message HolderListRequest {
   // from the other end. A cursor is of the way it was read, so the next page
   // carries on that way, and one of the other way is refused.
   bool reverse = 4 [features.field_presence = IMPLICIT];
+
+  // Which fields of each row to answer with, and which edges filled and how
+  // deep, as a Get's select says it. Unset is what a list answers without
+  // one. Each row is read as a Get of it with this select would read it, each
+  // edge through what the caller may see of its entity; a list costs one
+  // read for the rows and one for each edge selected, at any depth, however
+  // many rows the page holds.
+  //
+  // Field 6 in every entity: 5 is the order's, declared or not.
+  HolderSelect select = 6;
 }
 
 message HolderListResponse {
@@ -511,13 +535,15 @@ message HolderFilter {
 }
 
 message HolderWatchRequest {
-  // Which rows to watch, in the same words List takes them: what is watched is
-  // what that list would answer with, now and afterwards.
+  // Which rows to watch, each named by its filter's ref. A filter that names
+  // no row is refused, though List takes it: what a stream is about is the
+  // rows its filters name, resolved once when it opens, and not what a List
+  // of the same filters would answer later. The first message is that List's
+  // answer now.
   //
-  // Required, and bounded the way a List is -- for a heavier reason. A list
-  // runs its filters once; a watch runs them again for every write that touches
-  // the entity, for as long as the stream is open. A watch with no filters is
-  // the whole table, forever, which is the one shape that has no cap at all.
+  // Required, and bounded as a List's filters are. A watch with no filters
+  // would be the whole table, forever, which is the one shape that has no cap
+  // at all.
   repeated HolderFilter filters = 1;
 
   // Skip what is there now and send only what changes from here.
@@ -538,7 +564,7 @@ message HolderWatchItem {
   bytes id = 1;
 
   // The row as it is now, and **absent when it is no longer one this caller may
-  // see**: erased, or moved out of the filters this stream named.
+  // see** as a write to it left it: erased, or out of this caller's sight.
   //
   // Absence is the whole of how a removal is said. There is no flag for it, and
   // there is deliberately no way to tell those two apart -- a stream that
@@ -546,7 +572,8 @@ message HolderWatchItem {
   // about rows that stopped being theirs, which is the thing the wall is for.
   //
   // It is only ever said about a row this stream has already carried. One that
-  // never matched is not news.
+  // never matched is not news. And only of a row a write touched: a row that
+  // left this caller's sight because what they may see changed is not said.
   Holder value = 2;
 
   // The RPC that changed it, by the name gRPC knows it by. It is what the
@@ -561,9 +588,10 @@ message HolderWatchItem {
 message HolderUpdateRequest {
   HolderRef ref = 1;
 
-  // Optimistic locking, as `Patch` takes it: the version this caller read. A
-  // write against a row that has moved is refused rather than applied to
-  // whatever it became.
+  // The version this caller read, and required: this replaces what they read,
+  // so one left out is refused. A write against a row that has moved is
+  // answered `Aborted` rather than applied to whatever it became, and the
+  // caller reads again.
   google.protobuf.Timestamp date_updated = 13;
 
   // Replaced **whole**, both of them, which is the shape each was chosen for:
@@ -576,20 +604,26 @@ message HolderUpdateRequest {
 message HolderRealiasRequest {
   HolderRef ref = 1;
 
-  // Optimistic locking, as `Patch` takes it: the version this caller read.
+  // The version this caller read, and required: this replaces what they read,
+  // so one left out is refused. One that has moved since is answered `Aborted`,
+  // and the caller reads again.
   google.protobuf.Timestamp date_updated = 13;
 
   // The new one, on the field number it lands in. Refused if it is not an
   // alias, and refused if somebody in this tenant already has it -- both by
   // rules that were there before this method was, which is most of why this is
   // a narrow write rather than a special case.
-  string alias = 4;
+  string alias = 4 [features.field_presence = IMPLICIT];
 }
 
 message HolderDisableRequest {
   HolderRef ref = 1;
 
-  // Optimistic locking, as `Update` takes it.
+  // The version this caller read, or nothing: a suspension is a decision about
+  // somebody and not an edit of what was read, so left out, the row is taken as
+  // whatever it is now (`lock`, in `server/core`, says why). One that has moved
+  // since is answered `Aborted`, and the caller reads again. `Enable` and
+  // `Invalidate` take theirs the same way.
   google.protobuf.Timestamp date_updated = 13;
 }
 
@@ -624,13 +658,44 @@ message HolderSignsInResponse {
   // too (`me.proto` says why). This is the screen that ends one of somebody
   // else's.
   repeated SignInKey keys = 15;
+
+  // And the badge that opens a station for them, where they have one: a
+  // field of its own and not among `credentials`, since a badge is no way
+  // into roster (`badge.proto`). Unset is none. What the badge says and the
+  // PIN's verifier are not here.
+  SignInBadge badge = 16;
+}
+
+// SignInBadge is what `SignsIn` says of somebody's badge: that there is one,
+// when its PIN was set, and whether it is locked. Numbered as `Badge` is.
+message SignInBadge {
+  // When the PIN was set: when the badge was last enrolled.
+  google.protobuf.Timestamp date_rotated = 12;
+
+  // When it locked, while it is locked; unset while it is not, and once a
+  // lock the deployment gave a time to has lifted.
+  google.protobuf.Timestamp date_locked = 11;
 }
 
 message HolderReachesRequest {
   HolderRef ref = 1;
+
+  // Which app's roles to answer of, and neither is the caller itself: an app
+  // asking what somebody may call at it. A caller asking about another app
+  // holds `/roster.BindingService/List` across the tenant or for that app,
+  // and one asking about roster holds it across the tenant.
+  oneof at {
+    // One app, as the holder it is answered as in the tenant.
+    HolderRef app = 2;
+
+    // roster's own API, of roster's roles: what the consoles draw.
+    bool roster = 3;
+  }
 }
 
 message HolderReachesResponse {
+  // Each of these is of the roles of the app asked about, and of no other's.
+  //
   // The patterns, as the roles wrote them, in the shape `frame.Covers` reads
   // and `covers()` reads in the browser. Not expanded.
   repeated string methods = 10;
@@ -638,10 +703,10 @@ message HolderReachesResponse {
   // The sites their bindings and teams name; empty with `every_site` false is
   // somebody narrowed to nothing. Each is said once, in the order of their
   // identifiers, which is the order they were made in.
-  repeated bytes sites = 11;
+  repeated bytes sites = 11 [(orm.field) = {type: TYPE_UUID}];
 
   // A binding with no site is the tenant's whole width.
-  bool every_site = 12;
+  bool every_site = 12 [features.field_presence = IMPLICIT];
 
   // The patterns held **across the whole tenant**: through a binding with no
   // site, and not a role held in a team or in a group. What an app with no
@@ -652,7 +717,18 @@ message HolderReachesResponse {
   // that has no such wall (its tenants are its customers, not a site of this
   // one) cannot narrow, and reading `methods` it handed somebody bound at one
   // site everything, everywhere. This is the part that needs no narrowing.
+  //
+  // Nothing held for one app alone is in it (`Binding.app`): a verb of
+  // roster's held for an app reaches that app's rows and no other, and this
+  // is what is held across the whole tenant.
   repeated string everywhere = 13;
+
+  // The apps a binding of a role of roster's that reaches them is for
+  // (`Binding.app`), as the holders those apps are answered as: what of
+  // `methods` is held for one app is held over that app's rows alone. Each is
+  // said once, in the order of their identifiers, as `sites` is. Of an answer
+  // about roster; at an app there is none, and it is empty.
+  repeated bytes apps = 14 [(orm.field) = {type: TYPE_UUID}];
 }
 
 message HolderSearchRequest {
@@ -723,6 +799,7 @@ message HolderPortrayRequest {
 
   // Optimistic locking, as `Update` takes it: this replaces their picture and
   // clears the profile's URL, so it is a write against what the caller read.
+  // One that has moved since is answered `Aborted`, and the caller reads again.
   google.protobuf.Timestamp date_updated = 13;
 
   // JPEG, PNG, GIF or WebP, at most 2 MiB and 2048 pixels a side. How large
@@ -757,7 +834,9 @@ message HolderProvisionRequest {
 message HolderDeactivateRequest {
   HolderRef ref = 1;
 
-  // Optimistic locking, as `Disable` takes it.
+  // The version this caller read, or nothing, as `Disable` takes it: left
+  // out, the row is taken as whatever it is now. One that has moved since is
+  // answered `Aborted`, and the caller reads again.
   google.protobuf.Timestamp date_updated = 13;
 
   // The directory deleted them, rather than said they are inactive.
@@ -773,19 +852,41 @@ message HolderActivateRequest {
 message HolderTellRequest {
   HolderRef ref = 1;
 
-  // What the directory calls them. Unset is not said, and leaves what was
-  // kept; empty takes it away, which is what a link made since is answered
-  // with.
-  string subject = 2;
+  // What the directory says of them. Left out, nothing is said and nothing
+  // changes.
+  DirectoryEntry entry = 5;
 
-  // The address the directory says is theirs, lowercased and trimmed. Unset
-  // and empty as `subject`: empty is the address having been moved here.
-  string address = 3;
+  // `entry`'s three fields were here.
+  reserved 2 to 4;
 
-  // The name the directory looks them up by, lowercased and trimmed. Unset
-  // and empty as `subject`: empty is their first address being that name.
-  string name = 4;
-
-  // Optimistic locking, as `Disable` takes it.
+  // The version this caller read, or nothing, as `Disable` takes it: left
+  // out, the row is taken as whatever it is now. One that has moved since is
+  // answered `Aborted`, and the caller reads again.
   google.protobuf.Timestamp date_updated = 13;
+}
+
+// DirectoryEntry is what a directory says of somebody: the words it has for
+// them, kept beside the person (`Holder.directory_subject`,
+// `Holder.directory_address`, `Holder.directory_name`) and believed by
+// nothing.
+//
+// A message of its own so that each word means one column: the same three
+// words in `HolderProvisionRequest` are other columns, the identity a sign-in
+// finds, an address written unverified, and roster's name for them. That
+// request could take this message one day; it does not now.
+//
+// Each field says whether it was said: unset leaves what was kept, and empty
+// takes it away.
+message DirectoryEntry {
+  // What the directory calls them. Empty is what a link made since is
+  // answered with.
+  string subject = 1;
+
+  // The address the directory says is theirs, lowercased and trimmed. Empty
+  // is the address having been moved here.
+  string address = 2;
+
+  // The name the directory looks them up by, lowercased and trimmed. Empty is
+  // their first address being that name.
+  string name = 3;
 }

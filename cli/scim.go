@@ -28,6 +28,7 @@ import (
 	"github.com/lesomnus/roster/cmd"
 	rstr "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/scim"
+	"github.com/lesomnus/roster/server/core"
 	"github.com/lesomnus/roster/server/keys"
 )
 
@@ -114,15 +115,10 @@ func serveScim(ctx context.Context, sc cmd.ScimConfig) error {
 		IdleTimeout:       2 * time.Minute,
 		MaxHeaderBytes:    64 << 10,
 	}
-	go func() {
-		<-ctx.Done()
-		_ = srv.Close()
-	}()
-	if err := srv.Serve(l); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return err
-	}
 
-	return nil
+	// Stopped as roster's own listeners stop: a request in flight is answered,
+	// under the one grace from the signal.
+	return cmd.ServeUntil(ctx, srv, l)
 }
 
 // scimOf is `scim:` with the deployment's own data plane as its roster, for
@@ -137,7 +133,7 @@ func scimOf(c *cmd.Config, l net.Listener) cmd.ScimConfig {
 }
 
 // ScimHolder is what a tenant's directory is called in it.
-const ScimHolder = "scim"
+const ScimHolder = core.ScimRole
 
 func newCmdScimProvision(c *cmd.Config) *xli.Command {
 	return &xli.Command{
@@ -151,10 +147,10 @@ func newCmdScimProvision(c *cmd.Config) *xli.Command {
 			tenant, _ := flg.Find[string](cl, "tenant")
 			connection, _ := flg.Find[string](cl, "connection")
 			if tenant == "" {
-				return errors.New("--tenant: whose directory")
+				return invocation(errors.New("--tenant: whose directory"))
 			}
 			if connection == "" {
-				return errors.New("--connection: which connection its people sign in through")
+				return invocation(errors.New("--connection: which connection its people sign in through"))
 			}
 
 			s, err := controlled(ctx, c)
@@ -279,18 +275,18 @@ func newCmdScimAdopt(c *cmd.Config) *xli.Command {
 			of, _ := flg.Find[string](cl, "of")
 			of = strings.TrimSpace(of)
 			if tenant == "" {
-				return errors.New("--tenant: whose directory")
+				return invocation(errors.New("--tenant: whose directory"))
 			}
 			// Which list is believed, before anything is read: a list read
 			// again is one nobody has looked at yet.
 			if confirm != "" && of == "" {
-				return errors.New("--of: the digest `roster scim adopt` printed of the list that was read; nothing was written")
+				return invocation(errors.New("--of: the digest `roster scim adopt` printed of the list that was read; nothing was written"))
 			}
 			if of != "" && confirm == "" {
-				return errors.New("--of: goes with --confirm")
+				return invocation(errors.New("--of: goes with --confirm"))
 			}
 			if confirm != "" && confirm != tenant {
-				return fmt.Errorf("--confirm %s: that is not %s; nothing was written", confirm, tenant)
+				return invocation(fmt.Errorf("--confirm %s: that is not %s; nothing was written", confirm, tenant))
 			}
 
 			s, err := controlled(ctx, c)
@@ -481,7 +477,7 @@ func adoptScim(ctx context.Context, s *cmd.Server, by cmd.Operator, tenant strin
 		}
 		if err := s.AtTheShell(ctx, by, rstr.HolderService_Tell_FullMethodName, func(ctx context.Context) error {
 			_, err := s.Ungated.Holder().Tell(ctx, rstr.HolderTellRequest_builder{
-				Ref: ref, Subject: z.Ptr(""),
+				Ref: ref, Entry: rstr.DirectoryEntry_builder{Subject: z.Ptr("")}.Build(),
 			}.Build())
 
 			return err
@@ -543,7 +539,10 @@ func listDigest(tenant []byte, provider string, found []adopted) string {
 // A holder a `Nomination` of the tenant names as the one an app acts as
 // (`roster app install` writes it) is nobody who signs in, and an account at
 // the connection would be a way in as the app. So it is not on the list,
-// whatever the directory said of it, and is answered apart, to be said.
+// whatever the directory said of it, and is answered apart, to be said. So is
+// a holder whose row says it is a machine ([rstr.Holder.NoPerson]), the test
+// the directory and the SCIM endpoint ask: an app's holder is one still once
+// the tenant has ended its nomination, and was listed then (#451).
 func matched(ctx context.Context, s *cmd.Server, at *rstr.TenantRef, provider string) ([]adopted, []adopted, error) {
 	acts := map[string]bool{}
 	for after := ""; ; {
@@ -575,7 +574,7 @@ func matched(ctx context.Context, s *cmd.Server, at *rstr.TenantRef, provider st
 			if h.GetDirectorySubject() == "" {
 				continue
 			}
-			if acts[string(h.GetId())] {
+			if acts[string(h.GetId())] || h.NoPerson() {
 				apps = append(apps, adopted{id: h.GetId(), alias: h.GetAlias(), subject: h.GetDirectorySubject()})
 
 				continue

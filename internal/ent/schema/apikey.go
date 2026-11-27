@@ -29,13 +29,17 @@ func (ApiKey) Fields() []ent.Field {
 		field.Time("date_used").
 			Nillable().
 			Optional(),
-		field.Time("date_expires").
+		field.Time("date_expired").
 			Nillable().
 			Optional(),
 		field.Time("date_authenticated").
 			Nillable().
 			Immutable().
 			Optional(),
+		field.String("scope").
+			Immutable().
+			Optional().
+			Default(""),
 		field.Time("date_updated"),
 		field.Time("date_erased").
 			Nillable().
@@ -44,6 +48,9 @@ func (ApiKey) Fields() []ent.Field {
 			Immutable().
 			Optional(),
 		field.Uuid("holder_id").
+			Immutable(),
+		field.Uuid("app_id").
+			Optional().
 			Immutable(),
 	}
 }
@@ -55,6 +62,11 @@ func (ApiKey) Edges() []ent.Edge {
 			Field("holder_id").
 			Required().
 			Immutable(),
+		edge.To("app", Holder.Type).
+			Unique().
+			Field("app_id").
+			Immutable().
+			Annotations(entsql.OnDelete(entsql.Restrict)),
 	}
 }
 
@@ -66,6 +78,8 @@ func (ApiKey) Indexes() []ent.Index {
 			StorageKey("apikey_slug").
 			Unique().
 			Annotations(entsql.IndexWhere("date_erased IS NULL")),
+		index.Fields("app_id").
+			StorageKey("apikey_by_app"),
 		index.Fields("secret").
 			Unique().
 			Annotations(entsql.IndexWhere("date_erased IS NULL")),

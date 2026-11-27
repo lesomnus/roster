@@ -34,8 +34,9 @@ import (
 
 // app is the alias of the holder the app acts as in its tenant, and its
 // methods are what `docs/apps.md` says to install it with for this package:
-// [reach.Methods], and the app's own package, which the tenant's
-// administrators are given to hand on (`--administer`).
+// [reach.Methods] at roster, and the app's own package in a role of the app's
+// (`Role.app`, `--serves`) its tenant's administrator holds, to hand on there
+// (`--administer`).
 const app = "relying"
 
 const (
@@ -60,6 +61,10 @@ type external struct {
 	key, admin string
 	acme, beta pdid.Id
 	kim        pdid.Id
+
+	// app is the holder acme answers the app as, whose methods the roles of
+	// the app's name (`Role.app`).
+	app pdid.Id
 
 	// streams says when a stream on a connection [external.dial] made
 	// listens.
@@ -94,14 +99,20 @@ func newExternal(t *testing.T) *external {
 	e.kim = addPerson(t, s, e.acme, "kim")
 	x.NoError(s.Close())
 
-	e.key = stdoutOf(t, cli.NewCmdControl(&c), "key", "add", "--narrowed", app)
-	x.NoError(cli.NewCmdApp(&c).Run(ctx, []string{"install", "--tenant", "acme",
-		"--role", strings.Join(reach.Methods, ","), "--administer", ownMethods, app}))
-	e.admin = stdoutOf(t, cli.NewCmdKey(&c), "add", "--tenant", "acme", "--holder", "admin", "--name", "admin", "--allow", "/roster.*/*")
+	// At the box, as the operator `init` made: a command that writes a way in
+	// names who runs it (#284).
+	box := c
+	box.Client.As = "admin"
+
+	e.key = stdoutOf(t, cli.NewCmdControl(&box), "key", "add", "--narrowed", app)
+	x.NoError(cli.NewCmdApp(&box).Run(ctx, []string{"install", "--tenant", "acme",
+		"--allow", strings.Join(reach.Methods, ","), "--serves", ownMethods, "--administer", "admin", app}))
+	e.admin = stdoutOf(t, cli.NewCmdKey(&box), "add", "--tenant", "acme", "--holder", "admin", "--name", "admin", "--allow", "/roster.*/*")
 
 	e.s, err = cmd.Build(ctx, c)
 	x.NoError(err)
 	t.Cleanup(func() { e.s.Close() })
+	e.app = holderOf(t, e.s, e.acme, app)
 	g, err := e.s.Grpc(ctx, cmd.Config{})
 	x.NoError(err)
 	l, err := net.Listen("tcp", "127.0.0.1:0")
@@ -190,6 +201,7 @@ func (e *external) door(t *testing.T) door {
 	return door{
 		ctx:          auth.BearerProvider(e.admin).Provide(t.Context()),
 		tenant:       e.acme,
+		app:          e.app,
 		addRole:      wire(roles.Add),
 		widen:        wire(roles.Widen),
 		narrow:       wire(roles.Narrow),
@@ -215,6 +227,7 @@ type embedded struct {
 	lis *bufconn.Listener
 	dir pdid.Id
 	kim pdid.Id
+	app pdid.Id
 }
 
 const directory = "home"
@@ -254,6 +267,8 @@ func newEmbedded(t *testing.T) *embedded {
 		Holder: rstr.HolderRef_builder{Id: h.GetId()}.Build(),
 	}.Build())
 	x.NoError(err)
+	e.app, err = pdid.From(h.GetId())
+	x.NoError(err)
 
 	return e
 }
@@ -284,7 +299,7 @@ func (e *embedded) door(t *testing.T) door {
 	u := e.s.Ungated
 
 	return door{
-		ctx: t.Context(), tenant: e.dir,
+		ctx: t.Context(), tenant: e.dir, app: e.app,
 		addRole:      u.Role().Add,
 		widen:        u.Role().Widen,
 		narrow:       u.Role().Narrow,
@@ -301,6 +316,10 @@ type door struct {
 	ctx    context.Context
 	tenant pdid.Id
 
+	// app is the holder the app is answered as there, whose roles [door.role]
+	// writes.
+	app pdid.Id
+
 	addRole      func(context.Context, *rstr.RoleAddRequest) (*rstr.Role, error)
 	widen        func(context.Context, *rstr.RoleWidenRequest) (*rstr.Role, error)
 	narrow       func(context.Context, *rstr.RoleNarrowRequest) (*rstr.Role, error)
@@ -311,11 +330,13 @@ type door struct {
 	disable      func(context.Context, *rstr.HolderDisableRequest) (*rstr.Holder, error)
 }
 
-// role is a role of the tenant's holding `methods`.
+// role is a role of the app's holding `methods`: an app's methods are named
+// in a role of that app (`Role.app`).
 func (d door) role(t *testing.T, alias string, methods ...string) *rstr.RoleRef {
 	t.Helper()
 	v, err := d.addRole(d.ctx, rstr.RoleAddRequest_builder{
 		Tenant: rstr.TenantRef_builder{Id: d.tenant.Bytes()}.Build(), Alias: alias, Methods: methods,
+		App: rstr.HolderRef_builder{Id: d.app.Bytes()}.Build(),
 	}.Build())
 	require.NoError(t, err)
 
@@ -362,6 +383,22 @@ func addPerson(t *testing.T, s *cmd.Server, tenant pdid.Id, alias string) pdid.I
 	t.Helper()
 	v, err := s.Ungated.Holder().Add(t.Context(), rstr.HolderAddRequest_builder{
 		Tenant: rstr.TenantRef_builder{Id: tenant.Bytes()}.Build(), Alias: alias, Name: strings.ToUpper(alias[:1]) + alias[1:],
+	}.Build())
+	require.NoError(t, err)
+	id, err := pdid.From(v.GetId())
+	require.NoError(t, err)
+
+	return id
+}
+
+// holderOf is somebody of a tenant, by alias, read at the box.
+func holderOf(t *testing.T, s *cmd.Server, tenant pdid.Id, alias string) pdid.Id {
+	t.Helper()
+	v, err := s.Ungated.Holder().Get(t.Context(), rstr.HolderGetRequest_builder{
+		Ref: rstr.HolderRef_builder{Slug: rstr.HolderRefBySlug_builder{
+			Alias: &alias, Tenant: rstr.TenantRef_builder{Id: tenant.Bytes()}.Build(),
+		}.Build()}.Build(),
+		Select: rstr.HolderSelect_builder{}.Build(),
 	}.Build())
 	require.NoError(t, err)
 	id, err := pdid.From(v.GetId())

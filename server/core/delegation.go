@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"crypto/subtle"
+	"time"
 
 	"github.com/lesomnus/payday/pdid"
 
@@ -17,6 +18,7 @@ import (
 
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/keys"
+	"github.com/lesomnus/roster/server/quote"
 )
 
 // coreDelegation is the layer over the generated `DelegationService`.
@@ -24,8 +26,8 @@ import (
 // The service is served: `Revoke`, the delete a sign-out makes with a token in
 // hand, and `Get`, `List` and `Erase` beside it, so a person
 // sees where they are signed in and ends one by reference. The token in
-// `secret` never travels: the sink strips it on the way out like every other
-// secret, and this layer holds the rows to `mayReach`. `Add` stays closed,
+// `secret` never travels: the Secret layer (`pd.Secret`) clears it on the way
+// out like every other secret, and this layer holds the rows to `mayReach`. `Add` stays closed,
 // because it would take a verifier the caller chose. See
 // `delegation_svc.ext.proto`.
 type coreDelegation struct {
@@ -64,8 +66,9 @@ func (s coreDelegation) Revoke(ctx context.Context, req *app.DelegationRevokeReq
 
 // Get, List and Erase are served now, which the file comment above said they
 // were not: what closed them was the token in the `secret` column, and the
-// answer to that is the layer roster already has for every secret -- the sink
-// strips `(payday.field).secret` on the way out -- rather than a verb of
+// answer to that is the layer roster already has for every secret -- the
+// Secret layer (`pd.Secret`) clears `(payday.field).secret` on the way out --
+// rather than a verb of
 // `MeService`'s that curates the same rows. So a person lists their own
 // delegations to see where they are signed in, and erases one to end it; an
 // operator does the same for somebody they reach. `Revoke` stays for the caller
@@ -79,14 +82,14 @@ func (s coreDelegation) Get(ctx context.Context, req *app.DelegationGetRequest) 
 	v, err := s.DelegationServiceServer.Get(ctx, app.DelegationGetRequest_builder{
 		Ref: req.GetRef(),
 		Select: app.DelegationSelect_builder{
-			Issuer: z.Ptr(true),
-			Holder: app.HolderSelect_builder{}.Build(),
+			IssuedTo: z.Ptr(true),
+			Holder:   app.HolderSelect_builder{}.Build(),
 		}.Build(),
 	}.Build())
 	if err != nil {
 		return nil, err
 	}
-	if f, ok := frame.From(ctx); !ok || f.Actor.IsZero() || subtle.ConstantTimeCompare(v.GetIssuer(), f.Actor.Bytes()) != 1 {
+	if f, ok := frame.From(ctx); !ok || f.Actor.IsZero() || subtle.ConstantTimeCompare(v.GetIssuedTo(), f.Actor.Bytes()) != 1 {
 		holder, err := pdid.From(v.GetHolder().GetId())
 		if err != nil {
 			return nil, err
@@ -161,12 +164,12 @@ func (s coreDelegation) reachesOrWasIssued(ctx context.Context, ref *app.Delegat
 	if f, ok := frame.From(ctx); ok && !f.Actor.IsZero() {
 		v, err := s.DelegationServiceServer.Get(ctx, app.DelegationGetRequest_builder{
 			Ref:    ref,
-			Select: app.DelegationSelect_builder{Issuer: z.Ptr(true)}.Build(),
+			Select: app.DelegationSelect_builder{IssuedTo: z.Ptr(true)}.Build(),
 		}.Build())
 		if err != nil {
 			return err
 		}
-		if subtle.ConstantTimeCompare(v.GetIssuer(), f.Actor.Bytes()) == 1 {
+		if subtle.ConstantTimeCompare(v.GetIssuedTo(), f.Actor.Bytes()) == 1 {
 			return nil
 		}
 	}
@@ -191,7 +194,7 @@ func (s coreDelegation) reaches(ctx context.Context, ref *app.DelegationRef) err
 	return s.mayReach(ctx, "ref", holder)
 }
 
-// Exchange mints a delegation about the caller, issued to the audience: a token
+// Exchange mints a delegation about the caller, issued to the app it names: a token
 // one app hands another so the second can ask roster who the first is.
 // `delegation_svc.ext.proto` has the argument.
 //
@@ -207,7 +210,7 @@ func (s coreDelegation) reaches(ctx context.Context, ref *app.DelegationRef) err
 // # The rules
 //
 // The caller is a holder, because the token names a holder: a deployment key as
-// itself is no one in any tenant. The audience is the caller's tenant's own,
+// itself is no one in any tenant. The app is the caller's tenant's own,
 // the agreement every row naming two holders is held to (`agree.go`), and
 // somebody **else**.
 //
@@ -227,7 +230,7 @@ func (s coreDelegation) reaches(ctx context.Context, ref *app.DelegationRef) err
 //   - `methods` are held to what the caller's own credential allows, the rule
 //     `Vouch.Delegate` holds its tokens to (`server/vouch`, `mayDelegate`):
 //     nobody hands on what they may not call.
-//   - The audience is not the caller. A token for yourself proves nothing to
+//   - The app is not the caller. A token for yourself proves nothing to
 //     anybody, and it was the whole of the trick above.
 //   - A caller acting through a delegation (`roster-as`) is refused. They are
 //     the person it names only within what that person handed over, and a
@@ -243,29 +246,29 @@ func (s coreDelegation) Exchange(ctx context.Context, req *app.DelegationExchang
 		return nil, status.Error(codes.PermissionDenied,
 			"a token naming the caller is the caller's own; one acting through a delegation may not mint another from it")
 	}
-	if req.GetAudience() == nil {
-		return nil, status.Error(codes.InvalidArgument, "audience: which app in this tenant the token is for")
+	if req.GetApp() == nil {
+		return nil, status.Error(codes.InvalidArgument, "app: which app in this tenant the token is for")
 	}
 
-	to, err := s.holderOf(ctx, req.GetAudience())
+	to, err := s.holderOf(ctx, req.GetApp())
 	if err != nil {
 		return nil, err
 	}
 	if to == f.Actor {
-		return nil, pderr.Invalidf("audience", "a token for yourself proves who you are to nobody; name the app it is for")
+		return nil, pderr.Invalidf("app", "a token for yourself proves who you are to nobody; name the app it is for")
 	}
 	whose, err := s.tenantOfHolder(ctx, app.HolderRef_builder{Id: to.Bytes()}.Build())
 	if err != nil {
 		return nil, err
 	}
-	if err := tenantsAgree("audience", whose, f.Tenant); err != nil {
+	if err := tenantsAgree("app", whose, f.Tenant); err != nil {
 		return nil, err
 	}
 
 	for _, m := range req.GetMethods() {
 		if !f.Grant.Allows(m) {
 			return nil, status.Errorf(codes.PermissionDenied,
-				"methods: you may not call %s, so you may not hand it on", m)
+				"methods: you may not call %s, so you may not hand it on", quote.Sent(m))
 		}
 	}
 
@@ -289,6 +292,167 @@ func (s coreDelegation) Exchange(ctx context.Context, req *app.DelegationExchang
 
 	return app.DelegationExchangeResponse_builder{
 		Token:       token,
-		DateExpires: v.GetDateExpires(),
+		DateExpired: v.GetDateExpired(),
 	}.Build(), nil
+}
+
+// Issue is somebody handing an app a delegation of their own, answered once:
+// the app presents its own key and this beside it in `roster-as`, and is
+// answered as the person within `methods` (`delegation_svc.ext.proto`).
+//
+// # The rules, each where a rule of its kind already is
+//
+//   - **Whose** is the rule every write of a way in meets
+//     ([Core.mayWriteAWayIn]): a delegation is a way into the account it is
+//     of, as a key is. One's own passes it; the person is read through the
+//     wall, so somebody who cannot see them cannot name them.
+//   - **The app** is read past the wall, of the person's tenant and of no
+//     other ([Rules.Resident]), as a key's app is: a person reads no holder
+//     but themselves, and the app is somebody of their tenant all the same.
+//     One of another tenant, erased, or nobody is `NotFound`, told apart by
+//     nothing. The person themselves is refused: a delegation issued to whom
+//     it is of is a credential for nobody else, and the trail would name one
+//     party twice.
+//   - **The methods** are asked of the gate, as if the person were calling
+//     each ([Rules.Calls]): what a call through it is answered with is them,
+//     so it narrows what they may call and adds nothing. A method they may
+//     call nowhere is refused, naming it -- an app's among them, which is
+//     nothing roster serves.
+//   - **How long** is `delegation.life` from now at most, a day unless the
+//     deployment says; none is that bound, and later is refused saying it,
+//     rather than shortened without a word.
+//
+// It is not held to the frame's grant, which `Exchange` is: the token is
+// issued to an app and not to the caller's own credential, and what it
+// carries is the person's, as a key `ApiKey.Issue` mints for somebody is
+// held to what they hold and not to the key that asked. So the account app,
+// acting through the delegation a person signed in with, mints one for them.
+func (s coreDelegation) Issue(ctx context.Context, req *app.DelegationIssueRequest) (*app.DelegationIssueResponse, error) {
+	if req.GetHolder() == nil {
+		return nil, status.Error(codes.InvalidArgument, "holder: whose delegation this is")
+	}
+	if req.GetApp() == nil {
+		return nil, status.Error(codes.InvalidArgument, "app: which app in this tenant the delegation is issued to")
+	}
+	if len(req.GetMethods()) == 0 {
+		return nil, status.Error(codes.InvalidArgument, "methods: a delegation that allows nothing opens no door")
+	}
+	if err := keys.Listed("methods", req.GetMethods()); err != nil {
+		return nil, err
+	}
+
+	life := s.delegationLife
+	if life <= 0 {
+		life = DelegationLife
+	}
+	now := time.Now()
+	until := now.Add(life)
+	if v := req.GetDateExpired(); v != nil {
+		switch at := v.AsTime(); {
+		case !at.After(now):
+			return nil, status.Error(codes.InvalidArgument, "date_expired: a delegation cannot have already expired")
+		case at.After(until):
+			return nil, status.Errorf(codes.InvalidArgument,
+				"date_expired: a delegation handed to an app lives at most %s here (delegation.life), so it ends by %s at the latest; ask for that, or leave date_expired out",
+				life, until.UTC().Format(time.RFC3339))
+		default:
+			until = at
+		}
+	}
+
+	who, err := s.holderOf(ctx, req.GetHolder())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.mayWriteAWayIn(ctx, "holder", app.HolderRef_builder{Id: who.Bytes()}.Build()); err != nil {
+		return nil, err
+	}
+	tenant, err := s.tenantOfHolder(ctx, app.HolderRef_builder{Id: who.Bytes()}.Build())
+	if err != nil {
+		return nil, err
+	}
+
+	to, err := s.issuedTo(ctx, tenant, req.GetApp())
+	if err != nil {
+		return nil, err
+	}
+	if to == who {
+		return nil, pderr.Invalidf("app",
+			"the app is the person the delegation is of; name the app that is to act for them")
+	}
+
+	// A call made through a delegation is a front door acting for the person
+	// (`cmd.Resolver` puts the delegation on the frame), and what it may hand
+	// on is a delegation for another app: one for itself would be its own
+	// delegation renewed for a day, out of reach of what ends the first.
+	if f, ok := frame.From(ctx); ok {
+		if d, ok := f.Row.(*app.Delegation); ok && len(d.GetIssuedTo()) > 0 && subtle.ConstantTimeCompare(d.GetIssuedTo(), to.Bytes()) == 1 {
+			return nil, pderr.Invalidf("app", "the app this call came through is not handed a delegation by it")
+		}
+	}
+
+	if s.rules.Calls == nil {
+		return nil, status.Error(codes.PermissionDenied,
+			"methods: this server cannot say what anybody may call, so it will not hand an app a delegation")
+	}
+	for _, m := range req.GetMethods() {
+		err := s.rules.Calls(ctx, who, tenant, m)
+		if status.Code(err) == codes.PermissionDenied {
+			// In this rule's words and not the gate's, which are about a call
+			// that was made: nothing here was called.
+			return nil, status.Errorf(codes.PermissionDenied,
+				"methods: whoever this delegation is of may not call %s at roster, so it may not carry it", quote.Sent(m))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	// One somebody hands an app of their own carries the sign-in they handed
+	// it over with, as a key they mint does; one minted for somebody else
+	// carries none, because that person proved nothing
+	// (`Delegation.date_authenticated`).
+	var at time.Time
+	if f, ok := frame.From(ctx); ok && f.Actor == who {
+		if at, err = keys.Authenticated(ctx, s.Next(), who); err != nil {
+			return nil, err
+		}
+	}
+
+	token, v, err := keys.Delegate(ctx, s.Next(), keys.Delegated{
+		Holder:        who,
+		Issuer:        to.Bytes(),
+		Methods:       req.GetMethods(),
+		Expires:       until,
+		Authenticated: at,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	// The hash never leaves, even here, for `ApiKey.Issue`'s reason: the
+	// layer that clears `secret` clears this response too, but this handler
+	// answers whoever calls it beneath the layer as well.
+	v.SetSecret(nil)
+
+	return app.DelegationIssueResponse_builder{Token: token, Delegation: v}.Build(), nil
+}
+
+// issuedTo is the app a delegation is issued to: a live holder of `tenant`,
+// read past the wall where the stack can ([Rules.Resident]), and as the
+// caller reads one where it cannot.
+func (s coreDelegation) issuedTo(ctx context.Context, tenant pdid.Id, ref *app.HolderRef) (pdid.Id, error) {
+	if _, framed := frame.From(ctx); framed && s.rules.Resident != nil {
+		return s.rules.Resident(ctx, tenant, ref)
+	}
+
+	whose, err := s.tenantOfHolder(ctx, ref)
+	if err != nil {
+		return pdid.Nil, err
+	}
+	if err := tenantsAgree("app", tenant, whose); err != nil {
+		return pdid.Nil, err
+	}
+
+	return s.holderOf(ctx, ref)
 }

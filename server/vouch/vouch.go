@@ -26,7 +26,7 @@
 // The person signing in has no credential -- that is what they are asking for
 // -- but they are not who is **calling**. The caller is a product app, or a
 // Login App, or an admin console, and roster is reached by nothing else. Both
-// Rpcs therefore need the caller's certificate, like everything else here. See
+// RPCs therefore need the caller's certificate, like everything else here. See
 // `cmd.public`, which says what it cost to get this wrong for an afternoon.
 //
 // The line runs between somebody **proving themselves** and somebody **being
@@ -143,7 +143,7 @@ func WithGate(v gate.Policy) Option { return func(s *Server) { s.gate = v } }
 //
 // `open` is the one the wall was never installed on and `walled` is the one it
 // was; they are separate arguments rather than one server plus a flag, because
-// which of them an RPC uses is the whole of what distinguishes these two Rpcs
+// which of them an RPC uses is the whole of what distinguishes these two RPCs
 // and it should not be possible to get it wrong by passing a boolean.
 func New(open, walled app.Server, opts ...Option) *Server {
 	s := &Server{open: open, walled: walled}
@@ -372,7 +372,7 @@ func (s *Server) verify(ctx context.Context, who *app.VouchWho, kind, name strin
 		return no(), nil, nil
 	}
 
-	if until := v.GetDateLocked(); until != nil && until.AsTime().After(time.Now()) {
+	if until := v.GetDateUnlocked(); until != nil && until.AsTime().After(time.Now()) {
 		// Not compared, and nothing written. An attempt that was never going to
 		// be answered must not move the expiry, or one continuous stream of
 		// guesses keeps the account closed for as long as it lasts.
@@ -390,7 +390,7 @@ func (s *Server) verify(ctx context.Context, who *app.VouchWho, kind, name strin
 		// eleventh wrong password knew the name was somebody's (#275).
 		by.Burn(secret)
 
-		return app.VouchVerifyResponse_builder{DateLocked: until}.Build(), nil, nil
+		return app.VouchVerifyResponse_builder{DateUnlocked: until}.Build(), nil, nil
 	}
 
 	ok, step, err := by.Compare(v.GetSecret(), secret, v.GetLastStep())
@@ -497,9 +497,9 @@ func (s *Server) failed(ctx context.Context, v *app.Credential) (*app.VouchVerif
 		v, err = s.open.Credential().Get(ctx, app.CredentialGetRequest_builder{
 			Ref: app.CredentialRef_builder{Id: v.GetId()}.Build(),
 			Select: app.CredentialSelect_builder{
-				Failures:    z.Ptr(true),
-				DateLocked:  z.Ptr(true),
-				DateUpdated: z.Ptr(true),
+				Failures:     z.Ptr(true),
+				DateUnlocked: z.Ptr(true),
+				DateUpdated:  z.Ptr(true),
 			}.Build(),
 		}.Build())
 		if err != nil {
@@ -509,10 +509,10 @@ func (s *Server) failed(ctx context.Context, v *app.Credential) (*app.VouchVerif
 
 			return nil, err
 		}
-		if until := v.GetDateLocked(); until != nil && until.AsTime().After(time.Now()) {
+		if until := v.GetDateUnlocked(); until != nil && until.AsTime().After(time.Now()) {
 			// Closed by the ones ahead of this. Said, as the answer that
 			// closed it was.
-			return app.VouchVerifyResponse_builder{DateLocked: until}.Build(), nil
+			return app.VouchVerifyResponse_builder{DateUnlocked: until}.Build(), nil
 		}
 	}
 
@@ -536,14 +536,14 @@ func (s *Server) count(ctx context.Context, v *app.Credential) (*app.VouchVerify
 	res := no()
 	if n >= s.lockout.Failures {
 		until := timestamppb.New(time.Now().Add(s.lockout.For))
-		patch.DateLocked = until
+		patch.DateUnlocked = until
 
 		// The count starts again, so that the lock expiring gives a full set of
 		// attempts rather than one -- otherwise every later mistake re-locks
 		// immediately and the account is effectively gone.
 		patch.Failures = z.Ptr(int32(0))
 
-		res = app.VouchVerifyResponse_builder{DateLocked: until}.Build()
+		res = app.VouchVerifyResponse_builder{DateUnlocked: until}.Build()
 	}
 
 	if _, err := s.open.Credential().Patch(ctx, patch.Build()); err != nil {
@@ -588,7 +588,7 @@ func raced(err error) bool {
 // was protecting against, and somebody who has proved one of two things has not
 // proved that yet.
 func (s *Server) passed(ctx context.Context, v *app.Credential, step int64, done bool) error {
-	clears := done && (v.GetFailures() != 0 || v.GetDateLocked() != nil)
+	clears := done && (v.GetFailures() != 0 || v.GetDateUnlocked() != nil)
 	moves := step > v.GetLastStep()
 
 	// A step that has to be spent is a write whatever else is true, and it is
@@ -605,7 +605,7 @@ func (s *Server) passed(ctx context.Context, v *app.Credential, step int64, done
 	}
 	if clears {
 		patch.Failures = z.Ptr(int32(0))
-		patch.DateLockedNull = z.Ptr(true)
+		patch.DateUnlockedNull = z.Ptr(true)
 	}
 	if moves {
 		patch.LastStep = z.Ptr(step)
@@ -677,10 +677,10 @@ func (s *Server) claim(ctx context.Context, v *app.Credential, step int64) (*app
 		at, err := s.open.Credential().Get(ctx, app.CredentialGetRequest_builder{
 			Ref: app.CredentialRef_builder{Id: v.GetId()}.Build(),
 			Select: app.CredentialSelect_builder{
-				LastStep:    z.Ptr(true),
-				Failures:    z.Ptr(true),
-				DateLocked:  z.Ptr(true),
-				DateUpdated: z.Ptr(true),
+				LastStep:     z.Ptr(true),
+				Failures:     z.Ptr(true),
+				DateUnlocked: z.Ptr(true),
+				DateUpdated:  z.Ptr(true),
 			}.Build(),
 		}.Build())
 		if err != nil {
@@ -699,10 +699,10 @@ func (s *Server) claim(ctx context.Context, v *app.Credential, step int64) (*app
 		next.SetLastStep(at.GetLastStep())
 		next.SetFailures(at.GetFailures())
 		next.SetDateUpdated(at.GetDateUpdated())
-		if u := at.GetDateLocked(); u != nil {
-			next.SetDateLocked(u)
+		if u := at.GetDateUnlocked(); u != nil {
+			next.SetDateUnlocked(u)
 		} else {
-			next.ClearDateLocked()
+			next.ClearDateUnlocked()
 		}
 		v = next
 	}
@@ -746,16 +746,19 @@ func kindOf(v string) string {
 //
 // # What somebody typed is folded
 //
-// The tenant here and the alias in [refOf] are what a person typed into a
-// form, as an address is, and an address has always been folded before it is
-// looked for ([Server.byAddress]). These two were looked for as typed: a
+// The tenant's alias here and the alias in [refOf] are what a person typed
+// into a form, as an address is, and an address has always been folded before
+// it is looked for ([Server.byAddress]). These two were looked for as typed: a
 // password that was right was refused for `Alice` and for `Contoso`, and
 // accepted for `Alice@Contoso.Example`. A row's alias is in small letters or
 // it was not written (`server/core`, `spelled`), so there is one row a typed
 // name can mean, and it is found. Here and not in a reference anywhere else:
 // what a program names, it names exactly.
 func tenantOf(w *app.VouchWho, ctx context.Context) *app.TenantRef {
-	if v := front.Alias(w.GetTenant()); v != "" {
+	if v := w.GetTenant().GetId(); len(v) > 0 {
+		return app.TenantRef_builder{Id: v}.Build()
+	}
+	if v := front.Alias(w.GetTenant().GetAlias()); v != "" {
 		return app.TenantRef_builder{Alias: z.Ptr(v)}.Build()
 	}
 
@@ -779,14 +782,15 @@ func refOf(w *app.VouchWho, in *app.TenantRef) (*app.HolderRef, error) {
 	id := w.GetId()
 
 	// Folded, as [tenantOf] folds the tenant and for its reason.
-	tenant, alias, address := front.Alias(w.GetTenant()), front.Alias(w.GetAlias()), w.GetAddress()
+	alias, address := front.Alias(w.GetAlias()), w.GetAddress()
+	named := len(w.GetTenant().GetId()) > 0 || front.Alias(w.GetTenant().GetAlias()) != ""
 
 	byId := len(id) > 0
 	bySlug := alias != ""
 	byAddress := address != ""
 
 	switch {
-	case byId && (bySlug || byAddress || tenant != ""),
+	case byId && (bySlug || byAddress || named),
 		bySlug && byAddress:
 		// Against what the request **named**, not against `in`: a caller whose
 		// own tenant was filled in for it has not named two ways of finding
@@ -815,7 +819,7 @@ func refOf(w *app.VouchWho, in *app.TenantRef) (*app.HolderRef, error) {
 
 		return app.HolderRef_builder{Id: k.Bytes()}.Build(), nil
 
-	case bySlug || tenant != "":
+	case bySlug || named:
 		if in == nil || alias == "" {
 			return nil, status.Error(codes.InvalidArgument,
 				"who: a name is a tenant and an alias; the alias is always the request's, and the tenant is the caller's own unless it is in none")
@@ -902,7 +906,7 @@ func (s *Server) byAddress(ctx context.Context, tenant *app.TenantRef, address s
 	//
 	// So the rule is the one #42 settled, said about an address: a name that
 	// resolves somebody may only be taken by proof. An unproved row now resolves
-	// nobody, and `Email.Verify`'s claim shape is what stops it blocking anybody
+	// nobody, and `Email.Claim`'s claim shape is what stops it blocking anybody
 	// either.
 	//
 	// **What it costs**, and it is real: somebody whose only address came from a

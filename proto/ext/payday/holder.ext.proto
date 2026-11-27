@@ -112,8 +112,8 @@ message Holder {
 
   // Whose suspension `date_disabled` is, when it is the **directory's**: the
   // directory provisioning this person (SCIM, `docs/scim.md`) said they are
-  // `inactive`, or `deleted` them. Empty when nobody suspended them, or an
-  // operator did.
+  // inactive, or deleted them ([DirectoryStanding]). Unspecified when nobody
+  // suspended them, or an operator did.
   //
   // # Why it is not a second `date_disabled`
   //
@@ -132,10 +132,14 @@ message Holder {
   // the suspension theirs.
   //
   // Written by those verbs and nothing else: a request's `Add` is refused it
-  // -- `stamped`, so the generated gate says so (payday#29) -- and `Patch` is
-  // closed at the transport. Not personal: it names a directory, not a
-  // person, and which one suspended somebody is the record.
-  string directory = 8 [(payday.field) = {stamped: true, personal: false}];
+  // -- `stamped`, so the generated gate says so (payday#29) -- and no port
+  // serves `Patch`. Not personal: it holds which of two things the directory
+  // said of this person, or that it said nothing, and that a directory
+  // suspended somebody is the record.
+  DirectoryStanding directory_standing = 20 [(payday.field) = {stamped: true, personal: false}];
+
+  // A `string` once, at 8; a number does not change its type.
+  reserved 8;
 
   // A picture of this person, kept here: one square image at the sizes a
   // screen draws one, inline.
@@ -244,10 +248,11 @@ message Holder {
     }
   ];
 
-  // An overlay may add an index and nothing else of `(orm.message)`. These
-  // are what make "the person their directory calls this" one read: unique
-  // within a tenant, as a `userName` is unique at a SCIM endpoint and a
-  // subject at a connection.
+  // An overlay may add an index, and switch a verb payday's own code does not
+  // call. These are what make "the person their directory calls this" one
+  // read: unique within a tenant, as a `userName` is unique at a SCIM endpoint
+  // and a subject at a connection. No `Apply`, which payday's Holder declares
+  // none of and nothing here calls.
   option (orm.message) = {
     indexes: [
       {
@@ -305,8 +310,25 @@ message Holder {
 //
 // Stored as the canonical protobuf JSON, so these **names** are the storage.
 // Renaming one does not break the build and does not break the wire; it stops
-// finding the old value. From the first app's launch on, renaming a field here
-// is a migration; until then it moves the compatibility epoch (CLAUDE.md).
+// finding the old value. So renaming a field here is a migration, which maps
+// the values already stored to the new name (CLAUDE.md).
+// DirectoryStanding is what the directory that provisions somebody said of
+// their standing, which `Holder.directory_standing` keeps: a closed set roster
+// writes itself, from what `HolderService.Deactivate` and `Activate` are told.
+enum DirectoryStanding {
+  // The directory has said nothing of them, or took back what it said: they
+  // are active as far as it is concerned, and any suspension is an operator's.
+  DIRECTORY_STANDING_UNSPECIFIED = 0;
+
+  // The directory said they are inactive, and the suspension is its own: it
+  // lifts it when it says they are active again.
+  DIRECTORY_STANDING_INACTIVE = 1;
+
+  // The directory deleted them: suspended, not erased, and nobody it speaks
+  // of any more.
+  DIRECTORY_STANDING_DELETED = 2;
+}
+
 message Profile {
   string display_name = 1;
   string picture = 2;
@@ -316,6 +338,13 @@ message Profile {
   string department = 3;
   string employee_no = 4;
   string locale = 5;
+
+  // Their job title, as the company writes it: free text, beside
+  // `department`, and bounded as it is. An app that keeps who approved
+  // something, and in what capacity, takes it from here with the department
+  // (#415). A directory provisioning them fills it from the core User's
+  // `title` (`docs/scim.md`), and the LDAP directory publishes it as `title`.
+  string title = 6;
 }
 
 // Portrait is one picture of somebody, at the sizes roster keeps it.

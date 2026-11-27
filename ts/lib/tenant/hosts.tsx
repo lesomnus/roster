@@ -304,7 +304,7 @@ function Claims(props: { tenant: Uint8Array; may: (m: string) => boolean }): Rea
 							</TableRow>
 							<TableRow>
 								<TableCell>good until</TableCell>
-								<TableCell>{when(v.dateExpires)}</TableCell>
+								<TableCell>{when(v.dateExpired)}</TableCell>
 							</TableRow>
 						</TableBody>
 					</NoxTable>

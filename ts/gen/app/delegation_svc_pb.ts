@@ -8,8 +8,7 @@ import type { Delegation, DelegationSchema } from "./delegation_pb.js";
 import { file_app_delegation } from "./delegation_pb.js";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import type { Patch } from "../patch/patch_pb.js";
-import { file_patch_patch } from "../patch/patch_pb.js";
+import { file_orm } from "../orm_pb.js";
 import type { HolderRef, HolderSelect } from "../roster/payday/holder_svc_pb.js";
 import { file_roster_payday_holder_svc_g } from "../roster/payday/holder_svc_pb.js";
 import type { Message } from "@bufbuild/protobuf";
@@ -18,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/delegation_svc.g.proto.
  */
 export const file_app_delegation_svc_g: GenFile = /*@__PURE__*/
-  fileDesc("ChphcHAvZGVsZWdhdGlvbl9zdmMuZy5wcm90bxIGcm9zdGVyIqACChREZWxlZ2F0aW9uQWRkUmVxdWVzdBIKCgJpZBgBIAEoDBIhCgZob2xkZXIYAiABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEg8KB21ldGhvZHMYCCADKAkSFQoGc2VjcmV0GAkgASgMQgWqAQIIAhIVCgZpc3N1ZXIYCiABKAxCBaoBAggCEjAKDGRhdGVfZXhwaXJlcxgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNgoSZGF0ZV9hdXRoZW50aWNhdGVkGAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wImQKFERlbGVnYXRpb25HZXRSZXF1ZXN0EiIKA3JlZhgBIAEoCzIVLnJvc3Rlci5EZWxlZ2F0aW9uUmVmEigKBnNlbGVjdBgCIAEoCzIYLnJvc3Rlci5EZWxlZ2F0aW9uU2VsZWN0IjYKDURlbGVnYXRpb25SZWYSDAoCaWQYASABKAxIABIQCgZzZWNyZXQYCSABKAxIAEIFCgNrZXki6QEKEERlbGVnYXRpb25TZWxlY3QSCwoDYWxsGAEgASgIEiQKBmhvbGRlchgCIAEoCzIULnJvc3Rlci5Ib2xkZXJTZWxlY3QSDwoHbWV0aG9kcxgIIAEoCBIOCgZzZWNyZXQYCSABKAgSDgoGaXNzdWVyGAogASgIEhQKDGRhdGVfZXhwaXJlcxgLIAEoCBIaChJkYXRlX2F1dGhlbnRpY2F0ZWQYDCABKAgSFAoMZGF0ZV91cGRhdGVkGA0gASgIEhMKC2RhdGVfZXJhc2VkGA4gASgIEhQKDGRhdGVfY3JlYXRlZBgPIAEoCCKKAQoWRGVsZWdhdGlvblBhdGNoUmVxdWVzdBIiCgNyZWYYASABKAsyFS5yb3N0ZXIuRGVsZWdhdGlvblJlZhIwCgxkYXRlX3VwZGF0ZWQYGiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmRhdGVfdXBkYXRlZF9mb3JjZRgbIAEoCCJZChZEZWxlZ2F0aW9uQXBwbHlSZXF1ZXN0EiIKA3JlZhgBIAEoCzIVLnJvc3Rlci5EZWxlZ2F0aW9uUmVmEhsKBXBhdGNoGAIgASgLMgwucGF0Y2guUGF0Y2giKQoXRGVsZWdhdGlvbkVyYXNlUmVzcG9uc2USDgoGZXJhc2VkGAEgASgIIoUBChVEZWxlZ2F0aW9uTGlzdFJlcXVlc3QSKQoHZmlsdGVycxgBIAMoCzIYLnJvc3Rlci5EZWxlZ2F0aW9uRmlsdGVyEhMKBHNpemUYAiABKAVCBaoBAggCEhQKBWFmdGVyGAMgASgJQgWqAQIIAhIWCgdyZXZlcnNlGAQgASgIQgWqAQIIAiJQChZEZWxlZ2F0aW9uTGlzdFJlc3BvbnNlEiEKBWl0ZW1zGAEgAygLMhIucm9zdGVyLkRlbGVnYXRpb24SEwoEbmV4dBgCIAEoCUIFqgECCAIiWQoQRGVsZWdhdGlvbkZpbHRlchIiCgNyZWYYASABKAsyFS5yb3N0ZXIuRGVsZWdhdGlvblJlZhIhCgZob2xkZXIYAiABKAsyES5yb3N0ZXIuSG9sZGVyUmVmIi8KF0RlbGVnYXRpb25SZXZva2VSZXF1ZXN0EhQKBXRva2VuGAEgASgJQgWqAQIIAiIaChhEZWxlZ2F0aW9uUmV2b2tlUmVzcG9uc2UiUQoZRGVsZWdhdGlvbkV4Y2hhbmdlUmVxdWVzdBIjCghhdWRpZW5jZRgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSDwoHbWV0aG9kcxgCIAMoCSJkChpEZWxlZ2F0aW9uRXhjaGFuZ2VSZXNwb25zZRIUCgV0b2tlbhgBIAEoCUIFqgECCAISMAoMZGF0ZV9leHBpcmVzGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcDKnBAoRRGVsZWdhdGlvblNlcnZpY2USNwoDQWRkEhwucm9zdGVyLkRlbGVnYXRpb25BZGRSZXF1ZXN0GhIucm9zdGVyLkRlbGVnYXRpb24SNwoDR2V0Ehwucm9zdGVyLkRlbGVnYXRpb25HZXRSZXF1ZXN0GhIucm9zdGVyLkRlbGVnYXRpb24SOwoFUGF0Y2gSHi5yb3N0ZXIuRGVsZWdhdGlvblBhdGNoUmVxdWVzdBoSLnJvc3Rlci5EZWxlZ2F0aW9uEjsKBUFwcGx5Eh4ucm9zdGVyLkRlbGVnYXRpb25BcHBseVJlcXVlc3QaEi5yb3N0ZXIuRGVsZWdhdGlvbhI/CgVFcmFzZRIVLnJvc3Rlci5EZWxlZ2F0aW9uUmVmGh8ucm9zdGVyLkRlbGVnYXRpb25FcmFzZVJlc3BvbnNlEkUKBExpc3QSHS5yb3N0ZXIuRGVsZWdhdGlvbkxpc3RSZXF1ZXN0Gh4ucm9zdGVyLkRlbGVnYXRpb25MaXN0UmVzcG9uc2USSwoGUmV2b2tlEh8ucm9zdGVyLkRlbGVnYXRpb25SZXZva2VSZXF1ZXN0GiAucm9zdGVyLkRlbGVnYXRpb25SZXZva2VSZXNwb25zZRJRCghFeGNoYW5nZRIhLnJvc3Rlci5EZWxlZ2F0aW9uRXhjaGFuZ2VSZXF1ZXN0GiIucm9zdGVyLkRlbGVnYXRpb25FeGNoYW5nZVJlc3BvbnNlQiFaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHJiCGVkaXRpb25zcOgH", [file_app_delegation, file_google_protobuf_timestamp, file_patch_patch, file_roster_payday_holder_svc_g]);
+  fileDesc("ChphcHAvZGVsZWdhdGlvbl9zdmMuZy5wcm90bxIGcm9zdGVyIqsCChREZWxlZ2F0aW9uQWRkUmVxdWVzdBISCgJpZBgBIAEoDEIG6oIWAhBAEiEKBmhvbGRlchgCIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSDwoHbWV0aG9kcxgIIAMoCRIVCgZzZWNyZXQYCSABKAxCBaoBAggCEhgKCWlzc3VlZF90bxgKIAEoDEIFqgECCAISMAoMZGF0ZV9leHBpcmVkGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI2ChJkYXRlX2F1dGhlbnRpY2F0ZWQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiZAoURGVsZWdhdGlvbkdldFJlcXVlc3QSIgoDcmVmGAEgASgLMhUucm9zdGVyLkRlbGVnYXRpb25SZWYSKAoGc2VsZWN0GAIgASgLMhgucm9zdGVyLkRlbGVnYXRpb25TZWxlY3QiPgoNRGVsZWdhdGlvblJlZhIUCgJpZBgBIAEoDEIG6oIWAhBASAASEAoGc2VjcmV0GAkgASgMSABCBQoDa2V5IuwBChBEZWxlZ2F0aW9uU2VsZWN0EgsKA2FsbBgBIAEoCBIkCgZob2xkZXIYAiABKAsyFC5yb3N0ZXIuSG9sZGVyU2VsZWN0Eg8KB21ldGhvZHMYCCABKAgSDgoGc2VjcmV0GAkgASgIEhEKCWlzc3VlZF90bxgKIAEoCBIUCgxkYXRlX2V4cGlyZWQYCyABKAgSGgoSZGF0ZV9hdXRoZW50aWNhdGVkGAwgASgIEhQKDGRhdGVfdXBkYXRlZBgNIAEoCBITCgtkYXRlX2VyYXNlZBgOIAEoCBIUCgxkYXRlX2NyZWF0ZWQYDyABKAgiigEKFkRlbGVnYXRpb25QYXRjaFJlcXVlc3QSIgoDcmVmGAEgASgLMhUucm9zdGVyLkRlbGVnYXRpb25SZWYSMAoMZGF0ZV91cGRhdGVkGBogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIaChJkYXRlX3VwZGF0ZWRfZm9yY2UYGyABKAgiKQoXRGVsZWdhdGlvbkVyYXNlUmVzcG9uc2USDgoGZXJhc2VkGAEgASgIIq8BChVEZWxlZ2F0aW9uTGlzdFJlcXVlc3QSKQoHZmlsdGVycxgBIAMoCzIYLnJvc3Rlci5EZWxlZ2F0aW9uRmlsdGVyEhMKBHNpemUYAiABKAVCBaoBAggCEhQKBWFmdGVyGAMgASgJQgWqAQIIAhIWCgdyZXZlcnNlGAQgASgIQgWqAQIIAhIoCgZzZWxlY3QYBiABKAsyGC5yb3N0ZXIuRGVsZWdhdGlvblNlbGVjdCJQChZEZWxlZ2F0aW9uTGlzdFJlc3BvbnNlEiEKBWl0ZW1zGAEgAygLMhIucm9zdGVyLkRlbGVnYXRpb24SEwoEbmV4dBgCIAEoCUIFqgECCAIiWQoQRGVsZWdhdGlvbkZpbHRlchIiCgNyZWYYASABKAsyFS5yb3N0ZXIuRGVsZWdhdGlvblJlZhIhCgZob2xkZXIYAiABKAsyES5yb3N0ZXIuSG9sZGVyUmVmIi8KF0RlbGVnYXRpb25SZXZva2VSZXF1ZXN0EhQKBXRva2VuGAEgASgJQgWqAQIIAiIaChhEZWxlZ2F0aW9uUmV2b2tlUmVzcG9uc2UiTAoZRGVsZWdhdGlvbkV4Y2hhbmdlUmVxdWVzdBIeCgNhcHAYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEg8KB21ldGhvZHMYAiADKAkiZAoaRGVsZWdhdGlvbkV4Y2hhbmdlUmVzcG9uc2USFAoFdG9rZW4YASABKAlCBaoBAggCEjAKDGRhdGVfZXhwaXJlZBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAingEKFkRlbGVnYXRpb25Jc3N1ZVJlcXVlc3QSIQoGaG9sZGVyGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhIeCgNhcHAYAiABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEg8KB21ldGhvZHMYAyADKAkSMAoMZGF0ZV9leHBpcmVkGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJXChdEZWxlZ2F0aW9uSXNzdWVSZXNwb25zZRIUCgV0b2tlbhgBIAEoCUIFqgECCAISJgoKZGVsZWdhdGlvbhgCIAEoCzISLnJvc3Rlci5EZWxlZ2F0aW9uMrQEChFEZWxlZ2F0aW9uU2VydmljZRI3CgNBZGQSHC5yb3N0ZXIuRGVsZWdhdGlvbkFkZFJlcXVlc3QaEi5yb3N0ZXIuRGVsZWdhdGlvbhI3CgNHZXQSHC5yb3N0ZXIuRGVsZWdhdGlvbkdldFJlcXVlc3QaEi5yb3N0ZXIuRGVsZWdhdGlvbhI7CgVQYXRjaBIeLnJvc3Rlci5EZWxlZ2F0aW9uUGF0Y2hSZXF1ZXN0GhIucm9zdGVyLkRlbGVnYXRpb24SPwoFRXJhc2USFS5yb3N0ZXIuRGVsZWdhdGlvblJlZhofLnJvc3Rlci5EZWxlZ2F0aW9uRXJhc2VSZXNwb25zZRJFCgRMaXN0Eh0ucm9zdGVyLkRlbGVnYXRpb25MaXN0UmVxdWVzdBoeLnJvc3Rlci5EZWxlZ2F0aW9uTGlzdFJlc3BvbnNlEksKBlJldm9rZRIfLnJvc3Rlci5EZWxlZ2F0aW9uUmV2b2tlUmVxdWVzdBogLnJvc3Rlci5EZWxlZ2F0aW9uUmV2b2tlUmVzcG9uc2USUQoIRXhjaGFuZ2USIS5yb3N0ZXIuRGVsZWdhdGlvbkV4Y2hhbmdlUmVxdWVzdBoiLnJvc3Rlci5EZWxlZ2F0aW9uRXhjaGFuZ2VSZXNwb25zZRJICgVJc3N1ZRIeLnJvc3Rlci5EZWxlZ2F0aW9uSXNzdWVSZXF1ZXN0Gh8ucm9zdGVyLkRlbGVnYXRpb25Jc3N1ZVJlc3BvbnNlQiFaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHJiCGVkaXRpb25zcOgH", [file_app_delegation, file_google_protobuf_timestamp, file_orm, file_roster_payday_holder_svc_g]);
 
 /**
  * @generated from message roster.DelegationAddRequest
@@ -45,14 +44,14 @@ export type DelegationAddRequest = Message<"roster.DelegationAddRequest"> & {
   secret: Uint8Array;
 
   /**
-   * @generated from field: bytes issuer = 10 [features.field_presence = IMPLICIT];
+   * @generated from field: bytes issued_to = 10 [features.field_presence = IMPLICIT];
    */
-  issuer: Uint8Array;
+  issuedTo: Uint8Array;
 
   /**
-   * @generated from field: google.protobuf.Timestamp date_expires = 11;
+   * @generated from field: google.protobuf.Timestamp date_expired = 11;
    */
-  dateExpires?: Timestamp | undefined;
+  dateExpired?: Timestamp | undefined;
 
   /**
    * @generated from field: google.protobuf.Timestamp date_authenticated = 12;
@@ -148,14 +147,14 @@ export type DelegationSelect = Message<"roster.DelegationSelect"> & {
   secret: boolean;
 
   /**
-   * @generated from field: bool issuer = 10;
+   * @generated from field: bool issued_to = 10;
    */
-  issuer: boolean;
+  issuedTo: boolean;
 
   /**
-   * @generated from field: bool date_expires = 11;
+   * @generated from field: bool date_expired = 11;
    */
-  dateExpires: boolean;
+  dateExpired: boolean;
 
   /**
    * @generated from field: bool date_authenticated = 12;
@@ -227,28 +226,6 @@ export const DelegationPatchRequestSchema: GenMessage<DelegationPatchRequest> = 
   messageDesc(file_app_delegation_svc_g, 4);
 
 /**
- * @generated from message roster.DelegationApplyRequest
- */
-export type DelegationApplyRequest = Message<"roster.DelegationApplyRequest"> & {
-  /**
-   * @generated from field: roster.DelegationRef ref = 1;
-   */
-  ref?: DelegationRef | undefined;
-
-  /**
-   * @generated from field: patch.Patch patch = 2;
-   */
-  patch?: Patch | undefined;
-};
-
-/**
- * Describes the message roster.DelegationApplyRequest.
- * Use `create(DelegationApplyRequestSchema)` to create a new message.
- */
-export const DelegationApplyRequestSchema: GenMessage<DelegationApplyRequest> = /*@__PURE__*/
-  messageDesc(file_app_delegation_svc_g, 5);
-
-/**
  * @generated from message roster.DelegationEraseResponse
  */
 export type DelegationEraseResponse = Message<"roster.DelegationEraseResponse"> & {
@@ -269,7 +246,7 @@ export type DelegationEraseResponse = Message<"roster.DelegationEraseResponse"> 
  * Use `create(DelegationEraseResponseSchema)` to create a new message.
  */
 export const DelegationEraseResponseSchema: GenMessage<DelegationEraseResponse> = /*@__PURE__*/
-  messageDesc(file_app_delegation_svc_g, 6);
+  messageDesc(file_app_delegation_svc_g, 5);
 
 /**
  * @generated from message roster.DelegationListRequest
@@ -311,6 +288,20 @@ export type DelegationListRequest = Message<"roster.DelegationListRequest"> & {
    * @generated from field: bool reverse = 4 [features.field_presence = IMPLICIT];
    */
   reverse: boolean;
+
+  /**
+   * Which fields of each row to answer with, and which edges filled and how
+   * deep, as a Get's select says it. Unset is what a list answers without
+   * one. Each row is read as a Get of it with this select would read it, each
+   * edge through what the caller may see of its entity; a list costs one
+   * read for the rows and one for each edge selected, at any depth, however
+   * many rows the page holds.
+   *
+   * Field 6 in every entity: 5 is the order's, declared or not.
+   *
+   * @generated from field: roster.DelegationSelect select = 6;
+   */
+  select?: DelegationSelect | undefined;
 };
 
 /**
@@ -318,7 +309,7 @@ export type DelegationListRequest = Message<"roster.DelegationListRequest"> & {
  * Use `create(DelegationListRequestSchema)` to create a new message.
  */
 export const DelegationListRequestSchema: GenMessage<DelegationListRequest> = /*@__PURE__*/
-  messageDesc(file_app_delegation_svc_g, 7);
+  messageDesc(file_app_delegation_svc_g, 6);
 
 /**
  * @generated from message roster.DelegationListResponse
@@ -348,7 +339,7 @@ export type DelegationListResponse = Message<"roster.DelegationListResponse"> & 
  * Use `create(DelegationListResponseSchema)` to create a new message.
  */
 export const DelegationListResponseSchema: GenMessage<DelegationListResponse> = /*@__PURE__*/
-  messageDesc(file_app_delegation_svc_g, 8);
+  messageDesc(file_app_delegation_svc_g, 7);
 
 /**
  * @generated from message roster.DelegationFilter
@@ -370,7 +361,7 @@ export type DelegationFilter = Message<"roster.DelegationFilter"> & {
  * Use `create(DelegationFilterSchema)` to create a new message.
  */
 export const DelegationFilterSchema: GenMessage<DelegationFilter> = /*@__PURE__*/
-  messageDesc(file_app_delegation_svc_g, 9);
+  messageDesc(file_app_delegation_svc_g, 8);
 
 /**
  * @generated from message roster.DelegationRevokeRequest
@@ -389,7 +380,7 @@ export type DelegationRevokeRequest = Message<"roster.DelegationRevokeRequest"> 
  * Use `create(DelegationRevokeRequestSchema)` to create a new message.
  */
 export const DelegationRevokeRequestSchema: GenMessage<DelegationRevokeRequest> = /*@__PURE__*/
-  messageDesc(file_app_delegation_svc_g, 10);
+  messageDesc(file_app_delegation_svc_g, 9);
 
 /**
  * @generated from message roster.DelegationRevokeResponse
@@ -402,7 +393,7 @@ export type DelegationRevokeResponse = Message<"roster.DelegationRevokeResponse"
  * Use `create(DelegationRevokeResponseSchema)` to create a new message.
  */
 export const DelegationRevokeResponseSchema: GenMessage<DelegationRevokeResponse> = /*@__PURE__*/
-  messageDesc(file_app_delegation_svc_g, 11);
+  messageDesc(file_app_delegation_svc_g, 10);
 
 /**
  * @generated from message roster.DelegationExchangeRequest
@@ -410,11 +401,12 @@ export const DelegationRevokeResponseSchema: GenMessage<DelegationRevokeResponse
 export type DelegationExchangeRequest = Message<"roster.DelegationExchangeRequest"> & {
   /**
    * Who the token is for: the holder the receiving app is in this tenant -- the
-   * one its own key is narrowed to when it introspects.
+   * one its own key is narrowed to when it introspects. `app`, as a role, a
+   * group and a key say the app they are of.
    *
-   * @generated from field: roster.HolderRef audience = 1;
+   * @generated from field: roster.HolderRef app = 1;
    */
-  audience?: HolderRef | undefined;
+  app?: HolderRef | undefined;
 
   /**
    * What the token is for, at the receiver: usually its own methods. The
@@ -438,7 +430,7 @@ export type DelegationExchangeRequest = Message<"roster.DelegationExchangeReques
  * Use `create(DelegationExchangeRequestSchema)` to create a new message.
  */
 export const DelegationExchangeRequestSchema: GenMessage<DelegationExchangeRequest> = /*@__PURE__*/
-  messageDesc(file_app_delegation_svc_g, 12);
+  messageDesc(file_app_delegation_svc_g, 11);
 
 /**
  * @generated from message roster.DelegationExchangeResponse
@@ -454,9 +446,9 @@ export type DelegationExchangeResponse = Message<"roster.DelegationExchangeRespo
   /**
    * When it stops working.
    *
-   * @generated from field: google.protobuf.Timestamp date_expires = 2;
+   * @generated from field: google.protobuf.Timestamp date_expired = 2;
    */
-  dateExpires?: Timestamp | undefined;
+  dateExpired?: Timestamp | undefined;
 };
 
 /**
@@ -464,7 +456,80 @@ export type DelegationExchangeResponse = Message<"roster.DelegationExchangeRespo
  * Use `create(DelegationExchangeResponseSchema)` to create a new message.
  */
 export const DelegationExchangeResponseSchema: GenMessage<DelegationExchangeResponse> = /*@__PURE__*/
+  messageDesc(file_app_delegation_svc_g, 12);
+
+/**
+ * @generated from message roster.DelegationIssueRequest
+ */
+export type DelegationIssueRequest = Message<"roster.DelegationIssueRequest"> & {
+  /**
+   * Whose it is: one's own, or somebody whose account the caller may write a
+   * way into. None is refused.
+   *
+   * @generated from field: roster.HolderRef holder = 1;
+   */
+  holder?: HolderRef | undefined;
+
+  /**
+   * The app it is issued to, as the holder that app is answered as in the
+   * tenant of whose it is: the one whose own key presents it. Required.
+   *
+   * @generated from field: roster.HolderRef app = 2;
+   */
+  app?: HolderRef | undefined;
+
+  /**
+   * What it may call: roster's methods, each one the person may call at all.
+   * Required, for `Exchange`'s reason: a delegation that allows nothing opens
+   * no door.
+   *
+   * @generated from field: repeated string methods = 3;
+   */
+  methods: string[];
+
+  /**
+   * When it stops working: no later than `delegation.life` from now. Unset is
+   * that bound.
+   *
+   * @generated from field: google.protobuf.Timestamp date_expired = 4;
+   */
+  dateExpired?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message roster.DelegationIssueRequest.
+ * Use `create(DelegationIssueRequestSchema)` to create a new message.
+ */
+export const DelegationIssueRequestSchema: GenMessage<DelegationIssueRequest> = /*@__PURE__*/
   messageDesc(file_app_delegation_svc_g, 13);
+
+/**
+ * @generated from message roster.DelegationIssueResponse
+ */
+export type DelegationIssueResponse = Message<"roster.DelegationIssueResponse"> & {
+  /**
+   * The token, and the only time it is ever readable. What is stored is a
+   * hash.
+   *
+   * @generated from field: string token = 1 [features.field_presence = IMPLICIT];
+   */
+  token: string;
+
+  /**
+   * The row, so a page can list it beside the others without asking again.
+   * Its `secret` is cleared like any other answer.
+   *
+   * @generated from field: roster.Delegation delegation = 2;
+   */
+  delegation?: Delegation | undefined;
+};
+
+/**
+ * Describes the message roster.DelegationIssueResponse.
+ * Use `create(DelegationIssueResponseSchema)` to create a new message.
+ */
+export const DelegationIssueResponseSchema: GenMessage<DelegationIssueResponse> = /*@__PURE__*/
+  messageDesc(file_app_delegation_svc_g, 14);
 
 /**
  * @generated from service roster.DelegationService
@@ -501,16 +566,6 @@ export const DelegationService: GenService<{
     output: typeof DelegationSchema;
   },
   /**
-   * Apply applies a patch document to an existing Delegation
-   *
-   * @generated from rpc roster.DelegationService.Apply
-   */
-  apply: {
-    methodKind: "unary";
-    input: typeof DelegationApplyRequestSchema;
-    output: typeof DelegationSchema;
-  },
-  /**
    * Erase deletes a Delegation
    *
    * @generated from rpc roster.DelegationService.Erase
@@ -539,7 +594,8 @@ export const DelegationService: GenService<{
    * which is `Erase`'s rule (*erasing what is not there succeeds*) and what
    * keeps the answer from telling whoever holds a found string whether it is
    * real, whose it is, or still alive. What a caller may rely on is that a
-   * delegation **it** was issued is gone afterwards.
+   * delegation **it** was issued is gone afterwards. A person ends one they
+   * handed an app (`Issue`) by reference, with `Erase`.
    *
    * @generated from rpc roster.DelegationService.Revoke
    */
@@ -556,9 +612,9 @@ export const DelegationService: GenService<{
    * # A delegation, issued to the receiver
    *
    * A delegation already says *who* (`holder`) and *who may present it*
-   * (`issuer`), and `TokenService/Introspect` already answers only the caller
+   * (`issued_to`), and `TokenService/Introspect` already answers only the caller
    * it was issued to. So this mints one about the **caller** and issues it to
-   * the **audience**: Loft, narrowed to acme, asks for a token for
+   * the **app** it names: Loft, narrowed to acme, asks for a token for
    * `@acme/levyan`; levyan, narrowed to acme too, introspects it and is told
    * `@acme/loft`. Nobody else is told anything -- Loft included -- and the
    * token is as good as a stranger's string to every caller but levyan.
@@ -575,7 +631,7 @@ export const DelegationService: GenService<{
    * `roster-at` to the holder a tenant nominated for it. A deployment key as
    * itself is nobody in any tenant and is refused, and so is a caller acting
    * through a delegation (`roster-as`) -- minting from one would renew it. The
-   * audience is one of the caller's own tenant's holders, and not the caller:
+   * app is one of the caller's own tenant's holders, and not the caller:
    * a call across tenants is not something this can say, and a token for
    * yourself proves nothing to anybody.
    *
@@ -585,6 +641,52 @@ export const DelegationService: GenService<{
     methodKind: "unary";
     input: typeof DelegationExchangeRequestSchema;
     output: typeof DelegationExchangeResponseSchema;
+  },
+  /**
+   * Issue is somebody handing an app a delegation of their own, and answers
+   * the token once -- the verb `ApiKeyService/Issue` and
+   * `CredentialService/Issue` are for their rows.
+   *
+   * # What it is for
+   *
+   * An app writes for a person through a delegation that person approved at
+   * roster: it presents its own key in `authorization` and this token in
+   * `roster-as`, and is answered **as the person**, within `methods`. So an
+   * app's page that puts somebody into the app's group because its
+   * administrator pressed the button is answered as that administrator, held
+   * to what they hold, and the trail names them. What an app does for itself
+   * it still does as itself.
+   *
+   * # The rules
+   *
+   * - **Whose**: one's own, and for anybody else the rule every write of a
+   *   way in meets -- nobody writes a way into an account wider than their
+   *   own. It is the person's own act, so the tenant's `self-service` role
+   *   names it.
+   * - **The app**: a holder of the same tenant, not erased, and not the
+   *   person themselves. It is what the token is issued to (`issued_to`), so
+   *   only that app's key presents it, and `TokenService/Introspect` answers
+   *   it to that app alone.
+   * - **The methods**: roster's, each one the person may call at all. The
+   *   delegation narrows what they hold and adds nothing, since a call through
+   *   it is answered as them; a method they hold nowhere is refused, naming
+   *   it.
+   * - **How long**: no later than `delegation.life` from now, a day unless the
+   *   deployment says; none is that bound, and later is refused, saying it.
+   *
+   * It may be called through a delegation, as `ApiKeyService/Issue` is: that
+   * is the road a person has to it from a browser; the app such a call came
+   * through is not handed one by it. Its end, the app ending it (`Revoke`,
+   * with the token), the person ending it (`Erase`, by reference), signing
+   * out everywhere, a suspension and an erasure end it, as they end every
+   * delegation of theirs.
+   *
+   * @generated from rpc roster.DelegationService.Issue
+   */
+  issue: {
+    methodKind: "unary";
+    input: typeof DelegationIssueRequestSchema;
+    output: typeof DelegationIssueResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_app_delegation_svc_g, 0);

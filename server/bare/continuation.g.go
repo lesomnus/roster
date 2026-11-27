@@ -5,18 +5,13 @@ package bare
 
 import (
 	context "context"
-	errors "errors"
-	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
 	continuation "github.com/lesomnus/roster/internal/ent/continuation"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
 	rstr "github.com/lesomnus/roster/rstr"
-	ent1 "github.com/protobuf-orm/ent"
 	dialect "github.com/protobuf-orm/ent/dialect"
 	sql "github.com/protobuf-orm/ent/dialect/sql"
 	sqlgraph "github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
-	ormpatch "github.com/protobuf-orm/protobuf-orm/ormpatch"
-	entpatch "github.com/protobuf-orm/protoc-gen-orm-ent/runtime/entpatch"
 	entuuid "github.com/protobuf-orm/protoc-gen-orm-ent/runtime/entuuid"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -35,11 +30,14 @@ type ContinuationServiceServer struct {
 //
 // It takes the options of [Server] so that what is built here can be told
 // where to report its writes and what it may see. Built without them, it
-// reports nowhere and sees everything.
+// reports nowhere and sees everything. An invalid option panics; use NewServer
+// to handle configuration errors before constructing individual services.
 func NewContinuationServiceServer(db *ent.Client, opts ...Option) rstr.ContinuationServiceServer {
 	s := Server{Store: Store{Db: db}}
 	for _, opt := range opts {
-		opt(&s)
+		if err := opt(&s); err != nil {
+			panic(err)
+		}
 	}
 	return ContinuationServiceServer{Store: s.Store}
 }
@@ -147,7 +145,7 @@ func (st ContinuationServiceServer) create(ctx context.Context, req *rstr.Contin
 		q.SetSatisfied(u)
 	}
 	q.SetSecret(req.GetSecret())
-	q.SetIssuer(req.GetIssuer())
+	q.SetIssuedTo(req.GetIssuedTo())
 	if req.HasMeteredBy() {
 		if v, err := entuuid.FromBytes(req.GetMeteredBy()); err != nil {
 			return nil, nil, status.Errorf(codes.InvalidArgument, "metered_by: %s", err)
@@ -155,8 +153,8 @@ func (st ContinuationServiceServer) create(ctx context.Context, req *rstr.Contin
 			q.SetMeteredBy(v)
 		}
 	}
-	if req.HasDateExpires() {
-		q.SetDateExpires(req.GetDateExpires().AsTime())
+	if req.HasDateExpired() {
+		q.SetDateExpired(req.GetDateExpired().AsTime())
 	}
 	q.SetDateUpdated(st.now())
 	if req.HasDateCreated() {
@@ -168,7 +166,10 @@ func (st ContinuationServiceServer) create(ctx context.Context, req *rstr.Contin
 }
 
 func (s ContinuationServiceServer) Add(ctx context.Context, req *rstr.ContinuationAddRequest) (*rstr.Continuation, error) {
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
+	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -183,7 +184,7 @@ func (s ContinuationServiceServer) Add(ctx context.Context, req *rstr.Continuati
 	}
 
 	var stored *ent.Continuation
-	if snapshotOptions(s.Rec, rstr.ContinuationService_Add_FullMethodName).Value {
+	if s.images(rstr.ContinuationService_Add_FullMethodName).Value {
 		q.Stored(&stored)
 	}
 
@@ -209,10 +210,11 @@ func (s ContinuationServiceServer) Add(ctx context.Context, req *rstr.Continuati
 	if stored != nil {
 		value = s.image(stored.Proto())
 	}
-	if err := record(ctx, s.Rec, st.Db, Change{
-		By:    rstr.ContinuationService_Add_FullMethodName,
-		Key:   u.Id,
-		Value: value,
+	if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+		Entity: "roster.Continuation",
+		By:     rstr.ContinuationService_Add_FullMethodName,
+		Key:    u.Id,
+		Value:  value,
 	}); err != nil {
 		return nil, err
 	}
@@ -299,14 +301,14 @@ func ContinuationSelectedFields(m *rstr.ContinuationSelect) []string {
 	if m.GetSecret() {
 		vs = append(vs, continuation.FieldSecret)
 	}
-	if m.GetIssuer() {
-		vs = append(vs, continuation.FieldIssuer)
+	if m.GetIssuedTo() {
+		vs = append(vs, continuation.FieldIssuedTo)
 	}
 	if m.GetMeteredBy() {
 		vs = append(vs, continuation.FieldMeteredBy)
 	}
-	if m.GetDateExpires() {
-		vs = append(vs, continuation.FieldDateExpires)
+	if m.GetDateExpired() {
+		vs = append(vs, continuation.FieldDateExpired)
 	}
 	if m.GetDateUpdated() {
 		vs = append(vs, continuation.FieldDateUpdated)
@@ -357,190 +359,10 @@ func ContinuationSelectInit(ctx context.Context, scope Scope, q *ent.Continuatio
 	return nil
 }
 
-func (s ContinuationServiceServer) Patch(ctx context.Context, req *rstr.ContinuationPatchRequest) (*rstr.Continuation, error) {
-	doc, err := ormpatch.FromPatchRequest(continuationOrmEntity, req.ProtoReflect(), nil)
-	if err != nil {
-		if _, ok := status.FromError(err); ok {
-			return nil, err
-		}
-		if errors.Is(err, ormpatch.ErrRequestLayout) {
-			return nil, status.Errorf(codes.Internal, "%s", err)
-		}
-		if errors.Is(err, ormpatch.ErrUnsupported) {
-			return nil, status.Errorf(codes.Unimplemented, "%s", err)
-		}
-		return nil, status.Errorf(codes.InvalidArgument, "%s", err)
-	}
-
-	return s.apply(ctx, req.GetRef(), doc, rstr.ContinuationService_Patch_FullMethodName)
-}
-
-func ContinuationGetKey(ctx context.Context, db *ent.Client, ref *rstr.ContinuationRef) (uuid.UUID, error) {
-	var z uuid.UUID
-	if ref.HasId() {
-		if v, err := entuuid.FromBytes(ref.GetId()); err != nil {
-			return z, status.Errorf(codes.InvalidArgument, "id: %s", err)
-		} else {
-			return v, nil
-		}
-	}
-
-	p, err := ContinuationPick(ref)
-	if err != nil {
-		return z, err
-	}
-
-	v, err := db.Continuation.Query().Where(p).OnlyId(ctx)
-	if err != nil {
-		if ent.IsNotFound(err) {
-			return z, status.Error(codes.NotFound, "Continuation not found")
-		}
-		return z, err
-	}
-
-	return v, nil
-}
-
-var continuationOrmEntity = ormpatch.MustEntityOf(rstr.File_app_continuation_proto, "Continuation")
-
-var continuationPatchColumns = entpatch.Columns{
-	1: continuation.FieldId, 2: continuation.HolderColumn, 8: continuation.FieldSatisfied, 9: continuation.FieldSecret, 10: continuation.FieldIssuer, 12: continuation.FieldMeteredBy, 11: continuation.FieldDateExpires, 13: continuation.FieldDateUpdated, 14: continuation.FieldDateErased, 15: continuation.FieldDateCreated}
-
-func (s ContinuationServiceServer) Apply(ctx context.Context, req *rstr.ContinuationApplyRequest) (*rstr.Continuation, error) {
-	if !req.HasPatch() {
-		return nil, status.Errorf(codes.InvalidArgument, "%s", ormpatch.ErrNoPatch)
-	}
-	return s.apply(ctx, req.GetRef(), req.GetPatch(), rstr.ContinuationService_Apply_FullMethodName)
-}
-
-func (s ContinuationServiceServer) apply(ctx context.Context, ref *rstr.ContinuationRef, doc *patchpb.Patch, by string) (*rstr.Continuation, error) {
-	plan := &ormpatch.Plan{Entity: continuationOrmEntity}
-	if doc != nil {
-		v, err := ormpatch.Compile(continuationOrmEntity, doc)
-		if err != nil {
-			if errors.Is(err, ormpatch.ErrUnsupported) {
-				return nil, status.Errorf(codes.Unimplemented, "%s", err)
-			}
-			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
-		}
-		plan = v
-	}
-
-	pred, mod, err := entpatch.Build(plan, continuationPatchColumns, s.Db.Dialect())
-	if err != nil {
-		if errors.Is(err, entpatch.ErrValue) {
-			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
-		}
-		return nil, status.Errorf(codes.Internal, "%s", err)
-	}
-
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, true)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Close()
-
-	st := s
-	st.Db = tx.Db
-
-	k, err := ContinuationGetKey(ctx, st.Db, ref)
-	if err != nil {
-		return nil, err
-	}
-	at := &rstr.ContinuationRef{}
-	at.SetId(k[:])
-	p, err := s.narrow(ctx, continuation.IdEQ(k))
-	if err != nil {
-		return nil, err
-	}
-
-	var previous *rstr.Continuation
-	images := snapshotOptions(s.Rec, by)
-	if images.Previous && mod != nil {
-		u, err := st.snapshot(ctx, p, true)
-		if err != nil {
-			if ent.IsNotFound(err) {
-				return nil, status.Error(codes.NotFound, "resource not found")
-			}
-			return nil, err
-		}
-		previous = s.image(u.Proto())
-	}
-	if mod == nil {
-		q := st.Db.Continuation.Query().Where(p)
-		if pred != nil {
-			q.Where(predicate.Continuation(pred))
-		}
-		if ok, err := q.Exist(ctx); err != nil {
-			return nil, err
-		} else if !ok {
-			return nil, func() error {
-				if ok, err := st.Db.Continuation.Query().Where(p).Exist(ctx); err != nil {
-					return err
-				} else if !ok {
-					return status.Error(codes.NotFound, "Continuation not found")
-				}
-				return status.Error(codes.FailedPrecondition, "a test in the patch did not hold")
-			}()
-		}
-	} else {
-		q := st.Db.Continuation.Update().Where(p)
-		if pred != nil {
-			q.Where(predicate.Continuation(pred))
-		}
-		q.Modify(mod)
-		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
-		}
-		tx.Writing()
-		if n, err := q.Save(ctx); err != nil {
-			if err, ok := err.(*ent.ConstraintError); ok {
-				if sqlgraph.IsUniqueConstraintError(err) {
-					return nil, status.Error(codes.AlreadyExists, "Continuation already exists")
-				}
-				if sqlgraph.IsForeignKeyConstraintError(err) {
-					return nil, status.Error(codes.NotFound, "Continuation: referenced entity not found")
-				}
-			}
-			return nil, err
-		} else if n == 0 {
-			return nil, func() error {
-				if ok, err := st.Db.Continuation.Query().Where(p).Exist(ctx); err != nil {
-					return err
-				} else if !ok {
-					return status.Error(codes.NotFound, "Continuation not found")
-				}
-				return status.Error(codes.FailedPrecondition, "a test in the patch did not hold")
-			}()
-		}
-	}
-
-	out, err := st.Get(ctx, at.Pick())
-	if err != nil {
-		return nil, err
-	}
-	if mod != nil {
-		var value *rstr.Continuation
-		if images.Value {
-			value = s.image(out)
-		}
-		if err := record(ctx, s.Rec, st.Db, Change{
-			By:       by,
-			Key:      k,
-			Patch:    doc,
-			Previous: previous, Value: value,
-		}); err != nil {
-			return nil, err
-		}
-	}
-
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (s ContinuationServiceServer) Erase(ctx context.Context, req *rstr.ContinuationRef) (*rstr.ContinuationEraseResponse, error) {
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
 	p, err := ContinuationPick(req)
 	if err != nil {
 		return nil, err
@@ -550,7 +372,7 @@ func (s ContinuationServiceServer) Erase(ctx context.Context, req *rstr.Continua
 		return nil, err
 	}
 
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -561,8 +383,8 @@ func (s ContinuationServiceServer) Erase(ctx context.Context, req *rstr.Continua
 
 	var k any
 	var previous *rstr.Continuation
-	if s.Rec != nil {
-		images := snapshotOptions(s.Rec, rstr.ContinuationService_Erase_FullMethodName)
+	if s.Rec != nil || s.admission != nil {
+		images := s.images(rstr.ContinuationService_Erase_FullMethodName)
 		var v *ent.Continuation
 		var err error
 		if images.Previous {
@@ -593,7 +415,8 @@ func (s ContinuationServiceServer) Erase(ctx context.Context, req *rstr.Continua
 		return nil, err
 	}
 	if n > 0 {
-		if err := record(ctx, s.Rec, st.Db, Change{
+		if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+			Entity:   "roster.Continuation",
 			By:       rstr.ContinuationService_Erase_FullMethodName,
 			Key:      k,
 			Previous: previous,

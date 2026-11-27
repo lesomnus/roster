@@ -24,6 +24,7 @@ package console
 import (
 	"context"
 	"errors"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -122,14 +123,18 @@ type authed struct {
 
 func (a authed) SignIn(ctx context.Context, req *app.AuthSignInRequest) (*app.AuthSignInResponse, error) {
 	link, attempt := req.GetLink(), req.GetContinuation()
-	named := req.GetAlias() != "" || req.GetPassword() != ""
-	proved := req.GetKind() != "" || req.GetName() != "" || len(req.GetSecret()) != 0
+	named := req.GetAlias() != ""
+	// `secret` is what is proved at whichever step this is: the password
+	// beside an alias, the second factor beside a continuation. So one request
+	// cannot carry both, and the step is told by `continuation` alone.
+	secret := len(req.GetSecret()) != 0
+	factor := req.GetKind() != "" || req.GetName() != ""
 
 	// Exactly one way of asking, refused rather than resolved in some order
 	// this comment would then have to define.
 	switch {
 	case link != "":
-		if named || attempt != "" || proved {
+		if named || attempt != "" || secret || factor {
 			return nil, status.Error(codes.InvalidArgument, "a link, or an alias and a password; not both")
 		}
 
@@ -140,35 +145,34 @@ func (a authed) SignIn(ctx context.Context, req *app.AuthSignInRequest) (*app.Au
 			return nil, status.Error(codes.InvalidArgument,
 				"an attempt and its next proof, or an alias and a password; not both")
 		}
-		if len(req.GetSecret()) == 0 {
+		if !secret {
 			return nil, status.Error(codes.InvalidArgument, "secret: what continues the attempt")
 		}
 
 		return a.proceed(ctx, req)
 
-	case proved:
+	case factor:
 		return nil, status.Error(codes.InvalidArgument,
 			"continuation: a proof continues an attempt, and this names none")
 	}
 
-	if req.GetAlias() == "" || req.GetPassword() == "" {
-		return nil, status.Error(codes.InvalidArgument, "both an alias and a password")
+	if !named || !secret {
+		return nil, status.Error(codes.InvalidArgument, "both an alias and a password, as secret")
 	}
 
-	// Which tenant, by **alias**, because that is what `VouchWho` names one by:
-	// the pair a username field and a tenant selector make, rather than an
-	// identifier a form would have to be told.
-	tenant, door, err := a.door(ctx)
+	// Which tenant, by the identifier `door` has just read: `VouchWho` takes
+	// either, as a `TenantRef` does.
+	door, err := a.door(ctx)
 	if err != nil {
 		return nil, err
 	}
 
 	res, err := a.v.VerifyAt(ctx, door, app.VouchVerifyRequest_builder{
 		Who: app.VouchWho_builder{
-			Tenant: tenant,
+			Tenant: app.VouchTenant_builder{Id: door.Bytes()}.Build(),
 			Alias:  req.GetAlias(),
 		}.Build(),
-		Secret: []byte(req.GetPassword()),
+		Secret: req.GetSecret(),
 	}.Build())
 	if err != nil {
 		return nil, err
@@ -180,7 +184,7 @@ func (a authed) SignIn(ctx context.Context, req *app.AuthSignInRequest) (*app.Au
 // proceed is the second call: the attempt a first answer left open, and the
 // next proof. `AuthSignInRequest.continuation` is the why.
 func (a authed) proceed(ctx context.Context, req *app.AuthSignInRequest) (*app.AuthSignInResponse, error) {
-	_, door, err := a.door(ctx)
+	door, err := a.door(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -227,16 +231,16 @@ func (a authed) answered(ctx context.Context, res *app.VouchVerifyResponse) (*ap
 	return nil, status.Error(codes.Unauthenticated, "no")
 }
 
-// door is the tenant this sign-in is about, by alias and as what an attempt
-// begun here is issued to.
+// door is the tenant this sign-in is about, as what an attempt begun here is
+// issued to.
 //
 // The tenant's own identifier is the door. An attempt is spent by whoever it
 // was issued to and nobody else; a key's actor is a row of another kind and
 // never equals it, and another tenant's name is another tenant's door.
-func (a authed) door(ctx context.Context) (string, pdid.Id, error) {
+func (a authed) door(ctx context.Context) (pdid.Id, error) {
 	tenant, err := a.whose(ctx)
 	if err != nil {
-		return "", pdid.Nil, err
+		return pdid.Nil, err
 	}
 
 	t, err := a.s.Tenant().Get(ctx, app.TenantGetRequest_builder{
@@ -246,18 +250,18 @@ func (a authed) door(ctx context.Context) (string, pdid.Id, error) {
 		if status.Code(err) == codes.NotFound {
 			// A name whose tenant has gone since it was resolved: nobody signs
 			// in there, and it is answered as nobody.
-			return "", pdid.Nil, status.Error(codes.Unauthenticated, "no")
+			return pdid.Nil, status.Error(codes.Unauthenticated, "no")
 		}
 
-		return "", pdid.Nil, err
+		return pdid.Nil, err
 	}
 
 	id, err := pdid.From(t.GetId())
 	if err != nil {
-		return "", pdid.Nil, err
+		return pdid.Nil, err
 	}
 
-	return tenant, id, nil
+	return id, nil
 }
 
 // handed is a sign-in by a link a front door handed the browser: the person
@@ -269,7 +273,7 @@ func (a authed) door(ctx context.Context) (string, pdid.Id, error) {
 // nothing arrives at a name there, so nothing was ever minted for it.
 func (a authed) handed(ctx context.Context, link string) (*app.AuthSignInResponse, error) {
 	if a.tenant == nil || a.arrival == nil {
-		return nil, status.Error(codes.FailedPrecondition,
+		return nil, status.Error(codes.Unimplemented,
 			"a link is spent at the name it was minted for, and nothing arrives at a name here")
 	}
 
@@ -314,6 +318,13 @@ func (a authed) admit(ctx context.Context, res *app.VouchVerifyResponse) (*app.A
 		// a second answer to a question the policy already answers, frozen at
 		// the moment somebody signed in.
 		Grant: frame.Whole(),
+
+		// When they proved who they are, which is now: this is the last step
+		// of the sign-in, the second factor's where one was asked, and the
+		// session keeps it as payday says a store does (`Session.
+		// date_authenticated`). Whatever asks how recent a sign-in is reads
+		// it from the frame.
+		DateAuthenticated: time.Now().UTC(),
 	})
 	if err != nil {
 		return nil, err
@@ -397,7 +408,7 @@ func (a authed) whose(ctx context.Context) (string, error) {
 
 	v, err := a.db.Tenant.Query().First(ctx)
 	if err != nil {
-		return "", status.Error(codes.FailedPrecondition, "this deployment has no owner")
+		return "", status.Error(codes.Unimplemented, "this deployment has no owner")
 	}
 
 	return v.Alias, nil

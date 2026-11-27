@@ -20,6 +20,7 @@ import (
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/front"
 	"github.com/lesomnus/roster/server/prove"
+	"github.com/lesomnus/roster/server/quote"
 )
 
 // A name is stored as it will be compared, and this is what says so.
@@ -158,12 +159,12 @@ func (s coreHost) ownName(ctx context.Context, at *app.TenantRef) (bool, error) 
 // same reason.
 func (s coreHost) proved(ctx context.Context, req *app.HostAddRequest) (*app.Host, error) {
 	if s.proving == nil {
-		return nil, status.Error(codes.FailedPrecondition,
+		return nil, status.Error(codes.Unimplemented,
 			"this deployment cannot check whether a name is yours, so a tenant cannot claim one here; "+
 				"a roster operator writes the row (host.resolver, and docs/operating.md)")
 	}
 	if s.rules.Releasing == nil {
-		return nil, status.Error(codes.FailedPrecondition,
+		return nil, status.Error(codes.Unimplemented,
 			"this server cannot let go of a name another tenant holds, so it will not take one")
 	}
 	if s.tx != nil {
@@ -176,7 +177,7 @@ func (s coreHost) proved(ctx context.Context, req *app.HostAddRequest) (*app.Hos
 				"which this server does only for a call that asks for that alone -- send the Add by itself")
 	}
 	if s.drv == nil {
-		return nil, status.Error(codes.FailedPrecondition,
+		return nil, status.Error(codes.Unimplemented,
 			"this server cannot open a transaction, so it will not take a name in three writes")
 	}
 
@@ -197,7 +198,7 @@ func (s coreHost) proved(ctx context.Context, req *app.HostAddRequest) (*app.Hos
 
 		return nil, err
 	}
-	if e := c.GetDateExpires(); e != nil && e.AsTime().Before(time.Now()) {
+	if e := c.GetDateExpired(); e != nil && e.AsTime().Before(time.Now()) {
 		return nil, status.Errorf(codes.FailedPrecondition,
 			"%s: that claim expired; make another and publish what it answers with", name)
 	}
@@ -317,7 +318,7 @@ func (s coreHost) Update(ctx context.Context, req *app.HostUpdateRequest) (*app.
 		patch.Desc = z.Ptr(req.GetDesc())
 	}
 
-	return s.HostServiceServer.Patch(ctx, patch.Build())
+	return versioned(s.HostServiceServer.Patch(ctx, patch.Build()))
 }
 
 type coreMailDomain struct {
@@ -364,11 +365,11 @@ func normalised(field, v string, by func(string) string) error {
 		return nil
 	}
 	if w == "" {
-		return status.Errorf(codes.InvalidArgument, "%s: %q is not a name", field, v)
+		return status.Errorf(codes.InvalidArgument, "%s: %s is not a name", field, quote.Sent(v))
 	}
 
 	return status.Errorf(codes.InvalidArgument,
-		"%s: stored as it is compared, so %q rather than %q", field, w, v)
+		"%s: stored as it is compared, so %s rather than %s", field, quote.Sent(w), quote.Sent(v))
 }
 
 // hostnamed is [normalised] for a host's name, which is also held to being a
@@ -380,7 +381,7 @@ func normalised(field, v string, by func(string) string) error {
 func hostnamed(field, v string) error {
 	if w := front.Hostname(v); w != "" {
 		if why := front.NotHostname(w); why != "" {
-			return status.Errorf(codes.InvalidArgument, "%s: %q is not a hostname: %s", field, v, why)
+			return status.Errorf(codes.InvalidArgument, "%s: %s is not a hostname: %s", field, quote.Sent(v), why)
 		}
 	}
 
@@ -415,5 +416,5 @@ func (s coreMailDomain) Update(ctx context.Context, req *app.MailDomainUpdateReq
 		patch.Desc = z.Ptr(req.GetDesc())
 	}
 
-	return s.MailDomainServiceServer.Patch(ctx, patch.Build())
+	return versioned(s.MailDomainServiceServer.Patch(ctx, patch.Build()))
 }

@@ -76,14 +76,19 @@ func DateUsed(v time.Time) predicate.ApiKey {
 	return predicate.ApiKey(sql.FieldEQ(FieldDateUsed, v))
 }
 
-// DateExpires applies equality check predicate on the "date_expires" field. It's identical to DateExpiresEQ.
-func DateExpires(v time.Time) predicate.ApiKey {
-	return predicate.ApiKey(sql.FieldEQ(FieldDateExpires, v))
+// DateExpired applies equality check predicate on the "date_expired" field. It's identical to DateExpiredEQ.
+func DateExpired(v time.Time) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldEQ(FieldDateExpired, v))
 }
 
 // DateAuthenticated applies equality check predicate on the "date_authenticated" field. It's identical to DateAuthenticatedEQ.
 func DateAuthenticated(v time.Time) predicate.ApiKey {
 	return predicate.ApiKey(sql.FieldEQ(FieldDateAuthenticated, v))
+}
+
+// Scope applies equality check predicate on the "scope" field. It's identical to ScopeEQ.
+func Scope(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldEQ(FieldScope, v))
 }
 
 // DateUpdated applies equality check predicate on the "date_updated" field. It's identical to DateUpdatedEQ.
@@ -104,6 +109,11 @@ func DateCreated(v time.Time) predicate.ApiKey {
 // HolderId applies equality check predicate on the "holder_id" field. It's identical to HolderIdEQ.
 func HolderId(v uuid.UUID) predicate.ApiKey {
 	return predicate.ApiKey(sql.FieldEQ(FieldHolderId, v))
+}
+
+// AppId applies equality check predicate on the "app_id" field. It's identical to AppIdEQ.
+func AppId(v uuid.UUID) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldEQ(FieldAppId, v))
 }
 
 // AliasEQ applies the EQ predicate on the "alias" field.
@@ -336,54 +346,54 @@ func DateUsedNotNil() predicate.ApiKey {
 	return predicate.ApiKey(sql.FieldNotNull(FieldDateUsed))
 }
 
-// DateExpiresEQ applies the EQ predicate on the "date_expires" field.
-func DateExpiresEQ(v time.Time) predicate.ApiKey {
-	return predicate.ApiKey(sql.FieldEQ(FieldDateExpires, v))
+// DateExpiredEQ applies the EQ predicate on the "date_expired" field.
+func DateExpiredEQ(v time.Time) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldEQ(FieldDateExpired, v))
 }
 
-// DateExpiresNEQ applies the NEQ predicate on the "date_expires" field.
-func DateExpiresNEQ(v time.Time) predicate.ApiKey {
-	return predicate.ApiKey(sql.FieldNEQ(FieldDateExpires, v))
+// DateExpiredNEQ applies the NEQ predicate on the "date_expired" field.
+func DateExpiredNEQ(v time.Time) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldNEQ(FieldDateExpired, v))
 }
 
-// DateExpiresIn applies the In predicate on the "date_expires" field.
-func DateExpiresIn(vs ...time.Time) predicate.ApiKey {
-	return predicate.ApiKey(sql.FieldIn(FieldDateExpires, vs...))
+// DateExpiredIn applies the In predicate on the "date_expired" field.
+func DateExpiredIn(vs ...time.Time) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldIn(FieldDateExpired, vs...))
 }
 
-// DateExpiresNotIn applies the NotIn predicate on the "date_expires" field.
-func DateExpiresNotIn(vs ...time.Time) predicate.ApiKey {
-	return predicate.ApiKey(sql.FieldNotIn(FieldDateExpires, vs...))
+// DateExpiredNotIn applies the NotIn predicate on the "date_expired" field.
+func DateExpiredNotIn(vs ...time.Time) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldNotIn(FieldDateExpired, vs...))
 }
 
-// DateExpiresGT applies the GT predicate on the "date_expires" field.
-func DateExpiresGT(v time.Time) predicate.ApiKey {
-	return predicate.ApiKey(sql.FieldGT(FieldDateExpires, v))
+// DateExpiredGT applies the GT predicate on the "date_expired" field.
+func DateExpiredGT(v time.Time) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldGT(FieldDateExpired, v))
 }
 
-// DateExpiresGTE applies the GTE predicate on the "date_expires" field.
-func DateExpiresGTE(v time.Time) predicate.ApiKey {
-	return predicate.ApiKey(sql.FieldGTE(FieldDateExpires, v))
+// DateExpiredGTE applies the GTE predicate on the "date_expired" field.
+func DateExpiredGTE(v time.Time) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldGTE(FieldDateExpired, v))
 }
 
-// DateExpiresLT applies the LT predicate on the "date_expires" field.
-func DateExpiresLT(v time.Time) predicate.ApiKey {
-	return predicate.ApiKey(sql.FieldLT(FieldDateExpires, v))
+// DateExpiredLT applies the LT predicate on the "date_expired" field.
+func DateExpiredLT(v time.Time) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldLT(FieldDateExpired, v))
 }
 
-// DateExpiresLTE applies the LTE predicate on the "date_expires" field.
-func DateExpiresLTE(v time.Time) predicate.ApiKey {
-	return predicate.ApiKey(sql.FieldLTE(FieldDateExpires, v))
+// DateExpiredLTE applies the LTE predicate on the "date_expired" field.
+func DateExpiredLTE(v time.Time) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldLTE(FieldDateExpired, v))
 }
 
-// DateExpiresIsNil applies the IsNil predicate on the "date_expires" field.
-func DateExpiresIsNil() predicate.ApiKey {
-	return predicate.ApiKey(sql.FieldIsNull(FieldDateExpires))
+// DateExpiredIsNil applies the IsNil predicate on the "date_expired" field.
+func DateExpiredIsNil() predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldIsNull(FieldDateExpired))
 }
 
-// DateExpiresNotNil applies the NotNil predicate on the "date_expires" field.
-func DateExpiresNotNil() predicate.ApiKey {
-	return predicate.ApiKey(sql.FieldNotNull(FieldDateExpires))
+// DateExpiredNotNil applies the NotNil predicate on the "date_expired" field.
+func DateExpiredNotNil() predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldNotNull(FieldDateExpired))
 }
 
 // DateAuthenticatedEQ applies the EQ predicate on the "date_authenticated" field.
@@ -434,6 +444,81 @@ func DateAuthenticatedIsNil() predicate.ApiKey {
 // DateAuthenticatedNotNil applies the NotNil predicate on the "date_authenticated" field.
 func DateAuthenticatedNotNil() predicate.ApiKey {
 	return predicate.ApiKey(sql.FieldNotNull(FieldDateAuthenticated))
+}
+
+// ScopeEQ applies the EQ predicate on the "scope" field.
+func ScopeEQ(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldEQ(FieldScope, v))
+}
+
+// ScopeNEQ applies the NEQ predicate on the "scope" field.
+func ScopeNEQ(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldNEQ(FieldScope, v))
+}
+
+// ScopeIn applies the In predicate on the "scope" field.
+func ScopeIn(vs ...string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldIn(FieldScope, vs...))
+}
+
+// ScopeNotIn applies the NotIn predicate on the "scope" field.
+func ScopeNotIn(vs ...string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldNotIn(FieldScope, vs...))
+}
+
+// ScopeGT applies the GT predicate on the "scope" field.
+func ScopeGT(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldGT(FieldScope, v))
+}
+
+// ScopeGTE applies the GTE predicate on the "scope" field.
+func ScopeGTE(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldGTE(FieldScope, v))
+}
+
+// ScopeLT applies the LT predicate on the "scope" field.
+func ScopeLT(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldLT(FieldScope, v))
+}
+
+// ScopeLTE applies the LTE predicate on the "scope" field.
+func ScopeLTE(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldLTE(FieldScope, v))
+}
+
+// ScopeContains applies the Contains predicate on the "scope" field.
+func ScopeContains(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldContains(FieldScope, v))
+}
+
+// ScopeHasPrefix applies the HasPrefix predicate on the "scope" field.
+func ScopeHasPrefix(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldHasPrefix(FieldScope, v))
+}
+
+// ScopeHasSuffix applies the HasSuffix predicate on the "scope" field.
+func ScopeHasSuffix(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldHasSuffix(FieldScope, v))
+}
+
+// ScopeIsNil applies the IsNil predicate on the "scope" field.
+func ScopeIsNil() predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldIsNull(FieldScope))
+}
+
+// ScopeNotNil applies the NotNil predicate on the "scope" field.
+func ScopeNotNil() predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldNotNull(FieldScope))
+}
+
+// ScopeEqualFold applies the EqualFold predicate on the "scope" field.
+func ScopeEqualFold(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldEqualFold(FieldScope, v))
+}
+
+// ScopeContainsFold applies the ContainsFold predicate on the "scope" field.
+func ScopeContainsFold(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldContainsFold(FieldScope, v))
 }
 
 // DateUpdatedEQ applies the EQ predicate on the "date_updated" field.
@@ -596,6 +681,36 @@ func HolderIdNotIn(vs ...uuid.UUID) predicate.ApiKey {
 	return predicate.ApiKey(sql.FieldNotIn(FieldHolderId, vs...))
 }
 
+// AppIdEQ applies the EQ predicate on the "app_id" field.
+func AppIdEQ(v uuid.UUID) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldEQ(FieldAppId, v))
+}
+
+// AppIdNEQ applies the NEQ predicate on the "app_id" field.
+func AppIdNEQ(v uuid.UUID) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldNEQ(FieldAppId, v))
+}
+
+// AppIdIn applies the In predicate on the "app_id" field.
+func AppIdIn(vs ...uuid.UUID) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldIn(FieldAppId, vs...))
+}
+
+// AppIdNotIn applies the NotIn predicate on the "app_id" field.
+func AppIdNotIn(vs ...uuid.UUID) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldNotIn(FieldAppId, vs...))
+}
+
+// AppIdIsNil applies the IsNil predicate on the "app_id" field.
+func AppIdIsNil() predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldIsNull(FieldAppId))
+}
+
+// AppIdNotNil applies the NotNil predicate on the "app_id" field.
+func AppIdNotNil() predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldNotNull(FieldAppId))
+}
+
 // HasHolder applies the HasEdge predicate on the "holder" edge.
 func HasHolder() predicate.ApiKey {
 	return predicate.ApiKey(func(s *sql.Selector) {
@@ -611,6 +726,29 @@ func HasHolder() predicate.ApiKey {
 func HasHolderWith(preds ...predicate.Holder) predicate.ApiKey {
 	return predicate.ApiKey(func(s *sql.Selector) {
 		step := newHolderStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasApp applies the HasEdge predicate on the "app" edge.
+func HasApp() predicate.ApiKey {
+	return predicate.ApiKey(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, AppTable, AppColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasAppWith applies the HasEdge predicate on the "app" edge with a given conditions (other predicates).
+func HasAppWith(preds ...predicate.Holder) predicate.ApiKey {
+	return predicate.ApiKey(func(s *sql.Selector) {
+		step := newAppStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

@@ -19,14 +19,10 @@ import (
 	"github.com/lesomnus/roster/server/front"
 )
 
-// declared is the label a row a file declared carries (`cmd.Declared`), named
-// here because a consumer does not import `cmd`. Those rows are a front
-// door's, never a person a directory provisioned.
-const declared = "roster.declared"
-
-// directoryDeleted is `Holder.directory` for somebody the directory deleted:
-// gone, as far as it is concerned, and so as far as this endpoint answers.
-const directoryDeleted = "deleted"
+// directoryDeleted is `Holder.directory_standing` for somebody the directory
+// deleted: gone, as far as it is concerned, and so as far as this endpoint
+// answers.
+const directoryDeleted = rstr.DirectoryStanding_DIRECTORY_STANDING_DELETED
 
 // changes is what a write says about a person, attribute by attribute: nil is
 // not said, which leaves the attribute as it is.
@@ -45,6 +41,7 @@ type changes struct {
 	display    *string
 	formatted  *string
 	department *string
+	title      *string
 	employeeNo *string
 	locale     *string
 	active     *bool
@@ -98,7 +95,7 @@ func (c *changes) name() string {
 }
 
 func (c *changes) profiled() bool {
-	return c.called() != nil || c.department != nil || c.employeeNo != nil || c.locale != nil
+	return c.called() != nil || c.department != nil || c.title != nil || c.employeeNo != nil || c.locale != nil
 }
 
 // called is what a write says somebody is called: its `displayName`, or its
@@ -172,6 +169,15 @@ func (c *changes) set(path string, raw json.RawMessage) error {
 			return badRequest("invalidValue", "active: "+err.Error())
 		}
 		c.active = &v
+
+	case p == "title":
+		// The core schema's (RFC 7643 §4.1.1), and not the enterprise
+		// extension's: a job title, as the company writes it.
+		v, err := text(raw)
+		if err != nil {
+			return badRequest("invalidValue", "title: "+err.Error())
+		}
+		c.title = &v
 
 	case p == "preferredlanguage", p == "locale":
 		v, err := text(raw)
@@ -284,6 +290,8 @@ func (c *changes) clear(path string) {
 		c.display = &empty
 	case "preferredlanguage", "locale":
 		c.locale = &empty
+	case "title":
+		c.title = &empty
 	case ext + ":department":
 		c.department = &empty
 	case ext + ":employeenumber":
@@ -532,18 +540,21 @@ func (p *person) externalId() string {
 }
 
 // speaksOf is whether this endpoint speaks of somebody, by their row: never a
-// row a file declared, never the directory's own holder, never somebody it
-// deleted. Somebody erased has no row to ask, and is not spoken of either.
+// row that says it is a machine -- a front door's, which a file or its
+// configuration declared, or an app's, which `roster app install` labelled
+// ([rstr.Holder.NoPerson]) -- never the directory's own holder, never somebody
+// it deleted. Somebody erased has no row to ask, and is not spoken of either.
 // [Server.read] asks it, and so does [Server.answers] of somebody a write
 // names as a member.
 func speaksOf(t *tenancy, h *rstr.Holder) bool {
-	return h.GetLabels()[declared] == "" && standing(t, h)
+	return !h.NoPerson() && standing(t, h)
 }
 
-// standing is [speaksOf] without the question of who declared them, which is
-// all a count, or a list of who is in a group, asks ([Server.present]).
+// standing is [speaksOf] without the question of what their row says they
+// are, which is all a count, or a list of who is in a group, asks
+// ([Server.present]).
 func standing(t *tenancy, h *rstr.Holder) bool {
-	return !bytes.Equal(h.GetId(), t.self) && h.GetDirectory() != directoryDeleted
+	return !bytes.Equal(h.GetId(), t.self) && h.GetDirectoryStanding() != directoryDeleted
 }
 
 // answers is whether the endpoint speaks of somebody, asked with no more of
@@ -551,24 +562,25 @@ func standing(t *tenancy, h *rstr.Holder) bool {
 // of each person a write names as a member, and its `labels` are personal, so
 // it may be a row of the access record each: somebody is being written about.
 func (s *Server) answers(ctx context.Context, t *tenancy, id []byte) (bool, error) {
-	return s.ask(ctx, t, id, rstr.HolderSelect_builder{Labels: proto.Bool(true), Directory: proto.Bool(true)}.Build(), speaksOf)
+	return s.ask(ctx, t, id, rstr.HolderSelect_builder{Labels: proto.Bool(true), DirectoryStanding: proto.Bool(true)}.Build(), speaksOf)
 }
 
 // present is the question a read that only counts or names somebody asks:
 // that they are there, which somebody erased is not, and [standing]. It reads
-// nothing personal -- `directory` is not -- so it is one call a person and no
+// nothing personal -- `directory_standing` is not -- so it is one call a person and no
 // row of the access record, where a count of ten thousand people on every page
 // would otherwise be ten thousand rows.
 //
 // # What it does not ask
 //
-// Whether a file declared them, which only `labels` says. A row a file
-// declares has an account at the connection, or a place in a group, only where
-// an operator wrote one, which nothing the endpoint does makes; so it is
-// counted, or named among `members`, while `GET /Users/{id}` of it is `404`.
+// Whether their row says they are a machine, which only `labels` says. A
+// front door's row, or an app's, has an account at the connection, or a place
+// in a group, only where an operator wrote one, which nothing the endpoint does
+// makes; so it is counted, or named among `members`, while `GET /Users/{id}`
+// of it is `404`.
 // That is said here and not mended by reading `labels` for everybody.
 func (s *Server) present(ctx context.Context, t *tenancy, id []byte) (bool, error) {
-	return s.ask(ctx, t, id, rstr.HolderSelect_builder{Directory: proto.Bool(true)}.Build(), standing)
+	return s.ask(ctx, t, id, rstr.HolderSelect_builder{DirectoryStanding: proto.Bool(true)}.Build(), standing)
 }
 
 func (s *Server) ask(ctx context.Context, t *tenancy, id []byte, sel *rstr.HolderSelect, is func(*tenancy, *rstr.Holder) bool) (bool, error) {
@@ -592,17 +604,17 @@ func (s *Server) read(ctx context.Context, t *tenancy, id []byte) (*person, erro
 	h, err := s.roster.Holder().Get(ctx, rstr.HolderGetRequest_builder{
 		Ref: rstr.HolderRef_builder{Id: id}.Build(),
 		Select: rstr.HolderSelect_builder{
-			Alias:            proto.Bool(true),
-			Name:             proto.Bool(true),
-			Labels:           proto.Bool(true),
-			Profile:          proto.Bool(true),
-			DateDisabled:     proto.Bool(true),
-			Directory:        proto.Bool(true),
-			DirectorySubject: proto.Bool(true),
-			DirectoryAddress: proto.Bool(true),
-			DirectoryName:    proto.Bool(true),
-			DateCreated:      proto.Bool(true),
-			DateUpdated:      proto.Bool(true),
+			Alias:             proto.Bool(true),
+			Name:              proto.Bool(true),
+			Labels:            proto.Bool(true),
+			Profile:           proto.Bool(true),
+			DateDisabled:      proto.Bool(true),
+			DirectoryStanding: proto.Bool(true),
+			DirectorySubject:  proto.Bool(true),
+			DirectoryAddress:  proto.Bool(true),
+			DirectoryName:     proto.Bool(true),
+			DateCreated:       proto.Bool(true),
+			DateUpdated:       proto.Bool(true),
 		}.Build(),
 	}.Build())
 	switch status.Code(err) {
@@ -718,6 +730,9 @@ func (p *person) user() map[string]any {
 	if name != "" {
 		u["displayName"] = name
 		u["name"] = map[string]any{"formatted": name}
+	}
+	if v := h.GetProfile().GetTitle(); v != "" {
+		u["title"] = v
 	}
 	if v := h.GetProfile().GetLocale(); v != "" {
 		u["preferredLanguage"] = v

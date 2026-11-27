@@ -3,7 +3,7 @@ package roster;
 
 import "app/apikey.proto";
 import "google/protobuf/timestamp.proto";
-import "patch/patch.proto";
+import "orm.proto";
 import "roster/payday/holder_svc.g.proto";
 
 option go_package = "github.com/lesomnus/roster/rstr";
@@ -15,8 +15,6 @@ service ApiKeyService {
   rpc Get(ApiKeyGetRequest) returns (ApiKey);
   // Patch updates an existing ApiKey
   rpc Patch(ApiKeyPatchRequest) returns (ApiKey);
-  // Apply applies a patch document to an existing ApiKey
-  rpc Apply(ApiKeyApplyRequest) returns (ApiKey);
   // Erase deletes a ApiKey
   rpc Erase(ApiKeyRef) returns (ApiKeyEraseResponse);
   // List reads ApiKeys a page at a time.
@@ -28,20 +26,23 @@ service ApiKeyService {
   // to more than one row and the wall narrows a reference to the ones this
   // caller sees; or a `holder_alias` on the control plane's one tenant, which
   // is created if it is not there, because a caller of this deployment's own is
-  // not a row set up on purpose before it is needed. Giving both is refused.
+  // not a row set up on purpose before it is needed. The two are a `oneof`, so
+  // a request carries one or neither, and neither is refused.
   rpc Issue(ApiKeyIssueRequest) returns (ApiKeyIssueResponse);
 }
 
 message ApiKeyAddRequest {
-  bytes id = 1;
+  bytes id = 1 [(orm.field) = {type: TYPE_UUID}];
   HolderRef holder = 2;
   string alias = 4 [features.field_presence = IMPLICIT];
   string desc = 6 [features.field_presence = IMPLICIT];
   repeated string methods = 8;
   bytes secret = 9 [features.field_presence = IMPLICIT];
   google.protobuf.Timestamp date_used = 10;
-  google.protobuf.Timestamp date_expires = 11;
+  google.protobuf.Timestamp date_expired = 11;
   google.protobuf.Timestamp date_authenticated = 12;
+  HolderRef app = 16;
+  string scope = 17;
   google.protobuf.Timestamp date_created = 15;
 }
 
@@ -52,7 +53,7 @@ message ApiKeyGetRequest {
 
 message ApiKeyRef {
   oneof key {
-    bytes id = 1;
+    bytes id = 1 [(orm.field) = {type: TYPE_UUID}];
     ApiKeyRefBySlug slug = 4;
     bytes secret = 9;
   }
@@ -71,8 +72,10 @@ message ApiKeySelect {
   bool methods = 8;
   bool secret = 9;
   bool date_used = 10;
-  bool date_expires = 11;
+  bool date_expired = 11;
   bool date_authenticated = 12;
+  HolderSelect app = 16;
+  bool scope = 17;
   bool date_updated = 13;
   bool date_erased = 14;
   bool date_created = 15;
@@ -90,12 +93,12 @@ message ApiKeyPatchRequest {
   // "leave it alone", so no value could have meant NULL. It wins
   // outright: setting both this and date_used clears.
   bool date_used_null = 21;
-  google.protobuf.Timestamp date_expires = 22;
-  // Clear date_expires instead of writing it.
+  google.protobuf.Timestamp date_expired = 22;
+  // Clear date_expired instead of writing it.
   // It takes a field of its own because an unset value already means
   // "leave it alone", so no value could have meant NULL. It wins
-  // outright: setting both this and date_expires clears.
-  bool date_expires_null = 23;
+  // outright: setting both this and date_expired clears.
+  bool date_expired_null = 23;
   // The version this update requires the stored date_updated to be.
   // It is a precondition, not a write: the update applies only if the row
   // still holds this value, and the server stamps the new version itself.
@@ -110,11 +113,6 @@ message ApiKeyPatchRequest {
   // refused rather than assumed, because an unset field cannot be told
   // apart from a caller who never considered locking at all.
   bool date_updated_force = 27;
-}
-
-message ApiKeyApplyRequest {
-  ApiKeyRef ref = 1;
-  patch.Patch patch = 2;
 }
 
 message ApiKeyEraseResponse {
@@ -147,6 +145,16 @@ message ApiKeyListRequest {
   // from the other end. A cursor is of the way it was read, so the next page
   // carries on that way, and one of the other way is refused.
   bool reverse = 4 [features.field_presence = IMPLICIT];
+
+  // Which fields of each row to answer with, and which edges filled and how
+  // deep, as a Get's select says it. Unset is what a list answers without
+  // one. Each row is read as a Get of it with this select would read it, each
+  // edge through what the caller may see of its entity; a list costs one
+  // read for the rows and one for each edge selected, at any depth, however
+  // many rows the page holds.
+  //
+  // Field 6 in every entity: 5 is the order's, declared or not.
+  ApiKeySelect select = 6;
 }
 
 message ApiKeyListResponse {
@@ -165,13 +173,22 @@ message ApiKeyListResponse {
 message ApiKeyFilter {
   ApiKeyRef ref = 1;
   HolderRef holder = 2;
+  HolderRef app = 3;
 }
 
 message ApiKeyIssueRequest {
-  // The holder it is for, by alias within this plane's one tenant, created if
-  // it is not there. **Control plane only.** Giving both this and `holder` is
-  // refused.
-  string holder_alias = 1 [features.field_presence = IMPLICIT];
+  // Whose it is, one of two ways; see the method. None is refused.
+  oneof whose {
+    // The holder it is for, by alias within this plane's one tenant, created
+    // if it is not there. **Control plane only.**
+    string holder_alias = 1;
+
+    // Whose it is, in full. **Data plane only**, and a reference rather than
+    // an alias because the wall has many tenants and a name alone is a
+    // question with more than one answer. Naming one that is not there is a
+    // refusal, not a creation: a customer's people are the customer's.
+    HolderRef holder = 5;
+  }
 
   // What somebody calls this key when deciding whether to revoke it.
   string alias = 2 [features.field_presence = IMPLICIT];
@@ -179,16 +196,26 @@ message ApiKeyIssueRequest {
   // What it may be used for, in full. Empty is refused rather than defaulted:
   // everything hands out more than was asked for, and nothing mints a key that
   // silently does not work.
+  //
+  // They are the methods of `app`, and roster's where it is unset: each is
+  // held to what the caller holds at that app (`ApiKey.app`).
   repeated string methods = 3;
 
   // When it stops working, unset for one that does not.
-  google.protobuf.Timestamp date_expires = 4;
+  google.protobuf.Timestamp date_expired = 4;
 
-  // Whose it is, in full. **Data plane only**, and a reference rather than an
-  // alias because the wall has many tenants and a name alone is a question with
-  // more than one answer. Naming one that is not there is a refusal, not a
-  // creation: a customer's people are the customer's.
-  HolderRef holder = 5;
+  // The app the key is for, as the holder that app is answered as in the
+  // tenant of whose key it is; unset is roster's own, a key presented to
+  // roster. **Data plane only**: a key of the control plane's is the
+  // deployment's, and is for no app. See `ApiKey.app`.
+  HolderRef app = 6;
+
+  // The app's own word about the key: an identifier of a row of the app's
+  // that lists what the key reaches there, answered to the app by
+  // `Introspect` as it is given here. roster keeps it and does not narrow by
+  // it; an app that does not narrow by it has a key as wide as its methods.
+  // Only with `app`, at most 256 bytes, and never changed. See `ApiKey.scope`.
+  string scope = 7 [features.field_presence = IMPLICIT];
 }
 
 message ApiKeyIssueResponse {

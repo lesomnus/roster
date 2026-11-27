@@ -285,16 +285,19 @@ func New(ctx context.Context, c Config, conn *grpc.ClientConn, s *authsession.Se
 		// the package that mints it.
 		Methods: []string{
 			rstr.MeService_Get_FullMethodName,
-			rstr.MeService_Unlink_FullMethodName,
 			rstr.MeService_SignOutEverywhere_FullMethodName,
 
 			// The entity verbs the account screen calls about the person's
-			// **own** row -- attach a provider account, mint a key that acts as
-			// them, end one -- with a reference this app takes from the session
+			// **own** row -- attach a provider account and take one away, mint
+			// a key that acts as them, end one -- with a reference this app takes from the session
 			// and never from the request. Roster's part is `mayWriteAWayIn` and
 			// `mayGrant` (your own row passes; what you hand out is what you
-			// hold); the part that says *only your own* is this app's.
-			rstr.IdentityService_Add_FullMethodName,
+			// hold); the part that says *only your own* is this app's. An
+			// account is attached by `Attest`, which roster takes through a
+			// delegation of an app that holds it across the tenant: this app,
+			// vouching for the round trip it made.
+			rstr.IdentityService_Attest_FullMethodName,
+			rstr.IdentityService_Erase_FullMethodName,
 			rstr.ApiKeyService_Issue_FullMethodName,
 			rstr.ApiKeyService_Erase_FullMethodName,
 
@@ -308,7 +311,7 @@ func New(ctx context.Context, c Config, conn *grpc.ClientConn, s *authsession.Se
 			rstr.CredentialService_Enrol_FullMethodName,
 		},
 
-		Tenant: func(ctx context.Context, host string) (string, error) {
+		Tenant: func(ctx context.Context, host string) (*rstr.VouchTenant, error) {
 			t, err := tenantOf(ctx, roster, front, c.Tenants, host)
 			if errors.Is(err, ErrUnknown) {
 				// The one cause `frontdoor` says "no" to, in the word this app
@@ -316,10 +319,13 @@ func New(ctx context.Context, c Config, conn *grpc.ClientConn, s *authsession.Se
 				// answered as broken, which is the difference between a person
 				// being told their password was wrong and being told the place
 				// they are typing it at is down.
-				return "", frontdoor.ErrUnknownHost
+				return nil, frontdoor.ErrUnknownHost
+			}
+			if err != nil {
+				return nil, err
 			}
 
-			return t, err
+			return rstr.VouchTenant_builder{Alias: &t}.Build(), nil
 		},
 	})
 	if err != nil {
@@ -580,7 +586,7 @@ func matches(r *http.Request, name string) bool {
 //
 // # And roster is the one that refuses
 //
-// Not this app. `Identity.Add` -- called with the session's person and no
+// Not this app. `Identity.Attest` -- called with the session's person and no
 // reference from the request, which is this app's whole part -- refuses a
 // second identity of one provider, and refuses an account already attached to
 // somebody, without saying whose. This handler turns those into pages and adds
@@ -610,26 +616,33 @@ func (a *App) link(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	res, err := a.roster.Identity().Add(as, rstr.IdentityAddRequest_builder{
+	res, err := a.roster.Identity().Attest(as, rstr.IdentityAttestRequest_builder{
 		Holder:   rstr.HolderRef_builder{Id: own.Bytes()}.Build(),
 		Provider: who.Provider,
 		Subject:  who.Subject,
 	}.Build())
 	if err != nil {
 		if status.Code(err) == codes.AlreadyExists {
-			// That account is already a way in, here or for somebody else.
-			// Told apart from nothing, for the reason `Identity.Add` gives.
-			http.Error(w, "that account is already a way in", http.StatusConflict)
-			return
-		}
-		if status.Code(err) == codes.InvalidArgument {
 			// One provider per person, which `server/core` refuses in as many
 			// words: *a second one is a link that found the wrong row, and
 			// linking it would join two people into one.* A person can act on
 			// this -- it means they are already signed in with this provider,
 			// under a different account -- so they are told rather than shown a
-			// five-hundred.
-			http.Error(w, "you already sign in with this provider", http.StatusConflict)
+			// five-hundred. roster answers it as it answers the account being a
+			// way in already, here or for somebody else, so their own accounts
+			// say which.
+			if me, err := a.me_.Get(as, rstr.MeGetRequest_builder{}.Build()); err == nil {
+				for _, i := range me.GetIdentities() {
+					if i.GetProvider() == who.Provider && i.GetSubject() != who.Subject {
+						http.Error(w, "you already sign in with this provider", http.StatusConflict)
+						return
+					}
+				}
+			}
+
+			// That account is already a way in, here or for somebody else.
+			// Told apart from nothing, for the reason `Identity.Attest` gives.
+			http.Error(w, "that account is already a way in", http.StatusConflict)
 			return
 		}
 		if status.Code(err) == codes.PermissionDenied {
@@ -861,7 +874,7 @@ func Enrolling(c rstr.Client) Enrol {
 		// And **not** what they may do, which is the line this app does not
 		// cross.
 		//
-		// `Identity.Add` is not waived the way `MeService`'s three are -- adding
+		// `Identity.Attest` is not waived the way `MeService`'s three are -- adding
 		// a way in is a feature a deployment offers rather than something
 		// somebody must be able to do with no role -- so somebody enrolled here
 		// cannot add one until a role says they may, and the account page tells
@@ -927,7 +940,7 @@ func tenantOf(
 		return "", err
 	}
 
-	// By alias, because that is what `VouchWho` and the identity lookup take.
+	// By alias, because that is what the identity lookup and [Caller] take.
 	// One read, and it is the same read `find` would have made anyway.
 	t, err := roster.Tenant().Get(ctx, rstr.TenantGetRequest_builder{
 		Ref:    rstr.TenantRef_builder{Id: v.GetTenant()}.Build(),

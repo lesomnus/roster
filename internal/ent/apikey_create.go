@@ -62,16 +62,16 @@ func (_c *ApiKeyCreate) SetNillableDateUsed(v *time.Time) *ApiKeyCreate {
 	return _c
 }
 
-// SetDateExpires sets the "date_expires" field.
-func (_c *ApiKeyCreate) SetDateExpires(v time.Time) *ApiKeyCreate {
-	_c.mutation.SetDateExpires(v)
+// SetDateExpired sets the "date_expired" field.
+func (_c *ApiKeyCreate) SetDateExpired(v time.Time) *ApiKeyCreate {
+	_c.mutation.SetDateExpired(v)
 	return _c
 }
 
-// SetNillableDateExpires sets the "date_expires" field if the given value is not nil.
-func (_c *ApiKeyCreate) SetNillableDateExpires(v *time.Time) *ApiKeyCreate {
+// SetNillableDateExpired sets the "date_expired" field if the given value is not nil.
+func (_c *ApiKeyCreate) SetNillableDateExpired(v *time.Time) *ApiKeyCreate {
 	if v != nil {
-		_c.SetDateExpires(*v)
+		_c.SetDateExpired(*v)
 	}
 	return _c
 }
@@ -86,6 +86,20 @@ func (_c *ApiKeyCreate) SetDateAuthenticated(v time.Time) *ApiKeyCreate {
 func (_c *ApiKeyCreate) SetNillableDateAuthenticated(v *time.Time) *ApiKeyCreate {
 	if v != nil {
 		_c.SetDateAuthenticated(*v)
+	}
+	return _c
+}
+
+// SetScope sets the "scope" field.
+func (_c *ApiKeyCreate) SetScope(v string) *ApiKeyCreate {
+	_c.mutation.SetScope(v)
+	return _c
+}
+
+// SetNillableScope sets the "scope" field if the given value is not nil.
+func (_c *ApiKeyCreate) SetNillableScope(v *string) *ApiKeyCreate {
+	if v != nil {
+		_c.SetScope(*v)
 	}
 	return _c
 }
@@ -130,6 +144,20 @@ func (_c *ApiKeyCreate) SetHolderId(v uuid.UUID) *ApiKeyCreate {
 	return _c
 }
 
+// SetAppId sets the "app_id" field.
+func (_c *ApiKeyCreate) SetAppId(v uuid.UUID) *ApiKeyCreate {
+	_c.mutation.SetAppId(v)
+	return _c
+}
+
+// SetNillableAppId sets the "app_id" field if the given value is not nil.
+func (_c *ApiKeyCreate) SetNillableAppId(v *uuid.UUID) *ApiKeyCreate {
+	if v != nil {
+		_c.SetAppId(*v)
+	}
+	return _c
+}
+
 // SetId sets the "id" field.
 func (_c *ApiKeyCreate) SetId(v uuid.UUID) *ApiKeyCreate {
 	_c.mutation.SetId(v)
@@ -141,6 +169,11 @@ func (_c *ApiKeyCreate) SetHolder(v *Holder) *ApiKeyCreate {
 	return _c.SetHolderId(v.Id)
 }
 
+// SetApp sets the "app" edge to the Holder entity.
+func (_c *ApiKeyCreate) SetApp(v *Holder) *ApiKeyCreate {
+	return _c.SetAppId(v.Id)
+}
+
 // Mutation returns the ApiKeyMutation object of the builder.
 func (_c *ApiKeyCreate) Mutation() *ApiKeyMutation {
 	return _c.mutation
@@ -148,6 +181,7 @@ func (_c *ApiKeyCreate) Mutation() *ApiKeyMutation {
 
 // Save creates the ApiKey in the database.
 func (_c *ApiKeyCreate) Save(ctx context.Context) (*ApiKey, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -170,6 +204,14 @@ func (_c *ApiKeyCreate) Exec(ctx context.Context) error {
 func (_c *ApiKeyCreate) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
 		panic(err)
+	}
+}
+
+// defaults sets the default values of the builder before save.
+func (_c *ApiKeyCreate) defaults() {
+	if _, ok := _c.mutation.Scope(); !ok {
+		v := apikey.DefaultScope
+		_c.mutation.SetScope(v)
 	}
 }
 
@@ -267,13 +309,17 @@ func (_c *ApiKeyCreate) createSpec() (*ApiKey, *sqlgraph.CreateSpec) {
 		_spec.SetField(apikey.FieldDateUsed, field.TypeTime, value)
 		_node.DateUsed = &value
 	}
-	if value, ok := _c.mutation.DateExpires(); ok {
-		_spec.SetField(apikey.FieldDateExpires, field.TypeTime, value)
-		_node.DateExpires = &value
+	if value, ok := _c.mutation.DateExpired(); ok {
+		_spec.SetField(apikey.FieldDateExpired, field.TypeTime, value)
+		_node.DateExpired = &value
 	}
 	if value, ok := _c.mutation.DateAuthenticated(); ok {
 		_spec.SetField(apikey.FieldDateAuthenticated, field.TypeTime, value)
 		_node.DateAuthenticated = &value
+	}
+	if value, ok := _c.mutation.Scope(); ok {
+		_spec.SetField(apikey.FieldScope, field.TypeString, value)
+		_node.Scope = value
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
 		_spec.SetField(apikey.FieldDateUpdated, field.TypeTime, value)
@@ -302,6 +348,23 @@ func (_c *ApiKeyCreate) createSpec() (*ApiKey, *sqlgraph.CreateSpec) {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		_node.HolderId = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AppIds(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   apikey.AppTable,
+			Columns: []string{apikey.AppColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IdSpec: sqlgraph.NewFieldSpec(holder.FieldId, field.TypeUuid),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.AppId = nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
@@ -351,6 +414,7 @@ func (_c *ApiKeyCreateBulk) Save(ctx context.Context) ([]*ApiKey, error) {
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*ApiKeyMutation)
 				if !ok {

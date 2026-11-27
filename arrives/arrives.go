@@ -169,8 +169,11 @@ var ErrUninvited = errors.New("arrives: nobody here")
 // So it is told apart, as [ErrUninvited] is: a refusal about this person,
 // which an app answers them with, and which an administrator of their tenant
 // ends by linking the account. What to link is in the log [Providers.Known]
-// writes, since a subject is issued at the directory and nobody knows it
-// before the first sign-in.
+// writes: a subject the directory mints for this app (Entra's `sub`) is known
+// to nobody before the first sign-in. One that is the directory's own
+// identifier of the person (Entra's `oid`) is, and an administrator who links
+// them ahead of it (`roster identity add`, `roster scim adopt`) is never
+// answered this.
 var ErrUnlinked = errors.New("arrives: known here, and not this front door's to link")
 
 // ErrAnotherAccount is what [Providers.Known] answers for somebody whose
@@ -252,9 +255,10 @@ func Invited() Enrol {
 // address that person will arrive under; the first sign-in finds it and links
 // the identity, and every one after that finds the identity.
 //
-// The address is the only identifier an operator has before the first sign-in.
-// A directory's subject is issued at the directory and is not knowable in
-// advance, so a policy that matched on nothing else could never admit anybody.
+// The address is the identifier an operator always has before the first
+// sign-in. A subject the directory mints for this app is not knowable in
+// advance, so a policy that matched on nothing else could not admit anybody
+// through such a connection.
 //
 // And the row has to be the operator's word: written by somebody other than
 // the person, for somebody with no way in yet -- or proved since. An address a
@@ -1138,7 +1142,8 @@ func authTime(v any) time.Time {
 // arrived -- an Entra app registration given `xms_edov` one day -- was then
 // believed about nobody who had signed in before, and their addresses stayed
 // unproved for good. `Email.Attest` is idempotent for exactly this, so the
-// returning half calls it too.
+// returning half calls it too -- where it would write anything, which it reads
+// first ([Providers.attestAgain]). The first sign-in calls it with no read.
 func (p *Providers) Known(ctx context.Context, enrol Enrol, who *Caller) (pdid.Id, error) {
 	// One arrival at a time for one account ([turns]): what follows looks,
 	// and then may make somebody and link them, and two arrivals of one new
@@ -1182,21 +1187,6 @@ func (p *Providers) Known(ctx context.Context, enrol Enrol, who *Caller) (pdid.I
 
 		return pdid.Nil, ErrUnlinked
 	}
-	if status.Code(err) == codes.InvalidArgument {
-		// Refused as a row roster would not keep. One reason is about this
-		// arrival and nobody's fault: the person the policy found already
-		// signs in through this provider, by another account
-		// ([ErrAnotherAccount]). Any other is the connection's -- a subject
-		// that is an address, or not of the claim's shape -- and is everybody's
-		// who arrives through it, so it stays the error it was.
-		if has, ok := p.accountAt(ctx, id, who.Provider); ok {
-			slog.WarnContext(ctx, "arrives: matched by an address of somebody who already signs in through this provider by another account, and not linked; "+
-				"an administrator of the tenant says which account is theirs",
-				"tenant", who.TenantAlias, "holder", id.String(), "provider", who.Provider, "subject", who.Subject, "has", has, "err", err)
-
-			return pdid.Nil, ErrAnotherAccount
-		}
-	}
 	if status.Code(err) == codes.AlreadyExists {
 		// Taken since this arrival looked, which is another arrival of the
 		// same account, finished first at another front door: the account is
@@ -1218,6 +1208,17 @@ func (p *Providers) Known(ctx context.Context, enrol Enrol, who *Caller) (pdid.I
 
 			return has, nil
 		}
+
+		// Or the person the policy found already signs in through this
+		// provider, by another account ([ErrAnotherAccount]): a row that
+		// exists already too, and about this arrival and nobody's fault.
+		if has, ok := p.accountAt(ctx, id, who.Provider); ok {
+			slog.WarnContext(ctx, "arrives: matched by an address of somebody who already signs in through this provider by another account, and not linked; "+
+				"an administrator of the tenant says which account is theirs",
+				"tenant", who.TenantAlias, "holder", id.String(), "provider", who.Provider, "subject", who.Subject, "has", has, "err", err)
+
+			return pdid.Nil, ErrAnotherAccount
+		}
 	}
 	if err != nil {
 		return pdid.Nil, fmt.Errorf("link %s/%s: %w", who.Provider, who.Subject, err)
@@ -1232,7 +1233,8 @@ func (p *Providers) Known(ctx context.Context, enrol Enrol, who *Caller) (pdid.I
 // ordinary lookup, which every sign-in after the first is.
 //
 // Somebody erased is still named by the account they had, and is refused
-// ([ErrErased]). Anybody else is attested, at every sign-in ([Providers.Known]).
+// ([ErrErased]). Anybody else is attested, at every sign-in ([Providers.Known]),
+// where that would write anything ([Providers.attestAgain]).
 func (p *Providers) linked(ctx context.Context, who *Caller) (pdid.Id, bool, error) {
 	v, err := p.identity(ctx, who, who.Subject)
 	switch status.Code(err) {
@@ -1250,7 +1252,7 @@ func (p *Providers) linked(ctx context.Context, who *Caller) (pdid.Id, bool, err
 	if gone(v.GetHolder()) {
 		return pdid.Nil, false, erased(ctx, *who, id, "the account they had")
 	}
-	p.attest(ctx, id, v, *who)
+	p.attestAgain(ctx, id, v, *who)
 
 	return id, true, nil
 }
@@ -1420,7 +1422,7 @@ func (p *Providers) moved(ctx context.Context, who *Caller) (pdid.Id, bool, erro
 
 	if _, err := p.roster.Identity().Resubject(ctx, rstr.IdentityResubjectRequest_builder{
 		Ref:     rstr.IdentityRef_builder{Id: v.GetId()}.Build(),
-		Subject: proto.String(who.Subject),
+		Subject: who.Subject,
 	}.Build()); err != nil {
 		slog.WarnContext(ctx, "arrives: signed in by the subject they had; an operator moves them",
 			"provider", who.Provider, "holder", id.String(), "err", err)
@@ -1430,6 +1432,88 @@ func (p *Providers) moved(ctx context.Context, who *Caller) (pdid.Id, bool, erro
 	}
 
 	return id, true, nil
+}
+
+// attestAgain is [Providers.attest] at a sign-in after the first, which reads
+// the address first and does not call when the call would write nothing.
+//
+// # Why it reads
+//
+// `EmailService/Attest` is held to the rule that a front door writes no way
+// into the account of somebody who holds more than it does
+// (`server/core/escalate.go`, `mayWriteAWayIn`). So an address written down at
+// somebody's first sign-in, before they held anything, was refused at every
+// sign-in after they were made an administrator: a `PermissionDenied` at roster
+// each time, for a write that would have written nothing. The rule is right and
+// is not what changed. Answered before it, `Attest` would tell a caller that
+// may call it, and may not read addresses, whose address it is.
+//
+// # What counts as nothing
+//
+// Which is the server's to say, read whole (`server/core/email.go`,
+// `coreEmail.Attest`), and held to it by a test that runs each case against
+// both (`account`, `TestTheFrontDoorSkipsAnAttestationOnlyWhereRosterWouldWriteNothing`):
+// the address is a row of this person's, and the directory does not newly say
+// it checked an address nobody proved -- it does not say so, or the row is
+// stamped already. Whose word the row was written on is not asked: `Attest`
+// leaves a row of the same person as it is, whichever account vouched for it.
+//
+// Anything else calls, as it did: no row, somebody else's row, a proof the row
+// does not have, or a read that failed. Reading decides nothing; it only saves
+// the call that would do nothing.
+//
+// # Why a `Get`, and only here
+//
+// By `(tenant, address)`, the key `Attest` reads by, and a read both front
+// doors already hold; neither holds a list of the tenant's addresses, and the
+// Login App is given none (`cli.LoginMethods`). A `Get` that finds nothing is
+// a `NotFound` in roster's log, which is why the first sign-in does not read
+// ([Providers.Known]): its address is new more often than not, and the
+// `Attest` that follows says the rest. Here a `NotFound` is a directory saying
+// an address roster has not seen for this person, once, and then the row is
+// there.
+//
+// What it costs is one read at every sign-in after the first, in place of a
+// call that wrote nothing -- which was a read and a comparison at roster
+// already.
+//
+// # The refusal that remains
+//
+// Somebody who holds more than the front door, whose address at the directory
+// is one roster does not have for them, is refused at every sign-in -- the
+// read's `NotFound` and the attestation's `PermissionDenied` -- until an
+// administrator adds the address. That is the rule working: their address
+// changed at the directory, and a person writes it onto them.
+func (p *Providers) attestAgain(ctx context.Context, who pdid.Id, link *rstr.Identity, from Caller) {
+	if from.Email == "" {
+		return
+	}
+
+	held, err := p.roster.Email().Get(ctx, rstr.EmailGetRequest_builder{
+		Ref: rstr.EmailRef_builder{At: rstr.EmailRefByAt_builder{
+			TenantId: from.Tenant.Bytes(),
+			Address:  proto.String(front.Address(from.Email)),
+		}.Build()}.Build(),
+		Select: rstr.EmailSelect_builder{
+			DateVerified: proto.Bool(true),
+			Holder:       rstr.HolderSelect_builder{}.Build(),
+		}.Build(),
+	}.Build())
+	if err == nil && attestsNothing(held, who, from.Verified) {
+		return
+	}
+
+	p.attest(ctx, who, link, from)
+}
+
+// attestsNothing is whether `Attest` would leave `held` as it is, for `who`
+// and a directory that said `verified` or not ([Providers.attestAgain]).
+func attestsNothing(held *rstr.Email, who pdid.Id, verified bool) bool {
+	if !bytes.Equal(held.GetHolder().GetId(), who.Bytes()) {
+		return false
+	}
+
+	return !verified || held.GetDateVerified() != nil
 }
 
 // attest writes down the address the directory just handed over, on the word of
@@ -1464,7 +1548,7 @@ func (p *Providers) attest(ctx context.Context, who pdid.Id, link *rstr.Identity
 
 	_, _ = p.roster.Email().Attest(ctx, rstr.EmailAttestRequest_builder{
 		Holder:  rstr.HolderRef_builder{Id: who.Bytes()}.Build(),
-		Address: proto.String(front.Address(from.Email)),
+		Address: front.Address(from.Email),
 
 		// Whose word it was, which is the whole of what makes this different
 		// from an address somebody typed.
@@ -1474,7 +1558,7 @@ func (p *Providers) attest(ctx context.Context, who pdid.Id, link *rstr.Identity
 		// that does not send `email_verified` gets a row with the address and
 		// the evidence and no stamp, which is exactly right: the address is
 		// kept, and nothing claims a check that did not happen.
-		Verified: proto.Bool(from.Verified),
+		Verified: from.Verified,
 	}.Build())
 }
 

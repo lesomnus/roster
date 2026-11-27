@@ -41,6 +41,7 @@ import (
 	entsite "github.com/lesomnus/roster/internal/ent/site"
 	entteam "github.com/lesomnus/roster/internal/ent/team"
 	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/forget"
 )
 
@@ -108,7 +109,7 @@ func TestNothingIsWrittenIntoATenantThatIsGone(t *testing.T) {
 	op := addHolder(t, ctx, b.Control, controlTenant(t, ctx, b.Server), "operator")
 	boundOnControl(t, ctx, b.Server, op.Bytes(), "operators", "/roster.*/*")
 	_, err := b.Control.Ungated.Credential().Set(ctx, app.CredentialSetRequest_builder{
-		Ref: app.HolderRef_builder{Id: op.Bytes()}.Build(), Secret: []byte("an operator's own password"),
+		Holder: app.HolderRef_builder{Id: op.Bytes()}.Build(), Secret: []byte("an operator's own password"),
 	}.Build())
 	require.NoError(t, err)
 	k := signIn(t, b.Server, "operator", "an operator's own password")
@@ -585,7 +586,7 @@ func TestAFrontDoorIsNotAnsweredInATenantThatIsGone(t *testing.T) {
 	// A destruction under way: stamped, its people forgotten, and its names
 	// still there, which is where one an operator holds waits.
 	closes(t, ctx, s.Ungated, bolt)
-	x.NoError(s.Ent.Tenant.UpdateOneId(bolt.Uuid()).SetDateDestroyed(time.Now()).Exec(ctx))
+	x.NoError(s.Ent.Tenant.UpdateOneId(bolt.Uuid()).SetDateDestroyed(time.Now()).Exec(bare.TrustAdmission(ctx)))
 	who, err := s.Ent.Holder.Query().Where(entholder.TenantId(bolt.Uuid())).Ids(ctx)
 	x.NoError(err)
 	for _, h := range who {

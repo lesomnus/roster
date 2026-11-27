@@ -13,6 +13,7 @@ import (
 	"github.com/lesomnus/xli"
 	"github.com/lesomnus/xli/arg"
 	"github.com/lesomnus/xli/flg"
+	"github.com/lesomnus/z"
 
 	"github.com/lesomnus/payday/pdcmd"
 
@@ -94,7 +95,16 @@ func NewCmdVouch(c *cmd.Config) *xli.Command {
 //
 // `Ungated` on both arguments, which is what `cmd/admin.go` passes as well:
 // the wall narrows by a tenant the caller belongs to, and there is no caller.
+//
+// And refused, before anything is opened, where the deployment has operators
+// and `--as` names none ([saidWho]): every command that asks for this writes
+// somebody's way in, and a password reset by nobody is the gap `--as` exists
+// for (#284).
 func vouching(ctx context.Context, c *cmd.Config) (*cmd.Server, *vouch.Server, error) {
+	if err := saidWho(c); err != nil {
+		return nil, nil, err
+	}
+
 	s, err := built(ctx, *c)
 	if err != nil {
 		return nil, nil, err
@@ -160,9 +170,9 @@ func (w whomed) kept(ctx context.Context, method string, write func(ctx context.
 func (w whomed) issuing(kind string) *app.CredentialIssueRequest {
 	req := app.CredentialIssueRequest_builder{Kind: kind}
 	if w.alias != "" {
-		req.HolderAlias = w.alias
+		req.HolderAlias = z.Ptr(w.alias)
 	} else {
-		req.Ref = app.HolderRef_builder{Id: w.who.GetId()}.Build()
+		req.Holder = app.HolderRef_builder{Id: w.who.GetId()}.Build()
 	}
 
 	return req.Build()
@@ -171,10 +181,10 @@ func (w whomed) issuing(kind string) *app.CredentialIssueRequest {
 func whom(ctx context.Context, c *cmd.Config, s *cmd.Server, cl *xli.Command, control bool) (whomed, error) {
 	ref, named := arg.Get[pdcmd.Ref](cl, "REF")
 	if !named {
-		return whomed{}, errors.New("REF: who, as @tenant/alias or an identifier")
+		return whomed{}, invocation(errors.New("REF: who, as @tenant/alias or an identifier"))
 	}
 	if err := ref.Expect(pd.HolderDomain); err != nil {
-		return whomed{}, err
+		return whomed{}, invocation(err)
 	}
 
 	by, err := namedAt(ctx, c, s)
@@ -301,9 +311,9 @@ func newCmdVouchSet(c *cmd.Config, control bool) *xli.Command {
 
 		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
 			if v, _ := flg.Find[bool](cl, "password-stdin"); !v {
-				return errors.New(
+				return invocation(errors.New(
 					"--password-stdin: there is no flag to pass a password on, " +
-						"because an argument is in the shell history and in the process list")
+						"because an argument is in the shell history and in the process list"))
 			}
 
 			b, err := io.ReadAll(io.LimitReader(os.Stdin, 4<<10))
@@ -333,7 +343,7 @@ func newCmdVouchSet(c *cmd.Config, control bool) *xli.Command {
 			// through `Ungated`, where a frameless caller waives the reach rule.
 			if err := w.kept(ctx, app.CredentialService_Set_FullMethodName, func(ctx context.Context) error {
 				_, err := w.at.Credential().Set(ctx, app.CredentialSetRequest_builder{
-					Ref:    app.HolderRef_builder{Id: w.who.GetId()}.Build(),
+					Holder: app.HolderRef_builder{Id: w.who.GetId()}.Build(),
 					Kind:   kind,
 					Secret: []byte(secret),
 				}.Build())
@@ -388,8 +398,8 @@ func newCmdVouchUnlock(c *cmd.Config, control bool) *xli.Command {
 			if err := w.kept(ctx, app.CredentialService_Unlock_FullMethodName, func(ctx context.Context) error {
 				var err error
 				res, err = w.at.Credential().Unlock(ctx, app.CredentialUnlockRequest_builder{
-					Ref:  app.HolderRef_builder{Id: w.who.GetId()}.Build(),
-					Kind: kind,
+					Holder: app.HolderRef_builder{Id: w.who.GetId()}.Build(),
+					Kind:   kind,
 				}.Build())
 
 				return err
@@ -401,7 +411,7 @@ func newCmdVouchUnlock(c *cmd.Config, control bool) *xli.Command {
 			// is not" from "it was never locked" -- which is the difference
 			// between having fixed something and having looked in the wrong
 			// place.
-			if u := res.GetDateLocked(); u != nil {
+			if u := res.GetDateUnlocked(); u != nil {
 				fmt.Fprintf(os.Stderr, "was locked until %s; open now.\n", u.AsTime().Format("15:04:05"))
 			} else {
 				fmt.Fprintln(os.Stderr, "was not locked.")
@@ -425,7 +435,7 @@ func newCmdVouchUnlock(c *cmd.Config, control bool) *xli.Command {
 func newCmdOperatorEnrol(c *cmd.Config) *xli.Command {
 	return &xli.Command{
 		Name:  "enrol",
-		Brief: "make an authenticator app's seed for an operator, printed once as an otpauth:// Uri",
+		Brief: "make an authenticator app's seed for an operator, printed once as an otpauth:// URI",
 
 		Args: refArg(),
 
@@ -455,7 +465,7 @@ func newCmdOperatorEnrol(c *cmd.Config) *xli.Command {
 			if err := w.kept(ctx, app.CredentialService_Enrol_FullMethodName, func(ctx context.Context) error {
 				var err error
 				v, err = w.at.Credential().Enrol(ctx, app.CredentialEnrolRequest_builder{
-					Ref:    app.HolderRef_builder{Id: w.who.GetId()}.Build(),
+					Holder: app.HolderRef_builder{Id: w.who.GetId()}.Build(),
 					Kind:   vouch.KindTotp,
 					Name:   name,
 					Issuer: issuer,
@@ -468,7 +478,7 @@ func newCmdOperatorEnrol(c *cmd.Config) *xli.Command {
 
 			fmt.Fprintf(os.Stdout, "%s\n", v.GetUri())
 			fmt.Fprintf(os.Stderr,
-				"the seed is the `secret` parameter of the Uri, and this is the only time it is "+
+				"the seed is the `secret` parameter of the URI, and this is the only time it is "+
 					"shown. It does not count until it is proved: one code, via\n  roster control vouch "+
 					"prove --code-stdin%s @%s\n",
 				nameFlag(name), w.alias)
@@ -502,7 +512,7 @@ func newCmdOperatorProve(c *cmd.Config) *xli.Command {
 
 		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
 			if v, _ := flg.Find[bool](cl, "code-stdin"); !v {
-				return errors.New("--code-stdin: the code is read from stdin, as every secret here is")
+				return invocation(errors.New("--code-stdin: the code is read from stdin, as every secret here is"))
 			}
 
 			b, err := io.ReadAll(io.LimitReader(os.Stdin, 4<<10))
@@ -550,7 +560,9 @@ func newCmdOperatorProve(c *cmd.Config) *xli.Command {
 				return err
 			}
 			if !slices.Contains(res.GetSatisfied(), vouch.KindTotp) {
-				return errors.New("no: that is not a code this seed makes now. Nothing is proved")
+				// The check ran to its end and said no: status 3, as `vouch
+				// verify`'s no is (#284).
+				return finding(errors.New("no: that is not a code this seed makes now. Nothing is proved"))
 			}
 
 			fmt.Fprintln(os.Stderr, "proved; it counts from now on.")

@@ -64,7 +64,7 @@ func TestTheDirectorysKeyIsTheManualsList(t *testing.T) {
 	x.NoError(err)
 	var installed []string
 	for _, line := range strings.Split(string(seed), "\n") {
-		if strings.Contains(line, "--role") && strings.HasSuffix(strings.TrimSpace(line), "directory >/dev/null") {
+		if strings.Contains(line, "--allow") && strings.HasSuffix(strings.TrimSpace(line), "directory >/dev/null") {
 			installed = methods.FindAllString(line, -1)
 		}
 	}
@@ -86,17 +86,17 @@ func TestLdapServeIsToldEverything(t *testing.T) {
 		return cli.Cmd(&cmd.Config{}).Run(ctx, append([]string{"--config=", "ldap", "serve"}, args...))
 	}
 	roster := b.Hers.Client.Addr
-	key := "newco=" + b.Hers.Client.Auth.Credential
+	key := "newco=" + b.Token
 
-	x.ErrorContains(serve("--insecure", "--key", key), "--roster")
-	x.ErrorContains(serve("--roster", roster, "--insecure"), "--key")
-	x.ErrorContains(serve("--roster", roster, "--insecure", "--key", "newco"), "alias=token")
-	x.ErrorContains(serve("--roster", roster, "--insecure", "--key", key, "--bind", "maybe"), "--bind")
-	x.ErrorContains(serve("--roster", roster, "--insecure", "--key", key, "--base", "newco"), "--base")
-	x.ErrorContains(serve("--roster", roster, "--insecure", "--key", key, "--listen-tls", ":0"), "--tls")
-	x.ErrorContains(serve("--roster", roster, "--insecure", "--key", key, "--require-tls"), "--tls")
-	x.ErrorContains(serve("--roster", roster, "--insecure", "--key", key, "--base", "other=o=other"), "no key or nomination for it")
-	x.ErrorContains(serve("--roster", roster, "--insecure", "--key", "other="+b.Hers.Client.Auth.Credential), "cannot see",
+	x.ErrorContains(serve("--insecure", "--tenant-key", key), "--roster")
+	x.ErrorContains(serve("--roster", roster, "--insecure"), "--tenant-key")
+	x.ErrorContains(serve("--roster", roster, "--insecure", "--tenant-key", "newco"), "alias=token")
+	x.ErrorContains(serve("--roster", roster, "--insecure", "--tenant-key", key, "--bind", "maybe"), "--bind")
+	x.ErrorContains(serve("--roster", roster, "--insecure", "--tenant-key", key, "--base", "newco"), "--base")
+	x.ErrorContains(serve("--roster", roster, "--insecure", "--tenant-key", key, "--listen-tls", ":0"), "--tls")
+	x.ErrorContains(serve("--roster", roster, "--insecure", "--tenant-key", key, "--require-tls"), "--tls")
+	x.ErrorContains(serve("--roster", roster, "--insecure", "--tenant-key", key, "--base", "other=o=other"), "no key or nomination for it")
+	x.ErrorContains(serve("--roster", roster, "--insecure", "--tenant-key", "other="+b.Token), "cannot see",
 		"a key for one tenant was taken as another's")
 
 	// bob's app password: a key on his own row, `Me.Get` and nothing else.
@@ -110,7 +110,7 @@ func TestLdapServeIsToldEverything(t *testing.T) {
 
 	// Told everything, from the environment for the key the way a service
 	// file would, on a port this test picked.
-	t.Setenv(cli.LdapKeyPrefix+"NEWCO", b.Hers.Client.Auth.Credential)
+	t.Setenv(cli.LdapKeyPrefix+"NEWCO", b.Token)
 	l, addr := listening(t)
 	run, cancel := context.WithCancel(cmd.Held(ctx, l))
 	done := make(chan error, 1)

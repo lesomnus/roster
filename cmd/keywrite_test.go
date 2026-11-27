@@ -3,6 +3,7 @@ package cmd_test
 import (
 	"testing"
 
+	"github.com/lesomnus/z"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -70,9 +71,7 @@ func TestAGeneralWriteDoesNotOpenAKeysRow(t *testing.T) {
 	x.Equal(codes.Unimplemented, status.Code(err), "Patch: %v", err)
 	x.ErrorContains(err, "is not served")
 
-	_, err = c.Apply(as, app.ApiKeyApplyRequest_builder{Ref: theirs}.Build())
-	x.Equal(codes.Unimplemented, status.Code(err), "Apply: %v", err)
-	x.ErrorContains(err, "is not served")
+	// And a key has no `Apply`, which nothing here calls (#531).
 
 	t.Run("and the verbs of its own are still there", func(t *testing.T) {
 		x := require.New(t)
@@ -88,7 +87,7 @@ func TestAGeneralWriteDoesNotOpenAKeysRow(t *testing.T) {
 		// And minted, held to its rule, which is the point of a verb of its
 		// own: nobody hands out what they do not hold.
 		_, err = c.Issue(as, app.ApiKeyIssueRequest_builder{
-			HolderAlias: "another", Alias: "wider", Methods: []string{"/roster.*/*"},
+			HolderAlias: z.Ptr("another"), Alias: "wider", Methods: []string{"/roster.*/*"},
 		}.Build())
 		x.Equal(codes.PermissionDenied, status.Code(err), "%v", err)
 	})

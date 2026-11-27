@@ -2,15 +2,19 @@ package core
 
 import (
 	"context"
+	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/lesomnus/otx/log"
 	"github.com/lesomnus/z"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/lesomnus/payday/access"
+	"github.com/lesomnus/payday/frame"
 	"github.com/lesomnus/payday/pdid"
 	sqlpage "github.com/protobuf-orm/ent/dialect/sql/sqlpage"
 
@@ -31,7 +35,9 @@ import (
 // looser setting. Two fields, both of them things a holder carries **about
 // itself**, and neither of them anything the wall, the trail or a permission
 // reads. Nothing here moves somebody between tenants, renames them into
-// somebody else's alias, or changes what they may do.
+// somebody else's alias, or changes what they may do. And of the profile, what
+// an organisation says of somebody is not theirs to change on their own row
+// ([Organisational]).
 //
 // # Why it is implemented with `Patch`
 //
@@ -79,6 +85,15 @@ func (s coreHolder) Update(ctx context.Context, req *app.HolderUpdateRequest) (*
 	// neither -- so a caller updating a profile does not have to know what is
 	// in `data`, and cannot erase it by not knowing.
 	if req.HasProfile() {
+		// What their organisation says of them is kept, where the row is the
+		// caller's own (`own.go`).
+		whose, err := pdid.From(got.GetId())
+		if err != nil {
+			return nil, err
+		}
+		if err := s.keepsWhatTheOrganisationSays(ctx, whose, got.GetProfile(), req.GetProfile()); err != nil {
+			return nil, err
+		}
 		patch.Profile = req.GetProfile()
 
 		// One picture in two forms (`holder_svc.ext.proto`): a profile naming
@@ -96,7 +111,7 @@ func (s coreHolder) Update(ctx context.Context, req *app.HolderUpdateRequest) (*
 		patch.Data = req.GetData()
 	}
 
-	return s.HolderServiceServer.Patch(ctx, patch.Build())
+	return versioned(s.HolderServiceServer.Patch(ctx, patch.Build()))
 }
 
 // Realias writes the index, which is what makes it a method of its own and not
@@ -137,11 +152,11 @@ func (s coreHolder) Realias(ctx context.Context, req *app.HolderRealiasRequest) 
 		return nil, err
 	}
 
-	return s.HolderServiceServer.Patch(ctx, app.HolderPatchRequest_builder{
+	return versioned(s.HolderServiceServer.Patch(ctx, app.HolderPatchRequest_builder{
 		Ref:         req.GetRef(),
 		Alias:       z.Ptr(req.GetAlias()),
 		DateUpdated: req.GetDateUpdated(),
-	}.Build())
+	}.Build()))
 }
 
 // Disable, Enable and Invalidate are the two facts an operator writes about
@@ -201,8 +216,9 @@ func (s coreHolder) Disable(ctx context.Context, req *app.HolderDisableRequest) 
 			Ref: req.GetRef(),
 
 			// The suspension is the operator's now, whoever made it: a
-			// directory lifts only what it put there (`Holder.directory`).
-			Directory: z.Ptr(""),
+			// directory lifts only what it put there
+			// (`Holder.directory_standing`).
+			DirectoryStanding: z.Ptr(app.DirectoryStanding_DIRECTORY_STANDING_UNSPECIFIED),
 		}
 
 		// Since when is when they were first suspended, so somebody suspended
@@ -228,14 +244,17 @@ func (s coreHolder) Disable(ctx context.Context, req *app.HolderDisableRequest) 
 		}
 		lock(&patch, was)
 
+		// The write's own refusal is told from the rule's around it here,
+		// where it is still the write's: a tenant left with nobody
+		// administering it is `FailedPrecondition` too, and is no version.
 		var out *app.Holder
 		err = s.keepsTheirs(ctx, req.GetRef(), "suspending them", func(next app.Server) error {
 			var err error
-			out, err = next.Holder().Patch(ctx, patch.Build())
+			out, err = versioned(next.Holder().Patch(ctx, patch.Build()))
 
 			return err
 		})
-		if kept && req.GetDateUpdated() == nil && status.Code(err) == codes.FailedPrecondition {
+		if kept && req.GetDateUpdated() == nil && status.Code(err) == codes.Aborted {
 			continue
 		}
 
@@ -248,13 +267,13 @@ func (s coreHolder) Enable(ctx context.Context, req *app.HolderEnableRequest) (*
 		return nil, err
 	}
 	patch := app.HolderPatchRequest_builder{
-		Ref:              req.GetRef(),
-		DateDisabledNull: z.Ptr(true),
-		Directory:        z.Ptr(""),
+		Ref:               req.GetRef(),
+		DateDisabledNull:  z.Ptr(true),
+		DirectoryStanding: z.Ptr(app.DirectoryStanding_DIRECTORY_STANDING_UNSPECIFIED),
 	}
 	lock(&patch, req.GetDateUpdated())
 
-	return s.HolderServiceServer.Patch(ctx, patch.Build())
+	return versioned(s.HolderServiceServer.Patch(ctx, patch.Build()))
 }
 
 // lock carries the caller's version through, or declines the check when they
@@ -286,6 +305,38 @@ func lock(patch *app.HolderPatchRequest_builder, was *timestamppb.Timestamp) {
 	patch.DateUpdatedForce = z.Ptr(true)
 }
 
+// errMoved is what every verb that takes a version answers for one that has
+// moved since the caller read it.
+//
+// `Aborted`, and not the `FailedPrecondition` the generated `Patch` answers
+// it with: that is the code of every rule's refusal, which sending again does
+// not mend, and this is the one refusal a caller mends by reading the row
+// again and sending the write again. Over HTTP it is 409, and not the 400 of
+// a request that cannot be taken as it is written. And one sentence, which
+// names the field, wherever it is answered from.
+var errMoved = status.Error(codes.Aborted,
+	"date_updated: it has changed since the version you sent; read it again and send the write again")
+
+// versioned is a verb's answer for a write it made with nothing but the
+// caller's version as its condition: a condition that did not hold is that
+// version having moved, and is answered [errMoved]; anything else is answered
+// as it is.
+//
+// Each verb turns it here, at its own edge, because the generated `Patch`
+// goes on answering what it answers in process, where a write with tests of
+// its own reads `FailedPrecondition` as one of them failing (`Widen`,
+// `Narrow`). A verb whose write has another condition beside the version
+// tells the two apart itself ([coreTenant.written]); and a refusal of a rule
+// made around the write is no version, so a verb that holds its write to one
+// turns the write's answer inside it ([coreHolder.Disable]).
+func versioned[T any](v T, err error) (T, error) {
+	if status.Code(err) == codes.FailedPrecondition {
+		return v, errMoved
+	}
+
+	return v, err
+}
+
 // Invalidate stamps now, and takes no time from anybody.
 //
 // Monotonic without reading the row first, which is what the missing argument
@@ -299,7 +350,7 @@ func (s coreHolder) Invalidate(ctx context.Context, req *app.HolderInvalidateReq
 	}
 	lock(&patch, req.GetDateUpdated())
 
-	return s.HolderServiceServer.Patch(ctx, patch.Build())
+	return versioned(s.HolderServiceServer.Patch(ctx, patch.Build()))
 }
 
 // SignsIn answers how somebody signs in, without the verifier.
@@ -414,8 +465,8 @@ func (s coreHolder) SignsIn(ctx context.Context, req *app.HolderSignsInRequest) 
 			if u := c.GetDateRotated(); u != nil {
 				f.DateRotated = u
 			}
-			if u := c.GetDateLocked(); u != nil && u.AsTime().After(time.Now()) {
-				f.DateLocked = u
+			if u := c.GetDateUnlocked(); u != nil && u.AsTime().After(time.Now()) {
+				f.DateUnlocked = u
 			}
 
 			res.Credentials = append(res.Credentials, f.Build())
@@ -424,6 +475,53 @@ func (s coreHolder) SignsIn(ctx context.Context, req *app.HolderSignsInRequest) 
 		if after = page.GetNext(); after == "" {
 			break
 		}
+	}
+
+	// Their badge, beside the rest and not among them: it opens a station,
+	// and nothing that signs anybody in reads it. Written out as the
+	// credentials are, so the code and the verifier are absent rather than
+	// deselected.
+	b, err := s.Next().Badge().Get(ctx, app.BadgeGetRequest_builder{
+		Ref: app.BadgeRef_builder{Holder: app.BadgeRefByHolder_builder{Holder: who}.Build()}.Build(),
+		Select: app.BadgeSelect_builder{
+			DateRotated: z.Ptr(true),
+			DateLocked:  z.Ptr(true),
+		}.Build(),
+	}.Build())
+	switch {
+	case err == nil:
+		f := app.SignInBadge_builder{}
+		if u := b.GetDateRotated(); u != nil {
+			f.DateRotated = u
+		}
+		if s.badges.locked(b, time.Now()) {
+			f.DateLocked = b.GetDateLocked()
+		}
+		res.Badge = f.Build()
+	case status.Code(err) != codes.NotFound:
+		return nil, err
+	}
+
+	// The alias of each app a key is for, read once each, as the caller
+	// reads a holder: what a screen draws beside the identifier.
+	aliases := map[string]string{}
+	aliasOf := func(of []byte) (string, error) {
+		if len(of) == 0 {
+			return "", nil
+		}
+		if v, ok := aliases[string(of)]; ok {
+			return v, nil
+		}
+		h, err := s.Next().Holder().Get(ctx, app.HolderGetRequest_builder{
+			Ref:    app.HolderRef_builder{Id: of}.Build(),
+			Select: app.HolderSelect_builder{Alias: z.Ptr(true)}.Build(),
+		}.Build())
+		if err != nil && status.Code(err) != codes.NotFound {
+			return "", err
+		}
+		aliases[string(of)] = h.GetAlias()
+
+		return h.GetAlias(), nil
 	}
 
 	for after := ""; ; {
@@ -446,9 +544,16 @@ func (s coreHolder) SignsIn(ctx context.Context, req *app.HolderSignsInRequest) 
 				Id:      k.GetId(),
 				Alias:   k.GetAlias(),
 				Methods: k.GetMethods(),
+				App:     k.GetApp().GetId(),
+				Scope:   k.GetScope(),
 			}
-			if u := k.GetDateExpires(); u != nil {
-				f.DateExpires = u
+			alias, err := aliasOf(k.GetApp().GetId())
+			if err != nil {
+				return nil, err
+			}
+			f.AppAlias = alias
+			if u := k.GetDateExpired(); u != nil {
+				f.DateExpired = u
 			}
 			if u := k.GetDateUsed(); u != nil {
 				f.DateUsed = u
@@ -471,6 +576,14 @@ func (s coreHolder) SignsIn(ctx context.Context, req *app.HolderSignsInRequest) 
 const signsInPage = 100
 
 func (s coreHolder) Reaches(ctx context.Context, req *app.HolderReachesRequest) (*app.HolderReachesResponse, error) {
+	// Which app's roles, asked before anything about the person: a caller
+	// who may not be answered about that app is told so whoever they asked
+	// about.
+	at, err := s.reachedAt(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+
 	v, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{
 		Ref: req.GetRef(),
 		Select: app.HolderSelect_builder{
@@ -493,7 +606,7 @@ func (s coreHolder) Reaches(ctx context.Context, req *app.HolderReachesRequest) 
 		// a deployment key as itself -- was answered their bindings for as
 		// long as the tenant was closed, while `standing` asked by the same
 		// key refused them.
-		return app.HolderReachesResponse_builder{EverySite: z.Ptr(false)}.Build(), nil
+		return app.HolderReachesResponse_builder{EverySite: false}.Build(), nil
 	}
 	if s.rules.Held == nil {
 		return nil, status.Error(codes.Unimplemented,
@@ -505,22 +618,135 @@ func (s coreHolder) Reaches(ctx context.Context, req *app.HolderReachesRequest) 
 		return nil, err
 	}
 
-	ms, sites, every, err := s.rules.Held(ctx, who)
+	ms, sites, apps, every, err := s.rules.Held(ctx, who, at)
 	if err != nil {
 		return nil, err
 	}
 
-	res := app.HolderReachesResponse_builder{Methods: ms, EverySite: z.Ptr(every)}
+	res := app.HolderReachesResponse_builder{Methods: ms, EverySite: every}
 	for _, k := range sites {
 		res.Sites = append(res.Sites, k.Bytes())
 	}
+	for _, k := range apps {
+		res.Apps = append(res.Apps, k.Bytes())
+	}
 	if s.rules.Everywhere != nil {
-		if res.Everywhere, err = s.rules.Everywhere(ctx, who); err != nil {
+		if res.Everywhere, err = s.rules.Everywhere(ctx, who, at); err != nil {
 			return nil, err
 		}
 	}
 
 	return res.Build(), nil
+}
+
+// reachedAt is the app a `Reaches` is answered at: the one the request names,
+// roster's own ([pdid.Nil]) where it says `roster`, and the caller itself
+// where it says neither -- an app asking what somebody may call at it.
+//
+// # Who is answered about which app
+//
+// The caller about itself, as anybody was answered before a role said whose
+// it is: the wall, and a role naming the method. About another app, whoever
+// holds `BindingService/List` across the tenant or for that app; about
+// roster, across the tenant -- since that is what reads the parts this adds
+// up, the bindings and through them the roles, and an app is answered nothing
+// it could not read. An app installed with `reach.Methods` holds no list, and
+// is answered about itself alone. And somebody who holds `Reaches` itself for
+// one app alone (`Binding.app`) is answered at that app and refused
+// everywhere else, about themselves as an app among them.
+//
+// The deployment's own work is not asked, as nowhere is: a command at the box,
+// what applies a file, the operators' port. With no frame there is nobody to
+// be the caller, and neither is roster's.
+func (s coreHolder) reachedAt(ctx context.Context, req *app.HolderReachesRequest) (pdid.Id, error) {
+	f, framed := frame.From(ctx)
+	self := pdid.Nil
+	if framed {
+		self = f.Actor
+	}
+
+	var (
+		at    pdid.Id
+		asked string
+	)
+	switch {
+	case req.GetRoster():
+		at, asked = pdid.Nil, "roster"
+	case req.GetApp() != nil:
+		k, err := s.holderOf(ctx, req.GetApp())
+		if err != nil {
+			return pdid.Nil, err
+		}
+		at, asked = k, "app"
+		if k == self {
+			asked = "self"
+		}
+	default:
+		at, asked = self, "self"
+	}
+	if s.deployment(ctx) {
+		return at, nil
+	}
+
+	// Held for one app alone (`Binding.app`), `Reaches` is answered at that
+	// app and nowhere else: not at roster, not at another app, and not about
+	// the caller as an app, which is another.
+	apps, sites, whole, err := s.heldFor(ctx, app.HolderService_Reaches_FullMethodName)
+	if err != nil {
+		return pdid.Nil, err
+	}
+	if !whole && len(sites) == 0 && len(apps) > 0 {
+		if at != pdid.Nil && slices.Contains(apps, at) {
+			return at, nil
+		}
+		if asked == "self" {
+			asked = "app"
+		}
+
+		return pdid.Nil, s.reachedNowhere(asked)
+	}
+	if asked == "self" {
+		return at, nil
+	}
+
+	if s.rules.Everywhere == nil {
+		return pdid.Nil, status.Error(codes.PermissionDenied,
+			"this server cannot say what you hold across the tenant, so it will not answer about anybody but yourself")
+	}
+	held, err := s.rules.Everywhere(ctx, f.Actor, pdid.Nil)
+	if err != nil {
+		return pdid.Nil, err
+	}
+	if slices.ContainsFunc(held, func(m string) bool { return frame.Covers(m, app.BindingService_List_FullMethodName) }) {
+		return at, nil
+	}
+	if asked == "app" {
+		// Or for that app (`Binding.app`): its administrator reads the
+		// bindings of its roles, which this adds up. Not at roster, which is
+		// the tenant's whole.
+		mine, err := s.heldForApp(ctx, app.BindingService_List_FullMethodName, at)
+		if err != nil {
+			return pdid.Nil, err
+		}
+		if mine {
+			return at, nil
+		}
+	}
+
+	return pdid.Nil, s.reachedNowhere(asked)
+}
+
+// reachedNowhere is the refusal of a `Reaches` asked at roster or at another
+// app by somebody who may not be answered there.
+func (s coreHolder) reachedNowhere(asked string) error {
+	where, wide := "at roster", "across the tenant"
+	if asked == "app" {
+		where, wide = "at another app", "across the tenant or for that app"
+	}
+
+	return status.Errorf(codes.PermissionDenied,
+		"%s: what somebody may call %s is answered to whoever holds %s %s, whose lists it adds up; "+
+			"an app asks about itself by naming neither", asked, where, app.BindingService_List_FullMethodName, wide)
 }
 
 // SearchPageSize is what a search answers with when it was not told, and
@@ -626,7 +852,10 @@ func (s coreHolder) Search(ctx context.Context, req *app.HolderSearchRequest) (*
 				return nil, err
 			}
 			if last, err = sqlpage.Encode(v.GetDateCreated().AsTime(), id.Uuid()); err != nil {
-				return nil, status.Errorf(codes.Internal, "next: %s", err)
+				// The log's, and not the caller's: nothing they sent is wrong.
+				log.From(ctx).ErrorContext(ctx, "holder: could not say where the next page begins", slog.Any("err", err))
+
+				return nil, status.Error(codes.Internal, "could not say where the next page begins")
 			}
 		}
 

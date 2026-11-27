@@ -23,7 +23,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/role.proto.
  */
 export const file_app_role: GenFile = /*@__PURE__*/
-  fileDesc("Cg5hcHAvcm9sZS5wcm90bxIGcm9zdGVyIvkECgRSb2xlEhcKAmlkGAEgASgMQgvqghYHEEAoAYIBABImCgZ0ZW5hbnQYAiABKAsyDi5yb3N0ZXIuVGVuYW50QgbyghYCQAESJAoEc2l0ZRgDIAEoCzIMLnJvc3Rlci5TaXRlQgjyghYEOAFAARIVCgVhbGlhcxgEIAEoCUIGqsEWAhgAEhQKBG5hbWUYBSABKAlCBqrBFgIYABIUCgRkZXNjGAYgASgJQgaqwRYCGAASMAoGbGFiZWxzGAcgAygLMhgucm9zdGVyLlJvbGUuTGFiZWxzRW50cnlCBqrBFgIYABIXCgdtZXRob2RzGAggAygJQgaqwRYCGAASOQoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA4oBABI4CgtkYXRlX2VyYXNlZBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOSAQASOwoMZGF0ZV9jcmVhdGVkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIJ6oIWBUABggEAGi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAE6mgHK/BVTEgIQARosEgRwYWdlGgoKBnRlbmFudBACGhAKDGRhdGVfY3JlYXRlZBAPGgYKAmlkEAEaHxIEc2x1ZxoJCgVhbGlhcxAEGgoKBnRlbmFudBACMAGKuxY/CA8yOwoSChAKDGRhdGVfY3JlYXRlZBAPCggKBgoCaWQQARoFCgNyZWYaCAoGdGVuYW50GgYKBHNpdGUgFChkIuQECgdCaW5kaW5nEhcKAmlkGAEgASgMQgvqghYHEEAoAYIBABIiCgRyb2xlGAIgASgLMgwucm9zdGVyLlJvbGVCBvKCFgJAARIkCgRzaXRlGAMgASgLMgwucm9zdGVyLlNpdGVCCPKCFgQ4AUABEigKBmhvbGRlchgIIAEoCzIOLnJvc3Rlci5Ib2xkZXJCCPKCFgQ4AUABEiYKBWdyb3VwGAkgASgLMg0ucm9zdGVyLkdyb3VwQgjyghYEOAFAARIzCgZsYWJlbHMYByADKAsyGy5yb3N0ZXIuQmluZGluZy5MYWJlbHNFbnRyeUIGqsEWAhgBEjkKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOKAQASOAoLZGF0ZV9lcmFzZWQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDkgEAEjsKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCCeqCFgVAAYIBABotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBOo0ByvwVJhICEAEaIBIEcGFnZRoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABirsWXwgSMkwKEgoQCgxkYXRlX2NyZWF0ZWQQDwoICgYKAmlkEAEaBQoDcmVmGgYKBHJvbGUaCAoGaG9sZGVyGgcKBWdyb3VwGgYKBHNpdGUgFChkIg0KC3JvbGUudGVuYW50QiZaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHKSAwIIAmIIZWRpdGlvbnNw6Ac", [file_roster_payday_tenant, file_roster_payday_holder, file_app_site, file_app_group, file_google_protobuf_timestamp, file_orm, file_payday]);
+  fileDesc("Cg5hcHAvcm9sZS5wcm90bxIGcm9zdGVyIskFCgRSb2xlEhcKAmlkGAEgASgMQgvqghYHEEAoAYIBABImCgZ0ZW5hbnQYAiABKAsyDi5yb3N0ZXIuVGVuYW50QgbyghYCQAESJAoEc2l0ZRgDIAEoCzIMLnJvc3Rlci5TaXRlQgjyghYEOAFAARIVCgVhbGlhcxgEIAEoCUIGqsEWAhgAEhQKBG5hbWUYBSABKAlCBqrBFgIYABIUCgRkZXNjGAYgASgJQgaqwRYCGAASMAoGbGFiZWxzGAcgAygLMhgucm9zdGVyLlJvbGUuTGFiZWxzRW50cnlCBqrBFgIYABIXCgdtZXRob2RzGAggAygJQgaqwRYCGAASJwoDYXBwGAkgASgLMg4ucm9zdGVyLkhvbGRlckIK8oIWBjgBQAFIARI5CgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDigEAEjgKC2RhdGVfZXJhc2VkGA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA5IBABI7CgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgnqghYFQAGCAQAaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ATrBAcr8FXMSD4IBAIoBAJIBAJoBAKIBABosEgRwYWdlGgoKBnRlbmFudBACGhAKDGRhdGVfY3JlYXRlZBAPGgYKAmlkEAEaHxIEc2x1ZxoJCgVhbGlhcxAEGgoKBnRlbmFudBACMAEaERIGYnlfYXBwGgcKA2FwcBAJirsWRggPMkIKEgoQCgxkYXRlX2NyZWF0ZWQQDwoICgYKAmlkEAEaBQoDcmVmGggKBnRlbmFudBoGCgRzaXRlGgUKA2FwcCAUKGQi4QUKB0JpbmRpbmcSFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEiIKBHJvbGUYAiABKAsyDC5yb3N0ZXIuUm9sZUIG8oIWAkABEiQKBHNpdGUYAyABKAsyDC5yb3N0ZXIuU2l0ZUII8oIWBDgBQAESKAoGaG9sZGVyGAggASgLMg4ucm9zdGVyLkhvbGRlckII8oIWBDgBQAESJgoFZ3JvdXAYCSABKAsyDS5yb3N0ZXIuR3JvdXBCCPKCFgQ4AUABEicKA2FwcBgKIAEoCzIOLnJvc3Rlci5Ib2xkZXJCCvKCFgY4AUABSAESMwoGbGFiZWxzGAcgAygLMhsucm9zdGVyLkJpbmRpbmcuTGFiZWxzRW50cnlCBqrBFgIYARI5CgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDigEAEjgKC2RhdGVfZXJhc2VkGA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA5IBABI7CgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgnqghYFQAGCAQAaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ATrhAcr8FXMSDIIBAIoBAJIBAJoBABogEgRwYWdlGhAKDGRhdGVfY3JlYXRlZBAPGgYKAmlkEAEaFxIJYnlfaG9sZGVyGgoKBmhvbGRlchAIGhUSCGJ5X2dyb3VwGgkKBWdyb3VwEAkaERIGYnlfYXBwGgcKA2FwcBAKirsWZggSMlMKEgoQCgxkYXRlX2NyZWF0ZWQQDwoICgYKAmlkEAEaBQoDcmVmGgYKBHJvbGUaCAoGaG9sZGVyGgcKBWdyb3VwGgYKBHNpdGUaBQoDYXBwIBQoZCINCgtyb2xlLnRlbmFudEImWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RykgMCCAJiCGVkaXRpb25zcOgH", [file_roster_payday_tenant, file_roster_payday_holder, file_app_site, file_app_group, file_google_protobuf_timestamp, file_orm, file_payday]);
 
 /**
  * Role is a named set of RPCs somebody may call.
@@ -145,6 +145,40 @@ export type Role = Message<"roster.Role"> & {
   methods: string[];
 
   /**
+   * The app whose methods `methods` names, as the holder that app is answered
+   * as in this tenant; empty is roster's own.
+   *
+   * # A grant is at one app
+   *
+   * A method's name is held across a tenant, and every app is answered the
+   * whole of what somebody holds -- so a role naming a method two apps both
+   * serve was a grant at both, and whoever could hand the name out handed it
+   * out wherever it was read. Said here, a role is read by the app it names
+   * and by nobody else: roster's gate and wall read roster's roles alone
+   * (`cmd/policy.go`), and nobody hands out a method at an app who does not
+   * hold it there (`server/core/escalate.go`).
+   *
+   * One of the role's own tenant and not erased, and that is all that is
+   * asked of it: roster does not tell an app from a person to decide
+   * anything, only what each holds. Set when the role is made and never
+   * after, so `Widen`, `Narrow` and an erase keep it.
+   *
+   * A role of an app's reaches somebody by a binding to them, across the
+   * tenant or in a site, or by a binding to a group of that app, and is held
+   * in no team: so the app's own lists are everybody who holds anything at
+   * it.
+   *
+   * Its alias is still one within the tenant, whichever app's it is:
+   * `@acme/viewer` names one role.
+   *
+   * The holder's row is not deleted while a role names it here: the store
+   * refuses it, since a role that named no app would be one of roster's.
+   *
+   * @generated from field: roster.Holder app = 9;
+   */
+  app?: Holder | undefined;
+
+  /**
    * @generated from field: google.protobuf.Timestamp date_updated = 13;
    */
   dateUpdated?: Timestamp | undefined;
@@ -232,6 +266,35 @@ export type Binding = Message<"roster.Binding"> & {
    * @generated from field: roster.Group group = 9;
    */
   group?: Group | undefined;
+
+  /**
+   * The app this role of roster's is held for, as the holder that app is
+   * answered as; empty is the tenant's whole.
+   *
+   * # roster's verbs, held for one app
+   *
+   * *This role of roster's, over what is that app's and nothing else*: its
+   * roles, the bindings of them, its groups and their memberships, and the
+   * keys that are for it (`ApiKey.app`). It is what
+   * an app's administrator holds -- they put people into the app's groups and
+   * bind them the app's roles, and make a second administrator -- and it
+   * narrows as `site` narrows, so the two are not said together.
+   *
+   * Only for a role of roster's that names nothing but the verbs that reach an
+   * app's rows (`server/core`, `ForAnApp`), and the gate counts it for those
+   * alone whatever the role names after (`cmd/policy.go`); a binding of an
+   * app's own role says no app, since the role says it. What is held for one
+   * app is handed out for that app and no wider.
+   *
+   * One of the tenant's and not erased, set when the binding is made and never
+   * after.
+   *
+   * The holder's row is not deleted while a binding names it here: the store
+   * refuses it, since a binding that named no app would be held for roster.
+   *
+   * @generated from field: roster.Holder app = 10;
+   */
+  app?: Holder | undefined;
 
   /**
    * Whatever the deployment keeps about this row that the schema does not name.

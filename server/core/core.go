@@ -104,10 +104,18 @@ type Core struct {
 	// password is what a new password has to be, beyond not being leaked.
 	password Password
 
+	// badges is what a station's badge and PIN are held to (`vouch.badge`),
+	// which `BadgeService` reads and nothing about a password does.
+	badges Badge
+
 	// restoreWithin is `tenant.restore_within`: how long after a tenant closed
 	// [coreTenant.Restore] may still undo it. Zero is no window, which makes
 	// destroying an operator's act and leaves a close undoable until then.
 	restoreWithin time.Duration
+
+	// delegationLife is `delegation.life`: how long a delegation somebody
+	// hands an app may live. Zero is [DelegationLife].
+	delegationLife time.Duration
 
 	// proving is how a tenant's claim on a hostname is checked, and nil is a
 	// deployment that cannot check one.
@@ -197,6 +205,16 @@ func WithPassword(v Password) Option { return func(s *Core) { s.password = v } }
 // `Tenant.Restore` to refuse a close whose grace has run out.
 func WithRestoreWithin(v time.Duration) Option { return func(s *Core) { s.restoreWithin = v } }
 
+// WithDelegationLife gives the layer `delegation.life`, for
+// `Delegation.Issue` to bound what it mints by.
+func WithDelegationLife(v time.Duration) Option { return func(s *Core) { s.delegationLife = v } }
+
+// DelegationLife is how long a delegation somebody hands an app may live
+// where `delegation.life` says nothing: a day. Long enough that an app's page
+// asks once in a working day and not at every write; short enough that a
+// delegation nobody ended is gone by the next.
+const DelegationLife = 24 * time.Hour
+
 // WithProving gives the layer what answers whether a hostname's challenge is
 // published; nil is a deployment that cannot ask. See [Core.proving].
 func WithProving(v prove.Resolver) Option { return func(s *Core) { s.proving = v } }
@@ -238,15 +256,17 @@ type Rules struct {
 	// attempted. See [Releasing].
 	Releasing Releasing
 
-	// Held is the same union as [Rules.Holding], in the shape a page reads:
-	// the method patterns, the sites, and whether a binding reaches the whole
-	// tenant. It is what `Holder.Reaches` answers with and what `MeService.Get`
-	// answers about the caller -- one function, so the two cannot disagree.
-	// Nil is a stack that cannot say, and `Reaches` says so.
+	// Held is the same union as [Rules.Holding] at one app, in the shape a
+	// page reads: the method patterns, the sites, and whether a binding
+	// reaches the whole tenant. It is what `Holder.Reaches` answers with and,
+	// at roster, what `MeService.Get` answers about the caller -- one
+	// function, so the two cannot disagree. Nil is a stack that cannot say,
+	// and `Reaches` says so.
 	Held Held
 
 	// Everywhere is [Held] without a site or a team: what `Holder.Reaches`
-	// answers as `everywhere`.
+	// answers as `everywhere`, and at roster what a rule here asks of somebody
+	// across the tenant.
 	Everywhere Everywhere
 
 	// Administered is whether a tenant still has somebody administering it,
@@ -280,7 +300,64 @@ type Rules struct {
 	// Nil is a stack that cannot, and a deployment key reading nominations is
 	// refused rather than shown every app's. See [coreNomination.List].
 	Borrower Borrower
+
+	// Serves is whether a pattern covers a method this deployment serves,
+	// which a role of roster's is held to where it is written. Nil is a stack
+	// that cannot say, and a role is then taken as written, as every role was
+	// before roster asked. See [Serves].
+	Serves Serves
+
+	// TenantOf is the tenant a holder is of, read past the wall, which
+	// `IdentityService/Attest` asks of the app a delegation was issued to:
+	// its grant vouches only where it is held, in the person's own tenant. Nil
+	// is a stack that cannot say, and such a word is not taken. See
+	// [TenantOf].
+	TenantOf TenantOf
+
+	// Resident is a holder of a tenant a reference names, read past the wall,
+	// which a key's `app` is asked of: a person minting their own key for an
+	// app does not read the app's row, and it is somebody of their tenant all
+	// the same. Nil is a stack that cannot say, and the app is then read as
+	// the caller reads one. See [Resident].
+	Resident Resident
+
+	// Calls is whether somebody may call a method at roster at all, as the
+	// gate answers it of them, which what a delegation of theirs names is
+	// asked: it narrows them and adds nothing. Nil is a stack that cannot
+	// say, and such a delegation is refused rather than minted. See [Calls].
+	Calls Calls
 }
+
+// Calls answers nil where `who`, of `tenant`, may call `method` at roster --
+// held through any binding, in a team, through a group, over what is their
+// own, or asked of nobody -- and `PermissionDenied` where they may not.
+type Calls func(ctx context.Context, who, tenant pdid.Id, method string) error
+
+// Resident answers the live holder of `tenant` that `ref` names, by its
+// identifier or by its alias there, and `NotFound` where it names nobody of
+// that tenant -- erased, of another, or nobody at all, told apart by nothing.
+type Resident func(ctx context.Context, tenant pdid.Id, ref *app.HolderRef) (pdid.Id, error)
+
+// Serves answers whether `pattern` covers at least one method a port of this
+// deployment registers, either plane's: what a role of roster's may name.
+//
+// # A role of roster's names what roster serves
+//
+// A role names methods and, since `Role.app`, whose. One of roster's that
+// names `/loft.*/*` is read by roster's gate alone, which never asks about a
+// method of Loft's, and by no app: it grants nothing anywhere, and whoever
+// wrote it believes it does. So it is refused where it is written, `Role.Add`
+// and `Role.Widen` and the `Patch` both reach, and named for what it is:
+// an app's methods are written in a role of that app. Whoever writes it -- at
+// a port, at the box, by what applies a file -- since the mistake is the same.
+//
+// A role of an app's is taken as written: roster does not know an app's
+// methods.
+type Serves func(pattern string) bool
+
+// TenantOf answers the tenant `who` is of, and the nil identifier where `who`
+// is no live holder -- nobody, or of no tenant.
+type TenantOf func(ctx context.Context, who pdid.Id) (pdid.Id, error)
 
 // Borrower answers which control-plane holder the deployment key `key` hangs
 // off, or `NotFound` where there is no such key.
@@ -306,14 +383,19 @@ type Borrower func(ctx context.Context, key pdid.Id) (pdid.Id, error)
 // which is a read that the insert already answers.
 type Releasing func(ctx context.Context, drv dialect.Driver, name string) error
 
-// Held is what somebody may call and where, as the gate decides it. The
-// signature is `me.Held`'s, so one function serves both.
-type Held func(ctx context.Context, who pdid.Id) (methods []string, sites []pdid.Id, every bool, err error)
+// Held is what somebody may call and where at the app `of`, as the gate
+// decides it at roster: of the roles that name that app's methods, and
+// [pdid.Nil] is roster's own. At roster it is `me.Held`'s answer, from one
+// function. `apps` is what a binding of a role of roster's that reaches them
+// is for (`Binding.app`), each once in the order of their identifiers, and
+// none at an app.
+type Held func(ctx context.Context, who, of pdid.Id) (methods []string, sites, apps []pdid.Id, every bool, err error)
 
 // Everywhere is the part of [Held] that needs no narrowing: what somebody holds
-// through a binding across the whole tenant. `HolderReachesResponse.everywhere`
-// says who reads it.
-type Everywhere func(ctx context.Context, who pdid.Id) ([]string, error)
+// at the app `of` through a binding across the whole tenant.
+// `HolderReachesResponse.everywhere` says who reads it; the rules here that ask
+// what somebody holds across the tenant ask it of roster, [pdid.Nil].
+type Everywhere func(ctx context.Context, who, of pdid.Id) ([]string, error)
 
 // Administered is whether a tenant has somebody who could use `method` across
 // the whole of it: a person there and not suspended, holding a pattern that
@@ -377,6 +459,7 @@ func New(next app.Server, rules Rules, opts ...Option) Core {
 	}
 	s.lockout = s.lockout.Or(vouch.DefaultLockout)
 	s.password = s.password.Or()
+	s.badges = s.badges.Or()
 
 	return s
 }

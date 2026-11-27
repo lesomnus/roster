@@ -206,7 +206,16 @@ message Connection {
   }];
 
   option (orm.message) = {
-    rpc: {crud: true}
+    // `apply` because a connection a file declares is written through it
+    // (`cmd/resources.go`): a `Patch` cannot empty a list, and the scopes a
+    // file leaves out are none. No port serves it, as no port serves a `Patch`.
+    rpc: {
+      add: {}
+      get: {}
+      patch: {}
+      apply: {}
+      erase: {}
+    }
     indexes: [
       {
         name: "page"

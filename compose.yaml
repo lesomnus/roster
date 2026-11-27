@@ -8,12 +8,22 @@
 #     http://localhost:8090/   account app     the same person, through an app
 #     http://localhost:8025/   Mailpit         what the account app mailed
 #
+# **Every port is published on 127.0.0.1 alone**, so nothing here is reached
+# from another machine. The passwords, keys and secrets in this file are the
+# same in every checkout of it -- the operator `admin` / `admin`, the database,
+# Hydra's, the clients' -- and a port published on every interface is one
+# anybody on the network can sign in at as the operator, or ask Hydra's admin
+# API to sign anybody in as anybody. `BIND` says otherwise: `BIND=0.0.0.0`,
+# beside `PUBLIC_HOST`, is for being reached from elsewhere, and is a choice to
+# offer all of the above to whoever can reach this machine.
+#
 # `PUBLIC_HOST` is the name a browser reaches this by, `localhost` unless said
 # otherwise: the account app and the user console both resolve the customer by
-# that name. Both consoles are `localhost` only: the cookie is `__Host-` and
-# `Secure`, which a browser takes over plain http from that name and from
-# nowhere else -- and each is served by the listener it calls, so there is no
-# second origin to name.
+# that name. Both consoles are `localhost` only, which is about a browser and not
+# about who may connect: the cookie is `__Host-` and `Secure`,
+# which a browser takes over plain http from that name and from nowhere else --
+# and each is served by the listener it calls, so there is no second origin to
+# name.
 name: roster
 
 services:
@@ -59,8 +69,9 @@ services:
         || psql -h postgres -U roster -d roster -c "CREATE DATABASE hydra OWNER roster"
 
   roster:
-    # `dev` and not the default stage. The image has two: `app` is what a
-    # deployment runs -- distroless, nonroot, no shell -- and `dev` is this one,
+    # `dev`, by name: a build that names no stage makes `app`, the last. The
+    # image has two: `app` is what a deployment runs -- distroless, uid 65532,
+    # no shell -- and `dev` is this one,
     # which adds a shell and the scripts in `docker/` so that `up` leaves a
     # deployment with a customer in it. See the head of `Dockerfile`.
     #
@@ -123,7 +134,7 @@ services:
       # Off by default in a deployment -- anybody who reaches the port may
       # guess passwords -- and on here because this rig is a desk.
       ROSTER_SIGN_IN_ENABLED: "true"
-      ROSTER_USER_CONSOLE_DIR: /usr/share/roster/user
+      ROSTER_SERVER_CONSOLE_DIR: /usr/share/roster/user
       # The user console on a dev server (`npm run dev:user`, :5176) is another
       # origin and is refused without this, the same line `admin.http` needs.
       ROSTER_SERVER_HTTP_ORIGINS: '["http://localhost:5176"]'
@@ -171,12 +182,12 @@ services:
     # Every port, including the two only a console should reach; each is a
     # line that would have to change for a deployment, and none is hidden.
     ports:
-      - "50051:50051" # product apps
-      - "8080:8080"   # the same over HTTP: the account app's calls, curl, and the user console
-      - "50052:50052" # operators, for a shell
-      - "8082:8082"   # the same over HTTP
-      - "50053:50053" # customers
-      - "8081:8081"   # the same over HTTP, and the admin console itself
+      - "${BIND:-127.0.0.1}:50051:50051" # product apps
+      - "${BIND:-127.0.0.1}:8080:8080"   # the same over HTTP: the account app's calls, curl, and the user console
+      - "${BIND:-127.0.0.1}:50052:50052" # operators, for a shell
+      - "${BIND:-127.0.0.1}:8082:8082"   # the same over HTTP
+      - "${BIND:-127.0.0.1}:50053:50053" # customers
+      - "${BIND:-127.0.0.1}:8081:8081"   # the same over HTTP, and the admin console itself
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/ >/dev/null || exit 1"]
       interval: 2s
@@ -240,7 +251,7 @@ services:
       ROSTER_ACCOUNT_MAIL_TLS: none
       ROSTER_ACCOUNT_MAIL_PLAINTEXT_HOSTS: '["mailpit"]'
     ports:
-      - "8090:8090"
+      - "${BIND:-127.0.0.1}:8090:8090"
     volumes:
       - account:/var/lib/roster-account:ro
 
@@ -249,14 +260,15 @@ services:
   mailpit:
     image: axllent/mailpit:v1.33.1@sha256:aef2aacc11f075ec0fb6874275ee4a421e688e11a96ebb296134d1735c7761ce
     ports:
-      - "8025:8025"
+      - "${BIND:-127.0.0.1}:8025:8025"
 
   # The directory: roster over LDAP, its own process with its own key, for
   # anything on the network that speaks nothing else. Bind with an app
   # password minted on the account page (`LDAP_BIND=either` lets a password
   # in too, for somebody with no second factor):
   #
-  #     ldapsearch -H ldap://localhost:1389 -x   #       -D uid=erin,ou=people,o=contoso -w rt_… -b o=contoso '(objectClass=inetOrgPerson)'
+  #     ldapsearch -H ldap://localhost:1389 -x \
+  #       -D uid=erin,ou=people,o=contoso -w rt_… -b o=contoso '(objectClass=inetOrgPerson)'
   ldap:
     image: ${ROSTER_DEV_IMAGE:-roster-dev}
     build:
@@ -270,7 +282,7 @@ services:
       SEED_CUSTOMER: ${SEED_CUSTOMER:-contoso}
       LDAP_BIND: ${LDAP_BIND:-key}
     ports:
-      - "1389:1389"
+      - "${BIND:-127.0.0.1}:1389:1389"
     volumes:
       - account:/var/lib/roster-account:ro
 
@@ -299,7 +311,7 @@ services:
     entrypoint: ["roster", "scim", "serve"]
     command: ["--listen", ":8092", "--roster", "roster:50051", "--insecure"]
     ports:
-      - "8092:8092"
+      - "${BIND:-127.0.0.1}:8092:8092"
 
   # Hydra, for the shape a deployment with several products has: one sign-in,
   # tokens each of them verifies. It has **no user database** -- that is the
@@ -398,9 +410,9 @@ services:
     # What it therefore cannot see: anything Hydra only enforces outside `--dev`,
     # anything about TLS termination (`X-Forwarded-Proto`, `r.TLS != nil`), and
     # anything that needs the real manifests. The gate for **those** is the
-    # deployment's own manifests in a real cluster, and it does not exist yet
-    # -- `docs/roadmap.md` carries it as open rather than this file naming a
-    # script that is not here.
+    # deployment's own manifests in a real cluster, against a Hydra with no
+    # `--dev` and TLS ending in front: `scripts/cluster.sh`, which CI runs as
+    # `cluster`.
     command: ["serve", "all", "--dev"]
     networks:
       default:
@@ -409,8 +421,8 @@ services:
         # why it has a dot in it.
         aliases: ["hydra.test"]
     ports:
-      - "4444:4444" # the public endpoints a product app uses
-      - "4445:4445" # admin: private, and this line is what a deployment removes
+      - "${BIND:-127.0.0.1}:4444:4444" # the public endpoints a product app uses
+      - "${BIND:-127.0.0.1}:4445:4445" # admin: private, and this line is what a deployment removes
 
   # The OAuth client the demo signs in for, once. One client per tenant is
   # what makes a challenge say which tenant it belongs to -- see `login/`.
@@ -437,6 +449,10 @@ services:
         # because a gate starts a fresh process. `examples/product` says the
         # method in code for that reason; these say it here so the two are one
         # decision.
+        # `127.0.0.1:5555` is where `hydra perform` listens (below), and a
+        # loopback address says nothing about the tenant (`login/at.go`): the
+        # flows of this client are contoso's by its other redirect, at a name
+        # contoso claims, which nothing redirects to.
         cat >/tmp/demo.json <<'EOF'
         [{
           "client_id": "demo",
@@ -446,7 +462,7 @@ services:
           "response_types": ["code"],
           "scope": "openid offline profile email",
           "audience": ["urn:roster:demo:api"],
-          "redirect_uris": ["http://127.0.0.1:5555/callback"],
+          "redirect_uris": ["http://127.0.0.1:5555/callback", "http://product.test:5555/callback"],
           "post_logout_redirect_uris": ["http://127.0.0.1:5555/callback"],
           "token_endpoint_auth_method": "client_secret_basic"
         }]
@@ -499,11 +515,32 @@ services:
           "grant_types": ["urn:ietf:params:oauth:grant-type:device_code", "refresh_token"],
           "response_types": ["code"],
           "scope": "openid offline profile email",
-          "redirect_uris": ["http://127.0.0.1:5555/callback"],
+          "audience": ["urn:roster:demo:api"],
+          "redirect_uris": ["http://127.0.0.1:5555/callback", "http://product.test:5555/callback"],
           "token_endpoint_auth_method": "none"
         }]
         EOF
         hydra import client --endpoint http://hydra:4445 /tmp/device.json
+        # And a command line that signs somebody in through their browser, as
+        # `docs/login.md` tells one to be registered: its loopback address, on
+        # **no port**, because it listens on whatever port it could open and
+        # Hydra matches any port against it (RFC 8252 §7.3); and beside it a
+        # redirect at the tenant's own name, which nothing redirects to and
+        # which is what says whose its flows are.
+        cat >/tmp/cli.json <<'EOF'
+        [{
+          "client_id": "cli",
+          "client_secret": "cli-secret",
+          "client_name": "the demo's command line",
+          "grant_types": ["authorization_code", "refresh_token"],
+          "response_types": ["code"],
+          "scope": "openid offline profile email",
+          "audience": ["urn:roster:demo:api"],
+          "redirect_uris": ["http://127.0.0.1/callback", "http://product.test/callback"],
+          "token_endpoint_auth_method": "client_secret_basic"
+        }]
+        EOF
+        hydra import client --endpoint http://hydra:4445 /tmp/cli.json
 
   # The Login App: what Hydra hands a `login_challenge` to, and what answers
   # `acceptLoginRequest{subject}` with a `Holder.id`. Its own process with its
@@ -533,7 +570,7 @@ services:
       # screen. `scripts/hydra.sh` walks both.
       LOGIN_CONSENT: ${LOGIN_CONSENT:-skip}
     ports:
-      - "8091:8091"
+      - "${BIND:-127.0.0.1}:8091:8091"
     volumes:
       - account:/var/lib/roster-account:ro
     networks:
@@ -601,7 +638,7 @@ services:
       # the exact lie the second hop exists to prevent.
       OAUTH2_PROXY_WHITELIST_DOMAINS: "hydra.test:4444,login:8091"
     ports:
-      - "4180:4180"
+      - "${BIND:-127.0.0.1}:4180:4180"
     networks:
       default:
         # A name with a dot in it, as the issuer's: curl 8.22 will not read a
@@ -639,7 +676,7 @@ services:
       - --base=http://product.test:5555
       - --insecure-cookie
     ports:
-      - "5555:5555"
+      - "${BIND:-127.0.0.1}:5555:5555"
     networks:
       default:
         # A name with a dot in it, as the issuer's: curl 8.22 will not read a

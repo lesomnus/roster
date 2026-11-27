@@ -36,9 +36,9 @@ func (_c *ContinuationCreate) SetSecret(v []byte) *ContinuationCreate {
 	return _c
 }
 
-// SetIssuer sets the "issuer" field.
-func (_c *ContinuationCreate) SetIssuer(v []byte) *ContinuationCreate {
-	_c.mutation.SetIssuer(v)
+// SetIssuedTo sets the "issued_to" field.
+func (_c *ContinuationCreate) SetIssuedTo(v []byte) *ContinuationCreate {
+	_c.mutation.SetIssuedTo(v)
 	return _c
 }
 
@@ -56,16 +56,16 @@ func (_c *ContinuationCreate) SetNillableMeteredBy(v *uuid.UUID) *ContinuationCr
 	return _c
 }
 
-// SetDateExpires sets the "date_expires" field.
-func (_c *ContinuationCreate) SetDateExpires(v time.Time) *ContinuationCreate {
-	_c.mutation.SetDateExpires(v)
+// SetDateExpired sets the "date_expired" field.
+func (_c *ContinuationCreate) SetDateExpired(v time.Time) *ContinuationCreate {
+	_c.mutation.SetDateExpired(v)
 	return _c
 }
 
-// SetNillableDateExpires sets the "date_expires" field if the given value is not nil.
-func (_c *ContinuationCreate) SetNillableDateExpires(v *time.Time) *ContinuationCreate {
+// SetNillableDateExpired sets the "date_expired" field if the given value is not nil.
+func (_c *ContinuationCreate) SetNillableDateExpired(v *time.Time) *ContinuationCreate {
 	if v != nil {
-		_c.SetDateExpires(*v)
+		_c.SetDateExpired(*v)
 	}
 	return _c
 }
@@ -161,8 +161,8 @@ func (_c *ContinuationCreate) check() error {
 	if _, ok := _c.mutation.Secret(); !ok {
 		return &ValidationError{Name: "secret", err: errors.New(`ent: missing required field "Continuation.secret"`)}
 	}
-	if _, ok := _c.mutation.Issuer(); !ok {
-		return &ValidationError{Name: "issuer", err: errors.New(`ent: missing required field "Continuation.issuer"`)}
+	if _, ok := _c.mutation.IssuedTo(); !ok {
+		return &ValidationError{Name: "issued_to", err: errors.New(`ent: missing required field "Continuation.issued_to"`)}
 	}
 	if _, ok := _c.mutation.DateUpdated(); !ok {
 		return &ValidationError{Name: "date_updated", err: errors.New(`ent: missing required field "Continuation.date_updated"`)}
@@ -232,17 +232,17 @@ func (_c *ContinuationCreate) createSpec() (*Continuation, *sqlgraph.CreateSpec)
 		_spec.SetField(continuation.FieldSecret, field.TypeBytes, value)
 		_node.Secret = value
 	}
-	if value, ok := _c.mutation.Issuer(); ok {
-		_spec.SetField(continuation.FieldIssuer, field.TypeBytes, value)
-		_node.Issuer = value
+	if value, ok := _c.mutation.IssuedTo(); ok {
+		_spec.SetField(continuation.FieldIssuedTo, field.TypeBytes, value)
+		_node.IssuedTo = value
 	}
 	if value, ok := _c.mutation.MeteredBy(); ok {
 		_spec.SetField(continuation.FieldMeteredBy, field.TypeUuid, value)
 		_node.MeteredBy = &value
 	}
-	if value, ok := _c.mutation.DateExpires(); ok {
-		_spec.SetField(continuation.FieldDateExpires, field.TypeTime, value)
-		_node.DateExpires = &value
+	if value, ok := _c.mutation.DateExpired(); ok {
+		_spec.SetField(continuation.FieldDateExpired, field.TypeTime, value)
+		_node.DateExpired = &value
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
 		_spec.SetField(continuation.FieldDateUpdated, field.TypeTime, value)

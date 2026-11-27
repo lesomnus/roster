@@ -55,28 +55,44 @@ func boxCommand(root *xli.Command, path ...string) *xli.Command {
 // TestNoCommandIsOfferedThatWorksNowhere: the help offers no command and no
 // flag that cannot work in either mode.
 //
-// The tree is built from the schema, and offered `audit add`, `audit patch`
-// and `audit erase` on both planes, which every server refuses (*the trail is
-// written by what happened, not by anybody asking*); `control tenant close` and
+// The tree is built from the schema, and offered `audit add` on both planes,
+// which every server refuses (*the trail is written by what happened, not by
+// anybody asking*); `control tenant close` and
 // `control tenant restore`, of the one tenant the control plane has, which is
 // the deployment; and `vouch enrol --tenant` and `--address`, refused whenever
 // they were given. Answered: each offered, and each a refusal when run; right
 // is not offered, as `control tenant add` is not.
+//
+// `ConsentService` `Agree`, `Withdraw`, `Settled` and `EmailService`
+// `Claim`, `Confirm` ask who is calling and refuse a call made as nobody,
+// which every call at the box is: they work over the wire alone. Under
+// `control`, which is local and nothing else, the five were offered and
+// refused when run (*this call is made as nobody*; *who is asking?*). Right
+// is offered on the data plane's tree, where the wire reaches them, and not
+// under `control`.
 func TestNoCommandIsOfferedThatWorksNowhere(t *testing.T) {
 	x := require.New(t)
 	root := cli.Cmd(&cmd.Config{})
 
 	x.NotNil(boxCommand(root, "audit", "list"), "the tree is not where this looks")
 	x.NotNil(boxCommand(root, "control", "audit", "list"))
-	for _, verb := range []string{"add", "patch", "erase"} {
-		x.Nil(boxCommand(root, "audit", verb), "audit %s is offered", verb)
-		x.Nil(boxCommand(root, "control", "audit", verb), "control audit %s is offered", verb)
-	}
+	x.Nil(boxCommand(root, "audit", "add"), "audit add is offered")
+	x.Nil(boxCommand(root, "control", "audit", "add"), "control audit add is offered")
 
 	x.NotNil(boxCommand(root, "tenant", "close"), "a customer is closed")
 	x.NotNil(boxCommand(root, "tenant", "restore"))
 	x.Nil(boxCommand(root, "control", "tenant", "close"), "the deployment's own tenant is offered a close")
 	x.Nil(boxCommand(root, "control", "tenant", "restore"))
+
+	for _, path := range [][]string{
+		{"consent", "agree"}, {"consent", "withdraw"}, {"consent", "settled"},
+		{"email", "claim"}, {"email", "confirm"},
+	} {
+		x.NotNil(boxCommand(root, path...), "%v is a caller's, and offered where the wire reaches it", path)
+		x.Nil(boxCommand(root, append([]string{"control"}, path...)...), "control %v is offered, and is made as nobody", path)
+	}
+	x.NotNil(boxCommand(root, "control", "consent", "list"), "the rest of `control consent` stays")
+	x.NotNil(boxCommand(root, "control", "email", "list"), "the rest of `control email` stays")
 
 	enrol := boxCommand(root, "vouch", "enrol")
 	x.NotNil(enrol)

@@ -72,7 +72,7 @@ const (
 //	Alice patches that membership to name the tenant's admin role.
 //	Alice may now erase anybody.
 //
-// Two Rpcs, no method she did not already hold, and the second one is the one
+// Two RPCs, no method she did not already hold, and the second one is the one
 // `Add` was taught to refuse. It is the same mistake `Role.Patch` was found to
 // have -- a rule wired to `Add` and not to the write that can change the same
 // column afterwards -- and that one was closed in the layer rather than left to
@@ -136,7 +136,7 @@ func TestNobodyAttachesARoleByPatchingAMembership(t *testing.T) {
 //
 // The decision has since been taken for every entity at once: no port serves a
 // general write, whatever it is told (`TestNoGeneralWriteIsServed`). So this
-// is the same two Rpcs against a server handed the setting, and the first is
+// is the same two RPCs against a server handed the setting, and the first is
 // not served. The layer's own check is still there for what does not come over
 // the wire, and the test above is what holds it.
 func TestAGeneralWriteIsNotAWayRoundTheEscalationRule(t *testing.T) {
@@ -150,7 +150,7 @@ func TestAGeneralWriteIsNotAWayRoundTheEscalationRule(t *testing.T) {
 
 	// A server handed the setting that used to open general writes. A file
 	// cannot say it any more; a caller of this package still can.
-	g, err := b.Grpc(ctx, cmd.Config{Server: config.ServerConfig{AllowGeneralWrites: true}})
+	g, err := b.Grpc(ctx, cmd.Config{Server: cmd.ServerConfig{ServerConfig: config.ServerConfig{AllowGeneralWrites: true}}})
 	x.NoError(err)
 
 	conn := pdtest.Serve(t, g)
@@ -177,7 +177,7 @@ func TestAGeneralWriteIsNotAWayRoundTheEscalationRule(t *testing.T) {
 	_, err = app.NewHolderServiceClient(conn).Erase(wire,
 		app.HolderRef_builder{Id: b.holder(t, ctx, b.Contoso, "victim").Bytes()}.Build())
 	x.Equal(codes.PermissionDenied, status.Code(err),
-		"two Rpcs from 'she manages who is in what team' and she erased somebody")
+		"two RPCs from 'she manages who is in what team' and she erased somebody")
 }
 
 // TestNobodyMintsAKeyOnSomebodyElsesHolder.
@@ -243,7 +243,7 @@ func TestNobodyMintsAKeyOnSomebodyElsesHolder(t *testing.T) {
 	// And the boss has a password, which is the thing that must still be his
 	// at the end of this.
 	_, err := b.Ungated.Credential().Set(ctx, app.CredentialSetRequest_builder{
-		Ref:    app.HolderRef_builder{Id: boss.Bytes()}.Build(),
+		Holder: app.HolderRef_builder{Id: boss.Bytes()}.Build(),
 		Secret: []byte("the one he chose"),
 	}.Build())
 	require.NoError(t, err)
@@ -251,7 +251,7 @@ func TestNobodyMintsAKeyOnSomebodyElsesHolder(t *testing.T) {
 	c := app.NewVouchServiceClient(b.Conn)
 	set := func(as string, secret string) error {
 		_, err := app.NewCredentialServiceClient(b.Conn).Set(bearing(ctx, as), app.CredentialSetRequest_builder{
-			Ref:    app.HolderRef_builder{Id: boss.Bytes()}.Build(),
+			Holder: app.HolderRef_builder{Id: boss.Bytes()}.Build(),
 			Secret: []byte(secret),
 		}.Build())
 
@@ -387,7 +387,7 @@ func TestARoleHeldThroughATeamIsStillHeld(t *testing.T) {
 	// in the layer below both -- only the door did.
 	set := func(who pdid.Id) error {
 		_, err := b.operated().Issue(asOps, app.CredentialIssueRequest_builder{
-			Ref: app.HolderRef_builder{Id: who.Bytes()}.Build(),
+			Holder: app.HolderRef_builder{Id: who.Bytes()}.Build(),
 		}.Build())
 
 		return err
@@ -407,9 +407,11 @@ func TestARoleHeldThroughATeamIsStillHeld(t *testing.T) {
 		conn := served(t, b.Server)
 		stranger := app.HolderRef_builder{Id: b.holder(t, ctx, b.Contoso, "stranger").Bytes()}.Build()
 
-		// Somebody in no site of his is not there for him.
-		_, err := app.NewHolderServiceClient(conn).Erase(asOverTheWire(ctx, boss), stranger)
-		x.Equal(codes.NotFound, status.Code(err), "%v", err)
+		// Somebody in no site of his is not there for him, and an erase of
+		// somebody not there erases nothing.
+		gone, err := app.NewHolderServiceClient(conn).Erase(asOverTheWire(ctx, boss), stranger)
+		x.NoError(err)
+		x.False(gone.GetErased(), "somebody out of his reach was erased")
 
 		// And somebody of his team's site is seen, and is not his to erase.
 		b.joins(t, ctx, mustId(t, stranger.GetId()), seoul)

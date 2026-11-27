@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/lesomnus/roster/cmd"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -35,7 +36,7 @@ import (
 // Every command here is about the **caller**. `me get` answers from the frame;
 // the writes name the caller's own row, by the identifier `me get` answers
 // with, and call the entity's own verb -- `ApiKey.Issue`, `ApiKey.Erase`,
-// `Identity.Add` -- which is what "the app is the layer that passes only your
+// `Identity.Erase` -- which is what "the app is the layer that passes only your
 // reference" means at a shell (CLAUDE.md, *no self-only twin of a verb*). A
 // local run has no frame, because there is no caller; it opens the database.
 //
@@ -53,7 +54,6 @@ func newCmdMe(c *cmd.Config) *xli.Command {
 			newCmdMeGet(c),
 			newCmdMeIssueKey(c),
 			newCmdMeRevokeKey(c),
-			newCmdMeLink(c),
 			newCmdMeUnlink(c),
 			newCmdMeSignOut(c),
 			newCmdMeLeave(c),
@@ -138,7 +138,19 @@ func newCmdMeGet(c *cmd.Config) *xli.Command {
 			}
 			for _, w := range v.GetKeys() {
 				j, _ := pdid.From(w.GetId())
-				cl.Printf("%s\t%s\t%s\t%s\n", "key", w.GetAlias(), j, strings.Join(w.GetMethods(), ","))
+				// With the app it is for, `@loft`, and nothing for a key of
+				// roster's (`SignInKey.app_alias`).
+				of := ""
+				if w.GetAppAlias() != "" {
+					of = "\tapp=@" + w.GetAppAlias()
+				}
+				// And the app's word about it, quoted, since it is the app's
+				// and may hold anything (`SignInKey.scope`); nothing for a key
+				// that carries none.
+				if w.GetScope() != "" {
+					of += "\tscope=" + strconv.Quote(w.GetScope())
+				}
+				cl.Printf("%s\t%s\t%s%s\t%s\n", "key", w.GetAlias(), j, of, strings.Join(w.GetMethods(), ","))
 			}
 
 			return nil
@@ -159,6 +171,7 @@ func newCmdMeIssueKey(c *cmd.Config) *xli.Command {
 			&flg.String{Name: "name", Brief: "what to call it, unique among yours"},
 			&flg.Strings{Name: "allow", Brief: "the methods it may call; repeat it, or comma separate"},
 			&flg.String{Name: "expires", Brief: "how long it lasts, e.g. 720h; empty is forever"},
+			&flg.String{Name: "app", Brief: "the app it is spent at, by alias in your tenant; none is a key of roster's"},
 		},
 
 		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
@@ -175,24 +188,33 @@ func newCmdMeIssueKey(c *cmd.Config) *xli.Command {
 			allow, _ := flg.Find[[]string](cl, "allow")
 			methods, err := cmd.MethodsOf("--allow", allow)
 			if err != nil {
-				return err
+				return invocation(err)
 			}
 			if len(methods) == 0 {
-				return errors.New("--allow: a key that allows nothing is not a key; name the methods")
+				return invocation(errors.New("--allow: a key that allows nothing is not a key; name the methods"))
 			}
 
-			own, err := myself(ctx, conn)
+			me, err := app.NewMeServiceClient(conn).Get(ctx, app.MeGetRequest_builder{}.Build())
 			if err != nil {
 				return err
 			}
 
-			req := app.ApiKeyIssueRequest_builder{Holder: own, Alias: name, Methods: methods}
+			req := app.ApiKeyIssueRequest_builder{Holder: app.HolderRef_builder{Id: me.GetId()}.Build(), Alias: name, Methods: methods}
+			of, _ := flg.Find[string](cl, "app")
+			if of != "" {
+				// The app it is for, by its alias in their own tenant
+				// (`ApiKey.app`): its methods are held to what they hold there.
+				req.App = app.HolderRef_builder{Slug: app.HolderRefBySlug_builder{
+					Alias:  &of,
+					Tenant: app.TenantRef_builder{Id: me.GetTenant()}.Build(),
+				}.Build()}.Build()
+			}
 			expires, err := expiresOf(cl)
 			if err != nil {
 				return err
 			}
 			if expires != nil {
-				req.DateExpires = expires
+				req.DateExpired = expires
 			}
 
 			v, err := app.NewApiKeyServiceClient(conn).Issue(ctx, req.Build())
@@ -202,6 +224,14 @@ func newCmdMeIssueKey(c *cmd.Config) *xli.Command {
 
 			// To stdout and nowhere else, as `roster key add` prints one.
 			fmt.Fprintf(os.Stdout, "%s\n", v.GetToken())
+			if of != "" {
+				// As `roster key add --app` says it: spent there, and nowhere else.
+				fmt.Fprintf(os.Stderr,
+					"key %q, for @%s, allowing %d of its method(s); it is presented there, and roster refuses it. "+
+						"This is the only time it is shown.\n", name, of, len(methods))
+
+				return nil
+			}
 			fmt.Fprintf(os.Stderr,
 				"key %q, allowing %d method(s). This is the only time it is shown.\n",
 				name, len(methods))
@@ -232,12 +262,12 @@ func newCmdMeRevokeKey(c *cmd.Config) *xli.Command {
 
 			v, ok := arg.Get[string](cl, "KEY")
 			if !ok || v == "" {
-				return errors.New("KEY: which key")
+				return invocation(errors.New("KEY: which key"))
 			}
 
 			k, err := pdid.Parse(v)
 			if err != nil {
-				return fmt.Errorf("KEY: %w", err)
+				return invocation(fmt.Errorf("KEY: %w", err))
 			}
 
 			// `ApiKey.Erase` by identifier: the layer reads the row through the
@@ -245,49 +275,6 @@ func newCmdMeRevokeKey(c *cmd.Config) *xli.Command {
 			// not yours -- or is somebody wider's -- is refused there.
 			_, err = app.NewApiKeyServiceClient(conn).Erase(ctx,
 				app.ApiKeyRef_builder{Id: k.Bytes()}.Build())
-
-			return err
-		}),
-	}
-}
-
-// newCmdMeLink attaches a provider account you have already proved is yours:
-// `Identity.Add` with your own reference.
-//
-// There is no role that comes with it: attaching a way in is a feature a
-// deployment offers rather than something nobody may be locked out of, so this
-// is refused unless a role names `Identity.Add` -- which is the answer and not
-// a limitation. `server/core` refuses a second account at one provider and an
-// account already somebody else's, without saying whose.
-func newCmdMeLink(c *cmd.Config) *xli.Command {
-	return &xli.Command{
-		Name:  "link",
-		Brief: "attach a provider account of yours",
-
-		Args: arg.Args{
-			&arg.String{Name: "PROVIDER", Brief: `the provider, e.g. "entra"`},
-			&arg.String{Name: "SUBJECT", Brief: "who that provider says you are"},
-		},
-
-		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
-			conn, err := calling(ctx, c)
-			if err != nil {
-				return err
-			}
-
-			provider, _ := arg.Get[string](cl, "PROVIDER")
-			subject, _ := arg.Get[string](cl, "SUBJECT")
-			if provider == "" || subject == "" {
-				return errors.New("PROVIDER and SUBJECT: which account, at which provider")
-			}
-
-			own, err := myself(ctx, conn)
-			if err != nil {
-				return err
-			}
-
-			_, err = app.NewIdentityServiceClient(conn).Add(ctx,
-				app.IdentityAddRequest_builder{Holder: own, Provider: provider, Subject: subject}.Build())
 
 			return err
 		}),
@@ -316,16 +303,19 @@ func newCmdMeUnlink(c *cmd.Config) *xli.Command {
 
 			v, ok := arg.Get[string](cl, "IDENTITY")
 			if !ok || v == "" {
-				return errors.New("IDENTITY: which identity")
+				return invocation(errors.New("IDENTITY: which identity"))
 			}
 
 			k, err := pdid.Parse(v)
 			if err != nil {
-				return fmt.Errorf("IDENTITY: %w", err)
+				return invocation(fmt.Errorf("IDENTITY: %w", err))
 			}
 
-			_, err = app.NewMeServiceClient(conn).Unlink(ctx,
-				app.MeUnlinkRequest_builder{Id: k.Bytes()}.Build())
+			// `IdentityService/Erase` with one of your own, as an address is
+			// taken away by `EmailService/Erase`: everybody holds it over what
+			// is theirs (`self-service`).
+			_, err = app.NewIdentityServiceClient(conn).Erase(ctx,
+				app.IdentityRef_builder{Id: k.Bytes()}.Build())
 
 			return err
 		}),
@@ -404,7 +394,7 @@ func newCmdMeLeave(c *cmd.Config) *xli.Command {
 
 			confirm, _ := flg.Get[string](cl, "confirm")
 			if confirm == "" {
-				return errors.New("--confirm: your alias, as `me get` prints it")
+				return invocation(errors.New("--confirm: your alias, as `me get` prints it"))
 			}
 
 			v, err := app.NewMeServiceClient(conn).Leave(ctx, app.MeLeaveRequest_builder{Confirm: confirm}.Build())

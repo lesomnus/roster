@@ -51,7 +51,7 @@ func TestAKindNothingChecksIsRefusedBeforeAnybodyIsLookedFor(t *testing.T) {
 		t.Helper()
 
 		_, err := v.Verify(ctx, app.VouchVerifyRequest_builder{
-			Who:    app.VouchWho_builder{Tenant: "contoso", Address: address}.Build(),
+			Who:    app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build(), Address: address}.Build(),
 			Kind:   kind,
 			Secret: []byte("hunter2hunter2"),
 		}.Build())
@@ -113,7 +113,7 @@ func TestAKindNothingChecksIsRefusedBeforeAnybodyIsLookedFor(t *testing.T) {
 			for range n {
 				at := time.Now()
 				_, _ = v.Verify(ctx, app.VouchVerifyRequest_builder{
-					Who:    app.VouchWho_builder{Tenant: "contoso", Address: "nobody@contoso.example"}.Build(),
+					Who:    app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build(), Address: "nobody@contoso.example"}.Build(),
 					Kind:   kind,
 					Secret: []byte("000000"),
 				}.Build())
@@ -128,6 +128,13 @@ func TestAKindNothingChecksIsRefusedBeforeAnybodyIsLookedFor(t *testing.T) {
 		password := fastest(3, vouch.KindPassword)
 		totp := fastest(3, vouch.KindTotp)
 
+		// It is timed, and left so: the rule is about time. What it measures
+		// is the quickest of three answers of each kind; both make the same
+		// two reads, so what tells them apart is the hash. Held to half, it
+		// asks that the reads cost less than one argon2 burn, and so it fails
+		// for the machine's sake where the database is slower than the hash
+		// -- a remote one, or a runner under load, for three answers running
+		// -- and then a run again passes where a defect would not.
 		x.Less(totp, password/2,
 			"an address nobody has burned argon2 for a kind that compares in microseconds")
 	})
@@ -155,7 +162,7 @@ func TestSetWritesOnlyAKindThisCanCheck(t *testing.T) {
 		t.Helper()
 
 		_, err := b.Ungated.Credential().Set(ctx, app.CredentialSetRequest_builder{
-			Ref:    app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
+			Holder: app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
 			Kind:   kind,
 			Secret: []byte("correct horse battery staple"),
 		}.Build())

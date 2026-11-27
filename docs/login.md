@@ -77,9 +77,10 @@ sequenceDiagram
 the session is the app's, because a cookie belongs to the origin the browser is
 actually talking to.
 
-roster does serve one browser of its own -- the admin console, on the control
-plane, on a cookie roster mints and checks (`AuthService.SignIn`). Different
-plane, different people, and nothing about a customer's sign-in passes through it.
+roster does serve browsers of its own -- the admin console, on the control
+plane, and the user console (§ *The user console, through the front door*), on a
+cookie roster mints and checks (`AuthService.SignIn`). Neither is a product's,
+and nothing about a product's sign-in passes through them.
 
 ### What each side answers
 
@@ -88,7 +89,7 @@ plane, different people, and nothing about a customer's sign-in passes through i
 | `POST /session` → **204**, no body | The cookie is the answer. What a page needs *about the person* is a request it should make, against the same server and behind the same wall |
 | `POST /session` → **401** | Wrong password, unknown person, no such tenant -- one answer for all of them |
 | `Vouch.Verify` → `{ok:false}` | Same, and it takes the same time |
-| `Vouch.Verify` → `{date_locked}` | Too many wrong answers in a row closed the account for a while -- ten and fifteen minutes unless `vouch.lockout` says otherwise |
+| `Vouch.Verify` → `{date_unlocked}` | Too many wrong answers in a row closed the account for a while -- ten and fifteen minutes unless `vouch.lockout` says otherwise |
 | `DELETE /session` → **204** | The row is deleted, so the key is dead in every browser at once |
 | any RPC → **401** | No cookie, a cookie naming nothing, an expired session, or a session naming somebody since erased |
 
@@ -165,7 +166,7 @@ Line by line, against the no-Hydra picture:
 | | without Hydra | with Hydra |
 | --- | --- | --- |
 | who asks roster | the product app | the **Login App** |
-| what it asks | `VouchService.Verify` | `Identity` → `Holder.id`, and `Vouch` only if there is a password |
+| what it asks | `VouchService.Verify` | `Identity` → `Holder.id` and then `Vouch.Accept`, or `Vouch.Delegate` for a password |
 | what the product app gets back | `{ok, holder, tenant}` | an `id_token` carrying the same `sub` |
 | the cookie | the app's own, opaque | **unchanged** -- the app's own, opaque |
 | a second product | has to sign in again | is already signed in, at Hydra |
@@ -224,6 +225,36 @@ of somebody*). The one such client that is broken is one that can do the device
 grant: a device flow names no redirect, so of two tenants' it is about neither
 (§ *A device with no browser*).
 
+**A command line** that signs somebody in through their browser redirects to
+the loopback interface on whatever port it could open,
+`http://127.0.0.1:<port>/callback` (RFC 8252 §7.3), and that address is the same
+on every machine and in every tenant: it **says nothing about the tenant**. A
+loopback redirect -- `http`, at the IP literal `127.0.0.1` or `[::1]`, any port,
+any path -- is read as a flow that named no redirect, and the client's
+registration answers, with its one host that is not a loopback address. So a
+command line's client registers its loopback address **beside** a redirect at
+the tenant's own host, which nothing redirects to and which is what says whose
+it is:
+
+```json
+"redirect_uris": ["http://127.0.0.1/callback", "https://contoso.app.example/callback"]
+```
+
+What Hydra (v26.2.0) asks of the registration for **any port** to match is a
+registered redirect with the same IP literal, path and query as the request's:
+it leaves the port out of the comparison on both sides, so `http://127.0.0.1/callback`
+matches `http://127.0.0.1:53117/callback`. `127.0.0.1` and `[::1]` are two
+registrations, for a command line that listens on either. `localhost` is not a
+loopback address here -- RFC 8252 §8.3 tells a native app not to use it, Hydra
+compares it exactly, and it is a name, which a tenant can claim with a `Host` row
+and is then that tenant's like any other. A client of loopback addresses alone
+names no tenant and every flow of it is refused, saying so; and with two
+tenants' hosts beside them it is two answers, as without them. `roster login
+doctor` counts no loopback address as a tenant's, so a client of one tenant's
+host and loopback addresses passes, device grant or not, and one of loopback
+addresses alone is reported broken (`TestACommandLinesLoopbackRedirectIsTheTenantItsClientRegistered`,
+`TestDoctorCountsNoLoopbackAddressAsATenant`).
+
 The consent hop **grants what the client asked for and draws nothing**, which is
 `consent: skip`, the default and a decision: every client this app can have was
 registered by the deployment for one of its own operators, and a screen for an app
@@ -277,7 +308,7 @@ sequenceDiagram
 
   B->>L: POST /session {alias, password}
   L->>R: VouchService.Delegate
-  R-->>L: {ok, holder, token: rd_…} · {satisfied, available} · {date_locked}
+  R-->>L: {ok, holder, token: rd_…} · {satisfied, available} · {date_unlocked}
   L-->>B: 204 · 200 {factors} · 401
 
   opt a second factor
@@ -391,7 +422,7 @@ sequenceDiagram
 | the redirect | `login.base` | **one origin for the whole app**, because Hydra sends every browser here under one name, and **one path per connection** under it: `<base>/callback/<tenant>/<connection>`, which is what a deployment registers at that provider. Which flow a callback belongs to comes from the state, a nonce naming a row this app kept; the path has to name the connection that flow went to, so a provider's code can only come back through its own connection's door -- one URL for every connection let a server of one tenant's send a browser on to another's provider and be handed the code that came back (a mix-up, RFC 9700 § 4.4) |
 | the round trip's own checks | `arrives.Trip` | a **PKCE** challenge (S256) on every connection, whose verifier the exchange sends, so a code injected into somebody else's browser is refused by the provider itself; and on an OpenID connection a **nonce**, which the ID token has to carry back. GitHub issues no ID token, so it has the first and not the second |
 | the exchange | the provider's own | the Login App is the relying party, exactly as the account app is. Where the connection's row says the provider is, which is asked only at an address on the internet, and only over `https`, unless the deployment named the host (`login.private_hosts`; [operating.md](operating.md) § *Where a provider is asked*) -- and the issuer the row names now, with no restart when it moves |
-| who may sign in | `login.enrol`, `HolderService.SignsIn` | `invited` admits only somebody already linked; `expected` admits somebody an operator entered, matched by the **address** on their row; `enrolling` admits a stranger too, named by their address where the directory says it is verified and by a name nobody chose where it does not. An address matches only when it is **proved**, or is an **invitation** -- written by somebody other than the person (`Email.entered_by`), vouched for by no directory, about somebody with no identity, credential or key yet, which `SignsIn` says. An address somebody wrote onto their own account, or a directory handed over unchecked, matches nobody: it would hand whoever arrived verified at that mailbox to the account that claimed it first. **Somebody matched who holds more than this app is not linked by it**: the first link is a way in written by the app, which writes none for anybody who holds what its own role does not -- so somebody entered and given a role is answered `403`, *an administrator of your organisation has to link it for you*, until one does (§ *Putting people in, and letting them arrive*). **Somebody erased is neither signed in nor made again**, under any of the three: their account and the address they proved are theirs until they are forgotten, and arriving by either they are answered `403`, *this account was deleted here*, until they are brought back or let go (the same section). `enrolling` needs `HolderService.Add`, which `roster login provision` puts on the nominated holder's role and never on the key |
+| who may sign in | `login.enrol`, `HolderService.SignsIn` | `invited` admits only somebody already linked; `expected` admits somebody an operator entered, matched by the **address** on their row; `enrolling` admits a stranger too, named by their address where the directory says it is verified and by a name nobody chose where it does not. An address matches only when it is **proved**, or is an **invitation** -- written by somebody other than the person (`Email.entered_by`), vouched for by no directory, about somebody with no identity, credential or key yet, which `SignsIn` says. An address somebody wrote onto their own account, or a directory handed over unchecked, matches nobody: it would hand whoever arrived verified at that mailbox to the account that claimed it first. **Somebody matched who holds more than this app is not linked by it**: the first link is a way in written by the app, which writes none for anybody who holds what its own role does not -- so somebody entered and given a role is answered `403`, *an administrator of your organisation has to link it for you*, until one does, or links them ahead where the connection's subject is one an administrator knows (§ *Putting people in, and letting them arrive*). **Somebody erased is neither signed in nor made again**, under any of the three: their account and the address they proved are theirs until they are forgotten, and arriving by either they are answered `403`, *this account was deleted here*, until they are brought back or let go (the same section). `enrolling` needs `HolderService.Add`, which `roster login provision` puts on the nominated holder's role and never on the key |
 | what the profile lacks | the tenant's `config.profile` | `fill` gives the profile what its source says where it has **nothing**: a display name, and a picture for somebody with none. The source is the provider -- the token's `name` and `picture`, else userinfo's, the picture fetched with the token from the provider's own API (Entra's needs `User.Read` among the connection's scopes, consented for the directory first) -- or, where the deployment named the tenant's Slack workspace, Slack's real name and the picture the person chose, found by their address where the directory says it is verified. [operating.md](operating.md) § *A picture from the directory*. Only blanks, through `HolderService.Fill`, which writes nothing over a value and reads nothing back. Never a reason to refuse the sign-in |
 | the sign-in | `VouchService.Accept` | the claim this app verified, exchanged for a delegation. Not `Verify`: there is no password here to check |
 | the session | `Door.Accept` | minted here for the same reason the password path has one -- the consent hop reads the person **as them** to fill the claims |
@@ -888,7 +919,15 @@ Three things to know before deploying it:
   password being refused**, which is why `roster login doctor` reports it as broken
   and says why. Register the tenant's own host; nothing will redirect to it. And
   one tenant's: with redirects at two tenants' names a device flow is about
-  neither and is refused, which `doctor` reports as broken too.
+  neither and is refused, which `doctor` reports as broken too. A command line's
+  loopback address beside it is not counted (§ *What changes when Hydra is in
+  front*, *A command line*), so one client can do both.
+- **A device asks for an API as a client's redirect does**: `audience` on its
+  `POST /oauth2/device/auth`, for an API its client is registered for, and the
+  access token it is handed at the end is for that API -- Hydra's own
+  introspection answers `aud: ["urn:roster:demo:api"]` for the token
+  `docker/device.sh` polls for (v26.2.0). It is held to the client's
+  registration at consent, as every flow's audience is.
 - **The screen cannot say what is being authorised.** Hydra offers no way to read a
   device challenge -- there is `.../requests/device/accept` and no getter beside it
   -- so there is no `/flow` for this screen, no client name and no brand on it. What
@@ -916,10 +955,15 @@ that a mistyped code is not reported as a broken deployment.
 
 ### Putting people in, and letting them arrive
 
-An operator entering somebody in advance knows their **address**. They cannot know
-the subject a directory will assert -- that is issued at the directory and does not
-exist until the first sign-in -- so `invited`, which matches an `Identity` row, can
-admit nobody through a directory unless somebody writes those rows by hand.
+An operator entering somebody in advance knows their **address**. Whether they
+know the subject a directory will assert depends on the claim the connection
+reads it from (§ *Which claim is the person*). Where it is one the directory
+mints for this app -- Entra's `sub`, one per app registration -- it does not
+exist until the first sign-in. Where it is the directory's own identifier of the
+person -- Entra's `oid`, the *Object ID* its portal shows -- it is known before,
+and the `Identity` row can be written ahead (below). So `invited`, which matches
+an `Identity` row, admits nobody through a directory but those somebody linked
+by hand, or a directory provisioned ([scim.md](scim.md)).
 
 `expected` is the policy that means what *putting people in* sounds like: a
 `Holder` with an `Email` row, matched on the first sign-in and linked to the
@@ -999,8 +1043,7 @@ anybody whose address a directory will vouch for. They are answered `403`,
 *this account is known here and is not linked yet; an administrator of your
 organisation has to link it for you*, at the Login App and at the account app
 alike, and the front door says in its log, as a warning and not an error, who
-arrived and what to link -- the subject, which is issued at the directory and
-is not known before this:
+arrived and what to link -- the subject, as the directory asserted it:
 
 ```
 arrives: known here and not linked, because this front door may not write their way in; … tenant=contoso holder=… provider=entra subject=<what the directory calls them>
@@ -1014,7 +1057,37 @@ roster --as admin identity add '{"holder":{"slug":{"alias":"dana","tenant":{"ali
                       "provider":"entra","subject":"<the subject the log said>"}'
 ```
 
-Enter somebody first and bind them their role after they have arrived once, and
+**Or link them before they arrive, where the subject is known.** At a
+connection that reads `oid`, the subject is the person's Object ID at Entra,
+which an administrator of the directory reads off the person's page in its
+portal, and the same command writes the link ahead of any sign-in. It is held
+to what every way in is held to -- whoever writes it holds no less than the
+person -- and an administrator of the tenant does:
+
+```sh
+roster --as admin identity add '{"holder":{"slug":{"alias":"dana","tenant":{"alias":"contoso"}}},
+                      "provider":"entra","subject":"5d3f1c2a-8b7e-4f6a-9c1d-2e3f4a5b6c7d"}'
+```
+
+```
+id           01a21710-b918-8c1e-9608-139c908638f3
+holder       01a21710-9855-8c8b-8402-8db4e9a3ad38
+provider     entra
+subject      5d3f1c2a-8b7e-4f6a-9c1d-2e3f4a5b6c7d
+tenant_id    01a21710-7a18-8fac-ae01-6e08de137cc7
+date_updated 2026-11-26T08:55:01Z
+date_created 2026-11-26T08:55:01Z
+```
+
+Their first sign-in is then the ordinary lookup, under any `login.enrol`, and
+binding them their role first changes nothing. Where the tenant's directory
+provisions people over SCIM, `roster scim adopt` writes the same link for
+everybody it matched, from the identifier the directory sends
+([scim.md](scim.md)).
+
+Where the subject is minted for this app -- a connection reading Entra's `sub`
+-- nobody knows it before the first sign-in, and the order is the other one:
+enter somebody first and bind them their role after they have arrived once, and
 the front door links them itself.
 
 **Nor is somebody linked who already signs in through that provider by another
@@ -1064,7 +1137,7 @@ lets go of what they still hold, after which the next arrival is a stranger's
 and the policy decides:
 
 ```sh
-roster restore <the holder the log said>                # they are who they were
+roster --as admin restore <the holder the log said>                # they are who they were
 roster --as admin identity list '{"filters":[{"holder":{"id":"<the holder the log said>"}}]}'
 roster --as admin identity erase <the id of the account>    # or: the account is nobody's
 roster --as admin email list '{"filters":[{"holder":{"id":"<the holder the log said>"}}]}'
@@ -1102,7 +1175,7 @@ Nothing above applies to them, because `login.enrol` decides where somebody who
 
 ```sh
 roster --as admin holder add @contoso/intern-kim
-roster vouch reset @contoso/intern-kim      # thirty-two bytes, printed once
+roster --as admin vouch reset @contoso/intern-kim      # thirty-two bytes, printed once
 ```
 
 and a role, the way [usage/permissions.md](usage/permissions.md) writes one. The
@@ -1134,7 +1207,7 @@ roster --as admin email add '{"holder":{"slug":{"alias":"intern-kim","tenant":{"
 The first sign-in through the directory then finds that row, links the identity to
 it, and every sign-in after that is the ordinary lookup. The other way round works
 too and is the person's own: signed in with their password, they attach the
-provider account from the account page (`Identity.Add` with their own reference)
+provider account from the account page (`Identity.Attest` with their own reference)
 -- except at the connection the tenant's directory provisions through, where an
 account is the directory's to say and not the person's ([scim.md](scim.md)).
 
@@ -1181,6 +1254,21 @@ to keep the evidence rather than guess. `Email.vouched_by` is *which identity
 vouched for it, if one did*, and `Email.Attest` is the second road to
 `date_verified`.
 
+It is written at every sign-in, not only the first, so a directory that starts
+saying an address is checked is believed about people who arrived before. A
+sign-in after the first reads the address first (`EmailService.Get`, which both
+front doors hold) and sends nothing when there is nothing to write: the address
+is already that person's, and the directory says no check that the row does not
+already have. A first sign-in writes with no read, since its address is new more
+often than not.
+
+So what roster's log shows of a sign-in is a write when there is one. The one
+refusal left is the rule that no front door writes a way into the account of
+somebody who holds more than it does ([usage/rules.md](usage/rules.md)): an
+administrator whose address at the directory is one roster does not have for
+them leaves a `NotFound` and a `PermissionDenied` at every sign-in, and signs in
+all the same, until an administrator adds the address to them.
+
 What a magic link is still for is the other thing entirely: an address **nobody**
 has vouched for, typed by a person, where the way to find out whether they hold
 that mailbox is to send a nonce there and see it come back.
@@ -1199,7 +1287,7 @@ There are **three** of them, and the third was told last: the user console drew 
 form unconditionally until `AuthService.Offers` existed, so for such a tenant it
 offered one whose every answer `Vouch.Verify` refused, and said only *no*. The Login
 App is told by `/flow` and the account app by `GET /providers`; on the data plane a
-page cannot be told by a route (`cmd.serveHttp` says why) and cannot read the tenant
+page cannot be told by a route (`Server.http` in `cmd/serve.go` says why) and cannot read the tenant
 through the wall before it has a frame, so it asks.
 
 Three things it deliberately does not reach:
@@ -1288,8 +1376,8 @@ answers with an opaque `continuation` -- short-lived, single-use, resolvable onl
 the caller it was issued to -- and the app hands it back with the second secret. So
 the two forms are the app's and the fact that both were the same person is
 roster's. Beside it come the two things needed to draw the second form: what is
-`satisfied` so far and what is `available` to this person, each a kind, a name and a
-lockout. What does not come is how many steps there are, which method to offer, or
+`satisfied` so far, by kind, and what is `available` to this person, each a kind, a
+name and a lockout. What does not come is how many steps there are, which method to offer, or
 what to call them.
 
 ## Signing in by address, and where the tenant comes from
@@ -1337,7 +1425,7 @@ So two things hold together, and either alone is worse than neither:
 | | |
 | --- | --- |
 | the lookup reads the stamp | an unproved row resolves nobody |
-| a proof takes an unproved address | `EmailVerifyRequest.holder` — so a squat blocks nobody either |
+| a proof takes an unproved address | `EmailClaimRequest.holder` — so a squat blocks nobody either |
 
 A claim is a link minted for the address on somebody else's unproved row, naming
 whose claim it is. roster does not deliver it, as it does not deliver any of them:
@@ -1377,7 +1465,9 @@ shapes and the difference is which of those two the deployment gets from where.
 
 **Self-hosted** -- a roster user running a front door for their own tenant --
 holds **one `rt_`**. It resolves to a holder inside that tenant, and the wall
-narrows every call with no discipline asked of the app.
+narrows every call with no discipline asked of the app. That is the account
+app's shape (`account.tenant_keys`); the Login App has only the other one, and
+refuses an `rt_` at start (`cli/login.go`).
 
 **Roster-hosted** -- one instance a roster operator runs for many tenants --
 holds **one `rk_`** and declares a name on every call. This page refused that for
@@ -1481,7 +1571,7 @@ sequenceDiagram
 
   Note over A,R: POST /session {alias, password}
   A->>R: Vouch.Delegate
-  R-->>A: {ok, holder, tenant, token, date_expires}
+  R-->>A: {verified: {ok, holder, tenant}, token, date_expired}
 
   Note over A,R: later, drawing a page
   A->>R: MeService/Get<br/>authorization: Bearer rk_… (who is calling)<br/>roster-as: rd_… (who the call is about)

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lesomnus/z"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -69,7 +70,7 @@ func TestIssueMintsOverTheWire(t *testing.T) {
 		// check. `Credential.Issue` refuses the bare alias off the control
 		// plane -- `service` is the form that creates whoever it names, and a
 		// name is one person only where there is one tenant. A customer's
-		// person is `ref` or `email`, in full, and `roster vouch reset` is that
+		// person is `holder` or `email`, in full, and `roster vouch reset` is that
 		// call.
 		err := cli.Cmd(&b.Hers).Run(ctx, []string{"issue", "password", "bob"})
 		x.Equal(codes.InvalidArgument, status.Code(err),
@@ -120,7 +121,7 @@ func TestIssueMintsOverTheWire(t *testing.T) {
 		Client: cmd.ClientConfig{
 			Addr:     l.Addr().String(),
 			Insecure: true,
-			Auth:     cmd.ClientAuthConfig{Scheme: "bearer", Credential: token},
+			Auth:     cmd.ClientAuthConfig{Scheme: "bearer", Credential: credentialOf(token)},
 		},
 	}
 
@@ -143,7 +144,7 @@ func TestIssueMintsOverTheWire(t *testing.T) {
 		res, err := vouch.New(b.Server.Control.Ungated, b.Server.Control.Ungated).Verify(ctx,
 			app.VouchVerifyRequest_builder{
 				Who: app.VouchWho_builder{
-					Tenant: ts.GetItems()[0].GetAlias(),
+					Tenant: app.VouchTenant_builder{Alias: z.Ptr(ts.GetItems()[0].GetAlias())}.Build(),
 					Alias:  "ops",
 				}.Build(),
 				Secret: []byte(pw),

@@ -2,8 +2,12 @@ package cmd
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
+
+	"github.com/lesomnus/xli/cfg"
+	"github.com/lesomnus/xli/cfg/ref"
 )
 
 // The consumers, as configuration.
@@ -38,6 +42,20 @@ import (
 // Nothing is weakened by the shorter answer: in one process the account app
 // still dials roster's own listener, so it is still a caller with a key, still
 // walled, and still unable to import what it must not.
+
+// Token is a key an app holds -- a deployment key, a tenant key, a seal --
+// as the loader holds a secret: the key itself, `${env:NAME}` or
+// `${file:/path}` in the file, and from a variable or a flag the key itself or
+// one reference as the whole value. `roster config` prints a reference as it
+// is written and the key itself as `<redacted>`.
+//
+// The whitespace around it goes, because what wrote a file of one almost
+// certainly ended it with a newline, and nothing at the edges of a key can be
+// part of it.
+//
+// What a file of the loader's says is read once, where the app is built, as a
+// key named any other way was: a key that is replaced takes a restart.
+type Token = cfg.SecretOf[string, cfg.TrimSpaceDecoder]
 
 // AccountConfig is the front door a customer's people sign in at.
 //
@@ -105,16 +123,17 @@ type AccountConfig struct {
 	// `NO_PROXY` sends direct.
 	PrivateHosts []string `yaml:"private_hosts"`
 
-	// Keys is one tenant key per tenant fronted, by alias.
+	// TenantKeys is one tenant key per tenant fronted, by alias.
 	//
-	// The values are **references** and not tokens: `env:NAME` or
-	// `file:PATH`. A key is a secret and this file is not a place for one.
-	// The environment is the other form, merged with these: one variable per
-	// tenant, `ROSTER_ACCOUNT_KEY_<ALIAS>`. And `--key alias=rt_…` takes a
-	// literal, which is in the process list and says so.
+	// Each a [Token]: a key is a secret and this file is not a place for one,
+	// so a deployment writes where it is kept, `${env:NAME}` or
+	// `${file:/path}`. The environment is the other form, merged with these:
+	// one variable per tenant, `ROSTER_ACCOUNT_TENANT_KEY_<ALIAS>`, holding the
+	// key. And `--tenant-key alias=rt_…` takes the key, which is in the process
+	// list and says so.
 	//
-	// One of this and [AccountConfig.Key]: a tenant running its own copy names
-	// its `rt_` here.
+	// One of this and [AccountConfig.DeploymentKey]: a tenant running its own
+	// copy names its `rt_` here.
 	//
 	// **Both empty, inside `roster serve`, is a key made at start**: the rows
 	// `roster account provision` writes -- one deployment key, and in every
@@ -124,31 +143,38 @@ type AccountConfig struct {
 	// value. A restart is a rotation. `roster account serve` still refuses with
 	// neither, because somebody typed that one and a process whose only job is
 	// the front door has nothing to do without a key.
-	Keys map[string]string `yaml:"keys"`
+	TenantKeys map[string]Token `yaml:"tenant_keys"`
 
-	// Key is one deployment key for every tenant fronted, narrowed on each call
+	// DeploymentKey is one deployment key for every tenant fronted, narrowed on each call
 	// to the holder that tenant nominated for it -- the shape the Login App
 	// takes, and the one a roster operator running this for many tenants wants
-	// (#76, `docs/apps.md`). A reference, `env:NAME` or `file:PATH`; `roster
-	// account provision` writes the file. A tenant this app is put into later
-	// is fronted at the first request for one of its names, with no restart.
-	Key string `yaml:"key"`
+	// (#76, `docs/apps.md`). A [Token], written where it is kept:
+	// `${file:/run/roster-account/account.key}` is what `roster account
+	// provision` writes. A tenant this app is put into later is fronted at the
+	// first request for one of its names, with no restart.
+	DeploymentKey Token `yaml:"deployment_key"`
 
-	// Seal is the key sessions are sealed into the cookie under, as `env:NAME`
-	// holding 32 bytes of base64. Repeat to rotate: the first seals and every
-	// one opens. Empty is a key made at start, which is one replica.
-	Seal []string `yaml:"seal"`
+	// Seal is the key sessions are sealed into the cookie under, 32 bytes of
+	// base64, each a [Token]. Repeat to rotate: the first seals and every one
+	// opens. Empty is a key made at start, which is one replica.
+	Seal []Token `yaml:"seal"`
 
 	// Terminal is whether a machine with no browser may ask for a key here:
 	// `roster sign-in` prints a code, somebody types it into this app in a page
 	// they are already signed in at, and the command is handed the key. RFC 8628,
 	// and `account/device.go` says why the flow is in this app and not in roster.
 	//
+	// And whether an app may ask the same way to act for somebody at roster:
+	// begun with `delegate`, the yes mints a delegation issued to the app
+	// (`DelegationService/Issue`) rather than a key. One switch opens both, since
+	// both are a door into an account a person approves at this page.
+	//
 	// **Off unless a deployment says so.** It is a door into an account, and the
 	// narrowest default is what this repository does with those -- `Public` names
 	// nothing and `login.enrol` is `invited`. Off, the endpoints answer 501 the
-	// way the mail flows do when nothing can deliver, so a terminal is told
-	// rather than left polling for fifteen minutes on a code nobody can approve.
+	// way the mail flows do when nothing can deliver, so a terminal -- or an app
+	// asking to act for somebody -- is told rather than left polling for fifteen
+	// minutes on a code nobody can approve.
 	//
 	// The blunt control beside it is not the same thing: granting no role that
 	// names `ApiKey.Issue` turns off **every** self-service key, the page's own
@@ -156,7 +182,7 @@ type AccountConfig struct {
 	Terminal bool `yaml:"terminal"`
 
 	// InsecureCookie drops `Secure`, for a page served over plain http in
-	// development.
+	// development. Beside an `https` base it is refused ([secureBeside]).
 	InsecureCookie bool `yaml:"insecure_cookie"`
 
 	// Mail is how this front door delivers the links roster mints for it: a
@@ -179,14 +205,16 @@ type MailConfig struct {
 	// 587, 465, or 25.
 	Addr string `yaml:"addr"`
 
-	// Username and Password sign in. The password is a **reference** --
-	// `env:NAME` or `file:PATH` -- and never the password itself, which this
-	// file is not a place for: [AccountConfig.Key]'s rule, for the same
-	// reason. The username is either: written as itself, or a reference in
-	// the same words, because some providers' usernames are credentials too
-	// (SES's is derived from an access key). Empty signs in as nobody.
-	Username string `yaml:"username"`
-	Password string `yaml:"password"`
+	// Username and Password sign in. The password is a secret of the loader's
+	// and is written where it is kept, `${env:NAME}` or `${file:/path}`: this
+	// file is not a place for one, [AccountConfig.DeploymentKey]'s rule for the same
+	// reason, and `roster config` prints one written as itself as
+	// `<redacted>`. The username is a value that may be kept somewhere else
+	// and usually is not: written as itself and printed so, or a reference,
+	// because some providers' usernames are credentials too (SES's is derived
+	// from an access key). Empty signs in as nobody.
+	Username ref.String `yaml:"username"`
+	Password cfg.Secret `yaml:"password"`
 
 	// From is who a message is from: `Contoso <no-reply@contoso.example>`.
 	// An address of a domain the provider was told is yours, so that what it
@@ -225,8 +253,32 @@ func (c AccountConfig) Meant() error {
 	if err := webOrigin("account.base (--base)", c.Base); err != nil {
 		return err
 	}
+	if err := secureBeside("account", c.Base, c.InsecureCookie); err != nil {
+		return err
+	}
 
 	return dirThere("account.page.dir (--static)", c.Page.Dir)
+}
+
+// secureBeside refuses a front door's cookies without `Secure` where its base
+// is `https`.
+//
+// `insecure_cookie` is for a page served over plain http, where a browser
+// would not send a `Secure` cookie back. Beside an `https` base it is every
+// browser handed its session without the flag, which is what an overlay got
+// that said its own base and inherited the switch from `deploy/config.yaml`:
+// told once at start, by a line of payday's that named no key.
+func secureBeside(block, base string, insecure bool) error {
+	if !insecure {
+		return nil
+	}
+	u, err := url.Parse(base)
+	if err != nil || !strings.EqualFold(u.Scheme, "https") {
+		return nil
+	}
+
+	return fmt.Errorf("%[1]s.insecure_cookie (--insecure-cookie) is on and %[1]s.base (--base) is https: "+
+		"its cookies would go to every browser without Secure. take %[1]s.insecure_cookie out; it is for a page served over plain http", block)
 }
 
 // PageConfig is a built page, as a directory.
@@ -249,16 +301,17 @@ type LdapConfig struct {
 	// Insecure dials roster without TLS.
 	Insecure bool `yaml:"insecure"`
 
-	// Keys is one tenant key per tenant fronted, by alias, as `env:NAME`.
-	// See [AccountConfig.Keys]; `ROSTER_LDAP_KEY_<ALIAS>` is merged with it.
-	Keys map[string]string `yaml:"keys"`
+	// TenantKeys is one tenant key per tenant fronted, by alias, each a
+	// [Token]. See [AccountConfig.TenantKeys];
+	// `ROSTER_LDAP_TENANT_KEY_<ALIAS>` is merged with it.
+	TenantKeys map[string]Token `yaml:"tenant_keys"`
 
-	// Key is one deployment key instead, answered in each tenant as the holder
+	// DeploymentKey is one deployment key instead, answered in each tenant as the holder
 	// that tenant nominated for it -- `roster control key add --allow
 	// /roster.NominationService/List directory`, then `roster app install
-	// directory` per tenant with the directory's role. A reference, `env:NAME` or `file:PATH`.
-	// One of this and Keys (#76).
-	Key string `yaml:"key"`
+	// directory` per tenant with the directory's role. A [Token]. One of this
+	// and TenantKeys (#76).
+	DeploymentKey Token `yaml:"deployment_key"`
 
 	// Bases is a tenant's suffix, by alias. `o=<alias>` where none is given.
 	Bases map[string]string `yaml:"bases"`
@@ -274,6 +327,18 @@ type LdapConfig struct {
 	// RequireTls refuses a bind in the clear: a client must StartTLS or arrive
 	// on LDAPS first.
 	RequireTls bool `yaml:"require_tls"`
+
+	// MaxConns is how many connections the directory holds at once, and
+	// MaxConnsPerAddr how many of them one address has (an IPv6 address
+	// counted with the /64 it is in); one more is closed with nothing said.
+	// Nought, in the file or in a `Config` made in Go, is the default:
+	// 1024 and 256, `ldap/wire`'s, which `roster`'s command line also puts
+	// here before the file is read so that `roster config` shows them. It is
+	// never *no bound*. Below nought is refused ([LdapConfig.Meant]). What a connection
+	// costs, and so what raising either spends, is said beside the defaults
+	// (`ldap/wire/listen.go`).
+	MaxConns        int `yaml:"max_conns"`
+	MaxConnsPerAddr int `yaml:"max_conns_per_addr"`
 }
 
 // Serves is whether this deployment answers LDAP.
@@ -287,6 +352,10 @@ func (c LdapConfig) Serves() bool { return c.Addr != "" || c.AddrTls != "" }
 // pairs at commas, so `acme=dc=acme,dc=example` is two tenants, the second
 // called `dc` under `example`. The flow form, `{acme: "dc=acme,dc=example"}`,
 // is read whole.
+//
+// And a bound on connections below nought, which cannot be meant: nought is
+// the default, as it is left unsaid, so that a program carrying roster in its
+// own process starts a directory without knowing either number.
 func (c LdapConfig) Meant() error {
 	for alias, suffix := range c.Bases {
 		if !strings.Contains(suffix, "=") {
@@ -294,6 +363,14 @@ func (c LdapConfig) Meant() error {
 				"dc=acme,dc=example. In ROSTER_LDAP_BASES a suffix with commas is written in the flow form, "+
 				"'{acme: \"dc=acme,dc=example\"}': written as pairs, the commas part it", alias, suffix)
 		}
+	}
+	if c.MaxConns < 0 {
+		return fmt.Errorf("ldap.max_conns: %d connections at once cannot be meant; write how many the directory "+
+			"holds, or leave it out (or 0) for 1024", c.MaxConns)
+	}
+	if c.MaxConnsPerAddr < 0 {
+		return fmt.Errorf("ldap.max_conns_per_addr: %d connections from one address cannot be meant; write how many "+
+			"one address has, or leave it out (or 0) for 256", c.MaxConnsPerAddr)
 	}
 
 	return nil
@@ -345,8 +422,8 @@ func (c ScimConfig) Meant() error {
 //
 // The third consumer, and the one whose settings are not all roster's -- it has
 // an `hydra` block, because the glue is the glue. Everything else reads like
-// the two above: named is a listener, empty is nowhere, and the keys are
-// references rather than tokens.
+// the two above: named is a listener, empty is nowhere, and the key is written
+// where it is kept.
 type LoginConfig struct {
 	// Addr is where it listens. Empty is nowhere.
 	Addr string `yaml:"addr"`
@@ -361,8 +438,8 @@ type LoginConfig struct {
 	// Hydra is the one thing here that is not roster's.
 	Hydra HydraConfig `yaml:"hydra"`
 
-	// Key is the **one** credential this instance holds, as `env:NAME` or
-	// `file:PATH`, and it is a deployment key (`rk_`).
+	// DeploymentKey is the **one** credential this instance holds, a [Token],
+	// and it is a deployment key (`rk_`).
 	//
 	// # It was a map, and both maps are gone
 	//
@@ -391,8 +468,8 @@ type LoginConfig struct {
 	// nominations that go with it -- what `roster login provision` writes,
 	// without the file -- kept in memory, which is one replica. It needs the
 	// control plane an `rk_` lives in, and `roster login serve` still refuses
-	// with none, for [AccountConfig.Keys]'s reason.
-	Key string `yaml:"key"`
+	// with none, for [AccountConfig.TenantKeys]'s reason.
+	DeploymentKey Token `yaml:"deployment_key"`
 
 	// Base is this app's public origin, which every provider has registered as
 	// the redirect: `https://login.example.com`.
@@ -464,10 +541,10 @@ type LoginConfig struct {
 	// delegation narrowed to `Me.Get` about one person. It was closed at the
 	// redirect for a while, which made every flow after the first hand back a
 	// token with no name and no address in it.
-	Seal []string `yaml:"seal"`
+	Seal []Token `yaml:"seal"`
 
 	// InsecureCookie drops `Secure`, for a page served over plain http in
-	// development.
+	// development. Beside an `https` base it is refused ([secureBeside]).
 	InsecureCookie bool `yaml:"insecure_cookie"`
 
 	// Page is the built sign-in page (`ts/dist/login`). Empty serves none: the
@@ -504,15 +581,23 @@ func (c LoginConfig) Meant() error {
 	if err := webOrigin("login.base (--base)", c.Base); err != nil {
 		return err
 	}
+	if err := secureBeside("login", c.Base, c.InsecureCookie); err != nil {
+		return err
+	}
 
 	return dirThere("login.page.dir (--static)", c.Page.Dir)
 }
 
-// TlsConfig is a certificate and the key that goes with it, as paths.
+// TlsConfig is a certificate and the key that goes with it, each a value of
+// the file as a listener's `tls:` is: `${file:/path}`, `${env:NAME}` or the
+// PEM itself. `roster config` prints `cert` and leaves `key` out, by its name.
+//
+// They are read when the listener is built, so a certificate that is
+// replaced takes a restart.
 type TlsConfig struct {
-	Cert string `yaml:"cert"`
-	Key  string `yaml:"key"`
+	Cert ref.String `yaml:"cert"`
+	Key  ref.String `yaml:"key"`
 }
 
 // IsSet is whether a certificate was named.
-func (c TlsConfig) IsSet() bool { return c.Cert != "" || c.Key != "" }
+func (c TlsConfig) IsSet() bool { return !c.Cert.IsZero() || !c.Key.IsZero() }

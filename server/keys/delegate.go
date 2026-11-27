@@ -47,6 +47,11 @@ type Delegated struct {
 	// otherwise quietly live for the default.
 	For time.Duration
 
+	// Expires is when it stops working, for a caller that decided it and
+	// held it to a bound of its own (`Delegation.Issue`). Zero takes [For];
+	// one that is not after now is refused, as a negative [For] is.
+	Expires time.Time
+
 	// When the person proved who they are, by the sign-in this is minted for:
 	// now for a secret just checked, the provider's word for one it checked,
 	// and the zero time for a sign-in that cannot say. A time after now is
@@ -93,6 +98,13 @@ func Delegate(ctx context.Context, s app.Server, req Delegated) (string, *app.De
 	case d == 0:
 		d = DelegateFor
 	}
+	expires := time.Now().Add(d)
+	if !req.Expires.IsZero() {
+		if !req.Expires.After(time.Now()) {
+			return "", nil, status.Error(codes.InvalidArgument, "date_expired: a delegation cannot have already expired")
+		}
+		expires = req.Expires
+	}
 
 	token, sum, err := Mint(PrefixDelegation)
 	if err != nil {
@@ -102,9 +114,9 @@ func Delegate(ctx context.Context, s app.Server, req Delegated) (string, *app.De
 	add := app.DelegationAddRequest_builder{
 		Holder:      app.HolderRef_builder{Id: req.Holder.Bytes()}.Build(),
 		Secret:      sum,
-		Issuer:      req.Issuer,
+		IssuedTo:    req.Issuer,
 		Methods:     req.Methods,
-		DateExpires: timestamppb.New(time.Now().Add(d)),
+		DateExpired: timestamppb.New(expires),
 	}
 	if at := req.Authenticated; !at.IsZero() {
 		if now := time.Now(); at.After(now) {
@@ -146,7 +158,21 @@ type bearer struct {
 	// Which caller was given it, empty for a key. Compared where a frame
 	// exists, which is not where the token is looked up.
 	Issuer []byte
+
+	// The app a key is spent at, as the holder that app is answered as, and
+	// empty for one of roster's own and for a delegation (`ApiKey.app`).
+	App []byte
+
+	// The app's own word about a key, as it was given when the key was
+	// minted, and empty for one that carries none and for a delegation
+	// (`ApiKey.scope`). Carried to the answer and read by nothing here.
+	Scope string
 }
+
+// ForRoster is whether this is a credential roster itself takes: a key of
+// roster's own, which is for no app. A key for an app is that app's to be
+// answered about, and presented to roster is no key at all.
+func (v *bearer) ForRoster() bool { return len(v.App) == 0 }
 
 // findKey is [lookup] as a bearer, plus the one holder-level refusal both
 // tables share.
@@ -182,6 +208,8 @@ func findKey(ctx context.Context, s app.Server, token string) (*bearer, error) {
 		Holder:  v.GetHolder(),
 		Methods: v.GetMethods(),
 		Expires: expiryOf(v),
+		App:     v.GetApp().GetId(),
+		Scope:   v.GetScope(),
 	}, nil
 }
 
@@ -220,7 +248,7 @@ func signable(v *app.Holder) error {
 // findDelegation is [lookup] over the other table, and differs in three things.
 //
 // **An absent expiry is refused rather than meaning forever.** A key with none
-// is a service running unattended, which is what `ApiKey.date_expires` is
+// is a service running unattended, which is what `ApiKey.date_expired` is
 // nullable for; a delegation with none is a row nothing should have written,
 // and treating it as endless would turn a minting bug into a credential that
 // outlives everybody. The schema cannot say required -- D6 and F3 -- so this
@@ -250,8 +278,8 @@ func findDelegation(ctx context.Context, s app.Server, token string) (*bearer, e
 		Select: app.DelegationSelect_builder{
 			Secret:      z.Ptr(true),
 			Methods:     z.Ptr(true),
-			Issuer:      z.Ptr(true),
-			DateExpires: z.Ptr(true),
+			IssuedTo:    z.Ptr(true),
+			DateExpired: z.Ptr(true),
 			DateCreated: z.Ptr(true),
 
 			Holder: app.HolderSelect_builder{
@@ -272,7 +300,7 @@ func findDelegation(ctx context.Context, s app.Server, token string) (*bearer, e
 		return nil, status.Error(codes.NotFound, "no such token")
 	}
 
-	u := v.GetDateExpires()
+	u := v.GetDateExpired()
 	if u == nil || !time.Now().Before(u.AsTime()) {
 		return nil, status.Error(codes.NotFound, "no such token")
 	}
@@ -297,7 +325,7 @@ func findDelegation(ctx context.Context, s app.Server, token string) (*bearer, e
 		Holder:  v.GetHolder(),
 		Methods: v.GetMethods(),
 		Expires: u.AsTime(),
-		Issuer:  v.GetIssuer(),
+		Issuer:  v.GetIssuedTo(),
 	}, nil
 }
 

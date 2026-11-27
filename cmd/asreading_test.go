@@ -622,8 +622,8 @@ func TestNoVerifierIsAnsweredByThePortThatServesItsRow(t *testing.T) {
 		// deployment's key; what must not leave is the ciphertext, since the
 		// process that would read it is the process that holds the key.
 		seed, err := b.Ungated.Credential().Enrol(ctx, app.CredentialEnrolRequest_builder{
-			Ref:  app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
-			Kind: vouch.KindTotp,
+			Holder: app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
+			Kind:   vouch.KindTotp,
 		}.Build())
 		x.NoError(err)
 		x.NotEmpty(seed.GetSeed(), "nothing was enrolled, so this would prove nothing")
@@ -696,7 +696,7 @@ func TestNoVerifierIsAnsweredByThePortThatServesItsRow(t *testing.T) {
 //
 // D14's rule, asserted as an **equality of answers** rather than as a list of
 // empty fields. The difference is not pedantry: every existing test of this
-// checks `ok`, `holder` and `date_locked` by name, so a field added to
+// checks `ok`, `holder` and `date_unlocked` by name, so a field added to
 // `VouchVerifyResponse` tomorrow -- a reason, a hint, a retry-after -- would be
 // filled in for somebody real and left empty for a stranger, and every one of
 // those tests would still pass. `proto.Equal` cannot miss it.
@@ -765,7 +765,7 @@ func TestNoRefusalSaysWhoIsHere(t *testing.T) {
 
 	// The baseline every other answer is compared against: somebody who is
 	// certainly here, getting it wrong.
-	baseline := answer(t, app.VouchWho_builder{Tenant: "contoso", Alias: "someone"}.Build(), wrong)
+	baseline := answer(t, app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build(), Alias: "someone"}.Build(), wrong)
 	x.False(baseline.GetOk(), "the control")
 
 	for _, tc := range []struct {
@@ -773,16 +773,16 @@ func TestNoRefusalSaysWhoIsHere(t *testing.T) {
 		who    *app.VouchWho
 		secret string
 	}{
-		{"a name nobody has", app.VouchWho_builder{Tenant: "contoso", Alias: "nobody"}.Build(), wrong},
-		{"a tenant nobody serves", app.VouchWho_builder{Tenant: "nowhere", Alias: "someone"}.Build(), wrong},
+		{"a name nobody has", app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build(), Alias: "nobody"}.Build(), wrong},
+		{"a tenant nobody serves", app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("nowhere")}.Build(), Alias: "someone"}.Build(), wrong},
 		{"an identifier nobody has", app.VouchWho_builder{Id: pdid.New(pd.HolderDomain).Bytes()}.Build(), wrong},
-		{"somebody with no secret of that kind", app.VouchWho_builder{Tenant: "contoso", Alias: "passwordless"}.Build(), wrong},
-		{"somebody suspended, right secret", app.VouchWho_builder{Tenant: "contoso", Alias: "suspended"}.Build(), right},
-		{"somebody erased, right secret", app.VouchWho_builder{Tenant: "contoso", Alias: "leaver"}.Build(), right},
+		{"somebody with no secret of that kind", app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build(), Alias: "passwordless"}.Build(), wrong},
+		{"somebody suspended, right secret", app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build(), Alias: "suspended"}.Build(), right},
+		{"somebody erased, right secret", app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build(), Alias: "leaver"}.Build(), right},
 
-		{"an address nobody has", app.VouchWho_builder{Tenant: "contoso", Address: "nobody@contoso.example"}.Build(), wrong},
-		{"an address in a tenant nobody serves", app.VouchWho_builder{Tenant: "nowhere", Address: "someone@contoso.example"}.Build(), wrong},
-		{"an address, wrong secret", app.VouchWho_builder{Tenant: "contoso", Address: "someone@contoso.example"}.Build(), wrong},
+		{"an address nobody has", app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build(), Address: "nobody@contoso.example"}.Build(), wrong},
+		{"an address in a tenant nobody serves", app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("nowhere")}.Build(), Address: "someone@contoso.example"}.Build(), wrong},
+		{"an address, wrong secret", app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build(), Address: "someone@contoso.example"}.Build(), wrong},
 	} {
 		t.Run(tc.desc, func(t *testing.T) {
 			x := require.New(t)
@@ -796,7 +796,7 @@ func TestNoRefusalSaysWhoIsHere(t *testing.T) {
 
 	// The one difference this app admits to, and the boundary it has to keep.
 	//
-	// `VouchVerifyResponse.date_locked` is documented as a deliberate trade --
+	// `VouchVerifyResponse.date_unlocked` is documented as a deliberate trade --
 	// *it tells a caller that this person exists, which every other refusal here
 	// is careful not to* -- taken because somebody locked out and told nothing
 	// tries forever. The trade is only payable if it is confined to people who
@@ -811,14 +811,14 @@ func TestNoRefusalSaysWhoIsHere(t *testing.T) {
 			desc string
 			who  *app.VouchWho
 		}{
-			{"a name nobody has", app.VouchWho_builder{Tenant: "contoso", Alias: "nobody"}.Build()},
-			{"an address nobody has", app.VouchWho_builder{Tenant: "contoso", Address: "nobody@contoso.example"}.Build()},
-			{"somebody suspended", app.VouchWho_builder{Tenant: "contoso", Alias: "suspended"}.Build()},
-			{"somebody erased", app.VouchWho_builder{Tenant: "contoso", Alias: "leaver"}.Build()},
+			{"a name nobody has", app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build(), Alias: "nobody"}.Build()},
+			{"an address nobody has", app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build(), Address: "nobody@contoso.example"}.Build()},
+			{"somebody suspended", app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build(), Alias: "suspended"}.Build()},
+			{"somebody erased", app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build(), Alias: "leaver"}.Build()},
 		} {
 			for range vouch.MaxFailures + 1 {
 				got := answer(t, tc.who, wrong)
-				x.Nil(got.GetDateLocked(), "a lockout said %s is a real account", tc.desc)
+				x.Nil(got.GetDateUnlocked(), "a lockout said %s is a real account", tc.desc)
 				x.True(proto.Equal(baseline, got), tc.desc)
 			}
 		}
@@ -827,9 +827,9 @@ func TestNoRefusalSaysWhoIsHere(t *testing.T) {
 		// asserted above is the branch rather than a lockout nothing reaches.
 		var last *app.VouchVerifyResponse
 		for range vouch.MaxFailures {
-			last = answer(t, app.VouchWho_builder{Tenant: "contoso", Alias: "someone"}.Build(), wrong)
+			last = answer(t, app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build(), Alias: "someone"}.Build(), wrong)
 		}
-		x.NotNil(last.GetDateLocked(), "nothing locks, so the checks above looked at nothing")
+		x.NotNil(last.GetDateUnlocked(), "nothing locks, so the checks above looked at nothing")
 	})
 }
 

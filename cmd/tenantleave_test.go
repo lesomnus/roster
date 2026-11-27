@@ -37,6 +37,7 @@ import (
 	entsite "github.com/lesomnus/roster/internal/ent/site"
 	entteam "github.com/lesomnus/roster/internal/ent/team"
 	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/core"
 	"github.com/lesomnus/roster/server/forget"
 	"github.com/lesomnus/roster/server/front"
@@ -86,7 +87,7 @@ func TestAClosedTenantLetsNobodyIn(t *testing.T) {
 	mayList(t, ctx, b, lister, listHolders)
 
 	_, err := b.Ungated.Credential().Set(ctx, app.CredentialSetRequest_builder{
-		Ref:    app.HolderRef_builder{Id: b.Who.Bytes()}.Build(),
+		Holder: app.HolderRef_builder{Id: b.Who.Bytes()}.Build(),
 		Secret: []byte("correct horse battery staple"),
 	}.Build())
 	x.NoError(err)
@@ -106,12 +107,20 @@ func TestAClosedTenantLetsNobodyIn(t *testing.T) {
 
 		return res.GetOk()
 	}
-	key := mintFor(t, ctx, b, b.Who, "hers", []string{listHolders}, time.Time{})
+	// A key of hers for an app, asked about by that app, which is who a key
+	// is answered to (`TestAKeyIsAnsweredToTheAppItIsFor`); a delegation by
+	// the app it was issued to.
+	foo := spenderFor(t, ctx, b)
+	key := mintSpent(t, ctx, b, b.Who, foo.id, "hers", []string{"/foo.AssetService/List"}, time.Time{})
 	held := delegates(t, ctx, b, b.Who, []string{listHolders}, time.Hour)
 	listing := mintFor(t, ctx, b, lister, "theirs", []string{listHolders}, time.Time{})
 	tokens := pdpb.NewTokenServiceClient(b.Conn)
 	introspects := func(token string) error {
-		_, err := tokens.Introspect(bearing(ctx, b.Token), pdpb.TokenIntrospectRequest_builder{Token: token}.Build())
+		as := bearing(ctx, b.Token)
+		if token == key {
+			as = foo.as
+		}
+		_, err := tokens.Introspect(as, pdpb.TokenIntrospectRequest_builder{Token: token}.Build())
 
 		return err
 	}
@@ -142,7 +151,9 @@ func TestAClosedTenantLetsNobodyIn(t *testing.T) {
 		x := require.New(t)
 
 		x.Equal(codes.Unauthenticated, status.Code(lists()), "a tenant key outlived its tenant closing")
-		x.Equal(codes.NotFound, status.Code(introspects(key)), "an app in front kept letting them in with a key")
+		// A key is for an app of its own tenant, so the app that asks about it
+		// is of the closed tenant too, and is let in no more than she is.
+		x.Equal(codes.Unauthenticated, status.Code(introspects(key)), "an app in front kept letting them in with a key")
 		x.Equal(codes.NotFound, status.Code(introspects(held)), "and with a delegation")
 	})
 	t.Run("and its name says it is closed", func(t *testing.T) {
@@ -209,7 +220,7 @@ func TestClosingIsRefusedWhereNobodyCouldUndoIt(t *testing.T) {
 		t0 := add(t, ctx, b.Server, "declared")
 		who := addHolder(t, ctx, b.Server, t0, "someone")
 		// The mark `roster resources` leaves, written as it writes it.
-		x.NoError(b.Ent.Tenant.UpdateOneId(t0.Uuid()).SetLabels(map[string]string{cmd.Declared: "customers.yaml"}).Exec(ctx))
+		x.NoError(b.Ent.Tenant.UpdateOneId(t0.Uuid()).SetLabels(map[string]string{cmd.Declared: "customers.yaml"}).Exec(bare.TrustAdmission(ctx)))
 
 		// As somebody who may close it -- across the tenant, since a close
 		// reaches all of it -- so that what refuses is the file.
@@ -246,7 +257,7 @@ func TestARestoreHasAGrace(t *testing.T) {
 	x.Equal(codes.FailedPrecondition, status.Code(restores(ctx, b.Ungated, b.Contoso)), "nothing to undo on an open tenant")
 
 	closes(t, ctx, b.Ungated, b.Contoso)
-	x.NoError(b.Ent.Tenant.UpdateOneId(b.Contoso.Uuid()).SetDateClosed(time.Now().Add(-2 * time.Hour)).Exec(ctx))
+	x.NoError(b.Ent.Tenant.UpdateOneId(b.Contoso.Uuid()).SetDateClosed(time.Now().Add(-2 * time.Hour)).Exec(bare.TrustAdmission(ctx)))
 	x.Equal(codes.FailedPrecondition, status.Code(restores(ctx, b.Ungated, b.Contoso)), "a close restored after its grace ran out")
 
 	vs, err := forget.DueTenants(ctx, b.Ent, time.Now().Add(-time.Hour))
@@ -279,7 +290,7 @@ func TestADestroyedTenantLeavesNothingOfItsOwn(t *testing.T) {
 		}.Build())
 		x.NoError(err)
 		_, err = b.Ungated.Credential().Set(ctx, app.CredentialSetRequest_builder{
-			Ref:    app.HolderRef_builder{Id: who.Bytes()}.Build(),
+			Holder: app.HolderRef_builder{Id: who.Bytes()}.Build(),
 			Secret: []byte("correct horse battery staple"),
 		}.Build())
 		x.NoError(err)
@@ -379,7 +390,7 @@ func TestADestroyedTenantLeavesNothingOfItsOwn(t *testing.T) {
 		t0 := b.tenant(t, ctx, "halfway")
 		b.holder(t, ctx, t0, "left")
 		closes(t, ctx, b.Ungated, t0)
-		x.NoError(b.Ent.Tenant.UpdateOneId(t0.Uuid()).SetDateDestroyed(time.Now()).Exec(ctx))
+		x.NoError(b.Ent.Tenant.UpdateOneId(t0.Uuid()).SetDateDestroyed(time.Now()).Exec(bare.TrustAdmission(ctx)))
 
 		x.Equal(codes.FailedPrecondition, status.Code(restores(ctx, b.Ungated, t0)), "a tenant half destroyed came back")
 
@@ -404,7 +415,7 @@ func TestAHoldStopsEveryDestruction(t *testing.T) {
 	_, err := b.Ungated.Holder().Erase(ctx, app.HolderRef_builder{Id: erin.Bytes()}.Build())
 	x.NoError(err)
 	closes(t, ctx, b.Ungated, b.Contoso)
-	x.NoError(b.Ent.Tenant.UpdateOneId(b.Contoso.Uuid()).SetDateClosed(time.Now().Add(-2 * time.Hour)).Exec(ctx))
+	x.NoError(b.Ent.Tenant.UpdateOneId(b.Contoso.Uuid()).SetDateClosed(time.Now().Add(-2 * time.Hour)).Exec(bare.TrustAdmission(ctx)))
 
 	x.Error(forget.Hold(ctx, b.Ungated, b.Contoso, "  "), "a hold nobody can read the reason for")
 	x.NoError(forget.Hold(ctx, b.Ungated, b.Contoso, "Contoso v. Fabrikam, 2026-123"))
@@ -496,7 +507,7 @@ func TestTheTenantSweepDestroysAndReleases(t *testing.T) {
 	b, ctx := build(t)
 
 	closes(t, ctx, b.Ungated, b.Contoso)
-	x.NoError(b.Ent.Tenant.UpdateOneId(b.Contoso.Uuid()).SetDateClosed(time.Now().Add(-2 * time.Hour)).Exec(ctx))
+	x.NoError(b.Ent.Tenant.UpdateOneId(b.Contoso.Uuid()).SetDateClosed(time.Now().Add(-2 * time.Hour)).Exec(bare.TrustAdmission(ctx)))
 
 	// And one an operator began destroying and that stopped part way, which a
 	// pass finishes whatever the window -- so that a pass with none has
@@ -504,7 +515,7 @@ func TestTheTenantSweepDestroysAndReleases(t *testing.T) {
 	halfway := b.tenant(t, ctx, "halfway")
 	b.holder(t, ctx, halfway, "left")
 	closes(t, ctx, b.Ungated, halfway)
-	x.NoError(b.Ent.Tenant.UpdateOneId(halfway.Uuid()).SetDateDestroyed(time.Now()).Exec(ctx))
+	x.NoError(b.Ent.Tenant.UpdateOneId(halfway.Uuid()).SetDateDestroyed(time.Now()).Exec(bare.TrustAdmission(ctx)))
 
 	contoso := func() *ent.Tenant {
 		t.Helper()
@@ -789,7 +800,7 @@ func TestAHoldBeforeTheStampLeavesTheTenantWhole(t *testing.T) {
 			v, err := next.Query(ctx, q)
 			once.Do(func() {
 				x.NoError(b.Ent.Tenant.UpdateOneId(b.Contoso.Uuid()).
-					SetDateHeld(time.Now()).SetHold("a claim that arrived in between").Exec(ctx))
+					SetDateHeld(time.Now()).SetHold("a claim that arrived in between").Exec(bare.TrustAdmission(ctx)))
 			})
 
 			return v, err
@@ -823,7 +834,7 @@ func TestARestoreThatReadBeforeADestroyLeavesItClosed(t *testing.T) {
 	// the stamp: the order two processes can put the two in.
 	racing := tenantsRacing{Overlay: app.NewOverlay(b.Ungated), after: func() {
 		x.NoError(b.Ent.Tenant.UpdateOneId(b.Contoso.Uuid()).
-			SetDateDestroyed(time.Now()).SetDateUpdated(time.Now()).Exec(ctx))
+			SetDateDestroyed(time.Now()).SetDateUpdated(time.Now()).Exec(bare.TrustAdmission(ctx)))
 	}}
 	s, err := app.Build(racing, core.Build(cmd.Rules(b.Ent), core.WithPrefix(keys.PrefixTenant)))
 	x.NoError(err)
@@ -865,14 +876,15 @@ func (s tenantRead) Get(ctx context.Context, req *app.TenantGetRequest) (*app.Te
 // TestTwoClosesStampOnce: a close that read an open tenant while another closed
 // it is refused rather than stamping again -- the stamp is what the grace runs
 // from, and a second one would quietly restart the clock on destroying it. And
-// the version a caller sends is still the condition it was.
+// the version a caller sends is still the condition it was, and one that moved
+// is answered as every verb answers it.
 func TestTwoClosesStampOnce(t *testing.T) {
 	x := require.New(t)
 	b, ctx := build(t)
 
 	first := time.Now().Add(-time.Minute).Truncate(time.Second)
 	racing := tenantsRacing{Overlay: app.NewOverlay(b.Ungated), after: func() {
-		x.NoError(b.Ent.Tenant.UpdateOneId(b.Contoso.Uuid()).SetDateClosed(first).SetDateUpdated(time.Now()).Exec(ctx))
+		x.NoError(b.Ent.Tenant.UpdateOneId(b.Contoso.Uuid()).SetDateClosed(first).SetDateUpdated(time.Now()).Exec(bare.TrustAdmission(ctx)))
 	}}
 	s, err := app.Build(racing, core.Build(cmd.Rules(b.Ent), core.WithPrefix(keys.PrefixTenant)))
 	x.NoError(err)
@@ -900,7 +912,7 @@ func TestTwoClosesStampOnce(t *testing.T) {
 		}.Build())
 		x.NoError(err)
 		_, err = b.Ungated.Tenant().Close(ctx, app.TenantCloseRequest_builder{Ref: ref, DateUpdated: was.GetDateUpdated()}.Build())
-		x.Equal(codes.FailedPrecondition, status.Code(err), "a close made on a version that was not the row's")
+		x.Equal(codes.Aborted, status.Code(err), "a close made on a version that was not the row's, which is the version moving")
 
 		now, err := b.Ungated.Tenant().Get(ctx, app.TenantGetRequest_builder{
 			Ref: ref, Select: app.TenantSelect_builder{DateUpdated: z.Ptr(true)}.Build(),

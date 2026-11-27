@@ -71,14 +71,16 @@ func TestNoGeneralWriteIsServed(t *testing.T) {
 		b, ctx := build(t)
 		b.mayAnything(b.ContosoUser, b.Contoso)
 
-		g, err := b.Grpc(ctx, cmd.Config{Server: config.ServerConfig{AllowGeneralWrites: true}})
+		g, err := b.Grpc(ctx, cmd.Config{Server: cmd.ServerConfig{ServerConfig: config.ServerConfig{AllowGeneralWrites: true}}})
 		x.NoError(err)
 
 		asked := generalWrites(t, g, pdtest.Serve(t, g), func() context.Context { return asOverTheWire(ctx, b.ContosoUser) })
 
 		// Not a number to keep exact: enough that a walk which found nothing,
-		// or found one service, is not a pass.
-		x.Greater(asked, 40, "the walk asked too few methods to mean anything")
+		// or found one service, is not a pass. A `Patch` of each entity that
+		// has one and three `Apply`s, since an `Apply` is declared only where
+		// roster's own verbs write through it (#531).
+		x.Greater(asked, 25, "the walk asked too few methods to mean anything")
 	})
 
 	t.Run("on the port the deployment's own rows are managed at", func(t *testing.T) {
@@ -94,7 +96,7 @@ func TestNoGeneralWriteIsServed(t *testing.T) {
 		x.NoError(err)
 
 		asked := generalWrites(t, g, pdtest.Serve(t, g), func() context.Context { return bearing(ctx, b.Token) })
-		x.Greater(asked, 40, "the walk asked too few methods to mean anything")
+		x.Greater(asked, 25, "the walk asked too few methods to mean anything")
 	})
 }
 
@@ -108,7 +110,7 @@ func TestAFileThatOpensGeneralWritesIsRefused(t *testing.T) {
 	on := config.ServerConfig{AllowGeneralWrites: true}
 
 	for name, with := range map[string]func(*cmd.Config){
-		"server":  func(c *cmd.Config) { c.Server = on },
+		"server":  func(c *cmd.Config) { c.Server.ServerConfig = on },
 		"control": func(c *cmd.Config) { c.Control.ServerConfig = on },
 		"admin":   func(c *cmd.Config) { c.Admin.ServerConfig = on },
 	} {

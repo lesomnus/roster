@@ -168,8 +168,8 @@ echo "== a key that may sign her out"
 # A name of this run's own, because a key's name is unique per holder and this
 # script is run again on the same volumes.
 gate="hydra-gate-${RANDOM}${RANDOM}"
-invalidate="$(docker compose exec -T -e "GATE=${gate}" roster sh -lc \
-	'roster key add --tenant "${SEED_CUSTOMER:-contoso}" --holder "${SEED_USER:-erin}" \
+invalidate="$(docker compose exec -T -e "GATE=${gate}" -e "OPERATOR=${ROSTER_ROOT_USER:-admin}" roster sh -lc \
+	'roster --as "${OPERATOR}" key add --tenant "${SEED_CUSTOMER:-contoso}" --holder "${SEED_USER:-erin}" \
 		--name "${GATE}" \
 		--allow /roster.HolderService/Invalidate,/roster.CredentialService/Enrol,/roster.VouchService/Verify \
 		2>/dev/null' | tr -d "\r\n")"
@@ -226,6 +226,17 @@ echo
 echo "== and an API the client is not registered for"
 docker compose run --rm --no-deps --entrypoint /usr/local/bin/flow.sh \
 	-e "EXPECT_SUB=${sub}" -e "CONSENT=skip" -e "AUDIENCE=urn:roster:other:api" -e "EXPECT_REFUSED=1" \
+	login "$@"
+
+# And a command line's flow (#450): it redirects to the loopback interface on
+# whatever port it opened, which its registration does not say, and a loopback
+# address says nothing about the tenant -- so the code has to come back to that
+# port, and the person has to be the one of the tenant its other redirect is at.
+echo
+echo "== and a command line, back at a loopback port it was not registered with"
+docker compose run --rm --no-deps --entrypoint /usr/local/bin/flow.sh \
+	-e "EXPECT_SUB=${sub}" -e "CONSENT=skip" -e "LOOPBACK=1" \
+	-e "OAUTH_CLIENT=cli" -e "CLIENT_SECRET=cli-secret" -e "CALLBACK=http://127.0.0.1:53117/callback" \
 	login "$@"
 
 # The second mode, which is a different app: the setting is read at start.

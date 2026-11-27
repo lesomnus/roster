@@ -26,7 +26,9 @@ import (
 	"github.com/lesomnus/payday/pdid"
 
 	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/core"
+	"github.com/lesomnus/roster/server/pd"
 )
 
 // Declaring a deployment's rows in a file, and applying them at start.
@@ -94,7 +96,7 @@ import (
 // and adding a column to four of them for it would be four migrations for one
 // fact. The cost is `Holder.Profile`'s -- labels are where an app puts what the
 // schema does not name, and this spends one of those names.
-const Declared = "roster.declared"
+const Declared = app.LabelDeclared
 
 // Provisioner is the control-plane holder every write below is framed as.
 const Provisioner = "provisioner"
@@ -116,6 +118,11 @@ type Resource struct {
 	Alias string `yaml:"alias"`
 	Name  string `yaml:"name"`
 	Desc  string `yaml:"desc"`
+
+	// Id is a `Tenant`'s identifier as roster prints one, which it is made
+	// under where it is not there; empty is one roster mints. See
+	// [ApplyResources].
+	Id string `yaml:"id"`
 
 	// Connection.
 	Issuer    string   `yaml:"issuer"`
@@ -158,6 +165,11 @@ type Resource struct {
 // the one credential roster holds itself by not mentioning it. So the file is
 // applied field by field over what the row already says, and `config:` left
 // out altogether touches nothing.
+//
+// And what it leaves is not the file's. The keys an entry says are recorded on
+// the row ([DeclaredConfig]) and refused from a port as the rest of a declared
+// row is; the keys it does not say are the tenant's own to write, since no
+// start puts them back.
 //
 // The two together are how a tenant signs in, and they are configuration by
 // every test the kinds above pass: the front door is an origin the deployment
@@ -219,6 +231,11 @@ type AppliedRow struct {
 	Kind   string
 	Name   string
 	Fields []string
+
+	// Unasked is, in a dry run, what was not asked of the row because only
+	// the writes before it could answer it, and why; empty where everything
+	// the run asks was asked. See [ApplyResources].
+	Unasked string
 }
 
 // ReadResources reads the files named, in order, and refuses what nothing
@@ -266,7 +283,7 @@ func ReadResources(paths []string) ([]Resource, error) {
 // dropped.
 var kindsRead = map[string]keysRead{
 	"Tenant": {
-		"kind": nil, "alias": nil, "name": nil, "desc": nil,
+		"kind": nil, "alias": nil, "id": nil, "name": nil, "desc": nil,
 		"config": {
 			"password": nil, "front_door": nil, "leave": nil,
 			"profile": {"fill": nil, "slack": nil},
@@ -387,12 +404,29 @@ func readResourceFile(p string) ([]Resource, error) {
 				}
 			}
 		}
+		// A tenant's identifier, where the file says one, as roster prints a
+		// tenant's: one of another form is no row the run could make, and the
+		// store would say so only at the write, which a dry run stops short of.
+		for _, kv := range kvs {
+			if keyOf(kv) == "id" && !tenantIdentifier(r.Id) {
+				return nil, at(kv.Key, entry+".id", "%q is not a tenant's identifier; "+
+					"write one as roster prints a tenant's, or leave id out for roster to make one", r.Id)
+			}
+		}
 		pos := posOf(n)
 		r.From, r.line, r.col = p, pos.Line, pos.Column
 		out = append(out, r)
 	}
 
 	return out, nil
+}
+
+// tenantIdentifier is whether `v` is a tenant's identifier written as roster
+// writes one: an identifier roster makes, of a tenant, and not the nil one.
+func tenantIdentifier(v string) bool {
+	id, err := pdid.Parse(v)
+
+	return err == nil && !id.IsZero() && id.Domain() == pd.TenantDomain && id.String() == v
 }
 
 // readOnly refuses a key `read` does not hold, under `key`, and looks into each
@@ -475,6 +509,17 @@ func checkResources(rs []Resource) error {
 				r.where(), r.Kind, strings.Join(kindsApplied, ", "))
 		}
 
+		// Two tenants of one identifier: the run would make the first and
+		// refuse the second, and a dry run, which makes neither, would promise
+		// both. Refused here, before either is written.
+		if r.Kind == "Tenant" && r.Id != "" {
+			if was, ok := seen["id "+r.Id]; ok {
+				return fmt.Errorf("resources: %s: %s %s: %s declares %s for %s, and one identifier is one tenant's; "+
+					"take it out of one of them", r.where(), r.Kind, named(r), was.where(), r.Id, named(was))
+			}
+			seen["id "+r.Id] = r
+		}
+
 		id := r.Kind + " " + rowOf(r)
 		if rowOf(r) == "" {
 			// No row to be the same as: the kind's own refusal says what
@@ -538,6 +583,38 @@ func (r Resource) where() string {
 // `dry` answers what it would do and writes nothing, which is what a person
 // wants before a deployment does it for them.
 //
+// # A dry run says what the run would say
+//
+// Each row goes the run's own way, through every rule the write is held to,
+// and stops short of the write alone ([core.Dry]); so a row the run would
+// refuse is refused, in the run's words and with its status, and the rows
+// after it are not looked at, as the run does not look at them. It read the
+// rows and answered from what it found, and so promised `+` for a row the
+// run refused: a connection's name that is no alias, an issuer not written as
+// it is compared, a claim the provider does not issue, a tenant's front door
+// that is no origin, a host's or a mail domain's name not written as it is
+// compared, and any row of a tenant that is not there.
+//
+// What only a write can answer is said rather than promised: what is asked of
+// a tenant an earlier row of the files adds, which is not there yet to be
+// asked about, and of a connection that provisions where an earlier row moves
+// which of the tenant's does, since one of a tenant's does and which is asked
+// of the rows as written ([AppliedRow.Unasked]).
+//
+// # A tenant may say its identifier
+//
+// A deployment made again -- a new instance, or after the compatibility epoch
+// moved -- declared its tenant here and had it made under an identifier minted
+// then, and whatever keeps roster's tenant by its identifier had to be
+// anchored again. `roster tenant add` takes one, but the file is applied
+// before anybody can run a command, and what it declares in the tenant needs
+// the tenant first. So a `Tenant` may say `id`: where nobody of its alias is
+// there it is made under it, and where it is there under it the row is
+// applied as any other. A tenant's identifier is not changed, so a file that
+// says another one than the tenant of the alias has, or one another tenant
+// has, is refused at that row, naming the alias and both; a dry run asks the
+// same reads and says the same.
+//
 // # A tenant that is leaving is left as it is
 //
 // A file finds its tenant by alias, and looked at nothing else of it. So a
@@ -558,6 +635,10 @@ func (r Resource) where() string {
 // to find out a year on that the file still says so. A closed tenant that is
 // restored is the file's again at the next start.
 func ApplyResources(ctx context.Context, s *Server, rs []Resource, dry bool) (Applied, error) {
+	// What a file declares is the deployment's own, and no hook it names is
+	// asked about it (`cmd/hook.go`): the file is the deployment saying so.
+	ctx = bare.TrustAdmission(ctx)
+
 	out := Applied{}
 	if err := checkResources(rs); err != nil {
 		return out, err
@@ -586,6 +667,9 @@ func ApplyResources(ctx context.Context, s *Server, rs []Resource, dry bool) (Ap
 	if err != nil {
 		return out, err
 	}
+	if dry {
+		as = core.Dry(as)
+	}
 
 	// The stack the **admin console** writes a customer through, and for its
 	// reason: the provisioner is a holder of the control plane, so a layer
@@ -604,10 +688,15 @@ func ApplyResources(ctx context.Context, s *Server, rs []Resource, dry bool) (Ap
 	leaving := leavers{}
 	defer leaving.said(ctx)
 
+	// What a dry run has answered and not written, which what is asked of a
+	// row after it reads: the tenants it adds, and the tenants a connection
+	// of which it marks or unmarks as the one that provisions.
+	adds, marks := map[string]bool{}, map[string]bool{}
+
 	for _, r := range rs {
 		// Every kind is one of these: [checkResources] refused any other
 		// before anything was written.
-		apply := map[string]func(context.Context, app.Server, Resource, bool) (string, []string, error){
+		apply := map[string]func(context.Context, app.Server, Resource) (string, []string, error){
 			"Tenant":     applyTenant,
 			"Connection": applyConnection,
 			"Host":       applyHost,
@@ -627,7 +716,11 @@ func ApplyResources(ctx context.Context, s *Server, rs []Resource, dry bool) (Ap
 			continue
 		}
 
-		was, fields, err := apply(as, at, r, dry)
+		was, fields, err := apply(as, at, r)
+		unasked := ""
+		if dry {
+			was, unasked, err = leaving.dry(r, was, fields, err, adds, marks)
+		}
 		if err != nil {
 			return out, r.refused(err)
 		}
@@ -641,10 +734,72 @@ func ApplyResources(ctx context.Context, s *Server, rs []Resource, dry bool) (Ap
 		default:
 			out.Same = append(out.Same, what)
 		}
-		out.Rows = append(out.Rows, AppliedRow{Was: was, Kind: r.Kind, Name: what, Fields: fields})
+		out.Rows = append(out.Rows, AppliedRow{Was: was, Kind: r.Kind, Name: what, Fields: fields, Unasked: unasked})
 	}
 
 	return out, nil
+}
+
+// made is what a write answered, with a dry run's write that would have been
+// made ([core.ErrDry]) answered as made.
+func made(err error) error {
+	if errors.Is(err, core.ErrDry) {
+		return nil
+	}
+
+	return err
+}
+
+// dry is what a dry run answers of `r`, once it has been through every rule
+// its write is held to and answered `was` and `err`: what the store says of a
+// write as well, which the write was stopped short of, and what cannot be
+// asked before the writes ahead of it are made ([ApplyResources]).
+func (l leavers) dry(r Resource, was string, fields []string, err error, adds, marks map[string]bool) (string, string, error) {
+	if r.Kind == "Tenant" {
+		if err == nil && was == "added" {
+			adds[r.Alias] = true
+		}
+
+		return was, "", err
+	}
+
+	// A row of a tenant an earlier row adds: the tenant is there when the run
+	// writes the row, and not when this asks. What reads it -- a connection
+	// that provisions reads its tenant, and the others of it -- answers that
+	// it is not there, which the run does not.
+	if adds[r.Tenant] {
+		if status.Code(err) != codes.NotFound {
+			return was, "", err
+		}
+
+		return "added", fmt.Sprintf("@%s is added by an earlier row; what is asked of it is asked when the run has written it", r.Tenant), nil
+	}
+
+	// A connection that provisions, of a tenant one of whose connections an
+	// earlier row marks or unmarks: one of a tenant's provisions, and which
+	// is asked of the rows as the run has written them.
+	moves := r.Kind == "Connection" &&
+		(was == "added" && r.Provisions || was == "changed" && slices.Contains(fields, "provisions"))
+	if moves {
+		if marks[r.Tenant] && (err == nil || status.Code(err) == codes.FailedPrecondition) {
+			return was, fmt.Sprintf("an earlier row moves which connection of @%s provisions; "+
+				"one of a tenant's does, and which is asked when the run has written that row", r.Tenant), nil
+		}
+		if err == nil {
+			marks[r.Tenant] = true
+		}
+	}
+	if err != nil {
+		return was, "", err
+	}
+
+	// A tenant that is not there is said by the store, below where the write
+	// stopped, in these words: the run's own refusal of the row.
+	if v := l[r.Tenant]; v != nil && v.missing != nil {
+		return was, "", v.missing
+	}
+
+	return was, "", nil
 }
 
 // named is what a resource is called in what a run answers: a tenant by its
@@ -672,6 +827,10 @@ type leaver struct {
 	// What of it the files declare, and which files.
 	left  []string
 	files []string
+
+	// missing is how the tenant not being there was answered: what the store
+	// answers a write into it, which a dry run says for it.
+	missing error
 }
 
 // left is whether `r` is, or is under, a tenant that is closed or destroyed.
@@ -699,6 +858,7 @@ func (l leavers) left(ctx context.Context, s app.Server, r Resource) (bool, erro
 		case status.Code(err) == codes.NotFound:
 			// Nobody of that alias: a tenant the file makes, or a row whose
 			// own kind says its tenant is not there.
+			v.missing = err
 		case err != nil:
 			return false, err
 		case got.GetDateDestroyed() != nil:
@@ -801,7 +961,7 @@ func asProvisioner(ctx context.Context, s *Server, dry bool) (context.Context, e
 	// is what would otherwise narrow it. The server is `Ungated` either way;
 	// what the frame buys is the **trail**, which now names which rows a file
 	// wrote rather than saying they appeared -- and, since the tenant's settings
-	// go through `Update`, the scope is also what `mayWriteDeclared` reads to
+	// go through `Update`, the scope is also what `mayUpdateDeclared` reads to
 	// tell the file's own writer from a caller at a port. This said
 	// `frame.Everything` for as long as it existed and passed no scope at all,
 	// which nothing noticed while every kind was written with `Patch`.
@@ -810,13 +970,60 @@ func asProvisioner(ctx context.Context, s *Server, dry bool) (context.Context, e
 
 // labelsOf is what a declared row carries: the file it came from, so that a
 // refusal from a port can say where the row is written. A row made by a Go
-// call rather than a file -- a test, the sandbox -- carries its kind.
+// call rather than a file -- a test, the sandbox -- carries its kind. A
+// tenant carries one more ([tenantLabelsOf]).
+//
+// The labels are the file's as the rest of the row is: written whole, this
+// alone, whenever the row is, so that a label written beside it anywhere else
+// goes at the next start that writes the row.
 func labelsOf(r Resource) map[string]string {
 	if r.From == "" {
 		return map[string]string{Declared: r.Kind}
 	}
 
 	return map[string]string{Declared: r.From}
+}
+
+// DeclaredConfig is the label a declared tenant carries beside [Declared]:
+// the keys of its `config` the entry says, which are the file's, where the
+// keys it leaves out are left as they are and are the tenant's own to write
+// (`server/core/tenant.go`, `Update`).
+const DeclaredConfig = app.LabelDeclaredConfig
+
+// tenantLabelsOf is what a declared tenant carries: [labelsOf], and which keys
+// of `config` the entry says ([DeclaredConfig]). Written every time the row
+// is, and the row is written whenever what it records differs from the file,
+// so that a key taken out of the file is the tenant's from the next start.
+func tenantLabelsOf(r Resource) map[string]string {
+	out := labelsOf(r)
+	out[DeclaredConfig] = strings.Join(r.Config.said(), ",")
+
+	return out
+}
+
+// said is the keys a file's `config:` says, as the file writes them, in the
+// order [configDiffers] lists them; none for a `config:` left out.
+func (c *Settings) said() []string {
+	if c == nil {
+		return nil
+	}
+	out := []string{}
+	for _, v := range []struct {
+		key  string
+		said bool
+	}{
+		{"password", c.Password != nil},
+		{"front_door", c.FrontDoor != nil},
+		{"profile.fill", c.Profile != nil && c.Profile.Fill != nil},
+		{"profile.slack", c.Profile != nil && c.Profile.Slack != nil},
+		{"leave", c.Leave != nil},
+	} {
+		if v.said {
+			out = append(out, v.key)
+		}
+	}
+
+	return out
 }
 
 // The four kinds. Each is the same shape and the shape is the point: a read,
@@ -833,9 +1040,21 @@ func labelsOf(r Resource) map[string]string {
 // reason (`proto/ext/app/host_svc.ext.proto` and its neighbours); this is that
 // rule arrived at from the other side.
 
-func applyTenant(ctx context.Context, s app.Server, r Resource, dry bool) (string, []string, error) {
+func applyTenant(ctx context.Context, s app.Server, r Resource) (string, []string, error) {
 	if r.Alias == "" {
 		return "", nil, errors.New("alias")
+	}
+
+	// The identifier the file says, which a tenant is made under and is never
+	// moved to: whatever keeps the tenant keeps it by its identifier. A file
+	// has been held to its form as it was read; this is for a caller that
+	// hands rows in too.
+	var said pdid.Id
+	if r.Id != "" {
+		if !tenantIdentifier(r.Id) {
+			return "", nil, fmt.Errorf("id: %q is not a tenant's identifier", r.Id)
+		}
+		said = pdid.MustParse(r.Id)
 	}
 
 	got, err := s.Tenant().Get(ctx, app.TenantGetRequest_builder{
@@ -843,21 +1062,38 @@ func applyTenant(ctx context.Context, s app.Server, r Resource, dry bool) (strin
 		Select: app.TenantSelect_builder{All: proto.Bool(true)}.Build(),
 	}.Build())
 	if status.Code(err) == codes.NotFound {
-		if dry {
-			return "added", nil, nil
-		}
 		add := app.TenantAddRequest_builder{
-			Alias: r.Alias, Name: r.Name, Desc: r.Desc, Labels: labelsOf(r),
+			Alias: r.Alias, Name: r.Name, Desc: r.Desc, Labels: tenantLabelsOf(r),
+		}
+		if !said.IsZero() {
+			// Nobody of the alias, and the identifier may be somebody else's:
+			// the tenant it names is not this one under another alias.
+			theirs, err := s.Tenant().Get(ctx, app.TenantGetRequest_builder{
+				Ref:    app.TenantRef_builder{Id: said.Bytes()}.Build(),
+				Select: app.TenantSelect_builder{Alias: proto.Bool(true)}.Build(),
+			}.Build())
+			switch {
+			case err == nil:
+				return "", nil, fmt.Errorf("%s is @%s's and the file says it of @%s; %s: "+
+					"say one no other tenant has, or take id out", said, theirs.GetAlias(), r.Alias, tenantIdKept)
+			case status.Code(err) != codes.NotFound:
+				return "", nil, err
+			}
+			add.Id = said.Bytes()
 		}
 		if r.Config != nil {
 			add.Config = settle(nil, r.Config)
 		}
 		_, err = s.Tenant().Add(ctx, add.Build())
 
-		return "added", nil, err
+		return "added", nil, made(err)
 	}
 	if err != nil {
 		return "", nil, err
+	}
+	if !said.IsZero() && !bytes.Equal(got.GetId(), said.Bytes()) {
+		return "", nil, fmt.Errorf("@%s is %s and the file says %s; %s: "+
+			"say the one it has, or take id out", r.Alias, pdid.Id(got.GetId()), said, tenantIdKept)
 	}
 
 	// The settings as they will be: what the row says, with the fields the
@@ -869,13 +1105,15 @@ func applyTenant(ctx context.Context, s app.Server, r Resource, dry bool) (strin
 		"desc", got.GetDesc() != r.Desc,
 	)
 	fields = append(fields, configDiffers(settle(got.GetConfig(), nil), next)...)
-	if len(fields) == 0 && declared(got.GetLabels()) {
+	labels := tenantLabelsOf(r)
+	// Which keys of `config` the file says is on the row as well, and a row
+	// that records other ones than the file says is written, with no key of
+	// its own changed: a key taken out of the file, or a row written by a
+	// build before the label, which then held every key the file's.
+	keys, ok := got.GetLabels()[DeclaredConfig]
+	if len(fields) == 0 && declared(got.GetLabels()) && ok && keys == labels[DeclaredConfig] {
 		return "same", nil, nil
 	}
-	if dry {
-		return "changed", fields, nil
-	}
-
 	// `Update` and not `Patch`, which the three below use: it is the verb the
 	// consoles call, so the one rule about a front door -- an origin and
 	// nothing more -- meets a file exactly as it meets a form.
@@ -883,7 +1121,7 @@ func applyTenant(ctx context.Context, s app.Server, r Resource, dry bool) (strin
 		Ref:         app.TenantRef_builder{Id: got.GetId()}.Build(),
 		Name:        proto.String(r.Name),
 		Desc:        proto.String(r.Desc),
-		Labels:      labelsOf(r),
+		Labels:      labels,
 		DateUpdated: got.GetDateUpdated(),
 	}
 	if r.Config != nil {
@@ -891,8 +1129,12 @@ func applyTenant(ctx context.Context, s app.Server, r Resource, dry bool) (strin
 	}
 	_, err = s.Tenant().Update(ctx, up.Build())
 
-	return "changed", fields, err
+	return "changed", fields, made(err)
 }
+
+// tenantIdKept is what a file is told that says, for a tenant, an identifier
+// another one has, or another than its own: a tenant's is not changed.
+const tenantIdKept = "a tenant's identifier is not changed"
 
 // settle is a tenant's settings with what a file said written over them,
 // field by field, as a message of its own -- `Update` replaces the settings
@@ -939,7 +1181,7 @@ func settle(cur *app.TenantConfig, said *Settings) *app.TenantConfig {
 	return out
 }
 
-func applyConnection(ctx context.Context, s app.Server, r Resource, dry bool) (string, []string, error) {
+func applyConnection(ctx context.Context, s app.Server, r Resource) (string, []string, error) {
 	at, err := tenantRef(ctx, s, r)
 	if err != nil {
 		return "", nil, err
@@ -952,9 +1194,6 @@ func applyConnection(ctx context.Context, s app.Server, r Resource, dry bool) (s
 		Select: app.ConnectionSelect_builder{All: proto.Bool(true)}.Build(),
 	}.Build())
 	if status.Code(err) == codes.NotFound {
-		if dry {
-			return "added", nil, nil
-		}
 		_, err = s.Connection().Add(ctx, app.ConnectionAddRequest_builder{
 			Tenant: at, Name: r.Name, Desc: r.Desc,
 			Issuer: r.Issuer, ClientId: r.ClientId, Scopes: r.Scopes, SecretRef: r.SecretRef,
@@ -963,7 +1202,7 @@ func applyConnection(ctx context.Context, s app.Server, r Resource, dry bool) (s
 			Labels:       labelsOf(r),
 		}.Build())
 
-		return "added", nil, err
+		return "added", nil, made(err)
 	}
 	if err != nil {
 		return "", nil, err
@@ -980,10 +1219,6 @@ func applyConnection(ctx context.Context, s app.Server, r Resource, dry bool) (s
 	if len(fields) == 0 && declared(got.GetLabels()) {
 		return "same", nil, nil
 	}
-	if dry {
-		return "changed", fields, nil
-	}
-
 	v, err := s.Connection().Patch(ctx, app.ConnectionPatchRequest_builder{
 		Ref:          app.ConnectionRef_builder{Id: got.GetId()}.Build(),
 		Desc:         proto.String(r.Desc),
@@ -997,7 +1232,7 @@ func applyConnection(ctx context.Context, s app.Server, r Resource, dry bool) (s
 		DateUpdated:  got.GetDateUpdated(),
 	}.Build())
 	if err != nil || len(r.Scopes) > 0 || len(got.GetScopes()) == 0 {
-		return "changed", fields, err
+		return "changed", fields, made(err)
 	}
 
 	// Scopes left out are none, as every other key left out is empty. A list
@@ -1023,7 +1258,7 @@ func applyConnection(ctx context.Context, s app.Server, r Resource, dry bool) (s
 	return "changed", fields, err
 }
 
-func applyHost(ctx context.Context, s app.Server, r Resource, dry bool) (string, []string, error) {
+func applyHost(ctx context.Context, s app.Server, r Resource) (string, []string, error) {
 	at, err := tenantRef(ctx, s, r)
 	if err != nil {
 		return "", nil, err
@@ -1034,14 +1269,11 @@ func applyHost(ctx context.Context, s app.Server, r Resource, dry bool) (string,
 		Select: app.HostSelect_builder{All: proto.Bool(true)}.Build(),
 	}.Build())
 	if status.Code(err) == codes.NotFound {
-		if dry {
-			return "added", nil, nil
-		}
 		_, err = s.Host().Add(ctx, app.HostAddRequest_builder{
 			Tenant: at, Name: r.Name, Desc: r.Desc, Labels: labelsOf(r),
 		}.Build())
 
-		return "added", nil, err
+		return "added", nil, made(err)
 	}
 	if err != nil {
 		return "", nil, err
@@ -1066,10 +1298,6 @@ func applyHost(ctx context.Context, s app.Server, r Resource, dry bool) (string,
 	if len(fields) == 0 && declared(got.GetLabels()) {
 		return "same", nil, nil
 	}
-	if dry {
-		return "changed", fields, nil
-	}
-
 	_, err = s.Host().Patch(ctx, app.HostPatchRequest_builder{
 		Ref:         app.HostRef_builder{Id: got.GetId()}.Build(),
 		Desc:        proto.String(r.Desc),
@@ -1077,10 +1305,10 @@ func applyHost(ctx context.Context, s app.Server, r Resource, dry bool) (string,
 		DateUpdated: got.GetDateUpdated(),
 	}.Build())
 
-	return "changed", fields, err
+	return "changed", fields, made(err)
 }
 
-func applyMailDomain(ctx context.Context, s app.Server, r Resource, dry bool) (string, []string, error) {
+func applyMailDomain(ctx context.Context, s app.Server, r Resource) (string, []string, error) {
 	at, err := tenantRef(ctx, s, r)
 	if err != nil {
 		return "", nil, err
@@ -1098,14 +1326,11 @@ func applyMailDomain(ctx context.Context, s app.Server, r Resource, dry bool) (s
 		Select: app.MailDomainSelect_builder{All: proto.Bool(true)}.Build(),
 	}.Build())
 	if status.Code(err) == codes.NotFound {
-		if dry {
-			return "added", nil, nil
-		}
 		_, err = s.MailDomain().Add(ctx, app.MailDomainAddRequest_builder{
 			Tenant: at, Name: r.Name, Desc: r.Desc, Provider: r.Routes, Labels: labelsOf(r),
 		}.Build())
 
-		return "added", nil, err
+		return "added", nil, made(err)
 	}
 	if err != nil {
 		return "", nil, err
@@ -1117,10 +1342,6 @@ func applyMailDomain(ctx context.Context, s app.Server, r Resource, dry bool) (s
 	if len(fields) == 0 && declared(got.GetLabels()) {
 		return "same", nil, nil
 	}
-	if dry {
-		return "changed", fields, nil
-	}
-
 	_, err = s.MailDomain().Patch(ctx, app.MailDomainPatchRequest_builder{
 		Ref:         app.MailDomainRef_builder{Id: got.GetId()}.Build(),
 		Desc:        proto.String(r.Desc),
@@ -1129,7 +1350,7 @@ func applyMailDomain(ctx context.Context, s app.Server, r Resource, dry bool) (s
 		DateUpdated: got.GetDateUpdated(),
 	}.Build())
 
-	return "changed", fields, err
+	return "changed", fields, made(err)
 }
 
 // differs is the names, of pairs of a name and whether it changes, that

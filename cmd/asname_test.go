@@ -71,7 +71,7 @@ const (
 //	Alice asks for a magic link at that address.
 //	Alice redeems it and roster answers that she is the administrator.
 //
-// Two Rpcs each, from "Alice keeps people's contact details up to date" --
+// Two RPCs each, from "Alice keeps people's contact details up to date" --
 // which is a smaller sentence than "Alice may reset passwords", and the
 // permission an organisation hands out with less thought than any other.
 //
@@ -99,7 +99,7 @@ func TestNobodyWritesAWayInForSomebodyWiderThanThey(t *testing.T) {
 		x := require.New(t)
 
 		_, err := b.Walled.Credential().Set(asDesk, app.CredentialSetRequest_builder{
-			Ref:    app.HolderRef_builder{Id: boss.Bytes()}.Build(),
+			Holder: app.HolderRef_builder{Id: boss.Bytes()}.Build(),
 			Secret: []byte("a new one"),
 		}.Build())
 		x.Equal(codes.PermissionDenied, status.Code(err),
@@ -165,7 +165,7 @@ func TestNobodyWritesAWayInForSomebodyWiderThanThey(t *testing.T) {
 		v := b.vouchedWalled()
 
 		made, err := v.Link(asDesk, app.VouchLinkRequest_builder{
-			Who: app.VouchWho_builder{Tenant: "contoso", Address: mailbox}.Build(),
+			Who: app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build(), Address: mailbox}.Build(),
 		}.Build())
 		x.NoError(err)
 
@@ -366,7 +366,7 @@ func (b *built) verifiesAt(t *testing.T, ctx context.Context, tenant, address, s
 	t.Helper()
 
 	v, err := b.vouched().Verify(ctx, app.VouchVerifyRequest_builder{
-		Who:    app.VouchWho_builder{Tenant: tenant, Address: address}.Build(),
+		Who:    app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr(tenant)}.Build(), Address: address}.Build(),
 		Secret: []byte(secret),
 	}.Build())
 	require.NoError(t, err)

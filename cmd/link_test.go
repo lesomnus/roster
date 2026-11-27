@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lesomnus/z"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -88,8 +89,8 @@ func TestALinkIsAWayInThatSomebodyElseDelivers(t *testing.T) {
 		_, err = b.Ungated.Link().Add(ctx, app.LinkAddRequest_builder{
 			Holder:      app.HolderRef_builder{Id: b.Who.Bytes()}.Build(),
 			Secret:      sum,
-			Issuer:      issuerOf(t, ctx, b),
-			DateExpires: timestamppb.New(time.Now().Add(-time.Minute)),
+			IssuedTo:    issuerOf(t, ctx, b),
+			DateExpired: timestamppb.New(time.Now().Add(-time.Minute)),
 		}.Build())
 		x.NoError(err)
 
@@ -149,12 +150,12 @@ func TestAskingForALinkSaysNothingAboutWhoIsHere(t *testing.T) {
 	proves(t, ctx, b.Server, b.Who, "someone@contoso.example")
 
 	real, err := c.Link(as, app.VouchLinkRequest_builder{
-		Who: app.VouchWho_builder{Tenant: "contoso", Address: "someone@contoso.example"}.Build(),
+		Who: app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build(), Address: "someone@contoso.example"}.Build(),
 	}.Build())
 	x.NoError(err)
 
 	stranger, err := c.Link(as, app.VouchLinkRequest_builder{
-		Who: app.VouchWho_builder{Tenant: "contoso", Address: "nobody@contoso.example"}.Build(),
+		Who: app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build(), Address: "nobody@contoso.example"}.Build(),
 	}.Build())
 	x.NoError(err)
 
@@ -236,7 +237,7 @@ func TestAResetVoidsWhatCameBeforeIt(t *testing.T) {
 
 	mayList(t, ctx, b, b.Who, listHolders)
 	b.Ungated.Credential().Set(ctx, app.CredentialSetRequest_builder{
-		Ref:    app.HolderRef_builder{Id: b.Who.Bytes()}.Build(),
+		Holder: app.HolderRef_builder{Id: b.Who.Bytes()}.Build(),
 		Secret: []byte("correct horse battery staple"),
 	}.Build())
 
@@ -253,7 +254,7 @@ func TestAResetVoidsWhatCameBeforeIt(t *testing.T) {
 	time.Sleep(2 * time.Millisecond)
 
 	_, err := b.Ungated.Credential().Issue(ctx, app.CredentialIssueRequest_builder{
-		Ref: app.HolderRef_builder{Id: b.Who.Bytes()}.Build(),
+		Holder: app.HolderRef_builder{Id: b.Who.Bytes()}.Build(),
 	}.Build())
 	x.NoError(err)
 

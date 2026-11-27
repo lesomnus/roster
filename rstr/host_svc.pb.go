@@ -7,7 +7,7 @@
 package rstr
 
 import (
-	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
+	_ "github.com/protobuf-orm/protobuf-orm/ormpb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -1062,99 +1062,6 @@ func (b0 HostPatchRequest_builder) Build() *HostPatchRequest {
 	return m0
 }
 
-type HostApplyRequest struct {
-	state            protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref   *HostRef               `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_Patch *patchpb.Patch         `protobuf:"bytes,2,opt,name=patch"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *HostApplyRequest) Reset() {
-	*x = HostApplyRequest{}
-	mi := &file_app_host_svc_g_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *HostApplyRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*HostApplyRequest) ProtoMessage() {}
-
-func (x *HostApplyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *HostApplyRequest) GetRef() *HostRef {
-	if x != nil {
-		return x.xxx_hidden_Ref
-	}
-	return nil
-}
-
-func (x *HostApplyRequest) GetPatch() *patchpb.Patch {
-	if x != nil {
-		return x.xxx_hidden_Patch
-	}
-	return nil
-}
-
-func (x *HostApplyRequest) SetRef(v *HostRef) {
-	x.xxx_hidden_Ref = v
-}
-
-func (x *HostApplyRequest) SetPatch(v *patchpb.Patch) {
-	x.xxx_hidden_Patch = v
-}
-
-func (x *HostApplyRequest) HasRef() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Ref != nil
-}
-
-func (x *HostApplyRequest) HasPatch() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Patch != nil
-}
-
-func (x *HostApplyRequest) ClearRef() {
-	x.xxx_hidden_Ref = nil
-}
-
-func (x *HostApplyRequest) ClearPatch() {
-	x.xxx_hidden_Patch = nil
-}
-
-type HostApplyRequest_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	Ref   *HostRef
-	Patch *patchpb.Patch
-}
-
-func (b0 HostApplyRequest_builder) Build() *HostApplyRequest {
-	m0 := &HostApplyRequest{}
-	b, x := &b0, m0
-	_, _ = b, x
-	x.xxx_hidden_Ref = b.Ref
-	x.xxx_hidden_Patch = b.Patch
-	return m0
-}
-
 type HostEraseResponse struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Erased      bool                   `protobuf:"varint,1,opt,name=erased"`
@@ -1166,7 +1073,7 @@ type HostEraseResponse struct {
 
 func (x *HostEraseResponse) Reset() {
 	*x = HostEraseResponse{}
-	mi := &file_app_host_svc_g_proto_msgTypes[6]
+	mi := &file_app_host_svc_g_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1178,7 +1085,7 @@ func (x *HostEraseResponse) String() string {
 func (*HostEraseResponse) ProtoMessage() {}
 
 func (x *HostEraseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[6]
+	mi := &file_app_host_svc_g_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1241,13 +1148,14 @@ type HostListRequest struct {
 	xxx_hidden_Size    int32                  `protobuf:"varint,2,opt,name=size"`
 	xxx_hidden_After   string                 `protobuf:"bytes,3,opt,name=after"`
 	xxx_hidden_Reverse bool                   `protobuf:"varint,4,opt,name=reverse"`
+	xxx_hidden_Select  *HostSelect            `protobuf:"bytes,6,opt,name=select"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *HostListRequest) Reset() {
 	*x = HostListRequest{}
-	mi := &file_app_host_svc_g_proto_msgTypes[7]
+	mi := &file_app_host_svc_g_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1259,7 +1167,7 @@ func (x *HostListRequest) String() string {
 func (*HostListRequest) ProtoMessage() {}
 
 func (x *HostListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[7]
+	mi := &file_app_host_svc_g_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1300,6 +1208,13 @@ func (x *HostListRequest) GetReverse() bool {
 	return false
 }
 
+func (x *HostListRequest) GetSelect() *HostSelect {
+	if x != nil {
+		return x.xxx_hidden_Select
+	}
+	return nil
+}
+
 func (x *HostListRequest) SetFilters(v []*HostFilter) {
 	x.xxx_hidden_Filters = &v
 }
@@ -1314,6 +1229,21 @@ func (x *HostListRequest) SetAfter(v string) {
 
 func (x *HostListRequest) SetReverse(v bool) {
 	x.xxx_hidden_Reverse = v
+}
+
+func (x *HostListRequest) SetSelect(v *HostSelect) {
+	x.xxx_hidden_Select = v
+}
+
+func (x *HostListRequest) HasSelect() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Select != nil
+}
+
+func (x *HostListRequest) ClearSelect() {
+	x.xxx_hidden_Select = nil
 }
 
 type HostListRequest_builder struct {
@@ -1336,6 +1266,15 @@ type HostListRequest_builder struct {
 	// from the other end. A cursor is of the way it was read, so the next page
 	// carries on that way, and one of the other way is refused.
 	Reverse bool
+	// Which fields of each row to answer with, and which edges filled and how
+	// deep, as a Get's select says it. Unset is what a list answers without
+	// one. Each row is read as a Get of it with this select would read it, each
+	// edge through what the caller may see of its entity; a list costs one
+	// read for the rows and one for each edge selected, at any depth, however
+	// many rows the page holds.
+	//
+	// Field 6 in every entity: 5 is the order's, declared or not.
+	Select *HostSelect
 }
 
 func (b0 HostListRequest_builder) Build() *HostListRequest {
@@ -1346,6 +1285,7 @@ func (b0 HostListRequest_builder) Build() *HostListRequest {
 	x.xxx_hidden_Size = b.Size
 	x.xxx_hidden_After = b.After
 	x.xxx_hidden_Reverse = b.Reverse
+	x.xxx_hidden_Select = b.Select
 	return m0
 }
 
@@ -1359,7 +1299,7 @@ type HostListResponse struct {
 
 func (x *HostListResponse) Reset() {
 	*x = HostListResponse{}
-	mi := &file_app_host_svc_g_proto_msgTypes[8]
+	mi := &file_app_host_svc_g_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1371,7 +1311,7 @@ func (x *HostListResponse) String() string {
 func (*HostListResponse) ProtoMessage() {}
 
 func (x *HostListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[8]
+	mi := &file_app_host_svc_g_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1439,7 +1379,7 @@ type HostFilter struct {
 
 func (x *HostFilter) Reset() {
 	*x = HostFilter{}
-	mi := &file_app_host_svc_g_proto_msgTypes[9]
+	mi := &file_app_host_svc_g_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1451,7 +1391,7 @@ func (x *HostFilter) String() string {
 func (*HostFilter) ProtoMessage() {}
 
 func (x *HostFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[9]
+	mi := &file_app_host_svc_g_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1535,7 +1475,7 @@ type HostUpdateRequest struct {
 
 func (x *HostUpdateRequest) Reset() {
 	*x = HostUpdateRequest{}
-	mi := &file_app_host_svc_g_proto_msgTypes[10]
+	mi := &file_app_host_svc_g_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1547,7 +1487,7 @@ func (x *HostUpdateRequest) String() string {
 func (*HostUpdateRequest) ProtoMessage() {}
 
 func (x *HostUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[10]
+	mi := &file_app_host_svc_g_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1633,7 +1573,9 @@ type HostUpdateRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Ref *HostRef
-	// Optimistic locking, as `Patch` takes it: the version this caller read.
+	// The version this caller read, and required: this replaces what they read,
+	// so one left out is refused. One that has moved since is answered `Aborted`,
+	// and the caller reads again.
 	DateUpdated *timestamppb.Timestamp
 	// Replaced whole when present, and left as it is when absent.
 	Desc *string
@@ -1669,7 +1611,7 @@ type MailDomainAddRequest struct {
 
 func (x *MailDomainAddRequest) Reset() {
 	*x = MailDomainAddRequest{}
-	mi := &file_app_host_svc_g_proto_msgTypes[11]
+	mi := &file_app_host_svc_g_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1681,7 +1623,7 @@ func (x *MailDomainAddRequest) String() string {
 func (*MailDomainAddRequest) ProtoMessage() {}
 
 func (x *MailDomainAddRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[11]
+	mi := &file_app_host_svc_g_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1846,7 +1788,7 @@ type MailDomainGetRequest struct {
 
 func (x *MailDomainGetRequest) Reset() {
 	*x = MailDomainGetRequest{}
-	mi := &file_app_host_svc_g_proto_msgTypes[12]
+	mi := &file_app_host_svc_g_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1858,7 +1800,7 @@ func (x *MailDomainGetRequest) String() string {
 func (*MailDomainGetRequest) ProtoMessage() {}
 
 func (x *MailDomainGetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[12]
+	mi := &file_app_host_svc_g_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1938,7 +1880,7 @@ type MailDomainRef struct {
 
 func (x *MailDomainRef) Reset() {
 	*x = MailDomainRef{}
-	mi := &file_app_host_svc_g_proto_msgTypes[13]
+	mi := &file_app_host_svc_g_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1950,7 +1892,7 @@ func (x *MailDomainRef) String() string {
 func (*MailDomainRef) ProtoMessage() {}
 
 func (x *MailDomainRef) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[13]
+	mi := &file_app_host_svc_g_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2076,7 +2018,7 @@ func (b0 MailDomainRef_builder) Build() *MailDomainRef {
 type case_MailDomainRef_Key protoreflect.FieldNumber
 
 func (x case_MailDomainRef_Key) String() string {
-	md := file_app_host_svc_g_proto_msgTypes[13].Descriptor()
+	md := file_app_host_svc_g_proto_msgTypes[12].Descriptor()
 	if x == 0 {
 		return "not set"
 	}
@@ -2111,7 +2053,7 @@ type MailDomainRefByAt struct {
 
 func (x *MailDomainRefByAt) Reset() {
 	*x = MailDomainRefByAt{}
-	mi := &file_app_host_svc_g_proto_msgTypes[14]
+	mi := &file_app_host_svc_g_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2123,7 +2065,7 @@ func (x *MailDomainRefByAt) String() string {
 func (*MailDomainRefByAt) ProtoMessage() {}
 
 func (x *MailDomainRefByAt) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[14]
+	mi := &file_app_host_svc_g_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2221,7 +2163,7 @@ type MailDomainSelect struct {
 
 func (x *MailDomainSelect) Reset() {
 	*x = MailDomainSelect{}
-	mi := &file_app_host_svc_g_proto_msgTypes[15]
+	mi := &file_app_host_svc_g_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2233,7 +2175,7 @@ func (x *MailDomainSelect) String() string {
 func (*MailDomainSelect) ProtoMessage() {}
 
 func (x *MailDomainSelect) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[15]
+	mi := &file_app_host_svc_g_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2529,7 +2471,7 @@ type MailDomainPatchRequest struct {
 
 func (x *MailDomainPatchRequest) Reset() {
 	*x = MailDomainPatchRequest{}
-	mi := &file_app_host_svc_g_proto_msgTypes[16]
+	mi := &file_app_host_svc_g_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2541,7 +2483,7 @@ func (x *MailDomainPatchRequest) String() string {
 func (*MailDomainPatchRequest) ProtoMessage() {}
 
 func (x *MailDomainPatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[16]
+	mi := &file_app_host_svc_g_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2762,99 +2704,6 @@ func (b0 MailDomainPatchRequest_builder) Build() *MailDomainPatchRequest {
 	return m0
 }
 
-type MailDomainApplyRequest struct {
-	state            protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref   *MailDomainRef         `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_Patch *patchpb.Patch         `protobuf:"bytes,2,opt,name=patch"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *MailDomainApplyRequest) Reset() {
-	*x = MailDomainApplyRequest{}
-	mi := &file_app_host_svc_g_proto_msgTypes[17]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MailDomainApplyRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MailDomainApplyRequest) ProtoMessage() {}
-
-func (x *MailDomainApplyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[17]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *MailDomainApplyRequest) GetRef() *MailDomainRef {
-	if x != nil {
-		return x.xxx_hidden_Ref
-	}
-	return nil
-}
-
-func (x *MailDomainApplyRequest) GetPatch() *patchpb.Patch {
-	if x != nil {
-		return x.xxx_hidden_Patch
-	}
-	return nil
-}
-
-func (x *MailDomainApplyRequest) SetRef(v *MailDomainRef) {
-	x.xxx_hidden_Ref = v
-}
-
-func (x *MailDomainApplyRequest) SetPatch(v *patchpb.Patch) {
-	x.xxx_hidden_Patch = v
-}
-
-func (x *MailDomainApplyRequest) HasRef() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Ref != nil
-}
-
-func (x *MailDomainApplyRequest) HasPatch() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Patch != nil
-}
-
-func (x *MailDomainApplyRequest) ClearRef() {
-	x.xxx_hidden_Ref = nil
-}
-
-func (x *MailDomainApplyRequest) ClearPatch() {
-	x.xxx_hidden_Patch = nil
-}
-
-type MailDomainApplyRequest_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	Ref   *MailDomainRef
-	Patch *patchpb.Patch
-}
-
-func (b0 MailDomainApplyRequest_builder) Build() *MailDomainApplyRequest {
-	m0 := &MailDomainApplyRequest{}
-	b, x := &b0, m0
-	_, _ = b, x
-	x.xxx_hidden_Ref = b.Ref
-	x.xxx_hidden_Patch = b.Patch
-	return m0
-}
-
 type MailDomainEraseResponse struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Erased      bool                   `protobuf:"varint,1,opt,name=erased"`
@@ -2866,7 +2715,7 @@ type MailDomainEraseResponse struct {
 
 func (x *MailDomainEraseResponse) Reset() {
 	*x = MailDomainEraseResponse{}
-	mi := &file_app_host_svc_g_proto_msgTypes[18]
+	mi := &file_app_host_svc_g_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2878,7 +2727,7 @@ func (x *MailDomainEraseResponse) String() string {
 func (*MailDomainEraseResponse) ProtoMessage() {}
 
 func (x *MailDomainEraseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[18]
+	mi := &file_app_host_svc_g_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2941,13 +2790,14 @@ type MailDomainListRequest struct {
 	xxx_hidden_Size    int32                  `protobuf:"varint,2,opt,name=size"`
 	xxx_hidden_After   string                 `protobuf:"bytes,3,opt,name=after"`
 	xxx_hidden_Reverse bool                   `protobuf:"varint,4,opt,name=reverse"`
+	xxx_hidden_Select  *MailDomainSelect      `protobuf:"bytes,6,opt,name=select"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *MailDomainListRequest) Reset() {
 	*x = MailDomainListRequest{}
-	mi := &file_app_host_svc_g_proto_msgTypes[19]
+	mi := &file_app_host_svc_g_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2959,7 +2809,7 @@ func (x *MailDomainListRequest) String() string {
 func (*MailDomainListRequest) ProtoMessage() {}
 
 func (x *MailDomainListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[19]
+	mi := &file_app_host_svc_g_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3000,6 +2850,13 @@ func (x *MailDomainListRequest) GetReverse() bool {
 	return false
 }
 
+func (x *MailDomainListRequest) GetSelect() *MailDomainSelect {
+	if x != nil {
+		return x.xxx_hidden_Select
+	}
+	return nil
+}
+
 func (x *MailDomainListRequest) SetFilters(v []*MailDomainFilter) {
 	x.xxx_hidden_Filters = &v
 }
@@ -3014,6 +2871,21 @@ func (x *MailDomainListRequest) SetAfter(v string) {
 
 func (x *MailDomainListRequest) SetReverse(v bool) {
 	x.xxx_hidden_Reverse = v
+}
+
+func (x *MailDomainListRequest) SetSelect(v *MailDomainSelect) {
+	x.xxx_hidden_Select = v
+}
+
+func (x *MailDomainListRequest) HasSelect() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Select != nil
+}
+
+func (x *MailDomainListRequest) ClearSelect() {
+	x.xxx_hidden_Select = nil
 }
 
 type MailDomainListRequest_builder struct {
@@ -3036,6 +2908,15 @@ type MailDomainListRequest_builder struct {
 	// from the other end. A cursor is of the way it was read, so the next page
 	// carries on that way, and one of the other way is refused.
 	Reverse bool
+	// Which fields of each row to answer with, and which edges filled and how
+	// deep, as a Get's select says it. Unset is what a list answers without
+	// one. Each row is read as a Get of it with this select would read it, each
+	// edge through what the caller may see of its entity; a list costs one
+	// read for the rows and one for each edge selected, at any depth, however
+	// many rows the page holds.
+	//
+	// Field 6 in every entity: 5 is the order's, declared or not.
+	Select *MailDomainSelect
 }
 
 func (b0 MailDomainListRequest_builder) Build() *MailDomainListRequest {
@@ -3046,6 +2927,7 @@ func (b0 MailDomainListRequest_builder) Build() *MailDomainListRequest {
 	x.xxx_hidden_Size = b.Size
 	x.xxx_hidden_After = b.After
 	x.xxx_hidden_Reverse = b.Reverse
+	x.xxx_hidden_Select = b.Select
 	return m0
 }
 
@@ -3059,7 +2941,7 @@ type MailDomainListResponse struct {
 
 func (x *MailDomainListResponse) Reset() {
 	*x = MailDomainListResponse{}
-	mi := &file_app_host_svc_g_proto_msgTypes[20]
+	mi := &file_app_host_svc_g_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3071,7 +2953,7 @@ func (x *MailDomainListResponse) String() string {
 func (*MailDomainListResponse) ProtoMessage() {}
 
 func (x *MailDomainListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[20]
+	mi := &file_app_host_svc_g_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3139,7 +3021,7 @@ type MailDomainFilter struct {
 
 func (x *MailDomainFilter) Reset() {
 	*x = MailDomainFilter{}
-	mi := &file_app_host_svc_g_proto_msgTypes[21]
+	mi := &file_app_host_svc_g_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3151,7 +3033,7 @@ func (x *MailDomainFilter) String() string {
 func (*MailDomainFilter) ProtoMessage() {}
 
 func (x *MailDomainFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[21]
+	mi := &file_app_host_svc_g_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3236,7 +3118,7 @@ type MailDomainUpdateRequest struct {
 
 func (x *MailDomainUpdateRequest) Reset() {
 	*x = MailDomainUpdateRequest{}
-	mi := &file_app_host_svc_g_proto_msgTypes[22]
+	mi := &file_app_host_svc_g_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3248,7 +3130,7 @@ func (x *MailDomainUpdateRequest) String() string {
 func (*MailDomainUpdateRequest) ProtoMessage() {}
 
 func (x *MailDomainUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[22]
+	mi := &file_app_host_svc_g_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3360,7 +3242,10 @@ func (x *MailDomainUpdateRequest) ClearDesc() {
 type MailDomainUpdateRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	Ref         *MailDomainRef
+	Ref *MailDomainRef
+	// The version this caller read, and required: this replaces what they read,
+	// so one left out is refused. One that has moved since is answered `Aborted`,
+	// and the caller reads again.
 	DateUpdated *timestamppb.Timestamp
 	// Each replaced whole when present, and left as it is when absent. An empty
 	// provider, given, is a domain that is known and routed nowhere -- the same
@@ -3392,7 +3277,7 @@ type HostProofAddRequest struct {
 	xxx_hidden_Tenant      *TenantRef             `protobuf:"bytes,2,opt,name=tenant"`
 	xxx_hidden_Name        string                 `protobuf:"bytes,5,opt,name=name"`
 	xxx_hidden_Token       string                 `protobuf:"bytes,9,opt,name=token"`
-	xxx_hidden_DateExpires *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_DateExpired *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=date_expired,json=dateExpired"`
 	xxx_hidden_Desc        string                 `protobuf:"bytes,6,opt,name=desc"`
 	xxx_hidden_DateCreated *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
@@ -3403,7 +3288,7 @@ type HostProofAddRequest struct {
 
 func (x *HostProofAddRequest) Reset() {
 	*x = HostProofAddRequest{}
-	mi := &file_app_host_svc_g_proto_msgTypes[23]
+	mi := &file_app_host_svc_g_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3415,7 +3300,7 @@ func (x *HostProofAddRequest) String() string {
 func (*HostProofAddRequest) ProtoMessage() {}
 
 func (x *HostProofAddRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[23]
+	mi := &file_app_host_svc_g_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3454,9 +3339,9 @@ func (x *HostProofAddRequest) GetToken() string {
 	return ""
 }
 
-func (x *HostProofAddRequest) GetDateExpires() *timestamppb.Timestamp {
+func (x *HostProofAddRequest) GetDateExpired() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return nil
 }
@@ -3495,8 +3380,8 @@ func (x *HostProofAddRequest) SetToken(v string) {
 	x.xxx_hidden_Token = v
 }
 
-func (x *HostProofAddRequest) SetDateExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateExpires = v
+func (x *HostProofAddRequest) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
 }
 
 func (x *HostProofAddRequest) SetDesc(v string) {
@@ -3521,11 +3406,11 @@ func (x *HostProofAddRequest) HasTenant() bool {
 	return x.xxx_hidden_Tenant != nil
 }
 
-func (x *HostProofAddRequest) HasDateExpires() bool {
+func (x *HostProofAddRequest) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateExpires != nil
+	return x.xxx_hidden_DateExpired != nil
 }
 
 func (x *HostProofAddRequest) HasDateCreated() bool {
@@ -3544,8 +3429,8 @@ func (x *HostProofAddRequest) ClearTenant() {
 	x.xxx_hidden_Tenant = nil
 }
 
-func (x *HostProofAddRequest) ClearDateExpires() {
-	x.xxx_hidden_DateExpires = nil
+func (x *HostProofAddRequest) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
 }
 
 func (x *HostProofAddRequest) ClearDateCreated() {
@@ -3559,7 +3444,7 @@ type HostProofAddRequest_builder struct {
 	Tenant      *TenantRef
 	Name        string
 	Token       string
-	DateExpires *timestamppb.Timestamp
+	DateExpired *timestamppb.Timestamp
 	Desc        string
 	DateCreated *timestamppb.Timestamp
 }
@@ -3575,7 +3460,7 @@ func (b0 HostProofAddRequest_builder) Build() *HostProofAddRequest {
 	x.xxx_hidden_Tenant = b.Tenant
 	x.xxx_hidden_Name = b.Name
 	x.xxx_hidden_Token = b.Token
-	x.xxx_hidden_DateExpires = b.DateExpires
+	x.xxx_hidden_DateExpired = b.DateExpired
 	x.xxx_hidden_Desc = b.Desc
 	x.xxx_hidden_DateCreated = b.DateCreated
 	return m0
@@ -3591,7 +3476,7 @@ type HostProofGetRequest struct {
 
 func (x *HostProofGetRequest) Reset() {
 	*x = HostProofGetRequest{}
-	mi := &file_app_host_svc_g_proto_msgTypes[24]
+	mi := &file_app_host_svc_g_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3603,7 +3488,7 @@ func (x *HostProofGetRequest) String() string {
 func (*HostProofGetRequest) ProtoMessage() {}
 
 func (x *HostProofGetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[24]
+	mi := &file_app_host_svc_g_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3683,7 +3568,7 @@ type HostProofRef struct {
 
 func (x *HostProofRef) Reset() {
 	*x = HostProofRef{}
-	mi := &file_app_host_svc_g_proto_msgTypes[25]
+	mi := &file_app_host_svc_g_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3695,7 +3580,7 @@ func (x *HostProofRef) String() string {
 func (*HostProofRef) ProtoMessage() {}
 
 func (x *HostProofRef) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[25]
+	mi := &file_app_host_svc_g_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3821,7 +3706,7 @@ func (b0 HostProofRef_builder) Build() *HostProofRef {
 type case_HostProofRef_Key protoreflect.FieldNumber
 
 func (x case_HostProofRef_Key) String() string {
-	md := file_app_host_svc_g_proto_msgTypes[25].Descriptor()
+	md := file_app_host_svc_g_proto_msgTypes[23].Descriptor()
 	if x == 0 {
 		return "not set"
 	}
@@ -3856,7 +3741,7 @@ type HostProofRefByAt struct {
 
 func (x *HostProofRefByAt) Reset() {
 	*x = HostProofRefByAt{}
-	mi := &file_app_host_svc_g_proto_msgTypes[26]
+	mi := &file_app_host_svc_g_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3868,7 +3753,7 @@ func (x *HostProofRefByAt) String() string {
 func (*HostProofRefByAt) ProtoMessage() {}
 
 func (x *HostProofRefByAt) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[26]
+	mi := &file_app_host_svc_g_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3953,7 +3838,7 @@ type HostProofSelect struct {
 	xxx_hidden_Tenant      *TenantSelect          `protobuf:"bytes,2,opt,name=tenant"`
 	xxx_hidden_Name        bool                   `protobuf:"varint,5,opt,name=name"`
 	xxx_hidden_Token       bool                   `protobuf:"varint,9,opt,name=token"`
-	xxx_hidden_DateExpires bool                   `protobuf:"varint,10,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_DateExpired bool                   `protobuf:"varint,10,opt,name=date_expired,json=dateExpired"`
 	xxx_hidden_Desc        bool                   `protobuf:"varint,6,opt,name=desc"`
 	xxx_hidden_DateUpdated bool                   `protobuf:"varint,13,opt,name=date_updated,json=dateUpdated"`
 	xxx_hidden_DateErased  bool                   `protobuf:"varint,14,opt,name=date_erased,json=dateErased"`
@@ -3966,7 +3851,7 @@ type HostProofSelect struct {
 
 func (x *HostProofSelect) Reset() {
 	*x = HostProofSelect{}
-	mi := &file_app_host_svc_g_proto_msgTypes[27]
+	mi := &file_app_host_svc_g_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3978,7 +3863,7 @@ func (x *HostProofSelect) String() string {
 func (*HostProofSelect) ProtoMessage() {}
 
 func (x *HostProofSelect) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[27]
+	mi := &file_app_host_svc_g_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4017,9 +3902,9 @@ func (x *HostProofSelect) GetToken() bool {
 	return false
 }
 
-func (x *HostProofSelect) GetDateExpires() bool {
+func (x *HostProofSelect) GetDateExpired() bool {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return false
 }
@@ -4071,8 +3956,8 @@ func (x *HostProofSelect) SetToken(v bool) {
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 9)
 }
 
-func (x *HostProofSelect) SetDateExpires(v bool) {
-	x.xxx_hidden_DateExpires = v
+func (x *HostProofSelect) SetDateExpired(v bool) {
+	x.xxx_hidden_DateExpired = v
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 9)
 }
 
@@ -4124,7 +4009,7 @@ func (x *HostProofSelect) HasToken() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
 }
 
-func (x *HostProofSelect) HasDateExpires() bool {
+func (x *HostProofSelect) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
@@ -4178,9 +4063,9 @@ func (x *HostProofSelect) ClearToken() {
 	x.xxx_hidden_Token = false
 }
 
-func (x *HostProofSelect) ClearDateExpires() {
+func (x *HostProofSelect) ClearDateExpired() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
-	x.xxx_hidden_DateExpires = false
+	x.xxx_hidden_DateExpired = false
 }
 
 func (x *HostProofSelect) ClearDesc() {
@@ -4210,7 +4095,7 @@ type HostProofSelect_builder struct {
 	Tenant      *TenantSelect
 	Name        *bool
 	Token       *bool
-	DateExpires *bool
+	DateExpired *bool
 	Desc        *bool
 	DateUpdated *bool
 	DateErased  *bool
@@ -4234,9 +4119,9 @@ func (b0 HostProofSelect_builder) Build() *HostProofSelect {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 9)
 		x.xxx_hidden_Token = *b.Token
 	}
-	if b.DateExpires != nil {
+	if b.DateExpired != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 9)
-		x.xxx_hidden_DateExpires = *b.DateExpires
+		x.xxx_hidden_DateExpired = *b.DateExpired
 	}
 	if b.Desc != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 9)
@@ -4260,8 +4145,8 @@ func (b0 HostProofSelect_builder) Build() *HostProofSelect {
 type HostProofPatchRequest struct {
 	state                       protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref              *HostProofRef          `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_DateExpires      *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=date_expires,json=dateExpires"`
-	xxx_hidden_DateExpiresNull  bool                   `protobuf:"varint,21,opt,name=date_expires_null,json=dateExpiresNull"`
+	xxx_hidden_DateExpired      *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=date_expired,json=dateExpired"`
+	xxx_hidden_DateExpiredNull  bool                   `protobuf:"varint,21,opt,name=date_expired_null,json=dateExpiredNull"`
 	xxx_hidden_Desc             *string                `protobuf:"bytes,12,opt,name=desc"`
 	xxx_hidden_DateUpdated      *timestamppb.Timestamp `protobuf:"bytes,26,opt,name=date_updated,json=dateUpdated"`
 	xxx_hidden_DateUpdatedForce bool                   `protobuf:"varint,27,opt,name=date_updated_force,json=dateUpdatedForce"`
@@ -4273,7 +4158,7 @@ type HostProofPatchRequest struct {
 
 func (x *HostProofPatchRequest) Reset() {
 	*x = HostProofPatchRequest{}
-	mi := &file_app_host_svc_g_proto_msgTypes[28]
+	mi := &file_app_host_svc_g_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4285,7 +4170,7 @@ func (x *HostProofPatchRequest) String() string {
 func (*HostProofPatchRequest) ProtoMessage() {}
 
 func (x *HostProofPatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[28]
+	mi := &file_app_host_svc_g_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4303,16 +4188,16 @@ func (x *HostProofPatchRequest) GetRef() *HostProofRef {
 	return nil
 }
 
-func (x *HostProofPatchRequest) GetDateExpires() *timestamppb.Timestamp {
+func (x *HostProofPatchRequest) GetDateExpired() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return nil
 }
 
-func (x *HostProofPatchRequest) GetDateExpiresNull() bool {
+func (x *HostProofPatchRequest) GetDateExpiredNull() bool {
 	if x != nil {
-		return x.xxx_hidden_DateExpiresNull
+		return x.xxx_hidden_DateExpiredNull
 	}
 	return false
 }
@@ -4345,12 +4230,12 @@ func (x *HostProofPatchRequest) SetRef(v *HostProofRef) {
 	x.xxx_hidden_Ref = v
 }
 
-func (x *HostProofPatchRequest) SetDateExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateExpires = v
+func (x *HostProofPatchRequest) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
 }
 
-func (x *HostProofPatchRequest) SetDateExpiresNull(v bool) {
-	x.xxx_hidden_DateExpiresNull = v
+func (x *HostProofPatchRequest) SetDateExpiredNull(v bool) {
+	x.xxx_hidden_DateExpiredNull = v
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 6)
 }
 
@@ -4375,14 +4260,14 @@ func (x *HostProofPatchRequest) HasRef() bool {
 	return x.xxx_hidden_Ref != nil
 }
 
-func (x *HostProofPatchRequest) HasDateExpires() bool {
+func (x *HostProofPatchRequest) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateExpires != nil
+	return x.xxx_hidden_DateExpired != nil
 }
 
-func (x *HostProofPatchRequest) HasDateExpiresNull() bool {
+func (x *HostProofPatchRequest) HasDateExpiredNull() bool {
 	if x == nil {
 		return false
 	}
@@ -4414,13 +4299,13 @@ func (x *HostProofPatchRequest) ClearRef() {
 	x.xxx_hidden_Ref = nil
 }
 
-func (x *HostProofPatchRequest) ClearDateExpires() {
-	x.xxx_hidden_DateExpires = nil
+func (x *HostProofPatchRequest) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
 }
 
-func (x *HostProofPatchRequest) ClearDateExpiresNull() {
+func (x *HostProofPatchRequest) ClearDateExpiredNull() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
-	x.xxx_hidden_DateExpiresNull = false
+	x.xxx_hidden_DateExpiredNull = false
 }
 
 func (x *HostProofPatchRequest) ClearDesc() {
@@ -4441,12 +4326,12 @@ type HostProofPatchRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Ref         *HostProofRef
-	DateExpires *timestamppb.Timestamp
-	// Clear date_expires instead of writing it.
+	DateExpired *timestamppb.Timestamp
+	// Clear date_expired instead of writing it.
 	// It takes a field of its own because an unset value already means
 	// "leave it alone", so no value could have meant NULL. It wins
-	// outright: setting both this and date_expires clears.
-	DateExpiresNull *bool
+	// outright: setting both this and date_expired clears.
+	DateExpiredNull *bool
 	Desc            *string
 	// The version this update requires the stored date_updated to be.
 	// It is a precondition, not a write: the update applies only if the row
@@ -4469,10 +4354,10 @@ func (b0 HostProofPatchRequest_builder) Build() *HostProofPatchRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Ref = b.Ref
-	x.xxx_hidden_DateExpires = b.DateExpires
-	if b.DateExpiresNull != nil {
+	x.xxx_hidden_DateExpired = b.DateExpired
+	if b.DateExpiredNull != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 6)
-		x.xxx_hidden_DateExpiresNull = *b.DateExpiresNull
+		x.xxx_hidden_DateExpiredNull = *b.DateExpiredNull
 	}
 	if b.Desc != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 6)
@@ -4483,99 +4368,6 @@ func (b0 HostProofPatchRequest_builder) Build() *HostProofPatchRequest {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 6)
 		x.xxx_hidden_DateUpdatedForce = *b.DateUpdatedForce
 	}
-	return m0
-}
-
-type HostProofApplyRequest struct {
-	state            protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref   *HostProofRef          `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_Patch *patchpb.Patch         `protobuf:"bytes,2,opt,name=patch"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *HostProofApplyRequest) Reset() {
-	*x = HostProofApplyRequest{}
-	mi := &file_app_host_svc_g_proto_msgTypes[29]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *HostProofApplyRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*HostProofApplyRequest) ProtoMessage() {}
-
-func (x *HostProofApplyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[29]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *HostProofApplyRequest) GetRef() *HostProofRef {
-	if x != nil {
-		return x.xxx_hidden_Ref
-	}
-	return nil
-}
-
-func (x *HostProofApplyRequest) GetPatch() *patchpb.Patch {
-	if x != nil {
-		return x.xxx_hidden_Patch
-	}
-	return nil
-}
-
-func (x *HostProofApplyRequest) SetRef(v *HostProofRef) {
-	x.xxx_hidden_Ref = v
-}
-
-func (x *HostProofApplyRequest) SetPatch(v *patchpb.Patch) {
-	x.xxx_hidden_Patch = v
-}
-
-func (x *HostProofApplyRequest) HasRef() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Ref != nil
-}
-
-func (x *HostProofApplyRequest) HasPatch() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Patch != nil
-}
-
-func (x *HostProofApplyRequest) ClearRef() {
-	x.xxx_hidden_Ref = nil
-}
-
-func (x *HostProofApplyRequest) ClearPatch() {
-	x.xxx_hidden_Patch = nil
-}
-
-type HostProofApplyRequest_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	Ref   *HostProofRef
-	Patch *patchpb.Patch
-}
-
-func (b0 HostProofApplyRequest_builder) Build() *HostProofApplyRequest {
-	m0 := &HostProofApplyRequest{}
-	b, x := &b0, m0
-	_, _ = b, x
-	x.xxx_hidden_Ref = b.Ref
-	x.xxx_hidden_Patch = b.Patch
 	return m0
 }
 
@@ -4590,7 +4382,7 @@ type HostProofEraseResponse struct {
 
 func (x *HostProofEraseResponse) Reset() {
 	*x = HostProofEraseResponse{}
-	mi := &file_app_host_svc_g_proto_msgTypes[30]
+	mi := &file_app_host_svc_g_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4602,7 +4394,7 @@ func (x *HostProofEraseResponse) String() string {
 func (*HostProofEraseResponse) ProtoMessage() {}
 
 func (x *HostProofEraseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[30]
+	mi := &file_app_host_svc_g_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4665,13 +4457,14 @@ type HostProofListRequest struct {
 	xxx_hidden_Size    int32                  `protobuf:"varint,2,opt,name=size"`
 	xxx_hidden_After   string                 `protobuf:"bytes,3,opt,name=after"`
 	xxx_hidden_Reverse bool                   `protobuf:"varint,4,opt,name=reverse"`
+	xxx_hidden_Select  *HostProofSelect       `protobuf:"bytes,6,opt,name=select"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *HostProofListRequest) Reset() {
 	*x = HostProofListRequest{}
-	mi := &file_app_host_svc_g_proto_msgTypes[31]
+	mi := &file_app_host_svc_g_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4683,7 +4476,7 @@ func (x *HostProofListRequest) String() string {
 func (*HostProofListRequest) ProtoMessage() {}
 
 func (x *HostProofListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[31]
+	mi := &file_app_host_svc_g_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4724,6 +4517,13 @@ func (x *HostProofListRequest) GetReverse() bool {
 	return false
 }
 
+func (x *HostProofListRequest) GetSelect() *HostProofSelect {
+	if x != nil {
+		return x.xxx_hidden_Select
+	}
+	return nil
+}
+
 func (x *HostProofListRequest) SetFilters(v []*HostProofFilter) {
 	x.xxx_hidden_Filters = &v
 }
@@ -4738,6 +4538,21 @@ func (x *HostProofListRequest) SetAfter(v string) {
 
 func (x *HostProofListRequest) SetReverse(v bool) {
 	x.xxx_hidden_Reverse = v
+}
+
+func (x *HostProofListRequest) SetSelect(v *HostProofSelect) {
+	x.xxx_hidden_Select = v
+}
+
+func (x *HostProofListRequest) HasSelect() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Select != nil
+}
+
+func (x *HostProofListRequest) ClearSelect() {
+	x.xxx_hidden_Select = nil
 }
 
 type HostProofListRequest_builder struct {
@@ -4760,6 +4575,15 @@ type HostProofListRequest_builder struct {
 	// from the other end. A cursor is of the way it was read, so the next page
 	// carries on that way, and one of the other way is refused.
 	Reverse bool
+	// Which fields of each row to answer with, and which edges filled and how
+	// deep, as a Get's select says it. Unset is what a list answers without
+	// one. Each row is read as a Get of it with this select would read it, each
+	// edge through what the caller may see of its entity; a list costs one
+	// read for the rows and one for each edge selected, at any depth, however
+	// many rows the page holds.
+	//
+	// Field 6 in every entity: 5 is the order's, declared or not.
+	Select *HostProofSelect
 }
 
 func (b0 HostProofListRequest_builder) Build() *HostProofListRequest {
@@ -4770,6 +4594,7 @@ func (b0 HostProofListRequest_builder) Build() *HostProofListRequest {
 	x.xxx_hidden_Size = b.Size
 	x.xxx_hidden_After = b.After
 	x.xxx_hidden_Reverse = b.Reverse
+	x.xxx_hidden_Select = b.Select
 	return m0
 }
 
@@ -4783,7 +4608,7 @@ type HostProofListResponse struct {
 
 func (x *HostProofListResponse) Reset() {
 	*x = HostProofListResponse{}
-	mi := &file_app_host_svc_g_proto_msgTypes[32]
+	mi := &file_app_host_svc_g_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4795,7 +4620,7 @@ func (x *HostProofListResponse) String() string {
 func (*HostProofListResponse) ProtoMessage() {}
 
 func (x *HostProofListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[32]
+	mi := &file_app_host_svc_g_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4863,7 +4688,7 @@ type HostProofFilter struct {
 
 func (x *HostProofFilter) Reset() {
 	*x = HostProofFilter{}
-	mi := &file_app_host_svc_g_proto_msgTypes[33]
+	mi := &file_app_host_svc_g_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4875,7 +4700,7 @@ func (x *HostProofFilter) String() string {
 func (*HostProofFilter) ProtoMessage() {}
 
 func (x *HostProofFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_app_host_svc_g_proto_msgTypes[33]
+	mi := &file_app_host_svc_g_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4950,9 +4775,9 @@ var File_app_host_svc_g_proto protoreflect.FileDescriptor
 
 const file_app_host_svc_g_proto_rawDesc = "" +
 	"\n" +
-	"\x14app/host_svc.g.proto\x12\x06roster\x1a\x0eapp/host.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x11patch/patch.proto\x1a roster/payday/tenant_svc.g.proto\"\xf4\x02\n" +
-	"\x0eHostAddRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\fR\x02id\x12)\n" +
+	"\x14app/host_svc.g.proto\x12\x06roster\x1a\x0eapp/host.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a roster/payday/tenant_svc.g.proto\"\xfc\x02\n" +
+	"\x0eHostAddRequest\x12\x16\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@R\x02id\x12)\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\x12\x19\n" +
 	"\x04name\x18\x05 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04name\x12\x19\n" +
 	"\x04desc\x18\x06 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04desc\x12:\n" +
@@ -4965,9 +4790,9 @@ const file_app_host_svc_g_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"_\n" +
 	"\x0eHostGetRequest\x12!\n" +
 	"\x03ref\x18\x01 \x01(\v2\x0f.roster.HostRefR\x03ref\x12*\n" +
-	"\x06select\x18\x02 \x01(\v2\x12.roster.HostSelectR\x06select\"8\n" +
-	"\aHostRef\x12\x10\n" +
-	"\x02id\x18\x01 \x01(\fH\x00R\x02id\x12\x14\n" +
+	"\x06select\x18\x02 \x01(\v2\x12.roster.HostSelectR\x06select\"@\n" +
+	"\aHostRef\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@H\x00R\x02id\x12\x14\n" +
 	"\x04name\x18\x05 \x01(\tH\x00R\x04nameB\x05\n" +
 	"\x03key\"\x94\x02\n" +
 	"\n" +
@@ -4996,17 +4821,15 @@ const file_app_host_svc_g_proto_rawDesc = "" +
 	"\x12date_updated_force\x18\x1b \x01(\bR\x10dateUpdatedForce\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"Y\n" +
-	"\x10HostApplyRequest\x12!\n" +
-	"\x03ref\x18\x01 \x01(\v2\x0f.roster.HostRefR\x03ref\x12\"\n" +
-	"\x05patch\x18\x02 \x01(\v2\f.patch.PatchR\x05patch\"+\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"+\n" +
 	"\x11HostEraseResponse\x12\x16\n" +
-	"\x06erased\x18\x01 \x01(\bR\x06erased\"\x98\x01\n" +
+	"\x06erased\x18\x01 \x01(\bR\x06erased\"\xc4\x01\n" +
 	"\x0fHostListRequest\x12,\n" +
 	"\afilters\x18\x01 \x03(\v2\x12.roster.HostFilterR\afilters\x12\x19\n" +
 	"\x04size\x18\x02 \x01(\x05B\x05\xaa\x01\x02\b\x02R\x04size\x12\x1b\n" +
 	"\x05after\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05after\x12\x1f\n" +
-	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\"Q\n" +
+	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\x12*\n" +
+	"\x06select\x18\x06 \x01(\v2\x12.roster.HostSelectR\x06select\"Q\n" +
 	"\x10HostListResponse\x12\"\n" +
 	"\x05items\x18\x01 \x03(\v2\f.roster.HostR\x05items\x12\x19\n" +
 	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"Z\n" +
@@ -5017,9 +4840,9 @@ const file_app_host_svc_g_proto_rawDesc = "" +
 	"\x11HostUpdateRequest\x12!\n" +
 	"\x03ref\x18\x01 \x01(\v2\x0f.roster.HostRefR\x03ref\x12=\n" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12\x12\n" +
-	"\x04desc\x18\x06 \x01(\tR\x04desc\"\xe6\x02\n" +
-	"\x14MailDomainAddRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\fR\x02id\x12)\n" +
+	"\x04desc\x18\x06 \x01(\tR\x04desc\"\xee\x02\n" +
+	"\x14MailDomainAddRequest\x12\x16\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@R\x02id\x12)\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\x12\x19\n" +
 	"\x04name\x18\x05 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04name\x12!\n" +
 	"\bprovider\x18\t \x01(\tB\x05\xaa\x01\x02\b\x02R\bprovider\x12\x19\n" +
@@ -5031,9 +4854,9 @@ const file_app_host_svc_g_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"q\n" +
 	"\x14MailDomainGetRequest\x12'\n" +
 	"\x03ref\x18\x01 \x01(\v2\x15.roster.MailDomainRefR\x03ref\x120\n" +
-	"\x06select\x18\x02 \x01(\v2\x18.roster.MailDomainSelectR\x06select\"U\n" +
-	"\rMailDomainRef\x12\x10\n" +
-	"\x02id\x18\x01 \x01(\fH\x00R\x02id\x12+\n" +
+	"\x06select\x18\x02 \x01(\v2\x18.roster.MailDomainSelectR\x06select\"]\n" +
+	"\rMailDomainRef\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@H\x00R\x02id\x12+\n" +
 	"\x02at\x18\x02 \x01(\v2\x19.roster.MailDomainRefByAtH\x00R\x02atB\x05\n" +
 	"\x03key\"R\n" +
 	"\x11MailDomainRefByAt\x12)\n" +
@@ -5061,17 +4884,15 @@ const file_app_host_svc_g_proto_rawDesc = "" +
 	"\x12date_updated_force\x18\x1b \x01(\bR\x10dateUpdatedForce\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"e\n" +
-	"\x16MailDomainApplyRequest\x12'\n" +
-	"\x03ref\x18\x01 \x01(\v2\x15.roster.MailDomainRefR\x03ref\x12\"\n" +
-	"\x05patch\x18\x02 \x01(\v2\f.patch.PatchR\x05patch\"1\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"1\n" +
 	"\x17MailDomainEraseResponse\x12\x16\n" +
-	"\x06erased\x18\x01 \x01(\bR\x06erased\"\xa4\x01\n" +
+	"\x06erased\x18\x01 \x01(\bR\x06erased\"\xd6\x01\n" +
 	"\x15MailDomainListRequest\x122\n" +
 	"\afilters\x18\x01 \x03(\v2\x18.roster.MailDomainFilterR\afilters\x12\x19\n" +
 	"\x04size\x18\x02 \x01(\x05B\x05\xaa\x01\x02\b\x02R\x04size\x12\x1b\n" +
 	"\x05after\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05after\x12\x1f\n" +
-	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\"]\n" +
+	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\x120\n" +
+	"\x06select\x18\x06 \x01(\v2\x18.roster.MailDomainSelectR\x06select\"]\n" +
 	"\x16MailDomainListResponse\x12(\n" +
 	"\x05items\x18\x01 \x03(\v2\x12.roster.MailDomainR\x05items\x12\x19\n" +
 	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"f\n" +
@@ -5082,21 +4903,21 @@ const file_app_host_svc_g_proto_rawDesc = "" +
 	"\x03ref\x18\x01 \x01(\v2\x15.roster.MailDomainRefR\x03ref\x12=\n" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12\x1a\n" +
 	"\bprovider\x18\t \x01(\tR\bprovider\x12\x12\n" +
-	"\x04desc\x18\x06 \x01(\tR\x04desc\"\xa1\x02\n" +
-	"\x13HostProofAddRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\fR\x02id\x12)\n" +
+	"\x04desc\x18\x06 \x01(\tR\x04desc\"\xa9\x02\n" +
+	"\x13HostProofAddRequest\x12\x16\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@R\x02id\x12)\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\x12\x19\n" +
 	"\x04name\x18\x05 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04name\x12\x1b\n" +
 	"\x05token\x18\t \x01(\tB\x05\xaa\x01\x02\b\x02R\x05token\x12=\n" +
-	"\fdate_expires\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpires\x12\x19\n" +
+	"\fdate_expired\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\x12\x19\n" +
 	"\x04desc\x18\x06 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04desc\x12=\n" +
 	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vdateCreated\"n\n" +
 	"\x13HostProofGetRequest\x12&\n" +
 	"\x03ref\x18\x01 \x01(\v2\x14.roster.HostProofRefR\x03ref\x12/\n" +
-	"\x06select\x18\x02 \x01(\v2\x17.roster.HostProofSelectR\x06select\"S\n" +
-	"\fHostProofRef\x12\x10\n" +
-	"\x02id\x18\x01 \x01(\fH\x00R\x02id\x12*\n" +
+	"\x06select\x18\x02 \x01(\v2\x17.roster.HostProofSelectR\x06select\"[\n" +
+	"\fHostProofRef\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@H\x00R\x02id\x12*\n" +
 	"\x02at\x18\x02 \x01(\v2\x18.roster.HostProofRefByAtH\x00R\x02atB\x05\n" +
 	"\x03key\"Q\n" +
 	"\x10HostProofRefByAt\x12)\n" +
@@ -5107,8 +4928,8 @@ const file_app_host_svc_g_proto_rawDesc = "" +
 	"\x06tenant\x18\x02 \x01(\v2\x14.roster.TenantSelectR\x06tenant\x12\x12\n" +
 	"\x04name\x18\x05 \x01(\bR\x04name\x12\x14\n" +
 	"\x05token\x18\t \x01(\bR\x05token\x12!\n" +
-	"\fdate_expires\x18\n" +
-	" \x01(\bR\vdateExpires\x12\x12\n" +
+	"\fdate_expired\x18\n" +
+	" \x01(\bR\vdateExpired\x12\x12\n" +
 	"\x04desc\x18\x06 \x01(\bR\x04desc\x12!\n" +
 	"\fdate_updated\x18\r \x01(\bR\vdateUpdated\x12\x1f\n" +
 	"\vdate_erased\x18\x0e \x01(\bR\n" +
@@ -5116,200 +4937,182 @@ const file_app_host_svc_g_proto_rawDesc = "" +
 	"\fdate_created\x18\x0f \x01(\bR\vdateCreated\"\xab\x02\n" +
 	"\x15HostProofPatchRequest\x12&\n" +
 	"\x03ref\x18\x01 \x01(\v2\x14.roster.HostProofRefR\x03ref\x12=\n" +
-	"\fdate_expires\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpires\x12*\n" +
-	"\x11date_expires_null\x18\x15 \x01(\bR\x0fdateExpiresNull\x12\x12\n" +
+	"\fdate_expired\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\x12*\n" +
+	"\x11date_expired_null\x18\x15 \x01(\bR\x0fdateExpiredNull\x12\x12\n" +
 	"\x04desc\x18\f \x01(\tR\x04desc\x12=\n" +
 	"\fdate_updated\x18\x1a \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12,\n" +
-	"\x12date_updated_force\x18\x1b \x01(\bR\x10dateUpdatedForce\"c\n" +
-	"\x15HostProofApplyRequest\x12&\n" +
-	"\x03ref\x18\x01 \x01(\v2\x14.roster.HostProofRefR\x03ref\x12\"\n" +
-	"\x05patch\x18\x02 \x01(\v2\f.patch.PatchR\x05patch\"0\n" +
+	"\x12date_updated_force\x18\x1b \x01(\bR\x10dateUpdatedForce\"0\n" +
 	"\x16HostProofEraseResponse\x12\x16\n" +
-	"\x06erased\x18\x01 \x01(\bR\x06erased\"\xa2\x01\n" +
+	"\x06erased\x18\x01 \x01(\bR\x06erased\"\xd3\x01\n" +
 	"\x14HostProofListRequest\x121\n" +
 	"\afilters\x18\x01 \x03(\v2\x17.roster.HostProofFilterR\afilters\x12\x19\n" +
 	"\x04size\x18\x02 \x01(\x05B\x05\xaa\x01\x02\b\x02R\x04size\x12\x1b\n" +
 	"\x05after\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05after\x12\x1f\n" +
-	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\"[\n" +
+	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\x12/\n" +
+	"\x06select\x18\x06 \x01(\v2\x17.roster.HostProofSelectR\x06select\"[\n" +
 	"\x15HostProofListResponse\x12'\n" +
 	"\x05items\x18\x01 \x03(\v2\x11.roster.HostProofR\x05items\x12\x19\n" +
 	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"d\n" +
 	"\x0fHostProofFilter\x12&\n" +
 	"\x03ref\x18\x01 \x01(\v2\x14.roster.HostProofRefR\x03ref\x12)\n" +
-	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant2\xec\x02\n" +
+	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant2\xbb\x02\n" +
 	"\vHostService\x12+\n" +
 	"\x03Add\x12\x16.roster.HostAddRequest\x1a\f.roster.Host\x12+\n" +
 	"\x03Get\x12\x16.roster.HostGetRequest\x1a\f.roster.Host\x12/\n" +
-	"\x05Patch\x12\x18.roster.HostPatchRequest\x1a\f.roster.Host\x12/\n" +
-	"\x05Apply\x12\x18.roster.HostApplyRequest\x1a\f.roster.Host\x123\n" +
+	"\x05Patch\x12\x18.roster.HostPatchRequest\x1a\f.roster.Host\x123\n" +
 	"\x05Erase\x12\x0f.roster.HostRef\x1a\x19.roster.HostEraseResponse\x129\n" +
 	"\x04List\x12\x17.roster.HostListRequest\x1a\x18.roster.HostListResponse\x121\n" +
-	"\x06Update\x12\x19.roster.HostUpdateRequest\x1a\f.roster.Host2\xc6\x03\n" +
+	"\x06Update\x12\x19.roster.HostUpdateRequest\x1a\f.roster.Host2\x89\x03\n" +
 	"\x11MailDomainService\x127\n" +
 	"\x03Add\x12\x1c.roster.MailDomainAddRequest\x1a\x12.roster.MailDomain\x127\n" +
 	"\x03Get\x12\x1c.roster.MailDomainGetRequest\x1a\x12.roster.MailDomain\x12;\n" +
-	"\x05Patch\x12\x1e.roster.MailDomainPatchRequest\x1a\x12.roster.MailDomain\x12;\n" +
-	"\x05Apply\x12\x1e.roster.MailDomainApplyRequest\x1a\x12.roster.MailDomain\x12?\n" +
+	"\x05Patch\x12\x1e.roster.MailDomainPatchRequest\x1a\x12.roster.MailDomain\x12?\n" +
 	"\x05Erase\x12\x15.roster.MailDomainRef\x1a\x1f.roster.MailDomainEraseResponse\x12E\n" +
 	"\x04List\x12\x1d.roster.MailDomainListRequest\x1a\x1e.roster.MailDomainListResponse\x12=\n" +
-	"\x06Update\x12\x1f.roster.MailDomainUpdateRequest\x1a\x12.roster.MailDomain2\xfa\x02\n" +
+	"\x06Update\x12\x1f.roster.MailDomainUpdateRequest\x1a\x12.roster.MailDomain2\xbf\x02\n" +
 	"\x10HostProofService\x125\n" +
 	"\x03Add\x12\x1b.roster.HostProofAddRequest\x1a\x11.roster.HostProof\x125\n" +
 	"\x03Get\x12\x1b.roster.HostProofGetRequest\x1a\x11.roster.HostProof\x129\n" +
-	"\x05Patch\x12\x1d.roster.HostProofPatchRequest\x1a\x11.roster.HostProof\x129\n" +
-	"\x05Apply\x12\x1d.roster.HostProofApplyRequest\x1a\x11.roster.HostProof\x12=\n" +
+	"\x05Patch\x12\x1d.roster.HostProofPatchRequest\x1a\x11.roster.HostProof\x12=\n" +
 	"\x05Erase\x12\x14.roster.HostProofRef\x1a\x1e.roster.HostProofEraseResponse\x12C\n" +
 	"\x04List\x12\x1c.roster.HostProofListRequest\x1a\x1d.roster.HostProofListResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
-var file_app_host_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
+var file_app_host_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_app_host_svc_g_proto_goTypes = []any{
 	(*HostAddRequest)(nil),          // 0: roster.HostAddRequest
 	(*HostGetRequest)(nil),          // 1: roster.HostGetRequest
 	(*HostRef)(nil),                 // 2: roster.HostRef
 	(*HostSelect)(nil),              // 3: roster.HostSelect
 	(*HostPatchRequest)(nil),        // 4: roster.HostPatchRequest
-	(*HostApplyRequest)(nil),        // 5: roster.HostApplyRequest
-	(*HostEraseResponse)(nil),       // 6: roster.HostEraseResponse
-	(*HostListRequest)(nil),         // 7: roster.HostListRequest
-	(*HostListResponse)(nil),        // 8: roster.HostListResponse
-	(*HostFilter)(nil),              // 9: roster.HostFilter
-	(*HostUpdateRequest)(nil),       // 10: roster.HostUpdateRequest
-	(*MailDomainAddRequest)(nil),    // 11: roster.MailDomainAddRequest
-	(*MailDomainGetRequest)(nil),    // 12: roster.MailDomainGetRequest
-	(*MailDomainRef)(nil),           // 13: roster.MailDomainRef
-	(*MailDomainRefByAt)(nil),       // 14: roster.MailDomainRefByAt
-	(*MailDomainSelect)(nil),        // 15: roster.MailDomainSelect
-	(*MailDomainPatchRequest)(nil),  // 16: roster.MailDomainPatchRequest
-	(*MailDomainApplyRequest)(nil),  // 17: roster.MailDomainApplyRequest
-	(*MailDomainEraseResponse)(nil), // 18: roster.MailDomainEraseResponse
-	(*MailDomainListRequest)(nil),   // 19: roster.MailDomainListRequest
-	(*MailDomainListResponse)(nil),  // 20: roster.MailDomainListResponse
-	(*MailDomainFilter)(nil),        // 21: roster.MailDomainFilter
-	(*MailDomainUpdateRequest)(nil), // 22: roster.MailDomainUpdateRequest
-	(*HostProofAddRequest)(nil),     // 23: roster.HostProofAddRequest
-	(*HostProofGetRequest)(nil),     // 24: roster.HostProofGetRequest
-	(*HostProofRef)(nil),            // 25: roster.HostProofRef
-	(*HostProofRefByAt)(nil),        // 26: roster.HostProofRefByAt
-	(*HostProofSelect)(nil),         // 27: roster.HostProofSelect
-	(*HostProofPatchRequest)(nil),   // 28: roster.HostProofPatchRequest
-	(*HostProofApplyRequest)(nil),   // 29: roster.HostProofApplyRequest
-	(*HostProofEraseResponse)(nil),  // 30: roster.HostProofEraseResponse
-	(*HostProofListRequest)(nil),    // 31: roster.HostProofListRequest
-	(*HostProofListResponse)(nil),   // 32: roster.HostProofListResponse
-	(*HostProofFilter)(nil),         // 33: roster.HostProofFilter
-	nil,                             // 34: roster.HostAddRequest.LabelsEntry
-	nil,                             // 35: roster.HostPatchRequest.LabelsEntry
-	nil,                             // 36: roster.MailDomainAddRequest.LabelsEntry
-	nil,                             // 37: roster.MailDomainPatchRequest.LabelsEntry
-	(*TenantRef)(nil),               // 38: roster.TenantRef
-	(*timestamppb.Timestamp)(nil),   // 39: google.protobuf.Timestamp
-	(*TenantSelect)(nil),            // 40: roster.TenantSelect
-	(*patchpb.Patch)(nil),           // 41: patch.Patch
-	(*Host)(nil),                    // 42: roster.Host
-	(*MailDomain)(nil),              // 43: roster.MailDomain
-	(*HostProof)(nil),               // 44: roster.HostProof
+	(*HostEraseResponse)(nil),       // 5: roster.HostEraseResponse
+	(*HostListRequest)(nil),         // 6: roster.HostListRequest
+	(*HostListResponse)(nil),        // 7: roster.HostListResponse
+	(*HostFilter)(nil),              // 8: roster.HostFilter
+	(*HostUpdateRequest)(nil),       // 9: roster.HostUpdateRequest
+	(*MailDomainAddRequest)(nil),    // 10: roster.MailDomainAddRequest
+	(*MailDomainGetRequest)(nil),    // 11: roster.MailDomainGetRequest
+	(*MailDomainRef)(nil),           // 12: roster.MailDomainRef
+	(*MailDomainRefByAt)(nil),       // 13: roster.MailDomainRefByAt
+	(*MailDomainSelect)(nil),        // 14: roster.MailDomainSelect
+	(*MailDomainPatchRequest)(nil),  // 15: roster.MailDomainPatchRequest
+	(*MailDomainEraseResponse)(nil), // 16: roster.MailDomainEraseResponse
+	(*MailDomainListRequest)(nil),   // 17: roster.MailDomainListRequest
+	(*MailDomainListResponse)(nil),  // 18: roster.MailDomainListResponse
+	(*MailDomainFilter)(nil),        // 19: roster.MailDomainFilter
+	(*MailDomainUpdateRequest)(nil), // 20: roster.MailDomainUpdateRequest
+	(*HostProofAddRequest)(nil),     // 21: roster.HostProofAddRequest
+	(*HostProofGetRequest)(nil),     // 22: roster.HostProofGetRequest
+	(*HostProofRef)(nil),            // 23: roster.HostProofRef
+	(*HostProofRefByAt)(nil),        // 24: roster.HostProofRefByAt
+	(*HostProofSelect)(nil),         // 25: roster.HostProofSelect
+	(*HostProofPatchRequest)(nil),   // 26: roster.HostProofPatchRequest
+	(*HostProofEraseResponse)(nil),  // 27: roster.HostProofEraseResponse
+	(*HostProofListRequest)(nil),    // 28: roster.HostProofListRequest
+	(*HostProofListResponse)(nil),   // 29: roster.HostProofListResponse
+	(*HostProofFilter)(nil),         // 30: roster.HostProofFilter
+	nil,                             // 31: roster.HostAddRequest.LabelsEntry
+	nil,                             // 32: roster.HostPatchRequest.LabelsEntry
+	nil,                             // 33: roster.MailDomainAddRequest.LabelsEntry
+	nil,                             // 34: roster.MailDomainPatchRequest.LabelsEntry
+	(*TenantRef)(nil),               // 35: roster.TenantRef
+	(*timestamppb.Timestamp)(nil),   // 36: google.protobuf.Timestamp
+	(*TenantSelect)(nil),            // 37: roster.TenantSelect
+	(*Host)(nil),                    // 38: roster.Host
+	(*MailDomain)(nil),              // 39: roster.MailDomain
+	(*HostProof)(nil),               // 40: roster.HostProof
 }
 var file_app_host_svc_g_proto_depIdxs = []int32{
-	38, // 0: roster.HostAddRequest.tenant:type_name -> roster.TenantRef
-	34, // 1: roster.HostAddRequest.labels:type_name -> roster.HostAddRequest.LabelsEntry
-	39, // 2: roster.HostAddRequest.date_proved:type_name -> google.protobuf.Timestamp
-	39, // 3: roster.HostAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	35, // 0: roster.HostAddRequest.tenant:type_name -> roster.TenantRef
+	31, // 1: roster.HostAddRequest.labels:type_name -> roster.HostAddRequest.LabelsEntry
+	36, // 2: roster.HostAddRequest.date_proved:type_name -> google.protobuf.Timestamp
+	36, // 3: roster.HostAddRequest.date_created:type_name -> google.protobuf.Timestamp
 	2,  // 4: roster.HostGetRequest.ref:type_name -> roster.HostRef
 	3,  // 5: roster.HostGetRequest.select:type_name -> roster.HostSelect
-	40, // 6: roster.HostSelect.tenant:type_name -> roster.TenantSelect
+	37, // 6: roster.HostSelect.tenant:type_name -> roster.TenantSelect
 	2,  // 7: roster.HostPatchRequest.ref:type_name -> roster.HostRef
-	35, // 8: roster.HostPatchRequest.labels:type_name -> roster.HostPatchRequest.LabelsEntry
-	39, // 9: roster.HostPatchRequest.date_proved:type_name -> google.protobuf.Timestamp
-	39, // 10: roster.HostPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
-	2,  // 11: roster.HostApplyRequest.ref:type_name -> roster.HostRef
-	41, // 12: roster.HostApplyRequest.patch:type_name -> patch.Patch
-	9,  // 13: roster.HostListRequest.filters:type_name -> roster.HostFilter
-	42, // 14: roster.HostListResponse.items:type_name -> roster.Host
-	2,  // 15: roster.HostFilter.ref:type_name -> roster.HostRef
-	38, // 16: roster.HostFilter.tenant:type_name -> roster.TenantRef
-	2,  // 17: roster.HostUpdateRequest.ref:type_name -> roster.HostRef
-	39, // 18: roster.HostUpdateRequest.date_updated:type_name -> google.protobuf.Timestamp
-	38, // 19: roster.MailDomainAddRequest.tenant:type_name -> roster.TenantRef
-	36, // 20: roster.MailDomainAddRequest.labels:type_name -> roster.MailDomainAddRequest.LabelsEntry
-	39, // 21: roster.MailDomainAddRequest.date_created:type_name -> google.protobuf.Timestamp
-	13, // 22: roster.MailDomainGetRequest.ref:type_name -> roster.MailDomainRef
-	15, // 23: roster.MailDomainGetRequest.select:type_name -> roster.MailDomainSelect
-	14, // 24: roster.MailDomainRef.at:type_name -> roster.MailDomainRefByAt
-	38, // 25: roster.MailDomainRefByAt.tenant:type_name -> roster.TenantRef
-	40, // 26: roster.MailDomainSelect.tenant:type_name -> roster.TenantSelect
-	13, // 27: roster.MailDomainPatchRequest.ref:type_name -> roster.MailDomainRef
-	37, // 28: roster.MailDomainPatchRequest.labels:type_name -> roster.MailDomainPatchRequest.LabelsEntry
-	39, // 29: roster.MailDomainPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
-	13, // 30: roster.MailDomainApplyRequest.ref:type_name -> roster.MailDomainRef
-	41, // 31: roster.MailDomainApplyRequest.patch:type_name -> patch.Patch
-	21, // 32: roster.MailDomainListRequest.filters:type_name -> roster.MailDomainFilter
-	43, // 33: roster.MailDomainListResponse.items:type_name -> roster.MailDomain
-	13, // 34: roster.MailDomainFilter.ref:type_name -> roster.MailDomainRef
-	38, // 35: roster.MailDomainFilter.tenant:type_name -> roster.TenantRef
-	13, // 36: roster.MailDomainUpdateRequest.ref:type_name -> roster.MailDomainRef
-	39, // 37: roster.MailDomainUpdateRequest.date_updated:type_name -> google.protobuf.Timestamp
-	38, // 38: roster.HostProofAddRequest.tenant:type_name -> roster.TenantRef
-	39, // 39: roster.HostProofAddRequest.date_expires:type_name -> google.protobuf.Timestamp
-	39, // 40: roster.HostProofAddRequest.date_created:type_name -> google.protobuf.Timestamp
-	25, // 41: roster.HostProofGetRequest.ref:type_name -> roster.HostProofRef
-	27, // 42: roster.HostProofGetRequest.select:type_name -> roster.HostProofSelect
-	26, // 43: roster.HostProofRef.at:type_name -> roster.HostProofRefByAt
-	38, // 44: roster.HostProofRefByAt.tenant:type_name -> roster.TenantRef
-	40, // 45: roster.HostProofSelect.tenant:type_name -> roster.TenantSelect
-	25, // 46: roster.HostProofPatchRequest.ref:type_name -> roster.HostProofRef
-	39, // 47: roster.HostProofPatchRequest.date_expires:type_name -> google.protobuf.Timestamp
-	39, // 48: roster.HostProofPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
-	25, // 49: roster.HostProofApplyRequest.ref:type_name -> roster.HostProofRef
-	41, // 50: roster.HostProofApplyRequest.patch:type_name -> patch.Patch
-	33, // 51: roster.HostProofListRequest.filters:type_name -> roster.HostProofFilter
-	44, // 52: roster.HostProofListResponse.items:type_name -> roster.HostProof
-	25, // 53: roster.HostProofFilter.ref:type_name -> roster.HostProofRef
-	38, // 54: roster.HostProofFilter.tenant:type_name -> roster.TenantRef
-	0,  // 55: roster.HostService.Add:input_type -> roster.HostAddRequest
-	1,  // 56: roster.HostService.Get:input_type -> roster.HostGetRequest
-	4,  // 57: roster.HostService.Patch:input_type -> roster.HostPatchRequest
-	5,  // 58: roster.HostService.Apply:input_type -> roster.HostApplyRequest
-	2,  // 59: roster.HostService.Erase:input_type -> roster.HostRef
-	7,  // 60: roster.HostService.List:input_type -> roster.HostListRequest
-	10, // 61: roster.HostService.Update:input_type -> roster.HostUpdateRequest
-	11, // 62: roster.MailDomainService.Add:input_type -> roster.MailDomainAddRequest
-	12, // 63: roster.MailDomainService.Get:input_type -> roster.MailDomainGetRequest
-	16, // 64: roster.MailDomainService.Patch:input_type -> roster.MailDomainPatchRequest
-	17, // 65: roster.MailDomainService.Apply:input_type -> roster.MailDomainApplyRequest
-	13, // 66: roster.MailDomainService.Erase:input_type -> roster.MailDomainRef
-	19, // 67: roster.MailDomainService.List:input_type -> roster.MailDomainListRequest
-	22, // 68: roster.MailDomainService.Update:input_type -> roster.MailDomainUpdateRequest
-	23, // 69: roster.HostProofService.Add:input_type -> roster.HostProofAddRequest
-	24, // 70: roster.HostProofService.Get:input_type -> roster.HostProofGetRequest
-	28, // 71: roster.HostProofService.Patch:input_type -> roster.HostProofPatchRequest
-	29, // 72: roster.HostProofService.Apply:input_type -> roster.HostProofApplyRequest
-	25, // 73: roster.HostProofService.Erase:input_type -> roster.HostProofRef
-	31, // 74: roster.HostProofService.List:input_type -> roster.HostProofListRequest
-	42, // 75: roster.HostService.Add:output_type -> roster.Host
-	42, // 76: roster.HostService.Get:output_type -> roster.Host
-	42, // 77: roster.HostService.Patch:output_type -> roster.Host
-	42, // 78: roster.HostService.Apply:output_type -> roster.Host
-	6,  // 79: roster.HostService.Erase:output_type -> roster.HostEraseResponse
-	8,  // 80: roster.HostService.List:output_type -> roster.HostListResponse
-	42, // 81: roster.HostService.Update:output_type -> roster.Host
-	43, // 82: roster.MailDomainService.Add:output_type -> roster.MailDomain
-	43, // 83: roster.MailDomainService.Get:output_type -> roster.MailDomain
-	43, // 84: roster.MailDomainService.Patch:output_type -> roster.MailDomain
-	43, // 85: roster.MailDomainService.Apply:output_type -> roster.MailDomain
-	18, // 86: roster.MailDomainService.Erase:output_type -> roster.MailDomainEraseResponse
-	20, // 87: roster.MailDomainService.List:output_type -> roster.MailDomainListResponse
-	43, // 88: roster.MailDomainService.Update:output_type -> roster.MailDomain
-	44, // 89: roster.HostProofService.Add:output_type -> roster.HostProof
-	44, // 90: roster.HostProofService.Get:output_type -> roster.HostProof
-	44, // 91: roster.HostProofService.Patch:output_type -> roster.HostProof
-	44, // 92: roster.HostProofService.Apply:output_type -> roster.HostProof
-	30, // 93: roster.HostProofService.Erase:output_type -> roster.HostProofEraseResponse
-	32, // 94: roster.HostProofService.List:output_type -> roster.HostProofListResponse
-	75, // [75:95] is the sub-list for method output_type
-	55, // [55:75] is the sub-list for method input_type
-	55, // [55:55] is the sub-list for extension type_name
-	55, // [55:55] is the sub-list for extension extendee
-	0,  // [0:55] is the sub-list for field type_name
+	32, // 8: roster.HostPatchRequest.labels:type_name -> roster.HostPatchRequest.LabelsEntry
+	36, // 9: roster.HostPatchRequest.date_proved:type_name -> google.protobuf.Timestamp
+	36, // 10: roster.HostPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	8,  // 11: roster.HostListRequest.filters:type_name -> roster.HostFilter
+	3,  // 12: roster.HostListRequest.select:type_name -> roster.HostSelect
+	38, // 13: roster.HostListResponse.items:type_name -> roster.Host
+	2,  // 14: roster.HostFilter.ref:type_name -> roster.HostRef
+	35, // 15: roster.HostFilter.tenant:type_name -> roster.TenantRef
+	2,  // 16: roster.HostUpdateRequest.ref:type_name -> roster.HostRef
+	36, // 17: roster.HostUpdateRequest.date_updated:type_name -> google.protobuf.Timestamp
+	35, // 18: roster.MailDomainAddRequest.tenant:type_name -> roster.TenantRef
+	33, // 19: roster.MailDomainAddRequest.labels:type_name -> roster.MailDomainAddRequest.LabelsEntry
+	36, // 20: roster.MailDomainAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	12, // 21: roster.MailDomainGetRequest.ref:type_name -> roster.MailDomainRef
+	14, // 22: roster.MailDomainGetRequest.select:type_name -> roster.MailDomainSelect
+	13, // 23: roster.MailDomainRef.at:type_name -> roster.MailDomainRefByAt
+	35, // 24: roster.MailDomainRefByAt.tenant:type_name -> roster.TenantRef
+	37, // 25: roster.MailDomainSelect.tenant:type_name -> roster.TenantSelect
+	12, // 26: roster.MailDomainPatchRequest.ref:type_name -> roster.MailDomainRef
+	34, // 27: roster.MailDomainPatchRequest.labels:type_name -> roster.MailDomainPatchRequest.LabelsEntry
+	36, // 28: roster.MailDomainPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	19, // 29: roster.MailDomainListRequest.filters:type_name -> roster.MailDomainFilter
+	14, // 30: roster.MailDomainListRequest.select:type_name -> roster.MailDomainSelect
+	39, // 31: roster.MailDomainListResponse.items:type_name -> roster.MailDomain
+	12, // 32: roster.MailDomainFilter.ref:type_name -> roster.MailDomainRef
+	35, // 33: roster.MailDomainFilter.tenant:type_name -> roster.TenantRef
+	12, // 34: roster.MailDomainUpdateRequest.ref:type_name -> roster.MailDomainRef
+	36, // 35: roster.MailDomainUpdateRequest.date_updated:type_name -> google.protobuf.Timestamp
+	35, // 36: roster.HostProofAddRequest.tenant:type_name -> roster.TenantRef
+	36, // 37: roster.HostProofAddRequest.date_expired:type_name -> google.protobuf.Timestamp
+	36, // 38: roster.HostProofAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	23, // 39: roster.HostProofGetRequest.ref:type_name -> roster.HostProofRef
+	25, // 40: roster.HostProofGetRequest.select:type_name -> roster.HostProofSelect
+	24, // 41: roster.HostProofRef.at:type_name -> roster.HostProofRefByAt
+	35, // 42: roster.HostProofRefByAt.tenant:type_name -> roster.TenantRef
+	37, // 43: roster.HostProofSelect.tenant:type_name -> roster.TenantSelect
+	23, // 44: roster.HostProofPatchRequest.ref:type_name -> roster.HostProofRef
+	36, // 45: roster.HostProofPatchRequest.date_expired:type_name -> google.protobuf.Timestamp
+	36, // 46: roster.HostProofPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	30, // 47: roster.HostProofListRequest.filters:type_name -> roster.HostProofFilter
+	25, // 48: roster.HostProofListRequest.select:type_name -> roster.HostProofSelect
+	40, // 49: roster.HostProofListResponse.items:type_name -> roster.HostProof
+	23, // 50: roster.HostProofFilter.ref:type_name -> roster.HostProofRef
+	35, // 51: roster.HostProofFilter.tenant:type_name -> roster.TenantRef
+	0,  // 52: roster.HostService.Add:input_type -> roster.HostAddRequest
+	1,  // 53: roster.HostService.Get:input_type -> roster.HostGetRequest
+	4,  // 54: roster.HostService.Patch:input_type -> roster.HostPatchRequest
+	2,  // 55: roster.HostService.Erase:input_type -> roster.HostRef
+	6,  // 56: roster.HostService.List:input_type -> roster.HostListRequest
+	9,  // 57: roster.HostService.Update:input_type -> roster.HostUpdateRequest
+	10, // 58: roster.MailDomainService.Add:input_type -> roster.MailDomainAddRequest
+	11, // 59: roster.MailDomainService.Get:input_type -> roster.MailDomainGetRequest
+	15, // 60: roster.MailDomainService.Patch:input_type -> roster.MailDomainPatchRequest
+	12, // 61: roster.MailDomainService.Erase:input_type -> roster.MailDomainRef
+	17, // 62: roster.MailDomainService.List:input_type -> roster.MailDomainListRequest
+	20, // 63: roster.MailDomainService.Update:input_type -> roster.MailDomainUpdateRequest
+	21, // 64: roster.HostProofService.Add:input_type -> roster.HostProofAddRequest
+	22, // 65: roster.HostProofService.Get:input_type -> roster.HostProofGetRequest
+	26, // 66: roster.HostProofService.Patch:input_type -> roster.HostProofPatchRequest
+	23, // 67: roster.HostProofService.Erase:input_type -> roster.HostProofRef
+	28, // 68: roster.HostProofService.List:input_type -> roster.HostProofListRequest
+	38, // 69: roster.HostService.Add:output_type -> roster.Host
+	38, // 70: roster.HostService.Get:output_type -> roster.Host
+	38, // 71: roster.HostService.Patch:output_type -> roster.Host
+	5,  // 72: roster.HostService.Erase:output_type -> roster.HostEraseResponse
+	7,  // 73: roster.HostService.List:output_type -> roster.HostListResponse
+	38, // 74: roster.HostService.Update:output_type -> roster.Host
+	39, // 75: roster.MailDomainService.Add:output_type -> roster.MailDomain
+	39, // 76: roster.MailDomainService.Get:output_type -> roster.MailDomain
+	39, // 77: roster.MailDomainService.Patch:output_type -> roster.MailDomain
+	16, // 78: roster.MailDomainService.Erase:output_type -> roster.MailDomainEraseResponse
+	18, // 79: roster.MailDomainService.List:output_type -> roster.MailDomainListResponse
+	39, // 80: roster.MailDomainService.Update:output_type -> roster.MailDomain
+	40, // 81: roster.HostProofService.Add:output_type -> roster.HostProof
+	40, // 82: roster.HostProofService.Get:output_type -> roster.HostProof
+	40, // 83: roster.HostProofService.Patch:output_type -> roster.HostProof
+	27, // 84: roster.HostProofService.Erase:output_type -> roster.HostProofEraseResponse
+	29, // 85: roster.HostProofService.List:output_type -> roster.HostProofListResponse
+	69, // [69:86] is the sub-list for method output_type
+	52, // [52:69] is the sub-list for method input_type
+	52, // [52:52] is the sub-list for extension type_name
+	52, // [52:52] is the sub-list for extension extendee
+	0,  // [0:52] is the sub-list for field type_name
 }
 
 func init() { file_app_host_svc_g_proto_init() }
@@ -5323,11 +5126,11 @@ func file_app_host_svc_g_proto_init() {
 		(*hostRef_Id)(nil),
 		(*hostRef_Name)(nil),
 	}
-	file_app_host_svc_g_proto_msgTypes[13].OneofWrappers = []any{
+	file_app_host_svc_g_proto_msgTypes[12].OneofWrappers = []any{
 		(*mailDomainRef_Id)(nil),
 		(*mailDomainRef_At)(nil),
 	}
-	file_app_host_svc_g_proto_msgTypes[25].OneofWrappers = []any{
+	file_app_host_svc_g_proto_msgTypes[23].OneofWrappers = []any{
 		(*hostProofRef_Id)(nil),
 		(*hostProofRef_At)(nil),
 	}
@@ -5337,7 +5140,7 @@ func file_app_host_svc_g_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_host_svc_g_proto_rawDesc), len(file_app_host_svc_g_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   38,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   3,
 		},

@@ -7,13 +7,14 @@ import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegen
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import { file_orm } from "../orm_pb.js";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file app/me.proto.
  */
 export const file_app_me: GenFile = /*@__PURE__*/
-  fileDesc("CgxhcHAvbWUucHJvdG8SBnJvc3RlciIOCgxNZUdldFJlcXVlc3QiHQoPTWVVbmxpbmtSZXF1ZXN0EgoKAmlkGAEgASgMIhIKEE1lVW5saW5rUmVzcG9uc2UiHAoaTWVTaWduT3V0RXZlcnl3aGVyZVJlcXVlc3QiUwobTWVTaWduT3V0RXZlcnl3aGVyZVJlc3BvbnNlEjQKEGRhdGVfaW52YWxpZGF0ZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIiEKDk1lTGVhdmVSZXF1ZXN0Eg8KB2NvbmZpcm0YASABKAkidgoPTWVMZWF2ZVJlc3BvbnNlEi8KC2RhdGVfZXJhc2VkGA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIyCg5kYXRlX2ZvcmdvdHRlbhgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAigwMKDU1lR2V0UmVzcG9uc2USCgoCaWQYASABKAwSDgoGdGVuYW50GAIgASgMEg0KBWFsaWFzGAQgASgJEgwKBG5hbWUYBSABKAkSHwoGZW1haWxzGAggAygLMg8ucm9zdGVyLk1lRW1haWwSHQoFdGVhbXMYCSADKAsyDi5yb3N0ZXIuTWVUZWFtEg8KB21ldGhvZHMYCiADKAkSDQoFc2l0ZXMYCyADKAwSEgoKZXZlcnlfc2l0ZRgMIAEoCBILCgNvd24YEiADKAkSKgoKaWRlbnRpdGllcxgNIAMoCzIWLnJvc3Rlci5TaWduSW5JZGVudGl0eRItCgtjcmVkZW50aWFscxgOIAMoCzIYLnJvc3Rlci5TaWduSW5DcmVkZW50aWFsEh8KBGtleXMYDyADKAsyES5yb3N0ZXIuU2lnbkluS2V5EhsKE3Byb3Zpc2lvbmVkX3Rocm91Z2gYECABKAkSHwoGZ3JvdXBzGBEgAygLMg8ucm9zdGVyLk1lR3JvdXAimAEKCVNpZ25JbktleRIKCgJpZBgBIAEoDBINCgVhbGlhcxgEIAEoCRIPCgdtZXRob2RzGAggAygJEjAKDGRhdGVfZXhwaXJlcxgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLQoJZGF0ZV91c2VkGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJxCg5TaWduSW5JZGVudGl0eRIKCgJpZBgBIAEoDBIQCghwcm92aWRlchgIIAEoCRIPCgdzdWJqZWN0GAkgASgJEjAKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAikQEKEFNpZ25JbkNyZWRlbnRpYWwSDAoEa2luZBgIIAEoCRIMCgRuYW1lGAUgASgJEjAKDGRhdGVfcm90YXRlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZGF0ZV9sb2NrZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIk0KB01lRW1haWwSDwoHYWRkcmVzcxgIIAEoCRIxCg1kYXRlX3ZlcmlmaWVkGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJRCgdNZUdyb3VwEgoKAmlkGAEgASgMEg0KBWFsaWFzGAQgASgJEgwKBG5hbWUYBSABKAkSDwoHY2xpZW50cxgIIAMoCRIMCgRyb2xlGAkgASgJImEKBk1lVGVhbRIKCgJpZBgBIAEoDBINCgVhbGlhcxgEIAEoCRIMCgRuYW1lGAUgASgJEgwKBHNpdGUYCCABKAwSEgoKc2l0ZV9hbGlhcxgJIAEoCRIMCgRyb2xlGAogASgJMpQCCglNZVNlcnZpY2USMgoDR2V0EhQucm9zdGVyLk1lR2V0UmVxdWVzdBoVLnJvc3Rlci5NZUdldFJlc3BvbnNlEjsKBlVubGluaxIXLnJvc3Rlci5NZVVubGlua1JlcXVlc3QaGC5yb3N0ZXIuTWVVbmxpbmtSZXNwb25zZRJcChFTaWduT3V0RXZlcnl3aGVyZRIiLnJvc3Rlci5NZVNpZ25PdXRFdmVyeXdoZXJlUmVxdWVzdBojLnJvc3Rlci5NZVNpZ25PdXRFdmVyeXdoZXJlUmVzcG9uc2USOAoFTGVhdmUSFi5yb3N0ZXIuTWVMZWF2ZVJlcXVlc3QaFy5yb3N0ZXIuTWVMZWF2ZVJlc3BvbnNlQiZaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHKSAwIIAmIIZWRpdGlvbnNw6Ac", [file_google_protobuf_timestamp]);
+  fileDesc("CgxhcHAvbWUucHJvdG8SBnJvc3RlciIOCgxNZUdldFJlcXVlc3QiHAoaTWVTaWduT3V0RXZlcnl3aGVyZVJlcXVlc3QiUwobTWVTaWduT3V0RXZlcnl3aGVyZVJlc3BvbnNlEjQKEGRhdGVfaW52YWxpZGF0ZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIiEKDk1lTGVhdmVSZXF1ZXN0Eg8KB2NvbmZpcm0YASABKAkidgoPTWVMZWF2ZVJlc3BvbnNlEi8KC2RhdGVfZXJhc2VkGA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIyCg5kYXRlX2ZvcmdvdHRlbhgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAioQMKDU1lR2V0UmVzcG9uc2USCgoCaWQYASABKAwSDgoGdGVuYW50GAIgASgMEg0KBWFsaWFzGAQgASgJEgwKBG5hbWUYBSABKAkSHwoGZW1haWxzGAggAygLMg8ucm9zdGVyLk1lRW1haWwSHQoFdGVhbXMYCSADKAsyDi5yb3N0ZXIuTWVUZWFtEg8KB21ldGhvZHMYCiADKAkSFQoFc2l0ZXMYCyADKAxCBuqCFgIQQBISCgpldmVyeV9zaXRlGAwgASgIEhQKBGFwcHMYEyADKAxCBuqCFgIQQBILCgNvd24YEiADKAkSKgoKaWRlbnRpdGllcxgNIAMoCzIWLnJvc3Rlci5TaWduSW5JZGVudGl0eRItCgtjcmVkZW50aWFscxgOIAMoCzIYLnJvc3Rlci5TaWduSW5DcmVkZW50aWFsEh8KBGtleXMYDyADKAsyES5yb3N0ZXIuU2lnbkluS2V5EhsKE3Byb3Zpc2lvbmVkX3Rocm91Z2gYECABKAkSHwoGZ3JvdXBzGBEgAygLMg8ucm9zdGVyLk1lR3JvdXAixwEKCVNpZ25JbktleRIKCgJpZBgBIAEoDBINCgVhbGlhcxgEIAEoCRIPCgdtZXRob2RzGAggAygJEjAKDGRhdGVfZXhwaXJlZBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLQoJZGF0ZV91c2VkGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBILCgNhcHAYECABKAwSEQoJYXBwX2FsaWFzGBEgASgJEg0KBXNjb3BlGBIgASgJInEKDlNpZ25JbklkZW50aXR5EgoKAmlkGAEgASgMEhAKCHByb3ZpZGVyGAggASgJEg8KB3N1YmplY3QYCSABKAkSMAoMZGF0ZV9jcmVhdGVkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKTAQoQU2lnbkluQ3JlZGVudGlhbBIMCgRraW5kGAggASgJEgwKBG5hbWUYBSABKAkSMAoMZGF0ZV9yb3RhdGVkGAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIxCg1kYXRlX3VubG9ja2VkGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJNCgdNZUVtYWlsEg8KB2FkZHJlc3MYCCABKAkSMQoNZGF0ZV92ZXJpZmllZBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiUQoHTWVHcm91cBIKCgJpZBgBIAEoDBINCgVhbGlhcxgEIAEoCRIMCgRuYW1lGAUgASgJEg8KB2NsaWVudHMYCCADKAkSDAoEcm9sZRgJIAEoCSJhCgZNZVRlYW0SCgoCaWQYASABKAwSDQoFYWxpYXMYBCABKAkSDAoEbmFtZRgFIAEoCRIMCgRzaXRlGAggASgMEhIKCnNpdGVfYWxpYXMYCSABKAkSDAoEcm9sZRgKIAEoCTLXAQoJTWVTZXJ2aWNlEjIKA0dldBIULnJvc3Rlci5NZUdldFJlcXVlc3QaFS5yb3N0ZXIuTWVHZXRSZXNwb25zZRJcChFTaWduT3V0RXZlcnl3aGVyZRIiLnJvc3Rlci5NZVNpZ25PdXRFdmVyeXdoZXJlUmVxdWVzdBojLnJvc3Rlci5NZVNpZ25PdXRFdmVyeXdoZXJlUmVzcG9uc2USOAoFTGVhdmUSFi5yb3N0ZXIuTWVMZWF2ZVJlcXVlc3QaFy5yb3N0ZXIuTWVMZWF2ZVJlc3BvbnNlQiZaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHKSAwIIAmIIZWRpdGlvbnNw6Ac", [file_google_protobuf_timestamp, file_orm]);
 
 /**
  * @generated from message roster.MeGetRequest
@@ -29,42 +30,6 @@ export const MeGetRequestSchema: GenMessage<MeGetRequest> = /*@__PURE__*/
   messageDesc(file_app_me, 0);
 
 /**
- * @generated from message roster.MeUnlinkRequest
- */
-export type MeUnlinkRequest = Message<"roster.MeUnlinkRequest"> & {
-  /**
-   * Which one, by the identifier `MeGetResponse` answers with.
-   *
-   * A *which* and never a *whose*: one that is not the caller's is `NotFound`,
-   * told apart from nothing, so this cannot be used to ask whether somebody
-   * else's identity exists.
-   *
-   * @generated from field: bytes id = 1;
-   */
-  id: Uint8Array;
-};
-
-/**
- * Describes the message roster.MeUnlinkRequest.
- * Use `create(MeUnlinkRequestSchema)` to create a new message.
- */
-export const MeUnlinkRequestSchema: GenMessage<MeUnlinkRequest> = /*@__PURE__*/
-  messageDesc(file_app_me, 1);
-
-/**
- * @generated from message roster.MeUnlinkResponse
- */
-export type MeUnlinkResponse = Message<"roster.MeUnlinkResponse"> & {
-};
-
-/**
- * Describes the message roster.MeUnlinkResponse.
- * Use `create(MeUnlinkResponseSchema)` to create a new message.
- */
-export const MeUnlinkResponseSchema: GenMessage<MeUnlinkResponse> = /*@__PURE__*/
-  messageDesc(file_app_me, 2);
-
-/**
  * @generated from message roster.MeSignOutEverywhereRequest
  */
 export type MeSignOutEverywhereRequest = Message<"roster.MeSignOutEverywhereRequest"> & {
@@ -75,7 +40,7 @@ export type MeSignOutEverywhereRequest = Message<"roster.MeSignOutEverywhereRequ
  * Use `create(MeSignOutEverywhereRequestSchema)` to create a new message.
  */
 export const MeSignOutEverywhereRequestSchema: GenMessage<MeSignOutEverywhereRequest> = /*@__PURE__*/
-  messageDesc(file_app_me, 3);
+  messageDesc(file_app_me, 1);
 
 /**
  * @generated from message roster.MeSignOutEverywhereResponse
@@ -95,7 +60,7 @@ export type MeSignOutEverywhereResponse = Message<"roster.MeSignOutEverywhereRes
  * Use `create(MeSignOutEverywhereResponseSchema)` to create a new message.
  */
 export const MeSignOutEverywhereResponseSchema: GenMessage<MeSignOutEverywhereResponse> = /*@__PURE__*/
-  messageDesc(file_app_me, 4);
+  messageDesc(file_app_me, 2);
 
 /**
  * @generated from message roster.MeLeaveRequest
@@ -116,7 +81,7 @@ export type MeLeaveRequest = Message<"roster.MeLeaveRequest"> & {
  * Use `create(MeLeaveRequestSchema)` to create a new message.
  */
 export const MeLeaveRequestSchema: GenMessage<MeLeaveRequest> = /*@__PURE__*/
-  messageDesc(file_app_me, 5);
+  messageDesc(file_app_me, 3);
 
 /**
  * @generated from message roster.MeLeaveResponse
@@ -152,7 +117,7 @@ export type MeLeaveResponse = Message<"roster.MeLeaveResponse"> & {
  * Use `create(MeLeaveResponseSchema)` to create a new message.
  */
 export const MeLeaveResponseSchema: GenMessage<MeLeaveResponse> = /*@__PURE__*/
-  messageDesc(file_app_me, 6);
+  messageDesc(file_app_me, 4);
 
 /**
  * @generated from message roster.MeGetResponse
@@ -222,19 +187,33 @@ export type MeGetResponse = Message<"roster.MeGetResponse"> & {
   methods: string[];
 
   /**
-   * The sites they are narrowed to, and empty means every site of their
-   * tenant. It is `frame.Sets` as an answer; see `cmd.Sets`. Each is said
-   * once, in the order of their identifiers, which is the order they were
-   * made in.
+   * The sites what they hold reaches, each said once, in the order of their
+   * identifiers, which is the order they were made in. It is `frame.Sets` as
+   * an answer; see `cmd.Sets`.
    *
    * @generated from field: repeated bytes sites = 11;
    */
   sites: Uint8Array[];
 
   /**
+   * Whether something they hold reaches the whole tenant: a binding with no
+   * site. Empty `sites` is not every site; it is every site only beside this,
+   * and somebody who holds nothing is answered no sites and not this.
+   *
    * @generated from field: bool every_site = 12;
    */
   everySite: boolean;
+
+  /**
+   * The apps a binding of a role of roster's that reaches them is for
+   * (`Binding.app`), as the holders those apps are answered as: what of
+   * `methods` is held for one app is held over that app's rows alone. Each is
+   * said once, in the order of their identifiers, as `sites` is; what
+   * `HolderService.Reaches` answers at roster as `apps`.
+   *
+   * @generated from field: repeated bytes apps = 19;
+   */
+  apps: Uint8Array[];
 
   /**
    * What they may call about **their own account**, and nobody else's: the
@@ -259,10 +238,11 @@ export type MeGetResponse = Message<"roster.MeGetResponse"> & {
    *
    * # Why they are here and not read from their own services
    *
-   * Because neither can be. `IdentityService` narrows by the **tenant**, so a
-   * person asking for their own identities through it is asking for their whole
-   * tenant's and filtering -- which is the leak D17 named and D23 exists to
-   * remove, and it is exactly the shape a self-service screen would reach for.
+   * Because neither can be. `IdentityService` is held to the **tenant**: the
+   * grant that lists a person's own identities lists their whole tenant's,
+   * and `IdentityFilter.holder` narrows what a list answers, not what its
+   * caller may read -- which is the leak D17 named and D23 exists to remove,
+   * and it is exactly the shape a self-service screen would reach for.
    * `CredentialService`'s generated reads are shut a method at a time, because
    * its `Get` answers with the verifier (D13) -- so there is no read there to
    * narrow either.
@@ -290,10 +270,11 @@ export type MeGetResponse = Message<"roster.MeGetResponse"> & {
    * question a person asks about it is *is this still being used* rather than
    * *what is it*.
    *
-   * Here for the same reason as the two above and one more. `ApiKeyService`'s
-   * generated reads are shut a method at a time -- its `Get` answers with the
-   * verifier -- so there is no read to narrow, and the read an operator uses,
-   * `HolderService.SignsIn`, takes a subject and reaches their whole tenant.
+   * `ApiKeyService/List` answers the same rows, behind a role, and they are
+   * here as well for two reasons. `MeService.Get` needs no role, so somebody
+   * whose tenant took `ApiKeyService/List` out of `self-service` still sees
+   * what acts as them; and this answers every key with no cursor, as
+   * `HolderService.SignsIn` answers an administrator about them.
    *
    * The secret is not here and there is nowhere it could come from: what is
    * stored is a hash. A key is readable exactly once, at
@@ -332,16 +313,17 @@ export type MeGetResponse = Message<"roster.MeGetResponse"> & {
  * Use `create(MeGetResponseSchema)` to create a new message.
  */
 export const MeGetResponseSchema: GenMessage<MeGetResponse> = /*@__PURE__*/
-  messageDesc(file_app_me, 7);
+  messageDesc(file_app_me, 5);
 
 /**
  * SignInKey is one API key that acts as somebody.
  *
- * A key is a way in like the other two, and it is the one a screen most needs
- * help to show: `ApiKeyService`'s generated reads are shut a method at a time
- * -- its `Get` answers with the verifier -- so a page listing one person's keys
- * by reading and sifting would be reading every customer's to draw one. The
- * same sentence `HolderService.SignsIn` already carries about identities.
+ * A key is a way in like the other two, and a screen of somebody's ways in
+ * draws it beside them, from one answer. `ApiKeyService/List` answers the row
+ * too, behind a role and a page at a time; this is answered by `MeService.Get`,
+ * which needs no role, so a tenant that takes `ApiKeyService/List` out of
+ * `self-service` still lets its people see what acts as them, and by
+ * `HolderService.SignsIn`, every key with no cursor.
  *
  * What is **not** here is the secret, and there is nowhere it could come from:
  * what is stored is a hash. A key is readable exactly once, at the moment
@@ -376,9 +358,9 @@ export type SignInKey = Message<"roster.SignInKey"> & {
   /**
    * When it stops working, unset for one that does not.
    *
-   * @generated from field: google.protobuf.Timestamp date_expires = 9;
+   * @generated from field: google.protobuf.Timestamp date_expired = 9;
    */
-  dateExpires?: Timestamp | undefined;
+  dateExpired?: Timestamp | undefined;
 
   /**
    * When it was last used, unset for never -- which is the field that answers
@@ -387,6 +369,34 @@ export type SignInKey = Message<"roster.SignInKey"> & {
    * @generated from field: google.protobuf.Timestamp date_used = 10;
    */
   dateUsed?: Timestamp | undefined;
+
+  /**
+   * The app it is spent at, as the holder that app is answered as, and empty
+   * for one of roster's own (`ApiKey.app`): which `methods` are of, and
+   * where the key is a credential at all. Said here because this is every key
+   * somebody has, of every app, in one list.
+   *
+   * @generated from field: bytes app = 16;
+   */
+  app: Uint8Array;
+
+  /**
+   * The app's alias in the tenant, beside `app` as `MeTeam` says `site_alias`
+   * beside `site`: what a screen draws, `@loft`. Empty for a key of roster's.
+   *
+   * @generated from field: string app_alias = 17;
+   */
+  appAlias: string;
+
+  /**
+   * The app's own word about the key, as it was given when the key was
+   * minted, and empty for one that carries none (`ApiKey.scope`). roster does
+   * not read it; it is said here so that whoever lists the key sees what it
+   * was said to be narrowed to at the app.
+   *
+   * @generated from field: string scope = 18;
+   */
+  scope: string;
 };
 
 /**
@@ -394,7 +404,7 @@ export type SignInKey = Message<"roster.SignInKey"> & {
  * Use `create(SignInKeySchema)` to create a new message.
  */
 export const SignInKeySchema: GenMessage<SignInKey> = /*@__PURE__*/
-  messageDesc(file_app_me, 8);
+  messageDesc(file_app_me, 6);
 
 /**
  * SignInIdentity is one way somebody arrives from outside.
@@ -445,7 +455,7 @@ export type SignInIdentity = Message<"roster.SignInIdentity"> & {
  * Use `create(SignInIdentitySchema)` to create a new message.
  */
 export const SignInIdentitySchema: GenMessage<SignInIdentity> = /*@__PURE__*/
-  messageDesc(file_app_me, 9);
+  messageDesc(file_app_me, 7);
 
 /**
  * SignInCredential is one secret roster holds for somebody, and never the secret.
@@ -486,9 +496,9 @@ export type SignInCredential = Message<"roster.SignInCredential"> & {
    * Shown because somebody locked out being told nothing is somebody who tries
    * forever -- the trade `VouchVerifyResponse` already took.
    *
-   * @generated from field: google.protobuf.Timestamp date_locked = 11;
+   * @generated from field: google.protobuf.Timestamp date_unlocked = 11;
    */
-  dateLocked?: Timestamp | undefined;
+  dateUnlocked?: Timestamp | undefined;
 };
 
 /**
@@ -496,7 +506,7 @@ export type SignInCredential = Message<"roster.SignInCredential"> & {
  * Use `create(SignInCredentialSchema)` to create a new message.
  */
 export const SignInCredentialSchema: GenMessage<SignInCredential> = /*@__PURE__*/
-  messageDesc(file_app_me, 10);
+  messageDesc(file_app_me, 8);
 
 /**
  * @generated from message roster.MeEmail
@@ -518,7 +528,7 @@ export type MeEmail = Message<"roster.MeEmail"> & {
  * Use `create(MeEmailSchema)` to create a new message.
  */
 export const MeEmailSchema: GenMessage<MeEmail> = /*@__PURE__*/
-  messageDesc(file_app_me, 11);
+  messageDesc(file_app_me, 9);
 
 /**
  * @generated from message roster.MeGroup
@@ -559,7 +569,7 @@ export type MeGroup = Message<"roster.MeGroup"> & {
  * Use `create(MeGroupSchema)` to create a new message.
  */
 export const MeGroupSchema: GenMessage<MeGroup> = /*@__PURE__*/
-  messageDesc(file_app_me, 12);
+  messageDesc(file_app_me, 10);
 
 /**
  * @generated from message roster.MeTeam
@@ -603,7 +613,7 @@ export type MeTeam = Message<"roster.MeTeam"> & {
  * Use `create(MeTeamSchema)` to create a new message.
  */
 export const MeTeamSchema: GenMessage<MeTeam> = /*@__PURE__*/
-  messageDesc(file_app_me, 13);
+  messageDesc(file_app_me, 11);
 
 /**
  * MeService answers what a caller is, in one round trip.
@@ -630,19 +640,20 @@ export const MeTeamSchema: GenMessage<MeTeam> = /*@__PURE__*/
  *
  * # Only what no role can be asked for
  *
- * Four methods, and each is one somebody **must** be able to do with no role
- * at all: read their own record, take back a way in, sign out of every session
- * they no longer trust, and -- where their tenant offers it -- leave. `cmd.Policy` waives a binding for exactly these, and a
- * method can be waived only if it takes no subject -- `cmd/asself_test.go`
- * refuses one that carries a field that could name somebody -- so these are
- * subject-less by necessity, not by preference.
+ * Three methods, and each is one somebody **must** be able to do with no role
+ * at all: read their own record, sign out of every session they no longer
+ * trust, and -- where their tenant offers it -- leave. `cmd.Policy` waives a
+ * binding for exactly these, and a method can be waived only if it takes no
+ * subject -- `cmd/asself_test.go` refuses one that carries a field that could
+ * name somebody -- so these are subject-less by necessity, not by preference.
  *
  * Everything else a person does to their own account is the entity's own verb
- * with their own reference: `Identity.Add` to attach a provider account,
- * `ApiKey.Issue` to mint a key that acts as them, `ApiKey.Erase` to end
- * one, `Credential.Set`/`Enrol` for a password and a factor. Those were once
- * `Link`, `IssueKey` and `RevokeKey` here -- a self-only twin of each verb, for
- * the grant it let a role name -- and were folded back by the rule in CLAUDE.md,
+ * with their own reference: `Identity.Add` to attach a provider account and
+ * `Identity.Erase` to take one away, `ApiKey.Issue` to mint a key that acts as
+ * them, `ApiKey.Erase` to end one, `Credential.Set`/`Enrol` for a password and
+ * a factor. Those were once `Link`, `IssueKey` and `RevokeKey` here -- a
+ * self-only twin of each verb, for the grant it let a role name -- and were
+ * folded back by the rule in CLAUDE.md,
  * *no self-only twin of a verb*: RBAC grants the method, *whose row* is the
  * layer's (`mayReach`), and the app that serves a person is what passes only
  * their reference.
@@ -662,34 +673,6 @@ export const MeService: GenService<{
     methodKind: "unary";
     input: typeof MeGetRequestSchema;
     output: typeof MeGetResponseSchema;
-  },
-  /**
-   * Unlink removes one of the caller's own ways in.
-   *
-   * # Why it is here and not on IdentityService
-   *
-   * The same reason `MeGetResponse` carries identities at all: `Identity` is
-   * narrowed by the **tenant**, so a person removing their own through that
-   * service would be doing it with a permission that reaches everybody else's
-   * -- which is the leak D17 named and D23 exists to remove, arriving on the
-   * one screen it is most tempting on.
-   *
-   * This takes an identifier and refuses one that is not the caller's, so the
-   * argument is a *which*, never a *whose*. That is what keeps it in the same
-   * category as `Get`: it cannot be pointed at anybody else.
-   *
-   * # What it does not let go of
-   *
-   * The last one. `server/core` refuses the removal of somebody's only way in,
-   * and this goes through it -- so a person cannot lock themselves out with a
-   * button, which is a rule no deployment would want configured differently.
-   *
-   * @generated from rpc roster.MeService.Unlink
-   */
-  unlink: {
-    methodKind: "unary";
-    input: typeof MeUnlinkRequestSchema;
-    output: typeof MeUnlinkResponseSchema;
   },
   /**
    * SignOutEverywhere voids everything issued to the caller before now.

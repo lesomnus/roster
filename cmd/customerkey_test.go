@@ -68,6 +68,7 @@ func TestTheCliMintsACustomersKey(t *testing.T) {
 
 	out, err := initRun(t, c)
 	x.NoError(err, "init: %s", out)
+	c.Client.As = "admin" // who `init` made, named at the box (#284)
 
 	s, err := cmd.Build(ctx, c)
 	x.NoError(err)
@@ -163,6 +164,7 @@ func TestNamingACustomersPersonDoesNotCreateThem(t *testing.T) {
 
 	out, err := initRun(t, c)
 	x.NoError(err, "init: %s", out)
+	c.Client.As = "admin" // who `init` made, named at the box (#284)
 
 	s, err := cmd.Build(ctx, c)
 	x.NoError(err)
@@ -345,7 +347,7 @@ func TestRevokingReachesTheKeyItNames(t *testing.T) {
 	x.True(oursWorks())
 	x.NoError(s2.Close())
 
-	x.NoError(cli.NewCmdKey(&c).Run(ctx, []string{"revoke", "--id", id("@newco/alice")}))
+	x.NoError(cli.NewCmdKey(&c).Run(ctx, []string{"revoke", id("@newco/alice")}))
 
 	s3, err := cmd.Build(ctx, c)
 	x.NoError(err)
@@ -366,7 +368,7 @@ func TestRevokingReachesTheKeyItNames(t *testing.T) {
 	t.Run("and a key on neither plane is a refusal", func(t *testing.T) {
 		x := require.New(t)
 
-		err := cli.NewCmdKey(&c).Run(ctx, []string{"revoke", "--id", id("@newco/alice")})
+		err := cli.NewCmdKey(&c).Run(ctx, []string{"revoke", id("@newco/alice")})
 		x.Error(err, "revoking a key that is not there reported success")
 		x.ErrorContains(err, "either plane")
 	})
@@ -412,6 +414,7 @@ func TestAllowIsAListHoweverItIsWritten(t *testing.T) {
 
 			out, err := initRun(t, c)
 			x.NoError(err, "init: %s", out)
+			c.Client.As = "admin" // who `init` made, named at the box (#284)
 
 			args := append(append([]string{"key", "add"}, tc.args...), "loft")
 			x.NotEmpty(stdoutOf(t, cli.NewCmdControl(&c), args...))
@@ -434,6 +437,7 @@ func TestAllowIsAListHoweverItIsWritten(t *testing.T) {
 
 		out, err := initRun(t, c)
 		x.NoError(err, "init: %s", out)
+		c.Client.As = "admin" // who `init` made, named at the box (#284)
 
 		err = cli.NewCmdControl(&c).Run(t.Context(), []string{"key", "add", "loft"})
 		x.Error(err, "a key that allows nothing is not a key")

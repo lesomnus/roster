@@ -60,7 +60,7 @@ organisation's list of people unreadable by what they write about themselves.
 | a `name`, of anything -- a person, a team, a site, a group, a role, a tenant | 256 | characters |
 | a `desc`, of anything | 1,024 | characters |
 | `labels` | 32 on one row; a key 128, a value 256 | bytes |
-| a profile's `display_name` and `department` | 256 each | characters |
+| a profile's `display_name`, `department` and `title` | 256 each | characters |
 | a profile's `employee_no` | 64 | characters |
 | a profile's `locale` | 35 | characters |
 | a profile's `picture` | 2,048 | bytes; an `https` address |
@@ -102,7 +102,7 @@ One write, and then a way in:
 
 ```sh
 roster --as admin tenant add @newco '{"name":"Newco Ltd"}'
-roster vouch reset @newco/admin          # a password, printed once
+roster --as admin vouch reset @newco/admin          # a password, printed once
 ```
 
 The first command writes five rows: the tenant, `admin` in it, a role called
@@ -146,7 +146,7 @@ extra there: its one tenant is the deployment itself, and its first holder is
 same act.
 
 A roster operator with no shell does the same from the admin console's customers
-screen, over `admin.addr`, as a session and through every rule. Nothing is only
+screen, over `admin.http`, as a session and through every rule. Nothing is only
 in one path: [operating.md](../operating.md) § "The admin console" is why that
 works, and what it costs.
 
@@ -198,7 +198,7 @@ roster --as admin mail-domain add '{"tenant":{"alias":"newco"},"name":"newco.com
 
 ```sh
 roster --as admin holder erase @newco/alice  # unreachable, and destroys nothing
-roster restore @newco/alice          # while the grace lasts
+roster --as admin restore @newco/alice          # while the grace lasts
 roster forget @newco/alice           # destroys, including the trail's copy
 ```
 
@@ -207,7 +207,10 @@ identities and the whole trail still there. `forget` is *destroy what you hold
 about them*, which is a different request with a legal clock on it, and
 `holder.forget_after` is the window between them. `restore` gives back the
 account and not how they were signed in: everything issued to them before it is
-void, and they sign in again. Their keys are the exception, and their alias may
+void, and they sign in again. Nor the roles, the groups, the bindings and the
+keys that were of them as an app (`Role.app`, `Group.app`, `Binding.app`,
+`ApiKey.app` -- a key for them, whoever's it is): those are erased with the
+holder, and stay erased. Their own keys are the exception, and their alias may
 have been taken meanwhile; [operating.md](../operating.md) § "Destroying
 somebody, which an erase does not" says what to do about each.
 
@@ -261,7 +264,7 @@ The same three steps one level up, and a fourth for the name:
 
 ```sh
 roster --as admin tenant close @newco  # nobody of it gets in, and nothing is destroyed
-roster restore @newco           # while tenant.restore_within lasts
+roster --as admin restore @newco   # while tenant.restore_within lasts
 roster forget @newco            # every person forgotten, every other row of it gone
 ```
 

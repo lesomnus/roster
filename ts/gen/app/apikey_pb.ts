@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/apikey.proto.
  */
 export const file_app_apikey: GenFile = /*@__PURE__*/
-  fileDesc("ChBhcHAvYXBpa2V5LnByb3RvEgZyb3N0ZXIisgUKBkFwaUtleRIXCgJpZBgBIAEoDEIL6oIWBxBAKAGCAQASJgoGaG9sZGVyGAIgASgLMg4ucm9zdGVyLkhvbGRlckIG8oIWAkABEhUKBWFsaWFzGAQgASgJQgaqwRYCGAESFAoEZGVzYxgGIAEoCUIGqsEWAhgBEhcKB21ldGhvZHMYCCADKAlCBqrBFgIYABIcCgZzZWNyZXQYCSABKAxCDOqCFgIwAarBFgIIARI1CglkYXRlX3VzZWQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgbqghYCOAESOAoMZGF0ZV9leHBpcmVzGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEkYKEmRhdGVfYXV0aGVudGljYXRlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCDuqCFgQ4AUABqsEWAhABEjkKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOKAQASOAoLZGF0ZV9lcmFzZWQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDkgEAEjsKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCCeqCFgVAAYIBADqXAcr8FUcSAhABGiASBHBhZ2UaEAoMZGF0ZV9jcmVhdGVkEA8aBgoCaWQQARofEgRzbHVnGgkKBWFsaWFzEAQaCgoGaG9sZGVyEAIwAYq7FkgIDjIzChIKEAoMZGF0ZV9jcmVhdGVkEA8KCAoGCgJpZBABGgUKA3JlZhoICgZob2xkZXIgFChkIg8KDWhvbGRlci50ZW5hbnRCJlofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cpIDAggCYghlZGl0aW9uc3DoBw", [file_roster_payday_holder, file_google_protobuf_timestamp, file_orm, file_payday]);
+  fileDesc("ChBhcHAvYXBpa2V5LnByb3RvEgZyb3N0ZXIinwYKBkFwaUtleRIXCgJpZBgBIAEoDEIL6oIWBxBAKAGCAQASJgoGaG9sZGVyGAIgASgLMg4ucm9zdGVyLkhvbGRlckIG8oIWAkABEhUKBWFsaWFzGAQgASgJQgaqwRYCGAESFAoEZGVzYxgGIAEoCUIGqsEWAhgBEhcKB21ldGhvZHMYCCADKAlCBqrBFgIYABIcCgZzZWNyZXQYCSABKAxCDOqCFgIwAarBFgIIARI1CglkYXRlX3VzZWQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgbqghYCOAESOAoMZGF0ZV9leHBpcmVkGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEkYKEmRhdGVfYXV0aGVudGljYXRlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCDuqCFgQ4AUABqsEWAhABEicKA2FwcBgQIAEoCzIOLnJvc3Rlci5Ib2xkZXJCCvKCFgY4AUABSAESHgoFc2NvcGUYESABKAlCD+qCFgVAAYIBAKrBFgIYABI5CgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDigEAEjgKC2RhdGVfZXJhc2VkGA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA5IBABI7CgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgnqghYFQAGCAQA6uwHK/BVkEgyCAQCKAQCSAQCaAQAaIBIEcGFnZRoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABGh8SBHNsdWcaCQoFYWxpYXMQBBoKCgZob2xkZXIQAjABGhESBmJ5X2FwcBoHCgNhcHAQEIq7Fk8IDjI6ChIKEAoMZGF0ZV9jcmVhdGVkEA8KCAoGCgJpZBABGgUKA3JlZhoICgZob2xkZXIaBQoDYXBwIBQoZCIPCg1ob2xkZXIudGVuYW50QipaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHKSAwIIAsrHFgBiCGVkaXRpb25zcOgH", [file_roster_payday_holder, file_google_protobuf_timestamp, file_orm, file_payday]);
 
 /**
  * ApiKey is what one service may call this deployment for.
@@ -116,8 +116,9 @@ export type ApiKey = Message<"roster.ApiKey"> & {
 
   /**
    * The verifier, never the key: a hash of it, and the key itself is shown once
-   * when it is made and never again. The same rule `Credential` states, and the
-   * reason this service's generated reads are shut a method at a time.
+   * when it is made and never again. The same rule `Credential` states.
+   * Declared `secret`, so it is in no answer, which is what lets this
+   * service's reads be served.
    *
    * # Why it is unsalted, and indexed
    *
@@ -157,9 +158,9 @@ export type ApiKey = Message<"roster.ApiKey"> & {
    * service running unattended needs and what makes rotation somebody's job
    * rather than an outage.
    *
-   * @generated from field: google.protobuf.Timestamp date_expires = 11;
+   * @generated from field: google.protobuf.Timestamp date_expired = 11;
    */
-  dateExpires?: Timestamp | undefined;
+  dateExpired?: Timestamp | undefined;
 
   /**
    * When the person it acts as proved who they are, for a key they issued
@@ -176,6 +177,69 @@ export type ApiKey = Message<"roster.ApiKey"> & {
    * @generated from field: google.protobuf.Timestamp date_authenticated = 12;
    */
   dateAuthenticated?: Timestamp | undefined;
+
+  /**
+   * The app this key is spent at, as the holder that app is answered as in
+   * the tenant of the key's holder; empty is roster's own: a key presented to
+   * roster itself.
+   *
+   * # A key is for one app
+   *
+   * A key's `methods` were a list of names, read by whoever the key was
+   * presented to: a key minted for one app was the same key at every app that
+   * read the same names, and at roster. Said here, a key's methods are that
+   * app's, held to what its minter holds **at that app**
+   * (`server/core/escalate.go`). And it is no credential at roster: presented
+   * to roster, in `authorization` or beside `roster-as`, it is refused as a
+   * key roster does not have is (`server/keys`), whatever its methods are
+   * called -- a name it shares with one of roster's opens nothing here.
+   *
+   * `TokenService.Introspect` answers a key for an app to that app alone,
+   * and a key of roster's to no app: it is spent by presenting it to roster.
+   * And a key for an app is that app's row: whoever holds roster's verbs for
+   * it (`Binding.app`) -- the app itself, and its administrators -- lists the
+   * keys that are for it and ends one, whoever's it is. Minting one is still
+   * the person's.
+   *
+   * One of the key's holder's tenant and not erased, and nothing more is
+   * asked of it. Set when the key is minted and never after. A key of the
+   * control plane's (`rk_`) is the deployment's own and is for no app.
+   *
+   * The holder's row is not deleted while a key names it here: the store
+   * refuses it, since a key that named no app would be one of roster's.
+   *
+   * @generated from field: roster.Holder app = 16;
+   */
+  app?: Holder | undefined;
+
+  /**
+   * The app's own word about this key, given when it is minted and answered
+   * to the app by `TokenService.Introspect` as it was given
+   * (`payday.TokenIntrospectResponse.scope`): an identifier of a row of the
+   * app's that lists what the key reaches there -- a collection of assets, a
+   * list of cameras. Empty is a key that carries none, which every key minted
+   * before there was such a thing is.
+   *
+   * # roster keeps it and does not read it
+   *
+   * No rule here compares it and nothing narrows by it: what a key may call
+   * at roster and at the app is its `methods`, held to what its minter holds
+   * at the app, as it was. The app narrows by it, in its own scope or handler,
+   * or nobody does: an app that does not has a key as wide as its methods.
+   *
+   * So it is only on a key for an app, and a key of roster's own that says one
+   * is refused: nobody would read it, and a narrowing nobody applies is one
+   * its holder would believe in. At most 256 bytes. Set when the key is
+   * minted and never after: a key's reach is what it was minted with, as its
+   * app is.
+   *
+   * Not personal, as `methods` is not: it says what the key is narrowed to,
+   * and an app puts an identifier here rather than a description of
+   * somebody (docs/apps.md).
+   *
+   * @generated from field: string scope = 17;
+   */
+  scope: string;
 
   /**
    * @generated from field: google.protobuf.Timestamp date_updated = 13;

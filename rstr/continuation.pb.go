@@ -77,9 +77,9 @@ type Continuation struct {
 	xxx_hidden_Holder      *Holder                `protobuf:"bytes,2,opt,name=holder"`
 	xxx_hidden_Satisfied   []string               `protobuf:"bytes,8,rep,name=satisfied"`
 	xxx_hidden_Secret      []byte                 `protobuf:"bytes,9,opt,name=secret"`
-	xxx_hidden_Issuer      []byte                 `protobuf:"bytes,10,opt,name=issuer"`
+	xxx_hidden_IssuedTo    []byte                 `protobuf:"bytes,10,opt,name=issued_to,json=issuedTo"`
 	xxx_hidden_MeteredBy   []byte                 `protobuf:"bytes,12,opt,name=metered_by,json=meteredBy"`
-	xxx_hidden_DateExpires *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_DateExpired *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expired,json=dateExpired"`
 	xxx_hidden_DateUpdated *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=date_updated,json=dateUpdated"`
 	xxx_hidden_DateErased  *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=date_erased,json=dateErased"`
 	xxx_hidden_DateCreated *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
@@ -140,9 +140,9 @@ func (x *Continuation) GetSecret() []byte {
 	return nil
 }
 
-func (x *Continuation) GetIssuer() []byte {
+func (x *Continuation) GetIssuedTo() []byte {
 	if x != nil {
-		return x.xxx_hidden_Issuer
+		return x.xxx_hidden_IssuedTo
 	}
 	return nil
 }
@@ -154,9 +154,9 @@ func (x *Continuation) GetMeteredBy() []byte {
 	return nil
 }
 
-func (x *Continuation) GetDateExpires() *timestamppb.Timestamp {
+func (x *Continuation) GetDateExpired() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return nil
 }
@@ -204,11 +204,11 @@ func (x *Continuation) SetSecret(v []byte) {
 	x.xxx_hidden_Secret = v
 }
 
-func (x *Continuation) SetIssuer(v []byte) {
+func (x *Continuation) SetIssuedTo(v []byte) {
 	if v == nil {
 		v = []byte{}
 	}
-	x.xxx_hidden_Issuer = v
+	x.xxx_hidden_IssuedTo = v
 }
 
 func (x *Continuation) SetMeteredBy(v []byte) {
@@ -218,8 +218,8 @@ func (x *Continuation) SetMeteredBy(v []byte) {
 	x.xxx_hidden_MeteredBy = v
 }
 
-func (x *Continuation) SetDateExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateExpires = v
+func (x *Continuation) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
 }
 
 func (x *Continuation) SetDateUpdated(v *timestamppb.Timestamp) {
@@ -241,11 +241,11 @@ func (x *Continuation) HasHolder() bool {
 	return x.xxx_hidden_Holder != nil
 }
 
-func (x *Continuation) HasDateExpires() bool {
+func (x *Continuation) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateExpires != nil
+	return x.xxx_hidden_DateExpired != nil
 }
 
 func (x *Continuation) HasDateUpdated() bool {
@@ -273,8 +273,8 @@ func (x *Continuation) ClearHolder() {
 	x.xxx_hidden_Holder = nil
 }
 
-func (x *Continuation) ClearDateExpires() {
-	x.xxx_hidden_DateExpires = nil
+func (x *Continuation) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
 }
 
 func (x *Continuation) ClearDateUpdated() {
@@ -316,7 +316,7 @@ type Continuation_builder struct {
 	// Opaque bytes, and never an edge -- see `delegation.proto`.
 	//
 	// Not personal: a key's identifier, as bytes.
-	Issuer []byte
+	IssuedTo []byte
 	// Which credential row the attempt is **metered on**.
 	//
 	// D21's fourth condition is *one count across `Begin` and `Continue`, or the
@@ -341,7 +341,7 @@ type Continuation_builder struct {
 	// Nullable because the generator has no way to say required -- D6, and F3 is
 	// open -- so an absent one is refused on read rather than read as forever.
 	// Nobody may name it: see the note above about whose lifetime this is.
-	DateExpires *timestamppb.Timestamp
+	DateExpired *timestamppb.Timestamp
 	DateUpdated *timestamppb.Timestamp
 	DateErased  *timestamppb.Timestamp
 	// When the attempt was begun, which is what its holder's epoch is read
@@ -365,9 +365,9 @@ func (b0 Continuation_builder) Build() *Continuation {
 	x.xxx_hidden_Holder = b.Holder
 	x.xxx_hidden_Satisfied = b.Satisfied
 	x.xxx_hidden_Secret = b.Secret
-	x.xxx_hidden_Issuer = b.Issuer
+	x.xxx_hidden_IssuedTo = b.IssuedTo
 	x.xxx_hidden_MeteredBy = b.MeteredBy
-	x.xxx_hidden_DateExpires = b.DateExpires
+	x.xxx_hidden_DateExpired = b.DateExpired
 	x.xxx_hidden_DateUpdated = b.DateUpdated
 	x.xxx_hidden_DateErased = b.DateErased
 	x.xxx_hidden_DateCreated = b.DateCreated
@@ -378,22 +378,22 @@ var File_app_continuation_proto protoreflect.FileDescriptor
 
 const file_app_continuation_proto_rawDesc = "" +
 	"\n" +
-	"\x16app/continuation.proto\x12\x06roster\x1a\x1aroster/payday/holder.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\"\x8b\x05\n" +
+	"\x16app/continuation.proto\x12\x06roster\x1a\x1aroster/payday/holder.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\"\x97\x05\n" +
 	"\fContinuation\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\fB\v\xea\x82\x16\a\x10@(\x01\x82\x01\x00R\x02id\x12.\n" +
 	"\x06holder\x18\x02 \x01(\v2\x0e.roster.HolderB\x06\xf2\x82\x16\x02@\x01R\x06holder\x12*\n" +
 	"\tsatisfied\x18\b \x03(\tB\f\xea\x82\x16\x02@\x01\xaa\xc1\x16\x02\x18\x00R\tsatisfied\x12&\n" +
-	"\x06secret\x18\t \x01(\fB\x0e\xea\x82\x16\x040\x01@\x01\xaa\xc1\x16\x02\b\x01R\x06secret\x12$\n" +
-	"\x06issuer\x18\n" +
-	" \x01(\fB\f\xea\x82\x16\x02@\x01\xaa\xc1\x16\x02\x18\x00R\x06issuer\x12)\n" +
+	"\x06secret\x18\t \x01(\fB\x0e\xea\x82\x16\x040\x01@\x01\xaa\xc1\x16\x02\b\x01R\x06secret\x12)\n" +
+	"\tissued_to\x18\n" +
+	" \x01(\fB\f\xea\x82\x16\x02@\x01\xaa\xc1\x16\x02\x18\x00R\bissuedTo\x12)\n" +
 	"\n" +
 	"metered_by\x18\f \x01(\fB\n" +
 	"\xea\x82\x16\x06\x10@8\x01@\x01R\tmeteredBy\x12G\n" +
-	"\fdate_expires\x18\v \x01(\v2\x1a.google.protobuf.TimestampB\b\xea\x82\x16\x048\x01@\x01R\vdateExpires\x12F\n" +
+	"\fdate_expired\x18\v \x01(\v2\x1a.google.protobuf.TimestampB\b\xea\x82\x16\x048\x01@\x01R\vdateExpired\x12F\n" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x8a\x01\x00R\vdateUpdated\x12D\n" +
 	"\vdate_erased\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x92\x01\x00R\n" +
 	"dateErased\x12H\n" +
-	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated:h\xca\xfc\x15&\x12\x02\x10\x01\x1a \x12\x04page\x1a\x10\n" +
+	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated:o\xca\xfc\x15-\x12\t\x82\x01\x00\x8a\x01\x00\x9a\x01\x00\x1a \x12\x04page\x1a\x10\n" +
 	"\fdate_created\x10\x0f\x1a\x06\n" +
 	"\x02id\x10\x01\x8a\xbb\x16:\b\x162%\n" +
 	"\x10\n" +
@@ -413,7 +413,7 @@ var file_app_continuation_proto_goTypes = []any{
 }
 var file_app_continuation_proto_depIdxs = []int32{
 	1, // 0: roster.Continuation.holder:type_name -> roster.Holder
-	2, // 1: roster.Continuation.date_expires:type_name -> google.protobuf.Timestamp
+	2, // 1: roster.Continuation.date_expired:type_name -> google.protobuf.Timestamp
 	2, // 2: roster.Continuation.date_updated:type_name -> google.protobuf.Timestamp
 	2, // 3: roster.Continuation.date_erased:type_name -> google.protobuf.Timestamp
 	2, // 4: roster.Continuation.date_created:type_name -> google.protobuf.Timestamp

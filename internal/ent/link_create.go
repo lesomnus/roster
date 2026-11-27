@@ -51,22 +51,22 @@ func (_c *LinkCreate) SetSecret(v []byte) *LinkCreate {
 	return _c
 }
 
-// SetIssuer sets the "issuer" field.
-func (_c *LinkCreate) SetIssuer(v []byte) *LinkCreate {
-	_c.mutation.SetIssuer(v)
+// SetIssuedTo sets the "issued_to" field.
+func (_c *LinkCreate) SetIssuedTo(v []byte) *LinkCreate {
+	_c.mutation.SetIssuedTo(v)
 	return _c
 }
 
-// SetDateExpires sets the "date_expires" field.
-func (_c *LinkCreate) SetDateExpires(v time.Time) *LinkCreate {
-	_c.mutation.SetDateExpires(v)
+// SetDateExpired sets the "date_expired" field.
+func (_c *LinkCreate) SetDateExpired(v time.Time) *LinkCreate {
+	_c.mutation.SetDateExpired(v)
 	return _c
 }
 
-// SetNillableDateExpires sets the "date_expires" field if the given value is not nil.
-func (_c *LinkCreate) SetNillableDateExpires(v *time.Time) *LinkCreate {
+// SetNillableDateExpired sets the "date_expired" field if the given value is not nil.
+func (_c *LinkCreate) SetNillableDateExpired(v *time.Time) *LinkCreate {
 	if v != nil {
-		_c.SetDateExpires(*v)
+		_c.SetDateExpired(*v)
 	}
 	return _c
 }
@@ -193,8 +193,8 @@ func (_c *LinkCreate) check() error {
 	if _, ok := _c.mutation.Secret(); !ok {
 		return &ValidationError{Name: "secret", err: errors.New(`ent: missing required field "Link.secret"`)}
 	}
-	if _, ok := _c.mutation.Issuer(); !ok {
-		return &ValidationError{Name: "issuer", err: errors.New(`ent: missing required field "Link.issuer"`)}
+	if _, ok := _c.mutation.IssuedTo(); !ok {
+		return &ValidationError{Name: "issued_to", err: errors.New(`ent: missing required field "Link.issued_to"`)}
 	}
 	if _, ok := _c.mutation.DateUpdated(); !ok {
 		return &ValidationError{Name: "date_updated", err: errors.New(`ent: missing required field "Link.date_updated"`)}
@@ -268,13 +268,13 @@ func (_c *LinkCreate) createSpec() (*Link, *sqlgraph.CreateSpec) {
 		_spec.SetField(link.FieldSecret, field.TypeBytes, value)
 		_node.Secret = value
 	}
-	if value, ok := _c.mutation.Issuer(); ok {
-		_spec.SetField(link.FieldIssuer, field.TypeBytes, value)
-		_node.Issuer = value
+	if value, ok := _c.mutation.IssuedTo(); ok {
+		_spec.SetField(link.FieldIssuedTo, field.TypeBytes, value)
+		_node.IssuedTo = value
 	}
-	if value, ok := _c.mutation.DateExpires(); ok {
-		_spec.SetField(link.FieldDateExpires, field.TypeTime, value)
-		_node.DateExpires = &value
+	if value, ok := _c.mutation.DateExpired(); ok {
+		_spec.SetField(link.FieldDateExpired, field.TypeTime, value)
+		_node.DateExpired = &value
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
 		_spec.SetField(link.FieldDateUpdated, field.TypeTime, value)

@@ -8,8 +8,7 @@ import type { ApiKey, ApiKeySchema } from "./apikey_pb.js";
 import { file_app_apikey } from "./apikey_pb.js";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import type { Patch } from "../patch/patch_pb.js";
-import { file_patch_patch } from "../patch/patch_pb.js";
+import { file_orm } from "../orm_pb.js";
 import type { HolderRef, HolderSelect } from "../roster/payday/holder_svc_pb.js";
 import { file_roster_payday_holder_svc_g } from "../roster/payday/holder_svc_pb.js";
 import type { Message } from "@bufbuild/protobuf";
@@ -18,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/apikey_svc.g.proto.
  */
 export const file_app_apikey_svc_g: GenFile = /*@__PURE__*/
-  fileDesc("ChZhcHAvYXBpa2V5X3N2Yy5nLnByb3RvEgZyb3N0ZXIi3wIKEEFwaUtleUFkZFJlcXVlc3QSCgoCaWQYASABKAwSIQoGaG9sZGVyGAIgASgLMhEucm9zdGVyLkhvbGRlclJlZhIUCgVhbGlhcxgEIAEoCUIFqgECCAISEwoEZGVzYxgGIAEoCUIFqgECCAISDwoHbWV0aG9kcxgIIAMoCRIVCgZzZWNyZXQYCSABKAxCBaoBAggCEi0KCWRhdGVfdXNlZBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMZGF0ZV9leHBpcmVzGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI2ChJkYXRlX2F1dGhlbnRpY2F0ZWQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiWAoQQXBpS2V5R2V0UmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuQXBpS2V5UmVmEiQKBnNlbGVjdBgCIAEoCzIULnJvc3Rlci5BcGlLZXlTZWxlY3QiWwoJQXBpS2V5UmVmEgwKAmlkGAEgASgMSAASJwoEc2x1ZxgEIAEoCzIXLnJvc3Rlci5BcGlLZXlSZWZCeVNsdWdIABIQCgZzZWNyZXQYCSABKAxIAEIFCgNrZXkiQwoPQXBpS2V5UmVmQnlTbHVnEg0KBWFsaWFzGAQgASgJEiEKBmhvbGRlchgCIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYihQIKDEFwaUtleVNlbGVjdBILCgNhbGwYASABKAgSJAoGaG9sZGVyGAIgASgLMhQucm9zdGVyLkhvbGRlclNlbGVjdBINCgVhbGlhcxgEIAEoCBIMCgRkZXNjGAYgASgIEg8KB21ldGhvZHMYCCABKAgSDgoGc2VjcmV0GAkgASgIEhEKCWRhdGVfdXNlZBgKIAEoCBIUCgxkYXRlX2V4cGlyZXMYCyABKAgSGgoSZGF0ZV9hdXRoZW50aWNhdGVkGAwgASgIEhQKDGRhdGVfdXBkYXRlZBgNIAEoCBITCgtkYXRlX2VyYXNlZBgOIAEoCBIUCgxkYXRlX2NyZWF0ZWQYDyABKAgi1AIKEkFwaUtleVBhdGNoUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuQXBpS2V5UmVmEg0KBWFsaWFzGAggASgJEgwKBGRlc2MYDCABKAkSDwoHbWV0aG9kcxgQIAMoCRIOCgZzZWNyZXQYEiABKAwSLQoJZGF0ZV91c2VkGBQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5kYXRlX3VzZWRfbnVsbBgVIAEoCBIwCgxkYXRlX2V4cGlyZXMYFiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhkKEWRhdGVfZXhwaXJlc19udWxsGBcgASgIEjAKDGRhdGVfdXBkYXRlZBgaIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZGF0ZV91cGRhdGVkX2ZvcmNlGBsgASgIIlEKEkFwaUtleUFwcGx5UmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuQXBpS2V5UmVmEhsKBXBhdGNoGAIgASgLMgwucGF0Y2guUGF0Y2giJQoTQXBpS2V5RXJhc2VSZXNwb25zZRIOCgZlcmFzZWQYASABKAgifQoRQXBpS2V5TGlzdFJlcXVlc3QSJQoHZmlsdGVycxgBIAMoCzIULnJvc3Rlci5BcGlLZXlGaWx0ZXISEwoEc2l6ZRgCIAEoBUIFqgECCAISFAoFYWZ0ZXIYAyABKAlCBaoBAggCEhYKB3JldmVyc2UYBCABKAhCBaoBAggCIkgKEkFwaUtleUxpc3RSZXNwb25zZRIdCgVpdGVtcxgBIAMoCzIOLnJvc3Rlci5BcGlLZXkSEwoEbmV4dBgCIAEoCUIFqgECCAIiUQoMQXBpS2V5RmlsdGVyEh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5BcGlLZXlSZWYSIQoGaG9sZGVyGAIgASgLMhEucm9zdGVyLkhvbGRlclJlZiKtAQoSQXBpS2V5SXNzdWVSZXF1ZXN0EhsKDGhvbGRlcl9hbGlhcxgBIAEoCUIFqgECCAISFAoFYWxpYXMYAiABKAlCBaoBAggCEg8KB21ldGhvZHMYAyADKAkSMAoMZGF0ZV9leHBpcmVzGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIhCgZob2xkZXIYBSABKAsyES5yb3N0ZXIuSG9sZGVyUmVmIkgKE0FwaUtleUlzc3VlUmVzcG9uc2USFAoFdG9rZW4YASABKAlCBaoBAggCEhsKA2tleRgCIAEoCzIOLnJvc3Rlci5BcGlLZXkylQMKDUFwaUtleVNlcnZpY2USLwoDQWRkEhgucm9zdGVyLkFwaUtleUFkZFJlcXVlc3QaDi5yb3N0ZXIuQXBpS2V5Ei8KA0dldBIYLnJvc3Rlci5BcGlLZXlHZXRSZXF1ZXN0Gg4ucm9zdGVyLkFwaUtleRIzCgVQYXRjaBIaLnJvc3Rlci5BcGlLZXlQYXRjaFJlcXVlc3QaDi5yb3N0ZXIuQXBpS2V5EjMKBUFwcGx5Ehoucm9zdGVyLkFwaUtleUFwcGx5UmVxdWVzdBoOLnJvc3Rlci5BcGlLZXkSNwoFRXJhc2USES5yb3N0ZXIuQXBpS2V5UmVmGhsucm9zdGVyLkFwaUtleUVyYXNlUmVzcG9uc2USPQoETGlzdBIZLnJvc3Rlci5BcGlLZXlMaXN0UmVxdWVzdBoaLnJvc3Rlci5BcGlLZXlMaXN0UmVzcG9uc2USQAoFSXNzdWUSGi5yb3N0ZXIuQXBpS2V5SXNzdWVSZXF1ZXN0Ghsucm9zdGVyLkFwaUtleUlzc3VlUmVzcG9uc2VCIVofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cmIIZWRpdGlvbnNw6Ac", [file_app_apikey, file_google_protobuf_timestamp, file_patch_patch, file_roster_payday_holder_svc_g]);
+  fileDesc("ChZhcHAvYXBpa2V5X3N2Yy5nLnByb3RvEgZyb3N0ZXIilgMKEEFwaUtleUFkZFJlcXVlc3QSEgoCaWQYASABKAxCBuqCFgIQQBIhCgZob2xkZXIYAiABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEhQKBWFsaWFzGAQgASgJQgWqAQIIAhITCgRkZXNjGAYgASgJQgWqAQIIAhIPCgdtZXRob2RzGAggAygJEhUKBnNlY3JldBgJIAEoDEIFqgECCAISLQoJZGF0ZV91c2VkGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxkYXRlX2V4cGlyZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjYKEmRhdGVfYXV0aGVudGljYXRlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASHgoDYXBwGBAgASgLMhEucm9zdGVyLkhvbGRlclJlZhINCgVzY29wZRgRIAEoCRIwCgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIlgKEEFwaUtleUdldFJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkFwaUtleVJlZhIkCgZzZWxlY3QYAiABKAsyFC5yb3N0ZXIuQXBpS2V5U2VsZWN0ImMKCUFwaUtleVJlZhIUCgJpZBgBIAEoDEIG6oIWAhBASAASJwoEc2x1ZxgEIAEoCzIXLnJvc3Rlci5BcGlLZXlSZWZCeVNsdWdIABIQCgZzZWNyZXQYCSABKAxIAEIFCgNrZXkiQwoPQXBpS2V5UmVmQnlTbHVnEg0KBWFsaWFzGAQgASgJEiEKBmhvbGRlchgCIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYitwIKDEFwaUtleVNlbGVjdBILCgNhbGwYASABKAgSJAoGaG9sZGVyGAIgASgLMhQucm9zdGVyLkhvbGRlclNlbGVjdBINCgVhbGlhcxgEIAEoCBIMCgRkZXNjGAYgASgIEg8KB21ldGhvZHMYCCABKAgSDgoGc2VjcmV0GAkgASgIEhEKCWRhdGVfdXNlZBgKIAEoCBIUCgxkYXRlX2V4cGlyZWQYCyABKAgSGgoSZGF0ZV9hdXRoZW50aWNhdGVkGAwgASgIEiEKA2FwcBgQIAEoCzIULnJvc3Rlci5Ib2xkZXJTZWxlY3QSDQoFc2NvcGUYESABKAgSFAoMZGF0ZV91cGRhdGVkGA0gASgIEhMKC2RhdGVfZXJhc2VkGA4gASgIEhQKDGRhdGVfY3JlYXRlZBgPIAEoCCLUAgoSQXBpS2V5UGF0Y2hSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5BcGlLZXlSZWYSDQoFYWxpYXMYCCABKAkSDAoEZGVzYxgMIAEoCRIPCgdtZXRob2RzGBAgAygJEg4KBnNlY3JldBgSIAEoDBItCglkYXRlX3VzZWQYFCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDmRhdGVfdXNlZF9udWxsGBUgASgIEjAKDGRhdGVfZXhwaXJlZBgWIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGQoRZGF0ZV9leHBpcmVkX251bGwYFyABKAgSMAoMZGF0ZV91cGRhdGVkGBogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIaChJkYXRlX3VwZGF0ZWRfZm9yY2UYGyABKAgiJQoTQXBpS2V5RXJhc2VSZXNwb25zZRIOCgZlcmFzZWQYASABKAgiowEKEUFwaUtleUxpc3RSZXF1ZXN0EiUKB2ZpbHRlcnMYASADKAsyFC5yb3N0ZXIuQXBpS2V5RmlsdGVyEhMKBHNpemUYAiABKAVCBaoBAggCEhQKBWFmdGVyGAMgASgJQgWqAQIIAhIWCgdyZXZlcnNlGAQgASgIQgWqAQIIAhIkCgZzZWxlY3QYBiABKAsyFC5yb3N0ZXIuQXBpS2V5U2VsZWN0IkgKEkFwaUtleUxpc3RSZXNwb25zZRIdCgVpdGVtcxgBIAMoCzIOLnJvc3Rlci5BcGlLZXkSEwoEbmV4dBgCIAEoCUIFqgECCAIicQoMQXBpS2V5RmlsdGVyEh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5BcGlLZXlSZWYSIQoGaG9sZGVyGAIgASgLMhEucm9zdGVyLkhvbGRlclJlZhIeCgNhcHAYAyABKAsyES5yb3N0ZXIuSG9sZGVyUmVmIukBChJBcGlLZXlJc3N1ZVJlcXVlc3QSFgoMaG9sZGVyX2FsaWFzGAEgASgJSAASIwoGaG9sZGVyGAUgASgLMhEucm9zdGVyLkhvbGRlclJlZkgAEhQKBWFsaWFzGAIgASgJQgWqAQIIAhIPCgdtZXRob2RzGAMgAygJEjAKDGRhdGVfZXhwaXJlZBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASHgoDYXBwGAYgASgLMhEucm9zdGVyLkhvbGRlclJlZhIUCgVzY29wZRgHIAEoCUIFqgECCAJCBwoFd2hvc2UiSAoTQXBpS2V5SXNzdWVSZXNwb25zZRIUCgV0b2tlbhgBIAEoCUIFqgECCAISGwoDa2V5GAIgASgLMg4ucm9zdGVyLkFwaUtleTLgAgoNQXBpS2V5U2VydmljZRIvCgNBZGQSGC5yb3N0ZXIuQXBpS2V5QWRkUmVxdWVzdBoOLnJvc3Rlci5BcGlLZXkSLwoDR2V0Ehgucm9zdGVyLkFwaUtleUdldFJlcXVlc3QaDi5yb3N0ZXIuQXBpS2V5EjMKBVBhdGNoEhoucm9zdGVyLkFwaUtleVBhdGNoUmVxdWVzdBoOLnJvc3Rlci5BcGlLZXkSNwoFRXJhc2USES5yb3N0ZXIuQXBpS2V5UmVmGhsucm9zdGVyLkFwaUtleUVyYXNlUmVzcG9uc2USPQoETGlzdBIZLnJvc3Rlci5BcGlLZXlMaXN0UmVxdWVzdBoaLnJvc3Rlci5BcGlLZXlMaXN0UmVzcG9uc2USQAoFSXNzdWUSGi5yb3N0ZXIuQXBpS2V5SXNzdWVSZXF1ZXN0Ghsucm9zdGVyLkFwaUtleUlzc3VlUmVzcG9uc2VCIVofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cmIIZWRpdGlvbnNw6Ac", [file_app_apikey, file_google_protobuf_timestamp, file_orm, file_roster_payday_holder_svc_g]);
 
 /**
  * @generated from message roster.ApiKeyAddRequest
@@ -60,14 +59,24 @@ export type ApiKeyAddRequest = Message<"roster.ApiKeyAddRequest"> & {
   dateUsed?: Timestamp | undefined;
 
   /**
-   * @generated from field: google.protobuf.Timestamp date_expires = 11;
+   * @generated from field: google.protobuf.Timestamp date_expired = 11;
    */
-  dateExpires?: Timestamp | undefined;
+  dateExpired?: Timestamp | undefined;
 
   /**
    * @generated from field: google.protobuf.Timestamp date_authenticated = 12;
    */
   dateAuthenticated?: Timestamp | undefined;
+
+  /**
+   * @generated from field: roster.HolderRef app = 16;
+   */
+  app?: HolderRef | undefined;
+
+  /**
+   * @generated from field: string scope = 17;
+   */
+  scope: string;
 
   /**
    * @generated from field: google.protobuf.Timestamp date_created = 15;
@@ -201,14 +210,24 @@ export type ApiKeySelect = Message<"roster.ApiKeySelect"> & {
   dateUsed: boolean;
 
   /**
-   * @generated from field: bool date_expires = 11;
+   * @generated from field: bool date_expired = 11;
    */
-  dateExpires: boolean;
+  dateExpired: boolean;
 
   /**
    * @generated from field: bool date_authenticated = 12;
    */
   dateAuthenticated: boolean;
+
+  /**
+   * @generated from field: roster.HolderSelect app = 16;
+   */
+  app?: HolderSelect | undefined;
+
+  /**
+   * @generated from field: bool scope = 17;
+   */
+  scope: boolean;
 
   /**
    * @generated from field: bool date_updated = 13;
@@ -278,19 +297,19 @@ export type ApiKeyPatchRequest = Message<"roster.ApiKeyPatchRequest"> & {
   dateUsedNull: boolean;
 
   /**
-   * @generated from field: google.protobuf.Timestamp date_expires = 22;
+   * @generated from field: google.protobuf.Timestamp date_expired = 22;
    */
-  dateExpires?: Timestamp | undefined;
+  dateExpired?: Timestamp | undefined;
 
   /**
-   * Clear date_expires instead of writing it.
+   * Clear date_expired instead of writing it.
    * It takes a field of its own because an unset value already means
    * "leave it alone", so no value could have meant NULL. It wins
-   * outright: setting both this and date_expires clears.
+   * outright: setting both this and date_expired clears.
    *
-   * @generated from field: bool date_expires_null = 23;
+   * @generated from field: bool date_expired_null = 23;
    */
-  dateExpiresNull: boolean;
+  dateExpiredNull: boolean;
 
   /**
    * The version this update requires the stored date_updated to be.
@@ -325,28 +344,6 @@ export const ApiKeyPatchRequestSchema: GenMessage<ApiKeyPatchRequest> = /*@__PUR
   messageDesc(file_app_apikey_svc_g, 5);
 
 /**
- * @generated from message roster.ApiKeyApplyRequest
- */
-export type ApiKeyApplyRequest = Message<"roster.ApiKeyApplyRequest"> & {
-  /**
-   * @generated from field: roster.ApiKeyRef ref = 1;
-   */
-  ref?: ApiKeyRef | undefined;
-
-  /**
-   * @generated from field: patch.Patch patch = 2;
-   */
-  patch?: Patch | undefined;
-};
-
-/**
- * Describes the message roster.ApiKeyApplyRequest.
- * Use `create(ApiKeyApplyRequestSchema)` to create a new message.
- */
-export const ApiKeyApplyRequestSchema: GenMessage<ApiKeyApplyRequest> = /*@__PURE__*/
-  messageDesc(file_app_apikey_svc_g, 6);
-
-/**
  * @generated from message roster.ApiKeyEraseResponse
  */
 export type ApiKeyEraseResponse = Message<"roster.ApiKeyEraseResponse"> & {
@@ -367,7 +364,7 @@ export type ApiKeyEraseResponse = Message<"roster.ApiKeyEraseResponse"> & {
  * Use `create(ApiKeyEraseResponseSchema)` to create a new message.
  */
 export const ApiKeyEraseResponseSchema: GenMessage<ApiKeyEraseResponse> = /*@__PURE__*/
-  messageDesc(file_app_apikey_svc_g, 7);
+  messageDesc(file_app_apikey_svc_g, 6);
 
 /**
  * @generated from message roster.ApiKeyListRequest
@@ -409,6 +406,20 @@ export type ApiKeyListRequest = Message<"roster.ApiKeyListRequest"> & {
    * @generated from field: bool reverse = 4 [features.field_presence = IMPLICIT];
    */
   reverse: boolean;
+
+  /**
+   * Which fields of each row to answer with, and which edges filled and how
+   * deep, as a Get's select says it. Unset is what a list answers without
+   * one. Each row is read as a Get of it with this select would read it, each
+   * edge through what the caller may see of its entity; a list costs one
+   * read for the rows and one for each edge selected, at any depth, however
+   * many rows the page holds.
+   *
+   * Field 6 in every entity: 5 is the order's, declared or not.
+   *
+   * @generated from field: roster.ApiKeySelect select = 6;
+   */
+  select?: ApiKeySelect | undefined;
 };
 
 /**
@@ -416,7 +427,7 @@ export type ApiKeyListRequest = Message<"roster.ApiKeyListRequest"> & {
  * Use `create(ApiKeyListRequestSchema)` to create a new message.
  */
 export const ApiKeyListRequestSchema: GenMessage<ApiKeyListRequest> = /*@__PURE__*/
-  messageDesc(file_app_apikey_svc_g, 8);
+  messageDesc(file_app_apikey_svc_g, 7);
 
 /**
  * @generated from message roster.ApiKeyListResponse
@@ -446,7 +457,7 @@ export type ApiKeyListResponse = Message<"roster.ApiKeyListResponse"> & {
  * Use `create(ApiKeyListResponseSchema)` to create a new message.
  */
 export const ApiKeyListResponseSchema: GenMessage<ApiKeyListResponse> = /*@__PURE__*/
-  messageDesc(file_app_apikey_svc_g, 9);
+  messageDesc(file_app_apikey_svc_g, 8);
 
 /**
  * @generated from message roster.ApiKeyFilter
@@ -461,6 +472,11 @@ export type ApiKeyFilter = Message<"roster.ApiKeyFilter"> & {
    * @generated from field: roster.HolderRef holder = 2;
    */
   holder?: HolderRef | undefined;
+
+  /**
+   * @generated from field: roster.HolderRef app = 3;
+   */
+  app?: HolderRef | undefined;
 };
 
 /**
@@ -468,20 +484,38 @@ export type ApiKeyFilter = Message<"roster.ApiKeyFilter"> & {
  * Use `create(ApiKeyFilterSchema)` to create a new message.
  */
 export const ApiKeyFilterSchema: GenMessage<ApiKeyFilter> = /*@__PURE__*/
-  messageDesc(file_app_apikey_svc_g, 10);
+  messageDesc(file_app_apikey_svc_g, 9);
 
 /**
  * @generated from message roster.ApiKeyIssueRequest
  */
 export type ApiKeyIssueRequest = Message<"roster.ApiKeyIssueRequest"> & {
   /**
-   * The holder it is for, by alias within this plane's one tenant, created if
-   * it is not there. **Control plane only.** Giving both this and `holder` is
-   * refused.
+   * Whose it is, one of two ways; see the method. None is refused.
    *
-   * @generated from field: string holder_alias = 1 [features.field_presence = IMPLICIT];
+   * @generated from oneof roster.ApiKeyIssueRequest.whose
    */
-  holderAlias: string;
+  whose: {
+    /**
+     * The holder it is for, by alias within this plane's one tenant, created
+     * if it is not there. **Control plane only.**
+     *
+     * @generated from field: string holder_alias = 1;
+     */
+    value: string;
+    case: "holderAlias";
+  } | {
+    /**
+     * Whose it is, in full. **Data plane only**, and a reference rather than
+     * an alias because the wall has many tenants and a name alone is a
+     * question with more than one answer. Naming one that is not there is a
+     * refusal, not a creation: a customer's people are the customer's.
+     *
+     * @generated from field: roster.HolderRef holder = 5;
+     */
+    value: HolderRef;
+    case: "holder";
+  } | { case: undefined; value?: undefined };
 
   /**
    * What somebody calls this key when deciding whether to revoke it.
@@ -495,6 +529,9 @@ export type ApiKeyIssueRequest = Message<"roster.ApiKeyIssueRequest"> & {
    * everything hands out more than was asked for, and nothing mints a key that
    * silently does not work.
    *
+   * They are the methods of `app`, and roster's where it is unset: each is
+   * held to what the caller holds at that app (`ApiKey.app`).
+   *
    * @generated from field: repeated string methods = 3;
    */
   methods: string[];
@@ -502,19 +539,30 @@ export type ApiKeyIssueRequest = Message<"roster.ApiKeyIssueRequest"> & {
   /**
    * When it stops working, unset for one that does not.
    *
-   * @generated from field: google.protobuf.Timestamp date_expires = 4;
+   * @generated from field: google.protobuf.Timestamp date_expired = 4;
    */
-  dateExpires?: Timestamp | undefined;
+  dateExpired?: Timestamp | undefined;
 
   /**
-   * Whose it is, in full. **Data plane only**, and a reference rather than an
-   * alias because the wall has many tenants and a name alone is a question with
-   * more than one answer. Naming one that is not there is a refusal, not a
-   * creation: a customer's people are the customer's.
+   * The app the key is for, as the holder that app is answered as in the
+   * tenant of whose key it is; unset is roster's own, a key presented to
+   * roster. **Data plane only**: a key of the control plane's is the
+   * deployment's, and is for no app. See `ApiKey.app`.
    *
-   * @generated from field: roster.HolderRef holder = 5;
+   * @generated from field: roster.HolderRef app = 6;
    */
-  holder?: HolderRef | undefined;
+  app?: HolderRef | undefined;
+
+  /**
+   * The app's own word about the key: an identifier of a row of the app's
+   * that lists what the key reaches there, answered to the app by
+   * `Introspect` as it is given here. roster keeps it and does not narrow by
+   * it; an app that does not narrow by it has a key as wide as its methods.
+   * Only with `app`, at most 256 bytes, and never changed. See `ApiKey.scope`.
+   *
+   * @generated from field: string scope = 7 [features.field_presence = IMPLICIT];
+   */
+  scope: string;
 };
 
 /**
@@ -522,7 +570,7 @@ export type ApiKeyIssueRequest = Message<"roster.ApiKeyIssueRequest"> & {
  * Use `create(ApiKeyIssueRequestSchema)` to create a new message.
  */
 export const ApiKeyIssueRequestSchema: GenMessage<ApiKeyIssueRequest> = /*@__PURE__*/
-  messageDesc(file_app_apikey_svc_g, 11);
+  messageDesc(file_app_apikey_svc_g, 10);
 
 /**
  * @generated from message roster.ApiKeyIssueResponse
@@ -549,7 +597,7 @@ export type ApiKeyIssueResponse = Message<"roster.ApiKeyIssueResponse"> & {
  * Use `create(ApiKeyIssueResponseSchema)` to create a new message.
  */
 export const ApiKeyIssueResponseSchema: GenMessage<ApiKeyIssueResponse> = /*@__PURE__*/
-  messageDesc(file_app_apikey_svc_g, 12);
+  messageDesc(file_app_apikey_svc_g, 11);
 
 /**
  * @generated from service roster.ApiKeyService
@@ -586,16 +634,6 @@ export const ApiKeyService: GenService<{
     output: typeof ApiKeySchema;
   },
   /**
-   * Apply applies a patch document to an existing ApiKey
-   *
-   * @generated from rpc roster.ApiKeyService.Apply
-   */
-  apply: {
-    methodKind: "unary";
-    input: typeof ApiKeyApplyRequestSchema;
-    output: typeof ApiKeySchema;
-  },
-  /**
    * Erase deletes a ApiKey
    *
    * @generated from rpc roster.ApiKeyService.Erase
@@ -623,7 +661,8 @@ export const ApiKeyService: GenService<{
    * to more than one row and the wall narrows a reference to the ones this
    * caller sees; or a `holder_alias` on the control plane's one tenant, which
    * is created if it is not there, because a caller of this deployment's own is
-   * not a row set up on purpose before it is needed. Giving both is refused.
+   * not a row set up on purpose before it is needed. The two are a `oneof`, so
+   * a request carries one or neither, and neither is refused.
    *
    * @generated from rpc roster.ApiKeyService.Issue
    */

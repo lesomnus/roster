@@ -38,6 +38,9 @@ func (Group) Fields() []ent.Field {
 		field.Uuid("site_id").
 			Optional().
 			Immutable(),
+		field.Uuid("app_id").
+			Optional().
+			Immutable(),
 	}
 }
 
@@ -52,6 +55,11 @@ func (Group) Edges() []ent.Edge {
 			Unique().
 			Field("site_id").
 			Immutable(),
+		edge.To("app", Holder.Type).
+			Unique().
+			Field("app_id").
+			Immutable().
+			Annotations(entsql.OnDelete(entsql.Restrict)),
 	}
 }
 
@@ -63,6 +71,8 @@ func (Group) Indexes() []ent.Index {
 			StorageKey("group_slug").
 			Unique().
 			Annotations(entsql.IndexWhere("date_erased IS NULL")),
+		index.Fields("app_id").
+			StorageKey("group_by_app"),
 	}
 }
 

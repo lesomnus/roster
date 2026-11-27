@@ -18,6 +18,7 @@ import (
 	"github.com/lesomnus/roster/server/front"
 	"github.com/lesomnus/roster/server/keys"
 	"github.com/lesomnus/roster/server/portrait"
+	"github.com/lesomnus/roster/server/quote"
 )
 
 // What is written of a row has a length.
@@ -59,9 +60,9 @@ import (
 // every one of them is compared and none is read.
 const (
 	// MaxName is the most characters a `name` has, of anything -- a person, a
-	// team, a tenant -- and the most a profile's display name or department
-	// has. What a directory lets a display name be (Entra's is 256), and what
-	// `Fill` has always written at most.
+	// team, a tenant -- and the most a profile's display name, department or
+	// title has. What a directory lets a display name be (Entra's is 256), and
+	// what `Fill` has always written at most.
 	MaxName = 256
 
 	// MaxDesc is the most characters a `desc` has: a note of a paragraph.
@@ -105,6 +106,12 @@ const (
 
 	// MaxScopes is how many scopes a connection asks its provider for.
 	MaxScopes = 32
+
+	// MaxKeyScope is the most bytes a key's scope is (`ApiKey.scope`): an
+	// app's identifier of a row of its own, compared by the app and never
+	// read here. payday holds nothing of it and so bounds nothing; the store
+	// that keeps it does.
+	MaxKeyScope = 256
 )
 
 // form is the last thing in front of the store: what a write says of a row is
@@ -219,7 +226,7 @@ func spelled(field, v string) error {
 		return pderr.At(field, err)
 	}
 	if w != v {
-		return pderr.Invalidf(field, "written as it is read, so %q rather than %s", w, quoted(v))
+		return pderr.Invalidf(field, "written as it is read, so %s rather than %s", quote.Sent(w), quote.Sent(v))
 	}
 
 	return nil
@@ -256,10 +263,10 @@ func labelled(labels map[string]string) error {
 	}
 	for k, v := range labels {
 		if len(k) > MaxLabelKey {
-			return pderr.Invalidf("labels", "a key is at most %d bytes, and %s is %d", MaxLabelKey, quoted(k), len(k))
+			return pderr.Invalidf("labels", "a key is at most %d bytes, and %s is %d", MaxLabelKey, quote.Sent(k), len(k))
 		}
 		if len(v) > MaxLabelValue {
-			return pderr.Invalidf("labels", "a value is at most %d bytes, and that of %s is %d", MaxLabelValue, quoted(k), len(v))
+			return pderr.Invalidf("labels", "a value is at most %d bytes, and that of %s is %d", MaxLabelValue, quote.Sent(k), len(v))
 		}
 	}
 
@@ -281,6 +288,7 @@ func personal(p *app.Profile, data *anypb.Any) error {
 		}{
 			{"display_name", p.GetDisplayName(), MaxName},
 			{"department", p.GetDepartment(), MaxName},
+			{"title", p.GetTitle(), MaxName},
 			{"employee_no", p.GetEmployeeNo(), MaxEmployeeNo},
 			{"locale", p.GetLocale(), MaxLocale},
 		} {
@@ -294,6 +302,16 @@ func personal(p *app.Profile, data *anypb.Any) error {
 	}
 	if n := len(data.GetTypeUrl()) + len(data.GetValue()); n > MaxData {
 		return pderr.Invalidf("data", "at most %d bytes, its type and its value together, and this is %d", MaxData, n)
+	}
+	if data.GetTypeUrl() != "" || len(data.GetValue()) > 0 {
+		// Read as the store will write it, which is as a message of a type
+		// this server knows. Not asked, `Add` handed it to the store, whose
+		// encoder failed in words of its own that read as `Unknown`, where
+		// `Update` refused the same as the caller's mistake. One that says
+		// nothing at all is stored as nothing, as it was.
+		if _, err := data.UnmarshalNew(); err != nil {
+			return pderr.Invalidf("data", "roster cannot read a message of type %s from it", quote.Sent(data.GetTypeUrl()))
+		}
 	}
 
 	return nil
@@ -337,14 +355,34 @@ func connected(issuer, client, secret string, scopes []string) error {
 	)
 }
 
-// held is a write made once what it says has passed [written].
+// keyScoped refuses a key's scope (`ApiKey.scope`) past [MaxKeyScope], and
+// any on a key that is for no app.
+//
+// The second is not about the value. A scope is the word of the app a key is
+// for, and that app is the only thing that reads it: roster narrows nothing
+// by it. On a key of roster's own nobody would, and a key that says it is
+// narrowed where nothing narrows it is one its holder believes in. So it is
+// refused here, whichever verb wrote it, rather than kept and ignored.
+func keyScoped(scope string, forApp bool) error {
+	if scope != "" && !forApp {
+		return pderr.Invalidf("scope",
+			"this key is roster's own and for no app, so no app is there to read a scope; a scope is the word of the app a key is for, and nothing here reads it")
+	}
+
+	return sized("scope", scope, MaxKeyScope)
+}
+
+// held is a write made once what it says has passed [written], and not made
+// in a dry run ([Dry]), which it answers [ErrDry].
 func held[Q interface {
 	ProtoReflect() protoreflect.Message
 }, R any](ctx context.Context, req Q, write func(context.Context, Q) (R, error)) (R, error) {
+	var none R
 	if err := written(req); err != nil {
-		var none R
-
 		return none, err
+	}
+	if dry(ctx) {
+		return none, ErrDry
 	}
 
 	return write(ctx, req)
@@ -491,6 +529,9 @@ func (s form) Tenant() app.TenantServiceServer         { return formTenant{s.Nex
 
 func (s formApiKey) Add(ctx context.Context, req *app.ApiKeyAddRequest) (*app.ApiKey, error) {
 	if err := keys.Listed("methods", req.GetMethods()); err != nil {
+		return nil, err
+	}
+	if err := keyScoped(req.GetScope(), req.GetApp() != nil); err != nil {
 		return nil, err
 	}
 

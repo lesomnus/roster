@@ -14,6 +14,7 @@ import (
 	"github.com/lesomnus/roster/internal/ent/continuation"
 	"github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/lesomnus/roster/internal/ent/link"
+	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/expire"
 )
 
@@ -39,7 +40,8 @@ const Swept = 10 * time.Minute
 // spent row is out of reach immediately and takes up space until its own clock
 // runs out -- one pass rather than two is worth more than the space.
 //
-// Each one collected is on the trail as [Expired], for `expire.Rows`' reason.
+// Each one collected is on the trail as [ContinuationExpired] or [LinkExpired],
+// by which row it was, for `expire.Rows`' reason.
 func Sweep(db *ent.Client, cs audit.Contents, every time.Duration) spin.Func {
 	if every <= 0 {
 		every = Swept
@@ -66,15 +68,20 @@ func Sweep(db *ent.Client, cs audit.Contents, every time.Duration) spin.Func {
 // exists for minutes between two requests -- and two loops on two clocks would
 // be two things to notice had stopped.
 func Collect(ctx context.Context, db *ent.Client, cs audit.Contents) (int, error) {
+	// What has expired, collected by the deployment through ent: its own
+	// write, which no hook is asked about and payday's guard is told so
+	// (`cmd/hook.go`).
+	ctx = bare.TrustAdmission(ctx)
+
 	now := time.Now()
 
 	// Which are due, and whose each is while it can still be asked: the line
 	// that says it went is filed under the tenant of whoever it was for
 	// (`expire.Rows`).
-	n, err := expire.Rows(ctx, db, cs, Expired,
+	n, err := expire.Rows(ctx, db, cs, ContinuationExpired,
 		func(ctx context.Context, db *ent.Client) ([]expire.Row, error) {
 			vs, err := db.Continuation.Query().
-				Where(continuation.DateExpiresLT(now)).
+				Where(continuation.DateExpiredLT(now)).
 				WithHolder(func(q *ent.HolderQuery) { q.Select(holder.FieldTenantId) }).
 				Limit(audit.RowsPage).
 				All(ctx)
@@ -100,10 +107,10 @@ func Collect(ctx context.Context, db *ent.Client, cs audit.Contents) (int, error
 		return n, err
 	}
 
-	m, err := expire.Rows(ctx, db, cs, Expired,
+	m, err := expire.Rows(ctx, db, cs, LinkExpired,
 		func(ctx context.Context, db *ent.Client) ([]expire.Row, error) {
 			vs, err := db.Link.Query().
-				Where(link.DateExpiresLT(now)).
+				Where(link.DateExpiredLT(now)).
 				WithHolder(func(q *ent.HolderQuery) { q.Select(holder.FieldTenantId) }).
 				Limit(audit.RowsPage).
 				All(ctx)
@@ -129,6 +136,10 @@ func Collect(ctx context.Context, db *ent.Client, cs audit.Contents) (int, error
 	return n + m, err
 }
 
-// Expired is the act an attempt or a link the sweep collected is on the trail
-// as.
-const Expired = "roster.vouch.expire"
+// ContinuationExpired and LinkExpired are the acts an attempt and a link the
+// sweep collected are on the trail as: each named for its row, as a line of
+// the trail is.
+const (
+	ContinuationExpired = "roster.continuation.expire"
+	LinkExpired         = "roster.link.expire"
+)

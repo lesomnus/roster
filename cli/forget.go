@@ -131,7 +131,7 @@ func NewCmdForget(c *cmd.Config) *xli.Command {
 				return forgotten(ctx, s, who, p, cs)
 			}
 			if reuse {
-				return errors.New("--reuse frees one tenant's alias, so name the tenant")
+				return invocation(errors.New("--reuse frees one tenant's alias, so name the tenant"))
 			}
 
 			// Nobody named, so everything a clock is done waiting for. Which is
@@ -277,7 +277,7 @@ func due(ctx context.Context, s *cmd.Server, c *cmd.Config, p trail.Policy, dry 
 
 			continue
 		}
-		if err := forget.FreeAlias(grpcx.AsMethod(ctx, aliasFreed), s.Ungated, t); err != nil {
+		if err := forget.FreeAlias(ctx, s.Ungated, t); err != nil {
 			fail(fmt.Sprintf("%s: its alias was not freed", t), err)
 
 			continue
@@ -354,7 +354,7 @@ func destroyed(ctx context.Context, s *cmd.Server, t pdid.Id, p trail.Policy, cs
 	}
 
 	if reuse {
-		if err := forget.FreeAlias(grpcx.AsMethod(ctx, aliasFreed), s.Ungated, t); err != nil {
+		if err := forget.FreeAlias(ctx, s.Ungated, t); err != nil {
 			return fmt.Errorf("%s: %w", t, err)
 		}
 		fmt.Fprintf(os.Stderr, "%s: its alias is free now, ahead of its hold, and the trail says so\n", t)
@@ -362,12 +362,6 @@ func destroyed(ctx context.Context, s *cmd.Server, t pdid.Id, p trail.Policy, cs
 
 	return nil
 }
-
-// aliasFreed is what a tenant's alias freed is called on the trail. It is a
-// patch of the tenant, and was filed under the generated method that wrote
-// it, `/roster.TenantService/Patch`, as any change of a tenant is (#284). It
-// has no RPC, so it is named as `roster.tenant.destroy` beside it is.
-const aliasFreed = "roster.alias.free"
 
 // tenantOrHolder is what a REF names where it may be either: a tenant, by
 // `@alias`, `@alias#tenant` or its identifier, or a person, by
@@ -473,7 +467,14 @@ func NewCmdRestore(c *cmd.Config) *xli.Command {
 		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
 			ref, ok := arg.Get[pdcmd.Ref](cl, "REF")
 			if !ok {
-				return errors.New("REF: who to bring back")
+				return invocation(errors.New("REF: who to bring back"))
+			}
+			// Somebody's way in, given back: named, as `key add` is (#284).
+			// Asked of a tenant too, before anything is opened, so that one
+			// command has one rule and nothing is read on the way to
+			// deciding whether a name was needed.
+			if err := saidWho(c); err != nil {
+				return err
 			}
 
 			s, err := built(ctx, *c)
@@ -613,7 +614,7 @@ func whoIs(ctx context.Context, db *ent.Client, ref pdcmd.Ref) (pdid.Id, error) 
 		return ref.Id, nil
 	}
 	if ref.Alias == "" {
-		return pdid.Nil, errors.New("REF: an alias or an identifier")
+		return pdid.Nil, invocation(errors.New("REF: an alias or an identifier"))
 	}
 
 	q := db.Holder.Query().Where(entholder.AliasEQ(ref.Alias))

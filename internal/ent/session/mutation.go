@@ -15,20 +15,21 @@ import (
 
 // Mutation represents an operation that mutates the Session nodes in the graph.
 type Mutation struct {
-	op            ent.Op
-	typ           string
-	grant         *[]byte
-	secret        *[]byte
-	date_expires  *time.Time
-	date_idle     *time.Time
-	date_updated  *time.Time
-	date_erased   *time.Time
-	date_created  *time.Time
-	clearedFields map[string]struct{}
-	exprs         map[string]sql.Querier
-	holder        *uuid.UUID
-	clearedholder bool
-	predicates    []predicate.Session
+	op                 ent.Op
+	typ                string
+	grant              *[]byte
+	secret             *[]byte
+	date_authenticated *time.Time
+	date_expired       *time.Time
+	date_idle          *time.Time
+	date_updated       *time.Time
+	date_erased        *time.Time
+	date_created       *time.Time
+	clearedFields      map[string]struct{}
+	exprs              map[string]sql.Querier
+	holder             *uuid.UUID
+	clearedholder      bool
+	predicates         []predicate.Session
 }
 
 // NewMutation creates a new Mutation for the Session entity.
@@ -83,37 +84,70 @@ func (m *Mutation) ResetSecret() {
 	m.secret = nil
 }
 
-// SetDateExpires sets the "date_expires" field.
-func (m *Mutation) SetDateExpires(t time.Time) {
-	m.date_expires = &t
-	delete(m.clearedFields, FieldDateExpires)
+// SetDateAuthenticated sets the "date_authenticated" field.
+func (m *Mutation) SetDateAuthenticated(t time.Time) {
+	m.date_authenticated = &t
+	delete(m.clearedFields, FieldDateAuthenticated)
 }
 
-// DateExpires returns the value of the "date_expires" field in the mutation.
-func (m *Mutation) DateExpires() (r time.Time, exists bool) {
-	v := m.date_expires
+// DateAuthenticated returns the value of the "date_authenticated" field in the mutation.
+func (m *Mutation) DateAuthenticated() (r time.Time, exists bool) {
+	v := m.date_authenticated
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// ClearDateExpires clears the value of the "date_expires" field.
-func (m *Mutation) ClearDateExpires() {
-	m.date_expires = nil
-	m.clearedFields[FieldDateExpires] = struct{}{}
+// ClearDateAuthenticated clears the value of the "date_authenticated" field.
+func (m *Mutation) ClearDateAuthenticated() {
+	m.date_authenticated = nil
+	m.clearedFields[FieldDateAuthenticated] = struct{}{}
 }
 
-// DateExpiresCleared returns if the "date_expires" field was cleared in this mutation.
-func (m *Mutation) DateExpiresCleared() bool {
-	_, ok := m.clearedFields[FieldDateExpires]
+// DateAuthenticatedCleared returns if the "date_authenticated" field was cleared in this mutation.
+func (m *Mutation) DateAuthenticatedCleared() bool {
+	_, ok := m.clearedFields[FieldDateAuthenticated]
 	return ok
 }
 
-// ResetDateExpires resets all changes to the "date_expires" field.
-func (m *Mutation) ResetDateExpires() {
-	m.date_expires = nil
-	delete(m.clearedFields, FieldDateExpires)
+// ResetDateAuthenticated resets all changes to the "date_authenticated" field.
+func (m *Mutation) ResetDateAuthenticated() {
+	m.date_authenticated = nil
+	delete(m.clearedFields, FieldDateAuthenticated)
+}
+
+// SetDateExpired sets the "date_expired" field.
+func (m *Mutation) SetDateExpired(t time.Time) {
+	m.date_expired = &t
+	delete(m.clearedFields, FieldDateExpired)
+}
+
+// DateExpired returns the value of the "date_expired" field in the mutation.
+func (m *Mutation) DateExpired() (r time.Time, exists bool) {
+	v := m.date_expired
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearDateExpired clears the value of the "date_expired" field.
+func (m *Mutation) ClearDateExpired() {
+	m.date_expired = nil
+	m.clearedFields[FieldDateExpired] = struct{}{}
+}
+
+// DateExpiredCleared returns if the "date_expired" field was cleared in this mutation.
+func (m *Mutation) DateExpiredCleared() bool {
+	_, ok := m.clearedFields[FieldDateExpired]
+	return ok
+}
+
+// ResetDateExpired resets all changes to the "date_expired" field.
+func (m *Mutation) ResetDateExpired() {
+	m.date_expired = nil
+	delete(m.clearedFields, FieldDateExpired)
 }
 
 // SetDateIdle sets the "date_idle" field.
@@ -322,15 +356,18 @@ func (m *Mutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *Mutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 9)
 	if m.grant != nil {
 		fields = append(fields, FieldGrant)
 	}
 	if m.secret != nil {
 		fields = append(fields, FieldSecret)
 	}
-	if m.date_expires != nil {
-		fields = append(fields, FieldDateExpires)
+	if m.date_authenticated != nil {
+		fields = append(fields, FieldDateAuthenticated)
+	}
+	if m.date_expired != nil {
+		fields = append(fields, FieldDateExpired)
 	}
 	if m.date_idle != nil || m.exprs[FieldDateIdle] != nil {
 		fields = append(fields, FieldDateIdle)
@@ -365,8 +402,10 @@ func (m *Mutation) Field(name string) (ent.Value, bool) {
 		return m.Grant()
 	case FieldSecret:
 		return m.Secret()
-	case FieldDateExpires:
-		return m.DateExpires()
+	case FieldDateAuthenticated:
+		return m.DateAuthenticated()
+	case FieldDateExpired:
+		return m.DateExpired()
 	case FieldDateIdle:
 		return m.DateIdle()
 	case FieldDateUpdated:
@@ -416,7 +455,7 @@ func (m *Mutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetSecret(v)
 		return nil
-	case FieldDateExpires:
+	case FieldDateAuthenticated:
 		v, ok := value.(time.Time)
 		if !ok {
 			if e, ok := value.(sql.Querier); ok {
@@ -424,7 +463,17 @@ func (m *Mutation) SetField(name string, value ent.Value) error {
 			}
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.SetDateExpires(v)
+		m.SetDateAuthenticated(v)
+		return nil
+	case FieldDateExpired:
+		v, ok := value.(time.Time)
+		if !ok {
+			if e, ok := value.(sql.Querier); ok {
+				return m.SetFieldExpr(name, e)
+			}
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDateExpired(v)
 		return nil
 	case FieldDateIdle:
 		v, ok := value.(time.Time)
@@ -502,7 +551,9 @@ func (m *Mutation) SetFieldExpr(name string, expr sql.Querier) error {
 		return fmt.Errorf("field %s cannot be assigned an expression: it is immutable, and an expression is written only by an update", name)
 	case FieldSecret:
 		return fmt.Errorf("field %s cannot be assigned an expression: it is immutable, and an expression is written only by an update", name)
-	case FieldDateExpires:
+	case FieldDateAuthenticated:
+		return fmt.Errorf("field %s cannot be assigned an expression: it is immutable, and an expression is written only by an update", name)
+	case FieldDateExpired:
 		return fmt.Errorf("field %s cannot be assigned an expression: it is immutable, and an expression is written only by an update", name)
 	case FieldDateIdle:
 		m.ResetDateIdle()
@@ -573,8 +624,11 @@ func (m *Mutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *Mutation) ClearedFields() []string {
 	var fields []string
-	if m.FieldCleared(FieldDateExpires) {
-		fields = append(fields, FieldDateExpires)
+	if m.FieldCleared(FieldDateAuthenticated) {
+		fields = append(fields, FieldDateAuthenticated)
+	}
+	if m.FieldCleared(FieldDateExpired) {
+		fields = append(fields, FieldDateExpired)
 	}
 	if m.FieldCleared(FieldDateIdle) {
 		fields = append(fields, FieldDateIdle)
@@ -599,8 +653,11 @@ func (m *Mutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *Mutation) ClearField(name string) error {
 	switch name {
-	case FieldDateExpires:
-		m.ClearDateExpires()
+	case FieldDateAuthenticated:
+		m.ClearDateAuthenticated()
+		return nil
+	case FieldDateExpired:
+		m.ClearDateExpired()
 		return nil
 	case FieldDateIdle:
 		m.ClearDateIdle()
@@ -625,8 +682,11 @@ func (m *Mutation) ResetField(name string) error {
 	case FieldSecret:
 		m.ResetSecret()
 		return nil
-	case FieldDateExpires:
-		m.ResetDateExpires()
+	case FieldDateAuthenticated:
+		m.ResetDateAuthenticated()
+		return nil
+	case FieldDateExpired:
+		m.ResetDateExpired()
 		return nil
 	case FieldDateIdle:
 		m.ResetDateIdle()

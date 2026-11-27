@@ -17,14 +17,16 @@ import (
 
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/keys"
+	"github.com/lesomnus/roster/server/quote"
 	"github.com/lesomnus/roster/server/vouch"
 )
 
 // coreCredential is the layer over the generated `CredentialService`.
 //
 // The service is served now -- see `cmd/serve`'s register/closed -- but its
-// generated reads and raw writes stay closed by method, so what reaches the
-// wire is these overlays and nothing that answers with a stored verifier. The
+// generated reads and raw `Add` stay closed by method, so what reaches the
+// wire is these overlays and `Erase`, and nothing that answers with a stored
+// verifier. The
 // hashing that made `Vouch.Set` a service rather than a `Credential.Add` lives
 // here as a layer; this file is the beginning of moving that surface onto the
 // entity it was always about. See `CLAUDE.md`, *Overlay before service, layer
@@ -55,14 +57,14 @@ func (s coreCredential) Unlock(ctx context.Context, req *app.CredentialUnlockReq
 	v, err := s.Next().Credential().Get(ctx, app.CredentialGetRequest_builder{
 		Ref: app.CredentialRef_builder{
 			Kind: app.CredentialRefByKind_builder{
-				Holder: req.GetRef(),
+				Holder: req.GetHolder(),
 				Kind:   z.Ptr(kind),
 			}.Build(),
 		}.Build(),
 		Select: app.CredentialSelect_builder{
-			DateLocked:  z.Ptr(true),
-			DateUpdated: z.Ptr(true),
-			Holder:      app.HolderSelect_builder{}.Build(),
+			DateUnlocked: z.Ptr(true),
+			DateUpdated:  z.Ptr(true),
+			Holder:       app.HolderSelect_builder{}.Build(),
 		}.Build(),
 	}.Build())
 	if err != nil {
@@ -73,30 +75,30 @@ func (s coreCredential) Unlock(ctx context.Context, req *app.CredentialUnlockReq
 	if err != nil {
 		return nil, err
 	}
-	if err := s.mayReach(ctx, "ref", holder); err != nil {
+	if err := s.mayReach(ctx, "holder", holder); err != nil {
 		return nil, err
 	}
 
-	was := v.GetDateLocked()
+	was := v.GetDateUnlocked()
 	if _, err := s.Next().Credential().Patch(ctx, app.CredentialPatchRequest_builder{
-		Ref:            app.CredentialRef_builder{Id: v.GetId()}.Build(),
-		Failures:       z.Ptr(int32(0)),
-		DateLockedNull: z.Ptr(true),
-		DateUpdated:    v.GetDateUpdated(),
+		Ref:              app.CredentialRef_builder{Id: v.GetId()}.Build(),
+		Failures:         z.Ptr(int32(0)),
+		DateUnlockedNull: z.Ptr(true),
+		DateUpdated:      v.GetDateUpdated(),
 	}.Build()); err != nil {
 		return nil, err
 	}
 
 	res := app.CredentialUnlockResponse_builder{}
 	if was != nil {
-		res.DateLocked = was
+		res.DateUnlocked = was
 	}
 
 	return res.Build(), nil
 }
 
-// Set writes somebody's secret to the one given, hashing it -- the operator
-// write `Vouch.Set` was, now on the entity and named by a reference. The
+// Set writes the caller's own secret to the one given, hashing it -- what
+// `Vouch.Set` was, now on the entity and named by a reference. The
 // email/sign-in-form addressing stays with the recovery flow (option 2), so
 // this takes a HolderRef and does no address lookup.
 //
@@ -106,13 +108,13 @@ func (s coreCredential) Unlock(ctx context.Context, req *app.CredentialUnlockReq
 // `mayReach` -- the last two now `server/core`'s own.
 //
 // **It is your own row or nothing.** Naming somebody else is refused here and
-// pointed at `Vouch.Reset`, which is the verb for giving somebody a password
-// they did not choose: it generates one, answers with it once, and voids what
-// came before. Both used to be this method, held apart by `mayReach` -- and
-// `mayReach` is the wrong shape for this one write. It asks whether the target
-// is no wider than the caller, which protects an administrator from a junior
-// and does nothing for an ordinary person, who is narrower than almost
-// everybody. A password is the most persistent thing there is to write on
+// pointed at [coreCredential.Issue], which is the verb for giving somebody a
+// password they did not choose: it generates one, answers with it once, and
+// voids what came before. Both used to be this method, held apart by
+// `mayReach` -- and `mayReach` is the wrong shape for this one write. It asks
+// whether the target is no wider than the caller, which protects an
+// administrator from a junior and does nothing for an ordinary person, who is
+// narrower than almost everybody. A password is the most persistent thing there is to write on
 // somebody's row and it now has one door, which an operator walks through on
 // purpose.
 //
@@ -200,7 +202,7 @@ func (s coreCredential) Set(ctx context.Context, req *app.CredentialSetRequest) 
 	// Read the person before writing, so the escalation rule has an id to
 	// compare and an Add cannot point its edge at somebody who is gone.
 	who, err := s.Next().Holder().Get(ctx, app.HolderGetRequest_builder{
-		Ref:    req.GetRef(),
+		Ref:    req.GetHolder(),
 		Select: app.HolderSelect_builder{All: z.Ptr(true)}.Build(),
 	}.Build())
 	if err != nil {
@@ -211,7 +213,7 @@ func (s coreCredential) Set(ctx context.Context, req *app.CredentialSetRequest) 
 	if err != nil {
 		return nil, err
 	}
-	if err := s.mayReach(ctx, "ref", holder); err != nil {
+	if err := s.mayReach(ctx, "holder", holder); err != nil {
 		return nil, err
 	}
 
@@ -223,7 +225,7 @@ func (s coreCredential) Set(ctx context.Context, req *app.CredentialSetRequest) 
 	// wider than the caller.
 	//
 	// Whether a **caller** may name anybody else at all is not decided here:
-	// that is [Self], a layer above this one, which `Vouch.Reset` enters below.
+	// that is [Self], a layer above this one, which `Issue` enters below.
 	f, framed := frame.From(ctx)
 	own := framed && !f.Actor.IsZero() && f.Actor == holder
 	if !own && len(req.GetCurrent()) != 0 {
@@ -241,11 +243,11 @@ func (s coreCredential) Set(ctx context.Context, req *app.CredentialSetRequest) 
 	v, err := s.Next().Credential().Get(ctx, app.CredentialGetRequest_builder{
 		Ref: byKind,
 		Select: app.CredentialSelect_builder{
-			DateUpdated: z.Ptr(true),
-			Secret:      z.Ptr(own || s.password.NoReuse > 0),
-			Previous:    z.Ptr(s.password.NoReuse > 0),
-			Failures:    z.Ptr(own),
-			DateLocked:  z.Ptr(own),
+			DateUpdated:  z.Ptr(true),
+			Secret:       z.Ptr(own || s.password.NoReuse > 0),
+			Previous:     z.Ptr(s.password.NoReuse > 0),
+			Failures:     z.Ptr(own),
+			DateUnlocked: z.Ptr(own),
 		}.Build(),
 	}.Build())
 	if err != nil {
@@ -292,12 +294,12 @@ func (s coreCredential) Set(ctx context.Context, req *app.CredentialSetRequest) 
 	// lockout was protecting against -- under the version read, so a concurrent
 	// write is reported rather than lost.
 	patch := app.CredentialPatchRequest_builder{
-		Ref:            app.CredentialRef_builder{Id: v.GetId()}.Build(),
-		Secret:         sum,
-		Failures:       z.Ptr(int32(0)),
-		DateLockedNull: z.Ptr(true),
-		DateRotated:    timestamppb.Now(),
-		DateUpdated:    v.GetDateUpdated(),
+		Ref:              app.CredentialRef_builder{Id: v.GetId()}.Build(),
+		Secret:           sum,
+		Failures:         z.Ptr(int32(0)),
+		DateUnlockedNull: z.Ptr(true),
+		DateRotated:      timestamppb.Now(),
+		DateUpdated:      v.GetDateUpdated(),
 	}
 	if kind == vouch.KindPassword && s.password.NoReuse > 0 {
 		// Against the one held and the ones before it, compared the way a
@@ -468,7 +470,7 @@ func (s coreCredential) Issue(ctx context.Context, req *app.CredentialIssueReque
 		// once -- the same shape as this and a different act, because what
 		// somebody does with a seed is scan it rather than read it out.
 		return nil, status.Errorf(codes.InvalidArgument,
-			"kind: %q is not a password; a second factor is Enrol", kind)
+			"kind: %s is not a password; a second factor is Enrol", quote.Sent(kind))
 	}
 
 	// Whoever this is about, resolved **here** and once, before the passphrase
@@ -503,7 +505,7 @@ func (s coreCredential) Issue(ctx context.Context, req *app.CredentialIssueReque
 		// server, where a credential write has no rules at all.
 		in := s.over(next, tx)
 		if _, err := (coreCredential{in, next.Credential()}).Set(ctx, app.CredentialSetRequest_builder{
-			Ref:    ref,
+			Holder: ref,
 			Kind:   kind,
 			Secret: []byte(secret),
 		}.Build()); err != nil {
@@ -528,17 +530,15 @@ func (s coreCredential) Issue(ctx context.Context, req *app.CredentialIssueReque
 //
 // `ApiKey.Issue`'s `whoseKey` is the same function one file over and the same
 // reasoning: which plane a caller is on is `WithPrefix`, a fact about the stack
-// that answered, so `holder_alias` off the control plane and `ref`/`email` on
+// that answered, so `holder_alias` off the control plane and `holder`/`email` on
 // it are refused by the wiring rather than by a flag.
 func (s coreCredential) whosePassword(ctx context.Context, req *app.CredentialIssueRequest) (*app.HolderRef, error) {
-	alias, ref, email := req.GetHolderAlias(), req.GetRef(), req.GetEmail()
+	// One of the three or none: they are a `oneof`, so a request cannot carry
+	// two.
+	alias, ref, email := req.GetHolderAlias(), req.GetHolder(), req.GetEmail()
 	byName, byRef, byMail := alias != "", ref != nil, email != nil
 
 	switch {
-	case (byName && byRef) || (byName && byMail) || (byRef && byMail):
-		return nil, status.Error(codes.InvalidArgument,
-			"whose password this is is given more than one way; give one")
-
 	case s.prefix == "":
 		// A stack assembled without `WithPrefix` cannot say which plane it is,
 		// and the two differ in whether a name matching nobody is a new
@@ -551,7 +551,7 @@ func (s coreCredential) whosePassword(ctx context.Context, req *app.CredentialIs
 		case byName:
 			return nil, status.Error(codes.InvalidArgument,
 				"holder_alias: a bare alias names one row only where there is one tenant, which is the "+
-					"control plane; here somebody is a `ref` or an `email` of theirs")
+					"control plane; here somebody is a `holder` or an `email` of theirs")
 
 		case byMail:
 			// Through the wall like every other read here, so an address in a
@@ -568,7 +568,7 @@ func (s coreCredential) whosePassword(ctx context.Context, req *app.CredentialIs
 			return app.HolderRef_builder{Id: v.GetHolder().GetId()}.Build(), nil
 
 		case !byRef:
-			return nil, status.Error(codes.InvalidArgument, "ref: whose password this is")
+			return nil, status.Error(codes.InvalidArgument, "holder: whose password this is")
 		}
 
 		// Read back through the wall, so a reference this caller cannot see is
@@ -602,7 +602,7 @@ func (s coreCredential) whosePassword(ctx context.Context, req *app.CredentialIs
 // A locked row is refused before it is compared, for the reason the sign-in
 // refuses one: the lock is what the comparison's cost was buying.
 func (s coreCredential) reauth(ctx context.Context, v *app.Credential, current []byte) error {
-	if until := v.GetDateLocked(); until != nil && until.AsTime().After(time.Now()) {
+	if until := v.GetDateUnlocked(); until != nil && until.AsTime().After(time.Now()) {
 		return status.Errorf(codes.PermissionDenied,
 			"locked until %s after too many wrong answers", until.AsTime().Format(time.RFC3339))
 	}
@@ -622,7 +622,7 @@ func (s coreCredential) reauth(ctx context.Context, v *app.Credential, current [
 		DateUpdated: v.GetDateUpdated(),
 	}
 	if n >= s.lockout.Failures {
-		patch.DateLocked = timestamppb.New(time.Now().Add(s.lockout.For))
+		patch.DateUnlocked = timestamppb.New(time.Now().Add(s.lockout.For))
 		patch.Failures = z.Ptr(int32(0))
 	}
 	// Best effort, like `Verify`'s: a count lost to a concurrent write is a
@@ -672,11 +672,11 @@ func (s coreCredential) enrol(ctx context.Context, ref *app.HolderRef, kind, nam
 		}
 
 	default:
-		// A password is `Set` or `Reset`, and neither is a thing a phone or a
+		// A password is `Set` or `Issue`, and neither is a thing a phone or a
 		// key holds. Refused rather than routed: a caller asking for one here
 		// has misunderstood which act they are doing.
 		return "", "", status.Errorf(codes.InvalidArgument,
-			"kind: %q is not something to enrol; a password is Set or Reset", kind)
+			"kind: %s is not something to enrol; a password is Set or Issued", quote.Sent(kind))
 	}
 
 	// Read the person before writing, for the alias the URI carries and the id
@@ -694,7 +694,7 @@ func (s coreCredential) enrol(ctx context.Context, ref *app.HolderRef, kind, nam
 	if err != nil {
 		return "", "", err
 	}
-	if err := s.mayReach(ctx, "ref", holder); err != nil {
+	if err := s.mayReach(ctx, "holder", holder); err != nil {
 		return "", "", err
 	}
 
@@ -757,7 +757,7 @@ func (s coreCredential) enrol(ctx context.Context, ref *app.HolderRef, kind, nam
 // Enrol makes a second factor and answers with it once -- the write `Vouch.Enrol`
 // was, on the entity it writes a row to, named by a reference. See [coreCredential.enrol].
 func (s coreCredential) Enrol(ctx context.Context, req *app.CredentialEnrolRequest) (*app.CredentialEnrolResponse, error) {
-	seed, uri, err := s.enrol(ctx, req.GetRef(), req.GetKind(), req.GetName(), req.GetIssuer(), req.GetAttestation())
+	seed, uri, err := s.enrol(ctx, req.GetHolder(), req.GetKind(), req.GetName(), req.GetIssuer(), req.GetAttestation())
 	if err != nil {
 		return nil, err
 	}

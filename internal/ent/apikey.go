@@ -30,10 +30,12 @@ type ApiKey struct {
 	Secret []byte `json:"secret,omitempty"`
 	// DateUsed holds the value of the "date_used" field.
 	DateUsed *time.Time `json:"date_used,omitempty"`
-	// DateExpires holds the value of the "date_expires" field.
-	DateExpires *time.Time `json:"date_expires,omitempty"`
+	// DateExpired holds the value of the "date_expired" field.
+	DateExpired *time.Time `json:"date_expired,omitempty"`
 	// DateAuthenticated holds the value of the "date_authenticated" field.
 	DateAuthenticated *time.Time `json:"date_authenticated,omitempty"`
+	// Scope holds the value of the "scope" field.
+	Scope string `json:"scope,omitempty"`
 	// DateUpdated holds the value of the "date_updated" field.
 	DateUpdated time.Time `json:"date_updated,omitempty"`
 	// DateErased holds the value of the "date_erased" field.
@@ -42,6 +44,8 @@ type ApiKey struct {
 	DateCreated time.Time `json:"date_created,omitempty"`
 	// HolderId holds the value of the "holder_id" field.
 	HolderId uuid.UUID `json:"holder_id,omitempty"`
+	// AppId holds the value of the "app_id" field.
+	AppId uuid.UUID `json:"app_id,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the ApiKeyQuery when eager-loading is set.
 	Edges        ApiKeyEdges `json:"edges"`
@@ -52,9 +56,11 @@ type ApiKey struct {
 type ApiKeyEdges struct {
 	// Holder holds the value of the holder edge.
 	Holder *Holder `json:"holder,omitempty"`
+	// App holds the value of the app edge.
+	App *Holder `json:"app,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [1]bool
+	loadedTypes [2]bool
 }
 
 // HolderOrErr returns the Holder value or an error if the edge
@@ -68,6 +74,17 @@ func (e ApiKeyEdges) HolderOrErr() (*Holder, error) {
 	return nil, &NotLoadedError{edge: "holder"}
 }
 
+// AppOrErr returns the App value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ApiKeyEdges) AppOrErr() (*Holder, error) {
+	if e.App != nil {
+		return e.App, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: holder.Label}
+	}
+	return nil, &NotLoadedError{edge: "app"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*ApiKey) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
@@ -75,10 +92,12 @@ func (*ApiKey) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case apikey.FieldMethods, apikey.FieldSecret:
 			values[i] = new([]byte)
-		case apikey.FieldAlias, apikey.FieldDesc:
+		case apikey.FieldAlias, apikey.FieldDesc, apikey.FieldScope:
 			values[i] = new(sql.NullString)
-		case apikey.FieldDateUsed, apikey.FieldDateExpires, apikey.FieldDateAuthenticated, apikey.FieldDateUpdated, apikey.FieldDateErased, apikey.FieldDateCreated:
+		case apikey.FieldDateUsed, apikey.FieldDateExpired, apikey.FieldDateAuthenticated, apikey.FieldDateUpdated, apikey.FieldDateErased, apikey.FieldDateCreated:
 			values[i] = new(sql.NullTime)
+		case apikey.FieldAppId:
+			values[i] = new(sql.Null[uuid.UUID])
 		case apikey.FieldId, apikey.FieldHolderId:
 			values[i] = new(uuid.UUID)
 		default:
@@ -138,12 +157,12 @@ func (_m *ApiKey) assignValues(columns []string, values []any) error {
 				_m.DateUsed = new(time.Time)
 				*_m.DateUsed = value.Time
 			}
-		case apikey.FieldDateExpires:
+		case apikey.FieldDateExpired:
 			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field date_expires", values[i])
+				return fmt.Errorf("unexpected type %T for field date_expired", values[i])
 			} else if value.Valid {
-				_m.DateExpires = new(time.Time)
-				*_m.DateExpires = value.Time
+				_m.DateExpired = new(time.Time)
+				*_m.DateExpired = value.Time
 			}
 		case apikey.FieldDateAuthenticated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -151,6 +170,12 @@ func (_m *ApiKey) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.DateAuthenticated = new(time.Time)
 				*_m.DateAuthenticated = value.Time
+			}
+		case apikey.FieldScope:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field scope", values[i])
+			} else if value.Valid {
+				_m.Scope = value.String
 			}
 		case apikey.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -177,6 +202,12 @@ func (_m *ApiKey) assignValues(columns []string, values []any) error {
 			} else if value != nil {
 				_m.HolderId = *value
 			}
+		case apikey.FieldAppId:
+			if value, ok := values[i].(*sql.Null[uuid.UUID]); !ok {
+				return fmt.Errorf("unexpected type %T for field app_id", values[i])
+			} else if value.Valid {
+				_m.AppId = value.V
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -193,6 +224,11 @@ func (_m *ApiKey) Value(name string) (ent.Value, error) {
 // QueryHolder queries the "holder" edge of the ApiKey entity.
 func (_m *ApiKey) QueryHolder() *HolderQuery {
 	return NewApiKeyClient(_m.config).QueryHolder(_m)
+}
+
+// QueryApp queries the "app" edge of the ApiKey entity.
+func (_m *ApiKey) QueryApp() *HolderQuery {
+	return NewApiKeyClient(_m.config).QueryApp(_m)
 }
 
 // Update returns a builder for updating this ApiKey.
@@ -235,8 +271,8 @@ func (_m *ApiKey) String() string {
 		builder.WriteString(v.Format(time.ANSIC))
 	}
 	builder.WriteString(", ")
-	if v := _m.DateExpires; v != nil {
-		builder.WriteString("date_expires=")
+	if v := _m.DateExpired; v != nil {
+		builder.WriteString("date_expired=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
 	builder.WriteString(", ")
@@ -244,6 +280,9 @@ func (_m *ApiKey) String() string {
 		builder.WriteString("date_authenticated=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("scope=")
+	builder.WriteString(_m.Scope)
 	builder.WriteString(", ")
 	builder.WriteString("date_updated=")
 	builder.WriteString(_m.DateUpdated.Format(time.ANSIC))
@@ -258,6 +297,9 @@ func (_m *ApiKey) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("holder_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.HolderId))
+	builder.WriteString(", ")
+	builder.WriteString("app_id=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AppId))
 	builder.WriteByte(')')
 	return builder.String()
 }

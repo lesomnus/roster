@@ -304,19 +304,19 @@ type Email_builder struct {
 	//
 	// F20 closed this as a **write** -- a caller could assert their own address
 	// had been checked -- and its own note said *which nothing reads yet*. That
-	// stayed true through two writers (`Email.Verify`/`Confirm`, then
+	// stayed true through two writers (`Email.Claim`/`Confirm`, then
 	// `Email.Attest`) and it made the field a decoration on the one road it exists
 	// for: `vouch.byAddress` resolved a person by an address without reading it, so
 	// a row nobody had checked named somebody.
 	//
 	// What that cost is #48 and it is not a takeover -- a link goes to the mailbox
 	// either way. It is that the index below made the address **somebody's**, so
-	// the rightful holder was refused `Add`, could not reach `Verify`, and had no
+	// the rightful holder was refused `Add`, could not reach `Claim`, and had no
 	// road to their own address. A name the real holder cannot have, refused with
 	// *somebody has it*, is `host.proto` § *Why a hostname is not checked* one
 	// entity along.
 	//
-	// So `byAddress` reads it now, and `EmailVerifyRequest.holder` is what stops
+	// So `byAddress` reads it now, and `EmailClaimRequest.holder` is what stops
 	// that turning a squat into a permanent denial: a proof may take an address
 	// **nobody proved**. Which is #42's sentence said about an address -- a name
 	// that resolves somebody may only be taken by proof.
@@ -372,7 +372,7 @@ type Email_builder struct {
 	//
 	// The caller may be the control plane's -- an operator at the admin port, a
 	// deployment's key -- and this row is the data plane's, which is
-	// `Delegation.issuer`'s reason, word for word: an identifier compared and
+	// `Delegation.issued_to`'s reason, word for word: an identifier compared and
 	// never followed. **Stamped**, so a request cannot say it: `server/core`
 	// writes the frame's actor, and the generated gate refuses an `Add` that
 	// asserts one.
@@ -421,7 +421,7 @@ var File_app_email_proto protoreflect.FileDescriptor
 
 const file_app_email_proto_rawDesc = "" +
 	"\n" +
-	"\x0fapp/email.proto\x12\x06roster\x1a\x12app/identity.proto\x1a\x1aroster/payday/holder.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\"\x8d\x06\n" +
+	"\x0fapp/email.proto\x12\x06roster\x1a\x12app/identity.proto\x1a\x1aroster/payday/holder.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\"\x98\x06\n" +
 	"\x05Email\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\fB\v\xea\x82\x16\a\x10@(\x01\x82\x01\x00R\x02id\x12.\n" +
 	"\x06holder\x18\x02 \x01(\v2\x0e.roster.HolderB\x06\xf2\x82\x16\x02@\x01R\x06holder\x12 \n" +
@@ -436,7 +436,7 @@ const file_app_email_proto_rawDesc = "" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x8a\x01\x00R\vdateUpdated\x12D\n" +
 	"\vdate_erased\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x92\x01\x00R\n" +
 	"dateErased\x12H\n" +
-	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated:\xdc\x01\xca\xfc\x15\x7f\x12\x02\x10\x01\x1a/\x12\x04page\x1a\r\n" +
+	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated:\xe7\x01\xca\xfc\x15\x89\x01\x12\f\x82\x01\x00\x8a\x01\x00\x92\x01\x00\x9a\x01\x00\x1a/\x12\x04page\x1a\r\n" +
 	"\ttenant_id\x10\v\x1a\x10\n" +
 	"\fdate_created\x10\x0f\x1a\x06\n" +
 	"\x02id\x10\x01\x1a$\x12\aaddress\x1a\n" +

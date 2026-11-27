@@ -1,6 +1,6 @@
 # The entities
 
-roster is thirty-three tables and the arguments for why each is a table. This
+roster is thirty-four tables and the arguments for why each is a table. This
 file is the map: the shape they make, and a paragraph on each.
 
 It is **not** where the reasoning lives. Every entity is declared in a `.proto`
@@ -11,7 +11,7 @@ is short enough to read in one sitting and points at them.
 `docs/position.md` is what roster is for and where it stops. `docs/roadmap.md`
 is the order it was built in.
 
-## One story, told thirty-three times
+## One story, told thirty-four times
 
 Every entity below ends with a line or two about the same deployment, so that
 what a row is **next to** is visible from its own section. Read them in order
@@ -43,7 +43,7 @@ flowchart TB
   T --> S
   T --> H
 
-  W["ways in<br/>🔒 Credential · 🪪 Identity<br/>📧 Email · 🔑 ApiKey"]
+  W["ways in<br/>🔒 Credential · 🪪 Identity<br/>📧 Email · 🔑 ApiKey · 📛 Badge"]
   B["with a clock on them<br/>🎫 Delegation · ⏳ Continuation<br/>✨ Link · 🍪 Session"]
   M["what they may do<br/>📜 Role · 🔗 Binding<br/>👥 Group · 🫂 GroupMembership · 📣 GroupExposure<br/>🎽 Team · 🏅 TeamMembership"]
   K["what is kept of them<br/>📞 Phone · 🤝 Relation · ✍️ Consent"]
@@ -67,7 +67,7 @@ flowchart TB
 it: there is no binding that makes somebody see another customer.
 
 **👤 `Holder` is who.** A credential resolves to one, the trail names one on
-every line, and seventeen foreign keys point at one.
+every line, and twenty-two foreign keys point at one.
 
 **📍 `Site` is the second axis.** A tenant is the wall between customers and a
 site is the wall inside one -- a factory, a region, an environment. An entity
@@ -76,8 +76,8 @@ that names a site at field 3 is narrowed by both.
 The dashed arrows are the exception worth knowing about. 📖 `Audit` and
 📤 `Outbox` hold `tenant_id`, `actor_id` and `object_id` as **plain columns and
 not foreign keys**, because the trail has to outlive the rows it names -- a
-foreign key would mean either that a tenant can never be erased, or that erasing
-one erases the record of what was done in it.
+foreign key would mean either that a tenant can never be destroyed, or that
+destroying one destroys the record of what was done in it.
 
 ## Tenancy
 
@@ -98,10 +98,9 @@ payday's rather than each app's, because everything that reads a request reads
 it: the wall narrows every query by it, the trail stamps it, a rate limit counts
 against it. Its `alias` is unique across the whole deployment, so
 `@contoso/arm-01` says which tenant before it says which row. Unlike 👤 `Holder`
-its erase is declared **hard**, with no `date_erased` to stamp -- and it is
-served by nothing. Every row of a tenant is keyed to it, so the row cannot go
-while anything of it is there, and `TenantService/Erase` answers `Unimplemented`
-at every port. A tenant leaves by being closed and then destroyed, and the row
+payday declares its erase **hard**, with no `date_erased` to stamp, and roster's
+overlay switches it off: every row of a tenant is keyed to it, so the row cannot
+go while anything of it is there, and `TenantService` has no `Erase`. A tenant leaves by being closed and then destroyed, and the row
 stays (below).
 
 It carries one thing an operator decides about itself: `config.password`, which
@@ -148,8 +147,8 @@ which is temporary and belongs to 🔒 `Credential`, nor an erasure. Both are
 timestamps rather than flags because the value travels and is monotonic: a
 duplicate is a no-op and a stale one cannot un-revoke.
 
-`directory` says whose a suspension is when it is a directory's -- `inactive`, or
-`deleted` -- because a directory provisioning people is one way and lifts what it
+`directory_standing` says whose a suspension is when it is a directory's --
+`DIRECTORY_STANDING_INACTIVE`, or `DIRECTORY_STANDING_DELETED` -- because a directory provisioning people is one way and lifts what it
 put there and nothing else; an operator's suspension stays the operator's
 ([scim.md](scim.md)).
 
@@ -167,8 +166,8 @@ answered with what it said.
 And a picture, in two forms. `profile.picture` says where one is, and
 `portrait` is roster's own copy at the sizes a screen draws -- 32, 64 and 128
 pixels, JPEG, inline -- rendered by roster from whatever image `Portray` or
-`Fill` is handed, so what a row carries is bounded by roster and not by a
-caller. A page of people carries one size of it, and `Get` all of them.
+`Fill` is handed, the way up its orientation tag says a photograph is seen, so
+what a row carries is bounded by roster and not by a caller. A page of people carries one size of it, and `Get` all of them.
 
 What an image may be is bounded the same way, since rendering one is the serving
 process's memory: JPEG, PNG, GIF or WebP, at most 2 MiB and 2048 pixels a side,
@@ -341,7 +340,10 @@ resource and a verb, and a table of resource kinds is a second schema that has
 to agree with the first. Empty allows nothing, which is `frame.Grant`'s zero
 value and the right way round. A pattern rather than a list because a list is a
 snapshot of something that grows. There are no deny rules: permissions are a
-union, so read order cannot matter. On the wire a role is added, erased,
+union, so read order cannot matter. **A role says whose methods it names**:
+`app`, the holder an app is answered as, fixed when the role is made, and none
+is roster's own. roster's gate reads roster's roles, an app is answered with its
+own, and nobody hands out a method at an app who does not hold it there. On the wire a role is added, erased,
 widened or narrowed -- `Role.Widen` adds methods and takes none away, which is
 what an app does to the roles it shipped ([apps.md](apps.md)), and
 `Role.Narrow` takes them out and adds none, which is what a tenant does in its
@@ -362,6 +364,15 @@ one of these*, both-or-neither is refused in `server/core`. The scope is empty
 for the whole tenant or one site. It does not name a team: *the administrator of
 a team manages its members* is a product invariant rather than something to
 configure, and what carries a role for a team is 🏅 `TeamMembership`.
+
+**Or it is for one app** (`app`, the holder the app is answered as): a role of
+roster's bound for an app reaches that app's roles, the bindings of them, its
+groups and their memberships, and the keys that are for it (🔑 `ApiKey.app`),
+and nothing else of the tenant's. It narrows as a
+site narrows, and a binding says one of the two or neither. Only a role of
+roster's naming nothing but the verbs that reach an app's rows is bound so, and
+the gate counts it for those alone; a binding of an app's own role says no app.
+It is what an app's administrator holds ([apps.md](apps.md)).
 
 > contoso binds **operator** to alice **within seoul**. She is an operator there
 > -- over seoul's teams and roles, and over the people who are of seoul -- and
@@ -390,6 +401,13 @@ and in Frankfurt, bound to a role within Seoul, gives all of them that role in
 Seoul -- `cmd/policy.go` unions the sites off the bindings that reach somebody
 and never reads their 🚩 `SiteMembership`. Read *a group in a site* as **whose
 group this is**, never as *whose people these are*.
+
+**It says whose it is**: `app`, the holder an app is answered as, fixed when
+the group is made, and none is the tenant's own. An app's users are the people
+in its groups and the people bound its roles, so a role of an app's is bound to
+a person or to a group of that app, and a group of an app's takes that app's
+roles and no other: taking somebody out of an app is ending their place in its
+group. What ends the app's holder ends its groups, with its roles.
 
 **Its `labels` are whatever its maker keeps of it, and no rule reads one.** A
 tenant's directory marks the groups it made with what it calls them
@@ -505,12 +523,14 @@ erDiagram
   "👤 Holder"  ||--o{  "🪪 Identity" : "arrives as"
   "👤 Holder"  ||--o{  "📧 Email" : "is reachable at"
   "👤 Holder"  ||--o{  "🔑 ApiKey" : "is acted as by"
+  "👤 Holder"  ||--o|  "📛 Badge" : "opens a station with"
   "🪪 Identity"  |o--o{  "📧 Email" : "vouched for"
 ```
 
-> **Nobody writes a way into an account wider than their own.** All four of
-> these are ways to sign in as whoever the row is about, so all four are refused
-> unless that person's permissions are a subset of the caller's.
+> **Nobody writes a way into an account wider than their own.** The first four
+> of these are ways to sign in as whoever the row is about, and a badge is a way
+> in at a station as them, so all five are refused unless that person's
+> permissions are a subset of the caller's.
 > `server/core/escalate.go`; its file comment is the whole argument.
 
 ### 🔒 `Credential` — a secret somebody proves themselves with **here**
@@ -520,7 +540,7 @@ the local account: the deployment with no IdP in front of it, and the
 break-glass administrator who signs in when everything else is down. Nothing
 reads `secret` back: a comparison done anywhere else is a hash that has left the
 store, and it puts timing-safe comparison, attempt counting and lockout in two
-places that will disagree. `failures` and `date_locked` are on the row because
+places that will disagree. `failures` and `date_unlocked` are on the row because
 counting attempts anywhere else counts them per process. The unique index is
 `(holder, kind, name)` and not `(holder, kind)`, because registering a second
 security key is the standard WebAuthn recovery advice.
@@ -566,10 +586,10 @@ own check.
 
 > erin's address is `erin@contoso.com`, and `vouched_by` names the 🪪 `Identity`
 > above -- Entra is what asserted it. Whether anybody **checked** is the
-> separate `date_verified`, and no request may assert that one: `server/core`
-> refuses an `Add` that tries. alice adding an address to erin's holder is
-> refused unless alice already reaches erin, because an address is where a
-> recovery link goes.
+> separate `date_verified`, and no request may assert that one: it is declared
+> `stamped`, and the generated layer refuses an `Add` that tries. alice adding
+> an address to erin's holder is refused unless alice already reaches erin,
+> because an address is where a recovery link goes.
 
 ### 🔑 `ApiKey` — what one service may call this deployment for
 
@@ -595,10 +615,36 @@ and there is nowhere on a credential to write the second; nor would argon2id at
 dictionary that does not exist for 256 random bits. `methods` is written out in
 full rather than a role name, and empty allows nothing.
 
+**And an `rt_` says the app it is spent at** (`app`, the holder that app is
+answered as in the key's tenant; none is roster's own). Its methods are that
+app's, held to what its minter holds there, and it is no credential at roster:
+presented here, it is refused as a key roster does not have is. `Introspect`
+answers it to that app alone, and that app and its administrators list and end
+the keys that are for it. An `rk_` is the deployment's own and is for no app.
+
 > contoso's nightly shift-report script holds an `rt_` that acts as erin,
 > narrowed to the two methods it calls. It is never wider than erin is, and
 > revoking it is one row erased -- which is why *sign out everywhere*
 > deliberately leaves it alone.
+
+### 📛 `Badge` — what opens a station for somebody, and nothing else
+
+A card that says who it is and a PIN that says it is them, for an app's stations
+on a factory floor. One for a person (`holder` is unique), and `code`, what the
+card says, unique in the tenant and compared as written. A table of its own and
+not a kind of 🔒 `Credential`, because every door roster has walks a person's
+credentials -- a sign-in offers each as a second factor, the last-way-in rule
+counts them -- and a row nothing signs in with is one no such walk can reach.
+The PIN's verifier is its hash sealed under `vouch.keys`, as a TOTP seed is,
+because four digits are ten thousand guesses against a copy of the rows; and
+five wrong answers lock it until somebody unlocks it (`BadgeService/Unlock`),
+unless `vouch.badge.lockout` says otherwise. Written whole by
+`BadgeService/Enrol`, checked by `BadgeService/Verify`, which a station's holder
+is given and which makes no session.
+
+> park, on contoso's seoul line, has a badge that says `0042-7781`. The station
+> at line 3 is a holder bound `BadgeService/Verify` in seoul: it is told park for
+> the right PIN, and for a busan card nothing, as for a card nobody has.
 
 ## Credentials with a clock on them
 
@@ -623,7 +669,9 @@ carried in `roster-as` beside the app's own key in `authorization` -- never
 instead of it. A delegation presented alone is nobody: it says who a call is
 *about* while the caller still has to say who it is. `methods` is an attenuation
 and never a widening; what it may do is the intersection with what that person
-may do.
+may do. Or the person hands an app one of their own
+(`DelegationService/Issue`), issued to that app's holder, which lives up to
+`delegation.life`, a day unless said, so that the app's page writes as them.
 
 > alice signs in at the product contoso serves her, and that app gets an `rd_`
 > valid for minutes. It sends it in `roster-as` **beside** its own key, so the
@@ -688,11 +736,12 @@ saying why. payday ships the seam and roster ships the table. What is stored is
 a **digest** of the cookie value and not the value: a backup of the map it
 replaces would be a set of signed-in browsers.
 
-> This is the one row in the file that is not a customer's. **admin** signs in to
-> the admin console, and the digest of that cookie is a row here on the **control
-> plane** -- alice never gets one, because the admin console is the deployment's and
-> she is a customer's. A second replica can read it, which is the whole reason
-> it is a table.
+> This row is not a customer's. **admin** signs in to the admin console, and
+> the digest of that cookie is a row here on the **control plane** -- alice
+> never gets one there, because the admin console is the deployment's and she is
+> a customer's; where `sign_in.enabled`, her own session at the user console is
+> a row of the data plane. A second replica can read it, which is the whole
+> reason it is a table.
 
 ## The front door
 
@@ -854,17 +903,18 @@ or a workspace of the app's. An erase and `forget` leave the rows, and
 None of these six has a foreign key, which is the one place in the schema that
 is true: `tenant_id`, `actor_id` and `object_id` are plain columns, because a
 record has to outlive what it names. A foreign key would mean either
-that a tenant can never be erased, or that erasing one erases the record of what
-was done in it.
+that a tenant can never be destroyed, or that destroying one destroys the record
+of what was done in it.
 
 ### 📖 `Audit` — one write that happened, and who made it
 
 Written for every request that changed something, **inside the transaction that
 changed it**, so the trail and the data it is about hold or fall together.
-Nothing writes one by hand: a deployment refuses the RPCs that write, since a
-trail somebody can edit is evidence of nothing. It is filed under the tenant of
-the **object** and not the actor -- `object_id` is what a history is asked with,
-and filing it under the actor would hide from a tenant what was done to it.
+Nothing writes one by hand: a deployment refuses `Add`, the one RPC that
+writes, since a trail somebody can edit is evidence of nothing. It is filed
+under the tenant of the **object** and not the actor -- `object_id` is what a
+history is asked with, and filing it under the actor would hide from a tenant
+what was done to it.
 
 The wall is the OR of three columns (`tenant_id`, `actor_tenant_id`,
 `counterpart_tenant_id`), so both parties to a cross-tenant write can read the
@@ -1015,6 +1065,7 @@ one datum has no verb for it short of that.
 | 🏅 `TeamMembership` | 12 | via `holder.tenant` | yes | soft | `proto/app/membership.proto` |
 | 🔒 `Credential` | 13 | via `holder.tenant` | yes | soft | `proto/app/credential.proto` |
 | 🔑 `ApiKey` | 14 | via `holder.tenant` | -- | soft | `proto/app/apikey.proto` |
+| 📛 `Badge` | 32 | via `holder.tenant`, stamped | -- | soft | `proto/app/badge.proto` |
 | 📜 `Role` | 15 | `tenant` edge | -- | soft | `proto/app/role.proto` |
 | 👥 `Group` | 16 | `tenant` edge | -- | soft | `proto/app/group.proto` |
 | 🫂 `GroupMembership` | 17 | via `holder.tenant` | -- | soft | `proto/app/membership.proto` |
@@ -1031,7 +1082,8 @@ one datum has no verb for it short of that.
 | 🔌 `Connection` | 25 | `tenant` edge | -- | soft | `proto/app/connection.proto` |
 | ✍️ `Consent` | 29 | via `holder.tenant`, stamped | -- | soft | `proto/app/consent.proto` |
 
-`id` and `date_created` are on everything and are left out above, and so are
+`id` is on everything and `date_created` on everything but 🔏 `RowSeal`, and
+both are left out above, and so are
 `date_updated` and `date_erased` wherever an entity has them. Neither is
 everywhere. `date_created` is when the row was made, stamped as it is made: an
 `Add` carries the field, and a request at a port that fills it in is refused

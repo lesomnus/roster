@@ -4,7 +4,8 @@ package roster;
 import "app/group.proto";
 import "app/site_svc.g.proto";
 import "google/protobuf/timestamp.proto";
-import "patch/patch.proto";
+import "orm.proto";
+import "roster/payday/holder_svc.g.proto";
 import "roster/payday/tenant_svc.g.proto";
 
 option go_package = "github.com/lesomnus/roster/rstr";
@@ -16,8 +17,6 @@ service GroupService {
   rpc Get(GroupGetRequest) returns (Group);
   // Patch updates an existing Group
   rpc Patch(GroupPatchRequest) returns (Group);
-  // Apply applies a patch document to an existing Group
-  rpc Apply(GroupApplyRequest) returns (Group);
   // Erase deletes a Group
   rpc Erase(GroupRef) returns (GroupEraseResponse);
   // List reads Groups a page at a time.
@@ -33,8 +32,6 @@ service GroupExposureService {
   rpc Get(GroupExposureGetRequest) returns (GroupExposure);
   // Patch updates an existing GroupExposure
   rpc Patch(GroupExposurePatchRequest) returns (GroupExposure);
-  // Apply applies a patch document to an existing GroupExposure
-  rpc Apply(GroupExposureApplyRequest) returns (GroupExposure);
   // Erase deletes a GroupExposure
   rpc Erase(GroupExposureRef) returns (GroupExposureEraseResponse);
   // List reads GroupExposures a page at a time.
@@ -42,13 +39,14 @@ service GroupExposureService {
 }
 
 message GroupAddRequest {
-  bytes id = 1;
+  bytes id = 1 [(orm.field) = {type: TYPE_UUID}];
   TenantRef tenant = 2;
   SiteRef site = 3;
   string alias = 4 [features.field_presence = IMPLICIT];
   string name = 5 [features.field_presence = IMPLICIT];
   string desc = 6 [features.field_presence = IMPLICIT];
   map<string, string> labels = 7;
+  HolderRef app = 8;
   google.protobuf.Timestamp date_created = 15;
 }
 
@@ -59,7 +57,7 @@ message GroupGetRequest {
 
 message GroupRef {
   oneof key {
-    bytes id = 1;
+    bytes id = 1 [(orm.field) = {type: TYPE_UUID}];
     GroupRefBySlug slug = 4;
   }
 }
@@ -77,6 +75,7 @@ message GroupSelect {
   bool name = 5;
   bool desc = 6;
   bool labels = 7;
+  HolderSelect app = 8;
   bool date_updated = 13;
   bool date_erased = 14;
   bool date_created = 15;
@@ -102,11 +101,6 @@ message GroupPatchRequest {
   // refused rather than assumed, because an unset field cannot be told
   // apart from a caller who never considered locking at all.
   bool date_updated_force = 27;
-}
-
-message GroupApplyRequest {
-  GroupRef ref = 1;
-  patch.Patch patch = 2;
 }
 
 message GroupEraseResponse {
@@ -139,6 +133,16 @@ message GroupListRequest {
   // from the other end. A cursor is of the way it was read, so the next page
   // carries on that way, and one of the other way is refused.
   bool reverse = 4 [features.field_presence = IMPLICIT];
+
+  // Which fields of each row to answer with, and which edges filled and how
+  // deep, as a Get's select says it. Unset is what a list answers without
+  // one. Each row is read as a Get of it with this select would read it, each
+  // edge through what the caller may see of its entity; a list costs one
+  // read for the rows and one for each edge selected, at any depth, however
+  // many rows the page holds.
+  //
+  // Field 6 in every entity: 5 is the order's, declared or not.
+  GroupSelect select = 6;
 }
 
 message GroupListResponse {
@@ -158,12 +162,15 @@ message GroupFilter {
   GroupRef ref = 1;
   TenantRef tenant = 2;
   SiteRef site = 3;
+  HolderRef app = 4;
 }
 
 message GroupUpdateRequest {
   GroupRef ref = 1;
 
-  // Optimistic locking, as `Patch` takes it: the version this caller read.
+  // The version this caller read, and required: this replaces what they read,
+  // so one left out is refused. One that has moved since is answered `Aborted`,
+  // and the caller reads again.
   google.protobuf.Timestamp date_updated = 13;
 
   // What it is called, and the note about it. Unset is left as it was.
@@ -172,7 +179,7 @@ message GroupUpdateRequest {
 }
 
 message GroupExposureAddRequest {
-  bytes id = 1;
+  bytes id = 1 [(orm.field) = {type: TYPE_UUID}];
   GroupRef group = 2;
   string client = 8 [features.field_presence = IMPLICIT];
   google.protobuf.Timestamp date_created = 15;
@@ -185,7 +192,7 @@ message GroupExposureGetRequest {
 
 message GroupExposureRef {
   oneof key {
-    bytes id = 1;
+    bytes id = 1 [(orm.field) = {type: TYPE_UUID}];
     GroupExposureRefByCarried carried = 2;
   }
 }
@@ -222,11 +229,6 @@ message GroupExposurePatchRequest {
   bool date_updated_force = 27;
 }
 
-message GroupExposureApplyRequest {
-  GroupExposureRef ref = 1;
-  patch.Patch patch = 2;
-}
-
 message GroupExposureEraseResponse {
   // Erased is whether this call is the one that erased the row.
   //
@@ -257,6 +259,16 @@ message GroupExposureListRequest {
   // from the other end. A cursor is of the way it was read, so the next page
   // carries on that way, and one of the other way is refused.
   bool reverse = 4 [features.field_presence = IMPLICIT];
+
+  // Which fields of each row to answer with, and which edges filled and how
+  // deep, as a Get's select says it. Unset is what a list answers without
+  // one. Each row is read as a Get of it with this select would read it, each
+  // edge through what the caller may see of its entity; a list costs one
+  // read for the rows and one for each edge selected, at any depth, however
+  // many rows the page holds.
+  //
+  // Field 6 in every entity: 5 is the order's, declared or not.
+  GroupExposureSelect select = 6;
 }
 
 message GroupExposureListResponse {

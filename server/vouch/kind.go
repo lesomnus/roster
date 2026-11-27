@@ -9,6 +9,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/quote"
 )
 
 // randRead is `crypto/rand` behind a name, so that a test can be sure what it
@@ -24,7 +25,7 @@ var randRead = rand.Read
 // no credential of this kind and a wrong secret are one response, and the first
 // two burn so that they take as long as the third.*
 //
-// A TOTP comparison is three HMac-SHA1s and a decrypt -- microseconds. So the
+// A TOTP comparison is three HMAC-SHA1s and a decrypt -- microseconds. So the
 // moment a second kind exists, a `totp` verify against somebody who has none
 // costs forty milliseconds and one against somebody who has one costs nothing,
 // and the sign of the difference is **inverted** from what D14 built. That is a
@@ -76,7 +77,7 @@ func (s *Server) verifierOf(kind string) (verifier, error) {
 		return WebAuthn{}, nil
 
 	default:
-		return nil, status.Errorf(codes.InvalidArgument, "kind: %q is not something this checks", kind)
+		return nil, status.Errorf(codes.InvalidArgument, "kind: %s is not something this checks", quote.Sent(kind))
 	}
 }
 
@@ -152,13 +153,13 @@ func begun(satisfied []string) bool {
 var errAlone = status.Error(codes.FailedPrecondition,
 	"a second factor is not a way in on its own; this account has nothing for it to be second to")
 
-// settable refuses a kind [Server.Set] must not write down.
+// Settable refuses a kind `Credential.Set` must not write down.
 //
 // # What was wrong with writing whatever arrived
 //
-// `Set` put the `kind` column in as it was handed over, and it is the only
+// `Set` put the `kind` column in as it was handed over, and it was the only
 // entry point here that did: `Verify` and `Continue` refuse a kind
-// [Server.verifierOf] does not know, `Reset` refuses anything but a password,
+// [Server.verifierOf] does not know, `Reset` refused anything but a password,
 // `Enrol` anything but a second factor.
 //
 // The row that let through is not inert and cannot be taken back. `factors`
@@ -166,8 +167,8 @@ var errAlone = status.Error(codes.FailedPrecondition,
 // sign-in offers a kind nothing can check; `answer` sets `ok` only when there
 // is nothing left to prove, so it never does; and `Continue` refuses the very
 // kind it was just offered. Meanwhile `CredentialService`'s generated writes
-// are shut a method at a time, `Reset` refuses the kind
-// and so does `Enrol` -- so no call on any plane can delete it. One mistyped kind in an admin console is a
+// were shut a method at a time, `Reset` refused the kind
+// and so did `Enrol` -- so no call on any plane could delete it. One mistyped kind in an admin console is a
 // person who needs a shell on the database to sign in again.
 //
 // # Why it asks verifierOf rather than holding a list
@@ -195,10 +196,10 @@ var errAlone = status.Error(codes.FailedPrecondition,
 func Settable(kind string) error {
 	if k := kindOf(kind); k == KindTotp || k == KindWebAuthn {
 		return status.Errorf(codes.InvalidArgument,
-			"kind: %q is not something to set; a second factor is Enrol", k)
+			"kind: %s is not something to set; a second factor is Enrol", quote.Sent(k))
 	}
 	if kindOf(kind) != KindPassword {
-		return status.Errorf(codes.InvalidArgument, "kind: %q is not something this checks", kind)
+		return status.Errorf(codes.InvalidArgument, "kind: %s is not something this checks", quote.Sent(kind))
 	}
 
 	return nil
@@ -233,7 +234,7 @@ func (v Totp) Compare(stored, secret []byte, since int64) (bool, int64, error) {
 	return ok, step, nil
 }
 
-// Burn is the decrypt and the three HMacs a real comparison would have done.
+// Burn is the decrypt and the three HMACs a real comparison would have done.
 //
 // Against a seed this deployment made rather than a constant, so that the
 // unwrap costs what an unwrap costs. What is being matched is the **time**, and

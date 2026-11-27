@@ -16,6 +16,7 @@ import (
 	"github.com/lesomnus/roster/account"
 	"github.com/lesomnus/roster/cmd"
 	rstr "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/core"
 	"github.com/lesomnus/roster/server/keys"
 )
 
@@ -43,7 +44,7 @@ import (
 //
 // Into a file when `out` names a directory -- `roster account provision`, run
 // beside a process of its own -- and into memory when it does not, which is
-// what `roster serve` asks for when `account.key` and `account.keys` say nothing: a key made at
+// what `roster serve` asks for when `account.deployment_key` and `account.tenant_keys` say nothing: a key made at
 // start, which is one replica, exactly as `account.seal` reads an empty value.
 // Either way the row is a key like any other. It is in the trail, it can be
 // revoked, and a restart is a rotation -- so what a deployment gives up by
@@ -55,7 +56,7 @@ import (
 // somebody's. `docker/customer.sh` has minted a holder and a key of this name
 // by hand for as long as it existed, which is what makes this the replacement
 // for a runbook step rather than a second name for one.
-const accountProvisioned = "account"
+const accountProvisioned = core.AccountRole
 
 // provisionAccount ensures the account app's rows in every tenant that has a
 // name, mints its one deployment key, and answers with the key and how many
@@ -115,24 +116,36 @@ func holderNamed(ctx context.Context, s *cmd.Server, at *rstr.TenantRef, alias s
 		return nil, false, err
 	}
 
+	got, err := labelled(ctx, s, rstr.HolderRef_builder{
+		Slug: rstr.HolderRefBySlug_builder{Alias: z.Ptr(alias), Tenant: at}.Build(),
+	}.Build(), labels)
+	if err != nil {
+		return nil, false, err
+	}
+
+	return got, false, nil
+}
+
+// labelled writes `labels` on the holder `ref` where it lacks them or says
+// otherwise, leaving the rest of its labels as they are, and answers with its
+// identifier. Nothing is written where nothing would change.
+func labelled(ctx context.Context, s *cmd.Server, ref *rstr.HolderRef, labels map[string]string) ([]byte, error) {
 	got, err := s.Ungated.Holder().Get(ctx, rstr.HolderGetRequest_builder{
-		Ref: rstr.HolderRef_builder{
-			Slug: rstr.HolderRefBySlug_builder{Alias: z.Ptr(alias), Tenant: at}.Build(),
-		}.Build(),
+		Ref:    ref,
 		Select: rstr.HolderSelect_builder{Labels: z.Ptr(true), DateUpdated: z.Ptr(true)}.Build(),
 	}.Build())
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	if next, ok := withLabels(got.GetLabels(), labels); ok {
 		if _, err := s.Ungated.Holder().Patch(ctx, rstr.HolderPatchRequest_builder{
 			Ref: rstr.HolderRef_builder{Id: got.GetId()}.Build(), Labels: next, DateUpdated: got.GetDateUpdated(),
 		}.Build()); err != nil {
-			return nil, false, err
+			return nil, err
 		}
 	}
 
-	return got.GetId(), false, nil
+	return got.GetId(), nil
 }
 
 // holderFound is the holder called `alias` in the tenant, or nil where there is
@@ -302,9 +315,12 @@ func (h holding) String() string {
 	return strings.Join(out, "; ")
 }
 
-// holdingOf reads what `who` holds, leaving out bindings to `except`: the role
-// being given, which a second run finds already bound and which is not news.
-func holdingOf(ctx context.Context, s *cmd.Server, who []byte, except []byte) (holding, error) {
+// holdingOf reads what `who` holds, leaving out bindings to `except`: the
+// roles being given, which a second run finds already bound and which are not
+// news. And a binding of roster's for `who` itself (`Binding.app`), which is
+// what `roster app install` writes so that an app reads and writes what is its
+// own, and is not news either.
+func holdingOf(ctx context.Context, s *cmd.Server, who []byte, except ...[]byte) (holding, error) {
 	ref := rstr.HolderRef_builder{Id: who}.Build()
 	out := holding{}
 
@@ -321,7 +337,10 @@ func holdingOf(ctx context.Context, s *cmd.Server, who []byte, except []byte) (h
 		}
 		for _, v := range vs.GetItems() {
 			r := v.GetRole().GetId()
-			if bytes.Equal(r, except) || seen[string(r)] {
+			if bytes.Equal(v.GetApp().GetId(), who) {
+				continue
+			}
+			if slices.ContainsFunc(except, func(e []byte) bool { return bytes.Equal(r, e) }) || seen[string(r)] {
 				continue
 			}
 			seen[string(r)] = true

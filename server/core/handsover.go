@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -69,9 +70,15 @@ type handedOver struct {
 // (`escalate.go`, `mayWriteAWayIn` and `mayReach`).
 var aPersonsVerbs = []string{
 	app.ApiKeyService_Issue_FullMethodName,
+	// A delegation handed to an app acts as whoever it is of.
+	app.DelegationService_Issue_FullMethodName,
 	app.CredentialService_Issue_FullMethodName,
 	app.CredentialService_Enrol_FullMethodName,
 	app.CredentialService_Unlock_FullMethodName,
+	// A badge is a way in at every station that asks, as whoever it is
+	// written for; a lock cleared is guesses given back.
+	app.BadgeService_Enrol_FullMethodName,
+	app.BadgeService_Unlock_FullMethodName,
 	app.IdentityService_Add_FullMethodName,
 	// The subject of an account somebody already has, moved to one the caller
 	// names (`identity.go`, `Resubject`): whoever the directory says that is
@@ -134,9 +141,9 @@ var handsOver = []handedOver{
 			"another issuer, or added again under a name, is where its people are asked from then on",
 	},
 	{
-		// `Verify` answers the link to its caller, as `Link` does (#309).
-		grant:   "emailserviceverify-with-confirm",
-		methods: []string{app.EmailService_Verify_FullMethodName},
+		// `Claim` answers the link to its caller, as `Link` does (#309).
+		grant:   "emailserviceclaim-with-confirm",
+		methods: []string{app.EmailService_Claim_FullMethodName},
 		readsAs: "may confirm addresses",
 		tenant: "any address, proved with no mailbox read: the link that proves one is answered to whoever " +
 			"asked for it, and `EmailService/Confirm` spends one",
@@ -159,6 +166,16 @@ var handsOver = []handedOver{
 			"signs in through a directory and holds no more than whoever is given it",
 		deployment: "an address proved on the caller's word, with no mailbox read, for anybody of any tenant who " +
 			"signs in through a directory",
+	},
+	{
+		// Taken only through a delegation of an app that holds it across the
+		// tenant, and only for the person's own row (`identity.go`, `Attest`):
+		// held anywhere smaller, or by a deployment key as itself, it does
+		// nothing.
+		grant:   "identityserviceattest",
+		methods: []string{app.IdentityService_Attest_FullMethodName},
+		readsAs: "may connect the accounts people sign in with",
+		tenant:  "whoever holds it vouches for any account a person of the tenant connects through it",
 	},
 	{
 		// The tenant's as a whole (`nomination.go`).
@@ -194,6 +211,21 @@ var handsOver = []handedOver{
 			"all of it",
 		deployment: "everything whoever is given it holds, handed to anybody of any tenant -- no more than " +
 			"that, and all of it",
+	},
+	{
+		// Putting somebody in a group asks whether the one doing it holds
+		// what the group hands out, and a group's manager is in it and holds
+		// it (`agree.go`, `mayJoin`): so whoever binds a role to a group has
+		// chosen its manager as who gives it out. The heading is about the
+		// binding; the verb it hands over by is this one.
+		grant:   "a-role-bound-to-a-group",
+		methods: []string{app.GroupMembershipService_Add_FullMethodName},
+		readsAs: "may put people in groups",
+		tenant: "the role bound to a group of the tenant, handed to whoever it puts in the group, by whoever " +
+			"holds that role -- which a group's manager does, being in it",
+		site: "the role bound to a group of that site, handed to whoever it puts in the group, by whoever " +
+			"holds that role -- which a group's manager does, being in it",
+		deployment: "the role bound to a group of any tenant, handed to whoever it puts in the group",
 	},
 	{
 		// The tenant's as a whole (`group.go`).
@@ -279,63 +311,175 @@ var handsOver = []handedOver{
 			"is signed in",
 	},
 	{
+		// The four facts and no row (`sync.proto`), of everybody the wall
+		// shows its caller; and a stream that carries no field the schema
+		// calls somebody's leaves no row on the access record.
+		grant:   "syncservicewatch",
+		methods: []string{app.SyncService_Watch_FullMethodName},
+		readsAs: "may hear when a sign-in stops being good",
+		tenant: "the identifier, the tenant and four moments -- suspended, erased, signed out everywhere, their " +
+			"tenant closed -- of everybody of the tenant, and no row of the access record is written for it",
+		site: "the identifier, the tenant and four moments -- suspended, erased, signed out everywhere, their " +
+			"tenant closed -- of everybody of that site, and no row of the access record is written for it",
+		deployment: "the identifier, the tenant and four moments -- suspended, erased, signed out everywhere, " +
+			"their tenant closed -- of everybody of every tenant, and no row of the access record is written for it",
+	},
+	{
 		// `mayGrant` reads what the caller's **holder** is bound, and not the
 		// list of the credential that asks: it is how a terminal is signed in
 		// (`account`, the device grant). Said of the tenant, where a key is
 		// held: a key names no site, so what is held in one is put on none,
 		// and a key of the deployment's own hands out nothing.
-		grant:   "a-key-that-mints-keys",
-		methods: []string{app.ApiKeyService_Issue_FullMethodName},
+		//
+		// And `DelegationService/Issue`, which #567 added, by the same rule
+		// (`delegation.go`, `Issue`): what a delegation carries is asked of
+		// what the person may call, and not of the credential that asks, so
+		// one listed alone hands an app of the tenant a delegation of anything
+		// they may call.
+		grant: "a-key-that-mints-keys",
+		methods: []string{
+			app.ApiKeyService_Issue_FullMethodName,
+			app.DelegationService_Issue_FullMethodName,
+		},
 		readsAs: "on a key, one method",
 		tenant: "listed on a key or a delegation, everything whoever it is for holds across the tenant: the key " +
-			"it mints lists anything they are bound, and the list it was itself minted with is not asked",
+			"or the delegation it mints lists anything they are bound, and the list it was itself minted with is not asked",
+	},
+	{
+		// The directory is whoever holds its verbs (`directory.go`): nothing
+		// ties them to the key `roster scim provision` mints. A person is no
+		// site's, so making one is the tenant's as a whole.
+		grant: "a-directorys-key",
+		methods: []string{
+			app.HolderService_Provision_FullMethodName,
+			app.HolderService_Deactivate_FullMethodName,
+			app.HolderService_Tell_FullMethodName,
+		},
+		readsAs: "a sync job",
+		tenant: "people made in the tenant, and whoever signs in through its connection suspended -- the " +
+			"tenant's last administrator among them",
+		deployment: "people made in any tenant, and whoever signs in through the connection that tenant " +
+			"provisions through suspended -- its last administrator among them",
 	},
 	{
 		// The one of what is somebody's own that is worth knowing (`own.go`).
 		grant:   "the-self-service-role",
-		methods: []string{app.IdentityService_Add_FullMethodName},
+		methods: []string{app.IdentityService_Attest_FullMethodName},
 		readsAs: "may link an account at a provider to their own",
-		own:     "an account at a provider written onto their own row, with no proof that the account is theirs",
+		own:     "an account at a provider written onto their own row on the word of any app the tenant bound `IdentityService/Attest` across the tenant",
 	},
+}
+
+// allOfRoster is what a method covering every grant of the page is answered
+// instead of them: `/roster.*/*`, which is the tenant. Answered each grant, it
+// was twenty notes for the commonest binding there is, each saying the pattern
+// reads as something nobody reads it as; what it is, the page's own entry for
+// a pattern says, and the rest are parts of what whoever binds it knows they
+// gave. `%d` is how many others the page has where it would be held.
+var allOfRoster = handedOver{
+	grant:   "a-pattern",
+	pattern: true,
+	readsAs: "every method roster serves",
+	tenant: "every one a later release adds too, the day it is added: all %d other grants on the page, across " +
+		"the tenant, which is the tenant itself, as `everything` holds it",
+	site: "every one a later release adds too, the day it is added: all %d other grants on the page that a " +
+		"site's binding hands over, of the people of that site",
+	deployment: "every one a later release adds too, the day it is added: all %d other grants on the page, in " +
+		"every tenant",
+}
+
+// CoversThePage is a method that covers every method of every grant of the
+// page, which is answered as [allOfRoster].
+func CoversThePage(m string) bool {
+	for _, g := range handsOver {
+		for _, v := range g.methods {
+			if !frame.Covers(m, v) {
+				return false
+			}
+		}
+	}
+
+	return true
+}
+
+// GrantsOfThePage is how many grants of the page are answered where they
+// would be `held`, on the plane `kind` is of, the one for a pattern aside.
+func GrantsOfThePage(kind string, held app.RoleHeld) int {
+	n := 0
+	for _, g := range handsOver {
+		if !g.pattern && g.at(kind, held) != "" {
+			n++
+		}
+	}
+
+	return n
+}
+
+// at is what g is where it would be held, on the plane `kind` is of.
+func (g handedOver) at(kind string, held app.RoleHeld) string {
+	switch {
+	case strings.HasPrefix(kind, keys.PrefixDeployment):
+		// Where it would be held is a customer's question. A role of this
+		// plane is exercised in every tenant, wherever it was bound.
+		return g.deployment
+	case held == app.RoleHeld_ROLE_HELD_IN_A_SITE:
+		return g.site
+	case held == app.RoleHeld_ROLE_HELD_NOWHERE:
+		return g.own
+	}
+
+	return g.tenant
 }
 
 // HandedOver is what `methods` hand over that they do not read as, where they
 // would be `held` -- by the plane `kind` is of, [keys.PrefixDeployment] or
 // [keys.PrefixTenant], as [Core] is told its own (`WithPrefix`).
 //
+// A grant is answered by its own methods that those asked about cover, and
+// not by a pattern that covers them: `/roster.CredentialService/*` does not
+// read as *may manage somebody's keys*, `CredentialService/Issue` does. A
+// method that covers every grant is answered one, [allOfRoster], wherever a
+// pattern is a grant at all.
+//
 // A function beside the method so that whatever else says it -- a note at a
 // terminal -- says it from this list.
 func HandedOver(kind string, held app.RoleHeld, methods []string) []*app.RoleHandedOver {
+	if is := allOfRoster.at(kind, held); is != "" {
+		var all []string
+		for _, m := range methods {
+			if CoversThePage(m) && !slices.Contains(all, m) {
+				all = append(all, m)
+			}
+		}
+		if len(all) > 0 {
+			return []*app.RoleHandedOver{app.RoleHandedOver_builder{
+				Grant:     allOfRoster.grant,
+				Methods:   all,
+				ReadsAs:   allOfRoster.readsAs,
+				HandsOver: fmt.Sprintf(is, GrantsOfThePage(kind, held)),
+			}.Build()}
+		}
+	}
+
 	var out []*app.RoleHandedOver
 
 	for _, g := range handsOver {
-		is := g.tenant
-		switch {
-		case strings.HasPrefix(kind, keys.PrefixDeployment):
-			// Where it would be held is a customer's question. A role of this
-			// plane is exercised in every tenant, wherever it was bound.
-			is = g.deployment
-		case held == app.RoleHeld_ROLE_HELD_IN_A_SITE:
-			is = g.site
-		case held == app.RoleHeld_ROLE_HELD_NOWHERE:
-			is = g.own
-		}
+		is := g.at(kind, held)
 		if is == "" {
 			continue
 		}
 
 		var by []string
-		for _, m := range methods {
-			if slices.Contains(by, m) {
-				continue
+		if g.pattern {
+			for _, m := range methods {
+				if strings.Contains(m, "*") && !slices.Contains(by, m) {
+					by = append(by, m)
+				}
 			}
-
-			reaches := slices.ContainsFunc(g.methods, func(v string) bool { return frame.Covers(m, v) })
-			if g.pattern {
-				reaches = strings.Contains(m, "*")
-			}
-			if reaches {
-				by = append(by, m)
+		}
+		for _, v := range g.methods {
+			if !slices.Contains(by, v) && slices.ContainsFunc(methods, func(m string) bool { return frame.Covers(m, v) }) {
+				by = append(by, v)
 			}
 		}
 		if len(by) == 0 {

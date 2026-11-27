@@ -180,10 +180,20 @@ type Config struct {
 	// something the deployment knows and the request does not.
 	InsecureCookie bool
 
-	// Terminal is whether `roster sign-in` works here: see [cmd.AccountConfig]'s
-	// field of the same name for why it is off unless a deployment says so. Off,
-	// the four `/device` endpoints answer 501 and the page draws nothing.
+	// Terminal is whether `roster sign-in` works here, and an app asking to act
+	// for somebody (`delegate`): see [cmd.AccountConfig]'s field of the same
+	// name for why it is off unless a deployment says so. Off, the four
+	// `/device` endpoints answer 501 and the page draws nothing.
 	Terminal bool
+
+	// DelegationLife is `delegation.life`, read from the file this app was
+	// started with, or handed the value `roster serve` read: how long a
+	// delegation an app asks for at a terminal's sign-in lives. The person
+	// approving is told it, and what is minted ends that long after their
+	// yes. The command always hands it what the file says, the
+	// configuration's default included; zero is a front door that was not
+	// told, and it offers no delegation -- a key, still, as before.
+	DelegationLife time.Duration
 
 	// Static is the page, or nil for a placeholder that says where the API is.
 	Static http.Handler
@@ -212,12 +222,11 @@ type Config struct {
 // intersection -- and what does is their tenant's `self-service` role, which
 // everybody of it holds over what is their own (`server/core`, `own.go`). So
 // a tenant that does not want self-service key minting takes `ApiKey.Issue`
-// out of that role. `Email.Verify` is not on it, and a person's delegation
+// out of that role. `Email.Claim` is not on it, and a person's delegation
 // does not carry it past the gate: the link that confirms an address is minted
 // by this app, as itself, and mailed (`verify` below).
 var Methods = []string{
 	rstr.MeService_Get_FullMethodName,
-	rstr.MeService_Unlink_FullMethodName,
 	rstr.MeService_SignOutEverywhere_FullMethodName,
 	rstr.MeService_Leave_FullMethodName,
 	rstr.HolderService_Get_FullMethodName,
@@ -225,7 +234,10 @@ var Methods = []string{
 	rstr.HolderService_Portray_FullMethodName,
 	rstr.ApiKeyService_List_FullMethodName,
 	rstr.ApiKeyService_Erase_FullMethodName,
-	rstr.IdentityService_Add_FullMethodName,
+	// *Connect*: the account the round trip to a provider proved, written
+	// onto the person's row on this app's word ([App.callback]).
+	rstr.IdentityService_Attest_FullMethodName,
+	rstr.IdentityService_Erase_FullMethodName,
 	rstr.EmailService_List_FullMethodName,
 	rstr.EmailService_Get_FullMethodName,
 	rstr.EmailService_Add_FullMethodName,
@@ -236,6 +248,9 @@ var Methods = []string{
 	rstr.CredentialService_Erase_FullMethodName,
 	rstr.DelegationService_List_FullMethodName,
 	rstr.DelegationService_Erase_FullMethodName,
+	// An app asking, at a terminal's sign-in, to act for the person: the
+	// approval mints its delegation as them ([App.deviceDelegate]).
+	rstr.DelegationService_Issue_FullMethodName,
 }
 
 // Calls is what this app calls **as itself**, with the tenant's key, and the
@@ -266,6 +281,11 @@ var Calls = append([]string{
 	rstr.ConnectionService_List_FullMethodName,
 	rstr.ConnectionService_Get_FullMethodName,
 	rstr.IdentityService_Get_FullMethodName,
+	// A first sign-in's link, as itself: the account a provider vouched for,
+	// written onto somebody already here who has none there
+	// (`arrives.Providers`). Held across the tenant, as whoever links
+	// somebody else holds it.
+	rstr.IdentityService_Add_FullMethodName,
 	// Whether the person an invitation names has arrived yet
 	// (`cli.LoginMethods` says why).
 	rstr.HolderService_SignsIn_FullMethodName,
@@ -282,10 +302,10 @@ var Calls = append([]string{
 	rstr.DelegationService_Revoke_FullMethodName,
 	rstr.CredentialService_Issue_FullMethodName,
 	// The link that confirms an address, minted by this app as itself and
-	// mailed (`verify`), and spent by what its page posts. `Verify` is here
+	// mailed (`verify`), and spent by what its page posts. `Claim` is here
 	// and not on [Methods]: it answers the link to its caller, and through
 	// the page's road that caller was a browser.
-	rstr.EmailService_Verify_FullMethodName,
+	rstr.EmailService_Claim_FullMethodName,
 	rstr.EmailService_Confirm_FullMethodName,
 
 	// What a tenant's profile setting fills at a sign-in here, as the Login
@@ -306,7 +326,10 @@ var Calls = append([]string{
 
 // EnvSecret resolves `env:NAME` and refuses every other scheme. A second scheme
 // -- a file, a secrets manager -- is a deployment's to add through
-// [Config.Secret]; roster's own vocabulary is this one.
+// [Config.Secret]; roster's own vocabulary for a row's reference is this one.
+// It is the row's own, and not the configuration file's: a value of the file
+// kept somewhere else is the loader's to read, written `${env:NAME}` or
+// `${file:/path}`.
 //
 // Its refusals name **no app**, though this package is one. Three things call
 // it -- the account app, the directory and the Login App -- and a message that
@@ -498,13 +521,13 @@ func New(ctx context.Context, c Config) (*App, error) {
 		Vouch:      rstr.NewVouchServiceClient(conn),
 		Delegation: rstr.NewDelegationServiceClient(conn),
 		Methods:    Methods,
-		Tenant: func(ctx context.Context, host string) (string, error) {
+		Tenant: func(ctx context.Context, host string) (*rstr.VouchTenant, error) {
 			t, err := a.tenantOf(ctx, host)
 			if err != nil {
-				return "", frontdoor.ErrUnknownHost
+				return nil, frontdoor.ErrUnknownHost
 			}
 
-			return t.alias, nil
+			return rstr.VouchTenant_builder{Id: t.id.Bytes()}.Build(), nil
 		},
 		// And held to it: every tenant is here at names of its own, and a
 		// browser's cookie goes to all of them.
@@ -943,7 +966,7 @@ func (a *App) addWay(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no", http.StatusForbidden)
 		return
 	}
-	if !lets(me, rstr.IdentityService_Add_FullMethodName) {
+	if !lets(me, rstr.IdentityService_Attest_FullMethodName) {
 		http.Error(w, "your organisation does not let its people connect an account themselves", http.StatusForbidden)
 		return
 	}
@@ -1059,11 +1082,15 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 		// signed in, and whether their tenant lets them, is roster's, and a
 		// write made as them is asked both. A round trip is ten minutes long,
 		// and one begun before somebody signed out finished after it.
+		//
+		// `Attest`, which is taken only through a delegation whose app holds
+		// it across the tenant: this app's role is roster's reason to believe
+		// the round trip happened (`server/core`, `identity.go`).
 		err := status.Error(codes.Unauthenticated, "nobody is signed in")
 		if now, ok := a.door.Who(ctx, r); ok && now == f.who {
 			var theirs context.Context
 			if theirs, err = a.door.Acting(ctx, r); err == nil {
-				_, err = a.roster.Identity().Add(f.tenant.on(theirs), rstr.IdentityAddRequest_builder{
+				_, err = a.roster.Identity().Attest(f.tenant.on(theirs), rstr.IdentityAttestRequest_builder{
 					Holder:   rstr.HolderRef_builder{Id: f.who.Bytes()}.Build(),
 					Provider: who.Provider,
 					Subject:  who.Subject,
@@ -1086,9 +1113,22 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 		case codes.OK:
 			why = "ok"
 		case codes.AlreadyExists:
+			// Either the account is on a row already, theirs or somebody
+			// else's, or they have another account at this provider: roster
+			// answers both as a row that exists already, and the page says
+			// which.
 			why = "taken"
-		case codes.InvalidArgument:
-			why = "already"
+			if _, err := a.roster.Identity().Get(as, rstr.IdentityGetRequest_builder{
+				Ref: rstr.IdentityRef_builder{
+					Subject: rstr.IdentityRefBySubject_builder{
+						TenantId: f.tenant.id.Bytes(),
+						Provider: proto.String(who.Provider),
+						Subject:  proto.String(who.Subject),
+					}.Build(),
+				}.Build(),
+			}.Build()); status.Code(err) == codes.NotFound {
+				why = "already"
+			}
 		default:
 			fmt.Fprintf(os.Stderr, "account: link %s/%s: %v\n", who.Provider, who.Subject, err)
 		}
@@ -1458,7 +1498,7 @@ func (a *App) recover(w http.ResponseWriter, r *http.Request) {
 		}
 
 		res, err := a.vouch.Link(t.on(ask), rstr.VouchLinkRequest_builder{
-			Who: rstr.VouchWho_builder{Tenant: t.alias, Address: address}.Build(),
+			Who: rstr.VouchWho_builder{Tenant: rstr.VouchTenant_builder{Id: t.id.Bytes()}.Build(), Address: address}.Build(),
 		}.Build())
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "account: recover at %s: %s\n", t.alias, mail.Redact(err.Error()))
@@ -1551,8 +1591,25 @@ func (a *App) redeem(w http.ResponseWriter, r *http.Request) {
 		}
 
 		reset, err := a.roster.Credential().Issue(as, rstr.CredentialIssueRequest_builder{
-			Ref: rstr.HolderRef_builder{Id: res.GetVerified().GetHolder()}.Build(),
+			Holder: rstr.HolderRef_builder{Id: res.GetVerified().GetHolder()}.Build(),
 		}.Build())
+		if status.Code(err) == codes.PermissionDenied {
+			// Refused, and not failed. Most often it is the rule about a way
+			// in: they hold a role of roster's this front door does not, and
+			// a front door writes no credential of somebody who holds more
+			// than it (`server/core/escalate.go`, `mayReach`), so a mailbox
+			// does not become such an account's password. But roster says no
+			// more than the code, and the same code is this app's own key not
+			// allowed `CredentialService/Issue`, or a roster that cannot say
+			// what anybody holds; so the page says what is true of all three,
+			// and why is the log's, in the server's sentence
+			// (`docs/operating.md`). The link is spent by now: `Vouch.Redeem`
+			// cannot know a password is what it is spent for, and this app
+			// cannot ask before it is.
+			fmt.Fprintf(os.Stderr, "account: no password after redeem at %s: %v\n", t.alias, err)
+			page(w, http.StatusForbidden, notByMail)
+			return
+		}
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "account: reset after redeem at %s: %v\n", t.alias, err)
 			http.Error(w, "the link is good and the password could not be made; ask an operator", http.StatusInternalServerError)
@@ -1622,7 +1679,7 @@ func (a *App) answered(w http.ResponseWriter, r *http.Request) (string, *tenant,
 // verify mails a link that proves one of the signed-in person's addresses.
 //
 // The row is read as the person, through their delegation, and the link is
-// minted by this app as itself: `Email.Verify` answers the link to whoever
+// minted by this app as itself: `Email.Claim` answers the link to whoever
 // calls it, so it is not a call the page makes -- it is not on [Methods] -- and
 // the reason there is a route here at all is delivery: the app mails, roster
 // does not. The address is read off the row, never from the request.
@@ -1680,7 +1737,7 @@ func (a *App) verify(w http.ResponseWriter, r *http.Request) {
 	}
 	defer done()
 
-	res, err := a.roster.Email().Verify(t.on(ctx), rstr.EmailVerifyRequest_builder{Ref: ref}.Build())
+	res, err := a.roster.Email().Claim(t.on(ctx), rstr.EmailClaimRequest_builder{Ref: ref}.Build())
 	if err != nil {
 		if status.Code(err) == codes.PermissionDenied {
 			http.Error(w, "no", http.StatusForbidden)
@@ -1771,7 +1828,7 @@ func (a *App) claim(w http.ResponseWriter, r *http.Request) {
 	}
 	defer done()
 
-	res, err := a.roster.Email().Verify(t.on(ctx), rstr.EmailVerifyRequest_builder{
+	res, err := a.roster.Email().Claim(t.on(ctx), rstr.EmailClaimRequest_builder{
 		Ref: rstr.EmailRef_builder{
 			At: rstr.EmailRefByAt_builder{TenantId: t.id.Bytes(), Address: proto.String(address)}.Build(),
 		}.Build(),
@@ -1938,8 +1995,8 @@ func (a *App) leaveLink(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusAccepted)
 	_ = json.NewEncoder(w).Encode(struct {
 		Address     string    `json:"address"`
-		DateExpires time.Time `json:"date_expires"`
-	}{res.GetAddress(), res.GetDateExpires().AsTime()})
+		DateExpired time.Time `json:"date_expired"`
+	}{res.GetAddress(), res.GetDateExpired().AsTime()})
 }
 
 // leaving is where a link that deletes an account lands: a page that asks for
@@ -2124,6 +2181,16 @@ const noSecond = `<!doctype html><meta charset="utf-8"><title>not recovered</tit
 <h1>This account is not recovered by mail</h1>
 <p>It asks for a second proof when somebody signs in, and a link in a message is not one. Nothing has changed: your password is the one you had.</p>
 <p>Whoever administers your organisation can give you a new password.</p></main>`
+
+// What a recovery link ends at where roster refused this app the password:
+// for somebody who holds a role of roster's that this front door does not,
+// and for the two faults of a deployment that answer the same code. True of
+// all three, and so it says what happened and who mends it, and not why.
+const notByMail = `<!doctype html><meta charset="utf-8"><title>not recovered</title>
+<main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem">
+<h1>A new password could not be given through this page</h1>
+<p>Nothing has changed: your password is the one you had, and this link is used up.</p>
+<p>An administrator of your organisation gives you a new password -- at the admin console, on your panel, or with <code>roster vouch reset</code> -- and so can the operator of this service.</p></main>`
 
 // The two pages those end at. Plain HTML, because a person arriving from a
 // mail client has no session and the page has one thing to say.

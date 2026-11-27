@@ -105,9 +105,9 @@ func TestAnAttestationIsOneOfATransaction(t *testing.T) {
 		return func(s app.Server) error {
 			_, err := s.Email().Attest(b.door, app.EmailAttestRequest_builder{
 				Holder:    app.HolderRef_builder{Id: ceo.Bytes()}.Build(),
-				Address:   z.Ptr(address),
+				Address:   address,
 				VouchedBy: app.IdentityRef_builder{Id: who.GetId()}.Build(),
-				Verified:  z.Ptr(verified),
+				Verified:  verified,
 			}.Build())
 
 			return err
@@ -172,7 +172,7 @@ func TestAClaimIsSpentInsideATransaction(t *testing.T) {
 
 	ceo := b.holder(t, b.ctx, b.Contoso, "ceo")
 	door := b.as(b.ctx, b.holder(t, b.ctx, b.Contoso, "front-door"), b.Contoso)
-	v, err := b.Walled.Email().Verify(door, app.EmailVerifyRequest_builder{
+	v, err := b.Walled.Email().Claim(door, app.EmailClaimRequest_builder{
 		Ref:    app.EmailRef_builder{At: app.EmailRefByAt_builder{TenantId: b.Contoso.Bytes(), Address: z.Ptr(theirs)}.Build()}.Build(),
 		Holder: app.HolderRef_builder{Id: ceo.Bytes()}.Build(),
 	}.Build())
@@ -214,11 +214,11 @@ func TestAnAddressDoesNotMoveWhereItsWritesCannotBeOne(t *testing.T) {
 	x.NoError(err)
 	_, err = bare.Email().Attest(ctx, app.EmailAttestRequest_builder{
 		Holder:    app.HolderRef_builder{Id: ceo.Bytes()}.Build(),
-		Address:   z.Ptr(theirs),
+		Address:   theirs,
 		VouchedBy: app.IdentityRef_builder{Id: who.GetId()}.Build(),
-		Verified:  z.Ptr(true),
+		Verified:  true,
 	}.Build())
-	x.Equal(codes.FailedPrecondition, status.Code(err), "%v", err)
+	x.Equal(codes.Unimplemented, status.Code(err), "a server not set up to make the writes one: %v", err)
 
 	v, err := b.Ungated.Email().Get(ctx, app.EmailGetRequest_builder{
 		Ref:    app.EmailRef_builder{At: app.EmailRefByAt_builder{TenantId: b.Contoso.Bytes(), Address: z.Ptr(theirs)}.Build()}.Build(),

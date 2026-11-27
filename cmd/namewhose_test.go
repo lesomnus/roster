@@ -64,7 +64,7 @@ func TestAGeneralWriteDoesNotWriteANamePastItsProof(t *testing.T) {
 	later := claiming(t, b, b.ContosoUser, b.Contoso, "later.contoso.example")
 
 	// A deployment that turned general writes on.
-	g, err := b.Grpc(ctx, cmd.Config{Server: config.ServerConfig{AllowGeneralWrites: true}})
+	g, err := b.Grpc(ctx, cmd.Config{Server: cmd.ServerConfig{ServerConfig: config.ServerConfig{AllowGeneralWrites: true}}})
 	x.NoError(err)
 	conn := pdtest.Serve(t, g)
 	wire := asOverTheWire(ctx, b.ContosoUser)
@@ -80,8 +80,6 @@ func TestAGeneralWriteDoesNotWriteANamePastItsProof(t *testing.T) {
 		Ref: app.HostRef_builder{Id: h.GetId()}.Build(), Name: z.Ptr("never-proved.victim.example"), DateUpdated: h.GetDateUpdated(),
 	}.Build())
 	notServed("Host.Patch", err)
-	_, err = hosts.Apply(wire, app.HostApplyRequest_builder{Ref: app.HostRef_builder{Id: h.GetId()}.Build()}.Build())
-	notServed("Host.Apply", err)
 
 	_, err = front.New(b.Ungated).WhoseHost(ctx, app.FrontWhoseHostRequest_builder{Host: "never-proved.victim.example"}.Build())
 	x.Equal(codes.NotFound, status.Code(err), "a name nobody proved answers a tenant: %v", err)
@@ -89,12 +87,10 @@ func TestAGeneralWriteDoesNotWriteANamePastItsProof(t *testing.T) {
 	proofs := app.NewHostProofServiceClient(conn)
 	_, err = proofs.Patch(wire, app.HostProofPatchRequest_builder{
 		Ref:         app.HostProofRef_builder{Id: later.GetId()}.Build(),
-		DateExpires: timestamppb.New(time.Now().Add(100 * 365 * 24 * time.Hour)),
+		DateExpired: timestamppb.New(time.Now().Add(100 * 365 * 24 * time.Hour)),
 		DateUpdated: later.GetDateUpdated(),
 	}.Build())
 	notServed("HostProof.Patch", err)
-	_, err = proofs.Apply(wire, app.HostProofApplyRequest_builder{Ref: app.HostProofRef_builder{Id: later.GetId()}.Build()}.Build())
-	notServed("HostProof.Apply", err)
 
 	tenants := app.NewTenantServiceClient(conn)
 	ref := app.TenantRef_builder{Id: b.Contoso.Bytes()}.Build()

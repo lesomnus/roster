@@ -50,7 +50,7 @@ import (
 
 const clientId = "example-app"
 
-// idp is an OpenId Provider, small but not a mock: it serves the documents
+// idp is an OpenID Provider, small but not a mock: it serves the documents
 // `go-oidc` fetches and signs tokens `go-oidc` verifies. A mock would agree
 // with whatever this package believes, which is the one thing not worth
 // checking.
@@ -260,9 +260,11 @@ func serve(t *testing.T, enrol func(rstr.Client) sso.Enrol, tenants map[string]s
 			// a sign-out makes, moved onto the entity off the sign-in flow.
 			"/roster.DelegationService/Revoke",
 			"/roster.MeService/Get",
-			"/roster.MeService/Unlink",
 			"/roster.MeService/SignOutEverywhere",
-			"/roster.IdentityService/Add",
+			// Across the tenant, which is this app vouching for the account a
+			// person connects through it (`IdentityService/Attest`).
+			"/roster.IdentityService/Attest",
+			"/roster.IdentityService/Erase",
 			"/roster.ApiKeyService/Issue",
 			"/roster.ApiKeyService/Erase",
 
@@ -719,7 +721,7 @@ func TestAPasswordSignInReadsItsOwnRecord(t *testing.T) {
 	// something the front door may do, and `VouchService/Set` is not on its
 	// role. See `roster init` and roadmap.md's item 10.
 	_, err = d.ungated.Credential().Set(ctx, rstr.CredentialSetRequest_builder{
-		Ref:    rstr.HolderRef_builder{Id: h.GetId()}.Build(),
+		Holder: rstr.HolderRef_builder{Id: h.GetId()}.Build(),
 		Secret: []byte("correct horse battery staple"),
 	}.Build())
 	x.NoError(err)
@@ -952,7 +954,7 @@ func TestTheTenantComesFromRoster(t *testing.T) {
 	x.NoError(err)
 
 	_, err = d.ungated.Credential().Set(ctx, rstr.CredentialSetRequest_builder{
-		Ref:    rstr.HolderRef_builder{Id: h.GetId()}.Build(),
+		Holder: rstr.HolderRef_builder{Id: h.GetId()}.Build(),
 		Secret: []byte("correct horse battery staple"),
 	}.Build())
 	x.NoError(err)
@@ -1014,14 +1016,14 @@ func TestTwoFormsAndTheAppRemembersNothing(t *testing.T) {
 	v := vouch.New(d.ungated, d.ungated, vouch.WithKeys(d.keyring))
 
 	_, err = d.ungated.Credential().Set(ctx, rstr.CredentialSetRequest_builder{
-		Ref:    rstr.HolderRef_builder{Id: h.GetId()}.Build(),
+		Holder: rstr.HolderRef_builder{Id: h.GetId()}.Build(),
 		Secret: []byte("correct horse battery staple"),
 	}.Build())
 	x.NoError(err)
 
 	enrolled, err := d.ungated.Credential().Enrol(ctx, rstr.CredentialEnrolRequest_builder{
-		Ref:  rstr.HolderRef_builder{Id: h.GetId()}.Build(),
-		Kind: vouch.KindTotp,
+		Holder: rstr.HolderRef_builder{Id: h.GetId()}.Build(),
+		Kind:   vouch.KindTotp,
 	}.Build())
 	x.NoError(err)
 
@@ -1118,14 +1120,14 @@ func TestAWrongSecondFactorCostsTheFirstFormAgain(t *testing.T) {
 	v := vouch.New(d.ungated, d.ungated, vouch.WithKeys(d.keyring))
 
 	_, err = d.ungated.Credential().Set(ctx, rstr.CredentialSetRequest_builder{
-		Ref:    rstr.HolderRef_builder{Id: h.GetId()}.Build(),
+		Holder: rstr.HolderRef_builder{Id: h.GetId()}.Build(),
 		Secret: []byte("correct horse battery staple"),
 	}.Build())
 	x.NoError(err)
 
 	enrolled, err := d.ungated.Credential().Enrol(ctx, rstr.CredentialEnrolRequest_builder{
-		Ref:  rstr.HolderRef_builder{Id: h.GetId()}.Build(),
-		Kind: vouch.KindTotp,
+		Holder: rstr.HolderRef_builder{Id: h.GetId()}.Build(),
+		Kind:   vouch.KindTotp,
 	}.Build())
 	x.NoError(err)
 
@@ -1236,7 +1238,7 @@ func TestSomebodyRemovesAWayInFromTheirOwnPage(t *testing.T) {
 	x.NoError(err)
 
 	_, err = d.ungated.Credential().Set(ctx, rstr.CredentialSetRequest_builder{
-		Ref:    rstr.HolderRef_builder{Id: h.GetId()}.Build(),
+		Holder: rstr.HolderRef_builder{Id: h.GetId()}.Build(),
 		Secret: []byte("correct horse battery staple"),
 	}.Build())
 	x.NoError(err)
@@ -1321,7 +1323,7 @@ func TestSigningOutEverywhereEndsBothHalves(t *testing.T) {
 	x.NoError(err)
 
 	_, err = d.ungated.Credential().Set(ctx, rstr.CredentialSetRequest_builder{
-		Ref:    rstr.HolderRef_builder{Id: h.GetId()}.Build(),
+		Holder: rstr.HolderRef_builder{Id: h.GetId()}.Build(),
 		Secret: []byte("correct horse battery staple"),
 	}.Build())
 	x.NoError(err)
@@ -1531,7 +1533,7 @@ func TestAddingAWayInIsRoutedNow(t *testing.T) {
 		x := require.New(t)
 
 		_, err := d.ungated.Role().Narrow(ctx, rstr.RoleNarrowRequest_builder{
-			Ref: own, Methods: []string{rstr.IdentityService_Add_FullMethodName},
+			Ref: own, Methods: []string{rstr.IdentityService_Attest_FullMethodName},
 		}.Build())
 		x.NoError(err)
 
@@ -1546,7 +1548,7 @@ func TestAddingAWayInIsRoutedNow(t *testing.T) {
 	// Put back, which is the role as a tenant is made with it. Nobody is
 	// bound anything: it is not a role that names a verb about anybody.
 	_, err = d.ungated.Role().Widen(ctx, rstr.RoleWidenRequest_builder{
-		Ref: own, Methods: []string{rstr.IdentityService_Add_FullMethodName},
+		Ref: own, Methods: []string{rstr.IdentityService_Attest_FullMethodName},
 	}.Build())
 	x.NoError(err)
 
@@ -1645,7 +1647,7 @@ func TestSomebodyMintsAKeyFromTheirOwnPage(t *testing.T) {
 	x.NoError(err)
 
 	_, err = d.ungated.Credential().Set(ctx, rstr.CredentialSetRequest_builder{
-		Ref:    rstr.HolderRef_builder{Id: h.GetId()}.Build(),
+		Holder: rstr.HolderRef_builder{Id: h.GetId()}.Build(),
 		Secret: []byte("correct horse battery staple"),
 	}.Build())
 	x.NoError(err)
@@ -1759,7 +1761,7 @@ func TestSomebodyChangesTheirPasswordAndAddsAFactor(t *testing.T) {
 
 	const first = "correct horse battery staple"
 	_, err = d.ungated.Credential().Set(ctx, rstr.CredentialSetRequest_builder{
-		Ref:    rstr.HolderRef_builder{Id: h.GetId()}.Build(),
+		Holder: rstr.HolderRef_builder{Id: h.GetId()}.Build(),
 		Secret: []byte(first),
 	}.Build())
 	x.NoError(err)

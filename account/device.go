@@ -1,18 +1,22 @@
 package account
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/lesomnus/payday/pdid"
 
@@ -103,11 +107,28 @@ const (
 type device struct {
 	tenant  string   // whose front door began it, by alias
 	name    string   // what the terminal calls itself, for the key's own name
+	app     string   // the app the key is for, by alias in the tenant; empty is roster's
 	methods []string // what it asked to be allowed
+
+	// scope is the app's own word about the key, as it will be stored
+	// (`ApiKey.scope`), and ends is when the key stops working, zero for a
+	// key that does not. Each is what the person approving is shown.
+	scope string
+	ends  time.Time
+
+	// delegate is that what is asked for is a delegation issued to `app`,
+	// for it to act as the person at roster, and not a key.
+	delegate bool
 
 	// token is the key, once somebody approved it, and is handed over once.
 	token  string
 	denied bool
+
+	// refused is roster's sentence where somebody said yes and roster would
+	// not make what was asked for, as the approval page was shown it; empty
+	// is not refused. The code is finished then, and the next poll is told
+	// this and nothing more ([devices.polled]).
+	refused string
 
 	// answering is that somebody's answer is being acted on: the row is taken
 	// for it under the lock and given back, answered or not, under it.
@@ -195,25 +216,36 @@ func (d *devices) put(code, user string, v *device) (ok, full bool) {
 // nothing. Called with the lock held.
 func (d *devices) row(user, tenant string) (*device, bool) {
 	v, ok := d.byUser[strings.ToUpper(strings.TrimSpace(user))]
-	if !ok || v.tenant != tenant || time.Now().After(v.expires) || v.token != "" || v.denied || v.answering {
+	if !ok || v.tenant != tenant || time.Now().After(v.expires) || v.token != "" || v.denied || v.refused != "" || v.answering {
 		return nil, false
 	}
 
 	return v, true
 }
 
+// asking is what a terminal asked for, as the page is told it.
+type asking struct {
+	name     string
+	app      string
+	methods  []string
+	scope    string
+	ends     time.Time
+	delegate bool
+	expires  time.Time
+}
+
 // waiting is what the terminal a `user_code` names asked for: its name, the
-// methods, and when the code runs out.
-func (d *devices) waiting(user, tenant string) (string, []string, time.Time, bool) {
+// app, the methods, whether it is a delegation, and when the code runs out.
+func (d *devices) waiting(user, tenant string) (asking, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
 	v, ok := d.row(user, tenant)
 	if !ok {
-		return "", nil, time.Time{}, false
+		return asking{}, false
 	}
 
-	return v.name, v.methods, v.expires, true
+	return asking{name: v.name, app: v.app, methods: v.methods, scope: v.scope, ends: v.ends, delegate: v.delegate, expires: v.expires}, true
 }
 
 // claim takes the row a `user_code` names for one answer, so that a second
@@ -231,8 +263,9 @@ func (d *devices) claim(user, tenant string) (*device, bool) {
 }
 
 // settle gives a claimed row back: with the key somebody's yes minted, with
-// their no, or with neither, as it was -- an answer that failed leaves the
-// code to be answered again.
+// their no, or with neither, as it was -- an answer that failed for want of
+// this app or of roster, and not because roster refused it, leaves the code
+// to be answered again ([devices.refuse] is the other).
 func (d *devices) settle(v *device, token string, denied bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -241,15 +274,27 @@ func (d *devices) settle(v *device, token string, denied bool) {
 	v.token, v.denied = token, denied
 }
 
+// refuse gives a claimed row back finished: somebody said yes and roster
+// would not make it, in the sentence they were shown. No second yes is
+// taken ([devices.row]), and the next poll is told.
+func (d *devices) refuse(v *device, said string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	v.answering = false
+	v.refused = said
+}
+
 // polled answers a poll for the row a `device_code` names: the key, once, and
-// the row gone with it; or the RFC's word for why not.
-func (d *devices) polled(code string) (token, why string) {
+// the row gone with it; or the word for why not, and for a refusal roster's
+// sentence.
+func (d *devices) polled(code string) (token, why, said string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
 	v, ok := d.byDevice[code]
 	if !ok || time.Now().After(v.expires) {
-		return "", "expired_token"
+		return "", "expired_token", ""
 	}
 
 	soon := time.Since(v.last) < deviceInterval
@@ -259,13 +304,18 @@ func (d *devices) polled(code string) (token, why string) {
 	case v.denied:
 		d.gone(code, v)
 
-		return "", "access_denied"
+		return "", "access_denied", ""
+	case v.refused != "":
+		// Told once, as a key is, and the row goes with it.
+		d.gone(code, v)
+
+		return "", "refused", v.refused
 	case v.token == "":
 		if soon {
-			return "", "slow_down"
+			return "", "slow_down", ""
 		}
 
-		return "", "authorization_pending"
+		return "", "authorization_pending", ""
 	}
 
 	// Once. The row goes with the answer, so a second poll with the same
@@ -273,7 +323,7 @@ func (d *devices) polled(code string) (token, why string) {
 	// somebody else stops being held the moment it is delivered.
 	d.gone(code, v)
 
-	return v.token, ""
+	return v.token, "", ""
 }
 
 // gone takes a row away. Called with the lock held.
@@ -366,9 +416,45 @@ func (a *App) offered(w http.ResponseWriter) bool {
 // which is the whole of the flow.
 //
 // The request is this app's own shape rather than RFC 8628's form encoding --
-// nothing but `roster sign-in` speaks to it, and there is no `client_id` to send
-// -- and the **answer** is the RFC's, so a client written against the standard
-// reads what it expects.
+// there is no `client_id` to send -- and the **answer** is the RFC's, so a
+// client written against the standard reads what it expects. It is what a
+// client of another app's writes against, `roster sign-in` beside it: an app's
+// page beginning one for the person in front of it, `foo auth login`. Its
+// fields and its refusals are a table in `docs/usage/ways-in.md`, held to this
+// function by `TestTheTerminalsBeginningIsWhatTheManualSays`.
+//
+// # It names the app
+//
+// `app` is the alias, in the tenant the request arrived at, of the app the
+// key is for (`ApiKey.app`); none is a key of roster's own, as every key
+// was. Anybody may begin one, as before: nothing is minted without the
+// person's approval, which is held to what they hold at that app.
+//
+// # Or it asks to act for them
+//
+// With `delegate`, what is asked for is a delegation issued to `app`, for that
+// app to act **as the person** at roster (`DelegationService/Issue`), and
+// `allow` is roster's methods: an app's page that writes for its
+// administrator asks this way, and presents what it is handed beside its own
+// key in `roster-as`. So `app` is required, and refused at once without one.
+//
+// # A key's scope and its end
+//
+// A key for an app may carry the app's own word about it, `scope` -- an
+// identifier of a row of the app's that lists what the key reaches there
+// (`ApiKey.scope`) -- and an end, `date_expired`, as `ApiKeyService/Issue`
+// takes them. Both are refused here as `Issue` refuses them, before anybody is
+// asked to approve what roster would refuse, and both are shown to the person
+// approving. A key asked for without an end never ends, as before.
+//
+// # A field it does not know is refused
+//
+// It was dropped: a body naming `scopes` was a key with no scope, minted as
+// though it were what was asked for, which is a key wider than its client
+// meant at the app that reads it. So a field that is none of these is refused,
+// naming it. A delegation takes neither a scope nor an end: what it is narrowed
+// to is roster's methods, and it lasts `delegation.life`, which is what the
+// person approving is told.
 func (a *App) deviceBegin(w http.ResponseWriter, r *http.Request) {
 	if !a.offered(w) {
 		return
@@ -381,10 +467,18 @@ func (a *App) deviceBegin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var in struct {
-		Name  string   `json:"name"`
-		Allow []string `json:"allow"`
+		Name        string   `json:"name"`
+		App         string   `json:"app"`
+		Allow       []string `json:"allow"`
+		Scope       string   `json:"scope"`
+		DateExpired string   `json:"date_expired"`
+		Delegate    bool     `json:"delegate"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&in); err != nil {
+	if err := strictly(http.MaxBytesReader(w, r.Body, 8<<10), &in); err != nil {
+		if name, ok := unknownField(err); ok {
+			http.Error(w, fmt.Sprintf("%s: this request has no such field", name), http.StatusBadRequest)
+			return
+		}
 		http.Error(w, "a name and what to allow", http.StatusBadRequest)
 		return
 	}
@@ -395,6 +489,55 @@ func (a *App) deviceBegin(w http.ResponseWriter, r *http.Request) {
 	if len(in.Allow) == 0 {
 		http.Error(w, "allow: which methods this terminal may call", http.StatusBadRequest)
 		return
+	}
+	// A front door that was not told how long a delegation lives cannot tell
+	// the person approving one, and it has no default of its own to say: it
+	// is a consumer, and the bound is the deployment's file's. So it offers
+	// none, in the words the switch being off has.
+	if in.Delegate && a.delegationLife() <= 0 {
+		http.Error(w, "this deployment does not let an app act for somebody here: delegation.life is not set for this front door", http.StatusNotImplemented)
+		return
+	}
+	if in.Delegate && strings.TrimSpace(in.App) == "" {
+		http.Error(w, "app: a delegation is issued to an app; name the one that is to act for you", http.StatusBadRequest)
+		return
+	}
+	if in.Delegate && in.Scope != "" {
+		http.Error(w, "scope: a delegation carries none; a scope is the word of the app a key is for", http.StatusBadRequest)
+		return
+	}
+	if in.Delegate && in.DateExpired != "" {
+		http.Error(w, "date_expired: a delegation lasts delegation.life, which is what the person approving is told", http.StatusBadRequest)
+		return
+	}
+
+	// The scope as `Issue` holds it, said again here because this is a
+	// consumer and reaches roster over the wire (`server/core`, `keyScoped`):
+	// so a terminal is refused before somebody approves what would be.
+	if in.Scope != "" && strings.TrimSpace(in.App) == "" {
+		http.Error(w, "scope: this key is roster's own and for no app, so no app is there to read a scope; a scope is the word of the app a key is for, and nothing here reads it", http.StatusBadRequest)
+		return
+	}
+	if n := len(in.Scope); n > maxKeyScope {
+		http.Error(w, fmt.Sprintf("scope: at most %d bytes, and this is %d", maxKeyScope, n), http.StatusBadRequest)
+		return
+	}
+
+	// And the end as `Issue` holds it. Nothing in a deployment's file bounds
+	// how long a key lives, so a key may end whenever it is asked to after
+	// now; roster asks it again when the key is minted.
+	var ends time.Time
+	if in.DateExpired != "" {
+		v, err := time.Parse(time.RFC3339, in.DateExpired)
+		if err != nil {
+			http.Error(w, "date_expired: when the key stops working, as RFC 3339 writes a time", http.StatusBadRequest)
+			return
+		}
+		if !v.After(time.Now()) {
+			http.Error(w, "date_expired: a key cannot have already expired", http.StatusBadRequest)
+			return
+		}
+		ends = v
 	}
 
 	code, err := arrives.Nonce()
@@ -421,9 +564,22 @@ func (a *App) deviceBegin(w http.ResponseWriter, r *http.Request) {
 			// and roster refuses a name written otherwise than it is read
 			// rather than folding it unsaid. So the page that asks somebody
 			// to approve it shows the name they will then find.
-			name:    front.Alias(in.Name),
+			name: front.Alias(in.Name),
+
+			// Taken as it is written, and not looked up: a request nobody
+			// signed would be told whether a name is somebody of the tenant,
+			// and roster does not tell an app's holder from a person's. The
+			// person approving is shown the name that was asked for, and one
+			// that is nobody is refused there ([App.deviceApprove]).
+			app:     strings.TrimSpace(in.App),
 			methods: in.Allow,
-			expires: time.Now().Add(deviceFor),
+
+			// As it will be stored, and read by nothing here: the app's own
+			// word, shown to whoever approves it as it was sent.
+			scope:    in.Scope,
+			ends:     ends,
+			delegate: in.Delegate,
+			expires:  time.Now().Add(deviceFor),
 		})
 		if full {
 			w.Header().Set("retry-after", "60")
@@ -462,7 +618,19 @@ func (a *App) deviceBegin(w http.ResponseWriter, r *http.Request) {
 //
 // The errors are RFC 8628 §3.5's, by name, because that is what a client is
 // written to read: `authorization_pending` means keep going, `slow_down` means
-// keep going more slowly, and the other two are over.
+// keep going more slowly, and `access_denied` and `expired_token` are over.
+//
+// # And one of its own: roster would not make it
+//
+// `refused` is somebody's yes that roster then refused -- a method they do
+// not hold, a name they already use, an app that is nobody, an end that
+// passed while the code waited -- with the sentence the approval page showed
+// as `error_description` (RFC 6749 §5.2's field, which §3.5 inherits), and it
+// is over too. It was `authorization_pending` until the code lapsed, a quarter
+// of an hour after the person had read the refusal. Told apart from
+// `access_denied`, which is the person's own no and carries no sentence; and
+// told whoever holds the device code, as the key would have been, the
+// sentence and nothing more of who approved it or what they hold.
 //
 // # A `POST`, with the code in its body
 //
@@ -490,9 +658,9 @@ func (a *App) devicePoll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, why := a.devices.polled(in.DeviceCode)
+	token, why, said := a.devices.polled(in.DeviceCode)
 	if why != "" {
-		deviceErr(w, why)
+		deviceErr(w, why, said)
 		return
 	}
 
@@ -501,11 +669,16 @@ func (a *App) devicePoll(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"token": token})
 }
 
-func deviceErr(w http.ResponseWriter, why string) {
+func deviceErr(w http.ResponseWriter, why, said string) {
+	out := map[string]any{"error": why}
+	if said != "" {
+		out["error_description"] = said
+	}
+
 	w.Header().Set("content-type", "application/json")
 	w.Header().Set("cache-control", "no-store")
 	w.WriteHeader(http.StatusBadRequest)
-	_ = json.NewEncoder(w).Encode(map[string]any{"error": why})
+	_ = json.NewEncoder(w).Encode(out)
 }
 
 // devicePending is the page asking what a code it has been given is for, so that
@@ -539,7 +712,7 @@ func (a *App) devicePending(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	name, methods, expires, ok := a.devices.waiting(r.URL.Query().Get("user_code"), t.alias)
+	v, ok := a.devices.waiting(r.URL.Query().Get("user_code"), t.alias)
 	if !ok {
 		// A code of another operator's is *no such code* here, which is the same
 		// answer as one that never existed: this front door serves several, and
@@ -552,11 +725,32 @@ func (a *App) devicePending(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("content-type", "application/json")
 	w.Header().Set("cache-control", "no-store")
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"name":    name,
-		"methods": methods,
-		"expires": expires.UTC().Format(time.RFC3339),
-	})
+	// And the app the key is for, which is part of what they approve: empty
+	// is a key of roster's. And whether it is that app acting as them, which
+	// is not a key at all: a page draws it in words of its own.
+	out := map[string]any{
+		"name":     v.name,
+		"app":      v.app,
+		"methods":  v.methods,
+		"delegate": v.delegate,
+		"expires":  v.expires.UTC().Format(time.RFC3339),
+	}
+	if !v.delegate {
+		// The app's word about the key as it will be stored, empty for none,
+		// and when the key ends, absent for one that does not: each is part
+		// of what they approve.
+		out["scope"] = v.scope
+		if !v.ends.IsZero() {
+			out["date_expired"] = v.ends.UTC().Format(time.RFC3339)
+		}
+	}
+	if v.delegate {
+		// How long it would last, in seconds, which is how long the yes
+		// mints it for: the page says for how long, and until when from the
+		// moment it shows it.
+		out["life"] = int(a.delegationLife().Seconds())
+	}
+	_ = json.NewEncoder(w).Encode(out)
 }
 
 // devicePage is where a terminal is told to go: `/device`, with the code in
@@ -606,11 +800,17 @@ func (a *App) deviceApprove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A field it does not know is refused, as at the beginning: `denied`
+	// for `deny` was a yes, and minted a key somebody meant to refuse.
 	var in struct {
 		UserCode string `json:"user_code"`
 		Deny     bool   `json:"deny"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&in); err != nil {
+	if err := strictly(http.MaxBytesReader(w, r.Body, 4<<10), &in); err != nil {
+		if name, ok := unknownField(err); ok {
+			http.Error(w, fmt.Sprintf("%s: this request has no such field", name), http.StatusBadRequest)
+			return
+		}
 		http.Error(w, "user_code", http.StatusBadRequest)
 		return
 	}
@@ -649,25 +849,57 @@ func (a *App) deviceApprove(w http.ResponseWriter, r *http.Request) {
 		name = "terminal"
 	}
 
-	res, err := a.roster.ApiKey().Issue(t.on(as), rstr.ApiKeyIssueRequest_builder{
+	if v.delegate {
+		a.deviceDelegate(w, t, as, who, v, name)
+		return
+	}
+
+	req := rstr.ApiKeyIssueRequest_builder{
 		Holder:  rstr.HolderRef_builder{Id: who.Bytes()}.Build(),
 		Alias:   name,
 		Methods: v.methods,
-	}.Build())
+		Scope:   v.scope,
+	}
+	if !v.ends.IsZero() {
+		req.DateExpired = timestamppb.New(v.ends)
+	}
+	if v.app != "" {
+		// For the app the terminal named, by its alias in this tenant: the
+		// methods are held to what she holds there (`ApiKey.app`).
+		req.App = rstr.HolderRef_builder{Slug: rstr.HolderRefBySlug_builder{
+			Alias:  &v.app,
+			Tenant: rstr.TenantRef_builder{Id: t.id.Bytes()}.Build(),
+		}.Build()}.Build()
+	}
+
+	res, err := a.roster.ApiKey().Issue(t.on(as), req.Build())
 	if err != nil {
-		// Not answered: the code waits for another try, or for its clock.
-		a.devices.settle(v, "", false)
 		fmt.Fprintf(os.Stderr, "account: device approve at %s: %v\n", t.alias, err)
 
-		// The two refusals worth telling apart are the rules a person can do
+		// The refusals worth telling apart are the rules a person can do
 		// something about: a method they do not hold themselves, and a name they
-		// have already used. Everything else is this app's problem and says so.
+		// have already used. Each is roster's no to what the terminal asked
+		// for, which a second yes would be answered too, and so it finishes
+		// the code and the terminal is told it ([App.devicePoll]).
 		switch status.Code(err) {
 		case codes.PermissionDenied:
-			http.Error(w, "a terminal cannot be allowed more than you hold", http.StatusForbidden)
+			a.refused(w, v, "a terminal cannot be allowed more than you hold", http.StatusForbidden)
 		case codes.AlreadyExists:
-			http.Error(w, "you already have a key called that", http.StatusConflict)
+			a.refused(w, v, "you already have a key called that", http.StatusConflict)
+		case codes.NotFound:
+			// The app the terminal named is nobody here: the words a name
+			// nobody serves is refused in.
+			a.refused(w, v, "no operator here serves this name", http.StatusNotFound)
+		case codes.InvalidArgument:
+			// What the terminal asked for, refused as `Issue` refuses it: an
+			// end that has passed while the code waited, say. In roster's
+			// words, which name the field.
+			a.refused(w, v, status.Convert(err).Message(), http.StatusBadRequest)
 		default:
+			// Everything else is this app's problem, or roster's for a
+			// moment, and says so; it is no answer to what was asked, so the
+			// code waits for another try, or for its clock.
+			a.devices.settle(v, "", false)
 			http.Error(w, "the key could not be made", http.StatusInternalServerError)
 		}
 
@@ -675,6 +907,107 @@ func (a *App) deviceApprove(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// The terminal's next poll carries this away and the row goes with it.
+	a.devices.settle(v, res.GetToken(), false)
+
+	w.Header().Set("content-type", "application/json")
+	w.Header().Set("cache-control", "no-store")
+	_ = json.NewEncoder(w).Encode(map[string]any{"name": name})
+}
+
+// refused is roster's no to a yes: the page is answered it in `words`, and
+// the code is finished with the same words, which the terminal's next poll
+// is told ([devices.refuse]).
+func (a *App) refused(w http.ResponseWriter, v *device, words string, code int) {
+	a.devices.refuse(v, words)
+	http.Error(w, words, code)
+}
+
+// maxKeyScope is the most bytes a key's scope is, roster's bound
+// (`server/core`, `MaxKeyScope`) said again by a consumer that cannot import
+// it, so that a terminal is refused before anybody approves it. roster holds
+// it to its own when the key is minted, so the two disagreeing is a refusal
+// after the yes and never a key past the bound.
+const maxKeyScope = 256
+
+// strictly reads a JSON body into `v` and refuses a field `v` does not have,
+// which the decoder would otherwise drop ([App.deviceBegin]).
+func strictly(r io.Reader, v any) error {
+	d := json.NewDecoder(r)
+	d.DisallowUnknownFields()
+
+	return d.Decode(v)
+}
+
+// unknownField is the name of the field a [strictly] read refused, as the
+// body wrote it. The decoder says it in a sentence and in no type of its own.
+func unknownField(err error) (string, bool) {
+	rest, ok := strings.CutPrefix(err.Error(), "json: unknown field ")
+	if !ok {
+		return "", false
+	}
+	name, uerr := strconv.Unquote(rest)
+	if uerr != nil {
+		return "", false
+	}
+
+	return name, true
+}
+
+// delegationLife is how long a delegation this app asks for lives, and
+// zero where it was not told: then it offers none ([App.deviceBegin]).
+func (a *App) delegationLife() time.Duration { return a.c.DelegationLife }
+
+// deviceDelegate is the yes to an app asking to act for the person: a
+// delegation issued to that app, minted with `DelegationService/Issue` as
+// them, through the delegation in their session, as a key is minted. Its
+// methods are held to what they may call at roster, and the poll carries the
+// token away once, as it carries a key.
+//
+// # It ends when they were told
+//
+// The page said how long (`life`, `delegation.life` as this app read it), so
+// what is minted says its end -- this yes and that long -- and is not left to
+// roster to choose. Where roster's own bound is shorter, two files that
+// disagree, roster refuses it, and the person is told so here: nothing is
+// minted that lasts other than what they approved.
+func (a *App) deviceDelegate(w http.ResponseWriter, t *tenant, as context.Context, who pdid.Id, v *device, name string) {
+	res, err := a.roster.Delegation().Issue(t.on(as), rstr.DelegationIssueRequest_builder{
+		Holder: rstr.HolderRef_builder{Id: who.Bytes()}.Build(),
+		App: rstr.HolderRef_builder{Slug: rstr.HolderRefBySlug_builder{
+			Alias:  &v.app,
+			Tenant: rstr.TenantRef_builder{Id: t.id.Bytes()}.Build(),
+		}.Build()}.Build(),
+		Methods:     v.methods,
+		DateExpired: timestamppb.New(time.Now().Add(a.delegationLife())),
+	}.Build())
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "account: device approve (a delegation) at %s: %v\n", t.alias, err)
+
+		// Each refusal is roster's no, which a second yes would be answered
+		// too, and finishes the code as a key's does ([App.deviceApprove]).
+		switch status.Code(err) {
+		case codes.InvalidArgument:
+			if strings.HasPrefix(status.Convert(err).Message(), "date_expired") {
+				a.refused(w, v, "this front door would let the app act as you for longer than roster allows, so nothing was made; tell whoever runs it", http.StatusConflict)
+				return
+			}
+			if strings.Contains(status.Convert(err).Message()+fmt.Sprint(status.Convert(err).Details()), "came through") {
+				a.refused(w, v, "the app named is this front door, which does not hand itself a delegation", http.StatusBadRequest)
+				return
+			}
+			a.refused(w, v, "the app named is you; an app acts for you, and you are not one", http.StatusBadRequest)
+		case codes.PermissionDenied:
+			a.refused(w, v, "an app cannot be allowed to act as you for more than you may call", http.StatusForbidden)
+		case codes.NotFound:
+			a.refused(w, v, "no operator here serves this name", http.StatusNotFound)
+		default:
+			a.devices.settle(v, "", false)
+			http.Error(w, "the delegation could not be made", http.StatusInternalServerError)
+		}
+
+		return
+	}
+
 	a.devices.settle(v, res.GetToken(), false)
 
 	w.Header().Set("content-type", "application/json")

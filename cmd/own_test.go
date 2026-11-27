@@ -17,6 +17,7 @@ import (
 	"github.com/lesomnus/roster/internal/ent/holder"
 	entrole "github.com/lesomnus/roster/internal/ent/role"
 	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/core"
 )
 
@@ -87,11 +88,11 @@ func TestWhatSomebodyDoesToTheirOwnAccountNeedsNoRole(t *testing.T) {
 		v, err := app.NewEmailServiceClient(conn).Add(as, app.EmailAddRequest_builder{Holder: own, Address: "ceo@contoso.example"}.Build())
 		x.NoError(err, "writing an address onto your own account is not what is refused")
 
-		// `Verify` answers the link to its caller, and whoever minted a link
+		// `Claim` answers the link to its caller, and whoever minted a link
 		// spends it. Somebody's own to call, it left one verb between them
 		// and an address they do not read -- and somebody bound that verb
 		// alone, `Confirm`, proved the CEO's address onto their own account.
-		_, err = app.NewEmailServiceClient(conn).Verify(as, app.EmailVerifyRequest_builder{Ref: app.EmailRef_builder{Id: v.GetId()}.Build()}.Build())
+		_, err = app.NewEmailServiceClient(conn).Claim(as, app.EmailClaimRequest_builder{Ref: app.EmailRef_builder{Id: v.GetId()}.Build()}.Build())
 		x.Equal(codes.PermissionDenied, status.Code(err), "%v", err)
 
 		// And somebody bound `Confirm`, which is what it took: there is no
@@ -104,7 +105,7 @@ func TestWhatSomebodyDoesToTheirOwnAccountNeedsNoRole(t *testing.T) {
 			Holder: app.HolderRef_builder{Id: sam.Bytes()}.Build(), Address: "cfo@contoso.example",
 		}.Build())
 		x.NoError(err)
-		_, err = app.NewEmailServiceClient(conn).Verify(asSam, app.EmailVerifyRequest_builder{Ref: app.EmailRef_builder{Id: w.GetId()}.Build()}.Build())
+		_, err = app.NewEmailServiceClient(conn).Claim(asSam, app.EmailClaimRequest_builder{Ref: app.EmailRef_builder{Id: w.GetId()}.Build()}.Build())
 		x.Equal(codes.PermissionDenied, status.Code(err), "%v", err)
 
 		for _, id := range [][]byte{v.GetId(), w.GetId()} {
@@ -207,6 +208,7 @@ func TestWhatIsSomebodysOwnReachesNobodyElse(t *testing.T) {
 	require.NoError(t, err)
 	secret, err := b.Ent.Credential.Query().Where(credential.HasHolderWith(holder.IdEQ(victim.Uuid()))).FirstId(ctx)
 	require.NoError(t, err)
+	account := b.identity(t, ctx, victim, "github", "the-victims")
 
 	// refused is a call that did nothing: the row is not one the caller sees,
 	// or the write is one the layer refuses for it.
@@ -224,6 +226,9 @@ func TestWhatIsSomebodysOwnReachesNobodyElse(t *testing.T) {
 		n, err := b.Ent.Credential.Query().Where(credential.HasHolderWith(holder.IdEQ(victim.Uuid()))).Count(ctx)
 		x.NoError(err)
 		x.Equal(1, n, "the victim's way in was changed")
+		got, err := b.Ent.Identity.Get(ctx, mustId(t, account.GetId()).Uuid())
+		x.NoError(err)
+		x.Nil(got.DateErased, "the victim's account at a provider was taken away")
 	}
 
 	holders, emails, phones := app.NewHolderServiceClient(conn), app.NewEmailServiceClient(conn), app.NewPhoneServiceClient(conn)
@@ -281,16 +286,21 @@ func TestWhatIsSomebodysOwnReachesNobodyElse(t *testing.T) {
 			x.False(v.GetErased())
 		},
 
-		app.IdentityService_Add_FullMethodName: func(x *require.Assertions) {
-			_, err := idents.Add(as, app.IdentityAddRequest_builder{Holder: theirs, Provider: "github", Subject: "an-account-of-mallorys"}.Build())
+		app.IdentityService_Attest_FullMethodName: func(x *require.Assertions) {
+			_, err := idents.Attest(as, app.IdentityAttestRequest_builder{Holder: theirs, Provider: "github", Subject: "an-account-of-mallorys"}.Build())
 			refused(x, err)
 		},
+		app.IdentityService_Erase_FullMethodName: func(x *require.Assertions) {
+			v, err := idents.Erase(as, app.IdentityRef_builder{Id: account.GetId()}.Build())
+			x.NoError(err)
+			x.False(v.GetErased())
+		},
 		app.CredentialService_Set_FullMethodName: func(x *require.Assertions) {
-			_, err := creds.Set(as, app.CredentialSetRequest_builder{Ref: theirs, Kind: "password", Secret: []byte("one mallory chose, long enough")}.Build())
+			_, err := creds.Set(as, app.CredentialSetRequest_builder{Holder: theirs, Kind: "password", Secret: []byte("one mallory chose, long enough")}.Build())
 			refused(x, err)
 		},
 		app.CredentialService_Enrol_FullMethodName: func(x *require.Assertions) {
-			_, err := creds.Enrol(as, app.CredentialEnrolRequest_builder{Ref: theirs, Kind: "totp", Name: "mallorys-phone"}.Build())
+			_, err := creds.Enrol(as, app.CredentialEnrolRequest_builder{Holder: theirs, Kind: "totp", Name: "mallorys-phone"}.Build())
 			refused(x, err)
 		},
 		app.CredentialService_Erase_FullMethodName: func(x *require.Assertions) {
@@ -328,6 +338,13 @@ func TestWhatIsSomebodysOwnReachesNobodyElse(t *testing.T) {
 			if err == nil {
 				return
 			}
+			refused(x, err)
+		},
+		app.DelegationService_Issue_FullMethodName: func(x *require.Assertions) {
+			// A delegation of the victim's, handed to an app that is the caller.
+			_, err := dels.Issue(as, app.DelegationIssueRequest_builder{
+				Holder: theirs, App: app.HolderRef_builder{Id: mallory.Bytes()}.Build(), Methods: []string{app.MeService_Get_FullMethodName},
+			}.Build())
 			refused(x, err)
 		},
 	}
@@ -387,8 +404,7 @@ func TestTheRoleEverybodyHoldsNamesOnlyWhatIsTheirOwn(t *testing.T) {
 	x.NoError(err)
 	n, err := b.Ent.Role.Update().
 		Where(entrole.TenantIdEQ(b.Contoso.Uuid()), entrole.AliasEQ(core.Owns), entrole.DateErasedIsNil()).
-		SetMethods([]string{"/roster.*/*"}).
-		Save(ctx)
+		SetMethods([]string{"/roster.*/*"}).Save(bare.TrustAdmission(ctx))
 	x.NoError(err)
 	x.Equal(1, n)
 

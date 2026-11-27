@@ -111,7 +111,7 @@ func NewCmdHold(c *cmd.Config) *xli.Command {
 // patch of the tenant, and was filed under the generated method that wrote it,
 // `/roster.TenantService/Patch`, the same for both and for any change of a
 // tenant's note (#284). They have no RPC, so they are named as
-// `roster.holder.restore` and `roster.keys.use` are.
+// `roster.holder.restore` and `roster.apikey.use` are.
 const (
 	holdPlaced = "roster.hold.place"
 	holdLifted = "roster.hold.lift"
@@ -155,7 +155,7 @@ func leaving(ctx context.Context, s *cmd.Server, c *cmd.Config, t pdid.Id) error
 	case time.Now().Before(v.DateClosed.Add(within)):
 		fmt.Fprintf(os.Stderr, "%[1]s is closed, and its grace runs on under a hold (tenant.restore_within): it can be restored until %[2]s and not after, "+
 			"held or not. From then the hold is all that keeps it, and lifting it lets the next pass destroy the tenant. "+
-			"If it is to come back, `roster restore %[1]s` before then\n",
+			"If it is to come back, `roster --as <alias> restore %[1]s` before then\n",
 			t, v.DateClosed.Add(within).UTC().Format(time.RFC3339))
 
 	default:
@@ -171,7 +171,7 @@ func leaving(ctx context.Context, s *cmd.Server, c *cmd.Config, t pdid.Id) error
 func onHeld(ctx context.Context, c *cmd.Config, cl *xli.Command, f func(s *cmd.Server, t pdid.Id) error) error {
 	ref, ok := arg.Get[pdcmd.Ref](cl, "TENANT")
 	if !ok {
-		return errors.New("TENANT: which tenant")
+		return invocation(errors.New("TENANT: which tenant"))
 	}
 
 	s, err := built(ctx, *c)

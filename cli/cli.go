@@ -67,13 +67,15 @@ import (
 // already holds it, and `--help` prints the variable beside it. `Bind` takes a
 // field of this `c` and no other, which is why both are handed over.
 func Cmd(c *cmd.Config) *xli.Command {
+	directoryDefaults(&c.Ldap)
 	l := cfg.New(cmd.Name, c,
-		// `ROSTER_ACCOUNT_KEY_<ALIAS>` and the one beside it are read by the
-		// consumers themselves (`keysOf`), not by the loader, and are not
+		// `ROSTER_ACCOUNT_TENANT_KEY_<ALIAS>` and the one beside it are read by
+		// the consumers themselves (`keysOf`), not by the loader, and are not
 		// typos. Anything else beginning `ROSTER_` that no field answers to is
 		// reported, which is what a typo looks like. The Login App holds one
-		// key, an ordinary field the loader reads (`ROSTER_LOGIN_KEY`).
-		cfg.Reads("ACCOUNT_KEY_", "LDAP_KEY_"),
+		// key, an ordinary field the loader reads
+		// (`ROSTER_LOGIN_DEPLOYMENT_KEY`).
+		cfg.Reads("ACCOUNT_TENANT_KEY_", "LDAP_TENANT_KEY_"),
 	)
 
 	// `version` needs no configuration, and is what somebody runs to ask a
@@ -86,6 +88,7 @@ func Cmd(c *cmd.Config) *xli.Command {
 	if v, ok := version.Flags.Get("short").(*flg.Switch); ok {
 		v.Brief = "the commit it was built from and nothing else: twelve characters, a + for uncommitted changes, empty where the build has none"
 	}
+	stamped(version)
 
 	return &xli.Command{
 		Name:  cmd.Name,
@@ -109,11 +112,11 @@ func Cmd(c *cmd.Config) *xli.Command {
 			// And a flag only, never the file or the environment, which are
 			// everybody's who opens a shell here; see `cmd.ClientConfig.As`.
 			//
-			// Looked up wherever it is given ([built]), and kept by the
-			// commands that show somebody's rows or write somebody's way in;
-			// the help says which, since a name a command only checks is not
-			// one the record says (#284).
-			&flg.String{Name: "as", Brief: "who is at this shell: a holder of the control plane that is not stopped, by alias; looked up by every command here, and named on the access record by the entity commands, key list|add|revoke, control key add, vouch reset|set|unlock and their control forms, control vouch enrol|prove, restore of a person, and scim adopt"},
+			// Looked up wherever it is given ([built]), and required and kept
+			// by the commands that show somebody's rows or write somebody's
+			// way in ([saidWho]); the help says which, since a name a command
+			// only checks is not one the record says (#284).
+			&flg.String{Name: "as", Brief: "who is at this shell: a holder of the control plane that is not stopped, by alias; looked up by every command here; required, where there is a control plane, and named on the access record by the entity commands, key list|add|revoke, control key add, vouch reset|set|unlock and their control forms, control vouch enrol|prove, restore, and scim adopt"},
 		},
 
 		Commands: append([]*xli.Command{
@@ -175,7 +178,10 @@ func built(ctx context.Context, c cmd.Config) (*cmd.Server, error) {
 			"are me, front, sync, issue and the entity commands, with client.addr")
 	}
 
-	s, err := cmd.Build(ctx, c.Queued())
+	// At the box, which is where the line falls between a write a hook is
+	// asked about and one that is the deployment's own: a command here has no
+	// caller (`cmd/hook.go`).
+	s, err := cmd.Build(ctx, c.Queued().AtTheBox())
 	if err != nil {
 		return nil, err
 	}

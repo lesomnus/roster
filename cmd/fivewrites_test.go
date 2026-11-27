@@ -40,7 +40,7 @@ func TestARowAFileDeclaresIsNotRenamed(t *testing.T) {
 	ref := app.HolderRef_builder{Id: v.GetId()}.Build()
 
 	_, err = b.Walled.Holder().Realias(admin, app.HolderRealiasRequest_builder{
-		Ref: ref, Alias: z.Ptr("door"), DateUpdated: v.GetDateUpdated(),
+		Ref: ref, Alias: "door", DateUpdated: v.GetDateUpdated(),
 	}.Build())
 	x.Equal(codes.FailedPrecondition, status.Code(err), "%v", err)
 	x.Contains(status.Convert(err).Message(), "config: account")
@@ -56,7 +56,7 @@ func TestARowAFileDeclaresIsNotRenamed(t *testing.T) {
 	got, err = b.Ungated.Holder().Get(ctx, app.HolderGetRequest_builder{Ref: ref}.Build())
 	x.NoError(err)
 	renamed, err := b.Ungated.Holder().Realias(ctx, app.HolderRealiasRequest_builder{
-		Ref: ref, Alias: z.Ptr("door"), DateUpdated: got.GetDateUpdated(),
+		Ref: ref, Alias: "door", DateUpdated: got.GetDateUpdated(),
 	}.Build())
 	x.NoError(err)
 	x.Equal("door", renamed.GetAlias())
@@ -121,11 +121,11 @@ func TestTheLastAdministratorWhoAsksToLeaveStaysSignedIn(t *testing.T) {
 	x.NotNil(invalidated, "signed out everywhere, with the erase")
 }
 
-// TestNoLinkProvesAnAddressForSomebodyWhoMayNotSignIn: `EmailService/Verify`
+// TestNoLinkProvesAnAddressForSomebodyWhoMayNotSignIn: `EmailService/Claim`
 // mints no link for somebody suspended, as `Confirm` spends none.
 //
 // `Confirm` refuses a link whose person is suspended, erased or of a closed
-// tenant (#277), and `Verify` asked none of it: it minted the link and
+// tenant (#277), and `Claim` asked none of it: it minted the link and
 // answered it, a front door mailed it, and the person who clicked it was told
 // there was no such link -- until they were enabled, when the same link
 // confirmed. Right is the refusal where there is somebody to tell: NotFound,
@@ -143,8 +143,8 @@ func TestNoLinkProvesAnAddressForSomebodyWhoMayNotSignIn(t *testing.T) {
 	ref := app.HolderRef_builder{Id: who.Bytes()}.Build()
 	row, err := b.Ungated.Email().Add(ctx, app.EmailAddRequest_builder{Holder: ref, Address: "stopped@contoso.example"}.Build())
 	x.NoError(err)
-	verify := func(claimant *app.HolderRef, of []byte) (*app.EmailVerifyResponse, error) {
-		return emails.Verify(wire, app.EmailVerifyRequest_builder{Ref: app.EmailRef_builder{Id: of}.Build(), Holder: claimant}.Build())
+	verify := func(claimant *app.HolderRef, of []byte) (*app.EmailClaimResponse, error) {
+		return emails.Claim(wire, app.EmailClaimRequest_builder{Ref: app.EmailRef_builder{Id: of}.Build(), Holder: claimant}.Build())
 	}
 
 	_, err = b.Ungated.Holder().Disable(ctx, app.HolderDisableRequest_builder{Ref: ref}.Build())
@@ -243,7 +243,7 @@ func TestASecondSuspensionKeepsTheFirstMoment(t *testing.T) {
 	got, err := b.Ent.Holder.Get(ctx, mustId(t, h.GetId()).Uuid())
 	x.NoError(err)
 	x.True(said.GetDateDisabled().AsTime().Equal(*got.DateDisabled), "the moment the directory suspended them")
-	x.Empty(got.Directory, "and the operator's suspension now")
+	x.Zero(got.DirectoryStanding, "and the operator's suspension now")
 }
 
 // TestADirectorysWordAndAnOperatorsSuspensionAtOnce: an operator's suspension
@@ -337,7 +337,7 @@ func TestADirectorysWordAndAnOperatorsSuspensionAtOnce(t *testing.T) {
 			v, err := b.Ent.Holder.Get(ctx, mustId(t, h.GetId()).Uuid())
 			x.NoError(err)
 			x.NotNil(v.DateDisabled)
-			if v.Directory != "" {
+			if v.DirectoryStanding != 0 {
 				directorys++
 			}
 		}

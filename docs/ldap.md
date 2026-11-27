@@ -28,11 +28,11 @@ every time).
 ## Running it
 
 ```sh
-(umask 077 && roster control key add --allow /roster.NominationService/List directory > directory.key)
-roster app install --tenant contoso --role '<the methods below>' directory
+(umask 077 && roster --as admin control key add --allow /roster.NominationService/List directory > directory.key)
+roster app install --tenant contoso --allow '<the methods below>' directory
 
 roster ldap serve --roster roster:50051 \
-  --deployment-key file:directory.key \
+  --deployment-key '${file:directory.key}' \
   --tls cert.pem,key.pem --require-tls \
   --listen :389 --listen-tls :636
 ```
@@ -43,7 +43,7 @@ restart, and under its new one from then: its people go on binding and
 searching under the old one meanwhile, by password as by app password, since
 every call names the tenant by its identifier.
 A tenant running its own copy gives it that tenant's `rt_` instead,
-`--key contoso=rt_…` or `ROSTER_LDAP_KEY_CONTOSO`.
+`--tenant-key contoso=rt_…` or `ROSTER_LDAP_TENANT_KEY_CONTOSO`.
 
 **A bind holds a connection to one tenant.** One process serving many tenants
 answers each connection as the tenant its bind DN is in: the root DSE names that
@@ -62,7 +62,7 @@ container of its own):
 ldap:
   addr: :389
   bind: key
-  key: file:/run/roster/directory.key
+  deployment_key: ${file:/run/roster/directory.key}
 ```
 
 Either way it is a **consumer**, reaching roster over the wire and never past it.
@@ -73,6 +73,24 @@ is that, as a script.
 `--require-tls` refuses a bind in the clear, which is what a simple bind over
 plain TCP is. Offer StartTLS with `--tls`, LDAPS with `--listen-tls`, or terminate
 TLS in front and pass the plain port on a private network.
+
+`--tls cert.pem,key.pem` names two files, as a shell does. In the block the
+certificate is a value of the file, as a listener's `tls:` is:
+`${file:/path}`, `${env:NAME}` or the PEM itself, read when the listener is
+built, so a certificate that is replaced takes a restart. `roster config`
+shows `ldap.tls.cert` and never what `ldap.tls.key` holds: the reference where
+it is one, and `<redacted>` where it is the PEM itself.
+
+```yaml
+ldap:
+  tls:
+    cert: ${file:/run/roster/tls/tls.crt}
+    key: ${file:/run/roster/tls/tls.key}
+```
+
+Half a pair is refused at start naming both keys, and a pair that does not
+match, or a value that holds no certificate, naming the key and never what it
+holds.
 
 ```sh
 ldapsearch -H ldap://localhost:1389 -x \
@@ -95,6 +113,9 @@ it is where a second factor would be walked around.
 app -- the account page's *mint an app password* button, which is
 `ApiKey.Issue` on their own row with methods `[/roster.MeService/Get]` and the
 app's name as the alias -- and pastes it where the client asks for a password.
+It is a key **of roster's**, for no app (`ApiKey.app`), since what this process
+does with it is present it to roster: a key minted for an app is refused there
+as a key roster does not have is, and binds nothing.
 This process knows one by its shape -- the `rt_` prefix and the forty-three
 characters roster mints after it, so a password that merely begins `rt_` is a
 password -- dials roster bearing that token, calls `Me.Get`, and binds if the
@@ -329,6 +350,7 @@ and two deployments of roster should agree on it.
 | `mail` | `Email.address`, **verified rows only** | an unverified address is somebody's claim, and a directory is what other systems believe. In the order they were proved, so the first value is the address a token's `email` says |
 | `employeeNumber` | `Profile.employee_no` | compared as the characters it is written in: `(employeeNumber=ab07)` does not find `AB07` (§ [Search](#search)) |
 | `departmentNumber` | `Profile.department` | |
+| `title` | `Profile.title` | absent for somebody with none. Roster has no search by it, so a filter on it reads everybody the bind may see and is evaluated over each (§ [Search](#search)) |
 | `preferredLanguage` | `Profile.locale` | |
 | `labeledURI` | `Profile.picture` | |
 | `telephoneNumber`, `mobile`, `facsimileTelephoneNumber`, `homePhone`, `pager` | `Phone.number`, by its `kind` | one of no kind, or of a kind with no attribute of its own, is a `telephoneNumber`, and a number that is two of those is there once; read only when asked for or filtered on, since it costs a list |
@@ -359,32 +381,36 @@ profile unless it says otherwise -- the role `self-service` names
 `HolderService/Update`, and a tenant turns that off by taking it out
 ([usage/permissions.md](usage/permissions.md)). Where they may, these are what
 the person says of themselves, checked by nobody: `displayName` and so `cn`
-and `sn`, `departmentNumber`, `employeeNumber`, `preferredLanguage` and
-`labeledURI`; and their numbers, which they add the same way
-(`PhoneService/Add`). A filter on a department, or a rule a client keeps
-about an employee number, reads a value its subject can write. `mail` is the
+and `sn`, `preferredLanguage` and `labeledURI`; and their numbers, which they
+add the same way (`PhoneService/Add`). `departmentNumber`, `title` and
+`employeeNumber` are what their organisation says of them, which they do not
+change on their own row: they are written by the tenant's administrators of
+its people and by the directory that provisions them. `mail` is the
 other kind: an address is published once somebody proved it, and not before.
 `uid`, `manager` and `memberOf` are written by verbs that role may not name,
 and `entryUUID` by nobody.
 
 **A machine is not a person here.** A tenant's holders are not all people: each
-front door is answered as one, and so is this directory. Two kinds are left
-out, by the same test the SCIM endpoint asks ([scim.md](scim.md)): a
-holder a file or a provisioner declared -- the label `roster.declared`, which
-`roster login provision` and `roster account provision` write on theirs and a
-`resources:` file on what it declares -- and the holder this directory's key is
-answered as in the tenant, which `roster app install … directory` nominated.
-Neither has an entry, by listing or by name; neither is a `member` of a group
-it was put in, and neither is anybody's `manager`. A tenant's first
-administrator carries no such label and is a person.
+front door is answered as one, so is every app `roster app install` put into
+the tenant, and so is this directory. They are left out by the same test the
+SCIM endpoint asks ([scim.md](scim.md)), a holder whose row says it is no
+person: one a file or a provisioner declared -- the label `roster.declared`,
+which `roster login provision` and `roster account provision` write on theirs
+and a `resources:` file on what it declares -- and one `roster app install`
+made or took for an app -- the label `roster.app`, the app's name, which it
+writes on the holder whether or not the app is still installed. And the holder
+this directory's key is answered as in the tenant, which `roster app install
+… directory` nominated, by being its own. None has an entry, by listing or by
+name; none is a `member` of a group it was put in, and none is anybody's
+`manager`. A tenant's first administrator carries no such label and is a
+person.
 
-What that test cannot see stays in `ou=people`. An app installed by hand
-(`roster app install`, for a Jenkins, say) is a holder like any other, and so
-is the one `roster scim provision` makes for a tenant's directory. And a
-tenant's own copy (`--key`) does not know which holder its key hangs off -- the
+What that test cannot see stays in `ou=people`: the holder `roster scim
+provision` makes for a tenant's directory is a holder like any other. And a
+tenant's own copy (`--tenant-key`) does not know which holder its key hangs off -- the
 key names no read that says -- so that holder is listed too. A client that
 imports users filters them out by what the tenant knows of them: a group, or
-`(!(uid=jenkins))`.
+`(!(uid=scim))`.
 
 ### A group, a team, a site
 
@@ -392,7 +418,9 @@ imports users filters them out by what the tenant knows of them: a group, or
 none, the name, `member` the DNs of who is in it -- read from
 `GroupMembership.List` and `TeamMembership.List`. A
 team's DN carries its site, because a team is a group of people **within one
-site** (`entity.md`). A site is an `organizationalUnit`. Nested groups are not
+site** (`entity.md`). A site is an `organizationalUnit`, `ou` the alias and
+`description` as a group's. Each of the three carries its `entryUUID`, as a
+person does, answered only when asked for. Nested groups are not
 here because they are not in roster (`position.md` § What we deliberately do
 not have).
 
@@ -423,10 +451,12 @@ group nothing is bound to can be joined by anybody who may call
 `GroupMembership.Add`, and a team membership with no role grants nothing roster
 can see.
 
-So: **map a client's permission to a group, and bind that group to a role naming
-the permission** -- `/ext.jenkins.Admin/*`, a method no RPC answers to -- so that
-joining it is held to the rule ([usage/permissions.md](usage/permissions.md) §
-*Membership is not a permission, outside roster either*). Teams are published here,
+So: **map a client's permission to a group, and give the group managers**, so
+that whoever may put somebody in it is somebody chosen
+([usage/permissions.md](usage/permissions.md) § *Membership is not a permission,
+outside roster either*). A role naming the permission guards a group only when
+both are an app's (`Group.app`): a role of roster's names only what roster
+serves, and an app's role is bound to a person or to a group of that app. Teams are published here,
 `memberOf` included, because a directory is also an address book and an
 organisation chart; they carry no binding, so nothing maps a permission to one
 safely. That is a decision about what this tree shows, taken knowing it, and
@@ -464,7 +494,7 @@ a filter becomes:
 | a substring on `uid`, `cn`, `sn`, `displayName` | `Holder.Search{q}`, for its longest fragment |
 | a value with nothing in it | nothing: it matches nobody |
 | `(departmentNumber=…)`, `(employeeNumber=…)` | `Holder.Search{department}`, `{employee_no}` |
-| `(memberOf=cn=payroll,…)` | `GroupMembership.List` or `TeamMembership.List` by the group or team named, and `Holder.List` for its members, thirty-two a call. A member is not asked again which groups they are in |
+| `(memberOf=cn=payroll,…)` | `Group.List` or `Team.List` (and `Site.List`, for a team in a site) to find the group or team named, once a search; `GroupMembership.List` or `TeamMembership.List` by it, and `Holder.List` for its members, thirty-two a call. A member is not asked again which groups they are in |
 | anything else, or nothing | `Holder.List`, and the filter is evaluated on what comes back |
 
 In an `&`, the most selective child is the plan and the whole filter is then
@@ -534,8 +564,10 @@ The row a page ended at is the last one **read**, shown or not: the identifier
 of somebody suspended, who has no entry, can be in a cookie, with the moment
 their account was made. It names nobody and opens nothing -- each read it
 resumes is made with the key of the tenant the connection is bound in, so a
-cookie presented by somebody bound elsewhere reads their own tenant. One that
-is no cursor is refused `protocolError` (2); one whose `n` a client rewrote
+cookie presented by somebody bound elsewhere reads their own tenant. One whose
+`a` is no cursor is refused `protocolError` (2); one that is not JSON at all is
+read as no cookie, from the start; one whose `s` names a part the search does
+not have answers nothing, and no cookie; one whose `n` a client rewrote
 moves that client's own size limit and nothing else.
 
 The reads of groups, teams, sites and people one search makes are kept for
@@ -569,7 +601,7 @@ client's problem and not this process's.
 
 One deployment key, allowed as itself only `/roster.NominationService/List` --
 the tenants it serves -- and in each tenant a holder it is answered as, whose role
-names what a directory reads. `roster app install --tenant … --role … directory`
+names what a directory reads. `roster app install --tenant … --allow … directory`
 writes the holder, the role, the binding and the nomination:
 
 ```
@@ -617,7 +649,7 @@ name, mints with `[/roster.MeService/Get]`, shows the token once, and says
 where to paste it. No new RPC, no new screen; `roster me issue-key --name nas
 --allow /roster.MeService/Get` is the same thing from a shell. The Playwright
 account spec walks it (`ts/e2e/account.spec.ts`, *an app password is a key
-minted by the app's name*).
+minted by the app's name, shown once*).
 
 ## Where it goes
 
@@ -625,7 +657,7 @@ minted by the app's name*).
 | --- | --- |
 | `ldap/` | the package: the tree, the bind, the search, the filter walker. A consumer, held to it by `scripts/test.sh`'s import check, which learns the second directory |
 | `ldap/wire/` | the protocol: one connection's loop, and the handful of messages this process speaks, decoded from and encoded to BER. Nothing in it knows what a holder is |
-| `cli/ldap.go` | `roster ldap serve`: `--listen` (`:389`), `--listen-tls`, `--roster`, `--insecure`, `--deployment-key` (or `--key`/`ROSTER_LDAP_KEY_<ALIAS>` for a tenant's own copy), `--base`, `--bind`, `--tls`, `--require-tls` |
+| `cli/ldap.go` | `roster ldap serve`: `--listen` (`:389`), `--listen-tls`, `--roster`, `--insecure`, `--deployment-key` (or `--tenant-key`/`ROSTER_LDAP_TENANT_KEY_<ALIAS>` for a tenant's own copy), `--base`, `--bind`, `--tls`, `--require-tls` |
 | `docker/ldap.sh`, `compose.yaml` | the `ldap` service beside `account`, on `1389`, its key from the same `customer` one-shot; `LDAP_BIND=either` turns password binds on |
 | `docs/operating.md` | § "One process, or five" -- where the `ldap:` block sits |
 | `docs/usage/ways-in.md` | a paragraph under the tenant key: an app password is a key |
@@ -682,7 +714,7 @@ The promises, in `baseline.md`'s shape, each with its test:
 | a filter on `memberOf`, `member` or `manager` compares a name as a name, however it is spaced or capitalised, and so does its `!`; a value that is not a name matches nobody, and neither does its `!` | `TestANameIsComparedAsAName` |
 | `cn` is what somebody is called now -- the display name, else the name they were added with, else the alias -- one value and never missing; `sn` is the same string; `displayName` is a token's `name` exactly, absent where a token says none; somebody renamed is found by the new name and not the old; no `givenName` | `TestSomebodyIsCalledWhatATokenCallsThem` |
 | `mail`'s values are in the order they were proved, the first being the address a token's `email` says; an address nobody proved is not published and not found | `TestTheFirstMailIsTheAddressATokenSays` |
-| a holder a file or a provisioner declared, and the directory's own, are no entry by listing or by name, no `member` and nobody's `manager`; a tenant's first administrator is a person | `TestAMachineIsNotAPersonInTheDirectory` |
+| a holder a file or a provisioner declared, an app's holder `roster app install` labelled, and the directory's own, are no entry by listing or by name, no `member` and nobody's `manager`; a tenant's first administrator is a person | `TestAMachineIsNotAPersonInTheDirectory` · `TestAnAppsHolderIsNotAPersonInTheDirectory` |
 | `employeeNumber` minds case, alone and inside an `or`, in an equality and in a substring | `TestAnEmployeeNumberMindsCase` |
 | an equality or a substring with nothing in it answers nobody, with success | `TestAFilterThatAsksForNothingAnswersNobody` |
 | a lookup costs what it reads, whatever the tenant's size: the sign-in filter `(&(objectClass=inetOrgPerson)(\|(uid=…)(mail=…)))` is a `Holder.Get` and an `Email.Get`; a name nobody has is one read; `(entryUUID=…)` is one read by identifier; a filter that keeps nobody reads no list; a page of a hundred people is four calls of each list it needs; a group's members are read thirty-two a call and not asked again which groups they are in | `TestALookupCostsWhatItReads` |
@@ -758,6 +790,6 @@ comment beside what it decides.
 | | | |
 | --- | --- | --- |
 | L0 | the wire | **done** — `ldap/wire`: the loop, simple bind, search, unbind, abandon, StartTLS (and LDAPS as the listener's), WhoAmI, paging, the refusal table. Proved against `go-ldap` as the client and by hand for what it has no call for (abandon); under the race detector |
-| L1 | people | **done** — `ldap/`: the tree above the people, `ou=people` with every attribute in the table (`mail` verified only, disabled absent), bind in all three modes with roster's `ok` as the second-factor rule, search planned into `Holder.Get`/`Holder.Search`/`Email.Get`/`Holder.List` and evaluated off the BER tree, paging on roster's own cursor, `uid` and `mail` found without regard to case. `roster ldap serve` with `--key`/`ROSTER_LDAP_KEY_`, `--base`, `--bind`, `--tls`, `--listen-tls`, `--require-tls`. The import check learned `ldap/`. Eight tests in `ldap/`, one in `cmd/` |
+| L1 | people | **done** — `ldap/`: the tree above the people, `ou=people` with every attribute in the table (`mail` verified only, disabled absent), bind in all three modes with roster's `ok` as the second-factor rule, search planned into `Holder.Get`/`Holder.Search`/`Email.Get`/`Holder.List` and evaluated off the BER tree, paging on roster's own cursor, `uid` and `mail` found without regard to case. `roster ldap serve` with `--tenant-key`/`ROSTER_LDAP_TENANT_KEY_`, `--base`, `--bind`, `--tls`, `--listen-tls`, `--require-tls`. The import check learned `ldap/`. Eight tests in `ldap/`, one in `cmd/` |
 | L2 | groups, teams, sites | **done** — `ou=groups` as `groupOfNames` with `member` the DNs of people in the tree (the disabled are not named), `ou=sites/ou=<site>/ou=teams/cn=<team>` and `ou=teams` under the suffix for a team with no site, `memberOf` on a person from the other end, `(memberOf=…)` planned into one membership list. A subtree search from a suffix or the root pages in stages -- people on roster's cursor, then the groups, then the sites -- carried in the cookie, so a client paging from the root sees every entry of the tenant it is bound in once. `TestGroupsTeamsAndSitesAreTheTree` |
 | L3 | shipped | **done** — the `ldap` compose service on `1389` with its key from `customer.sh`, `operating.md` § "One process, or five", `usage/ways-in.md` on app passwords, `baseline.md` § A directory over LDAP, the account page's *mint an app password* form and its spec, and this file as a description |

@@ -100,6 +100,10 @@ func newCmdControlKeyAdd(c *cmd.Config) *xli.Command {
 			if err != nil {
 				return err
 			}
+			// Somebody's way in, written: named, as `key add` is (#284).
+			if err := saidWho(c); err != nil {
+				return err
+			}
 
 			s, err := controlled(ctx, c)
 			if err != nil {
@@ -107,8 +111,10 @@ func newCmdControlKeyAdd(c *cmd.Config) *xli.Command {
 			}
 			defer s.Close()
 
-			// The control database may be new: this is often the first thing
-			// that writes to it. Its tables are made where `control.db.migrate`
+			// The control database may be a build behind, with tables this one
+			// has and it has not; it is no longer new here, since this names
+			// who runs it and nobody is named before `init` (#284). Its
+			// tables are made where `control.db.migrate`
 			// says this process may alter them, and otherwise a database
 			// without them is refused, as `login provision` asks: this
 			// migrated whatever the switch said (#284).
@@ -217,13 +223,23 @@ func newCmdControlVouch(c *cmd.Config) *xli.Command {
 func newCmdControlEntities(c *cmd.Config) xli.Commands {
 	t := pdcmd.NewIn(controlConnector{c}, "roster")
 	overlays(t)
+	handsOverSaid(t)
 	nowhere(t)
 
 	// `tenant close` and `tenant restore` too, which the overlays mount on
 	// both trees: the control plane's one tenant is this deployment, and
 	// closing it would leave nobody to restore it, so the server refuses the
 	// first and has nothing to undo for the second (#284).
-	for _, path := range []string{"tenant/add", "tenant/erase", "tenant/close", "tenant/restore"} {
+	//
+	// And five more the overlays mount: `consent agree`, `withdraw`,
+	// `settled`, `email claim` and `confirm` ask who is calling and refuse a
+	// call made as nobody, which every call at the box is. On the data
+	// plane's tree they go over the wire; this tree is local and nothing
+	// else, so here they could only refuse (#286).
+	for _, path := range []string{
+		"tenant/add", "tenant/close", "tenant/restore",
+		"consent/agree", "consent/withdraw", "consent/settled", "email/claim", "email/confirm",
+	} {
 		if err := t.Drop(path); err != nil {
 			// A path the schema no longer has, which is a mistake in this file
 			// rather than something a deployment can cause.
@@ -237,10 +253,7 @@ func newCmdControlEntities(c *cmd.Config) xli.Commands {
 	}
 	erase.Handler = xli.Chain(xli.OnRun(notBroughtBack), erase.Handler)
 
-	cs := t.Commands()
-	formatsFirst(cs)
-
-	return cs
+	return t.Commands()
 }
 
 // notBroughtBack is what `roster control holder erase` says before it erases

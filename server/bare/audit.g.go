@@ -5,18 +5,13 @@ package bare
 
 import (
 	context "context"
-	errors "errors"
-	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
 	audit "github.com/lesomnus/roster/internal/ent/audit"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
 	rstr "github.com/lesomnus/roster/rstr"
-	ent1 "github.com/protobuf-orm/ent"
 	dialect "github.com/protobuf-orm/ent/dialect"
 	sql "github.com/protobuf-orm/ent/dialect/sql"
 	sqlgraph "github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
-	ormpatch "github.com/protobuf-orm/protobuf-orm/ormpatch"
-	entpatch "github.com/protobuf-orm/protoc-gen-orm-ent/runtime/entpatch"
 	entuuid "github.com/protobuf-orm/protoc-gen-orm-ent/runtime/entuuid"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -34,11 +29,14 @@ type AuditServiceServer struct {
 //
 // It takes the options of [Server] so that what is built here can be told
 // where to report its writes and what it may see. Built without them, it
-// reports nowhere and sees everything.
+// reports nowhere and sees everything. An invalid option panics; use NewServer
+// to handle configuration errors before constructing individual services.
 func NewAuditServiceServer(db *ent.Client, opts ...Option) rstr.AuditServiceServer {
 	s := Server{Store: Store{Db: db}}
 	for _, opt := range opts {
-		opt(&s)
+		if err := opt(&s); err != nil {
+			panic(err)
+		}
 	}
 	return AuditServiceServer{Store: s.Store}
 }
@@ -125,6 +123,23 @@ func (st AuditServiceServer) create(ctx context.Context, req *rstr.AuditAddReque
 	} else {
 		q.SetActorId(v)
 	}
+	if req.HasCallerId() {
+		if v, err := entuuid.FromBytes(req.GetCallerId()); err != nil {
+			return nil, nil, status.Errorf(codes.InvalidArgument, "caller_id: %s", err)
+		} else {
+			q.SetCallerId(v)
+		}
+	}
+	if req.HasCallerTenantId() {
+		if v, err := entuuid.FromBytes(req.GetCallerTenantId()); err != nil {
+			return nil, nil, status.Errorf(codes.InvalidArgument, "caller_tenant_id: %s", err)
+		} else {
+			q.SetCallerTenantId(v)
+		}
+	}
+	if req.HasPresence() {
+		q.SetPresence(req.GetPresence())
+	}
 	q.SetTraceId(req.GetTraceId())
 	q.SetAction(req.GetAction())
 	if v, err := entuuid.FromBytes(req.GetObjectId()); err != nil {
@@ -171,7 +186,10 @@ func (st AuditServiceServer) create(ctx context.Context, req *rstr.AuditAddReque
 }
 
 func (s AuditServiceServer) Add(ctx context.Context, req *rstr.AuditAddRequest) (*rstr.Audit, error) {
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
+	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -186,7 +204,7 @@ func (s AuditServiceServer) Add(ctx context.Context, req *rstr.AuditAddRequest) 
 	}
 
 	var stored *ent.Audit
-	if snapshotOptions(s.Rec, rstr.AuditService_Add_FullMethodName).Value {
+	if s.images(rstr.AuditService_Add_FullMethodName).Value {
 		q.Stored(&stored)
 	}
 
@@ -212,10 +230,11 @@ func (s AuditServiceServer) Add(ctx context.Context, req *rstr.AuditAddRequest) 
 	if stored != nil {
 		value = s.image(stored.Proto())
 	}
-	if err := record(ctx, s.Rec, st.Db, Change{
-		By:    rstr.AuditService_Add_FullMethodName,
-		Key:   u.Id,
-		Value: value,
+	if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+		Entity: "roster.Audit",
+		By:     rstr.AuditService_Add_FullMethodName,
+		Key:    u.Id,
+		Value:  value,
 	}); err != nil {
 		return nil, err
 	}
@@ -302,6 +321,15 @@ func AuditSelectedFields(m *rstr.AuditSelect) []string {
 	if m.GetActorId() {
 		vs = append(vs, audit.FieldActorId)
 	}
+	if m.GetCallerId() {
+		vs = append(vs, audit.FieldCallerId)
+	}
+	if m.GetCallerTenantId() {
+		vs = append(vs, audit.FieldCallerTenantId)
+	}
+	if m.GetPresence() {
+		vs = append(vs, audit.FieldPresence)
+	}
 	if m.GetTraceId() {
 		vs = append(vs, audit.FieldTraceId)
 	}
@@ -361,253 +389,6 @@ func AuditSelectInit(ctx context.Context, scope Scope, q *ent.AuditQuery, m *rst
 		return AuditSelect(ctx, scope, q, m)
 	}
 	return nil
-}
-
-func (s AuditServiceServer) Patch(ctx context.Context, req *rstr.AuditPatchRequest) (*rstr.Audit, error) {
-	doc, err := ormpatch.FromPatchRequest(auditOrmEntity, req.ProtoReflect(), nil)
-	if err != nil {
-		if _, ok := status.FromError(err); ok {
-			return nil, err
-		}
-		if errors.Is(err, ormpatch.ErrRequestLayout) {
-			return nil, status.Errorf(codes.Internal, "%s", err)
-		}
-		if errors.Is(err, ormpatch.ErrUnsupported) {
-			return nil, status.Errorf(codes.Unimplemented, "%s", err)
-		}
-		return nil, status.Errorf(codes.InvalidArgument, "%s", err)
-	}
-
-	return s.apply(ctx, req.GetRef(), doc, rstr.AuditService_Patch_FullMethodName)
-}
-
-func AuditGetKey(ctx context.Context, db *ent.Client, ref *rstr.AuditRef) (uuid.UUID, error) {
-	var z uuid.UUID
-	if ref.HasId() {
-		if v, err := entuuid.FromBytes(ref.GetId()); err != nil {
-			return z, status.Errorf(codes.InvalidArgument, "id: %s", err)
-		} else {
-			return v, nil
-		}
-	}
-
-	p, err := AuditPick(ref)
-	if err != nil {
-		return z, err
-	}
-
-	v, err := db.Audit.Query().Where(p).OnlyId(ctx)
-	if err != nil {
-		if ent.IsNotFound(err) {
-			return z, status.Error(codes.NotFound, "Audit not found")
-		}
-		return z, err
-	}
-
-	return v, nil
-}
-
-var auditOrmEntity = ormpatch.MustEntityOf(rstr.File_roster_payday_audit_proto, "Audit")
-
-var auditPatchColumns = entpatch.Columns{
-	1: audit.FieldId, 2: audit.FieldTenantId, 8: audit.FieldActorId, 9: audit.FieldTraceId, 10: audit.FieldAction, 11: audit.FieldObjectId, 12: audit.FieldPatch, 15: audit.FieldDateCreated, 16: audit.FieldActorTenantId, 17: audit.FieldValue, 18: audit.FieldCounterpartTenantId, 19: audit.FieldDomain, 20: audit.FieldFields, 21: audit.FieldDigest, 22: audit.FieldDigestFields}
-
-func (s AuditServiceServer) Apply(ctx context.Context, req *rstr.AuditApplyRequest) (*rstr.Audit, error) {
-	if !req.HasPatch() {
-		return nil, status.Errorf(codes.InvalidArgument, "%s", ormpatch.ErrNoPatch)
-	}
-	return s.apply(ctx, req.GetRef(), req.GetPatch(), rstr.AuditService_Apply_FullMethodName)
-}
-
-func (s AuditServiceServer) apply(ctx context.Context, ref *rstr.AuditRef, doc *patchpb.Patch, by string) (*rstr.Audit, error) {
-	plan := &ormpatch.Plan{Entity: auditOrmEntity}
-	if doc != nil {
-		v, err := ormpatch.Compile(auditOrmEntity, doc)
-		if err != nil {
-			if errors.Is(err, ormpatch.ErrUnsupported) {
-				return nil, status.Errorf(codes.Unimplemented, "%s", err)
-			}
-			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
-		}
-		plan = v
-	}
-
-	pred, mod, err := entpatch.Build(plan, auditPatchColumns, s.Db.Dialect())
-	if err != nil {
-		if errors.Is(err, entpatch.ErrValue) {
-			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
-		}
-		return nil, status.Errorf(codes.Internal, "%s", err)
-	}
-
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, true)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Close()
-
-	st := s
-	st.Db = tx.Db
-
-	k, err := AuditGetKey(ctx, st.Db, ref)
-	if err != nil {
-		return nil, err
-	}
-	at := &rstr.AuditRef{}
-	at.SetId(k[:])
-	p, err := s.narrow(ctx, audit.IdEQ(k))
-	if err != nil {
-		return nil, err
-	}
-
-	var previous *rstr.Audit
-	images := snapshotOptions(s.Rec, by)
-	if images.Previous && mod != nil {
-		u, err := st.snapshot(ctx, p, true)
-		if err != nil {
-			if ent.IsNotFound(err) {
-				return nil, status.Error(codes.NotFound, "resource not found")
-			}
-			return nil, err
-		}
-		previous = s.image(u.Proto())
-	}
-	if mod == nil {
-		q := st.Db.Audit.Query().Where(p)
-		if pred != nil {
-			q.Where(predicate.Audit(pred))
-		}
-		if ok, err := q.Exist(ctx); err != nil {
-			return nil, err
-		} else if !ok {
-			return nil, func() error {
-				if ok, err := st.Db.Audit.Query().Where(p).Exist(ctx); err != nil {
-					return err
-				} else if !ok {
-					return status.Error(codes.NotFound, "Audit not found")
-				}
-				return status.Error(codes.FailedPrecondition, "a test in the patch did not hold")
-			}()
-		}
-	} else {
-		q := st.Db.Audit.Update().Where(p)
-		if pred != nil {
-			q.Where(predicate.Audit(pred))
-		}
-		q.Modify(mod)
-		tx.Writing()
-		if n, err := q.Save(ctx); err != nil {
-			if err, ok := err.(*ent.ConstraintError); ok {
-				if sqlgraph.IsUniqueConstraintError(err) {
-					return nil, status.Error(codes.AlreadyExists, "Audit already exists")
-				}
-				if sqlgraph.IsForeignKeyConstraintError(err) {
-					return nil, status.Error(codes.NotFound, "Audit: referenced entity not found")
-				}
-			}
-			return nil, err
-		} else if n == 0 {
-			return nil, func() error {
-				if ok, err := st.Db.Audit.Query().Where(p).Exist(ctx); err != nil {
-					return err
-				} else if !ok {
-					return status.Error(codes.NotFound, "Audit not found")
-				}
-				return status.Error(codes.FailedPrecondition, "a test in the patch did not hold")
-			}()
-		}
-	}
-
-	out, err := st.Get(ctx, at.Pick())
-	if err != nil {
-		return nil, err
-	}
-	if mod != nil {
-		var value *rstr.Audit
-		if images.Value {
-			value = s.image(out)
-		}
-		if err := record(ctx, s.Rec, st.Db, Change{
-			By:       by,
-			Key:      k,
-			Patch:    doc,
-			Previous: previous, Value: value,
-		}); err != nil {
-			return nil, err
-		}
-	}
-
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (s AuditServiceServer) Erase(ctx context.Context, req *rstr.AuditRef) (*rstr.AuditEraseResponse, error) {
-	p, err := AuditPick(req)
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
-	if err != nil {
-		return nil, err
-	}
-
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Close()
-
-	st := s
-	st.Db = tx.Db
-
-	var k any
-	var previous *rstr.Audit
-	if s.Rec != nil {
-		images := snapshotOptions(s.Rec, rstr.AuditService_Erase_FullMethodName)
-		var v *ent.Audit
-		var err error
-		if images.Previous {
-			v, err = st.snapshot(ctx, p, true)
-		} else {
-			v, err = st.Db.Audit.Query().Where(p).Select(audit.FieldId).Only(ctx)
-		}
-		if err != nil {
-			if ent.IsNotFound(err) {
-				return &rstr.AuditEraseResponse{}, nil
-			}
-			return nil, err
-		}
-
-		k = v.Id
-		if images.Previous {
-			previous = s.image(v.Proto())
-		}
-		p = audit.And(p, audit.IdEQ(v.Id))
-	}
-
-	tx.Writing()
-	n, err := st.Db.Audit.Delete().Where(p).Exec(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if n > 0 {
-		if err := record(ctx, s.Rec, st.Db, Change{
-			By:       rstr.AuditService_Erase_FullMethodName,
-			Key:      k,
-			Previous: previous,
-		}); err != nil {
-			return nil, err
-		}
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	res := &rstr.AuditEraseResponse{}
-	res.SetErased(n > 0)
-
-	return res, nil
 }
 
 func AuditPick(req *rstr.AuditRef) (predicate.Audit, error) {

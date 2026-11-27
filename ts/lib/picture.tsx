@@ -18,9 +18,18 @@
  *
  * # What is sent
  *
- * The file a person picked, as it is. `Portray` renders it -- the crop, the
- * sizes, the format -- so a page never draws an image to send, and what is on
- * the row is roster's whichever page wrote it.
+ * The file a person picked, as it is, when it is no larger than `Portray`
+ * takes on a side (`MAX_SIDE`). `Portray` renders it -- the crop, the sizes,
+ * the format -- so what is on the row is roster's whichever page wrote it.
+ *
+ * One that is larger, which a phone's photograph and a screenshot of a dense
+ * display are, is drawn to a canvas first, as large as roster takes on its
+ * longer side and in the same proportions, and the drawing is sent: roster
+ * refuses it otherwise, from its header, because what one image costs to
+ * render is what its sides say (`server/portrait/portrait.go`, `MaxSide`). It
+ * is drawn the way up the person sees it, its orientation tag honoured, over
+ * white and as JPEG, as roster renders it. Either is weighed before it is sent,
+ * so a drawing still over `MAX_BYTES` is refused here as a file is.
  *
  * @module
  */
@@ -29,9 +38,7 @@ import { useRef, useState } from 'react'
 
 import type { Holder } from '#gen/roster/payday/holder_pb.js'
 import { HolderService } from '#gen/roster/payday/holder_svc_pb.js'
-
-/** The most `Portray` takes, which is roster's limit and said before sending. */
-export const MAX_PORTRAIT_BYTES = 2 << 20
+import { portraitBytes } from '#lib/portrait-upload.js'
 
 /**
  * pick is the smallest rendition sharp at `px` CSS pixels, at two device pixels
@@ -88,12 +95,9 @@ export function Picture(props: {
 								if (f === undefined) {
 									return
 								}
-								if (f.size > MAX_PORTRAIT_BYTES) {
-									setBad(`${f.name} is larger than 2 MiB`)
-
-									return
-								}
-								void f.arrayBuffer().then((b) => keep(new Uint8Array(b)))
+								void portraitBytes(f)
+									.then(keep)
+									.catch((e: unknown) => setBad(e instanceof Error ? e.message : 'no'))
 							}}
 						/>
 					</label>

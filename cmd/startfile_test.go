@@ -22,6 +22,7 @@ import (
 
 	"github.com/lesomnus/payday/config"
 	"github.com/lesomnus/payday/pdtest"
+	"github.com/lesomnus/xli/cfg/ref"
 
 	"github.com/lesomnus/roster/cli"
 	"github.com/lesomnus/roster/cmd"
@@ -58,6 +59,25 @@ func startedWith(t *testing.T, with func(*cmd.Config)) error {
 // files, which serves as the authority for client certificates too.
 type startCertificate struct{ cert, key string }
 
+// startCertificateFile is the value a file writes as `${file:path}`, which is
+// how a block's `tls.cert`, `tls.key` and `tls.client_ca` name a certificate
+// that is kept on the disk.
+func startCertificateFile(t *testing.T, path string) ref.String {
+	t.Helper()
+
+	var v ref.String
+	require.NoError(t, v.SetFile(path))
+
+	return v
+}
+
+// tls is the block's `tls:` that serves this certificate, as files.
+func (c startCertificate) tls(t *testing.T) config.TlsConfig {
+	t.Helper()
+
+	return config.TlsConfig{Cert: startCertificateFile(t, c.cert), Key: startCertificateFile(t, c.key)}
+}
+
 func startCertificateOf(t *testing.T) startCertificate {
 	t.Helper()
 	x := require.New(t)
@@ -92,7 +112,7 @@ func startCertificateOf(t *testing.T) startCertificate {
 // the file writes it with.
 func listenerBlocks(c *cmd.Config) map[string]*config.ServerConfig {
 	return map[string]*config.ServerConfig{
-		"server":  &c.Server,
+		"server":  &c.Server.ServerConfig,
 		"control": &c.Control.ServerConfig,
 		"admin":   &c.Admin.ServerConfig,
 	}
@@ -116,7 +136,7 @@ func loadedFrom(t *testing.T, over cmd.Config, path string) cmd.Config {
 func startableHere(t *testing.T, c cmd.Config) cmd.Config {
 	t.Helper()
 
-	dirs := []*string{&c.UserConsole.Dir, &c.Admin.Console.Dir, &c.Account.Page.Dir, &c.Login.Page.Dir}
+	dirs := []*string{&c.Server.Console.Dir, &c.Admin.Console.Dir, &c.Account.Page.Dir, &c.Login.Page.Dir}
 	for _, d := range dirs {
 		if *d != "" {
 			*d = t.TempDir()
@@ -125,9 +145,9 @@ func startableHere(t *testing.T, c cmd.Config) cmd.Config {
 	for _, b := range listenerBlocks(&c) {
 		if b.Tls.Active() {
 			pair := startCertificateOf(t)
-			b.Tls.CertFile, b.Tls.KeyFile = pair.cert, pair.key
-			if b.Tls.ClientCAFile != "" {
-				b.Tls.ClientCAFile = pair.cert
+			b.Tls.Cert, b.Tls.Key = startCertificateFile(t, pair.cert), startCertificateFile(t, pair.key)
+			if !b.Tls.ClientCA.IsZero() {
+				b.Tls.ClientCA = startCertificateFile(t, pair.cert)
 			}
 		}
 	}
@@ -199,7 +219,7 @@ func TestTheFilesADeploymentStartsFromAreMeant(t *testing.T) {
 
 			for _, m := range regexp.MustCompile("(?s)```yaml\n(.*?)```").FindAllStringSubmatchIndex(string(src), -1) {
 				body := string(src[m[2]:m[3]])
-				if !regexp.MustCompile(`(?m)^(server|control|admin|db|watch|spin|user_console|sign_in|policy|vouch|stream|holder|consent|tenant|host|account|ldap|login|scim):`).MatchString(body) {
+				if !regexp.MustCompile(`(?m)^(server|control|admin|db|watch|spin|sign_in|policy|vouch|stream|holder|consent|tenant|host|account|ldap|login|scim):`).MatchString(body) {
 					continue
 				}
 				where := page + ":" + strconv.Itoa(1+strings.Count(string(src[:m[2]]), "\n"))

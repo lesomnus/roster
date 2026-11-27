@@ -8,8 +8,7 @@ import type { Site, SiteSchema } from "./site_pb.js";
 import { file_app_site } from "./site_pb.js";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import type { Patch } from "../patch/patch_pb.js";
-import { file_patch_patch } from "../patch/patch_pb.js";
+import { file_orm } from "../orm_pb.js";
 import type { TenantRef, TenantSelect } from "../roster/payday/tenant_svc_pb.js";
 import { file_roster_payday_tenant_svc_g } from "../roster/payday/tenant_svc_pb.js";
 import type { Message } from "@bufbuild/protobuf";
@@ -18,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/site_svc.g.proto.
  */
 export const file_app_site_svc_g: GenFile = /*@__PURE__*/
-  fileDesc("ChRhcHAvc2l0ZV9zdmMuZy5wcm90bxIGcm9zdGVyIpQCCg5TaXRlQWRkUmVxdWVzdBIKCgJpZBgBIAEoDBIhCgZ0ZW5hbnQYAiABKAsyES5yb3N0ZXIuVGVuYW50UmVmEhQKBWFsaWFzGAQgASgJQgWqAQIIAhITCgRuYW1lGAUgASgJQgWqAQIIAhITCgRkZXNjGAYgASgJQgWqAQIIAhIyCgZsYWJlbHMYByADKAsyIi5yb3N0ZXIuU2l0ZUFkZFJlcXVlc3QuTGFiZWxzRW50cnkSMAoMZGF0ZV9jcmVhdGVkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIlIKDlNpdGVHZXRSZXF1ZXN0EhwKA3JlZhgBIAEoCzIPLnJvc3Rlci5TaXRlUmVmEiIKBnNlbGVjdBgCIAEoCzISLnJvc3Rlci5TaXRlU2VsZWN0IkUKB1NpdGVSZWYSDAoCaWQYASABKAxIABIlCgRzbHVnGAQgASgLMhUucm9zdGVyLlNpdGVSZWZCeVNsdWdIAEIFCgNrZXkiQQoNU2l0ZVJlZkJ5U2x1ZxINCgVhbGlhcxgEIAEoCRIhCgZ0ZW5hbnQYAiABKAsyES5yb3N0ZXIuVGVuYW50UmVmIrsBCgpTaXRlU2VsZWN0EgsKA2FsbBgBIAEoCBIkCgZ0ZW5hbnQYAiABKAsyFC5yb3N0ZXIuVGVuYW50U2VsZWN0Eg0KBWFsaWFzGAQgASgIEgwKBG5hbWUYBSABKAgSDAoEZGVzYxgGIAEoCBIOCgZsYWJlbHMYByABKAgSFAoMZGF0ZV91cGRhdGVkGA0gASgIEhMKC2RhdGVfZXJhc2VkGA4gASgIEhQKDGRhdGVfY3JlYXRlZBgPIAEoCCKOAgoQU2l0ZVBhdGNoUmVxdWVzdBIcCgNyZWYYASABKAsyDy5yb3N0ZXIuU2l0ZVJlZhINCgVhbGlhcxgIIAEoCRIMCgRuYW1lGAogASgJEgwKBGRlc2MYDCABKAkSNAoGbGFiZWxzGA4gAygLMiQucm9zdGVyLlNpdGVQYXRjaFJlcXVlc3QuTGFiZWxzRW50cnkSMAoMZGF0ZV91cGRhdGVkGBogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIaChJkYXRlX3VwZGF0ZWRfZm9yY2UYGyABKAgaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJNChBTaXRlQXBwbHlSZXF1ZXN0EhwKA3JlZhgBIAEoCzIPLnJvc3Rlci5TaXRlUmVmEhsKBXBhdGNoGAIgASgLMgwucGF0Y2guUGF0Y2giIwoRU2l0ZUVyYXNlUmVzcG9uc2USDgoGZXJhc2VkGAEgASgIInkKD1NpdGVMaXN0UmVxdWVzdBIjCgdmaWx0ZXJzGAEgAygLMhIucm9zdGVyLlNpdGVGaWx0ZXISEwoEc2l6ZRgCIAEoBUIFqgECCAISFAoFYWZ0ZXIYAyABKAlCBaoBAggCEhYKB3JldmVyc2UYBCABKAhCBaoBAggCIkQKEFNpdGVMaXN0UmVzcG9uc2USGwoFaXRlbXMYASADKAsyDC5yb3N0ZXIuU2l0ZRITCgRuZXh0GAIgASgJQgWqAQIIAiJNCgpTaXRlRmlsdGVyEhwKA3JlZhgBIAEoCzIPLnJvc3Rlci5TaXRlUmVmEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYiVQoQU2l0ZVdhdGNoUmVxdWVzdBIjCgdmaWx0ZXJzGAEgAygLMhIucm9zdGVyLlNpdGVGaWx0ZXISHAoNc2tpcF9zbmFwc2hvdBgCIAEoCEIFqgECCAIiOQoRU2l0ZVdhdGNoUmVzcG9uc2USJAoFaXRlbXMYASADKAsyFS5yb3N0ZXIuU2l0ZVdhdGNoSXRlbSJPCg1TaXRlV2F0Y2hJdGVtEgoKAmlkGAEgASgMEhsKBXZhbHVlGAIgASgLMgwucm9zdGVyLlNpdGUSFQoGYWN0aW9uGAMgASgJQgWqAQIIAjL5AgoLU2l0ZVNlcnZpY2USKwoDQWRkEhYucm9zdGVyLlNpdGVBZGRSZXF1ZXN0Ggwucm9zdGVyLlNpdGUSKwoDR2V0EhYucm9zdGVyLlNpdGVHZXRSZXF1ZXN0Ggwucm9zdGVyLlNpdGUSLwoFUGF0Y2gSGC5yb3N0ZXIuU2l0ZVBhdGNoUmVxdWVzdBoMLnJvc3Rlci5TaXRlEi8KBUFwcGx5Ehgucm9zdGVyLlNpdGVBcHBseVJlcXVlc3QaDC5yb3N0ZXIuU2l0ZRIzCgVFcmFzZRIPLnJvc3Rlci5TaXRlUmVmGhkucm9zdGVyLlNpdGVFcmFzZVJlc3BvbnNlEjkKBExpc3QSFy5yb3N0ZXIuU2l0ZUxpc3RSZXF1ZXN0Ghgucm9zdGVyLlNpdGVMaXN0UmVzcG9uc2USPgoFV2F0Y2gSGC5yb3N0ZXIuU2l0ZVdhdGNoUmVxdWVzdBoZLnJvc3Rlci5TaXRlV2F0Y2hSZXNwb25zZTABQiFaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHJiCGVkaXRpb25zcOgH", [file_app_site, file_google_protobuf_timestamp, file_patch_patch, file_roster_payday_tenant_svc_g]);
+  fileDesc("ChRhcHAvc2l0ZV9zdmMuZy5wcm90bxIGcm9zdGVyIpwCCg5TaXRlQWRkUmVxdWVzdBISCgJpZBgBIAEoDEIG6oIWAhBAEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSFAoFYWxpYXMYBCABKAlCBaoBAggCEhMKBG5hbWUYBSABKAlCBaoBAggCEhMKBGRlc2MYBiABKAlCBaoBAggCEjIKBmxhYmVscxgHIAMoCzIiLnJvc3Rlci5TaXRlQWRkUmVxdWVzdC5MYWJlbHNFbnRyeRIwCgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wGi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiUgoOU2l0ZUdldFJlcXVlc3QSHAoDcmVmGAEgASgLMg8ucm9zdGVyLlNpdGVSZWYSIgoGc2VsZWN0GAIgASgLMhIucm9zdGVyLlNpdGVTZWxlY3QiTQoHU2l0ZVJlZhIUCgJpZBgBIAEoDEIG6oIWAhBASAASJQoEc2x1ZxgEIAEoCzIVLnJvc3Rlci5TaXRlUmVmQnlTbHVnSABCBQoDa2V5IkEKDVNpdGVSZWZCeVNsdWcSDQoFYWxpYXMYBCABKAkSIQoGdGVuYW50GAIgASgLMhEucm9zdGVyLlRlbmFudFJlZiK7AQoKU2l0ZVNlbGVjdBILCgNhbGwYASABKAgSJAoGdGVuYW50GAIgASgLMhQucm9zdGVyLlRlbmFudFNlbGVjdBINCgVhbGlhcxgEIAEoCBIMCgRuYW1lGAUgASgIEgwKBGRlc2MYBiABKAgSDgoGbGFiZWxzGAcgASgIEhQKDGRhdGVfdXBkYXRlZBgNIAEoCBITCgtkYXRlX2VyYXNlZBgOIAEoCBIUCgxkYXRlX2NyZWF0ZWQYDyABKAgijgIKEFNpdGVQYXRjaFJlcXVlc3QSHAoDcmVmGAEgASgLMg8ucm9zdGVyLlNpdGVSZWYSDQoFYWxpYXMYCCABKAkSDAoEbmFtZRgKIAEoCRIMCgRkZXNjGAwgASgJEjQKBmxhYmVscxgOIAMoCzIkLnJvc3Rlci5TaXRlUGF0Y2hSZXF1ZXN0LkxhYmVsc0VudHJ5EjAKDGRhdGVfdXBkYXRlZBgaIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZGF0ZV91cGRhdGVkX2ZvcmNlGBsgASgIGi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiIwoRU2l0ZUVyYXNlUmVzcG9uc2USDgoGZXJhc2VkGAEgASgIIp0BCg9TaXRlTGlzdFJlcXVlc3QSIwoHZmlsdGVycxgBIAMoCzISLnJvc3Rlci5TaXRlRmlsdGVyEhMKBHNpemUYAiABKAVCBaoBAggCEhQKBWFmdGVyGAMgASgJQgWqAQIIAhIWCgdyZXZlcnNlGAQgASgIQgWqAQIIAhIiCgZzZWxlY3QYBiABKAsyEi5yb3N0ZXIuU2l0ZVNlbGVjdCJEChBTaXRlTGlzdFJlc3BvbnNlEhsKBWl0ZW1zGAEgAygLMgwucm9zdGVyLlNpdGUSEwoEbmV4dBgCIAEoCUIFqgECCAIiTQoKU2l0ZUZpbHRlchIcCgNyZWYYASABKAsyDy5yb3N0ZXIuU2l0ZVJlZhIhCgZ0ZW5hbnQYAiABKAsyES5yb3N0ZXIuVGVuYW50UmVmIlUKEFNpdGVXYXRjaFJlcXVlc3QSIwoHZmlsdGVycxgBIAMoCzISLnJvc3Rlci5TaXRlRmlsdGVyEhwKDXNraXBfc25hcHNob3QYAiABKAhCBaoBAggCIjkKEVNpdGVXYXRjaFJlc3BvbnNlEiQKBWl0ZW1zGAEgAygLMhUucm9zdGVyLlNpdGVXYXRjaEl0ZW0iTwoNU2l0ZVdhdGNoSXRlbRIKCgJpZBgBIAEoDBIbCgV2YWx1ZRgCIAEoCzIMLnJvc3Rlci5TaXRlEhUKBmFjdGlvbhgDIAEoCUIFqgECCAIyyAIKC1NpdGVTZXJ2aWNlEisKA0FkZBIWLnJvc3Rlci5TaXRlQWRkUmVxdWVzdBoMLnJvc3Rlci5TaXRlEisKA0dldBIWLnJvc3Rlci5TaXRlR2V0UmVxdWVzdBoMLnJvc3Rlci5TaXRlEi8KBVBhdGNoEhgucm9zdGVyLlNpdGVQYXRjaFJlcXVlc3QaDC5yb3N0ZXIuU2l0ZRIzCgVFcmFzZRIPLnJvc3Rlci5TaXRlUmVmGhkucm9zdGVyLlNpdGVFcmFzZVJlc3BvbnNlEjkKBExpc3QSFy5yb3N0ZXIuU2l0ZUxpc3RSZXF1ZXN0Ghgucm9zdGVyLlNpdGVMaXN0UmVzcG9uc2USPgoFV2F0Y2gSGC5yb3N0ZXIuU2l0ZVdhdGNoUmVxdWVzdBoZLnJvc3Rlci5TaXRlV2F0Y2hSZXNwb25zZTABQiFaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHJiCGVkaXRpb25zcOgH", [file_app_site, file_google_protobuf_timestamp, file_orm, file_roster_payday_tenant_svc_g]);
 
 /**
  * @generated from message roster.SiteAddRequest
@@ -259,28 +258,6 @@ export const SitePatchRequestSchema: GenMessage<SitePatchRequest> = /*@__PURE__*
   messageDesc(file_app_site_svc_g, 5);
 
 /**
- * @generated from message roster.SiteApplyRequest
- */
-export type SiteApplyRequest = Message<"roster.SiteApplyRequest"> & {
-  /**
-   * @generated from field: roster.SiteRef ref = 1;
-   */
-  ref?: SiteRef | undefined;
-
-  /**
-   * @generated from field: patch.Patch patch = 2;
-   */
-  patch?: Patch | undefined;
-};
-
-/**
- * Describes the message roster.SiteApplyRequest.
- * Use `create(SiteApplyRequestSchema)` to create a new message.
- */
-export const SiteApplyRequestSchema: GenMessage<SiteApplyRequest> = /*@__PURE__*/
-  messageDesc(file_app_site_svc_g, 6);
-
-/**
  * @generated from message roster.SiteEraseResponse
  */
 export type SiteEraseResponse = Message<"roster.SiteEraseResponse"> & {
@@ -301,7 +278,7 @@ export type SiteEraseResponse = Message<"roster.SiteEraseResponse"> & {
  * Use `create(SiteEraseResponseSchema)` to create a new message.
  */
 export const SiteEraseResponseSchema: GenMessage<SiteEraseResponse> = /*@__PURE__*/
-  messageDesc(file_app_site_svc_g, 7);
+  messageDesc(file_app_site_svc_g, 6);
 
 /**
  * @generated from message roster.SiteListRequest
@@ -343,6 +320,20 @@ export type SiteListRequest = Message<"roster.SiteListRequest"> & {
    * @generated from field: bool reverse = 4 [features.field_presence = IMPLICIT];
    */
   reverse: boolean;
+
+  /**
+   * Which fields of each row to answer with, and which edges filled and how
+   * deep, as a Get's select says it. Unset is what a list answers without
+   * one. Each row is read as a Get of it with this select would read it, each
+   * edge through what the caller may see of its entity; a list costs one
+   * read for the rows and one for each edge selected, at any depth, however
+   * many rows the page holds.
+   *
+   * Field 6 in every entity: 5 is the order's, declared or not.
+   *
+   * @generated from field: roster.SiteSelect select = 6;
+   */
+  select?: SiteSelect | undefined;
 };
 
 /**
@@ -350,7 +341,7 @@ export type SiteListRequest = Message<"roster.SiteListRequest"> & {
  * Use `create(SiteListRequestSchema)` to create a new message.
  */
 export const SiteListRequestSchema: GenMessage<SiteListRequest> = /*@__PURE__*/
-  messageDesc(file_app_site_svc_g, 8);
+  messageDesc(file_app_site_svc_g, 7);
 
 /**
  * @generated from message roster.SiteListResponse
@@ -380,7 +371,7 @@ export type SiteListResponse = Message<"roster.SiteListResponse"> & {
  * Use `create(SiteListResponseSchema)` to create a new message.
  */
 export const SiteListResponseSchema: GenMessage<SiteListResponse> = /*@__PURE__*/
-  messageDesc(file_app_site_svc_g, 9);
+  messageDesc(file_app_site_svc_g, 8);
 
 /**
  * @generated from message roster.SiteFilter
@@ -402,20 +393,22 @@ export type SiteFilter = Message<"roster.SiteFilter"> & {
  * Use `create(SiteFilterSchema)` to create a new message.
  */
 export const SiteFilterSchema: GenMessage<SiteFilter> = /*@__PURE__*/
-  messageDesc(file_app_site_svc_g, 10);
+  messageDesc(file_app_site_svc_g, 9);
 
 /**
  * @generated from message roster.SiteWatchRequest
  */
 export type SiteWatchRequest = Message<"roster.SiteWatchRequest"> & {
   /**
-   * Which rows to watch, in the same words List takes them: what is watched is
-   * what that list would answer with, now and afterwards.
+   * Which rows to watch, each named by its filter's ref. A filter that names
+   * no row is refused, though List takes it: what a stream is about is the
+   * rows its filters name, resolved once when it opens, and not what a List
+   * of the same filters would answer later. The first message is that List's
+   * answer now.
    *
-   * Required, and bounded the way a List is -- for a heavier reason. A list
-   * runs its filters once; a watch runs them again for every write that touches
-   * the entity, for as long as the stream is open. A watch with no filters is
-   * the whole table, forever, which is the one shape that has no cap at all.
+   * Required, and bounded as a List's filters are. A watch with no filters
+   * would be the whole table, forever, which is the one shape that has no cap
+   * at all.
    *
    * @generated from field: repeated roster.SiteFilter filters = 1;
    */
@@ -438,7 +431,7 @@ export type SiteWatchRequest = Message<"roster.SiteWatchRequest"> & {
  * Use `create(SiteWatchRequestSchema)` to create a new message.
  */
 export const SiteWatchRequestSchema: GenMessage<SiteWatchRequest> = /*@__PURE__*/
-  messageDesc(file_app_site_svc_g, 11);
+  messageDesc(file_app_site_svc_g, 10);
 
 /**
  * @generated from message roster.SiteWatchResponse
@@ -457,7 +450,7 @@ export type SiteWatchResponse = Message<"roster.SiteWatchResponse"> & {
  * Use `create(SiteWatchResponseSchema)` to create a new message.
  */
 export const SiteWatchResponseSchema: GenMessage<SiteWatchResponse> = /*@__PURE__*/
-  messageDesc(file_app_site_svc_g, 12);
+  messageDesc(file_app_site_svc_g, 11);
 
 /**
  * @generated from message roster.SiteWatchItem
@@ -472,7 +465,7 @@ export type SiteWatchItem = Message<"roster.SiteWatchItem"> & {
 
   /**
    * The row as it is now, and **absent when it is no longer one this caller may
-   * see**: erased, or moved out of the filters this stream named.
+   * see** as a write to it left it: erased, or out of this caller's sight.
    *
    * Absence is the whole of how a removal is said. There is no flag for it, and
    * there is deliberately no way to tell those two apart -- a stream that
@@ -480,7 +473,8 @@ export type SiteWatchItem = Message<"roster.SiteWatchItem"> & {
    * about rows that stopped being theirs, which is the thing the wall is for.
    *
    * It is only ever said about a row this stream has already carried. One that
-   * never matched is not news.
+   * never matched is not news. And only of a row a write touched: a row that
+   * left this caller's sight because what they may see changed is not said.
    *
    * @generated from field: roster.Site value = 2;
    */
@@ -504,7 +498,7 @@ export type SiteWatchItem = Message<"roster.SiteWatchItem"> & {
  * Use `create(SiteWatchItemSchema)` to create a new message.
  */
 export const SiteWatchItemSchema: GenMessage<SiteWatchItem> = /*@__PURE__*/
-  messageDesc(file_app_site_svc_g, 13);
+  messageDesc(file_app_site_svc_g, 12);
 
 /**
  * @generated from service roster.SiteService
@@ -541,16 +535,6 @@ export const SiteService: GenService<{
     output: typeof SiteSchema;
   },
   /**
-   * Apply applies a patch document to an existing Site
-   *
-   * @generated from rpc roster.SiteService.Apply
-   */
-  apply: {
-    methodKind: "unary";
-    input: typeof SiteApplyRequestSchema;
-    output: typeof SiteSchema;
-  },
-  /**
    * Erase deletes a Site
    *
    * @generated from rpc roster.SiteService.Erase
@@ -573,15 +557,23 @@ export const SiteService: GenService<{
   /**
    * Watch the Sites this caller may see, as they are now and as they change.
    *
-   * What arrives is **state and never a delta**, so a client converges rather
-   * than replays: it keeps what it was last told about a row and replaces it.
-   * An event it did not receive is one it does not need, since the next one
-   * about that row carries the whole of it.
+   * What arrives is **state and never a delta**: an item is the whole of a row
+   * as this caller's Get reads it when the item is sent, and a client replaces
+   * what it held of that row. An item is sent when a write touches a row the
+   * stream is about, so a row erased, or taken out of this caller's sight by a
+   * write, arrives with no value. A row that leaves this caller's sight with no
+   * write to it -- what they may see changed, not the row -- is not said, and a
+   * client goes on holding it for as long as the stream is open.
+   *
+   * A stream that cannot keep up is ended, and is not let skip: an open stream
+   * has missed nothing. One that ended has, and asking again is how it is put
+   * right, since the first message of the new one is everything that matches
+   * then; a row that stopped matching in between is in no message of either.
    *
    * The first message is everything that matches right now, so a client does
    * not have to List first and race the subscription. A row may arrive twice --
    * once in that first message and once as a change that happened while it was
-   * being read -- and that is harmless for the same reason.
+   * being read -- and that is harmless, since each is the whole row.
    *
    * @generated from rpc roster.SiteService.Watch
    */

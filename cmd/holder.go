@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,6 +26,7 @@ import (
 	"github.com/lesomnus/roster/internal/ent"
 	entapikey "github.com/lesomnus/roster/internal/ent/apikey"
 	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/core"
 	"github.com/lesomnus/roster/server/keys"
 )
 
@@ -130,7 +132,7 @@ func CustomerOf(ctx context.Context, s *Server, tenant string, alias string) (pd
 	return pdid.From(v.GetId())
 }
 
-// tenantRef is what somebody typed, as the reference an Rpc takes.
+// tenantRef is what somebody typed, as the reference an RPC takes.
 //
 // An identifier if it parses as one and an alias otherwise. There is no
 // ambiguity to resolve: an alias is `[a-z0-9-]` shaped and a UUID is not
@@ -286,7 +288,9 @@ func wholePart(v string) bool {
 }
 
 // Widest says so when what was just minted reaches further than its methods
-// read: the trail, a credential for anybody, a link to anybody's account.
+// read: the trail, a credential for anybody, a link to anybody's account, a
+// delegation of anything its person may call -- or, of a key that lists all
+// of roster, that it is all of roster.
 //
 // # By the kind of key it is
 //
@@ -331,9 +335,26 @@ func Widest(kind string, methods []string) string {
 		{app.AuditService_Get_FullMethodName, ReadsItsTenantsTrail, ReadsTheTrail},
 		{app.VouchService_Accept_FullMethodName, MintsForAnybody, MintsForAnybody},
 		{app.VouchService_Link_FullMethodName, LinksAnybody, LinksAnybodyAnywhere},
+		{app.DelegationService_Issue_FullMethodName, MintsDelegations, MintsDelegationsAnywhere},
 	}
 
 	deployments := strings.HasPrefix(kind, keys.PrefixDeployment)
+
+	// All of roster is said as what it is, as `RoleService/HandsOver` answers
+	// it: of `/roster.*/*` this said the trail's note, of the pattern, as if
+	// it were `AuditService/List`.
+	for _, held := range methods {
+		if !core.CoversThePage(held) {
+			continue
+		}
+
+		why := ListsEverything
+		if deployments {
+			why = ListsEverythingAnywhere
+		}
+
+		return "NOTE: `" + held + "` " + fmt.Sprintf(why, core.GrantsOfThePage(kind, app.RoleHeld_ROLE_HELD_ACROSS_THE_TENANT))
+	}
 
 	for _, held := range methods {
 		for _, v := range wide {
@@ -346,12 +367,31 @@ func Widest(kind string, methods []string) string {
 				why = v.ours
 			}
 
-			return "NOTE: `" + held + "` " + why
+			// The method the note is about, and the pattern that named it:
+			// `/roster.AuditService/*` does not read the trail by its name.
+			named := "`" + v.method + "`"
+			if held != v.method {
+				named += " (named by `" + held + "`)"
+			}
+
+			return "NOTE: " + named + " " + why
 		}
 	}
 
 	return ""
 }
+
+// ListsEverything is said of a customer's key that lists every method roster
+// serves, with how many grants of `docs/usage/wide-grants.md` that is.
+const ListsEverything = "is every method roster serves, and every one a later release adds, the day it is\n" +
+	"added: whatever whoever it is for holds, and with it the %d grants\n" +
+	"docs/usage/wide-grants.md lists. Grant it only to something that is to act as them\n" +
+	"in everything."
+
+// ListsEverythingAnywhere is that of a deployment's key, which is every tenant.
+const ListsEverythingAnywhere = "is every method roster serves, and every one a later release adds, the day it is\n" +
+	"added, in every tenant: the %d grants docs/usage/wide-grants.md lists, of every\n" +
+	"customer. Grant it only to something that is to run this deployment."
 
 // ReadsTheTrail is said of a deployment's key.
 const ReadsTheTrail = "reaches the audit trail, which holds the contents of every\n" +
@@ -405,6 +445,24 @@ const LinksAnybodyAnywhere = "hands its caller a way into anybody's account.\n" 
 	"them. They are for a front door -- the app people sign in at, which mails the\n" +
 	"link -- and for nothing and nobody else."
 
+// MintsDelegations is the fourth: a key that mints keys, by
+// `DelegationService/Issue` (#567). What a delegation carries is asked of what
+// the person it is of may call, and not of the list of the credential that
+// asks (`server/core/delegation.go`, `Issue`) -- so a key listing that one
+// method hands out everything its person may call, to any holder of the
+// tenant, which `docs/usage/wide-grants.md` § *A key that mints keys* says.
+const MintsDelegations = "hands whoever holds it a delegation of anything its person may call.\n" +
+	"`DelegationService/Issue` is asked what the person may call, and not what this key\n" +
+	"lists, and the delegation goes to any holder of the tenant, an app's or anybody's.\n" +
+	"Grant it only to something that is to hand that out."
+
+// MintsDelegationsAnywhere is that of a deployment's key, which names somebody
+// of any tenant it may write a way into.
+const MintsDelegationsAnywhere = "hands whoever holds it a delegation of anything its person may call,\n" +
+	"in every tenant: `DelegationService/Issue` is asked what the person it names may\n" +
+	"call, and not what this key lists, and the delegation goes to any holder of that\n" +
+	"person's tenant. Grant it only to something that is to hand that out."
+
 // There was a third, `BecomesAnOperator`, and it is gone because the hole it
 // warned about closed.
 //
@@ -446,6 +504,7 @@ func ListKeys(ctx context.Context, w io.Writer, at *Server, by Operator) error {
 		vs, err := at.Ent.ApiKey.Query().
 			Where(entapikey.DateErasedIsNil()).
 			WithHolder(func(q *ent.HolderQuery) { q.WithTenant() }).
+			WithApp(func(q *ent.HolderQuery) { q.WithTenant() }).
 			All(ctx)
 		if err != nil {
 			return err
@@ -468,8 +527,23 @@ func ListKeys(ctx context.Context, w io.Writer, at *Server, by Operator) error {
 				used = v.DateUsed.Format(time.RFC3339)
 			}
 
-			fmt.Fprintf(&out, "%s\t@%s/%s\tused=%s\t%s\n",
-				pdid.Id(v.Id), who, v.Alias, used, strings.Join(v.Methods, ","))
+			// And the app it is spent at (`ApiKey.app`), where it is for one:
+			// nothing is said of a key of roster's, as nothing was.
+			of := ""
+			if a := v.Edges.App; a != nil {
+				of = "\tapp=@" + a.Alias
+				if e := a.Edges.Tenant; e != nil {
+					of = "\tapp=@" + e.Alias + "/" + a.Alias
+				}
+			}
+			// And the app's word about it (`ApiKey.scope`), quoted, since it
+			// is the app's and may hold anything; nothing for none.
+			if v.Scope != "" {
+				of += "\tscope=" + strconv.Quote(v.Scope)
+			}
+
+			fmt.Fprintf(&out, "%s\t@%s/%s\tused=%s%s\t%s\n",
+				pdid.Id(v.Id), who, v.Alias, used, of, strings.Join(v.Methods, ","))
 		}
 
 		return nil
@@ -515,10 +589,23 @@ func KeyPlane(ctx context.Context, s *Server, k pdid.Id) (*Server, error) {
 //
 // A pointer filled in after the fact because the data plane's stack is built
 // before the control plane that answers it (`build`). Unfilled is a deployment
-// with no control plane, where there are no deployment keys to ask about.
-type keyOwners struct{ db *ent.Client }
+// with no control plane, where there are no deployment keys to ask about -- or
+// the control plane's own stack, which has none above it: a nomination is a
+// row of the plane a deployment key calls into, and is read there.
+type keyOwners struct {
+	db *ent.Client
+
+	// control is whether this is the control plane's own stack.
+	control bool
+}
 
 func (o *keyOwners) of(ctx context.Context, k pdid.Id) (pdid.Id, error) {
+	if o.db == nil && o.control {
+		// Said at `control.addr`, where the sentence below was not so: this
+		// deployment has a control plane, and it is the one being asked.
+		return pdid.Nil, status.Error(codes.Unimplemented,
+			"a nomination names who a deployment key is answered as in a tenant, so it is read on the data plane, where the key calls")
+	}
 	if o.db == nil {
 		return pdid.Nil, status.Error(codes.Unimplemented, "this deployment has no control plane, so no deployment keys")
 	}

@@ -21,7 +21,8 @@ import (
 // TestSomebodyDoesNotTakeThemselvesOutOfTheirDirectorysHands: a directory
 // speaks for whoever has an account at the connection it provisions through,
 // and finds them by it. That account was theirs to take away: *unlink*, on
-// their own page, which needs no role (`MeService/Unlink`).
+// their own page, which is `IdentityService/Erase` of their own row and needs
+// no role bound (`self-service`).
 //
 // # What it was
 //
@@ -56,7 +57,7 @@ func TestSomebodyDoesNotTakeThemselvesOutOfTheirDirectorysHands(t *testing.T) {
 		k, err := pdid.Parse(id)
 		x.NoError(err)
 		ref := rstr.HolderRef_builder{Id: k.Bytes()}.Build()
-		_, err = d.s.Ungated.Credential().Set(ctx, rstr.CredentialSetRequest_builder{Ref: ref, Secret: []byte("correct horse battery staple")}.Build())
+		_, err = d.s.Ungated.Credential().Set(ctx, rstr.CredentialSetRequest_builder{Holder: ref, Secret: []byte("correct horse battery staple")}.Build())
 		x.NoError(err)
 		ids, err := d.s.Ungated.Identity().List(ctx, rstr.IdentityListRequest_builder{
 			Filters: []*rstr.IdentityFilter{rstr.IdentityFilter_builder{Holder: ref}.Build()},
@@ -73,8 +74,8 @@ func TestSomebodyDoesNotTakeThemselvesOutOfTheirDirectorysHands(t *testing.T) {
 
 		// As herself, by the button on her own page.
 		as := metadata.AppendToOutgoingContext(ctx, "authorization",
-			"Bearer "+d.mint(t, erin.Bytes(), "her-own", []string{rstr.MeService_Unlink_FullMethodName}))
-		_, err := rstr.NewMeServiceClient(conn).Unlink(as, rstr.MeUnlinkRequest_builder{Id: theirs.GetId()}.Build())
+			"Bearer "+d.mint(t, erin.Bytes(), "her-own", []string{rstr.IdentityService_Erase_FullMethodName}))
+		_, err := rstr.NewIdentityServiceClient(conn).Erase(as, rstr.IdentityRef_builder{Id: theirs.GetId()}.Build())
 		// Said and gone on from, so that a run where she did says what came
 		// of it as well.
 		if assert.Equal(t, codes.PermissionDenied, status.Code(err), "somebody took away the account their directory finds them by: %v", err) {
@@ -96,7 +97,7 @@ func TestSomebodyDoesNotTakeThemselvesOutOfTheirDirectorysHands(t *testing.T) {
 		// And deletes her, which suspends her for good and removes no account.
 		code, _, _ = d.call(t, d.key, http.MethodDelete, scim.Base+"/Users/"+id, nil)
 		x.Equal(http.StatusNoContent, code)
-		x.Equal("deleted", d.holder(t, id).GetDirectory())
+		x.Equal(rstr.DirectoryStanding_DIRECTORY_STANDING_DELETED, d.holder(t, id).GetDirectoryStanding())
 	})
 
 	t.Run("and an administrator still takes one away", func(t *testing.T) {

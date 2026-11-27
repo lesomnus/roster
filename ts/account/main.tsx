@@ -26,9 +26,9 @@
  * a delegation narrows to the intersection -- so a section whose call the role
  * does not cover says so rather than drawing a button that would be refused.
  *
- * Three take no reference at all and need no role, because they are about
- * nobody but the caller: `Me.SignOutEverywhere`, `Me.Unlink`, and -- where the
- * operator offers it -- `Me.Leave`, deleting the account.
+ * Two take no reference at all and need no role, because they are about
+ * nobody but the caller: `Me.SignOutEverywhere` and -- where the operator
+ * offers it -- `Me.Leave`, deleting the account.
  */
 
 import { Code, ConnectError } from '@connectrpc/connect'
@@ -42,6 +42,7 @@ import { ApiKeyService } from '#gen/app/apikey_svc_pb.js'
 import { CredentialService } from '#gen/app/credential_svc_pb.js'
 import { DelegationService } from '#gen/app/delegation_svc_pb.js'
 import { EmailService } from '#gen/app/email_svc_pb.js'
+import { IdentityService } from '#gen/app/identity_svc_pb.js'
 import { MeService } from '#gen/app/me_pb.js'
 import { events } from '#gen/events.js'
 import { HolderService } from '#gen/roster/payday/holder_svc_pb.js'
@@ -170,7 +171,7 @@ function Account(props: { of: Providers; onSignOut: () => void; onLeft: (forgott
 				<Factors own={own} alias={v.alias} brand={props.of.tenant.name || props.of.tenant.alias} may={may} />
 				<Sessions own={own} may={may} />
 				{props.of.terminal === true && <Terminal may={may} />}
-				<Keys own={own} keys={v.keys} may={may} />
+				<Keys own={own} tenant={v.tenant} keys={v.keys} may={may} />
 				{/* Not to somebody a directory provisions, whom roster refuses it: the directory says when they leave. */}
 				{props.of.leave === true && v.provisionedThrough === '' && (
 					<Leave
@@ -261,7 +262,7 @@ function Profile(props: {
 	const row = useQuery(HolderService.method.get, allowed ? { ref: ref(props.own) } : {})
 	const update = useCall(HolderService.method.update)
 	const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
-	const [draft, setDraft] = useState<Partial<Record<'display_name' | 'picture' | 'department' | 'employee_no' | 'locale', string>>>({})
+	const [draft, setDraft] = useState<Partial<Record<'display_name' | 'picture' | 'locale', string>>>({})
 	// Untouched fields follow card edits; locally edited fields keep their
 	// unsaved values when another view refreshes the same holder query.
 	const input = (name: keyof typeof draft, value: string | undefined) => ({
@@ -297,9 +298,14 @@ function Profile(props: {
 								profile: {
 									displayName: s('display_name'),
 									picture: s('picture'),
-									department: s('department'),
-									employeeNo: s('employee_no'),
 									locale: s('locale'),
+									// What their organisation says of them is not theirs
+									// to change, and is carried as it is stored: the
+									// profile is replaced whole, and one that differs in
+									// any of the three is refused (`server/core/own.go`).
+									department: row.data?.profile?.department ?? '',
+									employeeNo: row.data?.profile?.employeeNo ?? '',
+									title: row.data?.profile?.title ?? '',
 								},
 							})
 							.then(() => { setDraft({}); setNote({ ok: true, text: 'saved' }) })
@@ -307,8 +313,6 @@ function Profile(props: {
 					}}
 				>
 					<Field label="Display name" name="display_name" placeholder="display name" {...input('display_name', row.data.profile?.displayName)} />
-					<Field label="Department" name="department" placeholder="department" {...input('department', row.data.profile?.department)} />
-					<Field label="Employee number" name="employee_no" placeholder="employee no" {...input('employee_no', row.data.profile?.employeeNo)} />
 					<Field label="Language" name="locale" placeholder="locale" {...input('locale', row.data.profile?.locale)} />
 					<Field label="Picture URL" name="picture" placeholder="picture url" {...input('picture', row.data.profile?.picture)} />
 					<Button type="submit" disabled={update.state === 'pending'}>
@@ -316,14 +320,49 @@ function Profile(props: {
 					</Button>
 				</Form>
 			)}
+			{allowed && row.state === 'ok' && row.data !== undefined && <Organisation profile={row.data.profile} />}
 			{allowed && props.provisioned !== '' && (
 				<p className="note directory">
-					your organisation's directory says some of this too. What it says of you — a name, a department,
-					an employee number, a language — is written over what is here the next time it says it
+					your organisation's directory says some of this too. What it says of you — a name, a language — is
+					written over what is here the next time it says it
 				</p>
 			)}
 			{note !== null && <p className={note.ok ? 'note' : 'bad'}>{note.text}</p>}
 		</Section>
+	)
+}
+
+/**
+ * Organisation is what somebody's organisation says of them, shown and not
+ * offered to change: each only where it has a value. They are written by an
+ * administrator of the tenant's people or by its directory, and the server
+ * refuses the person changing them on their own row (#368).
+ */
+function Organisation(props: { profile: { department: string; employeeNo: string; title: string } | undefined }): React.ReactNode {
+	const p = props.profile
+	const said = [
+		{ name: 'title', value: p?.title ?? '' },
+		{ name: 'department', value: p?.department ?? '' },
+		{ name: 'employee no', value: p?.employeeNo ?? '' },
+	].filter((v) => v.value !== '')
+	if (said.length === 0) {
+		return null
+	}
+
+	return (
+		<>
+			<dl className="organisation">
+				{said.map((v) => (
+					<div key={v.name}>
+						<dt>{v.name}</dt>
+						<dd>{v.value}</dd>
+					</div>
+				))}
+			</dl>
+			<p className="note organisation">
+				your organisation writes these: an administrator of its people, or its directory
+			</p>
+		</>
 	)
 }
 
@@ -359,7 +398,7 @@ function Ways(props: {
 	credentials: { kind: string; name: string }[]
 	may: (m: string) => boolean
 }): React.ReactNode {
-	const unlink = useCall(MeService.method.unlink)
+	const unlink = useCall(IdentityService.method.erase)
 	const [gone, setGone] = useState<string[]>([])
 	const [bad, setBad] = useState<string | null>(null)
 	const [note, setNote] = useState(landed === null ? null : how(landed))
@@ -380,7 +419,7 @@ function Ways(props: {
 		f.submit()
 	}
 
-	const may = props.may('/roster.IdentityService/Add')
+	const may = props.may('/roster.IdentityService/Attest')
 	const ids = props.identities.filter((i) => !gone.includes(uuid(i.id)))
 	const passwords = props.credentials.filter((c) => c.kind === 'password')
 
@@ -398,7 +437,7 @@ function Ways(props: {
 	const off = (i: { id: Uint8Array }): void => {
 		setBad(null)
 		void unlink
-			.call({ id: i.id })
+			.call({ key: { case: 'id', value: i.id } })
 			.then(() => setGone((was) => [...was, uuid(i.id)]))
 			.catch((e: unknown) => setBad(said(e)))
 	}
@@ -426,9 +465,14 @@ function Ways(props: {
 								</TableCell>
 								<TableCell>
 									{has !== undefined ? (
-										/* `Me.Unlink` is waived: taking back a way in needs no
-										   role. roster refuses the last one. */
-										<Button onClick={() => off(has)}>unlink</Button>
+										/* `Identity.Erase` of their own, which everybody holds
+										   over what is theirs. roster refuses the last one. */
+										<Button
+											disabled={!props.may('/roster.IdentityService/Erase')}
+											onClick={() => off(has)}
+										>
+											unlink
+										</Button>
 									) : (
 										r.offered && (
 											<Button disabled={!may} onClick={() => link(r.provider)}>
@@ -443,7 +487,7 @@ function Ways(props: {
 				</TableBody>
 			</Table>
 			{!may && rows.some((r) => r.offered && at(r.provider) === undefined) && (
-				<Needs method="/roster.IdentityService/Add" />
+				<Needs method="/roster.IdentityService/Attest" />
 			)}
 			{note !== null && (
 				<p className={note.ok ? 'note' : 'bad'} onClick={() => setNote(null)}>
@@ -624,7 +668,7 @@ function Password(props: { own: Uint8Array; has: boolean; offered: boolean; may:
 						setNote(null)
 						void set
 							.call({
-								ref: ref(props.own),
+								holder: ref(props.own),
 								current: enc.encode(String(f.get('current') ?? '')),
 								secret: enc.encode(String(f.get('next') ?? '')),
 							})
@@ -714,7 +758,7 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 		setNote(null)
 		setSeed(null)
 		void enrol
-			.call({ ref: ref(props.own), kind: 'totp', name, issuer: props.brand })
+			.call({ holder: ref(props.own), kind: 'totp', name, issuer: props.brand })
 			.then((r) => setSeed({ uri: r.uri, seed: r.seed, name }))
 			.catch((e: unknown) => setNote({ ok: false, text: said(e) }))
 	}
@@ -750,7 +794,7 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 			}
 			const envelope = { rp_id: location.hostname, origins: [location.origin], challenge: b64url(challenge), response }
 			await enrol.call({
-				ref: ref(props.own),
+				holder: ref(props.own),
 				kind: 'webauthn',
 				name,
 				attestation: new TextEncoder().encode(JSON.stringify(envelope)),
@@ -860,7 +904,7 @@ function Sessions(props: { own: Uint8Array; may: (m: string) => boolean }): Reac
 						{items.map((v) => (
 							<TableRow key={uuid(v.id)}>
 								<TableCell className="dim">since {when(v.dateCreated)}</TableCell>
-								<TableCell className="dim">until {when(v.dateExpires)}</TableCell>
+								<TableCell className="dim">until {when(v.dateExpired)}</TableCell>
 								<TableCell className="mono">{v.methods.length} method(s)</TableCell>
 								<TableCell>
 									<Button
@@ -924,13 +968,20 @@ const appPasswordMethods = ['/roster.MeService/Get']
  * a QR code carries).
  *
  * What it shows before the button is what the terminal **asked to be allowed**,
- * because that is the whole of the decision: `account/device.go` refuses to mint
+ * and the app the key is for -- roster, where it named none -- because that is
+ * the whole of the decision: `account/device.go` refuses to mint
  * anything wider than the person approving it, and somebody who cannot see the
- * list cannot be said to have approved it.
+ * list cannot be said to have approved it. So is what the app says of the key,
+ * its scope, as it will be kept -- said to be the app's own word, which roster
+ * does not read -- and when the key ends, or that it does not.
+ *
+ * An app may ask the same way to **act as them** at roster (`delegate`), and
+ * then it is no key at all: what is drawn says the app will act as them, in
+ * words of its own, and the yes mints a delegation issued to it.
  */
 function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
 	const [code, setCode] = useState(waiting ?? '')
-	const [asked, setAsked] = useState<{ name: string; methods: string[] } | null>(null)
+	const [asked, setAsked] = useState<{ name: string; app: string; methods: string[]; scope?: string; date_expired?: string; delegate?: boolean; life?: number } | null>(null)
 	const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
 
 	const look = (v: string): void => {
@@ -939,7 +990,7 @@ function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
 		void request(`/device/pending?user_code=${encodeURIComponent(v)}`)
 			.then(async (res) =>
 				res.ok
-					? setAsked((await res.json()) as { name: string; methods: string[] })
+					? setAsked((await res.json()) as { name: string; app: string; methods: string[]; scope?: string; date_expired?: string; delegate?: boolean; life?: number })
 					: setNote({ ok: false, text: await why(res) }),
 			)
 			.catch(() => setNote({ ok: false, text: 'that could not be looked up' }))
@@ -956,7 +1007,14 @@ function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
 				}
 				setAsked(null)
 				setCode('')
-				setNote({ ok: true, text: deny ? 'refused, and the terminal has been told' : 'signed in; the terminal has its key' })
+				setNote({
+					ok: true,
+					text: deny
+						? 'refused, and it has been told'
+						: asked?.delegate === true
+							? 'done; the app acts as you at roster until it ends'
+							: 'signed in; the terminal has its key',
+				})
 			})
 			.catch(() => setNote({ ok: false, text: 'that could not be answered' }))
 	}
@@ -979,7 +1037,37 @@ function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
 					look it up
 				</Button>
 			</div>
-			{asked !== null && (
+			{asked !== null && asked.delegate === true && (
+				<>
+					<p className="note">
+						<b className="mono">{asked.app}</b> asks to <b>act as you</b> at roster: what it does there is
+						done as you, and the trail names you. No key is made.
+					</p>
+					<Table>
+						<TableBody>
+							<TableRow>
+								<TableCell>as you, it may call</TableCell>
+								<TableCell className="mono">{asked.methods.join(', ')}</TableCell>
+							</TableRow>
+							<TableRow>
+								<TableCell>for</TableCell>
+								<TableCell>
+									{lasting(asked.life ?? 0)}, until{' '}
+									{new Date(Date.now() + (asked.life ?? 0) * 1000).toLocaleString()}, unless you end it sooner
+								</TableCell>
+							</TableRow>
+						</TableBody>
+					</Table>
+					<p className="acts">
+						<Button disabled={!props.may('/roster.DelegationService/Issue')} onClick={() => answer(false)}>
+							let it act as me
+						</Button>
+						<Button onClick={() => answer(true)}>no</Button>
+					</p>
+					{!props.may('/roster.DelegationService/Issue') && <Needs method="/roster.DelegationService/Issue" />}
+				</>
+			)}
+			{asked !== null && asked.delegate !== true && (
 				<>
 					<Table>
 						<TableBody>
@@ -988,8 +1076,37 @@ function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
 								<TableCell className="mono">{asked.name}</TableCell>
 							</TableRow>
 							<TableRow>
+								<TableCell>the app</TableCell>
+								<TableCell className="mono">{asked.app === '' ? 'roster' : asked.app}</TableCell>
+							</TableRow>
+							<TableRow>
 								<TableCell>it may call</TableCell>
 								<TableCell className="mono">{asked.methods.join(', ')}</TableCell>
+							</TableRow>
+							{asked.app !== '' && (
+								<TableRow>
+									<TableCell>its scope at the app</TableCell>
+									<TableCell>
+										{(asked.scope ?? '') === '' ? (
+											<span className="none">none</span>
+										) : (
+											<span className="mono">{asked.scope}</span>
+										)}
+										<span className="hint">
+											{' '}
+											— {asked.app}&apos;s own word about the key, kept as it is written here; roster does not read
+											it, and the key is as wide as what it may call unless {asked.app} narrows it
+										</span>
+									</TableCell>
+								</TableRow>
+							)}
+							<TableRow>
+								<TableCell>it ends</TableCell>
+								<TableCell className={asked.date_expired === undefined ? 'none' : ''}>
+									{asked.date_expired === undefined
+										? 'never: it works until you revoke it'
+										: new Date(asked.date_expired).toLocaleString()}
+								</TableCell>
 							</TableRow>
 						</TableBody>
 					</Table>
@@ -1007,13 +1124,25 @@ function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
 	)
 }
 
+/** lasting is a life in seconds as somebody reads one: `1 day`, `8 hours`, `30 minutes`. */
+function lasting(seconds: number): string {
+	const say = (n: number, unit: string): string => `${n} ${unit}${n === 1 ? '' : 's'}`
+	if (seconds % 86400 === 0 && seconds > 0) return say(seconds / 86400, 'day')
+	if (seconds % 3600 === 0 && seconds > 0) return say(seconds / 3600, 'hour')
+
+	return say(Math.round(seconds / 60), 'minute')
+}
+
 function Keys(props: {
 	own: Uint8Array
+	tenant: Uint8Array
 	keys: {
 		id: Uint8Array
 		alias: string
+		appAlias: string
 		methods: string[]
-		dateExpires?: { seconds: bigint } | undefined
+		scope: string
+		dateExpired?: { seconds: bigint } | undefined
 		dateUsed?: { seconds: bigint } | undefined
 	}[]
 	may: (m: string) => boolean
@@ -1021,7 +1150,9 @@ function Keys(props: {
 	const issue = useCall(ApiKeyService.method.issue)
 	const revoke = useCall(ApiKeyService.method.erase)
 	const [gone, setGone] = useState<string[]>([])
-	const [made, setMade] = useState<{ id: Uint8Array; alias: string; methods: string[]; dateExpires?: { seconds: bigint } | undefined }[]>([])
+	const [made, setMade] = useState<
+		{ id: Uint8Array; alias: string; appAlias: string; methods: string[]; scope: string; dateExpired?: { seconds: bigint } | undefined }[]
+	>([])
 	const [token, setToken] = useState<string | null>(null)
 	const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -1029,19 +1160,22 @@ function Keys(props: {
 	// the moment after is gone too, which the browser found it was not.
 	const keys = [...props.keys, ...made].filter((k) => !gone.includes(uuid(k.id)))
 
-	const mint = (form: HTMLFormElement, alias: string, methods: string[], expires: string): void => {
+	// `of` is the app the key is for, by its alias in their tenant, and empty
+	// for a key of roster's (`ApiKey.app`).
+	const mint = (form: HTMLFormElement, alias: string, methods: string[], expires: string, of = ''): void => {
 		if (alias === '' || methods.length === 0) return
 		setNote(null)
 		setToken(null)
+		const app = of === '' ? undefined : { key: { case: 'slug' as const, value: { alias: of, tenant: { key: { case: 'id' as const, value: props.tenant } } } } }
 		void issue
-			.call({ holder: ref(props.own), alias, methods, dateExpires: expiresAt(expires) })
+			.call({ whose: { case: 'holder', value: ref(props.own) }, alias, methods, dateExpired: expiresAt(expires), app })
 			.then((r) => {
 				form.reset()
 				setToken(r.token)
 				if (r.key !== undefined) {
 					setMade((was) => [
 						...was,
-						{ id: r.key!.id, alias: r.key!.alias, methods: r.key!.methods, dateExpires: r.key!.dateExpires },
+						{ id: r.key!.id, alias: r.key!.alias, appAlias: of, methods: r.key!.methods, scope: r.key!.scope, dateExpired: r.key!.dateExpired },
 					])
 				}
 			})
@@ -1058,8 +1192,13 @@ function Keys(props: {
 						{keys.map((k) => (
 							<TableRow key={uuid(k.id)}>
 								<TableCell>{k.alias}</TableCell>
-								<TableCell className="mono">{k.methods.join(', ')}</TableCell>
-								<TableCell className={k.dateExpires === undefined ? 'none' : ''}>{until(k.dateExpires)}</TableCell>
+								<TableCell>{k.appAlias === '' ? '' : '@' + k.appAlias}</TableCell>
+								<TableCell className="mono">
+									{k.methods.join(', ')}
+									{/* The app's own word about it, which roster keeps and does not read. */}
+									{k.scope !== '' && <span className="none"> · scope at the app: {k.scope}</span>}
+								</TableCell>
+								<TableCell className={k.dateExpired === undefined ? 'none' : ''}>{until(k.dateExpired)}</TableCell>
 								<TableCell>
 									<Button
 										disabled={!props.may('/roster.ApiKeyService/Erase')}
@@ -1112,10 +1251,12 @@ function Keys(props: {
 									.map((s) => s.trim())
 									.filter((s) => s !== ''),
 								String(f.get('expires') ?? 'never'),
+								String(f.get('key_app') ?? '').trim(),
 							)
 						}}
 					>
 						<Field label="Key name" name="alias" placeholder="what to call it" required />
+						<Field label="App" name="key_app" placeholder="the app it is for: empty is roster" />
 						<Field label="Allowed methods" name="methods" placeholder="/roster.MeService/Get, …" className="wide" required />
 						<Expires />
 						<Button type="submit" disabled={issue.state === 'pending'}>
@@ -1285,7 +1426,7 @@ function Leave(props: {
  */
 function ByMail(props: { alias: string; proved: string[] }): React.ReactNode {
 	const [to, setTo] = useState(props.proved[0] ?? '')
-	const [sent, setSent] = useState<{ address: string; date_expires: string } | null>(null)
+	const [sent, setSent] = useState<{ address: string; date_expired: string } | null>(null)
 	const [bad, setBad] = useState<string | null>(null)
 	const [busy, setBusy] = useState(false)
 
@@ -1303,7 +1444,7 @@ function ByMail(props: { alias: string; proved: string[] }): React.ReactNode {
 					void request('/leave/link', json({ address: to }))
 						.then(async (res) => {
 							if (res.status === 202) {
-								setSent((await res.json()) as { address: string; date_expires: string })
+								setSent((await res.json()) as { address: string; date_expired: string })
 								return
 							}
 							setBad(await why(res))
@@ -1328,7 +1469,7 @@ function ByMail(props: { alias: string; proved: string[] }): React.ReactNode {
 			{sent !== null && (
 				<p className="note">
 					A link is on its way to {sent.address}. Open it before{' '}
-					{new Date(sent.date_expires).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}; after that it is
+					{new Date(sent.date_expired).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}; after that it is
 					nothing, and you can ask for another.
 				</p>
 			)}

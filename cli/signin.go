@@ -42,7 +42,8 @@ import (
 // So `--at` is an account app's base URL, and there is no `client.addr` in this
 // command at all. What comes back is an ordinary tenant key: it belongs to the
 // person who approved it, is never wider than they are, and is revoked from the
-// same page as an app password.
+// same page as an app password. With `--app` it is a key for that app
+// (`ApiKey.app`), spent there and refused at roster; without, one of roster's.
 func NewCmdSignIn(c *cmd.Config) *xli.Command {
 	return &xli.Command{
 		Name:  "sign-in",
@@ -57,6 +58,10 @@ func NewCmdSignIn(c *cmd.Config) *xli.Command {
 				Name:  "name",
 				Brief: "what to call this terminal, unique among your keys",
 			},
+			&flg.String{
+				Name:  "app",
+				Brief: "the app the key is for, by its alias in the tenant; none is a key of roster's",
+			},
 			&flg.Strings{
 				Name:  "allow",
 				Brief: "the methods it may call; repeat it, or comma separate",
@@ -70,7 +75,7 @@ func NewCmdSignIn(c *cmd.Config) *xli.Command {
 		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
 			at, _ := flg.Find[string](cl, "at")
 			if at == "" {
-				return errors.New("--at: which account app to sign in at")
+				return invocation(errors.New("--at: which account app to sign in at"))
 			}
 			name, _ := flg.Find[string](cl, "name")
 			if name == "" {
@@ -80,20 +85,20 @@ func NewCmdSignIn(c *cmd.Config) *xli.Command {
 			raw, _ := flg.Find[[]string](cl, "allow")
 			allow, err := cmd.MethodsOf("--allow", raw)
 			if err != nil {
-				return err
+				return invocation(err)
 			}
 			// Refused rather than defaulted, which is `roster key add`'s decision:
 			// a credential nobody chose the reach of is either wider than somebody
 			// meant or narrower than works.
 			if len(allow) == 0 {
-				return errors.New("--allow: what this terminal may call, e.g. /roster.MeService/Get")
+				return invocation(errors.New("--allow: what this terminal may call, e.g. /roster.MeService/Get"))
 			}
 
 			// Over `https`, since what comes back is a key; `http` is taken
 			// for this machine alone, which is a development rig.
 			u, err := url.Parse(at)
 			if err != nil || u.Host == "" || (u.Scheme != "https" && !(u.Scheme == "http" && thisMachine(u.Hostname()))) {
-				return fmt.Errorf("--at %s: an https address of the account app; http is taken for this machine alone", at)
+				return invocation(fmt.Errorf("--at %s: an https address of the account app; http is taken for this machine alone", at))
 			}
 
 			// A client that gives up on one request, which the default never
@@ -106,7 +111,8 @@ func NewCmdSignIn(c *cmd.Config) *xli.Command {
 			// > key` put the code to type in the file and nothing on the
 			// terminal, and nobody could approve it (#284).
 			say := func(format string, vs ...any) (int, error) { return fmt.Fprintf(cl.ErrWriter, format, vs...) }
-			key, err := SignIn(ctx, say, &http.Client{Timeout: 30 * time.Second}, strings.TrimSuffix(at, "/"), name, allow)
+			of, _ := flg.Find[string](cl, "app")
+			key, err := SignIn(ctx, say, &http.Client{Timeout: 30 * time.Second}, strings.TrimSuffix(at, "/"), name, of, allow)
 			if err != nil {
 				return err
 			}
@@ -116,7 +122,7 @@ func NewCmdSignIn(c *cmd.Config) *xli.Command {
 				// stdout, so `$(roster sign-in …)` is the key and nothing else --
 				// the shape `roster key add` answers in, and for its reason.
 				fmt.Fprintf(os.Stdout, "%s\n", key)
-				say("this is the only time it is shown. `client.auth.credential_file` is where a configuration reads one.\n")
+				say("this is the only time it is shown. `client.auth.credential` is where a configuration reads one, as ${file:/path} where it is kept in a file.\n")
 
 				return nil
 			}
@@ -124,7 +130,7 @@ func NewCmdSignIn(c *cmd.Config) *xli.Command {
 			if err := keep(out, key); err != nil {
 				return err
 			}
-			say("written to %s. point `client.auth.credential_file` at it.\n", out)
+			say("written to %[1]s. `client.auth.credential: ${file:%[1]s}` reads it.\n", out)
 
 			return nil
 		}),
@@ -167,8 +173,16 @@ type begun struct {
 // `authorization_pending` and nothing notices. `account/device_test.go` drives
 // this against the real front door, so the two are held together by a test rather
 // than by both having been read once.
-func SignIn(ctx context.Context, say func(string, ...any) (int, error), cl *http.Client, at, name string, allow []string) (string, error) {
-	body, err := json.Marshal(map[string]any{"name": name, "allow": allow})
+//
+// `app` is the app the key is for, by its alias in the tenant the front door
+// answers for (`ApiKey.app`), and empty is a key of roster's: then it is not
+// sent, and the request is the one it always was.
+func SignIn(ctx context.Context, say func(string, ...any) (int, error), cl *http.Client, at, name, app string, allow []string) (string, error) {
+	begin := map[string]any{"name": name, "allow": allow}
+	if app != "" {
+		begin["app"] = app
+	}
+	body, err := json.Marshal(begin)
 	if err != nil {
 		return "", err
 	}
@@ -220,7 +234,7 @@ func SignIn(ctx context.Context, say func(string, ...any) (int, error), cl *http
 		case <-time.After(wait):
 		}
 
-		token, why, err := poll(ctx, cl, at, v.DeviceCode)
+		token, why, said, err := poll(ctx, cl, at, v.DeviceCode)
 		if err != nil {
 			return "", err
 		}
@@ -235,6 +249,12 @@ func SignIn(ctx context.Context, say func(string, ...any) (int, error), cl *http
 			wait += 5 * time.Second
 		case "access_denied":
 			return "", errors.New("somebody said no")
+		case "refused":
+			// Somebody said yes and roster would not make the key, in the
+			// sentence the page they said it at showed them: a method they
+			// do not hold, a name they already use. The code is finished, so
+			// waiting would be for its clock.
+			return "", fmt.Errorf("roster would not make the key: %s", said)
 		case "expired_token":
 			return "", errors.New("the code ran out before anybody approved it")
 		default:
@@ -243,18 +263,19 @@ func SignIn(ctx context.Context, say func(string, ...any) (int, error), cl *http
 	}
 }
 
-// poll asks once. It answers the key, or the reason to keep waiting.
-func poll(ctx context.Context, cl *http.Client, at, code string) (string, string, error) {
+// poll asks once. It answers the key, or the reason to keep waiting or to
+// stop, and the front door's sentence where it said one.
+func poll(ctx context.Context, cl *http.Client, at, code string) (string, string, string, error) {
 	// Posted, with the code in the body: it is the whole of what a poll is held
 	// to, and an address is what every log between here and there keeps
 	// (`account/device.go`, `devicePoll`).
 	body, err := json.Marshal(map[string]string{"device_code": code})
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, at+"/device/poll", bytes.NewReader(body))
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	req.Header.Set("content-type", "application/json")
 
@@ -263,25 +284,26 @@ func poll(ctx context.Context, cl *http.Client, at, code string) (string, string
 		// A front door that is briefly unreachable is not a flow that is over:
 		// the code is good until it expires, so this is a reason to wait rather
 		// than to stop.
-		return "", "authorization_pending", nil
+		return "", "authorization_pending", "", nil
 	}
 	defer res.Body.Close()
 
 	var out struct {
-		Token string `json:"token"`
-		Error string `json:"error"`
+		Token       string `json:"token"`
+		Error       string `json:"error"`
+		Description string `json:"error_description"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
-		return "", "", fmt.Errorf("%s: %w", at, err)
+		return "", "", "", fmt.Errorf("%s: %w", at, err)
 	}
 	if out.Token != "" {
-		return out.Token, "", nil
+		return out.Token, "", "", nil
 	}
 	if out.Error == "" {
-		return "", "", fmt.Errorf("%s: an answer that is neither a key nor a reason", at)
+		return "", "", "", fmt.Errorf("%s: an answer that is neither a key nor a reason", at)
 	}
 
-	return "", out.Error, nil
+	return "", out.Error, out.Description, nil
 }
 
 // thisMachine is whether a host is this machine's own name for itself.

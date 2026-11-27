@@ -23,6 +23,7 @@ import { DelegationSchema } from '#gen/app/delegation_pb.js'
 import { DelegationService } from '#gen/app/delegation_svc_pb.js'
 import { EmailSchema } from '#gen/app/email_pb.js'
 import { EmailService } from '#gen/app/email_svc_pb.js'
+import { IdentityService } from '#gen/app/identity_svc_pb.js'
 import { MeGetResponseSchema, MeService } from '#gen/app/me_pb.js'
 import { entities } from '#gen/entities.js'
 import { HolderSchema, ProfileSchema, PortraitSchema } from '#gen/roster/payday/holder_pb.js'
@@ -44,7 +45,7 @@ const scenario = scenarios.some(([s]) => s === selected) ? selected : 'account'
 const password = 'correct horse battery staple'
 const methods = [
 	'/roster.HolderService/Get', '/roster.HolderService/Update', '/roster.HolderService/Portray',
-	'/roster.IdentityService/Add', '/roster.EmailService/List', '/roster.EmailService/Get',
+	'/roster.IdentityService/Attest', '/roster.IdentityService/Erase', '/roster.EmailService/List', '/roster.EmailService/Get',
 	'/roster.EmailService/Add', '/roster.EmailService/Erase', '/roster.EmailService/Verify',
 	'/roster.CredentialService/Set', '/roster.CredentialService/Enrol', '/roster.CredentialService/Erase',
 	'/roster.DelegationService/List', '/roster.DelegationService/Erase', '/roster.ApiKeyService/Issue', '/roster.ApiKeyService/Erase',
@@ -80,10 +81,10 @@ export function start() {
 		create(EmailSchema, { id: id(), holder, address: `${alias}.personal@example.com`, dateCreated: now(), dateUpdated: now() }),
 	]
 	let keys = empty ? [] : [create(ApiKeySchema, {
-		id: id(), holder, alias: 'laptop', methods: ['/roster.MeService/Get'], dateCreated: now(), dateExpires: later(7 * 86400_000),
+		id: id(), holder, alias: 'laptop', methods: ['/roster.MeService/Get'], dateCreated: now(), dateExpired: later(7 * 86400_000),
 	})]
 	let sessions = empty ? [] : [create(DelegationSchema, {
-		id: id(), holder, methods, dateCreated: now(), dateExpires: later(3600_000),
+		id: id(), holder, methods, dateCreated: now(), dateExpired: later(3600_000),
 	})]
 	let currentPassword = password
 	let signedIn = !['signed-out', 'mfa'].includes(scenario)
@@ -111,12 +112,12 @@ export function start() {
 		router.service(MeService, {
 			get() {
 				me.emails = emails.map((e) => ({ $typeName: 'roster.MeEmail', address: e.address, dateVerified: e.dateVerified }))
-				me.keys = keys.map((k) => ({ $typeName: 'roster.SignInKey', id: k.id, alias: k.alias, methods: k.methods, dateExpires: k.dateExpires, dateUsed: k.dateUsed }))
+				me.keys = keys.map((k) => ({
+					$typeName: 'roster.SignInKey', id: k.id, alias: k.alias, methods: k.methods,
+					dateExpired: k.dateExpired, dateUsed: k.dateUsed, app: k.app?.id ?? new Uint8Array(),
+					appAlias: k.app?.alias ?? '', scope: k.scope,
+				}))
 				return me
-			},
-			unlink(req) {
-				me.identities = me.identities.filter((i) => !same(i.id, req.id))
-				return {}
 			},
 			signOutEverywhere() {
 				signedIn = false
@@ -133,9 +134,20 @@ export function start() {
 				return { dateErased: now(), dateForgotten: later(30 * 86400_000) }
 			},
 		})
+		router.service(IdentityService, {
+			erase(req) {
+				me.identities = me.identities.filter((i) => !same(i.id, ref(req.key)))
+				return { erased: true }
+			},
+		})
 		router.service(HolderService, {
 			get: () => holder,
 			update(req) {
+				for (const key of ['department', 'employeeNo', 'title'] as const) {
+					if ((req.profile?.[key] ?? '') !== (holder.profile?.[key] ?? '')) {
+						refuse('your organisation writes this field', Code.PermissionDenied)
+					}
+				}
 				holder.profile = create(ProfileSchema, req.profile)
 				holder.dateUpdated = now()
 				return holder
@@ -193,7 +205,11 @@ export function start() {
 		router.service(ApiKeyService, {
 			issue(req) {
 				if (keys.some((k) => k.alias === req.alias)) refuse('that key name is already here', Code.AlreadyExists)
-				const key = create(ApiKeySchema, { id: id(), holder, alias: req.alias, methods: req.methods, dateExpires: req.dateExpires, dateCreated: now() })
+				const app = req.app?.key.case === 'slug' ? create(HolderSchema, { id: id(), alias: req.app.key.value.alias }) : undefined
+				const key = create(ApiKeySchema, {
+					id: id(), holder, alias: req.alias, methods: req.methods, dateExpired: req.dateExpired,
+					dateCreated: now(), app, scope: req.scope,
+				})
 				keys.push(key)
 				return { key, token: `sandbox_only_${b64url(id())}` }
 			},
@@ -264,10 +280,10 @@ export function start() {
 		if (['/verify', '/claim'].includes(path) && req.method === 'POST') return response(202)
 		if (path === '/leave/link' && req.method === 'POST') {
 			const body = await req.json() as { address: string }
-			return response(202, { address: body.address, date_expires: new Date(Date.now() + 900_000).toISOString() })
+			return response(202, { address: body.address, date_expired: new Date(Date.now() + 900_000).toISOString() })
 		}
 		if (path === '/device/pending') return device && url.searchParams.get('user_code') === 'DEMO-CODE'
-			? response(200, { name: 'demo laptop', methods: ['/roster.MeService/Get'] }) : response(404, 'that code is not waiting')
+			? response(200, { name: 'demo laptop', app: '', methods: ['/roster.MeService/Get'] }) : response(404, 'that code is not waiting')
 		if (path === '/device/approve' && req.method === 'POST') { device = false; return response(204) }
 		return response(501, `the sandbox does not implement ${req.method} ${path}`)
 	}

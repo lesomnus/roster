@@ -39,7 +39,7 @@ const joinGroup = "/roster.GroupMembershipService/Add"
 //	Alice attaches the tenant's admin role to herself, in any team.
 //	Alice may now erase anybody.
 //
-// Two Rpcs and no method she did not already hold -- from "Alice manages who
+// Two RPCs and no method she did not already hold -- from "Alice manages who
 // is in what", which is the same sentence that made `Binding.Add` dangerous.
 func TestAttachingARoleIsGrantingIt(t *testing.T) {
 	x := require.New(t)
@@ -189,7 +189,7 @@ func TestATeamWithNoSiteIsTheTenantsOwn(t *testing.T) {
 //	Alice puts herself in the group the deployment binds its admin role to.
 //	Alice may now erase anybody.
 //
-// Two Rpcs, and neither of them names a role.
+// Two RPCs, and neither of them names a role.
 func TestJoiningAGroupIsGrantingYourselfWhatItHolds(t *testing.T) {
 	x := require.New(t)
 	b, ctx := build(t)
@@ -344,7 +344,7 @@ func TestAPermissionHeldThroughAGroupIsStillHeld(t *testing.T) {
 		// nothing else now (`server/core/self.go`), and the rule about writing
 		// somebody else's is in the layer below both, unmoved.
 		_, err := b.operated().Issue(asOps, app.CredentialIssueRequest_builder{
-			Ref: app.HolderRef_builder{Id: who.Bytes()}.Build(),
+			Holder: app.HolderRef_builder{Id: who.Bytes()}.Build(),
 		}.Build())
 
 		return err
@@ -442,7 +442,7 @@ func TestUnlockIsHeldToTheRuleResetIs(t *testing.T) {
 	// the difference below is reach and nothing else.
 	for _, who := range []pdid.Id{boss, joe} {
 		_, err := b.Ungated.Credential().Set(ctx, app.CredentialSetRequest_builder{
-			Ref:    app.HolderRef_builder{Id: who.Bytes()}.Build(),
+			Holder: app.HolderRef_builder{Id: who.Bytes()}.Build(),
 			Secret: []byte("correct horse battery staple"),
 		}.Build())
 		x.NoError(err)
@@ -456,7 +456,7 @@ func TestUnlockIsHeldToTheRuleResetIs(t *testing.T) {
 	cred := b.Walled.Credential()
 	unlock := func(who pdid.Id) error {
 		_, err := cred.Unlock(asOps, app.CredentialUnlockRequest_builder{
-			Ref: app.HolderRef_builder{Id: who.Bytes()}.Build(),
+			Holder: app.HolderRef_builder{Id: who.Bytes()}.Build(),
 		}.Build())
 
 		return err

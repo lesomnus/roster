@@ -19,7 +19,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/email.proto.
  */
 export const file_app_email: GenFile = /*@__PURE__*/
-  fileDesc("Cg9hcHAvZW1haWwucHJvdG8SBnJvc3RlciKkBQoFRW1haWwSFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEiYKBmhvbGRlchgCIAEoCzIOLnJvc3Rlci5Ib2xkZXJCBvKCFgJAARIXCgdhZGRyZXNzGAggASgJQgaqwRYCGAESPwoNZGF0ZV92ZXJpZmllZBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCDOqCFgI4AarBFgIQARIsCgp2b3VjaGVkX2J5GAogASgLMhAucm9zdGVyLklkZW50aXR5QgbyghYCOAESJAoKZW50ZXJlZF9ieRgMIAEoDEIQ6oIWBDgBQAGqwRYEEAEYABIbCgl0ZW5hbnRfaWQYCyABKAxCCOqCFgQQQEABEjkKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOKAQASOAoLZGF0ZV9lcmFzZWQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDkgEAEjsKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCCeqCFgVAAYIBADrcAcr8FX8SAhABGi8SBHBhZ2UaDQoJdGVuYW50X2lkEAsaEAoMZGF0ZV9jcmVhdGVkEA8aBgoCaWQQARokEgdhZGRyZXNzGgoKBmhvbGRlchACGgsKB2FkZHJlc3MQCDABGiISAmF0Gg0KCXRlbmFudF9pZBALGgsKB2FkZHJlc3MQCDABirsWVQgJMjMKEgoQCgxkYXRlX2NyZWF0ZWQQDwoICgYKAmlkEAEaBQoDcmVmGggKBmhvbGRlciAUKGQ6ACIaCg1ob2xkZXIudGVuYW50Ggl0ZW5hbnRfaWRCJlofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cpIDAggCYghlZGl0aW9uc3DoBw", [file_app_identity, file_roster_payday_holder, file_google_protobuf_timestamp, file_orm, file_payday]);
+  fileDesc("Cg9hcHAvZW1haWwucHJvdG8SBnJvc3RlciKvBQoFRW1haWwSFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEiYKBmhvbGRlchgCIAEoCzIOLnJvc3Rlci5Ib2xkZXJCBvKCFgJAARIXCgdhZGRyZXNzGAggASgJQgaqwRYCGAESPwoNZGF0ZV92ZXJpZmllZBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCDOqCFgI4AarBFgIQARIsCgp2b3VjaGVkX2J5GAogASgLMhAucm9zdGVyLklkZW50aXR5QgbyghYCOAESJAoKZW50ZXJlZF9ieRgMIAEoDEIQ6oIWBDgBQAGqwRYEEAEYABIbCgl0ZW5hbnRfaWQYCyABKAxCCOqCFgQQQEABEjkKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOKAQASOAoLZGF0ZV9lcmFzZWQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDkgEAEjsKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCCeqCFgVAAYIBADrnAcr8FYkBEgyCAQCKAQCSAQCaAQAaLxIEcGFnZRoNCgl0ZW5hbnRfaWQQCxoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABGiQSB2FkZHJlc3MaCgoGaG9sZGVyEAIaCwoHYWRkcmVzcxAIMAEaIhICYXQaDQoJdGVuYW50X2lkEAsaCwoHYWRkcmVzcxAIMAGKuxZVCAkyMwoSChAKDGRhdGVfY3JlYXRlZBAPCggKBgoCaWQQARoFCgNyZWYaCAoGaG9sZGVyIBQoZDoAIhoKDWhvbGRlci50ZW5hbnQaCXRlbmFudF9pZEImWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RykgMCCAJiCGVkaXRpb25zcOgH", [file_app_identity, file_roster_payday_holder, file_google_protobuf_timestamp, file_orm, file_payday]);
 
 /**
  * Email is an address a person uses, and whether anybody has checked that they
@@ -92,19 +92,19 @@ export type Email = Message<"roster.Email"> & {
    *
    * F20 closed this as a **write** -- a caller could assert their own address
    * had been checked -- and its own note said *which nothing reads yet*. That
-   * stayed true through two writers (`Email.Verify`/`Confirm`, then
+   * stayed true through two writers (`Email.Claim`/`Confirm`, then
    * `Email.Attest`) and it made the field a decoration on the one road it exists
    * for: `vouch.byAddress` resolved a person by an address without reading it, so
    * a row nobody had checked named somebody.
    *
    * What that cost is #48 and it is not a takeover -- a link goes to the mailbox
    * either way. It is that the index below made the address **somebody's**, so
-   * the rightful holder was refused `Add`, could not reach `Verify`, and had no
+   * the rightful holder was refused `Add`, could not reach `Claim`, and had no
    * road to their own address. A name the real holder cannot have, refused with
    * *somebody has it*, is `host.proto` § *Why a hostname is not checked* one
    * entity along.
    *
-   * So `byAddress` reads it now, and `EmailVerifyRequest.holder` is what stops
+   * So `byAddress` reads it now, and `EmailClaimRequest.holder` is what stops
    * that turning a squat into a permanent denial: a proof may take an address
    * **nobody proved**. Which is #42's sentence said about an address -- a name
    * that resolves somebody may only be taken by proof.
@@ -170,7 +170,7 @@ export type Email = Message<"roster.Email"> & {
    *
    * The caller may be the control plane's -- an operator at the admin port, a
    * deployment's key -- and this row is the data plane's, which is
-   * `Delegation.issuer`'s reason, word for word: an identifier compared and
+   * `Delegation.issued_to`'s reason, word for word: an identifier compared and
    * never followed. **Stamped**, so a request cannot say it: `server/core`
    * writes the frame's actor, and the generated gate refuses an `Add` that
    * asserts one.

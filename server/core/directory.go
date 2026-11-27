@@ -17,16 +17,13 @@ import (
 
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/front"
+	"github.com/lesomnus/roster/server/quote"
 )
 
 // A directory's say over the people it provisions: `Provision`, `Deactivate`
 // and `Activate`, which `holder_svc.ext.proto` argues for one at a time, and
-// `Holder.directory`, which says whose a suspension is. And `Tell`, which is
-// what it says about anybody and is believed about nobody.
-const (
-	directoryInactive = "inactive"
-	directoryDeleted  = "deleted"
-)
+// `Holder.directory_standing`, which says whose a suspension is. And `Tell`,
+// which is what it says about anybody and is believed about nobody.
 
 // provisioning is the connection a tenant's directory provisions its people
 // through (`Connection.provisions`). FailedPrecondition when there is none:
@@ -132,14 +129,14 @@ func (s coreHolder) Provision(ctx context.Context, req *app.HolderProvisionReque
 	}
 	if req.GetProvider() != c.GetName() {
 		return nil, pderr.Invalidf("provider",
-			"%q is not the connection this tenant provisions through, which is %q", req.GetProvider(), c.GetName())
+			"%s is not the connection this tenant provisions through, which is %q", quote.Sent(req.GetProvider()), c.GetName())
 	}
 	if err := subjectIsStable(req.GetSubject()); err != nil {
 		return nil, err
 	}
 	if subjectClaimOf(c.GetSubjectClaim()) == claimOid && !front.GUID(req.GetSubject()) {
 		return nil, pderr.Invalidf("subject",
-			"the %s connection names people by `oid`, which is a GUID, and %q is not one", c.GetName(), req.GetSubject())
+			"the %s connection names people by `oid`, which is a GUID, and %s is not one", c.GetName(), quote.Sent(req.GetSubject()))
 	}
 	if a := req.GetAddress(); a != "" {
 		if err := mailboxed("address", a); err != nil {
@@ -244,7 +241,7 @@ func (s coreHolder) freeAlias(ctx context.Context, tenant []byte, want string) (
 		try = want + "-" + slug.RandomAliasN(4)
 	}
 
-	return "", status.Errorf(codes.AlreadyExists, "alias: %q and every suffix tried are taken", want)
+	return "", status.Errorf(codes.AlreadyExists, "alias: %s and every suffix tried are taken", quote.Sent(want))
 }
 
 // Deactivate suspends somebody on their directory's word.
@@ -259,13 +256,13 @@ func (s coreHolder) Deactivate(ctx context.Context, req *app.HolderDeactivateReq
 		patch := &app.HolderPatchRequest_builder{}
 		switch {
 		case req.GetDeleted():
-			patch.Directory = z.Ptr(directoryDeleted)
-		case v.GetDirectory() == directoryDeleted:
+			patch.DirectoryStanding = z.Ptr(app.DirectoryStanding_DIRECTORY_STANDING_DELETED)
+		case v.GetDirectoryStanding() == app.DirectoryStanding_DIRECTORY_STANDING_DELETED:
 			return nil, nil
-		case v.GetDateDisabled() != nil && v.GetDirectory() == "":
+		case v.GetDateDisabled() != nil && v.GetDirectoryStanding() == app.DirectoryStanding_DIRECTORY_STANDING_UNSPECIFIED:
 			return nil, nil
 		default:
-			patch.Directory = z.Ptr(directoryInactive)
+			patch.DirectoryStanding = z.Ptr(app.DirectoryStanding_DIRECTORY_STANDING_INACTIVE)
 		}
 		if v.GetDateDisabled() == nil {
 			patch.DateDisabled = timestamppb.Now()
@@ -278,9 +275,9 @@ func (s coreHolder) Deactivate(ctx context.Context, req *app.HolderDeactivateReq
 // Activate lifts the suspension the directory made, and refuses the rest.
 func (s coreHolder) Activate(ctx context.Context, req *app.HolderActivateRequest) (*app.Holder, error) {
 	return s.said(ctx, req.GetRef(), req.GetDateUpdated(), func(v *app.Holder) (*app.HolderPatchRequest_builder, error) {
-		switch v.GetDirectory() {
-		case directoryInactive:
-		case directoryDeleted:
+		switch v.GetDirectoryStanding() {
+		case app.DirectoryStanding_DIRECTORY_STANDING_INACTIVE:
+		case app.DirectoryStanding_DIRECTORY_STANDING_DELETED:
 			return nil, status.Error(codes.FailedPrecondition,
 				"the directory deleted them; bringing them back is an operator's, with `holder enable`")
 		default:
@@ -293,8 +290,8 @@ func (s coreHolder) Activate(ctx context.Context, req *app.HolderActivateRequest
 		}
 
 		return &app.HolderPatchRequest_builder{
-			DateDisabledNull: z.Ptr(true),
-			Directory:        z.Ptr(""),
+			DateDisabledNull:  z.Ptr(true),
+			DirectoryStanding: z.Ptr(app.DirectoryStanding_DIRECTORY_STANDING_UNSPECIFIED),
 		}, nil
 	})
 }
@@ -346,8 +343,7 @@ func (s coreHolder) said(ctx context.Context, ref *app.HolderRef, was *timestamp
 		return nil, err
 	}
 	if was != nil && !was.AsTime().Equal(v.GetDateUpdated().AsTime()) {
-		return nil, status.Error(codes.FailedPrecondition,
-			"date_updated: they have changed since the version you sent; read them again")
+		return nil, errMoved
 	}
 
 	// Nothing to write, or a refusal, by what the row says now: answered as it
@@ -365,10 +361,10 @@ func (s coreHolder) said(ctx context.Context, ref *app.HolderRef, was *timestamp
 		now, err := next.Holder().Get(ctx, app.HolderGetRequest_builder{
 			Ref: who,
 			Select: app.HolderSelect_builder{
-				Tenant:       app.TenantSelect_builder{}.Build(),
-				DateDisabled: z.Ptr(true),
-				Directory:    z.Ptr(true),
-				DateUpdated:  z.Ptr(true),
+				Tenant:            app.TenantSelect_builder{}.Build(),
+				DateDisabled:      z.Ptr(true),
+				DirectoryStanding: z.Ptr(true),
+				DateUpdated:       z.Ptr(true),
 			}.Build(),
 		}.Build())
 		if err != nil {
@@ -406,7 +402,7 @@ func (s coreHolder) said(ctx context.Context, ref *app.HolderRef, was *timestamp
 // -- matched by their address, never linked -- are the ones whose `externalId`
 // it has nowhere else to put. Held to what makes the word a directory's at
 // all: the tenant provisions through a connection, and the person is not a
-// row a file declares.
+// row a file declares, nor the holder an app acts as ([coreHolder.toldOf]).
 //
 // What is said is held to the form the real thing would be -- a subject to
 // the connection's claim, an address to its normal form -- so that an operator
@@ -419,7 +415,7 @@ func (s coreHolder) said(ctx context.Context, ref *app.HolderRef, was *timestamp
 // linked, and the directory's holder then had an account at the connection.
 // It is whoever holds the verb, and not the endpoint's key alone.
 func (s coreHolder) Tell(ctx context.Context, req *app.HolderTellRequest) (*app.Holder, error) {
-	if err := s.declaredHolder(ctx, req.GetRef()); err != nil {
+	if err := s.toldOf(ctx, req.GetRef()); err != nil {
 		return nil, err
 	}
 
@@ -457,42 +453,43 @@ func (s coreHolder) Tell(ctx context.Context, req *app.HolderTellRequest) (*app.
 	// In the spelling the real thing would be kept in ([front.Subject]), which
 	// is the one it is looked for in: said in another, it is the same word.
 	claim := subjectClaimOf(c.GetSubjectClaim())
-	if subject := front.Subject(claim, req.GetSubject()); req.HasSubject() && subject != v.GetDirectorySubject() {
+	entry := req.GetEntry()
+	if subject := front.Subject(claim, entry.GetSubject()); entry.HasSubject() && subject != v.GetDirectorySubject() {
 		switch subject {
 		case "":
 			patch.DirectorySubjectNull = z.Ptr(true)
 		default:
-			if err := subjectIsStable(subject); err != nil {
-				return nil, err
+			if why := front.Unstable(subject); why != "" {
+				return nil, pderr.Invalidf("entry.subject", "%s", why)
 			}
 			if claim == claimOid && !front.GUID(subject) {
-				return nil, pderr.Invalidf("subject",
-					"the %s connection names people by `oid`, which is a GUID, and %q is not one", c.GetName(), subject)
+				return nil, pderr.Invalidf("entry.subject",
+					"the %s connection names people by `oid`, which is a GUID, and %s is not one", c.GetName(), quote.Sent(subject))
 			}
 			patch.DirectorySubject = z.Ptr(subject)
 		}
 		said = true
 	}
-	if req.HasAddress() && req.GetAddress() != v.GetDirectoryAddress() {
-		switch address := req.GetAddress(); address {
+	if entry.HasAddress() && entry.GetAddress() != v.GetDirectoryAddress() {
+		switch address := entry.GetAddress(); address {
 		case "":
 			patch.DirectoryAddressNull = z.Ptr(true)
 		default:
-			if err := mailboxed("address", address); err != nil {
+			if err := mailboxed("entry.address", address); err != nil {
 				return nil, err
 			}
 			patch.DirectoryAddress = z.Ptr(address)
 		}
 		said = true
 	}
-	if req.HasName() && req.GetName() != v.GetDirectoryName() {
-		switch name := req.GetName(); name {
+	if entry.HasName() && entry.GetName() != v.GetDirectoryName() {
+		switch name := entry.GetName(); name {
 		case "":
 			patch.DirectoryNameNull = z.Ptr(true)
 		default:
 			// Compared without regard to case, so kept in the one form a
 			// lookup is made in: an address's, which most of them are.
-			if err := normalised("name", name, front.Address); err != nil {
+			if err := normalised("entry.name", name, front.Address); err != nil {
 				return nil, err
 			}
 			patch.DirectoryName = z.Ptr(name)
@@ -504,7 +501,32 @@ func (s coreHolder) Tell(ctx context.Context, req *app.HolderTellRequest) (*app.
 	}
 	lock(&patch, req.GetDateUpdated())
 
-	return s.HolderServiceServer.Patch(ctx, patch.Build())
+	return versioned(s.HolderServiceServer.Patch(ctx, patch.Build()))
+}
+
+// toldOf refuses [coreHolder.Tell] of a holder whose row says it is no person
+// ([app.Holder.NoPerson]): a row a file declares, refused as every write of
+// one is, and the holder `roster app install` made, which says it is an app's
+// (`roster.app`). A directory says what it calls people, and an app's holder
+// is none: told of it, `roster scim adopt` had an id for a holder nobody signs
+// in as (#451). Refused where the declared row is, at a port, and written at
+// the box, by the one test the directory and the SCIM endpoint ask.
+func (s coreHolder) toldOf(ctx context.Context, ref *app.HolderRef) error {
+	got, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{
+		Ref: ref, Select: app.HolderSelect_builder{Labels: z.Ptr(true)}.Build(),
+	}.Build())
+	if err != nil {
+		return err
+	}
+	if !got.NoPerson() || inProcess(ctx) {
+		return nil
+	}
+	if err := s.mayWriteDeclared(ctx, "ref", got.GetLabels()); err != nil {
+		return err
+	}
+
+	return status.Errorf(codes.FailedPrecondition,
+		"ref: this row is what the app %s acts as, and a directory says nothing of it", got.GetLabels()[app.LabelApp])
 }
 
 // directed is somebody a directory may speak for, read with what deciding
@@ -518,10 +540,10 @@ func (s coreHolder) directed(ctx context.Context, ref *app.HolderRef) (*app.Hold
 	v, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{
 		Ref: ref,
 		Select: app.HolderSelect_builder{
-			Tenant:       app.TenantSelect_builder{}.Build(),
-			DateDisabled: z.Ptr(true),
-			Directory:    z.Ptr(true),
-			DateUpdated:  z.Ptr(true),
+			Tenant:            app.TenantSelect_builder{}.Build(),
+			DateDisabled:      z.Ptr(true),
+			DirectoryStanding: z.Ptr(true),
+			DateUpdated:       z.Ptr(true),
 		}.Build(),
 	}.Build())
 	if err != nil {

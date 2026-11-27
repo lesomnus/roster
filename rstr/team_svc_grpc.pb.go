@@ -22,7 +22,6 @@ const (
 	TeamService_Add_FullMethodName   = "/roster.TeamService/Add"
 	TeamService_Get_FullMethodName   = "/roster.TeamService/Get"
 	TeamService_Patch_FullMethodName = "/roster.TeamService/Patch"
-	TeamService_Apply_FullMethodName = "/roster.TeamService/Apply"
 	TeamService_Erase_FullMethodName = "/roster.TeamService/Erase"
 	TeamService_List_FullMethodName  = "/roster.TeamService/List"
 	TeamService_Watch_FullMethodName = "/roster.TeamService/Watch"
@@ -38,23 +37,29 @@ type TeamServiceClient interface {
 	Get(ctx context.Context, in *TeamGetRequest, opts ...grpc.CallOption) (*Team, error)
 	// Patch updates an existing Team
 	Patch(ctx context.Context, in *TeamPatchRequest, opts ...grpc.CallOption) (*Team, error)
-	// Apply applies a patch document to an existing Team
-	Apply(ctx context.Context, in *TeamApplyRequest, opts ...grpc.CallOption) (*Team, error)
 	// Erase deletes a Team
 	Erase(ctx context.Context, in *TeamRef, opts ...grpc.CallOption) (*TeamEraseResponse, error)
 	// List reads Teams a page at a time.
 	List(ctx context.Context, in *TeamListRequest, opts ...grpc.CallOption) (*TeamListResponse, error)
 	// Watch the Teams this caller may see, as they are now and as they change.
 	//
-	// What arrives is **state and never a delta**, so a client converges rather
-	// than replays: it keeps what it was last told about a row and replaces it.
-	// An event it did not receive is one it does not need, since the next one
-	// about that row carries the whole of it.
+	// What arrives is **state and never a delta**: an item is the whole of a row
+	// as this caller's Get reads it when the item is sent, and a client replaces
+	// what it held of that row. An item is sent when a write touches a row the
+	// stream is about, so a row erased, or taken out of this caller's sight by a
+	// write, arrives with no value. A row that leaves this caller's sight with no
+	// write to it -- what they may see changed, not the row -- is not said, and a
+	// client goes on holding it for as long as the stream is open.
+	//
+	// A stream that cannot keep up is ended, and is not let skip: an open stream
+	// has missed nothing. One that ended has, and asking again is how it is put
+	// right, since the first message of the new one is everything that matches
+	// then; a row that stopped matching in between is in no message of either.
 	//
 	// The first message is everything that matches right now, so a client does
 	// not have to List first and race the subscription. A row may arrive twice --
 	// once in that first message and once as a change that happened while it was
-	// being read -- and that is harmless for the same reason.
+	// being read -- and that is harmless, since each is the whole row.
 	Watch(ctx context.Context, in *TeamWatchRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[TeamWatchResponse], error)
 }
 
@@ -90,16 +95,6 @@ func (c *teamServiceClient) Patch(ctx context.Context, in *TeamPatchRequest, opt
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Team)
 	err := c.cc.Invoke(ctx, TeamService_Patch_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *teamServiceClient) Apply(ctx context.Context, in *TeamApplyRequest, opts ...grpc.CallOption) (*Team, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(Team)
-	err := c.cc.Invoke(ctx, TeamService_Apply_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -155,23 +150,29 @@ type TeamServiceServer interface {
 	Get(context.Context, *TeamGetRequest) (*Team, error)
 	// Patch updates an existing Team
 	Patch(context.Context, *TeamPatchRequest) (*Team, error)
-	// Apply applies a patch document to an existing Team
-	Apply(context.Context, *TeamApplyRequest) (*Team, error)
 	// Erase deletes a Team
 	Erase(context.Context, *TeamRef) (*TeamEraseResponse, error)
 	// List reads Teams a page at a time.
 	List(context.Context, *TeamListRequest) (*TeamListResponse, error)
 	// Watch the Teams this caller may see, as they are now and as they change.
 	//
-	// What arrives is **state and never a delta**, so a client converges rather
-	// than replays: it keeps what it was last told about a row and replaces it.
-	// An event it did not receive is one it does not need, since the next one
-	// about that row carries the whole of it.
+	// What arrives is **state and never a delta**: an item is the whole of a row
+	// as this caller's Get reads it when the item is sent, and a client replaces
+	// what it held of that row. An item is sent when a write touches a row the
+	// stream is about, so a row erased, or taken out of this caller's sight by a
+	// write, arrives with no value. A row that leaves this caller's sight with no
+	// write to it -- what they may see changed, not the row -- is not said, and a
+	// client goes on holding it for as long as the stream is open.
+	//
+	// A stream that cannot keep up is ended, and is not let skip: an open stream
+	// has missed nothing. One that ended has, and asking again is how it is put
+	// right, since the first message of the new one is everything that matches
+	// then; a row that stopped matching in between is in no message of either.
 	//
 	// The first message is everything that matches right now, so a client does
 	// not have to List first and race the subscription. A row may arrive twice --
 	// once in that first message and once as a change that happened while it was
-	// being read -- and that is harmless for the same reason.
+	// being read -- and that is harmless, since each is the whole row.
 	Watch(*TeamWatchRequest, grpc.ServerStreamingServer[TeamWatchResponse]) error
 	mustEmbedUnimplementedTeamServiceServer()
 }
@@ -191,9 +192,6 @@ func (UnimplementedTeamServiceServer) Get(context.Context, *TeamGetRequest) (*Te
 }
 func (UnimplementedTeamServiceServer) Patch(context.Context, *TeamPatchRequest) (*Team, error) {
 	return nil, status.Error(codes.Unimplemented, "method Patch not implemented")
-}
-func (UnimplementedTeamServiceServer) Apply(context.Context, *TeamApplyRequest) (*Team, error) {
-	return nil, status.Error(codes.Unimplemented, "method Apply not implemented")
 }
 func (UnimplementedTeamServiceServer) Erase(context.Context, *TeamRef) (*TeamEraseResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Erase not implemented")
@@ -279,24 +277,6 @@ func _TeamService_Patch_Handler(srv interface{}, ctx context.Context, dec func(i
 	return interceptor(ctx, in, info, handler)
 }
 
-func _TeamService_Apply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(TeamApplyRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(TeamServiceServer).Apply(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: TeamService_Apply_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(TeamServiceServer).Apply(ctx, req.(*TeamApplyRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _TeamService_Erase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(TeamRef)
 	if err := dec(in); err != nil {
@@ -362,10 +342,6 @@ var TeamService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Patch",
 			Handler:    _TeamService_Patch_Handler,
-		},
-		{
-			MethodName: "Apply",
-			Handler:    _TeamService_Apply_Handler,
 		},
 		{
 			MethodName: "Erase",

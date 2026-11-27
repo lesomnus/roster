@@ -31,26 +31,39 @@ lint:
 breaking:
   use:
     - FILE
-    # A message's or a service's **file** is not its wire either, so long as the
-    # package keeps it. Moving one between files of `roster` changes neither its
+    # A message's, an enum's or a service's **file** is not its wire either, so
+    # long as the package keeps it. Moving one between files of `roster` changes neither its
     # full name nor the Go package a client imports (`rstr`); what moves is the
     # generated TypeScript module that exports it, and every reader of those is
     # this repository's console. So a deletion is checked per package and not
     # per file -- taken when `GroupMembership` moved beside the team's and the
     # site's memberships for its role edge (#120), since `role.proto` imports
-    # `group.proto` and the edge could not be declared there.
+    # `group.proto` and the edge could not be declared there. An enum was left
+    # to the file rule, so one moved between files failed where a message moved
+    # passed (#286).
     #
     # The day something outside this repository imports the TypeScript, put the
     # file rules back.
     - PACKAGE_MESSAGE_NO_DELETE
+    - PACKAGE_ENUM_NO_DELETE
     - PACKAGE_SERVICE_NO_DELETE
     # Cardinality as the wire and JSON see it, in place of `FIELD_SAME_CARDINALITY`
     # below. A field going singular to repeated, or into a oneof, still fails;
     # a field going from implicit to explicit presence does not, since its bytes
     # and its JSON are the same either way.
     - FIELD_WIRE_JSON_COMPATIBLE_CARDINALITY
+    # For one change, in place of `FIELD_NO_DELETE` below: `orm` took out
+    # `RpcOptions.crud` and reserved its number (protobuf-orm/protobuf-orm#4),
+    # and this check reads the imports as well, where an `ignore_only` names
+    # this module's files alone. A field deleted and its number not reserved
+    # still fails. Out with the first change after this reaches `main`, with
+    # the `ignore_only` at the end (#531).
+    - FIELD_NO_DELETE_UNLESS_NUMBER_RESERVED
   except:
+    # For one change: see `FIELD_NO_DELETE_UNLESS_NUMBER_RESERVED` above.
+    - FIELD_NO_DELETE
     - MESSAGE_NO_DELETE
+    - ENUM_NO_DELETE
     - SERVICE_NO_DELETE
     # A field's **name** is not its wire. The number and the type are what an
     # encoded message carries, and those are still checked -- what these two
@@ -61,8 +74,8 @@ breaking:
     # caller that sends it as JSON is this repository's own console.
     #
     # Loft and levyan read these now, and a rename is a change each of them
-    # makes when it moves its pin -- which, until the first app launches, is
-    # what roster asks of an older caller (CLAUDE.md). From the launch on, put
+    # makes when it moves its pin -- which, until `v0.2.0` is tagged, is
+    # what roster asks of an older caller (CLAUDE.md). From `v0.2.0` on, put
     # them back: then a rename is a migration somebody else has to make.
     - FIELD_SAME_NAME
     - FIELD_SAME_JSON_NAME
@@ -73,8 +86,63 @@ breaking:
     # `connection.subject_claim`, `connection.provisions` and `holder.directory`
     # declared theirs, so that a row that predates the column holds it (#124).
     #
-    # Loft and levyan build these requests now, and until the first app
-    # launches a field that became a pointer is theirs to follow when they move
-    # their pin (CLAUDE.md). From the launch on, put it back: then it is a
+    # Loft and levyan build these requests now, and until `v0.2.0` is tagged
+    # a field that became a pointer is theirs to follow when they move
+    # their pin (CLAUDE.md). From `v0.2.0` on, put it back: then it is a
     # compile error somebody else has to fix.
     - FIELD_SAME_CARDINALITY
+  # One change, on purpose and before the first app's launch (CLAUDE.md), in
+  # two steps (#531). roster moves onto the payday whose trail has `Add` and
+  # `Get` alone, since nothing patches, applies to or erases a row of it and
+  # its layer refused all three to everybody: `AuditService` loses `Patch`,
+  # `Apply` and `Erase`. And each entity names the verbs something serves or
+  # calls: `Apply` stays where a verb of roster's writes through it (`Role`,
+  # `Tenant`, `Connection`) and goes from the other twenty-two that had one,
+  # `Holder` among them; `TenantService` loses `Erase`, which no port served.
+  # Their requests and answers go with them. Nothing a caller was served
+  # moves.
+  #
+  # Out with the first change after this reaches `main`, which is the only
+  # baseline here, as #234 took #233's out: left in, it is a hole in the check
+  # for the next change to those files.
+  ignore_only:
+    RPC_NO_DELETE:
+      - proto/app/apikey_svc.g.proto
+      - proto/app/badge_svc.g.proto
+      - proto/app/consent_svc.g.proto
+      - proto/app/credential_svc.g.proto
+      - proto/app/delegation_svc.g.proto
+      - proto/app/email_svc.g.proto
+      - proto/app/group_svc.g.proto
+      - proto/app/host_svc.g.proto
+      - proto/app/identity_svc.g.proto
+      - proto/app/membership_svc.g.proto
+      - proto/app/nomination_svc.g.proto
+      - proto/app/phone_svc.g.proto
+      - proto/app/relation_svc.g.proto
+      - proto/app/role_svc.g.proto
+      - proto/app/site_svc.g.proto
+      - proto/app/team_svc.g.proto
+      - proto/roster/payday/audit_svc.g.proto
+      - proto/roster/payday/holder_svc.g.proto
+      - proto/roster/payday/tenant_svc.g.proto
+    PACKAGE_MESSAGE_NO_DELETE:
+      - proto/app/apikey_svc.g.proto
+      - proto/app/badge_svc.g.proto
+      - proto/app/consent_svc.g.proto
+      - proto/app/credential_svc.g.proto
+      - proto/app/delegation_svc.g.proto
+      - proto/app/email_svc.g.proto
+      - proto/app/group_svc.g.proto
+      - proto/app/host_svc.g.proto
+      - proto/app/identity_svc.g.proto
+      - proto/app/membership_svc.g.proto
+      - proto/app/nomination_svc.g.proto
+      - proto/app/phone_svc.g.proto
+      - proto/app/relation_svc.g.proto
+      - proto/app/role_svc.g.proto
+      - proto/app/site_svc.g.proto
+      - proto/app/team_svc.g.proto
+      - proto/roster/payday/audit_svc.g.proto
+      - proto/roster/payday/holder_svc.g.proto
+      - proto/roster/payday/tenant_svc.g.proto

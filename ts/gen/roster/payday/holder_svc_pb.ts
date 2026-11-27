@@ -8,9 +8,8 @@ import type { SignInCredential, SignInIdentity, SignInKey } from "../../app/me_p
 import { file_app_me } from "../../app/me_pb.js";
 import type { Any, Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_any, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import type { Patch } from "../../patch/patch_pb.js";
-import { file_patch_patch } from "../../patch/patch_pb.js";
-import type { Holder, HolderSchema, Portrait, Profile } from "./holder_pb.js";
+import { file_orm } from "../../orm_pb.js";
+import type { DirectoryStanding, Holder, HolderSchema, Portrait, Profile } from "./holder_pb.js";
 import { file_roster_payday_holder } from "./holder_pb.js";
 import type { TenantRef, TenantSelect } from "./tenant_svc_pb.js";
 import { file_roster_payday_tenant_svc_g } from "./tenant_svc_pb.js";
@@ -20,7 +19,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file roster/payday/holder_svc.g.proto.
  */
 export const file_roster_payday_holder_svc_g: GenFile = /*@__PURE__*/
-  fileDesc("CiByb3N0ZXIvcGF5ZGF5L2hvbGRlcl9zdmMuZy5wcm90bxIGcm9zdGVyItMEChBIb2xkZXJBZGRSZXF1ZXN0EgoKAmlkGAEgASgMEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSFAoFYWxpYXMYBCABKAlCBaoBAggCEhMKBG5hbWUYBSABKAlCBaoBAggCEhMKBGRlc2MYBiABKAlCBaoBAggCEjQKBmxhYmVscxgHIAMoCzIkLnJvc3Rlci5Ib2xkZXJBZGRSZXF1ZXN0LkxhYmVsc0VudHJ5EjAKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIAoHcHJvZmlsZRgJIAEoCzIPLnJvc3Rlci5Qcm9maWxlEiIKBGRhdGEYCiABKAsyFC5nb29nbGUucHJvdG9idWYuQW55EjQKEGRhdGVfaW52YWxpZGF0ZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjEKDWRhdGVfZGlzYWJsZWQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhgKCWRpcmVjdG9yeRgIIAEoCUIFqgECCAISIgoIcG9ydHJhaXQYECABKAsyEC5yb3N0ZXIuUG9ydHJhaXQSGQoRZGlyZWN0b3J5X3N1YmplY3QYESABKAkSGQoRZGlyZWN0b3J5X2FkZHJlc3MYEiABKAkSFgoOZGlyZWN0b3J5X25hbWUYEyABKAkaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJYChBIb2xkZXJHZXRSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSJAoGc2VsZWN0GAIgASgLMhQucm9zdGVyLkhvbGRlclNlbGVjdCLIAQoJSG9sZGVyUmVmEgwKAmlkGAEgASgMSAASJwoEc2x1ZxgEIAEoCzIXLnJvc3Rlci5Ib2xkZXJSZWZCeVNsdWdIABIpCgVrbm93bhgRIAEoCzIYLnJvc3Rlci5Ib2xkZXJSZWZCeUtub3duSAASJwoEc2FpZBgSIAEoCzIXLnJvc3Rlci5Ib2xkZXJSZWZCeVNhaWRIABIpCgVuYW1lZBgTIAEoCzIYLnJvc3Rlci5Ib2xkZXJSZWZCeU5hbWVkSABCBQoDa2V5IkMKD0hvbGRlclJlZkJ5U2x1ZxINCgVhbGlhcxgEIAEoCRIhCgZ0ZW5hbnQYAiABKAsyES5yb3N0ZXIuVGVuYW50UmVmIlAKEEhvbGRlclJlZkJ5S25vd24SGQoRZGlyZWN0b3J5X3N1YmplY3QYESABKAkSIQoGdGVuYW50GAIgASgLMhEucm9zdGVyLlRlbmFudFJlZiJPCg9Ib2xkZXJSZWZCeVNhaWQSGQoRZGlyZWN0b3J5X2FkZHJlc3MYEiABKAkSIQoGdGVuYW50GAIgASgLMhEucm9zdGVyLlRlbmFudFJlZiJNChBIb2xkZXJSZWZCeU5hbWVkEhYKDmRpcmVjdG9yeV9uYW1lGBMgASgJEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYigAMKDEhvbGRlclNlbGVjdBILCgNhbGwYASABKAgSJAoGdGVuYW50GAIgASgLMhQucm9zdGVyLlRlbmFudFNlbGVjdBINCgVhbGlhcxgEIAEoCBIMCgRuYW1lGAUgASgIEgwKBGRlc2MYBiABKAgSDgoGbGFiZWxzGAcgASgIEhQKDGRhdGVfdXBkYXRlZBgNIAEoCBITCgtkYXRlX2VyYXNlZBgOIAEoCBIUCgxkYXRlX2NyZWF0ZWQYDyABKAgSDwoHcHJvZmlsZRgJIAEoCBIMCgRkYXRhGAogASgIEhgKEGRhdGVfaW52YWxpZGF0ZWQYCyABKAgSFQoNZGF0ZV9kaXNhYmxlZBgMIAEoCBIRCglkaXJlY3RvcnkYCCABKAgSEAoIcG9ydHJhaXQYECABKAgSGQoRZGlyZWN0b3J5X3N1YmplY3QYESABKAgSGQoRZGlyZWN0b3J5X2FkZHJlc3MYEiABKAgSFgoOZGlyZWN0b3J5X25hbWUYEyABKAgioAYKEkhvbGRlclBhdGNoUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEg0KBWFsaWFzGAggASgJEgwKBG5hbWUYCiABKAkSDAoEZGVzYxgMIAEoCRI2CgZsYWJlbHMYDiADKAsyJi5yb3N0ZXIuSG9sZGVyUGF0Y2hSZXF1ZXN0LkxhYmVsc0VudHJ5EjAKDGRhdGVfdXBkYXRlZBgaIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZGF0ZV91cGRhdGVkX2ZvcmNlGBsgASgIEiAKB3Byb2ZpbGUYEiABKAsyDy5yb3N0ZXIuUHJvZmlsZRIUCgxwcm9maWxlX251bGwYEyABKAgSIgoEZGF0YRgUIAEoCzIULmdvb2dsZS5wcm90b2J1Zi5BbnkSEQoJZGF0YV9udWxsGBUgASgIEjQKEGRhdGVfaW52YWxpZGF0ZWQYFiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEh0KFWRhdGVfaW52YWxpZGF0ZWRfbnVsbBgXIAEoCBIxCg1kYXRlX2Rpc2FibGVkGBggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIaChJkYXRlX2Rpc2FibGVkX251bGwYGSABKAgSEQoJZGlyZWN0b3J5GBAgASgJEiIKCHBvcnRyYWl0GCAgASgLMhAucm9zdGVyLlBvcnRyYWl0EhUKDXBvcnRyYWl0X251bGwYISABKAgSGQoRZGlyZWN0b3J5X3N1YmplY3QYIiABKAkSHgoWZGlyZWN0b3J5X3N1YmplY3RfbnVsbBgjIAEoCBIZChFkaXJlY3RvcnlfYWRkcmVzcxgkIAEoCRIeChZkaXJlY3RvcnlfYWRkcmVzc19udWxsGCUgASgIEhYKDmRpcmVjdG9yeV9uYW1lGCYgASgJEhsKE2RpcmVjdG9yeV9uYW1lX251bGwYJyABKAgaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJRChJIb2xkZXJBcHBseVJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhIbCgVwYXRjaBgCIAEoCzIMLnBhdGNoLlBhdGNoIiUKE0hvbGRlckVyYXNlUmVzcG9uc2USDgoGZXJhc2VkGAEgASgIIn0KEUhvbGRlckxpc3RSZXF1ZXN0EiUKB2ZpbHRlcnMYASADKAsyFC5yb3N0ZXIuSG9sZGVyRmlsdGVyEhMKBHNpemUYAiABKAVCBaoBAggCEhQKBWFmdGVyGAMgASgJQgWqAQIIAhIWCgdyZXZlcnNlGAQgASgIQgWqAQIIAiJIChJIb2xkZXJMaXN0UmVzcG9uc2USHQoFaXRlbXMYASADKAsyDi5yb3N0ZXIuSG9sZGVyEhMKBG5leHQYAiABKAlCBaoBAggCIrIBCgxIb2xkZXJGaWx0ZXISHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhIhCgZ0ZW5hbnQYAiABKAsyES5yb3N0ZXIuVGVuYW50UmVmEjAKBmxhYmVscxgDIAMoCzIgLnJvc3Rlci5Ib2xkZXJGaWx0ZXIuTGFiZWxzRW50cnkaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJZChJIb2xkZXJXYXRjaFJlcXVlc3QSJQoHZmlsdGVycxgBIAMoCzIULnJvc3Rlci5Ib2xkZXJGaWx0ZXISHAoNc2tpcF9zbmFwc2hvdBgCIAEoCEIFqgECCAIiPQoTSG9sZGVyV2F0Y2hSZXNwb25zZRImCgVpdGVtcxgBIAMoCzIXLnJvc3Rlci5Ib2xkZXJXYXRjaEl0ZW0iUwoPSG9sZGVyV2F0Y2hJdGVtEgoKAmlkGAEgASgMEh0KBXZhbHVlGAIgASgLMg4ucm9zdGVyLkhvbGRlchIVCgZhY3Rpb24YAyABKAlCBaoBAggCIq0BChNIb2xkZXJVcGRhdGVSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIgCgdwcm9maWxlGAkgASgLMg8ucm9zdGVyLlByb2ZpbGUSIgoEZGF0YRgKIAEoCzIULmdvb2dsZS5wcm90b2J1Zi5BbnkidwoUSG9sZGVyUmVhbGlhc1JlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhIwCgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBWFsaWFzGAQgASgJImgKFEhvbGRlckRpc2FibGVSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJnChNIb2xkZXJFbmFibGVSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJrChdIb2xkZXJJbnZhbGlkYXRlUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEjAKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiNgoUSG9sZGVyU2lnbnNJblJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZiKTAQoVSG9sZGVyU2lnbnNJblJlc3BvbnNlEioKCmlkZW50aXRpZXMYDSADKAsyFi5yb3N0ZXIuU2lnbkluSWRlbnRpdHkSLQoLY3JlZGVudGlhbHMYDiADKAsyGC5yb3N0ZXIuU2lnbkluQ3JlZGVudGlhbBIfCgRrZXlzGA8gAygLMhEucm9zdGVyLlNpZ25JbktleSI2ChRIb2xkZXJSZWFjaGVzUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmIl8KFUhvbGRlclJlYWNoZXNSZXNwb25zZRIPCgdtZXRob2RzGAogAygJEg0KBXNpdGVzGAsgAygMEhIKCmV2ZXJ5X3NpdGUYDCABKAgSEgoKZXZlcnl3aGVyZRgNIAMoCSKbAQoTSG9sZGVyU2VhcmNoUmVxdWVzdBIlCgdmaWx0ZXJzGAEgAygLMhQucm9zdGVyLkhvbGRlckZpbHRlchIJCgFxGAggASgJEhIKCmRlcGFydG1lbnQYCSABKAkSEwoLZW1wbG95ZWVfbm8YCiABKAkSEwoEc2l6ZRgCIAEoBUIFqgECCAISFAoFYWZ0ZXIYAyABKAlCBaoBAggCIkoKFEhvbGRlclNlYXJjaFJlc3BvbnNlEh0KBWl0ZW1zGAEgAygLMg4ucm9zdGVyLkhvbGRlchITCgRuZXh0GAIgASgJQgWqAQIIAiJ+ChFIb2xkZXJGaWxsUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEhsKDGRpc3BsYXlfbmFtZRgIIAEoCUIFqgECCAISFgoHcGljdHVyZRgJIAEoCUIFqgECCAISFAoFaW1hZ2UYCiABKAxCBaoBAggCIkkKEkhvbGRlckZpbGxSZXNwb25zZRIaCgtwaWN0dXJlbGVzcxgBIAEoCEIFqgECCAISFwoIbmFtZWxlc3MYAiABKAhCBaoBAggCIn4KFEhvbGRlclBvcnRyYXlSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgVpbWFnZRgIIAEoDEIFqgECCAIi0QEKFkhvbGRlclByb3Zpc2lvblJlcXVlc3QSIQoGdGVuYW50GAEgASgLMhEucm9zdGVyLlRlbmFudFJlZhIUCgVhbGlhcxgCIAEoCUIFqgECCAISEwoEbmFtZRgDIAEoCUIFqgECCAISIAoHcHJvZmlsZRgEIAEoCzIPLnJvc3Rlci5Qcm9maWxlEhcKCHByb3ZpZGVyGAUgASgJQgWqAQIIAhIWCgdzdWJqZWN0GAYgASgJQgWqAQIIAhIWCgdhZGRyZXNzGAcgASgJQgWqAQIIAiKDAQoXSG9sZGVyRGVhY3RpdmF0ZVJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhIwCgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKB2RlbGV0ZWQYAiABKAhCBaoBAggCImkKFUhvbGRlckFjdGl2YXRlUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEjAKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAilQEKEUhvbGRlclRlbGxSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSDwoHc3ViamVjdBgCIAEoCRIPCgdhZGRyZXNzGAMgASgJEgwKBG5hbWUYBCABKAkSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcDLtCQoNSG9sZGVyU2VydmljZRIvCgNBZGQSGC5yb3N0ZXIuSG9sZGVyQWRkUmVxdWVzdBoOLnJvc3Rlci5Ib2xkZXISLwoDR2V0Ehgucm9zdGVyLkhvbGRlckdldFJlcXVlc3QaDi5yb3N0ZXIuSG9sZGVyEjMKBVBhdGNoEhoucm9zdGVyLkhvbGRlclBhdGNoUmVxdWVzdBoOLnJvc3Rlci5Ib2xkZXISMwoFQXBwbHkSGi5yb3N0ZXIuSG9sZGVyQXBwbHlSZXF1ZXN0Gg4ucm9zdGVyLkhvbGRlchI3CgVFcmFzZRIRLnJvc3Rlci5Ib2xkZXJSZWYaGy5yb3N0ZXIuSG9sZGVyRXJhc2VSZXNwb25zZRI9CgRMaXN0Ehkucm9zdGVyLkhvbGRlckxpc3RSZXF1ZXN0Ghoucm9zdGVyLkhvbGRlckxpc3RSZXNwb25zZRJCCgVXYXRjaBIaLnJvc3Rlci5Ib2xkZXJXYXRjaFJlcXVlc3QaGy5yb3N0ZXIuSG9sZGVyV2F0Y2hSZXNwb25zZTABEjUKBlVwZGF0ZRIbLnJvc3Rlci5Ib2xkZXJVcGRhdGVSZXF1ZXN0Gg4ucm9zdGVyLkhvbGRlchI3CgdSZWFsaWFzEhwucm9zdGVyLkhvbGRlclJlYWxpYXNSZXF1ZXN0Gg4ucm9zdGVyLkhvbGRlchI3CgdEaXNhYmxlEhwucm9zdGVyLkhvbGRlckRpc2FibGVSZXF1ZXN0Gg4ucm9zdGVyLkhvbGRlchI1CgZFbmFibGUSGy5yb3N0ZXIuSG9sZGVyRW5hYmxlUmVxdWVzdBoOLnJvc3Rlci5Ib2xkZXISPQoKSW52YWxpZGF0ZRIfLnJvc3Rlci5Ib2xkZXJJbnZhbGlkYXRlUmVxdWVzdBoOLnJvc3Rlci5Ib2xkZXISRgoHU2lnbnNJbhIcLnJvc3Rlci5Ib2xkZXJTaWduc0luUmVxdWVzdBodLnJvc3Rlci5Ib2xkZXJTaWduc0luUmVzcG9uc2USRgoHUmVhY2hlcxIcLnJvc3Rlci5Ib2xkZXJSZWFjaGVzUmVxdWVzdBodLnJvc3Rlci5Ib2xkZXJSZWFjaGVzUmVzcG9uc2USQwoGU2VhcmNoEhsucm9zdGVyLkhvbGRlclNlYXJjaFJlcXVlc3QaHC5yb3N0ZXIuSG9sZGVyU2VhcmNoUmVzcG9uc2USPQoERmlsbBIZLnJvc3Rlci5Ib2xkZXJGaWxsUmVxdWVzdBoaLnJvc3Rlci5Ib2xkZXJGaWxsUmVzcG9uc2USNwoHUG9ydHJheRIcLnJvc3Rlci5Ib2xkZXJQb3J0cmF5UmVxdWVzdBoOLnJvc3Rlci5Ib2xkZXISOwoJUHJvdmlzaW9uEh4ucm9zdGVyLkhvbGRlclByb3Zpc2lvblJlcXVlc3QaDi5yb3N0ZXIuSG9sZGVyEj0KCkRlYWN0aXZhdGUSHy5yb3N0ZXIuSG9sZGVyRGVhY3RpdmF0ZVJlcXVlc3QaDi5yb3N0ZXIuSG9sZGVyEjkKCEFjdGl2YXRlEh0ucm9zdGVyLkhvbGRlckFjdGl2YXRlUmVxdWVzdBoOLnJvc3Rlci5Ib2xkZXISMQoEVGVsbBIZLnJvc3Rlci5Ib2xkZXJUZWxsUmVxdWVzdBoOLnJvc3Rlci5Ib2xkZXJCIVofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cmIIZWRpdGlvbnNw6Ac", [file_app_me, file_google_protobuf_any, file_google_protobuf_timestamp, file_patch_patch, file_roster_payday_holder, file_roster_payday_tenant_svc_g]);
+  fileDesc("CiByb3N0ZXIvcGF5ZGF5L2hvbGRlcl9zdmMuZy5wcm90bxIGcm9zdGVyIv8EChBIb2xkZXJBZGRSZXF1ZXN0EhIKAmlkGAEgASgMQgbqghYCEEASIQoGdGVuYW50GAIgASgLMhEucm9zdGVyLlRlbmFudFJlZhIUCgVhbGlhcxgEIAEoCUIFqgECCAISEwoEbmFtZRgFIAEoCUIFqgECCAISEwoEZGVzYxgGIAEoCUIFqgECCAISNAoGbGFiZWxzGAcgAygLMiQucm9zdGVyLkhvbGRlckFkZFJlcXVlc3QuTGFiZWxzRW50cnkSMAoMZGF0ZV9jcmVhdGVkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIgCgdwcm9maWxlGAkgASgLMg8ucm9zdGVyLlByb2ZpbGUSIgoEZGF0YRgKIAEoCzIULmdvb2dsZS5wcm90b2J1Zi5BbnkSNAoQZGF0ZV9pbnZhbGlkYXRlZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMQoNZGF0ZV9kaXNhYmxlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASPAoSZGlyZWN0b3J5X3N0YW5kaW5nGBQgASgOMhkucm9zdGVyLkRpcmVjdG9yeVN0YW5kaW5nQgWqAQIIAhIiCghwb3J0cmFpdBgQIAEoCzIQLnJvc3Rlci5Qb3J0cmFpdBIZChFkaXJlY3Rvcnlfc3ViamVjdBgRIAEoCRIZChFkaXJlY3RvcnlfYWRkcmVzcxgSIAEoCRIWCg5kaXJlY3RvcnlfbmFtZRgTIAEoCRotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIlgKEEhvbGRlckdldFJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhIkCgZzZWxlY3QYAiABKAsyFC5yb3N0ZXIuSG9sZGVyU2VsZWN0ItABCglIb2xkZXJSZWYSFAoCaWQYASABKAxCBuqCFgIQQEgAEicKBHNsdWcYBCABKAsyFy5yb3N0ZXIuSG9sZGVyUmVmQnlTbHVnSAASKQoFa25vd24YESABKAsyGC5yb3N0ZXIuSG9sZGVyUmVmQnlLbm93bkgAEicKBHNhaWQYEiABKAsyFy5yb3N0ZXIuSG9sZGVyUmVmQnlTYWlkSAASKQoFbmFtZWQYEyABKAsyGC5yb3N0ZXIuSG9sZGVyUmVmQnlOYW1lZEgAQgUKA2tleSJDCg9Ib2xkZXJSZWZCeVNsdWcSDQoFYWxpYXMYBCABKAkSIQoGdGVuYW50GAIgASgLMhEucm9zdGVyLlRlbmFudFJlZiJQChBIb2xkZXJSZWZCeUtub3duEhkKEWRpcmVjdG9yeV9zdWJqZWN0GBEgASgJEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYiTwoPSG9sZGVyUmVmQnlTYWlkEhkKEWRpcmVjdG9yeV9hZGRyZXNzGBIgASgJEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYiTQoQSG9sZGVyUmVmQnlOYW1lZBIWCg5kaXJlY3RvcnlfbmFtZRgTIAEoCRIhCgZ0ZW5hbnQYAiABKAsyES5yb3N0ZXIuVGVuYW50UmVmIokDCgxIb2xkZXJTZWxlY3QSCwoDYWxsGAEgASgIEiQKBnRlbmFudBgCIAEoCzIULnJvc3Rlci5UZW5hbnRTZWxlY3QSDQoFYWxpYXMYBCABKAgSDAoEbmFtZRgFIAEoCBIMCgRkZXNjGAYgASgIEg4KBmxhYmVscxgHIAEoCBIUCgxkYXRlX3VwZGF0ZWQYDSABKAgSEwoLZGF0ZV9lcmFzZWQYDiABKAgSFAoMZGF0ZV9jcmVhdGVkGA8gASgIEg8KB3Byb2ZpbGUYCSABKAgSDAoEZGF0YRgKIAEoCBIYChBkYXRlX2ludmFsaWRhdGVkGAsgASgIEhUKDWRhdGVfZGlzYWJsZWQYDCABKAgSGgoSZGlyZWN0b3J5X3N0YW5kaW5nGBQgASgIEhAKCHBvcnRyYWl0GBAgASgIEhkKEWRpcmVjdG9yeV9zdWJqZWN0GBEgASgIEhkKEWRpcmVjdG9yeV9hZGRyZXNzGBIgASgIEhYKDmRpcmVjdG9yeV9uYW1lGBMgASgIIsQGChJIb2xkZXJQYXRjaFJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhINCgVhbGlhcxgIIAEoCRIMCgRuYW1lGAogASgJEgwKBGRlc2MYDCABKAkSNgoGbGFiZWxzGA4gAygLMiYucm9zdGVyLkhvbGRlclBhdGNoUmVxdWVzdC5MYWJlbHNFbnRyeRIwCgxkYXRlX3VwZGF0ZWQYGiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmRhdGVfdXBkYXRlZF9mb3JjZRgbIAEoCBIgCgdwcm9maWxlGBIgASgLMg8ucm9zdGVyLlByb2ZpbGUSFAoMcHJvZmlsZV9udWxsGBMgASgIEiIKBGRhdGEYFCABKAsyFC5nb29nbGUucHJvdG9idWYuQW55EhEKCWRhdGFfbnVsbBgVIAEoCBI0ChBkYXRlX2ludmFsaWRhdGVkGBYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIdChVkYXRlX2ludmFsaWRhdGVkX251bGwYFyABKAgSMQoNZGF0ZV9kaXNhYmxlZBgYIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZGF0ZV9kaXNhYmxlZF9udWxsGBkgASgIEjUKEmRpcmVjdG9yeV9zdGFuZGluZxgoIAEoDjIZLnJvc3Rlci5EaXJlY3RvcnlTdGFuZGluZxIiCghwb3J0cmFpdBggIAEoCzIQLnJvc3Rlci5Qb3J0cmFpdBIVCg1wb3J0cmFpdF9udWxsGCEgASgIEhkKEWRpcmVjdG9yeV9zdWJqZWN0GCIgASgJEh4KFmRpcmVjdG9yeV9zdWJqZWN0X251bGwYIyABKAgSGQoRZGlyZWN0b3J5X2FkZHJlc3MYJCABKAkSHgoWZGlyZWN0b3J5X2FkZHJlc3NfbnVsbBglIAEoCBIWCg5kaXJlY3RvcnlfbmFtZRgmIAEoCRIbChNkaXJlY3RvcnlfbmFtZV9udWxsGCcgASgIGi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiJQoTSG9sZGVyRXJhc2VSZXNwb25zZRIOCgZlcmFzZWQYASABKAgiowEKEUhvbGRlckxpc3RSZXF1ZXN0EiUKB2ZpbHRlcnMYASADKAsyFC5yb3N0ZXIuSG9sZGVyRmlsdGVyEhMKBHNpemUYAiABKAVCBaoBAggCEhQKBWFmdGVyGAMgASgJQgWqAQIIAhIWCgdyZXZlcnNlGAQgASgIQgWqAQIIAhIkCgZzZWxlY3QYBiABKAsyFC5yb3N0ZXIuSG9sZGVyU2VsZWN0IkgKEkhvbGRlckxpc3RSZXNwb25zZRIdCgVpdGVtcxgBIAMoCzIOLnJvc3Rlci5Ib2xkZXISEwoEbmV4dBgCIAEoCUIFqgECCAIisgEKDEhvbGRlckZpbHRlchIeCgNyZWYYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSMAoGbGFiZWxzGAMgAygLMiAucm9zdGVyLkhvbGRlckZpbHRlci5MYWJlbHNFbnRyeRotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIlkKEkhvbGRlcldhdGNoUmVxdWVzdBIlCgdmaWx0ZXJzGAEgAygLMhQucm9zdGVyLkhvbGRlckZpbHRlchIcCg1za2lwX3NuYXBzaG90GAIgASgIQgWqAQIIAiI9ChNIb2xkZXJXYXRjaFJlc3BvbnNlEiYKBWl0ZW1zGAEgAygLMhcucm9zdGVyLkhvbGRlcldhdGNoSXRlbSJTCg9Ib2xkZXJXYXRjaEl0ZW0SCgoCaWQYASABKAwSHQoFdmFsdWUYAiABKAsyDi5yb3N0ZXIuSG9sZGVyEhUKBmFjdGlvbhgDIAEoCUIFqgECCAIirQEKE0hvbGRlclVwZGF0ZVJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhIwCgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiAKB3Byb2ZpbGUYCSABKAsyDy5yb3N0ZXIuUHJvZmlsZRIiCgRkYXRhGAogASgLMhQuZ29vZ2xlLnByb3RvYnVmLkFueSJ+ChRIb2xkZXJSZWFsaWFzUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEjAKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoFYWxpYXMYBCABKAlCBaoBAggCImgKFEhvbGRlckRpc2FibGVSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJnChNIb2xkZXJFbmFibGVSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJrChdIb2xkZXJJbnZhbGlkYXRlUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEjAKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiNgoUSG9sZGVyU2lnbnNJblJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZiK3AQoVSG9sZGVyU2lnbnNJblJlc3BvbnNlEioKCmlkZW50aXRpZXMYDSADKAsyFi5yb3N0ZXIuU2lnbkluSWRlbnRpdHkSLQoLY3JlZGVudGlhbHMYDiADKAsyGC5yb3N0ZXIuU2lnbkluQ3JlZGVudGlhbBIfCgRrZXlzGA8gAygLMhEucm9zdGVyLlNpZ25JbktleRIiCgViYWRnZRgQIAEoCzITLnJvc3Rlci5TaWduSW5CYWRnZSJwCgtTaWduSW5CYWRnZRIwCgxkYXRlX3JvdGF0ZWQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2RhdGVfbG9ja2VkGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJwChRIb2xkZXJSZWFjaGVzUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEiAKA2FwcBgCIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWZIABIQCgZyb3N0ZXIYAyABKAhIAEIECgJhdCKEAQoVSG9sZGVyUmVhY2hlc1Jlc3BvbnNlEg8KB21ldGhvZHMYCiADKAkSFQoFc2l0ZXMYCyADKAxCBuqCFgIQQBIZCgpldmVyeV9zaXRlGAwgASgIQgWqAQIIAhISCgpldmVyeXdoZXJlGA0gAygJEhQKBGFwcHMYDiADKAxCBuqCFgIQQCKbAQoTSG9sZGVyU2VhcmNoUmVxdWVzdBIlCgdmaWx0ZXJzGAEgAygLMhQucm9zdGVyLkhvbGRlckZpbHRlchIJCgFxGAggASgJEhIKCmRlcGFydG1lbnQYCSABKAkSEwoLZW1wbG95ZWVfbm8YCiABKAkSEwoEc2l6ZRgCIAEoBUIFqgECCAISFAoFYWZ0ZXIYAyABKAlCBaoBAggCIkoKFEhvbGRlclNlYXJjaFJlc3BvbnNlEh0KBWl0ZW1zGAEgAygLMg4ucm9zdGVyLkhvbGRlchITCgRuZXh0GAIgASgJQgWqAQIIAiJ+ChFIb2xkZXJGaWxsUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEhsKDGRpc3BsYXlfbmFtZRgIIAEoCUIFqgECCAISFgoHcGljdHVyZRgJIAEoCUIFqgECCAISFAoFaW1hZ2UYCiABKAxCBaoBAggCIkkKEkhvbGRlckZpbGxSZXNwb25zZRIaCgtwaWN0dXJlbGVzcxgBIAEoCEIFqgECCAISFwoIbmFtZWxlc3MYAiABKAhCBaoBAggCIn4KFEhvbGRlclBvcnRyYXlSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgVpbWFnZRgIIAEoDEIFqgECCAIi0QEKFkhvbGRlclByb3Zpc2lvblJlcXVlc3QSIQoGdGVuYW50GAEgASgLMhEucm9zdGVyLlRlbmFudFJlZhIUCgVhbGlhcxgCIAEoCUIFqgECCAISEwoEbmFtZRgDIAEoCUIFqgECCAISIAoHcHJvZmlsZRgEIAEoCzIPLnJvc3Rlci5Qcm9maWxlEhcKCHByb3ZpZGVyGAUgASgJQgWqAQIIAhIWCgdzdWJqZWN0GAYgASgJQgWqAQIIAhIWCgdhZGRyZXNzGAcgASgJQgWqAQIIAiKDAQoXSG9sZGVyRGVhY3RpdmF0ZVJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhIwCgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKB2RlbGV0ZWQYAiABKAhCBaoBAggCImkKFUhvbGRlckFjdGl2YXRlUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEjAKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAikgEKEUhvbGRlclRlbGxSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSJQoFZW50cnkYBSABKAsyFi5yb3N0ZXIuRGlyZWN0b3J5RW50cnkSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEoECAIQBSJACg5EaXJlY3RvcnlFbnRyeRIPCgdzdWJqZWN0GAEgASgJEg8KB2FkZHJlc3MYAiABKAkSDAoEbmFtZRgDIAEoCTK4CQoNSG9sZGVyU2VydmljZRIvCgNBZGQSGC5yb3N0ZXIuSG9sZGVyQWRkUmVxdWVzdBoOLnJvc3Rlci5Ib2xkZXISLwoDR2V0Ehgucm9zdGVyLkhvbGRlckdldFJlcXVlc3QaDi5yb3N0ZXIuSG9sZGVyEjMKBVBhdGNoEhoucm9zdGVyLkhvbGRlclBhdGNoUmVxdWVzdBoOLnJvc3Rlci5Ib2xkZXISNwoFRXJhc2USES5yb3N0ZXIuSG9sZGVyUmVmGhsucm9zdGVyLkhvbGRlckVyYXNlUmVzcG9uc2USPQoETGlzdBIZLnJvc3Rlci5Ib2xkZXJMaXN0UmVxdWVzdBoaLnJvc3Rlci5Ib2xkZXJMaXN0UmVzcG9uc2USQgoFV2F0Y2gSGi5yb3N0ZXIuSG9sZGVyV2F0Y2hSZXF1ZXN0Ghsucm9zdGVyLkhvbGRlcldhdGNoUmVzcG9uc2UwARI1CgZVcGRhdGUSGy5yb3N0ZXIuSG9sZGVyVXBkYXRlUmVxdWVzdBoOLnJvc3Rlci5Ib2xkZXISNwoHUmVhbGlhcxIcLnJvc3Rlci5Ib2xkZXJSZWFsaWFzUmVxdWVzdBoOLnJvc3Rlci5Ib2xkZXISNwoHRGlzYWJsZRIcLnJvc3Rlci5Ib2xkZXJEaXNhYmxlUmVxdWVzdBoOLnJvc3Rlci5Ib2xkZXISNQoGRW5hYmxlEhsucm9zdGVyLkhvbGRlckVuYWJsZVJlcXVlc3QaDi5yb3N0ZXIuSG9sZGVyEj0KCkludmFsaWRhdGUSHy5yb3N0ZXIuSG9sZGVySW52YWxpZGF0ZVJlcXVlc3QaDi5yb3N0ZXIuSG9sZGVyEkYKB1NpZ25zSW4SHC5yb3N0ZXIuSG9sZGVyU2lnbnNJblJlcXVlc3QaHS5yb3N0ZXIuSG9sZGVyU2lnbnNJblJlc3BvbnNlEkYKB1JlYWNoZXMSHC5yb3N0ZXIuSG9sZGVyUmVhY2hlc1JlcXVlc3QaHS5yb3N0ZXIuSG9sZGVyUmVhY2hlc1Jlc3BvbnNlEkMKBlNlYXJjaBIbLnJvc3Rlci5Ib2xkZXJTZWFyY2hSZXF1ZXN0Ghwucm9zdGVyLkhvbGRlclNlYXJjaFJlc3BvbnNlEj0KBEZpbGwSGS5yb3N0ZXIuSG9sZGVyRmlsbFJlcXVlc3QaGi5yb3N0ZXIuSG9sZGVyRmlsbFJlc3BvbnNlEjcKB1BvcnRyYXkSHC5yb3N0ZXIuSG9sZGVyUG9ydHJheVJlcXVlc3QaDi5yb3N0ZXIuSG9sZGVyEjsKCVByb3Zpc2lvbhIeLnJvc3Rlci5Ib2xkZXJQcm92aXNpb25SZXF1ZXN0Gg4ucm9zdGVyLkhvbGRlchI9CgpEZWFjdGl2YXRlEh8ucm9zdGVyLkhvbGRlckRlYWN0aXZhdGVSZXF1ZXN0Gg4ucm9zdGVyLkhvbGRlchI5CghBY3RpdmF0ZRIdLnJvc3Rlci5Ib2xkZXJBY3RpdmF0ZVJlcXVlc3QaDi5yb3N0ZXIuSG9sZGVyEjEKBFRlbGwSGS5yb3N0ZXIuSG9sZGVyVGVsbFJlcXVlc3QaDi5yb3N0ZXIuSG9sZGVyQiFaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHJiCGVkaXRpb25zcOgH", [file_app_me, file_google_protobuf_any, file_google_protobuf_timestamp, file_orm, file_roster_payday_holder, file_roster_payday_tenant_svc_g]);
 
 /**
  * @generated from message roster.HolderAddRequest
@@ -82,9 +81,9 @@ export type HolderAddRequest = Message<"roster.HolderAddRequest"> & {
   dateDisabled?: Timestamp | undefined;
 
   /**
-   * @generated from field: string directory = 8 [features.field_presence = IMPLICIT];
+   * @generated from field: roster.DirectoryStanding directory_standing = 20 [features.field_presence = IMPLICIT];
    */
-  directory: string;
+  directoryStanding: DirectoryStanding;
 
   /**
    * @generated from field: roster.Portrait portrait = 16;
@@ -341,9 +340,9 @@ export type HolderSelect = Message<"roster.HolderSelect"> & {
   dateDisabled: boolean;
 
   /**
-   * @generated from field: bool directory = 8;
+   * @generated from field: bool directory_standing = 20;
    */
-  directory: boolean;
+  directoryStanding: boolean;
 
   /**
    * @generated from field: bool portrait = 16;
@@ -487,9 +486,9 @@ export type HolderPatchRequest = Message<"roster.HolderPatchRequest"> & {
   dateDisabledNull: boolean;
 
   /**
-   * @generated from field: string directory = 16;
+   * @generated from field: roster.DirectoryStanding directory_standing = 40;
    */
-  directory: string;
+  directoryStanding: DirectoryStanding;
 
   /**
    * @generated from field: roster.Portrait portrait = 32;
@@ -560,28 +559,6 @@ export const HolderPatchRequestSchema: GenMessage<HolderPatchRequest> = /*@__PUR
   messageDesc(file_roster_payday_holder_svc_g, 8);
 
 /**
- * @generated from message roster.HolderApplyRequest
- */
-export type HolderApplyRequest = Message<"roster.HolderApplyRequest"> & {
-  /**
-   * @generated from field: roster.HolderRef ref = 1;
-   */
-  ref?: HolderRef | undefined;
-
-  /**
-   * @generated from field: patch.Patch patch = 2;
-   */
-  patch?: Patch | undefined;
-};
-
-/**
- * Describes the message roster.HolderApplyRequest.
- * Use `create(HolderApplyRequestSchema)` to create a new message.
- */
-export const HolderApplyRequestSchema: GenMessage<HolderApplyRequest> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder_svc_g, 9);
-
-/**
  * @generated from message roster.HolderEraseResponse
  */
 export type HolderEraseResponse = Message<"roster.HolderEraseResponse"> & {
@@ -602,7 +579,7 @@ export type HolderEraseResponse = Message<"roster.HolderEraseResponse"> & {
  * Use `create(HolderEraseResponseSchema)` to create a new message.
  */
 export const HolderEraseResponseSchema: GenMessage<HolderEraseResponse> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder_svc_g, 10);
+  messageDesc(file_roster_payday_holder_svc_g, 9);
 
 /**
  * @generated from message roster.HolderListRequest
@@ -644,6 +621,20 @@ export type HolderListRequest = Message<"roster.HolderListRequest"> & {
    * @generated from field: bool reverse = 4 [features.field_presence = IMPLICIT];
    */
   reverse: boolean;
+
+  /**
+   * Which fields of each row to answer with, and which edges filled and how
+   * deep, as a Get's select says it. Unset is what a list answers without
+   * one. Each row is read as a Get of it with this select would read it, each
+   * edge through what the caller may see of its entity; a list costs one
+   * read for the rows and one for each edge selected, at any depth, however
+   * many rows the page holds.
+   *
+   * Field 6 in every entity: 5 is the order's, declared or not.
+   *
+   * @generated from field: roster.HolderSelect select = 6;
+   */
+  select?: HolderSelect | undefined;
 };
 
 /**
@@ -651,7 +642,7 @@ export type HolderListRequest = Message<"roster.HolderListRequest"> & {
  * Use `create(HolderListRequestSchema)` to create a new message.
  */
 export const HolderListRequestSchema: GenMessage<HolderListRequest> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder_svc_g, 11);
+  messageDesc(file_roster_payday_holder_svc_g, 10);
 
 /**
  * @generated from message roster.HolderListResponse
@@ -681,7 +672,7 @@ export type HolderListResponse = Message<"roster.HolderListResponse"> & {
  * Use `create(HolderListResponseSchema)` to create a new message.
  */
 export const HolderListResponseSchema: GenMessage<HolderListResponse> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder_svc_g, 12);
+  messageDesc(file_roster_payday_holder_svc_g, 11);
 
 /**
  * @generated from message roster.HolderFilter
@@ -708,20 +699,22 @@ export type HolderFilter = Message<"roster.HolderFilter"> & {
  * Use `create(HolderFilterSchema)` to create a new message.
  */
 export const HolderFilterSchema: GenMessage<HolderFilter> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder_svc_g, 13);
+  messageDesc(file_roster_payday_holder_svc_g, 12);
 
 /**
  * @generated from message roster.HolderWatchRequest
  */
 export type HolderWatchRequest = Message<"roster.HolderWatchRequest"> & {
   /**
-   * Which rows to watch, in the same words List takes them: what is watched is
-   * what that list would answer with, now and afterwards.
+   * Which rows to watch, each named by its filter's ref. A filter that names
+   * no row is refused, though List takes it: what a stream is about is the
+   * rows its filters name, resolved once when it opens, and not what a List
+   * of the same filters would answer later. The first message is that List's
+   * answer now.
    *
-   * Required, and bounded the way a List is -- for a heavier reason. A list
-   * runs its filters once; a watch runs them again for every write that touches
-   * the entity, for as long as the stream is open. A watch with no filters is
-   * the whole table, forever, which is the one shape that has no cap at all.
+   * Required, and bounded as a List's filters are. A watch with no filters
+   * would be the whole table, forever, which is the one shape that has no cap
+   * at all.
    *
    * @generated from field: repeated roster.HolderFilter filters = 1;
    */
@@ -744,7 +737,7 @@ export type HolderWatchRequest = Message<"roster.HolderWatchRequest"> & {
  * Use `create(HolderWatchRequestSchema)` to create a new message.
  */
 export const HolderWatchRequestSchema: GenMessage<HolderWatchRequest> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder_svc_g, 14);
+  messageDesc(file_roster_payday_holder_svc_g, 13);
 
 /**
  * @generated from message roster.HolderWatchResponse
@@ -763,7 +756,7 @@ export type HolderWatchResponse = Message<"roster.HolderWatchResponse"> & {
  * Use `create(HolderWatchResponseSchema)` to create a new message.
  */
 export const HolderWatchResponseSchema: GenMessage<HolderWatchResponse> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder_svc_g, 15);
+  messageDesc(file_roster_payday_holder_svc_g, 14);
 
 /**
  * @generated from message roster.HolderWatchItem
@@ -778,7 +771,7 @@ export type HolderWatchItem = Message<"roster.HolderWatchItem"> & {
 
   /**
    * The row as it is now, and **absent when it is no longer one this caller may
-   * see**: erased, or moved out of the filters this stream named.
+   * see** as a write to it left it: erased, or out of this caller's sight.
    *
    * Absence is the whole of how a removal is said. There is no flag for it, and
    * there is deliberately no way to tell those two apart -- a stream that
@@ -786,7 +779,8 @@ export type HolderWatchItem = Message<"roster.HolderWatchItem"> & {
    * about rows that stopped being theirs, which is the thing the wall is for.
    *
    * It is only ever said about a row this stream has already carried. One that
-   * never matched is not news.
+   * never matched is not news. And only of a row a write touched: a row that
+   * left this caller's sight because what they may see changed is not said.
    *
    * @generated from field: roster.Holder value = 2;
    */
@@ -810,7 +804,7 @@ export type HolderWatchItem = Message<"roster.HolderWatchItem"> & {
  * Use `create(HolderWatchItemSchema)` to create a new message.
  */
 export const HolderWatchItemSchema: GenMessage<HolderWatchItem> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder_svc_g, 16);
+  messageDesc(file_roster_payday_holder_svc_g, 15);
 
 /**
  * @generated from message roster.HolderUpdateRequest
@@ -822,9 +816,10 @@ export type HolderUpdateRequest = Message<"roster.HolderUpdateRequest"> & {
   ref?: HolderRef | undefined;
 
   /**
-   * Optimistic locking, as `Patch` takes it: the version this caller read. A
-   * write against a row that has moved is refused rather than applied to
-   * whatever it became.
+   * The version this caller read, and required: this replaces what they read,
+   * so one left out is refused. A write against a row that has moved is
+   * answered `Aborted` rather than applied to whatever it became, and the
+   * caller reads again.
    *
    * @generated from field: google.protobuf.Timestamp date_updated = 13;
    */
@@ -850,7 +845,7 @@ export type HolderUpdateRequest = Message<"roster.HolderUpdateRequest"> & {
  * Use `create(HolderUpdateRequestSchema)` to create a new message.
  */
 export const HolderUpdateRequestSchema: GenMessage<HolderUpdateRequest> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder_svc_g, 17);
+  messageDesc(file_roster_payday_holder_svc_g, 16);
 
 /**
  * @generated from message roster.HolderRealiasRequest
@@ -862,7 +857,9 @@ export type HolderRealiasRequest = Message<"roster.HolderRealiasRequest"> & {
   ref?: HolderRef | undefined;
 
   /**
-   * Optimistic locking, as `Patch` takes it: the version this caller read.
+   * The version this caller read, and required: this replaces what they read,
+   * so one left out is refused. One that has moved since is answered `Aborted`,
+   * and the caller reads again.
    *
    * @generated from field: google.protobuf.Timestamp date_updated = 13;
    */
@@ -874,7 +871,7 @@ export type HolderRealiasRequest = Message<"roster.HolderRealiasRequest"> & {
    * rules that were there before this method was, which is most of why this is
    * a narrow write rather than a special case.
    *
-   * @generated from field: string alias = 4;
+   * @generated from field: string alias = 4 [features.field_presence = IMPLICIT];
    */
   alias: string;
 };
@@ -884,7 +881,7 @@ export type HolderRealiasRequest = Message<"roster.HolderRealiasRequest"> & {
  * Use `create(HolderRealiasRequestSchema)` to create a new message.
  */
 export const HolderRealiasRequestSchema: GenMessage<HolderRealiasRequest> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder_svc_g, 18);
+  messageDesc(file_roster_payday_holder_svc_g, 17);
 
 /**
  * @generated from message roster.HolderDisableRequest
@@ -896,7 +893,11 @@ export type HolderDisableRequest = Message<"roster.HolderDisableRequest"> & {
   ref?: HolderRef | undefined;
 
   /**
-   * Optimistic locking, as `Update` takes it.
+   * The version this caller read, or nothing: a suspension is a decision about
+   * somebody and not an edit of what was read, so left out, the row is taken as
+   * whatever it is now (`lock`, in `server/core`, says why). One that has moved
+   * since is answered `Aborted`, and the caller reads again. `Enable` and
+   * `Invalidate` take theirs the same way.
    *
    * @generated from field: google.protobuf.Timestamp date_updated = 13;
    */
@@ -908,7 +909,7 @@ export type HolderDisableRequest = Message<"roster.HolderDisableRequest"> & {
  * Use `create(HolderDisableRequestSchema)` to create a new message.
  */
 export const HolderDisableRequestSchema: GenMessage<HolderDisableRequest> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder_svc_g, 19);
+  messageDesc(file_roster_payday_holder_svc_g, 18);
 
 /**
  * @generated from message roster.HolderEnableRequest
@@ -930,7 +931,7 @@ export type HolderEnableRequest = Message<"roster.HolderEnableRequest"> & {
  * Use `create(HolderEnableRequestSchema)` to create a new message.
  */
 export const HolderEnableRequestSchema: GenMessage<HolderEnableRequest> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder_svc_g, 20);
+  messageDesc(file_roster_payday_holder_svc_g, 19);
 
 /**
  * @generated from message roster.HolderInvalidateRequest
@@ -952,7 +953,7 @@ export type HolderInvalidateRequest = Message<"roster.HolderInvalidateRequest"> 
  * Use `create(HolderInvalidateRequestSchema)` to create a new message.
  */
 export const HolderInvalidateRequestSchema: GenMessage<HolderInvalidateRequest> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder_svc_g, 21);
+  messageDesc(file_roster_payday_holder_svc_g, 20);
 
 /**
  * @generated from message roster.HolderSignsInRequest
@@ -969,7 +970,7 @@ export type HolderSignsInRequest = Message<"roster.HolderSignsInRequest"> & {
  * Use `create(HolderSignsInRequestSchema)` to create a new message.
  */
 export const HolderSignsInRequestSchema: GenMessage<HolderSignsInRequest> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder_svc_g, 22);
+  messageDesc(file_roster_payday_holder_svc_g, 21);
 
 /**
  * @generated from message roster.HolderSignsInResponse
@@ -1001,6 +1002,16 @@ export type HolderSignsInResponse = Message<"roster.HolderSignsInResponse"> & {
    * @generated from field: repeated roster.SignInKey keys = 15;
    */
   keys: SignInKey[];
+
+  /**
+   * And the badge that opens a station for them, where they have one: a
+   * field of its own and not among `credentials`, since a badge is no way
+   * into roster (`badge.proto`). Unset is none. What the badge says and the
+   * PIN's verifier are not here.
+   *
+   * @generated from field: roster.SignInBadge badge = 16;
+   */
+  badge?: SignInBadge | undefined;
 };
 
 /**
@@ -1008,6 +1019,36 @@ export type HolderSignsInResponse = Message<"roster.HolderSignsInResponse"> & {
  * Use `create(HolderSignsInResponseSchema)` to create a new message.
  */
 export const HolderSignsInResponseSchema: GenMessage<HolderSignsInResponse> = /*@__PURE__*/
+  messageDesc(file_roster_payday_holder_svc_g, 22);
+
+/**
+ * SignInBadge is what `SignsIn` says of somebody's badge: that there is one,
+ * when its PIN was set, and whether it is locked. Numbered as `Badge` is.
+ *
+ * @generated from message roster.SignInBadge
+ */
+export type SignInBadge = Message<"roster.SignInBadge"> & {
+  /**
+   * When the PIN was set: when the badge was last enrolled.
+   *
+   * @generated from field: google.protobuf.Timestamp date_rotated = 12;
+   */
+  dateRotated?: Timestamp | undefined;
+
+  /**
+   * When it locked, while it is locked; unset while it is not, and once a
+   * lock the deployment gave a time to has lifted.
+   *
+   * @generated from field: google.protobuf.Timestamp date_locked = 11;
+   */
+  dateLocked?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message roster.SignInBadge.
+ * Use `create(SignInBadgeSchema)` to create a new message.
+ */
+export const SignInBadgeSchema: GenMessage<SignInBadge> = /*@__PURE__*/
   messageDesc(file_roster_payday_holder_svc_g, 23);
 
 /**
@@ -1018,6 +1059,32 @@ export type HolderReachesRequest = Message<"roster.HolderReachesRequest"> & {
    * @generated from field: roster.HolderRef ref = 1;
    */
   ref?: HolderRef | undefined;
+
+  /**
+   * Which app's roles to answer of, and neither is the caller itself: an app
+   * asking what somebody may call at it. A caller asking about another app
+   * holds `/roster.BindingService/List` across the tenant or for that app,
+   * and one asking about roster holds it across the tenant.
+   *
+   * @generated from oneof roster.HolderReachesRequest.at
+   */
+  at: {
+    /**
+     * One app, as the holder it is answered as in the tenant.
+     *
+     * @generated from field: roster.HolderRef app = 2;
+     */
+    value: HolderRef;
+    case: "app";
+  } | {
+    /**
+     * roster's own API, of roster's roles: what the consoles draw.
+     *
+     * @generated from field: bool roster = 3;
+     */
+    value: boolean;
+    case: "roster";
+  } | { case: undefined; value?: undefined };
 };
 
 /**
@@ -1032,6 +1099,8 @@ export const HolderReachesRequestSchema: GenMessage<HolderReachesRequest> = /*@_
  */
 export type HolderReachesResponse = Message<"roster.HolderReachesResponse"> & {
   /**
+   * Each of these is of the roles of the app asked about, and of no other's.
+   *
    * The patterns, as the roles wrote them, in the shape `frame.Covers` reads
    * and `covers()` reads in the browser. Not expanded.
    *
@@ -1051,7 +1120,7 @@ export type HolderReachesResponse = Message<"roster.HolderReachesResponse"> & {
   /**
    * A binding with no site is the tenant's whole width.
    *
-   * @generated from field: bool every_site = 12;
+   * @generated from field: bool every_site = 12 [features.field_presence = IMPLICIT];
    */
   everySite: boolean;
 
@@ -1066,9 +1135,24 @@ export type HolderReachesResponse = Message<"roster.HolderReachesResponse"> & {
    * one) cannot narrow, and reading `methods` it handed somebody bound at one
    * site everything, everywhere. This is the part that needs no narrowing.
    *
+   * Nothing held for one app alone is in it (`Binding.app`): a verb of
+   * roster's held for an app reaches that app's rows and no other, and this
+   * is what is held across the whole tenant.
+   *
    * @generated from field: repeated string everywhere = 13;
    */
   everywhere: string[];
+
+  /**
+   * The apps a binding of a role of roster's that reaches them is for
+   * (`Binding.app`), as the holders those apps are answered as: what of
+   * `methods` is held for one app is held over that app's rows alone. Each is
+   * said once, in the order of their identifiers, as `sites` is. Of an answer
+   * about roster; at an app there is none, and it is empty.
+   *
+   * @generated from field: repeated bytes apps = 14;
+   */
+  apps: Uint8Array[];
 };
 
 /**
@@ -1247,6 +1331,7 @@ export type HolderPortrayRequest = Message<"roster.HolderPortrayRequest"> & {
   /**
    * Optimistic locking, as `Update` takes it: this replaces their picture and
    * clears the profile's URL, so it is a write against what the caller read.
+   * One that has moved since is answered `Aborted`, and the caller reads again.
    *
    * @generated from field: google.protobuf.Timestamp date_updated = 13;
    */
@@ -1339,7 +1424,9 @@ export type HolderDeactivateRequest = Message<"roster.HolderDeactivateRequest"> 
   ref?: HolderRef | undefined;
 
   /**
-   * Optimistic locking, as `Disable` takes it.
+   * The version this caller read, or nothing, as `Disable` takes it: left
+   * out, the row is taken as whatever it is now. One that has moved since is
+   * answered `Aborted`, and the caller reads again.
    *
    * @generated from field: google.protobuf.Timestamp date_updated = 13;
    */
@@ -1392,32 +1479,17 @@ export type HolderTellRequest = Message<"roster.HolderTellRequest"> & {
   ref?: HolderRef | undefined;
 
   /**
-   * What the directory calls them. Unset is not said, and leaves what was
-   * kept; empty takes it away, which is what a link made since is answered
-   * with.
+   * What the directory says of them. Left out, nothing is said and nothing
+   * changes.
    *
-   * @generated from field: string subject = 2;
+   * @generated from field: roster.DirectoryEntry entry = 5;
    */
-  subject: string;
+  entry?: DirectoryEntry | undefined;
 
   /**
-   * The address the directory says is theirs, lowercased and trimmed. Unset
-   * and empty as `subject`: empty is the address having been moved here.
-   *
-   * @generated from field: string address = 3;
-   */
-  address: string;
-
-  /**
-   * The name the directory looks them up by, lowercased and trimmed. Unset
-   * and empty as `subject`: empty is their first address being that name.
-   *
-   * @generated from field: string name = 4;
-   */
-  name: string;
-
-  /**
-   * Optimistic locking, as `Disable` takes it.
+   * The version this caller read, or nothing, as `Disable` takes it: left
+   * out, the row is taken as whatever it is now. One that has moved since is
+   * answered `Aborted`, and the caller reads again.
    *
    * @generated from field: google.protobuf.Timestamp date_updated = 13;
    */
@@ -1430,6 +1502,55 @@ export type HolderTellRequest = Message<"roster.HolderTellRequest"> & {
  */
 export const HolderTellRequestSchema: GenMessage<HolderTellRequest> = /*@__PURE__*/
   messageDesc(file_roster_payday_holder_svc_g, 34);
+
+/**
+ * DirectoryEntry is what a directory says of somebody: the words it has for
+ * them, kept beside the person (`Holder.directory_subject`,
+ * `Holder.directory_address`, `Holder.directory_name`) and believed by
+ * nothing.
+ *
+ * A message of its own so that each word means one column: the same three
+ * words in `HolderProvisionRequest` are other columns, the identity a sign-in
+ * finds, an address written unverified, and roster's name for them. That
+ * request could take this message one day; it does not now.
+ *
+ * Each field says whether it was said: unset leaves what was kept, and empty
+ * takes it away.
+ *
+ * @generated from message roster.DirectoryEntry
+ */
+export type DirectoryEntry = Message<"roster.DirectoryEntry"> & {
+  /**
+   * What the directory calls them. Empty is what a link made since is
+   * answered with.
+   *
+   * @generated from field: string subject = 1;
+   */
+  subject: string;
+
+  /**
+   * The address the directory says is theirs, lowercased and trimmed. Empty
+   * is the address having been moved here.
+   *
+   * @generated from field: string address = 2;
+   */
+  address: string;
+
+  /**
+   * The name the directory looks them up by, lowercased and trimmed. Empty is
+   * their first address being that name.
+   *
+   * @generated from field: string name = 3;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message roster.DirectoryEntry.
+ * Use `create(DirectoryEntrySchema)` to create a new message.
+ */
+export const DirectoryEntrySchema: GenMessage<DirectoryEntry> = /*@__PURE__*/
+  messageDesc(file_roster_payday_holder_svc_g, 35);
 
 /**
  * @generated from service roster.HolderService
@@ -1466,16 +1587,6 @@ export const HolderService: GenService<{
     output: typeof HolderSchema;
   },
   /**
-   * Apply applies a patch document to an existing Holder
-   *
-   * @generated from rpc roster.HolderService.Apply
-   */
-  apply: {
-    methodKind: "unary";
-    input: typeof HolderApplyRequestSchema;
-    output: typeof HolderSchema;
-  },
-  /**
    * Erase deletes a Holder
    *
    * @generated from rpc roster.HolderService.Erase
@@ -1498,15 +1609,23 @@ export const HolderService: GenService<{
   /**
    * Watch the Holders this caller may see, as they are now and as they change.
    *
-   * What arrives is **state and never a delta**, so a client converges rather
-   * than replays: it keeps what it was last told about a row and replaces it.
-   * An event it did not receive is one it does not need, since the next one
-   * about that row carries the whole of it.
+   * What arrives is **state and never a delta**: an item is the whole of a row
+   * as this caller's Get reads it when the item is sent, and a client replaces
+   * what it held of that row. An item is sent when a write touches a row the
+   * stream is about, so a row erased, or taken out of this caller's sight by a
+   * write, arrives with no value. A row that leaves this caller's sight with no
+   * write to it -- what they may see changed, not the row -- is not said, and a
+   * client goes on holding it for as long as the stream is open.
+   *
+   * A stream that cannot keep up is ended, and is not let skip: an open stream
+   * has missed nothing. One that ended has, and asking again is how it is put
+   * right, since the first message of the new one is everything that matches
+   * then; a row that stopped matching in between is in no message of either.
    *
    * The first message is everything that matches right now, so a client does
    * not have to List first and race the subscription. A row may arrive twice --
    * once in that first message and once as a change that happened while it was
-   * being read -- and that is harmless for the same reason.
+   * being read -- and that is harmless, since each is the whole row.
    *
    * @generated from rpc roster.HolderService.Watch
    */
@@ -1518,10 +1637,9 @@ export const HolderService: GenService<{
   /**
    * Update is the narrow write, and the one a caller is given.
    *
-   * `Patch` and `Apply` write anything the schema holds, which is why they are
-   * closed at the transport unless a deployment says otherwise -- *what a
-   * caller may change, and under what conditions, is not something a general
-   * write can be told*.
+   * `Patch` and `Apply` write anything the schema holds, which is why no port
+   * serves them and no setting opens one -- *what a caller may change, and
+   * under what conditions, is not something a general write can be told*.
    *
    * This can be told. Two fields, both of them things a holder carries about
    * itself and neither of them anything the wall, the trail or a permission
@@ -1647,10 +1765,11 @@ export const HolderService: GenService<{
    * # Why it cannot be read any other way
    *
    * `CredentialService`'s generated reads are shut a method at a time, because
-   * its `Get` answers with the verifier (D13). And `IdentityService` narrows by
-   * the **tenant**, so an operator's list of one person's identities is that
-   * whole tenant's, filtered in the app -- which is the leak D17 named and D23
-   * exists to remove.
+   * its `Get` answers with the verifier (D13). And `IdentityService` is held
+   * to the **tenant**: the grant that lists one person's identities lists the
+   * whole tenant's, and `IdentityFilter.holder` narrows what a list answers,
+   * not what its caller may read -- which is the leak D17 named and D23 exists
+   * to remove.
    *
    * # Why it is not MeService
    *
@@ -1679,8 +1798,21 @@ export const HolderService: GenService<{
     output: typeof HolderSignsInResponseSchema;
   },
   /**
-   * Reaches is what somebody may call, as the gate would decide it -- the same
-   * answer `MeService.Get` gives about the caller, about somebody else.
+   * Reaches is what somebody may call at an app, as the gate would decide it
+   * there -- at roster, the same answer `MeService.Get` gives about the
+   * caller, about somebody else.
+   *
+   * # At an app
+   *
+   * A role says whose methods it names (`Role.app`), so what somebody may
+   * call is held at an app, and the answer is of the roles of one: the app
+   * asking, which is the caller itself, unless the request says `app` or
+   * `roster`. An app asks about itself and is answered as it was. About
+   * another app, only a caller who holds `/roster.BindingService/List` across
+   * the tenant or for that app (`Binding.app`) is answered, and about roster
+   * only one who holds it across the tenant: this adds up what the lists
+   * already answer that caller, and an app installed with `reach.Methods`
+   * holds no list.
    *
    * # Why it is the policy's function and not a read of the parts
    *
@@ -1839,7 +1971,7 @@ export const HolderService: GenService<{
    * # Why it is not `Disable`
    *
    * Because the directory may lift what it put there and nothing else
-   * (`Holder.directory`), and one verb for both could not say whose a
+   * (`Holder.directory_standing`), and one verb for both could not say whose a
    * suspension is. A suspension already an operator's stays theirs.
    *
    * Held to people the directory speaks for: somebody with an identity at the

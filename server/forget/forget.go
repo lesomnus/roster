@@ -37,7 +37,7 @@
 // gone, and [subjects] says what it was read as once it named nothing.
 //
 // The `Holder` row itself **stays, blank**. Its identifier is referenced --
-// `Audit.actor_id` is it, and seventeen foreign keys point at it -- and what makes
+// `Audit.actor_id` is it, and twenty-two foreign keys point at it -- and what makes
 // it personal data is that it resolves to a name. Emptied of the columns that
 // name somebody -- every one the schema declares personal, their picture and
 // what their directory called them among them -- it is a stable pseudonym
@@ -67,6 +67,7 @@ import (
 
 	"github.com/lesomnus/roster/internal/ent"
 	"github.com/lesomnus/roster/internal/ent/apikey"
+	"github.com/lesomnus/roster/internal/ent/badge"
 	"github.com/lesomnus/roster/internal/ent/binding"
 	"github.com/lesomnus/roster/internal/ent/continuation"
 	"github.com/lesomnus/roster/internal/ent/credential"
@@ -201,6 +202,12 @@ func (r Result) String() string {
 // was true a moment ago, because it is the one of the two that cannot be
 // taken back; asked again, of the person as they are, it is made.
 func Forget(ctx context.Context, db *ent.Client, who pdid.Id, p trail.Policy, cs audit.Contents, q bare.Recorder) (Result, error) {
+	// Through ent, past the servers, on purpose, and the deployment's own
+	// whoever runs it -- a person's window running out, an operator at the
+	// box: so where a hook is installed it is asked nothing, and payday's
+	// guard is told so (`cmd/hook.go`).
+	ctx = bare.TrustAdmission(ctx)
+
 	was, err := db.Holder.Get(ctx, who.Uuid())
 	if err != nil {
 		return Result{}, err
@@ -260,6 +267,10 @@ type asked func(v *ent.Holder, in *ent.Tenant) error
 // transaction has it for itself ([mine]), and of their tenant's read after
 // that.
 func forget(ctx context.Context, db *ent.Client, who pdid.Id, p trail.Policy, cs audit.Contents, q bare.Recorder, still asked) (Result, error) {
+	// The deployment's own, as [Forget] says: a pass on the clock arrives
+	// here without it.
+	ctx = bare.TrustAdmission(ctx)
+
 	var out Result
 
 	tx, err := db.Tx(ctx)
@@ -419,7 +430,11 @@ func forget(ctx context.Context, db *ent.Client, who pdid.Id, p trail.Policy, cs
 // So a restore stamps `date_invalidated`, the moment everything issued before
 // it is void, as `Invalidate` does and in the write that brings them back.
 // Now, and taken from nobody, for `Invalidate`'s reason. What comes back is
-// the rows: the name, the ways in, what they may do. A key comes back too --
+// the rows: the name, the ways in, what they may do. Not the roles, the
+// groups, the bindings and the keys that were of them as an app (`Role.app`,
+// `Group.app`, `Binding.app`, `ApiKey.app`, whoever's key): those were erased
+// with them, as their own act, and stay erased. A key of their own comes back
+// too --
 // it is not ended by signing somebody out everywhere, on purpose
 // (`holder.ext.proto`, `date_invalidated`) -- and is an operator's to revoke,
 // which they can while its holder is erased.
@@ -452,6 +467,12 @@ func forget(ctx context.Context, db *ent.Client, who pdid.Id, p trail.Policy, cs
 // somebody of a tenant, and there is none for them to be of. Refused in
 // words ([standing]), and part of the write's condition.
 func Restore(ctx context.Context, db *ent.Client, who pdid.Id, cs audit.Contents, q bare.Recorder) error {
+	// Through ent, past the servers, on purpose, and the deployment's own
+	// whoever runs it -- a person's window running out, an operator at the
+	// box: so where a hook is installed it is asked nothing, and payday's
+	// guard is told so (`cmd/hook.go`).
+	ctx = bare.TrustAdmission(ctx)
+
 	v, err := db.Holder.Get(ctx, who.Uuid())
 	if err != nil {
 		return err
@@ -823,6 +844,17 @@ func subjects() []subject {
 				return db.Credential.Delete().Where(credential.HasHolderWith(holder.IdEQ(k))).Exec(ctx)
 			},
 		},
+		// The badge that opened a station for them: what it says is personal,
+		// and a forgotten person opens nothing.
+		{
+			name: "badge",
+			ids: func(ctx context.Context, db *ent.Client, k uuid.UUID) ([]uuid.UUID, error) {
+				return db.Badge.Query().Where(badge.HasHolderWith(holder.IdEQ(k))).Ids(ctx)
+			},
+			remove: func(ctx context.Context, db *ent.Client, k uuid.UUID) (int, error) {
+				return db.Badge.Delete().Where(badge.HasHolderWith(holder.IdEQ(k))).Exec(ctx)
+			},
+		},
 		// The credentials issued to them, and the half-finished sign-ins. These
 		// expire anyway; taking them now is the difference between *cannot sign
 		// in* and *whatever was already issued still works*.
@@ -866,14 +898,19 @@ func subjects() []subject {
 		// waiting to be a surprise.
 		//
 		// And there is an asymmetry underneath worth knowing about, which
-		// nothing else states: of the seventeen foreign keys into `holder`,
-		// sixteen are `NO ACTION` and `binding_holder_holder` alone is
-		// `SET NULL` -- see `internal/ent/migrate/schema.go`. Nothing depends
-		// on it today, because an erase is an UPDATE and no `ON DELETE` rule
-		// fires. It would matter the day somebody builds a **hard** erase of a
-		// person: sixteen children would block it and `Binding` would quietly
-		// keep a row whose holder is NULL. Removing these here is what makes
-		// that irrelevant either way.
+		// nothing else states: of the twenty-two foreign keys into `holder`,
+		// seventeen are `NO ACTION`, `binding_holder_holder` is `SET NULL`,
+		// and `binding_holder_app`, `role_holder_app`, `group_holder_app` and
+		// `apikey_holder_app` are `RESTRICT` -- see
+		// `internal/ent/migrate/schema.go`. Nothing depends on it today,
+		// because an erase is an UPDATE and no `ON DELETE` rule fires. It
+		// would matter the day somebody builds a **hard** erase of a person:
+		// twenty-one children would block it, and `Binding` would quietly keep
+		// a row whose holder is NULL. The four that name an app refuse rather
+		// than clear, since a role, a group, a binding or a key whose app is
+		// NULL is roster's own (#567). Removing the bindings here is what makes
+		// the one `SET NULL` irrelevant either way; the rest is the day's to
+		// settle.
 		{
 			name: "binding",
 			ids: func(ctx context.Context, db *ent.Client, k uuid.UUID) ([]uuid.UUID, error) {

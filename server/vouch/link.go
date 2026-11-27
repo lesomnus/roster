@@ -23,7 +23,7 @@ import (
 // A way in that roster mints and somebody else delivers.
 //
 // `link.proto` is the row and roadmap.md's item 3 is the subject. What is here is
-// the pair of Rpcs and the one property that is easy to lose: **minting says
+// the pair of RPCs and the one property that is easy to lose: **minting says
 // nothing about whether anybody is there.**
 
 // PrefixLink is what a link looks like, so that one in a log is recognisable.
@@ -60,7 +60,7 @@ func (s *Server) Link(ctx context.Context, req *app.VouchLinkRequest) (*app.Vouc
 	}
 
 	expires := time.Now().Add(LinkFor)
-	if u := req.GetDateExpires(); u != nil {
+	if u := req.GetDateExpired(); u != nil {
 		if at := u.AsTime(); at.After(time.Now()) && at.Before(expires) {
 			// Less, and not more. How long the channel takes is the caller's to
 			// know; how long a way into somebody's account may lie around is
@@ -102,12 +102,13 @@ func (s *Server) Link(ctx context.Context, req *app.VouchLinkRequest) (*app.Vouc
 			// here anyway.
 			return app.VouchLinkResponse_builder{
 				Token:       token,
-				DateExpires: timestamppb.New(expires),
+				DateExpired: timestamppb.New(expires),
 			}.Build(), nil
 		}
 	}
 
-	// Through the **walled** server, as `Reset`, `Unlock` and `Enrol` read.
+	// Through the **walled** server, as `CredentialService`'s `Issue`, `Unlock`
+	// and `Enrol` read.
 	//
 	// `Verify` reads the unwalled one because the person signing in has no
 	// credential yet and there is no frame to narrow by. This is not that call:
@@ -140,7 +141,7 @@ func (s *Server) Link(ctx context.Context, req *app.VouchLinkRequest) (*app.Vouc
 
 		return app.VouchLinkResponse_builder{
 			Token:       token,
-			DateExpires: timestamppb.New(expires),
+			DateExpired: timestamppb.New(expires),
 		}.Build(), nil
 	}
 	if !Offers(who.GetTenant(), KindLink) {
@@ -157,7 +158,7 @@ func (s *Server) Link(ctx context.Context, req *app.VouchLinkRequest) (*app.Vouc
 		// configuration.
 		return app.VouchLinkResponse_builder{
 			Token:       token,
-			DateExpires: timestamppb.New(expires),
+			DateExpired: timestamppb.New(expires),
 		}.Build(), nil
 	}
 	if who.GetDateDisabled() != nil || who.GetTenant().GetDateClosed() != nil {
@@ -166,22 +167,22 @@ func (s *Server) Link(ctx context.Context, req *app.VouchLinkRequest) (*app.Vouc
 		// one a stranger gets.
 		return app.VouchLinkResponse_builder{
 			Token:       token,
-			DateExpires: timestamppb.New(expires),
+			DateExpired: timestamppb.New(expires),
 		}.Build(), nil
 	}
 
 	if _, err := s.open.Link().Add(ctx, app.LinkAddRequest_builder{
 		Holder:      app.HolderRef_builder{Id: who.GetId()}.Build(),
 		Secret:      sum,
-		Issuer:      issuer.Bytes(),
-		DateExpires: timestamppb.New(expires),
+		IssuedTo:    issuer.Bytes(),
+		DateExpired: timestamppb.New(expires),
 	}.Build()); err != nil {
 		return nil, err
 	}
 
 	return app.VouchLinkResponse_builder{
 		Token:       token,
-		DateExpires: timestamppb.New(expires),
+		DateExpired: timestamppb.New(expires),
 	}.Build(), nil
 }
 
@@ -256,7 +257,7 @@ func (s *Server) Redeem(ctx context.Context, req *app.VouchRedeemRequest) (*app.
 	}
 
 	// Proved now: the link was in the mailbox, and it has just been spent.
-	return s.mint(ctx, res, holder, issuer, methods, req.GetDateExpires(), time.Now())
+	return s.mint(ctx, res, holder, issuer, methods, req.GetDateExpired(), time.Now())
 }
 
 // link finds the row a token names, if it is the caller's and still open.
@@ -266,8 +267,8 @@ func (s *Server) link(ctx context.Context, token string, by pdid.Id) (*app.Link,
 		return nil, err
 	}
 
-	if len(v.GetIssuer()) == 0 || by == pdid.Nil ||
-		subtle.ConstantTimeCompare(v.GetIssuer(), by.Bytes()) != 1 {
+	if len(v.GetIssuedTo()) == 0 || by == pdid.Nil ||
+		subtle.ConstantTimeCompare(v.GetIssuedTo(), by.Bytes()) != 1 {
 		return nil, status.Error(codes.NotFound, "no such link")
 	}
 
@@ -281,7 +282,7 @@ func (s *Server) link(ctx context.Context, token string, by pdid.Id) (*app.Link,
 	}
 
 	// A verification link names its `email`, and this is the door it must not
-	// open. `Email.Verify` mints into this table with this shape on purpose --
+	// open. `Email.Claim` mints into this table with this shape on purpose --
 	// one table, one sweep -- and the `email` edge is what tells the two apart;
 	// `Email.Confirm` refuses a link that names none, and until this the other
 	// direction was not refused at all. So a token mailed to prove an address
@@ -351,9 +352,9 @@ func (s *Server) row(ctx context.Context, token string) (*app.Link, error) {
 		Ref: app.LinkRef_builder{Secret: sum[:]}.Build(),
 		Select: app.LinkSelect_builder{
 			Secret:      z.Ptr(true),
-			Issuer:      z.Ptr(true),
+			IssuedTo:    z.Ptr(true),
 			At:          z.Ptr(true),
-			DateExpires: z.Ptr(true),
+			DateExpired: z.Ptr(true),
 			// When it was minted, to read against when everything of its
 			// holder's was last ended (`date_invalidated`, below).
 			DateCreated: z.Ptr(true),
@@ -383,7 +384,7 @@ func (s *Server) row(ctx context.Context, token string) (*app.Link, error) {
 		return nil, status.Error(codes.NotFound, "no such link")
 	}
 
-	u := v.GetDateExpires()
+	u := v.GetDateExpired()
 	if u == nil || !time.Now().Before(u.AsTime()) {
 		return nil, status.Error(codes.NotFound, "no such link")
 	}
@@ -498,21 +499,21 @@ func (s *Server) linkAt(ctx context.Context, holder, issuer pdid.Id, at string) 
 	row, err := s.open.Link().Add(ctx, app.LinkAddRequest_builder{
 		Holder:      app.HolderRef_builder{Id: holder.Bytes()}.Build(),
 		Secret:      sum,
-		Issuer:      issuer.Bytes(),
+		IssuedTo:    issuer.Bytes(),
 		At:          at,
-		DateExpires: timestamppb.New(time.Now().Add(LinkAtFor)),
+		DateExpired: timestamppb.New(time.Now().Add(LinkAtFor)),
 	}.Build())
 	if err != nil {
 		return "", nil, err
 	}
 
 	// The row's expiry and not the one computed above, for `mint`'s reason.
-	return token, row.GetDateExpires(), nil
+	return token, row.GetDateExpired(), nil
 }
 
 // mintLink is the token and the verifier stored for it.
 // MintLink is a link token and the hash that is stored for it -- `PrefixLink`
-// and thirty-two random bytes. Exported for `Email.Verify`, which mints the
+// and thirty-two random bytes. Exported for `Email.Claim`, which mints the
 // same shape for a different purpose and must not mint a different one.
 func MintLink() (string, []byte, error) {
 	b := make([]byte, 32)

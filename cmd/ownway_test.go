@@ -10,8 +10,9 @@ import (
 	app "github.com/lesomnus/roster/rstr"
 )
 
-// TestSomebodyAddsAWayIntoTheirOwnAccount, which is the other half of `Unlink`
-// and the half §4 left undrawn -- as the line has it now: `Identity.Add` with
+// TestSomebodyAddsAWayIntoTheirOwnAccount, which is the other half of
+// `Identity.Erase` of one's own and the half §4 left undrawn -- as the line has
+// it now: `Identity.Add` with
 // the person's **own** reference, the same verb an operator calls about
 // somebody else, and no `Me.Link` beside it.
 //
@@ -58,7 +59,7 @@ func TestSomebodyAddsAWayIntoTheirOwnAccount(t *testing.T) {
 			Provider: "google",
 			Subject:  "some-other-google",
 		}.Build())
-		x.Equal(codes.InvalidArgument, status.Code(err))
+		x.Equal(codes.AlreadyExists, status.Code(err))
 	})
 
 	t.Run("and one already somebody else's is refused without saying whose", func(t *testing.T) {

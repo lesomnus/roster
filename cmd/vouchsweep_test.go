@@ -31,7 +31,7 @@ import (
 // afterwards and no row left to look at.
 //
 // Which is why what these pin is the *predicate*, both halves of it, on both
-// tables: `date_expires < now`, and nothing else.
+// tables: `date_expired < now`, and nothing else.
 
 // TestExpiredAttemptsAndLinksAreCollectedAndLiveOnesAreNot is one pass over
 // both tables, and the two directions it has to get right.
@@ -67,8 +67,8 @@ func TestExpiredAttemptsAndLinksAreCollectedAndLiveOnesAreNot(t *testing.T) {
 		_, err := b.Ungated.Continuation().Add(ctx, app.ContinuationAddRequest_builder{
 			Holder:      who,
 			Secret:      tc.secret,
-			Issuer:      by,
-			DateExpires: timestamppb.New(tc.expires),
+			IssuedTo:    by,
+			DateExpired: timestamppb.New(tc.expires),
 		}.Build())
 		x.NoError(err)
 	}
@@ -88,8 +88,8 @@ func TestExpiredAttemptsAndLinksAreCollectedAndLiveOnesAreNot(t *testing.T) {
 	_, err = b.Ungated.Link().Add(ctx, app.LinkAddRequest_builder{
 		Holder:      who,
 		Secret:      deadL,
-		Issuer:      by,
-		DateExpires: timestamppb.New(time.Now().Add(-time.Minute)),
+		IssuedTo:    by,
+		DateExpired: timestamppb.New(time.Now().Add(-time.Minute)),
 	}.Build())
 	x.NoError(err)
 
@@ -124,7 +124,7 @@ func TestExpiredAttemptsAndLinksAreCollectedAndLiveOnesAreNot(t *testing.T) {
 }
 
 // TestASpentAttemptIsCollectedOnItsOwnClockAndNotBefore is what makes the
-// predicate `date_expires` alone, on the table where spending is an erase.
+// predicate `date_expired` alone, on the table where spending is an erase.
 //
 // `spend` erases softly, so a continuation that has been used is out of reach
 // and still present -- the same shape a signed-out session has, and the reason
@@ -143,8 +143,8 @@ func TestASpentAttemptIsCollectedOnItsOwnClockAndNotBefore(t *testing.T) {
 	v, err := b.Ungated.Continuation().Add(ctx, app.ContinuationAddRequest_builder{
 		Holder:      app.HolderRef_builder{Id: b.Who.Bytes()}.Build(),
 		Secret:      secret,
-		Issuer:      issuerOf(t, ctx, b),
-		DateExpires: timestamppb.New(time.Now().Add(time.Hour)),
+		IssuedTo:    issuerOf(t, ctx, b),
+		DateExpired: timestamppb.New(time.Now().Add(time.Hour)),
 	}.Build())
 	x.NoError(err)
 

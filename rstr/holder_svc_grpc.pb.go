@@ -22,7 +22,6 @@ const (
 	HolderService_Add_FullMethodName        = "/roster.HolderService/Add"
 	HolderService_Get_FullMethodName        = "/roster.HolderService/Get"
 	HolderService_Patch_FullMethodName      = "/roster.HolderService/Patch"
-	HolderService_Apply_FullMethodName      = "/roster.HolderService/Apply"
 	HolderService_Erase_FullMethodName      = "/roster.HolderService/Erase"
 	HolderService_List_FullMethodName       = "/roster.HolderService/List"
 	HolderService_Watch_FullMethodName      = "/roster.HolderService/Watch"
@@ -52,30 +51,35 @@ type HolderServiceClient interface {
 	Get(ctx context.Context, in *HolderGetRequest, opts ...grpc.CallOption) (*Holder, error)
 	// Patch updates an existing Holder
 	Patch(ctx context.Context, in *HolderPatchRequest, opts ...grpc.CallOption) (*Holder, error)
-	// Apply applies a patch document to an existing Holder
-	Apply(ctx context.Context, in *HolderApplyRequest, opts ...grpc.CallOption) (*Holder, error)
 	// Erase deletes a Holder
 	Erase(ctx context.Context, in *HolderRef, opts ...grpc.CallOption) (*HolderEraseResponse, error)
 	// List reads Holders a page at a time.
 	List(ctx context.Context, in *HolderListRequest, opts ...grpc.CallOption) (*HolderListResponse, error)
 	// Watch the Holders this caller may see, as they are now and as they change.
 	//
-	// What arrives is **state and never a delta**, so a client converges rather
-	// than replays: it keeps what it was last told about a row and replaces it.
-	// An event it did not receive is one it does not need, since the next one
-	// about that row carries the whole of it.
+	// What arrives is **state and never a delta**: an item is the whole of a row
+	// as this caller's Get reads it when the item is sent, and a client replaces
+	// what it held of that row. An item is sent when a write touches a row the
+	// stream is about, so a row erased, or taken out of this caller's sight by a
+	// write, arrives with no value. A row that leaves this caller's sight with no
+	// write to it -- what they may see changed, not the row -- is not said, and a
+	// client goes on holding it for as long as the stream is open.
+	//
+	// A stream that cannot keep up is ended, and is not let skip: an open stream
+	// has missed nothing. One that ended has, and asking again is how it is put
+	// right, since the first message of the new one is everything that matches
+	// then; a row that stopped matching in between is in no message of either.
 	//
 	// The first message is everything that matches right now, so a client does
 	// not have to List first and race the subscription. A row may arrive twice --
 	// once in that first message and once as a change that happened while it was
-	// being read -- and that is harmless for the same reason.
+	// being read -- and that is harmless, since each is the whole row.
 	Watch(ctx context.Context, in *HolderWatchRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[HolderWatchResponse], error)
 	// Update is the narrow write, and the one a caller is given.
 	//
-	// `Patch` and `Apply` write anything the schema holds, which is why they are
-	// closed at the transport unless a deployment says otherwise -- *what a
-	// caller may change, and under what conditions, is not something a general
-	// write can be told*.
+	// `Patch` and `Apply` write anything the schema holds, which is why no port
+	// serves them and no setting opens one -- *what a caller may change, and
+	// under what conditions, is not something a general write can be told*.
 	//
 	// This can be told. Two fields, both of them things a holder carries about
 	// itself and neither of them anything the wall, the trail or a permission
@@ -161,10 +165,11 @@ type HolderServiceClient interface {
 	// # Why it cannot be read any other way
 	//
 	// `CredentialService`'s generated reads are shut a method at a time, because
-	// its `Get` answers with the verifier (D13). And `IdentityService` narrows by
-	// the **tenant**, so an operator's list of one person's identities is that
-	// whole tenant's, filtered in the app -- which is the leak D17 named and D23
-	// exists to remove.
+	// its `Get` answers with the verifier (D13). And `IdentityService` is held
+	// to the **tenant**: the grant that lists one person's identities lists the
+	// whole tenant's, and `IdentityFilter.holder` narrows what a list answers,
+	// not what its caller may read -- which is the leak D17 named and D23 exists
+	// to remove.
 	//
 	// # Why it is not MeService
 	//
@@ -185,8 +190,21 @@ type HolderServiceClient interface {
 	// `DelegationService`): the same fact about the same person, so one
 	// permission.
 	SignsIn(ctx context.Context, in *HolderSignsInRequest, opts ...grpc.CallOption) (*HolderSignsInResponse, error)
-	// Reaches is what somebody may call, as the gate would decide it -- the same
-	// answer `MeService.Get` gives about the caller, about somebody else.
+	// Reaches is what somebody may call at an app, as the gate would decide it
+	// there -- at roster, the same answer `MeService.Get` gives about the
+	// caller, about somebody else.
+	//
+	// # At an app
+	//
+	// A role says whose methods it names (`Role.app`), so what somebody may
+	// call is held at an app, and the answer is of the roles of one: the app
+	// asking, which is the caller itself, unless the request says `app` or
+	// `roster`. An app asks about itself and is answered as it was. About
+	// another app, only a caller who holds `/roster.BindingService/List` across
+	// the tenant or for that app (`Binding.app`) is answered, and about roster
+	// only one who holds it across the tenant: this adds up what the lists
+	// already answer that caller, and an app installed with `reach.Methods`
+	// holds no list.
 	//
 	// # Why it is the policy's function and not a read of the parts
 	//
@@ -305,7 +323,7 @@ type HolderServiceClient interface {
 	// # Why it is not `Disable`
 	//
 	// Because the directory may lift what it put there and nothing else
-	// (`Holder.directory`), and one verb for both could not say whose a
+	// (`Holder.directory_standing`), and one verb for both could not say whose a
 	// suspension is. A suspension already an operator's stays theirs.
 	//
 	// Held to people the directory speaks for: somebody with an identity at the
@@ -375,16 +393,6 @@ func (c *holderServiceClient) Patch(ctx context.Context, in *HolderPatchRequest,
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Holder)
 	err := c.cc.Invoke(ctx, HolderService_Patch_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *holderServiceClient) Apply(ctx context.Context, in *HolderApplyRequest, opts ...grpc.CallOption) (*Holder, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(Holder)
-	err := c.cc.Invoke(ctx, HolderService_Apply_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -580,30 +588,35 @@ type HolderServiceServer interface {
 	Get(context.Context, *HolderGetRequest) (*Holder, error)
 	// Patch updates an existing Holder
 	Patch(context.Context, *HolderPatchRequest) (*Holder, error)
-	// Apply applies a patch document to an existing Holder
-	Apply(context.Context, *HolderApplyRequest) (*Holder, error)
 	// Erase deletes a Holder
 	Erase(context.Context, *HolderRef) (*HolderEraseResponse, error)
 	// List reads Holders a page at a time.
 	List(context.Context, *HolderListRequest) (*HolderListResponse, error)
 	// Watch the Holders this caller may see, as they are now and as they change.
 	//
-	// What arrives is **state and never a delta**, so a client converges rather
-	// than replays: it keeps what it was last told about a row and replaces it.
-	// An event it did not receive is one it does not need, since the next one
-	// about that row carries the whole of it.
+	// What arrives is **state and never a delta**: an item is the whole of a row
+	// as this caller's Get reads it when the item is sent, and a client replaces
+	// what it held of that row. An item is sent when a write touches a row the
+	// stream is about, so a row erased, or taken out of this caller's sight by a
+	// write, arrives with no value. A row that leaves this caller's sight with no
+	// write to it -- what they may see changed, not the row -- is not said, and a
+	// client goes on holding it for as long as the stream is open.
+	//
+	// A stream that cannot keep up is ended, and is not let skip: an open stream
+	// has missed nothing. One that ended has, and asking again is how it is put
+	// right, since the first message of the new one is everything that matches
+	// then; a row that stopped matching in between is in no message of either.
 	//
 	// The first message is everything that matches right now, so a client does
 	// not have to List first and race the subscription. A row may arrive twice --
 	// once in that first message and once as a change that happened while it was
-	// being read -- and that is harmless for the same reason.
+	// being read -- and that is harmless, since each is the whole row.
 	Watch(*HolderWatchRequest, grpc.ServerStreamingServer[HolderWatchResponse]) error
 	// Update is the narrow write, and the one a caller is given.
 	//
-	// `Patch` and `Apply` write anything the schema holds, which is why they are
-	// closed at the transport unless a deployment says otherwise -- *what a
-	// caller may change, and under what conditions, is not something a general
-	// write can be told*.
+	// `Patch` and `Apply` write anything the schema holds, which is why no port
+	// serves them and no setting opens one -- *what a caller may change, and
+	// under what conditions, is not something a general write can be told*.
 	//
 	// This can be told. Two fields, both of them things a holder carries about
 	// itself and neither of them anything the wall, the trail or a permission
@@ -689,10 +702,11 @@ type HolderServiceServer interface {
 	// # Why it cannot be read any other way
 	//
 	// `CredentialService`'s generated reads are shut a method at a time, because
-	// its `Get` answers with the verifier (D13). And `IdentityService` narrows by
-	// the **tenant**, so an operator's list of one person's identities is that
-	// whole tenant's, filtered in the app -- which is the leak D17 named and D23
-	// exists to remove.
+	// its `Get` answers with the verifier (D13). And `IdentityService` is held
+	// to the **tenant**: the grant that lists one person's identities lists the
+	// whole tenant's, and `IdentityFilter.holder` narrows what a list answers,
+	// not what its caller may read -- which is the leak D17 named and D23 exists
+	// to remove.
 	//
 	// # Why it is not MeService
 	//
@@ -713,8 +727,21 @@ type HolderServiceServer interface {
 	// `DelegationService`): the same fact about the same person, so one
 	// permission.
 	SignsIn(context.Context, *HolderSignsInRequest) (*HolderSignsInResponse, error)
-	// Reaches is what somebody may call, as the gate would decide it -- the same
-	// answer `MeService.Get` gives about the caller, about somebody else.
+	// Reaches is what somebody may call at an app, as the gate would decide it
+	// there -- at roster, the same answer `MeService.Get` gives about the
+	// caller, about somebody else.
+	//
+	// # At an app
+	//
+	// A role says whose methods it names (`Role.app`), so what somebody may
+	// call is held at an app, and the answer is of the roles of one: the app
+	// asking, which is the caller itself, unless the request says `app` or
+	// `roster`. An app asks about itself and is answered as it was. About
+	// another app, only a caller who holds `/roster.BindingService/List` across
+	// the tenant or for that app (`Binding.app`) is answered, and about roster
+	// only one who holds it across the tenant: this adds up what the lists
+	// already answer that caller, and an app installed with `reach.Methods`
+	// holds no list.
 	//
 	// # Why it is the policy's function and not a read of the parts
 	//
@@ -833,7 +860,7 @@ type HolderServiceServer interface {
 	// # Why it is not `Disable`
 	//
 	// Because the directory may lift what it put there and nothing else
-	// (`Holder.directory`), and one verb for both could not say whose a
+	// (`Holder.directory_standing`), and one verb for both could not say whose a
 	// suspension is. A suspension already an operator's stays theirs.
 	//
 	// Held to people the directory speaks for: somebody with an identity at the
@@ -887,9 +914,6 @@ func (UnimplementedHolderServiceServer) Get(context.Context, *HolderGetRequest) 
 }
 func (UnimplementedHolderServiceServer) Patch(context.Context, *HolderPatchRequest) (*Holder, error) {
 	return nil, status.Error(codes.Unimplemented, "method Patch not implemented")
-}
-func (UnimplementedHolderServiceServer) Apply(context.Context, *HolderApplyRequest) (*Holder, error) {
-	return nil, status.Error(codes.Unimplemented, "method Apply not implemented")
 }
 func (UnimplementedHolderServiceServer) Erase(context.Context, *HolderRef) (*HolderEraseResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Erase not implemented")
@@ -1013,24 +1037,6 @@ func _HolderService_Patch_Handler(srv interface{}, ctx context.Context, dec func
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(HolderServiceServer).Patch(ctx, req.(*HolderPatchRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _HolderService_Apply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(HolderApplyRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(HolderServiceServer).Apply(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: HolderService_Apply_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(HolderServiceServer).Apply(ctx, req.(*HolderApplyRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1352,10 +1358,6 @@ var HolderService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Patch",
 			Handler:    _HolderService_Patch_Handler,
-		},
-		{
-			MethodName: "Apply",
-			Handler:    _HolderService_Apply_Handler,
 		},
 		{
 			MethodName: "Erase",

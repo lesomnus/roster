@@ -52,7 +52,7 @@ func TestARosterUserSignsInOnTheirOwnTenantsName(t *testing.T) {
 	x.NoError(err)
 
 	res, err := b.Ungated.Credential().Issue(ctx, app.CredentialIssueRequest_builder{
-		Ref: app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
+		Holder: app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
 	}.Build())
 	x.NoError(err)
 	secret := res.GetSecret()
@@ -63,7 +63,7 @@ func TestARosterUserSignsInOnTheirOwnTenantsName(t *testing.T) {
 
 	at := metadata.NewOutgoingContext(ctx, arrivingAt(t, "contoso.example"))
 	_, err = auth.SignIn(at, app.AuthSignInRequest_builder{
-		Alias: "someone", Password: secret,
+		Alias: "someone", Secret: []byte(secret),
 	}.Build())
 	x.NoError(err, "the tenant's own person could not sign in at the tenant's own name")
 
@@ -71,7 +71,7 @@ func TestARosterUserSignsInOnTheirOwnTenantsName(t *testing.T) {
 		x := require.New(t)
 
 		_, err := auth.SignIn(at, app.AuthSignInRequest_builder{
-			Alias: "someone", Password: secret + "x",
+			Alias: "someone", Secret: []byte(secret + "x"),
 		}.Build())
 		x.Error(err)
 		x.Equal(codes.Unauthenticated, status.Code(err))
@@ -84,7 +84,7 @@ func TestARosterUserSignsInOnTheirOwnTenantsName(t *testing.T) {
 
 		nowhere := metadata.NewOutgoingContext(ctx, arrivingAt(t, "nobody.example"))
 		_, err := auth.SignIn(nowhere, app.AuthSignInRequest_builder{
-			Alias: "someone", Password: secret,
+			Alias: "someone", Secret: []byte(secret),
 		}.Build())
 		x.Error(err)
 		x.Equal(codes.FailedPrecondition, status.Code(err))
@@ -95,7 +95,7 @@ func TestARosterUserSignsInOnTheirOwnTenantsName(t *testing.T) {
 		x := require.New(t)
 
 		_, err := auth.SignIn(ctx, app.AuthSignInRequest_builder{
-			Alias: "someone", Password: secret,
+			Alias: "someone", Secret: []byte(secret),
 		}.Build())
 		x.Error(err)
 		x.Equal(codes.FailedPrecondition, status.Code(err))
@@ -114,11 +114,34 @@ func TestARosterUserSignsInOnTheirOwnTenantsName(t *testing.T) {
 
 		elsewhere := metadata.NewOutgoingContext(ctx, arrivingAt(t, "fabrikam.example"))
 		_, err = auth.SignIn(elsewhere, app.AuthSignInRequest_builder{
-			Alias: "someone", Password: secret,
+			Alias: "someone", Secret: []byte(secret),
 		}.Build())
 		x.Error(err, "contoso's password signed somebody in at fabrikam's name")
 		x.Equal(codes.Unauthenticated, status.Code(err))
 	})
+}
+
+// TestAnOperatorsCookieNamesNobodyWhereARosterUserSignsIn: with
+// `sign_in.enabled` on, `server.addr` reads a cookie, and the one an operator
+// signed in with names nobody there.
+//
+// The baseline said so of `server.addr` and named two tests that run with the
+// setting off, where the port reads no cookie at all. On, the data plane
+// answers a session of its own rows, and an operator's is a session of the
+// control plane's: two databases with no query between them, so it is
+// `Unauthenticated` there and not somebody.
+func TestAnOperatorsCookieNamesNobodyWhereARosterUserSignsIn(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+
+	s, out := initedWith(t, func(c *cmd.Config) { c.SignIn.Enabled = true })
+	c := signIn(t, s, "admin", passwordFrom(t, out))
+	x.NotNil(c, "the operator could not sign in")
+
+	as := metadata.NewOutgoingContext(ctx, metadata.Pairs("cookie", c.Name+"="+c.Value))
+	_, err := app.NewMeServiceClient(served(t, s)).Get(as, app.MeGetRequest_builder{}.Build())
+	x.Error(err, "an operator's cookie named somebody at the data plane")
+	x.Equal(codes.Unauthenticated, status.Code(err))
 }
 
 // TestTheDataPlaneServesNoSignInUnlessItSaysSo is the default, and it is off.
@@ -134,7 +157,7 @@ func TestTheDataPlaneServesNoSignInUnlessItSaysSo(t *testing.T) {
 	conn := pdtest.Serve(t, b.grpc(t))
 	_, err := app.NewAuthServiceClient(conn).SignIn(
 		metadata.NewOutgoingContext(ctx, arrivingAt(t, "contoso.example")),
-		app.AuthSignInRequest_builder{Alias: "someone", Password: "whatever"}.Build())
+		app.AuthSignInRequest_builder{Alias: "someone", Secret: []byte("whatever")}.Build())
 
 	x.Error(err)
 	x.Equal(codes.Unimplemented, status.Code(err))
@@ -160,7 +183,7 @@ func TestTheCookieARosterUserGetsIsACaller(t *testing.T) {
 	x.NoError(err)
 
 	res, err := b.Ungated.Credential().Issue(ctx, app.CredentialIssueRequest_builder{
-		Ref: app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
+		Holder: app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
 	}.Build())
 	x.NoError(err)
 
@@ -169,7 +192,7 @@ func TestTheCookieARosterUserGetsIsACaller(t *testing.T) {
 	var h metadata.MD
 	_, err = app.NewAuthServiceClient(conn).SignIn(
 		metadata.NewOutgoingContext(ctx, arrivingAt(t, "contoso.example")),
-		app.AuthSignInRequest_builder{Alias: "someone", Password: res.GetSecret()}.Build(),
+		app.AuthSignInRequest_builder{Alias: "someone", Secret: []byte(res.GetSecret())}.Build(),
 		grpc.Header(&h))
 	x.NoError(err)
 
@@ -264,7 +287,7 @@ func TestASessionTheServerHasForgottenIsNobodyAtTheDoor(t *testing.T) {
 	answersAt(t, b.Server, b.Contoso, "contoso.example")
 
 	res, err := b.Ungated.Credential().Issue(ctx, app.CredentialIssueRequest_builder{
-		Ref: app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
+		Holder: app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
 	}.Build())
 	x.NoError(err)
 	secret := res.GetSecret()
@@ -276,7 +299,7 @@ func TestASessionTheServerHasForgottenIsNobodyAtTheDoor(t *testing.T) {
 	// A session, and then the row gone from under it: signed out here, idled
 	// out in the wild, and one answer for both.
 	var h metadata.MD
-	_, err = auth.SignIn(at, app.AuthSignInRequest_builder{Alias: "someone", Password: secret}.Build(), grpc.Header(&h))
+	_, err = auth.SignIn(at, app.AuthSignInRequest_builder{Alias: "someone", Secret: []byte(secret)}.Build(), grpc.Header(&h))
 	x.NoError(err)
 	dead := cookieIn(t, h)
 	carrying := metadata.NewOutgoingContext(ctx,
@@ -298,7 +321,7 @@ func TestASessionTheServerHasForgottenIsNobodyAtTheDoor(t *testing.T) {
 	// browser. What comes back is the cookie that clears the dead one and then
 	// the live one, in that order, so a browser applying them ends signed in.
 	h = metadata.MD{}
-	_, err = auth.SignIn(carrying, app.AuthSignInRequest_builder{Alias: "someone", Password: secret}.Build(), grpc.Header(&h))
+	_, err = auth.SignIn(carrying, app.AuthSignInRequest_builder{Alias: "someone", Secret: []byte(secret)}.Build(), grpc.Header(&h))
 	x.NoError(err, "the form the page drew could not work")
 	x.Len(h.Get("set-cookie"), 2, "the dead cookie was not dropped, or the live one not minted: %v", h.Get("set-cookie"))
 	live := cookieIn(t, h)
@@ -438,7 +461,7 @@ func TestAFrontDoorHandsSomebodyIntoTheirOwnConsole(t *testing.T) {
 	x.True(res.GetVerified().GetOk())
 	x.True(strings.HasPrefix(res.GetToken(), keys.PrefixDelegation), "the front door's own credential, unchanged")
 	x.True(strings.HasPrefix(res.GetLink(), vouch.PrefixLink), "no link for the user console: %q", res.GetLink())
-	x.WithinDuration(time.Now().Add(vouch.LinkAtFor), res.GetDateLinkExpires().AsTime(), time.Minute)
+	x.WithinDuration(time.Now().Add(vouch.LinkAtFor), res.GetDateLinkExpired().AsTime(), time.Minute)
 
 	// The browser carries it to the name, and the user console spends it for the
 	// same session a password ends in: a cookie, and `Me.Get` answering who.
@@ -510,7 +533,7 @@ func TestAFrontDoorHandsSomebodyIntoTheirOwnConsole(t *testing.T) {
 		x := require.New(t)
 
 		_, err := auth.SignIn(at, app.AuthSignInRequest_builder{
-			Link: mint(t, "contoso.example"), Alias: "someone", Password: "whatever",
+			Link: mint(t, "contoso.example"), Alias: "someone", Secret: []byte("whatever"),
 		}.Build())
 		x.Equal(codes.InvalidArgument, status.Code(err))
 	})

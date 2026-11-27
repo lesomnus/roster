@@ -54,6 +54,7 @@ import (
 	"github.com/lesomnus/roster/internal/ent"
 	"github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/lesomnus/roster/internal/ent/session"
+	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/pd"
 )
 
@@ -81,6 +82,10 @@ const (
 var _ authsession.Store = (*Store)(nil)
 
 // Put writes a session, or moves the one clock that moves.
+//
+// What it keeps is what payday says a store keeps: who, the grant, both
+// clocks, and when its person signed in (`DateAuthenticated`), which is
+// written with the row and never by the update.
 //
 // `authsession` calls this twice for two different reasons: once when a cookie
 // is minted, and again -- rarely -- when the idle clock has passed its halfway
@@ -168,8 +173,13 @@ func (s *Store) Put(ctx context.Context, v authsession.Session) error {
 			SetGrant(grant).
 			SetDateUpdated(time.Now()).
 			SetDateCreated(time.Now())
+		if !v.DateAuthenticated.IsZero() {
+			// When its person proved who they are, as the sign-in said it, and
+			// never moved after: the update above writes the idle clock alone.
+			c = c.SetDateAuthenticated(v.DateAuthenticated)
+		}
 		if !v.Expires.IsZero() {
-			c = c.SetDateExpires(v.Expires)
+			c = c.SetDateExpired(v.Expires)
 		}
 		if !v.Idle.IsZero() {
 			c = c.SetDateIdle(v.Idle)
@@ -198,6 +208,12 @@ func (s *Store) written(
 	ctx context.Context, act string, id pdid.Id, who uuid.UUID,
 	write func(context.Context, *ent.Client) (bool, error),
 ) error {
+	// The store's own write, through ent and in a transaction of its own: a
+	// session is minted before anybody is anybody and moved by reading its
+	// cookie, so it is the deployment's and no hook is asked about it
+	// (`cmd/hook.go`).
+	ctx = bare.TrustAdmission(ctx)
+
 	tx, err := s.db.Tx(ctx)
 	if err != nil {
 		return err
@@ -288,8 +304,11 @@ func (s *Store) Get(ctx context.Context, key string) (authsession.Session, error
 		TenantId: tenantOf(h),
 		Grant:    decode(v.Grant),
 	}
-	if v.DateExpires != nil {
-		out.Expires = *v.DateExpires
+	if v.DateAuthenticated != nil {
+		out.DateAuthenticated = *v.DateAuthenticated
+	}
+	if v.DateExpired != nil {
+		out.Expires = *v.DateExpired
 	}
 	if v.DateIdle != nil {
 		out.Idle = *v.DateIdle

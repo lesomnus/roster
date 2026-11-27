@@ -7,7 +7,7 @@
 package rstr
 
 import (
-	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
+	_ "github.com/protobuf-orm/protobuf-orm/ormpb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -28,9 +28,9 @@ type ContinuationAddRequest struct {
 	xxx_hidden_Holder      *HolderRef             `protobuf:"bytes,2,opt,name=holder"`
 	xxx_hidden_Satisfied   []string               `protobuf:"bytes,8,rep,name=satisfied"`
 	xxx_hidden_Secret      []byte                 `protobuf:"bytes,9,opt,name=secret"`
-	xxx_hidden_Issuer      []byte                 `protobuf:"bytes,10,opt,name=issuer"`
+	xxx_hidden_IssuedTo    []byte                 `protobuf:"bytes,10,opt,name=issued_to,json=issuedTo"`
 	xxx_hidden_MeteredBy   []byte                 `protobuf:"bytes,12,opt,name=metered_by,json=meteredBy"`
-	xxx_hidden_DateExpires *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_DateExpired *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expired,json=dateExpired"`
 	xxx_hidden_DateCreated *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
@@ -91,9 +91,9 @@ func (x *ContinuationAddRequest) GetSecret() []byte {
 	return nil
 }
 
-func (x *ContinuationAddRequest) GetIssuer() []byte {
+func (x *ContinuationAddRequest) GetIssuedTo() []byte {
 	if x != nil {
-		return x.xxx_hidden_Issuer
+		return x.xxx_hidden_IssuedTo
 	}
 	return nil
 }
@@ -105,9 +105,9 @@ func (x *ContinuationAddRequest) GetMeteredBy() []byte {
 	return nil
 }
 
-func (x *ContinuationAddRequest) GetDateExpires() *timestamppb.Timestamp {
+func (x *ContinuationAddRequest) GetDateExpired() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return nil
 }
@@ -142,11 +142,11 @@ func (x *ContinuationAddRequest) SetSecret(v []byte) {
 	x.xxx_hidden_Secret = v
 }
 
-func (x *ContinuationAddRequest) SetIssuer(v []byte) {
+func (x *ContinuationAddRequest) SetIssuedTo(v []byte) {
 	if v == nil {
 		v = []byte{}
 	}
-	x.xxx_hidden_Issuer = v
+	x.xxx_hidden_IssuedTo = v
 }
 
 func (x *ContinuationAddRequest) SetMeteredBy(v []byte) {
@@ -157,8 +157,8 @@ func (x *ContinuationAddRequest) SetMeteredBy(v []byte) {
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 8)
 }
 
-func (x *ContinuationAddRequest) SetDateExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateExpires = v
+func (x *ContinuationAddRequest) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
 }
 
 func (x *ContinuationAddRequest) SetDateCreated(v *timestamppb.Timestamp) {
@@ -186,11 +186,11 @@ func (x *ContinuationAddRequest) HasMeteredBy() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
 }
 
-func (x *ContinuationAddRequest) HasDateExpires() bool {
+func (x *ContinuationAddRequest) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateExpires != nil
+	return x.xxx_hidden_DateExpired != nil
 }
 
 func (x *ContinuationAddRequest) HasDateCreated() bool {
@@ -214,8 +214,8 @@ func (x *ContinuationAddRequest) ClearMeteredBy() {
 	x.xxx_hidden_MeteredBy = nil
 }
 
-func (x *ContinuationAddRequest) ClearDateExpires() {
-	x.xxx_hidden_DateExpires = nil
+func (x *ContinuationAddRequest) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
 }
 
 func (x *ContinuationAddRequest) ClearDateCreated() {
@@ -229,9 +229,9 @@ type ContinuationAddRequest_builder struct {
 	Holder      *HolderRef
 	Satisfied   []string
 	Secret      []byte
-	Issuer      []byte
+	IssuedTo    []byte
 	MeteredBy   []byte
-	DateExpires *timestamppb.Timestamp
+	DateExpired *timestamppb.Timestamp
 	DateCreated *timestamppb.Timestamp
 }
 
@@ -246,12 +246,12 @@ func (b0 ContinuationAddRequest_builder) Build() *ContinuationAddRequest {
 	x.xxx_hidden_Holder = b.Holder
 	x.xxx_hidden_Satisfied = b.Satisfied
 	x.xxx_hidden_Secret = b.Secret
-	x.xxx_hidden_Issuer = b.Issuer
+	x.xxx_hidden_IssuedTo = b.IssuedTo
 	if b.MeteredBy != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 8)
 		x.xxx_hidden_MeteredBy = b.MeteredBy
 	}
-	x.xxx_hidden_DateExpires = b.DateExpires
+	x.xxx_hidden_DateExpired = b.DateExpired
 	x.xxx_hidden_DateCreated = b.DateCreated
 	return m0
 }
@@ -524,9 +524,9 @@ type ContinuationSelect struct {
 	xxx_hidden_Holder      *HolderSelect          `protobuf:"bytes,2,opt,name=holder"`
 	xxx_hidden_Satisfied   bool                   `protobuf:"varint,8,opt,name=satisfied"`
 	xxx_hidden_Secret      bool                   `protobuf:"varint,9,opt,name=secret"`
-	xxx_hidden_Issuer      bool                   `protobuf:"varint,10,opt,name=issuer"`
+	xxx_hidden_IssuedTo    bool                   `protobuf:"varint,10,opt,name=issued_to,json=issuedTo"`
 	xxx_hidden_MeteredBy   bool                   `protobuf:"varint,12,opt,name=metered_by,json=meteredBy"`
-	xxx_hidden_DateExpires bool                   `protobuf:"varint,11,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_DateExpired bool                   `protobuf:"varint,11,opt,name=date_expired,json=dateExpired"`
 	xxx_hidden_DateUpdated bool                   `protobuf:"varint,13,opt,name=date_updated,json=dateUpdated"`
 	xxx_hidden_DateErased  bool                   `protobuf:"varint,14,opt,name=date_erased,json=dateErased"`
 	xxx_hidden_DateCreated bool                   `protobuf:"varint,15,opt,name=date_created,json=dateCreated"`
@@ -589,9 +589,9 @@ func (x *ContinuationSelect) GetSecret() bool {
 	return false
 }
 
-func (x *ContinuationSelect) GetIssuer() bool {
+func (x *ContinuationSelect) GetIssuedTo() bool {
 	if x != nil {
-		return x.xxx_hidden_Issuer
+		return x.xxx_hidden_IssuedTo
 	}
 	return false
 }
@@ -603,9 +603,9 @@ func (x *ContinuationSelect) GetMeteredBy() bool {
 	return false
 }
 
-func (x *ContinuationSelect) GetDateExpires() bool {
+func (x *ContinuationSelect) GetDateExpired() bool {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return false
 }
@@ -650,8 +650,8 @@ func (x *ContinuationSelect) SetSecret(v bool) {
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 10)
 }
 
-func (x *ContinuationSelect) SetIssuer(v bool) {
-	x.xxx_hidden_Issuer = v
+func (x *ContinuationSelect) SetIssuedTo(v bool) {
+	x.xxx_hidden_IssuedTo = v
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 10)
 }
 
@@ -660,8 +660,8 @@ func (x *ContinuationSelect) SetMeteredBy(v bool) {
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 10)
 }
 
-func (x *ContinuationSelect) SetDateExpires(v bool) {
-	x.xxx_hidden_DateExpires = v
+func (x *ContinuationSelect) SetDateExpired(v bool) {
+	x.xxx_hidden_DateExpired = v
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 10)
 }
 
@@ -708,7 +708,7 @@ func (x *ContinuationSelect) HasSecret() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
 }
 
-func (x *ContinuationSelect) HasIssuer() bool {
+func (x *ContinuationSelect) HasIssuedTo() bool {
 	if x == nil {
 		return false
 	}
@@ -722,7 +722,7 @@ func (x *ContinuationSelect) HasMeteredBy() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
 }
 
-func (x *ContinuationSelect) HasDateExpires() bool {
+func (x *ContinuationSelect) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
@@ -769,9 +769,9 @@ func (x *ContinuationSelect) ClearSecret() {
 	x.xxx_hidden_Secret = false
 }
 
-func (x *ContinuationSelect) ClearIssuer() {
+func (x *ContinuationSelect) ClearIssuedTo() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
-	x.xxx_hidden_Issuer = false
+	x.xxx_hidden_IssuedTo = false
 }
 
 func (x *ContinuationSelect) ClearMeteredBy() {
@@ -779,9 +779,9 @@ func (x *ContinuationSelect) ClearMeteredBy() {
 	x.xxx_hidden_MeteredBy = false
 }
 
-func (x *ContinuationSelect) ClearDateExpires() {
+func (x *ContinuationSelect) ClearDateExpired() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
-	x.xxx_hidden_DateExpires = false
+	x.xxx_hidden_DateExpired = false
 }
 
 func (x *ContinuationSelect) ClearDateUpdated() {
@@ -806,9 +806,9 @@ type ContinuationSelect_builder struct {
 	Holder      *HolderSelect
 	Satisfied   *bool
 	Secret      *bool
-	Issuer      *bool
+	IssuedTo    *bool
 	MeteredBy   *bool
-	DateExpires *bool
+	DateExpired *bool
 	DateUpdated *bool
 	DateErased  *bool
 	DateCreated *bool
@@ -831,17 +831,17 @@ func (b0 ContinuationSelect_builder) Build() *ContinuationSelect {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 10)
 		x.xxx_hidden_Secret = *b.Secret
 	}
-	if b.Issuer != nil {
+	if b.IssuedTo != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 10)
-		x.xxx_hidden_Issuer = *b.Issuer
+		x.xxx_hidden_IssuedTo = *b.IssuedTo
 	}
 	if b.MeteredBy != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 10)
 		x.xxx_hidden_MeteredBy = *b.MeteredBy
 	}
-	if b.DateExpires != nil {
+	if b.DateExpired != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 10)
-		x.xxx_hidden_DateExpires = *b.DateExpires
+		x.xxx_hidden_DateExpired = *b.DateExpired
 	}
 	if b.DateUpdated != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 10)
@@ -858,236 +858,6 @@ func (b0 ContinuationSelect_builder) Build() *ContinuationSelect {
 	return m0
 }
 
-type ContinuationPatchRequest struct {
-	state                       protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref              *ContinuationRef       `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_DateUpdated      *timestamppb.Timestamp `protobuf:"bytes,26,opt,name=date_updated,json=dateUpdated"`
-	xxx_hidden_DateUpdatedForce bool                   `protobuf:"varint,27,opt,name=date_updated_force,json=dateUpdatedForce"`
-	XXX_raceDetectHookData      protoimpl.RaceDetectHookData
-	XXX_presence                [1]uint32
-	unknownFields               protoimpl.UnknownFields
-	sizeCache                   protoimpl.SizeCache
-}
-
-func (x *ContinuationPatchRequest) Reset() {
-	*x = ContinuationPatchRequest{}
-	mi := &file_app_continuation_svc_g_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ContinuationPatchRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ContinuationPatchRequest) ProtoMessage() {}
-
-func (x *ContinuationPatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_continuation_svc_g_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *ContinuationPatchRequest) GetRef() *ContinuationRef {
-	if x != nil {
-		return x.xxx_hidden_Ref
-	}
-	return nil
-}
-
-func (x *ContinuationPatchRequest) GetDateUpdated() *timestamppb.Timestamp {
-	if x != nil {
-		return x.xxx_hidden_DateUpdated
-	}
-	return nil
-}
-
-func (x *ContinuationPatchRequest) GetDateUpdatedForce() bool {
-	if x != nil {
-		return x.xxx_hidden_DateUpdatedForce
-	}
-	return false
-}
-
-func (x *ContinuationPatchRequest) SetRef(v *ContinuationRef) {
-	x.xxx_hidden_Ref = v
-}
-
-func (x *ContinuationPatchRequest) SetDateUpdated(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateUpdated = v
-}
-
-func (x *ContinuationPatchRequest) SetDateUpdatedForce(v bool) {
-	x.xxx_hidden_DateUpdatedForce = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 3)
-}
-
-func (x *ContinuationPatchRequest) HasRef() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Ref != nil
-}
-
-func (x *ContinuationPatchRequest) HasDateUpdated() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_DateUpdated != nil
-}
-
-func (x *ContinuationPatchRequest) HasDateUpdatedForce() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
-}
-
-func (x *ContinuationPatchRequest) ClearRef() {
-	x.xxx_hidden_Ref = nil
-}
-
-func (x *ContinuationPatchRequest) ClearDateUpdated() {
-	x.xxx_hidden_DateUpdated = nil
-}
-
-func (x *ContinuationPatchRequest) ClearDateUpdatedForce() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
-	x.xxx_hidden_DateUpdatedForce = false
-}
-
-type ContinuationPatchRequest_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	Ref *ContinuationRef
-	// The version this update requires the stored date_updated to be.
-	// It is a precondition, not a write: the update applies only if the row
-	// still holds this value, and the server stamps the new version itself.
-	// Setting it together with date_updated_force is an error --
-	// the version is the token every client's compare-and-swap is measured
-	// against, so it is not the caller's to choose.
-	DateUpdated *timestamppb.Timestamp
-	// Update whatever the stored date_updated is, with no precondition.
-	// The server still stamps a new version, so other clients' tokens are
-	// invalidated as usual; this declines the check for THIS update only.
-	// One of date_updated or this must be set. An omitted version is
-	// refused rather than assumed, because an unset field cannot be told
-	// apart from a caller who never considered locking at all.
-	DateUpdatedForce *bool
-}
-
-func (b0 ContinuationPatchRequest_builder) Build() *ContinuationPatchRequest {
-	m0 := &ContinuationPatchRequest{}
-	b, x := &b0, m0
-	_, _ = b, x
-	x.xxx_hidden_Ref = b.Ref
-	x.xxx_hidden_DateUpdated = b.DateUpdated
-	if b.DateUpdatedForce != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 3)
-		x.xxx_hidden_DateUpdatedForce = *b.DateUpdatedForce
-	}
-	return m0
-}
-
-type ContinuationApplyRequest struct {
-	state            protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref   *ContinuationRef       `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_Patch *patchpb.Patch         `protobuf:"bytes,2,opt,name=patch"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *ContinuationApplyRequest) Reset() {
-	*x = ContinuationApplyRequest{}
-	mi := &file_app_continuation_svc_g_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ContinuationApplyRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ContinuationApplyRequest) ProtoMessage() {}
-
-func (x *ContinuationApplyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_continuation_svc_g_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *ContinuationApplyRequest) GetRef() *ContinuationRef {
-	if x != nil {
-		return x.xxx_hidden_Ref
-	}
-	return nil
-}
-
-func (x *ContinuationApplyRequest) GetPatch() *patchpb.Patch {
-	if x != nil {
-		return x.xxx_hidden_Patch
-	}
-	return nil
-}
-
-func (x *ContinuationApplyRequest) SetRef(v *ContinuationRef) {
-	x.xxx_hidden_Ref = v
-}
-
-func (x *ContinuationApplyRequest) SetPatch(v *patchpb.Patch) {
-	x.xxx_hidden_Patch = v
-}
-
-func (x *ContinuationApplyRequest) HasRef() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Ref != nil
-}
-
-func (x *ContinuationApplyRequest) HasPatch() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Patch != nil
-}
-
-func (x *ContinuationApplyRequest) ClearRef() {
-	x.xxx_hidden_Ref = nil
-}
-
-func (x *ContinuationApplyRequest) ClearPatch() {
-	x.xxx_hidden_Patch = nil
-}
-
-type ContinuationApplyRequest_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	Ref   *ContinuationRef
-	Patch *patchpb.Patch
-}
-
-func (b0 ContinuationApplyRequest_builder) Build() *ContinuationApplyRequest {
-	m0 := &ContinuationApplyRequest{}
-	b, x := &b0, m0
-	_, _ = b, x
-	x.xxx_hidden_Ref = b.Ref
-	x.xxx_hidden_Patch = b.Patch
-	return m0
-}
-
 type ContinuationEraseResponse struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Erased      bool                   `protobuf:"varint,1,opt,name=erased"`
@@ -1099,7 +869,7 @@ type ContinuationEraseResponse struct {
 
 func (x *ContinuationEraseResponse) Reset() {
 	*x = ContinuationEraseResponse{}
-	mi := &file_app_continuation_svc_g_proto_msgTypes[6]
+	mi := &file_app_continuation_svc_g_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1111,7 +881,7 @@ func (x *ContinuationEraseResponse) String() string {
 func (*ContinuationEraseResponse) ProtoMessage() {}
 
 func (x *ContinuationEraseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_continuation_svc_g_proto_msgTypes[6]
+	mi := &file_app_continuation_svc_g_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1174,13 +944,14 @@ type ContinuationListRequest struct {
 	xxx_hidden_Size    int32                  `protobuf:"varint,2,opt,name=size"`
 	xxx_hidden_After   string                 `protobuf:"bytes,3,opt,name=after"`
 	xxx_hidden_Reverse bool                   `protobuf:"varint,4,opt,name=reverse"`
+	xxx_hidden_Select  *ContinuationSelect    `protobuf:"bytes,6,opt,name=select"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ContinuationListRequest) Reset() {
 	*x = ContinuationListRequest{}
-	mi := &file_app_continuation_svc_g_proto_msgTypes[7]
+	mi := &file_app_continuation_svc_g_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1192,7 +963,7 @@ func (x *ContinuationListRequest) String() string {
 func (*ContinuationListRequest) ProtoMessage() {}
 
 func (x *ContinuationListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_continuation_svc_g_proto_msgTypes[7]
+	mi := &file_app_continuation_svc_g_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1233,6 +1004,13 @@ func (x *ContinuationListRequest) GetReverse() bool {
 	return false
 }
 
+func (x *ContinuationListRequest) GetSelect() *ContinuationSelect {
+	if x != nil {
+		return x.xxx_hidden_Select
+	}
+	return nil
+}
+
 func (x *ContinuationListRequest) SetFilters(v []*ContinuationFilter) {
 	x.xxx_hidden_Filters = &v
 }
@@ -1247,6 +1025,21 @@ func (x *ContinuationListRequest) SetAfter(v string) {
 
 func (x *ContinuationListRequest) SetReverse(v bool) {
 	x.xxx_hidden_Reverse = v
+}
+
+func (x *ContinuationListRequest) SetSelect(v *ContinuationSelect) {
+	x.xxx_hidden_Select = v
+}
+
+func (x *ContinuationListRequest) HasSelect() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Select != nil
+}
+
+func (x *ContinuationListRequest) ClearSelect() {
+	x.xxx_hidden_Select = nil
 }
 
 type ContinuationListRequest_builder struct {
@@ -1269,6 +1062,15 @@ type ContinuationListRequest_builder struct {
 	// from the other end. A cursor is of the way it was read, so the next page
 	// carries on that way, and one of the other way is refused.
 	Reverse bool
+	// Which fields of each row to answer with, and which edges filled and how
+	// deep, as a Get's select says it. Unset is what a list answers without
+	// one. Each row is read as a Get of it with this select would read it, each
+	// edge through what the caller may see of its entity; a list costs one
+	// read for the rows and one for each edge selected, at any depth, however
+	// many rows the page holds.
+	//
+	// Field 6 in every entity: 5 is the order's, declared or not.
+	Select *ContinuationSelect
 }
 
 func (b0 ContinuationListRequest_builder) Build() *ContinuationListRequest {
@@ -1279,6 +1081,7 @@ func (b0 ContinuationListRequest_builder) Build() *ContinuationListRequest {
 	x.xxx_hidden_Size = b.Size
 	x.xxx_hidden_After = b.After
 	x.xxx_hidden_Reverse = b.Reverse
+	x.xxx_hidden_Select = b.Select
 	return m0
 }
 
@@ -1292,7 +1095,7 @@ type ContinuationListResponse struct {
 
 func (x *ContinuationListResponse) Reset() {
 	*x = ContinuationListResponse{}
-	mi := &file_app_continuation_svc_g_proto_msgTypes[8]
+	mi := &file_app_continuation_svc_g_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1304,7 +1107,7 @@ func (x *ContinuationListResponse) String() string {
 func (*ContinuationListResponse) ProtoMessage() {}
 
 func (x *ContinuationListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_continuation_svc_g_proto_msgTypes[8]
+	mi := &file_app_continuation_svc_g_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1371,7 +1174,7 @@ type ContinuationFilter struct {
 
 func (x *ContinuationFilter) Reset() {
 	*x = ContinuationFilter{}
-	mi := &file_app_continuation_svc_g_proto_msgTypes[9]
+	mi := &file_app_continuation_svc_g_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1383,7 +1186,7 @@ func (x *ContinuationFilter) String() string {
 func (*ContinuationFilter) ProtoMessage() {}
 
 func (x *ContinuationFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_app_continuation_svc_g_proto_msgTypes[9]
+	mi := &file_app_continuation_svc_g_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1434,115 +1237,97 @@ var File_app_continuation_svc_g_proto protoreflect.FileDescriptor
 
 const file_app_continuation_svc_g_proto_rawDesc = "" +
 	"\n" +
-	"\x1capp/continuation_svc.g.proto\x12\x06roster\x1a\x16app/continuation.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x11patch/patch.proto\x1a roster/payday/holder_svc.g.proto\"\xcc\x02\n" +
-	"\x16ContinuationAddRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\fR\x02id\x12)\n" +
+	"\x1capp/continuation_svc.g.proto\x12\x06roster\x1a\x16app/continuation.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a roster/payday/holder_svc.g.proto\"\xe1\x02\n" +
+	"\x16ContinuationAddRequest\x12\x16\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@R\x02id\x12)\n" +
 	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\x12\x1c\n" +
 	"\tsatisfied\x18\b \x03(\tR\tsatisfied\x12\x1d\n" +
-	"\x06secret\x18\t \x01(\fB\x05\xaa\x01\x02\b\x02R\x06secret\x12\x1d\n" +
-	"\x06issuer\x18\n" +
-	" \x01(\fB\x05\xaa\x01\x02\b\x02R\x06issuer\x12\x1d\n" +
+	"\x06secret\x18\t \x01(\fB\x05\xaa\x01\x02\b\x02R\x06secret\x12\"\n" +
+	"\tissued_to\x18\n" +
+	" \x01(\fB\x05\xaa\x01\x02\b\x02R\bissuedTo\x12%\n" +
 	"\n" +
-	"metered_by\x18\f \x01(\fR\tmeteredBy\x12=\n" +
-	"\fdate_expires\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpires\x12=\n" +
+	"metered_by\x18\f \x01(\fB\x06\xea\x82\x16\x02\x10@R\tmeteredBy\x12=\n" +
+	"\fdate_expired\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\x12=\n" +
 	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vdateCreated\"w\n" +
 	"\x16ContinuationGetRequest\x12)\n" +
 	"\x03ref\x18\x01 \x01(\v2\x17.roster.ContinuationRefR\x03ref\x122\n" +
-	"\x06select\x18\x02 \x01(\v2\x1a.roster.ContinuationSelectR\x06select\"D\n" +
-	"\x0fContinuationRef\x12\x10\n" +
-	"\x02id\x18\x01 \x01(\fH\x00R\x02id\x12\x18\n" +
+	"\x06select\x18\x02 \x01(\v2\x1a.roster.ContinuationSelectR\x06select\"L\n" +
+	"\x0fContinuationRef\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@H\x00R\x02id\x12\x18\n" +
 	"\x06secret\x18\t \x01(\fH\x00R\x06secretB\x05\n" +
-	"\x03key\"\xcb\x02\n" +
+	"\x03key\"\xd0\x02\n" +
 	"\x12ContinuationSelect\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\x12,\n" +
 	"\x06holder\x18\x02 \x01(\v2\x14.roster.HolderSelectR\x06holder\x12\x1c\n" +
 	"\tsatisfied\x18\b \x01(\bR\tsatisfied\x12\x16\n" +
-	"\x06secret\x18\t \x01(\bR\x06secret\x12\x16\n" +
-	"\x06issuer\x18\n" +
-	" \x01(\bR\x06issuer\x12\x1d\n" +
+	"\x06secret\x18\t \x01(\bR\x06secret\x12\x1b\n" +
+	"\tissued_to\x18\n" +
+	" \x01(\bR\bissuedTo\x12\x1d\n" +
 	"\n" +
 	"metered_by\x18\f \x01(\bR\tmeteredBy\x12!\n" +
-	"\fdate_expires\x18\v \x01(\bR\vdateExpires\x12!\n" +
+	"\fdate_expired\x18\v \x01(\bR\vdateExpired\x12!\n" +
 	"\fdate_updated\x18\r \x01(\bR\vdateUpdated\x12\x1f\n" +
 	"\vdate_erased\x18\x0e \x01(\bR\n" +
 	"dateErased\x12!\n" +
-	"\fdate_created\x18\x0f \x01(\bR\vdateCreated\"\xb2\x01\n" +
-	"\x18ContinuationPatchRequest\x12)\n" +
-	"\x03ref\x18\x01 \x01(\v2\x17.roster.ContinuationRefR\x03ref\x12=\n" +
-	"\fdate_updated\x18\x1a \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12,\n" +
-	"\x12date_updated_force\x18\x1b \x01(\bR\x10dateUpdatedForce\"i\n" +
-	"\x18ContinuationApplyRequest\x12)\n" +
-	"\x03ref\x18\x01 \x01(\v2\x17.roster.ContinuationRefR\x03ref\x12\"\n" +
-	"\x05patch\x18\x02 \x01(\v2\f.patch.PatchR\x05patch\"3\n" +
+	"\fdate_created\x18\x0f \x01(\bR\vdateCreated\"3\n" +
 	"\x19ContinuationEraseResponse\x12\x16\n" +
-	"\x06erased\x18\x01 \x01(\bR\x06erased\"\xa8\x01\n" +
+	"\x06erased\x18\x01 \x01(\bR\x06erased\"\xdc\x01\n" +
 	"\x17ContinuationListRequest\x124\n" +
 	"\afilters\x18\x01 \x03(\v2\x1a.roster.ContinuationFilterR\afilters\x12\x19\n" +
 	"\x04size\x18\x02 \x01(\x05B\x05\xaa\x01\x02\b\x02R\x04size\x12\x1b\n" +
 	"\x05after\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05after\x12\x1f\n" +
-	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\"a\n" +
+	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\x122\n" +
+	"\x06select\x18\x06 \x01(\v2\x1a.roster.ContinuationSelectR\x06select\"a\n" +
 	"\x18ContinuationListResponse\x12*\n" +
 	"\x05items\x18\x01 \x03(\v2\x14.roster.ContinuationR\x05items\x12\x19\n" +
 	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"?\n" +
 	"\x12ContinuationFilter\x12)\n" +
-	"\x03ref\x18\x01 \x01(\v2\x17.roster.ContinuationRefR\x03ref2\xa1\x03\n" +
+	"\x03ref\x18\x01 \x01(\v2\x17.roster.ContinuationRefR\x03ref2\x9f\x02\n" +
 	"\x13ContinuationService\x12;\n" +
 	"\x03Add\x12\x1e.roster.ContinuationAddRequest\x1a\x14.roster.Continuation\x12;\n" +
-	"\x03Get\x12\x1e.roster.ContinuationGetRequest\x1a\x14.roster.Continuation\x12?\n" +
-	"\x05Patch\x12 .roster.ContinuationPatchRequest\x1a\x14.roster.Continuation\x12?\n" +
-	"\x05Apply\x12 .roster.ContinuationApplyRequest\x1a\x14.roster.Continuation\x12C\n" +
+	"\x03Get\x12\x1e.roster.ContinuationGetRequest\x1a\x14.roster.Continuation\x12C\n" +
 	"\x05Erase\x12\x17.roster.ContinuationRef\x1a!.roster.ContinuationEraseResponse\x12I\n" +
 	"\x04List\x12\x1f.roster.ContinuationListRequest\x1a .roster.ContinuationListResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
-var file_app_continuation_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_app_continuation_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_app_continuation_svc_g_proto_goTypes = []any{
 	(*ContinuationAddRequest)(nil),    // 0: roster.ContinuationAddRequest
 	(*ContinuationGetRequest)(nil),    // 1: roster.ContinuationGetRequest
 	(*ContinuationRef)(nil),           // 2: roster.ContinuationRef
 	(*ContinuationSelect)(nil),        // 3: roster.ContinuationSelect
-	(*ContinuationPatchRequest)(nil),  // 4: roster.ContinuationPatchRequest
-	(*ContinuationApplyRequest)(nil),  // 5: roster.ContinuationApplyRequest
-	(*ContinuationEraseResponse)(nil), // 6: roster.ContinuationEraseResponse
-	(*ContinuationListRequest)(nil),   // 7: roster.ContinuationListRequest
-	(*ContinuationListResponse)(nil),  // 8: roster.ContinuationListResponse
-	(*ContinuationFilter)(nil),        // 9: roster.ContinuationFilter
-	(*HolderRef)(nil),                 // 10: roster.HolderRef
-	(*timestamppb.Timestamp)(nil),     // 11: google.protobuf.Timestamp
-	(*HolderSelect)(nil),              // 12: roster.HolderSelect
-	(*patchpb.Patch)(nil),             // 13: patch.Patch
-	(*Continuation)(nil),              // 14: roster.Continuation
+	(*ContinuationEraseResponse)(nil), // 4: roster.ContinuationEraseResponse
+	(*ContinuationListRequest)(nil),   // 5: roster.ContinuationListRequest
+	(*ContinuationListResponse)(nil),  // 6: roster.ContinuationListResponse
+	(*ContinuationFilter)(nil),        // 7: roster.ContinuationFilter
+	(*HolderRef)(nil),                 // 8: roster.HolderRef
+	(*timestamppb.Timestamp)(nil),     // 9: google.protobuf.Timestamp
+	(*HolderSelect)(nil),              // 10: roster.HolderSelect
+	(*Continuation)(nil),              // 11: roster.Continuation
 }
 var file_app_continuation_svc_g_proto_depIdxs = []int32{
-	10, // 0: roster.ContinuationAddRequest.holder:type_name -> roster.HolderRef
-	11, // 1: roster.ContinuationAddRequest.date_expires:type_name -> google.protobuf.Timestamp
-	11, // 2: roster.ContinuationAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	8,  // 0: roster.ContinuationAddRequest.holder:type_name -> roster.HolderRef
+	9,  // 1: roster.ContinuationAddRequest.date_expired:type_name -> google.protobuf.Timestamp
+	9,  // 2: roster.ContinuationAddRequest.date_created:type_name -> google.protobuf.Timestamp
 	2,  // 3: roster.ContinuationGetRequest.ref:type_name -> roster.ContinuationRef
 	3,  // 4: roster.ContinuationGetRequest.select:type_name -> roster.ContinuationSelect
-	12, // 5: roster.ContinuationSelect.holder:type_name -> roster.HolderSelect
-	2,  // 6: roster.ContinuationPatchRequest.ref:type_name -> roster.ContinuationRef
-	11, // 7: roster.ContinuationPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
-	2,  // 8: roster.ContinuationApplyRequest.ref:type_name -> roster.ContinuationRef
-	13, // 9: roster.ContinuationApplyRequest.patch:type_name -> patch.Patch
-	9,  // 10: roster.ContinuationListRequest.filters:type_name -> roster.ContinuationFilter
-	14, // 11: roster.ContinuationListResponse.items:type_name -> roster.Continuation
-	2,  // 12: roster.ContinuationFilter.ref:type_name -> roster.ContinuationRef
-	0,  // 13: roster.ContinuationService.Add:input_type -> roster.ContinuationAddRequest
-	1,  // 14: roster.ContinuationService.Get:input_type -> roster.ContinuationGetRequest
-	4,  // 15: roster.ContinuationService.Patch:input_type -> roster.ContinuationPatchRequest
-	5,  // 16: roster.ContinuationService.Apply:input_type -> roster.ContinuationApplyRequest
-	2,  // 17: roster.ContinuationService.Erase:input_type -> roster.ContinuationRef
-	7,  // 18: roster.ContinuationService.List:input_type -> roster.ContinuationListRequest
-	14, // 19: roster.ContinuationService.Add:output_type -> roster.Continuation
-	14, // 20: roster.ContinuationService.Get:output_type -> roster.Continuation
-	14, // 21: roster.ContinuationService.Patch:output_type -> roster.Continuation
-	14, // 22: roster.ContinuationService.Apply:output_type -> roster.Continuation
-	6,  // 23: roster.ContinuationService.Erase:output_type -> roster.ContinuationEraseResponse
-	8,  // 24: roster.ContinuationService.List:output_type -> roster.ContinuationListResponse
-	19, // [19:25] is the sub-list for method output_type
-	13, // [13:19] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	10, // 5: roster.ContinuationSelect.holder:type_name -> roster.HolderSelect
+	7,  // 6: roster.ContinuationListRequest.filters:type_name -> roster.ContinuationFilter
+	3,  // 7: roster.ContinuationListRequest.select:type_name -> roster.ContinuationSelect
+	11, // 8: roster.ContinuationListResponse.items:type_name -> roster.Continuation
+	2,  // 9: roster.ContinuationFilter.ref:type_name -> roster.ContinuationRef
+	0,  // 10: roster.ContinuationService.Add:input_type -> roster.ContinuationAddRequest
+	1,  // 11: roster.ContinuationService.Get:input_type -> roster.ContinuationGetRequest
+	2,  // 12: roster.ContinuationService.Erase:input_type -> roster.ContinuationRef
+	5,  // 13: roster.ContinuationService.List:input_type -> roster.ContinuationListRequest
+	11, // 14: roster.ContinuationService.Add:output_type -> roster.Continuation
+	11, // 15: roster.ContinuationService.Get:output_type -> roster.Continuation
+	4,  // 16: roster.ContinuationService.Erase:output_type -> roster.ContinuationEraseResponse
+	6,  // 17: roster.ContinuationService.List:output_type -> roster.ContinuationListResponse
+	14, // [14:18] is the sub-list for method output_type
+	10, // [10:14] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_app_continuation_svc_g_proto_init() }
@@ -1562,7 +1347,7 @@ func file_app_continuation_svc_g_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_continuation_svc_g_proto_rawDesc), len(file_app_continuation_svc_g_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -22,10 +22,9 @@ import "roster/payday/holder.proto";
 service HolderService {
   // Update is the narrow write, and the one a caller is given.
   //
-  // `Patch` and `Apply` write anything the schema holds, which is why they are
-  // closed at the transport unless a deployment says otherwise -- *what a
-  // caller may change, and under what conditions, is not something a general
-  // write can be told*.
+  // `Patch` and `Apply` write anything the schema holds, which is why no port
+  // serves them and no setting opens one -- *what a caller may change, and
+  // under what conditions, is not something a general write can be told*.
   //
   // This can be told. Two fields, both of them things a holder carries about
   // itself and neither of them anything the wall, the trail or a permission
@@ -116,10 +115,11 @@ service HolderService {
   // # Why it cannot be read any other way
   //
   // `CredentialService`'s generated reads are shut a method at a time, because
-  // its `Get` answers with the verifier (D13). And `IdentityService` narrows by
-  // the **tenant**, so an operator's list of one person's identities is that
-  // whole tenant's, filtered in the app -- which is the leak D17 named and D23
-  // exists to remove.
+  // its `Get` answers with the verifier (D13). And `IdentityService` is held
+  // to the **tenant**: the grant that lists one person's identities lists the
+  // whole tenant's, and `IdentityFilter.holder` narrows what a list answers,
+  // not what its caller may read -- which is the leak D17 named and D23 exists
+  // to remove.
   //
   // # Why it is not MeService
   //
@@ -141,8 +141,21 @@ service HolderService {
   // permission.
   rpc SignsIn(HolderSignsInRequest) returns (HolderSignsInResponse);
 
-  // Reaches is what somebody may call, as the gate would decide it -- the same
-  // answer `MeService.Get` gives about the caller, about somebody else.
+  // Reaches is what somebody may call at an app, as the gate would decide it
+  // there -- at roster, the same answer `MeService.Get` gives about the
+  // caller, about somebody else.
+  //
+  // # At an app
+  //
+  // A role says whose methods it names (`Role.app`), so what somebody may
+  // call is held at an app, and the answer is of the roles of one: the app
+  // asking, which is the caller itself, unless the request says `app` or
+  // `roster`. An app asks about itself and is answered as it was. About
+  // another app, only a caller who holds `/roster.BindingService/List` across
+  // the tenant or for that app (`Binding.app`) is answered, and about roster
+  // only one who holds it across the tenant: this adds up what the lists
+  // already answer that caller, and an app installed with `reach.Methods`
+  // holds no list.
   //
   // # Why it is the policy's function and not a read of the parts
   //
@@ -266,7 +279,7 @@ service HolderService {
   // # Why it is not `Disable`
   //
   // Because the directory may lift what it put there and nothing else
-  // (`Holder.directory`), and one verb for both could not say whose a
+  // (`Holder.directory_standing`), and one verb for both could not say whose a
   // suspension is. A suspension already an operator's stays theirs.
   //
   // Held to people the directory speaks for: somebody with an identity at the
@@ -328,7 +341,9 @@ message HolderProvisionRequest {
 message HolderDeactivateRequest {
   HolderRef ref = 1;
 
-  // Optimistic locking, as `Disable` takes it.
+  // The version this caller read, or nothing, as `Disable` takes it: left
+  // out, the row is taken as whatever it is now. One that has moved since is
+  // answered `Aborted`, and the caller reads again.
   google.protobuf.Timestamp date_updated = 13;
 
   // The directory deleted them, rather than said they are inactive.
@@ -344,21 +359,43 @@ message HolderActivateRequest {
 message HolderTellRequest {
   HolderRef ref = 1;
 
-  // What the directory calls them. Unset is not said, and leaves what was
-  // kept; empty takes it away, which is what a link made since is answered
-  // with.
-  string subject = 2;
+  // What the directory says of them. Left out, nothing is said and nothing
+  // changes.
+  DirectoryEntry entry = 5;
 
-  // The address the directory says is theirs, lowercased and trimmed. Unset
-  // and empty as `subject`: empty is the address having been moved here.
-  string address = 3;
+  // `entry`'s three fields were here.
+  reserved 2 to 4;
 
-  // The name the directory looks them up by, lowercased and trimmed. Unset
-  // and empty as `subject`: empty is their first address being that name.
-  string name = 4;
-
-  // Optimistic locking, as `Disable` takes it.
+  // The version this caller read, or nothing, as `Disable` takes it: left
+  // out, the row is taken as whatever it is now. One that has moved since is
+  // answered `Aborted`, and the caller reads again.
   google.protobuf.Timestamp date_updated = 13;
+}
+
+// DirectoryEntry is what a directory says of somebody: the words it has for
+// them, kept beside the person (`Holder.directory_subject`,
+// `Holder.directory_address`, `Holder.directory_name`) and believed by
+// nothing.
+//
+// A message of its own so that each word means one column: the same three
+// words in `HolderProvisionRequest` are other columns, the identity a sign-in
+// finds, an address written unverified, and roster's name for them. That
+// request could take this message one day; it does not now.
+//
+// Each field says whether it was said: unset leaves what was kept, and empty
+// takes it away.
+message DirectoryEntry {
+  // What the directory calls them. Empty is what a link made since is
+  // answered with.
+  string subject = 1;
+
+  // The address the directory says is theirs, lowercased and trimmed. Empty
+  // is the address having been moved here.
+  string address = 2;
+
+  // The name the directory looks them up by, lowercased and trimmed. Empty is
+  // their first address being that name.
+  string name = 3;
 }
 
 message HolderFillRequest {
@@ -394,6 +431,7 @@ message HolderPortrayRequest {
 
   // Optimistic locking, as `Update` takes it: this replaces their picture and
   // clears the profile's URL, so it is a write against what the caller read.
+  // One that has moved since is answered `Aborted`, and the caller reads again.
   google.protobuf.Timestamp date_updated = 13;
 
   // JPEG, PNG, GIF or WebP, at most 2 MiB and 2048 pixels a side. How large
@@ -443,9 +481,23 @@ message HolderSearchResponse {
 
 message HolderReachesRequest {
   HolderRef ref = 1;
+
+  // Which app's roles to answer of, and neither is the caller itself: an app
+  // asking what somebody may call at it. A caller asking about another app
+  // holds `/roster.BindingService/List` across the tenant or for that app,
+  // and one asking about roster holds it across the tenant.
+  oneof at {
+    // One app, as the holder it is answered as in the tenant.
+    HolderRef app = 2;
+
+    // roster's own API, of roster's roles: what the consoles draw.
+    bool roster = 3;
+  }
 }
 
 message HolderReachesResponse {
+  // Each of these is of the roles of the app asked about, and of no other's.
+  //
   // The patterns, as the roles wrote them, in the shape `frame.Covers` reads
   // and `covers()` reads in the browser. Not expanded.
   repeated string methods = 10;
@@ -453,10 +505,10 @@ message HolderReachesResponse {
   // The sites their bindings and teams name; empty with `every_site` false is
   // somebody narrowed to nothing. Each is said once, in the order of their
   // identifiers, which is the order they were made in.
-  repeated bytes sites = 11;
+  repeated bytes sites = 11 [(orm.field) = {type: TYPE_UUID}];
 
   // A binding with no site is the tenant's whole width.
-  bool every_site = 12;
+  bool every_site = 12 [features.field_presence = IMPLICIT];
 
   // The patterns held **across the whole tenant**: through a binding with no
   // site, and not a role held in a team or in a group. What an app with no
@@ -467,7 +519,18 @@ message HolderReachesResponse {
   // that has no such wall (its tenants are its customers, not a site of this
   // one) cannot narrow, and reading `methods` it handed somebody bound at one
   // site everything, everywhere. This is the part that needs no narrowing.
+  //
+  // Nothing held for one app alone is in it (`Binding.app`): a verb of
+  // roster's held for an app reaches that app's rows and no other, and this
+  // is what is held across the whole tenant.
   repeated string everywhere = 13;
+
+  // The apps a binding of a role of roster's that reaches them is for
+  // (`Binding.app`), as the holders those apps are answered as: what of
+  // `methods` is held for one app is held over that app's rows alone. Each is
+  // said once, in the order of their identifiers, as `sites` is. Of an answer
+  // about roster; at an app there is none, and it is empty.
+  repeated bytes apps = 14 [(orm.field) = {type: TYPE_UUID}];
 }
 
 message HolderSignsInRequest {
@@ -489,12 +552,33 @@ message HolderSignsInResponse {
   // too (`me.proto` says why). This is the screen that ends one of somebody
   // else's.
   repeated SignInKey keys = 15;
+
+  // And the badge that opens a station for them, where they have one: a
+  // field of its own and not among `credentials`, since a badge is no way
+  // into roster (`badge.proto`). Unset is none. What the badge says and the
+  // PIN's verifier are not here.
+  SignInBadge badge = 16;
+}
+
+// SignInBadge is what `SignsIn` says of somebody's badge: that there is one,
+// when its PIN was set, and whether it is locked. Numbered as `Badge` is.
+message SignInBadge {
+  // When the PIN was set: when the badge was last enrolled.
+  google.protobuf.Timestamp date_rotated = 12;
+
+  // When it locked, while it is locked; unset while it is not, and once a
+  // lock the deployment gave a time to has lifted.
+  google.protobuf.Timestamp date_locked = 11;
 }
 
 message HolderDisableRequest {
   HolderRef ref = 1;
 
-  // Optimistic locking, as `Update` takes it.
+  // The version this caller read, or nothing: a suspension is a decision about
+  // somebody and not an edit of what was read, so left out, the row is taken as
+  // whatever it is now (`lock`, in `server/core`, says why). One that has moved
+  // since is answered `Aborted`, and the caller reads again. `Enable` and
+  // `Invalidate` take theirs the same way.
   google.protobuf.Timestamp date_updated = 13;
 }
 
@@ -513,22 +597,25 @@ message HolderInvalidateRequest {
 message HolderRealiasRequest {
   HolderRef ref = 1;
 
-  // Optimistic locking, as `Patch` takes it: the version this caller read.
+  // The version this caller read, and required: this replaces what they read,
+  // so one left out is refused. One that has moved since is answered `Aborted`,
+  // and the caller reads again.
   google.protobuf.Timestamp date_updated = 13;
 
   // The new one, on the field number it lands in. Refused if it is not an
   // alias, and refused if somebody in this tenant already has it -- both by
   // rules that were there before this method was, which is most of why this is
   // a narrow write rather than a special case.
-  string alias = 4;
+  string alias = 4 [features.field_presence = IMPLICIT];
 }
 
 message HolderUpdateRequest {
   HolderRef ref = 1;
 
-  // Optimistic locking, as `Patch` takes it: the version this caller read. A
-  // write against a row that has moved is refused rather than applied to
-  // whatever it became.
+  // The version this caller read, and required: this replaces what they read,
+  // so one left out is refused. A write against a row that has moved is
+  // answered `Aborted` rather than applied to whatever it became, and the
+  // caller reads again.
   google.protobuf.Timestamp date_updated = 13;
 
   // Replaced **whole**, both of them, which is the shape each was chosen for:

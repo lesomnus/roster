@@ -38,8 +38,8 @@ client for exactly the RPC of that name.
 ## 4. Run it
 
 [operating.md](operating.md) -- which database, the two planes, the listeners, the
-console, one process or four, the audit trail and its retention, destroying
-somebody, replicas, TLS.
+admin console and the user console, one process or five, a hook that refuses writes, the audit trail and
+its retention, destroying somebody, replicas, TLS.
 
 [usage/file-policy.md](usage/file-policy.md) — deployment-owned roles, groups
 and bindings from a read-only file.
@@ -59,12 +59,20 @@ your own is written against.
 [relying-party.md](relying-party.md) -- the two shapes an app in front takes, with
 a runnable example of each, and which gate can see what.
 
-[apps.md](apps.md) -- the three shapes a product takes **beside** roster
-(roster-hosted for many tenants, roster-hosted for one, self-hosted): which key
-it holds, how a request says which tenant it is about, whose name lands in the
-trail, and what one client library can and cannot hide about the difference.
-And what a person calling it may do: `reach`, the package that asks, and the
-roles an app ships into a tenant and widens at an upgrade.
+[apps.md](apps.md) -- what an app's author arrives asking, as **[four
+questions](apps.md#four-questions-and-where-each-is-answered)** at the top of the
+page: what an app is here, how a call is decided, how an app gives its people
+API tokens, and how it reads its people and what each may do -- each answered
+in a paragraph, with a link to the section that says the rest. Then the three
+shapes a product takes **beside** roster (roster-hosted for many tenants,
+roster-hosted for one, self-hosted): which key it holds, how a request says
+which tenant it is about, whose name lands in the trail, and what one client
+library can and cannot hide about the difference.
+
+[loft.md](loft.md) -- the worked case: Loft, a product on roster, step by step
+as it is built -- one self-hosted deployment for one tenant, shape C -- with what
+of roster carries each step and what it is on roster today; then the portal
+proposed for it and not built, and what that would need of roster.
 
 [relying-app.md](relying-app.md) -- what an app keeps asking roster about the
 people it signed in, and `standing`, the package that does it: an account's
@@ -76,7 +84,7 @@ listening -- asked about again before an app acts.
 
 | | |
 | --- | --- |
-| [entity.md](entity.md) | the thirty-three tables, drawn, with a paragraph each |
+| [entity.md](entity.md) | the thirty-four tables, drawn, with a paragraph each |
 | [glossary.md](glossary.md) | the words -- the wall, the gate, a grant, a layer, a plane -- and the four that name two things |
 | [baseline.md](baseline.md) | the promises a normal user relies on, each pinned to the tests that hold it |
 | [development.md](development.md) | working on roster: generation, upgrading payday, the pages, the sandbox |

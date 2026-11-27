@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -30,17 +31,20 @@ import (
 // An app a roster operator runs for many tenants holds one deployment key and
 // acts in each tenant as a holder of that tenant's own, nominated for the key
 // (`proto/app/nomination.proto`, `docs/apps.md`). So putting it into a tenant
-// is four rows there -- the holder, a role, the binding, the nomination -- and,
-// once, giving the tenant's administrators the app's methods to hand on.
+// is four rows there -- the holder, a role of roster's naming what the app asks
+// of roster, the binding, the nomination -- and the app's first grant at
+// itself: a role of the app's naming what it serves (`Role.app`), and roster's
+// verbs for the app (`Binding.app`), each held by the app and by the people who
+// are to administer it there.
 //
 // # Why it is a roster operator's, and a command rather than an RPC
 //
-// The last of those is the reason. A tenant's first administrator is bound
-// `/roster.*/*`, which covers none of an app's own methods, and nobody hands
-// out what they do not hold -- so nobody inside a tenant could give the app's
-// holder its role, or themselves the right to manage it. Somebody outside the
-// wall has to start it, and that is a roster operator. Which methods a tenant
-// gets is what was sold to it, which is the app's to know rather than roster's.
+// The last of those is the reason. What somebody holds is held at an app, and
+// nobody hands out what they do not hold there -- so nobody inside a tenant
+// holds anything at an app that has just arrived, and nobody could give the
+// app, or themselves, the first of it. Somebody outside the wall has to start
+// it, and that is a roster operator. What the app serves is the app's to know
+// rather than roster's, and who administers it there is the tenant's.
 //
 // So this is the deployment's own work, through the unwalled server, as `roster
 // login provision` and `roster tenant add` are. A tenant administrator does not
@@ -77,7 +81,7 @@ func NewCmdApp(c *cmd.Config) *xli.Command {
 func newCmdAppInstall(c *cmd.Config) *xli.Command {
 	return &xli.Command{
 		Name:  "install",
-		Brief: "make an app's holder, role and nomination in a tenant, and let its administrators manage it",
+		Brief: "make an app's holder, roles and nomination in a tenant, and name who administers it there",
 
 		Args: arg.Args{
 			&arg.String{Name: "APP", Brief: "the app, as the control-plane holder its deployment key hangs off; made if new"},
@@ -85,32 +89,21 @@ func newCmdAppInstall(c *cmd.Config) *xli.Command {
 
 		Flags: flg.Flags{
 			&flg.String{Name: "tenant", Brief: "the tenant, by alias"},
-			&flg.Strings{Name: "role", Brief: "what the app may do there, as methods; repeat it, or comma separate"},
-			&flg.Strings{Name: "administer", Brief: "the methods the tenant's administrators may hand on; added to their role, once"},
+			&flg.Strings{Name: "allow", Brief: "what the app may do there, as methods of roster's; repeat it, or comma separate"},
+			&flg.Strings{Name: "serves", Brief: "the app's own methods, as patterns: a role of the app's, held by it and by whoever --administer names"},
+			&flg.Strings{Name: "administer", Brief: "people of the tenant, by alias, who administer the app: what --serves names, and roster's verbs for the app; repeat it, or comma separate"},
 			&flg.Switch{Name: "adopt", Brief: "use a holder of the app's name that already holds roles, keys or a way to sign in, with all of it"},
 		},
 
 		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
-			name, _ := arg.Get[string](cl, "APP")
-			tenant, _ := flg.Find[string](cl, "tenant")
-			role, _ := flg.Find[[]string](cl, "role")
-			administer, _ := flg.Find[[]string](cl, "administer")
-			adopt, _ := flg.Find[bool](cl, "adopt")
-
-			if tenant == "" {
-				return errors.New("--tenant: which tenant to install it into")
-			}
-			methods, err := cmd.MethodsOf("--role", role)
-			if err != nil {
-				return err
-			}
-			if len(methods) == 0 {
-				// An app with nothing bound acts as a holder that may do nothing,
-				// which is an installation that silently does not work.
-				return errors.New("--role: what the app may do in the tenant; a role that allows nothing installs nothing")
-			}
-			handed, err := cmd.MethodsOf("--administer", administer)
-			if err != nil {
+			in := AppInstall{}
+			in.Name, _ = arg.Get[string](cl, "APP")
+			in.Tenant, _ = flg.Find[string](cl, "tenant")
+			in.Allow, _ = flg.Find[[]string](cl, "allow")
+			in.Serves, _ = flg.Find[[]string](cl, "serves")
+			in.Administer, _ = flg.Find[[]string](cl, "administer")
+			in.Adopt, _ = flg.Find[bool](cl, "adopt")
+			if _, _, _, err := in.read(); err != nil {
 				return err
 			}
 
@@ -120,7 +113,7 @@ func newCmdAppInstall(c *cmd.Config) *xli.Command {
 			}
 			defer s.Close()
 
-			got, err := installApp(ctx, s, name, tenant, methods, handed, adopt)
+			got, err := InstallApp(ctx, s, in)
 			if err != nil {
 				return err
 			}
@@ -134,26 +127,124 @@ func newCmdAppInstall(c *cmd.Config) *xli.Command {
 	}
 }
 
-// installApp is [newCmdAppInstall] without the process, and answers with what
-// it wrote, one sentence each, for the log.
+// AppInstall is what `roster app install` is told, by the names of its
+// argument and its flags: what [InstallApp] takes, from the command and from
+// a program that carries roster in itself alike.
+type AppInstall struct {
+	// Name is `APP`: the app's holder's alias in the tenant, and the
+	// control-plane holder its deployment key hangs off where there is one.
+	Name string
+	// Tenant is `--tenant`, by alias.
+	Tenant string
+	// Allow is `--allow`: what the app may do there, as methods of roster's.
+	Allow []string
+	// Serves is `--serves`: the app's own methods, as patterns.
+	Serves []string
+	// Administer is `--administer`: people of the tenant, by alias, who
+	// administer the app there.
+	Administer []string
+	// Adopt is `--adopt`: a holder of the app's name that already holds
+	// roles, keys or a way to sign in is used, with all of it.
+	Adopt bool
+}
+
+// read is what `in` says, refused as the command refuses its flags and before
+// anything is opened: the methods of `Allow` and `Serves`, and the people of
+// `Administer`, each once.
+func (in AppInstall) read() (methods, own, people []string, err error) {
+	if in.Tenant == "" {
+		return nil, nil, nil, invocation(errors.New("--tenant: which tenant to install it into"))
+	}
+	methods, err = cmd.MethodsOf("--allow", in.Allow)
+	if err != nil {
+		return nil, nil, nil, invocation(err)
+	}
+	if len(methods) == 0 {
+		// An app with nothing bound acts as a holder that may do nothing,
+		// which is an installation that silently does not work.
+		return nil, nil, nil, invocation(errors.New("--allow: what the app may do in the tenant; a role that allows nothing installs nothing"))
+	}
+	own, err = cmd.MethodsOf("--serves", in.Serves)
+	if err != nil {
+		return nil, nil, nil, invocation(err)
+	}
+	people = aliasesOf(in.Administer)
+	if len(people) > 0 && len(own) == 0 {
+		// Who administers an app there holds what it serves there,
+		// and with nothing served there is nothing to hold.
+		return nil, nil, nil, invocation(errors.New("--administer: people hold the app's own methods, which --serves names; say what it serves"))
+	}
+
+	return methods, own, people, nil
+}
+
+// InstallApp is `roster app install` without the process ([newCmdAppInstall]),
+// and answers with what it wrote, one sentence each, for the log. The command
+// calls it, and so may a program that carries roster in itself, on the
+// [cmd.Server] it built: every row is written through `s.Ungated`, as the
+// deployment's own work. A field of `in` is refused as the command refuses
+// its flag, by the flag's name.
 //
 // # What it looks at before it writes
 //
-// The tenant, and the role its administrators hold when `--administer` names
-// one, are read first, and so is whether a holder of the app's name is
-// somebody's: an install that failed half way on one of those left a holder, a
-// role and a nomination behind for a command that said it failed. What is
-// refused by a write itself is not read first: the holder is made before the
-// role, so a role the server refused leaves the holder, which a second run
-// finds holding nothing and takes.
+// The tenant, and each person `Administer` (`--administer`) names, are read
+// first, and so is whether a holder of the app's name is somebody's: an
+// install that failed half way on one of those left a holder, a role and a
+// nomination behind for a command that said it failed. What is refused by a
+// write itself is not read first: the holder is made before the roles, so a
+// role the server refused -- one of roster's naming what roster does not
+// serve -- leaves the holder, which a second run finds holding nothing and
+// takes.
+//
+// A `NAME-app` already there that is not roster's is refused before anything
+// is bound to it, as a `NAME-everything` that is not the app's is: bound, it
+// would hand the app whatever it names at another app.
 //
 // A holder of the app's name that is already there is somebody's, and is used
-// only if it holds nothing but the app's own role -- which is what a second run
-// finds -- or when `--adopt` says to. Taking it silently was answering the
-// app's key with whatever that holder held, and handing whoever signs in as it
-// the app's methods: `roster app install admin` was a key answered as the
-// tenant's administrator.
-func installApp(ctx context.Context, s *cmd.Server, name, tenant string, methods, administer []string, adopt bool) ([]string, error) {
+// only if it is this app's own ([appsOwn]), if it holds nothing but the app's
+// own roles, or when `Adopt` (`--adopt`) says to. Taking it silently was
+// answering the app's key with whatever that holder held, and handing whoever
+// signs in as it the app's methods: `roster app install admin` was a key
+// answered as the tenant's administrator.
+//
+// # The app's first grant at itself
+//
+// `Serves` is a role of the app's ([EveryRole]), bound to the app's holder, so
+// that it may write, widen and bind the roles it ships, and to each of the
+// people `Administer` names, who may then hand the app's methods on there as
+// anybody hands on what they hold. One called so that is already there is
+// left as the tenant has it, when it is the app's, and refused before
+// anything is written when it is roster's or another app's.
+//
+// # And roster's verbs, for the app
+//
+// Beside it, [core.AppAdministrator] is bound **for the app** to the app's
+// holder and to each of those people: roster's verbs over the app's roles, the
+// bindings of them, its groups and their memberships, the keys that are for
+// it, and nothing else of the tenant's. So the app reads and writes what is
+// its own as itself, and its administrators do at roster, binding the app's
+// roles and making a second administrator. The role is the tenant's one of
+// that name, made here the first time it is needed and used as it stands when
+// it names fewer; one naming anything else is refused before anything is
+// written. The tenant's administrators' own role is not written to.
+//
+// # Where there is no control plane
+//
+// The nomination and the keys are the control plane's half: the app's key is
+// a row there, and the nomination names its holder. A deployment with none
+// (`s.Control` is nil, as a program that carries roster builds it from a
+// database alone) has no key to answer as the app, so that half is not
+// attempted -- no holder there, no nomination, no keys listed -- and a
+// sentence says so. The tenant's half is written whole, with the same reads
+// before it and the same refusals, so the app's holder and the people named
+// hold what they would hold anywhere else.
+func InstallApp(ctx context.Context, s *cmd.Server, in AppInstall) ([]string, error) {
+	methods, own, people, err := in.read()
+	if err != nil {
+		return nil, err
+	}
+	name, tenant, adopt := in.Name, in.Tenant, in.Adopt
+
 	at := rstr.TenantRef_builder{Alias: z.Ptr(tenant)}.Build()
 	tn, err := s.Ungated.Tenant().Get(ctx, rstr.TenantGetRequest_builder{
 		Ref:    at,
@@ -164,19 +255,55 @@ func installApp(ctx context.Context, s *cmd.Server, name, tenant string, methods
 	}
 	at = rstr.TenantRef_builder{Id: tn.GetId()}.Build()
 
-	if len(administer) > 0 {
-		r, err := roleNamed(ctx, s, at, core.Everyverb)
+	// Each of the people first: one who is nobody of the tenant is refused
+	// before anything is written.
+	admins := make([][]byte, 0, len(people))
+	for _, alias := range people {
+		v, err := holderFound(ctx, s, at, alias)
 		if err != nil {
 			return nil, err
 		}
-		if r == nil {
-			return nil, fmt.Errorf("--administer: %s has no role %q to add the app's methods to", tenant, core.Everyverb)
+		if v == nil {
+			return nil, fmt.Errorf("--administer %s: nobody of %s is called that", alias, tenant)
 		}
+		admins = append(admins, v)
 	}
 
 	existing, err := roleNamed(ctx, s, at, AppRole(name))
 	if err != nil {
 		return nil, err
+	}
+	if existing != nil {
+		// One that is there is left as the tenant has it -- when it is
+		// roster's. One of an app's bound to the app would hand it whatever
+		// that app's role names there, and not what `--allow` says at roster.
+		if err := appRoleIsRosters(ctx, s, existing, tenant, name); err != nil {
+			return nil, err
+		}
+	}
+	administers, err := roleNamed(ctx, s, at, core.AppAdministrator)
+	if err != nil {
+		return nil, err
+	}
+	if administers != nil && len(own) > 0 {
+		// Used as it stands where it names what an app's administrator may
+		// hold, and refused before anything is written where it names more.
+		if err := administersAnApp(ctx, s, administers, tenant); err != nil {
+			return nil, err
+		}
+	}
+	everything, err := roleNamed(ctx, s, at, EveryRole(name))
+	if err != nil {
+		return nil, err
+	}
+	if everything != nil && len(own) > 0 {
+		// One that is there is left as the tenant has it -- when it is the
+		// app's. One of roster's, or of another app's, bound to the app and
+		// to the people named would hand them whatever it names, there.
+		// Asked before anything is written.
+		if err := everyRoleIsTheApps(ctx, s, at, everything, tenant, name); err != nil {
+			return nil, err
+		}
 	}
 	said := []string{}
 
@@ -185,12 +312,16 @@ func installApp(ctx context.Context, s *cmd.Server, name, tenant string, methods
 		return nil, err
 	}
 	if !made {
-		h, err := holdingOf(ctx, s, who, existing)
+		own, err := appsOwn(ctx, s, who, name)
+		if err != nil {
+			return nil, err
+		}
+		h, err := holdingOf(ctx, s, who, existing, everything)
 		if err != nil {
 			return nil, err
 		}
 		switch {
-		case h.empty():
+		case own, h.empty():
 		case !adopt:
 			return nil, fmt.Errorf("@%s/%s is already there and holds %s: the app's key would be answered with all of it, "+
 				"and whoever signs in as it would hold the app's methods. Name the app something else, or say --adopt", tenant, name, h)
@@ -199,12 +330,27 @@ func installApp(ctx context.Context, s *cmd.Server, name, tenant string, methods
 		}
 	}
 
-	borrower, err := cmd.HolderNamed(ctx, s.Control, name)
-	if err != nil {
+	// The holder says it is an app's, now that it is: written once it is
+	// decided rather than by [holderNamed], so that a holder a refused run
+	// found is not marked (#276's lesson), and on one that lacks it, as any
+	// row that is gone is put back. A directory built on roster leaves such a
+	// holder out of its people (`rstr.Holder.NoPerson`, #451).
+	if _, err := labelled(ctx, s, rstr.HolderRef_builder{Id: who}.Build(), map[string]string{rstr.LabelApp: name}); err != nil {
 		return nil, err
 	}
 
-	role, made, err := roleOnce(ctx, s, at, AppRole(name), methods)
+	// The app's holder at the control plane, where its key hangs, is made
+	// here, before the roles, as it always was; where there is no control
+	// plane there is none to make.
+	borrower := pdid.Nil
+	if s.Control != nil {
+		borrower, err = cmd.HolderNamed(ctx, s.Control, name)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	role, made, err := roleOnce(ctx, s, at, AppRole(name), methods, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -215,6 +361,52 @@ func installApp(ctx context.Context, s *cmd.Server, name, tenant string, methods
 	}
 	if err := ensureBinding(ctx, s, role, who, nil); err != nil {
 		return nil, err
+	}
+
+	if len(own) > 0 {
+		role, made, err := roleOnce(ctx, s, at, EveryRole(name), own, who)
+		if err != nil {
+			return nil, err
+		}
+		if made {
+			said = append(said, fmt.Sprintf("@%s/%s holds %d method(s) of its own at itself through role %s.", tenant, name, len(own), EveryRole(name)))
+		} else {
+			said = append(said, fmt.Sprintf("%s already has role %s; left as the tenant has it.", tenant, EveryRole(name)))
+		}
+		if err := ensureBinding(ctx, s, role, who, nil); err != nil {
+			return nil, err
+		}
+		for i, v := range admins {
+			if err := ensureBinding(ctx, s, role, v, nil); err != nil {
+				return nil, err
+			}
+			said = append(said, fmt.Sprintf("@%s/%s may hand on %s's methods at @%s/%s through role %s.", tenant, people[i], name, tenant, name, EveryRole(name)))
+		}
+
+		// And roster's verbs for the app, to the app and to the same people.
+		administers, made, err := roleOnce(ctx, s, at, core.AppAdministrator, core.ForAnApp, nil)
+		if err != nil {
+			return nil, err
+		}
+		if made {
+			said = append(said, fmt.Sprintf("%s has role %s, naming the %d method(s) of roster's that reach an app's rows.", tenant, core.AppAdministrator, len(core.ForAnApp)))
+		} else {
+			said = append(said, fmt.Sprintf("%s already has role %s; left as the tenant has it.", tenant, core.AppAdministrator))
+		}
+		if err := ensureBindingFor(ctx, s, administers, who, who); err != nil {
+			return nil, err
+		}
+		said = append(said, fmt.Sprintf("@%s/%s reads and writes what is its own at roster through role %s, for itself.", tenant, name, core.AppAdministrator))
+		for i, v := range admins {
+			if err := ensureBindingFor(ctx, s, administers, v, who); err != nil {
+				return nil, err
+			}
+			said = append(said, fmt.Sprintf("@%s/%s administers @%s/%s at roster through role %s, for @%s/%s.", tenant, people[i], tenant, name, core.AppAdministrator, tenant, name))
+		}
+	}
+
+	if s.Control == nil {
+		return append(said, fmt.Sprintf("this deployment has no control plane, so nothing nominates %s in %s and no key is answered as @%s/%s.", name, tenant, tenant, name)), nil
 	}
 
 	switch n, err := nominationOf(ctx, s, at, borrower); {
@@ -264,16 +456,6 @@ func installApp(ctx context.Context, s *cmd.Server, name, tenant string, methods
 		said = append(said, fmt.Sprintf("%s has no key yet: roster control key add --narrowed %s.", name, name))
 	}
 
-	if len(administer) > 0 {
-		added, err := administered(ctx, s, at, administer)
-		if err != nil {
-			return nil, err
-		}
-		if added > 0 {
-			said = append(said, fmt.Sprintf("%s's administrators may hand on %d more method(s).", tenant, added))
-		}
-	}
-
 	return said, nil
 }
 
@@ -287,21 +469,160 @@ func installApp(ctx context.Context, s *cmd.Server, name, tenant string, methods
 // [roleOnce] adopts a role that is already there, as it must for a second run.
 // So installing an app into a tenant whose staff role already had its name
 // bound that role to the app's own holder: the app's key answered with every
-// method of the app it is, and none of the roster reads `--role` named. Found
+// method of the app it is, and none of the roster reads `--allow` named. Found
 // on the first deployment it was pointed at, before it ran.
 //
 // A suffix rather than a flag, because `docs/apps.md` already drew it so and a
 // name an operator has to choose is a name two operators choose differently.
 func AppRole(app string) string { return app + "-app" }
 
+// EveryRole is the alias of the role of the app's own that `roster app
+// install --serves` writes: the app's name and `-everything`. A suffix for
+// [AppRole]'s reason, and a different one, since the two are one role of
+// roster's and one of the app's and a role's alias is one within its tenant.
+func EveryRole(app string) string { return app + "-everything" }
+
+// everyRoleIsTheApps refuses a role called [EveryRole] that is not a role of
+// the app's own: of roster's, or of another app's, or of an app whose holder
+// is not the one of the app's name.
+func everyRoleIsTheApps(ctx context.Context, s *cmd.Server, at *rstr.TenantRef, role []byte, tenant, name string) error {
+	v, err := s.Ungated.Role().Get(ctx, rstr.RoleGetRequest_builder{
+		Ref:    rstr.RoleRef_builder{Id: role}.Build(),
+		Select: rstr.RoleSelect_builder{App: rstr.HolderSelect_builder{}.Build()}.Build(),
+	}.Build())
+	if err != nil {
+		return err
+	}
+	who, err := holderFound(ctx, s, at, name)
+	if err != nil {
+		return err
+	}
+	if who == nil || !bytes.Equal(v.GetApp().GetId(), who) {
+		return fmt.Errorf("%s already has a role %s, and it is not @%s/%s's", tenant, EveryRole(name), tenant, name)
+	}
+
+	return nil
+}
+
+// appsOwn is whether the holder `who` is the one `roster app install` made or
+// adopted for the app `name`: it carries [rstr.LabelApp] with that name, which
+// install writes (#451) and nobody at a port writes or takes off.
+//
+// Such a holder goes on whatever it holds. What it holds is the app's own --
+// its role, its bindings, the `rt_` key minted for it -- and counting those as
+// somebody else's refused a second run once the app had a key, and asked the
+// operator to adopt the app's own holder (#567). One of that alias carrying
+// another app's name, or none, is somebody's as before.
+func appsOwn(ctx context.Context, s *cmd.Server, who []byte, name string) (bool, error) {
+	got, err := s.Ungated.Holder().Get(ctx, rstr.HolderGetRequest_builder{
+		Ref:    rstr.HolderRef_builder{Id: who}.Build(),
+		Select: rstr.HolderSelect_builder{Labels: z.Ptr(true)}.Build(),
+	}.Build())
+	if err != nil {
+		return false, err
+	}
+
+	return got.GetLabels()[rstr.LabelApp] == name, nil
+}
+
+// appRoleIsRosters refuses a role called [AppRole] that is not a role of
+// roster's: one of an app's, which would hand the app's holder what it names
+// at that app and nothing `--allow` says at roster.
+func appRoleIsRosters(ctx context.Context, s *cmd.Server, role []byte, tenant, name string) error {
+	v, err := s.Ungated.Role().Get(ctx, rstr.RoleGetRequest_builder{
+		Ref:    rstr.RoleRef_builder{Id: role}.Build(),
+		Select: rstr.RoleSelect_builder{App: rstr.HolderSelect_builder{}.Build()}.Build(),
+	}.Build())
+	if err != nil {
+		return err
+	}
+	if len(v.GetApp().GetId()) > 0 {
+		return fmt.Errorf("%s already has a role %s, and it is not roster's", tenant, AppRole(name))
+	}
+
+	return nil
+}
+
+// administersAnApp refuses a tenant's [core.AppAdministrator] naming anything
+// but [core.ForAnApp], which is refused a binding for an app: asked here, before
+// anything is written, rather than by the binding after the holder and the
+// roles are.
+func administersAnApp(ctx context.Context, s *cmd.Server, role []byte, tenant string) error {
+	v, err := s.Ungated.Role().Get(ctx, rstr.RoleGetRequest_builder{
+		Ref:    rstr.RoleRef_builder{Id: role}.Build(),
+		Select: rstr.RoleSelect_builder{Methods: z.Ptr(true), App: rstr.HolderSelect_builder{}.Build()}.Build(),
+	}.Build())
+	if err != nil {
+		return err
+	}
+	if len(v.GetApp().GetId()) > 0 {
+		return fmt.Errorf("%s already has a role %s, and it is not roster's", tenant, core.AppAdministrator)
+	}
+	for _, m := range v.GetMethods() {
+		if !slices.Contains(core.ForAnApp, m) {
+			return fmt.Errorf("%s's role %s names %s, and an app's administrators hold it for the app; it may name only what reaches an app's rows (%s)",
+				tenant, core.AppAdministrator, m, strings.Join(core.ForAnApp, ", "))
+		}
+	}
+
+	return nil
+}
+
+// ensureBindingFor is [ensureBinding] for an app (`Binding.app`): `role` bound
+// to `who` for the app `of`, made if there is none.
+func ensureBindingFor(ctx context.Context, s *cmd.Server, role, who, of []byte) error {
+	vs, err := s.Ungated.Binding().List(ctx, rstr.BindingListRequest_builder{
+		Filters: []*rstr.BindingFilter{rstr.BindingFilter_builder{
+			Role:   rstr.RoleRef_builder{Id: role}.Build(),
+			Holder: rstr.HolderRef_builder{Id: who}.Build(),
+		}.Build()},
+	}.Build())
+	if err != nil {
+		return err
+	}
+	for _, v := range vs.GetItems() {
+		if bytes.Equal(v.GetApp().GetId(), of) {
+			return nil
+		}
+	}
+
+	_, err = s.Ungated.Binding().Add(ctx, rstr.BindingAddRequest_builder{
+		Role:   rstr.RoleRef_builder{Id: role}.Build(),
+		Holder: rstr.HolderRef_builder{Id: who}.Build(),
+		App:    rstr.HolderRef_builder{Id: of}.Build(),
+	}.Build())
+	if err != nil && status.Code(err) != codes.AlreadyExists {
+		return err
+	}
+
+	return nil
+}
+
+// aliasesOf is a flag's people, each once: repeated, or comma separated.
+func aliasesOf(vs []string) []string {
+	out := []string{}
+	for _, v := range vs {
+		for _, a := range strings.Split(v, ",") {
+			if a = strings.TrimSpace(a); a != "" && !slices.Contains(out, a) {
+				out = append(out, a)
+			}
+		}
+	}
+
+	return out
+}
+
 // roleOnce is the role called `alias` in this tenant, made with `methods` if
 // there is none and **left alone** if there is -- the difference from
 // [ensureRoleNamed], which the Login App's provisioning keeps level with what
-// this binary calls. It says whether it made one.
-func roleOnce(ctx context.Context, s *cmd.Server, at *rstr.TenantRef, alias string, methods []string) ([]byte, bool, error) {
-	v, err := s.Ungated.Role().Add(ctx, rstr.RoleAddRequest_builder{
-		Tenant: at, Alias: alias, Methods: methods,
-	}.Build())
+// this binary calls. It says whether it made one. `of` is the app whose
+// methods it names (`Role.app`), and nil is roster's.
+func roleOnce(ctx context.Context, s *cmd.Server, at *rstr.TenantRef, alias string, methods []string, of []byte) ([]byte, bool, error) {
+	req := rstr.RoleAddRequest_builder{Tenant: at, Alias: alias, Methods: methods}
+	if of != nil {
+		req.App = rstr.HolderRef_builder{Id: of}.Build()
+	}
+	v, err := s.Ungated.Role().Add(ctx, req.Build())
 	if err == nil {
 		return v.GetId(), true, nil
 	}
@@ -332,59 +653,16 @@ func nominationOf(ctx context.Context, s *cmd.Server, at *rstr.TenantRef, borrow
 	}.Build())
 }
 
-// administered adds `methods` to the role a tenant was made with, so whoever
-// administers the tenant may hand them on, and answers how many were new.
-//
-// That role (`server/core`'s [core.Everyverb]) is `/roster.*/*` from the day the
-// tenant is made, which covers no app's methods; this is what a tenant
-// administrator needs before the app's holder's role, or anybody else's, is
-// theirs to change. Added to and never rewritten: what is already there stays,
-// and a method already there, spelled the same, is not added twice. Spelled
-// the same and not covered: `/loft.*/*` beside `/loft.AssetService/*` is two
-// rows, which is untidy and grants nothing more.
-func administered(ctx context.Context, s *cmd.Server, at *rstr.TenantRef, methods []string) (int, error) {
-	got, err := s.Ungated.Role().Get(ctx, rstr.RoleGetRequest_builder{
-		Ref: rstr.RoleRef_builder{
-			Slug: rstr.RoleRefBySlug_builder{Alias: z.Ptr(core.Everyverb), Tenant: at}.Build(),
-		}.Build(),
-		Select: rstr.RoleSelect_builder{Methods: z.Ptr(true), DateUpdated: z.Ptr(true)}.Build(),
-	}.Build())
-	if err != nil {
-		return 0, fmt.Errorf("the tenant's administrators' role (%q): %w", core.Everyverb, err)
-	}
-
-	have := got.GetMethods()
-	next := slices.Clone(have)
-	for _, m := range methods {
-		if slices.Contains(next, m) {
-			continue
-		}
-		next = append(next, m)
-	}
-	added := len(next) - len(have)
-	if added == 0 {
-		return 0, nil
-	}
-
-	if _, err := s.Ungated.Role().Patch(ctx, rstr.RolePatchRequest_builder{
-		Ref:         rstr.RoleRef_builder{Id: got.GetId()}.Build(),
-		Methods:     next,
-		DateUpdated: got.GetDateUpdated(),
-	}.Build()); err != nil {
-		return 0, err
-	}
-
-	return added, nil
-}
-
 // newCmdAppUninstall ends an app's nomination in a tenant, which is the whole of
 // taking it out: its narrowed key is answered as nobody there from the next
 // request. A key of the app's that lists methods of its own is the
 // deployment's in every tenant, asks no nomination, and is ended by name.
 //
-// The holder, its role and its binding stay. The trail names the holder, so it
+// The holder, its roles and their bindings stay -- the role of roster's, the
+// app's own and whoever it was bound to, and roster's verbs for the app. The trail names the holder, so it
 // stays as every holder does, and a role the tenant may have shaped is theirs to
-// erase. A tenant administrator ends the same nomination themselves with
+// erase. The holder keeps `roster.app`: it is still an app's, and no person a
+// directory should list. A tenant administrator ends the same nomination themselves with
 // `Nomination.Erase`, and needs nothing from a roster operator to do it.
 func newCmdAppUninstall(c *cmd.Config) *xli.Command {
 	return &xli.Command{
@@ -403,7 +681,7 @@ func newCmdAppUninstall(c *cmd.Config) *xli.Command {
 			name, _ := arg.Get[string](cl, "APP")
 			tenant, _ := flg.Find[string](cl, "tenant")
 			if tenant == "" {
-				return errors.New("--tenant: which tenant to take it out of")
+				return invocation(errors.New("--tenant: which tenant to take it out of"))
 			}
 
 			s, err := controlled(ctx, c)
