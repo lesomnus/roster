@@ -3,6 +3,10 @@
 Deny by default. A caller may call a method when something written down says so,
 and nothing does until you write it.
 
+This page is ordered by rule. [permissions-by-example.md](permissions-by-example.md)
+takes one company and runs every way a grant is scoped to a site or to an app,
+case by case, with what `site` and `app` mean on each row.
+
 ## The one thing the gate reads
 
 A **role** is a list of methods. A **binding** attaches one to somebody.
@@ -895,6 +899,9 @@ order each was made, which is the order `HolderService/SignsIn` answers an
 administrator in.
 
 ## Next
+
+[permissions-by-example.md](permissions-by-example.md) — the same rows on one
+company, every case run, and a table of *I want … → write …*.
 
 [rules.md](rules.md) — every rule on this page and the rest, one line each,
 beside the test that holds it.

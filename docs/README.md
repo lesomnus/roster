@@ -28,10 +28,11 @@ client for exactly the RPC of that name.
 
 | | |
 | --- | --- |
-| [usage/cli.md](usage/cli.md) | the two modes, how anything is named, what a reference looks like in JSON |
+| [usage/cli.md](usage/cli.md) | the two modes, how anything is named, what a reference looks like in JSON, and its short form as a string |
 | [usage/customers.md](usage/customers.md) | a tenant, the people in it, standing one up |
 | [usage/ways-in.md](usage/ways-in.md) | passwords, keys, delegations, provider accounts, second factors -- and stopping one |
 | [usage/permissions.md](usage/permissions.md) | roles, bindings, groups, sites, teams, and what you may hand out |
+| [usage/permissions-by-example.md](usage/permissions-by-example.md) | one company, every way a grant is scoped to a site or an app, each run: what `site` and `app` mean on each row |
 | [usage/rules.md](usage/rules.md) | every rule a call is held to, one line each, with the test that holds it -- and what roster leaves to a deployment |
 | [usage/wide-grants.md](usage/wide-grants.md) | the grants that hand over more than they read as, each with an example: read before binding a role or minting a key |
 
