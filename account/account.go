@@ -373,6 +373,13 @@ type tenant struct {
 	// tenant itself, when the key is a deployment key narrowed to whoever the
 	// tenant nominated. Empty for a tenant key, which is in its tenant already.
 	at string
+
+	// routedOnly is whether the tenant says its domains' people sign in
+	// through their domain's connection only (`TenantConfig.routed_only`): set
+	// on the copy [App.tenantOf] keeps for a name, read beside the name and
+	// believed as long, so the form asks it before anybody is looked for at
+	// no read of its own.
+	routedOnly bool
 }
 
 // on is a context whose calls go out as this tenant's: its key, and the tenant
@@ -542,6 +549,22 @@ func New(ctx context.Context, c Config) (*App, error) {
 			}
 
 			return t.id, nil
+		},
+		// Where the people at a typed address sign in, for a tenant that says
+		// its domains' people sign in through their domain's connection only:
+		// read off the tenant `resolve` put here, which `tenantOf` read the
+		// setting with, so a tenant that has not said it is asked nothing more.
+		Routed: func(ctx context.Context, address string) (*frontdoor.Routed, error) {
+			t, ok := tenantFrom(ctx)
+			if !ok || !t.routedOnly {
+				return nil, nil
+			}
+			r, err := a.arrives.Typed(t.on(ctx), t.id.Bytes(), address)
+			if err != nil || r == nil {
+				return nil, err
+			}
+
+			return &frontdoor.Routed{Connection: r.Connection, Said: r.Sentence()}, nil
 		},
 	})
 	if err != nil {
@@ -718,9 +741,23 @@ func (a *App) tenantOf(ctx context.Context, host string) (*tenant, error) {
 
 		return nil, ErrUnknownHost
 	}
-	a.hosts.Store(name, hostAnswer{t: t, until: time.Now().Add(time.Minute)})
 
-	return t, nil
+	// And the one setting the sign-in form asks before anybody is looked for
+	// (`routed_only`, `frontdoor.Config.Routed`), read beside the name and kept
+	// as long: one read a name a minute, the Login App's (`login/at.go`), and
+	// none at a sign-in. On a copy, since the tenant is every name's.
+	tn, err := a.roster.Tenant().Get(t.on(ctx), rstr.TenantGetRequest_builder{
+		Ref:    rstr.TenantRef_builder{Id: t.id.Bytes()}.Build(),
+		Select: rstr.TenantSelect_builder{Config: proto.Bool(true)}.Build(),
+	}.Build())
+	if err != nil {
+		return nil, fmt.Errorf("what %s says of where its people sign in: %w", t.alias, err)
+	}
+	held := *t
+	held.routedOnly = tn.GetConfig().GetRoutedOnly()
+	a.hosts.Store(name, hostAnswer{t: &held, until: time.Now().Add(time.Minute)})
+
+	return &held, nil
 }
 
 // bearer is the credential a proxied call goes out with: the key of the tenant
@@ -1271,8 +1308,9 @@ func (a *App) nextOf(ctx context.Context, v string, t *tenant) (*url.URL, error)
 		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
 		return nil, bad
 	}
+	// By identifier: each name keeps a copy of its tenant (`tenantOf`).
 	at, err := a.tenantOf(ctx, u.Host)
-	if err != nil || at != t {
+	if err != nil || at.id != t.id {
 		return nil, bad
 	}
 
@@ -1434,11 +1472,13 @@ func (a *App) nominated(ctx context.Context) error {
 // What does not depend on the address is answered at once: a deployment that
 // cannot send mail, and a tenant whose people have no password -- which
 // `/providers` has said to the page already, and which says nothing about
-// anybody. Everything that does depend on the address happens after the
-// answer, in the background: whether a link would work for whoever it names
-// ([redeemable]), whether the address has had its allowance of these
-// (`outbox.go`), the link, the message. So the form answers the same, and as
-// fast, whatever was typed and however often.
+// anybody -- and, where the tenant says its domains' people sign in through
+// their domain's connection only, an address at a domain that names one, which
+// is about the domain and nobody at it. Everything that does depend on who the
+// address is happens after the answer, in the background: whether a link would
+// work for whoever it names ([redeemable]), whether the address has had its
+// allowance of these (`outbox.go`), the link, the message. So the form answers
+// the same, and as fast, for every address of a domain and however often.
 func (a *App) recover(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	t, ok := tenantFrom(ctx)
@@ -1478,6 +1518,27 @@ func (a *App) recover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	address := front.Address(body.Address)
+
+	// An address whose people sign in through their domain's connection only,
+	// where the tenant says they do: no recovery link signs anybody there in
+	// (`vouch.Routed`, which refuses one where it is redeemed), so none is
+	// mailed, and the person is told where they sign in. About the domain and
+	// nobody at it -- `FrontService/WhereFrom`, one read, the same for every
+	// address of the domain whoever holds it -- so it is answered at once, as
+	// what does not depend on the address is; and asked only of a tenant that
+	// says so, read above.
+	if tn.GetConfig().GetRoutedOnly() {
+		routed, err := a.arrives.Typed(t.on(ctx), t.id.Bytes(), address)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "account: recover at %s: %v\n", t.alias, err)
+			http.Error(w, "cannot read the operator", http.StatusBadGateway)
+			return
+		}
+		if routed != nil {
+			http.Error(w, routed.Sentence(), http.StatusForbidden)
+			return
+		}
+	}
 
 	// One of the messages that may be on their way at once, taken here and not
 	// in the background, so that a flood of this form is a flood of 202s and
@@ -1562,12 +1623,20 @@ func (a *App) recover(w http.ResponseWriter, r *http.Request) {
 //
 // What spending a link refuses of its holder -- erased, suspended, a tenant
 // closed (`vouch.row`) -- is in that list too, so a link this says would work
-// is one that works when it is followed, unless one of those changes first --
-// or unless its holder is one of a domain's people whose tenant says they sign
-// in through their domain's connection only (`config.routed_only`): roster
-// refuses them a recovery link where it is redeemed, once it has held, and not
-// where it is minted, so that the recovery form tells nobody who is one; and
-// this app, which holds no list of anybody's addresses, cannot ask it either.
+// is one that works when it is followed, unless one of those changes first.
+//
+// One more refusal of roster's is not asked here, and is asked before this
+// instead. Where a tenant says its domains' people sign in through their
+// domain's connection only (`config.routed_only`), roster refuses one of them
+// a recovery link where it is redeemed, once it has held, and not where it is
+// minted, so that minting tells nobody who is one. An address at a domain that
+// names a connection is answered before anything is looked up ([App.recover]):
+// nothing is mailed, and the page says where its people sign in -- an answer
+// about the domain, which under that setting signs nobody in by a secret,
+// whoever holds the address. What is left is a domain's person asking at
+// another address of theirs, at a domain that names nothing: the link goes out
+// and is refused where it is redeemed, since telling that address's holder
+// from anybody else's would be saying who is one.
 // `TestARecoveryLinkGoesOutOnlyWhereItWouldWork` holds this and roster to the
 // same answer, state by state.
 //

@@ -5,6 +5,7 @@ export type Answer =
 	| { state: 'in' }
 	| { state: 'more'; satisfied: string[]; available: string[] }
 	| { state: 'no' }
+	| { state: 'routed'; said: string; connection: string }
 	| { state: 'broken'; status: number }
 
 export interface Options {

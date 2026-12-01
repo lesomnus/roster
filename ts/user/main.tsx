@@ -9,7 +9,7 @@
  * @module
  */
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import { Code, ConnectError, createClient, type Client, type Transport } from '@connectrpc/connect'
 import { createConnectTransport } from '@connectrpc/connect-web'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -195,6 +195,13 @@ interface Offers {
 function SignIn(props: { onDone: () => void; said?: string | undefined }): React.ReactNode {
 	const [bad, setBad] = useState(false)
 
+	// Where the people at a typed address sign in, where the tenant says its
+	// domains' people sign in through their domain's connection only: roster's
+	// sentence, said instead of "no", since no password was checked
+	// (`server/console`, `SignIn`). Nothing about anybody: it is the same for
+	// every address of the domain.
+	const [routed, setRouted] = useState<string | null>(null)
+
 	// What a right password left to prove, for somebody who has more than one:
 	// the second form is drawn from it, and a wrong answer there is the first
 	// form again (`#lib/second.tsx`).
@@ -205,6 +212,13 @@ function SignIn(props: { onDone: () => void; said?: string | undefined }): React
 		// where somebody developing this looks.
 		console.error('sign-in refused:', e)
 		setMore(null)
+		const c = ConnectError.from(e)
+		if (c.code === Code.FailedPrecondition) {
+			setBad(false)
+			setRouted(c.rawMessage.replace(/^alias: /, ''))
+			return
+		}
+		setRouted(null)
 		setBad(true)
 	}
 	const answered = (v: Parameters<typeof left>[0]): void => {
@@ -212,6 +226,7 @@ function SignIn(props: { onDone: () => void; said?: string | undefined }): React
 		if (m === null) return props.onDone()
 
 		setBad(false)
+		setRouted(null)
 		setMore(m)
 	}
 
@@ -316,6 +331,11 @@ function SignIn(props: { onDone: () => void; said?: string | undefined }): React
 					    "wrong password" and "locked" it was is an oracle, and the
 					    lockout in `server/vouch` is what makes guessing expensive. */}
 					{bad && <p className="bad">no</p>}
+					{routed !== null && (
+						<p className="bad" role="alert">
+							{routed}
+						</p>
+					)}
 				</form>
 			)}
 

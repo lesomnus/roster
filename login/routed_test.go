@@ -1,6 +1,8 @@
 package login_test
 
 import (
+	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"testing"
@@ -134,5 +136,102 @@ func TestAnArrivalThroughAnotherConnectionIsToldWhereTheirDomainSignsIn(t *testi
 
 		refused(t, "c3")
 		x.Zero(accounts(erik))
+	})
+}
+
+// typedAt posts the first form at a fresh challenge, as the page or a page of
+// a deployment's own sends it, and answers the status and the body.
+func (d *deployment) typedAt(t *testing.T, challenge string, body map[string]string) (int, string) {
+	t.Helper()
+	d.hydra.raise(challenge, "contoso-web")
+	res := d.post(t, d.browser(t), "/session", challenge, body)
+	defer res.Body.Close()
+	said, err := io.ReadAll(res.Body)
+	require.NoError(t, err)
+
+	return res.StatusCode, string(said)
+}
+
+// TestATypedAddressOfARoutedDomainIsToldWhereItsPeopleSignIn: where contoso
+// says its domains' people sign in through their domain's connection only,
+// and contoso.example routes to entra, an address at contoso.example typed at
+// the form was taken to roster, which checked the password and answered a
+// right one as a wrong one: `401`, *no*, and a failure counted against the
+// person. Right: no secret checked, `VouchService` not asked, and `403` with
+// where the domain's people sign in, the same for the right password, a wrong
+// one and an address nobody holds -- since under that setting such an address
+// signs nobody in by a secret whoever holds it, the answer is about the domain
+// and says nothing the wrong secret's did not.
+//
+// An alias is not an address, and an address at a domain that names no
+// connection is not routed: both go to roster as before. And a tenant that
+// has not said it is asked nothing more: no `FrontService/WhereFrom`.
+func TestATypedAddressOfARoutedDomainIsToldWhereItsPeopleSignIn(t *testing.T) {
+	routed := func(t *testing.T, said bool) *deployment {
+		t.Helper()
+		x := require.New(t)
+		d := serve(t)
+		d.connect(t, idptest.New(t, "login-app"), "entra")
+		d.enrolDomain(t, "contoso.example", "entra")
+		d.enrolDomain(t, "plain.example", "")
+		if said {
+			d.routedOnly(t)
+		}
+		// dana is one of contoso.example's people; fern has an address at a
+		// domain that names no connection, and is nobody's but her own.
+		for alias, address := range map[string]string{"dana": "dana@contoso.example", "fern": "fern@plain.example"} {
+			who := d.routedPerson(t, alias, address)
+			_, err := d.s.Ungated.Credential().Set(t.Context(), rstr.CredentialSetRequest_builder{
+				Holder: rstr.HolderRef_builder{Id: who.Bytes()}.Build(), Secret: []byte(password),
+			}.Build())
+			x.NoError(err)
+		}
+
+		return d
+	}
+	delegated := func(d *deployment) int { return d.askedOf(rstr.VouchService_Delegate_FullMethodName) }
+
+	t.Run("an address at a routed domain: where its people sign in, and no secret checked", func(t *testing.T) {
+		d := routed(t, true)
+		for i, body := range []map[string]string{
+			{"address": "dana@contoso.example", "password": password},
+			{"address": "dana@contoso.example", "password": "not it"},
+			{"address": "nobody@contoso.example", "password": password},
+			// The page's one field, which an address is typed into.
+			{"alias": "Dana@Contoso.example", "password": password},
+		} {
+			x := require.New(t)
+			before := delegated(d)
+			code, said := d.typedAt(t, fmt.Sprintf("r%d", i), body)
+			x.Equal(http.StatusForbidden, code, "%v: %s", body, said)
+			var v struct{ Said, Connection string }
+			x.NoError(json.Unmarshal([]byte(said), &v), said)
+			x.Equal("entra", v.Connection)
+			x.Contains(v.Said, "people with an address at contoso.example sign in here through entra only")
+			x.Equal(before, delegated(d), "VouchService was asked: %v", body)
+		}
+	})
+
+	t.Run("an alias, and an address at a domain that names nothing: as before", func(t *testing.T) {
+		x := require.New(t)
+		d := routed(t, true)
+
+		before := delegated(d)
+		code, said := d.typedAt(t, "a1", map[string]string{"alias": "dana", "password": password})
+		x.Equal(http.StatusUnauthorized, code, "a domain's person's password, by their alias: %s", said)
+		x.Equal(before+1, delegated(d))
+
+		code, said = d.typedAt(t, "a2", map[string]string{"address": "fern@plain.example", "password": password})
+		x.Equal(http.StatusNoContent, code, said)
+		x.Equal(before+2, delegated(d))
+	})
+
+	t.Run("a tenant that has not said it: nothing changes, and no WhereFrom", func(t *testing.T) {
+		x := require.New(t)
+		d := routed(t, false)
+		where := d.askedOf(rstr.FrontService_WhereFrom_FullMethodName)
+		code, said := d.typedAt(t, "n1", map[string]string{"address": "dana@contoso.example", "password": password})
+		x.Equal(http.StatusNoContent, code, said)
+		x.Equal(where, d.askedOf(rstr.FrontService_WhereFrom_FullMethodName))
 	})
 }

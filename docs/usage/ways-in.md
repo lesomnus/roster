@@ -841,7 +841,12 @@ write one:
   no other: another connection's sign-in is refused, a password is answered as a
   wrong one, no account at another connection is written for them, and an
   address at such a domain is proved by its connection's word alone -- not by
-  another provider's, and not by its mailbox. What it does not do -- end what has
+  another provider's, and not by its mailbox. An address at such a domain typed
+  into a form -- either front door's sign-in, the account app's recovery, the
+  user console's -- is told where that domain's people sign in, with no password
+  checked; an alias, or an address at a domain that names no connection, is
+  answered as before, so a domain's person who types their alias is told their
+  right password is a wrong one. What it does not do -- end what has
   begun, take away what they connected before -- is
   [../login.md](../login.md) § *A domain's people, through their domain's
   connection only*.

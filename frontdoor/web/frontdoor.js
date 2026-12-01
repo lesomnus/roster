@@ -93,6 +93,7 @@ export async function signOut(opts = {}) {
  *   | {state: 'in'}
  *   | {state: 'more', satisfied: string[], available: string[]}
  *   | {state: 'no'}
+ *   | {state: 'routed', said: string, connection: string}
  *   | {state: 'broken', status: number}
  * )} Answer
  */
@@ -106,6 +107,11 @@ export async function signOut(opts = {}) {
  * password at all -- which the server took care to make one answer, and a page
  * that told them apart would undo it.
  *
+ * **403** from the first form is `routed`: what was typed is an address whose
+ * people sign in through their domain's connection only, where the tenant says
+ * they do. It is about the domain and nobody at it, no password was checked,
+ * and it carries the sentence to show and the connection to offer.
+ *
  * **Anything else is `broken` and not `no`.** A proxy answering 502 is not a
  * wrong password, and a page that said "no" to it sends somebody to type their
  * password again at a server that is down.
@@ -116,6 +122,11 @@ export async function signOut(opts = {}) {
 async function read(res) {
 	if (res.status === 204) return { state: 'in' }
 	if (res.status === 401) return { state: 'no' }
+	if (res.status === 403) {
+		const v = await res.json()
+
+		return { state: 'routed', said: v.said ?? '', connection: v.connection ?? '' }
+	}
 
 	if (res.status === 200) {
 		const v = await res.json()
