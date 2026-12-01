@@ -993,6 +993,11 @@ remembered, the one idle longest forgotten first, which costs it nothing but a
 full allowance. All three keys are said or none is, and a header's name must be
 one; otherwise the door does not start, naming the key.
 
+**A page's server lists no directory.** A directory of the build with no
+`index.html` in it (`/assets/`, `/assets`) is answered as a name that is no
+file: `404` at the account page and the Login App's, the document at the two
+consoles. Nothing says what is in it, or that it is there.
+
 **`from` is the deployment's to say, because only it knows.** Behind an ingress
 every request arrives from the ingress, so counting the connection's own address
 (`peer`) is one allowance for everybody; `peer` is for a door nothing stands in

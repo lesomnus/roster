@@ -134,8 +134,10 @@ func TestABuiltPageSaysWhatMayBeKept(t *testing.T) {
 	x.Equal(http.StatusNotFound, code)
 	x.NotEqual(immutable, kept, "a bundle that is not there was kept as one")
 
+	// The directory itself is no file either (`TestAPageListsNoDirectory`).
 	code, kept = serve("/assets/", "")
-	x.Equal("no-cache", kept, "a listing was kept as a bundle")
+	x.Equal(http.StatusNotFound, code)
+	x.NotEqual(immutable, kept, "the bundles' directory was kept as a bundle")
 
 	// The file server cleans the path, and so does the rule: the document by
 	// a bundle's road is still the document.
@@ -147,4 +149,108 @@ func TestABuiltPageSaysWhatMayBeKept(t *testing.T) {
 	code, kept = serve("/", "no-store")
 	x.Equal(http.StatusOK, code)
 	x.Equal("no-store", kept)
+}
+
+// TestAPageListsNoDirectory is found opening a Login App to the internet
+// (2026-12-01). A file server answers a directory with no `index.html` in it
+// with a list of what is in it, and the slash form left off with a redirect to
+// it: `GET /assets/` answered 200 and the bundles' names, `GET /assets` 301 to
+// `assets/`. Right is what a name that is no file is answered with: here a
+// plain 404, which says neither what is in the directory nor that it is there.
+//
+// What a directory with a document in it does, the root among them, is not
+// changed: that is how a page is served at all.
+func TestAPageListsNoDirectory(t *testing.T) {
+	x := require.New(t)
+
+	dir := t.TempDir()
+	x.NoError(os.MkdirAll(filepath.Join(dir, "assets", "fonts"), 0o755))
+	x.NoError(os.MkdirAll(filepath.Join(dir, "help"), 0o755))
+	x.NoError(os.WriteFile(filepath.Join(dir, "index.html"), []byte("<!doctype html><title>roster</title>"), 0o644))
+	x.NoError(os.WriteFile(filepath.Join(dir, "assets", "index-DTU4Ooe7.js"), []byte("console.log('roster')"), 0o644))
+	x.NoError(os.WriteFile(filepath.Join(dir, "assets", "fonts", "inter-B1x2y3z4.woff2"), []byte("font"), 0o644))
+	x.NoError(os.WriteFile(filepath.Join(dir, "help", "index.html"), []byte("<!doctype html><title>help</title>"), 0o644))
+
+	page := cmd.Page(dir)
+	serve := func(path string) *httptest.ResponseRecorder {
+		t.Helper()
+
+		w := httptest.NewRecorder()
+		page.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+
+		return w
+	}
+
+	missing := serve("/assets/nope.js")
+	x.Equal(http.StatusNotFound, missing.Code)
+
+	for _, p := range []string{"/assets/", "/assets", "/assets/fonts/", "/assets/fonts"} {
+		w := serve(p)
+		x.Equal(missing.Code, w.Code, "%s: a directory was answered other than a name that is no file", p)
+		x.Equal(missing.Body.String(), w.Body.String(), "%s", p)
+		x.Empty(w.Header().Get("Location"), "%s: a redirect says the directory is there", p)
+		x.NotContains(w.Body.String(), "index-DTU4Ooe7", "%s: a directory was listed", p)
+		x.NotContains(w.Body.String(), "fonts", "%s: a directory was listed", p)
+	}
+
+	// A file in it is served as it was, and kept as a bundle is.
+	w := serve("/assets/index-DTU4Ooe7.js")
+	x.Equal(http.StatusOK, w.Code)
+	x.Equal("console.log('roster')", w.Body.String())
+	x.Equal(immutable, w.Header().Get("Cache-Control"))
+
+	w = serve("/assets/fonts/inter-B1x2y3z4.woff2")
+	x.Equal(http.StatusOK, w.Code)
+	x.Equal(immutable, w.Header().Get("Cache-Control"))
+
+	// The root is the document.
+	w = serve("/")
+	x.Equal(http.StatusOK, w.Code)
+	x.Contains(w.Body.String(), "<title>roster</title>")
+	x.Equal("no-cache", w.Header().Get("Cache-Control"))
+
+	// And a directory with a document in it is served as it was: the document
+	// at the slash form, and a redirect to it without.
+	w = serve("/help/")
+	x.Equal(http.StatusOK, w.Code)
+	x.Contains(w.Body.String(), "<title>help</title>")
+
+	w = serve("/help")
+	x.Equal(http.StatusMovedPermanently, w.Code)
+	x.Equal("help/", w.Header().Get("Location"))
+}
+
+// TestTheConsoleAnswersADirectoryWithItsDocument is the same directory at
+// [cmd.ConsoleMount], where a path that is no file is the document: the
+// console routes in the browser. A directory falls under that rule, with the
+// slash and without, and is neither listed nor redirected.
+func TestTheConsoleAnswersADirectoryWithItsDocument(t *testing.T) {
+	x := require.New(t)
+
+	dir := t.TempDir()
+	x.NoError(os.MkdirAll(filepath.Join(dir, "assets"), 0o755))
+	x.NoError(os.WriteFile(filepath.Join(dir, "index.html"), []byte("<!doctype html><title>roster</title>"), 0o644))
+	x.NoError(os.WriteFile(filepath.Join(dir, "assets", "index-DTU4Ooe7.js"), []byte("console.log('roster')"), 0o644))
+
+	h, err := web.New(config.HttpConfig{}, grpc.NewServer())
+	x.NoError(err)
+	cmd.ConsoleMount(cmd.ConsoleConfig{Dir: dir})(h)
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}
+	for _, p := range []string{"/assets/", "/assets"} {
+		res, err := client.Get(srv.URL + p)
+		x.NoError(err)
+		b, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+
+		x.Equal(http.StatusOK, res.StatusCode, "%s", p)
+		x.Empty(res.Header.Get("Location"), "%s: a redirect says the directory is there", p)
+		x.Contains(string(b), "<title>roster</title>", "%s", p)
+		x.NotContains(string(b), "index-DTU4Ooe7", "%s: a directory was listed", p)
+		x.Equal("no-cache", res.Header.Get("Cache-Control"), "%s", p)
+	}
 }

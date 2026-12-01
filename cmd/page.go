@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"io/fs"
 	"net/http"
 	"os"
 	"path"
@@ -54,8 +55,20 @@ import (
 // must not be kept at all sets `no-store` before handing over and keeps it --
 // the Login App, for a form bound to a challenge that is spent when it is
 // posted (`login/page.go`).
+//
+// # A directory is not listed
+//
+// A file server answers a directory with no `index.html` in it with a list of
+// its files, and the slash form left off with a redirect to it -- so `/assets/`
+// was the names of the bundles and `/assets` said the directory was there, at
+// every page, the ones on the internet among them. Nobody wants a listing, and
+// a page's server is not to say what is beside what it serves; so such a
+// directory is a name that is no file (see [unlisted]), and is answered as one
+// is wherever this is mounted: a plain 404 here, the document behind
+// [ConsoleMount]'s fallback. A directory with a document in it, the root
+// among them, is served as it was.
 func Page(dir string) http.Handler {
-	files := http.FileServer(http.Dir(dir))
+	files := http.FileServer(unlisted{http.Dir(dir)})
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if w.Header().Get("Cache-Control") == "" {
@@ -82,4 +95,41 @@ func cacheOf(dir, p string) string {
 	}
 
 	return "public, max-age=31536000, immutable"
+}
+
+// unlisted is a file system in which a directory with no `index.html` in it
+// is not there, which is what keeps [Page] from listing it or redirecting to
+// it.
+//
+// Asked at `Open`, of the file the server opens, so that it costs a file that
+// is there one `Stat` of the handle and a directory one `Open` of its
+// document; the file handed back is the one opened, so what serves it is what
+// served it before.
+type unlisted struct {
+	dir http.FileSystem
+}
+
+func (u unlisted) Open(name string) (http.File, error) {
+	f, err := u.dir.Open(name)
+	if err != nil {
+		return nil, err
+	}
+
+	st, err := f.Stat()
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	if !st.IsDir() {
+		return f, nil
+	}
+
+	doc, err := u.dir.Open(path.Join(name, "index.html"))
+	if err != nil {
+		f.Close()
+		return nil, fs.ErrNotExist
+	}
+	doc.Close()
+
+	return f, nil
 }
