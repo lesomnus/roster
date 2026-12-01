@@ -242,9 +242,10 @@ export type GroupMembership = Message<"roster.GroupMembership"> & {
    * What they may do in this group, and empty is a plain member.
    *
    * Held here, it reaches this group and nothing else, so it may name only
-   * what changes the group's members -- `GroupMembershipService/Add` and
-   * `/Erase`. Anything wider would be handed out tenant-wide by the gate,
-   * which never sees which group a call is about.
+   * what changes the group: who is in it (`GroupMembershipService/Add` and
+   * `/Erase`), what it is called (`GroupService/Update`) and that it is there
+   * (`GroupService/Erase`). Anything wider would be handed out tenant-wide by
+   * the gate, which never sees which group a call is about.
    *
    * Attaching one is appointing a manager, and is held to what the appointer
    * holds through a binding: a manager may put people in and may not make
