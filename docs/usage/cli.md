@@ -254,6 +254,73 @@ there is no parent to name it within. Everything else is
 `{"slug": {"alias": …, "<parent>": …}}`, and the parent is whatever the alias is
 unique inside: a tenant for most, a **site** for a team, a **holder** for a key.
 
+### A reference written as a string
+
+Inside `REQ`, wherever a reference is declared, it may be written as the
+string a `NAME` is written as, and the command line expands it before
+anything is sent. `"@newco/loft-viewer"` where a role goes is sent as
+`{"slug":{"alias":"loft-viewer","tenant":{"alias":"newco"}}}`:
+
+```sh
+roster --as admin binding list -o wide '{"filters":[{"role":"@newco/loft-viewer"}]}'
+```
+```
+ID                                     AGE
+01a230d6-279e-…   1s
+01a230d6-2a67-…   1s
+```
+
+It takes what a `NAME` takes: `@tenant/alias` for whatever is named within a
+tenant -- a person or an app's holder, a role, a group, a site -- `@tenant`
+for a tenant, an identifier, and the `#kind` a name may say, which is checked
+against what the field holds. A tenant keeps its `@` here: `"newco"` alone is
+read as an identifier, and refused.
+
+```sh
+roster --as admin holder list -o name '{"filters":[{"tenant":"newco"}]}'
+roster --as admin holder list -o name '{"filters":[{"tenant":"@newco"}]}'
+roster --as admin binding list -o name '{"filters":[{"role":"@newco/loft-viewer#holder"}]}'
+```
+```
+roster: REQ: filters[0]: tenant: not an identifier and not an @alias: invalid uuid
+01a230d6-1921-…
+01a230d6-1992-…
+…
+roster: REQ: filters[0]: role: slug: @newco/loft-viewer#holder names a holder, and this is a role
+```
+
+Where it does not apply:
+
+- **`--in protojson`**, which reads protojson and nothing more -- as a request
+  over HTTP does: the reference there is the object.
+
+  ```sh
+  roster --as admin binding list -o wide --in protojson '{"filters":[{"role":"@newco/loft-viewer"}]}'
+  ```
+  ```
+  roster: REQ: proto: syntax error (line 1:21): unexpected token "@newco/loft-viewer"
+  ```
+- **A team**, which is named within its site and not its tenant, so
+  `@seoul/ops` names nothing. Write the object with its site short, or the
+  team's identifier; as a `NAME`, or as the string, the key and its value,
+  `slug={…}`:
+
+  ```sh
+  roster --as admin team get -o name @seoul/ops
+  roster --as admin team get -o name 'slug={"alias":"ops","site":"@newco/seoul"}'
+  roster --as admin team-membership list -o name '{"filters":[{"team":"slug={\"alias\":\"ops\",\"site\":\"@newco/seoul\"}"}]}'
+  roster --as admin team-membership list -o name '{"filters":[{"team":{"slug":{"alias":"ops","site":"@newco/seoul"}}}]}'
+  ```
+  ```
+  roster: roster.TeamRefBySlug: has no tenant to name
+  01a230d6-239d-…
+  01a230d6-2447-…
+  01a230d6-2447-…
+  ```
+
+[permissions-by-example.md](permissions-by-example.md) writes every reference
+this way, on one company from nothing.
+
 ## What a read and a list answer
 
 What a page's author meets of the generated `Get` and `List`, which no
