@@ -1401,8 +1401,9 @@ name: **a change of the setting is the forms' within a minute.**
   connection's sign-in under it;
 - the account app's recovery form mails nothing and answers `403` with the
   sentence;
-- the user console's form is refused `FailedPrecondition`, *alias: people with
-  an address at … sign in here through … only*, and the page says it.
+- the user console's form is refused `FailedPrecondition`, *address: people
+  with an address at … sign in here through … only* (or *alias:*, for a page
+  that sends the address as an alias), and the page says it.
 
 Somebody who types an alias, or an address at a domain that names no
 connection, is answered as before: the password is checked, and a domain's
