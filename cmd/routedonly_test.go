@@ -610,6 +610,12 @@ func TestAnAddressOfARoutedDomainAtTheUserConsoleIsToldWhereItsPeopleSignIn(t *t
 		x.Equal(codes.FailedPrecondition, status.Code(err), "%v: %v", c, err)
 		x.Contains(status.Convert(err).Message(), "people with an address at contoso.example sign in here through entra only")
 	}
+	// And as the page sends it now, by `address`.
+	_, err = auth.SignIn(metadata.NewOutgoingContext(ctx, arrivingAt(t, "contoso.example")), app.AuthSignInRequest_builder{
+		Address: "someone@contoso.example", Secret: []byte(routedPassword),
+	}.Build())
+	x.Equal(codes.FailedPrecondition, status.Code(err), "%v", err)
+	x.Contains(status.Convert(err).Message(), "address: people with an address at contoso.example sign in here through entra only")
 	x.Equal(before, failures(), "a failure was counted though no secret was checked")
 
 	x.Equal(codes.Unauthenticated, status.Code(signIn("someone", routedPassword)), "an alias")

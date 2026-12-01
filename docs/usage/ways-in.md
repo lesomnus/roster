@@ -947,11 +947,18 @@ with no cookie, and a second call carries that and the code.
 
 ```
 AuthService.SignIn { alias: …, secret: <the password> }                     -> { available: [{kind: "totp"}], continuation: "vc_…" }
+AuthService.SignIn { address: …, secret: <the password> }                   -> the same, by a proved address
 AuthService.SignIn { continuation: "vc_…", kind: "totp", secret: <the code> } -> a cookie
 ```
 
 `secret` is what is proved at each step, as bytes: the password beside the
 alias, the code beside the continuation.
+
+A person names themselves at the user console as at a front door's form: by
+their alias, or by a **proved** address of theirs, `AuthSignInRequest.address`
+-- exactly one of the two, and the page sends what was typed as an address
+where it has an `@`. An address nobody proved, or nobody holds, is answered
+as a wrong password is.
 
 One attempt per password: a wrong code spends the continuation, and is counted
 where a wrong password is. A link a front door hands a browser is the one

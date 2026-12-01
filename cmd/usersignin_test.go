@@ -121,6 +121,54 @@ func TestARosterUserSignsInOnTheirOwnTenantsName(t *testing.T) {
 	})
 }
 
+// TestARosterUserSignsInByAProvedAddressOfTheirs: the user console's form took
+// an alias and nothing else, so an address typed there named nobody and was
+// answered *no* with the right password -- while the manual says a person
+// signs in by a proved address of theirs (`docs/usage/ways-in.md`), and both
+// front doors' forms take one. `AuthSignInRequest.address` is the front doors'
+// road (`vouch.byAddress`): a proved address signs its holder in; an address
+// nobody proved, and one nobody holds, are answered as a wrong secret is; and
+// both an alias and an address, or neither, are refused as an argument.
+func TestARosterUserSignsInByAProvedAddressOfTheirs(t *testing.T) {
+	x := require.New(t)
+	b, ctx := build(t, func(c *cmd.Config) { c.SignIn.Enabled = true })
+
+	_, err := b.Ungated.Host().Add(ctx, app.HostAddRequest_builder{
+		Tenant: app.TenantRef_builder{Id: b.Contoso.Bytes()}.Build(),
+		Name:   "contoso.example",
+	}.Build())
+	x.NoError(err)
+	res, err := b.Ungated.Credential().Issue(ctx, app.CredentialIssueRequest_builder{
+		Holder: app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
+	}.Build())
+	x.NoError(err)
+	secret := []byte(res.GetSecret())
+	proves(t, ctx, b.Server, b.ContosoUser, "someone@contoso.example")
+	_, err = b.Ungated.Email().Add(ctx, app.EmailAddRequest_builder{
+		Holder: app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(), Address: "someone@unproved.example",
+	}.Build())
+	x.NoError(err)
+
+	auth := app.NewAuthServiceClient(pdtest.Serve(t, b.grpc(t)))
+	at := metadata.NewOutgoingContext(ctx, arrivingAt(t, "contoso.example"))
+	signIn := func(req *app.AuthSignInRequest) codes.Code {
+		_, err := auth.SignIn(at, req)
+
+		return status.Code(err)
+	}
+
+	x.Equal(codes.OK, signIn(app.AuthSignInRequest_builder{Address: "Someone@Contoso.example", Secret: secret}.Build()),
+		"a proved address of theirs did not sign them in")
+	x.Equal(codes.Unauthenticated, signIn(app.AuthSignInRequest_builder{Address: "someone@contoso.example", Secret: []byte("not it")}.Build()))
+	x.Equal(codes.Unauthenticated, signIn(app.AuthSignInRequest_builder{Address: "someone@unproved.example", Secret: secret}.Build()),
+		"an address nobody proved")
+	x.Equal(codes.Unauthenticated, signIn(app.AuthSignInRequest_builder{Address: "nobody@contoso.example", Secret: secret}.Build()),
+		"an address nobody holds")
+	x.Equal(codes.InvalidArgument, signIn(app.AuthSignInRequest_builder{Alias: "someone", Address: "someone@contoso.example", Secret: secret}.Build()),
+		"both")
+	x.Equal(codes.InvalidArgument, signIn(app.AuthSignInRequest_builder{Secret: secret}.Build()), "neither")
+}
+
 // TestAnOperatorsCookieNamesNobodyWhereARosterUserSignsIn: with
 // `sign_in.enabled` on, `server.addr` reads a cookie, and the one an operator
 // signed in with names nobody there.

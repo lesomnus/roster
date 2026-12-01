@@ -125,9 +125,10 @@ type authed struct {
 
 func (a authed) SignIn(ctx context.Context, req *app.AuthSignInRequest) (*app.AuthSignInResponse, error) {
 	link, attempt := req.GetLink(), req.GetContinuation()
-	named := req.GetAlias() != ""
+	alias, address := req.GetAlias(), req.GetAddress()
+	named := alias != "" || address != ""
 	// `secret` is what is proved at whichever step this is: the password
-	// beside an alias, the second factor beside a continuation. So one request
+	// beside an alias or an address, the second factor beside a continuation. So one request
 	// cannot carry both, and the step is told by `continuation` alone.
 	secret := len(req.GetSecret()) != 0
 	factor := req.GetKind() != "" || req.GetName() != ""
@@ -158,8 +159,11 @@ func (a authed) SignIn(ctx context.Context, req *app.AuthSignInRequest) (*app.Au
 			"continuation: a proof continues an attempt, and this names none")
 	}
 
+	if alias != "" && address != "" {
+		return nil, status.Error(codes.InvalidArgument, "who: an alias, or an address; not both")
+	}
 	if !named || !secret {
-		return nil, status.Error(codes.InvalidArgument, "both an alias and a password, as secret")
+		return nil, status.Error(codes.InvalidArgument, "both an alias or an address, and a password, as secret")
 	}
 
 	// Which tenant, by the identifier `door` has just read: `VouchWho` takes
@@ -172,13 +176,18 @@ func (a authed) SignIn(ctx context.Context, req *app.AuthSignInRequest) (*app.Au
 	// An address whose people sign in through their domain's connection only,
 	// where the tenant says they do: no secret is checked, and the refusal says
 	// where they sign in, in the words `Vouch.Accept` refuses another
-	// connection with. What was typed is an address where it holds an `@`,
-	// which no alias does. It is about the domain and nobody at it -- one read
+	// connection with. What was typed is an address where it came as one, and
+	// where it came as an alias holding an `@`, which no alias does -- a page
+	// from before `address`. It is about the domain and nobody at it -- one read
 	// of a mail domain, the same for every address of it, before anybody is
 	// looked for -- and under that setting such an address signs nobody in by
 	// a secret, whoever holds it (`vouch.Routed`). A tenant that has not said
 	// it is asked nothing more: the setting is on the row `doorOf` read.
-	if typed := req.GetAlias(); vouch.RoutedOnly(t) && strings.Contains(typed, "@") {
+	field, typed := "address", address
+	if typed == "" {
+		field, typed = "alias", alias
+	}
+	if vouch.RoutedOnly(t) && strings.Contains(typed, "@") {
 		to, err := vouch.RoutesTo(ctx, a.s, t.GetId(), typed)
 		if err != nil {
 			return nil, err
@@ -186,14 +195,17 @@ func (a authed) SignIn(ctx context.Context, req *app.AuthSignInRequest) (*app.Au
 		if to != "" {
 			said := vouch.Route{Domains: []string{front.Domain(typed)}, Connections: []string{to}}.Said()
 
-			return nil, status.Error(codes.FailedPrecondition, "alias: "+said)
+			return nil, status.Error(codes.FailedPrecondition, field+": "+said)
 		}
 	}
 
+	// By address as the front doors' forms are: `vouch.byAddress`, a proved
+	// address only, and for anything else the answer a wrong secret gets.
 	res, err := a.v.VerifyAt(ctx, door, app.VouchVerifyRequest_builder{
 		Who: app.VouchWho_builder{
-			Tenant: app.VouchTenant_builder{Id: door.Bytes()}.Build(),
-			Alias:  req.GetAlias(),
+			Tenant:  app.VouchTenant_builder{Id: door.Bytes()}.Build(),
+			Alias:   alias,
+			Address: address,
 		}.Build(),
 		Secret: req.GetSecret(),
 	}.Build())

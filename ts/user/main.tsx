@@ -215,7 +215,7 @@ function SignIn(props: { onDone: () => void; said?: string | undefined }): React
 		const c = ConnectError.from(e)
 		if (c.code === Code.FailedPrecondition) {
 			setBad(false)
-			setRouted(c.rawMessage.replace(/^alias: /, ''))
+			setRouted(c.rawMessage.replace(/^(alias|address): /, ''))
 			return
 		}
 		setRouted(null)
@@ -308,9 +308,14 @@ function SignIn(props: { onDone: () => void; said?: string | undefined }): React
 						e.preventDefault()
 
 						const f = new FormData(e.currentTarget)
+						// An address where what was typed has an `@`, which no
+						// alias does, and an alias where it has none: a person
+						// signs in by a proved address of theirs
+						// (`docs/usage/ways-in.md`), here as at a front door.
+						const who = String(f.get('alias') ?? '').trim()
 						void auth
 							.signIn({
-								alias: String(f.get('alias') ?? ''),
+								...(who.includes('@') ? { address: who } : { alias: who }),
 								secret: new TextEncoder().encode(String(f.get('password') ?? '')),
 							})
 							.then(answered)
