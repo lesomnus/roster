@@ -205,6 +205,15 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 
 			return
 		}
+		var routed *arrives.Routed
+		if errors.As(err, &routed) {
+			// Somebody of a domain whose people sign in here through another
+			// connection, where the tenant says they do: a refusal too, and
+			// the page says which connection.
+			http.Error(w, routed.Sentence(), http.StatusForbidden)
+
+			return
+		}
 		a.broken(w, r, err)
 
 		return
@@ -225,6 +234,15 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 	if err := a.door.Accept(as, w, frontdoor.Claim{
 		Tenant: o.id.String(), Provider: who.Provider, Subject: who.Subject, Authenticated: who.Authenticated,
 	}); err != nil {
+		// A domain's person through a connection that is not theirs, where
+		// their tenant says they sign in through their own: roster's refusal,
+		// and a page, not this login failing. Any other refusal of `Accept`
+		// is answered as it was -- somebody suspended among them.
+		if routed, ok := arrives.RoutedBy(err); ok {
+			http.Error(w, routed.Sentence(), http.StatusForbidden)
+
+			return
+		}
 		a.broken(w, r, err)
 
 		return

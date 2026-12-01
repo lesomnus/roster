@@ -1116,6 +1116,11 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 		switch status.Code(err) {
 		case codes.OK:
 			why = "ok"
+		case codes.FailedPrecondition:
+			// They are one of a domain's people, whose tenant says they sign
+			// in through their domain's connection, and this is another:
+			// roster writes them no account at it (`server/core/routed.go`).
+			why = "routed"
 		case codes.AlreadyExists:
 			// Either the account is on a row already, theirs or somebody
 			// else's, or they have another account at this provider: roster
@@ -1175,6 +1180,14 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 				"an administrator of your organisation can bring it back, or let it go", http.StatusForbidden)
 			return
 		}
+		var routed *arrives.Routed
+		if errors.As(err, &routed) {
+			// Somebody of a domain whose people sign in here through another
+			// connection, where the tenant says they do: a refusal too, and
+			// the page says which connection.
+			http.Error(w, routed.Sentence(), http.StatusForbidden)
+			return
+		}
 		fmt.Fprintf(os.Stderr, "account: %s/%s: %v\n", who.Provider, who.Subject, err)
 		http.Error(w, "cannot sign in", http.StatusInternalServerError)
 		return
@@ -1188,6 +1201,12 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 		// doors they passed through.
 		at := front.Hostname(f.next.Host)
 		handed, err := a.door.HandOn(as, w, claimOf(f.tenant, who), at)
+		if routed, ok := arrives.RoutedBy(err); ok {
+			// roster's refusal of a domain's person through a connection that
+			// is not theirs: a page, as below.
+			http.Error(w, routed.Sentence(), http.StatusForbidden)
+			return
+		}
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "account: hand %s/%s on to %s: %v\n", who.Provider, who.Subject, at, err)
 			http.Error(w, "cannot sign in", http.StatusInternalServerError)
@@ -1201,6 +1220,14 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 	// `Accept` resolves the claim on roster's side and mints the delegation;
 	// the session is this app's and says nothing about the provider.
 	if err := a.door.Accept(as, w, claimOf(f.tenant, who)); err != nil {
+		// A domain's person through a connection that is not theirs, where
+		// their tenant says they sign in through their own: roster's refusal,
+		// and a page, not this app failing. Any other refusal of `Accept` is
+		// answered as it was -- somebody suspended among them.
+		if routed, ok := arrives.RoutedBy(err); ok {
+			http.Error(w, routed.Sentence(), http.StatusForbidden)
+			return
+		}
 		fmt.Fprintf(os.Stderr, "account: accept %s/%s: %v\n", who.Provider, who.Subject, err)
 		http.Error(w, "cannot sign in", http.StatusInternalServerError)
 		return
@@ -1535,7 +1562,12 @@ func (a *App) recover(w http.ResponseWriter, r *http.Request) {
 //
 // What spending a link refuses of its holder -- erased, suspended, a tenant
 // closed (`vouch.row`) -- is in that list too, so a link this says would work
-// is one that works when it is followed, unless one of those changes first.
+// is one that works when it is followed, unless one of those changes first --
+// or unless its holder is one of a domain's people whose tenant says they sign
+// in through their domain's connection only (`config.routed_only`): roster
+// refuses them a recovery link where it is redeemed, once it has held, and not
+// where it is minted, so that the recovery form tells nobody who is one; and
+// this app, which holds no list of anybody's addresses, cannot ask it either.
 // `TestARecoveryLinkGoesOutOnlyWhereItWouldWork` holds this and roster to the
 // same answer, state by state.
 //

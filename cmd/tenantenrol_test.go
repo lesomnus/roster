@@ -161,7 +161,7 @@ func TestASettingAFileDoesNotMentionSurvivesItsApply(t *testing.T) {
 		Ref:         app.TenantRef_builder{Alias: z.Ptr("acme")}.Build(),
 		DateUpdated: enrolRead(t, b, "acme").GetDateUpdated(),
 		Config: app.TenantConfig_builder{
-			Leave: true, Enrol: app.TenantEnrol_TENANT_ENROL_DOMAINS,
+			Leave: true, Enrol: app.TenantEnrol_TENANT_ENROL_DOMAINS, RoutedOnly: true,
 			Profile: app.TenantProfile_builder{Fill: true}.Build(),
 		}.Build(),
 	}.Build())
@@ -175,6 +175,7 @@ func TestASettingAFileDoesNotMentionSurvivesItsApply(t *testing.T) {
 	x.True(c.GetLeave())
 	x.True(c.GetProfile().GetFill())
 	x.Equal(app.TenantEnrol_TENANT_ENROL_DOMAINS, c.GetEnrol(), "a setting the file does not mention was erased by applying it")
+	x.True(c.GetRoutedOnly(), "a setting the file does not mention was erased by applying it")
 }
 
 // TestATenantsEnrolIsOneOfTheLevels: a number no level is named by is

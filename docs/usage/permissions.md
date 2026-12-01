@@ -318,7 +318,8 @@ its methods say:
 
 - the tenant itself: `TenantService`'s `Close`, `Restore` and `Update` --
   shutting everybody out, letting them back, and setting how all of them sign in
-  (`config.password`, `config.leave`, `config.enrol`, `front_door`);
+  (`config.password`, `config.leave`, `config.enrol`, `config.routed_only`,
+  `front_door`);
 - the directories its people arrive through (`Connection`), the names it answers
   at and the claims to them (`Host`, `HostProof`), where an address at its
   domains signs in (`MailDomain`), who an app's key is answered as

@@ -1127,6 +1127,15 @@ func authTime(v any) time.Time {
 // signs in through this provider by another account, which roster refuses as
 // a second account at one provider: [ErrAnotherAccount].
 //
+// # And so is an address whose people sign in elsewhere
+//
+// Where the tenant says its domains' people sign in through their domain's
+// connection only, an address verified at a mail domain of it that routes to
+// another connection than this arrival's counts for nothing: it matches no
+// invitation and enrols nobody, and somebody nobody has linked is answered
+// [ErrRouted] before anything is written. A first link roster refuses for the
+// person the policy found, who is one of a domain's people, is [ErrRouted] too.
+//
 // # And so is somebody who was erased
 //
 // Their account here and the address they proved outlive them until they are
@@ -1171,6 +1180,15 @@ func (p *Providers) Known(ctx context.Context, enrol Enrol, who *Caller) (pdid.I
 		}
 	}
 
+	// An address whose people sign in through another connection counts for
+	// nothing here: it matches no invitation and enrols nobody, and the
+	// arrival is refused before anything is written ([ErrRouted]).
+	if r, err := p.elsewhere(ctx, *who); err != nil {
+		return pdid.Nil, err
+	} else if r != nil {
+		return pdid.Nil, r
+	}
+
 	if enrol == nil {
 		enrol = Invited()
 	}
@@ -1183,6 +1201,17 @@ func (p *Providers) Known(ctx context.Context, enrol Enrol, who *Caller) (pdid.I
 		Provider: who.Provider,
 		Subject:  who.Subject,
 	}.Build())
+	if r, ok := RoutedBy(err); ok {
+		// The person the policy found is one of a domain's people, whose
+		// tenant says they sign in through their domain's connection, and
+		// this is another: roster writes them no account here. The same
+		// refusal as an address of theirs arriving here ([ErrRouted]), and
+		// not [ErrUnlinked] -- no administrator links it.
+		slog.InfoContext(ctx, "arrives: not linked, because whoever this is signs in through their domain's connection",
+			"tenant", who.TenantAlias, "holder", id.String(), "provider", who.Provider, "subject", who.Subject, "err", err)
+
+		return pdid.Nil, r
+	}
 	if status.Code(err) == codes.PermissionDenied {
 		// roster's answer about this write and this person, and not a fault
 		// of anybody's ([ErrUnlinked]). Said here once, for both front doors,
@@ -1507,6 +1536,14 @@ func (p *Providers) attestAgain(ctx context.Context, who pdid.Id, link *rstr.Ide
 		}.Build(),
 	}.Build())
 	if err == nil && attestsNothing(held, who, from.Verified) {
+		return
+	}
+
+	// Nor an address whose people sign in through another connection: it is
+	// not this one's to prove (`EmailService/Attest` refuses it), and the
+	// sign-in is `Accept`'s to decide ([ErrRouted]). Asked only where the
+	// call would write.
+	if r, err := p.elsewhere(ctx, from); err != nil || r != nil {
 		return
 	}
 
