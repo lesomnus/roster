@@ -8,41 +8,7 @@ import (
 	fmt "fmt"
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
-	access "github.com/lesomnus/roster/internal/ent/access"
-	apikey "github.com/lesomnus/roster/internal/ent/apikey"
-	archived "github.com/lesomnus/roster/internal/ent/archived"
-	audit "github.com/lesomnus/roster/internal/ent/audit"
-	badge "github.com/lesomnus/roster/internal/ent/badge"
-	binding "github.com/lesomnus/roster/internal/ent/binding"
-	connection "github.com/lesomnus/roster/internal/ent/connection"
-	consent "github.com/lesomnus/roster/internal/ent/consent"
-	continuation "github.com/lesomnus/roster/internal/ent/continuation"
-	credential "github.com/lesomnus/roster/internal/ent/credential"
-	delegation "github.com/lesomnus/roster/internal/ent/delegation"
-	email "github.com/lesomnus/roster/internal/ent/email"
-	group "github.com/lesomnus/roster/internal/ent/group"
-	groupexposure "github.com/lesomnus/roster/internal/ent/groupexposure"
-	groupmembership "github.com/lesomnus/roster/internal/ent/groupmembership"
-	holder "github.com/lesomnus/roster/internal/ent/holder"
-	host "github.com/lesomnus/roster/internal/ent/host"
-	hostproof "github.com/lesomnus/roster/internal/ent/hostproof"
-	identity "github.com/lesomnus/roster/internal/ent/identity"
-	link "github.com/lesomnus/roster/internal/ent/link"
-	maildomain "github.com/lesomnus/roster/internal/ent/maildomain"
-	nomination "github.com/lesomnus/roster/internal/ent/nomination"
-	outbox "github.com/lesomnus/roster/internal/ent/outbox"
-	owed "github.com/lesomnus/roster/internal/ent/owed"
-	phone "github.com/lesomnus/roster/internal/ent/phone"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
-	relation "github.com/lesomnus/roster/internal/ent/relation"
-	role "github.com/lesomnus/roster/internal/ent/role"
-	rowseal "github.com/lesomnus/roster/internal/ent/rowseal"
-	session "github.com/lesomnus/roster/internal/ent/session"
-	site "github.com/lesomnus/roster/internal/ent/site"
-	sitemembership "github.com/lesomnus/roster/internal/ent/sitemembership"
-	team "github.com/lesomnus/roster/internal/ent/team"
-	teammembership "github.com/lesomnus/roster/internal/ent/teammembership"
-	tenant "github.com/lesomnus/roster/internal/ent/tenant"
 	rstr "github.com/lesomnus/roster/rstr"
 	ent1 "github.com/protobuf-orm/ent"
 	dialect "github.com/protobuf-orm/ent/dialect"
@@ -57,6 +23,43 @@ import (
 	strings "strings"
 	time "time"
 	uuid "uuid"
+)
+
+import (
+	entAccess "github.com/lesomnus/roster/internal/ent/access"
+	entApiKey "github.com/lesomnus/roster/internal/ent/apikey"
+	entArchived "github.com/lesomnus/roster/internal/ent/archived"
+	entAudit "github.com/lesomnus/roster/internal/ent/audit"
+	entBadge "github.com/lesomnus/roster/internal/ent/badge"
+	entBinding "github.com/lesomnus/roster/internal/ent/binding"
+	entConnection "github.com/lesomnus/roster/internal/ent/connection"
+	entConsent "github.com/lesomnus/roster/internal/ent/consent"
+	entContinuation "github.com/lesomnus/roster/internal/ent/continuation"
+	entCredential "github.com/lesomnus/roster/internal/ent/credential"
+	entDelegation "github.com/lesomnus/roster/internal/ent/delegation"
+	entEmail "github.com/lesomnus/roster/internal/ent/email"
+	entGroup "github.com/lesomnus/roster/internal/ent/group"
+	entGroupExposure "github.com/lesomnus/roster/internal/ent/groupexposure"
+	entGroupMembership "github.com/lesomnus/roster/internal/ent/groupmembership"
+	entHolder "github.com/lesomnus/roster/internal/ent/holder"
+	entHost "github.com/lesomnus/roster/internal/ent/host"
+	entHostProof "github.com/lesomnus/roster/internal/ent/hostproof"
+	entIdentity "github.com/lesomnus/roster/internal/ent/identity"
+	entLink "github.com/lesomnus/roster/internal/ent/link"
+	entMailDomain "github.com/lesomnus/roster/internal/ent/maildomain"
+	entNomination "github.com/lesomnus/roster/internal/ent/nomination"
+	entOutbox "github.com/lesomnus/roster/internal/ent/outbox"
+	entOwed "github.com/lesomnus/roster/internal/ent/owed"
+	entPhone "github.com/lesomnus/roster/internal/ent/phone"
+	entRelation "github.com/lesomnus/roster/internal/ent/relation"
+	entRole "github.com/lesomnus/roster/internal/ent/role"
+	entRowSeal "github.com/lesomnus/roster/internal/ent/rowseal"
+	entSession "github.com/lesomnus/roster/internal/ent/session"
+	entSite "github.com/lesomnus/roster/internal/ent/site"
+	entSiteMembership "github.com/lesomnus/roster/internal/ent/sitemembership"
+	entTeam "github.com/lesomnus/roster/internal/ent/team"
+	entTeamMembership "github.com/lesomnus/roster/internal/ent/teammembership"
+	entTenant "github.com/lesomnus/roster/internal/ent/tenant"
 )
 
 // Store is what every server of this package runs with: the client its
@@ -930,7 +933,7 @@ func (ss Scopes) TenantScope(ctx context.Context) (predicate.Tenant, error) {
 		return nil, nil
 	}
 
-	return tenant.And(ps...), nil
+	return entTenant.And(ps...), nil
 }
 
 func (ss Scopes) HolderScope(ctx context.Context) (predicate.Holder, error) {
@@ -950,7 +953,7 @@ func (ss Scopes) HolderScope(ctx context.Context) (predicate.Holder, error) {
 		return nil, nil
 	}
 
-	return holder.And(ps...), nil
+	return entHolder.And(ps...), nil
 }
 
 func (ss Scopes) ApiKeyScope(ctx context.Context) (predicate.ApiKey, error) {
@@ -970,7 +973,7 @@ func (ss Scopes) ApiKeyScope(ctx context.Context) (predicate.ApiKey, error) {
 		return nil, nil
 	}
 
-	return apikey.And(ps...), nil
+	return entApiKey.And(ps...), nil
 }
 
 func (ss Scopes) BadgeScope(ctx context.Context) (predicate.Badge, error) {
@@ -990,7 +993,7 @@ func (ss Scopes) BadgeScope(ctx context.Context) (predicate.Badge, error) {
 		return nil, nil
 	}
 
-	return badge.And(ps...), nil
+	return entBadge.And(ps...), nil
 }
 
 func (ss Scopes) ConnectionScope(ctx context.Context) (predicate.Connection, error) {
@@ -1010,7 +1013,7 @@ func (ss Scopes) ConnectionScope(ctx context.Context) (predicate.Connection, err
 		return nil, nil
 	}
 
-	return connection.And(ps...), nil
+	return entConnection.And(ps...), nil
 }
 
 func (ss Scopes) ConsentScope(ctx context.Context) (predicate.Consent, error) {
@@ -1030,7 +1033,7 @@ func (ss Scopes) ConsentScope(ctx context.Context) (predicate.Consent, error) {
 		return nil, nil
 	}
 
-	return consent.And(ps...), nil
+	return entConsent.And(ps...), nil
 }
 
 func (ss Scopes) ContinuationScope(ctx context.Context) (predicate.Continuation, error) {
@@ -1050,7 +1053,7 @@ func (ss Scopes) ContinuationScope(ctx context.Context) (predicate.Continuation,
 		return nil, nil
 	}
 
-	return continuation.And(ps...), nil
+	return entContinuation.And(ps...), nil
 }
 
 func (ss Scopes) CredentialScope(ctx context.Context) (predicate.Credential, error) {
@@ -1070,7 +1073,7 @@ func (ss Scopes) CredentialScope(ctx context.Context) (predicate.Credential, err
 		return nil, nil
 	}
 
-	return credential.And(ps...), nil
+	return entCredential.And(ps...), nil
 }
 
 func (ss Scopes) IdentityScope(ctx context.Context) (predicate.Identity, error) {
@@ -1090,7 +1093,7 @@ func (ss Scopes) IdentityScope(ctx context.Context) (predicate.Identity, error) 
 		return nil, nil
 	}
 
-	return identity.And(ps...), nil
+	return entIdentity.And(ps...), nil
 }
 
 func (ss Scopes) EmailScope(ctx context.Context) (predicate.Email, error) {
@@ -1110,7 +1113,7 @@ func (ss Scopes) EmailScope(ctx context.Context) (predicate.Email, error) {
 		return nil, nil
 	}
 
-	return email.And(ps...), nil
+	return entEmail.And(ps...), nil
 }
 
 func (ss Scopes) DelegationScope(ctx context.Context) (predicate.Delegation, error) {
@@ -1130,7 +1133,7 @@ func (ss Scopes) DelegationScope(ctx context.Context) (predicate.Delegation, err
 		return nil, nil
 	}
 
-	return delegation.And(ps...), nil
+	return entDelegation.And(ps...), nil
 }
 
 func (ss Scopes) SiteScope(ctx context.Context) (predicate.Site, error) {
@@ -1150,7 +1153,7 @@ func (ss Scopes) SiteScope(ctx context.Context) (predicate.Site, error) {
 		return nil, nil
 	}
 
-	return site.And(ps...), nil
+	return entSite.And(ps...), nil
 }
 
 func (ss Scopes) GroupScope(ctx context.Context) (predicate.Group, error) {
@@ -1170,7 +1173,7 @@ func (ss Scopes) GroupScope(ctx context.Context) (predicate.Group, error) {
 		return nil, nil
 	}
 
-	return group.And(ps...), nil
+	return entGroup.And(ps...), nil
 }
 
 func (ss Scopes) GroupExposureScope(ctx context.Context) (predicate.GroupExposure, error) {
@@ -1190,7 +1193,7 @@ func (ss Scopes) GroupExposureScope(ctx context.Context) (predicate.GroupExposur
 		return nil, nil
 	}
 
-	return groupexposure.And(ps...), nil
+	return entGroupExposure.And(ps...), nil
 }
 
 func (ss Scopes) HostScope(ctx context.Context) (predicate.Host, error) {
@@ -1210,7 +1213,7 @@ func (ss Scopes) HostScope(ctx context.Context) (predicate.Host, error) {
 		return nil, nil
 	}
 
-	return host.And(ps...), nil
+	return entHost.And(ps...), nil
 }
 
 func (ss Scopes) MailDomainScope(ctx context.Context) (predicate.MailDomain, error) {
@@ -1230,7 +1233,7 @@ func (ss Scopes) MailDomainScope(ctx context.Context) (predicate.MailDomain, err
 		return nil, nil
 	}
 
-	return maildomain.And(ps...), nil
+	return entMailDomain.And(ps...), nil
 }
 
 func (ss Scopes) HostProofScope(ctx context.Context) (predicate.HostProof, error) {
@@ -1250,7 +1253,7 @@ func (ss Scopes) HostProofScope(ctx context.Context) (predicate.HostProof, error
 		return nil, nil
 	}
 
-	return hostproof.And(ps...), nil
+	return entHostProof.And(ps...), nil
 }
 
 func (ss Scopes) LinkScope(ctx context.Context) (predicate.Link, error) {
@@ -1270,7 +1273,7 @@ func (ss Scopes) LinkScope(ctx context.Context) (predicate.Link, error) {
 		return nil, nil
 	}
 
-	return link.And(ps...), nil
+	return entLink.And(ps...), nil
 }
 
 func (ss Scopes) TeamScope(ctx context.Context) (predicate.Team, error) {
@@ -1290,7 +1293,7 @@ func (ss Scopes) TeamScope(ctx context.Context) (predicate.Team, error) {
 		return nil, nil
 	}
 
-	return team.And(ps...), nil
+	return entTeam.And(ps...), nil
 }
 
 func (ss Scopes) RoleScope(ctx context.Context) (predicate.Role, error) {
@@ -1310,7 +1313,7 @@ func (ss Scopes) RoleScope(ctx context.Context) (predicate.Role, error) {
 		return nil, nil
 	}
 
-	return role.And(ps...), nil
+	return entRole.And(ps...), nil
 }
 
 func (ss Scopes) BindingScope(ctx context.Context) (predicate.Binding, error) {
@@ -1330,7 +1333,7 @@ func (ss Scopes) BindingScope(ctx context.Context) (predicate.Binding, error) {
 		return nil, nil
 	}
 
-	return binding.And(ps...), nil
+	return entBinding.And(ps...), nil
 }
 
 func (ss Scopes) SiteMembershipScope(ctx context.Context) (predicate.SiteMembership, error) {
@@ -1350,7 +1353,7 @@ func (ss Scopes) SiteMembershipScope(ctx context.Context) (predicate.SiteMembers
 		return nil, nil
 	}
 
-	return sitemembership.And(ps...), nil
+	return entSiteMembership.And(ps...), nil
 }
 
 func (ss Scopes) TeamMembershipScope(ctx context.Context) (predicate.TeamMembership, error) {
@@ -1370,7 +1373,7 @@ func (ss Scopes) TeamMembershipScope(ctx context.Context) (predicate.TeamMembers
 		return nil, nil
 	}
 
-	return teammembership.And(ps...), nil
+	return entTeamMembership.And(ps...), nil
 }
 
 func (ss Scopes) GroupMembershipScope(ctx context.Context) (predicate.GroupMembership, error) {
@@ -1390,7 +1393,7 @@ func (ss Scopes) GroupMembershipScope(ctx context.Context) (predicate.GroupMembe
 		return nil, nil
 	}
 
-	return groupmembership.And(ps...), nil
+	return entGroupMembership.And(ps...), nil
 }
 
 func (ss Scopes) NominationScope(ctx context.Context) (predicate.Nomination, error) {
@@ -1410,7 +1413,7 @@ func (ss Scopes) NominationScope(ctx context.Context) (predicate.Nomination, err
 		return nil, nil
 	}
 
-	return nomination.And(ps...), nil
+	return entNomination.And(ps...), nil
 }
 
 func (ss Scopes) PhoneScope(ctx context.Context) (predicate.Phone, error) {
@@ -1430,7 +1433,7 @@ func (ss Scopes) PhoneScope(ctx context.Context) (predicate.Phone, error) {
 		return nil, nil
 	}
 
-	return phone.And(ps...), nil
+	return entPhone.And(ps...), nil
 }
 
 func (ss Scopes) RelationScope(ctx context.Context) (predicate.Relation, error) {
@@ -1450,7 +1453,7 @@ func (ss Scopes) RelationScope(ctx context.Context) (predicate.Relation, error) 
 		return nil, nil
 	}
 
-	return relation.And(ps...), nil
+	return entRelation.And(ps...), nil
 }
 
 func (ss Scopes) SessionScope(ctx context.Context) (predicate.Session, error) {
@@ -1470,7 +1473,7 @@ func (ss Scopes) SessionScope(ctx context.Context) (predicate.Session, error) {
 		return nil, nil
 	}
 
-	return session.And(ps...), nil
+	return entSession.And(ps...), nil
 }
 
 func (ss Scopes) AccessScope(ctx context.Context) (predicate.Access, error) {
@@ -1490,7 +1493,7 @@ func (ss Scopes) AccessScope(ctx context.Context) (predicate.Access, error) {
 		return nil, nil
 	}
 
-	return access.And(ps...), nil
+	return entAccess.And(ps...), nil
 }
 
 func (ss Scopes) ArchivedScope(ctx context.Context) (predicate.Archived, error) {
@@ -1510,7 +1513,7 @@ func (ss Scopes) ArchivedScope(ctx context.Context) (predicate.Archived, error) 
 		return nil, nil
 	}
 
-	return archived.And(ps...), nil
+	return entArchived.And(ps...), nil
 }
 
 func (ss Scopes) AuditScope(ctx context.Context) (predicate.Audit, error) {
@@ -1530,7 +1533,7 @@ func (ss Scopes) AuditScope(ctx context.Context) (predicate.Audit, error) {
 		return nil, nil
 	}
 
-	return audit.And(ps...), nil
+	return entAudit.And(ps...), nil
 }
 
 func (ss Scopes) OutboxScope(ctx context.Context) (predicate.Outbox, error) {
@@ -1550,7 +1553,7 @@ func (ss Scopes) OutboxScope(ctx context.Context) (predicate.Outbox, error) {
 		return nil, nil
 	}
 
-	return outbox.And(ps...), nil
+	return entOutbox.And(ps...), nil
 }
 
 func (ss Scopes) OwedScope(ctx context.Context) (predicate.Owed, error) {
@@ -1570,7 +1573,7 @@ func (ss Scopes) OwedScope(ctx context.Context) (predicate.Owed, error) {
 		return nil, nil
 	}
 
-	return owed.And(ps...), nil
+	return entOwed.And(ps...), nil
 }
 
 func (ss Scopes) RowSealScope(ctx context.Context) (predicate.RowSeal, error) {
@@ -1590,7 +1593,7 @@ func (ss Scopes) RowSealScope(ctx context.Context) (predicate.RowSeal, error) {
 		return nil, nil
 	}
 
-	return rowseal.And(ps...), nil
+	return entRowSeal.And(ps...), nil
 }
 
 // Minter decides the key a row is stored under. It is asked once per Add,

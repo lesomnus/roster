@@ -6,9 +6,12 @@ package bare
 import (
 	context "context"
 	ent "github.com/lesomnus/roster/internal/ent"
-	archived "github.com/lesomnus/roster/internal/ent/archived"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
 	rstr "github.com/lesomnus/roster/rstr"
+)
+
+import (
+	entArchived "github.com/lesomnus/roster/internal/ent/archived"
 )
 
 type ArchivedServiceServer struct {
@@ -60,7 +63,7 @@ func ArchivedNarrow(ctx context.Context, scope Scope, p predicate.Archived) (pre
 	case 1:
 		return ps[0], nil
 	default:
-		return archived.And(ps...), nil
+		return entArchived.And(ps...), nil
 	}
 }
 

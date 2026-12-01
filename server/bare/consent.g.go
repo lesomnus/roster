@@ -8,7 +8,6 @@ import (
 	errors "errors"
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
-	consent "github.com/lesomnus/roster/internal/ent/consent"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
 	rstr "github.com/lesomnus/roster/rstr"
 	dialect "github.com/protobuf-orm/ent/dialect"
@@ -22,6 +21,10 @@ import (
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	uuid "uuid"
+)
+
+import (
+	entConsent "github.com/lesomnus/roster/internal/ent/consent"
 )
 
 type ConsentServiceServer struct {
@@ -57,7 +60,7 @@ func ConsentNarrow(ctx context.Context, scope Scope, p predicate.Consent) (predi
 	ps := make([]predicate.Consent, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, consent.DateErasedIsNil())
+	ps = append(ps, entConsent.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -77,7 +80,7 @@ func ConsentNarrow(ctx context.Context, scope Scope, p predicate.Consent) (predi
 	case 1:
 		return ps[0], nil
 	default:
-		return consent.And(ps...), nil
+		return entConsent.And(ps...), nil
 	}
 }
 
@@ -289,53 +292,53 @@ func (s ConsentServiceServer) Get(ctx context.Context, req *rstr.ConsentGetReque
 }
 
 func selectConsentKey(q *ent.ConsentQuery) {
-	q.Select(consent.FieldId)
+	q.Select(entConsent.FieldId)
 }
 
 func ConsentSelectedFields(m *rstr.ConsentSelect) []string {
 	if m.GetAll() {
-		return consent.Columns
+		return entConsent.Columns
 	}
 
-	vs := make([]string, 0, len(consent.Columns))
+	vs := make([]string, 0, len(entConsent.Columns))
 	{
-		vs = append(vs, consent.FieldId)
+		vs = append(vs, entConsent.FieldId)
 	}
 	if m.GetApp() {
-		vs = append(vs, consent.FieldApp)
+		vs = append(vs, entConsent.FieldApp)
 	}
 	if m.GetScope() {
-		vs = append(vs, consent.FieldScope)
+		vs = append(vs, entConsent.FieldScope)
 	}
 	if m.GetDocument() {
-		vs = append(vs, consent.FieldDocument)
+		vs = append(vs, entConsent.FieldDocument)
 	}
 	if m.GetTenantId() {
-		vs = append(vs, consent.FieldTenantId)
+		vs = append(vs, entConsent.FieldTenantId)
 	}
 	if m.GetVersion() {
-		vs = append(vs, consent.FieldVersion)
+		vs = append(vs, entConsent.FieldVersion)
 	}
 	if m.GetAct() {
-		vs = append(vs, consent.FieldAct)
+		vs = append(vs, entConsent.FieldAct)
 	}
 	if m.GetOptional() {
-		vs = append(vs, consent.FieldOptional)
+		vs = append(vs, entConsent.FieldOptional)
 	}
 	if m.GetClient() {
-		vs = append(vs, consent.FieldClient)
+		vs = append(vs, entConsent.FieldClient)
 	}
 	if m.GetSeq() {
-		vs = append(vs, consent.FieldSeq)
+		vs = append(vs, entConsent.FieldSeq)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, consent.FieldDateUpdated)
+		vs = append(vs, entConsent.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, consent.FieldDateErased)
+		vs = append(vs, entConsent.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, consent.FieldDateCreated)
+		vs = append(vs, entConsent.FieldDateCreated)
 	}
 
 	return vs
@@ -427,7 +430,7 @@ func ConsentGetKey(ctx context.Context, db *ent.Client, ref *rstr.ConsentRef) (u
 var consentOrmEntity = ormpatch.MustEntityOf(rstr.File_app_consent_proto, "Consent")
 
 var consentPatchColumns = entpatch.Columns{
-	1: consent.FieldId, 2: consent.HolderColumn, 8: consent.FieldApp, 9: consent.FieldScope, 10: consent.FieldDocument, 11: consent.FieldTenantId, 12: consent.FieldVersion, 16: consent.FieldAct, 17: consent.FieldOptional, 18: consent.FieldClient, 19: consent.FieldSeq, 13: consent.FieldDateUpdated, 14: consent.FieldDateErased, 15: consent.FieldDateCreated}
+	1: entConsent.FieldId, 2: entConsent.HolderColumn, 8: entConsent.FieldApp, 9: entConsent.FieldScope, 10: entConsent.FieldDocument, 11: entConsent.FieldTenantId, 12: entConsent.FieldVersion, 16: entConsent.FieldAct, 17: entConsent.FieldOptional, 18: entConsent.FieldClient, 19: entConsent.FieldSeq, 13: entConsent.FieldDateUpdated, 14: entConsent.FieldDateErased, 15: entConsent.FieldDateCreated}
 
 func (s ConsentServiceServer) apply(ctx context.Context, ref *rstr.ConsentRef, doc *patchpb.Patch, by string) (*rstr.Consent, error) {
 	plan := &ormpatch.Plan{Entity: consentOrmEntity}
@@ -473,7 +476,7 @@ func (s ConsentServiceServer) apply(ctx context.Context, ref *rstr.ConsentRef, d
 	}
 	at := &rstr.ConsentRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, consent.IdEQ(k))
+	p, err := s.narrow(ctx, entConsent.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
@@ -596,7 +599,7 @@ func (s ConsentServiceServer) Erase(ctx context.Context, req *rstr.ConsentRef) (
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Consent.Query().Where(p).Select(consent.FieldId).Only(ctx)
+			v, err = st.Db.Consent.Query().Where(p).Select(entConsent.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -609,7 +612,7 @@ func (s ConsentServiceServer) Erase(ctx context.Context, req *rstr.ConsentRef) (
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = consent.And(p, consent.IdEQ(v.Id))
+		p = entConsent.And(p, entConsent.IdEQ(v.Id))
 	}
 
 	tx.Writing()
@@ -654,7 +657,7 @@ func ConsentPick(req *rstr.ConsentRef) (predicate.Consent, error) {
 		return nil, err
 	}
 
-	return consent.And(consent.DateErasedIsNil(), p), nil
+	return entConsent.And(entConsent.DateErasedIsNil(), p), nil
 }
 
 func pickConsent(req *rstr.ConsentRef) (predicate.Consent, error) {
@@ -663,7 +666,7 @@ func pickConsent(req *rstr.ConsentRef) (predicate.Consent, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return consent.IdEQ(v), nil
+			return entConsent.IdEQ(v), nil
 		}
 	case rstr.ConsentRef_Acts_case:
 		k := req.GetActs()
@@ -671,18 +674,18 @@ func pickConsent(req *rstr.ConsentRef) (predicate.Consent, error) {
 		if p, err := HolderPick(k.GetHolder()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "acts.holder: %s", err)
 		} else {
-			ps = append(ps, consent.HasHolderWith(p))
+			ps = append(ps, entConsent.HasHolderWith(p))
 		}
 		if v, err := entuuid.FromBytes(k.GetApp()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "acts.app: %s", err)
 		} else {
-			ps = append(ps, consent.AppEQ(v))
+			ps = append(ps, entConsent.AppEQ(v))
 		}
-		ps = append(ps, consent.ScopeEQ(k.GetScope()))
-		ps = append(ps, consent.DocumentEQ(k.GetDocument()))
-		ps = append(ps, consent.VersionEQ(k.GetVersion()))
-		ps = append(ps, consent.SeqEQ(k.GetSeq()))
-		return consent.And(ps...), nil
+		ps = append(ps, entConsent.ScopeEQ(k.GetScope()))
+		ps = append(ps, entConsent.DocumentEQ(k.GetDocument()))
+		ps = append(ps, entConsent.VersionEQ(k.GetVersion()))
+		ps = append(ps, entConsent.SeqEQ(k.GetSeq()))
+		return entConsent.And(ps...), nil
 	case rstr.ConsentRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Consent")
 	default:

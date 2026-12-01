@@ -8,7 +8,6 @@ import (
 	errors "errors"
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
-	badge "github.com/lesomnus/roster/internal/ent/badge"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
 	rstr "github.com/lesomnus/roster/rstr"
 	dialect "github.com/protobuf-orm/ent/dialect"
@@ -22,6 +21,10 @@ import (
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	uuid "uuid"
+)
+
+import (
+	entBadge "github.com/lesomnus/roster/internal/ent/badge"
 )
 
 type BadgeServiceServer struct {
@@ -57,7 +60,7 @@ func BadgeNarrow(ctx context.Context, scope Scope, p predicate.Badge) (predicate
 	ps := make([]predicate.Badge, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, badge.DateErasedIsNil())
+	ps = append(ps, entBadge.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -77,7 +80,7 @@ func BadgeNarrow(ctx context.Context, scope Scope, p predicate.Badge) (predicate
 	case 1:
 		return ps[0], nil
 	default:
-		return badge.And(ps...), nil
+		return entBadge.And(ps...), nil
 	}
 }
 
@@ -286,44 +289,44 @@ func (s BadgeServiceServer) Get(ctx context.Context, req *rstr.BadgeGetRequest) 
 }
 
 func selectBadgeKey(q *ent.BadgeQuery) {
-	q.Select(badge.FieldId)
+	q.Select(entBadge.FieldId)
 }
 
 func BadgeSelectedFields(m *rstr.BadgeSelect) []string {
 	if m.GetAll() {
-		return badge.Columns
+		return entBadge.Columns
 	}
 
-	vs := make([]string, 0, len(badge.Columns))
+	vs := make([]string, 0, len(entBadge.Columns))
 	{
-		vs = append(vs, badge.FieldId)
+		vs = append(vs, entBadge.FieldId)
 	}
 	if m.GetCode() {
-		vs = append(vs, badge.FieldCode)
+		vs = append(vs, entBadge.FieldCode)
 	}
 	if m.GetSecret() {
-		vs = append(vs, badge.FieldSecret)
+		vs = append(vs, entBadge.FieldSecret)
 	}
 	if m.GetFailures() {
-		vs = append(vs, badge.FieldFailures)
+		vs = append(vs, entBadge.FieldFailures)
 	}
 	if m.GetDateLocked() {
-		vs = append(vs, badge.FieldDateLocked)
+		vs = append(vs, entBadge.FieldDateLocked)
 	}
 	if m.GetDateRotated() {
-		vs = append(vs, badge.FieldDateRotated)
+		vs = append(vs, entBadge.FieldDateRotated)
 	}
 	if m.GetTenantId() {
-		vs = append(vs, badge.FieldTenantId)
+		vs = append(vs, entBadge.FieldTenantId)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, badge.FieldDateUpdated)
+		vs = append(vs, entBadge.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, badge.FieldDateErased)
+		vs = append(vs, entBadge.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, badge.FieldDateCreated)
+		vs = append(vs, entBadge.FieldDateCreated)
 	}
 
 	return vs
@@ -415,7 +418,7 @@ func BadgeGetKey(ctx context.Context, db *ent.Client, ref *rstr.BadgeRef) (uuid.
 var badgeOrmEntity = ormpatch.MustEntityOf(rstr.File_app_badge_proto, "Badge")
 
 var badgePatchColumns = entpatch.Columns{
-	1: badge.FieldId, 2: badge.HolderColumn, 8: badge.FieldCode, 9: badge.FieldSecret, 10: badge.FieldFailures, 11: badge.FieldDateLocked, 12: badge.FieldDateRotated, 16: badge.FieldTenantId, 13: badge.FieldDateUpdated, 14: badge.FieldDateErased, 15: badge.FieldDateCreated}
+	1: entBadge.FieldId, 2: entBadge.HolderColumn, 8: entBadge.FieldCode, 9: entBadge.FieldSecret, 10: entBadge.FieldFailures, 11: entBadge.FieldDateLocked, 12: entBadge.FieldDateRotated, 16: entBadge.FieldTenantId, 13: entBadge.FieldDateUpdated, 14: entBadge.FieldDateErased, 15: entBadge.FieldDateCreated}
 
 func (s BadgeServiceServer) apply(ctx context.Context, ref *rstr.BadgeRef, doc *patchpb.Patch, by string) (*rstr.Badge, error) {
 	plan := &ormpatch.Plan{Entity: badgeOrmEntity}
@@ -461,7 +464,7 @@ func (s BadgeServiceServer) apply(ctx context.Context, ref *rstr.BadgeRef, doc *
 	}
 	at := &rstr.BadgeRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, badge.IdEQ(k))
+	p, err := s.narrow(ctx, entBadge.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
@@ -584,7 +587,7 @@ func (s BadgeServiceServer) Erase(ctx context.Context, req *rstr.BadgeRef) (*rst
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Badge.Query().Where(p).Select(badge.FieldId).Only(ctx)
+			v, err = st.Db.Badge.Query().Where(p).Select(entBadge.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -597,7 +600,7 @@ func (s BadgeServiceServer) Erase(ctx context.Context, req *rstr.BadgeRef) (*rst
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = badge.And(p, badge.IdEQ(v.Id))
+		p = entBadge.And(p, entBadge.IdEQ(v.Id))
 	}
 
 	tx.Writing()
@@ -642,7 +645,7 @@ func BadgePick(req *rstr.BadgeRef) (predicate.Badge, error) {
 		return nil, err
 	}
 
-	return badge.And(badge.DateErasedIsNil(), p), nil
+	return entBadge.And(entBadge.DateErasedIsNil(), p), nil
 }
 
 func pickBadge(req *rstr.BadgeRef) (predicate.Badge, error) {
@@ -651,7 +654,7 @@ func pickBadge(req *rstr.BadgeRef) (predicate.Badge, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return badge.IdEQ(v), nil
+			return entBadge.IdEQ(v), nil
 		}
 	case rstr.BadgeRef_Code_case:
 		k := req.GetCode()
@@ -659,19 +662,19 @@ func pickBadge(req *rstr.BadgeRef) (predicate.Badge, error) {
 		if v, err := entuuid.FromBytes(k.GetTenantId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "code.tenant_id: %s", err)
 		} else {
-			ps = append(ps, badge.TenantIdEQ(v))
+			ps = append(ps, entBadge.TenantIdEQ(v))
 		}
-		ps = append(ps, badge.CodeEQ(k.GetCode()))
-		return badge.And(ps...), nil
+		ps = append(ps, entBadge.CodeEQ(k.GetCode()))
+		return entBadge.And(ps...), nil
 	case rstr.BadgeRef_Holder_case:
 		k := req.GetHolder()
 		ps := make([]predicate.Badge, 0, 1)
 		if p, err := HolderPick(k.GetHolder()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "holder.holder: %s", err)
 		} else {
-			ps = append(ps, badge.HasHolderWith(p))
+			ps = append(ps, entBadge.HasHolderWith(p))
 		}
-		return badge.And(ps...), nil
+		return entBadge.And(ps...), nil
 	case rstr.BadgeRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Badge")
 	default:

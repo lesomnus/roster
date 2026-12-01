@@ -9,7 +9,6 @@ import (
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
-	team "github.com/lesomnus/roster/internal/ent/team"
 	rstr "github.com/lesomnus/roster/rstr"
 	dialect "github.com/protobuf-orm/ent/dialect"
 	sql "github.com/protobuf-orm/ent/dialect/sql"
@@ -22,6 +21,10 @@ import (
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	uuid "uuid"
+)
+
+import (
+	entTeam "github.com/lesomnus/roster/internal/ent/team"
 )
 
 type TeamServiceServer struct {
@@ -57,7 +60,7 @@ func TeamNarrow(ctx context.Context, scope Scope, p predicate.Team) (predicate.T
 	ps := make([]predicate.Team, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, team.DateErasedIsNil())
+	ps = append(ps, entTeam.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -77,7 +80,7 @@ func TeamNarrow(ctx context.Context, scope Scope, p predicate.Team) (predicate.T
 	case 1:
 		return ps[0], nil
 	default:
-		return team.And(ps...), nil
+		return entTeam.And(ps...), nil
 	}
 }
 
@@ -299,35 +302,35 @@ func (s TeamServiceServer) Get(ctx context.Context, req *rstr.TeamGetRequest) (*
 }
 
 func selectTeamKey(q *ent.TeamQuery) {
-	q.Select(team.FieldId)
+	q.Select(entTeam.FieldId)
 }
 
 func TeamSelectedFields(m *rstr.TeamSelect) []string {
 	if m.GetAll() {
-		return team.Columns
+		return entTeam.Columns
 	}
 
-	vs := make([]string, 0, len(team.Columns))
+	vs := make([]string, 0, len(entTeam.Columns))
 	{
-		vs = append(vs, team.FieldId)
+		vs = append(vs, entTeam.FieldId)
 	}
 	if m.GetAlias() {
-		vs = append(vs, team.FieldAlias)
+		vs = append(vs, entTeam.FieldAlias)
 	}
 	if m.GetName() {
-		vs = append(vs, team.FieldName)
+		vs = append(vs, entTeam.FieldName)
 	}
 	if m.GetDesc() {
-		vs = append(vs, team.FieldDesc)
+		vs = append(vs, entTeam.FieldDesc)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, team.FieldDateUpdated)
+		vs = append(vs, entTeam.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, team.FieldDateErased)
+		vs = append(vs, entTeam.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, team.FieldDateCreated)
+		vs = append(vs, entTeam.FieldDateCreated)
 	}
 
 	return vs
@@ -434,7 +437,7 @@ func TeamGetKey(ctx context.Context, db *ent.Client, ref *rstr.TeamRef) (uuid.UU
 var teamOrmEntity = ormpatch.MustEntityOf(rstr.File_app_team_proto, "Team")
 
 var teamPatchColumns = entpatch.Columns{
-	1: team.FieldId, 2: team.TenantColumn, 3: team.SiteColumn, 4: team.FieldAlias, 5: team.FieldName, 6: team.FieldDesc, 13: team.FieldDateUpdated, 14: team.FieldDateErased, 15: team.FieldDateCreated}
+	1: entTeam.FieldId, 2: entTeam.TenantColumn, 3: entTeam.SiteColumn, 4: entTeam.FieldAlias, 5: entTeam.FieldName, 6: entTeam.FieldDesc, 13: entTeam.FieldDateUpdated, 14: entTeam.FieldDateErased, 15: entTeam.FieldDateCreated}
 
 func (s TeamServiceServer) apply(ctx context.Context, ref *rstr.TeamRef, doc *patchpb.Patch, by string) (*rstr.Team, error) {
 	plan := &ormpatch.Plan{Entity: teamOrmEntity}
@@ -480,7 +483,7 @@ func (s TeamServiceServer) apply(ctx context.Context, ref *rstr.TeamRef, doc *pa
 	}
 	at := &rstr.TeamRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, team.IdEQ(k))
+	p, err := s.narrow(ctx, entTeam.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
@@ -603,7 +606,7 @@ func (s TeamServiceServer) Erase(ctx context.Context, req *rstr.TeamRef) (*rstr.
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Team.Query().Where(p).Select(team.FieldId).Only(ctx)
+			v, err = st.Db.Team.Query().Where(p).Select(entTeam.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -616,7 +619,7 @@ func (s TeamServiceServer) Erase(ctx context.Context, req *rstr.TeamRef) (*rstr.
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = team.And(p, team.IdEQ(v.Id))
+		p = entTeam.And(p, entTeam.IdEQ(v.Id))
 	}
 
 	tx.Writing()
@@ -661,7 +664,7 @@ func TeamPick(req *rstr.TeamRef) (predicate.Team, error) {
 		return nil, err
 	}
 
-	return team.And(team.DateErasedIsNil(), p), nil
+	return entTeam.And(entTeam.DateErasedIsNil(), p), nil
 }
 
 func pickTeam(req *rstr.TeamRef) (predicate.Team, error) {
@@ -670,18 +673,18 @@ func pickTeam(req *rstr.TeamRef) (predicate.Team, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return team.IdEQ(v), nil
+			return entTeam.IdEQ(v), nil
 		}
 	case rstr.TeamRef_Slug_case:
 		k := req.GetSlug()
 		ps := make([]predicate.Team, 0, 2)
-		ps = append(ps, team.AliasEQ(k.GetAlias()))
+		ps = append(ps, entTeam.AliasEQ(k.GetAlias()))
 		if p, err := SitePick(k.GetSite()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "slug.site: %s", err)
 		} else {
-			ps = append(ps, team.HasSiteWith(p))
+			ps = append(ps, entTeam.HasSiteWith(p))
 		}
-		return team.And(ps...), nil
+		return entTeam.And(ps...), nil
 	case rstr.TeamRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Team")
 	default:
