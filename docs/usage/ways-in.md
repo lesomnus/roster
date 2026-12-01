@@ -818,6 +818,23 @@ write one:
   about a person who has not arrived. An address somebody wrote onto their **own**
   row invites nobody; see [../login.md](../login.md) § *Putting people in, and
   letting them arrive*.
+- **Or the tenant lets its own directory make them.** A tenant's `config.enrol`
+  narrows the front door's `enrol` for that tenant, and never widens it. At
+  `domains`, somebody nobody entered is made a person at their first sign-in only
+  where the provider says their address is verified, the address is at one of
+  the tenant's mail domains, and that domain routes to the connection they came
+  through -- so the company's own directory lets the company's own people in,
+  and another provider's word about the same address makes nobody. The domain
+  is routed to the connection, which has to be there first, since a mail domain
+  routes to a connection of its tenant or to none:
+
+  ```sh
+  roster --as admin mail-domain add '{"tenant":{"alias":"newco"},"name":"newco.example","provider":"entra"}'
+  ```
+
+  and the tenant says `enrol: domains`, on the admin console's page of the
+  tenant or in a file of resources ([../operating.md](../operating.md)). A front
+  door at `domains` or `enrolling` is one that may make people at all.
 
 > Writing an identity or an address onto somebody's row is a way to sign in as
 > them. Both are guarded by the same rule a password is: nobody writes a way

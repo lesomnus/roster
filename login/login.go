@@ -405,7 +405,7 @@ func New(ctx context.Context, c Config) (*App, error) {
 		outs: newSignOuts(time.Now()),
 	}
 	a.admin.settle = a.outs.settle
-	a.arrives = arrives.New(a.roster, c.Secret)
+	a.arrives = arrives.New(arrives.WithFront(a.roster, a.front), c.Secret)
 	a.arrives.SlackAPI = c.SlackAPI
 	a.arrives.GitHub = c.GitHub
 	a.arrives.Microsoft = c.Microsoft

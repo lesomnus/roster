@@ -325,41 +325,48 @@ func Enrolling() Enrol {
 			return id, nil
 		}
 
-		if why := unkept(who); why != "" {
-			return pdid.Nil, fmt.Errorf("enrol %s/%s: nobody is made, because roster would keep no account for them: the subject %s",
-				who.Provider, who.Subject, why)
-		}
+		return enrol(ctx, c, who)
+	}
+}
 
-		named := ""
-		if who.Verified {
-			named = who.Email
-		}
-		alias := aliasOf(named)
+// enrol makes a person of a stranger, as [Enrolling] does and [Domains] does
+// where the tenant's domain says they are its: what is refused before anybody
+// is made, the name, and a second try where the name is taken.
+func enrol(ctx context.Context, c rstr.Client, who Caller) (pdid.Id, error) {
+	if why := unkept(who); why != "" {
+		return pdid.Nil, fmt.Errorf("enrol %s/%s: nobody is made, because roster would keep no account for them: the subject %s",
+			who.Provider, who.Subject, why)
+	}
 
-		v, err := c.Holder().Add(ctx, rstr.HolderAddRequest_builder{
+	named := ""
+	if who.Verified {
+		named = who.Email
+	}
+	alias := aliasOf(named)
+
+	v, err := c.Holder().Add(ctx, rstr.HolderAddRequest_builder{
+		Tenant: rstr.TenantRef_builder{Alias: proto.String(who.TenantAlias)}.Build(),
+		Alias:  alias,
+		Name:   who.Name,
+	}.Build())
+	if status.Code(err) == codes.AlreadyExists {
+		// Two addresses whose local parts are the same word -- `alice` at
+		// two domains, or two people the derivation folded together. Both
+		// belong here and one of them cannot have the plain name, so it
+		// gets a name nobody chose rather than a refusal: a sign-in that
+		// fails because somebody else signed up first is not something the
+		// person at the form can do anything about.
+		v, err = c.Holder().Add(ctx, rstr.HolderAddRequest_builder{
 			Tenant: rstr.TenantRef_builder{Alias: proto.String(who.TenantAlias)}.Build(),
-			Alias:  alias,
+			Alias:  alias + "-" + slug.RandomAliasN(4),
 			Name:   who.Name,
 		}.Build())
-		if status.Code(err) == codes.AlreadyExists {
-			// Two addresses whose local parts are the same word -- `alice` at
-			// two domains, or two people the derivation folded together. Both
-			// belong here and one of them cannot have the plain name, so it
-			// gets a name nobody chose rather than a refusal: a sign-in that
-			// fails because somebody else signed up first is not something the
-			// person at the form can do anything about.
-			v, err = c.Holder().Add(ctx, rstr.HolderAddRequest_builder{
-				Tenant: rstr.TenantRef_builder{Alias: proto.String(who.TenantAlias)}.Build(),
-				Alias:  alias + "-" + slug.RandomAliasN(4),
-				Name:   who.Name,
-			}.Build())
-		}
-		if err != nil {
-			return pdid.Nil, fmt.Errorf("enrol %s: %w", who.Email, err)
-		}
-
-		return pdid.From(v.GetId())
 	}
+	if err != nil {
+		return pdid.Nil, fmt.Errorf("enrol %s: %w", who.Email, err)
+	}
+
+	return pdid.From(v.GetId())
 }
 
 // unkept is why roster would keep no account for this arrival, whoever it were

@@ -94,8 +94,8 @@ type AccountConfig struct {
 	// the other. The flag is still `--static`, which is what it was.
 	Page PageConfig `yaml:"page"`
 
-	// Enrol is who a provider may sign in: `invited`, `expected` or
-	// `enrolling`. See [LoginConfig.Enrol], which says what each is.
+	// Enrol is who a provider may sign in: `invited`, `expected`, `domains`
+	// or `enrolling`. See [LoginConfig.Enrol], which says what each is.
 	Enrol string `yaml:"enrol"`
 
 	// PrivateHosts is the hosts off the internet this front door may ask a
@@ -486,8 +486,17 @@ type LoginConfig struct {
 	//	           wrote, naming the subject that directory asserts
 	//	expected   somebody an tenant entered, matched by the **address** on
 	//	           their row, and nobody else
-	//	enrolling  that, and a stranger too, named by the local part of their
+	//	domains    that, and a stranger whose address the directory says is
+	//	           verified, at a mail domain of the tenant that names the
+	//	           connection they arrived through
+	//	enrolling  that, and any stranger, named by the local part of their
 	//	           address where the directory says it is verified
+	//
+	// It is the ceiling for every tenant this front door serves, and each may
+	// narrow it with its own `config.enrol` (`TenantConfig.enrol`), read at
+	// the sign-in; none widens it. So a front door at `enrolling` makes a
+	// person of anybody a directory vouches for in every tenant that has not
+	// said otherwise, and a tenant that should not have that says so.
 	//
 	// `expected` is what an tenant means by *putting people in*, and
 	// `invited` is not: the subject a directory asserts is issued there and is
@@ -504,9 +513,10 @@ type LoginConfig struct {
 	// stranger whose address nobody checked is enrolled under a name nobody
 	// chose, and not under whatever they typed before the `@`.
 	//
-	// `enrolling` needs the key to hold `HolderService.Add`, which the one
-	// `roster login provision` mints does not: making people is a wider grant
-	// than signing them in, and `--enrol` is what says so out loud.
+	// `enrolling` and `domains` need the key to hold `HolderService.Add`, which
+	// the one `roster login provision` mints does not: making people is a
+	// wider grant than signing them in, and `--enrol` is what says so out
+	// loud.
 	Enrol string `yaml:"enrol"`
 
 	// PrivateHosts is the hosts off the internet this app may ask a provider

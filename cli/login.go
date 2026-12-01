@@ -70,7 +70,7 @@ func newCmdLoginServe(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 			cfg.BindText(l, &c.Login.DeploymentKey, &flg.String{Name: "deployment-key", Brief: "this app's one deployment key: rk_…, or one reference as the whole value, '${file:/run/key}' or '${env:NAME}' in single quotes"}),
 			cfg.Bind(l, &c.Login.Consent, &flg.String{Name: "consent", Brief: "what the consent hop does: skip (grant what the client asked for; the default) or ask (draw a screen)"}),
 			cfg.Bind(l, &c.Login.Base, &flg.String{Name: "base", Brief: "this app's public origin, registered with every provider as the redirect. One for the whole app"}),
-			cfg.Bind(l, &c.Login.Enrol, &flg.String{Name: "enrol", Brief: "who a provider may sign in: invited (only somebody already linked), expected (somebody entered by address), enrolling (anybody)"}),
+			cfg.Bind(l, &c.Login.Enrol, &flg.String{Name: "enrol", Brief: "who a provider may sign in: invited (only somebody already linked), expected (somebody entered by address), domains (and anybody the tenant's own directory vouches for at its mail domains), enrolling (anybody); a tenant may narrow it (config.enrol)"}),
 			cfg.BindFunc(l, &c.Login.Seal, &flg.Strings{Name: "seal", Brief: "the key sessions are sealed under, 32 bytes base64, or one reference to it as the whole value, '${env:NAME}' or '${file:/path}' in single quotes; repeat to rotate"}, tokensOf),
 			cfg.Bind(l, &c.Login.InsecureCookie, &flg.Switch{Name: "insecure-cookie", Brief: "drop Secure from the cookies, for plain http in development"}),
 			cfg.Bind(l, &c.Login.Page.Dir, &flg.String{Name: "static", Brief: "the built sign-in page (ts/dist/login)"}),
@@ -220,10 +220,10 @@ func newCmdLoginProvision(c *cmd.Config) *xli.Command {
 			// What the role of the app's holder in each tenant allows, which is
 			// [LoginMethods] plus the one grant a policy asks for -- and not
 			// what the key is allowed as itself, which is [LoginResolving] and
-			// is `provisionKey`'s. `enrolling` makes people, and making people
-			// is wider than signing them in -- so it is granted only where a
-			// deployment wrote `login.enrol: enrolling` down, and never by
-			// default.
+			// is `provisionKey`'s. `enrolling` and `domains` make people, and
+			// making people is wider than signing them in -- so it is granted
+			// only where a deployment wrote one of them down as `login.enrol`,
+			// and never by default.
 			methods := loginMethodsFor(c.Login.Enrol)
 
 			// The key first, because it is the half that needs no customer.
@@ -392,11 +392,12 @@ func newCmdLoginDoctor(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 // with the identity that vouched for it.
 //
 // **`HolderService.Add` is not here, and that is the point of the list.** It is
-// what `enrol: enrolling` needs, and making people is a wider grant than
-// signing them in: a key that holds it can write a row into an tenant's
-// tenant for anybody a directory will vouch for. `provision` adds it when --
-// and only when -- a deployment has written `login.enrol: enrolling` down, so
-// the grant follows a line somebody typed rather than a default.
+// what `enrol: enrolling` and `enrol: domains` need, and making people is a
+// wider grant than signing them in: a key that holds it can write a row into an
+// tenant's tenant for anybody a directory will vouch for. `provision` adds it
+// when -- and only when -- a deployment has written one of those two down as
+// `login.enrol`, so the grant follows a line somebody typed rather than a
+// default.
 //
 // `enrol: expected`, which admits the people an tenant entered and nobody
 // else, needs nothing beyond this list: it reads an `Email` row and writes an
@@ -418,6 +419,14 @@ var LoginMethods = append([]string{
 	rstr.IdentityService_Get_FullMethodName,
 	rstr.IdentityService_Add_FullMethodName,
 	rstr.EmailService_Get_FullMethodName,
+
+	// Whether an address's domain is one of the tenant's and routes to the
+	// connection somebody arrived through, which is what a tenant at
+	// `config.enrol: domains` makes a stranger a person by
+	// (`arrives.Domains`). Held always, because which policy applies is each
+	// tenant's to narrow; it answers about the tenant the caller is narrowed
+	// to and no other (`server/front`).
+	rstr.FrontService_WhereFrom_FullMethodName,
 
 	// Whether the person an invitation names has arrived yet: an address an
 	// operator entered admits somebody only while they have no way in
@@ -539,9 +548,12 @@ func provisionDeploymentKey(ctx context.Context, s *cmd.Server, alias string, me
 }
 
 // loginMethodsFor is what the nominated holder's role allows: [LoginMethods],
-// plus the one grant a policy asks for. `enrolling` makes people, and making
-// people is wider than signing them in -- so it is granted only where a
-// deployment wrote `login.enrol: enrolling` down, and never by default.
+// plus the one grant a policy asks for. `enrolling` and `domains` make people,
+// and making people is wider than signing them in -- so it is granted only
+// where a deployment wrote one of them down as `login.enrol`, and never by
+// default. A tenant's own `config.enrol` narrows what the front door does and
+// grants nothing: it is read at the sign-in, and never widens the front
+// door's (`arrives.Tenanted`).
 func loginMethodsFor(enrol string) []string {
 	return policyMethods(LoginMethods, enrol)
 }
@@ -551,7 +563,7 @@ func loginMethodsFor(enrol string) []string {
 // same word in both.
 func policyMethods(own []string, enrol string) []string {
 	vs := append([]string{}, own...)
-	if enrol == "enrolling" {
+	if enrol == "enrolling" || enrol == "domains" {
 		vs = append(vs, rstr.HolderService_Add_FullMethodName)
 	}
 
@@ -884,17 +896,14 @@ func serveLogin(ctx context.Context, lc cmd.LoginConfig, key string) error {
 	// added to the role `roster login provision` binds to this app's holder in
 	// each tenant, never to the key -- so it is only as wide as the tenant that
 	// role is in. Said at start rather than at the first stranger's sign-in.
-	var enrol arrives.Enrol
-	switch lc.Enrol {
-	case "", "invited":
-		enrol = arrives.Invited()
-	case "expected":
-		enrol = arrives.Expected()
-	case "enrolling":
-		enrol = arrives.Enrolling()
-	default:
-		return fmt.Errorf("login.enrol (--enrol): %q is not one of invited, expected, enrolling", lc.Enrol)
+	//
+	// The front door's is the ceiling, and each tenant may narrow it
+	// (`TenantConfig.enrol`), read at the sign-in it is asked about.
+	door, err := arrives.ParseEnrol(lc.Enrol)
+	if err != nil {
+		return fmt.Errorf("login.enrol (--enrol): %w", err)
 	}
+	enrol := arrives.Tenanted(door)
 
 	// Read at start, as the account app's is and for its reason.
 	private, err := arrives.ParsePrivateHosts(lc.PrivateHosts)

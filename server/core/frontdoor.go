@@ -28,8 +28,16 @@ import (
 // rule on the write prevents.
 
 // configOf is the settings as they are written: the front door trimmed to its
-// origin, or refused, and the profile's Slack reference held to being one.
+// origin, or refused, the profile's Slack reference held to being one, and who
+// a sign-in may make a person of held to a level this build knows.
 func configOf(c *app.TenantConfig) (*app.TenantConfig, error) {
+	// A number no name is written as is stored as a number, and read by
+	// every front door as no level at all; refused rather than kept as a
+	// setting that says nothing anybody can read.
+	if _, ok := app.TenantEnrol_name[int32(c.GetEnrol())]; !ok {
+		return nil, pderr.Invalidf("config.enrol",
+			"one of invited, expected, domains and enrolling, or unset for the front door's own")
+	}
 	if ref := c.GetProfile().GetSlackSecretRef(); ref != "" &&
 		(len(ref) > 256 || strings.TrimSpace(ref) != ref || !strings.Contains(ref, ":")) {
 		return nil, pderr.Invalidf("config.profile.slack_secret_ref",

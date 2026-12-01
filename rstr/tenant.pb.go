@@ -23,6 +23,76 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// TenantEnrol is who a sign-in through a provider may make a person of, in
+// the words `login.enrol` takes and in the order from the narrowest: each
+// admits whoever the one before it does.
+//
+// **Stored by name** (protojson, in `Tenant.config`), so a name here is a
+// stored value from the day it is written, and is not renamed.
+type TenantEnrol int32
+
+const (
+	// The tenant says nothing, and the front door's own policy applies.
+	TenantEnrol_TENANT_ENROL_UNSPECIFIED TenantEnrol = 0
+	// Only somebody already linked: an `Identity` row somebody wrote, naming the
+	// subject the directory asserts. Nobody is matched and nobody is made.
+	TenantEnrol_TENANT_ENROL_INVITED TenantEnrol = 1
+	// And somebody the tenant entered, matched by the address on their row,
+	// which the provider says is verified (`arrives.invitation`). Nobody is
+	// made.
+	TenantEnrol_TENANT_ENROL_EXPECTED TenantEnrol = 2
+	// And a stranger, made a person, where all three hold: the provider says
+	// the address is verified; its domain, the exact string after the last `@`,
+	// is a `MailDomain` of this tenant; and that mail domain's `provider` is the
+	// connection they arrived through. Another provider's word about an address
+	// at the tenant's domain is not the tenant's directory's, and makes nobody;
+	// nor does a mail domain that routes to no connection.
+	TenantEnrol_TENANT_ENROL_DOMAINS TenantEnrol = 3
+	// And any stranger the provider vouches for, named by their address where
+	// the provider verified it.
+	TenantEnrol_TENANT_ENROL_ENROLLING TenantEnrol = 4
+)
+
+// Enum value maps for TenantEnrol.
+var (
+	TenantEnrol_name = map[int32]string{
+		0: "TENANT_ENROL_UNSPECIFIED",
+		1: "TENANT_ENROL_INVITED",
+		2: "TENANT_ENROL_EXPECTED",
+		3: "TENANT_ENROL_DOMAINS",
+		4: "TENANT_ENROL_ENROLLING",
+	}
+	TenantEnrol_value = map[string]int32{
+		"TENANT_ENROL_UNSPECIFIED": 0,
+		"TENANT_ENROL_INVITED":     1,
+		"TENANT_ENROL_EXPECTED":    2,
+		"TENANT_ENROL_DOMAINS":     3,
+		"TENANT_ENROL_ENROLLING":   4,
+	}
+)
+
+func (x TenantEnrol) Enum() *TenantEnrol {
+	p := new(TenantEnrol)
+	*p = x
+	return p
+}
+
+func (x TenantEnrol) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TenantEnrol) Descriptor() protoreflect.EnumDescriptor {
+	return file_roster_payday_tenant_proto_enumTypes[0].Descriptor()
+}
+
+func (TenantEnrol) Type() protoreflect.EnumType {
+	return &file_roster_payday_tenant_proto_enumTypes[0]
+}
+
+func (x TenantEnrol) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
 // Tenant is the wall an app is divided by.
 //
 // It is payday's rather than each app's because everything that reads a request
@@ -426,6 +496,7 @@ type TenantConfig struct {
 	xxx_hidden_FrontDoor   string                 `protobuf:"bytes,2,opt,name=front_door,json=frontDoor"`
 	xxx_hidden_Profile     *TenantProfile         `protobuf:"bytes,3,opt,name=profile"`
 	xxx_hidden_Leave       bool                   `protobuf:"varint,4,opt,name=leave"`
+	xxx_hidden_Enrol       TenantEnrol            `protobuf:"varint,5,opt,name=enrol,enum=roster.TenantEnrol"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -485,9 +556,16 @@ func (x *TenantConfig) GetLeave() bool {
 	return false
 }
 
+func (x *TenantConfig) GetEnrol() TenantEnrol {
+	if x != nil {
+		return x.xxx_hidden_Enrol
+	}
+	return TenantEnrol_TENANT_ENROL_UNSPECIFIED
+}
+
 func (x *TenantConfig) SetPassword(v bool) {
 	x.xxx_hidden_Password = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
 }
 
 func (x *TenantConfig) SetFrontDoor(v string) {
@@ -500,6 +578,10 @@ func (x *TenantConfig) SetProfile(v *TenantProfile) {
 
 func (x *TenantConfig) SetLeave(v bool) {
 	x.xxx_hidden_Leave = v
+}
+
+func (x *TenantConfig) SetEnrol(v TenantEnrol) {
+	x.xxx_hidden_Enrol = v
 }
 
 func (x *TenantConfig) HasPassword() bool {
@@ -603,6 +685,26 @@ type TenantConfig_builder struct {
 	// when it is true, because it would work -- and not for somebody
 	// `MeService.Get` says a directory provisions, because for them it would not.
 	Leave bool
+	// Who a sign-in through a provider may make a person of in this tenant: the
+	// front door's own policy (`login.enrol`, `account.enrol`), narrowed.
+	//
+	// # Why the tenant's, and why it only narrows
+	//
+	// A front door fronts every tenant of its deployment, and its one policy was
+	// every tenant's: a deployment whose company tenant should take everybody at
+	// its own domains made a person of anybody a directory vouched for in every
+	// other tenant too. So each tenant says its own -- and says it under the
+	// front door's, never over it. Making people needs `HolderService.Add` on
+	// the front door's role, which the deployment grants by writing its policy
+	// down (`roster login provision`); a tenant saying `enrolling` under a front
+	// door that holds no such grant would be a setting that says one thing and a
+	// sign-in that does another. In the order of [TenantEnrol], what applies is
+	// the narrower of the two, and unset is the front door's.
+	//
+	// A fact roster's front doors act on: they read it at the sign-in of
+	// somebody nobody has linked yet, which is the only sign-in a policy is
+	// asked about (`arrives.Tenanted`).
+	Enrol TenantEnrol
 }
 
 func (b0 TenantConfig_builder) Build() *TenantConfig {
@@ -610,12 +712,13 @@ func (b0 TenantConfig_builder) Build() *TenantConfig {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Password != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
 		x.xxx_hidden_Password = *b.Password
 	}
 	x.xxx_hidden_FrontDoor = b.FrontDoor
 	x.xxx_hidden_Profile = b.Profile
 	x.xxx_hidden_Leave = b.Leave
+	x.xxx_hidden_Enrol = b.Enrol
 	return m0
 }
 
@@ -745,39 +848,49 @@ const file_roster_payday_tenant_proto_rawDesc = "" +
 	"\x04\n" +
 	"\x02id\x1a\x05\n" +
 	"\x03ref \x14(dB\x02\n" +
-	"\x00H\x01\x1a\x00\"\x97\x01\n" +
+	"\x00H\x01\x1a\x00\"\xc2\x01\n" +
 	"\fTenantConfig\x12!\n" +
 	"\bpassword\x18\x01 \x01(\bB\x05\xaa\x01\x02\b\x01R\bpassword\x12\x1d\n" +
 	"\n" +
 	"front_door\x18\x02 \x01(\tR\tfrontDoor\x12/\n" +
 	"\aprofile\x18\x03 \x01(\v2\x15.roster.TenantProfileR\aprofile\x12\x14\n" +
-	"\x05leave\x18\x04 \x01(\bR\x05leave\"M\n" +
+	"\x05leave\x18\x04 \x01(\bR\x05leave\x12)\n" +
+	"\x05enrol\x18\x05 \x01(\x0e2\x13.roster.TenantEnrolR\x05enrol\"M\n" +
 	"\rTenantProfile\x12\x12\n" +
 	"\x04fill\x18\x01 \x01(\bR\x04fill\x12(\n" +
-	"\x10slack_secret_ref\x18\x02 \x01(\tR\x0eslackSecretRefB&Z\x1fgithub.com/lesomnus/roster/rstr\x92\x03\x02\b\x02b\beditionsp\xe8\a"
+	"\x10slack_secret_ref\x18\x02 \x01(\tR\x0eslackSecretRef*\x96\x01\n" +
+	"\vTenantEnrol\x12\x1c\n" +
+	"\x18TENANT_ENROL_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14TENANT_ENROL_INVITED\x10\x01\x12\x19\n" +
+	"\x15TENANT_ENROL_EXPECTED\x10\x02\x12\x18\n" +
+	"\x14TENANT_ENROL_DOMAINS\x10\x03\x12\x1a\n" +
+	"\x16TENANT_ENROL_ENROLLING\x10\x04B&Z\x1fgithub.com/lesomnus/roster/rstr\x92\x03\x02\b\x02b\beditionsp\xe8\a"
 
+var file_roster_payday_tenant_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_roster_payday_tenant_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_roster_payday_tenant_proto_goTypes = []any{
-	(*Tenant)(nil),                // 0: roster.Tenant
-	(*TenantConfig)(nil),          // 1: roster.TenantConfig
-	(*TenantProfile)(nil),         // 2: roster.TenantProfile
-	nil,                           // 3: roster.Tenant.LabelsEntry
-	(*timestamppb.Timestamp)(nil), // 4: google.protobuf.Timestamp
+	(TenantEnrol)(0),              // 0: roster.TenantEnrol
+	(*Tenant)(nil),                // 1: roster.Tenant
+	(*TenantConfig)(nil),          // 2: roster.TenantConfig
+	(*TenantProfile)(nil),         // 3: roster.TenantProfile
+	nil,                           // 4: roster.Tenant.LabelsEntry
+	(*timestamppb.Timestamp)(nil), // 5: google.protobuf.Timestamp
 }
 var file_roster_payday_tenant_proto_depIdxs = []int32{
-	3, // 0: roster.Tenant.labels:type_name -> roster.Tenant.LabelsEntry
-	4, // 1: roster.Tenant.date_updated:type_name -> google.protobuf.Timestamp
-	4, // 2: roster.Tenant.date_created:type_name -> google.protobuf.Timestamp
-	1, // 3: roster.Tenant.config:type_name -> roster.TenantConfig
-	4, // 4: roster.Tenant.date_closed:type_name -> google.protobuf.Timestamp
-	4, // 5: roster.Tenant.date_destroyed:type_name -> google.protobuf.Timestamp
-	4, // 6: roster.Tenant.date_held:type_name -> google.protobuf.Timestamp
-	2, // 7: roster.TenantConfig.profile:type_name -> roster.TenantProfile
-	8, // [8:8] is the sub-list for method output_type
-	8, // [8:8] is the sub-list for method input_type
-	8, // [8:8] is the sub-list for extension type_name
-	8, // [8:8] is the sub-list for extension extendee
-	0, // [0:8] is the sub-list for field type_name
+	4, // 0: roster.Tenant.labels:type_name -> roster.Tenant.LabelsEntry
+	5, // 1: roster.Tenant.date_updated:type_name -> google.protobuf.Timestamp
+	5, // 2: roster.Tenant.date_created:type_name -> google.protobuf.Timestamp
+	2, // 3: roster.Tenant.config:type_name -> roster.TenantConfig
+	5, // 4: roster.Tenant.date_closed:type_name -> google.protobuf.Timestamp
+	5, // 5: roster.Tenant.date_destroyed:type_name -> google.protobuf.Timestamp
+	5, // 6: roster.Tenant.date_held:type_name -> google.protobuf.Timestamp
+	3, // 7: roster.TenantConfig.profile:type_name -> roster.TenantProfile
+	0, // 8: roster.TenantConfig.enrol:type_name -> roster.TenantEnrol
+	9, // [9:9] is the sub-list for method output_type
+	9, // [9:9] is the sub-list for method input_type
+	9, // [9:9] is the sub-list for extension type_name
+	9, // [9:9] is the sub-list for extension extendee
+	0, // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_roster_payday_tenant_proto_init() }
@@ -790,13 +903,14 @@ func file_roster_payday_tenant_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_roster_payday_tenant_proto_rawDesc), len(file_roster_payday_tenant_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
 		GoTypes:           file_roster_payday_tenant_proto_goTypes,
 		DependencyIndexes: file_roster_payday_tenant_proto_depIdxs,
+		EnumInfos:         file_roster_payday_tenant_proto_enumTypes,
 		MessageInfos:      file_roster_payday_tenant_proto_msgTypes,
 	}.Build()
 	File_roster_payday_tenant_proto = out.File

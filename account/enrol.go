@@ -2,6 +2,7 @@ package account
 
 import (
 	"github.com/lesomnus/roster/arrives"
+	rstr "github.com/lesomnus/roster/rstr"
 )
 
 // The enrolment policy is `arrives`', because both of roster's front doors ask
@@ -28,3 +29,11 @@ func Expected() Enrol { return arrives.Expected() }
 // Enrolling makes an account for anybody the provider vouches for, after
 // looking for an invitation the way [Expected] does.
 func Enrolling() Enrol { return arrives.Enrolling() }
+
+// Domains admits whoever [Expected] does, and makes a stranger a person where
+// the tenant's own directory vouched for their address. See [arrives.Domains].
+func Domains() Enrol { return arrives.Domains() }
+
+// Tenanted is the front door's own policy as each tenant narrows it. See
+// [arrives.Tenanted].
+func Tenanted(door rstr.TenantEnrol) Enrol { return arrives.Tenanted(door) }

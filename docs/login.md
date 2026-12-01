@@ -422,7 +422,7 @@ sequenceDiagram
 | the redirect | `login.base` | **one origin for the whole app**, because Hydra sends every browser here under one name, and **one path per connection** under it: `<base>/callback/<tenant>/<connection>`, which is what a deployment registers at that provider. Which flow a callback belongs to comes from the state, a nonce naming a row this app kept; the path has to name the connection that flow went to, so a provider's code can only come back through its own connection's door -- one URL for every connection let a server of one tenant's send a browser on to another's provider and be handed the code that came back (a mix-up, RFC 9700 § 4.4) |
 | the round trip's own checks | `arrives.Trip` | a **PKCE** challenge (S256) on every connection, whose verifier the exchange sends, so a code injected into somebody else's browser is refused by the provider itself; and on an OpenID connection a **nonce**, which the ID token has to carry back. GitHub issues no ID token, so it has the first and not the second |
 | the exchange | the provider's own | the Login App is the relying party, exactly as the account app is. Where the connection's row says the provider is, which is asked only at an address on the internet, and only over `https`, unless the deployment named the host (`login.private_hosts`; [operating.md](operating.md) § *Where a provider is asked*) -- and the issuer the row names now, with no restart when it moves |
-| who may sign in | `login.enrol`, `HolderService.SignsIn` | `invited` admits only somebody already linked; `expected` admits somebody an operator entered, matched by the **address** on their row; `enrolling` admits a stranger too, named by their address where the directory says it is verified and by a name nobody chose where it does not. An address matches only when it is **proved**, or is an **invitation** -- written by somebody other than the person (`Email.entered_by`), vouched for by no directory, about somebody with no identity, credential or key yet, which `SignsIn` says. An address somebody wrote onto their own account, or a directory handed over unchecked, matches nobody: it would hand whoever arrived verified at that mailbox to the account that claimed it first. **Somebody matched who holds more than this app is not linked by it**: the first link is a way in written by the app, which writes none for anybody who holds what its own role does not -- so somebody entered and given a role is answered `403`, *an administrator of your organisation has to link it for you*, until one does, or links them ahead where the connection's subject is one an administrator knows (§ *Putting people in, and letting them arrive*). **Somebody erased is neither signed in nor made again**, under any of the three: their account and the address they proved are theirs until they are forgotten, and arriving by either they are answered `403`, *this account was deleted here*, until they are brought back or let go (the same section). `enrolling` needs `HolderService.Add`, which `roster login provision` puts on the nominated holder's role and never on the key |
+| who may sign in | `login.enrol`, the tenant's `config.enrol`, `FrontService.WhereFrom`, `HolderService.SignsIn` | `invited` admits only somebody already linked; `expected` admits somebody an operator entered, matched by the **address** on their row; `domains` admits a stranger too where the tenant's own directory vouches for them -- their address verified, at a mail domain of the tenant that names the connection they arrived through (`WhereFrom`); `enrolling` admits any stranger, named by their address where the directory says it is verified and by a name nobody chose where it does not. **The front door's is the ceiling, and a tenant's narrows it**: what applies is the narrower of `login.enrol` and the tenant's `config.enrol`, read at the sign-in, and a tenant that says nothing gets the front door's. An address matches only when it is **proved**, or is an **invitation** -- written by somebody other than the person (`Email.entered_by`), vouched for by no directory, about somebody with no identity, credential or key yet, which `SignsIn` says. An address somebody wrote onto their own account, or a directory handed over unchecked, matches nobody: it would hand whoever arrived verified at that mailbox to the account that claimed it first. **Somebody matched who holds more than this app is not linked by it**: the first link is a way in written by the app, which writes none for anybody who holds what its own role does not -- so somebody entered and given a role is answered `403`, *an administrator of your organisation has to link it for you*, until one does, or links them ahead where the connection's subject is one an administrator knows (§ *Putting people in, and letting them arrive*). **Somebody erased is neither signed in nor made again**, under any of the four: their account and the address they proved are theirs until they are forgotten, and arriving by either they are answered `403`, *this account was deleted here*, until they are brought back or let go (the same section). `domains` and `enrolling` need `HolderService.Add`, which `roster login provision` puts on the nominated holder's role and never on the key |
 | what the profile lacks | the tenant's `config.profile` | `fill` gives the profile what its source says where it has **nothing**: a display name, and a picture for somebody with none. The source is the provider -- the token's `name` and `picture`, else userinfo's, the picture fetched with the token from the provider's own API (Entra's needs `User.Read` among the connection's scopes, consented for the directory first) -- or, where the deployment named the tenant's Slack workspace, Slack's real name and the picture the person chose, found by their address where the directory says it is verified. [operating.md](operating.md) § *A picture from the directory*. Only blanks, through `HolderService.Fill`, which writes nothing over a value and reads nothing back. Never a reason to refuse the sign-in |
 | the sign-in | `VouchService.Accept` | the claim this app verified, exchanged for a delegation. Not `Verify`: there is no password here to check |
 | the session | `Door.Accept` | minted here for the same reason the password path has one -- the consent hop reads the person **as them** to fill the claims |
@@ -975,12 +975,46 @@ sign-in, because the alias an operator chose is the alias `enrolling` derives an
 
 **`enrolling` makes a person of whoever a directory says signed in, and some
 directories are everybody's.** `login.enrol` is one setting for the whole app,
-so it is every tenant's and every connection's. A connection at an issuer
-anybody has an account at -- GitHub, Google, Microsoft's `common` or
-`organizations` -- then makes a person of that tenant out of anybody who signs
-in there: nothing holds such a connection to one organisation's accounts, and
-Google's `hd` is not read. It is the setting for a deployment where that is
-meant, or whose tenants connect only directories of their own.
+so it is every tenant's and every connection's that does not say otherwise. A
+connection at an issuer anybody has an account at -- GitHub, Google,
+Microsoft's `common` or `organizations` -- then makes a person of that tenant
+out of anybody who signs in there: nothing holds such a connection to one
+organisation's accounts, and Google's `hd` is not read. It is the setting for a
+deployment where that is meant, or whose tenants connect only directories of
+their own.
+
+**A tenant says otherwise with `config.enrol`**, which narrows the front
+door's and never widens it: the narrower of the two applies, so a tenant at
+`expected` under a front door at `enrolling` makes nobody, and a tenant at
+`enrolling` under one at `expected` makes nobody either, because the front
+door's role holds no `HolderService.Add` to make anybody with. **That is the
+cost of a front door that enrols**: every tenant on it that says nothing is
+enrolling, so a deployment whose front door enrols and that has a tenant that
+should not, sets that tenant's `enrol`. The setting is read at the sign-in of
+somebody nobody has linked yet -- the only sign-in a policy is asked about --
+so a change is the next such sign-in's, with no restart.
+
+**`domains` is the one that holds a connection to an organisation's own
+accounts.** `expected`'s match comes first, as under `enrolling`, so somebody
+an operator entered arrives at whatever address and through whatever
+connection verified it. Then a stranger is made only where all three hold: the
+provider says the address is verified; its domain, the exact string after the
+last `@`, is a `MailDomain` of the tenant; and that mail domain's `provider` is
+the connection they arrived through. *Verified* is each provider's word about
+its own users: GitHub verifying that somebody reads a mailbox at the
+company's domain is not the company's directory saying they are theirs, and
+makes nobody. So *our company's addresses just get in, and anybody else is
+refused unless they were entered* is a tenant at `domains` with a mail domain
+routed to its directory's connection, under a front door at `domains` or
+`enrolling`. A mail domain that routes to no connection admits nobody of its
+domain; one whose connection is gone cannot be, since a connection a mail
+domain names is not erased, and a name that is no connection is refused when
+it is written (`MailDomain.provider`). A mail domain written before that rule
+that names no connection is not looked at again: it routes nowhere, and under
+`domains` admits nobody until it is written again. Whether a domain routes to
+a connection is `FrontService/WhereFrom`, which both front doors' roles hold
+always; a front door that runs as a process of its own takes it, and
+`HolderService.Add` for `domains`, when its `provision` is run again.
 
 **A first sign-in under `enrolling` is two writes, the person and then their
 account, and the front door keeps them together as far as it can.** Roster has
@@ -1548,11 +1582,14 @@ the app checks a password with `Delegate`, nor `Watch`, which is the key's
 
 Not `CredentialService/Set` -- changing a password belongs to whatever account
 portal owns the person -- and no `Holder` writes, since a product does not own the
-people it serves. Nor `HolderService/Add`, which only `enrol: enrolling` adds --
-to the role `roster login provision` binds to the Login App's holder in each
-tenant, never to its key -- which is what makes it a deliberate extra rather than
-a default. `HolderService/Fill` is the other way round, held always: whether to
-fill is each tenant's to say (`config.profile`), and it writes only blanks.
+people it serves. Nor `HolderService/Add`, which only `enrol: enrolling` or
+`enrol: domains` adds -- to the role `roster login provision` binds to the Login
+App's holder in each tenant, never to its key -- which is what makes it a
+deliberate extra rather than a default. `HolderService/Fill` is the other way
+round, held always: whether to fill is each tenant's to say (`config.profile`),
+and it writes only blanks. So is `FrontService/WhereFrom` on that role, for the
+same reason: whether a tenant's own domains let its people in is each tenant's
+to say (`config.enrol`).
 
 ## Asking roster as the person who just signed in
 

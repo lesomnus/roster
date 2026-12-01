@@ -272,6 +272,7 @@ func TestWhereFromAnswersACallerOfItsOwnTenant(t *testing.T) {
 	b, ctx := build(t)
 
 	for tenant, name := range map[pdid.Id]string{b.Contoso: "contoso.com", b.Fabrikam: "fabrikam.com"} {
+		enrolConnection(t, ctx, b.Ungated, app.TenantRef_builder{Id: tenant.Bytes()}.Build(), "entra")
 		_, err := b.Ungated.MailDomain().Add(ctx, app.MailDomainAddRequest_builder{
 			Tenant: app.TenantRef_builder{Id: tenant.Bytes()}.Build(), Name: name, Provider: "entra",
 		}.Build())

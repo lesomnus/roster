@@ -77,14 +77,15 @@ func TestTheTerminalReachesEveryOverlayVerb(t *testing.T) {
 		x := require.New(t)
 		d, err := b.Server.Ungated.MailDomain().Add(ctx, app.MailDomainAddRequest_builder{Tenant: at, Name: "newco.example"}.Build())
 		x.NoError(err)
+		enrolConnection(t, ctx, b.Server.Ungated, at, "directory")
 
 		out, err := cliRun(t, &b.Hers, "mail-domain", "update",
-			id(d.GetId()), fmt.Sprintf(`{"date_updated":%q,"provider":"entra"}`, version(d)))
+			id(d.GetId()), fmt.Sprintf(`{"date_updated":%q,"provider":"directory"}`, version(d)))
 		x.NoError(err, out)
 
 		v, err := b.Server.Ungated.MailDomain().Get(ctx, app.MailDomainGetRequest_builder{Ref: app.MailDomainRef_builder{Id: d.GetId()}.Build()}.Build())
 		x.NoError(err)
-		x.Equal("entra", v.GetProvider())
+		x.Equal("directory", v.GetProvider())
 	})
 
 	t.Run("connection update", func(t *testing.T) {

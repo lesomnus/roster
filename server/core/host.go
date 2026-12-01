@@ -337,6 +337,9 @@ func (s coreMailDomain) Add(ctx context.Context, req *app.MailDomainAddRequest) 
 	if err := normalised("name", req.GetName(), front.Domain); err != nil {
 		return nil, err
 	}
+	if err := s.routesTo(ctx, req.GetTenant(), req.GetProvider()); err != nil {
+		return nil, err
+	}
 
 	return s.MailDomainServiceServer.Add(ctx, req)
 }
@@ -347,6 +350,19 @@ func (s coreMailDomain) Patch(ctx context.Context, req *app.MailDomainPatchReque
 	}
 	if req.HasName() {
 		if err := normalised("name", req.GetName(), front.Domain); err != nil {
+			return nil, err
+		}
+	}
+	if req.GetProvider() != "" {
+		got, err := s.MailDomainServiceServer.Get(ctx, app.MailDomainGetRequest_builder{
+			Ref:    req.GetRef(),
+			Select: app.MailDomainSelect_builder{Tenant: app.TenantSelect_builder{}.Build()}.Build(),
+		}.Build())
+		if err != nil {
+			return nil, err
+		}
+		at := app.TenantRef_builder{Id: got.GetTenant().GetId()}.Build()
+		if err := s.routesTo(ctx, at, req.GetProvider()); err != nil {
 			return nil, err
 		}
 	}
@@ -396,13 +412,19 @@ func (s coreMailDomain) Update(ctx context.Context, req *app.MailDomainUpdateReq
 	}
 	got, err := s.MailDomainServiceServer.Get(ctx, app.MailDomainGetRequest_builder{
 		Ref:    req.GetRef(),
-		Select: app.MailDomainSelect_builder{Labels: z.Ptr(true)}.Build(),
+		Select: app.MailDomainSelect_builder{Labels: z.Ptr(true), Tenant: app.TenantSelect_builder{}.Build()}.Build(),
 	}.Build())
 	if err != nil {
 		return nil, err
 	}
 	if err := s.mayWriteDeclared(ctx, "ref", got.GetLabels()); err != nil {
 		return nil, err
+	}
+	if req.HasProvider() {
+		at := app.TenantRef_builder{Id: got.GetTenant().GetId()}.Build()
+		if err := s.routesTo(ctx, at, req.GetProvider()); err != nil {
+			return nil, err
+		}
 	}
 
 	patch := app.MailDomainPatchRequest_builder{

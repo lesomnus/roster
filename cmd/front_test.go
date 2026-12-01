@@ -121,6 +121,7 @@ func TestAHostIsStoredAsItIsCompared(t *testing.T) {
 func TestWhereSomebodyAuthenticatesHangsOffTheDomain(t *testing.T) {
 	x := require.New(t)
 	b, ctx := build(t)
+	enrolConnection(t, ctx, b.Ungated, app.TenantRef_builder{Id: b.Contoso.Bytes()}.Build(), "entra")
 
 	_, err := b.Ungated.MailDomain().Add(ctx, app.MailDomainAddRequest_builder{
 		Tenant:   app.TenantRef_builder{Id: b.Contoso.Bytes()}.Build(),

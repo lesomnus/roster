@@ -107,7 +107,13 @@ It carries one thing an operator decides about itself: `config.password`, which
 is whether a password is a way in here. A fact rather than a screen setting --
 roster refuses one for a tenant that says no, on every path that ends in
 `Vouch.Verify` and on the recovery link that would hand one over. **Unset is
-yes**, so a tenant that has never said keeps what it had.
+yes**, so a tenant that has never said keeps what it had. And `config.enrol`,
+who a sign-in through a provider may make a person of here -- `invited`,
+`expected`, `domains` or `enrolling` -- which narrows the front door's own
+`enrol` and never widens it; unset is the front door's. `domains` makes a
+stranger a person only where their verified address is at one of the tenant's
+📮 `MailDomain` rows and that row routes to the 🔌 `Connection` they arrived
+through.
 
 And how far it has got in leaving (#98): `date_closed`, after which nobody of it
 gets in; `date_destroyed`, after which nothing of it is left but this row, which
@@ -840,6 +846,13 @@ one operator holds about their own domains -- two may both say something about
 > about `@contoso.com` and the two never meet, because `FrontService.WhereFrom`
 > is asked with the tenant 🌐 `Host` just resolved. Nothing has to be proved
 > here: contoso is only ever saying where **contoso's** people go.
+
+Its `provider` names a 🔌 `Connection` of the tenant, or nothing: a name that is
+no connection of the tenant is refused when it is written, and a connection a
+mail domain routes to is not erased. It is what a tenant at `config.enrol:
+domains` makes a stranger a person by -- the tenant's own directory vouching for
+an address at the tenant's own domain -- so a mail domain that routes nowhere
+admits nobody of its domain that way.
 
 ### 🔌 `Connection` — which provider one operator's people arrive through
 
