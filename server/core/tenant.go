@@ -339,7 +339,7 @@ func (s coreTenant) mayUpdateDeclared(ctx context.Context, got *app.Tenant, req 
 // [app.LabelDeclaredConfig] lists, and how a change of one is told.
 // `password` has presence, so unset is not `true` (`tenant.ext.proto`).
 var (
-	configKeys = []string{"password", "front_door", "profile.fill", "profile.slack", "leave"}
+	configKeys = []string{"password", "front_door", "profile.fill", "profile.slack", "leave", "enrol"}
 	configKey  = map[string]func(*app.TenantConfig) string{
 		"password": func(c *app.TenantConfig) string {
 			if !c.HasPassword() {
@@ -351,6 +351,7 @@ var (
 		"profile.fill":  func(c *app.TenantConfig) string { return strconv.FormatBool(c.GetProfile().GetFill()) },
 		"profile.slack": func(c *app.TenantConfig) string { return c.GetProfile().GetSlackSecretRef() },
 		"leave":         func(c *app.TenantConfig) string { return strconv.FormatBool(c.GetLeave()) },
+		"enrol":         func(c *app.TenantConfig) string { return c.GetEnrol().String() },
 	}
 )
 

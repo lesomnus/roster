@@ -265,9 +265,9 @@ var Methods = []string{
 // and the page would draw a section every answer to which is refused.
 //
 // What is **not** here is `Holder.Add`. Making people is a wider grant than
-// signing them in, and [Enrolling] is the one policy that needs it -- so
-// `provision` adds it where a deployment wrote `enrol: enrolling` down, and
-// never by default. `cli.LoginMethods` draws the same line for the same reason.
+// signing them in, and [Enrolling] and [Domains] are the policies that need
+// it -- so `provision` adds it where a deployment wrote `enrol: enrolling` or
+// `enrol: domains` down, and never by default. `cli.LoginMethods` draws the same line for the same reason.
 // Resolving is what [Config.Key] is allowed as itself, before a call names a
 // tenant: which tenant a name is, and which tenants nominated it.
 var Resolving = []string{
@@ -289,6 +289,10 @@ var Calls = append([]string{
 	// Whether the person an invitation names has arrived yet
 	// (`cli.LoginMethods` says why).
 	rstr.HolderService_SignsIn_FullMethodName,
+	// Whether an address's domain routes to the connection somebody arrived
+	// through, for a tenant at `config.enrol: domains` (`cli.LoginMethods`
+	// says why it is held always).
+	rstr.FrontService_WhereFrom_FullMethodName,
 	rstr.VouchService_Verify_FullMethodName,
 	rstr.VouchService_Delegate_FullMethodName,
 	rstr.VouchService_Accept_FullMethodName,
@@ -480,7 +484,7 @@ func New(ctx context.Context, c Config) (*App, error) {
 		devices: held(),
 		out:     newOutbox(),
 	}
-	a.arrives = arrives.New(a.roster, c.Secret)
+	a.arrives = arrives.New(arrives.WithFront(a.roster, a.front), c.Secret)
 	a.arrives.SlackAPI = c.SlackAPI
 	a.arrives.GitHub = c.GitHub
 	a.arrives.Microsoft = c.Microsoft

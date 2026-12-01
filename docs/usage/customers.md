@@ -190,7 +190,13 @@ belongs to, and where the people at it authenticate. It claims nothing and is
 unique only *within* a tenant, so two operators saying something about
 `@gmail.com` are two facts and this one is safe to hand out.
 
+Where it routes is a `Connection` of the tenant, by name, or nowhere -- a name
+that is none of the tenant's is refused -- so the connection comes first:
+
 ```sh
+roster --as admin connection add '{"tenant":{"alias":"newco"},"name":"entra",
+  "issuer":"https://login.microsoftonline.com/<tenant>/v2.0","client_id":"<the app registration>",
+  "secret_ref":"env:NEWCO_ENTRA_SECRET"}'
 roster --as admin mail-domain add '{"tenant":{"alias":"newco"},"name":"newco.com","provider":"entra"}'
 ```
 

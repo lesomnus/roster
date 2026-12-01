@@ -183,6 +183,26 @@ func TestTheProvisionedRoleAllowsWhatThePolicyAsksFor(t *testing.T) {
 		require.Contains(t, role, add)
 	})
 
+	// `domains` makes people too -- those the tenant's own directory vouches
+	// for at its mail domains -- so it is granted what `enrolling` is.
+	t.Run("and domains, which makes some", func(t *testing.T) {
+		_, role := provisioned(t, "domains")
+		require.Contains(t, role, add)
+	})
+
+	// Whether an address's domain routes to the connection somebody arrived
+	// through, which a tenant at `domains` is read for: held always, because
+	// which policy applies is each tenant's to narrow, and in the role and
+	// never the key, because it answers about the tenant it is narrowed to.
+	t.Run("where an address's people sign in is held always", func(t *testing.T) {
+		x := require.New(t)
+		const where = "/roster.FrontService/WhereFrom"
+
+		key, role := provisioned(t, "")
+		x.Contains(role, where)
+		x.NotContains(key, where)
+	})
+
 	// And the method that fills a profile, which is held whatever the policy:
 	// whether to fill is each tenant's to say (`TenantProfile`), and this is
 	// the grant that writes only blanks -- not `Update`, which rewrites.

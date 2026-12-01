@@ -844,7 +844,7 @@ login:                                    # only with Hydra in front; see login.
 
   consent: skip                           # ask draws a screen instead; a device's flow is always drawn one
   base: https://login.contoso.example     # the origin every connection's redirect is under
-  enrol: invited                          # invited | expected | enrolling
+  enrol: invited                          # invited | expected | domains | enrolling; a tenant's config.enrol narrows it
   # private_hosts: [idp.corp.example]     # as account's: where a provider may be asked
   page: { dir: /usr/share/roster/login }
   remember: 1h
@@ -1115,7 +1115,10 @@ reads with `${file:}`, and a key that was written down is left exactly as writte
 a reference that resolves to nothing is a refusal, never a fresh key made quietly
 over it. The role is written as exactly the app's list on every run, so a release
 whose app calls something more -- the account app's `EmailService/Attest`, which
-it was missing -- is a restart in one process and `provision` run again in five.
+it was missing, or both apps' `FrontService/WhereFrom`, which a tenant at
+`config.enrol: domains` is read with -- is a restart in one process and
+`provision` run again in five. So is an `enrol` moved to `domains` or
+`enrolling`, which is what puts `HolderService/Add` on the role.
 The directory's key is still yours to write either way:
 `roster --as admin control key add --allow /roster.NominationService/List directory`, and
 `roster app install --tenant … --allow … directory` in each tenant it serves.
@@ -1127,8 +1130,8 @@ answered `400` and starts again, and a restart ends the round trips under way.
 Run one replica of each, or keep a browser at the replica it began at. A
 sign-in by password has no such state.
 
-One replica is also what makes a first sign-in one person. Under `enrolling` a
-front door looks for an account, and where there is none makes the person and
+One replica is also what makes a first sign-in one person. Under `enrolling` or
+`domains` a front door looks for an account, and where there is none makes the person and
 links them; arrivals of one account take turns inside a process, and nothing
 orders them across two. Somebody new who arrives at two replicas in one moment
 is signed in at both as one person, and may leave a second, with a name nobody
@@ -1287,6 +1290,7 @@ resources:
       front_door: https://account.contoso.example
       profile: { fill: true }            # a sign-in fills a blank name and picture
       leave: false                       # whether people may delete their own account
+      enrol: domains                     # who a sign-in makes a person of, under the front door's enrol
   - kind: Connection
     tenant: contoso
     name: entra
@@ -1415,7 +1419,17 @@ so a file that does not mention it never turns passwords off by omission, and
 nothing more, from a file exactly as from a form. `config.leave` is whether the
 tenant's people may delete their own account (`MeService.Leave`), off unless a
 file or the admin console says so, and like the others a file that does not mention it
-leaves it as it is.
+leaves it as it is. `config.enrol` is who a sign-in through a provider may make
+a person of in the tenant -- `invited`, `expected`, `domains` or `enrolling`,
+the words of `login.enrol` -- and narrows the front door's own `enrol`, never
+widening it; left out, it is left as it is, and a tenant that never said one
+gets the front door's ([login.md](login.md) § *Putting people in, and letting
+them arrive*). Over the wire, and to `roster tenant update`, it is the enum's
+name, `"enrol":"TENANT_ENROL_DOMAINS"`, inside a `config` that `Update` writes
+whole, so the rest of the settings go with it as they are. And a setting the file does not say is carried as the row has
+it, whatever the setting: applying a file writes the tenant's settings as they
+are stored with what the file says written over them, so a setting added to
+roster after the file was written is not erased by it.
 
 **So a declared tenant is the file's in part.** What the file says is the
 file's: its `alias`, its `name` and `desc` (said or empty, and written either
@@ -1672,8 +1686,8 @@ in, so the connection names that directory's issuer, which is the third row.
   that matched an invitation by the bare `email` of a token from any directory
   would hand that user whichever account carries it -- the mistake known as
   nOAuth. So with no `xms_edov` every address from Microsoft is kept
-  unverified: `expected` finds nobody through it by address, `enrolling` names
-  nobody by it, and a tenant's Slack is asked about nobody by it. Microsoft's
+  unverified: `expected` finds nobody through it by address, `domains` makes
+  nobody by it, `enrolling` names nobody by it, and a tenant's Slack is asked about nobody by it. Microsoft's
   manifest reference says a registration for personal accounts as well as
   directories cannot use optional claims; where that holds, nothing a `common`
   connection hands over is verified, and people are found by their subject.
@@ -2276,7 +2290,7 @@ answer then shuts out everybody who signs in that way, an administrator at a
 console among them, and the box, which asks no hook, is where it is put right.
 Making a person is not a way in: a
 hook that covers `HolderService/Add` is asked about a person a first sign-in
-makes where a tenant enrols them (`login.enrol: enrolling`), so while such a
+makes where a tenant enrols them (`login.enrol: enrolling` or `domains`), so while such a
 hook is down nobody new is made, and everybody who exists still signs in. Nor
 is it asked about a read; about
 the control plane's own rows; about what roster writes for itself -- a sweep, a
