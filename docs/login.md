@@ -595,8 +595,12 @@ And the rules, which are the part that is easy to get wrong and the reason
   address (`login.limit.address`), `POST /session`, `POST /session/continue`,
   `GET /provider` and `POST /device` answer **429** with `Retry-After` to an
   address past its allowance, before anything is checked
-  (`TestEachRoadAtTheLoginAppIsCounted`). It says nothing about anybody, and
-  a page may say to wait.
+  (`TestEachRoadAtTheLoginAppIsCounted`). It says nothing about anybody: it is
+  not a wrong password and nothing typed needs typing again. `frontdoor.js`
+  reads it as `{state: 'limited', seconds}`, the seconds `Retry-After` gives (0
+  where it gives none), and roster's page says *too many tries were made from
+  here; try again in 3 seconds* and leaves the form as it was typed. The body
+  is that sentence, for a page that draws what it is answered.
 - **An answer you do not recognise is a refusal, not a crash.** Two rows above
   gained a state after they were first written, and a page that draws *this did not
   work* for an unknown answer survives that. It is the one thing asked of a page in

@@ -180,8 +180,9 @@ func (l *Limiter) counted(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		wait, ok := l.allow(r)
 		if !ok {
-			w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
-			http.Error(w, "too many tries from this address; wait a moment and try again", http.StatusTooManyRequests)
+			seconds := int(math.Ceil(wait.Seconds()))
+			w.Header().Set("Retry-After", strconv.Itoa(seconds))
+			http.Error(w, tooMany(seconds), http.StatusTooManyRequests)
 
 			return
 		}
@@ -271,4 +272,23 @@ func (l *Limiter) unaddressed(r *http.Request, now time.Time) {
 	slog.WarnContext(r.Context(), "frontdoor: requests arrived with no address where the limit reads one; they are counted together, as one address",
 		"from", l.c.From, "requests", l.unreads)
 	l.unread, l.unreads = now, 0
+}
+
+// tooMany is what a person is told past their address's allowance, in the
+// words the shipped pages say it in (`ts/lib/signin.tsx`, `tooMany`): what a
+// page that posts a form and draws the answer shows -- a mailed link's -- and
+// what `roster sign-in` prints. A page that reads `Retry-After` says the same
+// from the seconds (`web/frontdoor.js`, `limited`).
+func tooMany(seconds int) string {
+	const said = "too many tries were made from here; try again "
+	switch {
+	case seconds <= 0:
+		return said + "in a moment"
+	case seconds == 1:
+		return said + "in a second"
+	case seconds < 120:
+		return said + "in " + strconv.Itoa(seconds) + " seconds"
+	default:
+		return said + "in " + strconv.Itoa((seconds+59)/60) + " minutes"
+	}
 }
