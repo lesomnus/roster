@@ -684,12 +684,41 @@ func (a *App) forget(name string) {
 	})
 }
 
+// whoseHost is `FrontService.WhoseHost` about a name, asked as [tenantOf] says:
+// with the deployment key, or with each tenant's key until one claims it. A
+// name none claims is the last refusal, `NotFound` like any other.
+func (a *App) whoseHost(ctx context.Context, name string) (*rstr.FrontWhoseHostResponse, error) {
+	req := rstr.FrontWhoseHostRequest_builder{Host: name}.Build()
+	if a.c.Key != "" {
+		return a.front.WhoseHost(withKey(ctx, a.c.Key), req)
+	}
+
+	ts := a.tenants()
+	slices.SortFunc(ts, func(l, r *tenant) int { return strings.Compare(l.alias, r.alias) })
+
+	err := status.Error(codes.NotFound, "Host not found")
+	for _, t := range ts {
+		var res *rstr.FrontWhoseHostResponse
+		res, err = a.front.WhoseHost(withKey(ctx, t.key), req)
+		if status.Code(err) != codes.NotFound {
+			return res, err
+		}
+	}
+
+	return nil, err
+}
+
 // tenantOf is which operator a name means, asked of roster once and remembered.
 //
-// Asked with **any** key this app holds: `FrontService.WhoseHost` reads through
-// no wall and answers one identifier, so which tenant's key asks does not
-// change the answer -- and before the answer there is no tenant to choose one
-// by.
+// Asked with the deployment key where there is one, which roster answers about
+// every name. With a tenant key per tenant ([Config.Keys]) it is asked with
+// each in turn until one claims the name: roster answers a caller held by a
+// tenant about that tenant's names and no other's (`server/front`), so a key
+// of one tenant asking about another's name is told nobody claims it. It was
+// asked with any one of them, which was right while `WhoseHost` answered
+// every caller about every name. A name is one tenant's, so at most one key
+// claims it; they are asked in the order of their tenants' aliases, so which
+// is asked first does not hang on a map's.
 func (a *App) tenantOf(ctx context.Context, host string) (*tenant, error) {
 	name := front.Hostname(host)
 	if v, ok := a.hosts.Load(name); ok {
@@ -703,15 +732,7 @@ func (a *App) tenantOf(ctx context.Context, host string) (*tenant, error) {
 		}
 	}
 
-	any := a.c.Key
-	for _, t := range a.tenants() {
-		if any != "" {
-			break
-		}
-		any = t.key
-	}
-
-	res, err := a.front.WhoseHost(withKey(ctx, any), rstr.FrontWhoseHostRequest_builder{Host: name}.Build())
+	res, err := a.whoseHost(ctx, name)
 	if err != nil {
 		if status.Code(err) == codes.NotFound || status.Code(err) == codes.InvalidArgument {
 			a.forget(name)

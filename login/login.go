@@ -50,7 +50,9 @@
 // nominated for this app. Two calls name no tenant: the one that asks which
 // tenant a name is, and the stream that hears every tenant's sign-outs. See
 // `docs/login.md`, § *What a front door needs*, for why one key narrowed per
-// request is not the wide credential it looks like.
+// request is not the wide credential it looks like. A deployment that lists
+// the tenants this app serves (`login.tenants`) has those two asked as the
+// nominee of each, and no call that names no tenant ([Config.Tenants]).
 package login
 
 import (
@@ -165,7 +167,31 @@ type Config struct {
 	// the one that asks which tenant a name is, since its answer is what the
 	// rest are narrowed by (`at.go`), and [App.Watch], which hears every tenant
 	// -- which is what an `rk_` is for.
+	//
+	// Where [Config.Tenants] names tenants, those two go out narrowed as well,
+	// and no call goes out naming none.
 	Key string
+
+	// Tenants is the tenants this app serves, by alias, and empty is every
+	// tenant that nominated its key (`login.tenants`).
+	//
+	// Said, it serves those and asks about no other. Which tenant claims a
+	// name is asked as its nominee in each, `roster-at: @<alias>`, in this
+	// order, and the first that claims it is the flow's: a name is one
+	// tenant's, and roster answers a caller held by a tenant about that
+	// tenant's names alone (`server/front`), so at most one does. A name none
+	// of them claims is refused as a name nobody claims is. Sign-outs are
+	// heard on one stream a tenant, each as the nominee there. And a call
+	// that names no tenant is not sent at all ([errNoTenant]): the key holds
+	// nothing of its own, so it would be refused anyway, and what is not sent
+	// is answered about nobody.
+	//
+	// It is for a door outside -- a second Login App and a second Hydra on the
+	// internet for a tenant of outsiders alone, installed in that tenant as an
+	// app (`docs/login.md`, *A door for some tenants only*) -- so that a
+	// break-in of it reaches that tenant and learns nothing of the others: not
+	// which tenant claims a name, and not whose sessions end.
+	Tenants []string
 
 	// Now is the clock what a name resolved to is aged by (`login/at.go`). Nil
 	// is `time.Now`.
@@ -378,9 +404,11 @@ func New(ctx context.Context, c Config) (*App, error) {
 	//
 	// It was the credential that varied -- one `rt_` per tenant, picked from the
 	// challenge -- and now it is the narrowing. A call with no name attached goes
-	// out as the deployment key itself, which is `frame.Everything`: exactly one
-	// caller does that on purpose ([App.Watch]) and everything else runs inside a
-	// flow, where `inFlow` has already put a name in the context.
+	// out as the deployment key itself, which is `frame.Everything`: two callers
+	// do that on purpose (`at` and [App.Watch]) and everything else runs inside a
+	// flow, where `inFlow` has already put a name in the context. Where
+	// [Config.Tenants] is said, those two name a tenant too, and a call naming
+	// none is not sent.
 	opts := append(auth.Inject(auth.ProviderFunc(func(ctx context.Context) context.Context {
 		ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+c.Key)
 		if at, ok := atOf(ctx); ok {
@@ -389,6 +417,24 @@ func New(ctx context.Context, c Config) (*App, error) {
 
 		return ctx
 	})), grpc.WithTransportCredentials(creds))
+	if len(c.Tenants) > 0 {
+		opts = append(opts,
+			grpc.WithChainUnaryInterceptor(func(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, invoker grpc.UnaryInvoker, o ...grpc.CallOption) error {
+				if _, ok := atOf(ctx); !ok {
+					return errNoTenant(method)
+				}
+
+				return invoker(ctx, method, req, reply, cc, o...)
+			}),
+			grpc.WithChainStreamInterceptor(func(ctx context.Context, desc *grpc.StreamDesc, cc *grpc.ClientConn, method string, streamer grpc.Streamer, o ...grpc.CallOption) (grpc.ClientStream, error) {
+				if _, ok := atOf(ctx); !ok {
+					return nil, errNoTenant(method)
+				}
+
+				return streamer(ctx, desc, cc, method, o...)
+			}),
+		)
+	}
 
 	conn, err := grpc.NewClient(c.Roster, opts...)
 	if err != nil {
@@ -505,6 +551,19 @@ func madeFor(challenge string) string {
 	sum := sha256.Sum256([]byte(challenge))
 
 	return base64.RawURLEncoding.EncodeToString(sum[:])
+}
+
+// errNoTenant is a call that names no tenant, from an app told which tenants
+// it serves ([Config.Tenants]): refused here, before it is sent.
+//
+// Every call such an app makes names one of its tenants, so this is reached
+// only by what cannot say whose it is: a session whose tenant could not be
+// read, ended here without its delegation being revoked at roster, which then
+// lives until its own lifetime runs out (`frontdoor.Door.End` says so in the
+// log). Sent, it would be the key as itself, which holds nothing.
+func errNoTenant(method string) error {
+	return status.Errorf(codes.FailedPrecondition,
+		"login: %s names no tenant, and this app serves the tenants login.tenants names and asks about no other", method)
 }
 
 // outlast is how much longer this app's session lives than Hydra remembers the

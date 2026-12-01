@@ -782,7 +782,8 @@ the few constraints that crosses the wall: two operators cannot both own the
 same hostname. The read a front door makes happens before anybody has been
 resolved to a tenant, so the method that answers it is `FrontService.WhoseHost`,
 on the server the wall was never installed on, with a tenant identifier and
-nothing else. The generated `HostService` stays behind the wall, for an operator
+nothing else -- and to a caller held by a tenant, about that tenant's names
+alone. The generated `HostService` stays behind the wall, for an operator
 managing their own names.
 
 > contoso's people arrive at `contoso.example.com`, and one row says that name

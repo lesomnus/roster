@@ -309,7 +309,9 @@ key's own -- its `methods` are not consulted on a narrowed call.
 What the key's `methods` are for is the call that **does not** name a tenant,
 across all of them, as the key. The Login App has two: `WhoseHost`, because it
 has to work out whose flow a challenge is before it can narrow, and
-`SyncService/Watch`, one stream that hears every tenant's sign-outs. A product
+`SyncService/Watch`, one stream that hears every tenant's sign-outs -- and none,
+where `login.tenants` says which tenants it serves: then it asks both as its
+nominee in each ([login.md](login.md), *A door for some tenants only*). A product
 that always knows which tenant a request is about has none, and is minted with
 nothing on it:
 
