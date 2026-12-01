@@ -162,9 +162,9 @@ group** makes its holder the group's manager:
 
 ```sh
 # Only where nobody of the tenant has made a group yet: the first time one is,
-# this role is made with it, naming these three.
+# this role is made with it, naming these four.
 roster --as admin role add @newco/group-manager \
-  '{"methods": ["/roster.GroupMembershipService/Add", "/roster.GroupMembershipService/Erase", "/roster.GroupService/Update"]}'
+  '{"methods": ["/roster.GroupMembershipService/Add", "/roster.GroupMembershipService/Erase", "/roster.GroupService/Update", "/roster.GroupService/Erase"]}'
 
 echo '{"group": {"slug":{"alias":"oncall","tenant":{"alias":"newco"}}},
        "holder":{"slug": {"alias":"bob",   "tenant":{"alias":"newco"}}},
@@ -172,13 +172,14 @@ echo '{"group": {"slug":{"alias":"oncall","tenant":{"alias":"newco"}}},
   | roster --as admin group-membership add -
 ```
 
-bob may now put people into `oncall`, take them out and say what it is called
-(`group update`: its name and its note, never its alias), and do none of that to
-any other group -- the gate lets him through for the method, and `server/core`
+bob may now put people into `oncall`, take them out, say what it is called
+(`group update`: its name and its note, never its alias) and erase it -- which
+is held to what every erase of a group is: nobody erases one that hands out
+what they do not hold -- and do none of that to any other group -- the gate lets him through for the method, and `server/core`
 refuses every group but the one he holds it in. Being a plain member of a group
 is not managing it.
 
-- **Such a role is roster's, names those three methods and nothing else**, and
+- **Such a role is roster's, names those four methods and nothing else**, and
   belongs to no site: a role of an app's is refused, since it names nothing a
   manager does at roster. The gate holds a role held in a group everywhere; only these writes are
   narrowed back to the group. A tenant's own `group-manager` naming fewer is
