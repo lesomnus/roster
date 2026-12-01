@@ -8,7 +8,6 @@ import (
 	errors "errors"
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
-	credential "github.com/lesomnus/roster/internal/ent/credential"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
 	rstr "github.com/lesomnus/roster/rstr"
 	dialect "github.com/protobuf-orm/ent/dialect"
@@ -22,6 +21,10 @@ import (
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	uuid "uuid"
+)
+
+import (
+	entCredential "github.com/lesomnus/roster/internal/ent/credential"
 )
 
 type CredentialServiceServer struct {
@@ -57,7 +60,7 @@ func CredentialNarrow(ctx context.Context, scope Scope, p predicate.Credential) 
 	ps := make([]predicate.Credential, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, credential.DateErasedIsNil())
+	ps = append(ps, entCredential.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -77,7 +80,7 @@ func CredentialNarrow(ctx context.Context, scope Scope, p predicate.Credential) 
 	case 1:
 		return ps[0], nil
 	default:
-		return credential.And(ps...), nil
+		return entCredential.And(ps...), nil
 	}
 }
 
@@ -286,50 +289,50 @@ func (s CredentialServiceServer) Get(ctx context.Context, req *rstr.CredentialGe
 }
 
 func selectCredentialKey(q *ent.CredentialQuery) {
-	q.Select(credential.FieldId)
+	q.Select(entCredential.FieldId)
 }
 
 func CredentialSelectedFields(m *rstr.CredentialSelect) []string {
 	if m.GetAll() {
-		return credential.Columns
+		return entCredential.Columns
 	}
 
-	vs := make([]string, 0, len(credential.Columns))
+	vs := make([]string, 0, len(entCredential.Columns))
 	{
-		vs = append(vs, credential.FieldId)
+		vs = append(vs, entCredential.FieldId)
 	}
 	if m.GetName() {
-		vs = append(vs, credential.FieldName)
+		vs = append(vs, entCredential.FieldName)
 	}
 	if m.GetKind() {
-		vs = append(vs, credential.FieldKind)
+		vs = append(vs, entCredential.FieldKind)
 	}
 	if m.GetSecret() {
-		vs = append(vs, credential.FieldSecret)
+		vs = append(vs, entCredential.FieldSecret)
 	}
 	if m.GetFailures() {
-		vs = append(vs, credential.FieldFailures)
+		vs = append(vs, entCredential.FieldFailures)
 	}
 	if m.GetDateUnlocked() {
-		vs = append(vs, credential.FieldDateUnlocked)
+		vs = append(vs, entCredential.FieldDateUnlocked)
 	}
 	if m.GetDateRotated() {
-		vs = append(vs, credential.FieldDateRotated)
+		vs = append(vs, entCredential.FieldDateRotated)
 	}
 	if m.GetLastStep() {
-		vs = append(vs, credential.FieldLastStep)
+		vs = append(vs, entCredential.FieldLastStep)
 	}
 	if m.GetPrevious() {
-		vs = append(vs, credential.FieldPrevious)
+		vs = append(vs, entCredential.FieldPrevious)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, credential.FieldDateUpdated)
+		vs = append(vs, entCredential.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, credential.FieldDateErased)
+		vs = append(vs, entCredential.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, credential.FieldDateCreated)
+		vs = append(vs, entCredential.FieldDateCreated)
 	}
 
 	return vs
@@ -421,7 +424,7 @@ func CredentialGetKey(ctx context.Context, db *ent.Client, ref *rstr.CredentialR
 var credentialOrmEntity = ormpatch.MustEntityOf(rstr.File_app_credential_proto, "Credential")
 
 var credentialPatchColumns = entpatch.Columns{
-	1: credential.FieldId, 2: credential.HolderColumn, 5: credential.FieldName, 8: credential.FieldKind, 9: credential.FieldSecret, 10: credential.FieldFailures, 11: credential.FieldDateUnlocked, 12: credential.FieldDateRotated, 16: credential.FieldLastStep, 17: credential.FieldPrevious, 13: credential.FieldDateUpdated, 14: credential.FieldDateErased, 15: credential.FieldDateCreated}
+	1: entCredential.FieldId, 2: entCredential.HolderColumn, 5: entCredential.FieldName, 8: entCredential.FieldKind, 9: entCredential.FieldSecret, 10: entCredential.FieldFailures, 11: entCredential.FieldDateUnlocked, 12: entCredential.FieldDateRotated, 16: entCredential.FieldLastStep, 17: entCredential.FieldPrevious, 13: entCredential.FieldDateUpdated, 14: entCredential.FieldDateErased, 15: entCredential.FieldDateCreated}
 
 func (s CredentialServiceServer) apply(ctx context.Context, ref *rstr.CredentialRef, doc *patchpb.Patch, by string) (*rstr.Credential, error) {
 	plan := &ormpatch.Plan{Entity: credentialOrmEntity}
@@ -467,7 +470,7 @@ func (s CredentialServiceServer) apply(ctx context.Context, ref *rstr.Credential
 	}
 	at := &rstr.CredentialRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, credential.IdEQ(k))
+	p, err := s.narrow(ctx, entCredential.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
@@ -590,7 +593,7 @@ func (s CredentialServiceServer) Erase(ctx context.Context, req *rstr.Credential
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Credential.Query().Where(p).Select(credential.FieldId).Only(ctx)
+			v, err = st.Db.Credential.Query().Where(p).Select(entCredential.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -603,7 +606,7 @@ func (s CredentialServiceServer) Erase(ctx context.Context, req *rstr.Credential
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = credential.And(p, credential.IdEQ(v.Id))
+		p = entCredential.And(p, entCredential.IdEQ(v.Id))
 	}
 
 	tx.Writing()
@@ -648,7 +651,7 @@ func CredentialPick(req *rstr.CredentialRef) (predicate.Credential, error) {
 		return nil, err
 	}
 
-	return credential.And(credential.DateErasedIsNil(), p), nil
+	return entCredential.And(entCredential.DateErasedIsNil(), p), nil
 }
 
 func pickCredential(req *rstr.CredentialRef) (predicate.Credential, error) {
@@ -657,7 +660,7 @@ func pickCredential(req *rstr.CredentialRef) (predicate.Credential, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return credential.IdEQ(v), nil
+			return entCredential.IdEQ(v), nil
 		}
 	case rstr.CredentialRef_Kind_case:
 		k := req.GetKind()
@@ -665,11 +668,11 @@ func pickCredential(req *rstr.CredentialRef) (predicate.Credential, error) {
 		if p, err := HolderPick(k.GetHolder()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "kind.holder: %s", err)
 		} else {
-			ps = append(ps, credential.HasHolderWith(p))
+			ps = append(ps, entCredential.HasHolderWith(p))
 		}
-		ps = append(ps, credential.KindEQ(k.GetKind()))
-		ps = append(ps, credential.NameEQ(k.GetName()))
-		return credential.And(ps...), nil
+		ps = append(ps, entCredential.KindEQ(k.GetKind()))
+		ps = append(ps, entCredential.NameEQ(k.GetName()))
+		return entCredential.And(ps...), nil
 	case rstr.CredentialRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Credential")
 	default:

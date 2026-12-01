@@ -8,7 +8,6 @@ import (
 	errors "errors"
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
-	holder "github.com/lesomnus/roster/internal/ent/holder"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
 	rstr "github.com/lesomnus/roster/rstr"
 	dialect "github.com/protobuf-orm/ent/dialect"
@@ -22,6 +21,10 @@ import (
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	uuid "uuid"
+)
+
+import (
+	entHolder "github.com/lesomnus/roster/internal/ent/holder"
 )
 
 type HolderServiceServer struct {
@@ -57,7 +60,7 @@ func HolderNarrow(ctx context.Context, scope Scope, p predicate.Holder) (predica
 	ps := make([]predicate.Holder, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, holder.DateErasedIsNil())
+	ps = append(ps, entHolder.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -77,7 +80,7 @@ func HolderNarrow(ctx context.Context, scope Scope, p predicate.Holder) (predica
 	case 1:
 		return ps[0], nil
 	default:
-		return holder.And(ps...), nil
+		return entHolder.And(ps...), nil
 	}
 }
 
@@ -303,65 +306,65 @@ func (s HolderServiceServer) Get(ctx context.Context, req *rstr.HolderGetRequest
 }
 
 func selectHolderKey(q *ent.HolderQuery) {
-	q.Select(holder.FieldId)
+	q.Select(entHolder.FieldId)
 }
 
 func HolderSelectedFields(m *rstr.HolderSelect) []string {
 	if m.GetAll() {
-		return holder.Columns
+		return entHolder.Columns
 	}
 
-	vs := make([]string, 0, len(holder.Columns))
+	vs := make([]string, 0, len(entHolder.Columns))
 	{
-		vs = append(vs, holder.FieldId)
+		vs = append(vs, entHolder.FieldId)
 	}
 	if m.GetAlias() {
-		vs = append(vs, holder.FieldAlias)
+		vs = append(vs, entHolder.FieldAlias)
 	}
 	if m.GetName() {
-		vs = append(vs, holder.FieldName)
+		vs = append(vs, entHolder.FieldName)
 	}
 	if m.GetDesc() {
-		vs = append(vs, holder.FieldDesc)
+		vs = append(vs, entHolder.FieldDesc)
 	}
 	if m.GetLabels() {
-		vs = append(vs, holder.FieldLabels)
+		vs = append(vs, entHolder.FieldLabels)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, holder.FieldDateUpdated)
+		vs = append(vs, entHolder.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, holder.FieldDateErased)
+		vs = append(vs, entHolder.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, holder.FieldDateCreated)
+		vs = append(vs, entHolder.FieldDateCreated)
 	}
 	if m.GetProfile() {
-		vs = append(vs, holder.FieldProfile)
+		vs = append(vs, entHolder.FieldProfile)
 	}
 	if m.GetData() {
-		vs = append(vs, holder.FieldData)
+		vs = append(vs, entHolder.FieldData)
 	}
 	if m.GetDateInvalidated() {
-		vs = append(vs, holder.FieldDateInvalidated)
+		vs = append(vs, entHolder.FieldDateInvalidated)
 	}
 	if m.GetDateDisabled() {
-		vs = append(vs, holder.FieldDateDisabled)
+		vs = append(vs, entHolder.FieldDateDisabled)
 	}
 	if m.GetDirectoryStanding() {
-		vs = append(vs, holder.FieldDirectoryStanding)
+		vs = append(vs, entHolder.FieldDirectoryStanding)
 	}
 	if m.GetPortrait() {
-		vs = append(vs, holder.FieldPortrait)
+		vs = append(vs, entHolder.FieldPortrait)
 	}
 	if m.GetDirectorySubject() {
-		vs = append(vs, holder.FieldDirectorySubject)
+		vs = append(vs, entHolder.FieldDirectorySubject)
 	}
 	if m.GetDirectoryAddress() {
-		vs = append(vs, holder.FieldDirectoryAddress)
+		vs = append(vs, entHolder.FieldDirectoryAddress)
 	}
 	if m.GetDirectoryName() {
-		vs = append(vs, holder.FieldDirectoryName)
+		vs = append(vs, entHolder.FieldDirectoryName)
 	}
 
 	return vs
@@ -453,7 +456,7 @@ func HolderGetKey(ctx context.Context, db *ent.Client, ref *rstr.HolderRef) (uui
 var holderOrmEntity = ormpatch.MustEntityOf(rstr.File_roster_payday_holder_proto, "Holder")
 
 var holderPatchColumns = entpatch.Columns{
-	1: holder.FieldId, 2: holder.TenantColumn, 4: holder.FieldAlias, 5: holder.FieldName, 6: holder.FieldDesc, 7: holder.FieldLabels, 13: holder.FieldDateUpdated, 14: holder.FieldDateErased, 15: holder.FieldDateCreated, 9: holder.FieldProfile, 10: holder.FieldData, 11: holder.FieldDateInvalidated, 12: holder.FieldDateDisabled, 20: holder.FieldDirectoryStanding, 16: holder.FieldPortrait, 17: holder.FieldDirectorySubject, 18: holder.FieldDirectoryAddress, 19: holder.FieldDirectoryName}
+	1: entHolder.FieldId, 2: entHolder.TenantColumn, 4: entHolder.FieldAlias, 5: entHolder.FieldName, 6: entHolder.FieldDesc, 7: entHolder.FieldLabels, 13: entHolder.FieldDateUpdated, 14: entHolder.FieldDateErased, 15: entHolder.FieldDateCreated, 9: entHolder.FieldProfile, 10: entHolder.FieldData, 11: entHolder.FieldDateInvalidated, 12: entHolder.FieldDateDisabled, 20: entHolder.FieldDirectoryStanding, 16: entHolder.FieldPortrait, 17: entHolder.FieldDirectorySubject, 18: entHolder.FieldDirectoryAddress, 19: entHolder.FieldDirectoryName}
 
 func (s HolderServiceServer) apply(ctx context.Context, ref *rstr.HolderRef, doc *patchpb.Patch, by string) (*rstr.Holder, error) {
 	plan := &ormpatch.Plan{Entity: holderOrmEntity}
@@ -499,7 +502,7 @@ func (s HolderServiceServer) apply(ctx context.Context, ref *rstr.HolderRef, doc
 	}
 	at := &rstr.HolderRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, holder.IdEQ(k))
+	p, err := s.narrow(ctx, entHolder.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
@@ -622,7 +625,7 @@ func (s HolderServiceServer) Erase(ctx context.Context, req *rstr.HolderRef) (*r
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Holder.Query().Where(p).Select(holder.FieldId).Only(ctx)
+			v, err = st.Db.Holder.Query().Where(p).Select(entHolder.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -635,7 +638,7 @@ func (s HolderServiceServer) Erase(ctx context.Context, req *rstr.HolderRef) (*r
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = holder.And(p, holder.IdEQ(v.Id))
+		p = entHolder.And(p, entHolder.IdEQ(v.Id))
 	}
 
 	tx.Writing()
@@ -680,7 +683,7 @@ func HolderPick(req *rstr.HolderRef) (predicate.Holder, error) {
 		return nil, err
 	}
 
-	return holder.And(holder.DateErasedIsNil(), p), nil
+	return entHolder.And(entHolder.DateErasedIsNil(), p), nil
 }
 
 func pickHolder(req *rstr.HolderRef) (predicate.Holder, error) {
@@ -689,48 +692,48 @@ func pickHolder(req *rstr.HolderRef) (predicate.Holder, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return holder.IdEQ(v), nil
+			return entHolder.IdEQ(v), nil
 		}
 	case rstr.HolderRef_Slug_case:
 		k := req.GetSlug()
 		ps := make([]predicate.Holder, 0, 2)
-		ps = append(ps, holder.AliasEQ(k.GetAlias()))
+		ps = append(ps, entHolder.AliasEQ(k.GetAlias()))
 		if p, err := TenantPick(k.GetTenant()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "slug.tenant: %s", err)
 		} else {
-			ps = append(ps, holder.HasTenantWith(p))
+			ps = append(ps, entHolder.HasTenantWith(p))
 		}
-		return holder.And(ps...), nil
+		return entHolder.And(ps...), nil
 	case rstr.HolderRef_Named_case:
 		k := req.GetNamed()
 		ps := make([]predicate.Holder, 0, 2)
-		ps = append(ps, holder.DirectoryNameEQ(k.GetDirectoryName()))
+		ps = append(ps, entHolder.DirectoryNameEQ(k.GetDirectoryName()))
 		if p, err := TenantPick(k.GetTenant()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "named.tenant: %s", err)
 		} else {
-			ps = append(ps, holder.HasTenantWith(p))
+			ps = append(ps, entHolder.HasTenantWith(p))
 		}
-		return holder.And(ps...), nil
+		return entHolder.And(ps...), nil
 	case rstr.HolderRef_Known_case:
 		k := req.GetKnown()
 		ps := make([]predicate.Holder, 0, 2)
-		ps = append(ps, holder.DirectorySubjectEQ(k.GetDirectorySubject()))
+		ps = append(ps, entHolder.DirectorySubjectEQ(k.GetDirectorySubject()))
 		if p, err := TenantPick(k.GetTenant()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "known.tenant: %s", err)
 		} else {
-			ps = append(ps, holder.HasTenantWith(p))
+			ps = append(ps, entHolder.HasTenantWith(p))
 		}
-		return holder.And(ps...), nil
+		return entHolder.And(ps...), nil
 	case rstr.HolderRef_Said_case:
 		k := req.GetSaid()
 		ps := make([]predicate.Holder, 0, 2)
-		ps = append(ps, holder.DirectoryAddressEQ(k.GetDirectoryAddress()))
+		ps = append(ps, entHolder.DirectoryAddressEQ(k.GetDirectoryAddress()))
 		if p, err := TenantPick(k.GetTenant()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "said.tenant: %s", err)
 		} else {
-			ps = append(ps, holder.HasTenantWith(p))
+			ps = append(ps, entHolder.HasTenantWith(p))
 		}
-		return holder.And(ps...), nil
+		return entHolder.And(ps...), nil
 	case rstr.HolderRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Holder")
 	default:

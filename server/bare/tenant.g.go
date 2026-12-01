@@ -9,7 +9,6 @@ import (
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
-	tenant "github.com/lesomnus/roster/internal/ent/tenant"
 	rstr "github.com/lesomnus/roster/rstr"
 	dialect "github.com/protobuf-orm/ent/dialect"
 	sql "github.com/protobuf-orm/ent/dialect/sql"
@@ -21,6 +20,10 @@ import (
 	status "google.golang.org/grpc/status"
 	proto "google.golang.org/protobuf/proto"
 	uuid "uuid"
+)
+
+import (
+	entTenant "github.com/lesomnus/roster/internal/ent/tenant"
 )
 
 type TenantServiceServer struct {
@@ -72,7 +75,7 @@ func TenantNarrow(ctx context.Context, scope Scope, p predicate.Tenant) (predica
 	case 1:
 		return ps[0], nil
 	default:
-		return tenant.And(ps...), nil
+		return entTenant.And(ps...), nil
 	}
 }
 
@@ -263,50 +266,50 @@ func (s TenantServiceServer) Get(ctx context.Context, req *rstr.TenantGetRequest
 }
 
 func selectTenantKey(q *ent.TenantQuery) {
-	q.Select(tenant.FieldId)
+	q.Select(entTenant.FieldId)
 }
 
 func TenantSelectedFields(m *rstr.TenantSelect) []string {
 	if m.GetAll() {
-		return tenant.Columns
+		return entTenant.Columns
 	}
 
-	vs := make([]string, 0, len(tenant.Columns))
+	vs := make([]string, 0, len(entTenant.Columns))
 	{
-		vs = append(vs, tenant.FieldId)
+		vs = append(vs, entTenant.FieldId)
 	}
 	if m.GetAlias() {
-		vs = append(vs, tenant.FieldAlias)
+		vs = append(vs, entTenant.FieldAlias)
 	}
 	if m.GetName() {
-		vs = append(vs, tenant.FieldName)
+		vs = append(vs, entTenant.FieldName)
 	}
 	if m.GetDesc() {
-		vs = append(vs, tenant.FieldDesc)
+		vs = append(vs, entTenant.FieldDesc)
 	}
 	if m.GetLabels() {
-		vs = append(vs, tenant.FieldLabels)
+		vs = append(vs, entTenant.FieldLabels)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, tenant.FieldDateUpdated)
+		vs = append(vs, entTenant.FieldDateUpdated)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, tenant.FieldDateCreated)
+		vs = append(vs, entTenant.FieldDateCreated)
 	}
 	if m.GetConfig() {
-		vs = append(vs, tenant.FieldConfig)
+		vs = append(vs, entTenant.FieldConfig)
 	}
 	if m.GetDateClosed() {
-		vs = append(vs, tenant.FieldDateClosed)
+		vs = append(vs, entTenant.FieldDateClosed)
 	}
 	if m.GetDateDestroyed() {
-		vs = append(vs, tenant.FieldDateDestroyed)
+		vs = append(vs, entTenant.FieldDateDestroyed)
 	}
 	if m.GetDateHeld() {
-		vs = append(vs, tenant.FieldDateHeld)
+		vs = append(vs, entTenant.FieldDateHeld)
 	}
 	if m.GetHold() {
-		vs = append(vs, tenant.FieldHold)
+		vs = append(vs, entTenant.FieldHold)
 	}
 
 	return vs
@@ -383,7 +386,7 @@ func TenantGetKey(ctx context.Context, db *ent.Client, ref *rstr.TenantRef) (uui
 var tenantOrmEntity = ormpatch.MustEntityOf(rstr.File_roster_payday_tenant_proto, "Tenant")
 
 var tenantPatchColumns = entpatch.Columns{
-	1: tenant.FieldId, 4: tenant.FieldAlias, 5: tenant.FieldName, 6: tenant.FieldDesc, 7: tenant.FieldLabels, 13: tenant.FieldDateUpdated, 15: tenant.FieldDateCreated, 8: tenant.FieldConfig, 9: tenant.FieldDateClosed, 10: tenant.FieldDateDestroyed, 11: tenant.FieldDateHeld, 12: tenant.FieldHold}
+	1: entTenant.FieldId, 4: entTenant.FieldAlias, 5: entTenant.FieldName, 6: entTenant.FieldDesc, 7: entTenant.FieldLabels, 13: entTenant.FieldDateUpdated, 15: entTenant.FieldDateCreated, 8: entTenant.FieldConfig, 9: entTenant.FieldDateClosed, 10: entTenant.FieldDateDestroyed, 11: entTenant.FieldDateHeld, 12: entTenant.FieldHold}
 
 func (s TenantServiceServer) Apply(ctx context.Context, req *rstr.TenantApplyRequest) (*rstr.Tenant, error) {
 	if s.admission != nil {
@@ -439,7 +442,7 @@ func (s TenantServiceServer) apply(ctx context.Context, ref *rstr.TenantRef, doc
 	}
 	at := &rstr.TenantRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, tenant.IdEQ(k))
+	p, err := s.narrow(ctx, entTenant.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
@@ -537,10 +540,10 @@ func TenantPick(req *rstr.TenantRef) (predicate.Tenant, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return tenant.IdEQ(v), nil
+			return entTenant.IdEQ(v), nil
 		}
 	case rstr.TenantRef_Alias_case:
-		return tenant.AliasEQ(req.GetAlias()), nil
+		return entTenant.AliasEQ(req.GetAlias()), nil
 	case rstr.TenantRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Tenant")
 	default:

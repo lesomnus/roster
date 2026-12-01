@@ -9,7 +9,6 @@ import (
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
-	relation "github.com/lesomnus/roster/internal/ent/relation"
 	rstr "github.com/lesomnus/roster/rstr"
 	dialect "github.com/protobuf-orm/ent/dialect"
 	sql "github.com/protobuf-orm/ent/dialect/sql"
@@ -22,6 +21,10 @@ import (
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	uuid "uuid"
+)
+
+import (
+	entRelation "github.com/lesomnus/roster/internal/ent/relation"
 )
 
 type RelationServiceServer struct {
@@ -57,7 +60,7 @@ func RelationNarrow(ctx context.Context, scope Scope, p predicate.Relation) (pre
 	ps := make([]predicate.Relation, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, relation.DateErasedIsNil())
+	ps = append(ps, entRelation.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -77,7 +80,7 @@ func RelationNarrow(ctx context.Context, scope Scope, p predicate.Relation) (pre
 	case 1:
 		return ps[0], nil
 	default:
-		return relation.And(ps...), nil
+		return entRelation.And(ps...), nil
 	}
 }
 
@@ -302,32 +305,32 @@ func (s RelationServiceServer) Get(ctx context.Context, req *rstr.RelationGetReq
 }
 
 func selectRelationKey(q *ent.RelationQuery) {
-	q.Select(relation.FieldId)
+	q.Select(entRelation.FieldId)
 }
 
 func RelationSelectedFields(m *rstr.RelationSelect) []string {
 	if m.GetAll() {
-		return relation.Columns
+		return entRelation.Columns
 	}
 
-	vs := make([]string, 0, len(relation.Columns))
+	vs := make([]string, 0, len(entRelation.Columns))
 	{
-		vs = append(vs, relation.FieldId)
+		vs = append(vs, entRelation.FieldId)
 	}
 	if m.GetLabels() {
-		vs = append(vs, relation.FieldLabels)
+		vs = append(vs, entRelation.FieldLabels)
 	}
 	if m.GetTenantId() {
-		vs = append(vs, relation.FieldTenantId)
+		vs = append(vs, entRelation.FieldTenantId)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, relation.FieldDateUpdated)
+		vs = append(vs, entRelation.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, relation.FieldDateErased)
+		vs = append(vs, entRelation.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, relation.FieldDateCreated)
+		vs = append(vs, entRelation.FieldDateCreated)
 	}
 
 	return vs
@@ -434,7 +437,7 @@ func RelationGetKey(ctx context.Context, db *ent.Client, ref *rstr.RelationRef) 
 var relationOrmEntity = ormpatch.MustEntityOf(rstr.File_app_relation_proto, "Relation")
 
 var relationPatchColumns = entpatch.Columns{
-	1: relation.FieldId, 2: relation.HolderColumn, 7: relation.FieldLabels, 8: relation.OtherColumn, 11: relation.FieldTenantId, 13: relation.FieldDateUpdated, 14: relation.FieldDateErased, 15: relation.FieldDateCreated}
+	1: entRelation.FieldId, 2: entRelation.HolderColumn, 7: entRelation.FieldLabels, 8: entRelation.OtherColumn, 11: entRelation.FieldTenantId, 13: entRelation.FieldDateUpdated, 14: entRelation.FieldDateErased, 15: entRelation.FieldDateCreated}
 
 func (s RelationServiceServer) apply(ctx context.Context, ref *rstr.RelationRef, doc *patchpb.Patch, by string) (*rstr.Relation, error) {
 	plan := &ormpatch.Plan{Entity: relationOrmEntity}
@@ -480,7 +483,7 @@ func (s RelationServiceServer) apply(ctx context.Context, ref *rstr.RelationRef,
 	}
 	at := &rstr.RelationRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, relation.IdEQ(k))
+	p, err := s.narrow(ctx, entRelation.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
@@ -603,7 +606,7 @@ func (s RelationServiceServer) Erase(ctx context.Context, req *rstr.RelationRef)
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Relation.Query().Where(p).Select(relation.FieldId).Only(ctx)
+			v, err = st.Db.Relation.Query().Where(p).Select(entRelation.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -616,7 +619,7 @@ func (s RelationServiceServer) Erase(ctx context.Context, req *rstr.RelationRef)
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = relation.And(p, relation.IdEQ(v.Id))
+		p = entRelation.And(p, entRelation.IdEQ(v.Id))
 	}
 
 	tx.Writing()
@@ -661,7 +664,7 @@ func RelationPick(req *rstr.RelationRef) (predicate.Relation, error) {
 		return nil, err
 	}
 
-	return relation.And(relation.DateErasedIsNil(), p), nil
+	return entRelation.And(entRelation.DateErasedIsNil(), p), nil
 }
 
 func pickRelation(req *rstr.RelationRef) (predicate.Relation, error) {
@@ -670,7 +673,7 @@ func pickRelation(req *rstr.RelationRef) (predicate.Relation, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return relation.IdEQ(v), nil
+			return entRelation.IdEQ(v), nil
 		}
 	case rstr.RelationRef_Pair_case:
 		k := req.GetPair()
@@ -678,14 +681,14 @@ func pickRelation(req *rstr.RelationRef) (predicate.Relation, error) {
 		if p, err := HolderPick(k.GetHolder()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "pair.holder: %s", err)
 		} else {
-			ps = append(ps, relation.HasHolderWith(p))
+			ps = append(ps, entRelation.HasHolderWith(p))
 		}
 		if p, err := HolderPick(k.GetOther()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "pair.other: %s", err)
 		} else {
-			ps = append(ps, relation.HasOtherWith(p))
+			ps = append(ps, entRelation.HasOtherWith(p))
 		}
-		return relation.And(ps...), nil
+		return entRelation.And(ps...), nil
 	case rstr.RelationRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Relation")
 	default:

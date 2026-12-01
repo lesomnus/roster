@@ -8,7 +8,6 @@ import (
 	errors "errors"
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
-	apikey "github.com/lesomnus/roster/internal/ent/apikey"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
 	rstr "github.com/lesomnus/roster/rstr"
 	dialect "github.com/protobuf-orm/ent/dialect"
@@ -22,6 +21,10 @@ import (
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	uuid "uuid"
+)
+
+import (
+	entApiKey "github.com/lesomnus/roster/internal/ent/apikey"
 )
 
 type ApiKeyServiceServer struct {
@@ -57,7 +60,7 @@ func ApiKeyNarrow(ctx context.Context, scope Scope, p predicate.ApiKey) (predica
 	ps := make([]predicate.ApiKey, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, apikey.DateErasedIsNil())
+	ps = append(ps, entApiKey.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -77,7 +80,7 @@ func ApiKeyNarrow(ctx context.Context, scope Scope, p predicate.ApiKey) (predica
 	case 1:
 		return ps[0], nil
 	default:
-		return apikey.And(ps...), nil
+		return entApiKey.And(ps...), nil
 	}
 }
 
@@ -316,50 +319,50 @@ func (s ApiKeyServiceServer) Get(ctx context.Context, req *rstr.ApiKeyGetRequest
 }
 
 func selectApiKeyKey(q *ent.ApiKeyQuery) {
-	q.Select(apikey.FieldId)
+	q.Select(entApiKey.FieldId)
 }
 
 func ApiKeySelectedFields(m *rstr.ApiKeySelect) []string {
 	if m.GetAll() {
-		return apikey.Columns
+		return entApiKey.Columns
 	}
 
-	vs := make([]string, 0, len(apikey.Columns))
+	vs := make([]string, 0, len(entApiKey.Columns))
 	{
-		vs = append(vs, apikey.FieldId)
+		vs = append(vs, entApiKey.FieldId)
 	}
 	if m.GetAlias() {
-		vs = append(vs, apikey.FieldAlias)
+		vs = append(vs, entApiKey.FieldAlias)
 	}
 	if m.GetDesc() {
-		vs = append(vs, apikey.FieldDesc)
+		vs = append(vs, entApiKey.FieldDesc)
 	}
 	if m.GetMethods() {
-		vs = append(vs, apikey.FieldMethods)
+		vs = append(vs, entApiKey.FieldMethods)
 	}
 	if m.GetSecret() {
-		vs = append(vs, apikey.FieldSecret)
+		vs = append(vs, entApiKey.FieldSecret)
 	}
 	if m.GetDateUsed() {
-		vs = append(vs, apikey.FieldDateUsed)
+		vs = append(vs, entApiKey.FieldDateUsed)
 	}
 	if m.GetDateExpired() {
-		vs = append(vs, apikey.FieldDateExpired)
+		vs = append(vs, entApiKey.FieldDateExpired)
 	}
 	if m.GetDateAuthenticated() {
-		vs = append(vs, apikey.FieldDateAuthenticated)
+		vs = append(vs, entApiKey.FieldDateAuthenticated)
 	}
 	if m.GetScope() {
-		vs = append(vs, apikey.FieldScope)
+		vs = append(vs, entApiKey.FieldScope)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, apikey.FieldDateUpdated)
+		vs = append(vs, entApiKey.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, apikey.FieldDateErased)
+		vs = append(vs, entApiKey.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, apikey.FieldDateCreated)
+		vs = append(vs, entApiKey.FieldDateCreated)
 	}
 
 	return vs
@@ -466,7 +469,7 @@ func ApiKeyGetKey(ctx context.Context, db *ent.Client, ref *rstr.ApiKeyRef) (uui
 var apiKeyOrmEntity = ormpatch.MustEntityOf(rstr.File_app_apikey_proto, "ApiKey")
 
 var apiKeyPatchColumns = entpatch.Columns{
-	1: apikey.FieldId, 2: apikey.HolderColumn, 4: apikey.FieldAlias, 6: apikey.FieldDesc, 8: apikey.FieldMethods, 9: apikey.FieldSecret, 10: apikey.FieldDateUsed, 11: apikey.FieldDateExpired, 12: apikey.FieldDateAuthenticated, 16: apikey.AppColumn, 17: apikey.FieldScope, 13: apikey.FieldDateUpdated, 14: apikey.FieldDateErased, 15: apikey.FieldDateCreated}
+	1: entApiKey.FieldId, 2: entApiKey.HolderColumn, 4: entApiKey.FieldAlias, 6: entApiKey.FieldDesc, 8: entApiKey.FieldMethods, 9: entApiKey.FieldSecret, 10: entApiKey.FieldDateUsed, 11: entApiKey.FieldDateExpired, 12: entApiKey.FieldDateAuthenticated, 16: entApiKey.AppColumn, 17: entApiKey.FieldScope, 13: entApiKey.FieldDateUpdated, 14: entApiKey.FieldDateErased, 15: entApiKey.FieldDateCreated}
 
 func (s ApiKeyServiceServer) apply(ctx context.Context, ref *rstr.ApiKeyRef, doc *patchpb.Patch, by string) (*rstr.ApiKey, error) {
 	plan := &ormpatch.Plan{Entity: apiKeyOrmEntity}
@@ -512,7 +515,7 @@ func (s ApiKeyServiceServer) apply(ctx context.Context, ref *rstr.ApiKeyRef, doc
 	}
 	at := &rstr.ApiKeyRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, apikey.IdEQ(k))
+	p, err := s.narrow(ctx, entApiKey.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
@@ -635,7 +638,7 @@ func (s ApiKeyServiceServer) Erase(ctx context.Context, req *rstr.ApiKeyRef) (*r
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.ApiKey.Query().Where(p).Select(apikey.FieldId).Only(ctx)
+			v, err = st.Db.ApiKey.Query().Where(p).Select(entApiKey.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -648,7 +651,7 @@ func (s ApiKeyServiceServer) Erase(ctx context.Context, req *rstr.ApiKeyRef) (*r
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = apikey.And(p, apikey.IdEQ(v.Id))
+		p = entApiKey.And(p, entApiKey.IdEQ(v.Id))
 	}
 
 	tx.Writing()
@@ -693,7 +696,7 @@ func ApiKeyPick(req *rstr.ApiKeyRef) (predicate.ApiKey, error) {
 		return nil, err
 	}
 
-	return apikey.And(apikey.DateErasedIsNil(), p), nil
+	return entApiKey.And(entApiKey.DateErasedIsNil(), p), nil
 }
 
 func pickApiKey(req *rstr.ApiKeyRef) (predicate.ApiKey, error) {
@@ -702,20 +705,20 @@ func pickApiKey(req *rstr.ApiKeyRef) (predicate.ApiKey, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return apikey.IdEQ(v), nil
+			return entApiKey.IdEQ(v), nil
 		}
 	case rstr.ApiKeyRef_Secret_case:
-		return apikey.SecretEQ(req.GetSecret()), nil
+		return entApiKey.SecretEQ(req.GetSecret()), nil
 	case rstr.ApiKeyRef_Slug_case:
 		k := req.GetSlug()
 		ps := make([]predicate.ApiKey, 0, 2)
-		ps = append(ps, apikey.AliasEQ(k.GetAlias()))
+		ps = append(ps, entApiKey.AliasEQ(k.GetAlias()))
 		if p, err := HolderPick(k.GetHolder()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "slug.holder: %s", err)
 		} else {
-			ps = append(ps, apikey.HasHolderWith(p))
+			ps = append(ps, entApiKey.HasHolderWith(p))
 		}
-		return apikey.And(ps...), nil
+		return entApiKey.And(ps...), nil
 	case rstr.ApiKeyRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: ApiKey")
 	default:
