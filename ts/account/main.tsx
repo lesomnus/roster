@@ -215,6 +215,13 @@ function how(v: { why: string; at: string }): { ok: boolean; text: string } {
 			return { ok: false, text: `that ${v.at} account is already a way in for somebody here` }
 		case 'already':
 			return { ok: false, text: `you already sign in with ${v.at}` }
+		case 'routed':
+			// One of a domain's people, whose organisation says they sign in
+			// through their domain's own connection only (`routed_only`).
+			return {
+				ok: false,
+				text: `${v.at} is not added: people with your organisation's address sign in here through its own connection only`,
+			}
 		default:
 			return { ok: false, text: `${v.at} could not be added` }
 	}

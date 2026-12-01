@@ -1291,6 +1291,7 @@ resources:
       profile: { fill: true }            # a sign-in fills a blank name and picture
       leave: false                       # whether people may delete their own account
       enrol: domains                     # who a sign-in makes a person of, under the front door's enrol
+      routed_only: false                 # whether a domain's people sign in through its connection only
   - kind: Connection
     tenant: contoso
     name: entra
@@ -1426,7 +1427,20 @@ widening it; left out, it is left as it is, and a tenant that never said one
 gets the front door's ([login.md](login.md) § *Putting people in, and letting
 them arrive*). Over the wire, and to `roster tenant update`, it is the enum's
 name, `"enrol":"TENANT_ENROL_DOMAINS"`, inside a `config` that `Update` writes
-whole, so the rest of the settings go with it as they are. And a setting the file does not say is carried as the row has
+whole, so the rest of the settings go with it as they are. `config.routed_only`
+is whether people with a proved address at one of the tenant's mail domains that
+names a connection sign in through that connection only -- refused every other
+connection and a password -- off unless said, and left as it is by a file that
+does not mention it, and `"routed_only":true` in the `config` that `roster
+tenant update` sends whole. Before turning it on, read what it does not do
+([login.md](login.md) § *A domain's people, through their domain's connection
+only*): it ends no session already out, the accounts the domain's people
+connected elsewhere stay and stop signing them in, and somebody whose address
+there was proved another way and who has no account at its connection signs in
+nowhere until an administrator erases the address or links them. Where the
+directory is down, the way back is the box: `roster --as admin tenant update`
+asks no rule and turns it off; a password reset does not help, since the
+password is what it refuses them. And a setting the file does not say is carried as the row has
 it, whatever the setting: applying a file writes the tenant's settings as they
 are stored with what the file says written over them, so a setting added to
 roster after the file was written is not erased by it.

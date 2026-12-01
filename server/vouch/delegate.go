@@ -545,5 +545,27 @@ func (s *Server) claimed(ctx context.Context, claim *app.VouchClaim) (*app.Holde
 		return nil, status.Error(codes.PermissionDenied, "not to sign in")
 	}
 
+	// And a domain's person through a connection that is not one of theirs,
+	// where their tenant says its domains' people sign in through their own
+	// ([Routed]). Asked of the tenant already in hand first, so a tenant that
+	// has not said so pays nothing.
+	//
+	// `FailedPrecondition`, which is what `docs/usage/rules.md` answers a rule
+	// of the tenant's with where it is not about how far the caller reaches:
+	// this is about the person and their tenant's word, and the front door
+	// holds `Accept` all the same. So a front door tells it from *not to sign
+	// in* and from a method it lacks, which are `PermissionDenied`; and by its
+	// field, `claim.provider`, from the refusal about `at` that follows it
+	// ([Server.mayHandOn]). The words say through which connection, because
+	// that is what the person is to be told.
+	r, err := Routed(ctx, s.open, who.GetTenant(), who.GetId())
+	if err != nil {
+		return nil, err
+	}
+	if !r.Through(provider) {
+		return nil, status.Errorf(codes.FailedPrecondition,
+			"claim.provider: %s, and not through %s", r.Said(), provider)
+	}
+
 	return who, nil
 }

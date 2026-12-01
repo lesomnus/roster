@@ -835,6 +835,16 @@ write one:
   and the tenant says `enrol: domains`, on the admin console's page of the
   tenant or in a file of resources ([../operating.md](../operating.md)). A front
   door at `domains` or `enrolling` is one that may make people at all.
+- **And the tenant may hold its domains' people to their domain's connection.**
+  Where it says `config.routed_only`, somebody with a proved address at a mail
+  domain of it that routes to a connection signs in through that connection and
+  no other: another connection's sign-in is refused, a password is answered as a
+  wrong one, no account at another connection is written for them, and an
+  address at such a domain is proved by its connection's word alone -- not by
+  another provider's, and not by its mailbox. What it does not do -- end what has
+  begun, take away what they connected before -- is
+  [../login.md](../login.md) § *A domain's people, through their domain's
+  connection only*.
 
 > Writing an identity or an address onto somebody's row is a way to sign in as
 > them. Both are guarded by the same rule a password is: nobody writes a way
@@ -857,12 +867,15 @@ their session still stands when the round trip ends, and that their tenant lets
 them (`IdentityService/Attest` in its `self-service` role, or a role of their
 own).
 
-Two things it does not do, each for a reason:
+What it does not do, each for a reason:
 
 - **It does not offer the directory they already use.** roster refuses a second
   identity at one provider -- *a second one is a link that found the wrong row*
   (`server/core/identity.go`) -- so a button for it would be a trip to a
   directory that ends in a refusal.
+- **It does not link another connection for one of a domain's people**, where
+  the tenant says `config.routed_only`: they sign in through their domain's, and
+  *connect* elsewhere ends in a refusal, which the page says in words of its own.
 - **It does not link the directory their tenant provisions through.** An
   account there is who the tenant's directory means by somebody, so it is the
   directory's to say and not the person's ([scim.md](../scim.md)): *connect*
@@ -881,7 +894,9 @@ a `Connection` to, or a password in a tenant that takes passwords
 (`config.password`). An account at a directory the operator has since removed
 is a row and not a way in, and so is a password where passwords are off; a
 second factor never was one. Somebody left with only those is given another way
-in first.
+in first. For one of a domain's people, where the tenant says
+`config.routed_only`, what is left has to be an account at their domain's
+connection: an account elsewhere and a password sign them in nowhere.
 
 **And the account a directory provisions them through is not theirs to
 unlink.** It is what their tenant's directory finds them by, and what lets it

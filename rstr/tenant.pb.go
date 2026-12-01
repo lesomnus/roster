@@ -497,6 +497,7 @@ type TenantConfig struct {
 	xxx_hidden_Profile     *TenantProfile         `protobuf:"bytes,3,opt,name=profile"`
 	xxx_hidden_Leave       bool                   `protobuf:"varint,4,opt,name=leave"`
 	xxx_hidden_Enrol       TenantEnrol            `protobuf:"varint,5,opt,name=enrol,enum=roster.TenantEnrol"`
+	xxx_hidden_RoutedOnly  bool                   `protobuf:"varint,6,opt,name=routed_only,json=routedOnly"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -563,9 +564,16 @@ func (x *TenantConfig) GetEnrol() TenantEnrol {
 	return TenantEnrol_TENANT_ENROL_UNSPECIFIED
 }
 
+func (x *TenantConfig) GetRoutedOnly() bool {
+	if x != nil {
+		return x.xxx_hidden_RoutedOnly
+	}
+	return false
+}
+
 func (x *TenantConfig) SetPassword(v bool) {
 	x.xxx_hidden_Password = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
 }
 
 func (x *TenantConfig) SetFrontDoor(v string) {
@@ -582,6 +590,10 @@ func (x *TenantConfig) SetLeave(v bool) {
 
 func (x *TenantConfig) SetEnrol(v TenantEnrol) {
 	x.xxx_hidden_Enrol = v
+}
+
+func (x *TenantConfig) SetRoutedOnly(v bool) {
+	x.xxx_hidden_RoutedOnly = v
 }
 
 func (x *TenantConfig) HasPassword() bool {
@@ -705,6 +717,47 @@ type TenantConfig_builder struct {
 	// somebody nobody has linked yet, which is the only sign-in a policy is
 	// asked about (`arrives.Tenanted`).
 	Enrol TenantEnrol
+	// Whether people with an address at one of this tenant's mail domains that
+	// names a connection sign in through that connection only.
+	//
+	// **Unset is no**, and then nothing below is asked.
+	//
+	// # Who it holds
+	//
+	// A **domain's person**: somebody with an address somebody proved
+	// (`Email.date_verified`) at a mail domain of this tenant whose `provider`
+	// names a connection. **Their connections** are the ones the mail domains
+	// of their proved addresses name. Anybody else -- an outsider who was
+	// entered, with an address elsewhere -- signs in as before, through any
+	// connection, and with a password where the tenant takes one.
+	//
+	// # What it does to them
+	//
+	// A sign-in through another connection is refused (`Vouch.Accept`), and so
+	// are a password and a recovery link: this does to a domain's person what
+	// `password: false` does to everybody, asked only once the secret has held
+	// and answered as a wrong one is. No account at another connection is
+	// written for them (`IdentityService.Add`, and so `Attest`). An address at
+	// a routed domain is proved by its connection's word alone
+	// (`EmailService.Attest`), and not by a mailbox link (`Claim`, `Confirm`).
+	// They do not erase such an address of their own, and neither an account at
+	// another connection nor a password is a way in left to them when they
+	// unlink their last account at their own (`IdentityService.Erase`).
+	//
+	// # What it does not do
+	//
+	// End anything begun: it is asked at a sign-in, and a session or a
+	// delegation already out runs to its end (`HolderService.Invalidate` ends
+	// one person's at once). Nor stop a key somebody made: a key is not a
+	// sign-in, and says no door it came through.
+	//
+	// # Why
+	//
+	// Somebody the company's directory had shut out, who had also connected
+	// another provider's account to their own, went on signing in by that
+	// account. The directory is the company's word about its own people, and
+	// this is the tenant saying so.
+	RoutedOnly bool
 }
 
 func (b0 TenantConfig_builder) Build() *TenantConfig {
@@ -712,13 +765,14 @@ func (b0 TenantConfig_builder) Build() *TenantConfig {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Password != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
 		x.xxx_hidden_Password = *b.Password
 	}
 	x.xxx_hidden_FrontDoor = b.FrontDoor
 	x.xxx_hidden_Profile = b.Profile
 	x.xxx_hidden_Leave = b.Leave
 	x.xxx_hidden_Enrol = b.Enrol
+	x.xxx_hidden_RoutedOnly = b.RoutedOnly
 	return m0
 }
 
@@ -848,14 +902,16 @@ const file_roster_payday_tenant_proto_rawDesc = "" +
 	"\x04\n" +
 	"\x02id\x1a\x05\n" +
 	"\x03ref \x14(dB\x02\n" +
-	"\x00H\x01\x1a\x00\"\xc2\x01\n" +
+	"\x00H\x01\x1a\x00\"\xe3\x01\n" +
 	"\fTenantConfig\x12!\n" +
 	"\bpassword\x18\x01 \x01(\bB\x05\xaa\x01\x02\b\x01R\bpassword\x12\x1d\n" +
 	"\n" +
 	"front_door\x18\x02 \x01(\tR\tfrontDoor\x12/\n" +
 	"\aprofile\x18\x03 \x01(\v2\x15.roster.TenantProfileR\aprofile\x12\x14\n" +
 	"\x05leave\x18\x04 \x01(\bR\x05leave\x12)\n" +
-	"\x05enrol\x18\x05 \x01(\x0e2\x13.roster.TenantEnrolR\x05enrol\"M\n" +
+	"\x05enrol\x18\x05 \x01(\x0e2\x13.roster.TenantEnrolR\x05enrol\x12\x1f\n" +
+	"\vrouted_only\x18\x06 \x01(\bR\n" +
+	"routedOnly\"M\n" +
 	"\rTenantProfile\x12\x12\n" +
 	"\x04fill\x18\x01 \x01(\bR\x04fill\x12(\n" +
 	"\x10slack_secret_ref\x18\x02 \x01(\tR\x0eslackSecretRef*\x96\x01\n" +

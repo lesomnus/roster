@@ -407,6 +407,30 @@ func (s *Server) verify(ctx context.Context, who *app.VouchWho, kind, name strin
 		return res, nil, err
 	}
 
+	// A domain's person, whose tenant says they sign in through their
+	// domain's connection only ([Routed]): what `password: false` does to
+	// everybody ([Offers]), done to them.
+	//
+	// **Asked only now that the secret has held**, which is the one way it
+	// differs from that: whether somebody is a domain's person is a fact
+	// about them, and it is told to nobody who does not hold their secret.
+	// And answered as a wrong secret is, which is what it costs too -- the
+	// comparison has been made, and the attempt is counted as a wrong one
+	// ([Server.failed]), so neither the answer nor its time says which it
+	// was. A tenant that has not said so pays nothing: the setting is read
+	// off the tenant this read already holds.
+	if kindOf(kind) == KindPassword {
+		r, err := Routed(ctx, s.open, whose.GetTenant(), whose.GetId())
+		if err != nil {
+			return nil, nil, err
+		}
+		if r.Holds() {
+			res, err := s.failed(ctx, v)
+
+			return res, nil, err
+		}
+	}
+
 	// The step is spent first, and only the caller that spent it goes on:
 	// [Server.claim].
 	v, mine, err := s.claim(ctx, v, step)

@@ -258,6 +258,22 @@ function Row(props: { tenant: Uint8Array; may: May }): React.ReactNode {
 					</select>
 				</label>
 				<p className="note">this narrows the front door&apos;s own policy and never widens it</p>
+				{/*
+					Whether a domain's people sign in through their domain's
+					connection only (`TenantConfig.routed_only`): roster refuses
+					them every other connection, and a password. Off unless
+					somebody turns it on.
+				*/}
+				<label className="check" title={ofFile('routed_only')}>
+					<input
+						type="checkbox"
+						name="routed_only"
+						defaultChecked={t.config?.routedOnly ?? false}
+						disabled={files('routed_only')}
+					/>
+					people with an address at one of this tenant&apos;s mail domains that names a connection sign in through
+					that connection only
+				</label>
 				<button type="submit" disabled={update.state === 'pending' || !mayWrite}>
 					save
 				</button>
@@ -295,6 +311,7 @@ function settled(was: TenantConfig | undefined, f: FormData, files: (key: string
 	}
 	if (!files('leave')) out.leave = f.get('leave') !== null
 	if (!files('enrol')) out.enrol = enrolOf(f.get('enrol'), out.enrol)
+	if (!files('routed_only')) out.routedOnly = f.get('routed_only') !== null
 
 	return out
 }

@@ -192,6 +192,12 @@ type Settings struct {
 	// never widens. A file that does not mention it leaves it as it is, and
 	// unset is the front door's.
 	Enrol *string `yaml:"enrol"`
+
+	// RoutedOnly is whether people with an address at one of the tenant's
+	// mail domains that names a connection sign in through that connection
+	// only (`TenantConfig.routed_only`). Off unless a file says so, and a
+	// file that does not mention it leaves it as it is.
+	RoutedOnly *bool `yaml:"routed_only"`
 }
 
 // ProfileSettings is `config.profile`: whether a sign-in fills what a profile
@@ -292,7 +298,7 @@ var kindsRead = map[string]keysRead{
 	"Tenant": {
 		"kind": nil, "alias": nil, "id": nil, "name": nil, "desc": nil,
 		"config": {
-			"password": nil, "front_door": nil, "leave": nil, "enrol": nil,
+			"password": nil, "front_door": nil, "leave": nil, "enrol": nil, "routed_only": nil,
 			"profile": {"fill": nil, "slack": nil},
 		},
 	},
@@ -1037,6 +1043,7 @@ func (c *Settings) said() []string {
 		{"profile.slack", c.Profile != nil && c.Profile.Slack != nil},
 		{"leave", c.Leave != nil},
 		{"enrol", c.Enrol != nil},
+		{"routed_only", c.RoutedOnly != nil},
 	} {
 		if v.said {
 			out = append(out, v.key)
@@ -1189,6 +1196,9 @@ func settle(cur *app.TenantConfig, said *Settings) *app.TenantConfig {
 	}
 	if said.Leave != nil {
 		out.SetLeave(*said.Leave)
+	}
+	if said.RoutedOnly != nil {
+		out.SetRoutedOnly(*said.RoutedOnly)
 	}
 	if said.Enrol != nil {
 		// Held to the four words before anything was written ([Settings.check]).
@@ -1434,6 +1444,7 @@ func configDiffers(was, next *app.TenantConfig) []string {
 		"config.profile.slack", was.GetProfile().GetSlackSecretRef() != next.GetProfile().GetSlackSecretRef(),
 		"config.leave", was.GetLeave() != next.GetLeave(),
 		"config.enrol", was.GetEnrol() != next.GetEnrol(),
+		"config.routed_only", was.GetRoutedOnly() != next.GetRoutedOnly(),
 	)
 }
 

@@ -113,7 +113,9 @@ who a sign-in through a provider may make a person of here -- `invited`,
 `enrol` and never widens it; unset is the front door's. `domains` makes a
 stranger a person only where their verified address is at one of the tenant's
 📮 `MailDomain` rows and that row routes to the 🔌 `Connection` they arrived
-through.
+through. And `config.routed_only`, off unless said: whether somebody with a
+proved address at such a domain signs in through its connection only, and is
+refused every other connection and a password.
 
 And how far it has got in leaving (#98): `date_closed`, after which nobody of it
 gets in; `date_destroyed`, after which nothing of it is left but this row, which
@@ -853,6 +855,14 @@ mail domain routes to is not erased. It is what a tenant at `config.enrol:
 domains` makes a stranger a person by -- the tenant's own directory vouching for
 an address at the tenant's own domain -- so a mail domain that routes nowhere
 admits nobody of its domain that way.
+
+So it is a hint, and binding where the tenant says so. Where a tenant says
+`config.routed_only`, somebody with a proved address at a domain that routes to a
+connection signs in through that connection and no other, and no password is a
+way in for them; an address at it is proved by that connection's word alone,
+and not by another provider's or by its mailbox. Nothing here proves the
+domain is the tenant's: saying where contoso's people go is still all it says,
+and the setting is contoso saying it of contoso's own people.
 
 ### 🔌 `Connection` — which provider one operator's people arrive through
 
