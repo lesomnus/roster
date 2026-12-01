@@ -118,7 +118,7 @@ cd "${__root}"
 
 : "${CLUSTER:=roster-e2e}"
 : "${NS:=roster}"
-: "${KUBECTL_IMAGE:=alpine/k8s:1.31.0}"
+: "${KUBECTL_IMAGE:=alpine/k8s:1.37.3}"
 : "${ROSTER_APP_IMAGE:=}"
 : "${ROSTER_DEV_IMAGE:=}"
 # How long a run may take, in seconds, building the images aside.
