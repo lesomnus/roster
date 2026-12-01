@@ -343,7 +343,7 @@ sequenceDiagram
 | the challenge | `GET /admin/oauth2/auth/requests/login` | which **client**, and the redirect it named -- whose host is the tenant (§ *What a front door needs*). Asked before a form is drawn, so a challenge this app fronts nobody for fails here rather than after somebody has typed a password |
 | `skip` | `MeService.Get`, as the person | Hydra already knows this browser, within `remember`. `acceptLogin(v.Subject)` straight away **if this app can still read that person** -- its session is there, its delegation is alive, and it is the subject's. The subject is Hydra's and this app does not second-guess it; what it checks is that the consent hop will be able to fill the claims. Otherwise the form, as if Hydra remembered nothing, and `login_required` for a client that asked for `prompt=none` |
 | the page | `GET /flow` | `{brand, client, scope}`. The page may not ask Hydra and this app may, so this is the one endpoint it has |
-| the first form | `VouchService.Delegate` | 204 signed in · 200 one factor proved, another to prove · 401 everything else. `Delegate` and not `Verify` because a yes has to come back with the `rd_` the consent hop reads `Me.Get` with |
+| the first form | `VouchService.Delegate` | 204 signed in · 200 one factor proved, another to prove · 401 everything else. `Delegate` and not `Verify` because a yes has to come back with the `rd_` the consent hop reads `Me.Get` with. Where the tenant says `config.routed_only` and what was typed is an address at a mail domain that names a connection (`FrontService.WhereFrom`), roster is not asked: 403 with where that domain's people sign in (§ *A domain's people, through their domain's connection only*) |
 | the second form | `VouchService.Delegate` with the continuation | the app holds no half-signed-in state: the continuation is roster's, short-lived and single-use |
 | the accept | `MeService.Get`, as the person; `PUT …/login/accept` | **`subject` is the `Holder.id`.** Nobody is named until every form is answered -- accepting after the first would hand a product a token for somebody who proved half of what the deployment asked for. And nobody is named but **the sign-in made at this challenge, still standing**: the session answers the challenge its form was posted at and no other, in that challenge's tenant, and roster is asked who is there before Hydra is told -- signed out of, signed out everywhere or suspended is a 401 and Hydra hears nothing (§ *The last hop answers the sign-in made for it*) |
 | the claims | `MeService.Get`, as the person | `preferred_username`, `name`, `teams`, a **verified** address, `groups` -- each only if the client asked for the scope that carries it, and each as § *What a token says of somebody* says. Never `methods`. `teams` is the aliases of the person's teams -- an organisation's structure, and nothing a product should grant on. It was `groups`, which relying parties read as permission groups; roster's own `Group`s are in a token only as `groups`, and only the ones a `GroupExposure` shows to the client the token is for (§ *A relying party that grants on groups*) -- what somebody may do is otherwise `HolderService/Reaches` ([apps.md](apps.md)) |
@@ -549,7 +549,7 @@ functions stop agreeing, in either direction.
 | `GET /login` | the first screen, as a document. Hydra's own `skip` is answered here instead, with a 303 and no page drawn, when this app can still read the person Hydra remembers -- and with the page when it cannot, or a 303 carrying `login_required` for `prompt=none`; so is an authorization request that named one of the tenant's connections (`connection=`), with a 303 to `/provider` for it | `TestALoginAppTellsHydraWhoSignedIn` · `TestASecondFlowCarriesTheClaimsToo` · `TestABrowserThisAppForgotIsAskedAgain` · `TestAFlowThatNamesAConnectionGoesStraightThere` |
 | `GET /flow` | `{brand, client, scope, providers, password}` for a login challenge, `{brand, logout}` for a logout one. **The only thing a page may ask**, because what a flow is about is Hydra's to say and only this app may ask Hydra | `TestATenantWithNoPasswordDrawsNoForm` · `ts/e2e/login.spec.ts` |
 | `/session`, `/session/` | mounted so `frontdoor`'s three below see the whole path. One handler, three methods | `TestALoginAppTellsHydraWhoSignedIn` |
-| `POST /session` | *frontdoor.* `{alias\|address, password}` → **204** signed in · **200** `{satisfied, available}` one factor proved and more to prove · **401** everything else | `TestALoginAppTellsHydraWhoSignedIn` · `TestASecondFactorIsAskedForAndTheFlowWaitsForIt` · `TestARosterThatIsDownIsNotAWrongPassword` |
+| `POST /session` | *frontdoor.* `{alias\|address, password}` → **204** signed in · **200** `{satisfied, available}` one factor proved and more to prove · **403** `{said, connection}` an address whose people sign in through their domain's connection only, where the tenant says so: no password was checked, `said` is the sentence to show and `connection` the provider to offer · **401** everything else. What was typed is an address where it was sent as `address`, or as `alias` with an `@` in it | `TestALoginAppTellsHydraWhoSignedIn` · `TestASecondFactorIsAskedForAndTheFlowWaitsForIt` · `TestARosterThatIsDownIsNotAWrongPassword` · `TestATypedAddressOfARoutedDomainIsToldWhereItsPeopleSignIn` |
 | `POST /session/continue` | *frontdoor.* `{kind, name, secret}` → **204** · **401**. One attempt per first form: the half-session is spent whether the answer was right or not | `TestAWrongSecondFactorFinishesNothing` · `TestAHalfSessionIsOverWhenTheAppSaidItWas` · `TestASignedInBrowserSurvivesAStraySecondForm` |
 | `DELETE /session` | *frontdoor.* Drops this app's session and revokes the delegation, in the tenant the session is of. Not part of the flow -- the flow's own ending is `POST /accept` -- and mounted because it is the same handler | `TestSigningOutRevokesEvenAWindowThatHasPassed` · `TestASessionIsEndedInItsOwnTenant` · `TestEveryEndingRevokesTheDelegation` |
 | `POST /accept` | `{redirect_to}`, and **the hop no other front door has**: it turns a finished sign-in into `acceptLoginRequest{subject}`. A page that leaves this out signs somebody in and never ends the flow. 401 when nobody is signed in, or is half way; when the sign-in was not made at **this** `login_challenge`; and when roster no longer answers for whoever it was | `TestALoginAppTellsHydraWhoSignedIn` · `TestAFlowReachesOnlyItsOwnOperator` · `TestASignInAnswersOnlyTheChallengeItWasMadeFor` · `TestASessionOfOneTenantDoesNotAnswerAnothersChallenge` · `TestAnAcceptAsksRosterWhoIsThere` |
@@ -1023,7 +1023,9 @@ account written, a password, an address proved on another provider's word --
 and so ends a person of the company who was shut out of its directory going on
 signing in by a GitHub account they had connected. An arrival verified at the
 company's domain through another connection is then refused before anything is
-written: matched to no invitation, linked to nobody, its address not proved.
+written: matched to no invitation, linked to nobody, its address not proved;
+and an address at that domain typed into a form is told where its people sign
+in, with no password checked.
 What turning it on does and does not do, and the way back when the directory is
 down, is § *A domain's people, through their domain's connection only*.
 
@@ -1368,7 +1370,7 @@ not said it pays nothing.
 | | |
 | --- | --- |
 | a sign-in through another connection | refused by `VouchService.Accept`, `FailedPrecondition`, *claim.provider: people with an address at … sign in here through … only*; both front doors answer `403` with that sentence |
-| a password, a recovery link | what `config.password: false` does to everybody, done to them -- the right password is answered as a wrong one and counted as one, a recovery link redeemed is a dead one -- asked only once the secret has held, so the forms tell nobody who is a domain's person. A password is still written for them |
+| a password, a recovery link | what `config.password: false` does to everybody, done to them -- the right password is answered as a wrong one and counted as one, a recovery link redeemed is a dead one -- asked only once the secret has held, so the forms tell nobody who is a domain's person. A password is still written for them. Typed by **address**, the forms ask first, below |
 | an account at another connection | not written for them, by them (*connect*), by a front door's first link, or by an administrator: `FailedPrecondition` |
 | an address at a routed domain | proved by its connection's word alone: another provider's `verified` neither writes nor stamps it, and a mailbox link does not prove it |
 | stepping out | their own erase of such an address is refused, an administrator's is not; an account at another connection or a password is no way in left to them, so their last account at their own connection is not unlinked |
@@ -1381,6 +1383,30 @@ sign in here through … only*; somebody linked goes on to `Accept`, which
 decides. So an entered `alice@contoso.example` arriving through GitHub with
 that address verified is neither linked nor proved there, and nothing is left
 behind.
+
+**And so do the forms, for an address.** An address at a routed domain signs
+nobody in by a secret, whoever holds it: proved, its holder is a domain's
+person; unproved, it names nobody. So where somebody types one, the form says
+where that domain's people sign in instead of checking a password -- an answer
+about the domain, the same for every address at it, for the right password, a
+wrong one and an address nobody holds. It is asked before anybody is looked for
+(`FrontService.WhereFrom`, one read of a mail domain), only of a tenant that
+says the setting, and nothing is counted against anybody's lockout, since
+nobody was tried. Both front doors read the setting where they resolve the
+name a browser arrived at, beside it, and keep it as long as they keep that
+name: **a change of the setting is the forms' within a minute.**
+
+- both front doors' forms -- the Login App's and the account app's -- answer
+  `403` `{said, connection}`, and the page shows the sentence with that
+  connection's sign-in under it;
+- the account app's recovery form mails nothing and answers `403` with the
+  sentence;
+- the user console's form is refused `FailedPrecondition`, *alias: people with
+  an address at … sign in here through … only*, and the page says it.
+
+Somebody who types an alias, or an address at a domain that names no
+connection, is answered as before: the password is checked, and a domain's
+person's is a wrong one.
 
 **What turning it on does not do.**
 

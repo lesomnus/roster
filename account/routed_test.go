@@ -1,8 +1,10 @@
 package account_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
@@ -120,5 +122,149 @@ func TestAnArrivalThroughAnotherConnectionIsToldWhereTheirDomainSignsInHereToo(t
 		d.idp.Claims = map[string]any{"email": "fay@elsewhere.com", "email_verified": true}
 		refused(t)
 		require.Zero(t, accounts(fay))
+	})
+}
+
+// TestARecoveryForAnAddressOfARoutedDomainSaysWhereItsPeopleSignIn: where
+// contoso says its domains' people sign in through their domain's connection
+// only, and contoso.com routes to `example`, the recovery form answered `202`
+// for an address there and mailed its holder a link that roster refuses where
+// it is redeemed -- a dead link, and nothing said of why. Right: nothing
+// mailed, no link minted, and `403` with where the domain's people sign in,
+// the same for an address somebody holds and one nobody does: under that
+// setting such an address signs nobody in by a secret, whoever holds it, so the
+// answer is about the domain.
+//
+// An address at a domain that names no connection is answered as before, and
+// a tenant that has not said it is asked nothing more: no
+// `FrontService/WhereFrom`.
+func TestARecoveryForAnAddressOfARoutedDomainSaysWhereItsPeopleSignIn(t *testing.T) {
+
+	t.Run("an address at a routed domain: nothing mailed, and where its people sign in", func(t *testing.T) {
+		x := require.New(t)
+		d := routedAccount(t, true)
+		b := d.browser(t, "contoso.test")
+		before := d.links(t)
+		for _, address := range []string{"erin@contoso.com", "nobody@contoso.com"} {
+			code, _, body := b.asks(t, "/recover", `{"address":"`+address+`"}`)
+			x.Equal(http.StatusForbidden, code, body)
+			x.Contains(body, "people with an address at contoso.com sign in here through example only")
+		}
+		x.Never(func() bool { return d.count("erin@contoso.com") > 0 }, 300*time.Millisecond, 20*time.Millisecond,
+			"a link went out that is refused where it is redeemed")
+		x.Equal(before, d.links(t))
+	})
+
+	t.Run("an address at a domain that names nothing: as before", func(t *testing.T) {
+		x := require.New(t)
+		d := routedAccount(t, true)
+		code, _, body := d.browser(t, "contoso.test").asks(t, "/recover", `{"address":"gus@plain.com"}`)
+		x.Equal(http.StatusAccepted, code, body)
+		x.Eventually(func() bool { return d.count("gus@plain.com") == 1 }, 5*time.Second, 20*time.Millisecond)
+	})
+
+	t.Run("a tenant that has not said it: as before, and no WhereFrom", func(t *testing.T) {
+		x := require.New(t)
+		d := routedAccount(t, false)
+		where := len(d.askedOf(rstr.FrontService_WhereFrom_FullMethodName))
+		code, _, body := d.browser(t, "contoso.test").asks(t, "/recover", `{"address":"erin@contoso.com"}`)
+		x.Equal(http.StatusAccepted, code, body)
+		x.Eventually(func() bool { return d.count("erin@contoso.com") == 1 }, 5*time.Second, 20*time.Millisecond)
+		x.Len(d.askedOf(rstr.FrontService_WhereFrom_FullMethodName), where)
+	})
+}
+
+// routedAccount is contoso with contoso.com routed to `example` and plain.com
+// to nothing, erin proved at contoso.com and gus at plain.com, each with a
+// password, and contoso saying `routed_only` where `said`.
+func routedAccount(t *testing.T, said bool) *deployment {
+	t.Helper()
+	x := require.New(t)
+	d := serve(t, account.Invited())
+	ctx := t.Context()
+	at := rstr.TenantRef_builder{Id: d.contoso.Bytes()}.Build()
+	for name, provider := range map[string]string{"contoso.com": "example", "plain.com": ""} {
+		_, err := d.ungated.MailDomain().Add(ctx, rstr.MailDomainAddRequest_builder{Tenant: at, Name: name, Provider: provider}.Build())
+		x.NoError(err)
+	}
+	if said {
+		_, err := d.ungated.Tenant().Patch(ctx, rstr.TenantPatchRequest_builder{
+			Ref: at, Config: rstr.TenantConfig_builder{RoutedOnly: true}.Build(), DateUpdatedForce: proto.Bool(true),
+		}.Build())
+		x.NoError(err)
+	}
+	proved(t, d, d.erin, "erin@contoso.com")
+	gus, err := d.ungated.Holder().Add(ctx, rstr.HolderAddRequest_builder{Tenant: at, Alias: "gus"}.Build())
+	x.NoError(err)
+	proved(t, d, gus.GetId(), "gus@plain.com")
+	for _, who := range [][]byte{d.erin, gus.GetId()} {
+		_, err = d.ungated.Credential().Set(ctx, rstr.CredentialSetRequest_builder{
+			Holder: rstr.HolderRef_builder{Id: who}.Build(), Secret: []byte(routedSecret),
+		}.Build())
+		x.NoError(err)
+	}
+
+	return d
+}
+
+// routedSecret is erin's and gus's password here.
+const routedSecret = "correct horse battery staple"
+
+// TestATypedAddressOfARoutedDomainIsToldWhereItsPeopleSignInHereToo is the
+// Login App's `TestATypedAddressOfARoutedDomainIsToldWhereItsPeopleSignIn` at
+// the account app's form: an address at contoso.com, with the right password,
+// a wrong one, or held by nobody, was taken to roster and answered `401`, the
+// right password counted as a wrong one. Right: `403` with where its people
+// sign in and `VouchService` not asked. The page sends what has an `@` as
+// `address`, which signs in by a proved address at a domain that names
+// nothing (gus); an alias is answered as before; and a tenant that has not
+// said it asks no `FrontService/WhereFrom` at the form.
+func TestATypedAddressOfARoutedDomainIsToldWhereItsPeopleSignInHereToo(t *testing.T) {
+	delegated := func(d *deployment) int { return len(d.askedOf(rstr.VouchService_Delegate_FullMethodName)) }
+
+	t.Run("an address at a routed domain: where its people sign in, and no secret checked", func(t *testing.T) {
+		x := require.New(t)
+		d := routedAccount(t, true)
+		b := d.browser(t, "contoso.test")
+		for _, body := range []string{
+			`{"address":"erin@contoso.com","password":"` + routedSecret + `"}`,
+			`{"address":"erin@contoso.com","password":"not it"}`,
+			`{"address":"nobody@contoso.com","password":"` + routedSecret + `"}`,
+			// A page of a deployment's own that sends what was typed as `alias`.
+			`{"alias":"Erin@Contoso.com","password":"` + routedSecret + `"}`,
+		} {
+			before := delegated(d)
+			code, _, said := b.asks(t, "/session", body)
+			x.Equal(http.StatusForbidden, code, "%s: %s", body, said)
+			var v struct{ Said, Connection string }
+			x.NoError(json.Unmarshal([]byte(said), &v), said)
+			x.Equal("example", v.Connection)
+			x.Contains(v.Said, "people with an address at contoso.com sign in here through example only")
+			x.Equal(before, delegated(d), "VouchService was asked: %s", body)
+		}
+	})
+
+	t.Run("an alias, and an address at a domain that names nothing: as before", func(t *testing.T) {
+		x := require.New(t)
+		d := routedAccount(t, true)
+		before := delegated(d)
+		code, _, said := d.browser(t, "contoso.test").asks(t, "/session", `{"alias":"erin","password":"`+routedSecret+`"}`)
+		x.Equal(http.StatusUnauthorized, code, "a domain's person's password, by their alias: %s", said)
+		code, _, said = d.browser(t, "contoso.test").asks(t, "/session", `{"address":"gus@plain.com","password":"`+routedSecret+`"}`)
+		x.Equal(http.StatusNoContent, code, said)
+		x.Equal(before+2, delegated(d))
+	})
+
+	t.Run("a tenant that has not said it: nothing changes, and no WhereFrom", func(t *testing.T) {
+		x := require.New(t)
+		d := routedAccount(t, false)
+		b := d.browser(t, "contoso.test")
+		// The name resolved first, as the page's own load does.
+		code, _ := b.do(t, http.MethodGet, "/providers", "", nil)
+		x.Equal(http.StatusOK, code)
+		where := len(d.askedOf(rstr.FrontService_WhereFrom_FullMethodName))
+		code, _, said := b.asks(t, "/session", `{"address":"erin@contoso.com","password":"`+routedSecret+`"}`)
+		x.Equal(http.StatusNoContent, code, said)
+		x.Len(d.askedOf(rstr.FrontService_WhereFrom_FullMethodName), where)
 	})
 }

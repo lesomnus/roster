@@ -573,6 +573,35 @@ type deployment struct {
 	ops  context.Context
 
 	who map[string]pdid.Id // alias -> the person in that tenant's tenant
+
+	// asked is every method roster answered on the wire, counted where it
+	// arrived: what this app sent, as `account`'s harness counts it.
+	mu    sync.Mutex
+	asked []string
+}
+
+// askedOf is how many times roster was asked `method`.
+func (d *deployment) askedOf(method string) int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	n := 0
+	for _, v := range d.asked {
+		if v == method {
+			n++
+		}
+	}
+
+	return n
+}
+
+// counting is the interceptor that fills [deployment.asked].
+func (d *deployment) counting(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+	d.mu.Lock()
+	d.asked = append(d.asked, info.FullMethod)
+	d.mu.Unlock()
+
+	return handler(ctx, req)
 }
 
 func serve(t *testing.T) *deployment { return serveWith(t, login.Skip) }
@@ -749,7 +778,7 @@ func serveAs(t *testing.T, how login.Consent, with func(*login.Config)) *deploym
 		x.NoError(err)
 	}
 
-	g, err := s.Grpc(ctx, cmd.Config{})
+	g, err := s.Grpc(ctx, cmd.Config{}, grpc.ChainUnaryInterceptor(d.counting))
 	x.NoError(err)
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	x.NoError(err)

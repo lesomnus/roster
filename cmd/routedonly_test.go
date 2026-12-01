@@ -17,6 +17,7 @@ import (
 	"github.com/lesomnus/payday/pdtest"
 
 	"github.com/lesomnus/roster/cmd"
+	"github.com/lesomnus/roster/internal/ent/credential"
 	"github.com/lesomnus/roster/internal/ent/email"
 	"github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/lesomnus/roster/internal/ent/identity"
@@ -556,4 +557,61 @@ func TestADomainsPersonSignsInWithAPasswordAtNoDoorOfRostersOwn(t *testing.T) {
 		Alias: "someone", Secret: []byte(routedPassword),
 	}.Build())
 	x.Equal(codes.Unauthenticated, status.Code(err), "%v", err)
+}
+
+// TestAnAddressOfARoutedDomainAtTheUserConsoleIsToldWhereItsPeopleSignIn: the
+// user console's form, where contoso says its domains' people sign in through
+// their domain's connection only and contoso.example routes to entra. An
+// address there typed into it was checked as an alias, and answered
+// `Unauthenticated`, *no*, whatever the password. Right: no secret checked
+// and no failure counted against anybody, and `FailedPrecondition` with where
+// the domain's people sign in, in `Accept`'s words -- the same for the right
+// password, a wrong one and an address nobody holds. An alias is answered as
+// before, and so is an address at a domain that names no connection.
+func TestAnAddressOfARoutedDomainAtTheUserConsoleIsToldWhereItsPeopleSignIn(t *testing.T) {
+	x := require.New(t)
+	b, ctx := build(t, func(c *cmd.Config) { c.SignIn.Enabled = true })
+	at := app.TenantRef_builder{Id: b.Contoso.Bytes()}.Build()
+
+	_, err := b.Ungated.Host().Add(ctx, app.HostAddRequest_builder{Tenant: at, Name: "contoso.example"}.Build())
+	x.NoError(err)
+	enrolConnection(t, ctx, b.Ungated, at, "entra")
+	_, err = b.Ungated.MailDomain().Add(ctx, app.MailDomainAddRequest_builder{Tenant: at, Name: "contoso.example", Provider: "entra"}.Build())
+	x.NoError(err)
+	proves(t, ctx, b.Server, b.ContosoUser, "someone@contoso.example")
+	x.NoError(setFor(ctx, b.Server, b.ContosoUser.Bytes(), routedPassword))
+	_, err = b.Ungated.Tenant().Patch(ctx, app.TenantPatchRequest_builder{
+		Ref: at, Config: app.TenantConfig_builder{RoutedOnly: true}.Build(), DateUpdatedForce: proto.Bool(true),
+	}.Build())
+	x.NoError(err)
+
+	auth := app.NewAuthServiceClient(pdtest.Serve(t, b.grpc(t)))
+	signIn := func(who, secret string) error {
+		_, err := auth.SignIn(metadata.NewOutgoingContext(ctx, arrivingAt(t, "contoso.example")), app.AuthSignInRequest_builder{
+			Alias: who, Secret: []byte(secret),
+		}.Build())
+
+		return err
+	}
+	failures := func() int32 {
+		v, err := b.Ent.Credential.Query().Where(credential.HasHolderWith(holder.IdEQ(b.ContosoUser.Uuid()))).Only(ctx)
+		x.NoError(err)
+
+		return v.Failures
+	}
+
+	before := failures()
+	for _, c := range []struct{ who, secret string }{
+		{"someone@contoso.example", routedPassword},
+		{"someone@contoso.example", "not the password at all"},
+		{"nobody@contoso.example", routedPassword},
+	} {
+		err := signIn(c.who, c.secret)
+		x.Equal(codes.FailedPrecondition, status.Code(err), "%v: %v", c, err)
+		x.Contains(status.Convert(err).Message(), "people with an address at contoso.example sign in here through entra only")
+	}
+	x.Equal(before, failures(), "a failure was counted though no secret was checked")
+
+	x.Equal(codes.Unauthenticated, status.Code(signIn("someone", routedPassword)), "an alias")
+	x.Equal(codes.Unauthenticated, status.Code(signIn("someone@elsewhere.example", routedPassword)), "an address at no routed domain")
 }

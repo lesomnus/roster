@@ -333,6 +333,12 @@ type tenant struct {
 	alias string
 	name  string
 	at    string
+
+	// routedOnly is whether the tenant says its domains' people sign in
+	// through their domain's connection only (`TenantConfig.routed_only`),
+	// read with the rest of this in `at` and believed as long: what the form
+	// asks before anybody is looked for, at no read of its own.
+	routedOnly bool
 }
 
 // New dials roster once and resolves each key to its tenant, so a key that
@@ -455,6 +461,23 @@ func New(ctx context.Context, c Config) (*App, error) {
 		// recognised as this app's own.
 		In: func(ctx context.Context, tenant pdid.Id) context.Context {
 			return withAt(ctx, front.AtTenant(tenant.String()))
+		},
+
+		// Where the people at a typed address sign in, for a tenant that says
+		// its domains' people sign in through their domain's connection only:
+		// read off the tenant `inFlow` resolved, which `at` read the setting
+		// with, so a tenant that has not said it is asked nothing more.
+		Routed: func(ctx context.Context, address string) (*frontdoor.Routed, error) {
+			o, ok := tenantOf(ctx)
+			if !ok || !o.routedOnly {
+				return nil, nil
+			}
+			r, err := a.arrives.Typed(ctx, o.id.Bytes(), address)
+			if err != nil || r == nil {
+				return nil, err
+			}
+
+			return &frontdoor.Routed{Connection: r.Connection, Said: r.Sentence()}, nil
 		},
 	})
 	if err != nil {

@@ -54,6 +54,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"google.golang.org/grpc/metadata"
@@ -186,6 +187,38 @@ type Config struct {
 	// Left nil by an app whose requests are already in a tenant -- the account
 	// app, where the host is -- and then the context is used as handed over.
 	In func(ctx context.Context, tenant pdid.Id) context.Context
+
+	// Routed is where the people at an address typed into the first form sign
+	// in, where the tenant says its domains' people sign in through their
+	// domain's connection only (`TenantConfig.routed_only`) and the address's
+	// domain names one: the connection, and the sentence the person is told.
+	// Nil where the tenant does not say it, or the domain names nothing, and
+	// the form goes on to roster as it would have.
+	//
+	// Asked before roster is, with the request's context, and only for what
+	// was typed as an address. What it answers is about the domain and not
+	// about anybody at it -- the same for every address of the domain, whoever
+	// holds it or nobody -- and an address at such a domain signs nobody in by
+	// a secret where the tenant says so, so the person is told where they sign
+	// in rather than that their right password is a wrong one. Nobody was
+	// tried, so nothing counts against anybody's lockout.
+	//
+	// The app's to supply, because what the tenant says is something the app
+	// already holds (or does not) where its form arrives; a tenant that has
+	// not said it must cost nothing here. Left nil, nothing is asked.
+	Routed func(ctx context.Context, address string) (*Routed, error)
+}
+
+// Routed is where the people at a typed address sign in instead of by a
+// secret here: [Config.Routed]'s answer, which the first form answers `403`
+// with, as `{"said": …, "connection": …}`.
+type Routed struct {
+	// Connection is the connection they sign in through, by the name a page's
+	// providers carry, so that the page can offer it.
+	Connection string `json:"connection"`
+
+	// Said is the sentence the person is told.
+	Said string `json:"said"`
 }
 
 // HalfLife is how long a half-signed-in browser has, when nothing says
@@ -457,6 +490,10 @@ func (d *Door) expires() *timestamppb.Timestamp {
 // one, and which this must not undo. A lockout is the exception roster reports
 // and this does not pass on: a page saying "try again in fifteen minutes" would
 // re-expose what the 401 is hiding.
+//
+// And a fourth, which hides nothing because it is about nobody: **403** for an
+// address whose people sign in through their domain's connection only, where
+// the tenant says so ([Config.Routed]), answered before roster is asked.
 func (d *Door) signIn(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -490,6 +527,33 @@ func (d *Door) signIn(w http.ResponseWriter, r *http.Request) {
 		// at `Delegate` answered 500 and read as broken.
 		http.Error(w, "cannot sign in", http.StatusInternalServerError)
 		return
+	}
+
+	// An address whose people sign in through their domain's connection, where
+	// the tenant says they do: no secret is checked, and the person is told
+	// where they sign in ([Config.Routed]). What was typed is an address where
+	// the form said so, as roster's own pages do for anything with an `@` in
+	// it, and where a page of a deployment's own sent one as `alias`, which no
+	// alias holds -- so an alias, and an address at any other domain, go to
+	// roster as before.
+	typed := body.Address
+	if typed == "" {
+		typed = body.Alias
+	}
+	if d.c.Routed != nil && strings.Contains(typed, "@") {
+		routed, err := d.c.Routed(ctx, typed)
+		if err != nil {
+			slog.ErrorContext(ctx, "frontdoor: where the people at a typed address sign in", "err", err)
+			http.Error(w, "cannot sign in", http.StatusInternalServerError)
+			return
+		}
+		if routed != nil {
+			w.Header().Set("content-type", "application/json")
+			w.Header().Set("cache-control", "no-store")
+			w.WriteHeader(http.StatusForbidden)
+			_ = json.NewEncoder(w).Encode(routed)
+			return
+		}
 	}
 
 	who := rstr.VouchWho_builder{Tenant: tenant}

@@ -92,6 +92,47 @@ func RoutedBy(err error) (*Routed, bool) {
 	return nil, false
 }
 
+// Typed is where the people at an address somebody typed into a form sign in,
+// where that is through a connection: a [*Routed] naming the domain and the
+// connection, and nil for an address at a domain that names none, or at no mail
+// domain of the tenant at all.
+//
+// It is about the domain and about nobody at it. It asks
+// `FrontService/WhereFrom` and nothing else -- one indexed read of a mail
+// domain, the same for every address of that domain and for `nobody@` as for
+// anybody -- and so it is asked before anybody is looked for, and tells nobody
+// whether the address is anybody's. The caller has read that the tenant says
+// `routed_only` and asks only then: under it, an address at such a domain signs
+// nobody in by a secret, whoever holds it (`vouch.Routed`), so a form that says
+// where its people sign in instead says nothing the secret's answer would not.
+//
+// Nil where this front door's client asks no `FrontService` ([WithFront]), as
+// [Providers.elsewhere] is: roster holds the rule all the same, and the form
+// answers as a wrong secret.
+func (p *Providers) Typed(ctx context.Context, tenant []byte, address string) (*Routed, error) {
+	if !strings.Contains(address, "@") {
+		return nil, nil
+	}
+	f, ok := p.roster.(fronted)
+	if !ok {
+		return nil, nil
+	}
+
+	v, err := f.Front().WhereFrom(ctx, rstr.FrontWhereFromRequest_builder{
+		Tenant:  tenant,
+		Address: address,
+	}.Build())
+	if err != nil {
+		return nil, fmt.Errorf("where the people at a typed address sign in: %w", err)
+	}
+	to := v.GetProvider()
+	if to == "" {
+		return nil, nil
+	}
+
+	return &Routed{Domain: front.Domain(address), Connection: to}, nil
+}
+
 // elsewhere is the refusal of this arrival's address, where it counts for
 // nothing here: verified, at a mail domain of the tenant that routes to a
 // connection other than the one they arrived through, and the tenant says its

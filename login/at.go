@@ -175,7 +175,11 @@ func (a *App) at(ctx context.Context, name string) (*tenant, error) {
 		// empty one -- which reached `Tenant not found` two hops later, on a
 		// tenant that is plainly there. The old shape read the alias off the
 		// configuration's map key and so never asked for it.
-		Select: rstr.TenantSelect_builder{Alias: proto.Bool(true), Name: proto.Bool(true)}.Build(),
+		//
+		// And its config, for the one setting the form asks before anybody is
+		// looked for (`routed_only`, `frontdoor.Config.Routed`): in this read,
+		// so that a tenant that has not said it costs no read of its own.
+		Select: rstr.TenantSelect_builder{Alias: proto.Bool(true), Name: proto.Bool(true), Config: proto.Bool(true)}.Build(),
 	}.Build())
 	if err != nil {
 		// A tenant that claimed the name and nominated nobody for this app's
@@ -185,7 +189,7 @@ func (a *App) at(ctx context.Context, name string) (*tenant, error) {
 	}
 
 	alias := v.GetAlias()
-	who := &tenant{id: id, alias: alias, name: v.GetName(), at: name}
+	who := &tenant{id: id, alias: alias, name: v.GetName(), at: name, routedOnly: v.GetConfig().GetRoutedOnly()}
 	if who.name == "" {
 		who.name = alias
 	}

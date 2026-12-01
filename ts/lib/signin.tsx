@@ -26,6 +26,12 @@ import React, { useState } from 'react'
  * `frontdoor`'s: 204 signed in, 200 one factor proved and another to prove, 401
  * everything else. One answer for a wrong password, an unknown person and a
  * locked account, which a page must not undo by guessing which.
+ *
+ * And a fourth, which is about a domain and nobody at it: 403 for an address
+ * whose people sign in through their domain's connection only, where the
+ * tenant says they do, with the sentence and the connection
+ * (`frontdoor.Routed`). No password was checked, so it is drawn as what it
+ * is, with that connection's sign-in offered under it.
  */
 
 const json = (body: unknown): RequestInit => ({
@@ -244,6 +250,7 @@ export function SignIn(props: SignInProps): React.ReactNode {
 	const [mode, setMode] = useState<'in' | 'recover'>('in')
 	const [bad, setBad] = useState(false)
 	const [note, setNote] = useState<string | null>(null)
+	const [routed, setRouted] = useState<{ said: string; connection: string } | null>(null)
 	const brand = props.brand
 	const at = props.at ?? ((p: string) => p)
 
@@ -251,12 +258,23 @@ export function SignIn(props: SignInProps): React.ReactNode {
 		e.preventDefault()
 		const f = new FormData(e.currentTarget)
 		setBad(false)
-		void fetch(at('/session'), json({ alias: String(f.get('alias') ?? ''), password: String(f.get('password') ?? '') })).then(
+		setRouted(null)
+		// An address where what was typed has an `@`, which no alias does, and
+		// an alias where it has none: the manual tells a person they may sign in
+		// by a proved address (`docs/usage/ways-in.md`), and sent as an alias one
+		// named nobody.
+		const who = String(f.get('alias') ?? '').trim()
+		const password = String(f.get('password') ?? '')
+		void fetch(at('/session'), json(who.includes('@') ? { address: who, password } : { alias: who, password })).then(
 			async (res) => {
 				if (res.status === 204) return props.onDone()
 				if (res.status === 200) {
 					const v = (await res.json()) as { factors?: Factor[] }
 					return setStep({ factors: v.factors ?? [] })
+				}
+				if (res.status === 403) {
+					const v = (await res.json()) as { said?: string; connection?: string }
+					return setRouted({ said: v.said ?? '', connection: v.connection ?? '' })
 				}
 				setBad(true)
 			},
@@ -298,15 +316,19 @@ export function SignIn(props: SignInProps): React.ReactNode {
 		e.preventDefault()
 		const f = new FormData(e.currentTarget)
 		setNote(null)
-		void fetch(props.recover ?? '/recover', json({ address: String(f.get('address') ?? '') })).then((res) => {
+		void fetch(props.recover ?? '/recover', json({ address: String(f.get('address') ?? '') })).then(async (res) => {
 			// 202 whatever was typed: the page cannot know, and must not say,
-			// whether an address is here.
+			// whether an address is here. A 403 is about the tenant or the
+			// address's domain and nobody at it -- no passwords here, or a domain
+			// whose people sign in through its connection -- and says which.
 			setNote(
 				res.status === 202
 					? 'if that address is here, a link is on its way'
 					: res.status === 501
 						? 'this deployment cannot send mail; ask an operator for a new password'
-						: 'no',
+						: res.status === 403
+							? (await res.text()).trim()
+							: 'no',
 			)
 		})
 	}
@@ -319,6 +341,27 @@ export function SignIn(props: SignInProps): React.ReactNode {
 				<p className="bad" role="alert">
 					{props.said}
 				</p>
+			)}
+
+			{mode === 'in' && step === null && routed !== null && (
+				<>
+					<p className="bad" role="alert">
+						{routed.said}
+					</p>
+					{props.providers.some((p) => p.name === routed.connection) && (
+						<section className="providers">
+							{props.providers
+								.filter((p) => p.name === routed.connection)
+								.map((p) => (
+									<a key={p.name} className="button" href={props.providerHref?.(p.name) ?? '#'}>
+										<span className="mark">{mark(p.issuer)}</span>
+										<span className="with">sign in with</span>
+										<span className="who">{p.name}</span>
+									</a>
+								))}
+						</section>
+					)}
+				</>
 			)}
 
 			{mode === 'in' && props.password && step === null && (
