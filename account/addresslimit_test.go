@@ -53,6 +53,9 @@ func TestEachRoadAtTheAccountAppIsCounted(t *testing.T) {
 
 		code, body := b.do(t, road.method, road.path, road.body, road.with)
 		x.Equal(http.StatusTooManyRequests, code, "%s %s was not counted: %s", road.method, road.path, body)
+		// What a mailed link's page, which draws what it is answered, and
+		// `roster sign-in` show.
+		x.Equal("too many tries were made from here; try again in 60 minutes\n", body, "%s %s", road.method, road.path)
 
 		d.mu.Lock()
 		x.Equal(asked, len(d.asked), "%s %s asked roster past the allowance", road.method, road.path)

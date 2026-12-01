@@ -94,6 +94,7 @@ export async function signOut(opts = {}) {
  *   | {state: 'more', satisfied: string[], available: string[]}
  *   | {state: 'no'}
  *   | {state: 'routed', said: string, connection: string}
+ *   | {state: 'limited', seconds: number}
  *   | {state: 'broken', status: number}
  * )} Answer
  */
@@ -112,6 +113,13 @@ export async function signOut(opts = {}) {
  * they do. It is about the domain and nobody at it, no password was checked,
  * and it carries the sentence to show and the connection to offer.
  *
+ * **429** is `limited`: too many tries were made from this address, where the
+ * deployment counts them (`limit.address`), and nothing was checked -- not the
+ * password, not the code. `seconds` is how long until one more is allowed, as
+ * `Retry-After` says it, and 0 where it says nothing a page can read. It is
+ * about the address and nobody at it, so a page says so, says when, and keeps
+ * what was typed.
+ *
  * **Anything else is `broken` and not `no`.** A proxy answering 502 is not a
  * wrong password, and a page that said "no" to it sends somebody to type their
  * password again at a server that is down.
@@ -126,6 +134,11 @@ async function read(res) {
 		const v = await res.json()
 
 		return { state: 'routed', said: v.said ?? '', connection: v.connection ?? '' }
+	}
+	if (res.status === 429) {
+		const seconds = Number.parseInt(res.headers.get('retry-after') ?? '', 10)
+
+		return { state: 'limited', seconds: Number.isFinite(seconds) && seconds > 0 ? seconds : 0 }
 	}
 
 	if (res.status === 200) {
