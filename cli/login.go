@@ -978,6 +978,10 @@ func serveLogin(ctx context.Context, lc cmd.LoginConfig, key string) error {
 		// The tenants it serves, where the deployment said; every tenant that
 		// nominated the key otherwise.
 		Tenants: lc.Tenants,
+
+		// How many tries one address may make, where the file says how its
+		// address is read.
+		Limit: doorLimit(lc.Limit.Address),
 	}
 	if len(lc.Hydra.Header) > 0 {
 		cfg.HydraHeader = http.Header{}

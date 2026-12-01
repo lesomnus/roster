@@ -45,7 +45,10 @@ argument, since an argument is in the shell history and in the process list.
 Neither can tell you what a password *was*: what is stored is a hash.
 
 An account that wrong answers closed opens again by itself, and sooner if you
-say so:
+say so. The count is the account's, whoever typed the answers and from
+wherever; a front door on the internet also counts the tries of each address,
+where its deployment says how to read one (`limit.address`,
+[operating.md](../operating.md), *A front door on the internet*):
 
 ```sh
 roster --as admin vouch unlock @newco/alice

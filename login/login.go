@@ -193,6 +193,14 @@ type Config struct {
 	// which tenant claims a name, and not whose sessions end.
 	Tenants []string
 
+	// Limit is how many tries one address may make here, and where the
+	// address is read (`login.limit.address`). Unset, nothing is counted.
+	//
+	// What is counted is [limited]'s routes: the tries of somebody not signed
+	// in at a secret, and at a provider's round trip. `frontdoor/limit.go`
+	// says why by address, and why the address is the deployment's to say.
+	Limit frontdoor.AddressLimit
+
 	// Now is the clock what a name resolved to is aged by (`login/at.go`). Nil
 	// is `time.Now`.
 	Now func() time.Time
@@ -330,6 +338,10 @@ type App struct {
 	// `Connection` rows, the discovery, the exchange and the enrolment.
 	arrives *arrives.Providers
 
+	// limit counts [limited]'s routes by the address they come from, or is
+	// nil where [Config.Limit] says nothing.
+	limit *frontdoor.Limiter
+
 	// flows is every round trip to a provider started and not yet finished.
 	flows *arrives.States[flow]
 
@@ -384,6 +396,10 @@ func New(ctx context.Context, c Config) (*App, error) {
 		// Refused rather than read as the default, as `standing.New` does: a
 		// duration whose sign came out wrong is not one to guess at.
 		return nil, errors.New("login: Refused: a wait cannot be over before it begins")
+	}
+	limit, err := frontdoor.NewLimiter(c.Limit)
+	if err != nil {
+		return nil, fmt.Errorf("login: Limit: %w", err)
 	}
 
 	// **Not** a check that the key is an `rk_`, which is a real mistake and is
@@ -450,6 +466,7 @@ func New(ctx context.Context, c Config) (*App, error) {
 		front:  rstr.NewFrontServiceClient(conn),
 		admin:  hydraAt(c.Hydra, c.HydraHeader),
 		flows:  arrives.Held[flow](),
+		limit:  limit,
 		known:  &hosts{at: map[string]*tenant{}},
 
 		// From now: what a sign-out first heard is held against is when this
@@ -663,7 +680,32 @@ func (a *App) Handler() http.Handler {
 	// sign-out's confirmation and a device's code are bound by a challenge in
 	// the body, and `POST /session` signs a browser in as whoever its body
 	// names (#278).
-	return frontdoor.Guard(m)
+	//
+	// And where the deployment says, a try is counted against the address it
+	// came from before anything else is done with it ([Config.Limit]).
+	return a.limit.Only(frontdoor.Guard(m), limited...)
+}
+
+// limited is what [Config.Limit] counts here: every request by somebody not
+// signed in that tries a secret or starts a provider's round trip.
+//
+//   - the first form and its continuation, which roster checks a secret at
+//     and counts the lockout by (`frontdoor.Door.Handler`);
+//   - a provider's round trip begun, which this app holds one of open for ten
+//     minutes, as many as `arrives.StatesHeld`, all of them one sender's to
+//     fill otherwise;
+//   - a device's code typed, which Hydra checks and this app hands on: the
+//     check and its window are Hydra's, and how often one address may type
+//     at it is this.
+//
+// Not what a provider sends a browser back with (`/callback`), which carries
+// a state only the round trip's own browser holds; not the last hop, the
+// consent or a sign-out, which try no secret; not the page and its assets.
+var limited = []string{
+	"POST /session",
+	"POST /session/continue",
+	"GET /provider",
+	"POST /device",
 }
 
 // begin is the redirect from Hydra: the start of one browser's flow.

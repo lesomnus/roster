@@ -192,6 +192,81 @@ type AccountConfig struct {
 	// account. Empty is a door that cannot, which is what it was: the flows
 	// answer 501 and `/providers` offers none of them.
 	Mail MailConfig `yaml:"mail"`
+
+	// Limit is how many tries one address may make here; see [DoorLimit].
+	Limit DoorLimit `yaml:"limit"`
+}
+
+// DoorLimit is what a front door on the internet counts (`account.limit`,
+// `login.limit`).
+type DoorLimit struct {
+	// Address is how many tries one address may make at what a door counts
+	// (`frontdoor/limit.go` says what, and why): a sign-in's forms, a
+	// provider's round trip begun, a mailed link asked for or spent. Unset,
+	// nothing is counted, which is what a door did.
+	Address AddressLimit `yaml:"address"`
+}
+
+// AddressLimit is counting by the address a request comes from.
+//
+// **Where the address is, is the deployment's to say.** Behind an ingress
+// every request comes from the ingress, and a limit by that is one bucket for
+// everybody, so nothing is counted until [AddressLimit.From] says where.
+type AddressLimit struct {
+	// From is the header the deployment's proxy writes the client's address
+	// in -- `CF-Connecting-IP`, `X-Real-IP`, `X-Forwarded-For`, of which the
+	// first address is read -- or `peer`, the connection's own address, for a
+	// door nothing stands in front of.
+	//
+	// A header named is the deployment saying every request reaches the door
+	// through a proxy that writes it. Where one does not, whoever sent it
+	// wrote the header, and is counted as the address they wrote: somebody
+	// else's, or a new one each time. A request with no address there to read
+	// is counted with every other such, and said in the log.
+	From string `yaml:"from"`
+
+	// Burst is how many tries one address may make at once, and Every how
+	// often one more is allowed after that. Both are said wherever From is:
+	// a number nobody measured is not this file's to pick.
+	Burst int           `yaml:"burst"`
+	Every time.Duration `yaml:"every"`
+}
+
+// meant refuses a limit that cannot be what was meant, naming its keys under
+// `block`.
+func (c AddressLimit) meant(block string) error {
+	at := block + ".limit.address"
+	switch {
+	case c.From == "" && (c.Burst != 0 || c.Every != 0):
+		return fmt.Errorf("%[1]s.from: where the address is, a header or peer; %[1]s.burst and %[1]s.every count nothing without it", at)
+	case c.From == "":
+		return nil
+	case c.From != "peer" && !headerToken(c.From):
+		return fmt.Errorf("%s.from: %q is neither peer nor the name of a header", at, c.From)
+	case c.Burst < 1:
+		return fmt.Errorf("%s.burst: how many tries one address may make at once, at least 1; it is %d", at, c.Burst)
+	case c.Every <= 0:
+		return fmt.Errorf("%s.every: how often one more try is allowed after the burst, a duration such as 3s; it is %s", at, c.Every)
+	}
+
+	return nil
+}
+
+// headerToken is whether `v` is a header's name as RFC 9110 spells a token.
+func headerToken(v string) bool {
+	if v == "" {
+		return false
+	}
+	for _, r := range v {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		case strings.ContainsRune("!#$%&'*+-.^_`|~", r):
+		default:
+			return false
+		}
+	}
+
+	return true
 }
 
 // MailConfig is the SMTP server the front door sends through
@@ -256,6 +331,9 @@ func (c AccountConfig) Meant() error {
 		return err
 	}
 	if err := secureBeside("account", c.Base, c.InsecureCookie); err != nil {
+		return err
+	}
+	if err := c.Limit.Address.meant("account"); err != nil {
 		return err
 	}
 
@@ -577,6 +655,9 @@ type LoginConfig struct {
 	// app embeds no page, and `/login` answers 404, *this deployment serves no
 	// sign-in page*. A directory that is not there is refused at start.
 	Page PageConfig `yaml:"page"`
+
+	// Limit is how many tries one address may make here; see [DoorLimit].
+	Limit DoorLimit `yaml:"limit"`
 }
 
 // HydraConfig is where Hydra's admin API answers.
@@ -608,6 +689,9 @@ func (c LoginConfig) Meant() error {
 		return err
 	}
 	if err := secureBeside("login", c.Base, c.InsecureCookie); err != nil {
+		return err
+	}
+	if err := c.Limit.Address.meant("login"); err != nil {
 		return err
 	}
 	seen := map[string]bool{}

@@ -213,6 +213,15 @@ type Config struct {
 	// was. How much is handed to it is this app's to limit, and `outbox.go`
 	// says how.
 	Mail func(ctx context.Context, to, subject, link string) error
+
+	// Limit is how many tries one address may make here, and where the
+	// address is read (`account.limit.address`). Unset, nothing is counted.
+	//
+	// What is counted is [limited]'s routes: the tries of somebody not signed
+	// in at a secret, at a provider's round trip, and at having mail sent.
+	// `frontdoor/limit.go` says why by address, and why the address is the
+	// deployment's to say.
+	Limit frontdoor.AddressLimit
 }
 
 // Methods is what the delegation this app mints for a person allows: exactly
@@ -425,6 +434,10 @@ type App struct {
 
 	// flows is every sign-in or link started and not yet finished, by state.
 	flows *arrives.States[flow]
+
+	// limit counts [limited]'s routes by the address they come from, or is
+	// nil where [Config.Limit] says nothing.
+	limit *frontdoor.Limiter
 }
 
 type hostAnswer struct {
@@ -453,6 +466,10 @@ func New(ctx context.Context, c Config) (*App, error) {
 	}
 	if c.Enrol == nil {
 		c.Enrol = Invited()
+	}
+	limit, err := frontdoor.NewLimiter(c.Limit)
+	if err != nil {
+		return nil, fmt.Errorf("account: Limit: %w", err)
 	}
 
 	// The credential of every call is whichever tenant's key the context
@@ -490,6 +507,7 @@ func New(ctx context.Context, c Config) (*App, error) {
 		flows:   arrives.Held[flow](),
 		devices: held(),
 		out:     newOutbox(),
+		limit:   limit,
 	}
 	a.arrives = arrives.New(arrives.WithFront(a.roster, a.front), c.Secret)
 	a.arrives.SlackAPI = c.SlackAPI
@@ -644,7 +662,44 @@ func (a *App) Handler() http.Handler {
 
 	// Whatever changes something is asked by this origin's own page, or by
 	// what is not a browser; and no page here is drawn inside another's.
-	return a.resolve(frontdoor.Guard(m))
+	//
+	// And where the deployment says, a try is counted against the address it
+	// came from before anything else is done with it ([Config.Limit]): before
+	// `resolve` as well, which may ask roster whose a name is.
+	return a.limit.Only(a.resolve(frontdoor.Guard(m)), limited...)
+}
+
+// limited is what [Config.Limit] counts here: every request by somebody not
+// signed in that tries a secret, starts a provider's round trip or has mail
+// sent.
+//
+//   - the first form and its continuation, which roster checks a secret at
+//     and counts the lockout by (`frontdoor.Door.Handler`);
+//   - a provider's round trip begun to sign in, held open here for ten
+//     minutes, as many as `arrives.StatesHeld`;
+//   - a recovery asked for, which mails a link;
+//   - a mailed link spent: one that recovers an account, one that confirms
+//     an address, one that deletes an account. Each is a secret, and its page
+//     (the `GET`) spends nothing and asks roster nothing;
+//   - a terminal asking for a code, which is held here for a quarter of an
+//     hour, as many as [TerminalsWaiting], as a provider's round trip is.
+//
+// Not what a signed-in person does -- `/ways`, `/verify`, `/claim`, `/prove`,
+// `/leave/link`, a terminal approved, the page's own calls to roster -- which
+// a session they already hold stands behind; not what a provider sends a
+// browser back with (`/callback`); not a terminal's poll, which tries nothing
+// that can be guessed (a device code is twenty-four random bytes), asks
+// roster nothing, and comes every few seconds from a client that reads RFC
+// 8628's answers, of which `429` is none; not the page and its assets.
+var limited = []string{
+	"POST /session",
+	"POST /session/continue",
+	"GET /login",
+	"POST /recover",
+	"POST /redeem",
+	"POST /confirm",
+	"POST /leave",
+	"POST /device/begin",
 }
 
 // resolve puts the tenant a request is about -- and its key -- in the context,
