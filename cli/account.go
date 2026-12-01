@@ -23,6 +23,7 @@ import (
 	"github.com/lesomnus/roster/account"
 	"github.com/lesomnus/roster/arrives"
 	"github.com/lesomnus/roster/cmd"
+	"github.com/lesomnus/roster/frontdoor"
 	"github.com/lesomnus/roster/mail"
 )
 
@@ -267,6 +268,10 @@ func serveAccount(ctx context.Context, ac cmd.AccountConfig, life time.Duration,
 		InsecureCookie: ac.InsecureCookie,
 		Terminal:       ac.Terminal,
 		DelegationLife: life,
+
+		// How many tries one address may make, where the file says how its
+		// address is read.
+		Limit: doorLimit(ac.Limit.Address),
 	}
 	if ac.Base != "" {
 		cfg.Base, err = url.Parse(ac.Base)
@@ -532,4 +537,9 @@ func keysOf(block map[string]cmd.Token, prefix string, given []string) (map[stri
 	}
 
 	return out, nil
+}
+
+// doorLimit is a front door's `limit.address` as `frontdoor` takes it.
+func doorLimit(c cmd.AddressLimit) frontdoor.AddressLimit {
+	return frontdoor.AddressLimit{From: c.From, Burst: c.Burst, Every: c.Every}
 }

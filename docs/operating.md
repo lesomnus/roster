@@ -825,6 +825,8 @@ account:
   # deployment_key: left out -- one rk_ made at start, narrowed per request to
   # the holder each tenant nominated. A process of its own names it: ${file:…}
   # from `roster account provision`. (`tenant_keys:` is a tenant running its own copy.)
+  # limit:                                # tries one address may make; nothing is counted unless said
+  #   address: { from: CF-Connecting-IP, burst: 20, every: 3s }   # the header its proxy writes, or peer
 
 ldap:
   addr: :389
@@ -851,6 +853,8 @@ login:                                    # only with Hydra in front; see login.
   page: { dir: /usr/share/roster/login }
   remember: 1h
   seal: ["${env:LOGIN_SEAL}"]
+  # limit:                                # as account's (A front door on the internet, below)
+  #   address: { from: CF-Connecting-IP, burst: 20, every: 3s }
 
 scim:                                     # where a directory provisions people; see scim.md
   addr: :8092                             # a listener of its own, and /scim/v2 is all it serves
@@ -955,6 +959,77 @@ tenant a flow is about is Hydra's word -- but a browser that says no
 `localhost`, is believed by its `Origin` against the `Host` the request arrived
 with: a development rig behind something that rewrites `Host` answers that
 browser 403.
+
+### A front door on the internet
+
+The account app and the Login App are what a deployment puts on the internet,
+and this is together what such a deployment sets, and what each does and does
+not stop.
+
+**`limit.address`, under `account:` and `login:`, counts the tries of one
+address**, and nothing is counted unless it is said:
+
+```yaml
+login:            # and account:
+  limit:
+    address:
+      from: CF-Connecting-IP   # the header the deployment's proxy writes the client's address in; peer is the connection's own
+      burst: 20                # how many tries one address may make at once
+      every: 3s                # and how often one more is allowed after that
+```
+
+A try is a request by somebody not signed in at a secret, at a provider's round
+trip or at having mail sent: the first form and its continuation, a provider's
+round trip begun, and at the Login App a device's code typed, and at the account
+app a recovery asked for, a mailed link spent (one that recovers an account,
+confirms an address or deletes one) and a terminal's code asked for. One past
+the allowance is answered `429` with `Retry-After` and a sentence, and nothing
+else happens: roster is not asked, no secret is checked, nothing counts against
+anybody's lockout, no round trip is begun and no mail is sent. A page and its
+assets, what a provider sends a browser back with, a terminal's poll and
+whatever a signed-in person does are not counted. An IPv4 address is one count
+and an IPv6 address is counted with its /64; at most 65,536 addresses are
+remembered, the one idle longest forgotten first, which costs it nothing but a
+full allowance. All three keys are said or none is, and a header's name must be
+one; otherwise the door does not start, naming the key.
+
+**`from` is the deployment's to say, because only it knows.** Behind an ingress
+every request arrives from the ingress, so counting the connection's own address
+(`peer`) is one allowance for everybody; `peer` is for a door nothing stands in
+front of. A header named is the deployment saying **every request reaches the
+door through a proxy that sets it**. Where that is not true -- the door's port
+reachable some other way, or a proxy that passes on what the client sent --
+whoever reaches it that way writes the header themselves, and either evades the
+limit with a new address each time or spends somebody else's. The first address
+is read where the header holds a list, and nothing else of it: there is no list
+of trusted proxies and no walk of `X-Forwarded-For`. A request with no address
+there is counted with every other such, so a proxy that stops writing the header
+does not open the door, and that is logged once a minute while it goes on.
+
+**`server.limit`** (`rate`, `burst`) is roster's own, off unless said, and
+counts by tenant. A front door's calls are all of the tenant a request is about,
+so it bounds what one tenant's door asks of roster and nothing about who is
+asking it.
+
+**`vouch.lockout`** counts on the account: ten wrong answers in a row close it
+for fifteen minutes unless said ([below](#passwords-and-what-closes-an-account)).
+What it stops is guessing at one account, ten tries a quarter of an hour. What it
+does not stop is closing one: whoever can name an account closes it from
+anywhere, as often as they like. With `limit.address` an address closes no more
+accounts than its allowance reaches -- with the numbers above two at once, then
+one every thirty seconds -- and twenty tries at one account close it once, by
+the tenth, the ten after it answered as closed and counting nothing.
+
+**Two replicas are two counts.** `limit.address` and `server.limit` are each
+counted in the process that answers, so two replicas of a door are two
+allowances for every address; the lockout is a row, and counts once. A Login App is one replica or routed sticky anyway, since a
+provider's round trip is held in the process
+([login.md](login.md), *A door for some tenants only*).
+
+**The breached-password check is at setting a password, not at trying one.**
+`vouch.breached` refuses a password from the corpus when it is set
+(`Credential.Set`); a try at a password is checked against the account's own,
+and the lockout and this limit are what bound how many.
 
 ### The front door's mail
 

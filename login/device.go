@@ -119,9 +119,10 @@ func (a *App) device(w http.ResponseWriter, r *http.Request) {
 // real* to whoever is typing, which is the oracle RFC 8628 §5.1 is about. One
 // answer, and the person who has the code in front of them retypes it.
 //
-// Hydra is also the rate limit, which is why there is no counter here. A code is
-// bound to one device flow and Hydra refuses it after its own window; a second
-// meter in this app would be a second number to get wrong.
+// Hydra is the code's own limit: a code is bound to one device flow and Hydra
+// refuses it after its own window, so this app keeps no count per code. How
+// often one address may type codes here is the deployment's to say, as at every
+// other road that tries a secret (`login.limit.address`, [Config.Limit]).
 func (a *App) verify(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 

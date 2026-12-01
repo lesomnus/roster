@@ -101,7 +101,10 @@ a list of addresses is asking. The one refusal that is distinguishable is a
 lockout, which is a deliberate trade: it says the person exists, and the
 alternative is somebody locked out being told nothing and trying forever.
 `server/vouch`'s package comment has the rest, including what a lockout does
-**not** fix.
+**not** fix. It counts on the account, so whoever can name one can close it from
+anywhere; what bounds how many one address closes is the front door's
+`limit.address`, which a door on the internet says
+([operating.md](operating.md), *A front door on the internet*).
 
 ### The app's session, and what is in it
 
@@ -588,6 +591,12 @@ And the rules, which are the part that is easy to get wrong and the reason
   `POST /logout` and `POST /device` read a form -- urlencoded, or the multipart
   a `FormData` is -- to sixteen kilobytes, which is a challenge and a word or
   two, and answer 413 to more (`TestAScreensAnswerIsReadToASize`).
+- **Too many tries from one address is 429.** Where the deployment counts by
+  address (`login.limit.address`), `POST /session`, `POST /session/continue`,
+  `GET /provider` and `POST /device` answer **429** with `Retry-After` to an
+  address past its allowance, before anything is checked
+  (`TestEachRoadAtTheLoginAppIsCounted`). It says nothing about anybody, and
+  a page may say to wait.
 - **An answer you do not recognise is a refusal, not a crash.** Two rows above
   gained a state after they were first written, and a page that draws *this did not
   work* for an unknown answer survives that. It is the one thing asked of a page in
