@@ -457,17 +457,31 @@ func (s *Server) WhoseHost(ctx context.Context, req *app.FrontWhoseHostRequest) 
 		// one it happened to reach.
 		return nil, err
 	}
+
+	k, err := pdid.From(v.GetTenant().GetId())
+	if err != nil {
+		return nil, err
+	}
+
+	// A caller of a tenant asks about its own names, for the reason
+	// `WhereFrom` below gives: the row is read through no wall, so a caller
+	// inside one tenant whose role named this method was answered which tenant
+	// claims **any** name, and whether that tenant is closed. Answered in the
+	// words of a name nobody claims, and before the closing, which is the
+	// other tenant's fact too. A caller held by no tenant is a deployment's
+	// key calling as itself, whose list is what it may ask, and is answered
+	// about every name as before. The Login App serving the tenants it is told
+	// (`login.tenants`) asks as its nominee in each, and is this caller.
+	if f, ok := frame.From(ctx); ok && f.Tenant != pdid.Nil && f.Tenant != k {
+		return nil, status.Error(codes.NotFound, "Host not found")
+	}
+
 	if v.GetTenant().GetDateClosed() != nil {
 		// Said rather than hidden. Its people arrive at this name with
 		// bookmarks and mail, and *this organisation is closed* is the answer
 		// they need -- not a sign-in form that refuses every password, which
 		// reads as their own mistake. Nothing past this name answers anyway.
 		return nil, status.Error(codes.FailedPrecondition, "this tenant is closed")
-	}
-
-	k, err := pdid.From(v.GetTenant().GetId())
-	if err != nil {
-		return nil, err
 	}
 
 	return app.FrontWhoseHostResponse_builder{Tenant: k.Bytes()}.Build(), nil

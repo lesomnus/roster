@@ -50,7 +50,7 @@ func NewCmdLogin(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 		Name:  "login",
 		Brief: "the Login App, for a deployment with Hydra in front",
 
-		Commands: xli.Commands{newCmdLoginServe(l, c), newCmdLoginProvision(c), newCmdLoginDoctor(l, c)},
+		Commands: xli.Commands{newCmdLoginServe(l, c), newCmdLoginProvision(c), newCmdLoginDoctor(l, c), newCmdLoginMethods(c)},
 
 		Handler: xli.RequireSubcommand(),
 	}
@@ -487,6 +487,47 @@ var LoginMethods = append([]string{
 var LoginResolving = []string{
 	rstr.FrontService_WhoseHost_FullMethodName,
 	rstr.SyncService_Watch_FullMethodName,
+}
+
+// LoginTenantMethods is what the nominee's role holds for a Login App told
+// which tenants it serves (`login.tenants`), under the enrolment policy
+// `enrol`: what a flow calls ([loginMethodsFor]), and the two calls the key
+// otherwise makes as itself ([LoginResolving]), which such an app makes as the
+// nominee instead. Its key holds nothing of its own.
+func LoginTenantMethods(enrol string) []string {
+	return append(loginMethodsFor(enrol), LoginResolving...)
+}
+
+// newCmdLoginMethods is `roster login methods`: the list a Login App's role in
+// a tenant has to hold, one method a line, for the `--allow` of `roster app
+// install` -- so that a deployment installing a door by hand types no list
+// from memory, and the manual cannot say one the release does not call.
+func newCmdLoginMethods(c *cmd.Config) *xli.Command {
+	return &xli.Command{
+		Name:  "methods",
+		Brief: "print what the Login App's role in a tenant holds, one method a line; --tenants for a door that serves the tenants login.tenants names",
+
+		Flags: flg.Flags{
+			&flg.Switch{Name: "tenants", Brief: "for a door told which tenants it serves (login.tenants), whose role also holds what its key would otherwise ask as itself"},
+		},
+
+		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
+			// The enrolment policy as `login provision` reads it, since
+			// `enrolling` and `domains` add the one method that makes people.
+			if _, err := arrives.ParseEnrol(c.Login.Enrol); err != nil {
+				return fmt.Errorf("login.enrol: %w", err)
+			}
+			vs := loginMethodsFor(c.Login.Enrol)
+			if tenants, _ := flg.Find[bool](cl, "tenants"); tenants {
+				vs = LoginTenantMethods(c.Login.Enrol)
+			}
+			for _, v := range vs {
+				cl.Println(v)
+			}
+
+			return nil
+		}),
+	}
 }
 
 // provisionKey mints the one credential this app holds, into a file.
@@ -933,6 +974,10 @@ func serveLogin(ctx context.Context, lc cmd.LoginConfig, key string) error {
 		// per tenant in a map, with a second map saying which OAuth client was
 		// whose so the right key could be picked; both are gone (#36).
 		Key: key,
+
+		// The tenants it serves, where the deployment said; every tenant that
+		// nominated the key otherwise.
+		Tenants: lc.Tenants,
 	}
 	if len(lc.Hydra.Header) > 0 {
 		cfg.HydraHeader = http.Header{}

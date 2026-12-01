@@ -7,6 +7,8 @@ import (
 	"sync"
 	"time"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/lesomnus/payday/pdid"
@@ -136,7 +138,10 @@ func (a *App) now() time.Time {
 // `roster-at`, which is the one place in this app that is deliberate rather
 // than incidental: it is the read that decides what the narrowing will be, so
 // it cannot be narrowed by it. That is what an `rk_` is for, and `keys.At` says
-// so from the other side.
+// so from the other side. Where the deployment said which tenants this app
+// serves ([Config.Tenants]) it is asked as the nominee in each of those
+// instead ([App.whoseHost]), and the narrowing is decided by which of them
+// claims the name.
 //
 // The second is narrowed by the name the first was asked about. It used not to
 // be, on the reading that it too comes before the narrowing -- and it does not:
@@ -154,7 +159,7 @@ func (a *App) at(ctx context.Context, name string) (*tenant, error) {
 		return o, nil
 	}
 
-	res, err := a.front.WhoseHost(ctx, rstr.FrontWhoseHostRequest_builder{Host: name}.Build())
+	res, err := a.whoseHost(ctx, name)
 	if err != nil {
 		// Unchanged, `NotFound` and all: a name nothing claims is a deployment
 		// that has not written a `Host` row, and `broken` is what a browser is
@@ -196,6 +201,41 @@ func (a *App) at(ctx context.Context, name string) (*tenant, error) {
 	a.known.put(name, who, a.now())
 
 	return who, nil
+}
+
+// whoseHost is `FrontService.WhoseHost` about a name: as the key itself, or,
+// where [Config.Tenants] is said, as the nominee in each of those tenants in
+// turn until one claims it.
+//
+// roster answers a caller held by a tenant about that tenant's names and no
+// other's, and a name is one tenant's, so at most one claims it and the order
+// decides nothing but how many are asked. A name none of them claims is
+// `NotFound`, as one nobody claims is to the key. A tenant that refuses the
+// question -- it nominated nobody for this key, or its nominee's role does not
+// name the method -- is passed over, so that one tenant's mistake is not every
+// tenant's sign-in; its refusal is what is answered if no other claims the
+// name, so that the log says what to put right.
+func (a *App) whoseHost(ctx context.Context, name string) (*rstr.FrontWhoseHostResponse, error) {
+	req := rstr.FrontWhoseHostRequest_builder{Host: name}.Build()
+	if len(a.c.Tenants) == 0 {
+		return a.front.WhoseHost(ctx, req)
+	}
+
+	var refused error
+	for _, alias := range a.c.Tenants {
+		res, err := a.front.WhoseHost(withAt(ctx, front.AtTenant(alias)), req)
+		if err == nil {
+			return res, nil
+		}
+		if status.Code(err) != codes.NotFound && refused == nil {
+			refused = fmt.Errorf("%s: %w", alias, err)
+		}
+	}
+	if refused != nil {
+		return nil, refused
+	}
+
+	return nil, status.Error(codes.NotFound, "Host not found")
 }
 
 // arrivedAt is the name a flow is about, from the authorization request or from

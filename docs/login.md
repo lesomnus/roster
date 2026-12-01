@@ -1667,7 +1667,9 @@ calls there and no more: what the tenant a name resolved to is called
 key reads no tenant's row as itself; and the role holds neither `Verify`, since
 the app checks a password with `Delegate`, nor `Watch`, which is the key's
 (`TestTheProvisionedKeyIsNarrowerThanTheRole`,
-`TestTheLoginAppsKeyReadsATenantAsWhoThatTenantNominated`).
+`TestTheLoginAppsKeyReadsATenantAsWhoThatTenantNominated`). A Login App told
+which tenants it serves is the exception, and the next section is it: its key
+holds nothing, and the role holds `WhoseHost` and `Watch` as well.
 
 | | |
 | --- | --- |
@@ -1692,6 +1694,89 @@ round, held always: whether to fill is each tenant's to say (`config.profile`),
 and it writes only blanks. So is `FrontService/WhereFrom` on that role, for the
 same reason: whether a tenant's own domains let its people in is each tenant's
 to say (`config.enrol`).
+
+### A door for some tenants only
+
+A deployment can keep roster, its Login App and its Hydra on its own network for
+its tenant of employees, and put **a second Login App and a second Hydra on the
+internet for a tenant of outsiders alone** -- so that a break-in of what is
+outside reaches that tenant and nothing of the others. The second door is an
+app installed in that one tenant, with a key of its own, told which tenants it
+serves:
+
+```sh
+# The role's list, one method a line: what a flow calls, and the two calls
+# such a door makes as its nominee rather than as its key.
+roster login methods --tenants
+
+# In `guests` only: the holder `outside`, the role `outside-app` holding that
+# list, the binding, and the nomination of the control-plane holder `outside`.
+roster --as admin app install --tenant guests \
+  --allow "$(roster login methods --tenants | paste -sd, -)" outside
+
+# Its key, on that control-plane holder, holding nothing of its own. Printed
+# once; it is the door's `login.deployment_key`.
+roster --as admin control key add --narrowed outside
+```
+
+```yaml
+login:
+  tenants: [guests]                 # serve these, ask about no other
+  deployment_key: ${file:/run/outside/key}
+  hydra: { admin: http://hydra-outside:4445 }
+  base: https://login.guests.example
+  enrol: expected
+  seal: ["${env:LOGIN_SEAL}"]
+```
+
+`login.tenants` empty, the default, is every other door's: which tenant claims
+a name (`FrontService/WhoseHost`) and the stream of sign-outs
+(`SyncService/Watch`) are asked as the key, of no tenant, and the door serves
+every tenant that nominated it. **Said**, each of the two is asked as the
+nominee in each tenant it names (`roster-at: @guests`): which tenant claims a
+name is asked of each in the order given, and the first that claims it is the
+flow's -- a name is one tenant's, and roster answers a caller held by a tenant
+about that tenant's names alone, another tenant's as a name nobody claims -- and
+there is one stream a tenant. A flow whose redirect's host none of them claims
+is refused as a name nobody claims is, and **no call goes out naming no
+tenant**: what cannot say whose it is -- a session whose tenant could not be
+read -- is not sent, and its delegation is left to its own lifetime
+(`TestADoorToldItsTenantsAsksAboutNoOther`,
+`TestADoorForOneTenantIsInstalledAsTheManualSays`, which runs the commands
+above). A tenant added to the list is heard from the next start.
+
+`roster login methods` prints what `roster login provision` gives its role,
+`--tenants` that and the two besides; both read `login.enrol` as provision does,
+so under `enrolling` or `domains` the list carries `HolderService/Add` --
+`ROSTER_LOGIN_ENROL=domains roster login methods --tenants` where the box's own
+file says otherwise.
+
+**What it must not do.** Run `roster login provision`: that mints the key named
+`login-app` on the holder `login-app` again -- the inside door's, rotated away --
+and nominates the door it is given in every tenant with a name. And be called
+`login`: its role would be called `login-app`, which is the inside door's role in
+every tenant.
+
+**Three things the outside asks of the deployment.**
+
+- **One replica, or routed sticky.** A round trip to a provider is held in the
+  process that began it, and the callback that lands on another replica finds
+  nothing and is refused. `login.seal` is the only thing two replicas share.
+- **roster's data plane is opened to it by the network.** The door reaches
+  roster over TLS or in the clear (`login.insecure`) and presents no client
+  certificate, so what stands between the internet and roster's gRPC port is a
+  rule that lets this door's address reach it and nothing else.
+- **Two issuers, one roster.** `sub` is the `Holder.id` whichever Hydra signs
+  it, so a relying party that trusts both keys a person by issuer and subject
+  together, never by `sub` alone. And each Hydra's clients have identifiers of
+  their own: a group is shown to a client by its identifier alone
+  (`GroupExposure`), with no issuer, so the two must not share one.
+
+The account app has no such setting yet: put outside, it asks which tenant
+claims a name as its deployment key, about every tenant's names -- or, holding
+one tenant's own key (`account.tenant_keys`), about that tenant's alone -- and
+holds that tenant's `account.Calls`, which issue passwords and mint recovery
+links and keys for whoever it signs in.
 
 ## Asking roster as the person who just signed in
 

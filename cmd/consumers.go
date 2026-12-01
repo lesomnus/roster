@@ -8,6 +8,8 @@ import (
 
 	"github.com/lesomnus/xli/cfg"
 	"github.com/lesomnus/xli/cfg/ref"
+
+	"github.com/lesomnus/roster/server/front"
 )
 
 // The consumers, as configuration.
@@ -471,6 +473,20 @@ type LoginConfig struct {
 	// with none, for [AccountConfig.TenantKeys]'s reason.
 	DeploymentKey Token `yaml:"deployment_key"`
 
+	// Tenants is the tenants this app serves, by alias. Empty, the default,
+	// is every tenant that nominated its key, which is what `roster login
+	// provision` does in every tenant with a name.
+	//
+	// Said, it serves those and asks about no other: which tenant claims a
+	// name is asked as its nominee in each, in this order, and sign-outs are
+	// heard on one stream a tenant, each as the nominee there -- the two calls
+	// that otherwise go out as the key itself, of no tenant
+	// (`login.Config.Tenants`). Its key then holds nothing of its own and is
+	// minted `--narrowed`; the nominee's role holds what `roster login methods
+	// --tenants` prints. It is a door outside for a tenant of outsiders, and
+	// `docs/login.md`, *A door for some tenants only*, is how one is set up.
+	Tenants []string `yaml:"tenants"`
+
 	// Base is this app's public origin, which every provider has registered as
 	// the redirect: `https://login.example.com`.
 	//
@@ -593,6 +609,16 @@ func (c LoginConfig) Meant() error {
 	}
 	if err := secureBeside("login", c.Base, c.InsecureCookie); err != nil {
 		return err
+	}
+	seen := map[string]bool{}
+	for _, v := range c.Tenants {
+		switch {
+		case v == "" || v != strings.TrimSpace(v) || strings.HasPrefix(v, front.TenantMark):
+			return fmt.Errorf("login.tenants: %q: a tenant's alias, as it is written, with no %q before it", v, front.TenantMark)
+		case seen[v]:
+			return fmt.Errorf("login.tenants: %s is named twice; name each tenant once", v)
+		}
+		seen[v] = true
 	}
 
 	return dirThere("login.page.dir (--static)", c.Page.Dir)

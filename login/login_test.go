@@ -35,6 +35,7 @@ import (
 	"github.com/lesomnus/roster/internal/idptest"
 	"github.com/lesomnus/roster/login"
 	rstr "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/front"
 	"github.com/lesomnus/roster/server/keys"
 	"github.com/lesomnus/roster/server/vouch"
 	"github.com/lesomnus/roster/server/vouch/vouchtest"
@@ -578,6 +579,50 @@ type deployment struct {
 	// arrived: what this app sent, as `account`'s harness counts it.
 	mu    sync.Mutex
 	asked []string
+
+	// door is the app's own key, and calls is every call roster answered that
+	// came with it, with the `roster-at` it carried, unary and streams alike:
+	// whom this app asked about, as roster saw it.
+	door  string
+	calls []doorCall
+}
+
+// doorCall is one call the app made, as roster received it.
+type doorCall struct {
+	method string
+	at     string
+}
+
+// recordDoor notes a call that came with the app's own key.
+func (d *deployment) recordDoor(ctx context.Context, method string) {
+	md, _ := metadata.FromIncomingContext(ctx)
+	if v := md.Get("authorization"); len(v) == 0 || v[0] != "Bearer "+d.door {
+		return
+	}
+	at := ""
+	if v := md.Get(front.HeaderAt); len(v) > 0 {
+		at = v[0]
+	}
+
+	d.mu.Lock()
+	d.calls = append(d.calls, doorCall{method, at})
+	d.mu.Unlock()
+}
+
+// doorCalls is what [deployment.recordDoor] noted so far.
+func (d *deployment) doorCalls() []doorCall {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	return slices.Clone(d.calls)
+}
+
+// streaming is [deployment.counting] for a stream, which notes it as the
+// app's own call and nothing else.
+func (d *deployment) streaming(srv any, ss grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
+	d.recordDoor(ss.Context(), info.FullMethod)
+
+	return handler(srv, ss)
 }
 
 // askedOf is how many times roster was asked `method`.
@@ -600,6 +645,7 @@ func (d *deployment) counting(ctx context.Context, req any, info *grpc.UnaryServ
 	d.mu.Lock()
 	d.asked = append(d.asked, info.FullMethod)
 	d.mu.Unlock()
+	d.recordDoor(ctx, info.FullMethod)
 
 	return handler(ctx, req)
 }
@@ -611,6 +657,19 @@ func serveWith(t *testing.T, how login.Consent) *deployment { return serveAs(t, 
 // serveAs is the deployment with one more say over its configuration, for the
 // settings only one test is about -- the enrolment policy, so far.
 func serveAs(t *testing.T, how login.Consent, with func(*login.Config)) *deployment {
+	t.Helper()
+
+	return serveFor(t, how, with, nil)
+}
+
+// serveFor is the deployment, and where `tenants` names any, the app is the
+// door a deployment puts outside for those tenants alone (`login.tenants`):
+// installed in each as an app, `outside`, the way `docs/login.md` says --
+// [cli.InstallApp], which is `roster app install`, with the role's list
+// [cli.LoginTenantMethods] -- and holding a key that may call nothing as
+// itself. The tenants it is not installed in nominated only the app every
+// other test here is, whose key this one is not.
+func serveFor(t *testing.T, how login.Consent, with func(*login.Config), tenants []string) *deployment {
 	t.Helper()
 	x := require.New(t)
 	ctx := t.Context()
@@ -778,7 +837,25 @@ func serveAs(t *testing.T, how login.Consent, with func(*login.Config)) *deploym
 		x.NoError(err)
 	}
 
-	g, err := s.Grpc(ctx, cmd.Config{}, grpc.ChainUnaryInterceptor(d.counting))
+	if len(tenants) > 0 {
+		for _, alias := range tenants {
+			_, err := cli.InstallApp(ctx, s, cli.AppInstall{Name: "outside", Tenant: alias, Allow: cli.LoginTenantMethods("")})
+			x.NoError(err)
+		}
+		who, err := cmd.HolderNamed(ctx, s.Control, "outside")
+		x.NoError(err)
+		token, sum, err := keys.Mint(keys.PrefixDeployment)
+		x.NoError(err)
+		// `--narrowed`: nothing of its own.
+		_, err = s.Control.Ungated.ApiKey().Add(ctx, rstr.ApiKeyAddRequest_builder{
+			Holder: rstr.HolderRef_builder{Id: who.Bytes()}.Build(), Alias: "door", Secret: sum,
+		}.Build())
+		x.NoError(err)
+		front = token
+	}
+	d.door = front
+
+	g, err := s.Grpc(ctx, cmd.Config{}, grpc.ChainUnaryInterceptor(d.counting), grpc.ChainStreamInterceptor(d.streaming))
 	x.NoError(err)
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	x.NoError(err)
@@ -819,6 +896,7 @@ func serveAs(t *testing.T, how login.Consent, with func(*login.Config)) *deploym
 		Hydra:          d.hydra.URL,
 		Sessions:       authsession.New(sealed, authsession.Insecure()),
 		Key:            front,
+		Tenants:        tenants,
 		InsecureCookie: true,
 	}
 	// The fake providers are on this machine, where this app asks no provider

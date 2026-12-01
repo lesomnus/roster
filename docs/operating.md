@@ -841,6 +841,8 @@ login:                                    # only with Hydra in front; see login.
   # deployment_key: left out -- one rk_ made at start, narrowed per request. A
   # process of its own names it: ${file:…} from `roster login provision`, or
   # the key itself in ROSTER_LOGIN_DEPLOYMENT_KEY
+  # tenants: [guests]                     # serve these alone, asking about no other; every tenant that
+                                          # nominated the key if left out (login.md, A door for some tenants only)
 
   consent: skip                           # ask draws a screen instead; a device's flow is always drawn one
   base: https://login.contoso.example     # the origin every connection's redirect is under
@@ -861,6 +863,24 @@ where the app starts, so one written with anything between `://` and `@` is
 refused at start, by its key and without the address. A proxy in front of
 Hydra's admin API that wants a credential is given it in `login.hydra.header`,
 `Name: value`, whose values `roster config` never prints.
+
+**A Login App of its own, outside, for some tenants only.** `roster login serve`
+as a process of its own, with a Hydra of its own, on the internet for a tenant
+of outsiders, is installed in that tenant as an app and not provisioned:
+`roster --as admin app install --tenant guests --allow "$(roster login methods
+--tenants | paste -sd, -)" outside`, `roster --as admin control key add
+--narrowed outside` for its `login.deployment_key`, and `login.tenants:
+[guests]`. Then which tenant a name is and whose sessions end are asked as its
+nominee in `guests`, and nothing it calls names no tenant or another one. It
+must not run `roster login provision`, which rotates the inside door's key away
+and nominates it everywhere, nor be called `login`, whose role would be the
+inside door's `login-app`. It is one replica or routed sticky, since a
+provider's round trip is held in the process; it reaches roster's data plane
+with no client certificate, so that port is opened to it by the network and to
+nothing else outside; and relying parties of both issuers key a person by issuer
+and subject together, with client identifiers that differ between the two
+Hydras. [login.md](login.md), *A door for some tenants only*, is all of it, and
+says what the account app would reach outside, where it has no such setting.
 
 **How many connections the directory holds is the deployment's to say.**
 `ldap.max_conns` is how many it holds at once, and `ldap.max_conns_per_addr`
