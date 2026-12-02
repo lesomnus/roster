@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/connection"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	entconnection "github.com/lesomnus/roster/internal/ent/connection"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 )
@@ -67,7 +67,7 @@ func (e ConnectionEdges) TenantOrErr() (*Tenant, error) {
 	if e.Tenant != nil {
 		return e.Tenant, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: tenant.Label}
+		return nil, &NotFoundError{label: enttenant.Label}
 	}
 	return nil, &NotLoadedError{edge: "tenant"}
 }
@@ -77,15 +77,15 @@ func (*Connection) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case connection.FieldLabels, connection.FieldScopes:
+		case entconnection.FieldLabels, entconnection.FieldScopes:
 			values[i] = new([]byte)
-		case connection.FieldProvisions:
+		case entconnection.FieldProvisions:
 			values[i] = new(sql.NullBool)
-		case connection.FieldName, connection.FieldDesc, connection.FieldIssuer, connection.FieldClientId, connection.FieldSecretRef, connection.FieldSubjectClaim:
+		case entconnection.FieldName, entconnection.FieldDesc, entconnection.FieldIssuer, entconnection.FieldClientId, entconnection.FieldSecretRef, entconnection.FieldSubjectClaim:
 			values[i] = new(sql.NullString)
-		case connection.FieldDateUpdated, connection.FieldDateErased, connection.FieldDateCreated:
+		case entconnection.FieldDateUpdated, entconnection.FieldDateErased, entconnection.FieldDateCreated:
 			values[i] = new(sql.NullTime)
-		case connection.FieldId, connection.FieldTenantId:
+		case entconnection.FieldId, entconnection.FieldTenantId:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -102,25 +102,25 @@ func (_m *Connection) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case connection.FieldId:
+		case entconnection.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case connection.FieldName:
+		case entconnection.FieldName:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field name", values[i])
 			} else if value.Valid {
 				_m.Name = value.String
 			}
-		case connection.FieldDesc:
+		case entconnection.FieldDesc:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field desc", values[i])
 			} else if value.Valid {
 				_m.Desc = value.String
 			}
-		case connection.FieldLabels:
+		case entconnection.FieldLabels:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field labels", values[i])
 			} else if value != nil && len(*value) > 0 {
@@ -128,19 +128,19 @@ func (_m *Connection) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field labels: %w", err)
 				}
 			}
-		case connection.FieldIssuer:
+		case entconnection.FieldIssuer:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field issuer", values[i])
 			} else if value.Valid {
 				_m.Issuer = value.String
 			}
-		case connection.FieldClientId:
+		case entconnection.FieldClientId:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field client_id", values[i])
 			} else if value.Valid {
 				_m.ClientId = value.String
 			}
-		case connection.FieldScopes:
+		case entconnection.FieldScopes:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field scopes", values[i])
 			} else if value != nil && len(*value) > 0 {
@@ -148,44 +148,44 @@ func (_m *Connection) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field scopes: %w", err)
 				}
 			}
-		case connection.FieldSecretRef:
+		case entconnection.FieldSecretRef:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field secret_ref", values[i])
 			} else if value.Valid {
 				_m.SecretRef = value.String
 			}
-		case connection.FieldSubjectClaim:
+		case entconnection.FieldSubjectClaim:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field subject_claim", values[i])
 			} else if value.Valid {
 				_m.SubjectClaim = value.String
 			}
-		case connection.FieldProvisions:
+		case entconnection.FieldProvisions:
 			if value, ok := values[i].(*sql.NullBool); !ok {
 				return fmt.Errorf("unexpected type %T for field provisions", values[i])
 			} else if value.Valid {
 				_m.Provisions = value.Bool
 			}
-		case connection.FieldDateUpdated:
+		case entconnection.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case connection.FieldDateErased:
+		case entconnection.FieldDateErased:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_erased", values[i])
 			} else if value.Valid {
 				_m.DateErased = new(time.Time)
 				*_m.DateErased = value.Time
 			}
-		case connection.FieldDateCreated:
+		case entconnection.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case connection.FieldTenantId:
+		case entconnection.FieldTenantId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field tenant_id", values[i])
 			} else if value != nil {

@@ -9,10 +9,10 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/group"
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/site"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	entgroup "github.com/lesomnus/roster/internal/ent/group"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entsite "github.com/lesomnus/roster/internal/ent/site"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 )
@@ -67,7 +67,7 @@ func (e GroupEdges) TenantOrErr() (*Tenant, error) {
 	if e.Tenant != nil {
 		return e.Tenant, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: tenant.Label}
+		return nil, &NotFoundError{label: enttenant.Label}
 	}
 	return nil, &NotLoadedError{edge: "tenant"}
 }
@@ -78,7 +78,7 @@ func (e GroupEdges) SiteOrErr() (*Site, error) {
 	if e.Site != nil {
 		return e.Site, nil
 	} else if e.loadedTypes[1] {
-		return nil, &NotFoundError{label: site.Label}
+		return nil, &NotFoundError{label: entsite.Label}
 	}
 	return nil, &NotLoadedError{edge: "site"}
 }
@@ -89,7 +89,7 @@ func (e GroupEdges) AppOrErr() (*Holder, error) {
 	if e.App != nil {
 		return e.App, nil
 	} else if e.loadedTypes[2] {
-		return nil, &NotFoundError{label: holder.Label}
+		return nil, &NotFoundError{label: entholder.Label}
 	}
 	return nil, &NotLoadedError{edge: "app"}
 }
@@ -99,15 +99,15 @@ func (*Group) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case group.FieldLabels:
+		case entgroup.FieldLabels:
 			values[i] = new([]byte)
-		case group.FieldAlias, group.FieldName, group.FieldDesc:
+		case entgroup.FieldAlias, entgroup.FieldName, entgroup.FieldDesc:
 			values[i] = new(sql.NullString)
-		case group.FieldDateUpdated, group.FieldDateErased, group.FieldDateCreated:
+		case entgroup.FieldDateUpdated, entgroup.FieldDateErased, entgroup.FieldDateCreated:
 			values[i] = new(sql.NullTime)
-		case group.FieldSiteId, group.FieldAppId:
+		case entgroup.FieldSiteId, entgroup.FieldAppId:
 			values[i] = new(sql.Null[uuid.UUID])
-		case group.FieldId, group.FieldTenantId:
+		case entgroup.FieldId, entgroup.FieldTenantId:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -124,31 +124,31 @@ func (_m *Group) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case group.FieldId:
+		case entgroup.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case group.FieldAlias:
+		case entgroup.FieldAlias:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field alias", values[i])
 			} else if value.Valid {
 				_m.Alias = value.String
 			}
-		case group.FieldName:
+		case entgroup.FieldName:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field name", values[i])
 			} else if value.Valid {
 				_m.Name = value.String
 			}
-		case group.FieldDesc:
+		case entgroup.FieldDesc:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field desc", values[i])
 			} else if value.Valid {
 				_m.Desc = value.String
 			}
-		case group.FieldLabels:
+		case entgroup.FieldLabels:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field labels", values[i])
 			} else if value != nil && len(*value) > 0 {
@@ -156,38 +156,38 @@ func (_m *Group) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field labels: %w", err)
 				}
 			}
-		case group.FieldDateUpdated:
+		case entgroup.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case group.FieldDateErased:
+		case entgroup.FieldDateErased:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_erased", values[i])
 			} else if value.Valid {
 				_m.DateErased = new(time.Time)
 				*_m.DateErased = value.Time
 			}
-		case group.FieldDateCreated:
+		case entgroup.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case group.FieldTenantId:
+		case entgroup.FieldTenantId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field tenant_id", values[i])
 			} else if value != nil {
 				_m.TenantId = *value
 			}
-		case group.FieldSiteId:
+		case entgroup.FieldSiteId:
 			if value, ok := values[i].(*sql.Null[uuid.UUID]); !ok {
 				return fmt.Errorf("unexpected type %T for field site_id", values[i])
 			} else if value.Valid {
 				_m.SiteId = value.V
 			}
-		case group.FieldAppId:
+		case entgroup.FieldAppId:
 			if value, ok := values[i].(*sql.Null[uuid.UUID]); !ok {
 				return fmt.Errorf("unexpected type %T for field app_id", values[i])
 			} else if value.Valid {

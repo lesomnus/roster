@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/apikey"
-	"github.com/lesomnus/roster/internal/ent/holder"
+	entapikey "github.com/lesomnus/roster/internal/ent/apikey"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 )
@@ -69,7 +69,7 @@ func (e ApiKeyEdges) HolderOrErr() (*Holder, error) {
 	if e.Holder != nil {
 		return e.Holder, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: holder.Label}
+		return nil, &NotFoundError{label: entholder.Label}
 	}
 	return nil, &NotLoadedError{edge: "holder"}
 }
@@ -80,7 +80,7 @@ func (e ApiKeyEdges) AppOrErr() (*Holder, error) {
 	if e.App != nil {
 		return e.App, nil
 	} else if e.loadedTypes[1] {
-		return nil, &NotFoundError{label: holder.Label}
+		return nil, &NotFoundError{label: entholder.Label}
 	}
 	return nil, &NotLoadedError{edge: "app"}
 }
@@ -90,15 +90,15 @@ func (*ApiKey) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case apikey.FieldMethods, apikey.FieldSecret:
+		case entapikey.FieldMethods, entapikey.FieldSecret:
 			values[i] = new([]byte)
-		case apikey.FieldAlias, apikey.FieldDesc, apikey.FieldScope:
+		case entapikey.FieldAlias, entapikey.FieldDesc, entapikey.FieldScope:
 			values[i] = new(sql.NullString)
-		case apikey.FieldDateUsed, apikey.FieldDateExpired, apikey.FieldDateAuthenticated, apikey.FieldDateUpdated, apikey.FieldDateErased, apikey.FieldDateCreated:
+		case entapikey.FieldDateUsed, entapikey.FieldDateExpired, entapikey.FieldDateAuthenticated, entapikey.FieldDateUpdated, entapikey.FieldDateErased, entapikey.FieldDateCreated:
 			values[i] = new(sql.NullTime)
-		case apikey.FieldAppId:
+		case entapikey.FieldAppId:
 			values[i] = new(sql.Null[uuid.UUID])
-		case apikey.FieldId, apikey.FieldHolderId:
+		case entapikey.FieldId, entapikey.FieldHolderId:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -115,25 +115,25 @@ func (_m *ApiKey) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case apikey.FieldId:
+		case entapikey.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case apikey.FieldAlias:
+		case entapikey.FieldAlias:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field alias", values[i])
 			} else if value.Valid {
 				_m.Alias = value.String
 			}
-		case apikey.FieldDesc:
+		case entapikey.FieldDesc:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field desc", values[i])
 			} else if value.Valid {
 				_m.Desc = value.String
 			}
-		case apikey.FieldMethods:
+		case entapikey.FieldMethods:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field methods", values[i])
 			} else if value != nil && len(*value) > 0 {
@@ -141,7 +141,7 @@ func (_m *ApiKey) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field methods: %w", err)
 				}
 			}
-		case apikey.FieldSecret:
+		case entapikey.FieldSecret:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field secret", values[i])
 			} else if value != nil {
@@ -150,59 +150,59 @@ func (_m *ApiKey) assignValues(columns []string, values []any) error {
 					_m.Secret = []byte{}
 				}
 			}
-		case apikey.FieldDateUsed:
+		case entapikey.FieldDateUsed:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_used", values[i])
 			} else if value.Valid {
 				_m.DateUsed = new(time.Time)
 				*_m.DateUsed = value.Time
 			}
-		case apikey.FieldDateExpired:
+		case entapikey.FieldDateExpired:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_expired", values[i])
 			} else if value.Valid {
 				_m.DateExpired = new(time.Time)
 				*_m.DateExpired = value.Time
 			}
-		case apikey.FieldDateAuthenticated:
+		case entapikey.FieldDateAuthenticated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_authenticated", values[i])
 			} else if value.Valid {
 				_m.DateAuthenticated = new(time.Time)
 				*_m.DateAuthenticated = value.Time
 			}
-		case apikey.FieldScope:
+		case entapikey.FieldScope:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field scope", values[i])
 			} else if value.Valid {
 				_m.Scope = value.String
 			}
-		case apikey.FieldDateUpdated:
+		case entapikey.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case apikey.FieldDateErased:
+		case entapikey.FieldDateErased:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_erased", values[i])
 			} else if value.Valid {
 				_m.DateErased = new(time.Time)
 				*_m.DateErased = value.Time
 			}
-		case apikey.FieldDateCreated:
+		case entapikey.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case apikey.FieldHolderId:
+		case entapikey.FieldHolderId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field holder_id", values[i])
 			} else if value != nil {
 				_m.HolderId = *value
 			}
-		case apikey.FieldAppId:
+		case entapikey.FieldAppId:
 			if value, ok := values[i].(*sql.Null[uuid.UUID]); !ok {
 				return fmt.Errorf("unexpected type %T for field app_id", values[i])
 			} else if value.Valid {

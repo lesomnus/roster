@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/lesomnus/roster/internal/ent/host"
+	enthost "github.com/lesomnus/roster/internal/ent/host"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -173,7 +173,7 @@ func (_u *HostUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(host.Table, host.Columns, sqlgraph.NewFieldSpec(host.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(enthost.Table, enthost.Columns, sqlgraph.NewFieldSpec(enthost.FieldId, field.TypeUuid))
 	if ps := _u.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -182,57 +182,57 @@ func (_u *HostUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 	}
 	if value, ok := _u.mutation.Name(); ok {
-		_spec.SetField(host.FieldName, field.TypeString, value)
+		_spec.SetField(enthost.FieldName, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(host.FieldName); ok {
-		_spec.SetField(host.FieldName, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(enthost.FieldName); ok {
+		_spec.SetField(enthost.FieldName, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Desc(); ok {
-		_spec.SetField(host.FieldDesc, field.TypeString, value)
+		_spec.SetField(enthost.FieldDesc, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(host.FieldDesc); ok {
-		_spec.SetField(host.FieldDesc, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(enthost.FieldDesc); ok {
+		_spec.SetField(enthost.FieldDesc, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Labels(); ok {
-		_spec.SetField(host.FieldLabels, field.TypeJson, value)
+		_spec.SetField(enthost.FieldLabels, field.TypeJson, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(host.FieldLabels); ok {
-		_spec.SetField(host.FieldLabels, field.TypeJson, e)
+	if e, ok := _u.mutation.FieldExpr(enthost.FieldLabels); ok {
+		_spec.SetField(enthost.FieldLabels, field.TypeJson, e)
 	}
 	if _u.mutation.LabelsCleared() {
-		_spec.ClearField(host.FieldLabels, field.TypeJson)
+		_spec.ClearField(enthost.FieldLabels, field.TypeJson)
 	}
 	if value, ok := _u.mutation.DateProved(); ok {
-		_spec.SetField(host.FieldDateProved, field.TypeTime, value)
+		_spec.SetField(enthost.FieldDateProved, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(host.FieldDateProved); ok {
-		_spec.SetField(host.FieldDateProved, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(enthost.FieldDateProved); ok {
+		_spec.SetField(enthost.FieldDateProved, field.TypeTime, e)
 	}
 	if _u.mutation.DateProvedCleared() {
-		_spec.ClearField(host.FieldDateProved, field.TypeTime)
+		_spec.ClearField(enthost.FieldDateProved, field.TypeTime)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(host.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(enthost.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(host.FieldDateUpdated); ok {
-		_spec.SetField(host.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(enthost.FieldDateUpdated); ok {
+		_spec.SetField(enthost.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(host.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(enthost.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(host.FieldDateErased); ok {
-		_spec.SetField(host.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(enthost.FieldDateErased); ok {
+		_spec.SetField(enthost.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(host.FieldDateErased, field.TypeTime)
+		_spec.ClearField(enthost.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(host.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(enthost.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{host.Label}
+			err = &NotFoundError{enthost.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}
@@ -408,7 +408,7 @@ func (_u *HostUpdateOne) sqlSave(ctx context.Context) (_node *Host, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(host.Table, host.Columns, sqlgraph.NewFieldSpec(host.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(enthost.Table, enthost.Columns, sqlgraph.NewFieldSpec(enthost.FieldId, field.TypeUuid))
 	id, ok := _u.mutation.Id()
 	if !ok {
 		return nil, &ValidationError{Name: "id", err: errors.New(`ent: missing "Host.id" for update`)}
@@ -416,12 +416,12 @@ func (_u *HostUpdateOne) sqlSave(ctx context.Context) (_node *Host, err error) {
 	_spec.Node.Id.Value = id
 	if fields := _u.fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, host.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, enthost.FieldId)
 		for _, f := range fields {
-			if !host.ValidColumn(f) {
+			if !enthost.ValidColumn(f) {
 				return nil, &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 			}
-			if f != host.FieldId {
+			if f != enthost.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, f)
 			}
 		}
@@ -434,52 +434,52 @@ func (_u *HostUpdateOne) sqlSave(ctx context.Context) (_node *Host, err error) {
 		}
 	}
 	if value, ok := _u.mutation.Name(); ok {
-		_spec.SetField(host.FieldName, field.TypeString, value)
+		_spec.SetField(enthost.FieldName, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(host.FieldName); ok {
-		_spec.SetField(host.FieldName, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(enthost.FieldName); ok {
+		_spec.SetField(enthost.FieldName, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Desc(); ok {
-		_spec.SetField(host.FieldDesc, field.TypeString, value)
+		_spec.SetField(enthost.FieldDesc, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(host.FieldDesc); ok {
-		_spec.SetField(host.FieldDesc, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(enthost.FieldDesc); ok {
+		_spec.SetField(enthost.FieldDesc, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Labels(); ok {
-		_spec.SetField(host.FieldLabels, field.TypeJson, value)
+		_spec.SetField(enthost.FieldLabels, field.TypeJson, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(host.FieldLabels); ok {
-		_spec.SetField(host.FieldLabels, field.TypeJson, e)
+	if e, ok := _u.mutation.FieldExpr(enthost.FieldLabels); ok {
+		_spec.SetField(enthost.FieldLabels, field.TypeJson, e)
 	}
 	if _u.mutation.LabelsCleared() {
-		_spec.ClearField(host.FieldLabels, field.TypeJson)
+		_spec.ClearField(enthost.FieldLabels, field.TypeJson)
 	}
 	if value, ok := _u.mutation.DateProved(); ok {
-		_spec.SetField(host.FieldDateProved, field.TypeTime, value)
+		_spec.SetField(enthost.FieldDateProved, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(host.FieldDateProved); ok {
-		_spec.SetField(host.FieldDateProved, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(enthost.FieldDateProved); ok {
+		_spec.SetField(enthost.FieldDateProved, field.TypeTime, e)
 	}
 	if _u.mutation.DateProvedCleared() {
-		_spec.ClearField(host.FieldDateProved, field.TypeTime)
+		_spec.ClearField(enthost.FieldDateProved, field.TypeTime)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(host.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(enthost.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(host.FieldDateUpdated); ok {
-		_spec.SetField(host.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(enthost.FieldDateUpdated); ok {
+		_spec.SetField(enthost.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(host.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(enthost.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(host.FieldDateErased); ok {
-		_spec.SetField(host.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(enthost.FieldDateErased); ok {
+		_spec.SetField(enthost.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(host.FieldDateErased, field.TypeTime)
+		_spec.ClearField(enthost.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(host.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(enthost.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &Host{config: _u.config}
@@ -487,7 +487,7 @@ func (_u *HostUpdateOne) sqlSave(ctx context.Context) (_node *Host, err error) {
 	_spec.ScanValues = _node.scanValues
 	if err = sqlgraph.UpdateNode(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{host.Label}
+			err = &NotFoundError{enthost.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}

@@ -9,9 +9,9 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/site"
-	"github.com/lesomnus/roster/internal/ent/sitemembership"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entsite "github.com/lesomnus/roster/internal/ent/site"
+	entsitemembership "github.com/lesomnus/roster/internal/ent/sitemembership"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -172,11 +172,11 @@ func (_c *SiteMembershipCreate) sqlSave(ctx context.Context) (*SiteMembership, e
 func (_c *SiteMembershipCreate) createSpec() (*SiteMembership, *sqlgraph.CreateSpec) {
 	var (
 		_node = &SiteMembership{config: _c.config}
-		_spec = sqlgraph.NewCreateSpec(sitemembership.Table, sqlgraph.NewFieldSpec(sitemembership.FieldId, field.TypeUuid))
+		_spec = sqlgraph.NewCreateSpec(entsitemembership.Table, sqlgraph.NewFieldSpec(entsitemembership.FieldId, field.TypeUuid))
 	)
 	if _c.stored != nil {
 		_stored := &SiteMembership{config: _c.config}
-		_spec.Returning = sitemembership.Columns
+		_spec.Returning = entsitemembership.Columns
 		_spec.ScanValues = _stored.scanValues
 		_spec.Assign = func(columns []string, values []any) error {
 			if err := _stored.assignValues(columns, values); err != nil {
@@ -191,26 +191,26 @@ func (_c *SiteMembershipCreate) createSpec() (*SiteMembership, *sqlgraph.CreateS
 		_spec.Id.Value = &id
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
-		_spec.SetField(sitemembership.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entsitemembership.FieldDateUpdated, field.TypeTime, value)
 		_node.DateUpdated = value
 	}
 	if value, ok := _c.mutation.DateErased(); ok {
-		_spec.SetField(sitemembership.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entsitemembership.FieldDateErased, field.TypeTime, value)
 		_node.DateErased = &value
 	}
 	if value, ok := _c.mutation.DateCreated(); ok {
-		_spec.SetField(sitemembership.FieldDateCreated, field.TypeTime, value)
+		_spec.SetField(entsitemembership.FieldDateCreated, field.TypeTime, value)
 		_node.DateCreated = value
 	}
 	if nodes := _c.mutation.HolderIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   sitemembership.HolderTable,
-			Columns: []string{sitemembership.HolderColumn},
+			Table:   entsitemembership.HolderTable,
+			Columns: []string{entsitemembership.HolderColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(holder.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entholder.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {
@@ -223,11 +223,11 @@ func (_c *SiteMembershipCreate) createSpec() (*SiteMembership, *sqlgraph.CreateS
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   sitemembership.SiteTable,
-			Columns: []string{sitemembership.SiteColumn},
+			Table:   entsitemembership.SiteTable,
+			Columns: []string{entsitemembership.SiteColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(site.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entsite.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {

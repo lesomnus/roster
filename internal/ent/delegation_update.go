@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/lesomnus/roster/internal/ent/delegation"
+	entdelegation "github.com/lesomnus/roster/internal/ent/delegation"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -113,7 +113,7 @@ func (_u *DelegationUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(delegation.Table, delegation.Columns, sqlgraph.NewFieldSpec(delegation.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entdelegation.Table, entdelegation.Columns, sqlgraph.NewFieldSpec(entdelegation.FieldId, field.TypeUuid))
 	if ps := _u.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -122,36 +122,36 @@ func (_u *DelegationUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 		}
 	}
 	if _u.mutation.MethodsCleared() {
-		_spec.ClearField(delegation.FieldMethods, field.TypeJson)
+		_spec.ClearField(entdelegation.FieldMethods, field.TypeJson)
 	}
 	if _u.mutation.DateExpiredCleared() {
-		_spec.ClearField(delegation.FieldDateExpired, field.TypeTime)
+		_spec.ClearField(entdelegation.FieldDateExpired, field.TypeTime)
 	}
 	if _u.mutation.DateAuthenticatedCleared() {
-		_spec.ClearField(delegation.FieldDateAuthenticated, field.TypeTime)
+		_spec.ClearField(entdelegation.FieldDateAuthenticated, field.TypeTime)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(delegation.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entdelegation.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(delegation.FieldDateUpdated); ok {
-		_spec.SetField(delegation.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entdelegation.FieldDateUpdated); ok {
+		_spec.SetField(entdelegation.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(delegation.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entdelegation.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(delegation.FieldDateErased); ok {
-		_spec.SetField(delegation.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entdelegation.FieldDateErased); ok {
+		_spec.SetField(entdelegation.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(delegation.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entdelegation.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(delegation.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entdelegation.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{delegation.Label}
+			err = &NotFoundError{entdelegation.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}
@@ -267,7 +267,7 @@ func (_u *DelegationUpdateOne) sqlSave(ctx context.Context) (_node *Delegation, 
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(delegation.Table, delegation.Columns, sqlgraph.NewFieldSpec(delegation.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entdelegation.Table, entdelegation.Columns, sqlgraph.NewFieldSpec(entdelegation.FieldId, field.TypeUuid))
 	id, ok := _u.mutation.Id()
 	if !ok {
 		return nil, &ValidationError{Name: "id", err: errors.New(`ent: missing "Delegation.id" for update`)}
@@ -275,12 +275,12 @@ func (_u *DelegationUpdateOne) sqlSave(ctx context.Context) (_node *Delegation, 
 	_spec.Node.Id.Value = id
 	if fields := _u.fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, delegation.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entdelegation.FieldId)
 		for _, f := range fields {
-			if !delegation.ValidColumn(f) {
+			if !entdelegation.ValidColumn(f) {
 				return nil, &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 			}
-			if f != delegation.FieldId {
+			if f != entdelegation.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, f)
 			}
 		}
@@ -293,31 +293,31 @@ func (_u *DelegationUpdateOne) sqlSave(ctx context.Context) (_node *Delegation, 
 		}
 	}
 	if _u.mutation.MethodsCleared() {
-		_spec.ClearField(delegation.FieldMethods, field.TypeJson)
+		_spec.ClearField(entdelegation.FieldMethods, field.TypeJson)
 	}
 	if _u.mutation.DateExpiredCleared() {
-		_spec.ClearField(delegation.FieldDateExpired, field.TypeTime)
+		_spec.ClearField(entdelegation.FieldDateExpired, field.TypeTime)
 	}
 	if _u.mutation.DateAuthenticatedCleared() {
-		_spec.ClearField(delegation.FieldDateAuthenticated, field.TypeTime)
+		_spec.ClearField(entdelegation.FieldDateAuthenticated, field.TypeTime)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(delegation.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entdelegation.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(delegation.FieldDateUpdated); ok {
-		_spec.SetField(delegation.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entdelegation.FieldDateUpdated); ok {
+		_spec.SetField(entdelegation.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(delegation.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entdelegation.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(delegation.FieldDateErased); ok {
-		_spec.SetField(delegation.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entdelegation.FieldDateErased); ok {
+		_spec.SetField(entdelegation.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(delegation.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entdelegation.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(delegation.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entdelegation.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &Delegation{config: _u.config}
@@ -325,7 +325,7 @@ func (_u *DelegationUpdateOne) sqlSave(ctx context.Context) (_node *Delegation, 
 	_spec.ScanValues = _node.scanValues
 	if err = sqlgraph.UpdateNode(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{delegation.Label}
+			err = &NotFoundError{entdelegation.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}

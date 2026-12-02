@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/credential"
-	"github.com/lesomnus/roster/internal/ent/holder"
+	entcredential "github.com/lesomnus/roster/internal/ent/credential"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -233,11 +233,11 @@ func (_c *CredentialCreate) sqlSave(ctx context.Context) (*Credential, error) {
 func (_c *CredentialCreate) createSpec() (*Credential, *sqlgraph.CreateSpec) {
 	var (
 		_node = &Credential{config: _c.config}
-		_spec = sqlgraph.NewCreateSpec(credential.Table, sqlgraph.NewFieldSpec(credential.FieldId, field.TypeUuid))
+		_spec = sqlgraph.NewCreateSpec(entcredential.Table, sqlgraph.NewFieldSpec(entcredential.FieldId, field.TypeUuid))
 	)
 	if _c.stored != nil {
 		_stored := &Credential{config: _c.config}
-		_spec.Returning = credential.Columns
+		_spec.Returning = entcredential.Columns
 		_spec.ScanValues = _stored.scanValues
 		_spec.Assign = func(columns []string, values []any) error {
 			if err := _stored.assignValues(columns, values); err != nil {
@@ -252,58 +252,58 @@ func (_c *CredentialCreate) createSpec() (*Credential, *sqlgraph.CreateSpec) {
 		_spec.Id.Value = &id
 	}
 	if value, ok := _c.mutation.Name(); ok {
-		_spec.SetField(credential.FieldName, field.TypeString, value)
+		_spec.SetField(entcredential.FieldName, field.TypeString, value)
 		_node.Name = value
 	}
 	if value, ok := _c.mutation.Kind(); ok {
-		_spec.SetField(credential.FieldKind, field.TypeString, value)
+		_spec.SetField(entcredential.FieldKind, field.TypeString, value)
 		_node.Kind = value
 	}
 	if value, ok := _c.mutation.Secret(); ok {
-		_spec.SetField(credential.FieldSecret, field.TypeBytes, value)
+		_spec.SetField(entcredential.FieldSecret, field.TypeBytes, value)
 		_node.Secret = value
 	}
 	if value, ok := _c.mutation.Failures(); ok {
-		_spec.SetField(credential.FieldFailures, field.TypeInt32, value)
+		_spec.SetField(entcredential.FieldFailures, field.TypeInt32, value)
 		_node.Failures = value
 	}
 	if value, ok := _c.mutation.DateUnlocked(); ok {
-		_spec.SetField(credential.FieldDateUnlocked, field.TypeTime, value)
+		_spec.SetField(entcredential.FieldDateUnlocked, field.TypeTime, value)
 		_node.DateUnlocked = &value
 	}
 	if value, ok := _c.mutation.DateRotated(); ok {
-		_spec.SetField(credential.FieldDateRotated, field.TypeTime, value)
+		_spec.SetField(entcredential.FieldDateRotated, field.TypeTime, value)
 		_node.DateRotated = &value
 	}
 	if value, ok := _c.mutation.LastStep(); ok {
-		_spec.SetField(credential.FieldLastStep, field.TypeInt64, value)
+		_spec.SetField(entcredential.FieldLastStep, field.TypeInt64, value)
 		_node.LastStep = value
 	}
 	if value, ok := _c.mutation.Previous(); ok {
-		_spec.SetField(credential.FieldPrevious, field.TypeJson, value)
+		_spec.SetField(entcredential.FieldPrevious, field.TypeJson, value)
 		_node.Previous = value
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
-		_spec.SetField(credential.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entcredential.FieldDateUpdated, field.TypeTime, value)
 		_node.DateUpdated = value
 	}
 	if value, ok := _c.mutation.DateErased(); ok {
-		_spec.SetField(credential.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entcredential.FieldDateErased, field.TypeTime, value)
 		_node.DateErased = &value
 	}
 	if value, ok := _c.mutation.DateCreated(); ok {
-		_spec.SetField(credential.FieldDateCreated, field.TypeTime, value)
+		_spec.SetField(entcredential.FieldDateCreated, field.TypeTime, value)
 		_node.DateCreated = value
 	}
 	if nodes := _c.mutation.HolderIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   credential.HolderTable,
-			Columns: []string{credential.HolderColumn},
+			Table:   entcredential.HolderTable,
+			Columns: []string{entcredential.HolderColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(holder.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entholder.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {

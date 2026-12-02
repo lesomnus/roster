@@ -9,9 +9,9 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/nomination"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entnomination "github.com/lesomnus/roster/internal/ent/nomination"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 )
@@ -60,7 +60,7 @@ func (e NominationEdges) TenantOrErr() (*Tenant, error) {
 	if e.Tenant != nil {
 		return e.Tenant, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: tenant.Label}
+		return nil, &NotFoundError{label: enttenant.Label}
 	}
 	return nil, &NotLoadedError{edge: "tenant"}
 }
@@ -71,7 +71,7 @@ func (e NominationEdges) ActsAsOrErr() (*Holder, error) {
 	if e.ActsAs != nil {
 		return e.ActsAs, nil
 	} else if e.loadedTypes[1] {
-		return nil, &NotFoundError{label: holder.Label}
+		return nil, &NotFoundError{label: entholder.Label}
 	}
 	return nil, &NotLoadedError{edge: "acts_as"}
 }
@@ -81,13 +81,13 @@ func (*Nomination) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case nomination.FieldLabels:
+		case entnomination.FieldLabels:
 			values[i] = new([]byte)
-		case nomination.FieldName:
+		case entnomination.FieldName:
 			values[i] = new(sql.NullString)
-		case nomination.FieldDateUpdated, nomination.FieldDateErased, nomination.FieldDateCreated:
+		case entnomination.FieldDateUpdated, entnomination.FieldDateErased, entnomination.FieldDateCreated:
 			values[i] = new(sql.NullTime)
-		case nomination.FieldId, nomination.FieldBorrowerId, nomination.FieldTenantId, nomination.FieldActsAsId:
+		case entnomination.FieldId, entnomination.FieldBorrowerId, entnomination.FieldTenantId, entnomination.FieldActsAsId:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -104,13 +104,13 @@ func (_m *Nomination) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case nomination.FieldId:
+		case entnomination.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case nomination.FieldLabels:
+		case entnomination.FieldLabels:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field labels", values[i])
 			} else if value != nil && len(*value) > 0 {
@@ -118,44 +118,44 @@ func (_m *Nomination) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field labels: %w", err)
 				}
 			}
-		case nomination.FieldName:
+		case entnomination.FieldName:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field name", values[i])
 			} else if value.Valid {
 				_m.Name = value.String
 			}
-		case nomination.FieldBorrowerId:
+		case entnomination.FieldBorrowerId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field borrower_id", values[i])
 			} else if value != nil {
 				_m.BorrowerId = *value
 			}
-		case nomination.FieldDateUpdated:
+		case entnomination.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case nomination.FieldDateErased:
+		case entnomination.FieldDateErased:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_erased", values[i])
 			} else if value.Valid {
 				_m.DateErased = new(time.Time)
 				*_m.DateErased = value.Time
 			}
-		case nomination.FieldDateCreated:
+		case entnomination.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case nomination.FieldTenantId:
+		case entnomination.FieldTenantId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field tenant_id", values[i])
 			} else if value != nil {
 				_m.TenantId = *value
 			}
-		case nomination.FieldActsAsId:
+		case entnomination.FieldActsAsId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field acts_as_id", values[i])
 			} else if value != nil {

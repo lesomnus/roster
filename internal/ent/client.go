@@ -11,40 +11,40 @@ import (
 
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/access"
-	"github.com/lesomnus/roster/internal/ent/apikey"
-	"github.com/lesomnus/roster/internal/ent/archived"
-	"github.com/lesomnus/roster/internal/ent/audit"
-	"github.com/lesomnus/roster/internal/ent/badge"
-	"github.com/lesomnus/roster/internal/ent/binding"
-	"github.com/lesomnus/roster/internal/ent/connection"
-	"github.com/lesomnus/roster/internal/ent/consent"
-	"github.com/lesomnus/roster/internal/ent/continuation"
-	"github.com/lesomnus/roster/internal/ent/credential"
-	"github.com/lesomnus/roster/internal/ent/delegation"
-	"github.com/lesomnus/roster/internal/ent/email"
-	"github.com/lesomnus/roster/internal/ent/group"
-	"github.com/lesomnus/roster/internal/ent/groupexposure"
-	"github.com/lesomnus/roster/internal/ent/groupmembership"
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/host"
-	"github.com/lesomnus/roster/internal/ent/hostproof"
-	"github.com/lesomnus/roster/internal/ent/identity"
-	"github.com/lesomnus/roster/internal/ent/link"
-	"github.com/lesomnus/roster/internal/ent/maildomain"
-	"github.com/lesomnus/roster/internal/ent/nomination"
-	"github.com/lesomnus/roster/internal/ent/outbox"
-	"github.com/lesomnus/roster/internal/ent/owed"
-	"github.com/lesomnus/roster/internal/ent/phone"
-	"github.com/lesomnus/roster/internal/ent/relation"
-	"github.com/lesomnus/roster/internal/ent/role"
-	"github.com/lesomnus/roster/internal/ent/rowseal"
-	"github.com/lesomnus/roster/internal/ent/session"
-	"github.com/lesomnus/roster/internal/ent/site"
-	"github.com/lesomnus/roster/internal/ent/sitemembership"
-	"github.com/lesomnus/roster/internal/ent/team"
-	"github.com/lesomnus/roster/internal/ent/teammembership"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	entaccess "github.com/lesomnus/roster/internal/ent/access"
+	entapikey "github.com/lesomnus/roster/internal/ent/apikey"
+	entarchived "github.com/lesomnus/roster/internal/ent/archived"
+	entaudit "github.com/lesomnus/roster/internal/ent/audit"
+	entbadge "github.com/lesomnus/roster/internal/ent/badge"
+	entbinding "github.com/lesomnus/roster/internal/ent/binding"
+	entconnection "github.com/lesomnus/roster/internal/ent/connection"
+	entconsent "github.com/lesomnus/roster/internal/ent/consent"
+	entcontinuation "github.com/lesomnus/roster/internal/ent/continuation"
+	entcredential "github.com/lesomnus/roster/internal/ent/credential"
+	entdelegation "github.com/lesomnus/roster/internal/ent/delegation"
+	entemail "github.com/lesomnus/roster/internal/ent/email"
+	entgroup "github.com/lesomnus/roster/internal/ent/group"
+	entgroupexposure "github.com/lesomnus/roster/internal/ent/groupexposure"
+	entgroupmembership "github.com/lesomnus/roster/internal/ent/groupmembership"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	enthost "github.com/lesomnus/roster/internal/ent/host"
+	enthostproof "github.com/lesomnus/roster/internal/ent/hostproof"
+	entidentity "github.com/lesomnus/roster/internal/ent/identity"
+	entlink "github.com/lesomnus/roster/internal/ent/link"
+	entmaildomain "github.com/lesomnus/roster/internal/ent/maildomain"
+	entnomination "github.com/lesomnus/roster/internal/ent/nomination"
+	entoutbox "github.com/lesomnus/roster/internal/ent/outbox"
+	entowed "github.com/lesomnus/roster/internal/ent/owed"
+	entphone "github.com/lesomnus/roster/internal/ent/phone"
+	entrelation "github.com/lesomnus/roster/internal/ent/relation"
+	entrole "github.com/lesomnus/roster/internal/ent/role"
+	entrowseal "github.com/lesomnus/roster/internal/ent/rowseal"
+	entsession "github.com/lesomnus/roster/internal/ent/session"
+	entsite "github.com/lesomnus/roster/internal/ent/site"
+	entsitemembership "github.com/lesomnus/roster/internal/ent/sitemembership"
+	entteam "github.com/lesomnus/roster/internal/ent/team"
+	entteammembership "github.com/lesomnus/roster/internal/ent/teammembership"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect"
 	"github.com/protobuf-orm/ent/dialect/sql"
@@ -601,7 +601,7 @@ func (c *AccessClient) DeleteOne(_m *Access) *AccessDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *AccessClient) DeleteOneId(id uuid.UUID) *AccessDeleteOne {
-	builder := c.Delete().Where(access.Id(id))
+	builder := c.Delete().Where(entaccess.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &AccessDeleteOne{builder}
@@ -618,7 +618,7 @@ func (c *AccessClient) Query() *AccessQuery {
 
 // Get returns a Access entity by its id.
 func (c *AccessClient) Get(ctx context.Context, id uuid.UUID) (*Access, error) {
-	return c.Query().Where(access.Id(id)).Only(ctx)
+	return c.Query().Where(entaccess.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -734,7 +734,7 @@ func (c *ApiKeyClient) DeleteOne(_m *ApiKey) *ApiKeyDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *ApiKeyClient) DeleteOneId(id uuid.UUID) *ApiKeyDeleteOne {
-	builder := c.Delete().Where(apikey.Id(id))
+	builder := c.Delete().Where(entapikey.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &ApiKeyDeleteOne{builder}
@@ -751,7 +751,7 @@ func (c *ApiKeyClient) Query() *ApiKeyQuery {
 
 // Get returns a ApiKey entity by its id.
 func (c *ApiKeyClient) Get(ctx context.Context, id uuid.UUID) (*ApiKey, error) {
-	return c.Query().Where(apikey.Id(id)).Only(ctx)
+	return c.Query().Where(entapikey.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -769,9 +769,9 @@ func (c *ApiKeyClient) QueryHolder(_m *ApiKey) *HolderQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(apikey.Table, apikey.FieldId, id),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, apikey.HolderTable, apikey.HolderColumn),
+			sqlgraph.From(entapikey.Table, entapikey.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entapikey.HolderTable, entapikey.HolderColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -785,9 +785,9 @@ func (c *ApiKeyClient) QueryApp(_m *ApiKey) *HolderQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(apikey.Table, apikey.FieldId, id),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, apikey.AppTable, apikey.AppColumn),
+			sqlgraph.From(entapikey.Table, entapikey.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entapikey.AppTable, entapikey.AppColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -899,7 +899,7 @@ func (c *ArchivedClient) DeleteOne(_m *Archived) *ArchivedDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *ArchivedClient) DeleteOneId(id uuid.UUID) *ArchivedDeleteOne {
-	builder := c.Delete().Where(archived.Id(id))
+	builder := c.Delete().Where(entarchived.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &ArchivedDeleteOne{builder}
@@ -916,7 +916,7 @@ func (c *ArchivedClient) Query() *ArchivedQuery {
 
 // Get returns a Archived entity by its id.
 func (c *ArchivedClient) Get(ctx context.Context, id uuid.UUID) (*Archived, error) {
-	return c.Query().Where(archived.Id(id)).Only(ctx)
+	return c.Query().Where(entarchived.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -1032,7 +1032,7 @@ func (c *AuditClient) DeleteOne(_m *Audit) *AuditDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *AuditClient) DeleteOneId(id uuid.UUID) *AuditDeleteOne {
-	builder := c.Delete().Where(audit.Id(id))
+	builder := c.Delete().Where(entaudit.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &AuditDeleteOne{builder}
@@ -1049,7 +1049,7 @@ func (c *AuditClient) Query() *AuditQuery {
 
 // Get returns a Audit entity by its id.
 func (c *AuditClient) Get(ctx context.Context, id uuid.UUID) (*Audit, error) {
-	return c.Query().Where(audit.Id(id)).Only(ctx)
+	return c.Query().Where(entaudit.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -1165,7 +1165,7 @@ func (c *BadgeClient) DeleteOne(_m *Badge) *BadgeDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *BadgeClient) DeleteOneId(id uuid.UUID) *BadgeDeleteOne {
-	builder := c.Delete().Where(badge.Id(id))
+	builder := c.Delete().Where(entbadge.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &BadgeDeleteOne{builder}
@@ -1182,7 +1182,7 @@ func (c *BadgeClient) Query() *BadgeQuery {
 
 // Get returns a Badge entity by its id.
 func (c *BadgeClient) Get(ctx context.Context, id uuid.UUID) (*Badge, error) {
-	return c.Query().Where(badge.Id(id)).Only(ctx)
+	return c.Query().Where(entbadge.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -1200,9 +1200,9 @@ func (c *BadgeClient) QueryHolder(_m *Badge) *HolderQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(badge.Table, badge.FieldId, id),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, badge.HolderTable, badge.HolderColumn),
+			sqlgraph.From(entbadge.Table, entbadge.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entbadge.HolderTable, entbadge.HolderColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -1314,7 +1314,7 @@ func (c *BindingClient) DeleteOne(_m *Binding) *BindingDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *BindingClient) DeleteOneId(id uuid.UUID) *BindingDeleteOne {
-	builder := c.Delete().Where(binding.Id(id))
+	builder := c.Delete().Where(entbinding.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &BindingDeleteOne{builder}
@@ -1331,7 +1331,7 @@ func (c *BindingClient) Query() *BindingQuery {
 
 // Get returns a Binding entity by its id.
 func (c *BindingClient) Get(ctx context.Context, id uuid.UUID) (*Binding, error) {
-	return c.Query().Where(binding.Id(id)).Only(ctx)
+	return c.Query().Where(entbinding.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -1349,9 +1349,9 @@ func (c *BindingClient) QueryRole(_m *Binding) *RoleQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(binding.Table, binding.FieldId, id),
-			sqlgraph.To(role.Table, role.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, binding.RoleTable, binding.RoleColumn),
+			sqlgraph.From(entbinding.Table, entbinding.FieldId, id),
+			sqlgraph.To(entrole.Table, entrole.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entbinding.RoleTable, entbinding.RoleColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -1365,9 +1365,9 @@ func (c *BindingClient) QuerySite(_m *Binding) *SiteQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(binding.Table, binding.FieldId, id),
-			sqlgraph.To(site.Table, site.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, binding.SiteTable, binding.SiteColumn),
+			sqlgraph.From(entbinding.Table, entbinding.FieldId, id),
+			sqlgraph.To(entsite.Table, entsite.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entbinding.SiteTable, entbinding.SiteColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -1381,9 +1381,9 @@ func (c *BindingClient) QueryHolder(_m *Binding) *HolderQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(binding.Table, binding.FieldId, id),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, binding.HolderTable, binding.HolderColumn),
+			sqlgraph.From(entbinding.Table, entbinding.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entbinding.HolderTable, entbinding.HolderColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -1397,9 +1397,9 @@ func (c *BindingClient) QueryGroup(_m *Binding) *GroupQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(binding.Table, binding.FieldId, id),
-			sqlgraph.To(group.Table, group.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, binding.GroupTable, binding.GroupColumn),
+			sqlgraph.From(entbinding.Table, entbinding.FieldId, id),
+			sqlgraph.To(entgroup.Table, entgroup.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entbinding.GroupTable, entbinding.GroupColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -1413,9 +1413,9 @@ func (c *BindingClient) QueryApp(_m *Binding) *HolderQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(binding.Table, binding.FieldId, id),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, binding.AppTable, binding.AppColumn),
+			sqlgraph.From(entbinding.Table, entbinding.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entbinding.AppTable, entbinding.AppColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -1527,7 +1527,7 @@ func (c *ConnectionClient) DeleteOne(_m *Connection) *ConnectionDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *ConnectionClient) DeleteOneId(id uuid.UUID) *ConnectionDeleteOne {
-	builder := c.Delete().Where(connection.Id(id))
+	builder := c.Delete().Where(entconnection.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &ConnectionDeleteOne{builder}
@@ -1544,7 +1544,7 @@ func (c *ConnectionClient) Query() *ConnectionQuery {
 
 // Get returns a Connection entity by its id.
 func (c *ConnectionClient) Get(ctx context.Context, id uuid.UUID) (*Connection, error) {
-	return c.Query().Where(connection.Id(id)).Only(ctx)
+	return c.Query().Where(entconnection.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -1562,9 +1562,9 @@ func (c *ConnectionClient) QueryTenant(_m *Connection) *TenantQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(connection.Table, connection.FieldId, id),
-			sqlgraph.To(tenant.Table, tenant.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, connection.TenantTable, connection.TenantColumn),
+			sqlgraph.From(entconnection.Table, entconnection.FieldId, id),
+			sqlgraph.To(enttenant.Table, enttenant.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entconnection.TenantTable, entconnection.TenantColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -1676,7 +1676,7 @@ func (c *ConsentClient) DeleteOne(_m *Consent) *ConsentDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *ConsentClient) DeleteOneId(id uuid.UUID) *ConsentDeleteOne {
-	builder := c.Delete().Where(consent.Id(id))
+	builder := c.Delete().Where(entconsent.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &ConsentDeleteOne{builder}
@@ -1693,7 +1693,7 @@ func (c *ConsentClient) Query() *ConsentQuery {
 
 // Get returns a Consent entity by its id.
 func (c *ConsentClient) Get(ctx context.Context, id uuid.UUID) (*Consent, error) {
-	return c.Query().Where(consent.Id(id)).Only(ctx)
+	return c.Query().Where(entconsent.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -1711,9 +1711,9 @@ func (c *ConsentClient) QueryHolder(_m *Consent) *HolderQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(consent.Table, consent.FieldId, id),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, consent.HolderTable, consent.HolderColumn),
+			sqlgraph.From(entconsent.Table, entconsent.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entconsent.HolderTable, entconsent.HolderColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -1825,7 +1825,7 @@ func (c *ContinuationClient) DeleteOne(_m *Continuation) *ContinuationDeleteOne 
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *ContinuationClient) DeleteOneId(id uuid.UUID) *ContinuationDeleteOne {
-	builder := c.Delete().Where(continuation.Id(id))
+	builder := c.Delete().Where(entcontinuation.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &ContinuationDeleteOne{builder}
@@ -1842,7 +1842,7 @@ func (c *ContinuationClient) Query() *ContinuationQuery {
 
 // Get returns a Continuation entity by its id.
 func (c *ContinuationClient) Get(ctx context.Context, id uuid.UUID) (*Continuation, error) {
-	return c.Query().Where(continuation.Id(id)).Only(ctx)
+	return c.Query().Where(entcontinuation.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -1860,9 +1860,9 @@ func (c *ContinuationClient) QueryHolder(_m *Continuation) *HolderQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(continuation.Table, continuation.FieldId, id),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, continuation.HolderTable, continuation.HolderColumn),
+			sqlgraph.From(entcontinuation.Table, entcontinuation.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entcontinuation.HolderTable, entcontinuation.HolderColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -1974,7 +1974,7 @@ func (c *CredentialClient) DeleteOne(_m *Credential) *CredentialDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *CredentialClient) DeleteOneId(id uuid.UUID) *CredentialDeleteOne {
-	builder := c.Delete().Where(credential.Id(id))
+	builder := c.Delete().Where(entcredential.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &CredentialDeleteOne{builder}
@@ -1991,7 +1991,7 @@ func (c *CredentialClient) Query() *CredentialQuery {
 
 // Get returns a Credential entity by its id.
 func (c *CredentialClient) Get(ctx context.Context, id uuid.UUID) (*Credential, error) {
-	return c.Query().Where(credential.Id(id)).Only(ctx)
+	return c.Query().Where(entcredential.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -2009,9 +2009,9 @@ func (c *CredentialClient) QueryHolder(_m *Credential) *HolderQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(credential.Table, credential.FieldId, id),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, credential.HolderTable, credential.HolderColumn),
+			sqlgraph.From(entcredential.Table, entcredential.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entcredential.HolderTable, entcredential.HolderColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -2123,7 +2123,7 @@ func (c *DelegationClient) DeleteOne(_m *Delegation) *DelegationDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *DelegationClient) DeleteOneId(id uuid.UUID) *DelegationDeleteOne {
-	builder := c.Delete().Where(delegation.Id(id))
+	builder := c.Delete().Where(entdelegation.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &DelegationDeleteOne{builder}
@@ -2140,7 +2140,7 @@ func (c *DelegationClient) Query() *DelegationQuery {
 
 // Get returns a Delegation entity by its id.
 func (c *DelegationClient) Get(ctx context.Context, id uuid.UUID) (*Delegation, error) {
-	return c.Query().Where(delegation.Id(id)).Only(ctx)
+	return c.Query().Where(entdelegation.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -2158,9 +2158,9 @@ func (c *DelegationClient) QueryHolder(_m *Delegation) *HolderQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(delegation.Table, delegation.FieldId, id),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, delegation.HolderTable, delegation.HolderColumn),
+			sqlgraph.From(entdelegation.Table, entdelegation.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entdelegation.HolderTable, entdelegation.HolderColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -2272,7 +2272,7 @@ func (c *EmailClient) DeleteOne(_m *Email) *EmailDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *EmailClient) DeleteOneId(id uuid.UUID) *EmailDeleteOne {
-	builder := c.Delete().Where(email.Id(id))
+	builder := c.Delete().Where(entemail.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &EmailDeleteOne{builder}
@@ -2289,7 +2289,7 @@ func (c *EmailClient) Query() *EmailQuery {
 
 // Get returns a Email entity by its id.
 func (c *EmailClient) Get(ctx context.Context, id uuid.UUID) (*Email, error) {
-	return c.Query().Where(email.Id(id)).Only(ctx)
+	return c.Query().Where(entemail.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -2307,9 +2307,9 @@ func (c *EmailClient) QueryHolder(_m *Email) *HolderQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(email.Table, email.FieldId, id),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, email.HolderTable, email.HolderColumn),
+			sqlgraph.From(entemail.Table, entemail.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entemail.HolderTable, entemail.HolderColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -2323,9 +2323,9 @@ func (c *EmailClient) QueryVouchedBy(_m *Email) *IdentityQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(email.Table, email.FieldId, id),
-			sqlgraph.To(identity.Table, identity.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, email.VouchedByTable, email.VouchedByColumn),
+			sqlgraph.From(entemail.Table, entemail.FieldId, id),
+			sqlgraph.To(entidentity.Table, entidentity.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entemail.VouchedByTable, entemail.VouchedByColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -2437,7 +2437,7 @@ func (c *GroupClient) DeleteOne(_m *Group) *GroupDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *GroupClient) DeleteOneId(id uuid.UUID) *GroupDeleteOne {
-	builder := c.Delete().Where(group.Id(id))
+	builder := c.Delete().Where(entgroup.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &GroupDeleteOne{builder}
@@ -2454,7 +2454,7 @@ func (c *GroupClient) Query() *GroupQuery {
 
 // Get returns a Group entity by its id.
 func (c *GroupClient) Get(ctx context.Context, id uuid.UUID) (*Group, error) {
-	return c.Query().Where(group.Id(id)).Only(ctx)
+	return c.Query().Where(entgroup.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -2472,9 +2472,9 @@ func (c *GroupClient) QueryTenant(_m *Group) *TenantQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(group.Table, group.FieldId, id),
-			sqlgraph.To(tenant.Table, tenant.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, group.TenantTable, group.TenantColumn),
+			sqlgraph.From(entgroup.Table, entgroup.FieldId, id),
+			sqlgraph.To(enttenant.Table, enttenant.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entgroup.TenantTable, entgroup.TenantColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -2488,9 +2488,9 @@ func (c *GroupClient) QuerySite(_m *Group) *SiteQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(group.Table, group.FieldId, id),
-			sqlgraph.To(site.Table, site.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, group.SiteTable, group.SiteColumn),
+			sqlgraph.From(entgroup.Table, entgroup.FieldId, id),
+			sqlgraph.To(entsite.Table, entsite.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entgroup.SiteTable, entgroup.SiteColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -2504,9 +2504,9 @@ func (c *GroupClient) QueryApp(_m *Group) *HolderQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(group.Table, group.FieldId, id),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, group.AppTable, group.AppColumn),
+			sqlgraph.From(entgroup.Table, entgroup.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entgroup.AppTable, entgroup.AppColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -2618,7 +2618,7 @@ func (c *GroupExposureClient) DeleteOne(_m *GroupExposure) *GroupExposureDeleteO
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *GroupExposureClient) DeleteOneId(id uuid.UUID) *GroupExposureDeleteOne {
-	builder := c.Delete().Where(groupexposure.Id(id))
+	builder := c.Delete().Where(entgroupexposure.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &GroupExposureDeleteOne{builder}
@@ -2635,7 +2635,7 @@ func (c *GroupExposureClient) Query() *GroupExposureQuery {
 
 // Get returns a GroupExposure entity by its id.
 func (c *GroupExposureClient) Get(ctx context.Context, id uuid.UUID) (*GroupExposure, error) {
-	return c.Query().Where(groupexposure.Id(id)).Only(ctx)
+	return c.Query().Where(entgroupexposure.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -2653,9 +2653,9 @@ func (c *GroupExposureClient) QueryGroup(_m *GroupExposure) *GroupQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(groupexposure.Table, groupexposure.FieldId, id),
-			sqlgraph.To(group.Table, group.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, groupexposure.GroupTable, groupexposure.GroupColumn),
+			sqlgraph.From(entgroupexposure.Table, entgroupexposure.FieldId, id),
+			sqlgraph.To(entgroup.Table, entgroup.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entgroupexposure.GroupTable, entgroupexposure.GroupColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -2767,7 +2767,7 @@ func (c *GroupMembershipClient) DeleteOne(_m *GroupMembership) *GroupMembershipD
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *GroupMembershipClient) DeleteOneId(id uuid.UUID) *GroupMembershipDeleteOne {
-	builder := c.Delete().Where(groupmembership.Id(id))
+	builder := c.Delete().Where(entgroupmembership.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &GroupMembershipDeleteOne{builder}
@@ -2784,7 +2784,7 @@ func (c *GroupMembershipClient) Query() *GroupMembershipQuery {
 
 // Get returns a GroupMembership entity by its id.
 func (c *GroupMembershipClient) Get(ctx context.Context, id uuid.UUID) (*GroupMembership, error) {
-	return c.Query().Where(groupmembership.Id(id)).Only(ctx)
+	return c.Query().Where(entgroupmembership.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -2802,9 +2802,9 @@ func (c *GroupMembershipClient) QueryHolder(_m *GroupMembership) *HolderQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(groupmembership.Table, groupmembership.FieldId, id),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, groupmembership.HolderTable, groupmembership.HolderColumn),
+			sqlgraph.From(entgroupmembership.Table, entgroupmembership.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entgroupmembership.HolderTable, entgroupmembership.HolderColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -2818,9 +2818,9 @@ func (c *GroupMembershipClient) QueryGroup(_m *GroupMembership) *GroupQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(groupmembership.Table, groupmembership.FieldId, id),
-			sqlgraph.To(group.Table, group.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, groupmembership.GroupTable, groupmembership.GroupColumn),
+			sqlgraph.From(entgroupmembership.Table, entgroupmembership.FieldId, id),
+			sqlgraph.To(entgroup.Table, entgroup.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entgroupmembership.GroupTable, entgroupmembership.GroupColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -2834,9 +2834,9 @@ func (c *GroupMembershipClient) QueryRole(_m *GroupMembership) *RoleQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(groupmembership.Table, groupmembership.FieldId, id),
-			sqlgraph.To(role.Table, role.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, groupmembership.RoleTable, groupmembership.RoleColumn),
+			sqlgraph.From(entgroupmembership.Table, entgroupmembership.FieldId, id),
+			sqlgraph.To(entrole.Table, entrole.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entgroupmembership.RoleTable, entgroupmembership.RoleColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -2948,7 +2948,7 @@ func (c *HolderClient) DeleteOne(_m *Holder) *HolderDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *HolderClient) DeleteOneId(id uuid.UUID) *HolderDeleteOne {
-	builder := c.Delete().Where(holder.Id(id))
+	builder := c.Delete().Where(entholder.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &HolderDeleteOne{builder}
@@ -2965,7 +2965,7 @@ func (c *HolderClient) Query() *HolderQuery {
 
 // Get returns a Holder entity by its id.
 func (c *HolderClient) Get(ctx context.Context, id uuid.UUID) (*Holder, error) {
-	return c.Query().Where(holder.Id(id)).Only(ctx)
+	return c.Query().Where(entholder.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -2983,9 +2983,9 @@ func (c *HolderClient) QueryTenant(_m *Holder) *TenantQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(holder.Table, holder.FieldId, id),
-			sqlgraph.To(tenant.Table, tenant.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, holder.TenantTable, holder.TenantColumn),
+			sqlgraph.From(entholder.Table, entholder.FieldId, id),
+			sqlgraph.To(enttenant.Table, enttenant.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entholder.TenantTable, entholder.TenantColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -3097,7 +3097,7 @@ func (c *HostClient) DeleteOne(_m *Host) *HostDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *HostClient) DeleteOneId(id uuid.UUID) *HostDeleteOne {
-	builder := c.Delete().Where(host.Id(id))
+	builder := c.Delete().Where(enthost.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &HostDeleteOne{builder}
@@ -3114,7 +3114,7 @@ func (c *HostClient) Query() *HostQuery {
 
 // Get returns a Host entity by its id.
 func (c *HostClient) Get(ctx context.Context, id uuid.UUID) (*Host, error) {
-	return c.Query().Where(host.Id(id)).Only(ctx)
+	return c.Query().Where(enthost.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -3132,9 +3132,9 @@ func (c *HostClient) QueryTenant(_m *Host) *TenantQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(host.Table, host.FieldId, id),
-			sqlgraph.To(tenant.Table, tenant.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, host.TenantTable, host.TenantColumn),
+			sqlgraph.From(enthost.Table, enthost.FieldId, id),
+			sqlgraph.To(enttenant.Table, enttenant.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, enthost.TenantTable, enthost.TenantColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -3246,7 +3246,7 @@ func (c *HostProofClient) DeleteOne(_m *HostProof) *HostProofDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *HostProofClient) DeleteOneId(id uuid.UUID) *HostProofDeleteOne {
-	builder := c.Delete().Where(hostproof.Id(id))
+	builder := c.Delete().Where(enthostproof.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &HostProofDeleteOne{builder}
@@ -3263,7 +3263,7 @@ func (c *HostProofClient) Query() *HostProofQuery {
 
 // Get returns a HostProof entity by its id.
 func (c *HostProofClient) Get(ctx context.Context, id uuid.UUID) (*HostProof, error) {
-	return c.Query().Where(hostproof.Id(id)).Only(ctx)
+	return c.Query().Where(enthostproof.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -3281,9 +3281,9 @@ func (c *HostProofClient) QueryTenant(_m *HostProof) *TenantQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(hostproof.Table, hostproof.FieldId, id),
-			sqlgraph.To(tenant.Table, tenant.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, hostproof.TenantTable, hostproof.TenantColumn),
+			sqlgraph.From(enthostproof.Table, enthostproof.FieldId, id),
+			sqlgraph.To(enttenant.Table, enttenant.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, enthostproof.TenantTable, enthostproof.TenantColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -3395,7 +3395,7 @@ func (c *IdentityClient) DeleteOne(_m *Identity) *IdentityDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *IdentityClient) DeleteOneId(id uuid.UUID) *IdentityDeleteOne {
-	builder := c.Delete().Where(identity.Id(id))
+	builder := c.Delete().Where(entidentity.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &IdentityDeleteOne{builder}
@@ -3412,7 +3412,7 @@ func (c *IdentityClient) Query() *IdentityQuery {
 
 // Get returns a Identity entity by its id.
 func (c *IdentityClient) Get(ctx context.Context, id uuid.UUID) (*Identity, error) {
-	return c.Query().Where(identity.Id(id)).Only(ctx)
+	return c.Query().Where(entidentity.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -3430,9 +3430,9 @@ func (c *IdentityClient) QueryHolder(_m *Identity) *HolderQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(identity.Table, identity.FieldId, id),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, identity.HolderTable, identity.HolderColumn),
+			sqlgraph.From(entidentity.Table, entidentity.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entidentity.HolderTable, entidentity.HolderColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -3544,7 +3544,7 @@ func (c *LinkClient) DeleteOne(_m *Link) *LinkDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *LinkClient) DeleteOneId(id uuid.UUID) *LinkDeleteOne {
-	builder := c.Delete().Where(link.Id(id))
+	builder := c.Delete().Where(entlink.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &LinkDeleteOne{builder}
@@ -3561,7 +3561,7 @@ func (c *LinkClient) Query() *LinkQuery {
 
 // Get returns a Link entity by its id.
 func (c *LinkClient) Get(ctx context.Context, id uuid.UUID) (*Link, error) {
-	return c.Query().Where(link.Id(id)).Only(ctx)
+	return c.Query().Where(entlink.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -3579,9 +3579,9 @@ func (c *LinkClient) QueryHolder(_m *Link) *HolderQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(link.Table, link.FieldId, id),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, link.HolderTable, link.HolderColumn),
+			sqlgraph.From(entlink.Table, entlink.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entlink.HolderTable, entlink.HolderColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -3595,9 +3595,9 @@ func (c *LinkClient) QueryEmail(_m *Link) *EmailQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(link.Table, link.FieldId, id),
-			sqlgraph.To(email.Table, email.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, link.EmailTable, link.EmailColumn),
+			sqlgraph.From(entlink.Table, entlink.FieldId, id),
+			sqlgraph.To(entemail.Table, entemail.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entlink.EmailTable, entlink.EmailColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -3709,7 +3709,7 @@ func (c *MailDomainClient) DeleteOne(_m *MailDomain) *MailDomainDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *MailDomainClient) DeleteOneId(id uuid.UUID) *MailDomainDeleteOne {
-	builder := c.Delete().Where(maildomain.Id(id))
+	builder := c.Delete().Where(entmaildomain.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &MailDomainDeleteOne{builder}
@@ -3726,7 +3726,7 @@ func (c *MailDomainClient) Query() *MailDomainQuery {
 
 // Get returns a MailDomain entity by its id.
 func (c *MailDomainClient) Get(ctx context.Context, id uuid.UUID) (*MailDomain, error) {
-	return c.Query().Where(maildomain.Id(id)).Only(ctx)
+	return c.Query().Where(entmaildomain.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -3744,9 +3744,9 @@ func (c *MailDomainClient) QueryTenant(_m *MailDomain) *TenantQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(maildomain.Table, maildomain.FieldId, id),
-			sqlgraph.To(tenant.Table, tenant.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, maildomain.TenantTable, maildomain.TenantColumn),
+			sqlgraph.From(entmaildomain.Table, entmaildomain.FieldId, id),
+			sqlgraph.To(enttenant.Table, enttenant.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entmaildomain.TenantTable, entmaildomain.TenantColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -3858,7 +3858,7 @@ func (c *NominationClient) DeleteOne(_m *Nomination) *NominationDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *NominationClient) DeleteOneId(id uuid.UUID) *NominationDeleteOne {
-	builder := c.Delete().Where(nomination.Id(id))
+	builder := c.Delete().Where(entnomination.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &NominationDeleteOne{builder}
@@ -3875,7 +3875,7 @@ func (c *NominationClient) Query() *NominationQuery {
 
 // Get returns a Nomination entity by its id.
 func (c *NominationClient) Get(ctx context.Context, id uuid.UUID) (*Nomination, error) {
-	return c.Query().Where(nomination.Id(id)).Only(ctx)
+	return c.Query().Where(entnomination.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -3893,9 +3893,9 @@ func (c *NominationClient) QueryTenant(_m *Nomination) *TenantQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(nomination.Table, nomination.FieldId, id),
-			sqlgraph.To(tenant.Table, tenant.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, nomination.TenantTable, nomination.TenantColumn),
+			sqlgraph.From(entnomination.Table, entnomination.FieldId, id),
+			sqlgraph.To(enttenant.Table, enttenant.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entnomination.TenantTable, entnomination.TenantColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -3909,9 +3909,9 @@ func (c *NominationClient) QueryActsAs(_m *Nomination) *HolderQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(nomination.Table, nomination.FieldId, id),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, nomination.ActsAsTable, nomination.ActsAsColumn),
+			sqlgraph.From(entnomination.Table, entnomination.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entnomination.ActsAsTable, entnomination.ActsAsColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -4023,7 +4023,7 @@ func (c *OutboxClient) DeleteOne(_m *Outbox) *OutboxDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *OutboxClient) DeleteOneId(id uuid.UUID) *OutboxDeleteOne {
-	builder := c.Delete().Where(outbox.Id(id))
+	builder := c.Delete().Where(entoutbox.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &OutboxDeleteOne{builder}
@@ -4040,7 +4040,7 @@ func (c *OutboxClient) Query() *OutboxQuery {
 
 // Get returns a Outbox entity by its id.
 func (c *OutboxClient) Get(ctx context.Context, id uuid.UUID) (*Outbox, error) {
-	return c.Query().Where(outbox.Id(id)).Only(ctx)
+	return c.Query().Where(entoutbox.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -4156,7 +4156,7 @@ func (c *OwedClient) DeleteOne(_m *Owed) *OwedDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *OwedClient) DeleteOneId(id uuid.UUID) *OwedDeleteOne {
-	builder := c.Delete().Where(owed.Id(id))
+	builder := c.Delete().Where(entowed.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &OwedDeleteOne{builder}
@@ -4173,7 +4173,7 @@ func (c *OwedClient) Query() *OwedQuery {
 
 // Get returns a Owed entity by its id.
 func (c *OwedClient) Get(ctx context.Context, id uuid.UUID) (*Owed, error) {
-	return c.Query().Where(owed.Id(id)).Only(ctx)
+	return c.Query().Where(entowed.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -4289,7 +4289,7 @@ func (c *PhoneClient) DeleteOne(_m *Phone) *PhoneDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *PhoneClient) DeleteOneId(id uuid.UUID) *PhoneDeleteOne {
-	builder := c.Delete().Where(phone.Id(id))
+	builder := c.Delete().Where(entphone.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &PhoneDeleteOne{builder}
@@ -4306,7 +4306,7 @@ func (c *PhoneClient) Query() *PhoneQuery {
 
 // Get returns a Phone entity by its id.
 func (c *PhoneClient) Get(ctx context.Context, id uuid.UUID) (*Phone, error) {
-	return c.Query().Where(phone.Id(id)).Only(ctx)
+	return c.Query().Where(entphone.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -4324,9 +4324,9 @@ func (c *PhoneClient) QueryHolder(_m *Phone) *HolderQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(phone.Table, phone.FieldId, id),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, phone.HolderTable, phone.HolderColumn),
+			sqlgraph.From(entphone.Table, entphone.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entphone.HolderTable, entphone.HolderColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -4438,7 +4438,7 @@ func (c *RelationClient) DeleteOne(_m *Relation) *RelationDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *RelationClient) DeleteOneId(id uuid.UUID) *RelationDeleteOne {
-	builder := c.Delete().Where(relation.Id(id))
+	builder := c.Delete().Where(entrelation.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &RelationDeleteOne{builder}
@@ -4455,7 +4455,7 @@ func (c *RelationClient) Query() *RelationQuery {
 
 // Get returns a Relation entity by its id.
 func (c *RelationClient) Get(ctx context.Context, id uuid.UUID) (*Relation, error) {
-	return c.Query().Where(relation.Id(id)).Only(ctx)
+	return c.Query().Where(entrelation.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -4473,9 +4473,9 @@ func (c *RelationClient) QueryHolder(_m *Relation) *HolderQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(relation.Table, relation.FieldId, id),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, relation.HolderTable, relation.HolderColumn),
+			sqlgraph.From(entrelation.Table, entrelation.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entrelation.HolderTable, entrelation.HolderColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -4489,9 +4489,9 @@ func (c *RelationClient) QueryOther(_m *Relation) *HolderQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(relation.Table, relation.FieldId, id),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, relation.OtherTable, relation.OtherColumn),
+			sqlgraph.From(entrelation.Table, entrelation.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entrelation.OtherTable, entrelation.OtherColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -4603,7 +4603,7 @@ func (c *RoleClient) DeleteOne(_m *Role) *RoleDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *RoleClient) DeleteOneId(id uuid.UUID) *RoleDeleteOne {
-	builder := c.Delete().Where(role.Id(id))
+	builder := c.Delete().Where(entrole.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &RoleDeleteOne{builder}
@@ -4620,7 +4620,7 @@ func (c *RoleClient) Query() *RoleQuery {
 
 // Get returns a Role entity by its id.
 func (c *RoleClient) Get(ctx context.Context, id uuid.UUID) (*Role, error) {
-	return c.Query().Where(role.Id(id)).Only(ctx)
+	return c.Query().Where(entrole.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -4638,9 +4638,9 @@ func (c *RoleClient) QueryTenant(_m *Role) *TenantQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(role.Table, role.FieldId, id),
-			sqlgraph.To(tenant.Table, tenant.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, role.TenantTable, role.TenantColumn),
+			sqlgraph.From(entrole.Table, entrole.FieldId, id),
+			sqlgraph.To(enttenant.Table, enttenant.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entrole.TenantTable, entrole.TenantColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -4654,9 +4654,9 @@ func (c *RoleClient) QuerySite(_m *Role) *SiteQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(role.Table, role.FieldId, id),
-			sqlgraph.To(site.Table, site.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, role.SiteTable, role.SiteColumn),
+			sqlgraph.From(entrole.Table, entrole.FieldId, id),
+			sqlgraph.To(entsite.Table, entsite.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entrole.SiteTable, entrole.SiteColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -4670,9 +4670,9 @@ func (c *RoleClient) QueryApp(_m *Role) *HolderQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(role.Table, role.FieldId, id),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, role.AppTable, role.AppColumn),
+			sqlgraph.From(entrole.Table, entrole.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entrole.AppTable, entrole.AppColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -4784,7 +4784,7 @@ func (c *RowSealClient) DeleteOne(_m *RowSeal) *RowSealDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *RowSealClient) DeleteOneId(id uuid.UUID) *RowSealDeleteOne {
-	builder := c.Delete().Where(rowseal.Id(id))
+	builder := c.Delete().Where(entrowseal.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &RowSealDeleteOne{builder}
@@ -4801,7 +4801,7 @@ func (c *RowSealClient) Query() *RowSealQuery {
 
 // Get returns a RowSeal entity by its id.
 func (c *RowSealClient) Get(ctx context.Context, id uuid.UUID) (*RowSeal, error) {
-	return c.Query().Where(rowseal.Id(id)).Only(ctx)
+	return c.Query().Where(entrowseal.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -4917,7 +4917,7 @@ func (c *SessionClient) DeleteOne(_m *Session) *SessionDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *SessionClient) DeleteOneId(id uuid.UUID) *SessionDeleteOne {
-	builder := c.Delete().Where(session.Id(id))
+	builder := c.Delete().Where(entsession.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &SessionDeleteOne{builder}
@@ -4934,7 +4934,7 @@ func (c *SessionClient) Query() *SessionQuery {
 
 // Get returns a Session entity by its id.
 func (c *SessionClient) Get(ctx context.Context, id uuid.UUID) (*Session, error) {
-	return c.Query().Where(session.Id(id)).Only(ctx)
+	return c.Query().Where(entsession.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -4952,9 +4952,9 @@ func (c *SessionClient) QueryHolder(_m *Session) *HolderQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(session.Table, session.FieldId, id),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, session.HolderTable, session.HolderColumn),
+			sqlgraph.From(entsession.Table, entsession.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entsession.HolderTable, entsession.HolderColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -5066,7 +5066,7 @@ func (c *SiteClient) DeleteOne(_m *Site) *SiteDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *SiteClient) DeleteOneId(id uuid.UUID) *SiteDeleteOne {
-	builder := c.Delete().Where(site.Id(id))
+	builder := c.Delete().Where(entsite.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &SiteDeleteOne{builder}
@@ -5083,7 +5083,7 @@ func (c *SiteClient) Query() *SiteQuery {
 
 // Get returns a Site entity by its id.
 func (c *SiteClient) Get(ctx context.Context, id uuid.UUID) (*Site, error) {
-	return c.Query().Where(site.Id(id)).Only(ctx)
+	return c.Query().Where(entsite.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -5101,9 +5101,9 @@ func (c *SiteClient) QueryTenant(_m *Site) *TenantQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(site.Table, site.FieldId, id),
-			sqlgraph.To(tenant.Table, tenant.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, site.TenantTable, site.TenantColumn),
+			sqlgraph.From(entsite.Table, entsite.FieldId, id),
+			sqlgraph.To(enttenant.Table, enttenant.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entsite.TenantTable, entsite.TenantColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -5215,7 +5215,7 @@ func (c *SiteMembershipClient) DeleteOne(_m *SiteMembership) *SiteMembershipDele
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *SiteMembershipClient) DeleteOneId(id uuid.UUID) *SiteMembershipDeleteOne {
-	builder := c.Delete().Where(sitemembership.Id(id))
+	builder := c.Delete().Where(entsitemembership.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &SiteMembershipDeleteOne{builder}
@@ -5232,7 +5232,7 @@ func (c *SiteMembershipClient) Query() *SiteMembershipQuery {
 
 // Get returns a SiteMembership entity by its id.
 func (c *SiteMembershipClient) Get(ctx context.Context, id uuid.UUID) (*SiteMembership, error) {
-	return c.Query().Where(sitemembership.Id(id)).Only(ctx)
+	return c.Query().Where(entsitemembership.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -5250,9 +5250,9 @@ func (c *SiteMembershipClient) QueryHolder(_m *SiteMembership) *HolderQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(sitemembership.Table, sitemembership.FieldId, id),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, sitemembership.HolderTable, sitemembership.HolderColumn),
+			sqlgraph.From(entsitemembership.Table, entsitemembership.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entsitemembership.HolderTable, entsitemembership.HolderColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -5266,9 +5266,9 @@ func (c *SiteMembershipClient) QuerySite(_m *SiteMembership) *SiteQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(sitemembership.Table, sitemembership.FieldId, id),
-			sqlgraph.To(site.Table, site.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, sitemembership.SiteTable, sitemembership.SiteColumn),
+			sqlgraph.From(entsitemembership.Table, entsitemembership.FieldId, id),
+			sqlgraph.To(entsite.Table, entsite.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entsitemembership.SiteTable, entsitemembership.SiteColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -5380,7 +5380,7 @@ func (c *TeamClient) DeleteOne(_m *Team) *TeamDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *TeamClient) DeleteOneId(id uuid.UUID) *TeamDeleteOne {
-	builder := c.Delete().Where(team.Id(id))
+	builder := c.Delete().Where(entteam.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &TeamDeleteOne{builder}
@@ -5397,7 +5397,7 @@ func (c *TeamClient) Query() *TeamQuery {
 
 // Get returns a Team entity by its id.
 func (c *TeamClient) Get(ctx context.Context, id uuid.UUID) (*Team, error) {
-	return c.Query().Where(team.Id(id)).Only(ctx)
+	return c.Query().Where(entteam.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -5415,9 +5415,9 @@ func (c *TeamClient) QueryTenant(_m *Team) *TenantQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(team.Table, team.FieldId, id),
-			sqlgraph.To(tenant.Table, tenant.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, team.TenantTable, team.TenantColumn),
+			sqlgraph.From(entteam.Table, entteam.FieldId, id),
+			sqlgraph.To(enttenant.Table, enttenant.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entteam.TenantTable, entteam.TenantColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -5431,9 +5431,9 @@ func (c *TeamClient) QuerySite(_m *Team) *SiteQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(team.Table, team.FieldId, id),
-			sqlgraph.To(site.Table, site.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, team.SiteTable, team.SiteColumn),
+			sqlgraph.From(entteam.Table, entteam.FieldId, id),
+			sqlgraph.To(entsite.Table, entsite.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entteam.SiteTable, entteam.SiteColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -5545,7 +5545,7 @@ func (c *TeamMembershipClient) DeleteOne(_m *TeamMembership) *TeamMembershipDele
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *TeamMembershipClient) DeleteOneId(id uuid.UUID) *TeamMembershipDeleteOne {
-	builder := c.Delete().Where(teammembership.Id(id))
+	builder := c.Delete().Where(entteammembership.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &TeamMembershipDeleteOne{builder}
@@ -5562,7 +5562,7 @@ func (c *TeamMembershipClient) Query() *TeamMembershipQuery {
 
 // Get returns a TeamMembership entity by its id.
 func (c *TeamMembershipClient) Get(ctx context.Context, id uuid.UUID) (*TeamMembership, error) {
-	return c.Query().Where(teammembership.Id(id)).Only(ctx)
+	return c.Query().Where(entteammembership.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
@@ -5580,9 +5580,9 @@ func (c *TeamMembershipClient) QueryHolder(_m *TeamMembership) *HolderQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(teammembership.Table, teammembership.FieldId, id),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, teammembership.HolderTable, teammembership.HolderColumn),
+			sqlgraph.From(entteammembership.Table, entteammembership.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entteammembership.HolderTable, entteammembership.HolderColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -5596,9 +5596,9 @@ func (c *TeamMembershipClient) QueryTeam(_m *TeamMembership) *TeamQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(teammembership.Table, teammembership.FieldId, id),
-			sqlgraph.To(team.Table, team.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, teammembership.TeamTable, teammembership.TeamColumn),
+			sqlgraph.From(entteammembership.Table, entteammembership.FieldId, id),
+			sqlgraph.To(entteam.Table, entteam.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entteammembership.TeamTable, entteammembership.TeamColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -5612,9 +5612,9 @@ func (c *TeamMembershipClient) QueryRole(_m *TeamMembership) *RoleQuery {
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.Id
 		step := sqlgraph.NewStep(
-			sqlgraph.From(teammembership.Table, teammembership.FieldId, id),
-			sqlgraph.To(role.Table, role.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, teammembership.RoleTable, teammembership.RoleColumn),
+			sqlgraph.From(entteammembership.Table, entteammembership.FieldId, id),
+			sqlgraph.To(entrole.Table, entrole.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entteammembership.RoleTable, entteammembership.RoleColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -5726,7 +5726,7 @@ func (c *TenantClient) DeleteOne(_m *Tenant) *TenantDeleteOne {
 
 // DeleteOneId returns a builder for deleting the given entity by its id.
 func (c *TenantClient) DeleteOneId(id uuid.UUID) *TenantDeleteOne {
-	builder := c.Delete().Where(tenant.Id(id))
+	builder := c.Delete().Where(enttenant.Id(id))
 	builder.mutation.id = &id
 	builder.mutation.SetOp(OpDeleteOne)
 	return &TenantDeleteOne{builder}
@@ -5743,7 +5743,7 @@ func (c *TenantClient) Query() *TenantQuery {
 
 // Get returns a Tenant entity by its id.
 func (c *TenantClient) Get(ctx context.Context, id uuid.UUID) (*Tenant, error) {
-	return c.Query().Where(tenant.Id(id)).Only(ctx)
+	return c.Query().Where(enttenant.Id(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.

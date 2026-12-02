@@ -5,11 +5,12 @@ package ent
 import (
 	"context"
 
-	"github.com/lesomnus/roster/internal/ent/badge"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
+
+	entbadge "github.com/lesomnus/roster/internal/ent/badge"
 )
 
 // BadgeDelete is the builder for deleting a Badge entity.
@@ -40,7 +41,7 @@ func (_d *BadgeDelete) ExecX(ctx context.Context) int {
 }
 
 func (_d *BadgeDelete) sqlExec(ctx context.Context) (int, error) {
-	_spec := sqlgraph.NewDeleteSpec(badge.Table, sqlgraph.NewFieldSpec(badge.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewDeleteSpec(entbadge.Table, sqlgraph.NewFieldSpec(entbadge.FieldId, field.TypeUuid))
 	if ps := _d.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -74,7 +75,7 @@ func (_d *BadgeDeleteOne) Exec(ctx context.Context) error {
 	case err != nil:
 		return err
 	case n == 0:
-		return &NotFoundError{badge.Label}
+		return &NotFoundError{entbadge.Label}
 	default:
 		return nil
 	}

@@ -9,11 +9,11 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/binding"
-	"github.com/lesomnus/roster/internal/ent/group"
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/role"
-	"github.com/lesomnus/roster/internal/ent/site"
+	entbinding "github.com/lesomnus/roster/internal/ent/binding"
+	entgroup "github.com/lesomnus/roster/internal/ent/group"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entrole "github.com/lesomnus/roster/internal/ent/role"
+	entsite "github.com/lesomnus/roster/internal/ent/site"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -239,11 +239,11 @@ func (_c *BindingCreate) sqlSave(ctx context.Context) (*Binding, error) {
 func (_c *BindingCreate) createSpec() (*Binding, *sqlgraph.CreateSpec) {
 	var (
 		_node = &Binding{config: _c.config}
-		_spec = sqlgraph.NewCreateSpec(binding.Table, sqlgraph.NewFieldSpec(binding.FieldId, field.TypeUuid))
+		_spec = sqlgraph.NewCreateSpec(entbinding.Table, sqlgraph.NewFieldSpec(entbinding.FieldId, field.TypeUuid))
 	)
 	if _c.stored != nil {
 		_stored := &Binding{config: _c.config}
-		_spec.Returning = binding.Columns
+		_spec.Returning = entbinding.Columns
 		_spec.ScanValues = _stored.scanValues
 		_spec.Assign = func(columns []string, values []any) error {
 			if err := _stored.assignValues(columns, values); err != nil {
@@ -258,30 +258,30 @@ func (_c *BindingCreate) createSpec() (*Binding, *sqlgraph.CreateSpec) {
 		_spec.Id.Value = &id
 	}
 	if value, ok := _c.mutation.Labels(); ok {
-		_spec.SetField(binding.FieldLabels, field.TypeJson, value)
+		_spec.SetField(entbinding.FieldLabels, field.TypeJson, value)
 		_node.Labels = value
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
-		_spec.SetField(binding.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entbinding.FieldDateUpdated, field.TypeTime, value)
 		_node.DateUpdated = value
 	}
 	if value, ok := _c.mutation.DateErased(); ok {
-		_spec.SetField(binding.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entbinding.FieldDateErased, field.TypeTime, value)
 		_node.DateErased = &value
 	}
 	if value, ok := _c.mutation.DateCreated(); ok {
-		_spec.SetField(binding.FieldDateCreated, field.TypeTime, value)
+		_spec.SetField(entbinding.FieldDateCreated, field.TypeTime, value)
 		_node.DateCreated = value
 	}
 	if nodes := _c.mutation.RoleIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   binding.RoleTable,
-			Columns: []string{binding.RoleColumn},
+			Table:   entbinding.RoleTable,
+			Columns: []string{entbinding.RoleColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(role.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entrole.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {
@@ -294,11 +294,11 @@ func (_c *BindingCreate) createSpec() (*Binding, *sqlgraph.CreateSpec) {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   binding.SiteTable,
-			Columns: []string{binding.SiteColumn},
+			Table:   entbinding.SiteTable,
+			Columns: []string{entbinding.SiteColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(site.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entsite.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {
@@ -311,11 +311,11 @@ func (_c *BindingCreate) createSpec() (*Binding, *sqlgraph.CreateSpec) {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   binding.HolderTable,
-			Columns: []string{binding.HolderColumn},
+			Table:   entbinding.HolderTable,
+			Columns: []string{entbinding.HolderColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(holder.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entholder.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {
@@ -328,11 +328,11 @@ func (_c *BindingCreate) createSpec() (*Binding, *sqlgraph.CreateSpec) {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   binding.GroupTable,
-			Columns: []string{binding.GroupColumn},
+			Table:   entbinding.GroupTable,
+			Columns: []string{entbinding.GroupColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(group.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entgroup.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {
@@ -345,11 +345,11 @@ func (_c *BindingCreate) createSpec() (*Binding, *sqlgraph.CreateSpec) {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   binding.AppTable,
-			Columns: []string{binding.AppColumn},
+			Table:   entbinding.AppTable,
+			Columns: []string{entbinding.AppColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(holder.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entholder.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {

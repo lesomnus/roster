@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/lesomnus/roster/rstr"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
@@ -77,7 +77,7 @@ func (e HolderEdges) TenantOrErr() (*Tenant, error) {
 	if e.Tenant != nil {
 		return e.Tenant, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: tenant.Label}
+		return nil, &NotFoundError{label: enttenant.Label}
 	}
 	return nil, &NotLoadedError{edge: "tenant"}
 }
@@ -87,22 +87,22 @@ func (*Holder) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case holder.FieldLabels:
+		case entholder.FieldLabels:
 			values[i] = new([]byte)
-		case holder.FieldDirectoryStanding:
+		case entholder.FieldDirectoryStanding:
 			values[i] = new(sql.NullInt64)
-		case holder.FieldAlias, holder.FieldName, holder.FieldDesc, holder.FieldDirectorySubject, holder.FieldDirectoryAddress, holder.FieldDirectoryName:
+		case entholder.FieldAlias, entholder.FieldName, entholder.FieldDesc, entholder.FieldDirectorySubject, entholder.FieldDirectoryAddress, entholder.FieldDirectoryName:
 			values[i] = new(sql.NullString)
-		case holder.FieldDateUpdated, holder.FieldDateErased, holder.FieldDateCreated, holder.FieldDateInvalidated, holder.FieldDateDisabled:
+		case entholder.FieldDateUpdated, entholder.FieldDateErased, entholder.FieldDateCreated, entholder.FieldDateInvalidated, entholder.FieldDateDisabled:
 			values[i] = new(sql.NullTime)
-		case holder.FieldId, holder.FieldTenantId:
+		case entholder.FieldId, entholder.FieldTenantId:
 			values[i] = new(uuid.UUID)
-		case holder.FieldProfile:
-			values[i] = holder.ValueScanner.Profile.ScanValue()
-		case holder.FieldData:
-			values[i] = holder.ValueScanner.Data.ScanValue()
-		case holder.FieldPortrait:
-			values[i] = holder.ValueScanner.Portrait.ScanValue()
+		case entholder.FieldProfile:
+			values[i] = entholder.ValueScanner.Profile.ScanValue()
+		case entholder.FieldData:
+			values[i] = entholder.ValueScanner.Data.ScanValue()
+		case entholder.FieldPortrait:
+			values[i] = entholder.ValueScanner.Portrait.ScanValue()
 		default:
 			values[i] = new(sql.UnknownType)
 		}
@@ -118,31 +118,31 @@ func (_m *Holder) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case holder.FieldId:
+		case entholder.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case holder.FieldAlias:
+		case entholder.FieldAlias:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field alias", values[i])
 			} else if value.Valid {
 				_m.Alias = value.String
 			}
-		case holder.FieldName:
+		case entholder.FieldName:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field name", values[i])
 			} else if value.Valid {
 				_m.Name = value.String
 			}
-		case holder.FieldDesc:
+		case entholder.FieldDesc:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field desc", values[i])
 			} else if value.Valid {
 				_m.Desc = value.String
 			}
-		case holder.FieldLabels:
+		case entholder.FieldLabels:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field labels", values[i])
 			} else if value != nil && len(*value) > 0 {
@@ -150,85 +150,85 @@ func (_m *Holder) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field labels: %w", err)
 				}
 			}
-		case holder.FieldDateUpdated:
+		case entholder.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case holder.FieldDateErased:
+		case entholder.FieldDateErased:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_erased", values[i])
 			} else if value.Valid {
 				_m.DateErased = new(time.Time)
 				*_m.DateErased = value.Time
 			}
-		case holder.FieldDateCreated:
+		case entholder.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case holder.FieldProfile:
-			if value, err := holder.ValueScanner.Profile.FromValue(values[i]); err != nil {
+		case entholder.FieldProfile:
+			if value, err := entholder.ValueScanner.Profile.FromValue(values[i]); err != nil {
 				return err
 			} else {
 				_m.Profile = value
 			}
-		case holder.FieldData:
-			if value, err := holder.ValueScanner.Data.FromValue(values[i]); err != nil {
+		case entholder.FieldData:
+			if value, err := entholder.ValueScanner.Data.FromValue(values[i]); err != nil {
 				return err
 			} else {
 				_m.Data = value
 			}
-		case holder.FieldDateInvalidated:
+		case entholder.FieldDateInvalidated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_invalidated", values[i])
 			} else if value.Valid {
 				_m.DateInvalidated = new(time.Time)
 				*_m.DateInvalidated = value.Time
 			}
-		case holder.FieldDateDisabled:
+		case entholder.FieldDateDisabled:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_disabled", values[i])
 			} else if value.Valid {
 				_m.DateDisabled = new(time.Time)
 				*_m.DateDisabled = value.Time
 			}
-		case holder.FieldDirectoryStanding:
+		case entholder.FieldDirectoryStanding:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field directory_standing", values[i])
 			} else if value.Valid {
 				_m.DirectoryStanding = int32(value.Int64)
 			}
-		case holder.FieldPortrait:
-			if value, err := holder.ValueScanner.Portrait.FromValue(values[i]); err != nil {
+		case entholder.FieldPortrait:
+			if value, err := entholder.ValueScanner.Portrait.FromValue(values[i]); err != nil {
 				return err
 			} else {
 				_m.Portrait = value
 			}
-		case holder.FieldDirectorySubject:
+		case entholder.FieldDirectorySubject:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field directory_subject", values[i])
 			} else if value.Valid {
 				_m.DirectorySubject = new(string)
 				*_m.DirectorySubject = value.String
 			}
-		case holder.FieldDirectoryAddress:
+		case entholder.FieldDirectoryAddress:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field directory_address", values[i])
 			} else if value.Valid {
 				_m.DirectoryAddress = new(string)
 				*_m.DirectoryAddress = value.String
 			}
-		case holder.FieldDirectoryName:
+		case entholder.FieldDirectoryName:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field directory_name", values[i])
 			} else if value.Valid {
 				_m.DirectoryName = new(string)
 				*_m.DirectoryName = value.String
 			}
-		case holder.FieldTenantId:
+		case entholder.FieldTenantId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field tenant_id", values[i])
 			} else if value != nil {

@@ -8,8 +8,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/badge"
-	"github.com/lesomnus/roster/internal/ent/holder"
+	entbadge "github.com/lesomnus/roster/internal/ent/badge"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 )
@@ -60,7 +60,7 @@ func (e BadgeEdges) HolderOrErr() (*Holder, error) {
 	if e.Holder != nil {
 		return e.Holder, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: holder.Label}
+		return nil, &NotFoundError{label: entholder.Label}
 	}
 	return nil, &NotLoadedError{edge: "holder"}
 }
@@ -70,15 +70,15 @@ func (*Badge) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case badge.FieldSecret:
+		case entbadge.FieldSecret:
 			values[i] = new([]byte)
-		case badge.FieldFailures:
+		case entbadge.FieldFailures:
 			values[i] = new(sql.NullInt64)
-		case badge.FieldCode:
+		case entbadge.FieldCode:
 			values[i] = new(sql.NullString)
-		case badge.FieldDateLocked, badge.FieldDateRotated, badge.FieldDateUpdated, badge.FieldDateErased, badge.FieldDateCreated:
+		case entbadge.FieldDateLocked, entbadge.FieldDateRotated, entbadge.FieldDateUpdated, entbadge.FieldDateErased, entbadge.FieldDateCreated:
 			values[i] = new(sql.NullTime)
-		case badge.FieldId, badge.FieldTenantId, badge.FieldHolderId:
+		case entbadge.FieldId, entbadge.FieldTenantId, entbadge.FieldHolderId:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -95,19 +95,19 @@ func (_m *Badge) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case badge.FieldId:
+		case entbadge.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case badge.FieldCode:
+		case entbadge.FieldCode:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field code", values[i])
 			} else if value.Valid {
 				_m.Code = value.String
 			}
-		case badge.FieldSecret:
+		case entbadge.FieldSecret:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field secret", values[i])
 			} else if value != nil {
@@ -116,52 +116,52 @@ func (_m *Badge) assignValues(columns []string, values []any) error {
 					_m.Secret = []byte{}
 				}
 			}
-		case badge.FieldFailures:
+		case entbadge.FieldFailures:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field failures", values[i])
 			} else if value.Valid {
 				_m.Failures = int32(value.Int64)
 			}
-		case badge.FieldDateLocked:
+		case entbadge.FieldDateLocked:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_locked", values[i])
 			} else if value.Valid {
 				_m.DateLocked = new(time.Time)
 				*_m.DateLocked = value.Time
 			}
-		case badge.FieldDateRotated:
+		case entbadge.FieldDateRotated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_rotated", values[i])
 			} else if value.Valid {
 				_m.DateRotated = new(time.Time)
 				*_m.DateRotated = value.Time
 			}
-		case badge.FieldTenantId:
+		case entbadge.FieldTenantId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field tenant_id", values[i])
 			} else if value != nil {
 				_m.TenantId = *value
 			}
-		case badge.FieldDateUpdated:
+		case entbadge.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case badge.FieldDateErased:
+		case entbadge.FieldDateErased:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_erased", values[i])
 			} else if value.Valid {
 				_m.DateErased = new(time.Time)
 				*_m.DateErased = value.Time
 			}
-		case badge.FieldDateCreated:
+		case entbadge.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case badge.FieldHolderId:
+		case entbadge.FieldHolderId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field holder_id", values[i])
 			} else if value != nil {

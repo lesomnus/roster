@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/continuation"
-	"github.com/lesomnus/roster/internal/ent/holder"
+	entcontinuation "github.com/lesomnus/roster/internal/ent/continuation"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -206,11 +206,11 @@ func (_c *ContinuationCreate) sqlSave(ctx context.Context) (*Continuation, error
 func (_c *ContinuationCreate) createSpec() (*Continuation, *sqlgraph.CreateSpec) {
 	var (
 		_node = &Continuation{config: _c.config}
-		_spec = sqlgraph.NewCreateSpec(continuation.Table, sqlgraph.NewFieldSpec(continuation.FieldId, field.TypeUuid))
+		_spec = sqlgraph.NewCreateSpec(entcontinuation.Table, sqlgraph.NewFieldSpec(entcontinuation.FieldId, field.TypeUuid))
 	)
 	if _c.stored != nil {
 		_stored := &Continuation{config: _c.config}
-		_spec.Returning = continuation.Columns
+		_spec.Returning = entcontinuation.Columns
 		_spec.ScanValues = _stored.scanValues
 		_spec.Assign = func(columns []string, values []any) error {
 			if err := _stored.assignValues(columns, values); err != nil {
@@ -225,46 +225,46 @@ func (_c *ContinuationCreate) createSpec() (*Continuation, *sqlgraph.CreateSpec)
 		_spec.Id.Value = &id
 	}
 	if value, ok := _c.mutation.Satisfied(); ok {
-		_spec.SetField(continuation.FieldSatisfied, field.TypeJson, value)
+		_spec.SetField(entcontinuation.FieldSatisfied, field.TypeJson, value)
 		_node.Satisfied = value
 	}
 	if value, ok := _c.mutation.Secret(); ok {
-		_spec.SetField(continuation.FieldSecret, field.TypeBytes, value)
+		_spec.SetField(entcontinuation.FieldSecret, field.TypeBytes, value)
 		_node.Secret = value
 	}
 	if value, ok := _c.mutation.IssuedTo(); ok {
-		_spec.SetField(continuation.FieldIssuedTo, field.TypeBytes, value)
+		_spec.SetField(entcontinuation.FieldIssuedTo, field.TypeBytes, value)
 		_node.IssuedTo = value
 	}
 	if value, ok := _c.mutation.MeteredBy(); ok {
-		_spec.SetField(continuation.FieldMeteredBy, field.TypeUuid, value)
+		_spec.SetField(entcontinuation.FieldMeteredBy, field.TypeUuid, value)
 		_node.MeteredBy = &value
 	}
 	if value, ok := _c.mutation.DateExpired(); ok {
-		_spec.SetField(continuation.FieldDateExpired, field.TypeTime, value)
+		_spec.SetField(entcontinuation.FieldDateExpired, field.TypeTime, value)
 		_node.DateExpired = &value
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
-		_spec.SetField(continuation.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entcontinuation.FieldDateUpdated, field.TypeTime, value)
 		_node.DateUpdated = value
 	}
 	if value, ok := _c.mutation.DateErased(); ok {
-		_spec.SetField(continuation.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entcontinuation.FieldDateErased, field.TypeTime, value)
 		_node.DateErased = &value
 	}
 	if value, ok := _c.mutation.DateCreated(); ok {
-		_spec.SetField(continuation.FieldDateCreated, field.TypeTime, value)
+		_spec.SetField(entcontinuation.FieldDateCreated, field.TypeTime, value)
 		_node.DateCreated = value
 	}
 	if nodes := _c.mutation.HolderIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   continuation.HolderTable,
-			Columns: []string{continuation.HolderColumn},
+			Table:   entcontinuation.HolderTable,
+			Columns: []string{entcontinuation.HolderColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(holder.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entholder.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {

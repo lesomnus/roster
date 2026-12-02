@@ -8,9 +8,9 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/email"
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/identity"
+	entemail "github.com/lesomnus/roster/internal/ent/email"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entidentity "github.com/lesomnus/roster/internal/ent/identity"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 )
@@ -61,7 +61,7 @@ func (e EmailEdges) HolderOrErr() (*Holder, error) {
 	if e.Holder != nil {
 		return e.Holder, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: holder.Label}
+		return nil, &NotFoundError{label: entholder.Label}
 	}
 	return nil, &NotLoadedError{edge: "holder"}
 }
@@ -72,7 +72,7 @@ func (e EmailEdges) VouchedByOrErr() (*Identity, error) {
 	if e.VouchedBy != nil {
 		return e.VouchedBy, nil
 	} else if e.loadedTypes[1] {
-		return nil, &NotFoundError{label: identity.Label}
+		return nil, &NotFoundError{label: entidentity.Label}
 	}
 	return nil, &NotLoadedError{edge: "vouched_by"}
 }
@@ -82,15 +82,15 @@ func (*Email) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case email.FieldEnteredBy:
+		case entemail.FieldEnteredBy:
 			values[i] = new([]byte)
-		case email.FieldAddress:
+		case entemail.FieldAddress:
 			values[i] = new(sql.NullString)
-		case email.FieldDateVerified, email.FieldDateUpdated, email.FieldDateErased, email.FieldDateCreated:
+		case entemail.FieldDateVerified, entemail.FieldDateUpdated, entemail.FieldDateErased, entemail.FieldDateCreated:
 			values[i] = new(sql.NullTime)
-		case email.FieldVouchedById:
+		case entemail.FieldVouchedById:
 			values[i] = new(sql.Null[uuid.UUID])
-		case email.FieldId, email.FieldTenantId, email.FieldHolderId:
+		case entemail.FieldId, entemail.FieldTenantId, entemail.FieldHolderId:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -107,63 +107,63 @@ func (_m *Email) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case email.FieldId:
+		case entemail.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case email.FieldAddress:
+		case entemail.FieldAddress:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field address", values[i])
 			} else if value.Valid {
 				_m.Address = value.String
 			}
-		case email.FieldDateVerified:
+		case entemail.FieldDateVerified:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_verified", values[i])
 			} else if value.Valid {
 				_m.DateVerified = new(time.Time)
 				*_m.DateVerified = value.Time
 			}
-		case email.FieldEnteredBy:
+		case entemail.FieldEnteredBy:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field entered_by", values[i])
 			} else if value != nil {
 				_m.EnteredBy = value
 			}
-		case email.FieldTenantId:
+		case entemail.FieldTenantId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field tenant_id", values[i])
 			} else if value != nil {
 				_m.TenantId = *value
 			}
-		case email.FieldDateUpdated:
+		case entemail.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case email.FieldDateErased:
+		case entemail.FieldDateErased:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_erased", values[i])
 			} else if value.Valid {
 				_m.DateErased = new(time.Time)
 				*_m.DateErased = value.Time
 			}
-		case email.FieldDateCreated:
+		case entemail.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case email.FieldHolderId:
+		case entemail.FieldHolderId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field holder_id", values[i])
 			} else if value != nil {
 				_m.HolderId = *value
 			}
-		case email.FieldVouchedById:
+		case entemail.FieldVouchedById:
 			if value, ok := values[i].(*sql.Null[uuid.UUID]); !ok {
 				return fmt.Errorf("unexpected type %T for field vouched_by_id", values[i])
 			} else if value.Valid {

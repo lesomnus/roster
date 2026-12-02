@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/phone"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entphone "github.com/lesomnus/roster/internal/ent/phone"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -181,11 +181,11 @@ func (_c *PhoneCreate) sqlSave(ctx context.Context) (*Phone, error) {
 func (_c *PhoneCreate) createSpec() (*Phone, *sqlgraph.CreateSpec) {
 	var (
 		_node = &Phone{config: _c.config}
-		_spec = sqlgraph.NewCreateSpec(phone.Table, sqlgraph.NewFieldSpec(phone.FieldId, field.TypeUuid))
+		_spec = sqlgraph.NewCreateSpec(entphone.Table, sqlgraph.NewFieldSpec(entphone.FieldId, field.TypeUuid))
 	)
 	if _c.stored != nil {
 		_stored := &Phone{config: _c.config}
-		_spec.Returning = phone.Columns
+		_spec.Returning = entphone.Columns
 		_spec.ScanValues = _stored.scanValues
 		_spec.Assign = func(columns []string, values []any) error {
 			if err := _stored.assignValues(columns, values); err != nil {
@@ -200,38 +200,38 @@ func (_c *PhoneCreate) createSpec() (*Phone, *sqlgraph.CreateSpec) {
 		_spec.Id.Value = &id
 	}
 	if value, ok := _c.mutation.Number(); ok {
-		_spec.SetField(phone.FieldNumber, field.TypeString, value)
+		_spec.SetField(entphone.FieldNumber, field.TypeString, value)
 		_node.Number = value
 	}
 	if value, ok := _c.mutation.Kind(); ok {
-		_spec.SetField(phone.FieldKind, field.TypeString, value)
+		_spec.SetField(entphone.FieldKind, field.TypeString, value)
 		_node.Kind = value
 	}
 	if value, ok := _c.mutation.TenantId(); ok {
-		_spec.SetField(phone.FieldTenantId, field.TypeUuid, value)
+		_spec.SetField(entphone.FieldTenantId, field.TypeUuid, value)
 		_node.TenantId = value
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
-		_spec.SetField(phone.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entphone.FieldDateUpdated, field.TypeTime, value)
 		_node.DateUpdated = value
 	}
 	if value, ok := _c.mutation.DateErased(); ok {
-		_spec.SetField(phone.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entphone.FieldDateErased, field.TypeTime, value)
 		_node.DateErased = &value
 	}
 	if value, ok := _c.mutation.DateCreated(); ok {
-		_spec.SetField(phone.FieldDateCreated, field.TypeTime, value)
+		_spec.SetField(entphone.FieldDateCreated, field.TypeTime, value)
 		_node.DateCreated = value
 	}
 	if nodes := _c.mutation.HolderIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   phone.HolderTable,
-			Columns: []string{phone.HolderColumn},
+			Table:   entphone.HolderTable,
+			Columns: []string{entphone.HolderColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(holder.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entholder.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {

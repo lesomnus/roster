@@ -8,9 +8,9 @@ import (
 	"math"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/hostproof"
+	enthostproof "github.com/lesomnus/roster/internal/ent/hostproof"
 	"github.com/lesomnus/roster/internal/ent/predicate"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -21,7 +21,7 @@ import (
 type HostProofQuery struct {
 	config
 	ctx        *QueryContext
-	order      []hostproof.OrderOption
+	order      []enthostproof.OrderOption
 	inters     []Interceptor
 	predicates []predicate.HostProof
 	withTenant *TenantQuery
@@ -57,7 +57,7 @@ func (_q *HostProofQuery) Unique(unique bool) *HostProofQuery {
 }
 
 // Order specifies how the records should be ordered.
-func (_q *HostProofQuery) Order(o ...hostproof.OrderOption) *HostProofQuery {
+func (_q *HostProofQuery) Order(o ...enthostproof.OrderOption) *HostProofQuery {
 	_q.order = append(_q.order, o...)
 	return _q
 }
@@ -74,9 +74,9 @@ func (_q *HostProofQuery) QueryTenant() *TenantQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(hostproof.Table, hostproof.FieldId, selector),
-			sqlgraph.To(tenant.Table, tenant.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, hostproof.TenantTable, hostproof.TenantColumn),
+			sqlgraph.From(enthostproof.Table, enthostproof.FieldId, selector),
+			sqlgraph.To(enttenant.Table, enttenant.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, enthostproof.TenantTable, enthostproof.TenantColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -92,7 +92,7 @@ func (_q *HostProofQuery) First(ctx context.Context) (*HostProof, error) {
 		return nil, err
 	}
 	if len(nodes) == 0 {
-		return nil, &NotFoundError{hostproof.Label}
+		return nil, &NotFoundError{enthostproof.Label}
 	}
 	return nodes[0], nil
 }
@@ -114,7 +114,7 @@ func (_q *HostProofQuery) FirstId(ctx context.Context) (id uuid.UUID, err error)
 		return
 	}
 	if len(ids) == 0 {
-		err = &NotFoundError{hostproof.Label}
+		err = &NotFoundError{enthostproof.Label}
 		return
 	}
 	return ids[0], nil
@@ -141,9 +141,9 @@ func (_q *HostProofQuery) Only(ctx context.Context) (*HostProof, error) {
 	case 1:
 		return nodes[0], nil
 	case 0:
-		return nil, &NotFoundError{hostproof.Label}
+		return nil, &NotFoundError{enthostproof.Label}
 	default:
-		return nil, &NotSingularError{hostproof.Label}
+		return nil, &NotSingularError{enthostproof.Label}
 	}
 }
 
@@ -168,9 +168,9 @@ func (_q *HostProofQuery) OnlyId(ctx context.Context) (id uuid.UUID, err error) 
 	case 1:
 		id = ids[0]
 	case 0:
-		err = &NotFoundError{hostproof.Label}
+		err = &NotFoundError{enthostproof.Label}
 	default:
-		err = &NotSingularError{hostproof.Label}
+		err = &NotSingularError{enthostproof.Label}
 	}
 	return
 }
@@ -209,7 +209,7 @@ func (_q *HostProofQuery) Ids(ctx context.Context) (ids []uuid.UUID, err error) 
 		_q.Unique(true)
 	}
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryIds)
-	if err = _q.Select(hostproof.FieldId).Scan(ctx, &ids); err != nil {
+	if err = _q.Select(enthostproof.FieldId).Scan(ctx, &ids); err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -273,7 +273,7 @@ func (_q *HostProofQuery) Clone() *HostProofQuery {
 	return &HostProofQuery{
 		config:     _q.config,
 		ctx:        _q.ctx.Clone(),
-		order:      append([]hostproof.OrderOption{}, _q.order...),
+		order:      append([]enthostproof.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.HostProof{}, _q.predicates...),
 		withTenant: _q.withTenant.Clone(),
@@ -306,14 +306,14 @@ func (_q *HostProofQuery) WithTenant(opts ...func(*TenantQuery)) *HostProofQuery
 //	}
 //
 //	client.HostProof.Query().
-//		GroupBy(hostproof.FieldName).
+//		GroupBy(enthostproof.FieldName).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *HostProofQuery) GroupBy(field string, fields ...string) *HostProofGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
 	grbuild := &HostProofGroupBy{build: _q}
 	grbuild.flds = &_q.ctx.Fields
-	grbuild.label = hostproof.Label
+	grbuild.label = enthostproof.Label
 	grbuild.scan = grbuild.Scan
 	return grbuild
 }
@@ -328,12 +328,12 @@ func (_q *HostProofQuery) GroupBy(field string, fields ...string) *HostProofGrou
 //	}
 //
 //	client.HostProof.Query().
-//		Select(hostproof.FieldName).
+//		Select(enthostproof.FieldName).
 //		Scan(ctx, &v)
 func (_q *HostProofQuery) Select(fields ...string) *HostProofSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
 	sbuild := &HostProofSelect{HostProofQuery: _q}
-	sbuild.label = hostproof.Label
+	sbuild.label = enthostproof.Label
 	sbuild.flds, sbuild.scan = &_q.ctx.Fields, sbuild.Scan
 	return sbuild
 }
@@ -355,7 +355,7 @@ func (_q *HostProofQuery) prepareQuery(ctx context.Context) error {
 		}
 	}
 	for _, f := range _q.ctx.Fields {
-		if !hostproof.ValidColumn(f) {
+		if !enthostproof.ValidColumn(f) {
 			return &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 		}
 	}
@@ -420,7 +420,7 @@ func (_q *HostProofQuery) loadTenant(ctx context.Context, query *TenantQuery, no
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(tenant.IdIn(ids...))
+	query.Where(enttenant.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -450,7 +450,7 @@ func (_q *HostProofQuery) sqlCount(ctx context.Context) (int, error) {
 }
 
 func (_q *HostProofQuery) querySpec() *sqlgraph.QuerySpec {
-	_spec := sqlgraph.NewQuerySpec(hostproof.Table, hostproof.Columns, sqlgraph.NewFieldSpec(hostproof.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewQuerySpec(enthostproof.Table, enthostproof.Columns, sqlgraph.NewFieldSpec(enthostproof.FieldId, field.TypeUuid))
 	_spec.From = _q.sql
 	if unique := _q.ctx.Unique; unique != nil {
 		_spec.Unique = *unique
@@ -459,14 +459,14 @@ func (_q *HostProofQuery) querySpec() *sqlgraph.QuerySpec {
 	}
 	if fields := _q.ctx.Fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, hostproof.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, enthostproof.FieldId)
 		for i := range fields {
-			if fields[i] != hostproof.FieldId {
+			if fields[i] != enthostproof.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
 		if _q.withTenant != nil {
-			_spec.Node.AddColumnOnce(hostproof.FieldTenantId)
+			_spec.Node.AddColumnOnce(enthostproof.FieldTenantId)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -494,10 +494,10 @@ func (_q *HostProofQuery) querySpec() *sqlgraph.QuerySpec {
 
 func (_q *HostProofQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	builder := sql.Dialect(_q.driver.Dialect())
-	t1 := builder.Table(hostproof.Table)
+	t1 := builder.Table(enthostproof.Table)
 	columns := _q.ctx.Fields
 	if len(columns) == 0 {
-		columns = hostproof.Columns
+		columns = enthostproof.Columns
 	}
 	selector := builder.Select(t1.Columns(columns...)...).From(t1)
 	if _q.sql != nil {
