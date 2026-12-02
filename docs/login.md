@@ -185,8 +185,9 @@ the challenge, draws the same `frontdoor` forms **and the operator's providers**
 and answers `acceptLoginRequest{subject}` with a `Holder.id` either way. The
 consent hop then reads the person once, *as them*, and puts `preferred_username`,
 `name`, `teams`, a **verified** address and -- for a relying party that grants on
-names -- the `groups` shown to that client into the `id_token`, each only if the
-client asked for the scope that carries it. What it never puts there is `methods`
+names -- the `groups` shown to that client, and for one that grants on accounts
+at a provider, the `identities` linked to them, into the `id_token`, each only
+if the client asked for the scope that carries it. What it never puts there is `methods`
 -- roster's answer about roster, which a product holding a copy of would hold a
 stale one.
 
@@ -349,7 +350,7 @@ sequenceDiagram
 | the first form | `VouchService.Delegate` | 204 signed in · 200 one factor proved, another to prove · 401 everything else. `Delegate` and not `Verify` because a yes has to come back with the `rd_` the consent hop reads `Me.Get` with. Where the tenant says `config.routed_only` and what was typed is an address at a mail domain that names a connection (`FrontService.WhereFrom`), roster is not asked: 403 with where that domain's people sign in (§ *A domain's people, through their domain's connection only*) |
 | the second form | `VouchService.Delegate` with the continuation | the app holds no half-signed-in state: the continuation is roster's, short-lived and single-use |
 | the accept | `MeService.Get`, as the person; `PUT …/login/accept` | **`subject` is the `Holder.id`.** Nobody is named until every form is answered -- accepting after the first would hand a product a token for somebody who proved half of what the deployment asked for. And nobody is named but **the sign-in made at this challenge, still standing**: the session answers the challenge its form was posted at and no other, in that challenge's tenant, and roster is asked who is there before Hydra is told -- signed out of, signed out everywhere or suspended is a 401 and Hydra hears nothing (§ *The last hop answers the sign-in made for it*) |
-| the claims | `MeService.Get`, as the person | `preferred_username`, `name`, `teams`, a **verified** address, `groups` -- each only if the client asked for the scope that carries it, and each as § *What a token says of somebody* says. Never `methods`. `teams` is the aliases of the person's teams -- an organisation's structure, and nothing a product should grant on. It was `groups`, which relying parties read as permission groups; roster's own `Group`s are in a token only as `groups`, and only the ones a `GroupExposure` shows to the client the token is for (§ *A relying party that grants on groups*) -- what somebody may do is otherwise `HolderService/Reaches` ([apps.md](apps.md)) |
+| the claims | `MeService.Get`, as the person | `preferred_username`, `name`, `teams`, a **verified** address, `groups`, `identities` -- each only if the client asked for the scope that carries it, and each as § *What a token says of somebody* says. Never `methods`. `teams` is the aliases of the person's teams -- an organisation's structure, and nothing a product should grant on. It was `groups`, which relying parties read as permission groups; roster's own `Group`s are in a token only as `groups`, and only the ones a `GroupExposure` shows to the client the token is for (§ *A relying party that grants on groups*) -- what somebody may do is otherwise `HolderService/Reaches` ([apps.md](apps.md)) |
 | the grant | `PUT …/consent/accept` | `consent: skip` grants and draws nothing; `ask` draws the screen and `POST /consent` is its answer, told `{redirect_to}` as the accept is. A device's flow is drawn the screen either way. With nobody here to read the subject -- a session that ended between the hops of one flow, or somebody signed out everywhere or suspended between them -- the client is refused with `login_required` (`PUT …/consent/reject`) rather than granted `sub` alone, **whatever it asked for**: the read is also how this hop knows the subject is still somebody |
 
 The delegation this app minted is **kept** after the grant, for as long as Hydra
@@ -627,6 +628,7 @@ carries it; the access token carries nothing of roster's.
 | `teams` | `profile` | the aliases of the teams they are in, each once and in order. The site is not said, so a team of one name at two sites is one word. Absent for somebody in none |
 | `email`, `email_verified` | `email` | the address they **proved first**, of the ones they still have: the earliest `Email.date_verified`, and of two stamped at one instant the row written first. Proving another address does not change it, and nor does proving it again -- a link confirmed a second time, a directory vouching for it at each sign-in -- since a proof of an address already proved leaves the moment it was first proved; erasing it makes the next one proved the answer, and an address erased and written again is proved anew. An address nobody proved is never said, so `email_verified` is never false, and somebody with none proved has neither claim |
 | `groups` | `groups` | the aliases of their groups that are shown to this client, in order; present and empty when none is (§ *A relying party that grants on groups*) |
+| `identities` | `identities` | every account at a provider linked to them, each `<provider>:<subject>` (`github:10667035`), in order and each once; present and empty when they have none (§ *A relying party that grants on an account*) |
 
 **Every claim is a copy, made when consent is answered.** The person is read
 once, at the consent hop -- of every authorization flow, the ones Hydra answers
@@ -639,7 +641,7 @@ authorization endpoint, and what it does to a refresh token already issued is:
 | --- | --- |
 | they were suspended or erased, signed out everywhere, or their tenant closed | **ended**. The Login App hears it and has Hydra revoke every client's grant for them -- *signing somebody out in roster reaches Hydra*, above |
 | a group or a team was taken from them, or given; a group of theirs was erased | mints on, with the `groups` and `teams` of the last consent. roster says only that what they may call may have changed (`SYNC_REASON_REACH`), which is no sign-out and tells Hydra nothing |
-| a group stopped being shown to the client; an address was proved, erased or moved; their alias or their name changed | mints on, with the old claims. Nothing tells the Login App |
+| a group stopped being shown to the client; an address was proved, erased or moved; an account at a provider was linked to them or taken away; their alias or their name changed | mints on, with the old claims. Nothing tells the Login App |
 
 An access token already issued verifies until it expires, in every row. And no
 registration this repository ships sets a refresh lifetime
@@ -655,7 +657,8 @@ contoso and fabrikam can each have an `erin`, and each somebody at
 to its tenant -- by a link a front door mailed for it, on the word of a
 directory it connected, or by a key it lets mint such a link and spend it --
 and is held against no other tenant's. `groups` and `teams` are names a
-tenant's administrator chose. So a product that serves several tenants **keys
+tenant's administrator chose, and `identities` the accounts a tenant linked:
+one account at a provider may be linked to a person of each. So a product that serves several tenants **keys
 its accounts on `sub`**, and never on an address or a username read across
 tenants. It tells its tenants apart by the **redirect**: it registers one
 `redirect_uri` for each, at a name that tenant claimed, a flow is about the
@@ -702,6 +705,47 @@ already issued verifies until it expires.
 (`claimMappings.groups.prefix: "roster:"`), so that a group's name can never be
 one the cluster gives meaning to on its own. roster's aliases cannot spell
 `system:` anyway; the prefix keeps it so whatever an alias may hold later.
+
+### A relying party that grants on an account
+
+Some allow lists are written by somebody with no view of roster: a static
+site's, kept by whoever runs the site. They cannot name a holder or a group of
+roster's, and they can name what the world outside calls somebody -- an
+address, or an account at a provider (*GitHub's account 10667035*). For them
+the token carries `identities`:
+
+- **Only for a client registered for the `identities` scope**, as `groups` is.
+  It is not in `profile` or `email`: account numbers are for a relying party
+  registered to be told them.
+- **Every account at a provider linked to the person**, each
+  `<provider>:<subject>` -- `github:10667035` -- in order and each once, and
+  nothing else of it. The provider is the connection's name, which is held to
+  an alias's grammar (lower-case letters, digits and single hyphens) and has no
+  colon in it; the subject is the provider's own identifier and may hold
+  anything, colons included. So **split it at the first colon**.
+- **Whichever they signed in through this time, and whether or not any sign-in
+  has used it yet.** The claim is roster's word that these accounts are this
+  person's, and an account an administrator linked ahead of the person's first
+  sign-in is that word too.
+- **Present whenever the scope is**, and empty when they have none, for
+  `groups`' reason.
+
+Two administrators then say one thing each, on their own side: roster's links
+the account to a person, the site's allows the account, and neither alone lets
+anybody in. Which means **a relying party that grants on it trusts whoever may
+write an identity in that tenant**, exactly as one that grants on `groups`
+trusts whoever may write a membership: whoever holds `IdentityService/Add` or
+`/Resubject` where the person is, a front door's `Attest` of an account it saw the provider
+sign in, a directory provisioning through its connection, an operator at
+`admin.addr` ([usage/permissions.md](usage/permissions.md) § *And you cannot
+write a way into an account wider than yours*). An account is also a way in,
+so those writes are guarded already as what they are. And it is one tenant's
+word: a product of several tenants reads it beside the redirect the flow came
+back to, as every claim but `sub` (§ *What a token says of somebody*).
+
+It is a copy read at consent, as every claim is: an account linked or taken
+away reaches the relying party at the next flow through the authorization
+endpoint, and a refresh mints on with the old list.
 
 ### The app's own session, and why it is not shorter
 

@@ -506,6 +506,17 @@ token carries the group only to a client a `GroupExposure` shows it to. The
 membership is then guarded by who may change it, and what it grants is the
 relying party's mapping.
 
+A relying party that grants on an account at a provider -- a token's
+`identities`, `github:10667035`, against an allow list written by somebody with
+no view of roster ([login.md](../login.md) § *A relying party that grants on
+an account*) -- gets its guard from whoever may link an account to a person in
+the tenant, as one granting on `groups` gets it from whoever may change a
+membership. Every linked account is in the claim, one an administrator linked
+before anybody signed in with it included. A link is also a way in, so it is
+held already to § *And you cannot write a way into an account wider than
+yours*: read who holds `IdentityService/Add` and `/Resubject` before adding
+such a relying party, as you read who manages a group.
+
 A role naming what the group grants is a second guard only in a group of an
 app's. A role of roster's names what roster serves, so `/ext.jenkins.Admin/*` is
 refused in one (§ *A role of roster's names what roster serves*); a role of an
