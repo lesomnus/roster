@@ -5,11 +5,12 @@ package ent
 import (
 	"context"
 
-	"github.com/lesomnus/roster/internal/ent/group"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
+
+	entgroup "github.com/lesomnus/roster/internal/ent/group"
 )
 
 // GroupDelete is the builder for deleting a Group entity.
@@ -40,7 +41,7 @@ func (_d *GroupDelete) ExecX(ctx context.Context) int {
 }
 
 func (_d *GroupDelete) sqlExec(ctx context.Context) (int, error) {
-	_spec := sqlgraph.NewDeleteSpec(group.Table, sqlgraph.NewFieldSpec(group.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewDeleteSpec(entgroup.Table, sqlgraph.NewFieldSpec(entgroup.FieldId, field.TypeUuid))
 	if ps := _d.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -74,7 +75,7 @@ func (_d *GroupDeleteOne) Exec(ctx context.Context) error {
 	case err != nil:
 		return err
 	case n == 0:
-		return &NotFoundError{group.Label}
+		return &NotFoundError{entgroup.Label}
 	default:
 		return nil
 	}

@@ -8,9 +8,9 @@ import (
 	"math"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/email"
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/link"
+	entemail "github.com/lesomnus/roster/internal/ent/email"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entlink "github.com/lesomnus/roster/internal/ent/link"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
@@ -22,7 +22,7 @@ import (
 type LinkQuery struct {
 	config
 	ctx        *QueryContext
-	order      []link.OrderOption
+	order      []entlink.OrderOption
 	inters     []Interceptor
 	predicates []predicate.Link
 	withHolder *HolderQuery
@@ -59,7 +59,7 @@ func (_q *LinkQuery) Unique(unique bool) *LinkQuery {
 }
 
 // Order specifies how the records should be ordered.
-func (_q *LinkQuery) Order(o ...link.OrderOption) *LinkQuery {
+func (_q *LinkQuery) Order(o ...entlink.OrderOption) *LinkQuery {
 	_q.order = append(_q.order, o...)
 	return _q
 }
@@ -76,9 +76,9 @@ func (_q *LinkQuery) QueryHolder() *HolderQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(link.Table, link.FieldId, selector),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, link.HolderTable, link.HolderColumn),
+			sqlgraph.From(entlink.Table, entlink.FieldId, selector),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entlink.HolderTable, entlink.HolderColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -98,9 +98,9 @@ func (_q *LinkQuery) QueryEmail() *EmailQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(link.Table, link.FieldId, selector),
-			sqlgraph.To(email.Table, email.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, link.EmailTable, link.EmailColumn),
+			sqlgraph.From(entlink.Table, entlink.FieldId, selector),
+			sqlgraph.To(entemail.Table, entemail.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entlink.EmailTable, entlink.EmailColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -116,7 +116,7 @@ func (_q *LinkQuery) First(ctx context.Context) (*Link, error) {
 		return nil, err
 	}
 	if len(nodes) == 0 {
-		return nil, &NotFoundError{link.Label}
+		return nil, &NotFoundError{entlink.Label}
 	}
 	return nodes[0], nil
 }
@@ -138,7 +138,7 @@ func (_q *LinkQuery) FirstId(ctx context.Context) (id uuid.UUID, err error) {
 		return
 	}
 	if len(ids) == 0 {
-		err = &NotFoundError{link.Label}
+		err = &NotFoundError{entlink.Label}
 		return
 	}
 	return ids[0], nil
@@ -165,9 +165,9 @@ func (_q *LinkQuery) Only(ctx context.Context) (*Link, error) {
 	case 1:
 		return nodes[0], nil
 	case 0:
-		return nil, &NotFoundError{link.Label}
+		return nil, &NotFoundError{entlink.Label}
 	default:
-		return nil, &NotSingularError{link.Label}
+		return nil, &NotSingularError{entlink.Label}
 	}
 }
 
@@ -192,9 +192,9 @@ func (_q *LinkQuery) OnlyId(ctx context.Context) (id uuid.UUID, err error) {
 	case 1:
 		id = ids[0]
 	case 0:
-		err = &NotFoundError{link.Label}
+		err = &NotFoundError{entlink.Label}
 	default:
-		err = &NotSingularError{link.Label}
+		err = &NotSingularError{entlink.Label}
 	}
 	return
 }
@@ -233,7 +233,7 @@ func (_q *LinkQuery) Ids(ctx context.Context) (ids []uuid.UUID, err error) {
 		_q.Unique(true)
 	}
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryIds)
-	if err = _q.Select(link.FieldId).Scan(ctx, &ids); err != nil {
+	if err = _q.Select(entlink.FieldId).Scan(ctx, &ids); err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -297,7 +297,7 @@ func (_q *LinkQuery) Clone() *LinkQuery {
 	return &LinkQuery{
 		config:     _q.config,
 		ctx:        _q.ctx.Clone(),
-		order:      append([]link.OrderOption{}, _q.order...),
+		order:      append([]entlink.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.Link{}, _q.predicates...),
 		withHolder: _q.withHolder.Clone(),
@@ -342,14 +342,14 @@ func (_q *LinkQuery) WithEmail(opts ...func(*EmailQuery)) *LinkQuery {
 //	}
 //
 //	client.Link.Query().
-//		GroupBy(link.FieldAt).
+//		GroupBy(entlink.FieldAt).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *LinkQuery) GroupBy(field string, fields ...string) *LinkGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
 	grbuild := &LinkGroupBy{build: _q}
 	grbuild.flds = &_q.ctx.Fields
-	grbuild.label = link.Label
+	grbuild.label = entlink.Label
 	grbuild.scan = grbuild.Scan
 	return grbuild
 }
@@ -364,12 +364,12 @@ func (_q *LinkQuery) GroupBy(field string, fields ...string) *LinkGroupBy {
 //	}
 //
 //	client.Link.Query().
-//		Select(link.FieldAt).
+//		Select(entlink.FieldAt).
 //		Scan(ctx, &v)
 func (_q *LinkQuery) Select(fields ...string) *LinkSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
 	sbuild := &LinkSelect{LinkQuery: _q}
-	sbuild.label = link.Label
+	sbuild.label = entlink.Label
 	sbuild.flds, sbuild.scan = &_q.ctx.Fields, sbuild.Scan
 	return sbuild
 }
@@ -391,7 +391,7 @@ func (_q *LinkQuery) prepareQuery(ctx context.Context) error {
 		}
 	}
 	for _, f := range _q.ctx.Fields {
-		if !link.ValidColumn(f) {
+		if !entlink.ValidColumn(f) {
 			return &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 		}
 	}
@@ -463,7 +463,7 @@ func (_q *LinkQuery) loadHolder(ctx context.Context, query *HolderQuery, nodes [
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(holder.IdIn(ids...))
+	query.Where(entholder.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -492,7 +492,7 @@ func (_q *LinkQuery) loadEmail(ctx context.Context, query *EmailQuery, nodes []*
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(email.IdIn(ids...))
+	query.Where(entemail.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -522,7 +522,7 @@ func (_q *LinkQuery) sqlCount(ctx context.Context) (int, error) {
 }
 
 func (_q *LinkQuery) querySpec() *sqlgraph.QuerySpec {
-	_spec := sqlgraph.NewQuerySpec(link.Table, link.Columns, sqlgraph.NewFieldSpec(link.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewQuerySpec(entlink.Table, entlink.Columns, sqlgraph.NewFieldSpec(entlink.FieldId, field.TypeUuid))
 	_spec.From = _q.sql
 	if unique := _q.ctx.Unique; unique != nil {
 		_spec.Unique = *unique
@@ -531,17 +531,17 @@ func (_q *LinkQuery) querySpec() *sqlgraph.QuerySpec {
 	}
 	if fields := _q.ctx.Fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, link.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entlink.FieldId)
 		for i := range fields {
-			if fields[i] != link.FieldId {
+			if fields[i] != entlink.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
 		if _q.withHolder != nil {
-			_spec.Node.AddColumnOnce(link.FieldHolderId)
+			_spec.Node.AddColumnOnce(entlink.FieldHolderId)
 		}
 		if _q.withEmail != nil {
-			_spec.Node.AddColumnOnce(link.FieldEmailId)
+			_spec.Node.AddColumnOnce(entlink.FieldEmailId)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -569,10 +569,10 @@ func (_q *LinkQuery) querySpec() *sqlgraph.QuerySpec {
 
 func (_q *LinkQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	builder := sql.Dialect(_q.driver.Dialect())
-	t1 := builder.Table(link.Table)
+	t1 := builder.Table(entlink.Table)
 	columns := _q.ctx.Fields
 	if len(columns) == 0 {
-		columns = link.Columns
+		columns = entlink.Columns
 	}
 	selector := builder.Select(t1.Columns(columns...)...).From(t1)
 	if _q.sql != nil {

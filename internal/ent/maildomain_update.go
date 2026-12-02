@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/lesomnus/roster/internal/ent/maildomain"
+	entmaildomain "github.com/lesomnus/roster/internal/ent/maildomain"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -167,7 +167,7 @@ func (_u *MailDomainUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(maildomain.Table, maildomain.Columns, sqlgraph.NewFieldSpec(maildomain.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entmaildomain.Table, entmaildomain.Columns, sqlgraph.NewFieldSpec(entmaildomain.FieldId, field.TypeUuid))
 	if ps := _u.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -176,54 +176,54 @@ func (_u *MailDomainUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 		}
 	}
 	if value, ok := _u.mutation.Name(); ok {
-		_spec.SetField(maildomain.FieldName, field.TypeString, value)
+		_spec.SetField(entmaildomain.FieldName, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(maildomain.FieldName); ok {
-		_spec.SetField(maildomain.FieldName, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entmaildomain.FieldName); ok {
+		_spec.SetField(entmaildomain.FieldName, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Provider(); ok {
-		_spec.SetField(maildomain.FieldProvider, field.TypeString, value)
+		_spec.SetField(entmaildomain.FieldProvider, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(maildomain.FieldProvider); ok {
-		_spec.SetField(maildomain.FieldProvider, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entmaildomain.FieldProvider); ok {
+		_spec.SetField(entmaildomain.FieldProvider, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Desc(); ok {
-		_spec.SetField(maildomain.FieldDesc, field.TypeString, value)
+		_spec.SetField(entmaildomain.FieldDesc, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(maildomain.FieldDesc); ok {
-		_spec.SetField(maildomain.FieldDesc, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entmaildomain.FieldDesc); ok {
+		_spec.SetField(entmaildomain.FieldDesc, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Labels(); ok {
-		_spec.SetField(maildomain.FieldLabels, field.TypeJson, value)
+		_spec.SetField(entmaildomain.FieldLabels, field.TypeJson, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(maildomain.FieldLabels); ok {
-		_spec.SetField(maildomain.FieldLabels, field.TypeJson, e)
+	if e, ok := _u.mutation.FieldExpr(entmaildomain.FieldLabels); ok {
+		_spec.SetField(entmaildomain.FieldLabels, field.TypeJson, e)
 	}
 	if _u.mutation.LabelsCleared() {
-		_spec.ClearField(maildomain.FieldLabels, field.TypeJson)
+		_spec.ClearField(entmaildomain.FieldLabels, field.TypeJson)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(maildomain.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entmaildomain.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(maildomain.FieldDateUpdated); ok {
-		_spec.SetField(maildomain.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entmaildomain.FieldDateUpdated); ok {
+		_spec.SetField(entmaildomain.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(maildomain.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entmaildomain.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(maildomain.FieldDateErased); ok {
-		_spec.SetField(maildomain.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entmaildomain.FieldDateErased); ok {
+		_spec.SetField(entmaildomain.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(maildomain.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entmaildomain.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(maildomain.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entmaildomain.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{maildomain.Label}
+			err = &NotFoundError{entmaildomain.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}
@@ -393,7 +393,7 @@ func (_u *MailDomainUpdateOne) sqlSave(ctx context.Context) (_node *MailDomain, 
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(maildomain.Table, maildomain.Columns, sqlgraph.NewFieldSpec(maildomain.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entmaildomain.Table, entmaildomain.Columns, sqlgraph.NewFieldSpec(entmaildomain.FieldId, field.TypeUuid))
 	id, ok := _u.mutation.Id()
 	if !ok {
 		return nil, &ValidationError{Name: "id", err: errors.New(`ent: missing "MailDomain.id" for update`)}
@@ -401,12 +401,12 @@ func (_u *MailDomainUpdateOne) sqlSave(ctx context.Context) (_node *MailDomain, 
 	_spec.Node.Id.Value = id
 	if fields := _u.fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, maildomain.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entmaildomain.FieldId)
 		for _, f := range fields {
-			if !maildomain.ValidColumn(f) {
+			if !entmaildomain.ValidColumn(f) {
 				return nil, &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 			}
-			if f != maildomain.FieldId {
+			if f != entmaildomain.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, f)
 			}
 		}
@@ -419,49 +419,49 @@ func (_u *MailDomainUpdateOne) sqlSave(ctx context.Context) (_node *MailDomain, 
 		}
 	}
 	if value, ok := _u.mutation.Name(); ok {
-		_spec.SetField(maildomain.FieldName, field.TypeString, value)
+		_spec.SetField(entmaildomain.FieldName, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(maildomain.FieldName); ok {
-		_spec.SetField(maildomain.FieldName, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entmaildomain.FieldName); ok {
+		_spec.SetField(entmaildomain.FieldName, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Provider(); ok {
-		_spec.SetField(maildomain.FieldProvider, field.TypeString, value)
+		_spec.SetField(entmaildomain.FieldProvider, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(maildomain.FieldProvider); ok {
-		_spec.SetField(maildomain.FieldProvider, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entmaildomain.FieldProvider); ok {
+		_spec.SetField(entmaildomain.FieldProvider, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Desc(); ok {
-		_spec.SetField(maildomain.FieldDesc, field.TypeString, value)
+		_spec.SetField(entmaildomain.FieldDesc, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(maildomain.FieldDesc); ok {
-		_spec.SetField(maildomain.FieldDesc, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entmaildomain.FieldDesc); ok {
+		_spec.SetField(entmaildomain.FieldDesc, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Labels(); ok {
-		_spec.SetField(maildomain.FieldLabels, field.TypeJson, value)
+		_spec.SetField(entmaildomain.FieldLabels, field.TypeJson, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(maildomain.FieldLabels); ok {
-		_spec.SetField(maildomain.FieldLabels, field.TypeJson, e)
+	if e, ok := _u.mutation.FieldExpr(entmaildomain.FieldLabels); ok {
+		_spec.SetField(entmaildomain.FieldLabels, field.TypeJson, e)
 	}
 	if _u.mutation.LabelsCleared() {
-		_spec.ClearField(maildomain.FieldLabels, field.TypeJson)
+		_spec.ClearField(entmaildomain.FieldLabels, field.TypeJson)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(maildomain.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entmaildomain.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(maildomain.FieldDateUpdated); ok {
-		_spec.SetField(maildomain.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entmaildomain.FieldDateUpdated); ok {
+		_spec.SetField(entmaildomain.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(maildomain.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entmaildomain.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(maildomain.FieldDateErased); ok {
-		_spec.SetField(maildomain.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entmaildomain.FieldDateErased); ok {
+		_spec.SetField(entmaildomain.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(maildomain.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entmaildomain.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(maildomain.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entmaildomain.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &MailDomain{config: _u.config}
@@ -469,7 +469,7 @@ func (_u *MailDomainUpdateOne) sqlSave(ctx context.Context) (_node *MailDomain, 
 	_spec.ScanValues = _node.scanValues
 	if err = sqlgraph.UpdateNode(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{maildomain.Label}
+			err = &NotFoundError{entmaildomain.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}

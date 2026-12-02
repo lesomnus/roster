@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/lesomnus/roster/internal/ent/predicate"
-	"github.com/lesomnus/roster/internal/ent/relation"
+	entrelation "github.com/lesomnus/roster/internal/ent/relation"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -128,7 +128,7 @@ func (_u *RelationUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(relation.Table, relation.Columns, sqlgraph.NewFieldSpec(relation.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entrelation.Table, entrelation.Columns, sqlgraph.NewFieldSpec(entrelation.FieldId, field.TypeUuid))
 	if ps := _u.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -137,36 +137,36 @@ func (_u *RelationUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 	}
 	if value, ok := _u.mutation.Labels(); ok {
-		_spec.SetField(relation.FieldLabels, field.TypeJson, value)
+		_spec.SetField(entrelation.FieldLabels, field.TypeJson, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(relation.FieldLabels); ok {
-		_spec.SetField(relation.FieldLabels, field.TypeJson, e)
+	if e, ok := _u.mutation.FieldExpr(entrelation.FieldLabels); ok {
+		_spec.SetField(entrelation.FieldLabels, field.TypeJson, e)
 	}
 	if _u.mutation.LabelsCleared() {
-		_spec.ClearField(relation.FieldLabels, field.TypeJson)
+		_spec.ClearField(entrelation.FieldLabels, field.TypeJson)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(relation.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entrelation.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(relation.FieldDateUpdated); ok {
-		_spec.SetField(relation.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entrelation.FieldDateUpdated); ok {
+		_spec.SetField(entrelation.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(relation.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entrelation.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(relation.FieldDateErased); ok {
-		_spec.SetField(relation.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entrelation.FieldDateErased); ok {
+		_spec.SetField(entrelation.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(relation.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entrelation.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(relation.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entrelation.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{relation.Label}
+			err = &NotFoundError{entrelation.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}
@@ -297,7 +297,7 @@ func (_u *RelationUpdateOne) sqlSave(ctx context.Context) (_node *Relation, err 
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(relation.Table, relation.Columns, sqlgraph.NewFieldSpec(relation.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entrelation.Table, entrelation.Columns, sqlgraph.NewFieldSpec(entrelation.FieldId, field.TypeUuid))
 	id, ok := _u.mutation.Id()
 	if !ok {
 		return nil, &ValidationError{Name: "id", err: errors.New(`ent: missing "Relation.id" for update`)}
@@ -305,12 +305,12 @@ func (_u *RelationUpdateOne) sqlSave(ctx context.Context) (_node *Relation, err 
 	_spec.Node.Id.Value = id
 	if fields := _u.fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, relation.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entrelation.FieldId)
 		for _, f := range fields {
-			if !relation.ValidColumn(f) {
+			if !entrelation.ValidColumn(f) {
 				return nil, &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 			}
-			if f != relation.FieldId {
+			if f != entrelation.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, f)
 			}
 		}
@@ -323,31 +323,31 @@ func (_u *RelationUpdateOne) sqlSave(ctx context.Context) (_node *Relation, err 
 		}
 	}
 	if value, ok := _u.mutation.Labels(); ok {
-		_spec.SetField(relation.FieldLabels, field.TypeJson, value)
+		_spec.SetField(entrelation.FieldLabels, field.TypeJson, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(relation.FieldLabels); ok {
-		_spec.SetField(relation.FieldLabels, field.TypeJson, e)
+	if e, ok := _u.mutation.FieldExpr(entrelation.FieldLabels); ok {
+		_spec.SetField(entrelation.FieldLabels, field.TypeJson, e)
 	}
 	if _u.mutation.LabelsCleared() {
-		_spec.ClearField(relation.FieldLabels, field.TypeJson)
+		_spec.ClearField(entrelation.FieldLabels, field.TypeJson)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(relation.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entrelation.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(relation.FieldDateUpdated); ok {
-		_spec.SetField(relation.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entrelation.FieldDateUpdated); ok {
+		_spec.SetField(entrelation.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(relation.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entrelation.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(relation.FieldDateErased); ok {
-		_spec.SetField(relation.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entrelation.FieldDateErased); ok {
+		_spec.SetField(entrelation.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(relation.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entrelation.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(relation.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entrelation.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &Relation{config: _u.config}
@@ -355,7 +355,7 @@ func (_u *RelationUpdateOne) sqlSave(ctx context.Context) (_node *Relation, err 
 	_spec.ScanValues = _node.scanValues
 	if err = sqlgraph.UpdateNode(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{relation.Label}
+			err = &NotFoundError{entrelation.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}

@@ -9,11 +9,11 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/binding"
-	"github.com/lesomnus/roster/internal/ent/group"
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/role"
-	"github.com/lesomnus/roster/internal/ent/site"
+	entbinding "github.com/lesomnus/roster/internal/ent/binding"
+	entgroup "github.com/lesomnus/roster/internal/ent/group"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entrole "github.com/lesomnus/roster/internal/ent/role"
+	entsite "github.com/lesomnus/roster/internal/ent/site"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 )
@@ -70,7 +70,7 @@ func (e BindingEdges) RoleOrErr() (*Role, error) {
 	if e.Role != nil {
 		return e.Role, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: role.Label}
+		return nil, &NotFoundError{label: entrole.Label}
 	}
 	return nil, &NotLoadedError{edge: "role"}
 }
@@ -81,7 +81,7 @@ func (e BindingEdges) SiteOrErr() (*Site, error) {
 	if e.Site != nil {
 		return e.Site, nil
 	} else if e.loadedTypes[1] {
-		return nil, &NotFoundError{label: site.Label}
+		return nil, &NotFoundError{label: entsite.Label}
 	}
 	return nil, &NotLoadedError{edge: "site"}
 }
@@ -92,7 +92,7 @@ func (e BindingEdges) HolderOrErr() (*Holder, error) {
 	if e.Holder != nil {
 		return e.Holder, nil
 	} else if e.loadedTypes[2] {
-		return nil, &NotFoundError{label: holder.Label}
+		return nil, &NotFoundError{label: entholder.Label}
 	}
 	return nil, &NotLoadedError{edge: "holder"}
 }
@@ -103,7 +103,7 @@ func (e BindingEdges) GroupOrErr() (*Group, error) {
 	if e.Group != nil {
 		return e.Group, nil
 	} else if e.loadedTypes[3] {
-		return nil, &NotFoundError{label: group.Label}
+		return nil, &NotFoundError{label: entgroup.Label}
 	}
 	return nil, &NotLoadedError{edge: "group"}
 }
@@ -114,7 +114,7 @@ func (e BindingEdges) AppOrErr() (*Holder, error) {
 	if e.App != nil {
 		return e.App, nil
 	} else if e.loadedTypes[4] {
-		return nil, &NotFoundError{label: holder.Label}
+		return nil, &NotFoundError{label: entholder.Label}
 	}
 	return nil, &NotLoadedError{edge: "app"}
 }
@@ -124,13 +124,13 @@ func (*Binding) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case binding.FieldLabels:
+		case entbinding.FieldLabels:
 			values[i] = new([]byte)
-		case binding.FieldDateUpdated, binding.FieldDateErased, binding.FieldDateCreated:
+		case entbinding.FieldDateUpdated, entbinding.FieldDateErased, entbinding.FieldDateCreated:
 			values[i] = new(sql.NullTime)
-		case binding.FieldSiteId, binding.FieldHolderId, binding.FieldGroupId, binding.FieldAppId:
+		case entbinding.FieldSiteId, entbinding.FieldHolderId, entbinding.FieldGroupId, entbinding.FieldAppId:
 			values[i] = new(sql.Null[uuid.UUID])
-		case binding.FieldId, binding.FieldRoleId:
+		case entbinding.FieldId, entbinding.FieldRoleId:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -147,13 +147,13 @@ func (_m *Binding) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case binding.FieldId:
+		case entbinding.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case binding.FieldLabels:
+		case entbinding.FieldLabels:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field labels", values[i])
 			} else if value != nil && len(*value) > 0 {
@@ -161,50 +161,50 @@ func (_m *Binding) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field labels: %w", err)
 				}
 			}
-		case binding.FieldDateUpdated:
+		case entbinding.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case binding.FieldDateErased:
+		case entbinding.FieldDateErased:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_erased", values[i])
 			} else if value.Valid {
 				_m.DateErased = new(time.Time)
 				*_m.DateErased = value.Time
 			}
-		case binding.FieldDateCreated:
+		case entbinding.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case binding.FieldRoleId:
+		case entbinding.FieldRoleId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field role_id", values[i])
 			} else if value != nil {
 				_m.RoleId = *value
 			}
-		case binding.FieldSiteId:
+		case entbinding.FieldSiteId:
 			if value, ok := values[i].(*sql.Null[uuid.UUID]); !ok {
 				return fmt.Errorf("unexpected type %T for field site_id", values[i])
 			} else if value.Valid {
 				_m.SiteId = value.V
 			}
-		case binding.FieldHolderId:
+		case entbinding.FieldHolderId:
 			if value, ok := values[i].(*sql.Null[uuid.UUID]); !ok {
 				return fmt.Errorf("unexpected type %T for field holder_id", values[i])
 			} else if value.Valid {
 				_m.HolderId = value.V
 			}
-		case binding.FieldGroupId:
+		case entbinding.FieldGroupId:
 			if value, ok := values[i].(*sql.Null[uuid.UUID]); !ok {
 				return fmt.Errorf("unexpected type %T for field group_id", values[i])
 			} else if value.Valid {
 				_m.GroupId = value.V
 			}
-		case binding.FieldAppId:
+		case entbinding.FieldAppId:
 			if value, ok := values[i].(*sql.Null[uuid.UUID]); !ok {
 				return fmt.Errorf("unexpected type %T for field app_id", values[i])
 			} else if value.Valid {

@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/lesomnus/roster/rstr"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -289,11 +289,11 @@ func (_c *HolderCreate) sqlSave(ctx context.Context) (*Holder, error) {
 func (_c *HolderCreate) createSpec() (*Holder, *sqlgraph.CreateSpec, error) {
 	var (
 		_node = &Holder{config: _c.config}
-		_spec = sqlgraph.NewCreateSpec(holder.Table, sqlgraph.NewFieldSpec(holder.FieldId, field.TypeUuid))
+		_spec = sqlgraph.NewCreateSpec(entholder.Table, sqlgraph.NewFieldSpec(entholder.FieldId, field.TypeUuid))
 	)
 	if _c.stored != nil {
 		_stored := &Holder{config: _c.config}
-		_spec.Returning = holder.Columns
+		_spec.Returning = entholder.Columns
 		_spec.ScanValues = _stored.scanValues
 		_spec.Assign = func(columns []string, values []any) error {
 			if err := _stored.assignValues(columns, values); err != nil {
@@ -308,99 +308,99 @@ func (_c *HolderCreate) createSpec() (*Holder, *sqlgraph.CreateSpec, error) {
 		_spec.Id.Value = &id
 	}
 	if value, ok := _c.mutation.Alias(); ok {
-		_spec.SetField(holder.FieldAlias, field.TypeString, value)
+		_spec.SetField(entholder.FieldAlias, field.TypeString, value)
 		_node.Alias = value
 	}
 	if value, ok := _c.mutation.Name(); ok {
-		_spec.SetField(holder.FieldName, field.TypeString, value)
+		_spec.SetField(entholder.FieldName, field.TypeString, value)
 		_node.Name = value
 	}
 	if value, ok := _c.mutation.Desc(); ok {
-		_spec.SetField(holder.FieldDesc, field.TypeString, value)
+		_spec.SetField(entholder.FieldDesc, field.TypeString, value)
 		_node.Desc = value
 	}
 	if value, ok := _c.mutation.Labels(); ok {
-		_spec.SetField(holder.FieldLabels, field.TypeJson, value)
+		_spec.SetField(entholder.FieldLabels, field.TypeJson, value)
 		_node.Labels = value
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
-		_spec.SetField(holder.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entholder.FieldDateUpdated, field.TypeTime, value)
 		_node.DateUpdated = value
 	}
 	if value, ok := _c.mutation.DateErased(); ok {
-		_spec.SetField(holder.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entholder.FieldDateErased, field.TypeTime, value)
 		_node.DateErased = &value
 	}
 	if value, ok := _c.mutation.DateCreated(); ok {
-		_spec.SetField(holder.FieldDateCreated, field.TypeTime, value)
+		_spec.SetField(entholder.FieldDateCreated, field.TypeTime, value)
 		_node.DateCreated = value
 	}
 	if value, ok := _c.mutation.Profile(); ok {
-		vv, err := holder.ValueScanner.Profile.Value(value)
+		vv, err := entholder.ValueScanner.Profile.Value(value)
 		if err != nil {
 			return nil, nil, err
 		}
 		if vv, err = field.JsonValue(vv); err != nil {
 			return nil, nil, err
 		}
-		_spec.SetField(holder.FieldProfile, field.TypeJson, vv)
+		_spec.SetField(entholder.FieldProfile, field.TypeJson, vv)
 		_node.Profile = value
 	}
 	if value, ok := _c.mutation.Data(); ok {
-		vv, err := holder.ValueScanner.Data.Value(value)
+		vv, err := entholder.ValueScanner.Data.Value(value)
 		if err != nil {
 			return nil, nil, err
 		}
 		if vv, err = field.JsonValue(vv); err != nil {
 			return nil, nil, err
 		}
-		_spec.SetField(holder.FieldData, field.TypeJson, vv)
+		_spec.SetField(entholder.FieldData, field.TypeJson, vv)
 		_node.Data = value
 	}
 	if value, ok := _c.mutation.DateInvalidated(); ok {
-		_spec.SetField(holder.FieldDateInvalidated, field.TypeTime, value)
+		_spec.SetField(entholder.FieldDateInvalidated, field.TypeTime, value)
 		_node.DateInvalidated = &value
 	}
 	if value, ok := _c.mutation.DateDisabled(); ok {
-		_spec.SetField(holder.FieldDateDisabled, field.TypeTime, value)
+		_spec.SetField(entholder.FieldDateDisabled, field.TypeTime, value)
 		_node.DateDisabled = &value
 	}
 	if value, ok := _c.mutation.DirectoryStanding(); ok {
-		_spec.SetField(holder.FieldDirectoryStanding, field.TypeInt32, value)
+		_spec.SetField(entholder.FieldDirectoryStanding, field.TypeInt32, value)
 		_node.DirectoryStanding = value
 	}
 	if value, ok := _c.mutation.Portrait(); ok {
-		vv, err := holder.ValueScanner.Portrait.Value(value)
+		vv, err := entholder.ValueScanner.Portrait.Value(value)
 		if err != nil {
 			return nil, nil, err
 		}
 		if vv, err = field.JsonValue(vv); err != nil {
 			return nil, nil, err
 		}
-		_spec.SetField(holder.FieldPortrait, field.TypeJson, vv)
+		_spec.SetField(entholder.FieldPortrait, field.TypeJson, vv)
 		_node.Portrait = value
 	}
 	if value, ok := _c.mutation.DirectorySubject(); ok {
-		_spec.SetField(holder.FieldDirectorySubject, field.TypeString, value)
+		_spec.SetField(entholder.FieldDirectorySubject, field.TypeString, value)
 		_node.DirectorySubject = &value
 	}
 	if value, ok := _c.mutation.DirectoryAddress(); ok {
-		_spec.SetField(holder.FieldDirectoryAddress, field.TypeString, value)
+		_spec.SetField(entholder.FieldDirectoryAddress, field.TypeString, value)
 		_node.DirectoryAddress = &value
 	}
 	if value, ok := _c.mutation.DirectoryName(); ok {
-		_spec.SetField(holder.FieldDirectoryName, field.TypeString, value)
+		_spec.SetField(entholder.FieldDirectoryName, field.TypeString, value)
 		_node.DirectoryName = &value
 	}
 	if nodes := _c.mutation.TenantIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   holder.TenantTable,
-			Columns: []string{holder.TenantColumn},
+			Table:   entholder.TenantTable,
+			Columns: []string{entholder.TenantColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(tenant.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(enttenant.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {

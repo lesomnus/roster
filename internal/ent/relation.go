@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/relation"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entrelation "github.com/lesomnus/roster/internal/ent/relation"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 )
@@ -57,7 +57,7 @@ func (e RelationEdges) HolderOrErr() (*Holder, error) {
 	if e.Holder != nil {
 		return e.Holder, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: holder.Label}
+		return nil, &NotFoundError{label: entholder.Label}
 	}
 	return nil, &NotLoadedError{edge: "holder"}
 }
@@ -68,7 +68,7 @@ func (e RelationEdges) OtherOrErr() (*Holder, error) {
 	if e.Other != nil {
 		return e.Other, nil
 	} else if e.loadedTypes[1] {
-		return nil, &NotFoundError{label: holder.Label}
+		return nil, &NotFoundError{label: entholder.Label}
 	}
 	return nil, &NotLoadedError{edge: "other"}
 }
@@ -78,11 +78,11 @@ func (*Relation) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case relation.FieldLabels:
+		case entrelation.FieldLabels:
 			values[i] = new([]byte)
-		case relation.FieldDateUpdated, relation.FieldDateErased, relation.FieldDateCreated:
+		case entrelation.FieldDateUpdated, entrelation.FieldDateErased, entrelation.FieldDateCreated:
 			values[i] = new(sql.NullTime)
-		case relation.FieldId, relation.FieldTenantId, relation.FieldHolderId, relation.FieldOtherId:
+		case entrelation.FieldId, entrelation.FieldTenantId, entrelation.FieldHolderId, entrelation.FieldOtherId:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -99,13 +99,13 @@ func (_m *Relation) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case relation.FieldId:
+		case entrelation.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case relation.FieldLabels:
+		case entrelation.FieldLabels:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field labels", values[i])
 			} else if value != nil && len(*value) > 0 {
@@ -113,38 +113,38 @@ func (_m *Relation) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field labels: %w", err)
 				}
 			}
-		case relation.FieldTenantId:
+		case entrelation.FieldTenantId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field tenant_id", values[i])
 			} else if value != nil {
 				_m.TenantId = *value
 			}
-		case relation.FieldDateUpdated:
+		case entrelation.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case relation.FieldDateErased:
+		case entrelation.FieldDateErased:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_erased", values[i])
 			} else if value.Valid {
 				_m.DateErased = new(time.Time)
 				*_m.DateErased = value.Time
 			}
-		case relation.FieldDateCreated:
+		case entrelation.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case relation.FieldHolderId:
+		case entrelation.FieldHolderId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field holder_id", values[i])
 			} else if value != nil {
 				_m.HolderId = *value
 			}
-		case relation.FieldOtherId:
+		case entrelation.FieldOtherId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field other_id", values[i])
 			} else if value != nil {

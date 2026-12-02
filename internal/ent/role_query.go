@@ -8,11 +8,11 @@ import (
 	"math"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/holder"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/lesomnus/roster/internal/ent/predicate"
-	"github.com/lesomnus/roster/internal/ent/role"
-	"github.com/lesomnus/roster/internal/ent/site"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	entrole "github.com/lesomnus/roster/internal/ent/role"
+	entsite "github.com/lesomnus/roster/internal/ent/site"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -23,7 +23,7 @@ import (
 type RoleQuery struct {
 	config
 	ctx        *QueryContext
-	order      []role.OrderOption
+	order      []entrole.OrderOption
 	inters     []Interceptor
 	predicates []predicate.Role
 	withTenant *TenantQuery
@@ -61,7 +61,7 @@ func (_q *RoleQuery) Unique(unique bool) *RoleQuery {
 }
 
 // Order specifies how the records should be ordered.
-func (_q *RoleQuery) Order(o ...role.OrderOption) *RoleQuery {
+func (_q *RoleQuery) Order(o ...entrole.OrderOption) *RoleQuery {
 	_q.order = append(_q.order, o...)
 	return _q
 }
@@ -78,9 +78,9 @@ func (_q *RoleQuery) QueryTenant() *TenantQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(role.Table, role.FieldId, selector),
-			sqlgraph.To(tenant.Table, tenant.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, role.TenantTable, role.TenantColumn),
+			sqlgraph.From(entrole.Table, entrole.FieldId, selector),
+			sqlgraph.To(enttenant.Table, enttenant.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entrole.TenantTable, entrole.TenantColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -100,9 +100,9 @@ func (_q *RoleQuery) QuerySite() *SiteQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(role.Table, role.FieldId, selector),
-			sqlgraph.To(site.Table, site.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, role.SiteTable, role.SiteColumn),
+			sqlgraph.From(entrole.Table, entrole.FieldId, selector),
+			sqlgraph.To(entsite.Table, entsite.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entrole.SiteTable, entrole.SiteColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -122,9 +122,9 @@ func (_q *RoleQuery) QueryApp() *HolderQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(role.Table, role.FieldId, selector),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, role.AppTable, role.AppColumn),
+			sqlgraph.From(entrole.Table, entrole.FieldId, selector),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entrole.AppTable, entrole.AppColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -140,7 +140,7 @@ func (_q *RoleQuery) First(ctx context.Context) (*Role, error) {
 		return nil, err
 	}
 	if len(nodes) == 0 {
-		return nil, &NotFoundError{role.Label}
+		return nil, &NotFoundError{entrole.Label}
 	}
 	return nodes[0], nil
 }
@@ -162,7 +162,7 @@ func (_q *RoleQuery) FirstId(ctx context.Context) (id uuid.UUID, err error) {
 		return
 	}
 	if len(ids) == 0 {
-		err = &NotFoundError{role.Label}
+		err = &NotFoundError{entrole.Label}
 		return
 	}
 	return ids[0], nil
@@ -189,9 +189,9 @@ func (_q *RoleQuery) Only(ctx context.Context) (*Role, error) {
 	case 1:
 		return nodes[0], nil
 	case 0:
-		return nil, &NotFoundError{role.Label}
+		return nil, &NotFoundError{entrole.Label}
 	default:
-		return nil, &NotSingularError{role.Label}
+		return nil, &NotSingularError{entrole.Label}
 	}
 }
 
@@ -216,9 +216,9 @@ func (_q *RoleQuery) OnlyId(ctx context.Context) (id uuid.UUID, err error) {
 	case 1:
 		id = ids[0]
 	case 0:
-		err = &NotFoundError{role.Label}
+		err = &NotFoundError{entrole.Label}
 	default:
-		err = &NotSingularError{role.Label}
+		err = &NotSingularError{entrole.Label}
 	}
 	return
 }
@@ -257,7 +257,7 @@ func (_q *RoleQuery) Ids(ctx context.Context) (ids []uuid.UUID, err error) {
 		_q.Unique(true)
 	}
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryIds)
-	if err = _q.Select(role.FieldId).Scan(ctx, &ids); err != nil {
+	if err = _q.Select(entrole.FieldId).Scan(ctx, &ids); err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -321,7 +321,7 @@ func (_q *RoleQuery) Clone() *RoleQuery {
 	return &RoleQuery{
 		config:     _q.config,
 		ctx:        _q.ctx.Clone(),
-		order:      append([]role.OrderOption{}, _q.order...),
+		order:      append([]entrole.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.Role{}, _q.predicates...),
 		withTenant: _q.withTenant.Clone(),
@@ -378,14 +378,14 @@ func (_q *RoleQuery) WithApp(opts ...func(*HolderQuery)) *RoleQuery {
 //	}
 //
 //	client.Role.Query().
-//		GroupBy(role.FieldAlias).
+//		GroupBy(entrole.FieldAlias).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *RoleQuery) GroupBy(field string, fields ...string) *RoleGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
 	grbuild := &RoleGroupBy{build: _q}
 	grbuild.flds = &_q.ctx.Fields
-	grbuild.label = role.Label
+	grbuild.label = entrole.Label
 	grbuild.scan = grbuild.Scan
 	return grbuild
 }
@@ -400,12 +400,12 @@ func (_q *RoleQuery) GroupBy(field string, fields ...string) *RoleGroupBy {
 //	}
 //
 //	client.Role.Query().
-//		Select(role.FieldAlias).
+//		Select(entrole.FieldAlias).
 //		Scan(ctx, &v)
 func (_q *RoleQuery) Select(fields ...string) *RoleSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
 	sbuild := &RoleSelect{RoleQuery: _q}
-	sbuild.label = role.Label
+	sbuild.label = entrole.Label
 	sbuild.flds, sbuild.scan = &_q.ctx.Fields, sbuild.Scan
 	return sbuild
 }
@@ -427,7 +427,7 @@ func (_q *RoleQuery) prepareQuery(ctx context.Context) error {
 		}
 	}
 	for _, f := range _q.ctx.Fields {
-		if !role.ValidColumn(f) {
+		if !entrole.ValidColumn(f) {
 			return &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 		}
 	}
@@ -506,7 +506,7 @@ func (_q *RoleQuery) loadTenant(ctx context.Context, query *TenantQuery, nodes [
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(tenant.IdIn(ids...))
+	query.Where(enttenant.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -535,7 +535,7 @@ func (_q *RoleQuery) loadSite(ctx context.Context, query *SiteQuery, nodes []*Ro
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(site.IdIn(ids...))
+	query.Where(entsite.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -564,7 +564,7 @@ func (_q *RoleQuery) loadApp(ctx context.Context, query *HolderQuery, nodes []*R
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(holder.IdIn(ids...))
+	query.Where(entholder.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -594,7 +594,7 @@ func (_q *RoleQuery) sqlCount(ctx context.Context) (int, error) {
 }
 
 func (_q *RoleQuery) querySpec() *sqlgraph.QuerySpec {
-	_spec := sqlgraph.NewQuerySpec(role.Table, role.Columns, sqlgraph.NewFieldSpec(role.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewQuerySpec(entrole.Table, entrole.Columns, sqlgraph.NewFieldSpec(entrole.FieldId, field.TypeUuid))
 	_spec.From = _q.sql
 	if unique := _q.ctx.Unique; unique != nil {
 		_spec.Unique = *unique
@@ -603,20 +603,20 @@ func (_q *RoleQuery) querySpec() *sqlgraph.QuerySpec {
 	}
 	if fields := _q.ctx.Fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, role.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entrole.FieldId)
 		for i := range fields {
-			if fields[i] != role.FieldId {
+			if fields[i] != entrole.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
 		if _q.withTenant != nil {
-			_spec.Node.AddColumnOnce(role.FieldTenantId)
+			_spec.Node.AddColumnOnce(entrole.FieldTenantId)
 		}
 		if _q.withSite != nil {
-			_spec.Node.AddColumnOnce(role.FieldSiteId)
+			_spec.Node.AddColumnOnce(entrole.FieldSiteId)
 		}
 		if _q.withApp != nil {
-			_spec.Node.AddColumnOnce(role.FieldAppId)
+			_spec.Node.AddColumnOnce(entrole.FieldAppId)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -644,10 +644,10 @@ func (_q *RoleQuery) querySpec() *sqlgraph.QuerySpec {
 
 func (_q *RoleQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	builder := sql.Dialect(_q.driver.Dialect())
-	t1 := builder.Table(role.Table)
+	t1 := builder.Table(entrole.Table)
 	columns := _q.ctx.Fields
 	if len(columns) == 0 {
-		columns = role.Columns
+		columns = entrole.Columns
 	}
 	selector := builder.Select(t1.Columns(columns...)...).From(t1)
 	if _q.sql != nil {

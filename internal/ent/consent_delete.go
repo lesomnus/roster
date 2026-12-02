@@ -5,11 +5,12 @@ package ent
 import (
 	"context"
 
-	"github.com/lesomnus/roster/internal/ent/consent"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
+
+	entconsent "github.com/lesomnus/roster/internal/ent/consent"
 )
 
 // ConsentDelete is the builder for deleting a Consent entity.
@@ -40,7 +41,7 @@ func (_d *ConsentDelete) ExecX(ctx context.Context) int {
 }
 
 func (_d *ConsentDelete) sqlExec(ctx context.Context) (int, error) {
-	_spec := sqlgraph.NewDeleteSpec(consent.Table, sqlgraph.NewFieldSpec(consent.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewDeleteSpec(entconsent.Table, sqlgraph.NewFieldSpec(entconsent.FieldId, field.TypeUuid))
 	if ps := _d.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -74,7 +75,7 @@ func (_d *ConsentDeleteOne) Exec(ctx context.Context) error {
 	case err != nil:
 		return err
 	case n == 0:
-		return &NotFoundError{consent.Label}
+		return &NotFoundError{entconsent.Label}
 	default:
 		return nil
 	}

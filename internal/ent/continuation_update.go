@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/lesomnus/roster/internal/ent/continuation"
+	entcontinuation "github.com/lesomnus/roster/internal/ent/continuation"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -113,7 +113,7 @@ func (_u *ContinuationUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(continuation.Table, continuation.Columns, sqlgraph.NewFieldSpec(continuation.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entcontinuation.Table, entcontinuation.Columns, sqlgraph.NewFieldSpec(entcontinuation.FieldId, field.TypeUuid))
 	if ps := _u.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -122,36 +122,36 @@ func (_u *ContinuationUpdate) sqlSave(ctx context.Context) (_node int, err error
 		}
 	}
 	if _u.mutation.SatisfiedCleared() {
-		_spec.ClearField(continuation.FieldSatisfied, field.TypeJson)
+		_spec.ClearField(entcontinuation.FieldSatisfied, field.TypeJson)
 	}
 	if _u.mutation.MeteredByCleared() {
-		_spec.ClearField(continuation.FieldMeteredBy, field.TypeUuid)
+		_spec.ClearField(entcontinuation.FieldMeteredBy, field.TypeUuid)
 	}
 	if _u.mutation.DateExpiredCleared() {
-		_spec.ClearField(continuation.FieldDateExpired, field.TypeTime)
+		_spec.ClearField(entcontinuation.FieldDateExpired, field.TypeTime)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(continuation.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entcontinuation.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(continuation.FieldDateUpdated); ok {
-		_spec.SetField(continuation.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entcontinuation.FieldDateUpdated); ok {
+		_spec.SetField(entcontinuation.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(continuation.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entcontinuation.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(continuation.FieldDateErased); ok {
-		_spec.SetField(continuation.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entcontinuation.FieldDateErased); ok {
+		_spec.SetField(entcontinuation.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(continuation.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entcontinuation.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(continuation.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entcontinuation.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{continuation.Label}
+			err = &NotFoundError{entcontinuation.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}
@@ -267,7 +267,7 @@ func (_u *ContinuationUpdateOne) sqlSave(ctx context.Context) (_node *Continuati
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(continuation.Table, continuation.Columns, sqlgraph.NewFieldSpec(continuation.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entcontinuation.Table, entcontinuation.Columns, sqlgraph.NewFieldSpec(entcontinuation.FieldId, field.TypeUuid))
 	id, ok := _u.mutation.Id()
 	if !ok {
 		return nil, &ValidationError{Name: "id", err: errors.New(`ent: missing "Continuation.id" for update`)}
@@ -275,12 +275,12 @@ func (_u *ContinuationUpdateOne) sqlSave(ctx context.Context) (_node *Continuati
 	_spec.Node.Id.Value = id
 	if fields := _u.fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, continuation.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entcontinuation.FieldId)
 		for _, f := range fields {
-			if !continuation.ValidColumn(f) {
+			if !entcontinuation.ValidColumn(f) {
 				return nil, &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 			}
-			if f != continuation.FieldId {
+			if f != entcontinuation.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, f)
 			}
 		}
@@ -293,31 +293,31 @@ func (_u *ContinuationUpdateOne) sqlSave(ctx context.Context) (_node *Continuati
 		}
 	}
 	if _u.mutation.SatisfiedCleared() {
-		_spec.ClearField(continuation.FieldSatisfied, field.TypeJson)
+		_spec.ClearField(entcontinuation.FieldSatisfied, field.TypeJson)
 	}
 	if _u.mutation.MeteredByCleared() {
-		_spec.ClearField(continuation.FieldMeteredBy, field.TypeUuid)
+		_spec.ClearField(entcontinuation.FieldMeteredBy, field.TypeUuid)
 	}
 	if _u.mutation.DateExpiredCleared() {
-		_spec.ClearField(continuation.FieldDateExpired, field.TypeTime)
+		_spec.ClearField(entcontinuation.FieldDateExpired, field.TypeTime)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(continuation.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entcontinuation.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(continuation.FieldDateUpdated); ok {
-		_spec.SetField(continuation.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entcontinuation.FieldDateUpdated); ok {
+		_spec.SetField(entcontinuation.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(continuation.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entcontinuation.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(continuation.FieldDateErased); ok {
-		_spec.SetField(continuation.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entcontinuation.FieldDateErased); ok {
+		_spec.SetField(entcontinuation.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(continuation.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entcontinuation.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(continuation.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entcontinuation.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &Continuation{config: _u.config}
@@ -325,7 +325,7 @@ func (_u *ContinuationUpdateOne) sqlSave(ctx context.Context) (_node *Continuati
 	_spec.ScanValues = _node.scanValues
 	if err = sqlgraph.UpdateNode(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{continuation.Label}
+			err = &NotFoundError{entcontinuation.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}

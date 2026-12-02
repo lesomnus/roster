@@ -8,9 +8,9 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/email"
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/link"
+	entemail "github.com/lesomnus/roster/internal/ent/email"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entlink "github.com/lesomnus/roster/internal/ent/link"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 )
@@ -63,7 +63,7 @@ func (e LinkEdges) HolderOrErr() (*Holder, error) {
 	if e.Holder != nil {
 		return e.Holder, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: holder.Label}
+		return nil, &NotFoundError{label: entholder.Label}
 	}
 	return nil, &NotLoadedError{edge: "holder"}
 }
@@ -74,7 +74,7 @@ func (e LinkEdges) EmailOrErr() (*Email, error) {
 	if e.Email != nil {
 		return e.Email, nil
 	} else if e.loadedTypes[1] {
-		return nil, &NotFoundError{label: email.Label}
+		return nil, &NotFoundError{label: entemail.Label}
 	}
 	return nil, &NotLoadedError{edge: "email"}
 }
@@ -84,17 +84,17 @@ func (*Link) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case link.FieldSecret, link.FieldIssuedTo:
+		case entlink.FieldSecret, entlink.FieldIssuedTo:
 			values[i] = new([]byte)
-		case link.FieldLeave:
+		case entlink.FieldLeave:
 			values[i] = new(sql.NullBool)
-		case link.FieldAt:
+		case entlink.FieldAt:
 			values[i] = new(sql.NullString)
-		case link.FieldDateExpired, link.FieldDateUpdated, link.FieldDateErased, link.FieldDateCreated:
+		case entlink.FieldDateExpired, entlink.FieldDateUpdated, entlink.FieldDateErased, entlink.FieldDateCreated:
 			values[i] = new(sql.NullTime)
-		case link.FieldEmailId:
+		case entlink.FieldEmailId:
 			values[i] = new(sql.Null[uuid.UUID])
-		case link.FieldId, link.FieldHolderId:
+		case entlink.FieldId, entlink.FieldHolderId:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -111,25 +111,25 @@ func (_m *Link) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case link.FieldId:
+		case entlink.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case link.FieldAt:
+		case entlink.FieldAt:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field at", values[i])
 			} else if value.Valid {
 				_m.At = value.String
 			}
-		case link.FieldLeave:
+		case entlink.FieldLeave:
 			if value, ok := values[i].(*sql.NullBool); !ok {
 				return fmt.Errorf("unexpected type %T for field leave", values[i])
 			} else if value.Valid {
 				_m.Leave = value.Bool
 			}
-		case link.FieldSecret:
+		case entlink.FieldSecret:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field secret", values[i])
 			} else if value != nil {
@@ -138,7 +138,7 @@ func (_m *Link) assignValues(columns []string, values []any) error {
 					_m.Secret = []byte{}
 				}
 			}
-		case link.FieldIssuedTo:
+		case entlink.FieldIssuedTo:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field issued_to", values[i])
 			} else if value != nil {
@@ -147,39 +147,39 @@ func (_m *Link) assignValues(columns []string, values []any) error {
 					_m.IssuedTo = []byte{}
 				}
 			}
-		case link.FieldDateExpired:
+		case entlink.FieldDateExpired:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_expired", values[i])
 			} else if value.Valid {
 				_m.DateExpired = new(time.Time)
 				*_m.DateExpired = value.Time
 			}
-		case link.FieldDateUpdated:
+		case entlink.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case link.FieldDateErased:
+		case entlink.FieldDateErased:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_erased", values[i])
 			} else if value.Valid {
 				_m.DateErased = new(time.Time)
 				*_m.DateErased = value.Time
 			}
-		case link.FieldDateCreated:
+		case entlink.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case link.FieldHolderId:
+		case entlink.FieldHolderId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field holder_id", values[i])
 			} else if value != nil {
 				_m.HolderId = *value
 			}
-		case link.FieldEmailId:
+		case entlink.FieldEmailId:
 			if value, ok := values[i].(*sql.Null[uuid.UUID]); !ok {
 				return fmt.Errorf("unexpected type %T for field email_id", values[i])
 			} else if value.Valid {

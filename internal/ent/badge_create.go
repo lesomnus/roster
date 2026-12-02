@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/badge"
-	"github.com/lesomnus/roster/internal/ent/holder"
+	entbadge "github.com/lesomnus/roster/internal/ent/badge"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -218,11 +218,11 @@ func (_c *BadgeCreate) sqlSave(ctx context.Context) (*Badge, error) {
 func (_c *BadgeCreate) createSpec() (*Badge, *sqlgraph.CreateSpec) {
 	var (
 		_node = &Badge{config: _c.config}
-		_spec = sqlgraph.NewCreateSpec(badge.Table, sqlgraph.NewFieldSpec(badge.FieldId, field.TypeUuid))
+		_spec = sqlgraph.NewCreateSpec(entbadge.Table, sqlgraph.NewFieldSpec(entbadge.FieldId, field.TypeUuid))
 	)
 	if _c.stored != nil {
 		_stored := &Badge{config: _c.config}
-		_spec.Returning = badge.Columns
+		_spec.Returning = entbadge.Columns
 		_spec.ScanValues = _stored.scanValues
 		_spec.Assign = func(columns []string, values []any) error {
 			if err := _stored.assignValues(columns, values); err != nil {
@@ -237,50 +237,50 @@ func (_c *BadgeCreate) createSpec() (*Badge, *sqlgraph.CreateSpec) {
 		_spec.Id.Value = &id
 	}
 	if value, ok := _c.mutation.Code(); ok {
-		_spec.SetField(badge.FieldCode, field.TypeString, value)
+		_spec.SetField(entbadge.FieldCode, field.TypeString, value)
 		_node.Code = value
 	}
 	if value, ok := _c.mutation.Secret(); ok {
-		_spec.SetField(badge.FieldSecret, field.TypeBytes, value)
+		_spec.SetField(entbadge.FieldSecret, field.TypeBytes, value)
 		_node.Secret = value
 	}
 	if value, ok := _c.mutation.Failures(); ok {
-		_spec.SetField(badge.FieldFailures, field.TypeInt32, value)
+		_spec.SetField(entbadge.FieldFailures, field.TypeInt32, value)
 		_node.Failures = value
 	}
 	if value, ok := _c.mutation.DateLocked(); ok {
-		_spec.SetField(badge.FieldDateLocked, field.TypeTime, value)
+		_spec.SetField(entbadge.FieldDateLocked, field.TypeTime, value)
 		_node.DateLocked = &value
 	}
 	if value, ok := _c.mutation.DateRotated(); ok {
-		_spec.SetField(badge.FieldDateRotated, field.TypeTime, value)
+		_spec.SetField(entbadge.FieldDateRotated, field.TypeTime, value)
 		_node.DateRotated = &value
 	}
 	if value, ok := _c.mutation.TenantId(); ok {
-		_spec.SetField(badge.FieldTenantId, field.TypeUuid, value)
+		_spec.SetField(entbadge.FieldTenantId, field.TypeUuid, value)
 		_node.TenantId = value
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
-		_spec.SetField(badge.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entbadge.FieldDateUpdated, field.TypeTime, value)
 		_node.DateUpdated = value
 	}
 	if value, ok := _c.mutation.DateErased(); ok {
-		_spec.SetField(badge.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entbadge.FieldDateErased, field.TypeTime, value)
 		_node.DateErased = &value
 	}
 	if value, ok := _c.mutation.DateCreated(); ok {
-		_spec.SetField(badge.FieldDateCreated, field.TypeTime, value)
+		_spec.SetField(entbadge.FieldDateCreated, field.TypeTime, value)
 		_node.DateCreated = value
 	}
 	if nodes := _c.mutation.HolderIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   badge.HolderTable,
-			Columns: []string{badge.HolderColumn},
+			Table:   entbadge.HolderTable,
+			Columns: []string{entbadge.HolderColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(holder.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entholder.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {

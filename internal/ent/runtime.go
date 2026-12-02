@@ -3,13 +3,13 @@
 package ent
 
 import (
-	"github.com/lesomnus/roster/internal/ent/access"
-	"github.com/lesomnus/roster/internal/ent/apikey"
-	"github.com/lesomnus/roster/internal/ent/audit"
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/link"
+	entaccess "github.com/lesomnus/roster/internal/ent/access"
+	entapikey "github.com/lesomnus/roster/internal/ent/apikey"
+	entaudit "github.com/lesomnus/roster/internal/ent/audit"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entlink "github.com/lesomnus/roster/internal/ent/link"
 	"github.com/lesomnus/roster/internal/ent/schema"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/lesomnus/roster/rstr"
 	"google.golang.org/protobuf/types/known/anypb"
 
@@ -24,40 +24,40 @@ func init() {
 	_ = accessFields
 	// accessDescDomain is the schema descriptor for domain field.
 	accessDescDomain := accessFields[10].Descriptor()
-	// access.DefaultDomain holds the default value on creation for the domain field.
-	access.DefaultDomain = accessDescDomain.Default.(uint32)
+	// entaccess.DefaultDomain holds the default value on creation for the domain field.
+	entaccess.DefaultDomain = accessDescDomain.Default.(uint32)
 	apikeyFields := schema.ApiKey{}.Fields()
 	_ = apikeyFields
 	// apikeyDescScope is the schema descriptor for scope field.
 	apikeyDescScope := apikeyFields[8].Descriptor()
-	// apikey.DefaultScope holds the default value on creation for the scope field.
-	apikey.DefaultScope = apikeyDescScope.Default.(string)
+	// entapikey.DefaultScope holds the default value on creation for the scope field.
+	entapikey.DefaultScope = apikeyDescScope.Default.(string)
 	auditFields := schema.Audit{}.Fields()
 	_ = auditFields
 	// auditDescDomain is the schema descriptor for domain field.
 	auditDescDomain := auditFields[14].Descriptor()
-	// audit.DefaultDomain holds the default value on creation for the domain field.
-	audit.DefaultDomain = auditDescDomain.Default.(uint32)
+	// entaudit.DefaultDomain holds the default value on creation for the domain field.
+	entaudit.DefaultDomain = auditDescDomain.Default.(uint32)
 	holderFields := schema.Holder{}.Fields()
 	_ = holderFields
 	// holderDescProfile is the schema descriptor for profile field.
 	holderDescProfile := holderFields[8].Descriptor()
-	holder.ValueScanner.Profile = holderDescProfile.ValueScanner.(field.TypeValueScanner[*rstr.Profile])
+	entholder.ValueScanner.Profile = holderDescProfile.ValueScanner.(field.TypeValueScanner[*rstr.Profile])
 	// holderDescData is the schema descriptor for data field.
 	holderDescData := holderFields[9].Descriptor()
-	holder.ValueScanner.Data = holderDescData.ValueScanner.(field.TypeValueScanner[*anypb.Any])
+	entholder.ValueScanner.Data = holderDescData.ValueScanner.(field.TypeValueScanner[*anypb.Any])
 	// holderDescPortrait is the schema descriptor for portrait field.
 	holderDescPortrait := holderFields[13].Descriptor()
-	holder.ValueScanner.Portrait = holderDescPortrait.ValueScanner.(field.TypeValueScanner[*rstr.Portrait])
+	entholder.ValueScanner.Portrait = holderDescPortrait.ValueScanner.(field.TypeValueScanner[*rstr.Portrait])
 	linkFields := schema.Link{}.Fields()
 	_ = linkFields
 	// linkDescLeave is the schema descriptor for leave field.
 	linkDescLeave := linkFields[2].Descriptor()
-	// link.DefaultLeave holds the default value on creation for the leave field.
-	link.DefaultLeave = linkDescLeave.Default.(bool)
+	// entlink.DefaultLeave holds the default value on creation for the leave field.
+	entlink.DefaultLeave = linkDescLeave.Default.(bool)
 	tenantFields := schema.Tenant{}.Fields()
 	_ = tenantFields
 	// tenantDescConfig is the schema descriptor for config field.
 	tenantDescConfig := tenantFields[7].Descriptor()
-	tenant.ValueScanner.Config = tenantDescConfig.ValueScanner.(field.TypeValueScanner[*rstr.TenantConfig])
+	enttenant.ValueScanner.Config = tenantDescConfig.ValueScanner.(field.TypeValueScanner[*rstr.TenantConfig])
 }

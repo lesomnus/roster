@@ -9,43 +9,77 @@ import (
 	"reflect"
 	"sync"
 
-	"github.com/lesomnus/roster/internal/ent/access"
-	"github.com/lesomnus/roster/internal/ent/apikey"
-	"github.com/lesomnus/roster/internal/ent/archived"
-	"github.com/lesomnus/roster/internal/ent/audit"
-	"github.com/lesomnus/roster/internal/ent/badge"
-	"github.com/lesomnus/roster/internal/ent/binding"
-	"github.com/lesomnus/roster/internal/ent/connection"
-	"github.com/lesomnus/roster/internal/ent/consent"
-	"github.com/lesomnus/roster/internal/ent/continuation"
-	"github.com/lesomnus/roster/internal/ent/credential"
-	"github.com/lesomnus/roster/internal/ent/delegation"
-	"github.com/lesomnus/roster/internal/ent/email"
-	"github.com/lesomnus/roster/internal/ent/group"
-	"github.com/lesomnus/roster/internal/ent/groupexposure"
-	"github.com/lesomnus/roster/internal/ent/groupmembership"
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/host"
-	"github.com/lesomnus/roster/internal/ent/hostproof"
-	"github.com/lesomnus/roster/internal/ent/identity"
-	"github.com/lesomnus/roster/internal/ent/link"
-	"github.com/lesomnus/roster/internal/ent/maildomain"
-	"github.com/lesomnus/roster/internal/ent/nomination"
-	"github.com/lesomnus/roster/internal/ent/outbox"
-	"github.com/lesomnus/roster/internal/ent/owed"
-	"github.com/lesomnus/roster/internal/ent/phone"
-	"github.com/lesomnus/roster/internal/ent/relation"
-	"github.com/lesomnus/roster/internal/ent/role"
-	"github.com/lesomnus/roster/internal/ent/rowseal"
-	"github.com/lesomnus/roster/internal/ent/session"
-	"github.com/lesomnus/roster/internal/ent/site"
-	"github.com/lesomnus/roster/internal/ent/sitemembership"
-	"github.com/lesomnus/roster/internal/ent/team"
-	"github.com/lesomnus/roster/internal/ent/teammembership"
-	"github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
+
+	entaccess "github.com/lesomnus/roster/internal/ent/access"
+
+	entapikey "github.com/lesomnus/roster/internal/ent/apikey"
+
+	entarchived "github.com/lesomnus/roster/internal/ent/archived"
+
+	entaudit "github.com/lesomnus/roster/internal/ent/audit"
+
+	entbadge "github.com/lesomnus/roster/internal/ent/badge"
+
+	entbinding "github.com/lesomnus/roster/internal/ent/binding"
+
+	entconnection "github.com/lesomnus/roster/internal/ent/connection"
+
+	entconsent "github.com/lesomnus/roster/internal/ent/consent"
+
+	entcontinuation "github.com/lesomnus/roster/internal/ent/continuation"
+
+	entcredential "github.com/lesomnus/roster/internal/ent/credential"
+
+	entdelegation "github.com/lesomnus/roster/internal/ent/delegation"
+
+	entemail "github.com/lesomnus/roster/internal/ent/email"
+
+	entgroup "github.com/lesomnus/roster/internal/ent/group"
+
+	entgroupexposure "github.com/lesomnus/roster/internal/ent/groupexposure"
+
+	entgroupmembership "github.com/lesomnus/roster/internal/ent/groupmembership"
+
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+
+	enthost "github.com/lesomnus/roster/internal/ent/host"
+
+	enthostproof "github.com/lesomnus/roster/internal/ent/hostproof"
+
+	entidentity "github.com/lesomnus/roster/internal/ent/identity"
+
+	entlink "github.com/lesomnus/roster/internal/ent/link"
+
+	entmaildomain "github.com/lesomnus/roster/internal/ent/maildomain"
+
+	entnomination "github.com/lesomnus/roster/internal/ent/nomination"
+
+	entoutbox "github.com/lesomnus/roster/internal/ent/outbox"
+
+	entowed "github.com/lesomnus/roster/internal/ent/owed"
+
+	entphone "github.com/lesomnus/roster/internal/ent/phone"
+
+	entrelation "github.com/lesomnus/roster/internal/ent/relation"
+
+	entrole "github.com/lesomnus/roster/internal/ent/role"
+
+	entrowseal "github.com/lesomnus/roster/internal/ent/rowseal"
+
+	entsession "github.com/lesomnus/roster/internal/ent/session"
+
+	entsite "github.com/lesomnus/roster/internal/ent/site"
+
+	entsitemembership "github.com/lesomnus/roster/internal/ent/sitemembership"
+
+	entteam "github.com/lesomnus/roster/internal/ent/team"
+
+	entteammembership "github.com/lesomnus/roster/internal/ent/teammembership"
+
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 )
 
 // ent aliases to avoid import conflicts in user's code.
@@ -106,40 +140,40 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
-			access.Table:          access.ValidColumn,
-			apikey.Table:          apikey.ValidColumn,
-			archived.Table:        archived.ValidColumn,
-			audit.Table:           audit.ValidColumn,
-			badge.Table:           badge.ValidColumn,
-			binding.Table:         binding.ValidColumn,
-			connection.Table:      connection.ValidColumn,
-			consent.Table:         consent.ValidColumn,
-			continuation.Table:    continuation.ValidColumn,
-			credential.Table:      credential.ValidColumn,
-			delegation.Table:      delegation.ValidColumn,
-			email.Table:           email.ValidColumn,
-			group.Table:           group.ValidColumn,
-			groupexposure.Table:   groupexposure.ValidColumn,
-			groupmembership.Table: groupmembership.ValidColumn,
-			holder.Table:          holder.ValidColumn,
-			host.Table:            host.ValidColumn,
-			hostproof.Table:       hostproof.ValidColumn,
-			identity.Table:        identity.ValidColumn,
-			link.Table:            link.ValidColumn,
-			maildomain.Table:      maildomain.ValidColumn,
-			nomination.Table:      nomination.ValidColumn,
-			outbox.Table:          outbox.ValidColumn,
-			owed.Table:            owed.ValidColumn,
-			phone.Table:           phone.ValidColumn,
-			relation.Table:        relation.ValidColumn,
-			role.Table:            role.ValidColumn,
-			rowseal.Table:         rowseal.ValidColumn,
-			session.Table:         session.ValidColumn,
-			site.Table:            site.ValidColumn,
-			sitemembership.Table:  sitemembership.ValidColumn,
-			team.Table:            team.ValidColumn,
-			teammembership.Table:  teammembership.ValidColumn,
-			tenant.Table:          tenant.ValidColumn,
+			entaccess.Table:          entaccess.ValidColumn,
+			entapikey.Table:          entapikey.ValidColumn,
+			entarchived.Table:        entarchived.ValidColumn,
+			entaudit.Table:           entaudit.ValidColumn,
+			entbadge.Table:           entbadge.ValidColumn,
+			entbinding.Table:         entbinding.ValidColumn,
+			entconnection.Table:      entconnection.ValidColumn,
+			entconsent.Table:         entconsent.ValidColumn,
+			entcontinuation.Table:    entcontinuation.ValidColumn,
+			entcredential.Table:      entcredential.ValidColumn,
+			entdelegation.Table:      entdelegation.ValidColumn,
+			entemail.Table:           entemail.ValidColumn,
+			entgroup.Table:           entgroup.ValidColumn,
+			entgroupexposure.Table:   entgroupexposure.ValidColumn,
+			entgroupmembership.Table: entgroupmembership.ValidColumn,
+			entholder.Table:          entholder.ValidColumn,
+			enthost.Table:            enthost.ValidColumn,
+			enthostproof.Table:       enthostproof.ValidColumn,
+			entidentity.Table:        entidentity.ValidColumn,
+			entlink.Table:            entlink.ValidColumn,
+			entmaildomain.Table:      entmaildomain.ValidColumn,
+			entnomination.Table:      entnomination.ValidColumn,
+			entoutbox.Table:          entoutbox.ValidColumn,
+			entowed.Table:            entowed.ValidColumn,
+			entphone.Table:           entphone.ValidColumn,
+			entrelation.Table:        entrelation.ValidColumn,
+			entrole.Table:            entrole.ValidColumn,
+			entrowseal.Table:         entrowseal.ValidColumn,
+			entsession.Table:         entsession.ValidColumn,
+			entsite.Table:            entsite.ValidColumn,
+			entsitemembership.Table:  entsitemembership.ValidColumn,
+			entteam.Table:            entteam.ValidColumn,
+			entteammembership.Table:  entteammembership.ValidColumn,
+			enttenant.Table:          enttenant.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

@@ -8,8 +8,8 @@ import (
 	"math"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/badge"
-	"github.com/lesomnus/roster/internal/ent/holder"
+	entbadge "github.com/lesomnus/roster/internal/ent/badge"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
@@ -21,7 +21,7 @@ import (
 type BadgeQuery struct {
 	config
 	ctx        *QueryContext
-	order      []badge.OrderOption
+	order      []entbadge.OrderOption
 	inters     []Interceptor
 	predicates []predicate.Badge
 	withHolder *HolderQuery
@@ -57,7 +57,7 @@ func (_q *BadgeQuery) Unique(unique bool) *BadgeQuery {
 }
 
 // Order specifies how the records should be ordered.
-func (_q *BadgeQuery) Order(o ...badge.OrderOption) *BadgeQuery {
+func (_q *BadgeQuery) Order(o ...entbadge.OrderOption) *BadgeQuery {
 	_q.order = append(_q.order, o...)
 	return _q
 }
@@ -74,9 +74,9 @@ func (_q *BadgeQuery) QueryHolder() *HolderQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(badge.Table, badge.FieldId, selector),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, badge.HolderTable, badge.HolderColumn),
+			sqlgraph.From(entbadge.Table, entbadge.FieldId, selector),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entbadge.HolderTable, entbadge.HolderColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -92,7 +92,7 @@ func (_q *BadgeQuery) First(ctx context.Context) (*Badge, error) {
 		return nil, err
 	}
 	if len(nodes) == 0 {
-		return nil, &NotFoundError{badge.Label}
+		return nil, &NotFoundError{entbadge.Label}
 	}
 	return nodes[0], nil
 }
@@ -114,7 +114,7 @@ func (_q *BadgeQuery) FirstId(ctx context.Context) (id uuid.UUID, err error) {
 		return
 	}
 	if len(ids) == 0 {
-		err = &NotFoundError{badge.Label}
+		err = &NotFoundError{entbadge.Label}
 		return
 	}
 	return ids[0], nil
@@ -141,9 +141,9 @@ func (_q *BadgeQuery) Only(ctx context.Context) (*Badge, error) {
 	case 1:
 		return nodes[0], nil
 	case 0:
-		return nil, &NotFoundError{badge.Label}
+		return nil, &NotFoundError{entbadge.Label}
 	default:
-		return nil, &NotSingularError{badge.Label}
+		return nil, &NotSingularError{entbadge.Label}
 	}
 }
 
@@ -168,9 +168,9 @@ func (_q *BadgeQuery) OnlyId(ctx context.Context) (id uuid.UUID, err error) {
 	case 1:
 		id = ids[0]
 	case 0:
-		err = &NotFoundError{badge.Label}
+		err = &NotFoundError{entbadge.Label}
 	default:
-		err = &NotSingularError{badge.Label}
+		err = &NotSingularError{entbadge.Label}
 	}
 	return
 }
@@ -209,7 +209,7 @@ func (_q *BadgeQuery) Ids(ctx context.Context) (ids []uuid.UUID, err error) {
 		_q.Unique(true)
 	}
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryIds)
-	if err = _q.Select(badge.FieldId).Scan(ctx, &ids); err != nil {
+	if err = _q.Select(entbadge.FieldId).Scan(ctx, &ids); err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -273,7 +273,7 @@ func (_q *BadgeQuery) Clone() *BadgeQuery {
 	return &BadgeQuery{
 		config:     _q.config,
 		ctx:        _q.ctx.Clone(),
-		order:      append([]badge.OrderOption{}, _q.order...),
+		order:      append([]entbadge.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.Badge{}, _q.predicates...),
 		withHolder: _q.withHolder.Clone(),
@@ -306,14 +306,14 @@ func (_q *BadgeQuery) WithHolder(opts ...func(*HolderQuery)) *BadgeQuery {
 //	}
 //
 //	client.Badge.Query().
-//		GroupBy(badge.FieldCode).
+//		GroupBy(entbadge.FieldCode).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *BadgeQuery) GroupBy(field string, fields ...string) *BadgeGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
 	grbuild := &BadgeGroupBy{build: _q}
 	grbuild.flds = &_q.ctx.Fields
-	grbuild.label = badge.Label
+	grbuild.label = entbadge.Label
 	grbuild.scan = grbuild.Scan
 	return grbuild
 }
@@ -328,12 +328,12 @@ func (_q *BadgeQuery) GroupBy(field string, fields ...string) *BadgeGroupBy {
 //	}
 //
 //	client.Badge.Query().
-//		Select(badge.FieldCode).
+//		Select(entbadge.FieldCode).
 //		Scan(ctx, &v)
 func (_q *BadgeQuery) Select(fields ...string) *BadgeSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
 	sbuild := &BadgeSelect{BadgeQuery: _q}
-	sbuild.label = badge.Label
+	sbuild.label = entbadge.Label
 	sbuild.flds, sbuild.scan = &_q.ctx.Fields, sbuild.Scan
 	return sbuild
 }
@@ -355,7 +355,7 @@ func (_q *BadgeQuery) prepareQuery(ctx context.Context) error {
 		}
 	}
 	for _, f := range _q.ctx.Fields {
-		if !badge.ValidColumn(f) {
+		if !entbadge.ValidColumn(f) {
 			return &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 		}
 	}
@@ -420,7 +420,7 @@ func (_q *BadgeQuery) loadHolder(ctx context.Context, query *HolderQuery, nodes 
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(holder.IdIn(ids...))
+	query.Where(entholder.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -450,7 +450,7 @@ func (_q *BadgeQuery) sqlCount(ctx context.Context) (int, error) {
 }
 
 func (_q *BadgeQuery) querySpec() *sqlgraph.QuerySpec {
-	_spec := sqlgraph.NewQuerySpec(badge.Table, badge.Columns, sqlgraph.NewFieldSpec(badge.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewQuerySpec(entbadge.Table, entbadge.Columns, sqlgraph.NewFieldSpec(entbadge.FieldId, field.TypeUuid))
 	_spec.From = _q.sql
 	if unique := _q.ctx.Unique; unique != nil {
 		_spec.Unique = *unique
@@ -459,14 +459,14 @@ func (_q *BadgeQuery) querySpec() *sqlgraph.QuerySpec {
 	}
 	if fields := _q.ctx.Fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, badge.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entbadge.FieldId)
 		for i := range fields {
-			if fields[i] != badge.FieldId {
+			if fields[i] != entbadge.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
 		if _q.withHolder != nil {
-			_spec.Node.AddColumnOnce(badge.FieldHolderId)
+			_spec.Node.AddColumnOnce(entbadge.FieldHolderId)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -494,10 +494,10 @@ func (_q *BadgeQuery) querySpec() *sqlgraph.QuerySpec {
 
 func (_q *BadgeQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	builder := sql.Dialect(_q.driver.Dialect())
-	t1 := builder.Table(badge.Table)
+	t1 := builder.Table(entbadge.Table)
 	columns := _q.ctx.Fields
 	if len(columns) == 0 {
-		columns = badge.Columns
+		columns = entbadge.Columns
 	}
 	selector := builder.Select(t1.Columns(columns...)...).From(t1)
 	if _q.sql != nil {

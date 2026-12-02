@@ -8,8 +8,8 @@ import (
 	"math"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/phone"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entphone "github.com/lesomnus/roster/internal/ent/phone"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
@@ -21,7 +21,7 @@ import (
 type PhoneQuery struct {
 	config
 	ctx        *QueryContext
-	order      []phone.OrderOption
+	order      []entphone.OrderOption
 	inters     []Interceptor
 	predicates []predicate.Phone
 	withHolder *HolderQuery
@@ -57,7 +57,7 @@ func (_q *PhoneQuery) Unique(unique bool) *PhoneQuery {
 }
 
 // Order specifies how the records should be ordered.
-func (_q *PhoneQuery) Order(o ...phone.OrderOption) *PhoneQuery {
+func (_q *PhoneQuery) Order(o ...entphone.OrderOption) *PhoneQuery {
 	_q.order = append(_q.order, o...)
 	return _q
 }
@@ -74,9 +74,9 @@ func (_q *PhoneQuery) QueryHolder() *HolderQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(phone.Table, phone.FieldId, selector),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, phone.HolderTable, phone.HolderColumn),
+			sqlgraph.From(entphone.Table, entphone.FieldId, selector),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entphone.HolderTable, entphone.HolderColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -92,7 +92,7 @@ func (_q *PhoneQuery) First(ctx context.Context) (*Phone, error) {
 		return nil, err
 	}
 	if len(nodes) == 0 {
-		return nil, &NotFoundError{phone.Label}
+		return nil, &NotFoundError{entphone.Label}
 	}
 	return nodes[0], nil
 }
@@ -114,7 +114,7 @@ func (_q *PhoneQuery) FirstId(ctx context.Context) (id uuid.UUID, err error) {
 		return
 	}
 	if len(ids) == 0 {
-		err = &NotFoundError{phone.Label}
+		err = &NotFoundError{entphone.Label}
 		return
 	}
 	return ids[0], nil
@@ -141,9 +141,9 @@ func (_q *PhoneQuery) Only(ctx context.Context) (*Phone, error) {
 	case 1:
 		return nodes[0], nil
 	case 0:
-		return nil, &NotFoundError{phone.Label}
+		return nil, &NotFoundError{entphone.Label}
 	default:
-		return nil, &NotSingularError{phone.Label}
+		return nil, &NotSingularError{entphone.Label}
 	}
 }
 
@@ -168,9 +168,9 @@ func (_q *PhoneQuery) OnlyId(ctx context.Context) (id uuid.UUID, err error) {
 	case 1:
 		id = ids[0]
 	case 0:
-		err = &NotFoundError{phone.Label}
+		err = &NotFoundError{entphone.Label}
 	default:
-		err = &NotSingularError{phone.Label}
+		err = &NotSingularError{entphone.Label}
 	}
 	return
 }
@@ -209,7 +209,7 @@ func (_q *PhoneQuery) Ids(ctx context.Context) (ids []uuid.UUID, err error) {
 		_q.Unique(true)
 	}
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryIds)
-	if err = _q.Select(phone.FieldId).Scan(ctx, &ids); err != nil {
+	if err = _q.Select(entphone.FieldId).Scan(ctx, &ids); err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -273,7 +273,7 @@ func (_q *PhoneQuery) Clone() *PhoneQuery {
 	return &PhoneQuery{
 		config:     _q.config,
 		ctx:        _q.ctx.Clone(),
-		order:      append([]phone.OrderOption{}, _q.order...),
+		order:      append([]entphone.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.Phone{}, _q.predicates...),
 		withHolder: _q.withHolder.Clone(),
@@ -306,14 +306,14 @@ func (_q *PhoneQuery) WithHolder(opts ...func(*HolderQuery)) *PhoneQuery {
 //	}
 //
 //	client.Phone.Query().
-//		GroupBy(phone.FieldNumber).
+//		GroupBy(entphone.FieldNumber).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *PhoneQuery) GroupBy(field string, fields ...string) *PhoneGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
 	grbuild := &PhoneGroupBy{build: _q}
 	grbuild.flds = &_q.ctx.Fields
-	grbuild.label = phone.Label
+	grbuild.label = entphone.Label
 	grbuild.scan = grbuild.Scan
 	return grbuild
 }
@@ -328,12 +328,12 @@ func (_q *PhoneQuery) GroupBy(field string, fields ...string) *PhoneGroupBy {
 //	}
 //
 //	client.Phone.Query().
-//		Select(phone.FieldNumber).
+//		Select(entphone.FieldNumber).
 //		Scan(ctx, &v)
 func (_q *PhoneQuery) Select(fields ...string) *PhoneSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
 	sbuild := &PhoneSelect{PhoneQuery: _q}
-	sbuild.label = phone.Label
+	sbuild.label = entphone.Label
 	sbuild.flds, sbuild.scan = &_q.ctx.Fields, sbuild.Scan
 	return sbuild
 }
@@ -355,7 +355,7 @@ func (_q *PhoneQuery) prepareQuery(ctx context.Context) error {
 		}
 	}
 	for _, f := range _q.ctx.Fields {
-		if !phone.ValidColumn(f) {
+		if !entphone.ValidColumn(f) {
 			return &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 		}
 	}
@@ -420,7 +420,7 @@ func (_q *PhoneQuery) loadHolder(ctx context.Context, query *HolderQuery, nodes 
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(holder.IdIn(ids...))
+	query.Where(entholder.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -450,7 +450,7 @@ func (_q *PhoneQuery) sqlCount(ctx context.Context) (int, error) {
 }
 
 func (_q *PhoneQuery) querySpec() *sqlgraph.QuerySpec {
-	_spec := sqlgraph.NewQuerySpec(phone.Table, phone.Columns, sqlgraph.NewFieldSpec(phone.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewQuerySpec(entphone.Table, entphone.Columns, sqlgraph.NewFieldSpec(entphone.FieldId, field.TypeUuid))
 	_spec.From = _q.sql
 	if unique := _q.ctx.Unique; unique != nil {
 		_spec.Unique = *unique
@@ -459,14 +459,14 @@ func (_q *PhoneQuery) querySpec() *sqlgraph.QuerySpec {
 	}
 	if fields := _q.ctx.Fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, phone.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entphone.FieldId)
 		for i := range fields {
-			if fields[i] != phone.FieldId {
+			if fields[i] != entphone.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
 		if _q.withHolder != nil {
-			_spec.Node.AddColumnOnce(phone.FieldHolderId)
+			_spec.Node.AddColumnOnce(entphone.FieldHolderId)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -494,10 +494,10 @@ func (_q *PhoneQuery) querySpec() *sqlgraph.QuerySpec {
 
 func (_q *PhoneQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	builder := sql.Dialect(_q.driver.Dialect())
-	t1 := builder.Table(phone.Table)
+	t1 := builder.Table(entphone.Table)
 	columns := _q.ctx.Fields
 	if len(columns) == 0 {
-		columns = phone.Columns
+		columns = entphone.Columns
 	}
 	selector := builder.Select(t1.Columns(columns...)...).From(t1)
 	if _q.sql != nil {

@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/lesomnus/roster/internal/ent/predicate"
-	"github.com/lesomnus/roster/internal/ent/role"
+	entrole "github.com/lesomnus/roster/internal/ent/role"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/dialect/sql/sqljson"
@@ -186,7 +186,7 @@ func (_u *RoleUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(role.Table, role.Columns, sqlgraph.NewFieldSpec(role.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entrole.Table, entrole.Columns, sqlgraph.NewFieldSpec(entrole.FieldId, field.TypeUuid))
 	if ps := _u.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -195,68 +195,68 @@ func (_u *RoleUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 	}
 	if value, ok := _u.mutation.Alias(); ok {
-		_spec.SetField(role.FieldAlias, field.TypeString, value)
+		_spec.SetField(entrole.FieldAlias, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(role.FieldAlias); ok {
-		_spec.SetField(role.FieldAlias, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entrole.FieldAlias); ok {
+		_spec.SetField(entrole.FieldAlias, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Name(); ok {
-		_spec.SetField(role.FieldName, field.TypeString, value)
+		_spec.SetField(entrole.FieldName, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(role.FieldName); ok {
-		_spec.SetField(role.FieldName, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entrole.FieldName); ok {
+		_spec.SetField(entrole.FieldName, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Desc(); ok {
-		_spec.SetField(role.FieldDesc, field.TypeString, value)
+		_spec.SetField(entrole.FieldDesc, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(role.FieldDesc); ok {
-		_spec.SetField(role.FieldDesc, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entrole.FieldDesc); ok {
+		_spec.SetField(entrole.FieldDesc, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Labels(); ok {
-		_spec.SetField(role.FieldLabels, field.TypeJson, value)
+		_spec.SetField(entrole.FieldLabels, field.TypeJson, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(role.FieldLabels); ok {
-		_spec.SetField(role.FieldLabels, field.TypeJson, e)
+	if e, ok := _u.mutation.FieldExpr(entrole.FieldLabels); ok {
+		_spec.SetField(entrole.FieldLabels, field.TypeJson, e)
 	}
 	if _u.mutation.LabelsCleared() {
-		_spec.ClearField(role.FieldLabels, field.TypeJson)
+		_spec.ClearField(entrole.FieldLabels, field.TypeJson)
 	}
 	if value, ok := _u.mutation.Methods(); ok {
-		_spec.SetField(role.FieldMethods, field.TypeJson, value)
+		_spec.SetField(entrole.FieldMethods, field.TypeJson, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(role.FieldMethods); ok {
-		_spec.SetField(role.FieldMethods, field.TypeJson, e)
+	if e, ok := _u.mutation.FieldExpr(entrole.FieldMethods); ok {
+		_spec.SetField(entrole.FieldMethods, field.TypeJson, e)
 	}
 	if value, ok := _u.mutation.AppendedMethods(); ok {
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
-			sqljson.Append(u, role.FieldMethods, value)
+			sqljson.Append(u, entrole.FieldMethods, value)
 		})
 	}
 	if _u.mutation.MethodsCleared() {
-		_spec.ClearField(role.FieldMethods, field.TypeJson)
+		_spec.ClearField(entrole.FieldMethods, field.TypeJson)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(role.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entrole.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(role.FieldDateUpdated); ok {
-		_spec.SetField(role.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entrole.FieldDateUpdated); ok {
+		_spec.SetField(entrole.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(role.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entrole.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(role.FieldDateErased); ok {
-		_spec.SetField(role.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entrole.FieldDateErased); ok {
+		_spec.SetField(entrole.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(role.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entrole.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(role.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entrole.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{role.Label}
+			err = &NotFoundError{entrole.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}
@@ -444,7 +444,7 @@ func (_u *RoleUpdateOne) sqlSave(ctx context.Context) (_node *Role, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(role.Table, role.Columns, sqlgraph.NewFieldSpec(role.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entrole.Table, entrole.Columns, sqlgraph.NewFieldSpec(entrole.FieldId, field.TypeUuid))
 	id, ok := _u.mutation.Id()
 	if !ok {
 		return nil, &ValidationError{Name: "id", err: errors.New(`ent: missing "Role.id" for update`)}
@@ -452,12 +452,12 @@ func (_u *RoleUpdateOne) sqlSave(ctx context.Context) (_node *Role, err error) {
 	_spec.Node.Id.Value = id
 	if fields := _u.fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, role.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entrole.FieldId)
 		for _, f := range fields {
-			if !role.ValidColumn(f) {
+			if !entrole.ValidColumn(f) {
 				return nil, &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 			}
-			if f != role.FieldId {
+			if f != entrole.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, f)
 			}
 		}
@@ -470,63 +470,63 @@ func (_u *RoleUpdateOne) sqlSave(ctx context.Context) (_node *Role, err error) {
 		}
 	}
 	if value, ok := _u.mutation.Alias(); ok {
-		_spec.SetField(role.FieldAlias, field.TypeString, value)
+		_spec.SetField(entrole.FieldAlias, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(role.FieldAlias); ok {
-		_spec.SetField(role.FieldAlias, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entrole.FieldAlias); ok {
+		_spec.SetField(entrole.FieldAlias, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Name(); ok {
-		_spec.SetField(role.FieldName, field.TypeString, value)
+		_spec.SetField(entrole.FieldName, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(role.FieldName); ok {
-		_spec.SetField(role.FieldName, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entrole.FieldName); ok {
+		_spec.SetField(entrole.FieldName, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Desc(); ok {
-		_spec.SetField(role.FieldDesc, field.TypeString, value)
+		_spec.SetField(entrole.FieldDesc, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(role.FieldDesc); ok {
-		_spec.SetField(role.FieldDesc, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entrole.FieldDesc); ok {
+		_spec.SetField(entrole.FieldDesc, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Labels(); ok {
-		_spec.SetField(role.FieldLabels, field.TypeJson, value)
+		_spec.SetField(entrole.FieldLabels, field.TypeJson, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(role.FieldLabels); ok {
-		_spec.SetField(role.FieldLabels, field.TypeJson, e)
+	if e, ok := _u.mutation.FieldExpr(entrole.FieldLabels); ok {
+		_spec.SetField(entrole.FieldLabels, field.TypeJson, e)
 	}
 	if _u.mutation.LabelsCleared() {
-		_spec.ClearField(role.FieldLabels, field.TypeJson)
+		_spec.ClearField(entrole.FieldLabels, field.TypeJson)
 	}
 	if value, ok := _u.mutation.Methods(); ok {
-		_spec.SetField(role.FieldMethods, field.TypeJson, value)
+		_spec.SetField(entrole.FieldMethods, field.TypeJson, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(role.FieldMethods); ok {
-		_spec.SetField(role.FieldMethods, field.TypeJson, e)
+	if e, ok := _u.mutation.FieldExpr(entrole.FieldMethods); ok {
+		_spec.SetField(entrole.FieldMethods, field.TypeJson, e)
 	}
 	if value, ok := _u.mutation.AppendedMethods(); ok {
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
-			sqljson.Append(u, role.FieldMethods, value)
+			sqljson.Append(u, entrole.FieldMethods, value)
 		})
 	}
 	if _u.mutation.MethodsCleared() {
-		_spec.ClearField(role.FieldMethods, field.TypeJson)
+		_spec.ClearField(entrole.FieldMethods, field.TypeJson)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(role.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entrole.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(role.FieldDateUpdated); ok {
-		_spec.SetField(role.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entrole.FieldDateUpdated); ok {
+		_spec.SetField(entrole.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(role.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entrole.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(role.FieldDateErased); ok {
-		_spec.SetField(role.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entrole.FieldDateErased); ok {
+		_spec.SetField(entrole.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(role.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entrole.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(role.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entrole.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &Role{config: _u.config}
@@ -534,7 +534,7 @@ func (_u *RoleUpdateOne) sqlSave(ctx context.Context) (_node *Role, err error) {
 	_spec.ScanValues = _node.scanValues
 	if err = sqlgraph.UpdateNode(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{role.Label}
+			err = &NotFoundError{entrole.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}

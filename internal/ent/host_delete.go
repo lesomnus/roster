@@ -5,11 +5,12 @@ package ent
 import (
 	"context"
 
-	"github.com/lesomnus/roster/internal/ent/host"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
+
+	enthost "github.com/lesomnus/roster/internal/ent/host"
 )
 
 // HostDelete is the builder for deleting a Host entity.
@@ -40,7 +41,7 @@ func (_d *HostDelete) ExecX(ctx context.Context) int {
 }
 
 func (_d *HostDelete) sqlExec(ctx context.Context) (int, error) {
-	_spec := sqlgraph.NewDeleteSpec(host.Table, sqlgraph.NewFieldSpec(host.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewDeleteSpec(enthost.Table, sqlgraph.NewFieldSpec(enthost.FieldId, field.TypeUuid))
 	if ps := _d.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -74,7 +75,7 @@ func (_d *HostDeleteOne) Exec(ctx context.Context) error {
 	case err != nil:
 		return err
 	case n == 0:
-		return &NotFoundError{host.Label}
+		return &NotFoundError{enthost.Label}
 	default:
 		return nil
 	}

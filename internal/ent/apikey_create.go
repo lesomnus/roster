@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/apikey"
-	"github.com/lesomnus/roster/internal/ent/holder"
+	entapikey "github.com/lesomnus/roster/internal/ent/apikey"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -210,7 +210,7 @@ func (_c *ApiKeyCreate) ExecX(ctx context.Context) {
 // defaults sets the default values of the builder before save.
 func (_c *ApiKeyCreate) defaults() {
 	if _, ok := _c.mutation.Scope(); !ok {
-		v := apikey.DefaultScope
+		v := entapikey.DefaultScope
 		_c.mutation.SetScope(v)
 	}
 }
@@ -271,11 +271,11 @@ func (_c *ApiKeyCreate) sqlSave(ctx context.Context) (*ApiKey, error) {
 func (_c *ApiKeyCreate) createSpec() (*ApiKey, *sqlgraph.CreateSpec) {
 	var (
 		_node = &ApiKey{config: _c.config}
-		_spec = sqlgraph.NewCreateSpec(apikey.Table, sqlgraph.NewFieldSpec(apikey.FieldId, field.TypeUuid))
+		_spec = sqlgraph.NewCreateSpec(entapikey.Table, sqlgraph.NewFieldSpec(entapikey.FieldId, field.TypeUuid))
 	)
 	if _c.stored != nil {
 		_stored := &ApiKey{config: _c.config}
-		_spec.Returning = apikey.Columns
+		_spec.Returning = entapikey.Columns
 		_spec.ScanValues = _stored.scanValues
 		_spec.Assign = func(columns []string, values []any) error {
 			if err := _stored.assignValues(columns, values); err != nil {
@@ -290,58 +290,58 @@ func (_c *ApiKeyCreate) createSpec() (*ApiKey, *sqlgraph.CreateSpec) {
 		_spec.Id.Value = &id
 	}
 	if value, ok := _c.mutation.Alias(); ok {
-		_spec.SetField(apikey.FieldAlias, field.TypeString, value)
+		_spec.SetField(entapikey.FieldAlias, field.TypeString, value)
 		_node.Alias = value
 	}
 	if value, ok := _c.mutation.Desc(); ok {
-		_spec.SetField(apikey.FieldDesc, field.TypeString, value)
+		_spec.SetField(entapikey.FieldDesc, field.TypeString, value)
 		_node.Desc = value
 	}
 	if value, ok := _c.mutation.Methods(); ok {
-		_spec.SetField(apikey.FieldMethods, field.TypeJson, value)
+		_spec.SetField(entapikey.FieldMethods, field.TypeJson, value)
 		_node.Methods = value
 	}
 	if value, ok := _c.mutation.Secret(); ok {
-		_spec.SetField(apikey.FieldSecret, field.TypeBytes, value)
+		_spec.SetField(entapikey.FieldSecret, field.TypeBytes, value)
 		_node.Secret = value
 	}
 	if value, ok := _c.mutation.DateUsed(); ok {
-		_spec.SetField(apikey.FieldDateUsed, field.TypeTime, value)
+		_spec.SetField(entapikey.FieldDateUsed, field.TypeTime, value)
 		_node.DateUsed = &value
 	}
 	if value, ok := _c.mutation.DateExpired(); ok {
-		_spec.SetField(apikey.FieldDateExpired, field.TypeTime, value)
+		_spec.SetField(entapikey.FieldDateExpired, field.TypeTime, value)
 		_node.DateExpired = &value
 	}
 	if value, ok := _c.mutation.DateAuthenticated(); ok {
-		_spec.SetField(apikey.FieldDateAuthenticated, field.TypeTime, value)
+		_spec.SetField(entapikey.FieldDateAuthenticated, field.TypeTime, value)
 		_node.DateAuthenticated = &value
 	}
 	if value, ok := _c.mutation.Scope(); ok {
-		_spec.SetField(apikey.FieldScope, field.TypeString, value)
+		_spec.SetField(entapikey.FieldScope, field.TypeString, value)
 		_node.Scope = value
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
-		_spec.SetField(apikey.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entapikey.FieldDateUpdated, field.TypeTime, value)
 		_node.DateUpdated = value
 	}
 	if value, ok := _c.mutation.DateErased(); ok {
-		_spec.SetField(apikey.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entapikey.FieldDateErased, field.TypeTime, value)
 		_node.DateErased = &value
 	}
 	if value, ok := _c.mutation.DateCreated(); ok {
-		_spec.SetField(apikey.FieldDateCreated, field.TypeTime, value)
+		_spec.SetField(entapikey.FieldDateCreated, field.TypeTime, value)
 		_node.DateCreated = value
 	}
 	if nodes := _c.mutation.HolderIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   apikey.HolderTable,
-			Columns: []string{apikey.HolderColumn},
+			Table:   entapikey.HolderTable,
+			Columns: []string{entapikey.HolderColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(holder.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entholder.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {
@@ -354,11 +354,11 @@ func (_c *ApiKeyCreate) createSpec() (*ApiKey, *sqlgraph.CreateSpec) {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   apikey.AppTable,
-			Columns: []string{apikey.AppColumn},
+			Table:   entapikey.AppTable,
+			Columns: []string{entapikey.AppColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(holder.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entholder.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {
