@@ -1084,6 +1084,46 @@ func TestATokenCarriesTheGroupsShownToItsClient(t *testing.T) {
 	x.NotContains(claims, "email", "a scope it did not ask for")
 }
 
+// TestATokenCarriesTheAccountsLinkedToThePerson, end to end: a client that
+// asked for `identities` is told every account at a provider linked to the
+// person, as `<provider>:<subject>` -- the ones an administrator linked ahead
+// and nobody has signed in with included, since the claim is roster's word
+// that they are this person's, and that word was given when they were linked.
+func TestATokenCarriesTheAccountsLinkedToThePerson(t *testing.T) {
+	x := require.New(t)
+	d := serve(t)
+	b := d.browser(t)
+	ctx := t.Context()
+
+	erin := rstr.HolderRef_builder{Id: d.who["contoso"].Bytes()}.Build()
+	for _, v := range []struct{ provider, subject string }{
+		{"github", "10667035"},
+		{"google", "117205943728836512345"},
+	} {
+		_, err := d.s.Ungated.Identity().Add(ctx, rstr.IdentityAddRequest_builder{
+			Holder: erin, Provider: v.provider, Subject: v.subject,
+		}.Build())
+		x.NoError(err)
+	}
+
+	// By password, so that neither account is the one this sign-in came through.
+	d.hydra.raiseWith("c1", "contoso-web", "openid", "identities")
+	res, err := b.Get(d.app.URL + "/login?login_challenge=c1")
+	x.NoError(err)
+	res.Body.Close()
+	_, code := d.signIn(t, b, "c1", "erin", password)
+	x.Equal(http.StatusOK, code)
+
+	res, err = b.Get(d.app.URL + "/consent?consent_challenge=c1")
+	x.NoError(err)
+	res.Body.Close()
+	x.Equal(http.StatusSeeOther, res.StatusCode)
+
+	_, claims := d.hydra.told()
+	x.Equal([]any{"github:10667035", "google:117205943728836512345"}, claims["identities"])
+	x.NotContains(claims, "preferred_username", "a scope it did not ask for")
+}
+
 // TestASecondFlowCarriesTheClaimsToo: the browser Hydra remembers, and the
 // tokens that were empty for it.
 //

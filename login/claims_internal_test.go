@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	rstr "github.com/lesomnus/roster/rstr"
 )
@@ -41,4 +42,93 @@ func TestGroupsAreTheOnesShownToTheClient(t *testing.T) {
 	x.Equal([]string{"cluster-admins", "dtrack-triage"}, claimsOf(v, []string{"openid", "groups"}, "kube")["groups"])
 	x.Equal([]string{}, claimsOf(v, []string{"openid", "groups"}, "wiki")["groups"], "shown none, and saying so")
 	x.NotContains(claimsOf(v, []string{"openid", "profile"}, "dtrack"), "groups", "a claim the client did not ask the scope for")
+}
+
+// A token's `identities` is every account at a provider the person has, each
+// as `<provider>:<subject>`, sorted and each once -- for a relying party whose
+// allow list is written by somebody who cannot name anybody in roster, and
+// can name an account at a provider. Present whenever the scope is, and empty
+// when they have none, as `groups` is; and only when it is.
+func TestATokensIdentitiesAreTheAccountsThePersonHas(t *testing.T) {
+	at := func(provider, subject string) *rstr.SignInIdentity {
+		return rstr.SignInIdentity_builder{Id: []byte{1}, Provider: provider, Subject: subject}.Build()
+	}
+	v := rstr.MeGetResponse_builder{
+		Alias: "erin",
+		Groups: []*rstr.MeGroup{
+			rstr.MeGroup_builder{Alias: "dtrack-triage", Clients: []string{"site"}}.Build(),
+		},
+		Emails: []*rstr.MeEmail{
+			rstr.MeEmail_builder{Address: "erin@contoso.example", DateVerified: timestamppb.Now()}.Build(),
+		},
+		Identities: []*rstr.SignInIdentity{
+			at("github", "10667035"),
+			at("entra", "4c1b5b2e-7a3f-4f4e-9d0e-0b8f5c2a1d33"),
+			at("github", "583231"),
+			at("github", "10667035"),
+		},
+	}.Build()
+
+	x := require.New(t)
+	x.Equal([]string{
+		"entra:4c1b5b2e-7a3f-4f4e-9d0e-0b8f5c2a1d33",
+		"github:10667035",
+		"github:583231",
+	}, claimsOf(v, []string{"openid", "identities"}, "site")["identities"])
+
+	x.NotContains(claimsOf(v, []string{"openid"}, "site"), "identities", "a claim the client did not ask the scope for")
+	x.NotContains(claimsOf(v, []string{"openid", "profile", "email", "groups"}, "site"), "identities",
+		"carried by another scope")
+
+	none := rstr.MeGetResponse_builder{Alias: "erin"}.Build()
+	x.Equal([]string{}, claimsOf(none, []string{"openid", "identities"}, "site")["identities"], "none, and saying so")
+}
+
+// A subject is the provider's and may hold anything, a colon among them; it is
+// carried as it is. A provider's name cannot hold one, so whoever reads the
+// claim splits it at the first colon.
+func TestASubjectWithAColonIsCarriedAsItIs(t *testing.T) {
+	v := rstr.MeGetResponse_builder{
+		Alias: "erin",
+		Identities: []*rstr.SignInIdentity{
+			rstr.SignInIdentity_builder{Provider: "corp", Subject: "urn:corp:erin"}.Build(),
+		},
+	}.Build()
+
+	require.Equal(t, []string{"corp:urn:corp:erin"}, claimsOf(v, []string{"openid", "identities"}, "site")["identities"])
+}
+
+// The other scopes' claims are what they were, with `identities` asked for and
+// without it.
+func TestTheOtherClaimsAreTheSameBesideIdentities(t *testing.T) {
+	v := rstr.MeGetResponse_builder{
+		Alias: "erin",
+		Name:  "Erin",
+		Teams: []*rstr.MeTeam{rstr.MeTeam_builder{Alias: "ops"}.Build()},
+		Groups: []*rstr.MeGroup{
+			rstr.MeGroup_builder{Alias: "dtrack-triage", Clients: []string{"site"}}.Build(),
+		},
+		Emails: []*rstr.MeEmail{
+			rstr.MeEmail_builder{Address: "erin@contoso.example", DateVerified: timestamppb.Now()}.Build(),
+		},
+		Identities: []*rstr.SignInIdentity{
+			rstr.SignInIdentity_builder{Provider: "github", Subject: "10667035"}.Build(),
+		},
+	}.Build()
+
+	without := claimsOf(v, []string{"openid", "profile", "email", "groups"}, "site")
+	with := claimsOf(v, []string{"openid", "profile", "email", "groups", "identities"}, "site")
+
+	x := require.New(t)
+	x.Equal([]string{"github:10667035"}, with["identities"])
+	delete(with, "identities")
+	x.Equal(without, with)
+	x.Equal(map[string]any{
+		"preferred_username": "erin",
+		"name":               "Erin",
+		"teams":              []string{"ops"},
+		"groups":             []string{"dtrack-triage"},
+		"email":              "erin@contoso.example",
+		"email_verified":     true,
+	}, without)
 }
