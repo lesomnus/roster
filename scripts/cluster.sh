@@ -727,7 +727,7 @@ deadline=$((deadline + $(date +%s) - built))
 # middle of whatever they are waiting for. Each by a tag, which Renovate moves
 # (`renovate.json`): `alpine` had none, so it was whatever the registry said
 # that day.
-for borrowed in "${KUBECTL_IMAGE}" alpine:3.24 alpine/openssl:3.5.9; do
+for borrowed in "${KUBECTL_IMAGE}" alpine:3.24 alpine/openssl:3.5.10; do
 	pulled "${borrowed}"
 done
 standing
@@ -833,7 +833,7 @@ PY
 # `deploy/hydra.yaml` says what that gives up -- and everything that talks to it
 # is handed the CA, which is what `ca.crt` in the same Secret is for.
 echo "== a certificate for the issuer"
-bounded 120 docker run --rm --init --label "roster.cluster=${CLUSTER}" --entrypoint sh -v "${vol}:/w" alpine/openssl:3.5.9 -c '
+bounded 120 docker run --rm --init --label "roster.cluster=${CLUSTER}" --entrypoint sh -v "${vol}:/w" alpine/openssl:3.5.10 -c '
 	set -e
 	cd /tmp
 	openssl req -x509 -newkey rsa:2048 -nodes -days 1 -keyout ca.key -out ca.crt \
