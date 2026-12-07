@@ -550,6 +550,7 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 	await page.keyboard.press('Escape')
 	await expect(signOutRefusal).toHaveCount(0)
 
+	await addressViewport.scrollIntoViewIfNeeded()
 	await addAddress.click()
 	await addressInput.fill('retry@example.com')
 	const confirmAddress = addIdentity.getByRole('button', { name: 'Confirm', exact: true })

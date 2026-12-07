@@ -10,9 +10,9 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/lesomnus/roster/cli"
 	"github.com/lesomnus/roster/cmd"
 	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/core"
 	"github.com/lesomnus/roster/server/keys"
 	"github.com/lesomnus/roster/server/vouch"
 )
@@ -113,7 +113,7 @@ func seedExamples(ctx context.Context, s *cmd.Server, v cmd.Seeded) error {
 	if err := seedExampleKeys(ctx, s.Ungated, tenant, admin, holders["inventory-bot"], now); err != nil {
 		return err
 	}
-	return seedExampleApps(ctx, s, tenant, holders)
+	return seedExampleApps(ctx, s, tenant, admin, holders)
 }
 
 func seedExampleTeams(ctx context.Context, s app.Server, tenant *app.TenantRef, site *app.SiteRef, holders map[string]*app.HolderRef) error {
@@ -190,7 +190,7 @@ type exampleRole struct {
 	holders     []string
 }
 
-func seedExampleApps(ctx context.Context, s *cmd.Server, at *app.TenantRef, people map[string]*app.HolderRef) error {
+func seedExampleApps(ctx context.Context, s *cmd.Server, at *app.TenantRef, admin *app.HolderRef, people map[string]*app.HolderRef) error {
 	manager, err := s.Ungated.Role().Add(ctx, app.RoleAddRequest_builder{
 		Tenant: at,
 		Alias:  "example-group-manager",
@@ -204,14 +204,21 @@ func seedExampleApps(ctx context.Context, s *cmd.Server, at *app.TenantRef, peop
 		return fmt.Errorf("seed example group manager role: %w", err)
 	}
 	managerRef := app.RoleRef_builder{Id: manager.GetId()}.Build()
+	appAdmin, err := s.Ungated.Role().Add(ctx, app.RoleAddRequest_builder{
+		Tenant: at, Alias: core.AppAdministrator, Methods: core.ForAnApp,
+	}.Build())
+	if err != nil {
+		return fmt.Errorf("seed example app administrator role: %w", err)
+	}
+	appAdminRef := app.RoleRef_builder{Id: appAdmin.GetId()}.Build()
 	for _, example := range []struct {
 		alias, name, service string
-		admins               []string
+		operatorAdmin        bool
 		groups               []exampleGroup
 		roles                []exampleRole
 	}{
 		{
-			alias: "loft", name: "Loft", service: "/loft.BookingService", admins: []string{operator},
+			alias: "loft", name: "Loft", service: "/loft.BookingService", operatorAdmin: true,
 			groups: []exampleGroup{{alias: "loft-operations", name: "Operations", members: []string{"erin", "mira"}, manager: "erin"}},
 			roles: []exampleRole{
 				{alias: "loft-viewer", name: "Booking viewer", methods: []string{"Get", "List"}, group: "loft-operations"},
@@ -237,17 +244,18 @@ func seedExampleApps(ctx context.Context, s *cmd.Server, at *app.TenantRef, peop
 	} {
 		holder, err := s.Ungated.Holder().Add(ctx, app.HolderAddRequest_builder{
 			Tenant: at, Alias: example.alias, Name: example.name,
+			Labels: map[string]string{app.LabelApp: example.alias},
 		}.Build())
 		if err != nil {
 			return fmt.Errorf("seed %s app holder: %w", example.name, err)
 		}
 		appRef := app.HolderRef_builder{Id: holder.GetId()}.Build()
-		if _, err := cli.InstallApp(ctx, s, cli.AppInstall{
-			Name: example.alias, Tenant: tenant, Administer: example.admins,
-			Allow:  []string{app.HolderService_Reaches_FullMethodName, app.HolderService_Get_FullMethodName},
-			Serves: []string{example.service + "/*"},
-		}); err != nil {
-			return fmt.Errorf("install %s example app: %w", example.name, err)
+		admins := []*app.HolderRef{appRef}
+		if example.operatorAdmin {
+			admins = append(admins, admin)
+		}
+		if err := seedExampleAppAccess(ctx, s, at, appRef, appAdminRef, example.alias, example.service, admins); err != nil {
+			return fmt.Errorf("seed access for %s example app: %w", example.name, err)
 		}
 
 		groups := make(map[string]*app.GroupRef, len(example.groups))
@@ -302,6 +310,44 @@ func seedExampleApps(ctx context.Context, s *cmd.Server, at *app.TenantRef, peop
 		}
 	}
 	return nil
+}
+
+func seedExampleAppAccess(ctx context.Context, s *cmd.Server, tenant *app.TenantRef, holder *app.HolderRef, appAdmin *app.RoleRef, alias, service string, admins []*app.HolderRef) error {
+	rosterRole, err := s.Ungated.Role().Add(ctx, app.RoleAddRequest_builder{
+		Tenant: tenant, Alias: alias + "-app",
+		Methods: []string{app.HolderService_Reaches_FullMethodName, app.HolderService_Get_FullMethodName},
+	}.Build())
+	if err != nil {
+		return err
+	}
+	if _, err := s.Ungated.Binding().Add(ctx, app.BindingAddRequest_builder{
+		Role: app.RoleRef_builder{Id: rosterRole.GetId()}.Build(), Holder: holder,
+	}.Build()); err != nil {
+		return err
+	}
+	own, err := s.Ungated.Role().Add(ctx, app.RoleAddRequest_builder{
+		Tenant: tenant, Alias: alias + "-everything", App: holder, Methods: []string{service + "/*"},
+	}.Build())
+	if err != nil {
+		return err
+	}
+	ownRef := app.RoleRef_builder{Id: own.GetId()}.Build()
+	for _, who := range admins {
+		if _, err := s.Ungated.Binding().Add(ctx, app.BindingAddRequest_builder{Role: ownRef, Holder: who}.Build()); err != nil {
+			return err
+		}
+		if _, err := s.Ungated.Binding().Add(ctx, app.BindingAddRequest_builder{Role: appAdmin, Holder: who, App: holder}.Build()); err != nil {
+			return err
+		}
+	}
+	borrower, err := cmd.HolderNamed(ctx, s.Control, alias)
+	if err != nil {
+		return err
+	}
+	_, err = s.Ungated.Nomination().Add(ctx, app.NominationAddRequest_builder{
+		Tenant: tenant, BorrowerId: borrower.Bytes(), ActsAs: holder, Name: alias,
+	}.Build())
+	return err
 }
 
 func seedExampleCredentials(ctx context.Context, s *cmd.Server, erin, nora *app.HolderRef, now time.Time) error {

@@ -844,6 +844,9 @@ dialog.add-dialog :is(.new-holder, .key-form-scroll) form { margin-block: 0; }
  .console { --console-gutter: 20px; }
  .console-workspace { padding-block: 20px; }
 }
+@media (min-width: 721px) and (max-height: 840px) {
+ .console { --console-nav-size: 36px; }
+}
 @media (max-width: 720px) {
  .console { --console-gutter: 12px; display: block; }
  .console-topbar-row:has(.console-topbar-actions):not(:has(.console-topbar-detail-title)) { grid-template-columns: minmax(0, 1fr) auto; }
@@ -851,7 +854,7 @@ dialog.add-dialog :is(.new-holder, .key-form-scroll) form { margin-block: 0; }
  .console-topbar-row:not(:has(.console-topbar-detail-title)) .console-topbar-actions { grid-column: 2; }
  .console-fill { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
  .console-navigation {
-  position: static;
+  position: relative;
   flex-direction: row;
   height: auto;
   padding: var(--ui-space) var(--console-nav-inset);
