@@ -1534,8 +1534,7 @@ function HolderIdentities({ holder, may }: { holder: Uint8Array; may: (method: s
 		const card = insertedCard.current
 		if (!showInserted || revealed.current === inserted || area === null || card === null) return
 		revealed.current = inserted
-		const bottom = card.getBoundingClientRect().bottom - area.getBoundingClientRect().bottom
-		if (bottom > 0) area.scrollTop += bottom
+		area.scrollTop = area.scrollHeight
 		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 		const animation = card.animate([
 			{ transform: 'translateY(12px)', opacity: 0 },

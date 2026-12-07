@@ -807,8 +807,9 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 	await expect(page).toHaveURL(/\/tenant\/@contoso\/holder\/holder-scroll-00$/)
 	await expect(detailAlias).toHaveText('holder-scroll-00')
 	await page.goBack()
-	await expect(page).toHaveURL(/\/tenant\/@contoso\/holder$/)
+	await expect(page).toHaveURL(/\/tenant\/@contoso\/holder\?q=holder-scroll-00$/)
 	await expect(table).toBeVisible()
+	await expect(search).toHaveValue('holder-scroll-00')
 	await page.goForward()
 	await expect(page).toHaveURL(/\/tenant\/@contoso\/holder\/holder-scroll-00$/)
 	await expect(detailAlias).toHaveText('holder-scroll-00')
@@ -916,7 +917,7 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 			{ kind: 'webauthn', name: 'Phone key' },
 			{ kind: 'webauthn', name: 'Travel key' },
 			{ kind: 'password' },
-		], keys: Array.from({ length: 10 }, (_, index) => ({ id: Buffer.alloc(16, index + 1).toString('base64'), alias: `key-${index + 1}` })) },
+		], keys: Array.from({ length: 30 }, (_, index) => ({ id: Buffer.alloc(16, index + 1).toString('base64'), alias: `key-${index + 1}` })) },
 	}), { times: 1 })
 	await page.goto(new URL('/tenants/@contoso/holders/holder-scroll-44?from=bookmark#profile', base).href)
 	await expect(page).toHaveURL(/\/tenant\/@contoso\/holder\/holder-scroll-44\?from=bookmark#profile$/)
@@ -975,12 +976,16 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 	expect((await methodsViewport.boundingBox())!.y).toBeCloseTo(methodsBounds.y)
 	const keysViewport = keys.locator('.keys-table-viewport')
 	const keyScrollbar = keys.getByRole('scrollbar', { name: 'Scroll API keys', exact: true })
-	await expect(keys).toHaveCSS('height', '360px')
-	await expect(keys.getByRole('scrollbar')).toHaveCount(1)
+	const populatedKeysBox = (await keys.boundingBox())!
+	const populatedContactBox = (await contact.boundingBox())!
+	expect(populatedKeysBox.y + populatedKeysBox.height).toBeCloseTo(populatedContactBox.y + populatedContactBox.height)
+	await expect(keyScrollbar).toHaveCount(1)
 	await expect(keysTable.getByRole('checkbox', { name: 'Select all API keys' })).toBeEnabled()
-	await keys.scrollIntoViewIfNeeded()
 	const firstKey = keysTable.getByRole('checkbox', { name: 'Select API key key-1', exact: true })
 	const thirdKey = keysTable.getByRole('checkbox', { name: 'Select API key key-3', exact: true })
+	await thirdKey.evaluate((checkbox) => checkbox.scrollIntoView({ block: 'center', inline: 'nearest' }))
+	await expect(firstKey).toBeInViewport({ ratio: 1 })
+	await expect(thirdKey).toBeInViewport({ ratio: 1 })
 	const firstCheck = (await firstKey.boundingBox())!
 	const thirdCheck = (await thirdKey.boundingBox())!
 	await page.mouse.move(firstCheck.x + firstCheck.width / 2, firstCheck.y + firstCheck.height / 2)
@@ -992,5 +997,5 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 	await page.mouse.up()
 	await keyScrollbar.press('End')
 	await expect.poll(() => keysViewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
-	await expect(keysTable.getByRole('row').last()).toContainText('key-10')
+	await expect(keysTable.getByRole('row').last()).toContainText('key-30')
 })
