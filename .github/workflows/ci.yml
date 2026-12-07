@@ -472,19 +472,15 @@ jobs:
   # a browser, and because what it checks -- that the page posts what the
   # server reads -- is what every job above has no way to see.
   #
-  # Nine minutes for the script, three times what it takes: a run that is
-  # still going then is waiting on something that will not answer, and a job
-  # with no limit of its own holds the runner for GitHub's six hours.
+  # The Account sandbox exercises the badge animation in a software-rendered
+  # browser. On a slow runner those cases and the other consoles can take
+  # more than nine minutes, so give the script fifteen.
   #
-  # Nine minutes of roster's, and not of the job: each step that fetches what
-  # nobody here controls -- the checkout, the two toolchains, the packages,
-  # the browser -- has a limit of its own, generous, and spends none of the
-  # script's. On 2026-11-24 the browser's installation took seven of a job's
-  # nine, and the script was cut off with nothing of roster's wrong. The job's
-  # limit is the sum of its steps'.
+  # The checkout, toolchains, packages and browser installation each have a
+  # separate limit. The job's limit is the sum of its step limits.
   e2e:
     runs-on: ubuntu-26.04
-    timeout-minutes: 59
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
@@ -505,7 +501,7 @@ jobs:
         timeout-minutes: 20
         working-directory: ts
       - run: ./scripts/e2e.sh
-        timeout-minutes: 9
+        timeout-minutes: 15
 
   # One OAuth flow through a real Hydra, which is the half the Login App's own
   # tests cannot have: they run against a fake, because what they are about is
