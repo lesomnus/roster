@@ -3267,6 +3267,124 @@ func (b0 TeamMembershipWatchItem_builder) Build() *TeamMembershipWatchItem {
 	return m0
 }
 
+type TeamMembershipChangeRoleRequest struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Ref         *TeamMembershipRef     `protobuf:"bytes,1,opt,name=ref"`
+	xxx_hidden_Role        *RoleRef               `protobuf:"bytes,2,opt,name=role"`
+	xxx_hidden_DateUpdated *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=date_updated,json=dateUpdated"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *TeamMembershipChangeRoleRequest) Reset() {
+	*x = TeamMembershipChangeRoleRequest{}
+	mi := &file_app_membership_svc_g_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TeamMembershipChangeRoleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TeamMembershipChangeRoleRequest) ProtoMessage() {}
+
+func (x *TeamMembershipChangeRoleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_membership_svc_g_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *TeamMembershipChangeRoleRequest) GetRef() *TeamMembershipRef {
+	if x != nil {
+		return x.xxx_hidden_Ref
+	}
+	return nil
+}
+
+func (x *TeamMembershipChangeRoleRequest) GetRole() *RoleRef {
+	if x != nil {
+		return x.xxx_hidden_Role
+	}
+	return nil
+}
+
+func (x *TeamMembershipChangeRoleRequest) GetDateUpdated() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateUpdated
+	}
+	return nil
+}
+
+func (x *TeamMembershipChangeRoleRequest) SetRef(v *TeamMembershipRef) {
+	x.xxx_hidden_Ref = v
+}
+
+func (x *TeamMembershipChangeRoleRequest) SetRole(v *RoleRef) {
+	x.xxx_hidden_Role = v
+}
+
+func (x *TeamMembershipChangeRoleRequest) SetDateUpdated(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateUpdated = v
+}
+
+func (x *TeamMembershipChangeRoleRequest) HasRef() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Ref != nil
+}
+
+func (x *TeamMembershipChangeRoleRequest) HasRole() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Role != nil
+}
+
+func (x *TeamMembershipChangeRoleRequest) HasDateUpdated() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateUpdated != nil
+}
+
+func (x *TeamMembershipChangeRoleRequest) ClearRef() {
+	x.xxx_hidden_Ref = nil
+}
+
+func (x *TeamMembershipChangeRoleRequest) ClearRole() {
+	x.xxx_hidden_Role = nil
+}
+
+func (x *TeamMembershipChangeRoleRequest) ClearDateUpdated() {
+	x.xxx_hidden_DateUpdated = nil
+}
+
+type TeamMembershipChangeRoleRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Ref         *TeamMembershipRef
+	Role        *RoleRef
+	DateUpdated *timestamppb.Timestamp
+}
+
+func (b0 TeamMembershipChangeRoleRequest_builder) Build() *TeamMembershipChangeRoleRequest {
+	m0 := &TeamMembershipChangeRoleRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Ref = b.Ref
+	x.xxx_hidden_Role = b.Role
+	x.xxx_hidden_DateUpdated = b.DateUpdated
+	return m0
+}
+
 type GroupMembershipAddRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Id          []byte                 `protobuf:"bytes,1,opt,name=id"`
@@ -3282,7 +3400,7 @@ type GroupMembershipAddRequest struct {
 
 func (x *GroupMembershipAddRequest) Reset() {
 	*x = GroupMembershipAddRequest{}
-	mi := &file_app_membership_svc_g_proto_msgTypes[26]
+	mi := &file_app_membership_svc_g_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3294,7 +3412,7 @@ func (x *GroupMembershipAddRequest) String() string {
 func (*GroupMembershipAddRequest) ProtoMessage() {}
 
 func (x *GroupMembershipAddRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_membership_svc_g_proto_msgTypes[26]
+	mi := &file_app_membership_svc_g_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3455,7 +3573,7 @@ type GroupMembershipGetRequest struct {
 
 func (x *GroupMembershipGetRequest) Reset() {
 	*x = GroupMembershipGetRequest{}
-	mi := &file_app_membership_svc_g_proto_msgTypes[27]
+	mi := &file_app_membership_svc_g_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3467,7 +3585,7 @@ func (x *GroupMembershipGetRequest) String() string {
 func (*GroupMembershipGetRequest) ProtoMessage() {}
 
 func (x *GroupMembershipGetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_membership_svc_g_proto_msgTypes[27]
+	mi := &file_app_membership_svc_g_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3547,7 +3665,7 @@ type GroupMembershipRef struct {
 
 func (x *GroupMembershipRef) Reset() {
 	*x = GroupMembershipRef{}
-	mi := &file_app_membership_svc_g_proto_msgTypes[28]
+	mi := &file_app_membership_svc_g_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3559,7 +3677,7 @@ func (x *GroupMembershipRef) String() string {
 func (*GroupMembershipRef) ProtoMessage() {}
 
 func (x *GroupMembershipRef) ProtoReflect() protoreflect.Message {
-	mi := &file_app_membership_svc_g_proto_msgTypes[28]
+	mi := &file_app_membership_svc_g_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3685,7 +3803,7 @@ func (b0 GroupMembershipRef_builder) Build() *GroupMembershipRef {
 type case_GroupMembershipRef_Key protoreflect.FieldNumber
 
 func (x case_GroupMembershipRef_Key) String() string {
-	md := file_app_membership_svc_g_proto_msgTypes[28].Descriptor()
+	md := file_app_membership_svc_g_proto_msgTypes[29].Descriptor()
 	if x == 0 {
 		return "not set"
 	}
@@ -3718,7 +3836,7 @@ type GroupMembershipRefByMember struct {
 
 func (x *GroupMembershipRefByMember) Reset() {
 	*x = GroupMembershipRefByMember{}
-	mi := &file_app_membership_svc_g_proto_msgTypes[29]
+	mi := &file_app_membership_svc_g_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3730,7 +3848,7 @@ func (x *GroupMembershipRefByMember) String() string {
 func (*GroupMembershipRefByMember) ProtoMessage() {}
 
 func (x *GroupMembershipRefByMember) ProtoReflect() protoreflect.Message {
-	mi := &file_app_membership_svc_g_proto_msgTypes[29]
+	mi := &file_app_membership_svc_g_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3818,7 +3936,7 @@ type GroupMembershipSelect struct {
 
 func (x *GroupMembershipSelect) Reset() {
 	*x = GroupMembershipSelect{}
-	mi := &file_app_membership_svc_g_proto_msgTypes[30]
+	mi := &file_app_membership_svc_g_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3830,7 +3948,7 @@ func (x *GroupMembershipSelect) String() string {
 func (*GroupMembershipSelect) ProtoMessage() {}
 
 func (x *GroupMembershipSelect) ProtoReflect() protoreflect.Message {
-	mi := &file_app_membership_svc_g_proto_msgTypes[30]
+	mi := &file_app_membership_svc_g_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4056,7 +4174,7 @@ type GroupMembershipPatchRequest struct {
 
 func (x *GroupMembershipPatchRequest) Reset() {
 	*x = GroupMembershipPatchRequest{}
-	mi := &file_app_membership_svc_g_proto_msgTypes[31]
+	mi := &file_app_membership_svc_g_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4068,7 +4186,7 @@ func (x *GroupMembershipPatchRequest) String() string {
 func (*GroupMembershipPatchRequest) ProtoMessage() {}
 
 func (x *GroupMembershipPatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_membership_svc_g_proto_msgTypes[31]
+	mi := &file_app_membership_svc_g_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4248,7 +4366,7 @@ type GroupMembershipEraseResponse struct {
 
 func (x *GroupMembershipEraseResponse) Reset() {
 	*x = GroupMembershipEraseResponse{}
-	mi := &file_app_membership_svc_g_proto_msgTypes[32]
+	mi := &file_app_membership_svc_g_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4260,7 +4378,7 @@ func (x *GroupMembershipEraseResponse) String() string {
 func (*GroupMembershipEraseResponse) ProtoMessage() {}
 
 func (x *GroupMembershipEraseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_membership_svc_g_proto_msgTypes[32]
+	mi := &file_app_membership_svc_g_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4330,7 +4448,7 @@ type GroupMembershipListRequest struct {
 
 func (x *GroupMembershipListRequest) Reset() {
 	*x = GroupMembershipListRequest{}
-	mi := &file_app_membership_svc_g_proto_msgTypes[33]
+	mi := &file_app_membership_svc_g_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4342,7 +4460,7 @@ func (x *GroupMembershipListRequest) String() string {
 func (*GroupMembershipListRequest) ProtoMessage() {}
 
 func (x *GroupMembershipListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_membership_svc_g_proto_msgTypes[33]
+	mi := &file_app_membership_svc_g_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4474,7 +4592,7 @@ type GroupMembershipListResponse struct {
 
 func (x *GroupMembershipListResponse) Reset() {
 	*x = GroupMembershipListResponse{}
-	mi := &file_app_membership_svc_g_proto_msgTypes[34]
+	mi := &file_app_membership_svc_g_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4486,7 +4604,7 @@ func (x *GroupMembershipListResponse) String() string {
 func (*GroupMembershipListResponse) ProtoMessage() {}
 
 func (x *GroupMembershipListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_membership_svc_g_proto_msgTypes[34]
+	mi := &file_app_membership_svc_g_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4555,7 +4673,7 @@ type GroupMembershipFilter struct {
 
 func (x *GroupMembershipFilter) Reset() {
 	*x = GroupMembershipFilter{}
-	mi := &file_app_membership_svc_g_proto_msgTypes[35]
+	mi := &file_app_membership_svc_g_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4567,7 +4685,7 @@ func (x *GroupMembershipFilter) String() string {
 func (*GroupMembershipFilter) ProtoMessage() {}
 
 func (x *GroupMembershipFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_app_membership_svc_g_proto_msgTypes[35]
+	mi := &file_app_membership_svc_g_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4772,7 +4890,11 @@ const file_app_membership_svc_g_proto_rawDesc = "" +
 	"\x17TeamMembershipWatchItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12,\n" +
 	"\x05value\x18\x02 \x01(\v2\x16.roster.TeamMembershipR\x05value\x12\x1d\n" +
-	"\x06action\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x06action\"\xea\x01\n" +
+	"\x06action\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x06action\"\xb2\x01\n" +
+	"\x1fTeamMembershipChangeRoleRequest\x12+\n" +
+	"\x03ref\x18\x01 \x01(\v2\x19.roster.TeamMembershipRefR\x03ref\x12#\n" +
+	"\x04role\x18\x02 \x01(\v2\x0f.roster.RoleRefR\x04role\x12=\n" +
+	"\fdate_updated\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\"\xea\x01\n" +
 	"\x19GroupMembershipAddRequest\x12\x16\n" +
 	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@R\x02id\x12)\n" +
 	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\x12&\n" +
@@ -4825,14 +4947,16 @@ const file_app_membership_svc_g_proto_rawDesc = "" +
 	"\x05Patch\x12\".roster.SiteMembershipPatchRequest\x1a\x16.roster.SiteMembership\x12G\n" +
 	"\x05Erase\x12\x19.roster.SiteMembershipRef\x1a#.roster.SiteMembershipEraseResponse\x12M\n" +
 	"\x04List\x12!.roster.SiteMembershipListRequest\x1a\".roster.SiteMembershipListResponse\x12R\n" +
-	"\x05Watch\x12\".roster.SiteMembershipWatchRequest\x1a#.roster.SiteMembershipWatchResponse0\x012\xca\x03\n" +
+	"\x05Watch\x12\".roster.SiteMembershipWatchRequest\x1a#.roster.SiteMembershipWatchResponse0\x012\x99\x04\n" +
 	"\x15TeamMembershipService\x12?\n" +
 	"\x03Add\x12 .roster.TeamMembershipAddRequest\x1a\x16.roster.TeamMembership\x12?\n" +
 	"\x03Get\x12 .roster.TeamMembershipGetRequest\x1a\x16.roster.TeamMembership\x12C\n" +
 	"\x05Patch\x12\".roster.TeamMembershipPatchRequest\x1a\x16.roster.TeamMembership\x12G\n" +
 	"\x05Erase\x12\x19.roster.TeamMembershipRef\x1a#.roster.TeamMembershipEraseResponse\x12M\n" +
 	"\x04List\x12!.roster.TeamMembershipListRequest\x1a\".roster.TeamMembershipListResponse\x12R\n" +
-	"\x05Watch\x12\".roster.TeamMembershipWatchRequest\x1a#.roster.TeamMembershipWatchResponse0\x012\x81\x03\n" +
+	"\x05Watch\x12\".roster.TeamMembershipWatchRequest\x1a#.roster.TeamMembershipWatchResponse0\x01\x12M\n" +
+	"\n" +
+	"ChangeRole\x12'.roster.TeamMembershipChangeRoleRequest\x1a\x16.roster.TeamMembership2\x81\x03\n" +
 	"\x16GroupMembershipService\x12A\n" +
 	"\x03Add\x12!.roster.GroupMembershipAddRequest\x1a\x17.roster.GroupMembership\x12A\n" +
 	"\x03Get\x12!.roster.GroupMembershipGetRequest\x1a\x17.roster.GroupMembership\x12E\n" +
@@ -4840,165 +4964,171 @@ const file_app_membership_svc_g_proto_rawDesc = "" +
 	"\x05Erase\x12\x1a.roster.GroupMembershipRef\x1a$.roster.GroupMembershipEraseResponse\x12O\n" +
 	"\x04List\x12\".roster.GroupMembershipListRequest\x1a#.roster.GroupMembershipListResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
-var file_app_membership_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
+var file_app_membership_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
 var file_app_membership_svc_g_proto_goTypes = []any{
-	(*SiteMembershipAddRequest)(nil),     // 0: roster.SiteMembershipAddRequest
-	(*SiteMembershipGetRequest)(nil),     // 1: roster.SiteMembershipGetRequest
-	(*SiteMembershipRef)(nil),            // 2: roster.SiteMembershipRef
-	(*SiteMembershipRefByMember)(nil),    // 3: roster.SiteMembershipRefByMember
-	(*SiteMembershipSelect)(nil),         // 4: roster.SiteMembershipSelect
-	(*SiteMembershipPatchRequest)(nil),   // 5: roster.SiteMembershipPatchRequest
-	(*SiteMembershipEraseResponse)(nil),  // 6: roster.SiteMembershipEraseResponse
-	(*SiteMembershipListRequest)(nil),    // 7: roster.SiteMembershipListRequest
-	(*SiteMembershipListResponse)(nil),   // 8: roster.SiteMembershipListResponse
-	(*SiteMembershipFilter)(nil),         // 9: roster.SiteMembershipFilter
-	(*SiteMembershipWatchRequest)(nil),   // 10: roster.SiteMembershipWatchRequest
-	(*SiteMembershipWatchResponse)(nil),  // 11: roster.SiteMembershipWatchResponse
-	(*SiteMembershipWatchItem)(nil),      // 12: roster.SiteMembershipWatchItem
-	(*TeamMembershipAddRequest)(nil),     // 13: roster.TeamMembershipAddRequest
-	(*TeamMembershipGetRequest)(nil),     // 14: roster.TeamMembershipGetRequest
-	(*TeamMembershipRef)(nil),            // 15: roster.TeamMembershipRef
-	(*TeamMembershipRefByMember)(nil),    // 16: roster.TeamMembershipRefByMember
-	(*TeamMembershipSelect)(nil),         // 17: roster.TeamMembershipSelect
-	(*TeamMembershipPatchRequest)(nil),   // 18: roster.TeamMembershipPatchRequest
-	(*TeamMembershipEraseResponse)(nil),  // 19: roster.TeamMembershipEraseResponse
-	(*TeamMembershipListRequest)(nil),    // 20: roster.TeamMembershipListRequest
-	(*TeamMembershipListResponse)(nil),   // 21: roster.TeamMembershipListResponse
-	(*TeamMembershipFilter)(nil),         // 22: roster.TeamMembershipFilter
-	(*TeamMembershipWatchRequest)(nil),   // 23: roster.TeamMembershipWatchRequest
-	(*TeamMembershipWatchResponse)(nil),  // 24: roster.TeamMembershipWatchResponse
-	(*TeamMembershipWatchItem)(nil),      // 25: roster.TeamMembershipWatchItem
-	(*GroupMembershipAddRequest)(nil),    // 26: roster.GroupMembershipAddRequest
-	(*GroupMembershipGetRequest)(nil),    // 27: roster.GroupMembershipGetRequest
-	(*GroupMembershipRef)(nil),           // 28: roster.GroupMembershipRef
-	(*GroupMembershipRefByMember)(nil),   // 29: roster.GroupMembershipRefByMember
-	(*GroupMembershipSelect)(nil),        // 30: roster.GroupMembershipSelect
-	(*GroupMembershipPatchRequest)(nil),  // 31: roster.GroupMembershipPatchRequest
-	(*GroupMembershipEraseResponse)(nil), // 32: roster.GroupMembershipEraseResponse
-	(*GroupMembershipListRequest)(nil),   // 33: roster.GroupMembershipListRequest
-	(*GroupMembershipListResponse)(nil),  // 34: roster.GroupMembershipListResponse
-	(*GroupMembershipFilter)(nil),        // 35: roster.GroupMembershipFilter
-	(*HolderRef)(nil),                    // 36: roster.HolderRef
-	(*SiteRef)(nil),                      // 37: roster.SiteRef
-	(*timestamppb.Timestamp)(nil),        // 38: google.protobuf.Timestamp
-	(*HolderSelect)(nil),                 // 39: roster.HolderSelect
-	(*SiteSelect)(nil),                   // 40: roster.SiteSelect
-	(*SiteMembership)(nil),               // 41: roster.SiteMembership
-	(*TeamRef)(nil),                      // 42: roster.TeamRef
-	(*RoleRef)(nil),                      // 43: roster.RoleRef
-	(*TeamSelect)(nil),                   // 44: roster.TeamSelect
-	(*RoleSelect)(nil),                   // 45: roster.RoleSelect
-	(*TeamMembership)(nil),               // 46: roster.TeamMembership
-	(*GroupRef)(nil),                     // 47: roster.GroupRef
-	(*GroupSelect)(nil),                  // 48: roster.GroupSelect
-	(*GroupMembership)(nil),              // 49: roster.GroupMembership
+	(*SiteMembershipAddRequest)(nil),        // 0: roster.SiteMembershipAddRequest
+	(*SiteMembershipGetRequest)(nil),        // 1: roster.SiteMembershipGetRequest
+	(*SiteMembershipRef)(nil),               // 2: roster.SiteMembershipRef
+	(*SiteMembershipRefByMember)(nil),       // 3: roster.SiteMembershipRefByMember
+	(*SiteMembershipSelect)(nil),            // 4: roster.SiteMembershipSelect
+	(*SiteMembershipPatchRequest)(nil),      // 5: roster.SiteMembershipPatchRequest
+	(*SiteMembershipEraseResponse)(nil),     // 6: roster.SiteMembershipEraseResponse
+	(*SiteMembershipListRequest)(nil),       // 7: roster.SiteMembershipListRequest
+	(*SiteMembershipListResponse)(nil),      // 8: roster.SiteMembershipListResponse
+	(*SiteMembershipFilter)(nil),            // 9: roster.SiteMembershipFilter
+	(*SiteMembershipWatchRequest)(nil),      // 10: roster.SiteMembershipWatchRequest
+	(*SiteMembershipWatchResponse)(nil),     // 11: roster.SiteMembershipWatchResponse
+	(*SiteMembershipWatchItem)(nil),         // 12: roster.SiteMembershipWatchItem
+	(*TeamMembershipAddRequest)(nil),        // 13: roster.TeamMembershipAddRequest
+	(*TeamMembershipGetRequest)(nil),        // 14: roster.TeamMembershipGetRequest
+	(*TeamMembershipRef)(nil),               // 15: roster.TeamMembershipRef
+	(*TeamMembershipRefByMember)(nil),       // 16: roster.TeamMembershipRefByMember
+	(*TeamMembershipSelect)(nil),            // 17: roster.TeamMembershipSelect
+	(*TeamMembershipPatchRequest)(nil),      // 18: roster.TeamMembershipPatchRequest
+	(*TeamMembershipEraseResponse)(nil),     // 19: roster.TeamMembershipEraseResponse
+	(*TeamMembershipListRequest)(nil),       // 20: roster.TeamMembershipListRequest
+	(*TeamMembershipListResponse)(nil),      // 21: roster.TeamMembershipListResponse
+	(*TeamMembershipFilter)(nil),            // 22: roster.TeamMembershipFilter
+	(*TeamMembershipWatchRequest)(nil),      // 23: roster.TeamMembershipWatchRequest
+	(*TeamMembershipWatchResponse)(nil),     // 24: roster.TeamMembershipWatchResponse
+	(*TeamMembershipWatchItem)(nil),         // 25: roster.TeamMembershipWatchItem
+	(*TeamMembershipChangeRoleRequest)(nil), // 26: roster.TeamMembershipChangeRoleRequest
+	(*GroupMembershipAddRequest)(nil),       // 27: roster.GroupMembershipAddRequest
+	(*GroupMembershipGetRequest)(nil),       // 28: roster.GroupMembershipGetRequest
+	(*GroupMembershipRef)(nil),              // 29: roster.GroupMembershipRef
+	(*GroupMembershipRefByMember)(nil),      // 30: roster.GroupMembershipRefByMember
+	(*GroupMembershipSelect)(nil),           // 31: roster.GroupMembershipSelect
+	(*GroupMembershipPatchRequest)(nil),     // 32: roster.GroupMembershipPatchRequest
+	(*GroupMembershipEraseResponse)(nil),    // 33: roster.GroupMembershipEraseResponse
+	(*GroupMembershipListRequest)(nil),      // 34: roster.GroupMembershipListRequest
+	(*GroupMembershipListResponse)(nil),     // 35: roster.GroupMembershipListResponse
+	(*GroupMembershipFilter)(nil),           // 36: roster.GroupMembershipFilter
+	(*HolderRef)(nil),                       // 37: roster.HolderRef
+	(*SiteRef)(nil),                         // 38: roster.SiteRef
+	(*timestamppb.Timestamp)(nil),           // 39: google.protobuf.Timestamp
+	(*HolderSelect)(nil),                    // 40: roster.HolderSelect
+	(*SiteSelect)(nil),                      // 41: roster.SiteSelect
+	(*SiteMembership)(nil),                  // 42: roster.SiteMembership
+	(*TeamRef)(nil),                         // 43: roster.TeamRef
+	(*RoleRef)(nil),                         // 44: roster.RoleRef
+	(*TeamSelect)(nil),                      // 45: roster.TeamSelect
+	(*RoleSelect)(nil),                      // 46: roster.RoleSelect
+	(*TeamMembership)(nil),                  // 47: roster.TeamMembership
+	(*GroupRef)(nil),                        // 48: roster.GroupRef
+	(*GroupSelect)(nil),                     // 49: roster.GroupSelect
+	(*GroupMembership)(nil),                 // 50: roster.GroupMembership
 }
 var file_app_membership_svc_g_proto_depIdxs = []int32{
-	36, // 0: roster.SiteMembershipAddRequest.holder:type_name -> roster.HolderRef
-	37, // 1: roster.SiteMembershipAddRequest.site:type_name -> roster.SiteRef
-	38, // 2: roster.SiteMembershipAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	37, // 0: roster.SiteMembershipAddRequest.holder:type_name -> roster.HolderRef
+	38, // 1: roster.SiteMembershipAddRequest.site:type_name -> roster.SiteRef
+	39, // 2: roster.SiteMembershipAddRequest.date_created:type_name -> google.protobuf.Timestamp
 	2,  // 3: roster.SiteMembershipGetRequest.ref:type_name -> roster.SiteMembershipRef
 	4,  // 4: roster.SiteMembershipGetRequest.select:type_name -> roster.SiteMembershipSelect
 	3,  // 5: roster.SiteMembershipRef.member:type_name -> roster.SiteMembershipRefByMember
-	36, // 6: roster.SiteMembershipRefByMember.holder:type_name -> roster.HolderRef
-	37, // 7: roster.SiteMembershipRefByMember.site:type_name -> roster.SiteRef
-	39, // 8: roster.SiteMembershipSelect.holder:type_name -> roster.HolderSelect
-	40, // 9: roster.SiteMembershipSelect.site:type_name -> roster.SiteSelect
+	37, // 6: roster.SiteMembershipRefByMember.holder:type_name -> roster.HolderRef
+	38, // 7: roster.SiteMembershipRefByMember.site:type_name -> roster.SiteRef
+	40, // 8: roster.SiteMembershipSelect.holder:type_name -> roster.HolderSelect
+	41, // 9: roster.SiteMembershipSelect.site:type_name -> roster.SiteSelect
 	2,  // 10: roster.SiteMembershipPatchRequest.ref:type_name -> roster.SiteMembershipRef
-	38, // 11: roster.SiteMembershipPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	39, // 11: roster.SiteMembershipPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
 	9,  // 12: roster.SiteMembershipListRequest.filters:type_name -> roster.SiteMembershipFilter
 	4,  // 13: roster.SiteMembershipListRequest.select:type_name -> roster.SiteMembershipSelect
-	41, // 14: roster.SiteMembershipListResponse.items:type_name -> roster.SiteMembership
+	42, // 14: roster.SiteMembershipListResponse.items:type_name -> roster.SiteMembership
 	2,  // 15: roster.SiteMembershipFilter.ref:type_name -> roster.SiteMembershipRef
-	36, // 16: roster.SiteMembershipFilter.holder:type_name -> roster.HolderRef
-	37, // 17: roster.SiteMembershipFilter.site:type_name -> roster.SiteRef
+	37, // 16: roster.SiteMembershipFilter.holder:type_name -> roster.HolderRef
+	38, // 17: roster.SiteMembershipFilter.site:type_name -> roster.SiteRef
 	9,  // 18: roster.SiteMembershipWatchRequest.filters:type_name -> roster.SiteMembershipFilter
 	12, // 19: roster.SiteMembershipWatchResponse.items:type_name -> roster.SiteMembershipWatchItem
-	41, // 20: roster.SiteMembershipWatchItem.value:type_name -> roster.SiteMembership
-	36, // 21: roster.TeamMembershipAddRequest.holder:type_name -> roster.HolderRef
-	42, // 22: roster.TeamMembershipAddRequest.team:type_name -> roster.TeamRef
-	43, // 23: roster.TeamMembershipAddRequest.role:type_name -> roster.RoleRef
-	38, // 24: roster.TeamMembershipAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	42, // 20: roster.SiteMembershipWatchItem.value:type_name -> roster.SiteMembership
+	37, // 21: roster.TeamMembershipAddRequest.holder:type_name -> roster.HolderRef
+	43, // 22: roster.TeamMembershipAddRequest.team:type_name -> roster.TeamRef
+	44, // 23: roster.TeamMembershipAddRequest.role:type_name -> roster.RoleRef
+	39, // 24: roster.TeamMembershipAddRequest.date_created:type_name -> google.protobuf.Timestamp
 	15, // 25: roster.TeamMembershipGetRequest.ref:type_name -> roster.TeamMembershipRef
 	17, // 26: roster.TeamMembershipGetRequest.select:type_name -> roster.TeamMembershipSelect
 	16, // 27: roster.TeamMembershipRef.member:type_name -> roster.TeamMembershipRefByMember
-	36, // 28: roster.TeamMembershipRefByMember.holder:type_name -> roster.HolderRef
-	42, // 29: roster.TeamMembershipRefByMember.team:type_name -> roster.TeamRef
-	39, // 30: roster.TeamMembershipSelect.holder:type_name -> roster.HolderSelect
-	44, // 31: roster.TeamMembershipSelect.team:type_name -> roster.TeamSelect
-	45, // 32: roster.TeamMembershipSelect.role:type_name -> roster.RoleSelect
+	37, // 28: roster.TeamMembershipRefByMember.holder:type_name -> roster.HolderRef
+	43, // 29: roster.TeamMembershipRefByMember.team:type_name -> roster.TeamRef
+	40, // 30: roster.TeamMembershipSelect.holder:type_name -> roster.HolderSelect
+	45, // 31: roster.TeamMembershipSelect.team:type_name -> roster.TeamSelect
+	46, // 32: roster.TeamMembershipSelect.role:type_name -> roster.RoleSelect
 	15, // 33: roster.TeamMembershipPatchRequest.ref:type_name -> roster.TeamMembershipRef
-	43, // 34: roster.TeamMembershipPatchRequest.role:type_name -> roster.RoleRef
-	38, // 35: roster.TeamMembershipPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	44, // 34: roster.TeamMembershipPatchRequest.role:type_name -> roster.RoleRef
+	39, // 35: roster.TeamMembershipPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
 	22, // 36: roster.TeamMembershipListRequest.filters:type_name -> roster.TeamMembershipFilter
 	17, // 37: roster.TeamMembershipListRequest.select:type_name -> roster.TeamMembershipSelect
-	46, // 38: roster.TeamMembershipListResponse.items:type_name -> roster.TeamMembership
+	47, // 38: roster.TeamMembershipListResponse.items:type_name -> roster.TeamMembership
 	15, // 39: roster.TeamMembershipFilter.ref:type_name -> roster.TeamMembershipRef
-	36, // 40: roster.TeamMembershipFilter.holder:type_name -> roster.HolderRef
-	42, // 41: roster.TeamMembershipFilter.team:type_name -> roster.TeamRef
+	37, // 40: roster.TeamMembershipFilter.holder:type_name -> roster.HolderRef
+	43, // 41: roster.TeamMembershipFilter.team:type_name -> roster.TeamRef
 	22, // 42: roster.TeamMembershipWatchRequest.filters:type_name -> roster.TeamMembershipFilter
 	25, // 43: roster.TeamMembershipWatchResponse.items:type_name -> roster.TeamMembershipWatchItem
-	46, // 44: roster.TeamMembershipWatchItem.value:type_name -> roster.TeamMembership
-	36, // 45: roster.GroupMembershipAddRequest.holder:type_name -> roster.HolderRef
-	47, // 46: roster.GroupMembershipAddRequest.group:type_name -> roster.GroupRef
-	43, // 47: roster.GroupMembershipAddRequest.role:type_name -> roster.RoleRef
-	38, // 48: roster.GroupMembershipAddRequest.date_created:type_name -> google.protobuf.Timestamp
-	28, // 49: roster.GroupMembershipGetRequest.ref:type_name -> roster.GroupMembershipRef
-	30, // 50: roster.GroupMembershipGetRequest.select:type_name -> roster.GroupMembershipSelect
-	29, // 51: roster.GroupMembershipRef.member:type_name -> roster.GroupMembershipRefByMember
-	36, // 52: roster.GroupMembershipRefByMember.holder:type_name -> roster.HolderRef
-	47, // 53: roster.GroupMembershipRefByMember.group:type_name -> roster.GroupRef
-	39, // 54: roster.GroupMembershipSelect.holder:type_name -> roster.HolderSelect
-	48, // 55: roster.GroupMembershipSelect.group:type_name -> roster.GroupSelect
-	45, // 56: roster.GroupMembershipSelect.role:type_name -> roster.RoleSelect
-	28, // 57: roster.GroupMembershipPatchRequest.ref:type_name -> roster.GroupMembershipRef
-	43, // 58: roster.GroupMembershipPatchRequest.role:type_name -> roster.RoleRef
-	38, // 59: roster.GroupMembershipPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
-	35, // 60: roster.GroupMembershipListRequest.filters:type_name -> roster.GroupMembershipFilter
-	30, // 61: roster.GroupMembershipListRequest.select:type_name -> roster.GroupMembershipSelect
-	49, // 62: roster.GroupMembershipListResponse.items:type_name -> roster.GroupMembership
-	28, // 63: roster.GroupMembershipFilter.ref:type_name -> roster.GroupMembershipRef
-	36, // 64: roster.GroupMembershipFilter.holder:type_name -> roster.HolderRef
-	47, // 65: roster.GroupMembershipFilter.group:type_name -> roster.GroupRef
-	0,  // 66: roster.SiteMembershipService.Add:input_type -> roster.SiteMembershipAddRequest
-	1,  // 67: roster.SiteMembershipService.Get:input_type -> roster.SiteMembershipGetRequest
-	5,  // 68: roster.SiteMembershipService.Patch:input_type -> roster.SiteMembershipPatchRequest
-	2,  // 69: roster.SiteMembershipService.Erase:input_type -> roster.SiteMembershipRef
-	7,  // 70: roster.SiteMembershipService.List:input_type -> roster.SiteMembershipListRequest
-	10, // 71: roster.SiteMembershipService.Watch:input_type -> roster.SiteMembershipWatchRequest
-	13, // 72: roster.TeamMembershipService.Add:input_type -> roster.TeamMembershipAddRequest
-	14, // 73: roster.TeamMembershipService.Get:input_type -> roster.TeamMembershipGetRequest
-	18, // 74: roster.TeamMembershipService.Patch:input_type -> roster.TeamMembershipPatchRequest
-	15, // 75: roster.TeamMembershipService.Erase:input_type -> roster.TeamMembershipRef
-	20, // 76: roster.TeamMembershipService.List:input_type -> roster.TeamMembershipListRequest
-	23, // 77: roster.TeamMembershipService.Watch:input_type -> roster.TeamMembershipWatchRequest
-	26, // 78: roster.GroupMembershipService.Add:input_type -> roster.GroupMembershipAddRequest
-	27, // 79: roster.GroupMembershipService.Get:input_type -> roster.GroupMembershipGetRequest
-	31, // 80: roster.GroupMembershipService.Patch:input_type -> roster.GroupMembershipPatchRequest
-	28, // 81: roster.GroupMembershipService.Erase:input_type -> roster.GroupMembershipRef
-	33, // 82: roster.GroupMembershipService.List:input_type -> roster.GroupMembershipListRequest
-	41, // 83: roster.SiteMembershipService.Add:output_type -> roster.SiteMembership
-	41, // 84: roster.SiteMembershipService.Get:output_type -> roster.SiteMembership
-	41, // 85: roster.SiteMembershipService.Patch:output_type -> roster.SiteMembership
-	6,  // 86: roster.SiteMembershipService.Erase:output_type -> roster.SiteMembershipEraseResponse
-	8,  // 87: roster.SiteMembershipService.List:output_type -> roster.SiteMembershipListResponse
-	11, // 88: roster.SiteMembershipService.Watch:output_type -> roster.SiteMembershipWatchResponse
-	46, // 89: roster.TeamMembershipService.Add:output_type -> roster.TeamMembership
-	46, // 90: roster.TeamMembershipService.Get:output_type -> roster.TeamMembership
-	46, // 91: roster.TeamMembershipService.Patch:output_type -> roster.TeamMembership
-	19, // 92: roster.TeamMembershipService.Erase:output_type -> roster.TeamMembershipEraseResponse
-	21, // 93: roster.TeamMembershipService.List:output_type -> roster.TeamMembershipListResponse
-	24, // 94: roster.TeamMembershipService.Watch:output_type -> roster.TeamMembershipWatchResponse
-	49, // 95: roster.GroupMembershipService.Add:output_type -> roster.GroupMembership
-	49, // 96: roster.GroupMembershipService.Get:output_type -> roster.GroupMembership
-	49, // 97: roster.GroupMembershipService.Patch:output_type -> roster.GroupMembership
-	32, // 98: roster.GroupMembershipService.Erase:output_type -> roster.GroupMembershipEraseResponse
-	34, // 99: roster.GroupMembershipService.List:output_type -> roster.GroupMembershipListResponse
-	83, // [83:100] is the sub-list for method output_type
-	66, // [66:83] is the sub-list for method input_type
-	66, // [66:66] is the sub-list for extension type_name
-	66, // [66:66] is the sub-list for extension extendee
-	0,  // [0:66] is the sub-list for field type_name
+	47, // 44: roster.TeamMembershipWatchItem.value:type_name -> roster.TeamMembership
+	15, // 45: roster.TeamMembershipChangeRoleRequest.ref:type_name -> roster.TeamMembershipRef
+	44, // 46: roster.TeamMembershipChangeRoleRequest.role:type_name -> roster.RoleRef
+	39, // 47: roster.TeamMembershipChangeRoleRequest.date_updated:type_name -> google.protobuf.Timestamp
+	37, // 48: roster.GroupMembershipAddRequest.holder:type_name -> roster.HolderRef
+	48, // 49: roster.GroupMembershipAddRequest.group:type_name -> roster.GroupRef
+	44, // 50: roster.GroupMembershipAddRequest.role:type_name -> roster.RoleRef
+	39, // 51: roster.GroupMembershipAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	29, // 52: roster.GroupMembershipGetRequest.ref:type_name -> roster.GroupMembershipRef
+	31, // 53: roster.GroupMembershipGetRequest.select:type_name -> roster.GroupMembershipSelect
+	30, // 54: roster.GroupMembershipRef.member:type_name -> roster.GroupMembershipRefByMember
+	37, // 55: roster.GroupMembershipRefByMember.holder:type_name -> roster.HolderRef
+	48, // 56: roster.GroupMembershipRefByMember.group:type_name -> roster.GroupRef
+	40, // 57: roster.GroupMembershipSelect.holder:type_name -> roster.HolderSelect
+	49, // 58: roster.GroupMembershipSelect.group:type_name -> roster.GroupSelect
+	46, // 59: roster.GroupMembershipSelect.role:type_name -> roster.RoleSelect
+	29, // 60: roster.GroupMembershipPatchRequest.ref:type_name -> roster.GroupMembershipRef
+	44, // 61: roster.GroupMembershipPatchRequest.role:type_name -> roster.RoleRef
+	39, // 62: roster.GroupMembershipPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	36, // 63: roster.GroupMembershipListRequest.filters:type_name -> roster.GroupMembershipFilter
+	31, // 64: roster.GroupMembershipListRequest.select:type_name -> roster.GroupMembershipSelect
+	50, // 65: roster.GroupMembershipListResponse.items:type_name -> roster.GroupMembership
+	29, // 66: roster.GroupMembershipFilter.ref:type_name -> roster.GroupMembershipRef
+	37, // 67: roster.GroupMembershipFilter.holder:type_name -> roster.HolderRef
+	48, // 68: roster.GroupMembershipFilter.group:type_name -> roster.GroupRef
+	0,  // 69: roster.SiteMembershipService.Add:input_type -> roster.SiteMembershipAddRequest
+	1,  // 70: roster.SiteMembershipService.Get:input_type -> roster.SiteMembershipGetRequest
+	5,  // 71: roster.SiteMembershipService.Patch:input_type -> roster.SiteMembershipPatchRequest
+	2,  // 72: roster.SiteMembershipService.Erase:input_type -> roster.SiteMembershipRef
+	7,  // 73: roster.SiteMembershipService.List:input_type -> roster.SiteMembershipListRequest
+	10, // 74: roster.SiteMembershipService.Watch:input_type -> roster.SiteMembershipWatchRequest
+	13, // 75: roster.TeamMembershipService.Add:input_type -> roster.TeamMembershipAddRequest
+	14, // 76: roster.TeamMembershipService.Get:input_type -> roster.TeamMembershipGetRequest
+	18, // 77: roster.TeamMembershipService.Patch:input_type -> roster.TeamMembershipPatchRequest
+	15, // 78: roster.TeamMembershipService.Erase:input_type -> roster.TeamMembershipRef
+	20, // 79: roster.TeamMembershipService.List:input_type -> roster.TeamMembershipListRequest
+	23, // 80: roster.TeamMembershipService.Watch:input_type -> roster.TeamMembershipWatchRequest
+	26, // 81: roster.TeamMembershipService.ChangeRole:input_type -> roster.TeamMembershipChangeRoleRequest
+	27, // 82: roster.GroupMembershipService.Add:input_type -> roster.GroupMembershipAddRequest
+	28, // 83: roster.GroupMembershipService.Get:input_type -> roster.GroupMembershipGetRequest
+	32, // 84: roster.GroupMembershipService.Patch:input_type -> roster.GroupMembershipPatchRequest
+	29, // 85: roster.GroupMembershipService.Erase:input_type -> roster.GroupMembershipRef
+	34, // 86: roster.GroupMembershipService.List:input_type -> roster.GroupMembershipListRequest
+	42, // 87: roster.SiteMembershipService.Add:output_type -> roster.SiteMembership
+	42, // 88: roster.SiteMembershipService.Get:output_type -> roster.SiteMembership
+	42, // 89: roster.SiteMembershipService.Patch:output_type -> roster.SiteMembership
+	6,  // 90: roster.SiteMembershipService.Erase:output_type -> roster.SiteMembershipEraseResponse
+	8,  // 91: roster.SiteMembershipService.List:output_type -> roster.SiteMembershipListResponse
+	11, // 92: roster.SiteMembershipService.Watch:output_type -> roster.SiteMembershipWatchResponse
+	47, // 93: roster.TeamMembershipService.Add:output_type -> roster.TeamMembership
+	47, // 94: roster.TeamMembershipService.Get:output_type -> roster.TeamMembership
+	47, // 95: roster.TeamMembershipService.Patch:output_type -> roster.TeamMembership
+	19, // 96: roster.TeamMembershipService.Erase:output_type -> roster.TeamMembershipEraseResponse
+	21, // 97: roster.TeamMembershipService.List:output_type -> roster.TeamMembershipListResponse
+	24, // 98: roster.TeamMembershipService.Watch:output_type -> roster.TeamMembershipWatchResponse
+	47, // 99: roster.TeamMembershipService.ChangeRole:output_type -> roster.TeamMembership
+	50, // 100: roster.GroupMembershipService.Add:output_type -> roster.GroupMembership
+	50, // 101: roster.GroupMembershipService.Get:output_type -> roster.GroupMembership
+	50, // 102: roster.GroupMembershipService.Patch:output_type -> roster.GroupMembership
+	33, // 103: roster.GroupMembershipService.Erase:output_type -> roster.GroupMembershipEraseResponse
+	35, // 104: roster.GroupMembershipService.List:output_type -> roster.GroupMembershipListResponse
+	87, // [87:105] is the sub-list for method output_type
+	69, // [69:87] is the sub-list for method input_type
+	69, // [69:69] is the sub-list for extension type_name
+	69, // [69:69] is the sub-list for extension extendee
+	0,  // [0:69] is the sub-list for field type_name
 }
 
 func init() { file_app_membership_svc_g_proto_init() }
@@ -5020,7 +5150,7 @@ func file_app_membership_svc_g_proto_init() {
 		(*teamMembershipRef_Id)(nil),
 		(*teamMembershipRef_Member)(nil),
 	}
-	file_app_membership_svc_g_proto_msgTypes[28].OneofWrappers = []any{
+	file_app_membership_svc_g_proto_msgTypes[29].OneofWrappers = []any{
 		(*groupMembershipRef_Id)(nil),
 		(*groupMembershipRef_Member)(nil),
 	}
@@ -5030,7 +5160,7 @@ func file_app_membership_svc_g_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_membership_svc_g_proto_rawDesc), len(file_app_membership_svc_g_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   36,
+			NumMessages:   37,
 			NumExtensions: 0,
 			NumServices:   3,
 		},

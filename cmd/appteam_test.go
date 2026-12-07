@@ -53,3 +53,34 @@ func TestAnAppsRoleIsNotHeldInATeam(t *testing.T) {
 	// A role of roster's is held there as it was.
 	b.inTeam(t, ctx, b.holder(t, ctx, b.Contoso, "frank"), desk, b.role(t, ctx, "reader", getHolder))
 }
+
+func TestChangeTeamRoleKeepsTheMembershipAndChecksItsVersion(t *testing.T) {
+	x := require.New(t)
+	b, ctx := build(t)
+	team := b.team(t, ctx, b.site(t, ctx, b.Contoso, "seoul"), "change-role")
+	role := b.role(t, ctx, "team-reader", getHolder)
+	member := b.holder(t, ctx, b.Contoso, "team-member")
+	svc := b.Ungated.TeamMembership()
+	before, err := svc.Add(ctx, app.TeamMembershipAddRequest_builder{
+		Holder: app.HolderRef_builder{Id: member.Bytes()}.Build(),
+		Team:   app.TeamRef_builder{Id: team.Bytes()}.Build(),
+	}.Build())
+	x.NoError(err)
+	ref := app.TeamMembershipRef_builder{Id: before.GetId()}.Build()
+	changed, err := svc.ChangeRole(ctx, app.TeamMembershipChangeRoleRequest_builder{
+		Ref: ref, Role: app.RoleRef_builder{Id: role.Bytes()}.Build(), DateUpdated: before.GetDateUpdated(),
+	}.Build())
+	x.NoError(err)
+	x.Equal(before.GetId(), changed.GetId())
+	x.Equal(role.Bytes(), changed.GetRole().GetId())
+	_, err = svc.ChangeRole(ctx, app.TeamMembershipChangeRoleRequest_builder{
+		Ref: ref, DateUpdated: before.GetDateUpdated(),
+	}.Build())
+	x.Equal(codes.Aborted, status.Code(err))
+	cleared, err := svc.ChangeRole(ctx, app.TeamMembershipChangeRoleRequest_builder{
+		Ref: ref, DateUpdated: changed.GetDateUpdated(),
+	}.Build())
+	x.NoError(err)
+	x.Equal(before.GetId(), cleared.GetId())
+	x.Nil(cleared.GetRole())
+}

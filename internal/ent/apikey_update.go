@@ -44,6 +44,26 @@ func (_u *ApiKeyUpdate) SetNillableAlias(v *string) *ApiKeyUpdate {
 	return _u
 }
 
+// SetName sets the "name" field.
+func (_u *ApiKeyUpdate) SetName(v string) *ApiKeyUpdate {
+	_u.mutation.SetName(v)
+	return _u
+}
+
+// SetNillableName sets the "name" field if the given value is not nil.
+func (_u *ApiKeyUpdate) SetNillableName(v *string) *ApiKeyUpdate {
+	if v != nil {
+		_u.SetName(*v)
+	}
+	return _u
+}
+
+// ClearName clears the value of the "name" field.
+func (_u *ApiKeyUpdate) ClearName() *ApiKeyUpdate {
+	_u.mutation.ClearName()
+	return _u
+}
+
 // SetDesc sets the "desc" field.
 func (_u *ApiKeyUpdate) SetDesc(v string) *ApiKeyUpdate {
 	_u.mutation.SetDesc(v)
@@ -119,6 +139,26 @@ func (_u *ApiKeyUpdate) SetNillableDateExpired(v *time.Time) *ApiKeyUpdate {
 // ClearDateExpired clears the value of the "date_expired" field.
 func (_u *ApiKeyUpdate) ClearDateExpired() *ApiKeyUpdate {
 	_u.mutation.ClearDateExpired()
+	return _u
+}
+
+// SetDateRevoked sets the "date_revoked" field.
+func (_u *ApiKeyUpdate) SetDateRevoked(v time.Time) *ApiKeyUpdate {
+	_u.mutation.SetDateRevoked(v)
+	return _u
+}
+
+// SetNillableDateRevoked sets the "date_revoked" field if the given value is not nil.
+func (_u *ApiKeyUpdate) SetNillableDateRevoked(v *time.Time) *ApiKeyUpdate {
+	if v != nil {
+		_u.SetDateRevoked(*v)
+	}
+	return _u
+}
+
+// ClearDateRevoked clears the value of the "date_revoked" field.
+func (_u *ApiKeyUpdate) ClearDateRevoked() *ApiKeyUpdate {
+	_u.mutation.ClearDateRevoked()
 	return _u
 }
 
@@ -220,6 +260,15 @@ func (_u *ApiKeyUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if e, ok := _u.mutation.FieldExpr(entapikey.FieldAlias); ok {
 		_spec.SetField(entapikey.FieldAlias, field.TypeString, e)
 	}
+	if value, ok := _u.mutation.Name(); ok {
+		_spec.SetField(entapikey.FieldName, field.TypeString, value)
+	}
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldName); ok {
+		_spec.SetField(entapikey.FieldName, field.TypeString, e)
+	}
+	if _u.mutation.NameCleared() {
+		_spec.ClearField(entapikey.FieldName, field.TypeString)
+	}
 	if value, ok := _u.mutation.Desc(); ok {
 		_spec.SetField(entapikey.FieldDesc, field.TypeString, value)
 	}
@@ -263,6 +312,15 @@ func (_u *ApiKeyUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.DateExpiredCleared() {
 		_spec.ClearField(entapikey.FieldDateExpired, field.TypeTime)
+	}
+	if value, ok := _u.mutation.DateRevoked(); ok {
+		_spec.SetField(entapikey.FieldDateRevoked, field.TypeTime, value)
+	}
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldDateRevoked); ok {
+		_spec.SetField(entapikey.FieldDateRevoked, field.TypeTime, e)
+	}
+	if _u.mutation.DateRevokedCleared() {
+		_spec.ClearField(entapikey.FieldDateRevoked, field.TypeTime)
 	}
 	if _u.mutation.DateAuthenticatedCleared() {
 		_spec.ClearField(entapikey.FieldDateAuthenticated, field.TypeTime)
@@ -321,6 +379,26 @@ func (_u *ApiKeyUpdateOne) SetNillableAlias(v *string) *ApiKeyUpdateOne {
 	if v != nil {
 		_u.SetAlias(*v)
 	}
+	return _u
+}
+
+// SetName sets the "name" field.
+func (_u *ApiKeyUpdateOne) SetName(v string) *ApiKeyUpdateOne {
+	_u.mutation.SetName(v)
+	return _u
+}
+
+// SetNillableName sets the "name" field if the given value is not nil.
+func (_u *ApiKeyUpdateOne) SetNillableName(v *string) *ApiKeyUpdateOne {
+	if v != nil {
+		_u.SetName(*v)
+	}
+	return _u
+}
+
+// ClearName clears the value of the "name" field.
+func (_u *ApiKeyUpdateOne) ClearName() *ApiKeyUpdateOne {
+	_u.mutation.ClearName()
 	return _u
 }
 
@@ -399,6 +477,26 @@ func (_u *ApiKeyUpdateOne) SetNillableDateExpired(v *time.Time) *ApiKeyUpdateOne
 // ClearDateExpired clears the value of the "date_expired" field.
 func (_u *ApiKeyUpdateOne) ClearDateExpired() *ApiKeyUpdateOne {
 	_u.mutation.ClearDateExpired()
+	return _u
+}
+
+// SetDateRevoked sets the "date_revoked" field.
+func (_u *ApiKeyUpdateOne) SetDateRevoked(v time.Time) *ApiKeyUpdateOne {
+	_u.mutation.SetDateRevoked(v)
+	return _u
+}
+
+// SetNillableDateRevoked sets the "date_revoked" field if the given value is not nil.
+func (_u *ApiKeyUpdateOne) SetNillableDateRevoked(v *time.Time) *ApiKeyUpdateOne {
+	if v != nil {
+		_u.SetDateRevoked(*v)
+	}
+	return _u
+}
+
+// ClearDateRevoked clears the value of the "date_revoked" field.
+func (_u *ApiKeyUpdateOne) ClearDateRevoked() *ApiKeyUpdateOne {
+	_u.mutation.ClearDateRevoked()
 	return _u
 }
 
@@ -530,6 +628,15 @@ func (_u *ApiKeyUpdateOne) sqlSave(ctx context.Context) (_node *ApiKey, err erro
 	if e, ok := _u.mutation.FieldExpr(entapikey.FieldAlias); ok {
 		_spec.SetField(entapikey.FieldAlias, field.TypeString, e)
 	}
+	if value, ok := _u.mutation.Name(); ok {
+		_spec.SetField(entapikey.FieldName, field.TypeString, value)
+	}
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldName); ok {
+		_spec.SetField(entapikey.FieldName, field.TypeString, e)
+	}
+	if _u.mutation.NameCleared() {
+		_spec.ClearField(entapikey.FieldName, field.TypeString)
+	}
 	if value, ok := _u.mutation.Desc(); ok {
 		_spec.SetField(entapikey.FieldDesc, field.TypeString, value)
 	}
@@ -573,6 +680,15 @@ func (_u *ApiKeyUpdateOne) sqlSave(ctx context.Context) (_node *ApiKey, err erro
 	}
 	if _u.mutation.DateExpiredCleared() {
 		_spec.ClearField(entapikey.FieldDateExpired, field.TypeTime)
+	}
+	if value, ok := _u.mutation.DateRevoked(); ok {
+		_spec.SetField(entapikey.FieldDateRevoked, field.TypeTime, value)
+	}
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldDateRevoked); ok {
+		_spec.SetField(entapikey.FieldDateRevoked, field.TypeTime, e)
+	}
+	if _u.mutation.DateRevokedCleared() {
+		_spec.ClearField(entapikey.FieldDateRevoked, field.TypeTime)
 	}
 	if _u.mutation.DateAuthenticatedCleared() {
 		_spec.ClearField(entapikey.FieldDateAuthenticated, field.TypeTime)

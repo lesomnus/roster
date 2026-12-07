@@ -61,6 +61,11 @@ func Alias(v string) predicate.ApiKey {
 	return predicate.ApiKey(sql.FieldEQ(FieldAlias, v))
 }
 
+// Name applies equality check predicate on the "name" field. It's identical to NameEQ.
+func Name(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldEQ(FieldName, v))
+}
+
 // Desc applies equality check predicate on the "desc" field. It's identical to DescEQ.
 func Desc(v string) predicate.ApiKey {
 	return predicate.ApiKey(sql.FieldEQ(FieldDesc, v))
@@ -79,6 +84,11 @@ func DateUsed(v time.Time) predicate.ApiKey {
 // DateExpired applies equality check predicate on the "date_expired" field. It's identical to DateExpiredEQ.
 func DateExpired(v time.Time) predicate.ApiKey {
 	return predicate.ApiKey(sql.FieldEQ(FieldDateExpired, v))
+}
+
+// DateRevoked applies equality check predicate on the "date_revoked" field. It's identical to DateRevokedEQ.
+func DateRevoked(v time.Time) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldEQ(FieldDateRevoked, v))
 }
 
 // DateAuthenticated applies equality check predicate on the "date_authenticated" field. It's identical to DateAuthenticatedEQ.
@@ -179,6 +189,81 @@ func AliasEqualFold(v string) predicate.ApiKey {
 // AliasContainsFold applies the ContainsFold predicate on the "alias" field.
 func AliasContainsFold(v string) predicate.ApiKey {
 	return predicate.ApiKey(sql.FieldContainsFold(FieldAlias, v))
+}
+
+// NameEQ applies the EQ predicate on the "name" field.
+func NameEQ(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldEQ(FieldName, v))
+}
+
+// NameNEQ applies the NEQ predicate on the "name" field.
+func NameNEQ(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldNEQ(FieldName, v))
+}
+
+// NameIn applies the In predicate on the "name" field.
+func NameIn(vs ...string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldIn(FieldName, vs...))
+}
+
+// NameNotIn applies the NotIn predicate on the "name" field.
+func NameNotIn(vs ...string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldNotIn(FieldName, vs...))
+}
+
+// NameGT applies the GT predicate on the "name" field.
+func NameGT(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldGT(FieldName, v))
+}
+
+// NameGTE applies the GTE predicate on the "name" field.
+func NameGTE(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldGTE(FieldName, v))
+}
+
+// NameLT applies the LT predicate on the "name" field.
+func NameLT(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldLT(FieldName, v))
+}
+
+// NameLTE applies the LTE predicate on the "name" field.
+func NameLTE(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldLTE(FieldName, v))
+}
+
+// NameContains applies the Contains predicate on the "name" field.
+func NameContains(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldContains(FieldName, v))
+}
+
+// NameHasPrefix applies the HasPrefix predicate on the "name" field.
+func NameHasPrefix(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldHasPrefix(FieldName, v))
+}
+
+// NameHasSuffix applies the HasSuffix predicate on the "name" field.
+func NameHasSuffix(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldHasSuffix(FieldName, v))
+}
+
+// NameIsNil applies the IsNil predicate on the "name" field.
+func NameIsNil() predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldIsNull(FieldName))
+}
+
+// NameNotNil applies the NotNil predicate on the "name" field.
+func NameNotNil() predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldNotNull(FieldName))
+}
+
+// NameEqualFold applies the EqualFold predicate on the "name" field.
+func NameEqualFold(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldEqualFold(FieldName, v))
+}
+
+// NameContainsFold applies the ContainsFold predicate on the "name" field.
+func NameContainsFold(v string) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldContainsFold(FieldName, v))
 }
 
 // DescEQ applies the EQ predicate on the "desc" field.
@@ -394,6 +479,56 @@ func DateExpiredIsNil() predicate.ApiKey {
 // DateExpiredNotNil applies the NotNil predicate on the "date_expired" field.
 func DateExpiredNotNil() predicate.ApiKey {
 	return predicate.ApiKey(sql.FieldNotNull(FieldDateExpired))
+}
+
+// DateRevokedEQ applies the EQ predicate on the "date_revoked" field.
+func DateRevokedEQ(v time.Time) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldEQ(FieldDateRevoked, v))
+}
+
+// DateRevokedNEQ applies the NEQ predicate on the "date_revoked" field.
+func DateRevokedNEQ(v time.Time) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldNEQ(FieldDateRevoked, v))
+}
+
+// DateRevokedIn applies the In predicate on the "date_revoked" field.
+func DateRevokedIn(vs ...time.Time) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldIn(FieldDateRevoked, vs...))
+}
+
+// DateRevokedNotIn applies the NotIn predicate on the "date_revoked" field.
+func DateRevokedNotIn(vs ...time.Time) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldNotIn(FieldDateRevoked, vs...))
+}
+
+// DateRevokedGT applies the GT predicate on the "date_revoked" field.
+func DateRevokedGT(v time.Time) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldGT(FieldDateRevoked, v))
+}
+
+// DateRevokedGTE applies the GTE predicate on the "date_revoked" field.
+func DateRevokedGTE(v time.Time) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldGTE(FieldDateRevoked, v))
+}
+
+// DateRevokedLT applies the LT predicate on the "date_revoked" field.
+func DateRevokedLT(v time.Time) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldLT(FieldDateRevoked, v))
+}
+
+// DateRevokedLTE applies the LTE predicate on the "date_revoked" field.
+func DateRevokedLTE(v time.Time) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldLTE(FieldDateRevoked, v))
+}
+
+// DateRevokedIsNil applies the IsNil predicate on the "date_revoked" field.
+func DateRevokedIsNil() predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldIsNull(FieldDateRevoked))
+}
+
+// DateRevokedNotNil applies the NotNil predicate on the "date_revoked" field.
+func DateRevokedNotNil() predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldNotNull(FieldDateRevoked))
 }
 
 // DateAuthenticatedEQ applies the EQ predicate on the "date_authenticated" field.

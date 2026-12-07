@@ -19,12 +19,13 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	SiteService_Add_FullMethodName   = "/roster.SiteService/Add"
-	SiteService_Get_FullMethodName   = "/roster.SiteService/Get"
-	SiteService_Patch_FullMethodName = "/roster.SiteService/Patch"
-	SiteService_Erase_FullMethodName = "/roster.SiteService/Erase"
-	SiteService_List_FullMethodName  = "/roster.SiteService/List"
-	SiteService_Watch_FullMethodName = "/roster.SiteService/Watch"
+	SiteService_Add_FullMethodName    = "/roster.SiteService/Add"
+	SiteService_Get_FullMethodName    = "/roster.SiteService/Get"
+	SiteService_Patch_FullMethodName  = "/roster.SiteService/Patch"
+	SiteService_Erase_FullMethodName  = "/roster.SiteService/Erase"
+	SiteService_List_FullMethodName   = "/roster.SiteService/List"
+	SiteService_Watch_FullMethodName  = "/roster.SiteService/Watch"
+	SiteService_Rename_FullMethodName = "/roster.SiteService/Rename"
 )
 
 // SiteServiceClient is the client API for SiteService service.
@@ -61,6 +62,8 @@ type SiteServiceClient interface {
 	// once in that first message and once as a change that happened while it was
 	// being read -- and that is harmless, since each is the whole row.
 	Watch(ctx context.Context, in *SiteWatchRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[SiteWatchResponse], error)
+	// Rename changes the site's display name while keeping its alias.
+	Rename(ctx context.Context, in *SiteRenameRequest, opts ...grpc.CallOption) (*Site, error)
 }
 
 type siteServiceClient struct {
@@ -140,6 +143,16 @@ func (c *siteServiceClient) Watch(ctx context.Context, in *SiteWatchRequest, opt
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type SiteService_WatchClient = grpc.ServerStreamingClient[SiteWatchResponse]
 
+func (c *siteServiceClient) Rename(ctx context.Context, in *SiteRenameRequest, opts ...grpc.CallOption) (*Site, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Site)
+	err := c.cc.Invoke(ctx, SiteService_Rename_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SiteServiceServer is the server API for SiteService service.
 // All implementations must embed UnimplementedSiteServiceServer
 // for forward compatibility.
@@ -174,6 +187,8 @@ type SiteServiceServer interface {
 	// once in that first message and once as a change that happened while it was
 	// being read -- and that is harmless, since each is the whole row.
 	Watch(*SiteWatchRequest, grpc.ServerStreamingServer[SiteWatchResponse]) error
+	// Rename changes the site's display name while keeping its alias.
+	Rename(context.Context, *SiteRenameRequest) (*Site, error)
 	mustEmbedUnimplementedSiteServiceServer()
 }
 
@@ -201,6 +216,9 @@ func (UnimplementedSiteServiceServer) List(context.Context, *SiteListRequest) (*
 }
 func (UnimplementedSiteServiceServer) Watch(*SiteWatchRequest, grpc.ServerStreamingServer[SiteWatchResponse]) error {
 	return status.Error(codes.Unimplemented, "method Watch not implemented")
+}
+func (UnimplementedSiteServiceServer) Rename(context.Context, *SiteRenameRequest) (*Site, error) {
+	return nil, status.Error(codes.Unimplemented, "method Rename not implemented")
 }
 func (UnimplementedSiteServiceServer) mustEmbedUnimplementedSiteServiceServer() {}
 func (UnimplementedSiteServiceServer) testEmbeddedByValue()                     {}
@@ -324,6 +342,24 @@ func _SiteService_Watch_Handler(srv interface{}, stream grpc.ServerStream) error
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type SiteService_WatchServer = grpc.ServerStreamingServer[SiteWatchResponse]
 
+func _SiteService_Rename_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SiteRenameRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SiteServiceServer).Rename(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SiteService_Rename_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SiteServiceServer).Rename(ctx, req.(*SiteRenameRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SiteService_ServiceDesc is the grpc.ServiceDesc for SiteService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -350,6 +386,10 @@ var SiteService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "List",
 			Handler:    _SiteService_List_Handler,
+		},
+		{
+			MethodName: "Rename",
+			Handler:    _SiteService_Rename_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

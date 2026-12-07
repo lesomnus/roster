@@ -1,6 +1,7 @@
 package cmd_test
 
 import (
+	"encoding/base64"
 	"testing"
 	"time"
 
@@ -8,6 +9,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/lesomnus/roster/cmd"
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/vouch"
 )
@@ -17,8 +19,7 @@ import (
 //
 // A person removes a factor they no longer have -- the phone that was lost --
 // by calling the operator's verb about their own row, which is the line. What
-// the layer adds: a password is never removed, only replaced, so nobody is
-// stranded by a button and nobody is downgraded by one; and the row's holder
+// the layer adds: password removal is an operator action, and the row's holder
 // is held to `mayReach`, so a plain person cannot take a factor off somebody
 // wider than they are.
 func TestSomebodyRemovesASecondFactorOfTheirOwn(t *testing.T) {
@@ -48,7 +49,7 @@ func TestSomebodyRemovesASecondFactorOfTheirOwn(t *testing.T) {
 		}.Build()
 	}
 
-	t.Run("the password is replaced, never removed", func(t *testing.T) {
+	t.Run("the holder cannot erase their own password", func(t *testing.T) {
 		x := require.New(t)
 
 		_, err := cl.Erase(hers, byKind(own, vouch.KindPassword, ""))
@@ -84,4 +85,64 @@ func TestSomebodyRemovesASecondFactorOfTheirOwn(t *testing.T) {
 		_, err = cl.Erase(hers, byKind(theirs, vouch.KindTotp, "key"))
 		x.Equal(codes.PermissionDenied, status.Code(err), "a plain person took a factor off an administrator")
 	})
+}
+
+func TestAnOperatorErasesAPasswordOnlyWithAnotherWorkingSignIn(t *testing.T) {
+	x := require.New(t)
+	s, c, out := adminDeployment(t, func(c *cmd.Config) {
+		c.Vouch.Keys = []string{"one:" + base64.StdEncoding.EncodeToString(freshKey(t))}
+	})
+	conn, as := adminPort(t, s, c, out)
+	ctx := t.Context()
+	b := &built{Server: s}
+	tenant := b.tenant(t, ctx, "contoso")
+	who := b.holder(t, ctx, tenant, "someone")
+	holderRef := app.HolderRef_builder{Id: who.Bytes()}.Build()
+	password := app.CredentialRef_builder{
+		Kind: app.CredentialRefByKind_builder{Holder: holderRef, Kind: ptr(vouch.KindPassword)}.Build(),
+	}.Build()
+	verifier := vouch.New(s.Ungated, s.Ungated, vouch.WithKeys(s.Keyring))
+	seed := enrolled(t, ctx, s.Ungated.Credential(), verifier, who)
+	b.identity(t, ctx, who, "disconnected", "sub-1")
+	credentials := app.NewCredentialServiceClient(conn)
+
+	_, err := credentials.Erase(as, password)
+	x.Equal(codes.FailedPrecondition, status.Code(err))
+	x.ErrorContains(err, "the only way they can sign in")
+
+	b.connected(t, ctx, tenant, "github")
+	b.identity(t, ctx, who, "github", "sub-2")
+	asHolder := b.asNobody(ctx, who, tenant)
+	attempt := app.VouchVerifyRequest_builder{
+		Who:    app.VouchWho_builder{Id: who.Bytes()}.Build(),
+		Secret: []byte("correct horse battery staple"),
+	}.Build()
+	first, err := verifier.Verify(asHolder, attempt)
+	x.NoError(err)
+	x.NotEmpty(first.GetContinuation())
+
+	erased, err := credentials.Erase(as, password)
+	x.NoError(err)
+	x.True(erased.GetErased())
+	erased, err = credentials.Erase(as, password)
+	x.NoError(err)
+	x.False(erased.GetErased())
+
+	old, err := verifier.Verify(asHolder, attempt)
+	x.NoError(err)
+	x.False(old.GetOk())
+	x.Empty(old.GetContinuation())
+	second, err := verifier.Continue(asHolder, app.VouchContinueRequest_builder{
+		Continuation: first.GetContinuation(),
+		Kind:         vouch.KindTotp,
+		Secret:       []byte(vouch.CodeAt(seed, time.Now().Unix()/30)),
+	}.Build())
+	x.NoError(err)
+	x.False(second.GetVerified().GetOk())
+
+	methods, err := app.NewHolderServiceClient(conn).SignsIn(as, app.HolderSignsInRequest_builder{Ref: holderRef}.Build())
+	x.NoError(err)
+	x.Len(methods.GetIdentities(), 2)
+	x.Len(methods.GetCredentials(), 1)
+	x.Equal(vouch.KindTotp, methods.GetCredentials()[0].GetKind())
 }

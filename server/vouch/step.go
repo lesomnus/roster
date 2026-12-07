@@ -133,6 +133,12 @@ func (s *Server) step(ctx context.Context, handle, kind, name string, secret []b
 	// lockout bounded only attempts they had not thought to open (#275).
 	until, err := s.lockedAt(ctx, c.GetMeteredBy())
 	if err != nil {
+		if status.Code(err) == codes.NotFound {
+			by.Burn(secret)
+			_, _ = s.spend(ctx, c)
+
+			return no(), nil, nil
+		}
 		return nil, nil, err
 	}
 	if until != nil {
@@ -234,8 +240,8 @@ func (s *Server) step(ctx context.Context, handle, kind, name string, secret []b
 	return res, nil, nil
 }
 
-// lockedAt is until when the credential named by id is closed, or nil for one
-// that is open, or gone, or was never named.
+// lockedAt is until when the credential named by id is closed. A deleted
+// credential returns NotFound so an attempt that used it cannot continue.
 func (s *Server) lockedAt(ctx context.Context, id []byte) (*timestamppb.Timestamp, error) {
 	if len(id) == 0 {
 		// An attempt begun by a link, where the first factor is no row.
@@ -247,12 +253,6 @@ func (s *Server) lockedAt(ctx context.Context, id []byte) (*timestamppb.Timestam
 		Select: app.CredentialSelect_builder{DateUnlocked: z.Ptr(true)}.Build(),
 	}.Build())
 	if err != nil {
-		if status.Code(err) == codes.NotFound {
-			// Gone between the two forms. Not closed, and [Server.failedAt]
-			// is what finishes nothing for it.
-			return nil, nil
-		}
-
 		return nil, err
 	}
 

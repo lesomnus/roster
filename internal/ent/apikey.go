@@ -22,6 +22,8 @@ type ApiKey struct {
 	Id uuid.UUID `json:"id,omitempty"`
 	// Alias holds the value of the "alias" field.
 	Alias string `json:"alias,omitempty"`
+	// Name holds the value of the "name" field.
+	Name string `json:"name,omitempty"`
 	// Desc holds the value of the "desc" field.
 	Desc string `json:"desc,omitempty"`
 	// Methods holds the value of the "methods" field.
@@ -32,6 +34,8 @@ type ApiKey struct {
 	DateUsed *time.Time `json:"date_used,omitempty"`
 	// DateExpired holds the value of the "date_expired" field.
 	DateExpired *time.Time `json:"date_expired,omitempty"`
+	// DateRevoked holds the value of the "date_revoked" field.
+	DateRevoked *time.Time `json:"date_revoked,omitempty"`
 	// DateAuthenticated holds the value of the "date_authenticated" field.
 	DateAuthenticated *time.Time `json:"date_authenticated,omitempty"`
 	// Scope holds the value of the "scope" field.
@@ -92,9 +96,9 @@ func (*ApiKey) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case entapikey.FieldMethods, entapikey.FieldSecret:
 			values[i] = new([]byte)
-		case entapikey.FieldAlias, entapikey.FieldDesc, entapikey.FieldScope:
+		case entapikey.FieldAlias, entapikey.FieldName, entapikey.FieldDesc, entapikey.FieldScope:
 			values[i] = new(sql.NullString)
-		case entapikey.FieldDateUsed, entapikey.FieldDateExpired, entapikey.FieldDateAuthenticated, entapikey.FieldDateUpdated, entapikey.FieldDateErased, entapikey.FieldDateCreated:
+		case entapikey.FieldDateUsed, entapikey.FieldDateExpired, entapikey.FieldDateRevoked, entapikey.FieldDateAuthenticated, entapikey.FieldDateUpdated, entapikey.FieldDateErased, entapikey.FieldDateCreated:
 			values[i] = new(sql.NullTime)
 		case entapikey.FieldAppId:
 			values[i] = new(sql.Null[uuid.UUID])
@@ -126,6 +130,12 @@ func (_m *ApiKey) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field alias", values[i])
 			} else if value.Valid {
 				_m.Alias = value.String
+			}
+		case entapikey.FieldName:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field name", values[i])
+			} else if value.Valid {
+				_m.Name = value.String
 			}
 		case entapikey.FieldDesc:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -163,6 +173,13 @@ func (_m *ApiKey) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.DateExpired = new(time.Time)
 				*_m.DateExpired = value.Time
+			}
+		case entapikey.FieldDateRevoked:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field date_revoked", values[i])
+			} else if value.Valid {
+				_m.DateRevoked = new(time.Time)
+				*_m.DateRevoked = value.Time
 			}
 		case entapikey.FieldDateAuthenticated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -257,6 +274,9 @@ func (_m *ApiKey) String() string {
 	builder.WriteString("alias=")
 	builder.WriteString(_m.Alias)
 	builder.WriteString(", ")
+	builder.WriteString("name=")
+	builder.WriteString(_m.Name)
+	builder.WriteString(", ")
 	builder.WriteString("desc=")
 	builder.WriteString(_m.Desc)
 	builder.WriteString(", ")
@@ -273,6 +293,11 @@ func (_m *ApiKey) String() string {
 	builder.WriteString(", ")
 	if v := _m.DateExpired; v != nil {
 		builder.WriteString("date_expired=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.DateRevoked; v != nil {
+		builder.WriteString("date_revoked=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
 	builder.WriteString(", ")

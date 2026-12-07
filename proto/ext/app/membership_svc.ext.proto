@@ -1,0 +1,17 @@
+edition = "2023";
+
+package roster;
+
+import "app/membership.proto";
+import "google/protobuf/timestamp.proto";
+
+service TeamMembershipService {
+  // ChangeRole replaces the role on an existing membership. Omit role to clear it.
+  rpc ChangeRole(TeamMembershipChangeRoleRequest) returns (TeamMembership);
+}
+
+message TeamMembershipChangeRoleRequest {
+  TeamMembershipRef ref = 1;
+  RoleRef role = 2;
+  google.protobuf.Timestamp date_updated = 3;
+}

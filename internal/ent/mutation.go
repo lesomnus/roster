@@ -570,6 +570,23 @@ func (m *ApiKeyMutation) OldAlias(ctx context.Context) (v string, err error) {
 	return oldValue.Alias, nil
 }
 
+// OldName returns the old "name" field's value of the ApiKey entity.
+// If the ApiKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ApiKeyMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldName requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
 // OldDesc returns the old "desc" field's value of the ApiKey entity.
 // If the ApiKey object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
@@ -653,6 +670,23 @@ func (m *ApiKeyMutation) OldDateExpired(ctx context.Context) (v *time.Time, err 
 		return v, fmt.Errorf("querying old value for OldDateExpired: %w", err)
 	}
 	return oldValue.DateExpired, nil
+}
+
+// OldDateRevoked returns the old "date_revoked" field's value of the ApiKey entity.
+// If the ApiKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ApiKeyMutation) OldDateRevoked(ctx context.Context) (v *time.Time, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldDateRevoked is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldDateRevoked requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDateRevoked: %w", err)
+	}
+	return oldValue.DateRevoked, nil
 }
 
 // OldDateAuthenticated returns the old "date_authenticated" field's value of the ApiKey entity.
@@ -781,6 +815,8 @@ func (m *ApiKeyMutation) OldField(ctx context.Context, name string) (ent.Value, 
 	switch name {
 	case entapikey.FieldAlias:
 		return m.OldAlias(ctx)
+	case entapikey.FieldName:
+		return m.OldName(ctx)
 	case entapikey.FieldDesc:
 		return m.OldDesc(ctx)
 	case entapikey.FieldMethods:
@@ -791,6 +827,8 @@ func (m *ApiKeyMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldDateUsed(ctx)
 	case entapikey.FieldDateExpired:
 		return m.OldDateExpired(ctx)
+	case entapikey.FieldDateRevoked:
+		return m.OldDateRevoked(ctx)
 	case entapikey.FieldDateAuthenticated:
 		return m.OldDateAuthenticated(ctx)
 	case entapikey.FieldScope:

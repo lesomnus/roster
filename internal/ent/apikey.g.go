@@ -20,6 +20,7 @@ func (e *ApiKey) Proto() *rstr.ApiKey {
 		x.SetHolder(r)
 	}
 	x.SetAlias(e.Alias)
+	x.SetName(e.Name)
 	x.SetDesc(e.Desc)
 	x.SetMethods(e.Methods)
 	x.SetSecret(e.Secret)
@@ -28,6 +29,9 @@ func (e *ApiKey) Proto() *rstr.ApiKey {
 	}
 	if e.DateExpired != nil {
 		x.SetDateExpired(timestamppb.New(*e.DateExpired))
+	}
+	if e.DateRevoked != nil {
+		x.SetDateRevoked(timestamppb.New(*e.DateRevoked))
 	}
 	if e.DateAuthenticated != nil {
 		x.SetDateAuthenticated(timestamppb.New(*e.DateAuthenticated))

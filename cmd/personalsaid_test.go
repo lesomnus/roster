@@ -135,6 +135,7 @@ func TestWhatIsDeclaredPersonalOrSecretIsThisList(t *testing.T) {
 	personal := []string{
 		"ApiKey.alias",
 		"ApiKey.desc",
+		"ApiKey.name",
 		"Badge.code",
 		"Binding.labels",
 		"Credential.name",

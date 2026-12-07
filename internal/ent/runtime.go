@@ -28,8 +28,12 @@ func init() {
 	entaccess.DefaultDomain = accessDescDomain.Default.(uint32)
 	apikeyFields := schema.ApiKey{}.Fields()
 	_ = apikeyFields
+	// apikeyDescName is the schema descriptor for name field.
+	apikeyDescName := apikeyFields[2].Descriptor()
+	// entapikey.DefaultName holds the default value on creation for the name field.
+	entapikey.DefaultName = apikeyDescName.Default.(string)
 	// apikeyDescScope is the schema descriptor for scope field.
-	apikeyDescScope := apikeyFields[8].Descriptor()
+	apikeyDescScope := apikeyFields[10].Descriptor()
 	// entapikey.DefaultScope holds the default value on creation for the scope field.
 	entapikey.DefaultScope = apikeyDescScope.Default.(string)
 	auditFields := schema.Audit{}.Fields()

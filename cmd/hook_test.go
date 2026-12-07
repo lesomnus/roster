@@ -724,6 +724,7 @@ func TestACommandAtTheBoxAsksNoHook(t *testing.T) {
 // a write a hook can stop by nobody having thought of it.
 func TestEveryVerbIsAReadAWayInOrAWriteAHookIsAskedAbout(t *testing.T) {
 	asked := []string{
+		"/roster.ApiKeyService/Revoke",
 		"/roster.BadgeService/Enrol",
 		"/roster.BadgeService/Unlock",
 		"/roster.ConnectionService/Update",
@@ -749,6 +750,8 @@ func TestEveryVerbIsAReadAWayInOrAWriteAHookIsAskedAbout(t *testing.T) {
 		"/roster.RoleService/HandsOver",
 		"/roster.RoleService/Narrow",
 		"/roster.RoleService/Widen",
+		"/roster.SiteService/Rename",
+		"/roster.TeamMembershipService/ChangeRole",
 		"/roster.TenantService/Close",
 		"/roster.TenantService/Restore",
 		"/roster.TenantService/Update",

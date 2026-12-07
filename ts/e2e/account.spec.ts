@@ -25,7 +25,7 @@ async function signedIn(page: Page): Promise<void> {
 }
 
 async function signOut(page: Page): Promise<void> {
-	await page.locator('button', { hasText: 'sign out' }).first().click()
+	await page.getByRole('button', { name: 'sign out', exact: true }).click()
 	await expect(page.locator('input[name=password]')).toBeVisible()
 }
 
@@ -36,6 +36,41 @@ test('a password signs her in, and a wrong one does not', async ({ page }) => {
 
 	await signIn(page)
 	await signedIn(page)
+	await signOut(page)
+})
+
+test('the HTML employee ID saves a name and photo against the deployment', async ({ page }) => {
+	// Multiple card edits, two image writes and sign-out share a software WebGL renderer.
+	test.setTimeout(90_000)
+	await signIn(page)
+	await signedIn(page)
+	const scene = page.getByRole('region', { name: 'Your employee ID', exact: true })
+	await expect(scene).toHaveAttribute('data-badge-arrived', 'true', { timeout: 30_000 })
+	const badge = page.locator('.employee-badge')
+	const original = await page.locator('.profile input[name=display_name]').inputValue()
+	const locale = await page.locator('.profile input[name=locale]').inputValue()
+	await page.mouse.move(page.viewportSize()!.width / 2, page.viewportSize()!.height / 2)
+	await expect.poll(async () => JSON.parse(await scene.getAttribute('data-badge-pose') ?? '[]') as number[]).toEqual([0, 0, 0, 0])
+	await badge.getByRole('button', { name: 'Edit employee ID display name', exact: true }).click()
+	await badge.getByRole('textbox', { name: 'Employee ID display name', exact: true }).fill('Erin on the card')
+	await badge.getByRole('textbox', { name: 'Employee ID display name', exact: true }).press('Enter')
+	await expect(badge.getByRole('status')).toHaveText('Saved')
+	await expect(page.locator('.profile input[name=display_name]')).toHaveValue('Erin on the card')
+	await expect(page.locator('.profile input[name=locale]')).toHaveValue(locale)
+	const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64')
+	await badge.getByLabel('Employee ID photo', { exact: true }).setInputFiles({ name: 'badge.png', mimeType: 'image/png', buffer: pixel })
+	await expect(badge.locator('.badge-photo img')).toHaveAttribute('src', /^data:image\/jpeg;base64,/)
+	await expect(page.locator('.picture img')).toHaveAttribute('src', /^data:image\/jpeg;base64,/)
+	await page.mouse.move(page.viewportSize()!.width / 2, page.viewportSize()!.height / 2)
+	await badge.locator('.badge-portrait').hover()
+	await badge.getByRole('button', { name: 'Remove employee ID photo', exact: true }).click()
+	await expect(badge.locator('.badge-photo img')).toHaveCount(0)
+	await expect(page.locator('.picture .none')).toHaveText('no picture')
+	await badge.getByRole('button', { name: 'Edit employee ID display name', exact: true }).click()
+	await badge.getByRole('textbox', { name: 'Employee ID display name', exact: true }).fill(original)
+	await badge.getByRole('textbox', { name: 'Employee ID display name', exact: true }).press('Enter')
+	await expect(badge.getByRole('status')).toHaveText('Saved')
+	await expect(page.locator('.profile input[name=display_name]')).toHaveValue(original)
 	await signOut(page)
 })
 
@@ -53,9 +88,19 @@ test('a picture she picks is kept, and taken away again', async ({ page }) => {
 	await signedIn(page)
 	const picture = page.locator('.picture').first()
 	await expect(picture.locator('.none')).toHaveText('no picture')
+	await picture.scrollIntoViewIfNeeded()
+	await expect(picture).toBeInViewport()
+	const box = await picture.boundingBox()
+	const photoError = page.getByRole('alert').filter({ hasText: 'larger than 2 MiB' })
+	await picture.locator('input[type=file]').setInputFiles({
+		name: 'oversized.png', mimeType: 'image/png', buffer: Buffer.alloc(2 * 1024 * 1024 + 1),
+	})
+	await expect(photoError).toBeVisible()
+	expect(await picture.boundingBox()).toEqual(box)
 
 	await picture.locator('input[type=file]').setInputFiles({ name: 'erin.png', mimeType: 'image/png', buffer: pixel })
 	await expect(picture.locator('img')).toHaveAttribute('src', /^data:image\/jpeg;base64,/)
+	await expect(photoError).toHaveCount(0)
 
 	await picture.locator('button', { hasText: 'take it away' }).click()
 	await expect(picture.locator('.none')).toHaveText('no picture')
@@ -96,7 +141,8 @@ test('a second directory is one button, and the one she arrived through is not o
 	await expect(page).toHaveURL(`${base}/`)
 
 	await page.goto(`${base}/?link=ok&at=github`)
-	await expect(ways.locator('.note')).toContainText('github is a way in now')
+	await expect(page).toHaveURL(`${base}/`)
+	await expect(ways.getByText('github is a way in now')).toHaveCount(0)
 
 	await signOut(page)
 })
@@ -115,7 +161,7 @@ test('she changes her password, which asks for the current one', async ({ page }
 	await form.locator('input[name=current]').fill(password)
 	await form.locator('input[name=next]').fill(next)
 	await form.locator('button[type=submit]').click()
-	await expect(page.locator('.note', { hasText: 'changed' })).toBeVisible()
+	await expect(form.locator('input[name=next]')).toHaveValue('')
 	password = next
 
 	await signOut(page)
@@ -167,7 +213,7 @@ test('an authenticator app counts once it is proved, and is asked for at the nex
 	// because a step that was spent is not accepted twice.
 	await page.locator('input[placeholder="the code it shows"]').fill(totp(uri ?? ''))
 	await page.locator('button', { hasText: 'prove' }).click()
-	await expect(page.locator('.note', { hasText: 'proved; it counts from now on' })).toBeVisible()
+	await expect(page.locator('code', { hasText: 'otpauth://' })).toHaveCount(0)
 	await expect(page.locator('td', { hasText: 'authenticator app' })).toBeVisible()
 
 	await signOut(page)
@@ -215,7 +261,7 @@ test('a security key is enrolled by the ceremony, and the page asks for that key
 	await enrol.locator('select[name=kind]').selectOption('webauthn')
 	await enrol.locator('input[name=name]').fill('yubi')
 	await enrol.locator('button[type=submit]').click()
-	await expect(page.locator('.note', { hasText: 'yubi is enrolled' })).toBeVisible()
+	await expect(page.getByRole('row').filter({ hasText: 'security key' })).toContainText('yubi')
 	await expect(page.locator('td', { hasText: 'security key' })).toBeVisible()
 
 	await signOut(page)
@@ -242,7 +288,7 @@ test('a sign-out that leaves what was seen on this browser says so', async ({ pa
 	await expect.poll(() => kept(page, theirs)).toBeGreaterThan(0)
 
 	await movedOn(page, theirs)
-	await page.locator('button', { hasText: 'sign out' }).first().click()
+	await page.getByRole('button', { name: 'sign out', exact: true }).click()
 
 	await expect(page.getByRole('alert')).toContainText('this browser still holds what you saw here')
 	await expect(page.locator('input[name=password]')).toBeVisible()

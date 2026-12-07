@@ -67,11 +67,13 @@ type ApiKey struct {
 	xxx_hidden_Id                []byte                 `protobuf:"bytes,1,opt,name=id"`
 	xxx_hidden_Holder            *Holder                `protobuf:"bytes,2,opt,name=holder"`
 	xxx_hidden_Alias             string                 `protobuf:"bytes,4,opt,name=alias"`
+	xxx_hidden_Name              string                 `protobuf:"bytes,5,opt,name=name"`
 	xxx_hidden_Desc              string                 `protobuf:"bytes,6,opt,name=desc"`
 	xxx_hidden_Methods           []string               `protobuf:"bytes,8,rep,name=methods"`
 	xxx_hidden_Secret            []byte                 `protobuf:"bytes,9,opt,name=secret"`
 	xxx_hidden_DateUsed          *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=date_used,json=dateUsed"`
 	xxx_hidden_DateExpired       *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expired,json=dateExpired"`
+	xxx_hidden_DateRevoked       *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=date_revoked,json=dateRevoked"`
 	xxx_hidden_DateAuthenticated *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=date_authenticated,json=dateAuthenticated"`
 	xxx_hidden_App               *Holder                `protobuf:"bytes,16,opt,name=app"`
 	xxx_hidden_Scope             string                 `protobuf:"bytes,17,opt,name=scope"`
@@ -128,6 +130,13 @@ func (x *ApiKey) GetAlias() string {
 	return ""
 }
 
+func (x *ApiKey) GetName() string {
+	if x != nil {
+		return x.xxx_hidden_Name
+	}
+	return ""
+}
+
 func (x *ApiKey) GetDesc() string {
 	if x != nil {
 		return x.xxx_hidden_Desc
@@ -159,6 +168,13 @@ func (x *ApiKey) GetDateUsed() *timestamppb.Timestamp {
 func (x *ApiKey) GetDateExpired() *timestamppb.Timestamp {
 	if x != nil {
 		return x.xxx_hidden_DateExpired
+	}
+	return nil
+}
+
+func (x *ApiKey) GetDateRevoked() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateRevoked
 	}
 	return nil
 }
@@ -220,6 +236,10 @@ func (x *ApiKey) SetAlias(v string) {
 	x.xxx_hidden_Alias = v
 }
 
+func (x *ApiKey) SetName(v string) {
+	x.xxx_hidden_Name = v
+}
+
 func (x *ApiKey) SetDesc(v string) {
 	x.xxx_hidden_Desc = v
 }
@@ -241,6 +261,10 @@ func (x *ApiKey) SetDateUsed(v *timestamppb.Timestamp) {
 
 func (x *ApiKey) SetDateExpired(v *timestamppb.Timestamp) {
 	x.xxx_hidden_DateExpired = v
+}
+
+func (x *ApiKey) SetDateRevoked(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateRevoked = v
 }
 
 func (x *ApiKey) SetDateAuthenticated(v *timestamppb.Timestamp) {
@@ -286,6 +310,13 @@ func (x *ApiKey) HasDateExpired() bool {
 		return false
 	}
 	return x.xxx_hidden_DateExpired != nil
+}
+
+func (x *ApiKey) HasDateRevoked() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateRevoked != nil
 }
 
 func (x *ApiKey) HasDateAuthenticated() bool {
@@ -335,6 +366,10 @@ func (x *ApiKey) ClearDateExpired() {
 	x.xxx_hidden_DateExpired = nil
 }
 
+func (x *ApiKey) ClearDateRevoked() {
+	x.xxx_hidden_DateRevoked = nil
+}
+
 func (x *ApiKey) ClearDateAuthenticated() {
 	x.xxx_hidden_DateAuthenticated = nil
 }
@@ -361,10 +396,9 @@ type ApiKey_builder struct {
 	Id []byte
 	// Whose it is: the service, as a Holder of the control plane's one tenant.
 	Holder *Holder
-	// What somebody calls this key when deciding whether to revoke it --
-	// "loft, production". Unique per holder so that a list of them reads.
+	// The key's lookup alias, unique per holder.
 	//
-	// Personal (payday#92), and so is `desc`: each is what somebody wrote about
+	// Personal (payday#92), and so are `name` and `desc`: each can say something about
 	// a key of theirs, and what people write there is whose laptop it is on.
 	// The trail records that a key was named and never what; the row is the
 	// one copy, and goes with its holder when they are forgotten. It said
@@ -372,7 +406,9 @@ type ApiKey_builder struct {
 	// forget blanked them only by reaching the line (#280). A key is still
 	// listed, shown and found by its alias: that is the row's to answer.
 	Alias string
-	Desc  string
+	// The display name somebody gives this key. Several keys may share a name.
+	Name string
+	Desc string
 	// What this key may be used for: the gRPC methods, in full, as
 	// `frame.Grant.To` takes them.
 	//
@@ -419,6 +455,8 @@ type ApiKey_builder struct {
 	// service running unattended needs and what makes rotation somebody's job
 	// rather than an outage.
 	DateExpired *timestamppb.Timestamp
+	// When this key was revoked. A revoked key remains visible and cannot authenticate.
+	DateRevoked *timestamppb.Timestamp
 	// When the person it acts as proved who they are, for a key they issued
 	// themselves: the authentication the credential they issued it with carried
 	// (`Delegation.date_authenticated`), inherited rather than started again. A
@@ -495,11 +533,13 @@ func (b0 ApiKey_builder) Build() *ApiKey {
 	x.xxx_hidden_Id = b.Id
 	x.xxx_hidden_Holder = b.Holder
 	x.xxx_hidden_Alias = b.Alias
+	x.xxx_hidden_Name = b.Name
 	x.xxx_hidden_Desc = b.Desc
 	x.xxx_hidden_Methods = b.Methods
 	x.xxx_hidden_Secret = b.Secret
 	x.xxx_hidden_DateUsed = b.DateUsed
 	x.xxx_hidden_DateExpired = b.DateExpired
+	x.xxx_hidden_DateRevoked = b.DateRevoked
 	x.xxx_hidden_DateAuthenticated = b.DateAuthenticated
 	x.xxx_hidden_App = b.App
 	x.xxx_hidden_Scope = b.Scope
@@ -513,17 +553,19 @@ var File_app_apikey_proto protoreflect.FileDescriptor
 
 const file_app_apikey_proto_rawDesc = "" +
 	"\n" +
-	"\x10app/apikey.proto\x12\x06roster\x1a\x1aroster/payday/holder.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\"\xa5\a\n" +
+	"\x10app/apikey.proto\x12\x06roster\x1a\x1aroster/payday/holder.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\"\x95\b\n" +
 	"\x06ApiKey\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\fB\v\xea\x82\x16\a\x10@(\x01\x82\x01\x00R\x02id\x12.\n" +
 	"\x06holder\x18\x02 \x01(\v2\x0e.roster.HolderB\x06\xf2\x82\x16\x02@\x01R\x06holder\x12\x1c\n" +
-	"\x05alias\x18\x04 \x01(\tB\x06\xaa\xc1\x16\x02\x18\x01R\x05alias\x12\x1a\n" +
+	"\x05alias\x18\x04 \x01(\tB\x06\xaa\xc1\x16\x02\x18\x01R\x05alias\x12!\n" +
+	"\x04name\x18\x05 \x01(\tB\r\xea\x82\x16\x03\x82\x01\x00\xaa\xc1\x16\x02\x18\x01R\x04name\x12\x1a\n" +
 	"\x04desc\x18\x06 \x01(\tB\x06\xaa\xc1\x16\x02\x18\x01R\x04desc\x12 \n" +
 	"\amethods\x18\b \x03(\tB\x06\xaa\xc1\x16\x02\x18\x00R\amethods\x12$\n" +
 	"\x06secret\x18\t \x01(\fB\f\xea\x82\x16\x020\x01\xaa\xc1\x16\x02\b\x01R\x06secret\x12?\n" +
 	"\tdate_used\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampB\x06\xea\x82\x16\x028\x01R\bdateUsed\x12E\n" +
-	"\fdate_expired\x18\v \x01(\v2\x1a.google.protobuf.TimestampB\x06\xea\x82\x16\x028\x01R\vdateExpired\x12Y\n" +
+	"\fdate_expired\x18\v \x01(\v2\x1a.google.protobuf.TimestampB\x06\xea\x82\x16\x028\x01R\vdateExpired\x12K\n" +
+	"\fdate_revoked\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampB\f\xea\x82\x16\x028\x01\xaa\xc1\x16\x02\x10\x01R\vdateRevoked\x12Y\n" +
 	"\x12date_authenticated\x18\f \x01(\v2\x1a.google.protobuf.TimestampB\x0e\xea\x82\x16\x048\x01@\x01\xaa\xc1\x16\x02\x10\x01R\x11dateAuthenticated\x12,\n" +
 	"\x03app\x18\x10 \x01(\v2\x0e.roster.HolderB\n" +
 	"\xf2\x82\x16\x068\x01@\x01H\x01R\x03app\x12%\n" +
@@ -559,16 +601,17 @@ var file_app_apikey_proto_depIdxs = []int32{
 	1, // 0: roster.ApiKey.holder:type_name -> roster.Holder
 	2, // 1: roster.ApiKey.date_used:type_name -> google.protobuf.Timestamp
 	2, // 2: roster.ApiKey.date_expired:type_name -> google.protobuf.Timestamp
-	2, // 3: roster.ApiKey.date_authenticated:type_name -> google.protobuf.Timestamp
-	1, // 4: roster.ApiKey.app:type_name -> roster.Holder
-	2, // 5: roster.ApiKey.date_updated:type_name -> google.protobuf.Timestamp
-	2, // 6: roster.ApiKey.date_erased:type_name -> google.protobuf.Timestamp
-	2, // 7: roster.ApiKey.date_created:type_name -> google.protobuf.Timestamp
-	8, // [8:8] is the sub-list for method output_type
-	8, // [8:8] is the sub-list for method input_type
-	8, // [8:8] is the sub-list for extension type_name
-	8, // [8:8] is the sub-list for extension extendee
-	0, // [0:8] is the sub-list for field type_name
+	2, // 3: roster.ApiKey.date_revoked:type_name -> google.protobuf.Timestamp
+	2, // 4: roster.ApiKey.date_authenticated:type_name -> google.protobuf.Timestamp
+	1, // 5: roster.ApiKey.app:type_name -> roster.Holder
+	2, // 6: roster.ApiKey.date_updated:type_name -> google.protobuf.Timestamp
+	2, // 7: roster.ApiKey.date_erased:type_name -> google.protobuf.Timestamp
+	2, // 8: roster.ApiKey.date_created:type_name -> google.protobuf.Timestamp
+	9, // [9:9] is the sub-list for method output_type
+	9, // [9:9] is the sub-list for method input_type
+	9, // [9:9] is the sub-list for extension type_name
+	9, // [9:9] is the sub-list for extension extendee
+	0, // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_app_apikey_proto_init() }

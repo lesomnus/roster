@@ -24335,6 +24335,10 @@ func (s Gate) ApiKey() rstr.ApiKeyServiceServer {
 // It is what an Add is asked, and an AddMany of every item it carries;
 // see [Gate.ApiKey].
 func (s gateApiKey) admit(ctx context.Context, req *rstr.ApiKeyAddRequest) (*rstr.ApiKeyAddRequest, error) {
+	if req.HasDateRevoked() {
+		return nil, pderr.Invalidf("date_revoked", "is established by this deployment and not asserted by a request")
+	}
+
 	if req.HasDateAuthenticated() {
 		return nil, pderr.Invalidf("date_authenticated", "is established by this deployment and not asserted by a request")
 	}
@@ -26107,6 +26111,14 @@ func (s guardedApiKey) Issue(ctx context.Context, req *rstr.ApiKeyIssueRequest) 
 	return s.ApiKeyServiceServer.Issue(ctx, req)
 }
 
+func (s guardedApiKey) Revoke(ctx context.Context, req *rstr.ApiKeyRevokeRequest) (*rstr.ApiKeyRevokeResponse, error) {
+	if err := gate.Direct(ctx, rstr.ApiKeyService_Revoke_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ApiKeyServiceServer.Revoke(ctx, req)
+}
+
 // guardedBadge enforces method declarations on in-process calls too.
 type guardedBadge struct{ rstr.BadgeServiceServer }
 
@@ -26678,6 +26690,14 @@ func (s guardedSite) Watch(req *rstr.SiteWatchRequest, out grpc.ServerStreamingS
 	return s.SiteServiceServer.Watch(req, out)
 }
 
+func (s guardedSite) Rename(ctx context.Context, req *rstr.SiteRenameRequest) (*rstr.Site, error) {
+	if err := gate.Direct(ctx, rstr.SiteService_Rename_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.SiteServiceServer.Rename(ctx, req)
+}
+
 // guardedGroup enforces method declarations on in-process calls too.
 type guardedGroup struct{ rstr.GroupServiceServer }
 
@@ -27227,6 +27247,14 @@ func (s guardedTeamMembership) Watch(req *rstr.TeamMembershipWatchRequest, out g
 	}
 
 	return s.TeamMembershipServiceServer.Watch(req, out)
+}
+
+func (s guardedTeamMembership) ChangeRole(ctx context.Context, req *rstr.TeamMembershipChangeRoleRequest) (*rstr.TeamMembership, error) {
+	if err := gate.Direct(ctx, rstr.TeamMembershipService_ChangeRole_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.TeamMembershipServiceServer.ChangeRole(ctx, req)
 }
 
 // guardedGroupMembership enforces method declarations on in-process calls too.
@@ -27840,7 +27868,7 @@ var (
 		[]protoreflect.FieldNumber{})
 	describedApiKey = describe((*rstr.ApiKey)(nil),
 		[]protoreflect.FieldNumber{9},
-		[]protoreflect.FieldNumber{4, 6})
+		[]protoreflect.FieldNumber{4, 5, 6})
 	describedArchived = describe((*rstr.Archived)(nil),
 		[]protoreflect.FieldNumber{},
 		[]protoreflect.FieldNumber{})
@@ -32989,6 +33017,11 @@ func (s interceptApiKey) Issue(ctx context.Context, req *rstr.ApiKeyIssueRequest
 		rstr.ApiKeyService_Issue_FullMethodName, req, s.ApiKeyServiceServer.Issue)
 }
 
+func (s interceptApiKey) Revoke(ctx context.Context, req *rstr.ApiKeyRevokeRequest) (*rstr.ApiKeyRevokeResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ApiKeyServiceServer,
+		rstr.ApiKeyService_Revoke_FullMethodName, req, s.ApiKeyServiceServer.Revoke)
+}
+
 func (s Intercept) Badge() rstr.BadgeServiceServer {
 	return interceptBadge{s, s.Next().Badge()}
 }
@@ -33410,6 +33443,11 @@ func (s interceptSite) Watch(req *rstr.SiteWatchRequest, out grpc.ServerStreamin
 		rstr.SiteService_Watch_FullMethodName, req, out, s.SiteServiceServer.Watch)
 }
 
+func (s interceptSite) Rename(ctx context.Context, req *rstr.SiteRenameRequest) (*rstr.Site, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.SiteServiceServer,
+		rstr.SiteService_Rename_FullMethodName, req, s.SiteServiceServer.Rename)
+}
+
 func (s Intercept) Group() rstr.GroupServiceServer {
 	return interceptGroup{s, s.Next().Group()}
 }
@@ -33827,6 +33865,11 @@ func (s interceptTeamMembership) List(ctx context.Context, req *rstr.TeamMembers
 func (s interceptTeamMembership) Watch(req *rstr.TeamMembershipWatchRequest, out grpc.ServerStreamingServer[rstr.TeamMembershipWatchResponse]) error {
 	return grpcx.RunStream(s.stream, s.TeamMembershipServiceServer,
 		rstr.TeamMembershipService_Watch_FullMethodName, req, out, s.TeamMembershipServiceServer.Watch)
+}
+
+func (s interceptTeamMembership) ChangeRole(ctx context.Context, req *rstr.TeamMembershipChangeRoleRequest) (*rstr.TeamMembership, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.TeamMembershipServiceServer,
+		rstr.TeamMembershipService_ChangeRole_FullMethodName, req, s.TeamMembershipServiceServer.ChangeRole)
 }
 
 func (s Intercept) GroupMembership() rstr.GroupMembershipServiceServer {
@@ -35210,6 +35253,7 @@ func init() {
 			key: fs.ByNumber(1),
 			fields: []protoreflect.FieldDescriptor{
 				fs.ByNumber(4),
+				fs.ByNumber(5),
 				fs.ByNumber(6),
 			},
 		}
@@ -35906,9 +35950,11 @@ func resourceProjector(db *ent.Client, scope bare.Scope, guard resource.Guard, r
 				{Number: 1, Name: entApiKey.FieldId, Type: 64, Nullable: false, Key: 0},
 				{Number: 2, Name: entApiKey.HolderColumn, Type: 64, Nullable: false, Key: 1},
 				{Number: 4, Name: entApiKey.FieldAlias, Type: 9, Nullable: false, Key: 0},
+				{Number: 5, Name: entApiKey.FieldName, Type: 9, Nullable: false, Key: 0},
 				{Number: 6, Name: entApiKey.FieldDesc, Type: 9, Nullable: false, Key: 0},
 				{Number: 10, Name: entApiKey.FieldDateUsed, Type: 65, Nullable: true, Key: 0},
 				{Number: 11, Name: entApiKey.FieldDateExpired, Type: 65, Nullable: true, Key: 0},
+				{Number: 18, Name: entApiKey.FieldDateRevoked, Type: 65, Nullable: true, Key: 0},
 				{Number: 12, Name: entApiKey.FieldDateAuthenticated, Type: 65, Nullable: true, Key: 0},
 				{Number: 16, Name: entApiKey.AppColumn, Type: 64, Nullable: true, Key: 1},
 				{Number: 17, Name: entApiKey.FieldScope, Type: 9, Nullable: false, Key: 0},

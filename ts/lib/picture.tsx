@@ -34,11 +34,12 @@
  * @module
  */
 import { useCall } from '@lesomnus/payday/react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import type { Holder } from '#gen/roster/payday/holder_pb.js'
 import { HolderService } from '#gen/roster/payday/holder_svc_pb.js'
-import { MAX_BYTES, smaller } from '#lib/portrait.js'
+import { ErrorPopover } from '#lib/presentation.js'
+import { portraitBytes } from '#lib/portrait-upload.js'
 
 /**
  * pick is the smallest rendition sharp at `px` CSS pixels, at two device pixels
@@ -50,54 +51,19 @@ export function pick(h: Holder, px: number): string | undefined {
 	return (vs.find((v) => v.size >= 2 * px) ?? vs.at(-1))?.uri
 }
 
-/**
- * sending is what is sent for the file `f` somebody picked: the file, or a
- * drawing of it no larger than roster takes (see *What is sent*).
- *
- * A file this browser cannot draw is sent as it is, and roster's refusal says
- * what it is not.
- */
-async function sending(f: File): Promise<Blob> {
-	let image: ImageBitmap
-	try {
-		image = await createImageBitmap(f, { imageOrientation: 'from-image' })
-	} catch {
-		return f
-	}
-
-	try {
-		const to = smaller(image.width, image.height)
-		if (to === undefined) {
-			return f
-		}
-
-		const canvas = document.createElement('canvas')
-		canvas.width = to.width
-		canvas.height = to.height
-		const g = canvas.getContext('2d')
-		if (g === null) {
-			return f
-		}
-		// White under it, because JPEG has no transparency, as roster puts it
-		// under what it renders.
-		g.fillStyle = '#fff'
-		g.fillRect(0, 0, to.width, to.height)
-		g.imageSmoothingQuality = 'high'
-		g.drawImage(image, 0, 0, to.width, to.height)
-
-		// High, because roster draws it once more before anybody sees it.
-		const drawn = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.92))
-
-		return drawn ?? f
-	} finally {
-		image.close()
-	}
-}
-
 /** Picture draws somebody's picture `px` CSS pixels square; 64 unless said. */
-export function Picture(props: { holder: Holder; may: (method: string) => boolean; px?: number }): React.ReactNode {
+export function Picture(props: {
+	holder: Holder
+	may: (method: string) => boolean
+	px?: number
+	circle?: boolean
+	Button?: React.ComponentType<React.ButtonHTMLAttributes<HTMLButtonElement>>
+}): React.ReactNode {
+	const Button = props.Button ?? 'button'
+	const file = useRef<HTMLInputElement>(null)
 	const portray = useCall(HolderService.method.portray)
 	const [bad, setBad] = useState<string | null>(null)
+	const [anchor, setAnchor] = useState<HTMLDivElement | null>(null)
 	const h = props.holder
 	const px = props.px ?? 64
 	const src = pick(h, px) ?? (h.profile?.picture || undefined)
@@ -110,44 +76,72 @@ export function Picture(props: { holder: Holder; may: (method: string) => boolea
 			.catch((e: unknown) => setBad(e instanceof Error ? e.message : 'no'))
 	}
 
+	const choose = () => file.current?.click()
+	const image = src === undefined ? null : <img src={src} alt="" width={px} height={px} />
+	const upload = (
+		<input
+			ref={file}
+			hidden={props.Button !== undefined || props.circle}
+			type="file"
+			accept="image/jpeg,image/png,image/gif,image/webp"
+			disabled={portray.state === 'pending'}
+			onChange={(e) => {
+				const f = e.currentTarget.files?.[0]
+				e.currentTarget.value = ''
+				if (f === undefined) return
+				setBad(null)
+				void portraitBytes(f)
+					.then(keep)
+					.catch((e: unknown) => setBad(e instanceof Error ? e.message : 'no'))
+			}}
+		/>
+	)
+	const error = <ErrorPopover anchor={anchor} message={bad} onDismiss={() => setBad(null)} />
+
+	if (props.circle) {
+		const size = { width: px, height: px }
+		return (
+			<div className="profile-picture" ref={setAnchor}>
+				{may ? (
+					<Button className="profile-picture-circle" style={size} type="button"
+						aria-label="Change profile photo" disabled={portray.state === 'pending'} onClick={choose}>
+						{image}
+					</Button>
+				) : <span className="profile-picture-circle" style={size}>{image}</span>}
+				{may && upload}
+				{may && src !== undefined && (
+					<Button className="profile-picture-remove" type="button" aria-label="Remove profile photo"
+						disabled={portray.state === 'pending'} onClick={() => keep(new Uint8Array())}>
+						<svg width="9" height="9" viewBox="0 0 12 12" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+							<path d="m3 3 6 6m0-6L3 9" />
+						</svg>
+					</Button>
+				)}
+				{error}
+			</div>
+		)
+	}
+
 	return (
-		<div className="picture">
-			{src === undefined ? <span className="none">no picture</span> : <img src={src} alt="" width={px} height={px} />}
+		<div className="picture" ref={setAnchor}>
+			{image ?? <span className="none">no picture</span>}
 			{may && (
 				<span className="actions">
 					<label>
-						another
-						<input
-							type="file"
-							accept="image/jpeg,image/png,image/gif,image/webp"
-							disabled={portray.state === 'pending'}
-							onChange={(e) => {
-								const f = e.currentTarget.files?.[0]
-								e.currentTarget.value = ''
-								if (f === undefined) {
-									return
-								}
-								void sending(f)
-									.then(async (b) => {
-										if (b.size > MAX_BYTES) {
-											setBad(`${f.name} is larger than 2 MiB`)
-
-											return
-										}
-										keep(new Uint8Array(await b.arrayBuffer()))
-									})
-									.catch((e: unknown) => setBad(e instanceof Error ? e.message : 'no'))
-							}}
-						/>
+						{props.Button === undefined ? 'another' : <Button type="button" onClick={(e) => {
+							e.preventDefault()
+							choose()
+						}}>another</Button>}
+						{upload}
 					</label>
 					{src !== undefined && (
-						<button disabled={portray.state === 'pending'} onClick={() => keep(new Uint8Array())}>
+						<Button disabled={portray.state === 'pending'} onClick={() => keep(new Uint8Array())}>
 							take it away
-						</button>
+						</Button>
 					)}
 				</span>
 			)}
-			{bad !== null && <p className="bad">{bad}</p>}
+			{error}
 		</div>
 	)
 }

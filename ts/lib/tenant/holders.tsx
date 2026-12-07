@@ -1,3 +1,5 @@
+import { ActionMenu, Button, Card, CardActions, Checkbox, DatePicker, Dialog, FormField, IdentifierValue, Popover, RelativeTime, ScrollArea, Section, SectionGroup, Skeleton, SkeletonGroup, SlidingPage, SlidingPages, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, useRangeSelection } from '@lesomnus/nox'
+import { ErrorPopover, Form, Input } from '#lib/presentation.js'
 /**
  * One person, and what somebody administering them may do about them.
  *
@@ -43,11 +45,12 @@
  * @module
  */
 
-import { useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { useCall, useQuery } from '@lesomnus/payday/react'
+import { useApp, useCall, useQuery } from '@lesomnus/payday/react'
 
 import { create } from '@bufbuild/protobuf'
+import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 
 import type { ApiKey } from '#gen/app/apikey_pb.js'
 import { SignInKeySchema } from '#gen/app/me_pb.js'
@@ -55,13 +58,15 @@ import type { SignInCredential, SignInIdentity, SignInKey } from '#gen/app/me_pb
 import type { Holder } from '#gen/roster/payday/holder_pb.js'
 import { HolderService } from '#gen/roster/payday/holder_svc_pb.js'
 import { EmailService } from '#gen/app/email_svc_pb.js'
+import type { EmailListResponse } from '#gen/app/email_svc_pb.js'
 import { IdentityService } from '#gen/app/identity_svc_pb.js'
 import type { Writes } from '#lib/client.js'
-import { expiries, expiresAt, until } from '#lib/expiry.js'
+import { ListPage, useListPages } from '#lib/list-pages.js'
 import { Picture } from '#lib/picture.js'
-import { Bar, Fill, Menu, Sheet } from '#lib/ui.js'
+import { Bar, Fill, Sheet } from '#lib/ui.js'
 
-import { uuid } from './parts.js'
+import { HolderAccess, HolderSectionHeading, HolderTeams } from './holder-access.js'
+import { ref, uuid } from './parts.js'
 
 /**
  * keyOf is the row `ApiKey.Issue` answers beside a token, as the table shows
@@ -76,8 +81,11 @@ function keyOf(v: ApiKey): SignInKey {
 	return create(SignInKeySchema, {
 		id: v.id,
 		alias: v.alias,
+		name: v.name,
 		methods: v.methods,
+		scope: v.scope,
 		dateExpired: v.dateExpired,
+		dateRevoked: v.dateRevoked,
 		dateUsed: v.dateUsed,
 	})
 }
@@ -104,8 +112,8 @@ function when(v: { seconds: bigint } | undefined): string {
  * is still right -- a read narrowed twice is narrowed once.
  *
  * Which person is open is the **page's** to say, not this component's: the
- * admin console keeps it at `/tenants/@<tenant>/people/<alias>` and the user
- * console at `/people/<alias>`, because on that page there is only ever one
+ * admin console keeps it at `/tenant/@<tenant>/holder/<alias>` and the user
+ * console at `/holders/<alias>`, because on that page there is only ever one
  * tenant and putting it in the address would be saying it twice. So this takes
  * `at` and answers `onOpen`, and neither page has to know the other's tree.
  */
@@ -148,11 +156,11 @@ export function Holders(props: {
 	const items = q === '' ? all : all.filter((v) => `${v.alias} ${v.name}`.toLowerCase().includes(q))
 
 	return (
-		<section className="within">
+		<Section className="within">
 			<h3>{props.tenant?.alias}</h3>
 
 			<Bar>
-				<input
+				<Input
 					className="find"
 					type="search"
 					aria-label="filter holders"
@@ -161,9 +169,9 @@ export function Holders(props: {
 					onChange={(e) => setFind(e.target.value)}
 				/>
 				<Fill />
-				<button className="add" disabled={!props.may('/roster.HolderService/Add')} onClick={() => openAdd(true)}>
+				<Button variant="solid" className="add" disabled={!props.may('/roster.HolderService/Add')} onClick={() => openAdd(true)}>
 					add somebody
-				</button>
+				</Button>
 			</Bar>
 
 			{items.length === 0 && (
@@ -183,38 +191,39 @@ export function Holders(props: {
 			</Sheet>
 
 
-			<table>
-				<thead>
-					<tr>
-						<th>alias, and who they are</th>
-						<th>since</th>
-						<th />
-					</tr>
-				</thead>
-				<tbody>
+			<NoxTable>
+				<TableHeader>
+					<TableRow>
+						<TableHead>alias, and who they are</TableHead>
+						<TableHead>since</TableHead>
+						<TableHead />
+					</TableRow>
+				</TableHeader>
+				<TableBody>
 					{items.map((v) => {
 						const who = v.alias
 
 						return (
-							<tr key={uuid(v.id)} className={who === at ? 'at' : ''}>
-								<td>
+							<TableRow key={uuid(v.id)} className={who === at ? 'at' : ''}>
+								<TableCell>
 									{v.alias}
 									<span className="under">{v.name}</span>
-								</td>
-								<td>{when(v.dateCreated)}</td>
-								<td className="acts">
-									<button onClick={() => props.onOpen(who === at ? null : who)}>
+								</TableCell>
+								<TableCell>{when(v.dateCreated)}</TableCell>
+								<TableCell className="acts">
+									<Button onClick={() => props.onOpen(who === at ? null : who)}>
 										{who === at ? 'hide' : 'signs in with'}
-									</button>
-								</td>
-							</tr>
+									</Button>
+								</TableCell>
+							</TableRow>
 						)
 					})}
-				</tbody>
-			</table>
+				</TableBody>
+			</NoxTable>
 
 			{at !== null && (
 				<Person
+					key={at}
 					holder={items.find((v) => v.alias === at)}
 					writes={props.writes}
 					may={props.may}
@@ -224,7 +233,7 @@ export function Holders(props: {
 					}}
 				/>
 			)}
-		</section>
+		</Section>
 	)
 }
 
@@ -237,35 +246,39 @@ export function Holders(props: {
  * as a side effect of creating a row would put one on screen before whoever is
  * looking had anybody to give it to.
  */
-function NewHolder(props: {
+export function NewHolder(props: {
 	tenant: Uint8Array | undefined
 	may: (method: string) => boolean
+	nameRef?: React.Ref<HTMLInputElement>
+	layout?: (content: React.ReactNode, submit: { form: string; disabled: boolean }) => React.ReactNode
 	onMade: (v: Holder) => void
 }): React.ReactNode {
 	const add = useCall(HolderService.method.add)
+	const formId = useId()
 	const [bad, setBad] = useState<string | null>(null)
 
 	const tenant = props.tenant
 	if (tenant === undefined) return null
 
 	const allowed = props.may('/roster.HolderService/Add')
+	const disabled = add.state === 'pending' || !allowed
 
-	return (
+	const content = (
 		<div className="new-holder">
-			<form
+			<Form
+				id={formId}
 				onSubmit={(e) => {
 					e.preventDefault()
+					if (disabled) return
 
 					const form = e.currentTarget
 					const f = new FormData(form)
-					const alias = String(f.get('alias') ?? '').trim()
-					if (alias === '') return
 
 					setBad(null)
 					void add
 						.call({
 							tenant: { key: { case: 'id', value: tenant } },
-							alias,
+							alias: String(f.get('alias') ?? '').trim(),
 							name: String(f.get('name') ?? '').trim(),
 						})
 						.then((v) => {
@@ -275,12 +288,10 @@ function NewHolder(props: {
 						.catch((e: unknown) => setBad(e instanceof Error ? e.message : 'no'))
 				}}
 			>
-				<input name="alias" placeholder="alias" required />
-				<input name="name" placeholder="name (optional)" />
-				<button type="submit" disabled={add.state === 'pending' || !allowed}>
-					add somebody
-				</button>
-			</form>
+				<Input ref={props.nameRef} autoFocus name="name" />
+				<Input name="alias" />
+				{props.layout === undefined && <Button type="submit" disabled={disabled}>add somebody</Button>}
+			</Form>
 
 			{/* Said rather than hidden, for the reason `NewCustomer` says it: a
 			    screen that dropped the form would leave somebody wondering
@@ -289,6 +300,389 @@ function NewHolder(props: {
 			{bad !== null && <p className="bad">{bad}</p>}
 		</div>
 	)
+	return props.layout === undefined ? content : props.layout(content, { form: formId, disabled })
+}
+
+type ActionFailure = { anchor: HTMLElement | null; text: string }
+
+function actionFailure(anchor: HTMLElement | null, error: unknown): ActionFailure {
+	return { anchor, text: error instanceof Error ? error.message : 'no' }
+}
+
+export function useChangeHolderStanding(): (holder: Holder, suspend: boolean) => Promise<void> {
+	const { store } = useApp()
+	const { call: disable } = useCall(HolderService.method.disable)
+	const { call: enable } = useCall(HolderService.method.enable)
+
+	return async (holder, suspend) => {
+		const write = suspend ? disable : enable
+		const updated = await write({ ref: ref(holder.id), dateUpdated: holder.dateUpdated })
+		if (suspend || updated.dateDisabled !== undefined) return
+
+		// Clear the timestamp left by a partial merge while this reply is current.
+		const cached = store.get<Holder>(updated.$typeName, updated.id)
+		if (cached?.dateDisabled !== undefined &&
+			cached.dateUpdated?.seconds === updated.dateUpdated?.seconds &&
+			cached.dateUpdated?.nanos === updated.dateUpdated?.nanos) {
+			const reinstated: Holder = { ...cached, dateDisabled: undefined }
+			store.apply(updated.$typeName, [
+				{ id: updated.id },
+				{ id: updated.id, value: reinstated },
+			])
+		}
+	}
+}
+
+function HolderStanding({ holder, may }: {
+	holder: Holder
+	may: (method: string) => boolean
+}): React.ReactNode {
+	const change = useChangeHolderStanding()
+	const [pending, setPending] = useState(false)
+	const [enable, setEnable] = useState<HTMLButtonElement | null>(null)
+	const [statusOpen, setStatusOpen] = useState(false)
+	const [confirmOpen, setConfirmOpen] = useState(false)
+	const [failure, setFailure] = useState<(ActionFailure & { suspend: boolean }) | null>(null)
+	const cancel = useRef<HTMLButtonElement>(null)
+	const standing = useRef<HTMLDivElement>(null)
+	const descriptionId = useId()
+	const suspended = holder.dateDisabled !== undefined
+	const status = suspended ? `Suspended since ${when(holder.dateDisabled)} UTC` : 'Active'
+	const canSuspend = !suspended && may('/roster.HolderService/Disable')
+	const canEnable = suspended && may('/roster.HolderService/Enable')
+	const closeConfirmation = () => setConfirmOpen(false)
+	const error = <ErrorPopover anchor={failure?.anchor ?? null} message={failure?.text ?? null} onDismiss={() => setFailure(null)} />
+
+	function setStanding(suspend: boolean, trigger: HTMLButtonElement): void {
+		if (pending || !(suspend ? canSuspend : canEnable)) return
+		setFailure(null)
+		setPending(true)
+		void change(holder, suspend)
+			.then(() => { if (suspend) closeConfirmation() })
+			.catch((error: unknown) => setFailure({ ...actionFailure(trigger, error), suspend }))
+			.finally(() => setPending(false))
+	}
+
+	return (
+		<section className="holder-standing-section" aria-label="Account status">
+			<SectionGroup ref={standing} tabIndex={-1} className="holder-standing">
+				<Section as="button" className="holder-standing-action" aria-label="Suspend" aria-haspopup="dialog"
+					disabled={!canSuspend || pending} onClick={() => {
+						setFailure(null)
+						setConfirmOpen(true)
+					}}>
+					<HolderControlIcon kind="suspend" />
+				</Section>
+				<div
+					onPointerEnter={(event) => { if (event.pointerType !== 'touch') setStatusOpen(true) }}
+					onPointerLeave={() => {
+						if (!enable?.matches(':focus-visible')) setStatusOpen(false)
+					}}
+					onFocus={() => setStatusOpen(true)}
+					onBlur={(event) => {
+						if (!event.currentTarget.matches(':hover')) setStatusOpen(false)
+					}}>
+					<Section as="button" ref={setEnable} className="holder-standing-action" aria-label="Enable"
+						disabled={!canEnable} loading={pending && !confirmOpen}
+						onClick={(event) => setStanding(false, event.currentTarget)}>
+						<HolderControlIcon kind="enable" />
+					</Section>
+				</div>
+			</SectionGroup>
+			<Popover anchor={enable} placement="top" content={status}
+				open={statusOpen && !confirmOpen && failure === null} onOpenChange={setStatusOpen} />
+			{failure?.suspend === false && error}
+			<Dialog open={confirmOpen} onClose={closeConfirmation} frame={false} dismissible={!pending}
+				aria-label="Suspend holder" aria-describedby={descriptionId} initialFocus={cancel}
+				onClosed={() => {
+					setFailure(null)
+					if (suspended) (canEnable ? enable : standing.current)?.focus({ preventScroll: true })
+				}}>
+				<Card title="Suspend holder" close={closeConfirmation} closeLabel="Close" closeDisabled={pending} footer={
+					<CardActions>
+						<Button ref={cancel} type="button" disabled={pending} onClick={closeConfirmation}>Cancel</Button>
+						<Button type="button" className="danger" disabled={!canSuspend} loading={pending}
+							onClick={(event) => setStanding(true, event.currentTarget)}>Confirm</Button>
+					</CardActions>
+				}>
+					<div id={descriptionId} className="holder-suspend-description">
+						<p>Suspending <strong>{holder.alias}</strong> blocks sign-in and access through their existing sessions, API keys, and delegations.</p>
+						<p>When you enable the account, credentials and sessions that are still valid can be used again.</p>
+					</div>
+					{failure?.suspend === true && error}
+				</Card>
+			</Dialog>
+		</section>
+	)
+}
+
+function AddTotp({ holder, allowed, writes, open, close, onChanged }: {
+	holder: Holder
+	allowed: boolean
+	writes: Writes
+	open: boolean
+	close: () => void
+	onChanged: () => void
+}): React.ReactNode {
+	const formId = useId()
+	const confirm = useRef<HTMLButtonElement>(null)
+	const [name, setName] = useState('')
+	const [pending, setPending] = useState(false)
+	const [uri, setUri] = useState<string | null>(null)
+	const [failure, setFailure] = useState<ActionFailure | null>(null)
+
+	async function submit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
+		event.preventDefault()
+		if (!allowed || pending || uri !== null) return
+		setFailure(null)
+		setPending(true)
+		try {
+			const result = await writes.credential.enrol({ holder: ref(holder.id), kind: 'totp', name: name.trim() })
+			setUri(result.uri)
+			onChanged()
+		} catch (error) {
+			setFailure(actionFailure(confirm.current, error))
+		} finally {
+			setPending(false)
+		}
+	}
+
+	return (
+		<Dialog open={open} onClose={close} dismissible={!pending} frame={false}
+			className="add-dialog add-totp-dialog" aria-label="Add TOTP"
+			onClosed={() => {
+				setName('')
+				setUri(null)
+				setFailure(null)
+			}}>
+			<Card title="Add TOTP" close={close} closeLabel="Close" closeDisabled={pending} footer={
+				<CardActions>
+					{uri === null ? <>
+						<Button type="button" disabled={pending} onClick={close}>Cancel</Button>
+						<Button ref={confirm} type="submit" form={formId} disabled={!allowed} loading={pending}>Confirm</Button>
+					</> : <Button type="button" onClick={close}>Done</Button>}
+				</CardActions>
+			}>
+				{uri === null ? (
+					<Form id={formId} onSubmit={(event) => void submit(event)}>
+						<Input label="Authenticator name" value={name} readOnly={pending} onChange={(event) => setName(event.target.value)} />
+					</Form>
+				) : (
+					<div className="login-method-secret">
+						<Input label="Setup URI" value={uri} readOnly onFocus={(event) => event.currentTarget.select()} />
+						<p className="note">Copy the setup URI before closing.</p>
+					</div>
+				)}
+				<ErrorPopover anchor={failure?.anchor ?? null} message={failure?.text ?? null} onDismiss={() => setFailure(null)} />
+			</Card>
+		</Dialog>
+	)
+}
+
+function HolderAccountControls({ holder, may, writes, onCredentialsChanged, onErased }: {
+	holder: Holder
+	may: (method: string) => boolean
+	writes: Writes
+	onCredentialsChanged: () => void
+	onErased?: (() => void) | undefined
+}): React.ReactNode {
+	const { call: invalidate, state: invalidateState } = useCall(HolderService.method.invalidate)
+	const [adding, setAdding] = useState(false)
+	const [confirmErase, setConfirmErase] = useState(false)
+	const [erasing, setErasing] = useState(false)
+	const [failure, setFailure] = useState<ActionFailure | null>(null)
+	const [eraseFailure, setEraseFailure] = useState<ActionFailure | null>(null)
+	const erased = useRef(false)
+	const cancelErase = useRef<HTMLButtonElement>(null)
+	const eraseDescription = useId()
+	const canAdd = may('/roster.CredentialService/Enrol')
+	const canSignOut = may('/roster.HolderService/Invalidate')
+	const canErase = may('/roster.HolderService/Erase')
+	const closeErase = () => setConfirmErase(false)
+
+	return (
+		<>
+			<SectionGroup className="holder-account-controls" role="group" aria-label="Holder controls">
+				<Section as="button" type="button" className="holder-standing-action danger" aria-label="Erase holder"
+					title="Erase holder" aria-haspopup="dialog" disabled={!canErase} onClick={() => setConfirmErase(true)}>
+					<HolderControlIcon kind="erase" />
+				</Section>
+				<HolderStanding holder={holder} may={may} />
+				<Section as="button" type="button" className="holder-standing-action" aria-label="Sign out everywhere"
+					title="Sign out everywhere" disabled={!canSignOut} loading={invalidateState === 'pending'}
+					onClick={(event) => {
+						const anchor = event.currentTarget
+						setFailure(null)
+						void invalidate({ ref: ref(holder.id) }).catch((error: unknown) => setFailure(actionFailure(anchor, error)))
+					}}>
+					<HolderControlIcon kind="sign-out" />
+				</Section>
+				<Section as="button" type="button" className="holder-standing-action" aria-label="Add TOTP"
+					title="Add TOTP" aria-haspopup="dialog" disabled={!canAdd} onClick={() => setAdding(true)}>
+					<HolderControlIcon kind="add" />
+				</Section>
+			</SectionGroup>
+			<ErrorPopover anchor={failure?.anchor ?? null} message={failure?.text ?? null} onDismiss={() => setFailure(null)} />
+			<AddTotp holder={holder} allowed={canAdd} writes={writes} open={adding} close={() => setAdding(false)} onChanged={onCredentialsChanged} />
+			<Dialog open={confirmErase} onClose={closeErase} frame={false} dismissible={!erasing}
+				aria-label="Erase holder" aria-describedby={eraseDescription} initialFocus={cancelErase}
+				onClosed={() => {
+					setEraseFailure(null)
+					if (erased.current) {
+						erased.current = false
+						onErased?.()
+					}
+				}}>
+				<Card title="Erase holder" close={closeErase} closeLabel="Close" closeDisabled={erasing} footer={
+					<CardActions>
+						<Button ref={cancelErase} type="button" disabled={erasing} onClick={closeErase}>Cancel</Button>
+						<Button type="button" className="danger" disabled={!canErase} loading={erasing} onClick={(event) => {
+							const anchor = event.currentTarget
+							setEraseFailure(null)
+							setErasing(true)
+							void writes.holder.erase(ref(holder.id))
+								.then(() => {
+									erased.current = true
+									closeErase()
+								})
+								.catch((error: unknown) => setEraseFailure(actionFailure(anchor, error)))
+								.finally(() => setErasing(false))
+						}}>Erase</Button>
+					</CardActions>
+				}>
+					<p id={eraseDescription}>Erasing <strong>{holder.alias}</strong> removes the holder from the list and ends their access. Their audit history is retained.</p>
+					<ErrorPopover anchor={eraseFailure?.anchor ?? null} message={eraseFailure?.text ?? null} onDismiss={() => setEraseFailure(null)} />
+				</Card>
+			</Dialog>
+		</>
+	)
+}
+
+function HolderControlIcon({ kind }: { kind: 'erase' | 'suspend' | 'enable' | 'sign-out' | 'add' }): React.ReactNode {
+	if (kind === 'suspend' || kind === 'enable') {
+		return <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
+			{kind === 'suspend' ? <rect x="3.5" y="3.5" width="9" height="9" rx="1.25" /> : <path d="M5 3v10l8-5z" />}
+		</svg>
+	}
+	const path = {
+		erase: 'M3 4.5h10m-8.5 0 .7 8.1a1 1 0 0 0 1 .9h3.6a1 1 0 0 0 1-.9l.7-8.1M6 4.5V3h4v1.5M7 7v4m2-4v4',
+		'sign-out': 'M7 3H3v10h4m2-8 3 3-3 3m-4-3h7',
+		add: 'M8 3.5v9m-4.5-4.5h9',
+	}[kind]
+	return <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5"
+		strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>
+}
+
+function PlaceholderTable({ fields }: { fields: string[] }): React.ReactNode {
+	return <NoxTable>
+		<TableHeader><TableRow>{fields.map((field) => <TableHead key={field}>{field || <Checkbox disabled />}</TableHead>)}</TableRow></TableHeader>
+		<TableBody><TableRow>{fields.map((field) => (
+			<TableCell key={field}>{field ? <Skeleton width="65%" /> : <Checkbox disabled />}</TableCell>
+		))}</TableRow></TableBody>
+	</NoxTable>
+}
+
+function HolderJoinDate({ date }: { date: Holder['dateCreated'] }): React.ReactNode {
+	if (date === undefined) return null
+	const day = timestampDate(date).toISOString().slice(0, 10)
+	return <div className="holder-profile-joined"><small>Joined</small><time className="mono" dateTime={day}>{day}</time></div>
+}
+
+export function HolderDetailSkeleton({ holder }: { holder: Holder | undefined }): React.ReactNode {
+	const action = (kind: Parameters<typeof HolderControlIcon>[0]['kind']) => (
+		<Section as="button" disabled className="holder-standing-action"><HolderControlIcon kind={kind} /></Section>
+	)
+	const add = <Button type="button" variant="toolbar" disabled><HolderControlIcon kind="add" /></Button>
+	return <SkeletonGroup className="holder-detail holder-detail-loading" aria-busy="true" role="region" aria-label="Holder details">
+		<div className="holder-detail-columns">
+			<SectionGroup>
+				<Section className="profile holder-profile-placeholder">
+					<header className="holder-profile-header">
+						<span className="holder-profile-placeholder-avatar" />
+						{holder !== undefined && <div className="holder-profile-identity">
+							<h4>{holder.profile?.displayName || holder.name || '—'}</h4><small>{holder.alias}</small>
+						</div>}
+						<HolderJoinDate date={holder?.dateCreated} />
+					</header>
+					<Form className="profile" columns={2}>
+						{['display name', 'employee no', 'department', 'title', 'locale'].map((label) => (
+							<FormField key={label} label={label} fullWidth={label === 'locale'}>
+								<Skeleton variant="rect" className="holder-profile-input-placeholder" />
+							</FormField>
+						))}
+					</Form>
+					<div className="holder-profile-actions">
+						<Button type="button" disabled>Cancel</Button><Button type="button" disabled>Save</Button>
+					</div>
+				</Section>
+				<Section className="holder-identities">
+					<header className="holder-identities-toolbar"><HolderSectionHeading title="Identities" />{add}</header>
+					<div className="holder-identities-body">
+						<div className="holder-identities-scroll holder-loading-grid">
+							<div className="holder-identities-grid">
+								{Array.from({ length: 6 }, (_, index) => (
+									<div key={index} className="holder-identity-card holder-detail-placeholder">
+										<Skeleton variant="rect" />
+									</div>
+								))}
+							</div>
+						</div>
+						<div className="holder-identities-edges" aria-hidden="true"><span /><span /><span /></div>
+					</div>
+				</Section>
+				<TableSection fillHeight className="holder-teams">
+					<header className="holder-teams-toolbar"><h5>Teams</h5><div className="keys-toolbar-actions">
+						{add}<ActionMenu disabled label="Team membership actions" triggerClassName="keys-more" items={[]} />
+					</div></header>
+					<PlaceholderTable fields={['', 'Team', 'Site', 'Role']} />
+				</TableSection>
+			</SectionGroup>
+			<SectionGroup>
+				<SectionGroup className="holder-account-controls">
+					{action('erase')}
+					<section className="holder-standing-section">
+						<SectionGroup className="holder-standing">{action('suspend')}{action('enable')}</SectionGroup>
+					</section>
+					{action('sign-out')}{action('add')}
+				</SectionGroup>
+				<SectionGroup className="holder-sign-in">
+					<div className="sign-in-methods-scroll holder-loading-grid">
+						<div className="sign-in-methods" style={signInMethodGridStyle}>
+							{Array.from({ length: 2 * signInMethodColumns }, (_, index) => (
+								<Section key={index} className="sign-in-method-card holder-detail-placeholder">
+									<Skeleton variant="rect" />
+									{index === 0 && <span className="sign-in-method-type"><SignInMethodIcon kind="password" /><strong>PW</strong></span>}
+								</Section>
+							))}
+						</div>
+					</div>
+					<div className="sign-in-methods-edges" style={signInMethodGridStyle} aria-hidden="true">
+						{Array.from({ length: signInMethodColumns }, (_, index) => <span key={index} />)}
+					</div>
+				</SectionGroup>
+				<TableSection fillHeight className="keys">
+					<header className="keys-toolbar"><h5>keys</h5><div className="keys-toolbar-actions">
+						{add}<ActionMenu disabled label="API key actions" triggerClassName="keys-more" items={[]} />
+					</div></header>
+					<PlaceholderTable fields={['', 'name', 'methods', 'used']} />
+				</TableSection>
+			</SectionGroup>
+		</div>
+		<SectionGroup className="holder-access">
+			<div className="holder-access-apps"><Section as="button" disabled className="holder-access-app">
+				<span className="holder-access-app-logo" aria-hidden="true">R</span><span className="holder-access-app-label">Roster</span>
+			</Section></div>
+			<div className="holder-access-panel">
+				<div className="holder-access-sources-frame">
+					<SectionGroup className="holder-access-sources">
+						<TableSection className="holder-access-table"><h5>Groups</h5><PlaceholderTable fields={['Group', 'Role', 'Scope']} /></TableSection>
+						<TableSection className="holder-access-table"><HolderSectionHeading title="Direct roles" /><PlaceholderTable fields={['Role', 'Scope']} /></TableSection>
+					</SectionGroup>
+				</div>
+				<Section className="holder-access-rpcs"><HolderSectionHeading title="May call" /><Skeleton width="75%" /></Section>
+			</div>
+		</SectionGroup>
+	</SkeletonGroup>
 }
 
 /**
@@ -304,198 +698,76 @@ export function Person(props: {
 	holder: Holder | undefined
 	writes: Writes
 	may: (method: string) => boolean
+	detailTenant?: Uint8Array
+	allowPasswordErase?: boolean
+	onDetailsReady?: (ready: boolean) => void
 
 	// Said when this person was erased here, so the list above can stop
 	// drawing them: a soft erase leaves the row and hides it from every read,
 	// and a table still showing them would read as an erase that did not take.
 	onErased?: () => void
 }): React.ReactNode {
+	const { queries } = useApp()
 	const id = props.holder?.id
-	const vs = useQuery(HolderService.method.signsIn, {
-		ref: id === undefined ? undefined : { key: { case: 'id', value: id } },
-	})
+	const method = HolderService.method.signsIn
+	const input = { ref: id === undefined ? undefined : ref(id) }
+	const vs = useQuery(method, input)
+	const loading = vs.state === 'pending' && vs.data === undefined
+	const { onDetailsReady } = props
+	useLayoutEffect(() => { onDetailsReady?.(!loading) }, [loading, onDetailsReady])
 
-	// What the last act answered with. A password is here for exactly as long
-	// as the operator is looking at it: it is not stored, not re-readable, and
-	// gone the moment they pick somebody else.
-	const [said, say] = useState<{ kind: 'secret' | 'done' | 'bad'; text: string } | null>(null)
+	if (props.holder === undefined || id === undefined) return null
+	if (loading) return props.detailTenant === undefined ? <p className="loading">…</p> : null
+	if (vs.state === 'error' && vs.data === undefined) return <Failed at={vs.error} />
 
-	if (props.holder === undefined) return null
-	if (vs.state === 'pending') return <p className="loading">…</p>
-	if (vs.state === 'error') return <Failed at={vs.error} />
+	const refresh = () => queries.forget(method, create(method.input, input))
+	const identities = <HolderIdentities key={`identities-${uuid(id)}`} holder={id} may={props.may} />
+	const profile = <Profile holder={props.holder} may={props.may} summary={props.detailTenant !== undefined} />
+	const keys = <Keys keys={vs.data?.keys ?? []} holder={id} writes={props.writes} may={props.may} />
+	const signInMethods = <SignInMethods ids={vs.data?.identities ?? []} creds={vs.data?.credentials ?? []} may={props.may}
+		unlockPassword={() => props.writes.credential.unlock({ holder: ref(id) }).then(refresh)}
+		erasePassword={props.allowPasswordErase === true ? async () => {
+			await props.writes.credential.erase({ key: { case: 'kind', value: { holder: ref(id), kind: 'password', name: '' } } })
+			refresh()
+		} : undefined}
+		issuePassword={async () => {
+			const { secret } = await props.writes.credential.issue({ whose: { case: 'holder', value: ref(id) } })
+			refresh()
+			return secret
+		}} />
+	const controls = <HolderAccountControls holder={props.holder} writes={props.writes} may={props.may}
+		onCredentialsChanged={refresh} onErased={props.onErased} />
 
-	const ids = vs.data?.identities ?? []
-	const creds = vs.data?.credentials ?? []
-
-	const key = id ?? new Uint8Array()
-	const who = { key: { case: 'id' as const, value: key } }
-	const run = (p: Promise<unknown>, ok: string): void => {
-		say(null)
-		void p
-			.then(() => say({ kind: 'done', text: ok }))
-			.catch((e: unknown) => say({ kind: 'bad', text: e instanceof Error ? e.message : 'no' }))
+	if (props.detailTenant !== undefined) {
+		return (
+			<article className="holder-detail">
+				<div className="holder-detail-columns">
+					<SectionGroup role="group" aria-label="Profile and contact">
+						{profile}
+						{identities}
+						<HolderTeams key={uuid(id)} holder={id} tenant={props.detailTenant} may={props.may} />
+					</SectionGroup>
+					<SectionGroup role="group" aria-label="Sign-in and access">
+						{controls}
+						{signInMethods}
+						{keys}
+					</SectionGroup>
+				</div>
+				<HolderAccess key={uuid(id)} holder={id} may={props.may} />
+			</article>
+		)
 	}
 
-	const disabled = props.holder.dateDisabled !== undefined
-
 	return (
-		<section className="within holder">
+		<Section className="within holder">
 			<h4>{props.holder.alias}</h4>
-
-			<Ways ids={ids} creds={creds} may={props.may} />
-
-			<Called subject={props.holder.directorySubject} ids={ids} />
-
-			<Emails holder={key} said={props.holder.directoryAddress} may={props.may} />
-
-			<Reaches holder={key} may={props.may} />
-
-			<Profile holder={props.holder} may={props.may} />
-
-			<Keys
-				keys={vs.data?.keys ?? []}
-				holder={key}
-				writes={props.writes}
-				may={props.may}
-				say={say}
-			/>
-
-			<div className="state">
-				{disabled ? (
-					<p className="bad">
-						suspended since {when(props.holder.dateDisabled)} — they cannot sign
-						in, and every credential they already held stopped working
-					</p>
-				) : (
-					<p className="note">signing in is open</p>
-				)}
-				{props.holder.dateInvalidated !== undefined && (
-					<p className="note">
-						everything issued before {when(props.holder.dateInvalidated)} is void
-					</p>
-				)}
-			</div>
-
-			<div className="acts">
-				{/* What somebody administering this person does often, and the rest behind
-				    the menu. The three in there are the ones that take something away:
-				    suspending, voiding what is already issued, and erasing. None of them is
-				    a thing to reach by accident on a screen somebody opened to reset a
-				    password. */}
-
-				{/* Generated here and answered with once. There is no field to type one
-				    into, and that is the point.
-
-				    `Credential.Issue` -- it was `Vouch.Reset`, and it is the same call an
-				    operator of the deployment makes about a new operator, which is
-				    `service` instead of `ref`. */}
-				<button
-					disabled={!props.may('/roster.CredentialService/Issue')}
-					onClick={() => {
-						say(null)
-						void props.writes.credential
-							.issue({ whose: { case: 'holder', value: who } })
-							.then((r) => say({ kind: 'secret', text: r.secret }))
-							.catch((e: unknown) =>
-								say({ kind: 'bad', text: e instanceof Error ? e.message : 'no' }),
-							)
-					}}
-				>
-					new password
-				</button>
-
-				{/* A lockout releases itself after fifteen minutes, so this is a
-				    convenience — and it is also the answer to what locking by name costs:
-				    an account can be held closed by somebody else, and a person on site can
-				    simply open it. */}
-				<button
-					disabled={!props.may('/roster.CredentialService/Unlock')}
-					onClick={() =>
-						run(props.writes.credential.unlock({ holder: who }), 'the account is open')
-					}
-				>
-					unlock
-				</button>
-
-				{/* A second factor made **for** somebody: the operator's half of
-				    `Credential.Enrol`, for a hardware key issued in an air gap or a phone
-				    set up at a desk. The seed is answered once, like a password, and the
-				    factor does not count until one code proves it. Held to `mayReach`, like
-				    every credential write. */}
-				<EnrolFor holder={key} writes={props.writes} may={props.may} say={say} />
-
-				<Menu label={`more for ${props.holder?.alias ?? 'them'}`}>
-					{/* Suspending and reinstating are two grants on purpose: a role is a
-					    list of methods, so a deployment can only hand out what it can
-					    name. */}
-					{disabled ? (
-						<button
-							disabled={!props.may('/roster.HolderService/Enable')}
-							onClick={() => run(props.writes.holder.enable({ ref: who }), 'signing in is open again')}
-						>
-							reinstate
-						</button>
-					) : (
-						<button
-							className="danger"
-							disabled={!props.may('/roster.HolderService/Disable')}
-							onClick={() => run(props.writes.holder.disable({ ref: who }), 'suspended')}
-						>
-							suspend
-						</button>
-					)}
-
-					{/* One write, and there is no undo by construction: the server stamps
-					    the moment and nothing can write an older one. */}
-					<button
-						className="danger"
-						disabled={!props.may('/roster.HolderService/Invalidate')}
-						onClick={() =>
-							run(
-								props.writes.holder.invalidate({ ref: who }),
-								'everything issued before now is void',
-							)
-						}
-					>
-						sign out everywhere
-					</button>
-
-					{/* Soft: the row stays for the trail and vanishes from every read.
-					    There is no undo drawn, because there is no undo. */}
-					<button
-						className="danger"
-						disabled={!props.may('/roster.HolderService/Erase')}
-						onClick={() => {
-							if (!window.confirm(`erase ${props.holder?.alias ?? 'them'}? they vanish from every read; the trail keeps what they did`)) return
-							say(null)
-							void props.writes.holder
-								.erase(who)
-								.then(() => props.onErased?.())
-								.catch((e: unknown) => say({ kind: 'bad', text: e instanceof Error ? e.message : 'no' }))
-						}}
-					>
-						erase
-					</button>
-				</Menu>
-			</div>
-
-			{said?.kind === 'secret' && (
-				<div className="secret">
-					<p>
-						Read this out. It is shown <strong>once</strong> — what is stored is
-						an argon2id hash, so this deployment cannot tell anybody what theirs
-						was any more than it can tell them their key.
-					</p>
-					<code>{said.text}</code>
-					<p className="note">
-						Everything they had signed in with stopped working: a reset that
-						left the old sessions alive would not be a reset.
-					</p>
-				</div>
-			)}
-			{said?.kind === 'done' && <p className="note">{said.text}</p>}
-			{said?.kind === 'bad' && <p className="bad">{said.text}</p>}
-		</section>
+			{controls}
+			{signInMethods}
+			{identities}
+			<Reaches holder={id} may={props.may} />
+			{profile}
+			{keys}
+		</Section>
 	)
 }
 
@@ -517,10 +789,10 @@ function Reaches(props: { holder: Uint8Array; may: (method: string) => boolean }
 
 	if (!allowed) {
 		return (
-			<section className="reaches">
+			<Section className="reaches">
 				<h5>may call</h5>
 				<p className="none">this needs /roster.HolderService/Reaches</p>
-			</section>
+			</Section>
 		)
 	}
 	if (vs.state === 'pending') return <p className="loading">…</p>
@@ -529,7 +801,7 @@ function Reaches(props: { holder: Uint8Array; may: (method: string) => boolean }
 	const ms = vs.data?.methods ?? []
 
 	return (
-		<section className="reaches">
+		<Section className="reaches">
 			<h5>may call</h5>
 			{ms.length === 0 ? (
 				<p className="none">nothing — no role reaches them, by any path</p>
@@ -551,27 +823,94 @@ function Reaches(props: { holder: Uint8Array; may: (method: string) => boolean }
 				{' — '}patterns, as the roles wrote them, added up over bindings, groups
 				and teams the way the gate adds them up.
 			</p>
-		</section>
+		</Section>
 	)
 }
 
-/**
- * Ways is the two lists, and the sentence that has to go with an empty one.
- *
- * Somebody with neither is somebody with no way in at all, which is a state the
- * schema permits — a `Holder` written by an operator before anything was
- * attached — and is not the same as a screen that failed to load.
- */
+function KeyTime({ value, now, kind = 'used', detail = false }: {
+	value: SignInKey['dateUsed']
+	now: number
+	kind?: 'used' | 'expiry' | 'revoked'
+	detail?: boolean
+}): React.ReactNode {
+	if (value === undefined) return <span className="none">{kind === 'expiry' ? 'Never expires' : 'Never'}</span>
+	const date = timestampDate(value)
+	const expired = kind === 'expiry' && date.getTime() <= now
+	const prefix = kind === 'revoked' ? 'Revoked ' : kind === 'expiry' ? (expired ? 'Expired ' : 'Expires ') : ''
+	const exact = `${when(value)} UTC`
+	return (
+		<>
+			<span className={expired || kind === 'revoked' ? 'bad' : undefined}>
+				{prefix}
+				<RelativeTime value={date} now={now} compact={!detail} title={exact} />
+			</span>
+			{detail && <small className="key-detail-date">{exact}</small>}
+		</>
+	)
+}
+
+function KeyMethods({ methods, scope }: Pick<SignInKey, 'methods' | 'scope'>): React.ReactNode {
+	const ordered = useMemo(() => [...methods].sort((a, b) => Number(b.includes('*')) - Number(a.includes('*'))), [methods])
+	const row = useRef<HTMLDivElement>(null)
+	const measure = useRef<HTMLDivElement>(null)
+	const counter = useRef<HTMLSpanElement>(null)
+	const [limit, setLimit] = useState(1)
+
+	useLayoutEffect(() => {
+		const line = row.current
+		const sample = measure.current
+		const more = counter.current
+		if (line === null || sample === null || more === null) return
+
+		const badges = Array.from(sample.children).slice(0, -1)
+		const fit = () => {
+			const gap = parseFloat(getComputedStyle(sample).columnGap)
+			const extra = gap + more.getBoundingClientRect().width
+			let width = 0
+			let shown = 0
+			for (const badge of badges) {
+				width += badge.getBoundingClientRect().width + (shown === 0 ? 0 : gap)
+				const needsCounter = shown + 1 < badges.length
+				if (width + (needsCounter ? extra : 0) > line.clientWidth) break
+				shown += 1
+			}
+			setLimit(Math.max(1, shown))
+		}
+
+		fit()
+		const observer = new ResizeObserver(fit)
+		observer.observe(line)
+		observer.observe(sample)
+		return () => observer.disconnect()
+	}, [ordered])
+
+	const shown = ordered.slice(0, ordered.length === 1 ? 1 : limit)
+	const hidden = ordered.length - shown.length
+	return (
+		<>
+			<div className="key-methods" ref={row}>
+				{shown.map((method, index) => <span className="key-method-badge" key={index} title={method}>{method}</span>)}
+				{hidden > 0 && <span className="key-method-count">+{hidden}</span>}
+				{ordered.length > 1 && (
+					<div className="key-methods-measure" ref={measure} aria-hidden="true">
+						{ordered.map((method, index) => <span className="key-method-badge" key={index} data-measure={method} />)}
+						<span className="key-method-count" ref={counter} data-measure={`+${ordered.length - 1}`} />
+					</div>
+				)}
+			</div>
+			{scope !== '' && <span className="key-scope none" title={scope}>scope at the app: {scope}</span>}
+		</>
+	)
+}
+
 /**
  * Keys is what a machine of theirs holds, and the one act on it.
  *
  * # Why it is here and not on the tenants screen
  *
  * A key **is** a way in: it resolves to its holder, so a call made with it is
- * made as them. That is why it sits beside the passwords and the providers
- * rather than in a table of its own -- and why revoking one is on the same
- * screen as suspending somebody, which is the other way to stop a credential
- * working.
+ * made as them. Revoking a key belongs on the same screen as managing sign-in
+ * credentials and suspending the holder.
  *
  * # What is not here
  *
@@ -584,346 +923,740 @@ function Keys(props: {
 	holder: Uint8Array
 	writes: Writes
 	may: (method: string) => boolean
-	say: (v: { kind: 'secret' | 'done' | 'bad'; text: string }) => void
 }): React.ReactNode {
-	const [alias, setAlias] = useState('')
+	const [selected, setSelected] = useState(() => new Set<string>())
+	const formId = useId()
+	const expiryId = useId()
+	const methodsId = useId()
+	const nameInput = useRef<HTMLInputElement>(null)
+	const confirm = useRef<HTMLButtonElement>(null)
+	const formViewport = useRef<HTMLDivElement>(null)
+	const keyPages = useRef<HTMLDivElement>(null)
+	const tokenInput = useRef<HTMLInputElement>(null)
+	const resetOnClose = useRef(false)
+	const [adding, setAdding] = useState(false)
+	const [issuing, setIssuing] = useState(false)
+	const [issued, setIssued] = useState<{ token: string; height: number } | null>(null)
+	const [copyStatus, setCopyStatus] = useState('Click to copy')
+	const [failure, setFailure] = useState<ActionFailure | null>(null)
+	const [name, setName] = useState('')
 	const [methods, setMethods] = useState('')
-	const [expires, setExpires] = useState<string>('never')
+	const [expires, setExpires] = useState<string | null>(null)
+	const [selectedKey, setSelectedKey] = useState<SignInKey | null>(null)
+	const [detailsOpen, setDetailsOpen] = useState(false)
+	const [now, setNow] = useState(Date.now)
+	useEffect(() => {
+		const timer = window.setInterval(() => setNow(Date.now()), 30000)
+		return () => window.clearInterval(timer)
+	}, [])
 
-	// What this screen has done since it read, which is the ordinary shape for
-	// a page that changes a list it is showing. `useQuery` has no refetch and
-	// `SignsIn` is not a `List`, so nothing revalidates it -- and a table that
-	// still showed a key somebody just revoked would be worse than one that is
-	// a moment behind the server.
+	// Apply successful writes locally because `SignsIn` does not revalidate.
 	const [gone, setGone] = useState<string[]>([])
 	const [made, setMade] = useState<SignInKey[]>([])
+	const [revoked, setRevoked] = useState(() => new Map<string, NonNullable<SignInKey['dateRevoked']>>())
 
-	const keys = [...props.keys.filter((v) => !gone.includes(uuid(v.id))), ...made]
+	const keys = new Map<string, SignInKey>()
+	for (const key of [...props.keys, ...made]) {
+		const id = uuid(key.id)
+		if (!gone.includes(id) && !keys.has(id)) {
+			const at = revoked.get(id)
+			keys.set(id, at === undefined ? key : { ...key, dateRevoked: at })
+		}
+	}
+	const rows = [...keys]
+	const selection = useRangeSelection({ items: [...keys.keys()], selected, onSelectionChange: setSelected })
+	const checked = rows.filter(([id]) => selected.has(id))
+	const revocable = checked.filter(([, key]) => key.dateRevoked === undefined)
+	const mayRevoke = props.may('/roster.ApiKeyService/Revoke')
+	const mayErase = props.may('/roster.ApiKeyService/Erase')
+
+	const changeChecked = async (action: 'Revoke' | 'Erase') => {
+		const erased: string[] = []
+		const stopped = new Map<string, NonNullable<SignInKey['dateRevoked']>>()
+		const errors: string[] = []
+		for (const [id, key] of action === 'Revoke' ? revocable : checked) {
+			try {
+				const ref = { key: { case: 'id' as const, value: key.id } }
+				if (action === 'Revoke') {
+					const { dateRevoked } = await props.writes.apiKey.revoke({ ref })
+					if (dateRevoked === undefined) throw new Error('The server returned no revocation time.')
+					stopped.set(id, dateRevoked)
+				} else {
+					await props.writes.apiKey.erase(ref)
+					erased.push(id)
+				}
+			} catch (error) {
+				errors.push(`${key.name || key.alias}: ${error instanceof Error ? error.message : 'Request failed.'}`)
+			}
+		}
+		if (stopped.size > 0) {
+			setRevoked((was) => new Map([...was, ...stopped]))
+			setNow(Date.now())
+		}
+		if (erased.length > 0) {
+			setGone((was) => [...was, ...erased])
+			setSelected((was) => new Set([...was].filter((id) => !erased.includes(id))))
+		}
+		if (errors.length > 0) {
+			throw new Error(errors.length === 1 ? errors[0] : `${errors[0]} (${errors.length} failed)`)
+		}
+	}
+
+	const mayIssue = props.may('/roster.ApiKeyService/Issue')
+	const allowedMethods = methods.split(/\r?\n/).map((method) => method.trim()).filter(Boolean)
+	const today = new Date().toISOString().slice(0, 10)
+	const canSubmit = mayIssue && !issuing && issued === null && name.trim() !== '' && allowedMethods.length > 0
+		&& (expires === null || expires >= today)
+	const closeAdd = () => setAdding(false)
+	const closeAndReset = () => {
+		resetOnClose.current = true
+		closeAdd()
+	}
+	useLayoutEffect(() => {
+		if (issued === null) return
+		const viewport = formViewport.current
+		if (viewport) viewport.scrollTop = (viewport.scrollHeight - viewport.clientHeight) / 2
+		tokenInput.current?.focus({ preventScroll: true })
+	}, [issued])
+
+	const copyToken = async (input: HTMLInputElement) => {
+		input.select()
+		try {
+			await navigator.clipboard.writeText(input.value)
+			if (input.isConnected) setCopyStatus('Copied')
+		} catch {
+			if (input.isConnected) setCopyStatus('Copy failed')
+		}
+	}
 
 	const who = { key: { case: 'id' as const, value: props.holder } }
-	const bad = (e: unknown): void =>
-		props.say({ kind: 'bad', text: e instanceof Error ? e.message : 'no' })
-
 	return (
-		<section className="keys">
-			<h5>keys</h5>
-
-			{keys.length === 0 ? (
-				<p className="none">none — nothing of theirs calls this deployment</p>
-			) : (
-				<table>
-					<thead>
-						<tr>
-							<th>name</th>
-							<th>may call</th>
-							<th>until</th>
-							<th>last used</th>
-							<th />
-						</tr>
-					</thead>
-					<tbody>
-						{keys.map((v) => (
-							<tr key={uuid(v.id)}>
-								<td>{v.alias}</td>
-								{/* What it may call, in full. A key is never wider
-								    than the person it hangs off, so this is how
-								    much narrower it was made -- which is the only
-								    thing worth reading before revoking one. */}
-								{/* And the app's own word about it, its scope, where
-								    it has one: what the app narrows it to, which
-								    roster keeps and does not read. */}
-								<td className="mono">
-									{v.methods.join(', ')}
-									{v.scope !== '' && <span className="none"> · scope at the app: {v.scope}</span>}
-								</td>
-								<td className={v.dateExpired === undefined ? 'none' : ''}>{until(v.dateExpired)}</td>
-								<td>
-									{v.dateUsed === undefined ? (
-										<span className="none">never</span>
-									) : (
-										when(v.dateUsed)
-									)}
-								</td>
-								<td>
-									<button
-										disabled={!props.may('/roster.ApiKeyService/Erase')}
-										onClick={() => {
-											void props.writes.apiKey
-												.erase({ key: { case: 'id', value: v.id } })
-												.then(() => {
-													props.say({ kind: 'done', text: 'revoked' })
-													setGone((was) => [...was, uuid(v.id)])
-												})
-												.catch(bad)
-										}}
-									>
-										revoke
-									</button>
-								</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
+		<>
+			<TableSection className="keys" fillHeight>
+				<header className="keys-toolbar">
+					<h5>keys</h5>
+					<div className="keys-toolbar-actions">
+						<Button type="button" variant="toolbar" aria-label="Add API key" aria-haspopup="dialog"
+							disabled={!mayIssue} onClick={() => setAdding(true)}>
+							<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
+								strokeLinecap="round" aria-hidden="true"><path d="M8 3.5v9m-4.5-4.5h9" /></svg>
+						</Button>
+						<ActionMenu label="API key actions" triggerClassName="keys-more" awaitAction
+							items={[
+							{ label: 'Revoke' as const, path: 'M13.5 8a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0ZM4.1 4.1l7.8 7.8', disabled: !mayRevoke || revocable.length === 0 },
+							{ label: 'Erase' as const, path: 'M3 4.5h10m-8.5 0 .7 8.1a1 1 0 0 0 1 .9h3.6a1 1 0 0 0 1-.9l.7-8.1M6 4.5V3h4v1.5M7 7v4m2-4v4', disabled: !mayErase || checked.length === 0 },
+							].map(({ label, path, disabled }) => ({
+								label,
+								icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
+									strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>,
+								danger: true,
+								disabled,
+								run: () => changeChecked(label),
+							}))} />
+					</div>
+				</header>
+				<TableScrollArea viewportClassName="keys-table-viewport" horizontalScrollbar={false} scrollbarLabel="Scroll API keys">
+					<NoxTable {...selection.getContainerProps()} aria-label="API keys" className="keys-table">
+						<colgroup>
+							<col className="key-select-column" /><col className="key-name-column" /><col /><col className="key-used-column" />
+						</colgroup>
+						<TableHeader>
+							<TableRow>
+								<TableHead>
+									<Checkbox aria-label="Select all API keys" {...selection.getSelectAllProps()} />
+								</TableHead>
+								<TableHead>name</TableHead><TableHead>methods</TableHead><TableHead>used</TableHead>
+							</TableRow>
+						</TableHeader>
+						<TableBody>
+							{rows.length === 0 && <TableRow><TableCell colSpan={4} className="none">No API keys</TableCell></TableRow>}
+							{rows.map(([id, v]) => (
+								<TableRow key={id} selected={selected.has(id)} className="key-row" onClick={(event) => {
+										event.currentTarget.querySelector<HTMLButtonElement>('.key-open')?.focus({ preventScroll: true })
+										setSelectedKey(v)
+										setDetailsOpen(true)
+									}}>
+									<TableCell onClick={(event) => event.stopPropagation()}>
+										<Checkbox aria-label={`Select API key ${v.name || v.alias}`} {...selection.getCheckboxProps(id)} />
+									</TableCell>
+									<TableCell>
+										<button type="button" className="key-open" aria-haspopup="dialog" aria-label={`Open API key ${v.name || v.alias}`}>
+											<span className="key-name" title={v.name || v.alias}>{v.name || v.alias}</span>
+											<span className="key-expiry"><KeyTime value={v.dateRevoked ?? v.dateExpired} now={now}
+												kind={v.dateRevoked === undefined ? 'expiry' : 'revoked'} /></span>
+										</button>
+									</TableCell>
+									<TableCell><KeyMethods methods={v.methods} scope={v.scope} /></TableCell>
+									<TableCell><div className="key-used"><KeyTime value={v.dateUsed} now={now} /></div></TableCell>
+								</TableRow>
+							))}
+						</TableBody>
+					</NoxTable>
+				</TableScrollArea>
+			</TableSection>
+			{selectedKey !== null && (
+				<Dialog open={detailsOpen} onClose={() => setDetailsOpen(false)} onClosed={() => setSelectedKey(null)}
+					frame={false} className="key-detail-dialog" aria-label={`API key ${selectedKey.name || selectedKey.alias}`}>
+					<Card title={selectedKey.name || selectedKey.alias} close={() => setDetailsOpen(false)} closeLabel="Close">
+						<ScrollArea className="key-detail-scroll" scrollbarLabel="Scroll API key details">
+							<dl className="key-details">
+								<dt>Alias</dt><dd className="mono">{selectedKey.alias}</dd>
+								<dt>ID</dt><dd className="mono">{uuid(selectedKey.id)}</dd>
+								<dt>Expiration</dt><dd><KeyTime value={selectedKey.dateExpired} now={now} kind="expiry" detail /></dd>
+								{selectedKey.dateRevoked !== undefined && <><dt>Revoked</dt><dd><KeyTime value={selectedKey.dateRevoked} now={now} detail /></dd></>}
+								<dt>Last used</dt><dd><KeyTime value={selectedKey.dateUsed} now={now} detail /></dd>
+								{selectedKey.appAlias !== '' && <><dt>App</dt><dd>{selectedKey.appAlias}</dd></>}
+								{selectedKey.scope !== '' && <><dt>Scope</dt><dd>{selectedKey.scope}</dd></>}
+								<dt>Allowed methods</dt>
+								<dd>{selectedKey.methods.length === 0 ? <span className="none">None</span> : (
+									<ul className="key-detail-methods">{selectedKey.methods.map((method, index) => <li key={index}><code>{method}</code></li>)}</ul>
+								)}</dd>
+							</dl>
+						</ScrollArea>
+					</Card>
+				</Dialog>
 			)}
 
-			<div className="acts">
-				<input
-					placeholder="what to call it"
-					value={alias}
-					onChange={(e) => setAlias(e.target.value)}
-				/>
-				{/* Written out and never defaulted, in either direction.
-				    Everything hands out more than anybody asked for; nothing
-				    mints a key that silently does not work -- which is the
-				    refusal `ApiKey.Issue` makes, said here so somebody meets it
-				    before they have typed a name. */}
-				<input
-					placeholder="/roster.HolderService/List, …"
-					value={methods}
-					onChange={(e) => setMethods(e.target.value)}
-				/>
-				<select value={expires} onChange={(e) => setExpires(e.target.value)}>
-					{expiries.map((v) => (
-						<option key={v.value} value={v.value}>
-							{v.name}
-						</option>
-					))}
-				</select>
-				<button
-					disabled={
-						!props.may('/roster.ApiKeyService/Issue') ||
-						alias === '' ||
-						methods.trim() === ''
+			<Dialog open={adding} onClose={closeAdd} initialFocus={nameInput}
+				frame={false} className="add-dialog" aria-label="Add API key"
+				dismissible={!issuing} onClosed={() => {
+					if (resetOnClose.current || issued !== null) {
+						resetOnClose.current = false
+						setName('')
+						setMethods('')
+						setExpires(null)
 					}
-					onClick={() => {
-						void props.writes.apiKey
-							.issue({
-								whose: { case: 'holder', value: who },
-								alias,
-								methods: methods
-									.split(',')
-									.map((v) => v.trim())
-									.filter((v) => v !== ''),
-								dateExpired: expiresAt(expires),
-							})
-							.then((r) => {
-								props.say({ kind: 'secret', text: r.token })
-								setAlias('')
-								setMethods('')
-								const row = r.key
-								if (row !== undefined) setMade((was) => [...was, keyOf(row)])
-							})
-							.catch(bad)
-					}}
-				>
-					mint a key
-				</button>
-			</div>
-		</section>
+					setFailure(null)
+					setIssued(null)
+					setCopyStatus('Click to copy')
+				}}>
+				<Card title="Add API key" close={closeAdd} closeLabel="Close" closeDisabled={issuing} footer={
+					<CardActions>
+						{issued === null ? <>
+							<Button type="button" disabled={issuing} onClick={closeAndReset}>Cancel</Button>
+							<Button ref={confirm} type="submit" form={formId} disabled={!canSubmit}>Confirm</Button>
+						</> : <Button type="button" onClick={closeAdd}>Done</Button>}
+					</CardActions>
+				}>
+					<ScrollArea className="key-form-scroll" scrollbarLabel="Scroll API key form" viewportRef={formViewport}>
+						<SlidingPages ref={keyPages} className="key-pages"
+							value={issued === null ? 'form' : 'token'} resize="none" focusOnChange={false}
+							style={issued === null ? undefined : { height: issued.height }}>
+							<SlidingPage value="form">
+								<Form id={formId} columns={2} onSubmit={(event) => {
+									event.preventDefault()
+									const pages = keyPages.current
+									if (!canSubmit || pages === null) return
+									setFailure(null)
+									setIssuing(true)
+									void props.writes.apiKey
+										.issue({
+											whose: { case: 'holder', value: who },
+											name: name.trim(),
+											methods: allowedMethods,
+											dateExpired: expires === null ? undefined : timestampFromDate(new Date(`${expires}T23:59:59.999Z`)),
+										})
+										.then((r) => {
+											const row = r.key
+											if (row !== undefined) setMade((was) => [...was, keyOf(row)])
+											setIssued({ token: r.token, height: parseFloat(getComputedStyle(pages).height) })
+										})
+										.catch((e: unknown) => setFailure(actionFailure(confirm.current, e)))
+										.finally(() => setIssuing(false))
+								}}>
+									<Input ref={nameInput} label="key name" value={name} required readOnly={issuing}
+										onChange={(event) => setName(event.target.value)} />
+									<FormField label="expires" htmlFor={expiryId}>
+										<DatePicker id={expiryId} label="expires" placeholder="never expires" min={today} max="9999-12-31"
+											value={expires} disabled={issuing} onChange={setExpires} formatDate={(date) => date} className="key-expiry-picker" />
+									</FormField>
+									<FormField label="allowed methods" htmlFor={methodsId} fullWidth>
+										<ScrollArea className="key-methods-scroll" scrollbarLabel="Scroll allowed methods">
+											<div className="key-methods-input">
+												<span aria-hidden="true">{methods}{' '}</span>
+												<textarea id={methodsId} rows={4} spellCheck={false}
+													placeholder={'/roster.HolderService/List\n/roster.MeService/Get'} value={methods} required readOnly={issuing}
+													onChange={(event) => setMethods(event.target.value)} />
+											</div>
+										</ScrollArea>
+									</FormField>
+								</Form>
+							</SlidingPage>
+							<SlidingPage value="token">
+								{issued !== null && (
+									<div className="issued-key">
+										<input ref={tokenInput} aria-label="API key token" readOnly value={issued.token}
+											onClick={(event) => void copyToken(event.currentTarget)}
+											onKeyDown={(event) => {
+												if (event.key === 'Enter') void copyToken(event.currentTarget)
+											}} />
+										<p className="note" role="status">{copyStatus}</p>
+									</div>
+								)}
+							</SlidingPage>
+						</SlidingPages>
+					</ScrollArea>
+					<ErrorPopover anchor={failure?.anchor ?? null} message={failure?.text ?? null} onDismiss={() => setFailure(null)} />
+				</Card>
+			</Dialog>
+		</>
 	)
 }
 
-function Ways(props: {
-	ids: SignInIdentity[]
-	creds: SignInCredential[]
-	may: (method: string) => boolean
-}): React.ReactNode {
-	// Unlinking is `Identity.Erase`, the verb a person calls about their own
-	// and an operator about somebody else's. Taking a way in away is not
-	// adding one, so no escalation rule stands in front of it -- only the wall,
-	// and the role naming it.
-	const unlink = useCall(IdentityService.method.erase)
-	const [gone, setGone] = useState<string[]>([])
-	const [bad, setBad] = useState<string | null>(null)
+type SignInMethod = {
+	key: string
+	title: string
+	icon: string
+	subtitle: string
+	summaryLabel: string
+	summary: string
+} & ({ credential: SignInCredential | undefined; identity?: never } | { identity: SignInIdentity; credential?: never })
 
-	const ids = props.ids.filter((v) => !gone.includes(uuid(v.id)))
+const credentialLabels: Readonly<Record<string, string>> = {
+	password: 'Password',
+	totp: 'TOTP',
+	webauthn: 'Security key',
+}
 
-	if (ids.length === 0 && props.creds.length === 0) {
-		return <p className="none">no way in at all — nothing to sign in with</p>
+const signInMethodIcons: Readonly<Record<string, string>> = {
+	password: 'M14.5 3.5a5 5 0 0 0-4.63 6.89L3 17.25V21h3.75l1.5-1.5V17h2.5l2.86-2.87A5 5 0 1 0 14.5 3.5ZM16 8h.01',
+	totp: 'M9 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm1 7h.01m2 0h.01m2 0h.01M11 18h2',
+	webauthn: 'M9 8V3h6v5m-6 0h6a2 2 0 0 1 2 2v8a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3v-8a2 2 0 0 1 2-2Zm3 6h.01',
+	external: 'M10 13a4 4 0 0 0 6 .5l3.5-3.5a4 4 0 0 0-5.65-5.65l-2 2M14 11a4 4 0 0 0-6-.5L4.5 14a4 4 0 0 0 5.65 5.65l2-2',
+}
+
+function SignInMethodIcon({ kind }: { kind: string }): React.ReactNode {
+	return (
+		<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+			strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+			<path d={signInMethodIcons[kind] ?? 'M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6l-7-3Z'} />
+		</svg>
+	)
+}
+
+const signInMethodColumns = 4
+const signInMethodGridStyle = { gridTemplateColumns: `repeat(${signInMethodColumns}, minmax(0, 1fr))` }
+
+function credentialSignInMethod(v: SignInCredential): SignInMethod {
+	return {
+		key: v.kind === 'password' ? 'password' : `credential:${v.kind}:${v.name}`,
+		title: credentialLabels[v.kind] ?? v.kind,
+		icon: v.kind,
+		subtitle: v.name,
+		summaryLabel: v.dateUnlocked === undefined ? 'Last changed' : 'Locked until',
+		summary: v.dateUnlocked === undefined ? when(v.dateRotated).slice(0, 10) || 'Never' : when(v.dateUnlocked),
+		credential: v,
+	}
+}
+
+function SignInAccountId({ value }: { value: string }): React.ReactNode {
+	const field = useRef<HTMLSpanElement>(null)
+	const [failure, setFailure] = useState<ActionFailure | null>(null)
+	const abbreviated = value.length > 13
+	const copy = async () => {
+		setFailure(null)
+		try {
+			await navigator.clipboard.writeText(value)
+		} catch (error) {
+			const button = field.current?.querySelector('button')
+			if (button) setFailure(actionFailure(button, error))
+		}
 	}
 
 	return (
-		<table>
-			<thead>
-				<tr>
-					<th>way in</th>
-					<th>which</th>
-					<th>since</th>
-					<th />
-				</tr>
-			</thead>
-			<tbody>
-				{props.creds.map((v) => (
-					<tr key={`c:${v.kind}:${v.name}`}>
-						<td>{v.kind}</td>
-						<td>{v.name === '' ? <span className="none">the only one</span> : v.name}</td>
-						<td>{v.dateRotated === undefined ? 'never changed' : when(v.dateRotated)}</td>
-						<td>
-							{v.dateUnlocked !== undefined && (
-								<span className="bad">closed until {when(v.dateUnlocked)}</span>
-							)}
-						</td>
-					</tr>
-				))}
-				{ids.map((v) => (
-					<tr key={`i:${uuid(v.id)}`}>
-						<td>{v.provider}</td>
-						{/* The subject as the provider gave it, and it is not a
-						    name: somebody reading this is checking *which
-						    account*, and the answer has to be the one the
-						    provider would answer with. */}
-						<td className="mono">{v.subject}</td>
-						<td>{when(v.dateCreated)}</td>
-						<td>
-							<button
-								disabled={!props.may('/roster.IdentityService/Erase')}
-								onClick={() => {
-									setBad(null)
-									void unlink
-										.call({ key: { case: 'id', value: v.id } })
-										.then(() => setGone((was) => [...was, uuid(v.id)]))
-										.catch((e: unknown) => setBad(e instanceof Error ? e.message : 'no'))
-								}}
-							>
-								unlink
-							</button>
-						</td>
-					</tr>
-				))}
-			</tbody>
-			{bad !== null && (
-				<tfoot>
-					<tr>
-						<td colSpan={4} className="bad">
-							{bad}
-						</td>
-					</tr>
-				</tfoot>
-			)}
-		</table>
+		<span ref={field} className="sign-in-account-id">
+			<IdentifierValue value={value} prefixLength={value.length}
+				copyTrigger="value" copyLabel={`Copy account ID ${value}`} onCopy={copy}
+				className={abbreviated ? 'sign-in-account-id-abbreviated' : undefined}
+				style={abbreviated ? { '--sign-in-id-suffix': JSON.stringify(`…${value.slice(-4)}`) } as React.CSSProperties : undefined} />
+			<ErrorPopover anchor={failure?.anchor ?? null} message={failure?.text ?? null} onDismiss={() => setFailure(null)} />
+		</span>
 	)
 }
 
-/**
- * Called is what somebody's directory calls them, where nothing here signs in
- * as that: its id for somebody it matched by their address, kept as it said it
- * and believed by nothing (`Holder.directory_subject`, `docs/scim.md`).
- *
- * Drawn because of what follows from it and is said nowhere else until the
- * day they leave: their directory does not speak for them, so its suspension
- * is refused. Nothing is drawn once an identity carries the subject -- they
- * signed in through the connection, or an operator linked them -- since what
- * was kept is then only what is already above.
- */
-function Called(props: { subject: string; ids: SignInIdentity[] }): React.ReactNode {
-	if (props.subject === '' || props.ids.some((v) => v.subject === props.subject)) return null
+function SignInMethods(props: {
+	ids: SignInIdentity[]
+	creds: SignInCredential[]
+	may: (method: string) => boolean
+	unlockPassword: () => Promise<void>
+	issuePassword: () => Promise<string>
+	erasePassword?: (() => Promise<void>) | undefined
+}): React.ReactNode {
+	const unlink = useCall(IdentityService.method.erase)
+	const region = useRef<HTMLDivElement>(null)
+	const [gone, setGone] = useState<string[]>([])
+	const [bad, setBad] = useState<ActionFailure | null>(null)
+	const [selected, setSelected] = useState<SignInMethod | null>(null)
+	const [open, setOpen] = useState(false)
+	const [unlocking, setUnlocking] = useState(false)
+	const [clearedLock, setClearedLock] = useState<number>()
+	const [clock, setClock] = useState(Date.now)
+	const [passwordAction, setPasswordAction] = useState<{ stage: 'issue' | 'erase' } | { stage: 'issued'; secret: string } | null>(null)
+	const [writingPassword, setWritingPassword] = useState(false)
+	const unlinking = unlink.state === 'pending'
+	const pending = unlinking || unlocking || writingPassword
+	const canIssuePassword = props.may('/roster.CredentialService/Issue')
+	const canErasePassword = props.erasePassword !== undefined && props.may('/roster.CredentialService/Erase')
+	const erasingPassword = passwordAction?.stage === 'erase'
+	const canConfirmPasswordAction = erasingPassword ? canErasePassword : canIssuePassword
+
+	const ids = props.ids.filter((v) => !gone.includes(uuid(v.id)))
+	const passwordCredential = props.creds.find((credential) => credential.kind === 'password')
+	const lockUntil = passwordCredential?.dateUnlocked === undefined ? undefined : timestampDate(passwordCredential.dateUnlocked).getTime()
+	const passwordLocked = lockUntil !== undefined && lockUntil !== clearedLock && lockUntil > Date.now()
+	useEffect(() => {
+		if (lockUntil === undefined || lockUntil === clearedLock) return
+		const delay = lockUntil - Date.now()
+		if (delay <= 0) return
+		const timer = window.setTimeout(() => setClock(Date.now()), Math.min(delay, 2_147_483_647))
+		return () => window.clearTimeout(timer)
+	}, [lockUntil, clearedLock, clock])
+
+	const methods: SignInMethod[] = [
+		passwordCredential === undefined
+			? { key: 'password', title: 'Password', icon: 'password', subtitle: '', summaryLabel: '', summary: 'Not set', credential: undefined }
+			: credentialSignInMethod(passwordLocked ? passwordCredential : { ...passwordCredential, dateUnlocked: undefined }),
+		...props.creds.filter((credential) => credential.kind !== 'password').map(credentialSignInMethod),
+		...ids.map((v): SignInMethod => ({
+			key: `identity:${uuid(v.id)}`,
+			title: v.provider,
+			icon: 'external',
+			subtitle: v.subject,
+			summaryLabel: 'Linked on',
+			summary: when(v.dateCreated).slice(0, 10) || '—',
+			identity: v,
+		})),
+	]
+	const rows = Math.max(2, Math.ceil(methods.length / signInMethodColumns))
+	const emptySlots = rows * signInMethodColumns - methods.length
+	const identity = selected?.identity
+	const credential = methods.find((method) => method.key === selected?.key)?.credential
+	const password = selected?.key === 'password'
+	const close = () => setOpen(false)
+
+	async function confirmPasswordAction(event: React.MouseEvent<HTMLButtonElement>): Promise<void> {
+		if (pending || !canConfirmPasswordAction) return
+		const anchor = event.currentTarget
+		setBad(null)
+		setWritingPassword(true)
+		try {
+			if (erasingPassword && props.erasePassword !== undefined) {
+				await props.erasePassword()
+				close()
+			} else {
+				const secret = await props.issuePassword()
+				setPasswordAction({ stage: 'issued', secret })
+			}
+		} catch (error) {
+			setBad(actionFailure(anchor, error))
+		} finally {
+			setWritingPassword(false)
+		}
+	}
+
+	let passwordActions: React.ReactNode
+	if (passwordAction?.stage === 'issued') {
+		passwordActions = <Button type="button" onClick={close}>Done</Button>
+	} else if (passwordAction !== null) {
+		passwordActions = <>
+			<Button type="button" disabled={writingPassword} onClick={() => {
+				setBad(null)
+				setPasswordAction(null)
+			}}>Cancel</Button>
+			<Button type="button" autoFocus className={erasingPassword ? 'danger' : undefined}
+				disabled={!canConfirmPasswordAction} loading={writingPassword} onClick={(event) => void confirmPasswordAction(event)}>
+				{erasingPassword ? 'Erase' : 'Confirm'}
+			</Button>
+		</>
+	} else if (password) {
+		passwordActions = <>
+			{credential !== undefined && props.erasePassword !== undefined && (
+				<Button type="button" className="danger" disabled={!canErasePassword || pending} onClick={() => {
+					setBad(null)
+					setPasswordAction({ stage: 'erase' })
+				}}>Erase</Button>
+			)}
+			<Button type="button" disabled={!canIssuePassword || pending} onClick={() => {
+				setBad(null)
+				setPasswordAction({ stage: 'issue' })
+			}}>
+				{credential === undefined ? 'Set' : 'Reset'}
+			</Button>
+			{credential !== undefined && (
+				<Button type="button" className="password-unlock" loading={unlocking}
+					disabled={!passwordLocked || !props.may('/roster.CredentialService/Unlock')} onClick={(event) => {
+					const anchor = event.currentTarget
+					setBad(null)
+					setUnlocking(true)
+					void props.unlockPassword()
+						.then(() => setClearedLock(lockUntil))
+						.catch((error: unknown) => setBad(actionFailure(anchor, error)))
+						.finally(() => setUnlocking(false))
+				}}>Unlock</Button>
+			)}
+		</>
+	}
+
+	const body = passwordAction?.stage === 'issued' ? (
+		<div className="login-method-secret">
+			<Input label="New password" value={passwordAction.secret} autoFocus readOnly onFocus={(event) => event.currentTarget.select()} />
+			<p className="note password-issue-note">Copy the password before closing.</p>
+		</div>
+	) : passwordAction !== null ? (
+		<p className="note password-issue-note">{erasingPassword
+			? 'The holder needs another working sign-in method before their password can be erased.'
+			: 'Issuing a password invalidates existing sessions, API keys, and delegations.'}</p>
+	) : (
+		<dl className="sign-in-method-details">
+			{password && credential === undefined && <><dt>Status</dt><dd>Not set</dd></>}
+			{identity !== undefined && (
+				<>
+					<dt>Account ID</dt>
+					<dd className="mono"><SignInAccountId value={identity.subject} /></dd>
+					<dt>Linked on</dt>
+					<dd>{when(identity.dateCreated) || '—'}</dd>
+				</>
+			)}
+			{credential !== undefined && (
+				<>
+					{credential.name !== '' && <><dt>Name</dt><dd>{credential.name}</dd></>}
+					<dt>Last changed</dt>
+					<dd>{when(credential.dateRotated) || 'Never changed'}</dd>
+					{credential.dateUnlocked !== undefined && (
+						<><dt>Locked until</dt><dd className="bad">{when(credential.dateUnlocked)}</dd></>
+					)}
+				</>
+			)}
+		</dl>
+	)
 
 	return (
-		<p className="note said">
-			their directory calls them <span className="mono">{props.subject}</span>, and nothing here signs in
-			as that — so it cannot suspend them. They are linked when they next sign in through it, or by{' '}
-			<span className="mono">roster scim adopt</span> at the box
-		</p>
+		<SectionGroup ref={region} className="holder-sign-in" role="region" aria-label="Sign-In Methods" tabIndex={-1}>
+			<ScrollArea className="sign-in-methods-scroll" scrollbarOffset={-5} scrollbarLabel="Scroll sign-in methods">
+				<div className="sign-in-methods" style={signInMethodGridStyle}>
+					{methods.map((method) => (
+						<Section as="button" key={method.key} type="button" effect="none" className="sign-in-method-card" aria-haspopup="dialog"
+							onClick={() => {
+								setSelected(method)
+								setOpen(true)
+							}}>
+							<span className="sign-in-method-type">
+								<SignInMethodIcon kind={method.icon} />
+								<strong>{method.icon === 'password' ? <abbr title={method.title}>PW</abbr> : method.title}</strong>
+							</span>
+							{method.subtitle !== '' && <small className="sign-in-method-subtitle" title={method.subtitle}>{method.subtitle}</small>}
+							<span className="sign-in-method-summary">
+								{method.summaryLabel !== '' && <small>{method.summaryLabel}</small>}
+								<span className={method.credential?.dateUnlocked === undefined ? undefined : 'bad'}>{method.summary}</span>
+							</span>
+						</Section>
+					))}
+					{Array.from({ length: emptySlots }, (_, index) => (
+						<div key={index} className="sign-in-method-empty" aria-hidden="true" />
+					))}
+				</div>
+			</ScrollArea>
+			<div className="sign-in-methods-edges" style={signInMethodGridStyle} aria-hidden="true">
+				{Array.from({ length: signInMethodColumns }, (_, column) => <span key={column} />)}
+			</div>
+			{selected !== null && (
+				<Dialog open={open} onClose={close} frame={false} className="sign-in-method-dialog"
+					aria-label={selected.title} dismissible={!pending} onClosed={() => {
+						if (identity !== undefined && gone.includes(uuid(identity.id))) region.current?.focus({ preventScroll: true })
+						setSelected(null)
+						setBad(null)
+						setPasswordAction(null)
+					}}>
+					<Card title={selected.title} close={close} closeLabel="Close" closeDisabled={pending} footer={(identity !== undefined || password) && (
+						<CardActions>
+							{identity !== undefined && <Button type="button" loading={unlinking} disabled={!props.may('/roster.IdentityService/Erase')}
+								onClick={(event) => {
+									const anchor = event.currentTarget
+									setBad(null)
+									void unlink.call({ key: { case: 'id', value: identity.id } })
+										.then(() => {
+											setGone((was) => [...was, uuid(identity.id)])
+											close()
+										})
+										.catch((e: unknown) => setBad(actionFailure(anchor, e)))
+								}}>
+								Unlink
+							</Button>}
+							{passwordActions}
+						</CardActions>
+					)}>
+						{password
+							? <ScrollArea scrollbarLabel="Scroll password details">{body}</ScrollArea>
+							: body}
+						<ErrorPopover anchor={bad?.anchor ?? null} message={bad?.text ?? null} onDismiss={() => setBad(null)} />
+					</Card>
+				</Dialog>
+			)}
+		</SectionGroup>
 	)
 }
 
-/**
- * Emails is the addresses roster holds for somebody, and whether anybody
- * checked each.
- *
- * `date_verified` is drawn and never written from here: no request may assert
- * it (`server/core` refuses an `Add` that tries), because an address is where a
- * recovery link goes and "verified" is what a link that came back proves. An
- * operator adding one is adding a **way in** -- the mailbox a reset goes to --
- * so `Email.Add` runs `mayWriteAWayIn` and refuses it for somebody wider than
- * the operator.
- */
-function Emails(props: {
-	holder: Uint8Array
-
-	// The address their directory last said (`Holder.directory_address`), or
-	// empty. Drawn where it is none of the addresses below: a directory saying
-	// an address changed does not move it, and the two having drifted apart is
-	// what an operator comes here to see.
-	said: string
-	may: (method: string) => boolean
-}): React.ReactNode {
-	const who = { key: { case: 'id' as const, value: props.holder } }
-	const vs = useQuery(EmailService.method.list, { filters: [{ holder: who }] })
+function HolderIdentities({ holder, may }: { holder: Uint8Array; may: (method: string) => boolean }): React.ReactNode {
+	const method = EmailService.method.list
+	const input = (after: string) => ({ filters: [{ holder: ref(holder) }], after })
+	const list = useListPages<EmailListResponse>()
+	const { onMore } = list
 	const add = useCall(EmailService.method.add)
 	const erase = useCall(EmailService.method.erase)
 	const [gone, setGone] = useState<string[]>([])
-	const [bad, setBad] = useState<string | null>(null)
+	const [bad, setBad] = useState<ActionFailure | null>(null)
+	const [adding, setAdding] = useState(false)
+	const [detailsOpen, setDetailsOpen] = useState(false)
+	const [selected, setSelected] = useState<EmailListResponse['items'][number] | null>(null)
+	const [inserted, setInserted] = useState<string>()
+	const pendingInsertion = useRef<string | undefined>(undefined)
+	const viewport = useRef<HTMLDivElement>(null)
+	const insertedCard = useRef<HTMLButtonElement>(null)
+	const revealed = useRef<string | undefined>(undefined)
+	const addButton = useRef<HTMLButtonElement>(null)
+	const addressInput = useRef<HTMLInputElement>(null)
+	const confirm = useRef<HTMLButtonElement>(null)
+	const formId = useId()
 
-	if (vs.state === 'pending') return <p className="loading">…</p>
-	if (vs.state === 'error') return <Failed at={vs.error} />
+	useEffect(() => { onMore?.() }, [onMore])
 
-	const items = (vs.data?.items ?? []).filter((v) => !gone.includes(uuid(v.id)))
+	const rows = new Map<string, EmailListResponse['items'][number]>()
+	for (const cursor of list.cursors) {
+		for (const item of list.pages.get(cursor)?.data?.items ?? []) {
+			const id = uuid(item.id)
+			if (!gone.includes(id)) rows.set(id, item)
+		}
+	}
+	const ready = !list.pending && onMore === undefined
+	const showInserted = inserted !== undefined && ready && rows.has(inserted)
+	useLayoutEffect(() => {
+		const area = viewport.current
+		const card = insertedCard.current
+		if (!showInserted || revealed.current === inserted || area === null || card === null) return
+		revealed.current = inserted
+		area.scrollTop = area.scrollHeight
+		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+		const animation = card.animate([
+			{ transform: 'translateY(12px)', opacity: 0 },
+			{ transform: 'translateY(0)', opacity: 1 },
+		], { duration: 240, easing: 'ease-out' })
+		return () => animation.cancel()
+	}, [inserted, showInserted])
+
+	const retry = list.retry(method, input)
+	const occupiedSlots = rows.size + Number(retry !== undefined || rows.size === 0)
+	const emptySlots = Math.max(6, Math.ceil(occupiedSlots / 3) * 3) - occupiedSlots
+	const canAdd = may('/roster.EmailService/Add')
+	const saving = add.state === 'pending'
+	const removing = erase.state === 'pending'
 
 	return (
-		<section className="emails">
-			<h5>addresses</h5>
-			{items.length === 0 ? (
-				<p className="none">none — a recovery link has nowhere to go</p>
-			) : (
-				<table>
-					<tbody>
-						{items.map((v) => (
-							<tr key={uuid(v.id)}>
-								<td className="mono">{v.address}</td>
-								<td>
-									{v.dateVerified === undefined ? (
-										<span className="none">never checked</span>
-									) : (
-										`checked ${when(v.dateVerified)}`
-									)}
-								</td>
-								<td>
-									<button
-										disabled={!props.may('/roster.EmailService/Erase')}
-										onClick={() => {
-											setBad(null)
-											void erase
-												.call({ key: { case: 'id', value: v.id } })
-												.then(() => setGone((was) => [...was, uuid(v.id)]))
-												.catch((e: unknown) => setBad(e instanceof Error ? e.message : 'no'))
-										}}
-									>
-										remove
-									</button>
-								</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			)}
-			<form
-				onSubmit={(e) => {
-					e.preventDefault()
-					const form = e.currentTarget
-					const address = String(new FormData(form).get('address') ?? '').trim()
-					if (address === '') return
-
+		<Section className="holder-identities" aria-label="Identities">
+			{list.cursors.map((after) => <ListPage key={after} after={after} method={method} input={input(after)} onRead={list.received} />)}
+			<header className="holder-identities-toolbar">
+				<HolderSectionHeading title="Identities" />
+				<Button ref={addButton} variant="toolbar" type="button" aria-label="Add identity" aria-haspopup="dialog"
+					disabled={!canAdd} onClick={() => setAdding(true)}>
+					<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
+						strokeLinecap="round" aria-hidden="true"><path d="M8 3.5v9m-4.5-4.5h9" /></svg>
+				</Button>
+			</header>
+			<div className="holder-identities-body">
+				<ScrollArea className="holder-identities-scroll" viewportRef={viewport} viewportClassName="holder-identities-viewport"
+					contentClassName="holder-identities-content" scrollbarLabel="Scroll identities" scrollbarOffset={0}>
+					<div className="holder-identities-grid" aria-busy={!ready}>
+						{[...rows].map(([id, email]) => {
+							const separator = email.address.lastIndexOf('@')
+							const verified = email.dateVerified !== undefined
+							return (
+								<Section as="button" key={id} ref={id === inserted ? insertedCard : null} type="button" effect="none"
+									className="holder-identity-card" aria-haspopup="dialog"
+									aria-label={verified ? `${email.address} Verified` : email.address} title={email.address} onClick={() => {
+										setSelected(email)
+										setDetailsOpen(true)
+									}}>
+									<span className="holder-identity-address">
+										<strong>{separator < 0 ? email.address : email.address.slice(0, separator)}</strong>
+										{separator >= 0 && <small>{email.address.slice(separator)}</small>}
+									</span>
+									{verified && <svg className="holder-identity-verified" width="16" height="16" viewBox="0 0 16 16"
+										fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+										<title>Verified</title><circle cx="8" cy="8" r="6" /><path d="m5.5 8 1.5 1.5 3.5-3.5" />
+									</svg>}
+								</Section>
+							)
+						})}
+						{retry !== undefined ? <div className="holder-identity-empty holder-identities-status">
+							<Failed at={list.failure?.error} />
+							<Button type="button" onClick={retry}>Retry</Button>
+						</div> : rows.size === 0 && (ready
+							? <p className="holder-identity-empty holder-identities-status">No identities</p>
+							: <div className="holder-identity-empty holder-detail-placeholder"><Skeleton variant="rect" /></div>)}
+						{Array.from({ length: emptySlots }, (_, index) => <div key={index} className="holder-identity-empty" aria-hidden="true" />)}
+					</div>
+				</ScrollArea>
+				<div className="holder-identities-edges" aria-hidden="true"><span /><span /><span /></div>
+			</div>
+			<Dialog open={adding} onClose={() => setAdding(false)} frame={false} initialFocus={addressInput}
+				aria-label="Add identity" dismissible={!saving} onClosed={() => {
 					setBad(null)
-					void add
-						.call({ holder: who, address })
-						.then(() => form.reset())
-						.catch((e: unknown) => setBad(e instanceof Error ? e.message : 'no'))
-				}}
-			>
-				<input name="address" type="email" placeholder="somebody@contoso.com" required />
-				<button type="submit" disabled={add.state === 'pending' || !props.may('/roster.EmailService/Add')}>
-					add address
-				</button>
-			</form>
-			{props.said !== '' && !items.some((v) => v.address === props.said) && (
-				<p className="note said">
-					their directory says their address is <span className="mono">{props.said}</span>, which is none
-					of these. A link is mailed to an address, so it moves here — by them, or by you
-				</p>
-			)}
-			{bad !== null && <p className="bad">{bad}</p>}
-		</section>
+					setInserted(pendingInsertion.current)
+					pendingInsertion.current = undefined
+				}}>
+				<Card title="Add identity" close={() => setAdding(false)} closeLabel="Close" closeDisabled={saving} footer={
+					<CardActions>
+						<Button type="button" disabled={saving} onClick={() => setAdding(false)}>Cancel</Button>
+						<Button ref={confirm} type="submit" form={formId} disabled={!canAdd} loading={saving}>Confirm</Button>
+					</CardActions>
+				}>
+					<Form id={formId} onSubmit={(event) => {
+						event.preventDefault()
+						if (saving || !canAdd) return
+						const address = addressInput.current?.value.trim()
+						if (!address) return
+						setBad(null)
+						void add.call({ holder: ref(holder), address }).then((email) => {
+							pendingInsertion.current = uuid(email.id)
+							setAdding(false)
+						}).catch((error: unknown) => setBad(actionFailure(confirm.current, error)))
+					}}>
+						<FormField label="Email address" htmlFor={`${formId}-address`} required>
+							<input id={`${formId}-address`} ref={addressInput} type="email" required readOnly={saving} />
+						</FormField>
+					</Form>
+					<ErrorPopover anchor={bad?.anchor ?? null} message={bad?.text ?? null} onDismiss={() => setBad(null)} />
+				</Card>
+			</Dialog>
+			{selected !== null && <Dialog open={detailsOpen} onClose={() => setDetailsOpen(false)} frame={false}
+				aria-label="Identity details" dismissible={!removing} onClosed={() => {
+					if (gone.includes(uuid(selected.id))) addButton.current?.focus({ preventScroll: true })
+					setSelected(null)
+					setBad(null)
+				}}>
+				<Card title="Identity details" close={() => setDetailsOpen(false)} closeLabel="Close" closeDisabled={removing} footer={
+					<CardActions>
+						<Button type="button" className="danger" loading={removing} disabled={!may('/roster.EmailService/Erase')}
+							onClick={(event) => {
+								const anchor = event.currentTarget
+								setBad(null)
+								void erase.call(ref(selected.id)).then(() => {
+									setGone((was) => [...was, uuid(selected.id)])
+									setDetailsOpen(false)
+								}).catch((error: unknown) => setBad(actionFailure(anchor, error)))
+							}}>Remove</Button>
+					</CardActions>
+				}>
+					<dl className="sign-in-method-details">
+						<dt>Type</dt><dd>Email</dd>
+						<dt>Address</dt><dd className="mono">{selected.address}</dd>
+						<dt>Status</dt><dd>{selected.dateVerified === undefined ? 'Unverified' : 'Verified'}</dd>
+						<dt>Added</dt><dd>{when(selected.dateCreated) || '—'}</dd>
+						{selected.dateVerified !== undefined && <><dt>Verified on</dt><dd>{when(selected.dateVerified)}</dd></>}
+					</dl>
+					<ErrorPopover anchor={bad?.anchor ?? null} message={bad?.text ?? null} onDismiss={() => setBad(null)} />
+				</Card>
+			</Dialog>}
+		</Section>
 	)
 }
 
@@ -937,89 +1670,107 @@ function Emails(props: {
  * left open while somebody else edited is refused rather than applied to
  * whatever the row became.
  */
-function Profile(props: { holder: Holder; may: (method: string) => boolean }): React.ReactNode {
+function Profile(props: { holder: Holder; may: (method: string) => boolean; summary: boolean }): React.ReactNode {
 	const update = useCall(HolderService.method.update)
-	const [said, say] = useState<{ kind: 'done' | 'bad'; text: string } | null>(null)
+	const formId = useId()
+	const [error, setError] = useState<string | null>(null)
+	const [saveButton, setSaveButton] = useState<HTMLButtonElement | null>(null)
 	const p = props.holder.profile
+	const saved = {
+		displayName: p?.displayName ?? '',
+		department: p?.department ?? '',
+		title: p?.title ?? '',
+		employeeNo: p?.employeeNo ?? '',
+		locale: p?.locale ?? '',
+		picture: p?.picture ?? '',
+	}
+	type Field = keyof typeof saved
+	const [draft, setDraft] = useState<{ original: typeof saved; values: typeof saved; version: Holder['dateUpdated'] }>()
+	const allowed = props.may('/roster.HolderService/Update')
+	const busy = update.state === 'pending'
+	const input = (field: Field) => props.summary ? {
+		value: draft?.values[field] ?? saved[field],
+		readOnly: busy || !allowed,
+		onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+			const value = event.currentTarget.value
+			setDraft((current) => {
+				const original = current?.original ?? saved
+				const values = { ...(current?.values ?? saved), [field]: value }
+				if ((Object.keys(original) as Field[]).every((key) => original[key] === values[key])) return undefined
+				return { original, values, version: current ? current.version : props.holder.dateUpdated }
+			})
+			setError(null)
+		},
+	} : { defaultValue: saved[field] }
+	const employeeNo = <Input name="employee_no" maxLength={64} {...input('employeeNo')} />
+	const localeId = `${formId}-locale`
 
 	return (
-		<section className="profile">
-			<h5>profile</h5>
-			{/* From a list, which carries the 64 rendition: drawn at 32 it is sharp. */}
-			<Picture holder={props.holder} may={props.may} px={32} />
-			<form
+		<Section className="profile">
+			{props.summary ? (
+				<header className="holder-profile-header">
+					<Picture Button={Button} holder={props.holder} may={props.may} px={48} circle />
+					<div className="holder-profile-identity">
+						<h4>{saved.displayName || props.holder.name || '—'}</h4>
+						<small>{props.holder.alias}</small>
+					</div>
+					<HolderJoinDate date={props.holder.dateCreated} />
+				</header>
+			) : (
+				<>
+					<h5>profile</h5>
+					{/* The list carries the 64px rendition, enough for a sharp 32px image. */}
+					<Picture Button={Button} holder={props.holder} may={props.may} px={32} />
+				</>
+			)}
+			<Form
+				id={formId}
 				className="profile"
+				columns={props.summary ? 2 : 1}
 				onSubmit={(e) => {
 					e.preventDefault()
+					if (!allowed || busy || (props.summary && draft === undefined)) return
 					const f = new FormData(e.currentTarget)
 					const s = (k: string) => String(f.get(k) ?? '').trim()
 
-					say(null)
+					setError(null)
 					void update
 						.call({
 							ref: { key: { case: 'id', value: props.holder.id } },
-							dateUpdated: props.holder.dateUpdated,
+							dateUpdated: draft ? draft.version : props.holder.dateUpdated,
 							profile: {
 								displayName: s('display_name'),
-								picture: s('picture'),
+								picture: props.summary ? saved.picture : s('picture'),
 								department: s('department'),
 								title: s('title'),
 								employeeNo: s('employee_no'),
 								locale: s('locale'),
 							},
 						})
-						.then(() => say({ kind: 'done', text: 'saved' }))
-						.catch((e: unknown) => say({ kind: 'bad', text: e instanceof Error ? e.message : 'no' }))
+						.then(() => setDraft(undefined))
+						.catch((e: unknown) => setError(e instanceof Error ? e.message : 'no'))
 				}}
 			>
-				<input name="display_name" placeholder="display name" defaultValue={p?.displayName ?? ''} />
+				<Input name="display_name" {...input('displayName')} />
 				{/* Bounded as the server bounds them (`server/core/form.go`). */}
-				<input name="department" placeholder="department" maxLength={256} defaultValue={p?.department ?? ''} />
-				<input name="title" placeholder="title" maxLength={256} defaultValue={p?.title ?? ''} />
-				<input name="employee_no" placeholder="employee no" maxLength={64} defaultValue={p?.employeeNo ?? ''} />
-				<input name="locale" placeholder="locale, e.g. ko-KR" defaultValue={p?.locale ?? ''} />
-				<input name="picture" placeholder="picture url" defaultValue={p?.picture ?? ''} />
-				<button type="submit" disabled={update.state === 'pending' || !props.may('/roster.HolderService/Update')}>
-					save profile
-				</button>
-			</form>
-			{said?.kind === 'done' && <p className="note">{said.text}</p>}
-			{said?.kind === 'bad' && <p className="bad">{said.text}</p>}
-		</section>
-	)
-}
-
-/**
- * EnrolFor is the operator's half of a second factor: made for somebody, and
- * answered with once.
- */
-function EnrolFor(props: {
-	holder: Uint8Array
-	writes: Writes
-	may: (method: string) => boolean
-	say: (v: { kind: 'secret' | 'done' | 'bad'; text: string } | null) => void
-}): React.ReactNode {
-	const [name, setName] = useState('')
-
-	return (
-		<span className="enrol">
-			<input placeholder="factor name, e.g. phone" value={name} onChange={(e) => setName(e.target.value)} />
-			<button
-				disabled={!props.may('/roster.CredentialService/Enrol')}
-				onClick={() => {
-					props.say(null)
-					void props.writes.credential
-						.enrol({ holder: { key: { case: 'id', value: props.holder } }, kind: 'totp', name })
-						.then((r) => {
-							setName('')
-							props.say({ kind: 'secret', text: r.uri })
-						})
-						.catch((e: unknown) => props.say({ kind: 'bad', text: e instanceof Error ? e.message : 'no' }))
-				}}
-			>
-				enrol a factor
-			</button>
-		</span>
+				{props.summary && employeeNo}
+				<Input name="department" maxLength={256} {...input('department')} />
+				<Input name="title" maxLength={256} {...input('title')} />
+				{!props.summary && employeeNo}
+				<FormField label="locale" htmlFor={localeId} fullWidth>
+					<input id={localeId} name="locale" placeholder="e.g. ko-KR" {...input('locale')} />
+				</FormField>
+				{!props.summary && <Input label="picture url" name="picture" {...input('picture')} />}
+				{!props.summary && <Button ref={setSaveButton} type="submit" disabled={busy || !allowed}>save profile</Button>}
+			</Form>
+			{props.summary && (
+				<div role="group" aria-label="Profile changes" className="holder-profile-actions">
+					<Button type="button" disabled={busy || draft === undefined} onClick={() => { setDraft(undefined); setError(null) }}>Cancel</Button>
+					<Button ref={setSaveButton} type="submit" form={formId} disabled={busy || !allowed || draft === undefined}>Save</Button>
+				</div>
+			)}
+			<ErrorPopover anchor={saveButton} message={error} onDismiss={() => setError(null)} />
+		</Section>
 	)
 }
 

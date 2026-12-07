@@ -1,3 +1,5 @@
+import { Button, Section, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@lesomnus/nox'
+import { Input } from '#lib/presentation.js'
 /**
  * The trail: what was done to one customer's rows, by whom, when.
  *
@@ -19,9 +21,11 @@ import { useState } from 'react'
 import { pdid } from '@lesomnus/payday'
 import { useQuery } from '@lesomnus/payday/react'
 
-import { AuditService } from '#gen/roster/payday/audit_svc_pb.js'
+import { AuditService, type AuditListResponse } from '#gen/roster/payday/audit_svc_pb.js'
 import '#gen/domains.js'
 
+import { ListPage, useListPages } from '#lib/list-pages.js'
+import { TableSection } from '#lib/table-section.js'
 import { Alias, said, uuid } from './parts.js'
 import { Bar } from '#lib/ui.js'
 
@@ -35,15 +39,45 @@ function when(v: { seconds: bigint } | undefined): string {
 	return new Date(Number(v.seconds) * 1000).toISOString().replace('T', ' ').slice(0, 19)
 }
 
+export function TrailDirectory({ tenant, filter }: { tenant: Uint8Array; filter: string }): React.ReactNode {
+	const method = AuditService.method.list
+	const list = useListPages<AuditListResponse>()
+	const input = (after: string) => ({ filters: [{ tenantId: tenant }], after })
+	const rows = new Map(list.cursors.flatMap((after) => (list.pages.get(after)?.data?.items ?? []).map((row) => [uuid(row.id), row] as const)))
+	const needle = filter.trim().toLowerCase()
+	const items = [...rows.values()].filter((row) => `${row.action} ${names.get(row.domain) ?? ''} ${when(row.dateCreated)}`.toLowerCase().includes(needle))
+	const retry = list.retry(method, input)
+	return <TableSection label="Trail" onMore={list.onMore}>
+		{list.cursors.map((after) => <ListPage key={after} method={method} input={input(after)} after={after} onRead={list.received} />)}
+		<NoxTable aria-label="Audit trail" className="named-list-table" style={{ width: 1048, minWidth: 0, tableLayout: 'fixed' }}>
+			<colgroup><col style={{ width: 196 }} /><col style={{ width: 168 }} /><col style={{ width: 440 }} /><col style={{ width: 244 }} /></colgroup>
+			<TableHeader><TableRow><TableHead>date_created</TableHead><TableHead>actor</TableHead><TableHead>action</TableHead><TableHead>object</TableHead></TableRow></TableHeader>
+			<TableBody>
+				{items.map((row) => <TableRow key={uuid(row.id)}>
+					<TableCell className="mono">{when(row.dateCreated)}</TableCell>
+					<TableCell><Alias id={row.actorId.length === 16 ? row.actorId : undefined} /></TableCell>
+					<TableCell className="mono">{row.action}</TableCell>
+					<TableCell>{names.get(row.domain) ?? `Domain ${row.domain}`} <span className="mono dim">{uuid(row.objectId).slice(0, 8)}</span></TableCell>
+				</TableRow>)}
+				{(list.pending || retry !== undefined || (items.length === 0 && list.onMore === undefined)) && <TableRow><TableCell colSpan={4}>
+					<div className="table-section-status">{list.pending ? <p role="status">Loading…</p> : retry !== undefined ? <>
+						<p className="error">{said(list.failure?.error)}</p><Button onClick={retry}>Retry</Button>
+					</> : <p className="none">{rows.size === 0 ? 'No events' : 'No matching events'}</p>}</div>
+				</TableCell></TableRow>}
+			</TableBody>
+		</NoxTable>
+	</TableSection>
+}
+
 export function Trail(props: { tenant: { id?: Uint8Array; alias?: string } | undefined }): React.ReactNode {
 	const id = props.tenant?.id
 	if (id === undefined) return null
 
 	return (
-		<section className="within trail">
+		<Section className="within trail">
 			<h3>{props.tenant?.alias} — trail</h3>
 			<Rows tenant={id} />
-		</section>
+		</Section>
 	)
 }
 
@@ -71,14 +105,14 @@ function Rows(props: { tenant: Uint8Array }): React.ReactNode {
 				)
 
 	return (
-		<section>
+		<Section>
 			<p className="note">
 				What was done to this customer's rows, most recent first. An act by one of
 				their people on another customer's rows is recorded under that customer;
 				this is the half about <em>these</em> rows.
 			</p>
 			<Bar>
-				<input
+				<Input
 					className="find"
 					type="search"
 					aria-label="filter the trail"
@@ -92,35 +126,35 @@ function Rows(props: { tenant: Uint8Array }): React.ReactNode {
 				<p className="none">{all.length === 0 ? 'nothing recorded yet' : 'none of these match'}</p>
 			)}
 			{items.length > 0 && (
-				<table>
-					<thead>
-						<tr>
-							<th>when</th>
-							<th>who</th>
-							<th>did</th>
-							<th>to</th>
-						</tr>
-					</thead>
-					<tbody>
+				<NoxTable>
+					<TableHeader>
+						<TableRow>
+							<TableHead>when</TableHead>
+							<TableHead>who</TableHead>
+							<TableHead>did</TableHead>
+							<TableHead>to</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
 						{items.map((v) => (
-							<tr key={uuid(v.id)}>
+							<TableRow key={uuid(v.id)}>
 								{/* One width whatever the stamp says: `toISOString` is fixed
 							    length and the digits are tabular, so the column beside it does
 							    not move as rows arrive. */}
-							<td className="mono dim">{when(v.dateCreated)}</td>
-								<td>
+							<TableCell className="mono dim">{when(v.dateCreated)}</TableCell>
+								<TableCell>
 									<Alias id={v.actorId.length === 16 ? v.actorId : undefined} />
-								</td>
-								<td className="mono">{v.action}</td>
-								<td className="mono">
+								</TableCell>
+								<TableCell className="mono">{v.action}</TableCell>
+								<TableCell className="mono">
 									{names.get(v.domain) ?? `domain ${v.domain}`}{' '}
 									<span className="dim">{uuid(v.objectId).slice(0, 8)}</span>
-								</td>
-							</tr>
+								</TableCell>
+							</TableRow>
 						))}
-					</tbody>
-				</table>
+					</TableBody>
+				</NoxTable>
 			)}
-		</section>
+		</Section>
 	)
 }

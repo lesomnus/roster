@@ -57,11 +57,13 @@ var (
 	ApikeyColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUuid, Unique: true},
 		{Name: "alias", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString, Nullable: true, Default: ""},
 		{Name: "desc", Type: field.TypeString},
 		{Name: "methods", Type: field.TypeJson, Nullable: true},
 		{Name: "secret", Type: field.TypeBytes},
 		{Name: "date_used", Type: field.TypeTime, Nullable: true},
 		{Name: "date_expired", Type: field.TypeTime, Nullable: true},
+		{Name: "date_revoked", Type: field.TypeTime, Nullable: true},
 		{Name: "date_authenticated", Type: field.TypeTime, Nullable: true},
 		{Name: "scope", Type: field.TypeString, Nullable: true, Default: ""},
 		{Name: "date_updated", Type: field.TypeTime},
@@ -78,13 +80,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "apikey_holder_holder",
-				Columns:    []*schema.Column{ApikeyColumns[12]},
+				Columns:    []*schema.Column{ApikeyColumns[14]},
 				RefColumns: []*schema.Column{HolderColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "apikey_holder_app",
-				Columns:    []*schema.Column{ApikeyColumns[13]},
+				Columns:    []*schema.Column{ApikeyColumns[15]},
 				RefColumns: []*schema.Column{HolderColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
@@ -93,12 +95,12 @@ var (
 			{
 				Name:    "apikey_page",
 				Unique:  false,
-				Columns: []*schema.Column{ApikeyColumns[11], ApikeyColumns[0]},
+				Columns: []*schema.Column{ApikeyColumns[13], ApikeyColumns[0]},
 			},
 			{
 				Name:    "apikey_slug",
 				Unique:  true,
-				Columns: []*schema.Column{ApikeyColumns[1], ApikeyColumns[12]},
+				Columns: []*schema.Column{ApikeyColumns[1], ApikeyColumns[14]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},
@@ -106,12 +108,12 @@ var (
 			{
 				Name:    "apikey_by_app",
 				Unique:  false,
-				Columns: []*schema.Column{ApikeyColumns[13]},
+				Columns: []*schema.Column{ApikeyColumns[15]},
 			},
 			{
 				Name:    "apikey_secret",
 				Unique:  true,
-				Columns: []*schema.Column{ApikeyColumns[4]},
+				Columns: []*schema.Column{ApikeyColumns[5]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},

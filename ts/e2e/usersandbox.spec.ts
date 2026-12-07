@@ -38,4 +38,10 @@ test('the sandbox signs a roster user in to the tenant the page is at', async ({
 	// And the row that made the sign-in resolvable at all, drawn as a row.
 	await page.locator('nav button', { hasText: 'hosts' }).click()
 	await expect(page.getByRole('cell', { name: 'contoso.roster.example', exact: true })).toBeVisible()
+
+	await page.reload()
+	await page.locator('input[name=alias]').fill('erin')
+	await page.locator('input[name=password]').fill('admin')
+	await page.locator('button[type=submit]', { hasText: 'sign in' }).click()
+	await expect(page.getByRole('textbox', { name: 'code', exact: true })).toBeVisible({ timeout: 90_000 })
 })

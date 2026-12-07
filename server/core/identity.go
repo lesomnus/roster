@@ -920,7 +920,8 @@ func (s coreIdentity) Erase(ctx context.Context, req *app.IdentityRef) (*app.Ide
 	// two callers contend for.
 	var out *app.IdentityEraseResponse
 	err = s.only(ctx, v.GetHolder().GetId(), func(next app.Server, _ dialect.Driver) error {
-		if err := s.on(next).notTheirLastWayIn(ctx, v.GetHolder().GetId(), v.GetId()); err != nil {
+		in := s.on(next)
+		if err := in.notTheirLastWayIn(ctx, v.GetHolder().GetId(), v.GetId(), in.gone); err != nil {
 			return err
 		}
 
@@ -947,9 +948,10 @@ func (s coreIdentity) on(next app.Server) coreIdentity {
 	return coreIdentity{Core: New(next, s.rules), IdentityServiceServer: next.Identity()}
 }
 
-// notTheirLastWayIn counts what would be left, and counts what somebody could
-// sign in by ([coreIdentity.Erase] says which rows those are).
-func (s coreIdentity) notTheirLastWayIn(ctx context.Context, holder, erasing []byte) error {
+// notTheirLastWayIn counts what somebody could still sign in by after an
+// identity or credential is erased. gone checks whether an identity belongs
+// to an erased holder, if the caller supports releasing such identities.
+func (s Core) notTheirLastWayIn(ctx context.Context, holder, erasing []byte, gone func(context.Context, []byte) (bool, error)) error {
 	if len(holder) == 0 {
 		return nil
 	}
@@ -964,16 +966,16 @@ func (s coreIdentity) notTheirLastWayIn(ctx context.Context, holder, erasing []b
 			Tenant: app.TenantSelect_builder{Config: z.Ptr(true)}.Build(),
 		}.Build(),
 	}.Build())
-	if status.Code(err) == codes.NotFound {
+	if status.Code(err) == codes.NotFound && gone != nil {
 		// Nobody there to be left with nothing. Where that is somebody
 		// erased, it is not their last way in, and the erase goes on
 		// ([coreIdentity.Erase], *Somebody erased has no last way in*); any
 		// other reading of it is the refusal it was.
-		gone, failed := s.gone(ctx, erasing)
+		erased, failed := gone(ctx, erasing)
 		if failed != nil {
 			return failed
 		}
-		if gone {
+		if erased {
 			return nil
 		}
 	}
@@ -1046,7 +1048,7 @@ func (s coreIdentity) notTheirLastWayIn(ctx context.Context, holder, erasing []b
 			// not a way in ([vouch.Begins]). And the tenant decides about the
 			// kind: a password it does not take opens nothing
 			// ([vouch.Offers]).
-			if vouch.Begins(v.GetKind()) && vouch.Offers(tenant, v.GetKind()) && !route.Holds() {
+			if !bytesEq(v.GetId(), erasing) && vouch.Begins(v.GetKind()) && vouch.Offers(tenant, v.GetKind()) && !route.Holds() {
 				return nil
 			}
 		}

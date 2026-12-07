@@ -87,9 +87,10 @@ var ForAnApp = []string{
 
 	// The keys that are for it (`ApiKey.app`): read and ended, and not minted,
 	// which is the person's own ([coreApiKey.Get], [coreApiKey.List],
-	// [coreApiKey.Erase]).
+	// [coreApiKey.Revoke], [coreApiKey.Erase]).
 	app.ApiKeyService_Get_FullMethodName,
 	app.ApiKeyService_List_FullMethodName,
+	app.ApiKeyService_Revoke_FullMethodName,
 	app.ApiKeyService_Erase_FullMethodName,
 
 	// And what somebody holds there, which this adds up: answered at that

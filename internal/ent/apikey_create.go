@@ -30,6 +30,20 @@ func (_c *ApiKeyCreate) SetAlias(v string) *ApiKeyCreate {
 	return _c
 }
 
+// SetName sets the "name" field.
+func (_c *ApiKeyCreate) SetName(v string) *ApiKeyCreate {
+	_c.mutation.SetName(v)
+	return _c
+}
+
+// SetNillableName sets the "name" field if the given value is not nil.
+func (_c *ApiKeyCreate) SetNillableName(v *string) *ApiKeyCreate {
+	if v != nil {
+		_c.SetName(*v)
+	}
+	return _c
+}
+
 // SetDesc sets the "desc" field.
 func (_c *ApiKeyCreate) SetDesc(v string) *ApiKeyCreate {
 	_c.mutation.SetDesc(v)
@@ -72,6 +86,20 @@ func (_c *ApiKeyCreate) SetDateExpired(v time.Time) *ApiKeyCreate {
 func (_c *ApiKeyCreate) SetNillableDateExpired(v *time.Time) *ApiKeyCreate {
 	if v != nil {
 		_c.SetDateExpired(*v)
+	}
+	return _c
+}
+
+// SetDateRevoked sets the "date_revoked" field.
+func (_c *ApiKeyCreate) SetDateRevoked(v time.Time) *ApiKeyCreate {
+	_c.mutation.SetDateRevoked(v)
+	return _c
+}
+
+// SetNillableDateRevoked sets the "date_revoked" field if the given value is not nil.
+func (_c *ApiKeyCreate) SetNillableDateRevoked(v *time.Time) *ApiKeyCreate {
+	if v != nil {
+		_c.SetDateRevoked(*v)
 	}
 	return _c
 }
@@ -209,6 +237,12 @@ func (_c *ApiKeyCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *ApiKeyCreate) defaults() {
+	if _, ok := _c.mutation.Name(); !ok {
+		if _, ok := _c.mutation.FieldExpr(entapikey.FieldName); !ok {
+			v := entapikey.DefaultName
+			_c.mutation.SetName(v)
+		}
+	}
 	if _, ok := _c.mutation.Scope(); !ok {
 		v := entapikey.DefaultScope
 		_c.mutation.SetScope(v)
@@ -293,6 +327,10 @@ func (_c *ApiKeyCreate) createSpec() (*ApiKey, *sqlgraph.CreateSpec) {
 		_spec.SetField(entapikey.FieldAlias, field.TypeString, value)
 		_node.Alias = value
 	}
+	if value, ok := _c.mutation.Name(); ok {
+		_spec.SetField(entapikey.FieldName, field.TypeString, value)
+		_node.Name = value
+	}
 	if value, ok := _c.mutation.Desc(); ok {
 		_spec.SetField(entapikey.FieldDesc, field.TypeString, value)
 		_node.Desc = value
@@ -312,6 +350,10 @@ func (_c *ApiKeyCreate) createSpec() (*ApiKey, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.DateExpired(); ok {
 		_spec.SetField(entapikey.FieldDateExpired, field.TypeTime, value)
 		_node.DateExpired = &value
+	}
+	if value, ok := _c.mutation.DateRevoked(); ok {
+		_spec.SetField(entapikey.FieldDateRevoked, field.TypeTime, value)
+		_node.DateRevoked = &value
 	}
 	if value, ok := _c.mutation.DateAuthenticated(); ok {
 		_spec.SetField(entapikey.FieldDateAuthenticated, field.TypeTime, value)

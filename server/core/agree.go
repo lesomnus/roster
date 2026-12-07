@@ -174,9 +174,36 @@ func (s coreTeamMembership) Patch(ctx context.Context, req *app.TeamMembershipPa
 		// changes nothing at all.
 		return s.TeamMembershipServiceServer.Patch(ctx, req)
 	}
+	if _, err := s.checkRoleChange(ctx, app.TeamMembershipService_Patch_FullMethodName, req.GetRef(), req.GetRole()); err != nil {
+		return nil, err
+	}
+	return s.TeamMembershipServiceServer.Patch(ctx, req)
+}
 
+func (s coreTeamMembership) ChangeRole(ctx context.Context, req *app.TeamMembershipChangeRoleRequest) (*app.TeamMembership, error) {
+	if !req.HasDateUpdated() {
+		return nil, pderr.Invalidf("date_updated", "a membership version is required")
+	}
+	id, err := s.checkRoleChange(ctx, app.TeamMembershipService_ChangeRole_FullMethodName, req.GetRef(), req.GetRole())
+	if err != nil {
+		return nil, err
+	}
+	gs, err := s.given(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.mayTakeAll(ctx, "ref", gs); err != nil {
+		return nil, err
+	}
+	return versioned(s.TeamMembershipServiceServer.Patch(ctx, app.TeamMembershipPatchRequest_builder{
+		Ref: app.TeamMembershipRef_builder{Id: id}.Build(), Role: req.GetRole(),
+		RoleNull: z.Ptr(req.GetRole() == nil), DateUpdated: req.GetDateUpdated(),
+	}.Build()))
+}
+
+func (s coreTeamMembership) checkRoleChange(ctx context.Context, method string, ref *app.TeamMembershipRef, role *app.RoleRef) ([]byte, error) {
 	v, err := s.Next().TeamMembership().Get(ctx, app.TeamMembershipGetRequest_builder{
-		Ref: req.GetRef(),
+		Ref: ref,
 		Select: app.TeamMembershipSelect_builder{
 			Team: app.TeamSelect_builder{Site: app.SiteSelect_builder{}.Build()}.Build(),
 		}.Build(),
@@ -186,11 +213,25 @@ func (s coreTeamMembership) Patch(ctx context.Context, req *app.TeamMembershipPa
 	}
 
 	team := app.TeamRef_builder{Id: v.GetTeam().GetId()}.Build()
-	if err := s.mayChangeTeam(ctx, app.TeamMembershipService_Patch_FullMethodName, team); err != nil {
+	if err := s.mayChangeTeam(ctx, method, team); err != nil {
+		return nil, err
+	}
+	if role == nil {
+		return v.GetId(), nil
+	}
+	where, err := s.tenantOfTeam(ctx, team)
+	if err != nil {
+		return nil, err
+	}
+	what, err := s.tenantOfRole(ctx, role)
+	if err != nil {
+		return nil, err
+	}
+	if err := tenantsAgree("role", where, what); err != nil {
 		return nil, err
 	}
 
-	ms, of, err := s.methodsOf(ctx, req.GetRole())
+	ms, of, err := s.methodsOf(ctx, role)
 	if err != nil {
 		return nil, err
 	}
@@ -209,7 +250,7 @@ func (s coreTeamMembership) Patch(ctx context.Context, req *app.TeamMembershipPa
 		return nil, err
 	}
 
-	return s.TeamMembershipServiceServer.Patch(ctx, req)
+	return v.GetId(), nil
 }
 
 // Erase asks the same question the write does, about the team the row names.

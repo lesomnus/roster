@@ -19,12 +19,13 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ApiKeyService_Add_FullMethodName   = "/roster.ApiKeyService/Add"
-	ApiKeyService_Get_FullMethodName   = "/roster.ApiKeyService/Get"
-	ApiKeyService_Patch_FullMethodName = "/roster.ApiKeyService/Patch"
-	ApiKeyService_Erase_FullMethodName = "/roster.ApiKeyService/Erase"
-	ApiKeyService_List_FullMethodName  = "/roster.ApiKeyService/List"
-	ApiKeyService_Issue_FullMethodName = "/roster.ApiKeyService/Issue"
+	ApiKeyService_Add_FullMethodName    = "/roster.ApiKeyService/Add"
+	ApiKeyService_Get_FullMethodName    = "/roster.ApiKeyService/Get"
+	ApiKeyService_Patch_FullMethodName  = "/roster.ApiKeyService/Patch"
+	ApiKeyService_Erase_FullMethodName  = "/roster.ApiKeyService/Erase"
+	ApiKeyService_List_FullMethodName   = "/roster.ApiKeyService/List"
+	ApiKeyService_Issue_FullMethodName  = "/roster.ApiKeyService/Issue"
+	ApiKeyService_Revoke_FullMethodName = "/roster.ApiKeyService/Revoke"
 )
 
 // ApiKeyServiceClient is the client API for ApiKeyService service.
@@ -51,6 +52,8 @@ type ApiKeyServiceClient interface {
 	// not a row set up on purpose before it is needed. The two are a `oneof`, so
 	// a request carries one or neither, and neither is refused.
 	Issue(ctx context.Context, in *ApiKeyIssueRequest, opts ...grpc.CallOption) (*ApiKeyIssueResponse, error)
+	// Revoke permanently stops a key while retaining its metadata and lookup alias.
+	Revoke(ctx context.Context, in *ApiKeyRevokeRequest, opts ...grpc.CallOption) (*ApiKeyRevokeResponse, error)
 }
 
 type apiKeyServiceClient struct {
@@ -121,6 +124,16 @@ func (c *apiKeyServiceClient) Issue(ctx context.Context, in *ApiKeyIssueRequest,
 	return out, nil
 }
 
+func (c *apiKeyServiceClient) Revoke(ctx context.Context, in *ApiKeyRevokeRequest, opts ...grpc.CallOption) (*ApiKeyRevokeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ApiKeyRevokeResponse)
+	err := c.cc.Invoke(ctx, ApiKeyService_Revoke_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ApiKeyServiceServer is the server API for ApiKeyService service.
 // All implementations must embed UnimplementedApiKeyServiceServer
 // for forward compatibility.
@@ -145,6 +158,8 @@ type ApiKeyServiceServer interface {
 	// not a row set up on purpose before it is needed. The two are a `oneof`, so
 	// a request carries one or neither, and neither is refused.
 	Issue(context.Context, *ApiKeyIssueRequest) (*ApiKeyIssueResponse, error)
+	// Revoke permanently stops a key while retaining its metadata and lookup alias.
+	Revoke(context.Context, *ApiKeyRevokeRequest) (*ApiKeyRevokeResponse, error)
 	mustEmbedUnimplementedApiKeyServiceServer()
 }
 
@@ -172,6 +187,9 @@ func (UnimplementedApiKeyServiceServer) List(context.Context, *ApiKeyListRequest
 }
 func (UnimplementedApiKeyServiceServer) Issue(context.Context, *ApiKeyIssueRequest) (*ApiKeyIssueResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Issue not implemented")
+}
+func (UnimplementedApiKeyServiceServer) Revoke(context.Context, *ApiKeyRevokeRequest) (*ApiKeyRevokeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Revoke not implemented")
 }
 func (UnimplementedApiKeyServiceServer) mustEmbedUnimplementedApiKeyServiceServer() {}
 func (UnimplementedApiKeyServiceServer) testEmbeddedByValue()                       {}
@@ -302,6 +320,24 @@ func _ApiKeyService_Issue_Handler(srv interface{}, ctx context.Context, dec func
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ApiKeyService_Revoke_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ApiKeyRevokeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ApiKeyServiceServer).Revoke(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ApiKeyService_Revoke_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ApiKeyServiceServer).Revoke(ctx, req.(*ApiKeyRevokeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ApiKeyService_ServiceDesc is the grpc.ServiceDesc for ApiKeyService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -332,6 +368,10 @@ var ApiKeyService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Issue",
 			Handler:    _ApiKeyService_Issue_Handler,
+		},
+		{
+			MethodName: "Revoke",
+			Handler:    _ApiKeyService_Revoke_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

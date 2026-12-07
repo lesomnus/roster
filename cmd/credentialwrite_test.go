@@ -78,7 +78,7 @@ func TestAGeneralWriteDoesNotOpenACredentialsRow(t *testing.T) {
 
 		// Held to its rule, which is the point of a verb of its own: they hold
 		// nothing somebody-else does not, so the reach rule passes, and what
-		// refuses is that a password is replaced and not removed.
+		// refuses is that password removal is available on the admin port.
 		_, err = app.NewCredentialServiceClient(pdtest.Serve(t, g)).Erase(asOverTheWire(ctx, b.ContosoUser), theirs)
 		x.Equal(codes.FailedPrecondition, status.Code(err), "%v", err)
 	})

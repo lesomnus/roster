@@ -35,13 +35,9 @@ const (
 // It is a row rather than a label because things point at it and because it has
 // a name people say.
 //
-// # What is said of one is said when it is made
-//
-// A site has `Add` and `Erase` and no write between them, and no port serves
-// a general one (`cmd/serve.go`). So over the wire its alias, its name, its
-// description and its labels are what `Add` was told. Changing one is the
-// deployment's, at the box (`roster site patch`); or the site is erased and
-// made again, which takes what is in it out first.
+// Rename updates the display name while keeping the site's alias. No port
+// serves a general write (`cmd/serve.go`); the deployment can change the
+// remaining fields with `roster site patch`.
 type Site struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Id          []byte                 `protobuf:"bytes,1,opt,name=id"`

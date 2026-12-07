@@ -72,7 +72,7 @@ test('a tenant administrator signs in and sees their own tenant', async ({ page 
 	const app = page.locator('tr', { hasText: 'loft' })
 	await expect(app).toBeVisible()
 	await app.getByRole('button', { name: /more for loft/ }).click()
-	await page.getByRole('button', { name: 'stop it acting here' }).click()
+	await page.getByRole('menuitem', { name: 'stop it acting here' }).click()
 	// The account app is nominated here too -- it provisions itself into every
 	// tenant with a name -- so the list is not empty afterwards; loft's row is
 	// what goes.
@@ -139,7 +139,7 @@ test('a tenant administrator changes what a role holds', async ({ page }) => {
 
 	// More, from its menu.
 	await auditor.getByRole('button', { name: 'more for auditor' }).click()
-	await page.getByRole('button', { name: 'add methods' }).click()
+	await page.getByRole('menuitem', { name: 'add methods' }).click()
 	const sheet = page.locator('.sheet')
 	await sheet.getByRole('textbox', { name: 'methods to add' }).fill('/roster.HolderService/List')
 	await sheet.locator('button[type=submit]').click()
@@ -161,7 +161,7 @@ test('a tenant administrator changes what a role holds', async ({ page }) => {
 	// Nor is the role erased from under them, which is the same refusal from
 	// another door (loft#341).
 	await everything.getByRole('button', { name: 'more for everything' }).click()
-	await page.getByRole('button', { name: 'remove role' }).click()
+	await page.getByRole('menuitem', { name: 'remove role' }).click()
 	await expect(page.locator('p.bad')).toContainText('erasing role everything leaves nobody administering the tenant')
 	await expect(everything).toBeVisible()
 })
@@ -185,8 +185,9 @@ test('a tenant names its front door, and the sign-in page sends people there', a
 	await page.locator('nav button.head').click()
 	const form = page.locator('form.profile')
 	await form.locator('input[name=front_door]').fill(account)
+	const update = page.waitForResponse((response) => response.url().endsWith('/roster.TenantService/Update'))
 	await form.locator('button[type=submit]').click()
-	await expect(page.locator('p.note', { hasText: 'saved' })).toBeVisible()
+	expect((await update).ok()).toBe(true)
 
 	// Signed out, the page asks again what this name lets somebody in with.
 	await page.getByRole('button', { name: 'sign out' }).click()
@@ -336,7 +337,7 @@ test('somebody with an authenticator app is asked for its code', async ({ page }
 	// because a step that was spent is not accepted twice.
 	await page.locator('input[placeholder="the code it shows"]').fill(totp(uri))
 	await page.locator('button', { hasText: 'prove' }).click()
-	await expect(page.locator('.note', { hasText: 'proved; it counts from now on' })).toBeVisible()
+	await expect(page.locator('code', { hasText: 'otpauth://' })).toHaveCount(0)
 
 	// The user console: the password is right, and is not the whole of it.
 	await page.goto(base)

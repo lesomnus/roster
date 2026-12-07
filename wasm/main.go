@@ -58,6 +58,8 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"log"
 	"log/slog"
 
@@ -181,6 +183,10 @@ func main() {
 	// connection in the pool has an invisible database of its own. The schema
 	// was created on one, the seed written on it, and the first query that
 	// happened to be answered on another said `no such table: holder`.
+	var factorKey [32]byte
+	if _, err := rand.Read(factorKey[:]); err != nil {
+		log.Fatal(err)
+	}
 	s, err := cmd.Build(ctx, cmd.Config{
 		// One connection, because there is one of it. The engine is a single
 		// JS thread in a worker, so a second connection buys no parallelism
@@ -202,7 +208,10 @@ func main() {
 		// says so rather than carrying a password nobody remembers. A
 		// deployment's own setting, set the way a deployment would set it, and
 		// nothing the page could change.
-		Vouch: cmd.VouchConfig{Password: cmd.PasswordConfig{MinLength: len(password)}},
+		Vouch: cmd.VouchConfig{
+			Password: cmd.PasswordConfig{MinLength: len(password)},
+			Keys:     []string{"sandbox:" + base64.StdEncoding.EncodeToString(factorKey[:])},
+		},
 
 		// The door the user console signs in at, which is the whole of what
 		// `sign_in.enabled` turns on: `AuthService` on the data plane, over the
@@ -342,7 +351,8 @@ func main() {
 		return hostAt
 	}
 	app.RegisterAuthServiceServer(usrv, sandbox.Auth(
-		console.Auth(s.Ungated, s.Ent, s.People, console.WithTenant(at), console.WithArrival(arrived)), at, user))
+		console.Auth(s.Ungated, s.Ent, s.People, console.WithTenant(at), console.WithArrival(arrived),
+			console.WithVouch(vouch.WithKeys(s.Keyring))), at, user))
 	app.RegisterVouchServiceServer(usrv, vouch.New(s.Ungated, s.Walled,
 		vouch.WithKeys(s.Keyring), vouch.WithLockout(s.Lockout), vouch.WithGate(cmd.Policy(s.Ent))))
 
@@ -418,5 +428,5 @@ func seed(ctx context.Context, s *cmd.Server) error {
 		return err
 	}
 
-	return nil
+	return seedExamples(ctx, s, v)
 }

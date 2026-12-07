@@ -547,10 +547,14 @@ func (s *Server) keys(ctx context.Context, who pdid.Id) ([]*app.SignInKey, error
 		k := app.SignInKey_builder{
 			Id:      v.Id[:],
 			Alias:   v.Alias,
+			Name:    v.Name,
 			Methods: v.Methods,
 		}
 		if v.DateExpired != nil {
 			k.DateExpired = timestamppb.New(*v.DateExpired)
+		}
+		if v.DateRevoked != nil {
+			k.DateRevoked = timestamppb.New(*v.DateRevoked)
 		}
 		if v.DateUsed != nil {
 			k.DateUsed = timestamppb.New(*v.DateUsed)
