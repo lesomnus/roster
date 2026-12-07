@@ -8,7 +8,6 @@ import (
 	errors "errors"
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
-	delegation "github.com/lesomnus/roster/internal/ent/delegation"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
 	rstr "github.com/lesomnus/roster/rstr"
 	dialect "github.com/protobuf-orm/ent/dialect"
@@ -22,6 +21,10 @@ import (
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	uuid "uuid"
+)
+
+import (
+	entDelegation "github.com/lesomnus/roster/internal/ent/delegation"
 )
 
 type DelegationServiceServer struct {
@@ -57,7 +60,7 @@ func DelegationNarrow(ctx context.Context, scope Scope, p predicate.Delegation) 
 	ps := make([]predicate.Delegation, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, delegation.DateErasedIsNil())
+	ps = append(ps, entDelegation.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -77,7 +80,7 @@ func DelegationNarrow(ctx context.Context, scope Scope, p predicate.Delegation) 
 	case 1:
 		return ps[0], nil
 	default:
-		return delegation.And(ps...), nil
+		return entDelegation.And(ps...), nil
 	}
 }
 
@@ -151,14 +154,14 @@ func (st DelegationServiceServer) create(ctx context.Context, req *rstr.Delegati
 	q.SetSecret(req.GetSecret())
 	q.SetIssuedTo(req.GetIssuedTo())
 	if req.HasDateExpired() {
-		q.SetDateExpired(req.GetDateExpired().AsTime())
+		q.SetDateExpired(written(req.GetDateExpired().AsTime()))
 	}
 	if req.HasDateAuthenticated() {
-		q.SetDateAuthenticated(req.GetDateAuthenticated().AsTime())
+		q.SetDateAuthenticated(written(req.GetDateAuthenticated().AsTime()))
 	}
 	q.SetDateUpdated(st.now())
 	if req.HasDateCreated() {
-		q.SetDateCreated(req.GetDateCreated().AsTime())
+		q.SetDateCreated(written(req.GetDateCreated().AsTime()))
 	} else {
 		q.SetDateCreated(st.now())
 	}
@@ -283,41 +286,41 @@ func (s DelegationServiceServer) Get(ctx context.Context, req *rstr.DelegationGe
 }
 
 func selectDelegationKey(q *ent.DelegationQuery) {
-	q.Select(delegation.FieldId)
+	q.Select(entDelegation.FieldId)
 }
 
 func DelegationSelectedFields(m *rstr.DelegationSelect) []string {
 	if m.GetAll() {
-		return delegation.Columns
+		return entDelegation.Columns
 	}
 
-	vs := make([]string, 0, len(delegation.Columns))
+	vs := make([]string, 0, len(entDelegation.Columns))
 	{
-		vs = append(vs, delegation.FieldId)
+		vs = append(vs, entDelegation.FieldId)
 	}
 	if m.GetMethods() {
-		vs = append(vs, delegation.FieldMethods)
+		vs = append(vs, entDelegation.FieldMethods)
 	}
 	if m.GetSecret() {
-		vs = append(vs, delegation.FieldSecret)
+		vs = append(vs, entDelegation.FieldSecret)
 	}
 	if m.GetIssuedTo() {
-		vs = append(vs, delegation.FieldIssuedTo)
+		vs = append(vs, entDelegation.FieldIssuedTo)
 	}
 	if m.GetDateExpired() {
-		vs = append(vs, delegation.FieldDateExpired)
+		vs = append(vs, entDelegation.FieldDateExpired)
 	}
 	if m.GetDateAuthenticated() {
-		vs = append(vs, delegation.FieldDateAuthenticated)
+		vs = append(vs, entDelegation.FieldDateAuthenticated)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, delegation.FieldDateUpdated)
+		vs = append(vs, entDelegation.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, delegation.FieldDateErased)
+		vs = append(vs, entDelegation.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, delegation.FieldDateCreated)
+		vs = append(vs, entDelegation.FieldDateCreated)
 	}
 
 	return vs
@@ -409,7 +412,7 @@ func DelegationGetKey(ctx context.Context, db *ent.Client, ref *rstr.DelegationR
 var delegationOrmEntity = ormpatch.MustEntityOf(rstr.File_app_delegation_proto, "Delegation")
 
 var delegationPatchColumns = entpatch.Columns{
-	1: delegation.FieldId, 2: delegation.HolderColumn, 8: delegation.FieldMethods, 9: delegation.FieldSecret, 10: delegation.FieldIssuedTo, 11: delegation.FieldDateExpired, 12: delegation.FieldDateAuthenticated, 13: delegation.FieldDateUpdated, 14: delegation.FieldDateErased, 15: delegation.FieldDateCreated}
+	1: entDelegation.FieldId, 2: entDelegation.HolderColumn, 8: entDelegation.FieldMethods, 9: entDelegation.FieldSecret, 10: entDelegation.FieldIssuedTo, 11: entDelegation.FieldDateExpired, 12: entDelegation.FieldDateAuthenticated, 13: entDelegation.FieldDateUpdated, 14: entDelegation.FieldDateErased, 15: entDelegation.FieldDateCreated}
 
 func (s DelegationServiceServer) apply(ctx context.Context, ref *rstr.DelegationRef, doc *patchpb.Patch, by string) (*rstr.Delegation, error) {
 	plan := &ormpatch.Plan{Entity: delegationOrmEntity}
@@ -422,6 +425,14 @@ func (s DelegationServiceServer) apply(ctx context.Context, ref *rstr.Delegation
 			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
 		}
 		plan = v
+		for i, u := range plan.Writes {
+			switch u.Prop.Number() {
+			case 11, 12, 13, 14, 15:
+				if op, ok := u.Op.(ormpatch.SetColumn); ok {
+					plan.Writes[i].Op = ormpatch.SetColumn{Value: writtenTimestamp(op.Value)}
+				}
+			}
+		}
 	}
 
 	pred, mod, err := entpatch.Build(plan, delegationPatchColumns, s.Db.Dialect())
@@ -447,7 +458,7 @@ func (s DelegationServiceServer) apply(ctx context.Context, ref *rstr.Delegation
 	}
 	at := &rstr.DelegationRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, delegation.IdEQ(k))
+	p, err := s.narrow(ctx, entDelegation.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
@@ -570,7 +581,7 @@ func (s DelegationServiceServer) Erase(ctx context.Context, req *rstr.Delegation
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Delegation.Query().Where(p).Select(delegation.FieldId).Only(ctx)
+			v, err = st.Db.Delegation.Query().Where(p).Select(entDelegation.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -583,7 +594,7 @@ func (s DelegationServiceServer) Erase(ctx context.Context, req *rstr.Delegation
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = delegation.And(p, delegation.IdEQ(v.Id))
+		p = entDelegation.And(p, entDelegation.IdEQ(v.Id))
 	}
 
 	tx.Writing()
@@ -628,7 +639,7 @@ func DelegationPick(req *rstr.DelegationRef) (predicate.Delegation, error) {
 		return nil, err
 	}
 
-	return delegation.And(delegation.DateErasedIsNil(), p), nil
+	return entDelegation.And(entDelegation.DateErasedIsNil(), p), nil
 }
 
 func pickDelegation(req *rstr.DelegationRef) (predicate.Delegation, error) {
@@ -637,10 +648,10 @@ func pickDelegation(req *rstr.DelegationRef) (predicate.Delegation, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return delegation.IdEQ(v), nil
+			return entDelegation.IdEQ(v), nil
 		}
 	case rstr.DelegationRef_Secret_case:
-		return delegation.SecretEQ(req.GetSecret()), nil
+		return entDelegation.SecretEQ(req.GetSecret()), nil
 	case rstr.DelegationRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Delegation")
 	default:

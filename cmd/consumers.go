@@ -8,6 +8,8 @@ import (
 
 	"github.com/lesomnus/xli/cfg"
 	"github.com/lesomnus/xli/cfg/ref"
+
+	"github.com/lesomnus/roster/server/front"
 )
 
 // The consumers, as configuration.
@@ -94,8 +96,8 @@ type AccountConfig struct {
 	// the other. The flag is still `--static`, which is what it was.
 	Page PageConfig `yaml:"page"`
 
-	// Enrol is who a provider may sign in: `invited`, `expected` or
-	// `enrolling`. See [LoginConfig.Enrol], which says what each is.
+	// Enrol is who a provider may sign in: `invited`, `expected`, `domains`
+	// or `enrolling`. See [LoginConfig.Enrol], which says what each is.
 	Enrol string `yaml:"enrol"`
 
 	// PrivateHosts is the hosts off the internet this front door may ask a
@@ -190,6 +192,81 @@ type AccountConfig struct {
 	// account. Empty is a door that cannot, which is what it was: the flows
 	// answer 501 and `/providers` offers none of them.
 	Mail MailConfig `yaml:"mail"`
+
+	// Limit is how many tries one address may make here; see [DoorLimit].
+	Limit DoorLimit `yaml:"limit"`
+}
+
+// DoorLimit is what a front door on the internet counts (`account.limit`,
+// `login.limit`).
+type DoorLimit struct {
+	// Address is how many tries one address may make at what a door counts
+	// (`frontdoor/limit.go` says what, and why): a sign-in's forms, a
+	// provider's round trip begun, a mailed link asked for or spent. Unset,
+	// nothing is counted, which is what a door did.
+	Address AddressLimit `yaml:"address"`
+}
+
+// AddressLimit is counting by the address a request comes from.
+//
+// **Where the address is, is the deployment's to say.** Behind an ingress
+// every request comes from the ingress, and a limit by that is one bucket for
+// everybody, so nothing is counted until [AddressLimit.From] says where.
+type AddressLimit struct {
+	// From is the header the deployment's proxy writes the client's address
+	// in -- `CF-Connecting-IP`, `X-Real-IP`, `X-Forwarded-For`, of which the
+	// first address is read -- or `peer`, the connection's own address, for a
+	// door nothing stands in front of.
+	//
+	// A header named is the deployment saying every request reaches the door
+	// through a proxy that writes it. Where one does not, whoever sent it
+	// wrote the header, and is counted as the address they wrote: somebody
+	// else's, or a new one each time. A request with no address there to read
+	// is counted with every other such, and said in the log.
+	From string `yaml:"from"`
+
+	// Burst is how many tries one address may make at once, and Every how
+	// often one more is allowed after that. Both are said wherever From is:
+	// a number nobody measured is not this file's to pick.
+	Burst int           `yaml:"burst"`
+	Every time.Duration `yaml:"every"`
+}
+
+// meant refuses a limit that cannot be what was meant, naming its keys under
+// `block`.
+func (c AddressLimit) meant(block string) error {
+	at := block + ".limit.address"
+	switch {
+	case c.From == "" && (c.Burst != 0 || c.Every != 0):
+		return fmt.Errorf("%[1]s.from: where the address is, a header or peer; %[1]s.burst and %[1]s.every count nothing without it", at)
+	case c.From == "":
+		return nil
+	case c.From != "peer" && !headerToken(c.From):
+		return fmt.Errorf("%s.from: %q is neither peer nor the name of a header", at, c.From)
+	case c.Burst < 1:
+		return fmt.Errorf("%s.burst: how many tries one address may make at once, at least 1; it is %d", at, c.Burst)
+	case c.Every <= 0:
+		return fmt.Errorf("%s.every: how often one more try is allowed after the burst, a duration such as 3s; it is %s", at, c.Every)
+	}
+
+	return nil
+}
+
+// headerToken is whether `v` is a header's name as RFC 9110 spells a token.
+func headerToken(v string) bool {
+	if v == "" {
+		return false
+	}
+	for _, r := range v {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		case strings.ContainsRune("!#$%&'*+-.^_`|~", r):
+		default:
+			return false
+		}
+	}
+
+	return true
 }
 
 // MailConfig is the SMTP server the front door sends through
@@ -254,6 +331,9 @@ func (c AccountConfig) Meant() error {
 		return err
 	}
 	if err := secureBeside("account", c.Base, c.InsecureCookie); err != nil {
+		return err
+	}
+	if err := c.Limit.Address.meant("account"); err != nil {
 		return err
 	}
 
@@ -471,6 +551,20 @@ type LoginConfig struct {
 	// with none, for [AccountConfig.TenantKeys]'s reason.
 	DeploymentKey Token `yaml:"deployment_key"`
 
+	// Tenants is the tenants this app serves, by alias. Empty, the default,
+	// is every tenant that nominated its key, which is what `roster login
+	// provision` does in every tenant with a name.
+	//
+	// Said, it serves those and asks about no other: which tenant claims a
+	// name is asked as its nominee in each, in this order, and sign-outs are
+	// heard on one stream a tenant, each as the nominee there -- the two calls
+	// that otherwise go out as the key itself, of no tenant
+	// (`login.Config.Tenants`). Its key then holds nothing of its own and is
+	// minted `--narrowed`; the nominee's role holds what `roster login methods
+	// --tenants` prints. It is a door outside for a tenant of outsiders, and
+	// `docs/login.md`, *A door for some tenants only*, is how one is set up.
+	Tenants []string `yaml:"tenants"`
+
 	// Base is this app's public origin, which every provider has registered as
 	// the redirect: `https://login.example.com`.
 	//
@@ -486,8 +580,17 @@ type LoginConfig struct {
 	//	           wrote, naming the subject that directory asserts
 	//	expected   somebody an tenant entered, matched by the **address** on
 	//	           their row, and nobody else
-	//	enrolling  that, and a stranger too, named by the local part of their
+	//	domains    that, and a stranger whose address the directory says is
+	//	           verified, at a mail domain of the tenant that names the
+	//	           connection they arrived through
+	//	enrolling  that, and any stranger, named by the local part of their
 	//	           address where the directory says it is verified
+	//
+	// It is the ceiling for every tenant this front door serves, and each may
+	// narrow it with its own `config.enrol` (`TenantConfig.enrol`), read at
+	// the sign-in; none widens it. So a front door at `enrolling` makes a
+	// person of anybody a directory vouches for in every tenant that has not
+	// said otherwise, and a tenant that should not have that says so.
 	//
 	// `expected` is what an tenant means by *putting people in*, and
 	// `invited` is not: the subject a directory asserts is issued there and is
@@ -504,9 +607,10 @@ type LoginConfig struct {
 	// stranger whose address nobody checked is enrolled under a name nobody
 	// chose, and not under whatever they typed before the `@`.
 	//
-	// `enrolling` needs the key to hold `HolderService.Add`, which the one
-	// `roster login provision` mints does not: making people is a wider grant
-	// than signing them in, and `--enrol` is what says so out loud.
+	// `enrolling` and `domains` need the key to hold `HolderService.Add`, which
+	// the one `roster login provision` mints does not: making people is a
+	// wider grant than signing them in, and `--enrol` is what says so out
+	// loud.
 	Enrol string `yaml:"enrol"`
 
 	// PrivateHosts is the hosts off the internet this app may ask a provider
@@ -551,6 +655,9 @@ type LoginConfig struct {
 	// app embeds no page, and `/login` answers 404, *this deployment serves no
 	// sign-in page*. A directory that is not there is refused at start.
 	Page PageConfig `yaml:"page"`
+
+	// Limit is how many tries one address may make here; see [DoorLimit].
+	Limit DoorLimit `yaml:"limit"`
 }
 
 // HydraConfig is where Hydra's admin API answers.
@@ -583,6 +690,19 @@ func (c LoginConfig) Meant() error {
 	}
 	if err := secureBeside("login", c.Base, c.InsecureCookie); err != nil {
 		return err
+	}
+	if err := c.Limit.Address.meant("login"); err != nil {
+		return err
+	}
+	seen := map[string]bool{}
+	for _, v := range c.Tenants {
+		switch {
+		case v == "" || v != strings.TrimSpace(v) || strings.HasPrefix(v, front.TenantMark):
+			return fmt.Errorf("login.tenants: %q: a tenant's alias, as it is written, with no %q before it", v, front.TenantMark)
+		case seen[v]:
+			return fmt.Errorf("login.tenants: %s is named twice; name each tenant once", v)
+		}
+		seen[v] = true
 	}
 
 	return dirThere("login.page.dir (--static)", c.Page.Dir)

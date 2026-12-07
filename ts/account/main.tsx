@@ -238,6 +238,10 @@ function linkError(v: { why: string; at: string }): string | null {
 			return `that ${v.at} account is already a way in for somebody here`
 		case 'already':
 			return `you already sign in with ${v.at}`
+		case 'routed':
+			// One of a domain's people, whose organisation says they sign in
+			// through their domain's own connection only (`routed_only`).
+			return `${v.at} is not added: people with your organisation's address sign in here through its own connection only`
 		default:
 			return `${v.at} could not be added`
 	}

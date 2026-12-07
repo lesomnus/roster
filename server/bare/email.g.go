@@ -8,7 +8,6 @@ import (
 	errors "errors"
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
-	email "github.com/lesomnus/roster/internal/ent/email"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
 	rstr "github.com/lesomnus/roster/rstr"
 	dialect "github.com/protobuf-orm/ent/dialect"
@@ -23,6 +22,10 @@ import (
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	uuid "uuid"
+)
+
+import (
+	entEmail "github.com/lesomnus/roster/internal/ent/email"
 )
 
 type EmailServiceServer struct {
@@ -58,7 +61,7 @@ func EmailNarrow(ctx context.Context, scope Scope, p predicate.Email) (predicate
 	ps := make([]predicate.Email, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, email.DateErasedIsNil())
+	ps = append(ps, entEmail.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -78,7 +81,7 @@ func EmailNarrow(ctx context.Context, scope Scope, p predicate.Email) (predicate
 	case 1:
 		return ps[0], nil
 	default:
-		return email.And(ps...), nil
+		return entEmail.And(ps...), nil
 	}
 }
 
@@ -162,7 +165,7 @@ func (st EmailServiceServer) create(ctx context.Context, req *rstr.EmailAddReque
 	}
 	q.SetAddress(req.GetAddress())
 	if req.HasDateVerified() {
-		q.SetDateVerified(req.GetDateVerified().AsTime())
+		q.SetDateVerified(written(req.GetDateVerified().AsTime()))
 	}
 	if req.HasVouchedBy() {
 		if k, err := IdentityGetKey(ctx, st.Db, req.GetVouchedBy()); err != nil {
@@ -184,7 +187,7 @@ func (st EmailServiceServer) create(ctx context.Context, req *rstr.EmailAddReque
 	}
 	q.SetDateUpdated(st.now())
 	if req.HasDateCreated() {
-		q.SetDateCreated(req.GetDateCreated().AsTime())
+		q.SetDateCreated(written(req.GetDateCreated().AsTime()))
 	} else {
 		q.SetDateCreated(st.now())
 	}
@@ -309,38 +312,38 @@ func (s EmailServiceServer) Get(ctx context.Context, req *rstr.EmailGetRequest) 
 }
 
 func selectEmailKey(q *ent.EmailQuery) {
-	q.Select(email.FieldId)
+	q.Select(entEmail.FieldId)
 }
 
 func EmailSelectedFields(m *rstr.EmailSelect) []string {
 	if m.GetAll() {
-		return email.Columns
+		return entEmail.Columns
 	}
 
-	vs := make([]string, 0, len(email.Columns))
+	vs := make([]string, 0, len(entEmail.Columns))
 	{
-		vs = append(vs, email.FieldId)
+		vs = append(vs, entEmail.FieldId)
 	}
 	if m.GetAddress() {
-		vs = append(vs, email.FieldAddress)
+		vs = append(vs, entEmail.FieldAddress)
 	}
 	if m.GetDateVerified() {
-		vs = append(vs, email.FieldDateVerified)
+		vs = append(vs, entEmail.FieldDateVerified)
 	}
 	if m.GetEnteredBy() {
-		vs = append(vs, email.FieldEnteredBy)
+		vs = append(vs, entEmail.FieldEnteredBy)
 	}
 	if m.GetTenantId() {
-		vs = append(vs, email.FieldTenantId)
+		vs = append(vs, entEmail.FieldTenantId)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, email.FieldDateUpdated)
+		vs = append(vs, entEmail.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, email.FieldDateErased)
+		vs = append(vs, entEmail.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, email.FieldDateCreated)
+		vs = append(vs, entEmail.FieldDateCreated)
 	}
 
 	return vs
@@ -457,7 +460,7 @@ func EmailGetKey(ctx context.Context, db *ent.Client, ref *rstr.EmailRef) (uuid.
 var emailOrmEntity = ormpatch.MustEntityOf(rstr.File_app_email_proto, "Email")
 
 var emailPatchColumns = entpatch.Columns{
-	1: email.FieldId, 2: email.HolderColumn, 8: email.FieldAddress, 9: email.FieldDateVerified, 10: email.VouchedByColumn, 12: email.FieldEnteredBy, 11: email.FieldTenantId, 13: email.FieldDateUpdated, 14: email.FieldDateErased, 15: email.FieldDateCreated}
+	1: entEmail.FieldId, 2: entEmail.HolderColumn, 8: entEmail.FieldAddress, 9: entEmail.FieldDateVerified, 10: entEmail.VouchedByColumn, 12: entEmail.FieldEnteredBy, 11: entEmail.FieldTenantId, 13: entEmail.FieldDateUpdated, 14: entEmail.FieldDateErased, 15: entEmail.FieldDateCreated}
 
 func (s EmailServiceServer) apply(ctx context.Context, ref *rstr.EmailRef, doc *patchpb.Patch, by string) (*rstr.Email, error) {
 	plan := &ormpatch.Plan{Entity: emailOrmEntity}
@@ -470,6 +473,14 @@ func (s EmailServiceServer) apply(ctx context.Context, ref *rstr.EmailRef, doc *
 			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
 		}
 		plan = v
+		for i, u := range plan.Writes {
+			switch u.Prop.Number() {
+			case 9, 13, 14, 15:
+				if op, ok := u.Op.(ormpatch.SetColumn); ok {
+					plan.Writes[i].Op = ormpatch.SetColumn{Value: writtenTimestamp(op.Value)}
+				}
+			}
+		}
 	}
 
 	pred, mod, err := entpatch.Build(plan, emailPatchColumns, s.Db.Dialect())
@@ -495,7 +506,7 @@ func (s EmailServiceServer) apply(ctx context.Context, ref *rstr.EmailRef, doc *
 	}
 	at := &rstr.EmailRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, email.IdEQ(k))
+	p, err := s.narrow(ctx, entEmail.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
@@ -618,7 +629,7 @@ func (s EmailServiceServer) Erase(ctx context.Context, req *rstr.EmailRef) (*rst
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Email.Query().Where(p).Select(email.FieldId).Only(ctx)
+			v, err = st.Db.Email.Query().Where(p).Select(entEmail.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -631,7 +642,7 @@ func (s EmailServiceServer) Erase(ctx context.Context, req *rstr.EmailRef) (*rst
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = email.And(p, email.IdEQ(v.Id))
+		p = entEmail.And(p, entEmail.IdEQ(v.Id))
 	}
 
 	tx.Writing()
@@ -676,7 +687,7 @@ func EmailPick(req *rstr.EmailRef) (predicate.Email, error) {
 		return nil, err
 	}
 
-	return email.And(email.DateErasedIsNil(), p), nil
+	return entEmail.And(entEmail.DateErasedIsNil(), p), nil
 }
 
 func pickEmail(req *rstr.EmailRef) (predicate.Email, error) {
@@ -685,7 +696,7 @@ func pickEmail(req *rstr.EmailRef) (predicate.Email, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return email.IdEQ(v), nil
+			return entEmail.IdEQ(v), nil
 		}
 	case rstr.EmailRef_Address_case:
 		k := req.GetAddress()
@@ -693,20 +704,20 @@ func pickEmail(req *rstr.EmailRef) (predicate.Email, error) {
 		if p, err := HolderPick(k.GetHolder()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "address.holder: %s", err)
 		} else {
-			ps = append(ps, email.HasHolderWith(p))
+			ps = append(ps, entEmail.HasHolderWith(p))
 		}
-		ps = append(ps, email.AddressEQ(k.GetAddress()))
-		return email.And(ps...), nil
+		ps = append(ps, entEmail.AddressEQ(k.GetAddress()))
+		return entEmail.And(ps...), nil
 	case rstr.EmailRef_At_case:
 		k := req.GetAt()
 		ps := make([]predicate.Email, 0, 2)
 		if v, err := entuuid.FromBytes(k.GetTenantId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "at.tenant_id: %s", err)
 		} else {
-			ps = append(ps, email.TenantIdEQ(v))
+			ps = append(ps, entEmail.TenantIdEQ(v))
 		}
-		ps = append(ps, email.AddressEQ(k.GetAddress()))
-		return email.And(ps...), nil
+		ps = append(ps, entEmail.AddressEQ(k.GetAddress()))
+		return entEmail.And(ps...), nil
 	case rstr.EmailRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Email")
 	default:

@@ -5,11 +5,12 @@ package ent
 import (
 	"context"
 
-	"github.com/lesomnus/roster/internal/ent/groupmembership"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
+
+	entgroupmembership "github.com/lesomnus/roster/internal/ent/groupmembership"
 )
 
 // GroupMembershipDelete is the builder for deleting a GroupMembership entity.
@@ -40,7 +41,7 @@ func (_d *GroupMembershipDelete) ExecX(ctx context.Context) int {
 }
 
 func (_d *GroupMembershipDelete) sqlExec(ctx context.Context) (int, error) {
-	_spec := sqlgraph.NewDeleteSpec(groupmembership.Table, sqlgraph.NewFieldSpec(groupmembership.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewDeleteSpec(entgroupmembership.Table, sqlgraph.NewFieldSpec(entgroupmembership.FieldId, field.TypeUuid))
 	if ps := _d.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -74,7 +75,7 @@ func (_d *GroupMembershipDeleteOne) Exec(ctx context.Context) error {
 	case err != nil:
 		return err
 	case n == 0:
-		return &NotFoundError{groupmembership.Label}
+		return &NotFoundError{entgroupmembership.Label}
 	default:
 		return nil
 	}

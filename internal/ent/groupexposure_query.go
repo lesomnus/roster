@@ -8,8 +8,8 @@ import (
 	"math"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/group"
-	"github.com/lesomnus/roster/internal/ent/groupexposure"
+	entgroup "github.com/lesomnus/roster/internal/ent/group"
+	entgroupexposure "github.com/lesomnus/roster/internal/ent/groupexposure"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
@@ -21,7 +21,7 @@ import (
 type GroupExposureQuery struct {
 	config
 	ctx        *QueryContext
-	order      []groupexposure.OrderOption
+	order      []entgroupexposure.OrderOption
 	inters     []Interceptor
 	predicates []predicate.GroupExposure
 	withGroup  *GroupQuery
@@ -57,7 +57,7 @@ func (_q *GroupExposureQuery) Unique(unique bool) *GroupExposureQuery {
 }
 
 // Order specifies how the records should be ordered.
-func (_q *GroupExposureQuery) Order(o ...groupexposure.OrderOption) *GroupExposureQuery {
+func (_q *GroupExposureQuery) Order(o ...entgroupexposure.OrderOption) *GroupExposureQuery {
 	_q.order = append(_q.order, o...)
 	return _q
 }
@@ -74,9 +74,9 @@ func (_q *GroupExposureQuery) QueryGroup() *GroupQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(groupexposure.Table, groupexposure.FieldId, selector),
-			sqlgraph.To(group.Table, group.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, groupexposure.GroupTable, groupexposure.GroupColumn),
+			sqlgraph.From(entgroupexposure.Table, entgroupexposure.FieldId, selector),
+			sqlgraph.To(entgroup.Table, entgroup.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entgroupexposure.GroupTable, entgroupexposure.GroupColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -92,7 +92,7 @@ func (_q *GroupExposureQuery) First(ctx context.Context) (*GroupExposure, error)
 		return nil, err
 	}
 	if len(nodes) == 0 {
-		return nil, &NotFoundError{groupexposure.Label}
+		return nil, &NotFoundError{entgroupexposure.Label}
 	}
 	return nodes[0], nil
 }
@@ -114,7 +114,7 @@ func (_q *GroupExposureQuery) FirstId(ctx context.Context) (id uuid.UUID, err er
 		return
 	}
 	if len(ids) == 0 {
-		err = &NotFoundError{groupexposure.Label}
+		err = &NotFoundError{entgroupexposure.Label}
 		return
 	}
 	return ids[0], nil
@@ -141,9 +141,9 @@ func (_q *GroupExposureQuery) Only(ctx context.Context) (*GroupExposure, error) 
 	case 1:
 		return nodes[0], nil
 	case 0:
-		return nil, &NotFoundError{groupexposure.Label}
+		return nil, &NotFoundError{entgroupexposure.Label}
 	default:
-		return nil, &NotSingularError{groupexposure.Label}
+		return nil, &NotSingularError{entgroupexposure.Label}
 	}
 }
 
@@ -168,9 +168,9 @@ func (_q *GroupExposureQuery) OnlyId(ctx context.Context) (id uuid.UUID, err err
 	case 1:
 		id = ids[0]
 	case 0:
-		err = &NotFoundError{groupexposure.Label}
+		err = &NotFoundError{entgroupexposure.Label}
 	default:
-		err = &NotSingularError{groupexposure.Label}
+		err = &NotSingularError{entgroupexposure.Label}
 	}
 	return
 }
@@ -209,7 +209,7 @@ func (_q *GroupExposureQuery) Ids(ctx context.Context) (ids []uuid.UUID, err err
 		_q.Unique(true)
 	}
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryIds)
-	if err = _q.Select(groupexposure.FieldId).Scan(ctx, &ids); err != nil {
+	if err = _q.Select(entgroupexposure.FieldId).Scan(ctx, &ids); err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -273,7 +273,7 @@ func (_q *GroupExposureQuery) Clone() *GroupExposureQuery {
 	return &GroupExposureQuery{
 		config:     _q.config,
 		ctx:        _q.ctx.Clone(),
-		order:      append([]groupexposure.OrderOption{}, _q.order...),
+		order:      append([]entgroupexposure.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.GroupExposure{}, _q.predicates...),
 		withGroup:  _q.withGroup.Clone(),
@@ -306,14 +306,14 @@ func (_q *GroupExposureQuery) WithGroup(opts ...func(*GroupQuery)) *GroupExposur
 //	}
 //
 //	client.GroupExposure.Query().
-//		GroupBy(groupexposure.FieldClient).
+//		GroupBy(entgroupexposure.FieldClient).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *GroupExposureQuery) GroupBy(field string, fields ...string) *GroupExposureGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
 	grbuild := &GroupExposureGroupBy{build: _q}
 	grbuild.flds = &_q.ctx.Fields
-	grbuild.label = groupexposure.Label
+	grbuild.label = entgroupexposure.Label
 	grbuild.scan = grbuild.Scan
 	return grbuild
 }
@@ -328,12 +328,12 @@ func (_q *GroupExposureQuery) GroupBy(field string, fields ...string) *GroupExpo
 //	}
 //
 //	client.GroupExposure.Query().
-//		Select(groupexposure.FieldClient).
+//		Select(entgroupexposure.FieldClient).
 //		Scan(ctx, &v)
 func (_q *GroupExposureQuery) Select(fields ...string) *GroupExposureSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
 	sbuild := &GroupExposureSelect{GroupExposureQuery: _q}
-	sbuild.label = groupexposure.Label
+	sbuild.label = entgroupexposure.Label
 	sbuild.flds, sbuild.scan = &_q.ctx.Fields, sbuild.Scan
 	return sbuild
 }
@@ -355,7 +355,7 @@ func (_q *GroupExposureQuery) prepareQuery(ctx context.Context) error {
 		}
 	}
 	for _, f := range _q.ctx.Fields {
-		if !groupexposure.ValidColumn(f) {
+		if !entgroupexposure.ValidColumn(f) {
 			return &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 		}
 	}
@@ -420,7 +420,7 @@ func (_q *GroupExposureQuery) loadGroup(ctx context.Context, query *GroupQuery, 
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(group.IdIn(ids...))
+	query.Where(entgroup.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -450,7 +450,7 @@ func (_q *GroupExposureQuery) sqlCount(ctx context.Context) (int, error) {
 }
 
 func (_q *GroupExposureQuery) querySpec() *sqlgraph.QuerySpec {
-	_spec := sqlgraph.NewQuerySpec(groupexposure.Table, groupexposure.Columns, sqlgraph.NewFieldSpec(groupexposure.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewQuerySpec(entgroupexposure.Table, entgroupexposure.Columns, sqlgraph.NewFieldSpec(entgroupexposure.FieldId, field.TypeUuid))
 	_spec.From = _q.sql
 	if unique := _q.ctx.Unique; unique != nil {
 		_spec.Unique = *unique
@@ -459,14 +459,14 @@ func (_q *GroupExposureQuery) querySpec() *sqlgraph.QuerySpec {
 	}
 	if fields := _q.ctx.Fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, groupexposure.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entgroupexposure.FieldId)
 		for i := range fields {
-			if fields[i] != groupexposure.FieldId {
+			if fields[i] != entgroupexposure.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
 		if _q.withGroup != nil {
-			_spec.Node.AddColumnOnce(groupexposure.FieldGroupId)
+			_spec.Node.AddColumnOnce(entgroupexposure.FieldGroupId)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -494,10 +494,10 @@ func (_q *GroupExposureQuery) querySpec() *sqlgraph.QuerySpec {
 
 func (_q *GroupExposureQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	builder := sql.Dialect(_q.driver.Dialect())
-	t1 := builder.Table(groupexposure.Table)
+	t1 := builder.Table(entgroupexposure.Table)
 	columns := _q.ctx.Fields
 	if len(columns) == 0 {
-		columns = groupexposure.Columns
+		columns = entgroupexposure.Columns
 	}
 	selector := builder.Select(t1.Columns(columns...)...).From(t1)
 	if _q.sql != nil {

@@ -204,7 +204,9 @@ func (s coreConnection) Erase(ctx context.Context, req *app.ConnectionRef) (*app
 		return nil, err
 	}
 	got, err := s.ConnectionServiceServer.Get(ctx, app.ConnectionGetRequest_builder{
-		Ref: req, Select: app.ConnectionSelect_builder{Labels: z.Ptr(true)}.Build(),
+		Ref: req, Select: app.ConnectionSelect_builder{
+			Labels: z.Ptr(true), Name: z.Ptr(true), Tenant: app.TenantSelect_builder{}.Build(),
+		}.Build(),
 	}.Build())
 	if status.Code(err) == codes.NotFound {
 		return s.ConnectionServiceServer.Erase(ctx, req)
@@ -213,6 +215,10 @@ func (s coreConnection) Erase(ctx context.Context, req *app.ConnectionRef) (*app
 		return nil, err
 	}
 	if err := s.mayWriteDeclared(ctx, "ref", got.GetLabels()); err != nil {
+		return nil, err
+	}
+	// Not from under a mail domain that routes to it (`routes.go`).
+	if err := s.stoodOn(ctx, got); err != nil {
 		return nil, err
 	}
 

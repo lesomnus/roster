@@ -258,7 +258,7 @@ services:
   # A mailbox that catches what the account app sends and sends nothing on:
   # http://localhost:8025 reads it. It is handed nothing of roster's.
   mailpit:
-    image: axllent/mailpit:v1.33.1@sha256:aef2aacc11f075ec0fb6874275ee4a421e688e11a96ebb296134d1735c7761ce
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     ports:
       - "${BIND:-127.0.0.1}:8025:8025"
 

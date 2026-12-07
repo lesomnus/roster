@@ -8,9 +8,9 @@ import (
 	"math"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/maildomain"
+	entmaildomain "github.com/lesomnus/roster/internal/ent/maildomain"
 	"github.com/lesomnus/roster/internal/ent/predicate"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -21,7 +21,7 @@ import (
 type MailDomainQuery struct {
 	config
 	ctx        *QueryContext
-	order      []maildomain.OrderOption
+	order      []entmaildomain.OrderOption
 	inters     []Interceptor
 	predicates []predicate.MailDomain
 	withTenant *TenantQuery
@@ -57,7 +57,7 @@ func (_q *MailDomainQuery) Unique(unique bool) *MailDomainQuery {
 }
 
 // Order specifies how the records should be ordered.
-func (_q *MailDomainQuery) Order(o ...maildomain.OrderOption) *MailDomainQuery {
+func (_q *MailDomainQuery) Order(o ...entmaildomain.OrderOption) *MailDomainQuery {
 	_q.order = append(_q.order, o...)
 	return _q
 }
@@ -74,9 +74,9 @@ func (_q *MailDomainQuery) QueryTenant() *TenantQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(maildomain.Table, maildomain.FieldId, selector),
-			sqlgraph.To(tenant.Table, tenant.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, maildomain.TenantTable, maildomain.TenantColumn),
+			sqlgraph.From(entmaildomain.Table, entmaildomain.FieldId, selector),
+			sqlgraph.To(enttenant.Table, enttenant.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entmaildomain.TenantTable, entmaildomain.TenantColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -92,7 +92,7 @@ func (_q *MailDomainQuery) First(ctx context.Context) (*MailDomain, error) {
 		return nil, err
 	}
 	if len(nodes) == 0 {
-		return nil, &NotFoundError{maildomain.Label}
+		return nil, &NotFoundError{entmaildomain.Label}
 	}
 	return nodes[0], nil
 }
@@ -114,7 +114,7 @@ func (_q *MailDomainQuery) FirstId(ctx context.Context) (id uuid.UUID, err error
 		return
 	}
 	if len(ids) == 0 {
-		err = &NotFoundError{maildomain.Label}
+		err = &NotFoundError{entmaildomain.Label}
 		return
 	}
 	return ids[0], nil
@@ -141,9 +141,9 @@ func (_q *MailDomainQuery) Only(ctx context.Context) (*MailDomain, error) {
 	case 1:
 		return nodes[0], nil
 	case 0:
-		return nil, &NotFoundError{maildomain.Label}
+		return nil, &NotFoundError{entmaildomain.Label}
 	default:
-		return nil, &NotSingularError{maildomain.Label}
+		return nil, &NotSingularError{entmaildomain.Label}
 	}
 }
 
@@ -168,9 +168,9 @@ func (_q *MailDomainQuery) OnlyId(ctx context.Context) (id uuid.UUID, err error)
 	case 1:
 		id = ids[0]
 	case 0:
-		err = &NotFoundError{maildomain.Label}
+		err = &NotFoundError{entmaildomain.Label}
 	default:
-		err = &NotSingularError{maildomain.Label}
+		err = &NotSingularError{entmaildomain.Label}
 	}
 	return
 }
@@ -209,7 +209,7 @@ func (_q *MailDomainQuery) Ids(ctx context.Context) (ids []uuid.UUID, err error)
 		_q.Unique(true)
 	}
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryIds)
-	if err = _q.Select(maildomain.FieldId).Scan(ctx, &ids); err != nil {
+	if err = _q.Select(entmaildomain.FieldId).Scan(ctx, &ids); err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -273,7 +273,7 @@ func (_q *MailDomainQuery) Clone() *MailDomainQuery {
 	return &MailDomainQuery{
 		config:     _q.config,
 		ctx:        _q.ctx.Clone(),
-		order:      append([]maildomain.OrderOption{}, _q.order...),
+		order:      append([]entmaildomain.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.MailDomain{}, _q.predicates...),
 		withTenant: _q.withTenant.Clone(),
@@ -306,14 +306,14 @@ func (_q *MailDomainQuery) WithTenant(opts ...func(*TenantQuery)) *MailDomainQue
 //	}
 //
 //	client.MailDomain.Query().
-//		GroupBy(maildomain.FieldName).
+//		GroupBy(entmaildomain.FieldName).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *MailDomainQuery) GroupBy(field string, fields ...string) *MailDomainGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
 	grbuild := &MailDomainGroupBy{build: _q}
 	grbuild.flds = &_q.ctx.Fields
-	grbuild.label = maildomain.Label
+	grbuild.label = entmaildomain.Label
 	grbuild.scan = grbuild.Scan
 	return grbuild
 }
@@ -328,12 +328,12 @@ func (_q *MailDomainQuery) GroupBy(field string, fields ...string) *MailDomainGr
 //	}
 //
 //	client.MailDomain.Query().
-//		Select(maildomain.FieldName).
+//		Select(entmaildomain.FieldName).
 //		Scan(ctx, &v)
 func (_q *MailDomainQuery) Select(fields ...string) *MailDomainSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
 	sbuild := &MailDomainSelect{MailDomainQuery: _q}
-	sbuild.label = maildomain.Label
+	sbuild.label = entmaildomain.Label
 	sbuild.flds, sbuild.scan = &_q.ctx.Fields, sbuild.Scan
 	return sbuild
 }
@@ -355,7 +355,7 @@ func (_q *MailDomainQuery) prepareQuery(ctx context.Context) error {
 		}
 	}
 	for _, f := range _q.ctx.Fields {
-		if !maildomain.ValidColumn(f) {
+		if !entmaildomain.ValidColumn(f) {
 			return &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 		}
 	}
@@ -420,7 +420,7 @@ func (_q *MailDomainQuery) loadTenant(ctx context.Context, query *TenantQuery, n
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(tenant.IdIn(ids...))
+	query.Where(enttenant.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -450,7 +450,7 @@ func (_q *MailDomainQuery) sqlCount(ctx context.Context) (int, error) {
 }
 
 func (_q *MailDomainQuery) querySpec() *sqlgraph.QuerySpec {
-	_spec := sqlgraph.NewQuerySpec(maildomain.Table, maildomain.Columns, sqlgraph.NewFieldSpec(maildomain.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewQuerySpec(entmaildomain.Table, entmaildomain.Columns, sqlgraph.NewFieldSpec(entmaildomain.FieldId, field.TypeUuid))
 	_spec.From = _q.sql
 	if unique := _q.ctx.Unique; unique != nil {
 		_spec.Unique = *unique
@@ -459,14 +459,14 @@ func (_q *MailDomainQuery) querySpec() *sqlgraph.QuerySpec {
 	}
 	if fields := _q.ctx.Fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, maildomain.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entmaildomain.FieldId)
 		for i := range fields {
-			if fields[i] != maildomain.FieldId {
+			if fields[i] != entmaildomain.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
 		if _q.withTenant != nil {
-			_spec.Node.AddColumnOnce(maildomain.FieldTenantId)
+			_spec.Node.AddColumnOnce(entmaildomain.FieldTenantId)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -494,10 +494,10 @@ func (_q *MailDomainQuery) querySpec() *sqlgraph.QuerySpec {
 
 func (_q *MailDomainQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	builder := sql.Dialect(_q.driver.Dialect())
-	t1 := builder.Table(maildomain.Table)
+	t1 := builder.Table(entmaildomain.Table)
 	columns := _q.ctx.Fields
 	if len(columns) == 0 {
-		columns = maildomain.Columns
+		columns = entmaildomain.Columns
 	}
 	selector := builder.Select(t1.Columns(columns...)...).From(t1)
 	if _q.sql != nil {

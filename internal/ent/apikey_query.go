@@ -8,8 +8,8 @@ import (
 	"math"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/apikey"
-	"github.com/lesomnus/roster/internal/ent/holder"
+	entapikey "github.com/lesomnus/roster/internal/ent/apikey"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
@@ -21,7 +21,7 @@ import (
 type ApiKeyQuery struct {
 	config
 	ctx        *QueryContext
-	order      []apikey.OrderOption
+	order      []entapikey.OrderOption
 	inters     []Interceptor
 	predicates []predicate.ApiKey
 	withHolder *HolderQuery
@@ -58,7 +58,7 @@ func (_q *ApiKeyQuery) Unique(unique bool) *ApiKeyQuery {
 }
 
 // Order specifies how the records should be ordered.
-func (_q *ApiKeyQuery) Order(o ...apikey.OrderOption) *ApiKeyQuery {
+func (_q *ApiKeyQuery) Order(o ...entapikey.OrderOption) *ApiKeyQuery {
 	_q.order = append(_q.order, o...)
 	return _q
 }
@@ -75,9 +75,9 @@ func (_q *ApiKeyQuery) QueryHolder() *HolderQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(apikey.Table, apikey.FieldId, selector),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, apikey.HolderTable, apikey.HolderColumn),
+			sqlgraph.From(entapikey.Table, entapikey.FieldId, selector),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entapikey.HolderTable, entapikey.HolderColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -97,9 +97,9 @@ func (_q *ApiKeyQuery) QueryApp() *HolderQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(apikey.Table, apikey.FieldId, selector),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, apikey.AppTable, apikey.AppColumn),
+			sqlgraph.From(entapikey.Table, entapikey.FieldId, selector),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entapikey.AppTable, entapikey.AppColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -115,7 +115,7 @@ func (_q *ApiKeyQuery) First(ctx context.Context) (*ApiKey, error) {
 		return nil, err
 	}
 	if len(nodes) == 0 {
-		return nil, &NotFoundError{apikey.Label}
+		return nil, &NotFoundError{entapikey.Label}
 	}
 	return nodes[0], nil
 }
@@ -137,7 +137,7 @@ func (_q *ApiKeyQuery) FirstId(ctx context.Context) (id uuid.UUID, err error) {
 		return
 	}
 	if len(ids) == 0 {
-		err = &NotFoundError{apikey.Label}
+		err = &NotFoundError{entapikey.Label}
 		return
 	}
 	return ids[0], nil
@@ -164,9 +164,9 @@ func (_q *ApiKeyQuery) Only(ctx context.Context) (*ApiKey, error) {
 	case 1:
 		return nodes[0], nil
 	case 0:
-		return nil, &NotFoundError{apikey.Label}
+		return nil, &NotFoundError{entapikey.Label}
 	default:
-		return nil, &NotSingularError{apikey.Label}
+		return nil, &NotSingularError{entapikey.Label}
 	}
 }
 
@@ -191,9 +191,9 @@ func (_q *ApiKeyQuery) OnlyId(ctx context.Context) (id uuid.UUID, err error) {
 	case 1:
 		id = ids[0]
 	case 0:
-		err = &NotFoundError{apikey.Label}
+		err = &NotFoundError{entapikey.Label}
 	default:
-		err = &NotSingularError{apikey.Label}
+		err = &NotSingularError{entapikey.Label}
 	}
 	return
 }
@@ -232,7 +232,7 @@ func (_q *ApiKeyQuery) Ids(ctx context.Context) (ids []uuid.UUID, err error) {
 		_q.Unique(true)
 	}
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryIds)
-	if err = _q.Select(apikey.FieldId).Scan(ctx, &ids); err != nil {
+	if err = _q.Select(entapikey.FieldId).Scan(ctx, &ids); err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -296,7 +296,7 @@ func (_q *ApiKeyQuery) Clone() *ApiKeyQuery {
 	return &ApiKeyQuery{
 		config:     _q.config,
 		ctx:        _q.ctx.Clone(),
-		order:      append([]apikey.OrderOption{}, _q.order...),
+		order:      append([]entapikey.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.ApiKey{}, _q.predicates...),
 		withHolder: _q.withHolder.Clone(),
@@ -341,14 +341,14 @@ func (_q *ApiKeyQuery) WithApp(opts ...func(*HolderQuery)) *ApiKeyQuery {
 //	}
 //
 //	client.ApiKey.Query().
-//		GroupBy(apikey.FieldAlias).
+//		GroupBy(entapikey.FieldAlias).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *ApiKeyQuery) GroupBy(field string, fields ...string) *ApiKeyGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
 	grbuild := &ApiKeyGroupBy{build: _q}
 	grbuild.flds = &_q.ctx.Fields
-	grbuild.label = apikey.Label
+	grbuild.label = entapikey.Label
 	grbuild.scan = grbuild.Scan
 	return grbuild
 }
@@ -363,12 +363,12 @@ func (_q *ApiKeyQuery) GroupBy(field string, fields ...string) *ApiKeyGroupBy {
 //	}
 //
 //	client.ApiKey.Query().
-//		Select(apikey.FieldAlias).
+//		Select(entapikey.FieldAlias).
 //		Scan(ctx, &v)
 func (_q *ApiKeyQuery) Select(fields ...string) *ApiKeySelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
 	sbuild := &ApiKeySelect{ApiKeyQuery: _q}
-	sbuild.label = apikey.Label
+	sbuild.label = entapikey.Label
 	sbuild.flds, sbuild.scan = &_q.ctx.Fields, sbuild.Scan
 	return sbuild
 }
@@ -390,7 +390,7 @@ func (_q *ApiKeyQuery) prepareQuery(ctx context.Context) error {
 		}
 	}
 	for _, f := range _q.ctx.Fields {
-		if !apikey.ValidColumn(f) {
+		if !entapikey.ValidColumn(f) {
 			return &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 		}
 	}
@@ -462,7 +462,7 @@ func (_q *ApiKeyQuery) loadHolder(ctx context.Context, query *HolderQuery, nodes
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(holder.IdIn(ids...))
+	query.Where(entholder.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -491,7 +491,7 @@ func (_q *ApiKeyQuery) loadApp(ctx context.Context, query *HolderQuery, nodes []
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(holder.IdIn(ids...))
+	query.Where(entholder.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -521,7 +521,7 @@ func (_q *ApiKeyQuery) sqlCount(ctx context.Context) (int, error) {
 }
 
 func (_q *ApiKeyQuery) querySpec() *sqlgraph.QuerySpec {
-	_spec := sqlgraph.NewQuerySpec(apikey.Table, apikey.Columns, sqlgraph.NewFieldSpec(apikey.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewQuerySpec(entapikey.Table, entapikey.Columns, sqlgraph.NewFieldSpec(entapikey.FieldId, field.TypeUuid))
 	_spec.From = _q.sql
 	if unique := _q.ctx.Unique; unique != nil {
 		_spec.Unique = *unique
@@ -530,17 +530,17 @@ func (_q *ApiKeyQuery) querySpec() *sqlgraph.QuerySpec {
 	}
 	if fields := _q.ctx.Fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, apikey.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entapikey.FieldId)
 		for i := range fields {
-			if fields[i] != apikey.FieldId {
+			if fields[i] != entapikey.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
 		if _q.withHolder != nil {
-			_spec.Node.AddColumnOnce(apikey.FieldHolderId)
+			_spec.Node.AddColumnOnce(entapikey.FieldHolderId)
 		}
 		if _q.withApp != nil {
-			_spec.Node.AddColumnOnce(apikey.FieldAppId)
+			_spec.Node.AddColumnOnce(entapikey.FieldAppId)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -568,10 +568,10 @@ func (_q *ApiKeyQuery) querySpec() *sqlgraph.QuerySpec {
 
 func (_q *ApiKeyQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	builder := sql.Dialect(_q.driver.Dialect())
-	t1 := builder.Table(apikey.Table)
+	t1 := builder.Table(entapikey.Table)
 	columns := _q.ctx.Fields
 	if len(columns) == 0 {
-		columns = apikey.Columns
+		columns = entapikey.Columns
 	}
 	selector := builder.Select(t1.Columns(columns...)...).From(t1)
 	if _q.sql != nil {

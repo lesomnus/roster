@@ -9,10 +9,10 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/group"
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/site"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	entgroup "github.com/lesomnus/roster/internal/ent/group"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entsite "github.com/lesomnus/roster/internal/ent/site"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -227,11 +227,11 @@ func (_c *GroupCreate) sqlSave(ctx context.Context) (*Group, error) {
 func (_c *GroupCreate) createSpec() (*Group, *sqlgraph.CreateSpec) {
 	var (
 		_node = &Group{config: _c.config}
-		_spec = sqlgraph.NewCreateSpec(group.Table, sqlgraph.NewFieldSpec(group.FieldId, field.TypeUuid))
+		_spec = sqlgraph.NewCreateSpec(entgroup.Table, sqlgraph.NewFieldSpec(entgroup.FieldId, field.TypeUuid))
 	)
 	if _c.stored != nil {
 		_stored := &Group{config: _c.config}
-		_spec.Returning = group.Columns
+		_spec.Returning = entgroup.Columns
 		_spec.ScanValues = _stored.scanValues
 		_spec.Assign = func(columns []string, values []any) error {
 			if err := _stored.assignValues(columns, values); err != nil {
@@ -246,42 +246,42 @@ func (_c *GroupCreate) createSpec() (*Group, *sqlgraph.CreateSpec) {
 		_spec.Id.Value = &id
 	}
 	if value, ok := _c.mutation.Alias(); ok {
-		_spec.SetField(group.FieldAlias, field.TypeString, value)
+		_spec.SetField(entgroup.FieldAlias, field.TypeString, value)
 		_node.Alias = value
 	}
 	if value, ok := _c.mutation.Name(); ok {
-		_spec.SetField(group.FieldName, field.TypeString, value)
+		_spec.SetField(entgroup.FieldName, field.TypeString, value)
 		_node.Name = value
 	}
 	if value, ok := _c.mutation.Desc(); ok {
-		_spec.SetField(group.FieldDesc, field.TypeString, value)
+		_spec.SetField(entgroup.FieldDesc, field.TypeString, value)
 		_node.Desc = value
 	}
 	if value, ok := _c.mutation.Labels(); ok {
-		_spec.SetField(group.FieldLabels, field.TypeJson, value)
+		_spec.SetField(entgroup.FieldLabels, field.TypeJson, value)
 		_node.Labels = value
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
-		_spec.SetField(group.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entgroup.FieldDateUpdated, field.TypeTime, value)
 		_node.DateUpdated = value
 	}
 	if value, ok := _c.mutation.DateErased(); ok {
-		_spec.SetField(group.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entgroup.FieldDateErased, field.TypeTime, value)
 		_node.DateErased = &value
 	}
 	if value, ok := _c.mutation.DateCreated(); ok {
-		_spec.SetField(group.FieldDateCreated, field.TypeTime, value)
+		_spec.SetField(entgroup.FieldDateCreated, field.TypeTime, value)
 		_node.DateCreated = value
 	}
 	if nodes := _c.mutation.TenantIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   group.TenantTable,
-			Columns: []string{group.TenantColumn},
+			Table:   entgroup.TenantTable,
+			Columns: []string{entgroup.TenantColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(tenant.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(enttenant.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {
@@ -294,11 +294,11 @@ func (_c *GroupCreate) createSpec() (*Group, *sqlgraph.CreateSpec) {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   group.SiteTable,
-			Columns: []string{group.SiteColumn},
+			Table:   entgroup.SiteTable,
+			Columns: []string{entgroup.SiteColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(site.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entsite.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {
@@ -311,11 +311,11 @@ func (_c *GroupCreate) createSpec() (*Group, *sqlgraph.CreateSpec) {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   group.AppTable,
-			Columns: []string{group.AppColumn},
+			Table:   entgroup.AppTable,
+			Columns: []string{entgroup.AppColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(holder.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entholder.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {

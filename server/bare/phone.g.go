@@ -8,7 +8,6 @@ import (
 	errors "errors"
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
-	phone "github.com/lesomnus/roster/internal/ent/phone"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
 	rstr "github.com/lesomnus/roster/rstr"
 	dialect "github.com/protobuf-orm/ent/dialect"
@@ -22,6 +21,10 @@ import (
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	uuid "uuid"
+)
+
+import (
+	entPhone "github.com/lesomnus/roster/internal/ent/phone"
 )
 
 type PhoneServiceServer struct {
@@ -57,7 +60,7 @@ func PhoneNarrow(ctx context.Context, scope Scope, p predicate.Phone) (predicate
 	ps := make([]predicate.Phone, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, phone.DateErasedIsNil())
+	ps = append(ps, entPhone.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -77,7 +80,7 @@ func PhoneNarrow(ctx context.Context, scope Scope, p predicate.Phone) (predicate
 	case 1:
 		return ps[0], nil
 	default:
-		return phone.And(ps...), nil
+		return entPhone.And(ps...), nil
 	}
 }
 
@@ -154,7 +157,7 @@ func (st PhoneServiceServer) create(ctx context.Context, req *rstr.PhoneAddReque
 	}
 	q.SetDateUpdated(st.now())
 	if req.HasDateCreated() {
-		q.SetDateCreated(req.GetDateCreated().AsTime())
+		q.SetDateCreated(written(req.GetDateCreated().AsTime()))
 	} else {
 		q.SetDateCreated(st.now())
 	}
@@ -279,35 +282,35 @@ func (s PhoneServiceServer) Get(ctx context.Context, req *rstr.PhoneGetRequest) 
 }
 
 func selectPhoneKey(q *ent.PhoneQuery) {
-	q.Select(phone.FieldId)
+	q.Select(entPhone.FieldId)
 }
 
 func PhoneSelectedFields(m *rstr.PhoneSelect) []string {
 	if m.GetAll() {
-		return phone.Columns
+		return entPhone.Columns
 	}
 
-	vs := make([]string, 0, len(phone.Columns))
+	vs := make([]string, 0, len(entPhone.Columns))
 	{
-		vs = append(vs, phone.FieldId)
+		vs = append(vs, entPhone.FieldId)
 	}
 	if m.GetNumber() {
-		vs = append(vs, phone.FieldNumber)
+		vs = append(vs, entPhone.FieldNumber)
 	}
 	if m.GetKind() {
-		vs = append(vs, phone.FieldKind)
+		vs = append(vs, entPhone.FieldKind)
 	}
 	if m.GetTenantId() {
-		vs = append(vs, phone.FieldTenantId)
+		vs = append(vs, entPhone.FieldTenantId)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, phone.FieldDateUpdated)
+		vs = append(vs, entPhone.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, phone.FieldDateErased)
+		vs = append(vs, entPhone.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, phone.FieldDateCreated)
+		vs = append(vs, entPhone.FieldDateCreated)
 	}
 
 	return vs
@@ -399,7 +402,7 @@ func PhoneGetKey(ctx context.Context, db *ent.Client, ref *rstr.PhoneRef) (uuid.
 var phoneOrmEntity = ormpatch.MustEntityOf(rstr.File_app_phone_proto, "Phone")
 
 var phonePatchColumns = entpatch.Columns{
-	1: phone.FieldId, 2: phone.HolderColumn, 8: phone.FieldNumber, 9: phone.FieldKind, 11: phone.FieldTenantId, 13: phone.FieldDateUpdated, 14: phone.FieldDateErased, 15: phone.FieldDateCreated}
+	1: entPhone.FieldId, 2: entPhone.HolderColumn, 8: entPhone.FieldNumber, 9: entPhone.FieldKind, 11: entPhone.FieldTenantId, 13: entPhone.FieldDateUpdated, 14: entPhone.FieldDateErased, 15: entPhone.FieldDateCreated}
 
 func (s PhoneServiceServer) apply(ctx context.Context, ref *rstr.PhoneRef, doc *patchpb.Patch, by string) (*rstr.Phone, error) {
 	plan := &ormpatch.Plan{Entity: phoneOrmEntity}
@@ -412,6 +415,14 @@ func (s PhoneServiceServer) apply(ctx context.Context, ref *rstr.PhoneRef, doc *
 			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
 		}
 		plan = v
+		for i, u := range plan.Writes {
+			switch u.Prop.Number() {
+			case 13, 14, 15:
+				if op, ok := u.Op.(ormpatch.SetColumn); ok {
+					plan.Writes[i].Op = ormpatch.SetColumn{Value: writtenTimestamp(op.Value)}
+				}
+			}
+		}
 	}
 
 	pred, mod, err := entpatch.Build(plan, phonePatchColumns, s.Db.Dialect())
@@ -437,7 +448,7 @@ func (s PhoneServiceServer) apply(ctx context.Context, ref *rstr.PhoneRef, doc *
 	}
 	at := &rstr.PhoneRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, phone.IdEQ(k))
+	p, err := s.narrow(ctx, entPhone.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
@@ -560,7 +571,7 @@ func (s PhoneServiceServer) Erase(ctx context.Context, req *rstr.PhoneRef) (*rst
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Phone.Query().Where(p).Select(phone.FieldId).Only(ctx)
+			v, err = st.Db.Phone.Query().Where(p).Select(entPhone.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -573,7 +584,7 @@ func (s PhoneServiceServer) Erase(ctx context.Context, req *rstr.PhoneRef) (*rst
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = phone.And(p, phone.IdEQ(v.Id))
+		p = entPhone.And(p, entPhone.IdEQ(v.Id))
 	}
 
 	tx.Writing()
@@ -618,7 +629,7 @@ func PhonePick(req *rstr.PhoneRef) (predicate.Phone, error) {
 		return nil, err
 	}
 
-	return phone.And(phone.DateErasedIsNil(), p), nil
+	return entPhone.And(entPhone.DateErasedIsNil(), p), nil
 }
 
 func pickPhone(req *rstr.PhoneRef) (predicate.Phone, error) {
@@ -627,7 +638,7 @@ func pickPhone(req *rstr.PhoneRef) (predicate.Phone, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return phone.IdEQ(v), nil
+			return entPhone.IdEQ(v), nil
 		}
 	case rstr.PhoneRef_Number_case:
 		k := req.GetNumber()
@@ -635,11 +646,11 @@ func pickPhone(req *rstr.PhoneRef) (predicate.Phone, error) {
 		if p, err := HolderPick(k.GetHolder()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "number.holder: %s", err)
 		} else {
-			ps = append(ps, phone.HasHolderWith(p))
+			ps = append(ps, entPhone.HasHolderWith(p))
 		}
-		ps = append(ps, phone.NumberEQ(k.GetNumber()))
-		ps = append(ps, phone.KindEQ(k.GetKind()))
-		return phone.And(ps...), nil
+		ps = append(ps, entPhone.NumberEQ(k.GetNumber()))
+		ps = append(ps, entPhone.KindEQ(k.GetKind()))
+		return entPhone.And(ps...), nil
 	case rstr.PhoneRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Phone")
 	default:

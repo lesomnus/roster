@@ -6,7 +6,6 @@ package bare
 import (
 	context "context"
 	ent "github.com/lesomnus/roster/internal/ent"
-	continuation "github.com/lesomnus/roster/internal/ent/continuation"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
 	rstr "github.com/lesomnus/roster/rstr"
 	dialect "github.com/protobuf-orm/ent/dialect"
@@ -18,6 +17,10 @@ import (
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	uuid "uuid"
+)
+
+import (
+	entContinuation "github.com/lesomnus/roster/internal/ent/continuation"
 )
 
 type ContinuationServiceServer struct {
@@ -53,7 +56,7 @@ func ContinuationNarrow(ctx context.Context, scope Scope, p predicate.Continuati
 	ps := make([]predicate.Continuation, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, continuation.DateErasedIsNil())
+	ps = append(ps, entContinuation.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -73,7 +76,7 @@ func ContinuationNarrow(ctx context.Context, scope Scope, p predicate.Continuati
 	case 1:
 		return ps[0], nil
 	default:
-		return continuation.And(ps...), nil
+		return entContinuation.And(ps...), nil
 	}
 }
 
@@ -154,11 +157,11 @@ func (st ContinuationServiceServer) create(ctx context.Context, req *rstr.Contin
 		}
 	}
 	if req.HasDateExpired() {
-		q.SetDateExpired(req.GetDateExpired().AsTime())
+		q.SetDateExpired(written(req.GetDateExpired().AsTime()))
 	}
 	q.SetDateUpdated(st.now())
 	if req.HasDateCreated() {
-		q.SetDateCreated(req.GetDateCreated().AsTime())
+		q.SetDateCreated(written(req.GetDateCreated().AsTime()))
 	} else {
 		q.SetDateCreated(st.now())
 	}
@@ -283,41 +286,41 @@ func (s ContinuationServiceServer) Get(ctx context.Context, req *rstr.Continuati
 }
 
 func selectContinuationKey(q *ent.ContinuationQuery) {
-	q.Select(continuation.FieldId)
+	q.Select(entContinuation.FieldId)
 }
 
 func ContinuationSelectedFields(m *rstr.ContinuationSelect) []string {
 	if m.GetAll() {
-		return continuation.Columns
+		return entContinuation.Columns
 	}
 
-	vs := make([]string, 0, len(continuation.Columns))
+	vs := make([]string, 0, len(entContinuation.Columns))
 	{
-		vs = append(vs, continuation.FieldId)
+		vs = append(vs, entContinuation.FieldId)
 	}
 	if m.GetSatisfied() {
-		vs = append(vs, continuation.FieldSatisfied)
+		vs = append(vs, entContinuation.FieldSatisfied)
 	}
 	if m.GetSecret() {
-		vs = append(vs, continuation.FieldSecret)
+		vs = append(vs, entContinuation.FieldSecret)
 	}
 	if m.GetIssuedTo() {
-		vs = append(vs, continuation.FieldIssuedTo)
+		vs = append(vs, entContinuation.FieldIssuedTo)
 	}
 	if m.GetMeteredBy() {
-		vs = append(vs, continuation.FieldMeteredBy)
+		vs = append(vs, entContinuation.FieldMeteredBy)
 	}
 	if m.GetDateExpired() {
-		vs = append(vs, continuation.FieldDateExpired)
+		vs = append(vs, entContinuation.FieldDateExpired)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, continuation.FieldDateUpdated)
+		vs = append(vs, entContinuation.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, continuation.FieldDateErased)
+		vs = append(vs, entContinuation.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, continuation.FieldDateCreated)
+		vs = append(vs, entContinuation.FieldDateCreated)
 	}
 
 	return vs
@@ -390,7 +393,7 @@ func (s ContinuationServiceServer) Erase(ctx context.Context, req *rstr.Continua
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Continuation.Query().Where(p).Select(continuation.FieldId).Only(ctx)
+			v, err = st.Db.Continuation.Query().Where(p).Select(entContinuation.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -403,7 +406,7 @@ func (s ContinuationServiceServer) Erase(ctx context.Context, req *rstr.Continua
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = continuation.And(p, continuation.IdEQ(v.Id))
+		p = entContinuation.And(p, entContinuation.IdEQ(v.Id))
 	}
 
 	tx.Writing()
@@ -448,7 +451,7 @@ func ContinuationPick(req *rstr.ContinuationRef) (predicate.Continuation, error)
 		return nil, err
 	}
 
-	return continuation.And(continuation.DateErasedIsNil(), p), nil
+	return entContinuation.And(entContinuation.DateErasedIsNil(), p), nil
 }
 
 func pickContinuation(req *rstr.ContinuationRef) (predicate.Continuation, error) {
@@ -457,10 +460,10 @@ func pickContinuation(req *rstr.ContinuationRef) (predicate.Continuation, error)
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return continuation.IdEQ(v), nil
+			return entContinuation.IdEQ(v), nil
 		}
 	case rstr.ContinuationRef_Secret_case:
-		return continuation.SecretEQ(req.GetSecret()), nil
+		return entContinuation.SecretEQ(req.GetSecret()), nil
 	case rstr.ContinuationRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Continuation")
 	default:

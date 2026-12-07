@@ -825,6 +825,8 @@ account:
   # deployment_key: left out -- one rk_ made at start, narrowed per request to
   # the holder each tenant nominated. A process of its own names it: ${file:…}
   # from `roster account provision`. (`tenant_keys:` is a tenant running its own copy.)
+  # limit:                                # tries one address may make; nothing is counted unless said
+  #   address: { from: CF-Connecting-IP, burst: 20, every: 3s }   # the header its proxy writes, or peer
 
 ldap:
   addr: :389
@@ -841,14 +843,18 @@ login:                                    # only with Hydra in front; see login.
   # deployment_key: left out -- one rk_ made at start, narrowed per request. A
   # process of its own names it: ${file:…} from `roster login provision`, or
   # the key itself in ROSTER_LOGIN_DEPLOYMENT_KEY
+  # tenants: [guests]                     # serve these alone, asking about no other; every tenant that
+                                          # nominated the key if left out (login.md, A door for some tenants only)
 
   consent: skip                           # ask draws a screen instead; a device's flow is always drawn one
   base: https://login.contoso.example     # the origin every connection's redirect is under
-  enrol: invited                          # invited | expected | enrolling
+  enrol: invited                          # invited | expected | domains | enrolling; a tenant's config.enrol narrows it
   # private_hosts: [idp.corp.example]     # as account's: where a provider may be asked
   page: { dir: /usr/share/roster/login }
   remember: 1h
   seal: ["${env:LOGIN_SEAL}"]
+  # limit:                                # as account's (A front door on the internet, below)
+  #   address: { from: CF-Connecting-IP, burst: 20, every: 3s }
 
 scim:                                     # where a directory provisions people; see scim.md
   addr: :8092                             # a listener of its own, and /scim/v2 is all it serves
@@ -861,6 +867,24 @@ where the app starts, so one written with anything between `://` and `@` is
 refused at start, by its key and without the address. A proxy in front of
 Hydra's admin API that wants a credential is given it in `login.hydra.header`,
 `Name: value`, whose values `roster config` never prints.
+
+**A Login App of its own, outside, for some tenants only.** `roster login serve`
+as a process of its own, with a Hydra of its own, on the internet for a tenant
+of outsiders, is installed in that tenant as an app and not provisioned:
+`roster --as admin app install --tenant guests --allow "$(roster login methods
+--tenants | paste -sd, -)" outside`, `roster --as admin control key add
+--narrowed outside` for its `login.deployment_key`, and `login.tenants:
+[guests]`. Then which tenant a name is and whose sessions end are asked as its
+nominee in `guests`, and nothing it calls names no tenant or another one. It
+must not run `roster login provision`, which rotates the inside door's key away
+and nominates it everywhere, nor be called `login`, whose role would be the
+inside door's `login-app`. It is one replica or routed sticky, since a
+provider's round trip is held in the process; it reaches roster's data plane
+with no client certificate, so that port is opened to it by the network and to
+nothing else outside; and relying parties of both issuers key a person by issuer
+and subject together, with client identifiers that differ between the two
+Hydras. [login.md](login.md), *A door for some tenants only*, is all of it, and
+says what the account app would reach outside, where it has no such setting.
 
 **How many connections the directory holds is the deployment's to say.**
 `ldap.max_conns` is how many it holds at once, and `ldap.max_conns_per_addr`
@@ -935,6 +959,82 @@ tenant a flow is about is Hydra's word -- but a browser that says no
 `localhost`, is believed by its `Origin` against the `Host` the request arrived
 with: a development rig behind something that rewrites `Host` answers that
 browser 403.
+
+### A front door on the internet
+
+The account app and the Login App are what a deployment puts on the internet,
+and this is together what such a deployment sets, and what each does and does
+not stop.
+
+**`limit.address`, under `account:` and `login:`, counts the tries of one
+address**, and nothing is counted unless it is said:
+
+```yaml
+login:            # and account:
+  limit:
+    address:
+      from: CF-Connecting-IP   # the header the deployment's proxy writes the client's address in; peer is the connection's own
+      burst: 20                # how many tries one address may make at once
+      every: 3s                # and how often one more is allowed after that
+```
+
+A try is a request by somebody not signed in at a secret, at a provider's round
+trip or at having mail sent: the first form and its continuation, a provider's
+round trip begun, and at the Login App a device's code typed, and at the account
+app a recovery asked for, a mailed link spent (one that recovers an account,
+confirms an address or deletes one) and a terminal's code asked for. One past
+the allowance is answered `429` with `Retry-After` and a sentence, and nothing
+else happens: roster is not asked, no secret is checked, nothing counts against
+anybody's lockout, no round trip is begun and no mail is sent. A page and its
+assets, what a provider sends a browser back with, a terminal's poll and
+whatever a signed-in person does are not counted. An IPv4 address is one count
+and an IPv6 address is counted with its /64; at most 65,536 addresses are
+remembered, the one idle longest forgotten first, which costs it nothing but a
+full allowance. All three keys are said or none is, and a header's name must be
+one; otherwise the door does not start, naming the key.
+
+**A page's server lists no directory.** A directory of the build with no
+`index.html` in it (`/assets/`, `/assets`) is answered as a name that is no
+file: `404` at the account page and the Login App's, the document at the two
+consoles. Nothing says what is in it, or that it is there.
+
+**`from` is the deployment's to say, because only it knows.** Behind an ingress
+every request arrives from the ingress, so counting the connection's own address
+(`peer`) is one allowance for everybody; `peer` is for a door nothing stands in
+front of. A header named is the deployment saying **every request reaches the
+door through a proxy that sets it**. Where that is not true -- the door's port
+reachable some other way, or a proxy that passes on what the client sent --
+whoever reaches it that way writes the header themselves, and either evades the
+limit with a new address each time or spends somebody else's. The first address
+is read where the header holds a list, and nothing else of it: there is no list
+of trusted proxies and no walk of `X-Forwarded-For`. A request with no address
+there is counted with every other such, so a proxy that stops writing the header
+does not open the door, and that is logged once a minute while it goes on.
+
+**`server.limit`** (`rate`, `burst`) is roster's own, off unless said, and
+counts by tenant. A front door's calls are all of the tenant a request is about,
+so it bounds what one tenant's door asks of roster and nothing about who is
+asking it.
+
+**`vouch.lockout`** counts on the account: ten wrong answers in a row close it
+for fifteen minutes unless said ([below](#passwords-and-what-closes-an-account)).
+What it stops is guessing at one account, ten tries a quarter of an hour. What it
+does not stop is closing one: whoever can name an account closes it from
+anywhere, as often as they like. With `limit.address` an address closes no more
+accounts than its allowance reaches -- with the numbers above two at once, then
+one every thirty seconds -- and twenty tries at one account close it once, by
+the tenth, the ten after it answered as closed and counting nothing.
+
+**Two replicas are two counts.** `limit.address` and `server.limit` are each
+counted in the process that answers, so two replicas of a door are two
+allowances for every address; the lockout is a row, and counts once. A Login App is one replica or routed sticky anyway, since a
+provider's round trip is held in the process
+([login.md](login.md), *A door for some tenants only*).
+
+**The breached-password check is at setting a password, not at trying one.**
+`vouch.breached` refuses a password from the corpus when it is set
+(`Credential.Set`); a try at a password is checked against the account's own,
+and the lockout and this limit are what bound how many.
 
 ### The front door's mail
 
@@ -1115,7 +1215,10 @@ reads with `${file:}`, and a key that was written down is left exactly as writte
 a reference that resolves to nothing is a refusal, never a fresh key made quietly
 over it. The role is written as exactly the app's list on every run, so a release
 whose app calls something more -- the account app's `EmailService/Attest`, which
-it was missing -- is a restart in one process and `provision` run again in five.
+it was missing, or both apps' `FrontService/WhereFrom`, which a tenant at
+`config.enrol: domains` is read with -- is a restart in one process and
+`provision` run again in five. So is an `enrol` moved to `domains` or
+`enrolling`, which is what puts `HolderService/Add` on the role.
 The directory's key is still yours to write either way:
 `roster --as admin control key add --allow /roster.NominationService/List directory`, and
 `roster app install --tenant … --allow … directory` in each tenant it serves.
@@ -1127,8 +1230,8 @@ answered `400` and starts again, and a restart ends the round trips under way.
 Run one replica of each, or keep a browser at the replica it began at. A
 sign-in by password has no such state.
 
-One replica is also what makes a first sign-in one person. Under `enrolling` a
-front door looks for an account, and where there is none makes the person and
+One replica is also what makes a first sign-in one person. Under `enrolling` or
+`domains` a front door looks for an account, and where there is none makes the person and
 links them; arrivals of one account take turns inside a process, and nothing
 orders them across two. Somebody new who arrives at two replicas in one moment
 is signed in at both as one person, and may leave a second, with a name nobody
@@ -1287,6 +1390,8 @@ resources:
       front_door: https://account.contoso.example
       profile: { fill: true }            # a sign-in fills a blank name and picture
       leave: false                       # whether people may delete their own account
+      enrol: domains                     # who a sign-in makes a person of, under the front door's enrol
+      routed_only: false                 # whether a domain's people sign in through its connection only
   - kind: Connection
     tenant: contoso
     name: entra
@@ -1415,7 +1520,30 @@ so a file that does not mention it never turns passwords off by omission, and
 nothing more, from a file exactly as from a form. `config.leave` is whether the
 tenant's people may delete their own account (`MeService.Leave`), off unless a
 file or the admin console says so, and like the others a file that does not mention it
-leaves it as it is.
+leaves it as it is. `config.enrol` is who a sign-in through a provider may make
+a person of in the tenant -- `invited`, `expected`, `domains` or `enrolling`,
+the words of `login.enrol` -- and narrows the front door's own `enrol`, never
+widening it; left out, it is left as it is, and a tenant that never said one
+gets the front door's ([login.md](login.md) § *Putting people in, and letting
+them arrive*). Over the wire, and to `roster tenant update`, it is the enum's
+name, `"enrol":"TENANT_ENROL_DOMAINS"`, inside a `config` that `Update` writes
+whole, so the rest of the settings go with it as they are. `config.routed_only`
+is whether people with a proved address at one of the tenant's mail domains that
+names a connection sign in through that connection only -- refused every other
+connection and a password -- off unless said, and left as it is by a file that
+does not mention it, and `"routed_only":true` in the `config` that `roster
+tenant update` sends whole. Before turning it on, read what it does not do
+([login.md](login.md) § *A domain's people, through their domain's connection
+only*): it ends no session already out, the accounts the domain's people
+connected elsewhere stay and stop signing them in, and somebody whose address
+there was proved another way and who has no account at its connection signs in
+nowhere until an administrator erases the address or links them. Where the
+directory is down, the way back is the box: `roster --as admin tenant update`
+asks no rule and turns it off; a password reset does not help, since the
+password is what it refuses them. And a setting the file does not say is carried as the row has
+it, whatever the setting: applying a file writes the tenant's settings as they
+are stored with what the file says written over them, so a setting added to
+roster after the file was written is not erased by it.
 
 **So a declared tenant is the file's in part.** What the file says is the
 file's: its `alias`, its `name` and `desc` (said or empty, and written either
@@ -1672,8 +1800,8 @@ in, so the connection names that directory's issuer, which is the third row.
   that matched an invitation by the bare `email` of a token from any directory
   would hand that user whichever account carries it -- the mistake known as
   nOAuth. So with no `xms_edov` every address from Microsoft is kept
-  unverified: `expected` finds nobody through it by address, `enrolling` names
-  nobody by it, and a tenant's Slack is asked about nobody by it. Microsoft's
+  unverified: `expected` finds nobody through it by address, `domains` makes
+  nobody by it, `enrolling` names nobody by it, and a tenant's Slack is asked about nobody by it. Microsoft's
   manifest reference says a registration for personal accounts as well as
   directories cannot use optional claims; where that holds, nothing a `common`
   connection hands over is verified, and people are found by their subject.
@@ -2276,7 +2404,7 @@ answer then shuts out everybody who signs in that way, an administrator at a
 console among them, and the box, which asks no hook, is where it is put right.
 Making a person is not a way in: a
 hook that covers `HolderService/Add` is asked about a person a first sign-in
-makes where a tenant enrols them (`login.enrol: enrolling`), so while such a
+makes where a tenant enrols them (`login.enrol: enrolling` or `domains`), so while such a
 hook is down nobody new is made, and everybody who exists still signs in. Nor
 is it asked about a read; about
 the control plane's own rows; about what roster writes for itself -- a sweep, a

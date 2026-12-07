@@ -6,10 +6,11 @@ import (
 	"context"
 
 	"github.com/lesomnus/roster/internal/ent/predicate"
-	"github.com/lesomnus/roster/internal/ent/sitemembership"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
+
+	entsitemembership "github.com/lesomnus/roster/internal/ent/sitemembership"
 )
 
 // SiteMembershipDelete is the builder for deleting a SiteMembership entity.
@@ -40,7 +41,7 @@ func (_d *SiteMembershipDelete) ExecX(ctx context.Context) int {
 }
 
 func (_d *SiteMembershipDelete) sqlExec(ctx context.Context) (int, error) {
-	_spec := sqlgraph.NewDeleteSpec(sitemembership.Table, sqlgraph.NewFieldSpec(sitemembership.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewDeleteSpec(entsitemembership.Table, sqlgraph.NewFieldSpec(entsitemembership.FieldId, field.TypeUuid))
 	if ps := _d.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -74,7 +75,7 @@ func (_d *SiteMembershipDeleteOne) Exec(ctx context.Context) error {
 	case err != nil:
 		return err
 	case n == 0:
-		return &NotFoundError{sitemembership.Label}
+		return &NotFoundError{entsitemembership.Label}
 	default:
 		return nil
 	}

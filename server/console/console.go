@@ -24,6 +24,7 @@ package console
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"google.golang.org/grpc"
@@ -37,6 +38,7 @@ import (
 
 	"github.com/lesomnus/roster/internal/ent"
 	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/front"
 	"github.com/lesomnus/roster/server/vouch"
 	"google.golang.org/protobuf/proto"
 )
@@ -123,9 +125,10 @@ type authed struct {
 
 func (a authed) SignIn(ctx context.Context, req *app.AuthSignInRequest) (*app.AuthSignInResponse, error) {
 	link, attempt := req.GetLink(), req.GetContinuation()
-	named := req.GetAlias() != ""
+	alias, address := req.GetAlias(), req.GetAddress()
+	named := alias != "" || address != ""
 	// `secret` is what is proved at whichever step this is: the password
-	// beside an alias, the second factor beside a continuation. So one request
+	// beside an alias or an address, the second factor beside a continuation. So one request
 	// cannot carry both, and the step is told by `continuation` alone.
 	secret := len(req.GetSecret()) != 0
 	factor := req.GetKind() != "" || req.GetName() != ""
@@ -156,21 +159,53 @@ func (a authed) SignIn(ctx context.Context, req *app.AuthSignInRequest) (*app.Au
 			"continuation: a proof continues an attempt, and this names none")
 	}
 
+	if alias != "" && address != "" {
+		return nil, status.Error(codes.InvalidArgument, "who: an alias, or an address; not both")
+	}
 	if !named || !secret {
-		return nil, status.Error(codes.InvalidArgument, "both an alias and a password, as secret")
+		return nil, status.Error(codes.InvalidArgument, "both an alias or an address, and a password, as secret")
 	}
 
 	// Which tenant, by the identifier `door` has just read: `VouchWho` takes
 	// either, as a `TenantRef` does.
-	door, err := a.door(ctx)
+	door, t, err := a.doorOf(ctx)
 	if err != nil {
 		return nil, err
 	}
 
+	// An address whose people sign in through their domain's connection only,
+	// where the tenant says they do: no secret is checked, and the refusal says
+	// where they sign in, in the words `Vouch.Accept` refuses another
+	// connection with. What was typed is an address where it came as one, and
+	// where it came as an alias holding an `@`, which no alias does -- a page
+	// from before `address`. It is about the domain and nobody at it -- one read
+	// of a mail domain, the same for every address of it, before anybody is
+	// looked for -- and under that setting such an address signs nobody in by
+	// a secret, whoever holds it (`vouch.Routed`). A tenant that has not said
+	// it is asked nothing more: the setting is on the row `doorOf` read.
+	field, typed := "address", address
+	if typed == "" {
+		field, typed = "alias", alias
+	}
+	if vouch.RoutedOnly(t) && strings.Contains(typed, "@") {
+		to, err := vouch.RoutesTo(ctx, a.s, t.GetId(), typed)
+		if err != nil {
+			return nil, err
+		}
+		if to != "" {
+			said := vouch.Route{Domains: []string{front.Domain(typed)}, Connections: []string{to}}.Said()
+
+			return nil, status.Error(codes.FailedPrecondition, field+": "+said)
+		}
+	}
+
+	// By address as the front doors' forms are: `vouch.byAddress`, a proved
+	// address only, and for anything else the answer a wrong secret gets.
 	res, err := a.v.VerifyAt(ctx, door, app.VouchVerifyRequest_builder{
 		Who: app.VouchWho_builder{
-			Tenant: app.VouchTenant_builder{Id: door.Bytes()}.Build(),
-			Alias:  req.GetAlias(),
+			Tenant:  app.VouchTenant_builder{Id: door.Bytes()}.Build(),
+			Alias:   alias,
+			Address: address,
 		}.Build(),
 		Secret: req.GetSecret(),
 	}.Build())
@@ -238,9 +273,17 @@ func (a authed) answered(ctx context.Context, res *app.VouchVerifyResponse) (*ap
 // was issued to and nobody else; a key's actor is a row of another kind and
 // never equals it, and another tenant's name is another tenant's door.
 func (a authed) door(ctx context.Context) (pdid.Id, error) {
+	id, _, err := a.doorOf(ctx)
+
+	return id, err
+}
+
+// doorOf is [authed.door] with the tenant's row it was read from, config and
+// all, for the first form, which asks one setting of it.
+func (a authed) doorOf(ctx context.Context) (pdid.Id, *app.Tenant, error) {
 	tenant, err := a.whose(ctx)
 	if err != nil {
-		return pdid.Nil, err
+		return pdid.Nil, nil, err
 	}
 
 	t, err := a.s.Tenant().Get(ctx, app.TenantGetRequest_builder{
@@ -250,18 +293,18 @@ func (a authed) door(ctx context.Context) (pdid.Id, error) {
 		if status.Code(err) == codes.NotFound {
 			// A name whose tenant has gone since it was resolved: nobody signs
 			// in there, and it is answered as nobody.
-			return pdid.Nil, status.Error(codes.Unauthenticated, "no")
+			return pdid.Nil, nil, status.Error(codes.Unauthenticated, "no")
 		}
 
-		return pdid.Nil, err
+		return pdid.Nil, nil, err
 	}
 
 	id, err := pdid.From(t.GetId())
 	if err != nil {
-		return pdid.Nil, err
+		return pdid.Nil, nil, err
 	}
 
-	return id, nil
+	return id, t, nil
 }
 
 // handed is a sign-in by a link a front door handed the browser: the person

@@ -29,6 +29,7 @@ func TestTheFrontDoorsQuestionsHaveCommands(t *testing.T) {
 	}.Build())
 	x.NoError(err)
 
+	enrolConnection(t, ctx, b.Server.Ungated, app.TenantRef_builder{Id: b.Tenant.GetId()}.Build(), "entra")
 	_, err = b.Server.Ungated.MailDomain().Add(ctx, app.MailDomainAddRequest_builder{
 		Tenant:   app.TenantRef_builder{Id: b.Tenant.GetId()}.Build(),
 		Name:     "newco.com",

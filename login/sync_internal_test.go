@@ -132,7 +132,7 @@ func TestAStreamRosterEndedIsAskedForAgain(t *testing.T) {
 	r := &ended{}
 	a := &App{sync: r, outs: newSignOuts(time.Now())}
 	done := make(chan error, 1)
-	go func() { done <- a.watch(ctx) }()
+	go func() { done <- a.watch(ctx, "") }()
 
 	require.Eventually(t, func() bool { return r.asked.Load() > 1 },
 		10*time.Second, 20*time.Millisecond, "a stream that ended was the last one asked for")

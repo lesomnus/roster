@@ -161,10 +161,22 @@ func mailboxed(field, v string) error {
 // The two erases this file makes itself -- an unproved address giving way to
 // whoever proved it (`moved`, `attested`) -- go through the layer below and
 // are not asked: there the rule is the proof.
+//
+// And a person's own erase of a proved address at a mail domain that routes
+// to a connection is refused, where their tenant says its domains' people
+// sign in through their domain's connection only: it is what makes them one
+// of those people, and they do not step out of it themselves
+// ([coreEmail.ownRoutedAddress]). An administrator's is not refused.
 func (s coreEmail) Erase(ctx context.Context, req *app.EmailRef) (*app.EmailEraseResponse, error) {
 	v, err := s.EmailServiceServer.Get(ctx, app.EmailGetRequest_builder{
-		Ref:    req,
-		Select: app.EmailSelect_builder{Holder: app.HolderSelect_builder{}.Build()}.Build(),
+		Ref: req,
+		Select: app.EmailSelect_builder{
+			Holder: app.HolderSelect_builder{}.Build(),
+			// What [coreEmail.ownRoutedAddress] asks of it.
+			Address:      z.Ptr(true),
+			DateVerified: z.Ptr(true),
+			TenantId:     z.Ptr(true),
+		}.Build(),
 	}.Build())
 	if status.Code(err) == codes.NotFound {
 		return s.EmailServiceServer.Erase(ctx, req)
@@ -173,6 +185,12 @@ func (s coreEmail) Erase(ctx context.Context, req *app.EmailRef) (*app.EmailEras
 		return nil, err
 	}
 	if err := s.mayTakeAWayIn(ctx, "ref", v.GetHolder().GetId()); err != nil {
+		return nil, err
+	}
+	// And not by a domain's person, of the address that makes them one,
+	// where their tenant says they sign in through its connection only
+	// (`routed.go`).
+	if err := s.ownRoutedAddress(ctx, v); err != nil {
 		return nil, err
 	}
 
@@ -204,6 +222,14 @@ func (s coreEmail) Erase(ctx context.Context, req *app.EmailRef) (*app.EmailEras
 //
 // See [coreEmail.Confirm] for where the address actually moves, and
 // `email_svc.ext.proto` for why a **proved** address does not.
+//
+// # And not an address a connection proves
+//
+// Where the tenant says its domains' people sign in through their domain's
+// connection only, an address at a mail domain that names a connection is
+// proved by that connection's word and by nothing else: a mailbox proved
+// here would make its holder one of those people on a link's word
+// ([coreEmail.mailboxRouted]). `Confirm` asks it again.
 func (s coreEmail) Claim(ctx context.Context, req *app.EmailClaimRequest) (*app.EmailClaimResponse, error) {
 	f, ok := frame.From(ctx)
 	if !ok || f.Actor.IsZero() {
@@ -218,9 +244,15 @@ func (s coreEmail) Claim(ctx context.Context, req *app.EmailClaimRequest) (*app.
 			Holder:       app.HolderSelect_builder{}.Build(),
 			// And the address's tenant, which a claimant has to be of.
 			TenantId: z.Ptr(true),
+			// And the address, which a routed domain's is proved by its
+			// connection alone ([coreEmail.mailboxRouted]).
+			Address: z.Ptr(true),
 		}.Build(),
 	}.Build())
 	if err != nil {
+		return nil, err
+	}
+	if err := s.mailboxRouted(ctx, v.GetTenantId(), v.GetAddress()); err != nil {
 		return nil, err
 	}
 
@@ -292,7 +324,7 @@ func (s coreEmail) Claim(ctx context.Context, req *app.EmailClaimRequest) (*app.
 		return nil, err
 	}
 
-	if _, err := s.Next().Link().Add(ctx, app.LinkAddRequest_builder{
+	row, err := s.Next().Link().Add(ctx, app.LinkAddRequest_builder{
 		// The **claimant**, which for the ordinary shape is the row's own holder
 		// and so is what this always wrote. `Confirm` reads it to decide whether
 		// there is anything to move, and `Vouch.Redeem` cannot read it at all --
@@ -303,11 +335,14 @@ func (s coreEmail) Claim(ctx context.Context, req *app.EmailClaimRequest) (*app.
 		Secret:      sum,
 		IssuedTo:    f.Actor.Bytes(),
 		DateExpired: timestamppb.New(expires),
-	}.Build()); err != nil {
+	}.Build())
+	if err != nil {
 		return nil, err
 	}
 
-	return app.EmailClaimResponse_builder{Token: token, DateExpired: timestamppb.New(expires)}.Build(), nil
+	// The row's expiry and not the one computed above: the store keeps it to
+	// the microsecond, and the caller is told what a read of the row gives.
+	return app.EmailClaimResponse_builder{Token: token, DateExpired: row.GetDateExpired()}.Build(), nil
 }
 
 // provable refuses a link for somebody nothing is proved for: erased or
@@ -392,17 +427,35 @@ func (s coreEmail) Attest(ctx context.Context, req *app.EmailAttestRequest) (*ap
 
 	who, err := s.Next().Holder().Get(ctx, app.HolderGetRequest_builder{
 		Ref:    req.GetHolder(),
-		Select: app.HolderSelect_builder{Tenant: app.TenantSelect_builder{}.Build()}.Build(),
+		Select: app.HolderSelect_builder{Tenant: app.TenantSelect_builder{Config: z.Ptr(true)}.Build()}.Build(),
 	}.Build())
 	if err != nil {
 		return nil, err
 	}
 
-	by, err := s.vouching(ctx, req.GetVouchedBy(), who.GetId())
+	by, provider, err := s.vouching(ctx, req.GetVouchedBy(), who.GetId())
 	if err != nil {
 		return nil, err
 	}
 	req.SetVouchedBy(by)
+
+	// An address at a mail domain that routes to a connection, where the
+	// tenant says its domains' people sign in through it only, is proved by
+	// that connection's word and by no other provider's: written or stamped
+	// on another's, it would make somebody one of those people on the word of
+	// a provider that is not their directory (`routed.go`). Neither written
+	// nor stamped, then; the front doors do not offer it (`arrives`).
+	if !s.deployment(ctx) {
+		to, err := s.routedAddress(ctx, who.GetTenant(), req.GetAddress())
+		if err != nil {
+			return nil, err
+		}
+		if to != "" && to != provider {
+			return nil, status.Errorf(codes.FailedPrecondition,
+				"address: people with an address at %s sign in here through %s only, and such an address is proved by %s's word alone, not by %s's",
+				front.Domain(req.GetAddress()), to, to, provider)
+		}
+	}
 
 	// Through the wall, by address alone -- which is the read `Email`'s `at`
 	// index exists for -- so this finds the row whoever holds it, within the
@@ -496,20 +549,44 @@ func (s coreEmail) Attest(ctx context.Context, req *app.EmailAttestRequest) (*ap
 // saying *this person's address is this* in the token it signed them in with:
 // somebody else's identity says nothing of them, and written here it would
 // read as if it had.
-func (s coreEmail) vouching(ctx context.Context, ref *app.IdentityRef, whose []byte) (*app.IdentityRef, error) {
+//
+// What it answers beside the reference is the provider the identity is at,
+// whose word the attestation is.
+func (s coreEmail) vouching(ctx context.Context, ref *app.IdentityRef, whose []byte) (*app.IdentityRef, string, error) {
 	v, err := s.Next().Identity().Get(ctx, app.IdentityGetRequest_builder{
 		Ref:    ref,
-		Select: app.IdentitySelect_builder{Holder: app.HolderSelect_builder{}.Build()}.Build(),
+		Select: app.IdentitySelect_builder{Holder: app.HolderSelect_builder{}.Build(), Provider: z.Ptr(true)}.Build(),
 	}.Build())
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if !bytes.Equal(v.GetHolder().GetId(), whose) {
-		return nil, status.Error(codes.InvalidArgument,
+		return nil, "", status.Error(codes.InvalidArgument,
 			"vouched_by: an identity of the person the address is for; somebody else's says nothing of them")
 	}
 
-	return app.IdentityRef_builder{Id: v.GetId()}.Build(), nil
+	return app.IdentityRef_builder{Id: v.GetId()}.Build(), v.GetProvider(), nil
+}
+
+// mailboxRouted refuses a mailbox's proof of an address at a mail domain of
+// `tenant` that routes to a connection, where the tenant says its domains'
+// people sign in through it only: such an address is proved by that
+// connection's word alone ([provedByMailbox]). The deployment's own work is
+// not asked.
+func (s coreEmail) mailboxRouted(ctx context.Context, tenant []byte, address string) error {
+	if s.deployment(ctx) {
+		return nil
+	}
+	t, err := s.routedTenant(ctx, tenant)
+	if err != nil {
+		return err
+	}
+	to, err := s.routedAddress(ctx, t, address)
+	if err != nil || to == "" {
+		return err
+	}
+
+	return provedByMailbox("ref", address, to)
 }
 
 // Confirm spends a verification link and stamps its address.
@@ -571,7 +648,8 @@ func (s coreEmail) Confirm(ctx context.Context, req *app.EmailConfirmRequest) (*
 			IssuedTo:    z.Ptr(true),
 			DateExpired: z.Ptr(true),
 			Leave:       z.Ptr(true),
-			Email:       app.EmailSelect_builder{}.Build(),
+			// With the address, for [coreEmail.mailboxRouted] below.
+			Email: app.EmailSelect_builder{Address: z.Ptr(true), TenantId: z.Ptr(true)}.Build(),
 			// Whose claim it is, which for an ordinary verification is the row's
 			// own holder and for a claim is somebody else. Read here rather than
 			// assumed, which is the difference between stamping a row and moving
@@ -626,6 +704,13 @@ func (s coreEmail) Confirm(ctx context.Context, req *app.EmailConfirmRequest) (*
 	h := l.GetHolder()
 	if gone := len(h.GetTenant().GetId()) == 0; gone || h.GetDateDisabled() != nil || h.GetTenant().GetDateClosed() != nil {
 		return nil, no
+	}
+
+	// And not an address its connection proves, which a link minted before
+	// the tenant said so is not to prove either ([coreEmail.Claim]). Before
+	// the spend, as the refusals above are.
+	if err := s.mailboxRouted(ctx, l.GetEmail().GetTenantId(), l.GetEmail().GetAddress()); err != nil {
+		return nil, err
 	}
 
 	// Spent first, so two confirmations of one link are one: the second finds

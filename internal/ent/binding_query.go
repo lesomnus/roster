@@ -8,12 +8,12 @@ import (
 	"math"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/binding"
-	"github.com/lesomnus/roster/internal/ent/group"
-	"github.com/lesomnus/roster/internal/ent/holder"
+	entbinding "github.com/lesomnus/roster/internal/ent/binding"
+	entgroup "github.com/lesomnus/roster/internal/ent/group"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/lesomnus/roster/internal/ent/predicate"
-	"github.com/lesomnus/roster/internal/ent/role"
-	"github.com/lesomnus/roster/internal/ent/site"
+	entrole "github.com/lesomnus/roster/internal/ent/role"
+	entsite "github.com/lesomnus/roster/internal/ent/site"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -24,7 +24,7 @@ import (
 type BindingQuery struct {
 	config
 	ctx        *QueryContext
-	order      []binding.OrderOption
+	order      []entbinding.OrderOption
 	inters     []Interceptor
 	predicates []predicate.Binding
 	withRole   *RoleQuery
@@ -64,7 +64,7 @@ func (_q *BindingQuery) Unique(unique bool) *BindingQuery {
 }
 
 // Order specifies how the records should be ordered.
-func (_q *BindingQuery) Order(o ...binding.OrderOption) *BindingQuery {
+func (_q *BindingQuery) Order(o ...entbinding.OrderOption) *BindingQuery {
 	_q.order = append(_q.order, o...)
 	return _q
 }
@@ -81,9 +81,9 @@ func (_q *BindingQuery) QueryRole() *RoleQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(binding.Table, binding.FieldId, selector),
-			sqlgraph.To(role.Table, role.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, binding.RoleTable, binding.RoleColumn),
+			sqlgraph.From(entbinding.Table, entbinding.FieldId, selector),
+			sqlgraph.To(entrole.Table, entrole.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entbinding.RoleTable, entbinding.RoleColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -103,9 +103,9 @@ func (_q *BindingQuery) QuerySite() *SiteQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(binding.Table, binding.FieldId, selector),
-			sqlgraph.To(site.Table, site.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, binding.SiteTable, binding.SiteColumn),
+			sqlgraph.From(entbinding.Table, entbinding.FieldId, selector),
+			sqlgraph.To(entsite.Table, entsite.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entbinding.SiteTable, entbinding.SiteColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -125,9 +125,9 @@ func (_q *BindingQuery) QueryHolder() *HolderQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(binding.Table, binding.FieldId, selector),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, binding.HolderTable, binding.HolderColumn),
+			sqlgraph.From(entbinding.Table, entbinding.FieldId, selector),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entbinding.HolderTable, entbinding.HolderColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -147,9 +147,9 @@ func (_q *BindingQuery) QueryGroup() *GroupQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(binding.Table, binding.FieldId, selector),
-			sqlgraph.To(group.Table, group.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, binding.GroupTable, binding.GroupColumn),
+			sqlgraph.From(entbinding.Table, entbinding.FieldId, selector),
+			sqlgraph.To(entgroup.Table, entgroup.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entbinding.GroupTable, entbinding.GroupColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -169,9 +169,9 @@ func (_q *BindingQuery) QueryApp() *HolderQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(binding.Table, binding.FieldId, selector),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, binding.AppTable, binding.AppColumn),
+			sqlgraph.From(entbinding.Table, entbinding.FieldId, selector),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entbinding.AppTable, entbinding.AppColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -187,7 +187,7 @@ func (_q *BindingQuery) First(ctx context.Context) (*Binding, error) {
 		return nil, err
 	}
 	if len(nodes) == 0 {
-		return nil, &NotFoundError{binding.Label}
+		return nil, &NotFoundError{entbinding.Label}
 	}
 	return nodes[0], nil
 }
@@ -209,7 +209,7 @@ func (_q *BindingQuery) FirstId(ctx context.Context) (id uuid.UUID, err error) {
 		return
 	}
 	if len(ids) == 0 {
-		err = &NotFoundError{binding.Label}
+		err = &NotFoundError{entbinding.Label}
 		return
 	}
 	return ids[0], nil
@@ -236,9 +236,9 @@ func (_q *BindingQuery) Only(ctx context.Context) (*Binding, error) {
 	case 1:
 		return nodes[0], nil
 	case 0:
-		return nil, &NotFoundError{binding.Label}
+		return nil, &NotFoundError{entbinding.Label}
 	default:
-		return nil, &NotSingularError{binding.Label}
+		return nil, &NotSingularError{entbinding.Label}
 	}
 }
 
@@ -263,9 +263,9 @@ func (_q *BindingQuery) OnlyId(ctx context.Context) (id uuid.UUID, err error) {
 	case 1:
 		id = ids[0]
 	case 0:
-		err = &NotFoundError{binding.Label}
+		err = &NotFoundError{entbinding.Label}
 	default:
-		err = &NotSingularError{binding.Label}
+		err = &NotSingularError{entbinding.Label}
 	}
 	return
 }
@@ -304,7 +304,7 @@ func (_q *BindingQuery) Ids(ctx context.Context) (ids []uuid.UUID, err error) {
 		_q.Unique(true)
 	}
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryIds)
-	if err = _q.Select(binding.FieldId).Scan(ctx, &ids); err != nil {
+	if err = _q.Select(entbinding.FieldId).Scan(ctx, &ids); err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -368,7 +368,7 @@ func (_q *BindingQuery) Clone() *BindingQuery {
 	return &BindingQuery{
 		config:     _q.config,
 		ctx:        _q.ctx.Clone(),
-		order:      append([]binding.OrderOption{}, _q.order...),
+		order:      append([]entbinding.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.Binding{}, _q.predicates...),
 		withRole:   _q.withRole.Clone(),
@@ -449,14 +449,14 @@ func (_q *BindingQuery) WithApp(opts ...func(*HolderQuery)) *BindingQuery {
 //	}
 //
 //	client.Binding.Query().
-//		GroupBy(binding.FieldLabels).
+//		GroupBy(entbinding.FieldLabels).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *BindingQuery) GroupBy(field string, fields ...string) *BindingGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
 	grbuild := &BindingGroupBy{build: _q}
 	grbuild.flds = &_q.ctx.Fields
-	grbuild.label = binding.Label
+	grbuild.label = entbinding.Label
 	grbuild.scan = grbuild.Scan
 	return grbuild
 }
@@ -471,12 +471,12 @@ func (_q *BindingQuery) GroupBy(field string, fields ...string) *BindingGroupBy 
 //	}
 //
 //	client.Binding.Query().
-//		Select(binding.FieldLabels).
+//		Select(entbinding.FieldLabels).
 //		Scan(ctx, &v)
 func (_q *BindingQuery) Select(fields ...string) *BindingSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
 	sbuild := &BindingSelect{BindingQuery: _q}
-	sbuild.label = binding.Label
+	sbuild.label = entbinding.Label
 	sbuild.flds, sbuild.scan = &_q.ctx.Fields, sbuild.Scan
 	return sbuild
 }
@@ -498,7 +498,7 @@ func (_q *BindingQuery) prepareQuery(ctx context.Context) error {
 		}
 	}
 	for _, f := range _q.ctx.Fields {
-		if !binding.ValidColumn(f) {
+		if !entbinding.ValidColumn(f) {
 			return &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 		}
 	}
@@ -591,7 +591,7 @@ func (_q *BindingQuery) loadRole(ctx context.Context, query *RoleQuery, nodes []
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(role.IdIn(ids...))
+	query.Where(entrole.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -620,7 +620,7 @@ func (_q *BindingQuery) loadSite(ctx context.Context, query *SiteQuery, nodes []
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(site.IdIn(ids...))
+	query.Where(entsite.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -649,7 +649,7 @@ func (_q *BindingQuery) loadHolder(ctx context.Context, query *HolderQuery, node
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(holder.IdIn(ids...))
+	query.Where(entholder.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -678,7 +678,7 @@ func (_q *BindingQuery) loadGroup(ctx context.Context, query *GroupQuery, nodes 
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(group.IdIn(ids...))
+	query.Where(entgroup.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -707,7 +707,7 @@ func (_q *BindingQuery) loadApp(ctx context.Context, query *HolderQuery, nodes [
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(holder.IdIn(ids...))
+	query.Where(entholder.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -737,7 +737,7 @@ func (_q *BindingQuery) sqlCount(ctx context.Context) (int, error) {
 }
 
 func (_q *BindingQuery) querySpec() *sqlgraph.QuerySpec {
-	_spec := sqlgraph.NewQuerySpec(binding.Table, binding.Columns, sqlgraph.NewFieldSpec(binding.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewQuerySpec(entbinding.Table, entbinding.Columns, sqlgraph.NewFieldSpec(entbinding.FieldId, field.TypeUuid))
 	_spec.From = _q.sql
 	if unique := _q.ctx.Unique; unique != nil {
 		_spec.Unique = *unique
@@ -746,26 +746,26 @@ func (_q *BindingQuery) querySpec() *sqlgraph.QuerySpec {
 	}
 	if fields := _q.ctx.Fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, binding.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entbinding.FieldId)
 		for i := range fields {
-			if fields[i] != binding.FieldId {
+			if fields[i] != entbinding.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
 		if _q.withRole != nil {
-			_spec.Node.AddColumnOnce(binding.FieldRoleId)
+			_spec.Node.AddColumnOnce(entbinding.FieldRoleId)
 		}
 		if _q.withSite != nil {
-			_spec.Node.AddColumnOnce(binding.FieldSiteId)
+			_spec.Node.AddColumnOnce(entbinding.FieldSiteId)
 		}
 		if _q.withHolder != nil {
-			_spec.Node.AddColumnOnce(binding.FieldHolderId)
+			_spec.Node.AddColumnOnce(entbinding.FieldHolderId)
 		}
 		if _q.withGroup != nil {
-			_spec.Node.AddColumnOnce(binding.FieldGroupId)
+			_spec.Node.AddColumnOnce(entbinding.FieldGroupId)
 		}
 		if _q.withApp != nil {
-			_spec.Node.AddColumnOnce(binding.FieldAppId)
+			_spec.Node.AddColumnOnce(entbinding.FieldAppId)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -793,10 +793,10 @@ func (_q *BindingQuery) querySpec() *sqlgraph.QuerySpec {
 
 func (_q *BindingQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	builder := sql.Dialect(_q.driver.Dialect())
-	t1 := builder.Table(binding.Table)
+	t1 := builder.Table(entbinding.Table)
 	columns := _q.ctx.Fields
 	if len(columns) == 0 {
-		columns = binding.Columns
+		columns = entbinding.Columns
 	}
 	selector := builder.Select(t1.Columns(columns...)...).From(t1)
 	if _q.sql != nil {

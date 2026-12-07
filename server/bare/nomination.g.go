@@ -8,7 +8,6 @@ import (
 	errors "errors"
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
-	nomination "github.com/lesomnus/roster/internal/ent/nomination"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
 	rstr "github.com/lesomnus/roster/rstr"
 	dialect "github.com/protobuf-orm/ent/dialect"
@@ -23,6 +22,10 @@ import (
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	uuid "uuid"
+)
+
+import (
+	entNomination "github.com/lesomnus/roster/internal/ent/nomination"
 )
 
 type NominationServiceServer struct {
@@ -58,7 +61,7 @@ func NominationNarrow(ctx context.Context, scope Scope, p predicate.Nomination) 
 	ps := make([]predicate.Nomination, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, nomination.DateErasedIsNil())
+	ps = append(ps, entNomination.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -78,7 +81,7 @@ func NominationNarrow(ctx context.Context, scope Scope, p predicate.Nomination) 
 	case 1:
 		return ps[0], nil
 	default:
-		return nomination.And(ps...), nil
+		return entNomination.And(ps...), nil
 	}
 }
 
@@ -179,7 +182,7 @@ func (st NominationServiceServer) create(ctx context.Context, req *rstr.Nominati
 	}
 	q.SetDateUpdated(st.now())
 	if req.HasDateCreated() {
-		q.SetDateCreated(req.GetDateCreated().AsTime())
+		q.SetDateCreated(written(req.GetDateCreated().AsTime()))
 	} else {
 		q.SetDateCreated(st.now())
 	}
@@ -304,35 +307,35 @@ func (s NominationServiceServer) Get(ctx context.Context, req *rstr.NominationGe
 }
 
 func selectNominationKey(q *ent.NominationQuery) {
-	q.Select(nomination.FieldId)
+	q.Select(entNomination.FieldId)
 }
 
 func NominationSelectedFields(m *rstr.NominationSelect) []string {
 	if m.GetAll() {
-		return nomination.Columns
+		return entNomination.Columns
 	}
 
-	vs := make([]string, 0, len(nomination.Columns))
+	vs := make([]string, 0, len(entNomination.Columns))
 	{
-		vs = append(vs, nomination.FieldId)
+		vs = append(vs, entNomination.FieldId)
 	}
 	if m.GetLabels() {
-		vs = append(vs, nomination.FieldLabels)
+		vs = append(vs, entNomination.FieldLabels)
 	}
 	if m.GetName() {
-		vs = append(vs, nomination.FieldName)
+		vs = append(vs, entNomination.FieldName)
 	}
 	if m.GetBorrowerId() {
-		vs = append(vs, nomination.FieldBorrowerId)
+		vs = append(vs, entNomination.FieldBorrowerId)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, nomination.FieldDateUpdated)
+		vs = append(vs, entNomination.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, nomination.FieldDateErased)
+		vs = append(vs, entNomination.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, nomination.FieldDateCreated)
+		vs = append(vs, entNomination.FieldDateCreated)
 	}
 
 	return vs
@@ -449,7 +452,7 @@ func NominationGetKey(ctx context.Context, db *ent.Client, ref *rstr.NominationR
 var nominationOrmEntity = ormpatch.MustEntityOf(rstr.File_app_nomination_proto, "Nomination")
 
 var nominationPatchColumns = entpatch.Columns{
-	1: nomination.FieldId, 2: nomination.TenantColumn, 7: nomination.FieldLabels, 5: nomination.FieldName, 8: nomination.FieldBorrowerId, 9: nomination.ActsAsColumn, 13: nomination.FieldDateUpdated, 14: nomination.FieldDateErased, 15: nomination.FieldDateCreated}
+	1: entNomination.FieldId, 2: entNomination.TenantColumn, 7: entNomination.FieldLabels, 5: entNomination.FieldName, 8: entNomination.FieldBorrowerId, 9: entNomination.ActsAsColumn, 13: entNomination.FieldDateUpdated, 14: entNomination.FieldDateErased, 15: entNomination.FieldDateCreated}
 
 func (s NominationServiceServer) apply(ctx context.Context, ref *rstr.NominationRef, doc *patchpb.Patch, by string) (*rstr.Nomination, error) {
 	plan := &ormpatch.Plan{Entity: nominationOrmEntity}
@@ -462,6 +465,14 @@ func (s NominationServiceServer) apply(ctx context.Context, ref *rstr.Nomination
 			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
 		}
 		plan = v
+		for i, u := range plan.Writes {
+			switch u.Prop.Number() {
+			case 13, 14, 15:
+				if op, ok := u.Op.(ormpatch.SetColumn); ok {
+					plan.Writes[i].Op = ormpatch.SetColumn{Value: writtenTimestamp(op.Value)}
+				}
+			}
+		}
 	}
 
 	pred, mod, err := entpatch.Build(plan, nominationPatchColumns, s.Db.Dialect())
@@ -487,7 +498,7 @@ func (s NominationServiceServer) apply(ctx context.Context, ref *rstr.Nomination
 	}
 	at := &rstr.NominationRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, nomination.IdEQ(k))
+	p, err := s.narrow(ctx, entNomination.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
@@ -610,7 +621,7 @@ func (s NominationServiceServer) Erase(ctx context.Context, req *rstr.Nomination
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Nomination.Query().Where(p).Select(nomination.FieldId).Only(ctx)
+			v, err = st.Db.Nomination.Query().Where(p).Select(entNomination.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -623,7 +634,7 @@ func (s NominationServiceServer) Erase(ctx context.Context, req *rstr.Nomination
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = nomination.And(p, nomination.IdEQ(v.Id))
+		p = entNomination.And(p, entNomination.IdEQ(v.Id))
 	}
 
 	tx.Writing()
@@ -668,7 +679,7 @@ func NominationPick(req *rstr.NominationRef) (predicate.Nomination, error) {
 		return nil, err
 	}
 
-	return nomination.And(nomination.DateErasedIsNil(), p), nil
+	return entNomination.And(entNomination.DateErasedIsNil(), p), nil
 }
 
 func pickNomination(req *rstr.NominationRef) (predicate.Nomination, error) {
@@ -677,7 +688,7 @@ func pickNomination(req *rstr.NominationRef) (predicate.Nomination, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return nomination.IdEQ(v), nil
+			return entNomination.IdEQ(v), nil
 		}
 	case rstr.NominationRef_Borrower_case:
 		k := req.GetBorrower()
@@ -685,14 +696,14 @@ func pickNomination(req *rstr.NominationRef) (predicate.Nomination, error) {
 		if p, err := TenantPick(k.GetTenant()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "borrower.tenant: %s", err)
 		} else {
-			ps = append(ps, nomination.HasTenantWith(p))
+			ps = append(ps, entNomination.HasTenantWith(p))
 		}
 		if v, err := entuuid.FromBytes(k.GetBorrowerId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "borrower.borrower_id: %s", err)
 		} else {
-			ps = append(ps, nomination.BorrowerIdEQ(v))
+			ps = append(ps, entNomination.BorrowerIdEQ(v))
 		}
-		return nomination.And(ps...), nil
+		return entNomination.And(ps...), nil
 	case rstr.NominationRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Nomination")
 	default:

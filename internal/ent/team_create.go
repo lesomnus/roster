@@ -9,9 +9,9 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/site"
-	"github.com/lesomnus/roster/internal/ent/team"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	entsite "github.com/lesomnus/roster/internal/ent/site"
+	entteam "github.com/lesomnus/roster/internal/ent/team"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -201,11 +201,11 @@ func (_c *TeamCreate) sqlSave(ctx context.Context) (*Team, error) {
 func (_c *TeamCreate) createSpec() (*Team, *sqlgraph.CreateSpec) {
 	var (
 		_node = &Team{config: _c.config}
-		_spec = sqlgraph.NewCreateSpec(team.Table, sqlgraph.NewFieldSpec(team.FieldId, field.TypeUuid))
+		_spec = sqlgraph.NewCreateSpec(entteam.Table, sqlgraph.NewFieldSpec(entteam.FieldId, field.TypeUuid))
 	)
 	if _c.stored != nil {
 		_stored := &Team{config: _c.config}
-		_spec.Returning = team.Columns
+		_spec.Returning = entteam.Columns
 		_spec.ScanValues = _stored.scanValues
 		_spec.Assign = func(columns []string, values []any) error {
 			if err := _stored.assignValues(columns, values); err != nil {
@@ -220,38 +220,38 @@ func (_c *TeamCreate) createSpec() (*Team, *sqlgraph.CreateSpec) {
 		_spec.Id.Value = &id
 	}
 	if value, ok := _c.mutation.Alias(); ok {
-		_spec.SetField(team.FieldAlias, field.TypeString, value)
+		_spec.SetField(entteam.FieldAlias, field.TypeString, value)
 		_node.Alias = value
 	}
 	if value, ok := _c.mutation.Name(); ok {
-		_spec.SetField(team.FieldName, field.TypeString, value)
+		_spec.SetField(entteam.FieldName, field.TypeString, value)
 		_node.Name = value
 	}
 	if value, ok := _c.mutation.Desc(); ok {
-		_spec.SetField(team.FieldDesc, field.TypeString, value)
+		_spec.SetField(entteam.FieldDesc, field.TypeString, value)
 		_node.Desc = value
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
-		_spec.SetField(team.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entteam.FieldDateUpdated, field.TypeTime, value)
 		_node.DateUpdated = value
 	}
 	if value, ok := _c.mutation.DateErased(); ok {
-		_spec.SetField(team.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entteam.FieldDateErased, field.TypeTime, value)
 		_node.DateErased = &value
 	}
 	if value, ok := _c.mutation.DateCreated(); ok {
-		_spec.SetField(team.FieldDateCreated, field.TypeTime, value)
+		_spec.SetField(entteam.FieldDateCreated, field.TypeTime, value)
 		_node.DateCreated = value
 	}
 	if nodes := _c.mutation.TenantIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   team.TenantTable,
-			Columns: []string{team.TenantColumn},
+			Table:   entteam.TenantTable,
+			Columns: []string{entteam.TenantColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(tenant.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(enttenant.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {
@@ -264,11 +264,11 @@ func (_c *TeamCreate) createSpec() (*Team, *sqlgraph.CreateSpec) {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   team.SiteTable,
-			Columns: []string{team.SiteColumn},
+			Table:   entteam.SiteTable,
+			Columns: []string{entteam.SiteColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(site.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entsite.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {

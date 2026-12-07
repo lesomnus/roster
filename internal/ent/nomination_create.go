@@ -9,9 +9,9 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/nomination"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entnomination "github.com/lesomnus/roster/internal/ent/nomination"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -196,11 +196,11 @@ func (_c *NominationCreate) sqlSave(ctx context.Context) (*Nomination, error) {
 func (_c *NominationCreate) createSpec() (*Nomination, *sqlgraph.CreateSpec) {
 	var (
 		_node = &Nomination{config: _c.config}
-		_spec = sqlgraph.NewCreateSpec(nomination.Table, sqlgraph.NewFieldSpec(nomination.FieldId, field.TypeUuid))
+		_spec = sqlgraph.NewCreateSpec(entnomination.Table, sqlgraph.NewFieldSpec(entnomination.FieldId, field.TypeUuid))
 	)
 	if _c.stored != nil {
 		_stored := &Nomination{config: _c.config}
-		_spec.Returning = nomination.Columns
+		_spec.Returning = entnomination.Columns
 		_spec.ScanValues = _stored.scanValues
 		_spec.Assign = func(columns []string, values []any) error {
 			if err := _stored.assignValues(columns, values); err != nil {
@@ -215,38 +215,38 @@ func (_c *NominationCreate) createSpec() (*Nomination, *sqlgraph.CreateSpec) {
 		_spec.Id.Value = &id
 	}
 	if value, ok := _c.mutation.Labels(); ok {
-		_spec.SetField(nomination.FieldLabels, field.TypeJson, value)
+		_spec.SetField(entnomination.FieldLabels, field.TypeJson, value)
 		_node.Labels = value
 	}
 	if value, ok := _c.mutation.Name(); ok {
-		_spec.SetField(nomination.FieldName, field.TypeString, value)
+		_spec.SetField(entnomination.FieldName, field.TypeString, value)
 		_node.Name = value
 	}
 	if value, ok := _c.mutation.BorrowerId(); ok {
-		_spec.SetField(nomination.FieldBorrowerId, field.TypeUuid, value)
+		_spec.SetField(entnomination.FieldBorrowerId, field.TypeUuid, value)
 		_node.BorrowerId = value
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
-		_spec.SetField(nomination.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entnomination.FieldDateUpdated, field.TypeTime, value)
 		_node.DateUpdated = value
 	}
 	if value, ok := _c.mutation.DateErased(); ok {
-		_spec.SetField(nomination.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entnomination.FieldDateErased, field.TypeTime, value)
 		_node.DateErased = &value
 	}
 	if value, ok := _c.mutation.DateCreated(); ok {
-		_spec.SetField(nomination.FieldDateCreated, field.TypeTime, value)
+		_spec.SetField(entnomination.FieldDateCreated, field.TypeTime, value)
 		_node.DateCreated = value
 	}
 	if nodes := _c.mutation.TenantIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   nomination.TenantTable,
-			Columns: []string{nomination.TenantColumn},
+			Table:   entnomination.TenantTable,
+			Columns: []string{entnomination.TenantColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(tenant.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(enttenant.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {
@@ -259,11 +259,11 @@ func (_c *NominationCreate) createSpec() (*Nomination, *sqlgraph.CreateSpec) {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   nomination.ActsAsTable,
-			Columns: []string{nomination.ActsAsColumn},
+			Table:   entnomination.ActsAsTable,
+			Columns: []string{entnomination.ActsAsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(holder.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entholder.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {

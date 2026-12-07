@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/session"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entsession "github.com/lesomnus/roster/internal/ent/session"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -214,11 +214,11 @@ func (_c *SessionCreate) sqlSave(ctx context.Context) (*Session, error) {
 func (_c *SessionCreate) createSpec() (*Session, *sqlgraph.CreateSpec) {
 	var (
 		_node = &Session{config: _c.config}
-		_spec = sqlgraph.NewCreateSpec(session.Table, sqlgraph.NewFieldSpec(session.FieldId, field.TypeUuid))
+		_spec = sqlgraph.NewCreateSpec(entsession.Table, sqlgraph.NewFieldSpec(entsession.FieldId, field.TypeUuid))
 	)
 	if _c.stored != nil {
 		_stored := &Session{config: _c.config}
-		_spec.Returning = session.Columns
+		_spec.Returning = entsession.Columns
 		_spec.ScanValues = _stored.scanValues
 		_spec.Assign = func(columns []string, values []any) error {
 			if err := _stored.assignValues(columns, values); err != nil {
@@ -233,46 +233,46 @@ func (_c *SessionCreate) createSpec() (*Session, *sqlgraph.CreateSpec) {
 		_spec.Id.Value = &id
 	}
 	if value, ok := _c.mutation.Grant(); ok {
-		_spec.SetField(session.FieldGrant, field.TypeBytes, value)
+		_spec.SetField(entsession.FieldGrant, field.TypeBytes, value)
 		_node.Grant = value
 	}
 	if value, ok := _c.mutation.Secret(); ok {
-		_spec.SetField(session.FieldSecret, field.TypeBytes, value)
+		_spec.SetField(entsession.FieldSecret, field.TypeBytes, value)
 		_node.Secret = value
 	}
 	if value, ok := _c.mutation.DateAuthenticated(); ok {
-		_spec.SetField(session.FieldDateAuthenticated, field.TypeTime, value)
+		_spec.SetField(entsession.FieldDateAuthenticated, field.TypeTime, value)
 		_node.DateAuthenticated = &value
 	}
 	if value, ok := _c.mutation.DateExpired(); ok {
-		_spec.SetField(session.FieldDateExpired, field.TypeTime, value)
+		_spec.SetField(entsession.FieldDateExpired, field.TypeTime, value)
 		_node.DateExpired = &value
 	}
 	if value, ok := _c.mutation.DateIdle(); ok {
-		_spec.SetField(session.FieldDateIdle, field.TypeTime, value)
+		_spec.SetField(entsession.FieldDateIdle, field.TypeTime, value)
 		_node.DateIdle = &value
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
-		_spec.SetField(session.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entsession.FieldDateUpdated, field.TypeTime, value)
 		_node.DateUpdated = value
 	}
 	if value, ok := _c.mutation.DateErased(); ok {
-		_spec.SetField(session.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entsession.FieldDateErased, field.TypeTime, value)
 		_node.DateErased = &value
 	}
 	if value, ok := _c.mutation.DateCreated(); ok {
-		_spec.SetField(session.FieldDateCreated, field.TypeTime, value)
+		_spec.SetField(entsession.FieldDateCreated, field.TypeTime, value)
 		_node.DateCreated = value
 	}
 	if nodes := _c.mutation.HolderIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   session.HolderTable,
-			Columns: []string{session.HolderColumn},
+			Table:   entsession.HolderTable,
+			Columns: []string{entsession.HolderColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(holder.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entholder.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {

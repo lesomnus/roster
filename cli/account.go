@@ -23,6 +23,7 @@ import (
 	"github.com/lesomnus/roster/account"
 	"github.com/lesomnus/roster/arrives"
 	"github.com/lesomnus/roster/cmd"
+	"github.com/lesomnus/roster/frontdoor"
 	"github.com/lesomnus/roster/mail"
 )
 
@@ -161,7 +162,7 @@ func newCmdAccountServe(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 			cfg.Bind(l, &c.Account.Insecure, &flg.Switch{Name: "insecure", Brief: "dial roster without TLS"}),
 			cfg.Bind(l, &c.Account.Base, &flg.String{Name: "base", Brief: "this app's public origin, registered with every provider as the redirect"}),
 			cfg.Bind(l, &c.Account.Page.Dir, &flg.String{Name: "static", Brief: "a directory to serve as the page; empty serves none"}),
-			cfg.Bind(l, &c.Account.Enrol, &flg.String{Name: "enrol", Brief: "who a provider may sign in: invited (only somebody already linked), expected (somebody entered by address), enrolling (anybody)"}),
+			cfg.Bind(l, &c.Account.Enrol, &flg.String{Name: "enrol", Brief: "who a provider may sign in: invited (only somebody already linked), expected (somebody entered by address), domains (and anybody the tenant's own directory vouches for at its mail domains), enrolling (anybody); a tenant may narrow it (config.enrol)"}),
 			&flg.Strings{Name: "tenant-key", Brief: "a tenant key, as alias=rt_…; repeat per tenant fronted. Or " + AccountKeyPrefix + "<ALIAS> in the environment"},
 			cfg.BindText(l, &c.Account.DeploymentKey, &flg.String{Name: "deployment-key", Brief: "one deployment key for every tenant that nominated it: rk_…, or one reference as the whole value, '${file:/run/key}' or '${env:NAME}' in single quotes; instead of --tenant-key"}),
 			cfg.Bind(l, &c.Account.InsecureCookie, &flg.Switch{Name: "insecure-cookie", Brief: "a cookie without Secure, for a page served over plain http in development"}),
@@ -267,6 +268,10 @@ func serveAccount(ctx context.Context, ac cmd.AccountConfig, life time.Duration,
 		InsecureCookie: ac.InsecureCookie,
 		Terminal:       ac.Terminal,
 		DelegationLife: life,
+
+		// How many tries one address may make, where the file says how its
+		// address is read.
+		Limit: doorLimit(ac.Limit.Address),
 	}
 	if ac.Base != "" {
 		cfg.Base, err = url.Parse(ac.Base)
@@ -274,16 +279,13 @@ func serveAccount(ctx context.Context, ac cmd.AccountConfig, life time.Duration,
 			return fmt.Errorf("account.base (--base): %w", err)
 		}
 	}
-	switch ac.Enrol {
-	case "", "invited":
-		cfg.Enrol = account.Invited()
-	case "expected":
-		cfg.Enrol = account.Expected()
-	case "enrolling":
-		cfg.Enrol = account.Enrolling()
-	default:
-		return fmt.Errorf("account.enrol (--enrol): %q is not one of invited, expected, enrolling", ac.Enrol)
+	// The front door's policy is the ceiling, and each tenant may narrow it
+	// (`TenantConfig.enrol`), read at the sign-in it is asked about.
+	door, err := arrives.ParseEnrol(ac.Enrol)
+	if err != nil {
+		return fmt.Errorf("account.enrol (--enrol): %w", err)
 	}
+	cfg.Enrol = account.Tenanted(door)
 	if ac.Page.Dir != "" {
 		cfg.Static = cmd.Page(ac.Page.Dir)
 	}
@@ -535,4 +537,9 @@ func keysOf(block map[string]cmd.Token, prefix string, given []string) (map[stri
 	}
 
 	return out, nil
+}
+
+// doorLimit is a front door's `limit.address` as `frontdoor` takes it.
+func doorLimit(c cmd.AddressLimit) frontdoor.AddressLimit {
+	return frontdoor.AddressLimit{From: c.From, Burst: c.Burst, Every: c.Every}
 }

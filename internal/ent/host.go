@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/host"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	enthost "github.com/lesomnus/roster/internal/ent/host"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 )
@@ -57,7 +57,7 @@ func (e HostEdges) TenantOrErr() (*Tenant, error) {
 	if e.Tenant != nil {
 		return e.Tenant, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: tenant.Label}
+		return nil, &NotFoundError{label: enttenant.Label}
 	}
 	return nil, &NotLoadedError{edge: "tenant"}
 }
@@ -67,13 +67,13 @@ func (*Host) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case host.FieldLabels:
+		case enthost.FieldLabels:
 			values[i] = new([]byte)
-		case host.FieldName, host.FieldDesc:
+		case enthost.FieldName, enthost.FieldDesc:
 			values[i] = new(sql.NullString)
-		case host.FieldDateProved, host.FieldDateUpdated, host.FieldDateErased, host.FieldDateCreated:
+		case enthost.FieldDateProved, enthost.FieldDateUpdated, enthost.FieldDateErased, enthost.FieldDateCreated:
 			values[i] = new(sql.NullTime)
-		case host.FieldId, host.FieldTenantId:
+		case enthost.FieldId, enthost.FieldTenantId:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -90,25 +90,25 @@ func (_m *Host) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case host.FieldId:
+		case enthost.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case host.FieldName:
+		case enthost.FieldName:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field name", values[i])
 			} else if value.Valid {
 				_m.Name = value.String
 			}
-		case host.FieldDesc:
+		case enthost.FieldDesc:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field desc", values[i])
 			} else if value.Valid {
 				_m.Desc = value.String
 			}
-		case host.FieldLabels:
+		case enthost.FieldLabels:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field labels", values[i])
 			} else if value != nil && len(*value) > 0 {
@@ -116,33 +116,33 @@ func (_m *Host) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field labels: %w", err)
 				}
 			}
-		case host.FieldDateProved:
+		case enthost.FieldDateProved:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_proved", values[i])
 			} else if value.Valid {
 				_m.DateProved = new(time.Time)
 				*_m.DateProved = value.Time
 			}
-		case host.FieldDateUpdated:
+		case enthost.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case host.FieldDateErased:
+		case enthost.FieldDateErased:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_erased", values[i])
 			} else if value.Valid {
 				_m.DateErased = new(time.Time)
 				*_m.DateErased = value.Time
 			}
-		case host.FieldDateCreated:
+		case enthost.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case host.FieldTenantId:
+		case enthost.FieldTenantId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field tenant_id", values[i])
 			} else if value != nil {

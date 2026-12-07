@@ -26,6 +26,18 @@ import React, { useState } from 'react'
  * `frontdoor`'s: 204 signed in, 200 one factor proved and another to prove, 401
  * everything else. One answer for a wrong password, an unknown person and a
  * locked account, which a page must not undo by guessing which.
+ *
+ * And a fourth, which is about a domain and nobody at it: 403 for an address
+ * whose people sign in through their domain's connection only, where the
+ * tenant says they do, with the sentence and the connection
+ * (`frontdoor.Routed`). No password was checked, so it is drawn as what it
+ * is, with that connection's sign-in offered under it.
+ *
+ * And a fifth, which is about this browser's address and nobody else: 429,
+ * too many tries from here, where the deployment counts them
+ * (`limit.address`). Nothing was checked, so it is not a wrong password: it
+ * is said as what it is, with when to try again from `Retry-After`, and what
+ * was typed is left where it was.
  */
 
 const json = (body: unknown): RequestInit => ({
@@ -33,6 +45,21 @@ const json = (body: unknown): RequestInit => ({
 	headers: { 'content-type': 'application/json' },
 	body: JSON.stringify(body),
 })
+
+/**
+ * tooMany is what a person is told past their address's allowance: the words
+ * `frontdoor` answers a form it draws with (`frontdoor/limit.go`), from the
+ * seconds `Retry-After` gives.
+ */
+export function tooMany(res: Response): string {
+	const seconds = Number.parseInt(res.headers.get('retry-after') ?? '', 10)
+	const said = 'too many tries were made from here; try again '
+	if (!Number.isFinite(seconds) || seconds <= 0) return said + 'in a moment'
+	if (seconds === 1) return said + 'in a second'
+	if (seconds < 120) return `${said}in ${seconds} seconds`
+
+	return `${said}in ${Math.ceil(seconds / 60)} minutes`
+}
 
 export function b64url(v: Uint8Array): string {
 	let s = ''
@@ -266,6 +293,8 @@ export function SignIn(props: SignInProps): React.ReactNode {
 	const [mode, setMode] = useState<'in' | 'recover'>('in')
 	const [bad, setBad] = useState(false)
 	const [note, setNote] = useState<string | null>(null)
+	const [routed, setRouted] = useState<{ said: string; connection: string } | null>(null)
+	const [limited, setLimited] = useState<string | null>(null)
 	const brand = props.brand
 	const at = props.at ?? ((p: string) => p)
 	const request = props.request ?? fetch
@@ -274,13 +303,27 @@ export function SignIn(props: SignInProps): React.ReactNode {
 		e.preventDefault()
 		const f = new FormData(e.currentTarget)
 		setBad(false)
-		void request(at('/session'), json({ alias: String(f.get('alias') ?? ''), password: String(f.get('password') ?? '') })).then(
+		setRouted(null)
+		setLimited(null)
+		// An address where what was typed has an `@`, which no alias does, and
+		// an alias where it has none: the manual tells a person they may sign in
+		// by a proved address (`docs/usage/ways-in.md`), and sent as an alias one
+		// named nobody.
+		const who = String(f.get('alias') ?? '').trim()
+		const password = String(f.get('password') ?? '')
+		void request(at('/session'), json(who.includes('@') ? { address: who, password } : { alias: who, password })).then(
 			async (res) => {
 				if (res.status === 204) return props.onDone()
 				if (res.status === 200) {
 					const v = (await res.json()) as { factors?: Factor[] }
 					return setStep({ factors: v.factors ?? [] })
 				}
+				if (res.status === 403) {
+					const v = (await res.json()) as { said?: string; connection?: string }
+					return setRouted({ said: v.said ?? '', connection: v.connection ?? '' })
+				}
+				// Nothing was checked: the form stays as it was typed.
+				if (res.status === 429) return setLimited(tooMany(res))
 				setBad(true)
 			},
 		)
@@ -294,10 +337,15 @@ export function SignIn(props: SignInProps): React.ReactNode {
 	// (`frontdoor.Door.Second`), so the answer to it is the first form again,
 	// where the lockout counts. Left on the second form, every further code
 	// would be refused with nothing to say why.
+	//
+	// Past the address's allowance nothing reached the half-session, so the
+	// second form stays, with the code as it was typed.
 	const proceed = (f: Factor, secret: string): void => {
 		setBad(false)
+		setLimited(null)
 		void request(at('/session/continue'), json({ kind: f.kind, name: f.name, secret })).then((res) => {
 			if (res.status === 204) return props.onDone()
+			if (res.status === 429) return setLimited(tooMany(res))
 			setBad(true)
 			setStep(null)
 		})
@@ -321,15 +369,21 @@ export function SignIn(props: SignInProps): React.ReactNode {
 		e.preventDefault()
 		const f = new FormData(e.currentTarget)
 		setNote(null)
-		void request(props.recover ?? '/recover', json({ address: String(f.get('address') ?? '') })).then((res) => {
+		setLimited(null)
+		void request(props.recover ?? '/recover', json({ address: String(f.get('address') ?? '') })).then(async (res) => {
+			if (res.status === 429) return setLimited(tooMany(res))
 			// 202 whatever was typed: the page cannot know, and must not say,
-			// whether an address is here.
+			// whether an address is here. A 403 is about the tenant or the
+			// address's domain and nobody at it -- no passwords here, or a domain
+			// whose people sign in through its connection -- and says which.
 			setNote(
 				res.status === 202
 					? 'if that address is here, a link is on its way'
 					: res.status === 501
 						? 'this deployment cannot send mail; ask an operator for a new password'
-						: 'no',
+						: res.status === 403
+							? (await res.text()).trim()
+							: 'no',
 			)
 		})
 	}
@@ -342,6 +396,27 @@ export function SignIn(props: SignInProps): React.ReactNode {
 				<p className="bad" role="alert">
 					{props.said}
 				</p>
+			)}
+
+			{mode === 'in' && step === null && routed !== null && (
+				<>
+					<p className="bad" role="alert">
+						{routed.said}
+					</p>
+					{props.providers.some((p) => p.name === routed.connection) && (
+						<section className="providers">
+							{props.providers
+								.filter((p) => p.name === routed.connection)
+								.map((p) => (
+									<a key={p.name} className="button" href={props.providerHref?.(p.name) ?? '#'}>
+										<span className="mark">{mark(p.issuer)}</span>
+										<span className="with">sign in with</span>
+										<span className="who">{p.name}</span>
+									</a>
+								))}
+						</section>
+					)}
+				</>
 			)}
 
 			{mode === 'in' && props.password && step === null && (
@@ -440,6 +515,11 @@ export function SignIn(props: SignInProps): React.ReactNode {
 			)}
 
 			{bad && <p className="bad">{step === null ? 'no' : 'no; start again from your password'}</p>}
+			{limited !== null && (
+				<p className="bad" role="alert">
+					{limited}
+				</p>
+			)}
 			{note !== null && <p className="note">{note}</p>}
 		</main>
 	)

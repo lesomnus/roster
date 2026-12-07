@@ -8,11 +8,11 @@ import (
 	"math"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/holder"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/lesomnus/roster/internal/ent/predicate"
-	"github.com/lesomnus/roster/internal/ent/role"
-	"github.com/lesomnus/roster/internal/ent/team"
-	"github.com/lesomnus/roster/internal/ent/teammembership"
+	entrole "github.com/lesomnus/roster/internal/ent/role"
+	entteam "github.com/lesomnus/roster/internal/ent/team"
+	entteammembership "github.com/lesomnus/roster/internal/ent/teammembership"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -23,7 +23,7 @@ import (
 type TeamMembershipQuery struct {
 	config
 	ctx        *QueryContext
-	order      []teammembership.OrderOption
+	order      []entteammembership.OrderOption
 	inters     []Interceptor
 	predicates []predicate.TeamMembership
 	withHolder *HolderQuery
@@ -61,7 +61,7 @@ func (_q *TeamMembershipQuery) Unique(unique bool) *TeamMembershipQuery {
 }
 
 // Order specifies how the records should be ordered.
-func (_q *TeamMembershipQuery) Order(o ...teammembership.OrderOption) *TeamMembershipQuery {
+func (_q *TeamMembershipQuery) Order(o ...entteammembership.OrderOption) *TeamMembershipQuery {
 	_q.order = append(_q.order, o...)
 	return _q
 }
@@ -78,9 +78,9 @@ func (_q *TeamMembershipQuery) QueryHolder() *HolderQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(teammembership.Table, teammembership.FieldId, selector),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, teammembership.HolderTable, teammembership.HolderColumn),
+			sqlgraph.From(entteammembership.Table, entteammembership.FieldId, selector),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entteammembership.HolderTable, entteammembership.HolderColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -100,9 +100,9 @@ func (_q *TeamMembershipQuery) QueryTeam() *TeamQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(teammembership.Table, teammembership.FieldId, selector),
-			sqlgraph.To(team.Table, team.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, teammembership.TeamTable, teammembership.TeamColumn),
+			sqlgraph.From(entteammembership.Table, entteammembership.FieldId, selector),
+			sqlgraph.To(entteam.Table, entteam.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entteammembership.TeamTable, entteammembership.TeamColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -122,9 +122,9 @@ func (_q *TeamMembershipQuery) QueryRole() *RoleQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(teammembership.Table, teammembership.FieldId, selector),
-			sqlgraph.To(role.Table, role.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, teammembership.RoleTable, teammembership.RoleColumn),
+			sqlgraph.From(entteammembership.Table, entteammembership.FieldId, selector),
+			sqlgraph.To(entrole.Table, entrole.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entteammembership.RoleTable, entteammembership.RoleColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -140,7 +140,7 @@ func (_q *TeamMembershipQuery) First(ctx context.Context) (*TeamMembership, erro
 		return nil, err
 	}
 	if len(nodes) == 0 {
-		return nil, &NotFoundError{teammembership.Label}
+		return nil, &NotFoundError{entteammembership.Label}
 	}
 	return nodes[0], nil
 }
@@ -162,7 +162,7 @@ func (_q *TeamMembershipQuery) FirstId(ctx context.Context) (id uuid.UUID, err e
 		return
 	}
 	if len(ids) == 0 {
-		err = &NotFoundError{teammembership.Label}
+		err = &NotFoundError{entteammembership.Label}
 		return
 	}
 	return ids[0], nil
@@ -189,9 +189,9 @@ func (_q *TeamMembershipQuery) Only(ctx context.Context) (*TeamMembership, error
 	case 1:
 		return nodes[0], nil
 	case 0:
-		return nil, &NotFoundError{teammembership.Label}
+		return nil, &NotFoundError{entteammembership.Label}
 	default:
-		return nil, &NotSingularError{teammembership.Label}
+		return nil, &NotSingularError{entteammembership.Label}
 	}
 }
 
@@ -216,9 +216,9 @@ func (_q *TeamMembershipQuery) OnlyId(ctx context.Context) (id uuid.UUID, err er
 	case 1:
 		id = ids[0]
 	case 0:
-		err = &NotFoundError{teammembership.Label}
+		err = &NotFoundError{entteammembership.Label}
 	default:
-		err = &NotSingularError{teammembership.Label}
+		err = &NotSingularError{entteammembership.Label}
 	}
 	return
 }
@@ -257,7 +257,7 @@ func (_q *TeamMembershipQuery) Ids(ctx context.Context) (ids []uuid.UUID, err er
 		_q.Unique(true)
 	}
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryIds)
-	if err = _q.Select(teammembership.FieldId).Scan(ctx, &ids); err != nil {
+	if err = _q.Select(entteammembership.FieldId).Scan(ctx, &ids); err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -321,7 +321,7 @@ func (_q *TeamMembershipQuery) Clone() *TeamMembershipQuery {
 	return &TeamMembershipQuery{
 		config:     _q.config,
 		ctx:        _q.ctx.Clone(),
-		order:      append([]teammembership.OrderOption{}, _q.order...),
+		order:      append([]entteammembership.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.TeamMembership{}, _q.predicates...),
 		withHolder: _q.withHolder.Clone(),
@@ -378,14 +378,14 @@ func (_q *TeamMembershipQuery) WithRole(opts ...func(*RoleQuery)) *TeamMembershi
 //	}
 //
 //	client.TeamMembership.Query().
-//		GroupBy(teammembership.FieldDateUpdated).
+//		GroupBy(entteammembership.FieldDateUpdated).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *TeamMembershipQuery) GroupBy(field string, fields ...string) *TeamMembershipGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
 	grbuild := &TeamMembershipGroupBy{build: _q}
 	grbuild.flds = &_q.ctx.Fields
-	grbuild.label = teammembership.Label
+	grbuild.label = entteammembership.Label
 	grbuild.scan = grbuild.Scan
 	return grbuild
 }
@@ -400,12 +400,12 @@ func (_q *TeamMembershipQuery) GroupBy(field string, fields ...string) *TeamMemb
 //	}
 //
 //	client.TeamMembership.Query().
-//		Select(teammembership.FieldDateUpdated).
+//		Select(entteammembership.FieldDateUpdated).
 //		Scan(ctx, &v)
 func (_q *TeamMembershipQuery) Select(fields ...string) *TeamMembershipSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
 	sbuild := &TeamMembershipSelect{TeamMembershipQuery: _q}
-	sbuild.label = teammembership.Label
+	sbuild.label = entteammembership.Label
 	sbuild.flds, sbuild.scan = &_q.ctx.Fields, sbuild.Scan
 	return sbuild
 }
@@ -427,7 +427,7 @@ func (_q *TeamMembershipQuery) prepareQuery(ctx context.Context) error {
 		}
 	}
 	for _, f := range _q.ctx.Fields {
-		if !teammembership.ValidColumn(f) {
+		if !entteammembership.ValidColumn(f) {
 			return &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 		}
 	}
@@ -506,7 +506,7 @@ func (_q *TeamMembershipQuery) loadHolder(ctx context.Context, query *HolderQuer
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(holder.IdIn(ids...))
+	query.Where(entholder.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -535,7 +535,7 @@ func (_q *TeamMembershipQuery) loadTeam(ctx context.Context, query *TeamQuery, n
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(team.IdIn(ids...))
+	query.Where(entteam.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -564,7 +564,7 @@ func (_q *TeamMembershipQuery) loadRole(ctx context.Context, query *RoleQuery, n
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(role.IdIn(ids...))
+	query.Where(entrole.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -594,7 +594,7 @@ func (_q *TeamMembershipQuery) sqlCount(ctx context.Context) (int, error) {
 }
 
 func (_q *TeamMembershipQuery) querySpec() *sqlgraph.QuerySpec {
-	_spec := sqlgraph.NewQuerySpec(teammembership.Table, teammembership.Columns, sqlgraph.NewFieldSpec(teammembership.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewQuerySpec(entteammembership.Table, entteammembership.Columns, sqlgraph.NewFieldSpec(entteammembership.FieldId, field.TypeUuid))
 	_spec.From = _q.sql
 	if unique := _q.ctx.Unique; unique != nil {
 		_spec.Unique = *unique
@@ -603,20 +603,20 @@ func (_q *TeamMembershipQuery) querySpec() *sqlgraph.QuerySpec {
 	}
 	if fields := _q.ctx.Fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, teammembership.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entteammembership.FieldId)
 		for i := range fields {
-			if fields[i] != teammembership.FieldId {
+			if fields[i] != entteammembership.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
 		if _q.withHolder != nil {
-			_spec.Node.AddColumnOnce(teammembership.FieldHolderId)
+			_spec.Node.AddColumnOnce(entteammembership.FieldHolderId)
 		}
 		if _q.withTeam != nil {
-			_spec.Node.AddColumnOnce(teammembership.FieldTeamId)
+			_spec.Node.AddColumnOnce(entteammembership.FieldTeamId)
 		}
 		if _q.withRole != nil {
-			_spec.Node.AddColumnOnce(teammembership.FieldRoleId)
+			_spec.Node.AddColumnOnce(entteammembership.FieldRoleId)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -644,10 +644,10 @@ func (_q *TeamMembershipQuery) querySpec() *sqlgraph.QuerySpec {
 
 func (_q *TeamMembershipQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	builder := sql.Dialect(_q.driver.Dialect())
-	t1 := builder.Table(teammembership.Table)
+	t1 := builder.Table(entteammembership.Table)
 	columns := _q.ctx.Fields
 	if len(columns) == 0 {
-		columns = teammembership.Columns
+		columns = entteammembership.Columns
 	}
 	selector := builder.Select(t1.Columns(columns...)...).From(t1)
 	if _q.sql != nil {

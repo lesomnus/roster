@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/hostproof"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	enthostproof "github.com/lesomnus/roster/internal/ent/hostproof"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -195,11 +195,11 @@ func (_c *HostProofCreate) sqlSave(ctx context.Context) (*HostProof, error) {
 func (_c *HostProofCreate) createSpec() (*HostProof, *sqlgraph.CreateSpec) {
 	var (
 		_node = &HostProof{config: _c.config}
-		_spec = sqlgraph.NewCreateSpec(hostproof.Table, sqlgraph.NewFieldSpec(hostproof.FieldId, field.TypeUuid))
+		_spec = sqlgraph.NewCreateSpec(enthostproof.Table, sqlgraph.NewFieldSpec(enthostproof.FieldId, field.TypeUuid))
 	)
 	if _c.stored != nil {
 		_stored := &HostProof{config: _c.config}
-		_spec.Returning = hostproof.Columns
+		_spec.Returning = enthostproof.Columns
 		_spec.ScanValues = _stored.scanValues
 		_spec.Assign = func(columns []string, values []any) error {
 			if err := _stored.assignValues(columns, values); err != nil {
@@ -214,42 +214,42 @@ func (_c *HostProofCreate) createSpec() (*HostProof, *sqlgraph.CreateSpec) {
 		_spec.Id.Value = &id
 	}
 	if value, ok := _c.mutation.Name(); ok {
-		_spec.SetField(hostproof.FieldName, field.TypeString, value)
+		_spec.SetField(enthostproof.FieldName, field.TypeString, value)
 		_node.Name = value
 	}
 	if value, ok := _c.mutation.Token(); ok {
-		_spec.SetField(hostproof.FieldToken, field.TypeString, value)
+		_spec.SetField(enthostproof.FieldToken, field.TypeString, value)
 		_node.Token = value
 	}
 	if value, ok := _c.mutation.DateExpired(); ok {
-		_spec.SetField(hostproof.FieldDateExpired, field.TypeTime, value)
+		_spec.SetField(enthostproof.FieldDateExpired, field.TypeTime, value)
 		_node.DateExpired = &value
 	}
 	if value, ok := _c.mutation.Desc(); ok {
-		_spec.SetField(hostproof.FieldDesc, field.TypeString, value)
+		_spec.SetField(enthostproof.FieldDesc, field.TypeString, value)
 		_node.Desc = value
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
-		_spec.SetField(hostproof.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(enthostproof.FieldDateUpdated, field.TypeTime, value)
 		_node.DateUpdated = value
 	}
 	if value, ok := _c.mutation.DateErased(); ok {
-		_spec.SetField(hostproof.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(enthostproof.FieldDateErased, field.TypeTime, value)
 		_node.DateErased = &value
 	}
 	if value, ok := _c.mutation.DateCreated(); ok {
-		_spec.SetField(hostproof.FieldDateCreated, field.TypeTime, value)
+		_spec.SetField(enthostproof.FieldDateCreated, field.TypeTime, value)
 		_node.DateCreated = value
 	}
 	if nodes := _c.mutation.TenantIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   hostproof.TenantTable,
-			Columns: []string{hostproof.TenantColumn},
+			Table:   enthostproof.TenantTable,
+			Columns: []string{enthostproof.TenantColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(tenant.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(enttenant.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {

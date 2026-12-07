@@ -56,6 +56,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/lesomnus/roster/internal/moment"
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/front"
 )
@@ -406,6 +407,30 @@ func (s *Server) verify(ctx context.Context, who *app.VouchWho, kind, name strin
 		return res, nil, err
 	}
 
+	// A domain's person, whose tenant says they sign in through their
+	// domain's connection only ([Routed]): what `password: false` does to
+	// everybody ([Offers]), done to them.
+	//
+	// **Asked only now that the secret has held**, which is the one way it
+	// differs from that: whether somebody is a domain's person is a fact
+	// about them, and it is told to nobody who does not hold their secret.
+	// And answered as a wrong secret is, which is what it costs too -- the
+	// comparison has been made, and the attempt is counted as a wrong one
+	// ([Server.failed]), so neither the answer nor its time says which it
+	// was. A tenant that has not said so pays nothing: the setting is read
+	// off the tenant this read already holds.
+	if kindOf(kind) == KindPassword {
+		r, err := Routed(ctx, s.open, whose.GetTenant(), whose.GetId())
+		if err != nil {
+			return nil, nil, err
+		}
+		if r.Holds() {
+			res, err := s.failed(ctx, v)
+
+			return res, nil, err
+		}
+	}
+
 	// The step is spent first, and only the caller that spent it goes on:
 	// [Server.claim].
 	v, mine, err := s.claim(ctx, v, step)
@@ -535,7 +560,9 @@ func (s *Server) count(ctx context.Context, v *app.Credential) (*app.VouchVerify
 
 	res := no()
 	if n >= s.lockout.Failures {
-		until := timestamppb.New(time.Now().Add(s.lockout.For))
+		// As the store keeps it (`internal/moment`), so that the moment a
+		// caller is told is the one a read of the row gives.
+		until := timestamppb.New(moment.Of(time.Now().Add(s.lockout.For)))
 		patch.DateUnlocked = until
 
 		// The count starts again, so that the lock expiring gives a full set of

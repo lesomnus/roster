@@ -3,8 +3,8 @@
 // option features.field_presence = IMPLICIT;
 /* eslint-disable */
 
-import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_orm } from "../../orm_pb.js";
@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file roster/payday/tenant.proto.
  */
 export const file_roster_payday_tenant: GenFile = /*@__PURE__*/
-  fileDesc("Chpyb3N0ZXIvcGF5ZGF5L3RlbmFudC5wcm90bxIGcm9zdGVyIqUFCgZUZW5hbnQSFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEhsKBWFsaWFzGAQgASgJQgzqghYCMAGqwRYCGAASFAoEbmFtZRgFIAEoCUIGqsEWAhgAEhQKBGRlc2MYBiABKAlCBqrBFgIYABIyCgZsYWJlbHMYByADKAsyGi5yb3N0ZXIuVGVuYW50LkxhYmVsc0VudHJ5QgaqwRYCGAASOQoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA4oBABI7CgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgnqghYFQAGCAQASLAoGY29uZmlnGAggASgLMhQucm9zdGVyLlRlbmFudENvbmZpZ0IGqsEWAhgAEjcKC2RhdGVfY2xvc2VkGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjoKDmRhdGVfZGVzdHJveWVkGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjUKCWRhdGVfaGVsZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARIUCgRob2xkGAwgASgJQgaqwRYCGAAaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ATpuyvwVNRIRggEAigEAkgEAmgECCAGiAQAaIBIEcGFnZRoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABirsWMQgBMiUKEAoOCgxkYXRlX2NyZWF0ZWQKBgoECgJpZBoFCgNyZWYgFChkQgIKAEgBGgAicgoMVGVuYW50Q29uZmlnEhcKCHBhc3N3b3JkGAEgASgIQgWqAQIIARISCgpmcm9udF9kb29yGAIgASgJEiYKB3Byb2ZpbGUYAyABKAsyFS5yb3N0ZXIuVGVuYW50UHJvZmlsZRINCgVsZWF2ZRgEIAEoCCI3Cg1UZW5hbnRQcm9maWxlEgwKBGZpbGwYASABKAgSGAoQc2xhY2tfc2VjcmV0X3JlZhgCIAEoCUImWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RykgMCCAJiCGVkaXRpb25zcOgH", [file_google_protobuf_timestamp, file_orm, file_payday]);
+  fileDesc("Chpyb3N0ZXIvcGF5ZGF5L3RlbmFudC5wcm90bxIGcm9zdGVyIqUFCgZUZW5hbnQSFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEhsKBWFsaWFzGAQgASgJQgzqghYCMAGqwRYCGAASFAoEbmFtZRgFIAEoCUIGqsEWAhgAEhQKBGRlc2MYBiABKAlCBqrBFgIYABIyCgZsYWJlbHMYByADKAsyGi5yb3N0ZXIuVGVuYW50LkxhYmVsc0VudHJ5QgaqwRYCGAASOQoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA4oBABI7CgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgnqghYFQAGCAQASLAoGY29uZmlnGAggASgLMhQucm9zdGVyLlRlbmFudENvbmZpZ0IGqsEWAhgAEjcKC2RhdGVfY2xvc2VkGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjoKDmRhdGVfZGVzdHJveWVkGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjUKCWRhdGVfaGVsZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARIUCgRob2xkGAwgASgJQgaqwRYCGAAaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ATpuyvwVNRIRggEAigEAkgEAmgECCAGiAQAaIBIEcGFnZRoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABirsWMQgBMiUKEAoOCgxkYXRlX2NyZWF0ZWQKBgoECgJpZBoFCgNyZWYgFChkQgIKAEgBGgAiqwEKDFRlbmFudENvbmZpZxIXCghwYXNzd29yZBgBIAEoCEIFqgECCAESEgoKZnJvbnRfZG9vchgCIAEoCRImCgdwcm9maWxlGAMgASgLMhUucm9zdGVyLlRlbmFudFByb2ZpbGUSDQoFbGVhdmUYBCABKAgSIgoFZW5yb2wYBSABKA4yEy5yb3N0ZXIuVGVuYW50RW5yb2wSEwoLcm91dGVkX29ubHkYBiABKAgiNwoNVGVuYW50UHJvZmlsZRIMCgRmaWxsGAEgASgIEhgKEHNsYWNrX3NlY3JldF9yZWYYAiABKAkqlgEKC1RlbmFudEVucm9sEhwKGFRFTkFOVF9FTlJPTF9VTlNQRUNJRklFRBAAEhgKFFRFTkFOVF9FTlJPTF9JTlZJVEVEEAESGQoVVEVOQU5UX0VOUk9MX0VYUEVDVEVEEAISGAoUVEVOQU5UX0VOUk9MX0RPTUFJTlMQAxIaChZURU5BTlRfRU5ST0xfRU5ST0xMSU5HEARCJlofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cpIDAggCYghlZGl0aW9uc3DoBw", [file_google_protobuf_timestamp, file_orm, file_payday]);
 
 /**
  * Tenant is the wall an app is divided by.
@@ -313,6 +313,77 @@ export type TenantConfig = Message<"roster.TenantConfig"> & {
    * @generated from field: bool leave = 4;
    */
   leave: boolean;
+
+  /**
+   * Who a sign-in through a provider may make a person of in this tenant: the
+   * front door's own policy (`login.enrol`, `account.enrol`), narrowed.
+   *
+   * # Why the tenant's, and why it only narrows
+   *
+   * A front door fronts every tenant of its deployment, and its one policy was
+   * every tenant's: a deployment whose company tenant should take everybody at
+   * its own domains made a person of anybody a directory vouched for in every
+   * other tenant too. So each tenant says its own -- and says it under the
+   * front door's, never over it. Making people needs `HolderService.Add` on
+   * the front door's role, which the deployment grants by writing its policy
+   * down (`roster login provision`); a tenant saying `enrolling` under a front
+   * door that holds no such grant would be a setting that says one thing and a
+   * sign-in that does another. In the order of [TenantEnrol], what applies is
+   * the narrower of the two, and unset is the front door's.
+   *
+   * A fact roster's front doors act on: they read it at the sign-in of
+   * somebody nobody has linked yet, which is the only sign-in a policy is
+   * asked about (`arrives.Tenanted`).
+   *
+   * @generated from field: roster.TenantEnrol enrol = 5;
+   */
+  enrol: TenantEnrol;
+
+  /**
+   * Whether people with an address at one of this tenant's mail domains that
+   * names a connection sign in through that connection only.
+   *
+   * **Unset is no**, and then nothing below is asked.
+   *
+   * # Who it holds
+   *
+   * A **domain's person**: somebody with an address somebody proved
+   * (`Email.date_verified`) at a mail domain of this tenant whose `provider`
+   * names a connection. **Their connections** are the ones the mail domains
+   * of their proved addresses name. Anybody else -- an outsider who was
+   * entered, with an address elsewhere -- signs in as before, through any
+   * connection, and with a password where the tenant takes one.
+   *
+   * # What it does to them
+   *
+   * A sign-in through another connection is refused (`Vouch.Accept`), and so
+   * are a password and a recovery link: this does to a domain's person what
+   * `password: false` does to everybody, asked only once the secret has held
+   * and answered as a wrong one is. No account at another connection is
+   * written for them (`IdentityService.Add`, and so `Attest`). An address at
+   * a routed domain is proved by its connection's word alone
+   * (`EmailService.Attest`), and not by a mailbox link (`Claim`, `Confirm`).
+   * They do not erase such an address of their own, and neither an account at
+   * another connection nor a password is a way in left to them when they
+   * unlink their last account at their own (`IdentityService.Erase`).
+   *
+   * # What it does not do
+   *
+   * End anything begun: it is asked at a sign-in, and a session or a
+   * delegation already out runs to its end (`HolderService.Invalidate` ends
+   * one person's at once). Nor stop a key somebody made: a key is not a
+   * sign-in, and says no door it came through.
+   *
+   * # Why
+   *
+   * Somebody the company's directory had shut out, who had also connected
+   * another provider's account to their own, went on signing in by that
+   * account. The directory is the company's word about its own people, and
+   * this is the tenant saying so.
+   *
+   * @generated from field: bool routed_only = 6;
+   */
+  routedOnly: boolean;
 };
 
 /**
@@ -369,4 +440,66 @@ export type TenantProfile = Message<"roster.TenantProfile"> & {
  */
 export const TenantProfileSchema: GenMessage<TenantProfile> = /*@__PURE__*/
   messageDesc(file_roster_payday_tenant, 2);
+
+/**
+ * TenantEnrol is who a sign-in through a provider may make a person of, in
+ * the words `login.enrol` takes and in the order from the narrowest: each
+ * admits whoever the one before it does.
+ *
+ * **Stored by name** (protojson, in `Tenant.config`), so a name here is a
+ * stored value from the day it is written, and is not renamed.
+ *
+ * @generated from enum roster.TenantEnrol
+ */
+export enum TenantEnrol {
+  /**
+   * The tenant says nothing, and the front door's own policy applies.
+   *
+   * @generated from enum value: TENANT_ENROL_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Only somebody already linked: an `Identity` row somebody wrote, naming the
+   * subject the directory asserts. Nobody is matched and nobody is made.
+   *
+   * @generated from enum value: TENANT_ENROL_INVITED = 1;
+   */
+  INVITED = 1,
+
+  /**
+   * And somebody the tenant entered, matched by the address on their row,
+   * which the provider says is verified (`arrives.invitation`). Nobody is
+   * made.
+   *
+   * @generated from enum value: TENANT_ENROL_EXPECTED = 2;
+   */
+  EXPECTED = 2,
+
+  /**
+   * And a stranger, made a person, where all three hold: the provider says
+   * the address is verified; its domain, the exact string after the last `@`,
+   * is a `MailDomain` of this tenant; and that mail domain's `provider` is the
+   * connection they arrived through. Another provider's word about an address
+   * at the tenant's domain is not the tenant's directory's, and makes nobody;
+   * nor does a mail domain that routes to no connection.
+   *
+   * @generated from enum value: TENANT_ENROL_DOMAINS = 3;
+   */
+  DOMAINS = 3,
+
+  /**
+   * And any stranger the provider vouches for, named by their address where
+   * the provider verified it.
+   *
+   * @generated from enum value: TENANT_ENROL_ENROLLING = 4;
+   */
+  ENROLLING = 4,
+}
+
+/**
+ * Describes the enum roster.TenantEnrol.
+ */
+export const TenantEnrolSchema: GenEnum<TenantEnrol> = /*@__PURE__*/
+  enumDesc(file_roster_payday_tenant, 0);
 

@@ -8,8 +8,6 @@ import (
 	errors "errors"
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
-	group "github.com/lesomnus/roster/internal/ent/group"
-	groupexposure "github.com/lesomnus/roster/internal/ent/groupexposure"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
 	rstr "github.com/lesomnus/roster/rstr"
 	dialect "github.com/protobuf-orm/ent/dialect"
@@ -23,6 +21,11 @@ import (
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	uuid "uuid"
+)
+
+import (
+	entGroup "github.com/lesomnus/roster/internal/ent/group"
+	entGroupExposure "github.com/lesomnus/roster/internal/ent/groupexposure"
 )
 
 type GroupServiceServer struct {
@@ -58,7 +61,7 @@ func GroupNarrow(ctx context.Context, scope Scope, p predicate.Group) (predicate
 	ps := make([]predicate.Group, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, group.DateErasedIsNil())
+	ps = append(ps, entGroup.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -78,7 +81,7 @@ func GroupNarrow(ctx context.Context, scope Scope, p predicate.Group) (predicate
 	case 1:
 		return ps[0], nil
 	default:
-		return group.And(ps...), nil
+		return entGroup.And(ps...), nil
 	}
 }
 
@@ -202,7 +205,7 @@ func (st GroupServiceServer) create(ctx context.Context, req *rstr.GroupAddReque
 	}
 	q.SetDateUpdated(st.now())
 	if req.HasDateCreated() {
-		q.SetDateCreated(req.GetDateCreated().AsTime())
+		q.SetDateCreated(written(req.GetDateCreated().AsTime()))
 	} else {
 		q.SetDateCreated(st.now())
 	}
@@ -327,38 +330,38 @@ func (s GroupServiceServer) Get(ctx context.Context, req *rstr.GroupGetRequest) 
 }
 
 func selectGroupKey(q *ent.GroupQuery) {
-	q.Select(group.FieldId)
+	q.Select(entGroup.FieldId)
 }
 
 func GroupSelectedFields(m *rstr.GroupSelect) []string {
 	if m.GetAll() {
-		return group.Columns
+		return entGroup.Columns
 	}
 
-	vs := make([]string, 0, len(group.Columns))
+	vs := make([]string, 0, len(entGroup.Columns))
 	{
-		vs = append(vs, group.FieldId)
+		vs = append(vs, entGroup.FieldId)
 	}
 	if m.GetAlias() {
-		vs = append(vs, group.FieldAlias)
+		vs = append(vs, entGroup.FieldAlias)
 	}
 	if m.GetName() {
-		vs = append(vs, group.FieldName)
+		vs = append(vs, entGroup.FieldName)
 	}
 	if m.GetDesc() {
-		vs = append(vs, group.FieldDesc)
+		vs = append(vs, entGroup.FieldDesc)
 	}
 	if m.GetLabels() {
-		vs = append(vs, group.FieldLabels)
+		vs = append(vs, entGroup.FieldLabels)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, group.FieldDateUpdated)
+		vs = append(vs, entGroup.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, group.FieldDateErased)
+		vs = append(vs, entGroup.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, group.FieldDateCreated)
+		vs = append(vs, entGroup.FieldDateCreated)
 	}
 
 	return vs
@@ -480,7 +483,7 @@ func GroupGetKey(ctx context.Context, db *ent.Client, ref *rstr.GroupRef) (uuid.
 var groupOrmEntity = ormpatch.MustEntityOf(rstr.File_app_group_proto, "Group")
 
 var groupPatchColumns = entpatch.Columns{
-	1: group.FieldId, 2: group.TenantColumn, 3: group.SiteColumn, 4: group.FieldAlias, 5: group.FieldName, 6: group.FieldDesc, 7: group.FieldLabels, 8: group.AppColumn, 13: group.FieldDateUpdated, 14: group.FieldDateErased, 15: group.FieldDateCreated}
+	1: entGroup.FieldId, 2: entGroup.TenantColumn, 3: entGroup.SiteColumn, 4: entGroup.FieldAlias, 5: entGroup.FieldName, 6: entGroup.FieldDesc, 7: entGroup.FieldLabels, 8: entGroup.AppColumn, 13: entGroup.FieldDateUpdated, 14: entGroup.FieldDateErased, 15: entGroup.FieldDateCreated}
 
 func (s GroupServiceServer) apply(ctx context.Context, ref *rstr.GroupRef, doc *patchpb.Patch, by string) (*rstr.Group, error) {
 	plan := &ormpatch.Plan{Entity: groupOrmEntity}
@@ -493,6 +496,14 @@ func (s GroupServiceServer) apply(ctx context.Context, ref *rstr.GroupRef, doc *
 			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
 		}
 		plan = v
+		for i, u := range plan.Writes {
+			switch u.Prop.Number() {
+			case 13, 14, 15:
+				if op, ok := u.Op.(ormpatch.SetColumn); ok {
+					plan.Writes[i].Op = ormpatch.SetColumn{Value: writtenTimestamp(op.Value)}
+				}
+			}
+		}
 	}
 
 	pred, mod, err := entpatch.Build(plan, groupPatchColumns, s.Db.Dialect())
@@ -518,7 +529,7 @@ func (s GroupServiceServer) apply(ctx context.Context, ref *rstr.GroupRef, doc *
 	}
 	at := &rstr.GroupRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, group.IdEQ(k))
+	p, err := s.narrow(ctx, entGroup.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
@@ -641,7 +652,7 @@ func (s GroupServiceServer) Erase(ctx context.Context, req *rstr.GroupRef) (*rst
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Group.Query().Where(p).Select(group.FieldId).Only(ctx)
+			v, err = st.Db.Group.Query().Where(p).Select(entGroup.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -654,7 +665,7 @@ func (s GroupServiceServer) Erase(ctx context.Context, req *rstr.GroupRef) (*rst
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = group.And(p, group.IdEQ(v.Id))
+		p = entGroup.And(p, entGroup.IdEQ(v.Id))
 	}
 
 	tx.Writing()
@@ -699,7 +710,7 @@ func GroupPick(req *rstr.GroupRef) (predicate.Group, error) {
 		return nil, err
 	}
 
-	return group.And(group.DateErasedIsNil(), p), nil
+	return entGroup.And(entGroup.DateErasedIsNil(), p), nil
 }
 
 func pickGroup(req *rstr.GroupRef) (predicate.Group, error) {
@@ -708,18 +719,18 @@ func pickGroup(req *rstr.GroupRef) (predicate.Group, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return group.IdEQ(v), nil
+			return entGroup.IdEQ(v), nil
 		}
 	case rstr.GroupRef_Slug_case:
 		k := req.GetSlug()
 		ps := make([]predicate.Group, 0, 2)
-		ps = append(ps, group.AliasEQ(k.GetAlias()))
+		ps = append(ps, entGroup.AliasEQ(k.GetAlias()))
 		if p, err := TenantPick(k.GetTenant()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "slug.tenant: %s", err)
 		} else {
-			ps = append(ps, group.HasTenantWith(p))
+			ps = append(ps, entGroup.HasTenantWith(p))
 		}
-		return group.And(ps...), nil
+		return entGroup.And(ps...), nil
 	case rstr.GroupRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Group")
 	default:
@@ -760,7 +771,7 @@ func GroupExposureNarrow(ctx context.Context, scope Scope, p predicate.GroupExpo
 	ps := make([]predicate.GroupExposure, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, groupexposure.DateErasedIsNil())
+	ps = append(ps, entGroupExposure.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -780,7 +791,7 @@ func GroupExposureNarrow(ctx context.Context, scope Scope, p predicate.GroupExpo
 	case 1:
 		return ps[0], nil
 	default:
-		return groupexposure.And(ps...), nil
+		return entGroupExposure.And(ps...), nil
 	}
 }
 
@@ -851,7 +862,7 @@ func (st GroupExposureServiceServer) create(ctx context.Context, req *rstr.Group
 	q.SetClient(req.GetClient())
 	q.SetDateUpdated(st.now())
 	if req.HasDateCreated() {
-		q.SetDateCreated(req.GetDateCreated().AsTime())
+		q.SetDateCreated(written(req.GetDateCreated().AsTime()))
 	} else {
 		q.SetDateCreated(st.now())
 	}
@@ -976,29 +987,29 @@ func (s GroupExposureServiceServer) Get(ctx context.Context, req *rstr.GroupExpo
 }
 
 func selectGroupExposureKey(q *ent.GroupExposureQuery) {
-	q.Select(groupexposure.FieldId)
+	q.Select(entGroupExposure.FieldId)
 }
 
 func GroupExposureSelectedFields(m *rstr.GroupExposureSelect) []string {
 	if m.GetAll() {
-		return groupexposure.Columns
+		return entGroupExposure.Columns
 	}
 
-	vs := make([]string, 0, len(groupexposure.Columns))
+	vs := make([]string, 0, len(entGroupExposure.Columns))
 	{
-		vs = append(vs, groupexposure.FieldId)
+		vs = append(vs, entGroupExposure.FieldId)
 	}
 	if m.GetClient() {
-		vs = append(vs, groupexposure.FieldClient)
+		vs = append(vs, entGroupExposure.FieldClient)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, groupexposure.FieldDateUpdated)
+		vs = append(vs, entGroupExposure.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, groupexposure.FieldDateErased)
+		vs = append(vs, entGroupExposure.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, groupexposure.FieldDateCreated)
+		vs = append(vs, entGroupExposure.FieldDateCreated)
 	}
 
 	return vs
@@ -1090,7 +1101,7 @@ func GroupExposureGetKey(ctx context.Context, db *ent.Client, ref *rstr.GroupExp
 var groupExposureOrmEntity = ormpatch.MustEntityOf(rstr.File_app_group_proto, "GroupExposure")
 
 var groupExposurePatchColumns = entpatch.Columns{
-	1: groupexposure.FieldId, 2: groupexposure.GroupColumn, 8: groupexposure.FieldClient, 13: groupexposure.FieldDateUpdated, 14: groupexposure.FieldDateErased, 15: groupexposure.FieldDateCreated}
+	1: entGroupExposure.FieldId, 2: entGroupExposure.GroupColumn, 8: entGroupExposure.FieldClient, 13: entGroupExposure.FieldDateUpdated, 14: entGroupExposure.FieldDateErased, 15: entGroupExposure.FieldDateCreated}
 
 func (s GroupExposureServiceServer) apply(ctx context.Context, ref *rstr.GroupExposureRef, doc *patchpb.Patch, by string) (*rstr.GroupExposure, error) {
 	plan := &ormpatch.Plan{Entity: groupExposureOrmEntity}
@@ -1103,6 +1114,14 @@ func (s GroupExposureServiceServer) apply(ctx context.Context, ref *rstr.GroupEx
 			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
 		}
 		plan = v
+		for i, u := range plan.Writes {
+			switch u.Prop.Number() {
+			case 13, 14, 15:
+				if op, ok := u.Op.(ormpatch.SetColumn); ok {
+					plan.Writes[i].Op = ormpatch.SetColumn{Value: writtenTimestamp(op.Value)}
+				}
+			}
+		}
 	}
 
 	pred, mod, err := entpatch.Build(plan, groupExposurePatchColumns, s.Db.Dialect())
@@ -1128,7 +1147,7 @@ func (s GroupExposureServiceServer) apply(ctx context.Context, ref *rstr.GroupEx
 	}
 	at := &rstr.GroupExposureRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, groupexposure.IdEQ(k))
+	p, err := s.narrow(ctx, entGroupExposure.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
@@ -1251,7 +1270,7 @@ func (s GroupExposureServiceServer) Erase(ctx context.Context, req *rstr.GroupEx
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.GroupExposure.Query().Where(p).Select(groupexposure.FieldId).Only(ctx)
+			v, err = st.Db.GroupExposure.Query().Where(p).Select(entGroupExposure.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -1264,7 +1283,7 @@ func (s GroupExposureServiceServer) Erase(ctx context.Context, req *rstr.GroupEx
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = groupexposure.And(p, groupexposure.IdEQ(v.Id))
+		p = entGroupExposure.And(p, entGroupExposure.IdEQ(v.Id))
 	}
 
 	tx.Writing()
@@ -1309,7 +1328,7 @@ func GroupExposurePick(req *rstr.GroupExposureRef) (predicate.GroupExposure, err
 		return nil, err
 	}
 
-	return groupexposure.And(groupexposure.DateErasedIsNil(), p), nil
+	return entGroupExposure.And(entGroupExposure.DateErasedIsNil(), p), nil
 }
 
 func pickGroupExposure(req *rstr.GroupExposureRef) (predicate.GroupExposure, error) {
@@ -1318,7 +1337,7 @@ func pickGroupExposure(req *rstr.GroupExposureRef) (predicate.GroupExposure, err
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return groupexposure.IdEQ(v), nil
+			return entGroupExposure.IdEQ(v), nil
 		}
 	case rstr.GroupExposureRef_Carried_case:
 		k := req.GetCarried()
@@ -1326,10 +1345,10 @@ func pickGroupExposure(req *rstr.GroupExposureRef) (predicate.GroupExposure, err
 		if p, err := GroupPick(k.GetGroup()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "carried.group: %s", err)
 		} else {
-			ps = append(ps, groupexposure.HasGroupWith(p))
+			ps = append(ps, entGroupExposure.HasGroupWith(p))
 		}
-		ps = append(ps, groupexposure.ClientEQ(k.GetClient()))
-		return groupexposure.And(ps...), nil
+		ps = append(ps, entGroupExposure.ClientEQ(k.GetClient()))
+		return entGroupExposure.And(ps...), nil
 	case rstr.GroupExposureRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: GroupExposure")
 	default:

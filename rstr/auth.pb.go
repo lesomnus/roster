@@ -23,6 +23,7 @@ const (
 type AuthSignInRequest struct {
 	state                   protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Alias        string                 `protobuf:"bytes,1,opt,name=alias"`
+	xxx_hidden_Address      string                 `protobuf:"bytes,16,opt,name=address"`
 	xxx_hidden_Link         string                 `protobuf:"bytes,3,opt,name=link"`
 	xxx_hidden_Continuation string                 `protobuf:"bytes,12,opt,name=continuation"`
 	xxx_hidden_Kind         string                 `protobuf:"bytes,8,opt,name=kind"`
@@ -60,6 +61,13 @@ func (x *AuthSignInRequest) ProtoReflect() protoreflect.Message {
 func (x *AuthSignInRequest) GetAlias() string {
 	if x != nil {
 		return x.xxx_hidden_Alias
+	}
+	return ""
+}
+
+func (x *AuthSignInRequest) GetAddress() string {
+	if x != nil {
+		return x.xxx_hidden_Address
 	}
 	return ""
 }
@@ -103,6 +111,10 @@ func (x *AuthSignInRequest) SetAlias(v string) {
 	x.xxx_hidden_Alias = v
 }
 
+func (x *AuthSignInRequest) SetAddress(v string) {
+	x.xxx_hidden_Address = v
+}
+
 func (x *AuthSignInRequest) SetLink(v string) {
 	x.xxx_hidden_Link = v
 }
@@ -135,6 +147,13 @@ type AuthSignInRequest_builder struct {
 	// in to would be asking a question with a single answer -- and a field with
 	// one answer is one somebody eventually fills in wrongly.
 	Alias string
+	// Or by an address of theirs, which names them only where it is **proved**
+	// (`Email.date_verified`), as at every other form that takes a password:
+	// an address nobody proved, or nobody holds, is answered as a wrong secret
+	// is. Exactly one of `alias` and `address`, and both, or neither, beside a
+	// password is `InvalidArgument` -- `VouchWho`'s rule. A front door's
+	// `POST /session` takes the same two.
+	Address string
 	// The other way in: a link a front door handed this browser, spent here
 	// instead of a password. Exactly one of the two ways is meant, and a request
 	// that carries both is refused rather than resolved in some order this
@@ -196,6 +215,7 @@ func (b0 AuthSignInRequest_builder) Build() *AuthSignInRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Alias = b.Alias
+	x.xxx_hidden_Address = b.Address
 	x.xxx_hidden_Link = b.Link
 	x.xxx_hidden_Continuation = b.Continuation
 	x.xxx_hidden_Kind = b.Kind
@@ -718,9 +738,10 @@ var File_app_auth_proto protoreflect.FileDescriptor
 
 const file_app_auth_proto_rawDesc = "" +
 	"\n" +
-	"\x0eapp/auth.proto\x12\x06roster\x1a\x0fapp/vouch.proto\"\xb1\x01\n" +
+	"\x0eapp/auth.proto\x12\x06roster\x1a\x0fapp/vouch.proto\"\xcb\x01\n" +
 	"\x11AuthSignInRequest\x12\x14\n" +
-	"\x05alias\x18\x01 \x01(\tR\x05alias\x12\x12\n" +
+	"\x05alias\x18\x01 \x01(\tR\x05alias\x12\x18\n" +
+	"\aaddress\x18\x10 \x01(\tR\aaddress\x12\x12\n" +
 	"\x04link\x18\x03 \x01(\tR\x04link\x12\"\n" +
 	"\fcontinuation\x18\f \x01(\tR\fcontinuation\x12\x12\n" +
 	"\x04kind\x18\b \x01(\tR\x04kind\x12\x12\n" +

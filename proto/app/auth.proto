@@ -213,6 +213,14 @@ message AuthSignInRequest {
   // one answer is one somebody eventually fills in wrongly.
   string alias = 1;
 
+  // Or by an address of theirs, which names them only where it is **proved**
+  // (`Email.date_verified`), as at every other form that takes a password:
+  // an address nobody proved, or nobody holds, is answered as a wrong secret
+  // is. Exactly one of `alias` and `address`, and both, or neither, beside a
+  // password is `InvalidArgument` -- `VouchWho`'s rule. A front door's
+  // `POST /session` takes the same two.
+  string address = 16;
+
   // The password is `secret`, below: one field for what is being proved at
   // each step.
   reserved 2;

@@ -3,6 +3,10 @@
 Deny by default. A caller may call a method when something written down says so,
 and nothing does until you write it.
 
+This page is ordered by rule. [permissions-by-example.md](permissions-by-example.md)
+takes one company and runs every way a grant is scoped to a site or to an app,
+case by case, with what `site` and `app` mean on each row.
+
 ## The one thing the gate reads
 
 A **role** is a list of methods. A **binding** attaches one to somebody.
@@ -162,9 +166,9 @@ group** makes its holder the group's manager:
 
 ```sh
 # Only where nobody of the tenant has made a group yet: the first time one is,
-# this role is made with it, naming these three.
+# this role is made with it, naming these four.
 roster --as admin role add @newco/group-manager \
-  '{"methods": ["/roster.GroupMembershipService/Add", "/roster.GroupMembershipService/Erase", "/roster.GroupService/Update"]}'
+  '{"methods": ["/roster.GroupMembershipService/Add", "/roster.GroupMembershipService/Erase", "/roster.GroupService/Update", "/roster.GroupService/Erase"]}'
 
 echo '{"group": {"slug":{"alias":"oncall","tenant":{"alias":"newco"}}},
        "holder":{"slug": {"alias":"bob",   "tenant":{"alias":"newco"}}},
@@ -172,13 +176,14 @@ echo '{"group": {"slug":{"alias":"oncall","tenant":{"alias":"newco"}}},
   | roster --as admin group-membership add -
 ```
 
-bob may now put people into `oncall`, take them out and say what it is called
-(`group update`: its name and its note, never its alias), and do none of that to
-any other group -- the gate lets him through for the method, and `server/core`
+bob may now put people into `oncall`, take them out, say what it is called
+(`group update`: its name and its note, never its alias) and erase it -- which
+is held to what every erase of a group is: nobody erases one that hands out
+what they do not hold -- and do none of that to any other group -- the gate lets him through for the method, and `server/core`
 refuses every group but the one he holds it in. Being a plain member of a group
 is not managing it.
 
-- **Such a role is roster's, names those three methods and nothing else**, and
+- **Such a role is roster's, names those four methods and nothing else**, and
   belongs to no site: a role of an app's is refused, since it names nothing a
   manager does at roster. The gate holds a role held in a group everywhere; only these writes are
   narrowed back to the group. A tenant's own `group-manager` naming fewer is
@@ -318,7 +323,8 @@ its methods say:
 
 - the tenant itself: `TenantService`'s `Close`, `Restore` and `Update` --
   shutting everybody out, letting them back, and setting how all of them sign in
-  (`config.password`, `config.leave`, `front_door`);
+  (`config.password`, `config.leave`, `config.enrol`, `config.routed_only`,
+  `front_door`);
 - the directories its people arrive through (`Connection`), the names it answers
   at and the claims to them (`Host`, `HostProof`), where an address at its
   domains signs in (`MailDomain`), who an app's key is answered as
@@ -499,6 +505,17 @@ Only they, and whoever may change every group's members, put somebody in; a
 token carries the group only to a client a `GroupExposure` shows it to. The
 membership is then guarded by who may change it, and what it grants is the
 relying party's mapping.
+
+A relying party that grants on an account at a provider -- a token's
+`identities`, `github:10667035`, against an allow list written by somebody with
+no view of roster ([login.md](../login.md) § *A relying party that grants on
+an account*) -- gets its guard from whoever may link an account to a person in
+the tenant, as one granting on `groups` gets it from whoever may change a
+membership. Every linked account is in the claim, one an administrator linked
+before anybody signed in with it included. A link is also a way in, so it is
+held already to § *And you cannot write a way into an account wider than
+yours*: read who holds `IdentityService/Add` and `/Resubject` before adding
+such a relying party, as you read who manages a group.
 
 A role naming what the group grants is a second guard only in a group of an
 app's. A role of roster's names what roster serves, so `/ext.jenkins.Admin/*` is
@@ -894,6 +911,9 @@ order each was made, which is the order `HolderService/SignsIn` answers an
 administrator in.
 
 ## Next
+
+[permissions-by-example.md](permissions-by-example.md) — the same rows on one
+company, every case run, and a table of *I want … → write …*.
 
 [rules.md](rules.md) — every rule on this page and the rest, one line each,
 beside the test that holds it.

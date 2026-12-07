@@ -6,9 +6,12 @@ package bare
 import (
 	context "context"
 	ent "github.com/lesomnus/roster/internal/ent"
-	owed "github.com/lesomnus/roster/internal/ent/owed"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
 	rstr "github.com/lesomnus/roster/rstr"
+)
+
+import (
+	entOwed "github.com/lesomnus/roster/internal/ent/owed"
 )
 
 type OwedServiceServer struct {
@@ -60,7 +63,7 @@ func OwedNarrow(ctx context.Context, scope Scope, p predicate.Owed) (predicate.O
 	case 1:
 		return ps[0], nil
 	default:
-		return owed.And(ps...), nil
+		return entOwed.And(ps...), nil
 	}
 }
 

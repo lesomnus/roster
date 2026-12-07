@@ -6,7 +6,6 @@ package bare
 import (
 	context "context"
 	ent "github.com/lesomnus/roster/internal/ent"
-	link "github.com/lesomnus/roster/internal/ent/link"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
 	rstr "github.com/lesomnus/roster/rstr"
 	dialect "github.com/protobuf-orm/ent/dialect"
@@ -18,6 +17,10 @@ import (
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	uuid "uuid"
+)
+
+import (
+	entLink "github.com/lesomnus/roster/internal/ent/link"
 )
 
 type LinkServiceServer struct {
@@ -53,7 +56,7 @@ func LinkNarrow(ctx context.Context, scope Scope, p predicate.Link) (predicate.L
 	ps := make([]predicate.Link, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, link.DateErasedIsNil())
+	ps = append(ps, entLink.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -73,7 +76,7 @@ func LinkNarrow(ctx context.Context, scope Scope, p predicate.Link) (predicate.L
 	case 1:
 		return ps[0], nil
 	default:
-		return link.And(ps...), nil
+		return entLink.And(ps...), nil
 	}
 }
 
@@ -174,11 +177,11 @@ func (st LinkServiceServer) create(ctx context.Context, req *rstr.LinkAddRequest
 	q.SetSecret(req.GetSecret())
 	q.SetIssuedTo(req.GetIssuedTo())
 	if req.HasDateExpired() {
-		q.SetDateExpired(req.GetDateExpired().AsTime())
+		q.SetDateExpired(written(req.GetDateExpired().AsTime()))
 	}
 	q.SetDateUpdated(st.now())
 	if req.HasDateCreated() {
-		q.SetDateCreated(req.GetDateCreated().AsTime())
+		q.SetDateCreated(written(req.GetDateCreated().AsTime()))
 	} else {
 		q.SetDateCreated(st.now())
 	}
@@ -303,41 +306,41 @@ func (s LinkServiceServer) Get(ctx context.Context, req *rstr.LinkGetRequest) (*
 }
 
 func selectLinkKey(q *ent.LinkQuery) {
-	q.Select(link.FieldId)
+	q.Select(entLink.FieldId)
 }
 
 func LinkSelectedFields(m *rstr.LinkSelect) []string {
 	if m.GetAll() {
-		return link.Columns
+		return entLink.Columns
 	}
 
-	vs := make([]string, 0, len(link.Columns))
+	vs := make([]string, 0, len(entLink.Columns))
 	{
-		vs = append(vs, link.FieldId)
+		vs = append(vs, entLink.FieldId)
 	}
 	if m.GetAt() {
-		vs = append(vs, link.FieldAt)
+		vs = append(vs, entLink.FieldAt)
 	}
 	if m.GetLeave() {
-		vs = append(vs, link.FieldLeave)
+		vs = append(vs, entLink.FieldLeave)
 	}
 	if m.GetSecret() {
-		vs = append(vs, link.FieldSecret)
+		vs = append(vs, entLink.FieldSecret)
 	}
 	if m.GetIssuedTo() {
-		vs = append(vs, link.FieldIssuedTo)
+		vs = append(vs, entLink.FieldIssuedTo)
 	}
 	if m.GetDateExpired() {
-		vs = append(vs, link.FieldDateExpired)
+		vs = append(vs, entLink.FieldDateExpired)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, link.FieldDateUpdated)
+		vs = append(vs, entLink.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, link.FieldDateErased)
+		vs = append(vs, entLink.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, link.FieldDateCreated)
+		vs = append(vs, entLink.FieldDateCreated)
 	}
 
 	return vs
@@ -425,7 +428,7 @@ func (s LinkServiceServer) Erase(ctx context.Context, req *rstr.LinkRef) (*rstr.
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Link.Query().Where(p).Select(link.FieldId).Only(ctx)
+			v, err = st.Db.Link.Query().Where(p).Select(entLink.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -438,7 +441,7 @@ func (s LinkServiceServer) Erase(ctx context.Context, req *rstr.LinkRef) (*rstr.
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = link.And(p, link.IdEQ(v.Id))
+		p = entLink.And(p, entLink.IdEQ(v.Id))
 	}
 
 	tx.Writing()
@@ -483,7 +486,7 @@ func LinkPick(req *rstr.LinkRef) (predicate.Link, error) {
 		return nil, err
 	}
 
-	return link.And(link.DateErasedIsNil(), p), nil
+	return entLink.And(entLink.DateErasedIsNil(), p), nil
 }
 
 func pickLink(req *rstr.LinkRef) (predicate.Link, error) {
@@ -492,10 +495,10 @@ func pickLink(req *rstr.LinkRef) (predicate.Link, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return link.IdEQ(v), nil
+			return entLink.IdEQ(v), nil
 		}
 	case rstr.LinkRef_Secret_case:
-		return link.SecretEQ(req.GetSecret()), nil
+		return entLink.SecretEQ(req.GetSecret()), nil
 	case rstr.LinkRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Link")
 	default:

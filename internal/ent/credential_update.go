@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/lesomnus/roster/internal/ent/credential"
+	entcredential "github.com/lesomnus/roster/internal/ent/credential"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -248,7 +248,7 @@ func (_u *CredentialUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(credential.Table, credential.Columns, sqlgraph.NewFieldSpec(credential.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entcredential.Table, entcredential.Columns, sqlgraph.NewFieldSpec(entcredential.FieldId, field.TypeUuid))
 	if ps := _u.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -257,95 +257,95 @@ func (_u *CredentialUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 		}
 	}
 	if value, ok := _u.mutation.Name(); ok {
-		_spec.SetField(credential.FieldName, field.TypeString, value)
+		_spec.SetField(entcredential.FieldName, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(credential.FieldName); ok {
-		_spec.SetField(credential.FieldName, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entcredential.FieldName); ok {
+		_spec.SetField(entcredential.FieldName, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Kind(); ok {
-		_spec.SetField(credential.FieldKind, field.TypeString, value)
+		_spec.SetField(entcredential.FieldKind, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(credential.FieldKind); ok {
-		_spec.SetField(credential.FieldKind, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entcredential.FieldKind); ok {
+		_spec.SetField(entcredential.FieldKind, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Secret(); ok {
-		_spec.SetField(credential.FieldSecret, field.TypeBytes, value)
+		_spec.SetField(entcredential.FieldSecret, field.TypeBytes, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(credential.FieldSecret); ok {
-		_spec.SetField(credential.FieldSecret, field.TypeBytes, e)
+	if e, ok := _u.mutation.FieldExpr(entcredential.FieldSecret); ok {
+		_spec.SetField(entcredential.FieldSecret, field.TypeBytes, e)
 	}
 	if value, ok := _u.mutation.Failures(); ok {
-		_spec.SetField(credential.FieldFailures, field.TypeInt32, value)
+		_spec.SetField(entcredential.FieldFailures, field.TypeInt32, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(credential.FieldFailures); ok {
-		_spec.SetField(credential.FieldFailures, field.TypeInt32, e)
+	if e, ok := _u.mutation.FieldExpr(entcredential.FieldFailures); ok {
+		_spec.SetField(entcredential.FieldFailures, field.TypeInt32, e)
 	}
 	if value, ok := _u.mutation.AddedFailures(); ok {
-		_spec.AddField(credential.FieldFailures, field.TypeInt32, value)
+		_spec.AddField(entcredential.FieldFailures, field.TypeInt32, value)
 	}
 	if value, ok := _u.mutation.DateUnlocked(); ok {
-		_spec.SetField(credential.FieldDateUnlocked, field.TypeTime, value)
+		_spec.SetField(entcredential.FieldDateUnlocked, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(credential.FieldDateUnlocked); ok {
-		_spec.SetField(credential.FieldDateUnlocked, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entcredential.FieldDateUnlocked); ok {
+		_spec.SetField(entcredential.FieldDateUnlocked, field.TypeTime, e)
 	}
 	if _u.mutation.DateUnlockedCleared() {
-		_spec.ClearField(credential.FieldDateUnlocked, field.TypeTime)
+		_spec.ClearField(entcredential.FieldDateUnlocked, field.TypeTime)
 	}
 	if value, ok := _u.mutation.DateRotated(); ok {
-		_spec.SetField(credential.FieldDateRotated, field.TypeTime, value)
+		_spec.SetField(entcredential.FieldDateRotated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(credential.FieldDateRotated); ok {
-		_spec.SetField(credential.FieldDateRotated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entcredential.FieldDateRotated); ok {
+		_spec.SetField(entcredential.FieldDateRotated, field.TypeTime, e)
 	}
 	if _u.mutation.DateRotatedCleared() {
-		_spec.ClearField(credential.FieldDateRotated, field.TypeTime)
+		_spec.ClearField(entcredential.FieldDateRotated, field.TypeTime)
 	}
 	if value, ok := _u.mutation.LastStep(); ok {
-		_spec.SetField(credential.FieldLastStep, field.TypeInt64, value)
+		_spec.SetField(entcredential.FieldLastStep, field.TypeInt64, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(credential.FieldLastStep); ok {
-		_spec.SetField(credential.FieldLastStep, field.TypeInt64, e)
+	if e, ok := _u.mutation.FieldExpr(entcredential.FieldLastStep); ok {
+		_spec.SetField(entcredential.FieldLastStep, field.TypeInt64, e)
 	}
 	if value, ok := _u.mutation.AddedLastStep(); ok {
-		_spec.AddField(credential.FieldLastStep, field.TypeInt64, value)
+		_spec.AddField(entcredential.FieldLastStep, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Previous(); ok {
-		_spec.SetField(credential.FieldPrevious, field.TypeJson, value)
+		_spec.SetField(entcredential.FieldPrevious, field.TypeJson, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(credential.FieldPrevious); ok {
-		_spec.SetField(credential.FieldPrevious, field.TypeJson, e)
+	if e, ok := _u.mutation.FieldExpr(entcredential.FieldPrevious); ok {
+		_spec.SetField(entcredential.FieldPrevious, field.TypeJson, e)
 	}
 	if value, ok := _u.mutation.AppendedPrevious(); ok {
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
-			sqljson.Append(u, credential.FieldPrevious, value)
+			sqljson.Append(u, entcredential.FieldPrevious, value)
 		})
 	}
 	if _u.mutation.PreviousCleared() {
-		_spec.ClearField(credential.FieldPrevious, field.TypeJson)
+		_spec.ClearField(entcredential.FieldPrevious, field.TypeJson)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(credential.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entcredential.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(credential.FieldDateUpdated); ok {
-		_spec.SetField(credential.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entcredential.FieldDateUpdated); ok {
+		_spec.SetField(entcredential.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(credential.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entcredential.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(credential.FieldDateErased); ok {
-		_spec.SetField(credential.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entcredential.FieldDateErased); ok {
+		_spec.SetField(entcredential.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(credential.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entcredential.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(credential.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entcredential.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{credential.Label}
+			err = &NotFoundError{entcredential.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}
@@ -595,7 +595,7 @@ func (_u *CredentialUpdateOne) sqlSave(ctx context.Context) (_node *Credential, 
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(credential.Table, credential.Columns, sqlgraph.NewFieldSpec(credential.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entcredential.Table, entcredential.Columns, sqlgraph.NewFieldSpec(entcredential.FieldId, field.TypeUuid))
 	id, ok := _u.mutation.Id()
 	if !ok {
 		return nil, &ValidationError{Name: "id", err: errors.New(`ent: missing "Credential.id" for update`)}
@@ -603,12 +603,12 @@ func (_u *CredentialUpdateOne) sqlSave(ctx context.Context) (_node *Credential, 
 	_spec.Node.Id.Value = id
 	if fields := _u.fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, credential.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entcredential.FieldId)
 		for _, f := range fields {
-			if !credential.ValidColumn(f) {
+			if !entcredential.ValidColumn(f) {
 				return nil, &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 			}
-			if f != credential.FieldId {
+			if f != entcredential.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, f)
 			}
 		}
@@ -621,90 +621,90 @@ func (_u *CredentialUpdateOne) sqlSave(ctx context.Context) (_node *Credential, 
 		}
 	}
 	if value, ok := _u.mutation.Name(); ok {
-		_spec.SetField(credential.FieldName, field.TypeString, value)
+		_spec.SetField(entcredential.FieldName, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(credential.FieldName); ok {
-		_spec.SetField(credential.FieldName, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entcredential.FieldName); ok {
+		_spec.SetField(entcredential.FieldName, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Kind(); ok {
-		_spec.SetField(credential.FieldKind, field.TypeString, value)
+		_spec.SetField(entcredential.FieldKind, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(credential.FieldKind); ok {
-		_spec.SetField(credential.FieldKind, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entcredential.FieldKind); ok {
+		_spec.SetField(entcredential.FieldKind, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Secret(); ok {
-		_spec.SetField(credential.FieldSecret, field.TypeBytes, value)
+		_spec.SetField(entcredential.FieldSecret, field.TypeBytes, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(credential.FieldSecret); ok {
-		_spec.SetField(credential.FieldSecret, field.TypeBytes, e)
+	if e, ok := _u.mutation.FieldExpr(entcredential.FieldSecret); ok {
+		_spec.SetField(entcredential.FieldSecret, field.TypeBytes, e)
 	}
 	if value, ok := _u.mutation.Failures(); ok {
-		_spec.SetField(credential.FieldFailures, field.TypeInt32, value)
+		_spec.SetField(entcredential.FieldFailures, field.TypeInt32, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(credential.FieldFailures); ok {
-		_spec.SetField(credential.FieldFailures, field.TypeInt32, e)
+	if e, ok := _u.mutation.FieldExpr(entcredential.FieldFailures); ok {
+		_spec.SetField(entcredential.FieldFailures, field.TypeInt32, e)
 	}
 	if value, ok := _u.mutation.AddedFailures(); ok {
-		_spec.AddField(credential.FieldFailures, field.TypeInt32, value)
+		_spec.AddField(entcredential.FieldFailures, field.TypeInt32, value)
 	}
 	if value, ok := _u.mutation.DateUnlocked(); ok {
-		_spec.SetField(credential.FieldDateUnlocked, field.TypeTime, value)
+		_spec.SetField(entcredential.FieldDateUnlocked, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(credential.FieldDateUnlocked); ok {
-		_spec.SetField(credential.FieldDateUnlocked, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entcredential.FieldDateUnlocked); ok {
+		_spec.SetField(entcredential.FieldDateUnlocked, field.TypeTime, e)
 	}
 	if _u.mutation.DateUnlockedCleared() {
-		_spec.ClearField(credential.FieldDateUnlocked, field.TypeTime)
+		_spec.ClearField(entcredential.FieldDateUnlocked, field.TypeTime)
 	}
 	if value, ok := _u.mutation.DateRotated(); ok {
-		_spec.SetField(credential.FieldDateRotated, field.TypeTime, value)
+		_spec.SetField(entcredential.FieldDateRotated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(credential.FieldDateRotated); ok {
-		_spec.SetField(credential.FieldDateRotated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entcredential.FieldDateRotated); ok {
+		_spec.SetField(entcredential.FieldDateRotated, field.TypeTime, e)
 	}
 	if _u.mutation.DateRotatedCleared() {
-		_spec.ClearField(credential.FieldDateRotated, field.TypeTime)
+		_spec.ClearField(entcredential.FieldDateRotated, field.TypeTime)
 	}
 	if value, ok := _u.mutation.LastStep(); ok {
-		_spec.SetField(credential.FieldLastStep, field.TypeInt64, value)
+		_spec.SetField(entcredential.FieldLastStep, field.TypeInt64, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(credential.FieldLastStep); ok {
-		_spec.SetField(credential.FieldLastStep, field.TypeInt64, e)
+	if e, ok := _u.mutation.FieldExpr(entcredential.FieldLastStep); ok {
+		_spec.SetField(entcredential.FieldLastStep, field.TypeInt64, e)
 	}
 	if value, ok := _u.mutation.AddedLastStep(); ok {
-		_spec.AddField(credential.FieldLastStep, field.TypeInt64, value)
+		_spec.AddField(entcredential.FieldLastStep, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Previous(); ok {
-		_spec.SetField(credential.FieldPrevious, field.TypeJson, value)
+		_spec.SetField(entcredential.FieldPrevious, field.TypeJson, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(credential.FieldPrevious); ok {
-		_spec.SetField(credential.FieldPrevious, field.TypeJson, e)
+	if e, ok := _u.mutation.FieldExpr(entcredential.FieldPrevious); ok {
+		_spec.SetField(entcredential.FieldPrevious, field.TypeJson, e)
 	}
 	if value, ok := _u.mutation.AppendedPrevious(); ok {
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
-			sqljson.Append(u, credential.FieldPrevious, value)
+			sqljson.Append(u, entcredential.FieldPrevious, value)
 		})
 	}
 	if _u.mutation.PreviousCleared() {
-		_spec.ClearField(credential.FieldPrevious, field.TypeJson)
+		_spec.ClearField(entcredential.FieldPrevious, field.TypeJson)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(credential.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entcredential.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(credential.FieldDateUpdated); ok {
-		_spec.SetField(credential.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entcredential.FieldDateUpdated); ok {
+		_spec.SetField(entcredential.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(credential.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entcredential.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(credential.FieldDateErased); ok {
-		_spec.SetField(credential.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entcredential.FieldDateErased); ok {
+		_spec.SetField(entcredential.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(credential.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entcredential.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(credential.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entcredential.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &Credential{config: _u.config}
@@ -712,7 +712,7 @@ func (_u *CredentialUpdateOne) sqlSave(ctx context.Context) (_node *Credential, 
 	_spec.ScanValues = _node.scanValues
 	if err = sqlgraph.UpdateNode(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{credential.Label}
+			err = &NotFoundError{entcredential.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}

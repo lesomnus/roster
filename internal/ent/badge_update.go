@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/lesomnus/roster/internal/ent/badge"
+	entbadge "github.com/lesomnus/roster/internal/ent/badge"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -194,7 +194,7 @@ func (_u *BadgeUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(badge.Table, badge.Columns, sqlgraph.NewFieldSpec(badge.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entbadge.Table, entbadge.Columns, sqlgraph.NewFieldSpec(entbadge.FieldId, field.TypeUuid))
 	if ps := _u.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -203,66 +203,66 @@ func (_u *BadgeUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 	}
 	if value, ok := _u.mutation.Code(); ok {
-		_spec.SetField(badge.FieldCode, field.TypeString, value)
+		_spec.SetField(entbadge.FieldCode, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(badge.FieldCode); ok {
-		_spec.SetField(badge.FieldCode, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entbadge.FieldCode); ok {
+		_spec.SetField(entbadge.FieldCode, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Secret(); ok {
-		_spec.SetField(badge.FieldSecret, field.TypeBytes, value)
+		_spec.SetField(entbadge.FieldSecret, field.TypeBytes, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(badge.FieldSecret); ok {
-		_spec.SetField(badge.FieldSecret, field.TypeBytes, e)
+	if e, ok := _u.mutation.FieldExpr(entbadge.FieldSecret); ok {
+		_spec.SetField(entbadge.FieldSecret, field.TypeBytes, e)
 	}
 	if value, ok := _u.mutation.Failures(); ok {
-		_spec.SetField(badge.FieldFailures, field.TypeInt32, value)
+		_spec.SetField(entbadge.FieldFailures, field.TypeInt32, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(badge.FieldFailures); ok {
-		_spec.SetField(badge.FieldFailures, field.TypeInt32, e)
+	if e, ok := _u.mutation.FieldExpr(entbadge.FieldFailures); ok {
+		_spec.SetField(entbadge.FieldFailures, field.TypeInt32, e)
 	}
 	if value, ok := _u.mutation.AddedFailures(); ok {
-		_spec.AddField(badge.FieldFailures, field.TypeInt32, value)
+		_spec.AddField(entbadge.FieldFailures, field.TypeInt32, value)
 	}
 	if value, ok := _u.mutation.DateLocked(); ok {
-		_spec.SetField(badge.FieldDateLocked, field.TypeTime, value)
+		_spec.SetField(entbadge.FieldDateLocked, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(badge.FieldDateLocked); ok {
-		_spec.SetField(badge.FieldDateLocked, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entbadge.FieldDateLocked); ok {
+		_spec.SetField(entbadge.FieldDateLocked, field.TypeTime, e)
 	}
 	if _u.mutation.DateLockedCleared() {
-		_spec.ClearField(badge.FieldDateLocked, field.TypeTime)
+		_spec.ClearField(entbadge.FieldDateLocked, field.TypeTime)
 	}
 	if value, ok := _u.mutation.DateRotated(); ok {
-		_spec.SetField(badge.FieldDateRotated, field.TypeTime, value)
+		_spec.SetField(entbadge.FieldDateRotated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(badge.FieldDateRotated); ok {
-		_spec.SetField(badge.FieldDateRotated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entbadge.FieldDateRotated); ok {
+		_spec.SetField(entbadge.FieldDateRotated, field.TypeTime, e)
 	}
 	if _u.mutation.DateRotatedCleared() {
-		_spec.ClearField(badge.FieldDateRotated, field.TypeTime)
+		_spec.ClearField(entbadge.FieldDateRotated, field.TypeTime)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(badge.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entbadge.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(badge.FieldDateUpdated); ok {
-		_spec.SetField(badge.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entbadge.FieldDateUpdated); ok {
+		_spec.SetField(entbadge.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(badge.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entbadge.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(badge.FieldDateErased); ok {
-		_spec.SetField(badge.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entbadge.FieldDateErased); ok {
+		_spec.SetField(entbadge.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(badge.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entbadge.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(badge.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entbadge.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{badge.Label}
+			err = &NotFoundError{entbadge.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}
@@ -459,7 +459,7 @@ func (_u *BadgeUpdateOne) sqlSave(ctx context.Context) (_node *Badge, err error)
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(badge.Table, badge.Columns, sqlgraph.NewFieldSpec(badge.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entbadge.Table, entbadge.Columns, sqlgraph.NewFieldSpec(entbadge.FieldId, field.TypeUuid))
 	id, ok := _u.mutation.Id()
 	if !ok {
 		return nil, &ValidationError{Name: "id", err: errors.New(`ent: missing "Badge.id" for update`)}
@@ -467,12 +467,12 @@ func (_u *BadgeUpdateOne) sqlSave(ctx context.Context) (_node *Badge, err error)
 	_spec.Node.Id.Value = id
 	if fields := _u.fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, badge.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entbadge.FieldId)
 		for _, f := range fields {
-			if !badge.ValidColumn(f) {
+			if !entbadge.ValidColumn(f) {
 				return nil, &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 			}
-			if f != badge.FieldId {
+			if f != entbadge.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, f)
 			}
 		}
@@ -485,61 +485,61 @@ func (_u *BadgeUpdateOne) sqlSave(ctx context.Context) (_node *Badge, err error)
 		}
 	}
 	if value, ok := _u.mutation.Code(); ok {
-		_spec.SetField(badge.FieldCode, field.TypeString, value)
+		_spec.SetField(entbadge.FieldCode, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(badge.FieldCode); ok {
-		_spec.SetField(badge.FieldCode, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entbadge.FieldCode); ok {
+		_spec.SetField(entbadge.FieldCode, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Secret(); ok {
-		_spec.SetField(badge.FieldSecret, field.TypeBytes, value)
+		_spec.SetField(entbadge.FieldSecret, field.TypeBytes, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(badge.FieldSecret); ok {
-		_spec.SetField(badge.FieldSecret, field.TypeBytes, e)
+	if e, ok := _u.mutation.FieldExpr(entbadge.FieldSecret); ok {
+		_spec.SetField(entbadge.FieldSecret, field.TypeBytes, e)
 	}
 	if value, ok := _u.mutation.Failures(); ok {
-		_spec.SetField(badge.FieldFailures, field.TypeInt32, value)
+		_spec.SetField(entbadge.FieldFailures, field.TypeInt32, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(badge.FieldFailures); ok {
-		_spec.SetField(badge.FieldFailures, field.TypeInt32, e)
+	if e, ok := _u.mutation.FieldExpr(entbadge.FieldFailures); ok {
+		_spec.SetField(entbadge.FieldFailures, field.TypeInt32, e)
 	}
 	if value, ok := _u.mutation.AddedFailures(); ok {
-		_spec.AddField(badge.FieldFailures, field.TypeInt32, value)
+		_spec.AddField(entbadge.FieldFailures, field.TypeInt32, value)
 	}
 	if value, ok := _u.mutation.DateLocked(); ok {
-		_spec.SetField(badge.FieldDateLocked, field.TypeTime, value)
+		_spec.SetField(entbadge.FieldDateLocked, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(badge.FieldDateLocked); ok {
-		_spec.SetField(badge.FieldDateLocked, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entbadge.FieldDateLocked); ok {
+		_spec.SetField(entbadge.FieldDateLocked, field.TypeTime, e)
 	}
 	if _u.mutation.DateLockedCleared() {
-		_spec.ClearField(badge.FieldDateLocked, field.TypeTime)
+		_spec.ClearField(entbadge.FieldDateLocked, field.TypeTime)
 	}
 	if value, ok := _u.mutation.DateRotated(); ok {
-		_spec.SetField(badge.FieldDateRotated, field.TypeTime, value)
+		_spec.SetField(entbadge.FieldDateRotated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(badge.FieldDateRotated); ok {
-		_spec.SetField(badge.FieldDateRotated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entbadge.FieldDateRotated); ok {
+		_spec.SetField(entbadge.FieldDateRotated, field.TypeTime, e)
 	}
 	if _u.mutation.DateRotatedCleared() {
-		_spec.ClearField(badge.FieldDateRotated, field.TypeTime)
+		_spec.ClearField(entbadge.FieldDateRotated, field.TypeTime)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(badge.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entbadge.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(badge.FieldDateUpdated); ok {
-		_spec.SetField(badge.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entbadge.FieldDateUpdated); ok {
+		_spec.SetField(entbadge.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(badge.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entbadge.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(badge.FieldDateErased); ok {
-		_spec.SetField(badge.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entbadge.FieldDateErased); ok {
+		_spec.SetField(entbadge.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(badge.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entbadge.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(badge.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entbadge.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &Badge{config: _u.config}
@@ -547,7 +547,7 @@ func (_u *BadgeUpdateOne) sqlSave(ctx context.Context) (_node *Badge, err error)
 	_spec.ScanValues = _node.scanValues
 	if err = sqlgraph.UpdateNode(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{badge.Label}
+			err = &NotFoundError{entbadge.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}

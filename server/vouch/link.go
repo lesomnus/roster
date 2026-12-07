@@ -16,6 +16,7 @@ import (
 
 	"github.com/lesomnus/payday/pdid"
 
+	"github.com/lesomnus/roster/internal/moment"
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/front"
 )
@@ -68,6 +69,11 @@ func (s *Server) Link(ctx context.Context, req *app.VouchLinkRequest) (*app.Vouc
 			expires = at
 		}
 	}
+	// As the store keeps it (`internal/moment`), and here rather than at the
+	// one answer that writes a row: the store cuts what it writes to the
+	// microsecond, and a link for somebody answered with that and one for
+	// nobody with the clock's nanoseconds would say which of the two it was.
+	expires = moment.Of(expires)
 
 	token, sum, err := MintLink()
 	if err != nil {
@@ -234,6 +240,19 @@ func (s *Server) Redeem(ctx context.Context, req *app.VouchRedeemRequest) (*app.
 		return app.VouchDelegateResponse_builder{Verified: no()}.Build(), nil
 	}
 
+	// A domain's person, whose tenant says they sign in through their
+	// domain's connection only ([Routed]): what `password: false` does to a
+	// recovery link ([Offers], in [Server.Link]), done to them -- but asked
+	// here, once the link has held and is spent, and not where it is minted:
+	// whether somebody is a domain's person is told to nobody who does not
+	// hold their secret, and the recovery form is anybody's to fill in. The
+	// answer is a dead link's.
+	if r, err := Routed(ctx, s.open, v.GetHolder().GetTenant(), v.GetHolder().GetId()); err != nil {
+		return nil, err
+	} else if r.Holds() {
+		return app.VouchDelegateResponse_builder{Verified: no()}.Build(), nil
+	}
+
 	// And then it is a first factor like any other. If they have a second one
 	// it is asked for exactly as it would have been after a password -- a link
 	// that skipped it would be a way to turn a mailbox into an account.
@@ -370,7 +389,10 @@ func (s *Server) row(ctx context.Context, token string) (*app.Link, error) {
 			// With their tenant, which is also how somebody erased is read:
 			// see below.
 			Holder: app.HolderSelect_builder{
-				Tenant:          app.TenantSelect_builder{Alias: z.Ptr(true), DateClosed: z.Ptr(true)}.Build(),
+				// And its settings, for whether a recovery's holder signs in
+				// through their domain's connection only (`Redeem`): on this
+				// read, which is made either way.
+				Tenant:          app.TenantSelect_builder{Alias: z.Ptr(true), DateClosed: z.Ptr(true), Config: z.Ptr(true)}.Build(),
 				DateDisabled:    z.Ptr(true),
 				DateInvalidated: z.Ptr(true),
 			}.Build(),

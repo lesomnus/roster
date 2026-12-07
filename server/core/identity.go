@@ -39,13 +39,21 @@ func (s Core) Identity() app.IdentityServiceServer {
 //
 // And it refuses the one somebody writes themselves where it is not theirs to
 // say: at the connection their tenant's directory provisions through
-// ([coreIdentity.directorys]).
+// ([coreIdentity.directorys]). And, where their tenant says its domains'
+// people sign in through their domain's connection only, one at any other
+// connection for one of those people, whoever writes it ([Core.routedAccount]).
 func (s coreIdentity) Add(ctx context.Context, req *app.IdentityAddRequest) (*app.Identity, error) {
 	if !s.deployment(ctx) {
 		tenant, err := s.tenantOfHolder(ctx, req.GetHolder())
 		switch status.Code(err) {
 		case codes.OK:
 			if err := s.directorys(ctx, "provider", tenant, req.GetProvider(), accountWritten); err != nil {
+				return nil, err
+			}
+			// And no account at another connection for somebody whose
+			// tenant says its domains' people sign in through their own
+			// (`routed.go`).
+			if err := s.routedAccount(ctx, "provider", req.GetHolder(), req.GetProvider()); err != nil {
 				return nil, err
 			}
 		case codes.NotFound, codes.InvalidArgument:
@@ -814,6 +822,11 @@ func (s coreIdentity) oneAccountPerProvider(ctx context.Context, req *app.Identi
 // operator who knows better erases the person's row or gives them another way
 // in first.
 //
+// And for a domain's person whose tenant says they sign in through their
+// domain's connection only (`config.routed_only`), a way in that works is an
+// account at one of their connections and nothing else: `Accept` refuses them
+// every other, and `Verify` their password ([vouch.Routed]).
+//
 // # What it does not stop
 //
 // Erasing the **person**, which is deliberate and is a different act with a
@@ -976,6 +989,17 @@ func (s Core) notTheirLastWayIn(ctx context.Context, holder, erasing []byte, gon
 		return err
 	}
 
+	// And, for a domain's person whose tenant says they sign in through
+	// their domain's connection only, what is a way in for them: an account
+	// at one of their connections, and nothing else -- not an account at
+	// another, which `Accept` refuses them, nor a password, which `Verify`
+	// does (`server/vouch`, [vouch.Routed]). Empty, and so every door, for
+	// anybody else.
+	route, err := vouch.Routed(ctx, s.Next(), tenant, holder)
+	if err != nil {
+		return err
+	}
+
 	// Every page: one more identity than a page holds is somebody whose way
 	// in was not looked at.
 	after := ""
@@ -993,7 +1017,7 @@ func (s Core) notTheirLastWayIn(ctx context.Context, holder, erasing []byte, gon
 			if bytesEq(v.GetId(), erasing) {
 				continue
 			}
-			if _, ok := doors[v.GetProvider()]; ok {
+			if _, ok := doors[v.GetProvider()]; ok && route.Through(v.GetProvider()) {
 				return nil
 			}
 		}
@@ -1024,7 +1048,7 @@ func (s Core) notTheirLastWayIn(ctx context.Context, holder, erasing []byte, gon
 			// not a way in ([vouch.Begins]). And the tenant decides about the
 			// kind: a password it does not take opens nothing
 			// ([vouch.Offers]).
-			if !bytesEq(v.GetId(), erasing) && vouch.Begins(v.GetKind()) && vouch.Offers(tenant, v.GetKind()) {
+			if !bytesEq(v.GetId(), erasing) && vouch.Begins(v.GetKind()) && vouch.Offers(tenant, v.GetKind()) && !route.Holds() {
 				return nil
 			}
 		}

@@ -8,7 +8,6 @@ import (
 	errors "errors"
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
-	identity "github.com/lesomnus/roster/internal/ent/identity"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
 	rstr "github.com/lesomnus/roster/rstr"
 	dialect "github.com/protobuf-orm/ent/dialect"
@@ -22,6 +21,10 @@ import (
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	uuid "uuid"
+)
+
+import (
+	entIdentity "github.com/lesomnus/roster/internal/ent/identity"
 )
 
 type IdentityServiceServer struct {
@@ -57,7 +60,7 @@ func IdentityNarrow(ctx context.Context, scope Scope, p predicate.Identity) (pre
 	ps := make([]predicate.Identity, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, identity.DateErasedIsNil())
+	ps = append(ps, entIdentity.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -77,7 +80,7 @@ func IdentityNarrow(ctx context.Context, scope Scope, p predicate.Identity) (pre
 	case 1:
 		return ps[0], nil
 	default:
-		return identity.And(ps...), nil
+		return entIdentity.And(ps...), nil
 	}
 }
 
@@ -154,7 +157,7 @@ func (st IdentityServiceServer) create(ctx context.Context, req *rstr.IdentityAd
 	}
 	q.SetDateUpdated(st.now())
 	if req.HasDateCreated() {
-		q.SetDateCreated(req.GetDateCreated().AsTime())
+		q.SetDateCreated(written(req.GetDateCreated().AsTime()))
 	} else {
 		q.SetDateCreated(st.now())
 	}
@@ -279,35 +282,35 @@ func (s IdentityServiceServer) Get(ctx context.Context, req *rstr.IdentityGetReq
 }
 
 func selectIdentityKey(q *ent.IdentityQuery) {
-	q.Select(identity.FieldId)
+	q.Select(entIdentity.FieldId)
 }
 
 func IdentitySelectedFields(m *rstr.IdentitySelect) []string {
 	if m.GetAll() {
-		return identity.Columns
+		return entIdentity.Columns
 	}
 
-	vs := make([]string, 0, len(identity.Columns))
+	vs := make([]string, 0, len(entIdentity.Columns))
 	{
-		vs = append(vs, identity.FieldId)
+		vs = append(vs, entIdentity.FieldId)
 	}
 	if m.GetProvider() {
-		vs = append(vs, identity.FieldProvider)
+		vs = append(vs, entIdentity.FieldProvider)
 	}
 	if m.GetSubject() {
-		vs = append(vs, identity.FieldSubject)
+		vs = append(vs, entIdentity.FieldSubject)
 	}
 	if m.GetTenantId() {
-		vs = append(vs, identity.FieldTenantId)
+		vs = append(vs, entIdentity.FieldTenantId)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, identity.FieldDateUpdated)
+		vs = append(vs, entIdentity.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, identity.FieldDateErased)
+		vs = append(vs, entIdentity.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, identity.FieldDateCreated)
+		vs = append(vs, entIdentity.FieldDateCreated)
 	}
 
 	return vs
@@ -399,7 +402,7 @@ func IdentityGetKey(ctx context.Context, db *ent.Client, ref *rstr.IdentityRef) 
 var identityOrmEntity = ormpatch.MustEntityOf(rstr.File_app_identity_proto, "Identity")
 
 var identityPatchColumns = entpatch.Columns{
-	1: identity.FieldId, 2: identity.HolderColumn, 8: identity.FieldProvider, 9: identity.FieldSubject, 10: identity.FieldTenantId, 13: identity.FieldDateUpdated, 14: identity.FieldDateErased, 15: identity.FieldDateCreated}
+	1: entIdentity.FieldId, 2: entIdentity.HolderColumn, 8: entIdentity.FieldProvider, 9: entIdentity.FieldSubject, 10: entIdentity.FieldTenantId, 13: entIdentity.FieldDateUpdated, 14: entIdentity.FieldDateErased, 15: entIdentity.FieldDateCreated}
 
 func (s IdentityServiceServer) apply(ctx context.Context, ref *rstr.IdentityRef, doc *patchpb.Patch, by string) (*rstr.Identity, error) {
 	plan := &ormpatch.Plan{Entity: identityOrmEntity}
@@ -412,6 +415,14 @@ func (s IdentityServiceServer) apply(ctx context.Context, ref *rstr.IdentityRef,
 			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
 		}
 		plan = v
+		for i, u := range plan.Writes {
+			switch u.Prop.Number() {
+			case 13, 14, 15:
+				if op, ok := u.Op.(ormpatch.SetColumn); ok {
+					plan.Writes[i].Op = ormpatch.SetColumn{Value: writtenTimestamp(op.Value)}
+				}
+			}
+		}
 	}
 
 	pred, mod, err := entpatch.Build(plan, identityPatchColumns, s.Db.Dialect())
@@ -437,7 +448,7 @@ func (s IdentityServiceServer) apply(ctx context.Context, ref *rstr.IdentityRef,
 	}
 	at := &rstr.IdentityRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, identity.IdEQ(k))
+	p, err := s.narrow(ctx, entIdentity.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
@@ -560,7 +571,7 @@ func (s IdentityServiceServer) Erase(ctx context.Context, req *rstr.IdentityRef)
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Identity.Query().Where(p).Select(identity.FieldId).Only(ctx)
+			v, err = st.Db.Identity.Query().Where(p).Select(entIdentity.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -573,7 +584,7 @@ func (s IdentityServiceServer) Erase(ctx context.Context, req *rstr.IdentityRef)
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = identity.And(p, identity.IdEQ(v.Id))
+		p = entIdentity.And(p, entIdentity.IdEQ(v.Id))
 	}
 
 	tx.Writing()
@@ -618,7 +629,7 @@ func IdentityPick(req *rstr.IdentityRef) (predicate.Identity, error) {
 		return nil, err
 	}
 
-	return identity.And(identity.DateErasedIsNil(), p), nil
+	return entIdentity.And(entIdentity.DateErasedIsNil(), p), nil
 }
 
 func pickIdentity(req *rstr.IdentityRef) (predicate.Identity, error) {
@@ -627,7 +638,7 @@ func pickIdentity(req *rstr.IdentityRef) (predicate.Identity, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return identity.IdEQ(v), nil
+			return entIdentity.IdEQ(v), nil
 		}
 	case rstr.IdentityRef_Subject_case:
 		k := req.GetSubject()
@@ -635,11 +646,11 @@ func pickIdentity(req *rstr.IdentityRef) (predicate.Identity, error) {
 		if v, err := entuuid.FromBytes(k.GetTenantId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "subject.tenant_id: %s", err)
 		} else {
-			ps = append(ps, identity.TenantIdEQ(v))
+			ps = append(ps, entIdentity.TenantIdEQ(v))
 		}
-		ps = append(ps, identity.ProviderEQ(k.GetProvider()))
-		ps = append(ps, identity.SubjectEQ(k.GetSubject()))
-		return identity.And(ps...), nil
+		ps = append(ps, entIdentity.ProviderEQ(k.GetProvider()))
+		ps = append(ps, entIdentity.SubjectEQ(k.GetSubject()))
+		return entIdentity.And(ps...), nil
 	case rstr.IdentityRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Identity")
 	default:

@@ -7,11 +7,14 @@ import (
 	context "context"
 	ent "github.com/lesomnus/roster/internal/ent"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
-	session "github.com/lesomnus/roster/internal/ent/session"
 	rstr "github.com/lesomnus/roster/rstr"
 	entuuid "github.com/protobuf-orm/protoc-gen-orm-ent/runtime/entuuid"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
+)
+
+import (
+	entSession "github.com/lesomnus/roster/internal/ent/session"
 )
 
 type SessionServiceServer struct {
@@ -47,7 +50,7 @@ func SessionNarrow(ctx context.Context, scope Scope, p predicate.Session) (predi
 	ps := make([]predicate.Session, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, session.DateErasedIsNil())
+	ps = append(ps, entSession.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -67,7 +70,7 @@ func SessionNarrow(ctx context.Context, scope Scope, p predicate.Session) (predi
 	case 1:
 		return ps[0], nil
 	default:
-		return session.And(ps...), nil
+		return entSession.And(ps...), nil
 	}
 }
 
@@ -102,41 +105,41 @@ func (s SessionServiceServer) Get(ctx context.Context, req *rstr.SessionGetReque
 }
 
 func selectSessionKey(q *ent.SessionQuery) {
-	q.Select(session.FieldId)
+	q.Select(entSession.FieldId)
 }
 
 func SessionSelectedFields(m *rstr.SessionSelect) []string {
 	if m.GetAll() {
-		return session.Columns
+		return entSession.Columns
 	}
 
-	vs := make([]string, 0, len(session.Columns))
+	vs := make([]string, 0, len(entSession.Columns))
 	{
-		vs = append(vs, session.FieldId)
+		vs = append(vs, entSession.FieldId)
 	}
 	if m.GetGrant() {
-		vs = append(vs, session.FieldGrant)
+		vs = append(vs, entSession.FieldGrant)
 	}
 	if m.GetSecret() {
-		vs = append(vs, session.FieldSecret)
+		vs = append(vs, entSession.FieldSecret)
 	}
 	if m.GetDateAuthenticated() {
-		vs = append(vs, session.FieldDateAuthenticated)
+		vs = append(vs, entSession.FieldDateAuthenticated)
 	}
 	if m.GetDateExpired() {
-		vs = append(vs, session.FieldDateExpired)
+		vs = append(vs, entSession.FieldDateExpired)
 	}
 	if m.GetDateIdle() {
-		vs = append(vs, session.FieldDateIdle)
+		vs = append(vs, entSession.FieldDateIdle)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, session.FieldDateUpdated)
+		vs = append(vs, entSession.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, session.FieldDateErased)
+		vs = append(vs, entSession.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, session.FieldDateCreated)
+		vs = append(vs, entSession.FieldDateCreated)
 	}
 
 	return vs
@@ -193,7 +196,7 @@ func SessionPick(req *rstr.SessionRef) (predicate.Session, error) {
 		return nil, err
 	}
 
-	return session.And(session.DateErasedIsNil(), p), nil
+	return entSession.And(entSession.DateErasedIsNil(), p), nil
 }
 
 func pickSession(req *rstr.SessionRef) (predicate.Session, error) {
@@ -202,10 +205,10 @@ func pickSession(req *rstr.SessionRef) (predicate.Session, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return session.IdEQ(v), nil
+			return entSession.IdEQ(v), nil
 		}
 	case rstr.SessionRef_Secret_case:
-		return session.SecretEQ(req.GetSecret()), nil
+		return entSession.SecretEQ(req.GetSecret()), nil
 	case rstr.SessionRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Session")
 	default:

@@ -8,8 +8,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/hostproof"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	enthostproof "github.com/lesomnus/roster/internal/ent/hostproof"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 )
@@ -56,7 +56,7 @@ func (e HostProofEdges) TenantOrErr() (*Tenant, error) {
 	if e.Tenant != nil {
 		return e.Tenant, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: tenant.Label}
+		return nil, &NotFoundError{label: enttenant.Label}
 	}
 	return nil, &NotLoadedError{edge: "tenant"}
 }
@@ -66,11 +66,11 @@ func (*HostProof) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case hostproof.FieldName, hostproof.FieldToken, hostproof.FieldDesc:
+		case enthostproof.FieldName, enthostproof.FieldToken, enthostproof.FieldDesc:
 			values[i] = new(sql.NullString)
-		case hostproof.FieldDateExpired, hostproof.FieldDateUpdated, hostproof.FieldDateErased, hostproof.FieldDateCreated:
+		case enthostproof.FieldDateExpired, enthostproof.FieldDateUpdated, enthostproof.FieldDateErased, enthostproof.FieldDateCreated:
 			values[i] = new(sql.NullTime)
-		case hostproof.FieldId, hostproof.FieldTenantId:
+		case enthostproof.FieldId, enthostproof.FieldTenantId:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -87,57 +87,57 @@ func (_m *HostProof) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case hostproof.FieldId:
+		case enthostproof.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case hostproof.FieldName:
+		case enthostproof.FieldName:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field name", values[i])
 			} else if value.Valid {
 				_m.Name = value.String
 			}
-		case hostproof.FieldToken:
+		case enthostproof.FieldToken:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field token", values[i])
 			} else if value.Valid {
 				_m.Token = value.String
 			}
-		case hostproof.FieldDateExpired:
+		case enthostproof.FieldDateExpired:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_expired", values[i])
 			} else if value.Valid {
 				_m.DateExpired = new(time.Time)
 				*_m.DateExpired = value.Time
 			}
-		case hostproof.FieldDesc:
+		case enthostproof.FieldDesc:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field desc", values[i])
 			} else if value.Valid {
 				_m.Desc = value.String
 			}
-		case hostproof.FieldDateUpdated:
+		case enthostproof.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case hostproof.FieldDateErased:
+		case enthostproof.FieldDateErased:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_erased", values[i])
 			} else if value.Valid {
 				_m.DateErased = new(time.Time)
 				*_m.DateErased = value.Time
 			}
-		case hostproof.FieldDateCreated:
+		case enthostproof.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case hostproof.FieldTenantId:
+		case enthostproof.FieldTenantId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field tenant_id", values[i])
 			} else if value != nil {

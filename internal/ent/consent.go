@@ -8,8 +8,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/consent"
-	"github.com/lesomnus/roster/internal/ent/holder"
+	entconsent "github.com/lesomnus/roster/internal/ent/consent"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 )
@@ -66,7 +66,7 @@ func (e ConsentEdges) HolderOrErr() (*Holder, error) {
 	if e.Holder != nil {
 		return e.Holder, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: holder.Label}
+		return nil, &NotFoundError{label: entholder.Label}
 	}
 	return nil, &NotLoadedError{edge: "holder"}
 }
@@ -76,15 +76,15 @@ func (*Consent) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case consent.FieldOptional:
+		case entconsent.FieldOptional:
 			values[i] = new(sql.NullBool)
-		case consent.FieldAct, consent.FieldSeq:
+		case entconsent.FieldAct, entconsent.FieldSeq:
 			values[i] = new(sql.NullInt64)
-		case consent.FieldScope, consent.FieldDocument, consent.FieldVersion, consent.FieldClient:
+		case entconsent.FieldScope, entconsent.FieldDocument, entconsent.FieldVersion, entconsent.FieldClient:
 			values[i] = new(sql.NullString)
-		case consent.FieldDateUpdated, consent.FieldDateErased, consent.FieldDateCreated:
+		case entconsent.FieldDateUpdated, entconsent.FieldDateErased, entconsent.FieldDateCreated:
 			values[i] = new(sql.NullTime)
-		case consent.FieldId, consent.FieldApp, consent.FieldTenantId, consent.FieldHolderId:
+		case entconsent.FieldId, entconsent.FieldApp, entconsent.FieldTenantId, entconsent.FieldHolderId:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -101,86 +101,86 @@ func (_m *Consent) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case consent.FieldId:
+		case entconsent.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case consent.FieldApp:
+		case entconsent.FieldApp:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field app", values[i])
 			} else if value != nil {
 				_m.App = *value
 			}
-		case consent.FieldScope:
+		case entconsent.FieldScope:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field scope", values[i])
 			} else if value.Valid {
 				_m.Scope = value.String
 			}
-		case consent.FieldDocument:
+		case entconsent.FieldDocument:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field document", values[i])
 			} else if value.Valid {
 				_m.Document = value.String
 			}
-		case consent.FieldTenantId:
+		case entconsent.FieldTenantId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field tenant_id", values[i])
 			} else if value != nil {
 				_m.TenantId = *value
 			}
-		case consent.FieldVersion:
+		case entconsent.FieldVersion:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field version", values[i])
 			} else if value.Valid {
 				_m.Version = value.String
 			}
-		case consent.FieldAct:
+		case entconsent.FieldAct:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field act", values[i])
 			} else if value.Valid {
 				_m.Act = int32(value.Int64)
 			}
-		case consent.FieldOptional:
+		case entconsent.FieldOptional:
 			if value, ok := values[i].(*sql.NullBool); !ok {
 				return fmt.Errorf("unexpected type %T for field optional", values[i])
 			} else if value.Valid {
 				_m.Optional = value.Bool
 			}
-		case consent.FieldClient:
+		case entconsent.FieldClient:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field client", values[i])
 			} else if value.Valid {
 				_m.Client = value.String
 			}
-		case consent.FieldSeq:
+		case entconsent.FieldSeq:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field seq", values[i])
 			} else if value.Valid {
 				_m.Seq = value.Int64
 			}
-		case consent.FieldDateUpdated:
+		case entconsent.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case consent.FieldDateErased:
+		case entconsent.FieldDateErased:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_erased", values[i])
 			} else if value.Valid {
 				_m.DateErased = new(time.Time)
 				*_m.DateErased = value.Time
 			}
-		case consent.FieldDateCreated:
+		case entconsent.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case consent.FieldHolderId:
+		case entconsent.FieldHolderId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field holder_id", values[i])
 			} else if value != nil {

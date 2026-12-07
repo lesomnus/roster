@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/lesomnus/roster/internal/ent/hostproof"
+	enthostproof "github.com/lesomnus/roster/internal/ent/hostproof"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -147,7 +147,7 @@ func (_u *HostProofUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(hostproof.Table, hostproof.Columns, sqlgraph.NewFieldSpec(hostproof.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(enthostproof.Table, enthostproof.Columns, sqlgraph.NewFieldSpec(enthostproof.FieldId, field.TypeUuid))
 	if ps := _u.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -156,42 +156,42 @@ func (_u *HostProofUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 	}
 	if value, ok := _u.mutation.DateExpired(); ok {
-		_spec.SetField(hostproof.FieldDateExpired, field.TypeTime, value)
+		_spec.SetField(enthostproof.FieldDateExpired, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(hostproof.FieldDateExpired); ok {
-		_spec.SetField(hostproof.FieldDateExpired, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(enthostproof.FieldDateExpired); ok {
+		_spec.SetField(enthostproof.FieldDateExpired, field.TypeTime, e)
 	}
 	if _u.mutation.DateExpiredCleared() {
-		_spec.ClearField(hostproof.FieldDateExpired, field.TypeTime)
+		_spec.ClearField(enthostproof.FieldDateExpired, field.TypeTime)
 	}
 	if value, ok := _u.mutation.Desc(); ok {
-		_spec.SetField(hostproof.FieldDesc, field.TypeString, value)
+		_spec.SetField(enthostproof.FieldDesc, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(hostproof.FieldDesc); ok {
-		_spec.SetField(hostproof.FieldDesc, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(enthostproof.FieldDesc); ok {
+		_spec.SetField(enthostproof.FieldDesc, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(hostproof.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(enthostproof.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(hostproof.FieldDateUpdated); ok {
-		_spec.SetField(hostproof.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(enthostproof.FieldDateUpdated); ok {
+		_spec.SetField(enthostproof.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(hostproof.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(enthostproof.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(hostproof.FieldDateErased); ok {
-		_spec.SetField(hostproof.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(enthostproof.FieldDateErased); ok {
+		_spec.SetField(enthostproof.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(hostproof.FieldDateErased, field.TypeTime)
+		_spec.ClearField(enthostproof.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(hostproof.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(enthostproof.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{hostproof.Label}
+			err = &NotFoundError{enthostproof.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}
@@ -341,7 +341,7 @@ func (_u *HostProofUpdateOne) sqlSave(ctx context.Context) (_node *HostProof, er
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(hostproof.Table, hostproof.Columns, sqlgraph.NewFieldSpec(hostproof.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(enthostproof.Table, enthostproof.Columns, sqlgraph.NewFieldSpec(enthostproof.FieldId, field.TypeUuid))
 	id, ok := _u.mutation.Id()
 	if !ok {
 		return nil, &ValidationError{Name: "id", err: errors.New(`ent: missing "HostProof.id" for update`)}
@@ -349,12 +349,12 @@ func (_u *HostProofUpdateOne) sqlSave(ctx context.Context) (_node *HostProof, er
 	_spec.Node.Id.Value = id
 	if fields := _u.fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, hostproof.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, enthostproof.FieldId)
 		for _, f := range fields {
-			if !hostproof.ValidColumn(f) {
+			if !enthostproof.ValidColumn(f) {
 				return nil, &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 			}
-			if f != hostproof.FieldId {
+			if f != enthostproof.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, f)
 			}
 		}
@@ -367,37 +367,37 @@ func (_u *HostProofUpdateOne) sqlSave(ctx context.Context) (_node *HostProof, er
 		}
 	}
 	if value, ok := _u.mutation.DateExpired(); ok {
-		_spec.SetField(hostproof.FieldDateExpired, field.TypeTime, value)
+		_spec.SetField(enthostproof.FieldDateExpired, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(hostproof.FieldDateExpired); ok {
-		_spec.SetField(hostproof.FieldDateExpired, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(enthostproof.FieldDateExpired); ok {
+		_spec.SetField(enthostproof.FieldDateExpired, field.TypeTime, e)
 	}
 	if _u.mutation.DateExpiredCleared() {
-		_spec.ClearField(hostproof.FieldDateExpired, field.TypeTime)
+		_spec.ClearField(enthostproof.FieldDateExpired, field.TypeTime)
 	}
 	if value, ok := _u.mutation.Desc(); ok {
-		_spec.SetField(hostproof.FieldDesc, field.TypeString, value)
+		_spec.SetField(enthostproof.FieldDesc, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(hostproof.FieldDesc); ok {
-		_spec.SetField(hostproof.FieldDesc, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(enthostproof.FieldDesc); ok {
+		_spec.SetField(enthostproof.FieldDesc, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(hostproof.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(enthostproof.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(hostproof.FieldDateUpdated); ok {
-		_spec.SetField(hostproof.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(enthostproof.FieldDateUpdated); ok {
+		_spec.SetField(enthostproof.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(hostproof.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(enthostproof.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(hostproof.FieldDateErased); ok {
-		_spec.SetField(hostproof.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(enthostproof.FieldDateErased); ok {
+		_spec.SetField(enthostproof.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(hostproof.FieldDateErased, field.TypeTime)
+		_spec.ClearField(enthostproof.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(hostproof.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(enthostproof.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &HostProof{config: _u.config}
@@ -405,7 +405,7 @@ func (_u *HostProofUpdateOne) sqlSave(ctx context.Context) (_node *HostProof, er
 	_spec.ScanValues = _node.scanValues
 	if err = sqlgraph.UpdateNode(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{hostproof.Label}
+			err = &NotFoundError{enthostproof.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}

@@ -8,11 +8,11 @@ import (
 	"math"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/group"
-	"github.com/lesomnus/roster/internal/ent/groupmembership"
-	"github.com/lesomnus/roster/internal/ent/holder"
+	entgroup "github.com/lesomnus/roster/internal/ent/group"
+	entgroupmembership "github.com/lesomnus/roster/internal/ent/groupmembership"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/lesomnus/roster/internal/ent/predicate"
-	"github.com/lesomnus/roster/internal/ent/role"
+	entrole "github.com/lesomnus/roster/internal/ent/role"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -23,7 +23,7 @@ import (
 type GroupMembershipQuery struct {
 	config
 	ctx        *QueryContext
-	order      []groupmembership.OrderOption
+	order      []entgroupmembership.OrderOption
 	inters     []Interceptor
 	predicates []predicate.GroupMembership
 	withHolder *HolderQuery
@@ -61,7 +61,7 @@ func (_q *GroupMembershipQuery) Unique(unique bool) *GroupMembershipQuery {
 }
 
 // Order specifies how the records should be ordered.
-func (_q *GroupMembershipQuery) Order(o ...groupmembership.OrderOption) *GroupMembershipQuery {
+func (_q *GroupMembershipQuery) Order(o ...entgroupmembership.OrderOption) *GroupMembershipQuery {
 	_q.order = append(_q.order, o...)
 	return _q
 }
@@ -78,9 +78,9 @@ func (_q *GroupMembershipQuery) QueryHolder() *HolderQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(groupmembership.Table, groupmembership.FieldId, selector),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, groupmembership.HolderTable, groupmembership.HolderColumn),
+			sqlgraph.From(entgroupmembership.Table, entgroupmembership.FieldId, selector),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entgroupmembership.HolderTable, entgroupmembership.HolderColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -100,9 +100,9 @@ func (_q *GroupMembershipQuery) QueryGroup() *GroupQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(groupmembership.Table, groupmembership.FieldId, selector),
-			sqlgraph.To(group.Table, group.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, groupmembership.GroupTable, groupmembership.GroupColumn),
+			sqlgraph.From(entgroupmembership.Table, entgroupmembership.FieldId, selector),
+			sqlgraph.To(entgroup.Table, entgroup.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entgroupmembership.GroupTable, entgroupmembership.GroupColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -122,9 +122,9 @@ func (_q *GroupMembershipQuery) QueryRole() *RoleQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(groupmembership.Table, groupmembership.FieldId, selector),
-			sqlgraph.To(role.Table, role.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, groupmembership.RoleTable, groupmembership.RoleColumn),
+			sqlgraph.From(entgroupmembership.Table, entgroupmembership.FieldId, selector),
+			sqlgraph.To(entrole.Table, entrole.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entgroupmembership.RoleTable, entgroupmembership.RoleColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -140,7 +140,7 @@ func (_q *GroupMembershipQuery) First(ctx context.Context) (*GroupMembership, er
 		return nil, err
 	}
 	if len(nodes) == 0 {
-		return nil, &NotFoundError{groupmembership.Label}
+		return nil, &NotFoundError{entgroupmembership.Label}
 	}
 	return nodes[0], nil
 }
@@ -162,7 +162,7 @@ func (_q *GroupMembershipQuery) FirstId(ctx context.Context) (id uuid.UUID, err 
 		return
 	}
 	if len(ids) == 0 {
-		err = &NotFoundError{groupmembership.Label}
+		err = &NotFoundError{entgroupmembership.Label}
 		return
 	}
 	return ids[0], nil
@@ -189,9 +189,9 @@ func (_q *GroupMembershipQuery) Only(ctx context.Context) (*GroupMembership, err
 	case 1:
 		return nodes[0], nil
 	case 0:
-		return nil, &NotFoundError{groupmembership.Label}
+		return nil, &NotFoundError{entgroupmembership.Label}
 	default:
-		return nil, &NotSingularError{groupmembership.Label}
+		return nil, &NotSingularError{entgroupmembership.Label}
 	}
 }
 
@@ -216,9 +216,9 @@ func (_q *GroupMembershipQuery) OnlyId(ctx context.Context) (id uuid.UUID, err e
 	case 1:
 		id = ids[0]
 	case 0:
-		err = &NotFoundError{groupmembership.Label}
+		err = &NotFoundError{entgroupmembership.Label}
 	default:
-		err = &NotSingularError{groupmembership.Label}
+		err = &NotSingularError{entgroupmembership.Label}
 	}
 	return
 }
@@ -257,7 +257,7 @@ func (_q *GroupMembershipQuery) Ids(ctx context.Context) (ids []uuid.UUID, err e
 		_q.Unique(true)
 	}
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryIds)
-	if err = _q.Select(groupmembership.FieldId).Scan(ctx, &ids); err != nil {
+	if err = _q.Select(entgroupmembership.FieldId).Scan(ctx, &ids); err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -321,7 +321,7 @@ func (_q *GroupMembershipQuery) Clone() *GroupMembershipQuery {
 	return &GroupMembershipQuery{
 		config:     _q.config,
 		ctx:        _q.ctx.Clone(),
-		order:      append([]groupmembership.OrderOption{}, _q.order...),
+		order:      append([]entgroupmembership.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.GroupMembership{}, _q.predicates...),
 		withHolder: _q.withHolder.Clone(),
@@ -378,14 +378,14 @@ func (_q *GroupMembershipQuery) WithRole(opts ...func(*RoleQuery)) *GroupMembers
 //	}
 //
 //	client.GroupMembership.Query().
-//		GroupBy(groupmembership.FieldDateUpdated).
+//		GroupBy(entgroupmembership.FieldDateUpdated).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *GroupMembershipQuery) GroupBy(field string, fields ...string) *GroupMembershipGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
 	grbuild := &GroupMembershipGroupBy{build: _q}
 	grbuild.flds = &_q.ctx.Fields
-	grbuild.label = groupmembership.Label
+	grbuild.label = entgroupmembership.Label
 	grbuild.scan = grbuild.Scan
 	return grbuild
 }
@@ -400,12 +400,12 @@ func (_q *GroupMembershipQuery) GroupBy(field string, fields ...string) *GroupMe
 //	}
 //
 //	client.GroupMembership.Query().
-//		Select(groupmembership.FieldDateUpdated).
+//		Select(entgroupmembership.FieldDateUpdated).
 //		Scan(ctx, &v)
 func (_q *GroupMembershipQuery) Select(fields ...string) *GroupMembershipSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
 	sbuild := &GroupMembershipSelect{GroupMembershipQuery: _q}
-	sbuild.label = groupmembership.Label
+	sbuild.label = entgroupmembership.Label
 	sbuild.flds, sbuild.scan = &_q.ctx.Fields, sbuild.Scan
 	return sbuild
 }
@@ -427,7 +427,7 @@ func (_q *GroupMembershipQuery) prepareQuery(ctx context.Context) error {
 		}
 	}
 	for _, f := range _q.ctx.Fields {
-		if !groupmembership.ValidColumn(f) {
+		if !entgroupmembership.ValidColumn(f) {
 			return &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 		}
 	}
@@ -506,7 +506,7 @@ func (_q *GroupMembershipQuery) loadHolder(ctx context.Context, query *HolderQue
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(holder.IdIn(ids...))
+	query.Where(entholder.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -535,7 +535,7 @@ func (_q *GroupMembershipQuery) loadGroup(ctx context.Context, query *GroupQuery
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(group.IdIn(ids...))
+	query.Where(entgroup.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -564,7 +564,7 @@ func (_q *GroupMembershipQuery) loadRole(ctx context.Context, query *RoleQuery, 
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(role.IdIn(ids...))
+	query.Where(entrole.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -594,7 +594,7 @@ func (_q *GroupMembershipQuery) sqlCount(ctx context.Context) (int, error) {
 }
 
 func (_q *GroupMembershipQuery) querySpec() *sqlgraph.QuerySpec {
-	_spec := sqlgraph.NewQuerySpec(groupmembership.Table, groupmembership.Columns, sqlgraph.NewFieldSpec(groupmembership.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewQuerySpec(entgroupmembership.Table, entgroupmembership.Columns, sqlgraph.NewFieldSpec(entgroupmembership.FieldId, field.TypeUuid))
 	_spec.From = _q.sql
 	if unique := _q.ctx.Unique; unique != nil {
 		_spec.Unique = *unique
@@ -603,20 +603,20 @@ func (_q *GroupMembershipQuery) querySpec() *sqlgraph.QuerySpec {
 	}
 	if fields := _q.ctx.Fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, groupmembership.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entgroupmembership.FieldId)
 		for i := range fields {
-			if fields[i] != groupmembership.FieldId {
+			if fields[i] != entgroupmembership.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
 		if _q.withHolder != nil {
-			_spec.Node.AddColumnOnce(groupmembership.FieldHolderId)
+			_spec.Node.AddColumnOnce(entgroupmembership.FieldHolderId)
 		}
 		if _q.withGroup != nil {
-			_spec.Node.AddColumnOnce(groupmembership.FieldGroupId)
+			_spec.Node.AddColumnOnce(entgroupmembership.FieldGroupId)
 		}
 		if _q.withRole != nil {
-			_spec.Node.AddColumnOnce(groupmembership.FieldRoleId)
+			_spec.Node.AddColumnOnce(entgroupmembership.FieldRoleId)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -644,10 +644,10 @@ func (_q *GroupMembershipQuery) querySpec() *sqlgraph.QuerySpec {
 
 func (_q *GroupMembershipQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	builder := sql.Dialect(_q.driver.Dialect())
-	t1 := builder.Table(groupmembership.Table)
+	t1 := builder.Table(entgroupmembership.Table)
 	columns := _q.ctx.Fields
 	if len(columns) == 0 {
-		columns = groupmembership.Columns
+		columns = entgroupmembership.Columns
 	}
 	selector := builder.Select(t1.Columns(columns...)...).From(t1)
 	if _q.sql != nil {

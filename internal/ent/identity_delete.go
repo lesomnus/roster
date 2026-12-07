@@ -5,11 +5,12 @@ package ent
 import (
 	"context"
 
-	"github.com/lesomnus/roster/internal/ent/identity"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
+
+	entidentity "github.com/lesomnus/roster/internal/ent/identity"
 )
 
 // IdentityDelete is the builder for deleting a Identity entity.
@@ -40,7 +41,7 @@ func (_d *IdentityDelete) ExecX(ctx context.Context) int {
 }
 
 func (_d *IdentityDelete) sqlExec(ctx context.Context) (int, error) {
-	_spec := sqlgraph.NewDeleteSpec(identity.Table, sqlgraph.NewFieldSpec(identity.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewDeleteSpec(entidentity.Table, sqlgraph.NewFieldSpec(entidentity.FieldId, field.TypeUuid))
 	if ps := _d.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -74,7 +75,7 @@ func (_d *IdentityDeleteOne) Exec(ctx context.Context) error {
 	case err != nil:
 		return err
 	case n == 0:
-		return &NotFoundError{identity.Label}
+		return &NotFoundError{entidentity.Label}
 	default:
 		return nil
 	}

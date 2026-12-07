@@ -5,11 +5,12 @@ package ent
 import (
 	"context"
 
-	"github.com/lesomnus/roster/internal/ent/credential"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
+
+	entcredential "github.com/lesomnus/roster/internal/ent/credential"
 )
 
 // CredentialDelete is the builder for deleting a Credential entity.
@@ -40,7 +41,7 @@ func (_d *CredentialDelete) ExecX(ctx context.Context) int {
 }
 
 func (_d *CredentialDelete) sqlExec(ctx context.Context) (int, error) {
-	_spec := sqlgraph.NewDeleteSpec(credential.Table, sqlgraph.NewFieldSpec(credential.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewDeleteSpec(entcredential.Table, sqlgraph.NewFieldSpec(entcredential.FieldId, field.TypeUuid))
 	if ps := _d.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -74,7 +75,7 @@ func (_d *CredentialDeleteOne) Exec(ctx context.Context) error {
 	case err != nil:
 		return err
 	case n == 0:
-		return &NotFoundError{credential.Label}
+		return &NotFoundError{entcredential.Label}
 	default:
 		return nil
 	}

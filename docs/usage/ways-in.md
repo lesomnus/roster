@@ -45,7 +45,10 @@ argument, since an argument is in the shell history and in the process list.
 Neither can tell you what a password *was*: what is stored is a hash.
 
 An account that wrong answers closed opens again by itself, and sooner if you
-say so:
+say so. The count is the account's, whoever typed the answers and from
+wherever; a front door on the internet also counts the tries of each address,
+where its deployment says how to read one (`limit.address`,
+[operating.md](../operating.md), *A front door on the internet*):
 
 ```sh
 roster --as admin vouch unlock @newco/alice
@@ -818,6 +821,38 @@ write one:
   about a person who has not arrived. An address somebody wrote onto their **own**
   row invites nobody; see [../login.md](../login.md) § *Putting people in, and
   letting them arrive*.
+- **Or the tenant lets its own directory make them.** A tenant's `config.enrol`
+  narrows the front door's `enrol` for that tenant, and never widens it. At
+  `domains`, somebody nobody entered is made a person at their first sign-in only
+  where the provider says their address is verified, the address is at one of
+  the tenant's mail domains, and that domain routes to the connection they came
+  through -- so the company's own directory lets the company's own people in,
+  and another provider's word about the same address makes nobody. The domain
+  is routed to the connection, which has to be there first, since a mail domain
+  routes to a connection of its tenant or to none:
+
+  ```sh
+  roster --as admin mail-domain add '{"tenant":{"alias":"newco"},"name":"newco.example","provider":"entra"}'
+  ```
+
+  and the tenant says `enrol: domains`, on the admin console's page of the
+  tenant or in a file of resources ([../operating.md](../operating.md)). A front
+  door at `domains` or `enrolling` is one that may make people at all.
+- **And the tenant may hold its domains' people to their domain's connection.**
+  Where it says `config.routed_only`, somebody with a proved address at a mail
+  domain of it that routes to a connection signs in through that connection and
+  no other: another connection's sign-in is refused, a password is answered as a
+  wrong one, no account at another connection is written for them, and an
+  address at such a domain is proved by its connection's word alone -- not by
+  another provider's, and not by its mailbox. An address at such a domain typed
+  into a form -- either front door's sign-in, the account app's recovery, the
+  user console's -- is told where that domain's people sign in, with no password
+  checked; an alias, or an address at a domain that names no connection, is
+  answered as before, so a domain's person who types their alias is told their
+  right password is a wrong one. What it does not do -- end what has
+  begun, take away what they connected before -- is
+  [../login.md](../login.md) § *A domain's people, through their domain's
+  connection only*.
 
 > Writing an identity or an address onto somebody's row is a way to sign in as
 > them. Both are guarded by the same rule a password is: nobody writes a way
@@ -840,12 +875,15 @@ their session still stands when the round trip ends, and that their tenant lets
 them (`IdentityService/Attest` in its `self-service` role, or a role of their
 own).
 
-Two things it does not do, each for a reason:
+What it does not do, each for a reason:
 
 - **It does not offer the directory they already use.** roster refuses a second
   identity at one provider -- *a second one is a link that found the wrong row*
   (`server/core/identity.go`) -- so a button for it would be a trip to a
   directory that ends in a refusal.
+- **It does not link another connection for one of a domain's people**, where
+  the tenant says `config.routed_only`: they sign in through their domain's, and
+  *connect* elsewhere ends in a refusal, which the page says in words of its own.
 - **It does not link the directory their tenant provisions through.** An
   account there is who the tenant's directory means by somebody, so it is the
   directory's to say and not the person's ([scim.md](../scim.md)): *connect*
@@ -864,7 +902,9 @@ a `Connection` to, or a password in a tenant that takes passwords
 (`config.password`). An account at a directory the operator has since removed
 is a row and not a way in, and so is a password where passwords are off; a
 second factor never was one. Somebody left with only those is given another way
-in first.
+in first. For one of a domain's people, where the tenant says
+`config.routed_only`, what is left has to be an account at their domain's
+connection: an account elsewhere and a password sign them in nowhere.
 
 **And the account a directory provisions them through is not theirs to
 unlink.** It is what their tenant's directory finds them by, and what lets it
@@ -910,11 +950,18 @@ with no cookie, and a second call carries that and the code.
 
 ```
 AuthService.SignIn { alias: …, secret: <the password> }                     -> { available: [{kind: "totp"}], continuation: "vc_…" }
+AuthService.SignIn { address: …, secret: <the password> }                   -> the same, by a proved address
 AuthService.SignIn { continuation: "vc_…", kind: "totp", secret: <the code> } -> a cookie
 ```
 
 `secret` is what is proved at each step, as bytes: the password beside the
 alias, the code beside the continuation.
+
+A person names themselves at the user console as at a front door's form: by
+their alias, or by a **proved** address of theirs, `AuthSignInRequest.address`
+-- exactly one of the two, and the page sends what was typed as an address
+where it has an `@`. An address nobody proved, or nobody holds, is answered
+as a wrong password is.
 
 One attempt per password: a wrong code spends the continuation, and is counted
 where a wrong password is. A link a front door hands a browser is the one

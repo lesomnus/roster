@@ -8,9 +8,9 @@ import (
 	"math"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/connection"
+	entconnection "github.com/lesomnus/roster/internal/ent/connection"
 	"github.com/lesomnus/roster/internal/ent/predicate"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -21,7 +21,7 @@ import (
 type ConnectionQuery struct {
 	config
 	ctx        *QueryContext
-	order      []connection.OrderOption
+	order      []entconnection.OrderOption
 	inters     []Interceptor
 	predicates []predicate.Connection
 	withTenant *TenantQuery
@@ -57,7 +57,7 @@ func (_q *ConnectionQuery) Unique(unique bool) *ConnectionQuery {
 }
 
 // Order specifies how the records should be ordered.
-func (_q *ConnectionQuery) Order(o ...connection.OrderOption) *ConnectionQuery {
+func (_q *ConnectionQuery) Order(o ...entconnection.OrderOption) *ConnectionQuery {
 	_q.order = append(_q.order, o...)
 	return _q
 }
@@ -74,9 +74,9 @@ func (_q *ConnectionQuery) QueryTenant() *TenantQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(connection.Table, connection.FieldId, selector),
-			sqlgraph.To(tenant.Table, tenant.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, connection.TenantTable, connection.TenantColumn),
+			sqlgraph.From(entconnection.Table, entconnection.FieldId, selector),
+			sqlgraph.To(enttenant.Table, enttenant.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entconnection.TenantTable, entconnection.TenantColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -92,7 +92,7 @@ func (_q *ConnectionQuery) First(ctx context.Context) (*Connection, error) {
 		return nil, err
 	}
 	if len(nodes) == 0 {
-		return nil, &NotFoundError{connection.Label}
+		return nil, &NotFoundError{entconnection.Label}
 	}
 	return nodes[0], nil
 }
@@ -114,7 +114,7 @@ func (_q *ConnectionQuery) FirstId(ctx context.Context) (id uuid.UUID, err error
 		return
 	}
 	if len(ids) == 0 {
-		err = &NotFoundError{connection.Label}
+		err = &NotFoundError{entconnection.Label}
 		return
 	}
 	return ids[0], nil
@@ -141,9 +141,9 @@ func (_q *ConnectionQuery) Only(ctx context.Context) (*Connection, error) {
 	case 1:
 		return nodes[0], nil
 	case 0:
-		return nil, &NotFoundError{connection.Label}
+		return nil, &NotFoundError{entconnection.Label}
 	default:
-		return nil, &NotSingularError{connection.Label}
+		return nil, &NotSingularError{entconnection.Label}
 	}
 }
 
@@ -168,9 +168,9 @@ func (_q *ConnectionQuery) OnlyId(ctx context.Context) (id uuid.UUID, err error)
 	case 1:
 		id = ids[0]
 	case 0:
-		err = &NotFoundError{connection.Label}
+		err = &NotFoundError{entconnection.Label}
 	default:
-		err = &NotSingularError{connection.Label}
+		err = &NotSingularError{entconnection.Label}
 	}
 	return
 }
@@ -209,7 +209,7 @@ func (_q *ConnectionQuery) Ids(ctx context.Context) (ids []uuid.UUID, err error)
 		_q.Unique(true)
 	}
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryIds)
-	if err = _q.Select(connection.FieldId).Scan(ctx, &ids); err != nil {
+	if err = _q.Select(entconnection.FieldId).Scan(ctx, &ids); err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -273,7 +273,7 @@ func (_q *ConnectionQuery) Clone() *ConnectionQuery {
 	return &ConnectionQuery{
 		config:     _q.config,
 		ctx:        _q.ctx.Clone(),
-		order:      append([]connection.OrderOption{}, _q.order...),
+		order:      append([]entconnection.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.Connection{}, _q.predicates...),
 		withTenant: _q.withTenant.Clone(),
@@ -306,14 +306,14 @@ func (_q *ConnectionQuery) WithTenant(opts ...func(*TenantQuery)) *ConnectionQue
 //	}
 //
 //	client.Connection.Query().
-//		GroupBy(connection.FieldName).
+//		GroupBy(entconnection.FieldName).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *ConnectionQuery) GroupBy(field string, fields ...string) *ConnectionGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
 	grbuild := &ConnectionGroupBy{build: _q}
 	grbuild.flds = &_q.ctx.Fields
-	grbuild.label = connection.Label
+	grbuild.label = entconnection.Label
 	grbuild.scan = grbuild.Scan
 	return grbuild
 }
@@ -328,12 +328,12 @@ func (_q *ConnectionQuery) GroupBy(field string, fields ...string) *ConnectionGr
 //	}
 //
 //	client.Connection.Query().
-//		Select(connection.FieldName).
+//		Select(entconnection.FieldName).
 //		Scan(ctx, &v)
 func (_q *ConnectionQuery) Select(fields ...string) *ConnectionSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
 	sbuild := &ConnectionSelect{ConnectionQuery: _q}
-	sbuild.label = connection.Label
+	sbuild.label = entconnection.Label
 	sbuild.flds, sbuild.scan = &_q.ctx.Fields, sbuild.Scan
 	return sbuild
 }
@@ -355,7 +355,7 @@ func (_q *ConnectionQuery) prepareQuery(ctx context.Context) error {
 		}
 	}
 	for _, f := range _q.ctx.Fields {
-		if !connection.ValidColumn(f) {
+		if !entconnection.ValidColumn(f) {
 			return &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 		}
 	}
@@ -420,7 +420,7 @@ func (_q *ConnectionQuery) loadTenant(ctx context.Context, query *TenantQuery, n
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(tenant.IdIn(ids...))
+	query.Where(enttenant.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -450,7 +450,7 @@ func (_q *ConnectionQuery) sqlCount(ctx context.Context) (int, error) {
 }
 
 func (_q *ConnectionQuery) querySpec() *sqlgraph.QuerySpec {
-	_spec := sqlgraph.NewQuerySpec(connection.Table, connection.Columns, sqlgraph.NewFieldSpec(connection.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewQuerySpec(entconnection.Table, entconnection.Columns, sqlgraph.NewFieldSpec(entconnection.FieldId, field.TypeUuid))
 	_spec.From = _q.sql
 	if unique := _q.ctx.Unique; unique != nil {
 		_spec.Unique = *unique
@@ -459,14 +459,14 @@ func (_q *ConnectionQuery) querySpec() *sqlgraph.QuerySpec {
 	}
 	if fields := _q.ctx.Fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, connection.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entconnection.FieldId)
 		for i := range fields {
-			if fields[i] != connection.FieldId {
+			if fields[i] != entconnection.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
 		if _q.withTenant != nil {
-			_spec.Node.AddColumnOnce(connection.FieldTenantId)
+			_spec.Node.AddColumnOnce(entconnection.FieldTenantId)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -494,10 +494,10 @@ func (_q *ConnectionQuery) querySpec() *sqlgraph.QuerySpec {
 
 func (_q *ConnectionQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	builder := sql.Dialect(_q.driver.Dialect())
-	t1 := builder.Table(connection.Table)
+	t1 := builder.Table(entconnection.Table)
 	columns := _q.ctx.Fields
 	if len(columns) == 0 {
-		columns = connection.Columns
+		columns = entconnection.Columns
 	}
 	selector := builder.Select(t1.Columns(columns...)...).From(t1)
 	if _q.sql != nil {

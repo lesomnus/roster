@@ -236,6 +236,9 @@ func TestANameTakenIsOnTheTrailOfWhoeverHeldIt(t *testing.T) {
 		x.Equal(theirs, pdid.Id(v.ActorId), "and does not say who took it")
 	}
 	x.Equal(1, released, "a name was taken and the tenant that held it has nothing saying so")
+	was, err := b.Ent.Host.Get(ctx, lost.Uuid())
+	x.NoError(err)
+	storedToTheMicrosecond(t, "when the name was released", *was.DateErased)
 
 	t.Run("and a name a file declares is not taken", func(t *testing.T) {
 		x := require.New(t)
@@ -269,6 +272,7 @@ func TestWhereFromAnswersACallerOfItsOwnTenant(t *testing.T) {
 	b, ctx := build(t)
 
 	for tenant, name := range map[pdid.Id]string{b.Contoso: "contoso.com", b.Fabrikam: "fabrikam.com"} {
+		enrolConnection(t, ctx, b.Ungated, app.TenantRef_builder{Id: tenant.Bytes()}.Build(), "entra")
 		_, err := b.Ungated.MailDomain().Add(ctx, app.MailDomainAddRequest_builder{
 			Tenant: app.TenantRef_builder{Id: tenant.Bytes()}.Build(), Name: name, Provider: "entra",
 		}.Build())

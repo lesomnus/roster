@@ -8,9 +8,7 @@ import (
 	errors "errors"
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
-	binding "github.com/lesomnus/roster/internal/ent/binding"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
-	role "github.com/lesomnus/roster/internal/ent/role"
 	rstr "github.com/lesomnus/roster/rstr"
 	dialect "github.com/protobuf-orm/ent/dialect"
 	sql "github.com/protobuf-orm/ent/dialect/sql"
@@ -23,6 +21,11 @@ import (
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	uuid "uuid"
+)
+
+import (
+	entBinding "github.com/lesomnus/roster/internal/ent/binding"
+	entRole "github.com/lesomnus/roster/internal/ent/role"
 )
 
 type RoleServiceServer struct {
@@ -58,7 +61,7 @@ func RoleNarrow(ctx context.Context, scope Scope, p predicate.Role) (predicate.R
 	ps := make([]predicate.Role, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, role.DateErasedIsNil())
+	ps = append(ps, entRole.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -78,7 +81,7 @@ func RoleNarrow(ctx context.Context, scope Scope, p predicate.Role) (predicate.R
 	case 1:
 		return ps[0], nil
 	default:
-		return role.And(ps...), nil
+		return entRole.And(ps...), nil
 	}
 }
 
@@ -205,7 +208,7 @@ func (st RoleServiceServer) create(ctx context.Context, req *rstr.RoleAddRequest
 	}
 	q.SetDateUpdated(st.now())
 	if req.HasDateCreated() {
-		q.SetDateCreated(req.GetDateCreated().AsTime())
+		q.SetDateCreated(written(req.GetDateCreated().AsTime()))
 	} else {
 		q.SetDateCreated(st.now())
 	}
@@ -330,41 +333,41 @@ func (s RoleServiceServer) Get(ctx context.Context, req *rstr.RoleGetRequest) (*
 }
 
 func selectRoleKey(q *ent.RoleQuery) {
-	q.Select(role.FieldId)
+	q.Select(entRole.FieldId)
 }
 
 func RoleSelectedFields(m *rstr.RoleSelect) []string {
 	if m.GetAll() {
-		return role.Columns
+		return entRole.Columns
 	}
 
-	vs := make([]string, 0, len(role.Columns))
+	vs := make([]string, 0, len(entRole.Columns))
 	{
-		vs = append(vs, role.FieldId)
+		vs = append(vs, entRole.FieldId)
 	}
 	if m.GetAlias() {
-		vs = append(vs, role.FieldAlias)
+		vs = append(vs, entRole.FieldAlias)
 	}
 	if m.GetName() {
-		vs = append(vs, role.FieldName)
+		vs = append(vs, entRole.FieldName)
 	}
 	if m.GetDesc() {
-		vs = append(vs, role.FieldDesc)
+		vs = append(vs, entRole.FieldDesc)
 	}
 	if m.GetLabels() {
-		vs = append(vs, role.FieldLabels)
+		vs = append(vs, entRole.FieldLabels)
 	}
 	if m.GetMethods() {
-		vs = append(vs, role.FieldMethods)
+		vs = append(vs, entRole.FieldMethods)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, role.FieldDateUpdated)
+		vs = append(vs, entRole.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, role.FieldDateErased)
+		vs = append(vs, entRole.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, role.FieldDateCreated)
+		vs = append(vs, entRole.FieldDateCreated)
 	}
 
 	return vs
@@ -486,7 +489,7 @@ func RoleGetKey(ctx context.Context, db *ent.Client, ref *rstr.RoleRef) (uuid.UU
 var roleOrmEntity = ormpatch.MustEntityOf(rstr.File_app_role_proto, "Role")
 
 var rolePatchColumns = entpatch.Columns{
-	1: role.FieldId, 2: role.TenantColumn, 3: role.SiteColumn, 4: role.FieldAlias, 5: role.FieldName, 6: role.FieldDesc, 7: role.FieldLabels, 8: role.FieldMethods, 9: role.AppColumn, 13: role.FieldDateUpdated, 14: role.FieldDateErased, 15: role.FieldDateCreated}
+	1: entRole.FieldId, 2: entRole.TenantColumn, 3: entRole.SiteColumn, 4: entRole.FieldAlias, 5: entRole.FieldName, 6: entRole.FieldDesc, 7: entRole.FieldLabels, 8: entRole.FieldMethods, 9: entRole.AppColumn, 13: entRole.FieldDateUpdated, 14: entRole.FieldDateErased, 15: entRole.FieldDateCreated}
 
 func (s RoleServiceServer) Apply(ctx context.Context, req *rstr.RoleApplyRequest) (*rstr.Role, error) {
 	if s.admission != nil {
@@ -509,6 +512,14 @@ func (s RoleServiceServer) apply(ctx context.Context, ref *rstr.RoleRef, doc *pa
 			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
 		}
 		plan = v
+		for i, u := range plan.Writes {
+			switch u.Prop.Number() {
+			case 13, 14, 15:
+				if op, ok := u.Op.(ormpatch.SetColumn); ok {
+					plan.Writes[i].Op = ormpatch.SetColumn{Value: writtenTimestamp(op.Value)}
+				}
+			}
+		}
 	}
 
 	pred, mod, err := entpatch.Build(plan, rolePatchColumns, s.Db.Dialect())
@@ -534,7 +545,7 @@ func (s RoleServiceServer) apply(ctx context.Context, ref *rstr.RoleRef, doc *pa
 	}
 	at := &rstr.RoleRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, role.IdEQ(k))
+	p, err := s.narrow(ctx, entRole.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
@@ -657,7 +668,7 @@ func (s RoleServiceServer) Erase(ctx context.Context, req *rstr.RoleRef) (*rstr.
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Role.Query().Where(p).Select(role.FieldId).Only(ctx)
+			v, err = st.Db.Role.Query().Where(p).Select(entRole.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -670,7 +681,7 @@ func (s RoleServiceServer) Erase(ctx context.Context, req *rstr.RoleRef) (*rstr.
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = role.And(p, role.IdEQ(v.Id))
+		p = entRole.And(p, entRole.IdEQ(v.Id))
 	}
 
 	tx.Writing()
@@ -715,7 +726,7 @@ func RolePick(req *rstr.RoleRef) (predicate.Role, error) {
 		return nil, err
 	}
 
-	return role.And(role.DateErasedIsNil(), p), nil
+	return entRole.And(entRole.DateErasedIsNil(), p), nil
 }
 
 func pickRole(req *rstr.RoleRef) (predicate.Role, error) {
@@ -724,18 +735,18 @@ func pickRole(req *rstr.RoleRef) (predicate.Role, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return role.IdEQ(v), nil
+			return entRole.IdEQ(v), nil
 		}
 	case rstr.RoleRef_Slug_case:
 		k := req.GetSlug()
 		ps := make([]predicate.Role, 0, 2)
-		ps = append(ps, role.AliasEQ(k.GetAlias()))
+		ps = append(ps, entRole.AliasEQ(k.GetAlias()))
 		if p, err := TenantPick(k.GetTenant()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "slug.tenant: %s", err)
 		} else {
-			ps = append(ps, role.HasTenantWith(p))
+			ps = append(ps, entRole.HasTenantWith(p))
 		}
-		return role.And(ps...), nil
+		return entRole.And(ps...), nil
 	case rstr.RoleRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Role")
 	default:
@@ -776,7 +787,7 @@ func BindingNarrow(ctx context.Context, scope Scope, p predicate.Binding) (predi
 	ps := make([]predicate.Binding, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, binding.DateErasedIsNil())
+	ps = append(ps, entBinding.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -796,7 +807,7 @@ func BindingNarrow(ctx context.Context, scope Scope, p predicate.Binding) (predi
 	case 1:
 		return ps[0], nil
 	default:
-		return binding.And(ps...), nil
+		return entBinding.And(ps...), nil
 	}
 }
 
@@ -965,7 +976,7 @@ func (st BindingServiceServer) create(ctx context.Context, req *rstr.BindingAddR
 	}
 	q.SetDateUpdated(st.now())
 	if req.HasDateCreated() {
-		q.SetDateCreated(req.GetDateCreated().AsTime())
+		q.SetDateCreated(written(req.GetDateCreated().AsTime()))
 	} else {
 		q.SetDateCreated(st.now())
 	}
@@ -1090,29 +1101,29 @@ func (s BindingServiceServer) Get(ctx context.Context, req *rstr.BindingGetReque
 }
 
 func selectBindingKey(q *ent.BindingQuery) {
-	q.Select(binding.FieldId)
+	q.Select(entBinding.FieldId)
 }
 
 func BindingSelectedFields(m *rstr.BindingSelect) []string {
 	if m.GetAll() {
-		return binding.Columns
+		return entBinding.Columns
 	}
 
-	vs := make([]string, 0, len(binding.Columns))
+	vs := make([]string, 0, len(entBinding.Columns))
 	{
-		vs = append(vs, binding.FieldId)
+		vs = append(vs, entBinding.FieldId)
 	}
 	if m.GetLabels() {
-		vs = append(vs, binding.FieldLabels)
+		vs = append(vs, entBinding.FieldLabels)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, binding.FieldDateUpdated)
+		vs = append(vs, entBinding.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, binding.FieldDateErased)
+		vs = append(vs, entBinding.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, binding.FieldDateCreated)
+		vs = append(vs, entBinding.FieldDateCreated)
 	}
 
 	return vs
@@ -1264,7 +1275,7 @@ func BindingGetKey(ctx context.Context, db *ent.Client, ref *rstr.BindingRef) (u
 var bindingOrmEntity = ormpatch.MustEntityOf(rstr.File_app_role_proto, "Binding")
 
 var bindingPatchColumns = entpatch.Columns{
-	1: binding.FieldId, 2: binding.RoleColumn, 3: binding.SiteColumn, 8: binding.HolderColumn, 9: binding.GroupColumn, 10: binding.AppColumn, 7: binding.FieldLabels, 13: binding.FieldDateUpdated, 14: binding.FieldDateErased, 15: binding.FieldDateCreated}
+	1: entBinding.FieldId, 2: entBinding.RoleColumn, 3: entBinding.SiteColumn, 8: entBinding.HolderColumn, 9: entBinding.GroupColumn, 10: entBinding.AppColumn, 7: entBinding.FieldLabels, 13: entBinding.FieldDateUpdated, 14: entBinding.FieldDateErased, 15: entBinding.FieldDateCreated}
 
 func (s BindingServiceServer) apply(ctx context.Context, ref *rstr.BindingRef, doc *patchpb.Patch, by string) (*rstr.Binding, error) {
 	plan := &ormpatch.Plan{Entity: bindingOrmEntity}
@@ -1277,6 +1288,14 @@ func (s BindingServiceServer) apply(ctx context.Context, ref *rstr.BindingRef, d
 			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
 		}
 		plan = v
+		for i, u := range plan.Writes {
+			switch u.Prop.Number() {
+			case 13, 14, 15:
+				if op, ok := u.Op.(ormpatch.SetColumn); ok {
+					plan.Writes[i].Op = ormpatch.SetColumn{Value: writtenTimestamp(op.Value)}
+				}
+			}
+		}
 	}
 
 	pred, mod, err := entpatch.Build(plan, bindingPatchColumns, s.Db.Dialect())
@@ -1302,7 +1321,7 @@ func (s BindingServiceServer) apply(ctx context.Context, ref *rstr.BindingRef, d
 	}
 	at := &rstr.BindingRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, binding.IdEQ(k))
+	p, err := s.narrow(ctx, entBinding.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
@@ -1425,7 +1444,7 @@ func (s BindingServiceServer) Erase(ctx context.Context, req *rstr.BindingRef) (
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Binding.Query().Where(p).Select(binding.FieldId).Only(ctx)
+			v, err = st.Db.Binding.Query().Where(p).Select(entBinding.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -1438,7 +1457,7 @@ func (s BindingServiceServer) Erase(ctx context.Context, req *rstr.BindingRef) (
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = binding.And(p, binding.IdEQ(v.Id))
+		p = entBinding.And(p, entBinding.IdEQ(v.Id))
 	}
 
 	tx.Writing()
@@ -1483,7 +1502,7 @@ func BindingPick(req *rstr.BindingRef) (predicate.Binding, error) {
 		return nil, err
 	}
 
-	return binding.And(binding.DateErasedIsNil(), p), nil
+	return entBinding.And(entBinding.DateErasedIsNil(), p), nil
 }
 
 func pickBinding(req *rstr.BindingRef) (predicate.Binding, error) {
@@ -1492,7 +1511,7 @@ func pickBinding(req *rstr.BindingRef) (predicate.Binding, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return binding.IdEQ(v), nil
+			return entBinding.IdEQ(v), nil
 		}
 	case rstr.BindingRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Binding")

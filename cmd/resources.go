@@ -185,6 +185,19 @@ type Settings struct {
 	// (`TenantConfig.leave`). Off unless a file says so, and a file that does
 	// not mention it leaves it as it is.
 	Leave *bool `yaml:"leave"`
+
+	// Enrol is who a sign-in through a provider may make a person of in the
+	// tenant (`TenantConfig.enrol`): `invited`, `expected`, `domains` or
+	// `enrolling`, under the front door's own `enrol`, which it narrows and
+	// never widens. A file that does not mention it leaves it as it is, and
+	// unset is the front door's.
+	Enrol *string `yaml:"enrol"`
+
+	// RoutedOnly is whether people with an address at one of the tenant's
+	// mail domains that names a connection sign in through that connection
+	// only (`TenantConfig.routed_only`). Off unless a file says so, and a
+	// file that does not mention it leaves it as it is.
+	RoutedOnly *bool `yaml:"routed_only"`
 }
 
 // ProfileSettings is `config.profile`: whether a sign-in fills what a profile
@@ -285,7 +298,7 @@ var kindsRead = map[string]keysRead{
 	"Tenant": {
 		"kind": nil, "alias": nil, "id": nil, "name": nil, "desc": nil,
 		"config": {
-			"password": nil, "front_door": nil, "leave": nil,
+			"password": nil, "front_door": nil, "leave": nil, "enrol": nil, "routed_only": nil,
 			"profile": {"fill": nil, "slack": nil},
 		},
 	},
@@ -597,9 +610,10 @@ func (r Resource) where() string {
 //
 // What only a write can answer is said rather than promised: what is asked of
 // a tenant an earlier row of the files adds, which is not there yet to be
-// asked about, and of a connection that provisions where an earlier row moves
+// asked about; of a connection that provisions where an earlier row moves
 // which of the tenant's does, since one of a tenant's does and which is asked
-// of the rows as written ([AppliedRow.Unasked]).
+// of the rows as written; and of a mail domain that routes to a connection an
+// earlier row adds, which is not there to be found ([AppliedRow.Unasked]).
 //
 // # A tenant may say its identifier
 //
@@ -689,8 +703,9 @@ func ApplyResources(ctx context.Context, s *Server, rs []Resource, dry bool) (Ap
 	defer leaving.said(ctx)
 
 	// What a dry run has answered and not written, which what is asked of a
-	// row after it reads: the tenants it adds, and the tenants a connection
-	// of which it marks or unmarks as the one that provisions.
+	// row after it reads: the tenants it adds, and their connections, as
+	// `alias/name`; and the tenants a connection of which it marks or unmarks
+	// as the one that provisions.
 	adds, marks := map[string]bool{}, map[string]bool{}
 
 	for _, r := range rs {
@@ -773,6 +788,16 @@ func (l leavers) dry(r Resource, was string, fields []string, err error, adds, m
 		}
 
 		return "added", fmt.Sprintf("@%s is added by an earlier row; what is asked of it is asked when the run has written it", r.Tenant), nil
+	}
+
+	// A mail domain that routes to a connection an earlier row adds: the
+	// connection is there when the run writes the domain, and not when this
+	// asks, so the write's refusal of a route to nobody is the run's to ask.
+	if r.Kind == "Connection" && err == nil && was == "added" {
+		adds[r.Tenant+"/"+r.Name] = true
+	}
+	if r.Kind == "MailDomain" && status.Code(err) == codes.NotFound && adds[r.Tenant+"/"+r.Routes] {
+		return was, fmt.Sprintf("routes to %s, which an earlier row adds; that it is there is asked when the run has written it", r.Routes), nil
 	}
 
 	// A connection that provisions, of a tenant one of whose connections an
@@ -1017,6 +1042,8 @@ func (c *Settings) said() []string {
 		{"profile.fill", c.Profile != nil && c.Profile.Fill != nil},
 		{"profile.slack", c.Profile != nil && c.Profile.Slack != nil},
 		{"leave", c.Leave != nil},
+		{"enrol", c.Enrol != nil},
+		{"routed_only", c.RoutedOnly != nil},
 	} {
 		if v.said {
 			out = append(out, v.key)
@@ -1055,6 +1082,10 @@ func applyTenant(ctx context.Context, s app.Server, r Resource) (string, []strin
 			return "", nil, fmt.Errorf("id: %q is not a tenant's identifier", r.Id)
 		}
 		said = pdid.MustParse(r.Id)
+	}
+
+	if err := r.Config.check(); err != nil {
+		return "", nil, err
 	}
 
 	got, err := s.Tenant().Get(ctx, app.TenantGetRequest_builder{
@@ -1136,49 +1167,87 @@ func applyTenant(ctx context.Context, s app.Server, r Resource) (string, []strin
 // another one has, or another than its own: a tenant's is not changed.
 const tenantIdKept = "a tenant's identifier is not changed"
 
-// settle is a tenant's settings with what a file said written over them,
-// field by field, as a message of its own -- `Update` replaces the settings
-// whole, so what it is handed has to carry the fields the file did not mention
-// as they already are.
+// settle is a tenant's settings with what a file said written over them, as a
+// message of its own -- `Update` replaces the settings whole, so what it is
+// handed has to carry what the file did not mention as it already is.
+//
+// # It starts from the row, and not from the keys it knows
+//
+// It rebuilt the message field by field, and so carried the fields it named
+// and dropped every other: a setting added to `TenantConfig` and not taught
+// here was erased from every declared tenant at the next start, whatever the
+// file said of anything else. So it is the stored message, copied, with the
+// keys the file says written over it; a field this does not know is carried
+// as the row has it.
 func settle(cur *app.TenantConfig, said *Settings) *app.TenantConfig {
 	out := app.TenantConfig_builder{}.Build()
-	if cur.HasPassword() {
-		out.SetPassword(cur.GetPassword())
+	if cur != nil {
+		out = proto.Clone(cur).(*app.TenantConfig)
 	}
-	out.SetFrontDoor(cur.GetFrontDoor())
-	out.SetLeave(cur.GetLeave())
-	profile := app.TenantProfile_builder{
-		Fill:           cur.GetProfile().GetFill(),
-		SlackSecretRef: cur.GetProfile().GetSlackSecretRef(),
-	}.Build()
-
-	if said != nil {
-		if said.Password != nil {
-			out.SetPassword(*said.Password)
-		}
-		if said.FrontDoor != nil {
-			out.SetFrontDoor(*said.FrontDoor)
-		}
-		if said.Leave != nil {
-			out.SetLeave(*said.Leave)
-		}
-		if p := said.Profile; p != nil {
-			if p.Fill != nil {
-				profile.SetFill(*p.Fill)
-			}
-			if p.Slack != nil {
-				profile.SetSlackSecretRef(*p.Slack)
-			}
-		}
+	if said == nil {
+		return out
 	}
 
-	// Absent rather than empty when there is nothing in it, so a tenant that
-	// never mentioned a profile reads as one that never did.
-	if profile.GetFill() || profile.GetSlackSecretRef() != "" {
-		out.SetProfile(profile)
+	if said.Password != nil {
+		out.SetPassword(*said.Password)
+	}
+	if said.FrontDoor != nil {
+		out.SetFrontDoor(*said.FrontDoor)
+	}
+	if said.Leave != nil {
+		out.SetLeave(*said.Leave)
+	}
+	if said.RoutedOnly != nil {
+		out.SetRoutedOnly(*said.RoutedOnly)
+	}
+	if said.Enrol != nil {
+		// Held to the four words before anything was written ([Settings.check]).
+		out.SetEnrol(enrolWords[*said.Enrol])
+	}
+	if p := said.Profile; p != nil && (p.Fill != nil || p.Slack != nil) {
+		profile := app.TenantProfile_builder{}.Build()
+		if out.HasProfile() {
+			profile = out.GetProfile()
+		}
+		if p.Fill != nil {
+			profile.SetFill(*p.Fill)
+		}
+		if p.Slack != nil {
+			profile.SetSlackSecretRef(*p.Slack)
+		}
+
+		// Absent rather than empty when there is nothing in it, so a tenant
+		// that never mentioned a profile reads as one that never did.
+		if proto.Size(profile) == 0 {
+			out.ClearProfile()
+		} else {
+			out.SetProfile(profile)
+		}
 	}
 
 	return out
+}
+
+// enrolWords is `config.enrol` as a file writes it: the words `login.enrol`
+// takes (`arrives.ParseEnrol`), and no word for unset -- a file that leaves
+// the key out leaves the setting as it is.
+var enrolWords = map[string]app.TenantEnrol{
+	"invited":   app.TenantEnrol_TENANT_ENROL_INVITED,
+	"expected":  app.TenantEnrol_TENANT_ENROL_EXPECTED,
+	"domains":   app.TenantEnrol_TENANT_ENROL_DOMAINS,
+	"enrolling": app.TenantEnrol_TENANT_ENROL_ENROLLING,
+}
+
+// check refuses what a file says of a setting that no write could carry.
+func (c *Settings) check() error {
+	if c == nil || c.Enrol == nil {
+		return nil
+	}
+	if _, ok := enrolWords[*c.Enrol]; !ok {
+		return fmt.Errorf("config.enrol: %q is not one of invited, expected, domains, enrolling", *c.Enrol)
+	}
+
+	return nil
 }
 
 func applyConnection(ctx context.Context, s app.Server, r Resource) (string, []string, error) {
@@ -1374,6 +1443,8 @@ func configDiffers(was, next *app.TenantConfig) []string {
 		"config.profile.fill", was.GetProfile().GetFill() != next.GetProfile().GetFill(),
 		"config.profile.slack", was.GetProfile().GetSlackSecretRef() != next.GetProfile().GetSlackSecretRef(),
 		"config.leave", was.GetLeave() != next.GetLeave(),
+		"config.enrol", was.GetEnrol() != next.GetEnrol(),
+		"config.routed_only", was.GetRoutedOnly() != next.GetRoutedOnly(),
 	)
 }
 

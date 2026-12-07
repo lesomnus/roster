@@ -8,10 +8,10 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/group"
-	"github.com/lesomnus/roster/internal/ent/groupmembership"
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/role"
+	entgroup "github.com/lesomnus/roster/internal/ent/group"
+	entgroupmembership "github.com/lesomnus/roster/internal/ent/groupmembership"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entrole "github.com/lesomnus/roster/internal/ent/role"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 )
@@ -58,7 +58,7 @@ func (e GroupMembershipEdges) HolderOrErr() (*Holder, error) {
 	if e.Holder != nil {
 		return e.Holder, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: holder.Label}
+		return nil, &NotFoundError{label: entholder.Label}
 	}
 	return nil, &NotLoadedError{edge: "holder"}
 }
@@ -69,7 +69,7 @@ func (e GroupMembershipEdges) GroupOrErr() (*Group, error) {
 	if e.Group != nil {
 		return e.Group, nil
 	} else if e.loadedTypes[1] {
-		return nil, &NotFoundError{label: group.Label}
+		return nil, &NotFoundError{label: entgroup.Label}
 	}
 	return nil, &NotLoadedError{edge: "group"}
 }
@@ -80,7 +80,7 @@ func (e GroupMembershipEdges) RoleOrErr() (*Role, error) {
 	if e.Role != nil {
 		return e.Role, nil
 	} else if e.loadedTypes[2] {
-		return nil, &NotFoundError{label: role.Label}
+		return nil, &NotFoundError{label: entrole.Label}
 	}
 	return nil, &NotLoadedError{edge: "role"}
 }
@@ -90,11 +90,11 @@ func (*GroupMembership) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case groupmembership.FieldDateUpdated, groupmembership.FieldDateErased, groupmembership.FieldDateCreated:
+		case entgroupmembership.FieldDateUpdated, entgroupmembership.FieldDateErased, entgroupmembership.FieldDateCreated:
 			values[i] = new(sql.NullTime)
-		case groupmembership.FieldRoleId:
+		case entgroupmembership.FieldRoleId:
 			values[i] = new(sql.Null[uuid.UUID])
-		case groupmembership.FieldId, groupmembership.FieldHolderId, groupmembership.FieldGroupId:
+		case entgroupmembership.FieldId, entgroupmembership.FieldHolderId, entgroupmembership.FieldGroupId:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -111,44 +111,44 @@ func (_m *GroupMembership) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case groupmembership.FieldId:
+		case entgroupmembership.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case groupmembership.FieldDateUpdated:
+		case entgroupmembership.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case groupmembership.FieldDateErased:
+		case entgroupmembership.FieldDateErased:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_erased", values[i])
 			} else if value.Valid {
 				_m.DateErased = new(time.Time)
 				*_m.DateErased = value.Time
 			}
-		case groupmembership.FieldDateCreated:
+		case entgroupmembership.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case groupmembership.FieldHolderId:
+		case entgroupmembership.FieldHolderId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field holder_id", values[i])
 			} else if value != nil {
 				_m.HolderId = *value
 			}
-		case groupmembership.FieldGroupId:
+		case entgroupmembership.FieldGroupId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field group_id", values[i])
 			} else if value != nil {
 				_m.GroupId = *value
 			}
-		case groupmembership.FieldRoleId:
+		case entgroupmembership.FieldRoleId:
 			if value, ok := values[i].(*sql.Null[uuid.UUID]); !ok {
 				return fmt.Errorf("unexpected type %T for field role_id", values[i])
 			} else if value.Valid {

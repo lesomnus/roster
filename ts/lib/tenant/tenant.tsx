@@ -51,8 +51,15 @@ import { ErrorPopover, Form, Input, Textarea } from '#lib/presentation.js'
  */
 
 import { useRef, useState } from 'react'
+import { clone, create } from '@bufbuild/protobuf'
 import { useCall, useQuery } from '@lesomnus/payday/react'
 
+import {
+	TenantConfigSchema,
+	TenantEnrol,
+	TenantProfileSchema,
+	type TenantConfig,
+} from '#gen/roster/payday/tenant_pb.js'
 import { TenantService } from '#gen/roster/payday/tenant_svc_pb.js'
 
 import { ref, said, uuid, when, type May } from './parts.js'
@@ -167,32 +174,7 @@ function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React
 							// Empty is left as it is, which a declared
 							// tenant's are.
 							labels: from !== undefined ? {} : parsed,
-							// Replaced whole, so the checkbox sends the whole
-							// message. `password: true` and not "unset" once
-							// somebody has touched the box: unset means the
-							// default and this is now a decision. What the
-							// file says goes back as it was read.
-							config: {
-								// Unset where the file says it and the row has
-								// it unset: unset is a value of its own.
-								...(!files('password')
-									? { password: f.get('password') !== null }
-									: t.config?.password === undefined
-										? {}
-										: { password: t.config.password }),
-								frontDoor: files('front_door')
-									? (t.config?.frontDoor ?? '')
-									: String(f.get('front_door') ?? '').trim(),
-								// The Slack reference goes back as it was read:
-								// it names one of the deployment's secrets, and
-								// roster refuses a new one from anybody but the
-								// deployment (`tenant.ext.proto`).
-								profile: {
-									fill: files('profile.fill') ? (t.config?.profile?.fill ?? false) : f.get('fill') !== null,
-									slackSecretRef: t.config?.profile?.slackSecretRef ?? '',
-								},
-								leave: files('leave') ? (t.config?.leave ?? false) : f.get('leave') !== null,
-							},
+							config: settled(t.config, f, files),
 						})
 						.catch((e: unknown) => setBad(said(e)))
 				}}
@@ -264,6 +246,41 @@ function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React
 					<input type="checkbox" name="leave" defaultChecked={t.config?.leave ?? false} disabled={files('leave')} />
 					people here may delete their own account
 				</label>
+				{/*
+					Who a sign-in through a directory may make a person of here
+					(`TenantConfig.enrol`). The front door's own policy is the
+					ceiling and this narrows it; the page cannot read the front
+					door's, which is its deployment's file, so it says that much.
+				*/}
+				<label title={ofFile('enrol')}>
+					who a sign-in through a directory lets in{' '}
+					<select name="enrol" defaultValue={String(t.config?.enrol ?? TenantEnrol.UNSPECIFIED)} disabled={files('enrol')}>
+						<option value={TenantEnrol.UNSPECIFIED}>whoever the front door lets in</option>
+						<option value={TenantEnrol.INVITED}>only somebody already linked</option>
+						<option value={TenantEnrol.EXPECTED}>and somebody entered here, by address</option>
+						<option value={TenantEnrol.DOMAINS}>
+							and anybody at a mail domain here, through the connection it names
+						</option>
+						<option value={TenantEnrol.ENROLLING}>and anybody a directory vouches for</option>
+					</select>
+				</label>
+				<p className="note">this narrows the front door&apos;s own policy and never widens it</p>
+				{/*
+					Whether a domain's people sign in through their domain's
+					connection only (`TenantConfig.routed_only`): roster refuses
+					them every other connection, and a password. Off unless
+					somebody turns it on.
+				*/}
+				<label className="check" title={ofFile('routed_only')}>
+					<input
+						type="checkbox"
+						name="routed_only"
+						defaultChecked={t.config?.routedOnly ?? false}
+						disabled={files('routed_only')}
+					/>
+					people with an address at one of this tenant&apos;s mail domains that names a connection sign in through
+					that connection only
+				</label>
 				<Button ref={save} type="submit" disabled={update.state === 'pending' || !mayWrite}>
 					save
 				</Button>
@@ -276,4 +293,45 @@ function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React
 		<Section aria-label="Tenant identity"><h2>Tenant</h2>{identity}</Section>
 		<Section aria-label="Configuration"><h2>Configuration</h2>{settings}</Section>
 	</SectionGroup> : <>{identity}{settings}</>
+}
+
+/**
+ * The settings the form sends: the row's, as read, with what the form draws
+ * written over them.
+ *
+ * `Tenant.Update` replaces the settings whole, and the form built the message
+ * from the fields it draws, so a setting it did not draw was erased by every
+ * save -- one added to `TenantConfig` after the form was written, or one this
+ * build of the page does not know. So it starts from the stored message and
+ * changes only what it draws. What a file says goes back as it was read, and
+ * so does the Slack reference: it names one of the deployment's secrets, and
+ * roster refuses a new one from anybody but the deployment
+ * (`tenant.ext.proto`).
+ */
+function settled(was: TenantConfig | undefined, f: FormData, files: (key: string) => boolean): TenantConfig {
+	const out = was === undefined ? create(TenantConfigSchema) : clone(TenantConfigSchema, was)
+
+	// `password: true` and not "unset" once somebody has touched the box:
+	// unset means the default and this is now a decision. Where the file says
+	// it, the row's goes back, unset included: unset is a value of its own.
+	if (!files('password')) out.password = f.get('password') !== null
+	if (!files('front_door')) out.frontDoor = String(f.get('front_door') ?? '').trim()
+	if (!files('profile.fill')) {
+		out.profile = out.profile ?? create(TenantProfileSchema)
+		out.profile.fill = f.get('fill') !== null
+	}
+	if (!files('leave')) out.leave = f.get('leave') !== null
+	if (!files('enrol')) out.enrol = enrolOf(f.get('enrol'), out.enrol)
+	if (!files('routed_only')) out.routedOnly = f.get('routed_only') !== null
+
+	return out
+}
+
+// enrolOf is the choice as the enum it is, and the row's own where the form
+// sent none it knows.
+function enrolOf(v: FormDataEntryValue | null, was: TenantEnrol): TenantEnrol {
+	if (typeof v !== 'string' || v === '') return was
+	const n = Number(v)
+
+	return Object.values(TenantEnrol).includes(n) ? (n as TenantEnrol) : was
 }

@@ -102,6 +102,8 @@ function says(scope: string): { what: string; how?: string } {
 			return { what: 'your name', how: 'what you are called here, and the teams you are in' }
 		case 'email':
 			return { what: 'your email address', how: 'the one that has been confirmed, if there is one' }
+		case 'identities':
+			return { what: 'the accounts you sign in with elsewhere', how: 'which service each is at, and the identifier it knows you by' }
 		case 'offline':
 		case 'offline_access':
 			return { what: 'to stay signed in', how: 'so it does not ask again every time you open it' }

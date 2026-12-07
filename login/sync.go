@@ -16,6 +16,7 @@ import (
 	"github.com/lesomnus/payday/pdid"
 
 	rstr "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/front"
 )
 
 // Watch carries roster's sign-outs across to Hydra, and blocks until ctx is
@@ -53,6 +54,13 @@ import (
 // `DELETE` a subject's Hydra grants and login session, and a subject Hydra has
 // never seen is two deletes of nothing. So the wider stream costs calls that do
 // nothing, and buys not having to know who this app fronts.
+//
+// Where the deployment did say who this app fronts (`login.tenants`,
+// [Config.Tenants]) it is one stream a tenant again, each opened as the
+// nominee there, `roster-at: @<alias>`: such an app is a door outside for a
+// tenant of outsiders, and every tenant's holders, with the moment of each of
+// their sign-outs, are not its to hear. A tenant added to the list is heard
+// from the next start.
 //
 // # What was heard is the process's to remember
 //
@@ -115,7 +123,24 @@ func (a *App) Watch(ctx context.Context) error {
 	}()
 	defer func() { <-done }()
 
-	return a.watch(ctx)
+	if len(a.c.Tenants) == 0 {
+		return a.watch(ctx, "")
+	}
+
+	// One stream a tenant this app serves, each as the nominee there
+	// ([Config.Tenants]), and one memory of what was heard across them: a
+	// `Holder.id` is one person's whichever stream says it.
+	var wg sync.WaitGroup
+	for _, alias := range a.c.Tenants {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_ = a.watch(ctx, front.AtTenant(alias))
+		}()
+	}
+	wg.Wait()
+
+	return nil
 }
 
 // How long a dropped stream waits before it is asked for again, the most that
@@ -162,8 +187,13 @@ const watchServed = 10 * time.Second
 // carried, is forgotten by Hydra once more when their row is next written.
 const watchGrace = 10 * time.Minute
 
-func (a *App) watch(ctx context.Context) error {
+// watch keeps one stream open, as the key itself where `at` is empty and as
+// the nominee there otherwise.
+func (a *App) watch(ctx context.Context, at string) error {
 	log := slog.Default()
+	if at != "" {
+		log = log.With("at", at)
+	}
 	wait := watchBackoff
 
 	every := a.c.Refused
@@ -183,7 +213,7 @@ func (a *App) watch(ctx context.Context) error {
 
 	for ctx.Err() == nil {
 		began := time.Now()
-		err := a.stream(ctx, served)
+		err := a.stream(ctx, at, served)
 		if ctx.Err() != nil {
 			// A stream that ended because this app is stopping is not a stream
 			// that dropped, and saying so at every shutdown is how a log stops
@@ -232,9 +262,13 @@ var errEnded = errors.New("roster ended the stream")
 //
 // Nothing here waits on Hydra, and nothing it remembers is its own: what an
 // event says is written down in [signOuts], which outlives it.
-func (a *App) stream(ctx context.Context, served func()) error {
-	// No `roster-at`, which is the whole of what makes this one stream; see the
-	// paragraph above.
+func (a *App) stream(ctx context.Context, at string, served func()) error {
+	// No `roster-at` where `at` is empty, which is the whole of what makes
+	// this one stream; see the paragraph above. Said, the wall narrows it to
+	// the tenant whose nominee it is opened as.
+	if at != "" {
+		ctx = withAt(ctx, at)
+	}
 	s, err := a.sync.Watch(ctx, rstr.SyncWatchRequest_builder{}.Build())
 	if err != nil {
 		return err
