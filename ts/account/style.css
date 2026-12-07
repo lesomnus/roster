@@ -1,6 +1,5 @@
 /* Account layout and copy only; Nox owns controls, sections, tables and surfaces. */
 :root {
-	font: 14px/1.6 system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 	color: var(--ui-shade-237);
 	background: var(--ui-shade-16);
 }

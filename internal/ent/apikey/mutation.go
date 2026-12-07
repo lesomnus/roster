@@ -18,12 +18,14 @@ type Mutation struct {
 	op                 ent.Op
 	typ                string
 	alias              *string
+	name               *string
 	desc               *string
 	methods            *[]string
 	appendmethods      []string
 	secret             *[]byte
 	date_used          *time.Time
 	date_expired       *time.Time
+	date_revoked       *time.Time
 	date_authenticated *time.Time
 	scope              *string
 	date_updated       *time.Time
@@ -71,6 +73,42 @@ func (m *Mutation) Alias() (r string, exists bool) {
 func (m *Mutation) ResetAlias() {
 	m.alias = nil
 	delete(m.exprs, FieldAlias)
+}
+
+// SetName sets the "name" field.
+func (m *Mutation) SetName(s string) {
+	m.name = &s
+	delete(m.clearedFields, FieldName)
+	delete(m.exprs, FieldName)
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *Mutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearName clears the value of the "name" field.
+func (m *Mutation) ClearName() {
+	m.name = nil
+	delete(m.exprs, FieldName)
+	m.clearedFields[FieldName] = struct{}{}
+}
+
+// NameCleared returns if the "name" field was cleared in this mutation.
+func (m *Mutation) NameCleared() bool {
+	_, ok := m.clearedFields[FieldName]
+	return ok
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *Mutation) ResetName() {
+	m.name = nil
+	delete(m.clearedFields, FieldName)
+	delete(m.exprs, FieldName)
 }
 
 // SetDesc sets the "desc" field.
@@ -237,6 +275,42 @@ func (m *Mutation) ResetDateExpired() {
 	m.date_expired = nil
 	delete(m.clearedFields, FieldDateExpired)
 	delete(m.exprs, FieldDateExpired)
+}
+
+// SetDateRevoked sets the "date_revoked" field.
+func (m *Mutation) SetDateRevoked(t time.Time) {
+	m.date_revoked = &t
+	delete(m.clearedFields, FieldDateRevoked)
+	delete(m.exprs, FieldDateRevoked)
+}
+
+// DateRevoked returns the value of the "date_revoked" field in the mutation.
+func (m *Mutation) DateRevoked() (r time.Time, exists bool) {
+	v := m.date_revoked
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearDateRevoked clears the value of the "date_revoked" field.
+func (m *Mutation) ClearDateRevoked() {
+	m.date_revoked = nil
+	delete(m.exprs, FieldDateRevoked)
+	m.clearedFields[FieldDateRevoked] = struct{}{}
+}
+
+// DateRevokedCleared returns if the "date_revoked" field was cleared in this mutation.
+func (m *Mutation) DateRevokedCleared() bool {
+	_, ok := m.clearedFields[FieldDateRevoked]
+	return ok
+}
+
+// ResetDateRevoked resets all changes to the "date_revoked" field.
+func (m *Mutation) ResetDateRevoked() {
+	m.date_revoked = nil
+	delete(m.clearedFields, FieldDateRevoked)
+	delete(m.exprs, FieldDateRevoked)
 }
 
 // SetDateAuthenticated sets the "date_authenticated" field.
@@ -535,9 +609,12 @@ func (m *Mutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *Mutation) Fields() []string {
-	fields := make([]string, 0, 13)
+	fields := make([]string, 0, 15)
 	if m.alias != nil || m.exprs[FieldAlias] != nil {
 		fields = append(fields, FieldAlias)
+	}
+	if m.name != nil || m.exprs[FieldName] != nil {
+		fields = append(fields, FieldName)
 	}
 	if m.desc != nil || m.exprs[FieldDesc] != nil {
 		fields = append(fields, FieldDesc)
@@ -553,6 +630,9 @@ func (m *Mutation) Fields() []string {
 	}
 	if m.date_expired != nil || m.exprs[FieldDateExpired] != nil {
 		fields = append(fields, FieldDateExpired)
+	}
+	if m.date_revoked != nil || m.exprs[FieldDateRevoked] != nil {
+		fields = append(fields, FieldDateRevoked)
 	}
 	if m.date_authenticated != nil {
 		fields = append(fields, FieldDateAuthenticated)
@@ -591,6 +671,8 @@ func (m *Mutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case FieldAlias:
 		return m.Alias()
+	case FieldName:
+		return m.Name()
 	case FieldDesc:
 		return m.Desc()
 	case FieldMethods:
@@ -601,6 +683,8 @@ func (m *Mutation) Field(name string) (ent.Value, bool) {
 		return m.DateUsed()
 	case FieldDateExpired:
 		return m.DateExpired()
+	case FieldDateRevoked:
+		return m.DateRevoked()
 	case FieldDateAuthenticated:
 		return m.DateAuthenticated()
 	case FieldScope:
@@ -643,6 +727,16 @@ func (m *Mutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetAlias(v)
+		return nil
+	case FieldName:
+		v, ok := value.(string)
+		if !ok {
+			if e, ok := value.(sql.Querier); ok {
+				return m.SetFieldExpr(name, e)
+			}
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
 		return nil
 	case FieldDesc:
 		v, ok := value.(string)
@@ -693,6 +787,16 @@ func (m *Mutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetDateExpired(v)
+		return nil
+	case FieldDateRevoked:
+		v, ok := value.(time.Time)
+		if !ok {
+			if e, ok := value.(sql.Querier); ok {
+				return m.SetFieldExpr(name, e)
+			}
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDateRevoked(v)
 		return nil
 	case FieldDateAuthenticated:
 		v, ok := value.(time.Time)
@@ -788,6 +892,8 @@ func (m *Mutation) SetFieldExpr(name string, expr sql.Querier) error {
 	switch name {
 	case FieldAlias:
 		m.ResetAlias()
+	case FieldName:
+		m.ResetName()
 	case FieldDesc:
 		m.ResetDesc()
 	case FieldMethods:
@@ -798,6 +904,8 @@ func (m *Mutation) SetFieldExpr(name string, expr sql.Querier) error {
 		m.ResetDateUsed()
 	case FieldDateExpired:
 		m.ResetDateExpired()
+	case FieldDateRevoked:
+		m.ResetDateRevoked()
 	case FieldDateAuthenticated:
 		return fmt.Errorf("field %s cannot be assigned an expression: it is immutable, and an expression is written only by an update", name)
 	case FieldScope:
@@ -836,6 +944,9 @@ func (m *Mutation) ExprFields() []string {
 	if _, ok := m.exprs[FieldAlias]; ok {
 		fields = append(fields, FieldAlias)
 	}
+	if _, ok := m.exprs[FieldName]; ok {
+		fields = append(fields, FieldName)
+	}
 	if _, ok := m.exprs[FieldDesc]; ok {
 		fields = append(fields, FieldDesc)
 	}
@@ -850,6 +961,9 @@ func (m *Mutation) ExprFields() []string {
 	}
 	if _, ok := m.exprs[FieldDateExpired]; ok {
 		fields = append(fields, FieldDateExpired)
+	}
+	if _, ok := m.exprs[FieldDateRevoked]; ok {
+		fields = append(fields, FieldDateRevoked)
 	}
 	if _, ok := m.exprs[FieldDateUpdated]; ok {
 		fields = append(fields, FieldDateUpdated)
@@ -886,6 +1000,9 @@ func (m *Mutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *Mutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(FieldName) {
+		fields = append(fields, FieldName)
+	}
 	if m.FieldCleared(FieldMethods) {
 		fields = append(fields, FieldMethods)
 	}
@@ -894,6 +1011,9 @@ func (m *Mutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(FieldDateExpired) {
 		fields = append(fields, FieldDateExpired)
+	}
+	if m.FieldCleared(FieldDateRevoked) {
+		fields = append(fields, FieldDateRevoked)
 	}
 	if m.FieldCleared(FieldDateAuthenticated) {
 		fields = append(fields, FieldDateAuthenticated)
@@ -924,6 +1044,9 @@ func (m *Mutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *Mutation) ClearField(name string) error {
 	switch name {
+	case FieldName:
+		m.ClearName()
+		return nil
 	case FieldMethods:
 		m.ClearMethods()
 		return nil
@@ -932,6 +1055,9 @@ func (m *Mutation) ClearField(name string) error {
 		return nil
 	case FieldDateExpired:
 		m.ClearDateExpired()
+		return nil
+	case FieldDateRevoked:
+		m.ClearDateRevoked()
 		return nil
 	case FieldDateAuthenticated:
 		m.ClearDateAuthenticated()
@@ -959,6 +1085,9 @@ func (m *Mutation) ResetField(name string) error {
 	case FieldAlias:
 		m.ResetAlias()
 		return nil
+	case FieldName:
+		m.ResetName()
+		return nil
 	case FieldDesc:
 		m.ResetDesc()
 		return nil
@@ -973,6 +1102,9 @@ func (m *Mutation) ResetField(name string) error {
 		return nil
 	case FieldDateExpired:
 		m.ResetDateExpired()
+		return nil
+	case FieldDateRevoked:
+		m.ResetDateRevoked()
 		return nil
 	case FieldDateAuthenticated:
 		m.ResetDateAuthenticated()

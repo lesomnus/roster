@@ -7,7 +7,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/lesomnus/payday/pdid"
 
 	"github.com/lesomnus/roster/cli"
 	"github.com/lesomnus/roster/cmd"
@@ -75,4 +78,52 @@ func TestAKeyIsNotMintedAlreadyExpired(t *testing.T) {
 		x.NoError(err)
 		x.NotEmpty(v.GetToken())
 	})
+}
+
+func TestRevokingAnAPIKeyStopsTheTokenAndRetainsTheRow(t *testing.T) {
+	x := require.New(t)
+	b := keyFor(t)
+	ctx := t.Context()
+	permits(t, ctx, b, b.Contoso, b.Who, "uses-key", getHolder)
+	admin := addHolder(t, ctx, b.Server, b.Contoso, "key-admin")
+	methods := []string{getHolder, app.ApiKeyService_Revoke_FullMethodName, app.ApiKeyService_Erase_FullMethodName, app.HolderService_SignsIn_FullMethodName}
+	permits(t, ctx, b, b.Contoso, admin, "manages-keys", methods...)
+	adminToken, _ := keyForApp(t, ctx, b.Server, admin, pdid.Nil, "manager", methods...)
+	token, id := keyForApp(t, ctx, b.Server, b.Who, pdid.Nil, "nightly-sync", getHolder)
+	asKey := bearing(ctx, token)
+	asAdmin := bearing(ctx, adminToken)
+	keys := app.NewApiKeyServiceClient(b.Conn)
+	holders := app.NewHolderServiceClient(b.Conn)
+	who := app.HolderRef_builder{Id: b.Who.Bytes()}.Build()
+	readHolder := app.HolderGetRequest_builder{Ref: who}.Build()
+	ref := app.ApiKeyRef_builder{Id: id.Bytes()}.Build()
+	revoke := app.ApiKeyRevokeRequest_builder{Ref: ref}.Build()
+
+	_, err := holders.Get(asKey, readHolder)
+	x.NoError(err)
+	_, err = keys.Revoke(asKey, revoke)
+	x.Equal(codes.PermissionDenied, status.Code(err))
+
+	first, err := keys.Revoke(asAdmin, revoke)
+	x.NoError(err)
+	x.NotNil(first.GetDateRevoked())
+	_, err = holders.Get(asKey, readHolder)
+	x.Equal(codes.Unauthenticated, status.Code(err))
+	second, err := keys.Revoke(asAdmin, revoke)
+	x.NoError(err)
+	x.True(proto.Equal(first.GetDateRevoked(), second.GetDateRevoked()))
+
+	info, err := holders.SignsIn(asAdmin, app.HolderSignsInRequest_builder{Ref: who}.Build())
+	x.NoError(err)
+	x.Len(info.GetKeys(), 1)
+	x.Equal("nightly-sync", info.GetKeys()[0].GetAlias())
+	x.True(proto.Equal(first.GetDateRevoked(), info.GetKeys()[0].GetDateRevoked()))
+	x.Nil(info.GetKeys()[0].GetDateExpired())
+
+	erased, err := keys.Erase(asAdmin, ref)
+	x.NoError(err)
+	x.True(erased.GetErased())
+	info, err = holders.SignsIn(asAdmin, app.HolderSignsInRequest_builder{Ref: who}.Build())
+	x.NoError(err)
+	x.Empty(info.GetKeys())
 }

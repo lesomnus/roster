@@ -363,12 +363,13 @@ var SiteMembershipService_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
-	TeamMembershipService_Add_FullMethodName   = "/roster.TeamMembershipService/Add"
-	TeamMembershipService_Get_FullMethodName   = "/roster.TeamMembershipService/Get"
-	TeamMembershipService_Patch_FullMethodName = "/roster.TeamMembershipService/Patch"
-	TeamMembershipService_Erase_FullMethodName = "/roster.TeamMembershipService/Erase"
-	TeamMembershipService_List_FullMethodName  = "/roster.TeamMembershipService/List"
-	TeamMembershipService_Watch_FullMethodName = "/roster.TeamMembershipService/Watch"
+	TeamMembershipService_Add_FullMethodName        = "/roster.TeamMembershipService/Add"
+	TeamMembershipService_Get_FullMethodName        = "/roster.TeamMembershipService/Get"
+	TeamMembershipService_Patch_FullMethodName      = "/roster.TeamMembershipService/Patch"
+	TeamMembershipService_Erase_FullMethodName      = "/roster.TeamMembershipService/Erase"
+	TeamMembershipService_List_FullMethodName       = "/roster.TeamMembershipService/List"
+	TeamMembershipService_Watch_FullMethodName      = "/roster.TeamMembershipService/Watch"
+	TeamMembershipService_ChangeRole_FullMethodName = "/roster.TeamMembershipService/ChangeRole"
 )
 
 // TeamMembershipServiceClient is the client API for TeamMembershipService service.
@@ -405,6 +406,8 @@ type TeamMembershipServiceClient interface {
 	// once in that first message and once as a change that happened while it was
 	// being read -- and that is harmless, since each is the whole row.
 	Watch(ctx context.Context, in *TeamMembershipWatchRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[TeamMembershipWatchResponse], error)
+	// ChangeRole replaces the role on an existing membership. Omit role to clear it.
+	ChangeRole(ctx context.Context, in *TeamMembershipChangeRoleRequest, opts ...grpc.CallOption) (*TeamMembership, error)
 }
 
 type teamMembershipServiceClient struct {
@@ -484,6 +487,16 @@ func (c *teamMembershipServiceClient) Watch(ctx context.Context, in *TeamMembers
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type TeamMembershipService_WatchClient = grpc.ServerStreamingClient[TeamMembershipWatchResponse]
 
+func (c *teamMembershipServiceClient) ChangeRole(ctx context.Context, in *TeamMembershipChangeRoleRequest, opts ...grpc.CallOption) (*TeamMembership, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TeamMembership)
+	err := c.cc.Invoke(ctx, TeamMembershipService_ChangeRole_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // TeamMembershipServiceServer is the server API for TeamMembershipService service.
 // All implementations must embed UnimplementedTeamMembershipServiceServer
 // for forward compatibility.
@@ -518,6 +531,8 @@ type TeamMembershipServiceServer interface {
 	// once in that first message and once as a change that happened while it was
 	// being read -- and that is harmless, since each is the whole row.
 	Watch(*TeamMembershipWatchRequest, grpc.ServerStreamingServer[TeamMembershipWatchResponse]) error
+	// ChangeRole replaces the role on an existing membership. Omit role to clear it.
+	ChangeRole(context.Context, *TeamMembershipChangeRoleRequest) (*TeamMembership, error)
 	mustEmbedUnimplementedTeamMembershipServiceServer()
 }
 
@@ -545,6 +560,9 @@ func (UnimplementedTeamMembershipServiceServer) List(context.Context, *TeamMembe
 }
 func (UnimplementedTeamMembershipServiceServer) Watch(*TeamMembershipWatchRequest, grpc.ServerStreamingServer[TeamMembershipWatchResponse]) error {
 	return status.Error(codes.Unimplemented, "method Watch not implemented")
+}
+func (UnimplementedTeamMembershipServiceServer) ChangeRole(context.Context, *TeamMembershipChangeRoleRequest) (*TeamMembership, error) {
+	return nil, status.Error(codes.Unimplemented, "method ChangeRole not implemented")
 }
 func (UnimplementedTeamMembershipServiceServer) mustEmbedUnimplementedTeamMembershipServiceServer() {}
 func (UnimplementedTeamMembershipServiceServer) testEmbeddedByValue()                               {}
@@ -668,6 +686,24 @@ func _TeamMembershipService_Watch_Handler(srv interface{}, stream grpc.ServerStr
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type TeamMembershipService_WatchServer = grpc.ServerStreamingServer[TeamMembershipWatchResponse]
 
+func _TeamMembershipService_ChangeRole_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TeamMembershipChangeRoleRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TeamMembershipServiceServer).ChangeRole(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TeamMembershipService_ChangeRole_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TeamMembershipServiceServer).ChangeRole(ctx, req.(*TeamMembershipChangeRoleRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // TeamMembershipService_ServiceDesc is the grpc.ServiceDesc for TeamMembershipService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -694,6 +730,10 @@ var TeamMembershipService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "List",
 			Handler:    _TeamMembershipService_List_Handler,
+		},
+		{
+			MethodName: "ChangeRole",
+			Handler:    _TeamMembershipService_ChangeRole_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

@@ -29,17 +29,21 @@ service ApiKeyService {
   // not a row set up on purpose before it is needed. The two are a `oneof`, so
   // a request carries one or neither, and neither is refused.
   rpc Issue(ApiKeyIssueRequest) returns (ApiKeyIssueResponse);
+  // Revoke permanently stops a key while retaining its metadata and lookup alias.
+  rpc Revoke(ApiKeyRevokeRequest) returns (ApiKeyRevokeResponse);
 }
 
 message ApiKeyAddRequest {
   bytes id = 1 [(orm.field) = {type: TYPE_UUID}];
   HolderRef holder = 2;
   string alias = 4 [features.field_presence = IMPLICIT];
+  string name = 5;
   string desc = 6 [features.field_presence = IMPLICIT];
   repeated string methods = 8;
   bytes secret = 9 [features.field_presence = IMPLICIT];
   google.protobuf.Timestamp date_used = 10;
   google.protobuf.Timestamp date_expired = 11;
+  google.protobuf.Timestamp date_revoked = 18;
   google.protobuf.Timestamp date_authenticated = 12;
   HolderRef app = 16;
   string scope = 17;
@@ -68,11 +72,13 @@ message ApiKeySelect {
   bool all = 1;
   HolderSelect holder = 2;
   bool alias = 4;
+  bool name = 5;
   bool desc = 6;
   bool methods = 8;
   bool secret = 9;
   bool date_used = 10;
   bool date_expired = 11;
+  bool date_revoked = 18;
   bool date_authenticated = 12;
   HolderSelect app = 16;
   bool scope = 17;
@@ -84,6 +90,7 @@ message ApiKeySelect {
 message ApiKeyPatchRequest {
   ApiKeyRef ref = 1;
   string alias = 8;
+  string name = 10;
   string desc = 12;
   repeated string methods = 16;
   bytes secret = 18;
@@ -99,6 +106,12 @@ message ApiKeyPatchRequest {
   // "leave it alone", so no value could have meant NULL. It wins
   // outright: setting both this and date_expired clears.
   bool date_expired_null = 23;
+  google.protobuf.Timestamp date_revoked = 36;
+  // Clear date_revoked instead of writing it.
+  // It takes a field of its own because an unset value already means
+  // "leave it alone", so no value could have meant NULL. It wins
+  // outright: setting both this and date_revoked clears.
+  bool date_revoked_null = 37;
   // The version this update requires the stored date_updated to be.
   // It is a precondition, not a write: the update applies only if the row
   // still holds this value, and the server stamps the new version itself.
@@ -190,7 +203,7 @@ message ApiKeyIssueRequest {
     HolderRef holder = 5;
   }
 
-  // What somebody calls this key when deciding whether to revoke it.
+  // An explicit lookup alias. Omit to let the server generate one.
   string alias = 2 [features.field_presence = IMPLICIT];
 
   // What it may be used for, in full. Empty is refused rather than defaulted:
@@ -216,6 +229,9 @@ message ApiKeyIssueRequest {
   // it; an app that does not narrow by it has a key as wide as its methods.
   // Only with `app`, at most 256 bytes, and never changed. See `ApiKey.scope`.
   string scope = 7 [features.field_presence = IMPLICIT];
+
+  // The key's display name.
+  string name = 8 [features.field_presence = IMPLICIT];
 }
 
 message ApiKeyIssueResponse {
@@ -225,4 +241,12 @@ message ApiKeyIssueResponse {
   // The row, so a console can list it beside the others without asking again.
   // Its `secret` is cleared like any other answer.
   ApiKey key = 2;
+}
+
+message ApiKeyRevokeRequest {
+  ApiKeyRef ref = 1;
+}
+
+message ApiKeyRevokeResponse {
+  google.protobuf.Timestamp date_revoked = 1;
 }

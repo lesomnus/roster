@@ -1,4 +1,4 @@
-import { Button, Section, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@lesomnus/nox'
+import { Button } from '@lesomnus/nox'
 import { Form, Input } from '#lib/presentation.js'
 /**
  * The tenants screen -- the ones this deployment serves, and one of them
@@ -61,47 +61,26 @@ import { Provider, useCall, useQuery } from '@lesomnus/payday/react'
 import type { App } from '@lesomnus/payday/react'
 
 import type { Tenant } from '#gen/roster/payday/tenant_pb.js'
-import { TenantService } from '#gen/roster/payday/tenant_svc_pb.js'
+import { TenantService, type TenantListResponse } from '#gen/roster/payday/tenant_svc_pb.js'
 
 import type { Writes } from '#lib/client.js'
 // payday's panel, where this build has one; see `devtools.tsx`.
 import { Devtools } from '#lib/devtools.js'
 import { entities } from '#gen/entities.js'
-import { Holders } from '#lib/tenant/holders.js'
-import { Hosts } from '#lib/tenant/hosts.js'
-import { Connections } from '#lib/tenant/connections.js'
-import { MailDomains } from '#lib/tenant/maildomains.js'
-import { Apps } from '#lib/tenant/apps.js'
-import { Sites } from '#lib/tenant/sites.js'
-import { Groups } from '#lib/tenant/groups.js'
-import { Roles } from '#lib/tenant/roles.js'
-import { Trail } from '#lib/tenant/trail.js'
+import { TrailDirectory } from '#lib/tenant/trail.js'
+import { SiteDetails, SiteList } from './sites.js'
+import { TeamDetails, TeamList } from './teams.js'
+import { AppsDirectory, ConnectionsDirectory, GroupsDirectory, HostsDirectory, MailDomainsDirectory, RolesDirectory } from './resources.js'
 // Renamed here and nowhere else: this file needs the generated `Tenant` message as
 // well as the screen named for it, and the message is the one of the two that is
 // this file's own business.
 import { Tenant as TenantScreen } from '#lib/tenant/tenant.js'
-import { Bar, Fill, Sheet } from '#lib/ui.js'
+import { Sheet } from '#lib/ui.js'
+import { AliasTable, useTableSelection } from '#lib/alias-table.js'
+import { ListPage, useListPages } from '#lib/list-pages.js'
 import { bytesOf, uuid } from '#lib/tenant/parts.js'
-
-/**
- * Screen is one of a customer's, as the sidebar names them.
- *
- * The same nine the user console has, every one a `ts/lib/tenant/` component drawn
- * unchanged. `tenant` is the row the other eight are inside, and it is the one the
- * sidebar draws as its head -- so the button that says which tenant is the button
- * that opens it. It was `settings` until it was a screen rather than a form.
- */
-export type Screen =
-	| 'tenant'
-	| 'holders'
-	| 'hosts'
-	| 'connections'
-	| 'maildomains'
-	| 'apps'
-	| 'sites'
-	| 'groups'
-	| 'roles'
-	| 'trail'
+import { HolderDetails, HolderList, type HolderListControls } from './holders.js'
+import { adminPath, adminRowLink, type TenantScreen as Screen } from './routes.js'
 
 function when(v: { seconds: bigint } | undefined): string {
 	if (v === undefined) return ''
@@ -122,11 +101,9 @@ export function Tenants(props: {
 	writes: Writes | null
 	may: (method: string) => boolean
 
-	/** Which one is selected, so the table can say so. */
-	at: string | null
-
-	/** Selecting one, by alias, or letting go of the selection. */
-	onOpen: (alias: string | null) => void
+	filter: string
+	adding: boolean
+	onCloseAdd: () => void
 
 	// The data plane with no wall, for the panel; the sandbox's alone.
 	ungated?: Transport | undefined
@@ -135,7 +112,7 @@ export function Tenants(props: {
 
 	return (
 		<Provider app={props.app}>
-			<Table writes={props.writes} may={props.may} at={props.at} onOpen={props.onOpen} />
+			<Table writes={props.writes} may={props.may} filter={props.filter} adding={props.adding} onCloseAdd={props.onCloseAdd} />
 			{/* The same window, on the data plane's store -- the one this screen
 			    reads, and the only one mounted while it is showing. */}
 			<Devtools {...(props.ungated !== undefined ? { ungated: props.ungated } : {})} />
@@ -164,7 +141,8 @@ export function Chosen(props: {
 	alias: string
 	at: Screen
 	who: string | null
-	onOpen: (who: string | null) => void
+	listControls: HolderListControls
+	detailTitleTarget: HTMLElement | null
 	ungated?: Transport | undefined
 }): React.ReactNode {
 	if (props.app === null || props.writes === null) return <p className="loading">…</p>
@@ -177,7 +155,8 @@ export function Chosen(props: {
 				alias={props.alias}
 				at={props.at}
 				who={props.who}
-				onOpen={props.onOpen}
+				listControls={props.listControls}
+				detailTitleTarget={props.detailTitleTarget}
 			/>
 			<Devtools {...(props.ungated !== undefined ? { ungated: props.ungated } : {})} />
 		</Provider>
@@ -191,7 +170,8 @@ function Screens(props: {
 	alias: string
 	at: Screen
 	who: string | null
-	onOpen: (who: string | null) => void
+	listControls: HolderListControls
+	detailTitleTarget: HTMLElement | null
 }): React.ReactNode {
 	// By alias, which is what the address carries and what `TenantRef` takes -- a
 	// tenant is not inside anything, so its reference is the alias itself and not
@@ -211,149 +191,90 @@ function Screens(props: {
 
 	return (
 		<>
-			{props.at === 'tenant' && <TenantScreen tenant={tenant} may={props.may} />}
-			{props.at === 'holders' && (
-				<Holders
-					tenant={tenant}
-					writes={props.writes}
-					may={props.may}
-					// Which holder is open is the page's to say, in the page's tree:
-					// `/tenants/@<tenant>/holders/<alias>`. The user console's is
-					// `/holders/<alias>`, which is why the component takes it rather
-					// than reading the route.
-					at={props.who}
-					onOpen={props.onOpen}
-				/>
-			)}
-			{props.at === 'hosts' && <Hosts tenant={tenant} may={props.may} />}
-			{props.at === 'connections' && <Connections tenant={tenant} may={props.may} />}
-			{props.at === 'maildomains' && <MailDomains tenant={tenant} may={props.may} />}
-			{props.at === 'apps' && <Apps tenant={tenant} may={props.may} />}
-			{props.at === 'sites' && <Sites tenant={tenant} may={props.may} />}
-			{props.at === 'groups' && <Groups tenant={tenant} may={props.may} />}
-			{props.at === 'roles' && <Roles tenant={tenant} may={props.may} />}
-			{props.at === 'trail' && <Trail tenant={tenant} />}
+			{props.at === 'tenant' && <TenantScreen tenant={tenant} may={props.may} overview />}
+			{props.at === 'holders' && tenant !== undefined && (props.who === null
+				? <HolderList key={props.alias} tenant={tenant.id} alias={props.alias} writes={props.writes}
+					may={props.may} {...props.listControls} />
+				: <HolderDetails key={`${props.alias}/${props.who}`} tenant={tenant.id} alias={props.alias} writes={props.writes}
+					may={props.may} who={props.who} listFilter={props.listControls.filter} />)}
+			{props.at === 'hosts' && tenant !== undefined && <HostsDirectory key={props.alias} tenant={tenant.id} may={props.may} {...props.listControls} />}
+			{props.at === 'connections' && tenant !== undefined && <ConnectionsDirectory key={props.alias} tenant={tenant.id} may={props.may} {...props.listControls} />}
+			{props.at === 'maildomains' && tenant !== undefined && <MailDomainsDirectory key={props.alias} tenant={tenant.id} may={props.may} {...props.listControls} />}
+			{props.at === 'apps' && tenant !== undefined && <AppsDirectory key={props.alias} tenant={tenant.id} tenantAlias={props.alias} may={props.may} {...props.listControls} />}
+			{props.at === 'sites' && tenant !== undefined && (props.who === null
+				? <SiteList key={props.alias} tenant={tenant.id} alias={props.alias} may={props.may} {...props.listControls} />
+				: <SiteDetails key={`${props.alias}/${props.who}`} tenant={tenant.id} alias={props.alias} site={props.who} may={props.may} titleTarget={props.detailTitleTarget} />)}
+			{props.at === 'teams' && tenant !== undefined && (props.who === null
+				? <TeamList key={props.alias} tenant={tenant.id} alias={props.alias} may={props.may} {...props.listControls} />
+				: <TeamDetails key={`${props.alias}/${props.who}`} tenant={tenant.id} tenantAlias={props.alias} id={props.who} may={props.may}
+					titleTarget={props.detailTitleTarget} actionTarget={props.listControls.actionTarget} />)}
+			{props.at === 'groups' && tenant !== undefined && <GroupsDirectory key={props.alias} tenant={tenant.id} may={props.may} {...props.listControls} />}
+			{props.at === 'roles' && tenant !== undefined && <RolesDirectory key={props.alias} tenant={tenant.id} may={props.may} {...props.listControls} />}
+			{props.at === 'trail' && tenant !== undefined && <TrailDirectory key={props.alias} tenant={tenant.id} filter={props.listControls.filter} />}
 		</>
 	)
 }
 
-/**
- * Table is every tenant, filtered by what somebody typed, and the one that is
- * selected.
- *
- * # The filter is over what was read
- *
- * `TenantService` has no `Search` -- `HolderService` does, and that asymmetry is
- * the schema's rather than this page's -- so what this narrows is the page it
- * already has. A deployment with more tenants than one page holds pages through
- * them with `after`, and the box says *of these* rather than pretending to be a
- * search of the table.
- *
- * Said in the placeholder rather than left to be discovered, because a filter
- * that silently covers the first twenty rows is the shape `login/doctor.go`
- * refused for the same reason.
- */
+const tenantPage = (after: string) => ({ after })
+
 function Table(props: {
 	writes: Writes
 	may: (method: string) => boolean
-	at: string | null
-	onOpen: (alias: string | null) => void
+	filter: string
+	adding: boolean
+	onCloseAdd: () => void
 }): React.ReactNode {
-	const vs = useQuery(TenantService.method.list, {})
-	const [typed, setTyped] = useState('')
-
-	// What this screen made since it read, which is the shape `Keys` already
-	// uses one file over: a list query is not revalidated by a write this page
-	// made, and a customer that vanished until a reload would read as one that
-	// was not created. Merged by identifier, so a store that does pick the row
-	// up does not draw it twice.
+	const list = useListPages<TenantListResponse>()
+	const selection = useTableSelection()
+	// Keep new tenants visible immediately. A later page may also carry them.
 	const [made, setMade] = useState<Tenant[]>([])
-	const [adding, openAdd] = useState(false)
+	const rows = new Map<string, Tenant>()
+	for (const cursor of list.cursors) {
+		for (const tenant of list.pages.get(cursor)?.data?.items ?? []) rows.set(uuid(tenant.id), tenant)
+	}
+	for (const tenant of made) {
+		const id = uuid(tenant.id)
+		if (!rows.has(id)) rows.set(id, tenant)
+	}
 
-	if (vs.state === 'pending') return <p className="loading">…</p>
-	if (vs.state === 'error') return <Failed at={vs.error} />
-
-	const read = vs.data?.items ?? []
-	const all = [...read, ...made.filter((v) => !read.some((w) => uuid(w.id) === uuid(v.id)))]
-
-	// Alias and name both, because an operator looking for a tenant knows one or
-	// the other and not reliably which. Lowered on both sides: what somebody
-	// types into a box is not canonical anything.
-	const needle = typed.trim().toLowerCase()
-	const items =
-		needle === ''
-			? all
-			: all.filter((v) => v.alias.toLowerCase().includes(needle) || v.name.toLowerCase().includes(needle))
+	// Tenant.List matches exact references. Search the loaded pages by alias and name.
+	const needle = props.filter.trim().toLowerCase()
+	const items = [...rows.values()].filter((row) =>
+		row.alias.toLowerCase().includes(needle) || row.name.toLowerCase().includes(needle))
 
 	return (
-		<Section>
-			<h2>tenants</h2>
+		<>
+			{list.cursors.map((after) => <ListPage key={after} after={after}
+				method={TenantService.method.list} input={tenantPage(after)} onRead={list.received} />)}
+			<AliasTable
+				label="tenants"
+				tableLabel="Tenant list"
+				items={items}
+				selection={selection}
+				columns={[
+					{ field: 'alias', cell: (row, link) => <a className="table-alias" {...link}>{row.alias}</a> },
+					{ field: 'name', cell: (row) => row.name || '—' },
+					{ field: 'date_created', cell: (row) => when(row.dateCreated) || '—' },
+				]}
+				link={(tenant) => adminRowLink(adminPath('tenant', tenant.alias))}
+				empty={rows.size === 0 ? 'none yet' : 'none of these match'}
+				pending={list.pending}
+				error={list.failure?.error}
+				onRetry={list.retry(TenantService.method.list, tenantPage)}
+				onMore={list.onMore}
+			/>
 
-			<Bar>
-				<Input
-					className="find"
-					type="search"
-					value={typed}
-					onChange={(e) => setTyped(e.target.value)}
-					placeholder={`filter these ${all.length} by alias or name`}
-					aria-label="filter tenants"
-				/>
-				<Fill />
-				<Button variant="solid" className="add" disabled={!props.may('/roster.TenantService/Add')} onClick={() => openAdd(true)}>
-					stand one up
-				</Button>
-			</Bar>
-
-			{all.length === 0 && <p className="none">none yet</p>}
-			{all.length > 0 && items.length === 0 && <p className="none">none of these match</p>}
-
-			{items.length > 0 && (
-				<NoxTable>
-					<TableHeader>
-						<TableRow>
-							<TableHead>tenant, and what it is called</TableHead>
-							<TableHead>since</TableHead>
-							<TableHead />
-						</TableRow>
-					</TableHeader>
-					<TableBody>
-						{items.map((v) => {
-							const open = props.at === v.alias
-
-							return (
-								<TableRow key={uuid(v.id)} className={open ? 'at' : ''}>
-									<TableCell>
-										{v.alias}
-										<span className="under">{v.name}</span>
-									</TableCell>
-									<TableCell>{when(v.dateCreated)}</TableCell>
-									<TableCell className="acts">
-										{/* One button, and the sidebar is where the screens
-										    are. Six buttons per row was six ways to open one
-										    thing, and somebody who wanted `access` after
-										    `people` had to come back out to the table. */}
-										<Button onClick={() => props.onOpen(open ? null : v.alias)}>
-											{open ? 'selected' : 'open'}
-										</Button>
-									</TableCell>
-								</TableRow>
-							)
-						})}
-					</TableBody>
-				</NoxTable>
-			)}
-
-			<Sheet at={adding} onClose={() => openAdd(false)} title="stand a customer up">
+			<Sheet at={props.adding} onClose={props.onCloseAdd} title="stand a customer up">
 				<NewTenant
 					writes={props.writes}
 					may={props.may}
 					onMade={(v) => {
 						setMade((was) => [...was, v])
-						openAdd(false)
+						props.onCloseAdd()
 					}}
 				/>
 			</Sheet>
-		</Section>
+		</>
 	)
 }
 
@@ -523,14 +444,14 @@ function NewTenant(props: {
 						.finally(() => setBusy(false))
 				}}
 			>
-				<Input autoFocus name="alias" placeholder="tenant" required />
-				<Input name="name" placeholder="name (optional)" />
-				<Input name="who" placeholder="their first person" defaultValue="admin" required />
+				<Input autoFocus name="alias" label="tenant" required />
+				<Input name="name" />
+				<Input name="who" label="their first person" defaultValue="admin" required />
 				{/* Almost always empty. It is here because an app that already
 				    knows this organisation has to agree with roster about which
 				    tenant it is from the start, and disagreeing fails silently
 				    -- see `stand`. */}
-				<Input name="id" placeholder="identifier (only if an app has one)" />
+				<Input name="id" label="identifier (only if an app has one)" />
 				<Button type="submit" disabled={busy || !allowed}>
 					new customer
 				</Button>

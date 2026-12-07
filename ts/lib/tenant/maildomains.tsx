@@ -142,7 +142,7 @@ function MailDomainList(props: { tenant: Uint8Array; may: (m: string) => boolean
 													</option>
 												))}
 											</Choice>
-											<Input name="desc" placeholder="note" defaultValue={v.desc} />
+											<Input name="desc" label="note" defaultValue={v.desc} />
 											<Button type="submit" disabled={update.state === 'pending'}>
 												save
 											</Button>
@@ -231,7 +231,7 @@ function MailDomainList(props: { tenant: Uint8Array; may: (m: string) => boolean
 						</option>
 					))}
 				</Choice>
-				<Input name="desc" placeholder="note (optional)" />
+				<Input name="desc" label="note" />
 				<Button
 					type="submit"
 					disabled={add.state === 'pending' || !props.may('/roster.MailDomainService/Add')}

@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { type Timestamp, TimestampSchema } from '@bufbuild/protobuf/wkt'
 
 /**
- * How long a key lasts, as the two key forms offer it.
+ * How long a key lasts, as the account key form offers it.
  *
  * A handful of choices rather than a date field, because what somebody
  * decides here is a policy ("a quarter", "a year") and not a day, and the

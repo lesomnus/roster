@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/apikey.proto.
  */
 export const file_app_apikey: GenFile = /*@__PURE__*/
-  fileDesc("ChBhcHAvYXBpa2V5LnByb3RvEgZyb3N0ZXIinwYKBkFwaUtleRIXCgJpZBgBIAEoDEIL6oIWBxBAKAGCAQASJgoGaG9sZGVyGAIgASgLMg4ucm9zdGVyLkhvbGRlckIG8oIWAkABEhUKBWFsaWFzGAQgASgJQgaqwRYCGAESFAoEZGVzYxgGIAEoCUIGqsEWAhgBEhcKB21ldGhvZHMYCCADKAlCBqrBFgIYABIcCgZzZWNyZXQYCSABKAxCDOqCFgIwAarBFgIIARI1CglkYXRlX3VzZWQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgbqghYCOAESOAoMZGF0ZV9leHBpcmVkGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEkYKEmRhdGVfYXV0aGVudGljYXRlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCDuqCFgQ4AUABqsEWAhABEicKA2FwcBgQIAEoCzIOLnJvc3Rlci5Ib2xkZXJCCvKCFgY4AUABSAESHgoFc2NvcGUYESABKAlCD+qCFgVAAYIBAKrBFgIYABI5CgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDigEAEjgKC2RhdGVfZXJhc2VkGA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA5IBABI7CgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgnqghYFQAGCAQA6uwHK/BVkEgyCAQCKAQCSAQCaAQAaIBIEcGFnZRoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABGh8SBHNsdWcaCQoFYWxpYXMQBBoKCgZob2xkZXIQAjABGhESBmJ5X2FwcBoHCgNhcHAQEIq7Fk8IDjI6ChIKEAoMZGF0ZV9jcmVhdGVkEA8KCAoGCgJpZBABGgUKA3JlZhoICgZob2xkZXIaBQoDYXBwIBQoZCIPCg1ob2xkZXIudGVuYW50QipaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHKSAwIIAsrHFgBiCGVkaXRpb25zcOgH", [file_roster_payday_holder, file_google_protobuf_timestamp, file_orm, file_payday]);
+  fileDesc("ChBhcHAvYXBpa2V5LnByb3RvEgZyb3N0ZXIi/AYKBkFwaUtleRIXCgJpZBgBIAEoDEIL6oIWBxBAKAGCAQASJgoGaG9sZGVyGAIgASgLMg4ucm9zdGVyLkhvbGRlckIG8oIWAkABEhUKBWFsaWFzGAQgASgJQgaqwRYCGAESGwoEbmFtZRgFIAEoCUIN6oIWA4IBAKrBFgIYARIUCgRkZXNjGAYgASgJQgaqwRYCGAESFwoHbWV0aG9kcxgIIAMoCUIGqsEWAhgAEhwKBnNlY3JldBgJIAEoDEIM6oIWAjABqsEWAggBEjUKCWRhdGVfdXNlZBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARI4CgxkYXRlX2V4cGlyZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgbqghYCOAESPgoMZGF0ZV9yZXZva2VkGBIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIM6oIWAjgBqsEWAhABEkYKEmRhdGVfYXV0aGVudGljYXRlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCDuqCFgQ4AUABqsEWAhABEicKA2FwcBgQIAEoCzIOLnJvc3Rlci5Ib2xkZXJCCvKCFgY4AUABSAESHgoFc2NvcGUYESABKAlCD+qCFgVAAYIBAKrBFgIYABI5CgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDigEAEjgKC2RhdGVfZXJhc2VkGA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA5IBABI7CgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgnqghYFQAGCAQA6uwHK/BVkEgyCAQCKAQCSAQCaAQAaIBIEcGFnZRoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABGh8SBHNsdWcaCQoFYWxpYXMQBBoKCgZob2xkZXIQAjABGhESBmJ5X2FwcBoHCgNhcHAQEIq7Fk8IDjI6ChIKEAoMZGF0ZV9jcmVhdGVkEA8KCAoGCgJpZBABGgUKA3JlZhoICgZob2xkZXIaBQoDYXBwIBQoZCIPCg1ob2xkZXIudGVuYW50QipaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHKSAwIIAsrHFgBiCGVkaXRpb25zcOgH", [file_roster_payday_holder, file_google_protobuf_timestamp, file_orm, file_payday]);
 
 /**
  * ApiKey is what one service may call this deployment for.
@@ -76,10 +76,9 @@ export type ApiKey = Message<"roster.ApiKey"> & {
   holder?: Holder | undefined;
 
   /**
-   * What somebody calls this key when deciding whether to revoke it --
-   * "loft, production". Unique per holder so that a list of them reads.
+   * The key's lookup alias, unique per holder.
    *
-   * Personal (payday#92), and so is `desc`: each is what somebody wrote about
+   * Personal (payday#92), and so are `name` and `desc`: each can say something about
    * a key of theirs, and what people write there is whose laptop it is on.
    * The trail records that a key was named and never what; the row is the
    * one copy, and goes with its holder when they are forgotten. It said
@@ -90,6 +89,13 @@ export type ApiKey = Message<"roster.ApiKey"> & {
    * @generated from field: string alias = 4;
    */
   alias: string;
+
+  /**
+   * The display name somebody gives this key. Several keys may share a name.
+   *
+   * @generated from field: string name = 5;
+   */
+  name: string;
 
   /**
    * @generated from field: string desc = 6;
@@ -161,6 +167,13 @@ export type ApiKey = Message<"roster.ApiKey"> & {
    * @generated from field: google.protobuf.Timestamp date_expired = 11;
    */
   dateExpired?: Timestamp | undefined;
+
+  /**
+   * When this key was revoked. A revoked key remains visible and cannot authenticate.
+   *
+   * @generated from field: google.protobuf.Timestamp date_revoked = 18;
+   */
+  dateRevoked?: Timestamp | undefined;
 
   /**
    * When the person it acts as proved who they are, for a key they issued

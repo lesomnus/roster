@@ -14,6 +14,8 @@ const (
 	FieldId = "id"
 	// FieldAlias holds the string denoting the alias field in the database.
 	FieldAlias = "alias"
+	// FieldName holds the string denoting the name field in the database.
+	FieldName = "name"
 	// FieldDesc holds the string denoting the desc field in the database.
 	FieldDesc = "desc"
 	// FieldMethods holds the string denoting the methods field in the database.
@@ -24,6 +26,8 @@ const (
 	FieldDateUsed = "date_used"
 	// FieldDateExpired holds the string denoting the date_expired field in the database.
 	FieldDateExpired = "date_expired"
+	// FieldDateRevoked holds the string denoting the date_revoked field in the database.
+	FieldDateRevoked = "date_revoked"
 	// FieldDateAuthenticated holds the string denoting the date_authenticated field in the database.
 	FieldDateAuthenticated = "date_authenticated"
 	// FieldScope holds the string denoting the scope field in the database.
@@ -64,11 +68,13 @@ const (
 var Columns = []string{
 	FieldId,
 	FieldAlias,
+	FieldName,
 	FieldDesc,
 	FieldMethods,
 	FieldSecret,
 	FieldDateUsed,
 	FieldDateExpired,
+	FieldDateRevoked,
 	FieldDateAuthenticated,
 	FieldScope,
 	FieldDateUpdated,
@@ -89,6 +95,8 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultName holds the default value on creation for the "name" field.
+	DefaultName string
 	// DefaultScope holds the default value on creation for the "scope" field.
 	DefaultScope string
 )
@@ -106,6 +114,11 @@ func ByAlias(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAlias, opts...).ToFunc()
 }
 
+// ByName orders the results by the name field.
+func ByName(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldName, opts...).ToFunc()
+}
+
 // ByDesc orders the results by the desc field.
 func ByDesc(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDesc, opts...).ToFunc()
@@ -119,6 +132,11 @@ func ByDateUsed(opts ...sql.OrderTermOption) OrderOption {
 // ByDateExpired orders the results by the date_expired field.
 func ByDateExpired(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDateExpired, opts...).ToFunc()
+}
+
+// ByDateRevoked orders the results by the date_revoked field.
+func ByDateRevoked(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDateRevoked, opts...).ToFunc()
 }
 
 // ByDateAuthenticated orders the results by the date_authenticated field.

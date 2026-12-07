@@ -11,12 +11,8 @@
  * sidebar, what a selected tab looks like, where the sign-out goes, what a page
  * says while it is loading.
  *
- * So a change to the admin console's chrome is a change to the user console's,
- * and there is no version of "I fixed it in one and not the other" left in the
- * layout. What is **not** here is what the two genuinely do not share:
- *
- *	the admin console	a customer picker, and standing one up
- *	the user console	nothing -- its tenant is the caller's, settled before it renders
+ * The page supplies its navigation and can add a full-width top bar aligned
+ * with the workspace.
  *
  * # What it does not decide
  *
@@ -34,7 +30,8 @@
  * @module
  */
 
-import { Button, NavigationPanelRoot, NavigationPanelHeader, NavigationPanelBody, PageToolbar, Section, SectionLayout, Skeleton } from '@lesomnus/nox'
+import { Button, PageToolbar, Popover, Section, SectionLayout, Skeleton } from '@lesomnus/nox'
+import { useState, type FocusEvent, type PointerEvent } from 'react'
 import { RosterMark, ThemeChoice } from './presentation.js'
 
 /** Tab is one entry in the sidebar. */
@@ -52,11 +49,10 @@ export interface Tab<T extends string> {
 	 * Where this tab sits in the sidebar's shape, and nothing else if it is
 	 * ordinary.
 	 *
-	 * `'group'` draws a rule above it, so a long sidebar can be read in parts: a
+	 * `'group'` leaves space above it, so a long sidebar can be read in parts: a
 	 * person who cannot see where one ends is a person reading a list.
 	 *
-	 * `'head'` draws the rule and draws the tab **large**, as the name of what is
-	 * under it. There is one, and it is the tenant: every tab below it is that
+	 * `'head'` marks the tenant at the start of its group. Every tab below it is that
 	 * tenant's rows, so the thing that says which tenant is the thing you open to
 	 * see the tenant itself. That is a screen like any other -- it has an `at`, it
 	 * can be refused, it takes the selection -- so it is a `Tab` and not a second
@@ -67,6 +63,8 @@ export interface Tab<T extends string> {
 	 */
 	lead?: 'group' | 'head'
 }
+
+const contentWidth = 1400
 
 /**
  * Console is the frame: the sidebar, and whatever the page put in the main
@@ -88,38 +86,98 @@ export function Console<T extends string>(props: {
 	onGo: (at: T) => void
 	who: string
 	onSignOut: () => void
+	topbar?: React.ReactNode
+	navigationAction?: { label: string; icon: React.ReactNode; disabled: boolean; onClick: () => void } | undefined
+	fillContent?: boolean
 	children?: React.ReactNode
 }): React.ReactNode {
 	const selected = props.tabs.find(tab => tab.at === props.at)
 	const tenant = props.tabs.find(tab => tab.lead === 'head')?.name
 	return (
-		<div className="console">
-			<NavigationPanelRoot className="console-navigation">
-				<NavigationPanelHeader className="console-brand">
+		<div className={props.fillContent ? 'console console-fill' : 'console'}>
+			<nav className="console-navigation" aria-label="Main navigation">
+				<header className="console-brand">
 					<RosterMark />
-					<div><h1>{props.title ?? tenant ?? 'roster'}</h1><small>{props.title ? 'Administration' : 'Workspace'}</small></div>
-				</NavigationPanelHeader>
-				<NavigationPanelBody>
-					<nav aria-label="Main navigation">
-						<div className="console-links">
-							{props.tabs.map(tab => <Button key={tab.at} disabled={!tab.ok}
-								aria-current={tab.at === props.at ? 'page' : undefined}
-								className={[tab.at === props.at ? 'at' : '', tab.lead ?? ''].filter(Boolean).join(' ')}
-								onClick={() => props.onGo(tab.at)}><NavIcon name={tab.at} /><span>{tab.name}</span></Button>)}
-						</div>
-						<div className="console-person"><span className="console-avatar" aria-hidden="true">{props.who.slice(0, 1).toUpperCase()}</span><span className="who">{props.who}</span><Button aria-label="sign out" title="sign out" onClick={props.onSignOut}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M10 5H5v14h5m5-12 5 5-5 5M9 12h11" /></svg></Button></div>
-					</nav>
-				</NavigationPanelBody>
-			</NavigationPanelRoot>
-			<main className="console-workspace">
-				<PageToolbar className="console-toolbar" actions={<ThemeChoice />}>
-					<div className="console-location"><span>{props.title ? 'roster' : 'Workspace'}<span aria-hidden="true"> / </span>{tenant ?? 'Overview'}</span><strong>{selected?.name ?? 'Overview'}</strong></div>
-				</PageToolbar>
-				<div className="console-content"><SectionLayout maxWidth="1400px">{props.children}</SectionLayout></div>
+					<h1 className="console-nav-text">{props.title ?? tenant ?? 'roster'}</h1>
+				</header>
+				{props.tabs.map(tab => (
+					<NavigationButton key={tab.at} label={tab.name} disabled={!tab.ok} className={tab.lead ?? ''}
+						aria-current={tab.at === props.at ? 'page' : undefined} onClick={() => props.onGo(tab.at)}>
+						<NavIcon name={tab.at} />
+					</NavigationButton>
+				))}
+				{props.navigationAction && (
+					<NavigationButton label={props.navigationAction.label} className="console-nav-footer-start" variant="solid"
+						disabled={props.navigationAction.disabled} onClick={props.navigationAction.onClick}>
+						{props.navigationAction.icon}
+					</NavigationButton>
+				)}
+				<NavigationAvatar label={props.who} footerStart={props.navigationAction === undefined} />
+				<NavigationButton label="sign out" onClick={props.onSignOut}>
+					<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M10 5H5v14h5m5-12 5 5-5 5M9 12h11" /></svg>
+				</NavigationButton>
+			</nav>
+			<main className={props.topbar === undefined ? 'console-workspace' : 'console-workspace has-topbar'}>
+				{props.topbar === undefined ? (
+					<PageToolbar className="console-toolbar" actions={<ThemeChoice />}>
+						<div className="console-location"><span>{props.title ? 'roster' : 'Workspace'}<span aria-hidden="true"> / </span>{tenant ?? 'Overview'}</span><strong>{selected?.name ?? 'Overview'}</strong></div>
+					</PageToolbar>
+				) : (
+					<header className="console-topbar">
+						<SectionLayout maxWidth={contentWidth}>{props.topbar}</SectionLayout>
+					</header>
+				)}
+				<div className="console-content"><SectionLayout maxWidth={contentWidth}>{props.children}</SectionLayout></div>
 			</main>
 		</div>
 	)
 
+}
+
+function useNavigationHint<Element extends HTMLElement>(label: string) {
+	const [anchor, setAnchor] = useState<Element | null>(null)
+	const [open, setOpen] = useState(false)
+	const close = () => setOpen(false)
+	return {
+		trigger: {
+			ref: setAnchor,
+			onPointerEnter: (event: PointerEvent<Element>) => { if (event.pointerType !== 'touch') setOpen(true) },
+			onPointerLeave: close,
+			onFocus: (event: FocusEvent<Element>) => { if (event.currentTarget.matches(':focus-visible')) setOpen(true) },
+			onBlur: close,
+		},
+		close,
+		popover: label !== '' && <Popover anchor={anchor} open={open} onOpenChange={setOpen} placement="right"
+			content={<span className="console-nav-hint-label">{label}</span>} />,
+	}
+}
+
+function NavigationButton({ label, className = '', children, onClick, ...props }: { label: string } &
+	Pick<React.ComponentProps<typeof Button>, 'aria-current' | 'className' | 'children' | 'onClick' | 'disabled' | 'variant'>): React.ReactNode {
+	const hint = useNavigationHint<HTMLButtonElement>(label)
+	return (
+		<>
+			<Button {...props} {...hint.trigger} type="button" className={`console-nav-button ${className}`}
+				onClick={(event) => { hint.close(); return onClick?.(event) }}>
+				{children}
+				<span className="console-nav-text">{label}</span>
+			</Button>
+			{hint.popover}
+		</>
+	)
+}
+
+function NavigationAvatar({ label, footerStart }: { label: string; footerStart: boolean }): React.ReactNode {
+	const hint = useNavigationHint<HTMLSpanElement>(label)
+	return (
+		<>
+			<span {...hint.trigger} className={footerStart ? 'console-avatar console-nav-footer-start' : 'console-avatar'}>
+				<span aria-hidden="true">{label.slice(0, 1).toUpperCase()}</span>
+				<span className="who console-nav-text">{label}</span>
+			</span>
+			{hint.popover}
+		</>
+	)
 }
 
 /** Loading is what a page shows while it is finding out who is asking. */
@@ -191,6 +249,7 @@ function NavIcon({ name }: { name: string }): React.ReactNode {
 		maildomains: 'M3 6h18v13H3zM3 6l9 7 9-7',
 		apps: 'M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z',
 		sites: 'M4 21V5h10v16m0-11h6v11M7 9h4m-4 4h4m-4 4h4M2 21h20',
+		teams: 'M12 11v4m-7 0h14M5 15v2m7-2v2m7-2v2M10 5h4v6h-4zM3 17h4v4H3zm7 0h4v4h-4zm7 0h4v4h-4z',
 		groups: 'M3 8h7l2 3h9v10H3zM3 8V4h7l2 3h9v4',
 		roles: 'M12 3 3 7v6c0 5 9 9 9 9s9-4 9-9V7zM8 12l3 3 5-6',
 		trail: 'M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5',

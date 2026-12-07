@@ -28,8 +28,12 @@ func init() {
 	access.DefaultDomain = accessDescDomain.Default.(uint32)
 	apikeyFields := schema.ApiKey{}.Fields()
 	_ = apikeyFields
+	// apikeyDescName is the schema descriptor for name field.
+	apikeyDescName := apikeyFields[2].Descriptor()
+	// apikey.DefaultName holds the default value on creation for the name field.
+	apikey.DefaultName = apikeyDescName.Default.(string)
 	// apikeyDescScope is the schema descriptor for scope field.
-	apikeyDescScope := apikeyFields[8].Descriptor()
+	apikeyDescScope := apikeyFields[10].Descriptor()
 	// apikey.DefaultScope holds the default value on creation for the scope field.
 	apikey.DefaultScope = apikeyDescScope.Default.(string)
 	auditFields := schema.Audit{}.Fields()

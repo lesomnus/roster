@@ -456,3 +456,7 @@ in `ts/lib/console.tsx`, and their tenant screens remain shared in `ts/lib/tenan
 Account keeps its badge and page layout in `ts/account/style.css`. Tables keep
 their native semantics and scroll inside narrow screens. Add/edit forms use a
 Nox drawer with focus containment, Escape dismissal and focus restoration.
+
+Keep form and section geometry stable when showing temporary feedback. After
+a successful edit, let the updated value, row or control show the result
+without inserting a separate success message into the layout.

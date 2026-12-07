@@ -1,0 +1,232 @@
+import { Button, FormField, MenuGroupLabel, Section, ValueMenu, type ValueOption } from '@lesomnus/nox'
+import { useCall, useRow } from '@lesomnus/payday/react'
+import { useState, type ReactNode } from 'react'
+
+import type { Connection } from '#gen/app/connection_pb.js'
+import { ConnectionService } from '#gen/app/connection_svc_pb.js'
+import { GroupService } from '#gen/app/group_svc_pb.js'
+import { HostService, MailDomainService } from '#gen/app/host_svc_pb.js'
+import { NominationService } from '#gen/app/nomination_svc_pb.js'
+import type { Role } from '#gen/app/role_pb.js'
+import { RoleService } from '#gen/app/role_svc_pb.js'
+import type { Site } from '#gen/app/site_pb.js'
+import { SiteService } from '#gen/app/site_svc_pb.js'
+import type { Holder } from '#gen/roster/payday/holder_pb.js'
+import { AliasNameLink } from '#lib/alias-table.js'
+import { ErrorPopover, Input, Textarea } from '#lib/presentation.js'
+import { GroupMembers } from '#lib/tenant/groups.js'
+import { useAccessList } from '#lib/tenant/holder-access.js'
+import { HostClaims } from '#lib/tenant/hosts.js'
+import { SiteAdd } from '#lib/tenant/sites.js'
+import { by, bytesOf, ref, said, uuid, type May } from '#lib/tenant/parts.js'
+import { RoleBindings } from '#lib/tenant/roles.js'
+import { Directory, DirectoryDate, DirectoryValue, type DirectoryControls } from './directory.js'
+import { adminPath, adminRowLink } from './routes.js'
+
+type Scope = DirectoryControls & { tenant: Uint8Array; may: May }
+
+const read = (data: FormData, name: string) => String(data.get(name) ?? '').trim()
+const words = (data: FormData, name: string) => read(data, name).split(/[\s,]+/).filter(Boolean)
+
+function Picker({ name, label, options, initial = '', loading }: {
+	name: string; label: string; options: ValueOption[]; initial?: string; loading?: boolean
+}): ReactNode {
+	const [value, setValue] = useState(initial)
+	return <FormField label={label}>
+		<ValueMenu label={label} value={value} display={options.find((option) => option.value === value)?.label ?? value}
+			options={options} searchable={options.length > 6} header={loading && <MenuGroupLabel role="status">Loading…</MenuGroupLabel>} choose={setValue} />
+		<input type="hidden" name={name} value={value} />
+	</FormField>
+}
+
+export function HostsDirectory({ tenant, may, ...controls }: Scope): ReactNode {
+	const add = useCall(HostService.method.add)
+	const update = useCall(HostService.method.update)
+	const erase = useCall(HostService.method.erase)
+	return <Directory {...controls} label="Hosts" singular="Host" method={HostService.method.list}
+		input={(after) => ({ ...by(tenant), after, reverse: true })} name={(row) => ({ name: row.name })}
+		match={({ name, desc }) => `${name} ${desc}`} columns={[
+			{ field: 'desc', width: 320, cell: ({ desc }) => <DirectoryValue value={desc} /> },
+			{ field: 'proof', width: 112, cell: ({ dateProved }) => dateProved === undefined ? 'Written' : 'Proved' },
+			{ field: 'date_created', width: 160, cell: ({ dateCreated }) => <DirectoryDate value={dateCreated} /> },
+		]} add={{ title: 'Add host', enabled: may('/roster.HostService/Add'), fields: <>
+			<Input name="name" label="Name" required /><Input name="desc" label="Description" />
+		</>, submit: (data) => add.call({ tenant: ref(tenant), name: read(data, 'name'), desc: read(data, 'desc') }) }}
+		edit={{ enabled: may('/roster.HostService/Update'), form: (row) => ({
+			title: `Edit ${row.name}`, confirm: 'Save', fields: <Input name="desc" label="Description" defaultValue={row.desc} />,
+			submit: (data) => update.call({ ref: ref(row.id), dateUpdated: row.dateUpdated, desc: read(data, 'desc') }),
+		}) }} erase={{ enabled: may('/roster.HostService/Erase'), run: (row) => erase.call(ref(row.id)) }}
+		extra={{ title: 'Host proofs', body: <HostClaims tenant={tenant} may={may} /> }} />
+}
+
+function ConnectionFields({ row }: { row?: Connection }): ReactNode {
+	return <>
+		{row === undefined && <Input name="name" label="Name" required />}
+		<Input name="issuer" label="Issuer" defaultValue={row?.issuer} required />
+		<Input name="client_id" label="Client ID" defaultValue={row?.clientId} required />
+		<Input name="scopes" label="Scopes beyond openid" defaultValue={row?.scopes.join(' ')} />
+		<Input name="secret_ref" label="Secret reference" defaultValue={row?.secretRef} />
+		<Picker name="subject_claim" label="Subject claim" initial={row?.subjectClaim ?? ''}
+			options={[{ value: '', label: 'sub' }, { value: 'oid', label: 'oid (Entra)' }]} />
+		<Input name="desc" label="Description" defaultValue={row?.desc} />
+	</>
+}
+
+function connectionFields(data: FormData) {
+	return {
+		issuer: read(data, 'issuer'), clientId: read(data, 'client_id'), scopes: words(data, 'scopes'),
+		secretRef: read(data, 'secret_ref'), subjectClaim: read(data, 'subject_claim'), desc: read(data, 'desc'),
+	}
+}
+
+export function ConnectionsDirectory({ tenant, may, ...controls }: Scope): ReactNode {
+	const add = useCall(ConnectionService.method.add)
+	const update = useCall(ConnectionService.method.update)
+	const erase = useCall(ConnectionService.method.erase)
+	return <Directory {...controls} label="Connections" singular="Connection" method={ConnectionService.method.list}
+		input={(after) => ({ ...by(tenant), after, reverse: true })} name={(row) => ({ name: row.name })}
+		match={({ name, issuer, clientId, desc }) => `${name} ${issuer} ${clientId} ${desc}`} columns={[
+			{ field: 'issuer', width: 284, cell: ({ issuer }) => <DirectoryValue value={issuer} /> },
+			{ field: 'client_id', width: 196, cell: ({ clientId }) => <DirectoryValue value={clientId} /> },
+			{ field: 'scopes', width: 144, cell: ({ scopes }) => <DirectoryValue value={scopes.join(' ')} /> },
+			{ field: 'subject_claim', width: 112, cell: ({ subjectClaim }) => subjectClaim || 'sub' },
+			{ field: 'secret_ref', width: 168, cell: ({ secretRef }) => <DirectoryValue value={secretRef} /> },
+		]} add={{ title: 'Add provider', enabled: may('/roster.ConnectionService/Add'), fields: <ConnectionFields />,
+			submit: (data) => add.call({ tenant: ref(tenant), name: read(data, 'name'), ...connectionFields(data) }) }}
+		edit={{ enabled: may('/roster.ConnectionService/Update'), form: (row) => ({
+			title: `Edit ${row.name}`, confirm: 'Save', fields: <ConnectionFields row={row} />,
+			submit: (data) => update.call({ ref: ref(row.id), dateUpdated: row.dateUpdated, ...connectionFields(data) }),
+		}) }} erase={{ enabled: may('/roster.ConnectionService/Erase'), run: (row) => erase.call(ref(row.id)) }} />
+}
+
+function ProviderPicker({ tenant, may, value = '' }: { tenant: Uint8Array; may: May; value?: string }): ReactNode {
+	const providers = useAccessList(ConnectionService.method.list, { ...by(tenant), select: { name: true } }, may('/roster.ConnectionService/List'))
+	const names = new Set(providers.items.map(({ name }) => name))
+	if (value !== '') names.add(value)
+	return <>{providers.subscriptions}<Picker name="provider" label="Provider" initial={value} loading={providers.pending}
+		options={[{ value: '', label: 'Unrouted' }, ...[...names].map((name) => ({ value: name, label: name }))]} /></>
+}
+
+export function MailDomainsDirectory({ tenant, may, ...controls }: Scope): ReactNode {
+	const add = useCall(MailDomainService.method.add)
+	const update = useCall(MailDomainService.method.update)
+	const erase = useCall(MailDomainService.method.erase)
+	return <Directory {...controls} label="Mail domains" singular="Mail domain" method={MailDomainService.method.list}
+		input={(after) => ({ ...by(tenant), after, reverse: true })} name={(row) => ({ name: row.name })}
+		match={({ name, provider, desc }) => `@${name} ${provider} ${desc}`} columns={[
+			{ field: 'provider', width: 208, cell: ({ provider }) => provider || 'Unrouted' },
+			{ field: 'desc', width: 320, cell: ({ desc }) => <DirectoryValue value={desc} /> },
+			{ field: 'date_created', width: 160, cell: ({ dateCreated }) => <DirectoryDate value={dateCreated} /> },
+		]} add={{ title: 'Add mail domain', enabled: may('/roster.MailDomainService/Add'), fields: <>
+			<Input name="name" label="Domain" required /><ProviderPicker tenant={tenant} may={may} /><Input name="desc" label="Description" />
+		</>, submit: (data) => add.call({ tenant: ref(tenant), name: read(data, 'name').replace(/^@/, ''), provider: read(data, 'provider'), desc: read(data, 'desc') }) }}
+		edit={{ enabled: may('/roster.MailDomainService/Update'), form: (row) => ({
+			title: `Edit ${row.name}`, confirm: 'Save', fields: <>
+				<ProviderPicker tenant={tenant} may={may} value={row.provider} /><Input name="desc" label="Description" defaultValue={row.desc} />
+			</>, submit: (data) => update.call({ ref: ref(row.id), dateUpdated: row.dateUpdated, provider: read(data, 'provider'), desc: read(data, 'desc') }),
+		}) }} erase={{ enabled: may('/roster.MailDomainService/Erase'), run: (row) => erase.call(ref(row.id)) }} />
+}
+
+function HolderLink({ id, tenantAlias, may }: { id: Uint8Array | undefined; tenantAlias: string; may: May }): ReactNode {
+	const holder = useRow<Holder>('roster.Holder', id)
+	if (!holder?.alias || !may('/roster.HolderService/List')) return holder?.name || holder?.alias || uuid(id) || '—'
+	return <AliasNameLink {...adminRowLink(adminPath('holders', tenantAlias, holder.alias))} name={holder.name} alias={holder.alias} arrow="up-right" />
+}
+
+export function AppsDirectory({ tenant, tenantAlias, may, ...controls }: Scope & { tenantAlias: string }): ReactNode {
+	const erase = useCall(NominationService.method.erase)
+	return <Directory {...controls} label="Apps" singular="App" method={NominationService.method.list}
+		input={(after) => ({ ...by(tenant), after, reverse: true, select: { name: true, labels: true, borrowerId: true, actsAs: { name: true, alias: true }, dateCreated: true } })}
+		name={(row) => ({ name: row.name || uuid(row.borrowerId) })} match={(row) => `${row.name} ${uuid(row.borrowerId)}`} columns={[
+			{ field: 'acts_as', width: 208, cell: ({ actsAs }) => <HolderLink id={actsAs?.id} tenantAlias={tenantAlias} may={may} /> },
+			{ field: 'date_created', width: 160, cell: ({ dateCreated }) => <DirectoryDate value={dateCreated} /> },
+			{ field: 'source', width: 144, cell: ({ labels }) => labels['roster.declared'] === undefined ? 'Installed' :
+				<span title={labels['roster.declared']}>Declared</span> },
+		]} erase={{ enabled: may('/roster.NominationService/Erase'), allowed: ({ labels }) => labels['roster.declared'] === undefined,
+			label: 'End nomination', description: 'The app will stop acting through this nomination. Tenant keys have their own lifetime.',
+			run: (row) => erase.call(ref(row.id)) }} />
+}
+
+function SiteLabel({ id }: { id: Uint8Array | undefined }): ReactNode {
+	const site = useRow<Site>('roster.Site', id)
+	return id === undefined ? 'Tenant-wide' : site?.name || site?.alias || uuid(id).slice(0, 8)
+}
+
+export function GroupsDirectory({ tenant, may, ...controls }: Scope): ReactNode {
+	const add = useCall(GroupService.method.add)
+	const erase = useCall(GroupService.method.erase)
+	return <Directory {...controls} label="Groups" singular="Group" method={GroupService.method.list}
+		input={(after) => ({ ...by(tenant), after, reverse: true, select: { alias: true, name: true, desc: true,
+			dateCreated: true, site: { alias: true, name: true } } })}
+		name={(row) => ({ name: row.name || row.alias, alias: row.name ? row.alias : '' })}
+		match={({ name, alias, desc }) => `${name} ${alias} ${desc}`} columns={[
+			{ field: 'site', width: 188, cell: ({ site }) => <SiteLabel id={site?.id} /> },
+			{ field: 'desc', width: 320, cell: ({ desc }) => <DirectoryValue value={desc} /> },
+			{ field: 'date_created', width: 160, cell: ({ dateCreated }) => <DirectoryDate value={dateCreated} /> },
+		]} add={{ title: 'Add group', enabled: may('/roster.GroupService/Add'), fields: <>
+			<Input name="name" label="Name" /><Input name="alias" label="Alias" required /><Input name="desc" label="Description" />
+		</>, submit: (data) => add.call({ tenant: ref(tenant), name: read(data, 'name'), alias: read(data, 'alias'), desc: read(data, 'desc') }) }}
+		details={(row) => ({ title: row.name || row.alias, body: <GroupMembers tenant={tenant} group={row} may={may} /> })}
+		erase={{ enabled: may('/roster.GroupService/Erase'), run: (row) => erase.call(ref(row.id)) }} />
+}
+
+function RoleSitePicker({ tenant, may }: { tenant: Uint8Array; may: May }): ReactNode {
+	const sites = useAccessList(SiteService.method.list, { ...by(tenant), select: { name: true, alias: true } }, may('/roster.SiteService/List'))
+	return <>{sites.subscriptions}<Picker name="site" label="Site" loading={sites.pending} options={[
+		{ value: '', label: 'Tenant-wide' }, ...sites.items.map(({ id, name, alias }) => ({ value: uuid(id), label: name || alias, searchText: alias })),
+	]} /></>
+}
+
+function RoleDetails({ role, tenant, may }: { role: Role; tenant: Uint8Array; may: May }): ReactNode {
+	const current = useRow<Role>('roster.Role', role.id) ?? role
+	const widen = useCall(RoleService.method.widen)
+	const narrow = useCall(RoleService.method.narrow)
+	const [error, setError] = useState<{ anchor: HTMLElement; message: string }>()
+	return <>
+		<Section aria-label="Methods">
+			<header className="site-directory-toolbar"><h5>Methods</h5>
+				<SiteAdd title="Add methods" disabled={!may('/roster.RoleService/Widen')}
+					submit={(data) => widen.call({ ref: ref(role.id), methods: words(data, 'methods') })}>
+					<Textarea name="methods" aria-label="Methods" rows={4} required />
+				</SiteAdd>
+			</header>
+			{current.methods.length === 0 ? <p className="none">No methods</p> : <ul className="directory-role-methods">
+				{current.methods.map((method) => <li key={method}><code>{method}</code>
+					<Button type="button" variant="toolbar" aria-label={`Remove ${method}`} title={`Remove ${method}`}
+						disabled={narrow.state === 'pending' || !may('/roster.RoleService/Narrow')}
+						onClick={(event) => {
+							const anchor = event.currentTarget
+							setError(undefined)
+							void narrow.call({ ref: ref(role.id), methods: [method] }).catch((failure: unknown) => setError({ anchor, message: said(failure) }))
+						}}>×</Button>
+				</li>)}
+			</ul>}
+			<ErrorPopover anchor={error?.anchor ?? null} message={error?.message ?? null} onDismiss={() => setError(undefined)} />
+		</Section>
+		<RoleBindings tenant={tenant} role={current} may={may} />
+	</>
+}
+
+export function RolesDirectory({ tenant, may, ...controls }: Scope): ReactNode {
+	const add = useCall(RoleService.method.add)
+	const erase = useCall(RoleService.method.erase)
+	return <Directory {...controls} label="Roles" singular="Role" method={RoleService.method.list}
+		input={(after) => ({ ...by(tenant), after, reverse: true, select: { alias: true, name: true, desc: true, methods: true,
+			dateCreated: true, site: { alias: true, name: true } } })}
+		name={(row) => ({ name: row.name || row.alias, alias: row.name ? row.alias : '' })}
+		match={({ name, alias, desc, methods }) => `${name} ${alias} ${desc} ${methods.join(' ')}`} columns={[
+			{ field: 'site', width: 168, cell: ({ site }) => <SiteLabel id={site?.id} /> },
+			{ field: 'methods', width: 320, cell: ({ methods }) => <span className="directory-method-summary">
+				<DirectoryValue value={methods[0] ?? ''} />{methods.length > 1 && <small>+{methods.length - 1}</small>}
+			</span> },
+			{ field: 'desc', width: 240, cell: ({ desc }) => <DirectoryValue value={desc} /> },
+		]} add={{ title: 'Add role', enabled: may('/roster.RoleService/Add'), fields: <>
+			<Input name="name" label="Name" /><Input name="alias" label="Alias" required /><RoleSitePicker tenant={tenant} may={may} />
+			<Textarea name="methods" aria-label="Methods" rows={4} required /><Input name="desc" label="Description" />
+		</>, submit: (data) => {
+			const site = bytesOf(read(data, 'site'))
+			return add.call({ tenant: ref(tenant), name: read(data, 'name'), alias: read(data, 'alias'), desc: read(data, 'desc'),
+				methods: words(data, 'methods'), ...(site === undefined ? {} : { site: ref(site) }) })
+		} }} details={(row) => ({ title: row.name || row.alias, body: <RoleDetails role={row} tenant={tenant} may={may} /> })}
+		erase={{ enabled: may('/roster.RoleService/Erase'), run: (row) => erase.call(ref(row.id)) }} />
+}

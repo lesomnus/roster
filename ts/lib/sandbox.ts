@@ -62,7 +62,7 @@
  * @module
  */
 
-import type { Transport } from '@connectrpc/connect'
+import { Code, ConnectError, type Transport } from '@connectrpc/connect'
 import { createDrpcTransport } from '@lesomnus/grpc-dgram/transport/connect'
 import type { WasmSock } from '@lesomnus/grpc-dgram/wasm'
 import { start as opened, type Load } from '@lesomnus/payday/sandbox'
@@ -146,10 +146,55 @@ export async function start(
 	})
 	onProgress({ stage: 'ready' })
 
+	const closed = new AbortController()
 	return {
-		transport: box.transport,
-		dial: (entryPoint) => createDrpcTransport(box.sock.dial({ entryPoint })),
+		transport: withLatency(box.transport, closed.signal),
+		dial: (entryPoint) => withLatency(createDrpcTransport(box.sock.dial({ entryPoint })), closed.signal),
 		sock: box.sock,
-		close: () => box.close(),
+		close: () => {
+			closed.abort(new ConnectError('sandbox is closed', Code.Unavailable))
+			box.close()
+		},
 	}
+}
+
+function withLatency(inner: Transport, closed: AbortSignal): Transport {
+	const wait = (signal: AbortSignal | undefined, timeout: number | undefined) =>
+		waitForLatency(signal === undefined ? closed : AbortSignal.any([signal, closed]), timeout)
+
+	return {
+		async unary(method, signal, timeout, headers, input, context) {
+			const remaining = await wait(signal, timeout)
+			return inner.unary(method, signal, remaining, headers, input, context)
+		},
+		async stream(method, signal, timeout, headers, input, context) {
+			const remaining = await wait(signal, timeout)
+			return inner.stream(method, signal, remaining, headers, input, context)
+		},
+	}
+}
+
+/** Delay dispatch once per RPC, including when opening a stream. */
+async function waitForLatency(signal: AbortSignal, timeout: number | undefined): Promise<number | undefined> {
+	if (signal.aborted) throw ConnectError.from(signal.reason, Code.Canceled)
+
+	const latency = 250 + Math.floor(Math.random() * 251)
+	const started = performance.now()
+	await new Promise<void>((resolve, reject) => {
+		const abort = () => {
+			clearTimeout(timer)
+			reject(ConnectError.from(signal.reason, Code.Canceled))
+		}
+		const timer = setTimeout(() => {
+			signal.removeEventListener('abort', abort)
+			resolve()
+		}, Math.min(latency, timeout ?? latency))
+		signal.addEventListener('abort', abort, { once: true })
+	})
+	if (signal.aborted) throw ConnectError.from(signal.reason, Code.Canceled)
+	if (timeout === undefined) return undefined
+
+	const remaining = timeout - (performance.now() - started)
+	if (timeout <= latency || remaining <= 0) throw new ConnectError('deadline exceeded', Code.DeadlineExceeded)
+	return remaining
 }

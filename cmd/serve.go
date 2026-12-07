@@ -1717,8 +1717,8 @@ func (s *Server) closed() func(method string) bool {
 		// the PIN's rule and the keyring: a badge is made by `Enrol`.
 		app.BadgeService_Add_FullMethodName,
 		// `Credential.Erase` is served: it answers with no verifier and takes
-		// none, and `server/core` gives it the rules it needs (a password is
-		// replaced and not removed; not the last way in).
+		// none, and `server/core` restricts password removal to the admin
+		// port and keeps the holder's last working sign-in method.
 		// `Delegation.Get`/`List`/`Erase` are served too: the token in `secret`
 		// is stripped on the way out like every other secret, and the layer
 		// holds them to `mayReach` on the row's holder. What stays closed is

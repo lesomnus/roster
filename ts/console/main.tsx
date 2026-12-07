@@ -28,8 +28,8 @@ import { writes, type Writes } from '#lib/client.js'
 import { letGo, nobody, open, stillHere } from '#lib/store.js'
 import { left, Second, type Left } from '#lib/second.js'
 import { Page } from './page.js'
+import { AdminRouting, resetAdminRoute, useAdminRoute } from './routes.js'
 import type { Progress, Sandbox } from '#lib/sandbox.js'
-import { go, useRoute } from '#lib/route.js'
 // payday's panel, where this build has one; see `devtools.tsx`.
 import { Devtools } from '#lib/devtools.js'
 import { entities } from '#gen/entities.js'
@@ -326,8 +326,8 @@ function Shell(props: {
 	ungated: { control?: Transport; admin?: Transport }
 	said?: string | undefined
 }): React.ReactNode {
-	const route = useRoute()
-	const here = !(props.signedIn && route[0] === 'tenants')
+	const route = useAdminRoute()
+	const here = !props.signedIn || route.at === 'you'
 
 	return (
 		<>
@@ -372,7 +372,7 @@ async function run(transport: Transport): Promise<void> {
 		root.render(
 			<StrictMode><AppUI>
 				<Provider app={app}>
-					<Shell
+					<AdminRouting><Shell
 						signedIn={signedIn}
 						onSignIn={() => void boot()}
 						onSignOut={out}
@@ -380,7 +380,7 @@ async function run(transport: Transport): Promise<void> {
 						writes={theirs?.writes ?? null}
 						ungated={ungated}
 						said={said}
-					/>
+					/></AdminRouting>
 				</Provider>
 			</AppUI></StrictMode>,
 		)
@@ -451,7 +451,7 @@ async function run(transport: Transport): Promise<void> {
 				// Back to the first screen, replacing rather than pushing: the
 				// screens this session was on are not somewhere the next sign-in
 				// should be able to step back into.
-				go([], true)
+				resetAdminRoute()
 				if (hold !== undefined) hold.out()
 				else leave(true)
 			})

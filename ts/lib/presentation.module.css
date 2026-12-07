@@ -1,0 +1,20 @@
+.errorPopover.errorPopover {
+	width: 320px;
+	border-color: #682b33;
+}
+
+.errorTrigger:is(button, a[href], [role="button"]):not(:disabled) {
+	background-color: var(
+		--nox-row-button-hover-background,
+		var(--button-hover-background, var(--ui-button-hover-background))
+	);
+}
+
+.errorMessage {
+	margin: 0;
+	padding: var(--ui-menu-item-padding-block) var(--ui-menu-item-padding-inline);
+	font-size: 12px;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}

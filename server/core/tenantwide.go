@@ -12,6 +12,7 @@ import (
 
 	"github.com/lesomnus/payday/frame"
 	"github.com/lesomnus/payday/pdid"
+	"github.com/lesomnus/z"
 
 	app "github.com/lesomnus/roster/rstr"
 )
@@ -38,7 +39,7 @@ import (
 //	HostProof   a claim to one of those names                            Add, Erase, Patch
 //	MailDomain  where an address at its domains is sent to sign in       Add, Update, Erase, Patch
 //	Nomination  who an app's key is answered as here                     Add, Erase, Patch
-//	Site        the parts it is divided into                             Add, Erase, Patch
+//	Site        the parts it is divided into                             Add, Rename, Erase, Patch
 //	Holder      a person made, and one erased who is not the caller      Add, Erase
 //	SiteMembership  who is of which site, and so in whose reach          Add, Erase
 //	Team, Group one of no site, made                                     Add
@@ -265,4 +266,17 @@ func (s coreSite) Patch(ctx context.Context, req *app.SitePatchRequest) (*app.Si
 	}
 
 	return s.SiteServiceServer.Patch(ctx, req)
+}
+
+func (s coreSite) Rename(ctx context.Context, req *app.SiteRenameRequest) (*app.Site, error) {
+	if err := s.acrossTheTenant(ctx, app.SiteService_Rename_FullMethodName); err != nil {
+		return nil, err
+	}
+	name := strings.TrimSpace(req.GetName())
+	if err := lettered("name", name, MaxName); err != nil {
+		return nil, err
+	}
+	return versioned(s.SiteServiceServer.Patch(ctx, app.SitePatchRequest_builder{
+		Ref: req.GetRef(), Name: z.Ptr(name), DateUpdated: req.GetDateUpdated(),
+	}.Build()))
 }

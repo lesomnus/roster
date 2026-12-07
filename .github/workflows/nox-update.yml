@@ -1,0 +1,96 @@
+name: Update Nox
+
+on:
+  schedule:
+    - cron: '17 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: nox-update
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    outputs:
+      revision: ${{ steps.nox.outputs.revision }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - id: nox
+        run: |
+          ./scripts/update-nox.sh
+          git add -A -- ts/package.json ts/package-lock.json ts/vendor/
+          if git diff --cached --quiet; then exit 0; fi
+          printf 'revision=%s\n' "$(cat ts/vendor/nox-revision)" >> "$GITHUB_OUTPUT"
+          git diff --cached --binary > "$RUNNER_TEMP/nox-update.patch"
+      - if: steps.nox.outputs.revision != ''
+        run: |
+          npm ci --prefix ts --no-audit --no-fund
+          npm run check --prefix ts
+          npm run build --prefix ts
+      - if: steps.nox.outputs.revision != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nox-update
+          path: ${{ runner.temp }}/nox-update.patch
+          retention-days: 1
+
+  publish:
+    needs: package
+    if: needs.package.outputs.revision != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      UPDATE_BRANCH: deps/nox-main
+      NOX_REVISION: ${{ needs.package.outputs.revision }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.NOX_UPDATE_TOKEN || github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nox-update
+          path: ${{ runner.temp }}
+      - name: Update the dependency branch
+        run: |
+          git apply --index "$RUNNER_TEMP/nox-update.patch"
+          ref="refs/heads/$UPDATE_BRANCH"
+          previous=$(git ls-remote --heads origin "$ref" | cut -f1)
+          if [[ -n "$previous" ]]; then
+            git fetch --no-tags --depth=2 origin "$previous"
+            if [[ $(git show -s --format=%ae "$previous") != '41898282+github-actions[bot]@users.noreply.github.com' ]]; then
+              printf 'The update branch has changes from outside this workflow.\n' >&2
+              exit 1
+            fi
+            if [[ $(git show -s --format=%P "$previous") == "$(git rev-parse HEAD)" ]] && git diff --cached --quiet "$previous"; then
+              exit 0
+            fi
+          fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "deps: update Nox to ${NOX_REVISION:0:12}"
+          git push "--force-with-lease=$ref:$previous" origin "HEAD:$ref"
+      - name: Open an update pull request
+        env:
+          GH_TOKEN: ${{ secrets.NOX_UPDATE_TOKEN }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            printf '[Open the Nox update pull request](%s/%s/compare/main...%s?expand=1)\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$UPDATE_BRANCH" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$UPDATE_BRANCH" --base main --state open --json number --jq '.[0].number // empty')
+          if [[ -z "$pr" ]]; then
+            gh pr create --repo "$GITHUB_REPOSITORY" --head "$UPDATE_BRANCH" --base main \
+              --title 'deps: track Nox main' \
+              --body 'Updates the vendored Nox package and npm lockfile. The exact source commit is recorded in `ts/vendor/nox-revision`.'
+          fi

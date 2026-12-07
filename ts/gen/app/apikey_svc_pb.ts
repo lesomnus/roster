@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/apikey_svc.g.proto.
  */
 export const file_app_apikey_svc_g: GenFile = /*@__PURE__*/
-  fileDesc("ChZhcHAvYXBpa2V5X3N2Yy5nLnByb3RvEgZyb3N0ZXIilgMKEEFwaUtleUFkZFJlcXVlc3QSEgoCaWQYASABKAxCBuqCFgIQQBIhCgZob2xkZXIYAiABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEhQKBWFsaWFzGAQgASgJQgWqAQIIAhITCgRkZXNjGAYgASgJQgWqAQIIAhIPCgdtZXRob2RzGAggAygJEhUKBnNlY3JldBgJIAEoDEIFqgECCAISLQoJZGF0ZV91c2VkGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxkYXRlX2V4cGlyZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjYKEmRhdGVfYXV0aGVudGljYXRlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASHgoDYXBwGBAgASgLMhEucm9zdGVyLkhvbGRlclJlZhINCgVzY29wZRgRIAEoCRIwCgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIlgKEEFwaUtleUdldFJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkFwaUtleVJlZhIkCgZzZWxlY3QYAiABKAsyFC5yb3N0ZXIuQXBpS2V5U2VsZWN0ImMKCUFwaUtleVJlZhIUCgJpZBgBIAEoDEIG6oIWAhBASAASJwoEc2x1ZxgEIAEoCzIXLnJvc3Rlci5BcGlLZXlSZWZCeVNsdWdIABIQCgZzZWNyZXQYCSABKAxIAEIFCgNrZXkiQwoPQXBpS2V5UmVmQnlTbHVnEg0KBWFsaWFzGAQgASgJEiEKBmhvbGRlchgCIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYitwIKDEFwaUtleVNlbGVjdBILCgNhbGwYASABKAgSJAoGaG9sZGVyGAIgASgLMhQucm9zdGVyLkhvbGRlclNlbGVjdBINCgVhbGlhcxgEIAEoCBIMCgRkZXNjGAYgASgIEg8KB21ldGhvZHMYCCABKAgSDgoGc2VjcmV0GAkgASgIEhEKCWRhdGVfdXNlZBgKIAEoCBIUCgxkYXRlX2V4cGlyZWQYCyABKAgSGgoSZGF0ZV9hdXRoZW50aWNhdGVkGAwgASgIEiEKA2FwcBgQIAEoCzIULnJvc3Rlci5Ib2xkZXJTZWxlY3QSDQoFc2NvcGUYESABKAgSFAoMZGF0ZV91cGRhdGVkGA0gASgIEhMKC2RhdGVfZXJhc2VkGA4gASgIEhQKDGRhdGVfY3JlYXRlZBgPIAEoCCLUAgoSQXBpS2V5UGF0Y2hSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5BcGlLZXlSZWYSDQoFYWxpYXMYCCABKAkSDAoEZGVzYxgMIAEoCRIPCgdtZXRob2RzGBAgAygJEg4KBnNlY3JldBgSIAEoDBItCglkYXRlX3VzZWQYFCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDmRhdGVfdXNlZF9udWxsGBUgASgIEjAKDGRhdGVfZXhwaXJlZBgWIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGQoRZGF0ZV9leHBpcmVkX251bGwYFyABKAgSMAoMZGF0ZV91cGRhdGVkGBogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIaChJkYXRlX3VwZGF0ZWRfZm9yY2UYGyABKAgiJQoTQXBpS2V5RXJhc2VSZXNwb25zZRIOCgZlcmFzZWQYASABKAgiowEKEUFwaUtleUxpc3RSZXF1ZXN0EiUKB2ZpbHRlcnMYASADKAsyFC5yb3N0ZXIuQXBpS2V5RmlsdGVyEhMKBHNpemUYAiABKAVCBaoBAggCEhQKBWFmdGVyGAMgASgJQgWqAQIIAhIWCgdyZXZlcnNlGAQgASgIQgWqAQIIAhIkCgZzZWxlY3QYBiABKAsyFC5yb3N0ZXIuQXBpS2V5U2VsZWN0IkgKEkFwaUtleUxpc3RSZXNwb25zZRIdCgVpdGVtcxgBIAMoCzIOLnJvc3Rlci5BcGlLZXkSEwoEbmV4dBgCIAEoCUIFqgECCAIicQoMQXBpS2V5RmlsdGVyEh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5BcGlLZXlSZWYSIQoGaG9sZGVyGAIgASgLMhEucm9zdGVyLkhvbGRlclJlZhIeCgNhcHAYAyABKAsyES5yb3N0ZXIuSG9sZGVyUmVmIukBChJBcGlLZXlJc3N1ZVJlcXVlc3QSFgoMaG9sZGVyX2FsaWFzGAEgASgJSAASIwoGaG9sZGVyGAUgASgLMhEucm9zdGVyLkhvbGRlclJlZkgAEhQKBWFsaWFzGAIgASgJQgWqAQIIAhIPCgdtZXRob2RzGAMgAygJEjAKDGRhdGVfZXhwaXJlZBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASHgoDYXBwGAYgASgLMhEucm9zdGVyLkhvbGRlclJlZhIUCgVzY29wZRgHIAEoCUIFqgECCAJCBwoFd2hvc2UiSAoTQXBpS2V5SXNzdWVSZXNwb25zZRIUCgV0b2tlbhgBIAEoCUIFqgECCAISGwoDa2V5GAIgASgLMg4ucm9zdGVyLkFwaUtleTLgAgoNQXBpS2V5U2VydmljZRIvCgNBZGQSGC5yb3N0ZXIuQXBpS2V5QWRkUmVxdWVzdBoOLnJvc3Rlci5BcGlLZXkSLwoDR2V0Ehgucm9zdGVyLkFwaUtleUdldFJlcXVlc3QaDi5yb3N0ZXIuQXBpS2V5EjMKBVBhdGNoEhoucm9zdGVyLkFwaUtleVBhdGNoUmVxdWVzdBoOLnJvc3Rlci5BcGlLZXkSNwoFRXJhc2USES5yb3N0ZXIuQXBpS2V5UmVmGhsucm9zdGVyLkFwaUtleUVyYXNlUmVzcG9uc2USPQoETGlzdBIZLnJvc3Rlci5BcGlLZXlMaXN0UmVxdWVzdBoaLnJvc3Rlci5BcGlLZXlMaXN0UmVzcG9uc2USQAoFSXNzdWUSGi5yb3N0ZXIuQXBpS2V5SXNzdWVSZXF1ZXN0Ghsucm9zdGVyLkFwaUtleUlzc3VlUmVzcG9uc2VCIVofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cmIIZWRpdGlvbnNw6Ac", [file_app_apikey, file_google_protobuf_timestamp, file_orm, file_roster_payday_holder_svc_g]);
+  fileDesc("ChZhcHAvYXBpa2V5X3N2Yy5nLnByb3RvEgZyb3N0ZXIi1gMKEEFwaUtleUFkZFJlcXVlc3QSEgoCaWQYASABKAxCBuqCFgIQQBIhCgZob2xkZXIYAiABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEhQKBWFsaWFzGAQgASgJQgWqAQIIAhIMCgRuYW1lGAUgASgJEhMKBGRlc2MYBiABKAlCBaoBAggCEg8KB21ldGhvZHMYCCADKAkSFQoGc2VjcmV0GAkgASgMQgWqAQIIAhItCglkYXRlX3VzZWQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGRhdGVfZXhwaXJlZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMZGF0ZV9yZXZva2VkGBIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI2ChJkYXRlX2F1dGhlbnRpY2F0ZWQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEh4KA2FwcBgQIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSDQoFc2NvcGUYESABKAkSMAoMZGF0ZV9jcmVhdGVkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJYChBBcGlLZXlHZXRSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5BcGlLZXlSZWYSJAoGc2VsZWN0GAIgASgLMhQucm9zdGVyLkFwaUtleVNlbGVjdCJjCglBcGlLZXlSZWYSFAoCaWQYASABKAxCBuqCFgIQQEgAEicKBHNsdWcYBCABKAsyFy5yb3N0ZXIuQXBpS2V5UmVmQnlTbHVnSAASEAoGc2VjcmV0GAkgASgMSABCBQoDa2V5IkMKD0FwaUtleVJlZkJ5U2x1ZxINCgVhbGlhcxgEIAEoCRIhCgZob2xkZXIYAiABKAsyES5yb3N0ZXIuSG9sZGVyUmVmItsCCgxBcGlLZXlTZWxlY3QSCwoDYWxsGAEgASgIEiQKBmhvbGRlchgCIAEoCzIULnJvc3Rlci5Ib2xkZXJTZWxlY3QSDQoFYWxpYXMYBCABKAgSDAoEbmFtZRgFIAEoCBIMCgRkZXNjGAYgASgIEg8KB21ldGhvZHMYCCABKAgSDgoGc2VjcmV0GAkgASgIEhEKCWRhdGVfdXNlZBgKIAEoCBIUCgxkYXRlX2V4cGlyZWQYCyABKAgSFAoMZGF0ZV9yZXZva2VkGBIgASgIEhoKEmRhdGVfYXV0aGVudGljYXRlZBgMIAEoCBIhCgNhcHAYECABKAsyFC5yb3N0ZXIuSG9sZGVyU2VsZWN0Eg0KBXNjb3BlGBEgASgIEhQKDGRhdGVfdXBkYXRlZBgNIAEoCBITCgtkYXRlX2VyYXNlZBgOIAEoCBIUCgxkYXRlX2NyZWF0ZWQYDyABKAgirwMKEkFwaUtleVBhdGNoUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuQXBpS2V5UmVmEg0KBWFsaWFzGAggASgJEgwKBG5hbWUYCiABKAkSDAoEZGVzYxgMIAEoCRIPCgdtZXRob2RzGBAgAygJEg4KBnNlY3JldBgSIAEoDBItCglkYXRlX3VzZWQYFCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDmRhdGVfdXNlZF9udWxsGBUgASgIEjAKDGRhdGVfZXhwaXJlZBgWIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGQoRZGF0ZV9leHBpcmVkX251bGwYFyABKAgSMAoMZGF0ZV9yZXZva2VkGCQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIZChFkYXRlX3Jldm9rZWRfbnVsbBglIAEoCBIwCgxkYXRlX3VwZGF0ZWQYGiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmRhdGVfdXBkYXRlZF9mb3JjZRgbIAEoCCIlChNBcGlLZXlFcmFzZVJlc3BvbnNlEg4KBmVyYXNlZBgBIAEoCCKjAQoRQXBpS2V5TGlzdFJlcXVlc3QSJQoHZmlsdGVycxgBIAMoCzIULnJvc3Rlci5BcGlLZXlGaWx0ZXISEwoEc2l6ZRgCIAEoBUIFqgECCAISFAoFYWZ0ZXIYAyABKAlCBaoBAggCEhYKB3JldmVyc2UYBCABKAhCBaoBAggCEiQKBnNlbGVjdBgGIAEoCzIULnJvc3Rlci5BcGlLZXlTZWxlY3QiSAoSQXBpS2V5TGlzdFJlc3BvbnNlEh0KBWl0ZW1zGAEgAygLMg4ucm9zdGVyLkFwaUtleRITCgRuZXh0GAIgASgJQgWqAQIIAiJxCgxBcGlLZXlGaWx0ZXISHgoDcmVmGAEgASgLMhEucm9zdGVyLkFwaUtleVJlZhIhCgZob2xkZXIYAiABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEh4KA2FwcBgDIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYi/gEKEkFwaUtleUlzc3VlUmVxdWVzdBIWCgxob2xkZXJfYWxpYXMYASABKAlIABIjCgZob2xkZXIYBSABKAsyES5yb3N0ZXIuSG9sZGVyUmVmSAASFAoFYWxpYXMYAiABKAlCBaoBAggCEg8KB21ldGhvZHMYAyADKAkSMAoMZGF0ZV9leHBpcmVkGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIeCgNhcHAYBiABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEhQKBXNjb3BlGAcgASgJQgWqAQIIAhITCgRuYW1lGAggASgJQgWqAQIIAkIHCgV3aG9zZSJIChNBcGlLZXlJc3N1ZVJlc3BvbnNlEhQKBXRva2VuGAEgASgJQgWqAQIIAhIbCgNrZXkYAiABKAsyDi5yb3N0ZXIuQXBpS2V5IjUKE0FwaUtleVJldm9rZVJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkFwaUtleVJlZiJIChRBcGlLZXlSZXZva2VSZXNwb25zZRIwCgxkYXRlX3Jldm9rZWQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wMqUDCg1BcGlLZXlTZXJ2aWNlEi8KA0FkZBIYLnJvc3Rlci5BcGlLZXlBZGRSZXF1ZXN0Gg4ucm9zdGVyLkFwaUtleRIvCgNHZXQSGC5yb3N0ZXIuQXBpS2V5R2V0UmVxdWVzdBoOLnJvc3Rlci5BcGlLZXkSMwoFUGF0Y2gSGi5yb3N0ZXIuQXBpS2V5UGF0Y2hSZXF1ZXN0Gg4ucm9zdGVyLkFwaUtleRI3CgVFcmFzZRIRLnJvc3Rlci5BcGlLZXlSZWYaGy5yb3N0ZXIuQXBpS2V5RXJhc2VSZXNwb25zZRI9CgRMaXN0Ehkucm9zdGVyLkFwaUtleUxpc3RSZXF1ZXN0Ghoucm9zdGVyLkFwaUtleUxpc3RSZXNwb25zZRJACgVJc3N1ZRIaLnJvc3Rlci5BcGlLZXlJc3N1ZVJlcXVlc3QaGy5yb3N0ZXIuQXBpS2V5SXNzdWVSZXNwb25zZRJDCgZSZXZva2USGy5yb3N0ZXIuQXBpS2V5UmV2b2tlUmVxdWVzdBocLnJvc3Rlci5BcGlLZXlSZXZva2VSZXNwb25zZUIhWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RyYghlZGl0aW9uc3DoBw", [file_app_apikey, file_google_protobuf_timestamp, file_orm, file_roster_payday_holder_svc_g]);
 
 /**
  * @generated from message roster.ApiKeyAddRequest
@@ -37,6 +37,11 @@ export type ApiKeyAddRequest = Message<"roster.ApiKeyAddRequest"> & {
    * @generated from field: string alias = 4 [features.field_presence = IMPLICIT];
    */
   alias: string;
+
+  /**
+   * @generated from field: string name = 5;
+   */
+  name: string;
 
   /**
    * @generated from field: string desc = 6 [features.field_presence = IMPLICIT];
@@ -62,6 +67,11 @@ export type ApiKeyAddRequest = Message<"roster.ApiKeyAddRequest"> & {
    * @generated from field: google.protobuf.Timestamp date_expired = 11;
    */
   dateExpired?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp date_revoked = 18;
+   */
+  dateRevoked?: Timestamp | undefined;
 
   /**
    * @generated from field: google.protobuf.Timestamp date_authenticated = 12;
@@ -190,6 +200,11 @@ export type ApiKeySelect = Message<"roster.ApiKeySelect"> & {
   alias: boolean;
 
   /**
+   * @generated from field: bool name = 5;
+   */
+  name: boolean;
+
+  /**
    * @generated from field: bool desc = 6;
    */
   desc: boolean;
@@ -213,6 +228,11 @@ export type ApiKeySelect = Message<"roster.ApiKeySelect"> & {
    * @generated from field: bool date_expired = 11;
    */
   dateExpired: boolean;
+
+  /**
+   * @generated from field: bool date_revoked = 18;
+   */
+  dateRevoked: boolean;
 
   /**
    * @generated from field: bool date_authenticated = 12;
@@ -267,6 +287,11 @@ export type ApiKeyPatchRequest = Message<"roster.ApiKeyPatchRequest"> & {
   alias: string;
 
   /**
+   * @generated from field: string name = 10;
+   */
+  name: string;
+
+  /**
    * @generated from field: string desc = 12;
    */
   desc: string;
@@ -310,6 +335,21 @@ export type ApiKeyPatchRequest = Message<"roster.ApiKeyPatchRequest"> & {
    * @generated from field: bool date_expired_null = 23;
    */
   dateExpiredNull: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp date_revoked = 36;
+   */
+  dateRevoked?: Timestamp | undefined;
+
+  /**
+   * Clear date_revoked instead of writing it.
+   * It takes a field of its own because an unset value already means
+   * "leave it alone", so no value could have meant NULL. It wins
+   * outright: setting both this and date_revoked clears.
+   *
+   * @generated from field: bool date_revoked_null = 37;
+   */
+  dateRevokedNull: boolean;
 
   /**
    * The version this update requires the stored date_updated to be.
@@ -518,7 +558,7 @@ export type ApiKeyIssueRequest = Message<"roster.ApiKeyIssueRequest"> & {
   } | { case: undefined; value?: undefined };
 
   /**
-   * What somebody calls this key when deciding whether to revoke it.
+   * An explicit lookup alias. Omit to let the server generate one.
    *
    * @generated from field: string alias = 2 [features.field_presence = IMPLICIT];
    */
@@ -563,6 +603,13 @@ export type ApiKeyIssueRequest = Message<"roster.ApiKeyIssueRequest"> & {
    * @generated from field: string scope = 7 [features.field_presence = IMPLICIT];
    */
   scope: string;
+
+  /**
+   * The key's display name.
+   *
+   * @generated from field: string name = 8 [features.field_presence = IMPLICIT];
+   */
+  name: string;
 };
 
 /**
@@ -598,6 +645,40 @@ export type ApiKeyIssueResponse = Message<"roster.ApiKeyIssueResponse"> & {
  */
 export const ApiKeyIssueResponseSchema: GenMessage<ApiKeyIssueResponse> = /*@__PURE__*/
   messageDesc(file_app_apikey_svc_g, 11);
+
+/**
+ * @generated from message roster.ApiKeyRevokeRequest
+ */
+export type ApiKeyRevokeRequest = Message<"roster.ApiKeyRevokeRequest"> & {
+  /**
+   * @generated from field: roster.ApiKeyRef ref = 1;
+   */
+  ref?: ApiKeyRef | undefined;
+};
+
+/**
+ * Describes the message roster.ApiKeyRevokeRequest.
+ * Use `create(ApiKeyRevokeRequestSchema)` to create a new message.
+ */
+export const ApiKeyRevokeRequestSchema: GenMessage<ApiKeyRevokeRequest> = /*@__PURE__*/
+  messageDesc(file_app_apikey_svc_g, 12);
+
+/**
+ * @generated from message roster.ApiKeyRevokeResponse
+ */
+export type ApiKeyRevokeResponse = Message<"roster.ApiKeyRevokeResponse"> & {
+  /**
+   * @generated from field: google.protobuf.Timestamp date_revoked = 1;
+   */
+  dateRevoked?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message roster.ApiKeyRevokeResponse.
+ * Use `create(ApiKeyRevokeResponseSchema)` to create a new message.
+ */
+export const ApiKeyRevokeResponseSchema: GenMessage<ApiKeyRevokeResponse> = /*@__PURE__*/
+  messageDesc(file_app_apikey_svc_g, 13);
 
 /**
  * @generated from service roster.ApiKeyService
@@ -670,6 +751,16 @@ export const ApiKeyService: GenService<{
     methodKind: "unary";
     input: typeof ApiKeyIssueRequestSchema;
     output: typeof ApiKeyIssueResponseSchema;
+  },
+  /**
+   * Revoke permanently stops a key while retaining its metadata and lookup alias.
+   *
+   * @generated from rpc roster.ApiKeyService.Revoke
+   */
+  revoke: {
+    methodKind: "unary";
+    input: typeof ApiKeyRevokeRequestSchema;
+    output: typeof ApiKeyRevokeResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_app_apikey_svc_g, 0);

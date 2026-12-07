@@ -1814,6 +1814,115 @@ func (b0 SiteWatchItem_builder) Build() *SiteWatchItem {
 	return m0
 }
 
+type SiteRenameRequest struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Ref         *SiteRef               `protobuf:"bytes,1,opt,name=ref"`
+	xxx_hidden_DateUpdated *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=date_updated,json=dateUpdated"`
+	xxx_hidden_Name        string                 `protobuf:"bytes,5,opt,name=name"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *SiteRenameRequest) Reset() {
+	*x = SiteRenameRequest{}
+	mi := &file_app_site_svc_g_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SiteRenameRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SiteRenameRequest) ProtoMessage() {}
+
+func (x *SiteRenameRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_site_svc_g_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *SiteRenameRequest) GetRef() *SiteRef {
+	if x != nil {
+		return x.xxx_hidden_Ref
+	}
+	return nil
+}
+
+func (x *SiteRenameRequest) GetDateUpdated() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateUpdated
+	}
+	return nil
+}
+
+func (x *SiteRenameRequest) GetName() string {
+	if x != nil {
+		return x.xxx_hidden_Name
+	}
+	return ""
+}
+
+func (x *SiteRenameRequest) SetRef(v *SiteRef) {
+	x.xxx_hidden_Ref = v
+}
+
+func (x *SiteRenameRequest) SetDateUpdated(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateUpdated = v
+}
+
+func (x *SiteRenameRequest) SetName(v string) {
+	x.xxx_hidden_Name = v
+}
+
+func (x *SiteRenameRequest) HasRef() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Ref != nil
+}
+
+func (x *SiteRenameRequest) HasDateUpdated() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateUpdated != nil
+}
+
+func (x *SiteRenameRequest) ClearRef() {
+	x.xxx_hidden_Ref = nil
+}
+
+func (x *SiteRenameRequest) ClearDateUpdated() {
+	x.xxx_hidden_DateUpdated = nil
+}
+
+type SiteRenameRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Ref *SiteRef
+	// The version read by the caller. A stale version is refused.
+	DateUpdated *timestamppb.Timestamp
+	// An empty name displays the site's alias.
+	Name string
+}
+
+func (b0 SiteRenameRequest_builder) Build() *SiteRenameRequest {
+	m0 := &SiteRenameRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Ref = b.Ref
+	x.xxx_hidden_DateUpdated = b.DateUpdated
+	x.xxx_hidden_Name = b.Name
+	return m0
+}
+
 var File_app_site_svc_g_proto protoreflect.FileDescriptor
 
 const file_app_site_svc_g_proto_rawDesc = "" +
@@ -1887,16 +1996,21 @@ const file_app_site_svc_g_proto_rawDesc = "" +
 	"\rSiteWatchItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12\"\n" +
 	"\x05value\x18\x02 \x01(\v2\f.roster.SiteR\x05value\x12\x1d\n" +
-	"\x06action\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x06action2\xc8\x02\n" +
+	"\x06action\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x06action\"\x90\x01\n" +
+	"\x11SiteRenameRequest\x12!\n" +
+	"\x03ref\x18\x01 \x01(\v2\x0f.roster.SiteRefR\x03ref\x12=\n" +
+	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12\x19\n" +
+	"\x04name\x18\x05 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04name2\xfb\x02\n" +
 	"\vSiteService\x12+\n" +
 	"\x03Add\x12\x16.roster.SiteAddRequest\x1a\f.roster.Site\x12+\n" +
 	"\x03Get\x12\x16.roster.SiteGetRequest\x1a\f.roster.Site\x12/\n" +
 	"\x05Patch\x12\x18.roster.SitePatchRequest\x1a\f.roster.Site\x123\n" +
 	"\x05Erase\x12\x0f.roster.SiteRef\x1a\x19.roster.SiteEraseResponse\x129\n" +
 	"\x04List\x12\x17.roster.SiteListRequest\x1a\x18.roster.SiteListResponse\x12>\n" +
-	"\x05Watch\x12\x18.roster.SiteWatchRequest\x1a\x19.roster.SiteWatchResponse0\x01B!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
+	"\x05Watch\x12\x18.roster.SiteWatchRequest\x1a\x19.roster.SiteWatchResponse0\x01\x121\n" +
+	"\x06Rename\x12\x19.roster.SiteRenameRequest\x1a\f.roster.SiteB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
-var file_app_site_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_app_site_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_app_site_svc_g_proto_goTypes = []any{
 	(*SiteAddRequest)(nil),        // 0: roster.SiteAddRequest
 	(*SiteGetRequest)(nil),        // 1: roster.SiteGetRequest
@@ -1911,50 +2025,55 @@ var file_app_site_svc_g_proto_goTypes = []any{
 	(*SiteWatchRequest)(nil),      // 10: roster.SiteWatchRequest
 	(*SiteWatchResponse)(nil),     // 11: roster.SiteWatchResponse
 	(*SiteWatchItem)(nil),         // 12: roster.SiteWatchItem
-	nil,                           // 13: roster.SiteAddRequest.LabelsEntry
-	nil,                           // 14: roster.SitePatchRequest.LabelsEntry
-	(*TenantRef)(nil),             // 15: roster.TenantRef
-	(*timestamppb.Timestamp)(nil), // 16: google.protobuf.Timestamp
-	(*TenantSelect)(nil),          // 17: roster.TenantSelect
-	(*Site)(nil),                  // 18: roster.Site
+	(*SiteRenameRequest)(nil),     // 13: roster.SiteRenameRequest
+	nil,                           // 14: roster.SiteAddRequest.LabelsEntry
+	nil,                           // 15: roster.SitePatchRequest.LabelsEntry
+	(*TenantRef)(nil),             // 16: roster.TenantRef
+	(*timestamppb.Timestamp)(nil), // 17: google.protobuf.Timestamp
+	(*TenantSelect)(nil),          // 18: roster.TenantSelect
+	(*Site)(nil),                  // 19: roster.Site
 }
 var file_app_site_svc_g_proto_depIdxs = []int32{
-	15, // 0: roster.SiteAddRequest.tenant:type_name -> roster.TenantRef
-	13, // 1: roster.SiteAddRequest.labels:type_name -> roster.SiteAddRequest.LabelsEntry
-	16, // 2: roster.SiteAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	16, // 0: roster.SiteAddRequest.tenant:type_name -> roster.TenantRef
+	14, // 1: roster.SiteAddRequest.labels:type_name -> roster.SiteAddRequest.LabelsEntry
+	17, // 2: roster.SiteAddRequest.date_created:type_name -> google.protobuf.Timestamp
 	2,  // 3: roster.SiteGetRequest.ref:type_name -> roster.SiteRef
 	4,  // 4: roster.SiteGetRequest.select:type_name -> roster.SiteSelect
 	3,  // 5: roster.SiteRef.slug:type_name -> roster.SiteRefBySlug
-	15, // 6: roster.SiteRefBySlug.tenant:type_name -> roster.TenantRef
-	17, // 7: roster.SiteSelect.tenant:type_name -> roster.TenantSelect
+	16, // 6: roster.SiteRefBySlug.tenant:type_name -> roster.TenantRef
+	18, // 7: roster.SiteSelect.tenant:type_name -> roster.TenantSelect
 	2,  // 8: roster.SitePatchRequest.ref:type_name -> roster.SiteRef
-	14, // 9: roster.SitePatchRequest.labels:type_name -> roster.SitePatchRequest.LabelsEntry
-	16, // 10: roster.SitePatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	15, // 9: roster.SitePatchRequest.labels:type_name -> roster.SitePatchRequest.LabelsEntry
+	17, // 10: roster.SitePatchRequest.date_updated:type_name -> google.protobuf.Timestamp
 	9,  // 11: roster.SiteListRequest.filters:type_name -> roster.SiteFilter
 	4,  // 12: roster.SiteListRequest.select:type_name -> roster.SiteSelect
-	18, // 13: roster.SiteListResponse.items:type_name -> roster.Site
+	19, // 13: roster.SiteListResponse.items:type_name -> roster.Site
 	2,  // 14: roster.SiteFilter.ref:type_name -> roster.SiteRef
-	15, // 15: roster.SiteFilter.tenant:type_name -> roster.TenantRef
+	16, // 15: roster.SiteFilter.tenant:type_name -> roster.TenantRef
 	9,  // 16: roster.SiteWatchRequest.filters:type_name -> roster.SiteFilter
 	12, // 17: roster.SiteWatchResponse.items:type_name -> roster.SiteWatchItem
-	18, // 18: roster.SiteWatchItem.value:type_name -> roster.Site
-	0,  // 19: roster.SiteService.Add:input_type -> roster.SiteAddRequest
-	1,  // 20: roster.SiteService.Get:input_type -> roster.SiteGetRequest
-	5,  // 21: roster.SiteService.Patch:input_type -> roster.SitePatchRequest
-	2,  // 22: roster.SiteService.Erase:input_type -> roster.SiteRef
-	7,  // 23: roster.SiteService.List:input_type -> roster.SiteListRequest
-	10, // 24: roster.SiteService.Watch:input_type -> roster.SiteWatchRequest
-	18, // 25: roster.SiteService.Add:output_type -> roster.Site
-	18, // 26: roster.SiteService.Get:output_type -> roster.Site
-	18, // 27: roster.SiteService.Patch:output_type -> roster.Site
-	6,  // 28: roster.SiteService.Erase:output_type -> roster.SiteEraseResponse
-	8,  // 29: roster.SiteService.List:output_type -> roster.SiteListResponse
-	11, // 30: roster.SiteService.Watch:output_type -> roster.SiteWatchResponse
-	25, // [25:31] is the sub-list for method output_type
-	19, // [19:25] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	19, // 18: roster.SiteWatchItem.value:type_name -> roster.Site
+	2,  // 19: roster.SiteRenameRequest.ref:type_name -> roster.SiteRef
+	17, // 20: roster.SiteRenameRequest.date_updated:type_name -> google.protobuf.Timestamp
+	0,  // 21: roster.SiteService.Add:input_type -> roster.SiteAddRequest
+	1,  // 22: roster.SiteService.Get:input_type -> roster.SiteGetRequest
+	5,  // 23: roster.SiteService.Patch:input_type -> roster.SitePatchRequest
+	2,  // 24: roster.SiteService.Erase:input_type -> roster.SiteRef
+	7,  // 25: roster.SiteService.List:input_type -> roster.SiteListRequest
+	10, // 26: roster.SiteService.Watch:input_type -> roster.SiteWatchRequest
+	13, // 27: roster.SiteService.Rename:input_type -> roster.SiteRenameRequest
+	19, // 28: roster.SiteService.Add:output_type -> roster.Site
+	19, // 29: roster.SiteService.Get:output_type -> roster.Site
+	19, // 30: roster.SiteService.Patch:output_type -> roster.Site
+	6,  // 31: roster.SiteService.Erase:output_type -> roster.SiteEraseResponse
+	8,  // 32: roster.SiteService.List:output_type -> roster.SiteListResponse
+	11, // 33: roster.SiteService.Watch:output_type -> roster.SiteWatchResponse
+	19, // 34: roster.SiteService.Rename:output_type -> roster.Site
+	28, // [28:35] is the sub-list for method output_type
+	21, // [21:28] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_app_site_svc_g_proto_init() }
@@ -1974,7 +2093,7 @@ func file_app_site_svc_g_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_site_svc_g_proto_rawDesc), len(file_app_site_svc_g_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   15,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -1,0 +1,160 @@
+import { createRootRoute, createRoute, createRouter, linkOptions, redirect, RouterProvider, useMatches, type ParsedLocation } from '@tanstack/react-router'
+import { createContext, useContext, type ReactNode } from 'react'
+
+import type { RowLink } from '#lib/alias-table.js'
+
+const paths = {
+	tenant: 'tenant',
+	holders: 'holder/{-$item}',
+	hosts: 'host',
+	connections: 'connection',
+	maildomains: 'maildomain',
+	apps: 'app',
+	sites: 'site/{-$item}',
+	teams: 'team/{-$item}',
+	groups: 'group',
+	roles: 'role',
+	trail: 'trail',
+} as const
+
+export type TenantScreen = keyof typeof paths
+export type Screen = TenantScreen | 'tenants' | 'you'
+
+type ConsoleSearch = { q?: string | undefined }
+
+const content = createContext<ReactNode>(null)
+const base = import.meta.env.BASE_URL.replace(/\/$/, '')
+
+function ConsoleRoute(): ReactNode {
+	return useContext(content)
+}
+
+const root = createRootRoute({
+	component: ConsoleRoute,
+	notFoundComponent: ConsoleRoute,
+	validateSearch: (search: Record<string, unknown>): ConsoleSearch => typeof search['q'] === 'string' ? { q: search['q'] } : {},
+	beforeLoad: ({ location }) => {
+		const url = new URL(location.publicHref, window.location.origin)
+		if (!url.pathname.startsWith(`${base}/`)) return
+		const path = url.pathname.slice(base.length)
+		const canonical = canonicalPath(path)
+		if (canonical !== path) throw redirect({ href: base + canonical + url.search + url.hash, replace: true })
+	},
+})
+
+const home = createRoute({ getParentRoute: () => root, path: '/', staticData: { screen: 'tenants' } })
+const tenants = createRoute({ getParentRoute: () => root, path: 'tenant', staticData: { screen: 'tenants' } })
+const you = createRoute({ getParentRoute: () => root, path: 'you', staticData: { screen: 'you' } })
+const tenant = createRoute({ getParentRoute: () => tenants, path: '@{$tenant}' })
+
+function tenantRoute<S extends TenantScreen>(screen: S) {
+	return createRoute({ getParentRoute: () => tenant, path: paths[screen], staticData: { screen } })
+}
+
+const routeTree = root.addChildren([home, you, tenants.addChildren([tenant.addChildren([
+	tenantRoute('tenant'), tenantRoute('holders'), tenantRoute('hosts'), tenantRoute('connections'),
+	tenantRoute('maildomains'), tenantRoute('apps'), tenantRoute('sites'), tenantRoute('teams'),
+	tenantRoute('groups'), tenantRoute('roles'), tenantRoute('trail'),
+])])])
+
+function canonicalPath(pathname: string): string {
+	const [root, alias, resource, ...suffix] = pathname.split('/').slice(1)
+	if (root !== 'tenants' && root !== 'tenant') return pathname
+	const route = Object.keys(paths).find((key): key is TenantScreen => key === resource)
+	const next = ['/tenant', ...(alias === undefined ? [] : [alias.replace(/^%40/i, '@')])]
+	if (resource !== undefined) next.push(route === undefined ? resource : paths[route].split('/')[0]!, ...suffix)
+	return next.join('/')
+}
+
+function holderTransition(from: ParsedLocation | undefined, to: ParsedLocation): string[] | false {
+	if (from === undefined || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false
+	const pattern = /^\/tenant\/@([^/]+)\/holder(?:\/([^/]+))?\/?$/
+	const before = pattern.exec(from.pathname)
+	const after = pattern.exec(to.pathname)
+	if (before === null || after === null || before[1] !== after[1] || Boolean(before[2]) === Boolean(after[2])) return false
+	return [after[2] ? 'holder-forward' : 'holder-back']
+}
+
+// URLSearchParams keeps a search like `123` or `true` as text.
+function parseSearch(query: string): Record<string, string | string[]> {
+	const params = new URLSearchParams(query)
+	return Object.fromEntries([...new Set(params.keys())].map((name) => {
+		const values = params.getAll(name)
+		return [name, values.length === 1 ? values[0]! : values]
+	}))
+}
+
+function stringifySearch(search: Record<string, unknown>): string {
+	const params = new URLSearchParams()
+	for (const [name, value] of Object.entries(search)) {
+		for (const item of Array.isArray(value) ? value : [value]) {
+			if (typeof item === 'string') params.append(name, item)
+		}
+	}
+	const query = params.toString()
+	return query === '' ? '' : `?${query}`
+}
+
+const router = createRouter({
+	routeTree,
+	basepath: import.meta.env.BASE_URL,
+	parseSearch,
+	stringifySearch,
+	defaultViewTransition: window.CSS?.supports('selector(:active-view-transition-type(holder-forward))')
+		? { types: ({ fromLocation, toLocation }) => holderTransition(fromLocation, toLocation) }
+		: false,
+})
+
+declare module '@tanstack/react-router' {
+	interface Register { router: typeof router }
+	interface StaticDataRouteOption { screen?: Screen }
+}
+
+export function AdminRouting({ children }: { children: ReactNode }): ReactNode {
+	return <content.Provider value={children}><RouterProvider router={router} /></content.Provider>
+}
+
+export function useAdminRoute(): { at: Screen; alias: string | null; who: string | null } {
+	return useMatches({ structuralSharing: true, select: (matches) => {
+		const match = matches.at(-1)
+		const params = match?.params
+		return {
+			at: match?.staticData.screen ?? 'tenants',
+			alias: params !== undefined && 'tenant' in params ? params.tenant ?? null : null,
+			who: params !== undefined && 'item' in params ? params.item ?? null : null,
+		}
+	} })
+}
+
+export const useAdminSearch = () => root.useSearch({ select: ({ q }) => q ?? '' })
+
+export function setAdminSearch(text: string): void {
+	void router.navigate({ to: '.', search: (current) => ({ ...current, q: text || undefined }), hash: true, replace: true, resetScroll: false })
+}
+
+export function adminPath(screen: Screen, alias?: string | null, item?: string) {
+	if (screen === 'you') return linkOptions({ to: '/you' })
+	if (screen === 'tenants' || !alias) return linkOptions({ to: '/tenant' })
+	return linkOptions({ to: `/tenant/@{$tenant}/${paths[screen]}` as const, params: { tenant: alias, item } })
+}
+
+export type AdminDestination = ReturnType<typeof adminPath>
+
+export function goAdmin(destination: AdminDestination, options?: { search?: string; replace?: boolean }): void {
+	void router.navigate({ ...destination, search: { q: options?.search || undefined }, replace: options?.replace ?? false })
+}
+
+export function resetAdminRoute(): void {
+	void router.navigate({ to: '/', replace: true })
+}
+
+export function adminRowLink(destination: AdminDestination): RowLink {
+	return {
+		href: router.buildLocation(destination).publicHref,
+		onClick: (event) => {
+			if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+			event.preventDefault()
+			goAdmin(destination)
+		},
+	}
+}

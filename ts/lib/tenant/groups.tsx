@@ -161,8 +161,8 @@ function GroupList(props: { tenant: Uint8Array; may: May }): React.ReactNode {
 							.catch((e: unknown) => setBad(said(e)))
 					}}
 				>
-					<Input name="alias" placeholder="group alias" required />
-					<Input name="name" placeholder="name (optional)" />
+					<Input name="alias" label="group alias" required />
+					<Input name="name" />
 					<Button type="submit" disabled={add.state === 'pending' || !props.may('/roster.GroupService/Add')}>
 						add group
 					</Button>
@@ -180,7 +180,7 @@ function GroupList(props: { tenant: Uint8Array; may: May }): React.ReactNode {
 	)
 }
 
-function GroupMembers(props: {
+export function GroupMembers(props: {
 	tenant: Uint8Array
 	group: { id?: Uint8Array; alias?: string } | undefined
 	may: May

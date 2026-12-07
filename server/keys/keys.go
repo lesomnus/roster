@@ -366,6 +366,7 @@ func lookup(ctx context.Context, s app.Server, token string) (*app.ApiKey, error
 			Methods:     z.Ptr(true),
 			DateUsed:    z.Ptr(true),
 			DateExpired: z.Ptr(true),
+			DateRevoked: z.Ptr(true),
 			DateUpdated: z.Ptr(true),
 
 			// The holder and its tenant, which [Service] answers with and
@@ -402,6 +403,9 @@ func lookup(ctx context.Context, s app.Server, token string) (*app.ApiKey, error
 		return nil, status.Error(codes.NotFound, "no such token")
 	}
 
+	if v.GetDateRevoked() != nil {
+		return nil, status.Error(codes.NotFound, "no such token")
+	}
 	if u := v.GetDateExpired(); u != nil && !time.Now().Before(u.AsTime()) {
 		return nil, status.Error(codes.NotFound, "no such token")
 	}

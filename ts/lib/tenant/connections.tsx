@@ -157,12 +157,12 @@ function ConnectionList(props: { tenant: Uint8Array; may: (m: string) => boolean
 													.catch((e: unknown) => setBad(said(e)))
 											}}
 										>
-											<Input name="issuer" placeholder="issuer" defaultValue={v.issuer} required autoFocus />
-											<Input name="client_id" placeholder="client id" defaultValue={v.clientId} required />
-											<Input name="scopes" placeholder="scopes beyond openid" defaultValue={v.scopes.join(' ')} />
+											<Input name="issuer" defaultValue={v.issuer} required autoFocus />
+											<Input name="client_id" defaultValue={v.clientId} required />
+											<Input name="scopes" label="scopes beyond openid" defaultValue={v.scopes.join(' ')} />
 											<Input name="secret_ref" placeholder="env:CONTOSO_ENTRA_SECRET" defaultValue={v.secretRef} />
 											<Subject value={v.subjectClaim} />
-											<Input name="desc" placeholder="note" defaultValue={v.desc} />
+											<Input name="desc" label="note" defaultValue={v.desc} />
 											<Button type="submit" disabled={update.state === 'pending'}>
 												save
 											</Button>
@@ -261,11 +261,11 @@ function ConnectionList(props: { tenant: Uint8Array; may: (m: string) => boolean
 				    person a new person. */}
 				<Input name="name" placeholder="entra" required />
 				<Input name="issuer" placeholder="https://login.microsoftonline.com/…/v2.0" required />
-				<Input name="client_id" placeholder="client id" required />
-				<Input name="scopes" placeholder="scopes beyond openid, e.g. email" />
+				<Input name="client_id" required />
+				<Input name="scopes" label="scopes beyond openid" placeholder="e.g. email" />
 				<Input name="secret_ref" placeholder="env:CONTOSO_ENTRA_SECRET" />
 				<Subject value="" />
-				<Input name="desc" placeholder="note (optional)" />
+				<Input name="desc" label="note" />
 				<Button
 					type="submit"
 					disabled={add.state === 'pending' || !props.may('/roster.ConnectionService/Add')}

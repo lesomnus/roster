@@ -43,13 +43,14 @@ import { CredentialService } from '#gen/app/credential_svc_pb.js'
 import { DelegationService } from '#gen/app/delegation_svc_pb.js'
 import { EmailService } from '#gen/app/email_svc_pb.js'
 import { IdentityService } from '#gen/app/identity_svc_pb.js'
-import { MeService } from '#gen/app/me_pb.js'
+import { MeService, type SignInKey } from '#gen/app/me_pb.js'
 import { events } from '#gen/events.js'
 import { HolderService } from '#gen/roster/payday/holder_svc_pb.js'
 import { covers } from '#lib/covers.js'
 import { expiries, expiresAt, until } from '#lib/expiry.js'
 import { b64url, SignIn, vendor, type Vendor } from '#lib/signin.js'
 import { Picture } from '#lib/picture.js'
+import { ErrorPopover } from '#lib/presentation.js'
 import { caller } from '#lib/caller.js'
 import { letGo, open, stillHere } from '#lib/store.js'
 import { Button, Section, CopyButton, Form, PageToolbar, SectionLayout, Skeleton, Table, TableBody, TableRow, TableCell } from '@lesomnus/nox'
@@ -228,17 +229,17 @@ const waiting = ((): string | null => {
 	return v.toUpperCase()
 })()
 
-/** how is what to say about it, in the section the button was in. */
-function how(v: { why: string; at: string }): { ok: boolean; text: string } {
+/** Explain a failed connection in the section where it was started. */
+function linkError(v: { why: string; at: string }): string | null {
 	switch (v.why) {
 		case 'ok':
-			return { ok: true, text: `${v.at} is a way in now` }
+			return null
 		case 'taken':
-			return { ok: false, text: `that ${v.at} account is already a way in for somebody here` }
+			return `that ${v.at} account is already a way in for somebody here`
 		case 'already':
-			return { ok: false, text: `you already sign in with ${v.at}` }
+			return `you already sign in with ${v.at}`
 		default:
-			return { ok: false, text: `${v.at} could not be added` }
+			return `${v.at} could not be added`
 	}
 }
 
@@ -261,7 +262,8 @@ function Profile(props: {
 	const allowed = props.may('/roster.HolderService/Get') && props.may('/roster.HolderService/Update')
 	const row = useQuery(HolderService.method.get, allowed ? { ref: ref(props.own) } : {})
 	const update = useCall(HolderService.method.update)
-	const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+	const [error, setError] = useState<string | null>(null)
+	const [saveButton, setSaveButton] = useState<HTMLButtonElement | null>(null)
 	const [draft, setDraft] = useState<Partial<Record<'display_name' | 'picture' | 'locale', string>>>({})
 	// Untouched fields follow card edits; locally edited fields keep their
 	// unsaved values when another view refreshes the same holder query.
@@ -271,7 +273,7 @@ function Profile(props: {
 		onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
 			const next = event.currentTarget.value
 			setDraft(current => ({ ...current, [name]: next }))
-			setNote(null)
+			setError(null)
 		},
 	})
 
@@ -290,7 +292,7 @@ function Profile(props: {
 						e.preventDefault()
 						const f = new FormData(e.currentTarget)
 						const s = (k: string) => String(f.get(k) ?? '').trim()
-						setNote(null)
+						setError(null)
 						void update
 							.call({
 								ref: ref(props.own),
@@ -308,14 +310,14 @@ function Profile(props: {
 									title: row.data?.profile?.title ?? '',
 								},
 							})
-							.then(() => { setDraft({}); setNote({ ok: true, text: 'saved' }) })
-							.catch((e: unknown) => setNote({ ok: false, text: said(e) }))
+							.then(() => setDraft({}))
+							.catch((e: unknown) => setError(said(e)))
 					}}
 				>
-					<Field label="Display name" name="display_name" placeholder="display name" {...input('display_name', row.data.profile?.displayName)} />
-					<Field label="Language" name="locale" placeholder="locale" {...input('locale', row.data.profile?.locale)} />
-					<Field label="Picture URL" name="picture" placeholder="picture url" {...input('picture', row.data.profile?.picture)} />
-					<Button type="submit" disabled={update.state === 'pending'}>
+					<Field label="Display name" name="display_name" {...input('display_name', row.data.profile?.displayName)} />
+					<Field label="Language" name="locale" {...input('locale', row.data.profile?.locale)} />
+					<Field label="Picture URL" name="picture" {...input('picture', row.data.profile?.picture)} />
+					<Button ref={setSaveButton} type="submit" disabled={update.state === 'pending'}>
 						save
 					</Button>
 				</Form>
@@ -327,7 +329,7 @@ function Profile(props: {
 					written over what is here the next time it says it
 				</p>
 			)}
-			{note !== null && <p className={note.ok ? 'note' : 'bad'}>{note.text}</p>}
+			<ErrorPopover anchor={saveButton} message={error} onDismiss={() => setError(null)} />
 		</Section>
 	)
 }
@@ -401,15 +403,15 @@ function Ways(props: {
 	const unlink = useCall(IdentityService.method.erase)
 	const [gone, setGone] = useState<string[]>([])
 	const [bad, setBad] = useState<string | null>(null)
-	const [note, setNote] = useState(landed === null ? null : how(landed))
+	const [error, setError] = useState(landed === null ? null : linkError(landed))
 	const app = useApp()
 
 	const link = (name: string): void => {
 		if (sandbox !== null) {
-			void sandbox.provider(name).then(() => {
-				app.queries.forget(MeService.method.get)
-				setNote({ ok: true, text: `${name} is a way in now` })
-			})
+			setError(null)
+			void sandbox.provider(name)
+				.then(() => app.queries.forget(MeService.method.get))
+				.catch((e: unknown) => setError(said(e)))
 			return
 		}
 		const f = document.createElement('form')
@@ -489,11 +491,7 @@ function Ways(props: {
 			{!may && rows.some((r) => r.offered && at(r.provider) === undefined) && (
 				<Needs method="/roster.IdentityService/Attest" />
 			)}
-			{note !== null && (
-				<p className={note.ok ? 'note' : 'bad'} onClick={() => setNote(null)}>
-					{note.text}
-				</p>
-			)}
+			{error !== null && <p className="bad" onClick={() => setError(null)}>{error}</p>}
 			{bad !== null && <p className="bad">{bad}</p>}
 		</Section>
 	)
@@ -645,7 +643,7 @@ function Addresses(props: { own: Uint8Array; may: (m: string) => boolean }): Rea
  */
 function Password(props: { own: Uint8Array; has: boolean; offered: boolean; may: (m: string) => boolean }): React.ReactNode {
 	const set = useCall(CredentialService.method.set)
-	const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+	const [error, setError] = useState<string | null>(null)
 	const allowed = props.may('/roster.CredentialService/Set')
 	// The record says which ways in there are, and no write here answers with
 	// it: told to ask again, the sections that read it -- the ways in, and what
@@ -665,7 +663,7 @@ function Password(props: { own: Uint8Array; has: boolean; offered: boolean; may:
 						const form = e.currentTarget
 						const f = new FormData(form)
 						const enc = new TextEncoder()
-						setNote(null)
+						setError(null)
 						void set
 							.call({
 								holder: ref(props.own),
@@ -674,14 +672,13 @@ function Password(props: { own: Uint8Array; has: boolean; offered: boolean; may:
 							})
 							.then(() => {
 								form.reset()
-								setNote({ ok: true, text: props.has ? 'changed' : 'set; you can sign in with it' })
 								if (!props.has) app.queries.forget(MeService.method.get)
 							})
-							.catch((e: unknown) => setNote({ ok: false, text: said(e) }))
+							.catch((e: unknown) => setError(said(e)))
 					}}
 				>
-					{props.has && <Field label="Current password" name="current" type="password" placeholder="current" autoComplete="current-password" required />}
-					<Field label="New password" name="next" type="password" placeholder="new" autoComplete="new-password" required />
+					{props.has && <Field label="Current password" name="current" type="password" autoComplete="current-password" required />}
+					<Field label="New password" name="next" type="password" autoComplete="new-password" required />
 					<Button type="submit" disabled={set.state === 'pending'}>
 						{props.has ? 'change' : 'set'}
 					</Button>
@@ -699,7 +696,7 @@ function Password(props: { own: Uint8Array; has: boolean; offered: boolean; may:
 					you a link that hands you one.
 				</p>
 			)}
-			{note !== null && <p className={note.ok ? 'note' : 'bad'}>{note.text}</p>}
+			{error !== null && <p className="bad">{error}</p>}
 		</Section>
 	)
 }
@@ -728,7 +725,7 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 		bump((n) => n + 1)
 	}
 	const [seed, setSeed] = useState<{ uri: string; seed: string; name: string } | null>(null)
-	const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+	const [error, setError] = useState<string | null>(null)
 
 	const factors = (me.data?.credentials ?? []).filter((c) => c.kind !== 'password' && !gone.includes(`${c.kind}:${c.name}`))
 
@@ -739,14 +736,13 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 		e.preventDefault()
 		if (seed === null) return
 		const code = String(new FormData(e.currentTarget).get('code') ?? '')
-		setNote(null)
+		setError(null)
 		void request('/prove', json({ kind: 'totp', name: seed.name, secret: code })).then((res) => {
 			if (res.status === 204) {
 				setSeed(null)
-				setNote({ ok: true, text: 'proved; it counts from now on' })
 				reread()
 			} else {
-				setNote({ ok: false, text: 'that code did not match; scan again and try once more' })
+				setError('that code did not match; scan again and try once more')
 			}
 		})
 	}
@@ -755,16 +751,16 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 	})
 
 	const totp = (name: string): void => {
-		setNote(null)
+		setError(null)
 		setSeed(null)
 		void enrol
 			.call({ holder: ref(props.own), kind: 'totp', name, issuer: props.brand })
 			.then((r) => setSeed({ uri: r.uri, seed: r.seed, name }))
-			.catch((e: unknown) => setNote({ ok: false, text: said(e) }))
+			.catch((e: unknown) => setError(said(e)))
 	}
 
 	const key = async (name: string): Promise<void> => {
-		setNote(null)
+		setError(null)
 		try {
 			const challenge = crypto.getRandomValues(new Uint8Array(32))
 			const cred = (await (sandbox?.credentials ?? navigator.credentials).create({
@@ -799,10 +795,9 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 				name,
 				attestation: new TextEncoder().encode(JSON.stringify(envelope)),
 			})
-			setNote({ ok: true, text: `${name} is enrolled and counts from now on: the ceremony that enrolled it proved it` })
 			reread()
 		} catch (e) {
-			setNote({ ok: false, text: said(e) })
+			setError(said(e))
 		}
 	}
 
@@ -821,14 +816,14 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 									<Button
 										disabled={!props.may('/roster.CredentialService/Erase')}
 										onClick={() => {
-											setNote(null)
+											setError(null)
 											void erase
 												.call(byKind(c.kind, c.name))
 												.then(() => {
 													setGone((was) => [...was, `${c.kind}:${c.name}`])
 													reread()
 												})
-												.catch((e: unknown) => setNote({ ok: false, text: said(e) }))
+												.catch((e: unknown) => setError(said(e)))
 										}}
 									>
 										remove
@@ -855,7 +850,7 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 						<option value="totp">authenticator app</option>
 						<option value="webauthn">security key</option>
 					</ChoiceField>
-					<Field label="Factor name" name="name" placeholder="name it, e.g. phone" />
+					<Field label="Factor name" name="name" placeholder="e.g. phone" />
 					<Button type="submit" disabled={enrol.state === 'pending'}>
 						enrol
 					</Button>
@@ -877,7 +872,7 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 					</Form>
 				</div>
 			)}
-			{note !== null && <p className={note.ok ? 'note' : 'bad'}>{note.text}</p>}
+			{error !== null && <p className="bad">{error}</p>}
 		</Section>
 	)
 }
@@ -1133,26 +1128,18 @@ function lasting(seconds: number): string {
 	return say(Math.round(seconds / 60), 'minute')
 }
 
+type AccountKey = Pick<SignInKey, 'id' | 'alias' | 'name' | 'appAlias' | 'methods' | 'scope' | 'dateExpired' | 'dateRevoked' | 'dateUsed'>
+
 function Keys(props: {
 	own: Uint8Array
 	tenant: Uint8Array
-	keys: {
-		id: Uint8Array
-		alias: string
-		appAlias: string
-		methods: string[]
-		scope: string
-		dateExpired?: { seconds: bigint } | undefined
-		dateUsed?: { seconds: bigint } | undefined
-	}[]
+	keys: AccountKey[]
 	may: (m: string) => boolean
 }): React.ReactNode {
 	const issue = useCall(ApiKeyService.method.issue)
 	const revoke = useCall(ApiKeyService.method.erase)
 	const [gone, setGone] = useState<string[]>([])
-	const [made, setMade] = useState<
-		{ id: Uint8Array; alias: string; appAlias: string; methods: string[]; scope: string; dateExpired?: { seconds: bigint } | undefined }[]
-	>([])
+	const [made, setMade] = useState<AccountKey[]>([])
 	const [token, setToken] = useState<string | null>(null)
 	const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -1162,20 +1149,20 @@ function Keys(props: {
 
 	// `of` is the app the key is for, by its alias in their tenant, and empty
 	// for a key of roster's (`ApiKey.app`).
-	const mint = (form: HTMLFormElement, alias: string, methods: string[], expires: string, of = ''): void => {
-		if (alias === '' || methods.length === 0) return
+	const mint = (form: HTMLFormElement, name: string, methods: string[], expires: string, of = ''): void => {
+		if (name === '' || methods.length === 0) return
 		setNote(null)
 		setToken(null)
 		const app = of === '' ? undefined : { key: { case: 'slug' as const, value: { alias: of, tenant: { key: { case: 'id' as const, value: props.tenant } } } } }
 		void issue
-			.call({ whose: { case: 'holder', value: ref(props.own) }, alias, methods, dateExpired: expiresAt(expires), app })
+			.call({ whose: { case: 'holder', value: ref(props.own) }, name, methods, dateExpired: expiresAt(expires), app })
 			.then((r) => {
 				form.reset()
 				setToken(r.token)
 				if (r.key !== undefined) {
 					setMade((was) => [
 						...was,
-						{ id: r.key!.id, alias: r.key!.alias, appAlias: of, methods: r.key!.methods, scope: r.key!.scope, dateExpired: r.key!.dateExpired },
+						{ id: r.key!.id, alias: r.key!.alias, name: r.key!.name, appAlias: of, methods: r.key!.methods, scope: r.key!.scope, dateExpired: r.key!.dateExpired },
 					])
 				}
 			})
@@ -1191,14 +1178,16 @@ function Keys(props: {
 					<TableBody>
 						{keys.map((k) => (
 							<TableRow key={uuid(k.id)}>
-								<TableCell>{k.alias}</TableCell>
+								<TableCell>{k.name || k.alias}</TableCell>
 								<TableCell>{k.appAlias === '' ? '' : '@' + k.appAlias}</TableCell>
 								<TableCell className="mono">
 									{k.methods.join(', ')}
 									{/* The app's own word about it, which roster keeps and does not read. */}
 									{k.scope !== '' && <span className="none"> · scope at the app: {k.scope}</span>}
 								</TableCell>
-								<TableCell className={k.dateExpired === undefined ? 'none' : ''}>{until(k.dateExpired)}</TableCell>
+								<TableCell className={k.dateExpired === undefined && k.dateRevoked === undefined ? 'none' : ''}>
+									{k.dateRevoked === undefined ? until(k.dateExpired) : 'revoked'}
+								</TableCell>
 								<TableCell>
 									<Button
 										disabled={!props.may('/roster.ApiKeyService/Erase')}
@@ -1229,7 +1218,7 @@ function Keys(props: {
 							mint(e.currentTarget, String(f.get('app') ?? '').trim(), appPasswordMethods, String(f.get('expires') ?? 'never'))
 						}}
 					>
-						<Field label="App name" name="app" placeholder="the app's name: nas, jenkins, …" required />
+						<Field label="App name" name="app" placeholder="e.g. nas, jenkins" required />
 						<Expires />
 						<Button type="submit" disabled={issue.state === 'pending'}>
 							mint an app password
@@ -1245,7 +1234,7 @@ function Keys(props: {
 							const f = new FormData(e.currentTarget)
 							mint(
 								e.currentTarget,
-								String(f.get('alias') ?? '').trim(),
+								String(f.get('name') ?? '').trim(),
 								String(f.get('methods') ?? '')
 									.split(/[\s,]+/)
 									.map((s) => s.trim())
@@ -1255,8 +1244,8 @@ function Keys(props: {
 							)
 						}}
 					>
-						<Field label="Key name" name="alias" placeholder="what to call it" required />
-						<Field label="App" name="key_app" placeholder="the app it is for: empty is roster" />
+						<Field label="Key name" name="name" required />
+						<Field label="App" name="key_app" placeholder="leave blank for roster" />
 						<Field label="Allowed methods" name="methods" placeholder="/roster.MeService/Get, …" className="wide" required />
 						<Expires />
 						<Button type="submit" disabled={issue.state === 'pending'}>

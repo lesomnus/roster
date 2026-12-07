@@ -736,9 +736,11 @@ type SignInKey struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Id          []byte                 `protobuf:"bytes,1,opt,name=id"`
 	xxx_hidden_Alias       string                 `protobuf:"bytes,4,opt,name=alias"`
+	xxx_hidden_Name        string                 `protobuf:"bytes,5,opt,name=name"`
 	xxx_hidden_Methods     []string               `protobuf:"bytes,8,rep,name=methods"`
 	xxx_hidden_DateExpired *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=date_expired,json=dateExpired"`
 	xxx_hidden_DateUsed    *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=date_used,json=dateUsed"`
+	xxx_hidden_DateRevoked *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=date_revoked,json=dateRevoked"`
 	xxx_hidden_App         []byte                 `protobuf:"bytes,16,opt,name=app"`
 	xxx_hidden_AppAlias    string                 `protobuf:"bytes,17,opt,name=app_alias,json=appAlias"`
 	xxx_hidden_Scope       string                 `protobuf:"bytes,18,opt,name=scope"`
@@ -785,6 +787,13 @@ func (x *SignInKey) GetAlias() string {
 	return ""
 }
 
+func (x *SignInKey) GetName() string {
+	if x != nil {
+		return x.xxx_hidden_Name
+	}
+	return ""
+}
+
 func (x *SignInKey) GetMethods() []string {
 	if x != nil {
 		return x.xxx_hidden_Methods
@@ -802,6 +811,13 @@ func (x *SignInKey) GetDateExpired() *timestamppb.Timestamp {
 func (x *SignInKey) GetDateUsed() *timestamppb.Timestamp {
 	if x != nil {
 		return x.xxx_hidden_DateUsed
+	}
+	return nil
+}
+
+func (x *SignInKey) GetDateRevoked() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateRevoked
 	}
 	return nil
 }
@@ -838,6 +854,10 @@ func (x *SignInKey) SetAlias(v string) {
 	x.xxx_hidden_Alias = v
 }
 
+func (x *SignInKey) SetName(v string) {
+	x.xxx_hidden_Name = v
+}
+
 func (x *SignInKey) SetMethods(v []string) {
 	x.xxx_hidden_Methods = v
 }
@@ -848,6 +868,10 @@ func (x *SignInKey) SetDateExpired(v *timestamppb.Timestamp) {
 
 func (x *SignInKey) SetDateUsed(v *timestamppb.Timestamp) {
 	x.xxx_hidden_DateUsed = v
+}
+
+func (x *SignInKey) SetDateRevoked(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateRevoked = v
 }
 
 func (x *SignInKey) SetApp(v []byte) {
@@ -879,6 +903,13 @@ func (x *SignInKey) HasDateUsed() bool {
 	return x.xxx_hidden_DateUsed != nil
 }
 
+func (x *SignInKey) HasDateRevoked() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateRevoked != nil
+}
+
 func (x *SignInKey) ClearDateExpired() {
 	x.xxx_hidden_DateExpired = nil
 }
@@ -887,13 +918,19 @@ func (x *SignInKey) ClearDateUsed() {
 	x.xxx_hidden_DateUsed = nil
 }
 
+func (x *SignInKey) ClearDateRevoked() {
+	x.xxx_hidden_DateRevoked = nil
+}
+
 type SignInKey_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	// The row, so that a screen with a revoke button has something to name.
 	Id []byte
-	// What somebody called it when deciding whether to revoke it.
+	// The key's lookup alias.
 	Alias string
+	// Its display name, when one was supplied.
+	Name string
 	// What it may be used for, which is the whole of what a key **is** beyond
 	// the person it hangs off: an `rt_` is never wider than them, and this is
 	// how much narrower it was made.
@@ -903,6 +940,8 @@ type SignInKey_builder struct {
 	// When it was last used, unset for never -- which is the field that answers
 	// *is anything still calling with this* before somebody revokes it.
 	DateUsed *timestamppb.Timestamp
+	// When this key was revoked, if it was revoked and retained.
+	DateRevoked *timestamppb.Timestamp
 	// The app it is spent at, as the holder that app is answered as, and empty
 	// for one of roster's own (`ApiKey.app`): which `methods` are of, and
 	// where the key is a credential at all. Said here because this is every key
@@ -924,9 +963,11 @@ func (b0 SignInKey_builder) Build() *SignInKey {
 	_, _ = b, x
 	x.xxx_hidden_Id = b.Id
 	x.xxx_hidden_Alias = b.Alias
+	x.xxx_hidden_Name = b.Name
 	x.xxx_hidden_Methods = b.Methods
 	x.xxx_hidden_DateExpired = b.DateExpired
 	x.xxx_hidden_DateUsed = b.DateUsed
+	x.xxx_hidden_DateRevoked = b.DateRevoked
 	x.xxx_hidden_App = b.App
 	x.xxx_hidden_AppAlias = b.AppAlias
 	x.xxx_hidden_Scope = b.Scope
@@ -1565,14 +1606,16 @@ const file_app_me_proto_rawDesc = "" +
 	"\vcredentials\x18\x0e \x03(\v2\x18.roster.SignInCredentialR\vcredentials\x12%\n" +
 	"\x04keys\x18\x0f \x03(\v2\x11.roster.SignInKeyR\x04keys\x12/\n" +
 	"\x13provisioned_through\x18\x10 \x01(\tR\x12provisionedThrough\x12'\n" +
-	"\x06groups\x18\x11 \x03(\v2\x0f.roster.MeGroupR\x06groups\"\x88\x02\n" +
+	"\x06groups\x18\x11 \x03(\v2\x0f.roster.MeGroupR\x06groups\"\xdb\x02\n" +
 	"\tSignInKey\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12\x14\n" +
-	"\x05alias\x18\x04 \x01(\tR\x05alias\x12\x18\n" +
+	"\x05alias\x18\x04 \x01(\tR\x05alias\x12\x12\n" +
+	"\x04name\x18\x05 \x01(\tR\x04name\x12\x18\n" +
 	"\amethods\x18\b \x03(\tR\amethods\x12=\n" +
 	"\fdate_expired\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\x127\n" +
 	"\tdate_used\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampR\bdateUsed\x12\x10\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\bdateUsed\x12=\n" +
+	"\fdate_revoked\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\vdateRevoked\x12\x10\n" +
 	"\x03app\x18\x10 \x01(\fR\x03app\x12\x1b\n" +
 	"\tapp_alias\x18\x11 \x01(\tR\bappAlias\x12\x14\n" +
 	"\x05scope\x18\x12 \x01(\tR\x05scope\"\x95\x01\n" +
@@ -1637,21 +1680,22 @@ var file_app_me_proto_depIdxs = []int32{
 	10, // 8: roster.MeGetResponse.groups:type_name -> roster.MeGroup
 	12, // 9: roster.SignInKey.date_expired:type_name -> google.protobuf.Timestamp
 	12, // 10: roster.SignInKey.date_used:type_name -> google.protobuf.Timestamp
-	12, // 11: roster.SignInIdentity.date_created:type_name -> google.protobuf.Timestamp
-	12, // 12: roster.SignInCredential.date_rotated:type_name -> google.protobuf.Timestamp
-	12, // 13: roster.SignInCredential.date_unlocked:type_name -> google.protobuf.Timestamp
-	12, // 14: roster.MeEmail.date_verified:type_name -> google.protobuf.Timestamp
-	0,  // 15: roster.MeService.Get:input_type -> roster.MeGetRequest
-	1,  // 16: roster.MeService.SignOutEverywhere:input_type -> roster.MeSignOutEverywhereRequest
-	3,  // 17: roster.MeService.Leave:input_type -> roster.MeLeaveRequest
-	5,  // 18: roster.MeService.Get:output_type -> roster.MeGetResponse
-	2,  // 19: roster.MeService.SignOutEverywhere:output_type -> roster.MeSignOutEverywhereResponse
-	4,  // 20: roster.MeService.Leave:output_type -> roster.MeLeaveResponse
-	18, // [18:21] is the sub-list for method output_type
-	15, // [15:18] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	12, // 11: roster.SignInKey.date_revoked:type_name -> google.protobuf.Timestamp
+	12, // 12: roster.SignInIdentity.date_created:type_name -> google.protobuf.Timestamp
+	12, // 13: roster.SignInCredential.date_rotated:type_name -> google.protobuf.Timestamp
+	12, // 14: roster.SignInCredential.date_unlocked:type_name -> google.protobuf.Timestamp
+	12, // 15: roster.MeEmail.date_verified:type_name -> google.protobuf.Timestamp
+	0,  // 16: roster.MeService.Get:input_type -> roster.MeGetRequest
+	1,  // 17: roster.MeService.SignOutEverywhere:input_type -> roster.MeSignOutEverywhereRequest
+	3,  // 18: roster.MeService.Leave:input_type -> roster.MeLeaveRequest
+	5,  // 19: roster.MeService.Get:output_type -> roster.MeGetResponse
+	2,  // 20: roster.MeService.SignOutEverywhere:output_type -> roster.MeSignOutEverywhereResponse
+	4,  // 21: roster.MeService.Leave:output_type -> roster.MeLeaveResponse
+	19, // [19:22] is the sub-list for method output_type
+	16, // [16:19] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_app_me_proto_init() }

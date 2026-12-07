@@ -54,6 +54,17 @@ service ApiKeyService {
   // not a row set up on purpose before it is needed. The two are a `oneof`, so
   // a request carries one or neither, and neither is refused.
   rpc Issue(ApiKeyIssueRequest) returns (ApiKeyIssueResponse);
+
+  // Revoke permanently stops a key while retaining its metadata and lookup alias.
+  rpc Revoke(ApiKeyRevokeRequest) returns (ApiKeyRevokeResponse);
+}
+
+message ApiKeyRevokeRequest {
+  ApiKeyRef ref = 1;
+}
+
+message ApiKeyRevokeResponse {
+  google.protobuf.Timestamp date_revoked = 1;
 }
 
 message ApiKeyIssueRequest {
@@ -70,7 +81,7 @@ message ApiKeyIssueRequest {
     HolderRef holder = 5;
   }
 
-  // What somebody calls this key when deciding whether to revoke it.
+  // An explicit lookup alias. Omit to let the server generate one.
   string alias = 2 [features.field_presence = IMPLICIT];
 
   // What it may be used for, in full. Empty is refused rather than defaulted:
@@ -96,6 +107,9 @@ message ApiKeyIssueRequest {
   // it; an app that does not narrow by it has a key as wide as its methods.
   // Only with `app`, at most 256 bytes, and never changed. See `ApiKey.scope`.
   string scope = 7 [features.field_presence = IMPLICIT];
+
+  // The key's display name.
+  string name = 8 [features.field_presence = IMPLICIT];
 }
 
 message ApiKeyIssueResponse {

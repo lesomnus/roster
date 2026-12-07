@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test'
 
 import { kept, mirrors, movedOn } from './mirror.js'
 
+declare function getComputedStyle(element: unknown): { borderTopRightRadius: string; borderTopWidth: string; rowGap: string; gridTemplateColumns: string }
+
 // The admin console, as an operator uses it: sign in with the password `roster init`
 // took, stand a tenant up from the tenants screen -- which is the page
 // reaching the admin listener from another origin, with the session cookie
@@ -19,31 +21,38 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	await expect(page.locator('nav .who')).toHaveText(operator)
 
 	await page.locator('nav button', { hasText: 'tenants' }).click()
-	await expect(page.locator('h2', { hasText: 'tenants' })).toBeVisible()
-	await expect(page.getByRole('cell', { name: /contoso/ })).toBeVisible()
+	await expect(page.getByRole('table', { name: 'Tenant list' })).toBeVisible()
+	await expect(page.getByRole('link', { name: 'contoso', exact: true })).toBeVisible()
 
-	// Standing one up opens a focused drawer from the bar: the form is
-	// not on the screen until somebody asks for it, so the list has the room.
-	await page.locator('button.add', { hasText: 'stand one up' }).click()
+	// The sidebar opens the drawer beside the table.
+	await page.getByRole('button', { name: 'Add tenant', exact: true }).click()
 	const form = page.locator('.sheet .new-tenant form')
 	await form.locator('input[name=alias]').fill('fabrikam')
 	await form.locator('input[name=name]').fill('Fabrikam')
 	await form.locator('input[name=who]').fill('admin')
 	await form.locator('button[type=submit]').click()
 	await expect(page.locator('.sheet')).toHaveCount(0)
-	await expect(page.getByRole('cell', { name: /fabrikam/ })).toBeVisible()
+	await expect(page.getByRole('link', { name: 'fabrikam', exact: true })).toBeVisible()
 
-	// The filter is over what was read, and says so: `TenantService` has no
-	// `Search`, so the box narrows the page this screen already has.
-	await page.getByLabel('filter tenants').fill('fabri')
-	await expect(page.getByRole('cell', { name: /contoso/ })).toHaveCount(0)
-	await expect(page.getByRole('cell', { name: /fabrikam/ })).toBeVisible()
-	await page.getByLabel('filter tenants').fill('')
+	const search = page.getByRole('searchbox', { name: 'Search tenants' })
+	await search.fill('fabri')
+	await expect(page).toHaveURL(/\/tenant\?q=fabri$/)
+	await expect(page.getByRole('link', { name: 'contoso', exact: true })).toHaveCount(0)
+	await expect(page.getByRole('link', { name: 'fabrikam', exact: true })).toBeVisible()
+	await page.reload()
+	await expect(search).toHaveValue('fabri')
+	await expect(page.getByRole('link', { name: 'contoso', exact: true })).toHaveCount(0)
+	await search.fill('')
 
 	// Selecting a tenant puts its screens in the **sidebar**, which is the shape
 	// the user console has -- one console's worth of screens rather than a
 	// disclosure under a table row.
-	await page.locator('tr', { hasText: 'fabrikam' }).locator('button', { hasText: 'open' }).click()
+	const selected = page.getByRole('checkbox', { name: 'Select fabrikam', exact: true })
+	await selected.check()
+	await expect(selected).toBeChecked()
+	await expect(page.getByRole('checkbox', { name: 'Select all listed tenants' })).toBeChecked({ indeterminate: true })
+	await expect(page).toHaveURL(/\/tenant$/)
+	await page.getByRole('link', { name: 'fabrikam', exact: true }).click()
 
 	// Opening one lands on the tenant **itself** and not on its holders: the first
 	// thing somebody who just chose a customer wants is to know they chose the
@@ -51,21 +60,21 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	// asserted -- `h1` says which deployment and never which tenant, because a name
 	// in both places is a name somebody has to keep in step.
 	const head = page.locator('nav button.head')
-	await expect(page).toHaveURL(/\/tenants\/@fabrikam\/tenant$/)
+	await expect(page).toHaveURL(/\/tenant\/@fabrikam\/tenant$/)
 	await expect(head).toHaveText('fabrikam')
 	await expect(page.locator('.console-brand h1')).toHaveText('roster')
 
 	// And it is the tenant's own screen under it, with the alias it was reached by
 	// and the form that changes what it says about itself.
-	await expect(page.locator('section.within h3', { hasText: 'fabrikam' })).toBeVisible()
-	await expect(page.locator('h4', { hasText: /^what it is$/ })).toBeVisible()
+	await expect(page.getByRole('region', { name: 'Tenant identity' })).toContainText('fabrikam')
+	await expect(page.getByRole('region', { name: 'Configuration' })).toBeVisible()
 
 	// The place is in the address bar: back leaves the screen and stays in the app,
 	// forward returns, and a reload keeps it.
 	await page.goBack()
-	await expect(page).toHaveURL(/\/tenants$/)
+	await expect(page).toHaveURL(/\/tenant$/)
 	await page.goForward()
-	await expect(page).toHaveURL(/\/tenants\/@fabrikam\/tenant$/)
+	await expect(page).toHaveURL(/\/tenant\/@fabrikam\/tenant$/)
 	await page.reload()
 	await expect(head).toHaveText('fabrikam')
 
@@ -75,31 +84,28 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	await page.locator('nav button', { hasText: 'you' }).click()
 	await expect(page.locator('.console-brand h1')).toHaveText('roster')
 	await page.locator('nav button', { hasText: 'holders' }).click()
-	await expect(page).toHaveURL(/\/tenants\/@fabrikam\/holders$/)
-	await expect(page.getByRole('cell', { name: 'admin', exact: true }).first()).toBeVisible()
+	await expect(page).toHaveURL(/\/tenant\/@fabrikam\/holder$/)
+	await expect(page.getByRole('table', { name: 'Holder list' }).getByRole('link', { name: /\badmin$/ })).toBeVisible()
 
-	// How they arrive: a name added, then edited in place -- the note changes
-	// and the name, which the row is, is not offered. From the sidebar now.
+	// Add a hostname from the topbar, then edit its note from its row.
 	await page.locator('nav button', { hasText: 'hosts' }).click()
-	await expect(page).toHaveURL(/\/tenants\/@fabrikam\/hosts$/)
-	const names = page.locator('h4', { hasText: /^hosts$/ }).locator('xpath=..')
-	await names.locator('button.add', { hasText: 'add name' }).click()
-	const sheet = page.locator('.sheet')
-	await sheet.locator('input[name=name]').fill('fabrikam.test')
-	await sheet.locator('input[name=desc]').fill('staging')
-	await sheet.locator('button[type=submit]').click()
-	await expect(sheet).toHaveCount(0)
+	await expect(page).toHaveURL(/\/tenant\/@fabrikam\/host$/)
+	const names = page.getByRole('table', { name: 'Host list' })
+	await page.locator('.console-topbar').getByRole('button', { name: 'Add host', exact: true }).click()
+	const addHost = page.getByRole('dialog', { name: 'Add host', exact: true })
+	await addHost.getByRole('textbox', { name: 'Name', exact: true }).fill('fabrikam.test')
+	await addHost.getByRole('textbox', { name: 'Description' }).fill('staging')
+	await addHost.getByRole('button', { name: 'Confirm', exact: true }).click()
+	await expect(addHost).toHaveCount(0)
 
-	// The note is the second line of the name's own cell rather than a column of
-	// its own: what a row is called and what it is for are not the same size.
-	const row = names.locator('tr', { hasText: 'fabrikam.test' })
+	const row = names.getByRole('row', { name: /fabrikam\.test/ })
 	await expect(row).toContainText('staging')
-
-	await row.locator('button', { hasText: 'edit' }).click()
-	await expect(row.locator('input[name=name]')).toHaveCount(0)
-	await row.locator('input[name=desc]').fill('production')
-	await row.locator('button', { hasText: 'save' }).click()
-	await expect(names.locator('tr', { hasText: 'fabrikam.test' })).toContainText('production')
+	await row.getByRole('button', { name: 'fabrikam.test', exact: true }).click()
+	const editHost = page.getByRole('dialog', { name: 'Edit fabrikam.test', exact: true })
+	await expect(editHost.getByRole('textbox', { name: 'Name', exact: true })).toHaveCount(0)
+	await editHost.getByRole('textbox', { name: 'Description' }).fill('production')
+	await editHost.getByRole('button', { name: 'Save', exact: true }).click()
+	await expect(row).toContainText('production')
 })
 
 // A sign-out that could not clear this browser's copy of what the operator saw
@@ -121,4 +127,869 @@ test('a sign-out that leaves what was seen on this browser says so', async ({ pa
 
 	await expect(page.getByRole('alert')).toContainText('this browser still holds what you saw here')
 	await expect(page.locator('input[name=password]')).toBeVisible()
+})
+
+test('the tenant list scrolls inside the section and fetches later pages', async ({ page }) => {
+	test.setTimeout(90_000)
+	await page.setViewportSize({ width: 1280, height: 420 })
+	await page.goto(base)
+	await page.locator('input[name=alias]').fill(operator)
+	await page.locator('input[name=password]').fill(password)
+	await page.getByRole('button', { name: 'sign in', exact: true }).click()
+	await expect(page.locator('nav .who')).toHaveText(operator)
+
+	const add = new URL('/roster.TenantService/Add', base).href
+	for (let i = 0; i < 45; i++) {
+		const alias = `scroll-${String(i).padStart(2, '0')}`
+		const response = await page.request.post(add, {
+			data: { alias, name: `Tenant ${i}` },
+			headers: { 'Connect-Protocol-Version': '1' },
+		})
+		expect(response.ok(), await response.text()).toBe(true)
+	}
+
+	let nextRequests = 0
+	await page.route('**/roster.TenantService/List', async (route) => {
+		const body = route.request().postDataJSON() as { after?: string }
+		if (body.after && ++nextRequests === 1) {
+			await route.fulfill({ status: 503, json: { code: 'unavailable', message: 'Interrupted page' } })
+			return
+		}
+		await route.continue()
+	})
+
+	await page.reload()
+	const section = page.getByRole('region', { name: 'tenants', exact: true })
+	const scroll = page.getByRole('region', { name: 'tenants list' })
+	const rows = scroll.locator('tbody tr').filter({ has: page.getByRole('checkbox', { name: /^Select / }) })
+	await expect(rows).toHaveCount(20)
+	expect(nextRequests).toBe(0)
+	const sectionBounds = (await section.boundingBox())!
+	const scrollBounds = (await scroll.boundingBox())!
+	const tableBounds = (await scroll.getByRole('table').boundingBox())!
+	expect(sectionBounds.y + sectionBounds.height).toBe(420)
+	expect(tableBounds.x).toBe(scrollBounds.x)
+	expect(tableBounds.width).toBe(scrollBounds.width)
+
+	await scroll.press('End')
+	const retry = scroll.getByRole('button', { name: 'Retry' })
+	await expect(retry).toBeVisible()
+	await expect(rows).toHaveCount(20)
+	await retry.click()
+	await expect(rows).toHaveCount(40)
+	expect(nextRequests).toBe(2)
+
+	// A search with no match in the loaded rows continues through the rest.
+	await page.getByRole('searchbox', { name: 'Search tenants' }).fill('scroll-44')
+	await expect(scroll.getByRole('link', { name: 'scroll-44', exact: true })).toBeVisible()
+	await expect(rows).toHaveCount(1)
+	expect(nextRequests).toBe(3)
+})
+
+test('the holder table pages within its tenant and opens a holder directly', async ({ page }) => {
+	test.setTimeout(90_000)
+	await page.setViewportSize({ width: 1280, height: 420 })
+	await page.goto(base)
+	const root = page.locator('html')
+	await expect(root).toHaveCSS('font-family', /Geist Variable/)
+	await expect(root).toHaveCSS('--ui-font-mono', /Geist Mono Variable/)
+	expect(await root.evaluate(async (element) => {
+		const fonts = element.ownerDocument.fonts
+		const [sans, mono] = await Promise.all([
+			fonts.load('14px "Geist Variable"', 'Roster'),
+			fonts.load('14px "Geist Mono Variable"', 'Roster'),
+		])
+		return [sans.length, mono.length]
+	})).toEqual([1, 1])
+	await page.locator('input[name=alias]').fill(operator)
+	await page.locator('input[name=password]').fill(password)
+	await page.getByRole('button', { name: 'sign in', exact: true }).click()
+	await expect(page.locator('nav .who')).toHaveText(operator)
+
+	const headers = { 'Connect-Protocol-Version': '1' }
+	const other = await page.request.post(new URL('/roster.TenantService/Add', base).href, {
+		data: { alias: 'holders-other' }, headers,
+	})
+	expect(other.ok(), await other.text()).toBe(true)
+	const add = new URL('/roster.HolderService/Add', base).href
+	// An earlier row in another tenant must stay out of every page and search.
+	const outsider = await page.request.post(add, {
+		data: { tenant: { alias: 'holders-other' }, alias: 'outside-holder', name: 'Scrollable person' }, headers,
+	})
+	expect(outsider.ok(), await outsider.text()).toBe(true)
+	for (let i = 0; i < 45; i++) {
+		const alias = `holder-scroll-${String(i).padStart(2, '0')}`
+		const response = await page.request.post(add, {
+			data: { tenant: { alias: 'contoso' }, alias, name: 'Scrollable person' }, headers,
+		})
+		expect(response.ok(), await response.text()).toBe(true)
+	}
+
+	const email = new URL('/roster.EmailService/Add', base).href
+	for (const [tenant, alias, address] of [
+		['contoso', 'holder-scroll-44', 'first@example.com'],
+		['contoso', 'holder-scroll-00', 'later@example.com'],
+		['contoso', 'holder-scroll-00', 'second@example.com'],
+		['holders-other', 'outside-holder', 'outside@example.com'],
+	]) {
+		const response = await page.request.post(email, {
+			data: { holder: { slug: { tenant: { alias: tenant }, alias } }, address }, headers,
+		})
+		expect(response.ok(), await response.text()).toBe(true)
+	}
+	const emailRequests: number[] = []
+	page.on('request', (request) => {
+		if (request.url().endsWith('/roster.EmailService/List')) {
+			const body = request.postDataJSON() as { filters: unknown[] }
+			emailRequests.push(body.filters.length)
+		}
+	})
+
+	await page.goto(new URL('/tenants/@contoso/holders', base).href)
+	await expect(page).toHaveURL(/\/tenant\/@contoso\/holder$/)
+	const scroll = page.getByRole('region', { name: 'holders list' })
+	const table = scroll.getByRole('table', { name: 'Holder list' })
+	const rows = table.locator('tbody tr').filter({ has: page.getByRole('checkbox', { name: /^Select / }) })
+	await expect(rows).toHaveCount(20)
+	const columns = table.getByRole('columnheader')
+	expect(await columns.allTextContents()).toEqual(['', 'name', 'email.address', 'date_created'])
+	const widths = () => columns.evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().width))
+	expect(await widths()).toEqual([52, 216, 328, 184])
+	const gaps = await columns.evaluateAll((cells) =>
+		cells.slice(1).map((cell, i) => cell.getBoundingClientRect().left - cells[i]!.getBoundingClientRect().right))
+	expect(gaps).toEqual([0, 0, 0])
+	const firstDataRow = rows.first()
+	const firstCell = firstDataRow.getByRole('cell').first()
+	await expect(firstCell).toHaveCSS('padding-inline-end', '12px')
+	await expect(firstCell).toHaveCSS('padding-top', '2px')
+	await expect(firstCell).toHaveCSS('padding-bottom', '3px')
+	const cellBox = (await firstCell.boundingBox())!
+	await page.mouse.move(cellBox.x + cellBox.width - 4, cellBox.y + cellBox.height / 2)
+	await expect(firstDataRow.and(page.locator(':hover'))).toBeVisible()
+	await expect(firstDataRow).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+	await page.setViewportSize({ width: 390, height: 420 })
+	expect(await widths()).toEqual([52, 216, 328, 184])
+	await page.setViewportSize({ width: 1280, height: 420 })
+	const box = (await scroll.boundingBox())!
+	expect(box.y + box.height).toBe(420)
+	const first = firstDataRow.getByRole('checkbox', { name: 'Select holder-scroll-44', exact: true })
+	await expect(firstDataRow.getByText('first@example.com', { exact: true })).toBeVisible()
+	await expect(rows.nth(19).getByRole('checkbox', { name: 'Select holder-scroll-25', exact: true })).toBeAttached()
+	expect(emailRequests).toEqual([20])
+	const topbar = page.locator('.console-topbar')
+	const addHolder = topbar.getByRole('button', { name: 'Add holder', exact: true })
+	const actions = topbar.getByRole('button', { name: 'Holder actions', exact: true })
+	await expect(addHolder).toBeVisible()
+	await expect(addHolder).toHaveText('')
+	expect((await addHolder.boundingBox())!.x).toBeLessThan((await actions.boundingBox())!.x)
+	await actions.click()
+	await expect(page.getByRole('menuitem', { name: 'Open details' })).toBeDisabled()
+	await expect(page.getByRole('menuitem', { name: 'Suspend' })).toBeDisabled()
+	await expect(page.getByRole('menuitem', { name: 'Reinstate' })).toBeDisabled()
+	await page.keyboard.press('Escape')
+	await expect(actions).toHaveAttribute('aria-expanded', 'false')
+	const secondHolder = table.getByRole('checkbox', { name: 'Select holder-scroll-43', exact: true })
+	const thirdHolder = table.getByRole('checkbox', { name: 'Select holder-scroll-42', exact: true })
+	const firstHolderBox = (await first.boundingBox())!
+	const thirdHolderBox = (await thirdHolder.boundingBox())!
+	await page.mouse.move(firstHolderBox.x + firstHolderBox.width / 2, firstHolderBox.y + firstHolderBox.height / 2)
+	await page.mouse.down()
+	await expect(first).toBeChecked()
+	await page.mouse.move(thirdHolderBox.x + thirdHolderBox.width / 2, thirdHolderBox.y + thirdHolderBox.height / 2, { steps: 5 })
+	await expect(secondHolder).toBeChecked()
+	await expect(thirdHolder).toBeChecked()
+	await page.mouse.up()
+	await secondHolder.uncheck()
+	await thirdHolder.uncheck()
+	await expect(page).toHaveURL(/\/tenant\/@contoso\/holder$/)
+	await actions.click()
+	page.once('dialog', (dialog) => dialog.accept())
+	await page.getByRole('menuitem', { name: 'Suspend' }).click()
+	await expect(actions).toHaveAttribute('aria-expanded', 'false')
+	await actions.click()
+	await expect(page.getByRole('menuitem', { name: 'Suspend' })).toBeDisabled()
+	await page.getByRole('menuitem', { name: 'Reinstate' }).click()
+	await expect(actions).toHaveAttribute('aria-expanded', 'false')
+	await actions.click()
+	await expect(page.getByRole('menuitem', { name: 'Suspend' })).toBeEnabled()
+	await page.keyboard.press('Escape')
+	await scroll.press('End')
+	await expect(rows).toHaveCount(40)
+	await expect(rows.nth(20).getByRole('checkbox', { name: 'Select holder-scroll-24', exact: true })).toBeAttached()
+	await expect(scroll.getByRole('link', { name: /\boutside-holder$/ })).toHaveCount(0)
+
+	const search = page.getByRole('searchbox', { name: 'Search holders' })
+	await search.fill('holder-scroll-00')
+	const holder = scroll.getByRole('link', { name: 'Scrollable person holder-scroll-00', exact: true })
+	await expect(holder).toBeVisible()
+	const alias = holder.locator('small')
+	await expect(alias).toHaveText('holder-scroll-00')
+	await expect(alias).toHaveCSS('font-size', '11px')
+	const nameBox = (await holder.getByText('Scrollable person', { exact: true }).boundingBox())!
+	const aliasBox = (await alias.boundingBox())!
+	expect(aliasBox.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height)
+	await expect(rows).toHaveCount(1)
+	await expect(rows.getByText('later@example.com', { exact: true })).toBeVisible()
+	await expect(rows.getByText('+1', { exact: true })).toBeVisible()
+	await expect(scroll.getByText('outside@example.com')).toHaveCount(0)
+	expect(emailRequests.every((size) => size > 1 && size <= 20)).toBe(true)
+	for (let i = 0; i < 18; i++) {
+		const response = await page.request.post(email, {
+			data: { holder: { slug: { tenant: { alias: 'contoso' }, alias: 'holder-scroll-00' } }, address: `extra-${i}@example.com` }, headers,
+		})
+		expect(response.ok(), await response.text()).toBe(true)
+	}
+	await holder.click()
+	await expect(page).toHaveURL(/\/tenant\/@contoso\/holder\/holder-scroll-00$/)
+	const identity = page.locator('.holder-profile-identity')
+	const detailAlias = identity.locator('small')
+	await expect(detailAlias).toHaveText('holder-scroll-00')
+	await expect(identity.getByRole('heading', { name: 'Scrollable person' })).toBeVisible()
+	await expect(topbar.getByRole('searchbox')).toHaveCount(0)
+	const profile = page.locator('form.profile')
+	const displayName = profile.getByRole('textbox', { name: 'display name' })
+	await expect(displayName).toBeVisible()
+	await expect(profile.locator('input[placeholder]')).toHaveCount(1)
+	await expect(profile.getByRole('textbox', { name: 'locale' })).toHaveAttribute('placeholder', 'e.g. ko-KR')
+	const back = topbar.getByRole('button', { name: 'Back to holders', exact: true })
+	await expect(back).toHaveText('')
+	await expect(back.locator('svg')).toBeVisible()
+	const contact = page.getByRole('group', { name: 'Profile and contact' })
+	const access = page.getByRole('group', { name: 'Sign-in and access' })
+	const emailSection = contact.getByRole('region', { name: 'Identities' })
+	await expect(contact.locator('section.holder-identities + section')).toHaveAttribute('aria-label', 'Teams')
+	const identityCards = emailSection.locator('.holder-identity-card')
+	const addAddress = emailSection.getByRole('button', { name: 'Add identity' })
+	const addIdentity = page.getByRole('dialog', { name: 'Add identity' })
+	const addressInput = addIdentity.getByRole('textbox', { name: 'Email address' })
+	const addressViewport = emailSection.locator('[data-scroll-area="viewport"]')
+	const expectIdentityGrid = async () => {
+		const { viewportHeight, rowHeight, gap, columns, scrollWidth, width } = await addressViewport.evaluate((viewport) => {
+			const grid = viewport.querySelector('.holder-identities-grid')!
+			const style = getComputedStyle(grid)
+			return {
+				viewportHeight: viewport.getBoundingClientRect().height,
+				rowHeight: grid.firstElementChild!.getBoundingClientRect().height,
+				gap: parseFloat(style.rowGap),
+				columns: style.gridTemplateColumns.split(' ').length,
+				scrollWidth: viewport.scrollWidth,
+				width: viewport.clientWidth,
+			}
+		})
+		expect((viewportHeight - gap) / rowHeight).toBeCloseTo(1.75)
+		expect(columns).toBe(3)
+		expect(scrollWidth).toBe(width)
+	}
+	await expect(emailSection.getByRole('heading', { name: 'Identities' })).toBeVisible()
+	await expect(identityCards).toHaveCount(20)
+	await expect(addAddress).toHaveText('')
+	await expect(addAddress.locator('svg')).toBeVisible()
+	await expect(emailSection.getByRole('scrollbar', { name: 'Scroll identities' })).toBeAttached()
+	await expectIdentityGrid()
+	await identityCards.first().click()
+	const identityDetails = page.getByRole('dialog', { name: 'Identity details' })
+	await expect(identityDetails.getByText('Email', { exact: true })).toBeVisible()
+	await identityDetails.getByRole('button', { name: 'Close', exact: true }).click()
+	await expect(identityDetails).toHaveCount(0)
+	const keys = access.locator('section.keys')
+	const keysTable = keys.getByRole('table', { name: 'API keys' })
+	const addKey = keys.getByRole('button', { name: 'Add API key' })
+	const keyActions = keys.getByRole('button', { name: 'API key actions' })
+	await expect(keys.getByRole('heading', { name: 'keys' })).toBeVisible()
+	await expect(keysTable.getByRole('columnheader')).toHaveText(['', 'name', 'methods', 'used'])
+	await expect(keysTable.getByRole('columnheader', { name: 'name', exact: true })).toHaveCSS('width', '100px')
+	await expect(keysTable.getByText('No API keys')).toBeVisible()
+	await expect(keys.locator('form')).toHaveCount(0)
+	await expect(addKey).toHaveText('')
+	await expect(addKey.locator('svg')).toBeVisible()
+	const profileSection = contact.locator('section.profile')
+	await expect(profileSection.getByRole('heading', { name: 'profile', exact: true })).toHaveCount(0)
+	const photo = profileSection.getByRole('button', { name: 'Change profile photo' })
+	await expect(photo).toHaveCSS('border-radius', '50%')
+	await expect(photo).toHaveCSS('width', '48px')
+	await expect(photo).toHaveCSS('height', '48px')
+	await expect(photo).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+	await expect(photo.locator('img')).toHaveCount(0)
+	await expect(profileSection).toHaveCSS('border-top-right-radius', '2px')
+	const photoBox = (await photo.boundingBox())!
+	const identityBox = (await identity.boundingBox())!
+	expect(photoBox.y + photoBox.height / 2).toBeCloseTo(identityBox.y + identityBox.height / 2)
+	const profileBox = (await profileSection.boundingBox())!
+	const inputBox = (await displayName.boundingBox())!
+	const employeeNoBox = (await profile.getByRole('textbox', { name: 'employee no' }).boundingBox())!
+	const departmentBox = (await profile.getByRole('textbox', { name: 'department' }).boundingBox())!
+	const titleBox = (await profile.getByRole('textbox', { name: 'title' }).boundingBox())!
+	expect(inputBox.y).toBeCloseTo(employeeNoBox.y)
+	expect(departmentBox.y).toBeCloseTo(titleBox.y)
+	expect(inputBox.x - profileBox.x).toBeCloseTo(profileBox.x + profileBox.width - employeeNoBox.x - employeeNoBox.width)
+	const file = profileSection.locator('input[type=file]')
+	for (const [name, buffer, message] of [
+		[`${'oversized-portrait-'.repeat(6)}.png`, Buffer.alloc(2 * 1024 * 1024 + 1), 'larger than 2 MiB'],
+		['invalid.png', Buffer.from('not an image'), 'not an image'],
+	] as const) {
+		await file.setInputFiles({ name, mimeType: 'image/png', buffer })
+		const alert = page.getByRole('alert').filter({ hasText: message })
+		await expect(alert).toBeVisible()
+		expect(await profileSection.boundingBox()).toEqual(profileBox)
+		expect(await identity.boundingBox()).toEqual(identityBox)
+		expect(await displayName.boundingBox()).toEqual(inputBox)
+		await page.keyboard.press('Escape')
+		await expect(alert).toHaveCount(0)
+	}
+	const changes = profileSection.getByRole('group', { name: 'Profile changes' })
+	const cancel = changes.getByRole('button', { name: 'Cancel' })
+	const save = changes.getByRole('button', { name: 'Save' })
+	await expect(cancel).toBeDisabled()
+	await expect(save).toBeDisabled()
+	await expect(cancel).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+	await expect(save).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+	const changesBox = (await changes.boundingBox())!
+	expect(changesBox.x + changesBox.width).toBeCloseTo(employeeNoBox.x + employeeNoBox.width)
+	expect(changesBox.y).toBeGreaterThanOrEqual((await profile.boundingBox())!.y + (await profile.boundingBox())!.height)
+	const beforeEdit = await displayName.inputValue()
+	await displayName.fill('Unsaved person')
+	await expect(save).toBeEnabled()
+	await save.hover()
+	await expect(save).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+	await cancel.click()
+	await expect(displayName).toHaveValue(beforeEdit)
+	await expect(cancel).toBeDisabled()
+	await expect(save).toBeDisabled()
+	await expect(profile.getByRole('textbox', { name: 'picture url' })).toHaveCount(0)
+	await displayName.fill('Unsaved person')
+	await save.scrollIntoViewIfNeeded()
+	const beforeFailedSave = await profileSection.boundingBox()
+	const updateProfileUrl = '**/roster.HolderService/Update'
+	await page.route(updateProfileUrl, (route) => route.fulfill({
+		status: 400,
+		json: { code: 'invalid_argument', message: 'Test refusal for profile update' },
+	}))
+	await save.click()
+	await expect(page.getByRole('alert')).toContainText('Test refusal for profile update')
+	expect(await profileSection.boundingBox()).toEqual(beforeFailedSave)
+	await cancel.click()
+	await expect(page.getByRole('alert')).toHaveCount(0)
+	await page.unroute(updateProfileUrl)
+	await displayName.fill('Edited person')
+	await save.click()
+	await expect(identity.getByRole('heading', { name: 'Edited person' })).toBeVisible()
+	await expect(save).toBeDisabled()
+	await expect(profileSection.getByText('saved', { exact: true })).toHaveCount(0)
+	expect((await profileSection.boundingBox())!.height).toBeCloseTo(profileBox.height)
+	const contactBox = (await contact.boundingBox())!
+	const accessBox = (await access.boundingBox())!
+	expect(accessBox.x - contactBox.x - contactBox.width).toBeCloseTo(4)
+	expect(accessBox.y).toBe(contactBox.y)
+	const keysBox = (await keys.boundingBox())!
+	expect(keysBox.y + keysBox.height).toBeCloseTo(contactBox.y + contactBox.height)
+	const detailViewport = page.locator('.holder-detail-viewport')
+	const detailLayout = page.locator('.holder-detail-scroll').locator('..')
+	const layoutBox = (await detailLayout.boundingBox())!
+	expect(accessBox.x + accessBox.width).toBeCloseTo(layoutBox.x + layoutBox.width)
+	const barTop = (await topbar.boundingBox())!.y
+	await page.getByRole('scrollbar', { name: 'Scroll holder details' }).press('End')
+	await expect.poll(() => detailViewport.evaluate((area) => area.scrollTop)).toBeGreaterThan(0)
+	expect((await topbar.boundingBox())!.y).toBe(barTop)
+	expect(await detailViewport.evaluate((area) => {
+		const screen = area.ownerDocument.documentElement
+		return screen.scrollHeight - screen.clientHeight
+	})).toBe(0)
+	await page.setViewportSize({ width: 390, height: 700 })
+	const mobileContact = (await contact.boundingBox())!
+	const mobileAccess = (await access.boundingBox())!
+	expect(mobileAccess.x).toBe(mobileContact.x)
+	expect(mobileAccess.y).toBeGreaterThan(mobileContact.y + mobileContact.height)
+	await expectIdentityGrid()
+	await page.setViewportSize({ width: 1280, height: 420 })
+
+	const controls = access.getByRole('group', { name: 'Holder controls' })
+	const addTotp = controls.getByRole('button', { name: 'Add TOTP' })
+	const totpDialog = page.getByRole('dialog', { name: 'Add TOTP' })
+	const passwordCard = access.getByRole('region', { name: 'Sign-In Methods' }).getByRole('button').first()
+	const passwordDialog = page.getByRole('dialog', { name: 'Password', exact: true })
+	const setPassword = passwordDialog.getByRole('button', { name: 'Set', exact: true })
+	await expect(access.getByRole('heading', { name: 'Account actions' })).toHaveCount(0)
+	await expect(passwordCard).toHaveAccessibleName('PW Not set')
+
+	for (const { trigger, modal, rpc, prepare } of [
+		{ trigger: passwordCard, modal: passwordDialog, rpc: 'CredentialService/Issue', prepare: () => setPassword.click() },
+		{ trigger: addTotp, modal: totpDialog, rpc: 'CredentialService/Enrol', prepare: () => expect(totpDialog.getByRole('textbox', { name: 'Authenticator name' })).toBeVisible() },
+	]) {
+		await trigger.click()
+		await prepare()
+		await page.route(`**/roster.${rpc}`, (route) => route.fulfill({
+			status: 400,
+			json: { code: 'invalid_argument', message: `Test refusal for ${rpc}` },
+		}), { times: 1 })
+		const beforeDialog = await modal.boundingBox()
+		const beforeAccess = await access.boundingBox()
+		await modal.getByRole('button', { name: 'Confirm' }).click()
+		const refusal = page.getByRole('alert').filter({ hasText: `Test refusal for ${rpc}` })
+		await expect(refusal).toBeVisible()
+		expect(await modal.boundingBox()).toEqual(beforeDialog)
+		expect(await access.boundingBox()).toEqual(beforeAccess)
+		await page.keyboard.press('Escape')
+		await expect(refusal).toHaveCount(0)
+		await expect(modal).toBeVisible()
+		await modal.getByRole('button', { name: 'Close', exact: true }).click()
+		await expect(modal).toHaveCount(0)
+		await expect(trigger).toBeFocused()
+	}
+
+	const signOut = controls.getByRole('button', { name: 'Sign out everywhere' })
+	await page.route('**/roster.HolderService/Invalidate', (route) => route.fulfill({
+		status: 400,
+		json: { code: 'invalid_argument', message: 'Test refusal for HolderService/Invalidate' },
+	}), { times: 1 })
+	await signOut.scrollIntoViewIfNeeded()
+	const beforeAccess = await access.boundingBox()
+	await signOut.click()
+	const signOutRefusal = page.getByRole('alert').filter({ hasText: 'Test refusal for HolderService/Invalidate' })
+	await expect(signOutRefusal).toBeVisible()
+	expect(await access.boundingBox()).toEqual(beforeAccess)
+	await page.keyboard.press('Escape')
+	await expect(signOutRefusal).toHaveCount(0)
+
+	await addAddress.click()
+	await addressInput.fill('retry@example.com')
+	const confirmAddress = addIdentity.getByRole('button', { name: 'Confirm', exact: true })
+	await page.route('**/roster.EmailService/Add', (route) => route.fulfill({
+		status: 400,
+		json: { code: 'invalid_argument', message: 'Test refusal for EmailService/Add' },
+	}), { times: 1 })
+	const beforeAddress = await emailSection.boundingBox()
+	const beforeAddressDialog = await addIdentity.boundingBox()
+	await confirmAddress.click()
+	const addressRefusal = page.getByRole('alert').filter({ hasText: 'Test refusal for EmailService/Add' })
+	await expect(addressRefusal).toBeVisible()
+	expect(await addIdentity.boundingBox()).toEqual(beforeAddressDialog)
+	expect(await emailSection.boundingBox()).toEqual(beforeAddress)
+	await page.keyboard.press('Escape')
+	await expect(addressRefusal).toHaveCount(0)
+	await expect(addIdentity).toBeVisible()
+
+	const detailScrollTop = await detailViewport.evaluate((area) => area.scrollTop)
+	await page.emulateMedia({ reducedMotion: 'no-preference' })
+	const insertedAddress = emailSection.getByRole('button', { name: 'retry@example.com', exact: true })
+	await Promise.all([
+		expect.poll(() => insertedAddress.evaluateAll((cards) => cards.some((card) => {
+			const animations = card.getAnimations() as { effect: { getKeyframes(): { transform?: string }[] } | null }[]
+			return animations.some(({ effect }) => effect?.getKeyframes()[0]?.transform === 'translateY(12px)')
+		})), { intervals: [16], timeout: 5000 }).toBe(true),
+		confirmAddress.click(),
+	])
+	await expect(addIdentity).toHaveCount(0)
+	await expect(identityCards).toHaveCount(21)
+	await expect(insertedAddress).toBeInViewport()
+	await expect.poll(() => addressViewport.evaluate((area) => area.scrollHeight - area.clientHeight - area.scrollTop)).toBeLessThan(1)
+	expect((await emailSection.boundingBox())!.height).toBe(beforeAddress!.height)
+	expect(await detailViewport.evaluate((area) => area.scrollTop)).toBe(detailScrollTop)
+	await expectIdentityGrid()
+
+	await page.route('**/roster.CredentialService/Issue', (route) => route.fulfill({
+		json: { secret: 'test-only-issued-password' },
+	}), { times: 1 })
+	await passwordCard.scrollIntoViewIfNeeded()
+	const beforeIssue = await controls.boundingBox()
+	await passwordCard.click()
+	await expect(passwordDialog.getByText('Not set', { exact: true })).toBeVisible()
+	await setPassword.click()
+	await passwordDialog.getByRole('button', { name: 'Confirm' }).click()
+	const newPassword = passwordDialog.getByRole('textbox', { name: 'New password' })
+	await expect(newPassword).toHaveValue('test-only-issued-password')
+	expect(await controls.boundingBox()).toEqual(beforeIssue)
+	const expectPasswordInsets = async () => {
+		const insets = await newPassword.evaluate((field) => {
+			const body = field.closest('.card-body')!.getBoundingClientRect()
+			const result = field.closest('.login-method-secret')!
+			const label = result.querySelector('label')!.getBoundingClientRect()
+			const note = result.querySelector('.password-issue-note')!
+			const text = field.ownerDocument.createRange()
+			text.selectNodeContents(note)
+			const input = field.getBoundingClientRect()
+			return { left: input.left - body.left, right: body.right - input.right, label: label.left, note: text.getBoundingClientRect().left }
+		})
+		expect(insets.left).toBeCloseTo(insets.right)
+		expect(insets.note).toBeCloseTo(insets.label)
+	}
+	await expectPasswordInsets()
+	await page.setViewportSize({ width: 390, height: 185 })
+	const passwordScrollbar = passwordDialog.getByRole('scrollbar', { name: 'Scroll password details' })
+	await expect(passwordScrollbar).toBeAttached()
+	await expectPasswordInsets()
+	const passwordFrame = (await passwordDialog.locator('.floating-card').boundingBox())!
+	const passwordHandle = (await passwordScrollbar.locator('[data-scroll-area="handle"]').boundingBox())!
+	expect(passwordHandle.x).toBeGreaterThan(passwordFrame.x + passwordFrame.width)
+	await page.setViewportSize({ width: 1280, height: 420 })
+	await passwordDialog.getByRole('button', { name: 'Done' }).click()
+	await expect(passwordDialog).toHaveCount(0)
+	await expect(passwordCard).toBeFocused()
+
+	const keyDialog = page.getByRole('dialog', { name: 'Add API key' })
+	const keyName = keyDialog.getByRole('textbox', { name: 'key name' })
+	const keyExpiry = keyDialog.getByRole('button', { name: /^expires:/ })
+	const keyMethods = keyDialog.getByRole('textbox', { name: 'allowed methods' })
+	const confirmKey = keyDialog.getByRole('button', { name: 'Confirm' })
+	const expires = new Date().toISOString().slice(0, 10)
+	const chooseExpiry = async () => {
+		await keyExpiry.click()
+		const calendar = keyDialog.getByRole('dialog', { name: 'Calendar for expires' })
+		await calendar.locator(`[data-date="${expires}"]`).click()
+		await expect(keyExpiry).toHaveText(expires)
+	}
+	const methods = ['/roster.HolderService/Get', '/roster.MeService/Get'] as const
+	await addKey.click()
+	await expect(keyName).toBeFocused()
+	const closeKey = keyDialog.getByRole('button', { name: 'Close' })
+	await expect(keyDialog.locator('.card-heading')).toHaveCSS('height', '24px')
+	await expect(closeKey).toHaveCSS('height', '24px')
+	await expect(closeKey).toHaveCSS('width', '40px')
+	await expect(confirmKey).toBeDisabled()
+	await keyName.fill('discarded')
+	await chooseExpiry()
+	const methodsArea = keyDialog.locator('.key-methods-scroll')
+	await expect(keyMethods).toHaveCSS('resize', 'none')
+	await expect(methodsArea).toHaveCSS('height', '120px')
+	await keyMethods.fill(Array(15).fill(methods[0]).join('\n'))
+	const methodsScrollbar = keyDialog.getByRole('scrollbar', { name: 'Scroll allowed methods' })
+	await expect(methodsScrollbar).toBeAttached()
+	await methodsScrollbar.press('End')
+	await expect.poll(() => methodsArea.locator('[data-scroll-area="viewport"]').evaluate((viewport) => viewport.scrollTop)).toBeGreaterThan(0)
+	await expect(methodsArea).toHaveCSS('height', '120px')
+	await keyMethods.fill(methods[0])
+	await confirmKey.hover()
+	const nameBounds = (await keyName.boundingBox())!
+	const expiryBounds = (await keyExpiry.boundingBox())!
+	expect(expiryBounds.y).toBeCloseTo(nameBounds.y)
+	expect(expiryBounds.x - nameBounds.x - nameBounds.width).toBeCloseTo(8)
+	const inputSurface = await keyName.evaluate((input) => {
+		const style = input.ownerDocument.defaultView!.getComputedStyle(input)
+		return { background: style.backgroundColor, radius: style.borderRadius }
+	})
+	await expect(keyExpiry).toHaveCSS('background-color', inputSurface.background)
+	await expect(keyExpiry).toHaveCSS('border-radius', inputSurface.radius)
+	await expect(keyExpiry).toHaveCSS('border-top-width', '0px')
+	await expect(keyExpiry).toHaveCSS('box-shadow', 'none')
+	const keyBody = (await keyDialog.locator('.card-body').boundingBox())!
+	expect(nameBounds.x - keyBody.x).toBeCloseTo(keyBody.x + keyBody.width - expiryBounds.x - expiryBounds.width)
+	const keyNameLabel = (await keyDialog.locator('label').filter({ hasText: /^key name$/ }).boundingBox())!
+	const keyExpiryLabel = (await keyDialog.locator('label').filter({ hasText: /^expires$/ }).boundingBox())!
+	expect(keyExpiryLabel.x - expiryBounds.x).toBeCloseTo(keyNameLabel.x - nameBounds.x)
+	await page.keyboard.press('Escape')
+	await expect(addKey).toBeFocused()
+	await addKey.click()
+	await expect(keyName).toHaveValue('discarded')
+	await expect(keyExpiry).toHaveText(expires)
+	await expect(keyMethods).toHaveValue(methods[0])
+	await page.mouse.click(2, 2)
+	await expect(addKey).toBeFocused()
+	await addKey.click()
+	await expect(keyName).toHaveValue('discarded')
+	await expect(keyExpiry).toHaveText(expires)
+	await expect(keyMethods).toHaveValue(methods[0])
+	await closeKey.click()
+	await expect(addKey).toBeFocused()
+	await addKey.click()
+	await expect(keyName).toHaveValue('discarded')
+	await expect(keyExpiry).toHaveText(expires)
+	await expect(keyMethods).toHaveValue(methods[0])
+	await keyDialog.getByRole('button', { name: 'Cancel' }).click()
+	await expect(addKey).toBeFocused()
+	await addKey.click()
+	await expect(keyName).toHaveValue('')
+	await expect(keyExpiry).toHaveText('never expires')
+	await expect(keyMethods).toHaveValue('')
+	const displayKeyName = 'Layout test key'
+	await keyName.fill(displayKeyName)
+	await keyMethods.fill('  \n\n  ')
+	await expect(confirmKey).toBeDisabled()
+	await keyMethods.fill(`  ${methods[0]}  \r\n\r\n  ${methods[1]}  \r\n`)
+	await chooseExpiry()
+	await page.route('**/roster.ApiKeyService/Issue', (route) => route.fulfill({
+		status: 400,
+		json: { code: 'invalid_argument', message: 'Test refusal for ApiKeyService/Issue' },
+	}), { times: 1 })
+	const confirmBackground = () => confirmKey.evaluate(async (button) => {
+		const animations = button.getAnimations() as { finished: Promise<unknown> }[]
+		await Promise.allSettled(animations.map((animation) => animation.finished))
+		return button.ownerDocument.defaultView!.getComputedStyle(button).backgroundColor
+	})
+	await confirmKey.hover()
+	const hoverBackground = await confirmBackground()
+	expect(hoverBackground).not.toBe('rgba(0, 0, 0, 0)')
+	const beforeKeyForm = await keyDialog.locator('form').boundingBox()
+	const beforeConfirm = await confirmKey.boundingBox()
+	await confirmKey.click()
+	const keyError = keyDialog.getByRole('dialog', { name: 'Error', exact: true })
+	await expect(keyError.getByRole('alert')).toContainText('Test refusal for ApiKeyService/Issue')
+	await expect(keyError).toHaveCSS('width', '320px')
+	await expect(keyError).toHaveCSS('backdrop-filter', 'blur(24px)')
+	await expect(keyError).toHaveCSS('border-top-width', '1px')
+	await expect(keyError).toHaveCSS('border-top-color', 'rgb(104, 43, 51)')
+	expect(await keyDialog.locator('form').boundingBox()).toEqual(beforeKeyForm)
+	expect(await confirmKey.boundingBox()).toEqual(beforeConfirm)
+	await expect(keyName).toHaveValue(displayKeyName)
+	await confirmKey.focus()
+	await keyError.focus()
+	await keyError.hover()
+	await expect(keyError).toBeFocused()
+	await expect(confirmKey).not.toBeFocused()
+	expect(await confirmBackground()).toBe(hoverBackground)
+	await expect(confirmKey).toHaveCSS('outline-style', 'none')
+	await keyName.focus()
+	await expect(keyError).toHaveCount(0)
+	await expect(confirmKey).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+	const keyFrame = keyDialog.locator('.floating-card')
+	const beforeKeyFrame = await keyFrame.boundingBox()
+	const sameDialog = await keyDialog.elementHandle()
+	const issueResponse = page.waitForResponse((response) => response.url().endsWith('/roster.ApiKeyService/Issue') && response.ok())
+	await confirmKey.click()
+	const keyToken = keyDialog.getByRole('textbox', { name: 'API key token' })
+	await expect(keyToken).toHaveValue(/^(rt|rk)_/)
+	await expect(keyToken).not.toBeEditable()
+	await expect(keyToken).toHaveCSS('font-family', /Geist Mono/)
+	expect(await sameDialog!.evaluate((dialog) => dialog.isConnected && dialog.hasAttribute('open'))).toBe(true)
+	expect(await keyFrame.boundingBox()).toEqual(beforeKeyFrame)
+	await expect(keyToken).toBeFocused()
+	await page.keyboard.press('Tab')
+	await page.keyboard.press('Shift+Tab')
+	await expect(keyToken).toBeFocused()
+	await expect(keyToken).toHaveCSS('outline-width', '2px')
+	await expect.poll(() => keyToken.evaluate((input) => {
+		const clip = input.closest('[data-sliding-pages]')!.getBoundingClientRect()
+		const field = input.getBoundingClientRect()
+		const style = input.ownerDocument.defaultView!.getComputedStyle(input)
+		const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
+		return field.left - clip.left >= ring && clip.right - field.right >= ring
+	})).toBe(true)
+	const { key } = await (await issueResponse).json() as { key: { name: string; alias: string } }
+	expect(key.name).toBe(displayKeyName)
+	expect(key.alias).toMatch(/^[a-z][a-z0-9-]*$/)
+	await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(base).origin })
+	await keyToken.click()
+	await expect(keyDialog.getByRole('status')).toHaveText('Copied')
+	const token = await keyToken.inputValue()
+	expect(await page.evaluate(async (expected) => {
+		const { clipboard } = (globalThis as unknown as { navigator: { clipboard: { readText: () => Promise<string> } } }).navigator
+		return await clipboard.readText() === expected
+	}, token)).toBe(true)
+	await keyDialog.getByRole('button', { name: 'Done' }).click()
+	await expect(keyDialog).toHaveCount(0)
+	await page.reload()
+	const newKeyRow = keysTable.getByRole('row').filter({ hasText: displayKeyName })
+	await expect(newKeyRow.getByRole('cell')).toHaveText([
+		'', new RegExp(`^${displayKeyName}Expires `), `${methods[0]}+1`, 'Never',
+	])
+	await expect(newKeyRow.locator('time')).toHaveAttribute('datetime', `${expires}T23:59:59.999Z`)
+	await newKeyRow.getByRole('checkbox', { name: `Select API key ${displayKeyName}` }).check()
+	await expect(page.getByRole('dialog', { name: `API key ${displayKeyName}` })).toHaveCount(0)
+	await keyActions.click()
+	await expect(page.getByRole('menuitem', { name: 'Erase', exact: true })).toBeEnabled()
+	await expect(page.getByRole('menuitem', { name: /^(Revoke|Erase)$/ }).locator('[data-menu-item-icon] svg')).toHaveCount(2)
+	await page.getByRole('menuitem', { name: 'Revoke', exact: true }).click()
+	await expect(newKeyRow.locator('.key-expiry')).toHaveText(/^Revoked /)
+	await page.reload()
+	await expect(newKeyRow.locator('.key-expiry')).toHaveText(/^Revoked /)
+	await newKeyRow.getByRole('checkbox', { name: `Select API key ${displayKeyName}` }).check()
+	await keyActions.click()
+	await expect(page.getByRole('menuitem', { name: 'Revoke', exact: true })).toBeDisabled()
+	await page.getByRole('menuitem', { name: 'Erase', exact: true }).click()
+	await expect(newKeyRow).toHaveCount(0)
+	await expect(keysTable.getByText('No API keys')).toBeVisible()
+
+	await back.click()
+
+	await search.fill('holder-scroll-00')
+	await scroll.getByRole('checkbox', { name: 'Select holder-scroll-00', exact: true }).check()
+	await actions.click()
+	await page.getByRole('menuitem', { name: 'Open details' }).click()
+	await expect(page).toHaveURL(/\/tenant\/@contoso\/holder\/holder-scroll-00$/)
+	await expect(detailAlias).toHaveText('holder-scroll-00')
+	await page.goBack()
+	await expect(page).toHaveURL(/\/tenant\/@contoso\/holder$/)
+	await expect(table).toBeVisible()
+	await page.goForward()
+	await expect(page).toHaveURL(/\/tenant\/@contoso\/holder\/holder-scroll-00$/)
+	await expect(detailAlias).toHaveText('holder-scroll-00')
+	await page.reload()
+	await expect(identity.getByRole('heading', { name: 'Edited person' })).toBeVisible()
+	await page.getByRole('button', { name: 'Back to holders', exact: true }).click()
+	await expect(table).toBeVisible()
+
+	await page.emulateMedia({ reducedMotion: 'reduce' })
+	await addHolder.click()
+	const dialog = page.getByRole('dialog', { name: 'Add holder' })
+	const close = dialog.getByRole('button', { name: 'Close', exact: true })
+	await expect(dialog.locator('.card-heading')).toHaveCSS('height', '24px')
+	await expect(close).toHaveCSS('height', '24px')
+	await expect(dialog.locator('[data-scroll-area="content"]')).toHaveCSS('padding', '24px 10px')
+	const layout = await close.evaluate((button) => {
+		function center(element: Pick<typeof button, 'getBoundingClientRect'>) {
+			const bounds = element.getBoundingClientRect()
+			const radius = parseFloat(getComputedStyle(element).borderTopRightRadius)
+			return { x: bounds.right - radius, y: bounds.top + radius }
+		}
+
+		const card = button.closest('.floating-card')!
+		const heading = button.closest('.card-heading')!
+		const body = card.querySelector('.card-body')!
+		const field = body.querySelector('input[name=name]')!.getBoundingClientRect()
+		const bodyBounds = body.getBoundingClientRect()
+		const border = parseFloat(getComputedStyle(card).borderTopWidth)
+		return {
+			outer: center(card),
+			inner: center(button),
+			headingGap: body.getBoundingClientRect().top - heading.getBoundingClientRect().bottom,
+			closeInset: button.getBoundingClientRect().top - card.getBoundingClientRect().top - border,
+			fieldLeft: field.left - bodyBounds.left,
+			fieldRight: bodyBounds.right - field.right,
+		}
+	})
+	expect(layout.inner.x).toBeCloseTo(layout.outer.x)
+	expect(layout.inner.y).toBeCloseTo(layout.outer.y)
+	expect(layout.headingGap).toBe(4)
+	expect(layout.headingGap).toBeCloseTo(layout.closeInset)
+	expect(layout.fieldLeft).toBeCloseTo(layout.fieldRight)
+	const form = dialog.locator('form')
+	const aliasInput = form.locator('input[name=alias]')
+	const nameInput = form.getByRole('textbox', { name: 'name', exact: true })
+	const confirm = dialog.locator('.card-footer').getByRole('button', { name: 'Confirm', exact: true })
+	await expect(form.locator('input[placeholder]')).toHaveCount(0)
+	await expect(form.getByRole('textbox').first()).toHaveAttribute('name', 'name')
+	await expect(nameInput).toBeFocused()
+
+	await page.setViewportSize({ width: 390, height: 185 })
+	const scrollbar = dialog.getByRole('scrollbar', { name: 'Scroll holder form' })
+	await scrollbar.hover()
+	const card = (await dialog.locator('.floating-card').boundingBox())!
+	const handle = (await scrollbar.locator('[data-scroll-area="handle"]').boundingBox())!
+	expect(handle.x).toBeGreaterThan(card.x + card.width)
+	const viewport = dialog.locator('[data-scroll-area="viewport"]')
+	expect(await viewport.evaluate((node) => Math.round(node.getBoundingClientRect().width) - node.clientWidth)).toBe(0)
+	await scrollbar.press('End')
+	await expect.poll(() => viewport.evaluate((node) => node.scrollTop)).toBeGreaterThan(0)
+	await page.setViewportSize({ width: 1280, height: 420 })
+	await expect(scrollbar).toHaveCount(0)
+
+	await expect(confirm).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+	await confirm.hover()
+	await expect(confirm).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+	await aliasInput.fill('holder-from-topbar')
+	await page.emulateMedia({ reducedMotion: 'no-preference' })
+	await scroll.evaluate((area) => { area.scrollTop = 200 })
+	expect(await scroll.evaluate((area) => area.scrollTop)).toBeGreaterThan(0)
+	await Promise.all([
+		expect.poll(() => rows.first().evaluate((row) => {
+			const animations = row.getAnimations() as { effect: { getKeyframes(): { transform?: string }[] } | null }[]
+			return animations.some(({ effect }) => effect?.getKeyframes()[0]?.transform === 'translateY(-100%)')
+		}), { intervals: [16], timeout: 5000 }).toBe(true),
+		confirm.click(),
+	])
+	await expect(dialog).toHaveCount(0)
+	const unnamed = rows.first().getByRole('link', { name: 'holder-from-topbar', exact: true })
+	await expect(unnamed.getByText('—', { exact: true })).toBeVisible()
+	await expect(unnamed.locator('small')).toHaveText('holder-from-topbar')
+	await expect(unnamed).toBeInViewport()
+	expect(await scroll.evaluate((area) => area.scrollTop)).toBe(0)
+
+	await page.emulateMedia({ reducedMotion: 'reduce' })
+	await addHolder.click()
+	await expect(aliasInput).toHaveValue('')
+	await nameInput.fill('Holder with generated alias')
+	await confirm.click()
+	await expect(dialog).toHaveCount(0)
+	const generated = rows.first().filter({ hasText: 'Holder with generated alias' })
+	await expect(generated.getByRole('link').locator('small')).toHaveText(/^[a-z][a-z0-9-]*$/)
+	expect(await generated.evaluate((row) => row.getAnimations().length)).toBe(0)
+	await page.reload()
+	await expect(generated).toBeVisible()
+
+	await page.route('**/roster.HolderService/SignsIn', (route) => route.fulfill({
+		json: { credentials: [
+			{ kind: 'totp', name: 'Work authenticator' },
+			{ kind: 'totp', name: 'Backup authenticator' },
+			{ kind: 'webauthn', name: 'Work key' },
+			{ kind: 'webauthn', name: 'Backup key' },
+			{ kind: 'webauthn', name: 'Home key' },
+			{ kind: 'webauthn', name: 'Laptop key' },
+			{ kind: 'webauthn', name: 'Phone key' },
+			{ kind: 'webauthn', name: 'Travel key' },
+			{ kind: 'password' },
+		], keys: Array.from({ length: 10 }, (_, index) => ({ id: Buffer.alloc(16, index + 1).toString('base64'), alias: `key-${index + 1}` })) },
+	}), { times: 1 })
+	await page.goto(new URL('/tenants/@contoso/holders/holder-scroll-44?from=bookmark#profile', base).href)
+	await expect(page).toHaveURL(/\/tenant\/@contoso\/holder\/holder-scroll-44\?from=bookmark#profile$/)
+	await expect(detailAlias).toHaveText('holder-scroll-44')
+	const signInMethods = page.getByRole('region', { name: 'Sign-In Methods' })
+	const methodsViewport = signInMethods.locator('[data-scroll-area="viewport"]')
+	const signInScrollbar = signInMethods.getByRole('scrollbar', { name: 'Scroll sign-in methods' })
+	const methodCells = signInMethods.getByRole('button')
+	const emptyCells = signInMethods.locator('.sign-in-method-empty')
+	await expect(methodCells).toHaveCount(9)
+	await expect(methodCells.first()).toHaveAccessibleName('PW Last changed Never')
+	await expect(emptyCells).toHaveCount(3)
+	await expect(emptyCells.first()).toHaveCSS('border-radius', '10px')
+	const [emptyShade, cardShade] = await signInMethods.evaluate((element) => {
+		const view = element.ownerDocument.defaultView!
+		const canvas = element.ownerDocument.createElement('canvas').getContext('2d')!
+		return ['.sign-in-method-empty', '.sign-in-method-card'].map((selector) => {
+			canvas.fillStyle = view.getComputedStyle(element.querySelector(selector)!).backgroundColor
+			canvas.fillRect(0, 0, 1, 1)
+			return canvas.getImageData(0, 0, 1, 1).data[0]!
+		})
+	})
+	expect(emptyShade).toBeLessThan(cardShade!)
+	const firstMethod = (await methodCells.first().boundingBox())!
+	const secondMethod = (await methodCells.nth(1).boundingBox())!
+	const fourthMethod = (await methodCells.nth(3).boundingBox())!
+	const fifthMethod = (await methodCells.nth(4).boundingBox())!
+	const ninthMethod = (await methodCells.nth(8).boundingBox())!
+	const lastEmptyCell = (await emptyCells.last().boundingBox())!
+	const methodsBounds = (await methodsViewport.boundingBox())!
+	expect(fourthMethod.y).toBeCloseTo(firstMethod.y)
+	expect(fourthMethod.x + fourthMethod.width).toBeCloseTo(methodsBounds.x + methodsBounds.width)
+	expect(secondMethod.x - (firstMethod.x + firstMethod.width)).toBeCloseTo(4)
+	expect(fifthMethod.y - (firstMethod.y + firstMethod.height)).toBeCloseTo(4)
+	expect((methodsBounds.y + methodsBounds.height - fifthMethod.y) / fifthMethod.height).toBeCloseTo(0.2)
+	expect(ninthMethod.y - (fifthMethod.y + fifthMethod.height)).toBeCloseTo(4)
+	expect(lastEmptyCell.y).toBeCloseTo(ninthMethod.y)
+	expect(lastEmptyCell.x + lastEmptyCell.width).toBeCloseTo(methodsBounds.x + methodsBounds.width)
+	const detailColumns = detailLayout.locator('.holder-detail-columns')
+	expect((await detailColumns.boundingBox())!.width).toBeCloseTo((await detailLayout.boundingBox())!.width)
+	await page.mouse.move(0, 0)
+	const signInHandle = signInScrollbar.locator('[data-scroll-area="handle"]')
+	await expect(signInHandle).toHaveCSS('opacity', '0')
+	await methodCells.first().hover()
+	await expect(signInHandle).toHaveCSS('opacity', '0.7')
+	expect((await signInHandle.boundingBox())!.x).toBeGreaterThan(methodsBounds.x + methodsBounds.width)
+	await expect.poll(() => signInHandle.evaluate((element) => {
+		const { x, y, width, height } = element.getBoundingClientRect()
+		return element.ownerDocument.elementFromPoint(x + width / 2, y + height / 2) === element
+	})).toBe(true)
+	await page.mouse.move(0, 0)
+	await expect(signInHandle).toHaveCSS('opacity', '0')
+	await signInScrollbar.focus()
+	await signInScrollbar.press('End')
+	await expect.poll(() => methodsViewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+	expect((await methodsViewport.boundingBox())!.y).toBeCloseTo(methodsBounds.y)
+	const keysViewport = keys.locator('.keys-table-viewport')
+	const keyScrollbar = keys.getByRole('scrollbar', { name: 'Scroll API keys', exact: true })
+	await expect(keys).toHaveCSS('height', '360px')
+	await expect(keys.getByRole('scrollbar')).toHaveCount(1)
+	await expect(keysTable.getByRole('checkbox', { name: 'Select all API keys' })).toBeEnabled()
+	await keys.scrollIntoViewIfNeeded()
+	const firstKey = keysTable.getByRole('checkbox', { name: 'Select API key key-1', exact: true })
+	const thirdKey = keysTable.getByRole('checkbox', { name: 'Select API key key-3', exact: true })
+	const firstCheck = (await firstKey.boundingBox())!
+	const thirdCheck = (await thirdKey.boundingBox())!
+	await page.mouse.move(firstCheck.x + firstCheck.width / 2, firstCheck.y + firstCheck.height / 2)
+	await page.mouse.down()
+	await expect(firstKey).toBeChecked()
+	await page.mouse.move(thirdCheck.x + thirdCheck.width / 2, thirdCheck.y + thirdCheck.height / 2, { steps: 5 })
+	await expect(thirdKey).toBeChecked()
+	await expect(keysTable.getByRole('checkbox', { name: 'Select API key key-2', exact: true })).toBeChecked()
+	await page.mouse.up()
+	await keyScrollbar.press('End')
+	await expect.poll(() => keysViewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+	await expect(keysTable.getByRole('row').last()).toContainText('key-10')
 })

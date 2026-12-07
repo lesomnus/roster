@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/lesomnus/z"
@@ -58,6 +59,10 @@ type coreApiKey struct {
 func (s Core) ApiKey() app.ApiKeyServiceServer { return coreApiKey{s, s.Next().ApiKey()} }
 
 func (s coreApiKey) Add(ctx context.Context, req *app.ApiKeyAddRequest) (*app.ApiKey, error) {
+	if req.HasDateRevoked() {
+		return nil, status.Error(codes.InvalidArgument, "date_revoked: use ApiKeyService/Revoke")
+	}
+
 	// The app it is for ([coreApiKey.forApp]), whose methods it names.
 	of, err := s.forApp(ctx, req.GetHolder(), req.GetApp())
 	if err != nil {
@@ -101,6 +106,10 @@ func (s coreApiKey) Add(ctx context.Context, req *app.ApiKeyAddRequest) (*app.Ap
 // At the key's own app, which a patch cannot change (`ApiKey.app` is
 // immutable): read off the row where the patch names methods.
 func (s coreApiKey) Patch(ctx context.Context, req *app.ApiKeyPatchRequest) (*app.ApiKey, error) {
+	if req.HasDateRevoked() || req.HasDateRevokedNull() {
+		return nil, status.Error(codes.InvalidArgument, "date_revoked: use ApiKeyService/Revoke")
+	}
+
 	of := pdid.Nil
 	if len(req.GetMethods()) > 0 {
 		v, err := s.ApiKeyServiceServer.Get(ctx, app.ApiKeyGetRequest_builder{
@@ -131,7 +140,8 @@ func (s coreApiKey) Patch(ctx context.Context, req *app.ApiKeyPatchRequest) (*ap
 // The prefix is `WithPrefix`'s, one per stack, so a caller cannot ask the
 // customer port for a key of the deployment's own kind. See `server/keys`.
 func (s coreApiKey) Issue(ctx context.Context, req *app.ApiKeyIssueRequest) (*app.ApiKeyIssueResponse, error) {
-	if req.GetAlias() == "" {
+	name := strings.TrimSpace(req.GetName())
+	if req.GetAlias() == "" && name == "" {
 		return nil, status.Error(codes.InvalidArgument, "a name for the key")
 	}
 	if len(req.GetMethods()) == 0 {
@@ -197,6 +207,7 @@ func (s coreApiKey) Issue(ctx context.Context, req *app.ApiKeyIssueRequest) (*ap
 	add := app.ApiKeyAddRequest_builder{
 		Holder:  ref,
 		Alias:   req.GetAlias(),
+		Name:    z.Ptr(name),
 		Secret:  sum,
 		Methods: req.GetMethods(),
 	}
@@ -516,11 +527,52 @@ func (s coreApiKey) List(ctx context.Context, req *app.ApiKeyListRequest) (*app.
 	return res, nil
 }
 
+// Revoke stops authentication and retains the row. A retry keeps the first stamp.
+func (s coreApiKey) Revoke(ctx context.Context, req *app.ApiKeyRevokeRequest) (*app.ApiKeyRevokeResponse, error) {
+	read := func(ref *app.ApiKeyRef) (*app.ApiKey, error) {
+		return s.ApiKeyServiceServer.Get(ctx, app.ApiKeyGetRequest_builder{
+			Ref: ref,
+			Select: app.ApiKeySelect_builder{
+				DateRevoked: z.Ptr(true), DateUpdated: z.Ptr(true),
+			}.Build(),
+		}.Build())
+	}
+	key, err := read(req.GetRef())
+	if err != nil {
+		return nil, err
+	}
+	ref := app.ApiKeyRef_builder{Id: key.GetId()}.Build()
+	if err := s.reaches(ctx, app.ApiKeyService_Revoke_FullMethodName, ref); err != nil {
+		return nil, err
+	}
+
+	for attempt := 0; ; attempt++ {
+		if at := key.GetDateRevoked(); at != nil {
+			return app.ApiKeyRevokeResponse_builder{DateRevoked: at}.Build(), nil
+		}
+
+		key, err = versioned(s.ApiKeyServiceServer.Patch(ctx, app.ApiKeyPatchRequest_builder{
+			Ref: ref, DateUpdated: key.GetDateUpdated(), DateRevoked: timestamppb.Now(),
+		}.Build()))
+		if status.Code(err) == codes.Aborted && attempt < 3 {
+			key, err = read(ref)
+			if err != nil {
+				return nil, err
+			}
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		return app.ApiKeyRevokeResponse_builder{DateRevoked: key.GetDateRevoked()}.Build(), nil
+	}
+}
+
 // Erase is a way in taken away, and meets [coreApiKey.reaches]; or it is a
 // key for an app ended by whoever holds `Erase` for that app, whoever's it
 // is ([coreApiKey.Get]).
 func (s coreApiKey) Erase(ctx context.Context, req *app.ApiKeyRef) (*app.ApiKeyEraseResponse, error) {
-	if err := s.reaches(ctx, req); err != nil {
+	if err := s.reaches(ctx, app.ApiKeyService_Erase_FullMethodName, req); err != nil {
 		if status.Code(err) == codes.NotFound {
 			return app.ApiKeyEraseResponse_builder{}.Build(), nil
 		}
@@ -535,11 +587,11 @@ func (s coreApiKey) Erase(ctx context.Context, req *app.ApiKeyRef) (*app.ApiKeyE
 // through the wall first so a key outside the caller's tenant is `NotFound`
 // before anybody is compared.
 //
-// Somebody's own is theirs to end. One for an app the caller holds `Erase`
+// Somebody's own is theirs to end. One for an app the caller holds the method
 // for is theirs to end too, and nothing else is asked of it. Anything else,
-// to somebody who holds `Erase` for an app and not across the tenant, is not
+// to somebody who holds the method for an app and not across the tenant, is not
 // that app's, and is refused naming it ([Core.mayWriteOfApp]).
-func (s coreApiKey) reaches(ctx context.Context, ref *app.ApiKeyRef) error {
+func (s coreApiKey) reaches(ctx context.Context, method string, ref *app.ApiKeyRef) error {
 	holder, of, err := s.whoseFor(ctx, ref)
 	if err != nil || holder == pdid.Nil {
 		return err
@@ -548,12 +600,12 @@ func (s coreApiKey) reaches(ctx context.Context, ref *app.ApiKeyRef) error {
 		return s.mayReach(ctx, "ref", holder)
 	}
 	if of != pdid.Nil {
-		held, err := s.heldForOnly(ctx, app.ApiKeyService_Erase_FullMethodName, of)
+		held, err := s.heldForOnly(ctx, method, of)
 		if err != nil || held {
 			return err
 		}
 	}
-	if err := s.mayWriteOfApp(ctx, "ref", app.ApiKeyService_Erase_FullMethodName, "key", of, pdid.Nil); err != nil {
+	if err := s.mayWriteOfApp(ctx, "ref", method, "key", of, pdid.Nil); err != nil {
 		// Or what they hold in a site reaches it: a key is in no site, and
 		// such a grant reaches it by its holder, read as that grant alone
 		// reads it ([Core.byASiteAlone]). Reaching it by neither is the
@@ -561,7 +613,7 @@ func (s coreApiKey) reaches(ctx context.Context, ref *app.ApiKeyRef) error {
 		if status.Code(err) != codes.PermissionDenied {
 			return err
 		}
-		_, sites, _, herr := s.heldFor(ctx, app.ApiKeyService_Erase_FullMethodName)
+		_, sites, _, herr := s.heldFor(ctx, method)
 		if herr != nil {
 			return herr
 		}

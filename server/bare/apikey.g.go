@@ -160,6 +160,11 @@ func (st ApiKeyServiceServer) create(ctx context.Context, req *rstr.ApiKeyAddReq
 		})
 	}
 	q.SetAlias(req.GetAlias())
+	if req.HasName() {
+		q.SetName(req.GetName())
+	} else {
+		q.SetName("")
+	}
 	q.SetDesc(req.GetDesc())
 	if u := req.GetMethods(); len(u) > 0 {
 		q.SetMethods(u)
@@ -170,6 +175,9 @@ func (st ApiKeyServiceServer) create(ctx context.Context, req *rstr.ApiKeyAddReq
 	}
 	if req.HasDateExpired() {
 		q.SetDateExpired(req.GetDateExpired().AsTime())
+	}
+	if req.HasDateRevoked() {
+		q.SetDateRevoked(req.GetDateRevoked().AsTime())
 	}
 	if req.HasDateAuthenticated() {
 		q.SetDateAuthenticated(req.GetDateAuthenticated().AsTime())
@@ -331,6 +339,9 @@ func ApiKeySelectedFields(m *rstr.ApiKeySelect) []string {
 	if m.GetAlias() {
 		vs = append(vs, apikey.FieldAlias)
 	}
+	if m.GetName() {
+		vs = append(vs, apikey.FieldName)
+	}
 	if m.GetDesc() {
 		vs = append(vs, apikey.FieldDesc)
 	}
@@ -345,6 +356,9 @@ func ApiKeySelectedFields(m *rstr.ApiKeySelect) []string {
 	}
 	if m.GetDateExpired() {
 		vs = append(vs, apikey.FieldDateExpired)
+	}
+	if m.GetDateRevoked() {
+		vs = append(vs, apikey.FieldDateRevoked)
 	}
 	if m.GetDateAuthenticated() {
 		vs = append(vs, apikey.FieldDateAuthenticated)
@@ -466,7 +480,7 @@ func ApiKeyGetKey(ctx context.Context, db *ent.Client, ref *rstr.ApiKeyRef) (uui
 var apiKeyOrmEntity = ormpatch.MustEntityOf(rstr.File_app_apikey_proto, "ApiKey")
 
 var apiKeyPatchColumns = entpatch.Columns{
-	1: apikey.FieldId, 2: apikey.HolderColumn, 4: apikey.FieldAlias, 6: apikey.FieldDesc, 8: apikey.FieldMethods, 9: apikey.FieldSecret, 10: apikey.FieldDateUsed, 11: apikey.FieldDateExpired, 12: apikey.FieldDateAuthenticated, 16: apikey.AppColumn, 17: apikey.FieldScope, 13: apikey.FieldDateUpdated, 14: apikey.FieldDateErased, 15: apikey.FieldDateCreated}
+	1: apikey.FieldId, 2: apikey.HolderColumn, 4: apikey.FieldAlias, 5: apikey.FieldName, 6: apikey.FieldDesc, 8: apikey.FieldMethods, 9: apikey.FieldSecret, 10: apikey.FieldDateUsed, 11: apikey.FieldDateExpired, 18: apikey.FieldDateRevoked, 12: apikey.FieldDateAuthenticated, 16: apikey.AppColumn, 17: apikey.FieldScope, 13: apikey.FieldDateUpdated, 14: apikey.FieldDateErased, 15: apikey.FieldDateCreated}
 
 func (s ApiKeyServiceServer) apply(ctx context.Context, ref *rstr.ApiKeyRef, doc *patchpb.Patch, by string) (*rstr.ApiKey, error) {
 	plan := &ormpatch.Plan{Entity: apiKeyOrmEntity}

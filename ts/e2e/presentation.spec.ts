@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 declare const document: { documentElement: { scrollWidth: number; clientWidth: number } }
 
 for (const app of [
-	{ name: 'admin', base: process.env['E2E_CONSOLE'], who: process.env['E2E_OPS_USER'] ?? 'admin', password: process.env['E2E_OPS_PASSWORD'] ?? '', add: 'stand one up' },
+	{ name: 'admin', base: process.env['E2E_CONSOLE'], who: process.env['E2E_OPS_USER'] ?? 'admin', password: process.env['E2E_OPS_PASSWORD'] ?? '', add: 'Add tenant' },
 	{ name: 'tenant', base: process.env['E2E_USER'], who: 'admin', password: process.env['E2E_TENANT_ADMIN_PASSWORD'] ?? '', add: 'add somebody' },
 ]) {
 	test(`${app.name} workspace fits a phone, follows the system theme and restores drawer focus`, async ({ page }, info) => {
@@ -24,7 +24,7 @@ for (const app of [
 		await add.click()
 		const dialog = page.getByRole('dialog')
 		await expect(dialog).toBeVisible()
-		await expect(dialog.locator('input[name=alias]')).toBeFocused()
+		await expect(dialog.locator(`input[name=${app.name === 'tenant' ? 'name' : 'alias'}]`)).toBeFocused()
 		await page.screenshot({ animations: 'disabled', path: info.outputPath(`${app.name}-phone-drawer.png`) })
 		await page.keyboard.press('Escape')
 		await expect(dialog).toHaveCount(0)

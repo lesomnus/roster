@@ -39,6 +39,8 @@ service SiteService {
   // once in that first message and once as a change that happened while it was
   // being read -- and that is harmless, since each is the whole row.
   rpc Watch(SiteWatchRequest) returns (stream SiteWatchResponse);
+  // Rename changes the site's display name while keeping its alias.
+  rpc Rename(SiteRenameRequest) returns (Site);
 }
 
 message SiteAddRequest {
@@ -211,4 +213,14 @@ message SiteWatchItem {
   // Empty in the first message, which is not something anybody asked for -- it
   // is what is already there.
   string action = 3 [features.field_presence = IMPLICIT];
+}
+
+message SiteRenameRequest {
+  SiteRef ref = 1;
+
+  // The version read by the caller. A stale version is refused.
+  google.protobuf.Timestamp date_updated = 13;
+
+  // An empty name displays the site's alias.
+  string name = 5 [features.field_presence = IMPLICIT];
 }

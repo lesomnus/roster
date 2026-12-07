@@ -88,9 +88,19 @@ test('a picture she picks is kept, and taken away again', async ({ page }) => {
 	await signedIn(page)
 	const picture = page.locator('.picture').first()
 	await expect(picture.locator('.none')).toHaveText('no picture')
+	await picture.scrollIntoViewIfNeeded()
+	await expect(picture).toBeInViewport()
+	const box = await picture.boundingBox()
+	const photoError = page.getByRole('alert').filter({ hasText: 'larger than 2 MiB' })
+	await picture.locator('input[type=file]').setInputFiles({
+		name: 'oversized.png', mimeType: 'image/png', buffer: Buffer.alloc(2 * 1024 * 1024 + 1),
+	})
+	await expect(photoError).toBeVisible()
+	expect(await picture.boundingBox()).toEqual(box)
 
 	await picture.locator('input[type=file]').setInputFiles({ name: 'erin.png', mimeType: 'image/png', buffer: pixel })
 	await expect(picture.locator('img')).toHaveAttribute('src', /^data:image\/jpeg;base64,/)
+	await expect(photoError).toHaveCount(0)
 
 	await picture.locator('button', { hasText: 'take it away' }).click()
 	await expect(picture.locator('.none')).toHaveText('no picture')
@@ -131,7 +141,8 @@ test('a second directory is one button, and the one she arrived through is not o
 	await expect(page).toHaveURL(`${base}/`)
 
 	await page.goto(`${base}/?link=ok&at=github`)
-	await expect(ways.locator('.note')).toContainText('github is a way in now')
+	await expect(page).toHaveURL(`${base}/`)
+	await expect(ways.getByText('github is a way in now')).toHaveCount(0)
 
 	await signOut(page)
 })
@@ -150,7 +161,7 @@ test('she changes her password, which asks for the current one', async ({ page }
 	await form.locator('input[name=current]').fill(password)
 	await form.locator('input[name=next]').fill(next)
 	await form.locator('button[type=submit]').click()
-	await expect(page.locator('.note', { hasText: 'changed' })).toBeVisible()
+	await expect(form.locator('input[name=next]')).toHaveValue('')
 	password = next
 
 	await signOut(page)
@@ -202,7 +213,7 @@ test('an authenticator app counts once it is proved, and is asked for at the nex
 	// because a step that was spent is not accepted twice.
 	await page.locator('input[placeholder="the code it shows"]').fill(totp(uri ?? ''))
 	await page.locator('button', { hasText: 'prove' }).click()
-	await expect(page.locator('.note', { hasText: 'proved; it counts from now on' })).toBeVisible()
+	await expect(page.locator('code', { hasText: 'otpauth://' })).toHaveCount(0)
 	await expect(page.locator('td', { hasText: 'authenticator app' })).toBeVisible()
 
 	await signOut(page)
@@ -250,7 +261,7 @@ test('a security key is enrolled by the ceremony, and the page asks for that key
 	await enrol.locator('select[name=kind]').selectOption('webauthn')
 	await enrol.locator('input[name=name]').fill('yubi')
 	await enrol.locator('button[type=submit]').click()
-	await expect(page.locator('.note', { hasText: 'yubi is enrolled' })).toBeVisible()
+	await expect(page.getByRole('row').filter({ hasText: 'security key' })).toContainText('yubi')
 	await expect(page.locator('td', { hasText: 'security key' })).toBeVisible()
 
 	await signOut(page)

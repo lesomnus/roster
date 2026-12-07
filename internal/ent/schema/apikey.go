@@ -22,6 +22,9 @@ func (ApiKey) Fields() []ent.Field {
 			Unique().
 			Immutable(),
 		field.String("alias"),
+		field.String("name").
+			Optional().
+			Default(""),
 		field.String("desc"),
 		field.Json("methods", []string{}).
 			Optional(),
@@ -30,6 +33,9 @@ func (ApiKey) Fields() []ent.Field {
 			Nillable().
 			Optional(),
 		field.Time("date_expired").
+			Nillable().
+			Optional(),
+		field.Time("date_revoked").
 			Nillable().
 			Optional(),
 		field.Time("date_authenticated").

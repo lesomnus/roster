@@ -44,8 +44,8 @@ test('account sandbox edits, signs out and resets without an API server or disk 
 	await expect(profile.locator('input[name=display_name]')).toHaveValue('Erin Chen')
 	await profile.locator('input[name=display_name]').fill('Erin Preview')
 	await profile.getByRole('button', { name: 'save', exact: true }).click()
-	await expect(profile.getByText('saved', { exact: true })).toBeVisible()
 	await expect(page.getByRole('article', { name: 'Employee ID for Erin Preview', exact: true, includeHidden: true })).toHaveCount(1)
+	await expect(profile.getByText('saved', { exact: true })).toHaveCount(0)
 
 	const addresses = section(page, 'addresses')
 	await addresses.locator('input[name=address]').fill('preview@example.com')
@@ -112,7 +112,7 @@ test('account sandbox simulates providers and security keys without leaving the 
 	await factors.locator('select[name=kind]').selectOption('webauthn')
 	await factors.locator('input[name=name]').fill('preview-key')
 	await factors.getByRole('button', { name: 'enrol', exact: true }).click()
-	await expect(factors.getByText('preview-key is enrolled and counts from now on: the ceremony that enrolled it proved it')).toBeVisible()
+	await expect(factors.getByRole('row').filter({ hasText: 'security key' })).toContainText('preview-key')
 	await page.getByRole('button', { name: 'sign out', exact: true }).click()
 	await signIn(page)
 	await page.getByRole('button', { name: 'use your security key (preview-key)', exact: true }).click()

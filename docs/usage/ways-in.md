@@ -1010,8 +1010,12 @@ roster --as admin key list                  # both planes, with what each may ca
 roster --as admin key revoke 01a03322-…           # now, on whichever plane holds it
 ```
 
-A revoke is a delete and not a flag: the next call carrying that key finds
-nothing. There is no window and nothing to expire. The trail keeps what it was.
+The `key revoke` CLI command calls `ApiKeyService/Erase`, which stops the key
+and removes it from live reads. The trail keeps the erased row.
+
+The holder's Keys menu offers two API actions. `Revoke` calls
+`ApiKeyService/Revoke`, which keeps the row visible with its revocation time
+and permanently rejects its token. `Erase` also removes the row from the list.
 
 For a person rather than a key, there are three acts — separate because a role
 is a list of methods, and what you can grant is exactly what you can name:

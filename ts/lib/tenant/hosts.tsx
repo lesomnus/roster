@@ -48,7 +48,7 @@ export function Hosts(props: {
 		<Section className="within">
 			<h3>{props.tenant?.alias}</h3>
 			<HostList tenant={id} may={props.may} />
-			<Claims tenant={id} may={props.may} />
+			<HostClaims tenant={id} may={props.may} />
 		</Section>
 	)
 }
@@ -134,7 +134,7 @@ function HostList(props: { tenant: Uint8Array; may: (m: string) => boolean }): R
 													.catch((e: unknown) => setBad(said(e)))
 											}}
 										>
-											<Input name="desc" placeholder="note" defaultValue={v.desc} autoFocus />
+											<Input name="desc" label="note" defaultValue={v.desc} autoFocus />
 											<Button type="submit" disabled={update.state === 'pending'}>
 												save
 											</Button>
@@ -215,7 +215,7 @@ function HostList(props: { tenant: Uint8Array; may: (m: string) => boolean }): R
 				}}
 			>
 				<Input name="name" placeholder="contoso.example.com" required />
-				<Input name="desc" placeholder="note (optional)" />
+				<Input name="desc" label="note" />
 				<Button type="submit" disabled={add.state === 'pending' || !props.may('/roster.HostService/Add')}>
 					add name
 				</Button>
@@ -235,14 +235,13 @@ function HostList(props: { tenant: Uint8Array; may: (m: string) => boolean }): R
  * and what it should say -- so the button needs no optimism and this screen needs
  * no state machine.
  */
-function Claims(props: { tenant: Uint8Array; may: (m: string) => boolean }): React.ReactNode {
+export function HostClaims(props: { tenant: Uint8Array; may: (m: string) => boolean }): React.ReactNode {
 	const vs = useQuery(HostProofService.method.list, by(props.tenant))
 	const add = useCall(HostProofService.method.add)
 	const erase = useCall(HostProofService.method.erase)
 	const take = useCall(HostService.method.add)
 	const [gone, setGone] = useState<string[]>([])
 	const [bad, setBad] = useState<string | null>(null)
-	const [done, say] = useState<string | null>(null)
 	const [claiming, openClaim] = useState(false)
 
 	if (vs.state === 'pending') return <p className="loading">…</p>
@@ -312,15 +311,11 @@ function Claims(props: { tenant: Uint8Array; may: (m: string) => boolean }): Rea
 						disabled={take.state === 'pending' || !props.may('/roster.HostService/Add')}
 						onClick={() => {
 							setBad(null)
-							say(null)
 							// The same call the form above makes. The lookup is
 							// roster's and happens here.
 							void take
 								.call({ tenant: at(props.tenant), name: v.name })
-								.then(() => {
-									setGone((was) => [...was, uuid(v.id)])
-									say(`${v.name} is yours`)
-								})
+								.then(() => setGone((was) => [...was, uuid(v.id)]))
 								.catch((e: unknown) => setBad(said(e)))
 						}}
 					>
@@ -350,7 +345,6 @@ function Claims(props: { tenant: Uint8Array; may: (m: string) => boolean }): Rea
 					if (name === '') return
 
 					setBad(null)
-					say(null)
 					// The token and the window are not sent: roster generates
 					// both and refuses a request that carries either, for the
 					// reason `server/core/hostproof.go` gives.
@@ -369,7 +363,6 @@ function Claims(props: { tenant: Uint8Array; may: (m: string) => boolean }): Rea
 				</Button>
 			</Form>
 			</Sheet>
-			{done !== null && <p className="note">{done}</p>}
 			{bad !== null && <p className="bad">{bad}</p>}
 		</Section>
 	)

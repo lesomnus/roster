@@ -1,5 +1,5 @@
-import { Button, Section, Table as NoxTable, TableBody, TableCell, TableHead, TableRow } from '@lesomnus/nox'
-import { Form, Input, Textarea } from '#lib/presentation.js'
+import { Button, Section, SectionGroup, Table as NoxTable, TableBody, TableCell, TableHead, TableRow } from '@lesomnus/nox'
+import { ErrorPopover, Form, Input, Textarea } from '#lib/presentation.js'
 /**
  * The tenant itself: what it is, and what it says about itself.
  *
@@ -50,7 +50,7 @@ import { Form, Input, Textarea } from '#lib/presentation.js'
  * @module
  */
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useCall, useQuery } from '@lesomnus/payday/react'
 
 import { TenantService } from '#gen/roster/payday/tenant_svc_pb.js'
@@ -66,9 +66,11 @@ const declaredConfig = 'roster.declared.config'
 export function Tenant(props: {
 	tenant: { id?: Uint8Array; alias?: string } | undefined
 	may: May
+	overview?: boolean
 }): React.ReactNode {
 	const id = props.tenant?.id
 	if (id === undefined) return null
+	if (props.overview) return <Row tenant={id} may={props.may} overview />
 
 	return (
 		<Section className="within">
@@ -78,10 +80,11 @@ export function Tenant(props: {
 	)
 }
 
-function Row(props: { tenant: Uint8Array; may: May }): React.ReactNode {
+function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React.ReactNode {
 	const v = useQuery(TenantService.method.get, { ref: ref(props.tenant) })
 	const update = useCall(TenantService.method.update)
-	const [told, tell] = useState<{ kind: 'done' | 'bad'; text: string } | null>(null)
+	const [bad, setBad] = useState<string | null>(null)
+	const save = useRef<HTMLButtonElement>(null)
 
 	if (v.state === 'pending') return <p className="loading">…</p>
 	if (v.state === 'error') return <p className="error">{said(v.error)}</p>
@@ -103,13 +106,13 @@ function Row(props: { tenant: Uint8Array; may: May }): React.ReactNode {
 	const fileSays = from === undefined ? undefined : `declared in ${from}, and changed there`
 	const ofFile = (key: string): string | undefined => (files(key) ? fileSays : undefined)
 
-	return (
+	const identity = (
 		<>
 			{/* The identity first, and read-only because none of it is a field: the
 			    alias is how every reference to this tenant is written, and the dates
 			    are stamps. A screen that offered to edit them would be offering a
 			    write the server refuses. */}
-			<h4>what it is</h4>
+			{!props.overview && <h4>what it is</h4>}
 			<NoxTable className="facts">
 				<TableBody>
 					<TableRow>
@@ -132,8 +135,11 @@ function Row(props: { tenant: Uint8Array; may: May }): React.ReactNode {
 					</TableRow>
 				</TableBody>
 			</NoxTable>
-
-			<h4>what it says about itself</h4>
+		</>
+	)
+	const settings = (
+		<>
+			{!props.overview && <h4>what it says about itself</h4>}
 			{!mayWrite && <p className="none">this needs /roster.TenantService/Update</p>}
 			{from !== undefined && (
 				<p className="note">
@@ -151,7 +157,7 @@ function Row(props: { tenant: Uint8Array; may: May }): React.ReactNode {
 						const i = line.indexOf('=')
 						if (i > 0) parsed[line.slice(0, i).trim()] = line.slice(i + 1).trim()
 					}
-					tell(null)
+					setBad(null)
 					void update
 						.call({
 							ref: ref(t.id),
@@ -188,15 +194,14 @@ function Row(props: { tenant: Uint8Array; may: May }): React.ReactNode {
 								leave: files('leave') ? (t.config?.leave ?? false) : f.get('leave') !== null,
 							},
 						})
-						.then(() => tell({ kind: 'done', text: 'saved' }))
-						.catch((e: unknown) => tell({ kind: 'bad', text: said(e) }))
+						.catch((e: unknown) => setBad(said(e)))
 				}}
 			>
-				<Input name="name" placeholder="name" defaultValue={t.name} readOnly={from !== undefined} title={fileSays} />
-				<Input name="desc" placeholder="note" defaultValue={t.desc} readOnly={from !== undefined} title={fileSays} />
+				<Input name="name" defaultValue={t.name} readOnly={from !== undefined} title={fileSays} />
+				<Input name="desc" label="note" defaultValue={t.desc} readOnly={from !== undefined} title={fileSays} />
 				<Textarea
 					name="labels"
-					placeholder={'labels, one per line: brand=Contoso'}
+					placeholder="one per line, e.g. brand=Contoso"
 					defaultValue={labels}
 					rows={3}
 					readOnly={from !== undefined}
@@ -228,7 +233,7 @@ function Row(props: { tenant: Uint8Array; may: May }): React.ReactNode {
 				*/}
 				<Input
 					name="front_door"
-					placeholder="front door: https://account.contoso.example"
+					placeholder="https://account.contoso.example"
 					defaultValue={t.config?.frontDoor ?? ''}
 					readOnly={files('front_door')}
 					title={ofFile('front_door')}
@@ -259,12 +264,16 @@ function Row(props: { tenant: Uint8Array; may: May }): React.ReactNode {
 					<input type="checkbox" name="leave" defaultChecked={t.config?.leave ?? false} disabled={files('leave')} />
 					people here may delete their own account
 				</label>
-				<Button type="submit" disabled={update.state === 'pending' || !mayWrite}>
+				<Button ref={save} type="submit" disabled={update.state === 'pending' || !mayWrite}>
 					save
 				</Button>
 			</Form>
-			{told?.kind === 'done' && <p className="note">{told.text}</p>}
-			{told?.kind === 'bad' && <p className="bad">{told.text}</p>}
+			{props.overview ? <ErrorPopover anchor={save.current} message={bad} onDismiss={() => setBad(null)} />
+				: bad !== null && <p className="bad">{bad}</p>}
 		</>
 	)
+	return props.overview ? <SectionGroup className="console-tenant-overview" role="group" aria-label="Tenant settings">
+		<Section aria-label="Tenant identity"><h2>Tenant</h2>{identity}</Section>
+		<Section aria-label="Configuration"><h2>Configuration</h2>{settings}</Section>
+	</SectionGroup> : <>{identity}{settings}</>
 }

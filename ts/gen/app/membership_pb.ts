@@ -121,9 +121,8 @@ export const SiteMembershipSchema: GenMessage<SiteMembership> = /*@__PURE__*/
  * scope a team sits in. `server/core/escalate.go`.
  *
  * `Patch` is held to the same, and no port serves it (`cmd/serve.go`): it is
- * how the servers write and what a shell at the box reaches. So over the wire
- * the role on a place that is there is not changed. The place is taken away
- * and added again, carrying the other role or none.
+ * how the servers write and what a shell at the box reaches. ChangeRole is
+ * the wire method for replacing or clearing the role on a membership.
  *
  * The design derives roles from team membership **within a site**: the same
  * person is an operator in Seoul and a reader in Frankfurt, and a role that
@@ -160,8 +159,7 @@ export type TeamMembership = Message<"roster.TeamMembership"> & {
    * allows. Where the reference sits is the scope: on this row it is that team,
    * and on a [Binding] it is a site or the whole tenant.
    *
-   * Said when the place is made, and not changed over the wire on a place
-   * that is there: see the message's own comment.
+   * Set when the membership is made and changed with ChangeRole.
    *
    * A role of roster's. One of an app's is refused (`server/core`,
    * `heldInATeam`): an app's role reaches somebody by a binding to them or to

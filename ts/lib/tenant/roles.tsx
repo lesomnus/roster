@@ -256,7 +256,7 @@ function RoleList(props: { tenant: Uint8Array; may: May }): React.ReactNode {
 						.catch((e: unknown) => setBad(said(e)))
 				}}
 			>
-				<Input name="alias" placeholder="role alias" required />
+				<Input name="alias" label="role alias" required />
 				<Choice name="site" defaultValue="">
 					<option value="">whole tenant</option>
 					{ss.map((s) => (
@@ -271,7 +271,7 @@ function RoleList(props: { tenant: Uint8Array; may: May }): React.ReactNode {
 					className="wide"
 					required
 				/>
-				<Input name="desc" placeholder="what it is for (optional)" />
+				<Input name="desc" label="what it is for" />
 				<Button type="submit" disabled={add.state === 'pending' || !props.may('/roster.RoleService/Add')}>
 					add role
 				</Button>
@@ -320,13 +320,13 @@ function RoleList(props: { tenant: Uint8Array; may: May }): React.ReactNode {
 			</Sheet>
 
 			{at !== null && (
-				<Bound tenant={props.tenant} role={items.find((v) => uuid(v.id) === at)} may={props.may} />
+				<RoleBindings tenant={props.tenant} role={items.find((v) => uuid(v.id) === at)} may={props.may} />
 			)}
 		</Section>
 	)
 }
 
-function Bound(props: {
+export function RoleBindings(props: {
 	tenant: Uint8Array
 	role: { id?: Uint8Array; alias?: string } | undefined
 	may: May

@@ -543,6 +543,7 @@ func (s coreHolder) SignsIn(ctx context.Context, req *app.HolderSignsInRequest) 
 			f := app.SignInKey_builder{
 				Id:      k.GetId(),
 				Alias:   k.GetAlias(),
+				Name:    k.GetName(),
 				Methods: k.GetMethods(),
 				App:     k.GetApp().GetId(),
 				Scope:   k.GetScope(),
@@ -555,6 +556,7 @@ func (s coreHolder) SignsIn(ctx context.Context, req *app.HolderSignsInRequest) 
 			if u := k.GetDateExpired(); u != nil {
 				f.DateExpired = u
 			}
+			f.DateRevoked = k.GetDateRevoked()
 			if u := k.GetDateUsed(); u != nil {
 				f.DateUsed = u
 			}

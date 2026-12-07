@@ -311,8 +311,11 @@ message SignInKey {
   // The row, so that a screen with a revoke button has something to name.
   bytes id = 1;
 
-  // What somebody called it when deciding whether to revoke it.
+  // The key's lookup alias.
   string alias = 4;
+
+  // Its display name, when one was supplied.
+  string name = 5;
 
   // What it may be used for, which is the whole of what a key **is** beyond
   // the person it hangs off: an `rt_` is never wider than them, and this is
@@ -325,6 +328,9 @@ message SignInKey {
   // When it was last used, unset for never -- which is the field that answers
   // *is anything still calling with this* before somebody revokes it.
   google.protobuf.Timestamp date_used = 10;
+
+  // When this key was revoked, if it was revoked and retained.
+  google.protobuf.Timestamp date_revoked = 19;
 
   // The app it is spent at, as the holder that app is answered as, and empty
   // for one of roster's own (`ApiKey.app`): which `methods` are of, and

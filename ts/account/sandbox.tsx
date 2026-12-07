@@ -113,7 +113,7 @@ export function start() {
 			get() {
 				me.emails = emails.map((e) => ({ $typeName: 'roster.MeEmail', address: e.address, dateVerified: e.dateVerified }))
 				me.keys = keys.map((k) => ({
-					$typeName: 'roster.SignInKey', id: k.id, alias: k.alias, methods: k.methods,
+					$typeName: 'roster.SignInKey', id: k.id, alias: k.alias, name: k.name, methods: k.methods,
 					dateExpired: k.dateExpired, dateUsed: k.dateUsed, app: k.app?.id ?? new Uint8Array(),
 					appAlias: k.app?.alias ?? '', scope: k.scope,
 				}))
@@ -204,10 +204,11 @@ export function start() {
 		})
 		router.service(ApiKeyService, {
 			issue(req) {
-				if (keys.some((k) => k.alias === req.alias)) refuse('that key name is already here', Code.AlreadyExists)
+				const alias = req.alias || `key-${crypto.randomUUID().slice(0, 8)}`
+				if (keys.some((k) => k.alias === alias)) refuse('that key alias is already here', Code.AlreadyExists)
 				const app = req.app?.key.case === 'slug' ? create(HolderSchema, { id: id(), alias: req.app.key.value.alias }) : undefined
 				const key = create(ApiKeySchema, {
-					id: id(), holder, alias: req.alias, methods: req.methods, dateExpired: req.dateExpired,
+					id: id(), holder, alias, name: req.name, methods: req.methods, dateExpired: req.dateExpired,
 					dateCreated: now(), app, scope: req.scope,
 				})
 				keys.push(key)

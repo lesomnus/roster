@@ -3,18 +3,9 @@ import { useSyncExternalStore } from 'react'
 /**
  * The address bar is where a page keeps which screen it is on.
  *
- * The admin console kept it in component state -- which screen, which customer,
- * which panel, which person -- so the history had one entry for the whole
- * visit: the back button left the app, a reload lost the place, and a link
- * to a customer's people could not be sent. This is the least that fixes it:
- * the path under the page's base, as segments, and one function that changes
- * it through `history.pushState` so the back button walks it back.
- *
- * No library, because there is nothing to match: the tree is fixed
- * (`/<screen>/@<tenant>/<panel>/<person>` under the page's base, aliases rather than
- * identifiers because somebody reads the address) and each screen reads the
- * segment that is its own. The server already answers `index.html` for every
- * path that is not a file (`cmd/serve.go`), as vite does, so a deep link opens.
+ * The tenant console uses a screen segment and, for holders, an alias.
+ * The browser history carries both so a reload or a shared link opens the
+ * same screen.
  */
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '')
@@ -48,8 +39,22 @@ function subscribe(l: () => void): () => void {
 }
 
 function onPop(): void {
-	current = segments().join('/')
+	publish()
+}
+
+function decode(path: string): string[] {
+	return path === '' ? [] : path.split('/').map(decodeURIComponent)
+}
+
+function publish(): void {
+	const path = segments().join('/')
+	if (path === current) return
+	current = path
 	notify()
+}
+
+function href(to: readonly string[]): string {
+	return base + '/' + to.map(segment).join('/')
 }
 
 /**
@@ -58,12 +63,11 @@ function onPop(): void {
  * a sign-out -- which should not be a step back either.
  */
 export function go(to: readonly string[], replace = false): void {
-	const path = base + '/' + to.map(segment).join('/')
+	const path = href(to)
 	if (path === location.pathname) return
 	if (replace) history.replaceState(null, '', path)
 	else history.pushState(null, '', path)
-	current = to.join('/')
-	notify()
+	publish()
 }
 
 // segment escapes what a path segment cannot carry and keeps `@`, which it
@@ -75,6 +79,5 @@ function segment(s: string): string {
 /** useRoute is the path as segments, redrawn when it changes. */
 export function useRoute(): string[] {
 	const v = useSyncExternalStore(subscribe, read, read)
-
-	return v === '' ? [] : v.split('/').map(decodeURIComponent)
+	return decode(v)
 }
