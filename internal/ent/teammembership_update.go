@@ -31,6 +31,26 @@ func (_u *TeamMembershipUpdate) Where(ps ...predicate.TeamMembership) *TeamMembe
 	return _u
 }
 
+// SetDateAppointed sets the "date_appointed" field.
+func (_u *TeamMembershipUpdate) SetDateAppointed(v time.Time) *TeamMembershipUpdate {
+	_u.mutation.SetDateAppointed(v)
+	return _u
+}
+
+// SetNillableDateAppointed sets the "date_appointed" field if the given value is not nil.
+func (_u *TeamMembershipUpdate) SetNillableDateAppointed(v *time.Time) *TeamMembershipUpdate {
+	if v != nil {
+		_u.SetDateAppointed(*v)
+	}
+	return _u
+}
+
+// ClearDateAppointed clears the value of the "date_appointed" field.
+func (_u *TeamMembershipUpdate) ClearDateAppointed() *TeamMembershipUpdate {
+	_u.mutation.ClearDateAppointed()
+	return _u
+}
+
 // SetDateUpdated sets the "date_updated" field.
 func (_u *TeamMembershipUpdate) SetDateUpdated(v time.Time) *TeamMembershipUpdate {
 	_u.mutation.SetDateUpdated(v)
@@ -157,6 +177,15 @@ func (_u *TeamMembershipUpdate) sqlSave(ctx context.Context) (_node int, err err
 			}
 		}
 	}
+	if value, ok := _u.mutation.DateAppointed(); ok {
+		_spec.SetField(entteammembership.FieldDateAppointed, field.TypeTime, value)
+	}
+	if e, ok := _u.mutation.FieldExpr(entteammembership.FieldDateAppointed); ok {
+		_spec.SetField(entteammembership.FieldDateAppointed, field.TypeTime, e)
+	}
+	if _u.mutation.DateAppointedCleared() {
+		_spec.ClearField(entteammembership.FieldDateAppointed, field.TypeTime)
+	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
 		_spec.SetField(entteammembership.FieldDateUpdated, field.TypeTime, value)
 	}
@@ -224,6 +253,26 @@ type TeamMembershipUpdateOne struct {
 	hooks     []Hook
 	mutation  *TeamMembershipMutation
 	modifiers []func(*sql.UpdateBuilder)
+}
+
+// SetDateAppointed sets the "date_appointed" field.
+func (_u *TeamMembershipUpdateOne) SetDateAppointed(v time.Time) *TeamMembershipUpdateOne {
+	_u.mutation.SetDateAppointed(v)
+	return _u
+}
+
+// SetNillableDateAppointed sets the "date_appointed" field if the given value is not nil.
+func (_u *TeamMembershipUpdateOne) SetNillableDateAppointed(v *time.Time) *TeamMembershipUpdateOne {
+	if v != nil {
+		_u.SetDateAppointed(*v)
+	}
+	return _u
+}
+
+// ClearDateAppointed clears the value of the "date_appointed" field.
+func (_u *TeamMembershipUpdateOne) ClearDateAppointed() *TeamMembershipUpdateOne {
+	_u.mutation.ClearDateAppointed()
+	return _u
 }
 
 // SetDateUpdated sets the "date_updated" field.
@@ -381,6 +430,15 @@ func (_u *TeamMembershipUpdateOne) sqlSave(ctx context.Context) (_node *TeamMemb
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.DateAppointed(); ok {
+		_spec.SetField(entteammembership.FieldDateAppointed, field.TypeTime, value)
+	}
+	if e, ok := _u.mutation.FieldExpr(entteammembership.FieldDateAppointed); ok {
+		_spec.SetField(entteammembership.FieldDateAppointed, field.TypeTime, e)
+	}
+	if _u.mutation.DateAppointedCleared() {
+		_spec.ClearField(entteammembership.FieldDateAppointed, field.TypeTime)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
 		_spec.SetField(entteammembership.FieldDateUpdated, field.TypeTime, value)

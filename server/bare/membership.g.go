@@ -852,6 +852,9 @@ func (st TeamMembershipServiceServer) create(ctx context.Context, req *rstr.Team
 			})
 		}
 	}
+	if req.HasDateAppointed() {
+		q.SetDateAppointed(written(req.GetDateAppointed().AsTime()))
+	}
 	q.SetDateUpdated(st.now())
 	if req.HasDateCreated() {
 		q.SetDateCreated(written(req.GetDateCreated().AsTime()))
@@ -990,6 +993,9 @@ func TeamMembershipSelectedFields(m *rstr.TeamMembershipSelect) []string {
 	vs := make([]string, 0, len(entTeamMembership.Columns))
 	{
 		vs = append(vs, entTeamMembership.FieldId)
+	}
+	if m.GetDateAppointed() {
+		vs = append(vs, entTeamMembership.FieldDateAppointed)
 	}
 	if m.GetDateUpdated() {
 		vs = append(vs, entTeamMembership.FieldDateUpdated)
@@ -1130,7 +1136,7 @@ func TeamMembershipGetKey(ctx context.Context, db *ent.Client, ref *rstr.TeamMem
 var teamMembershipOrmEntity = ormpatch.MustEntityOf(rstr.File_app_membership_proto, "TeamMembership")
 
 var teamMembershipPatchColumns = entpatch.Columns{
-	1: entTeamMembership.FieldId, 2: entTeamMembership.HolderColumn, 8: entTeamMembership.TeamColumn, 9: entTeamMembership.RoleColumn, 13: entTeamMembership.FieldDateUpdated, 14: entTeamMembership.FieldDateErased, 15: entTeamMembership.FieldDateCreated}
+	1: entTeamMembership.FieldId, 2: entTeamMembership.HolderColumn, 8: entTeamMembership.TeamColumn, 9: entTeamMembership.RoleColumn, 10: entTeamMembership.FieldDateAppointed, 13: entTeamMembership.FieldDateUpdated, 14: entTeamMembership.FieldDateErased, 15: entTeamMembership.FieldDateCreated}
 
 func (s TeamMembershipServiceServer) apply(ctx context.Context, ref *rstr.TeamMembershipRef, doc *patchpb.Patch, by string) (*rstr.TeamMembership, error) {
 	plan := &ormpatch.Plan{Entity: teamMembershipOrmEntity}
@@ -1145,7 +1151,7 @@ func (s TeamMembershipServiceServer) apply(ctx context.Context, ref *rstr.TeamMe
 		plan = v
 		for i, u := range plan.Writes {
 			switch u.Prop.Number() {
-			case 13, 14, 15:
+			case 10, 13, 14, 15:
 				if op, ok := u.Op.(ormpatch.SetColumn); ok {
 					plan.Writes[i].Op = ormpatch.SetColumn{Value: writtenTimestamp(op.Value)}
 				}

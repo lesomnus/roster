@@ -251,6 +251,13 @@ type Rules struct {
 	// rather than made. See [Giving].
 	Giving Giving
 
+	// Appointing is what a place on a team hands its holder by carrying an
+	// appointment -- [TeamManaging] at the team's site -- which is what
+	// standing them down, or erasing the place, takes away. Nil is a stack
+	// that cannot say, and either is refused rather than made. See
+	// [Appointing].
+	Appointing Appointing
+
 	// Releasing lets go of the `Host` row holding a name, whoever's it is. Nil
 	// is a stack that cannot, and taking a name is refused rather than
 	// attempted. See [Releasing].

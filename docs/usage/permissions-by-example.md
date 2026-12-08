@@ -23,6 +23,7 @@ each. Read this table first; each line points at the case below that shows it.
 | `Team.site` | the team's site: a role held in the team reaches that site; and the team is **named within it** (case 6) | the tenant's team | -- |
 | a team's `app` | -- | -- | there is no such field: a team is never an app's (case 12) |
 | `TeamMembership.role` | what the person may do, at the team's site (case 6) | a plain member: they see the team's site and hold nothing there | a role of an app's (case 12) |
+| `TeamMembership.date_appointed` | the person **manages** that team: they add its members and take them out, and nothing else (case 6) | a plain member | said by `Add`: only `team-membership promote` writes it (case 6) |
 | `GroupMembership.role` | the person **manages** that group (case 7) | a plain member: they hold whatever is bound to the group | a role naming more than managing a group (case 12) |
 | `SiteMembership` | the person **is of** the site: a grant made there reaches them. It gives them nothing (setup) | the person is of no site: only a grant across the tenant reaches them (case 3) | -- |
 | `ApiKey.app` | a key spent at that app, and no credential at roster (case 11) | a key of roster's | naming a method its minter does not hold at the app (case 11) |
@@ -530,7 +531,17 @@ roster: rpc error: code = PermissionDenied desc = /roster.TeamMembershipService/
 roster: rpc error: code = NotFound desc = Holder not found
 ```
 
-**The role on a place is not changed; the place is erased and added again.**
+`lead` is a role, and a role is what bob may do; deciding who is on one team
+needs none. **Appointed** -- `roster --as admin team-membership promote $L` --
+bob manages `ops` whatever role his place carries, or none: he adds its members
+and takes them out, on `ops` alone, and the appointment gives him nothing
+else. Standing him down is `team-membership demote $L`, and his role stays
+where it was. An appointment is a grant of the two writes and is made by
+somebody who holds both where the team is; a manager does not make another
+([permissions.md](permissions.md) § *Its managers*).
+
+**The role on a place is replaced with `team-membership change-role`, or the
+place is erased and added again.**
 A role on a place is granted at the team's site, so `directory` on alice's
 place reads the people of Seoul and nobody else:
 
@@ -987,6 +998,7 @@ The same, one line each:
 | a rotation to do X in one office, whoever is on it | a binding to a group **with `site`**: the binding's site is the scope, the members may be anywhere | 5 |
 | somebody to read everywhere and write in one office | two bindings: the read with no `site`, the write with `site` | 4 |
 | people who work together in one office, some leading | a team in that site, and a role on a lead's place: it reaches the team's site, and its members are the team's alone | 6 |
+| somebody who decides who is on one team | `team-membership promote` of their place, by somebody who holds the team's `Add` and `Erase` where it is; no role | 6 |
 | a group vs a team, for *the people of one office* | a **group** bound in the site when it is a list of people to grant to; a **team** when it is how the office is organised and a member's role is part of it. A team carries no guard on who joins it, so map an outside permission to a group | 3, 5, 6 |
 | somebody who decides who is in one group | a manager's place in it (`GroupMembership.role`), written by the tenant's administrator | 7 |
 | a group only one office sees and manages | the group **with `site`**; it changes nothing of what a binding to it grants | 5, 7 |

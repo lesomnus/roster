@@ -7,6 +7,7 @@ import (
 	"github.com/protobuf-orm/ent/dialect"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/lesomnus/payday/pderr"
 	"github.com/lesomnus/payday/pdid"
@@ -160,17 +161,24 @@ func (s Core) heldInATeam(ctx context.Context, of pdid.Id) error {
 //	Alice adds herself to a team, naming no role. Allowed, and rightly.
 //	Alice patches that membership to name the tenant's admin role.
 //
-// `role` is the only field this request has besides the version, so there is
-// nothing else here to guard -- and `role_null` clears it, which takes a
-// permission away and is not this rule's business (D26, the same place
-// `Disable` sits).
+// `role_null` clears the role, which takes a permission away and is not this
+// rule's business (D26, the same place `Disable` sits).
+//
+// And `date_appointed`, which is `Promote`'s grant arriving by the general
+// write: held to what `Promote` is held to. Clearing it takes away, as
+// `role_null` does.
 //
 // The team is read off the row rather than taken from the request, because the
 // request cannot say it: the edge is immutable, so what a patch is about is
 // whatever the row already names.
 func (s coreTeamMembership) Patch(ctx context.Context, req *app.TeamMembershipPatchRequest) (*app.TeamMembership, error) {
+	if req.HasDateAppointed() {
+		if _, err := s.mayPromote(ctx, app.TeamMembershipService_Patch_FullMethodName, req.GetRef()); err != nil {
+			return nil, err
+		}
+	}
 	if req.GetRole() == nil {
-		// Nothing being handed out. A clear, a version bump, or a request that
+		// No role being handed out. A clear, a version bump, or a request that
 		// changes nothing at all.
 		return s.TeamMembershipServiceServer.Patch(ctx, req)
 	}
@@ -188,6 +196,9 @@ func (s coreTeamMembership) ChangeRole(ctx context.Context, req *app.TeamMembers
 	if err != nil {
 		return nil, err
 	}
+	// Held over what the role gave and nothing else ([Giving]): an
+	// appointment the place carries stays where it is, and is not this
+	// write's to take.
 	gs, err := s.given(ctx, id)
 	if err != nil {
 		return nil, err
@@ -199,6 +210,143 @@ func (s coreTeamMembership) ChangeRole(ctx context.Context, req *app.TeamMembers
 		Ref: app.TeamMembershipRef_builder{Id: id}.Build(), Role: req.GetRole(),
 		RoleNull: z.Ptr(req.GetRole() == nil), DateUpdated: req.GetDateUpdated(),
 	}.Build()))
+}
+
+// Promote appoints a member a manager of their team, and writes nothing for
+// one who is already: they keep the moment they were appointed, as somebody
+// suspended twice keeps the first (`coreHolder.Disable`).
+//
+// Asked whether the caller may change the team for `Promote`, which no
+// appointment gives, and whether they could hand out [TeamManaging] at the
+// team's site through a binding ([Core.mayGrant]): an appointment is a grant
+// of those two, and nobody grants what they do not hold. Asked before the
+// row is answered, so that a caller refused is refused whatever the row says.
+//
+// The moment is decided on what was read, so it is written on the version
+// read: a promotion that lands between the read and the write is seen, and
+// its moment kept, when this is decided again. A row that will not hold
+// still three times over is written as it is, with nothing asked of the
+// version, which a verb that takes none cannot be refused for.
+func (s coreTeamMembership) Promote(ctx context.Context, req *app.TeamMembershipRef) (*app.TeamMembership, error) {
+	for try := 0; ; try++ {
+		v, err := s.mayPromote(ctx, app.TeamMembershipService_Promote_FullMethodName, req)
+		if err != nil {
+			return nil, err
+		}
+		ref := app.TeamMembershipRef_builder{Id: v.GetId()}.Build()
+		if v.HasDateAppointed() {
+			return s.TeamMembershipServiceServer.Get(ctx, app.TeamMembershipGetRequest_builder{Ref: ref}.Build())
+		}
+
+		out, err := s.TeamMembershipServiceServer.Patch(ctx, appointing(ref, v, try, app.TeamMembershipPatchRequest_builder{
+			Ref: ref, DateAppointed: timestamppb.Now(),
+		}))
+		if try < 3 && status.Code(err) == codes.FailedPrecondition {
+			continue
+		}
+
+		return out, err
+	}
+}
+
+// Demote stands a manager down, and writes nothing for a plain member. Their
+// place and their role stay.
+//
+// Asked whether the caller may change the team for `Demote`, and held to
+// taking away only what they could have given ([Core.mayTakeAway]) over what
+// the appointment gives ([Appointing]): a plain member's place gives nothing
+// by it, so standing nobody down asks nothing of what the caller holds. On
+// the version read, as `Promote` is, though here only so that a promotion
+// between the read and the write is not stood down unasked.
+func (s coreTeamMembership) Demote(ctx context.Context, req *app.TeamMembershipRef) (*app.TeamMembership, error) {
+	for try := 0; ; try++ {
+		v, err := s.Next().TeamMembership().Get(ctx, app.TeamMembershipGetRequest_builder{
+			Ref: req,
+			Select: app.TeamMembershipSelect_builder{
+				Team:          app.TeamSelect_builder{}.Build(),
+				DateAppointed: z.Ptr(true),
+				DateUpdated:   z.Ptr(true),
+			}.Build(),
+		}.Build())
+		if err != nil {
+			return nil, err
+		}
+		err = s.mayChangeTeam(ctx, app.TeamMembershipService_Demote_FullMethodName,
+			app.TeamRef_builder{Id: v.GetTeam().GetId()}.Build())
+		if err != nil {
+			return nil, err
+		}
+		gs, err := s.appointed(ctx, v.GetId())
+		if err != nil {
+			return nil, err
+		}
+		if err := s.mayTakeAll(ctx, "ref", gs); err != nil {
+			return nil, err
+		}
+
+		ref := app.TeamMembershipRef_builder{Id: v.GetId()}.Build()
+		if !v.HasDateAppointed() {
+			return s.TeamMembershipServiceServer.Get(ctx, app.TeamMembershipGetRequest_builder{Ref: ref}.Build())
+		}
+
+		out, err := s.TeamMembershipServiceServer.Patch(ctx, appointing(ref, v, try, app.TeamMembershipPatchRequest_builder{
+			Ref: ref, DateAppointedNull: z.Ptr(true),
+		}))
+		if try < 3 && status.Code(err) == codes.FailedPrecondition {
+			continue
+		}
+
+		return out, err
+	}
+}
+
+// appointing is a write of `Promote` or `Demote` on the version of the row
+// read, `v`, for its first three tries, and with nothing asked of the version
+// after them.
+func appointing(ref *app.TeamMembershipRef, v *app.TeamMembership, try int, patch app.TeamMembershipPatchRequest_builder) *app.TeamMembershipPatchRequest {
+	patch.Ref = ref
+	if try < 3 {
+		patch.DateUpdated = v.GetDateUpdated()
+	} else {
+		patch.DateUpdatedForce = z.Ptr(true)
+	}
+
+	return patch.Build()
+}
+
+// mayPromote refuses a caller who may not make the place `ref` names a
+// manager's, by `method`: whoever does not hold it for the place's team, and
+// whoever could not hand out [TeamManaging] at the team's site, for roster,
+// through a binding. It answers the place, with whether it is appointed and
+// its version.
+func (s coreTeamMembership) mayPromote(ctx context.Context, method string, ref *app.TeamMembershipRef) (*app.TeamMembership, error) {
+	v, err := s.Next().TeamMembership().Get(ctx, app.TeamMembershipGetRequest_builder{
+		Ref: ref,
+		Select: app.TeamMembershipSelect_builder{
+			Team:          app.TeamSelect_builder{Site: app.SiteSelect_builder{}.Build()}.Build(),
+			DateAppointed: z.Ptr(true),
+			DateUpdated:   z.Ptr(true),
+		}.Build(),
+	}.Build())
+	if err != nil {
+		return nil, err
+	}
+
+	if err := s.mayChangeTeam(ctx, method, app.TeamRef_builder{Id: v.GetTeam().GetId()}.Build()); err != nil {
+		return nil, err
+	}
+
+	at := pdid.Nil
+	if b := v.GetTeam().GetSite().GetId(); len(b) > 0 {
+		if at, err = pdid.From(b); err != nil {
+			return nil, err
+		}
+	}
+	if err := s.mayGrant(ctx, "ref", TeamManaging, at, pdid.Nil, pdid.Nil); err != nil {
+		return nil, err
+	}
+
+	return v, nil
 }
 
 func (s coreTeamMembership) checkRoleChange(ctx context.Context, method string, ref *app.TeamMembershipRef, role *app.RoleRef) ([]byte, error) {
@@ -302,11 +450,18 @@ func (s coreTeamMembership) Erase(ctx context.Context, req *app.TeamMembershipRe
 	// about at the team's site (`takeaway.go`): read from the row, and nothing
 	// when the role or the team was erased. A team's role is never held
 	// across the tenant, so nothing about who administers it changes here.
+	//
+	// And what an appointment there gave ([Appointing]), at the same site:
+	// the place going takes both.
 	gs, err := s.given(ctx, v.GetId())
 	if err != nil {
 		return nil, err
 	}
-	if err := s.mayTakeAll(ctx, "ref", gs); err != nil {
+	as, err := s.appointed(ctx, v.GetId())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.mayTakeAll(ctx, "ref", append(gs, as...)); err != nil {
 		return nil, err
 	}
 
@@ -464,7 +619,7 @@ func (s coreTeam) Erase(ctx context.Context, req *app.TeamRef) (*app.TeamEraseRe
 			return nil, err
 		}
 		for _, m := range ms.GetItems() {
-			if len(m.GetRole().GetId()) == 0 {
+			if len(m.GetRole().GetId()) == 0 && !m.HasDateAppointed() {
 				// In the team and holding nothing in it.
 				continue
 			}
@@ -475,11 +630,18 @@ func (s coreTeam) Erase(ctx context.Context, req *app.TeamRef) (*app.TeamEraseRe
 			// as the caller reads one, and a role erased since -- or one of
 			// the whole tenant, to somebody who sees one site -- was a
 			// `NotFound` about a role, for the erase of a team (#279).
+			//
+			// And what an appointment gives, as taking the place out asks
+			// it: a team erased is every manager of it stood down.
 			gs, err := s.given(ctx, m.GetId())
 			if err != nil {
 				return nil, err
 			}
-			if err := s.mayTakeAll(ctx, "ref", gs); err != nil {
+			as, err := s.appointed(ctx, m.GetId())
+			if err != nil {
+				return nil, err
+			}
+			if err := s.mayTakeAll(ctx, "ref", append(gs, as...)); err != nil {
 				return nil, err
 			}
 		}

@@ -1499,6 +1499,7 @@ var (
 	// TeammembershipColumns holds the columns for the "teammembership" table.
 	TeammembershipColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUuid, Unique: true},
+		{Name: "date_appointed", Type: field.TypeTime, Nullable: true},
 		{Name: "date_updated", Type: field.TypeTime},
 		{Name: "date_erased", Type: field.TypeTime, Nullable: true},
 		{Name: "date_created", Type: field.TypeTime, Nullable: true},
@@ -1514,19 +1515,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "teammembership_holder_holder",
-				Columns:    []*schema.Column{TeammembershipColumns[4]},
+				Columns:    []*schema.Column{TeammembershipColumns[5]},
 				RefColumns: []*schema.Column{HolderColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "teammembership_team_team",
-				Columns:    []*schema.Column{TeammembershipColumns[5]},
+				Columns:    []*schema.Column{TeammembershipColumns[6]},
 				RefColumns: []*schema.Column{TeamColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "teammembership_role_role",
-				Columns:    []*schema.Column{TeammembershipColumns[6]},
+				Columns:    []*schema.Column{TeammembershipColumns[7]},
 				RefColumns: []*schema.Column{RoleColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -1535,12 +1536,12 @@ var (
 			{
 				Name:    "teammembership_page",
 				Unique:  false,
-				Columns: []*schema.Column{TeammembershipColumns[3], TeammembershipColumns[0]},
+				Columns: []*schema.Column{TeammembershipColumns[4], TeammembershipColumns[0]},
 			},
 			{
 				Name:    "teammembership_member",
 				Unique:  true,
-				Columns: []*schema.Column{TeammembershipColumns[4], TeammembershipColumns[5]},
+				Columns: []*schema.Column{TeammembershipColumns[5], TeammembershipColumns[6]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},
@@ -1548,7 +1549,7 @@ var (
 			{
 				Name:    "teammembership_by_team",
 				Unique:  false,
-				Columns: []*schema.Column{TeammembershipColumns[5]},
+				Columns: []*schema.Column{TeammembershipColumns[6]},
 			},
 		},
 	}

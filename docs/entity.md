@@ -347,8 +347,8 @@ more; see below.
 > **A grant is any write that changes what the gate will answer for somebody**,
 > which is wider than the writes that name a role. `cmd/policy.go` answers from
 > four sets -- bindings to a person, bindings to a group they are in, roles
-> held in a team, and roles held in a group -- so a row added to any of the
-> four hands out whatever it reaches. `GroupMembership.Add` names no role and grants as much as
+> held in a team (and a team's managers), and roles held in a group -- so a
+> row added to any of the four hands out whatever it reaches. `GroupMembership.Add` names no role and grants as much as
 > `Binding.Add` does.
 
 ### 📜 `Role` — a named set of gRPC methods
@@ -518,17 +518,24 @@ them on the wire: its alias, name and description are what `Add` was told.
 > seoul has a team **line-1**. It belongs to that site and its alias is unique
 > there, so frankfurt may have a `line-1` of its own and they are two teams.
 
-### 🏅 `TeamMembership` — somebody on a team, and the role it carries
+### 🏅 `TeamMembership` — somebody on a team, the role it carries, and whether they manage it
 
 The gate is outermost and never sees which team a call is about, so `policy.of`
 unions the methods of a role held in a team into what somebody may **ever**
 call, and `server/core` refuses the wrong team per call. Attaching a role here
 therefore hands out its methods, and `Add` is refused when it names one the
 caller does not hold. `Patch` is held to the same and is not served on any
-port, so over the wire the role on a place that is there is changed by taking
-the place away and adding it again -- as a manager's is in a 🫂
-`GroupMembership`. `role` is a nullable edge and empty is a plain member -- it
+port; over the wire the role on a place that is there is replaced or cleared
+by `ChangeRole`. `role` is a nullable edge and empty is a plain member -- it
 used to be a string, and a string is a role nothing reads.
+
+`date_appointed` is since when the person manages the team, and unset is a
+plain member: they may add the team's members and take them out
+(`TeamMembershipService/Add` and `/Erase`), on this team alone, and nothing
+else. It is not the role and neither touches the other. Written by `Promote`
+and cleared by `Demote` and nothing else -- stamped, so an `Add` that says it
+is refused -- and held to the rules of handing out and taking away as a role
+held here is ([usage/permissions.md](usage/permissions.md) § *A team*).
 
 > erin is on **line-1** carrying the role **reader**. The same erin on
 > frankfurt's `line-1` could carry **operator** instead, which is the thing a

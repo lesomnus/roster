@@ -10,7 +10,7 @@ import type { Holder } from '#gen/roster/payday/holder_pb.js'
 import { AliasNameLink, AliasTable, useTableSelection } from '#lib/alias-table.js'
 import { ListPage, useListPages } from '#lib/list-pages.js'
 import { ErrorPopover } from '#lib/presentation.js'
-import { ChangeTeamRole, isTeamManagerRole, useAccessEdges, useAccessList, useChangeTeamRole } from '#lib/tenant/holder-access.js'
+import { ChangeTeamRole, useAccessEdges, useAccessList, useChangeTeamRole, useDemoteTeamMember } from '#lib/tenant/holder-access.js'
 import { by, bytesOf, ref, said, uuid, when, type May } from '#lib/tenant/parts.js'
 import { SiteAdd, useHolderChoices } from '#lib/tenant/sites.js'
 import { adminPath, adminRowLink } from './routes.js'
@@ -28,7 +28,7 @@ export function TeamMembers({ tenant, tenantAlias, team, may, actionTarget }: {
 	const list = useListPages<TeamMembershipListResponse>()
 	const input = (after: string) => ({
 		filters: [{ team: ref(team) }], after,
-		select: { holder: { name: true, alias: true }, role: { name: true, alias: true, methods: true }, dateCreated: true, dateUpdated: true },
+		select: { holder: { name: true, alias: true }, role: { name: true, alias: true }, dateAppointed: true, dateCreated: true, dateUpdated: true },
 	})
 	const rows = new Map(list.cursors.flatMap((after) => (list.pages.get(after)?.data?.items ?? []).map((member) => [uuid(member.id), member] as const)))
 	const memberships = [...rows.values()]
@@ -51,6 +51,8 @@ export function TeamMembers({ tenant, tenantAlias, team, may, actionTarget }: {
 	const confirm = useRef<HTMLButtonElement>(null)
 	const add = useCall(service.add)
 	const changeRole = useChangeTeamRole()
+	const promote = useCall(service.promote)
+	const demote = useDemoteTeamMember()
 	const erase = useCall(service.erase)
 	const canReadHolders = may('/roster.HolderService/List')
 	const canReadRoles = may('/roster.RoleService/List')
@@ -58,15 +60,15 @@ export function TeamMembers({ tenant, tenantAlias, team, may, actionTarget }: {
 	const canChangeRole = may('/roster.TeamMembershipService/ChangeRole')
 	const canChange = canReadRoles && canChangeRole
 	const canRemove = may('/roster.TeamMembershipService/Erase')
-	const canMakeManager = canChange && checked.some(({ role }) => !isTeamManagerRole(role))
-	const canMakeMember = canChangeRole && checked.some(({ role }) => role !== undefined)
+	const canPromote = may('/roster.TeamMembershipService/Promote')
+	const canDemote = may('/roster.TeamMembershipService/Demote')
+	const canMakeManager = canPromote && checked.some(({ dateAppointed }) => dateAppointed === undefined)
+	const canMakeMember = canDemote && checked.some(({ dateAppointed }) => dateAppointed !== undefined)
 	const close = () => { if (!busy.current) { setAction(null); setError(null) } }
+	const allowed: Record<MemberAction, boolean> = { role: canChangeRole, manager: canMakeManager, member: canMakeMember, remove: canRemove }
 
 	async function apply(operation: MemberAction, role?: Role) {
-		const remove = operation === 'remove'
-		const promote = operation === 'manager'
-		if (busy.current || checked.length === 0 || (remove ? !canRemove : !canChangeRole)) return
-		if (promote && !isTeamManagerRole(role)) return
+		if (busy.current || checked.length === 0 || !allowed[operation]) return
 		busy.current = true
 		setPending(true)
 		setError(null)
@@ -75,8 +77,12 @@ export function TeamMembers({ tenant, tenantAlias, team, may, actionTarget }: {
 		try {
 			for (const member of checked) {
 				try {
-					if (remove) await erase.call(ref(member.id))
-					else if ((!promote || !isTeamManagerRole(member.role)) && uuid(member.role?.id) !== uuid(role?.id)) {
+					if (operation === 'remove') await erase.call(ref(member.id))
+					else if (operation === 'manager') {
+						if (member.dateAppointed === undefined) await promote.call(ref(member.id))
+					} else if (operation === 'member') {
+						if (member.dateAppointed !== undefined) await demote(member)
+					} else if (uuid(member.role?.id) !== uuid(role?.id)) {
 						await changeRole(member, role)
 					}
 					completed.add(uuid(member.id))
@@ -117,8 +123,8 @@ export function TeamMembers({ tenant, tenantAlias, team, may, actionTarget }: {
 		</>, actionTarget)}
 		<AliasTable label="Members" tableLabel="Team members" tableClassName="named-list-table" items={items} selection={selection}
 			link={(member) => adminRowLink(adminPath('holders', tenantAlias, member.alias))} columns={[
-				{ field: 'name', width: 208, cell: ({ alias, holder, role }, link) => {
-					const marker = isTeamManagerRole(role) && <span role="img" className="team-member-manager" aria-label="Team manager" title="Team manager" />
+				{ field: 'name', width: 208, cell: ({ alias, holder, dateAppointed }, link) => {
+					const marker = dateAppointed !== undefined && <span role="img" className="team-member-manager" aria-label="Team manager" title="Team manager" />
 					return canReadHolders && holder?.alias
 						? <AliasNameLink {...link} name={holder.name} alias={alias} arrow="up-right" leading={marker} />
 						: <div className="team-member-name">{marker}{holder?.name || alias}</div>
@@ -129,19 +135,15 @@ export function TeamMembers({ tenant, tenantAlias, team, may, actionTarget }: {
 					return date ? <time className="mono" dateTime={date}>{date}</time> : '—'
 				} },
 			]} empty="No members" pending={list.pending} error={list.failure?.error} onRetry={list.retry(service.list, input)} onMore={list.onMore} />
+		<Dialog open={action === 'role'} onClose={close} dismissible={!pending} frame={false} initialFocus={search}
+			className="search-choice-dialog" aria-label="Change team role">
+			<ChangeTeamRole tenant={tenant} enabled={canChange} busy={pending} search={search} change={(role) => apply('role', role)} />
+		</Dialog>
 		{([
-			{ operation: 'role', title: 'Change team role', enabled: canChange },
-			{ operation: 'manager', title: 'Make team manager', enabled: canChange },
-		] as const).map(({ operation, title, enabled }) => (
-			<Dialog key={operation} open={action === operation} onClose={close} dismissible={!pending} frame={false} initialFocus={search}
-				className="search-choice-dialog" aria-label={title}>
-				<ChangeTeamRole tenant={tenant} enabled={enabled} managerOnly={operation === 'manager'} busy={pending} search={search}
-					change={(role) => apply(operation, role)} />
-			</Dialog>
-		))}
-		{([
+			{ operation: 'manager', title: 'Make team manager', label: 'Make manager', enabled: canMakeManager,
+				description: 'The selected members will be able to add and remove this team\'s members. Their team role does not change.' },
 			{ operation: 'member', title: 'Make team member', label: 'Make member', enabled: canMakeMember,
-				description: 'Clear the team role for the selected members. They will stay in the team.' },
+				description: 'The selected managers go back to being members. They stay in the team and keep their team role.' },
 			{ operation: 'remove', title: 'Remove team members', label: 'Remove from team', enabled: canRemove && checked.length > 0,
 				description: 'Remove the selected members from this team and end the access they receive through it.' },
 		] as const).map(({ operation, title, label, enabled, description }) => (

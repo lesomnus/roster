@@ -373,12 +373,12 @@ func (_q *TeamMembershipQuery) WithRole(opts ...func(*RoleQuery)) *TeamMembershi
 // Example:
 //
 //	var v []struct {
-//		DateUpdated time.Time `json:"date_updated,omitempty"`
+//		DateAppointed time.Time `json:"date_appointed,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.TeamMembership.Query().
-//		GroupBy(entteammembership.FieldDateUpdated).
+//		GroupBy(entteammembership.FieldDateAppointed).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *TeamMembershipQuery) GroupBy(field string, fields ...string) *TeamMembershipGroupBy {
@@ -396,11 +396,11 @@ func (_q *TeamMembershipQuery) GroupBy(field string, fields ...string) *TeamMemb
 // Example:
 //
 //	var v []struct {
-//		DateUpdated time.Time `json:"date_updated,omitempty"`
+//		DateAppointed time.Time `json:"date_appointed,omitempty"`
 //	}
 //
 //	client.TeamMembership.Query().
-//		Select(entteammembership.FieldDateUpdated).
+//		Select(entteammembership.FieldDateAppointed).
 //		Scan(ctx, &v)
 func (_q *TeamMembershipQuery) Select(fields ...string) *TeamMembershipSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)

@@ -25757,6 +25757,10 @@ func (s Gate) TeamMembership() rstr.TeamMembershipServiceServer {
 // It is what an Add is asked, and an AddMany of every item it carries;
 // see [Gate.TeamMembership].
 func (s gateTeamMembership) admit(ctx context.Context, req *rstr.TeamMembershipAddRequest) (*rstr.TeamMembershipAddRequest, error) {
+	if req.HasDateAppointed() {
+		return nil, pderr.Invalidf("date_appointed", "is established by this deployment and not asserted by a request")
+	}
+
 	if ref := req.GetHolder(); ref != nil {
 		if err := seen.Visible(ctx, s.Gate.drv, "Holder", ref, func() error {
 			_, err := s.Gate.Next().Holder().Get(ctx, rstr.HolderGetRequest_builder{
@@ -27255,6 +27259,22 @@ func (s guardedTeamMembership) ChangeRole(ctx context.Context, req *rstr.TeamMem
 	}
 
 	return s.TeamMembershipServiceServer.ChangeRole(ctx, req)
+}
+
+func (s guardedTeamMembership) Promote(ctx context.Context, req *rstr.TeamMembershipRef) (*rstr.TeamMembership, error) {
+	if err := gate.Direct(ctx, rstr.TeamMembershipService_Promote_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.TeamMembershipServiceServer.Promote(ctx, req)
+}
+
+func (s guardedTeamMembership) Demote(ctx context.Context, req *rstr.TeamMembershipRef) (*rstr.TeamMembership, error) {
+	if err := gate.Direct(ctx, rstr.TeamMembershipService_Demote_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.TeamMembershipServiceServer.Demote(ctx, req)
 }
 
 // guardedGroupMembership enforces method declarations on in-process calls too.
@@ -33872,6 +33892,16 @@ func (s interceptTeamMembership) ChangeRole(ctx context.Context, req *rstr.TeamM
 		rstr.TeamMembershipService_ChangeRole_FullMethodName, req, s.TeamMembershipServiceServer.ChangeRole)
 }
 
+func (s interceptTeamMembership) Promote(ctx context.Context, req *rstr.TeamMembershipRef) (*rstr.TeamMembership, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.TeamMembershipServiceServer,
+		rstr.TeamMembershipService_Promote_FullMethodName, req, s.TeamMembershipServiceServer.Promote)
+}
+
+func (s interceptTeamMembership) Demote(ctx context.Context, req *rstr.TeamMembershipRef) (*rstr.TeamMembership, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.TeamMembershipServiceServer,
+		rstr.TeamMembershipService_Demote_FullMethodName, req, s.TeamMembershipServiceServer.Demote)
+}
+
 func (s Intercept) GroupMembership() rstr.GroupMembershipServiceServer {
 	return interceptGroupMembership{s, s.Next().GroupMembership()}
 }
@@ -37058,6 +37088,7 @@ func resourceProjector(db *ent.Client, scope bare.Scope, guard resource.Guard, r
 				{Number: 2, Name: entTeamMembership.HolderColumn, Type: 64, Nullable: false, Key: 1},
 				{Number: 8, Name: entTeamMembership.TeamColumn, Type: 64, Nullable: false, Key: 1},
 				{Number: 9, Name: entTeamMembership.RoleColumn, Type: 64, Nullable: true, Key: 1},
+				{Number: 10, Name: entTeamMembership.FieldDateAppointed, Type: 65, Nullable: true, Key: 0},
 				{Number: 13, Name: entTeamMembership.FieldDateUpdated, Type: 65, Nullable: false, Key: 0},
 				{Number: 14, Name: entTeamMembership.FieldDateErased, Type: 65, Nullable: true, Key: 0},
 				{Number: 15, Name: entTeamMembership.FieldDateCreated, Type: 65, Nullable: false, Key: 0},

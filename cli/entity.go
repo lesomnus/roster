@@ -372,6 +372,8 @@ func overlays(t *pdcmd.Tree) {
 		{"host/update", "roster.HostService.Update", "a host's note; never its name"},
 		{"mail-domain/update", "roster.MailDomainService.Update", "where a domain routes, and its note; never its name"},
 		{"group/update", "roster.GroupService.Update", "what a group is called, and its note; never its alias"},
+		{"team-membership/promote", "roster.TeamMembershipService.Promote", "make somebody a manager of their team: they add its members and take them out; their role stays"},
+		{"team-membership/demote", "roster.TeamMembershipService.Demote", "stand a team's manager down; they stay on the team with the role they had"},
 		{"role/widen", "roster.RoleService.Widen", "add methods to a role and take none away; never what you may not grant"},
 		{"role/narrow", "roster.RoleService.Narrow", "take methods out of a role and add none; only what you hold, and never the tenant's last administrator"},
 		{"role/hands-over", "roster.RoleService.HandsOver", "which of a list of methods hand over more than they read as, where they would be held"},

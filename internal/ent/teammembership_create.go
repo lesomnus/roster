@@ -26,6 +26,20 @@ type TeamMembershipCreate struct {
 	stored   **TeamMembership
 }
 
+// SetDateAppointed sets the "date_appointed" field.
+func (_c *TeamMembershipCreate) SetDateAppointed(v time.Time) *TeamMembershipCreate {
+	_c.mutation.SetDateAppointed(v)
+	return _c
+}
+
+// SetNillableDateAppointed sets the "date_appointed" field if the given value is not nil.
+func (_c *TeamMembershipCreate) SetNillableDateAppointed(v *time.Time) *TeamMembershipCreate {
+	if v != nil {
+		_c.SetDateAppointed(*v)
+	}
+	return _c
+}
+
 // SetDateUpdated sets the "date_updated" field.
 func (_c *TeamMembershipCreate) SetDateUpdated(v time.Time) *TeamMembershipCreate {
 	_c.mutation.SetDateUpdated(v)
@@ -209,6 +223,10 @@ func (_c *TeamMembershipCreate) createSpec() (*TeamMembership, *sqlgraph.CreateS
 	if id, ok := _c.mutation.Id(); ok {
 		_node.Id = id
 		_spec.Id.Value = &id
+	}
+	if value, ok := _c.mutation.DateAppointed(); ok {
+		_spec.SetField(entteammembership.FieldDateAppointed, field.TypeTime, value)
+		_node.DateAppointed = &value
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
 		_spec.SetField(entteammembership.FieldDateUpdated, field.TypeTime, value)

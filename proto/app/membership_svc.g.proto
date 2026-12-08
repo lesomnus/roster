@@ -78,6 +78,28 @@ service TeamMembershipService {
   rpc Watch(TeamMembershipWatchRequest) returns (stream TeamMembershipWatchResponse);
   // ChangeRole replaces the role on an existing membership. Omit role to clear it.
   rpc ChangeRole(TeamMembershipChangeRoleRequest) returns (TeamMembership);
+  // Promote appoints the member a manager of their team: `date_appointed` is
+  // stamped now, and the place gives `Add` and `Erase` of this team's members
+  // from then on. Their role, their place and when they joined stay as they
+  // were.
+  //
+  // It sets a state and replaces nothing the caller read, so it takes no
+  // version. A member who manages the team already is answered as they are,
+  // with the moment they were appointed, and nothing is written.
+  //
+  // Asked of whoever may change the team (`Promote` for it), and held to what
+  // they hold through a binding at the team's site: nobody appoints somebody
+  // to what they could not hand out themselves. An appointment does not give
+  // this method, so a manager does not make another.
+  rpc Promote(TeamMembershipRef) returns (TeamMembership);
+  // Demote stands a manager down: `date_appointed` is cleared, and they stay
+  // in the team with the role they had. A plain member is answered as they
+  // are, and nothing is written. No version, for `Promote`'s reason.
+  //
+  // Asked of whoever may change the team (`Demote` for it), and held to what
+  // they could have given: nobody takes away what an appointment gives unless
+  // they hold it through a binding at the team's site.
+  rpc Demote(TeamMembershipRef) returns (TeamMembership);
 }
 
 service GroupMembershipService {
@@ -261,6 +283,7 @@ message TeamMembershipAddRequest {
   HolderRef holder = 2;
   TeamRef team = 8;
   RoleRef role = 9;
+  google.protobuf.Timestamp date_appointed = 10;
   google.protobuf.Timestamp date_created = 15;
 }
 
@@ -286,6 +309,7 @@ message TeamMembershipSelect {
   HolderSelect holder = 2;
   TeamSelect team = 8;
   RoleSelect role = 9;
+  bool date_appointed = 10;
   bool date_updated = 13;
   bool date_erased = 14;
   bool date_created = 15;
@@ -299,6 +323,12 @@ message TeamMembershipPatchRequest {
   // "leave it alone", so no value could have meant NULL. It wins
   // outright: setting both this and role clears.
   bool role_null = 19;
+  google.protobuf.Timestamp date_appointed = 20;
+  // Clear date_appointed instead of writing it.
+  // It takes a field of its own because an unset value already means
+  // "leave it alone", so no value could have meant NULL. It wins
+  // outright: setting both this and date_appointed clears.
+  bool date_appointed_null = 21;
   // The version this update requires the stored date_updated to be.
   // It is a precondition, not a write: the update applies only if the row
   // still holds this value, and the server stamps the new version itself.

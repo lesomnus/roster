@@ -58,7 +58,8 @@ type Holds func(ctx context.Context, who pdid.Id, method string, scope pdid.Id) 
 // Two ways to pass, and they are the two scopes a role is referenced at:
 //
 //   - a `Binding`, which is the tenant or a site, and reaches every team in it
-//   - a `TeamMembership` of **this** team, whose role names the method
+//   - a `TeamMembership` of **this** team, whose role names the method, or
+//     which carries an appointment and the method is one of [TeamManaging]
 //
 // A request with no frame is the deployment's own work through an unwalled
 // server, and there is nobody to refuse; that is the door `init` and the key
@@ -89,6 +90,29 @@ func (s Core) mayChangeTeam(ctx context.Context, method string, ref *app.TeamRef
 	}
 
 	return nil
+}
+
+// TeamManaging is what an appointment gives on the team the place is on
+// (`TeamMembership.date_appointed`): putting people into it and taking them
+// out, and nothing else. It is counted wherever a role held in a team is, and
+// for the same reasons (`cmd/policy.go`): the gate lets a manager through for
+// these two, and [Core.mayChangeTeam] refuses every team but theirs.
+//
+// Not `ChangeRole`: a member's role is a grant of its own, and somebody
+// appointed to keep a list of people would be handing roles out. Not `Promote`
+// or `Demote`: a manager who could appoint another could appoint whoever they
+// liked, and one who could stand somebody down could stand down whoever
+// appointed them. Nothing of `TeamService`'s: what the team is called and
+// whether it is there are its administrator's. And no read: a
+// manager sees the team's site by being on the team, as every member does.
+//
+// What is put in or taken out with the pair is still held to what the manager
+// holds through a binding (`escalate.go`, `takeaway.go`): a manager adds
+// somebody with a role only where they could have granted it, and takes out
+// only a place whose role they could have.
+var TeamManaging = []string{
+	app.TeamMembershipService_Add_FullMethodName,
+	app.TeamMembershipService_Erase_FullMethodName,
 }
 
 // teamOf is the identifier a `TeamRef` names, read when it named something

@@ -1057,3 +1057,69 @@ test('saving a display name keeps the person\'s links and time zone', async ({ p
 		{ service: 'Matrix', handle: '@zoned:example.org', url: '' },
 	])
 })
+
+// A team's manager is an appointment beside the role, and not a role (#678):
+// Make manager promotes the selected member and Make member stands them down,
+// and neither touches the role they hold there or the day they joined.
+test('a team member is made a manager and a member again, keeping their role', async ({ page }) => {
+	await page.goto(base)
+	await page.locator('input[name=alias]').fill(operator)
+	await page.locator('input[name=password]').fill(password)
+	await page.getByRole('button', { name: 'sign in', exact: true }).click()
+	await expect(page.locator('nav .who')).toHaveText(operator)
+
+	const headers = { 'Connect-Protocol-Version': '1' }
+	const post = async (method: string, data: unknown) => {
+		const response = await page.request.post(new URL(method, base).href, { data, headers })
+		expect(response.ok(), await response.text()).toBe(true)
+		return await response.json() as { id: string }
+	}
+	const tenant = { alias: 'contoso' }
+	const team = await post('/roster.TeamService/Add', { tenant, alias: 'managed', name: 'Managed' })
+	const role = await post('/roster.RoleService/Add', { tenant, alias: 'managed-reader', name: 'Managed reader', methods: ['/roster.HolderService/Get'] })
+	await post('/roster.HolderService/Add', { tenant, alias: 'managed-mira', name: 'Mira' })
+	await post('/roster.TeamMembershipService/Add', {
+		team: { id: team.id }, holder: { slug: { tenant, alias: 'managed-mira' } }, role: { id: role.id },
+	})
+
+	const hex = [...Buffer.from(team.id, 'base64')].map((b) => b.toString(16).padStart(2, '0')).join('')
+	const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+	await page.goto(new URL(`/tenant/@contoso/team/${id}`, base).href)
+
+	const members = page.getByRole('table', { name: 'Team members' })
+	const row = members.getByRole('row').filter({ has: page.getByRole('checkbox', { name: 'Select managed-mira', exact: true }) })
+	const marker = row.getByRole('img', { name: 'Team manager' })
+	await expect(row).toContainText('Managed reader')
+	await expect(marker).toHaveCount(0)
+	const joined = await row.locator('time').textContent()
+	expect(joined).toBeTruthy()
+
+	const actions = page.locator('.console-topbar').getByRole('button', { name: 'Team member actions', exact: true })
+	await actions.click()
+	await expect(page.getByRole('menuitem', { name: 'Make manager' })).toBeDisabled()
+	await page.keyboard.press('Escape')
+
+	await row.getByRole('checkbox', { name: 'Select managed-mira', exact: true }).check()
+	await actions.click()
+	await expect(page.getByRole('menuitem', { name: 'Make member' })).toBeDisabled()
+	await page.getByRole('menuitem', { name: 'Make manager' }).click()
+	const promote = page.getByRole('dialog', { name: 'Make team manager' })
+	await expect(promote).toContainText('Their team role does not change.')
+	await promote.getByRole('button', { name: 'Make manager', exact: true }).click()
+	await expect(promote).toHaveCount(0)
+	await expect(marker).toHaveCount(1)
+	await expect(row).toContainText('Managed reader')
+	await expect(row.locator('time')).toHaveText(joined!)
+
+	await row.getByRole('checkbox', { name: 'Select managed-mira', exact: true }).check()
+	await actions.click()
+	await expect(page.getByRole('menuitem', { name: 'Make manager' })).toBeDisabled()
+	await page.getByRole('menuitem', { name: 'Make member' }).click()
+	const demote = page.getByRole('dialog', { name: 'Make team member' })
+	await expect(demote).toContainText('keep their team role')
+	await demote.getByRole('button', { name: 'Make member', exact: true }).click()
+	await expect(demote).toHaveCount(0)
+	await expect(marker).toHaveCount(0)
+	await expect(row).toContainText('Managed reader')
+	await expect(row.locator('time')).toHaveText(joined!)
+})

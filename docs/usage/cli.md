@@ -30,7 +30,8 @@ What changes a row over the wire is a verb of its own, where the entity has
 one: `holder update` (a profile, whole, and `data`), `holder realias`,
 `group update`, `tenant update`, `connection update`, `host update` and
 `mail-domain update` (a note, and where a domain routes), `role widen` and
-`role narrow`. A site and a team have none, nor does the role
+`role narrow`, and `team-membership promote` and `demote` (whether somebody
+manages their team, [permissions.md](permissions.md) § *Its managers*). A site and a team have none, nor does the role
 on somebody's place in a team or a group: those are erased and added again
 ([permissions.md](permissions.md) says so where each is described).
 

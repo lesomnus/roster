@@ -370,6 +370,8 @@ const (
 	TeamMembershipService_List_FullMethodName       = "/roster.TeamMembershipService/List"
 	TeamMembershipService_Watch_FullMethodName      = "/roster.TeamMembershipService/Watch"
 	TeamMembershipService_ChangeRole_FullMethodName = "/roster.TeamMembershipService/ChangeRole"
+	TeamMembershipService_Promote_FullMethodName    = "/roster.TeamMembershipService/Promote"
+	TeamMembershipService_Demote_FullMethodName     = "/roster.TeamMembershipService/Demote"
 )
 
 // TeamMembershipServiceClient is the client API for TeamMembershipService service.
@@ -408,6 +410,28 @@ type TeamMembershipServiceClient interface {
 	Watch(ctx context.Context, in *TeamMembershipWatchRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[TeamMembershipWatchResponse], error)
 	// ChangeRole replaces the role on an existing membership. Omit role to clear it.
 	ChangeRole(ctx context.Context, in *TeamMembershipChangeRoleRequest, opts ...grpc.CallOption) (*TeamMembership, error)
+	// Promote appoints the member a manager of their team: `date_appointed` is
+	// stamped now, and the place gives `Add` and `Erase` of this team's members
+	// from then on. Their role, their place and when they joined stay as they
+	// were.
+	//
+	// It sets a state and replaces nothing the caller read, so it takes no
+	// version. A member who manages the team already is answered as they are,
+	// with the moment they were appointed, and nothing is written.
+	//
+	// Asked of whoever may change the team (`Promote` for it), and held to what
+	// they hold through a binding at the team's site: nobody appoints somebody
+	// to what they could not hand out themselves. An appointment does not give
+	// this method, so a manager does not make another.
+	Promote(ctx context.Context, in *TeamMembershipRef, opts ...grpc.CallOption) (*TeamMembership, error)
+	// Demote stands a manager down: `date_appointed` is cleared, and they stay
+	// in the team with the role they had. A plain member is answered as they
+	// are, and nothing is written. No version, for `Promote`'s reason.
+	//
+	// Asked of whoever may change the team (`Demote` for it), and held to what
+	// they could have given: nobody takes away what an appointment gives unless
+	// they hold it through a binding at the team's site.
+	Demote(ctx context.Context, in *TeamMembershipRef, opts ...grpc.CallOption) (*TeamMembership, error)
 }
 
 type teamMembershipServiceClient struct {
@@ -497,6 +521,26 @@ func (c *teamMembershipServiceClient) ChangeRole(ctx context.Context, in *TeamMe
 	return out, nil
 }
 
+func (c *teamMembershipServiceClient) Promote(ctx context.Context, in *TeamMembershipRef, opts ...grpc.CallOption) (*TeamMembership, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TeamMembership)
+	err := c.cc.Invoke(ctx, TeamMembershipService_Promote_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *teamMembershipServiceClient) Demote(ctx context.Context, in *TeamMembershipRef, opts ...grpc.CallOption) (*TeamMembership, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TeamMembership)
+	err := c.cc.Invoke(ctx, TeamMembershipService_Demote_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // TeamMembershipServiceServer is the server API for TeamMembershipService service.
 // All implementations must embed UnimplementedTeamMembershipServiceServer
 // for forward compatibility.
@@ -533,6 +577,28 @@ type TeamMembershipServiceServer interface {
 	Watch(*TeamMembershipWatchRequest, grpc.ServerStreamingServer[TeamMembershipWatchResponse]) error
 	// ChangeRole replaces the role on an existing membership. Omit role to clear it.
 	ChangeRole(context.Context, *TeamMembershipChangeRoleRequest) (*TeamMembership, error)
+	// Promote appoints the member a manager of their team: `date_appointed` is
+	// stamped now, and the place gives `Add` and `Erase` of this team's members
+	// from then on. Their role, their place and when they joined stay as they
+	// were.
+	//
+	// It sets a state and replaces nothing the caller read, so it takes no
+	// version. A member who manages the team already is answered as they are,
+	// with the moment they were appointed, and nothing is written.
+	//
+	// Asked of whoever may change the team (`Promote` for it), and held to what
+	// they hold through a binding at the team's site: nobody appoints somebody
+	// to what they could not hand out themselves. An appointment does not give
+	// this method, so a manager does not make another.
+	Promote(context.Context, *TeamMembershipRef) (*TeamMembership, error)
+	// Demote stands a manager down: `date_appointed` is cleared, and they stay
+	// in the team with the role they had. A plain member is answered as they
+	// are, and nothing is written. No version, for `Promote`'s reason.
+	//
+	// Asked of whoever may change the team (`Demote` for it), and held to what
+	// they could have given: nobody takes away what an appointment gives unless
+	// they hold it through a binding at the team's site.
+	Demote(context.Context, *TeamMembershipRef) (*TeamMembership, error)
 	mustEmbedUnimplementedTeamMembershipServiceServer()
 }
 
@@ -563,6 +629,12 @@ func (UnimplementedTeamMembershipServiceServer) Watch(*TeamMembershipWatchReques
 }
 func (UnimplementedTeamMembershipServiceServer) ChangeRole(context.Context, *TeamMembershipChangeRoleRequest) (*TeamMembership, error) {
 	return nil, status.Error(codes.Unimplemented, "method ChangeRole not implemented")
+}
+func (UnimplementedTeamMembershipServiceServer) Promote(context.Context, *TeamMembershipRef) (*TeamMembership, error) {
+	return nil, status.Error(codes.Unimplemented, "method Promote not implemented")
+}
+func (UnimplementedTeamMembershipServiceServer) Demote(context.Context, *TeamMembershipRef) (*TeamMembership, error) {
+	return nil, status.Error(codes.Unimplemented, "method Demote not implemented")
 }
 func (UnimplementedTeamMembershipServiceServer) mustEmbedUnimplementedTeamMembershipServiceServer() {}
 func (UnimplementedTeamMembershipServiceServer) testEmbeddedByValue()                               {}
@@ -704,6 +776,42 @@ func _TeamMembershipService_ChangeRole_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TeamMembershipService_Promote_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TeamMembershipRef)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TeamMembershipServiceServer).Promote(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TeamMembershipService_Promote_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TeamMembershipServiceServer).Promote(ctx, req.(*TeamMembershipRef))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TeamMembershipService_Demote_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TeamMembershipRef)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TeamMembershipServiceServer).Demote(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TeamMembershipService_Demote_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TeamMembershipServiceServer).Demote(ctx, req.(*TeamMembershipRef))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // TeamMembershipService_ServiceDesc is the grpc.ServiceDesc for TeamMembershipService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -734,6 +842,14 @@ var TeamMembershipService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ChangeRole",
 			Handler:    _TeamMembershipService_ChangeRole_Handler,
+		},
+		{
+			MethodName: "Promote",
+			Handler:    _TeamMembershipService_Promote_Handler,
+		},
+		{
+			MethodName: "Demote",
+			Handler:    _TeamMembershipService_Demote_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{
