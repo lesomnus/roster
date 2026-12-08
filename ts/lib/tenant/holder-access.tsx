@@ -469,36 +469,9 @@ export function HolderTeams({ holder, tenant, may }: { holder: Uint8Array; tenan
 }
 
 export function useChangeTeamRole(): (membership: Pick<TeamMembership, 'id' | 'dateUpdated'>, role: Role | undefined) => Promise<void> {
-	const { store } = useApp()
 	const { call } = useCall(TeamMembershipService.method.changeRole)
 	return async (membership, role) => {
-		const updated = await call({ ref: ref(membership.id), role: role === undefined ? undefined : ref(role.id), dateUpdated: membership.dateUpdated })
-		if (role !== undefined || updated.role !== undefined) return
-
-		// Clearing the role omits the edge from the reply, so the store's partial merge kept it.
-		const cached = store.get<TeamMembership>(updated.$typeName, updated.id)
-		if (cached?.role !== undefined && cached.dateUpdated?.seconds === updated.dateUpdated?.seconds
-			&& cached.dateUpdated?.nanos === updated.dateUpdated?.nanos) {
-			const cleared: TeamMembership = { ...cached, role: undefined }
-			store.apply(updated.$typeName, [{ id: updated.id }, { id: updated.id, value: cleared }])
-		}
-	}
-}
-
-export function useDemoteTeamMember(): (membership: Pick<TeamMembership, 'id'>) => Promise<void> {
-	const { store } = useApp()
-	const { call } = useCall(TeamMembershipService.method.demote)
-	return async (membership) => {
-		const updated = await call(ref(membership.id))
-		if (updated.dateAppointed !== undefined) return
-
-		// A cleared moment is omitted from the reply, so the store's partial merge kept it, as `useChangeTeamRole` says of a role.
-		const cached = store.get<TeamMembership>(updated.$typeName, updated.id)
-		if (cached?.dateAppointed !== undefined && cached.dateUpdated?.seconds === updated.dateUpdated?.seconds
-			&& cached.dateUpdated?.nanos === updated.dateUpdated?.nanos) {
-			const cleared: TeamMembership = { ...cached, dateAppointed: undefined }
-			store.apply(updated.$typeName, [{ id: updated.id }, { id: updated.id, value: cleared }])
-		}
+		await call({ ref: ref(membership.id), role: role === undefined ? undefined : ref(role.id), dateUpdated: membership.dateUpdated })
 	}
 }
 
