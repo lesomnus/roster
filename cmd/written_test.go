@@ -327,6 +327,9 @@ func (b *built) longest(t *testing.T, ctx context.Context, alias string, picture
 			Title:       strings.Repeat(wide, core.MaxName),
 			EmployeeNo:  strings.Repeat(wide, core.MaxEmployeeNo),
 			Locale:      strings.Repeat(wide, core.MaxLocale),
+			TimeZone:    "America/Argentina/ComodRivadavia",
+			Accounts:    longestAccounts(),
+			Links:       longestLinks(),
 		}.Build(),
 		Data: data,
 	}.Build())
@@ -336,6 +339,38 @@ func (b *built) longest(t *testing.T, ctx context.Context, alias string, picture
 		Ref: app.HolderRef_builder{Id: v.GetId()}.Build(), DateUpdated: v.GetDateUpdated(), Image: picture,
 	}.Build())
 	require.NoError(t, err)
+}
+
+// longestAddress is an address at the most bytes one is, the `i`th of them.
+func longestAddress(i int) string {
+	head := fmt.Sprintf("https://%02d.example/", i)
+
+	return head + strings.Repeat("x", core.MaxElsewhere-len(head))
+}
+
+// longestAccounts is as many accounts elsewhere as a profile lists, each at
+// every bound.
+func longestAccounts() []*app.ProfileAccount {
+	vs := make([]*app.ProfileAccount, core.MaxAccounts)
+	for i := range vs {
+		vs[i] = app.ProfileAccount_builder{
+			Service: strings.Repeat(wide, core.MaxService),
+			Handle:  strings.Repeat(wide, core.MaxHandle),
+			Url:     longestAddress(i),
+		}.Build()
+	}
+
+	return vs
+}
+
+// longestLinks is as many links as a profile lists, each at every bound.
+func longestLinks() []*app.ProfileLink {
+	vs := make([]*app.ProfileLink, core.MaxLinks)
+	for i := range vs {
+		vs[i] = app.ProfileLink_builder{Name: strings.Repeat(wide, core.MaxLinkName), Url: longestAddress(i)}.Build()
+	}
+
+	return vs
 }
 
 // TestAListOfPeopleAtTheirLongestIsAnswered: nobody makes their tenant's list

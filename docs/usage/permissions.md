@@ -784,12 +784,13 @@ else's address is `NotFound` to them.
 
 **`HolderService/Update` is the whole profile, and what an organisation says
 of somebody is not theirs to change.** It is one verb and it replaces all of
-it: a person writes their own name, picture, locale and whatever an app keeps
-in `data` beside them. Three fields are what their organisation says of them
--- `department`, `employee_no` and `title` -- fixed in roster and no tenant's
-setting: on their own row, a profile that differs from what is stored in one
-of them is refused, `PermissionDenied`, naming the field (`profile.department:
-it is what your organisation says of you, …`), and the row is as it was. One
+it: a person writes their own name, picture, locale, time zone, accounts
+elsewhere and links, and whatever an app keeps in `data` beside them. Three
+fields are what their organisation says of them -- `department`, `employee_no`
+and `title` -- fixed in roster and no tenant's setting: on their own row, a
+profile that differs from what is stored in one of them is refused,
+`PermissionDenied`, naming the field (`profile.department: it is what your
+organisation says of you, …`), and the row is as it was. One
 that carries all three as they are stored is written, so a page that reads the
 profile, changes the name and sends the whole of it back is not refused; one
 that leaves one out where one is stored would clear it, and is refused.

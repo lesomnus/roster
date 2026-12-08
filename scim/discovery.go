@@ -120,6 +120,7 @@ func userSchemaDoc() map[string]any {
 			str("displayName", "What they are called.", "readWrite"),
 			str("title", "Their job title, as the company writes it.", "readWrite"),
 			str("preferredLanguage", "Their locale.", "readWrite"),
+			str("timezone", "Their time zone, as the time zone database names it.", "readWrite"),
 			{
 				"name": "phoneNumbers", "type": "complex", "multiValued": true, "required": false,
 				"mutability": "readWrite", "returned": "default",

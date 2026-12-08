@@ -743,6 +743,12 @@ so those writes are guarded already as what they are. And it is one tenant's
 word: a product of several tenants reads it beside the redirect the flow came
 back to, as every claim but `sub` (§ *What a token says of somebody*).
 
+**Not the accounts a person lists in their profile.** `profile.accounts` is
+what somebody says of themselves -- *I am erinpark at GitHub* -- and anybody
+may write any handle there of their own row. It is never in a token, never
+matched to an `Identity`, and nothing grants on it ([entity.md](entity.md)
+§ *Holder*). The claim is the accounts roster linked, and only those.
+
 It is a copy read at consent, as every claim is: an account linked or taken
 away reaches the relying party at the next flow through the authorization
 endpoint, and a refresh mints on with the old list.

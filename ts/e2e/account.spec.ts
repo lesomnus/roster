@@ -108,6 +108,44 @@ test('a picture she picks is kept, and taken away again', async ({ page }) => {
 	await signOut(page)
 })
 
+// What she says of herself beyond her name: a time zone chosen by name, and
+// links she adds and takes away, each kept by the save and read back after a
+// reload -- with the rest of her profile as it was.
+test('she chooses a time zone, and adds a link and removes it', async ({ page }) => {
+	await signIn(page)
+	await signedIn(page)
+	const profile = page.locator('form.profile')
+	const locale = await profile.locator('input[name=locale]').inputValue()
+	const save = profile.getByRole('button', { name: 'save', exact: true })
+
+	await profile.getByRole('combobox', { name: 'Time zone', exact: true }).click()
+	await page.getByRole('combobox', { name: 'Search Time zone' }).fill('Seoul')
+	await page.getByRole('option', { name: 'Asia/Seoul' }).click()
+	await profile.getByRole('button', { name: 'Add link' }).click()
+	await profile.getByRole('textbox', { name: 'link 1 name' }).fill('Blog')
+	await profile.getByRole('textbox', { name: 'link 1 address' }).fill('https://erin.example/blog')
+	const out = profile.getByRole('group', { name: 'link 1' }).getByRole('link', { name: 'open' })
+	await expect(out).toHaveAttribute('rel', 'noopener noreferrer nofollow')
+	await Promise.all([page.waitForResponse((r) => r.url().includes('/roster.HolderService/Update') && r.ok()), save.click()])
+
+	await page.reload()
+	await signedIn(page)
+	await expect(profile.getByRole('combobox', { name: 'Time zone', exact: true })).toHaveText(/Asia\/Seoul/)
+	await expect(profile.getByRole('textbox', { name: 'link 1 name' })).toHaveValue('Blog')
+	await expect(profile.getByRole('textbox', { name: 'link 1 address' })).toHaveValue('https://erin.example/blog')
+	await expect(profile.locator('input[name=locale]')).toHaveValue(locale)
+
+	await profile.getByRole('button', { name: 'Remove link 1' }).click()
+	await expect(profile.getByRole('textbox', { name: 'link 1 name' })).toHaveCount(0)
+	await Promise.all([page.waitForResponse((r) => r.url().includes('/roster.HolderService/Update') && r.ok()), save.click()])
+	await page.reload()
+	await signedIn(page)
+	await expect(profile.getByRole('button', { name: 'Add link' })).toBeVisible()
+	await expect(profile.getByRole('textbox', { name: 'link 1 name' })).toHaveCount(0)
+	await expect(profile.getByRole('combobox', { name: 'Time zone', exact: true })).toHaveText(/Asia\/Seoul/)
+	await signOut(page)
+})
+
 test('a second directory is one button, and the one she arrived through is not offered', async ({ page }) => {
 	// The rig gives contoso two connections and erin an identity at one of them,
 	// which is the shape an operator with Entra and GitHub has. What this pins is

@@ -50,6 +50,8 @@ import { covers } from '#lib/covers.js'
 import { expiries, expiresAt, until } from '#lib/expiry.js'
 import { b64url, SignIn, vendor, type Vendor } from '#lib/signin.js'
 import { Picture } from '#lib/picture.js'
+import { reprofiled } from '#lib/profile.js'
+import { Accounts, elsewhere, Links, TimeZone, written, type Account, type Link } from '#lib/profile-fields.js'
 import { ErrorPopover } from '#lib/presentation.js'
 import { caller } from '#lib/caller.js'
 import { letGo, open, stillHere } from '#lib/store.js'
@@ -268,7 +270,9 @@ function Profile(props: {
 	const update = useCall(HolderService.method.update)
 	const [error, setError] = useState<string | null>(null)
 	const [saveButton, setSaveButton] = useState<HTMLButtonElement | null>(null)
-	const [draft, setDraft] = useState<Partial<Record<'display_name' | 'picture' | 'locale', string>>>({})
+	const [draft, setDraft] = useState<Partial<Record<'display_name' | 'picture' | 'locale' | 'time_zone', string>>>({})
+	// The two lists, where this form has changed them; else as they are stored.
+	const [lists, setLists] = useState<{ accounts?: Account[]; links?: Link[] }>({})
 	// Untouched fields follow card edits; locally edited fields keep their
 	// unsaved values when another view refreshes the same holder query.
 	const input = (name: keyof typeof draft, value: string | undefined) => ({
@@ -280,6 +284,10 @@ function Profile(props: {
 			setError(null)
 		},
 	})
+	const stored = row.state === 'ok' ? elsewhere(row.data?.profile) : { accounts: [], links: [] }
+	const accounts = lists.accounts ?? stored.accounts
+	const links = lists.links ?? stored.links
+	const timeZone = draft.time_zone ?? (row.state === 'ok' ? row.data?.profile?.timeZone : undefined) ?? ''
 
 	return (
 		<Section className="account-section">
@@ -301,26 +309,45 @@ function Profile(props: {
 							.call({
 								ref: ref(props.own),
 								dateUpdated: row.data?.dateUpdated,
-								profile: {
+								// What this form draws, over the profile as it was read:
+								// what their organisation says of them, which is not
+								// theirs to change (`server/core/own.go`), and anything
+								// this page does not draw, are sent as they are stored
+								// (`#lib/profile.ts`).
+								profile: reprofiled(row.data?.profile, {
 									displayName: s('display_name'),
 									picture: s('picture'),
 									locale: s('locale'),
-									// What their organisation says of them is not theirs
-									// to change, and is carried as it is stored: the
-									// profile is replaced whole, and one that differs in
-									// any of the three is refused (`server/core/own.go`).
-									department: row.data?.profile?.department ?? '',
-									employeeNo: row.data?.profile?.employeeNo ?? '',
-									title: row.data?.profile?.title ?? '',
-								},
+									timeZone,
+									accounts: written(accounts),
+									links: written(links),
+								}),
 							})
-							.then(() => setDraft({}))
+							.then(() => {
+								setDraft({})
+								setLists({})
+							})
 							.catch((e: unknown) => setError(said(e)))
 					}}
 				>
 					<Field label="Display name" name="display_name" {...input('display_name', row.data.profile?.displayName)} />
 					<Field label="Language" name="locale" {...input('locale', row.data.profile?.locale)} />
+					<TimeZone value={timeZone} disabled={update.state === 'pending'} onChange={(next) => {
+						setDraft(current => ({ ...current, time_zone: next }))
+						setError(null)
+					}} />
 					<Field label="Picture URL" name="picture" {...input('picture', row.data.profile?.picture)} />
+					<Accounts rows={accounts} disabled={update.state === 'pending'} onChange={(next) => {
+						setLists(current => ({ ...current, accounts: next }))
+						setError(null)
+					}} />
+					<Links rows={links} disabled={update.state === 'pending'} onChange={(next) => {
+						setLists(current => ({ ...current, links: next }))
+						setError(null)
+					}} />
+					{accounts.length > 0 && <p className="note accounts">
+						your accounts elsewhere are what you say they are: nothing here checks them, and they are not a way to sign in
+					</p>}
 					<Button ref={setSaveButton} type="submit" disabled={update.state === 'pending'}>
 						save
 					</Button>

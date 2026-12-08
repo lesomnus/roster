@@ -469,6 +469,9 @@ func (s *Server) createUser(ctx context.Context, w http.ResponseWriter, r *http.
 	if u.locale != nil {
 		profile.Locale = *u.locale
 	}
+	if u.timeZone != nil {
+		profile.TimeZone = *u.timeZone
+	}
 	name := ""
 	if v := u.called(); v != nil {
 		name = *v
@@ -697,6 +700,9 @@ func (s *Server) reprofile(ctx context.Context, ref *rstr.HolderRef, c *changes)
 	}
 	if c.locale != nil {
 		now.SetLocale(*c.locale)
+	}
+	if c.timeZone != nil {
+		now.SetTimeZone(*c.timeZone)
 	}
 	if proto.Equal(was, now) {
 		return nil

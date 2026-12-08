@@ -85,6 +85,7 @@ func validatorUser(t *testing.T) map[string]any {
 		"displayName":       "Display " + n,
 		"title":             "Title " + n,
 		"preferredLanguage": "sr-Latn-ME",
+		"timezone":          "America/Los_Angeles",
 		"active":            true,
 		"emails":            []map[string]any{{"type": "work", "value": "mail-" + n + "@contoso.example"}},
 		"phoneNumbers":      numbers,
@@ -132,7 +133,7 @@ func TestWhatMicrosoftsValidatorAsks(t *testing.T) {
 	same := func(t *testing.T, sent, got map[string]any) {
 		t.Helper()
 		x := require.New(t)
-		for _, k := range []string{"userName", "externalId", "displayName", "title", "preferredLanguage", "active"} {
+		for _, k := range []string{"userName", "externalId", "displayName", "title", "preferredLanguage", "timezone", "active"} {
 			x.Equal(sent[k], got[k], k)
 		}
 		x.Equal(sent["emails"].([]map[string]any)[0]["value"], got["emails"].([]any)[0].(map[string]any)["value"], "emails")

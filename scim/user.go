@@ -44,6 +44,7 @@ type changes struct {
 	title      *string
 	employeeNo *string
 	locale     *string
+	timeZone   *string
 	active     *bool
 
 	// What the directory calls them: its id for them, and the two places it
@@ -95,7 +96,8 @@ func (c *changes) name() string {
 }
 
 func (c *changes) profiled() bool {
-	return c.called() != nil || c.department != nil || c.title != nil || c.employeeNo != nil || c.locale != nil
+	return c.called() != nil || c.department != nil || c.title != nil || c.employeeNo != nil || c.locale != nil ||
+		c.timeZone != nil
 }
 
 // called is what a write says somebody is called: its `displayName`, or its
@@ -185,6 +187,15 @@ func (c *changes) set(path string, raw json.RawMessage) error {
 			return badRequest("invalidValue", path+": "+err.Error())
 		}
 		c.locale = &v
+
+	case p == "timezone":
+		// The core User's (RFC 7643 §4.1.1): a name the time zone database
+		// knows, which roster holds it to and refuses otherwise.
+		v, err := text(raw)
+		if err != nil {
+			return badRequest("invalidValue", path+": "+err.Error())
+		}
+		c.timeZone = &v
 
 	case p == ext:
 		var e map[string]json.RawMessage
@@ -290,6 +301,8 @@ func (c *changes) clear(path string) {
 		c.display = &empty
 	case "preferredlanguage", "locale":
 		c.locale = &empty
+	case "timezone":
+		c.timeZone = &empty
 	case "title":
 		c.title = &empty
 	case ext + ":department":
@@ -736,6 +749,9 @@ func (p *person) user() map[string]any {
 	}
 	if v := h.GetProfile().GetLocale(); v != "" {
 		u["preferredLanguage"] = v
+	}
+	if v := h.GetProfile().GetTimeZone(); v != "" {
+		u["timezone"] = v
 	}
 	if len(emails) > 0 {
 		// One of them is their `work` address, and the primary one: the first,

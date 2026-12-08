@@ -67,7 +67,11 @@ export function start() {
 	const holder = create(HolderSchema, {
 		id: id(), tenant: { id: tenant }, alias,
 		dateCreated: now(), dateUpdated: now(),
-		profile: create(ProfileSchema, empty ? {} : { displayName, department: 'Design', employeeNo: 'E-1042', locale: 'en' }),
+		profile: create(ProfileSchema, empty ? {} : {
+			displayName, department: 'Design', employeeNo: 'E-1042', locale: 'en', timeZone: 'Asia/Seoul',
+			accounts: [{ service: 'GitHub', handle: alias, url: `https://github.com/${alias}` }],
+			links: [{ name: 'Portfolio', url: `https://${alias}.example/portfolio` }],
+		}),
 	})
 	const me = create(MeGetResponseSchema, {
 		id: holder.id, tenant, alias: holder.alias,

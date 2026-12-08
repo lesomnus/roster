@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file roster/payday/holder.proto.
  */
 export const file_roster_payday_holder: GenFile = /*@__PURE__*/
-  fileDesc("Chpyb3N0ZXIvcGF5ZGF5L2hvbGRlci5wcm90bxIGcm9zdGVyIpEJCgZIb2xkZXISFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEiYKBnRlbmFudBgCIAEoCzIOLnJvc3Rlci5UZW5hbnRCBvKCFgJAARIVCgVhbGlhcxgEIAEoCUIGqsEWAhgBEhQKBG5hbWUYBSABKAlCBqrBFgIYARIUCgRkZXNjGAYgASgJQgaqwRYCGAESMgoGbGFiZWxzGAcgAygLMhoucm9zdGVyLkhvbGRlci5MYWJlbHNFbnRyeUIGqsEWAhgBEjkKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOKAQASOAoLZGF0ZV9lcmFzZWQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDkgEAEjsKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCCeqCFgVAAYIBABIoCgdwcm9maWxlGAkgASgLMg8ucm9zdGVyLlByb2ZpbGVCBqrBFgIYARIqCgRkYXRhGAogASgLMhQuZ29vZ2xlLnByb3RvYnVmLkFueUIGqsEWAhgBEjwKEGRhdGVfaW52YWxpZGF0ZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgbqghYCOAESOQoNZGF0ZV9kaXNhYmxlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARI/ChJkaXJlY3Rvcnlfc3RhbmRpbmcYFCABKA4yGS5yb3N0ZXIuRGlyZWN0b3J5U3RhbmRpbmdCCKrBFgQQARgAEioKCHBvcnRyYWl0GBAgASgLMhAucm9zdGVyLlBvcnRyYWl0QgaqwRYCGAESKQoRZGlyZWN0b3J5X3N1YmplY3QYESABKAlCDuqCFgI4AarBFgQQARgBEikKEWRpcmVjdG9yeV9hZGRyZXNzGBIgASgJQg7qghYCOAGqwRYEEAEYARImCg5kaXJlY3RvcnlfbmFtZRgTIAEoCUIO6oIWAjgBqsEWBBABGAEaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ATqtAsr8FeMBEgyCAQCKAQCSAQCaAQAaHxIEc2x1ZxoJCgVhbGlhcxAEGgoKBnRlbmFudBACMAEaLBIEcGFnZRoKCgZ0ZW5hbnQQAhoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABGikSBW5hbWVkGhIKDmRpcmVjdG9yeV9uYW1lEBMaCgoGdGVuYW50EAIwARosEgVrbm93bhoVChFkaXJlY3Rvcnlfc3ViamVjdBARGgoKBnRlbmFudBACMAEaKxIEc2FpZBoVChFkaXJlY3RvcnlfYWRkcmVzcxASGgoKBnRlbmFudBACMAGKuxZBCAIyOQoQCg4KDGRhdGVfY3JlYXRlZAoGCgQKAmlkGgUKA3JlZhoICgZ0ZW5hbnQaCAoGbGFiZWxzIBQoZDoASAJKBAgIEAkieAoHUHJvZmlsZRIUCgxkaXNwbGF5X25hbWUYASABKAkSDwoHcGljdHVyZRgCIAEoCRISCgpkZXBhcnRtZW50GAMgASgJEhMKC2VtcGxveWVlX25vGAQgASgJEg4KBmxvY2FsZRgFIAEoCRINCgV0aXRsZRgGIAEoCSIxCghQb3J0cmFpdBIlCgpyZW5kaXRpb25zGAEgAygLMhEucm9zdGVyLlJlbmRpdGlvbiImCglSZW5kaXRpb24SDAoEc2l6ZRgBIAEoDRILCgN1cmkYAiABKAkqeAoRRGlyZWN0b3J5U3RhbmRpbmcSIgoeRElSRUNUT1JZX1NUQU5ESU5HX1VOU1BFQ0lGSUVEEAASHwobRElSRUNUT1JZX1NUQU5ESU5HX0lOQUNUSVZFEAESHgoaRElSRUNUT1JZX1NUQU5ESU5HX0RFTEVURUQQAkImWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RykgMCCAJiCGVkaXRpb25zcOgH", [file_google_protobuf_any, file_google_protobuf_timestamp, file_orm, file_payday, file_roster_payday_tenant]);
+  fileDesc("Chpyb3N0ZXIvcGF5ZGF5L2hvbGRlci5wcm90bxIGcm9zdGVyIpEJCgZIb2xkZXISFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEiYKBnRlbmFudBgCIAEoCzIOLnJvc3Rlci5UZW5hbnRCBvKCFgJAARIVCgVhbGlhcxgEIAEoCUIGqsEWAhgBEhQKBG5hbWUYBSABKAlCBqrBFgIYARIUCgRkZXNjGAYgASgJQgaqwRYCGAESMgoGbGFiZWxzGAcgAygLMhoucm9zdGVyLkhvbGRlci5MYWJlbHNFbnRyeUIGqsEWAhgBEjkKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOKAQASOAoLZGF0ZV9lcmFzZWQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDkgEAEjsKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCCeqCFgVAAYIBABIoCgdwcm9maWxlGAkgASgLMg8ucm9zdGVyLlByb2ZpbGVCBqrBFgIYARIqCgRkYXRhGAogASgLMhQuZ29vZ2xlLnByb3RvYnVmLkFueUIGqsEWAhgBEjwKEGRhdGVfaW52YWxpZGF0ZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgbqghYCOAESOQoNZGF0ZV9kaXNhYmxlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARI/ChJkaXJlY3Rvcnlfc3RhbmRpbmcYFCABKA4yGS5yb3N0ZXIuRGlyZWN0b3J5U3RhbmRpbmdCCKrBFgQQARgAEioKCHBvcnRyYWl0GBAgASgLMhAucm9zdGVyLlBvcnRyYWl0QgaqwRYCGAESKQoRZGlyZWN0b3J5X3N1YmplY3QYESABKAlCDuqCFgI4AarBFgQQARgBEikKEWRpcmVjdG9yeV9hZGRyZXNzGBIgASgJQg7qghYCOAGqwRYEEAEYARImCg5kaXJlY3RvcnlfbmFtZRgTIAEoCUIO6oIWAjgBqsEWBBABGAEaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ATqtAsr8FeMBEgyCAQCKAQCSAQCaAQAaHxIEc2x1ZxoJCgVhbGlhcxAEGgoKBnRlbmFudBACMAEaLBIEcGFnZRoKCgZ0ZW5hbnQQAhoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABGikSBW5hbWVkGhIKDmRpcmVjdG9yeV9uYW1lEBMaCgoGdGVuYW50EAIwARosEgVrbm93bhoVChFkaXJlY3Rvcnlfc3ViamVjdBARGgoKBnRlbmFudBACMAEaKxIEc2FpZBoVChFkaXJlY3RvcnlfYWRkcmVzcxASGgoKBnRlbmFudBACMAGKuxZBCAIyOQoQCg4KDGRhdGVfY3JlYXRlZAoGCgQKAmlkGgUKA3JlZhoICgZ0ZW5hbnQaCAoGbGFiZWxzIBQoZDoASAJKBAgIEAki2QEKB1Byb2ZpbGUSFAoMZGlzcGxheV9uYW1lGAEgASgJEg8KB3BpY3R1cmUYAiABKAkSEgoKZGVwYXJ0bWVudBgDIAEoCRITCgtlbXBsb3llZV9ubxgEIAEoCRIOCgZsb2NhbGUYBSABKAkSDQoFdGl0bGUYBiABKAkSEQoJdGltZV96b25lGAcgASgJEigKCGFjY291bnRzGAggAygLMhYucm9zdGVyLlByb2ZpbGVBY2NvdW50EiIKBWxpbmtzGAkgAygLMhMucm9zdGVyLlByb2ZpbGVMaW5rIj4KDlByb2ZpbGVBY2NvdW50Eg8KB3NlcnZpY2UYASABKAkSDgoGaGFuZGxlGAIgASgJEgsKA3VybBgDIAEoCSIoCgtQcm9maWxlTGluaxIMCgRuYW1lGAEgASgJEgsKA3VybBgCIAEoCSIxCghQb3J0cmFpdBIlCgpyZW5kaXRpb25zGAEgAygLMhEucm9zdGVyLlJlbmRpdGlvbiImCglSZW5kaXRpb24SDAoEc2l6ZRgBIAEoDRILCgN1cmkYAiABKAkqeAoRRGlyZWN0b3J5U3RhbmRpbmcSIgoeRElSRUNUT1JZX1NUQU5ESU5HX1VOU1BFQ0lGSUVEEAASHwobRElSRUNUT1JZX1NUQU5ESU5HX0lOQUNUSVZFEAESHgoaRElSRUNUT1JZX1NUQU5ESU5HX0RFTEVURUQQAkImWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RykgMCCAJiCGVkaXRpb25zcOgH", [file_google_protobuf_any, file_google_protobuf_timestamp, file_orm, file_payday, file_roster_payday_tenant]);
 
 /**
  * Holder is who a request is from.
@@ -367,6 +367,22 @@ export const HolderSchema: GenMessage<Holder> = /*@__PURE__*/
   messageDesc(file_roster_payday_holder, 0);
 
 /**
+ * Profile is what a person is called, and it is replaced whole.
+ *
+ * An object rather than four fields on the Holder because it is one fact from
+ * one moment: whatever last told us. Its cost is that it is one value to the
+ * database -- no filter, no index -- so anything that has to be **looked up**
+ * goes flat beside it. That is what [Identity] is.
+ *
+ * Stored as the canonical protobuf JSON, so these **names** are the storage.
+ * Renaming one does not break the build and does not break the wire; it stops
+ * finding the old value. So renaming a field here is a migration, which maps
+ * the values already stored to the new name (CLAUDE.md).
+ *
+ * A field added is a name added, and needs no migration: a profile stored
+ * before it reads with it unset, and is saved with it unset until somebody
+ * writes it.
+ *
  * @generated from message roster.Profile
  */
 export type Profile = Message<"roster.Profile"> & {
@@ -408,6 +424,40 @@ export type Profile = Message<"roster.Profile"> & {
    * @generated from field: string title = 6;
    */
   title: string;
+
+  /**
+   * Where they are in the day: a name the time zone database knows, as IANA
+   * writes it, such as `Asia/Seoul`. Empty is not said.
+   *
+   * Theirs, as their name is, and not what their organisation says of them. A
+   * page draws their hour beside them; nothing here reads it.
+   *
+   * @generated from field: string time_zone = 7;
+   */
+  timeZone: string;
+
+  /**
+   * Their accounts elsewhere, as they wrote them: a service, and a handle
+   * there, an address of their page there, or both.
+   *
+   * **What the person says of themselves, and nothing roster proved.** An
+   * [Identity] is an account at a provider that a sign-in proved, and the
+   * `identities` claim carries those (`login/claims.go`): an app grants on
+   * those. This is not one. It is never in a token, never matched to an
+   * [Identity], and no rule reads it: `github` and a handle here say who
+   * somebody says they are at GitHub, and anybody can write anybody's handle.
+   *
+   * @generated from field: repeated roster.ProfileAccount accounts = 8;
+   */
+  accounts: ProfileAccount[];
+
+  /**
+   * Pages they chose to show beside their name, each with a name of their
+   * own. What they say, as `accounts` is.
+   *
+   * @generated from field: repeated roster.ProfileLink links = 9;
+   */
+  links: ProfileLink[];
 };
 
 /**
@@ -416,6 +466,73 @@ export type Profile = Message<"roster.Profile"> & {
  */
 export const ProfileSchema: GenMessage<Profile> = /*@__PURE__*/
   messageDesc(file_roster_payday_holder, 1);
+
+/**
+ * ProfileAccount is one account a person says they have elsewhere
+ * (`Profile.accounts`). Stored inside the profile, so these names are the
+ * storage as `Profile`'s are.
+ *
+ * @generated from message roster.ProfileAccount
+ */
+export type ProfileAccount = Message<"roster.ProfileAccount"> & {
+  /**
+   * What it is an account at, as they write it: `GitHub`, `Mastodon`.
+   *
+   * @generated from field: string service = 1;
+   */
+  service: string;
+
+  /**
+   * What they are called there. One of this and `url` at least.
+   *
+   * @generated from field: string handle = 2;
+   */
+  handle: string;
+
+  /**
+   * Where their page there is: https, as a picture's address is.
+   *
+   * @generated from field: string url = 3;
+   */
+  url: string;
+};
+
+/**
+ * Describes the message roster.ProfileAccount.
+ * Use `create(ProfileAccountSchema)` to create a new message.
+ */
+export const ProfileAccountSchema: GenMessage<ProfileAccount> = /*@__PURE__*/
+  messageDesc(file_roster_payday_holder, 2);
+
+/**
+ * ProfileLink is one page a person shows beside their name
+ * (`Profile.links`). Stored inside the profile, so these names are the
+ * storage as `Profile`'s are.
+ *
+ * @generated from message roster.ProfileLink
+ */
+export type ProfileLink = Message<"roster.ProfileLink"> & {
+  /**
+   * What they call it.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * Where it is: https, as a picture's address is.
+   *
+   * @generated from field: string url = 2;
+   */
+  url: string;
+};
+
+/**
+ * Describes the message roster.ProfileLink.
+ * Use `create(ProfileLinkSchema)` to create a new message.
+ */
+export const ProfileLinkSchema: GenMessage<ProfileLink> = /*@__PURE__*/
+  messageDesc(file_roster_payday_holder, 3);
 
 /**
  * Portrait is one picture of somebody, at the sizes roster keeps it.
@@ -458,7 +575,7 @@ export type Portrait = Message<"roster.Portrait"> & {
  * Use `create(PortraitSchema)` to create a new message.
  */
 export const PortraitSchema: GenMessage<Portrait> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder, 2);
+  messageDesc(file_roster_payday_holder, 4);
 
 /**
  * Rendition is a portrait at one size.
@@ -487,20 +604,9 @@ export type Rendition = Message<"roster.Rendition"> & {
  * Use `create(RenditionSchema)` to create a new message.
  */
 export const RenditionSchema: GenMessage<Rendition> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder, 3);
+  messageDesc(file_roster_payday_holder, 5);
 
 /**
- * Profile is what a person is called, and it is replaced whole.
- *
- * An object rather than four fields on the Holder because it is one fact from
- * one moment: whatever last told us. Its cost is that it is one value to the
- * database -- no filter, no index -- so anything that has to be **looked up**
- * goes flat beside it. That is what [Identity] is.
- *
- * Stored as the canonical protobuf JSON, so these **names** are the storage.
- * Renaming one does not break the build and does not break the wire; it stops
- * finding the old value. So renaming a field here is a migration, which maps
- * the values already stored to the new name (CLAUDE.md).
  * DirectoryStanding is what the directory that provisions somebody said of
  * their standing, which `Holder.directory_standing` keeps: a closed set roster
  * writes itself, from what `HolderService.Deactivate` and `Activate` are told.

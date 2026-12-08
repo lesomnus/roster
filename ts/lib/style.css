@@ -758,6 +758,15 @@ form.directory-form { margin: 0; }
 .console table.facts td { white-space: normal; }
 .console tr.at { background: var(--ui-shade-36); }
 .console .profile { max-width: 720px; }
+/* A profile's accounts elsewhere and links (`#lib/profile-fields.tsx`): a row a
+   line, its inputs sharing it, and read as a list where they are not edited. */
+.profile-rows { display: grid; gap: 8px; }
+.profile-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.profile-row input { flex: 1 1 8em; min-width: 0; }
+.profile-elsewhere { grid-column: 1 / -1; display: grid; gap: 8px; margin: 0; }
+.profile-elsewhere dt { font-size: 12px; color: var(--ui-muted); }
+.profile-elsewhere dd { margin: 0; overflow-wrap: anywhere; }
+.profile-account-service { color: var(--ui-muted); }
 .slot { display: inline-block; font-variant-numeric: tabular-nums; }
 button.danger { color: var(--ui-action-error-color); }
 dialog.add-dialog .floating-card > .card-body:last-child { margin-block-end: var(--ui-control-inset); }
