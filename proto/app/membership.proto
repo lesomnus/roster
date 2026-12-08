@@ -163,6 +163,30 @@ message TeamMembership {
   // a group of that app, which the app's administrator can see and end.
   Role role = 9 [(orm.edge) = {nullable: true}];
 
+  // Since when this person manages the team, and unset is a plain member.
+  //
+  // A manager may put people into this team and take them out
+  // (`TeamMembershipService/Add` and `/Erase`), on this team and no other, and
+  // nothing else: not change a member's role, not appoint another manager, not
+  // rename or erase the team. Asked as a role held here is -- the gate lets
+  // them through for the method, and `server/core` refuses every team but this
+  // one -- and held, as a role is, to the rules of what is handed out: a
+  // manager adds somebody naming a role only where they hold it through a
+  // binding, and takes out only somebody whose place gave what they hold.
+  //
+  // It is not the role, and neither reads nor writes the other: a manager
+  // keeps the role they had, and a role that names the same two methods is a
+  // role, which ChangeRole writes and which makes nobody a manager.
+  //
+  // A moment and not a flag, for `Holder.date_disabled`'s reason: since when
+  // is a question an operator asks. Written by `Promote` and `Demote` and
+  // nothing else: **stamped**, so the generated gate refuses an `Add` that
+  // asserts it, and no port serves `Patch`.
+  google.protobuf.Timestamp date_appointed = 10 [
+    (orm.field) = {nullable: true},
+    (payday.field) = {stamped: true}
+  ];
+
   google.protobuf.Timestamp date_updated = 13 [(orm.field) = {version: {}}];
   google.protobuf.Timestamp date_erased = 14 [(orm.field) = {erased: {}}];
   google.protobuf.Timestamp date_created = 15 [(orm.field) = {

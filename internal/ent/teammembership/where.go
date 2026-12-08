@@ -56,6 +56,11 @@ func IdLTE(id uuid.UUID) predicate.TeamMembership {
 	return predicate.TeamMembership(sql.FieldLTE(FieldId, id))
 }
 
+// DateAppointed applies equality check predicate on the "date_appointed" field. It's identical to DateAppointedEQ.
+func DateAppointed(v time.Time) predicate.TeamMembership {
+	return predicate.TeamMembership(sql.FieldEQ(FieldDateAppointed, v))
+}
+
 // DateUpdated applies equality check predicate on the "date_updated" field. It's identical to DateUpdatedEQ.
 func DateUpdated(v time.Time) predicate.TeamMembership {
 	return predicate.TeamMembership(sql.FieldEQ(FieldDateUpdated, v))
@@ -84,6 +89,56 @@ func TeamId(v uuid.UUID) predicate.TeamMembership {
 // RoleId applies equality check predicate on the "role_id" field. It's identical to RoleIdEQ.
 func RoleId(v uuid.UUID) predicate.TeamMembership {
 	return predicate.TeamMembership(sql.FieldEQ(FieldRoleId, v))
+}
+
+// DateAppointedEQ applies the EQ predicate on the "date_appointed" field.
+func DateAppointedEQ(v time.Time) predicate.TeamMembership {
+	return predicate.TeamMembership(sql.FieldEQ(FieldDateAppointed, v))
+}
+
+// DateAppointedNEQ applies the NEQ predicate on the "date_appointed" field.
+func DateAppointedNEQ(v time.Time) predicate.TeamMembership {
+	return predicate.TeamMembership(sql.FieldNEQ(FieldDateAppointed, v))
+}
+
+// DateAppointedIn applies the In predicate on the "date_appointed" field.
+func DateAppointedIn(vs ...time.Time) predicate.TeamMembership {
+	return predicate.TeamMembership(sql.FieldIn(FieldDateAppointed, vs...))
+}
+
+// DateAppointedNotIn applies the NotIn predicate on the "date_appointed" field.
+func DateAppointedNotIn(vs ...time.Time) predicate.TeamMembership {
+	return predicate.TeamMembership(sql.FieldNotIn(FieldDateAppointed, vs...))
+}
+
+// DateAppointedGT applies the GT predicate on the "date_appointed" field.
+func DateAppointedGT(v time.Time) predicate.TeamMembership {
+	return predicate.TeamMembership(sql.FieldGT(FieldDateAppointed, v))
+}
+
+// DateAppointedGTE applies the GTE predicate on the "date_appointed" field.
+func DateAppointedGTE(v time.Time) predicate.TeamMembership {
+	return predicate.TeamMembership(sql.FieldGTE(FieldDateAppointed, v))
+}
+
+// DateAppointedLT applies the LT predicate on the "date_appointed" field.
+func DateAppointedLT(v time.Time) predicate.TeamMembership {
+	return predicate.TeamMembership(sql.FieldLT(FieldDateAppointed, v))
+}
+
+// DateAppointedLTE applies the LTE predicate on the "date_appointed" field.
+func DateAppointedLTE(v time.Time) predicate.TeamMembership {
+	return predicate.TeamMembership(sql.FieldLTE(FieldDateAppointed, v))
+}
+
+// DateAppointedIsNil applies the IsNil predicate on the "date_appointed" field.
+func DateAppointedIsNil() predicate.TeamMembership {
+	return predicate.TeamMembership(sql.FieldIsNull(FieldDateAppointed))
+}
+
+// DateAppointedNotNil applies the NotNil predicate on the "date_appointed" field.
+func DateAppointedNotNil() predicate.TeamMembership {
+	return predicate.TeamMembership(sql.FieldNotNull(FieldDateAppointed))
 }
 
 // DateUpdatedEQ applies the EQ predicate on the "date_updated" field.

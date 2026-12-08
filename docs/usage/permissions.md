@@ -100,6 +100,7 @@ so it is worth reading once:
 | **Binding** → holder | a role written to one person | widens |
 | **Binding** → group | a role written to a **group**, so everybody in it | widens |
 | **TeamMembership** | a role of roster's held inside one team | widens, at the team's site |
+| **TeamMembership** appointed | a team's manager (`date_appointed`), whatever their role | widens, to that team's `Add` and `Erase` of members, at the team's site |
 | **GroupMembership** with a role | a manager's, for one group: its maker's, or somebody appointed | widens, to that group's membership writes and its name |
 | **Binding.site** | the same role, but only within one site | narrows |
 
@@ -451,21 +452,55 @@ teams of no site: a second `board` there answers `AlreadyExists`, as a second
 **What is said of a team is said when it is made**, as of a site: its site
 never changes, and over the wire neither do its alias, its name and its
 description. `roster team patch` at the box changes those; otherwise the team
-is erased and another made, and its people added to that one. **Nor is the role
-on somebody's place in it changed over the wire**: take the place away and add
-it again, carrying the other role.
-
-```sh
-roster --as admin team-membership erase 01a1e7f0-…
-echo '{"team":  {"id":"01a1e7ef-…"},
-       "holder":{"slug": {"alias":"alice", "tenant":{"alias":"newco"}}},
-       "role":  {"slug":{"alias":"eu-lead","tenant":{"alias":"newco"}}}}' \
-  | roster --as admin team-membership add -
-```
+is erased and another made, and its people added to that one. The role on
+somebody's place in it is replaced, or cleared, by `team-membership
+change-role`, under the version read.
 
 The role a team membership names is granted at the team's site — a team with no
 site answers the tenant. Which is why attaching a role to somebody *is* granting
 it, and is checked as one.
+
+### Its managers
+
+A member is **appointed** to manage their team, and the appointment is not a
+role: it is a moment on their place (`TeamMembership.date_appointed`), written
+by `team-membership promote` and cleared by `team-membership demote`. Neither
+reads or writes the role, the place or when they joined.
+
+```sh
+roster --as admin team-membership promote 01a1e7f0-…   # since now, alice manages eu-ops
+roster --as admin team-membership demote 01a1e7f0-…    # and is a member again, with the role she had
+```
+
+A manager may put people into **that team** and take them out
+(`TeamMembershipService/Add` and `/Erase`), and nothing else: not another team
+of the site or of another, not a member's role (`ChangeRole`), not appointing
+or standing down a manager (`Promote`, `Demote`), not the team itself. The gate
+lets them through for the two methods, and `server/core` refuses every team but
+the one they manage -- as for a role held in a team.
+
+- **What they put in or take out is held to what they hold through a
+  binding**, as for anybody. A manager adds somebody with no role; naming one
+  they hold by no binding is refused. They take out somebody whose place gives
+  nothing they do not hold, so not a member carrying such a role, and not
+  another manager -- the appointment is what that place gives -- nor
+  themselves.
+- **Appointing is held to what the appointer holds through a binding**:
+  `Promote` asks for the method on the team, and for both `Add` and `Erase`
+  held where the team is -- its site, or across the tenant. An appointment does
+  not give `Promote`, so a manager does not make another. Standing a manager
+  down is held the other way round (below), and so is taking out, or erasing
+  the team of, somebody appointed. `change-role` takes away the role alone, and
+  the appointment stays.
+- **Each is said once.** Promoting a manager answers the place with the moment
+  they were appointed and writes nothing; demoting a member writes nothing.
+  Neither takes a version: each sets a state, and replaces nothing read.
+- **A team erased appoints nobody.** What the appointment gave goes with the
+  team, as a role held there does.
+- **Somebody made a manager by a role before** -- a role naming the team's
+  membership writes, held in the team -- holds that role still, and is not
+  appointed: the two are different facts, and nothing turned one into the
+  other.
 
 ## Group or team?
 
@@ -610,9 +645,11 @@ group, a team, or somebody's place in a group or a team -- so none of them is
 asked what you could grant of what is left. Each is asked about what it takes,
 at the scope it was given at: the binding's role where the binding was made, a
 role's methods where it may be bound, a group's bindings each where it was made
-(and a manager's role, across the tenant), a team's role at the team's site --
-and erasing a team is that for every role held in it, since a team erased hands
-out nothing:
+(and a manager's role, across the tenant), a team's role at the team's site,
+and what a team's manager is appointed to there -- and erasing a team is that
+for every role held in it and every manager of it, since a team erased hands
+out nothing. Standing a team's manager down (`Demote`) is the appointment's
+alone:
 
 ```
 methods: you do not hold "/roster.HolderService/Erase" here, so you may not take it away

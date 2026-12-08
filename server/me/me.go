@@ -371,6 +371,9 @@ func (s *Server) teams(ctx context.Context, who pdid.Id) ([]*app.MeTeam, error) 
 		if v.Edges.Role != nil {
 			m.Role = v.Edges.Role.Alias
 		}
+		if v.DateAppointed != nil {
+			m.DateAppointed = timestamppb.New(*v.DateAppointed)
+		}
 
 		out = append(out, m.Build())
 	}

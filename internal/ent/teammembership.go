@@ -21,6 +21,8 @@ type TeamMembership struct {
 	config `json:"-"`
 	// Id of the ent.
 	Id uuid.UUID `json:"id,omitempty"`
+	// DateAppointed holds the value of the "date_appointed" field.
+	DateAppointed *time.Time `json:"date_appointed,omitempty"`
 	// DateUpdated holds the value of the "date_updated" field.
 	DateUpdated time.Time `json:"date_updated,omitempty"`
 	// DateErased holds the value of the "date_erased" field.
@@ -90,7 +92,7 @@ func (*TeamMembership) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case entteammembership.FieldDateUpdated, entteammembership.FieldDateErased, entteammembership.FieldDateCreated:
+		case entteammembership.FieldDateAppointed, entteammembership.FieldDateUpdated, entteammembership.FieldDateErased, entteammembership.FieldDateCreated:
 			values[i] = new(sql.NullTime)
 		case entteammembership.FieldRoleId:
 			values[i] = new(sql.Null[uuid.UUID])
@@ -116,6 +118,13 @@ func (_m *TeamMembership) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
+			}
+		case entteammembership.FieldDateAppointed:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field date_appointed", values[i])
+			} else if value.Valid {
+				_m.DateAppointed = new(time.Time)
+				*_m.DateAppointed = value.Time
 			}
 		case entteammembership.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -205,6 +214,11 @@ func (_m *TeamMembership) String() string {
 	var builder strings.Builder
 	builder.WriteString("TeamMembership(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.Id))
+	if v := _m.DateAppointed; v != nil {
+		builder.WriteString("date_appointed=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
 	builder.WriteString("date_updated=")
 	builder.WriteString(_m.DateUpdated.Format(time.ANSIC))
 	builder.WriteString(", ")

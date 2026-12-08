@@ -424,4 +424,9 @@ message MeTeam {
 
   // What they may do in it, and empty is a plain member.
   string role = 10;
+
+  // Since when they manage it, and unset where they do not
+  // (`TeamMembership.date_appointed`): they may put people into it and take
+  // them out. Not the role, and either may be there without the other.
+  google.protobuf.Timestamp date_appointed = 11;
 }

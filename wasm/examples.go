@@ -154,13 +154,18 @@ func seedExampleTeams(ctx context.Context, s app.Server, tenant *app.TenantRef, 
 		roles[row.Alias] = app.RoleRef_builder{Id: role.GetId()}.Build()
 	}
 
-	type member struct{ holder, role string }
+	// A member may manage their team as well, which is not their role: mira
+	// keeps hers and is appointed besides (`TeamMembership.date_appointed`).
+	type member struct {
+		holder, role string
+		manager      bool
+	}
 	for _, example := range []struct {
 		alias, name string
 		members     []member
 	}{
 		{alias: "operations", name: "Seoul Operations", members: []member{
-			{holder: "erin", role: "seoul-operator"}, {holder: "mira", role: "seoul-reader"}, {holder: "jules"},
+			{holder: "erin", role: "seoul-operator"}, {holder: "mira", role: "seoul-reader", manager: true}, {holder: "jules"},
 		}},
 		{alias: "support", name: "Seoul Support", members: []member{
 			{holder: "nora", role: "seoul-reader"}, {holder: "erin"},
@@ -174,10 +179,17 @@ func seedExampleTeams(ctx context.Context, s app.Server, tenant *app.TenantRef, 
 		}
 		teamRef := app.TeamRef_builder{Id: team.GetId()}.Build()
 		for _, m := range example.members {
-			if _, err := s.TeamMembership().Add(ctx, app.TeamMembershipAddRequest_builder{
+			place, err := s.TeamMembership().Add(ctx, app.TeamMembershipAddRequest_builder{
 				Team: teamRef, Holder: holders[m.holder], Role: roles[m.role],
-			}.Build()); err != nil {
+			}.Build())
+			if err != nil {
 				return fmt.Errorf("add %s to team %s: %w", m.holder, example.alias, err)
+			}
+			if !m.manager {
+				continue
+			}
+			if _, err := s.TeamMembership().Promote(ctx, app.TeamMembershipRef_builder{Id: place.GetId()}.Build()); err != nil {
+				return fmt.Errorf("appoint %s a manager of team %s: %w", m.holder, example.alias, err)
 			}
 		}
 	}

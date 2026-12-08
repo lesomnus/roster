@@ -9688,6 +9688,23 @@ func (m *TeamMembershipMutation) Ids(ctx context.Context) ([]uuid.UUID, error) {
 	}
 }
 
+// OldDateAppointed returns the old "date_appointed" field's value of the TeamMembership entity.
+// If the TeamMembership object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TeamMembershipMutation) OldDateAppointed(ctx context.Context) (v *time.Time, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldDateAppointed is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldDateAppointed requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDateAppointed: %w", err)
+	}
+	return oldValue.DateAppointed, nil
+}
+
 // OldDateUpdated returns the old "date_updated" field's value of the TeamMembership entity.
 // If the TeamMembership object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
@@ -9795,6 +9812,8 @@ func (m *TeamMembershipMutation) OldRoleId(ctx context.Context) (v uuid.UUID, er
 // database failed.
 func (m *TeamMembershipMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
+	case entteammembership.FieldDateAppointed:
+		return m.OldDateAppointed(ctx)
 	case entteammembership.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
 	case entteammembership.FieldDateErased:

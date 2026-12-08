@@ -348,7 +348,7 @@ function BindingCells({ binding, app }: { binding: Binding; app: Holder | undefi
 
 export function HolderTeams({ holder, tenant, may }: { holder: Uint8Array; tenant: Uint8Array; may: May }): ReactNode {
 	const teams = useAccessList(TeamMembershipService.method.list, {
-		filters: [{ holder: ref(holder) }], select: { team: teamFields, role: nameFields, dateUpdated: true },
+		filters: [{ holder: ref(holder) }], select: { team: teamFields, role: nameFields, dateAppointed: true, dateUpdated: true },
 	}, may('/roster.TeamMembershipService/List'))
 	const role = useAccessEdges<Role>('roster.Role', teams.items.map((membership) => membership.role))
 	const team = useAccessEdges<Team>('roster.Team', teams.items.map((membership) => membership.team))
@@ -428,10 +428,13 @@ export function HolderTeams({ holder, tenant, may }: { holder: Uint8Array; tenan
 							<TableHead>Team</TableHead><TableHead>Site</TableHead><TableHead>Role</TableHead></TableRow>
 					</TableHeader>
 					<TableBody>
-						{memberships.map(({ id, team, role }) => (
+						{memberships.map(({ id, team, role, dateAppointed }) => (
 							<TableRow key={uuid(id)} selected={selected.has(uuid(id))}>
 								<TableCell><Checkbox aria-label={`Select ${team === undefined ? uuid(id) : label(team)}`} {...selection.getCheckboxProps(uuid(id))} /></TableCell>
-								<TableCell>{team === undefined ? 'Unavailable' : label(team)}</TableCell>
+								<TableCell><span className="team-member-name">
+									{dateAppointed !== undefined && <span role="img" className="team-member-manager" aria-label="Team manager" title="Team manager" />}
+									{team === undefined ? 'Unavailable' : label(team)}
+								</span></TableCell>
 								<TableCell>{team?.site === undefined ? '—' : label(site(team.site) ?? team.site)}</TableCell>
 								<TableCell>{role === undefined ? '—' : label(role)}</TableCell>
 							</TableRow>
@@ -465,12 +468,6 @@ export function HolderTeams({ holder, tenant, may }: { holder: Uint8Array; tenan
 	)
 }
 
-const teamManagementMethods = [
-	'/roster.TeamMembershipService/Add',
-	'/roster.TeamMembershipService/ChangeRole',
-	'/roster.TeamMembershipService/Erase',
-]
-
 export function useChangeTeamRole(): (membership: Pick<TeamMembership, 'id' | 'dateUpdated'>, role: Role | undefined) => Promise<void> {
 	const { store } = useApp()
 	const { call } = useCall(TeamMembershipService.method.changeRole)
@@ -488,33 +485,45 @@ export function useChangeTeamRole(): (membership: Pick<TeamMembership, 'id' | 'd
 	}
 }
 
-export function isTeamManagerRole(role: Role | undefined): boolean {
-	return role?.methods.some((held) => teamManagementMethods.some((method) => covers(held, method))) ?? false
+export function useDemoteTeamMember(): (membership: Pick<TeamMembership, 'id'>) => Promise<void> {
+	const { store } = useApp()
+	const { call } = useCall(TeamMembershipService.method.demote)
+	return async (membership) => {
+		const updated = await call(ref(membership.id))
+		if (updated.dateAppointed !== undefined) return
+
+		// A cleared moment is omitted from the reply, so the store's partial merge kept it, as `useChangeTeamRole` says of a role.
+		const cached = store.get<TeamMembership>(updated.$typeName, updated.id)
+		if (cached?.dateAppointed !== undefined && cached.dateUpdated?.seconds === updated.dateUpdated?.seconds
+			&& cached.dateUpdated?.nanos === updated.dateUpdated?.nanos) {
+			const cleared: TeamMembership = { ...cached, dateAppointed: undefined }
+			store.apply(updated.$typeName, [{ id: updated.id }, { id: updated.id, value: cleared }])
+		}
+	}
 }
 
-export function ChangeTeamRole({ tenant, enabled, busy, search, change, managerOnly = false }: {
+export function ChangeTeamRole({ tenant, enabled, busy, search, change }: {
 	tenant: Uint8Array; enabled: boolean; busy: boolean; search: React.RefObject<HTMLInputElement | null>
 	change: (role: Role | undefined) => Promise<void>
-	managerOnly?: boolean
 }): ReactNode {
 	const roles = useAccessList(RoleService.method.list,
-		{ filters: [{ tenant: ref(tenant) }], select: { ...nameFields, app: {}, methods: managerOnly } }, enabled)
-	const options = roles.items.filter((role) => role.app === undefined && (!managerOnly || isTeamManagerRole(role)))
+		{ filters: [{ tenant: ref(tenant) }], select: { ...nameFields, app: {} } }, enabled)
+	const options = roles.items.filter((role) => role.app === undefined)
 		.map((role) => ({ ...teamRoleOption(role), role }))
-	const choices = managerOnly ? options : [...options, { value: '', label: 'No role', searchText: 'No role clear role', role: undefined }]
+	const choices = [...options, { value: '', label: 'No role', searchText: 'No role clear role', role: undefined }]
 	const { recent, remember } = useRecentChoices(`roster.add-to-team.${uuid(tenant)}.roles`)
 	const [query, setQuery] = useState('')
 	const terms = query.normalize('NFKC').trim().toLowerCase().split(/\s+/).filter(Boolean)
 	const byValue = new Map(choices.map((choice) => [choice.value, choice]))
 	const results = terms.length === 0
-		? (managerOnly ? choices : [...recent, ''].map((value) => byValue.get(value)).filter((choice) => choice !== undefined))
+		? [...recent, ''].map((value) => byValue.get(value)).filter((choice) => choice !== undefined)
 		: choices.filter(({ searchText }) => terms.every((term) => searchText.normalize('NFKC').toLowerCase().includes(term)))
-	const unavailable = roles.unavailable ? 'Could not load roles' : managerOnly && choices.length === 0 ? 'No team manager roles' : undefined
+	const unavailable = roles.unavailable ? 'Could not load roles' : undefined
 	return <>
 		{roles.subscriptions}
-		<SearchDialogChoices label={managerOnly ? 'Manager role' : 'Role'} placeholder={managerOnly ? 'Search manager roles' : 'Search roles'}
+		<SearchDialogChoices label="Role" placeholder="Search roles"
 			search={search} query={query} onQueryChange={setQuery}
-			choices={results} recent={!managerOnly && terms.length === 0 && results.length > 1} busy={busy} disabled={!enabled}
+			choices={results} recent={terms.length === 0 && results.length > 1} busy={busy} disabled={!enabled}
 			loading={roles.pending} unavailable={unavailable}
 			onChoose={async ({ role, value }) => {
 				await change(role)

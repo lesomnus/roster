@@ -435,6 +435,8 @@ type held struct {
 //     the second axis gets (see [policy.of]); or the tenant when the team is
 //     in none, which only somebody holding it across the tenant could have
 //     given (`mayGrant`);
+//   - what an appointment on a team gives ([core.TeamManaging]) reaches the
+//     same, for the same reason;
 //   - a manager's role in a group reaches the group's site, or the tenant
 //     when it is in none -- and names only what changes that group's members;
 //   - what a file grants reaches the tenant;
@@ -659,6 +661,22 @@ func (p policy) of(ctx context.Context, who uuid.UUID, app uuid.UUID) (held, err
 			r := reach{methods: v.Edges.Role.Methods, all: true}
 			if v.Edges.Team != nil && v.Edges.Team.Edges.Site != nil {
 				r = reach{methods: v.Edges.Role.Methods, site: v.Edges.Team.Edges.Site.Id}
+			}
+			h.reaches = append(h.reaches, r)
+		}
+
+		// And what an appointment gives on the team, counted as a role held
+		// there is and for its reason: the gate lets a manager through for the
+		// two methods, and `server/core` refuses every team but theirs. They
+		// are roster's, so asked at an app it is nothing.
+		if v.DateAppointed != nil && app == roster {
+			for _, m := range core.TeamManaging {
+				h.methods[m] = struct{}{}
+			}
+
+			r := reach{methods: core.TeamManaging, all: true}
+			if v.Edges.Team != nil && v.Edges.Team.Edges.Site != nil {
+				r = reach{methods: core.TeamManaging, site: v.Edges.Team.Edges.Site.Id}
 			}
 			h.reaches = append(h.reaches, r)
 		}
@@ -1004,6 +1022,7 @@ func Rules(db *ent.Client, sources ...rbac.Source) core.Rules {
 		Joining:      Joining(db),
 		Holding:      Holding(db, sources...),
 		Giving:       Giving(db),
+		Appointing:   Appointing(db),
 		Held:         HeldAt(db, sources...),
 		Everywhere:   Everywhere(db, sources...),
 		Administered: Administered(db),
@@ -1464,6 +1483,46 @@ func Giving(db *ent.Client) core.Giving {
 	}
 }
 
+// Appointing is what a place on a team gives by carrying an appointment, for
+// [core.Appointing]: [core.TeamManaging] at the team's site, at roster, read
+// as [policy.of] reads it -- nothing for a place that carries none, or that
+// was erased, or whose team was ([liveTeam]). Where appointing them asked
+// about it (`core`'s `Promote`), and where the gate holds it.
+//
+// Beside [Giving] rather than in it, for the reason [core.Appointing] gives:
+// the role and the appointment are taken away apart.
+func Appointing(db *ent.Client) core.Appointing {
+	return func(ctx context.Context, row pdid.Id) ([]core.Grant, error) {
+		if row.Domain() != pd.TeamMembershipDomain {
+			return nil, nil
+		}
+
+		vs, err := db.TeamMembership.Query().
+			Where(
+				teammembership.IdEQ(row.Uuid()),
+				teammembership.DateErasedIsNil(),
+				teammembership.DateAppointedNotNil(),
+				liveTeam,
+			).
+			WithTeam(func(q *ent.TeamQuery) { q.WithSite() }).
+			All(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		var gs []core.Grant
+		for _, v := range vs {
+			g := core.Grant{Methods: core.TeamManaging}
+			if v.Edges.Team != nil && v.Edges.Team.Edges.Site != nil {
+				g.Site = pdid.Id(v.Edges.Team.Edges.Site.Id)
+			}
+			gs = append(gs, g)
+		}
+
+		return gs, nil
+	}
+}
+
 // Holding is everything somebody holds, by any path -- which is `policy.of`
 // expressed as grants rather than as a set of methods.
 //
@@ -1504,6 +1563,11 @@ func Holding(db *ent.Client, sources ...rbac.Source) core.Holding {
 		}
 
 		for _, v := range ts {
+			if v.DateAppointed != nil {
+				// What an appointment gives, across the tenant for the same
+				// reason.
+				gs = append(gs, core.Grant{Methods: core.TeamManaging})
+			}
 			if v.Edges.Role == nil {
 				continue
 			}
@@ -1572,7 +1636,8 @@ func grantsOf(vs []*ent.Binding) []core.Grant {
 // **binding** is the tenant or a site and is never about one team or group, so
 // holding one is enough by itself. A **team membership** is that team, and a
 // **group membership** that group -- its manager's -- so each counts only when
-// the call is about it. Which of the two `scope` names is in its identifier.
+// the call is about it. A place on the team counts by its role, and by an
+// appointment for the two methods that gives ([core.TeamManaging]). Which of the two `scope` names is in its identifier.
 //
 // One function rather than two, because it is one question. The gate asks a
 // weaker version of it -- may you ever call this -- and a layer asks this one,
@@ -1674,6 +1739,11 @@ func Holds(db *ent.Client, sources ...rbac.Source) core.Holds {
 		}
 		for _, v := range ts {
 			if allows(v.Edges.Role, method) {
+				return true, nil
+			}
+
+			// Or an appointment, for the two methods it gives and no other.
+			if v.DateAppointed != nil && slices.Contains(core.TeamManaging, method) {
 				return true, nil
 			}
 		}

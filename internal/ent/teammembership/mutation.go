@@ -15,20 +15,21 @@ import (
 
 // Mutation represents an operation that mutates the TeamMembership nodes in the graph.
 type Mutation struct {
-	op            ent.Op
-	typ           string
-	date_updated  *time.Time
-	date_erased   *time.Time
-	date_created  *time.Time
-	clearedFields map[string]struct{}
-	exprs         map[string]sql.Querier
-	holder        *uuid.UUID
-	clearedholder bool
-	team          *uuid.UUID
-	clearedteam   bool
-	role          *uuid.UUID
-	clearedrole   bool
-	predicates    []predicate.TeamMembership
+	op             ent.Op
+	typ            string
+	date_appointed *time.Time
+	date_updated   *time.Time
+	date_erased    *time.Time
+	date_created   *time.Time
+	clearedFields  map[string]struct{}
+	exprs          map[string]sql.Querier
+	holder         *uuid.UUID
+	clearedholder  bool
+	team           *uuid.UUID
+	clearedteam    bool
+	role           *uuid.UUID
+	clearedrole    bool
+	predicates     []predicate.TeamMembership
 }
 
 // NewMutation creates a new Mutation for the TeamMembership entity.
@@ -43,6 +44,42 @@ func NewMutation(op ent.Op) *Mutation {
 // Predicates returns the list of predicates set on the mutation.
 func (m *Mutation) Predicates() []predicate.TeamMembership {
 	return m.predicates
+}
+
+// SetDateAppointed sets the "date_appointed" field.
+func (m *Mutation) SetDateAppointed(t time.Time) {
+	m.date_appointed = &t
+	delete(m.clearedFields, FieldDateAppointed)
+	delete(m.exprs, FieldDateAppointed)
+}
+
+// DateAppointed returns the value of the "date_appointed" field in the mutation.
+func (m *Mutation) DateAppointed() (r time.Time, exists bool) {
+	v := m.date_appointed
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearDateAppointed clears the value of the "date_appointed" field.
+func (m *Mutation) ClearDateAppointed() {
+	m.date_appointed = nil
+	delete(m.exprs, FieldDateAppointed)
+	m.clearedFields[FieldDateAppointed] = struct{}{}
+}
+
+// DateAppointedCleared returns if the "date_appointed" field was cleared in this mutation.
+func (m *Mutation) DateAppointedCleared() bool {
+	_, ok := m.clearedFields[FieldDateAppointed]
+	return ok
+}
+
+// ResetDateAppointed resets all changes to the "date_appointed" field.
+func (m *Mutation) ResetDateAppointed() {
+	m.date_appointed = nil
+	delete(m.clearedFields, FieldDateAppointed)
+	delete(m.exprs, FieldDateAppointed)
 }
 
 // SetDateUpdated sets the "date_updated" field.
@@ -321,7 +358,10 @@ func (m *Mutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *Mutation) Fields() []string {
-	fields := make([]string, 0, 6)
+	fields := make([]string, 0, 7)
+	if m.date_appointed != nil || m.exprs[FieldDateAppointed] != nil {
+		fields = append(fields, FieldDateAppointed)
+	}
 	if m.date_updated != nil || m.exprs[FieldDateUpdated] != nil {
 		fields = append(fields, FieldDateUpdated)
 	}
@@ -354,6 +394,8 @@ func (m *Mutation) Field(name string) (ent.Value, bool) {
 		return e, true
 	}
 	switch name {
+	case FieldDateAppointed:
+		return m.DateAppointed()
 	case FieldDateUpdated:
 		return m.DateUpdated()
 	case FieldDateErased:
@@ -385,6 +427,16 @@ func (m *Mutation) OldField(ctx context.Context, name string) (ent.Value, error)
 // that what Field returns for a field can be set back on it.
 func (m *Mutation) SetField(name string, value ent.Value) error {
 	switch name {
+	case FieldDateAppointed:
+		v, ok := value.(time.Time)
+		if !ok {
+			if e, ok := value.(sql.Querier); ok {
+				return m.SetFieldExpr(name, e)
+			}
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDateAppointed(v)
+		return nil
 	case FieldDateUpdated:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -467,6 +519,8 @@ func (m *Mutation) SetFieldExpr(name string, expr sql.Querier) error {
 		return fmt.Errorf("field %s cannot be assigned an expression: a create writes values, and an expression is written only by an update", name)
 	}
 	switch name {
+	case FieldDateAppointed:
+		m.ResetDateAppointed()
 	case FieldDateUpdated:
 		m.ResetDateUpdated()
 	case FieldDateErased:
@@ -500,6 +554,9 @@ func (m *Mutation) FieldExpr(name string) (sql.Querier, bool) {
 // SetFieldExpr.
 func (m *Mutation) ExprFields() []string {
 	var fields []string
+	if _, ok := m.exprs[FieldDateAppointed]; ok {
+		fields = append(fields, FieldDateAppointed)
+	}
 	if _, ok := m.exprs[FieldDateUpdated]; ok {
 		fields = append(fields, FieldDateUpdated)
 	}
@@ -535,6 +592,9 @@ func (m *Mutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *Mutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(FieldDateAppointed) {
+		fields = append(fields, FieldDateAppointed)
+	}
 	if m.FieldCleared(FieldDateErased) {
 		fields = append(fields, FieldDateErased)
 	}
@@ -558,6 +618,9 @@ func (m *Mutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *Mutation) ClearField(name string) error {
 	switch name {
+	case FieldDateAppointed:
+		m.ClearDateAppointed()
+		return nil
 	case FieldDateErased:
 		m.ClearDateErased()
 		return nil
@@ -575,6 +638,9 @@ func (m *Mutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *Mutation) ResetField(name string) error {
 	switch name {
+	case FieldDateAppointed:
+		m.ResetDateAppointed()
+		return nil
 	case FieldDateUpdated:
 		m.ResetDateUpdated()
 		return nil

@@ -33,8 +33,8 @@ import (
 // at the binding's site; a group's bindings, each at its own, for whoever is
 // taken out of it or loses it -- `mayJoin`'s question the other way round -- and
 // the manager's role a place in it carried, which `mayAppoint` asked across the
-// tenant; a role's methods where it may be bound; a team's role at the team's
-// site. A tenant's administrator holds what their tenant was given, so it asks
+// tenant; a role's methods where it may be bound; a team's role, and what an
+// appointment on a team gives ([Appointing]), at the team's site. A tenant's administrator holds what their tenant was given, so it asks
 // nothing of them; a group's manager holds what their group is bound to by
 // being in it, so it asks nothing of them about their own group's members.
 //
@@ -110,6 +110,43 @@ func (s Core) given(ctx context.Context, row []byte) ([]Grant, error) {
 	}
 
 	return s.rules.Giving(ctx, k)
+}
+
+// Appointing is what a place on a team hands whoever it names by carrying an
+// appointment (`TeamMembership.date_appointed`): [TeamManaging], at the team's
+// site, where appointing them asked about it ([coreTeamMembership.Promote]),
+// and at roster's own. Nothing when the place carries none, or it or its team
+// was erased.
+//
+// # Why it is not [Giving]
+//
+// A place gives what its role names and what its appointment does, and they
+// are taken away apart: `ChangeRole` replaces the role and leaves the
+// appointment, `Demote` ends the appointment and leaves the role, and only
+// the erase of the place takes both. Answered as one list, `ChangeRole` would
+// be held to what it does not take, and `Demote` to a role it leaves where it
+// was. So [Giving] stays what the role a row names gives, and this is asked
+// beside it, by the writes that take this.
+type Appointing func(ctx context.Context, row pdid.Id) ([]Grant, error)
+
+// appointed is [Rules.Appointing] for the place of an identifier: what
+// standing its holder down takes from them. Not read for the deployment's own
+// work, as [Core.given] is not, and refused by a stack that cannot say.
+func (s Core) appointed(ctx context.Context, row []byte) ([]Grant, error) {
+	if _, ok := frame.From(ctx); !ok {
+		return nil, nil
+	}
+	if s.rules.Appointing == nil {
+		return nil, status.Error(codes.PermissionDenied,
+			"this server cannot say what an appointment gives, so it will not take one away")
+	}
+
+	k, err := pdid.From(row)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.rules.Appointing(ctx, k)
 }
 
 func (s coreBinding) Erase(ctx context.Context, req *app.BindingRef) (*app.BindingEraseResponse, error) {

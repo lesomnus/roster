@@ -1438,15 +1438,16 @@ func (b0 MeGroup_builder) Build() *MeGroup {
 }
 
 type MeTeam struct {
-	state                protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Id        []byte                 `protobuf:"bytes,1,opt,name=id"`
-	xxx_hidden_Alias     string                 `protobuf:"bytes,4,opt,name=alias"`
-	xxx_hidden_Name      string                 `protobuf:"bytes,5,opt,name=name"`
-	xxx_hidden_Site      []byte                 `protobuf:"bytes,8,opt,name=site"`
-	xxx_hidden_SiteAlias string                 `protobuf:"bytes,9,opt,name=site_alias,json=siteAlias"`
-	xxx_hidden_Role      string                 `protobuf:"bytes,10,opt,name=role"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	state                    protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Id            []byte                 `protobuf:"bytes,1,opt,name=id"`
+	xxx_hidden_Alias         string                 `protobuf:"bytes,4,opt,name=alias"`
+	xxx_hidden_Name          string                 `protobuf:"bytes,5,opt,name=name"`
+	xxx_hidden_Site          []byte                 `protobuf:"bytes,8,opt,name=site"`
+	xxx_hidden_SiteAlias     string                 `protobuf:"bytes,9,opt,name=site_alias,json=siteAlias"`
+	xxx_hidden_Role          string                 `protobuf:"bytes,10,opt,name=role"`
+	xxx_hidden_DateAppointed *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_appointed,json=dateAppointed"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *MeTeam) Reset() {
@@ -1516,6 +1517,13 @@ func (x *MeTeam) GetRole() string {
 	return ""
 }
 
+func (x *MeTeam) GetDateAppointed() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateAppointed
+	}
+	return nil
+}
+
 func (x *MeTeam) SetId(v []byte) {
 	if v == nil {
 		v = []byte{}
@@ -1546,6 +1554,21 @@ func (x *MeTeam) SetRole(v string) {
 	x.xxx_hidden_Role = v
 }
 
+func (x *MeTeam) SetDateAppointed(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateAppointed = v
+}
+
+func (x *MeTeam) HasDateAppointed() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateAppointed != nil
+}
+
+func (x *MeTeam) ClearDateAppointed() {
+	x.xxx_hidden_DateAppointed = nil
+}
+
 type MeTeam_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -1556,6 +1579,10 @@ type MeTeam_builder struct {
 	SiteAlias string
 	// What they may do in it, and empty is a plain member.
 	Role string
+	// Since when they manage it, and unset where they do not
+	// (`TeamMembership.date_appointed`): they may put people into it and take
+	// them out. Not the role, and either may be there without the other.
+	DateAppointed *timestamppb.Timestamp
 }
 
 func (b0 MeTeam_builder) Build() *MeTeam {
@@ -1568,6 +1595,7 @@ func (b0 MeTeam_builder) Build() *MeTeam {
 	x.xxx_hidden_Site = b.Site
 	x.xxx_hidden_SiteAlias = b.SiteAlias
 	x.xxx_hidden_Role = b.Role
+	x.xxx_hidden_DateAppointed = b.DateAppointed
 	return m0
 }
 
@@ -1637,7 +1665,7 @@ const file_app_me_proto_rawDesc = "" +
 	"\x05alias\x18\x04 \x01(\tR\x05alias\x12\x12\n" +
 	"\x04name\x18\x05 \x01(\tR\x04name\x12\x18\n" +
 	"\aclients\x18\b \x03(\tR\aclients\x12\x12\n" +
-	"\x04role\x18\t \x01(\tR\x04role\"\x89\x01\n" +
+	"\x04role\x18\t \x01(\tR\x04role\"\xcc\x01\n" +
 	"\x06MeTeam\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12\x14\n" +
 	"\x05alias\x18\x04 \x01(\tR\x05alias\x12\x12\n" +
@@ -1646,7 +1674,8 @@ const file_app_me_proto_rawDesc = "" +
 	"\n" +
 	"site_alias\x18\t \x01(\tR\tsiteAlias\x12\x12\n" +
 	"\x04role\x18\n" +
-	" \x01(\tR\x04role2\xd7\x01\n" +
+	" \x01(\tR\x04role\x12A\n" +
+	"\x0edate_appointed\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\rdateAppointed2\xd7\x01\n" +
 	"\tMeService\x122\n" +
 	"\x03Get\x12\x14.roster.MeGetRequest\x1a\x15.roster.MeGetResponse\x12\\\n" +
 	"\x11SignOutEverywhere\x12\".roster.MeSignOutEverywhereRequest\x1a#.roster.MeSignOutEverywhereResponse\x128\n" +
@@ -1685,17 +1714,18 @@ var file_app_me_proto_depIdxs = []int32{
 	12, // 13: roster.SignInCredential.date_rotated:type_name -> google.protobuf.Timestamp
 	12, // 14: roster.SignInCredential.date_unlocked:type_name -> google.protobuf.Timestamp
 	12, // 15: roster.MeEmail.date_verified:type_name -> google.protobuf.Timestamp
-	0,  // 16: roster.MeService.Get:input_type -> roster.MeGetRequest
-	1,  // 17: roster.MeService.SignOutEverywhere:input_type -> roster.MeSignOutEverywhereRequest
-	3,  // 18: roster.MeService.Leave:input_type -> roster.MeLeaveRequest
-	5,  // 19: roster.MeService.Get:output_type -> roster.MeGetResponse
-	2,  // 20: roster.MeService.SignOutEverywhere:output_type -> roster.MeSignOutEverywhereResponse
-	4,  // 21: roster.MeService.Leave:output_type -> roster.MeLeaveResponse
-	19, // [19:22] is the sub-list for method output_type
-	16, // [16:19] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	12, // 16: roster.MeTeam.date_appointed:type_name -> google.protobuf.Timestamp
+	0,  // 17: roster.MeService.Get:input_type -> roster.MeGetRequest
+	1,  // 18: roster.MeService.SignOutEverywhere:input_type -> roster.MeSignOutEverywhereRequest
+	3,  // 19: roster.MeService.Leave:input_type -> roster.MeLeaveRequest
+	5,  // 20: roster.MeService.Get:output_type -> roster.MeGetResponse
+	2,  // 21: roster.MeService.SignOutEverywhere:output_type -> roster.MeSignOutEverywhereResponse
+	4,  // 22: roster.MeService.Leave:output_type -> roster.MeLeaveResponse
+	20, // [20:23] is the sub-list for method output_type
+	17, // [17:20] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_app_me_proto_init() }

@@ -103,8 +103,8 @@ import (
 // # Where it is applied, and the one place it is not
 //
 // Every write that changes what the gate will answer for somebody:
-// `Role.Add` and `Role.Patch`, `Binding.Add`, `TeamMembership.Add` and
-// `TeamMembership.Patch`, `GroupMembership.Add`, and `ApiKey.Add` and
+// `Role.Add` and `Role.Patch`, `Binding.Add`, `TeamMembership.Add`,
+// `TeamMembership.Patch` and `TeamMembership.Promote`, `GroupMembership.Add`, and `ApiKey.Add` and
 // `ApiKey.Patch`. The last two of those name no role and hand over as much as
 // one, which is what took three goes to see; see D40. `Role.Widen` is on the
 // wire and is not in that list because it is not a write of its own: it is a
@@ -115,7 +115,8 @@ import (
 // given, [Core.mayTakeAway] -- because what somebody holds is also what keeps
 // them out of [Core.mayReach]: stripped below the caller, an administrator is
 // somebody the caller may become. `Role.Narrow` (`narrow.go`), and an erased
-// binding, role, group, or place in a group or a team (`takeaway.go`).
+// binding, role, group, or place in a group or a team, and a manager of a
+// team stood down (`takeaway.go`).
 // Suspending somebody takes no row away and is not (D26).
 //
 // The `Patch`es are checked **here as well**, and that is worth being exact
@@ -175,8 +176,9 @@ type Joining func(ctx context.Context, group pdid.Id) ([]Grant, error)
 // them. The same silence a group binding left, one edge along.
 //
 // So this is `policy.of` expressed as grants: bindings written to them,
-// bindings written to a group they are in, and the roles they hold in a team or
-// in a group. The last two are reported at [pdid.Nil] -- the whole tenant --
+// bindings written to a group they are in, the roles they hold in a team or
+// in a group, and what an appointment on a team gives ([TeamManaging]). The
+// last three are reported at [pdid.Nil] -- the whole tenant --
 // because that is what the gate will actually let them call: it is outermost
 // and cannot know which team or group a call is about, and the only things that
 // narrow such a role back down are `core.mayChangeTeam` and
