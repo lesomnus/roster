@@ -314,6 +314,7 @@ ul.methods li { padding: 8px 12px; background: var(--ui-shade-28); border-radius
 }
 .team-member-name { position: relative; }
 .team-member-manager { inset-block-start: 5px; }
+.user-teams-table { table-layout: fixed; overflow-wrap: anywhere; }
 .alias-name-link .team-member-manager {
  inset-block-start: var(--ui-control-inset);
  inset-inline-start: calc(var(--ui-control-inset) - var(--ui-control-inline-inset));

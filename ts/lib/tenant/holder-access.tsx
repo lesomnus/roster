@@ -20,7 +20,7 @@ import { covers } from '#lib/covers.js'
 import { ListPage, useListPages } from '#lib/list-pages.js'
 import { ErrorPopover, Form, SearchDialogChoices } from '#lib/presentation.js'
 
-import { ref, said, uuid, type May } from './parts.js'
+import { ref, said, TeamManagerMarker, uuid, type May } from './parts.js'
 
 const nameFields = { name: true, alias: true }
 const groupFields = { ...nameFields, app: nameFields }
@@ -432,7 +432,7 @@ export function HolderTeams({ holder, tenant, may }: { holder: Uint8Array; tenan
 							<TableRow key={uuid(id)} selected={selected.has(uuid(id))}>
 								<TableCell><Checkbox aria-label={`Select ${team === undefined ? uuid(id) : label(team)}`} {...selection.getCheckboxProps(uuid(id))} /></TableCell>
 								<TableCell><span className="team-member-name">
-									{dateAppointed !== undefined && <span role="img" className="team-member-manager" aria-label="Team manager" title="Team manager" />}
+								{dateAppointed !== undefined && <TeamManagerMarker />}
 									{team === undefined ? 'Unavailable' : label(team)}
 								</span></TableCell>
 								<TableCell>{team?.site === undefined ? '—' : label(site(team.site) ?? team.site)}</TableCell>

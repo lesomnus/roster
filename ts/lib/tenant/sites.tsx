@@ -36,7 +36,7 @@ import { TeamService } from '#gen/app/team_svc_pb.js'
 import type { Holder } from '#gen/roster/payday/holder_pb.js'
 import { HolderService } from '#gen/roster/payday/holder_svc_pb.js'
 
-import { Alias, PickHolder, RoleName, by, bytesOf, ref, said, uuid, when, type May } from './parts.js'
+import { Alias, PickHolder, RoleName, TeamManagerMarker, by, bytesOf, ref, said, uuid, when, type May } from './parts.js'
 import { Bar, Fill, Menu, Sheet } from '#lib/ui.js'
 import { AliasNameLink, type RowLink } from '#lib/alias-table.js'
 import { ListPage, useListPages } from '#lib/list-pages.js'
@@ -878,7 +878,10 @@ function TeamMembers(props: {
 						{items.map((v) => (
 							<TableRow key={uuid(v.id)}>
 								<TableCell>
+									<span className="team-member-name">
+									{v.dateAppointed !== undefined && <TeamManagerMarker />}
 									<Alias id={v.holder?.id} />
+								</span>
 								</TableCell>
 								<TableCell className="mono">
 									<RoleName id={v.role?.id} />

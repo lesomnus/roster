@@ -91,6 +91,10 @@ export function RoleName(props: { id: Uint8Array | undefined }): React.ReactNode
 	)
 }
 
+export function TeamManagerMarker(): React.ReactNode {
+	return <span role="img" className="team-member-manager" aria-label="Team manager" title="Team manager" />
+}
+
 /**
  * PickHolder is a choice among the tenant's people, by alias, answering the
  * identifier -- so a form never takes a name the server would have to resolve.

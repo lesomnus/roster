@@ -11,7 +11,7 @@ import { AliasNameLink, AliasTable, useTableSelection } from '#lib/alias-table.j
 import { ListPage, useListPages } from '#lib/list-pages.js'
 import { ErrorPopover } from '#lib/presentation.js'
 import { ChangeTeamRole, useAccessEdges, useAccessList, useChangeTeamRole } from '#lib/tenant/holder-access.js'
-import { by, bytesOf, ref, said, uuid, when, type May } from '#lib/tenant/parts.js'
+import { by, bytesOf, ref, said, TeamManagerMarker, uuid, when, type May } from '#lib/tenant/parts.js'
 import { SiteAdd, useHolderChoices } from '#lib/tenant/sites.js'
 import { adminPath, adminRowLink } from './routes.js'
 
@@ -124,7 +124,7 @@ export function TeamMembers({ tenant, tenantAlias, team, may, actionTarget }: {
 		<AliasTable label="Members" tableLabel="Team members" tableClassName="named-list-table" items={items} selection={selection}
 			link={(member) => adminRowLink(adminPath('holders', tenantAlias, member.alias))} columns={[
 				{ field: 'name', width: 208, cell: ({ alias, holder, dateAppointed }, link) => {
-					const marker = dateAppointed !== undefined && <span role="img" className="team-member-manager" aria-label="Team manager" title="Team manager" />
+					const marker = dateAppointed !== undefined && <TeamManagerMarker />
 					return canReadHolders && holder?.alias
 						? <AliasNameLink {...link} name={holder.name} alias={alias} arrow="up-right" leading={marker} />
 						: <div className="team-member-name">{marker}{holder?.name || alias}</div>
