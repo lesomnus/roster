@@ -411,6 +411,10 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 	await expect(photo).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
 	await expect(photo.locator('img')).toHaveCount(0)
 	await expect(profileSection).toHaveCSS('border-top-right-radius', '2px')
+	// Where a person sees it, as they do when they pick a picture: the
+	// refusal is drawn against the photo, and one whose photo has been
+	// scrolled away is taken away with it (nox's AnchoredMenu).
+	await photo.scrollIntoViewIfNeeded()
 	const photoBox = (await photo.boundingBox())!
 	const identityBox = (await identity.boundingBox())!
 	expect(photoBox.y + photoBox.height / 2).toBeCloseTo(identityBox.y + identityBox.height / 2)
@@ -422,12 +426,13 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 	expect(inputBox.y).toBeCloseTo(employeeNoBox.y)
 	expect(departmentBox.y).toBeCloseTo(titleBox.y)
 	expect(inputBox.x - profileBox.x).toBeCloseTo(profileBox.x + profileBox.width - employeeNoBox.x - employeeNoBox.width)
-	const file = profileSection.locator('input[type=file]')
 	for (const [name, buffer, message] of [
 		[`${'oversized-portrait-'.repeat(6)}.png`, Buffer.alloc(2 * 1024 * 1024 + 1), 'larger than 2 MiB'],
 		['invalid.png', Buffer.from('not an image'), 'not an image'],
 	] as const) {
-		await file.setInputFiles({ name, mimeType: 'image/png', buffer })
+		const chooser = page.waitForEvent('filechooser')
+		await photo.click()
+		await (await chooser).setFiles({ name, mimeType: 'image/png', buffer })
 		const alert = page.getByRole('alert').filter({ hasText: message })
 		await expect(alert).toBeVisible()
 		expect(await profileSection.boundingBox()).toEqual(profileBox)
