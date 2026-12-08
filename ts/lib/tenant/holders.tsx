@@ -312,26 +312,12 @@ function actionFailure(anchor: HTMLElement | null, error: unknown): ActionFailur
 }
 
 export function useChangeHolderStanding(): (holder: Holder, suspend: boolean) => Promise<void> {
-	const { store } = useApp()
 	const { call: disable } = useCall(HolderService.method.disable)
 	const { call: enable } = useCall(HolderService.method.enable)
 
 	return async (holder, suspend) => {
 		const write = suspend ? disable : enable
-		const updated = await write({ ref: ref(holder.id), dateUpdated: holder.dateUpdated })
-		if (suspend || updated.dateDisabled !== undefined) return
-
-		// Clear the timestamp left by a partial merge while this reply is current.
-		const cached = store.get<Holder>(updated.$typeName, updated.id)
-		if (cached?.dateDisabled !== undefined &&
-			cached.dateUpdated?.seconds === updated.dateUpdated?.seconds &&
-			cached.dateUpdated?.nanos === updated.dateUpdated?.nanos) {
-			const reinstated: Holder = { ...cached, dateDisabled: undefined }
-			store.apply(updated.$typeName, [
-				{ id: updated.id },
-				{ id: updated.id, value: reinstated },
-			])
-		}
+		await write({ ref: ref(holder.id), dateUpdated: holder.dateUpdated })
 	}
 }
 

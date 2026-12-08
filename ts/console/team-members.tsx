@@ -10,7 +10,7 @@ import type { Holder } from '#gen/roster/payday/holder_pb.js'
 import { AliasNameLink, AliasTable, useTableSelection } from '#lib/alias-table.js'
 import { ListPage, useListPages } from '#lib/list-pages.js'
 import { ErrorPopover } from '#lib/presentation.js'
-import { ChangeTeamRole, useAccessEdges, useAccessList, useChangeTeamRole, useDemoteTeamMember } from '#lib/tenant/holder-access.js'
+import { ChangeTeamRole, useAccessEdges, useAccessList, useChangeTeamRole } from '#lib/tenant/holder-access.js'
 import { by, bytesOf, ref, said, uuid, when, type May } from '#lib/tenant/parts.js'
 import { SiteAdd, useHolderChoices } from '#lib/tenant/sites.js'
 import { adminPath, adminRowLink } from './routes.js'
@@ -52,7 +52,7 @@ export function TeamMembers({ tenant, tenantAlias, team, may, actionTarget }: {
 	const add = useCall(service.add)
 	const changeRole = useChangeTeamRole()
 	const promote = useCall(service.promote)
-	const demote = useDemoteTeamMember()
+	const demote = useCall(service.demote)
 	const erase = useCall(service.erase)
 	const canReadHolders = may('/roster.HolderService/List')
 	const canReadRoles = may('/roster.RoleService/List')
@@ -81,7 +81,7 @@ export function TeamMembers({ tenant, tenantAlias, team, may, actionTarget }: {
 					else if (operation === 'manager') {
 						if (member.dateAppointed === undefined) await promote.call(ref(member.id))
 					} else if (operation === 'member') {
-						if (member.dateAppointed !== undefined) await demote(member)
+						if (member.dateAppointed !== undefined) await demote.call(ref(member.id))
 					} else if (uuid(member.role?.id) !== uuid(role?.id)) {
 						await changeRole(member, role)
 					}

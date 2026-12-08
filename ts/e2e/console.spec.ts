@@ -1060,8 +1060,9 @@ test('saving a display name keeps the person\'s links and time zone', async ({ p
 
 // A team's manager is an appointment beside the role, and not a role (#678):
 // Make manager promotes the selected member and Make member stands them down,
-// and neither touches the role they hold there or the day they joined.
-test('a team member is made a manager and a member again, keeping their role', async ({ page }) => {
+// and neither touches the role they hold there or the day they joined. Then
+// the role is taken away, and the row says no role.
+test('a team member is made a manager and a member again, keeping their role, until it is taken away', async ({ page }) => {
 	await page.goto(base)
 	await page.locator('input[name=alias]').fill(operator)
 	await page.locator('input[name=password]').fill(password)
@@ -1121,5 +1122,17 @@ test('a team member is made a manager and a member again, keeping their role', a
 	await expect(demote).toHaveCount(0)
 	await expect(marker).toHaveCount(0)
 	await expect(row).toContainText('Managed reader')
+	await expect(row.locator('time')).toHaveText(joined!)
+
+	// And the role taken away is gone from the row, though the reply that
+	// says so carries no role at all: the store writes what was asked.
+	await row.getByRole('checkbox', { name: 'Select managed-mira', exact: true }).check()
+	await actions.click()
+	await page.getByRole('menuitem', { name: 'Change Role' }).click()
+	const changeRole = page.getByRole('dialog', { name: 'Change team role' })
+	await changeRole.getByRole('option', { name: 'No role', exact: true }).click()
+	await expect(changeRole).toHaveCount(0)
+	await expect(row).not.toContainText('Managed reader')
+	await expect(row.getByRole('cell', { name: '—', exact: true })).toHaveCount(1)
 	await expect(row.locator('time')).toHaveText(joined!)
 })
