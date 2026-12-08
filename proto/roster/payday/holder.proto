@@ -449,6 +449,21 @@ message Holder {
   reserved 8;
 }
 
+// Profile is what a person is called, and it is replaced whole.
+//
+// An object rather than four fields on the Holder because it is one fact from
+// one moment: whatever last told us. Its cost is that it is one value to the
+// database -- no filter, no index -- so anything that has to be **looked up**
+// goes flat beside it. That is what [Identity] is.
+//
+// Stored as the canonical protobuf JSON, so these **names** are the storage.
+// Renaming one does not break the build and does not break the wire; it stops
+// finding the old value. So renaming a field here is a migration, which maps
+// the values already stored to the new name (CLAUDE.md).
+//
+// A field added is a name added, and needs no migration: a profile stored
+// before it reads with it unset, and is saved with it unset until somebody
+// writes it.
 message Profile {
   string display_name = 1;
   string picture = 2;
@@ -465,19 +480,55 @@ message Profile {
   // (#415). A directory provisioning them fills it from the core User's
   // `title` (`docs/scim.md`), and the LDAP directory publishes it as `title`.
   string title = 6;
+
+  // Where they are in the day: a name the time zone database knows, as IANA
+  // writes it, such as `Asia/Seoul`. Empty is not said.
+  //
+  // Theirs, as their name is, and not what their organisation says of them. A
+  // page draws their hour beside them; nothing here reads it.
+  string time_zone = 7;
+
+  // Their accounts elsewhere, as they wrote them: a service, and a handle
+  // there, an address of their page there, or both.
+  //
+  // **What the person says of themselves, and nothing roster proved.** An
+  // [Identity] is an account at a provider that a sign-in proved, and the
+  // `identities` claim carries those (`login/claims.go`): an app grants on
+  // those. This is not one. It is never in a token, never matched to an
+  // [Identity], and no rule reads it: `github` and a handle here say who
+  // somebody says they are at GitHub, and anybody can write anybody's handle.
+  repeated ProfileAccount accounts = 8;
+
+  // Pages they chose to show beside their name, each with a name of their
+  // own. What they say, as `accounts` is.
+  repeated ProfileLink links = 9;
 }
 
-// Profile is what a person is called, and it is replaced whole.
-//
-// An object rather than four fields on the Holder because it is one fact from
-// one moment: whatever last told us. Its cost is that it is one value to the
-// database -- no filter, no index -- so anything that has to be **looked up**
-// goes flat beside it. That is what [Identity] is.
-//
-// Stored as the canonical protobuf JSON, so these **names** are the storage.
-// Renaming one does not break the build and does not break the wire; it stops
-// finding the old value. So renaming a field here is a migration, which maps
-// the values already stored to the new name (CLAUDE.md).
+// ProfileAccount is one account a person says they have elsewhere
+// (`Profile.accounts`). Stored inside the profile, so these names are the
+// storage as `Profile`'s are.
+message ProfileAccount {
+  // What it is an account at, as they write it: `GitHub`, `Mastodon`.
+  string service = 1;
+
+  // What they are called there. One of this and `url` at least.
+  string handle = 2;
+
+  // Where their page there is: https, as a picture's address is.
+  string url = 3;
+}
+
+// ProfileLink is one page a person shows beside their name
+// (`Profile.links`). Stored inside the profile, so these names are the
+// storage as `Profile`'s are.
+message ProfileLink {
+  // What they call it.
+  string name = 1;
+
+  // Where it is: https, as a picture's address is.
+  string url = 2;
+}
+
 // DirectoryStanding is what the directory that provisions somebody said of
 // their standing, which `Holder.directory_standing` keeps: a closed set roster
 // writes itself, from what `HolderService.Deactivate` and `Activate` are told.

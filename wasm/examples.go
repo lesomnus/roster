@@ -31,6 +31,13 @@ func seedExamples(ctx context.Context, s *cmd.Server, v cmd.Seeded) error {
 			Profile: app.Profile_builder{
 				DisplayName: "Erin Cho", Department: "Operations",
 				Title: "Operations coordinator", EmployeeNo: "OPS-024", Locale: "ko-KR",
+				TimeZone: "Asia/Seoul",
+				Accounts: []*app.ProfileAccount{
+					app.ProfileAccount_builder{Service: "GitHub", Handle: "erincho", Url: "https://github.com/erincho"}.Build(),
+				},
+				Links: []*app.ProfileLink{
+					app.ProfileLink_builder{Name: "Shift handbook", Url: "https://ops.contoso.example/handbook"}.Build(),
+				},
 			}.Build(),
 		},
 		{

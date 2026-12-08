@@ -24,17 +24,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Profile is what a person is called, and it is replaced whole.
-//
-// An object rather than four fields on the Holder because it is one fact from
-// one moment: whatever last told us. Its cost is that it is one value to the
-// database -- no filter, no index -- so anything that has to be **looked up**
-// goes flat beside it. That is what [Identity] is.
-//
-// Stored as the canonical protobuf JSON, so these **names** are the storage.
-// Renaming one does not break the build and does not break the wire; it stops
-// finding the old value. So renaming a field here is a migration, which maps
-// the values already stored to the new name (CLAUDE.md).
 // DirectoryStanding is what the directory that provisions somebody said of
 // their standing, which `Holder.directory_standing` keeps: a closed set roster
 // writes itself, from what `HolderService.Deactivate` and `Activate` are told.
@@ -716,6 +705,21 @@ func (b0 Holder_builder) Build() *Holder {
 	return m0
 }
 
+// Profile is what a person is called, and it is replaced whole.
+//
+// An object rather than four fields on the Holder because it is one fact from
+// one moment: whatever last told us. Its cost is that it is one value to the
+// database -- no filter, no index -- so anything that has to be **looked up**
+// goes flat beside it. That is what [Identity] is.
+//
+// Stored as the canonical protobuf JSON, so these **names** are the storage.
+// Renaming one does not break the build and does not break the wire; it stops
+// finding the old value. So renaming a field here is a migration, which maps
+// the values already stored to the new name (CLAUDE.md).
+//
+// A field added is a name added, and needs no migration: a profile stored
+// before it reads with it unset, and is saved with it unset until somebody
+// writes it.
 type Profile struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_DisplayName string                 `protobuf:"bytes,1,opt,name=display_name,json=displayName"`
@@ -724,6 +728,9 @@ type Profile struct {
 	xxx_hidden_EmployeeNo  string                 `protobuf:"bytes,4,opt,name=employee_no,json=employeeNo"`
 	xxx_hidden_Locale      string                 `protobuf:"bytes,5,opt,name=locale"`
 	xxx_hidden_Title       string                 `protobuf:"bytes,6,opt,name=title"`
+	xxx_hidden_TimeZone    string                 `protobuf:"bytes,7,opt,name=time_zone,json=timeZone"`
+	xxx_hidden_Accounts    *[]*ProfileAccount     `protobuf:"bytes,8,rep,name=accounts"`
+	xxx_hidden_Links       *[]*ProfileLink        `protobuf:"bytes,9,rep,name=links"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -795,6 +802,31 @@ func (x *Profile) GetTitle() string {
 	return ""
 }
 
+func (x *Profile) GetTimeZone() string {
+	if x != nil {
+		return x.xxx_hidden_TimeZone
+	}
+	return ""
+}
+
+func (x *Profile) GetAccounts() []*ProfileAccount {
+	if x != nil {
+		if x.xxx_hidden_Accounts != nil {
+			return *x.xxx_hidden_Accounts
+		}
+	}
+	return nil
+}
+
+func (x *Profile) GetLinks() []*ProfileLink {
+	if x != nil {
+		if x.xxx_hidden_Links != nil {
+			return *x.xxx_hidden_Links
+		}
+	}
+	return nil
+}
+
 func (x *Profile) SetDisplayName(v string) {
 	x.xxx_hidden_DisplayName = v
 }
@@ -819,6 +851,18 @@ func (x *Profile) SetTitle(v string) {
 	x.xxx_hidden_Title = v
 }
 
+func (x *Profile) SetTimeZone(v string) {
+	x.xxx_hidden_TimeZone = v
+}
+
+func (x *Profile) SetAccounts(v []*ProfileAccount) {
+	x.xxx_hidden_Accounts = &v
+}
+
+func (x *Profile) SetLinks(v []*ProfileLink) {
+	x.xxx_hidden_Links = &v
+}
+
 type Profile_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -835,6 +879,25 @@ type Profile_builder struct {
 	// (#415). A directory provisioning them fills it from the core User's
 	// `title` (`docs/scim.md`), and the LDAP directory publishes it as `title`.
 	Title string
+	// Where they are in the day: a name the time zone database knows, as IANA
+	// writes it, such as `Asia/Seoul`. Empty is not said.
+	//
+	// Theirs, as their name is, and not what their organisation says of them. A
+	// page draws their hour beside them; nothing here reads it.
+	TimeZone string
+	// Their accounts elsewhere, as they wrote them: a service, and a handle
+	// there, an address of their page there, or both.
+	//
+	// **What the person says of themselves, and nothing roster proved.** An
+	// [Identity] is an account at a provider that a sign-in proved, and the
+	// `identities` claim carries those (`login/claims.go`): an app grants on
+	// those. This is not one. It is never in a token, never matched to an
+	// [Identity], and no rule reads it: `github` and a handle here say who
+	// somebody says they are at GitHub, and anybody can write anybody's handle.
+	Accounts []*ProfileAccount
+	// Pages they chose to show beside their name, each with a name of their
+	// own. What they say, as `accounts` is.
+	Links []*ProfileLink
 }
 
 func (b0 Profile_builder) Build() *Profile {
@@ -847,6 +910,176 @@ func (b0 Profile_builder) Build() *Profile {
 	x.xxx_hidden_EmployeeNo = b.EmployeeNo
 	x.xxx_hidden_Locale = b.Locale
 	x.xxx_hidden_Title = b.Title
+	x.xxx_hidden_TimeZone = b.TimeZone
+	x.xxx_hidden_Accounts = &b.Accounts
+	x.xxx_hidden_Links = &b.Links
+	return m0
+}
+
+// ProfileAccount is one account a person says they have elsewhere
+// (`Profile.accounts`). Stored inside the profile, so these names are the
+// storage as `Profile`'s are.
+type ProfileAccount struct {
+	state              protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Service string                 `protobuf:"bytes,1,opt,name=service"`
+	xxx_hidden_Handle  string                 `protobuf:"bytes,2,opt,name=handle"`
+	xxx_hidden_Url     string                 `protobuf:"bytes,3,opt,name=url"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *ProfileAccount) Reset() {
+	*x = ProfileAccount{}
+	mi := &file_roster_payday_holder_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProfileAccount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProfileAccount) ProtoMessage() {}
+
+func (x *ProfileAccount) ProtoReflect() protoreflect.Message {
+	mi := &file_roster_payday_holder_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ProfileAccount) GetService() string {
+	if x != nil {
+		return x.xxx_hidden_Service
+	}
+	return ""
+}
+
+func (x *ProfileAccount) GetHandle() string {
+	if x != nil {
+		return x.xxx_hidden_Handle
+	}
+	return ""
+}
+
+func (x *ProfileAccount) GetUrl() string {
+	if x != nil {
+		return x.xxx_hidden_Url
+	}
+	return ""
+}
+
+func (x *ProfileAccount) SetService(v string) {
+	x.xxx_hidden_Service = v
+}
+
+func (x *ProfileAccount) SetHandle(v string) {
+	x.xxx_hidden_Handle = v
+}
+
+func (x *ProfileAccount) SetUrl(v string) {
+	x.xxx_hidden_Url = v
+}
+
+type ProfileAccount_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// What it is an account at, as they write it: `GitHub`, `Mastodon`.
+	Service string
+	// What they are called there. One of this and `url` at least.
+	Handle string
+	// Where their page there is: https, as a picture's address is.
+	Url string
+}
+
+func (b0 ProfileAccount_builder) Build() *ProfileAccount {
+	m0 := &ProfileAccount{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Service = b.Service
+	x.xxx_hidden_Handle = b.Handle
+	x.xxx_hidden_Url = b.Url
+	return m0
+}
+
+// ProfileLink is one page a person shows beside their name
+// (`Profile.links`). Stored inside the profile, so these names are the
+// storage as `Profile`'s are.
+type ProfileLink struct {
+	state           protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Name string                 `protobuf:"bytes,1,opt,name=name"`
+	xxx_hidden_Url  string                 `protobuf:"bytes,2,opt,name=url"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ProfileLink) Reset() {
+	*x = ProfileLink{}
+	mi := &file_roster_payday_holder_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProfileLink) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProfileLink) ProtoMessage() {}
+
+func (x *ProfileLink) ProtoReflect() protoreflect.Message {
+	mi := &file_roster_payday_holder_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ProfileLink) GetName() string {
+	if x != nil {
+		return x.xxx_hidden_Name
+	}
+	return ""
+}
+
+func (x *ProfileLink) GetUrl() string {
+	if x != nil {
+		return x.xxx_hidden_Url
+	}
+	return ""
+}
+
+func (x *ProfileLink) SetName(v string) {
+	x.xxx_hidden_Name = v
+}
+
+func (x *ProfileLink) SetUrl(v string) {
+	x.xxx_hidden_Url = v
+}
+
+type ProfileLink_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// What they call it.
+	Name string
+	// Where it is: https, as a picture's address is.
+	Url string
+}
+
+func (b0 ProfileLink_builder) Build() *ProfileLink {
+	m0 := &ProfileLink{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Name = b.Name
+	x.xxx_hidden_Url = b.Url
 	return m0
 }
 
@@ -882,7 +1115,7 @@ type Portrait struct {
 
 func (x *Portrait) Reset() {
 	*x = Portrait{}
-	mi := &file_roster_payday_holder_proto_msgTypes[2]
+	mi := &file_roster_payday_holder_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -894,7 +1127,7 @@ func (x *Portrait) String() string {
 func (*Portrait) ProtoMessage() {}
 
 func (x *Portrait) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_holder_proto_msgTypes[2]
+	mi := &file_roster_payday_holder_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -944,7 +1177,7 @@ type Rendition struct {
 
 func (x *Rendition) Reset() {
 	*x = Rendition{}
-	mi := &file_roster_payday_holder_proto_msgTypes[3]
+	mi := &file_roster_payday_holder_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -956,7 +1189,7 @@ func (x *Rendition) String() string {
 func (*Rendition) ProtoMessage() {}
 
 func (x *Rendition) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_holder_proto_msgTypes[3]
+	mi := &file_roster_payday_holder_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1062,7 +1295,7 @@ const file_roster_payday_holder_proto_rawDesc = "" +
 	"\x02id\x1a\x05\n" +
 	"\x03ref\x1a\b\n" +
 	"\x06tenant\x1a\b\n" +
-	"\x06labels \x14(d:\x00H\x02J\x04\b\b\x10\t\"\xb5\x01\n" +
+	"\x06labels \x14(d:\x00H\x02J\x04\b\b\x10\t\"\xb1\x02\n" +
 	"\aProfile\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12\x18\n" +
 	"\apicture\x18\x02 \x01(\tR\apicture\x12\x1e\n" +
@@ -1072,7 +1305,17 @@ const file_roster_payday_holder_proto_rawDesc = "" +
 	"\vemployee_no\x18\x04 \x01(\tR\n" +
 	"employeeNo\x12\x16\n" +
 	"\x06locale\x18\x05 \x01(\tR\x06locale\x12\x14\n" +
-	"\x05title\x18\x06 \x01(\tR\x05title\"=\n" +
+	"\x05title\x18\x06 \x01(\tR\x05title\x12\x1b\n" +
+	"\ttime_zone\x18\a \x01(\tR\btimeZone\x122\n" +
+	"\baccounts\x18\b \x03(\v2\x16.roster.ProfileAccountR\baccounts\x12)\n" +
+	"\x05links\x18\t \x03(\v2\x13.roster.ProfileLinkR\x05links\"T\n" +
+	"\x0eProfileAccount\x12\x18\n" +
+	"\aservice\x18\x01 \x01(\tR\aservice\x12\x16\n" +
+	"\x06handle\x18\x02 \x01(\tR\x06handle\x12\x10\n" +
+	"\x03url\x18\x03 \x01(\tR\x03url\"3\n" +
+	"\vProfileLink\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
+	"\x03url\x18\x02 \x01(\tR\x03url\"=\n" +
 	"\bPortrait\x121\n" +
 	"\n" +
 	"renditions\x18\x01 \x03(\v2\x11.roster.RenditionR\n" +
@@ -1086,36 +1329,40 @@ const file_roster_payday_holder_proto_rawDesc = "" +
 	"\x1aDIRECTORY_STANDING_DELETED\x10\x02B&Z\x1fgithub.com/lesomnus/roster/rstr\x92\x03\x02\b\x02b\beditionsp\xe8\a"
 
 var file_roster_payday_holder_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_roster_payday_holder_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_roster_payday_holder_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_roster_payday_holder_proto_goTypes = []any{
 	(DirectoryStanding)(0),        // 0: roster.DirectoryStanding
 	(*Holder)(nil),                // 1: roster.Holder
 	(*Profile)(nil),               // 2: roster.Profile
-	(*Portrait)(nil),              // 3: roster.Portrait
-	(*Rendition)(nil),             // 4: roster.Rendition
-	nil,                           // 5: roster.Holder.LabelsEntry
-	(*Tenant)(nil),                // 6: roster.Tenant
-	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
-	(*anypb.Any)(nil),             // 8: google.protobuf.Any
+	(*ProfileAccount)(nil),        // 3: roster.ProfileAccount
+	(*ProfileLink)(nil),           // 4: roster.ProfileLink
+	(*Portrait)(nil),              // 5: roster.Portrait
+	(*Rendition)(nil),             // 6: roster.Rendition
+	nil,                           // 7: roster.Holder.LabelsEntry
+	(*Tenant)(nil),                // 8: roster.Tenant
+	(*timestamppb.Timestamp)(nil), // 9: google.protobuf.Timestamp
+	(*anypb.Any)(nil),             // 10: google.protobuf.Any
 }
 var file_roster_payday_holder_proto_depIdxs = []int32{
-	6,  // 0: roster.Holder.tenant:type_name -> roster.Tenant
-	5,  // 1: roster.Holder.labels:type_name -> roster.Holder.LabelsEntry
-	7,  // 2: roster.Holder.date_updated:type_name -> google.protobuf.Timestamp
-	7,  // 3: roster.Holder.date_erased:type_name -> google.protobuf.Timestamp
-	7,  // 4: roster.Holder.date_created:type_name -> google.protobuf.Timestamp
+	8,  // 0: roster.Holder.tenant:type_name -> roster.Tenant
+	7,  // 1: roster.Holder.labels:type_name -> roster.Holder.LabelsEntry
+	9,  // 2: roster.Holder.date_updated:type_name -> google.protobuf.Timestamp
+	9,  // 3: roster.Holder.date_erased:type_name -> google.protobuf.Timestamp
+	9,  // 4: roster.Holder.date_created:type_name -> google.protobuf.Timestamp
 	2,  // 5: roster.Holder.profile:type_name -> roster.Profile
-	8,  // 6: roster.Holder.data:type_name -> google.protobuf.Any
-	7,  // 7: roster.Holder.date_invalidated:type_name -> google.protobuf.Timestamp
-	7,  // 8: roster.Holder.date_disabled:type_name -> google.protobuf.Timestamp
+	10, // 6: roster.Holder.data:type_name -> google.protobuf.Any
+	9,  // 7: roster.Holder.date_invalidated:type_name -> google.protobuf.Timestamp
+	9,  // 8: roster.Holder.date_disabled:type_name -> google.protobuf.Timestamp
 	0,  // 9: roster.Holder.directory_standing:type_name -> roster.DirectoryStanding
-	3,  // 10: roster.Holder.portrait:type_name -> roster.Portrait
-	4,  // 11: roster.Portrait.renditions:type_name -> roster.Rendition
-	12, // [12:12] is the sub-list for method output_type
-	12, // [12:12] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	5,  // 10: roster.Holder.portrait:type_name -> roster.Portrait
+	3,  // 11: roster.Profile.accounts:type_name -> roster.ProfileAccount
+	4,  // 12: roster.Profile.links:type_name -> roster.ProfileLink
+	6,  // 13: roster.Portrait.renditions:type_name -> roster.Rendition
+	14, // [14:14] is the sub-list for method output_type
+	14, // [14:14] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_roster_payday_holder_proto_init() }
@@ -1130,7 +1377,7 @@ func file_roster_payday_holder_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_roster_payday_holder_proto_rawDesc), len(file_roster_payday_holder_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   5,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

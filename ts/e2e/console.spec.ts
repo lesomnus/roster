@@ -999,3 +999,61 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 	await expect.poll(() => keysViewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
 	await expect(keysTable.getByRole('row').last()).toContainText('key-30')
 })
+
+// A profile is replaced whole, and the admin console sends back what it read with
+// the fields it changed: a display name saved here keeps the time zone, the
+// accounts and the links the person wrote, which this form drew and the next
+// field added to a profile will not be.
+test('saving a display name keeps the person\'s links and time zone', async ({ page }) => {
+	await page.goto(base)
+	await page.locator('input[name=alias]').fill(operator)
+	await page.locator('input[name=password]').fill(password)
+	await page.getByRole('button', { name: 'sign in', exact: true }).click()
+	await expect(page.locator('nav .who')).toHaveText(operator)
+
+	const headers = { 'Connect-Protocol-Version': '1' }
+	const added = await page.request.post(new URL('/roster.HolderService/Add', base).href, {
+		data: {
+			tenant: { alias: 'contoso' }, alias: 'zoned-person', name: 'Zoned person',
+			profile: {
+				displayName: 'Zoned person', timeZone: 'Asia/Seoul',
+				accounts: [{ service: 'GitHub', handle: 'zoned', url: 'https://github.com/zoned' }, { service: 'Matrix', handle: '@zoned:example.org' }],
+				links: [{ name: 'Blog', url: 'https://zoned.example/blog' }],
+			},
+		},
+		headers,
+	})
+	expect(added.ok(), await added.text()).toBe(true)
+
+	await page.goto(new URL('/tenant/@contoso/holder/zoned-person', base).href)
+	const profile = page.locator('form.profile')
+	const displayName = profile.getByRole('textbox', { name: 'display name' })
+	await expect(displayName).toHaveValue('Zoned person')
+	await expect(profile.getByRole('combobox', { name: 'Time zone', exact: true })).toHaveText(/Asia\/Seoul/)
+	await expect(profile.getByRole('textbox', { name: 'link 1 name' })).toHaveValue('Blog')
+	await expect(profile.getByRole('textbox', { name: 'account 2 handle' })).toHaveValue('@zoned:example.org')
+	const out = profile.getByRole('group', { name: 'link 1' }).getByRole('link', { name: 'open' })
+	await expect(out).toHaveAttribute('href', 'https://zoned.example/blog')
+	await expect(out).toHaveAttribute('rel', 'noopener noreferrer nofollow')
+	await expect(out).toHaveAttribute('target', '_blank')
+	await expect(profile.getByText('accounts elsewhere are what this person wrote', { exact: false })).toBeVisible()
+
+	await displayName.fill('Zoned again')
+	await page.getByRole('group', { name: 'Profile changes' }).getByRole('button', { name: 'Save' }).click()
+	await expect(page.locator('.holder-profile-identity').getByRole('heading', { name: 'Zoned again' })).toBeVisible()
+
+	const got = await page.request.post(new URL('/roster.HolderService/Get', base).href, {
+		data: { ref: { slug: { tenant: { alias: 'contoso' }, alias: 'zoned-person' } } }, headers,
+	})
+	expect(got.ok(), await got.text()).toBe(true)
+	const p = (await got.json() as { profile: Record<string, unknown> }).profile
+	expect(p['displayName']).toBe('Zoned again')
+	expect(p['timeZone']).toBe('Asia/Seoul')
+	expect(p['links']).toEqual([{ name: 'Blog', url: 'https://zoned.example/blog' }])
+	// An empty address may come back said or unsaid; it is no address either way.
+	const accounts = (p['accounts'] as Record<string, string>[]).map((v) => ({ ...v, url: v['url'] ?? '' }))
+	expect(accounts).toEqual([
+		{ service: 'GitHub', handle: 'zoned', url: 'https://github.com/zoned' },
+		{ service: 'Matrix', handle: '@zoned:example.org', url: '' },
+	])
+})

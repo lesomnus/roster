@@ -250,12 +250,17 @@ func Page(p *rstr.Portrait) {
 // `data:` document -- is one a page can be made to run. Plain http is refused
 // too: a page served over https will not load it, so it is a picture nobody
 // can see.
-func CheckURL(v string) error {
+func CheckURL(v string) error { return CheckURLWithin(v, MaxURL) }
+
+// CheckURLWithin is [CheckURL] with another length to hold to: what a
+// profile's other addresses are held to, which a page draws as links, at a
+// bound of their own (`server/core/form.go`).
+func CheckURLWithin(v string, most int) error {
 	if v == "" {
 		return nil
 	}
-	if len(v) > MaxURL {
-		return fmt.Errorf("%w: %d bytes, and the most is %d", ErrURL, len(v), MaxURL)
+	if len(v) > most {
+		return fmt.Errorf("%w: %d bytes, and the most is %d", ErrURL, len(v), most)
 	}
 
 	u, err := url.Parse(v)

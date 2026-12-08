@@ -177,6 +177,17 @@ pixels, JPEG, inline -- rendered by roster from whatever image `Portray` or
 `Fill` is handed, the way up its orientation tag says a photograph is seen, so
 what a row carries is bounded by roster and not by a caller. A page of people carries one size of it, and `Get` all of them.
 
+And what a person says of themselves beside their name: `profile.time_zone`,
+where they are in the day, as the time zone database names it (`Asia/Seoul`);
+`profile.accounts`, their accounts elsewhere, each a service and a handle there,
+an address of their page there, or both; and `profile.links`, pages they show
+with a name each. Theirs to write, as their name is, and none of it what their
+organisation says of them. **An account in a profile is what the person says,
+and nothing roster proved**: an 🪪 `Identity` is an account at a provider a
+sign-in proved, and is what the `identities` claim carries and an app grants
+on; a profile's account is never in a token, never matched to an `Identity`,
+and no rule reads it.
+
 What an image may be is bounded the same way, since rendering one is the serving
 process's memory: JPEG, PNG, GIF or WebP, at most 2 MiB and 2048 pixels a side,
 which is read from its header before any of it is decoded. A process renders two

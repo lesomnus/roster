@@ -63,6 +63,8 @@ import { IdentityService } from '#gen/app/identity_svc_pb.js'
 import type { Writes } from '#lib/client.js'
 import { ListPage, useListPages } from '#lib/list-pages.js'
 import { Picture } from '#lib/picture.js'
+import { reprofiled } from '#lib/profile.js'
+import { Accounts, Elsewhere, elsewhere, Links, TimeZone, written } from '#lib/profile-fields.js'
 import { Bar, Fill, Sheet } from '#lib/ui.js'
 
 import { HolderAccess, HolderSectionHeading, HolderTeams } from './holder-access.js'
@@ -605,8 +607,8 @@ export function HolderDetailSkeleton({ holder }: { holder: Holder | undefined })
 						<HolderJoinDate date={holder?.dateCreated} />
 					</header>
 					<Form className="profile" columns={2}>
-						{['display name', 'employee no', 'department', 'title', 'locale'].map((label) => (
-							<FormField key={label} label={label} fullWidth={label === 'locale'}>
+						{['display name', 'employee no', 'department', 'title', 'locale', 'time zone'].map((label) => (
+							<FormField key={label} label={label} fullWidth={label === 'locale' || label === 'time zone'}>
 								<Skeleton variant="rect" className="holder-profile-input-placeholder" />
 							</FormField>
 						))}
@@ -1683,24 +1685,30 @@ function Profile(props: { holder: Holder; may: (method: string) => boolean; summ
 		employeeNo: p?.employeeNo ?? '',
 		locale: p?.locale ?? '',
 		picture: p?.picture ?? '',
+		timeZone: p?.timeZone ?? '',
+		...elsewhere(p),
 	}
-	type Field = keyof typeof saved
-	const [draft, setDraft] = useState<{ original: typeof saved; values: typeof saved; version: Holder['dateUpdated'] }>()
+	type Values = typeof saved
+	type Field = keyof Values
+	const [draft, setDraft] = useState<{ original: Values; values: Values; version: Holder['dateUpdated'] }>()
 	const allowed = props.may('/roster.HolderService/Update')
 	const busy = update.state === 'pending'
-	const input = (field: Field) => props.summary ? {
-		value: draft?.values[field] ?? saved[field],
+	const values = draft?.values ?? saved
+	const change = <F extends Field>(field: F, value: Values[F]) => {
+		setDraft((current) => {
+			const original = current?.original ?? saved
+			const values = { ...(current?.values ?? saved), [field]: value }
+			// The lists compare as what they hold, and the rest as text.
+			const same = (Object.keys(original) as Field[]).every((key) => JSON.stringify(original[key]) === JSON.stringify(values[key]))
+			if (props.summary && same) return undefined
+			return { original, values, version: current ? current.version : props.holder.dateUpdated }
+		})
+		setError(null)
+	}
+	const input = (field: Exclude<Field, 'accounts' | 'links'>) => props.summary ? {
+		value: values[field],
 		readOnly: busy || !allowed,
-		onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
-			const value = event.currentTarget.value
-			setDraft((current) => {
-				const original = current?.original ?? saved
-				const values = { ...(current?.values ?? saved), [field]: value }
-				if ((Object.keys(original) as Field[]).every((key) => original[key] === values[key])) return undefined
-				return { original, values, version: current ? current.version : props.holder.dateUpdated }
-			})
-			setError(null)
-		},
+		onChange: (event: React.ChangeEvent<HTMLInputElement>) => change(field, event.currentTarget.value),
 	} : { defaultValue: saved[field] }
 	const employeeNo = <Input name="employee_no" maxLength={64} {...input('employeeNo')} />
 	const localeId = `${formId}-locale`
@@ -1738,14 +1746,19 @@ function Profile(props: { holder: Holder; may: (method: string) => boolean; summ
 						.call({
 							ref: { key: { case: 'id', value: props.holder.id } },
 							dateUpdated: draft ? draft.version : props.holder.dateUpdated,
-							profile: {
+							// What this form draws, over what was read: a field it
+							// does not draw is sent as it is stored (`#lib/profile.ts`).
+							profile: reprofiled(p, {
 								displayName: s('display_name'),
 								picture: props.summary ? saved.picture : s('picture'),
 								department: s('department'),
 								title: s('title'),
 								employeeNo: s('employee_no'),
 								locale: s('locale'),
-							},
+								timeZone: values.timeZone,
+								accounts: written(values.accounts),
+								links: written(values.links),
+							}),
 						})
 						.then(() => setDraft(undefined))
 						.catch((e: unknown) => setError(e instanceof Error ? e.message : 'no'))
@@ -1760,6 +1773,14 @@ function Profile(props: { holder: Holder; may: (method: string) => boolean; summ
 				<FormField label="locale" htmlFor={localeId} fullWidth>
 					<input id={localeId} name="locale" placeholder="e.g. ko-KR" {...input('locale')} />
 				</FormField>
+				<TimeZone value={values.timeZone} disabled={busy || !allowed} onChange={(v) => change('timeZone', v)} />
+				{allowed ? <>
+					<Accounts rows={values.accounts} disabled={busy} onChange={(v) => change('accounts', v)} />
+					<Links rows={values.links} disabled={busy} onChange={(v) => change('links', v)} />
+				</> : <Elsewhere accounts={saved.accounts} links={saved.links} />}
+				{(values.accounts.length > 0) && <p className="note profile-accounts-note">
+					accounts elsewhere are what this person wrote; roster has not checked them, and they are no way to sign in
+				</p>}
 				{!props.summary && <Input label="picture url" name="picture" {...input('picture')} />}
 				{!props.summary && <Button ref={setSaveButton} type="submit" disabled={busy || !allowed}>save profile</Button>}
 			</Form>

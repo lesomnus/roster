@@ -64,6 +64,9 @@ organisation's list of people unreadable by what they write about themselves.
 | a profile's `employee_no` | 64 | characters |
 | a profile's `locale` | 35 | characters |
 | a profile's `picture` | 2,048 | bytes; an `https` address |
+| a profile's `time_zone` | a name the time zone database knows (`Asia/Seoul`, `UTC`), or none | |
+| a profile's `accounts` | 5 of them; a `service` 32 and a `handle` 64, a `url` 512 | characters; the `url` in bytes, an `https` address |
+| a profile's `links` | 5 of them; a `name` 64, a `url` 512 | characters; the `url` in bytes, an `https` address |
 | `data` | 4,096 | bytes, its type's name and its value together |
 | an address | 254, and 64 before the `@` | bytes |
 | a number | 64 | characters |

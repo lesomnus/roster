@@ -263,6 +263,7 @@ reaches, and one that can write any record of the zone: the environment is of
 | `title` | `profile.title`: the core User's (RFC 7643 §4.1.1), not the enterprise extension's |
 | enterprise `manager` | a `Relation` from them to their manager, labelled `manager` |
 | `preferredLanguage`, `locale` | `profile.locale` |
+| `timezone` | `profile.time_zone`: a name the time zone database knows, or the User is refused `400 invalidValue` |
 | `phoneNumbers` | a `Phone` row each, one number a kind (`type`) |
 | `active` | a suspension of the directory's, and its lifting |
 

@@ -3,7 +3,13 @@ package core
 import (
 	"context"
 	"fmt"
+	"time"
 	"unicode/utf8"
+
+	// The time zone database, in the binary: a profile's `time_zone` is
+	// held to the names it knows ([zoned]), and which those are is then this
+	// build's answer and not the image's, which may have none.
+	_ "time/tzdata"
 
 	"github.com/protobuf-orm/ent/dialect"
 	"github.com/protobuf-orm/protoc-gen-orm-ent/runtime/enttx"
@@ -106,6 +112,27 @@ const (
 
 	// MaxScopes is how many scopes a connection asks its provider for.
 	MaxScopes = 32
+
+	// MaxAccounts and MaxLinks are how many accounts elsewhere and links a
+	// profile lists; MaxService and MaxHandle the most characters an
+	// account's service and its handle are, and MaxLinkName a link's name;
+	// MaxElsewhere the most bytes the address of either is, which is
+	// otherwise held to what a picture's is ([portrait.CheckURL]).
+	//
+	// They are what a page of people has room for. A person at every bound
+	// before these was some 29 KB of the 4 MiB a page of a hundred may be
+	// (2.8 MiB in all), which left about 12 KB a person. These cost at most
+	// five accounts of 32 and 64 four-byte characters and a 512-byte address,
+	// 5 x (128 + 256 + 512) = 4,480 bytes, and five links of 64 such
+	// characters and an address, 5 x (256 + 512) = 3,840: some 8.3 KB with
+	// what the encoding adds, and about 4 KB a person left for whatever is
+	// added next. `TestAListOfPeopleAtTheirLongestIsAnswered` holds the sum.
+	MaxAccounts  = 5
+	MaxLinks     = 5
+	MaxService   = 32
+	MaxHandle    = 64
+	MaxLinkName  = 64
+	MaxElsewhere = 512
 
 	// MaxKeyScope is the most bytes a key's scope is (`ApiKey.scope`): an
 	// app's identifier of a row of its own, compared by the app and never
@@ -279,6 +306,11 @@ func labelled(labels map[string]string) error {
 // The picture's address has had its length since it had a rule
 // ([portrait.CheckURL]), asked where a caller changes it. It is asked again
 // here for the roads that do not pass that.
+//
+// The time zone, the accounts elsewhere and the links are held to their whole
+// form here, by every road and at every write of the profile, the address of
+// each included: they came after the rest, so nothing was stored before the
+// rule that it fails.
 func personal(p *app.Profile, data *anypb.Any) error {
 	if p != nil {
 		for _, f := range []struct {
@@ -299,6 +331,9 @@ func personal(p *app.Profile, data *anypb.Any) error {
 		if err := sized("picture", p.GetPicture(), portrait.MaxURL); err != nil {
 			return pderr.At("profile", err)
 		}
+		if err := bounded(zoned(p.GetTimeZone()), accounted(p.GetAccounts()), linked(p.GetLinks())); err != nil {
+			return pderr.At("profile", err)
+		}
 	}
 	if n := len(data.GetTypeUrl()) + len(data.GetValue()); n > MaxData {
 		return pderr.Invalidf("data", "at most %d bytes, its type and its value together, and this is %d", MaxData, n)
@@ -311,6 +346,104 @@ func personal(p *app.Profile, data *anypb.Any) error {
 		// nothing at all is stored as nothing, as it was.
 		if _, err := data.UnmarshalNew(); err != nil {
 			return pderr.Invalidf("data", "roster cannot read a message of type %s from it", quote.Sent(data.GetTypeUrl()))
+		}
+	}
+
+	return nil
+}
+
+// zoned refuses a time zone the time zone database does not know. Empty is
+// none said, and fine.
+//
+// `Local` is a name `time.LoadLocation` knows and the database does not: it
+// is wherever the process runs, which is nowhere a person is.
+func zoned(v string) error {
+	if v == "" {
+		return nil
+	}
+	if v == "Local" {
+		return pderr.Invalidf("time_zone", "a name the time zone database knows, such as Asia/Seoul or UTC; Local is where this server runs")
+	}
+	if _, err := time.LoadLocation(v); err != nil {
+		return pderr.Invalidf("time_zone", "a name the time zone database knows, such as Asia/Seoul or UTC, and it does not know %s", quote.Sent(v))
+	}
+
+	return nil
+}
+
+// linkable refuses an address a page cannot draw as a link.
+//
+// It is the rule a picture's address is held to ([portrait.CheckURL]), asked
+// of these as it is: a page puts an account's address and a link's in
+// `href`, and what makes a picture's address one roster hands a page --
+// https, a host, nobody's password in it -- is what makes a link's. Its
+// length is these addresses' own ([MaxElsewhere]).
+func linkable(field, v string) error {
+	if err := portrait.CheckURLWithin(v, MaxElsewhere); err != nil {
+		return pderr.Invalidf(field, "%s", err)
+	}
+
+	return nil
+}
+
+// accounted refuses more accounts than a profile lists, one that says no
+// service or neither a handle nor an address, one past its lengths, and the
+// same account twice.
+func accounted(vs []*app.ProfileAccount) error {
+	if len(vs) > MaxAccounts {
+		return pderr.Invalidf("accounts", "at most %d of them, and these are %d", MaxAccounts, len(vs))
+	}
+	type key struct{ service, handle, url string }
+	seen := make(map[key]bool, len(vs))
+	for i, v := range vs {
+		at := fmt.Sprintf("accounts[%d]", i)
+		if v.GetService() == "" {
+			return pderr.Invalidf(at+".service", "what it is an account at, such as GitHub")
+		}
+		if v.GetHandle() == "" && v.GetUrl() == "" {
+			return pderr.Invalidf(at, "a handle, an address or both: what they are called there or where their page is")
+		}
+		err := bounded(
+			lettered(at+".service", v.GetService(), MaxService),
+			lettered(at+".handle", v.GetHandle(), MaxHandle),
+		)
+		if err != nil {
+			return err
+		}
+		if v.GetUrl() != "" {
+			if err := linkable(at+".url", v.GetUrl()); err != nil {
+				return err
+			}
+		}
+		k := key{v.GetService(), v.GetHandle(), v.GetUrl()}
+		if seen[k] {
+			return pderr.Invalidf(at, "the same account as one before it")
+		}
+		seen[k] = true
+	}
+
+	return nil
+}
+
+// linked refuses more links than a profile lists, and one with no name or no
+// address, or past its lengths.
+func linked(vs []*app.ProfileLink) error {
+	if len(vs) > MaxLinks {
+		return pderr.Invalidf("links", "at most %d of them, and these are %d", MaxLinks, len(vs))
+	}
+	for i, v := range vs {
+		at := fmt.Sprintf("links[%d]", i)
+		if v.GetName() == "" {
+			return pderr.Invalidf(at+".name", "what they call it")
+		}
+		if err := lettered(at+".name", v.GetName(), MaxLinkName); err != nil {
+			return err
+		}
+		if v.GetUrl() == "" {
+			return pderr.Invalidf(at+".url", "where it is: an https address")
+		}
+		if err := linkable(at+".url", v.GetUrl()); err != nil {
+			return err
 		}
 	}
 
