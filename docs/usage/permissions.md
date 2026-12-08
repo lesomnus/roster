@@ -227,9 +227,9 @@ A binding with no site reaches the whole tenant. One made in a site reaches that
 site alone — and that is also the scope the escalation rule compares, so a site
 administrator can grant inside their site and not across the tenant.
 
-**What is said of a site is said when it is made.** A site has `add` and `erase`
-and nothing between: its alias, its name, its description and its labels are
-not changed over the wire, since no port serves a general write
+**What is said of a site is said when it is made**, but for its name, which
+`site rename` changes under the version read. Its alias, its description and
+its labels are not changed over the wire, since no port serves a general write
 ([cli.md](cli.md)). At the box `roster site patch` changes them; otherwise a
 site is erased and made again, which takes what is in it out first (below).
 And **nothing reads a site's labels**: a binding names one site or none, and no
@@ -449,7 +449,7 @@ A team of no site is the tenant's, and its name is unique among the tenant's
 teams of no site: a second `board` there answers `AlreadyExists`, as a second
 `eu-ops` in `eu` does.
 
-**What is said of a team is said when it is made**, as of a site: its site
+**What is said of a team is said when it is made**: its site
 never changes, and over the wire neither do its alias, its name and its
 description. `roster team patch` at the box changes those; otherwise the team
 is erased and another made, and its people added to that one. The role on

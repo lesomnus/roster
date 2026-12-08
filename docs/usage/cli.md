@@ -30,10 +30,12 @@ What changes a row over the wire is a verb of its own, where the entity has
 one: `holder update` (a profile, whole, and `data`), `holder realias`,
 `group update`, `tenant update`, `connection update`, `host update` and
 `mail-domain update` (a note, and where a domain routes), `role widen` and
-`role narrow`, and `team-membership promote` and `demote` (whether somebody
-manages their team, [permissions.md](permissions.md) § *Its managers*). A site and a team have none, nor does the role
-on somebody's place in a team or a group: those are erased and added again
-([permissions.md](permissions.md) says so where each is described).
+`role narrow`, `site rename` (its name, never its alias), and
+`team-membership change-role` (the role on somebody's place, replaced or
+cleared, under the version read), `promote` and `demote` (whether somebody
+manages their team, [permissions.md](permissions.md) § *Its managers*). A
+team has none, nor does the role on somebody's place in a group: that place is
+erased and added again ([permissions.md](permissions.md) says so).
 
 And what a caller writes at `add` is not written again over the wire by any
 verb, where the entity has no verb for it:
@@ -48,7 +50,8 @@ verb, where the entity has no verb for it:
 | a number | the number and its kind |
 | a binding, a relation | their labels |
 | a key | its alias; and its note by nothing over the wire, since `ApiKeyService/Issue` does not carry it |
-| a site, a team, the role on a place | everything, as above |
+| a site | its alias, its note and its labels: `rename` writes its name alone |
+| a team, the role on a place in a group | everything, as above |
 | a tenant | its alias; the last of its labels, which `update` cannot take away; and a hold, which is `roster hold` at the box |
 
 Labels are the pattern: of the eleven entities that carry them, only a
