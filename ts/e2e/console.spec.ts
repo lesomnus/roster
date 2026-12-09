@@ -1447,7 +1447,9 @@ test('site resource names open their team, group and role details', async ({ pag
 			await expect(page.locator('.role-detail-scroll')).toHaveCSS('background-color', pageBackground)
 			await expect(methods).not.toHaveCSS('background-color', pageBackground)
 			await expect(bindings).not.toHaveCSS('background-color', pageBackground)
-			await expect(methods.getByText('/roster.HolderService/Get', { exact: true })).toBeVisible()
+			const methodTable = methods.getByRole('table', { name: 'Role methods' })
+			await expect(methodTable.getByRole('columnheader')).toHaveText(['Method', 'Actions'])
+			await expect(methodTable.getByRole('cell', { name: '/roster.HolderService/Get', exact: true })).toBeVisible()
 			await expect(bindings.getByRole('cell', { name: 'linked-holder', exact: true })).toBeVisible()
 			await expect(bindings.getByRole('cell', { name: 'group linked-group', exact: true })).toBeVisible()
 			const bindingTable = bindings.getByRole('table', { name: 'Role bindings' })
@@ -1455,12 +1457,27 @@ test('site resource names open their team, group and role details', async ({ pag
 			const selectAllBindings = bindingTable.getByRole('columnheader').first().getByRole('checkbox', { name: 'Select all listed bindings' })
 			await expect(selectAllBindings).toBeVisible()
 			const addBinding = bindings.getByRole('button', { name: 'Add binding', exact: true })
+			const addMethods = methods.getByRole('button', { name: 'Add methods', exact: true })
 			const bindingActions = bindings.getByRole('button', { name: 'Binding actions', exact: true })
 			await expect(addBinding).toHaveText('')
 			const addBox = (await addBinding.boundingBox())!
+			const addMethodsBox = (await addMethods.boundingBox())!
 			const actionsBox = (await bindingActions.boundingBox())!
 			expect(addBox.x + addBox.width).toBeLessThan(actionsBox.x)
 			expect(actionsBox.width).toBeCloseTo(addBox.width)
+			expect(addMethodsBox.y).toBeCloseTo(addBox.y)
+			expect(addMethodsBox.height).toBeCloseTo(addBox.height)
+			expect(addMethodsBox.width).toBeCloseTo(addBox.width)
+			const addedMethod = '/roster.HolderService/List'
+			await addMethods.click()
+			const methodDialog = page.getByRole('dialog', { name: 'Add methods', exact: true })
+			await methodDialog.getByRole('textbox', { name: 'Methods', exact: true }).fill(addedMethod)
+			await methodDialog.getByRole('button', { name: 'Confirm', exact: true }).click()
+			await expect(methodDialog).toHaveCount(0)
+			const methodCell = methodTable.getByRole('cell', { name: addedMethod, exact: true })
+			await expect(methodCell).toBeVisible()
+			await methodTable.getByRole('button', { name: `Remove ${addedMethod}`, exact: true }).click()
+			await expect(methodCell).toHaveCount(0)
 			await bindingActions.click()
 			await expect(page.getByRole('menuitem', { name: 'Erase', exact: true })).toBeDisabled()
 			await page.keyboard.press('Escape')
@@ -1491,8 +1508,12 @@ test('site resource names open their team, group and role details', async ({ pag
 			const wideMethods = (await methods.boundingBox())!
 			const wideBindings = (await bindings.boundingBox())!
 			const tableBox = (await bindingTable.boundingBox())!
+			const methodTableBox = (await methodTable.boundingBox())!
 			expect(tableBox.x).toBeCloseTo(wideBindings.x)
 			expect(tableBox.width).toBeCloseTo(wideBindings.width)
+			expect(methodTableBox.x).toBeCloseTo(wideMethods.x)
+			expect(methodTableBox.width).toBeCloseTo(wideMethods.width)
+			expect(methodTableBox.y).toBeCloseTo(tableBox.y)
 			expect(wideBindings.y).toBeCloseTo(wideMethods.y)
 			expect(wideBindings.x + wideBindings.width).toBeLessThan(wideMethods.x)
 			const topbarBox = (await page.locator('.console-topbar').boundingBox())!

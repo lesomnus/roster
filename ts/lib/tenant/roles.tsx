@@ -450,7 +450,7 @@ export function RoleBindings(props: {
 		else if (retry !== undefined) status = <><p className="bad">{said(list.failure?.error)}</p><Button onClick={retry}>Retry</Button></>
 		else if (list.onMore !== undefined) status = <Button onClick={list.onMore}>Load more</Button>
 		else if (items.length === 0) status = <p className="none">No bindings</p>
-		return <TableSection fillHeight className="role-bindings" aria-label={props.heading}>
+		return <TableSection fillHeight aria-label={props.heading}>
 			{subscriptions}
 			<header className="site-directory-toolbar"><h5>{props.heading}</h5><div className="site-directory-actions">
 				<SiteAdd title="Add binding" disabled={!canAdd} submit={grant}>{fields}</SiteAdd>

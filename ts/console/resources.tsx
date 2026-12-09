@@ -1,4 +1,4 @@
-import { Button, FormField, MenuGroupLabel, ScrollArea, Section, SectionGroup, ValueMenu, type ValueOption } from '@lesomnus/nox'
+import { Button, FormField, MenuGroupLabel, ScrollArea, SectionGroup, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, ValueMenu, type ValueOption } from '@lesomnus/nox'
 import { useCall, useQuery, useRow } from '@lesomnus/payday/react'
 import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -237,26 +237,33 @@ function RoleDetails({ role, tenant, may }: { role: Role; tenant: Uint8Array; ma
 	const narrow = useCall(RoleService.method.narrow)
 	const [error, setError] = useState<{ anchor: HTMLElement; message: string }>()
 	return <SectionGroup className="role-detail-columns" role="group" aria-label="Role details">
-		<Section aria-label="Methods">
-			<header className="site-directory-toolbar"><h5>Methods</h5>
+		<TableSection fillHeight aria-label="Methods">
+			<header className="site-directory-toolbar"><h5>Methods</h5><div className="site-directory-actions">
 				<SiteAdd title="Add methods" disabled={!may('/roster.RoleService/Widen')}
 					submit={(data) => widen.call({ ref: ref(role.id), methods: words(data, 'methods') })}>
 					<Textarea name="methods" aria-label="Methods" rows={4} required />
 				</SiteAdd>
-			</header>
-			{current.methods.length === 0 ? <p className="none">No methods</p> : <ul className="directory-role-methods">
-				{current.methods.map((method) => <li key={method}><code>{method}</code>
-					<Button type="button" variant="toolbar" aria-label={`Remove ${method}`} title={`Remove ${method}`}
-						disabled={narrow.state === 'pending' || !may('/roster.RoleService/Narrow')}
-						onClick={(event) => {
-							const anchor = event.currentTarget
-							setError(undefined)
-							void narrow.call({ ref: ref(role.id), methods: [method] }).catch((failure: unknown) => setError({ anchor, message: said(failure) }))
-						}}>×</Button>
-				</li>)}
-			</ul>}
+			</div></header>
+			<TableScrollArea horizontalScrollbar={false} scrollbarLabel="Scroll methods">
+				<Table aria-label="Role methods">
+					<TableHeader><TableRow><TableHead>Method</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
+					<TableBody>
+						{current.methods.map((method) => <TableRow key={method}>
+							<TableCell><code>{method}</code></TableCell>
+							<TableCell><Button type="button" variant="toolbar" aria-label={`Remove ${method}`} title={`Remove ${method}`}
+								disabled={narrow.state === 'pending' || !may('/roster.RoleService/Narrow')}
+								onClick={(event) => {
+									const anchor = event.currentTarget
+									setError(undefined)
+									void narrow.call({ ref: ref(role.id), methods: [method] }).catch((failure: unknown) => setError({ anchor, message: said(failure) }))
+								}}>×</Button></TableCell>
+						</TableRow>)}
+						{current.methods.length === 0 && <TableRow><TableCell colSpan={2} className="none">No methods</TableCell></TableRow>}
+					</TableBody>
+				</Table>
+			</TableScrollArea>
 			<ErrorPopover anchor={error?.anchor ?? null} message={error?.message ?? null} onDismiss={() => setError(undefined)} />
-		</Section>
+		</TableSection>
 		<RoleBindings tenant={tenant} role={current} may={may} heading="Bindings" />
 	</SectionGroup>
 }

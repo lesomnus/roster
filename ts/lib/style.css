@@ -780,15 +780,15 @@ form.directory-form { margin: 0; }
  --ui-scroll-area-background: var(--bg);
  container-type: inline-size;
 }
+.role-detail-scroll[data-scroll-area="root"],.role-detail-columns > section > [data-scroll-area="root"] { overflow: clip; }
 .role-detail-content { display: grid; min-block-size: 100%; padding-block-end: var(--console-content-block-gap); }
 .role-detail-columns { grid-template-areas: "methods" "bindings"; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
-.role-detail-columns > section { align-content: start; }
 .role-detail-columns > :first-child { grid-area: methods; }
 .role-detail-columns > :last-child { grid-area: bindings; }
-.role-detail-columns > .role-bindings[data-table-section="fill"] { height: auto; padding-block-end: 0; }
-.role-bindings table { table-layout: fixed; }
-.role-bindings :is(th, td):last-child:not([colspan]) { width: 76px; }
-.role-bindings td { overflow-wrap: anywhere; }
+.role-detail-columns > section[data-table-section="fill"] { height: auto; padding-block-end: 0; }
+.role-detail-columns table { table-layout: fixed; }
+.role-detail-columns :is(th, td):last-child:not([colspan]) { width: 76px; }
+.role-detail-columns td { overflow-wrap: anywhere; }
 @container (width > 720px) {
  .role-detail-columns { grid-template-areas: "bindings methods"; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 1fr; }
  .role-detail-columns > section[data-section-layout="section"]:first-child {
@@ -802,9 +802,6 @@ form.directory-form { margin: 0; }
   border-end-start-radius: var(--ui-section-radius);
  }
 }
-.directory-role-methods { margin: 0; padding: 0; list-style: none; }
-.directory-role-methods li { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-space); }
-.directory-role-methods code { overflow-wrap: anywhere; }
 .console-content h3 { margin-bottom: 4px; }
 .console-content h4 { margin-top: 12px; }
 .console-content .bar { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; padding: 0 0 16px; background: transparent; border-radius: 0; border-bottom: 1px solid var(--ui-shade-36); }
