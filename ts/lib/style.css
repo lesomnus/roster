@@ -767,7 +767,14 @@ form.directory-form { margin: 0; }
 .console .profile { max-width: 720px; }
 .profile-region-menu > [data-menu-frame] > [data-menu-body] { display: contents; }
 .profile-region-menu.opens-up > [data-menu-frame] { flex-direction: column-reverse; }
-.profile-region-menu > [data-menu-frame] > [data-menu-fixed="header"] { order: 1; border-block-end: 0; }
+.profile-region-menu > [data-menu-frame] > [data-menu-fixed="header"] {
+ order: 1;
+ padding-inline: 0;
+ border-block-end: 0;
+}
+.profile-region-menu:has([data-menu-scroll-area] [role="scrollbar"]) > [data-menu-frame] > [data-menu-fixed="header"] > button {
+ padding-right: max(var(--menu-item-padding-inline), calc(var(--ui-scroll-area-hit-size) / 2));
+}
 .profile-region-menu > [data-menu-frame] > [data-menu-body] > :not(.setting-current) { order: 2; }
 .profile-region-menu > [data-menu-frame] > [data-menu-fixed="footer"] { order: 3; }
 .profile-region-menu.opens-up > [data-menu-frame] > [data-menu-fixed="footer"] {

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 
 import { drawn } from './drawn.js'
 import { kept, mirrors, movedOn } from './mirror.js'
@@ -1112,6 +1112,15 @@ test.describe('holder regional preferences', () => {
 		const pinned = menu.locator('[data-menu-fixed="header"]')
 		const search = menu.getByRole('combobox', { name: 'Search Locale' })
 		const results = menu.locator('.setting-options')
+		const horizontalBounds = async (row: Locator) => {
+			const button = (await row.boundingBox())!
+			const content = (await row.locator('.button-content').boundingBox())!
+			return [button.x, button.x + button.width, content.x, content.x + content.width]
+		}
+		const expectMatchingInsets = async (choices: Locator) => {
+			const recommendation = choices.locator('[data-menu-fixed="header"]').getByRole('button').first()
+			expect(await horizontalBounds(recommendation)).toEqual(await horizontalBounds(choices.getByRole('option').first()))
+		}
 		await detailViewport.evaluate((area) => {
 			const field = area.querySelector('[role="combobox"][aria-label="Locale"]')!
 			area.scrollTop += field.getBoundingClientRect().top - area.getBoundingClientRect().top - 40
@@ -1123,6 +1132,8 @@ test.describe('holder regional preferences', () => {
 		expect((await pinned.boundingBox())!.y).toBeLessThan((await results.boundingBox())!.y)
 		await expect(pinned.getByRole('button', { name: /en-GB.*Browser/ })).toBeVisible()
 		await expect(pinned.getByRole('button', { name: /ko-KR.*From time zone/ })).toBeVisible()
+		await expect(menu.getByRole('scrollbar')).toHaveCount(1)
+		await expectMatchingInsets(menu)
 		await search.press('Escape')
 		await expect(menu).toHaveCount(0)
 
@@ -1136,6 +1147,8 @@ test.describe('holder regional preferences', () => {
 		await expect(pinned.getByRole('button', { name: /ko-KR/ })).toBeVisible()
 		await expect(menu.getByRole('option', { name: /^ja-JP/ })).toBeVisible()
 		await search.fill('ja-JP')
+		await expect(menu.getByRole('scrollbar')).toHaveCount(0)
+		await expectMatchingInsets(menu)
 		await menu.getByRole('option', { name: /^ja-JP/ }).click()
 		await expect(locale).toHaveText('ja-JP')
 
@@ -1145,6 +1158,7 @@ test.describe('holder regional preferences', () => {
 		await expect(suggestedZones.getByRole('button', { name: /Europe\/London.*Browser/ })).toBeVisible()
 		await zones.getByRole('combobox', { name: 'Search Time zone' }).fill('Tokyo')
 		await expect(zones.getByRole('option', { name: 'Asia/Tokyo', exact: true })).toBeVisible()
+		await expectMatchingInsets(zones)
 		await suggestedZones.getByRole('button', { name: /Asia\/Tokyo.*From locale/ }).click()
 		await expect(zones).toHaveCount(0)
 		await expect(zone).toBeFocused()
