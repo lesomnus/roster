@@ -1415,6 +1415,7 @@ test('site resource names open their team, group and role details', async ({ pag
 	const role = await post('RoleService/Add', { ...scope, alias: 'linked-role', name: 'Linked Role', methods: ['/roster.HolderService/Get'] })
 	await post('RoleService/Add', { ...scope, alias: 'unnamed-role', methods: ['/roster.HolderService/Get'] })
 	const holder = await post('HolderService/Add', { tenant, alias: 'linked-holder', name: 'Linked Holder' })
+	await post('HolderService/Add', { tenant, alias: 'binding-candidate', name: 'Binding Candidate' })
 	await post('BindingService/Add', { role: { id: role.id }, site: scope.site, holder: { id: holder.id } })
 	await post('BindingService/Add', { role: { id: role.id }, site: scope.site, group: { id: group.id } })
 	const sitePage = new URL('/tenant/@contoso/site/resource-links', base)
@@ -1449,14 +1450,31 @@ test('site resource names open their team, group and role details', async ({ pag
 			await expect(methods.getByText('/roster.HolderService/Get', { exact: true })).toBeVisible()
 			await expect(bindings.getByRole('cell', { name: 'linked-holder', exact: true })).toBeVisible()
 			await expect(bindings.getByRole('cell', { name: 'group linked-group', exact: true })).toBeVisible()
+			const bindingTable = bindings.getByRole('table', { name: 'Role bindings' })
+			await expect(bindingTable.getByRole('columnheader')).toHaveText(['Entity', 'Scope', 'Actions'])
+			const addBinding = bindings.getByRole('button', { name: 'Add binding', exact: true })
+			await expect(addBinding).toHaveText('')
+			await addBinding.click()
+			const add = page.getByRole('dialog', { name: 'Add binding', exact: true })
+			await add.getByRole('combobox', { name: 'who', exact: true }).selectOption({ label: 'binding-candidate' })
+			await add.getByRole('combobox', { name: 'site', exact: true }).selectOption({ label: 'in resource-links' })
+			await add.getByRole('button', { name: 'Confirm', exact: true }).click()
+			await expect(add).toHaveCount(0)
+			await expect(bindingTable.getByRole('cell', { name: 'binding-candidate', exact: true })).toBeVisible()
 			const viewport = page.locator('.role-detail-scroll > [data-scroll-area="viewport"]')
 			const wideViewport = (await viewport.boundingBox())!
 			const wideMethods = (await methods.boundingBox())!
 			const wideBindings = (await bindings.boundingBox())!
+			const tableBox = (await bindingTable.boundingBox())!
+			expect(tableBox.x).toBeCloseTo(wideBindings.x)
+			expect(tableBox.width).toBeCloseTo(wideBindings.width)
 			expect(wideBindings.y).toBeCloseTo(wideMethods.y)
 			expect(wideBindings.x + wideBindings.width).toBeLessThan(wideMethods.x)
-			expect(wideBindings.y + wideBindings.height).toBeCloseTo(wideViewport.y + wideViewport.height)
-			expect(wideMethods.y + wideMethods.height).toBeCloseTo(wideViewport.y + wideViewport.height)
+			const topbarBox = (await page.locator('.console-topbar').boundingBox())!
+			const topGap = wideMethods.y - (topbarBox.y + topbarBox.height)
+			expect(topGap).toBeGreaterThan(0)
+			expect(wideViewport.y + wideViewport.height - (wideBindings.y + wideBindings.height)).toBeCloseTo(topGap)
+			expect(wideViewport.y + wideViewport.height - (wideMethods.y + wideMethods.height)).toBeCloseTo(topGap)
 			const [outerRadius, innerRadius] = await details.evaluate((element) => {
 				const style = getComputedStyle(element)
 				return ['--ui-section-radius', '--ui-section-inner-radius'].map((property) => style.getPropertyValue(property).trim())
@@ -1476,7 +1494,7 @@ test('site resource names open their team, group and role details', async ({ pag
 			}).toBe(true)
 			const narrowViewport = (await viewport.boundingBox())!
 			const narrowBindings = (await bindings.boundingBox())!
-			expect(narrowBindings.y + narrowBindings.height).toBeCloseTo(narrowViewport.y + narrowViewport.height)
+			expect(narrowViewport.y + narrowViewport.height - (narrowBindings.y + narrowBindings.height)).toBeCloseTo(topGap)
 			expect(await radii(methods)).toEqual([outerRadius, outerRadius, innerRadius, innerRadius])
 			expect(await radii(bindings)).toEqual([innerRadius, innerRadius, outerRadius, outerRadius])
 			await page.setViewportSize({ width: 1280, height: 720 })

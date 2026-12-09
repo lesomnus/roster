@@ -1,4 +1,4 @@
-import { Button, Section, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@lesomnus/nox'
+import { Button, Section, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection } from '@lesomnus/nox'
 import { Choice, Form, Input } from '#lib/presentation.js'
 /**
  * One customer's access: the roles, and who each is bound to.
@@ -43,12 +43,14 @@ import { useCall, useQuery, useRow } from '@lesomnus/payday/react'
 
 import type { Group } from '#gen/app/group_pb.js'
 import { GroupService } from '#gen/app/group_svc_pb.js'
-import { BindingService, RoleService } from '#gen/app/role_svc_pb.js'
+import { BindingService, RoleService, type BindingListResponse } from '#gen/app/role_svc_pb.js'
 import type { Site } from '#gen/app/site_pb.js'
 import { SiteService } from '#gen/app/site_svc_pb.js'
 
 import { Alias, PickHolder, bytesOf, ref, said, uuid, type May } from './parts.js'
 import { Bar, Fill, Menu, Sheet } from '#lib/ui.js'
+import { ListPage, useListPages } from '#lib/list-pages.js'
+import { SiteAdd } from './sites.js'
 
 export function Roles(props: {
 	tenant: { id?: Uint8Array; alias?: string } | undefined
@@ -320,7 +322,7 @@ function RoleList(props: { tenant: Uint8Array; may: May }): React.ReactNode {
 			</Sheet>
 
 			{at !== null && (
-				<RoleBindings tenant={props.tenant} role={items.find((v) => uuid(v.id) === at)} may={props.may} />
+				<RoleBindings key={at} tenant={props.tenant} role={items.find((v) => uuid(v.id) === at)} may={props.may} />
 			)}
 		</Section>
 	)
@@ -333,9 +335,12 @@ export function RoleBindings(props: {
 	heading?: string
 }): React.ReactNode {
 	const role = props.role?.id ?? new Uint8Array()
-	const vs = useQuery(BindingService.method.list, {
+	const method = BindingService.method.list
+	const list = useListPages<BindingListResponse>()
+	const input = (after: string) => ({
 		filters: [{ role: ref(role) }],
-		...(props.heading === undefined ? {} : { select: { holder: { alias: true }, group: { alias: true }, site: { alias: true } } }),
+		after,
+		...(props.heading === undefined ? {} : { select: { holder: { alias: true }, group: { alias: true }, site: { alias: true }, app: { alias: true } } }),
 	})
 	const groups = useQuery(GroupService.method.list, { filters: [{ tenant: ref(props.tenant) }] })
 	const sites = useQuery(SiteService.method.list, { filters: [{ tenant: ref(props.tenant) }] })
@@ -347,131 +352,87 @@ export function RoleBindings(props: {
 	const [binding, openBind] = useState(false)
 
 	if (props.role?.id === undefined) return null
-	if (vs.state === 'pending' || vs.state === 'error') {
-		const status = vs.state === 'pending' ? <p className="loading">…</p> : <p className="bad">{said(vs.error)}</p>
-		return props.heading === undefined ? status : <Section className="within" aria-label={props.heading}>
-			<h5>{props.heading}</h5>
-			{status}
-		</Section>
-	}
-
-	const items = (vs.data?.items ?? []).filter((v) => !gone.includes(uuid(v.id)))
+	const subscriptions = list.cursors.map((after) => <ListPage key={after} method={method} after={after} input={input(after)} onRead={list.received} />)
+	const items = list.cursors.flatMap((after) => list.pages.get(after)?.data?.items ?? []).filter((v) => !gone.includes(uuid(v.id)))
 	const gs = groups.data?.items ?? []
 	const ss = sites.data?.items ?? []
+	const canAdd = props.may('/roster.BindingService/Add')
+	const retry = list.retry(method, input)
 
-	return (
-		<Section className="within" aria-label={props.heading}>
-			<h5>{props.heading ?? `${props.role?.alias} — who has it`}</h5>
-			<Bar>
-				<Fill />
-				<Button
-					variant="solid" className="add"
-					disabled={!props.may('/roster.BindingService/Add')}
-					onClick={() => openBind(true)}
-				>
-					give it to somebody
-				</Button>
-			</Bar>
-			{items.length === 0 && <p className="none">nobody — the role exists and hands out nothing yet</p>}
-			{items.length > 0 && (
-				<NoxTable>
-					<TableBody>
-						{items.map((v) => (
-							<TableRow key={uuid(v.id)}>
-								<TableCell>
-									{v.group !== undefined ? <GroupName id={v.group.id} /> : <Alias id={v.holder?.id} />}
-								</TableCell>
-								<TableCell>
-									<SiteName id={v.site?.id} />
-								</TableCell>
-								<TableCell className="acts">
-									<Menu
-										label="more for this binding"
-										items={[
-											{
-												label: 'take the role away',
-												danger: true,
-												disabled: !props.may('/roster.BindingService/Erase'),
-												run: () => {
-													setBad(null)
-													void erase
-														.call(ref(v.id))
-														.then(() => setGone((was) => [...was, uuid(v.id)]))
-														.catch((e: unknown) => setBad(said(e)))
-												},
-											},
-										]}
-									/>
-								</TableCell>
-							</TableRow>
-						))}
-					</TableBody>
+	async function grant(data: FormData) {
+		const who = bytesOf(String(data.get('who') ?? ''))
+		if (who === undefined) throw new Error('Select a holder or group.')
+		const site = bytesOf(String(data.get('site') ?? ''))
+		await add.call({ role: ref(role), ...(to === 'holder' ? { holder: ref(who) } : { group: ref(who) }),
+			...(site === undefined ? {} : { site: ref(site) }) })
+	}
+
+	const rows = items.map((v) => (
+		<TableRow key={uuid(v.id)}>
+			<TableCell>{v.group !== undefined ? <GroupName id={v.group.id} /> : <Alias id={v.holder?.id} />}</TableCell>
+			<TableCell>{props.heading !== undefined && v.app !== undefined ? <>App · <Alias id={v.app.id} /></> : <SiteName id={v.site?.id} />}</TableCell>
+			<TableCell className="acts">
+				<Menu label="more for this binding" items={[{
+					label: 'take the role away', danger: true, disabled: !props.may('/roster.BindingService/Erase'),
+					run: () => {
+						setBad(null)
+						void erase.call(ref(v.id)).then(() => setGone((was) => [...was, uuid(v.id)]))
+							.catch((error: unknown) => setBad(said(error)))
+					},
+				}]} />
+			</TableCell>
+		</TableRow>
+	))
+	const fields = <>
+		<Choice value={to} onChange={(event) => setTo(event.currentTarget.value === 'group' ? 'group' : 'holder')}>
+			<option value="holder">a person</option>
+			<option value="group">a group</option>
+		</Choice>
+		{to === 'holder' ? <PickHolder tenant={props.tenant} name="who" /> : <Choice name="who" defaultValue="" required>
+			<option value="" disabled>which group</option>
+			{gs.map((group) => <option key={uuid(group.id)} value={uuid(group.id)}>{group.alias}</option>)}
+		</Choice>}
+		<Choice name="site" defaultValue="">
+			<option value="">whole tenant</option>
+			{ss.map((site) => <option key={uuid(site.id)} value={uuid(site.id)}>in {site.alias}</option>)}
+		</Choice>
+	</>
+	if (props.heading !== undefined) {
+		let status: React.ReactNode
+		if (list.pending) status = <p className="loading" role="status">Loading bindings…</p>
+		else if (retry !== undefined) status = <><p className="bad">{said(list.failure?.error)}</p><Button onClick={retry}>Retry</Button></>
+		else if (list.onMore !== undefined) status = <Button onClick={list.onMore}>Load more</Button>
+		else if (items.length === 0) status = <p className="none">No bindings</p>
+		return <TableSection fillHeight className="role-bindings" aria-label={props.heading}>
+			{subscriptions}
+			<header className="site-directory-toolbar"><h5>{props.heading}</h5><div className="site-directory-actions">
+				<SiteAdd title="Add binding" disabled={!canAdd} submit={grant}>{fields}</SiteAdd>
+			</div></header>
+			<TableScrollArea horizontalScrollbar={false} scrollbarLabel="Scroll bindings">
+				<NoxTable aria-label="Role bindings" aria-busy={list.pending}>
+					<TableHeader><TableRow><TableHead>Entity</TableHead><TableHead>Scope</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
+					<TableBody>{rows}{status !== undefined && <TableRow><TableCell colSpan={3}>{status}</TableCell></TableRow>}</TableBody>
 				</NoxTable>
-			)}
-
+			</TableScrollArea>
 			{bad !== null && <p className="bad">{bad}</p>}
-
-			<Sheet at={binding} onClose={() => openBind(false)} title={`give ${props.role?.alias ?? 'this role'} to somebody`} bad={bad}>
-			<Form
-				onSubmit={(e) => {
-					e.preventDefault()
-					const form = e.currentTarget
-					const f = new FormData(form)
-					const who = bytesOf(String(f.get('who') ?? ''))
-					if (who === undefined) return
-					const site = bytesOf(String(f.get('site') ?? ''))
-
-					setBad(null)
-					void add
-						.call({
-							role: ref(role),
-							...(to === 'holder' ? { holder: ref(who) } : { group: ref(who) }),
-							...(site === undefined ? {} : { site: ref(site) }),
-						})
-						.then(() => {
-							form.reset()
-							openBind(false)
-						})
-						.catch((e: unknown) => setBad(said(e)))
-				}}
-			>
-				<Choice value={to} onChange={(e) => setTo(e.currentTarget.value === 'group' ? 'group' : 'holder')}>
-					<option value="holder">a person</option>
-					<option value="group">a group</option>
-				</Choice>
-				{to === 'holder' ? (
-					<PickHolder tenant={props.tenant} name="who" />
-				) : (
-					<Choice name="who" defaultValue="" required>
-						<option value="" disabled>
-							which group
-						</option>
-						{gs.map((g) => (
-							<option key={uuid(g.id)} value={uuid(g.id)}>
-								{g.alias}
-							</option>
-						))}
-					</Choice>
-				)}
-				{/* A site-scoped role can only be bound in its site; the server
-				    refuses otherwise (`bindableIn`). The choice is drawn anyway,
-				    because the refusal names the rule and a hidden field hides it. */}
-				<Choice name="site" defaultValue="">
-					<option value="">whole tenant</option>
-					{ss.map((s) => (
-						<option key={uuid(s.id)} value={uuid(s.id)}>
-							in {s.alias}
-						</option>
-					))}
-				</Choice>
-				<Button
-					type="submit"
-					disabled={add.state === 'pending' || !props.may('/roster.BindingService/Add')}
-				>
-					bind
-				</Button>
-			</Form>
-			</Sheet>
-		</Section>
-	)
+		</TableSection>
+	}
+	if (list.pending) return <>{subscriptions}<p className="loading">…</p></>
+	if (list.failure !== undefined) return <>{subscriptions}<p className="bad">{said(list.failure.error)}</p></>
+	return <Section className="within">
+		{subscriptions}
+		<h5>{props.role.alias} — who has it</h5>
+		<Bar><Fill /><Button variant="solid" className="add" disabled={!canAdd} onClick={() => openBind(true)}>give it to somebody</Button></Bar>
+		{items.length === 0 ? <p className="none">nobody — the role exists and hands out nothing yet</p> : <NoxTable><TableBody>{rows}</TableBody></NoxTable>}
+		{bad !== null && <p className="bad">{bad}</p>}
+		<Sheet at={binding} onClose={() => openBind(false)} title={`give ${props.role.alias ?? 'this role'} to somebody`} bad={bad}>
+			<Form onSubmit={(event) => {
+				event.preventDefault()
+				const form = event.currentTarget
+				const data = new FormData(form)
+				setBad(null)
+				void grant(data).then(() => { form.reset(); openBind(false) }).catch((error: unknown) => setBad(said(error)))
+			}}>{fields}<Button type="submit" disabled={add.state === 'pending' || !canAdd}>bind</Button></Form>
+		</Sheet>
+	</Section>
 }

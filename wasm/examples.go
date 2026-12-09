@@ -201,6 +201,24 @@ func seedExampleTeams(ctx context.Context, s app.Server, tenant *app.TenantRef, 
 		}
 		roles[row.Alias] = app.RoleRef_builder{Id: role.GetId()}.Build()
 	}
+	readers, err := s.Group().Add(ctx, app.GroupAddRequest_builder{
+		Tenant: tenant, Site: site, Alias: "seoul-readers", Name: "Seoul readers",
+	}.Build())
+	if err != nil {
+		return fmt.Errorf("seed Seoul readers group: %w", err)
+	}
+	for _, row := range []app.BindingAddRequest_builder{
+		{Role: roles["seoul-reader"], Group: app.GroupRef_builder{Id: readers.GetId()}.Build()},
+		{Role: roles["seoul-reader"], Holder: holders["mira"]},
+		{Role: roles["seoul-reader"], Holder: holders["nora"]},
+		{Role: roles["seoul-reader"], Holder: holders["jules"]},
+		{Role: roles["seoul-operator"], Holder: holders["erin"]},
+	} {
+		row.Site = site
+		if _, err := s.Binding().Add(ctx, row.Build()); err != nil {
+			return fmt.Errorf("seed Seoul role binding: %w", err)
+		}
+	}
 
 	// A member may manage their team as well, which is not their role: mira
 	// keeps hers and is appointed besides (`TeamMembership.date_appointed`).
@@ -288,7 +306,7 @@ func seedExampleApps(ctx context.Context, s *cmd.Server, at *app.TenantRef, admi
 			alias: "loft", name: "Loft", service: "/loft.BookingService", operatorAdmin: true,
 			groups: []exampleGroup{{alias: "loft-operations", name: "Operations", members: []string{"erin", "mira"}, manager: "erin"}},
 			roles: []exampleRole{
-				{alias: "loft-viewer", name: "Booking viewer", methods: []string{"Get", "List"}, group: "loft-operations"},
+				{alias: "loft-viewer", name: "Booking viewer", methods: []string{"Get", "List"}, group: "loft-operations", holders: []string{"nora", "jules"}},
 				{alias: "loft-editor", name: "Booking editor", methods: []string{"Cancel"}, holders: []string{"erin"}},
 			},
 		},
@@ -299,7 +317,7 @@ func seedExampleApps(ctx context.Context, s *cmd.Server, at *app.TenantRef, admi
 				{alias: "atlas-pilots", name: "Pilots", members: []string{"jules"}},
 			},
 			roles: []exampleRole{
-				{alias: "atlas-viewer", name: "Inventory viewer", methods: []string{"Get", "List"}, group: "atlas-warehouse"},
+				{alias: "atlas-viewer", name: "Inventory viewer", methods: []string{"Get", "List"}, group: "atlas-warehouse", holders: []string{"mira", "noah"}},
 				{alias: "atlas-editor", name: "Inventory editor", methods: []string{"Adjust"}, holders: []string{"mira"}},
 			},
 		},
