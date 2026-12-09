@@ -26,8 +26,8 @@ test('site add modal keeps equal control insets when its body scrolls', async ({
 	await page.getByRole('table', { name: 'Site roles' }).getByRole('link', { name: 'Site reader seoul-reader' }).click()
 	const bindings = page.getByRole('table', { name: 'Role bindings' })
 	await expect(bindings.locator('tbody tr')).toHaveCount(4)
-	await expect(bindings.getByRole('cell', { name: 'group seoul-readers', exact: true })).toBeVisible()
-	await expect(bindings.getByRole('cell', { name: 'mira', exact: true })).toBeVisible()
+	await expect(bindings.getByRole('link', { name: 'Group Seoul readers seoul-readers', exact: true })).toBeVisible()
+	await expect(bindings.getByRole('link', { name: 'Holder Mira Patel mira', exact: true })).toBeVisible()
 	await page.goBack()
 	await page.getByRole('button', { name: 'Add role', exact: true }).click()
 

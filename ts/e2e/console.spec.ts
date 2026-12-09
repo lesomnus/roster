@@ -1452,9 +1452,19 @@ test('site resource names open their team, group and role details', async ({ pag
 			const selectAllMethods = methodTable.getByRole('columnheader').first().getByRole('checkbox', { name: 'Select all listed methods' })
 			await expect(selectAllMethods).toBeVisible()
 			await expect(methodTable.getByRole('cell', { name: '/roster.HolderService/Get', exact: true })).toBeVisible()
-			await expect(bindings.getByRole('cell', { name: 'linked-holder', exact: true })).toBeVisible()
-			await expect(bindings.getByRole('cell', { name: 'group linked-group', exact: true })).toBeVisible()
 			const bindingTable = bindings.getByRole('table', { name: 'Role bindings' })
+			const holderEntity = bindingTable.getByRole('link', { name: 'Holder Linked Holder linked-holder', exact: true })
+			const groupEntity = bindingTable.getByRole('link', { name: 'Group Linked Group linked-group', exact: true })
+			await expect(holderEntity.getByRole('img', { name: 'Holder', exact: true })).toBeVisible()
+			await expect(groupEntity.getByRole('img', { name: 'Group', exact: true })).toBeVisible()
+			await holderEntity.click()
+			await expect(page).toHaveURL(new URL('/tenant/@contoso/holder/linked-holder', base).href)
+			await expect(page.getByRole('heading', { name: 'Linked Holder', exact: true })).toBeVisible()
+			await page.goBack()
+			await groupEntity.click()
+			await expect(page).toHaveURL(/\/tenant\/@contoso\/group\/[\da-f-]+$/)
+			await expect(heading).toHaveText('Linked Group')
+			await page.goBack()
 			await expect(bindingTable.getByRole('columnheader')).toHaveText(['', 'Entity', 'Scope', 'Actions'])
 			const selectAllBindings = bindingTable.getByRole('columnheader').first().getByRole('checkbox', { name: 'Select all listed bindings' })
 			await expect(selectAllBindings).toBeVisible()
@@ -1502,8 +1512,9 @@ test('site resource names open their team, group and role details', async ({ pag
 			await add.getByRole('combobox', { name: 'site', exact: true }).selectOption({ label: 'in resource-links' })
 			await add.getByRole('button', { name: 'Confirm', exact: true }).click()
 			await expect(add).toHaveCount(0)
-			await expect(bindingTable.getByRole('cell', { name: 'binding-candidate', exact: true })).toBeVisible()
-			const checked = ['binding-candidate', 'linked-holder']
+			const candidate = 'Holder Binding Candidate binding-candidate'
+			await expect(bindingTable.getByRole('link', { name: candidate, exact: true })).toBeVisible()
+			const checked = [candidate, 'Holder Linked Holder linked-holder']
 			for (const entity of checked) {
 				await bindingTable.getByRole('checkbox', { name: `Select binding for ${entity}`, exact: true }).check()
 			}
@@ -1514,9 +1525,9 @@ test('site resource names open their team, group and role details', async ({ pag
 			await erase.getByRole('button', { name: 'Erase', exact: true }).click()
 			await expect(erase).toHaveCount(0)
 			for (const entity of checked) {
-				await expect(bindingTable.getByRole('cell', { name: entity, exact: true })).toHaveCount(0)
+				await expect(bindingTable.getByRole('link', { name: entity, exact: true })).toHaveCount(0)
 			}
-			await expect(bindingTable.getByRole('cell', { name: 'group linked-group', exact: true })).toBeVisible()
+			await expect(groupEntity).toBeVisible()
 			await expect(selectAllBindings).not.toBeChecked()
 			const viewport = page.locator('.role-detail-scroll > [data-scroll-area="viewport"]')
 			const wideViewport = (await viewport.boundingBox())!

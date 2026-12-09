@@ -8,7 +8,7 @@ import { ConnectionService } from '#gen/app/connection_svc_pb.js'
 import { GroupService } from '#gen/app/group_svc_pb.js'
 import { HostService, MailDomainService } from '#gen/app/host_svc_pb.js'
 import { NominationService } from '#gen/app/nomination_svc_pb.js'
-import type { Role } from '#gen/app/role_pb.js'
+import type { Binding, Role } from '#gen/app/role_pb.js'
 import { RoleService } from '#gen/app/role_svc_pb.js'
 import type { Site } from '#gen/app/site_pb.js'
 import { SiteService } from '#gen/app/site_svc_pb.js'
@@ -208,14 +208,14 @@ function RoleSitePicker({ tenant, may }: { tenant: Uint8Array; may: May }): Reac
 	]} /></>
 }
 
-type RoleDetailScope = { tenant: Uint8Array; may: May; titleTarget: HTMLElement | null }
+type RoleDetailScope = { tenant: Uint8Array; tenantAlias: string; may: May; titleTarget: HTMLElement | null }
 
 export function RoleDetailPage({ id, ...scope }: RoleDetailScope & { id: string }): ReactNode {
 	const role = bytesOf(id)
 	return role === undefined ? <p className="none">Role not found</p> : <RoleDetailContent {...scope} id={role} />
 }
 
-function RoleDetailContent({ id, tenant, may, titleTarget }: RoleDetailScope & { id: Uint8Array }): ReactNode {
+function RoleDetailContent({ id, tenant, tenantAlias, may, titleTarget }: RoleDetailScope & { id: Uint8Array }): ReactNode {
 	const result = useQuery(RoleService.method.list, {
 		filters: [{ tenant: ref(tenant), ref: ref(id) }], size: 1, select: { name: true, alias: true, methods: true },
 	})
@@ -226,12 +226,33 @@ function RoleDetailContent({ id, tenant, may, titleTarget }: RoleDetailScope & {
 	return <>
 		{titleTarget !== null && createPortal(<h1>{role.name || role.alias}</h1>, titleTarget)}
 		<ScrollArea className="role-detail-scroll" contentClassName="role-detail-content" scrollbarLabel="Scroll role details">
-			<RoleDetails role={role} tenant={tenant} may={may} />
+			<RoleDetails role={role} tenant={tenant} tenantAlias={tenantAlias} may={may} />
 		</ScrollArea>
 	</>
 }
 
-function RoleDetails({ role, tenant, may }: { role: Role; tenant: Uint8Array; may: May }): ReactNode {
+function BindingEntity({ binding, tenantAlias, may }: { binding: Binding; tenantAlias: string; may: May }): ReactNode {
+	const edge = binding.group ?? binding.holder
+	const kind = binding.group === undefined ? 'Holder' : 'Group'
+	const entity = useRow<NonNullable<typeof edge>>(`roster.${kind}`, edge?.id) ?? edge
+	if (entity === undefined) return '—'
+
+	const id = uuid(entity.id)
+	const name = entity.name || entity.alias || id.slice(0, 8)
+	const target = kind === 'Holder' ? entity.alias : id
+	if (!target || !may(`/roster.${kind}Service/List`)) return <span>{kind} {name}</span>
+
+	const icon = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
+		strokeLinecap="round" strokeLinejoin="round" role="img" aria-label={kind}>
+		{kind === 'Holder'
+			? <><circle cx="12" cy="7" r="4" /><path d="M5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2" /></>
+			: <path d="M3 8h7l2 3h9v10H3zM3 8V4h7l2 3h9v4" />}
+	</svg>
+	return <AliasNameLink {...adminRowLink(adminPath(kind === 'Holder' ? 'holders' : 'groups', tenantAlias, target))}
+		name={name} alias={entity.name ? entity.alias : ''} leading={icon} arrow="up-right" />
+}
+
+function RoleDetails({ role, tenant, tenantAlias, may }: { role: Role; tenant: Uint8Array; tenantAlias: string; may: May }): ReactNode {
 	const current = useRow<Role>('roster.Role', role.id) ?? role
 	const widen = useCall(RoleService.method.widen)
 	const narrow = useCall(RoleService.method.narrow)
@@ -301,7 +322,8 @@ function RoleDetails({ role, tenant, may }: { role: Role; tenant: Uint8Array; ma
 				</Card>
 			</Dialog>
 		</TableSection>
-		<RoleBindings tenant={tenant} role={current} may={may} heading="Bindings" />
+		<RoleBindings tenant={tenant} role={current} may={may} heading="Bindings"
+			entityCell={(binding) => <BindingEntity binding={binding} tenantAlias={tenantAlias} may={may} />} />
 	</SectionGroup>
 }
 

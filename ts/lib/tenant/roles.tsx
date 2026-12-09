@@ -43,6 +43,7 @@ import { useCall, useQuery, useRow } from '@lesomnus/payday/react'
 
 import type { Group } from '#gen/app/group_pb.js'
 import { GroupService } from '#gen/app/group_svc_pb.js'
+import type { Binding } from '#gen/app/role_pb.js'
 import { BindingService, RoleService, type BindingListResponse } from '#gen/app/role_svc_pb.js'
 import type { Site } from '#gen/app/site_pb.js'
 import { SiteService } from '#gen/app/site_svc_pb.js'
@@ -333,6 +334,7 @@ export function RoleBindings(props: {
 	role: { id?: Uint8Array; alias?: string } | undefined
 	may: May
 	heading?: string
+	entityCell?: (binding: Binding) => React.ReactNode
 }): React.ReactNode {
 	const role = props.role?.id ?? new Uint8Array()
 	const method = BindingService.method.list
@@ -340,7 +342,9 @@ export function RoleBindings(props: {
 	const input = (after: string) => ({
 		filters: [{ role: ref(role) }],
 		after,
-		...(props.heading === undefined ? {} : { select: { holder: { alias: true }, group: { alias: true }, site: { alias: true }, app: { alias: true } } }),
+		...(props.heading === undefined ? {} : { select: {
+			holder: { alias: true, name: true }, group: { alias: true, name: true }, site: { alias: true }, app: { alias: true },
+		} }),
 	})
 	const groups = useQuery(GroupService.method.list, { filters: [{ tenant: ref(props.tenant) }] })
 	const sites = useQuery(SiteService.method.list, { filters: [{ tenant: ref(props.tenant) }] })
@@ -417,7 +421,9 @@ export function RoleBindings(props: {
 			{detail && <TableCell className="table-select-cell">
 				<Checkbox {...selection.getCheckboxProps(key)} aria-labelledby={`${tableId}-select ${entityLabel}`} />
 			</TableCell>}
-			<TableCell id={detail ? entityLabel : undefined}>{v.group !== undefined ? <GroupName id={v.group.id} /> : <Alias id={v.holder?.id} />}</TableCell>
+			<TableCell id={detail ? entityLabel : undefined}>
+				{props.entityCell ? props.entityCell(v) : v.group !== undefined ? <GroupName id={v.group.id} /> : <Alias id={v.holder?.id} />}
+			</TableCell>
 			<TableCell>{props.heading !== undefined && v.app !== undefined ? <>App · <Alias id={v.app.id} /></> : <SiteName id={v.site?.id} />}</TableCell>
 			<TableCell className="acts">
 				<Menu label="more for this binding" items={[{
