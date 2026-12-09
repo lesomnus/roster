@@ -1107,13 +1107,28 @@ test.describe('holder regional preferences', () => {
 		await expect(zone).toHaveText('Asia/Seoul')
 		expect((await locale.boundingBox())!.y).toBe((await zone.boundingBox())!.y)
 
-		await locale.click()
+		const detailViewport = page.locator('.holder-detail-viewport')
 		const menu = page.getByRole('group', { name: 'Locale choices', exact: true })
 		const pinned = menu.locator('[data-menu-fixed="header"]')
 		const search = menu.getByRole('combobox', { name: 'Search Locale' })
 		const results = menu.locator('.setting-options')
+		await detailViewport.evaluate((area) => {
+			const field = area.querySelector('[role="combobox"][aria-label="Locale"]')!
+			area.scrollTop += field.getBoundingClientRect().top - area.getBoundingClientRect().top - 40
+		})
+		await locale.click()
+		await expect(menu).not.toHaveClass(/\bopens-up\b/)
+		await expect(menu.getByRole('option').first()).toBeInViewport()
+		expect((await search.boundingBox())!.y).toBeLessThan((await pinned.boundingBox())!.y)
+		expect((await pinned.boundingBox())!.y).toBeLessThan((await results.boundingBox())!.y)
 		await expect(pinned.getByRole('button', { name: /en-GB.*Browser/ })).toBeVisible()
 		await expect(pinned.getByRole('button', { name: /ko-KR.*From time zone/ })).toBeVisible()
+		await search.press('Escape')
+		await expect(menu).toHaveCount(0)
+
+		await page.setViewportSize({ width: 1280, height: 520 })
+		await detailViewport.evaluate((area) => { area.scrollTop = 0 })
+		await locale.click()
 		await expect(menu).toHaveClass(/\bopens-up\b/)
 		expect((await results.boundingBox())!.y).toBeLessThan((await pinned.boundingBox())!.y)
 		expect((await pinned.boundingBox())!.y).toBeLessThan((await search.boundingBox())!.y)
@@ -1121,9 +1136,6 @@ test.describe('holder regional preferences', () => {
 		await expect(pinned.getByRole('button', { name: /ko-KR/ })).toBeVisible()
 		await expect(menu.getByRole('option', { name: /^ja-JP/ })).toBeVisible()
 		await search.fill('ja-JP')
-		await expect(menu).not.toHaveClass(/\bopens-up\b/)
-		expect((await search.boundingBox())!.y).toBeLessThan((await pinned.boundingBox())!.y)
-		expect((await pinned.boundingBox())!.y).toBeLessThan((await results.boundingBox())!.y)
 		await menu.getByRole('option', { name: /^ja-JP/ }).click()
 		await expect(locale).toHaveText('ja-JP')
 
