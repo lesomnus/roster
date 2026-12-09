@@ -1449,10 +1449,24 @@ test('site resource names open their team, group and role details', async ({ pag
 			await expect(methods.getByText('/roster.HolderService/Get', { exact: true })).toBeVisible()
 			await expect(bindings.getByRole('cell', { name: 'linked-holder', exact: true })).toBeVisible()
 			await expect(bindings.getByRole('cell', { name: 'group linked-group', exact: true })).toBeVisible()
+			const viewport = page.locator('.role-detail-scroll > [data-scroll-area="viewport"]')
+			const wideViewport = (await viewport.boundingBox())!
 			const wideMethods = (await methods.boundingBox())!
 			const wideBindings = (await bindings.boundingBox())!
 			expect(wideBindings.y).toBeCloseTo(wideMethods.y)
 			expect(wideBindings.x + wideBindings.width).toBeLessThan(wideMethods.x)
+			expect(wideBindings.y + wideBindings.height).toBeCloseTo(wideViewport.y + wideViewport.height)
+			expect(wideMethods.y + wideMethods.height).toBeCloseTo(wideViewport.y + wideViewport.height)
+			const [outerRadius, innerRadius] = await details.evaluate((element) => {
+				const style = getComputedStyle(element)
+				return ['--ui-section-radius', '--ui-section-inner-radius'].map((property) => style.getPropertyValue(property).trim())
+			})
+			const radii = (section: Locator) => section.evaluate((element) => {
+				const style = getComputedStyle(element)
+				return ['top-left', 'top-right', 'bottom-right', 'bottom-left'].map((corner) => style.getPropertyValue(`border-${corner}-radius`))
+			})
+			expect(await radii(bindings)).toEqual([outerRadius, innerRadius, innerRadius, outerRadius])
+			expect(await radii(methods)).toEqual([innerRadius, outerRadius, outerRadius, innerRadius])
 
 			await page.setViewportSize({ width: 480, height: 800 })
 			await expect.poll(async () => {
@@ -1460,6 +1474,11 @@ test('site resource names open their team, group and role details', async ({ pag
 				const lower = (await bindings.boundingBox())!
 				return upper.x === lower.x && upper.width === lower.width && upper.y + upper.height < lower.y
 			}).toBe(true)
+			const narrowViewport = (await viewport.boundingBox())!
+			const narrowBindings = (await bindings.boundingBox())!
+			expect(narrowBindings.y + narrowBindings.height).toBeCloseTo(narrowViewport.y + narrowViewport.height)
+			expect(await radii(methods)).toEqual([outerRadius, outerRadius, innerRadius, innerRadius])
+			expect(await radii(bindings)).toEqual([innerRadius, innerRadius, outerRadius, outerRadius])
 			await page.setViewportSize({ width: 1280, height: 720 })
 		}
 		await page.goBack()

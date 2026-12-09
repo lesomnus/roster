@@ -225,7 +225,7 @@ function RoleDetailContent({ id, tenant, may, titleTarget }: RoleDetailScope & {
 	if (role === undefined) return <p className="none">Role not found</p>
 	return <>
 		{titleTarget !== null && createPortal(<h1>{role.name || role.alias}</h1>, titleTarget)}
-		<ScrollArea className="role-detail-scroll" scrollbarLabel="Scroll role details">
+		<ScrollArea className="role-detail-scroll" contentClassName="role-detail-content" scrollbarLabel="Scroll role details">
 			<RoleDetails role={role} tenant={tenant} may={may} />
 		</ScrollArea>
 	</>

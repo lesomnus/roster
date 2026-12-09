@@ -780,17 +780,19 @@ form.directory-form { margin: 0; }
  --ui-scroll-area-background: var(--bg);
  container-type: inline-size;
 }
-.role-detail-columns { grid-template-areas: "methods" "bindings"; grid-template-columns: minmax(0, 1fr); }
+.role-detail-content { display: grid; min-block-size: 100%; }
+.role-detail-columns { grid-template-areas: "methods" "bindings"; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+.role-detail-columns > section { align-content: start; }
 .role-detail-columns > :first-child { grid-area: methods; }
 .role-detail-columns > :last-child { grid-area: bindings; }
 @container (width > 720px) {
- .role-detail-columns { grid-template-areas: "bindings methods"; grid-template-columns: repeat(2, minmax(0, 1fr)); }
- .role-detail-columns > section:first-child {
+ .role-detail-columns { grid-template-areas: "bindings methods"; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 1fr; }
+ .role-detail-columns > section[data-section-layout="section"]:first-child {
   border-radius: var(--ui-section-inner-radius);
   border-start-end-radius: var(--ui-section-radius);
   border-end-end-radius: var(--ui-section-radius);
  }
- .role-detail-columns > section:last-child {
+ .role-detail-columns > section[data-section-layout="section"]:last-child {
   border-radius: var(--ui-section-inner-radius);
   border-start-start-radius: var(--ui-section-radius);
   border-end-start-radius: var(--ui-section-radius);
