@@ -1059,6 +1059,9 @@ test('profile tables preserve existing entries and save new entries with the pro
 	const linksTable = page.getByRole('table', { name: 'Links', exact: true })
 	const profileLabel = profile.locator('label').filter({ hasText: 'display name' })
 	const profileSectionBox = (await page.locator('section.profile').boundingBox())!
+	const firstInput = (await displayName.boundingBox())!
+	const lastInput = (await profile.getByRole('textbox', { name: 'employee no' }).boundingBox())!
+	const inputPadding = await displayName.evaluate((input) => getComputedStyle(input).getPropertyValue('padding-inline-start'))
 	for (const [table, title] of [[accountsTable, 'Accounts elsewhere'], [linksTable, 'Links']] as const) {
 		const heading = page.getByRole('heading', { name: title }).getByText(title, { exact: true })
 		expect((await heading.boundingBox())!.x).toBeCloseTo((await profileLabel.boundingBox())!.x)
@@ -1068,6 +1071,13 @@ test('profile tables preserve existing entries and save new entries with the pro
 		const tableBox = (await table.boundingBox())!
 		expect(tableBox.x).toBeCloseTo(profileSectionBox.x)
 		expect(tableBox.width).toBeCloseTo(profileSectionBox.width)
+		const cells = table.getByRole('row').nth(1).getByRole('cell')
+		const firstCell = (await cells.first().boundingBox())!
+		const lastCell = (await cells.last().boundingBox())!
+		expect(firstCell.x).toBeCloseTo(firstInput.x)
+		expect(lastCell.x + lastCell.width).toBeCloseTo(lastInput.x + lastInput.width)
+		await expect(cells.first()).toHaveCSS('padding-inline-start', inputPadding)
+		await expect(cells.last()).toHaveCSS('padding-inline-end', inputPadding)
 	}
 	await expect(linksTable.getByRole('button', { name: 'Edit link Blog', exact: true })).toBeVisible()
 	await expect(accountsTable.getByRole('cell', { name: '@zoned:example.org' })).toBeVisible()

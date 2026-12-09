@@ -109,6 +109,12 @@ test('the sandbox signs in, and its second server stands a customer up', async (
 	}
 
 	await inspect('erin')
+	const accounts = page.getByRole('table', { name: 'Accounts elsewhere', exact: true })
+	const links = page.getByRole('table', { name: 'Links', exact: true })
+	await expect(accounts.locator('tbody tr')).toHaveCount(4)
+	await expect(links.locator('tbody tr')).toHaveCount(4)
+	await expect(accounts.getByRole('cell', { name: '@erin:chat.example' })).toBeVisible()
+	await expect(links.getByRole('link', { name: 'https://ops.contoso.example/notes' })).toHaveAttribute('href', 'https://ops.contoso.example/notes')
 	await expect(signInMethods.getByRole('table')).toHaveCount(0)
 	const methodGrid = signInMethods.locator('.sign-in-methods')
 	const methodColumns = await methodGrid.evaluate((element) =>

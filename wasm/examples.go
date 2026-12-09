@@ -34,9 +34,15 @@ func seedExamples(ctx context.Context, s *cmd.Server, v cmd.Seeded) error {
 				TimeZone: "Asia/Seoul",
 				Accounts: []*app.ProfileAccount{
 					app.ProfileAccount_builder{Service: "GitHub", Handle: "erincho", Url: "https://github.com/erincho"}.Build(),
+					app.ProfileAccount_builder{Service: "Mastodon", Handle: "@erin@social.example", Url: "https://social.example/@erin"}.Build(),
+					app.ProfileAccount_builder{Service: "Matrix", Handle: "@erin:chat.example"}.Build(),
+					app.ProfileAccount_builder{Service: "Forum", Url: "https://community.contoso.example/members/erin"}.Build(),
 				},
 				Links: []*app.ProfileLink{
 					app.ProfileLink_builder{Name: "Shift handbook", Url: "https://ops.contoso.example/handbook"}.Build(),
+					app.ProfileLink_builder{Name: "Runbook", Url: "https://ops.contoso.example/runbook"}.Build(),
+					app.ProfileLink_builder{Name: "On-call schedule", Url: "https://ops.contoso.example/on-call"}.Build(),
+					app.ProfileLink_builder{Name: "Operations notes", Url: "https://ops.contoso.example/notes"}.Build(),
 				},
 			}.Build(),
 		},

@@ -255,7 +255,11 @@ ul.methods li { padding: 8px 12px; background: var(--ui-shade-28); border-radius
  --ui-table-viewport-height: calc(var(--ui-table-header-height) + 2.25 * (var(--ui-table-row-height) + var(--ui-table-row-gap)));
  margin-inline: calc(-1 * var(--ui-section-padding));
 }
-.holder-profile-list table { table-layout: fixed; }
+.holder-profile-list table {
+ --ui-table-cell-padding: var(--ui-form-control-padding-inline);
+ table-layout: fixed;
+ padding-inline: var(--ui-section-padding);
+}
 .holder-profile-list[data-profile-list="account"] :is(th, td):last-child:not([colspan]) { width: 50%; }
 .holder-profile-list[data-profile-list="link"] :is(th, td):first-child:not([colspan]) { width: 35%; }
 .profile-list-value { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
