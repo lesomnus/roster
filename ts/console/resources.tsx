@@ -14,7 +14,6 @@ import { SiteService } from '#gen/app/site_svc_pb.js'
 import type { Holder } from '#gen/roster/payday/holder_pb.js'
 import { AliasNameLink } from '#lib/alias-table.js'
 import { ErrorPopover, Input, Textarea } from '#lib/presentation.js'
-import { GroupMembers } from '#lib/tenant/groups.js'
 import { useAccessList } from '#lib/tenant/holder-access.js'
 import { HostClaims } from '#lib/tenant/hosts.js'
 import { SiteAdd } from '#lib/tenant/sites.js'
@@ -182,13 +181,14 @@ function SiteLabel({ id }: { id: Uint8Array | undefined }): ReactNode {
 	return id === undefined ? 'Tenant-wide' : site?.name || site?.alias || uuid(id).slice(0, 8)
 }
 
-export function GroupsDirectory({ tenant, may, ...controls }: Scope): ReactNode {
+export function GroupsDirectory({ tenant, tenantAlias, may, ...controls }: Scope & { tenantAlias: string }): ReactNode {
 	const add = useCall(GroupService.method.add)
 	const erase = useCall(GroupService.method.erase)
 	return <Directory {...controls} label="Groups" singular="Group" method={GroupService.method.list}
 		input={(after) => ({ ...by(tenant), after, reverse: true, select: { alias: true, name: true, desc: true,
 			dateCreated: true, site: { alias: true, name: true } } })}
 		name={(row) => ({ name: row.name || row.alias, alias: row.name ? row.alias : '' })}
+		link={(row) => adminRowLink(adminPath('groups', tenantAlias, uuid(row.id)))}
 		match={({ name, alias, desc }) => `${name} ${alias} ${desc}`} columns={[
 			{ field: 'site', width: 188, cell: ({ site }) => <SiteLabel id={site?.id} /> },
 			{ field: 'desc', width: 320, cell: ({ desc }) => <DirectoryValue value={desc} /> },
@@ -196,7 +196,6 @@ export function GroupsDirectory({ tenant, may, ...controls }: Scope): ReactNode 
 		]} add={{ title: 'Add group', enabled: may('/roster.GroupService/Add'), fields: <>
 			<Input name="name" label="Name" /><Input name="alias" label="Alias" required /><Input name="desc" label="Description" />
 		</>, submit: (data) => add.call({ tenant: ref(tenant), name: read(data, 'name'), alias: read(data, 'alias'), desc: read(data, 'desc') }) }}
-		details={(row) => ({ title: row.name || row.alias, body: <GroupMembers tenant={tenant} group={row} may={may} /> })}
 		erase={{ enabled: may('/roster.GroupService/Erase'), run: (row) => erase.call(ref(row.id)) }} />
 }
 

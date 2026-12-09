@@ -558,23 +558,23 @@ dialog.sign-in-method-dialog {
 .console-location > span { color: var(--ui-muted); font-size: 11px; }
 .console-location > strong { font-size: 24px; line-height: 1.3; letter-spacing: -.04em; font-weight: 600; }
 .console-content,.console-content > div { min-width: 0; }
-:root:is(:active-view-transition-type(holder-forward), :active-view-transition-type(holder-back)) { view-transition-name: none; --holder-slide-direction: 1; }
-:root:active-view-transition-type(holder-back) { --holder-slide-direction: -1; }
-:root:is(:active-view-transition-type(holder-forward), :active-view-transition-type(holder-back)) .console-content { view-transition-name: holder-screen; }
-:root:is(:active-view-transition-type(holder-forward), :active-view-transition-type(holder-back)) .console-topbar { view-transition-name: holder-topbar; }
-:root:is(:active-view-transition-type(holder-forward), :active-view-transition-type(holder-back))::view-transition { pointer-events: none; }
-::view-transition-group(holder-screen),::view-transition-group(holder-topbar) { animation-duration: 240ms; }
-::view-transition-image-pair(holder-screen),::view-transition-image-pair(holder-topbar) { overflow: clip; isolation: isolate; }
-::view-transition-old(holder-screen),::view-transition-old(holder-topbar) {
+:root:is(:active-view-transition-type(detail-forward), :active-view-transition-type(detail-back)) { view-transition-name: none; --detail-slide-direction: 1; }
+:root:active-view-transition-type(detail-back) { --detail-slide-direction: -1; }
+:root:is(:active-view-transition-type(detail-forward), :active-view-transition-type(detail-back)) .console-content { view-transition-name: console-detail-screen; }
+:root:is(:active-view-transition-type(detail-forward), :active-view-transition-type(detail-back)) .console-topbar { view-transition-name: console-detail-topbar; }
+:root:is(:active-view-transition-type(detail-forward), :active-view-transition-type(detail-back))::view-transition { pointer-events: none; }
+::view-transition-group(console-detail-screen),::view-transition-group(console-detail-topbar) { animation-duration: 240ms; }
+::view-transition-image-pair(console-detail-screen),::view-transition-image-pair(console-detail-topbar) { overflow: clip; isolation: isolate; }
+::view-transition-old(console-detail-screen),::view-transition-old(console-detail-topbar) {
  mix-blend-mode: normal;
- animation: holder-screen-leave 240ms cubic-bezier(.2,.75,.3,1) both;
+ animation: console-detail-leave 240ms cubic-bezier(.2,.75,.3,1) both;
 }
-::view-transition-new(holder-screen),::view-transition-new(holder-topbar) {
+::view-transition-new(console-detail-screen),::view-transition-new(console-detail-topbar) {
  mix-blend-mode: normal;
- animation: holder-screen-enter 240ms cubic-bezier(.2,.75,.3,1) both;
+ animation: console-detail-enter 240ms cubic-bezier(.2,.75,.3,1) both;
 }
-@keyframes holder-screen-leave { to { transform: translateX(calc(-100% * var(--holder-slide-direction))); } }
-@keyframes holder-screen-enter { from { transform: translateX(calc(100% * var(--holder-slide-direction))); } }
+@keyframes console-detail-leave { to { transform: translateX(calc(-100% * var(--detail-slide-direction))); } }
+@keyframes console-detail-enter { from { transform: translateX(calc(100% * var(--detail-slide-direction))); } }
 .console-content section { min-width: 0; overflow-x: auto; }
 .console-content section section { padding: 20px 0 0; border-radius: 0; border-top: 1px solid var(--ui-shade-36); background: transparent; }
 .console-content section section:first-child { padding-top: 0; border-top: 0; }

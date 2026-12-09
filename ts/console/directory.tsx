@@ -4,7 +4,7 @@ import { ActionMenu, Button, Card, CardActions, Dialog, ScrollArea } from '@leso
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
-import { AliasTable, useTableSelection } from '#lib/alias-table.js'
+import { AliasNameLink, AliasTable, useTableSelection, type RowLink } from '#lib/alias-table.js'
 import { ListPage, useListPages } from '#lib/list-pages.js'
 import { ErrorPopover, Form } from '#lib/presentation.js'
 import { said, uuid, when } from '#lib/tenant/parts.js'
@@ -21,32 +21,58 @@ type DirectoryForm = {
 
 type DirectoryPanel = { title: string; body: ReactNode }
 
-export function Directory<I extends DescMessage, Page extends Message & { next: string; items: { id: Uint8Array }[] }>({
-	label, singular, method, input, filter, actionTarget, name, match, columns, add, edit, details, erase, extra, more,
-}: DirectoryControls & {
+type DirectoryRow = { id: Uint8Array }
+
+type DirectoryTableProps<Row extends DirectoryRow> = DirectoryControls & {
 	label: string
 	singular: string
+	name: (item: Row) => { name: string; alias?: string }
+	link?: (item: Row) => (RowLink & { arrow?: 'right' | 'up-right' }) | undefined
+	match: (item: Row) => string
+	columns: readonly { field: string; width: number; cell: (item: Row) => ReactNode }[]
+	add?: DirectoryForm & { enabled: boolean }
+	edit?: { enabled: boolean; form: (item: Row) => DirectoryForm }
+	details?: (item: Row) => DirectoryPanel
+	erase: { enabled: boolean; run: (item: Row) => Promise<unknown>; allowed?: (item: Row) => boolean; label?: string; description?: string }
+	extra?: DirectoryPanel
+	more?: readonly { label: string; enabled: (item: Row) => boolean; form: (item: Row) => DirectoryForm }[]
+}
+
+export function useDirectoryPages<I extends DescMessage, Page extends Message & { next: string; items: DirectoryRow[] }>(
+	method: DescMethodUnary<I, GenMessage<Page>>,
+	input: (after: string) => MessageInitShape<I>,
+) {
+	const list = useListPages<Page>()
+	const rows = new Map<string, Page['items'][number]>(list.cursors.flatMap((after) =>
+		(list.pages.get(after)?.data?.items ?? []).map((item) => [uuid(item.id), item] as const)))
+	return {
+		rows: [...rows.values()], pending: list.pending, error: list.failure?.error, onRetry: list.retry(method, input), onMore: list.onMore,
+		subscriptions: <>{list.cursors.map((after) => <ListPage key={after} method={method} input={input(after)} after={after} onRead={list.received} />)}</>,
+	}
+}
+
+export function Directory<I extends DescMessage, Page extends Message & { next: string; items: DirectoryRow[] }>({ method, input, ...props }: DirectoryTableProps<Page['items'][number]> & {
 	method: DescMethodUnary<I, GenMessage<Page>>
 	input: (after: string) => MessageInitShape<I>
-	name: (item: Page['items'][number]) => { name: string; alias?: string }
-	match: (item: Page['items'][number]) => string
-	columns: readonly { field: string; width: number; cell: (item: Page['items'][number]) => ReactNode }[]
-	add?: DirectoryForm & { enabled: boolean }
-	edit?: { enabled: boolean; form: (item: Page['items'][number]) => DirectoryForm }
-	details?: (item: Page['items'][number]) => DirectoryPanel
-	erase: { enabled: boolean; run: (item: Page['items'][number]) => Promise<unknown>; allowed?: (item: Page['items'][number]) => boolean; label?: string; description?: string }
-	extra?: DirectoryPanel
-	// more is what else may be done to one row, picked: each a form, as `edit`
-	// is, offered where `enabled` says it means something for that row.
-	more?: readonly { label: string; enabled: (item: Page['items'][number]) => boolean; form: (item: Page['items'][number]) => DirectoryForm }[]
 }): ReactNode {
-	const list = useListPages<Page>()
+	const { subscriptions, ...list } = useDirectoryPages(method, input)
+	return <>{subscriptions}<DirectoryTable {...props} {...list} /></>
+}
+
+export function DirectoryTable<Row extends DirectoryRow>({
+	label, singular, rows, pending, error, onRetry, onMore, filter, actionTarget, name, link, match, columns, add, edit, details, erase, extra, more,
+}: DirectoryTableProps<Row> & {
+	rows: readonly Row[]
+	pending: boolean
+	error?: unknown
+	onRetry?: (() => void) | undefined
+	onMore?: (() => void) | undefined
+}): ReactNode {
 	const selection = useTableSelection()
 	const [panel, setPanel] = useState<DirectoryForm | DirectoryPanel>()
 	const [open, setOpen] = useState(false)
-	const rows = new Map(list.cursors.flatMap((after) => (list.pages.get(after)?.data?.items ?? []).map((item) => [uuid(item.id), item] as const)))
 	const needle = filter.trim().toLowerCase()
-	const items = [...rows.values()].filter((item) => match(item).toLowerCase().includes(needle))
+	const items = rows.filter((item) => match(item).toLowerCase().includes(needle))
 		.map((data) => ({ id: data.id, alias: name(data).alias || name(data).name, data }))
 	const checked = items.filter((item) => selection.selected.has(uuid(item.id)))
 	const erasable = checked.filter(({ data }) => erase.allowed?.(data) ?? true)
@@ -75,7 +101,6 @@ export function Directory<I extends DescMessage, Page extends Message & { next: 
 	}
 
 	return <>
-		{list.cursors.map((after) => <ListPage key={after} method={method} input={input(after)} after={after} onRead={list.received} />)}
 		{actionTarget !== null && createPortal(<>
 			{add !== undefined && <Button type="button" variant="toolbar" className="console-topbar-add" aria-label={add.title}
 				aria-haspopup="dialog" title={add.title} disabled={!add.enabled} onClick={() => show(add)}>
@@ -95,6 +120,8 @@ export function Directory<I extends DescMessage, Page extends Message & { next: 
 		<AliasTable label={label} tableLabel={`${singular} list`} tableClassName="named-list-table" items={items} selection={selection} columns={[
 			{ field: 'name', width: 208, cell: ({ data }) => {
 				const identity = name(data)
+				const target = link?.(data)
+				if (target !== undefined) return <AliasNameLink {...target} name={identity.name} alias={identity.alias ?? ''} />
 				const text = <span className="directory-name-label"><span title={identity.name}>{identity.name}</span>
 					{identity.alias && <small title={identity.alias}>{identity.alias}</small>}</span>
 				return showItem === undefined ? text : <Button type="button" rowAware className="directory-name-button" aria-haspopup="dialog"
@@ -104,8 +131,8 @@ export function Directory<I extends DescMessage, Page extends Message & { next: 
 				</Button>
 			} },
 			...columns.map(({ cell, ...column }) => ({ ...column, cell: ({ data }: (typeof items)[number]) => cell(data) })),
-		]} empty={rows.size === 0 ? `No ${label.toLowerCase()}` : `No matching ${label.toLowerCase()}`}
-			pending={list.pending} error={list.failure?.error} onRetry={list.retry(method, input)} onMore={list.onMore} />
+		]} empty={rows.length === 0 ? `No ${label.toLowerCase()}` : `No matching ${label.toLowerCase()}`}
+			pending={pending} error={error} onRetry={onRetry} onMore={onMore} />
 		{panel !== undefined && <DirectoryDialog panel={panel} open={open} close={() => setOpen(false)} onClosed={() => setPanel(undefined)} />}
 	</>
 }

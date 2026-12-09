@@ -130,10 +130,11 @@ export function Page(props: {
 	const mayListTeams = may('/roster.TeamService/List')
 	const sites = at.at === 'sites'
 	const teams = at.at === 'teams'
+	const groups = at.at === 'groups'
 	const directory = directories[at.at]
 	const detail = at.who !== null
-	const hasActions = directory !== undefined && !directory.readOnly && (!detail || teams)
-	const backLabel = sites ? 'Back to sites' : teams ? 'Back to teams' : 'Back to holders'
+	const hasActions = directory !== undefined && !directory.readOnly && (!detail || teams || groups)
+	const backLabel = `Back to ${directory?.label ?? 'holders'}`
 	const searchLabel = `Search ${directory?.label ?? 'tenants'}`
 	const maySearch = directory === undefined ? mayListTenants : directory.method === undefined || may(directory.method)
 	const openScreen = (screen: Screen) => goAdmin(adminPath(screen, alias), { search: remembered.current.get(filterKey(screen, alias)) ?? '' })
@@ -226,7 +227,7 @@ export function Page(props: {
 							</form>
 						</FindBar>
 					)}
-					{(sites || teams) && detail && <div className="console-topbar-detail-title" ref={setDetailTitle} />}
+					{(sites || teams || groups) && detail && <div className="console-topbar-detail-title" ref={setDetailTitle} />}
 					{hasActions && <div className="console-topbar-actions" ref={setActionTarget} />}
 				</div>
 			}

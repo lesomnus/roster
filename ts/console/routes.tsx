@@ -12,7 +12,7 @@ const paths = {
 	apps: 'app',
 	sites: 'site/{-$item}',
 	teams: 'team/{-$item}',
-	groups: 'group',
+	groups: 'group/{-$item}',
 	roles: 'role',
 	trail: 'trail',
 } as const
@@ -66,13 +66,13 @@ function canonicalPath(pathname: string): string {
 	return next.join('/')
 }
 
-function holderTransition(from: ParsedLocation | undefined, to: ParsedLocation): string[] | false {
+function detailTransition(from: ParsedLocation | undefined, to: ParsedLocation): string[] | false {
 	if (from === undefined || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false
-	const pattern = /^\/tenant\/@([^/]+)\/holder(?:\/([^/]+))?\/?$/
+	const pattern = /^\/tenant\/@([^/]+)\/(holder|team|group)(?:\/([^/]+))?\/?$/
 	const before = pattern.exec(from.pathname)
 	const after = pattern.exec(to.pathname)
-	if (before === null || after === null || before[1] !== after[1] || Boolean(before[2]) === Boolean(after[2])) return false
-	return [after[2] ? 'holder-forward' : 'holder-back']
+	if (before === null || after === null || before[1] !== after[1] || before[2] !== after[2] || Boolean(before[3]) === Boolean(after[3])) return false
+	return [after[3] ? 'detail-forward' : 'detail-back']
 }
 
 // URLSearchParams keeps a search like `123` or `true` as text.
@@ -100,8 +100,8 @@ const router = createRouter({
 	basepath: import.meta.env.BASE_URL,
 	parseSearch,
 	stringifySearch,
-	defaultViewTransition: window.CSS?.supports('selector(:active-view-transition-type(holder-forward))')
-		? { types: ({ fromLocation, toLocation }) => holderTransition(fromLocation, toLocation) }
+	defaultViewTransition: window.CSS?.supports('selector(:active-view-transition-type(detail-forward))')
+		? { types: ({ fromLocation, toLocation }) => detailTransition(fromLocation, toLocation) }
 		: false,
 })
 

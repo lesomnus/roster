@@ -1306,6 +1306,92 @@ test.describe('holder regional preferences', () => {
 	})
 })
 
+test('group and team details slide with their top bar and keep the list filter', async ({ page }) => {
+	test.setTimeout(60_000)
+	await page.emulateMedia({ reducedMotion: 'no-preference' })
+	await page.goto(base)
+	await page.locator('input[name=alias]').fill(operator)
+	await page.locator('input[name=password]').fill(password)
+	await page.getByRole('button', { name: 'sign in', exact: true }).click()
+	await expect(page.locator('nav .who')).toHaveText(operator)
+
+	const tenant = { alias: 'contoso' }
+	const post = async (method: string, data: unknown) => {
+		const response = await page.request.post(new URL(`/roster.${method}`, base).href, {
+			data, headers: { 'Connect-Protocol-Version': '1' },
+		})
+		expect(response.ok(), await response.text()).toBe(true)
+		return await response.json() as { id: string }
+	}
+	const group = await post('GroupService/Add', { tenant, alias: 'slide-group', name: 'Slide Group' })
+	await post('TeamService/Add', { tenant, alias: 'slide-team', name: 'Slide Team' })
+	const member = await post('HolderService/Add', { tenant, alias: 'slide-member', name: 'Slide Member' })
+	await post('GroupMembershipService/Add', { group: { id: group.id }, holder: { id: member.id } })
+	await post('HolderService/Add', { tenant, alias: 'slide-candidate', name: 'Slide Candidate' })
+	await page.goto(new URL('/tenant/@contoso/group', base).href)
+
+	const root = page.locator('html')
+	await root.evaluate((element) => {
+		element.addEventListener('animationstart', (event: unknown) => {
+			const { animationName, pseudoElement } = event as { animationName: string; pseudoElement: string }
+			if (animationName !== 'console-detail-enter') return
+			const part = pseudoElement === '::view-transition-new(console-detail-topbar)' ? 'topbar' : 'screen'
+			const direction = element.matches(':active-view-transition-type(detail-back)') ? 'back' : 'forward'
+			element.setAttribute(`data-detail-slide-${part}`, direction)
+		})
+	})
+	const expectSlide = async (direction: 'forward' | 'back') => {
+		await expect(root).toHaveAttribute('data-detail-slide-screen', direction)
+		await expect(root).toHaveAttribute('data-detail-slide-topbar', direction)
+	}
+	const topbar = page.locator('.console-topbar')
+	const groupSearch = topbar.getByRole('searchbox', { name: 'Search groups' })
+	await groupSearch.fill('slide-group')
+	const groupLink = page.getByRole('table', { name: 'Group list' }).getByRole('link', { name: 'Slide Group slide-group' })
+	await expect(groupLink).toHaveAttribute('href', /\/tenant\/@contoso\/group\/[\da-f-]+$/)
+	const groupHref = (await groupLink.getAttribute('href'))!
+	await groupLink.click()
+	await expectSlide('forward')
+	await expect(topbar.getByRole('heading', { name: 'Slide Group' })).toBeVisible()
+	const members = page.getByRole('table', { name: 'Group member list' })
+	await expect(members.getByRole('link', { name: 'Slide Member slide-member' })).toHaveAttribute('href', /\/holder\/slide-member$/)
+	await expect(members.getByRole('columnheader', { name: 'joined' })).toBeVisible()
+
+	await topbar.getByRole('button', { name: 'Add member', exact: true }).click()
+	const add = page.getByRole('dialog', { name: 'Add member' })
+	await add.getByRole('combobox', { name: 'Holder', exact: true }).click()
+	await page.getByRole('combobox', { name: 'Search Holder', exact: true }).fill('slide-candidate')
+	await page.getByRole('option', { name: /Slide Candidate/ }).click()
+	await add.getByRole('button', { name: 'Confirm' }).click()
+	await expect(add).toHaveCount(0)
+	const candidate = members.getByRole('link', { name: 'Slide Candidate slide-candidate' })
+	await expect(candidate).toBeVisible()
+	await members.getByRole('checkbox', { name: 'Select slide-candidate' }).check()
+	await topbar.getByRole('button', { name: 'Group member actions' }).click()
+	await page.getByRole('menuitem', { name: 'Remove from group' }).click()
+	await page.getByRole('dialog', { name: 'Remove from group Slide Candidate' }).getByRole('button', { name: 'Remove from group' }).click()
+	await expect(candidate).toHaveCount(0)
+
+	await topbar.getByRole('button', { name: 'Back to groups' }).click()
+	await expectSlide('back')
+	await expect(groupSearch).toHaveValue('slide-group')
+	await expect(groupLink).toBeVisible()
+
+	await page.locator('nav').getByRole('button', { name: 'teams', exact: true }).click()
+	const teamSearch = topbar.getByRole('searchbox', { name: 'Search teams' })
+	await teamSearch.fill('slide-team')
+	await page.getByRole('table', { name: 'Team list' }).getByRole('link', { name: 'Slide Team slide-team' }).click()
+	await expectSlide('forward')
+	await expect(topbar.getByRole('heading', { name: 'Slide Team' })).toBeVisible()
+	await topbar.getByRole('button', { name: 'Back to teams' }).click()
+	await expectSlide('back')
+	await expect(teamSearch).toHaveValue('slide-team')
+
+	await page.goto(new URL(groupHref, base).href)
+	await expect(topbar.getByRole('heading', { name: 'Slide Group' })).toBeVisible()
+	await expect(members.getByRole('link', { name: 'Slide Member slide-member' })).toBeVisible()
+})
+
 // A team's manager is an appointment beside the role, and not a role (#678):
 // Make manager promotes the selected member and Make member stands them down,
 // and neither touches the role they hold there or the day they joined. Then

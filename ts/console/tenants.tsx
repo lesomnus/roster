@@ -68,6 +68,7 @@ import type { Writes } from '#lib/client.js'
 import { Devtools } from '#lib/devtools.js'
 import { entities } from '#gen/entities.js'
 import { TrailDirectory } from '#lib/tenant/trail.js'
+import { GroupDetails } from './groups.js'
 import { SiteDetails, SiteList } from './sites.js'
 import { TeamDetails, TeamList } from './teams.js'
 import { AppsDirectory, ConnectionsDirectory, GroupsDirectory, HostsDirectory, MailDomainsDirectory, RolesDirectory } from './resources.js'
@@ -208,7 +209,10 @@ function Screens(props: {
 				? <TeamList key={props.alias} tenant={tenant.id} alias={props.alias} may={props.may} {...props.listControls} />
 				: <TeamDetails key={`${props.alias}/${props.who}`} tenant={tenant.id} tenantAlias={props.alias} id={props.who} may={props.may}
 					titleTarget={props.detailTitleTarget} actionTarget={props.listControls.actionTarget} />)}
-			{props.at === 'groups' && tenant !== undefined && <GroupsDirectory key={props.alias} tenant={tenant.id} may={props.may} {...props.listControls} />}
+			{props.at === 'groups' && tenant !== undefined && (props.who === null
+				? <GroupsDirectory key={props.alias} tenant={tenant.id} tenantAlias={props.alias} may={props.may} {...props.listControls} />
+				: <GroupDetails key={`${props.alias}/${props.who}`} tenant={tenant.id} tenantAlias={props.alias} id={props.who} may={props.may}
+					titleTarget={props.detailTitleTarget} actionTarget={props.listControls.actionTarget} />)}
 			{props.at === 'roles' && tenant !== undefined && <RolesDirectory key={props.alias} tenant={tenant.id} may={props.may} {...props.listControls} />}
 			{props.at === 'trail' && tenant !== undefined && <TrailDirectory key={props.alias} tenant={tenant.id} filter={props.listControls.filter} />}
 		</>
