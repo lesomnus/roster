@@ -13,6 +13,7 @@ const territories: Record<string, { _population: string; languagePopulation?: Re
 	_officialStatus?: string
 }> }> = territoryInfo.supplemental.territoryInfo
 const languageNames = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' })
+const maxLocaleLength = 35 // server/core/form.go
 
 // Larger regions without a CLDR primary zone have several common choices.
 const commonZones: Record<string, string[]> = {
@@ -24,7 +25,7 @@ const commonZones: Record<string, string[]> = {
 }
 
 function parseLocale(tag: string): Intl.Locale | undefined {
-	if (tag.length === 0 || tag.length > 35) return undefined
+	if (tag.length === 0 || tag.length > maxLocaleLength) return undefined
 	try { return new Intl.Locale(tag.replaceAll('_', '-')) } catch { return undefined }
 }
 
@@ -73,18 +74,24 @@ function RegionalPicker({ label, value, options, suggested, disabled, onChange }
 }): React.ReactNode {
 	const field = useRef<HTMLDivElement>(null)
 	const [query, setQuery] = useState('')
+	const term = query.trim()
 	const listed = useMemo(() => {
+		if (term === '') return []
 		const byValue = new Map(options.map((option) => [option.value, option]))
-		const parsed = label === 'Locale' ? parseLocale(query.trim()) : undefined
-		const entered = parsed !== undefined && languageNames.of(parsed.language) !== undefined ? parsed.toString() : undefined
+		const entered = label === 'Locale' ? parseLocale(term)?.toString() ?? term : term
 		for (const extra of [value, ...suggested.map((option) => option.value)]) {
 			if (extra && !byValue.has(extra)) byValue.set(extra, label === 'Locale' ? localeOption(extra) : { value: extra, label: extra })
 		}
-		if (entered === undefined) return [...byValue.values()]
-		const exact = byValue.get(entered) ?? localeOption(entered)
-		byValue.delete(entered)
-		return [exact, ...byValue.values()]
-	}, [label, options, query, suggested, value])
+		const folded = entered.toLowerCase()
+		const exact = [...byValue.values()].find((option) => option.value.toLowerCase() === folded)
+		if (exact !== undefined) {
+			byValue.delete(exact.value)
+			return [{ ...exact, searchText: `${exact.searchText ?? ''} ${term}` }, ...byValue.values()]
+		}
+		if (label === 'Locale' && [...entered].length > maxLocaleLength) return [...byValue.values()]
+		// The browser's list can omit values the server accepts, such as IANA aliases.
+		return [...byValue.values(), { value: entered, label: `Use “${entered}”`, searchText: term }]
+	}, [label, options, suggested, term, value])
 
 	function chooseFixed(next: string) {
 		onChange(next)
@@ -94,7 +101,8 @@ function RegionalPicker({ label, value, options, suggested, disabled, onChange }
 	}
 
 	return <FormField label={label} ref={field}>
-		<ValueMenu label={label} value={value} display={value || 'Not set'} disabled={disabled} searchable menuClassName="profile-region-menu"
+		<ValueMenu label={label} value={value} display={value || 'Not set'} disabled={disabled} searchable
+			menuClassName={term === '' ? 'profile-region-menu' : 'profile-region-menu has-query'}
 			options={listed} onQueryChange={setQuery} choose={onChange} minMenuWidth={248}
 			header={suggested.length > 0 && <>
 				<MenuGroupLabel>Recommended</MenuGroupLabel>

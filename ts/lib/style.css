@@ -805,6 +805,7 @@ form.directory-form { margin: 0; }
  padding-right: max(var(--menu-item-padding-inline), calc(var(--ui-scroll-area-hit-size) / 2));
 }
 .profile-region-menu > [data-menu-frame] > [data-menu-body] > :not(.setting-current) { order: 2; }
+.profile-region-menu:not(.has-query) > [data-menu-frame] > [data-menu-body] > :not(.setting-current) { display: none; }
 .profile-region-menu > [data-menu-frame] > [data-menu-fixed="footer"] { order: 3; }
 .profile-region-menu.opens-up > [data-menu-frame] > [data-menu-fixed="footer"] {
  display: flex;

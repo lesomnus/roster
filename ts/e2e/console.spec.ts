@@ -1197,7 +1197,7 @@ test('profile tables preserve existing entries and save new entries with the pro
 test.describe('holder regional preferences', () => {
 	test.use({ locale: 'en-GB', timezoneId: 'Europe/London' })
 
-	test('searches both fields and keeps recommendations beside the input', async ({ page }) => {
+	test('searches both fields, keeps recommendations beside the input, and saves typed values', async ({ page }) => {
 		await page.goto(base)
 		await page.locator('input[name=alias]').fill(operator)
 		await page.locator('input[name=password]').fill(password)
@@ -1230,7 +1230,8 @@ test.describe('holder regional preferences', () => {
 		}
 		const expectMatchingInsets = async (choices: Locator) => {
 			const recommendation = choices.locator('[data-menu-fixed="header"]').getByRole('button').first()
-			expect(await horizontalBounds(recommendation)).toEqual(await horizontalBounds(choices.getByRole('option').first()))
+			const option = choices.getByRole('option').first()
+			await expect.poll(() => horizontalBounds(option)).toEqual(await horizontalBounds(recommendation))
 		}
 		await detailViewport.evaluate((area) => {
 			const field = area.querySelector('[role="combobox"][aria-label="Locale"]')!
@@ -1238,19 +1239,27 @@ test.describe('holder regional preferences', () => {
 		})
 		await locale.click()
 		await expect(menu).not.toHaveClass(/\bopens-up\b/)
-		await expect(menu.getByRole('option').first()).toBeInViewport()
+		await expect(results).toBeHidden()
+		await expect(menu.getByRole('option')).toHaveCount(0)
+		await expect(menu.getByText('No matches')).toBeHidden()
 		expect((await search.boundingBox())!.y).toBeLessThan((await pinned.boundingBox())!.y)
-		expect((await pinned.boundingBox())!.y).toBeLessThan((await results.boundingBox())!.y)
 		await expect(pinned.getByRole('button', { name: /en-GB.*Browser/ })).toBeVisible()
 		await expect(pinned.getByRole('button', { name: /ko-KR.*From time zone/ })).toBeVisible()
+		await search.fill('a')
+		await expect(menu.getByRole('option').first()).toBeInViewport()
+		expect((await pinned.boundingBox())!.y).toBeLessThan((await results.boundingBox())!.y)
 		await expect(menu.getByRole('scrollbar')).toHaveCount(1)
 		await expectMatchingInsets(menu)
+		await search.fill('   ')
+		await expect(results).toBeHidden()
 		await search.press('Escape')
 		await expect(menu).toHaveCount(0)
 
 		await page.setViewportSize({ width: 1280, height: 520 })
 		await detailViewport.evaluate((area) => { area.scrollTop = 0 })
 		await locale.click()
+		await expect(results).toBeHidden()
+		await search.fill('a')
 		await expect(menu).toHaveClass(/\bopens-up\b/)
 		expect((await results.boundingBox())!.y).toBeLessThan((await pinned.boundingBox())!.y)
 		expect((await pinned.boundingBox())!.y).toBeLessThan((await search.boundingBox())!.y)
@@ -1266,8 +1275,10 @@ test.describe('holder regional preferences', () => {
 		await zone.click()
 		const zones = page.getByRole('group', { name: 'Time zone choices', exact: true })
 		const suggestedZones = zones.locator('[data-menu-fixed="header"]')
+		const zoneSearch = zones.getByRole('combobox', { name: 'Search Time zone' })
 		await expect(suggestedZones.getByRole('button', { name: /Europe\/London.*Browser/ })).toBeVisible()
-		await zones.getByRole('combobox', { name: 'Search Time zone' }).fill('Tokyo')
+		await expect(zones.locator('.setting-options')).toBeHidden()
+		await zoneSearch.fill('Tokyo')
 		await expect(zones.getByRole('option', { name: 'Asia/Tokyo', exact: true })).toBeVisible()
 		await expectMatchingInsets(zones)
 		await suggestedZones.getByRole('button', { name: /Asia\/Tokyo.*From locale/ }).click()
@@ -1275,11 +1286,23 @@ test.describe('holder regional preferences', () => {
 		await expect(zone).toBeFocused()
 		await expect(zone).toHaveText('Asia/Tokyo')
 
+		await locale.click()
+		await expect(results).toBeHidden()
+		await search.fill('en-GB-x-roster')
+		await menu.getByRole('option', { name: 'Use “en-GB-x-roster”', exact: true }).click()
+		await expect(locale).toHaveText('en-GB-x-roster')
+		await zone.click()
+		await expect(zones.locator('.setting-options')).toBeHidden()
+		await zoneSearch.fill('Etc/GMT+9')
+		await expect(zones.getByRole('option', { name: 'Use “Etc/GMT+9”', exact: true })).toBeVisible()
+		await zoneSearch.press('Enter')
+		await expect(zone).toHaveText('Etc/GMT+9')
+
 		await page.getByRole('group', { name: 'Profile changes' }).getByRole('button', { name: 'Save' }).click()
 		await expect(page.getByRole('group', { name: 'Profile changes' }).getByRole('button', { name: 'Save' })).toBeDisabled()
 		await page.reload()
-		await expect(locale).toHaveText('ja-JP')
-		await expect(zone).toHaveText('Asia/Tokyo')
+		await expect(locale).toHaveText('en-GB-x-roster')
+		await expect(zone).toHaveText('Etc/GMT+9')
 	})
 })
 
