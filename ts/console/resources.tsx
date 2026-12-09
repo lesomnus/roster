@@ -1,6 +1,6 @@
-import { Button, FormField, MenuGroupLabel, ScrollArea, SectionGroup, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, ValueMenu, type ValueOption } from '@lesomnus/nox'
+import { ActionMenu, Button, Card, CardActions, Checkbox, Dialog, FormField, MenuGroupLabel, ScrollArea, SectionGroup, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, ValueMenu, useRangeSelection, type ValueOption } from '@lesomnus/nox'
 import { useCall, useQuery, useRow } from '@lesomnus/payday/react'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 import type { Connection } from '#gen/app/connection_pb.js'
@@ -236,6 +236,24 @@ function RoleDetails({ role, tenant, may }: { role: Role; tenant: Uint8Array; ma
 	const widen = useCall(RoleService.method.widen)
 	const narrow = useCall(RoleService.method.narrow)
 	const [error, setError] = useState<{ anchor: HTMLElement; message: string }>()
+	const [selected, setSelected] = useState(() => new Set<string>())
+	const [confirming, setConfirming] = useState(false)
+	const cancel = useRef<HTMLButtonElement>(null)
+	const selection = useRangeSelection({ items: current.methods, selected, onSelectionChange: setSelected })
+	const checked = current.methods.filter((method) => selected.has(method))
+	const canRemove = may('/roster.RoleService/Narrow')
+	const removing = narrow.state === 'pending'
+	const close = () => { if (!removing) setConfirming(false) }
+
+	function remove(methods: string[], anchor: HTMLElement, closeOnSuccess = false) {
+		if (!canRemove || removing || methods.length === 0) return
+		setError(undefined)
+		void narrow.call({ ref: ref(role.id), methods }).then((updated) => {
+			setSelected((previous) => new Set(updated.methods.filter((method) => previous.has(method))))
+			if (closeOnSuccess) setConfirming(false)
+		}).catch((failure: unknown) => setError({ anchor, message: said(failure) }))
+	}
+
 	return <SectionGroup className="role-detail-columns" role="group" aria-label="Role details">
 		<TableSection fillHeight aria-label="Methods">
 			<header className="site-directory-toolbar"><h5>Methods</h5><div className="site-directory-actions">
@@ -243,26 +261,45 @@ function RoleDetails({ role, tenant, may }: { role: Role; tenant: Uint8Array; ma
 					submit={(data) => widen.call({ ref: ref(role.id), methods: words(data, 'methods') })}>
 					<Textarea name="methods" aria-label="Methods" rows={4} required />
 				</SiteAdd>
+				<ActionMenu label="Method actions" triggerClassName="site-directory-button" items={[{
+					label: 'Remove', danger: true, disabled: !canRemove || removing || checked.length === 0,
+					icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
+						strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+						<path d="M3 4.5h10m-8.5 0 .7 8.1a1 1 0 0 0 1 .9h3.6a1 1 0 0 0 1-.9l.7-8.1M6 4.5V3h4v1.5M7 7v4m2-4v4" />
+					</svg>,
+					run: () => { setError(undefined); setConfirming(true) },
+				}]} />
 			</div></header>
 			<TableScrollArea horizontalScrollbar={false} scrollbarLabel="Scroll methods">
-				<Table aria-label="Role methods">
-					<TableHeader><TableRow><TableHead>Method</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
+				<Table {...selection.getContainerProps()} aria-label="Role methods">
+					<colgroup><col className="site-directory-select-column" /><col /><col /></colgroup>
+					<TableHeader><TableRow>
+						<TableHead className="table-select-cell"><Checkbox aria-label="Select all listed methods" {...selection.getSelectAllProps()} /></TableHead>
+						<TableHead>Method</TableHead><TableHead>Actions</TableHead>
+					</TableRow></TableHeader>
 					<TableBody>
-						{current.methods.map((method) => <TableRow key={method}>
+						{current.methods.map((method) => <TableRow key={method} selected={selected.has(method)}>
+							<TableCell className="table-select-cell"><Checkbox aria-label={`Select ${method}`} {...selection.getCheckboxProps(method)} /></TableCell>
 							<TableCell><code>{method}</code></TableCell>
 							<TableCell><Button type="button" variant="toolbar" aria-label={`Remove ${method}`} title={`Remove ${method}`}
-								disabled={narrow.state === 'pending' || !may('/roster.RoleService/Narrow')}
-								onClick={(event) => {
-									const anchor = event.currentTarget
-									setError(undefined)
-									void narrow.call({ ref: ref(role.id), methods: [method] }).catch((failure: unknown) => setError({ anchor, message: said(failure) }))
-								}}>×</Button></TableCell>
+								disabled={removing || !canRemove} onClick={(event) => remove([method], event.currentTarget)}>×</Button></TableCell>
 						</TableRow>)}
-						{current.methods.length === 0 && <TableRow><TableCell colSpan={2} className="none">No methods</TableCell></TableRow>}
+						{current.methods.length === 0 && <TableRow><TableCell colSpan={3} className="none">No methods</TableCell></TableRow>}
 					</TableBody>
 				</Table>
 			</TableScrollArea>
-			<ErrorPopover anchor={error?.anchor ?? null} message={error?.message ?? null} onDismiss={() => setError(undefined)} />
+			{!confirming && <ErrorPopover anchor={error?.anchor ?? null} message={error?.message ?? null} onDismiss={() => setError(undefined)} />}
+			<Dialog open={confirming} onClose={close} onClosed={() => setError(undefined)} dismissible={!removing}
+				frame={false} initialFocus={cancel} aria-label="Remove methods">
+				<Card title="Remove methods" close={close} closeLabel="Close" closeDisabled={removing} footer={<CardActions>
+					<Button ref={cancel} type="button" onClick={close} disabled={removing}>Cancel</Button>
+					<Button type="button" className="danger" loading={removing} disabled={!canRemove || removing || checked.length === 0}
+						onClick={(event) => remove(checked, event.currentTarget, true)}>Remove</Button>
+				</CardActions>}>
+					<p>Remove the selected methods from this role? Methods covered by a selected wildcard will also be removed.</p>
+					{confirming && <ErrorPopover anchor={error?.anchor ?? null} message={error?.message ?? null} onDismiss={() => setError(undefined)} />}
+				</Card>
+			</Dialog>
 		</TableSection>
 		<RoleBindings tenant={tenant} role={current} may={may} heading="Bindings" />
 	</SectionGroup>
