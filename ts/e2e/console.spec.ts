@@ -350,8 +350,8 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 	const profile = page.locator('form.profile')
 	const displayName = profile.getByRole('textbox', { name: 'display name' })
 	await expect(displayName).toBeVisible()
-	await expect(profile.locator('input[placeholder]')).toHaveCount(1)
-	await expect(profile.getByRole('textbox', { name: 'locale' })).toHaveAttribute('placeholder', 'e.g. ko-KR')
+	await expect(profile.locator('input[placeholder]')).toHaveCount(0)
+	await expect(profile.getByRole('combobox', { name: 'Locale', exact: true })).toHaveText('Not set')
 	const back = topbar.getByRole('button', { name: 'Back to holders', exact: true })
 	await expect(back).toHaveText('')
 	await expect(back.locator('svg')).toBeVisible()
@@ -1081,6 +1081,69 @@ test('saving a display name keeps the person\'s links and time zone', async ({ p
 		{ service: 'GitHub', handle: 'zoned', url: 'https://github.com/zoned' },
 		{ service: 'Matrix', handle: '@zoned:example.org', url: '' },
 	])
+})
+
+test.describe('holder regional preferences', () => {
+	test.use({ locale: 'en-GB', timezoneId: 'Europe/London' })
+
+	test('searches both fields and keeps recommendations beside the input', async ({ page }) => {
+		await page.goto(base)
+		await page.locator('input[name=alias]').fill(operator)
+		await page.locator('input[name=password]').fill(password)
+		await page.getByRole('button', { name: 'sign in', exact: true }).click()
+		await expect(page.locator('nav .who')).toHaveText(operator)
+
+		const added = await page.request.post(new URL('/roster.HolderService/Add', base).href, {
+			data: { tenant: { alias: 'contoso' }, alias: 'regional-person', profile: { locale: 'fr-FR', timeZone: 'Asia/Seoul' } },
+			headers: { 'Connect-Protocol-Version': '1' },
+		})
+		expect(added.ok(), await added.text()).toBe(true)
+		await page.goto(new URL('/tenant/@contoso/holder/regional-person', base).href)
+
+		const profile = page.locator('form.profile')
+		const locale = profile.getByRole('combobox', { name: 'Locale', exact: true })
+		const zone = profile.getByRole('combobox', { name: 'Time zone', exact: true })
+		await expect(locale).toHaveText('fr-FR')
+		await expect(zone).toHaveText('Asia/Seoul')
+		expect((await locale.boundingBox())!.y).toBe((await zone.boundingBox())!.y)
+
+		await locale.click()
+		const menu = page.getByRole('group', { name: 'Locale choices', exact: true })
+		const pinned = menu.locator('[data-menu-fixed="header"]')
+		const search = menu.getByRole('combobox', { name: 'Search Locale' })
+		const results = menu.locator('.setting-options')
+		await expect(pinned.getByRole('button', { name: /en-GB.*Browser/ })).toBeVisible()
+		await expect(pinned.getByRole('button', { name: /ko-KR.*From time zone/ })).toBeVisible()
+		await expect(menu).toHaveClass(/\bopens-up\b/)
+		expect((await results.boundingBox())!.y).toBeLessThan((await pinned.boundingBox())!.y)
+		expect((await pinned.boundingBox())!.y).toBeLessThan((await search.boundingBox())!.y)
+		await search.fill('Japanese')
+		await expect(pinned.getByRole('button', { name: /ko-KR/ })).toBeVisible()
+		await expect(menu.getByRole('option', { name: /^ja-JP/ })).toBeVisible()
+		await search.fill('ja-JP')
+		await expect(menu).not.toHaveClass(/\bopens-up\b/)
+		expect((await search.boundingBox())!.y).toBeLessThan((await pinned.boundingBox())!.y)
+		expect((await pinned.boundingBox())!.y).toBeLessThan((await results.boundingBox())!.y)
+		await menu.getByRole('option', { name: /^ja-JP/ }).click()
+		await expect(locale).toHaveText('ja-JP')
+
+		await zone.click()
+		const zones = page.getByRole('group', { name: 'Time zone choices', exact: true })
+		const suggestedZones = zones.locator('[data-menu-fixed="header"]')
+		await expect(suggestedZones.getByRole('button', { name: /Europe\/London.*Browser/ })).toBeVisible()
+		await zones.getByRole('combobox', { name: 'Search Time zone' }).fill('Tokyo')
+		await expect(zones.getByRole('option', { name: 'Asia/Tokyo', exact: true })).toBeVisible()
+		await suggestedZones.getByRole('button', { name: /Asia\/Tokyo.*From locale/ }).click()
+		await expect(zones).toHaveCount(0)
+		await expect(zone).toBeFocused()
+		await expect(zone).toHaveText('Asia/Tokyo')
+
+		await page.getByRole('group', { name: 'Profile changes' }).getByRole('button', { name: 'Save' }).click()
+		await expect(page.getByRole('group', { name: 'Profile changes' }).getByRole('button', { name: 'Save' })).toBeDisabled()
+		await page.reload()
+		await expect(locale).toHaveText('ja-JP')
+		await expect(zone).toHaveText('Asia/Tokyo')
+	})
 })
 
 // A team's manager is an appointment beside the role, and not a role (#678):

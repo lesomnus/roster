@@ -65,6 +65,7 @@ import { ListPage, useListPages } from '#lib/list-pages.js'
 import { Banner, Picture } from '#lib/picture.js'
 import { reprofiled } from '#lib/profile.js'
 import { Accounts, Elsewhere, elsewhere, Links, TimeZone, written } from '#lib/profile-fields.js'
+import { ProfileRegionFields } from '#lib/profile-region.js'
 import { Bar, Fill, Sheet } from '#lib/ui.js'
 
 import { HolderAccess, HolderSectionHeading, HolderTeams } from './holder-access.js'
@@ -594,7 +595,7 @@ export function HolderDetailSkeleton({ holder }: { holder: Holder | undefined })
 					</header>
 					<Form className="profile" columns={2}>
 						{['display name', 'employee no', 'department', 'title', 'locale', 'time zone'].map((label) => (
-							<FormField key={label} label={label} fullWidth={label === 'locale' || label === 'time zone'}>
+							<FormField key={label} label={label}>
 								<Skeleton variant="rect" className="holder-profile-input-placeholder" />
 							</FormField>
 						))}
@@ -1743,7 +1744,7 @@ function Profile(props: { holder: Holder; may: (method: string) => boolean; summ
 								department: s('department'),
 								title: s('title'),
 								employeeNo: s('employee_no'),
-								locale: s('locale'),
+								locale: props.summary ? values.locale : s('locale'),
 								timeZone: values.timeZone,
 								accounts: written(values.accounts),
 								links: written(values.links),
@@ -1759,10 +1760,13 @@ function Profile(props: { holder: Holder; may: (method: string) => boolean; summ
 				<Input name="department" maxLength={256} {...input('department')} />
 				<Input name="title" maxLength={256} {...input('title')} />
 				{!props.summary && employeeNo}
-				<FormField label="locale" htmlFor={localeId} fullWidth>
-					<input id={localeId} name="locale" placeholder="e.g. ko-KR" {...input('locale')} />
-				</FormField>
-				<TimeZone value={values.timeZone} disabled={busy || !allowed} onChange={(v) => change('timeZone', v)} />
+				{props.summary ? <ProfileRegionFields locale={values.locale} timeZone={values.timeZone} disabled={busy || !allowed}
+					onLocale={(v) => change('locale', v)} onTimeZone={(v) => change('timeZone', v)} /> : <>
+					<FormField label="locale" htmlFor={localeId} fullWidth>
+						<input id={localeId} name="locale" placeholder="e.g. ko-KR" {...input('locale')} />
+					</FormField>
+					<TimeZone value={values.timeZone} disabled={busy || !allowed} onChange={(v) => change('timeZone', v)} />
+				</>}
 				{allowed ? <>
 					<Accounts rows={values.accounts} disabled={busy} onChange={(v) => change('accounts', v)} />
 					<Links rows={values.links} disabled={busy} onChange={(v) => change('links', v)} />

@@ -765,6 +765,16 @@ form.directory-form { margin: 0; }
 .console table.facts td { white-space: normal; }
 .console tr.at { background: var(--ui-shade-36); }
 .console .profile { max-width: 720px; }
+.profile-region-menu > [data-menu-frame] > [data-menu-body] { display: contents; }
+.profile-region-menu.opens-up > [data-menu-frame] { flex-direction: column-reverse; }
+.profile-region-menu > [data-menu-frame] > [data-menu-fixed="header"] { order: 1; border-block-end: 0; }
+.profile-region-menu > [data-menu-frame] > [data-menu-body] > :not(.setting-current) { order: 2; }
+.profile-region-menu > [data-menu-frame] > [data-menu-fixed="footer"] { order: 3; }
+.profile-region-menu.opens-up > [data-menu-frame] > [data-menu-fixed="footer"] {
+ display: flex;
+ flex-direction: column-reverse;
+ padding-block: 0 var(--ui-menu-divider-gap);
+}
 /* A profile's accounts elsewhere and links (`#lib/profile-fields.tsx`): a row a
    line, its inputs sharing it, and read as a list where they are not edited. */
 .profile-rows { display: grid; gap: 8px; }
