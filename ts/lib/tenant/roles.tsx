@@ -330,10 +330,12 @@ export function RoleBindings(props: {
 	tenant: Uint8Array
 	role: { id?: Uint8Array; alias?: string } | undefined
 	may: May
+	heading?: string
 }): React.ReactNode {
 	const role = props.role?.id ?? new Uint8Array()
 	const vs = useQuery(BindingService.method.list, {
 		filters: [{ role: ref(role) }],
+		...(props.heading === undefined ? {} : { select: { holder: { alias: true }, group: { alias: true }, site: { alias: true } } }),
 	})
 	const groups = useQuery(GroupService.method.list, { filters: [{ tenant: ref(props.tenant) }] })
 	const sites = useQuery(SiteService.method.list, { filters: [{ tenant: ref(props.tenant) }] })
@@ -353,8 +355,8 @@ export function RoleBindings(props: {
 	const ss = sites.data?.items ?? []
 
 	return (
-		<Section className="within">
-			<h5>{props.role?.alias} — who has it</h5>
+		<Section className="within" aria-label={props.heading}>
+			<h5>{props.heading ?? `${props.role?.alias} — who has it`}</h5>
 			<Bar>
 				<Fill />
 				<Button

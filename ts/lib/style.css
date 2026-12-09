@@ -776,6 +776,23 @@ dialog.search-choice-dialog { width: min(320px, calc(100vw - 4 * var(--ui-space)
 form.directory-form { margin: 0; }
 .directory-method-summary { display: flex; align-items: center; gap: var(--ui-space); font-family: var(--ui-font-mono); }
 .directory-method-summary small { flex: none; color: var(--ui-muted); }
+.role-detail-scroll { container-type: inline-size; }
+.role-detail-columns { grid-template-areas: "methods" "bindings"; grid-template-columns: minmax(0, 1fr); }
+.role-detail-columns > :first-child { grid-area: methods; }
+.role-detail-columns > :last-child { grid-area: bindings; }
+@container (width > 720px) {
+ .role-detail-columns { grid-template-areas: "bindings methods"; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+ .role-detail-columns > section:first-child {
+  border-radius: var(--ui-section-inner-radius);
+  border-start-end-radius: var(--ui-section-radius);
+  border-end-end-radius: var(--ui-section-radius);
+ }
+ .role-detail-columns > section:last-child {
+  border-radius: var(--ui-section-inner-radius);
+  border-start-start-radius: var(--ui-section-radius);
+  border-end-start-radius: var(--ui-section-radius);
+ }
+}
 .directory-role-methods { margin: 0; padding: 0; list-style: none; }
 .directory-role-methods li { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-space); }
 .directory-role-methods code { overflow-wrap: anywhere; }

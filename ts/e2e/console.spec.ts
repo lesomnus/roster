@@ -1411,8 +1411,11 @@ test('site resource names open their team, group and role details', async ({ pag
 	const site = await post('SiteService/Add', { tenant, alias: 'resource-links', name: 'Resource Links' })
 	const scope = { tenant, site: { id: site.id } }
 	await post('TeamService/Add', { ...scope, alias: 'linked-team', name: 'Linked Team' })
-	await post('GroupService/Add', { ...scope, alias: 'linked-group', name: 'Linked Group' })
-	await post('RoleService/Add', { ...scope, alias: 'linked-role', name: 'Linked Role', methods: ['/roster.HolderService/Get'] })
+	const group = await post('GroupService/Add', { ...scope, alias: 'linked-group', name: 'Linked Group' })
+	const role = await post('RoleService/Add', { ...scope, alias: 'linked-role', name: 'Linked Role', methods: ['/roster.HolderService/Get'] })
+	const holder = await post('HolderService/Add', { tenant, alias: 'linked-holder', name: 'Linked Holder' })
+	await post('BindingService/Add', { role: { id: role.id }, site: scope.site, holder: { id: holder.id } })
+	await post('BindingService/Add', { role: { id: role.id }, site: scope.site, group: { id: group.id } })
 	const sitePage = new URL('/tenant/@contoso/site/resource-links', base)
 	await page.goto(sitePage.href)
 
@@ -1431,13 +1434,32 @@ test('site resource names open their team, group and role details', async ({ pag
 		if (resource === 'role') {
 			await page.reload()
 			await expect(heading).toHaveText(name)
-			await expect(page.getByRole('region', { name: 'Methods' }).getByText('/roster.HolderService/Get', { exact: true })).toBeVisible()
-			await expect(page.getByRole('heading', { name: 'linked-role — who has it' })).toBeVisible()
+			const details = page.getByRole('group', { name: 'Role details', exact: true })
+			const methods = details.getByRole('region', { name: 'Methods' })
+			const bindings = details.getByRole('region', { name: 'Bindings' })
+			await expect(methods.getByText('/roster.HolderService/Get', { exact: true })).toBeVisible()
+			await expect(bindings.getByRole('cell', { name: 'linked-holder', exact: true })).toBeVisible()
+			await expect(bindings.getByRole('cell', { name: 'group linked-group', exact: true })).toBeVisible()
+			const wideMethods = (await methods.boundingBox())!
+			const wideBindings = (await bindings.boundingBox())!
+			expect(wideBindings.y).toBeCloseTo(wideMethods.y)
+			expect(wideBindings.x + wideBindings.width).toBeLessThanOrEqual(wideMethods.x)
+
+			await page.setViewportSize({ width: 480, height: 800 })
+			await expect.poll(async () => {
+				const upper = (await methods.boundingBox())!
+				const lower = (await bindings.boundingBox())!
+				return upper.x === lower.x && upper.width === lower.width && upper.y + upper.height <= lower.y
+			}).toBe(true)
+			await page.setViewportSize({ width: 1280, height: 720 })
 		}
 		await page.goBack()
 		await expect(page).toHaveURL(sitePage.href)
 		await expect(heading).toHaveAccessibleName('Resource Links')
 	}
+	await page.locator('nav').getByRole('button', { name: 'roles', exact: true }).click()
+	await page.getByRole('table', { name: 'Role list', exact: true }).getByRole('link', { name: 'Linked Role linked-role', exact: true }).click()
+	await expect(heading).toHaveText('Linked Role')
 })
 
 // A team's manager is an appointment beside the role, and not a role (#678):

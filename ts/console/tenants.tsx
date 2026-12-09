@@ -214,7 +214,7 @@ function Screens(props: {
 				: <GroupDetails key={`${props.alias}/${props.who}`} tenant={tenant.id} tenantAlias={props.alias} id={props.who} may={props.may}
 					titleTarget={props.detailTitleTarget} actionTarget={props.listControls.actionTarget} />)}
 			{props.at === 'roles' && tenant !== undefined && (props.who === null
-				? <RolesDirectory key={props.alias} tenant={tenant.id} may={props.may} {...props.listControls} />
+				? <RolesDirectory key={props.alias} tenant={tenant.id} tenantAlias={props.alias} may={props.may} {...props.listControls} />
 				: <RoleDetailPage key={`${props.alias}/${props.who}`} tenant={tenant.id} id={props.who} may={props.may} titleTarget={props.detailTitleTarget} />)}
 			{props.at === 'trail' && tenant !== undefined && <TrailDirectory key={props.alias} tenant={tenant.id} filter={props.listControls.filter} />}
 		</>

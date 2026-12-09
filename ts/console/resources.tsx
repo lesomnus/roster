@@ -225,8 +225,8 @@ function RoleDetailContent({ id, tenant, may, titleTarget }: RoleDetailScope & {
 	if (role === undefined) return <p className="none">Role not found</p>
 	return <>
 		{titleTarget !== null && createPortal(<h1>{role.name || role.alias}</h1>, titleTarget)}
-		<ScrollArea scrollbarLabel="Scroll role details">
-			<SectionGroup><RoleDetails role={role} tenant={tenant} may={may} /></SectionGroup>
+		<ScrollArea className="role-detail-scroll" scrollbarLabel="Scroll role details">
+			<RoleDetails role={role} tenant={tenant} may={may} />
 		</ScrollArea>
 	</>
 }
@@ -236,7 +236,7 @@ function RoleDetails({ role, tenant, may }: { role: Role; tenant: Uint8Array; ma
 	const widen = useCall(RoleService.method.widen)
 	const narrow = useCall(RoleService.method.narrow)
 	const [error, setError] = useState<{ anchor: HTMLElement; message: string }>()
-	return <>
+	return <SectionGroup className="role-detail-columns" role="group" aria-label="Role details">
 		<Section aria-label="Methods">
 			<header className="site-directory-toolbar"><h5>Methods</h5>
 				<SiteAdd title="Add methods" disabled={!may('/roster.RoleService/Widen')}
@@ -257,17 +257,18 @@ function RoleDetails({ role, tenant, may }: { role: Role; tenant: Uint8Array; ma
 			</ul>}
 			<ErrorPopover anchor={error?.anchor ?? null} message={error?.message ?? null} onDismiss={() => setError(undefined)} />
 		</Section>
-		<RoleBindings tenant={tenant} role={current} may={may} />
-	</>
+		<RoleBindings tenant={tenant} role={current} may={may} heading="Bindings" />
+	</SectionGroup>
 }
 
-export function RolesDirectory({ tenant, may, ...controls }: Scope): ReactNode {
+export function RolesDirectory({ tenant, tenantAlias, may, ...controls }: Scope & { tenantAlias: string }): ReactNode {
 	const add = useCall(RoleService.method.add)
 	const erase = useCall(RoleService.method.erase)
 	return <Directory {...controls} label="Roles" singular="Role" method={RoleService.method.list}
 		input={(after) => ({ ...by(tenant), after, reverse: true, select: { alias: true, name: true, desc: true, methods: true,
 			dateCreated: true, site: { alias: true, name: true } } })}
 		name={(row) => ({ name: row.name || row.alias, alias: row.name ? row.alias : '' })}
+		link={(row) => adminRowLink(adminPath('roles', tenantAlias, uuid(row.id)))}
 		match={({ name, alias, desc, methods }) => `${name} ${alias} ${desc} ${methods.join(' ')}`} columns={[
 			{ field: 'site', width: 168, cell: ({ site }) => <SiteLabel id={site?.id} /> },
 			{ field: 'methods', width: 320, cell: ({ methods }) => <span className="directory-method-summary">
@@ -281,6 +282,6 @@ export function RolesDirectory({ tenant, may, ...controls }: Scope): ReactNode {
 			const site = bytesOf(read(data, 'site'))
 			return add.call({ tenant: ref(tenant), name: read(data, 'name'), alias: read(data, 'alias'), desc: read(data, 'desc'),
 				methods: words(data, 'methods'), ...(site === undefined ? {} : { site: ref(site) }) })
-		} }} details={(row) => ({ title: row.name || row.alias, body: <RoleDetails role={row} tenant={tenant} may={may} /> })}
+		} }}
 		erase={{ enabled: may('/roster.RoleService/Erase'), run: (row) => erase.call(ref(row.id)) }} />
 }
