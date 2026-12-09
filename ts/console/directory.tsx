@@ -27,7 +27,7 @@ type DirectoryTableProps<Row extends DirectoryRow> = DirectoryControls & {
 	label: string
 	singular: string
 	name: (item: Row) => { name: string; alias?: string }
-	link?: (item: Row) => (RowLink & { arrow?: 'right' | 'up-right' }) | undefined
+	link?: (item: Row) => (RowLink & Pick<Parameters<typeof AliasNameLink>[0], 'arrow' | 'emptyName'>) | undefined
 	match: (item: Row) => string
 	columns: readonly { field: string; width: number; cell: (item: Row) => ReactNode }[]
 	add?: DirectoryForm & { enabled: boolean }
@@ -79,10 +79,14 @@ export function DirectoryTable<Row extends DirectoryRow>({
 	const show = (content: DirectoryForm | DirectoryPanel) => { setPanel(content); setOpen(true) }
 	const showItem = details ?? (edit?.enabled ? edit.form : undefined)
 	const eraseLabel = erase.label ?? 'Erase'
+	const itemLabel = (row: Row) => {
+		const identity = name(row)
+		return identity.name || identity.alias || uuid(row.id)
+	}
 
 	function confirmErase() {
 		const remaining = new Map(erasable.map((item) => [uuid(item.id), item]))
-		const target = erasable.length === 1 ? name(erasable[0]!.data).name : `${erasable.length} ${label.toLowerCase()}`
+		const target = erasable.length === 1 ? itemLabel(erasable[0]!.data) : `${erasable.length} ${label.toLowerCase()}`
 		show({ title: `${eraseLabel} ${target}`, confirm: eraseLabel, danger: true, fields: erase.description && <p>{erase.description}</p>, submit: async () => {
 			const removed = new Set<string>()
 			const errors: string[] = []
@@ -92,7 +96,7 @@ export function DirectoryTable<Row extends DirectoryRow>({
 					removed.add(id)
 					remaining.delete(id)
 				} catch (failure) {
-					errors.push(`${name(item.data).name}: ${said(failure)}`)
+					errors.push(`${itemLabel(item.data)}: ${said(failure)}`)
 				}
 			}
 			selection.setSelected((current) => new Set([...current].filter((id) => !removed.has(id))))

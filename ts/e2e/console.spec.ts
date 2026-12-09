@@ -1413,6 +1413,7 @@ test('site resource names open their team, group and role details', async ({ pag
 	await post('TeamService/Add', { ...scope, alias: 'linked-team', name: 'Linked Team' })
 	const group = await post('GroupService/Add', { ...scope, alias: 'linked-group', name: 'Linked Group' })
 	const role = await post('RoleService/Add', { ...scope, alias: 'linked-role', name: 'Linked Role', methods: ['/roster.HolderService/Get'] })
+	await post('RoleService/Add', { ...scope, alias: 'unnamed-role', methods: ['/roster.HolderService/Get'] })
 	const holder = await post('HolderService/Add', { tenant, alias: 'linked-holder', name: 'Linked Holder' })
 	await post('BindingService/Add', { role: { id: role.id }, site: scope.site, holder: { id: holder.id } })
 	await post('BindingService/Add', { role: { id: role.id }, site: scope.site, group: { id: group.id } })
@@ -1460,7 +1461,11 @@ test('site resource names open their team, group and role details', async ({ pag
 		await expect(heading).toHaveAccessibleName('Resource Links')
 	}
 	await page.locator('nav').getByRole('button', { name: 'roles', exact: true }).click()
-	await page.getByRole('table', { name: 'Role list', exact: true }).getByRole('link', { name: 'Linked Role linked-role', exact: true }).click()
+	const roles = page.getByRole('table', { name: 'Role list', exact: true })
+	const unnamed = roles.getByRole('link', { name: 'unnamed-role', exact: true })
+	await expect(unnamed.getByText('-', { exact: true })).toBeVisible()
+	await expect(unnamed.locator('small')).toHaveText('unnamed-role')
+	await roles.getByRole('link', { name: 'Linked Role linked-role', exact: true }).click()
 	await expect(heading).toHaveText('Linked Role')
 })
 

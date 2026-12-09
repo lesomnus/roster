@@ -267,8 +267,8 @@ export function RolesDirectory({ tenant, tenantAlias, may, ...controls }: Scope 
 	return <Directory {...controls} label="Roles" singular="Role" method={RoleService.method.list}
 		input={(after) => ({ ...by(tenant), after, reverse: true, select: { alias: true, name: true, desc: true, methods: true,
 			dateCreated: true, site: { alias: true, name: true } } })}
-		name={(row) => ({ name: row.name || row.alias, alias: row.name ? row.alias : '' })}
-		link={(row) => adminRowLink(adminPath('roles', tenantAlias, uuid(row.id)))}
+		name={({ name, alias }) => ({ name, alias })}
+		link={(row) => ({ ...adminRowLink(adminPath('roles', tenantAlias, uuid(row.id))), emptyName: '-' })}
 		match={({ name, alias, desc, methods }) => `${name} ${alias} ${desc} ${methods.join(' ')}`} columns={[
 			{ field: 'site', width: 168, cell: ({ site }) => <SiteLabel id={site?.id} /> },
 			{ field: 'methods', width: 320, cell: ({ methods }) => <span className="directory-method-summary">
