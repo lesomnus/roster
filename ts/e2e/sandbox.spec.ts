@@ -169,6 +169,8 @@ test('the sandbox signs in, and its second server stands a customer up', async (
 	await back.click()
 
 	await inspect('mira')
+	await expect(accounts.getByRole('cell', { name: 'mira', exact: true })).toBeVisible()
+	await expect(links.getByRole('link', { name: 'https://engineering.contoso.example/runbook' })).toBeVisible()
 	const githubMethod = signInMethods.getByRole('button', { name: /^github 84319027 Linked on \d{4}/ })
 	const entraMethod = signInMethods.getByRole('button', { name: /^entra / })
 	const unsetPassword = signInMethods.getByRole('button').first()
@@ -351,6 +353,8 @@ test('the sandbox signs in, and its second server stands a customer up', async (
 	await back.click()
 
 	await inspect('jules')
+	await expect(accounts.getByRole('cell', { name: '@jules@design.example', exact: true })).toBeVisible()
+	await expect(links.locator('tbody tr')).toHaveCount(2)
 	await expect(access.getByText(/their directory calls them/)).toHaveCount(0)
 	await expect(signInMethods.locator('.sign-in-method-empty')).toHaveCount(7)
 	await expect(signInMethods.getByRole('button')).toHaveCount(1)
@@ -367,6 +371,8 @@ test('the sandbox signs in, and its second server stands a customer up', async (
 	await back.click()
 
 	await inspect('noah')
+	await expect(accounts.getByRole('link', { name: 'https://community.contoso.example/members/noah' })).toBeVisible()
+	await expect(links.getByRole('link', { name: 'https://noah.example/projects' })).toBeVisible()
 	await expect(signInMethods.locator('.sign-in-method-empty')).toHaveCount(7)
 	await expect(keys.getByText('No API keys')).toBeVisible()
 	await controls.getByRole('button', { name: 'Sign out everywhere' }).click()
@@ -383,6 +389,8 @@ test('the sandbox signs in, and its second server stands a customer up', async (
 	await expect(holders.getByRole('link', { name: /\bnoah$/ })).toHaveCount(0)
 
 	await admin.click()
+	await expect(accounts.getByRole('cell', { name: 'contoso-admin', exact: true })).toBeVisible()
+	await expect(links.getByRole('link', { name: 'https://ops.contoso.example/admin' })).toBeVisible()
 	await expect(addresses.getByRole('button', { name: 'admin@contoso.example Verified', exact: true })).toBeVisible()
 	await expect(addresses.getByRole('button', { name: 'ops@contoso.example', exact: true })).toBeVisible()
 	const syncKey = keys.getByRole('row').filter({ hasText: 'Directory sync' })

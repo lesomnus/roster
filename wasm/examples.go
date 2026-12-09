@@ -24,6 +24,25 @@ func seedExamples(ctx context.Context, s *cmd.Server, v cmd.Seeded) error {
 	}
 	tenant := app.TenantRef_builder{Id: v.Tenant.Bytes()}.Build()
 	admin := app.HolderRef_builder{Id: v.Holder.Bytes()}.Build()
+	operator, err := s.Ungated.Holder().Get(ctx, app.HolderGetRequest_builder{Ref: admin}.Build())
+	if err != nil {
+		return fmt.Errorf("read sandbox admin profile: %w", err)
+	}
+	profile := operator.GetProfile()
+	if profile == nil {
+		profile = app.Profile_builder{}.Build()
+	}
+	profile.SetAccounts([]*app.ProfileAccount{
+		app.ProfileAccount_builder{Service: "GitHub", Handle: "contoso-admin", Url: "https://code.contoso.example/contoso-admin"}.Build(),
+	})
+	profile.SetLinks([]*app.ProfileLink{
+		app.ProfileLink_builder{Name: "Admin handbook", Url: "https://ops.contoso.example/admin"}.Build(),
+	})
+	if _, err := s.Ungated.Holder().Update(ctx, app.HolderUpdateRequest_builder{
+		Ref: admin, DateUpdated: operator.GetDateUpdated(), Profile: profile,
+	}.Build()); err != nil {
+		return fmt.Errorf("seed sandbox admin profile: %w", err)
+	}
 	holders := make(map[string]*app.HolderRef)
 	for _, row := range []app.HolderAddRequest_builder{
 		{
@@ -51,6 +70,12 @@ func seedExamples(ctx context.Context, s *cmd.Server, v cmd.Seeded) error {
 			Profile: app.Profile_builder{
 				DisplayName: "Mira Patel", Department: "Engineering",
 				Title: "Platform engineer", EmployeeNo: "ENG-018", Locale: "en-GB",
+				Accounts: []*app.ProfileAccount{
+					app.ProfileAccount_builder{Service: "GitLab", Handle: "mira", Url: "https://code.contoso.example/mira"}.Build(),
+				},
+				Links: []*app.ProfileLink{
+					app.ProfileLink_builder{Name: "Platform runbook", Url: "https://engineering.contoso.example/runbook"}.Build(),
+				},
 			}.Build(),
 		},
 		{
@@ -70,9 +95,26 @@ func seedExamples(ctx context.Context, s *cmd.Server, v cmd.Seeded) error {
 			DirectoryName:    proto.String("Jules Laurent"),
 			Profile: app.Profile_builder{
 				DisplayName: "Jules Laurent", Department: "Design", Locale: "fr-FR",
+				Accounts: []*app.ProfileAccount{
+					app.ProfileAccount_builder{Service: "Mastodon", Handle: "@jules@design.example"}.Build(),
+				},
+				Links: []*app.ProfileLink{
+					app.ProfileLink_builder{Name: "Portfolio", Url: "https://jules.example/portfolio"}.Build(),
+					app.ProfileLink_builder{Name: "Design notes", Url: "https://design.contoso.example/notes"}.Build(),
+				},
 			}.Build(),
 		},
-		{Alias: "noah", Name: "Noah Kim", DateCreated: daysAgo(1)},
+		{
+			Alias: "noah", Name: "Noah Kim", DateCreated: daysAgo(1),
+			Profile: app.Profile_builder{
+				Accounts: []*app.ProfileAccount{
+					app.ProfileAccount_builder{Service: "Forum", Url: "https://community.contoso.example/members/noah"}.Build(),
+				},
+				Links: []*app.ProfileLink{
+					app.ProfileLink_builder{Name: "Projects", Url: "https://noah.example/projects"}.Build(),
+				},
+			}.Build(),
+		},
 	} {
 		row.Tenant = tenant
 		holder, err := s.Ungated.Holder().Add(ctx, row.Build())

@@ -69,7 +69,7 @@ import { ProfileRegionFields } from '#lib/profile-region.js'
 import { Bar, Fill, Sheet } from '#lib/ui.js'
 
 import { HolderAccess, HolderSectionHeading, HolderTeams } from './holder-access.js'
-import { HolderProfileTables } from './holder-profile-tables.js'
+import { HolderProfileTables, HolderProfileTablesSkeleton } from './holder-profile-tables.js'
 import { ref, uuid } from './parts.js'
 
 /**
@@ -601,6 +601,7 @@ export function HolderDetailSkeleton({ holder }: { holder: Holder | undefined })
 							</FormField>
 						))}
 					</Form>
+					<HolderProfileTablesSkeleton />
 					<div className="holder-profile-actions">
 						<Button type="button" disabled>Cancel</Button><Button type="button" disabled>Save</Button>
 					</div>

@@ -1,7 +1,20 @@
-import { Button, Card, CardActions, Dialog, FieldLabel, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea } from '@lesomnus/nox'
+import { Button, Card, CardActions, Dialog, FieldLabel, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea } from '@lesomnus/nox'
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { Form, Input } from '#lib/presentation.js'
 import { ProfileExternalLink, profileAccounts, profileLinks, written, type Account, type Link } from '#lib/profile-fields.js'
+
+const profileTables = {
+	account: {
+		title: 'Accounts elsewhere', columns: profileAccounts.columns,
+		description: 'Unverified accounts listed in the holder’s profile. They are for reference and grant no sign-in access.',
+	},
+	link: { title: 'Links', columns: profileLinks.columns, description: '' },
+} as const
+type ProfileTableName = keyof typeof profileTables
+
+function columnTitle({ key, label }: { key: string; label: string }): string {
+	return key === 'url' ? 'URL' : label[0]!.toUpperCase() + label.slice(1)
+}
 
 export function HolderProfileTables({ accounts, links, editable, busy, onAccounts, onLinks }: {
 	accounts: readonly Account[]
@@ -12,22 +25,50 @@ export function HolderProfileTables({ accounts, links, editable, busy, onAccount
 	onLinks(rows: Link[]): void
 }): ReactNode {
 	return <>
-		<ProfileTable<Account> {...profileAccounts} rows={accounts} name="account" title="Accounts elsewhere"
-			description="Unverified accounts listed in the holder’s profile. They are for reference and grant no sign-in access."
-			editable={editable} busy={busy} onChange={onAccounts} />
-		<ProfileTable<Link> {...profileLinks} rows={links} name="link" title="Links"
-			editable={editable} busy={busy} onChange={onLinks} />
+		<ProfileTable<Account> {...profileAccounts} rows={accounts} name="account" editable={editable} busy={busy} onChange={onAccounts} />
+		<ProfileTable<Link> {...profileLinks} rows={links} name="link" editable={editable} busy={busy} onChange={onLinks} />
 	</>
 }
 
-function ProfileTable<T extends { url: string } & Record<string, string>>({ columns, empty, rows, most, name, title, description = '', editable, busy, onChange }: {
+export function HolderProfileTablesSkeleton(): ReactNode {
+	return <>
+		{(['account', 'link'] as const).map((name) => <ProfileTableLayout key={name} name={name} add={{ disabled: true }}>
+			<TableRow><TableCell colSpan={profileTables[name].columns.length} className="holder-profile-list-placeholder" aria-hidden="true">
+				<Skeleton variant="rect" height="var(--profile-table-body-height)" />
+			</TableCell></TableRow>
+		</ProfileTableLayout>)}
+	</>
+}
+
+function ProfileTableLayout({ name, add, children }: {
+	name: ProfileTableName
+	add: { disabled: boolean; onClick?: () => void } | undefined
+	children: ReactNode
+}): ReactNode {
+	const { title, columns, description } = profileTables[name]
+	return <div className="holder-profile-list" data-profile-list={name}>
+		<header className="holder-profile-list-heading">
+			<h5><FieldLabel label={title} description={description} /></h5>
+			{add !== undefined && <Button type="button" variant="toolbar" aria-label={`Add ${name}`} aria-haspopup="dialog" {...add}>
+				<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
+					strokeLinecap="round" aria-hidden="true"><path d="M8 3.5v9m-4.5-4.5h9" /></svg>
+			</Button>}
+		</header>
+		<TableScrollArea className="holder-profile-list-scroll" horizontalScrollbar={false} scrollbarLabel={`Scroll ${title}`}>
+			<Table aria-label={title}>
+				<TableHeader><TableRow>{columns.map((column) => <TableHead key={column.key}>{columnTitle(column)}</TableHead>)}</TableRow></TableHeader>
+				<TableBody>{children}</TableBody>
+			</Table>
+		</TableScrollArea>
+	</div>
+}
+
+function ProfileTable<T extends { url: string } & Record<string, string>>({ columns, empty, rows, most, name, editable, busy, onChange }: {
 	columns: readonly { key: keyof T & string; label: string; max: number; required: boolean }[]
 	empty: T
 	rows: readonly T[]
 	most: number
-	name: 'account' | 'link'
-	title: string
-	description?: string
+	name: ProfileTableName
 	editable: boolean
 	busy: boolean
 	onChange(rows: T[]): void
@@ -38,39 +79,25 @@ function ProfileTable<T extends { url: string } & Record<string, string>>({ colu
 	const adding = editor?.index === null
 	const dialogTitle = `${adding ? 'Add' : 'Edit'} ${name}`
 	const first = columns[0]!
-	const fields = columns.map((column) => ({ ...column, title: column.key === 'url' ? 'URL' : column.label[0]!.toUpperCase() + column.label.slice(1) }))
 	const close = () => setEditor((current) => current === undefined ? undefined : { ...current, open: false })
 	const canAdd = editable && !busy && rows.length < most
 	const ready = editor !== undefined && columns.every(({ key, required }) => !required || Boolean(editor.row[key]?.trim()))
 		&& (name === 'link' || Boolean(editor.row['handle']?.trim() || editor.row.url.trim()))
 
-	return <div className="holder-profile-list" data-profile-list={name}>
-		<header className="holder-profile-list-heading">
-			<h5><FieldLabel label={title} description={description} /></h5>
-			{editable && <Button type="button" variant="toolbar" aria-label={`Add ${name}`} aria-haspopup="dialog" disabled={!canAdd}
-				onClick={() => setEditor({ index: null, row: { ...empty }, open: true })}>
-				<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
-					strokeLinecap="round" aria-hidden="true"><path d="M8 3.5v9m-4.5-4.5h9" /></svg>
-			</Button>}
-		</header>
-		<TableScrollArea className="holder-profile-list-scroll" horizontalScrollbar={false} scrollbarLabel={`Scroll ${title}`}>
-			<Table aria-label={title}>
-				<TableHeader><TableRow>{fields.map(({ key, title }) => <TableHead key={key}>{title}</TableHead>)}</TableRow></TableHeader>
-				<TableBody>
-					{rows.map((row, index) => <TableRow key={index}>
-						{fields.map(({ key }) => <TableCell key={key}>
-							{key === 'url' && row.url !== '' ? <ProfileExternalLink className="profile-list-value" href={row.url}>{row.url}</ProfileExternalLink>
-								: key === first.key && editable ? <Button type="button" variant="toolbar" className="profile-list-edit"
-									aria-label={`Edit ${name} ${row[key]}`} aria-haspopup="dialog" disabled={busy}
-									onClick={() => setEditor({ index, row: { ...row }, open: true })}>
-									<span className="profile-list-value" title={row[key]}>{row[key] || '—'}</span>
-								</Button> : <span className="profile-list-value" title={row[key]}>{row[key] || '—'}</span>}
-						</TableCell>)}
-					</TableRow>)}
-					{rows.length === 0 && <TableRow><TableCell colSpan={fields.length} className="none">No {name}s</TableCell></TableRow>}
-				</TableBody>
-			</Table>
-		</TableScrollArea>
+	return <>
+		<ProfileTableLayout name={name} add={editable ? { disabled: !canAdd, onClick: () => setEditor({ index: null, row: { ...empty }, open: true }) } : undefined}>
+			{rows.map((row, index) => <TableRow key={index}>
+				{columns.map(({ key }) => <TableCell key={key}>
+					{key === 'url' && row.url !== '' ? <ProfileExternalLink className="profile-list-value" href={row.url}>{row.url}</ProfileExternalLink>
+						: key === first.key && editable ? <Button type="button" variant="toolbar" className="profile-list-edit"
+							aria-label={`Edit ${name} ${row[key]}`} aria-haspopup="dialog" disabled={busy}
+							onClick={() => setEditor({ index, row: { ...row }, open: true })}>
+							<span className="profile-list-value" title={row[key]}>{row[key] || '—'}</span>
+						</Button> : <span className="profile-list-value" title={row[key]}>{row[key] || '—'}</span>}
+				</TableCell>)}
+			</TableRow>)}
+			{rows.length === 0 && <TableRow><TableCell colSpan={columns.length} className="none">No {name}s</TableCell></TableRow>}
+		</ProfileTableLayout>
 		{editor !== undefined && <Dialog open={editor.open} onClose={close} onClosed={() => setEditor(undefined)}
 			initialFocus={firstInput} frame={false} aria-label={dialogTitle}>
 			<Card title={dialogTitle} close={close} closeLabel="Close" footer={<CardActions>
@@ -93,8 +120,8 @@ function ProfileTable<T extends { url: string } & Record<string, string>>({ colu
 					onChange(adding ? [...rows, row] : rows.map((previous, index) => index === editor.index ? row : previous))
 					close()
 				}}>
-					{fields.map(({ key, title, max, required }, index) => <Input key={key} ref={index === 0 ? firstInput : undefined}
-						label={title} name={key} type={key === 'url' ? 'url' : 'text'} maxLength={max}
+					{columns.map(({ key, label, max, required }, index) => <Input key={key} ref={index === 0 ? firstInput : undefined}
+						label={columnTitle({ key, label })} name={key} type={key === 'url' ? 'url' : 'text'} maxLength={max}
 						required={required || (key === 'handle' && !editor.row.url)} value={editor.row[key]} disabled={!editable || busy}
 						onChange={(event) => {
 							event.currentTarget.setCustomValidity('')
@@ -103,5 +130,5 @@ function ProfileTable<T extends { url: string } & Record<string, string>>({ colu
 				</Form>
 			</Card>
 		</Dialog>}
-	</div>
+	</>
 }

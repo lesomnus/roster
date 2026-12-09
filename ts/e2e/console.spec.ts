@@ -1050,7 +1050,31 @@ test('profile tables preserve existing entries and save new entries with the pro
 	})
 	expect(added.ok(), await added.text()).toBe(true)
 
-	await page.goto(new URL('/tenant/@contoso/holder/zoned-person', base).href)
+	let releaseDetails!: () => void
+	const detailsPending = new Promise<void>((resolve) => { releaseDetails = resolve })
+	await page.route('**/roster.HolderService/SignsIn', async (route) => {
+		await detailsPending
+		await route.continue()
+	})
+	const loading = page.getByRole('region', { name: 'Holder details' })
+	const tableNames = ['Accounts elsewhere', 'Links'] as const
+	const loadingHeights = new Map<string, number>()
+	try {
+		await page.goto(new URL('/tenant/@contoso/holder/zoned-person', base).href)
+		await expect(loading).toHaveAttribute('aria-busy', 'true')
+		for (const title of tableNames) {
+			const table = loading.getByRole('table', { name: title, exact: true })
+			await expect(table.getByRole('columnheader', { name: 'URL', exact: true })).toBeVisible()
+			await expect(table.locator('tbody [data-skeleton="placeholder"]')).toBeVisible()
+			const frame = loading.locator('.holder-profile-list-scroll').filter({ has: page.getByRole('table', { name: title, exact: true }) })
+			loadingHeights.set(title, (await frame.boundingBox())!.height)
+		}
+		await expect(loading.getByRole('button', { name: 'Add account', exact: true })).toBeDisabled()
+		await expect(loading.getByRole('button', { name: 'Add link', exact: true })).toBeDisabled()
+	} finally {
+		releaseDetails()
+	}
+	await expect(loading).toHaveCount(0)
 	const profile = page.locator('form.profile')
 	const displayName = profile.getByRole('textbox', { name: 'display name' })
 	await expect(displayName).toHaveValue('Zoned person')
@@ -1071,6 +1095,8 @@ test('profile tables preserve existing entries and save new entries with the pro
 		const tableBox = (await table.boundingBox())!
 		expect(tableBox.x).toBeCloseTo(profileSectionBox.x)
 		expect(tableBox.width).toBeCloseTo(profileSectionBox.width)
+		const frame = page.locator('.holder-profile-list-scroll').filter({ has: table })
+		expect((await frame.boundingBox())!.height).toBeCloseTo(loadingHeights.get(title)!)
 		const row = table.getByRole('row').nth(1)
 		const rowBox = (await row.boundingBox())!
 		expect(rowBox.x).toBeCloseTo(tableBox.x)
