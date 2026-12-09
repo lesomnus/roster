@@ -11,14 +11,15 @@ interface AliasRow {
 
 export type RowLink = Pick<ComponentProps<'a'>, 'href' | 'onClick'>
 
-export function AliasNameLink({ name, alias, emptyName = '—', arrow = 'right', leading, ...link }: RowLink & {
+export function AliasNameLink({ name, alias, emptyName = '—', arrow = 'right', icon, leading, ...link }: RowLink & {
 	name: string
 	alias: string
 	emptyName?: string
 	arrow?: 'right' | 'up-right'
+	icon?: React.ReactNode
 	leading?: React.ReactNode
 }): React.ReactNode {
-	return <LinkButton {...link} variant="table" className="alias-name-link" leading={leading}
+	return <LinkButton {...link} variant="table" className="alias-name-link" icon={icon} leading={leading}
 		detail={<small title={alias}>{alias}</small>} trailing={arrow === 'right' ? (
 			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
 				strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>

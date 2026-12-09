@@ -242,14 +242,14 @@ function BindingEntity({ binding, tenantAlias, may }: { binding: Binding; tenant
 	const target = kind === 'Holder' ? entity.alias : id
 	if (!target || !may(`/roster.${kind}Service/List`)) return <span>{kind} {name}</span>
 
-	const icon = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
+	const icon = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
 		strokeLinecap="round" strokeLinejoin="round" role="img" aria-label={kind}>
 		{kind === 'Holder'
 			? <><circle cx="12" cy="7" r="4" /><path d="M5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2" /></>
 			: <path d="M3 8h7l2 3h9v10H3zM3 8V4h7l2 3h9v4" />}
 	</svg>
 	return <AliasNameLink {...adminRowLink(adminPath(kind === 'Holder' ? 'holders' : 'groups', tenantAlias, target))}
-		name={name} alias={entity.name ? entity.alias : ''} leading={icon} arrow="up-right" />
+		name={name} alias={entity.name ? entity.alias : ''} icon={icon} arrow="up-right" />
 }
 
 function RoleDetails({ role, tenant, tenantAlias, may }: { role: Role; tenant: Uint8Array; tenantAlias: string; may: May }): ReactNode {
