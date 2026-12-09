@@ -13,7 +13,7 @@ const paths = {
 	sites: 'site/{-$item}',
 	teams: 'team/{-$item}',
 	groups: 'group/{-$item}',
-	roles: 'role',
+	roles: 'role/{-$item}',
 	trail: 'trail',
 } as const
 

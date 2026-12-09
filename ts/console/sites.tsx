@@ -147,8 +147,10 @@ export function SiteDetails({ tenant, alias, site: siteAlias, may, titleTarget }
 				<SectionGroup className="site-detail-columns" role="group" aria-label="Site resources">
 					<ScrollArea className="site-detail-resources-scroll" contentClassName="site-detail-resources-content" scrollbarLabel="Scroll site resources">
 						<div className="site-detail-resources">
-							<Teams tenant={tenant} site={site.id} may={may} detail />
-							<SiteAccessLists tenant={tenant} site={site.id} may={may} />
+							<Teams tenant={tenant} site={site.id} may={may} teamLink={(id) => adminRowLink(adminPath('teams', alias, uuid(id)))} />
+							<SiteAccessLists tenant={tenant} site={site.id} may={may}
+								groupLink={(id) => adminRowLink(adminPath('groups', alias, uuid(id)))}
+								roleLink={(id) => adminRowLink(adminPath('roles', alias, uuid(id)))} />
 						</div>
 					</ScrollArea>
 					<SiteMembers tenant={tenant} site={site.id} may={may} holderLink={(holder) => adminRowLink(adminPath('holders', alias, holder))} />

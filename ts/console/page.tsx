@@ -131,6 +131,7 @@ export function Page(props: {
 	const sites = at.at === 'sites'
 	const teams = at.at === 'teams'
 	const groups = at.at === 'groups'
+	const roles = at.at === 'roles'
 	const directory = directories[at.at]
 	const detail = at.who !== null
 	const hasActions = directory !== undefined && !directory.readOnly && (!detail || teams || groups)
@@ -227,7 +228,7 @@ export function Page(props: {
 							</form>
 						</FindBar>
 					)}
-					{(sites || teams || groups) && detail && <div className="console-topbar-detail-title" ref={setDetailTitle} />}
+					{(sites || teams || groups || roles) && detail && <div className="console-topbar-detail-title" ref={setDetailTitle} />}
 					{hasActions && <div className="console-topbar-actions" ref={setActionTarget} />}
 				</div>
 			}

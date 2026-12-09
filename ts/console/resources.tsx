@@ -1,6 +1,7 @@
-import { Button, FormField, MenuGroupLabel, Section, ValueMenu, type ValueOption } from '@lesomnus/nox'
-import { useCall, useRow } from '@lesomnus/payday/react'
+import { Button, FormField, MenuGroupLabel, ScrollArea, Section, SectionGroup, ValueMenu, type ValueOption } from '@lesomnus/nox'
+import { useCall, useQuery, useRow } from '@lesomnus/payday/react'
 import { useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 import type { Connection } from '#gen/app/connection_pb.js'
 import { ConnectionService } from '#gen/app/connection_svc_pb.js'
@@ -13,6 +14,7 @@ import type { Site } from '#gen/app/site_pb.js'
 import { SiteService } from '#gen/app/site_svc_pb.js'
 import type { Holder } from '#gen/roster/payday/holder_pb.js'
 import { AliasNameLink } from '#lib/alias-table.js'
+import { Failed } from '#lib/console.js'
 import { ErrorPopover, Input, Textarea } from '#lib/presentation.js'
 import { useAccessList } from '#lib/tenant/holder-access.js'
 import { HostClaims } from '#lib/tenant/hosts.js'
@@ -204,6 +206,29 @@ function RoleSitePicker({ tenant, may }: { tenant: Uint8Array; may: May }): Reac
 	return <>{sites.subscriptions}<Picker name="site" label="Site" loading={sites.pending} options={[
 		{ value: '', label: 'Tenant-wide' }, ...sites.items.map(({ id, name, alias }) => ({ value: uuid(id), label: name || alias, searchText: alias })),
 	]} /></>
+}
+
+type RoleDetailScope = { tenant: Uint8Array; may: May; titleTarget: HTMLElement | null }
+
+export function RoleDetailPage({ id, ...scope }: RoleDetailScope & { id: string }): ReactNode {
+	const role = bytesOf(id)
+	return role === undefined ? <p className="none">Role not found</p> : <RoleDetailContent {...scope} id={role} />
+}
+
+function RoleDetailContent({ id, tenant, may, titleTarget }: RoleDetailScope & { id: Uint8Array }): ReactNode {
+	const result = useQuery(RoleService.method.list, {
+		filters: [{ tenant: ref(tenant), ref: ref(id) }], size: 1, select: { name: true, alias: true, methods: true },
+	})
+	if (result.state === 'pending') return <p className="loading" role="status">Loading role…</p>
+	if (result.state === 'error') return <Failed at={result.error} />
+	const role = result.data?.items[0]
+	if (role === undefined) return <p className="none">Role not found</p>
+	return <>
+		{titleTarget !== null && createPortal(<h1>{role.name || role.alias}</h1>, titleTarget)}
+		<ScrollArea scrollbarLabel="Scroll role details">
+			<SectionGroup><RoleDetails role={role} tenant={tenant} may={may} /></SectionGroup>
+		</ScrollArea>
+	</>
 }
 
 function RoleDetails({ role, tenant, may }: { role: Role; tenant: Uint8Array; may: May }): ReactNode {

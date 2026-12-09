@@ -1392,6 +1392,54 @@ test('group and team details slide with their top bar and keep the list filter',
 	await expect(members.getByRole('link', { name: 'Slide Member slide-member' })).toBeVisible()
 })
 
+test('site resource names open their team, group and role details', async ({ page }) => {
+	test.setTimeout(60_000)
+	await page.goto(base)
+	await page.locator('input[name=alias]').fill(operator)
+	await page.locator('input[name=password]').fill(password)
+	await page.getByRole('button', { name: 'sign in', exact: true }).click()
+	await expect(page.locator('nav .who')).toHaveText(operator)
+
+	const tenant = { alias: 'contoso' }
+	const post = async (method: string, data: unknown) => {
+		const response = await page.request.post(new URL(`/roster.${method}`, base).href, {
+			data, headers: { 'Connect-Protocol-Version': '1' },
+		})
+		expect(response.ok(), await response.text()).toBe(true)
+		return await response.json() as { id: string }
+	}
+	const site = await post('SiteService/Add', { tenant, alias: 'resource-links', name: 'Resource Links' })
+	const scope = { tenant, site: { id: site.id } }
+	await post('TeamService/Add', { ...scope, alias: 'linked-team', name: 'Linked Team' })
+	await post('GroupService/Add', { ...scope, alias: 'linked-group', name: 'Linked Group' })
+	await post('RoleService/Add', { ...scope, alias: 'linked-role', name: 'Linked Role', methods: ['/roster.HolderService/Get'] })
+	const sitePage = new URL('/tenant/@contoso/site/resource-links', base)
+	await page.goto(sitePage.href)
+
+	const heading = page.locator('.console-topbar').getByRole('heading')
+	for (const [table, linkName, name, resource] of [
+		['Site teams', 'Linked Team linked-team', 'Linked Team', 'team'],
+		['Site groups', 'Linked Group', 'Linked Group', 'group'],
+		['Site roles', 'Linked Role', 'Linked Role', 'role'],
+	] as const) {
+		const link = page.getByRole('table', { name: table, exact: true }).getByRole('link', { name: linkName, exact: true })
+		await expect(link).toHaveAttribute('href', new RegExp(`/tenant/@contoso/${resource}/[\\da-f-]+$`))
+		const target = new URL((await link.getAttribute('href'))!, base)
+		await link.click()
+		await expect(page).toHaveURL(target.href)
+		await expect(heading).toHaveText(name)
+		if (resource === 'role') {
+			await page.reload()
+			await expect(heading).toHaveText(name)
+			await expect(page.getByRole('region', { name: 'Methods' }).getByText('/roster.HolderService/Get', { exact: true })).toBeVisible()
+			await expect(page.getByRole('heading', { name: 'linked-role — who has it' })).toBeVisible()
+		}
+		await page.goBack()
+		await expect(page).toHaveURL(sitePage.href)
+		await expect(heading).toHaveAccessibleName('Resource Links')
+	}
+})
+
 // A team's manager is an appointment beside the role, and not a role (#678):
 // Make manager promotes the selected member and Make member stands them down,
 // and neither touches the role they hold there or the day they joined. Then

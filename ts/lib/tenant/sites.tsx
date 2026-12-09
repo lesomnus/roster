@@ -1,4 +1,4 @@
-import { ActionMenu, Button, Card, CardActions, Checkbox, Dialog, ScrollArea, Section, Skeleton, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, useRangeSelection, useRecentChoices } from '@lesomnus/nox'
+import { ActionMenu, Button, Card, CardActions, Checkbox, Dialog, LinkButton, ScrollArea, Section, Skeleton, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, useRangeSelection, useRecentChoices } from '@lesomnus/nox'
 import { Choice, ErrorPopover, Form, Input, SearchDialogChoices, Textarea } from '#lib/presentation.js'
 /**
  * A tenant's sites, the teams in them, and who is in each.
@@ -206,7 +206,8 @@ function Site(props: {
 	)
 }
 
-type SiteSectionProps = { tenant: Uint8Array; site: Uint8Array; may: May; detail?: boolean }
+type SiteSectionProps = { tenant: Uint8Array; site: Uint8Array; may: May }
+type SiteRowLink = (id: Uint8Array) => RowLink
 type SiteDirectoryKind = 'Teams' | 'Members' | 'Groups' | 'Roles'
 
 function useSiteDirectory<I extends DescMessage, Page extends Message & { next: string; items: { id: Uint8Array }[] }>(
@@ -484,7 +485,7 @@ function SiteMemberProfileField({ id, field }: { id: Uint8Array | undefined; fie
 	return <span className="site-member-profile-value" title={value || undefined}>{value || '—'}</span>
 }
 
-export function SiteMembers(props: Omit<SiteSectionProps, 'detail'> & { holderLink?: HolderLink }): React.ReactNode {
+export function SiteMembers(props: SiteSectionProps & { holderLink?: HolderLink }): React.ReactNode {
 	const { holderLink } = props
 	const detail = holderLink !== undefined
 	const list = useSiteDirectory(SiteMembershipService.method.list, (after) => ({
@@ -572,8 +573,10 @@ export function SiteMembers(props: Omit<SiteSectionProps, 'detail'> & { holderLi
 	</Section>
 }
 
-export function Teams(props: SiteSectionProps): React.ReactNode {
-	const list = useSiteDirectory(TeamService.method.list, (after) => ({ filters: [{ site: ref(props.site) }], after }), { eager: !props.detail })
+export function Teams(props: SiteSectionProps & { teamLink?: SiteRowLink }): React.ReactNode {
+	const { teamLink } = props
+	const detail = teamLink !== undefined
+	const list = useSiteDirectory(TeamService.method.list, (after) => ({ filters: [{ site: ref(props.site) }], after }), { eager: !detail })
 	const add = useCall(TeamService.method.add)
 	const erase = useCall(TeamService.method.erase)
 	const [gone, setGone] = useState<string[]>([])
@@ -584,15 +587,15 @@ export function Teams(props: SiteSectionProps): React.ReactNode {
 	const items = list.items.filter((v) => !gone.includes(uuid(v.id)))
 	const selected = items.find((v) => uuid(v.id) === at)
 	const action = <SiteAdd title="Add team" disabled={!props.may('/roster.TeamService/Add')}
-		legacy={props.detail ? undefined : { title: 'add a team', button: 'add team', confirm: 'add team' }}
+		legacy={detail ? undefined : { title: 'add a team', button: 'add team', confirm: 'add team' }}
 		submit={async (data) => add.call({ tenant: ref(props.tenant), site: ref(props.site), ...siteNameFields(data) })}>
-		<Input name="alias" label={props.detail ? 'Alias' : 'team alias'} required />
-		<Input name="name" label={props.detail ? 'Name' : 'name'} />
+		<Input name="alias" label={detail ? 'Alias' : 'team alias'} required />
+		<Input name="name" label={detail ? 'Name' : 'name'} />
 	</SiteAdd>
-	if (props.detail) return <SiteDirectory kind="Teams" list={list} add={action}
+	if (teamLink !== undefined) return <SiteDirectory kind="Teams" list={list} add={action}
 		erase={(id) => erase.call(ref(id))} canErase={props.may('/roster.TeamService/Erase')} name={(v) => v.name || v.alias}
 		columns={[
-			{ title: 'Team', cell: (v) => <>{v.alias}<span className="under">{v.name}</span></> },
+			{ title: 'Team', cell: (v) => <AliasNameLink {...teamLink(v.id)} name={v.name} alias={v.alias} arrow="up-right" /> },
 			{ title: 'Members', cell: (v) => <Button onClick={() => { go(uuid(v.id)); setShowTeam(true) }}>members</Button> },
 		]} overlays={
 			<Dialog open={showTeam && selected !== undefined} frame={false} aria-label="Team members"
@@ -656,7 +659,7 @@ export function Teams(props: SiteSectionProps): React.ReactNode {
 }
 
 function SiteAccessList<I extends DescMessage, Page extends Message & { next: string; items: { id: Uint8Array; name: string; alias: string }[] }>({
-	kind, method, input, enabled, action, erase, canErase,
+	kind, method, input, enabled, action, erase, canErase, link,
 }: {
 	kind: 'Groups' | 'Roles'
 	method: DescMethodUnary<I, GenMessage<Page>>
@@ -665,13 +668,14 @@ function SiteAccessList<I extends DescMessage, Page extends Message & { next: st
 	action: ReactNode
 	erase: (id: Uint8Array) => Promise<unknown>
 	canErase: boolean
+	link: SiteRowLink
 }): ReactNode {
 	const list = useSiteDirectory(method, input, { enabled })
 	return <SiteDirectory kind={kind} list={{ ...list, pending: enabled && list.pending }} add={action}
 		erase={erase} canErase={canErase} name={(item) => item.name || item.alias}
 		{...(!enabled ? { empty: `You don’t have permission to list ${kind.toLowerCase()}.` } : {})}
 		columns={[
-			{ title: 'Name', cell: (item) => item.name || '—' },
+			{ title: 'Name', cell: (item) => <LinkButton {...link(item.id)} variant="table">{item.name || item.alias}</LinkButton> },
 			{ title: 'Alias', cell: (item) => <span className="mono">{item.alias}</span> },
 		]} />
 }
@@ -798,7 +802,10 @@ function SiteHolderChoices({ tenant, site, may, busy, search, submit }: {
 	</>
 }
 
-export function SiteAccessLists({ tenant, site, may }: SiteSectionProps): ReactNode {
+export function SiteAccessLists({ tenant, site, may, groupLink, roleLink }: SiteSectionProps & {
+	groupLink: SiteRowLink
+	roleLink: SiteRowLink
+}): ReactNode {
 	const addGroup = useCall(GroupService.method.add)
 	const addRole = useCall(RoleService.method.add)
 	const eraseGroup = useCall(GroupService.method.erase)
@@ -806,7 +813,7 @@ export function SiteAccessLists({ tenant, site, may }: SiteSectionProps): ReactN
 	const filters = [{ site: ref(site) }]
 	const scope = { tenant: ref(tenant), site: ref(site) }
 	return <>
-		<SiteAccessList kind="Groups" method={GroupService.method.list}
+		<SiteAccessList kind="Groups" method={GroupService.method.list} link={groupLink}
 			input={(after) => ({ filters, after })} enabled={may('/roster.GroupService/List')}
 			erase={(id) => eraseGroup.call(ref(id))} canErase={may('/roster.GroupService/Erase')}
 			action={<SiteAdd title="Add group" disabled={!may('/roster.GroupService/Add')}
@@ -814,7 +821,7 @@ export function SiteAccessLists({ tenant, site, may }: SiteSectionProps): ReactN
 				<Input name="alias" label="Alias" required />
 				<Input name="name" label="Name" />
 			</SiteAdd>} />
-		<SiteAccessList kind="Roles" method={RoleService.method.list}
+		<SiteAccessList kind="Roles" method={RoleService.method.list} link={roleLink}
 			input={(after) => ({ filters, after })} enabled={may('/roster.RoleService/List')}
 			erase={(id) => eraseRole.call(ref(id))} canErase={may('/roster.RoleService/Erase')}
 			action={<SiteAdd title="Add role" disabled={!may('/roster.RoleService/Add')} submit={async (data) => {

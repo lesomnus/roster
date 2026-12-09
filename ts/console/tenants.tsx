@@ -71,7 +71,7 @@ import { TrailDirectory } from '#lib/tenant/trail.js'
 import { GroupDetails } from './groups.js'
 import { SiteDetails, SiteList } from './sites.js'
 import { TeamDetails, TeamList } from './teams.js'
-import { AppsDirectory, ConnectionsDirectory, GroupsDirectory, HostsDirectory, MailDomainsDirectory, RolesDirectory } from './resources.js'
+import { AppsDirectory, ConnectionsDirectory, GroupsDirectory, HostsDirectory, MailDomainsDirectory, RoleDetailPage, RolesDirectory } from './resources.js'
 // Renamed here and nowhere else: this file needs the generated `Tenant` message as
 // well as the screen named for it, and the message is the one of the two that is
 // this file's own business.
@@ -213,7 +213,9 @@ function Screens(props: {
 				? <GroupsDirectory key={props.alias} tenant={tenant.id} tenantAlias={props.alias} may={props.may} {...props.listControls} />
 				: <GroupDetails key={`${props.alias}/${props.who}`} tenant={tenant.id} tenantAlias={props.alias} id={props.who} may={props.may}
 					titleTarget={props.detailTitleTarget} actionTarget={props.listControls.actionTarget} />)}
-			{props.at === 'roles' && tenant !== undefined && <RolesDirectory key={props.alias} tenant={tenant.id} may={props.may} {...props.listControls} />}
+			{props.at === 'roles' && tenant !== undefined && (props.who === null
+				? <RolesDirectory key={props.alias} tenant={tenant.id} may={props.may} {...props.listControls} />
+				: <RoleDetailPage key={`${props.alias}/${props.who}`} tenant={tenant.id} id={props.who} may={props.may} titleTarget={props.detailTitleTarget} />)}
 			{props.at === 'trail' && tenant !== undefined && <TrailDirectory key={props.alias} tenant={tenant.id} filter={props.listControls.filter} />}
 		</>
 	)
