@@ -347,8 +347,13 @@ export function RoleBindings(props: {
 	const [binding, openBind] = useState(false)
 
 	if (props.role?.id === undefined) return null
-	if (vs.state === 'pending') return <p className="loading">…</p>
-	if (vs.state === 'error') return <p className="bad">{said(vs.error)}</p>
+	if (vs.state === 'pending' || vs.state === 'error') {
+		const status = vs.state === 'pending' ? <p className="loading">…</p> : <p className="bad">{said(vs.error)}</p>
+		return props.heading === undefined ? status : <Section className="within" aria-label={props.heading}>
+			<h5>{props.heading}</h5>
+			{status}
+		</Section>
+	}
 
 	const items = (vs.data?.items ?? []).filter((v) => !gone.includes(uuid(v.id)))
 	const gs = groups.data?.items ?? []

@@ -1440,19 +1440,25 @@ test('site resource names open their team, group and role details', async ({ pag
 			const details = page.getByRole('group', { name: 'Role details', exact: true })
 			const methods = details.getByRole('region', { name: 'Methods' })
 			const bindings = details.getByRole('region', { name: 'Bindings' })
+			await expect(details).toHaveAttribute('data-section-layout', 'group')
+			await expect(details.locator(':scope > section[data-section-layout="section"]')).toHaveCount(2)
+			const pageBackground = await page.locator('body').evaluate((body) => getComputedStyle(body).getPropertyValue('background-color'))
+			await expect(page.locator('.role-detail-scroll')).toHaveCSS('background-color', pageBackground)
+			await expect(methods).not.toHaveCSS('background-color', pageBackground)
+			await expect(bindings).not.toHaveCSS('background-color', pageBackground)
 			await expect(methods.getByText('/roster.HolderService/Get', { exact: true })).toBeVisible()
 			await expect(bindings.getByRole('cell', { name: 'linked-holder', exact: true })).toBeVisible()
 			await expect(bindings.getByRole('cell', { name: 'group linked-group', exact: true })).toBeVisible()
 			const wideMethods = (await methods.boundingBox())!
 			const wideBindings = (await bindings.boundingBox())!
 			expect(wideBindings.y).toBeCloseTo(wideMethods.y)
-			expect(wideBindings.x + wideBindings.width).toBeLessThanOrEqual(wideMethods.x)
+			expect(wideBindings.x + wideBindings.width).toBeLessThan(wideMethods.x)
 
 			await page.setViewportSize({ width: 480, height: 800 })
 			await expect.poll(async () => {
 				const upper = (await methods.boundingBox())!
 				const lower = (await bindings.boundingBox())!
-				return upper.x === lower.x && upper.width === lower.width && upper.y + upper.height <= lower.y
+				return upper.x === lower.x && upper.width === lower.width && upper.y + upper.height < lower.y
 			}).toBe(true)
 			await page.setViewportSize({ width: 1280, height: 720 })
 		}

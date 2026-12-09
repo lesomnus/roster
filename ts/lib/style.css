@@ -776,7 +776,10 @@ dialog.search-choice-dialog { width: min(320px, calc(100vw - 4 * var(--ui-space)
 form.directory-form { margin: 0; }
 .directory-method-summary { display: flex; align-items: center; gap: var(--ui-space); font-family: var(--ui-font-mono); }
 .directory-method-summary small { flex: none; color: var(--ui-muted); }
-.role-detail-scroll { container-type: inline-size; }
+.role-detail-scroll {
+ --ui-scroll-area-background: var(--bg);
+ container-type: inline-size;
+}
 .role-detail-columns { grid-template-areas: "methods" "bindings"; grid-template-columns: minmax(0, 1fr); }
 .role-detail-columns > :first-child { grid-area: methods; }
 .role-detail-columns > :last-child { grid-area: bindings; }
