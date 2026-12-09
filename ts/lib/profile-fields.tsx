@@ -3,9 +3,7 @@ import { useId, useMemo, type ReactNode } from 'react'
 import type { Profile } from '#gen/roster/payday/holder_pb.js'
 
 /**
- * The three things a person says of themselves beyond their name: where they
- * are in the day, their accounts elsewhere, and their links -- drawn and
- * edited the same way by the account app and by whoever administers them.
+ * Shared profile fields for a person's time zone, accounts elsewhere, and links.
  *
  * None of it is checked by anybody. An account here is what the person wrote,
  * and not an account at a provider a sign-in proved (`Identity`): it is never
@@ -60,9 +58,8 @@ export function TimeZone(props: { value: string; disabled: boolean; onChange: (v
 		onChange={props.onChange} onClear={() => props.onChange('')} />
 }
 
-/** Out is an address drawn as a link that leaves the page and says nothing of it. */
-function Out(props: { href: string; children: ReactNode }): ReactNode {
-	return <a href={props.href} target="_blank" rel="noopener noreferrer nofollow">{props.children}</a>
+export function ProfileExternalLink({ href, children, className }: { href: string; children: ReactNode; className?: string }): ReactNode {
+	return <a href={href} target="_blank" rel="noopener noreferrer nofollow" className={className}>{children}</a>
 }
 
 /**
@@ -76,12 +73,12 @@ export function Elsewhere(props: { accounts: readonly Account[]; links: readonly
 			<dt>Accounts</dt>
 			{props.accounts.map((v, i) => <dd key={i} className="profile-account">
 				<span className="profile-account-service">{v.service}</span>{' '}
-				{v.url === '' ? <span>{v.handle}</span> : <Out href={v.url}>{v.handle || v.url}</Out>}
+				{v.url === '' ? <span>{v.handle}</span> : <ProfileExternalLink href={v.url}>{v.handle || v.url}</ProfileExternalLink>}
 			</dd>)}
 		</div>}
 		{props.links.length > 0 && <div>
 			<dt>Links</dt>
-			{props.links.map((v, i) => <dd key={i} className="profile-link"><Out href={v.url}>{v.name}</Out></dd>)}
+			{props.links.map((v, i) => <dd key={i} className="profile-link"><ProfileExternalLink href={v.url}>{v.name}</ProfileExternalLink></dd>)}
 		</div>}
 	</dl>
 }
@@ -111,7 +108,7 @@ function Rows<T extends Record<string, string>>(props: {
 				{props.columns.map((c) => <input key={c.key} id={`${id}-${i}-${c.key}`} aria-label={`${props.what} ${i + 1} ${c.label}`}
 					placeholder={c.placeholder} value={row[c.key]} maxLength={c.max} disabled={props.disabled}
 					onChange={(event) => set(i, c.key, event.currentTarget.value)} />)}
-				{(row['url'] ?? '').startsWith('https://') && <Out href={row['url'] ?? ''}>open</Out>}
+				{(row['url'] ?? '').startsWith('https://') && <ProfileExternalLink href={row['url'] ?? ''}>open</ProfileExternalLink>}
 				<Button type="button" disabled={props.disabled} aria-label={`Remove ${props.what} ${i + 1}`}
 					onClick={() => props.onChange(props.rows.filter((_, at) => at !== i))}>Remove</Button>
 			</div>)}
@@ -122,27 +119,33 @@ function Rows<T extends Record<string, string>>(props: {
 }
 
 // Bounded as the server bounds them (`server/core/form.go`).
-const mostAccounts = 5
-const mostLinks = 5
 const mostAddress = 512
+export const profileAccounts = {
+	most: 5,
+	empty: { service: '', handle: '', url: '' },
+	columns: [
+		{ key: 'service', label: 'service', placeholder: 'GitHub', max: 32, required: true },
+		{ key: 'handle', label: 'handle', placeholder: 'handle', max: 64, required: false },
+		{ key: 'url', label: 'address', placeholder: 'https://…', max: mostAddress, required: false },
+	],
+} as const
+export const profileLinks = {
+	most: 5,
+	empty: { name: '', url: '' },
+	columns: [
+		{ key: 'name', label: 'name', placeholder: 'Blog', max: 64, required: true },
+		{ key: 'url', label: 'address', placeholder: 'https://…', max: mostAddress, required: true },
+	],
+} as const
 
 /** Accounts is the list of a person's accounts elsewhere, edited. */
 export function Accounts(props: { rows: readonly Account[]; disabled: boolean; onChange: (rows: Account[]) => void }): ReactNode {
-	return <Rows<Account> label="Accounts elsewhere" what="account" most={mostAccounts} empty={{ service: '', handle: '', url: '' }}
-		columns={[
-			{ key: 'service', label: 'service', placeholder: 'GitHub', max: 32 },
-			{ key: 'handle', label: 'handle', placeholder: 'handle', max: 64 },
-			{ key: 'url', label: 'address', placeholder: 'https://…', max: mostAddress },
-		]}
+	return <Rows<Account> label="Accounts elsewhere" what="account" {...profileAccounts}
 		rows={props.rows} disabled={props.disabled} onChange={props.onChange} />
 }
 
 /** Links is the list of a person's links, edited. */
 export function Links(props: { rows: readonly Link[]; disabled: boolean; onChange: (rows: Link[]) => void }): ReactNode {
-	return <Rows<Link> label="Links" what="link" most={mostLinks} empty={{ name: '', url: '' }}
-		columns={[
-			{ key: 'name', label: 'name', placeholder: 'Blog', max: 64 },
-			{ key: 'url', label: 'address', placeholder: 'https://…', max: mostAddress },
-		]}
+	return <Rows<Link> label="Links" what="link" {...profileLinks}
 		rows={props.rows} disabled={props.disabled} onChange={props.onChange} />
 }

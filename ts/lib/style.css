@@ -246,6 +246,22 @@ ul.methods li { padding: 8px 12px; background: var(--ui-shade-28); border-radius
 .holder-profile-joined { display: grid; flex: none; margin-inline-start: auto; text-align: end; }
 .holder-profile-joined small { font-size: 11px; color: var(--ui-muted); }
 .holder-profile-actions { display: flex; gap: var(--ui-space); justify-self: end; --button-background: transparent; }
+.holder-profile-list { min-width: 0; }
+.holder-profile-list-heading { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
+.holder-profile-list-heading h5 { margin-inline-start: var(--ui-form-control-radius); color: var(--ui-muted); font: 10px/1.5 var(--ui-font-mono); }
+.holder-profile-list-heading > button { width: 32px; height: 28px; min-height: 0; padding: 0; }
+.holder-profile-list-scroll {
+ --ui-table-background: var(--ui-section-background);
+ --ui-table-viewport-height: calc(var(--ui-table-header-height) + 2.25 * (var(--ui-table-row-height) + var(--ui-table-row-gap)));
+ margin-inline: calc(-1 * var(--ui-section-padding));
+}
+.holder-profile-list table { table-layout: fixed; }
+.holder-profile-list[data-profile-list="account"] :is(th, td):last-child:not([colspan]) { width: 50%; }
+.holder-profile-list[data-profile-list="link"] :is(th, td):first-child:not([colspan]) { width: 35%; }
+.profile-list-value { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.holder-profile-list .profile-list-edit { display: block; width: 100%; min-height: 0; padding: 0; text-align: start; }
+.profile-list-edit > .button-content { min-width: 0; justify-content: flex-start; }
+.holder-profile-list-remove { margin-inline-end: auto; }
 .holder-access { grid-template-rows: var(--holder-standing-action-size) auto; }
 .holder-access-app-scroll[data-scrollbar-offset] {
  --ui-scroll-area-content-inset: 0px;

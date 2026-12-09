@@ -3,7 +3,7 @@ import { expect, test, type Locator } from '@playwright/test'
 import { drawn } from './drawn.js'
 import { kept, mirrors, movedOn } from './mirror.js'
 
-declare function getComputedStyle(element: unknown): { borderTopRightRadius: string; borderTopWidth: string; rowGap: string; gridTemplateColumns: string }
+declare function getComputedStyle(element: unknown): { borderTopRightRadius: string; borderTopWidth: string; rowGap: string; gridTemplateColumns: string; getPropertyValue(name: string): string }
 
 // The admin console, as an operator uses it: sign in with the password `roster init`
 // took, stand a tenant up from the tenants screen -- which is the page
@@ -1029,7 +1029,7 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 // the fields it changed: a display name saved here keeps the time zone, the
 // accounts and the links the person wrote, which this form drew and the next
 // field added to a profile will not be.
-test('saving a display name keeps the person\'s links and time zone', async ({ page }) => {
+test('profile tables preserve existing entries and save new entries with the profile draft', async ({ page }) => {
 	await page.goto(base)
 	await page.locator('input[name=alias]').fill(operator)
 	await page.locator('input[name=password]').fill(password)
@@ -1055,16 +1055,74 @@ test('saving a display name keeps the person\'s links and time zone', async ({ p
 	const displayName = profile.getByRole('textbox', { name: 'display name' })
 	await expect(displayName).toHaveValue('Zoned person')
 	await expect(profile.getByRole('combobox', { name: 'Time zone', exact: true })).toHaveText(/Asia\/Seoul/)
-	await expect(profile.getByRole('textbox', { name: 'link 1 name' })).toHaveValue('Blog')
-	await expect(profile.getByRole('textbox', { name: 'account 2 handle' })).toHaveValue('@zoned:example.org')
-	const out = profile.getByRole('group', { name: 'link 1' }).getByRole('link', { name: 'open' })
+	const accountsTable = page.getByRole('table', { name: 'Accounts elsewhere', exact: true })
+	const linksTable = page.getByRole('table', { name: 'Links', exact: true })
+	const profileLabel = profile.locator('label').filter({ hasText: 'display name' })
+	const profileSectionBox = (await page.locator('section.profile').boundingBox())!
+	for (const [table, title] of [[accountsTable, 'Accounts elsewhere'], [linksTable, 'Links']] as const) {
+		const heading = page.getByRole('heading', { name: title }).getByText(title, { exact: true })
+		expect((await heading.boundingBox())!.x).toBeCloseTo((await profileLabel.boundingBox())!.x)
+		for (const property of ['font-family', 'font-size', 'font-weight', 'color']) {
+			await expect(heading).toHaveCSS(property, await profileLabel.evaluate((label, key) => getComputedStyle(label).getPropertyValue(key), property))
+		}
+		const tableBox = (await table.boundingBox())!
+		expect(tableBox.x).toBeCloseTo(profileSectionBox.x)
+		expect(tableBox.width).toBeCloseTo(profileSectionBox.width)
+	}
+	await expect(linksTable.getByRole('button', { name: 'Edit link Blog', exact: true })).toBeVisible()
+	await expect(accountsTable.getByRole('cell', { name: '@zoned:example.org' })).toBeVisible()
+	const out = linksTable.getByRole('link', { name: 'https://zoned.example/blog' })
 	await expect(out).toHaveAttribute('href', 'https://zoned.example/blog')
 	await expect(out).toHaveAttribute('rel', 'noopener noreferrer nofollow')
 	await expect(out).toHaveAttribute('target', '_blank')
-	await expect(profile.getByText('accounts elsewhere are what this person wrote', { exact: false })).toBeVisible()
+	const about = page.getByRole('img', { name: 'About Accounts elsewhere' })
+	const help = page.getByRole('tooltip').filter({ hasText: 'Unverified accounts' })
+	await expect(help).toHaveCount(0)
+	await about.hover()
+	await expect(help).toContainText('grant no sign-in access')
+
+	const save = page.getByRole('group', { name: 'Profile changes' }).getByRole('button', { name: 'Save' })
+	await expect(save).toBeDisabled()
+	const addAccount = page.getByRole('button', { name: 'Add account', exact: true })
+	await addAccount.click()
+	const account = page.getByRole('dialog', { name: 'Add account', includeHidden: true })
+	await expect(account.getByRole('textbox', { name: 'Service' })).toBeFocused()
+	await account.getByRole('textbox', { name: 'Service' }).fill('Mastodon')
+	await expect(account.getByRole('button', { name: 'Confirm' })).toBeDisabled()
+	await account.getByRole('textbox', { name: 'Handle' }).fill('@zoned@social.example')
+	await account.getByRole('button', { name: 'Confirm' }).click()
+	await expect(account).toHaveCount(0)
+	await expect(accountsTable.getByRole('cell', { name: '@zoned@social.example' })).toBeVisible()
+	const viewport = page.locator('.holder-profile-list-scroll').filter({ has: accountsTable }).locator('[data-scroll-area="viewport"]')
+	const viewportHeight = (await viewport.boundingBox())!.height
+	const headerHeight = (await accountsTable.locator('thead').boundingBox())!.height
+	const rowHeight = (await accountsTable.locator('tbody tr').first().boundingBox())!.height
+	expect(viewportHeight).toBeGreaterThan(headerHeight + 2 * rowHeight)
+	expect(viewportHeight).toBeLessThan(headerHeight + 3 * rowHeight)
+	await expect(save).toBeEnabled()
+
+	const addLink = page.getByRole('button', { name: 'Add link', exact: true })
+	const link = page.getByRole('dialog', { name: 'Add link', includeHidden: true })
+	await addLink.click()
+	await link.getByRole('textbox', { name: 'Name' }).fill('Discarded')
+	await link.getByRole('button', { name: 'Cancel' }).click()
+	await expect(link).toHaveCount(0)
+	await addLink.click()
+	await expect(link.getByRole('textbox', { name: 'Name' })).toHaveValue('')
+	await link.getByRole('textbox', { name: 'Name' }).fill('Portfolio')
+	await link.getByRole('textbox', { name: 'URL' }).fill('https://zoned.example/work')
+	await link.getByRole('button', { name: 'Confirm' }).click()
+	await expect(link).toHaveCount(0)
+	await linksTable.getByRole('button', { name: 'Edit link Portfolio' }).click()
+	const edit = page.getByRole('dialog', { name: 'Edit link', includeHidden: true })
+	await edit.getByRole('textbox', { name: 'Name' }).fill('Work samples')
+	await edit.getByRole('button', { name: 'Confirm' }).click()
+	await expect(edit).toHaveCount(0)
+	await expect(linksTable.getByRole('button', { name: 'Edit link Work samples', exact: true })).toBeVisible()
 
 	await displayName.fill('Zoned again')
-	await page.getByRole('group', { name: 'Profile changes' }).getByRole('button', { name: 'Save' }).click()
+	await expect(displayName).toHaveValue('Zoned again')
+	await save.click()
 	await expect(page.locator('.holder-profile-identity').getByRole('heading', { name: 'Zoned again' })).toBeVisible()
 
 	const got = await page.request.post(new URL('/roster.HolderService/Get', base).href, {
@@ -1074,12 +1132,16 @@ test('saving a display name keeps the person\'s links and time zone', async ({ p
 	const p = (await got.json() as { profile: Record<string, unknown> }).profile
 	expect(p['displayName']).toBe('Zoned again')
 	expect(p['timeZone']).toBe('Asia/Seoul')
-	expect(p['links']).toEqual([{ name: 'Blog', url: 'https://zoned.example/blog' }])
+	expect(p['links']).toEqual([
+		{ name: 'Blog', url: 'https://zoned.example/blog' },
+		{ name: 'Work samples', url: 'https://zoned.example/work' },
+	])
 	// An empty address may come back said or unsaid; it is no address either way.
 	const accounts = (p['accounts'] as Record<string, string>[]).map((v) => ({ ...v, url: v['url'] ?? '' }))
 	expect(accounts).toEqual([
 		{ service: 'GitHub', handle: 'zoned', url: 'https://github.com/zoned' },
 		{ service: 'Matrix', handle: '@zoned:example.org', url: '' },
+		{ service: 'Mastodon', handle: '@zoned@social.example', url: '' },
 	])
 })
 

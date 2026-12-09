@@ -69,6 +69,7 @@ import { ProfileRegionFields } from '#lib/profile-region.js'
 import { Bar, Fill, Sheet } from '#lib/ui.js'
 
 import { HolderAccess, HolderSectionHeading, HolderTeams } from './holder-access.js'
+import { HolderProfileTables } from './holder-profile-tables.js'
 import { ref, uuid } from './parts.js'
 
 /**
@@ -1767,22 +1768,26 @@ function Profile(props: { holder: Holder; may: (method: string) => boolean; summ
 					</FormField>
 					<TimeZone value={values.timeZone} disabled={busy || !allowed} onChange={(v) => change('timeZone', v)} />
 				</>}
-				{allowed ? <>
-					<Accounts rows={values.accounts} disabled={busy} onChange={(v) => change('accounts', v)} />
-					<Links rows={values.links} disabled={busy} onChange={(v) => change('links', v)} />
-				</> : <Elsewhere accounts={saved.accounts} links={saved.links} />}
-				{(values.accounts.length > 0) && <p className="note profile-accounts-note">
-					accounts elsewhere are what this person wrote; roster has not checked them, and they are no way to sign in
-				</p>}
-				{!props.summary && <Input label="picture url" name="picture" {...input('picture')} />}
-				{!props.summary && <Button ref={setSaveButton} type="submit" disabled={busy || !allowed}>save profile</Button>}
+				{!props.summary && <>
+					{allowed ? <>
+						<Accounts rows={values.accounts} disabled={busy} onChange={(v) => change('accounts', v)} />
+						<Links rows={values.links} disabled={busy} onChange={(v) => change('links', v)} />
+					</> : <Elsewhere accounts={saved.accounts} links={saved.links} />}
+					{values.accounts.length > 0 && <p className="note profile-accounts-note">
+						accounts elsewhere are what this person wrote; roster has not checked them, and they are no way to sign in
+					</p>}
+					<Input label="picture url" name="picture" {...input('picture')} />
+					<Button ref={setSaveButton} type="submit" disabled={busy || !allowed}>save profile</Button>
+				</>}
 			</Form>
-			{props.summary && (
+			{props.summary && <>
+				<HolderProfileTables key={uuid(props.holder.id)} accounts={values.accounts} links={values.links} editable={allowed} busy={busy}
+					onAccounts={(v) => change('accounts', v)} onLinks={(v) => change('links', v)} />
 				<div role="group" aria-label="Profile changes" className="holder-profile-actions">
 					<Button type="button" disabled={busy || draft === undefined} onClick={() => { setDraft(undefined); setError(null) }}>Cancel</Button>
 					<Button ref={setSaveButton} type="submit" form={formId} disabled={busy || !allowed || draft === undefined}>Save</Button>
 				</div>
-			)}
+			</>}
 			<ErrorPopover anchor={saveButton} message={error} onDismiss={() => setError(null)} />
 		</Section>
 	)
