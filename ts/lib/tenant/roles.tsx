@@ -1,5 +1,5 @@
-import { Button, Section, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection } from '@lesomnus/nox'
-import { Choice, Form, Input } from '#lib/presentation.js'
+import { ActionMenu, Button, Card, CardActions, Checkbox, Dialog, Section, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, useRangeSelection } from '@lesomnus/nox'
+import { Choice, ErrorPopover, Form, Input } from '#lib/presentation.js'
 /**
  * One customer's access: the roles, and who each is bound to.
  *
@@ -38,7 +38,7 @@ import { Choice, Form, Input } from '#lib/presentation.js'
  * them: *who has this*.
  */
 
-import { useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useCall, useQuery, useRow } from '@lesomnus/payday/react'
 
 import type { Group } from '#gen/app/group_pb.js'
@@ -350,14 +350,27 @@ export function RoleBindings(props: {
 	const [to, setTo] = useState<'holder' | 'group'>('holder')
 	const [bad, setBad] = useState<string | null>(null)
 	const [binding, openBind] = useState(false)
+	const [selected, setSelected] = useState(() => new Set<string>())
+	const [confirming, setConfirming] = useState(false)
+	const [erasing, setErasing] = useState(false)
+	const [eraseError, setEraseError] = useState<string | null>(null)
+	const busy = useRef(false)
+	const cancelErase = useRef<HTMLButtonElement>(null)
+	const confirmErase = useRef<HTMLButtonElement>(null)
+	const tableId = useId()
 
-	if (props.role?.id === undefined) return null
 	const subscriptions = list.cursors.map((after) => <ListPage key={after} method={method} after={after} input={input(after)} onRead={list.received} />)
 	const items = list.cursors.flatMap((after) => list.pages.get(after)?.data?.items ?? []).filter((v) => !gone.includes(uuid(v.id)))
+	const detail = props.heading !== undefined
+	const selection = useRangeSelection({ items: detail ? items.map(({ id }) => uuid(id)) : [], selected, onSelectionChange: setSelected })
+	const checked = items.filter(({ id }) => selected.has(uuid(id)))
 	const gs = groups.data?.items ?? []
 	const ss = sites.data?.items ?? []
 	const canAdd = props.may('/roster.BindingService/Add')
+	const canErase = props.may('/roster.BindingService/Erase')
 	const retry = list.retry(method, input)
+
+	if (props.role?.id === undefined) return null
 
 	async function grant(data: FormData) {
 		const who = bytesOf(String(data.get('who') ?? ''))
@@ -367,22 +380,56 @@ export function RoleBindings(props: {
 			...(site === undefined ? {} : { site: ref(site) }) })
 	}
 
-	const rows = items.map((v) => (
-		<TableRow key={uuid(v.id)}>
-			<TableCell>{v.group !== undefined ? <GroupName id={v.group.id} /> : <Alias id={v.holder?.id} />}</TableCell>
+	async function eraseBinding(id: Uint8Array) {
+		await erase.call(ref(id))
+		const key = uuid(id)
+		setGone((current) => [...current, key])
+		setSelected((current) => new Set([...current].filter((value) => value !== key)))
+	}
+
+	function closeErase() {
+		if (!busy.current) setConfirming(false)
+	}
+
+	async function eraseChecked() {
+		if (busy.current || !canErase || checked.length === 0) return
+		busy.current = true
+		setErasing(true)
+		setEraseError(null)
+		const failures: string[] = []
+		try {
+			for (const { id } of checked) {
+				try { await eraseBinding(id) }
+				catch (error) { failures.push(said(error)) }
+			}
+			if (failures.length === 0) setConfirming(false)
+			else setEraseError(failures.join('\n'))
+		} finally {
+			busy.current = false
+			setErasing(false)
+		}
+	}
+
+	const rows = items.map((v) => {
+		const key = uuid(v.id)
+		const entityLabel = `${tableId}-entity-${key}`
+		return <TableRow key={key} selected={detail && selected.has(key)}>
+			{detail && <TableCell className="table-select-cell">
+				<Checkbox {...selection.getCheckboxProps(key)} aria-labelledby={`${tableId}-select ${entityLabel}`} />
+			</TableCell>}
+			<TableCell id={detail ? entityLabel : undefined}>{v.group !== undefined ? <GroupName id={v.group.id} /> : <Alias id={v.holder?.id} />}</TableCell>
 			<TableCell>{props.heading !== undefined && v.app !== undefined ? <>App · <Alias id={v.app.id} /></> : <SiteName id={v.site?.id} />}</TableCell>
 			<TableCell className="acts">
 				<Menu label="more for this binding" items={[{
-					label: 'take the role away', danger: true, disabled: !props.may('/roster.BindingService/Erase'),
+					label: 'take the role away', danger: true, disabled: !canErase,
 					run: () => {
 						setBad(null)
-						void erase.call(ref(v.id)).then(() => setGone((was) => [...was, uuid(v.id)]))
-							.catch((error: unknown) => setBad(said(error)))
+						void eraseBinding(v.id).catch((error: unknown) => setBad(said(error)))
 					},
 				}]} />
 			</TableCell>
 		</TableRow>
-	))
+	})
 	const fields = <>
 		<Choice value={to} onChange={(event) => setTo(event.currentTarget.value === 'group' ? 'group' : 'holder')}>
 			<option value="holder">a person</option>
@@ -407,13 +454,37 @@ export function RoleBindings(props: {
 			{subscriptions}
 			<header className="site-directory-toolbar"><h5>{props.heading}</h5><div className="site-directory-actions">
 				<SiteAdd title="Add binding" disabled={!canAdd} submit={grant}>{fields}</SiteAdd>
+				<ActionMenu label="Binding actions" triggerClassName="site-directory-button" items={[{
+					label: 'Erase', danger: true, disabled: !canErase || checked.length === 0,
+					icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
+						strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+						<path d="M3 4.5h10m-8.5 0 .7 8.1a1 1 0 0 0 1 .9h3.6a1 1 0 0 0 1-.9l.7-8.1M6 4.5V3h4v1.5M7 7v4m2-4v4" />
+					</svg>,
+					run: () => setConfirming(true),
+				}]} />
 			</div></header>
+			<span hidden id={`${tableId}-select`}>Select binding for</span>
 			<TableScrollArea horizontalScrollbar={false} scrollbarLabel="Scroll bindings">
-				<NoxTable aria-label="Role bindings" aria-busy={list.pending}>
-					<TableHeader><TableRow><TableHead>Entity</TableHead><TableHead>Scope</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
-					<TableBody>{rows}{status !== undefined && <TableRow><TableCell colSpan={3}>{status}</TableCell></TableRow>}</TableBody>
+				<NoxTable {...selection.getContainerProps()} aria-label="Role bindings" aria-busy={list.pending}>
+					<colgroup><col className="site-directory-select-column" /><col /><col /><col /></colgroup>
+					<TableHeader><TableRow>
+						<TableHead className="table-select-cell"><Checkbox aria-label="Select all listed bindings" {...selection.getSelectAllProps()} /></TableHead>
+						<TableHead>Entity</TableHead><TableHead>Scope</TableHead><TableHead>Actions</TableHead>
+					</TableRow></TableHeader>
+					<TableBody>{rows}{status !== undefined && <TableRow><TableCell colSpan={4}>{status}</TableCell></TableRow>}</TableBody>
 				</NoxTable>
 			</TableScrollArea>
+			<Dialog open={confirming} onClose={closeErase} onClosed={() => setEraseError(null)} dismissible={!erasing}
+				frame={false} initialFocus={cancelErase} aria-label="Erase bindings">
+				<Card title="Erase bindings" close={closeErase} closeLabel="Close" closeDisabled={erasing} footer={<CardActions>
+					<Button type="button" ref={cancelErase} onClick={closeErase} disabled={erasing}>Cancel</Button>
+					<Button type="button" ref={confirmErase} className="danger" loading={erasing} disabled={!canErase || erasing || checked.length === 0}
+						onClick={() => void eraseChecked()}>Erase</Button>
+				</CardActions>}>
+					<p>The selected entities will lose the access granted through these bindings.</p>
+					<ErrorPopover anchor={confirmErase.current} message={eraseError} onDismiss={() => setEraseError(null)} />
+				</Card>
+			</Dialog>
 			{bad !== null && <p className="bad">{bad}</p>}
 		</TableSection>
 	}

@@ -1451,9 +1451,19 @@ test('site resource names open their team, group and role details', async ({ pag
 			await expect(bindings.getByRole('cell', { name: 'linked-holder', exact: true })).toBeVisible()
 			await expect(bindings.getByRole('cell', { name: 'group linked-group', exact: true })).toBeVisible()
 			const bindingTable = bindings.getByRole('table', { name: 'Role bindings' })
-			await expect(bindingTable.getByRole('columnheader')).toHaveText(['Entity', 'Scope', 'Actions'])
+			await expect(bindingTable.getByRole('columnheader')).toHaveText(['', 'Entity', 'Scope', 'Actions'])
+			const selectAllBindings = bindingTable.getByRole('columnheader').first().getByRole('checkbox', { name: 'Select all listed bindings' })
+			await expect(selectAllBindings).toBeVisible()
 			const addBinding = bindings.getByRole('button', { name: 'Add binding', exact: true })
+			const bindingActions = bindings.getByRole('button', { name: 'Binding actions', exact: true })
 			await expect(addBinding).toHaveText('')
+			const addBox = (await addBinding.boundingBox())!
+			const actionsBox = (await bindingActions.boundingBox())!
+			expect(addBox.x + addBox.width).toBeLessThan(actionsBox.x)
+			expect(actionsBox.width).toBeCloseTo(addBox.width)
+			await bindingActions.click()
+			await expect(page.getByRole('menuitem', { name: 'Erase', exact: true })).toBeDisabled()
+			await page.keyboard.press('Escape')
 			await addBinding.click()
 			const add = page.getByRole('dialog', { name: 'Add binding', exact: true })
 			await add.getByRole('combobox', { name: 'who', exact: true }).selectOption({ label: 'binding-candidate' })
@@ -1461,6 +1471,21 @@ test('site resource names open their team, group and role details', async ({ pag
 			await add.getByRole('button', { name: 'Confirm', exact: true }).click()
 			await expect(add).toHaveCount(0)
 			await expect(bindingTable.getByRole('cell', { name: 'binding-candidate', exact: true })).toBeVisible()
+			const checked = ['binding-candidate', 'linked-holder']
+			for (const entity of checked) {
+				await bindingTable.getByRole('checkbox', { name: `Select binding for ${entity}`, exact: true }).check()
+			}
+			await expect(selectAllBindings).toBeChecked({ indeterminate: true })
+			await bindingActions.click()
+			await page.getByRole('menuitem', { name: 'Erase', exact: true }).click()
+			const erase = page.getByRole('dialog', { name: 'Erase bindings', exact: true })
+			await erase.getByRole('button', { name: 'Erase', exact: true }).click()
+			await expect(erase).toHaveCount(0)
+			for (const entity of checked) {
+				await expect(bindingTable.getByRole('cell', { name: entity, exact: true })).toHaveCount(0)
+			}
+			await expect(bindingTable.getByRole('cell', { name: 'group linked-group', exact: true })).toBeVisible()
+			await expect(selectAllBindings).not.toBeChecked()
 			const viewport = page.locator('.role-detail-scroll > [data-scroll-area="viewport"]')
 			const wideViewport = (await viewport.boundingBox())!
 			const wideMethods = (await methods.boundingBox())!
