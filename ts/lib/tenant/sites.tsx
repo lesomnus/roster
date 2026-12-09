@@ -1,4 +1,4 @@
-import { ActionMenu, Button, Card, CardActions, Checkbox, Dialog, LinkButton, ScrollArea, Section, Skeleton, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, useRangeSelection, useRecentChoices } from '@lesomnus/nox'
+import { ActionMenu, Button, Card, CardActions, Checkbox, Dialog, ScrollArea, Section, Skeleton, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, useRangeSelection, useRecentChoices } from '@lesomnus/nox'
 import { Choice, ErrorPopover, Form, Input, SearchDialogChoices, Textarea } from '#lib/presentation.js'
 /**
  * A tenant's sites, the teams in them, and who is in each.
@@ -675,8 +675,7 @@ function SiteAccessList<I extends DescMessage, Page extends Message & { next: st
 		erase={erase} canErase={canErase} name={(item) => item.name || item.alias}
 		{...(!enabled ? { empty: `You don’t have permission to list ${kind.toLowerCase()}.` } : {})}
 		columns={[
-			{ title: 'Name', cell: (item) => <LinkButton {...link(item.id)} variant="table">{item.name || item.alias}</LinkButton> },
-			{ title: 'Alias', cell: (item) => <span className="mono">{item.alias}</span> },
+			{ title: 'Name', cell: (item) => <AliasNameLink {...link(item.id)} name={item.name} alias={item.alias} arrow="up-right" /> },
 		]} />
 }
 

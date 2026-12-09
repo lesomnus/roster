@@ -1420,12 +1420,14 @@ test('site resource names open their team, group and role details', async ({ pag
 	await page.goto(sitePage.href)
 
 	const heading = page.locator('.console-topbar').getByRole('heading')
-	for (const [table, linkName, name, resource] of [
-		['Site teams', 'Linked Team linked-team', 'Linked Team', 'team'],
-		['Site groups', 'Linked Group', 'Linked Group', 'group'],
-		['Site roles', 'Linked Role', 'Linked Role', 'role'],
+	for (const [table, name, resource] of [
+		['Site teams', 'Linked Team', 'team'],
+		['Site groups', 'Linked Group', 'group'],
+		['Site roles', 'Linked Role', 'role'],
 	] as const) {
-		const link = page.getByRole('table', { name: table, exact: true }).getByRole('link', { name: linkName, exact: true })
+		const alias = `linked-${resource}`
+		const link = page.getByRole('table', { name: table, exact: true }).getByRole('link', { name: `${name} ${alias}`, exact: true })
+		await expect(link.locator('small')).toHaveText(alias)
 		await expect(link).toHaveAttribute('href', new RegExp(`/tenant/@contoso/${resource}/[\\da-f-]+$`))
 		const target = new URL((await link.getAttribute('href'))!, base)
 		await link.click()
