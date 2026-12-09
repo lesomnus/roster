@@ -1071,13 +1071,26 @@ test('profile tables preserve existing entries and save new entries with the pro
 		const tableBox = (await table.boundingBox())!
 		expect(tableBox.x).toBeCloseTo(profileSectionBox.x)
 		expect(tableBox.width).toBeCloseTo(profileSectionBox.width)
-		const cells = table.getByRole('row').nth(1).getByRole('cell')
+		const row = table.getByRole('row').nth(1)
+		const rowBox = (await row.boundingBox())!
+		expect(rowBox.x).toBeCloseTo(tableBox.x)
+		expect(rowBox.width).toBeCloseTo(tableBox.width)
+		const cells = row.getByRole('cell')
 		const firstCell = (await cells.first().boundingBox())!
 		const lastCell = (await cells.last().boundingBox())!
 		expect(firstCell.x).toBeCloseTo(firstInput.x)
 		expect(lastCell.x + lastCell.width).toBeCloseTo(lastInput.x + lastInput.width)
+		const contentWidth = lastCell.x + lastCell.width - firstCell.x
+		if (title === 'Accounts elsewhere') expect(lastCell.width / contentWidth).toBeCloseTo(0.5)
+		else expect(firstCell.width / contentWidth).toBeCloseTo(0.35)
 		await expect(cells.first()).toHaveCSS('padding-inline-start', inputPadding)
 		await expect(cells.last()).toHaveCSS('padding-inline-end', inputPadding)
+		const idleBackground = await row.evaluate((element) => getComputedStyle(element).getPropertyValue('background-color'))
+		for (const x of [1, rowBox.width - 1]) {
+			await row.hover({ position: { x, y: rowBox.height / 2 } })
+			await expect(row).toHaveCSS('--nox-table-row-hovered', '1')
+			await expect(row).not.toHaveCSS('background-color', idleBackground)
+		}
 	}
 	await expect(linksTable.getByRole('button', { name: 'Edit link Blog', exact: true })).toBeVisible()
 	await expect(accountsTable.getByRole('cell', { name: '@zoned:example.org' })).toBeVisible()
