@@ -272,7 +272,8 @@ type Server struct {
 	// Assets is where this plane keeps the files its rows refer to: a
 	// person's picture, at two sizes. Never nil, and never another plane's:
 	// `assets.dir`, or this plane's own database (`files.go`). Served by
-	// nothing of payday's. See `docs/guide/files.md` in payday.
+	// nothing of payday's; a picture is served by the route of what it is a
+	// picture of (`portrait.go`). See `docs/guide/files.md` in payday.
 	Assets *asset.Store
 
 	// fileTables makes the tables [Server.Assets] keeps its files in, where
@@ -280,11 +281,17 @@ type Server struct {
 	// ([Server.MakeFileTables]).
 	fileTables func(context.Context) error
 
-	// unary is the unary half of the chain [Server.Grpc] built last, for a
-	// route of roster's own to be served through: the same interceptors and
-	// not a second chain made of the same parts, which would be a second
-	// limiter with buckets of its own.
+	// unary is the unary half of the chain [Server.Grpc] built last, which
+	// the pictures' route runs through (`portrait.go`): the same
+	// interceptors and not a second chain made of the same parts, which would
+	// be a second limiter with buckets of its own.
 	unary grpc.UnaryServerInterceptor
+
+	// adminUnary and adminServed are the admin port's chain and the stack
+	// its gRPC server was handed, kept by [Server.GrpcAdmin] for the route
+	// [Server.AdminHttp] serves through them, as [Server.unary] is.
+	adminUnary  grpc.UnaryServerInterceptor
+	adminServed app.Server
 
 	// Spin is whatever this deployment has to run besides answering requests.
 	// It is a slice rather than a method because a server with nothing to run
@@ -2560,13 +2567,18 @@ func (s *Server) serveHttp(ctx context.Context, c Config, g *grpc.Server) (func(
 // serve what a deployment serves rather than a mux of its own. Called after
 // [Server.Grpc] made `g`.
 //
+// And a person's picture, at [PortraitsPath], as the walled plane's
+// `HolderService/Portrait` through this listener's chain (`portrait.go`).
 // No file handler of payday's: nothing uploads a file to roster, and every
-// file roster keeps is a picture of somebody -- a door that handed bytes to
-// whoever sees a tenant and knows a digest is not one a picture of somebody
-// should be behind.
+// file roster keeps is a picture, served by the route of the person it is
+// of -- a door that handed bytes to whoever sees a tenant and knows a digest
+// is not one a picture of somebody should be behind.
 func (s *Server) Http(ctx context.Context, c Config, g *grpc.Server) (*web.Mux, error) {
 	h, err := web.New(c.Server.ServerConfig, g)
 	if err != nil {
+		return nil, err
+	}
+	if err := mountPortraits(h, portraits(ctx, s.unary, s.Walled.Holder()), "server.console.dir", c.Server.Console.Dir); err != nil {
 		return nil, err
 	}
 
@@ -2585,7 +2597,24 @@ func (s *Server) serveControlHttp(ctx context.Context, c Config, g *grpc.Server)
 		return func(context.Context) {}, nil
 	}
 
-	return s.http(ctx, "control.http", c.Control.Http, func() (*web.Mux, error) { return web.New(c.Control.ServerConfig, g) })
+	return s.http(ctx, "control.http", c.Control.Http, func() (*web.Mux, error) { return s.ControlHttp(ctx, c, g) })
+}
+
+// ControlHttp is what `control.http` serves: the control plane's `g` to a
+// browser, and an operator's picture at [PortraitsPath], as that plane's
+// `HolderService/Portrait` through that plane's chain. Called after
+// [Server.GrpcControl] made `g`. It serves no page, so there is no console
+// for the route to shadow.
+func (s *Server) ControlHttp(ctx context.Context, c Config, g *grpc.Server) (*web.Mux, error) {
+	h, err := web.New(c.Control.ServerConfig, g)
+	if err != nil {
+		return nil, err
+	}
+	if err := mountPortraits(h, portraits(ctx, s.Control.unary, s.Control.Walled.Holder()), "control", ""); err != nil {
+		return nil, err
+	}
+
+	return h, nil
 }
 
 // ConsoleMount mounts the built page at `/`, beside the RPCs it calls.
@@ -2651,15 +2680,25 @@ func (s *Server) serveAdminHttp(ctx context.Context, c Config, g *grpc.Server) (
 		return func(context.Context) {}, nil
 	}
 
-	return s.http(ctx, "admin.http", c.Admin.Http, func() (*web.Mux, error) {
-		h, err := web.New(c.Admin.ServerConfig, g)
-		if err != nil {
-			return nil, err
-		}
-		ConsoleMount(c.Admin.Console)(h)
+	return s.http(ctx, "admin.http", c.Admin.Http, func() (*web.Mux, error) { return s.AdminHttp(ctx, c, g) })
+}
 
-		return h, nil
-	})
+// AdminHttp is what `admin.http` serves: the admin port's `g` to a browser,
+// a customer's person's picture at [PortraitsPath] -- the data plane's,
+// behind the operator's session, through the admin port's own chain and the
+// stack its `g` was handed -- and the admin console at `/`. Called after
+// [Server.GrpcAdmin] made `g`.
+func (s *Server) AdminHttp(ctx context.Context, c Config, g *grpc.Server) (*web.Mux, error) {
+	h, err := web.New(c.Admin.ServerConfig, g)
+	if err != nil {
+		return nil, err
+	}
+	if err := mountPortraits(h, portraits(ctx, s.adminUnary, s.adminServed.Holder()), "admin.console.dir", c.Admin.Console.Dir); err != nil {
+		return nil, err
+	}
+	ConsoleMount(c.Admin.Console)(h)
+
+	return h, nil
 }
 
 // http opens a listener's browser surface, `mux`, at `c.addr`, and nothing
@@ -2695,7 +2734,9 @@ func (s *Server) http(ctx context.Context, name string, c config.HttpConfig, mux
 	// documented and pinned rather than removed.
 	//
 	// Whatever a listener serves over HTTP now is a service registered on its
-	// own `g`, or a page, and there is nowhere for a second answer to hide.
+	// own `g`, or a page, or a person's picture -- a call of `g`'s own method
+	// through `g`'s chain (`portrait.go`) -- and there is nowhere for a second
+	// answer to hide.
 
 	l, err := Listen(ctx, c.Addr)
 	if err != nil {

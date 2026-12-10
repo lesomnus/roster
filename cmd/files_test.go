@@ -119,3 +119,18 @@ func TestEachPlaneKeepsItsOwnFiles(t *testing.T) {
 	x.NotSame(s.Assets, s.Control.Assets)
 	x.Contains(loops(s.Spin), "roster.control.assets", "no pass over the control plane's files")
 }
+
+// TestPortraitsAreNotServedWhereThePageKeepsItsOwn: a page's build with a
+// `portraits` of its own would be answered with a picture in its place, so a
+// start with one is refused, naming the setting.
+func TestPortraitsAreNotServedWhereThePageKeepsItsOwn(t *testing.T) {
+	x := require.New(t)
+	b, ctx := build(t)
+
+	dir := t.TempDir()
+	x.NoError(os.MkdirAll(filepath.Join(dir, "portraits"), 0o755))
+	x.NoError(os.WriteFile(filepath.Join(dir, "index.html"), []byte("<!doctype html>"), 0o644))
+
+	_, err := b.Http(ctx, browser(dir), b.grpc(t))
+	x.ErrorContains(err, "server.console.dir")
+}
