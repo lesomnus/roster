@@ -135,7 +135,10 @@ it makes both planes' tables whatever the switches say, since no other command
 is. The others that make tables ask them first -- `serve`, `login provision`,
 `resources apply` and `control key add` make a plane's only where its switch
 is on, and otherwise refuse a database without them -- and every other command
-alters none. `resources apply` makes no plane's first tables, whatever the
+alters none. The two that open both planes, `resources apply` and `control key
+add`, ask both before they read anything, the operator `--as` names among it:
+the data plane's, then the control plane's, as a start asks them, refused in a
+start's words naming the plane. `resources apply` makes no plane's first tables, whatever the
 switch: on a deployment neither `init` nor `serve` has made, it says so and
 writes nothing.
 

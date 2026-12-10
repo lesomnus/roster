@@ -59,7 +59,7 @@ func newCmdResourcesApply(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command
 				return err
 			}
 
-			s, err := built(ctx, *c)
+			s, err := unnamed(ctx, *c)
 			if err != nil {
 				return err
 			}
@@ -74,6 +74,9 @@ func newCmdResourcesApply(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command
 			// schema's shape (`ready`) and is no sentence about this one. Not
 			// made here either: this command writes rows, and making a new
 			// deployment's schema is `init`'s and `serve`'s.
+			if err := namedTooEarly(ctx, c, s); err != nil {
+				return err
+			}
 			if err := madeYet(ctx, s); err != nil {
 				return err
 			}
@@ -91,7 +94,17 @@ func newCmdResourcesApply(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command
 				if err := Ready(ctx, s, asked); err != nil {
 					return err
 				}
-			} else if err := ready(ctx, s, c.Db, "data"); err != nil {
+			} else if err := Ready(ctx, s, *c); err != nil {
+				// Both planes, before anything is written, as a start asks
+				// them: the data plane's, then the control plane's. Only the
+				// data plane was, so on the databases of an earlier build
+				// this migrated the one and then failed on the other with
+				// the driver's words.
+				return err
+			}
+
+			// Who `--as` names, now that both planes are this build's shape.
+			if _, err := namedAt(ctx, c, s); err != nil {
 				return err
 			}
 

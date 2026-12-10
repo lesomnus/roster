@@ -183,11 +183,14 @@ func newCmdLoginProvision(c *cmd.Config) *xli.Command {
 				return err
 			}
 
-			s, err := built(ctx, *c)
+			s, err := unnamed(ctx, *c)
 			if err != nil {
 				return err
 			}
 			defer s.Close()
+			if err := namedTooEarly(ctx, c, s); err != nil {
+				return err
+			}
 
 			// The schema, said the way `serve` says it. This runs **before**
 			// the server on a fresh volume -- that is the whole point of it --
@@ -215,6 +218,11 @@ func newCmdLoginProvision(c *cmd.Config) *xli.Command {
 				if err := ready(ctx, s.Control, c.Control.Db, "control"); err != nil {
 					return err
 				}
+			}
+
+			// Who `--as` names, now that both planes are this build's shape.
+			if _, err := namedAt(ctx, c, s); err != nil {
+				return err
 			}
 
 			// What the role of the app's holder in each tenant allows, which is

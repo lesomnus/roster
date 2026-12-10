@@ -30,6 +30,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/lesomnus/xli"
 	"github.com/lesomnus/xli/cfg"
@@ -172,16 +173,7 @@ func Cmd(c *cmd.Config) *xli.Command {
 // read or written. Which commands go on to keep the name is theirs to say
 // ([keptBy]); the others check it and keep nothing.
 func built(ctx context.Context, c cmd.Config) (*cmd.Server, error) {
-	if c.Db.Driver == "" {
-		return nil, errors.New("db.driver: this command reads the deployment's database, and this configuration " +
-			"names none. Run it where the deployment's file is; the commands that ask a running roster instead " +
-			"are me, front, sync, issue and the entity commands, with client.addr")
-	}
-
-	// At the box, which is where the line falls between a write a hook is
-	// asked about and one that is the deployment's own: a command here has no
-	// caller (`cmd/hook.go`).
-	s, err := cmd.Build(ctx, c.Queued().AtTheBox())
+	s, err := unnamed(ctx, c)
 	if err != nil {
 		return nil, err
 	}
@@ -192,6 +184,45 @@ func built(ctx context.Context, c cmd.Config) (*cmd.Server, error) {
 	}
 
 	return s, nil
+}
+
+// unnamed is [built] before it asks who `--as` named: for a command that
+// migrates, or asks both planes' shape, before it reads anything of either --
+// the operator `--as` names among it, a row of the control plane read in
+// this build's shape. Asked first, a plane of an earlier build answered the
+// driver's words, `no such column`, where a start says which plane is not
+// this build's shape and what to run. Such a command asks [namedAt] itself
+// once it has asked [Ready].
+func unnamed(ctx context.Context, c cmd.Config) (*cmd.Server, error) {
+	if c.Db.Driver == "" {
+		return nil, errors.New("db.driver: this command reads the deployment's database, and this configuration " +
+			"names none. Run it where the deployment's file is; the commands that ask a running roster instead " +
+			"are me, front, sync, issue and the entity commands, with client.addr")
+	}
+
+	// At the box, which is where the line falls between a write a hook is
+	// asked about and one that is the deployment's own: a command here has no
+	// caller (`cmd/hook.go`).
+	return cmd.Build(ctx, c.Queued().AtTheBox())
+}
+
+// namedTooEarly refuses a name `--as` gives where the control plane has no
+// tables at all, in the words naming refuses it, for a command that asks
+// [Ready] before [namedAt]: nobody can be named before `roster init`, and
+// asked after, the command would have made the tables it then refuses on
+// (#284). Nothing where no name is given, or there is no control plane.
+func namedTooEarly(ctx context.Context, c *cmd.Config, s *cmd.Server) error {
+	if s.Control == nil || strings.TrimSpace(c.Client.As) == "" {
+		return nil
+	}
+	if made, err := cmd.HasTables(ctx, s.Control); err != nil {
+		return err
+	} else if made {
+		return nil
+	}
+	_, err := cmd.OperatorNamed(ctx, s, c.Client.As)
+
+	return err
 }
 
 // hal is `--HAL` and `--as`, read on the way down.

@@ -105,11 +105,14 @@ func newCmdControlKeyAdd(c *cmd.Config) *xli.Command {
 				return err
 			}
 
-			s, err := controlled(ctx, c)
+			s, err := unnamed(ctx, *c)
 			if err != nil {
 				return err
 			}
 			defer s.Close()
+			if s.Control == nil {
+				return errors.New("this deployment has no control plane; see `control` in the configuration")
+			}
 
 			// The control database may be a build behind, with tables this one
 			// has and it has not; it is no longer new here, since this names
@@ -118,7 +121,18 @@ func newCmdControlKeyAdd(c *cmd.Config) *xli.Command {
 			// says this process may alter them, and otherwise a database
 			// without them is refused, as `login provision` asks: this
 			// migrated whatever the switch said (#284).
-			if err := ready(ctx, s.Control, c.Control.Db, "control"); err != nil {
+			//
+			// Both planes, as a start asks them, since this opened both: the
+			// control plane alone was, and on the databases of an earlier
+			// build the data plane answered the driver's words.
+			//
+			// Except a control plane with no tables at all: nobody can be
+			// named there before `roster init`, so it is refused as naming
+			// refuses it, before anything is made (#284).
+			if err := namedTooEarly(ctx, c, s); err != nil {
+				return err
+			}
+			if err := Ready(ctx, s, *c); err != nil {
 				return err
 			}
 
