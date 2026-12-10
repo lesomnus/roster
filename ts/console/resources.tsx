@@ -340,17 +340,18 @@ function RoleDetails({ role, tenant, tenantAlias, may }: { role: Role; tenant: U
 export function RolesDirectory({ tenant, tenantAlias, may, ...controls }: Scope & { tenantAlias: string }): ReactNode {
 	const add = useCall(RoleService.method.add)
 	const erase = useCall(RoleService.method.erase)
+	const siteTenant = may('/roster.SiteService/List') ? tenantAlias : undefined
 	return <Directory {...controls} label="Roles" singular="Role" method={RoleService.method.list}
 		input={(after) => ({ ...by(tenant), after, reverse: true, select: { alias: true, name: true, desc: true, methods: true,
 			dateCreated: true, site: { alias: true, name: true } } })}
 		name={({ name, alias }) => ({ name, alias })}
 		link={(row) => ({ ...adminRowLink(adminPath('roles', tenantAlias, uuid(row.id))), emptyName: '-' })}
 		match={({ name, alias, desc, methods }) => `${name} ${alias} ${desc} ${methods.join(' ')}`} columns={[
-			{ field: 'site', width: 168, cell: ({ site }) => <SiteLabel id={site?.id} /> },
+			{ field: 'site', width: 168, cell: ({ site }) => <SiteLabel id={site?.id} tenantAlias={siteTenant} /> },
 			{ field: 'methods', width: 320, cell: ({ methods }) => <span className="directory-method-summary">
 				<DirectoryValue value={methods[0] ?? ''} />{methods.length > 1 && <small>+{methods.length - 1}</small>}
 			</span> },
-			{ field: 'desc', width: 240, cell: ({ desc }) => <DirectoryValue value={desc} /> },
+			{ field: 'desc', width: 240, grow: true, cell: ({ desc }) => <DirectoryValue value={desc} /> },
 		]} add={{ title: 'Add role', enabled: may('/roster.RoleService/Add'), fields: <>
 			<Input name="name" label="Name" /><Input name="alias" label="Alias" required /><RoleSitePicker tenant={tenant} may={may} />
 			<Textarea name="methods" aria-label="Methods" rows={4} required /><Input name="desc" label="Description" />
