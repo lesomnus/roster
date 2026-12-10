@@ -2866,3 +2866,8 @@ func contentOf(a config.AuditConfig) config.AuditConfig {
 
 	return out
 }
+
+// Contents is what this plane's trail keeps of each kind's rows, for what is
+// written on the trail by something other than the recorder: a migration's
+// own writes (`server/carry`).
+func (s *Server) Contents() audit.Contents { return s.contents }

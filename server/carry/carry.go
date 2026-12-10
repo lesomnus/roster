@@ -1,5 +1,6 @@
 // Package carry brings what an earlier build stored into the shape this one
-// reads, where a rename cannot: a value that moves somewhere else.
+// reads, where a rename cannot: a value that moves somewhere else, and what
+// a stored row meant that it no longer means.
 //
 // # A person's picture, out of the row
 //
@@ -7,61 +8,123 @@
 // `portrait`: three JPEGs at 32, 64 and 128 pixels, each a base64 `data:` URI,
 // about six kilobytes a row. This one keeps the picture as two files in the
 // plane's store, which the row refers to by digest (`portrait_small`,
-// `portrait_large`; `holder.ext.proto`). [Portraits] carries every picture
-// from the one to the other: the largest rendition the column holds -- the
-// 128, or the image's own size where it was smaller -- uploaded and claimed in
-// the row's tenant and written into **both** fields, since a 128 is the
-// largest there is of it. The 512 of a carried picture is its 128 until the
-// person chooses a picture again.
+// `portrait_large`; `holder.ext.proto`). [Carry] carries every picture from
+// the one to the other: the largest rendition the column holds -- the 128, or
+// the image's own size where it was smaller -- uploaded and claimed in the
+// row's tenant and written into **both** fields, since a 128 is the largest
+// there is of it. The 512 of a carried picture is its 128 until the person
+// chooses a picture again. A portrait with no renditions in it -- a picture
+// taken away -- writes both fields as no picture, whatever they referred to.
 //
-// # What no crash can do
+// # Who could see a picture still can
 //
-// Leave a picture in neither place. A row is written once, in one statement
-// that sets the two new fields and empties the old column together, and only
-// once its files are claimed. So a process stopped anywhere has, for each
-// row, the picture in the old column (and perhaps a file claimed that no row
-// refers to yet, which the files' pass takes a hold later) or the picture in
-// the new fields and the old column empty. Run again, it skips the rows
-// already carried -- the old column is NULL there -- and takes the rest; on a
-// database this build made, there is no such column and it does nothing.
+// A picture was on the rows `HolderService/Get` and `/List` answered, so a
+// role that named either of them showed it. This build reads it by a method of
+// its own, `HolderService/Portrait`; so each role of the plane, erased ones
+// too, that names `Get` or `List` exactly and covers no `Portrait` has
+// `Portrait` added -- among them the `self-service` role every tenant an
+// earlier build made was given from the list in code as it was then. Roles
+// only: a key's list and a delegation's are a machine's, and the account
+// app's delegation is given the method at the next sign-in from the list in
+// code. A role of an app names that app's methods, and is not read here.
 //
-// # Where the old column is
+// # Somebody forgotten keeps nothing
 //
-// Not declared any more, so a migration neither makes it nor, on PostgreSQL,
-// drops it: it stays, every row NULL once carried. On SQLite it stays too
-// until something makes the table again, which a migration does when a
-// column's type changes or an index names a column that moved; adding the
-// two columns this build declares does not (`TestTheTableIsNotMadeAgain`), so
-// the old column is still there when this runs, after the migration made the
-// two new ones. A value that cannot be read as a picture is left where it is
-// and said at WARN, with the row's identifier; the rest are carried.
+// A person an earlier build forgot on this database -- after a rollback to it
+// over a migrated one -- had the columns that build knew blanked, and not the
+// two fields it did not know. Each such row whose fields still refer to a file
+// has both cleared, and the files erased once that is written, as
+// `server/forget` erases them.
+//
+// # On the trail, as every write is
+//
+// Each row this changes is written through ent in a transaction that records
+// it there (`pd.Record`), as an act of the migration's own and with the
+// reason the trail keeps: one line of the trail a row, and the row's seal
+// written with it. A change written by SQL of its own would be a row the
+// trail says is not what it is: `roster trail rows` would find it, a
+// deployment that keeps digests would have a finding for every picture
+// carried, and nobody would know who widened a role. The old column is no
+// field of this build's and no seal covers it, so it is emptied by SQL --
+// after the row's new fields are written and recorded, new first and old
+// second.
+//
+// # Once, by the old column itself
+//
+// It runs where the column is there, after the schema is made (the tables are
+// this build's shape then). When it ends with no row holding a value there,
+// it drops the column, and that is what carried is from then on: no column,
+// nothing to run, and a role a tenant narrows afterwards stays narrowed.
+//
+// A process stopped anywhere leaves the column, and the next migration does
+// again what is left. A row whose fields already refer to what its old value
+// gives -- written, and stopped before the old column was emptied -- is
+// written nothing and recorded nothing again: only its old column is emptied.
+// A role that covers `Portrait` already is passed over. A value that cannot
+// be read as a picture keeps the column, and is said at WARN at every
+// migration, with the row's identifier, until somebody resolves it; until
+// then the roles are asked again at each, so one narrowed meanwhile is
+// widened again.
+//
+// An earlier build that migrates makes the column again, so a deployment
+// rolled back by image has it back, and the promotion after carries again:
+// what that build wrote meanwhile is read as any earlier build's is.
 package carry
 
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"uuid"
 
 	"github.com/lesomnus/otx/log"
 	"github.com/protobuf-orm/ent/dialect"
-	"google.golang.org/protobuf/encoding/protojson"
 
 	"github.com/lesomnus/payday/asset"
+	"github.com/lesomnus/payday/audit"
+	"github.com/lesomnus/payday/frame"
 	"github.com/lesomnus/payday/pdid"
 	"github.com/lesomnus/payday/pdpb"
+
+	"github.com/lesomnus/roster/internal/ent"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	"github.com/lesomnus/roster/internal/moment"
+	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/bare"
+	"github.com/lesomnus/roster/server/pd"
 )
 
 // Table and Column are where an earlier build kept a picture.
 const (
 	Table  = "holder"
 	Column = "portrait"
+)
+
+// The acts the migration's lines of the trail are, and why each was made.
+const (
+	CarriedPortrait = "roster.migrate.portrait"
+	WidenedRole     = "roster.migrate.role"
+	ForgottenFiles  = "roster.migrate.forgotten"
+
+	whyPortrait  = "the migration carried the picture out of the row and into the plane's file store"
+	whyTaken     = "the migration found the picture taken away on the row, and took it away"
+	whyRole      = "the migration added HolderService/Portrait: the role named HolderService/Get or List when a picture was on the rows those answer"
+	whyForgotten = "the migration found the person forgotten, and took the files the row still referred to"
+)
+
+// The methods a role is read for.
+var (
+	named    = []string{app.HolderService_Get_FullMethodName, app.HolderService_List_FullMethodName}
+	portrait = app.HolderService_Portrait_FullMethodName
 )
 
 // What a carried picture's file is called, and what it is: what `Portray`
@@ -74,67 +137,114 @@ const (
 // page is how many rows are read at a time.
 const page = 64
 
-// Carried is what [Portraits] did.
+// Plane is one plane's: its database, the store of this build on it, its
+// files and what its trail keeps.
+type Plane struct {
+	Db       *sql.DB
+	Dialect  string
+	Ent      *ent.Client
+	Files    *asset.Store
+	Contents audit.Contents
+}
+
+// Carried is what [Carry] did.
 type Carried struct {
 	// Pictures is the rows whose picture was moved into the store.
 	Pictures int
 
 	// Emptied is the rows whose old column held a portrait with no image in
-	// it -- a picture taken away -- and was set NULL.
+	// it -- a picture taken away -- and was set NULL, the two fields written
+	// as no picture.
 	Emptied int
 
 	// Left is the rows whose old column held something that is not a picture,
 	// left as it was and said in the log.
 	Left int
+
+	// Roles is the roles `Portrait` was added to.
+	Roles int
+
+	// Forgotten is the people forgotten whose fields were cleared, and Files
+	// the files erased with them.
+	Forgotten int
+	Files     int
+
+	// Dropped is whether the old column was dropped: everything carried.
+	Dropped bool
 }
 
-// Portraits carries each picture `db`'s `holder` rows hold in the old column
-// into `files`, as the package comment says. `dialect` is what `db` speaks.
-//
-// It is one plane's: its database and its own store.
-func Portraits(ctx context.Context, db *sql.DB, d string, files *asset.Store) (Carried, error) {
+// Carry does on `p` what the package comment says, where the old column is
+// there, and nothing where it is not.
+func Carry(ctx context.Context, p Plane) (Carried, error) {
 	var out Carried
 
-	there, err := hasColumn(ctx, db, d)
+	there, err := hasColumn(ctx, p.Db, p.Dialect)
 	if err != nil || !there {
 		return out, err
 	}
-	if files == nil {
-		return out, errors.New("carry: there are pictures to carry and no store to carry them into")
+	ctx = bare.TrustAdmission(ctx)
+
+	if err := portraits(ctx, p, &out); err != nil {
+		return out, err
+	}
+	if err := roles(ctx, p, &out); err != nil {
+		return out, err
+	}
+	if err := forgotten(ctx, p, &out); err != nil {
+		return out, err
 	}
 
+	// Everything carried is no value left in the column.
+	var n int
+	if err := p.Db.QueryRowContext(ctx, fmt.Sprintf(`SELECT count(*) FROM %s WHERE %s IS NOT NULL`, Table, Column)).Scan(&n); err != nil {
+		return out, fmt.Errorf("carry: what is left: %w", err)
+	}
+	if n > 0 {
+		log.From(ctx).WarnContext(ctx, "carry: unfinished: a value that is not a picture keeps the old column, and the carry runs again at every migration, roles with it, until it is resolved",
+			slog.Int("left", n))
+
+		return out, nil
+	}
+	if _, err := p.Db.ExecContext(ctx, fmt.Sprintf(`ALTER TABLE %s DROP COLUMN %s`, Table, Column)); err != nil {
+		return out, fmt.Errorf("carry: the old column, all carried: %w", err)
+	}
+	out.Dropped = true
+
+	return out, nil
+}
+
+// row is one row still to carry: its identifier as the driver handed it, and
+// the old value.
+type row struct {
+	id    any
+	value string
+}
+
+func portraits(ctx context.Context, p Plane, out *Carried) error {
 	// The rows still to carry, a page at a time, in the order of their
 	// identifier. A row left as it was is passed over by the next page's
 	// bound and not read again.
 	var after any
 	for {
-		rows, err := next(ctx, db, d, after)
+		rows, err := next(ctx, p.Db, p.Dialect, after)
 		if err != nil {
-			return out, err
+			return err
 		}
 		if len(rows) == 0 {
-			return out, nil
+			return nil
 		}
 		after = rows[len(rows)-1].id
 
 		for _, r := range rows {
-			if err := carry(ctx, db, d, files, r, &out); err != nil {
-				return out, err
+			if err := carry(ctx, p, r, out); err != nil {
+				return err
 			}
 		}
 	}
 }
 
-// row is one row still to carry: its identifier as the driver handed it,
-// handed back in the statement that writes it, its tenant, and the old value.
-type row struct {
-	id     any
-	tenant any
-	value  string
-}
-
 func next(ctx context.Context, db *sql.DB, d string, after any) ([]row, error) {
-	q := fmt.Sprintf(`SELECT id, tenant_id, %s FROM %s WHERE %s IS NOT NULL`, Column, Table, Column)
+	q := fmt.Sprintf(`SELECT id, %s FROM %s WHERE %s IS NOT NULL`, Column, Table, Column)
 	args := []any{}
 	if after != nil {
 		q += ` AND id > ` + bind(d, 1)
@@ -152,7 +262,7 @@ func next(ctx context.Context, db *sql.DB, d string, after any) ([]row, error) {
 	for rs.Next() {
 		var r row
 		var v []byte
-		if err := rs.Scan(&r.id, &r.tenant, &v); err != nil {
+		if err := rs.Scan(&r.id, &v); err != nil {
 			return nil, fmt.Errorf("carry: the pictures to carry: %w", err)
 		}
 		r.value = string(v)
@@ -163,7 +273,7 @@ func next(ctx context.Context, db *sql.DB, d string, after any) ([]row, error) {
 }
 
 // carry is one row.
-func carry(ctx context.Context, db *sql.DB, d string, files *asset.Store, r row, out *Carried) error {
+func carry(ctx context.Context, p Plane, r row, out *Carried) error {
 	who, err := idOf(r.id)
 	if err != nil {
 		return fmt.Errorf("carry: a holder's identifier: %w", err)
@@ -177,11 +287,22 @@ func carry(ctx context.Context, db *sql.DB, d string, files *asset.Store, r row,
 		return nil
 	}
 
+	v, err := p.Ent.Holder.Query().Where(entholder.IdEQ(who.Uuid())).Only(ctx)
+	if err != nil {
+		return fmt.Errorf("carry: %s: %w", who, err)
+	}
+
 	if b == nil {
-		// A picture taken away, kept as one with no renditions: nothing to
-		// carry, and nothing left to say.
-		n, err := exec(ctx, db, fmt.Sprintf(`UPDATE %s SET %s = NULL WHERE id = %s AND %s IS NOT NULL`,
-			Table, Column, bind(d, 1), Column), r.id)
+		// A picture taken away, kept as one with no renditions, whichever
+		// build took it: no picture in either field.
+		if v.PortraitSmall.HasRef() || v.PortraitLarge.HasRef() {
+			if err := write(ctx, p, who, CarriedPortrait, whyTaken, func(u *ent.HolderUpdateOne) *ent.HolderUpdateOne {
+				return u.SetPortraitSmall(&pdpb.Asset{}).SetPortraitLarge(&pdpb.Asset{})
+			}); err != nil {
+				return err
+			}
+		}
+		n, err := empty(ctx, p, r.id)
 		if err != nil {
 			return fmt.Errorf("carry: %s: %w", who, err)
 		}
@@ -190,30 +311,29 @@ func carry(ctx context.Context, db *sql.DB, d string, files *asset.Store, r row,
 		return nil
 	}
 
-	tenant, err := idOf(r.tenant)
-	if err != nil {
-		return fmt.Errorf("carry: %s: its tenant: %w", who, err)
-	}
-	up, _, err := files.Upload(ctx, tenant, bytes.NewReader(b))
-	if err != nil {
-		return fmt.Errorf("carry: %s: %w", who, err)
-	}
-	up.SetName(fileName)
-	up.SetMediaType(mediaType)
-	kept, err := files.Claim(ctx, tenant, up)
-	if err != nil {
-		return fmt.Errorf("carry: %s: %w", who, err)
-	}
-	v, err := valueOf(kept)
-	if err != nil {
-		return err
+	// Written and stopped before the old column was emptied: what the row
+	// refers to is what the old value gives, and only the old column is left.
+	digest := digestOf(b)
+	if v.PortraitSmall.GetRef().GetDigest() != digest || v.PortraitLarge.GetRef().GetDigest() != digest {
+		tenant := pdid.Id(v.TenantId)
+		up, _, err := p.Files.Upload(ctx, tenant, bytes.NewReader(b))
+		if err != nil {
+			return fmt.Errorf("carry: %s: %w", who, err)
+		}
+		up.SetName(fileName)
+		up.SetMediaType(mediaType)
+		kept, err := p.Files.Claim(ctx, tenant, up)
+		if err != nil {
+			return fmt.Errorf("carry: %s: %w", who, err)
+		}
+		if err := write(ctx, p, who, CarriedPortrait, whyPortrait, func(u *ent.HolderUpdateOne) *ent.HolderUpdateOne {
+			return u.SetPortraitSmall(kept).SetPortraitLarge(kept)
+		}); err != nil {
+			return err
+		}
 	}
 
-	// One statement, and only where the old value is still there: the two
-	// fields written and the old column emptied together, so no moment has
-	// the picture in neither.
-	n, err := exec(ctx, db, fmt.Sprintf(`UPDATE %s SET portrait_small = %s, portrait_large = %s, %s = NULL WHERE id = %s AND %s IS NOT NULL`,
-		Table, bind(d, 1), bind(d, 2), Column, bind(d, 3), Column), v, v, r.id)
+	n, err := empty(ctx, p, r.id)
 	if err != nil {
 		return fmt.Errorf("carry: %s: %w", who, err)
 	}
@@ -222,8 +342,44 @@ func carry(ctx context.Context, db *sql.DB, d string, files *asset.Store, r row,
 	return nil
 }
 
-func exec(ctx context.Context, db *sql.DB, q string, args ...any) (int, error) {
-	res, err := db.ExecContext(ctx, q, args...)
+// write is one holder's row written as `set` says, and recorded as `act` for
+// `why`, in one transaction.
+func write(ctx context.Context, p Plane, who pdid.Id, act, why string, set func(*ent.HolderUpdateOne) *ent.HolderUpdateOne) error {
+	return recorded(ctx, p, who, act, why, func(ctx context.Context, tx *ent.Tx) error {
+		return set(tx.Holder.UpdateOneId(who.Uuid())).SetDateUpdated(moment.Now()).Exec(ctx)
+	})
+}
+
+// recorded runs `w` and records the row `id` as it leaves it, in one
+// transaction: as `server/forget` writes and records its own.
+func recorded(ctx context.Context, p Plane, id pdid.Id, act, why string, w func(context.Context, *ent.Tx) error) error {
+	ctx, err := audit.Because(ctx, why)
+	if err != nil {
+		return err
+	}
+	tx, err := p.Ent.Tx(ctx)
+	if err != nil {
+		return fmt.Errorf("carry: %s: %w", id, err)
+	}
+	if err := w(ctx, tx); err != nil {
+		_ = tx.Rollback()
+		return fmt.Errorf("carry: %s: %w", id, err)
+	}
+	if _, err := pd.Record(ctx, tx.Client(), p.Contents, act, []pdid.Id{id}); err != nil {
+		_ = tx.Rollback()
+		return fmt.Errorf("carry: %s: the trail: %w", id, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("carry: %s: %w", id, err)
+	}
+
+	return nil
+}
+
+// empty sets a row's old column NULL: what it held is in the row's fields.
+func empty(ctx context.Context, p Plane, id any) (int, error) {
+	res, err := p.Db.ExecContext(ctx, fmt.Sprintf(`UPDATE %s SET %s = NULL WHERE id = %s AND %s IS NOT NULL`,
+		Table, Column, bind(p.Dialect, 1), Column), id)
 	if err != nil {
 		return 0, err
 	}
@@ -232,10 +388,100 @@ func exec(ctx context.Context, db *sql.DB, q string, args ...any) (int, error) {
 	return int(n), err
 }
 
-// portrait is the old column's value as an earlier build wrote it: the
+// roles adds `Portrait` to each role of roster's that names `Get` or `List`
+// and covers it not.
+func roles(ctx context.Context, p Plane, out *Carried) error {
+	vs, err := p.Ent.Role.Query().All(ctx)
+	if err != nil {
+		return fmt.Errorf("carry: the roles: %w", err)
+	}
+	for _, v := range vs {
+		if v.AppId != (uuid.UUID{}) || !Widens(v.Methods) {
+			continue
+		}
+		id := pdid.Id(v.Id)
+		methods := append(slices.Clone(v.Methods), portrait)
+		if err := recorded(ctx, p, id, WidenedRole, whyRole, func(ctx context.Context, tx *ent.Tx) error {
+			return tx.Role.UpdateOneId(v.Id).SetMethods(methods).SetDateUpdated(moment.Now()).Exec(ctx)
+		}); err != nil {
+			return err
+		}
+		out.Roles++
+		log.From(ctx).InfoContext(ctx, "carry: a role that showed pictures is given HolderService/Portrait",
+			slog.String("tenant", pdid.Id(v.TenantId).String()), slog.String("alias", v.Alias), slog.String("role", id.String()))
+	}
+
+	return nil
+}
+
+// Widens is whether a role holding `methods` is given `Portrait`: it names
+// `Get` or `List` exactly, and nothing it holds covers `Portrait`.
+func Widens(methods []string) bool {
+	if !slices.ContainsFunc(methods, func(m string) bool { return slices.Contains(named, m) }) {
+		return false
+	}
+
+	return !slices.ContainsFunc(methods, func(m string) bool { return frame.Covers(m, portrait) })
+}
+
+// forgotten clears the fields of each person forgotten whose row still
+// refers to a file, and erases the files once that is written. Forgotten is
+// what `server/forget` finds it to be: erased, and no alias.
+func forgotten(ctx context.Context, p Plane, out *Carried) error {
+	vs, err := p.Ent.Holder.Query().
+		Where(
+			entholder.DateErasedNotNil(),
+			entholder.AliasEQ(""),
+			entholder.Or(entholder.PortraitSmallNotNil(), entholder.PortraitLargeNotNil()),
+		).
+		All(ctx)
+	if err != nil {
+		return fmt.Errorf("carry: who was forgotten: %w", err)
+	}
+	for _, v := range vs {
+		var digests []string
+		for _, a := range []*pdpb.Asset{v.PortraitSmall, v.PortraitLarge} {
+			if d := a.GetRef().GetDigest(); d != "" && !slices.Contains(digests, d) {
+				digests = append(digests, d)
+			}
+		}
+		if len(digests) == 0 {
+			continue
+		}
+
+		who := pdid.Id(v.Id)
+		if err := write(ctx, p, who, ForgottenFiles, whyForgotten, func(u *ent.HolderUpdateOne) *ent.HolderUpdateOne {
+			return u.ClearPortraitSmall().ClearPortraitLarge()
+		}); err != nil {
+			return err
+		}
+		out.Forgotten++
+
+		// After the commit, as `server/forget` erases them: a rollback brings
+		// rows back and no file. What fails is left to the files' pass.
+		erased, _, err := pd.AssetErase(ctx, p.Ent, p.Files, pdid.Id(v.TenantId), digests)
+		if err != nil {
+			log.From(ctx).WarnContext(ctx, "carry: a forgotten person's files are left for the files' pass to take",
+				slog.String("holder", who.String()), slog.Any("err", err))
+		}
+		out.Files += len(erased)
+		log.From(ctx).InfoContext(ctx, "carry: somebody forgotten no longer refers to a picture",
+			slog.String("holder", who.String()), slog.Int("files", len(erased)))
+	}
+
+	return nil
+}
+
+// digestOf is the digest the store files `b` under.
+func digestOf(b []byte) string {
+	sum := sha256.Sum256(b)
+	return "sha256:" + hex.EncodeToString(sum[:])
+}
+
+// oldPortrait is the old column's value as an earlier build wrote it: the
 // canonical protobuf JSON of a message `Portrait` with `renditions`, each a
 // `size` in pixels and a `uri`. Its names were the storage.
-type portrait struct {
+type oldPortrait struct {
 	Renditions []struct {
 		Size uint32 `json:"size"`
 		URI  string `json:"uri"`
@@ -245,7 +491,7 @@ type portrait struct {
 // largest is the JPEG of the largest rendition `v` holds, and nil for a
 // portrait that holds none.
 func largest(v string) ([]byte, error) {
-	var p portrait
+	var p oldPortrait
 	if err := json.Unmarshal([]byte(v), &p); err != nil {
 		return nil, fmt.Errorf("not a portrait: %w", err)
 	}
@@ -273,17 +519,6 @@ func largest(v string) ([]byte, error) {
 	}
 
 	return b, nil
-}
-
-// valueOf is `a` as the column holds it: what the generated store writes, the
-// canonical protobuf JSON of the message (`entpb.ValueScanner`).
-func valueOf(a *pdpb.Asset) (string, error) {
-	b, err := protojson.Marshal(a)
-	if err != nil {
-		return "", err
-	}
-
-	return string(b), nil
 }
 
 // idOf is an identifier as the driver handed it: sixteen bytes, or its text.

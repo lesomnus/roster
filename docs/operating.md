@@ -2947,6 +2947,9 @@ name is. These are all of them, and the row each line is about is the one its
 | `roster.host.release` | a proof of a name another tenant holds (`HostService/Add`), which takes it from them | the host that held it, on its own tenant's trail |
 | `roster.hostproof.expire` | the claims' sweep, of a claim to a name past `date_expired` | the host proof (`HostProof`) |
 | `roster.link.expire` | the sweep of links, of one past `date_expired` | the link |
+| `roster.migrate.forgotten` | the migration from a build that kept pictures on the row ([Pictures](#pictures)): somebody forgotten whose row still referred to a picture, both fields cleared | the person |
+| `roster.migrate.portrait` | the same migration: a picture carried into the store, or one taken away written as none | the person |
+| `roster.migrate.role` | the same migration: a role that named `HolderService/Get` or `/List` given `HolderService/Portrait` | the role |
 | `roster.session.end` | a sign-out at roster's own door | the session |
 | `roster.session.expire` | the sessions' sweep | the session |
 | `roster.session.mint` | a sign-in at roster's own door | the session |

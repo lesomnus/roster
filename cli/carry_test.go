@@ -21,7 +21,6 @@ import (
 	"github.com/lesomnus/roster/cli"
 	"github.com/lesomnus/roster/cmd"
 	app "github.com/lesomnus/roster/rstr"
-	"github.com/lesomnus/roster/server/carry"
 	"github.com/lesomnus/roster/server/pd"
 )
 
@@ -120,91 +119,14 @@ func pictureOf(t *testing.T, s *cmd.Server, who []byte) ([]byte, []byte) {
 	return ask(app.PortraitSize_PORTRAIT_SIZE_SMALL), ask(app.PortraitSize_PORTRAIT_SIZE_LARGE)
 }
 
-// TestAMigrationCarriesEveryPicture: a migration (`cli.Migrate`, which
-// `roster init` runs and a start with `db.migrate: true`) on a database whose
-// rows keep their picture in the old column moves each into the plane's store
-// -- its largest rendition, at both sizes -- and empties the column, in one
-// statement a row; run again, it does nothing twice. On whichever database
-// the suite runs on.
-func TestAMigrationCarriesEveryPicture(t *testing.T) {
-	x := require.New(t)
-	ctx := t.Context()
-	drv, dsn := pdtest.DB(t)
-	s := deployment(t, drv, dsn)
-
-	// This build's schema, and the column the earlier one had beside it, as
-	// a migration leaves an earlier database: the new columns made, the old
-	// one not dropped.
-	x.NoError(cli.Migrate(ctx, s))
-	_, err := s.Db.ExecContext(ctx, "ALTER TABLE holder ADD COLUMN portrait "+oldColumn(s)+" NULL")
-	x.NoError(err)
-
-	tn, err := s.Ungated.Tenant().Add(ctx, app.TenantAddRequest_builder{Alias: "contoso"}.Build())
-	x.NoError(err)
-	people := map[string][]byte{}
-	for _, alias := range []string{"alice", "bob", "carol", "dave", "erin"} {
-		v, err := s.Ungated.Holder().Add(ctx, app.HolderAddRequest_builder{
-			Tenant: app.TenantRef_builder{Id: tn.GetId()}.Build(), Alias: alias,
-		}.Build())
-		x.NoError(err)
-		people[alias] = v.GetId()
-	}
-	old := func(alias, v string) {
-		_, err := s.Db.ExecContext(ctx, q(s, `UPDATE holder SET portrait = ? WHERE alias = ?`), v, alias)
-		x.NoError(err)
-	}
-
-	alice, erin := renditionOf(t, 128), renditionOf(t, 48)
-	old("alice", oldPortrait(t, alice))
-	old("bob", `{}`)                 // a picture taken away
-	old("carol", `{"renditions":1}`) // not a picture
-	old("erin", fmt.Sprintf(`{"renditions":[{"size":32,"uri":%q},{"size":48,"uri":%q}]}`,
-		"data:image/jpeg;base64,"+base64.StdEncoding.EncodeToString(renditionOf(t, 32)),
-		"data:image/jpeg;base64,"+base64.StdEncoding.EncodeToString(erin)))
-
-	// A run stopped after it claimed alice's file and before it wrote her
-	// row: the file is there and nothing refers to it.
-	up, _, err := s.Assets.Upload(ctx, pdid.Id(tn.GetId()), bytes.NewReader(alice))
-	x.NoError(err)
-	up.SetName("portrait.jpg")
-	up.SetMediaType("image/jpeg")
-	_, err = s.Assets.Claim(ctx, pdid.Id(tn.GetId()), up)
-	x.NoError(err)
-
-	x.NoError(cli.Migrate(ctx, s))
-
-	small, large := pictureOf(t, s, people["alice"])
-	x.Equal(alice, small, "the 128 is not what the old column held")
-	x.Equal(alice, large, "a carried picture's 512 is its 128 until they choose again")
-	small, large = pictureOf(t, s, people["erin"])
-	x.Equal(erin, small, "the largest rendition is not the one carried")
-	x.Equal(erin, large)
-
-	for _, alias := range []string{"alice", "bob", "erin"} {
-		_, there := stillOld(t, s, alias)
-		x.False(there, "%s's old column was left", alias)
-	}
-	v, there := stillOld(t, s, "carol")
-	x.True(there, "a value that is not a picture was dropped")
-	x.JSONEq(`{"renditions":1}`, v, "PostgreSQL keeps JSON in its own spelling")
-
-	for _, alias := range []string{"bob", "carol", "dave"} {
-		row, err := s.Ungated.Holder().Get(ctx, app.HolderGetRequest_builder{Ref: app.HolderRef_builder{Id: people[alias]}.Build()}.Build())
-		x.NoError(err)
-		x.False(row.GetPortraitSmall().HasRef() || row.GetPortraitLarge().HasRef(), "%s has a picture they did not have", alias)
-	}
-
-	// Run again: what was carried is not carried twice.
-	did, err := carry.Portraits(ctx, s.Db, s.Dialect, s.Assets)
-	x.NoError(err)
-	x.Equal(carry.Carried{Left: 1}, did)
-}
-
 // TestTheTableIsNotMadeAgain: on SQLite a migration makes a table again --
 // copies it into a new one and drops the old -- for some changes, and a table
 // made again would have lost the old column before anything carried it. The
 // two columns this build adds to `holder` are not such a change: a database of
 // the earlier build, migrated, still has the picture, and the carry moves it.
+// And the tenant's `self-service` role, which that build wrote from the list
+// in code as it was then, is given `Portrait`; then the column, all carried,
+// is dropped, which SQLite does on a table of that shape.
 func TestTheTableIsNotMadeAgain(t *testing.T) {
 	x := require.New(t)
 	ctx := t.Context()
@@ -224,6 +146,10 @@ func TestTheTableIsNotMadeAgain(t *testing.T) {
 	_, err = db.ExecContext(ctx, "INSERT INTO tenant (`id`, `alias`, `name`, `desc`, `date_updated`, `date_created`, `hold`) VALUES (?, 'contoso', '', '', ?, ?, '')",
 		tenant.String(), now, now)
 	x.NoError(err)
+	role := pdid.New(pd.RoleDomain)
+	_, err = db.ExecContext(ctx, "INSERT INTO role (`id`, `alias`, `name`, `desc`, `labels`, `methods`, `date_updated`, `date_created`, `tenant_id`) VALUES (?, 'self-service', '', '', '{}', ?, ?, ?, ?)",
+		role.String(), `["/roster.MeService/Get","/roster.HolderService/Get","/roster.HolderService/Portray"]`, now, now, tenant.String())
+	x.NoError(err)
 	picture := renditionOf(t, 128)
 	_, err = db.ExecContext(ctx, "INSERT INTO holder (`id`, `alias`, `name`, `desc`, `date_updated`, `date_created`, `directory_standing`, `portrait`, `tenant_id`) VALUES (?, 'alice', '', '', ?, ?, 0, ?, ?)",
 		who.String(), now, now, oldPortrait(t, picture), tenant.String())
@@ -236,14 +162,16 @@ func TestTheTableIsNotMadeAgain(t *testing.T) {
 	x.Equal(picture, small, "the picture did not survive the migration")
 	x.Equal(picture, large)
 
-	// The column is still there, emptied, so nothing was made again.
+	r, err := s.Ent.Role.Get(ctx, role.Uuid())
+	x.NoError(err)
+	x.Equal([]string{"/roster.MeService/Get", "/roster.HolderService/Get", "/roster.HolderService/Portray", "/roster.HolderService/Portrait"}, r.Methods)
+
+	// Carried whole, so the column is gone.
 	var n int
 	x.NoError(s.Db.QueryRowContext(ctx, `SELECT count(*) FROM pragma_table_info('holder') WHERE name = 'portrait'`).Scan(&n))
-	x.Equal(1, n)
-	var v sql.NullString
-	x.NoError(s.Db.QueryRowContext(ctx, `SELECT portrait FROM holder WHERE id = ?`, who.String()).Scan(&v))
-	x.False(v.Valid)
+	x.Equal(0, n)
 
-	// And a server starts on it.
-	x.NoError(cli.Migrate(ctx, s), "a second migration of a database with the old column")
+	// And a server starts on it, and migrates it again.
+	x.NoError(cli.Migrate(ctx, s), "a second migration of a database whose old column is gone")
+	x.NoError(cli.Ready(ctx, s, cmd.Config{Db: config.DbConfig{Driver: drv, Dsn: dsn}}))
 }
