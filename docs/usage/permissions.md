@@ -38,7 +38,13 @@ versions agree about what somebody holds.
 answers the picture's bytes, and which a page asks before it draws one -- with
 nothing to ask about, it draws the placeholder. So a role, key or delegation
 that names `HolderService/Get` and is to show pictures names
-`HolderService/Portrait` too; `HolderService/*` has it. Whom it answers about
+`HolderService/Portrait` too; `HolderService/*` has it. That is so of a role
+written from this build on: a role an earlier build kept, when a picture was
+on the rows `Get` and `List` answered, is given `Portrait` by the migration if
+it names either of them exactly and covers no `Portrait` -- the `self-service`
+role of every tenant among them -- and the trail says so, as the migration's
+([operating.md](../operating.md#pictures)). A key's list and a delegation's
+are not carried. Whom it answers about
 is whom `Get` does, and everybody may see their own
 ([What somebody does to their own account](#what-somebody-does-to-their-own-account)).
 

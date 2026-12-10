@@ -116,17 +116,25 @@ func newCmdAccountProvision(c *cmd.Config) *xli.Command {
 				out = "/run/roster-account"
 			}
 
-			s, err := built(ctx, *c)
+			s, err := unnamed(ctx, *c)
 			if err != nil {
 				return err
 			}
 			defer s.Close()
+			if err := namedTooEarly(ctx, c, s); err != nil {
+				return err
+			}
 
 			// Both planes, the way `serve` says it: this runs beside the server
 			// on a fresh volume, and `login provision` learned on an empty
 			// cluster what a command that assumes the tables are there does on
 			// the first boot it exists for.
-			if err := Ready(ctx, s, *c); err != nil {
+			if err := Ready(told(ctx, cl), s, *c); err != nil {
+				return err
+			}
+
+			// Who `--as` names, now that both planes are this build's shape.
+			if _, err := namedAt(ctx, c, s); err != nil {
 				return err
 			}
 

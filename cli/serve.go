@@ -66,7 +66,7 @@ func Ready(ctx context.Context, s *cmd.Server, c cmd.Config) error {
 	// Named, because the two databases are configured in two blocks and an
 	// error saying a table is missing says nothing about which of them to go
 	// and look at -- and what it logs, for the same reason.
-	if err := ready(log.Into(ctx, log.From(ctx).With(slog.String("plane", "control"))), s.Control, c.Control.Db, "control"); err != nil {
+	if err := ready(ctx, s.Control, c.Control.Db, "control"); err != nil {
 		return fmt.Errorf("control: %w", err)
 	}
 
@@ -82,6 +82,9 @@ func Ready(ctx context.Context, s *cmd.Server, c cmd.Config) error {
 // dialect it speaks and the client -- and re-deriving any of them from the
 // configuration would be a second answer to a question already answered.
 func ready(ctx context.Context, s *cmd.Server, c config.DbConfig, plane string) error {
+	// Every line it says names the plane, whichever command asks: the two
+	// are two databases.
+	ctx = onPlane(ctx, plane)
 	if c.Migrate {
 		return migrate(ctx, s)
 	}
@@ -275,7 +278,7 @@ func NewCmdServe(c *cmd.Config) *xli.Command {
 // the page, so what it wants is `wasm/schema`, which is the same tables as a
 // script.
 func Migrate(ctx context.Context, s *cmd.Server) error {
-	if err := migrate(ctx, s); err != nil {
+	if err := migrate(onPlane(ctx, "data"), s); err != nil {
 		return err
 	}
 	if s.Control == nil {
@@ -285,7 +288,7 @@ func Migrate(ctx context.Context, s *cmd.Server) error {
 	// Both planes, named, because they are two databases configured in two
 	// blocks and an error about a table says nothing about which of them to go
 	// and look at.
-	if err := migrate(ctx, s.Control); err != nil {
+	if err := migrate(onPlane(ctx, "control"), s.Control); err != nil {
 		return fmt.Errorf("control: %w", err)
 	}
 
@@ -368,21 +371,24 @@ func migrate(ctx context.Context, s *cmd.Server) error {
 		return err
 	}
 
-	// And what an earlier build kept on the row that this one keeps as a
-	// file: a person's picture, out of a column this build no longer
-	// declares and into this plane's store (`server/carry`). After the schema
-	// is made, because the two columns it writes are this build's; and the
-	// old one is still there then, on SQLite as on PostgreSQL, since adding
-	// two columns does not make the table again. Run again, it carries what
-	// is left and nothing twice; on a database this build made it does
-	// nothing.
-	did, err := carry.Portraits(ctx, s.Db, s.Dialect, s.Assets)
+	// And what an earlier build stored that this one reads otherwise
+	// (`server/carry`): a person's picture, out of a column this build no
+	// longer declares and into this plane's store; the roles that showed it,
+	// given the method that reads it now; and somebody an earlier build forgot
+	// meanwhile, whose row still refers to files. After the schema is made,
+	// because what it writes is rows of this build's shape, written and
+	// recorded on the trail as any write is. Where the old column is not there
+	// -- a database this build made, or one whose carry finished and dropped
+	// it -- it does nothing.
+	did, err := carry.Carry(ctx, carry.Plane{Db: s.Db, Dialect: s.Dialect, Ent: s.Ent, Files: s.Assets, Contents: s.Contents()})
 	if err != nil {
 		return err
 	}
 	if did != (carry.Carried{}) {
-		log.From(ctx).InfoContext(ctx, "migrate: pictures carried into the file store",
-			slog.Int("pictures", did.Pictures), slog.Int("emptied", did.Emptied), slog.Int("left", did.Left))
+		log.From(ctx).InfoContext(ctx, "migrate: what an earlier build stored is carried",
+			slog.Int("pictures", did.Pictures), slog.Int("emptied", did.Emptied), slog.Int("left", did.Left),
+			slog.Int("roles", did.Roles), slog.Int("forgotten", did.Forgotten), slog.Int("files", did.Files),
+			slog.Bool("finished", did.Dropped))
 	}
 
 	return nil
@@ -532,4 +538,9 @@ func directory(c *cmd.Config, l net.Listener) (cmd.LdapConfig, appKeys, error) {
 	}
 
 	return lc, appKeys{keys: keys}, nil
+}
+
+// onPlane is `ctx` with a logger that names `plane` on every line.
+func onPlane(ctx context.Context, plane string) context.Context {
+	return log.Into(ctx, log.From(ctx).With(slog.String("plane", plane)))
 }
