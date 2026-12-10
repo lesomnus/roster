@@ -16,6 +16,7 @@ import (
 	"github.com/lesomnus/z"
 
 	"github.com/lesomnus/roster/internal/ent"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/core"
 	"github.com/lesomnus/roster/server/vouch"
@@ -312,7 +313,9 @@ func signsIn(ctx context.Context, at app.Server, db *ent.Client) (string, error)
 		if err != nil {
 			return "", fmt.Errorf("who signs in here: %w", err)
 		}
-		e, err := db.Holder.Get(ctx, who.Uuid())
+		e, err := db.Holder.Query().Where(entholder.IdEQ(who.Uuid())).
+			Select(entholder.FieldAlias, entholder.FieldDateErased).
+			Only(ctx)
 		if err != nil {
 			return fmt.Sprintf("%s signed in to its admin console, and was erased", who), nil
 		}

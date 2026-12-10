@@ -145,9 +145,12 @@ func (s *Server) Get(ctx context.Context, _ *app.MeGetRequest) (*app.MeGetRespon
 			"this credential is a deployment's key, and is nobody of a tenant until it names one")
 	}
 
+	// What this answers of their row and their tenant's, and nothing else:
+	// a holder's row carries the app's `data` and a portrait besides.
 	v, err := s.db.Holder.Query().
 		Where(holder.IdEQ(f.Actor.Uuid())).
-		WithTenant().
+		Select(holder.FieldAlias, holder.FieldName, holder.FieldProfile, holder.FieldTenantId).
+		WithTenant(func(q *ent.TenantQuery) { q.Select(tenant.FieldId) }).
 		Only(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
@@ -164,7 +167,7 @@ func (s *Server) Get(ctx context.Context, _ *app.MeGetRequest) (*app.MeGetRespon
 		Id:     f.Actor.Bytes(),
 		Tenant: f.Tenant.Bytes(),
 		Alias:  v.Alias,
-		Name:   called(v),
+		Name:   called(v.Profile, v.Name),
 	}
 
 	if res.Emails, err = s.emails(ctx, f.Actor); err != nil {
@@ -186,7 +189,7 @@ func (s *Server) Get(ctx context.Context, _ *app.MeGetRequest) (*app.MeGetRespon
 		return nil, err
 	}
 	if v.Edges.Tenant != nil {
-		if res.ProvisionedThrough, err = s.directoryOf(ctx, v); err != nil {
+		if res.ProvisionedThrough, err = s.directoryOf(ctx, v.Edges.Tenant.Id, v.Id); err != nil {
 			return nil, err
 		}
 	}
@@ -252,12 +255,12 @@ func (s *Server) Get(ctx context.Context, _ *app.MeGetRequest) (*app.MeGetRespon
 // So it is the display name where there is one, and what they were added as
 // where there is none -- which is how a directory is answered the same
 // question (`scim/user.go`).
-func called(v *ent.Holder) string {
-	if n := v.Profile.GetDisplayName(); n != "" {
+func called(profile *app.Profile, name string) string {
+	if n := profile.GetDisplayName(); n != "" {
 		return n
 	}
 
-	return v.Name
+	return name
 }
 
 // emails is every address roster holds for them, verified or not: the ones
@@ -538,7 +541,7 @@ func (s *Server) credentials(ctx context.Context, who pdid.Id) ([]*app.SignInCre
 func (s *Server) keys(ctx context.Context, who pdid.Id) ([]*app.SignInKey, error) {
 	vs, err := s.db.ApiKey.Query().
 		Where(apikey.DateErasedIsNil(), apikey.HasHolderWith(holder.IdEQ(who.Uuid()))).
-		WithApp().
+		WithApp(func(q *ent.HolderQuery) { q.Select(holder.FieldAlias) }).
 		Order(apikey.ByDateCreated(), apikey.ById()).
 		All(ctx)
 	if err != nil {
@@ -713,26 +716,39 @@ func (s *Server) Depart(ctx context.Context, confirm string, proved func(context
 	return s.erase(ctx, me)
 }
 
+// leaving is what the rules of leaving read of somebody and their tenant,
+// and all that is read: [Server.leaver] fetches these columns and no others.
+type leaving struct {
+	id     uuid.UUID
+	alias  string
+	labels map[string]string
+
+	// Whether their tenant is held, which stops the forget clock (#105).
+	held bool
+}
+
 // leaver is somebody about to leave, read, once their tenant has said it lets
 // them -- the first two of [Server.Leave]'s rules, which are about the person
 // and their tenant and not about the call.
-func (s *Server) leaver(ctx context.Context, who pdid.Id) (*ent.Holder, error) {
+func (s *Server) leaver(ctx context.Context, who pdid.Id) (leaving, error) {
 	me, err := s.db.Holder.Query().
 		Where(holder.IdEQ(who.Uuid()), holder.DateErasedIsNil()).
-		WithTenant().
+		Select(holder.FieldAlias, holder.FieldLabels, holder.FieldTenantId).
+		WithTenant(func(q *ent.TenantQuery) { q.Select(tenant.FieldConfig, tenant.FieldDateHeld) }).
 		Only(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
-			return nil, status.Error(codes.NotFound, "there is no such person any more")
+			return leaving{}, status.Error(codes.NotFound, "there is no such person any more")
 		}
 
-		return nil, err
+		return leaving{}, err
 	}
 
 	// The tenant's to offer, and off unless it said so: a directory a company
 	// provisions is the company's to empty. See `TenantConfig.leave`.
-	if t := me.Edges.Tenant; t == nil || !t.Config.GetLeave() {
-		return nil, status.Error(codes.PermissionDenied,
+	t := me.Edges.Tenant
+	if t == nil || !t.Config.GetLeave() {
+		return leaving{}, status.Error(codes.PermissionDenied,
 			"your organisation does not let its people delete their own account here; whoever runs it can")
 	}
 
@@ -740,23 +756,23 @@ func (s *Server) leaver(ctx context.Context, who pdid.Id) (*ent.Holder, error) {
 	// directory says when they leave. One who erased themselves would be
 	// somebody it can neither find nor make again until they are forgotten --
 	// and then makes again, with nothing of theirs.
-	by, err := s.directoryOf(ctx, me)
+	by, err := s.directoryOf(ctx, t.Id, me.Id)
 	if err != nil {
-		return nil, err
+		return leaving{}, err
 	}
 	if by != "" {
-		return nil, status.Errorf(codes.PermissionDenied,
+		return leaving{}, status.Errorf(codes.PermissionDenied,
 			"your organisation's directory keeps your account, through %s, and says when you leave; whoever runs it can", by)
 	}
 
-	return me, nil
+	return leaving{id: me.Id, alias: me.Alias, labels: me.Labels, held: t.DateHeld != nil}, nil
 }
 
 // meant is the last two of the rules: the alias typed, so that nothing does
 // this by accident, and no file declaring the row.
-func meant(me *ent.Holder, confirm string) error {
-	if confirm != me.Alias {
-		return pderr.Invalidf("confirm", "your alias, %q, as it is: that this is meant", me.Alias)
+func meant(me leaving, confirm string) error {
+	if confirm != me.alias {
+		return pderr.Invalidf("confirm", "your alias, %q, as it is: that this is meant", me.alias)
 	}
 
 	return declared(me)
@@ -766,8 +782,8 @@ func meant(me *ent.Holder, confirm string) error {
 // `HolderService.Erase`'s rule -- asked here first, among the rules about the
 // person, so that it is said before a proof is spent on a leaving that will
 // be refused ([Server.Depart], [Server.MayLeave]).
-func declared(me *ent.Holder) error {
-	if by, ok := me.Labels[declaredBy]; ok {
+func declared(me leaving) error {
+	if by, ok := me.labels[declaredBy]; ok {
 		return status.Errorf(codes.FailedPrecondition,
 			"this account is declared in %s and is removed from there, not here", by)
 	}
@@ -790,8 +806,8 @@ func declared(me *ent.Holder) error {
 // sign-in the call came with included; and they are who has to give it to
 // somebody else. A refusal at the erase, that one or any other, now leaves
 // them as they were.
-func (s *Server) erase(ctx context.Context, me *ent.Holder) (*app.MeLeaveResponse, error) {
-	ref := app.HolderRef_builder{Id: pdid.Id(me.Id).Bytes()}.Build()
+func (s *Server) erase(ctx context.Context, me leaving) (*app.MeLeaveResponse, error) {
+	ref := app.HolderRef_builder{Id: pdid.Id(me.id).Bytes()}.Build()
 
 	// The stack again, on a transaction of this call's own, which is what an
 	// RPC that writes several rows as one does (`cmd/init.go`): every rule the
@@ -834,7 +850,7 @@ func (s *Server) erase(ctx context.Context, me *ent.Holder) (*app.MeLeaveRespons
 	// What they are told is what a read of them gives, and what the forget
 	// clock is counted from (`forget.Due`).
 	erased, err := ent.NewClient(ent.Driver(drv)).Holder.Query().
-		Where(holder.IdEQ(me.Id)).
+		Where(holder.IdEQ(me.id)).
 		Select(holder.FieldDateErased).
 		Only(ctx)
 	if err != nil {
@@ -851,21 +867,22 @@ func (s *Server) erase(ctx context.Context, me *ent.Holder) (*app.MeLeaveRespons
 	out := app.MeLeaveResponse_builder{DateErased: timestamppb.New(at)}.Build()
 	// A hold on the tenant stops the forget clock for its people (#105), so a
 	// date said now would be a promise the hold is there to break.
-	if s.forgetAfter > 0 && me.Edges.Tenant.DateHeld == nil {
+	if s.forgetAfter > 0 && !me.held {
 		out.SetDateForgotten(timestamppb.New(at.Add(s.forgetAfter)))
 	}
 
 	return out, nil
 }
 
-// directoryOf is the connection somebody's tenant's directory provisions them
-// through, and empty when it provisions nobody or not them. The people a
+// directoryOf is the connection the directory of tenant `of` provisions
+// somebody of it, `who`, through, and empty when it provisions nobody or not
+// them. The people a
 // directory speaks for are the ones who sign in through that connection
 // (`server/core/directory.go`), whether it made them or found them there.
-func (s *Server) directoryOf(ctx context.Context, who *ent.Holder) (string, error) {
+func (s *Server) directoryOf(ctx context.Context, of, who uuid.UUID) (string, error) {
 	names, err := s.db.Connection.Query().
 		Where(
-			connection.HasTenantWith(tenant.IdEQ(who.Edges.Tenant.Id)),
+			connection.HasTenantWith(tenant.IdEQ(of)),
 			connection.Provisions(true),
 			connection.DateErasedIsNil(),
 		).
@@ -877,7 +894,7 @@ func (s *Server) directoryOf(ctx context.Context, who *ent.Holder) (string, erro
 
 	v, err := s.db.Identity.Query().
 		Where(
-			identity.HasHolderWith(holder.IdEQ(who.Id)),
+			identity.HasHolderWith(holder.IdEQ(who)),
 			identity.ProviderIn(names...),
 			identity.DateErasedIsNil(),
 		).

@@ -25,6 +25,8 @@ import (
 
 	"github.com/lesomnus/roster/internal/ent"
 	entapikey "github.com/lesomnus/roster/internal/ent/apikey"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/core"
 	"github.com/lesomnus/roster/server/keys"
@@ -503,8 +505,8 @@ func ListKeys(ctx context.Context, w io.Writer, at *Server, by Operator) error {
 		// than one that is a moment behind.
 		vs, err := at.Ent.ApiKey.Query().
 			Where(entapikey.DateErasedIsNil()).
-			WithHolder(func(q *ent.HolderQuery) { q.WithTenant() }).
-			WithApp(func(q *ent.HolderQuery) { q.WithTenant() }).
+			WithHolder(aliased).
+			WithApp(aliased).
 			All(ctx)
 		if err != nil {
 			return err
@@ -555,6 +557,12 @@ func ListKeys(ctx context.Context, w io.Writer, at *Server, by Operator) error {
 	_, err = io.WriteString(w, out.String())
 
 	return err
+}
+
+// aliased narrows a read of somebody to what [ListKeys] prints of them: their
+// alias, and their tenant's.
+func aliased(q *ent.HolderQuery) {
+	q.Select(entholder.FieldAlias).WithTenant(func(t *ent.TenantQuery) { t.Select(enttenant.FieldAlias) })
 }
 
 // keyPlane is the server holding the key with this identifier.

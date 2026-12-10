@@ -540,7 +540,7 @@ func NewCmdRestore(c *cmd.Config) *xli.Command {
 // row of the access record at all. Filed under their tenant, as a write of
 // their row through a server is.
 func restoredOne(ctx context.Context, s *cmd.Server, who pdid.Id, cs audit.Contents) error {
-	v, err := s.Ent.Holder.Get(ctx, who.Uuid())
+	v, err := s.Ent.Holder.Query().Where(entholder.IdEQ(who.Uuid())).Select(entholder.FieldTenantId).Only(ctx)
 	if err != nil {
 		return err
 	}
@@ -622,7 +622,11 @@ func whoIs(ctx context.Context, db *ent.Client, ref pdcmd.Ref) (pdid.Id, error) 
 		q = q.Where(entholder.HasTenantWith(enttenant.AliasEQ(ref.Tenant)))
 	}
 
-	vs, err := q.WithTenant().Limit(many + 1).All(ctx)
+	vs, err := q.
+		Select(entholder.FieldDateErased).
+		WithTenant(func(q *ent.TenantQuery) { q.Select(enttenant.FieldAlias) }).
+		Limit(many + 1).
+		All(ctx)
 	if err != nil {
 		return pdid.Nil, err
 	}

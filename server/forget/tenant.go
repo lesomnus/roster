@@ -195,7 +195,7 @@ func DestroyTenant(ctx context.Context, db *ent.Client, t pdid.Id, p trail.Polic
 		return out, err
 	}
 	for _, h := range who {
-		res, err := forget(ctx, db, pdid.Id(h), p, cs, q, func(_ *ent.Holder, in *ent.Tenant) error { return unheld(in) })
+		res, err := forget(ctx, db, pdid.Id(h), p, cs, q, func(_ person, in *ent.Tenant) error { return unheld(in) })
 		if errors.Is(err, ErrHeld) {
 			return out, err
 		}

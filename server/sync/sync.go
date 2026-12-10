@@ -157,6 +157,7 @@ import (
 
 	"github.com/lesomnus/roster/internal/ent"
 	"github.com/lesomnus/roster/internal/ent/holder"
+	"github.com/lesomnus/roster/internal/ent/tenant"
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/pd"
@@ -220,7 +221,10 @@ func Erased(db *ent.Client, narrow bare.Scope) Gone {
 		if p != nil {
 			q = q.Where(p)
 		}
-		v, err := q.WithTenant().Only(ctx)
+		v, err := q.
+			Select(holder.FieldTenantId, holder.FieldDateInvalidated, holder.FieldDateDisabled, holder.FieldDateErased).
+			WithTenant(func(t *ent.TenantQuery) { t.Select(tenant.FieldDateClosed) }).
+			Only(ctx)
 		if ent.IsNotFound(err) {
 			return Left{}, false, nil
 		}
