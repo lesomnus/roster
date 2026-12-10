@@ -114,6 +114,10 @@ func Admin(s *Server) (app.Server, error) {
 			core.WithRestoreWithin(s.RestoreWithin),
 			core.WithDelegationLife(s.DelegationLife),
 
+			// The data plane's files, as its rows are: a picture an operator
+			// gives somebody is that person's, in their tenant's store.
+			core.WithAssets(s.Assets),
+
 			// The data plane's kind: the admin port mints `rt_` for a customer's
 			// person, the same key that plane serves through `MeService`.
 			core.WithPrefix(keys.PrefixTenant),

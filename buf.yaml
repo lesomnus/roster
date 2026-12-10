@@ -52,16 +52,7 @@ breaking:
     # a field going from implicit to explicit presence does not, since its bytes
     # and its JSON are the same either way.
     - FIELD_WIRE_JSON_COMPATIBLE_CARDINALITY
-    # For one change, in place of `FIELD_NO_DELETE` below: `orm` took out
-    # `RpcOptions.crud` and reserved its number (protobuf-orm/protobuf-orm#4),
-    # and this check reads the imports as well, where an `ignore_only` names
-    # this module's files alone. A field deleted and its number not reserved
-    # still fails. Out with the first change after this reaches `main`, with
-    # the `ignore_only` at the end (#531).
-    - FIELD_NO_DELETE_UNLESS_NUMBER_RESERVED
   except:
-    # For one change: see `FIELD_NO_DELETE_UNLESS_NUMBER_RESERVED` above.
-    - FIELD_NO_DELETE
     - MESSAGE_NO_DELETE
     - ENUM_NO_DELETE
     - SERVICE_NO_DELETE
@@ -91,58 +82,19 @@ breaking:
     # their pin (CLAUDE.md). From `v0.2.0` on, put it back: then it is a
     # compile error somebody else has to fix.
     - FIELD_SAME_CARDINALITY
-  # One change, on purpose and before the first app's launch (CLAUDE.md), in
-  # two steps (#531). roster moves onto the payday whose trail has `Add` and
-  # `Get` alone, since nothing patches, applies to or erases a row of it and
-  # its layer refused all three to everybody: `AuditService` loses `Patch`,
-  # `Apply` and `Erase`. And each entity names the verbs something serves or
-  # calls: `Apply` stays where a verb of roster's writes through it (`Role`,
-  # `Tenant`, `Connection`) and goes from the other twenty-two that had one,
-  # `Holder` among them; `TenantService` loses `Erase`, which no port served.
-  # Their requests and answers go with them. Nothing a caller was served
-  # moves.
+  # One change, on purpose and before the first app's launch (CLAUDE.md): a
+  # person's picture leaves the row for the plane's file store. `Holder`'s
+  # `portrait` (16, reserved) and the messages `Portrait` and `Rendition` go,
+  # and with them the field each generated request had for it; two
+  # `payday.Asset` fields and `HolderService/Portrait` come. Loft and levyan
+  # move their pin for it.
   #
   # Out with the first change after this reaches `main`, which is the only
   # baseline here, as #234 took #233's out: left in, it is a hole in the check
   # for the next change to those files.
   ignore_only:
-    RPC_NO_DELETE:
-      - proto/app/apikey_svc.g.proto
-      - proto/app/badge_svc.g.proto
-      - proto/app/consent_svc.g.proto
-      - proto/app/credential_svc.g.proto
-      - proto/app/delegation_svc.g.proto
-      - proto/app/email_svc.g.proto
-      - proto/app/group_svc.g.proto
-      - proto/app/host_svc.g.proto
-      - proto/app/identity_svc.g.proto
-      - proto/app/membership_svc.g.proto
-      - proto/app/nomination_svc.g.proto
-      - proto/app/phone_svc.g.proto
-      - proto/app/relation_svc.g.proto
-      - proto/app/role_svc.g.proto
-      - proto/app/site_svc.g.proto
-      - proto/app/team_svc.g.proto
-      - proto/roster/payday/audit_svc.g.proto
-      - proto/roster/payday/holder_svc.g.proto
-      - proto/roster/payday/tenant_svc.g.proto
     PACKAGE_MESSAGE_NO_DELETE:
-      - proto/app/apikey_svc.g.proto
-      - proto/app/badge_svc.g.proto
-      - proto/app/consent_svc.g.proto
-      - proto/app/credential_svc.g.proto
-      - proto/app/delegation_svc.g.proto
-      - proto/app/email_svc.g.proto
-      - proto/app/group_svc.g.proto
-      - proto/app/host_svc.g.proto
-      - proto/app/identity_svc.g.proto
-      - proto/app/membership_svc.g.proto
-      - proto/app/nomination_svc.g.proto
-      - proto/app/phone_svc.g.proto
-      - proto/app/relation_svc.g.proto
-      - proto/app/role_svc.g.proto
-      - proto/app/site_svc.g.proto
-      - proto/app/team_svc.g.proto
-      - proto/roster/payday/audit_svc.g.proto
+      - proto/roster/payday/holder.proto
+    FIELD_NO_DELETE:
+      - proto/roster/payday/holder.proto
       - proto/roster/payday/holder_svc.g.proto
-      - proto/roster/payday/tenant_svc.g.proto

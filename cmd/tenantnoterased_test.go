@@ -95,7 +95,7 @@ func TestATenantIsNotErased(t *testing.T) {
 	})
 
 	t.Run("destroyed", func(t *testing.T) {
-		_, err := forget.DestroyTenant(ctx, b.Ent, bolt, trail.Policy{}, audit.Contents{}, nil)
+		_, err := forget.DestroyTenant(ctx, b.Ent, b.Assets, bolt, trail.Policy{}, audit.Contents{}, nil)
 		require.NoError(t, err)
 		asked(t)
 	})

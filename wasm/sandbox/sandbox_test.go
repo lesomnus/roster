@@ -45,6 +45,8 @@ func TestTheSandboxSignsIn(t *testing.T) {
 
 	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
 	x.NoError(entmigrate.NewSchema(s.Control.Drv).Create(ctx))
+	x.NoError(s.MakeFileTables(ctx))
+	x.NoError(s.Control.MakeFileTables(ctx))
 	_, err = cmd.Seed(ctx, s, cmd.Seeding{Tenant: "contoso", Holder: "admin", Operator: "admin", Password: "admin"})
 	x.NoError(err)
 
@@ -130,6 +132,8 @@ func TestTheSandboxSignsARosterUserIn(t *testing.T) {
 
 	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
 	x.NoError(entmigrate.NewSchema(s.Control.Drv).Create(ctx))
+	x.NoError(s.MakeFileTables(ctx))
+	x.NoError(s.Control.MakeFileTables(ctx))
 	seeded, err := cmd.Seed(ctx, s, cmd.Seeding{Tenant: "contoso", Holder: "admin", Operator: "admin", Password: "admin"})
 	x.NoError(err)
 

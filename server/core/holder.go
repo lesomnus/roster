@@ -97,14 +97,15 @@ func (s coreHolder) Update(ctx context.Context, req *app.HolderUpdateRequest) (*
 		patch.Profile = req.GetProfile()
 
 		// One picture in two forms (`holder_svc.ext.proto`): a profile naming
-		// a different one leaves the portrait a copy of the old, so it goes.
+		// a different one leaves the portrait a copy of the old, so both its
+		// sizes go. Their files are let go, and the pass takes them.
 		// The URL is checked only when it changes: a save that does not touch
 		// the picture is not refused for it.
 		if now := req.GetProfile().GetPicture(); now != got.GetProfile().GetPicture() {
 			if err := portrait.CheckURL(now); err != nil {
 				return nil, status.Errorf(codes.InvalidArgument, "profile.picture: %s", err)
 			}
-			patch.Portrait = none()
+			patch.PortraitSmall, patch.PortraitLarge = none(), none()
 		}
 	}
 	if req.HasData() {
@@ -842,9 +843,9 @@ func (s coreHolder) Search(ctx context.Context, req *app.HolderSearchRequest) (*
 				return res.Build(), nil
 			}
 
-			// Read through `Next()`, so the page arrives as it is stored;
-			// what this answers is a page, and carries what `List` does.
-			res.Items = append(res.Items, paged(v))
+			// Read through `Next()`, so the page arrives as it is stored,
+			// and carries what `List` does.
+			res.Items = append(res.Items, v)
 			if len(res.Items) < size {
 				continue
 			}

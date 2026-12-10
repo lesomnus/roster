@@ -141,7 +141,7 @@ func TestAPassLeavesWhoeverWasRestoredAtOnce(t *testing.T) {
 	b.afterTheNextReadOfAPerson(func() {
 		x.NoError(forget.Restore(ctx, b.Ent, grace, audit.Contents{}, nil), "the restore was refused, so this proves nothing")
 	})
-	did, err := forget.Pass(ctx, b.Ent, time.Now().Add(time.Hour), forget.Held(trail.Policy{}, b.Ent), audit.Contents{}, nil)
+	did, err := forget.Pass(ctx, b.Ent, b.Assets, time.Now().Add(time.Hour), forget.Held(trail.Policy{}, b.Ent), audit.Contents{}, nil)
 	x.NoError(err)
 	x.Len(did, 3, "the pass read its list after the restore, so this proves nothing")
 
@@ -177,7 +177,7 @@ func TestAPassForgetsNobodyOfATenantHeldAtOnce(t *testing.T) {
 	b.afterTheNextReadOfAPerson(func() {
 		x.NoError(forget.Hold(ctx, b.Ungated, b.Contoso, "a claim that arrived while the pass ran"))
 	})
-	did, err := forget.Pass(ctx, b.Ent, time.Now().Add(time.Hour), forget.Held(trail.Policy{}, b.Ent), audit.Contents{}, nil)
+	did, err := forget.Pass(ctx, b.Ent, b.Assets, time.Now().Add(time.Hour), forget.Held(trail.Policy{}, b.Ent), audit.Contents{}, nil)
 	x.NoError(err)
 	x.Len(did, 3, "the pass read its list after the hold, so this proves nothing")
 
@@ -190,7 +190,7 @@ func TestAPassForgetsNobodyOfATenantHeldAtOnce(t *testing.T) {
 
 	// And they are due again once it lifts, which is what the hold put off.
 	x.NoError(forget.Lift(ctx, b.Ungated, b.Contoso))
-	did, err = forget.Pass(ctx, b.Ent, time.Now().Add(time.Hour), forget.Held(trail.Policy{}, b.Ent), audit.Contents{}, nil)
+	did, err = forget.Pass(ctx, b.Ent, b.Assets, time.Now().Add(time.Hour), forget.Held(trail.Policy{}, b.Ent), audit.Contents{}, nil)
 	x.NoError(err)
 	x.Len(did, 3)
 	for who, alias := range leavers {
@@ -261,7 +261,7 @@ func TestARestoreAndAForgetOfOnePersonAtOnceLeaveThemWhole(t *testing.T) {
 		erin := b.leaver(t, ctx, "erin")
 
 		b.afterTheNextReadOfAPerson(func() {
-			_, err := forget.Forget(ctx, b.Ent, erin, trail.Policy{}, audit.Contents{}, nil)
+			_, err := forget.Forget(ctx, b.Ent, b.Assets, erin, trail.Policy{}, audit.Contents{}, nil)
 			x.NoError(err, "the forget was refused, so this proves nothing")
 		})
 		err := forget.Restore(ctx, b.Ent, erin, audit.Contents{}, nil)
@@ -279,7 +279,7 @@ func TestARestoreAndAForgetOfOnePersonAtOnceLeaveThemWhole(t *testing.T) {
 		b.afterTheNextReadOfAPerson(func() {
 			x.NoError(forget.Restore(ctx, b.Ent, erin, audit.Contents{}, nil), "the restore was refused, so this proves nothing")
 		})
-		_, err := forget.Forget(ctx, b.Ent, erin, trail.Policy{}, audit.Contents{}, nil)
+		_, err := forget.Forget(ctx, b.Ent, b.Assets, erin, trail.Policy{}, audit.Contents{}, nil)
 
 		x.False(b.whole(t, ctx, erin, "erin"))
 		x.Error(err, "a forget of somebody restored in the meantime answered that they are forgotten")
@@ -287,7 +287,7 @@ func TestARestoreAndAForgetOfOnePersonAtOnceLeaveThemWhole(t *testing.T) {
 
 		// Asked again, of the person as they are now, it is made: somebody
 		// who is not erased is forgotten by name as anybody is.
-		_, err = forget.Forget(ctx, b.Ent, erin, trail.Policy{}, audit.Contents{}, nil)
+		_, err = forget.Forget(ctx, b.Ent, b.Assets, erin, trail.Policy{}, audit.Contents{}, nil)
 		x.NoError(err)
 		x.True(b.whole(t, ctx, erin, "erin"))
 	})
@@ -369,7 +369,7 @@ func TestNothingIsWrittenForSomebodyForgottenAtOnce(t *testing.T) {
 			who := b.holder(t, ctx, b.Contoso, "erin")
 
 			b.afterTheNextReadOfAPerson(func() {
-				_, err := forget.Forget(ctx, b.Ent, who, trail.Policy{}, audit.Contents{}, nil)
+				_, err := forget.Forget(ctx, b.Ent, b.Assets, who, trail.Policy{}, audit.Contents{}, nil)
 				x.NoError(err, "the forget was not made between the read and the write, so this proves nothing")
 			})
 			err := into(ctx, app.HolderRef_builder{Id: who.Bytes()}.Build())
@@ -427,7 +427,7 @@ func TestNobodyForgottenIsBoundByTwoCallersAtOnce(t *testing.T) {
 			// A binding is asked more before it is written than a forget is,
 			// so the forget is begun a little after it: by more each time.
 			time.Sleep(time.Duration(i%20) * 200 * time.Microsecond)
-			_, goneErr = forget.Forget(ctx, b.Ent, who, trail.Policy{}, audit.Contents{}, nil)
+			_, goneErr = forget.Forget(ctx, b.Ent, b.Assets, who, trail.Policy{}, audit.Contents{}, nil)
 		}()
 		close(start)
 		wg.Wait()

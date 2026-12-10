@@ -29,7 +29,7 @@ func TestAnAliasFreedByTheSweepIsCalledWhatTheCommandCallsIt(t *testing.T) {
 	b, ctx := build(t)
 
 	closes(t, ctx, b.Ungated, b.Contoso)
-	_, err := forget.DestroyTenant(ctx, b.Ent, b.Contoso, trail.Policy{}, audit.Contents{}, nil)
+	_, err := forget.DestroyTenant(ctx, b.Ent, b.Assets, b.Contoso, trail.Policy{}, audit.Contents{}, nil)
 	x.NoError(err)
 	destroyed, err := b.Ent.Tenant.Get(ctx, b.Contoso.Uuid())
 	x.NoError(err)

@@ -328,7 +328,7 @@ func TestAConsentOutlivesItsAccountForAsLongAsItIsKept(t *testing.T) {
 	x.Equal(kept, of(), "erasing the account took its consents")
 	x.Zero(due(time.Hour), "a consent was due as soon as its account left")
 
-	_, err = forget.Forget(c.ctx, c.Ent, c.account, trail.Policy{}, audit.Contents{}, nil)
+	_, err = forget.Forget(c.ctx, c.Ent, c.Assets, c.account, trail.Policy{}, audit.Contents{}, nil)
 	x.NoError(err)
 	x.Equal(kept, of(), "forgetting the person took their consents")
 

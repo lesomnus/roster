@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/lesomnus/payday/pdpb"
 	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/lesomnus/roster/rstr"
@@ -204,18 +205,6 @@ func (_u *HolderUpdate) AddDirectoryStanding(v int32) *HolderUpdate {
 	return _u
 }
 
-// SetPortrait sets the "portrait" field.
-func (_u *HolderUpdate) SetPortrait(v *rstr.Portrait) *HolderUpdate {
-	_u.mutation.SetPortrait(v)
-	return _u
-}
-
-// ClearPortrait clears the value of the "portrait" field.
-func (_u *HolderUpdate) ClearPortrait() *HolderUpdate {
-	_u.mutation.ClearPortrait()
-	return _u
-}
-
 // SetDirectorySubject sets the "directory_subject" field.
 func (_u *HolderUpdate) SetDirectorySubject(v string) *HolderUpdate {
 	_u.mutation.SetDirectorySubject(v)
@@ -273,6 +262,30 @@ func (_u *HolderUpdate) SetNillableDirectoryName(v *string) *HolderUpdate {
 // ClearDirectoryName clears the value of the "directory_name" field.
 func (_u *HolderUpdate) ClearDirectoryName() *HolderUpdate {
 	_u.mutation.ClearDirectoryName()
+	return _u
+}
+
+// SetPortraitSmall sets the "portrait_small" field.
+func (_u *HolderUpdate) SetPortraitSmall(v *pdpb.Asset) *HolderUpdate {
+	_u.mutation.SetPortraitSmall(v)
+	return _u
+}
+
+// ClearPortraitSmall clears the value of the "portrait_small" field.
+func (_u *HolderUpdate) ClearPortraitSmall() *HolderUpdate {
+	_u.mutation.ClearPortraitSmall()
+	return _u
+}
+
+// SetPortraitLarge sets the "portrait_large" field.
+func (_u *HolderUpdate) SetPortraitLarge(v *pdpb.Asset) *HolderUpdate {
+	_u.mutation.SetPortraitLarge(v)
+	return _u
+}
+
+// ClearPortraitLarge clears the value of the "portrait_large" field.
+func (_u *HolderUpdate) ClearPortraitLarge() *HolderUpdate {
+	_u.mutation.ClearPortraitLarge()
 	return _u
 }
 
@@ -438,22 +451,6 @@ func (_u *HolderUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.AddedDirectoryStanding(); ok {
 		_spec.AddField(entholder.FieldDirectoryStanding, field.TypeInt32, value)
 	}
-	if value, ok := _u.mutation.Portrait(); ok {
-		vv, err := entholder.ValueScanner.Portrait.Value(value)
-		if err != nil {
-			return 0, err
-		}
-		if vv, err = field.JsonValue(vv); err != nil {
-			return 0, err
-		}
-		_spec.SetField(entholder.FieldPortrait, field.TypeJson, vv)
-	}
-	if e, ok := _u.mutation.FieldExpr(entholder.FieldPortrait); ok {
-		_spec.SetField(entholder.FieldPortrait, field.TypeJson, e)
-	}
-	if _u.mutation.PortraitCleared() {
-		_spec.ClearField(entholder.FieldPortrait, field.TypeJson)
-	}
 	if value, ok := _u.mutation.DirectorySubject(); ok {
 		_spec.SetField(entholder.FieldDirectorySubject, field.TypeString, value)
 	}
@@ -480,6 +477,38 @@ func (_u *HolderUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.DirectoryNameCleared() {
 		_spec.ClearField(entholder.FieldDirectoryName, field.TypeString)
+	}
+	if value, ok := _u.mutation.PortraitSmall(); ok {
+		vv, err := entholder.ValueScanner.PortraitSmall.Value(value)
+		if err != nil {
+			return 0, err
+		}
+		if vv, err = field.JsonValue(vv); err != nil {
+			return 0, err
+		}
+		_spec.SetField(entholder.FieldPortraitSmall, field.TypeJson, vv)
+	}
+	if e, ok := _u.mutation.FieldExpr(entholder.FieldPortraitSmall); ok {
+		_spec.SetField(entholder.FieldPortraitSmall, field.TypeJson, e)
+	}
+	if _u.mutation.PortraitSmallCleared() {
+		_spec.ClearField(entholder.FieldPortraitSmall, field.TypeJson)
+	}
+	if value, ok := _u.mutation.PortraitLarge(); ok {
+		vv, err := entholder.ValueScanner.PortraitLarge.Value(value)
+		if err != nil {
+			return 0, err
+		}
+		if vv, err = field.JsonValue(vv); err != nil {
+			return 0, err
+		}
+		_spec.SetField(entholder.FieldPortraitLarge, field.TypeJson, vv)
+	}
+	if e, ok := _u.mutation.FieldExpr(entholder.FieldPortraitLarge); ok {
+		_spec.SetField(entholder.FieldPortraitLarge, field.TypeJson, e)
+	}
+	if _u.mutation.PortraitLargeCleared() {
+		_spec.ClearField(entholder.FieldPortraitLarge, field.TypeJson)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
@@ -676,18 +705,6 @@ func (_u *HolderUpdateOne) AddDirectoryStanding(v int32) *HolderUpdateOne {
 	return _u
 }
 
-// SetPortrait sets the "portrait" field.
-func (_u *HolderUpdateOne) SetPortrait(v *rstr.Portrait) *HolderUpdateOne {
-	_u.mutation.SetPortrait(v)
-	return _u
-}
-
-// ClearPortrait clears the value of the "portrait" field.
-func (_u *HolderUpdateOne) ClearPortrait() *HolderUpdateOne {
-	_u.mutation.ClearPortrait()
-	return _u
-}
-
 // SetDirectorySubject sets the "directory_subject" field.
 func (_u *HolderUpdateOne) SetDirectorySubject(v string) *HolderUpdateOne {
 	_u.mutation.SetDirectorySubject(v)
@@ -745,6 +762,30 @@ func (_u *HolderUpdateOne) SetNillableDirectoryName(v *string) *HolderUpdateOne 
 // ClearDirectoryName clears the value of the "directory_name" field.
 func (_u *HolderUpdateOne) ClearDirectoryName() *HolderUpdateOne {
 	_u.mutation.ClearDirectoryName()
+	return _u
+}
+
+// SetPortraitSmall sets the "portrait_small" field.
+func (_u *HolderUpdateOne) SetPortraitSmall(v *pdpb.Asset) *HolderUpdateOne {
+	_u.mutation.SetPortraitSmall(v)
+	return _u
+}
+
+// ClearPortraitSmall clears the value of the "portrait_small" field.
+func (_u *HolderUpdateOne) ClearPortraitSmall() *HolderUpdateOne {
+	_u.mutation.ClearPortraitSmall()
+	return _u
+}
+
+// SetPortraitLarge sets the "portrait_large" field.
+func (_u *HolderUpdateOne) SetPortraitLarge(v *pdpb.Asset) *HolderUpdateOne {
+	_u.mutation.SetPortraitLarge(v)
+	return _u
+}
+
+// ClearPortraitLarge clears the value of the "portrait_large" field.
+func (_u *HolderUpdateOne) ClearPortraitLarge() *HolderUpdateOne {
+	_u.mutation.ClearPortraitLarge()
 	return _u
 }
 
@@ -940,22 +981,6 @@ func (_u *HolderUpdateOne) sqlSave(ctx context.Context) (_node *Holder, err erro
 	if value, ok := _u.mutation.AddedDirectoryStanding(); ok {
 		_spec.AddField(entholder.FieldDirectoryStanding, field.TypeInt32, value)
 	}
-	if value, ok := _u.mutation.Portrait(); ok {
-		vv, err := entholder.ValueScanner.Portrait.Value(value)
-		if err != nil {
-			return nil, err
-		}
-		if vv, err = field.JsonValue(vv); err != nil {
-			return nil, err
-		}
-		_spec.SetField(entholder.FieldPortrait, field.TypeJson, vv)
-	}
-	if e, ok := _u.mutation.FieldExpr(entholder.FieldPortrait); ok {
-		_spec.SetField(entholder.FieldPortrait, field.TypeJson, e)
-	}
-	if _u.mutation.PortraitCleared() {
-		_spec.ClearField(entholder.FieldPortrait, field.TypeJson)
-	}
 	if value, ok := _u.mutation.DirectorySubject(); ok {
 		_spec.SetField(entholder.FieldDirectorySubject, field.TypeString, value)
 	}
@@ -982,6 +1007,38 @@ func (_u *HolderUpdateOne) sqlSave(ctx context.Context) (_node *Holder, err erro
 	}
 	if _u.mutation.DirectoryNameCleared() {
 		_spec.ClearField(entholder.FieldDirectoryName, field.TypeString)
+	}
+	if value, ok := _u.mutation.PortraitSmall(); ok {
+		vv, err := entholder.ValueScanner.PortraitSmall.Value(value)
+		if err != nil {
+			return nil, err
+		}
+		if vv, err = field.JsonValue(vv); err != nil {
+			return nil, err
+		}
+		_spec.SetField(entholder.FieldPortraitSmall, field.TypeJson, vv)
+	}
+	if e, ok := _u.mutation.FieldExpr(entholder.FieldPortraitSmall); ok {
+		_spec.SetField(entholder.FieldPortraitSmall, field.TypeJson, e)
+	}
+	if _u.mutation.PortraitSmallCleared() {
+		_spec.ClearField(entholder.FieldPortraitSmall, field.TypeJson)
+	}
+	if value, ok := _u.mutation.PortraitLarge(); ok {
+		vv, err := entholder.ValueScanner.PortraitLarge.Value(value)
+		if err != nil {
+			return nil, err
+		}
+		if vv, err = field.JsonValue(vv); err != nil {
+			return nil, err
+		}
+		_spec.SetField(entholder.FieldPortraitLarge, field.TypeJson, vv)
+	}
+	if e, ok := _u.mutation.FieldExpr(entholder.FieldPortraitLarge); ok {
+		_spec.SetField(entholder.FieldPortraitLarge, field.TypeJson, e)
+	}
+	if _u.mutation.PortraitLargeCleared() {
+		_spec.ClearField(entholder.FieldPortraitLarge, field.TypeJson)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &Holder{config: _u.config}

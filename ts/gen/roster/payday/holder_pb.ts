@@ -9,6 +9,8 @@ import type { Any, Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_any, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_orm } from "../../orm_pb.js";
 import { file_payday } from "../../payday_pb.js";
+import type { Asset } from "../../payday/asset_pb.js";
+import { file_payday_asset } from "../../payday/asset_pb.js";
 import type { Tenant } from "./tenant_pb.js";
 import { file_roster_payday_tenant } from "./tenant_pb.js";
 import type { Message } from "@bufbuild/protobuf";
@@ -17,7 +19,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file roster/payday/holder.proto.
  */
 export const file_roster_payday_holder: GenFile = /*@__PURE__*/
-  fileDesc("Chpyb3N0ZXIvcGF5ZGF5L2hvbGRlci5wcm90bxIGcm9zdGVyIpEJCgZIb2xkZXISFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEiYKBnRlbmFudBgCIAEoCzIOLnJvc3Rlci5UZW5hbnRCBvKCFgJAARIVCgVhbGlhcxgEIAEoCUIGqsEWAhgBEhQKBG5hbWUYBSABKAlCBqrBFgIYARIUCgRkZXNjGAYgASgJQgaqwRYCGAESMgoGbGFiZWxzGAcgAygLMhoucm9zdGVyLkhvbGRlci5MYWJlbHNFbnRyeUIGqsEWAhgBEjkKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOKAQASOAoLZGF0ZV9lcmFzZWQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDkgEAEjsKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCCeqCFgVAAYIBABIoCgdwcm9maWxlGAkgASgLMg8ucm9zdGVyLlByb2ZpbGVCBqrBFgIYARIqCgRkYXRhGAogASgLMhQuZ29vZ2xlLnByb3RvYnVmLkFueUIGqsEWAhgBEjwKEGRhdGVfaW52YWxpZGF0ZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgbqghYCOAESOQoNZGF0ZV9kaXNhYmxlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARI/ChJkaXJlY3Rvcnlfc3RhbmRpbmcYFCABKA4yGS5yb3N0ZXIuRGlyZWN0b3J5U3RhbmRpbmdCCKrBFgQQARgAEioKCHBvcnRyYWl0GBAgASgLMhAucm9zdGVyLlBvcnRyYWl0QgaqwRYCGAESKQoRZGlyZWN0b3J5X3N1YmplY3QYESABKAlCDuqCFgI4AarBFgQQARgBEikKEWRpcmVjdG9yeV9hZGRyZXNzGBIgASgJQg7qghYCOAGqwRYEEAEYARImCg5kaXJlY3RvcnlfbmFtZRgTIAEoCUIO6oIWAjgBqsEWBBABGAEaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ATqtAsr8FeMBEgyCAQCKAQCSAQCaAQAaHxIEc2x1ZxoJCgVhbGlhcxAEGgoKBnRlbmFudBACMAEaLBIEcGFnZRoKCgZ0ZW5hbnQQAhoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABGikSBW5hbWVkGhIKDmRpcmVjdG9yeV9uYW1lEBMaCgoGdGVuYW50EAIwARosEgVrbm93bhoVChFkaXJlY3Rvcnlfc3ViamVjdBARGgoKBnRlbmFudBACMAEaKxIEc2FpZBoVChFkaXJlY3RvcnlfYWRkcmVzcxASGgoKBnRlbmFudBACMAGKuxZBCAIyOQoQCg4KDGRhdGVfY3JlYXRlZAoGCgQKAmlkGgUKA3JlZhoICgZ0ZW5hbnQaCAoGbGFiZWxzIBQoZDoASAJKBAgIEAki2QEKB1Byb2ZpbGUSFAoMZGlzcGxheV9uYW1lGAEgASgJEg8KB3BpY3R1cmUYAiABKAkSEgoKZGVwYXJ0bWVudBgDIAEoCRITCgtlbXBsb3llZV9ubxgEIAEoCRIOCgZsb2NhbGUYBSABKAkSDQoFdGl0bGUYBiABKAkSEQoJdGltZV96b25lGAcgASgJEigKCGFjY291bnRzGAggAygLMhYucm9zdGVyLlByb2ZpbGVBY2NvdW50EiIKBWxpbmtzGAkgAygLMhMucm9zdGVyLlByb2ZpbGVMaW5rIj4KDlByb2ZpbGVBY2NvdW50Eg8KB3NlcnZpY2UYASABKAkSDgoGaGFuZGxlGAIgASgJEgsKA3VybBgDIAEoCSIoCgtQcm9maWxlTGluaxIMCgRuYW1lGAEgASgJEgsKA3VybBgCIAEoCSIxCghQb3J0cmFpdBIlCgpyZW5kaXRpb25zGAEgAygLMhEucm9zdGVyLlJlbmRpdGlvbiImCglSZW5kaXRpb24SDAoEc2l6ZRgBIAEoDRILCgN1cmkYAiABKAkqeAoRRGlyZWN0b3J5U3RhbmRpbmcSIgoeRElSRUNUT1JZX1NUQU5ESU5HX1VOU1BFQ0lGSUVEEAASHwobRElSRUNUT1JZX1NUQU5ESU5HX0lOQUNUSVZFEAESHgoaRElSRUNUT1JZX1NUQU5ESU5HX0RFTEVURUQQAkImWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RykgMCCAJiCGVkaXRpb25zcOgH", [file_google_protobuf_any, file_google_protobuf_timestamp, file_orm, file_payday, file_roster_payday_tenant]);
+  fileDesc("Chpyb3N0ZXIvcGF5ZGF5L2hvbGRlci5wcm90bxIGcm9zdGVyIuMJCgZIb2xkZXISFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEiYKBnRlbmFudBgCIAEoCzIOLnJvc3Rlci5UZW5hbnRCBvKCFgJAARIVCgVhbGlhcxgEIAEoCUIGqsEWAhgBEhQKBG5hbWUYBSABKAlCBqrBFgIYARIUCgRkZXNjGAYgASgJQgaqwRYCGAESMgoGbGFiZWxzGAcgAygLMhoucm9zdGVyLkhvbGRlci5MYWJlbHNFbnRyeUIGqsEWAhgBEjkKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOKAQASOAoLZGF0ZV9lcmFzZWQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDkgEAEjsKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCCeqCFgVAAYIBABIoCgdwcm9maWxlGAkgASgLMg8ucm9zdGVyLlByb2ZpbGVCBqrBFgIYARIqCgRkYXRhGAogASgLMhQuZ29vZ2xlLnByb3RvYnVmLkFueUIGqsEWAhgBEjwKEGRhdGVfaW52YWxpZGF0ZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgbqghYCOAESOQoNZGF0ZV9kaXNhYmxlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARI/ChJkaXJlY3Rvcnlfc3RhbmRpbmcYFCABKA4yGS5yb3N0ZXIuRGlyZWN0b3J5U3RhbmRpbmdCCKrBFgQQARgAEikKEWRpcmVjdG9yeV9zdWJqZWN0GBEgASgJQg7qghYCOAGqwRYEEAEYARIpChFkaXJlY3RvcnlfYWRkcmVzcxgSIAEoCUIO6oIWAjgBqsEWBBABGAESJgoOZGlyZWN0b3J5X25hbWUYEyABKAlCDuqCFgI4AarBFgQQARgBEjUKDnBvcnRyYWl0X3NtYWxsGBUgASgLMg0ucGF5ZGF5LkFzc2V0Qg7qghYCOAGqwRYEEAEYARI1Cg5wb3J0cmFpdF9sYXJnZRgWIAEoCzINLnBheWRheS5Bc3NldEIO6oIWAjgBqsEWBBABGAEaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ATqtAsr8FeMBEgyCAQCKAQCSAQCaAQAaHxIEc2x1ZxoJCgVhbGlhcxAEGgoKBnRlbmFudBACMAEaLBIEcGFnZRoKCgZ0ZW5hbnQQAhoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABGikSBW5hbWVkGhIKDmRpcmVjdG9yeV9uYW1lEBMaCgoGdGVuYW50EAIwARosEgVrbm93bhoVChFkaXJlY3Rvcnlfc3ViamVjdBARGgoKBnRlbmFudBACMAEaKxIEc2FpZBoVChFkaXJlY3RvcnlfYWRkcmVzcxASGgoKBnRlbmFudBACMAGKuxZBCAIyOQoQCg4KDGRhdGVfY3JlYXRlZAoGCgQKAmlkGgUKA3JlZhoICgZ0ZW5hbnQaCAoGbGFiZWxzIBQoZDoASAJKBAgIEAlKBAgQEBFSCHBvcnRyYWl0ItkBCgdQcm9maWxlEhQKDGRpc3BsYXlfbmFtZRgBIAEoCRIPCgdwaWN0dXJlGAIgASgJEhIKCmRlcGFydG1lbnQYAyABKAkSEwoLZW1wbG95ZWVfbm8YBCABKAkSDgoGbG9jYWxlGAUgASgJEg0KBXRpdGxlGAYgASgJEhEKCXRpbWVfem9uZRgHIAEoCRIoCghhY2NvdW50cxgIIAMoCzIWLnJvc3Rlci5Qcm9maWxlQWNjb3VudBIiCgVsaW5rcxgJIAMoCzITLnJvc3Rlci5Qcm9maWxlTGluayI+Cg5Qcm9maWxlQWNjb3VudBIPCgdzZXJ2aWNlGAEgASgJEg4KBmhhbmRsZRgCIAEoCRILCgN1cmwYAyABKAkiKAoLUHJvZmlsZUxpbmsSDAoEbmFtZRgBIAEoCRILCgN1cmwYAiABKAkqeAoRRGlyZWN0b3J5U3RhbmRpbmcSIgoeRElSRUNUT1JZX1NUQU5ESU5HX1VOU1BFQ0lGSUVEEAASHwobRElSRUNUT1JZX1NUQU5ESU5HX0lOQUNUSVZFEAESHgoaRElSRUNUT1JZX1NUQU5ESU5HX0RFTEVURUQQAkImWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RykgMCCAJiCGVkaXRpb25zcOgH", [file_google_protobuf_any, file_google_protobuf_timestamp, file_orm, file_payday, file_payday_asset, file_roster_payday_tenant]);
 
 /**
  * Holder is who a request is from.
@@ -122,7 +124,7 @@ export type Holder = Message<"roster.Holder"> & {
    * they have a screen to draw, cached for a minute or two -- which is the same
    * reason it is not in the token: a profile changes and a token does not.
    *
-   * Personal (payday#92), and so are `data` and `portrait` below: the trail
+   * Personal (payday#92), and so are `data` and the portrait below: the trail
    * records that one was set, and never to what. A person is corrected and
    * forgotten here, on the row, and the trail is the copy nothing rewrites.
    *
@@ -254,40 +256,6 @@ export type Holder = Message<"roster.Holder"> & {
   directoryStanding: DirectoryStanding;
 
   /**
-   * A picture of this person, kept here: one square image at the sizes a
-   * screen draws one, inline.
-   *
-   * # Why roster keeps the image and not only where it is
-   *
-   * `profile.picture` says where a picture is, which is enough when that is
-   * somewhere a browser can fetch -- and a directory's often is not. Entra
-   * hands its photo only to a caller holding a token for Microsoft Graph, so
-   * the one moment anybody here can have it is a sign-in, and after that it
-   * is whatever was kept then. Kept here, a deployment with nowhere else to
-   * put an image still has a picture of everybody, and who may see it is who
-   * may read this row: the wall decides, rather than whoever learns a URL.
-   *
-   * # Why it is not in `Profile`
-   *
-   * `Profile` is replaced whole, and roster's own pages write it from a form
-   * -- the admin console and the user console from a row they read in a
-   * **list**. A list carries one size of this and not all of them
-   * (`server/core/portrait.go` says why), so a portrait inside the profile
-   * would be cut down by the next person to fix a typo in a department. Here a profile write cannot reach it: `Portray`
-   * and `Fill` write it, and both take an image and make the sizes themselves.
-   *
-   * # What it costs
-   *
-   * A few kilobytes on the row -- six or so for a photograph, at every size --
-   * in every `Get` that selects it. Bounded by what roster renders rather than
-   * by what a caller sends, which is why nothing writes it but roster. Not on
-   * the trail: it is a picture of a person, and personal (payday#92).
-   *
-   * @generated from field: roster.Portrait portrait = 16;
-   */
-  portrait?: Portrait | undefined;
-
-  /**
    * What their directory calls them, where that is not how roster knows them:
    * the `externalId` it wrote onto somebody it matched by address and roster
    * has not linked (`docs/scim.md` § *What it does with a person*).
@@ -357,6 +325,58 @@ export type Holder = Message<"roster.Holder"> & {
    * @generated from field: string directory_name = 19;
    */
   directoryName: string;
+
+  /**
+   * A picture of this person, kept by roster: one square image, rendered
+   * twice, each a file in roster's file store, which the row refers to by
+   * digest. `portrait_small` is 128 pixels a side, for a person drawn in a
+   * row or a list; `portrait_large` 512, for one drawn large. An image
+   * smaller than a size is that size at its own: a person with a picture has
+   * both, and where the two are the same image they are the same file.
+   *
+   * # Why roster keeps the image and not only where it is
+   *
+   * `profile.picture` says where a picture is, which is enough when that is
+   * somewhere a browser can fetch -- and a directory's often is not. Entra
+   * hands its photo only to a caller holding a token for Microsoft Graph, so
+   * the one moment anybody here can have it is a sign-in, and after that it
+   * is whatever was kept then. Kept here, a deployment with nowhere else to
+   * put an image still has a picture of everybody. Who may see it is asked of
+   * its own method, `HolderService.Portrait`, which reads the row through the
+   * wall as `Get` does: the wall decides whose, and the policy decides
+   * whether this caller sees faces at all, rather than whoever learns a
+   * digest.
+   *
+   * # Why it is not in `Profile`
+   *
+   * `Profile` is replaced whole, and roster's own pages write it from a form,
+   * from a row they read in a list. A picture is not a thing a form sends
+   * back: `Portray` and `Fill` write these two, each from an image they
+   * render themselves, and a profile write cannot reach them. **Stamped**, so
+   * no request sets them -- the generated gate refuses an `Add` that does --
+   * and what a row refers to is only ever what roster rendered.
+   *
+   * # What it costs
+   *
+   * Two digests on the row, and nothing of the image: no read of somebody
+   * carries their picture. The files are tens of kilobytes, in the plane's
+   * database or in `assets.dir`, and a page fetches the one it draws by
+   * `GET /portraits/{holder}/{size}` or by `Portrait`. Not on the trail: a
+   * picture of a person is personal (payday#92), digest and all.
+   *
+   * A picture taken away is written as an empty `payday.Asset` in both,
+   * rather than as nothing: a page's store reads a field absent from an
+   * answer as one that was not selected, and would go on drawing the
+   * picture it had (`server/core/portrait.go`).
+   *
+   * @generated from field: payday.Asset portrait_small = 21;
+   */
+  portraitSmall?: Asset | undefined;
+
+  /**
+   * @generated from field: payday.Asset portrait_large = 22;
+   */
+  portraitLarge?: Asset | undefined;
 };
 
 /**
@@ -533,78 +553,6 @@ export type ProfileLink = Message<"roster.ProfileLink"> & {
  */
 export const ProfileLinkSchema: GenMessage<ProfileLink> = /*@__PURE__*/
   messageDesc(file_roster_payday_holder, 3);
-
-/**
- * Portrait is one picture of somebody, at the sizes roster keeps it.
- *
- * Made by roster and never written by a caller: `Portray` and `Fill` take an
- * image and render it, so every portrait has the same sizes in the same format
- * however the image arrived.
- *
- * # JPEG, and these sizes
- *
- * JPEG because Go's standard library writes it and does not write WebP -- an
- * encoder for that is libwebp, which is cgo, which this binary does not link --
- * and at these sizes WebP would save a kilobyte or two. 32, 64 and 128 pixels
- * because a screen draws a person at 16 to 64 CSS pixels, at up to two device
- * pixels to one of those; anything larger is for somewhere that is not a row.
- * An image smaller than 128 pixels is not enlarged: its own size is the
- * largest one.
- *
- * One with no renditions is no picture, and is what a picture taken away is
- * written as, rather than as nothing: a page's store reads a field that is
- * absent from an answer as one that was not selected, and would go on drawing
- * the picture it had.
- *
- * Stored as the canonical protobuf JSON, so these **names** are the storage,
- * as `Profile`'s are.
- *
- * @generated from message roster.Portrait
- */
-export type Portrait = Message<"roster.Portrait"> & {
-  /**
-   * Smallest first, each the same image, square.
-   *
-   * @generated from field: repeated roster.Rendition renditions = 1;
-   */
-  renditions: Rendition[];
-};
-
-/**
- * Describes the message roster.Portrait.
- * Use `create(PortraitSchema)` to create a new message.
- */
-export const PortraitSchema: GenMessage<Portrait> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder, 4);
-
-/**
- * Rendition is a portrait at one size.
- *
- * @generated from message roster.Rendition
- */
-export type Rendition = Message<"roster.Rendition"> & {
-  /**
-   * Width and height, in pixels.
-   *
-   * @generated from field: uint32 size = 1;
-   */
-  size: number;
-
-  /**
-   * `data:image/jpeg;base64,...`: a URI, so a page puts it in `src` as it is,
-   * and one that says what it holds, so nothing has to be told the format.
-   *
-   * @generated from field: string uri = 2;
-   */
-  uri: string;
-};
-
-/**
- * Describes the message roster.Rendition.
- * Use `create(RenditionSchema)` to create a new message.
- */
-export const RenditionSchema: GenMessage<Rendition> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder, 5);
 
 /**
  * DirectoryStanding is what the directory that provisions somebody said of

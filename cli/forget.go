@@ -194,7 +194,7 @@ func due(ctx context.Context, s *cmd.Server, c *cmd.Config, p trail.Policy, dry 
 				fmt.Fprintf(os.Stdout, "%s\n", who)
 				vs = append(vs, forget.Lapsed{Who: who})
 			}
-		} else if vs, err = forget.Pass(ctx, s.Ent, before, p, cs, s.Queue); err != nil {
+		} else if vs, err = forget.Pass(ctx, s.Ent, s.Assets, before, p, cs, s.Queue); err != nil {
 			// The pass the loop makes (`forget.Pass`): each person asked
 			// again, in the transaction that destroys them, whether they are
 			// still due.
@@ -341,7 +341,7 @@ func owed(ctx context.Context, s *cmd.Server, p trail.Policy, dry bool) error {
 // elsewhere kept, and its alias -- freed now with `reuse`, which the trail
 // records, and otherwise held.
 func destroyed(ctx context.Context, s *cmd.Server, t pdid.Id, p trail.Policy, cs audit.Contents, reuse bool) error {
-	res, err := forget.DestroyTenant(ctx, s.Ent, t, p, cs, s.Queue)
+	res, err := forget.DestroyTenant(ctx, s.Ent, s.Assets, t, p, cs, s.Queue)
 	if err != nil {
 		return fmt.Errorf("%s: %w", t, err)
 	}
@@ -555,7 +555,7 @@ func restoredOne(ctx context.Context, s *cmd.Server, who pdid.Id, cs audit.Conte
 }
 
 func forgotten(ctx context.Context, s *cmd.Server, who pdid.Id, p trail.Policy, cs audit.Contents) error {
-	res, err := forget.Forget(ctx, s.Ent, who, p, cs, s.Queue)
+	res, err := forget.Forget(ctx, s.Ent, s.Assets, who, p, cs, s.Queue)
 	if err != nil {
 		// Once: a forget that lost a race to a restore says who already.
 		if strings.HasPrefix(err.Error(), who.String()) {

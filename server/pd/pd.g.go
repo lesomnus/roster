@@ -24359,6 +24359,14 @@ func (s gateHolder) admit(ctx context.Context, req *rstr.HolderAddRequest) (*rst
 		return nil, pderr.Invalidf("directory_name", "is established by this deployment and not asserted by a request")
 	}
 
+	if req.HasPortraitSmall() {
+		return nil, pderr.Invalidf("portrait_small", "is established by this deployment and not asserted by a request")
+	}
+
+	if req.HasPortraitLarge() {
+		return nil, pderr.Invalidf("portrait_large", "is established by this deployment and not asserted by a request")
+	}
+
 	if err := seen.Visible(ctx, s.Gate.drv, "Tenant", req.GetTenant(), func() error {
 		_, err := s.Gate.Next().Tenant().Get(ctx, rstr.TenantGetRequest_builder{
 			Ref: req.GetTenant(),
@@ -26830,6 +26838,14 @@ func (s guardedHolder) Portray(ctx context.Context, req *rstr.HolderPortrayReque
 	return s.HolderServiceServer.Portray(ctx, req)
 }
 
+func (s guardedHolder) Portrait(ctx context.Context, req *rstr.HolderPortraitRequest) (*rstr.HolderPortraitResponse, error) {
+	if err := gate.Direct(ctx, rstr.HolderService_Portrait_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.HolderServiceServer.Portrait(ctx, req)
+}
+
 func (s guardedHolder) Provision(ctx context.Context, req *rstr.HolderProvisionRequest) (*rstr.Holder, error) {
 	if err := gate.Direct(ctx, rstr.HolderService_Provision_FullMethodName); err != nil {
 		return nil, err
@@ -28349,7 +28365,66 @@ type assetColumn struct {
 
 // assetColumns is every column of this app's that holds a file: what the
 // files' pass reads to know what the rows refer to ([AssetRefs]).
-var assetColumns = []assetColumn{}
+var assetColumns = []assetColumn{
+	{Table: entHolder.Table, Column: entHolder.FieldPortraitSmall, read: assetRefsHolderPortraitSmall},
+	{Table: entHolder.Table, Column: entHolder.FieldPortraitLarge, read: assetRefsHolderPortraitLarge},
+}
+
+// assetRefsHolderPortraitSmall yields the file each row of holder refers to
+// by `portrait_small`: every row, erased by a stamp or not, and nobody's wall
+// around them.
+func assetRefsHolderPortraitSmall(ctx context.Context, db *ent.Client, yield func(asset.Ref, error) bool) bool {
+	var after uuid.UUID
+	for {
+		vs, err := db.Holder.Query().
+			Where(entHolder.IdGT(after)).
+			Order(entHolder.ById()).
+			Limit(assetPage).
+			Select(entHolder.FieldId, entHolder.FieldPortraitSmall).
+			All(ctx)
+		if err != nil {
+			yield(asset.Ref{}, fmt.Errorf("%s.%s: %w", entHolder.Table, entHolder.FieldPortraitSmall, err))
+			return false
+		}
+		for _, v := range vs {
+			if !assetRefOf(v.PortraitSmall, yield) {
+				return false
+			}
+		}
+		if len(vs) < assetPage {
+			return true
+		}
+		after = vs[len(vs)-1].Id
+	}
+}
+
+// assetRefsHolderPortraitLarge yields the file each row of holder refers to
+// by `portrait_large`: every row, erased by a stamp or not, and nobody's wall
+// around them.
+func assetRefsHolderPortraitLarge(ctx context.Context, db *ent.Client, yield func(asset.Ref, error) bool) bool {
+	var after uuid.UUID
+	for {
+		vs, err := db.Holder.Query().
+			Where(entHolder.IdGT(after)).
+			Order(entHolder.ById()).
+			Limit(assetPage).
+			Select(entHolder.FieldId, entHolder.FieldPortraitLarge).
+			All(ctx)
+		if err != nil {
+			yield(asset.Ref{}, fmt.Errorf("%s.%s: %w", entHolder.Table, entHolder.FieldPortraitLarge, err))
+			return false
+		}
+		for _, v := range vs {
+			if !assetRefOf(v.PortraitLarge, yield) {
+				return false
+			}
+		}
+		if len(vs) < assetPage {
+			return true
+		}
+		after = vs[len(vs)-1].Id
+	}
+}
 
 // assetRefOf yields what the stored `a` refers to, if anything. A `ref` this
 // server did not write is yielded with no tenant, and the comparison keeps
@@ -28897,7 +28972,7 @@ var (
 		[]protoreflect.FieldNumber{})
 	describedHolder = describe((*rstr.Holder)(nil),
 		[]protoreflect.FieldNumber{},
-		[]protoreflect.FieldNumber{4, 5, 6, 7, 9, 10, 16, 17, 18, 19})
+		[]protoreflect.FieldNumber{4, 5, 6, 7, 9, 10, 17, 18, 19, 21, 22})
 	describedHost = describe((*rstr.Host)(nil),
 		[]protoreflect.FieldNumber{},
 		[]protoreflect.FieldNumber{})
@@ -33946,6 +34021,11 @@ func (s interceptHolder) Portray(ctx context.Context, req *rstr.HolderPortrayReq
 		rstr.HolderService_Portray_FullMethodName, req, s.HolderServiceServer.Portray)
 }
 
+func (s interceptHolder) Portrait(ctx context.Context, req *rstr.HolderPortraitRequest) (*rstr.HolderPortraitResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.HolderServiceServer,
+		rstr.HolderService_Portrait_FullMethodName, req, s.HolderServiceServer.Portrait)
+}
+
 func (s interceptHolder) Provision(ctx context.Context, req *rstr.HolderProvisionRequest) (*rstr.Holder, error) {
 	return grpcx.RunUnary(ctx, s.unary, s.HolderServiceServer,
 		rstr.HolderService_Provision_FullMethodName, req, s.HolderServiceServer.Provision)
@@ -36326,10 +36406,11 @@ func init() {
 				fs.ByNumber(7),
 				fs.ByNumber(9),
 				fs.ByNumber(10),
-				fs.ByNumber(16),
 				fs.ByNumber(17),
 				fs.ByNumber(18),
 				fs.ByNumber(19),
+				fs.ByNumber(21),
+				fs.ByNumber(22),
 			},
 			tenant: func(m protoreflect.Message) pdid.Id {
 				return accessKeyOf(m.Get(fs.ByName("tenant")).Message())

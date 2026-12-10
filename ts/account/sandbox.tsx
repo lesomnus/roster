@@ -26,7 +26,8 @@ import { EmailService } from '#gen/app/email_svc_pb.js'
 import { IdentityService } from '#gen/app/identity_svc_pb.js'
 import { MeGetResponseSchema, MeService } from '#gen/app/me_pb.js'
 import { entities } from '#gen/entities.js'
-import { HolderSchema, ProfileSchema, PortraitSchema } from '#gen/roster/payday/holder_pb.js'
+import { AssetSchema } from '#gen/payday/asset_pb.js'
+import { HolderSchema, ProfileSchema } from '#gen/roster/payday/holder_pb.js'
 import { HolderService } from '#gen/roster/payday/holder_svc_pb.js'
 import { b64url } from '#lib/signin.js'
 import './sandbox.css'
@@ -44,7 +45,7 @@ const selected = new URLSearchParams(location.search).get('sandbox') ?? 'account
 const scenario = scenarios.some(([s]) => s === selected) ? selected : 'account'
 const password = 'correct horse battery staple'
 const methods = [
-	'/roster.HolderService/Get', '/roster.HolderService/Update', '/roster.HolderService/Portray',
+	'/roster.HolderService/Get', '/roster.HolderService/Update', '/roster.HolderService/Portray', '/roster.HolderService/Portrait',
 	'/roster.IdentityService/Attest', '/roster.IdentityService/Erase', '/roster.EmailService/List', '/roster.EmailService/Get',
 	'/roster.EmailService/Add', '/roster.EmailService/Erase', '/roster.EmailService/Verify',
 	'/roster.CredentialService/Set', '/roster.CredentialService/Enrol', '/roster.CredentialService/Erase',
@@ -91,6 +92,7 @@ export function start() {
 		id: id(), holder, methods, dateCreated: now(), dateExpired: later(3600_000),
 	})]
 	let currentPassword = password
+	let picture: { digest: string; image: Uint8Array } | undefined
 	let signedIn = !['signed-out', 'mfa'].includes(scenario)
 	let pending = false
 	let erased = false
@@ -157,12 +159,25 @@ export function start() {
 				return holder
 			},
 			portray(req) {
-				// Preview the file locally. Rendering production renditions belongs to roster.
-				const uri = req.image.length === 0 ? '' : URL.createObjectURL(new Blob([new Uint8Array(req.image)]))
-				holder.portrait = create(PortraitSchema, { renditions: uri === '' ? [] : [{ size: 128, uri }] })
-				if (uri === '' && holder.profile !== undefined) holder.profile.picture = ''
+				// Kept as the bytes picked, at both sizes, under a made-up digest.
+				// Rendering the two sizes belongs to roster.
+				if (req.image.length === 0) {
+					picture = undefined
+					holder.portraitSmall = create(AssetSchema)
+					holder.portraitLarge = create(AssetSchema)
+					if (holder.profile !== undefined) holder.profile.picture = ''
+				} else {
+					const digest = `sha256:${[...id(), ...id()].map((b) => b.toString(16).padStart(2, '0')).join('')}`
+					picture = { digest, image: new Uint8Array(req.image) }
+					holder.portraitSmall = create(AssetSchema, { body: { case: 'ref', value: { digest, size: BigInt(req.image.length) } } })
+					holder.portraitLarge = holder.portraitSmall
+				}
 				holder.dateUpdated = now()
 				return holder
+			},
+			portrait() {
+				const kept = picture ?? refuse('they have no picture', Code.NotFound)
+				return { image: kept.image, mediaType: 'image/jpeg', digest: kept.digest }
 			},
 		})
 		router.service(EmailService, {

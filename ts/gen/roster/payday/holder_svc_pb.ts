@@ -2,14 +2,16 @@
 // @generated from file roster/payday/holder_svc.g.proto (package roster, edition 2023)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { SignInCredential, SignInIdentity, SignInKey } from "../../app/me_pb.js";
 import { file_app_me } from "../../app/me_pb.js";
 import type { Any, Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_any, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_orm } from "../../orm_pb.js";
-import type { DirectoryStanding, Holder, HolderSchema, Portrait, Profile } from "./holder_pb.js";
+import type { Asset } from "../../payday/asset_pb.js";
+import { file_payday_asset } from "../../payday/asset_pb.js";
+import type { DirectoryStanding, Holder, HolderSchema, Profile } from "./holder_pb.js";
 import { file_roster_payday_holder } from "./holder_pb.js";
 import type { TenantRef, TenantSelect } from "./tenant_svc_pb.js";
 import { file_roster_payday_tenant_svc_g } from "./tenant_svc_pb.js";
@@ -19,7 +21,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file roster/payday/holder_svc.g.proto.
  */
 export const file_roster_payday_holder_svc_g: GenFile = /*@__PURE__*/
-  fileDesc("CiByb3N0ZXIvcGF5ZGF5L2hvbGRlcl9zdmMuZy5wcm90bxIGcm9zdGVyIv8EChBIb2xkZXJBZGRSZXF1ZXN0EhIKAmlkGAEgASgMQgbqghYCEEASIQoGdGVuYW50GAIgASgLMhEucm9zdGVyLlRlbmFudFJlZhIUCgVhbGlhcxgEIAEoCUIFqgECCAISEwoEbmFtZRgFIAEoCUIFqgECCAISEwoEZGVzYxgGIAEoCUIFqgECCAISNAoGbGFiZWxzGAcgAygLMiQucm9zdGVyLkhvbGRlckFkZFJlcXVlc3QuTGFiZWxzRW50cnkSMAoMZGF0ZV9jcmVhdGVkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIgCgdwcm9maWxlGAkgASgLMg8ucm9zdGVyLlByb2ZpbGUSIgoEZGF0YRgKIAEoCzIULmdvb2dsZS5wcm90b2J1Zi5BbnkSNAoQZGF0ZV9pbnZhbGlkYXRlZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMQoNZGF0ZV9kaXNhYmxlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASPAoSZGlyZWN0b3J5X3N0YW5kaW5nGBQgASgOMhkucm9zdGVyLkRpcmVjdG9yeVN0YW5kaW5nQgWqAQIIAhIiCghwb3J0cmFpdBgQIAEoCzIQLnJvc3Rlci5Qb3J0cmFpdBIZChFkaXJlY3Rvcnlfc3ViamVjdBgRIAEoCRIZChFkaXJlY3RvcnlfYWRkcmVzcxgSIAEoCRIWCg5kaXJlY3RvcnlfbmFtZRgTIAEoCRotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIlgKEEhvbGRlckdldFJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhIkCgZzZWxlY3QYAiABKAsyFC5yb3N0ZXIuSG9sZGVyU2VsZWN0ItABCglIb2xkZXJSZWYSFAoCaWQYASABKAxCBuqCFgIQQEgAEicKBHNsdWcYBCABKAsyFy5yb3N0ZXIuSG9sZGVyUmVmQnlTbHVnSAASKQoFa25vd24YESABKAsyGC5yb3N0ZXIuSG9sZGVyUmVmQnlLbm93bkgAEicKBHNhaWQYEiABKAsyFy5yb3N0ZXIuSG9sZGVyUmVmQnlTYWlkSAASKQoFbmFtZWQYEyABKAsyGC5yb3N0ZXIuSG9sZGVyUmVmQnlOYW1lZEgAQgUKA2tleSJDCg9Ib2xkZXJSZWZCeVNsdWcSDQoFYWxpYXMYBCABKAkSIQoGdGVuYW50GAIgASgLMhEucm9zdGVyLlRlbmFudFJlZiJQChBIb2xkZXJSZWZCeUtub3duEhkKEWRpcmVjdG9yeV9zdWJqZWN0GBEgASgJEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYiTwoPSG9sZGVyUmVmQnlTYWlkEhkKEWRpcmVjdG9yeV9hZGRyZXNzGBIgASgJEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYiTQoQSG9sZGVyUmVmQnlOYW1lZBIWCg5kaXJlY3RvcnlfbmFtZRgTIAEoCRIhCgZ0ZW5hbnQYAiABKAsyES5yb3N0ZXIuVGVuYW50UmVmIokDCgxIb2xkZXJTZWxlY3QSCwoDYWxsGAEgASgIEiQKBnRlbmFudBgCIAEoCzIULnJvc3Rlci5UZW5hbnRTZWxlY3QSDQoFYWxpYXMYBCABKAgSDAoEbmFtZRgFIAEoCBIMCgRkZXNjGAYgASgIEg4KBmxhYmVscxgHIAEoCBIUCgxkYXRlX3VwZGF0ZWQYDSABKAgSEwoLZGF0ZV9lcmFzZWQYDiABKAgSFAoMZGF0ZV9jcmVhdGVkGA8gASgIEg8KB3Byb2ZpbGUYCSABKAgSDAoEZGF0YRgKIAEoCBIYChBkYXRlX2ludmFsaWRhdGVkGAsgASgIEhUKDWRhdGVfZGlzYWJsZWQYDCABKAgSGgoSZGlyZWN0b3J5X3N0YW5kaW5nGBQgASgIEhAKCHBvcnRyYWl0GBAgASgIEhkKEWRpcmVjdG9yeV9zdWJqZWN0GBEgASgIEhkKEWRpcmVjdG9yeV9hZGRyZXNzGBIgASgIEhYKDmRpcmVjdG9yeV9uYW1lGBMgASgIIsQGChJIb2xkZXJQYXRjaFJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhINCgVhbGlhcxgIIAEoCRIMCgRuYW1lGAogASgJEgwKBGRlc2MYDCABKAkSNgoGbGFiZWxzGA4gAygLMiYucm9zdGVyLkhvbGRlclBhdGNoUmVxdWVzdC5MYWJlbHNFbnRyeRIwCgxkYXRlX3VwZGF0ZWQYGiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmRhdGVfdXBkYXRlZF9mb3JjZRgbIAEoCBIgCgdwcm9maWxlGBIgASgLMg8ucm9zdGVyLlByb2ZpbGUSFAoMcHJvZmlsZV9udWxsGBMgASgIEiIKBGRhdGEYFCABKAsyFC5nb29nbGUucHJvdG9idWYuQW55EhEKCWRhdGFfbnVsbBgVIAEoCBI0ChBkYXRlX2ludmFsaWRhdGVkGBYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIdChVkYXRlX2ludmFsaWRhdGVkX251bGwYFyABKAgSMQoNZGF0ZV9kaXNhYmxlZBgYIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZGF0ZV9kaXNhYmxlZF9udWxsGBkgASgIEjUKEmRpcmVjdG9yeV9zdGFuZGluZxgoIAEoDjIZLnJvc3Rlci5EaXJlY3RvcnlTdGFuZGluZxIiCghwb3J0cmFpdBggIAEoCzIQLnJvc3Rlci5Qb3J0cmFpdBIVCg1wb3J0cmFpdF9udWxsGCEgASgIEhkKEWRpcmVjdG9yeV9zdWJqZWN0GCIgASgJEh4KFmRpcmVjdG9yeV9zdWJqZWN0X251bGwYIyABKAgSGQoRZGlyZWN0b3J5X2FkZHJlc3MYJCABKAkSHgoWZGlyZWN0b3J5X2FkZHJlc3NfbnVsbBglIAEoCBIWCg5kaXJlY3RvcnlfbmFtZRgmIAEoCRIbChNkaXJlY3RvcnlfbmFtZV9udWxsGCcgASgIGi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiJQoTSG9sZGVyRXJhc2VSZXNwb25zZRIOCgZlcmFzZWQYASABKAgiowEKEUhvbGRlckxpc3RSZXF1ZXN0EiUKB2ZpbHRlcnMYASADKAsyFC5yb3N0ZXIuSG9sZGVyRmlsdGVyEhMKBHNpemUYAiABKAVCBaoBAggCEhQKBWFmdGVyGAMgASgJQgWqAQIIAhIWCgdyZXZlcnNlGAQgASgIQgWqAQIIAhIkCgZzZWxlY3QYBiABKAsyFC5yb3N0ZXIuSG9sZGVyU2VsZWN0IkgKEkhvbGRlckxpc3RSZXNwb25zZRIdCgVpdGVtcxgBIAMoCzIOLnJvc3Rlci5Ib2xkZXISEwoEbmV4dBgCIAEoCUIFqgECCAIisgEKDEhvbGRlckZpbHRlchIeCgNyZWYYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSMAoGbGFiZWxzGAMgAygLMiAucm9zdGVyLkhvbGRlckZpbHRlci5MYWJlbHNFbnRyeRotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIlkKEkhvbGRlcldhdGNoUmVxdWVzdBIlCgdmaWx0ZXJzGAEgAygLMhQucm9zdGVyLkhvbGRlckZpbHRlchIcCg1za2lwX3NuYXBzaG90GAIgASgIQgWqAQIIAiI9ChNIb2xkZXJXYXRjaFJlc3BvbnNlEiYKBWl0ZW1zGAEgAygLMhcucm9zdGVyLkhvbGRlcldhdGNoSXRlbSJTCg9Ib2xkZXJXYXRjaEl0ZW0SCgoCaWQYASABKAwSHQoFdmFsdWUYAiABKAsyDi5yb3N0ZXIuSG9sZGVyEhUKBmFjdGlvbhgDIAEoCUIFqgECCAIirQEKE0hvbGRlclVwZGF0ZVJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhIwCgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiAKB3Byb2ZpbGUYCSABKAsyDy5yb3N0ZXIuUHJvZmlsZRIiCgRkYXRhGAogASgLMhQuZ29vZ2xlLnByb3RvYnVmLkFueSJ+ChRIb2xkZXJSZWFsaWFzUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEjAKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoFYWxpYXMYBCABKAlCBaoBAggCImgKFEhvbGRlckRpc2FibGVSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJnChNIb2xkZXJFbmFibGVSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJrChdIb2xkZXJJbnZhbGlkYXRlUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEjAKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiNgoUSG9sZGVyU2lnbnNJblJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZiK3AQoVSG9sZGVyU2lnbnNJblJlc3BvbnNlEioKCmlkZW50aXRpZXMYDSADKAsyFi5yb3N0ZXIuU2lnbkluSWRlbnRpdHkSLQoLY3JlZGVudGlhbHMYDiADKAsyGC5yb3N0ZXIuU2lnbkluQ3JlZGVudGlhbBIfCgRrZXlzGA8gAygLMhEucm9zdGVyLlNpZ25JbktleRIiCgViYWRnZRgQIAEoCzITLnJvc3Rlci5TaWduSW5CYWRnZSJwCgtTaWduSW5CYWRnZRIwCgxkYXRlX3JvdGF0ZWQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2RhdGVfbG9ja2VkGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJwChRIb2xkZXJSZWFjaGVzUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEiAKA2FwcBgCIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWZIABIQCgZyb3N0ZXIYAyABKAhIAEIECgJhdCKEAQoVSG9sZGVyUmVhY2hlc1Jlc3BvbnNlEg8KB21ldGhvZHMYCiADKAkSFQoFc2l0ZXMYCyADKAxCBuqCFgIQQBIZCgpldmVyeV9zaXRlGAwgASgIQgWqAQIIAhISCgpldmVyeXdoZXJlGA0gAygJEhQKBGFwcHMYDiADKAxCBuqCFgIQQCKbAQoTSG9sZGVyU2VhcmNoUmVxdWVzdBIlCgdmaWx0ZXJzGAEgAygLMhQucm9zdGVyLkhvbGRlckZpbHRlchIJCgFxGAggASgJEhIKCmRlcGFydG1lbnQYCSABKAkSEwoLZW1wbG95ZWVfbm8YCiABKAkSEwoEc2l6ZRgCIAEoBUIFqgECCAISFAoFYWZ0ZXIYAyABKAlCBaoBAggCIkoKFEhvbGRlclNlYXJjaFJlc3BvbnNlEh0KBWl0ZW1zGAEgAygLMg4ucm9zdGVyLkhvbGRlchITCgRuZXh0GAIgASgJQgWqAQIIAiJ+ChFIb2xkZXJGaWxsUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEhsKDGRpc3BsYXlfbmFtZRgIIAEoCUIFqgECCAISFgoHcGljdHVyZRgJIAEoCUIFqgECCAISFAoFaW1hZ2UYCiABKAxCBaoBAggCIkkKEkhvbGRlckZpbGxSZXNwb25zZRIaCgtwaWN0dXJlbGVzcxgBIAEoCEIFqgECCAISFwoIbmFtZWxlc3MYAiABKAhCBaoBAggCIn4KFEhvbGRlclBvcnRyYXlSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgVpbWFnZRgIIAEoDEIFqgECCAIi0QEKFkhvbGRlclByb3Zpc2lvblJlcXVlc3QSIQoGdGVuYW50GAEgASgLMhEucm9zdGVyLlRlbmFudFJlZhIUCgVhbGlhcxgCIAEoCUIFqgECCAISEwoEbmFtZRgDIAEoCUIFqgECCAISIAoHcHJvZmlsZRgEIAEoCzIPLnJvc3Rlci5Qcm9maWxlEhcKCHByb3ZpZGVyGAUgASgJQgWqAQIIAhIWCgdzdWJqZWN0GAYgASgJQgWqAQIIAhIWCgdhZGRyZXNzGAcgASgJQgWqAQIIAiKDAQoXSG9sZGVyRGVhY3RpdmF0ZVJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhIwCgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKB2RlbGV0ZWQYAiABKAhCBaoBAggCImkKFUhvbGRlckFjdGl2YXRlUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEjAKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAikgEKEUhvbGRlclRlbGxSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSJQoFZW50cnkYBSABKAsyFi5yb3N0ZXIuRGlyZWN0b3J5RW50cnkSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEoECAIQBSJACg5EaXJlY3RvcnlFbnRyeRIPCgdzdWJqZWN0GAEgASgJEg8KB2FkZHJlc3MYAiABKAkSDAoEbmFtZRgDIAEoCTK4CQoNSG9sZGVyU2VydmljZRIvCgNBZGQSGC5yb3N0ZXIuSG9sZGVyQWRkUmVxdWVzdBoOLnJvc3Rlci5Ib2xkZXISLwoDR2V0Ehgucm9zdGVyLkhvbGRlckdldFJlcXVlc3QaDi5yb3N0ZXIuSG9sZGVyEjMKBVBhdGNoEhoucm9zdGVyLkhvbGRlclBhdGNoUmVxdWVzdBoOLnJvc3Rlci5Ib2xkZXISNwoFRXJhc2USES5yb3N0ZXIuSG9sZGVyUmVmGhsucm9zdGVyLkhvbGRlckVyYXNlUmVzcG9uc2USPQoETGlzdBIZLnJvc3Rlci5Ib2xkZXJMaXN0UmVxdWVzdBoaLnJvc3Rlci5Ib2xkZXJMaXN0UmVzcG9uc2USQgoFV2F0Y2gSGi5yb3N0ZXIuSG9sZGVyV2F0Y2hSZXF1ZXN0Ghsucm9zdGVyLkhvbGRlcldhdGNoUmVzcG9uc2UwARI1CgZVcGRhdGUSGy5yb3N0ZXIuSG9sZGVyVXBkYXRlUmVxdWVzdBoOLnJvc3Rlci5Ib2xkZXISNwoHUmVhbGlhcxIcLnJvc3Rlci5Ib2xkZXJSZWFsaWFzUmVxdWVzdBoOLnJvc3Rlci5Ib2xkZXISNwoHRGlzYWJsZRIcLnJvc3Rlci5Ib2xkZXJEaXNhYmxlUmVxdWVzdBoOLnJvc3Rlci5Ib2xkZXISNQoGRW5hYmxlEhsucm9zdGVyLkhvbGRlckVuYWJsZVJlcXVlc3QaDi5yb3N0ZXIuSG9sZGVyEj0KCkludmFsaWRhdGUSHy5yb3N0ZXIuSG9sZGVySW52YWxpZGF0ZVJlcXVlc3QaDi5yb3N0ZXIuSG9sZGVyEkYKB1NpZ25zSW4SHC5yb3N0ZXIuSG9sZGVyU2lnbnNJblJlcXVlc3QaHS5yb3N0ZXIuSG9sZGVyU2lnbnNJblJlc3BvbnNlEkYKB1JlYWNoZXMSHC5yb3N0ZXIuSG9sZGVyUmVhY2hlc1JlcXVlc3QaHS5yb3N0ZXIuSG9sZGVyUmVhY2hlc1Jlc3BvbnNlEkMKBlNlYXJjaBIbLnJvc3Rlci5Ib2xkZXJTZWFyY2hSZXF1ZXN0Ghwucm9zdGVyLkhvbGRlclNlYXJjaFJlc3BvbnNlEj0KBEZpbGwSGS5yb3N0ZXIuSG9sZGVyRmlsbFJlcXVlc3QaGi5yb3N0ZXIuSG9sZGVyRmlsbFJlc3BvbnNlEjcKB1BvcnRyYXkSHC5yb3N0ZXIuSG9sZGVyUG9ydHJheVJlcXVlc3QaDi5yb3N0ZXIuSG9sZGVyEjsKCVByb3Zpc2lvbhIeLnJvc3Rlci5Ib2xkZXJQcm92aXNpb25SZXF1ZXN0Gg4ucm9zdGVyLkhvbGRlchI9CgpEZWFjdGl2YXRlEh8ucm9zdGVyLkhvbGRlckRlYWN0aXZhdGVSZXF1ZXN0Gg4ucm9zdGVyLkhvbGRlchI5CghBY3RpdmF0ZRIdLnJvc3Rlci5Ib2xkZXJBY3RpdmF0ZVJlcXVlc3QaDi5yb3N0ZXIuSG9sZGVyEjEKBFRlbGwSGS5yb3N0ZXIuSG9sZGVyVGVsbFJlcXVlc3QaDi5yb3N0ZXIuSG9sZGVyQiFaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHJiCGVkaXRpb25zcOgH", [file_app_me, file_google_protobuf_any, file_google_protobuf_timestamp, file_orm, file_roster_payday_holder, file_roster_payday_tenant_svc_g]);
+  fileDesc("CiByb3N0ZXIvcGF5ZGF5L2hvbGRlcl9zdmMuZy5wcm90bxIGcm9zdGVyIqkFChBIb2xkZXJBZGRSZXF1ZXN0EhIKAmlkGAEgASgMQgbqghYCEEASIQoGdGVuYW50GAIgASgLMhEucm9zdGVyLlRlbmFudFJlZhIUCgVhbGlhcxgEIAEoCUIFqgECCAISEwoEbmFtZRgFIAEoCUIFqgECCAISEwoEZGVzYxgGIAEoCUIFqgECCAISNAoGbGFiZWxzGAcgAygLMiQucm9zdGVyLkhvbGRlckFkZFJlcXVlc3QuTGFiZWxzRW50cnkSMAoMZGF0ZV9jcmVhdGVkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIgCgdwcm9maWxlGAkgASgLMg8ucm9zdGVyLlByb2ZpbGUSIgoEZGF0YRgKIAEoCzIULmdvb2dsZS5wcm90b2J1Zi5BbnkSNAoQZGF0ZV9pbnZhbGlkYXRlZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMQoNZGF0ZV9kaXNhYmxlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASPAoSZGlyZWN0b3J5X3N0YW5kaW5nGBQgASgOMhkucm9zdGVyLkRpcmVjdG9yeVN0YW5kaW5nQgWqAQIIAhIZChFkaXJlY3Rvcnlfc3ViamVjdBgRIAEoCRIZChFkaXJlY3RvcnlfYWRkcmVzcxgSIAEoCRIWCg5kaXJlY3RvcnlfbmFtZRgTIAEoCRIlCg5wb3J0cmFpdF9zbWFsbBgVIAEoCzINLnBheWRheS5Bc3NldBIlCg5wb3J0cmFpdF9sYXJnZRgWIAEoCzINLnBheWRheS5Bc3NldBotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIlgKEEhvbGRlckdldFJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhIkCgZzZWxlY3QYAiABKAsyFC5yb3N0ZXIuSG9sZGVyU2VsZWN0ItABCglIb2xkZXJSZWYSFAoCaWQYASABKAxCBuqCFgIQQEgAEicKBHNsdWcYBCABKAsyFy5yb3N0ZXIuSG9sZGVyUmVmQnlTbHVnSAASKQoFa25vd24YESABKAsyGC5yb3N0ZXIuSG9sZGVyUmVmQnlLbm93bkgAEicKBHNhaWQYEiABKAsyFy5yb3N0ZXIuSG9sZGVyUmVmQnlTYWlkSAASKQoFbmFtZWQYEyABKAsyGC5yb3N0ZXIuSG9sZGVyUmVmQnlOYW1lZEgAQgUKA2tleSJDCg9Ib2xkZXJSZWZCeVNsdWcSDQoFYWxpYXMYBCABKAkSIQoGdGVuYW50GAIgASgLMhEucm9zdGVyLlRlbmFudFJlZiJQChBIb2xkZXJSZWZCeUtub3duEhkKEWRpcmVjdG9yeV9zdWJqZWN0GBEgASgJEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYiTwoPSG9sZGVyUmVmQnlTYWlkEhkKEWRpcmVjdG9yeV9hZGRyZXNzGBIgASgJEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYiTQoQSG9sZGVyUmVmQnlOYW1lZBIWCg5kaXJlY3RvcnlfbmFtZRgTIAEoCRIhCgZ0ZW5hbnQYAiABKAsyES5yb3N0ZXIuVGVuYW50UmVmIqcDCgxIb2xkZXJTZWxlY3QSCwoDYWxsGAEgASgIEiQKBnRlbmFudBgCIAEoCzIULnJvc3Rlci5UZW5hbnRTZWxlY3QSDQoFYWxpYXMYBCABKAgSDAoEbmFtZRgFIAEoCBIMCgRkZXNjGAYgASgIEg4KBmxhYmVscxgHIAEoCBIUCgxkYXRlX3VwZGF0ZWQYDSABKAgSEwoLZGF0ZV9lcmFzZWQYDiABKAgSFAoMZGF0ZV9jcmVhdGVkGA8gASgIEg8KB3Byb2ZpbGUYCSABKAgSDAoEZGF0YRgKIAEoCBIYChBkYXRlX2ludmFsaWRhdGVkGAsgASgIEhUKDWRhdGVfZGlzYWJsZWQYDCABKAgSGgoSZGlyZWN0b3J5X3N0YW5kaW5nGBQgASgIEhkKEWRpcmVjdG9yeV9zdWJqZWN0GBEgASgIEhkKEWRpcmVjdG9yeV9hZGRyZXNzGBIgASgIEhYKDmRpcmVjdG9yeV9uYW1lGBMgASgIEhYKDnBvcnRyYWl0X3NtYWxsGBUgASgIEhYKDnBvcnRyYWl0X2xhcmdlGBYgASgIIpEHChJIb2xkZXJQYXRjaFJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhINCgVhbGlhcxgIIAEoCRIMCgRuYW1lGAogASgJEgwKBGRlc2MYDCABKAkSNgoGbGFiZWxzGA4gAygLMiYucm9zdGVyLkhvbGRlclBhdGNoUmVxdWVzdC5MYWJlbHNFbnRyeRIwCgxkYXRlX3VwZGF0ZWQYGiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmRhdGVfdXBkYXRlZF9mb3JjZRgbIAEoCBIgCgdwcm9maWxlGBIgASgLMg8ucm9zdGVyLlByb2ZpbGUSFAoMcHJvZmlsZV9udWxsGBMgASgIEiIKBGRhdGEYFCABKAsyFC5nb29nbGUucHJvdG9idWYuQW55EhEKCWRhdGFfbnVsbBgVIAEoCBI0ChBkYXRlX2ludmFsaWRhdGVkGBYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIdChVkYXRlX2ludmFsaWRhdGVkX251bGwYFyABKAgSMQoNZGF0ZV9kaXNhYmxlZBgYIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZGF0ZV9kaXNhYmxlZF9udWxsGBkgASgIEjUKEmRpcmVjdG9yeV9zdGFuZGluZxgoIAEoDjIZLnJvc3Rlci5EaXJlY3RvcnlTdGFuZGluZxIZChFkaXJlY3Rvcnlfc3ViamVjdBgiIAEoCRIeChZkaXJlY3Rvcnlfc3ViamVjdF9udWxsGCMgASgIEhkKEWRpcmVjdG9yeV9hZGRyZXNzGCQgASgJEh4KFmRpcmVjdG9yeV9hZGRyZXNzX251bGwYJSABKAgSFgoOZGlyZWN0b3J5X25hbWUYJiABKAkSGwoTZGlyZWN0b3J5X25hbWVfbnVsbBgnIAEoCBIlCg5wb3J0cmFpdF9zbWFsbBgqIAEoCzINLnBheWRheS5Bc3NldBIbChNwb3J0cmFpdF9zbWFsbF9udWxsGCsgASgIEiUKDnBvcnRyYWl0X2xhcmdlGCwgASgLMg0ucGF5ZGF5LkFzc2V0EhsKE3BvcnRyYWl0X2xhcmdlX251bGwYLSABKAgaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIlChNIb2xkZXJFcmFzZVJlc3BvbnNlEg4KBmVyYXNlZBgBIAEoCCKjAQoRSG9sZGVyTGlzdFJlcXVlc3QSJQoHZmlsdGVycxgBIAMoCzIULnJvc3Rlci5Ib2xkZXJGaWx0ZXISEwoEc2l6ZRgCIAEoBUIFqgECCAISFAoFYWZ0ZXIYAyABKAlCBaoBAggCEhYKB3JldmVyc2UYBCABKAhCBaoBAggCEiQKBnNlbGVjdBgGIAEoCzIULnJvc3Rlci5Ib2xkZXJTZWxlY3QiSAoSSG9sZGVyTGlzdFJlc3BvbnNlEh0KBWl0ZW1zGAEgAygLMg4ucm9zdGVyLkhvbGRlchITCgRuZXh0GAIgASgJQgWqAQIIAiKyAQoMSG9sZGVyRmlsdGVyEh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSIQoGdGVuYW50GAIgASgLMhEucm9zdGVyLlRlbmFudFJlZhIwCgZsYWJlbHMYAyADKAsyIC5yb3N0ZXIuSG9sZGVyRmlsdGVyLkxhYmVsc0VudHJ5Gi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiWQoSSG9sZGVyV2F0Y2hSZXF1ZXN0EiUKB2ZpbHRlcnMYASADKAsyFC5yb3N0ZXIuSG9sZGVyRmlsdGVyEhwKDXNraXBfc25hcHNob3QYAiABKAhCBaoBAggCIj0KE0hvbGRlcldhdGNoUmVzcG9uc2USJgoFaXRlbXMYASADKAsyFy5yb3N0ZXIuSG9sZGVyV2F0Y2hJdGVtIlMKD0hvbGRlcldhdGNoSXRlbRIKCgJpZBgBIAEoDBIdCgV2YWx1ZRgCIAEoCzIOLnJvc3Rlci5Ib2xkZXISFQoGYWN0aW9uGAMgASgJQgWqAQIIAiKtAQoTSG9sZGVyVXBkYXRlUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEjAKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIAoHcHJvZmlsZRgJIAEoCzIPLnJvc3Rlci5Qcm9maWxlEiIKBGRhdGEYCiABKAsyFC5nb29nbGUucHJvdG9idWYuQW55In4KFEhvbGRlclJlYWxpYXNSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgVhbGlhcxgEIAEoCUIFqgECCAIiaAoUSG9sZGVyRGlzYWJsZVJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhIwCgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wImcKE0hvbGRlckVuYWJsZVJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhIwCgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wImsKF0hvbGRlckludmFsaWRhdGVSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCI2ChRIb2xkZXJTaWduc0luUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmIrcBChVIb2xkZXJTaWduc0luUmVzcG9uc2USKgoKaWRlbnRpdGllcxgNIAMoCzIWLnJvc3Rlci5TaWduSW5JZGVudGl0eRItCgtjcmVkZW50aWFscxgOIAMoCzIYLnJvc3Rlci5TaWduSW5DcmVkZW50aWFsEh8KBGtleXMYDyADKAsyES5yb3N0ZXIuU2lnbkluS2V5EiIKBWJhZGdlGBAgASgLMhMucm9zdGVyLlNpZ25JbkJhZGdlInAKC1NpZ25JbkJhZGdlEjAKDGRhdGVfcm90YXRlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZGF0ZV9sb2NrZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wInAKFEhvbGRlclJlYWNoZXNSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSIAoDYXBwGAIgASgLMhEucm9zdGVyLkhvbGRlclJlZkgAEhAKBnJvc3RlchgDIAEoCEgAQgQKAmF0IoQBChVIb2xkZXJSZWFjaGVzUmVzcG9uc2USDwoHbWV0aG9kcxgKIAMoCRIVCgVzaXRlcxgLIAMoDEIG6oIWAhBAEhkKCmV2ZXJ5X3NpdGUYDCABKAhCBaoBAggCEhIKCmV2ZXJ5d2hlcmUYDSADKAkSFAoEYXBwcxgOIAMoDEIG6oIWAhBAIpsBChNIb2xkZXJTZWFyY2hSZXF1ZXN0EiUKB2ZpbHRlcnMYASADKAsyFC5yb3N0ZXIuSG9sZGVyRmlsdGVyEgkKAXEYCCABKAkSEgoKZGVwYXJ0bWVudBgJIAEoCRITCgtlbXBsb3llZV9ubxgKIAEoCRITCgRzaXplGAIgASgFQgWqAQIIAhIUCgVhZnRlchgDIAEoCUIFqgECCAIiSgoUSG9sZGVyU2VhcmNoUmVzcG9uc2USHQoFaXRlbXMYASADKAsyDi5yb3N0ZXIuSG9sZGVyEhMKBG5leHQYAiABKAlCBaoBAggCIn4KEUhvbGRlckZpbGxSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSGwoMZGlzcGxheV9uYW1lGAggASgJQgWqAQIIAhIWCgdwaWN0dXJlGAkgASgJQgWqAQIIAhIUCgVpbWFnZRgKIAEoDEIFqgECCAIiSQoSSG9sZGVyRmlsbFJlc3BvbnNlEhoKC3BpY3R1cmVsZXNzGAEgASgIQgWqAQIIAhIXCghuYW1lbGVzcxgCIAEoCEIFqgECCAIifgoUSG9sZGVyUG9ydHJheVJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhIwCgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKBWltYWdlGAggASgMQgWqAQIIAiJiChVIb2xkZXJQb3J0cmFpdFJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhIpCgRzaXplGAIgASgOMhQucm9zdGVyLlBvcnRyYWl0U2l6ZUIFqgECCAIiYAoWSG9sZGVyUG9ydHJhaXRSZXNwb25zZRIUCgVpbWFnZRgBIAEoDEIFqgECCAISGQoKbWVkaWFfdHlwZRgCIAEoCUIFqgECCAISFQoGZGlnZXN0GAMgASgJQgWqAQIIAiLRAQoWSG9sZGVyUHJvdmlzaW9uUmVxdWVzdBIhCgZ0ZW5hbnQYASABKAsyES5yb3N0ZXIuVGVuYW50UmVmEhQKBWFsaWFzGAIgASgJQgWqAQIIAhITCgRuYW1lGAMgASgJQgWqAQIIAhIgCgdwcm9maWxlGAQgASgLMg8ucm9zdGVyLlByb2ZpbGUSFwoIcHJvdmlkZXIYBSABKAlCBaoBAggCEhYKB3N1YmplY3QYBiABKAlCBaoBAggCEhYKB2FkZHJlc3MYByABKAlCBaoBAggCIoMBChdIb2xkZXJEZWFjdGl2YXRlUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEjAKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFgoHZGVsZXRlZBgCIAEoCEIFqgECCAIiaQoVSG9sZGVyQWN0aXZhdGVSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKSAQoRSG9sZGVyVGVsbFJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhIlCgVlbnRyeRgFIAEoCzIWLnJvc3Rlci5EaXJlY3RvcnlFbnRyeRIwCgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wSgQIAhAFIkAKDkRpcmVjdG9yeUVudHJ5Eg8KB3N1YmplY3QYASABKAkSDwoHYWRkcmVzcxgCIAEoCRIMCgRuYW1lGAMgASgJKl8KDFBvcnRyYWl0U2l6ZRIdChlQT1JUUkFJVF9TSVpFX1VOU1BFQ0lGSUVEEAASFwoTUE9SVFJBSVRfU0laRV9TTUFMTBABEhcKE1BPUlRSQUlUX1NJWkVfTEFSR0UQAjKDCgoNSG9sZGVyU2VydmljZRIvCgNBZGQSGC5yb3N0ZXIuSG9sZGVyQWRkUmVxdWVzdBoOLnJvc3Rlci5Ib2xkZXISLwoDR2V0Ehgucm9zdGVyLkhvbGRlckdldFJlcXVlc3QaDi5yb3N0ZXIuSG9sZGVyEjMKBVBhdGNoEhoucm9zdGVyLkhvbGRlclBhdGNoUmVxdWVzdBoOLnJvc3Rlci5Ib2xkZXISNwoFRXJhc2USES5yb3N0ZXIuSG9sZGVyUmVmGhsucm9zdGVyLkhvbGRlckVyYXNlUmVzcG9uc2USPQoETGlzdBIZLnJvc3Rlci5Ib2xkZXJMaXN0UmVxdWVzdBoaLnJvc3Rlci5Ib2xkZXJMaXN0UmVzcG9uc2USQgoFV2F0Y2gSGi5yb3N0ZXIuSG9sZGVyV2F0Y2hSZXF1ZXN0Ghsucm9zdGVyLkhvbGRlcldhdGNoUmVzcG9uc2UwARI1CgZVcGRhdGUSGy5yb3N0ZXIuSG9sZGVyVXBkYXRlUmVxdWVzdBoOLnJvc3Rlci5Ib2xkZXISNwoHUmVhbGlhcxIcLnJvc3Rlci5Ib2xkZXJSZWFsaWFzUmVxdWVzdBoOLnJvc3Rlci5Ib2xkZXISNwoHRGlzYWJsZRIcLnJvc3Rlci5Ib2xkZXJEaXNhYmxlUmVxdWVzdBoOLnJvc3Rlci5Ib2xkZXISNQoGRW5hYmxlEhsucm9zdGVyLkhvbGRlckVuYWJsZVJlcXVlc3QaDi5yb3N0ZXIuSG9sZGVyEj0KCkludmFsaWRhdGUSHy5yb3N0ZXIuSG9sZGVySW52YWxpZGF0ZVJlcXVlc3QaDi5yb3N0ZXIuSG9sZGVyEkYKB1NpZ25zSW4SHC5yb3N0ZXIuSG9sZGVyU2lnbnNJblJlcXVlc3QaHS5yb3N0ZXIuSG9sZGVyU2lnbnNJblJlc3BvbnNlEkYKB1JlYWNoZXMSHC5yb3N0ZXIuSG9sZGVyUmVhY2hlc1JlcXVlc3QaHS5yb3N0ZXIuSG9sZGVyUmVhY2hlc1Jlc3BvbnNlEkMKBlNlYXJjaBIbLnJvc3Rlci5Ib2xkZXJTZWFyY2hSZXF1ZXN0Ghwucm9zdGVyLkhvbGRlclNlYXJjaFJlc3BvbnNlEj0KBEZpbGwSGS5yb3N0ZXIuSG9sZGVyRmlsbFJlcXVlc3QaGi5yb3N0ZXIuSG9sZGVyRmlsbFJlc3BvbnNlEjcKB1BvcnRyYXkSHC5yb3N0ZXIuSG9sZGVyUG9ydHJheVJlcXVlc3QaDi5yb3N0ZXIuSG9sZGVyEkkKCFBvcnRyYWl0Eh0ucm9zdGVyLkhvbGRlclBvcnRyYWl0UmVxdWVzdBoeLnJvc3Rlci5Ib2xkZXJQb3J0cmFpdFJlc3BvbnNlEjsKCVByb3Zpc2lvbhIeLnJvc3Rlci5Ib2xkZXJQcm92aXNpb25SZXF1ZXN0Gg4ucm9zdGVyLkhvbGRlchI9CgpEZWFjdGl2YXRlEh8ucm9zdGVyLkhvbGRlckRlYWN0aXZhdGVSZXF1ZXN0Gg4ucm9zdGVyLkhvbGRlchI5CghBY3RpdmF0ZRIdLnJvc3Rlci5Ib2xkZXJBY3RpdmF0ZVJlcXVlc3QaDi5yb3N0ZXIuSG9sZGVyEjEKBFRlbGwSGS5yb3N0ZXIuSG9sZGVyVGVsbFJlcXVlc3QaDi5yb3N0ZXIuSG9sZGVyQiFaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHJiCGVkaXRpb25zcOgH", [file_app_me, file_google_protobuf_any, file_google_protobuf_timestamp, file_orm, file_payday_asset, file_roster_payday_holder, file_roster_payday_tenant_svc_g]);
 
 /**
  * @generated from message roster.HolderAddRequest
@@ -86,11 +88,6 @@ export type HolderAddRequest = Message<"roster.HolderAddRequest"> & {
   directoryStanding: DirectoryStanding;
 
   /**
-   * @generated from field: roster.Portrait portrait = 16;
-   */
-  portrait?: Portrait | undefined;
-
-  /**
    * @generated from field: string directory_subject = 17;
    */
   directorySubject: string;
@@ -104,6 +101,16 @@ export type HolderAddRequest = Message<"roster.HolderAddRequest"> & {
    * @generated from field: string directory_name = 19;
    */
   directoryName: string;
+
+  /**
+   * @generated from field: payday.Asset portrait_small = 21;
+   */
+  portraitSmall?: Asset | undefined;
+
+  /**
+   * @generated from field: payday.Asset portrait_large = 22;
+   */
+  portraitLarge?: Asset | undefined;
 };
 
 /**
@@ -345,11 +352,6 @@ export type HolderSelect = Message<"roster.HolderSelect"> & {
   directoryStanding: boolean;
 
   /**
-   * @generated from field: bool portrait = 16;
-   */
-  portrait: boolean;
-
-  /**
    * @generated from field: bool directory_subject = 17;
    */
   directorySubject: boolean;
@@ -363,6 +365,16 @@ export type HolderSelect = Message<"roster.HolderSelect"> & {
    * @generated from field: bool directory_name = 19;
    */
   directoryName: boolean;
+
+  /**
+   * @generated from field: bool portrait_small = 21;
+   */
+  portraitSmall: boolean;
+
+  /**
+   * @generated from field: bool portrait_large = 22;
+   */
+  portraitLarge: boolean;
 };
 
 /**
@@ -491,21 +503,6 @@ export type HolderPatchRequest = Message<"roster.HolderPatchRequest"> & {
   directoryStanding: DirectoryStanding;
 
   /**
-   * @generated from field: roster.Portrait portrait = 32;
-   */
-  portrait?: Portrait | undefined;
-
-  /**
-   * Clear portrait instead of writing it.
-   * It takes a field of its own because an unset value already means
-   * "leave it alone", so no value could have meant NULL. It wins
-   * outright: setting both this and portrait clears.
-   *
-   * @generated from field: bool portrait_null = 33;
-   */
-  portraitNull: boolean;
-
-  /**
    * @generated from field: string directory_subject = 34;
    */
   directorySubject: string;
@@ -549,6 +546,36 @@ export type HolderPatchRequest = Message<"roster.HolderPatchRequest"> & {
    * @generated from field: bool directory_name_null = 39;
    */
   directoryNameNull: boolean;
+
+  /**
+   * @generated from field: payday.Asset portrait_small = 42;
+   */
+  portraitSmall?: Asset | undefined;
+
+  /**
+   * Clear portrait_small instead of writing it.
+   * It takes a field of its own because an unset value already means
+   * "leave it alone", so no value could have meant NULL. It wins
+   * outright: setting both this and portrait_small clears.
+   *
+   * @generated from field: bool portrait_small_null = 43;
+   */
+  portraitSmallNull: boolean;
+
+  /**
+   * @generated from field: payday.Asset portrait_large = 44;
+   */
+  portraitLarge?: Asset | undefined;
+
+  /**
+   * Clear portrait_large instead of writing it.
+   * It takes a field of its own because an unset value already means
+   * "leave it alone", so no value could have meant NULL. It wins
+   * outright: setting both this and portrait_large clears.
+   *
+   * @generated from field: bool portrait_large_null = 45;
+   */
+  portraitLargeNull: boolean;
 };
 
 /**
@@ -1297,7 +1324,7 @@ export const HolderFillRequestSchema: GenMessage<HolderFillRequest> = /*@__PURE_
 export type HolderFillResponse = Message<"roster.HolderFillResponse"> & {
   /**
    * They have no picture after this call -- no `profile.picture` and no
-   * `portrait` -- so an image handed over now would be kept.
+   * portrait -- so an image handed over now would be kept.
    *
    * @generated from field: bool pictureless = 1 [features.field_presence = IMPLICIT];
    */
@@ -1359,6 +1386,65 @@ export const HolderPortrayRequestSchema: GenMessage<HolderPortrayRequest> = /*@_
   messageDesc(file_roster_payday_holder_svc_g, 30);
 
 /**
+ * @generated from message roster.HolderPortraitRequest
+ */
+export type HolderPortraitRequest = Message<"roster.HolderPortraitRequest"> & {
+  /**
+   * @generated from field: roster.HolderRef ref = 1;
+   */
+  ref?: HolderRef | undefined;
+
+  /**
+   * Which of the two. Unspecified is the small one.
+   *
+   * @generated from field: roster.PortraitSize size = 2 [features.field_presence = IMPLICIT];
+   */
+  size: PortraitSize;
+};
+
+/**
+ * Describes the message roster.HolderPortraitRequest.
+ * Use `create(HolderPortraitRequestSchema)` to create a new message.
+ */
+export const HolderPortraitRequestSchema: GenMessage<HolderPortraitRequest> = /*@__PURE__*/
+  messageDesc(file_roster_payday_holder_svc_g, 31);
+
+/**
+ * @generated from message roster.HolderPortraitResponse
+ */
+export type HolderPortraitResponse = Message<"roster.HolderPortraitResponse"> & {
+  /**
+   * The JPEG.
+   *
+   * @generated from field: bytes image = 1 [features.field_presence = IMPLICIT];
+   */
+  image: Uint8Array;
+
+  /**
+   * What `image` is: `image/jpeg`.
+   *
+   * @generated from field: string media_type = 2 [features.field_presence = IMPLICIT];
+   */
+  mediaType: string;
+
+  /**
+   * The digest the row holds for this size, which names these bytes: a page
+   * keeps what it drew by it, and a row whose digest has moved is a picture
+   * to fetch again.
+   *
+   * @generated from field: string digest = 3 [features.field_presence = IMPLICIT];
+   */
+  digest: string;
+};
+
+/**
+ * Describes the message roster.HolderPortraitResponse.
+ * Use `create(HolderPortraitResponseSchema)` to create a new message.
+ */
+export const HolderPortraitResponseSchema: GenMessage<HolderPortraitResponse> = /*@__PURE__*/
+  messageDesc(file_roster_payday_holder_svc_g, 32);
+
+/**
  * @generated from message roster.HolderProvisionRequest
  */
 export type HolderProvisionRequest = Message<"roster.HolderProvisionRequest"> & {
@@ -1412,7 +1498,7 @@ export type HolderProvisionRequest = Message<"roster.HolderProvisionRequest"> & 
  * Use `create(HolderProvisionRequestSchema)` to create a new message.
  */
 export const HolderProvisionRequestSchema: GenMessage<HolderProvisionRequest> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder_svc_g, 31);
+  messageDesc(file_roster_payday_holder_svc_g, 33);
 
 /**
  * @generated from message roster.HolderDeactivateRequest
@@ -1445,7 +1531,7 @@ export type HolderDeactivateRequest = Message<"roster.HolderDeactivateRequest"> 
  * Use `create(HolderDeactivateRequestSchema)` to create a new message.
  */
 export const HolderDeactivateRequestSchema: GenMessage<HolderDeactivateRequest> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder_svc_g, 32);
+  messageDesc(file_roster_payday_holder_svc_g, 34);
 
 /**
  * @generated from message roster.HolderActivateRequest
@@ -1467,7 +1553,7 @@ export type HolderActivateRequest = Message<"roster.HolderActivateRequest"> & {
  * Use `create(HolderActivateRequestSchema)` to create a new message.
  */
 export const HolderActivateRequestSchema: GenMessage<HolderActivateRequest> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder_svc_g, 33);
+  messageDesc(file_roster_payday_holder_svc_g, 35);
 
 /**
  * @generated from message roster.HolderTellRequest
@@ -1501,7 +1587,7 @@ export type HolderTellRequest = Message<"roster.HolderTellRequest"> & {
  * Use `create(HolderTellRequestSchema)` to create a new message.
  */
 export const HolderTellRequestSchema: GenMessage<HolderTellRequest> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder_svc_g, 34);
+  messageDesc(file_roster_payday_holder_svc_g, 36);
 
 /**
  * DirectoryEntry is what a directory says of somebody: the words it has for
@@ -1550,7 +1636,42 @@ export type DirectoryEntry = Message<"roster.DirectoryEntry"> & {
  * Use `create(DirectoryEntrySchema)` to create a new message.
  */
 export const DirectoryEntrySchema: GenMessage<DirectoryEntry> = /*@__PURE__*/
-  messageDesc(file_roster_payday_holder_svc_g, 35);
+  messageDesc(file_roster_payday_holder_svc_g, 37);
+
+/**
+ * PortraitSize is which rendering of somebody's picture: what
+ * `Holder.portrait_small` and `portrait_large` refer to.
+ *
+ * @generated from enum roster.PortraitSize
+ */
+export enum PortraitSize {
+  /**
+   * @generated from enum value: PORTRAIT_SIZE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * 128 pixels a side, or the image's own side where that is smaller: for a
+   * person drawn at 64 CSS pixels or less.
+   *
+   * @generated from enum value: PORTRAIT_SIZE_SMALL = 1;
+   */
+  SMALL = 1,
+
+  /**
+   * 512 pixels a side, or the image's own side where that is smaller: for a
+   * person drawn larger.
+   *
+   * @generated from enum value: PORTRAIT_SIZE_LARGE = 2;
+   */
+  LARGE = 2,
+}
+
+/**
+ * Describes the enum roster.PortraitSize.
+ */
+export const PortraitSizeSchema: GenEnum<PortraitSize> = /*@__PURE__*/
+  enumDesc(file_roster_payday_holder_svc_g, 0);
 
 /**
  * @generated from service roster.HolderService
@@ -1654,14 +1775,14 @@ export const HolderService: GenService<{
    *
    * # A picture somewhere else takes the portrait away
    *
-   * `profile.picture` and `portrait` are one picture in two forms: where it
+   * `profile.picture` and the portrait are one picture in two forms: where it
    * is, and roster's copy. A profile naming a **different** picture leaves the
    * copy depicting the old one, and a screen that prefers the copy -- because
-   * it needs no fetch -- would go on drawing the picture somebody just
-   * replaced. So a write that changes `profile.picture` clears `portrait`, and
-   * the URL is checked when it changes: https, which a page fetches as it is
-   * and which no page can run. A value written before that rule is left alone
-   * until somebody changes it.
+   * it is roster's own -- would go on drawing the picture somebody just
+   * replaced. So a write that changes `profile.picture` takes away both
+   * `portrait_small` and `portrait_large`, and the URL is checked when it
+   * changes: https, which a page fetches as it is and which no page can run.
+   * A value written before that rule is left alone until somebody changes it.
    *
    * @generated from rpc roster.HolderService.Update
    */
@@ -1927,6 +2048,40 @@ export const HolderService: GenService<{
     methodKind: "unary";
     input: typeof HolderPortrayRequestSchema;
     output: typeof HolderSchema;
+  },
+  /**
+   * Portrait answers somebody's picture: the JPEG of the size asked for,
+   * roster's own rendering of it.
+   *
+   * # Why it is not `Get`
+   *
+   * Seeing somebody's face is granted apart from reading their row. A role,
+   * a key or a delegation that names `HolderService/Get` and is to show
+   * pictures names `HolderService/Portrait` too; `HolderService/*` has it.
+   * So a service that reads people to provision them need never see one,
+   * and a page asks whether it may (`may`) and draws a placeholder, with no
+   * request, where it may not. Everybody sees their own (`self-service`).
+   *
+   * Whose it answers is `Get`'s answer: the person is read through the wall
+   * as `Get` reads them, as the caller, so somebody the caller cannot see is
+   * answered as `Get` answers them. Somebody with no picture is `NotFound`,
+   * and so is a picture whose file the store has lost -- a restore of the
+   * database alone, or a pass -- which the log says at WARN.
+   *
+   * # And over HTTP, as an image
+   *
+   * `GET /portraits/{holder}/{size}`, on `server.http`, `admin.http` and
+   * `control.http`, is this call's second transport: the same chain, asked of
+   * this method (`docs/usage/permissions.md`). A page puts it in
+   * `<img src>`; a page that cannot -- the sandbox, the account page -- calls
+   * this and draws a `blob:` URL of the answer.
+   *
+   * @generated from rpc roster.HolderService.Portrait
+   */
+  portrait: {
+    methodKind: "unary";
+    input: typeof HolderPortraitRequestSchema;
+    output: typeof HolderPortraitResponseSchema;
   },
   /**
    * Provision makes somebody a directory says exists: the person, their

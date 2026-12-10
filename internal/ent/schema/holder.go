@@ -4,6 +4,7 @@
 package schema
 
 import (
+	pdpb "github.com/lesomnus/payday/pdpb"
 	rstr "github.com/lesomnus/roster/rstr"
 	ent "github.com/protobuf-orm/ent"
 	entsql "github.com/protobuf-orm/ent/dialect/entsql"
@@ -47,8 +48,6 @@ func (Holder) Fields() []ent.Field {
 			Nillable().
 			Optional(),
 		field.Int32("directory_standing"),
-		field.Json("portrait", &rstr.Portrait{}).ValueScanner(entpb.ValueScanner[*rstr.Portrait]{}).
-			Optional(),
 		field.String("directory_subject").
 			Nillable().
 			Optional(),
@@ -57,6 +56,10 @@ func (Holder) Fields() []ent.Field {
 			Optional(),
 		field.String("directory_name").
 			Nillable().
+			Optional(),
+		field.Json("portrait_small", &pdpb.Asset{}).ValueScanner(entpb.ValueScanner[*pdpb.Asset]{}).
+			Optional(),
+		field.Json("portrait_large", &pdpb.Asset{}).ValueScanner(entpb.ValueScanner[*pdpb.Asset]{}).
 			Optional(),
 		field.Uuid("tenant_id").
 			Immutable(),

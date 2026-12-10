@@ -238,7 +238,7 @@ func TestNothingIsWrittenIntoATenantThatIsGone(t *testing.T) {
 		}
 	})
 
-	_, err = forget.DestroyTenant(ctx, b.Ent, bolt, trail.Policy{}, audit.Contents{}, nil)
+	_, err = forget.DestroyTenant(ctx, b.Ent, b.Assets, bolt, trail.Policy{}, audit.Contents{}, nil)
 	require.NoError(t, err)
 	for kind, n := range under(t, ctx, b.Ent, bolt) {
 		require.Zero(t, n, "a destroyed tenant still has its %s, so this proves nothing", kind)
@@ -412,7 +412,7 @@ resources:
 		x.Contains(said, paths[0], "the log does not say which file still declares it")
 	})
 
-	_, err = forget.DestroyTenant(ctx, b.Ent, newco, trail.Policy{}, audit.Contents{}, nil)
+	_, err = forget.DestroyTenant(ctx, b.Ent, b.Assets, newco, trail.Policy{}, audit.Contents{}, nil)
 	x.NoError(err)
 
 	t.Run("destroyed, nothing of it or under it is written", func(t *testing.T) {
@@ -590,7 +590,7 @@ func TestAFrontDoorIsNotAnsweredInATenantThatIsGone(t *testing.T) {
 	who, err := s.Ent.Holder.Query().Where(entholder.TenantId(bolt.Uuid())).Ids(ctx)
 	x.NoError(err)
 	for _, h := range who {
-		_, err := forget.Forget(ctx, s.Ent, pdid.Id(h), trail.Policy{}, audit.Contents{}, nil)
+		_, err := forget.Forget(ctx, s.Ent, s.Assets, pdid.Id(h), trail.Policy{}, audit.Contents{}, nil)
 		x.NoError(err)
 	}
 	x.NoError(s.Close())

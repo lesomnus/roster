@@ -77,6 +77,7 @@ var Owning = []string{
 	app.HolderService_Get_FullMethodName,
 	app.HolderService_Update_FullMethodName,
 	app.HolderService_Portray_FullMethodName,
+	app.HolderService_Portrait_FullMethodName,
 
 	// Where they are reached.
 	app.EmailService_Get_FullMethodName,

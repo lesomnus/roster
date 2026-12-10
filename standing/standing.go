@@ -198,13 +198,16 @@ const RefusedRetry = 10 * time.Minute
 
 // Methods is what an app's role at roster holds for everything here: an
 // account's standing (`HolderService/Get`), the stream (`SyncService/Watch`),
-// and the addresses somebody checked (`EmailService/List` and `Get`).
+// and the addresses somebody checked (`EmailService/List` and `Get`) -- and
+// their picture (`HolderService/Portrait`), which a page of the app draws
+// beside the name it read, and which is asked of its own method.
 //
 // It is the part of the role this package asks for, and an app's role is that
 // and whatever the app asks for itself: the `--allow` of `roster app install`,
 // or the role an app running roster in its own process writes for its holder.
 var Methods = []string{
 	rstr.HolderService_Get_FullMethodName,
+	rstr.HolderService_Portrait_FullMethodName,
 	rstr.SyncService_Watch_FullMethodName,
 	rstr.EmailService_List_FullMethodName,
 	rstr.EmailService_Get_FullMethodName,

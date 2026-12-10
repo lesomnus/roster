@@ -163,7 +163,8 @@ function Account(props: { of: Providers; onSignOut: () => void; onLeft: (forgott
 						</PageToolbar>
 					</div>
 					<EmployeeBadge own={own} alias={v.alias} brand={brandOf(props.of)} mayRead={may('/roster.HolderService/Get')}
-						mayUpdate={may('/roster.HolderService/Update')} mayPortray={may('/roster.HolderService/Portray')} provisioned={v.provisionedThrough} />
+						mayUpdate={may('/roster.HolderService/Update')} mayPortray={may('/roster.HolderService/Portray')}
+						mayPortrait={may('/roster.HolderService/Portrait')} provisioned={v.provisionedThrough} />
 				</div>
 				<div className="account-settings" id="account-details">
 				<SectionLayout maxWidth="var(--account-content-width)">

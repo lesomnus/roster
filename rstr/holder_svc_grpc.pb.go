@@ -35,6 +35,7 @@ const (
 	HolderService_Search_FullMethodName     = "/roster.HolderService/Search"
 	HolderService_Fill_FullMethodName       = "/roster.HolderService/Fill"
 	HolderService_Portray_FullMethodName    = "/roster.HolderService/Portray"
+	HolderService_Portrait_FullMethodName   = "/roster.HolderService/Portrait"
 	HolderService_Provision_FullMethodName  = "/roster.HolderService/Provision"
 	HolderService_Deactivate_FullMethodName = "/roster.HolderService/Deactivate"
 	HolderService_Activate_FullMethodName   = "/roster.HolderService/Activate"
@@ -94,14 +95,14 @@ type HolderServiceClient interface {
 	//
 	// # A picture somewhere else takes the portrait away
 	//
-	// `profile.picture` and `portrait` are one picture in two forms: where it
+	// `profile.picture` and the portrait are one picture in two forms: where it
 	// is, and roster's copy. A profile naming a **different** picture leaves the
 	// copy depicting the old one, and a screen that prefers the copy -- because
-	// it needs no fetch -- would go on drawing the picture somebody just
-	// replaced. So a write that changes `profile.picture` clears `portrait`, and
-	// the URL is checked when it changes: https, which a page fetches as it is
-	// and which no page can run. A value written before that rule is left alone
-	// until somebody changes it.
+	// it is roster's own -- would go on drawing the picture somebody just
+	// replaced. So a write that changes `profile.picture` takes away both
+	// `portrait_small` and `portrait_large`, and the URL is checked when it
+	// changes: https, which a page fetches as it is and which no page can run.
+	// A value written before that rule is left alone until somebody changes it.
 	Update(ctx context.Context, in *HolderUpdateRequest, opts ...grpc.CallOption) (*Holder, error)
 	// Realias changes what a person is written as: `@contoso/alice` becomes
 	// `@contoso/alice-kim`.
@@ -289,6 +290,32 @@ type HolderServiceClient interface {
 	// somebody else's. So this writes the profile's `picture` empty, and takes
 	// the version it was read under, as `Update` does.
 	Portray(ctx context.Context, in *HolderPortrayRequest, opts ...grpc.CallOption) (*Holder, error)
+	// Portrait answers somebody's picture: the JPEG of the size asked for,
+	// roster's own rendering of it.
+	//
+	// # Why it is not `Get`
+	//
+	// Seeing somebody's face is granted apart from reading their row. A role,
+	// a key or a delegation that names `HolderService/Get` and is to show
+	// pictures names `HolderService/Portrait` too; `HolderService/*` has it.
+	// So a service that reads people to provision them need never see one,
+	// and a page asks whether it may (`may`) and draws a placeholder, with no
+	// request, where it may not. Everybody sees their own (`self-service`).
+	//
+	// Whose it answers is `Get`'s answer: the person is read through the wall
+	// as `Get` reads them, as the caller, so somebody the caller cannot see is
+	// answered as `Get` answers them. Somebody with no picture is `NotFound`,
+	// and so is a picture whose file the store has lost -- a restore of the
+	// database alone, or a pass -- which the log says at WARN.
+	//
+	// # And over HTTP, as an image
+	//
+	// `GET /portraits/{holder}/{size}`, on `server.http`, `admin.http` and
+	// `control.http`, is this call's second transport: the same chain, asked of
+	// this method (`docs/usage/permissions.md`). A page puts it in
+	// `<img src>`; a page that cannot -- the sandbox, the account page -- calls
+	// this and draws a `blob:` URL of the answer.
+	Portrait(ctx context.Context, in *HolderPortraitRequest, opts ...grpc.CallOption) (*HolderPortraitResponse, error)
 	// Provision makes somebody a directory says exists: the person, their
 	// identity at the connection that directory provisions through, and their
 	// address -- in one write, or none of it.
@@ -538,6 +565,16 @@ func (c *holderServiceClient) Portray(ctx context.Context, in *HolderPortrayRequ
 	return out, nil
 }
 
+func (c *holderServiceClient) Portrait(ctx context.Context, in *HolderPortraitRequest, opts ...grpc.CallOption) (*HolderPortraitResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HolderPortraitResponse)
+	err := c.cc.Invoke(ctx, HolderService_Portrait_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *holderServiceClient) Provision(ctx context.Context, in *HolderProvisionRequest, opts ...grpc.CallOption) (*Holder, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Holder)
@@ -631,14 +668,14 @@ type HolderServiceServer interface {
 	//
 	// # A picture somewhere else takes the portrait away
 	//
-	// `profile.picture` and `portrait` are one picture in two forms: where it
+	// `profile.picture` and the portrait are one picture in two forms: where it
 	// is, and roster's copy. A profile naming a **different** picture leaves the
 	// copy depicting the old one, and a screen that prefers the copy -- because
-	// it needs no fetch -- would go on drawing the picture somebody just
-	// replaced. So a write that changes `profile.picture` clears `portrait`, and
-	// the URL is checked when it changes: https, which a page fetches as it is
-	// and which no page can run. A value written before that rule is left alone
-	// until somebody changes it.
+	// it is roster's own -- would go on drawing the picture somebody just
+	// replaced. So a write that changes `profile.picture` takes away both
+	// `portrait_small` and `portrait_large`, and the URL is checked when it
+	// changes: https, which a page fetches as it is and which no page can run.
+	// A value written before that rule is left alone until somebody changes it.
 	Update(context.Context, *HolderUpdateRequest) (*Holder, error)
 	// Realias changes what a person is written as: `@contoso/alice` becomes
 	// `@contoso/alice-kim`.
@@ -826,6 +863,32 @@ type HolderServiceServer interface {
 	// somebody else's. So this writes the profile's `picture` empty, and takes
 	// the version it was read under, as `Update` does.
 	Portray(context.Context, *HolderPortrayRequest) (*Holder, error)
+	// Portrait answers somebody's picture: the JPEG of the size asked for,
+	// roster's own rendering of it.
+	//
+	// # Why it is not `Get`
+	//
+	// Seeing somebody's face is granted apart from reading their row. A role,
+	// a key or a delegation that names `HolderService/Get` and is to show
+	// pictures names `HolderService/Portrait` too; `HolderService/*` has it.
+	// So a service that reads people to provision them need never see one,
+	// and a page asks whether it may (`may`) and draws a placeholder, with no
+	// request, where it may not. Everybody sees their own (`self-service`).
+	//
+	// Whose it answers is `Get`'s answer: the person is read through the wall
+	// as `Get` reads them, as the caller, so somebody the caller cannot see is
+	// answered as `Get` answers them. Somebody with no picture is `NotFound`,
+	// and so is a picture whose file the store has lost -- a restore of the
+	// database alone, or a pass -- which the log says at WARN.
+	//
+	// # And over HTTP, as an image
+	//
+	// `GET /portraits/{holder}/{size}`, on `server.http`, `admin.http` and
+	// `control.http`, is this call's second transport: the same chain, asked of
+	// this method (`docs/usage/permissions.md`). A page puts it in
+	// `<img src>`; a page that cannot -- the sandbox, the account page -- calls
+	// this and draws a `blob:` URL of the answer.
+	Portrait(context.Context, *HolderPortraitRequest) (*HolderPortraitResponse, error)
 	// Provision makes somebody a directory says exists: the person, their
 	// identity at the connection that directory provisions through, and their
 	// address -- in one write, or none of it.
@@ -953,6 +1016,9 @@ func (UnimplementedHolderServiceServer) Fill(context.Context, *HolderFillRequest
 }
 func (UnimplementedHolderServiceServer) Portray(context.Context, *HolderPortrayRequest) (*Holder, error) {
 	return nil, status.Error(codes.Unimplemented, "method Portray not implemented")
+}
+func (UnimplementedHolderServiceServer) Portrait(context.Context, *HolderPortraitRequest) (*HolderPortraitResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Portrait not implemented")
 }
 func (UnimplementedHolderServiceServer) Provision(context.Context, *HolderProvisionRequest) (*Holder, error) {
 	return nil, status.Error(codes.Unimplemented, "method Provision not implemented")
@@ -1268,6 +1334,24 @@ func _HolderService_Portray_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _HolderService_Portrait_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HolderPortraitRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HolderServiceServer).Portrait(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HolderService_Portrait_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HolderServiceServer).Portrait(ctx, req.(*HolderPortraitRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _HolderService_Provision_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(HolderProvisionRequest)
 	if err := dec(in); err != nil {
@@ -1406,6 +1490,10 @@ var HolderService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Portray",
 			Handler:    _HolderService_Portray_Handler,
+		},
+		{
+			MethodName: "Portrait",
+			Handler:    _HolderService_Portrait_Handler,
 		},
 		{
 			MethodName: "Provision",

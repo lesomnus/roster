@@ -10,6 +10,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/lesomnus/payday/pdpb"
 	entaccess "github.com/lesomnus/roster/internal/ent/access"
 	entapikey "github.com/lesomnus/roster/internal/ent/apikey"
 	entarchived "github.com/lesomnus/roster/internal/ent/archived"
@@ -5268,23 +5269,6 @@ func (m *HolderMutation) OldDirectoryStanding(ctx context.Context) (v int32, err
 	return oldValue.DirectoryStanding, nil
 }
 
-// OldPortrait returns the old "portrait" field's value of the Holder entity.
-// If the Holder object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *HolderMutation) OldPortrait(ctx context.Context) (v *rstr.Portrait, err error) {
-	if !m.Op().Is(OpUpdateOne) {
-		return v, errors.New("OldPortrait is only allowed on UpdateOne operations")
-	}
-	if _, exists := m.Id(); !exists || m.oldValue == nil {
-		return v, errors.New("OldPortrait requires an Id field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldPortrait: %w", err)
-	}
-	return oldValue.Portrait, nil
-}
-
 // OldDirectorySubject returns the old "directory_subject" field's value of the Holder entity.
 // If the Holder object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
@@ -5336,6 +5320,40 @@ func (m *HolderMutation) OldDirectoryName(ctx context.Context) (v *string, err e
 	return oldValue.DirectoryName, nil
 }
 
+// OldPortraitSmall returns the old "portrait_small" field's value of the Holder entity.
+// If the Holder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HolderMutation) OldPortraitSmall(ctx context.Context) (v *pdpb.Asset, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldPortraitSmall is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldPortraitSmall requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPortraitSmall: %w", err)
+	}
+	return oldValue.PortraitSmall, nil
+}
+
+// OldPortraitLarge returns the old "portrait_large" field's value of the Holder entity.
+// If the Holder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HolderMutation) OldPortraitLarge(ctx context.Context) (v *pdpb.Asset, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldPortraitLarge is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldPortraitLarge requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPortraitLarge: %w", err)
+	}
+	return oldValue.PortraitLarge, nil
+}
+
 // OldTenantId returns the old "tenant_id" field's value of the Holder entity.
 // If the Holder object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
@@ -5382,14 +5400,16 @@ func (m *HolderMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldDateDisabled(ctx)
 	case entholder.FieldDirectoryStanding:
 		return m.OldDirectoryStanding(ctx)
-	case entholder.FieldPortrait:
-		return m.OldPortrait(ctx)
 	case entholder.FieldDirectorySubject:
 		return m.OldDirectorySubject(ctx)
 	case entholder.FieldDirectoryAddress:
 		return m.OldDirectoryAddress(ctx)
 	case entholder.FieldDirectoryName:
 		return m.OldDirectoryName(ctx)
+	case entholder.FieldPortraitSmall:
+		return m.OldPortraitSmall(ctx)
+	case entholder.FieldPortraitLarge:
+		return m.OldPortraitLarge(ctx)
 	case entholder.FieldTenantId:
 		return m.OldTenantId(ctx)
 	}

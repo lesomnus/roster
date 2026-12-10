@@ -7,6 +7,8 @@ import (
 
 	"github.com/lesomnus/z"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/known/anypb"
@@ -122,7 +124,9 @@ func (b *built) known(t *testing.T, ctx context.Context, in pdid.Id, alias strin
 // since stayed, each declared personal: their picture, and what their
 // directory called them -- its subject for them, the address it last said and
 // the name it looks them up by. Read from the store, a forgotten row answered
-// a portrait at every size and all three strings; right is none of them.
+// a portrait at every size and all three strings (the picture is two
+// references to files since, and both are cleared and the files erased:
+// `TestAForgottenPersonsPictureIsErased`); right is none of them.
 // Destroying a tenant forgets its people by the same function, so the same
 // columns stayed there.
 //
@@ -142,7 +146,8 @@ func TestSomebodyForgottenIsABlankRow(t *testing.T) {
 		x.NoError(err)
 		x.NotNil(row.DateErased, "they were not forgotten, so this proves nothing")
 
-		x.Nil(row.Portrait, "their picture stayed")
+		x.Nil(row.PortraitSmall, "their picture stayed")
+		x.Nil(row.PortraitLarge, "their picture stayed")
 		x.Nil(row.DirectorySubject, "what their directory knows them by stayed")
 		x.Nil(row.DirectoryAddress, "the address their directory said stayed")
 		x.Nil(row.DirectoryName, "the name their directory looks them up by stayed")
@@ -157,21 +162,45 @@ func TestSomebodyForgottenIsABlankRow(t *testing.T) {
 		x.NotEqual(pdid.Nil.Uuid(), row.TenantId)
 	}
 
+	// And their picture's files are erased, after the transaction that
+	// blanked the row: the row refers to none of them by then.
+	pictured := func(t *testing.T, who pdid.Id) (pdid.Id, string) {
+		t.Helper()
+		row, err := b.Ent.Holder.Get(ctx, who.Uuid())
+		require.NoError(t, err)
+		require.NotNil(t, row.PortraitSmall)
+		require.Equal(t, row.PortraitSmall.GetRef().GetDigest(), row.PortraitLarge.GetRef().GetDigest(),
+			"a picture of 64 pixels is one file at both sizes")
+
+		return pdid.Id(row.TenantId), row.PortraitSmall.GetRef().GetDigest()
+	}
+	gone := func(t *testing.T, in pdid.Id, digest string) {
+		t.Helper()
+		_, _, _, err := b.Assets.Open(ctx, in, digest)
+		require.Equal(t, codes.NotFound, status.Code(err), "their picture's file is still kept")
+	}
+
 	t.Run("forgotten by name", func(t *testing.T) {
 		who := b.known(t, ctx, b.Contoso, "hana")
+		in, digest := pictured(t, who)
 
-		_, err := forget.Forget(ctx, b.Ent, who, trail.Policy{}, audit.Contents{}, nil)
+		res, err := forget.Forget(ctx, b.Ent, b.Assets, who, trail.Policy{}, audit.Contents{}, nil)
 		require.NoError(t, err)
 		blank(t, who)
+		require.Equal(t, 1, res.Files)
+		gone(t, in, digest)
 	})
 
 	t.Run("and with their tenant", func(t *testing.T) {
 		who := b.known(t, ctx, b.Fabrikam, "ivan")
+		in, digest := pictured(t, who)
 
 		closes(t, ctx, b.Ungated, b.Fabrikam)
-		_, err := forget.DestroyTenant(ctx, b.Ent, b.Fabrikam, trail.Policy{}, audit.Contents{}, nil)
+		res, err := forget.DestroyTenant(ctx, b.Ent, b.Assets, b.Fabrikam, trail.Policy{}, audit.Contents{}, nil)
 		require.NoError(t, err)
 		blank(t, who)
+		require.GreaterOrEqual(t, res.Files, 1)
+		gone(t, in, digest)
 
 		// And nobody of the tenant is left saying anything.
 		rows, err := b.Ent.Holder.Query().Where(entholder.TenantId(b.Fabrikam.Uuid())).All(ctx)
@@ -240,7 +269,7 @@ func TestALinkThatProvesAnAddressGoesWithTheAddress(t *testing.T) {
 	x.Equal(1, linked(), "the claim was spent by the door that refused it, so this proves nothing")
 
 	// Whoever held the address is forgotten, and the address with them.
-	_, err = forget.Forget(ctx, b.Ent, holds, trail.Policy{}, audit.Contents{}, nil)
+	_, err = forget.Forget(ctx, b.Ent, b.Assets, holds, trail.Policy{}, audit.Contents{}, nil)
 	x.NoError(err)
 	n, err := b.Ent.Email.Query().Where(entemail.IdEQ(mustId(t, row.GetId()).Uuid())).Count(ctx)
 	x.NoError(err)
@@ -254,7 +283,7 @@ func TestALinkThatProvesAnAddressGoesWithTheAddress(t *testing.T) {
 	// Nobody else's link moved: one that signs the claimant in is still theirs.
 	other, err := c.Link(as, app.VouchLinkRequest_builder{Who: app.VouchWho_builder{Id: b.Who.Bytes()}.Build()}.Build())
 	x.NoError(err)
-	_, err = forget.Forget(ctx, b.Ent, addHolder(t, ctx, b.Server, b.Contoso, "bystander"), trail.Policy{}, audit.Contents{}, nil)
+	_, err = forget.Forget(ctx, b.Ent, b.Assets, addHolder(t, ctx, b.Server, b.Contoso, "bystander"), trail.Policy{}, audit.Contents{}, nil)
 	x.NoError(err)
 	n, err = b.Ent.Link.Query().Where(entlink.Secret(keys.Sum(other.GetToken()))).Count(ctx)
 	x.NoError(err)

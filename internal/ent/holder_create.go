@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/lesomnus/payday/pdpb"
 	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/lesomnus/roster/rstr"
@@ -130,12 +131,6 @@ func (_c *HolderCreate) SetDirectoryStanding(v int32) *HolderCreate {
 	return _c
 }
 
-// SetPortrait sets the "portrait" field.
-func (_c *HolderCreate) SetPortrait(v *rstr.Portrait) *HolderCreate {
-	_c.mutation.SetPortrait(v)
-	return _c
-}
-
 // SetDirectorySubject sets the "directory_subject" field.
 func (_c *HolderCreate) SetDirectorySubject(v string) *HolderCreate {
 	_c.mutation.SetDirectorySubject(v)
@@ -175,6 +170,18 @@ func (_c *HolderCreate) SetNillableDirectoryName(v *string) *HolderCreate {
 	if v != nil {
 		_c.SetDirectoryName(*v)
 	}
+	return _c
+}
+
+// SetPortraitSmall sets the "portrait_small" field.
+func (_c *HolderCreate) SetPortraitSmall(v *pdpb.Asset) *HolderCreate {
+	_c.mutation.SetPortraitSmall(v)
+	return _c
+}
+
+// SetPortraitLarge sets the "portrait_large" field.
+func (_c *HolderCreate) SetPortraitLarge(v *pdpb.Asset) *HolderCreate {
+	_c.mutation.SetPortraitLarge(v)
 	return _c
 }
 
@@ -369,17 +376,6 @@ func (_c *HolderCreate) createSpec() (*Holder, *sqlgraph.CreateSpec, error) {
 		_spec.SetField(entholder.FieldDirectoryStanding, field.TypeInt32, value)
 		_node.DirectoryStanding = value
 	}
-	if value, ok := _c.mutation.Portrait(); ok {
-		vv, err := entholder.ValueScanner.Portrait.Value(value)
-		if err != nil {
-			return nil, nil, err
-		}
-		if vv, err = field.JsonValue(vv); err != nil {
-			return nil, nil, err
-		}
-		_spec.SetField(entholder.FieldPortrait, field.TypeJson, vv)
-		_node.Portrait = value
-	}
 	if value, ok := _c.mutation.DirectorySubject(); ok {
 		_spec.SetField(entholder.FieldDirectorySubject, field.TypeString, value)
 		_node.DirectorySubject = &value
@@ -391,6 +387,28 @@ func (_c *HolderCreate) createSpec() (*Holder, *sqlgraph.CreateSpec, error) {
 	if value, ok := _c.mutation.DirectoryName(); ok {
 		_spec.SetField(entholder.FieldDirectoryName, field.TypeString, value)
 		_node.DirectoryName = &value
+	}
+	if value, ok := _c.mutation.PortraitSmall(); ok {
+		vv, err := entholder.ValueScanner.PortraitSmall.Value(value)
+		if err != nil {
+			return nil, nil, err
+		}
+		if vv, err = field.JsonValue(vv); err != nil {
+			return nil, nil, err
+		}
+		_spec.SetField(entholder.FieldPortraitSmall, field.TypeJson, vv)
+		_node.PortraitSmall = value
+	}
+	if value, ok := _c.mutation.PortraitLarge(); ok {
+		vv, err := entholder.ValueScanner.PortraitLarge.Value(value)
+		if err != nil {
+			return nil, nil, err
+		}
+		if vv, err = field.JsonValue(vv); err != nil {
+			return nil, nil, err
+		}
+		_spec.SetField(entholder.FieldPortraitLarge, field.TypeJson, vv)
+		_node.PortraitLarge = value
 	}
 	if nodes := _c.mutation.TenantIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

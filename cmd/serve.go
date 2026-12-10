@@ -269,18 +269,21 @@ type Server struct {
 	// so.
 	accessKept trail.Keep
 
-	// Assets is where the files rows refer to are kept (`assets:`), and nil
-	// when `assets.dir` names no directory and no [Config.AssetStores] was
-	// handed in -- which is every deployment today, and the control plane
-	// always. The gate claims a file a write sets on a `payday.Asset` field,
-	// of which roster has none yet; [Server.Http] serves the uploads and
-	// downloads. See `docs/guide/files.md` in payday.
+	// Assets is where this plane keeps the files its rows refer to: a
+	// person's picture, at two sizes. Never nil, and never another plane's:
+	// `assets.dir`, or this plane's own database (`files.go`). Served by
+	// nothing of payday's. See `docs/guide/files.md` in payday.
 	Assets *asset.Store
 
-	// unary is the unary half of the chain [Server.Grpc] built last, which
-	// [Server.Http] runs an upload and a download through: the same
-	// interceptors and not a second chain made of the same parts, which would
-	// be a second limiter with buckets of its own.
+	// fileTables makes the tables [Server.Assets] keeps its files in, where
+	// it keeps them in the database, and is nil where it does not
+	// ([Server.MakeFileTables]).
+	fileTables func(context.Context) error
+
+	// unary is the unary half of the chain [Server.Grpc] built last, for a
+	// route of roster's own to be served through: the same interceptors and
+	// not a second chain made of the same parts, which would be a second
+	// limiter with buckets of its own.
 	unary grpc.UnaryServerInterceptor
 
 	// Spin is whatever this deployment has to run besides answering requests.
@@ -772,24 +775,18 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	// handed: a name taken is on the trail of whoever held it.
 	rules.Releasing = Releasing(client, content)
 
-	// The files rows refer to, before the stack: the gate claims each file a
-	// write sets, for the tenant of the row, and does not build without
-	// somewhere to claim it once the schema has a `payday.Asset` field. roster
-	// has none, so with `assets:` left out the store is nil and the gate is
-	// told it to no effect. The sandbox keeps them in memory, which only code
-	// says ([Config.AssetStores]).
-	var assets *asset.Store
-	if c.AssetStores != nil {
-		assets, err = c.Assets.On(c.AssetStores)
-	} else {
-		assets, err = c.Assets.Store()
-	}
+	// The files rows refer to, before the stack: a person's picture is two
+	// of them (`server/core/portrait.go`), written by `core` and claimed for
+	// the row's tenant there, and the gate claims a file a caller's write
+	// sets. This plane's own store, in `assets.dir` or in this plane's
+	// database (`files.go`).
+	assets, fileTables, err := assetsOf(c.Assets, c.AssetStores, db, dialect)
 	if err != nil {
 		db.Close()
 		return nil, err
 	}
 
-	stacked, err := app.Build(walled.WithWatch(w), core.Build(rules, core.On(drv, Locking(client)), core.WithBreached(core.Breached(leaked)), core.WithKeyring(keyring), core.WithPrefix(prefix), core.WithLockout(lockout), core.WithPassword(password), core.WithBadge(badge), core.WithProving(c.Host.Asking()), core.WithRestoreWithin(c.Tenant.RestoreWithin), core.WithDelegationLife(c.Delegation.Life)), core.SelfBuild(), pd.AuditBuild(), pd.SecretBuild(), pd.GateBuild(pd.GateAssets(assets)))
+	stacked, err := app.Build(walled.WithWatch(w), core.Build(rules, core.On(drv, Locking(client)), core.WithBreached(core.Breached(leaked)), core.WithKeyring(keyring), core.WithPrefix(prefix), core.WithLockout(lockout), core.WithPassword(password), core.WithBadge(badge), core.WithProving(c.Host.Asking()), core.WithRestoreWithin(c.Tenant.RestoreWithin), core.WithDelegationLife(c.Delegation.Life), core.WithAssets(assets)), core.SelfBuild(), pd.AuditBuild(), pd.SecretBuild(), pd.GateBuild(pd.GateAssets(assets)))
 	if err != nil {
 		db.Close()
 		return nil, err
@@ -808,7 +805,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	// And with a hook, every call into it is the deployment's own, which no
 	// hook is asked about ([trustedUnary]): what writes through it is `init`,
 	// a sweep, a sign-in, a key noting its use -- nobody a caller is.
-	ungatedLayers := []app.Builder{core.Build(rules, core.On(drv, Locking(client)), core.WithBreached(core.Breached(leaked)), core.WithKeyring(keyring), core.WithPrefix(prefix), core.WithLockout(lockout), core.WithPassword(password), core.WithBadge(badge), core.WithProving(c.Host.Asking()), core.WithRestoreWithin(c.Tenant.RestoreWithin), core.WithDelegationLife(c.Delegation.Life)), pd.AuditBuild()}
+	ungatedLayers := []app.Builder{core.Build(rules, core.On(drv, Locking(client)), core.WithBreached(core.Breached(leaked)), core.WithKeyring(keyring), core.WithPrefix(prefix), core.WithLockout(lockout), core.WithPassword(password), core.WithBadge(badge), core.WithProving(c.Host.Asking()), core.WithRestoreWithin(c.Tenant.RestoreWithin), core.WithDelegationLife(c.Delegation.Life), core.WithAssets(assets)), pd.AuditBuild()}
 	if admits != nil {
 		ungatedLayers = append(ungatedLayers, pd.InterceptBuild([]grpc.UnaryServerInterceptor{trustedUnary}, nil))
 	}
@@ -831,6 +828,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 		contents:      content,
 		log:           log.From(ctx),
 		Assets:        assets,
+		fileTables:    fileTables,
 	}
 
 	if policyFile != nil {
@@ -928,6 +926,16 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 			// which is why this config had no `audit` before: see the policy
 			// below, which this leaves off.
 			Audit: contentOf(c.Audit),
+
+			// Its own files, in its own database whatever the data plane's
+			// are kept in: an operator's picture is a row of this plane, and a
+			// store shared with the other plane would be one whose pass takes
+			// the other's files for files nothing refers to (`files.go`). The
+			// numbers are the deployment's, one block for both.
+			Assets: config.AssetsConfig{
+				MaxUploadSize: c.Assets.MaxUploadSize, MaxEmbeddedSize: c.Assets.MaxEmbeddedSize,
+				Hold: c.Assets.Hold, Every: c.Assets.Every,
+			},
 
 			// And the corpus, which this left out while saying the line above
 			// (#18): every tenant's password -- their own change in the
@@ -1206,7 +1214,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 
 		// The trail's own policy, so that what it erases of somebody answers
 		// to the same holds the retention sweep does.
-		s.Spin = append(s.Spin, loop(prefix, "forget", forget.Sweep(s.Ent, c.Holder.ForgetAfter, p, content, s.Queue, c.Holder.Every)))
+		s.Spin = append(s.Spin, loop(prefix, "forget", forget.Sweep(s.Ent, s.Assets, c.Holder.ForgetAfter, p, content, s.Queue, c.Holder.Every)))
 	}
 
 	// And what somebody consented to, kept past them as proof for
@@ -1230,18 +1238,16 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 				"after", c.Tenant.RestoreWithin, "alias held", c.Tenant.Hold())
 		}
 
-		s.Spin = append(s.Spin, loop(prefix, "tenants", forget.SweepTenants(s.Ent, s.Ungated, c.Tenant.RestoreWithin, c.Tenant.Hold(), p, content, s.Queue, c.Tenant.Every)))
+		s.Spin = append(s.Spin, loop(prefix, "tenants", forget.SweepTenants(s.Ent, s.Assets, s.Ungated, c.Tenant.RestoreWithin, c.Tenant.Hold(), p, content, s.Queue, c.Tenant.Every)))
 	}
 
-	// The loop that keeps the files to what the rows refer to (payday#416),
-	// where there are files: what was uploaded for a row and never claimed by
-	// one is erased, and what a tenant holds and no row refers to any more is
-	// moved out and erased a hold later. Named by [loop] as every other, so
-	// `roster.assets` and not payday's `payday.asset`; nothing of roster's ran
-	// under that name before. With no store, nothing is appended.
-	if s.Assets != nil {
-		s.Spin = append(s.Spin, loop(prefix, "assets", pd.AssetSweeping(client, s.Assets, c.Assets.Every)))
-	}
+	// The loop that keeps the files to what the rows refer to (payday#416):
+	// what was uploaded for a row and never claimed by one is erased, and
+	// what a tenant holds and no row refers to any more -- a picture
+	// replaced, or taken away -- is moved out and erased a hold later. On
+	// each plane, over that plane's rows and its own store. Named by [loop]
+	// as every other, so `roster.assets` and not payday's `payday.asset`.
+	s.Spin = append(s.Spin, loop(prefix, "assets", pd.AssetSweeping(client, s.Assets, c.Assets.Every)))
 
 	if b != nil {
 		// The loop that publishes what is queued. It is not a layer and not a
@@ -2543,46 +2549,25 @@ func (s *Server) serveAdmin(ctx context.Context, c Config, g *grpc.Server) error
 // tenant, and which tenant that is comes from the name they arrived at. See
 // [ServerConfig.Console], which is refused unless `sign_in.enabled` puts the door
 // on this listener.
-//
-// And the files, where `assets:` keeps any: they are uploaded and downloaded
-// here and on no other listener, so a store with no `server.http.addr` is
-// refused rather than started -- every URL a claim writes would be a dead
-// link.
 func (s *Server) serveHttp(ctx context.Context, c Config, g *grpc.Server) (func(context.Context), error) {
-	if !c.Server.Http.Serves() && s.Assets != nil {
-		return nil, errors.New("files are kept (`assets.dir`, or the stores handed in as `AssetStores`), and server.http.addr names no listener to upload or download them on")
-	}
-
 	return s.http(ctx, "http", c.Server.Http, func() (*web.Mux, error) { return s.Http(ctx, c, g) })
 }
 
-// Http is what `server.http` serves: `g` to a browser, the files at
-// `assets.path` where `assets:` keeps any, and the user console at `/`.
+// Http is what `server.http` serves: `g` to a browser, and the user console
+// at `/`.
 //
 // A method of its own, apart from [Server.serveHttp], so that a test can
 // serve what a deployment serves rather than a mux of its own. Called after
-// [Server.Grpc] made `g`, whose chain the files are served through.
+// [Server.Grpc] made `g`.
+//
+// No file handler of payday's: nothing uploads a file to roster, and every
+// file roster keeps is a picture of somebody -- a door that handed bytes to
+// whoever sees a tenant and knows a digest is not one a picture of somebody
+// should be behind.
 func (s *Server) Http(ctx context.Context, c Config, g *grpc.Server) (*web.Mux, error) {
 	h, err := web.New(c.Server.ServerConfig, g)
 	if err != nil {
 		return nil, err
-	}
-
-	// Under `assets.path`, which the page at `/` does not shadow: a
-	// `ServeMux` answers with the longest pattern that matches. Which is the
-	// trouble with the default: `/assets/` is also where the user console's
-	// build keeps its bundle, and the files would be answered in its place --
-	// a page that does not load, and nothing in the log. Refused, naming the
-	// setting that moves one of them.
-	if s.Assets != nil {
-		if d := c.Server.Console.Dir; d != "" {
-			at := filepath.Join(d, filepath.FromSlash(strings.Trim(s.Assets.Path(), "/")))
-			if _, err := os.Stat(at); err == nil {
-				return nil, fmt.Errorf("assets.path: %q is where server.console.dir keeps the page's own files (%s), and the files rows refer to would be served in their place; name another path", s.Assets.Path(), at)
-			}
-		}
-
-		asset.NewHandler(ctx, s.Assets, s.unary).Mount(h.ServeMux)
 	}
 
 	ConsoleMount(c.Server.Console)(h)
@@ -2710,9 +2695,7 @@ func (s *Server) http(ctx context.Context, name string, c config.HttpConfig, mux
 	// documented and pinned rather than removed.
 	//
 	// Whatever a listener serves over HTTP now is a service registered on its
-	// own `g`, or a page, or the files -- which are calls of their own through
-	// `g`'s chain ([Server.Http]) -- and there is nowhere for a second answer
-	// to hide.
+	// own `g`, or a page, and there is nowhere for a second answer to hide.
 
 	l, err := Listen(ctx, c.Addr)
 	if err != nil {

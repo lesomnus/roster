@@ -247,6 +247,12 @@ func TestWhatIsSomebodysOwnReachesNobodyElse(t *testing.T) {
 			_, err := holders.Portray(as, app.HolderPortrayRequest_builder{Ref: theirs, Image: []byte("not an image")}.Build())
 			x.NotEqual(codes.OK, status.Code(err), "%v", err)
 		},
+		app.HolderService_Portrait_FullMethodName: func(x *require.Assertions) {
+			// The victim has a picture, so that `NotFound` is about who asked.
+			b.portrayed(t, ctx, victim, 64)
+			_, err := holders.Portrait(as, app.HolderPortraitRequest_builder{Ref: theirs}.Build())
+			x.Equal(codes.NotFound, status.Code(err), "%v", err)
+		},
 
 		app.EmailService_Get_FullMethodName: func(x *require.Assertions) {
 			_, err := emails.Get(as, app.EmailGetRequest_builder{Ref: app.EmailRef_builder{Id: e.GetId()}.Build()}.Build())

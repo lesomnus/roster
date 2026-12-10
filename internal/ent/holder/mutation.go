@@ -8,6 +8,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/lesomnus/payday/pdpb"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/lesomnus/roster/rstr"
 	"github.com/protobuf-orm/ent"
@@ -32,10 +33,11 @@ type Mutation struct {
 	date_disabled         *time.Time
 	directory_standing    *int32
 	adddirectory_standing *int32
-	portrait              **rstr.Portrait
 	directory_subject     *string
 	directory_address     *string
 	directory_name        *string
+	portrait_small        **pdpb.Asset
+	portrait_large        **pdpb.Asset
 	clearedFields         map[string]struct{}
 	exprs                 map[string]sql.Querier
 	tenant                *uuid.UUID
@@ -431,42 +433,6 @@ func (m *Mutation) ResetDirectoryStanding() {
 	delete(m.exprs, FieldDirectoryStanding)
 }
 
-// SetPortrait sets the "portrait" field.
-func (m *Mutation) SetPortrait(r *rstr.Portrait) {
-	m.portrait = &r
-	delete(m.clearedFields, FieldPortrait)
-	delete(m.exprs, FieldPortrait)
-}
-
-// Portrait returns the value of the "portrait" field in the mutation.
-func (m *Mutation) Portrait() (r *rstr.Portrait, exists bool) {
-	v := m.portrait
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// ClearPortrait clears the value of the "portrait" field.
-func (m *Mutation) ClearPortrait() {
-	m.portrait = nil
-	delete(m.exprs, FieldPortrait)
-	m.clearedFields[FieldPortrait] = struct{}{}
-}
-
-// PortraitCleared returns if the "portrait" field was cleared in this mutation.
-func (m *Mutation) PortraitCleared() bool {
-	_, ok := m.clearedFields[FieldPortrait]
-	return ok
-}
-
-// ResetPortrait resets all changes to the "portrait" field.
-func (m *Mutation) ResetPortrait() {
-	m.portrait = nil
-	delete(m.clearedFields, FieldPortrait)
-	delete(m.exprs, FieldPortrait)
-}
-
 // SetDirectorySubject sets the "directory_subject" field.
 func (m *Mutation) SetDirectorySubject(s string) {
 	m.directory_subject = &s
@@ -575,6 +541,78 @@ func (m *Mutation) ResetDirectoryName() {
 	delete(m.exprs, FieldDirectoryName)
 }
 
+// SetPortraitSmall sets the "portrait_small" field.
+func (m *Mutation) SetPortraitSmall(p *pdpb.Asset) {
+	m.portrait_small = &p
+	delete(m.clearedFields, FieldPortraitSmall)
+	delete(m.exprs, FieldPortraitSmall)
+}
+
+// PortraitSmall returns the value of the "portrait_small" field in the mutation.
+func (m *Mutation) PortraitSmall() (r *pdpb.Asset, exists bool) {
+	v := m.portrait_small
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearPortraitSmall clears the value of the "portrait_small" field.
+func (m *Mutation) ClearPortraitSmall() {
+	m.portrait_small = nil
+	delete(m.exprs, FieldPortraitSmall)
+	m.clearedFields[FieldPortraitSmall] = struct{}{}
+}
+
+// PortraitSmallCleared returns if the "portrait_small" field was cleared in this mutation.
+func (m *Mutation) PortraitSmallCleared() bool {
+	_, ok := m.clearedFields[FieldPortraitSmall]
+	return ok
+}
+
+// ResetPortraitSmall resets all changes to the "portrait_small" field.
+func (m *Mutation) ResetPortraitSmall() {
+	m.portrait_small = nil
+	delete(m.clearedFields, FieldPortraitSmall)
+	delete(m.exprs, FieldPortraitSmall)
+}
+
+// SetPortraitLarge sets the "portrait_large" field.
+func (m *Mutation) SetPortraitLarge(p *pdpb.Asset) {
+	m.portrait_large = &p
+	delete(m.clearedFields, FieldPortraitLarge)
+	delete(m.exprs, FieldPortraitLarge)
+}
+
+// PortraitLarge returns the value of the "portrait_large" field in the mutation.
+func (m *Mutation) PortraitLarge() (r *pdpb.Asset, exists bool) {
+	v := m.portrait_large
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearPortraitLarge clears the value of the "portrait_large" field.
+func (m *Mutation) ClearPortraitLarge() {
+	m.portrait_large = nil
+	delete(m.exprs, FieldPortraitLarge)
+	m.clearedFields[FieldPortraitLarge] = struct{}{}
+}
+
+// PortraitLargeCleared returns if the "portrait_large" field was cleared in this mutation.
+func (m *Mutation) PortraitLargeCleared() bool {
+	_, ok := m.clearedFields[FieldPortraitLarge]
+	return ok
+}
+
+// ResetPortraitLarge resets all changes to the "portrait_large" field.
+func (m *Mutation) ResetPortraitLarge() {
+	m.portrait_large = nil
+	delete(m.clearedFields, FieldPortraitLarge)
+	delete(m.exprs, FieldPortraitLarge)
+}
+
 // SetTenantId sets the "tenant_id" field.
 func (m *Mutation) SetTenantId(u uuid.UUID) {
 	m.tenant = &u
@@ -655,7 +693,7 @@ func (m *Mutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *Mutation) Fields() []string {
-	fields := make([]string, 0, 17)
+	fields := make([]string, 0, 18)
 	if m.alias != nil || m.exprs[FieldAlias] != nil {
 		fields = append(fields, FieldAlias)
 	}
@@ -692,9 +730,6 @@ func (m *Mutation) Fields() []string {
 	if m.directory_standing != nil || m.exprs[FieldDirectoryStanding] != nil {
 		fields = append(fields, FieldDirectoryStanding)
 	}
-	if m.portrait != nil || m.exprs[FieldPortrait] != nil {
-		fields = append(fields, FieldPortrait)
-	}
 	if m.directory_subject != nil || m.exprs[FieldDirectorySubject] != nil {
 		fields = append(fields, FieldDirectorySubject)
 	}
@@ -703,6 +738,12 @@ func (m *Mutation) Fields() []string {
 	}
 	if m.directory_name != nil || m.exprs[FieldDirectoryName] != nil {
 		fields = append(fields, FieldDirectoryName)
+	}
+	if m.portrait_small != nil || m.exprs[FieldPortraitSmall] != nil {
+		fields = append(fields, FieldPortraitSmall)
+	}
+	if m.portrait_large != nil || m.exprs[FieldPortraitLarge] != nil {
+		fields = append(fields, FieldPortraitLarge)
 	}
 	if m.tenant != nil {
 		fields = append(fields, FieldTenantId)
@@ -745,14 +786,16 @@ func (m *Mutation) Field(name string) (ent.Value, bool) {
 		return m.DateDisabled()
 	case FieldDirectoryStanding:
 		return m.DirectoryStanding()
-	case FieldPortrait:
-		return m.Portrait()
 	case FieldDirectorySubject:
 		return m.DirectorySubject()
 	case FieldDirectoryAddress:
 		return m.DirectoryAddress()
 	case FieldDirectoryName:
 		return m.DirectoryName()
+	case FieldPortraitSmall:
+		return m.PortraitSmall()
+	case FieldPortraitLarge:
+		return m.PortraitLarge()
 	case FieldTenantId:
 		return m.TenantId()
 	}
@@ -894,16 +937,6 @@ func (m *Mutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetDirectoryStanding(v)
 		return nil
-	case FieldPortrait:
-		v, ok := value.(*rstr.Portrait)
-		if !ok {
-			if e, ok := value.(sql.Querier); ok {
-				return m.SetFieldExpr(name, e)
-			}
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetPortrait(v)
-		return nil
 	case FieldDirectorySubject:
 		v, ok := value.(string)
 		if !ok {
@@ -933,6 +966,26 @@ func (m *Mutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetDirectoryName(v)
+		return nil
+	case FieldPortraitSmall:
+		v, ok := value.(*pdpb.Asset)
+		if !ok {
+			if e, ok := value.(sql.Querier); ok {
+				return m.SetFieldExpr(name, e)
+			}
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPortraitSmall(v)
+		return nil
+	case FieldPortraitLarge:
+		v, ok := value.(*pdpb.Asset)
+		if !ok {
+			if e, ok := value.(sql.Querier); ok {
+				return m.SetFieldExpr(name, e)
+			}
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPortraitLarge(v)
 		return nil
 	case FieldTenantId:
 		v, ok := value.(uuid.UUID)
@@ -990,14 +1043,16 @@ func (m *Mutation) SetFieldExpr(name string, expr sql.Querier) error {
 		m.ResetDateDisabled()
 	case FieldDirectoryStanding:
 		m.ResetDirectoryStanding()
-	case FieldPortrait:
-		m.ResetPortrait()
 	case FieldDirectorySubject:
 		m.ResetDirectorySubject()
 	case FieldDirectoryAddress:
 		m.ResetDirectoryAddress()
 	case FieldDirectoryName:
 		m.ResetDirectoryName()
+	case FieldPortraitSmall:
+		m.ResetPortraitSmall()
+	case FieldPortraitLarge:
+		m.ResetPortraitLarge()
 	case FieldTenantId:
 		return fmt.Errorf("field %s cannot be assigned an expression: it holds an edge, which is set through the edge", name)
 	default:
@@ -1054,9 +1109,6 @@ func (m *Mutation) ExprFields() []string {
 	if _, ok := m.exprs[FieldDirectoryStanding]; ok {
 		fields = append(fields, FieldDirectoryStanding)
 	}
-	if _, ok := m.exprs[FieldPortrait]; ok {
-		fields = append(fields, FieldPortrait)
-	}
 	if _, ok := m.exprs[FieldDirectorySubject]; ok {
 		fields = append(fields, FieldDirectorySubject)
 	}
@@ -1065,6 +1117,12 @@ func (m *Mutation) ExprFields() []string {
 	}
 	if _, ok := m.exprs[FieldDirectoryName]; ok {
 		fields = append(fields, FieldDirectoryName)
+	}
+	if _, ok := m.exprs[FieldPortraitSmall]; ok {
+		fields = append(fields, FieldPortraitSmall)
+	}
+	if _, ok := m.exprs[FieldPortraitLarge]; ok {
+		fields = append(fields, FieldPortraitLarge)
 	}
 	return fields
 }
@@ -1131,9 +1189,6 @@ func (m *Mutation) ClearedFields() []string {
 	if m.FieldCleared(FieldDateDisabled) {
 		fields = append(fields, FieldDateDisabled)
 	}
-	if m.FieldCleared(FieldPortrait) {
-		fields = append(fields, FieldPortrait)
-	}
 	if m.FieldCleared(FieldDirectorySubject) {
 		fields = append(fields, FieldDirectorySubject)
 	}
@@ -1142,6 +1197,12 @@ func (m *Mutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(FieldDirectoryName) {
 		fields = append(fields, FieldDirectoryName)
+	}
+	if m.FieldCleared(FieldPortraitSmall) {
+		fields = append(fields, FieldPortraitSmall)
+	}
+	if m.FieldCleared(FieldPortraitLarge) {
+		fields = append(fields, FieldPortraitLarge)
 	}
 	return fields
 }
@@ -1178,9 +1239,6 @@ func (m *Mutation) ClearField(name string) error {
 	case FieldDateDisabled:
 		m.ClearDateDisabled()
 		return nil
-	case FieldPortrait:
-		m.ClearPortrait()
-		return nil
 	case FieldDirectorySubject:
 		m.ClearDirectorySubject()
 		return nil
@@ -1189,6 +1247,12 @@ func (m *Mutation) ClearField(name string) error {
 		return nil
 	case FieldDirectoryName:
 		m.ClearDirectoryName()
+		return nil
+	case FieldPortraitSmall:
+		m.ClearPortraitSmall()
+		return nil
+	case FieldPortraitLarge:
+		m.ClearPortraitLarge()
 		return nil
 	}
 	return fmt.Errorf("unknown Holder nullable field %s", name)
@@ -1234,9 +1298,6 @@ func (m *Mutation) ResetField(name string) error {
 	case FieldDirectoryStanding:
 		m.ResetDirectoryStanding()
 		return nil
-	case FieldPortrait:
-		m.ResetPortrait()
-		return nil
 	case FieldDirectorySubject:
 		m.ResetDirectorySubject()
 		return nil
@@ -1245,6 +1306,12 @@ func (m *Mutation) ResetField(name string) error {
 		return nil
 	case FieldDirectoryName:
 		m.ResetDirectoryName()
+		return nil
+	case FieldPortraitSmall:
+		m.ResetPortraitSmall()
+		return nil
+	case FieldPortraitLarge:
+		m.ResetPortraitLarge()
 		return nil
 	case FieldTenantId:
 		m.ResetTenantId()

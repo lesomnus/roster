@@ -1,15 +1,18 @@
 // Package portrait is a picture of somebody as roster keeps one: an image
-// handed over once, rendered at the sizes a screen draws a person, and kept on
-// their row as `data:` URIs.
+// handed over once, rendered at the two sizes a screen draws a person, and
+// kept as two files in roster's file store, which the row refers to by digest
+// (`Holder.portrait_small` and `portrait_large`).
 //
 // # Why roster renders rather than keeping what it was handed
 //
-// Because then what is on the row is bounded by this file and not by whoever
+// Because then what is kept is bounded by this file and not by whoever
 // called. A caller handing over a portrait could hand over a megabyte of one,
-// or three sizes that are three different people, and every `Get` and every
-// page of people would carry what they chose. Rendered here, a portrait is the
-// same few kilobytes whoever wrote it -- which is what lets a row hold one at
-// all -- and a caller sends the one thing it has, which is an image.
+// or two sizes that are two different people, and every page drawing people
+// would fetch what they chose. Rendered here, a portrait is the same few tens
+// of kilobytes whoever wrote it, and a caller sends the one thing it has,
+// which is an image. It is also why the route that serves one, at
+// `/portraits/`, may serve it as the image it is: the bytes are this file's,
+// never a caller's.
 //
 // # Why the image is decoded at all
 //
@@ -35,7 +38,6 @@ package portrait
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"image"
@@ -48,16 +50,19 @@ import (
 
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
-
-	rstr "github.com/lesomnus/roster/rstr"
 )
 
-// Sizes are the renditions a portrait holds, in pixels a side, smallest first.
-// `holder.ext.proto` says why these.
-var Sizes = []int{32, 64, 128}
+// The two sizes a portrait is kept at, in pixels a side; `holder.ext.proto`
+// says why these.
+const (
+	// Small is what a screen draws a person at in a row or a list: 16 to 64
+	// CSS pixels, at up to two device pixels to one of those.
+	Small = 128
 
-// PageSize is the one rendition a page of people carries; see [Page].
-const PageSize = 64
+	// Large is what a screen draws a person at when it draws them large: the
+	// account's badge asks for 160 CSS pixels, and a profile larger still.
+	Large = 512
+)
 
 const (
 	// MaxBytes is the most an image may weigh. Below gRPC's default of four
@@ -68,10 +73,10 @@ const (
 	// header before anything is decoded, because a small file can claim a vast
 	// image and decoding one costs the memory the claim says.
 	//
-	// It was 4096, and one image of that cost what the largest portrait is
-	// sixteen times too small to need: 93 MiB allocated for 57 KiB of PNG,
+	// It was 4096, and one image of that cost what a portrait is many times
+	// too small to need: 93 MiB allocated for 57 KiB of PNG,
 	// 157 MiB at sixteen bits a channel, and 269 MiB for 98 KiB of
-	// progressive JPEG (#279). At 2048 those are 30, 46 and 74 MiB, and
+	// progressive JPEG (#279). At 2048 those are 41, 57 and 85 MiB, and
 	// `TestTheLargestPictureIsRenderedWithinABound` holds what the wire takes
 	// to under 96. A camera's photograph is larger than this on a side, and is
 	// made smaller by whoever hands it over: a page draws it to a canvas
@@ -94,10 +99,23 @@ const (
 	MaxURL = 2048
 )
 
-// quality is what each rendition is encoded at. High, because at 128 pixels
-// the difference between this and the encoder's default is a few hundred
-// bytes and the difference on a face is visible.
-const quality = 85
+// What each size is encoded at.
+//
+// The small one high, because at 128 pixels the difference between this and
+// the encoder's default is a few hundred bytes and the difference on a face
+// is visible.
+//
+// The large one at 80, so that a photograph stays under about 64 KiB, which
+// is what a page fetching one for a badge should have to wait for. Measured
+// on photographs cropped and scaled to 512 as [Render] does: one taken at 661
+// pixels a side is 31 KiB at 80 and 35 at 85, a detailed one 32 and 38, and
+// what costs most at this size -- foliage, a patterned shirt -- grows by
+// about a fifth from 80 to 85, which is the margin under 64 KiB. Below 80 the
+// saving is a few kilobytes and the blocks begin to show on skin.
+const (
+	smallQuality = 85
+	largeQuality = 80
+)
 
 var (
 	// ErrNotAnImage is bytes that do not decode as one of the formats above.
@@ -114,12 +132,35 @@ var (
 // and given back when its portrait is made. See [AtOnce].
 var turns = make(chan struct{}, AtOnce)
 
-// Render is the portrait an image makes: the square in its middle, at each of
-// [Sizes] no larger than that square, as JPEG, the way up its orientation tag
-// says it is seen (`orient.go`).
+// Portrait is a picture as roster keeps it: two square JPEGs of the same
+// image.
+type Portrait struct {
+	// Small is [Small] pixels a side, or the image's own side when it is
+	// smaller.
+	Small Rendition
+
+	// Large is [Large] pixels a side, or the image's own side when it is
+	// smaller. Where that is no larger than [Small] it is the small one,
+	// byte for byte, so the two are one file.
+	Large Rendition
+}
+
+// Rendition is one size of a portrait.
+type Rendition struct {
+	// Side is its width and its height, in pixels.
+	Side int
+
+	// JPEG is the image.
+	JPEG []byte
+}
+
+// Render is the portrait an image makes: the square in its middle, at
+// [Small] and at [Large] or the square's own side where that is smaller, as
+// JPEG, the way up its orientation tag says it is seen (`orient.go`).
 //
-// An image smaller than the largest size is not enlarged. Its own size is the
-// largest rendition instead, which is a smaller portrait and a truthful one.
+// An image smaller than a size is not enlarged. Its own size is that
+// rendition instead, which is a smaller portrait and a truthful one; and an
+// image no larger than [Small] is one rendition, answered as both.
 //
 // # In two steps, and only the second waits
 //
@@ -129,29 +170,29 @@ var turns = make(chan struct{}, AtOnce)
 // waits for it while `ctx` lasts. A call that ends waiting is answered with
 // why `ctx` ended -- its deadline, or its caller gone -- which is nothing about
 // the image.
-func Render(ctx context.Context, b []byte) (_ *rstr.Portrait, err error) {
+func Render(ctx context.Context, b []byte) (_ Portrait, err error) {
 	if len(b) > MaxBytes {
-		return nil, fmt.Errorf("%w: %d bytes, and the most is %d", ErrTooLarge, len(b), MaxBytes)
+		return Portrait{}, fmt.Errorf("%w: %d bytes, and the most is %d", ErrTooLarge, len(b), MaxBytes)
 	}
 
 	c, _, err := image.DecodeConfig(bytes.NewReader(b))
 	if err != nil || c.Width < 1 || c.Height < 1 {
-		return nil, ErrNotAnImage
+		return Portrait{}, ErrNotAnImage
 	}
 	if c.Width > MaxSide || c.Height > MaxSide {
-		return nil, fmt.Errorf("%w: %dx%d pixels, and the most is %d a side", ErrTooLarge, c.Width, c.Height, MaxSide)
+		return Portrait{}, fmt.Errorf("%w: %dx%d pixels, and the most is %d a side", ErrTooLarge, c.Width, c.Height, MaxSide)
 	}
 
 	// Asked first, so that a call already over takes no turn it would have
 	// had by chance.
 	if err := ctx.Err(); err != nil {
-		return nil, fmt.Errorf("waiting for a turn to render a picture: %w", err)
+		return Portrait{}, fmt.Errorf("waiting for a turn to render a picture: %w", err)
 	}
 	select {
 	case turns <- struct{}{}:
 		defer func() { <-turns }()
 	case <-ctx.Done():
-		return nil, fmt.Errorf("waiting for a turn to render a picture: %w", ctx.Err())
+		return Portrait{}, fmt.Errorf("waiting for a turn to render a picture: %w", ctx.Err())
 	}
 
 	// A decoder that panics on what it was handed has still been handed
@@ -165,7 +206,7 @@ func Render(ctx context.Context, b []byte) (_ *rstr.Portrait, err error) {
 
 	src, _, err := image.Decode(bytes.NewReader(b))
 	if err != nil {
-		return nil, ErrNotAnImage
+		return Portrait{}, ErrNotAnImage
 	}
 
 	// Turned the way up it is seen once it is small (`orient.go`): the
@@ -176,70 +217,54 @@ func Render(ctx context.Context, b []byte) (_ *rstr.Portrait, err error) {
 	side := min(r.Dx(), r.Dy())
 	from := image.Rect(0, 0, side, side).Add(r.Min).Add(image.Pt((r.Dx()-side)/2, (r.Dy()-side)/2))
 
-	vs := []*rstr.Rendition{}
-	for _, size := range sizes(side) {
-		at := image.NewRGBA(image.Rect(0, 0, size, size))
+	// The square, once, over white -- JPEG has no transparency, and a
+	// transparent pixel left as it is encodes as black -- and at no more than
+	// twice the large size.
+	//
+	// Twice and not as it is, for what scaling costs: the scaler keeps a row
+	// of four numbers for every pixel it reads down a column of what it
+	// writes, so the 512 made straight from a square of 2048 is 32 MiB of
+	// rows, a third again of what decoding the image cost, and it took the
+	// largest image over its bound. Halved first, by a filter that keeps no
+	// rows -- which at a half is the average of each four pixels, and loses
+	// nothing the 512 would have kept -- it is 16.
+	mid := min(side, 2*Large)
+	sq := image.NewRGBA(image.Rect(0, 0, mid, mid))
+	draw.Draw(sq, sq.Bounds(), image.White, image.Point{}, draw.Src)
+	if mid == side {
+		draw.Draw(sq, sq.Bounds(), src, from.Min, draw.Over)
+	} else {
+		draw.ApproxBiLinear.Scale(sq, sq.Bounds(), src, from, draw.Over, nil)
+	}
 
-		// White under it, because JPEG has no transparency and a transparent
-		// pixel left as it is encodes as black.
-		draw.Draw(at, at.Bounds(), image.White, image.Point{}, draw.Src)
-		draw.CatmullRom.Scale(at, at.Bounds(), src, from, draw.Over, nil)
+	render := func(size, quality int) (Rendition, error) {
+		at := sq
+		if size != mid {
+			at = image.NewRGBA(image.Rect(0, 0, size, size))
+			draw.CatmullRom.Scale(at, at.Bounds(), sq, sq.Bounds(), draw.Src, nil)
+		}
 
 		var w bytes.Buffer
 		if err := jpeg.Encode(&w, turned(at, o), &jpeg.Options{Quality: quality}); err != nil {
-			return nil, err
+			return Rendition{}, err
 		}
 
-		vs = append(vs, rstr.Rendition_builder{
-			Size: uint32(size),
-			Uri:  "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(w.Bytes()),
-		}.Build())
+		return Rendition{Side: size, JPEG: w.Bytes()}, nil
 	}
 
-	return rstr.Portrait_builder{Renditions: vs}.Build(), nil
-}
-
-// sizes is which renditions a square this many pixels a side makes.
-func sizes(side int) []int {
-	vs := []int{}
-	for _, s := range Sizes {
-		if s >= side {
-			return append(vs, side)
-		}
-		vs = append(vs, s)
+	small, err := render(min(Small, side), smallQuality)
+	if err != nil {
+		return Portrait{}, err
+	}
+	if side <= Small {
+		return Portrait{Small: small, Large: small}, nil
+	}
+	large, err := render(min(Large, side), largeQuality)
+	if err != nil {
+		return Portrait{}, err
 	}
 
-	return vs
-}
-
-// Page cuts a portrait down to what a page of people carries: one rendition,
-// the largest no larger than [PageSize].
-//
-// # Why a page carries one
-//
-// A page is up to a hundred people, and every size of every one of them is a
-// megabyte that the screen drawing the page has no use for -- it draws each
-// person once, small. One rendition is a few kilobytes a row, and a screen
-// that wants somebody larger asks for them with `Get`, which carries every
-// size.
-//
-// It is safe to cut because nothing writes a portrait back. `Portray` and
-// `Fill` take an image, and a profile write cannot reach this field
-// (`holder.ext.proto`), so a page read and saved whole loses nothing.
-func Page(p *rstr.Portrait) {
-	vs := p.GetRenditions()
-	if len(vs) < 2 {
-		return
-	}
-
-	keep := vs[0]
-	for _, v := range vs[1:] {
-		if v.GetSize() > PageSize {
-			break
-		}
-		keep = v
-	}
-	p.SetRenditions([]*rstr.Rendition{keep})
+	return Portrait{Small: small, Large: large}, nil
 }
 
 // CheckURL refuses a `profile.picture` roster will not hand a page. Empty is no

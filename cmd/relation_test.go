@@ -111,7 +111,7 @@ func TestWhatSomebodyIsToSomebodyIsARecordNothingReads(t *testing.T) {
 
 		_, err := b.Ungated.Holder().Erase(ctx, ref(erin))
 		x.NoError(err)
-		_, err = forget.Forget(ctx, b.Ent, erin, trail.Policy{}, audit.Contents{}, nil)
+		_, err = forget.Forget(ctx, b.Ent, b.Assets, erin, trail.Policy{}, audit.Contents{}, nil)
 		x.NoError(err)
 
 		x.Empty(of(erin), "what she was to anybody")

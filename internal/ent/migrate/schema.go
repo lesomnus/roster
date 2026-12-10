@@ -793,10 +793,11 @@ var (
 		{Name: "date_invalidated", Type: field.TypeTime, Nullable: true},
 		{Name: "date_disabled", Type: field.TypeTime, Nullable: true},
 		{Name: "directory_standing", Type: field.TypeInt32},
-		{Name: "portrait", Type: field.TypeJson, Nullable: true},
 		{Name: "directory_subject", Type: field.TypeString, Nullable: true},
 		{Name: "directory_address", Type: field.TypeString, Nullable: true},
 		{Name: "directory_name", Type: field.TypeString, Nullable: true},
+		{Name: "portrait_small", Type: field.TypeJson, Nullable: true},
+		{Name: "portrait_large", Type: field.TypeJson, Nullable: true},
 		{Name: "tenant_id", Type: field.TypeUuid},
 	}
 	// HolderTable holds the schema information for the "holder" table.
@@ -807,7 +808,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "holder_tenant_tenant",
-				Columns:    []*schema.Column{HolderColumns[17]},
+				Columns:    []*schema.Column{HolderColumns[18]},
 				RefColumns: []*schema.Column{TenantColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -816,7 +817,7 @@ var (
 			{
 				Name:    "holder_slug",
 				Unique:  true,
-				Columns: []*schema.Column{HolderColumns[1], HolderColumns[17]},
+				Columns: []*schema.Column{HolderColumns[1], HolderColumns[18]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},
@@ -824,12 +825,12 @@ var (
 			{
 				Name:    "holder_page",
 				Unique:  false,
-				Columns: []*schema.Column{HolderColumns[17], HolderColumns[7], HolderColumns[0]},
+				Columns: []*schema.Column{HolderColumns[18], HolderColumns[7], HolderColumns[0]},
 			},
 			{
 				Name:    "holder_named",
 				Unique:  true,
-				Columns: []*schema.Column{HolderColumns[16], HolderColumns[17]},
+				Columns: []*schema.Column{HolderColumns[15], HolderColumns[18]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},
@@ -837,7 +838,7 @@ var (
 			{
 				Name:    "holder_known",
 				Unique:  true,
-				Columns: []*schema.Column{HolderColumns[14], HolderColumns[17]},
+				Columns: []*schema.Column{HolderColumns[13], HolderColumns[18]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},
@@ -845,7 +846,7 @@ var (
 			{
 				Name:    "holder_said",
 				Unique:  true,
-				Columns: []*schema.Column{HolderColumns[15], HolderColumns[17]},
+				Columns: []*schema.Column{HolderColumns[14], HolderColumns[18]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},

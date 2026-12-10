@@ -13,6 +13,7 @@ import (
 	"github.com/lesomnus/z"
 	"github.com/protobuf-orm/ent/dialect/sql"
 
+	"github.com/lesomnus/payday/asset"
 	"github.com/lesomnus/payday/audit"
 	"github.com/lesomnus/payday/grpcx"
 	"github.com/lesomnus/payday/pdid"
@@ -89,6 +90,10 @@ type TenantResult struct {
 	// Owed is what of its people the archive's half is still owed for: see
 	// [Result.Owed].
 	Owed int
+
+	// Files is how many of its files were erased: its people's pictures, as
+	// each was forgotten, and whatever else it still held.
+	Files int
 }
 
 func (r TenantResult) String() string {
@@ -137,7 +142,7 @@ func (r TenantResult) String() string {
 // Each person goes on the stream through `q` as [Forget] puts them there: a
 // closed tenant's people were heard shut out when it closed, and this is them
 // heard erased.
-func DestroyTenant(ctx context.Context, db *ent.Client, t pdid.Id, p trail.Policy, cs audit.Contents, q bare.Recorder) (TenantResult, error) {
+func DestroyTenant(ctx context.Context, db *ent.Client, files *asset.Store, t pdid.Id, p trail.Policy, cs audit.Contents, q bare.Recorder) (TenantResult, error) {
 	// Through ent, past the servers, on purpose, and the deployment's own
 	// whoever runs it -- a person's window running out, an operator at the
 	// box: so where a hook is installed it is asked nothing, and payday's
@@ -195,7 +200,7 @@ func DestroyTenant(ctx context.Context, db *ent.Client, t pdid.Id, p trail.Polic
 		return out, err
 	}
 	for _, h := range who {
-		res, err := forget(ctx, db, pdid.Id(h), p, cs, q, func(_ person, in *ent.Tenant) error { return unheld(in) })
+		res, err := forget(ctx, db, files, pdid.Id(h), p, cs, q, func(_ person, in *ent.Tenant) error { return unheld(in) })
 		if errors.Is(err, ErrHeld) {
 			return out, err
 		}
@@ -205,6 +210,7 @@ func DestroyTenant(ctx context.Context, db *ent.Client, t pdid.Id, p trail.Polic
 
 		out.People++
 		out.Owed += res.Owed
+		out.Files += res.Files
 		out.Held.Rows += res.Held.Rows
 		out.Held.By = append(out.Held.By, res.Held.By...)
 		out.Held.Unanswered = append(out.Held.Unanswered, res.Held.Unanswered...)
@@ -261,8 +267,25 @@ func DestroyTenant(ctx context.Context, db *ent.Client, t pdid.Id, p trail.Polic
 	if _, err := pd.Record(ctx, tx.Client(), cs, DestroyedTenant, []pdid.Id{t}); err != nil {
 		return out, err
 	}
+	if err := tx.Commit(); err != nil {
+		return out, err
+	}
 
-	return out, tx.Commit()
+	// And every file it held, now that nothing of it refers to one: its
+	// people's pictures were erased as each was forgotten, and this is what
+	// is left -- a file of somebody forgotten before files were erased, one a
+	// failed erase left. Beside the trail's, as payday's guide says a tenant
+	// that leaves is emptied (`docs/guide/files.md` § 9). One that fails is
+	// left to the files' pass, which takes what no row refers to.
+	if files != nil {
+		n, err := files.Empty(ctx, t)
+		if err != nil {
+			log.From(ctx).WarnContext(ctx, "forget: a tenant's files are left for the files' pass to take", "tenant", t.String(), "err", err)
+		}
+		out.Files += n
+	}
+
+	return out, nil
 }
 
 // destroyable is whether a tenant as it was read may be destroyed: closed, and
@@ -613,7 +636,7 @@ func DueAliases(ctx context.Context, db *ent.Client, before time.Time) ([]pdid.I
 // `at` is the server the wall was never installed on, for what is recorded;
 // see [FreeAlias]. `q` is what each person forgotten is put on the stream
 // through; see [Forget].
-func SweepTenants(db *ent.Client, at app.Server, within, hold time.Duration, p trail.Policy, cs audit.Contents, q bare.Recorder, every time.Duration) spin.Func {
+func SweepTenants(db *ent.Client, files *asset.Store, at app.Server, within, hold time.Duration, p trail.Policy, cs audit.Contents, q bare.Recorder, every time.Duration) spin.Func {
 	if every <= 0 {
 		every = Swept
 	}
@@ -634,7 +657,7 @@ func SweepTenants(db *ent.Client, at app.Server, within, hold time.Duration, p t
 			log.From(ctx).WarnContext(ctx, "forget: which tenants are due", "err", err)
 		}
 		for _, t := range due {
-			res, err := DestroyTenant(ctx, db, t, p, cs, q)
+			res, err := DestroyTenant(ctx, db, files, t, p, cs, q)
 			if err != nil {
 				log.From(ctx).WarnContext(ctx, "forget: a tenant", "tenant", t.String(), "err", err)
 

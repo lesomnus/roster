@@ -21,6 +21,7 @@ import (
 
 	"github.com/lesomnus/roster/cmd"
 	entmigrate "github.com/lesomnus/roster/internal/ent/migrate"
+	"github.com/lesomnus/roster/server/carry"
 	"github.com/lesomnus/roster/server/pd"
 )
 
@@ -319,6 +320,16 @@ func Migrate(ctx context.Context, s *cmd.Server) error {
 // makes the table again without it -- and every row written to its table after
 // it would be refused (payday#228). The refusal names it and the statement that
 // drops it.
+//
+// Then what the schema declares made, the tables of this plane's files, and
+// what an earlier build stored that this one keeps elsewhere carried there:
+// a person's picture, from `holder.portrait` -- a column this build does not
+// declare -- into the store (`server/carry`). That column is nullable, so it
+// is no refusal above; the migration leaves it where it is, on PostgreSQL for
+// good, all NULL once carried, and on SQLite until something makes `holder`
+// again, which adding the two columns that replace it does not. By then
+// every picture is carried, since the carry runs on every migration and the
+// column is only ever emptied in the statement that writes what replaces it.
 func migrate(ctx context.Context, s *cmd.Server) error {
 	if err := rename.Tables(ctx, s.Db, s.Dialect, pd.TableRenames); err != nil {
 		return err
@@ -335,8 +346,34 @@ func migrate(ctx context.Context, s *cmd.Server) error {
 	if err := valid.Columns(ctx, s.Db, s.Dialect, entmigrate.Tables); err != nil {
 		return err
 	}
+	if err := entmigrate.NewSchema(s.Drv).Create(ctx); err != nil {
+		return err
+	}
 
-	return entmigrate.NewSchema(s.Drv).Create(ctx)
+	// The tables this plane's files are kept in, where they are kept in its
+	// database: made where its own are, and nowhere else (`cmd/files.go`).
+	if err := s.MakeFileTables(ctx); err != nil {
+		return err
+	}
+
+	// And what an earlier build kept on the row that this one keeps as a
+	// file: a person's picture, out of a column this build no longer
+	// declares and into this plane's store (`server/carry`). After the schema
+	// is made, because the two columns it writes are this build's; and the
+	// old one is still there then, on SQLite as on PostgreSQL, since adding
+	// two columns does not make the table again. Run again, it carries what
+	// is left and nothing twice; on a database this build made it does
+	// nothing.
+	did, err := carry.Portraits(ctx, s.Db, s.Dialect, s.Assets)
+	if err != nil {
+		return err
+	}
+	if did != (carry.Carried{}) {
+		log.From(ctx).InfoContext(ctx, "migrate: pictures carried into the file store",
+			slog.Int("pictures", did.Pictures), slog.Int("emptied", did.Emptied), slog.Int("left", did.Left))
+	}
+
+	return nil
 }
 
 // frontDoor is `account:` with what only this process knows filled in.

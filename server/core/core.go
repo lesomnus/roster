@@ -14,6 +14,7 @@ import (
 	"github.com/protobuf-orm/ent/dialect"
 	"github.com/protobuf-orm/protoc-gen-orm-ent/runtime/enttx"
 
+	"github.com/lesomnus/payday/asset"
 	"github.com/lesomnus/payday/pdid"
 
 	app "github.com/lesomnus/roster/rstr"
@@ -126,6 +127,12 @@ type Core struct {
 	// nil refuses a **tenant's** claim, naming the setting, and leaves the
 	// operator's path exactly as it was.
 	proving prove.Resolver
+
+	// assets is this plane's store, which a person's picture is kept in:
+	// `Portray` and `Fill` put the files there and `Portrait` reads them out
+	// (`portrait.go`). Nil is a stack built for a test that keeps no files,
+	// where a picture is refused.
+	assets *asset.Store
 }
 
 // Password is the deployment's rules for a password somebody chooses, applied
@@ -218,6 +225,10 @@ const DelegationLife = 24 * time.Hour
 // WithProving gives the layer what answers whether a hostname's challenge is
 // published; nil is a deployment that cannot ask. See [Core.proving].
 func WithProving(v prove.Resolver) Option { return func(s *Core) { s.proving = v } }
+
+// WithAssets gives the layer the store of the plane it is built on, where a
+// person's picture is kept. See [Core.assets].
+func WithAssets(v *asset.Store) Option { return func(s *Core) { s.assets = v } }
 
 // Rules is what this layer has to know about a caller and cannot work out.
 //

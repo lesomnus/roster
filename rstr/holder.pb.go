@@ -7,7 +7,7 @@
 package rstr
 
 import (
-	_ "github.com/lesomnus/payday/pdpb"
+	pdpb "github.com/lesomnus/payday/pdpb"
 	_ "github.com/protobuf-orm/protobuf-orm/ormpb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -103,10 +103,11 @@ type Holder struct {
 	xxx_hidden_DateInvalidated   *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_invalidated,json=dateInvalidated"`
 	xxx_hidden_DateDisabled      *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=date_disabled,json=dateDisabled"`
 	xxx_hidden_DirectoryStanding DirectoryStanding      `protobuf:"varint,20,opt,name=directory_standing,json=directoryStanding,enum=roster.DirectoryStanding"`
-	xxx_hidden_Portrait          *Portrait              `protobuf:"bytes,16,opt,name=portrait"`
 	xxx_hidden_DirectorySubject  string                 `protobuf:"bytes,17,opt,name=directory_subject,json=directorySubject"`
 	xxx_hidden_DirectoryAddress  string                 `protobuf:"bytes,18,opt,name=directory_address,json=directoryAddress"`
 	xxx_hidden_DirectoryName     string                 `protobuf:"bytes,19,opt,name=directory_name,json=directoryName"`
+	xxx_hidden_PortraitSmall     *pdpb.Asset            `protobuf:"bytes,21,opt,name=portrait_small,json=portraitSmall"`
+	xxx_hidden_PortraitLarge     *pdpb.Asset            `protobuf:"bytes,22,opt,name=portrait_large,json=portraitLarge"`
 	unknownFields                protoimpl.UnknownFields
 	sizeCache                    protoimpl.SizeCache
 }
@@ -234,13 +235,6 @@ func (x *Holder) GetDirectoryStanding() DirectoryStanding {
 	return DirectoryStanding_DIRECTORY_STANDING_UNSPECIFIED
 }
 
-func (x *Holder) GetPortrait() *Portrait {
-	if x != nil {
-		return x.xxx_hidden_Portrait
-	}
-	return nil
-}
-
 func (x *Holder) GetDirectorySubject() string {
 	if x != nil {
 		return x.xxx_hidden_DirectorySubject
@@ -260,6 +254,20 @@ func (x *Holder) GetDirectoryName() string {
 		return x.xxx_hidden_DirectoryName
 	}
 	return ""
+}
+
+func (x *Holder) GetPortraitSmall() *pdpb.Asset {
+	if x != nil {
+		return x.xxx_hidden_PortraitSmall
+	}
+	return nil
+}
+
+func (x *Holder) GetPortraitLarge() *pdpb.Asset {
+	if x != nil {
+		return x.xxx_hidden_PortraitLarge
+	}
+	return nil
 }
 
 func (x *Holder) SetId(v []byte) {
@@ -321,10 +329,6 @@ func (x *Holder) SetDirectoryStanding(v DirectoryStanding) {
 	x.xxx_hidden_DirectoryStanding = v
 }
 
-func (x *Holder) SetPortrait(v *Portrait) {
-	x.xxx_hidden_Portrait = v
-}
-
 func (x *Holder) SetDirectorySubject(v string) {
 	x.xxx_hidden_DirectorySubject = v
 }
@@ -335,6 +339,14 @@ func (x *Holder) SetDirectoryAddress(v string) {
 
 func (x *Holder) SetDirectoryName(v string) {
 	x.xxx_hidden_DirectoryName = v
+}
+
+func (x *Holder) SetPortraitSmall(v *pdpb.Asset) {
+	x.xxx_hidden_PortraitSmall = v
+}
+
+func (x *Holder) SetPortraitLarge(v *pdpb.Asset) {
+	x.xxx_hidden_PortraitLarge = v
 }
 
 func (x *Holder) HasTenant() bool {
@@ -393,11 +405,18 @@ func (x *Holder) HasDateDisabled() bool {
 	return x.xxx_hidden_DateDisabled != nil
 }
 
-func (x *Holder) HasPortrait() bool {
+func (x *Holder) HasPortraitSmall() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_Portrait != nil
+	return x.xxx_hidden_PortraitSmall != nil
+}
+
+func (x *Holder) HasPortraitLarge() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_PortraitLarge != nil
 }
 
 func (x *Holder) ClearTenant() {
@@ -432,8 +451,12 @@ func (x *Holder) ClearDateDisabled() {
 	x.xxx_hidden_DateDisabled = nil
 }
 
-func (x *Holder) ClearPortrait() {
-	x.xxx_hidden_Portrait = nil
+func (x *Holder) ClearPortraitSmall() {
+	x.xxx_hidden_PortraitSmall = nil
+}
+
+func (x *Holder) ClearPortraitLarge() {
+	x.xxx_hidden_PortraitLarge = nil
 }
 
 type Holder_builder struct {
@@ -486,7 +509,7 @@ type Holder_builder struct {
 	// they have a screen to draw, cached for a minute or two -- which is the same
 	// reason it is not in the token: a profile changes and a token does not.
 	//
-	// Personal (payday#92), and so are `data` and `portrait` below: the trail
+	// Personal (payday#92), and so are `data` and the portrait below: the trail
 	// records that one was set, and never to what. A person is corrected and
 	// forgotten here, on the row, and the trail is the copy nothing rewrites.
 	Profile *Profile
@@ -593,35 +616,6 @@ type Holder_builder struct {
 	// said of this person, or that it said nothing, and that a directory
 	// suspended somebody is the record.
 	DirectoryStanding DirectoryStanding
-	// A picture of this person, kept here: one square image at the sizes a
-	// screen draws one, inline.
-	//
-	// # Why roster keeps the image and not only where it is
-	//
-	// `profile.picture` says where a picture is, which is enough when that is
-	// somewhere a browser can fetch -- and a directory's often is not. Entra
-	// hands its photo only to a caller holding a token for Microsoft Graph, so
-	// the one moment anybody here can have it is a sign-in, and after that it
-	// is whatever was kept then. Kept here, a deployment with nowhere else to
-	// put an image still has a picture of everybody, and who may see it is who
-	// may read this row: the wall decides, rather than whoever learns a URL.
-	//
-	// # Why it is not in `Profile`
-	//
-	// `Profile` is replaced whole, and roster's own pages write it from a form
-	// -- the admin console and the user console from a row they read in a
-	// **list**. A list carries one size of this and not all of them
-	// (`server/core/portrait.go` says why), so a portrait inside the profile
-	// would be cut down by the next person to fix a typo in a department. Here a profile write cannot reach it: `Portray`
-	// and `Fill` write it, and both take an image and make the sizes themselves.
-	//
-	// # What it costs
-	//
-	// A few kilobytes on the row -- six or so for a photograph, at every size --
-	// in every `Get` that selects it. Bounded by what roster renders rather than
-	// by what a caller sends, which is why nothing writes it but roster. Not on
-	// the trail: it is a picture of a person, and personal (payday#92).
-	Portrait *Portrait
 	// What their directory calls them, where that is not how roster knows them:
 	// the `externalId` it wrote onto somebody it matched by address and roster
 	// has not linked (`docs/scim.md` § *What it does with a person*).
@@ -678,6 +672,49 @@ type Holder_builder struct {
 	// Written and guarded as the two above. Lowered and trimmed, as an address
 	// is, since a `userName` is compared without regard to case.
 	DirectoryName string
+	// A picture of this person, kept by roster: one square image, rendered
+	// twice, each a file in roster's file store, which the row refers to by
+	// digest. `portrait_small` is 128 pixels a side, for a person drawn in a
+	// row or a list; `portrait_large` 512, for one drawn large. An image
+	// smaller than a size is that size at its own: a person with a picture has
+	// both, and where the two are the same image they are the same file.
+	//
+	// # Why roster keeps the image and not only where it is
+	//
+	// `profile.picture` says where a picture is, which is enough when that is
+	// somewhere a browser can fetch -- and a directory's often is not. Entra
+	// hands its photo only to a caller holding a token for Microsoft Graph, so
+	// the one moment anybody here can have it is a sign-in, and after that it
+	// is whatever was kept then. Kept here, a deployment with nowhere else to
+	// put an image still has a picture of everybody. Who may see it is asked of
+	// its own method, `HolderService.Portrait`, which reads the row through the
+	// wall as `Get` does: the wall decides whose, and the policy decides
+	// whether this caller sees faces at all, rather than whoever learns a
+	// digest.
+	//
+	// # Why it is not in `Profile`
+	//
+	// `Profile` is replaced whole, and roster's own pages write it from a form,
+	// from a row they read in a list. A picture is not a thing a form sends
+	// back: `Portray` and `Fill` write these two, each from an image they
+	// render themselves, and a profile write cannot reach them. **Stamped**, so
+	// no request sets them -- the generated gate refuses an `Add` that does --
+	// and what a row refers to is only ever what roster rendered.
+	//
+	// # What it costs
+	//
+	// Two digests on the row, and nothing of the image: no read of somebody
+	// carries their picture. The files are tens of kilobytes, in the plane's
+	// database or in `assets.dir`, and a page fetches the one it draws by
+	// `GET /portraits/{holder}/{size}` or by `Portrait`. Not on the trail: a
+	// picture of a person is personal (payday#92), digest and all.
+	//
+	// A picture taken away is written as an empty `payday.Asset` in both,
+	// rather than as nothing: a page's store reads a field absent from an
+	// answer as one that was not selected, and would go on drawing the
+	// picture it had (`server/core/portrait.go`).
+	PortraitSmall *pdpb.Asset
+	PortraitLarge *pdpb.Asset
 }
 
 func (b0 Holder_builder) Build() *Holder {
@@ -698,10 +735,11 @@ func (b0 Holder_builder) Build() *Holder {
 	x.xxx_hidden_DateInvalidated = b.DateInvalidated
 	x.xxx_hidden_DateDisabled = b.DateDisabled
 	x.xxx_hidden_DirectoryStanding = b.DirectoryStanding
-	x.xxx_hidden_Portrait = b.Portrait
 	x.xxx_hidden_DirectorySubject = b.DirectorySubject
 	x.xxx_hidden_DirectoryAddress = b.DirectoryAddress
 	x.xxx_hidden_DirectoryName = b.DirectoryName
+	x.xxx_hidden_PortraitSmall = b.PortraitSmall
+	x.xxx_hidden_PortraitLarge = b.PortraitLarge
 	return m0
 }
 
@@ -1083,170 +1121,11 @@ func (b0 ProfileLink_builder) Build() *ProfileLink {
 	return m0
 }
 
-// Portrait is one picture of somebody, at the sizes roster keeps it.
-//
-// Made by roster and never written by a caller: `Portray` and `Fill` take an
-// image and render it, so every portrait has the same sizes in the same format
-// however the image arrived.
-//
-// # JPEG, and these sizes
-//
-// JPEG because Go's standard library writes it and does not write WebP -- an
-// encoder for that is libwebp, which is cgo, which this binary does not link --
-// and at these sizes WebP would save a kilobyte or two. 32, 64 and 128 pixels
-// because a screen draws a person at 16 to 64 CSS pixels, at up to two device
-// pixels to one of those; anything larger is for somewhere that is not a row.
-// An image smaller than 128 pixels is not enlarged: its own size is the
-// largest one.
-//
-// One with no renditions is no picture, and is what a picture taken away is
-// written as, rather than as nothing: a page's store reads a field that is
-// absent from an answer as one that was not selected, and would go on drawing
-// the picture it had.
-//
-// Stored as the canonical protobuf JSON, so these **names** are the storage,
-// as `Profile`'s are.
-type Portrait struct {
-	state                 protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Renditions *[]*Rendition          `protobuf:"bytes,1,rep,name=renditions"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
-}
-
-func (x *Portrait) Reset() {
-	*x = Portrait{}
-	mi := &file_roster_payday_holder_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Portrait) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Portrait) ProtoMessage() {}
-
-func (x *Portrait) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_holder_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *Portrait) GetRenditions() []*Rendition {
-	if x != nil {
-		if x.xxx_hidden_Renditions != nil {
-			return *x.xxx_hidden_Renditions
-		}
-	}
-	return nil
-}
-
-func (x *Portrait) SetRenditions(v []*Rendition) {
-	x.xxx_hidden_Renditions = &v
-}
-
-type Portrait_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	// Smallest first, each the same image, square.
-	Renditions []*Rendition
-}
-
-func (b0 Portrait_builder) Build() *Portrait {
-	m0 := &Portrait{}
-	b, x := &b0, m0
-	_, _ = b, x
-	x.xxx_hidden_Renditions = &b.Renditions
-	return m0
-}
-
-// Rendition is a portrait at one size.
-type Rendition struct {
-	state           protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Size uint32                 `protobuf:"varint,1,opt,name=size"`
-	xxx_hidden_Uri  string                 `protobuf:"bytes,2,opt,name=uri"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
-}
-
-func (x *Rendition) Reset() {
-	*x = Rendition{}
-	mi := &file_roster_payday_holder_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Rendition) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Rendition) ProtoMessage() {}
-
-func (x *Rendition) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_holder_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *Rendition) GetSize() uint32 {
-	if x != nil {
-		return x.xxx_hidden_Size
-	}
-	return 0
-}
-
-func (x *Rendition) GetUri() string {
-	if x != nil {
-		return x.xxx_hidden_Uri
-	}
-	return ""
-}
-
-func (x *Rendition) SetSize(v uint32) {
-	x.xxx_hidden_Size = v
-}
-
-func (x *Rendition) SetUri(v string) {
-	x.xxx_hidden_Uri = v
-}
-
-type Rendition_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	// Width and height, in pixels.
-	Size uint32
-	// `data:image/jpeg;base64,...`: a URI, so a page puts it in `src` as it is,
-	// and one that says what it holds, so nothing has to be told the format.
-	Uri string
-}
-
-func (b0 Rendition_builder) Build() *Rendition {
-	m0 := &Rendition{}
-	b, x := &b0, m0
-	_, _ = b, x
-	x.xxx_hidden_Size = b.Size
-	x.xxx_hidden_Uri = b.Uri
-	return m0
-}
-
 var File_roster_payday_holder_proto protoreflect.FileDescriptor
 
 const file_roster_payday_holder_proto_rawDesc = "" +
 	"\n" +
-	"\x1aroster/payday/holder.proto\x12\x06roster\x1a\x19google/protobuf/any.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\x1a\x1aroster/payday/tenant.proto\"\xe8\n" +
-	"\n" +
+	"\x1aroster/payday/holder.proto\x12\x06roster\x1a\x19google/protobuf/any.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\x1a\x12payday/asset.proto\x1a\x1aroster/payday/tenant.proto\"\xce\v\n" +
 	"\x06Holder\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\fB\v\xea\x82\x16\a\x10@(\x01\x82\x01\x00R\x02id\x12.\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x0e.roster.TenantB\x06\xf2\x82\x16\x02@\x01R\x06tenant\x12\x1c\n" +
@@ -1263,11 +1142,12 @@ const file_roster_payday_holder_proto_rawDesc = "" +
 	" \x01(\v2\x14.google.protobuf.AnyB\x06\xaa\xc1\x16\x02\x18\x01R\x04data\x12M\n" +
 	"\x10date_invalidated\x18\v \x01(\v2\x1a.google.protobuf.TimestampB\x06\xea\x82\x16\x028\x01R\x0fdateInvalidated\x12G\n" +
 	"\rdate_disabled\x18\f \x01(\v2\x1a.google.protobuf.TimestampB\x06\xea\x82\x16\x028\x01R\fdateDisabled\x12R\n" +
-	"\x12directory_standing\x18\x14 \x01(\x0e2\x19.roster.DirectoryStandingB\b\xaa\xc1\x16\x04\x10\x01\x18\x00R\x11directoryStanding\x124\n" +
-	"\bportrait\x18\x10 \x01(\v2\x10.roster.PortraitB\x06\xaa\xc1\x16\x02\x18\x01R\bportrait\x12;\n" +
+	"\x12directory_standing\x18\x14 \x01(\x0e2\x19.roster.DirectoryStandingB\b\xaa\xc1\x16\x04\x10\x01\x18\x00R\x11directoryStanding\x12;\n" +
 	"\x11directory_subject\x18\x11 \x01(\tB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\x10directorySubject\x12;\n" +
 	"\x11directory_address\x18\x12 \x01(\tB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\x10directoryAddress\x125\n" +
-	"\x0edirectory_name\x18\x13 \x01(\tB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\rdirectoryName\x1a9\n" +
+	"\x0edirectory_name\x18\x13 \x01(\tB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\rdirectoryName\x12D\n" +
+	"\x0eportrait_small\x18\x15 \x01(\v2\r.payday.AssetB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\rportraitSmall\x12D\n" +
+	"\x0eportrait_large\x18\x16 \x01(\v2\r.payday.AssetB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\rportraitLarge\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01:\xad\x02\xca\xfc\x15\xe3\x01\x12\f\x82\x01\x00\x8a\x01\x00\x92\x01\x00\x9a\x01\x00\x1a\x1f\x12\x04slug\x1a\t\n" +
@@ -1295,7 +1175,7 @@ const file_roster_payday_holder_proto_rawDesc = "" +
 	"\x02id\x1a\x05\n" +
 	"\x03ref\x1a\b\n" +
 	"\x06tenant\x1a\b\n" +
-	"\x06labels \x14(d:\x00H\x02J\x04\b\b\x10\t\"\xb1\x02\n" +
+	"\x06labels \x14(d:\x00H\x02J\x04\b\b\x10\tJ\x04\b\x10\x10\x11R\bportrait\"\xb1\x02\n" +
 	"\aProfile\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12\x18\n" +
 	"\apicture\x18\x02 \x01(\tR\apicture\x12\x1e\n" +
@@ -1315,49 +1195,41 @@ const file_roster_payday_holder_proto_rawDesc = "" +
 	"\x03url\x18\x03 \x01(\tR\x03url\"3\n" +
 	"\vProfileLink\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
-	"\x03url\x18\x02 \x01(\tR\x03url\"=\n" +
-	"\bPortrait\x121\n" +
-	"\n" +
-	"renditions\x18\x01 \x03(\v2\x11.roster.RenditionR\n" +
-	"renditions\"1\n" +
-	"\tRendition\x12\x12\n" +
-	"\x04size\x18\x01 \x01(\rR\x04size\x12\x10\n" +
-	"\x03uri\x18\x02 \x01(\tR\x03uri*x\n" +
+	"\x03url\x18\x02 \x01(\tR\x03url*x\n" +
 	"\x11DirectoryStanding\x12\"\n" +
 	"\x1eDIRECTORY_STANDING_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bDIRECTORY_STANDING_INACTIVE\x10\x01\x12\x1e\n" +
 	"\x1aDIRECTORY_STANDING_DELETED\x10\x02B&Z\x1fgithub.com/lesomnus/roster/rstr\x92\x03\x02\b\x02b\beditionsp\xe8\a"
 
 var file_roster_payday_holder_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_roster_payday_holder_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_roster_payday_holder_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_roster_payday_holder_proto_goTypes = []any{
 	(DirectoryStanding)(0),        // 0: roster.DirectoryStanding
 	(*Holder)(nil),                // 1: roster.Holder
 	(*Profile)(nil),               // 2: roster.Profile
 	(*ProfileAccount)(nil),        // 3: roster.ProfileAccount
 	(*ProfileLink)(nil),           // 4: roster.ProfileLink
-	(*Portrait)(nil),              // 5: roster.Portrait
-	(*Rendition)(nil),             // 6: roster.Rendition
-	nil,                           // 7: roster.Holder.LabelsEntry
-	(*Tenant)(nil),                // 8: roster.Tenant
-	(*timestamppb.Timestamp)(nil), // 9: google.protobuf.Timestamp
-	(*anypb.Any)(nil),             // 10: google.protobuf.Any
+	nil,                           // 5: roster.Holder.LabelsEntry
+	(*Tenant)(nil),                // 6: roster.Tenant
+	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
+	(*anypb.Any)(nil),             // 8: google.protobuf.Any
+	(*pdpb.Asset)(nil),            // 9: payday.Asset
 }
 var file_roster_payday_holder_proto_depIdxs = []int32{
-	8,  // 0: roster.Holder.tenant:type_name -> roster.Tenant
-	7,  // 1: roster.Holder.labels:type_name -> roster.Holder.LabelsEntry
-	9,  // 2: roster.Holder.date_updated:type_name -> google.protobuf.Timestamp
-	9,  // 3: roster.Holder.date_erased:type_name -> google.protobuf.Timestamp
-	9,  // 4: roster.Holder.date_created:type_name -> google.protobuf.Timestamp
+	6,  // 0: roster.Holder.tenant:type_name -> roster.Tenant
+	5,  // 1: roster.Holder.labels:type_name -> roster.Holder.LabelsEntry
+	7,  // 2: roster.Holder.date_updated:type_name -> google.protobuf.Timestamp
+	7,  // 3: roster.Holder.date_erased:type_name -> google.protobuf.Timestamp
+	7,  // 4: roster.Holder.date_created:type_name -> google.protobuf.Timestamp
 	2,  // 5: roster.Holder.profile:type_name -> roster.Profile
-	10, // 6: roster.Holder.data:type_name -> google.protobuf.Any
-	9,  // 7: roster.Holder.date_invalidated:type_name -> google.protobuf.Timestamp
-	9,  // 8: roster.Holder.date_disabled:type_name -> google.protobuf.Timestamp
+	8,  // 6: roster.Holder.data:type_name -> google.protobuf.Any
+	7,  // 7: roster.Holder.date_invalidated:type_name -> google.protobuf.Timestamp
+	7,  // 8: roster.Holder.date_disabled:type_name -> google.protobuf.Timestamp
 	0,  // 9: roster.Holder.directory_standing:type_name -> roster.DirectoryStanding
-	5,  // 10: roster.Holder.portrait:type_name -> roster.Portrait
-	3,  // 11: roster.Profile.accounts:type_name -> roster.ProfileAccount
-	4,  // 12: roster.Profile.links:type_name -> roster.ProfileLink
-	6,  // 13: roster.Portrait.renditions:type_name -> roster.Rendition
+	9,  // 10: roster.Holder.portrait_small:type_name -> payday.Asset
+	9,  // 11: roster.Holder.portrait_large:type_name -> payday.Asset
+	3,  // 12: roster.Profile.accounts:type_name -> roster.ProfileAccount
+	4,  // 13: roster.Profile.links:type_name -> roster.ProfileLink
 	14, // [14:14] is the sub-list for method output_type
 	14, // [14:14] is the sub-list for method input_type
 	14, // [14:14] is the sub-list for extension type_name
@@ -1377,7 +1249,7 @@ func file_roster_payday_holder_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_roster_payday_holder_proto_rawDesc), len(file_roster_payday_holder_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   7,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
