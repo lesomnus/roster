@@ -266,6 +266,7 @@ export function mountBadge(stage: HTMLElement, viewport: HTMLElement, canvas: HT
 		stage.dataset.ribbonMaxStretch = clothState.maxStretch.toFixed(6)
 		stage.dataset.ribbonFrontZ = clothState.frontZ.toFixed(6)
 		stage.dataset.claspPose = JSON.stringify(hardware.rotation.toArray().slice(0, 3))
+		stage.dataset.sceneTime = time.toFixed(6)
 		stage.dataset.ribbonAnchorError = clothState.anchorError.toFixed(8)
 		stage.dataset.ribbonWorldTip = JSON.stringify(clothState.tip.toArray())
 		stage.dataset.ribbonWind = JSON.stringify(clothState.wind.toArray())
