@@ -30,6 +30,7 @@ type DirectoryTableProps<Row extends DirectoryRow> = DirectoryControls & {
 	link?: (item: Row) => (RowLink & Pick<Parameters<typeof AliasNameLink>[0], 'arrow' | 'emptyName'>) | undefined
 	match: (item: Row) => string
 	columns: readonly { field: string; width: number; grow?: boolean; cell: (item: Row) => ReactNode }[]
+	sectionHeader?: (actions: ReactNode) => ReactNode
 	add?: DirectoryForm & { enabled: boolean }
 	edit?: { enabled: boolean; form: (item: Row) => DirectoryForm }
 	details?: (item: Row) => DirectoryPanel
@@ -60,7 +61,7 @@ export function Directory<I extends DescMessage, Page extends Message & { next: 
 }
 
 export function DirectoryTable<Row extends DirectoryRow>({
-	label, singular, rows, pending, error, onRetry, onMore, filter, actionTarget, name, link, match, columns, add, edit, details, erase, extra, more,
+	label, singular, rows, pending, error, onRetry, onMore, filter, actionTarget, name, link, match, columns, sectionHeader, add, edit, details, erase, extra, more,
 }: DirectoryTableProps<Row> & {
 	rows: readonly Row[]
 	pending: boolean
@@ -104,24 +105,25 @@ export function DirectoryTable<Row extends DirectoryRow>({
 		} })
 	}
 
+	const actions = <>
+		{add !== undefined && <Button type="button" variant="toolbar" className="console-topbar-add" aria-label={add.title}
+			aria-haspopup="dialog" title={add.title} disabled={!add.enabled} onClick={() => show(add)}>
+			<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
+				strokeLinecap="round" aria-hidden="true"><path d="M8 3.5v9m-4.5-4.5h9" /></svg>
+		</Button>}
+		<div className="console-topbar-menu">
+			<ActionMenu label={`${singular} actions`} triggerClassName="console-topbar-more" items={[
+				...(extra === undefined ? [] : [{ label: extra.title, run: () => show(extra) }]),
+				...(edit === undefined ? [] : [{ label: 'Edit', disabled: !edit.enabled || checked.length !== 1, run: () => show(edit.form(checked[0]!.data)) }]),
+				...(more ?? []).map((action) => ({ label: action.label, disabled: checked.length !== 1 || !action.enabled(checked[0]!.data),
+					run: () => show(action.form(checked[0]!.data)) })),
+				{ label: eraseLabel, danger: true, disabled: !erase.enabled || erasable.length === 0, run: confirmErase },
+			]} />
+		</div>
+	</>
 	return <>
-		{actionTarget !== null && createPortal(<>
-			{add !== undefined && <Button type="button" variant="toolbar" className="console-topbar-add" aria-label={add.title}
-				aria-haspopup="dialog" title={add.title} disabled={!add.enabled} onClick={() => show(add)}>
-				<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
-					strokeLinecap="round" aria-hidden="true"><path d="M8 3.5v9m-4.5-4.5h9" /></svg>
-			</Button>}
-			<div className="console-topbar-menu">
-				<ActionMenu label={`${singular} actions`} triggerClassName="console-topbar-more" items={[
-					...(extra === undefined ? [] : [{ label: extra.title, run: () => show(extra) }]),
-					...(edit === undefined ? [] : [{ label: 'Edit', disabled: !edit.enabled || checked.length !== 1, run: () => show(edit.form(checked[0]!.data)) }]),
-					...(more ?? []).map((action) => ({ label: action.label, disabled: checked.length !== 1 || !action.enabled(checked[0]!.data),
-						run: () => show(action.form(checked[0]!.data)) })),
-					{ label: eraseLabel, danger: true, disabled: !erase.enabled || erasable.length === 0, run: confirmErase },
-				]} />
-			</div>
-		</>, actionTarget)}
-		<AliasTable label={label} tableLabel={`${singular} list`} tableClassName="named-list-table" items={items} selection={selection} columns={[
+		{sectionHeader === undefined && actionTarget !== null && createPortal(actions, actionTarget)}
+		<AliasTable label={label} tableLabel={`${singular} list`} tableClassName="named-list-table" header={sectionHeader?.(actions)} items={items} selection={selection} columns={[
 			{ field: 'name', width: 208, cell: ({ data }) => {
 				const identity = name(data)
 				const target = link?.(data)

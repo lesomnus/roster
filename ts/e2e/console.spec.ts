@@ -88,11 +88,14 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	await expect(page).toHaveURL(/\/tenant\/@fabrikam\/holder$/)
 	await expect(page.getByRole('table', { name: 'Holder list' }).getByRole('link', { name: /\badmin$/ })).toBeVisible()
 
-	// Add a hostname from the topbar, then edit its note from its row.
-	await page.locator('nav button', { hasText: 'hosts' }).click()
-	await expect(page).toHaveURL(/\/tenant\/@fabrikam\/host$/)
-	const names = page.getByRole('table', { name: 'Host list' })
-	await page.locator('.console-topbar').getByRole('button', { name: 'Add host', exact: true }).click()
+	// The old Hosts address opens the tenant settings section.
+	await expect(page.locator('nav').getByRole('button', { name: 'hosts', exact: true })).toHaveCount(0)
+	await page.goto(new URL('/tenant/@fabrikam/host', base).href)
+	await expect(page).toHaveURL(/\/tenant\/@fabrikam\/tenant#hosts$/)
+	await expect(page.getByRole('region', { name: 'Configuration' })).toBeAttached()
+	const hosts = page.getByRole('region', { name: 'Hosts', exact: true })
+	const names = hosts.getByRole('table', { name: 'Host list' })
+	await hosts.getByRole('button', { name: 'Add host', exact: true }).click()
 	const addHost = page.getByRole('dialog', { name: 'Add host', exact: true })
 	await addHost.getByRole('textbox', { name: 'Name', exact: true }).fill('fabrikam.test')
 	await addHost.getByRole('textbox', { name: 'Description' }).fill('staging')
@@ -106,7 +109,16 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	await expect(editHost.getByRole('textbox', { name: 'Name', exact: true })).toHaveCount(0)
 	await editHost.getByRole('textbox', { name: 'Description' }).fill('production')
 	await editHost.getByRole('button', { name: 'Save', exact: true }).click()
+	await expect(page.locator('dialog[open]')).toHaveCount(0)
 	await expect(row).toContainText('production')
+	const hostSearch = hosts.getByRole('searchbox', { name: 'Search hosts' })
+	await hostSearch.fill('missing-host')
+	await expect(row).toHaveCount(0)
+	await hostSearch.fill('')
+	await expect(row).toBeVisible()
+	await hosts.getByRole('button', { name: 'Host actions' }).click()
+	await page.getByRole('menuitem', { name: 'Host proofs' }).click()
+	await expect(page.getByRole('dialog', { name: 'Host proofs' })).toBeVisible()
 })
 
 // A sign-out that could not clear this browser's copy of what the operator saw

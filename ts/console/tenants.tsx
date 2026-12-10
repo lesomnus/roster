@@ -192,13 +192,16 @@ function Screens(props: {
 
 	return (
 		<>
-			{props.at === 'tenant' && <TenantScreen tenant={tenant} may={props.may} overview />}
+			{props.at === 'tenant' && <div className="console-tenant-settings">
+				<TenantScreen tenant={tenant} may={props.may} overview />
+				{tenant !== undefined && props.may('/roster.HostService/List') &&
+					<HostsDirectory key={props.alias} tenant={tenant.id} may={props.may} filter={props.listControls.filter} />}
+			</div>}
 			{props.at === 'holders' && tenant !== undefined && (props.who === null
 				? <HolderList key={props.alias} tenant={tenant.id} alias={props.alias} writes={props.writes}
 					may={props.may} {...props.listControls} />
 				: <HolderDetails key={`${props.alias}/${props.who}`} tenant={tenant.id} alias={props.alias} writes={props.writes}
 					may={props.may} who={props.who} listFilter={props.listControls.filter} />)}
-			{props.at === 'hosts' && tenant !== undefined && <HostsDirectory key={props.alias} tenant={tenant.id} may={props.may} {...props.listControls} />}
 			{props.at === 'connections' && tenant !== undefined && <ConnectionsDirectory key={props.alias} tenant={tenant.id} may={props.may} {...props.listControls} />}
 			{props.at === 'maildomains' && tenant !== undefined && <MailDomainsDirectory key={props.alias} tenant={tenant.id} may={props.may} {...props.listControls} />}
 			{props.at === 'apps' && tenant !== undefined && <AppsDirectory key={props.alias} tenant={tenant.id} tenantAlias={props.alias} may={props.may} {...props.listControls} />}

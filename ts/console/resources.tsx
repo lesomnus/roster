@@ -1,6 +1,7 @@
-import { ActionMenu, Button, Card, CardActions, Checkbox, Dialog, FormField, MenuGroupLabel, ScrollArea, SectionGroup, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, ValueMenu, useRangeSelection, type ValueOption } from '@lesomnus/nox'
+import { ActionMenu, Button, Card, CardActions, Checkbox, Dialog, FindBar, FindBarControls, FindBarIcon, FindBarInput, FormField, MenuGroupLabel, ScrollArea, SectionGroup, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, ValueMenu, useRangeSelection, type ValueOption } from '@lesomnus/nox'
 import { useCall, useQuery, useRow } from '@lesomnus/payday/react'
-import { useRef, useState, type ReactNode } from 'react'
+import { useLocation } from '@tanstack/react-router'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 import type { Connection } from '#gen/app/connection_pb.js'
@@ -23,7 +24,7 @@ import { by, bytesOf, ref, said, uuid, type May } from '#lib/tenant/parts.js'
 import { RoleBindings } from '#lib/tenant/roles.js'
 import { KEPT, SecretField, secretOf, secretSaid } from '#lib/tenant/secret.js'
 import { Directory, DirectoryDate, DirectoryValue, type DirectoryControls } from './directory.js'
-import { adminPath, adminRowLink } from './routes.js'
+import { adminPath, adminRowLink, setAdminSearch } from './routes.js'
 
 type Scope = DirectoryControls & { tenant: Uint8Array; may: May }
 
@@ -41,14 +42,30 @@ function Picker({ name, label, options, initial = '', loading }: {
 	</FormField>
 }
 
-export function HostsDirectory({ tenant, may, ...controls }: Scope): ReactNode {
+export function HostsDirectory({ tenant, may, filter }: Omit<Scope, 'actionTarget'>): ReactNode {
 	const add = useCall(HostService.method.add)
 	const update = useCall(HostService.method.update)
 	const erase = useCall(HostService.method.erase)
-	return <Directory {...controls} label="Hosts" singular="Host" method={HostService.method.list}
+	const header = useRef<HTMLElement>(null)
+	const linkedToHosts = useLocation({ select: (location) => location.hash === 'hosts' })
+	useEffect(() => {
+		if (linkedToHosts) header.current?.scrollIntoView({ block: 'start' })
+	}, [linkedToHosts])
+	return <Directory filter={filter} actionTarget={null} label="Hosts" singular="Host" method={HostService.method.list}
+		sectionHeader={(actions) => <header id="hosts" ref={header} className="tenant-hosts-toolbar">
+			<h2>Hosts</h2>
+			<FindBar className="console-search">
+				<FindBarControls className="console-search-controls">
+					<FindBarIcon />
+					<FindBarInput className="console-search-input" aria-label="Search hosts" placeholder="Search hosts"
+						value={filter} onChange={(event) => setAdminSearch(event.currentTarget.value)} />
+				</FindBarControls>
+			</FindBar>
+			<div className="site-directory-actions">{actions}</div>
+		</header>}
 		input={(after) => ({ ...by(tenant), after, reverse: true })} name={(row) => ({ name: row.name })}
 		match={({ name, desc }) => `${name} ${desc}`} columns={[
-			{ field: 'desc', width: 320, cell: ({ desc }) => <DirectoryValue value={desc} /> },
+			{ field: 'desc', width: 320, grow: true, cell: ({ desc }) => <DirectoryValue value={desc} /> },
 			{ field: 'proof', width: 112, cell: ({ dateProved }) => dateProved === undefined ? 'Written' : 'Proved' },
 			{ field: 'date_created', width: 160, cell: ({ dateCreated }) => <DirectoryDate value={dateCreated} /> },
 		]} add={{ title: 'Add host', enabled: may('/roster.HostService/Add'), fields: <>

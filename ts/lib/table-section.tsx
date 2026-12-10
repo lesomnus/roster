@@ -4,6 +4,7 @@ import { Section } from '@lesomnus/nox'
 /** A table surface for a console's viewport-filling content area. */
 export function TableSection(props: {
 	label: string
+	header?: ReactNode
 	children?: ReactNode
 	onMore?: (() => void) | undefined
 	viewportRef?: RefObject<HTMLDivElement | null>
@@ -28,7 +29,8 @@ export function TableSection(props: {
 	}, [more, viewport])
 
 	return (
-		<Section className="table-section" aria-label={props.label}>
+		<Section className={props.header ? 'table-section with-header' : 'table-section'} aria-label={props.label}>
+			{props.header}
 			<div className="table-section-scroll" ref={viewport} tabIndex={0} role="region" aria-label={`${props.label} list`}>
 				{props.children}
 				{more !== undefined && <div className="table-section-end" ref={sentinel} aria-hidden="true" />}

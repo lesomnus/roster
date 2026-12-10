@@ -6,7 +6,6 @@ import type { RowLink } from '#lib/alias-table.js'
 const paths = {
 	tenant: 'tenant',
 	holders: 'holder/{-$item}',
-	hosts: 'host',
 	connections: 'connection',
 	maildomains: 'maildomain',
 	apps: 'app',
@@ -37,6 +36,11 @@ const root = createRootRoute({
 		const url = new URL(location.publicHref, window.location.origin)
 		if (!url.pathname.startsWith(`${base}/`)) return
 		const path = url.pathname.slice(base.length)
+		const previousHosts = /^\/tenants?\/((?:@|%40)[^/]+)\/hosts?\/?$/i.exec(path)
+		if (previousHosts !== null) {
+			const alias = previousHosts[1]!.replace(/^%40/i, '@')
+			throw redirect({ href: `${base}/tenant/${alias}/tenant${url.search}#hosts`, replace: true })
+		}
 		const canonical = canonicalPath(path)
 		if (canonical !== path) throw redirect({ href: base + canonical + url.search + url.hash, replace: true })
 	},
@@ -52,7 +56,7 @@ function tenantRoute<S extends TenantScreen>(screen: S) {
 }
 
 const routeTree = root.addChildren([home, you, tenants.addChildren([tenant.addChildren([
-	tenantRoute('tenant'), tenantRoute('holders'), tenantRoute('hosts'), tenantRoute('connections'),
+	tenantRoute('tenant'), tenantRoute('holders'), tenantRoute('connections'),
 	tenantRoute('maildomains'), tenantRoute('apps'), tenantRoute('sites'), tenantRoute('teams'),
 	tenantRoute('groups'), tenantRoute('roles'), tenantRoute('trail'),
 ])])])

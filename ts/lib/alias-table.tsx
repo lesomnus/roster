@@ -43,6 +43,7 @@ export function AliasTable<Row extends AliasRow>(props: {
 	label: string
 	tableLabel: string
 	tableClassName?: string
+	header?: React.ReactNode
 	inserted?: string | undefined
 	items: readonly Row[]
 	selection: ReturnType<typeof useTableSelection>
@@ -96,7 +97,7 @@ export function AliasTable<Row extends AliasRow>(props: {
 	}
 
 	return (
-		<TableSection label={props.label} onMore={props.onMore} viewportRef={viewport}>
+		<TableSection label={props.label} header={props.header} onMore={props.onMore} viewportRef={viewport}>
 			<Table {...range.getContainerProps()} aria-label={props.tableLabel} className={props.tableClassName} style={fixedStyle}>
 				<TableHeader>
 					<TableRow>
