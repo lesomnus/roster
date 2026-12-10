@@ -1347,8 +1347,34 @@ test('group and team details slide with their top bar and keep the list filter',
 	const topbar = page.locator('.console-topbar')
 	const groupSearch = topbar.getByRole('searchbox', { name: 'Search groups' })
 	await groupSearch.fill('slide-group')
-	const groupLink = page.getByRole('table', { name: 'Group list' }).getByRole('link', { name: 'Slide Group slide-group' })
+	const groupTable = page.getByRole('table', { name: 'Group list' })
+	const groupLink = groupTable.getByRole('link', { name: 'Slide Group slide-group' })
 	await expect(groupLink).toHaveAttribute('href', /\/tenant\/@contoso\/group\/[\da-f-]+$/)
+	const measureTable = async () => {
+		const gaps = await groupTable.evaluate((table) => {
+			const viewport = table.parentElement!.getBoundingClientRect()
+			const bounds = table.getBoundingClientRect()
+			return { leftGap: bounds.left - viewport.left, rightGap: viewport.right - bounds.right }
+		})
+		const columns = await groupTable.getByRole('columnheader').evaluateAll((headers) =>
+			headers.map((header) => ({ field: header.textContent, width: header.getBoundingClientRect().width })))
+		return {
+			...gaps,
+			descriptionWidth: columns.find(({ field }) => field === 'desc')!.width,
+			fixedWidths: columns.filter(({ field }) => field !== 'desc').map(({ width }) => width),
+		}
+	}
+	const viewport = page.viewportSize()!
+	const normal = await measureTable()
+	await page.setViewportSize({ ...viewport, width: viewport.width + 240 })
+	const wide = await measureTable()
+	for (const { leftGap, rightGap } of [normal, wide]) {
+		expect(leftGap).toBeCloseTo(0)
+		expect(rightGap).toBeCloseTo(0)
+	}
+	expect(wide.fixedWidths).toEqual(normal.fixedWidths)
+	expect(wide.descriptionWidth - normal.descriptionWidth).toBeCloseTo(240)
+	await page.setViewportSize(viewport)
 	const groupHref = (await groupLink.getAttribute('href'))!
 	await groupLink.click()
 	await expectSlide('forward')

@@ -193,7 +193,7 @@ export function GroupsDirectory({ tenant, tenantAlias, may, ...controls }: Scope
 		link={(row) => adminRowLink(adminPath('groups', tenantAlias, uuid(row.id)))}
 		match={({ name, alias, desc }) => `${name} ${alias} ${desc}`} columns={[
 			{ field: 'site', width: 188, cell: ({ site }) => <SiteLabel id={site?.id} /> },
-			{ field: 'desc', width: 320, cell: ({ desc }) => <DirectoryValue value={desc} /> },
+			{ field: 'desc', width: 320, grow: true, cell: ({ desc }) => <DirectoryValue value={desc} /> },
 			{ field: 'date_created', width: 160, cell: ({ dateCreated }) => <DirectoryDate value={dateCreated} /> },
 		]} add={{ title: 'Add group', enabled: may('/roster.GroupService/Add'), fields: <>
 			<Input name="name" label="Name" /><Input name="alias" label="Alias" required /><Input name="desc" label="Description" />

@@ -29,7 +29,7 @@ type DirectoryTableProps<Row extends DirectoryRow> = DirectoryControls & {
 	name: (item: Row) => { name: string; alias?: string }
 	link?: (item: Row) => (RowLink & Pick<Parameters<typeof AliasNameLink>[0], 'arrow' | 'emptyName'>) | undefined
 	match: (item: Row) => string
-	columns: readonly { field: string; width: number; cell: (item: Row) => ReactNode }[]
+	columns: readonly { field: string; width: number; grow?: boolean; cell: (item: Row) => ReactNode }[]
 	add?: DirectoryForm & { enabled: boolean }
 	edit?: { enabled: boolean; form: (item: Row) => DirectoryForm }
 	details?: (item: Row) => DirectoryPanel

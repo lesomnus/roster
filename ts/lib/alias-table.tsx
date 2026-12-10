@@ -46,7 +46,7 @@ export function AliasTable<Row extends AliasRow>(props: {
 	inserted?: string | undefined
 	items: readonly Row[]
 	selection: ReturnType<typeof useTableSelection>
-	columns: readonly { field: string; width?: number; cell: (row: Row, link: RowLink) => React.ReactNode }[]
+	columns: readonly { field: string; width?: number; grow?: boolean; cell: (row: Row, link: RowLink) => React.ReactNode }[]
 	link?: (row: Row) => RowLink
 	empty: string
 	pending: boolean
@@ -75,9 +75,11 @@ export function AliasTable<Row extends AliasRow>(props: {
 	const fixedWidth = widths.every((width) => width !== undefined)
 		? widths.reduce((total, width) => total + width, selectWidth)
 		: undefined
-	const fixedStyle: CSSProperties | undefined = fixedWidth === undefined ? undefined : {
-		width: `calc(${fixedWidth}px + ${widths.length} * var(--alias-table-column-gap, 0px))`,
-		minWidth: 0,
+	const tableWidth = fixedWidth === undefined ? undefined : `calc(${fixedWidth}px + ${widths.length} * var(--alias-table-column-gap, 0px))`
+	const fillsSection = props.columns.some(({ grow }) => grow)
+	const fixedStyle: CSSProperties | undefined = tableWidth === undefined ? undefined : {
+		width: fillsSection ? '100%' : tableWidth,
+		minWidth: fillsSection ? tableWidth : 0,
 		tableLayout: 'fixed',
 	}
 
@@ -101,8 +103,8 @@ export function AliasTable<Row extends AliasRow>(props: {
 						<TableHead className="table-select-cell" style={{ width: widthWithGap(selectWidth) }}>
 							<Checkbox aria-label={`Select all listed ${props.label}`} {...range.getSelectAllProps()} />
 						</TableHead>
-						{props.columns.map(({ field, width }, index) => (
-							<TableHead key={field} style={{ width: index === widths.length - 1 ? width : widthWithGap(width) }}>{field}</TableHead>
+						{props.columns.map(({ field, width, grow }, index) => (
+							<TableHead key={field} style={grow ? undefined : { width: index === widths.length - 1 ? width : widthWithGap(width) }}>{field}</TableHead>
 						))}
 					</TableRow>
 				</TableHeader>
