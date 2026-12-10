@@ -31,7 +31,7 @@ func TestTheConsoleIsServedByRosterItself(t *testing.T) {
 	x.NoError(os.WriteFile(filepath.Join(dir, "index.html"), []byte("<!doctype html><title>roster</title>"), 0o644))
 	x.NoError(os.WriteFile(filepath.Join(dir, "assets", "index.js"), []byte("console.log('roster')"), 0o644))
 
-	h, err := web.New(config.HttpConfig{}, grpc.NewServer())
+	h, err := web.New(config.ServerConfig{}, grpc.NewServer())
 	x.NoError(err)
 	cmd.ConsoleMount(cmd.ConsoleConfig{Dir: dir})(h)
 	srv := httptest.NewServer(h)
@@ -232,7 +232,7 @@ func TestTheConsoleAnswersADirectoryWithItsDocument(t *testing.T) {
 	x.NoError(os.WriteFile(filepath.Join(dir, "index.html"), []byte("<!doctype html><title>roster</title>"), 0o644))
 	x.NoError(os.WriteFile(filepath.Join(dir, "assets", "index-DTU4Ooe7.js"), []byte("console.log('roster')"), 0o644))
 
-	h, err := web.New(config.HttpConfig{}, grpc.NewServer())
+	h, err := web.New(config.ServerConfig{}, grpc.NewServer())
 	x.NoError(err)
 	cmd.ConsoleMount(cmd.ConsoleConfig{Dir: dir})(h)
 	srv := httptest.NewServer(h)

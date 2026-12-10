@@ -297,7 +297,7 @@ func serve(t *testing.T, enrol account.Enrol, with ...func(*account.Config)) *de
 	t.Cleanup(func() { g.Stop() })
 	d.grpc = l.Addr().String()
 
-	h, err := web.New(config.HttpConfig{AllowWeb: true}, g)
+	h, err := web.New(config.ServerConfig{Http: config.HttpConfig{AllowWeb: true}}, g)
 	x.NoError(err)
 	up := httptest.NewServer(h)
 	t.Cleanup(up.Close)

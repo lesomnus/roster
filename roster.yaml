@@ -247,3 +247,14 @@ spin:
 # gauge `payday.trail.checkpoint` going down, and two log lines of one `k`
 # with two digests. A `store:` on the disk the archive is on is no witness:
 # whoever can take checkpoints out of the one takes them out of the other.
+
+# Where the files rows refer to are kept: a directory, a namespace per tenant,
+# uploaded and downloaded over `server.http` at `path`. Left out, none are,
+# and nothing is served there. No row of roster's refers to a file yet, so a
+# deployment has no reason to name one; payday's `docs/guide/files.md` is the
+# block. `/assets/`, payday's default `path`, is where the user console keeps
+# its bundle, so one serving `server.console` names another, or is refused.
+#
+# assets:
+#   dir: /var/lib/roster/assets
+#   path: /files/

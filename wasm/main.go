@@ -63,6 +63,7 @@ import (
 	"log"
 	"log/slog"
 
+	"github.com/lesomnus/flob"
 	drpc "github.com/lesomnus/grpc-dgram"
 	"github.com/lesomnus/grpc-dgram/transport/jsport"
 
@@ -220,6 +221,14 @@ func main() {
 		// method it makes public; on here because a page with no door is a page
 		// nobody can open.
 		SignIn: cmd.SignInConfig{Enabled: true},
+
+		// Files in memory, gone with the page as its database is. There is no
+		// listener in a page, so nothing is uploaded to it: a file would be
+		// written `embedded`, inside the call, and the gate claims it as the
+		// server's does. No entity of roster's holds one yet, so today this
+		// is a store nothing writes to, and the files' pass is never run
+		// here: the sandbox runs no loops.
+		AssetStores: flob.NewMemStores(),
 
 		Control: cmd.ControlConfig{
 			Db: config.DbConfig{Driver: "sqlite3-wasm", Dsn: "file:/control?vfs=memdb", MaxOpenConns: 1},

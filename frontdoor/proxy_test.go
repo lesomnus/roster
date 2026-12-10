@@ -127,7 +127,7 @@ func TestABrowserSpeaksConnectToTheAppAndRosterAnswersAsThePerson(t *testing.T) 
 	x.NoError(err)
 	t.Cleanup(func() { conn.Close() })
 
-	h, err := web.New(config.HttpConfig{AllowWeb: true}, g)
+	h, err := web.New(config.ServerConfig{Http: config.HttpConfig{AllowWeb: true}}, g)
 	x.NoError(err)
 	upstream := httptest.NewServer(h)
 	t.Cleanup(upstream.Close)

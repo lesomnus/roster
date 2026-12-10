@@ -57,7 +57,7 @@ func TestTheUserConsoleAndItsDoorAreOneListener(t *testing.T) {
 	x.NoError(err)
 	secret := res.GetSecret()
 
-	h, err := web.New(config.HttpConfig{AllowWeb: true}, b.grpc(t))
+	h, err := web.New(config.ServerConfig{Http: config.HttpConfig{AllowWeb: true}}, b.grpc(t))
 	x.NoError(err)
 	cmd.ConsoleMount(said.Server.Console)(h)
 
@@ -237,7 +237,7 @@ func TestAUserConsolePageAsksWhoseStoreItDraws(t *testing.T) {
 	x.NoError(err)
 	secret := res.GetSecret()
 
-	h, err := web.New(config.HttpConfig{AllowWeb: true}, b.grpc(t))
+	h, err := web.New(config.ServerConfig{Http: config.HttpConfig{AllowWeb: true}}, b.grpc(t))
 	x.NoError(err)
 	srv := httptest.NewServer(cmd.Arrived(h))
 	t.Cleanup(srv.Close)

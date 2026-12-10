@@ -493,7 +493,7 @@ func TestAConsoleReachesTheAdminPortOverHttp(t *testing.T) {
 	g, err := s.GrpcAdmin(ctx, cmd.Config{})
 	x.NoError(err)
 
-	h, err := web.New(config.HttpConfig{AllowWeb: true}, g)
+	h, err := web.New(config.ServerConfig{Http: config.HttpConfig{AllowWeb: true}}, g)
 	x.NoError(err)
 
 	srv := httptest.NewServer(h)
@@ -616,7 +616,7 @@ func TestAConsolePageAsksWhoseStoreItDraws(t *testing.T) {
 
 	g, err := s.GrpcAdmin(ctx, cmd.Config{})
 	x.NoError(err)
-	h, err := web.New(config.HttpConfig{AllowWeb: true}, g)
+	h, err := web.New(config.ServerConfig{Http: config.HttpConfig{AllowWeb: true}}, g)
 	x.NoError(err)
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
@@ -691,7 +691,7 @@ func TestTheAdminPortIsTheWholeOfTheConsolesPath(t *testing.T) {
 	wg, err := s.GrpcAdmin(ctx, cmd.Config{})
 	require.NoError(t, err)
 
-	h, err := web.New(config.HttpConfig{AllowWeb: true}, wg)
+	h, err := web.New(config.ServerConfig{Http: config.HttpConfig{AllowWeb: true}}, wg)
 	x.NoError(err)
 
 	srv := httptest.NewServer(h)
@@ -824,7 +824,7 @@ func TestTheDataPlanesHttpHasNoSignIn(t *testing.T) {
 	x.NoError(err)
 
 	// Exactly what `serveHttp` builds, on the walled server's transcoder.
-	h, err := web.New(config.HttpConfig{AllowWeb: true}, g)
+	h, err := web.New(config.ServerConfig{Http: config.HttpConfig{AllowWeb: true}}, g)
 	x.NoError(err)
 
 	srv := httptest.NewServer(h)

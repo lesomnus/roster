@@ -101,7 +101,7 @@ func TestAVersionThatMovedIsAbortedInOneSentence(t *testing.T) {
 	b, ctx := build(t)
 
 	g := b.grpc(t)
-	h, err := web.New(config.HttpConfig{AllowWeb: true}, g)
+	h, err := web.New(config.ServerConfig{Http: config.HttpConfig{AllowWeb: true}}, g)
 	x.NoError(err)
 	srv := httptest.NewServer(cmd.Arrived(h))
 	t.Cleanup(srv.Close)
@@ -191,7 +191,7 @@ func TestAVersionThatMovedIsAbortedInOneSentence(t *testing.T) {
 		x.NotNil(k, "the operator init printed cannot sign in")
 		g, err := s.GrpcAdmin(ctx, c)
 		x.NoError(err)
-		h, err := web.New(config.HttpConfig{AllowWeb: true}, g)
+		h, err := web.New(config.ServerConfig{Http: config.HttpConfig{AllowWeb: true}}, g)
 		x.NoError(err)
 		srv := httptest.NewServer(cmd.Arrived(h))
 		t.Cleanup(srv.Close)
