@@ -91,15 +91,12 @@ test('the sandbox signs in, and its second server stands a customer up', async (
 
 	await page.locator('nav').getByRole('button', { name: 'tenants', exact: true }).click()
 	await page.getByRole('link', { name: 'contoso', exact: true }).click()
-	// Mira's GitHub identity needs a configured connection to count as another sign-in method.
 	await page.locator('nav').getByRole('button', { name: 'connections', exact: true }).click()
-	await page.getByRole('button', { name: 'Add provider', exact: true }).click()
-	const provider = page.getByRole('dialog', { name: 'Add provider', exact: true })
-	await provider.getByRole('textbox', { name: 'Name', exact: true }).fill('github')
-	await provider.getByRole('textbox', { name: 'Issuer', exact: true }).fill('https://github.example.test')
-	await provider.getByRole('textbox', { name: 'Client ID', exact: true }).fill('sandbox-e2e')
-	await provider.getByRole('button', { name: 'Confirm', exact: true }).click()
-	await expect(provider).toHaveCount(0)
+	const connections = page.getByRole('table', { name: 'Connection list' })
+	await expect(connections.locator('tbody tr')).toHaveCount(3)
+	for (const name of ['entra', 'github', 'google']) {
+		await expect(connections.getByRole('button', { name, exact: true })).toBeVisible()
+	}
 	await page.locator('nav').getByRole('button', { name: 'holders', exact: true }).click()
 	const access = page.getByRole('group', { name: 'Sign-in and access' })
 	const controls = access.getByRole('group', { name: 'Holder controls' })
@@ -215,6 +212,11 @@ test('the sandbox signs in, and its second server stands a customer up', async (
 	})).toBe(accountId)
 	await entraDetails.getByRole('button', { name: 'Close', exact: true }).click()
 	await expect(entraMethod).toBeFocused()
+	// Leave GitHub as Mira's only way to sign in for the next unlink check.
+	await entraMethod.click()
+	await entraDetails.getByRole('button', { name: 'Unlink', exact: true }).click()
+	await expect(entraDetails).toHaveCount(0)
+	await expect(entraMethod).toHaveCount(0)
 
 	await githubMethod.click()
 	const githubDetails = page.getByRole('dialog', { name: 'github', exact: true })

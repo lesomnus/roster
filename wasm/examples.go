@@ -139,6 +139,32 @@ func seedExamples(ctx context.Context, s *cmd.Server, v cmd.Seeded) error {
 		}
 	}
 
+	// Keep example connections in step with the linked identities below. The
+	// client IDs and secret references are for display in the sandbox.
+	for _, row := range []app.ConnectionAddRequest_builder{
+		{
+			Name: "entra", Desc: "Contoso staff directory",
+			Issuer:   "https://login.microsoftonline.com/11111111-1111-4111-8111-111111111111/v2.0",
+			ClientId: "contoso-sandbox-entra", Scopes: []string{"profile", "email"},
+			SecretRef: "env:SANDBOX_ENTRA_SECRET", SubjectClaim: "oid", DateCreated: daysAgo(180),
+		},
+		{
+			Name: "github", Desc: "Engineering sign-in",
+			Issuer: "https://github.com", ClientId: "contoso-sandbox-github", Scopes: []string{"read:user"},
+			SecretRef: "env:SANDBOX_GITHUB_SECRET", DateCreated: daysAgo(75),
+		},
+		{
+			Name: "google", Desc: "Contractor sign-in",
+			Issuer: "https://accounts.google.com", ClientId: "contoso-sandbox-google", Scopes: []string{"email"},
+			SecretRef: "env:SANDBOX_GOOGLE_SECRET", DateCreated: daysAgo(30),
+		},
+	} {
+		row.Tenant = tenant
+		if _, err := s.Ungated.Connection().Add(ctx, row.Build()); err != nil {
+			return fmt.Errorf("seed example connection %q: %w", row.Name, err)
+		}
+	}
+
 	for _, row := range []app.IdentityAddRequest_builder{
 		{Holder: holders["mira"], Provider: "github", Subject: "84319027", DateCreated: daysAgo(60)},
 		{Holder: holders["mira"], Provider: "entra", Subject: "3714cc62-23a5-4ad9-8b4f-365821436893", DateCreated: daysAgo(38)},
