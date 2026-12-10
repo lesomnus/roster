@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 
+import { drawn } from './drawn.js'
+
 // The sandbox: the admin console with the whole server compiled into the page, one
 // instance serving two servers -- the control plane, and the admin one the
 // tenants screen dials by name. Nothing else in the repository opens it, so this is what
@@ -405,4 +407,30 @@ test('the sandbox signs in, and its second server stands a customer up', async (
 	await page.getByRole('button', { name: 'API key actions', exact: true }).click()
 	await page.getByRole('menuitem', { name: 'Erase', exact: true }).click()
 	await expect(keys.getByText('No API keys')).toBeVisible()
+})
+
+// A picture in the sandbox: `Portray` keeps it in the instance's file store,
+// in its own database as a deployment's is, and the page draws it from what
+// `HolderService/Portrait` answers, since a page has no listener to ask.
+test('a picture kept in the sandbox is drawn', async ({ page }) => {
+	test.setTimeout(120_000)
+	await page.goto(base)
+	await page.locator('input[name=alias]').fill('admin')
+	await page.locator('input[name=password]').fill('admin')
+	await page.locator('button[type=submit]', { hasText: 'sign in' }).click()
+	await expect(page.locator('nav .who')).toHaveText('admin', { timeout: 90_000 })
+	const navigation = page.locator('nav')
+	await navigation.getByRole('button', { name: 'tenants', exact: true }).click()
+	await page.getByRole('link', { name: 'contoso', exact: true }).click()
+	await navigation.getByRole('button', { name: 'holders', exact: true }).click()
+	await page.getByRole('link', { name: /\badmin$/ }).first().click()
+
+	const photo = page.getByRole('button', { name: 'Change profile photo' })
+	await expect(photo.locator('img')).toHaveCount(0)
+	const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64')
+	const chooser = page.waitForEvent('filechooser')
+	await photo.click()
+	await (await chooser).setFiles({ name: 'pixel.png', mimeType: 'image/png', buffer: pixel })
+	await expect(photo.locator('img')).toHaveAttribute('src', /^blob:/)
+	await expect.poll(() => drawn(photo.locator('img'))).toBeGreaterThan(0)
 })

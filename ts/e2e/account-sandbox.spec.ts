@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { Matrix4, MeshBasicMaterial, Quaternion, Euler, Vector3 } from 'three'
 import { WovenRibbon } from '#lib/badge-ribbon.ts'
 import { badgeArrival, BADGE_ARRIVAL_SECONDS } from '#lib/badge-arrival.ts'
+import { drawn } from './drawn.js'
 import { mirrors } from './mirror.js'
 
 // Only the evaluated callback reads the browser DOM; this spec also compiles
@@ -186,6 +187,8 @@ test('the HTML employee ID edits basic information and its photo without clearin
 	await badge.getByLabel('Employee ID photo', { exact: true }).setInputFiles({ name: 'portrait.png', mimeType: 'image/png', buffer: pixel })
 	await expect(badge.locator('.badge-photo img')).toBeVisible()
 	await expect(page.locator('.picture img')).toHaveAttribute('src', /^blob:/)
+	await expect.poll(() => drawn(page.locator('.picture img'))).toBeGreaterThan(0)
+	await expect.poll(() => drawn(badge.locator('.badge-photo img'))).toBeGreaterThan(0)
 	await page.mouse.move(page.viewportSize()!.width / 2, page.viewportSize()!.height / 2)
 	await badge.locator('.badge-portrait').hover()
 	await badge.getByRole('button', { name: 'Remove employee ID photo', exact: true }).click()

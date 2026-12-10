@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { drawn } from './drawn.js'
 import { kept, mirrors, movedOn } from './mirror.js'
 import { totp } from './totp.js'
 
@@ -59,8 +60,12 @@ test('the HTML employee ID saves a name and photo against the deployment', async
 	await expect(page.locator('.profile input[name=locale]')).toHaveValue(locale)
 	const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64')
 	await badge.getByLabel('Employee ID photo', { exact: true }).setInputFiles({ name: 'badge.png', mimeType: 'image/png', buffer: pixel })
-	await expect(badge.locator('.badge-photo img')).toHaveAttribute('src', /^data:image\/jpeg;base64,/)
-	await expect(page.locator('.picture img')).toHaveAttribute('src', /^data:image\/jpeg;base64,/)
+	// Read by `HolderService/Portrait` and drawn from what it answered: the
+	// account page is a front door's, with no listener of roster's to ask.
+	await expect(badge.locator('.badge-photo img')).toHaveAttribute('src', /^blob:/)
+	await expect(page.locator('.picture img')).toHaveAttribute('src', /^blob:/)
+	await expect.poll(() => drawn(badge.locator('.badge-photo img'))).toBeGreaterThan(0)
+	await expect.poll(() => drawn(page.locator('.picture img'))).toBeGreaterThan(0)
 	await page.mouse.move(page.viewportSize()!.width / 2, page.viewportSize()!.height / 2)
 	await badge.locator('.badge-portrait').hover()
 	await badge.getByRole('button', { name: 'Remove employee ID photo', exact: true }).click()
@@ -74,7 +79,8 @@ test('the HTML employee ID saves a name and photo against the deployment', async
 	await signOut(page)
 })
 
-// A picture she picks is kept as roster renders it -- a JPEG, whatever she sent
+// A picture she picks is kept as roster renders it -- a JPEG, whatever she sent,
+// in roster's file store and read back by `HolderService/Portrait`
 // -- and taking it away is drawn at once: the page's store keeps a field an
 // answer leaves out, so a portrait taken away has to arrive as an empty one.
 test('a picture she picks is kept, and taken away again', async ({ page }) => {
@@ -99,7 +105,8 @@ test('a picture she picks is kept, and taken away again', async ({ page }) => {
 	expect(await picture.boundingBox()).toEqual(box)
 
 	await picture.locator('input[type=file]').setInputFiles({ name: 'erin.png', mimeType: 'image/png', buffer: pixel })
-	await expect(picture.locator('img')).toHaveAttribute('src', /^data:image\/jpeg;base64,/)
+	await expect(picture.locator('img')).toHaveAttribute('src', /^blob:/)
+	await expect.poll(() => drawn(picture.locator('img'))).toBeGreaterThan(0)
 	await expect(photoError).toHaveCount(0)
 
 	await picture.locator('button', { hasText: 'take it away' }).click()
