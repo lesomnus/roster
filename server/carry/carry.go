@@ -14,7 +14,9 @@
 // row's tenant and written into **both** fields, since a 128 is the largest
 // there is of it. The 512 of a carried picture is its 128 until the person
 // chooses a picture again. A portrait with no renditions in it -- a picture
-// taken away -- writes both fields as no picture, whatever they referred to.
+// taken away -- writes both fields as no picture, whatever they referred to,
+// and is recorded, as a row never written with them is too: the earlier
+// build's last line of it sealed it with the old field set.
 //
 // # Who could see a picture still can
 //
@@ -62,9 +64,11 @@
 // written nothing and recorded nothing again: only its old column is emptied.
 // A role that covers `Portrait` already is passed over. A value that cannot
 // be read as a picture keeps the column, and is said at WARN at every
-// migration, with the row's identifier, until somebody resolves it; until
-// then the roles are asked again at each, so one narrowed meanwhile is
-// widened again.
+// migration, with the row's identifier, until somebody resolves it --
+// writes `{}` (no picture) or a picture into it, which the next migration
+// writes and records; not NULL, which leaves a row an earlier build sealed
+// with the old field set and nobody recorded since. Until then the roles are
+// asked again at each, so one narrowed meanwhile is widened again.
 //
 // An earlier build that migrates makes the column again, so a deployment
 // rolled back by image has it back, and the promotion after carries again:
@@ -294,8 +298,14 @@ func carry(ctx context.Context, p Plane, r row, out *Carried) error {
 
 	if b == nil {
 		// A picture taken away, kept as one with no renditions, whichever
-		// build took it: no picture in either field.
-		if v.PortraitSmall.HasRef() || v.PortraitLarge.HasRef() {
+		// build took it: no picture in either field, as this build writes
+		// one taken away, and recorded, whatever the fields held -- a row an
+		// earlier build took the picture from never had them, and its last
+		// line of the trail sealed it with the old field set, so unrecorded
+		// it differs from what the trail says of it. Written nothing only
+		// where both are that already: written, and stopped before the old
+		// column was emptied.
+		if !noPicture(v.PortraitSmall) || !noPicture(v.PortraitLarge) {
 			if err := write(ctx, p, who, CarriedPortrait, whyTaken, func(u *ent.HolderUpdateOne) *ent.HolderUpdateOne {
 				return u.SetPortraitSmall(&pdpb.Asset{}).SetPortraitLarge(&pdpb.Asset{})
 			}); err != nil {
@@ -375,6 +385,10 @@ func recorded(ctx context.Context, p Plane, id pdid.Id, act, why string, w func(
 
 	return nil
 }
+
+// noPicture is a field written as no picture: set, and naming no file. Not
+// a field never written, which is NULL.
+func noPicture(a *pdpb.Asset) bool { return a != nil && !a.HasRef() }
 
 // empty sets a row's old column NULL: what it held is in the row's fields.
 func empty(ctx context.Context, p Plane, id any) (int, error) {
