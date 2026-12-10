@@ -132,7 +132,7 @@ func newCmdControlKeyAdd(c *cmd.Config) *xli.Command {
 			if err := namedTooEarly(ctx, c, s); err != nil {
 				return err
 			}
-			if err := Ready(ctx, s, *c); err != nil {
+			if err := Ready(told(ctx, cl), s, *c); err != nil {
 				return err
 			}
 

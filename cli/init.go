@@ -211,7 +211,7 @@ func NewCmdInit(c *cmd.Config) *xli.Command {
 			// against. `cmd.Seed` used to do this and cannot any more: it is
 			// called by the Wasm sandbox, and the call that migrates is the
 			// call that links Atlas. See this package's doc comment.
-			if err := Migrate(ctx, s); err != nil {
+			if err := Migrate(told(ctx, cl), s); err != nil {
 				return err
 			}
 			if _, err := namedAt(ctx, c, s); err != nil {

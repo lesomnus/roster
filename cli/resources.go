@@ -94,7 +94,7 @@ func newCmdResourcesApply(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command
 				if err := Ready(ctx, s, asked); err != nil {
 					return err
 				}
-			} else if err := Ready(ctx, s, *c); err != nil {
+			} else if err := Ready(told(ctx, cl), s, *c); err != nil {
 				// Both planes, before anything is written, as a start asks
 				// them: the data plane's, then the control plane's. Only the
 				// data plane was, so on the databases of an earlier build

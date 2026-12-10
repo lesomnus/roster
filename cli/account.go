@@ -129,7 +129,7 @@ func newCmdAccountProvision(c *cmd.Config) *xli.Command {
 			// on a fresh volume, and `login provision` learned on an empty
 			// cluster what a command that assumes the tables are there does on
 			// the first boot it exists for.
-			if err := Ready(ctx, s, *c); err != nil {
+			if err := Ready(told(ctx, cl), s, *c); err != nil {
 				return err
 			}
 

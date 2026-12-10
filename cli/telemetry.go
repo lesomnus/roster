@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/lesomnus/roster/cmd"
+	"io"
 	"log/slog"
 	"os"
 	"runtime/debug"
@@ -24,6 +25,7 @@ import (
 	"github.com/lesomnus/otx"
 	otlog "github.com/lesomnus/otx/log"
 	"github.com/lesomnus/payday/config"
+	"github.com/lesomnus/xli"
 )
 
 // telemetry builds what `otel:` describes and hands it to everything under
@@ -145,4 +147,18 @@ func (h saying) WithAttrs(as []slog.Attr) slog.Handler {
 
 func (h saying) WithGroup(name string) slog.Handler {
 	return saying{Handler: h.Handler.WithGroup(name), said: h.said}
+}
+
+// told is `ctx` for a command that may migrate and builds no [telemetry]: a
+// logger that prints what the migration did on the command's stderr, as
+// `serve` prints it -- what was carried, the roles given a method, what was
+// left and why. Where the pod migrates in an init container (`login
+// provision`), nothing else would have said any of it.
+func told(ctx context.Context, cl *xli.Command) context.Context {
+	w := io.Writer(os.Stderr)
+	if cl != nil && cl.ErrWriter != nil {
+		w = cl.ErrWriter
+	}
+
+	return otlog.Into(ctx, slog.New(slog.NewTextHandler(w, &slog.HandlerOptions{Level: slog.LevelInfo})))
 }
