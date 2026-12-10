@@ -14,6 +14,7 @@ import (
 
 	"github.com/lesomnus/payday/config"
 	"github.com/lesomnus/payday/pdid"
+	"github.com/lesomnus/payday/pdtest"
 
 	"github.com/lesomnus/roster/cmd"
 	app "github.com/lesomnus/roster/rstr"
@@ -105,6 +106,29 @@ func TestFilesAreKeptInADirectoryThatIsNamed(t *testing.T) {
 		return err
 	}))
 	x.GreaterOrEqual(found, 2, "the two files are not in the directory named")
+}
+
+// TestDatabaseWrittenIsWhatIsAlreadySo: `assets.database: true`, payday's
+// name for files kept in the database, is roster's default written out: the
+// files are in the plane's database as with nothing written. Written with
+// `dir`, which names the other place, the start is refused as payday refuses
+// it, naming both.
+func TestDatabaseWrittenIsWhatIsAlreadySo(t *testing.T) {
+	x := require.New(t)
+	b, ctx := build(t, func(c *cmd.Config) { c.Assets.Database = true })
+
+	b.portrayed(t, ctx, b.ContosoUser, 300)
+	var n int
+	x.NoError(b.Db.QueryRowContext(ctx, "SELECT count(*) FROM flob_blob").Scan(&n))
+	x.Equal(2, n, "the two files are not in the plane's database")
+
+	drv, dsn := pdtest.DB(t)
+	_, err := cmd.Build(ctx, cmd.Config{
+		Db:     config.DbConfig{Driver: drv, Dsn: dsn},
+		Watch:  config.WatchConfig{Broker: config.BrokerMemory},
+		Assets: config.AssetsConfig{Dir: t.TempDir(), Database: true},
+	})
+	x.ErrorContains(err, "assets.dir and assets.database")
 }
 
 // TestEachPlaneKeepsItsOwnFiles: the control plane keeps its files in its own

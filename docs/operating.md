@@ -1874,7 +1874,9 @@ door filling a blank (below). The row carries no image: `portrait_small` and
 written and the data plane's own database otherwise, in tables a migration
 (`roster init`, or a start with `db.migrate: true`) makes beside roster's
 (`flob_*`); the control plane's, an operator's picture, is
-the control plane's database always.
+the control plane's database always. payday's `assets.database: true` is that
+default written out, so the line an operator writes, if any, is `dir`; both
+together refuse the start.
 
 **Read by a method of its own.** The bytes are `HolderService/Portrait`, which
 the policy asks by its own name: seeing somebody's face is granted apart from

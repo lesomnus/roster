@@ -253,7 +253,9 @@ spin:
 # beside the rows that refer to them, so a backup of the database is a backup
 # of the pictures; `dir` keeps them in a directory instead, a namespace per
 # tenant, which is then a second thing to back up from the same moment. The
-# control plane keeps its own in its database whatever this says. `hold` is how
+# control plane keeps its own in its database whatever this says. payday names
+# the database `database: true`, which here is what is already so; written
+# with `dir`, the start is refused. `hold` is how
 # long a file no row refers to any more -- a picture replaced -- is kept before
 # the pass every `every` erases it. Nothing is uploaded or served at `path`: a
 # picture is read at `/portraits/{holder}/{size}` on the listener that serves a

@@ -276,11 +276,6 @@ type Server struct {
 	// picture of (`portrait.go`). See `docs/guide/files.md` in payday.
 	Assets *asset.Store
 
-	// fileTables makes the tables [Server.Assets] keeps its files in, where
-	// it keeps them in the database, and is nil where it does not
-	// ([Server.MakeFileTables]).
-	fileTables func(context.Context) error
-
 	// unary is the unary half of the chain [Server.Grpc] built last, which
 	// the pictures' route runs through (`portrait.go`): the same
 	// interceptors and not a second chain made of the same parts, which would
@@ -787,7 +782,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	// the row's tenant there, and the gate claims a file a caller's write
 	// sets. This plane's own store, in `assets.dir` or in this plane's
 	// database (`files.go`).
-	assets, fileTables, err := assetsOf(c.Assets, c.AssetStores, db, dialect)
+	assets, err := assetsOf(c.Assets, c.AssetStores, db, dialect)
 	if err != nil {
 		db.Close()
 		return nil, err
@@ -835,7 +830,6 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 		contents:      content,
 		log:           log.From(ctx),
 		Assets:        assets,
-		fileTables:    fileTables,
 	}
 
 	if policyFile != nil {
@@ -940,6 +934,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 			// the other's files for files nothing refers to (`files.go`). The
 			// numbers are the deployment's, one block for both.
 			Assets: config.AssetsConfig{
+				Database:      true,
 				MaxUploadSize: c.Assets.MaxUploadSize, MaxEmbeddedSize: c.Assets.MaxEmbeddedSize,
 				Hold: c.Assets.Hold, Every: c.Assets.Every,
 			},
