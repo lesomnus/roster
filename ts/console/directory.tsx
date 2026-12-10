@@ -123,7 +123,7 @@ export function DirectoryTable<Row extends DirectoryRow>({
 	</>
 	return <>
 		{sectionHeader === undefined && actionTarget !== null && createPortal(actions, actionTarget)}
-		<AliasTable label={label} tableLabel={`${singular} list`} tableClassName="named-list-table" header={sectionHeader?.(actions)} items={items} selection={selection} columns={[
+		<AliasTable label={label} tableLabel={`${singular} list`} header={sectionHeader?.(actions)} items={items} selection={selection} columns={[
 			{ field: 'name', width: 208, cell: ({ data }) => {
 				const identity = name(data)
 				const target = link?.(data)

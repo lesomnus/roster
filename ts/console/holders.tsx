@@ -216,7 +216,6 @@ export function HolderList(props: TenantScope & HolderListControls): React.React
 			<AliasTable
 				label="holders"
 				tableLabel="Holder list"
-				tableClassName="named-list-table"
 				inserted={inserted}
 				items={items}
 				selection={selection}

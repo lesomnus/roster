@@ -267,21 +267,23 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 	const columns = table.getByRole('columnheader')
 	expect(await columns.allTextContents()).toEqual(['', 'name', 'email.address', 'date_created'])
 	const widths = () => columns.evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().width))
-	expect(await widths()).toEqual([52, 216, 328, 184])
+	expect(await widths()).toEqual([44, 208, 320, 184])
 	const gaps = await columns.evaluateAll((cells) =>
 		cells.slice(1).map((cell, i) => cell.getBoundingClientRect().left - cells[i]!.getBoundingClientRect().right))
 	expect(gaps).toEqual([0, 0, 0])
 	const firstDataRow = rows.first()
 	const firstCell = firstDataRow.getByRole('cell').first()
-	await expect(firstCell).toHaveCSS('padding-inline-end', '12px')
+	await expect(firstCell).toHaveCSS('padding-inline-start', '8px')
+	await expect(firstCell).toHaveCSS('padding-inline-end', '4px')
+	await expect(firstDataRow.getByRole('cell').last()).toHaveCSS('padding-inline-end', '8px')
 	await expect(firstCell).toHaveCSS('padding-top', '2px')
-	await expect(firstCell).toHaveCSS('padding-bottom', '3px')
+	await expect(firstCell).toHaveCSS('padding-bottom', '2px')
 	const cellBox = (await firstCell.boundingBox())!
 	await page.mouse.move(cellBox.x + cellBox.width - 4, cellBox.y + cellBox.height / 2)
 	await expect(firstDataRow.and(page.locator(':hover'))).toBeVisible()
 	await expect(firstDataRow).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
 	await page.setViewportSize({ width: 390, height: 420 })
-	expect(await widths()).toEqual([52, 216, 328, 184])
+	expect(await widths()).toEqual([44, 208, 320, 184])
 	await page.setViewportSize({ width: 1280, height: 420 })
 	const box = (await scroll.boundingBox())!
 	expect(box.y + box.height).toBe(420)
@@ -1095,9 +1097,6 @@ test('profile tables preserve existing entries and save new entries with the pro
 	const linksTable = page.getByRole('table', { name: 'Links', exact: true })
 	const profileLabel = profile.locator('label').filter({ hasText: 'display name' })
 	const profileSectionBox = (await page.locator('section.profile').boundingBox())!
-	const firstInput = (await displayName.boundingBox())!
-	const lastInput = (await profile.getByRole('textbox', { name: 'employee no' }).boundingBox())!
-	const inputPadding = await displayName.evaluate((input) => getComputedStyle(input).getPropertyValue('padding-inline-start'))
 	for (const [table, title] of [[accountsTable, 'Accounts elsewhere'], [linksTable, 'Links']] as const) {
 		const heading = page.getByRole('heading', { name: title }).getByText(title, { exact: true })
 		expect((await heading.boundingBox())!.x).toBeCloseTo((await profileLabel.boundingBox())!.x)
@@ -1116,13 +1115,13 @@ test('profile tables preserve existing entries and save new entries with the pro
 		const cells = row.getByRole('cell')
 		const firstCell = (await cells.first().boundingBox())!
 		const lastCell = (await cells.last().boundingBox())!
-		expect(firstCell.x).toBeCloseTo(firstInput.x)
-		expect(lastCell.x + lastCell.width).toBeCloseTo(lastInput.x + lastInput.width)
+		expect(firstCell.x).toBeCloseTo(tableBox.x)
+		expect(lastCell.x + lastCell.width).toBeCloseTo(tableBox.x + tableBox.width)
 		const contentWidth = lastCell.x + lastCell.width - firstCell.x
 		if (title === 'Accounts elsewhere') expect(lastCell.width / contentWidth).toBeCloseTo(0.5)
 		else expect(firstCell.width / contentWidth).toBeCloseTo(0.35)
-		await expect(cells.first()).toHaveCSS('padding-inline-start', inputPadding)
-		await expect(cells.last()).toHaveCSS('padding-inline-end', inputPadding)
+		await expect(cells.first()).toHaveCSS('padding-inline-start', '8px')
+		await expect(cells.last()).toHaveCSS('padding-inline-end', '8px')
 		const idleBackground = await row.evaluate((element) => getComputedStyle(element).getPropertyValue('background-color'))
 		for (const x of [1, rowBox.width - 1]) {
 			await row.hover({ position: { x, y: rowBox.height / 2 } })

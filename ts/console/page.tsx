@@ -266,7 +266,7 @@ function AllowedMethods({ methods, filter }: { methods: readonly string[]; filte
 	const term = filter.trim().toLowerCase()
 	const matches = [...new Set(methods)].filter((method) => method.toLowerCase().includes(term))
 	return <TableSection label="Allowed methods">
-		<Table aria-label="Allowed methods" className="named-list-table">
+		<Table aria-label="Allowed methods">
 			<TableHeader><TableRow><TableHead title="Method patterns available to this credential">method</TableHead></TableRow></TableHeader>
 			<TableBody>{matches.map((method) => <TableRow key={method}><TableCell className="mono">{method}</TableCell></TableRow>)}
 				{matches.length === 0 && <TableRow><TableCell><p className="none">{methods.length === 0 ? 'No allowed methods' : 'No matching methods'}</p></TableCell></TableRow>}

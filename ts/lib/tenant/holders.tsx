@@ -1,4 +1,4 @@
-import { ActionMenu, Button, Card, CardActions, Checkbox, DatePicker, Dialog, FormField, IdentifierValue, Popover, RelativeTime, ScrollArea, Section, SectionGroup, Skeleton, SkeletonGroup, SlidingPage, SlidingPages, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, useRangeSelection } from '@lesomnus/nox'
+import { ActionMenu, Button, Card, CardActions, Checkbox, DatePicker, Dialog, FormField, IdentifierValue, Popover, RelativeTime, ScrollArea, Section, SectionGroup, SectionHeading, Skeleton, SkeletonGroup, SlidingPage, SlidingPages, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, useRangeSelection } from '@lesomnus/nox'
 import { ErrorPopover, Form, Input } from '#lib/presentation.js'
 /**
  * One person, and what somebody administering them may do about them.
@@ -607,7 +607,7 @@ export function HolderDetailSkeleton({ holder }: { holder: Holder | undefined })
 					</div>
 				</Section>
 				<Section className="holder-identities">
-					<header className="holder-identities-toolbar"><HolderSectionHeading title="Identities" />{add}</header>
+					<HolderSectionHeading title="Identities" actions={add} />
 					<div className="holder-identities-body">
 						<div className="holder-identities-scroll holder-loading-grid">
 							<div className="holder-identities-grid">
@@ -622,9 +622,9 @@ export function HolderDetailSkeleton({ holder }: { holder: Holder | undefined })
 					</div>
 				</Section>
 				<TableSection fillHeight className="holder-teams">
-					<header className="holder-teams-toolbar"><h5>Teams</h5><div className="keys-toolbar-actions">
+					<SectionHeading title="Teams" titleAs="h5" actions={<div className="keys-toolbar-actions">
 						{add}<ActionMenu disabled label="Team membership actions" triggerClassName="keys-more" items={[]} />
-					</div></header>
+					</div>} />
 					<PlaceholderTable fields={['', 'Team', 'Site', 'Role']} />
 				</TableSection>
 			</SectionGroup>
@@ -652,9 +652,9 @@ export function HolderDetailSkeleton({ holder }: { holder: Holder | undefined })
 					</div>
 				</SectionGroup>
 				<TableSection fillHeight className="keys">
-					<header className="keys-toolbar"><h5>keys</h5><div className="keys-toolbar-actions">
+					<SectionHeading title="keys" titleAs="h5" actions={<div className="keys-toolbar-actions">
 						{add}<ActionMenu disabled label="API key actions" triggerClassName="keys-more" items={[]} />
-					</div></header>
+					</div>} />
 					<PlaceholderTable fields={['', 'name', 'methods', 'used']} />
 				</TableSection>
 			</SectionGroup>
@@ -666,7 +666,7 @@ export function HolderDetailSkeleton({ holder }: { holder: Holder | undefined })
 			<div className="holder-access-panel">
 				<div className="holder-access-sources-frame">
 					<SectionGroup className="holder-access-sources">
-						<TableSection className="holder-access-table"><h5>Groups</h5><PlaceholderTable fields={['Group', 'Role', 'Scope']} /></TableSection>
+						<TableSection className="holder-access-table"><SectionHeading title="Groups" titleAs="h5" /><PlaceholderTable fields={['Group', 'Role', 'Scope']} /></TableSection>
 						<TableSection className="holder-access-table"><HolderSectionHeading title="Direct roles" /><PlaceholderTable fields={['Role', 'Scope']} /></TableSection>
 					</SectionGroup>
 				</div>
@@ -1024,9 +1024,7 @@ function Keys(props: {
 	return (
 		<>
 			<TableSection className="keys" fillHeight>
-				<header className="keys-toolbar">
-					<h5>keys</h5>
-					<div className="keys-toolbar-actions">
+				<SectionHeading title="keys" titleAs="h5" actions={<div className="keys-toolbar-actions">
 						<Button type="button" variant="toolbar" aria-label="Add API key" aria-haspopup="dialog"
 							disabled={!mayIssue} onClick={() => setAdding(true)}>
 							<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
@@ -1044,8 +1042,7 @@ function Keys(props: {
 								disabled,
 								run: () => changeChecked(label),
 							}))} />
-					</div>
-				</header>
+					</div>} />
 				<TableScrollArea viewportClassName="keys-table-viewport" horizontalScrollbar={false} scrollbarLabel="Scroll API keys">
 					<NoxTable {...selection.getContainerProps()} aria-label="API keys" className="keys-table">
 						<colgroup>
@@ -1545,14 +1542,13 @@ function HolderIdentities({ holder, may }: { holder: Uint8Array; may: (method: s
 	return (
 		<Section className="holder-identities" aria-label="Identities">
 			{list.cursors.map((after) => <ListPage key={after} after={after} method={method} input={input(after)} onRead={list.received} />)}
-			<header className="holder-identities-toolbar">
-				<HolderSectionHeading title="Identities" />
+			<HolderSectionHeading title="Identities" actions={
 				<Button ref={addButton} variant="toolbar" type="button" aria-label="Add identity" aria-haspopup="dialog"
 					disabled={!canAdd} onClick={() => setAdding(true)}>
 					<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
 						strokeLinecap="round" aria-hidden="true"><path d="M8 3.5v9m-4.5-4.5h9" /></svg>
 				</Button>
-			</header>
+			} />
 			<div className="holder-identities-body">
 				<ScrollArea className="holder-identities-scroll" viewportRef={viewport} viewportClassName="holder-identities-viewport"
 					contentClassName="holder-identities-content" scrollbarLabel="Scroll identities" scrollbarOffset={0}>

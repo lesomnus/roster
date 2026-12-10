@@ -1,4 +1,4 @@
-import { Button, Section, SectionGroup, Table as NoxTable, TableBody, TableCell, TableHead, TableRow } from '@lesomnus/nox'
+import { Button, Section, SectionGroup, SectionHeading, Table as NoxTable, TableBody, TableCell, TableHead, TableRow } from '@lesomnus/nox'
 import { ErrorPopover, Form, Input, Textarea } from '#lib/presentation.js'
 /**
  * The tenant itself: what it is, and what it says about itself.
@@ -321,8 +321,8 @@ function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React
 		</>
 	)
 	return props.overview ? <SectionGroup className="console-tenant-overview" role="group" aria-label="Tenant settings">
-		<Section aria-label="Tenant identity"><h2>Tenant</h2>{identity}</Section>
-		<Section aria-label="Configuration"><h2>Configuration</h2>{settings}</Section>
+		<Section aria-label="Tenant identity"><SectionHeading title="Tenant" />{identity}</Section>
+		<Section aria-label="Configuration"><SectionHeading title="Configuration" />{settings}</Section>
 	</SectionGroup> : <>{identity}{settings}</>
 }
 

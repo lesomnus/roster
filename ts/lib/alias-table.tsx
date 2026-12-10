@@ -30,10 +30,6 @@ export function AliasNameLink({ name, alias, emptyName = '—', arrow = 'right',
 
 const selectWidth = 44
 
-function widthWithGap(width: number | undefined): string | undefined {
-	return width === undefined ? undefined : `calc(${width}px + var(--alias-table-column-gap, 0px))`
-}
-
 export function useTableSelection() {
 	const [selected, setSelected] = useState(() => new Set<string>())
 	return { selected, setSelected }
@@ -42,7 +38,6 @@ export function useTableSelection() {
 export function AliasTable<Row extends AliasRow>(props: {
 	label: string
 	tableLabel: string
-	tableClassName?: string
 	header?: React.ReactNode
 	inserted?: string | undefined
 	items: readonly Row[]
@@ -76,11 +71,10 @@ export function AliasTable<Row extends AliasRow>(props: {
 	const fixedWidth = widths.every((width) => width !== undefined)
 		? widths.reduce((total, width) => total + width, selectWidth)
 		: undefined
-	const tableWidth = fixedWidth === undefined ? undefined : `calc(${fixedWidth}px + ${widths.length} * var(--alias-table-column-gap, 0px))`
 	const fillsSection = props.columns.some(({ grow }) => grow)
-	const fixedStyle: CSSProperties | undefined = tableWidth === undefined ? undefined : {
-		width: fillsSection ? '100%' : tableWidth,
-		minWidth: fillsSection ? tableWidth : 0,
+	const fixedStyle: CSSProperties | undefined = fixedWidth === undefined ? undefined : {
+		width: fillsSection ? '100%' : fixedWidth,
+		minWidth: fillsSection ? fixedWidth : 0,
 		tableLayout: 'fixed',
 	}
 
@@ -98,14 +92,14 @@ export function AliasTable<Row extends AliasRow>(props: {
 
 	return (
 		<TableSection label={props.label} header={props.header} onMore={props.onMore} viewportRef={viewport}>
-			<Table {...range.getContainerProps()} aria-label={props.tableLabel} className={props.tableClassName} style={fixedStyle}>
+			<Table {...range.getContainerProps()} aria-label={props.tableLabel} style={fixedStyle}>
 				<TableHeader>
 					<TableRow>
-						<TableHead className="table-select-cell" style={{ width: widthWithGap(selectWidth) }}>
+						<TableHead className="table-select-cell" style={{ width: selectWidth }}>
 							<Checkbox aria-label={`Select all listed ${props.label}`} {...range.getSelectAllProps()} />
 						</TableHead>
-						{props.columns.map(({ field, width, grow }, index) => (
-							<TableHead key={field} style={grow ? undefined : { width: index === widths.length - 1 ? width : widthWithGap(width) }}>{field}</TableHead>
+						{props.columns.map(({ field, width, grow }) => (
+							<TableHead key={field} style={grow ? undefined : { width }}>{field}</TableHead>
 						))}
 					</TableRow>
 				</TableHeader>

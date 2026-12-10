@@ -1,4 +1,4 @@
-import { ActionMenu, Button, Card, CardActions, Checkbox, Dialog, FindBar, FindBarControls, FindBarIcon, FindBarInput, FormField, MenuGroupLabel, ScrollArea, SectionGroup, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, ValueMenu, useRangeSelection, type ValueOption } from '@lesomnus/nox'
+import { ActionMenu, Button, Card, CardActions, Checkbox, Dialog, FindBar, FindBarControls, FindBarIcon, FindBarInput, FormField, MenuGroupLabel, ScrollArea, SectionGroup, SectionHeading, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, ValueMenu, useRangeSelection, type ValueOption } from '@lesomnus/nox'
 import { useCall, useQuery, useRow } from '@lesomnus/payday/react'
 import { useLocation } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -52,8 +52,7 @@ export function HostsDirectory({ tenant, may, filter }: Omit<Scope, 'actionTarge
 		if (linkedToHosts) header.current?.scrollIntoView({ block: 'start' })
 	}, [linkedToHosts])
 	return <Directory filter={filter} actionTarget={null} label="Hosts" singular="Host" method={HostService.method.list}
-		sectionHeader={(actions) => <header id="hosts" ref={header} className="tenant-hosts-toolbar">
-			<h2>Hosts</h2>
+		sectionHeader={(actions) => <SectionHeading id="hosts" ref={header} className="tenant-hosts-toolbar" title="Hosts" actions={<>
 			<FindBar className="console-search">
 				<FindBarControls className="console-search-controls">
 					<FindBarIcon />
@@ -62,7 +61,7 @@ export function HostsDirectory({ tenant, may, filter }: Omit<Scope, 'actionTarge
 				</FindBarControls>
 			</FindBar>
 			<div className="site-directory-actions">{actions}</div>
-		</header>}
+		</>} />}
 		input={(after) => ({ ...by(tenant), after, reverse: true })} name={(row) => ({ name: row.name })}
 		match={({ name, desc }) => `${name} ${desc}`} columns={[
 			{ field: 'desc', width: 320, grow: true, cell: ({ desc }) => <DirectoryValue value={desc} /> },
@@ -304,7 +303,7 @@ function RoleDetails({ role, tenant, tenantAlias, may }: { role: Role; tenant: U
 
 	return <SectionGroup className="role-detail-columns" role="group" aria-label="Role details">
 		<TableSection fillHeight aria-label="Methods">
-			<header className="site-directory-toolbar"><h5>Methods</h5><div className="site-directory-actions">
+			<SectionHeading title="Methods" titleAs="h5" actions={<>
 				<SiteAdd title="Add methods" disabled={!may('/roster.RoleService/Widen')}
 					submit={(data) => widen.call({ ref: ref(role.id), methods: words(data, 'methods') })}>
 					<Textarea name="methods" aria-label="Methods" rows={4} required />
@@ -317,7 +316,7 @@ function RoleDetails({ role, tenant, tenantAlias, may }: { role: Role; tenant: U
 					</svg>,
 					run: () => { setError(undefined); setConfirming(true) },
 				}]} />
-			</div></header>
+			</>} />
 			<TableScrollArea horizontalScrollbar={false} scrollbarLabel="Scroll methods">
 				<Table {...selection.getContainerProps()} aria-label="Role methods">
 					<colgroup><col className="site-directory-select-column" /><col /><col /></colgroup>

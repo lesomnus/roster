@@ -41,7 +41,6 @@ a { color: inherit; }
 .account > main { min-width: 0; padding: 0; }
 .account-settings { position: relative; z-index: 1; padding: 32px 16px 64px; }
 .account-section { overflow-x: auto; }
-.account-section > h2 { margin-bottom: 0; }
 .account-section > form + form { padding-top: 16px; border-top: 1px solid var(--ui-shade-36); }
 form > button { justify-self: start; align-self: end; margin-top: 8px; }
 form > :is(.hint, .note, .bad) { grid-column: 1 / -1; }

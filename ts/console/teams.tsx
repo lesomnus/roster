@@ -79,7 +79,7 @@ export function TeamList({ tenant, alias, filter, may, actionTarget }: TeamScope
 			</div>
 		</>, actionTarget)}
 		{list.cursors.map((after) => <ListPage key={after} method={method} after={after} input={input(after)} onRead={list.received} />)}
-		<AliasTable label="teams" tableLabel="Team list" tableClassName="named-list-table"
+		<AliasTable label="teams" tableLabel="Team list"
 			inserted={items.some((team) => uuid(team.id) === inserted) ? inserted : undefined}
 			items={items} selection={selection} link={(team) => adminRowLink(adminPath('teams', alias, uuid(team.id)))} columns={[
 				{ field: 'name', width: 208, cell: (team, link) => <AliasNameLink {...link} name={team.name} alias={team.alias} /> },

@@ -57,7 +57,7 @@ import { Accounts, elsewhere, Links, TimeZone, written, type Account, type Link 
 import { ErrorPopover } from '#lib/presentation.js'
 import { caller } from '#lib/caller.js'
 import { letGo, open, stillHere } from '#lib/store.js'
-import { Button, Section, CopyButton, Form, PageToolbar, SectionLayout, Skeleton, Table, TableBody, TableRow, TableCell } from '@lesomnus/nox'
+import { Button, Section, CopyButton, Form, PageToolbar, SectionHeading, SectionLayout, Skeleton, Table, TableBody, TableRow, TableCell } from '@lesomnus/nox'
 import { AccountUI, ChoiceField, Field, signInControls } from './ui.js'
 import { EmployeeBadge } from './badge.js'
 import '@lesomnus/nox/styles.css'
@@ -333,7 +333,7 @@ function Profile(props: {
 
 	return (
 		<Section className="account-section">
-			<h2>you</h2>
+			<SectionHeading title="you" />
 			<p>
 				<code>{props.alias}</code>
 			</p>
@@ -520,7 +520,7 @@ function Ways(props: {
 
 	return (
 		<Section className="account-section" id="signs-in-with">
-			<h2>signs in with</h2>
+			<SectionHeading title="signs in with" />
 			<Table>
 				<TableBody>
 					{passwords.map((c) => (
@@ -583,7 +583,7 @@ function Addresses(props: { own: Uint8Array; may: (m: string) => boolean }): Rea
 	if (!allowed) {
 		return (
 			<Section className="account-section">
-				<h2>addresses</h2>
+				<SectionHeading title="addresses" />
 				<Needs method="/roster.EmailService/List" />
 			</Section>
 		)
@@ -593,7 +593,7 @@ function Addresses(props: { own: Uint8Array; may: (m: string) => boolean }): Rea
 
 	return (
 		<Section className="account-section">
-			<h2>addresses</h2>
+			<SectionHeading title="addresses" />
 			<p className="note">
 				where a link that recovers or deletes your account goes. An address counts once it is confirmed from your mailbox.
 			</p>
@@ -728,7 +728,7 @@ function Password(props: { own: Uint8Array; has: boolean; offered: boolean; may:
 
 	return (
 		<Section className="account-section" id="password">
-			<h2>password</h2>
+			<SectionHeading title="password" />
 			{!allowed && <Needs method="/roster.CredentialService/Set" />}
 			{allowed && (
 				<Form
@@ -914,7 +914,7 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 					your password will ask you to
 				</p>
 			)}
-			<h2>second factors</h2>
+			<SectionHeading title="second factors" />
 			{!factors.some((c) => c.kind !== 'recovery') && !props.asked && <p className="none">none — a password alone signs you in</p>}
 			{factors.length > 0 && (
 				<Table>
@@ -1038,7 +1038,7 @@ function Sessions(props: { own: Uint8Array; may: (m: string) => boolean }): Reac
 
 	return (
 		<Section className="account-section">
-			<h2>where you are signed in</h2>
+			<SectionHeading title="where you are signed in" />
 			{!allowed && <Needs method="/roster.DelegationService/List" />}
 			{allowed && items.length === 0 && <p className="none">nowhere but here</p>}
 			{allowed && items.length > 0 && (
@@ -1164,7 +1164,7 @@ function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
 
 	return (
 		<Section className="account-section">
-			<h2>a terminal</h2>
+			<SectionHeading title="a terminal" />
 			<p className="note">
 				Running <code>roster sign-in</code> somewhere prints a code. Type it here to give that
 				machine a key of its own.
@@ -1319,7 +1319,7 @@ function Keys(props: {
 
 	return (
 		<Section className="account-section">
-			<h2>keys</h2>
+			<SectionHeading title="keys" />
 			{keys.length === 0 && <p className="none">none — nothing of yours calls this deployment</p>}
 			{keys.length > 0 && (
 				<Table>
@@ -1482,7 +1482,7 @@ function Leave(props: {
 
 	return (
 		<Section className="account-section" id="leave">
-			<h2>delete your account</h2>
+			<SectionHeading title="delete your account" />
 			<p className="note">
 				You will not be able to sign in to {brand} again, nor to anything that signs you in through
 				it, and every app that holds a session for you is told. Nothing is destroyed at once: until the

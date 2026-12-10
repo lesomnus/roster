@@ -1,4 +1,4 @@
-import { ActionMenu, Button, Card, CardActions, Checkbox, Dialog, ScrollArea, Section, Skeleton, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, useRangeSelection, useRecentChoices } from '@lesomnus/nox'
+import { ActionMenu, Button, Card, CardActions, Checkbox, Dialog, ScrollArea, Section, SectionHeading, Skeleton, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, useRangeSelection, useRecentChoices } from '@lesomnus/nox'
 import { Choice, ErrorPopover, Form, Input, SearchDialogChoices, Textarea } from '#lib/presentation.js'
 /**
  * A tenant's sites, the teams in them, and who is in each.
@@ -253,7 +253,7 @@ function SiteDirectorySection({ kind, action, children, overlays, onMore }: {
 	}, [onMore])
 
 	return <TableSection className={`site-directory site-${kind.toLowerCase()}`} aria-label={kind} fillHeight>
-		<header className="site-directory-toolbar"><h5>{kind}</h5>{action}</header>
+		<SectionHeading title={kind} titleAs="h5" actions={action} />
 		<TableScrollArea className="site-directory-scroll" viewportClassName="site-directory-viewport"
 			viewportRef={viewport} horizontalScrollbar={false} scrollbarLabel={`Scroll site ${kind.toLowerCase()}`}>
 			{children}

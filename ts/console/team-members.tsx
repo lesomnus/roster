@@ -121,7 +121,7 @@ export function TeamMembers({ tenant, tenantAlias, team, may, actionTarget }: {
 					strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg> }))} />
 			</div>
 		</>, actionTarget)}
-		<AliasTable label="Members" tableLabel="Team members" tableClassName="named-list-table" items={items} selection={selection}
+		<AliasTable label="Members" tableLabel="Team members" items={items} selection={selection}
 			link={(member) => adminRowLink(adminPath('holders', tenantAlias, member.alias))} columns={[
 				{ field: 'name', width: 208, cell: ({ alias, holder, dateAppointed }, link) => {
 					const marker = dateAppointed !== undefined && <TeamManagerMarker />

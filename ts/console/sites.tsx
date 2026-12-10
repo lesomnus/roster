@@ -77,7 +77,7 @@ export function SiteList({ tenant, alias, may, filter, actionTarget }: SiteScope
 			</div>
 		</>, actionTarget)}
 		{list.cursors.map((after) => <ListPage key={after} method={method} after={after} input={input(after)} onRead={list.received} />)}
-		<AliasTable label="sites" tableLabel="Site list" tableClassName="named-list-table"
+		<AliasTable label="sites" tableLabel="Site list"
 			inserted={items.some((site) => uuid(site.id) === inserted) ? inserted : undefined}
 			items={items} selection={selection} link={(site) => adminRowLink(adminPath('sites', alias, site.alias))} columns={[
 				{ field: 'name', width: 208, cell: (site, link) => <AliasNameLink {...link} name={site.name} alias={site.alias} /> },

@@ -1,7 +1,7 @@
 import type { DescMessage, DescMethodUnary, Message, MessageInitShape } from '@bufbuild/protobuf'
 import type { GenMessage } from '@bufbuild/protobuf/codegenv2'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { ActionMenu, Button, Card, CardActions, Checkbox, Dialog, Popover, ScrollArea, SearchChoice, Section, SectionGroup, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, useRangeSelection, useRecentChoices } from '@lesomnus/nox'
+import { ActionMenu, Button, Card, CardActions, Checkbox, Dialog, Popover, ScrollArea, SearchChoice, Section, SectionGroup, SectionHeading, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, useRangeSelection, useRecentChoices } from '@lesomnus/nox'
 import { useApp, useCall, useQuery } from '@lesomnus/payday/react'
 import { key as rowId, type Row } from '@lesomnus/payday/store'
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react'
@@ -33,9 +33,8 @@ const sectionHelp = {
 	'May call': 'RPC methods this holder can call in the selected app or Roster, based on their effective permissions.',
 }
 
-export function HolderSectionHeading({ title }: { title: keyof typeof sectionHelp }): ReactNode {
-	return <div className="holder-section-heading">
-		<h5>{title}</h5>
+export function HolderSectionHeading({ title, actions }: { title: keyof typeof sectionHelp; actions?: ReactNode }): ReactNode {
+	return <SectionHeading titleAs="h5" actions={actions} title={<span className="holder-section-heading">{title}
 		<Popover content={<span className="holder-section-help">{sectionHelp[title]}</span>}>
 			<span className="holder-section-info" role="img" aria-label={`About ${title}`}>
 				<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true">
@@ -43,7 +42,7 @@ export function HolderSectionHeading({ title }: { title: keyof typeof sectionHel
 				</svg>
 			</span>
 		</Popover>
-	</div>
+	</span>} />
 }
 
 type AccessRow = {
@@ -227,7 +226,7 @@ function AccessDetails(props: {
 		<>
 			<AccessSources>
 				<TableSection className="holder-access-table" aria-label="Groups">
-					<h5>Groups</h5>
+					<SectionHeading title="Groups" titleAs="h5" />
 					<Table aria-label="Groups">
 						<TableHeader><TableRow><TableHead>Group</TableHead><TableHead>Role</TableHead><TableHead>Scope</TableHead></TableRow></TableHeader>
 						<TableBody>
@@ -405,9 +404,7 @@ export function HolderTeams({ holder, tenant, may }: { holder: Uint8Array; tenan
 	return (
 		<TableSection className="holder-teams" aria-label="Teams" fillHeight>
 			{teams.subscriptions}
-			<header className="holder-teams-toolbar">
-				<h5>Teams</h5>
-				<div className="keys-toolbar-actions">
+			<SectionHeading title="Teams" titleAs="h5" actions={<div className="keys-toolbar-actions">
 					<Button type="button" variant="toolbar" aria-label="Add to team" aria-haspopup="dialog"
 						disabled={!canAdd} onClick={() => setAdding(true)}>
 						<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
@@ -418,8 +415,7 @@ export function HolderTeams({ holder, tenant, may }: { holder: Uint8Array; tenan
 						{ label: 'Erase', path: 'M3 4.5h10m-8.5 0 .7 8.1a1 1 0 0 0 1 .9h3.6a1 1 0 0 0 1-.9l.7-8.1M6 4.5V3h4v1.5M7 7v4m2-4v4', danger: true, disabled: !canErase || checked.length === 0, run: () => setAction('erase') },
 					].map(({ path, ...item }) => ({ ...item, icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
 						strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg> }))} />
-				</div>
-			</header>
+				</div>} />
 			<TableScrollArea viewportClassName="holder-teams-viewport" horizontalScrollbar={false} scrollbarLabel="Scroll teams">
 				<Table {...selection.getContainerProps()} aria-label="Team memberships" aria-busy={teams.pending}>
 					<colgroup><col className="key-select-column" /><col /><col /><col /></colgroup>

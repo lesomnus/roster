@@ -1,4 +1,4 @@
-import { ActionMenu, Button, Card, CardActions, Checkbox, Dialog, Section, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, useRangeSelection } from '@lesomnus/nox'
+import { ActionMenu, Button, Card, CardActions, Checkbox, Dialog, Section, SectionHeading, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, useRangeSelection } from '@lesomnus/nox'
 import { Choice, ErrorPopover, Form, Input } from '#lib/presentation.js'
 /**
  * One customer's access: the roles, and who each is bound to.
@@ -458,7 +458,7 @@ export function RoleBindings(props: {
 		else if (items.length === 0) status = <p className="none">No bindings</p>
 		return <TableSection fillHeight aria-label={props.heading}>
 			{subscriptions}
-			<header className="site-directory-toolbar"><h5>{props.heading}</h5><div className="site-directory-actions">
+			<SectionHeading title={props.heading} titleAs="h5" actions={<>
 				<SiteAdd title="Add binding" disabled={!canAdd} submit={grant}>{fields}</SiteAdd>
 				<ActionMenu label="Binding actions" triggerClassName="site-directory-button" items={[{
 					label: 'Erase', danger: true, disabled: !canErase || checked.length === 0,
@@ -468,7 +468,7 @@ export function RoleBindings(props: {
 					</svg>,
 					run: () => setConfirming(true),
 				}]} />
-			</div></header>
+			</>} />
 			<span hidden id={`${tableId}-select`}>Select binding for</span>
 			<TableScrollArea horizontalScrollbar={false} scrollbarLabel="Scroll bindings">
 				<NoxTable {...selection.getContainerProps()} aria-label="Role bindings" aria-busy={list.pending}>

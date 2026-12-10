@@ -49,7 +49,7 @@ export function TrailDirectory({ tenant, filter }: { tenant: Uint8Array; filter:
 	const retry = list.retry(method, input)
 	return <TableSection label="Trail" onMore={list.onMore}>
 		{list.cursors.map((after) => <ListPage key={after} method={method} input={input(after)} after={after} onRead={list.received} />)}
-		<NoxTable aria-label="Audit trail" className="named-list-table" style={{ width: 1048, minWidth: 0, tableLayout: 'fixed' }}>
+		<NoxTable aria-label="Audit trail" style={{ width: 1048, minWidth: 0, tableLayout: 'fixed' }}>
 			<colgroup><col style={{ width: 196 }} /><col style={{ width: 168 }} /><col style={{ width: 440 }} /><col style={{ width: 244 }} /></colgroup>
 			<TableHeader><TableRow><TableHead>date_created</TableHead><TableHead>actor</TableHead><TableHead>action</TableHead><TableHead>object</TableHead></TableRow></TableHeader>
 			<TableBody>
