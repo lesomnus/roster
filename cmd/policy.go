@@ -1098,7 +1098,9 @@ func Resident(db *ent.Client) core.Resident {
 // nil identifier for anybody else.
 func TenantOf(db *ent.Client) core.TenantOf {
 	return func(ctx context.Context, who pdid.Id) (pdid.Id, error) {
-		v, err := db.Holder.Query().Where(holder.IdEQ(who.Uuid()), holder.DateErasedIsNil()).Only(ctx)
+		v, err := db.Holder.Query().Where(holder.IdEQ(who.Uuid()), holder.DateErasedIsNil()).
+			Select(holder.FieldTenantId).
+			Only(ctx)
 		if ent.IsNotFound(err) {
 			return pdid.Nil, nil
 		}
@@ -1918,7 +1920,10 @@ func configuredGrants(ctx context.Context, db *ent.Client, who uuid.UUID, source
 	if len(sources) == 0 {
 		return nil, nil
 	}
-	h, err := db.Holder.Query().Where(holder.IdEQ(who), holder.DateErasedIsNil()).WithTenant().Only(ctx)
+	h, err := db.Holder.Query().Where(holder.IdEQ(who), holder.DateErasedIsNil()).
+		Select(holder.FieldTenantId).
+		WithTenant(func(q *ent.TenantQuery) { q.Select(enttenant.FieldId) }).
+		Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, nil
 	}

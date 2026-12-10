@@ -252,7 +252,9 @@ func (s *Store) written(
 func (s *Store) Get(ctx context.Context, key string) (authsession.Session, error) {
 	v, err := s.db.Session.Query().
 		Where(session.SecretEQ(Sum(key)), session.DateErasedIsNil()).
-		WithHolder(func(q *ent.HolderQuery) { q.Where(holder.DateErasedIsNil()) }).
+		WithHolder(func(q *ent.HolderQuery) {
+			q.Where(holder.DateErasedIsNil()).Select(holder.FieldTenantId, holder.FieldDateInvalidated)
+		}).
 		Only(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
@@ -306,7 +308,7 @@ func (s *Store) Get(ctx context.Context, key string) (authsession.Session, error
 	out := authsession.Session{
 		Key:      key,
 		Id:       pdid.Id(h.Id).String(),
-		TenantId: tenantOf(h),
+		TenantId: tenantOf(h.TenantId),
 		Grant:    decode(v.Grant),
 	}
 	if v.DateAuthenticated != nil {
@@ -400,10 +402,10 @@ func decode(b []byte) frame.Grant {
 	return id.Grant
 }
 
-func tenantOf(h *ent.Holder) string {
-	if h.TenantId == uuid.Nil() {
+func tenantOf(k uuid.UUID) string {
+	if k == uuid.Nil() {
 		return ""
 	}
 
-	return pdid.Id(h.TenantId).String()
+	return pdid.Id(k).String()
 }

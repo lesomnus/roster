@@ -209,12 +209,12 @@ func Forget(ctx context.Context, db *ent.Client, who pdid.Id, p trail.Policy, cs
 	// guard is told so (`cmd/hook.go`).
 	ctx = bare.TrustAdmission(ctx)
 
-	was, err := db.Holder.Get(ctx, who.Uuid())
+	was, err := read(ctx, db.Holder.Query().Where(holder.IdEQ(who.Uuid())))
 	if err != nil {
 		return Result{}, err
 	}
 
-	return forget(ctx, db, who, p, cs, q, func(v *ent.Holder, _ *ent.Tenant) error {
+	return forget(ctx, db, who, p, cs, q, func(v person, _ *ent.Tenant) error {
 		if was.DateErased != nil && v.DateErased == nil {
 			return fmt.Errorf("%s was restored while this was being decided, and is left as they are: forgetting somebody is not taken back, "+
 				"so it is not made on what was true a moment ago. Ask again if they are still to be forgotten", who)
@@ -234,7 +234,7 @@ var ErrNotDue = errors.New("no longer due")
 // restored and erased again has a grace that began again; not forgotten
 // already, by another pass or by name; and of a tenant nobody holds.
 func due(before time.Time) asked {
-	return func(v *ent.Holder, in *ent.Tenant) error {
+	return func(v person, in *ent.Tenant) error {
 		switch {
 		case v.DateErased == nil:
 			return fmt.Errorf("%w: restored since the pass read who was", ErrNotDue)
@@ -253,7 +253,7 @@ func due(before time.Time) asked {
 // asked is what a forget asks again of somebody once their row is its own:
 // the row and their tenant's, as they are inside the transaction that
 // destroys. Nil goes on, and anything else leaves the person as they are.
-type asked func(v *ent.Holder, in *ent.Tenant) error
+type asked func(v person, in *ent.Tenant) error
 
 // forget is [Forget] on the condition `still`.
 //
@@ -476,7 +476,7 @@ func Restore(ctx context.Context, db *ent.Client, who pdid.Id, cs audit.Contents
 	// guard is told so (`cmd/hook.go`).
 	ctx = bare.TrustAdmission(ctx)
 
-	v, err := db.Holder.Get(ctx, who.Uuid())
+	v, err := read(ctx, db.Holder.Query().Where(holder.IdEQ(who.Uuid())))
 	if err != nil {
 		return err
 	}
@@ -522,7 +522,7 @@ func Restore(ctx context.Context, db *ent.Client, who pdid.Id, cs audit.Contents
 		// Forgotten, or restored by somebody else, between the question and
 		// the write. Asked again outside the transaction, which this ends.
 		tx.Rollback()
-		if v, err = db.Holder.Get(ctx, who.Uuid()); err != nil {
+		if v, err = read(ctx, db.Holder.Query().Where(holder.IdEQ(who.Uuid()))); err != nil {
 			return err
 		}
 		if err := restorable(who, v); err != nil {
@@ -547,7 +547,7 @@ func Restore(ctx context.Context, db *ent.Client, who pdid.Id, cs audit.Contents
 // restorable is whether somebody as they were read can be brought back:
 // erased, and not forgotten. What answers the second is the row itself; see
 // [Restore].
-func restorable(who pdid.Id, v *ent.Holder) error {
+func restorable(who pdid.Id, v person) error {
 	switch {
 	case v.DateErased == nil:
 		return fmt.Errorf("%s has not been erased, so there is nothing to bring back", who)
@@ -560,7 +560,7 @@ func restorable(who pdid.Id, v *ent.Holder) error {
 
 // standing refuses a restore of somebody whose tenant is destroyed; see
 // [Restore].
-func standing(ctx context.Context, db *ent.Client, who pdid.Id, v *ent.Holder) error {
+func standing(ctx context.Context, db *ent.Client, who pdid.Id, v person) error {
 	in, err := db.Tenant.Get(ctx, v.TenantId)
 	if err != nil {
 		return err
@@ -601,7 +601,7 @@ func standing(ctx context.Context, db *ent.Client, who pdid.Id, v *ent.Holder) e
 //
 // The tenant is read after the row is held, in a statement of its own: a
 // hold placed while this waited for the row is one it finds.
-func mine(ctx context.Context, tx *ent.Client, who pdid.Id) (*ent.Holder, *ent.Tenant, error) {
+func mine(ctx context.Context, tx *ent.Client, who pdid.Id) (person, *ent.Tenant, error) {
 	q := tx.Holder.Query().Where(holder.IdEQ(who.Uuid()))
 	q.Modify(func(s *sql.Selector) {
 		if tx.Dialect() != dialect.SQLite {
@@ -609,16 +609,58 @@ func mine(ctx context.Context, tx *ent.Client, who pdid.Id) (*ent.Holder, *ent.T
 		}
 	})
 
-	v, err := q.Only(ctx)
+	v, err := read(ctx, q)
 	if err != nil {
-		return nil, nil, err
+		return person{}, nil, err
 	}
 	in, err := tx.Tenant.Get(ctx, v.TenantId)
 	if err != nil {
-		return nil, nil, err
+		return person{}, nil, err
 	}
 
 	return v, in, nil
+}
+
+// person is what a forget and a restore decide on of somebody's row: the
+// columns [read] fetches, and no others. The rest of a row -- the profile, the
+// app's `data`, a portrait -- is cleared by a forget and asked by neither.
+type person struct {
+	Id       uuid.UUID
+	TenantId uuid.UUID
+	Alias    string
+
+	DateErased *time.Time
+
+	// What their directory called them, which a restore asks is nobody
+	// else's now ([taken]).
+	DirectorySubject *string
+	DirectoryAddress *string
+	DirectoryName    *string
+}
+
+// read is the one row `q` finds, as a [person].
+func read(ctx context.Context, q *ent.HolderQuery) (person, error) {
+	v, err := q.Select(
+		holder.FieldTenantId,
+		holder.FieldAlias,
+		holder.FieldDateErased,
+		holder.FieldDirectorySubject,
+		holder.FieldDirectoryAddress,
+		holder.FieldDirectoryName,
+	).Only(ctx)
+	if err != nil {
+		return person{}, err
+	}
+
+	return person{
+		Id:               v.Id,
+		TenantId:         v.TenantId,
+		Alias:            v.Alias,
+		DateErased:       v.DateErased,
+		DirectorySubject: v.DirectorySubject,
+		DirectoryAddress: v.DirectoryAddress,
+		DirectoryName:    v.DirectoryName,
+	}, nil
 }
 
 // taken is the refusal a restore answers when a name of somebody erased is
@@ -642,7 +684,7 @@ func mine(ctx context.Context, tx *ent.Client, who pdid.Id) (*ent.Holder, *ent.T
 // the name and not what it is, and the commands it gives name them by
 // identifier. The first of those is a read with `--as`, which is where the
 // name is read by somebody the record names.
-func taken(ctx context.Context, db *ent.Client, v *ent.Holder) error {
+func taken(ctx context.Context, db *ent.Client, v person) error {
 	who := pdid.Id(v.Id)
 	living := func(p predicate.Holder) (pdid.Id, bool, error) {
 		id, err := db.Holder.Query().
