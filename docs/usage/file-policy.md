@@ -22,6 +22,7 @@ roles:
   '@0199e000-0000-8000-8001-000000000001/reader':
     methods:
       - /roster.HolderService/Get
+      - /roster.HolderService/Portrait
       - /roster.HolderService/List
 groups:
   '@0199e000-0000-8000-8001-000000000001/readers':

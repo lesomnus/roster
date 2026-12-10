@@ -172,10 +172,17 @@ and each one person's within a tenant, which is what lets the directory be
 answered with what it said.
 
 And a picture, in two forms. `profile.picture` says where one is, and
-`portrait` is roster's own copy at the sizes a screen draws -- 32, 64 and 128
-pixels, JPEG, inline -- rendered by roster from whatever image `Portray` or
-`Fill` is handed, the way up its orientation tag says a photograph is seen, so
-what a row carries is bounded by roster and not by a caller. A page of people carries one size of it, and `Get` all of them.
+`portrait_small` and `portrait_large` are roster's own copy, at 128 and 512
+pixels a side (or the image's own side where it is smaller), JPEG, rendered by
+roster from whatever image `Portray` or `Fill` is handed, the way up its
+orientation tag says a photograph is seen. The row carries no image: each field
+is a file in the plane's file store, which the row refers to by digest, and
+somebody with a picture has both (one file in both, where the two renderings
+are the same bytes). The bytes are read by `HolderService/Portrait`, a method
+of its own, so seeing somebody's face is granted apart from reading their row
+-- [permissions.md](usage/permissions.md) -- and a browser reads them at
+`/portraits/{holder}/{size}` on the listener that serves its console, which is
+that call over HTTP ([operating.md](operating.md) § *Pictures*).
 
 And what a person says of themselves beside their name: `profile.time_zone`,
 where they are in the day, as the time zone database names it (`Asia/Seoul`);
