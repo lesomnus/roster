@@ -188,7 +188,7 @@ export function Page(props: {
 			onGo={openScreen}
 			who={me.data?.alias ?? ''}
 			onSignOut={props.onSignOut}
-			fillContent={at.at === 'tenants' || directory !== undefined}
+			fillContent={at.at === 'tenants' || at.at === 'tenant' || directory !== undefined}
 			topbar={
 				<div className="console-topbar-row">
 					{detail ? (

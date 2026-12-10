@@ -71,6 +71,25 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	// and the form that changes what it says about itself.
 	await expect(page.getByRole('region', { name: 'Tenant identity' })).toContainText('fabrikam')
 	await expect(page.getByRole('region', { name: 'Configuration' })).toBeVisible()
+	const profile = page.getByRole('region', { name: 'Tenant identity' })
+	const domainSettings = page.getByRole('group', { name: 'Tenant domains' })
+	await expect(profile.getByRole('heading', { name: 'Fabrikam', exact: true })).toBeVisible()
+	expect((await domainSettings.boundingBox())!.x).toBeGreaterThan((await profile.boundingBox())!.x)
+	const desktop = page.viewportSize()!
+	await page.setViewportSize({ width: 480, height: 800 })
+	expect((await domainSettings.boundingBox())!.y).toBeGreaterThan((await profile.boundingBox())!.y)
+	await page.setViewportSize(desktop)
+	const tenantName = profile.getByRole('textbox', { name: 'name', exact: true })
+	const edits = page.getByRole('group', { name: 'Tenant changes' })
+	const saveTenant = edits.getByRole('button', { name: 'Save', exact: true })
+	await expect(saveTenant).toBeDisabled()
+	await tenantName.fill('Discard this name')
+	await edits.getByRole('button', { name: 'Cancel', exact: true }).click()
+	await expect(tenantName).toHaveValue('Fabrikam')
+	await tenantName.fill('Fabrikam Studio')
+	await saveTenant.click()
+	await expect(profile.getByRole('heading', { name: 'Fabrikam Studio', exact: true })).toBeVisible()
+	await expect(saveTenant).toBeDisabled()
 
 	// The place is in the address bar: back leaves the screen and stays in the app,
 	// forward returns, and a reload keeps it.

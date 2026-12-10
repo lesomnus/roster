@@ -74,9 +74,9 @@ export function HostsDirectory({ tenant, may, filter }: Omit<Scope, 'actionTarge
 		sectionHeader={(actions) => <TenantDirectoryHeading section="hosts" title="Hosts" filter={filter} onSearch={setAdminSearch} actions={actions} />}
 		input={(after) => ({ ...by(tenant), after, reverse: true })} name={(row) => ({ name: row.name })}
 		match={({ name, desc }) => `${name} ${desc}`} columns={[
-			{ field: 'desc', width: 320, grow: true, cell: ({ desc }) => <DirectoryValue value={desc} /> },
-			{ field: 'proof', width: 112, cell: ({ dateProved }) => dateProved === undefined ? 'Written' : 'Proved' },
-			{ field: 'date_created', width: 160, cell: ({ dateCreated }) => <DirectoryDate value={dateCreated} /> },
+			{ field: 'desc', width: 100, grow: true, cell: ({ desc }) => <DirectoryValue value={desc} /> },
+			{ field: 'proof', width: 80, cell: ({ dateProved }) => dateProved === undefined ? 'Written' : 'Proved' },
+			{ field: 'date_created', width: 116, cell: ({ dateCreated }) => <DirectoryDate value={dateCreated} /> },
 		]} add={{ title: 'Add host', enabled: may('/roster.HostService/Add'), fields: <>
 			<Input name="name" label="Name" required /><Input name="desc" label="Description" />
 		</>, submit: (data) => add.call({ tenant: ref(tenant), name: read(data, 'name'), desc: read(data, 'desc') }) }}
@@ -137,8 +137,8 @@ export function ConnectionsDirectory({ tenant, may }: Pick<Scope, 'tenant' | 'ma
 			onSearch={(value) => setAdminSearch(value, 'connectionQ')} actions={actions} />}
 		input={(after) => ({ ...by(tenant), after, reverse: true })} name={(row) => ({ name: row.name })}
 		match={({ name, issuer, clientId, desc }) => `${name} ${issuer} ${clientId} ${desc}`} columns={[
-			{ field: 'issuer', width: 284, cell: ({ issuer }) => <DirectoryValue value={issuer} /> },
-			{ field: 'client_id', width: 196, cell: ({ clientId }) => <DirectoryValue value={clientId} /> },
+			{ field: 'issuer', width: 260, grow: true, cell: ({ issuer }) => <DirectoryValue value={issuer} /> },
+			{ field: 'client_id', width: 180, cell: ({ clientId }) => <DirectoryValue value={clientId} /> },
 			{ field: 'scopes', width: 144, cell: ({ scopes }) => <DirectoryValue value={scopes.join(' ')} /> },
 			{ field: 'subject_claim', width: 112, cell: ({ subjectClaim }) => subjectClaim || 'sub' },
 			{ field: 'secret', width: 168, cell: ({ secretRef }) => <DirectoryValue value={secretSaid(secretRef)} /> },
@@ -177,9 +177,9 @@ export function MailDomainsDirectory({ tenant, may }: Pick<Scope, 'tenant' | 'ma
 			onSearch={(value) => setAdminSearch(value, 'mailDomainQ')} actions={actions} />}
 		input={(after) => ({ ...by(tenant), after, reverse: true })} name={(row) => ({ name: row.name })}
 		match={({ name, provider, desc }) => `@${name} ${provider} ${desc}`} columns={[
-			{ field: 'provider', width: 208, cell: ({ provider }) => provider || 'Unrouted' },
-			{ field: 'desc', width: 320, grow: true, cell: ({ desc }) => <DirectoryValue value={desc} /> },
-			{ field: 'date_created', width: 160, cell: ({ dateCreated }) => <DirectoryDate value={dateCreated} /> },
+			{ field: 'provider', width: 104, cell: ({ provider }) => <DirectoryValue value={provider || 'Unrouted'} /> },
+			{ field: 'desc', width: 100, grow: true, cell: ({ desc }) => <DirectoryValue value={desc} /> },
+			{ field: 'date_created', width: 116, cell: ({ dateCreated }) => <DirectoryDate value={dateCreated} /> },
 		]} add={{ title: 'Add mail domain', enabled: may('/roster.MailDomainService/Add'), fields: <>
 			<Input name="name" label="Domain" required /><ProviderPicker tenant={tenant} may={may} /><Input name="desc" label="Description" />
 		</>, submit: (data) => add.call({ tenant: ref(tenant), name: read(data, 'name').replace(/^@/, ''), provider: read(data, 'provider'), desc: read(data, 'desc') }) }}

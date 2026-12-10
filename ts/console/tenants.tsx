@@ -56,6 +56,7 @@ import { Form, Input } from '#lib/presentation.js'
 
 import { useState } from 'react'
 import type { Transport } from '@connectrpc/connect'
+import { ScrollArea, SectionGroup } from '@lesomnus/nox'
 
 import { Provider, useCall, useQuery } from '@lesomnus/payday/react'
 import type { App } from '@lesomnus/payday/react'
@@ -192,15 +193,19 @@ function Screens(props: {
 
 	return (
 		<>
-			{props.at === 'tenant' && <div className="console-tenant-settings">
-				<TenantScreen tenant={tenant} may={props.may} overview />
-				{tenant !== undefined && props.may('/roster.HostService/List') &&
-					<HostsDirectory key={props.alias} tenant={tenant.id} may={props.may} filter={props.listControls.filter} />}
-				{tenant !== undefined && props.may('/roster.ConnectionService/List') &&
-					<ConnectionsDirectory key={`connections-${props.alias}`} tenant={tenant.id} may={props.may} />}
-				{tenant !== undefined && props.may('/roster.MailDomainService/List') &&
-					<MailDomainsDirectory key={`mail-domains-${props.alias}`} tenant={tenant.id} may={props.may} />}
-			</div>}
+			{props.at === 'tenant' && tenant !== undefined && <ScrollArea key={props.alias} className="tenant-detail-scroll"
+				contentClassName="tenant-detail-content" scrollbarLabel="Scroll tenant settings" scrollbarOffset={3}>
+				<div className="tenant-detail-columns">
+					<TenantScreen tenant={tenant} may={props.may} overview />
+					{(props.may('/roster.HostService/List') || props.may('/roster.MailDomainService/List')) &&
+						<SectionGroup className="tenant-detail-domains" role="group" aria-label="Tenant domains">
+							{props.may('/roster.HostService/List') && <HostsDirectory tenant={tenant.id} may={props.may} filter={props.listControls.filter} />}
+							{props.may('/roster.MailDomainService/List') && <MailDomainsDirectory tenant={tenant.id} may={props.may} />}
+						</SectionGroup>}
+				</div>
+				{props.may('/roster.ConnectionService/List') &&
+					<ConnectionsDirectory tenant={tenant.id} may={props.may} />}
+			</ScrollArea>}
 			{props.at === 'holders' && tenant !== undefined && (props.who === null
 				? <HolderList key={props.alias} tenant={tenant.id} alias={props.alias} writes={props.writes}
 					may={props.may} {...props.listControls} />
