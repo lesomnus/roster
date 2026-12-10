@@ -245,10 +245,12 @@ at "${before}/roster" key add --tenant acme --holder admin --name kept \
 	|| { cat "${work}/old-key.log" >&2; die "${before} could not mint a key"; }
 [ -s "${work}/run/kept.key" ] || { cat "${work}/old-key.log" >&2; die "${before} printed no key"; }
 
-# And a picture, which BEFORE keeps where it keeps one: NOW keeps it as files
-# in the plane's store, carried there by its migration, and answers the
-# largest BEFORE kept -- its 128 -- at both sizes. A square PNG of 300 pixels,
-# made here, so that nothing about it is a guess.
+# And a picture, which BEFORE keeps where it keeps one. A build of either kind
+# is BEFORE: one that keeps the picture on the row (OLDEST, and every build
+# before #692), whose picture NOW's migration carries into the plane's store,
+# and one that keeps it as files already (a pull request's base from #692 on),
+# whose files NOW reads as they are. A square PNG of 300 pixels, made here, so
+# that nothing about it is a guess.
 face() {
 	python3 - "$1" "$2" <<'PY'
 import struct, sys, zlib
@@ -275,18 +277,57 @@ portray() {
 		|| { cat "${work}/portray.log" >&2; die "${bin} could not portray ${who}"; }
 }
 
-# kept128 is the largest rendition an earlier build keeps of somebody.
-kept128() {
-	local bin="$1" who="$2" out="$3"
-	at "${bin}" holder get -o json "${who}" 2>>"${work}/portray.log" \
-		| jq -r '[.portrait.renditions[]] | max_by(.size) | .uri | sub("^data:image/jpeg;base64,"; "")' \
-		| base64 -d >"${out}" \
-		|| { cat "${work}/portray.log" >&2; die "${bin} kept no picture of ${who}"; }
-	[ -s "${out}" ] || die "${bin} kept no picture of ${who}"
+# Which kind BEFORE is, from what it did with the picture it was just given:
+# `row` where its holder answers the renditions it keeps on the row, `files`
+# where it answers the files it refers to.
+portray "${before}/roster" @acme/kim "${work}/run/face.png"
+at "${before}/roster" holder get -o json @acme/kim >"${work}/run/kim-before.json" 2>>"${work}/portray.log" \
+	|| { cat "${work}/portray.log" >&2; die "${before} cannot read the person it pictured"; }
+if jq -e '[.portrait.renditions[]?] | length > 0' "${work}/run/kim-before.json" >/dev/null; then
+	kind=row
+elif jq -e '.portraitSmall.ref // empty' "${work}/run/kim-before.json" >/dev/null; then
+	kind=files
+else
+	die "${before} kept no picture of @acme/kim, neither on the row nor as files"
+fi
+echo "   ${before} keeps a picture: $([ "${kind}" = row ] && echo "on the row" || echo "as files")"
+
+# kept writes what BEFORE keeps of somebody, as NOW is to answer it at each
+# size, into PREFIX-SMALL.jpg and PREFIX-LARGE.jpg: on the row, the largest
+# rendition it kept -- its 128 -- at both; as files, what its own `holder
+# portrait` answers at each.
+kept() {
+	local bin="$1" who="$2" prefix="$3" size
+	if [ "${kind}" = row ]; then
+		at "${bin}" holder get -o json "${who}" 2>>"${work}/portray.log" \
+			| jq -r '[.portrait.renditions[]] | max_by(.size) | .uri | sub("^data:image/jpeg;base64,"; "")' \
+			| base64 -d >"${prefix}-SMALL.jpg" \
+			|| { cat "${work}/portray.log" >&2; die "${bin} kept no picture of ${who}"; }
+		cp "${prefix}-SMALL.jpg" "${prefix}-LARGE.jpg"
+	else
+		for size in SMALL LARGE; do
+			at "${bin}" holder portrait -o json "${who}" "{\"size\":\"PORTRAIT_SIZE_${size}\"}" 2>>"${work}/portray.log" \
+				| jq -r .image | base64 -d >"${prefix}-${size}.jpg" \
+				|| { cat "${work}/portray.log" >&2; die "${bin} kept no picture of ${who}"; }
+		done
+	fi
+	[ -s "${prefix}-SMALL.jpg" ] && [ -s "${prefix}-LARGE.jpg" ] || die "${bin} kept no picture of ${who}"
 }
 
-portray "${before}/roster" @acme/kim "${work}/run/face.png"
-kept128 "${before}/roster" @acme/kim "${work}/run/kept-128.jpg"
+# answers is NOW's picture of somebody at each size, byte for byte what
+# `kept` wrote of them.
+answers() {
+	local who="$1" prefix="$2" size
+	for size in SMALL LARGE; do
+		at "${now}/roster" holder portrait -o json "${who}" "{\"size\":\"PORTRAIT_SIZE_${size}\"}" 2>"${work}/new-portrait.log" \
+			| jq -r .image | base64 -d >"${work}/run/now-${size}.jpg" \
+			|| { cat "${work}/new-portrait.log" >&2; die "${now} answers no picture of ${who}"; }
+		cmp -s "${prefix}-${size}.jpg" "${work}/run/now-${size}.jpg" \
+			|| die "the picture of ${who} ${now} answers at ${size} is not the one ${before} kept"
+	done
+}
+
+kept "${before}/roster" @acme/kim "${work}/run/kim"
 
 start "${before}/roster" "${work}/old-2.log"
 
@@ -406,22 +447,16 @@ kept="$(at "${now}/roster" holder get -o json @acme/kim 2>"${work}/new-kim.log" 
 [ "${kept}" = "${name}" ] || die "the person's name was \"${name}\" and reads back \"${kept}\""
 echo "   the person's name: as it was written"
 
-# The picture, carried: the file NOW answers at each size is the 128 BEFORE
-# kept, byte for byte.
-for size in SMALL LARGE; do
-	at "${now}/roster" holder portrait -o json @acme/kim "{\"size\":\"PORTRAIT_SIZE_${size}\"}" 2>"${work}/new-portrait.log" \
-		| jq -r .image | base64 -d >"${work}/run/now-${size}.jpg" \
-		|| { cat "${work}/new-portrait.log" >&2; die "${now} answers no picture of the person ${before} pictured"; }
-	cmp -s "${work}/run/kept-128.jpg" "${work}/run/now-${size}.jpg" \
-		|| die "the picture ${now} answers at ${size} is not the one ${before} kept"
-done
-echo "   the person's picture: carried, the same bytes at both sizes"
+# The picture: what NOW answers at each size is what BEFORE kept, byte for
+# byte -- carried from the row, or the files as they were.
+answers @acme/kim "${work}/run/kim"
+echo "   the person's picture: the same bytes at both sizes"
 
 # And she reads it herself, as everybody may read their own: a key of hers
 # that allows that one method, over the wire. The role every tenant gives
-# everybody was written by BEFORE from the list it had, which named
-# `HolderService/Get` and no `Portrait`; the migration gives it `Portrait`,
-# and without that she is refused her own face.
+# everybody was written by BEFORE from the list it had: where BEFORE kept the
+# picture on the row, that named `HolderService/Get` and no `Portrait`, the
+# migration gives it `Portrait`, and without that she is refused her own face.
 at "${now}/roster" key add --tenant acme --holder kim --name own --allow /roster.HolderService/Portrait \
 	2>"${work}/new-own.log" | tr -d '\n' >"${work}/run/kim.key" \
 	|| { cat "${work}/new-own.log" >&2; die "${now} would not mint her a key for her own picture"; }
@@ -430,7 +465,7 @@ key="${work}/run/kim.key" over "${now}/roster" holder portrait -o json @acme/kim
 	| jq -r .image | base64 -d >"${work}/run/own.jpg" \
 	|| { cat "${work}/new-own.log" >&2; die "the person ${before} made cannot read her own picture at ${now}"; }
 stop
-cmp -s "${work}/run/kept-128.jpg" "${work}/run/own.jpg" || die "what she reads of herself is not her picture"
+cmp -s "${work}/run/kim-SMALL.jpg" "${work}/run/own.jpg" || die "what she reads of herself is not her picture"
 echo "   her own picture: hers to read, as herself"
 
 # What the migration wrote is on the trail, as the migration's: no row it
@@ -456,25 +491,32 @@ for who in lee mo; do
 done
 mo="$(at "${now}/roster" holder get -o json @acme/mo 2>>"${work}/back.log" | jq -r .id)"
 
-# Without the migration, the earlier build does not start on a database that
-# has lost its column; with it, it makes the column again.
-if ROSTER_DB_MIGRATE=false ROSTER_CONTROL_DB_MIGRATE=false timeout 30 "${before}/roster" --config "${work}/config.yaml" serve >"${work}/back-0.log" 2>&1; then
-	cat "${work}/back-0.log" >&2
-	die "${before} served a database without the column it keeps pictures in"
-fi
-grep -q 'grpc - addr' "${work}/back-0.log" && { cat "${work}/back-0.log" >&2; die "${before} started on a database without its column"; }
-start "${before}/roster" "${work}/back-1.log"
-python3 - "${work}/data/roster.db" <<'PY' || die "${before} did not make its column again"
+# Where BEFORE keeps the picture on the row: without the migration it does
+# not start on a database that has lost its column, and with it it makes the
+# column again. A BEFORE that keeps files has no column to make again.
+if [ "${kind}" = row ]; then
+	if ROSTER_DB_MIGRATE=false ROSTER_CONTROL_DB_MIGRATE=false timeout 30 "${before}/roster" --config "${work}/config.yaml" serve >"${work}/back-0.log" 2>&1; then
+		cat "${work}/back-0.log" >&2
+		die "${before} served a database without the column it keeps pictures in"
+	fi
+	grep -q 'grpc - addr' "${work}/back-0.log" && { cat "${work}/back-0.log" >&2; die "${before} started on a database without its column"; }
+	start "${before}/roster" "${work}/back-1.log"
+	python3 - "${work}/data/roster.db" <<'PY' || die "${before} did not make its column again"
 import sqlite3, sys
 db = sqlite3.connect(sys.argv[1])
 sys.exit(0 if any(r[1] == "portrait" for r in db.execute("PRAGMA table_info(holder)")) else 1)
 PY
+	echo "   ${before} refuses the migrated database without db.migrate, and with it makes its column again"
+else
+	start "${before}/roster" "${work}/back-1.log"
+	echo "   ${before} keeps files: there is no column to make again"
+fi
 
 # Meanwhile, at BEFORE: her picture taken away, his another, and mo forgotten.
 : >"${work}/run/none.png"
 portray "${before}/roster" @acme/kim "${work}/run/none.png"
 portray "${before}/roster" @acme/lee "${work}/run/other.png"
-kept128 "${before}/roster" @acme/lee "${work}/run/lee-128.jpg"
+kept "${before}/roster" @acme/lee "${work}/run/lee"
 at "${before}/roster" forget @acme/mo >>"${work}/back.log" 2>&1 \
 	|| { cat "${work}/back.log" >&2; die "${before} could not forget mo"; }
 
@@ -483,10 +525,7 @@ provision "${now}/roster" "${work}/forth-provision.log"
 start "${now}/roster" "${work}/forth-serve.log"
 at "${now}/roster" holder get -o json @acme/kim 2>>"${work}/back.log" | jq -e '(.portraitSmall.ref // .portraitLarge.ref) == null' >/dev/null \
 	|| die "a picture taken away at ${before} is back at ${now}"
-at "${now}/roster" holder portrait -o json @acme/lee '{"size":"PORTRAIT_SIZE_LARGE"}' 2>>"${work}/back.log" \
-	| jq -r .image | base64 -d >"${work}/run/lee-now.jpg" \
-	|| { cat "${work}/back.log" >&2; die "${now} answers no picture of lee"; }
-cmp -s "${work}/run/lee-128.jpg" "${work}/run/lee-now.jpg" || die "the picture lee chose at ${before} is not the one ${now} answers"
+answers @acme/lee "${work}/run/lee"
 python3 - "${work}/data/roster.db" "${mo}" <<'PY' || die "somebody forgotten at ${before} still refers to a picture at ${now}"
 import sqlite3, sys
 db = sqlite3.connect(sys.argv[1])

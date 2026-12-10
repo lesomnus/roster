@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"fmt"
+	"io"
 	"testing"
 
 	"github.com/lesomnus/z"
@@ -338,5 +339,47 @@ func TestWhatARollbackWroteIsCarriedAtThePromotion(t *testing.T) {
 	x.NoError(err)
 	x.False(bob.GetPortraitSmall().HasRef() || bob.GetPortraitLarge().HasRef(), "a picture taken away during the rollback came back")
 	x.False(hasOld(t, s))
+	x.NoError(cli.Cmd(&c).Run(ctx, []string{"trail", "rows"}))
+}
+
+// TestSomebodyErasedAndNotForgottenHasTheirPictureCarried: a person erased
+// whom nobody has forgotten is a row still, their picture with it, and the
+// servers would not write it. The migration carries it as it carries
+// anybody's: the file in their tenant's store, the row referring to it at
+// both sizes, one line of the trail, and nothing `trail rows` finds.
+func TestSomebodyErasedAndNotForgottenHasTheirPictureCarried(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	s, c := keeping(t)
+
+	tn, err := s.Ungated.Tenant().Add(ctx, app.TenantAddRequest_builder{Alias: "contoso"}.Build())
+	x.NoError(err)
+	at := app.TenantRef_builder{Id: tn.GetId()}.Build()
+	v, err := s.Ungated.Holder().Add(ctx, app.HolderAddRequest_builder{Tenant: at, Alias: "alice"}.Build())
+	x.NoError(err)
+	_, err = s.Ungated.Holder().Erase(ctx, app.HolderRef_builder{Id: v.GetId()}.Build())
+	x.NoError(err)
+
+	earlier(t, s)
+	alice := renditionOf(t, 128)
+	_, err = s.Db.ExecContext(ctx, q(s, `UPDATE holder SET portrait = ? WHERE id = ?`), oldPortrait(t, alice), pdid.Id(v.GetId()).Uuid())
+	x.NoError(err)
+
+	x.NoError(cli.Migrate(ctx, s))
+	x.False(hasOld(t, s), "the old column is still there: her picture was not carried")
+
+	row, err := s.Ent.Holder.Get(ctx, pdid.Id(v.GetId()).Uuid())
+	x.NoError(err)
+	x.NotNil(row.DateErased, "she is erased still")
+	x.NotEmpty(row.PortraitSmall.GetRef().GetDigest(), "the row refers to no picture")
+	x.Equal(row.PortraitSmall.GetRef().GetDigest(), row.PortraitLarge.GetRef().GetDigest())
+	f, _, _, err := s.Assets.Open(ctx, pdid.Id(tn.GetId()), row.PortraitSmall.GetRef().GetDigest())
+	x.NoError(err, "the row refers to no file of her tenant's")
+	defer f.Close()
+	kept, err := io.ReadAll(f)
+	x.NoError(err)
+	x.Equal(alice, kept, "what was carried is not what the old column held")
+
+	x.Equal(1, lines(t, s, v.GetId(), carry.CarriedPortrait))
 	x.NoError(cli.Cmd(&c).Run(ctx, []string{"trail", "rows"}))
 }
