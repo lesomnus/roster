@@ -91,8 +91,7 @@ test('the sandbox signs in, and its second server stands a customer up', async (
 
 	await page.locator('nav').getByRole('button', { name: 'tenants', exact: true }).click()
 	await page.getByRole('link', { name: 'contoso', exact: true }).click()
-	await page.locator('nav').getByRole('button', { name: 'connections', exact: true }).click()
-	const connections = page.getByRole('table', { name: 'Connection list' })
+	const connections = page.getByRole('region', { name: 'Connections', exact: true }).getByRole('table', { name: 'Connection list' })
 	await expect(connections.locator('tbody tr')).toHaveCount(3)
 	for (const name of ['entra', 'github', 'google']) {
 		await expect(connections.getByRole('button', { name, exact: true })).toBeVisible()

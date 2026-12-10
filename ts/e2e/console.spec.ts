@@ -119,6 +119,20 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	await hosts.getByRole('button', { name: 'Host actions' }).click()
 	await page.getByRole('menuitem', { name: 'Host proofs' }).click()
 	await expect(page.getByRole('dialog', { name: 'Host proofs' })).toBeVisible()
+
+	await page.goto(new URL('/tenant/@fabrikam/connection?q=example', base).href)
+	await expect(page).toHaveURL(/\/tenant\/@fabrikam\/tenant\?connectionQ=example#connections$/)
+	await expect(page.locator('nav').getByRole('button', { name: 'connections', exact: true })).toHaveCount(0)
+	await expect(hostSearch).toHaveValue('')
+	const connections = page.getByRole('region', { name: 'Connections', exact: true })
+	await expect(connections.getByRole('searchbox', { name: 'Search connections' })).toHaveValue('example')
+	await connections.getByRole('button', { name: 'Add provider', exact: true }).click()
+	const provider = page.getByRole('dialog', { name: 'Add provider', exact: true })
+	await provider.getByRole('textbox', { name: 'Name', exact: true }).fill('example-oidc')
+	await provider.getByRole('textbox', { name: 'Issuer', exact: true }).fill('https://login.example.test')
+	await provider.getByRole('textbox', { name: 'Client ID', exact: true }).fill('example-client')
+	await provider.getByRole('button', { name: 'Confirm', exact: true }).click()
+	await expect(connections.getByRole('row', { name: /example-oidc/ })).toBeVisible()
 })
 
 // A sign-out that could not clear this browser's copy of what the operator saw

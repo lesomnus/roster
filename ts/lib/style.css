@@ -716,8 +716,8 @@ dialog.search-choice-dialog { width: min(320px, calc(100vw - 4 * var(--ui-space)
  padding-block-start: var(--ui-section-heading-inset);
 }
 .table-section.with-header > .table-section-scroll { max-block-size: 320px; overscroll-behavior: auto; }
-.tenant-hosts-toolbar { scroll-margin-block-start: var(--ui-section-group-gap); }
-.tenant-hosts-toolbar .console-search { width: min(32vw, 420px); }
+.tenant-directory-toolbar { scroll-margin-block-start: var(--ui-section-group-gap); }
+.tenant-directory-toolbar .console-search { width: min(32vw, 420px); }
 .console-tenant-overview { align-items: start; }
 @media (min-width: 900px) {
  .console-tenant-overview { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }

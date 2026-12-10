@@ -24,7 +24,7 @@ import { by, bytesOf, ref, said, uuid, type May } from '#lib/tenant/parts.js'
 import { RoleBindings } from '#lib/tenant/roles.js'
 import { KEPT, SecretField, secretOf, secretSaid } from '#lib/tenant/secret.js'
 import { Directory, DirectoryDate, DirectoryValue, type DirectoryControls } from './directory.js'
-import { adminPath, adminRowLink, setAdminSearch } from './routes.js'
+import { adminPath, adminRowLink, setAdminSearch, useConnectionSearch } from './routes.js'
 
 type Scope = DirectoryControls & { tenant: Uint8Array; may: May }
 
@@ -42,26 +42,36 @@ function Picker({ name, label, options, initial = '', loading }: {
 	</FormField>
 }
 
+function TenantDirectoryHeading({ section, title, filter, onSearch, actions }: {
+	section: 'hosts' | 'connections'
+	title: string
+	filter: string
+	onSearch: (value: string) => void
+	actions: ReactNode
+}): ReactNode {
+	const header = useRef<HTMLElement>(null)
+	const linkedHere = useLocation({ select: (location) => location.hash === section })
+	useEffect(() => {
+		if (linkedHere) header.current?.scrollIntoView({ block: 'start' })
+	}, [linkedHere])
+	return <SectionHeading id={section} ref={header} className="tenant-directory-toolbar" title={title} actions={<>
+		<FindBar className="console-search">
+			<FindBarControls className="console-search-controls">
+				<FindBarIcon />
+				<FindBarInput className="console-search-input" aria-label={`Search ${section}`} placeholder={`Search ${section}`}
+					value={filter} onChange={(event) => onSearch(event.currentTarget.value)} />
+			</FindBarControls>
+		</FindBar>
+		<div className="site-directory-actions">{actions}</div>
+	</>} />
+}
+
 export function HostsDirectory({ tenant, may, filter }: Omit<Scope, 'actionTarget'>): ReactNode {
 	const add = useCall(HostService.method.add)
 	const update = useCall(HostService.method.update)
 	const erase = useCall(HostService.method.erase)
-	const header = useRef<HTMLElement>(null)
-	const linkedToHosts = useLocation({ select: (location) => location.hash === 'hosts' })
-	useEffect(() => {
-		if (linkedToHosts) header.current?.scrollIntoView({ block: 'start' })
-	}, [linkedToHosts])
 	return <Directory filter={filter} actionTarget={null} label="Hosts" singular="Host" method={HostService.method.list}
-		sectionHeader={(actions) => <SectionHeading id="hosts" ref={header} className="tenant-hosts-toolbar" title="Hosts" actions={<>
-			<FindBar className="console-search">
-				<FindBarControls className="console-search-controls">
-					<FindBarIcon />
-					<FindBarInput className="console-search-input" aria-label="Search hosts" placeholder="Search hosts"
-						value={filter} onChange={(event) => setAdminSearch(event.currentTarget.value)} />
-				</FindBarControls>
-			</FindBar>
-			<div className="site-directory-actions">{actions}</div>
-		</>} />}
+		sectionHeader={(actions) => <TenantDirectoryHeading section="hosts" title="Hosts" filter={filter} onSearch={setAdminSearch} actions={actions} />}
 		input={(after) => ({ ...by(tenant), after, reverse: true })} name={(row) => ({ name: row.name })}
 		match={({ name, desc }) => `${name} ${desc}`} columns={[
 			{ field: 'desc', width: 320, grow: true, cell: ({ desc }) => <DirectoryValue value={desc} /> },
@@ -117,11 +127,14 @@ function connectionFields(data: FormData, row?: Connection) {
 	}
 }
 
-export function ConnectionsDirectory({ tenant, may, ...controls }: Scope): ReactNode {
+export function ConnectionsDirectory({ tenant, may }: Pick<Scope, 'tenant' | 'may'>): ReactNode {
 	const add = useCall(ConnectionService.method.add)
 	const update = useCall(ConnectionService.method.update)
 	const erase = useCall(ConnectionService.method.erase)
-	return <Directory {...controls} label="Connections" singular="Connection" method={ConnectionService.method.list}
+	const filter = useConnectionSearch()
+	return <Directory filter={filter} actionTarget={null} label="Connections" singular="Connection" method={ConnectionService.method.list}
+		sectionHeader={(actions) => <TenantDirectoryHeading section="connections" title="Connections" filter={filter}
+			onSearch={(value) => setAdminSearch(value, 'connectionQ')} actions={actions} />}
 		input={(after) => ({ ...by(tenant), after, reverse: true })} name={(row) => ({ name: row.name })}
 		match={({ name, issuer, clientId, desc }) => `${name} ${issuer} ${clientId} ${desc}`} columns={[
 			{ field: 'issuer', width: 284, cell: ({ issuer }) => <DirectoryValue value={issuer} /> },

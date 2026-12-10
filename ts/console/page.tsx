@@ -63,7 +63,6 @@ import { Tenants, Chosen } from './tenants.js'
 
 const directories: Partial<Record<Screen, { label: string; method?: string; readOnly?: boolean }>> = {
 	holders: { label: 'holders', method: '/roster.HolderService/List' },
-	connections: { label: 'connections', method: '/roster.ConnectionService/List' },
 	maildomains: { label: 'mail domains', method: '/roster.MailDomainService/List' },
 	apps: { label: 'apps', method: '/roster.NominationService/List' },
 	sites: { label: 'sites', method: '/roster.SiteService/List' },
@@ -169,7 +168,6 @@ export function Page(props: {
 
 		// Each tab is named for the rows it lists.
 		{ at: 'holders', name: 'holders', ok: picked && mayListHolders },
-		{ at: 'connections', name: 'connections', ok: picked && may('/roster.ConnectionService/List') },
 		{ at: 'maildomains', name: 'mail domains', ok: picked && may('/roster.MailDomainService/List') },
 		{ at: 'apps', name: 'apps', ok: picked && may('/roster.NominationService/List') },
 		{ at: 'sites', name: 'sites', ok: picked && may('/roster.SiteService/List') },
