@@ -1920,14 +1920,56 @@ refers to, and the files' pass takes it after `assets.hold`. Forgetting
 somebody erases theirs once their row is blank, and destroying a tenant empties
 its store.
 
-**From a build that kept the picture on the row**: the migration carries
-every picture into the store -- the largest it kept, the 128, written into both
-fields, so a carried picture's 512 is its 128 until the person picks one again
--- and empties the old `portrait` column a row at a time, in the statement that
-writes the two fields. Stopped anywhere, it is run again and carries what is
-left, nothing twice. A value it cannot read as a picture is left in the column
-and said at WARN with the person's identifier. The column stays, empty, on
-both databases.
+**From a build that kept the picture on the row**, what a deployment's
+migration does, on each plane, once (`server/carry`), whichever command runs
+it -- `serve` with `db.migrate`, `init`, `login provision` in an init
+container -- and says it on that process's stderr, each line naming the plane:
+
+- **Every picture is carried into the store**: the largest the row kept, the
+  128, written into both fields, so a carried picture's 512 is its 128 until
+  the person picks one again. A portrait kept with no image in it -- a picture
+  taken away -- writes both fields as no picture.
+- **The roles that showed pictures still do.** A picture was on the rows
+  `HolderService/Get` and `/List` answered, so every role of roster's, erased
+  ones too, that names either of them exactly and covers no
+  `HolderService/Portrait` is given `Portrait` -- the `self-service` role every
+  tenant was given from the list in code as it was then among them, so
+  nobody needs an operator to run anything to see their own picture. Each is
+  said at INFO: the plane, the tenant, the alias, the identifier. An API key's
+  list and a delegation's are a machine's and are not carried; the account
+  app's delegation is given the method at its next sign-in, from the list in
+  code.
+- **Somebody forgotten keeps no file**: a row forgotten -- erased, with no
+  alias, as `server/forget` leaves it -- that still refers to a picture has
+  both fields cleared, and the files are erased once that is written.
+
+Each row it changes is written and recorded on the trail in one transaction,
+as an act of the migration's own (`roster.migrate.portrait`,
+`roster.migrate.role`, `roster.migrate.forgotten`) with the reason it was
+made: one line of the trail a row, and the row's seal with it, so `roster
+trail rows` finds nothing it changed that differs. The old column is no field
+of this build's: it is emptied after the row's new fields are written, and a
+run stopped between the two writes nothing again for that row the next time,
+only empties it.
+
+**When no row holds a value in the old column, it is dropped**, and that is
+what carried is: a later migration finds no column and does nothing, so a role
+a tenant narrows afterwards stays narrowed. A value it cannot read as a
+picture is left in the column and said at WARN with the person's identifier,
+at every migration, and keeps the column: the carry is unfinished, and runs
+again at each migration -- the roles with it, so one narrowed meanwhile is
+widened again -- until somebody resolves the value (sets it NULL, or to a
+picture).
+
+**Going back, and forward again.** A deployment rolled back by pinning the
+earlier image over the migrated databases gets the column back: the earlier
+build's own migration makes it, with `db.migrate: true`, and without it the
+earlier build refuses to start on a database that lacks it. What that build
+writes meanwhile is on the row as it keeps it, and the next promotion carries
+it again: a picture chosen replaces the carried one, a picture taken away is
+taken away, somebody forgotten keeps no file -- and a role narrowed before the
+rollback is widened again. The copies of both databases taken before the
+upgrade are still the way back to the earlier build as it was.
 
 ### A picture from the directory
 
