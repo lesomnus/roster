@@ -6,7 +6,6 @@ import type { RowLink } from '#lib/alias-table.js'
 const paths = {
 	tenant: 'tenant',
 	holders: 'holder/{-$item}',
-	maildomains: 'maildomain',
 	apps: 'app',
 	sites: 'site/{-$item}',
 	teams: 'team/{-$item}',
@@ -18,7 +17,7 @@ const paths = {
 export type TenantScreen = keyof typeof paths
 export type Screen = TenantScreen | 'tenants' | 'you'
 
-type ConsoleSearch = { q?: string | undefined; connectionQ?: string | undefined }
+type ConsoleSearch = { q?: string | undefined; connectionQ?: string | undefined; mailDomainQ?: string | undefined }
 
 const content = createContext<ReactNode>(null)
 const base = import.meta.env.BASE_URL.replace(/\/$/, '')
@@ -33,20 +32,22 @@ const root = createRootRoute({
 	validateSearch: (search: Record<string, unknown>): ConsoleSearch => ({
 		q: typeof search['q'] === 'string' ? search['q'] : undefined,
 		connectionQ: typeof search['connectionQ'] === 'string' ? search['connectionQ'] : undefined,
+		mailDomainQ: typeof search['mailDomainQ'] === 'string' ? search['mailDomainQ'] : undefined,
 	}),
 	beforeLoad: ({ location }) => {
 		const url = new URL(location.publicHref, window.location.origin)
 		if (!url.pathname.startsWith(`${base}/`)) return
 		const path = url.pathname.slice(base.length)
-		const previousSettingsList = /^\/tenants?\/((?:@|%40)[^/]+)\/(hosts?|connections?)\/?$/i.exec(path)
+		const previousSettingsList = /^\/tenants?\/((?:@|%40)[^/]+)\/(hosts?|connections?|mail-?domains?)\/?$/i.exec(path)
 		if (previousSettingsList !== null) {
 			const alias = previousSettingsList[1]!.replace(/^%40/i, '@')
-			const connections = previousSettingsList[2]!.toLowerCase().startsWith('connection')
-			const section = connections ? 'connections' : 'hosts'
+			const resource = previousSettingsList[2]!.toLowerCase()
+			const section = resource.startsWith('connection') ? 'connections' : resource.startsWith('mail') ? 'mail-domains' : 'hosts'
+			const searchField = section === 'connections' ? 'connectionQ' : section === 'mail-domains' ? 'mailDomainQ' : 'q'
 			const filter = url.searchParams.get('q')
-			if (connections && filter !== null) {
+			if (searchField !== 'q' && filter !== null) {
 				url.searchParams.delete('q')
-				url.searchParams.set('connectionQ', filter)
+				url.searchParams.set(searchField, filter)
 			}
 			throw redirect({ href: `${base}/tenant/${alias}/tenant${url.search}#${section}`, replace: true })
 		}
@@ -66,7 +67,7 @@ function tenantRoute<S extends TenantScreen>(screen: S) {
 
 const routeTree = root.addChildren([home, you, tenants.addChildren([tenant.addChildren([
 	tenantRoute('tenant'), tenantRoute('holders'),
-	tenantRoute('maildomains'), tenantRoute('apps'), tenantRoute('sites'), tenantRoute('teams'),
+	tenantRoute('apps'), tenantRoute('sites'), tenantRoute('teams'),
 	tenantRoute('groups'), tenantRoute('roles'), tenantRoute('trail'),
 ])])])
 
@@ -141,6 +142,7 @@ export function useAdminRoute(): { at: Screen; alias: string | null; who: string
 
 export const useAdminSearch = () => root.useSearch({ select: ({ q }) => q ?? '' })
 export const useConnectionSearch = () => root.useSearch({ select: ({ connectionQ }) => connectionQ ?? '' })
+export const useMailDomainSearch = () => root.useSearch({ select: ({ mailDomainQ }) => mailDomainQ ?? '' })
 
 export function setAdminSearch(text: string, field: keyof ConsoleSearch = 'q'): void {
 	void router.navigate({ to: '.', search: (current) => ({ ...current, [field]: text || undefined }), hash: true, replace: true, resetScroll: false })

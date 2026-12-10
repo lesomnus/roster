@@ -165,6 +165,17 @@ func seedExamples(ctx context.Context, s *cmd.Server, v cmd.Seeded) error {
 		}
 	}
 
+	for _, row := range []app.MailDomainAddRequest_builder{
+		{Name: "contoso.example", Provider: "entra", Desc: "Staff email addresses", DateCreated: daysAgo(150)},
+		{Name: "contractors.contoso.example", Provider: "google", Desc: "Contractor email addresses", DateCreated: daysAgo(25)},
+		{Name: "partners.example", Desc: "Partner addresses without a provider route", DateCreated: daysAgo(14)},
+	} {
+		row.Tenant = tenant
+		if _, err := s.Ungated.MailDomain().Add(ctx, row.Build()); err != nil {
+			return fmt.Errorf("seed example mail domain %q: %w", row.Name, err)
+		}
+	}
+
 	for _, row := range []app.IdentityAddRequest_builder{
 		{Holder: holders["mira"], Provider: "github", Subject: "84319027", DateCreated: daysAgo(60)},
 		{Holder: holders["mira"], Provider: "entra", Subject: "3714cc62-23a5-4ad9-8b4f-365821436893", DateCreated: daysAgo(38)},

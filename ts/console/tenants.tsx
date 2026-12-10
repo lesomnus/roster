@@ -198,13 +198,14 @@ function Screens(props: {
 					<HostsDirectory key={props.alias} tenant={tenant.id} may={props.may} filter={props.listControls.filter} />}
 				{tenant !== undefined && props.may('/roster.ConnectionService/List') &&
 					<ConnectionsDirectory key={`connections-${props.alias}`} tenant={tenant.id} may={props.may} />}
+				{tenant !== undefined && props.may('/roster.MailDomainService/List') &&
+					<MailDomainsDirectory key={`mail-domains-${props.alias}`} tenant={tenant.id} may={props.may} />}
 			</div>}
 			{props.at === 'holders' && tenant !== undefined && (props.who === null
 				? <HolderList key={props.alias} tenant={tenant.id} alias={props.alias} writes={props.writes}
 					may={props.may} {...props.listControls} />
 				: <HolderDetails key={`${props.alias}/${props.who}`} tenant={tenant.id} alias={props.alias} writes={props.writes}
 					may={props.may} who={props.who} listFilter={props.listControls.filter} />)}
-			{props.at === 'maildomains' && tenant !== undefined && <MailDomainsDirectory key={props.alias} tenant={tenant.id} may={props.may} {...props.listControls} />}
 			{props.at === 'apps' && tenant !== undefined && <AppsDirectory key={props.alias} tenant={tenant.id} tenantAlias={props.alias} may={props.may} {...props.listControls} />}
 			{props.at === 'sites' && tenant !== undefined && (props.who === null
 				? <SiteList key={props.alias} tenant={tenant.id} alias={props.alias} may={props.may} {...props.listControls} />

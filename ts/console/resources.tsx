@@ -24,7 +24,7 @@ import { by, bytesOf, ref, said, uuid, type May } from '#lib/tenant/parts.js'
 import { RoleBindings } from '#lib/tenant/roles.js'
 import { KEPT, SecretField, secretOf, secretSaid } from '#lib/tenant/secret.js'
 import { Directory, DirectoryDate, DirectoryValue, type DirectoryControls } from './directory.js'
-import { adminPath, adminRowLink, setAdminSearch, useConnectionSearch } from './routes.js'
+import { adminPath, adminRowLink, setAdminSearch, useConnectionSearch, useMailDomainSearch } from './routes.js'
 
 type Scope = DirectoryControls & { tenant: Uint8Array; may: May }
 
@@ -43,7 +43,7 @@ function Picker({ name, label, options, initial = '', loading }: {
 }
 
 function TenantDirectoryHeading({ section, title, filter, onSearch, actions }: {
-	section: 'hosts' | 'connections'
+	section: 'hosts' | 'connections' | 'mail-domains'
 	title: string
 	filter: string
 	onSearch: (value: string) => void
@@ -58,7 +58,7 @@ function TenantDirectoryHeading({ section, title, filter, onSearch, actions }: {
 		<FindBar className="console-search">
 			<FindBarControls className="console-search-controls">
 				<FindBarIcon />
-				<FindBarInput className="console-search-input" aria-label={`Search ${section}`} placeholder={`Search ${section}`}
+				<FindBarInput className="console-search-input" aria-label={`Search ${title.toLowerCase()}`} placeholder={`Search ${title.toLowerCase()}`}
 					value={filter} onChange={(event) => onSearch(event.currentTarget.value)} />
 			</FindBarControls>
 		</FindBar>
@@ -167,15 +167,18 @@ function ProviderPicker({ tenant, may, value = '' }: { tenant: Uint8Array; may: 
 		options={[{ value: '', label: 'Unrouted' }, ...[...names].map((name) => ({ value: name, label: name }))]} /></>
 }
 
-export function MailDomainsDirectory({ tenant, may, ...controls }: Scope): ReactNode {
+export function MailDomainsDirectory({ tenant, may }: Pick<Scope, 'tenant' | 'may'>): ReactNode {
 	const add = useCall(MailDomainService.method.add)
 	const update = useCall(MailDomainService.method.update)
 	const erase = useCall(MailDomainService.method.erase)
-	return <Directory {...controls} label="Mail domains" singular="Mail domain" method={MailDomainService.method.list}
+	const filter = useMailDomainSearch()
+	return <Directory filter={filter} actionTarget={null} label="Mail domains" singular="Mail domain" method={MailDomainService.method.list}
+		sectionHeader={(actions) => <TenantDirectoryHeading section="mail-domains" title="Mail domains" filter={filter}
+			onSearch={(value) => setAdminSearch(value, 'mailDomainQ')} actions={actions} />}
 		input={(after) => ({ ...by(tenant), after, reverse: true })} name={(row) => ({ name: row.name })}
 		match={({ name, provider, desc }) => `@${name} ${provider} ${desc}`} columns={[
 			{ field: 'provider', width: 208, cell: ({ provider }) => provider || 'Unrouted' },
-			{ field: 'desc', width: 320, cell: ({ desc }) => <DirectoryValue value={desc} /> },
+			{ field: 'desc', width: 320, grow: true, cell: ({ desc }) => <DirectoryValue value={desc} /> },
 			{ field: 'date_created', width: 160, cell: ({ dateCreated }) => <DirectoryDate value={dateCreated} /> },
 		]} add={{ title: 'Add mail domain', enabled: may('/roster.MailDomainService/Add'), fields: <>
 			<Input name="name" label="Domain" required /><ProviderPicker tenant={tenant} may={may} /><Input name="desc" label="Description" />

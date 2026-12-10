@@ -133,6 +133,21 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	await provider.getByRole('textbox', { name: 'Client ID', exact: true }).fill('example-client')
 	await provider.getByRole('button', { name: 'Confirm', exact: true }).click()
 	await expect(connections.getByRole('row', { name: /example-oidc/ })).toBeVisible()
+
+	await page.goto(new URL('/tenant/@fabrikam/maildomain?q=other', base).href)
+	await expect(page).toHaveURL(/\/tenant\/@fabrikam\/tenant\?mailDomainQ=other#mail-domains$/)
+	await expect(page.locator('nav').getByRole('button', { name: 'mail domains', exact: true })).toHaveCount(0)
+	const domains = page.getByRole('region', { name: 'Mail domains', exact: true })
+	await expect(domains.getByRole('searchbox', { name: 'Search mail domains' })).toHaveValue('other')
+	await expect(connections.getByRole('searchbox', { name: 'Search connections' })).toHaveValue('')
+	await domains.getByRole('button', { name: 'Add mail domain', exact: true }).click()
+	const addDomain = page.getByRole('dialog', { name: 'Add mail domain', exact: true })
+	await addDomain.getByRole('textbox', { name: 'Domain', exact: true }).fill('other.example.test')
+	await addDomain.getByRole('combobox', { name: 'Provider', exact: true }).click()
+	await page.getByRole('option', { name: 'example-oidc', exact: true }).click()
+	await addDomain.getByRole('button', { name: 'Confirm', exact: true }).click()
+	await expect(domains.getByRole('row', { name: /other\.example\.test/ })).toContainText('example-oidc')
+	await expect(names.getByRole('row', { name: /other\.example\.test/ })).toHaveCount(0)
 })
 
 // A sign-out that could not clear this browser's copy of what the operator saw
