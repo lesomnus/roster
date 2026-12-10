@@ -23,6 +23,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lesomnus/flob"
+
 	"github.com/lesomnus/payday/auth"
 	"github.com/lesomnus/payday/config"
 	"github.com/lesomnus/payday/pdid"
@@ -185,6 +187,28 @@ type Config struct {
 	// that grows by the key and is the last one anybody wants a clock deleting
 	// from.
 	Audit config.AuditConfig `yaml:"audit"`
+
+	// Assets is where the files rows refer to are kept, and how much of one is
+	// taken. Empty is none, which is every deployment of roster today: nothing
+	// is served at `assets.path`, the gate has nowhere to claim a file, and no
+	// pass runs over the files. With `dir`, the files are served on
+	// `server.http` and on no other listener, and a `dir` with no
+	// `server.http.addr` is refused as the server starts ([Server.Http]).
+	//
+	// payday's, as `audit` is: the store, the handler and the pass are
+	// payday's, and what is roster's is that it has the block. No entity of
+	// roster's holds a `payday.Asset` yet, so nothing roster writes claims a
+	// file. The data plane's alone: the nested build that raises the control
+	// plane is handed a config with no `assets`, so it keeps none. See
+	// `docs/guide/files.md` in payday.
+	Assets config.AssetsConfig `yaml:"assets"`
+
+	// AssetStores is where the files are kept in place of `assets.dir`, the
+	// rest of the block applying: memory, for the sandbox. Handed in by code
+	// and never written in the file, as [Config.Admission] is not: a store in
+	// memory is one whose files are gone with the process, and a deployment
+	// that wrote it by mistake would find out at its first restart.
+	AssetStores flob.Stores `yaml:"-"`
 
 	// Host is what this deployment needs to check that a hostname is a tenant's.
 	//

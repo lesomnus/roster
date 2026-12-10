@@ -142,7 +142,7 @@ func failureServe(t *testing.T, b *built, c cmd.Config) failureAt {
 
 	g, err := b.Grpc(t.Context(), c)
 	require.NoError(t, err)
-	h, err := web.New(config.HttpConfig{AllowWeb: true}, g)
+	h, err := web.New(config.ServerConfig{Http: config.HttpConfig{AllowWeb: true}}, g)
 	require.NoError(t, err)
 	srv := httptest.NewServer(cmd.Arrived(h))
 	t.Cleanup(srv.Close)
