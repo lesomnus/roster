@@ -1350,6 +1350,9 @@ test('group and team details slide with their top bar and keep the list filter',
 	const groupTable = page.getByRole('table', { name: 'Group list' })
 	const groupLink = groupTable.getByRole('link', { name: 'Slide Group slide-group' })
 	await expect(groupLink).toHaveAttribute('href', /\/tenant\/@contoso\/group\/[\da-f-]+$/)
+	const tenantWide = groupTable.getByRole('cell', { name: 'Tenant-wide', exact: true })
+	await expect(tenantWide).toBeVisible()
+	await expect(tenantWide.getByRole('link')).toHaveCount(0)
 	const measureTable = async () => {
 		const gaps = await groupTable.evaluate((table) => {
 			const viewport = table.parentElement!.getBoundingClientRect()
@@ -1601,6 +1604,15 @@ test('site resource names open their team, group and role details', async ({ pag
 		await expect(page).toHaveURL(sitePage.href)
 		await expect(heading).toHaveAccessibleName('Resource Links')
 	}
+	await page.locator('nav').getByRole('button', { name: 'groups', exact: true }).click()
+	const groupRow = page.getByRole('table', { name: 'Group list' }).getByRole('row').filter({
+		has: page.getByRole('link', { name: 'Linked Group linked-group', exact: true }),
+	})
+	const siteLink = groupRow.getByRole('link', { name: 'Site Resource Links resource-links', exact: true })
+	await expect(siteLink.getByRole('img', { name: 'Site' })).toBeVisible()
+	await siteLink.click()
+	await expect(page).toHaveURL(sitePage.href)
+	await expect(heading).toHaveText('Resource Links')
 	await page.locator('nav').getByRole('button', { name: 'roles', exact: true }).click()
 	const roles = page.getByRole('table', { name: 'Role list', exact: true })
 	const unnamed = roles.getByRole('link', { name: 'unnamed-role', exact: true })

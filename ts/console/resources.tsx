@@ -178,21 +178,31 @@ export function AppsDirectory({ tenant, tenantAlias, may, ...controls }: Scope &
 			run: (row) => erase.call(ref(row.id)) }} />
 }
 
-function SiteLabel({ id }: { id: Uint8Array | undefined }): ReactNode {
+function SiteLabel({ id, tenantAlias }: { id: Uint8Array | undefined; tenantAlias?: string | undefined }): ReactNode {
 	const site = useRow<Site>('roster.Site', id)
-	return id === undefined ? 'Tenant-wide' : site?.name || site?.alias || uuid(id).slice(0, 8)
+	if (id === undefined) return 'Tenant-wide'
+	const name = site?.name || site?.alias || uuid(id).slice(0, 8)
+	if (!tenantAlias || !site?.alias) return name
+	return <AliasNameLink {...adminRowLink(adminPath('sites', tenantAlias, site.alias))}
+		name={name} alias={site.name ? site.alias : ''} arrow="up-right" icon={
+			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
+				strokeLinecap="round" strokeLinejoin="round" role="img" aria-label="Site">
+				<path d="M4 21V5h10v16m0-11h6v11M7 9h4m-4 4h4m-4 4h4M2 21h20" />
+			</svg>
+		} />
 }
 
 export function GroupsDirectory({ tenant, tenantAlias, may, ...controls }: Scope & { tenantAlias: string }): ReactNode {
 	const add = useCall(GroupService.method.add)
 	const erase = useCall(GroupService.method.erase)
+	const siteTenant = may('/roster.SiteService/List') ? tenantAlias : undefined
 	return <Directory {...controls} label="Groups" singular="Group" method={GroupService.method.list}
 		input={(after) => ({ ...by(tenant), after, reverse: true, select: { alias: true, name: true, desc: true,
 			dateCreated: true, site: { alias: true, name: true } } })}
 		name={(row) => ({ name: row.name || row.alias, alias: row.name ? row.alias : '' })}
 		link={(row) => adminRowLink(adminPath('groups', tenantAlias, uuid(row.id)))}
 		match={({ name, alias, desc }) => `${name} ${alias} ${desc}`} columns={[
-			{ field: 'site', width: 188, cell: ({ site }) => <SiteLabel id={site?.id} /> },
+			{ field: 'site', width: 188, cell: ({ site }) => <SiteLabel id={site?.id} tenantAlias={siteTenant} /> },
 			{ field: 'desc', width: 320, grow: true, cell: ({ desc }) => <DirectoryValue value={desc} /> },
 			{ field: 'date_created', width: 160, cell: ({ dateCreated }) => <DirectoryDate value={dateCreated} /> },
 		]} add={{ title: 'Add group', enabled: may('/roster.GroupService/Add'), fields: <>
