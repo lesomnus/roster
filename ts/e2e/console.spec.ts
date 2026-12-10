@@ -25,8 +25,10 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	await expect(page.getByRole('table', { name: 'Tenant list' })).toBeVisible()
 	await expect(page.getByRole('link', { name: 'contoso', exact: true })).toBeVisible()
 
-	// The sidebar opens the drawer beside the table.
-	await page.getByRole('button', { name: 'Add tenant', exact: true }).click()
+	const topbar = page.locator('.console-topbar')
+	const addTenant = topbar.getByRole('button', { name: 'Add tenant', exact: true })
+	await expect(page.locator('nav').getByRole('button', { name: 'Add tenant', exact: true })).toHaveCount(0)
+	await addTenant.click()
 	const form = page.locator('.sheet .new-tenant form')
 	await form.locator('input[name=alias]').fill('fabrikam')
 	await form.locator('input[name=name]').fill('Fabrikam')

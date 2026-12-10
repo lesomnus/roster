@@ -87,7 +87,6 @@ export function Console<T extends string>(props: {
 	who: string
 	onSignOut: () => void
 	topbar?: React.ReactNode
-	navigationAction?: { label: string; icon: React.ReactNode; disabled: boolean; onClick: () => void } | undefined
 	fillContent?: boolean
 	children?: React.ReactNode
 }): React.ReactNode {
@@ -106,13 +105,7 @@ export function Console<T extends string>(props: {
 						<NavIcon name={tab.at} />
 					</NavigationButton>
 				))}
-				{props.navigationAction && (
-					<NavigationButton label={props.navigationAction.label} className="console-nav-footer-start" variant="solid"
-						disabled={props.navigationAction.disabled} onClick={props.navigationAction.onClick}>
-						{props.navigationAction.icon}
-					</NavigationButton>
-				)}
-				<NavigationAvatar label={props.who} footerStart={props.navigationAction === undefined} />
+				<NavigationAvatar label={props.who} />
 				<NavigationButton label="sign out" onClick={props.onSignOut}>
 					<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M10 5H5v14h5m5-12 5 5-5 5M9 12h11" /></svg>
 				</NavigationButton>
@@ -153,7 +146,7 @@ function useNavigationHint<Element extends HTMLElement>(label: string) {
 }
 
 function NavigationButton({ label, className = '', children, onClick, ...props }: { label: string } &
-	Pick<React.ComponentProps<typeof Button>, 'aria-current' | 'className' | 'children' | 'onClick' | 'disabled' | 'variant'>): React.ReactNode {
+	Pick<React.ComponentProps<typeof Button>, 'aria-current' | 'className' | 'children' | 'onClick' | 'disabled'>): React.ReactNode {
 	const hint = useNavigationHint<HTMLButtonElement>(label)
 	return (
 		<>
@@ -167,11 +160,11 @@ function NavigationButton({ label, className = '', children, onClick, ...props }
 	)
 }
 
-function NavigationAvatar({ label, footerStart }: { label: string; footerStart: boolean }): React.ReactNode {
+function NavigationAvatar({ label }: { label: string }): React.ReactNode {
 	const hint = useNavigationHint<HTMLSpanElement>(label)
 	return (
 		<>
-			<span {...hint.trigger} className={footerStart ? 'console-avatar console-nav-footer-start' : 'console-avatar'}>
+			<span {...hint.trigger} className="console-avatar console-nav-footer-start">
 				<span aria-hidden="true">{label.slice(0, 1).toUpperCase()}</span>
 				<span className="who console-nav-text">{label}</span>
 			</span>

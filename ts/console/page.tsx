@@ -131,7 +131,7 @@ export function Page(props: {
 	const roles = at.at === 'roles'
 	const directory = directories[at.at]
 	const detail = at.who !== null
-	const hasActions = directory !== undefined && !directory.readOnly && (!detail || teams || groups)
+	const hasActions = at.at === 'tenants' || (directory !== undefined && !directory.readOnly && (!detail || teams || groups))
 	const backLabel = `Back to ${directory?.label ?? 'holders'}`
 	const searchLabel = `Search ${directory?.label ?? 'tenants'}`
 	const maySearch = directory === undefined ? mayListTenants : directory.method === undefined || may(directory.method)
@@ -189,11 +189,6 @@ export function Page(props: {
 			who={me.data?.alias ?? ''}
 			onSignOut={props.onSignOut}
 			fillContent={at.at === 'tenants' || directory !== undefined}
-			navigationAction={at.at === 'tenants' ? {
-				label: 'Add tenant', disabled: !may('/roster.TenantService/Add'), onClick: () => setAdding(true),
-				icon: <svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5"
-					strokeLinecap="round" aria-hidden="true"><path d="M8 3.5v9m-4.5-4.5h9" /></svg>,
-			} : undefined}
 			topbar={
 				<div className="console-topbar-row">
 					{detail ? (
@@ -223,7 +218,13 @@ export function Page(props: {
 						</FindBar>
 					)}
 					{(sites || teams || groups || roles) && detail && <div className="console-topbar-detail-title" ref={setDetailTitle} />}
-					{hasActions && <div className="console-topbar-actions" ref={setActionTarget} />}
+					{hasActions && <div className="console-topbar-actions" ref={setActionTarget}>
+						{at.at === 'tenants' && <Button type="button" variant="toolbar" className="console-topbar-add" aria-label="Add tenant"
+							aria-haspopup="dialog" title="Add tenant" disabled={!may('/roster.TenantService/Add')} onClick={() => setAdding(true)}>
+							<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5"
+								strokeLinecap="round" aria-hidden="true"><path d="M8 3.5v9m-4.5-4.5h9" /></svg>
+						</Button>}
+					</div>}
 				</div>
 			}
 		>
