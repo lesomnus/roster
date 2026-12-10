@@ -83,12 +83,14 @@ down*.
 
 `standing.Methods` is what the app's role at roster holds for all of this:
 `HolderService/Get`, `SyncService/Watch`, `EmailService/List` and
-`EmailService/Get`. It is the part of the role this package asks for; an app
+`EmailService/Get` -- and `HolderService/Portrait`, a person's picture, which a
+page of the app draws beside the name it read and which is asked of its own
+method. It is the part of the role this package asks for; an app
 adds what it asks itself -- Loft adds the password check and the tenant read.
 
 ```sh
 roster --as admin app install --tenant acme \
-  --allow /roster.HolderService/Get,/roster.SyncService/Watch,/roster.EmailService/List,/roster.EmailService/Get \
+  --allow /roster.HolderService/Get,/roster.HolderService/Portrait,/roster.SyncService/Watch,/roster.EmailService/List,/roster.EmailService/Get \
   levyan
 ```
 

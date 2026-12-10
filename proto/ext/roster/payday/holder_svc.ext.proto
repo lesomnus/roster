@@ -39,14 +39,14 @@ service HolderService {
   //
   // # A picture somewhere else takes the portrait away
   //
-  // `profile.picture` and `portrait` are one picture in two forms: where it
+  // `profile.picture` and the portrait are one picture in two forms: where it
   // is, and roster's copy. A profile naming a **different** picture leaves the
   // copy depicting the old one, and a screen that prefers the copy -- because
-  // it needs no fetch -- would go on drawing the picture somebody just
-  // replaced. So a write that changes `profile.picture` clears `portrait`, and
-  // the URL is checked when it changes: https, which a page fetches as it is
-  // and which no page can run. A value written before that rule is left alone
-  // until somebody changes it.
+  // it is roster's own -- would go on drawing the picture somebody just
+  // replaced. So a write that changes `profile.picture` takes away both
+  // `portrait_small` and `portrait_large`, and the URL is checked when it
+  // changes: https, which a page fetches as it is and which no page can run.
+  // A value written before that rule is left alone until somebody changes it.
   rpc Update(HolderUpdateRequest) returns (Holder);
 
   // Realias changes what a person is written as: `@contoso/alice` becomes
@@ -244,6 +244,33 @@ service HolderService {
   // the version it was read under, as `Update` does.
   rpc Portray(HolderPortrayRequest) returns (Holder);
 
+  // Portrait answers somebody's picture: the JPEG of the size asked for,
+  // roster's own rendering of it.
+  //
+  // # Why it is not `Get`
+  //
+  // Seeing somebody's face is granted apart from reading their row. A role,
+  // a key or a delegation that names `HolderService/Get` and is to show
+  // pictures names `HolderService/Portrait` too; `HolderService/*` has it.
+  // So a service that reads people to provision them need never see one,
+  // and a page asks whether it may (`may`) and draws a placeholder, with no
+  // request, where it may not. Everybody sees their own (`self-service`).
+  //
+  // Whose it answers is `Get`'s answer: the person is read through the wall
+  // as `Get` reads them, as the caller, so somebody the caller cannot see is
+  // answered as `Get` answers them. Somebody with no picture is `NotFound`,
+  // and so is a picture whose file the store has lost -- a restore of the
+  // database alone, or a pass -- which the log says at WARN.
+  //
+  // # And over HTTP, as an image
+  //
+  // `GET /portraits/{holder}/{size}`, on `server.http`, `admin.http` and
+  // `control.http`, is this call's second transport: the same chain, asked of
+  // this method (`docs/usage/permissions.md`). A page puts it in
+  // `<img src>`; a page that cannot -- the sandbox, the account page -- calls
+  // this and draws a `blob:` URL of the answer.
+  rpc Portrait(HolderPortraitRequest) returns (HolderPortraitResponse);
+
   // Provision makes somebody a directory says exists: the person, their
   // identity at the connection that directory provisions through, and their
   // address -- in one write, or none of it.
@@ -418,7 +445,7 @@ message HolderFillRequest {
 
 message HolderFillResponse {
   // They have no picture after this call -- no `profile.picture` and no
-  // `portrait` -- so an image handed over now would be kept.
+  // portrait -- so an image handed over now would be kept.
   bool pictureless = 1 [features.field_presence = IMPLICIT];
 
   // They have no display name after this call, so a name handed over now
@@ -442,6 +469,40 @@ message HolderPortrayRequest {
   // call that ran out of time is, not as an image refused. Empty takes their
   // picture away.
   bytes image = 8 [features.field_presence = IMPLICIT];
+}
+
+message HolderPortraitRequest {
+  HolderRef ref = 1;
+
+  // Which of the two. Unspecified is the small one.
+  PortraitSize size = 2 [features.field_presence = IMPLICIT];
+}
+
+// PortraitSize is which rendering of somebody's picture: what
+// `Holder.portrait_small` and `portrait_large` refer to.
+enum PortraitSize {
+  PORTRAIT_SIZE_UNSPECIFIED = 0;
+
+  // 128 pixels a side, or the image's own side where that is smaller: for a
+  // person drawn at 64 CSS pixels or less.
+  PORTRAIT_SIZE_SMALL = 1;
+
+  // 512 pixels a side, or the image's own side where that is smaller: for a
+  // person drawn larger.
+  PORTRAIT_SIZE_LARGE = 2;
+}
+
+message HolderPortraitResponse {
+  // The JPEG.
+  bytes image = 1 [features.field_presence = IMPLICIT];
+
+  // What `image` is: `image/jpeg`.
+  string media_type = 2 [features.field_presence = IMPLICIT];
+
+  // The digest the row holds for this size, which names these bytes: a page
+  // keeps what it drew by it, and a row whose digest has moved is a picture
+  // to fetch again.
+  string digest = 3 [features.field_presence = IMPLICIT];
 }
 
 message HolderSearchRequest {

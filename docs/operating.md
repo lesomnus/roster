@@ -67,6 +67,7 @@ them in one place.
 | a person's rows -- their addresses, numbers, accounts at a provider, secrets, badges, keys, sessions, memberships and bindings | `holder.forget_after` after they are erased, or `roster forget`. Their own row stays, blank ([Destroying somebody](#destroying-somebody-which-an-erase-does-not)) |
 | a closed tenant's rows | `tenant.restore_within` after the close, or by hand. The tenant's own row stays, blank ([A tenant leaving](#a-tenant-leaving)) |
 | `consent` | `consent.keep` after the person's erase |
+| a plane's files (`flob_*`, or `assets.dir`), a person's picture | the files' pass every `assets.every` (an hour), of a file no row refers to once it has waited `assets.hold` (a day): a picture replaced or taken away. A person forgotten, or a tenant destroyed, takes theirs at once ([Pictures](#pictures)) |
 
 **What is erased over the wire is kept as a row for good**, but for what those
 destroy: a binding, a membership, a role, a group, a team, a site, an identity,
@@ -124,9 +125,12 @@ falling back.
 
 **`db.migrate` is off by default**, and `serve` then looks at the database before
 it answers anything and refuses one that is not the shape `internal/ent`
-describes, printing the SQL that is missing. That is what you want N replicas of;
-run the migration as its own step. `control.db.migrate` is the same switch for the
-other plane, and both are read. `roster init` is that step for a new deployment:
+describes, printing the SQL that is missing -- and, after it, one whose file
+store's tables (`flob_*`, [Pictures](#pictures)) are not there or not this
+build's, naming the plane and the tables; with `assets.dir` the data plane's
+are not asked after, and the control plane's always are. That is what you want
+N replicas of; run the migration as its own step. `control.db.migrate` is the
+same switch for the other plane, and both are read. `roster init` is that step for a new deployment:
 it makes both planes' tables whatever the switches say, since no other command
 is. The others that make tables ask them first -- `serve`, `login provision`,
 `resources apply` and `control key add` make a plane's only where its switch
@@ -296,6 +300,13 @@ to say.
 | --- | --- |
 | `vouch.keys` | what every second factor's seed is sealed under ([below](#passwords-and-what-closes-an-account)). Restored without the key a seed was sealed with, the people who enrolled have a factor nobody can check |
 | `audit.checkpoints.key`, the archive and its witnesses | the trail's own account of itself ([The audit trail](#the-audit-trail)): kept apart from the database on purpose, so each is backed up as itself. A database restored behind its archive is accepted as a restore, and that section says how |
+
+**A person's picture is in the database**, as two files the row refers to by
+digest, unless `assets.dir` names a directory for the data plane's: then that
+directory is a third thing to back up, from the same moment as the database. A
+database restored without the files its rows refer to draws no picture for
+those people, and says so at WARN, naming the person and the file, each time one
+is asked for ([Pictures](#pictures)).
 
 `login.seal` and the keys the consumers hold are not on the list: with another
 seal people sign in again and lose nothing, and `roster login provision` mints a
@@ -1855,11 +1866,71 @@ other:
   Google sign-in is a moment ago only when Google has just asked them -- which it
   does in a browser it has not signed in, such as a private window.
 
+### Pictures
+
+A person's picture is kept twice, at 128 and at 512 pixels a side (or the
+image's own side where it is smaller), as JPEGs roster renders from what it is
+handed -- by the person (`HolderService.Portray`), an administrator, or a front
+door filling a blank (below). The row carries no image: `portrait_small` and
+`portrait_large` refer to two files in the plane's file store by digest
+([entity.md](entity.md)). The data plane's store is `assets.dir` where it is
+written and the data plane's own database otherwise, in tables a migration
+(`roster init`, or a start with `db.migrate: true`) makes beside roster's
+(`flob_*`); the control plane's, an operator's picture, is
+the control plane's database always. payday's `assets.database: true` is that
+default written out, so the line an operator writes, if any, is `dir`; both
+together refuse the start.
+
+**Read by a method of its own.** The bytes are `HolderService/Portrait`, which
+the policy asks by its own name: seeing somebody's face is granted apart from
+reading their row. **A role, key or delegation that names `HolderService/Get`
+and is to show pictures names `HolderService/Portrait` too; `HolderService/*`
+has it.** Everybody may read their own, as they may `Get` their own row.
+Whose picture a caller may ask for is whom `Get` answers: somebody they may not
+read is `NotFound`, as `Get` is.
+
+**And at an address, for a browser.** `server.http`, where the user console is,
+`admin.http`, where the admin console is, and `control.http` each answer
+
+```
+GET /portraits/{holder}/{size}?v={digest}
+```
+
+`{holder}` the person's identifier as roster writes one, `{size}` `small` or
+`large`, and `v`, which may be left out, the digest the row holds for that
+size. It is `HolderService/Portrait` over HTTP, served through that listener's
+own chain: its limiter counts it, the access record has it, and the policy is
+asked it. A browser sends no `payday-identity` with an
+image, and a session with none is served as its cookie's: the picture is
+answered to whoever's cookie the browser holds, which, for a picture of
+somebody else, is right -- it is who is looking. A picture is `image/jpeg`,
+inline, `X-Content-Type-Options: nosniff`, with the digest as its `ETag`; one
+asked for at the digest the row holds is `Cache-Control: private,
+max-age=31536000, immutable`, so a page of a hundred people is fetched once a
+browser, and one asked for otherwise is `private, no-cache`. The admin console's
+or the user console's own build may not have a `portraits` of its own: `serve` refuses to start, naming
+the setting. **With `limit` set on a listener**, a page of people drawn for the
+first time is a call a picture, as many as the page shows.
+
+**A picture replaced is not erased where it is written.** It is a file no row
+refers to, and the files' pass takes it after `assets.hold`. Forgetting
+somebody erases theirs once their row is blank, and destroying a tenant empties
+its store.
+
+**From a build that kept the picture on the row**: the migration carries
+every picture into the store -- the largest it kept, the 128, written into both
+fields, so a carried picture's 512 is its 128 until the person picks one again
+-- and empties the old `portrait` column a row at a time, in the statement that
+writes the two fields. Stopped anywhere, it is run again and carries what is
+left, nothing twice. A value it cannot read as a picture is left in the column
+and said at WARN with the person's identifier. The column stays, empty, on
+both databases.
+
 ### A picture from the directory
 
 A tenant may have a sign-in fill what its people's profiles lack: a display
-name, and a picture, which roster keeps at the sizes a screen draws
-(`Holder.portrait`, [entity.md](entity.md)). It is the **tenant's** setting,
+name, and a picture, which roster keeps at the two sizes a screen draws
+(`portrait_small` and `portrait_large`, [entity.md](entity.md); § *Pictures*). It is the **tenant's** setting,
 `config.profile`, because tenants differ on it -- one wants nothing copied out of
 its directory, one keeps its pictures in Entra, where Teams puts them, one
 keeps them in Slack:
@@ -1902,11 +1973,11 @@ before it sends it. roster's own do -- the admin console, the user console and t
 account app draw a larger image to 2048 pixels on its longer side, the way up the
 person sees it, and send that. Rendering is the serving process's memory for as long as it
 takes -- the image decoded whole -- and what a file weighs says little of that:
-the largest image there is costs up to 74 MiB for a second or two, as twenty-five
+the largest image there is costs up to 85 MiB for a second or two, as twenty-five
 kibibytes of progressive JPEG. So a process renders **two at once**, and a call
 beyond those waits its turn for as long as the call lasts; one that ends waiting
 is answered as a call that ran out of time is, and the next sign-in, or the next
-try, sends the image again. About 150 MiB is the most pictures take of a process,
+try, sends the image again. About 170 MiB is the most pictures take of a process,
 whoever sends what.
 
 **Entra: the consent before the scope.** A scope added to a connection is asked

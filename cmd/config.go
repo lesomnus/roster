@@ -188,26 +188,30 @@ type Config struct {
 	// from.
 	Audit config.AuditConfig `yaml:"audit"`
 
-	// Assets is where the files rows refer to are kept, and how much of one is
-	// taken. Empty is none, which is every deployment of roster today: nothing
-	// is served at `assets.path`, the gate has nowhere to claim a file, and no
-	// pass runs over the files. With `dir`, the files are served on
-	// `server.http` and on no other listener, and a `dir` with no
-	// `server.http.addr` is refused as the server starts ([Server.Http]).
+	// Assets is where the files rows refer to are kept -- a person's
+	// picture, at two sizes -- and how much of one is taken.
 	//
-	// payday's, as `audit` is: the store, the handler and the pass are
-	// payday's, and what is roster's is that it has the block. No entity of
-	// roster's holds a `payday.Asset` yet, so nothing roster writes claims a
-	// file. The data plane's alone: the nested build that raises the control
-	// plane is handed a config with no `assets`, so it keeps none. See
+	// `dir` names a directory for the data plane's; left out, which is the
+	// default, they are kept in the data plane's own database, beside the
+	// rows that refer to them. The control plane keeps its own in its own
+	// database whatever this says, with the numbers written here (`files.go`).
+	// A backup is then the database; with `dir`, it is the database and the
+	// directory, from the same moment (`docs/operating.md` § *Pictures*).
+	//
+	// payday's, as `audit` is: the store and the pass over the files are
+	// payday's. Nothing of payday's serves a file here, so `path` serves
+	// nothing: it is the start of the `ref.url` a row keeps, which says where
+	// the store keeps a file and is not a link roster answers. A picture is
+	// read by `HolderService/Portrait`. See
 	// `docs/guide/files.md` in payday.
 	Assets config.AssetsConfig `yaml:"assets"`
 
-	// AssetStores is where the files are kept in place of `assets.dir`, the
-	// rest of the block applying: memory, for the sandbox. Handed in by code
-	// and never written in the file, as [Config.Admission] is not: a store in
-	// memory is one whose files are gone with the process, and a deployment
-	// that wrote it by mistake would find out at its first restart.
+	// AssetStores is where the data plane's files are kept in place of
+	// `assets.dir` and the database, the rest of the block applying: memory,
+	// for a test that wants it. Handed in by code and never written in the
+	// file, as [Config.Admission] is not: a store in memory is one whose
+	// files are gone with the process, and a deployment that wrote it by
+	// mistake would find out at its first restart.
 	AssetStores flob.Stores `yaml:"-"`
 
 	// Host is what this deployment needs to check that a hostname is a tenant's.

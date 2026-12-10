@@ -13,6 +13,7 @@ A **role** is a list of methods. A **binding** attaches one to somebody.
 
 ```sh
 roster --as admin role add @newco/support '{"methods":["/roster.HolderService/Get",
+                                            "/roster.HolderService/Portrait",
                                             "/roster.HolderService/List"]}'
 
 echo '{"role":  {"slug":{"alias":"support","tenant":{"alias":"newco"}}},
@@ -31,6 +32,15 @@ in either half:
 
 A pattern is evaluated rather than expanded, so two replicas on different
 versions agree about what somebody holds.
+
+**A person's picture is a method of its own.** Reading somebody's row is
+`HolderService/Get`; seeing their face is `HolderService/Portrait`, which
+answers the picture's bytes, and which a page asks before it draws one -- with
+nothing to ask about, it draws the placeholder. So a role, key or delegation
+that names `HolderService/Get` and is to show pictures names
+`HolderService/Portrait` too; `HolderService/*` has it. Whom it answers about
+is whom `Get` does, and everybody may see their own
+([What somebody does to their own account](#what-somebody-does-to-their-own-account)).
 
 A role is given more with `role widen`, which adds methods and takes none away
 -- one it already holds, or a pattern of it covers, is not added twice:
@@ -215,7 +225,7 @@ roster --as admin site add @newco/eu
 
 roster --as admin role add @newco/eu-support \
   '{"site":{"slug":{"alias":"eu","tenant":{"alias":"newco"}}},
-    "methods":["/roster.HolderService/Get"]}'
+    "methods":["/roster.HolderService/Get","/roster.HolderService/Portrait"]}'
 
 echo '{"role":  {"slug":{"alias":"eu-support","tenant":{"alias":"newco"}}},
        "holder":{"slug": {"alias":"alice",     "tenant":{"alias":"newco"}}},
@@ -786,10 +796,11 @@ roster --as admin role get @newco/self-service
 
 ```
 …
-methods      (22)
+methods      (23)
   /roster.HolderService/Get
   /roster.HolderService/Update
   /roster.HolderService/Portray
+  /roster.HolderService/Portrait
   /roster.EmailService/Get
   /roster.EmailService/List
   /roster.EmailService/Add

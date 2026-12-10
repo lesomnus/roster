@@ -72,6 +72,8 @@ func provisioned(t *testing.T, enrol string) (key, role []string) {
 	x.NoError(err)
 	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
 	x.NoError(entmigrate.NewSchema(s.Control.Drv).Create(ctx))
+	x.NoError(s.MakeFileTables(ctx))
+	x.NoError(s.Control.MakeFileTables(ctx))
 	tn, err := s.Ungated.Tenant().Add(ctx, app.TenantAddRequest_builder{Alias: "contoso"}.Build())
 	x.NoError(err)
 
@@ -286,6 +288,8 @@ func TestTheLoginAppsKeyReadsATenantAsWhoThatTenantNominated(t *testing.T) {
 	x.NoError(err)
 	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
 	x.NoError(entmigrate.NewSchema(s.Control.Drv).Create(ctx))
+	x.NoError(s.MakeFileTables(ctx))
+	x.NoError(s.Control.MakeFileTables(ctx))
 	ids := map[string][]byte{}
 	for _, alias := range []string{"contoso", "fabrikam"} {
 		tn, err := s.Ungated.Tenant().Add(ctx, app.TenantAddRequest_builder{Alias: alias}.Build())
@@ -400,6 +404,8 @@ func TestProvisionAgainBindsNothingTwiceAndLeavesOtherAppsAlone(t *testing.T) {
 	x.NoError(err)
 	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
 	x.NoError(entmigrate.NewSchema(s.Control.Drv).Create(ctx))
+	x.NoError(s.MakeFileTables(ctx))
+	x.NoError(s.Control.MakeFileTables(ctx))
 
 	tn, err := s.Ungated.Tenant().Add(ctx, app.TenantAddRequest_builder{Alias: "contoso"}.Build())
 	x.NoError(err)
@@ -482,6 +488,8 @@ func TestAFrontDoorsOwnRowsAreDeclared(t *testing.T) {
 	x.NoError(err)
 	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
 	x.NoError(entmigrate.NewSchema(s.Control.Drv).Create(ctx))
+	x.NoError(s.MakeFileTables(ctx))
+	x.NoError(s.Control.MakeFileTables(ctx))
 	tn, err := s.Ungated.Tenant().Add(ctx, app.TenantAddRequest_builder{Alias: "contoso"}.Build())
 	x.NoError(err)
 	at := app.TenantRef_builder{Id: tn.GetId()}.Build()

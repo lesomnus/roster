@@ -5,18 +5,24 @@ import (
 	"context"
 	"image"
 	"image/color"
+	"image/jpeg"
 	"image/png"
+	"strings"
 	"testing"
 
 	"github.com/lesomnus/z"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/encoding/protowire"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/lesomnus/payday/pdid"
+	"github.com/lesomnus/payday/pdpb"
 
 	"github.com/lesomnus/roster/cmd"
 	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/portrait"
 )
 
 // face is an image somebody might hand over: a square PNG of one colour.
@@ -34,18 +40,31 @@ func face(t *testing.T, side int, c color.Color) []byte {
 	return b.Bytes()
 }
 
-// pictured is somebody's picture as it is stored, read past every layer that
-// would cut it down.
-func (b *built) pictured(t *testing.T, ctx context.Context, who pdid.Id) (*app.Profile, []uint32) {
+// pictured is somebody's picture as it is kept, read past every layer that
+// would cut it down: their profile, and the sides of the two files their row
+// refers to, read out of the plane's store -- small first -- or none.
+func (b *built) pictured(t *testing.T, ctx context.Context, who pdid.Id) (*app.Profile, []int) {
 	t.Helper()
+	x := require.New(t)
 	v, err := b.Ungated.Holder().Get(ctx, app.HolderGetRequest_builder{
 		Ref: app.HolderRef_builder{Id: who.Bytes()}.Build(),
 	}.Build())
-	require.NoError(t, err)
+	x.NoError(err)
 
-	sizes := []uint32{}
-	for _, r := range v.GetPortrait().GetRenditions() {
-		sizes = append(sizes, r.GetSize())
+	sizes := []int{}
+	for _, a := range []*pdpb.Asset{v.GetPortraitSmall(), v.GetPortraitLarge()} {
+		if !a.HasRef() {
+			continue
+		}
+		tenant, err := pdid.From(v.GetTenant().GetId())
+		x.NoError(err)
+		f, _, _, err := b.Assets.Open(ctx, tenant, a.GetRef().GetDigest())
+		x.NoError(err, "the row refers to a file the store does not have")
+		m, err := jpeg.Decode(f)
+		f.Close()
+		x.NoError(err)
+		x.Equal(m.Bounds().Dx(), m.Bounds().Dy(), "a picture is square")
+		sizes = append(sizes, m.Bounds().Dx())
 	}
 
 	return v.GetProfile(), sizes
@@ -106,7 +125,7 @@ func TestFillWritesOnlyTheBlanks(t *testing.T) {
 		p, sizes := b.pictured(t, ctx, dana)
 		x.Equal("Dana Scully", p.GetDisplayName())
 		x.Equal("https://lh3.example/dana=s96-c", p.GetPicture())
-		x.Equal([]uint32{32, 64, 128}, sizes)
+		x.Equal([]int{portrait.Small, 200}, sizes)
 	})
 
 	t.Run("and what is there stays", func(t *testing.T) {
@@ -127,14 +146,14 @@ func TestFillWritesOnlyTheBlanks(t *testing.T) {
 		p, sizes := b.pictured(t, ctx, erin)
 		x.Equal("Erin H.", p.GetDisplayName(), "a name somebody chose was replaced")
 		x.Equal("robots", p.GetDepartment(), "the rest of the profile was lost")
-		x.Equal([]uint32{32, 64}, sizes)
+		x.Equal([]int{64, 64}, sizes)
 
 		// A second picture for somebody who has one is not kept.
 		res, err := c.Fill(door, app.HolderFillRequest_builder{Ref: ref(erin), Image: face(t, 200, color.White)}.Build())
 		x.NoError(err)
 		x.False(res.GetPictureless())
 		_, sizes = b.pictured(t, ctx, erin)
-		x.Equal([]uint32{32, 64}, sizes, "a picture was replaced by a sign-in")
+		x.Equal([]int{64, 64}, sizes, "a picture was replaced by a sign-in")
 	})
 
 	// A URL somebody typed is their picture, though roster has no copy of it.
@@ -240,7 +259,7 @@ func TestPortrayKeepsAnImageOrTakesItAway(t *testing.T) {
 	}.Build())
 	x.NoError(err)
 	p, sizes := b.pictured(t, ctx, who)
-	x.Equal([]uint32{32, 64, 128}, sizes)
+	x.Equal([]int{portrait.Small, 300}, sizes)
 	x.Empty(p.GetPicture(), "the URL of another picture was left beside this one")
 	x.Equal("Hana", p.GetDisplayName(), "the rest of the profile was lost")
 
@@ -300,11 +319,11 @@ func TestAProfileNamingAnotherPictureTakesThePortraitAway(t *testing.T) {
 
 	x.NoError(update(app.Profile_builder{DisplayName: "Ines"}.Build()))
 	_, sizes := b.pictured(t, ctx, who)
-	x.Len(sizes, 3, "a profile write that named no other picture took the portrait")
+	x.Len(sizes, 2, "a profile write that named no other picture took the portrait")
 
 	x.Equal(codes.InvalidArgument, status.Code(update(app.Profile_builder{Picture: "javascript:alert(1)"}.Build())))
 	_, sizes = b.pictured(t, ctx, who)
-	x.Len(sizes, 3)
+	x.Len(sizes, 2)
 
 	x.NoError(update(app.Profile_builder{Picture: "https://example.com/ines.jpg"}.Build()))
 	p, sizes := b.pictured(t, ctx, who)
@@ -322,7 +341,9 @@ func TestAProfileNamingAnotherPictureTakesThePortraitAway(t *testing.T) {
 	x.NoError(update(app.Profile_builder{DisplayName: "Ines", Picture: "a picture"}.Build()))
 }
 
-// TestAPortraitIsNotHandedOver: what is on a row is what roster rendered.
+// TestAPortraitIsNotHandedOver: what a row refers to is what roster rendered
+// and kept, and a caller names no file of its own there (the fields are
+// stamped).
 func TestAPortraitIsNotHandedOver(t *testing.T) {
 	x := require.New(t)
 	b, ctx := build(t)
@@ -333,9 +354,7 @@ func TestAPortraitIsNotHandedOver(t *testing.T) {
 
 	_, err := c.Add(as, app.HolderAddRequest_builder{
 		Tenant: at, Alias: "jo",
-		Portrait: app.Portrait_builder{Renditions: []*app.Rendition{
-			app.Rendition_builder{Size: 32, Uri: "data:image/jpeg;base64,AAAA"}.Build(),
-		}}.Build(),
+		PortraitSmall: pdpb.Asset_builder{Ref: pdpb.Asset_Ref_builder{Digest: "sha256:" + strings.Repeat("0", 64)}.Build()}.Build(),
 	}.Build())
 	x.Equal(codes.InvalidArgument, status.Code(err))
 
@@ -345,68 +364,93 @@ func TestAPortraitIsNotHandedOver(t *testing.T) {
 	x.Equal(codes.InvalidArgument, status.Code(err))
 }
 
-// TestAPageCarriesOneSizeOfEach: a hundred people at every size is a megabyte a
-// page drawing them small has no use for, so a page carries one, and `Get`
-// carries all of them.
-func TestAPageCarriesOneSizeOfEach(t *testing.T) {
-	x := require.New(t)
+// TestACallerHasNoWayToNameAPortrait: what `TestAPortraitIsNotHandedOver`
+// holds `Add` to, held for the other two writes of a row, over the wire, by a
+// caller who may do anything in the tenant, naming a file that is there in the
+// tenant -- somebody else's picture -- so that nothing but the way in stands
+// between the caller and the row. `HolderService` serves no `AddMany`.
+//
+//   - `Patch` naming either field is `Unimplemented`: it is not served to a
+//     caller at all (it is how the servers write). The day it is served, this
+//     fails here, and the stamp on the two fields is what must refuse it.
+//   - `Update` has no field for either: its message is `ref`, `date_updated`,
+//     `profile` and `data`. The two sent anyway, by the row's field numbers
+//     (21, 22) as fields it does not know, are dropped, the call is answered,
+//     and the row still refers to its own two files. The day `Update` grows a
+//     field at either number, this is where it is noticed.
+//
+// The stamp itself, asked in process, is payday's, and tested there.
+func TestACallerHasNoWayToNameAPortrait(t *testing.T) {
 	b, ctx := build(t)
-	conn := served(t, b.Server)
-	c := app.NewHolderServiceClient(conn)
+	c := app.NewHolderServiceClient(served(t, b.Server))
 	b.mayAnything(b.ContosoUser, b.Contoso)
 	as := asOverTheWire(ctx, b.ContosoUser)
 
-	people := []pdid.Id{}
-	for _, alias := range []string{"pat-kim", "pat-lee"} {
-		who := b.holder(t, ctx, b.Contoso, alias)
-		_, err := c.Fill(as, app.HolderFillRequest_builder{
-			Ref: app.HolderRef_builder{Id: who.Bytes()}.Build(), Image: face(t, 256, color.White),
-		}.Build())
-		x.NoError(err)
-		people = append(people, who)
+	jo, err := b.Ungated.Holder().Add(ctx, app.HolderAddRequest_builder{
+		Tenant: app.TenantRef_builder{Id: b.Contoso.Bytes()}.Build(), Alias: "jo",
+	}.Build())
+	require.NoError(t, err)
+	theirs := b.portrayed(t, ctx, pdid.Id(jo.GetId()), 200)
+	mine := b.portrayed(t, ctx, b.ContosoUser, 300)
+	ref := app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build()
+
+	// The files named are there, in this tenant.
+	for _, a := range []*pdpb.Asset{theirs.GetPortraitSmall(), theirs.GetPortraitLarge()} {
+		f, _, _, err := b.Assets.Open(ctx, b.Contoso, a.GetRef().GetDigest())
+		require.NoError(t, err)
+		f.Close()
 	}
-	paged := func(t *testing.T, vs []*app.Holder) {
-		t.Helper()
-		n := 0
-		for _, v := range vs {
-			if !v.HasPortrait() {
-				continue
-			}
-			n++
-			require.Len(t, v.GetPortrait().GetRenditions(), 1)
-			require.Equal(t, uint32(64), v.GetPortrait().GetRenditions()[0].GetSize())
-		}
-		require.Equal(t, len(people), n)
+	named := func(a *pdpb.Asset) *pdpb.Asset {
+		return pdpb.Asset_builder{Ref: pdpb.Asset_Ref_builder{Digest: a.GetRef().GetDigest()}.Build()}.Build()
+	}
+	unknown := func(n protowire.Number, a *pdpb.Asset) []byte {
+		m, err := proto.Marshal(named(a))
+		require.NoError(t, err)
+		return protowire.AppendBytes(protowire.AppendTag(nil, n, protowire.BytesType), m)
 	}
 
-	t.Run("List", func(t *testing.T) {
-		res, err := c.List(as, app.HolderListRequest_builder{}.Build())
-		require.NoError(t, err)
-		paged(t, res.GetItems())
-	})
-	t.Run("Search", func(t *testing.T) {
-		res, err := c.Search(as, app.HolderSearchRequest_builder{Q: z.Ptr("pat-")}.Build())
-		require.NoError(t, err)
-		paged(t, res.GetItems())
-	})
-	t.Run("Watch", func(t *testing.T) {
-		fs := []*app.HolderFilter{}
-		for _, who := range people {
-			fs = append(fs, app.HolderFilter_builder{Ref: app.HolderRef_builder{Id: who.Bytes()}.Build()}.Build())
-		}
-		w, err := c.Watch(as, app.HolderWatchRequest_builder{Filters: fs}.Build())
-		require.NoError(t, err)
-		first, err := w.Recv()
-		require.NoError(t, err)
-		vs := []*app.Holder{}
-		for _, i := range first.GetItems() {
-			vs = append(vs, i.GetValue())
-		}
-		paged(t, vs)
-	})
-	t.Run("Get", func(t *testing.T) {
-		v, err := c.Get(as, app.HolderGetRequest_builder{Ref: app.HolderRef_builder{Id: people[0].Bytes()}.Build()}.Build())
-		require.NoError(t, err)
-		require.Len(t, v.GetPortrait().GetRenditions(), 3)
-	})
+	for _, w := range []struct {
+		name string
+		want codes.Code
+		do   func() error
+	}{
+		{"Patch portrait_small is not served", codes.Unimplemented, func() error {
+			_, err := c.Patch(as, app.HolderPatchRequest_builder{Ref: ref, PortraitSmall: named(theirs.GetPortraitSmall())}.Build())
+			return err
+		}},
+		{"Patch portrait_large is not served", codes.Unimplemented, func() error {
+			_, err := c.Patch(as, app.HolderPatchRequest_builder{Ref: ref, PortraitLarge: named(theirs.GetPortraitLarge())}.Build())
+			return err
+		}},
+		{"Update carries portrait_small as a field it does not know", codes.OK, func() error {
+			v, err := b.Ungated.Holder().Get(ctx, app.HolderGetRequest_builder{Ref: ref}.Build())
+			if err != nil {
+				return err
+			}
+			req := app.HolderUpdateRequest_builder{Ref: ref, DateUpdated: v.GetDateUpdated()}.Build()
+			req.ProtoReflect().SetUnknown(unknown(21, theirs.GetPortraitSmall()))
+			_, err = c.Update(as, req)
+			return err
+		}},
+		{"Update carries portrait_large as a field it does not know", codes.OK, func() error {
+			v, err := b.Ungated.Holder().Get(ctx, app.HolderGetRequest_builder{Ref: ref}.Build())
+			if err != nil {
+				return err
+			}
+			req := app.HolderUpdateRequest_builder{Ref: ref, DateUpdated: v.GetDateUpdated()}.Build()
+			req.ProtoReflect().SetUnknown(unknown(22, theirs.GetPortraitLarge()))
+			_, err = c.Update(as, req)
+			return err
+		}},
+	} {
+		t.Run(w.name, func(t *testing.T) {
+			x := require.New(t)
+			x.Equal(w.want, status.Code(w.do()))
+
+			v, err := b.Ungated.Holder().Get(ctx, app.HolderGetRequest_builder{Ref: ref}.Build())
+			x.NoError(err)
+			x.Equal(mine.GetPortraitSmall().GetRef().GetDigest(), v.GetPortraitSmall().GetRef().GetDigest(), "the row refers to another file")
+			x.Equal(mine.GetPortraitLarge().GetRef().GetDigest(), v.GetPortraitLarge().GetRef().GetDigest(), "the row refers to another file")
+		})
+	}
 }

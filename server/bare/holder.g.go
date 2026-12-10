@@ -173,9 +173,6 @@ func (st HolderServiceServer) create(ctx context.Context, req *rstr.HolderAddReq
 		q.SetDateDisabled(written(req.GetDateDisabled().AsTime()))
 	}
 	q.SetDirectoryStanding(int32(req.GetDirectoryStanding()))
-	if req.HasPortrait() {
-		q.SetPortrait(req.GetPortrait())
-	}
 	if req.HasDirectorySubject() {
 		q.SetDirectorySubject(req.GetDirectorySubject())
 	}
@@ -184,6 +181,12 @@ func (st HolderServiceServer) create(ctx context.Context, req *rstr.HolderAddReq
 	}
 	if req.HasDirectoryName() {
 		q.SetDirectoryName(req.GetDirectoryName())
+	}
+	if req.HasPortraitSmall() {
+		q.SetPortraitSmall(req.GetPortraitSmall())
+	}
+	if req.HasPortraitLarge() {
+		q.SetPortraitLarge(req.GetPortraitLarge())
 	}
 	return q, ds, nil
 }
@@ -354,9 +357,6 @@ func HolderSelectedFields(m *rstr.HolderSelect) []string {
 	if m.GetDirectoryStanding() {
 		vs = append(vs, entHolder.FieldDirectoryStanding)
 	}
-	if m.GetPortrait() {
-		vs = append(vs, entHolder.FieldPortrait)
-	}
 	if m.GetDirectorySubject() {
 		vs = append(vs, entHolder.FieldDirectorySubject)
 	}
@@ -365,6 +365,12 @@ func HolderSelectedFields(m *rstr.HolderSelect) []string {
 	}
 	if m.GetDirectoryName() {
 		vs = append(vs, entHolder.FieldDirectoryName)
+	}
+	if m.GetPortraitSmall() {
+		vs = append(vs, entHolder.FieldPortraitSmall)
+	}
+	if m.GetPortraitLarge() {
+		vs = append(vs, entHolder.FieldPortraitLarge)
 	}
 
 	return vs
@@ -456,7 +462,7 @@ func HolderGetKey(ctx context.Context, db *ent.Client, ref *rstr.HolderRef) (uui
 var holderOrmEntity = ormpatch.MustEntityOf(rstr.File_roster_payday_holder_proto, "Holder")
 
 var holderPatchColumns = entpatch.Columns{
-	1: entHolder.FieldId, 2: entHolder.TenantColumn, 4: entHolder.FieldAlias, 5: entHolder.FieldName, 6: entHolder.FieldDesc, 7: entHolder.FieldLabels, 13: entHolder.FieldDateUpdated, 14: entHolder.FieldDateErased, 15: entHolder.FieldDateCreated, 9: entHolder.FieldProfile, 10: entHolder.FieldData, 11: entHolder.FieldDateInvalidated, 12: entHolder.FieldDateDisabled, 20: entHolder.FieldDirectoryStanding, 16: entHolder.FieldPortrait, 17: entHolder.FieldDirectorySubject, 18: entHolder.FieldDirectoryAddress, 19: entHolder.FieldDirectoryName}
+	1: entHolder.FieldId, 2: entHolder.TenantColumn, 4: entHolder.FieldAlias, 5: entHolder.FieldName, 6: entHolder.FieldDesc, 7: entHolder.FieldLabels, 13: entHolder.FieldDateUpdated, 14: entHolder.FieldDateErased, 15: entHolder.FieldDateCreated, 9: entHolder.FieldProfile, 10: entHolder.FieldData, 11: entHolder.FieldDateInvalidated, 12: entHolder.FieldDateDisabled, 20: entHolder.FieldDirectoryStanding, 17: entHolder.FieldDirectorySubject, 18: entHolder.FieldDirectoryAddress, 19: entHolder.FieldDirectoryName, 21: entHolder.FieldPortraitSmall, 22: entHolder.FieldPortraitLarge}
 
 func (s HolderServiceServer) apply(ctx context.Context, ref *rstr.HolderRef, doc *patchpb.Patch, by string) (*rstr.Holder, error) {
 	plan := &ormpatch.Plan{Entity: holderOrmEntity}

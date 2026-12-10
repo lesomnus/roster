@@ -435,7 +435,7 @@ func TestNoRoadThatDestroysAHolderLeavesARoleOfRosters(t *testing.T) {
 	x.NoError(err)
 
 	closes(t, ctx, b.Ungated, b.Contoso)
-	_, err = forget.DestroyTenant(ctx, b.Ent, b.Contoso, trail.Policy{}, audit.Contents{}, nil)
+	_, err = forget.DestroyTenant(ctx, b.Ent, b.Assets, b.Contoso, trail.Policy{}, audit.Contents{}, nil)
 	x.NoError(err)
 
 	n, err := b.Ent.Role.Query().Where(entrole.TenantId(b.Contoso.Uuid())).Count(ctx)

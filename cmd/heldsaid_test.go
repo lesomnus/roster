@@ -77,7 +77,7 @@ func TestAHoldOnADestroyedTenantKeepsItsAliasOnTheClockToo(t *testing.T) {
 
 	b.holder(t, ctx, b.Fabrikam, "ivan")
 	closes(t, ctx, b.Ungated, b.Fabrikam)
-	_, err := forget.DestroyTenant(ctx, b.Ent, b.Fabrikam, trail.Policy{}, audit.Contents{}, nil)
+	_, err := forget.DestroyTenant(ctx, b.Ent, b.Assets, b.Fabrikam, trail.Policy{}, audit.Contents{}, nil)
 	x.NoError(err)
 	x.NoError(forget.Hold(ctx, b.Ungated, b.Fabrikam, "a claim that arrived after"))
 
@@ -102,7 +102,7 @@ func TestAHoldOnADestroyedTenantKeepsItsAliasOnTheClockToo(t *testing.T) {
 	}
 
 	// By hand, which is refused, as it was.
-	_, err = forget.DestroyTenant(ctx, b.Ent, b.Fabrikam, trail.Policy{}, audit.Contents{}, nil)
+	_, err = forget.DestroyTenant(ctx, b.Ent, b.Assets, b.Fabrikam, trail.Policy{}, audit.Contents{}, nil)
 	x.ErrorIs(err, forget.ErrHeld, "the hand is not refused under a hold, so there is nothing for the clock to agree with")
 
 	// And on the clock.

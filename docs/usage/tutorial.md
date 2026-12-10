@@ -86,7 +86,7 @@ Alice, with a narrower role:
 ```sh
 roster --as admin holder add @newco/alice '{"name":"Alice Nguyen"}'
 roster --as admin role   add @newco/support \
-  '{"methods":["/roster.HolderService/Get","/roster.HolderService/List","/roster.MeService/Get"]}'
+  '{"methods":["/roster.HolderService/Get","/roster.HolderService/Portrait","/roster.HolderService/List","/roster.MeService/Get"]}'
 
 echo '{"role":  {"slug":{"alias":"support","tenant":{"alias":"newco"}}},
        "holder":{"slug": {"alias":"alice",   "tenant":{"alias":"newco"}}}}' \

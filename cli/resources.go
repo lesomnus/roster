@@ -91,7 +91,7 @@ func newCmdResourcesApply(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command
 				if err := Ready(ctx, s, asked); err != nil {
 					return err
 				}
-			} else if err := ready(ctx, s, c.Db); err != nil {
+			} else if err := ready(ctx, s, c.Db, "data"); err != nil {
 				return err
 			}
 

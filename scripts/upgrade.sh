@@ -238,6 +238,31 @@ at "${before}/roster" key add --tenant acme --holder admin --name kept \
 	|| { cat "${work}/old-key.log" >&2; die "${before} could not mint a key"; }
 [ -s "${work}/run/kept.key" ] || { cat "${work}/old-key.log" >&2; die "${before} printed no key"; }
 
+# And a picture, which BEFORE keeps where it keeps one: NOW keeps it as files
+# in the plane's store, carried there by its migration, and answers the
+# largest BEFORE kept -- its 128 -- at both sizes. A square PNG of 300 pixels,
+# made here, so that nothing about it is a guess.
+python3 - "${work}/run/face.png" <<'PY'
+import struct, sys, zlib
+side = 300
+raw = b"".join(b"\x00" + b"".join(bytes((x % 256, y % 256, 120)) for x in range(side)) for y in range(side))
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
+png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", side, side, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+open(sys.argv[1], "wb").write(png)
+PY
+updated="$(at "${before}/roster" holder get -o json @acme/kim 2>"${work}/old-portray.log" | jq -c .dateUpdated)" \
+	|| { cat "${work}/old-portray.log" >&2; die "${before} cannot read the person it made"; }
+jq -n --argjson at "${updated}" --rawfile face <(base64 -w0 "${work}/run/face.png") \
+	'{dateUpdated: $at, image: $face}' >"${work}/run/portray.json"
+at "${before}/roster" holder portray @acme/kim - <"${work}/run/portray.json" >>"${work}/old-portray.log" 2>&1 \
+	|| { cat "${work}/old-portray.log" >&2; die "${before} could not keep a picture"; }
+at "${before}/roster" holder get -o json @acme/kim 2>>"${work}/old-portray.log" \
+	| jq -r '[.portrait.renditions[]] | max_by(.size) | .uri | sub("^data:image/jpeg;base64,"; "")' \
+	| base64 -d >"${work}/run/kept-128.jpg" \
+	|| { cat "${work}/old-portray.log" >&2; die "${before} kept no picture"; }
+[ -s "${work}/run/kept-128.jpg" ] || die "${before} kept no picture"
+
 start "${before}/roster" "${work}/old-2.log"
 
 # And the trail, written so far, into the archive: what NOW is to find as the
@@ -355,6 +380,17 @@ kept="$(at "${now}/roster" holder get -o json @acme/kim 2>"${work}/new-kim.log" 
 	|| { cat "${work}/new-kim.log" >&2; die "${now} cannot read the person ${before} made"; }
 [ "${kept}" = "${name}" ] || die "the person's name was \"${name}\" and reads back \"${kept}\""
 echo "   the person's name: as it was written"
+
+# The picture, carried: the file NOW answers at each size is the 128 BEFORE
+# kept, byte for byte.
+for size in SMALL LARGE; do
+	at "${now}/roster" holder portrait -o json @acme/kim "{\"size\":\"PORTRAIT_SIZE_${size}\"}" 2>"${work}/new-portrait.log" \
+		| jq -r .image | base64 -d >"${work}/run/now-${size}.jpg" \
+		|| { cat "${work}/new-portrait.log" >&2; die "${now} answers no picture of the person ${before} pictured"; }
+	cmp -s "${work}/run/kept-128.jpg" "${work}/run/now-${size}.jpg" \
+		|| die "the picture ${now} answers at ${size} is not the one ${before} kept"
+done
+echo "   the person's picture: carried, the same bytes at both sizes"
 
 at "${now}/roster" trail verify --full >"${work}/new-trail.log" 2>&1 \
 	|| { cat "${work}/new-trail.log" >&2; die "the archive ${before} wrote is not what its account says"; }

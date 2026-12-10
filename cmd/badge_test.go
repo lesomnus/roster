@@ -587,7 +587,7 @@ func TestAForgottenPersonHasNoBadge(t *testing.T) {
 
 	_, err := b.Ungated.Holder().Erase(ctx, app.HolderRef_builder{Id: park.Bytes()}.Build())
 	x.NoError(err)
-	_, err = forget.Forget(ctx, b.Ent, park, trail.Policy{}, audit.Contents{}, nil)
+	_, err = forget.Forget(ctx, b.Ent, b.Assets, park, trail.Policy{}, audit.Contents{}, nil)
 	x.NoError(err)
 
 	vs, err := b.Ent.Badge.Query().All(ctx)

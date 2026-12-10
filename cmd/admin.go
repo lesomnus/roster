@@ -114,6 +114,10 @@ func Admin(s *Server) (app.Server, error) {
 			core.WithRestoreWithin(s.RestoreWithin),
 			core.WithDelegationLife(s.DelegationLife),
 
+			// The data plane's files, as its rows are: a picture an operator
+			// gives somebody is that person's, in their tenant's store.
+			core.WithAssets(s.Assets),
+
 			// The data plane's kind: the admin port mints `rt_` for a customer's
 			// person, the same key that plane serves through `MeService`.
 			core.WithPrefix(keys.PrefixTenant),
@@ -404,8 +408,11 @@ func (s *Server) GrpcAdmin(ctx context.Context, c Config, opts ...grpc.ServerOpt
 	g := grpc.NewServer(os...)
 
 	// What is served is the stack with a verifier cleared from every answer:
-	// see [answered].
-	Register(g, answered(admin))
+	// see [answered]. Kept with the chain, for the picture's route on
+	// `admin.http` to be served through both ([Server.AdminHttp]).
+	served := answered(admin)
+	Register(g, served)
+	s.adminUnary, s.adminServed = grpcx.ChainUnary(chain.Unary), served
 
 	// Signing in, and who the caller is -- both over the **control plane's**
 	// rows, because a roster operator is a holder of that plane and this port

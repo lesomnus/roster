@@ -63,7 +63,6 @@ import (
 	"log"
 	"log/slog"
 
-	"github.com/lesomnus/flob"
 	drpc "github.com/lesomnus/grpc-dgram"
 	"github.com/lesomnus/grpc-dgram/transport/jsport"
 
@@ -222,14 +221,6 @@ func main() {
 		// nobody can open.
 		SignIn: cmd.SignInConfig{Enabled: true},
 
-		// Files in memory, gone with the page as its database is. There is no
-		// listener in a page, so nothing is uploaded to it: a file would be
-		// written `embedded`, inside the call, and the gate claims it as the
-		// server's does. No entity of roster's holds one yet, so today this
-		// is a store nothing writes to, and the files' pass is never run
-		// here: the sandbox runs no loops.
-		AssetStores: flob.NewMemStores(),
-
 		Control: cmd.ControlConfig{
 			Db: config.DbConfig{Driver: "sqlite3-wasm", Dsn: "file:/control?vfs=memdb", MaxOpenConns: 1},
 		},
@@ -253,6 +244,22 @@ func main() {
 		log.Fatal(err)
 	}
 	if err := schema.Load(ctx, s.Control.Db); err != nil {
+		log.Fatal(err)
+	}
+
+	// And each plane's files where a deployment that names no directory keeps
+	// them, in its own database: a person's picture, which `Portray` writes
+	// into the store and `Portrait` reads out of it, as a server does. The
+	// page draws it from `Portrait`, since there is no listener here to
+	// serve the route (`ts/lib/picture.tsx`). The script has flob's tables,
+	// since a migration makes them; flob is asked all the same, as a
+	// migration asks it, for the row it checks their layout by, which is no
+	// table and so no part of the script. The sandbox runs no loops, so no
+	// pass takes a picture replaced: it is gone with the page.
+	if err := s.MakeFileTables(ctx); err != nil {
+		log.Fatal(err)
+	}
+	if err := s.Control.MakeFileTables(ctx); err != nil {
 		log.Fatal(err)
 	}
 

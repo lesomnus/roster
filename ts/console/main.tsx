@@ -25,6 +25,7 @@ import { MeService } from '#gen/app/me_pb.js'
 import { events } from '#gen/events.js'
 import { caller, type Caller } from '#lib/caller.js'
 import { writes, type Writes } from '#lib/client.js'
+import { PicturesFrom, type Pictures } from '#lib/picture.js'
 import { letGo, nobody, open, stillHere } from '#lib/store.js'
 import { left, Second, type Left } from '#lib/second.js'
 import { Page } from './page.js'
@@ -65,6 +66,13 @@ import '#lib/style.css'
 // bundler substitutes rather than a guess about a URL.
 const ADDR: string =
 	import.meta.env['VITE_ADDR'] ?? (import.meta.env.DEV ? 'http://localhost:8081' : location.origin)
+
+/**
+ * Where pictures are read from (`#lib/picture.js`): the route on the listener
+ * the RPCs are on, which the browser sends the session's cookie to; and in the
+ * sandbox, which has no listener, the call.
+ */
+const pictures: Pictures = import.meta.env['VITE_SANDBOX'] === undefined ? { route: ADDR } : { call: true }
 
 const root = createRoot(document.getElementById('root') as HTMLElement)
 
@@ -370,7 +378,7 @@ async function run(transport: Transport): Promise<void> {
 		said?: string,
 	): void => {
 		root.render(
-			<StrictMode><AppUI>
+			<StrictMode><AppUI><PicturesFrom.Provider value={pictures}>
 				<Provider app={app}>
 					<AdminRouting><Shell
 						signedIn={signedIn}
@@ -382,7 +390,7 @@ async function run(transport: Transport): Promise<void> {
 						said={said}
 					/></AdminRouting>
 				</Provider>
-			</AppUI></StrictMode>,
+			</PicturesFrom.Provider></AppUI></StrictMode>,
 		)
 	}
 

@@ -4,6 +4,7 @@ package payday;
 
 import "google/protobuf/any.proto";
 import "google/protobuf/timestamp.proto";
+import "payday/asset.proto";
 
 // What this app adds to payday's Holder.
 //
@@ -26,7 +27,7 @@ message Holder {
   // they have a screen to draw, cached for a minute or two -- which is the same
   // reason it is not in the token: a profile changes and a token does not.
   //
-  // Personal (payday#92), and so are `data` and `portrait` below: the trail
+  // Personal (payday#92), and so are `data` and the portrait below: the trail
   // records that one was set, and never to what. A person is corrected and
   // forgotten here, on the row, and the trail is the copy nothing rewrites.
   Profile profile = 9 [(payday.field) = {personal: true}];
@@ -141,36 +142,6 @@ message Holder {
   // A `string` once, at 8; a number does not change its type.
   reserved 8;
 
-  // A picture of this person, kept here: one square image at the sizes a
-  // screen draws one, inline.
-  //
-  // # Why roster keeps the image and not only where it is
-  //
-  // `profile.picture` says where a picture is, which is enough when that is
-  // somewhere a browser can fetch -- and a directory's often is not. Entra
-  // hands its photo only to a caller holding a token for Microsoft Graph, so
-  // the one moment anybody here can have it is a sign-in, and after that it
-  // is whatever was kept then. Kept here, a deployment with nowhere else to
-  // put an image still has a picture of everybody, and who may see it is who
-  // may read this row: the wall decides, rather than whoever learns a URL.
-  //
-  // # Why it is not in `Profile`
-  //
-  // `Profile` is replaced whole, and roster's own pages write it from a form
-  // -- the admin console and the user console from a row they read in a
-  // **list**. A list carries one size of this and not all of them
-  // (`server/core/portrait.go` says why), so a portrait inside the profile
-  // would be cut down by the next person to fix a typo in a department. Here a profile write cannot reach it: `Portray`
-  // and `Fill` write it, and both take an image and make the sizes themselves.
-  //
-  // # What it costs
-  //
-  // A few kilobytes on the row -- six or so for a photograph, at every size --
-  // in every `Get` that selects it. Bounded by what roster renders rather than
-  // by what a caller sends, which is why nothing writes it but roster. Not on
-  // the trail: it is a picture of a person, and personal (payday#92).
-  Portrait portrait = 16 [(payday.field) = {personal: true}];
-
   // What their directory calls them, where that is not how roster knows them:
   // the `externalId` it wrote onto somebody it matched by address and roster
   // has not linked (`docs/scim.md` § *What it does with a person*).
@@ -247,6 +218,68 @@ message Holder {
       personal: true
     }
   ];
+
+  // A picture of this person, kept by roster: one square image, rendered
+  // twice, each a file in roster's file store, which the row refers to by
+  // digest. `portrait_small` is 128 pixels a side, for a person drawn in a
+  // row or a list; `portrait_large` 512, for one drawn large. An image
+  // smaller than a size is that size at its own: a person with a picture has
+  // both, and where the two are the same image they are the same file.
+  //
+  // # Why roster keeps the image and not only where it is
+  //
+  // `profile.picture` says where a picture is, which is enough when that is
+  // somewhere a browser can fetch -- and a directory's often is not. Entra
+  // hands its photo only to a caller holding a token for Microsoft Graph, so
+  // the one moment anybody here can have it is a sign-in, and after that it
+  // is whatever was kept then. Kept here, a deployment with nowhere else to
+  // put an image still has a picture of everybody. Who may see it is asked of
+  // its own method, `HolderService.Portrait`, which reads the row through the
+  // wall as `Get` does: the wall decides whose, and the policy decides
+  // whether this caller sees faces at all, rather than whoever learns a
+  // digest.
+  //
+  // # Why it is not in `Profile`
+  //
+  // `Profile` is replaced whole, and roster's own pages write it from a form,
+  // from a row they read in a list. A picture is not a thing a form sends
+  // back: `Portray` and `Fill` write these two, each from an image they
+  // render themselves, and a profile write cannot reach them. **Stamped**, so
+  // no request sets them -- the generated gate refuses an `Add` that does --
+  // and what a row refers to is only ever what roster rendered.
+  //
+  // # What it costs
+  //
+  // Two digests on the row, and nothing of the image: no read of somebody
+  // carries their picture. The files are tens of kilobytes, in the plane's
+  // database or in `assets.dir`, and a page fetches the one it draws by
+  // `GET /portraits/{holder}/{size}` or by `Portrait`. Not on the trail: a
+  // picture of a person is personal (payday#92), digest and all.
+  //
+  // A picture taken away is written as an empty `payday.Asset` in both,
+  // rather than as nothing: a page's store reads a field absent from an
+  // answer as one that was not selected, and would go on drawing the
+  // picture it had (`server/core/portrait.go`).
+  payday.Asset portrait_small = 21 [
+    (orm.field) = {nullable: true},
+    (payday.field) = {
+      stamped: true
+      personal: true
+    }
+  ];
+  payday.Asset portrait_large = 22 [
+    (orm.field) = {nullable: true},
+    (payday.field) = {
+      stamped: true
+      personal: true
+    }
+  ];
+
+  // A JSON column of three inline images once, at 16; its pictures are
+  // carried into the two above by the migration (`cli.Migrate`,
+  // `server/carry`).
+  reserved 16;
+  reserved portrait;
 
   // An overlay may add an index, and switch a verb payday's own code does not
   // call. These are what make "the person their directory calls this" one
@@ -396,42 +429,4 @@ message ProfileLink {
 
   // Where it is: https, as a picture's address is.
   string url = 2;
-}
-
-// Portrait is one picture of somebody, at the sizes roster keeps it.
-//
-// Made by roster and never written by a caller: `Portray` and `Fill` take an
-// image and render it, so every portrait has the same sizes in the same format
-// however the image arrived.
-//
-// # JPEG, and these sizes
-//
-// JPEG because Go's standard library writes it and does not write WebP -- an
-// encoder for that is libwebp, which is cgo, which this binary does not link --
-// and at these sizes WebP would save a kilobyte or two. 32, 64 and 128 pixels
-// because a screen draws a person at 16 to 64 CSS pixels, at up to two device
-// pixels to one of those; anything larger is for somewhere that is not a row.
-// An image smaller than 128 pixels is not enlarged: its own size is the
-// largest one.
-//
-// One with no renditions is no picture, and is what a picture taken away is
-// written as, rather than as nothing: a page's store reads a field that is
-// absent from an answer as one that was not selected, and would go on drawing
-// the picture it had.
-//
-// Stored as the canonical protobuf JSON, so these **names** are the storage,
-// as `Profile`'s are.
-message Portrait {
-  // Smallest first, each the same image, square.
-  repeated Rendition renditions = 1;
-}
-
-// Rendition is a portrait at one size.
-message Rendition {
-  // Width and height, in pixels.
-  uint32 size = 1;
-
-  // `data:image/jpeg;base64,...`: a URI, so a page puts it in `src` as it is,
-  // and one that says what it holds, so nothing has to be told the format.
-  string uri = 2;
 }

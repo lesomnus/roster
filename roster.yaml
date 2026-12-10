@@ -248,13 +248,21 @@ spin:
 # with two digests. A `store:` on the disk the archive is on is no witness:
 # whoever can take checkpoints out of the one takes them out of the other.
 
-# Where the files rows refer to are kept: a directory, a namespace per tenant,
-# uploaded and downloaded over `server.http` at `path`. Left out, none are,
-# and nothing is served there. No row of roster's refers to a file yet, so a
-# deployment has no reason to name one; payday's `docs/guide/files.md` is the
-# block. `/assets/`, payday's default `path`, is where the user console keeps
-# its bundle, so one serving `server.console` names another, or is refused.
+# Where the files rows refer to are kept -- a person's picture, at 128 and 512
+# pixels a side. Left out, the data plane keeps them in its own database,
+# beside the rows that refer to them, so a backup of the database is a backup
+# of the pictures; `dir` keeps them in a directory instead, a namespace per
+# tenant, which is then a second thing to back up from the same moment. The
+# control plane keeps its own in its database whatever this says. payday names
+# the database `database: true`, which here is what is already so; written
+# with `dir`, the start is refused. `hold` is how
+# long a file no row refers to any more -- a picture replaced -- is kept before
+# the pass every `every` erases it. Nothing is uploaded or served at `path`: a
+# picture is read at `/portraits/{holder}/{size}` on the listener that serves a
+# console (docs/operating.md, "Pictures"). payday's `docs/guide/files.md` is the
+# block.
 #
 # assets:
 #   dir: /var/lib/roster/assets
-#   path: /files/
+#   hold: 24h
+#   every: 1h

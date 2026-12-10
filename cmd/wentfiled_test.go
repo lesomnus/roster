@@ -237,7 +237,7 @@ func TestWhatGoesWithAPersonOrATenantIsSaidUnderThatTenant(t *testing.T) {
 	}.Build())
 	x.NoError(err)
 
-	_, err = forget.Forget(ctx, b.Ent, hal, p, cs, nil)
+	_, err = forget.Forget(ctx, b.Ent, b.Assets, hal, p, cs, nil)
 	x.NoError(err)
 	wentUnder(t, ctx, b, map[pdid.Id]pdid.Id{
 		mustId(t, address.GetId()): b.Contoso,
@@ -247,7 +247,7 @@ func TestWhatGoesWithAPersonOrATenantIsSaidUnderThatTenant(t *testing.T) {
 	seoul := b.site(t, ctx, b.Fabrikam, "seoul")
 	ops := b.team(t, ctx, seoul, "ops")
 	x.NoError(b.Ent.Tenant.UpdateOneId(b.Fabrikam.Uuid()).SetDateClosed(time.Now()).Exec(bare.TrustAdmission(ctx)))
-	_, err = forget.DestroyTenant(ctx, b.Ent, b.Fabrikam, p, cs, nil)
+	_, err = forget.DestroyTenant(ctx, b.Ent, b.Assets, b.Fabrikam, p, cs, nil)
 	x.NoError(err)
 	wentUnder(t, ctx, b, map[pdid.Id]pdid.Id{seoul: b.Fabrikam, ops: b.Fabrikam}, forget.DestroyedTenant)
 
@@ -299,7 +299,7 @@ func TestAHoldKeepsTheLineThatSaysARowWent(t *testing.T) {
 	key := mustId(t, made.GetId())
 
 	x.NoError(forget.Hold(ctx, b.Ungated, b.Contoso, "case 77"))
-	_, err = forget.Forget(ctx, b.Ent, hal, p, cs, nil)
+	_, err = forget.Forget(ctx, b.Ent, b.Assets, hal, p, cs, nil)
 	x.NoError(err)
 
 	// A discard by hand of every line about a key, whenever it was written:

@@ -139,6 +139,8 @@ func serve(t *testing.T, enrol account.Enrol, with ...func(*account.Config)) *de
 	t.Cleanup(func() { s.Close() })
 	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
 	x.NoError(entmigrate.NewSchema(s.Control.Drv).Create(ctx))
+	x.NoError(s.MakeFileTables(ctx))
+	x.NoError(s.Control.MakeFileTables(ctx))
 
 	_, err = cmd.Seed(ctx, s, cmd.Seeding{Tenant: "contoso", Holder: "admin", Operator: "ops"})
 	x.NoError(err)
@@ -664,13 +666,13 @@ func TestTheProfileIsFilledWhereTheTenantSaysSo(t *testing.T) {
 		x := require.New(t)
 		v := signIn(t, serve(t, account.Invited()), true)
 		x.Equal("Erin Hart", v.GetProfile().GetDisplayName())
-		x.Len(v.GetPortrait().GetRenditions(), 3)
+		x.True(v.GetPortraitSmall().HasRef() && v.GetPortraitLarge().HasRef(), "a picture is kept at both sizes")
 	})
 	t.Run("and not, where it does not", func(t *testing.T) {
 		x := require.New(t)
 		v := signIn(t, serve(t, account.Invited()), false)
 		x.Empty(v.GetProfile().GetDisplayName())
-		x.False(v.HasPortrait())
+		x.False(v.GetPortraitSmall().HasRef() || v.GetPortraitLarge().HasRef())
 	})
 }
 

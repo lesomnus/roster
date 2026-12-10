@@ -3,24 +3,26 @@ import { useQuery } from '@lesomnus/payday/react'
 
 import type { Holder } from '#gen/roster/payday/holder_pb.js'
 import { HolderService } from '#gen/roster/payday/holder_svc_pb.js'
-import { pick } from '#lib/picture.js'
+import { PORTRAIT, usePortrait } from '#lib/picture.js'
 import type { BadgeIdentity, BadgeModel } from './badge-model.js'
 import { BadgeFront } from './badge-front.js'
 import './badge.css'
 
-type BadgeProps = { own: Uint8Array; alias: string; brand: string; mayRead: boolean; mayUpdate: boolean; mayPortray: boolean; provisioned: string }
+type BadgeProps = { own: Uint8Array; alias: string; brand: string; mayRead: boolean; mayUpdate: boolean; mayPortray: boolean; mayPortrait: boolean; provisioned: string }
 
 /** The live HTML face uses the editor's same query and write permissions. */
 export function EmployeeBadge(props: BadgeProps) {
-	return props.mayRead ? <ProfileBadge {...props} /> : <BadgeScene alias={props.alias} brand={props.brand} mayUpdate={false} mayPortray={false} provisioned={props.provisioned} />
+	return props.mayRead ? <ProfileBadge {...props} /> : <BadgeScene alias={props.alias} brand={props.brand} mayUpdate={false} mayPortray={false} mayPortrait={false} provisioned={props.provisioned} />
 }
 
 function ProfileBadge(props: BadgeProps) {
 	const row = useQuery(HolderService.method.get, { ref: { key: { case: 'id', value: props.own } } })
-	return <BadgeScene alias={props.alias} brand={props.brand} holder={row.data} mayUpdate={props.mayUpdate} mayPortray={props.mayPortray} provisioned={props.provisioned} />
+	return <BadgeScene alias={props.alias} brand={props.brand} holder={row.data} mayUpdate={props.mayUpdate} mayPortray={props.mayPortray} mayPortrait={props.mayPortrait} provisioned={props.provisioned} />
 }
 
-function BadgeScene({ alias, brand, holder, mayUpdate, mayPortray, provisioned }: { alias: string; brand: string; holder?: Holder | undefined; mayUpdate: boolean; mayPortray: boolean; provisioned: string }) {
+function BadgeScene({ alias, brand, holder, mayUpdate, mayPortray, mayPortrait, provisioned }: { alias: string; brand: string; holder?: Holder | undefined; mayUpdate: boolean; mayPortray: boolean; mayPortrait: boolean; provisioned: string }) {
+	// The badge draws its picture 160 CSS pixels square, so the 512.
+	const kept = usePortrait(holder, 160, (m) => m === PORTRAIT && mayPortrait)
 	const stage = useRef<HTMLElement>(null)
 	const viewport = useRef<HTMLDivElement>(null)
 	const canvas = useRef<HTMLCanvasElement>(null)
@@ -33,7 +35,7 @@ function BadgeScene({ alias, brand, holder, mayUpdate, mayPortray, provisioned }
 		name: holder?.profile?.displayName || holder?.name || alias,
 		department: holder?.profile?.department || '',
 		employeeNo: holder?.profile?.employeeNo || '',
-		portrait: holder === undefined ? undefined : pick(holder, 160) ?? (holder.profile?.picture || undefined),
+		portrait: holder === undefined ? undefined : kept ?? (holder.profile?.picture || undefined),
 	}
 	const latest = useRef(identity)
 	latest.current = identity

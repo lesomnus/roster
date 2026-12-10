@@ -118,7 +118,7 @@ func newCmdControlKeyAdd(c *cmd.Config) *xli.Command {
 			// says this process may alter them, and otherwise a database
 			// without them is refused, as `login provision` asks: this
 			// migrated whatever the switch said (#284).
-			if err := ready(ctx, s.Control, c.Control.Db); err != nil {
+			if err := ready(ctx, s.Control, c.Control.Db, "control"); err != nil {
 				return err
 			}
 

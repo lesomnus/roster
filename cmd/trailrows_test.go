@@ -159,14 +159,14 @@ func TestWhatTheDeploymentWritesPastItsServersIsOnTheTrailAsItsAct(t *testing.T)
 	// counts the holder as forgotten, and vouches for what its digest covers.
 	p, err := c.Audit.Policy()
 	x.NoError(err)
-	_, err = forget.Forget(ctx, b.Ent, h, p, cs, nil)
+	_, err = forget.Forget(ctx, b.Ent, b.Assets, h, p, cs, nil)
 	x.NoError(err)
 	out, err := stderrOf(t, cli.Cmd(&c), "trail", "rows")
 	x.NoError(err)
 	x.Contains(out, "; 1 forgotten;")
 
 	x.NoError(b.Ent.Tenant.UpdateOneId(b.Contoso.Uuid()).SetDateClosed(time.Now()).Exec(bare.TrustAdmission(ctx)))
-	_, err = forget.DestroyTenant(ctx, b.Ent, b.Contoso, p, cs, nil)
+	_, err = forget.DestroyTenant(ctx, b.Ent, b.Assets, b.Contoso, p, cs, nil)
 	x.NoError(err)
 
 	vs, err := b.Ent.Audit.Query().Where(audit.ObjectId(b.Contoso.Uuid())).Order(audit.ByDateCreated()).All(ctx)

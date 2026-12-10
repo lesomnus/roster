@@ -93,15 +93,16 @@ func orientPNG(t *testing.T, m image.Image, o uint16) []byte {
 	return append(append(append([]byte{}, raw[:at]...), chunk...), raw[at:]...)
 }
 
-// orientSeen is the four quarters of the portrait's 32, as a page draws it.
+// orientSeen is the four quarters of the portrait's small one, as a page
+// draws it.
 func orientSeen(t *testing.T, b []byte) [4]color.Color {
 	t.Helper()
 	p, err := portrait.Render(t.Context(), b)
 	require.NoError(t, err)
-	m := decoded(t, p.GetRenditions()[0])
-	require.Equal(t, 32, m.Bounds().Dx())
+	m := decoded(t, p.Small)
+	q := m.Bounds().Dx() / 4
 
-	return [4]color.Color{m.At(8, 8), m.At(24, 8), m.At(8, 24), m.At(24, 24)}
+	return [4]color.Color{m.At(q, q), m.At(3*q, q), m.At(q, 3*q), m.At(3*q, 3*q)}
 }
 
 // TestAPhotographIsRenderedTheWayUpItWasTaken: a camera keeps the pixels the
@@ -172,7 +173,7 @@ func TestAPhotographIsRenderedTheWayUpItWasTaken(t *testing.T) {
 // the sides its header says, before it is decoded and before it is turned, as
 // before the tag was read. A quarter turn swaps the two sides and changes
 // neither, so the tag cannot make an image larger than the bound smaller, nor
-// a smaller one larger; and it is the renditions that are turned, at most 128
+// a smaller one larger; and it is the renditions that are turned, at most 512
 // pixels a side, so the turn costs nothing the bound has not paid for.
 func TestTheBoundIsOnTheStoredPixels(t *testing.T) {
 	x := require.New(t)
@@ -180,7 +181,7 @@ func TestTheBoundIsOnTheStoredPixels(t *testing.T) {
 
 	p, err := portrait.Render(t.Context(), orientJPEG(t, m, binary.BigEndian, 6))
 	x.NoError(err, "an image within the bound, to be turned upright, was refused")
-	x.Equal([]uint32{32, 64, 128}, sizes(p))
+	x.Equal([]int{128, 512}, sizes(p))
 
 	tall := paint(portrait.MaxSide+1, 16, func(x, y int) color.Color { return orientRed })
 	_, err = portrait.Render(t.Context(), orientJPEG(t, tall, binary.BigEndian, 6))

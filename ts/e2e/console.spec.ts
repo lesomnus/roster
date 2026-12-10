@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 
+import { drawn } from './drawn.js'
 import { kept, mirrors, movedOn } from './mirror.js'
 
 declare function getComputedStyle(element: unknown): { borderTopRightRadius: string; borderTopWidth: string; rowGap: string; gridTemplateColumns: string }
@@ -440,6 +441,25 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 		expect(await displayName.boundingBox()).toEqual(inputBox)
 		await page.keyboard.press('Escape')
 		await expect(alert).toHaveCount(0)
+	}
+	// And one that is a picture: kept in roster's file store, and drawn from
+	// the route on this listener, `HolderService/Portrait` over HTTP, at the
+	// digest the row holds -- which is why the browser may keep it for good.
+	{
+		const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64')
+		const chooser = page.waitForEvent('filechooser')
+		await photo.click()
+		await (await chooser).setFiles({ name: 'pixel.png', mimeType: 'image/png', buffer: pixel })
+		const img = photo.locator('img')
+		await expect(img).toHaveAttribute('src', /\/portraits\/[0-9a-f-]{36}\/small\?v=sha256%3A[0-9a-f]{64}$/)
+		await expect.poll(() => drawn(img)).toBeGreaterThan(0)
+		const res = await page.request.get(new URL((await img.getAttribute('src'))!, page.url()).href)
+		expect(res.status()).toBe(200)
+		expect(res.headers()['content-type']).toBe('image/jpeg')
+		expect(res.headers()['cache-control']).toBe('private, max-age=31536000, immutable')
+		expect(res.headers()['x-content-type-options']).toBe('nosniff')
+		await profileSection.getByRole('button', { name: 'Remove profile photo' }).click()
+		await expect(img).toHaveCount(0)
 	}
 	const changes = profileSection.getByRole('group', { name: 'Profile changes' })
 	const cancel = changes.getByRole('button', { name: 'Cancel' })

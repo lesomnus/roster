@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/lesomnus/payday/pdpb"
 	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/lesomnus/roster/rstr"
@@ -46,14 +47,16 @@ type Holder struct {
 	DateDisabled *time.Time `json:"date_disabled,omitempty"`
 	// DirectoryStanding holds the value of the "directory_standing" field.
 	DirectoryStanding int32 `json:"directory_standing,omitempty"`
-	// Portrait holds the value of the "portrait" field.
-	Portrait *rstr.Portrait `json:"portrait,omitempty"`
 	// DirectorySubject holds the value of the "directory_subject" field.
 	DirectorySubject *string `json:"directory_subject,omitempty"`
 	// DirectoryAddress holds the value of the "directory_address" field.
 	DirectoryAddress *string `json:"directory_address,omitempty"`
 	// DirectoryName holds the value of the "directory_name" field.
 	DirectoryName *string `json:"directory_name,omitempty"`
+	// PortraitSmall holds the value of the "portrait_small" field.
+	PortraitSmall *pdpb.Asset `json:"portrait_small,omitempty"`
+	// PortraitLarge holds the value of the "portrait_large" field.
+	PortraitLarge *pdpb.Asset `json:"portrait_large,omitempty"`
 	// TenantId holds the value of the "tenant_id" field.
 	TenantId uuid.UUID `json:"tenant_id,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -101,8 +104,10 @@ func (*Holder) scanValues(columns []string) ([]any, error) {
 			values[i] = entholder.ValueScanner.Profile.ScanValue()
 		case entholder.FieldData:
 			values[i] = entholder.ValueScanner.Data.ScanValue()
-		case entholder.FieldPortrait:
-			values[i] = entholder.ValueScanner.Portrait.ScanValue()
+		case entholder.FieldPortraitSmall:
+			values[i] = entholder.ValueScanner.PortraitSmall.ScanValue()
+		case entholder.FieldPortraitLarge:
+			values[i] = entholder.ValueScanner.PortraitLarge.ScanValue()
 		default:
 			values[i] = new(sql.UnknownType)
 		}
@@ -201,12 +206,6 @@ func (_m *Holder) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.DirectoryStanding = int32(value.Int64)
 			}
-		case entholder.FieldPortrait:
-			if value, err := entholder.ValueScanner.Portrait.FromValue(values[i]); err != nil {
-				return err
-			} else {
-				_m.Portrait = value
-			}
 		case entholder.FieldDirectorySubject:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field directory_subject", values[i])
@@ -227,6 +226,18 @@ func (_m *Holder) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.DirectoryName = new(string)
 				*_m.DirectoryName = value.String
+			}
+		case entholder.FieldPortraitSmall:
+			if value, err := entholder.ValueScanner.PortraitSmall.FromValue(values[i]); err != nil {
+				return err
+			} else {
+				_m.PortraitSmall = value
+			}
+		case entholder.FieldPortraitLarge:
+			if value, err := entholder.ValueScanner.PortraitLarge.FromValue(values[i]); err != nil {
+				return err
+			} else {
+				_m.PortraitLarge = value
 			}
 		case entholder.FieldTenantId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
@@ -317,9 +328,6 @@ func (_m *Holder) String() string {
 	builder.WriteString("directory_standing=")
 	builder.WriteString(fmt.Sprintf("%v", _m.DirectoryStanding))
 	builder.WriteString(", ")
-	builder.WriteString("portrait=")
-	builder.WriteString(fmt.Sprintf("%v", _m.Portrait))
-	builder.WriteString(", ")
 	if v := _m.DirectorySubject; v != nil {
 		builder.WriteString("directory_subject=")
 		builder.WriteString(*v)
@@ -334,6 +342,12 @@ func (_m *Holder) String() string {
 		builder.WriteString("directory_name=")
 		builder.WriteString(*v)
 	}
+	builder.WriteString(", ")
+	builder.WriteString("portrait_small=")
+	builder.WriteString(fmt.Sprintf("%v", _m.PortraitSmall))
+	builder.WriteString(", ")
+	builder.WriteString("portrait_large=")
+	builder.WriteString(fmt.Sprintf("%v", _m.PortraitLarge))
 	builder.WriteString(", ")
 	builder.WriteString("tenant_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TenantId))

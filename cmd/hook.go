@@ -242,6 +242,7 @@ var hookReads = []string{
 	app.ConsentService_Settled_FullMethodName,
 	app.FrontService_WhereFrom_FullMethodName,
 	app.FrontService_WhoseHost_FullMethodName,
+	app.HolderService_Portrait_FullMethodName,
 	app.HolderService_Reaches_FullMethodName,
 	app.HolderService_Search_FullMethodName,
 	app.HolderService_SignsIn_FullMethodName,

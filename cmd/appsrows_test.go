@@ -173,7 +173,7 @@ func TestAForgetFinishesForAPersonAndForAnAppsHolder(t *testing.T) {
 	for _, who := range []pdid.Id{erin, loft} {
 		_, err := b.Walled.Holder().Erase(b.asAtApp(ctx, b.holder(t, ctx, b.Contoso, "admin")), app.HolderRef_builder{Id: who.Bytes()}.Build())
 		x.NoError(err)
-		_, err = forget.Forget(ctx, b.Ent, who, trail.Policy{}, audit.Contents{}, nil)
+		_, err = forget.Forget(ctx, b.Ent, b.Assets, who, trail.Policy{}, audit.Contents{}, nil)
 		x.NoError(err, "a forget did not finish")
 
 		_, err = b.Ent.Holder.Get(ctx, who.Uuid())

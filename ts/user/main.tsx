@@ -25,6 +25,7 @@ import { MeService } from '#gen/app/me_pb.js'
 import { events } from '#gen/events.js'
 import { caller, type Caller } from '#lib/caller.js'
 import { writes, type Writes } from '#lib/client.js'
+import { PicturesFrom, type Pictures } from '#lib/picture.js'
 import { Devtools } from '#lib/devtools.js'
 import { go } from '#lib/route.js'
 import type { Progress, Sandbox } from '#lib/sandbox.js'
@@ -54,6 +55,13 @@ import '#lib/style.css'
  */
 const ADDR: string =
 	import.meta.env['VITE_ADDR'] ?? (import.meta.env.DEV ? 'http://localhost:8080' : location.origin)
+
+/**
+ * Where pictures are read from (`#lib/picture.js`): the route on the listener
+ * the RPCs are on, which the browser sends the session's cookie to; and in the
+ * sandbox, which has no listener, the call.
+ */
+const pictures: Pictures = import.meta.env['VITE_SANDBOX'] === undefined ? { route: ADDR } : { call: true }
 
 const root = createRoot(document.getElementById('root') as HTMLElement)
 
@@ -410,7 +418,7 @@ async function run(transport: Transport): Promise<void> {
 
 	const draw = (app: App, signedIn: boolean, out: () => void, said?: string): void => {
 		root.render(
-			<StrictMode><AppUI>
+			<StrictMode><AppUI><PicturesFrom.Provider value={pictures}>
 				<Provider app={app}>
 					<Shell
 						signedIn={signedIn}
@@ -421,7 +429,7 @@ async function run(transport: Transport): Promise<void> {
 						said={said}
 					/>
 				</Provider>
-			</AppUI></StrictMode>,
+			</PicturesFrom.Provider></AppUI></StrictMode>,
 		)
 	}
 

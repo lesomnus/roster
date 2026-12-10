@@ -850,6 +850,17 @@ to tell:
            {"id": "…", "holder": {"id": "…", "alias": "fred"}}]}
 ```
 
+**A person's picture is not on their row.** A row carries two references to
+files, `portrait_small` (128 pixels a side) and `portrait_large` (512), and the
+bytes are `HolderService/Portrait`, a method of its own, which the app's role
+names beside `HolderService/Get` where the app draws faces (`standing.Methods`
+has both). A page of the app draws one from what `Portrait` answers -- the JPEG
+and its digest, which is the row's, so an app keeps a picture by digest and asks
+again only when the row's digest moves. `/portraits/{holder}/{size}` on a
+listener of roster's is the same call for a browser, and answers to the cookie
+of somebody signed in at roster, which an app's own page does not hold
+([operating.md](operating.md) § *Pictures*).
+
 **What each may do** is `Reaches` of them, at the app (§ *A person calling the
 app*), and **when that changes** is the stream: `SyncService/Watch` says
 `SYNC_REASON_REACH` of anybody a role, a binding or a membership reaching them

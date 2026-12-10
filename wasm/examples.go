@@ -136,12 +136,12 @@ func seedExampleTeams(ctx context.Context, s app.Server, tenant *app.TenantRef, 
 	for _, row := range []app.RoleAddRequest_builder{
 		{
 			Alias: "seoul-reader", Name: "Site reader",
-			Methods: []string{app.HolderService_Get_FullMethodName, app.HolderService_List_FullMethodName},
+			Methods: []string{app.HolderService_Get_FullMethodName, app.HolderService_Portrait_FullMethodName, app.HolderService_List_FullMethodName},
 		},
 		{
 			Alias: "seoul-operator", Name: "Site operator",
 			Methods: []string{
-				app.HolderService_Get_FullMethodName, app.HolderService_List_FullMethodName, app.HolderService_Update_FullMethodName,
+				app.HolderService_Get_FullMethodName, app.HolderService_Portrait_FullMethodName, app.HolderService_List_FullMethodName, app.HolderService_Update_FullMethodName,
 				app.TeamMembershipService_Add_FullMethodName, app.TeamMembershipService_ChangeRole_FullMethodName, app.TeamMembershipService_Erase_FullMethodName,
 			},
 		},

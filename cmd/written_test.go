@@ -307,7 +307,9 @@ func noise(t *testing.T, side int) []byte {
 
 // longest is somebody with everything written of them at its bound: every
 // character four bytes, every label a full one, `data` full, and a portrait
-// that does not compress.
+// that does not compress -- which the row now refers to rather than holds
+// (two files in the plane's store), so what it adds to the row is two
+// references, and it is here so that stays so.
 func (b *built) longest(t *testing.T, ctx context.Context, alias string, picture []byte, data *anypb.Any) {
 	t.Helper()
 
@@ -408,7 +410,7 @@ func TestAListOfPeopleAtTheirLongestIsAnswered(t *testing.T) {
 		assert.Equal(t, codes.InvalidArgument, status.Code(err), "a display name of 900 KiB, written by somebody of themselves: %v", err)
 	}
 
-	picture, data := noise(t, portrait.Sizes[len(portrait.Sizes)-1]), dataOf(t, core.MaxData)
+	picture, data := noise(t, portrait.Large), dataOf(t, core.MaxData)
 	for i := range 100 {
 		b.longest(t, ctx, fmt.Sprintf("longest-%d", i), picture, data)
 	}

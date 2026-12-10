@@ -626,16 +626,6 @@ func DirectoryStandingLTE(v int32) predicate.Holder {
 	return predicate.Holder(sql.FieldLTE(FieldDirectoryStanding, v))
 }
 
-// PortraitIsNil applies the IsNil predicate on the "portrait" field.
-func PortraitIsNil() predicate.Holder {
-	return predicate.Holder(sql.FieldIsNull(FieldPortrait))
-}
-
-// PortraitNotNil applies the NotNil predicate on the "portrait" field.
-func PortraitNotNil() predicate.Holder {
-	return predicate.Holder(sql.FieldNotNull(FieldPortrait))
-}
-
 // DirectorySubjectEQ applies the EQ predicate on the "directory_subject" field.
 func DirectorySubjectEQ(v string) predicate.Holder {
 	return predicate.Holder(sql.FieldEQ(FieldDirectorySubject, v))
@@ -859,6 +849,26 @@ func DirectoryNameEqualFold(v string) predicate.Holder {
 // DirectoryNameContainsFold applies the ContainsFold predicate on the "directory_name" field.
 func DirectoryNameContainsFold(v string) predicate.Holder {
 	return predicate.Holder(sql.FieldContainsFold(FieldDirectoryName, v))
+}
+
+// PortraitSmallIsNil applies the IsNil predicate on the "portrait_small" field.
+func PortraitSmallIsNil() predicate.Holder {
+	return predicate.Holder(sql.FieldIsNull(FieldPortraitSmall))
+}
+
+// PortraitSmallNotNil applies the NotNil predicate on the "portrait_small" field.
+func PortraitSmallNotNil() predicate.Holder {
+	return predicate.Holder(sql.FieldNotNull(FieldPortraitSmall))
+}
+
+// PortraitLargeIsNil applies the IsNil predicate on the "portrait_large" field.
+func PortraitLargeIsNil() predicate.Holder {
+	return predicate.Holder(sql.FieldIsNull(FieldPortraitLarge))
+}
+
+// PortraitLargeNotNil applies the NotNil predicate on the "portrait_large" field.
+func PortraitLargeNotNil() predicate.Holder {
+	return predicate.Holder(sql.FieldNotNull(FieldPortraitLarge))
 }
 
 // TenantIdEQ applies the EQ predicate on the "tenant_id" field.

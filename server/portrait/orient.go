@@ -28,7 +28,7 @@ import (
 // turn swaps the two sides, so it cannot carry an image past the bound in
 // either direction. And it is not the image that is turned: the square in its
 // middle is the same square either way up, so it is cropped and scaled as
-// stored and each rendition, at most 128 pixels a side, is turned. Nothing is
+// stored and each rendition, at most 512 pixels a side, is turned. Nothing is
 // allocated for the turn that [MaxSide] has not already paid for.
 
 // orientation is the EXIF orientation `b` says it is seen at, 1 to 8, or 1

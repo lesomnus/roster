@@ -148,7 +148,8 @@ func TestWhatIsDeclaredPersonalOrSecretIsThisList(t *testing.T) {
 		"Holder.directory_subject",
 		"Holder.labels",
 		"Holder.name",
-		"Holder.portrait",
+		"Holder.portrait_large",
+		"Holder.portrait_small",
 		"Holder.profile",
 		"Identity.subject",
 		"Nomination.labels",
@@ -335,7 +336,7 @@ func TestWhatIsWrittenAboutSomebodyIsNotOnTheTrail(t *testing.T) {
 			x.NoError(err)
 			cs, err := cfg.Audit.Contents()
 			x.NoError(err)
-			_, err = forget.Forget(ctx, b.Ent, who, forget.Held(p, b.Ent), cs, b.Queue)
+			_, err = forget.Forget(ctx, b.Ent, b.Assets, who, forget.Held(p, b.Ent), cs, b.Queue)
 			x.NoError(err)
 			x.Empty(b.namingTheForgotten(t, ctx), "a forgotten person still has what was written about them")
 

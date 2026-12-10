@@ -333,6 +333,28 @@ is roster's to say and not a caller's (`server/portrait/portrait.go`).
 | The largest image there is costs a process under 96 MiB to render | `server/portrait/portrait.go` | `TestTheLargestPictureIsRenderedWithinABound` |
 | A process renders two images at once. A call beyond those waits its turn for as long as it lasts, and one that ends waiting is answered as out of time, not as an image refused | `server/portrait/portrait.go`, `server/core/portrait.go` | `TestAFewPicturesAreRenderedAtOnceAndTheRestWait` · `TestACallThatEndedWaitingToBeRenderedIsNotAnImageRefused` |
 
+### A picture is two files, read by a method of its own
+
+A person's picture is kept at 128 and 512 pixels a side, as files in the plane's
+file store that the row refers to by digest, and read by `HolderService/Portrait`
+-- over gRPC, or at `/portraits/{holder}/{size}` on `server.http`, `admin.http`
+and `control.http`, which is the same call ([operating.md](../operating.md) § *Pictures*).
+
+| | written in | held to it by |
+| --- | --- | --- |
+| A picture is rendered at both sizes, and one smaller than a size is not enlarged; where the two are the same bytes they are one file | `server/portrait/portrait.go` | `TestAnImageIsKeptAtBothSizes` · `TestASmallImageIsNotEnlarged` |
+| The row carries two digests and no image; the files are in the person's tenant in the plane's store -- its own database unless `assets.dir` names a directory, and the control plane's database always | `server/core/portrait.go`, `cmd/files.go` | `TestAPictureIsReadByACallOfItsOwn` · `TestWithNoAssetsBlockFilesAreKeptInThePlanesDatabase` · `TestFilesAreKeptInADirectoryThatIsNamed` · `TestEachPlaneKeepsItsOwnFiles` |
+| No caller names a file of its own on a row: the two fields are stamped | `proto/ext/payday/holder.ext.proto` | `TestAPortraitIsNotHandedOver` |
+| `Portrait` answers whom `Get` answers, and only to a caller who holds `Portrait`; a person their own with no role; no picture, or a file the store does not have, is `NotFound`, the second said at WARN | `server/core/portrait.go`, `server/core/own.go` | `TestAPictureIsReadByACallOfItsOwn` · `TestAPictureWhoseFileIsGoneIsNoPicture` |
+| A picture read is on the access record, naming the person | `server/core/portrait.go` | `TestAPictureIsReadByACallOfItsOwn` |
+| The route is that call through the listener's own chain, on `server.http`, `admin.http` and `control.http`: `image/jpeg`, `nosniff`, the digest as `ETag`, `304` to a page that has it, kept for good only at the digest the row holds, `401` with no session, counted by the limiter and on the access record | `cmd/portrait.go` | `TestAPictureIsServedToABrowserAsThatCall` · `TestAPictureIsServedOnTheAdminAndControlListeners` |
+| The admin console or the user console with a `portraits` of its own in its build is refused at start | `cmd/portrait.go` | `TestPortraitsAreNotServedWhereThePageKeepsItsOwn` |
+| A picture replaced or taken away is a file the files' pass takes after the hold, and the current one it leaves | `server/core/portrait.go` | `TestAReplacedPictureIsTakenByThePassAndTheCurrentOneIsNot` |
+| Forgetting somebody erases their picture's files, and destroying a tenant empties its store | `server/forget/forget.go`, `server/forget/tenant.go` | `TestSomebodyForgottenIsABlankRow` |
+| A migration carries a picture an earlier build kept on the row into the store, both fields the largest it kept, in one statement a row; run again it carries nothing twice; what is not a picture is left and said | `server/carry/carry.go`, `cli/serve.go` | `TestAMigrationCarriesEveryPicture` · `TestTheTableIsNotMadeAgain` · `scripts/upgrade.sh` |
+| A start that does not migrate is refused where a plane keeps its files in its database and their tables are not there or not this build's, naming the plane and the tables, after the plane's own schema is checked; with `assets.dir` the data plane is asked nothing | `cli/serve.go`, `cmd/files.go` | `TestAStartThatDoesNotMigrateIsRefusedWithoutTheFilesTables` |
+| A page draws the 128 at 64 CSS pixels or less and the 512 above, from the route in the admin console and the user console, and from the call in the sandbox and the account page, and draws the placeholder without asking where the caller may not call `Portrait` | `ts/lib/picture.tsx` | `scripts/e2e.sh` — `ts/e2e/console.spec.ts`, `ts/e2e/account.spec.ts`, `ts/e2e/sandbox.spec.ts`, `ts/e2e/account-sandbox.spec.ts` |
+
 ### What a connection to the directory may cost
 
 Not a call's: what `roster ldap serve` holds a connection to, which is anybody's
