@@ -1928,7 +1928,8 @@ container -- and says it on that process's stderr, each line naming the plane:
 - **Every picture is carried into the store**: the largest the row kept, the
   128, written into both fields, so a carried picture's 512 is its 128 until
   the person picks one again. A portrait kept with no image in it -- a picture
-  taken away -- writes both fields as no picture.
+  taken away -- writes both fields as no picture, and is recorded like any
+  other, whether the fields had referred to a file or the row never had them.
 - **The roles that showed pictures still do.** A picture was on the rows
   `HolderService/Get` and `/List` answered, so every role of roster's, erased
   ones too, that names either of them exactly and covers no
@@ -1958,8 +1959,13 @@ a tenant narrows afterwards stays narrowed. A value it cannot read as a
 picture is left in the column and said at WARN with the person's identifier,
 at every migration, and keeps the column: the carry is unfinished, and runs
 again at each migration -- the roles with it, so one narrowed meanwhile is
-widened again -- until somebody resolves the value (sets it NULL, or to a
-picture).
+widened again -- until somebody resolves the value: writes `{}` (no picture)
+or a picture into it, and the next migration writes the row as that, records
+it, and drops the column. Not NULL: on a deployment that keeps digests, the
+earlier build's last line of the row sealed it with the old field set, and a
+row set NULL by hand is written and recorded by nobody, so `roster trail rows`
+finds it differs until it is accepted (`--accept`) -- as it finds the value
+left unreadable meanwhile.
 
 **Going back, and forward again.** A deployment rolled back by pinning the
 earlier image over the migrated databases gets the column back: the earlier

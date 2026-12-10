@@ -329,6 +329,17 @@ answers() {
 
 kept "${before}/roster" @acme/kim "${work}/run/kim"
 
+# And somebody whose picture BEFORE gave and took away before the upgrade,
+# whom NOW never saw with one: where BEFORE keeps it on the row, the row's
+# last line of the trail sealed it with that field set and empty, so NOW's
+# migration writes and records the row as no picture, or `trail rows` finds
+# it differs.
+: >"${work}/run/none.png"
+at "${before}/roster" holder add @acme/nan '{}' >>"${work}/old-kim.log" 2>&1 \
+	|| { cat "${work}/old-kim.log" >&2; die "${before} could not add a person"; }
+portray "${before}/roster" @acme/nan "${work}/run/face.png"
+portray "${before}/roster" @acme/nan "${work}/run/none.png"
+
 start "${before}/roster" "${work}/old-2.log"
 
 # And the trail, written so far, into the archive: what NOW is to find as the
@@ -451,6 +462,9 @@ echo "   the person's name: as it was written"
 # byte -- carried from the row, or the files as they were.
 answers @acme/kim "${work}/run/kim"
 echo "   the person's picture: the same bytes at both sizes"
+at "${now}/roster" holder get -o json @acme/nan 2>"${work}/new-nan.log" | jq -e '(.portraitSmall.ref // .portraitLarge.ref) == null' >/dev/null \
+	|| { cat "${work}/new-nan.log" >&2; die "a picture ${before} took away before the upgrade is back at ${now}"; }
+echo "   a picture taken away before the upgrade: none"
 
 # And she reads it herself, as everybody may read their own: a key of hers
 # that allows that one method, over the wire. The role every tenant gives
@@ -513,7 +527,6 @@ else
 fi
 
 # Meanwhile, at BEFORE: her picture taken away, his another, and mo forgotten.
-: >"${work}/run/none.png"
 portray "${before}/roster" @acme/kim "${work}/run/none.png"
 portray "${before}/roster" @acme/lee "${work}/run/other.png"
 kept "${before}/roster" @acme/lee "${work}/run/lee"

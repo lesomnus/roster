@@ -107,7 +107,7 @@ func TestAMigrationCarriesWhatAnEarlierBuildStored(t *testing.T) {
 	x.NoError(err)
 	at := app.TenantRef_builder{Id: tn.GetId()}.Build()
 	people := map[string][]byte{}
-	for _, alias := range []string{"alice", "bob", "carol", "dave", "erin"} {
+	for _, alias := range []string{"alice", "bob", "carol", "dave", "erin", "fay"} {
 		v, err := s.Ungated.Holder().Add(ctx, app.HolderAddRequest_builder{Tenant: at, Alias: alias}.Build())
 		x.NoError(err)
 		people[alias] = v.GetId()
@@ -173,11 +173,13 @@ func TestAMigrationCarriesWhatAnEarlierBuildStored(t *testing.T) {
 	x.NoError(trailRows(), "the rows before the migration are not as the trail says")
 
 	// What the earlier build has: the old column, alice's picture in it, a
-	// smaller one of erin's, and bob's taken away.
+	// smaller one of erin's, bob's taken away, and fay's taken away there
+	// before this build saw her, so she never had the two fields.
 	earlier(t, s)
 	alice, erin := renditionOf(t, 128), renditionOf(t, 48)
 	old(t, s, "alice", oldPortrait(t, alice))
 	old(t, s, "bob", `{}`)
+	old(t, s, "fay", `{}`)
 	old(t, s, "erin", fmt.Sprintf(`{"renditions":[{"size":32,"uri":%q},{"size":48,"uri":%q}]}`,
 		"data:image/jpeg;base64,"+base64.StdEncoding.EncodeToString(renditionOf(t, 32)),
 		"data:image/jpeg;base64,"+base64.StdEncoding.EncodeToString(erin)))
@@ -193,6 +195,10 @@ func TestAMigrationCarriesWhatAnEarlierBuildStored(t *testing.T) {
 	x.False(get("bob").GetPortraitSmall().HasRef() || get("bob").GetPortraitLarge().HasRef(), "a picture taken away came back")
 	_, _, _, err = s.Assets.Open(ctx, pdid.Id(tn.GetId()), bobs.GetPortraitSmall().GetRef().GetDigest())
 	x.NoError(err, "bob's file is the pass's to take, a hold later")
+	fay, err := s.Ent.Holder.Get(ctx, pdid.Id(people["fay"]).Uuid())
+	x.NoError(err)
+	x.True(fay.PortraitSmall != nil && !fay.PortraitSmall.HasRef(), "a picture taken away before the upgrade is not written as none")
+	x.True(fay.PortraitLarge != nil && !fay.PortraitLarge.HasRef())
 	for _, alias := range []string{"carol"} {
 		x.False(get(alias).GetPortraitSmall().HasRef(), "%s has a picture they did not have", alias)
 	}
@@ -218,6 +224,7 @@ func TestAMigrationCarriesWhatAnEarlierBuildStored(t *testing.T) {
 	x.NoError(trailRows(), "a row the migration changed is not as the trail says")
 	x.Equal(1, lines(t, s, people["alice"], carry.CarriedPortrait))
 	x.Equal(1, lines(t, s, people["bob"], carry.CarriedPortrait))
+	x.Equal(1, lines(t, s, people["fay"], carry.CarriedPortrait), "a picture taken away before the upgrade is not on the trail")
 	x.Equal(1, lines(t, s, people["dave"], carry.ForgottenFiles))
 	x.Equal(1, lines(t, s, gets, carry.WidenedRole))
 	x.Equal(0, lines(t, s, patterned, carry.WidenedRole))
@@ -247,36 +254,44 @@ func TestACarryStoppedPartWayIsRepeatedWithoutWritingTwice(t *testing.T) {
 	at := app.TenantRef_builder{Id: tn.GetId()}.Build()
 	v, err := s.Ungated.Holder().Add(ctx, app.HolderAddRequest_builder{Tenant: at, Alias: "alice"}.Build())
 	x.NoError(err)
+	fay, err := s.Ungated.Holder().Add(ctx, app.HolderAddRequest_builder{Tenant: at, Alias: "fay"}.Build())
+	x.NoError(err)
 
 	earlier(t, s)
 	alice := renditionOf(t, 128)
 	old(t, s, "alice", oldPortrait(t, alice))
+	old(t, s, "fay", `{}`)
 	x.NoError(cli.Migrate(ctx, s))
 	x.Equal(1, lines(t, s, v.GetId(), carry.CarriedPortrait))
+	x.Equal(1, lines(t, s, fay.GetId(), carry.CarriedPortrait))
 
-	// As if stopped between the two: the column back, and her value in it.
+	// As if stopped between the two: the column back, and their values in it.
 	earlier(t, s)
 	old(t, s, "alice", oldPortrait(t, alice))
+	old(t, s, "fay", `{}`)
 	did, err := carry.Carry(ctx, carry.Plane{Db: s.Db, Dialect: s.Dialect, Ent: s.Ent, Files: s.Assets, Contents: s.Contents()})
 	x.NoError(err)
-	x.Equal(carry.Carried{Pictures: 1, Dropped: true}, did)
+	x.Equal(carry.Carried{Pictures: 1, Emptied: 1, Dropped: true}, did)
 	x.Equal(1, lines(t, s, v.GetId(), carry.CarriedPortrait), "a row already carried was written again")
+	x.Equal(1, lines(t, s, fay.GetId(), carry.CarriedPortrait), "a picture already taken away was written again")
 	x.NoError(cli.Cmd(&c).Run(ctx, []string{"trail", "rows"}))
 }
 
 // TestAValueThatIsNoPictureKeepsTheColumn: a value in the old column that
 // cannot be read as a picture is left, and so is the column; the carry is
 // unfinished, runs again at the next migration, and widens the roles again,
-// so a role narrowed meanwhile is given `Portrait` once more.
+// so a role narrowed meanwhile is given `Portrait` once more. Resolved by
+// writing `{}` (no picture) or a picture into it, the next migration writes
+// the row, records it, and drops the column.
 func TestAValueThatIsNoPictureKeepsTheColumn(t *testing.T) {
 	x := require.New(t)
 	ctx := t.Context()
-	s, _ := keeping(t)
+	s, c := keeping(t)
 
 	tn, err := s.Ungated.Tenant().Add(ctx, app.TenantAddRequest_builder{Alias: "contoso"}.Build())
 	x.NoError(err)
 	at := app.TenantRef_builder{Id: tn.GetId()}.Build()
-	_, err = s.Ungated.Holder().Add(ctx, app.HolderAddRequest_builder{Tenant: at, Alias: "carol"}.Build())
+	carol, err := s.Ungated.Holder().Add(ctx, app.HolderAddRequest_builder{Tenant: at, Alias: "carol"}.Build())
 	x.NoError(err)
 	r, err := s.Ungated.Role().Add(ctx, app.RoleAddRequest_builder{Tenant: at, Alias: "gets", Methods: []string{app.HolderService_Get_FullMethodName}}.Build())
 	x.NoError(err)
@@ -294,6 +309,13 @@ func TestAValueThatIsNoPictureKeepsTheColumn(t *testing.T) {
 	x.NoError(err)
 	x.NoError(cli.Migrate(ctx, s))
 	x.Contains(methodsOf(t, s, r.GetId()), app.HolderService_Portrait_FullMethodName, "an unfinished carry did not widen again")
+
+	// Resolved as no picture: carried, recorded, and the column dropped.
+	old(t, s, "carol", `{}`)
+	x.NoError(cli.Migrate(ctx, s))
+	x.False(hasOld(t, s), "the column stayed once the value was resolved")
+	x.Equal(1, lines(t, s, carol.GetId(), carry.CarriedPortrait), "the row resolved is not on the trail")
+	x.NoError(cli.Cmd(&c).Run(ctx, []string{"trail", "rows"}))
 }
 
 // TestWhatARollbackWroteIsCarriedAtThePromotion: an earlier build run again
