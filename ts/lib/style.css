@@ -734,9 +734,6 @@ dialog.search-choice-dialog { width: min(320px, calc(100vw - 4 * var(--ui-space)
  background: var(--ui-form-control-background);
  font-size: 22px;
 }
-.tenant-detail-facts { display: grid; grid-template-columns: 1fr auto; gap: var(--ui-section-content-gap); margin: 0; }
-.tenant-detail-facts dt { color: var(--ui-muted); font-size: 11px; }
-.tenant-detail-facts dd { margin: 0; }
 .tenant-detail-fields { display: grid; gap: calc(3 * var(--ui-space)); }
 .tenant-detail-fields textarea { resize: vertical; }
 .tenant-detail-fields .note { margin-block: 0; }

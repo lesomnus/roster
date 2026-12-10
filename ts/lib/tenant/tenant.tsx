@@ -1,4 +1,4 @@
-import { Button, IdentifierValue, Section, SectionGroup, SectionHeading, Table as NoxTable, TableBody, TableCell, TableHead, TableRow } from '@lesomnus/nox'
+import { Button, Section, SectionGroup, SectionHeading, Table as NoxTable, TableBody, TableCell, TableHead, TableRow } from '@lesomnus/nox'
 import { ErrorPopover, Form, Input, Textarea } from '#lib/presentation.js'
 /**
  * The tenant itself: what it is, and what it says about itself.
@@ -345,10 +345,6 @@ function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React
 					<div className="holder-profile-identity"><h4>{name}</h4><small>{t.alias}</small></div>
 					{date !== '' && <div className="holder-profile-joined"><small>Created</small><time className="mono" dateTime={date}>{date}</time></div>}
 				</header>
-				<dl className="tenant-detail-facts">
-					<div><dt>ID</dt><dd><IdentifierValue value={uuid(t.id)} prefixLength={12} copyTrigger="value" /></dd></div>
-					<div><dt>Updated</dt><dd className="mono">{when(t.dateUpdated) || '—'}</dd></div>
-				</dl>
 				{fileNote}
 				<div className="tenant-detail-fields">{profile}</div>
 			</Section>
