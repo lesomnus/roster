@@ -125,9 +125,12 @@ falling back.
 
 **`db.migrate` is off by default**, and `serve` then looks at the database before
 it answers anything and refuses one that is not the shape `internal/ent`
-describes, printing the SQL that is missing. That is what you want N replicas of;
-run the migration as its own step. `control.db.migrate` is the same switch for the
-other plane, and both are read. `roster init` is that step for a new deployment:
+describes, printing the SQL that is missing -- and, after it, one whose file
+store's tables (`flob_*`, [Pictures](#pictures)) are not there or not this
+build's, naming the plane and the tables; with `assets.dir` the data plane's
+are not asked after, and the control plane's always are. That is what you want
+N replicas of; run the migration as its own step. `control.db.migrate` is the
+same switch for the other plane, and both are read. `roster init` is that step for a new deployment:
 it makes both planes' tables whatever the switches say, since no other command
 is. The others that make tables ask them first -- `serve`, `login provision`,
 `resources apply` and `control key add` make a plane's only where its switch

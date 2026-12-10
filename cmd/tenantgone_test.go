@@ -570,6 +570,8 @@ func TestAFrontDoorIsNotAnsweredInATenantThatIsGone(t *testing.T) {
 	x.NoError(err)
 	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
 	x.NoError(entmigrate.NewSchema(s.Control.Drv).Create(ctx))
+	x.NoError(s.MakeFileTables(ctx))
+	x.NoError(s.Control.MakeFileTables(ctx))
 
 	named := func(alias string) pdid.Id {
 		tn, err := s.Ungated.Tenant().Add(ctx, app.TenantAddRequest_builder{Alias: alias}.Build())

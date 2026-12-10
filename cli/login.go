@@ -195,7 +195,7 @@ func newCmdLoginProvision(c *cmd.Config) *xli.Command {
 			// were would fail on exactly the first boot it exists for.
 			// `db.migrate: false` is a deployment saying this process may not
 			// alter tables, and it is answered here rather than worked around.
-			if err := ready(ctx, s, c.Db); err != nil {
+			if err := ready(ctx, s, c.Db, "data"); err != nil {
 				return err
 			}
 
@@ -212,7 +212,7 @@ func newCmdLoginProvision(c *cmd.Config) *xli.Command {
 			// and what the rig reports is `timed out waiting for the condition`
 			// about a Deployment. Which is how this was found.
 			if s.Control != nil {
-				if err := ready(ctx, s.Control, c.Control.Db); err != nil {
+				if err := ready(ctx, s.Control, c.Control.Db, "control"); err != nil {
 					return err
 				}
 			}
