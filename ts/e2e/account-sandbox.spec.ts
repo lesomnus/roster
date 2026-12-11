@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { Matrix4, MeshBasicMaterial, Quaternion, Euler, Vector3 } from 'three'
 import { WovenRibbon } from '#lib/badge-ribbon.ts'
 import { badgeArrival, BADGE_ARRIVAL_SECONDS } from '#lib/badge-arrival.ts'
@@ -10,7 +10,7 @@ import { mirrors } from './mirror.js'
 declare const document: { documentElement: { scrollWidth: number; clientWidth: number } }
 declare function getComputedStyle(element: unknown): { animationName: string; transform: string; getPropertyValue(name: string): string }
 declare function requestAnimationFrame(callback: (at: number) => void): number
-declare const window: { scrollTo(x: number, y: number): void }
+declare const window: { scrollTo(x: number, y: number): void; requestAnimationFrame(callback: (at: number) => void): number }
 
 const base = process.env['E2E_ACCOUNT_SANDBOX']
 test.skip(base === undefined, 'the account sandbox is not running')
@@ -371,7 +371,80 @@ test('pointer translation tapers with distance, saturates and settles on hover',
 	await expect.poll(async () => (await position())[1] ?? 0).toBeGreaterThan(.4)
 })
 
+// The clasp's tilt follows the ribbon's sway but is held within about a degree
+// (`badge-model.ts`), and the ribbon's seed is drawn at each load, so with the
+// pointer held to one side the clasp can rest against its limits on all three
+// axes while the ribbon moves on. Replaying 1,500 seeds through the recorded
+// frames of this test's steps, with the pointer then held 30 s more, 314
+// reached the limits and the longest stay was 16.1 s of the scene's time;
+// every stay ended. Eight samples cover between
+// about 1.6 s of the scene's time (a renderer at full rate) and about 6 s (one
+// whose frames each reach the 80 ms the scene advances at most), so a stay can
+// cover them all, and the clasp is then asked to move again within a bound:
+// that longest stay and half as much again, in the scene's own time, so that
+// how fast the renderer is changes nothing.
+const CLASP_REST_BOUND = 24
+
+/** Eight samples of the moving ribbon 200 ms apart, each held to what the
+ * ribbon keeps. If the clasp is at one pose in all eight, more are taken, each
+ * at a frame the scene has published since the last, until it is seen at a
+ * second, within `CLASP_REST_BOUND` seconds of the scene's time. */
+async function sampleRibbon(scene: Locator, restLength: number, bound = CLASP_REST_BOUND) {
+	const take = (after?: number) => scene.evaluate(async (el, after) => {
+		// After a given frame of the scene, wait for the next it publishes.
+		const begun = performance.now()
+		while (after !== undefined && Number(el.getAttribute('data-scene-time')) === after) {
+			if (performance.now() - begun > 10_000) throw new Error(`the scene published no frame after ${after} s for 10 s`)
+			await new Promise((resolve) => requestAnimationFrame(resolve))
+		}
+		return {
+			time: Number(el.getAttribute('data-scene-time')),
+			length: Number(el.getAttribute('data-ribbon-length')),
+			restLength: Number(el.getAttribute('data-ribbon-rest-length')),
+			stretch: Number(el.getAttribute('data-ribbon-max-stretch')),
+			frontZ: Number(el.getAttribute('data-ribbon-front-z')),
+			anchorError: Number(el.getAttribute('data-ribbon-anchor-error')),
+			clasp: el.getAttribute('data-clasp-pose'),
+			tip: el.getAttribute('data-ribbon-tip'),
+			pitch: (JSON.parse(el.getAttribute('data-badge-pose') ?? '[]') as number[])[0] ?? 0,
+		}
+	}, after)
+	const holds = (sample: Awaited<ReturnType<typeof take>>) => {
+		expect(sample.restLength).toBe(restLength)
+		expect(Math.abs(sample.length - restLength)).toBeLessThan(restLength * .0003)
+		expect(sample.stretch).toBeLessThan(.001)
+		// Vertices over the card's footprint stay behind its back (-.264).
+		// The independent free sections can otherwise retain their inertia.
+		expect(sample.frontZ).toBeLessThan(-.30)
+		expect(sample.anchorError).toBeLessThan(.00001)
+	}
+	const samples = []
+	for (let i = 0; i < 8; i++) {
+		// Sample a moving, tilted mesh rather than only its initial rest pose.
+		await new Promise((resolve) => setTimeout(resolve, 200))
+		samples.push(await take())
+	}
+	for (const sample of samples) holds(sample)
+	const first = samples.slice()
+	const poses = new Set(samples.map((sample) => sample.clasp))
+	const eighth = samples.at(-1)!
+	while (poses.size === 1) {
+		const sample = await take(samples.at(-1)!.time)
+		holds(sample)
+		samples.push(sample)
+		poses.add(sample.clasp)
+		const rested = sample.time - eighth.time
+		expect(poses.size > 1 || rested <= bound, `the clasp stayed at ${sample.clasp} for ${rested.toFixed(1)} s of the scene's time after the eighth sample`).toBe(true)
+	}
+	return { first, samples }
+}
+
 test('the floating ribbon keeps its length behind the badge and moves the clasp', async ({ page }, info) => {
+	// The steps of both viewports take up to 60 s on a software renderer. Each
+	// viewport may then wait up to `CLASP_REST_BOUND` seconds of the scene's
+	// time for the clasp, which at the 80 ms a slow frame advances the scene and
+	// three frames a second is 100 s: 260 s in all.
+	test.setTimeout(260_000)
 	const errors: string[] = []
 	page.on('pageerror', (error) => errors.push(error.message))
 	await page.goto(`${base}/`)
@@ -382,36 +455,81 @@ test('the floating ribbon keeps its length behind the badge and moves the clasp'
 	for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 }]) {
 		await page.setViewportSize(viewport)
 		await page.mouse.move(viewport.width * .08, viewport.height / 2)
-		const samples = []
-		for (let i = 0; i < 8; i++) {
-			// Sample a moving, tilted mesh rather than only its initial rest pose.
-			await page.waitForTimeout(200)
-			samples.push(await scene.evaluate((el) => ({
-				length: Number(el.getAttribute('data-ribbon-length')),
-				restLength: Number(el.getAttribute('data-ribbon-rest-length')),
-				stretch: Number(el.getAttribute('data-ribbon-max-stretch')),
-				frontZ: Number(el.getAttribute('data-ribbon-front-z')),
-				anchorError: Number(el.getAttribute('data-ribbon-anchor-error')),
-				clasp: el.getAttribute('data-clasp-pose'),
-				tip: el.getAttribute('data-ribbon-tip'),
-				pitch: (JSON.parse(el.getAttribute('data-badge-pose') ?? '[]') as number[])[0] ?? 0,
-			})))
-		}
-		for (const sample of samples) {
-			expect(sample.restLength).toBe(restLength)
-			expect(Math.abs(sample.length - restLength)).toBeLessThan(restLength * .0003)
-			expect(sample.stretch).toBeLessThan(.001)
-			// Vertices over the card's footprint stay behind its back (-.264).
-			// The independent free sections can otherwise retain their inertia.
-			expect(sample.frontZ).toBeLessThan(-.30)
-			expect(sample.anchorError).toBeLessThan(.00001)
-		}
-		expect(new Set(samples.map((sample) => sample.clasp)).size).toBeGreaterThan(1)
-		expect(new Set(samples.map((sample) => sample.tip)).size).toBeGreaterThan(1)
-		expect(Math.max(...samples.map((sample) => sample.pitch)) - Math.min(...samples.map((sample) => sample.pitch))).toBeGreaterThan(.01)
+		const { first } = await sampleRibbon(scene, restLength)
+		expect(new Set(first.map((sample) => sample.tip)).size).toBeGreaterThan(1)
+		expect(Math.max(...first.map((sample) => sample.pitch)) - Math.min(...first.map((sample) => sample.pitch))).toBeGreaterThan(.01)
 		await page.screenshot({ path: info.outputPath(`loop-floating-${viewport.width}.png`) })
 	}
 	expect(errors).toEqual([])
+})
+
+test('a clasp resting at its limits through the first eight samples is seen to move again', async ({ page }) => {
+	// Seed 907, found by replaying seeds through this test's recorded frames:
+	// with the pointer held where the test above holds it at 390 wide, its clasp
+	// rests at its limits for about 16 s of the scene's time from about 13 s.
+	// The ribbon is the one caller of `Math.random` that takes a seed from it,
+	// and the suite serves this page from Vite's dev server, so the call is told
+	// by its module's name on the stack.
+	//
+	// The seed fixes the ribbon's path only if the frames do too. The scene's
+	// clock is the timestamp `requestAnimationFrame` hands its tick, and a frame
+	// advances it by what the timestamp moved, at most 80 ms. A renderer slower
+	// than that advances it by exactly 80 ms a frame; a faster one by whatever
+	// its frames took, which differs from run to run. So the timestamp this page
+	// sees moves 100 ms a frame, and every frame advances the scene by 80 ms on
+	// any renderer, as on the slow one the seed was found on.
+	//
+	// From the load to the clasp moving again is about 30 s of the scene's
+	// time, 375 frames, which a software renderer here draws at six to nine a
+	// second, about 60 s; the load itself up to 60 s; and as much again for a
+	// renderer half as fast: 240 s.
+	test.setTimeout(240_000)
+	await page.addInitScript((seed) => {
+		const random = Math.random
+		Math.random = () => (new Error().stack ?? '').includes('badge-ribbon') ? seed / 2 ** 32 : random()
+		const frame = window.requestAnimationFrame.bind(window)
+		let drawn = -1, stamp = 0
+		window.requestAnimationFrame = (callback) => frame((at) => {
+			if (at !== drawn) { drawn = at; stamp += 100 }
+			callback(stamp)
+		})
+	}, 907)
+	await page.goto(`${base}/`)
+	const scene = page.getByRole('region', { name: 'Your employee ID', exact: true })
+	await expect(scene).toHaveAttribute('data-renderer', 'webgl', { timeout: 30_000 })
+	await expect(scene).toHaveAttribute('data-badge-arrived', 'true')
+	const restLength = Number(await scene.getAttribute('data-ribbon-rest-length'))
+	await page.setViewportSize({ width: 390, height: 844 })
+	await page.mouse.move(390 * .08, 844 / 2)
+	// Wait, by the scene's clock, for the clasp to be at its limits on all three
+	// axes for three published frames in a row, and see the clock go up 80 ms
+	// at each frame on the way: a change that undoes the step above fails here.
+	const rest = await scene.evaluate(async (el) => {
+		let last = Number(el.getAttribute('data-scene-time')), run = 0, from = 0
+		while (last < 40) {
+			const time = Number(el.getAttribute('data-scene-time'))
+			if (time !== last) {
+				if (Math.abs(time - last - .08) > 1e-6) return { from: -1, step: time - last, at: last }
+				last = time
+				const [x, y, z] = JSON.parse(el.getAttribute('data-clasp-pose')!) as number[]
+				run = Math.abs(x!) === .015 && Math.abs(y!) === .015 && Math.abs(z!) === .02 ? run + 1 : 0
+				if (run === 1) from = time
+				if (run === 3) return { from, step: .08, at: time }
+			}
+			await new Promise((resolve) => requestAnimationFrame(resolve))
+		}
+		return { from: 0, step: .08, at: last }
+	})
+	expect(rest.step, `the scene's clock went up ${rest.step.toFixed(3)} s in a frame at ${rest.at.toFixed(2)} s, not 0.08`).toBeCloseTo(.08, 6)
+	expect(rest.from, `the clasp was never at its limits by ${rest.at.toFixed(2)} s of the scene's time`).toBeGreaterThan(0)
+	const { first, samples } = await sampleRibbon(scene, restLength)
+	// Where this run's path rested, for a log to be compared with the path the
+	// seed was found on (from 13.4 s, moving again at about 30 s).
+	console.log(`seed 907: the clasp at its limits from ${rest.from.toFixed(2)} s of the scene's time, seen at a second pose at ${samples.at(-1)!.time.toFixed(2)} s`)
+	// What a fixed window of eight would have seen, and what it would have
+	// failed on: one pose.
+	expect(new Set(first.map((sample) => sample.clasp)).size).toBe(1)
+	expect(new Set(samples.map((sample) => sample.clasp)).size).toBeGreaterThan(1)
 })
 
 test('the employee badge rises inside a fixed canvas without overshooting or bouncing back down', async ({ page }) => {
