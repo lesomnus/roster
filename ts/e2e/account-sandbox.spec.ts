@@ -10,7 +10,7 @@ import { mirrors } from './mirror.js'
 declare const document: { documentElement: { scrollWidth: number; clientWidth: number } }
 declare function getComputedStyle(element: unknown): { animationName: string; transform: string; getPropertyValue(name: string): string }
 declare function requestAnimationFrame(callback: (at: number) => void): number
-declare const window: { scrollTo(x: number, y: number): void }
+declare const window: { scrollTo(x: number, y: number): void; requestAnimationFrame(callback: (at: number) => void): number }
 
 const base = process.env['E2E_ACCOUNT_SANDBOX']
 test.skip(base === undefined, 'the account sandbox is not running')
@@ -467,14 +467,32 @@ test('a clasp resting at its limits through the first eight samples is seen to m
 	// Seed 907, found by replaying seeds through this test's recorded frames:
 	// with the pointer held where the test above holds it at 390 wide, its clasp
 	// rests at its limits for about 16 s of the scene's time from about 13 s.
-	// The ribbon is the one caller of `Math.random` that takes a seed from it.
+	// The ribbon is the one caller of `Math.random` that takes a seed from it,
+	// and the suite serves this page from Vite's dev server, so the call is told
+	// by its module's name on the stack.
+	//
+	// The seed fixes the ribbon's path only if the frames do too. The scene's
+	// clock is the timestamp `requestAnimationFrame` hands its tick, and a frame
+	// advances it by what the timestamp moved, at most 80 ms. A renderer slower
+	// than that advances it by exactly 80 ms a frame; a faster one by whatever
+	// its frames took, which differs from run to run. So the timestamp this page
+	// sees moves 100 ms a frame, and every frame advances the scene by 80 ms on
+	// any renderer, as on the slow one the seed was found on.
+	//
 	// From the load to the clasp moving again is about 30 s of the scene's
-	// time, which at 80 ms a frame and three frames a second is 125 s, and the
-	// load itself up to 60 s: 240 s.
+	// time, 375 frames, which a software renderer here draws at six to nine a
+	// second, about 60 s; the load itself up to 60 s; and as much again for a
+	// renderer half as fast: 240 s.
 	test.setTimeout(240_000)
 	await page.addInitScript((seed) => {
 		const random = Math.random
 		Math.random = () => (new Error().stack ?? '').includes('badge-ribbon') ? seed / 2 ** 32 : random()
+		const frame = window.requestAnimationFrame.bind(window)
+		let drawn = -1, stamp = 0
+		window.requestAnimationFrame = (callback) => frame((at) => {
+			if (at !== drawn) { drawn = at; stamp += 100 }
+			callback(stamp)
+		})
 	}, 907)
 	await page.goto(`${base}/`)
 	const scene = page.getByRole('region', { name: 'Your employee ID', exact: true })
@@ -484,22 +502,30 @@ test('a clasp resting at its limits through the first eight samples is seen to m
 	await page.setViewportSize({ width: 390, height: 844 })
 	await page.mouse.move(390 * .08, 844 / 2)
 	// Wait, by the scene's clock, for the clasp to be at its limits on all three
-	// axes for three published frames in a row.
-	expect(await scene.evaluate(async (el) => {
-		let last = '', run = 0
-		while (Number(el.getAttribute('data-scene-time')) < 40) {
-			const time = el.getAttribute('data-scene-time')!
+	// axes for three published frames in a row, and see the clock go up 80 ms
+	// at each frame on the way: a change that undoes the step above fails here.
+	const rest = await scene.evaluate(async (el) => {
+		let last = Number(el.getAttribute('data-scene-time')), run = 0, from = 0
+		while (last < 40) {
+			const time = Number(el.getAttribute('data-scene-time'))
 			if (time !== last) {
+				if (Math.abs(time - last - .08) > 1e-6) return { from: -1, step: time - last, at: last }
 				last = time
 				const [x, y, z] = JSON.parse(el.getAttribute('data-clasp-pose')!) as number[]
 				run = Math.abs(x!) === .015 && Math.abs(y!) === .015 && Math.abs(z!) === .02 ? run + 1 : 0
-				if (run === 3) return `at its limits from ${time} s`
+				if (run === 1) from = time
+				if (run === 3) return { from, step: .08, at: time }
 			}
 			await new Promise((resolve) => requestAnimationFrame(resolve))
 		}
-		return `never at its limits by 40 s of the scene's time`
-	})).toMatch(/^at its limits/)
+		return { from: 0, step: .08, at: last }
+	})
+	expect(rest.step, `the scene's clock went up ${rest.step.toFixed(3)} s in a frame at ${rest.at.toFixed(2)} s, not 0.08`).toBeCloseTo(.08, 6)
+	expect(rest.from, `the clasp was never at its limits by ${rest.at.toFixed(2)} s of the scene's time`).toBeGreaterThan(0)
 	const { first, samples } = await sampleRibbon(scene, restLength)
+	// Where this run's path rested, for a log to be compared with the path the
+	// seed was found on (from 13.4 s, moving again at about 30 s).
+	console.log(`seed 907: the clasp at its limits from ${rest.from.toFixed(2)} s of the scene's time, seen at a second pose at ${samples.at(-1)!.time.toFixed(2)} s`)
 	// What a fixed window of eight would have seen, and what it would have
 	// failed on: one pose.
 	expect(new Set(first.map((sample) => sample.clasp)).size).toBe(1)
