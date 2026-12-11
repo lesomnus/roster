@@ -333,7 +333,7 @@ bounded 30 docker volume create "${vol}" >/dev/null
 # `--init` and the label for the reasons `kube` gives.
 carry() {
 	tar -C "${work}" -cf - . \
-		| bounded 60 docker run --rm -i --init --label "roster.cluster=${CLUSTER}" -v "${vol}:/w" alpine:3.24 sh -c 'tar -C /w -xf -'
+		| bounded 60 docker run --rm -i --init --label "roster.cluster=${CLUSTER}" -v "${vol}:/w" alpine:3.25 sh -c 'tar -C /w -xf -'
 }
 
 # The sentence a run says last when it went red for the runner and not for
@@ -727,7 +727,7 @@ deadline=$((deadline + $(date +%s) - built))
 # middle of whatever they are waiting for. Each by a tag, which Renovate moves
 # (`renovate.json`): `alpine` had none, so it was whatever the registry said
 # that day.
-for borrowed in "${KUBECTL_IMAGE}" alpine:3.24 alpine/openssl:3.5.10; do
+for borrowed in "${KUBECTL_IMAGE}" alpine:3.25 alpine/openssl:3.5.10; do
 	pulled "${borrowed}"
 done
 standing
