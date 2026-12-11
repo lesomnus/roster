@@ -28,7 +28,7 @@
 		"@connectrpc/connect": "^2.1.2",
 		"@connectrpc/connect-web": "^2.1.2",
 		"@lesomnus/grpc-dgram": "^0.1.0",
-		"@lesomnus/nox": "file:vendor/lesomnus-nox-0.1.0-0e7174e6adae.tgz",
+		"@lesomnus/nox": "file:vendor/lesomnus-nox-0.1.0-2623f42b92d8.tgz",
 		"@lesomnus/payday": "^0.1.9",
 		"@tanstack/react-router": "^1.170.46",
 		"monaco-editor": "^0.57.0",
