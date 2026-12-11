@@ -136,7 +136,7 @@ COPY --from=page /src/ts/dist/login /pages/login
 # base is named by a tag alone where `app`'s is pinned by its digest, and its
 # answer about secrets is an environment variable. See `docker/entrypoint.sh`.
 # It is not the last stage, so a build gets it only by naming it.
-FROM alpine:3.24 AS dev
+FROM alpine:3.25 AS dev
 
 # `curl` and `oathtool` beside the certificates because this stage is the one
 # the scripts in `docker/` run in, and `scripts/hydra.sh` walks a whole OAuth
