@@ -697,7 +697,9 @@ func read(ctx context.Context, q *ent.HolderQuery) (person, error) {
 
 // erase takes the files `digests` out of `tenant` now, and answers how many it
 // took; a digest a row still refers to stays. Nothing to erase, or no store,
-// is nothing done. A failure is said and left to the files' pass.
+// is nothing done. A failure is said at ERROR with what it left: nothing
+// takes a file nothing refers to (payday#447), so it stays in the store
+// until somebody erases it.
 func erase(ctx context.Context, db *ent.Client, files *asset.Store, tenant pdid.Id, digests []string) int {
 	if files == nil || len(digests) == 0 {
 		return 0
@@ -705,8 +707,9 @@ func erase(ctx context.Context, db *ent.Client, files *asset.Store, tenant pdid.
 
 	erased, _, err := pd.AssetErase(ctx, db, files, tenant, digests)
 	if err != nil {
-		log.From(ctx).WarnContext(ctx, "forget: a picture's files are left for the files' pass to take",
-			"tenant", tenant.String(), "err", err)
+		left := slices.DeleteFunc(slices.Clone(digests), func(d string) bool { return slices.Contains(erased, d) })
+		log.From(ctx).ErrorContext(ctx, "forget: a picture's files are left in the store, and nothing takes them",
+			"tenant", tenant.String(), "digests", left, "err", err)
 	}
 
 	return len(erased)

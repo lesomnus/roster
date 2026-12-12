@@ -18,6 +18,12 @@
 // and is recorded, as a row never written with them is too: the earlier
 // build's last line of it sealed it with the old field set.
 //
+// Either write is a picture replaced or taken away where the fields already
+// referred to files -- a database a later build wrote, rolled back and
+// promoted again -- and the files they referred to and no longer do are
+// erased once it is written, as `server/core` erases them where a picture is
+// written: nothing else takes a file nothing refers to (payday#447).
+//
 // # Who could see a picture still can
 //
 // A picture was on the rows `HolderService/Get` and `/List` answered, so a
@@ -168,8 +174,9 @@ type Carried struct {
 	// Roles is the roles `Portrait` was added to.
 	Roles int
 
-	// Forgotten is the people forgotten whose fields were cleared, and Files
-	// the files erased with them.
+	// Forgotten is the people forgotten whose fields were cleared. Files is
+	// the files erased: theirs, and those of a picture the carry replaced or
+	// took away on a row that referred to one.
 	Forgotten int
 	Files     int
 
@@ -311,6 +318,7 @@ func carry(ctx context.Context, p Plane, r row, out *Carried) error {
 			}); err != nil {
 				return err
 			}
+			letGo(ctx, p, v, "", out)
 		}
 		n, err := empty(ctx, p, r.id)
 		if err != nil {
@@ -341,6 +349,7 @@ func carry(ctx context.Context, p Plane, r row, out *Carried) error {
 		}); err != nil {
 			return err
 		}
+		letGo(ctx, p, v, kept.GetRef().GetDigest(), out)
 	}
 
 	n, err := empty(ctx, p, r.id)
@@ -350,6 +359,31 @@ func carry(ctx context.Context, p Plane, r row, out *Carried) error {
 	out.Pictures += n
 
 	return nil
+}
+
+// letGo erases the files `v`'s fields referred to before it was written, but
+// for `now`, which it refers to after: once the write is done, passing over a
+// digest another row still refers to. A failure fails nothing, and is said at
+// ERROR with the digests left, since nothing else takes them.
+func letGo(ctx context.Context, p Plane, v *ent.Holder, now string, out *Carried) {
+	var gone []string
+	for _, a := range []*pdpb.Asset{v.PortraitSmall, v.PortraitLarge} {
+		if d := a.GetRef().GetDigest(); d != "" && d != now && !slices.Contains(gone, d) {
+			gone = append(gone, d)
+		}
+	}
+	if len(gone) == 0 {
+		return
+	}
+
+	erased, _, err := pd.AssetErase(ctx, p.Ent, p.Files, pdid.Id(v.TenantId), gone)
+	if err != nil {
+		left := slices.DeleteFunc(gone, func(d string) bool { return slices.Contains(erased, d) })
+		log.From(ctx).ErrorContext(ctx, "carry: the files of a picture replaced or taken away are left in the store, and nothing takes them",
+			slog.String("tenant", pdid.Id(v.TenantId).String()), slog.String("holder", pdid.Id(v.Id).String()),
+			slog.Any("digests", left), slog.Any("err", err))
+	}
+	out.Files += len(erased)
 }
 
 // write is one holder's row written as `set` says, and recorded as `act` for
@@ -472,11 +506,14 @@ func forgotten(ctx context.Context, p Plane, out *Carried) error {
 		out.Forgotten++
 
 		// After the commit, as `server/forget` erases them: a rollback brings
-		// rows back and no file. What fails is left to the files' pass.
+		// rows back and no file. What fails is said at ERROR with what it
+		// left, since nothing else takes a file nothing refers to.
 		erased, _, err := pd.AssetErase(ctx, p.Ent, p.Files, pdid.Id(v.TenantId), digests)
 		if err != nil {
-			log.From(ctx).WarnContext(ctx, "carry: a forgotten person's files are left for the files' pass to take",
-				slog.String("holder", who.String()), slog.Any("err", err))
+			left := slices.DeleteFunc(slices.Clone(digests), func(d string) bool { return slices.Contains(erased, d) })
+			log.From(ctx).ErrorContext(ctx, "carry: a forgotten person's files are left in the store, and nothing takes them",
+				slog.String("tenant", pdid.Id(v.TenantId).String()), slog.String("holder", who.String()),
+				slog.Any("digests", left), slog.Any("err", err))
 		}
 		out.Files += len(erased)
 		log.From(ctx).InfoContext(ctx, "carry: somebody forgotten no longer refers to a picture",

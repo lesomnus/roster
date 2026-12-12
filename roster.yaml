@@ -255,14 +255,12 @@ spin:
 # tenant, which is then a second thing to back up from the same moment. The
 # control plane keeps its own in its database whatever this says. payday names
 # the database `database: true`, which here is what is already so; written
-# with `dir`, the start is refused. `hold` is how
-# long a file no row refers to any more -- a picture replaced -- is kept before
-# the pass every `every` erases it. Nothing is uploaded or served at `path`: a
+# with `dir`, the start is refused. A picture replaced or taken away is erased
+# by the write that does it, and nothing else takes a file: there is no pass
+# over the files. Nothing is uploaded or served at `path`: a
 # picture is read at `/portraits/{holder}/{size}` on the listener that serves a
 # console (docs/operating.md, "Pictures"). payday's `docs/guide/files.md` is the
 # block.
 #
 # assets:
 #   dir: /var/lib/roster/assets
-#   hold: 24h
-#   every: 1h

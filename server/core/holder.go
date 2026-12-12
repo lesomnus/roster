@@ -62,7 +62,10 @@ func (s Core) Holder() app.HolderServiceServer { return coreHolder{s, s.Next().H
 
 func (s coreHolder) Update(ctx context.Context, req *app.HolderUpdateRequest) (*app.Holder, error) {
 	got, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{
-		Ref: req.GetRef(), Select: app.HolderSelect_builder{Labels: z.Ptr(true), Profile: z.Ptr(true)}.Build(),
+		Ref: req.GetRef(), Select: app.HolderSelect_builder{
+			Tenant: app.TenantSelect_builder{}.Build(), Labels: z.Ptr(true), Profile: z.Ptr(true),
+			PortraitSmall: z.Ptr(true), PortraitLarge: z.Ptr(true),
+		}.Build(),
 	}.Build())
 	if err != nil {
 		return nil, err
@@ -98,7 +101,8 @@ func (s coreHolder) Update(ctx context.Context, req *app.HolderUpdateRequest) (*
 
 		// One picture in two forms (`holder_svc.ext.proto`): a profile naming
 		// a different one leaves the portrait a copy of the old, so both its
-		// sizes go. Their files are let go, and the pass takes them.
+		// sizes go, and their files with them once this is written
+		// ([coreHolder.letGo]).
 		// The URL is checked only when it changes: a save that does not touch
 		// the picture is not refused for it.
 		if now := req.GetProfile().GetPicture(); now != got.GetProfile().GetPicture() {
@@ -112,7 +116,15 @@ func (s coreHolder) Update(ctx context.Context, req *app.HolderUpdateRequest) (*
 		patch.Data = req.GetData()
 	}
 
-	return versioned(s.HolderServiceServer.Patch(ctx, patch.Build()))
+	out, err := versioned(s.HolderServiceServer.Patch(ctx, patch.Build()))
+	if err != nil {
+		return nil, err
+	}
+	if patch.PortraitSmall != nil {
+		s.letGo(ctx, got, patch.PortraitSmall, patch.PortraitLarge)
+	}
+
+	return out, nil
 }
 
 // Realias writes the index, which is what makes it a method of its own and not

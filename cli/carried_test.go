@@ -9,9 +9,12 @@ import (
 
 	"github.com/lesomnus/z"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/lesomnus/payday/config"
 	"github.com/lesomnus/payday/pdid"
+	"github.com/lesomnus/payday/pdpb"
 	"github.com/lesomnus/payday/pdtest"
 
 	"github.com/lesomnus/roster/cli"
@@ -193,8 +196,12 @@ func TestAMigrationCarriesWhatAnEarlierBuildStored(t *testing.T) {
 	x.Equal(erin, small, "the largest rendition is not the one carried")
 	x.Equal(erin, large)
 	x.False(get("bob").GetPortraitSmall().HasRef() || get("bob").GetPortraitLarge().HasRef(), "a picture taken away came back")
-	_, _, _, err = s.Assets.Open(ctx, pdid.Id(tn.GetId()), bobs.GetPortraitSmall().GetRef().GetDigest())
-	x.NoError(err, "bob's file is the pass's to take, a hold later")
+	// The picture taken away is erased where it is taken away, as a server
+	// erases one: nothing else takes a file nothing refers to (payday#447).
+	for _, a := range []*pdpb.Asset{bobs.GetPortraitSmall(), bobs.GetPortraitLarge()} {
+		_, _, _, err = s.Assets.Open(ctx, pdid.Id(tn.GetId()), a.GetRef().GetDigest())
+		x.Equal(codes.NotFound, status.Code(err), "a file of bob's picture taken away is still in the store: %v", err)
+	}
 	fay, err := s.Ent.Holder.Get(ctx, pdid.Id(people["fay"]).Uuid())
 	x.NoError(err)
 	x.True(fay.PortraitSmall != nil && !fay.PortraitSmall.HasRef(), "a picture taken away before the upgrade is not written as none")
@@ -321,8 +328,8 @@ func TestAValueThatIsNoPictureKeepsTheColumn(t *testing.T) {
 // TestWhatARollbackWroteIsCarriedAtThePromotion: an earlier build run again
 // over a migrated database makes the old column again, and what it wrote
 // meanwhile is carried at the next migration: a picture chosen replaces the
-// carried one, a picture taken away is taken away, and somebody forgotten
-// keeps no file.
+// carried one, a picture taken away is taken away, the files of each are
+// erased once it is written, and somebody forgotten keeps no file.
 func TestWhatARollbackWroteIsCarriedAtThePromotion(t *testing.T) {
 	x := require.New(t)
 	ctx := t.Context()
@@ -344,6 +351,13 @@ func TestWhatARollbackWroteIsCarriedAtThePromotion(t *testing.T) {
 	old(t, s, "bob", oldPortrait(t, renditionOf(t, 120)))
 	x.NoError(cli.Migrate(ctx, s))
 	x.False(hasOld(t, s))
+	was := map[string]string{}
+	for alias, id := range ids {
+		v, err := s.Ent.Holder.Get(ctx, pdid.Id(id).Uuid())
+		x.NoError(err)
+		was[alias] = v.PortraitSmall.GetRef().GetDigest()
+		x.NotEmpty(was[alias])
+	}
 
 	// Rolled back: the earlier build makes its column again, and alice
 	// chooses another picture there while bob's is taken away.
@@ -360,6 +374,12 @@ func TestWhatARollbackWroteIsCarriedAtThePromotion(t *testing.T) {
 	bob, err := s.Ungated.Holder().Get(ctx, app.HolderGetRequest_builder{Ref: app.HolderRef_builder{Id: ids["bob"]}.Build()}.Build())
 	x.NoError(err)
 	x.False(bob.GetPortraitSmall().HasRef() || bob.GetPortraitLarge().HasRef(), "a picture taken away during the rollback came back")
+	// And the files the first promotion carried are erased, as a picture
+	// replaced or taken away is wherever it is written.
+	for alias, d := range was {
+		_, _, _, err := s.Assets.Open(ctx, pdid.Id(tn.GetId()), d)
+		x.Equal(codes.NotFound, status.Code(err), "%s's picture carried first is still in the store: %v", alias, err)
+	}
 	x.False(hasOld(t, s))
 	x.NoError(cli.Cmd(&c).Run(ctx, []string{"trail", "rows"}))
 }

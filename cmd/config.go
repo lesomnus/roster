@@ -198,8 +198,9 @@ type Config struct {
 	// A backup is then the database; with `dir`, it is the database and the
 	// directory, from the same moment (`docs/operating.md` § *Pictures*).
 	//
-	// payday's, as `audit` is: the store and the pass over the files are
-	// payday's. Nothing of payday's serves a file here, so `path` serves
+	// payday's, as `audit` is: the store is payday's, and nothing of it
+	// takes a file away unasked -- a picture replaced is erased by the write
+	// that replaces it (`server/core/portrait.go`). Nothing of payday's serves a file here, so `path` serves
 	// nothing: it is the start of the `ref.url` a row keeps, which says where
 	// the store keeps a file and is not a link roster answers. A picture is
 	// read by `HolderService/Portrait`. See
