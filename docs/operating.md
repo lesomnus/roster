@@ -67,7 +67,7 @@ them in one place.
 | a person's rows -- their addresses, numbers, accounts at a provider, secrets, badges, keys, sessions, memberships and bindings | `holder.forget_after` after they are erased, or `roster forget`. Their own row stays, blank ([Destroying somebody](#destroying-somebody-which-an-erase-does-not)) |
 | a closed tenant's rows | `tenant.restore_within` after the close, or by hand. The tenant's own row stays, blank ([A tenant leaving](#a-tenant-leaving)) |
 | `consent` | `consent.keep` after the person's erase |
-| a plane's files (`flob_*`, or `assets.dir`), a person's picture | the files' pass every `assets.every` (an hour), of a file no row refers to once it has waited `assets.hold` (a day): a picture replaced or taken away. A person forgotten, or a tenant destroyed, takes theirs at once ([Pictures](#pictures)) |
+| a plane's files (`flob_*`, or `assets.dir`), a person's picture | the write that replaces a picture or takes it away, once it is done; a person forgotten, or a tenant destroyed, takes theirs at once. Nothing else: `serve` runs no loop over the files, and a file one of those left -- an erase that failed, said at ERROR with the tenant and the digests -- stays until somebody erases it ([Pictures](#pictures)) |
 
 **What is erased over the wire is kept as a row for good**, but for what those
 destroy: a binding, a membership, a role, a group, a team, a site, an identity,
@@ -1915,10 +1915,21 @@ or the user console's own build may not have a `portraits` of its own: `serve` r
 the setting. **With `limit` set on a listener**, a page of people drawn for the
 first time is a call a picture, as many as the page shows.
 
-**A picture replaced is not erased where it is written.** It is a file no row
-refers to, and the files' pass takes it after `assets.hold`. Forgetting
-somebody erases theirs once their row is blank, and destroying a tenant empties
-its store.
+**A picture replaced is erased where it is written.** The files the row
+referred to before a write of its picture -- `Portray`, or an `Update` naming
+another picture, which takes the portrait away -- and does not refer to after it are erased once that write is done, and not
+before: a write that is refused erases nothing. A file another person of the
+tenant refers to stays, since one image is one file. Forgetting somebody erases
+theirs once their row is blank, and destroying a tenant empties its store.
+
+**Nothing else takes a file.** `serve` runs no loop over the files, so a file
+nothing refers to stays until it is erased. An erase that fails does not fail
+the write before it, and is said at ERROR, naming the tenant and the digests it
+left in the store -- or, for a tenant destroyed, its namespace -- for an
+operator to erase. A write that fails after it put the picture's files in the
+store lets those go the same way, but for a file a row refers to -- the
+picture the person already had stays whatever the write was -- and says at
+ERROR what it could not erase.
 
 **From a build that kept the picture on the row**, what a deployment's
 migration does, on each plane, once (`server/carry`), whichever command runs

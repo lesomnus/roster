@@ -117,6 +117,7 @@ func Admin(s *Server) (app.Server, error) {
 			// The data plane's files, as its rows are: a picture an operator
 			// gives somebody is that person's, in their tenant's store.
 			core.WithAssets(s.Assets),
+			core.WithErase(erasing(s.Ent, s.Assets)),
 
 			// The data plane's kind: the admin port mints `rt_` for a customer's
 			// person, the same key that plane serves through `MeService`.

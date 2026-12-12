@@ -254,8 +254,8 @@ func main() {
 	// serve the route (`ts/lib/picture.tsx`). The script has flob's tables,
 	// since a migration makes them; flob is asked all the same, as a
 	// migration asks it, for the row it checks their layout by, which is no
-	// table and so no part of the script. The sandbox runs no loops, so no
-	// pass takes a picture replaced: it is gone with the page.
+	// table and so no part of the script. A picture replaced or taken away is
+	// erased by the write that does it, as on a server.
 	if err := s.MakeFileTables(ctx); err != nil {
 		log.Fatal(err)
 	}

@@ -788,7 +788,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 		return nil, err
 	}
 
-	stacked, err := app.Build(walled.WithWatch(w), core.Build(rules, core.On(drv, Locking(client)), core.WithBreached(core.Breached(leaked)), core.WithKeyring(keyring), core.WithPrefix(prefix), core.WithLockout(lockout), core.WithPassword(password), core.WithBadge(badge), core.WithProving(c.Host.Asking()), core.WithRestoreWithin(c.Tenant.RestoreWithin), core.WithDelegationLife(c.Delegation.Life), core.WithAssets(assets)), core.SelfBuild(), pd.AuditBuild(), pd.SecretBuild(), pd.GateBuild(pd.GateAssets(assets)))
+	stacked, err := app.Build(walled.WithWatch(w), core.Build(rules, core.On(drv, Locking(client)), core.WithBreached(core.Breached(leaked)), core.WithKeyring(keyring), core.WithPrefix(prefix), core.WithLockout(lockout), core.WithPassword(password), core.WithBadge(badge), core.WithProving(c.Host.Asking()), core.WithRestoreWithin(c.Tenant.RestoreWithin), core.WithDelegationLife(c.Delegation.Life), core.WithAssets(assets), core.WithErase(erasing(client, assets))), core.SelfBuild(), pd.AuditBuild(), pd.SecretBuild(), pd.GateBuild(pd.GateAssets(assets)))
 	if err != nil {
 		db.Close()
 		return nil, err
@@ -807,7 +807,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	// And with a hook, every call into it is the deployment's own, which no
 	// hook is asked about ([trustedUnary]): what writes through it is `init`,
 	// a sweep, a sign-in, a key noting its use -- nobody a caller is.
-	ungatedLayers := []app.Builder{core.Build(rules, core.On(drv, Locking(client)), core.WithBreached(core.Breached(leaked)), core.WithKeyring(keyring), core.WithPrefix(prefix), core.WithLockout(lockout), core.WithPassword(password), core.WithBadge(badge), core.WithProving(c.Host.Asking()), core.WithRestoreWithin(c.Tenant.RestoreWithin), core.WithDelegationLife(c.Delegation.Life), core.WithAssets(assets)), pd.AuditBuild()}
+	ungatedLayers := []app.Builder{core.Build(rules, core.On(drv, Locking(client)), core.WithBreached(core.Breached(leaked)), core.WithKeyring(keyring), core.WithPrefix(prefix), core.WithLockout(lockout), core.WithPassword(password), core.WithBadge(badge), core.WithProving(c.Host.Asking()), core.WithRestoreWithin(c.Tenant.RestoreWithin), core.WithDelegationLife(c.Delegation.Life), core.WithAssets(assets), core.WithErase(erasing(client, assets))), pd.AuditBuild()}
 	if admits != nil {
 		ungatedLayers = append(ungatedLayers, pd.InterceptBuild([]grpc.UnaryServerInterceptor{trustedUnary}, nil))
 	}
@@ -930,13 +930,14 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 
 			// Its own files, in its own database whatever the data plane's
 			// are kept in: an operator's picture is a row of this plane, and a
-			// store shared with the other plane would be one whose pass takes
-			// the other's files for files nothing refers to (`files.go`). The
-			// numbers are the deployment's, one block for both.
+			// store shared with the other plane would be one whose erase takes
+			// the other's files for files nothing refers to, since it asks
+			// only its own plane's rows (`files.go`). The numbers are the
+			// deployment's, one block for both.
 			Assets: config.AssetsConfig{
 				Database:      true,
 				MaxUploadSize: c.Assets.MaxUploadSize, MaxEmbeddedSize: c.Assets.MaxEmbeddedSize,
-				Hold: c.Assets.Hold, Every: c.Assets.Every,
+				RedirectTTL: c.Assets.RedirectTTL, UploadTTL: c.Assets.UploadTTL,
 			},
 
 			// And the corpus, which this left out while saying the line above
@@ -1242,14 +1243,6 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 
 		s.Spin = append(s.Spin, loop(prefix, "tenants", forget.SweepTenants(s.Ent, s.Assets, s.Ungated, c.Tenant.RestoreWithin, c.Tenant.Hold(), p, content, s.Queue, c.Tenant.Every)))
 	}
-
-	// The loop that keeps the files to what the rows refer to (payday#416):
-	// what was uploaded for a row and never claimed by one is erased, and
-	// what a tenant holds and no row refers to any more -- a picture
-	// replaced, or taken away -- is moved out and erased a hold later. On
-	// each plane, over that plane's rows and its own store. Named by [loop]
-	// as every other, so `roster.assets` and not payday's `payday.asset`.
-	s.Spin = append(s.Spin, loop(prefix, "assets", pd.AssetSweeping(client, s.Assets, c.Assets.Every)))
 
 	if b != nil {
 		// The loop that publishes what is queued. It is not a layer and not a

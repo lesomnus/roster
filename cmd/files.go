@@ -8,6 +8,11 @@ import (
 
 	"github.com/lesomnus/payday/asset"
 	"github.com/lesomnus/payday/config"
+	"github.com/lesomnus/payday/pdid"
+
+	"github.com/lesomnus/roster/internal/ent"
+	"github.com/lesomnus/roster/server/core"
+	"github.com/lesomnus/roster/server/pd"
 )
 
 // The files a plane keeps, and where.
@@ -15,9 +20,10 @@ import (
 // roster keeps small files of its own -- a person's picture, at two sizes --
 // and keeps them through payday's file store (`asset`), one store a plane.
 // One a plane and never one for two: the schema is the same in both planes,
-// since an operator is a holder of the control plane, and a plane's pass
-// takes away what none of **its** rows refers to, so a store two planes
-// shared would be one whose every file was the other plane's to lose.
+// since an operator is a holder of the control plane, and a plane erases a
+// picture's files once none of **its** rows refers to them (`pd.AssetErase`
+// asks that plane's rows alone), so a store two planes shared would be one
+// whose every file was the other plane's to lose.
 //
 // # In the plane's own database, unless a directory is named
 //
@@ -64,4 +70,19 @@ func assetsOf(c config.AssetsConfig, handed flob.Stores, db *sql.DB, dialect str
 // without either makes no table, as it makes none of its own.
 func (s *Server) MakeFileTables(ctx context.Context) error {
 	return s.Assets.Init(ctx)
+}
+
+// erasing is how a plane's stack lets the files of a picture replaced or taken
+// away go (`server/core/portrait.go`): `pd.AssetErase` on that plane's rows and
+// store, as forgetting somebody erases theirs. Nil with no store.
+func erasing(db *ent.Client, files *asset.Store) core.Erase {
+	if files == nil {
+		return nil
+	}
+
+	return func(ctx context.Context, tenant pdid.Id, digests []string) ([]string, error) {
+		erased, _, err := pd.AssetErase(ctx, db, files, tenant, digests)
+
+		return erased, err
+	}
 }

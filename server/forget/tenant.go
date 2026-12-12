@@ -276,11 +276,14 @@ func DestroyTenant(ctx context.Context, db *ent.Client, files *asset.Store, t pd
 	// is left -- a file of somebody forgotten before files were erased, one a
 	// failed erase left. Beside the trail's, as payday's guide says a tenant
 	// that leaves is emptied (`docs/guide/files.md` § 9). One that fails is
-	// left to the files' pass, which takes what no row refers to.
+	// said at ERROR: nothing takes a file nothing refers to (payday#447), so
+	// what it left stays in the store until somebody erases it. It names the
+	// tenant and not the digests, which are whatever its namespace holds.
 	if files != nil {
 		n, err := files.Empty(ctx, t)
 		if err != nil {
-			log.From(ctx).WarnContext(ctx, "forget: a tenant's files are left for the files' pass to take", "tenant", t.String(), "err", err)
+			log.From(ctx).ErrorContext(ctx, "forget: a tenant's files are left in the store, and nothing takes them: every file of its namespace",
+				"tenant", t.String(), "namespace", asset.NamespaceOf(t), "err", err)
 		}
 		out.Files += n
 	}

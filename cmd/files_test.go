@@ -49,15 +49,14 @@ func (b *built) portrayed(t *testing.T, ctx context.Context, who pdid.Id, side i
 
 // TestWithNoAssetsBlockFilesAreKeptInThePlanesDatabase: `assets:` left out,
 // which is every deployment of roster, keeps a person's picture in the
-// database the plane already has, beside the row that refers to it, and runs
-// the files' pass. payday's own file handler is not served: nothing roster
-// keeps is a file a caller uploads.
+// database the plane already has, beside the row that refers to it. payday's
+// own file handler is not served: nothing roster keeps is a file a caller
+// uploads.
 func TestWithNoAssetsBlockFilesAreKeptInThePlanesDatabase(t *testing.T) {
 	x := require.New(t)
 	b, ctx := build(t)
 
 	x.NotNil(b.Assets, "no store with no `assets:` block")
-	x.Contains(loops(b.Spin), "roster.assets", "no pass over the files kept")
 
 	v := b.portrayed(t, ctx, b.ContosoUser, 300)
 	_, sizes := b.pictured(t, ctx, b.ContosoUser)
@@ -133,7 +132,8 @@ func TestDatabaseWrittenIsWhatIsAlreadySo(t *testing.T) {
 
 // TestEachPlaneKeepsItsOwnFiles: the control plane keeps its files in its own
 // database whatever the data plane's `assets:` says, since a store two planes
-// shared would be one whose every file was the other's pass to take.
+// shared would be one whose files each plane's erase took for nobody's when
+// none of its own rows referred to them.
 func TestEachPlaneKeepsItsOwnFiles(t *testing.T) {
 	x := require.New(t)
 	s, _, _ := adminDeployment(t, func(c *cmd.Config) { c.Assets.Dir = t.TempDir() })
@@ -141,7 +141,6 @@ func TestEachPlaneKeepsItsOwnFiles(t *testing.T) {
 	x.NotNil(s.Assets)
 	x.NotNil(s.Control.Assets)
 	x.NotSame(s.Assets, s.Control.Assets)
-	x.Contains(loops(s.Spin), "roster.control.assets", "no pass over the control plane's files")
 }
 
 // TestPortraitsAreNotServedWhereThePageKeepsItsOwn: a page's build with a

@@ -133,7 +133,18 @@ type Core struct {
 	// (`portrait.go`). Nil is a stack built for a test that keeps no files,
 	// where a picture is refused.
 	assets *asset.Store
+
+	// erase takes the files of a picture replaced or taken away out of
+	// [Core.assets], passing over what a row still refers to: `pd.AssetErase`
+	// on this plane's rows. Nil with no store.
+	erase Erase
 }
+
+// Erase takes the files `digests` of `tenant` out of a plane's store and
+// answers which it took, leaving a digest a row of the tenant still refers
+// to: `pd.AssetErase` on that plane's rows and store, handed in because this
+// layer holds no ent client.
+type Erase func(ctx context.Context, tenant pdid.Id, digests []string) (erased []string, err error)
 
 // Password is the deployment's rules for a password somebody chooses, applied
 // where every password arrives: `Credential.Set`, whoever calls it.
@@ -229,6 +240,10 @@ func WithProving(v prove.Resolver) Option { return func(s *Core) { s.proving = v
 // WithAssets gives the layer the store of the plane it is built on, where a
 // person's picture is kept. See [Core.assets].
 func WithAssets(v *asset.Store) Option { return func(s *Core) { s.assets = v } }
+
+// WithErase gives the layer how its plane's store lets a file go, for a write
+// that replaces or takes away somebody's picture. See [Core.erase].
+func WithErase(v Erase) Option { return func(s *Core) { s.erase = v } }
 
 // Rules is what this layer has to know about a caller and cannot work out.
 //
