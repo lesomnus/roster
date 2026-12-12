@@ -146,11 +146,20 @@ export async function start(
 	})
 	onProgress({ stage: 'ready' })
 
+	// The instance is always this tab's: payday leaves it out only for a tab
+	// using another tab's server (`mode: 'shared'`), and this sandbox is a
+	// server per tab, the mode it is given when none is said.
+	const sock = box.sock
+	if (sock === undefined) {
+		box.close()
+		throw new Error('sandbox: started with no instance of its own, which only a shared sandbox is')
+	}
+
 	const closed = new AbortController()
 	return {
 		transport: withLatency(box.transport, closed.signal),
-		dial: (entryPoint) => withLatency(createDrpcTransport(box.sock.dial({ entryPoint })), closed.signal),
-		sock: box.sock,
+		dial: (entryPoint) => withLatency(createDrpcTransport(sock.dial({ entryPoint })), closed.signal),
+		sock,
 		close: () => {
 			closed.abort(new ConnectError('sandbox is closed', Code.Unavailable))
 			box.close()
