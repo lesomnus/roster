@@ -473,6 +473,68 @@ each dials roster's own listener, so nothing about that is relaxed.
 with `Me.Get` alone), and a password bind cannot pass a second factor because
 `Vouch.Verify` says so.
 
+## Working on the pages in a design tool
+
+A tool that runs the project itself -- it copies the tracked files, runs an
+install step, starts each dev server as a foreground command and shows what
+answers on its port in a frame, while an agent edits the files -- finds here
+all it takes to run roster's pages with no backend. Onlook is the one in hand.
+
+**The four pages** are four Vite dev servers over the one package in `ts/`: the
+admin console (the operator who runs a deployment), the user console (a
+tenant's own administrator), the account app (a person and their own account)
+and the Login App's page (the sign-in screens an issuer sends a browser to).
+
+**The machine** needs Go as `go.mod` names it (`toolchain go1.27.4`, which a Go
+of 1.21 or later fetches itself) and Node 22 or later (payday's floor; CI and
+the image use 26). **The install step**, from the root:
+
+```sh
+cd ts && npm ci && npm run wasm
+```
+
+The packages, then the whole server compiled to WebAssembly into `ts/public/`,
+which the two consoles run in the page. The first run fetches Go's modules and
+toolchain and takes minutes; later ones take seconds.
+
+**The servers**, each started in its own directory, one foreground process
+listening on `PORT`:
+
+| Server | Directory | Command | Port |
+| --- | --- | --- | --- |
+| admin console | `ts/console` | `VITE_SANDBOX=1 ../node_modules/.bin/vite --config ../vite.console.ts` | 5173 |
+| user console | `ts/user` | `VITE_SANDBOX=1 ../node_modules/.bin/vite --config ../vite.user.ts` | 5176 |
+| account app | `ts/account` | `VITE_ACCOUNT_SANDBOX=1 ../node_modules/.bin/vite --config ../vite.account.ts` | 5174 |
+| login page | `ts/login` | `../node_modules/.bin/vite --config ../vite.login.ts` | 5175 |
+
+`PORT` is the port, strictly: one in use fails the start rather than moving on,
+and one that is no port is refused. The last column is the port the page's npm
+script gives it, there to keep the four apart; the command with no `PORT` takes
+Vite's 5173, or the next one free. The login page's screens start at
+`/login?login_challenge=sandbox`.
+
+**The sandbox**, to somebody working in it:
+
+- The two consoles run the whole server inside the page (`ts/lib/sandbox.ts`).
+  A reload is a fresh deployment, seeded again. Sign in as `admin` with the
+  password `admin`: at the admin console the operator, at the user console the
+  administrator of the tenant `contoso` (`wasm/main.go`). They are a sandbox's
+  and no secret.
+- Each frame is a deployment of its own: two frames share no data, and nothing
+  one does is seen by another or outlives a reload.
+- The account app keeps its other half in the browser's memory
+  (`ts/account/sandbox.tsx`) and opens signed in as erin; its toolbar picks
+  another state, and the password it asks for is `correct horse battery staple`.
+- The login page runs against nothing: `ts/vite.login.ts` is the Login App made
+  up, with `erin` and `frank` (second factor `123456`), each with the password
+  `correct horse battery staple`.
+
+**What is whose.** A page's code is `ts/console/`, `ts/user/`, `ts/account/` and
+`ts/login/`, and `ts/lib/` is what they share. `ts/gen/` is generated from
+`proto/` and never edited. A designer's change touches neither `proto/` nor Go.
+Before a pull request: `cd ts && npm run check`, and `./scripts/e2e.sh`, which
+drives the four pages in a browser.
+
 ## `auth.Plain` is not for production
 
 It believes what the caller writes. It is right for tests and a sandbox, and it
