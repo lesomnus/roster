@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 
@@ -15,6 +15,19 @@ const port = (): { port?: number; strictPort?: boolean } => {
 	}
 
 	return { port: n, strictPort: true }
+}
+
+// `VITE_SANDBOX_SIGNED_IN` without `VITE_SANDBOX` is refused, saying so:
+// `vite.console.ts` says why.
+const signedInNeedsSandbox: Plugin = {
+	name: 'roster:sandbox-signed-in',
+	configResolved({ env }) {
+		if (env['VITE_SANDBOX_SIGNED_IN'] !== undefined && env['VITE_SANDBOX'] === undefined) {
+			throw new Error(
+				'VITE_SANDBOX_SIGNED_IN is set and VITE_SANDBOX is not: it signs in as the person a sandbox seeds, and without one there is nobody to be -- set VITE_SANDBOX beside it, or leave VITE_SANDBOX_SIGNED_IN out',
+			)
+		}
+	},
 }
 
 // The user console: what `server.http` serves at `/` when `server.console.dir`
@@ -38,7 +51,9 @@ export default defineConfig({
 	// **another** server optimizes a set this one did not: the browser is then
 	// answered `504 Outdated Optimize Dep` for modules it already has, and the
 	// page never finishes.
-	cacheDir: here('node_modules/.vite-user'),
+	//
+	// And one of its own signed in, as `vite.console.ts` says.
+	cacheDir: here(`node_modules/.vite-user${process.env['VITE_SANDBOX_SIGNED_IN'] === undefined ? '' : '-signed-in'}`),
 	base: '/',
 	// The same `public/` as the admin console, which is where `npm run wasm`
 	// puts `app.wasm` and `wasm_exec.js`. One module publishes every entry
@@ -46,7 +61,7 @@ export default defineConfig({
 	// entry, and the page each is comes down to the name it dials.
 	publicDir: here('public'),
 	build: { outDir: here('dist/user'), emptyOutDir: true },
-	plugins: [react()],
+	plugins: [react(), signedInNeedsSandbox],
 
 	// The worker `@lesomnus/grpc-dgram` starts is
 	// `new URL("./wasm/worker.mjs", import.meta.url)`, and dependency

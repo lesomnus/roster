@@ -103,8 +103,30 @@ async function connect(): Promise<Transport> {
 	// The **walled** data plane, which is what a deployment serves on
 	// `server.http` and the only server this page talks to. The default entry
 	// point is the control plane, where a roster user has no row at all.
-	return sandbox.dial('drpcUser')
+	const transport = sandbox.dial('drpcUser')
+
+	// Signed in as contoso's administrator, whom the sandbox seeds, where the
+	// flag asks for it: the call the form makes, once, before the form would
+	// be drawn. Written with a dot so a build without the flag leaves the
+	// import out (`#lib/sandbox-seeded.ts`).
+	if (import.meta.env.VITE_SANDBOX_SIGNED_IN !== undefined) {
+		const { signInAsSeeded } = await import('#lib/sandbox-seeded.js')
+		await signInAsSeeded(transport).catch((e: unknown) => {
+			console.error('sign-in refused:', e)
+			refusedAtOpen = { e }
+		})
+	}
+
+	return transport
 }
+
+/**
+ * What the sign-in the sandbox made as the page opened was refused with, for
+ * the form to say as it says a typed one's; null where there was none or it
+ * was not refused. Said on the first form alone: a sign-out after it shows
+ * the form as it is.
+ */
+let refusedAtOpen: { e: unknown } | null = null
 
 /**
  * booting draws where the sandbox has got to, because a hundred megabytes
@@ -204,15 +226,27 @@ interface Offers {
 	frontDoor: string
 }
 
-function SignIn(props: { onDone: () => void; said?: string | undefined }): React.ReactNode {
-	const [bad, setBad] = useState(false)
+/**
+ * refusal is what the form says for a refused sign-in: where the people at a
+ * typed address sign in, where the tenant says its domains' people sign in
+ * through their domain's connection only -- roster's sentence, said instead of
+ * "no", since no password was checked (`server/console`, `SignIn`) -- and
+ * otherwise "no". Nothing about anybody: it is the same for every address of
+ * the domain.
+ */
+function refusal(e: unknown): { bad: boolean; routed: string | null } {
+	const c = ConnectError.from(e)
+	if (c.code === Code.FailedPrecondition) return { bad: false, routed: c.rawMessage.replace(/^(alias|address): /, '') }
 
-	// Where the people at a typed address sign in, where the tenant says its
-	// domains' people sign in through their domain's connection only: roster's
-	// sentence, said instead of "no", since no password was checked
-	// (`server/console`, `SignIn`). Nothing about anybody: it is the same for
-	// every address of the domain.
-	const [routed, setRouted] = useState<string | null>(null)
+	return { bad: true, routed: null }
+}
+
+function SignIn(props: { onDone: () => void; said?: string | undefined; refused?: { e: unknown } | undefined }): React.ReactNode {
+	// A refusal the page met before the form was drawn is said as one typed
+	// here is, with the reason already where `refused` below puts it.
+	const first = props.refused === undefined ? { bad: false, routed: null } : refusal(props.refused.e)
+	const [bad, setBad] = useState(first.bad)
+	const [routed, setRouted] = useState<string | null>(first.routed)
 
 	// What a right password left to prove, for somebody who has more than one:
 	// the second form is drawn from it, and a wrong answer there is the first
@@ -224,14 +258,9 @@ function SignIn(props: { onDone: () => void; said?: string | undefined }): React
 		// where somebody developing this looks.
 		console.error('sign-in refused:', e)
 		setMore(null)
-		const c = ConnectError.from(e)
-		if (c.code === Code.FailedPrecondition) {
-			setBad(false)
-			setRouted(c.rawMessage.replace(/^(alias|address): /, ''))
-			return
-		}
-		setRouted(null)
-		setBad(true)
+		const r = refusal(e)
+		setBad(r.bad)
+		setRouted(r.routed)
 	}
 	const answered = (v: Parameters<typeof left>[0]): void => {
 		const m = left(v)
@@ -416,7 +445,7 @@ async function run(transport: Transport): Promise<void> {
 
 	const ungated = ungatedTransport()
 
-	const draw = (app: App, signedIn: boolean, out: () => void, said?: string): void => {
+	const draw = (app: App, signedIn: boolean, out: () => void, said?: string, refused?: { e: unknown }): void => {
 		root.render(
 			<StrictMode><AppUI><PicturesFrom.Provider value={pictures}>
 				<Provider app={app}>
@@ -427,6 +456,7 @@ async function run(transport: Transport): Promise<void> {
 						writes={writes(transport)}
 						{...(ungated !== undefined ? { ungated } : {})}
 						said={said}
+						refused={refused}
 					/>
 				</Provider>
 			</PicturesFrom.Provider></AppUI></StrictMode>,
@@ -463,7 +493,11 @@ async function run(transport: Transport): Promise<void> {
 		}
 		if (identity === null) {
 			calls?.drop()
-			return draw(nobody(transport), false, () => {}, said)
+			// And what the sign-in made as the page opened was refused with,
+			// the once it is drawn.
+			const refused = refusedAtOpen ?? undefined
+			refusedAtOpen = null
+			return draw(nobody(transport), false, () => {}, said, refused)
 		}
 
 		const app = await open(transport, { name: 'roster', identity }, calls !== null)
@@ -515,13 +549,14 @@ function Shell(props: {
 	writes: Writes
 	ungated?: Transport | undefined
 	said?: string | undefined
+	refused?: { e: unknown } | undefined
 }): React.ReactNode {
 	return (
 		<>
 			{props.signedIn ? (
 				<Page onSignOut={props.onSignOut} writes={props.writes} />
 			) : (
-				<SignIn onDone={props.onSignIn} said={props.said} />
+				<SignIn onDone={props.onSignIn} said={props.said} refused={props.refused} />
 			)}
 			<Devtools {...(props.ungated !== undefined ? { ungated: props.ungated } : {})} />
 		</>

@@ -502,8 +502,8 @@ listening on `PORT`:
 
 | Server | Directory | Command | Port |
 | --- | --- | --- | --- |
-| admin console | `ts/console` | `VITE_SANDBOX=1 ../node_modules/.bin/vite --config ../vite.console.ts` | 5173 |
-| user console | `ts/user` | `VITE_SANDBOX=1 ../node_modules/.bin/vite --config ../vite.user.ts` | 5176 |
+| admin console | `ts/console` | `VITE_SANDBOX=1 VITE_SANDBOX_SIGNED_IN=1 ../node_modules/.bin/vite --config ../vite.console.ts` | 5173 |
+| user console | `ts/user` | `VITE_SANDBOX=1 VITE_SANDBOX_SIGNED_IN=1 ../node_modules/.bin/vite --config ../vite.user.ts` | 5176 |
 | account app | `ts/account` | `VITE_ACCOUNT_SANDBOX=1 ../node_modules/.bin/vite --config ../vite.account.ts` | 5174 |
 | login page | `ts/login` | `../node_modules/.bin/vite --config ../vite.login.ts` | 5175 |
 
@@ -516,10 +516,14 @@ Vite's 5173, or the next one free. The login page's screens start at
 **The sandbox**, to somebody working in it:
 
 - The two consoles run the whole server inside the page (`ts/lib/sandbox.ts`).
-  A reload is a fresh deployment, seeded again. Sign in as `admin` with the
-  password `admin`: at the admin console the operator, at the user console the
-  administrator of the tenant `contoso` (`wasm/main.go`). They are a sandbox's
-  and no secret.
+  A reload is a fresh deployment, seeded again. Started as the table says, each
+  opens signed in, by the sign-in its form makes, as the person the sandbox
+  seeds for it: at the admin console the operator, at the user console the
+  administrator of the tenant `contoso` (`wasm/main.go`), each `admin` with the
+  password `admin`, a sandbox's and no secret. Signing out shows the form until
+  the page is loaded again. Leave `VITE_SANDBOX_SIGNED_IN` out and each console
+  opens on its sign-in screen, which is how that screen is worked on;
+  `VITE_SANDBOX_SIGNED_IN` without `VITE_SANDBOX` is refused.
 - Each frame is a deployment of its own: two frames share no data, and nothing
   one does is seen by another or outlives a reload.
 - The account app keeps its other half in the browser's memory
