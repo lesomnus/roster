@@ -1,6 +1,7 @@
 package cli_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -558,6 +559,83 @@ func repoRoot(t *testing.T) string {
 	t.Fatal("no go.mod above the working directory")
 
 	return ""
+}
+
+// TestTheDesignToolsServersAreTheFiles holds the table of servers in
+// `CLAUDE.md`, *Working on the pages in a design tool*, to the files it names.
+//
+// A tool's agent is handed that file as it is and writes down a directory, a
+// command and a port for each server from it, and nothing else; a row that
+// drifted from the tree is a page that does not start, in front of somebody who
+// cannot read why. So every row's directory is there, the configuration its
+// command names is there and serves that directory, its port is the one the
+// page's npm scripts give it, and every `ts/vite.*.ts` has a row.
+func TestTheDesignToolsServersAreTheFiles(t *testing.T) {
+	x := require.New(t)
+	root := repoRoot(t)
+
+	src, err := os.ReadFile(filepath.Join(root, "CLAUDE.md"))
+	x.NoError(err)
+	_, section, ok := strings.Cut(string(src), "\n## Working on the pages in a design tool\n")
+	x.True(ok, "CLAUDE.md has no section *Working on the pages in a design tool*")
+	section, _, _ = strings.Cut(section, "\n## ")
+
+	b, err := os.ReadFile(filepath.Join(root, "ts", "package.json"))
+	x.NoError(err)
+	var pkg struct{ Scripts map[string]string }
+	x.NoError(json.Unmarshal(b, &pkg))
+
+	// The port each configuration is served on by the npm scripts that start
+	// it, and Vite's own 5173 for one that gives none.
+	serve := regexp.MustCompile(`\bvite --config (vite\.\w+\.ts)((?: --[\w-]+(?: \d+)?)*)`)
+	given := regexp.MustCompile(`--port (\d+)`)
+	scripted := map[string][]string{}
+	for name, s := range pkg.Scripts {
+		for _, m := range serve.FindAllStringSubmatch(s, -1) {
+			p := "5173"
+			if g := given.FindStringSubmatch(m[2]); g != nil {
+				p = g[1]
+			}
+			scripted[m[1]] = append(scripted[m[1]], name+": "+p)
+		}
+	}
+
+	row := regexp.MustCompile("^\\| [^|]+ \\| `([^`]+)` \\| `([^`]+)` \\| (\\d+) \\|$")
+	config := regexp.MustCompile(`--config (\S+)`)
+	rowed := map[string]bool{}
+	for _, line := range strings.Split(section, "\n") {
+		m := row.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		dir, command, port := m[1], m[2], m[3]
+
+		info, err := os.Stat(filepath.Join(root, dir))
+		x.True(err == nil && info.IsDir(), "CLAUDE.md starts a server in %s, and there is no such directory", dir)
+
+		c := config.FindStringSubmatch(command)
+		x.NotNil(c, "CLAUDE.md starts a server in %s with %q, which names no configuration", dir, command)
+		file := filepath.Join(root, dir, c[1])
+		conf, err := os.ReadFile(file)
+		x.NoError(err, "CLAUDE.md starts a server in %s with %s, and there is no such file there", dir, c[1])
+		x.Contains(string(conf), "root: here('"+filepath.Base(dir)+"')",
+			"%s does not serve %s, which CLAUDE.md starts it in", c[1], dir)
+
+		name := filepath.Base(file)
+		rowed[name] = true
+		ports := scripted[name]
+		x.NotEmpty(ports, "no npm script serves %s, so nothing says its port", name)
+		for _, p := range ports {
+			x.True(strings.HasSuffix(p, ": "+port), "CLAUDE.md gives %s the port %s, and the npm script %s", name, port, p)
+		}
+	}
+
+	pages, err := filepath.Glob(filepath.Join(root, "ts", "vite.*.ts"))
+	x.NoError(err)
+	x.NotEmpty(pages, "no ts/vite.*.ts, which is this test reading nothing")
+	for _, p := range pages {
+		x.True(rowed[filepath.Base(p)], "%s is a page CLAUDE.md's table of servers has no row for", filepath.Base(p))
+	}
 }
 
 // TestTheHydraPinIsOneVersion holds every place that names a Hydra against every

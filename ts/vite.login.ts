@@ -1,6 +1,22 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import type { Connect } from 'vite'
+import { fileURLToPath } from 'node:url'
+
+// Every path found from this file's own place, and `PORT`, where it is set, the
+// port, strictly: `vite.console.ts` says why, for each.
+const here = (p: string): string => fileURLToPath(new URL(p, import.meta.url))
+
+const port = (): { port?: number; strictPort?: boolean } => {
+	const v = process.env['PORT']
+	if (v === undefined) return {}
+	const n = Number(v)
+	if (!/^[0-9]+$/.test(v) || n < 1 || n > 65535) {
+		throw new Error(`PORT is ${JSON.stringify(v)}, which is no port: a number from 1 to 65535, or unset for the default`)
+	}
+
+	return { port: n, strictPort: true }
+}
 
 // The Login App's page: what `roster login serve` serves from `login.page.dir`.
 //
@@ -309,13 +325,13 @@ const sandbox = (): Connect.NextHandleFunction => async (req, res, next) => {
 }
 
 export default defineConfig({
-	root: 'login',
+	root: here('login'),
 	// Its own optimizer cache, for the reason `vite.console.ts` gives: the
 	// default is one directory for all three configs, and `scripts/e2e.sh`
 	// runs two dev servers at once.
-	cacheDir: '../node_modules/.vite-login',
+	cacheDir: here('node_modules/.vite-login'),
 	publicDir: false,
-	build: { outDir: '../dist/login', emptyOutDir: true },
+	build: { outDir: here('dist/login'), emptyOutDir: true },
 	plugins: [
 		react(),
 		{
@@ -328,5 +344,7 @@ export default defineConfig({
 	server: {
 		// Every interface, for `vite.console.ts`'s reason: a container.
 		host: true,
+		// `PORT`, strictly, where it is set; nothing where it is not.
+		...port(),
 	},
 })

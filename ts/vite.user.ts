@@ -1,5 +1,21 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { fileURLToPath } from 'node:url'
+
+// Every path found from this file's own place, and `PORT`, where it is set, the
+// port, strictly: `vite.console.ts` says why, for each.
+const here = (p: string): string => fileURLToPath(new URL(p, import.meta.url))
+
+const port = (): { port?: number; strictPort?: boolean } => {
+	const v = process.env['PORT']
+	if (v === undefined) return {}
+	const n = Number(v)
+	if (!/^[0-9]+$/.test(v) || n < 1 || n > 65535) {
+		throw new Error(`PORT is ${JSON.stringify(v)}, which is no port: a number from 1 to 65535, or unset for the default`)
+	}
+
+	return { port: n, strictPort: true }
+}
 
 // The user console: what `server.http` serves at `/` when `server.console.dir`
 // names a build. The third of the UIs this package builds from its own root
@@ -13,7 +29,7 @@ import react from '@vitejs/plugin-react'
 // the sentence that explains it, and the whole value of these comments is that
 // they are where somebody lands.
 export default defineConfig({
-	root: 'user',
+	root: here('user'),
 	// Its own dependency-optimizer cache, and not the default.
 	//
 	// The default is `<the nearest package.json>/node_modules/.vite`, which is
@@ -22,14 +38,14 @@ export default defineConfig({
 	// **another** server optimizes a set this one did not: the browser is then
 	// answered `504 Outdated Optimize Dep` for modules it already has, and the
 	// page never finishes.
-	cacheDir: '../node_modules/.vite-user',
+	cacheDir: here('node_modules/.vite-user'),
 	base: '/',
 	// The same `public/` as the admin console, which is where `npm run wasm`
 	// puts `app.wasm` and `wasm_exec.js`. One module publishes every entry
 	// point (`wasm/main.go`), so the two sandboxes are one build and one cache
 	// entry, and the page each is comes down to the name it dials.
-	publicDir: '../public',
-	build: { outDir: '../dist/user', emptyOutDir: true },
+	publicDir: here('public'),
+	build: { outDir: here('dist/user'), emptyOutDir: true },
 	plugins: [react()],
 
 	// The worker `@lesomnus/grpc-dgram` starts is
@@ -45,6 +61,8 @@ export default defineConfig({
 		// cannot reach. `scripts/e2e.sh` still checks and dials 127.0.0.1, which
 		// a listener on 0.0.0.0 answers.
 		host: true,
+		// `PORT`, strictly, where it is set; nothing where it is not.
+		...port(),
 
 		// SQLite in a Worker cancels work with a `SharedArrayBuffer`, which does
 		// not exist without cross-origin isolation. The symptom is "it works on
