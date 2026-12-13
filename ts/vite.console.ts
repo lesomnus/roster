@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 
@@ -27,6 +27,22 @@ const port = (): { port?: number; strictPort?: boolean } => {
 	return { port: n, strictPort: true }
 }
 
+// `VITE_SANDBOX_SIGNED_IN`, beside `VITE_SANDBOX`, opens the page signed in as
+// the person the sandbox seeds (`lib/sandbox-seeded.ts`). Without a sandbox
+// there is nobody seeded and the page holds no password, so the flag alone is
+// refused, saying so -- read from the resolved configuration, which holds what
+// the page will see, from the environment and from a `.env` alike.
+const signedInNeedsSandbox: Plugin = {
+	name: 'roster:sandbox-signed-in',
+	configResolved({ env }) {
+		if (env['VITE_SANDBOX_SIGNED_IN'] !== undefined && env['VITE_SANDBOX'] === undefined) {
+			throw new Error(
+				'VITE_SANDBOX_SIGNED_IN is set and VITE_SANDBOX is not: it signs in as the person a sandbox seeds, and without one there is nobody to be -- set VITE_SANDBOX beside it, or leave VITE_SANDBOX_SIGNED_IN out',
+			)
+		}
+	},
+}
+
 // The admin console: one of the two UIs this package builds, each from its own root
 // over the same `lib/` and `gen/`. `vite.account.ts` is the other.
 //
@@ -45,11 +61,16 @@ export default defineConfig({
 	// page never finishes. It cost an afternoon, presenting as the sandbox spec
 	// timing out while passing on its own -- because alone, the other server is
 	// never driven and so never re-optimizes.
-	cacheDir: here('node_modules/.vite-console'),
+	//
+	// And one of its own for a server started with `VITE_SANDBOX_SIGNED_IN`,
+	// for the same reason: `scripts/e2e.sh` runs this configuration twice at
+	// once, on the form and signed in, and two servers optimizing into one
+	// directory is the race above.
+	cacheDir: here(`node_modules/.vite-console${process.env['VITE_SANDBOX_SIGNED_IN'] === undefined ? '' : '-signed-in'}`),
 	base: '/',
 	publicDir: here('public'),
 	build: { outDir: here('dist/console'), emptyOutDir: true },
-	plugins: [react()],
+	plugins: [react(), signedInNeedsSandbox],
 
 	// The worker `@lesomnus/grpc-dgram` starts is
 	// `new URL("./wasm/worker.mjs", import.meta.url)`, and dependency
