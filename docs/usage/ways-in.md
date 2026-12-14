@@ -421,7 +421,13 @@ code waited is refused at the yes, `400`, in `Issue`'s words.
 **Anybody may begin one**, as before -- and so an app's own server begins one for
 the person in front of its page, and an app's own command line may, against the
 same request `roster sign-in` sends. Nothing is minted without the person's approval
-at the front door. The request is what such a client writes against:
+at the front door. Neither writes the client: it is `terminal`
+(`terminal/terminal.go`), the one `roster sign-in` is a caller of, which imports
+the standard library alone. An app's server begins with `Begin`, hands the code
+to its page, and waits with `Wait` in a request of its own; a page does not
+begin one itself, since a browser's request from another origin is refused by
+the account app's guard (`frontdoor.Guard`). The request is what such a client
+writes against:
 
 `POST /device/begin`, a JSON body of
 
