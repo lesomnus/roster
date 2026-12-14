@@ -82,6 +82,7 @@ import (
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/console"
 	"github.com/lesomnus/roster/server/me"
+	"github.com/lesomnus/roster/server/pd"
 	"github.com/lesomnus/roster/server/vouch"
 	"github.com/lesomnus/roster/wasm/sandbox"
 	"github.com/lesomnus/roster/wasm/schema"
@@ -280,11 +281,11 @@ func main() {
 	srv := drpc.NewServer(gw,
 		drpc.WithStatsHandler(otxgrpc.NewServerLogger(o)),
 		drpc.ChainUnaryInterceptor(
-			pdauth.InterceptorUnary(who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
+			pdauth.InterceptorUnary(pd.App, who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
 			gate.Unary(cmd.Policy(s.Control.Ent)),
 		),
 		drpc.ChainStreamInterceptor(
-			pdauth.InterceptorStream(who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
+			pdauth.InterceptorStream(pd.App, who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
 			gate.Stream(cmd.Policy(s.Control.Ent)),
 		),
 	)
@@ -312,12 +313,12 @@ func main() {
 	asrv := drpc.NewServer(agw,
 		drpc.WithStatsHandler(otxgrpc.NewServerLogger(o)),
 		drpc.ChainUnaryInterceptor(
-			pdauth.InterceptorUnary(who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
+			pdauth.InterceptorUnary(pd.App, who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
 			gate.Unary(cmd.Policy(s.Control.Ent)),
 			cmd.Intent(s.Control.Ent),
 		),
 		drpc.ChainStreamInterceptor(
-			pdauth.InterceptorStream(who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
+			pdauth.InterceptorStream(pd.App, who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
 			gate.Stream(cmd.Policy(s.Control.Ent)),
 		),
 	)
@@ -346,11 +347,11 @@ func main() {
 	usrv := drpc.NewServer(ugw,
 		drpc.WithStatsHandler(otxgrpc.NewServerLogger(o)),
 		drpc.ChainUnaryInterceptor(
-			pdauth.InterceptorUnary(theirs, sandbox.Resolver(cmd.Resolver(s.Ungated, s.Control.Ungated)), cmd.Public),
+			pdauth.InterceptorUnary(pd.App, theirs, sandbox.Resolver(cmd.Resolver(s.Ungated, s.Control.Ungated)), cmd.Public),
 			gate.Unary(cmd.Policy(s.Ent)),
 		),
 		drpc.ChainStreamInterceptor(
-			pdauth.InterceptorStream(theirs, sandbox.Resolver(cmd.Resolver(s.Ungated, s.Control.Ungated)), cmd.Public),
+			pdauth.InterceptorStream(pd.App, theirs, sandbox.Resolver(cmd.Resolver(s.Ungated, s.Control.Ungated)), cmd.Public),
 			gate.Stream(cmd.Policy(s.Ent)),
 		),
 	)

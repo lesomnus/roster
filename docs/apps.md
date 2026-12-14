@@ -153,7 +153,12 @@ sentences. Such a deployment has no control plane, so the table's last row is
 not written -- no holder there, no nomination, no key listed -- and it says
 so: *this deployment has no control plane, so nothing nominates shale in acme
 and no key is answered as @acme/shale.* Everything else is written, read
-first and refused as above.
+first and refused as above. Such a program's own calls into `Ungated`, made
+while it serves a request of its own, are not that request's: a frame is one
+app's, and roster's generated stacks read a frame another app's chain made as
+no frame (lesomnus/payday#474). A call from such a request into roster's
+hand-written code -- a service, its policy, its resolver -- reads the frame
+without passing through those stacks, and is made with `frame.Without(ctx)`.
 
 **Roster's own front doors are declared.** The Login App and the account app
 write their rows in every tenant at start -- the holder, its role, the binding

@@ -26,10 +26,13 @@
 // there is a stream: each act of [External] is made over the served stack, as
 // whoever may make it, because what publishes is the interceptor on that stack
 // and a write through [External.Server] in this process tells the stream
-// nothing. And not through a server in the process when a connection will do,
-// besides: two payday apps in one process read one frame type, so a call from
-// the app's own request into roster's server would be read there as roster's
-// own caller (lesomnus/payday#474).
+// nothing. A frame is one app's (lesomnus/payday#474): roster's generated
+// stacks, walled and ungated, read a frame another app's chain made as no
+// frame, so a call from the app's own request into roster's servers is made as
+// nobody and not as that request's caller. A call from such a request into
+// roster's hand-written code -- a service, its policy, its resolver -- reads
+// the frame without passing through those stacks, and is made with
+// `frame.Without(ctx)`.
 package rostertest
 
 import (

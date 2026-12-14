@@ -19,6 +19,7 @@ import (
 	"github.com/lesomnus/roster/cmd"
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/keys"
+	"github.com/lesomnus/roster/server/pd"
 )
 
 // TestACallerWhoLeftIsNoFaultOfTheStore: a call whose own context has ended
@@ -43,7 +44,7 @@ import (
 // caller has gone, whatever the store made of it.
 func TestACallerWhoLeftIsNoFaultOfTheStore(t *testing.T) {
 	b := keyFor(t, app.HolderService_Get_FullMethodName)
-	door := auth.InterceptorUnary(b.Auth, cmd.Resolver(b.Ungated, b.Control.Ungated), cmd.Public)
+	door := auth.InterceptorUnary(pd.App, b.Auth, cmd.Resolver(b.Ungated, b.Control.Ungated), cmd.Public)
 
 	madeUp := keys.PrefixDeployment + strings.Repeat("A", 43)
 	delegation := keys.PrefixDelegation + strings.Repeat("A", 43)
