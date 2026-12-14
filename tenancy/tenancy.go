@@ -39,8 +39,9 @@
 //
 // # What a call goes out with
 //
-// [Tenancy.Roster] writes the bearer, and for an `rk_` `roster-at` naming the
-// tenant by identifier, into the context's outgoing metadata, as
+// [Tenancy.Roster] sets the bearer, and for an `rk_` `roster-at` naming the
+// tenant by identifier, in the context's outgoing metadata, replacing what it
+// carried of the two, as
 // `docs/relying-app.md` § *Wiring it* shows: it works on any connection and
 // needs no interceptor, and [Dial] injects no credential. [Tenancy.As] is the
 // same in the shape `standing.Config.As` and `reach.Config.As` take.
@@ -323,6 +324,19 @@ func (t *Tenancy) Serves(ctx context.Context) ([]Tenant, error) {
 // tenant by identifier, written into its outgoing metadata. A tenant not among
 // those known is read again, no more often than [UnknownRetry], and then
 // served or [ErrNotServed].
+//
+// It sets the two, it does not add to them: the context it answers carries
+// exactly one `authorization`, the app's for `tenant`, and for a deployment
+// key exactly one `roster-at`, that tenant's -- for a tenant's own key none,
+// whatever `ctx` carried. Added to a context that carried them already, a
+// call would go out with two of each: two `roster-at` that differ roster
+// refuses, and of two `authorization` the first is read, so with
+// [Config.Keys] a call meant for one tenant would be made with another
+// tenant's key. So a context can be handed on and asked again for another
+// tenant, as the account app asks for the tenant a mailed link names on a
+// request it answered for the host's. Every other key of its outgoing
+// metadata is kept as it was -- [rstr.HeaderActing] above all, the person a
+// call acts for -- and its incoming metadata is not touched.
 func (t *Tenancy) Roster(ctx context.Context, tenant pdid.Id) (context.Context, error) {
 	known, err := t.knowing(ctx, func(now time.Time) bool {
 		t.mu.Lock()
@@ -424,7 +438,20 @@ func (t *Tenancy) knowing(ctx context.Context, again func(now time.Time) bool) (
 
 // readAll reads the tenants served, as the shape says; `known` is what was
 // read before.
+//
+// # Its reads carry nothing of the caller's
+//
+// They are the app's own questions -- the listing of nominations, a tenant's
+// alias, `MeService/Get` -- so each goes out with outgoing metadata that is
+// this package's alone: the bearer, and `roster-at` where the read is made in
+// a tenant. The caller's context lends its deadline, its cancellation and its
+// values, and none of its outgoing metadata: a caller's
+// [rstr.HeaderActing] is the person its own call acts for, and carried onto
+// these, roster would read the app's own question as a call acting for that
+// person -- and refuse it, or answer what that person may see.
 func (t *Tenancy) readAll(ctx context.Context, known map[pdid.Id]served) (map[pdid.Id]served, error) {
+	ctx = metadata.NewOutgoingContext(ctx, metadata.MD{})
+
 	switch t.shape {
 	case many:
 		return t.nominated(ctx, known)
@@ -620,19 +647,41 @@ func bounded[Res any](ctx context.Context, call func(context.Context) (Res, erro
 	return call(ctx)
 }
 
-// on is a context whose calls go out as the app's holder in this tenant.
+// on is a context whose calls go out as the app's holder in this tenant: its
+// key the one bearer, and its `roster-at` the one, or none for a tenant's own
+// key.
 func (s served) on(ctx context.Context) context.Context {
-	ctx = bearer(ctx, s.key)
-	if s.at != "" {
-		ctx = metadata.AppendToOutgoingContext(ctx, rstr.HeaderAt, s.at)
-	}
-
-	return ctx
+	return outgoing(ctx, s.key, s.at)
 }
 
-// bearer is a context whose calls go out with `key`.
+// bearer is a context whose calls go out with `key` alone: the one bearer, and
+// no `roster-at`.
 func bearer(ctx context.Context, key string) context.Context {
-	return metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+key)
+	return outgoing(ctx, key, "")
+}
+
+// outgoing is `ctx` with its outgoing metadata carrying exactly one
+// `authorization`, `key`'s, and exactly one `roster-at`, `at`, or none where
+// `at` is empty; every other key of it is kept as it was, `roster-as` above
+// all, since in the context [Tenancy.Roster] answers it is the person the
+// caller's own call acts for. Keys are compared as gRPC folds them, which
+// [metadata.FromOutgoingContext] does, and [metadata.MD.Set] and
+// [metadata.MD.Delete] do too. For the layer's own reads `ctx` carries
+// nothing by then ([Tenancy.readAll]), so it is the two alone.
+func outgoing(ctx context.Context, key, at string) context.Context {
+	md, _ := metadata.FromOutgoingContext(ctx)
+	if md == nil {
+		md = metadata.MD{}
+	}
+
+	md.Set("authorization", "Bearer "+key)
+	if at == "" {
+		md.Delete(rstr.HeaderAt)
+	} else {
+		md.Set(rstr.HeaderAt, at)
+	}
+
+	return metadata.NewOutgoingContext(ctx, md)
 }
 
 // refused is a read that failed, said with the method it called; where roster

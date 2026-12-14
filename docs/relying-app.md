@@ -83,6 +83,10 @@ as := func(ctx context.Context) (context.Context, error) {
 }
 ```
 
+`t.As(acme)` replaces what the context carried of the two, `authorization`
+and `roster-at`, so a context can be asked again, for another tenant or the
+same.
+
 An app's tests have both rosters to wire it to, in `rostertest`: roster itself,
 a deployment of its own (`NewExternal`) or roster in the test's process
 (`NewEmbedded`), each with somebody in it, the app installed, and what an

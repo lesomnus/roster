@@ -492,18 +492,19 @@ func TestEachCallToRosterIsBoundedThoughTheCallersContextIsNot(t *testing.T) {
 }
 
 // calls is every unary call made on a connection: its method, and the
-// `roster-at` it went out with.
+// `roster-at` and the `roster-as` it went out with.
 type calls struct {
 	mu   sync.Mutex
-	made [][2]string
+	made [][3]string
 }
 
 func (c *calls) option() grpc.DialOption {
 	return grpc.WithChainUnaryInterceptor(func(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, invoker grpc.UnaryInvoker, opts ...grpc.CallOption) error {
 		md, _ := metadata.FromOutgoingContext(ctx)
 		at := strings.Join(md.Get(rstr.HeaderAt), ",")
+		acting := strings.Join(md.Get(rstr.HeaderActing), ",")
 		c.mu.Lock()
-		c.made = append(c.made, [2]string{method, at})
+		c.made = append(c.made, [3]string{method, at, acting})
 		c.mu.Unlock()
 
 		return invoker(ctx, method, req, reply, cc, opts...)
@@ -522,6 +523,189 @@ func (c *calls) of(method string) []string {
 	}
 
 	return out
+}
+
+// acting is the `roster-as` of each call made of `method`, in order.
+func (c *calls) acting(method string) []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := []string{}
+	for _, v := range c.made {
+		if v[0] == method {
+			out = append(out, v[2])
+		}
+	}
+
+	return out
+}
+
+func TestAContextAnsweredForOneTenantIsAnsweredAsTheAppInAnotherWhenAskedAgain(t *testing.T) {
+	t.Run("many", func(t *testing.T) {
+		x := require.New(t)
+		ctx := t.Context()
+		e := newExternal(t, exactly(manyShape))
+		conn := e.Dial(t)
+		now := newClock()
+
+		ten, err := tenancy.New(tenancy.Config{Conn: conn, Key: deploymentKey(t, e, "tenancy", exactly(manyShape)), Now: now.Now})
+		x.NoError(err)
+		inAcme, err := ten.Roster(ctx, e.Acme)
+		x.NoError(err)
+
+		// Beta nominates the app after, so asking for it lists again, with
+		// the context answered for acme.
+		install(t, e, "beta", exactly(manyShape))
+		now.Turn(tenancy.UnknownRetry)
+		inBeta, err := ten.Roster(inAcme, e.Beta)
+		x.NoError(err)
+		holder, tenant := whoAsks(t, conn, inBeta)
+		x.Equal(holderOf(t, e, e.Beta, app), holder, "answered as the app's holder in beta")
+		x.Equal(e.Beta, tenant)
+
+		back, err := ten.Roster(inBeta, e.Acme)
+		x.NoError(err)
+		holder, tenant = whoAsks(t, conn, back)
+		x.Equal(e.App, holder, "and back in acme")
+		x.Equal(e.Acme, tenant)
+	})
+	t.Run("keys", func(t *testing.T) {
+		x := require.New(t)
+		ctx := t.Context()
+		e := newExternal(t, exactly(keysShape))
+		install(t, e, "beta", exactly(keysShape))
+		conn := e.Dial(t)
+		inBeta := holderOf(t, e, e.Beta, app)
+
+		ten, err := tenancy.New(tenancy.Config{Conn: conn, Keys: map[string]string{
+			"acme": tenantKey(t, e, e.App, "tenancy", exactly(keysShape)),
+			"beta": tenantKey(t, e, inBeta, "tenancy", exactly(keysShape)),
+		}})
+		x.NoError(err)
+
+		asAcme, err := ten.Roster(ctx, e.Acme)
+		x.NoError(err)
+		asBeta, err := ten.Roster(asAcme, e.Beta)
+		x.NoError(err)
+		holder, tenant := whoAsks(t, conn, asBeta)
+		x.Equal(inBeta, holder, "beta's key, not acme's")
+		x.Equal(e.Beta, tenant)
+
+		back, err := ten.Roster(asBeta, e.Acme)
+		x.NoError(err)
+		holder, tenant = whoAsks(t, conn, back)
+		x.Equal(e.App, holder, "and acme's again")
+		x.Equal(e.Acme, tenant)
+	})
+}
+
+func TestAContextAskedTwiceForTheSameTenantCarriesOneOfEach(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	e := newExternal(t, exactly(manyShape))
+	conn := e.Dial(t)
+
+	ten, err := tenancy.New(tenancy.Config{Conn: conn, Key: deploymentKey(t, e, "tenancy", exactly(manyShape))})
+	x.NoError(err)
+
+	// A bearer written by hand, its key in another case: gRPC folds it, and
+	// so is it compared.
+	ctx = metadata.NewOutgoingContext(ctx, metadata.MD{"Authorization": {"Bearer " + e.TenantKey}})
+	once, err := ten.Roster(ctx, e.Acme)
+	x.NoError(err)
+	twice, err := ten.Roster(once, e.Acme)
+	x.NoError(err)
+
+	md, _ := metadata.FromOutgoingContext(twice)
+	x.Len(md.Get("authorization"), 1)
+	x.Len(md.Get(rstr.HeaderAt), 1)
+	x.Equal([]string{rstr.AtTenant(e.Acme.String())}, md.Get(rstr.HeaderAt))
+	holder, tenant := whoAsks(t, conn, twice)
+	x.Equal(e.App, holder)
+	x.Equal(e.Acme, tenant)
+}
+
+func TestWhatAContextCarriedBesideTheTwoSurvivesAskingAgain(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	e := newExternal(t, exactly(manyShape))
+	install(t, e, "beta", exactly(manyShape))
+
+	ten, err := tenancy.New(tenancy.Config{Conn: e.Dial(t), Key: deploymentKey(t, e, "tenancy", exactly(manyShape))})
+	x.NoError(err)
+
+	// The person a call acts for, written before the tenant is asked for,
+	// and what the call being answered arrived with.
+	acting := rstr.PrefixDelegation + "somebody"
+	ctx = metadata.AppendToOutgoingContext(ctx, rstr.HeaderActing, acting)
+	ctx = metadata.NewIncomingContext(ctx, metadata.Pairs("authorization", "Bearer theirs", rstr.HeaderAt, "@elsewhere"))
+
+	inAcme, err := ten.Roster(ctx, e.Acme)
+	x.NoError(err)
+	inBeta, err := ten.Roster(inAcme, e.Beta)
+	x.NoError(err)
+	again, err := ten.Roster(inBeta, e.Beta)
+	x.NoError(err)
+
+	for _, v := range []context.Context{inAcme, inBeta, again} {
+		md, _ := metadata.FromOutgoingContext(v)
+		x.Equal([]string{acting}, md.Get(rstr.HeaderActing), "another tenant, and the same")
+
+		in, _ := metadata.FromIncomingContext(v)
+		x.Equal(metadata.Pairs("authorization", "Bearer theirs", rstr.HeaderAt, "@elsewhere"), in, "incoming is not touched")
+	}
+}
+
+func TestTheLayersOwnReadsCarryNothingOfTheCallersAndWhatItAnswersStillDoes(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	e := newExternal(t, exactly(manyShape))
+	calls := &calls{}
+
+	ten, err := tenancy.New(tenancy.Config{Conn: e.Dial(t, calls.option()), Key: deploymentKey(t, e, "tenancy", exactly(manyShape))})
+	x.NoError(err)
+
+	// A made-up delegation: roster refuses a call that carries it, so a read
+	// carrying it would fail.
+	acting := rstr.PrefixDelegation + "somebody"
+	ctx = metadata.AppendToOutgoingContext(ctx, rstr.HeaderActing, acting)
+
+	// Acme is not yet known: asking for it lists the nominations and reads
+	// acme's alias.
+	as, err := ten.Roster(ctx, e.Acme)
+	x.NoError(err)
+	x.Equal([]string{""}, calls.acting(rstr.NominationService_List_FullMethodName), "the listing carried no roster-as")
+	x.Equal([]string{""}, calls.acting(rstr.TenantService_Get_FullMethodName), "nor did the alias read")
+
+	md, _ := metadata.FromOutgoingContext(as)
+	x.Equal([]string{acting}, md.Get(rstr.HeaderActing), "the context answered still carries it")
+}
+
+func TestAContextThatCarriedRosterAtAskedForATenantByItsOwnKeyCarriesNone(t *testing.T) {
+	ctx := t.Context()
+	e := newExternal(t, slices.Concat(tenancy.MethodsOf(ownShape), asks))
+	conn := e.Dial(t)
+
+	for name, c := range map[string]tenancy.Config{
+		"own":  {Conn: conn, Key: e.TenantKey},
+		"keys": {Conn: conn, Keys: map[string]string{"acme": e.TenantKey}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := require.New(t)
+			ten, err := tenancy.New(c)
+			x.NoError(err)
+
+			at := metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+e.Key, rstr.HeaderAt, rstr.AtTenant(e.Beta.String()))
+			as, err := ten.Roster(at, e.Acme)
+			x.NoError(err)
+
+			md, _ := metadata.FromOutgoingContext(as)
+			x.Empty(md.Get(rstr.HeaderAt))
+			x.Equal([]string{"Bearer " + e.TenantKey}, md.Get("authorization"))
+			holder, tenant := whoAsks(t, conn, as)
+			x.Equal(e.App, holder)
+			x.Equal(e.Acme, tenant)
+		})
+	}
 }
 
 func TestNewRefusesWhatCannotCallRoster(t *testing.T) {
