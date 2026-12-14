@@ -147,6 +147,10 @@ func TestSomebodyChangingTheirOwnProfileKeepsWhatTheirOrganisationSaysOfThem(t *
 		f := frame.New(erin, b.Contoso, frame.Whole()).WithScope(frame.Only(b.Contoso))
 		f.Caller = &frame.Principal{Actor: foo, Tenant: b.Contoso, Name: "foo"}
 		f.Delegated = true
+		// What a delegation for the write covers, as `cmd.Resolver` says it
+		// of a real one: payday refuses a delegated call whose frame says
+		// it covers nothing.
+		f.Covers = func(m string) bool { return frame.Covers(app.HolderService_Update_FullMethodName, m) }
 		asFoo := frame.Into(ctx, f)
 
 		for _, tc := range theOrganisationsThree {
