@@ -22,7 +22,7 @@ import (
 //
 // A terminal that holds nothing asks; a person who holds a session approves; and
 // the key that comes out is the person's, held to everything a key of theirs is
-// held to. `cli/signin.go` is the other side of these three requests and
+// held to. `terminal/terminal.go` is the other side of these three requests and
 // `account/device.go` says why they are here rather than in roster.
 func TestATerminalIsSignedInFromABrowser(t *testing.T) {
 	x := require.New(t)

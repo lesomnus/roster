@@ -702,6 +702,15 @@ not the person, and is given two roads to the call:
 Nothing is minted without the person's yes at the front door, and the switch
 that opens both is the deployment's `account.terminal`.
 
+**The client of both is roster's**: `terminal` (`terminal/terminal.go`), the
+one `roster sign-in` is a caller of, which imports the standard library alone
+and is held to the front door by the front door's own tests. The app's server
+begins with `Begin`, hands the code to its page, and waits with `Wait` in a
+request of its own, or asks once with `Poll`; the page does not begin one
+itself, since a browser's request from another origin is refused by the
+account app's guard (`frontdoor.Guard`), and what the poll answers is kept on
+the server.
+
 **The app's own list is the keys that are for it.** `app-administrator` names
 `ApiKeyService`'s `Get`, `List` and `Erase`, and `install` binds it to the app
 for itself -- in C, its key lists them too -- so Loft, as itself, and Loft's
