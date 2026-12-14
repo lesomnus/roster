@@ -259,6 +259,10 @@ func Store(deployment app.Server, tenant app.Server) auth.TokenStore {
 			// Carried so that a stream ends when the key does; see
 			// `auth.InterceptorStream`.
 			DateExpired: v.Expires,
+
+			// The key's row, whoever it is answered as: what [Service]
+			// answers an app for the same key (`frame.Frame.CredentialId`).
+			CredentialId: v.Id,
 		}
 
 		who := v.Id

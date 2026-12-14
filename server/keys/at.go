@@ -321,6 +321,10 @@ func At(deployment app.Server, tenant app.Server) auth.Handler {
 			// The key's, so that a stream opened with it ends when it does, as
 			// one answered by [Store] would. Left out, a watch outlived the key.
 			DateExpired: k.Expires,
+
+			// The key that was narrowed, which is the credential the call came
+			// with: the holder is who it is answered as, and not a row of it.
+			CredentialId: k.Id,
 		}
 
 		if t := h.GetTenant().GetId(); len(t) > 0 {

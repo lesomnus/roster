@@ -266,6 +266,11 @@ func Acting(deployment app.Server, tenant app.Server) auth.Handler {
 			// Always set on a delegation -- [findDelegation] refuses a row
 			// without one -- so a stream carrying this ends when it does.
 			DateExpired: v.Expires,
+
+			// The delegation's row, as [Service] answers it for the same
+			// token: it is what admitted the call as the person, and the key
+			// beside it is the caller's, which the resolver names.
+			CredentialId: v.Id,
 		}
 
 		p, err := pdid.From(h.GetId())

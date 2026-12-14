@@ -170,6 +170,14 @@ func (v service) Introspect(ctx context.Context, req *pdpb.TokenIntrospectReques
 		// answered to that app and to nobody else, and nothing here has read
 		// it: what it names is the app's to apply.
 		Scope: k.Scope,
+
+		// Which credential this is: the row the key or the delegation is
+		// kept as, the identifier `ApiKeyService` and `DelegationService`
+		// name it by, and never the token or anything made from it. The app
+		// in front reads it as `frame.Frame.CredentialId`, to name the key a
+		// call came with -- to revoke it, say -- where `id` names only the
+		// person it hangs off.
+		CredentialId: k.Id,
 	}
 	if !k.Expires.IsZero() {
 		res.DateExpired = timestamppb.New(k.Expires)
