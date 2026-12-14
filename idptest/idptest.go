@@ -6,10 +6,13 @@
 // rows, so both need one of these, and a second copy would be the thing
 // `arrives` exists to prevent one directory down.
 //
-// It is `internal` and it is only ever imported by a `_test` package: the
-// consumer rule in `scripts/test.sh` reads a package's own imports, and what it
-// is about is an app reaching roster around the wire rather than a test
-// standing up a fake directory.
+// It is for this module's tests and for an app's. An app built on roster is a
+// relying party as well, and its tests want an issuer that signs what they say
+// as much as roster's do; while this was `internal`, one app's was a copy of
+// it. It is imported by `_test` packages only: the consumer rule in
+// `scripts/test.sh` reads a package's own imports, and what it is about is an
+// app reaching roster around the wire rather than a test standing up a fake
+// directory.
 package idptest
 
 import (

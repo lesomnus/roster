@@ -314,7 +314,7 @@ func TestEveryReadOfSomebodyAtTheBoxIsRecordedOrSaysWhy(t *testing.T) {
 		"newCmdAppUninstall":  "erases the nomination found by the app's name, which the operator typed; prints that name and nothing of the row",
 		"eraseKeyNamed":       "finds a key by the alias the command chose, for its identifier, and erases it; prints nothing",
 		"mintNamed":           "mints the key a provisioner writes to a file, under the alias the command chose; prints nothing of the row",
-		"mint":                "mints a key and prints its token and its identifier, for whoever the operator typed: a secret made for the occasion, and nothing of the row",
+		"minted":              "mints a key and answers its token and its identifier, which mint prints, for whoever the operator typed: a secret made for the occasion, and nothing of the row",
 		"newCmdKeyRevoke":     "erases the key whose identifier the operator typed; prints nothing",
 		"newCmdOperatorEnrol": "enrols a second factor and prints its seed, once: a secret made for the occasion, under the name the operator typed",
 		"newCmdVouchSet":      "sets a password read from the terminal; prints nothing of the row",
@@ -419,7 +419,7 @@ func TestEveryCommandAtTheBoxSaysWhetherItKeepsWhoIsNamed(t *testing.T) {
 		// What writes somebody's way in or their standing.
 		"newCmdKeyAdd":        kept,
 		"newCmdKeyRevoke":     kept,
-		"newCmdControlKeyAdd": kept,
+		"ControlKey":          kept,
 		"newCmdVouchReset":    kept,
 		"newCmdVouchSet":      kept,
 		"newCmdVouchUnlock":   kept,
@@ -474,7 +474,7 @@ func TestEveryCommandAtTheBoxSaysWhetherItKeepsWhoIsNamed(t *testing.T) {
 			x.True(calls(t, fn, "keptBy", "kept", "mint"), "%s writes somebody's way in, and not as a call at the shell by whoever --as names", fn)
 		}
 	}
-	x.True(calls(t, "mint", "keptBy"), "mint writes a key, and not as a call at the shell by whoever --as names")
+	x.True(calls(t, "minted", "keptBy"), "minted writes a key, and not as a call at the shell by whoever --as names")
 	x.True(calls(t, "kept", "keptBy"))
 	x.Equal(want, got, "every command that opens the deployment is named here, with whether it keeps who --as names")
 }

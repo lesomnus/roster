@@ -74,6 +74,19 @@ as := func(ctx context.Context) (context.Context, error) {
 }
 ```
 
+An app's tests have both rosters to wire it to, in `rostertest`: roster itself,
+a deployment of its own (`NewExternal`) or roster in the test's process
+(`NewEmbedded`), each with somebody in it, the app installed, and what an
+operator does to them -- a suspension, an erasure, a sign-out everywhere --
+made where the stream hears it.
+
+```go
+e := rostertest.NewExternal(t, rostertest.Allow(standing.Methods...))
+accounts, err := standing.New(standing.Config{Conn: e.Dial(t), As: e.As})
+// …
+e.Suspend(t, e.Kim) // heard on the stream, as an operator's is
+```
+
 An error from `As` is a roster that could not be asked, `standing.ErrUnreachable`,
 on every call that asks roster, and passes through beside it -- so an app whose
 `As` looks its directory up can still tell *no directory yet* from *roster is

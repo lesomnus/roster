@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.org/x/oauth2"
 
-	"github.com/lesomnus/roster/internal/idptest"
+	"github.com/lesomnus/roster/idptest"
 )
 
 // What a `picture` claim may point this process at. The claim is a URL

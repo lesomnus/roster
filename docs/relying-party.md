@@ -28,7 +28,7 @@ the issuer's side; this document is it from the product's.
 | | |
 | --- | --- |
 | `examples/product/product.go` | the whole of the `itself` app, one file |
-| `examples/product/product_test.go` | its flow against `internal/idptest`, a fake issuer |
+| `examples/product/product_test.go` | its flow against `idptest`, a fake issuer |
 | `docker/itself.sh` | the walk: sign in, read the page, sign out, and be asked for a form again |
 | `docker/behind.sh` | the same walk for the proxy shape, plus the two asymmetries only it has |
 | `docker/device.sh` | the third shape: a client with **no browser**, RFC 8628 ([`login.md`](login.md) § *A device with no browser*) |

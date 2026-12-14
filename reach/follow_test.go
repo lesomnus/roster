@@ -23,6 +23,7 @@ import (
 	"github.com/lesomnus/payday/spin"
 
 	"github.com/lesomnus/roster/reach"
+	"github.com/lesomnus/roster/rostertest"
 	"github.com/lesomnus/roster/rstr"
 )
 
@@ -62,12 +63,13 @@ type marker struct {
 	bound *rstr.BindingRef
 }
 
-// opened makes a marker once the follower listens ([external.listening]):
-// a write made before roster has subscribed the stream is heard by nobody.
-func opened(t *testing.T, e *external, h *reach.Holders, d door) *marker {
+// opened makes a marker once the follower listens
+// ([rostertest.External.Listening]): a write made before roster has subscribed
+// the stream is heard by nobody.
+func opened(t *testing.T, e *rostertest.External, h *reach.Holders, d door) *marker {
 	t.Helper()
-	m := &marker{h: h, d: d, who: addPerson(t, e.s, e.acme, "canary"), role: d.role(t, "canary", get)}
-	e.listening(t)
+	m := &marker{h: h, d: d, who: e.Person(t, e.Acme, "canary"), role: d.role(t, "canary", get)}
+	e.Listening(t)
 
 	return m
 }
@@ -75,10 +77,10 @@ func opened(t *testing.T, e *external, h *reach.Holders, d door) *marker {
 // kept asks about somebody until the answer is one that is kept, and is that
 // answer. An answer asked for across a drop is not kept, and the follower's
 // forgetting when its stream began to listen is a drop that lands a moment
-// after [external.listening] returns. An answer that was not kept is asked
-// for again at the next call, and then says what roster says and nothing of
-// what the stream said: twice in CI a test took such an answer for one that
-// was kept.
+// after [rostertest.External.Listening] returns. An answer that was not kept
+// is asked for again at the next call, and then says what roster says and
+// nothing of what the stream said: twice in CI a test took such an answer for
+// one that was kept.
 func kept(t *testing.T, h *reach.Holders, who pdid.Id, method string) error {
 	t.Helper()
 	var err error
@@ -127,50 +129,49 @@ func TestAChangeAtRosterArrivesAsItIsMade(t *testing.T) {
 	x := require.New(t)
 	ctx := t.Context()
 	e := newExternal(t)
-	d := e.door(t)
+	d := doorOf(t, e)
 	c := &clock{now: time.Now()}
-	h := holders(t, reach.Config{Conn: e.dial(t), As: e.as, Now: c.Now})
+	h := holders(t, reach.Config{Conn: e.Dial(t), As: e.As, Now: c.Now})
 	follow(t, h)
 	opened(t, e, h, d)
 
 	staff := d.role(t, "staff", get)
-	bound := d.bind(t, staff, e.kim, nil)
-	until(t, func() error { return h.May(ctx, e.kim, get) }, nil, "a role bound to them")
-	x.ErrorIs(h.May(ctx, e.kim, list), reach.ErrDenied)
+	bound := d.bind(t, staff, e.Kim, nil)
+	until(t, func() error { return h.May(ctx, e.Kim, get) }, nil, "a role bound to them")
+	x.ErrorIs(h.May(ctx, e.Kim, list), reach.ErrDenied)
 
 	_, err := d.widen(d.ctx, rstr.RoleWidenRequest_builder{Ref: staff, Methods: []string{list}}.Build())
 	x.NoError(err)
-	until(t, func() error { return h.May(ctx, e.kim, list) }, nil, "their role widened")
+	until(t, func() error { return h.May(ctx, e.Kim, list) }, nil, "their role widened")
 
 	_, err = d.narrow(d.ctx, rstr.RoleNarrowRequest_builder{Ref: staff, Methods: []string{list}}.Build())
 	x.NoError(err)
-	until(t, func() error { return h.May(ctx, e.kim, list) }, reach.ErrDenied, "their role narrowed")
-	x.NoError(h.May(ctx, e.kim, get), "and what was left in it")
+	until(t, func() error { return h.May(ctx, e.Kim, list) }, reach.ErrDenied, "their role narrowed")
+	x.NoError(h.May(ctx, e.Kim, get), "and what was left in it")
 
 	_, err = d.eraseBinding(d.ctx, bound)
 	x.NoError(err)
-	until(t, func() error { return h.May(ctx, e.kim, get) }, reach.ErrDenied, "their binding taken away")
+	until(t, func() error { return h.May(ctx, e.Kim, get) }, reach.ErrDenied, "their binding taken away")
 
 	// A group of the app's (`Group.app`), which a role of the app's is bound
 	// to: joining it is being given the role.
 	g, err := d.addGroup(d.ctx, rstr.GroupAddRequest_builder{
-		Tenant: rstr.TenantRef_builder{Id: e.acme.Bytes()}.Build(), Alias: "bookers",
+		Tenant: rstr.TenantRef_builder{Id: e.Acme.Bytes()}.Build(), Alias: "bookers",
 		App: rstr.HolderRef_builder{Id: d.app.Bytes()}.Build(),
 	}.Build())
 	x.NoError(err)
 	group := rstr.GroupRef_builder{Id: g.GetId()}.Build()
 	_, err = d.addBinding(d.ctx, rstr.BindingAddRequest_builder{Role: d.role(t, "booker", forOthers), Group: group}.Build())
 	x.NoError(err)
-	x.ErrorIs(h.May(ctx, e.kim, forOthers), reach.ErrDenied, "a group they are not in yet")
+	x.ErrorIs(h.May(ctx, e.Kim, forOthers), reach.ErrDenied, "a group they are not in yet")
 	_, err = d.addMember(d.ctx, rstr.GroupMembershipAddRequest_builder{
-		Group: group, Holder: rstr.HolderRef_builder{Id: e.kim.Bytes()}.Build(),
+		Group: group, Holder: rstr.HolderRef_builder{Id: e.Kim.Bytes()}.Build(),
 	}.Build())
 	x.NoError(err)
-	until(t, func() error { return h.May(ctx, e.kim, forOthers) }, nil, "a group of the app's they joined")
+	until(t, func() error { return h.May(ctx, e.Kim, forOthers) }, nil, "a group of the app's they joined")
 
-	_, err = d.disable(d.ctx, rstr.HolderDisableRequest_builder{Ref: rstr.HolderRef_builder{Id: e.kim.Bytes()}.Build()}.Build())
-	x.NoError(err)
-	until(t, func() error { return h.May(ctx, e.kim, forOthers) }, reach.ErrDenied, "suspended")
+	d.suspend(t, e.Kim)
+	until(t, func() error { return h.May(ctx, e.Kim, forOthers) }, reach.ErrDenied, "suspended")
 }
 
 // dropping is a connection whose streams the test can end, as a network does.
@@ -212,24 +213,24 @@ func TestAStreamOpenedAgainForgetsWhatWasKept(t *testing.T) {
 	x := require.New(t)
 	ctx := t.Context()
 	e := newExternal(t)
-	d := e.door(t)
+	d := doorOf(t, e)
 	cut := &dropping{}
 	c := &clock{now: time.Now()}
-	h := holders(t, reach.Config{Conn: e.dial(t, cut.option()), As: e.as, Now: c.Now})
+	h := holders(t, reach.Config{Conn: e.Dial(t, cut.option()), As: e.As, Now: c.Now})
 	follow(t, h)
 	m := opened(t, e, h, d)
-	bound := d.bind(t, d.role(t, "staff", get), e.kim, nil)
+	bound := d.bind(t, d.role(t, "staff", get), e.Kim, nil)
 	m.settled(t)
-	x.NoError(kept(t, h, e.kim, get), "a role bound to them")
+	x.NoError(kept(t, h, e.Kim, get), "a role bound to them")
 
 	// Through roster's own server, which publishes nothing: no stream says it.
-	_, err := e.s.Ungated.Binding().Erase(ctx, bound)
+	_, err := e.Server.Ungated.Binding().Erase(ctx, bound)
 	x.NoError(err)
-	x.NoError(h.May(ctx, e.kim, get), "kept, as nothing said otherwise and the clock has not moved")
+	x.NoError(h.May(ctx, e.Kim, get), "kept, as nothing said otherwise and the clock has not moved")
 
 	cut.cut()
 	x.Eventually(func() bool { return cut.opens() > 1 }, 10*time.Second, 20*time.Millisecond, "opened again")
-	until(t, func() error { return h.May(ctx, e.kim, get) }, reach.ErrDenied, "what was kept before the stream was open again")
+	until(t, func() error { return h.May(ctx, e.Kim, get) }, reach.ErrDenied, "what was kept before the stream was open again")
 }
 
 // TestAStreamRosterRefusesIsSaid: an app whose role does not hold
@@ -241,13 +242,13 @@ func TestAStreamRosterRefusesIsSaid(t *testing.T) {
 		x := require.New(t)
 		ctx := t.Context()
 		e := newExternal(t)
-		role, err := e.s.Ungated.Role().Get(ctx, rstr.RoleGetRequest_builder{
+		role, err := e.Server.Ungated.Role().Get(ctx, rstr.RoleGetRequest_builder{
 			Ref: rstr.RoleRef_builder{Slug: rstr.RoleRefBySlug_builder{
-				Alias: proto.String(app + "-app"), Tenant: rstr.TenantRef_builder{Id: e.acme.Bytes()}.Build(),
+				Alias: proto.String(app + "-app"), Tenant: rstr.TenantRef_builder{Id: e.Acme.Bytes()}.Build(),
 			}.Build()}.Build(),
 		}.Build())
 		x.NoError(err)
-		_, err = e.s.Ungated.Role().Patch(ctx, rstr.RolePatchRequest_builder{
+		_, err = e.Server.Ungated.Role().Patch(ctx, rstr.RolePatchRequest_builder{
 			Ref:         rstr.RoleRef_builder{Id: role.GetId()}.Build(),
 			Methods:     []string{rstr.HolderService_Reaches_FullMethodName},
 			DateUpdated: role.GetDateUpdated(),
@@ -255,7 +256,7 @@ func TestAStreamRosterRefusesIsSaid(t *testing.T) {
 		x.NoError(err)
 
 		l := &logs{}
-		follow(t, holders(t, reach.Config{Conn: e.dial(t), As: e.as, Log: slog.New(slog.NewTextHandler(l, nil))}))
+		follow(t, holders(t, reach.Config{Conn: e.Dial(t), As: e.As, Log: slog.New(slog.NewTextHandler(l, nil))}))
 		x.Eventually(func() bool { return strings.Contains(l.String(), "roster role patch") }, 10*time.Second, 20*time.Millisecond)
 		x.Contains(l.String(), "level=ERROR")
 		x.NotContains(l.String(), "level=WARN", "a refusal is not a stream that dropped")
@@ -265,7 +266,7 @@ func TestAStreamRosterRefusesIsSaid(t *testing.T) {
 		x := require.New(t)
 		em := newEmbedded(t)
 		l := &logs{}
-		follow(t, holders(t, reach.Config{Conn: em.dial(t), As: em.as, Log: slog.New(slog.NewTextHandler(l, nil))}))
+		follow(t, holders(t, reach.Config{Conn: em.Dial(t), As: em.As, Log: slog.New(slog.NewTextHandler(l, nil))}))
 		x.Eventually(func() bool { return strings.Contains(l.String(), "watch.broker") }, 10*time.Second, 20*time.Millisecond)
 		time.Sleep(200 * time.Millisecond)
 		x.Equal(1, strings.Count(l.String(), "level=ERROR"), "said once, and not asked again within Refused")
@@ -280,9 +281,9 @@ func TestTheFollowerIsALoopEveryProcessRuns(t *testing.T) {
 	x := require.New(t)
 	ctx := t.Context()
 	e := newExternal(t)
-	d := e.door(t)
+	d := doorOf(t, e)
 	c := &clock{now: time.Now()}
-	h := holders(t, reach.Config{Conn: e.dial(t), As: e.as, Now: c.Now})
+	h := holders(t, reach.Config{Conn: e.Dial(t), As: e.As, Now: c.Now})
 
 	loop := h.Follower("test.roster-reach")
 	n, ok := loop.(spin.Named)
@@ -417,16 +418,16 @@ func TestTheFollowerForgetsWhenTheStreamListens(t *testing.T) {
 	x := require.New(t)
 	ctx := t.Context()
 	e := newExternal(t)
-	d := e.door(t)
-	bound := d.bind(t, d.role(t, "staff", get), e.kim, nil)
-	road := newLateRoad(t, e.addr)
+	d := doorOf(t, e)
+	bound := d.bind(t, d.role(t, "staff", get), e.Kim, nil)
+	road := newLateRoad(t, e.Addr)
 	waits := make(chan struct{})
 	slow, err := grpc.NewClient(road.addr, grpc.WithTransportCredentials(insecure.NewCredentials()), waiting(waits))
 	x.NoError(err)
 	t.Cleanup(func() { slow.Close() })
 
 	c := &clock{now: time.Now()}
-	h := holders(t, reach.Config{Conn: streamsApart{calls: e.dial(t), streams: slow}, As: e.as, Now: c.Now})
+	h := holders(t, reach.Config{Conn: streamsApart{calls: e.Dial(t), streams: slow}, As: e.As, Now: c.Now})
 	follow(t, h)
 	select {
 	case <-waits:
@@ -435,12 +436,12 @@ func TestTheFollowerForgetsWhenTheStreamListens(t *testing.T) {
 	}
 
 	// Asked, and kept, while the stream's opening is on its way.
-	x.NoError(h.May(ctx, e.kim, get))
+	x.NoError(h.May(ctx, e.Kim, get))
 	_, err = d.eraseBinding(d.ctx, bound)
 	x.NoError(err)
 
 	close(road.open)
-	until(t, func() error { return h.May(ctx, e.kim, get) }, reach.ErrDenied, "what was kept before the stream listened")
+	until(t, func() error { return h.May(ctx, e.Kim, get) }, reach.ErrDenied, "what was kept before the stream listened")
 }
 
 // scripted is a roster whose stream sends what the test hands it, once it has
@@ -564,8 +565,8 @@ func everyProcess(s spin.Spinner) bool {
 func TestFollowerIsForEveryProcess(t *testing.T) {
 	x := require.New(t)
 	e := newExternal(t)
-	d := e.door(t)
-	h := holders(t, reach.Config{Conn: e.dial(t), As: e.as, Now: (&clock{now: time.Now()}).Now})
+	d := doorOf(t, e)
+	h := holders(t, reach.Config{Conn: e.Dial(t), As: e.As, Now: (&clock{now: time.Now()}).Now})
 	loop := h.Follower("test.roster-reach")
 
 	ctx, stop := context.WithCancel(t.Context())
@@ -585,16 +586,16 @@ func TestFollowerIsForEveryProcess(t *testing.T) {
 
 // methodsOfApp sets what the role acme installed the app with holds, through
 // roster's own server.
-func (e *external) methodsOfApp(t *testing.T, methods ...string) {
+func methodsOfApp(t *testing.T, e *rostertest.External, methods ...string) {
 	t.Helper()
 	ctx := t.Context()
-	role, err := e.s.Ungated.Role().Get(ctx, rstr.RoleGetRequest_builder{
+	role, err := e.Server.Ungated.Role().Get(ctx, rstr.RoleGetRequest_builder{
 		Ref: rstr.RoleRef_builder{Slug: rstr.RoleRefBySlug_builder{
-			Alias: proto.String(app + "-app"), Tenant: rstr.TenantRef_builder{Id: e.acme.Bytes()}.Build(),
+			Alias: proto.String(app + "-app"), Tenant: rstr.TenantRef_builder{Id: e.Acme.Bytes()}.Build(),
 		}.Build()}.Build(),
 	}.Build())
 	require.NoError(t, err)
-	_, err = e.s.Ungated.Role().Patch(ctx, rstr.RolePatchRequest_builder{
+	_, err = e.Server.Ungated.Role().Patch(ctx, rstr.RolePatchRequest_builder{
 		Ref:         rstr.RoleRef_builder{Id: role.GetId()}.Build(),
 		Methods:     methods,
 		DateUpdated: role.GetDateUpdated(),
@@ -611,15 +612,15 @@ func TestAStreamListeningIsSaid(t *testing.T) {
 	e := newExternal(t)
 	d := &dropping{}
 	l := &logs{}
-	follow(t, holders(t, reach.Config{Conn: e.dial(t, d.option()), As: e.as, Log: slog.New(slog.NewTextHandler(l, nil))}))
+	follow(t, holders(t, reach.Config{Conn: e.Dial(t, d.option()), As: e.As, Log: slog.New(slog.NewTextHandler(l, nil))}))
 	listening := func() int {
 		return strings.Count(l.String(), `level=INFO msg="reach: listening to roster's sync stream`)
 	}
 
-	e.listening(t)
+	e.Listening(t)
 	x.Eventually(func() bool { return listening() == 1 }, 10*time.Second, 10*time.Millisecond, "the first time:\n%s", l.String())
 	d.cut()
-	e.listening(t)
+	e.Listening(t)
 	x.Eventually(func() bool { return listening() == 2 }, 10*time.Second, 10*time.Millisecond, "and again:\n%s", l.String())
 	x.Contains(l.String(), "again")
 }
@@ -633,11 +634,11 @@ func TestTheSameEndingIsSaidOnce(t *testing.T) {
 	t.Run("refused", func(t *testing.T) {
 		x := require.New(t)
 		e := newExternal(t)
-		e.methodsOfApp(t, rstr.HolderService_Reaches_FullMethodName)
+		methodsOfApp(t, e, rstr.HolderService_Reaches_FullMethodName)
 		d := &dropping{}
 		l := &logs{}
 		follow(t, holders(t, reach.Config{
-			Conn: e.dial(t, d.option()), As: e.as,
+			Conn: e.Dial(t, d.option()), As: e.As,
 			Log: slog.New(slog.NewTextHandler(l, nil)), Refused: 50 * time.Millisecond,
 		}))
 		refusals := func() int { return strings.Count(l.String(), "level=ERROR") }
@@ -649,9 +650,9 @@ func TestTheSameEndingIsSaidOnce(t *testing.T) {
 		x.Contains(l.String(), "PermissionDenied", "roster's own words beside")
 
 		// Listening in between, and then the same refusal is said again.
-		e.methodsOfApp(t, reach.Methods...)
-		e.listening(t)
-		e.methodsOfApp(t, rstr.HolderService_Reaches_FullMethodName)
+		methodsOfApp(t, e, reach.Methods...)
+		e.Listening(t)
+		methodsOfApp(t, e, rstr.HolderService_Reaches_FullMethodName)
 		d.cut()
 		opens := d.opens()
 		x.Eventually(func() bool { return d.opens() >= opens+3 }, 10*time.Second, 10*time.Millisecond)
@@ -664,7 +665,7 @@ func TestTheSameEndingIsSaidOnce(t *testing.T) {
 		l := &logs{}
 		var asked atomic.Int32
 		mine := errors.New("no tenant yet")
-		follow(t, holders(t, reach.Config{Conn: em.dial(t), Log: slog.New(slog.NewTextHandler(l, nil)),
+		follow(t, holders(t, reach.Config{Conn: em.Dial(t), Log: slog.New(slog.NewTextHandler(l, nil)),
 			As: func(context.Context) (context.Context, error) { asked.Add(1); return nil, mine }}))
 
 		x.Eventually(func() bool { return asked.Load() >= 2 }, 10*time.Second, 10*time.Millisecond)

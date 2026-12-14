@@ -9,6 +9,7 @@ import (
 	"github.com/lesomnus/xli"
 	"github.com/lesomnus/xli/arg"
 	"github.com/lesomnus/xli/flg"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/lesomnus/payday/pdcmd"
 	"github.com/lesomnus/payday/pdid"
@@ -100,63 +101,94 @@ func newCmdControlKeyAdd(c *cmd.Config) *xli.Command {
 			if err != nil {
 				return err
 			}
-			// Somebody's way in, written: named, as `key add` is (#284).
-			if err := saidWho(c); err != nil {
-				return err
-			}
 
-			s, err := unnamed(ctx, *c)
+			token, k, err := ControlKey(told(ctx, cl), c, alias, m.name, m.methods, m.expires)
 			if err != nil {
 				return err
 			}
-			defer s.Close()
-			if s.Control == nil {
-				return errors.New("this deployment has no control plane; see `control` in the configuration")
-			}
+			m.said(token, k, keys.PrefixDeployment, "@"+alias)
 
-			// The control database may be a build behind, with tables this one
-			// has and it has not; it is no longer new here, since this names
-			// who runs it and nobody is named before `init` (#284). Its
-			// tables are made where `control.db.migrate`
-			// says this process may alter them, and otherwise a database
-			// without them is refused, as `login provision` asks: this
-			// migrated whatever the switch said (#284).
-			//
-			// Both planes, as a start asks them, since this opened both: the
-			// control plane alone was, and on the databases of an earlier
-			// build the data plane answered the driver's words.
-			//
-			// Except a control plane with no tables at all: nobody can be
-			// named there before `roster init`, so it is refused as naming
-			// refuses it, before anything is made (#284).
-			if err := namedTooEarly(ctx, c, s); err != nil {
-				return err
-			}
-			if err := Ready(told(ctx, cl), s, *c); err != nil {
-				return err
-			}
-
-			by, err := namedAt(ctx, c, s)
-			if err != nil {
-				return err
-			}
-
-			// Made where it is new, which is a holder of the control plane
-			// written: a call at the shell of its own, as `roster --as …
-			// control holder add` is.
-			var who pdid.Id
-			if err := keptBy(ctx, s.Control, by, app.HolderService_Add_FullMethodName, func(ctx context.Context) error {
-				var err error
-				who, err = cmd.HolderNamed(ctx, s.Control, alias)
-
-				return err
-			}); err != nil {
-				return err
-			}
-
-			return m.mint(ctx, s.Control, by, who, keys.PrefixDeployment, "@"+alias)
+			return nil
 		}),
 	}
+}
+
+// ControlKey is `roster control key add` without the process
+// ([newCmdControlKeyAdd]): a key for HOLDER on the control plane, the holder
+// made if new, answered with its identifier rather than printed. The command
+// calls it and prints what it answers; so may a program that stands a
+// deployment up and wants the token, as `rostertest` does for a test.
+//
+// `name` is `--name`, `default` where it is empty. `methods` is `--allow`, and
+// none is a narrowed key, as `--narrowed` asks ([narrowedFlag]): what refuses
+// a forgotten `--allow` is the command's reading of its flags, and a program
+// says which it means by what it hands. `expires` is `--expires`, unset for a
+// key that does not stop. Who runs it is `c.Client.As`, as `--as` names it
+// for the command.
+//
+// It is the one road to a narrowed key that answers it: `ApiKey.Issue`, the
+// other road that does, refuses a key with no methods.
+func ControlKey(ctx context.Context, c *cmd.Config, holder, name string, methods []string, expires *timestamppb.Timestamp) (string, pdid.Id, error) {
+	if name == "" {
+		name = "default"
+	}
+	m := minting{name: name, methods: methods, expires: expires}
+
+	// Somebody's way in, written: named, as `key add` is (#284).
+	if err := saidWho(c); err != nil {
+		return "", pdid.Nil, err
+	}
+
+	s, err := unnamed(ctx, *c)
+	if err != nil {
+		return "", pdid.Nil, err
+	}
+	defer s.Close()
+	if s.Control == nil {
+		return "", pdid.Nil, errors.New("this deployment has no control plane; see `control` in the configuration")
+	}
+
+	// The control database may be a build behind, with tables this one
+	// has and it has not; it is no longer new here, since this names
+	// who runs it and nobody is named before `init` (#284). Its
+	// tables are made where `control.db.migrate`
+	// says this process may alter them, and otherwise a database
+	// without them is refused, as `login provision` asks: this
+	// migrated whatever the switch said (#284).
+	//
+	// Both planes, as a start asks them, since this opened both: the
+	// control plane alone was, and on the databases of an earlier
+	// build the data plane answered the driver's words.
+	//
+	// Except a control plane with no tables at all: nobody can be
+	// named there before `roster init`, so it is refused as naming
+	// refuses it, before anything is made (#284).
+	if err := namedTooEarly(ctx, c, s); err != nil {
+		return "", pdid.Nil, err
+	}
+	if err := Ready(ctx, s, *c); err != nil {
+		return "", pdid.Nil, err
+	}
+
+	by, err := namedAt(ctx, c, s)
+	if err != nil {
+		return "", pdid.Nil, err
+	}
+
+	// Made where it is new, which is a holder of the control plane
+	// written: a call at the shell of its own, as `roster --as …
+	// control holder add` is.
+	var who pdid.Id
+	if err := keptBy(ctx, s.Control, by, app.HolderService_Add_FullMethodName, func(ctx context.Context) error {
+		var err error
+		who, err = cmd.HolderNamed(ctx, s.Control, holder)
+
+		return err
+	}); err != nil {
+		return "", pdid.Nil, err
+	}
+
+	return m.minted(ctx, s.Control, by, who, keys.PrefixDeployment, "@"+holder)
 }
 
 // narrowedFlag is how a deployment key with no methods of its own is asked for.

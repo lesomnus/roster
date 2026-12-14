@@ -15,6 +15,7 @@ import (
 	"github.com/lesomnus/payday/pdid"
 
 	"github.com/lesomnus/roster/cli"
+	"github.com/lesomnus/roster/rostertest"
 	"github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/forget"
 	"github.com/lesomnus/roster/standing"
@@ -37,23 +38,22 @@ func refusing(ids ...pdid.Id) grpc.DialOption {
 
 // erase is roster's operator erasing somebody, which the reads leave out from
 // then on.
-func (e *external) erase(t *testing.T, who ...pdid.Id) {
+func erase(t *testing.T, e *rostertest.External, who ...pdid.Id) {
 	t.Helper()
 	for _, v := range who {
-		_, err := e.s.Ungated.Holder().Erase(t.Context(), rstr.HolderRef_builder{Id: v.Bytes()}.Build())
-		require.NoError(t, err)
+		e.Erase(t, v)
 	}
 }
 
 // restore is an erasure undone past roster's servers that nobody was there to
 // hear: `forget.Restore` with nothing to queue it through, as a restore made
 // while the app was not following is to that app. `roster restore` at a shell
-// is [external.shell]'s, and heard (`TestARestoreIsHeardAsItIsMade`).
-func (e *external) restore(t *testing.T, who pdid.Id) {
+// is [shell]'s, and heard (`TestARestoreIsHeardAsItIsMade`).
+func restore(t *testing.T, e *rostertest.External, who pdid.Id) {
 	t.Helper()
-	cs, err := e.c.Audit.Contents()
+	cs, err := e.Config.Audit.Contents()
 	require.NoError(t, err)
-	require.NoError(t, forget.Restore(t.Context(), e.s.Ent, who, cs, nil))
+	require.NoError(t, forget.Restore(t.Context(), e.Server.Ent, who, cs, nil))
 }
 
 // TestAReconcileFindsWhatTheStreamMissed: every account the app holds is asked
@@ -65,21 +65,21 @@ func TestAReconcileFindsWhatTheStreamMissed(t *testing.T) {
 	ctx := t.Context()
 	e := newExternal(t)
 
-	lee := addPerson(t, e.s, e.acme, "lee")     // marked, and roster has them: restored
-	quiet := addPerson(t, e.s, e.acme, "quiet") // not marked, and roster has nobody: missed
-	gone := addPerson(t, e.s, e.acme, "gone")   // marked, and roster has nobody: as it was
-	e.erase(t, quiet, gone)
+	lee := e.Person(t, e.Acme, "lee")     // marked, and roster has them: restored
+	quiet := e.Person(t, e.Acme, "quiet") // not marked, and roster has nobody: missed
+	gone := e.Person(t, e.Acme, "gone")   // marked, and roster has nobody: as it was
+	erase(t, e, quiet, gone)
 	marks := map[pdid.Id]bool{lee: true, gone: true}
 
-	a := accounts(t, standing.Config{Conn: e.dial(t), As: at(e.key, "acme")})
-	r, err := a.Reconcile(ctx, []pdid.Id{e.kim, lee, quiet, gone, e.kim}, func(v pdid.Id) bool { return marks[v] })
+	a := accounts(t, standing.Config{Conn: e.Dial(t), As: rostertest.At(e.Key, "acme")})
+	r, err := a.Reconcile(ctx, []pdid.Id{e.Kim, lee, quiet, gone, e.Kim}, func(v pdid.Id) bool { return marks[v] })
 	x.NoError(err)
-	x.Equal([]pdid.Id{e.kim, lee, quiet, gone}, r.Asked, "each once, in the order given")
+	x.Equal([]pdid.Id{e.Kim, lee, quiet, gone}, r.Asked, "each once, in the order given")
 	x.Equal(2, r.Found)
 	x.Equal([]pdid.Id{quiet}, r.Gone)
 	x.Len(r.Back, 1)
 	x.Equal(lee, r.Back[0].Holder)
-	x.Equal(e.acme, r.Back[0].Tenant)
+	x.Equal(e.Acme, r.Back[0].Tenant)
 	x.True(r.Back[0].Erased.IsZero())
 }
 
@@ -91,24 +91,24 @@ func TestAReconcileThatFindsNobodyIsNotBelieved(t *testing.T) {
 	x := require.New(t)
 	ctx := t.Context()
 	e := newExternal(t)
-	lee := addPerson(t, e.s, e.acme, "lee")
-	x.NoError(cli.NewCmdApp(&e.c).Run(ctx, []string{"install", "--tenant", "beta", "--allow", strings.Join(methods, ","), app}))
+	lee := e.Person(t, e.Acme, "lee")
+	x.NoError(cli.NewCmdApp(&e.Config).Run(ctx, []string{"install", "--tenant", "beta", "--allow", strings.Join(methods, ","), app}))
 
-	wrong := accounts(t, standing.Config{Conn: e.dial(t), As: at(e.key, "beta")})
-	r, err := wrong.Reconcile(ctx, []pdid.Id{e.kim, lee}, nil)
+	wrong := accounts(t, standing.Config{Conn: e.Dial(t), As: rostertest.At(e.Key, "beta")})
+	r, err := wrong.Reconcile(ctx, []pdid.Id{e.Kim, lee}, nil)
 	var nobody *standing.NobodyError
 	x.ErrorAs(err, &nobody)
 	x.Equal(2, nobody.Accounts)
 	x.NotNil(r, "what roster said, for a report")
 	x.Equal(0, r.Found)
-	x.Equal([]pdid.Id{e.kim, lee}, r.Gone)
+	x.Equal([]pdid.Id{e.Kim, lee}, r.Gone)
 
-	r, err = wrong.Reconcile(ctx, []pdid.Id{e.kim, lee}, func(pdid.Id) bool { return true })
+	r, err = wrong.Reconcile(ctx, []pdid.Id{e.Kim, lee}, func(pdid.Id) bool { return true })
 	x.NoError(err, "nobody, and every one of them marked already: nothing to mark")
 	x.Empty(r.Gone)
 	x.Empty(r.Back)
 
-	r, err = accounts(t, standing.Config{Conn: e.dial(t), As: at(e.key, "acme")}).Reconcile(ctx, []pdid.Id{e.kim, lee}, nil)
+	r, err = accounts(t, standing.Config{Conn: e.Dial(t), As: rostertest.At(e.Key, "acme")}).Reconcile(ctx, []pdid.Id{e.Kim, lee}, nil)
 	x.NoError(err, "the right directory")
 	x.Equal(2, r.Found)
 	x.Empty(r.Gone)
@@ -120,11 +120,11 @@ func TestAReconcileThatFindsNobodyIsNotBelieved(t *testing.T) {
 func TestAReconcileThatCannotAskDecidesNothing(t *testing.T) {
 	x := require.New(t)
 	e := newExternal(t)
-	quiet := addPerson(t, e.s, e.acme, "quiet")
-	e.erase(t, quiet)
+	quiet := e.Person(t, e.Acme, "quiet")
+	erase(t, e, quiet)
 
-	a := accounts(t, standing.Config{Conn: e.dial(t, refusing(e.kim)), As: at(e.key, "acme")})
-	r, err := a.Reconcile(t.Context(), []pdid.Id{quiet, e.kim}, nil)
+	a := accounts(t, standing.Config{Conn: e.Dial(t, refusing(e.Kim)), As: rostertest.At(e.Key, "acme")})
+	r, err := a.Reconcile(t.Context(), []pdid.Id{quiet, e.Kim}, nil)
 	x.Nil(r)
 	x.ErrorContains(err, "nothing was decided")
 	x.Equal(codes.Unavailable, status.Code(err))
@@ -139,16 +139,16 @@ func TestAReconcileThatCannotAskDecidesNothing(t *testing.T) {
 func TestAMarkIsActedOnOnlyOnceRosterIsAskedAgain(t *testing.T) {
 	x := require.New(t)
 	e := newExternal(t)
-	still := addPerson(t, e.s, e.acme, "still")
-	back := addPerson(t, e.s, e.acme, "back")
-	unanswered := addPerson(t, e.s, e.acme, "unanswered")
-	failing := addPerson(t, e.s, e.acme, "failing")
-	e.erase(t, still, back, unanswered, failing)
-	e.restore(t, back)
+	still := e.Person(t, e.Acme, "still")
+	back := e.Person(t, e.Acme, "back")
+	unanswered := e.Person(t, e.Acme, "unanswered")
+	failing := e.Person(t, e.Acme, "failing")
+	erase(t, e, still, back, unanswered, failing)
+	restore(t, e, back)
 
 	l := &logs{}
 	a := accounts(t, standing.Config{
-		Conn: e.dial(t, refusing(unanswered)), As: at(e.key, "acme"),
+		Conn: e.Dial(t, refusing(unanswered)), As: rostertest.At(e.Key, "acme"),
 		Log: slog.New(slog.NewTextHandler(l, nil)),
 	})
 	var departed []pdid.Id
