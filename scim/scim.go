@@ -462,7 +462,7 @@ func bearer(r *http.Request) (string, bool) {
 		return "", false
 	}
 	token = strings.TrimSpace(token)
-	rest, ok := strings.CutPrefix(token, "rt_")
+	rest, ok := strings.CutPrefix(token, rstr.PrefixTenant)
 	if !ok || !b64token(rest) {
 		return "", false
 	}

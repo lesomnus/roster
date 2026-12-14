@@ -53,7 +53,10 @@ import (
 // fewer is the tenant's word for what an app's administrator does, and is used
 // as it stands; one naming anything else is refused where it would be bound
 // for an app, as every role naming anything else is.
-const AppAdministrator = "app-administrator"
+//
+// The alias is defined in `rstr`, the package an app imports
+// ([app.RoleAppAdministrator]).
+const AppAdministrator = app.RoleAppAdministrator
 
 // ForAnApp is what a role of roster's bound for an app may name, and all that
 // such a binding counts for at the gate: the verbs that reach an app's rows.

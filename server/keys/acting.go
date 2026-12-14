@@ -38,7 +38,10 @@ import (
 // second identity for the app; it is an attenuation of the app's own call down
 // to one person. The app stays the caller `grpcx.Limit` counts and the
 // connection roster trusts; what changes is who the request is about.
-const HeaderActing = "roster-as"
+//
+// The word is defined in `rstr`, the package a caller imports
+// ([app.HeaderActing]).
+const HeaderActing = app.HeaderActing
 
 // authorityActing begins the `auth.Identity.Authority` of an identity [Acting]
 // answered, and the delegation's identifier follows it.

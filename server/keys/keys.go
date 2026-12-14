@@ -104,10 +104,13 @@ import (
 // narrowing of a call the caller is already authenticated for, so it rides in
 // its own header and [Acting] is what reads the pair. That is what makes its
 // binding checkable at all -- see [HeaderActing].
+//
+// The words are defined in `rstr`, the package a caller imports
+// ([app.PrefixDeployment], [app.PrefixTenant], [app.PrefixDelegation]).
 const (
-	PrefixDeployment = "rk_"
-	PrefixTenant     = "rt_"
-	PrefixDelegation = "rd_"
+	PrefixDeployment = app.PrefixDeployment
+	PrefixTenant     = app.PrefixTenant
+	PrefixDelegation = app.PrefixDelegation
 )
 
 // Method is what this calls itself in [auth.Identity.Method].

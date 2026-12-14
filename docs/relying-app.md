@@ -70,7 +70,7 @@ key:
 // A deployment key: the tenant that nominated it, by `roster-at`.
 as := func(ctx context.Context) (context.Context, error) {
 	ctx = auth.BearerProvider(key).Provide(ctx)
-	return metadata.AppendToOutgoingContext(ctx, front.HeaderAt, front.AtTenant("acme")), nil
+	return metadata.AppendToOutgoingContext(ctx, rstr.HeaderAt, rstr.AtTenant("acme")), nil
 }
 ```
 

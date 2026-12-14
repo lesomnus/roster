@@ -165,7 +165,7 @@ const DefaultPageSize = 100
 
 // KeyPrefix is what an app password starts with: an `rt_`, the customer's
 // kind of key.
-const KeyPrefix = "rt_"
+const KeyPrefix = rstr.PrefixTenant
 
 // keyShaped is whether what a bind sent as its password is an app password,
 // by its whole shape: the prefix, and after it what roster mints -- thirty-two

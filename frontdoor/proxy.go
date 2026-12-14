@@ -9,7 +9,7 @@ import (
 
 	"github.com/lesomnus/payday/auth/authsession"
 
-	"github.com/lesomnus/roster/server/keys"
+	rstr "github.com/lesomnus/roster/rstr"
 )
 
 // Proxy is the browser's road to roster, as the person.
@@ -68,10 +68,10 @@ func (d *Door) Proxy(roster *url.URL, bearer func(ctx context.Context, host stri
 			pr.Out.Header.Del(authsession.IdentityHeader)
 			a := actingOf(pr.In.Context())
 			pr.Out.Header.Set("Authorization", "Bearer "+a.bearer.Token)
-			pr.Out.Header.Set(keys.HeaderActing, a.token)
-			pr.Out.Header.Del(keys.HeaderAt)
+			pr.Out.Header.Set(rstr.HeaderActing, a.token)
+			pr.Out.Header.Del(rstr.HeaderAt)
 			if a.bearer.At != "" {
-				pr.Out.Header.Set(keys.HeaderAt, a.bearer.At)
+				pr.Out.Header.Set(rstr.HeaderAt, a.bearer.At)
 			}
 		},
 	}

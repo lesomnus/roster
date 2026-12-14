@@ -137,8 +137,10 @@ const (
 	// MaxKeyScope is the most bytes a key's scope is (`ApiKey.scope`): an
 	// app's identifier of a row of its own, compared by the app and never
 	// read here. payday holds nothing of it and so bounds nothing; the store
-	// that keeps it does.
-	MaxKeyScope = 256
+	// that keeps it does. The bound is defined in `rstr`, the package an app
+	// imports, so that an app refusing a longer scope before roster would
+	// says the same number ([app.MaxKeyScope]).
+	MaxKeyScope = app.MaxKeyScope
 )
 
 // form is the last thing in front of the store: what a write says of a row is
