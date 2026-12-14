@@ -2,6 +2,7 @@ package cmd_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -225,6 +226,19 @@ func (s *collected) Send(v *app.CredentialWatchResponse) error {
 	s.c <- v
 
 	return nil
+}
+
+// SendMsg is [collected.Send] for a layer that holds the stream as a
+// `grpc.ServerStream`, as a real stream answers both: the walled stack is
+// entered through an Intercept layer (`pd.GateBuild`), which sends with
+// SendMsg.
+func (s *collected) SendMsg(m any) error {
+	v, ok := m.(*app.CredentialWatchResponse)
+	if !ok {
+		return fmt.Errorf("sent a %T on a stream of credentials", m)
+	}
+
+	return s.Send(v)
 }
 
 func (s *collected) first(t *testing.T) *app.Credential {

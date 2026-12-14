@@ -358,8 +358,8 @@ func (s *Server) GrpcAdmin(ctx context.Context, c Config, opts ...grpc.ServerOpt
 
 	chain := grpcx.Serving(ctx, grpcx.WithDeadline(c.Admin.CallTimeout())).
 		WithStream(AskedAgain(s.recheck, s.Sessions.Recheck(), Resolver(s.Control.Ungated, nil), Public, policy)).
-		WithUnary(auth.InterceptorUnary(s.Sessions.Handler(), Resolver(s.Control.Ungated, nil), Public)).
-		WithStream(auth.InterceptorStream(s.Sessions.Handler(), Resolver(s.Control.Ungated, nil), Public)).
+		WithUnary(auth.InterceptorUnary(pd.App, s.Sessions.Handler(), Resolver(s.Control.Ungated, nil), Public)).
+		WithStream(auth.InterceptorStream(pd.App, s.Sessions.Handler(), Resolver(s.Control.Ungated, nil), Public)).
 
 		// `admin:` is a whole `config.ServerConfig`, and this was the one knob
 		// of it nothing here read: the deadline is taken from it on the line
