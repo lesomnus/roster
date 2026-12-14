@@ -1157,7 +1157,14 @@ nominations (a watch names rows by reference), so it lists them again: `Serves`
 answers what was read within the last minute (`ServedTtl`), and `Roster` for a
 tenant not among those known reads them again, no more often than every five
 seconds (`UnknownRetry`) -- so a tenant that installs the app is found when one
-of its people arrives. A read that failed keeps nothing. B and C are read once.
+of its people arrives. Listed again, a tenant already known keeps what was read
+of it, and only a tenant newly nominated is read: a tenant's alias is as of when
+it was first read, since the layer is how the app calls roster as itself in a
+tenant and not where it reads a tenant's name. A read that failed keeps nothing
+of what is served, and its error is the answer for five seconds before roster
+is asked again; each call the layer makes has five seconds to be answered
+(`CallWait`), sooner where the caller's context ends first. B and C are read
+once.
 
 **A refusal says what to allow.** Where roster refuses the listing or a read,
 the error names the method the key or the app's role lacks, and

@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
 	"github.com/lesomnus/payday/pdid"
@@ -383,22 +384,111 @@ func TestARefusalNamesTheMethodToAllow(t *testing.T) {
 	})
 }
 
-func TestAReadThatFailedKeepsNothingAndTheNextAskingReadsAgain(t *testing.T) {
+func TestAReadThatFailedIsAnsweredForFiveSecondsAndThenReadAgain(t *testing.T) {
 	x := require.New(t)
 	ctx := t.Context()
 	e := newExternal(t, exactly(oneShape))
+	calls := &calls{}
+	now := newClock()
 
 	// Beta has not installed the app, so it is nobody there.
-	ten, err := tenancy.New(tenancy.Config{Conn: e.Dial(t), Key: e.Key, Tenant: "beta"})
+	ten, err := tenancy.New(tenancy.Config{Conn: e.Dial(t, calls.option()), Key: e.Key, Tenant: "beta", Now: now.Now})
 	x.NoError(err)
-	_, err = ten.Serves(ctx)
-	x.Error(err)
-	x.NotErrorIs(err, tenancy.ErrNotServed)
+	_, failed := ten.Serves(ctx)
+	x.Error(failed)
+	x.NotErrorIs(failed, tenancy.ErrNotServed)
+	x.Len(calls.of(rstr.TenantService_Get_FullMethodName), 1)
 
+	// Nothing of it is kept as what is served, and within five seconds the
+	// same error is the answer, with roster not asked, though beta now has
+	// the app.
 	install(t, e, "beta", exactly(oneShape))
+	now.Turn(tenancy.UnknownRetry - time.Second)
+	_, err = ten.Serves(ctx)
+	x.Equal(failed, err)
+	_, err = ten.Roster(ctx, e.Beta)
+	x.Equal(failed, err)
+	x.Len(calls.of(rstr.TenantService_Get_FullMethodName), 1)
+
+	now.Turn(time.Second)
 	served, err := ten.Serves(ctx)
 	x.NoError(err)
 	x.Equal([]tenancy.Tenant{{Id: e.Beta, Alias: "beta"}}, served)
+	x.Len(calls.of(rstr.TenantService_Get_FullMethodName), 2)
+}
+
+func TestATenantKnownIsNotReadAgainWhenTheNominationsAreListedAgain(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	e := newExternal(t, exactly(manyShape))
+	calls := &calls{}
+	now := newClock()
+
+	ten, err := tenancy.New(tenancy.Config{Conn: e.Dial(t, calls.option()), Key: deploymentKey(t, e, "tenancy", exactly(manyShape)), Now: now.Now})
+	x.NoError(err)
+	served, err := ten.Serves(ctx)
+	x.NoError(err)
+	x.Equal([]string{"acme"}, aliases(served))
+	x.Equal([]string{rstr.AtTenant(e.Acme.String())}, calls.of(rstr.TenantService_Get_FullMethodName))
+
+	install(t, e, "beta", exactly(manyShape))
+	now.Turn(tenancy.ServedTtl)
+	served, err = ten.Serves(ctx)
+	x.NoError(err)
+	x.Equal([]string{"acme", "beta"}, aliases(served))
+	x.Len(calls.of(rstr.NominationService_List_FullMethodName), 2, "listed again")
+	x.Equal([]string{rstr.AtTenant(e.Acme.String()), rstr.AtTenant(e.Beta.String())}, calls.of(rstr.TenantService_Get_FullMethodName),
+		"acme's alias was not asked again; beta, nominated in between, was read")
+}
+
+func TestEachCallToRosterIsBoundedThoughTheCallersContextIsNot(t *testing.T) {
+	x := require.New(t)
+	tenancy.ShortenCallWait(t, 50*time.Millisecond)
+	e := newExternal(t, exactly(oneShape))
+
+	// A roster that takes the call and says nothing.
+	silent := grpc.WithChainUnaryInterceptor(func(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, invoker grpc.UnaryInvoker, opts ...grpc.CallOption) error {
+		<-ctx.Done()
+		return status.FromContextError(ctx.Err()).Err()
+	})
+	ten, err := tenancy.New(tenancy.Config{Conn: e.Dial(t, silent), Key: e.Key, Tenant: "acme"})
+	x.NoError(err)
+
+	_, err = ten.Serves(context.Background())
+	x.Equal(codes.DeadlineExceeded, status.Code(err))
+}
+
+// calls is every unary call made on a connection: its method, and the
+// `roster-at` it went out with.
+type calls struct {
+	mu   sync.Mutex
+	made [][2]string
+}
+
+func (c *calls) option() grpc.DialOption {
+	return grpc.WithChainUnaryInterceptor(func(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, invoker grpc.UnaryInvoker, opts ...grpc.CallOption) error {
+		md, _ := metadata.FromOutgoingContext(ctx)
+		at := strings.Join(md.Get(rstr.HeaderAt), ",")
+		c.mu.Lock()
+		c.made = append(c.made, [2]string{method, at})
+		c.mu.Unlock()
+
+		return invoker(ctx, method, req, reply, cc, opts...)
+	})
+}
+
+// of is the `roster-at` of each call made of `method`, in order.
+func (c *calls) of(method string) []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := []string{}
+	for _, v := range c.made {
+		if v[0] == method {
+			out = append(out, v[1])
+		}
+	}
+
+	return out
 }
 
 func TestNewRefusesWhatCannotCallRoster(t *testing.T) {

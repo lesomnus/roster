@@ -34,7 +34,8 @@
 //
 // [New] asks roster nothing. What is read is read at the first asking, kept,
 // and asked again by need ([ServedTtl], [UnknownRetry]); a read that failed
-// keeps nothing, and the next asking reads again.
+// keeps nothing of what is served, and is answered for [UnknownRetry] before
+// roster is asked again. Each call to roster is bounded by [CallWait].
 //
 // # What a call goes out with
 //
@@ -103,7 +104,11 @@ type Config struct {
 
 // Tenant is a tenant this instance serves.
 type Tenant struct {
-	Id    pdid.Id
+	Id pdid.Id
+
+	// Alias is the tenant's alias as of when it was first read, and is not
+	// read again while the tenant is served: this is how an app calls roster
+	// as itself in a tenant, and not where it reads a tenant's name.
 	Alias string
 }
 
@@ -125,7 +130,23 @@ const ServedTtl = time.Minute
 // after it last read them is found when one of its people arrives, which is
 // a call about that tenant; this keeps a run of calls about a tenant that is
 // not served -- a crawler at a name, say -- from being a listing each.
+//
+// It is also how long a read that failed is answered before roster is asked
+// again, as `standing.HeldRetry` is for the same reason: while roster cannot
+// be reached, every call about a tenant not yet known would otherwise make a
+// failing call of its own, one after another.
 const UnknownRetry = 5 * time.Second
+
+// CallWait is how long roster has to answer each call this package makes,
+// within whatever time the caller's context has. A read holds every other
+// caller that wants one behind it, so a roster that takes a call and says
+// nothing would otherwise hold them all for as long as the caller's context
+// lasts, which is for ever where it has no deadline. The number is
+// `standing.HeldWait`'s, for the same reason.
+const CallWait = 5 * time.Second
+
+// callWait is [CallWait], which a test makes short.
+var callWait = CallWait
 
 // shape is what the configuration's keys say this instance is.
 type shape int
@@ -205,12 +226,16 @@ type Tenancy struct {
 	reading sync.Mutex
 
 	// What was last read and when, and the tenants whose read failed and
-	// was said, so a tenant left out is said once and not at every reading.
-	mu     sync.Mutex
-	known  map[pdid.Id]served
-	read   time.Time
-	ok     bool
-	warned map[string]bool
+	// was said, so a tenant left out is said once and not at every reading;
+	// and the last read that failed and when, answered until [UnknownRetry]
+	// has passed since.
+	mu       sync.Mutex
+	known    map[pdid.Id]served
+	read     time.Time
+	ok       bool
+	warned   map[string]bool
+	failed   error
+	failedAt time.Time
 }
 
 // served is a tenant known, with what a call about it goes out with.
@@ -356,7 +381,8 @@ func (t *Tenancy) unknown(now time.Time) bool {
 
 // knowing is the tenants known, read again first where `again` says so -- by
 // one caller at a time, each asking `again` once it is its turn, so callers
-// that found them stale together read them once.
+// that found them stale together read them once. Within [UnknownRetry] of a
+// read that failed, its error is the answer and roster is not asked.
 func (t *Tenancy) knowing(ctx context.Context, again func(now time.Time) bool) (map[pdid.Id]served, error) {
 	if again(t.now()) {
 		t.reading.Lock()
@@ -364,13 +390,22 @@ func (t *Tenancy) knowing(ctx context.Context, again func(now time.Time) bool) (
 
 		now := t.now()
 		if again(now) {
-			known, err := t.readAll(ctx)
-			if err != nil {
-				return nil, err
+			t.mu.Lock()
+			failed, failedAt, was := t.failed, t.failedAt, t.known
+			t.mu.Unlock()
+			if failed != nil && now.Sub(failedAt) < UnknownRetry {
+				return nil, failed
 			}
 
+			known, err := t.readAll(ctx, was)
 			t.mu.Lock()
-			t.known, t.read, t.ok = known, now, true
+			if err != nil {
+				t.failed, t.failedAt = err, now
+				t.mu.Unlock()
+
+				return nil, err
+			}
+			t.known, t.read, t.ok, t.failed = known, now, true, nil
 			t.mu.Unlock()
 		}
 	}
@@ -381,11 +416,12 @@ func (t *Tenancy) knowing(ctx context.Context, again func(now time.Time) bool) (
 	return t.known, nil
 }
 
-// readAll reads the tenants served, as the shape says.
-func (t *Tenancy) readAll(ctx context.Context) (map[pdid.Id]served, error) {
+// readAll reads the tenants served, as the shape says; `known` is what was
+// read before.
+func (t *Tenancy) readAll(ctx context.Context, known map[pdid.Id]served) (map[pdid.Id]served, error) {
 	switch t.shape {
 	case many:
-		return t.nominated(ctx)
+		return t.nominated(ctx, known)
 	case one:
 		return t.theOne(ctx)
 	case own:
@@ -412,13 +448,24 @@ func (t *Tenancy) readAll(ctx context.Context) (map[pdid.Id]served, error) {
 // tenant's administrator, acting on their own rows, stop the app for every
 // other tenant. That was so of the account app once, which shared the
 // server's process and crash-looped the deployment.
-func (t *Tenancy) nominated(ctx context.Context) (map[pdid.Id]served, error) {
+//
+// # A tenant known is not read again
+//
+// Listed again, a nomination of a tenant among those `known` keeps what was
+// read of it, and only one not known is read: the listing is asked every
+// [ServedTtl], and a read of every tenant's alias each time would be as many
+// calls as tenants, for aliases that did not change. A tenant no longer
+// nominated is not in what this answers, and one left out for a failed read
+// is not known, so it is read again.
+func (t *Tenancy) nominated(ctx context.Context, known map[pdid.Id]served) (map[pdid.Id]served, error) {
 	out := map[pdid.Id]served{}
 	bare := bearer(ctx, t.key)
 
 	after := ""
 	for {
-		vs, err := t.nominations.List(bare, rstr.NominationListRequest_builder{Size: 100, After: after}.Build())
+		vs, err := bounded(bare, func(ctx context.Context) (*rstr.NominationListResponse, error) {
+			return t.nominations.List(ctx, rstr.NominationListRequest_builder{Size: 100, After: after}.Build())
+		})
 		if err != nil {
 			return nil, refused(err, rstr.NominationService_List_FullMethodName, "this app's key, as itself")
 		}
@@ -428,9 +475,13 @@ func (t *Tenancy) nominated(ctx context.Context) (map[pdid.Id]served, error) {
 			if err != nil {
 				return nil, fmt.Errorf("tenancy: a nomination's tenant: %w", err)
 			}
+			if s, ok := known[id]; ok {
+				out[id] = s
+				continue
+			}
 
 			s := served{Tenant: Tenant{Id: id}, key: t.key, at: rstr.AtTenant(id.String())}
-			tn, err := t.tenants.Get(s.on(ctx), rstr.TenantGetRequest_builder{
+			tn, err := t.get(s.on(ctx), rstr.TenantGetRequest_builder{
 				Ref:    rstr.TenantRef_builder{Id: id.Bytes()}.Build(),
 				Select: rstr.TenantSelect_builder{Alias: proto.Bool(true)}.Build(),
 			}.Build())
@@ -460,7 +511,7 @@ func (t *Tenancy) theOne(ctx context.Context) (map[pdid.Id]served, error) {
 	}
 
 	at := served{key: t.key, at: rstr.AtTenant(t.tenant)}
-	tn, err := t.tenants.Get(at.on(ctx), rstr.TenantGetRequest_builder{
+	tn, err := t.get(at.on(ctx), rstr.TenantGetRequest_builder{
 		Ref:    ref.Build(),
 		Select: rstr.TenantSelect_builder{Alias: proto.Bool(true)}.Build(),
 	}.Build())
@@ -479,7 +530,9 @@ func (t *Tenancy) theOne(ctx context.Context) (map[pdid.Id]served, error) {
 // `MeService/Get`, and its alias.
 func (t *Tenancy) itsOwn(ctx context.Context) (map[pdid.Id]served, error) {
 	as := bearer(ctx, t.key)
-	me, err := t.me.Get(as, rstr.MeGetRequest_builder{}.Build())
+	me, err := bounded(as, func(ctx context.Context) (*rstr.MeGetResponse, error) {
+		return t.me.Get(ctx, rstr.MeGetRequest_builder{}.Build())
+	})
 	if err != nil {
 		return nil, refused(err, rstr.MeService_Get_FullMethodName, "this app's key")
 	}
@@ -488,7 +541,7 @@ func (t *Tenancy) itsOwn(ctx context.Context) (map[pdid.Id]served, error) {
 		return nil, fmt.Errorf("tenancy: the key's tenant: %w", err)
 	}
 
-	tn, err := t.tenants.Get(as, rstr.TenantGetRequest_builder{
+	tn, err := t.get(as, rstr.TenantGetRequest_builder{
 		Ref:    rstr.TenantRef_builder{Id: id.Bytes()}.Build(),
 		Select: rstr.TenantSelect_builder{Alias: proto.Bool(true)}.Build(),
 	}.Build())
@@ -505,7 +558,7 @@ func (t *Tenancy) itsOwn(ctx context.Context) (map[pdid.Id]served, error) {
 func (t *Tenancy) each(ctx context.Context) (map[pdid.Id]served, error) {
 	out := map[pdid.Id]served{}
 	for alias, key := range t.keys {
-		tn, err := t.tenants.Get(bearer(ctx, key), rstr.TenantGetRequest_builder{
+		tn, err := t.get(bearer(ctx, key), rstr.TenantGetRequest_builder{
 			Ref:    rstr.TenantRef_builder{Alias: proto.String(alias)}.Build(),
 			Select: rstr.TenantSelect_builder{}.Build(),
 		}.Build())
@@ -545,6 +598,20 @@ func (t *Tenancy) readIt(tenant string) {
 	t.mu.Lock()
 	delete(t.warned, tenant)
 	t.mu.Unlock()
+}
+
+// get is `TenantService/Get`, bounded.
+func (t *Tenancy) get(ctx context.Context, req *rstr.TenantGetRequest) (*rstr.Tenant, error) {
+	return bounded(ctx, func(ctx context.Context) (*rstr.Tenant, error) { return t.tenants.Get(ctx, req) })
+}
+
+// bounded is a call to roster under [CallWait], or sooner where the caller's
+// context ends first.
+func bounded[Res any](ctx context.Context, call func(context.Context) (Res, error)) (Res, error) {
+	ctx, cancel := context.WithTimeout(ctx, callWait)
+	defer cancel()
+
+	return call(ctx)
 }
 
 // on is a context whose calls go out as the app's holder in this tenant.
