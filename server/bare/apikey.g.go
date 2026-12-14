@@ -138,7 +138,11 @@ func (s ApiKeyServiceServer) image(v *rstr.ApiKey) *rstr.ApiKey {
 func (s ApiKeyServiceServer) stamp(ctx context.Context, p predicate.ApiKey) (time.Time, error) {
 	q := s.Db.ApiKey.Query().Where(p).Select(entApiKey.FieldDateUpdated)
 	q.Modify(func(q *sql.Selector) {
-		if s.Db.Dialect() != dialect.SQLite {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
 			q.ForUpdate()
 		}
 	})

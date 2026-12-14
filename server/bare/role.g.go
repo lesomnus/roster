@@ -153,7 +153,11 @@ func (s RoleServiceServer) image(v *rstr.Role) *rstr.Role {
 func (s RoleServiceServer) stamp(ctx context.Context, p predicate.Role) (time.Time, error) {
 	q := s.Db.Role.Query().Where(p).Select(entRole.FieldDateUpdated)
 	q.Modify(func(q *sql.Selector) {
-		if s.Db.Dialect() != dialect.SQLite {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
 			q.ForUpdate()
 		}
 	})
@@ -966,7 +970,11 @@ func (s BindingServiceServer) image(v *rstr.Binding) *rstr.Binding {
 func (s BindingServiceServer) stamp(ctx context.Context, p predicate.Binding) (time.Time, error) {
 	q := s.Db.Binding.Query().Where(p).Select(entBinding.FieldDateUpdated)
 	q.Modify(func(q *sql.Selector) {
-		if s.Db.Dialect() != dialect.SQLite {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
 			q.ForUpdate()
 		}
 	})

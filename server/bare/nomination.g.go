@@ -139,7 +139,11 @@ func (s NominationServiceServer) image(v *rstr.Nomination) *rstr.Nomination {
 func (s NominationServiceServer) stamp(ctx context.Context, p predicate.Nomination) (time.Time, error) {
 	q := s.Db.Nomination.Query().Where(p).Select(entNomination.FieldDateUpdated)
 	q.Modify(func(q *sql.Selector) {
-		if s.Db.Dialect() != dialect.SQLite {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
 			q.ForUpdate()
 		}
 	})

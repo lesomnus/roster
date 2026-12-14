@@ -141,7 +141,11 @@ func (s SiteMembershipServiceServer) image(v *rstr.SiteMembership) *rstr.SiteMem
 func (s SiteMembershipServiceServer) stamp(ctx context.Context, p predicate.SiteMembership) (time.Time, error) {
 	q := s.Db.SiteMembership.Query().Where(p).Select(entSiteMembership.FieldDateUpdated)
 	q.Modify(func(q *sql.Selector) {
-		if s.Db.Dialect() != dialect.SQLite {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
 			q.ForUpdate()
 		}
 	})
@@ -873,7 +877,11 @@ func (s TeamMembershipServiceServer) image(v *rstr.TeamMembership) *rstr.TeamMem
 func (s TeamMembershipServiceServer) stamp(ctx context.Context, p predicate.TeamMembership) (time.Time, error) {
 	q := s.Db.TeamMembership.Query().Where(p).Select(entTeamMembership.FieldDateUpdated)
 	q.Modify(func(q *sql.Selector) {
-		if s.Db.Dialect() != dialect.SQLite {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
 			q.ForUpdate()
 		}
 	})
@@ -1646,7 +1654,11 @@ func (s GroupMembershipServiceServer) image(v *rstr.GroupMembership) *rstr.Group
 func (s GroupMembershipServiceServer) stamp(ctx context.Context, p predicate.GroupMembership) (time.Time, error) {
 	q := s.Db.GroupMembership.Query().Where(p).Select(entGroupMembership.FieldDateUpdated)
 	q.Modify(func(q *sql.Selector) {
-		if s.Db.Dialect() != dialect.SQLite {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
 			q.ForUpdate()
 		}
 	})

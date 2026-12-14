@@ -134,7 +134,11 @@ func (s LinkServiceServer) image(v *rstr.Link) *rstr.Link {
 func (s LinkServiceServer) stamp(ctx context.Context, p predicate.Link) (time.Time, error) {
 	q := s.Db.Link.Query().Where(p).Select(entLink.FieldDateUpdated)
 	q.Modify(func(q *sql.Selector) {
-		if s.Db.Dialect() != dialect.SQLite {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
 			q.ForUpdate()
 		}
 	})

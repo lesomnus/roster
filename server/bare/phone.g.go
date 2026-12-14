@@ -124,7 +124,11 @@ func (s PhoneServiceServer) image(v *rstr.Phone) *rstr.Phone {
 func (s PhoneServiceServer) stamp(ctx context.Context, p predicate.Phone) (time.Time, error) {
 	q := s.Db.Phone.Query().Where(p).Select(entPhone.FieldDateUpdated)
 	q.Modify(func(q *sql.Selector) {
-		if s.Db.Dialect() != dialect.SQLite {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
 			q.ForUpdate()
 		}
 	})

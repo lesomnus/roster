@@ -120,7 +120,11 @@ func (s ContinuationServiceServer) image(v *rstr.Continuation) *rstr.Continuatio
 func (s ContinuationServiceServer) stamp(ctx context.Context, p predicate.Continuation) (time.Time, error) {
 	q := s.Db.Continuation.Query().Where(p).Select(entContinuation.FieldDateUpdated)
 	q.Modify(func(q *sql.Selector) {
-		if s.Db.Dialect() != dialect.SQLite {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
 			q.ForUpdate()
 		}
 	})

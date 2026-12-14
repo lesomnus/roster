@@ -124,7 +124,11 @@ func (s DelegationServiceServer) image(v *rstr.Delegation) *rstr.Delegation {
 func (s DelegationServiceServer) stamp(ctx context.Context, p predicate.Delegation) (time.Time, error) {
 	q := s.Db.Delegation.Query().Where(p).Select(entDelegation.FieldDateUpdated)
 	q.Modify(func(q *sql.Selector) {
-		if s.Db.Dialect() != dialect.SQLite {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
 			q.ForUpdate()
 		}
 	})
