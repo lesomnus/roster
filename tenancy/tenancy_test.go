@@ -1,0 +1,451 @@
+package tenancy_test
+
+import (
+	"bytes"
+	"context"
+	"log/slog"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	"github.com/lesomnus/payday/pdid"
+
+	"github.com/lesomnus/roster/cli"
+	"github.com/lesomnus/roster/cmd"
+	"github.com/lesomnus/roster/rostertest"
+	"github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/standing"
+	"github.com/lesomnus/roster/tenancy"
+)
+
+// app is the alias of the holder the app acts as in each tenant, and of the
+// control-plane holder its deployment key hangs off.
+const app = "relying"
+
+// asks is what the tests themselves call, beside what the layer does: who
+// roster says is asking.
+var asks = []string{rstr.MeService_Get_FullMethodName}
+
+// The shapes, by what [tenancy.MethodsOf] reads of them: which is set, and
+// the key's prefix.
+var (
+	manyShape = tenancy.Config{Key: rstr.PrefixDeployment}
+	oneShape  = tenancy.Config{Key: rstr.PrefixDeployment, Tenant: "acme"}
+	ownShape  = tenancy.Config{Key: rstr.PrefixTenant}
+	keysShape = tenancy.Config{Keys: map[string]string{"acme": rstr.PrefixTenant}}
+)
+
+// exactly is what a shape's key and the app's role are minted with: what the
+// layer says it calls in that shape and what the test calls, and nothing
+// else, so that a method missing from [tenancy.MethodsOf] fails the test.
+func exactly(shape tenancy.Config) []string {
+	return slices.Concat(tenancy.MethodsOf(shape), asks)
+}
+
+// newExternal is roster with the app installed into acme holding `methods`.
+func newExternal(t *testing.T, methods []string) *rostertest.External {
+	t.Helper()
+	return rostertest.NewExternal(t, rostertest.App(app), rostertest.Allow(methods...))
+}
+
+// box is the deployment's configuration as its operator runs a command with,
+// as `init` made them.
+func box(e *rostertest.External) *cmd.Config {
+	c := e.Config
+	c.Client.As = "admin"
+
+	return &c
+}
+
+// deploymentKey is a deployment key for the app, minted at the box as an
+// operator would, `roster control key add --allow`.
+func deploymentKey(t *testing.T, e *rostertest.External, name string, methods []string) string {
+	t.Helper()
+	key, _, err := cli.ControlKey(t.Context(), box(e), app, name, methods, nil)
+	require.NoError(t, err)
+
+	return key
+}
+
+// install installs the app into a tenant, as `roster app install` does.
+func install(t *testing.T, e *rostertest.External, tenant string, methods []string) {
+	t.Helper()
+	require.NoError(t, cli.NewCmdApp(box(e)).Run(t.Context(), []string{"install", "--tenant", tenant, "--allow", strings.Join(methods, ","), app}))
+}
+
+// holderOf is somebody of a tenant, by alias.
+func holderOf(t *testing.T, e *rostertest.External, tenant pdid.Id, alias string) pdid.Id {
+	t.Helper()
+	v, err := e.Server.Ungated.Holder().Get(t.Context(), rstr.HolderGetRequest_builder{
+		Ref: rstr.HolderRef_builder{Slug: rstr.HolderRefBySlug_builder{
+			Alias: &alias, Tenant: rstr.TenantRef_builder{Id: tenant.Bytes()}.Build(),
+		}.Build()}.Build(),
+		Select: rstr.HolderSelect_builder{}.Build(),
+	}.Build())
+	require.NoError(t, err)
+	id, err := pdid.From(v.GetId())
+	require.NoError(t, err)
+
+	return id
+}
+
+// tenantKey is a tenant's own key for somebody of it, allowing `methods`.
+func tenantKey(t *testing.T, e *rostertest.External, holder pdid.Id, name string, methods []string) string {
+	t.Helper()
+	v, err := e.Server.Ungated.ApiKey().Issue(t.Context(), rstr.ApiKeyIssueRequest_builder{
+		Holder: rstr.HolderRef_builder{Id: holder.Bytes()}.Build(), Alias: name, Methods: methods,
+	}.Build())
+	require.NoError(t, err)
+
+	return v.GetToken()
+}
+
+// clock is a clock the test turns.
+type clock struct {
+	mu sync.Mutex
+	at time.Time
+}
+
+func newClock() *clock { return &clock{at: time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)} }
+
+func (c *clock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.at
+}
+
+func (c *clock) Turn(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.at = c.at.Add(d)
+}
+
+// whoAsks is who roster says is asking, with the context `Roster` answered.
+func whoAsks(t *testing.T, conn grpc.ClientConnInterface, ctx context.Context) (holder, tenant pdid.Id) {
+	t.Helper()
+	me, err := rstr.NewMeServiceClient(conn).Get(ctx, rstr.MeGetRequest_builder{}.Build())
+	require.NoError(t, err)
+	holder, err = pdid.From(me.GetId())
+	require.NoError(t, err)
+	tenant, err = pdid.From(me.GetTenant())
+	require.NoError(t, err)
+
+	return holder, tenant
+}
+
+func aliases(ts []tenancy.Tenant) []string {
+	out := []string{}
+	for _, v := range ts {
+		out = append(out, v.Alias)
+	}
+
+	return out
+}
+
+func TestADeploymentKeyServesTheTenantsThatNominatedItAndFindsOneThatDoesLater(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	e := newExternal(t, exactly(manyShape))
+	conn := e.Dial(t)
+	now := newClock()
+
+	ten, err := tenancy.New(tenancy.Config{Conn: conn, Key: deploymentKey(t, e, "tenancy", exactly(manyShape)), Now: now.Now})
+	x.NoError(err)
+
+	served, err := ten.Serves(ctx)
+	x.NoError(err)
+	x.Equal([]tenancy.Tenant{{Id: e.Acme, Alias: "acme"}}, served)
+
+	as, err := ten.Roster(ctx, e.Acme)
+	x.NoError(err)
+	holder, tenant := whoAsks(t, conn, as)
+	x.Equal(e.App, holder, "answered as the app's holder in acme")
+	x.Equal(e.Acme, tenant)
+
+	// Beta nominates the app after the listing.
+	install(t, e, "beta", exactly(manyShape))
+
+	// What was read is kept: within the minute, Serves answers it, and a
+	// call about beta within five seconds of the reading reads nothing.
+	served, err = ten.Serves(ctx)
+	x.NoError(err)
+	x.Equal([]string{"acme"}, aliases(served))
+	_, err = ten.Roster(ctx, e.Beta)
+	x.ErrorIs(err, tenancy.ErrNotServed)
+
+	// Five seconds on, a call about a tenant not known reads them again.
+	now.Turn(tenancy.UnknownRetry)
+	as, err = ten.Roster(ctx, e.Beta)
+	x.NoError(err)
+	holder, tenant = whoAsks(t, conn, as)
+	x.Equal(holderOf(t, e, e.Beta, app), holder, "answered as the app's holder in beta")
+	x.Equal(e.Beta, tenant)
+
+	served, err = ten.Serves(ctx)
+	x.NoError(err)
+	x.Equal([]string{"acme", "beta"}, aliases(served))
+}
+
+func TestWhatADeploymentKeyServesIsReadAgainAfterAMinute(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	e := newExternal(t, exactly(manyShape))
+	now := newClock()
+
+	ten, err := tenancy.New(tenancy.Config{Conn: e.Dial(t), Key: deploymentKey(t, e, "tenancy", exactly(manyShape)), Now: now.Now})
+	x.NoError(err)
+
+	served, err := ten.Serves(ctx)
+	x.NoError(err)
+	x.Equal([]string{"acme"}, aliases(served))
+
+	install(t, e, "beta", exactly(manyShape))
+	now.Turn(tenancy.ServedTtl - time.Second)
+	served, err = ten.Serves(ctx)
+	x.NoError(err)
+	x.Equal([]string{"acme"}, aliases(served), "within the minute, what was read")
+
+	now.Turn(time.Second)
+	served, err = ten.Serves(ctx)
+	x.NoError(err)
+	x.Equal([]string{"acme", "beta"}, aliases(served), "a minute on, read again")
+}
+
+func TestATenantANominationNamesAHolderWhoCannotReadIsLeftOutAndSaidOnce(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	e := newExternal(t, exactly(manyShape))
+	now := newClock()
+	var log bytes.Buffer
+
+	// Beta's role for the app lacks the read of its tenant.
+	install(t, e, "beta", asks)
+
+	ten, err := tenancy.New(tenancy.Config{
+		Conn: e.Dial(t), Key: deploymentKey(t, e, "tenancy", exactly(manyShape)), Now: now.Now,
+		Log: slog.New(slog.NewTextHandler(&log, nil)),
+	})
+	x.NoError(err)
+
+	served, err := ten.Serves(ctx)
+	x.NoError(err)
+	x.Equal([]string{"acme"}, aliases(served))
+	x.Equal(1, strings.Count(log.String(), "level=WARN"))
+	x.Contains(log.String(), e.Beta.String())
+	x.Contains(log.String(), rstr.TenantService_Get_FullMethodName)
+
+	now.Turn(tenancy.ServedTtl)
+	served, err = ten.Serves(ctx)
+	x.NoError(err)
+	x.Equal([]string{"acme"}, aliases(served))
+	x.Equal(1, strings.Count(log.String(), "level=WARN"), "said once, not at every reading")
+}
+
+func TestADeploymentKeyForOneTenantListsNothingAndIsAnsweredAsTheAppThere(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	e := newExternal(t, exactly(oneShape))
+	conn := e.Dial(t)
+
+	// A key that may not list: one that did would be refused.
+	key := deploymentKey(t, e, "tenancy", exactly(oneShape))
+	for _, tenant := range []string{"acme", e.Acme.String()} {
+		ten, err := tenancy.New(tenancy.Config{Conn: conn, Key: key, Tenant: tenant})
+		x.NoError(err)
+
+		served, err := ten.Serves(ctx)
+		x.NoError(err)
+		x.Equal([]tenancy.Tenant{{Id: e.Acme, Alias: "acme"}}, served)
+
+		as, err := ten.Roster(ctx, e.Acme)
+		x.NoError(err)
+		holder, at := whoAsks(t, conn, as)
+		x.Equal(e.App, holder)
+		x.Equal(e.Acme, at)
+	}
+}
+
+func TestATenantsOwnKeyServesItsTenant(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	e := newExternal(t, exactly(ownShape))
+	conn := e.Dial(t)
+
+	ten, err := tenancy.New(tenancy.Config{Conn: conn, Key: tenantKey(t, e, e.App, "tenancy", exactly(ownShape))})
+	x.NoError(err)
+
+	served, err := ten.Serves(ctx)
+	x.NoError(err)
+	x.Equal([]tenancy.Tenant{{Id: e.Acme, Alias: "acme"}}, served)
+
+	as, err := ten.Roster(ctx, e.Acme)
+	x.NoError(err)
+	holder, at := whoAsks(t, conn, as)
+	x.Equal(e.App, holder)
+	x.Equal(e.Acme, at)
+}
+
+func TestEachTenantOfKeysIsServedAsItsOwnKey(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	e := newExternal(t, exactly(keysShape))
+	install(t, e, "beta", exactly(keysShape))
+	conn := e.Dial(t)
+	inBeta := holderOf(t, e, e.Beta, app)
+	var log bytes.Buffer
+
+	acme := tenantKey(t, e, e.App, "tenancy", exactly(keysShape))
+	ten, err := tenancy.New(tenancy.Config{Conn: conn, Keys: map[string]string{
+		"acme": acme,
+		"beta": tenantKey(t, e, inBeta, "tenancy", exactly(keysShape)),
+		// acme's key cannot see a tenant that is not its own.
+		"gamma": acme,
+	}, Log: slog.New(slog.NewTextHandler(&log, nil))})
+	x.NoError(err)
+
+	served, err := ten.Serves(ctx)
+	x.NoError(err)
+	x.Equal([]tenancy.Tenant{{Id: e.Acme, Alias: "acme"}, {Id: e.Beta, Alias: "beta"}}, served)
+	x.Equal(1, strings.Count(log.String(), "level=WARN"))
+	x.Contains(log.String(), "gamma")
+
+	for tenant, holder := range map[pdid.Id]pdid.Id{e.Acme: e.App, e.Beta: inBeta} {
+		as, err := ten.Roster(ctx, tenant)
+		x.NoError(err)
+		who, at := whoAsks(t, conn, as)
+		x.Equal(holder, who)
+		x.Equal(tenant, at)
+	}
+}
+
+func TestATenantNotServedIsNotServedInEachShape(t *testing.T) {
+	ctx := t.Context()
+	e := newExternal(t, slices.Concat(tenancy.MethodsOf(manyShape), tenancy.MethodsOf(ownShape)))
+	conn := e.Dial(t)
+	nobody := pdid.New(e.Acme.Domain())
+
+	for name, c := range map[string]tenancy.Config{
+		"many": {Key: deploymentKey(t, e, "many", tenancy.MethodsOf(manyShape))},
+		"one":  {Key: e.Key, Tenant: "acme"},
+		"own":  {Key: e.TenantKey},
+		"keys": {Keys: map[string]string{"acme": e.TenantKey}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := require.New(t)
+			c.Conn = conn
+			ten, err := tenancy.New(c)
+			x.NoError(err)
+
+			_, err = ten.Roster(ctx, e.Acme)
+			x.NoError(err)
+			for _, tenant := range []pdid.Id{e.Beta, nobody} {
+				_, err = ten.Roster(ctx, tenant)
+				x.ErrorIs(err, tenancy.ErrNotServed)
+			}
+		})
+	}
+}
+
+func TestARefusalNamesTheMethodToAllow(t *testing.T) {
+	ctx := t.Context()
+
+	t.Run("the key's listing", func(t *testing.T) {
+		x := require.New(t)
+		e := newExternal(t, exactly(manyShape))
+
+		// The deployment key rostertest mints allows nothing as itself.
+		ten, err := tenancy.New(tenancy.Config{Conn: e.Dial(t), Key: e.Key})
+		x.NoError(err)
+
+		_, err = ten.Serves(ctx)
+		x.Equal(codes.PermissionDenied, status.Code(err))
+		x.Contains(err.Error(), rstr.NominationService_List_FullMethodName)
+		x.Contains(err.Error(), "key")
+	})
+	t.Run("the app's role in its tenant", func(t *testing.T) {
+		x := require.New(t)
+		e := newExternal(t, asks)
+
+		ten, err := tenancy.New(tenancy.Config{Conn: e.Dial(t), Key: e.Key, Tenant: "acme"})
+		x.NoError(err)
+
+		_, err = ten.Roster(ctx, e.Acme)
+		x.Equal(codes.PermissionDenied, status.Code(err))
+		x.Contains(err.Error(), rstr.TenantService_Get_FullMethodName)
+		x.Contains(err.Error(), "role")
+	})
+}
+
+func TestAReadThatFailedKeepsNothingAndTheNextAskingReadsAgain(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	e := newExternal(t, exactly(oneShape))
+
+	// Beta has not installed the app, so it is nobody there.
+	ten, err := tenancy.New(tenancy.Config{Conn: e.Dial(t), Key: e.Key, Tenant: "beta"})
+	x.NoError(err)
+	_, err = ten.Serves(ctx)
+	x.Error(err)
+	x.NotErrorIs(err, tenancy.ErrNotServed)
+
+	install(t, e, "beta", exactly(oneShape))
+	served, err := ten.Serves(ctx)
+	x.NoError(err)
+	x.Equal([]tenancy.Tenant{{Id: e.Beta, Alias: "beta"}}, served)
+}
+
+func TestNewRefusesWhatCannotCallRoster(t *testing.T) {
+	conn := &grpc.ClientConn{}
+	for name, c := range map[string]tenancy.Config{
+		"no connection":                {Key: rstr.PrefixDeployment + "x"},
+		"no key":                       {Conn: conn},
+		"both":                         {Conn: conn, Key: rstr.PrefixDeployment + "x", Keys: map[string]string{"acme": rstr.PrefixTenant + "x"}},
+		"a delegation":                 {Conn: conn, Key: rstr.PrefixDelegation + "x"},
+		"no prefix":                    {Conn: conn, Key: "x"},
+		"a tenant beside a tenant key": {Conn: conn, Key: rstr.PrefixTenant + "x", Tenant: "acme"},
+		"a tenant beside Keys":         {Conn: conn, Keys: map[string]string{"acme": rstr.PrefixTenant + "x"}, Tenant: "acme"},
+		"a deployment key in Keys":     {Conn: conn, Keys: map[string]string{"acme": rstr.PrefixDeployment + "x"}},
+		"an empty alias in Keys":       {Conn: conn, Keys: map[string]string{"": rstr.PrefixTenant + "x"}},
+		"an empty key in Keys":         {Conn: conn, Keys: map[string]string{"acme": ""}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := tenancy.New(c)
+			require.Error(t, err)
+		})
+	}
+}
+
+func TestMethodsOfIsReadFromTheShapeAlone(t *testing.T) {
+	x := require.New(t)
+	list, get, me := rstr.NominationService_List_FullMethodName, rstr.TenantService_Get_FullMethodName, rstr.MeService_Get_FullMethodName
+
+	x.Equal([]string{list, get}, tenancy.MethodsOf(manyShape))
+	x.Equal([]string{get}, tenancy.MethodsOf(oneShape))
+	x.Equal([]string{me, get}, tenancy.MethodsOf(ownShape))
+	x.Equal([]string{get}, tenancy.MethodsOf(keysShape))
+	x.Empty(tenancy.MethodsOf(tenancy.Config{Key: rstr.PrefixDelegation}))
+}
+
+func TestStandingAnswersForSomebodyThroughTheTenancy(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	e := newExternal(t, slices.Concat(standing.Methods, tenancy.MethodsOf(oneShape)))
+	conn := e.Dial(t)
+
+	ten, err := tenancy.New(tenancy.Config{Conn: conn, Key: e.Key, Tenant: "acme"})
+	x.NoError(err)
+	accounts, err := standing.New(standing.Config{Conn: conn, As: ten.As(e.Acme)})
+	x.NoError(err)
+
+	v, err := accounts.StandingOf(ctx, e.Kim)
+	x.NoError(err)
+	x.Equal(e.Kim, v.Holder)
+	x.True(v.Good(time.Now()))
+}

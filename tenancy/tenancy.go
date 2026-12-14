@@ -1,0 +1,573 @@
+// Package tenancy is the layer an app writes to call roster as one tenant or
+// another: which tenants this instance serves, and a context whose calls roster
+// answers as the app's holder in one of them. The key's prefix says how to
+// authenticate; roster says which tenants.
+//
+// # Why it is a package
+//
+// Because every app beside roster writes it, and five apps outside this
+// repository wrote it again, each its own way. Which credential a call goes out
+// with and which header names the tenant is the app's shape (`docs/apps.md`),
+// and the shape can be read off the key rather than said in configuration:
+// [rstr.PrefixDeployment] is one instance answered in each tenant that
+// nominated it, [rstr.PrefixTenant] is a tenant's own key. Business logic says
+// *as this tenant* and nothing more.
+//
+// The account app and `ldap serve` are this layer, written twice, and are not
+// its callers yet: making them so is a change with gates of its own.
+//
+// # The three shapes, by the key's prefix
+//
+//   - **An `rk_` and no [Config.Tenant]**: one instance, many tenants. The
+//     tenants are the key's own nominations, listed by
+//     `NominationService/List` asked as the bare key, every page; each one's
+//     alias by `TenantService/Get` asked as the app there (`roster-at`),
+//     selecting the alias and nothing else.
+//   - **An `rk_` and a [Config.Tenant]**: one instance, one tenant. Nothing is
+//     listed; the tenant's identifier and alias are read once, by
+//     `TenantService/Get` at `roster-at: @<Tenant>`.
+//   - **An `rt_`**: the tenant's own key. The tenant is the key's, by
+//     `MeService/Get`, and its alias by `TenantService/Get`, once.
+//
+// And [Config.Keys], several tenants each with an `rt_` of its own: each
+// tenant's identifier by `TenantService/Get` by its alias, as its key.
+//
+// [New] asks roster nothing. What is read is read at the first asking, kept,
+// and asked again by need ([ServedTtl], [UnknownRetry]); a read that failed
+// keeps nothing, and the next asking reads again.
+//
+// # What a call goes out with
+//
+// [Tenancy.Roster] writes the bearer, and for an `rk_` `roster-at` naming the
+// tenant by identifier, into the context's outgoing metadata, as
+// `docs/relying-app.md` § *Wiring it* shows: it works on any connection and
+// needs no interceptor, and [Dial] injects no credential. [Tenancy.As] is the
+// same in the shape `standing.Config.As` and `reach.Config.As` take.
+//
+// # What it does not do
+//
+// No token for another app. `docs/apps.md` drew one over
+// `DelegationService/Exchange`; nothing in this repository but a test calls
+// that, and none of the five apps does, so it is left out until something
+// calls it.
+//
+// It imports `rstr`, gRPC and payday's `pdid`, and nothing of the server's:
+// it reaches roster over the wire, as the other clients do (`scripts/test.sh`).
+package tenancy
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/lesomnus/payday/pdid"
+
+	rstr "github.com/lesomnus/roster/rstr"
+)
+
+// Config is how an app reaches roster. Exactly one of Key and Keys is set.
+type Config struct {
+	// Conn is roster's data plane; [Dial] makes one. Required.
+	Conn grpc.ClientConnInterface
+
+	// Key is one [rstr.PrefixDeployment] key or one [rstr.PrefixTenant] key,
+	// and its prefix is the shape.
+	Key string
+
+	// Tenant is, beside a deployment key, the one tenant it is for, by alias
+	// or identifier: one instance for one tenant, and nothing listed. Refused
+	// beside a tenant key, which is its tenant's already.
+	Tenant string
+
+	// Keys is a tenant's alias to its own [rstr.PrefixTenant] key, for several
+	// tenants each with a key of its own.
+	Keys map[string]string
+
+	// Log is where a tenant left out is said. Nil is `slog.Default()`.
+	Log *slog.Logger
+
+	// Now is the clock what is known is aged by. Nil is `time.Now`.
+	Now func() time.Time
+}
+
+// Tenant is a tenant this instance serves.
+type Tenant struct {
+	Id    pdid.Id
+	Alias string
+}
+
+// ErrNotServed is a tenant this instance does not serve: not among the key's
+// nominations, not the tenant it was configured for, not the key's own. A
+// fact about the product's shape, which the caller decides what to do with
+// (`docs/apps.md` § *One client for all three*).
+var ErrNotServed = errors.New("this instance does not serve that tenant")
+
+// ServedTtl is how long the tenants last read are what [Tenancy.Serves]
+// answers before it reads them again. A key cannot watch its nominations --
+// a watch names rows by reference, and a key's nominations are rows of every
+// tenant -- so it lists them again, and a tenant that stopped nominating the
+// app is no longer answered within this long.
+const ServedTtl = time.Minute
+
+// UnknownRetry is how often, at most, [Tenancy.Roster] asked about a tenant
+// not among those known reads them again. A tenant that nominates the app
+// after it last read them is found when one of its people arrives, which is
+// a call about that tenant; this keeps a run of calls about a tenant that is
+// not served -- a crawler at a name, say -- from being a listing each.
+const UnknownRetry = 5 * time.Second
+
+// shape is what the configuration's keys say this instance is.
+type shape int
+
+const (
+	// many is a deployment key and no tenant: the key's nominations.
+	many shape = iota
+	// one is a deployment key for one tenant.
+	one
+	// own is a tenant's own key.
+	own
+	// several is a tenant key per tenant ([Config.Keys]).
+	several
+)
+
+// shapeOf reads only which of Key, Tenant and Keys is set, and the key's
+// prefix; ok is false for a configuration [New] refuses on its shape.
+func shapeOf(c Config) (shape, bool) {
+	switch {
+	case c.Key != "" && len(c.Keys) > 0:
+		return 0, false
+	case len(c.Keys) > 0:
+		return several, c.Tenant == ""
+	case strings.HasPrefix(c.Key, rstr.PrefixDeployment):
+		if c.Tenant == "" {
+			return many, true
+		}
+		return one, true
+	case strings.HasPrefix(c.Key, rstr.PrefixTenant):
+		return own, c.Tenant == ""
+	default:
+		return 0, false
+	}
+}
+
+// MethodsOf is the methods the layer calls in the shape `c` is, so that an
+// install's `--allow` is built from it beside `standing.Methods` and
+// `reach.Methods`. It reads only the shape: which of Key, Tenant and Keys is
+// set, and the key's prefix. None for a shape [New] refuses.
+//
+// With a deployment key and no tenant, `NominationService/List` is the key's
+// own, asked before any tenant is named, and `TenantService/Get` the app's
+// role's in each tenant; with a tenant key both are the key's, and its
+// holder's role.
+func MethodsOf(c Config) []string {
+	s, ok := shapeOf(c)
+	if !ok {
+		return nil
+	}
+
+	switch s {
+	case many:
+		return []string{rstr.NominationService_List_FullMethodName, rstr.TenantService_Get_FullMethodName}
+	case own:
+		return []string{rstr.MeService_Get_FullMethodName, rstr.TenantService_Get_FullMethodName}
+	default:
+		return []string{rstr.TenantService_Get_FullMethodName}
+	}
+}
+
+// Tenancy is the tenants an app serves at roster, and the calls it makes as
+// each.
+type Tenancy struct {
+	nominations rstr.NominationServiceClient
+	tenants     rstr.TenantServiceClient
+	me          rstr.MeServiceClient
+
+	shape  shape
+	key    string
+	tenant string
+	keys   map[string]string
+	log    *slog.Logger
+	now    func() time.Time
+
+	// reading is held while roster is read, so that callers who all find
+	// the tenants stale read them once.
+	reading sync.Mutex
+
+	// What was last read and when, and the tenants whose read failed and
+	// was said, so a tenant left out is said once and not at every reading.
+	mu     sync.Mutex
+	known  map[pdid.Id]served
+	read   time.Time
+	ok     bool
+	warned map[string]bool
+}
+
+// served is a tenant known, with what a call about it goes out with.
+type served struct {
+	Tenant
+	key string
+	at  string
+}
+
+// New checks what an app said and answers its tenancy. It asks roster
+// nothing.
+func New(c Config) (*Tenancy, error) {
+	switch {
+	case c.Conn == nil:
+		return nil, errors.New("tenancy: Conn: which roster to ask")
+	case c.Key == "" && len(c.Keys) == 0:
+		return nil, errors.New("tenancy: Key or Keys: one key, or a tenant key per tenant; none is nobody to call roster as")
+	case c.Key != "" && len(c.Keys) > 0:
+		return nil, errors.New("tenancy: Key and Keys: one way to call roster, not two")
+	case c.Key != "" && !strings.HasPrefix(c.Key, rstr.PrefixDeployment) && !strings.HasPrefix(c.Key, rstr.PrefixTenant):
+		// A delegation among them: it is spent beside the key of the app it
+		// was given to, in its own header, and is never a bearer on its own.
+		return nil, fmt.Errorf("tenancy: Key: a deployment key (%s) or a tenant key (%s), and this is neither; a delegation (%s) is never a bearer on its own",
+			rstr.PrefixDeployment, rstr.PrefixTenant, rstr.PrefixDelegation)
+	case strings.HasPrefix(c.Key, rstr.PrefixTenant) && c.Tenant != "":
+		return nil, errors.New("tenancy: Tenant: a tenant key is its tenant's already, and names no other")
+	case len(c.Keys) > 0 && c.Tenant != "":
+		return nil, errors.New("tenancy: Tenant: each of Keys is its tenant's already, and names no other")
+	}
+	for alias, key := range c.Keys {
+		switch {
+		case alias == "":
+			return nil, errors.New("tenancy: Keys: a key for a tenant with no alias")
+		case key == "":
+			return nil, fmt.Errorf("tenancy: Keys: %q: no key", alias)
+		case !strings.HasPrefix(key, rstr.PrefixTenant):
+			return nil, fmt.Errorf("tenancy: Keys: %q: a tenant key (%s) each, and this is not one", alias, rstr.PrefixTenant)
+		}
+	}
+
+	s, _ := shapeOf(c)
+	t := &Tenancy{
+		nominations: rstr.NewNominationServiceClient(c.Conn),
+		tenants:     rstr.NewTenantServiceClient(c.Conn),
+		me:          rstr.NewMeServiceClient(c.Conn),
+
+		shape:  s,
+		key:    c.Key,
+		tenant: c.Tenant,
+		keys:   c.Keys,
+		log:    c.Log,
+		now:    c.Now,
+		warned: map[string]bool{},
+	}
+	if t.log == nil {
+		t.log = slog.Default()
+	}
+	if t.now == nil {
+		t.now = time.Now
+	}
+
+	return t, nil
+}
+
+// Serves is the tenants this instance serves, by alias. What was last read is
+// answered where that was within [ServedTtl], and otherwise they are read
+// again; in a shape of one tenant they are read once.
+func (t *Tenancy) Serves(ctx context.Context) ([]Tenant, error) {
+	known, err := t.knowing(ctx, t.stale)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]Tenant, 0, len(known))
+	for _, v := range known {
+		out = append(out, v.Tenant)
+	}
+	slices.SortFunc(out, func(l, r Tenant) int { return strings.Compare(l.Alias, r.Alias) })
+
+	return out, nil
+}
+
+// Roster is a context whose calls roster answers as the app's holder in
+// `tenant`: the bearer, and for a deployment key `roster-at` naming the
+// tenant by identifier, written into its outgoing metadata. A tenant not among
+// those known is read again, no more often than [UnknownRetry], and then
+// served or [ErrNotServed].
+func (t *Tenancy) Roster(ctx context.Context, tenant pdid.Id) (context.Context, error) {
+	known, err := t.knowing(ctx, func(now time.Time) bool {
+		t.mu.Lock()
+		_, ok := t.known[tenant]
+		t.mu.Unlock()
+
+		return !ok && t.unknown(now)
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	v, ok := known[tenant]
+	if !ok {
+		return nil, ErrNotServed
+	}
+
+	return v.on(ctx), nil
+}
+
+// As is [Tenancy.Roster] for one tenant, in the shape `standing.Config.As`
+// and `reach.Config.As` take.
+func (t *Tenancy) As(tenant pdid.Id) func(ctx context.Context) (context.Context, error) {
+	return func(ctx context.Context) (context.Context, error) { return t.Roster(ctx, tenant) }
+}
+
+// stale is whether [Tenancy.Serves] reads again at `now`.
+func (t *Tenancy) stale(now time.Time) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	switch {
+	case !t.ok:
+		return true
+	case t.shape == one || t.shape == own:
+		return false
+	default:
+		return now.Sub(t.read) >= ServedTtl
+	}
+}
+
+// unknown is whether a tenant not known is read again for at `now`.
+func (t *Tenancy) unknown(now time.Time) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	switch {
+	case !t.ok:
+		return true
+	case t.shape == one || t.shape == own:
+		return false
+	default:
+		return now.Sub(t.read) >= UnknownRetry
+	}
+}
+
+// knowing is the tenants known, read again first where `again` says so -- by
+// one caller at a time, each asking `again` once it is its turn, so callers
+// that found them stale together read them once.
+func (t *Tenancy) knowing(ctx context.Context, again func(now time.Time) bool) (map[pdid.Id]served, error) {
+	if again(t.now()) {
+		t.reading.Lock()
+		defer t.reading.Unlock()
+
+		now := t.now()
+		if again(now) {
+			known, err := t.readAll(ctx)
+			if err != nil {
+				return nil, err
+			}
+
+			t.mu.Lock()
+			t.known, t.read, t.ok = known, now, true
+			t.mu.Unlock()
+		}
+	}
+
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	return t.known, nil
+}
+
+// readAll reads the tenants served, as the shape says.
+func (t *Tenancy) readAll(ctx context.Context) (map[pdid.Id]served, error) {
+	switch t.shape {
+	case many:
+		return t.nominated(ctx)
+	case one:
+		return t.theOne(ctx)
+	case own:
+		return t.itsOwn(ctx)
+	default:
+		return t.each(ctx)
+	}
+}
+
+// nominated is the tenants that nominated the deployment key.
+//
+// Listed with the key as itself, which roster answers with its own
+// nominations and nobody else's (`server/core/nomination.go`): no tenant is
+// named before the app knows which there are. A tenant's alias is then read
+// **as the app there**, narrowed to that tenant, so a nomination that names a
+// holder who may not read their own tenant is found out here rather than at a
+// call some business logic makes there.
+//
+// # One tenant is left out, not the app
+//
+// Found out, it is said and that tenant is not served. Everything that makes
+// the read fail is the tenant's own to do -- suspend the holder it nominated,
+// narrow that holder's role -- so failing the listing for it would let one
+// tenant's administrator, acting on their own rows, stop the app for every
+// other tenant. That was so of the account app once, which shared the
+// server's process and crash-looped the deployment.
+func (t *Tenancy) nominated(ctx context.Context) (map[pdid.Id]served, error) {
+	out := map[pdid.Id]served{}
+	bare := bearer(ctx, t.key)
+
+	after := ""
+	for {
+		vs, err := t.nominations.List(bare, rstr.NominationListRequest_builder{Size: 100, After: after}.Build())
+		if err != nil {
+			return nil, refused(err, rstr.NominationService_List_FullMethodName, "this app's key, as itself")
+		}
+
+		for _, v := range vs.GetItems() {
+			id, err := pdid.From(v.GetTenant().GetId())
+			if err != nil {
+				return nil, fmt.Errorf("tenancy: a nomination's tenant: %w", err)
+			}
+
+			s := served{Tenant: Tenant{Id: id}, key: t.key, at: rstr.AtTenant(id.String())}
+			tn, err := t.tenants.Get(s.on(ctx), rstr.TenantGetRequest_builder{
+				Ref:    rstr.TenantRef_builder{Id: id.Bytes()}.Build(),
+				Select: rstr.TenantSelect_builder{Alias: proto.Bool(true)}.Build(),
+			}.Build())
+			if err != nil {
+				t.leftOut(id.String(), refused(err, rstr.TenantService_Get_FullMethodName, "the app's role in the tenant"))
+				continue
+			}
+			t.readIt(id.String())
+
+			s.Alias = tn.GetAlias()
+			out[id] = s
+		}
+
+		if after = vs.GetNext(); after == "" {
+			return out, nil
+		}
+	}
+}
+
+// theOne is the one tenant a deployment key is for, named at `roster-at` as
+// it was configured, by alias or identifier, and called about afterwards by
+// identifier.
+func (t *Tenancy) theOne(ctx context.Context) (map[pdid.Id]served, error) {
+	ref := rstr.TenantRef_builder{Alias: proto.String(t.tenant)}
+	if id, err := pdid.Parse(t.tenant); err == nil {
+		ref = rstr.TenantRef_builder{Id: id.Bytes()}
+	}
+
+	at := served{key: t.key, at: rstr.AtTenant(t.tenant)}
+	tn, err := t.tenants.Get(at.on(ctx), rstr.TenantGetRequest_builder{
+		Ref:    ref.Build(),
+		Select: rstr.TenantSelect_builder{Alias: proto.Bool(true)}.Build(),
+	}.Build())
+	if err != nil {
+		return nil, refused(err, rstr.TenantService_Get_FullMethodName, fmt.Sprintf("the app's role in %s", t.tenant))
+	}
+	id, err := pdid.From(tn.GetId())
+	if err != nil {
+		return nil, fmt.Errorf("tenancy: %s: %w", t.tenant, err)
+	}
+
+	return map[pdid.Id]served{id: {Tenant: Tenant{Id: id, Alias: tn.GetAlias()}, key: t.key, at: rstr.AtTenant(id.String())}}, nil
+}
+
+// itsOwn is the tenant a tenant key is its own: which it is, by
+// `MeService/Get`, and its alias.
+func (t *Tenancy) itsOwn(ctx context.Context) (map[pdid.Id]served, error) {
+	as := bearer(ctx, t.key)
+	me, err := t.me.Get(as, rstr.MeGetRequest_builder{}.Build())
+	if err != nil {
+		return nil, refused(err, rstr.MeService_Get_FullMethodName, "this app's key")
+	}
+	id, err := pdid.From(me.GetTenant())
+	if err != nil {
+		return nil, fmt.Errorf("tenancy: the key's tenant: %w", err)
+	}
+
+	tn, err := t.tenants.Get(as, rstr.TenantGetRequest_builder{
+		Ref:    rstr.TenantRef_builder{Id: id.Bytes()}.Build(),
+		Select: rstr.TenantSelect_builder{Alias: proto.Bool(true)}.Build(),
+	}.Build())
+	if err != nil {
+		return nil, refused(err, rstr.TenantService_Get_FullMethodName, "this app's key, or its holder's role")
+	}
+
+	return map[pdid.Id]served{id: {Tenant: Tenant{Id: id, Alias: tn.GetAlias()}, key: t.key}}, nil
+}
+
+// each is the tenants of [Config.Keys], each read by its alias as its own
+// key. A tenant whose read fails is said and left out, for the reason
+// [Tenancy.nominated] gives.
+func (t *Tenancy) each(ctx context.Context) (map[pdid.Id]served, error) {
+	out := map[pdid.Id]served{}
+	for alias, key := range t.keys {
+		tn, err := t.tenants.Get(bearer(ctx, key), rstr.TenantGetRequest_builder{
+			Ref:    rstr.TenantRef_builder{Alias: proto.String(alias)}.Build(),
+			Select: rstr.TenantSelect_builder{}.Build(),
+		}.Build())
+		if err != nil {
+			t.leftOut(alias, refused(err, rstr.TenantService_Get_FullMethodName, fmt.Sprintf("the key for %s, or its holder's role", alias)))
+			continue
+		}
+		t.readIt(alias)
+
+		id, err := pdid.From(tn.GetId())
+		if err != nil {
+			return nil, fmt.Errorf("tenancy: %s: %w", alias, err)
+		}
+		out[id] = served{Tenant: Tenant{Id: id, Alias: alias}, key: key}
+	}
+
+	return out, nil
+}
+
+// leftOut says, once at `WARN`, that a tenant is not served because its read
+// failed, and says it again only once it was read in between.
+func (t *Tenancy) leftOut(tenant string, err error) {
+	t.mu.Lock()
+	said := t.warned[tenant]
+	t.warned[tenant] = true
+	t.mu.Unlock()
+	if said {
+		return
+	}
+
+	t.log.Warn("tenancy: a tenant this app is given cannot be read as the app there; not serving it",
+		slog.String("tenant", tenant), slog.Any("err", err))
+}
+
+// readIt is a tenant read, whose failing is said again from now on.
+func (t *Tenancy) readIt(tenant string) {
+	t.mu.Lock()
+	delete(t.warned, tenant)
+	t.mu.Unlock()
+}
+
+// on is a context whose calls go out as the app's holder in this tenant.
+func (s served) on(ctx context.Context) context.Context {
+	ctx = bearer(ctx, s.key)
+	if s.at != "" {
+		ctx = metadata.AppendToOutgoingContext(ctx, rstr.HeaderAt, s.at)
+	}
+
+	return ctx
+}
+
+// bearer is a context whose calls go out with `key`.
+func bearer(ctx context.Context, key string) context.Context {
+	return metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+key)
+}
+
+// refused is a read that failed, said with the method it called; where roster
+// refused it, with whose list lacks the method, which is what to allow.
+func refused(err error, method, whose string) error {
+	if status.Code(err) == codes.PermissionDenied {
+		return fmt.Errorf("tenancy: roster refused %s; %s has to allow it: %w", method, whose, err)
+	}
+
+	return fmt.Errorf("tenancy: %s: %w", method, err)
+}
