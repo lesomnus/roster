@@ -10,7 +10,7 @@ import (
 	"github.com/lesomnus/payday/pdid"
 
 	"github.com/lesomnus/roster/arrives"
-	"github.com/lesomnus/roster/internal/idptest"
+	"github.com/lesomnus/roster/idptest"
 	"github.com/lesomnus/roster/login"
 	rstr "github.com/lesomnus/roster/rstr"
 )

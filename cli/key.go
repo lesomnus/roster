@@ -231,17 +231,29 @@ func mintingOf(cl *xli.Command, narrows bool) (minting, error) {
 }
 
 // mint writes the row on the plane `at`, hung off `who`, and prints the token
-// once. Where `--as` named somebody, the write is a call at the shell by them,
-// on that plane's access record ([keptBy]).
+// once: [minting.minted], then [minting.said].
+func (m minting) mint(ctx context.Context, at *cmd.Server, by *cmd.Operator, who pdid.Id, prefix string, whose string) error {
+	token, k, err := m.minted(ctx, at, by, who, prefix, whose)
+	if err != nil {
+		return err
+	}
+	m.said(token, k, prefix, whose)
+
+	return nil
+}
+
+// minted writes the row on the plane `at`, hung off `who`, and answers the
+// token and the key's identifier. Where `--as` named somebody, the write is a
+// call at the shell by them, on that plane's access record ([keptBy]).
 //
 // The plane is the caller's to have decided, and the prefix travels with it:
 // it is never something anybody names -- `apikey_svc.ext.proto` is explicit that a
 // caller who could name one could ask the customer-facing door for the
 // deployment's own kind.
-func (m minting) mint(ctx context.Context, at *cmd.Server, by *cmd.Operator, who pdid.Id, prefix string, whose string) error {
+func (m minting) minted(ctx context.Context, at *cmd.Server, by *cmd.Operator, who pdid.Id, prefix string, whose string) (string, pdid.Id, error) {
 	token, sum, err := keys.Mint(prefix)
 	if err != nil {
-		return err
+		return "", pdid.Nil, err
 	}
 
 	var v *app.ApiKey
@@ -263,17 +275,23 @@ func (m minting) mint(ctx context.Context, at *cmd.Server, by *cmd.Operator, who
 		return err
 	})
 	if status.Code(err) == codes.AlreadyExists {
-		return fmt.Errorf("%s already has a key called %q; revoke it, or name this one with --name", whose, m.name)
+		return "", pdid.Nil, fmt.Errorf("%s already has a key called %q; revoke it, or name this one with --name", whose, m.name)
 	}
 	if err != nil {
-		return err
+		return "", pdid.Nil, err
 	}
 
 	k, err := pdid.From(v.GetId())
 	if err != nil {
-		return err
+		return "", pdid.Nil, err
 	}
 
+	return token, k, nil
+}
+
+// said prints a key [minting.minted] answered: the token to stdout, once, and
+// what it is to stderr.
+func (m minting) said(token string, k pdid.Id, prefix string, whose string) {
 	// To stdout and nowhere else. It is not logged, because a credential that
 	// reaches a log has been given away.
 	fmt.Fprintf(os.Stdout, "%s\n", token)
@@ -285,7 +303,7 @@ func (m minting) mint(ctx context.Context, at *cmd.Server, by *cmd.Operator, who
 				"This is the only time it is shown.\n",
 			k, whose, m.appName, len(m.methods))
 
-		return nil
+		return
 	}
 	if len(m.methods) == 0 {
 		fmt.Fprintf(os.Stderr,
@@ -300,8 +318,6 @@ func (m minting) mint(ctx context.Context, at *cmd.Server, by *cmd.Operator, who
 	if v := cmd.Widest(prefix, m.methods); v != "" {
 		fmt.Fprintf(os.Stderr, "\n%s\n", v)
 	}
-
-	return nil
 }
 
 // newCmdKeyList says what exists, and never what any of them are.

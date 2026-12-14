@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/lesomnus/roster/internal/idptest"
+	"github.com/lesomnus/roster/idptest"
 )
 
 func TestRegisteredRedirectsAreCheckedBeforeIssuingACode(t *testing.T) {

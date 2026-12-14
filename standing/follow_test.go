@@ -27,14 +27,15 @@ import (
 	"github.com/lesomnus/payday/spin"
 
 	"github.com/lesomnus/roster/cli"
+	"github.com/lesomnus/roster/rostertest"
 	"github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/standing"
 )
 
 // heard makes a write once and returns when the stream has said what was
 // written of `who`. It is made once the follower listens
-// ([external.listening]): a write made before roster has subscribed the stream
-// is heard by nobody.
+// ([rostertest.External.Listening]): a write made before roster has
+// subscribed the stream is heard by nobody.
 func heard(t *testing.T, got <-chan standing.Standing, who pdid.Id, write func() error, ok func(standing.Standing) bool) standing.Standing {
 	t.Helper()
 	require.NoError(t, write())
@@ -84,35 +85,33 @@ func TestWhatRosterSaysArrivesAsItIsSaid(t *testing.T) {
 	e := newExternal(t)
 	// A clock that does not move, so that nothing known runs out on its own.
 	c := &clock{now: time.Now()}
-	a := accounts(t, standing.Config{Conn: e.dial(t), As: at(e.key, "acme"), Now: c.Now})
+	a := accounts(t, standing.Config{Conn: e.Dial(t), As: rostertest.At(e.Key, "acme"), Now: c.Now})
 	got := follow(t, a)
-	e.listening(t)
-	op, as := e.asOperator(t)
-	ref := rstr.HolderRef_builder{Id: e.kim.Bytes()}.Build()
+	e.Listening(t)
 
-	v := heard(t, got, e.kim, func() error {
-		_, err := op.Invalidate(as, rstr.HolderInvalidateRequest_builder{Ref: ref}.Build())
-		return err
+	v := heard(t, got, e.Kim, func() error {
+		e.SignOutEverywhere(t, e.Kim)
+		return nil
 	}, func(v standing.Standing) bool { return !v.Invalidated.IsZero() })
-	x.Equal(e.acme, v.Tenant)
+	x.Equal(e.Acme, v.Tenant)
 	x.True(v.Disabled.IsZero())
 	x.True(v.Erased.IsZero())
 
 	// Believed, and then suspended: heard, and the next call asks.
 	after := time.Now().Add(time.Second)
-	x.NoError(a.Held(ctx, e.kim, after))
-	v = heard(t, got, e.kim, func() error {
-		_, err := op.Disable(as, rstr.HolderDisableRequest_builder{Ref: ref}.Build())
-		return err
+	x.NoError(a.Held(ctx, e.Kim, after))
+	v = heard(t, got, e.Kim, func() error {
+		e.Suspend(t, e.Kim)
+		return nil
 	}, func(v standing.Standing) bool { return !v.Disabled.IsZero() })
 	x.False(v.Good(time.Now()))
-	x.ErrorIs(a.Held(ctx, e.kim, after), standing.ErrRefused, "what the stream said, before HeldTtl was over")
+	x.ErrorIs(a.Held(ctx, e.Kim, after), standing.ErrRefused, "what the stream said, before HeldTtl was over")
 
-	v = heard(t, got, e.kim, func() error {
-		_, err := op.Erase(as, ref)
-		return err
+	v = heard(t, got, e.Kim, func() error {
+		e.Erase(t, e.Kim)
+		return nil
 	}, func(v standing.Standing) bool { return !v.Erased.IsZero() })
-	x.Equal(e.acme, v.Tenant)
+	x.Equal(e.Acme, v.Tenant)
 }
 
 // TestAnErasureIsHeardOfSomebodyNothingElseHappenedTo: most people's erasure
@@ -124,21 +123,17 @@ func TestAnErasureIsHeardOfSomebodyNothingElseHappenedTo(t *testing.T) {
 	x := require.New(t)
 	e := newExternal(t)
 
-	// Made before the stream opens, through roster's server in this process,
-	// which publishes nothing: the stream has never read them.
-	quiet := addPerson(t, e.s, e.acme, "quiet")
-	elsewhere := addPerson(t, e.s, e.beta, "elsewhere")
+	// Made before the stream opens: the stream has never read them.
+	quiet := e.Person(t, e.Acme, "quiet")
+	elsewhere := e.Person(t, e.Beta, "elsewhere")
 
-	got := follow(t, accounts(t, standing.Config{Conn: e.dial(t), As: at(e.key, "acme")}))
-	e.listening(t)
-	op, as := e.asOperator(t)
+	got := follow(t, accounts(t, standing.Config{Conn: e.Dial(t), As: rostertest.At(e.Key, "acme")}))
+	e.Listening(t)
 
 	// The one the app may not hear of first, so that the other arriving makes
 	// its absence a fact rather than a race.
-	_, err := op.Erase(as, rstr.HolderRef_builder{Id: elsewhere.Bytes()}.Build())
-	x.NoError(err)
-	_, err = op.Erase(as, rstr.HolderRef_builder{Id: quiet.Bytes()}.Build())
-	x.NoError(err)
+	e.Erase(t, elsewhere)
+	e.Erase(t, quiet)
 
 	deadline := time.After(10 * time.Second)
 	for {
@@ -149,7 +144,7 @@ func TestAnErasureIsHeardOfSomebodyNothingElseHappenedTo(t *testing.T) {
 				continue
 			}
 			x.False(v.Erased.IsZero(), "heard, and as an erasure")
-			x.Equal(e.acme, v.Tenant)
+			x.Equal(e.Acme, v.Tenant)
 			return
 		case <-deadline:
 			t.Fatal("the erasure of somebody nothing else happened to was not heard")
@@ -165,20 +160,19 @@ func TestADirectoryClosedShutsOutEveryoneInIt(t *testing.T) {
 	x := require.New(t)
 	ctx := t.Context()
 	e := newExternal(t)
-	a := accounts(t, standing.Config{Conn: e.dial(t), As: at(e.key, "acme")})
+	a := accounts(t, standing.Config{Conn: e.Dial(t), As: rostertest.At(e.Key, "acme")})
 	got := follow(t, a)
-	op, as := e.asOperator(t)
-	tenants := rstr.NewTenantServiceClient(e.dial(t))
-	ref := rstr.TenantRef_builder{Id: e.acme.Bytes()}.Build()
-	kim := rstr.HolderRef_builder{Id: e.kim.Bytes()}.Build()
+	as := auth.BearerProvider(e.Operator).Provide(ctx)
+	tenants := rstr.NewTenantServiceClient(e.Dial(t))
+	ref := rstr.TenantRef_builder{Id: e.Acme.Bytes()}.Build()
 	invalidate := func() error {
-		_, err := op.Invalidate(as, rstr.HolderInvalidateRequest_builder{Ref: kim}.Build())
-		return err
+		e.SignOutEverywhere(t, e.Kim)
+		return nil
 	}
 
-	e.listening(t)
+	e.Listening(t)
 	began := time.Now()
-	x.NoError(a.Held(ctx, e.kim, began))
+	x.NoError(a.Held(ctx, e.Kim, began))
 
 	// The stream reads a tenant when it moves, and a tenant it had seen
 	// before closing is a closing it names for everybody in it.
@@ -186,20 +180,19 @@ func TestADirectoryClosedShutsOutEveryoneInIt(t *testing.T) {
 	x.NoError(err)
 	_, err = tenants.Update(as, rstr.TenantUpdateRequest_builder{Ref: ref, DateUpdated: was.GetDateUpdated(), Desc: proto.String("seen")}.Build())
 	x.NoError(err)
-	v := heard(t, got, e.kim, func() error {
-		_, err := tenants.Close(as, rstr.TenantCloseRequest_builder{Ref: ref}.Build())
-		return err
+	v := heard(t, got, e.Kim, func() error {
+		e.Close(t, e.Acme)
+		return nil
 	}, func(v standing.Standing) bool { return !v.Closed.IsZero() })
-	x.Equal(e.acme, v.Tenant)
+	x.Equal(e.Acme, v.Tenant)
 	x.True(v.Disabled.IsZero(), "a directory closing is not its people suspended")
 	x.False(v.Good(time.Now()))
-	x.Error(a.Held(ctx, e.kim, began), "a session in a closed directory")
+	x.Error(a.Held(ctx, e.Kim, began), "a session in a closed directory")
 
-	_, err = tenants.Restore(as, rstr.TenantRestoreRequest_builder{Ref: ref}.Build())
-	x.NoError(err)
-	v = heard(t, got, e.kim, invalidate, func(v standing.Standing) bool { return v.Closed.IsZero() })
+	e.Reopen(t, e.Acme)
+	v = heard(t, got, e.Kim, invalidate, func(v standing.Standing) bool { return v.Closed.IsZero() })
 	x.True(v.Disabled.IsZero())
-	x.NoError(a.Held(ctx, e.kim, time.Now()), "a session again, once it is restored")
+	x.NoError(a.Held(ctx, e.Kim, time.Now()), "a session again, once it is restored")
 }
 
 // TestAClosedDirectoryIsTheFourthFactToAKeyOutsideIt: asked as a holder in a
@@ -210,27 +203,24 @@ func TestAClosedDirectoryIsTheFourthFactToAKeyOutsideIt(t *testing.T) {
 	x := require.New(t)
 	ctx := t.Context()
 	e := newExternal(t)
-	_, as := e.asOperator(t)
-	_, err := rstr.NewTenantServiceClient(e.dial(t)).Close(as, rstr.TenantCloseRequest_builder{
-		Ref: rstr.TenantRef_builder{Id: e.acme.Bytes()}.Build(),
-	}.Build())
-	x.NoError(err)
+	e.Close(t, e.Acme)
 
-	inside := accounts(t, standing.Config{Conn: e.dial(t), As: at(e.key, "acme")})
-	_, err = inside.StandingOf(ctx, e.kim)
+	inside := accounts(t, standing.Config{Conn: e.Dial(t), As: rostertest.At(e.Key, "acme")})
+	_, err := inside.StandingOf(ctx, e.Kim)
 	x.Error(err)
 	x.NotErrorIs(err, standing.ErrNoPerson, "a closed directory is not its people gone")
-	x.ErrorIs(inside.Held(ctx, e.kim, time.Now()), standing.ErrUnreachable)
+	x.ErrorIs(inside.Held(ctx, e.Kim, time.Now()), standing.ErrUnreachable)
 
-	box := e.c
+	box := e.Config
 	box.Client.As = "admin" // who `init` made: a key minted at the box names who mints it (#284)
-	reader := stdoutOf(t, cli.NewCmdControl(&box), "key", "add", "--allow", rstr.HolderService_Get_FullMethodName, "reader")
-	outside := accounts(t, standing.Config{Conn: e.dial(t), As: bearer(reader)})
-	st, err := outside.StandingOf(ctx, e.kim)
+	reader, _, err := cli.ControlKey(ctx, &box, "reader", "", []string{rstr.HolderService_Get_FullMethodName}, nil)
+	x.NoError(err)
+	outside := accounts(t, standing.Config{Conn: e.Dial(t), As: rostertest.Bearer(reader)})
+	st, err := outside.StandingOf(ctx, e.Kim)
 	x.NoError(err)
 	x.False(st.Closed.IsZero(), "the directory's closing")
-	x.Equal(e.acme, st.Tenant)
-	x.ErrorIs(outside.Held(ctx, e.kim, time.Now()), standing.ErrRefused)
+	x.Equal(e.Acme, st.Tenant)
+	x.ErrorIs(outside.Held(ctx, e.Kim, time.Now()), standing.ErrRefused)
 }
 
 // TestAStreamRosterRefusesIsSaidAndThenHeld: an app whose role does not hold
@@ -239,11 +229,11 @@ func TestAClosedDirectoryIsTheFourthFactToAKeyOutsideIt(t *testing.T) {
 func TestAStreamRosterRefusesIsSaidAndThenHeld(t *testing.T) {
 	x := require.New(t)
 	e := newExternal(t)
-	e.role(t, slices.DeleteFunc(slices.Clone(methods), func(m string) bool { return m == rstr.SyncService_Watch_FullMethodName }))
+	role(t, e, slices.DeleteFunc(slices.Clone(methods), func(m string) bool { return m == rstr.SyncService_Watch_FullMethodName }))
 
 	l := &logs{}
 	a := accounts(t, standing.Config{
-		Conn: e.dial(t), As: at(e.key, "acme"),
+		Conn: e.Dial(t), As: rostertest.At(e.Key, "acme"),
 		Log:     slog.New(slog.NewTextHandler(l, nil)),
 		Refused: 300 * time.Millisecond,
 	})
@@ -253,12 +243,11 @@ func TestAStreamRosterRefusesIsSaidAndThenHeld(t *testing.T) {
 	x.Contains(l.String(), "level=ERROR")
 	x.NotContains(l.String(), "level=WARN", "a refusal is not a stream that dropped")
 
-	e.role(t, methods)
-	e.listening(t)
-	op, as := e.asOperator(t)
-	heard(t, got, e.kim, func() error {
-		_, err := op.Invalidate(as, rstr.HolderInvalidateRequest_builder{Ref: rstr.HolderRef_builder{Id: e.kim.Bytes()}.Build()}.Build())
-		return err
+	role(t, e, methods)
+	e.Listening(t)
+	heard(t, got, e.Kim, func() error {
+		e.SignOutEverywhere(t, e.Kim)
+		return nil
 	}, func(v standing.Standing) bool { return !v.Invalidated.IsZero() })
 }
 
@@ -271,7 +260,7 @@ func TestARosterThatPublishesNothingIsSaidOnce(t *testing.T) {
 	em := newEmbedded(t)
 
 	l := &logs{}
-	follow(t, accounts(t, standing.Config{Conn: em.dial(t), As: em.as, Log: slog.New(slog.NewTextHandler(l, nil))}))
+	follow(t, accounts(t, standing.Config{Conn: em.Dial(t), As: em.As, Log: slog.New(slog.NewTextHandler(l, nil))}))
 
 	x.Eventually(func() bool { return strings.Contains(l.String(), "watch.broker") }, 10*time.Second, 20*time.Millisecond)
 	x.Contains(l.String(), "level=ERROR")
@@ -321,26 +310,25 @@ func TestAStreamOpenedAgainForgetsWhatWasKnown(t *testing.T) {
 	e := newExternal(t)
 	d := &dropping{}
 	c := &clock{now: time.Now()}
-	a := accounts(t, standing.Config{Conn: e.dial(t, d.option()), As: at(e.key, "acme"), Now: c.Now})
+	a := accounts(t, standing.Config{Conn: e.Dial(t, d.option()), As: rostertest.At(e.Key, "acme"), Now: c.Now})
 	got := follow(t, a)
-	e.listening(t)
-	op, as := e.asOperator(t)
+	e.Listening(t)
 
-	heard(t, got, e.kim, func() error {
-		_, err := op.Invalidate(as, rstr.HolderInvalidateRequest_builder{Ref: rstr.HolderRef_builder{Id: e.kim.Bytes()}.Build()}.Build())
-		return err
+	heard(t, got, e.Kim, func() error {
+		e.SignOutEverywhere(t, e.Kim)
+		return nil
 	}, func(v standing.Standing) bool { return !v.Invalidated.IsZero() })
 	after := time.Now().Add(time.Second)
-	x.NoError(a.Held(ctx, e.kim, after))
+	x.NoError(a.Held(ctx, e.Kim, after))
 
 	// Through roster's own server, which publishes nothing: no stream says it.
-	_, err := e.s.Ungated.Holder().Disable(ctx, rstr.HolderDisableRequest_builder{Ref: rstr.HolderRef_builder{Id: e.kim.Bytes()}.Build()}.Build())
+	_, err := e.Server.Ungated.Holder().Disable(ctx, rstr.HolderDisableRequest_builder{Ref: rstr.HolderRef_builder{Id: e.Kim.Bytes()}.Build()}.Build())
 	x.NoError(err)
-	x.NoError(a.Held(ctx, e.kim, after), "believed, as nothing said otherwise and the clock has not moved")
+	x.NoError(a.Held(ctx, e.Kim, after), "believed, as nothing said otherwise and the clock has not moved")
 
 	d.cut()
 	x.Eventually(func() bool { return d.opens() > 1 }, 10*time.Second, 20*time.Millisecond, "opened again")
-	x.Eventually(func() bool { return errors.Is(a.Held(ctx, e.kim, after), standing.ErrRefused) }, 10*time.Second, 20*time.Millisecond,
+	x.Eventually(func() bool { return errors.Is(a.Held(ctx, e.Kim, after), standing.ErrRefused) }, 10*time.Second, 20*time.Millisecond,
 		"what was known before the stream was open again")
 }
 
@@ -351,7 +339,7 @@ func TestAStreamOpenedAgainForgetsWhatWasKnown(t *testing.T) {
 func TestTheFollowerIsALoopEveryProcessRuns(t *testing.T) {
 	x := require.New(t)
 	e := newExternal(t)
-	a := accounts(t, standing.Config{Conn: e.dial(t), As: at(e.key, "acme")})
+	a := accounts(t, standing.Config{Conn: e.Dial(t), As: rostertest.At(e.Key, "acme")})
 
 	got := make(chan standing.Standing, 64)
 	loop := a.Follower("test.roster-stream", func(_ context.Context, v standing.Standing) error {
@@ -375,11 +363,10 @@ func TestTheFollowerIsALoopEveryProcessRuns(t *testing.T) {
 		x.NoError(<-done, "the loop stopped as asked")
 	})
 
-	e.listening(t)
-	op, as := e.asOperator(t)
-	heard(t, got, e.kim, func() error {
-		_, err := op.Invalidate(as, rstr.HolderInvalidateRequest_builder{Ref: rstr.HolderRef_builder{Id: e.kim.Bytes()}.Build()}.Build())
-		return err
+	e.Listening(t)
+	heard(t, got, e.Kim, func() error {
+		e.SignOutEverywhere(t, e.Kim)
+		return nil
 	}, func(v standing.Standing) bool { return !v.Invalidated.IsZero() })
 }
 
@@ -393,28 +380,28 @@ func TestWhatSomebodyMayCallIsNoNewsOfTheirStanding(t *testing.T) {
 	x := require.New(t)
 	ctx := t.Context()
 	e := newExternal(t)
-	as := at(e.key, "acme")
+	as := rostertest.At(e.Key, "acme")
 	c := &cutting{}
-	a := accounts(t, standing.Config{Conn: e.dial(t, c.option()), As: as, Now: (&clock{now: time.Now()}).Now})
+	a := accounts(t, standing.Config{Conn: e.Dial(t, c.option()), As: as, Now: (&clock{now: time.Now()}).Now})
 	got := follow(t, a)
-	op, opAs := e.asOperator(t)
-	canary := addPerson(t, e.s, e.acme, "canary")
+	op, opAs := rstr.NewHolderServiceClient(e.Dial(t)), auth.BearerProvider(e.Operator).Provide(ctx)
+	canary := e.Person(t, e.Acme, "canary")
 	poke := func(who pdid.Id) func() error {
 		return func() error {
-			_, err := op.Invalidate(opAs, rstr.HolderInvalidateRequest_builder{Ref: rstr.HolderRef_builder{Id: who.Bytes()}.Build()}.Build())
-			return err
+			e.SignOutEverywhere(t, who)
+			return nil
 		}
 	}
 
 	// The stream is open, and kim's standing is known.
-	e.listening(t)
-	heard(t, got, e.kim, poke(e.kim), func(v standing.Standing) bool { return !v.Invalidated.IsZero() })
-	x.NoError(a.Held(ctx, e.kim, time.Now().Add(time.Second)))
+	e.Listening(t)
+	heard(t, got, e.Kim, poke(e.Kim), func(v standing.Standing) bool { return !v.Invalidated.IsZero() })
+	x.NoError(a.Held(ctx, e.Kim, time.Now().Add(time.Second)))
 	asked := c.asked.Load()
 
 	// And another stream, to see what roster says: a role bound to kim, by
 	// acme's administrator over the wire.
-	raw, err := rstr.NewSyncServiceClient(e.dial(t)).Watch(func() context.Context { v, _ := as(ctx); return v }(), rstr.SyncWatchRequest_builder{}.Build())
+	raw, err := rstr.NewSyncServiceClient(e.Dial(t)).Watch(func() context.Context { v, _ := as(ctx); return v }(), rstr.SyncWatchRequest_builder{}.Build())
 	x.NoError(err)
 	md, err := raw.Header()
 	x.NoError(err)
@@ -429,17 +416,17 @@ func TestWhatSomebodyMayCallIsNoNewsOfTheirStanding(t *testing.T) {
 			events <- v
 		}
 	}()
-	admin := auth.BearerProvider(e.admin).Provide(ctx)
-	role, err := rstr.NewRoleServiceClient(e.dial(t)).Add(admin, rstr.RoleAddRequest_builder{
-		Tenant: rstr.TenantRef_builder{Id: e.acme.Bytes()}.Build(), Alias: "reader", Methods: []string{rstr.HolderService_Get_FullMethodName},
+	admin := auth.BearerProvider(e.Admin).Provide(ctx)
+	role, err := rstr.NewRoleServiceClient(e.Dial(t)).Add(admin, rstr.RoleAddRequest_builder{
+		Tenant: rstr.TenantRef_builder{Id: e.Acme.Bytes()}.Build(), Alias: "reader", Methods: []string{rstr.HolderService_Get_FullMethodName},
 	}.Build())
 	x.NoError(err)
-	_, err = rstr.NewBindingServiceClient(e.dial(t)).Add(admin, rstr.BindingAddRequest_builder{
-		Role: rstr.RoleRef_builder{Id: role.GetId()}.Build(), Holder: rstr.HolderRef_builder{Id: e.kim.Bytes()}.Build(),
+	_, err = rstr.NewBindingServiceClient(e.Dial(t)).Add(admin, rstr.BindingAddRequest_builder{
+		Role: rstr.RoleRef_builder{Id: role.GetId()}.Build(), Holder: rstr.HolderRef_builder{Id: e.Kim.Bytes()}.Build(),
 	}.Build())
 	x.NoError(err)
 	for v := range events {
-		if string(v.GetHolder()) == string(e.kim.Bytes()) {
+		if string(v.GetHolder()) == string(e.Kim.Bytes()) {
 			x.Equal(rstr.SyncReason_SYNC_REASON_REACH, v.GetReason(), "what roster said of kim")
 			break
 		}
@@ -454,14 +441,14 @@ func TestWhatSomebodyMayCallIsNoNewsOfTheirStanding(t *testing.T) {
 		for done := false; !done; {
 			select {
 			case v := <-got:
-				x.NotEqual(e.kim, v.Holder, "a role bound to kim was handed on as news of their standing")
+				x.NotEqual(e.Kim, v.Holder, "a role bound to kim was handed on as news of their standing")
 				done = v.Holder == canary && !v.Invalidated.Before(res.GetDateInvalidated().AsTime())
 			case <-time.After(10 * time.Second):
 				t.Fatal("the follower stopped hearing anything")
 			}
 		}
 	}
-	x.NoError(a.Held(ctx, e.kim, time.Now().Add(time.Second)))
+	x.NoError(a.Held(ctx, e.Kim, time.Now().Add(time.Second)))
 	x.Equal(asked, c.asked.Load(), "kim's standing was dropped, and asked again, for a role")
 }
 
@@ -580,14 +567,14 @@ func TestTheFollowerForgetsWhenTheStreamListens(t *testing.T) {
 	x := require.New(t)
 	ctx := t.Context()
 	e := newExternal(t)
-	road := newLateRoad(t, e.addr)
+	road := newLateRoad(t, e.Addr)
 	waits := make(chan struct{})
 	slow, err := grpc.NewClient(road.addr, grpc.WithTransportCredentials(insecure.NewCredentials()), waiting(waits))
 	x.NoError(err)
 	t.Cleanup(func() { slow.Close() })
 
 	clk := &clock{now: time.Now()}
-	a := accounts(t, standing.Config{Conn: streamsApart{calls: e.dial(t), streams: slow}, As: at(e.key, "acme"), Now: clk.Now})
+	a := accounts(t, standing.Config{Conn: streamsApart{calls: e.Dial(t), streams: slow}, As: rostertest.At(e.Key, "acme"), Now: clk.Now})
 	follow(t, a)
 	select {
 	case <-waits:
@@ -597,14 +584,54 @@ func TestTheFollowerForgetsWhenTheStreamListens(t *testing.T) {
 
 	// Asked, and kept, while the stream's opening is on its way.
 	began := time.Now()
-	x.NoError(a.Held(ctx, e.kim, began))
-	op, as := e.asOperator(t)
-	_, err = op.Disable(as, rstr.HolderDisableRequest_builder{Ref: rstr.HolderRef_builder{Id: e.kim.Bytes()}.Build()}.Build())
-	x.NoError(err)
+	x.NoError(a.Held(ctx, e.Kim, began))
+	e.Suspend(t, e.Kim)
 
 	close(road.open)
-	x.Eventually(func() bool { return errors.Is(a.Held(ctx, e.kim, began), standing.ErrRefused) }, 10*time.Second, 20*time.Millisecond,
+	x.Eventually(func() bool { return errors.Is(a.Held(ctx, e.Kim, began), standing.ErrRefused) }, 10*time.Second, 20*time.Millisecond,
 		"what was kept before the stream listened")
+}
+
+// listens says when a stream listens: when the header roster sends once it has
+// subscribed has come to whoever reads the stream, as the follower does --
+// here, for [scripted], what [rostertest.External.Listening] is for roster.
+type listens struct{ heard chan struct{} }
+
+func newListens() *listens { return &listens{heard: make(chan struct{}, 64)} }
+
+func (l *listens) option() grpc.DialOption {
+	return grpc.WithChainStreamInterceptor(func(ctx context.Context, desc *grpc.StreamDesc, cc *grpc.ClientConn, method string, streamer grpc.Streamer, opts ...grpc.CallOption) (grpc.ClientStream, error) {
+		s, err := streamer(ctx, desc, cc, method, opts...)
+		if err != nil {
+			return nil, err
+		}
+		return &listened{ClientStream: s, l: l}, nil
+	})
+}
+
+func (l *listens) wait(t *testing.T) {
+	t.Helper()
+	select {
+	case <-l.heard:
+	case <-time.After(10 * time.Second):
+		t.Fatal("no stream listened")
+	}
+}
+
+type listened struct {
+	grpc.ClientStream
+	l *listens
+}
+
+func (s *listened) Header() (metadata.MD, error) {
+	md, err := s.ClientStream.Header()
+	if md != nil {
+		select {
+		case s.l.heard <- struct{}{}:
+		default:
+		}
+	}
+	return md, err
 }
 
 // scripted is a roster whose stream sends what the test hands it, once it has
@@ -904,7 +931,7 @@ func everyProcess(s spin.Spinner) bool {
 func TestFollowerIsForEveryProcess(t *testing.T) {
 	x := require.New(t)
 	e := newExternal(t)
-	a := accounts(t, standing.Config{Conn: e.dial(t), As: at(e.key, "acme")})
+	a := accounts(t, standing.Config{Conn: e.Dial(t), As: rostertest.At(e.Key, "acme")})
 	got := make(chan standing.Standing, 64)
 	loop := a.Follower("test.roster-stream", func(_ context.Context, v standing.Standing) error {
 		got <- v
@@ -919,11 +946,10 @@ func TestFollowerIsForEveryProcess(t *testing.T) {
 		x.NoError(<-done, "the loop stopped as asked")
 	})
 
-	e.listening(t)
-	op, as := e.asOperator(t)
-	heard(t, got, e.kim, func() error {
-		_, err := op.Invalidate(as, rstr.HolderInvalidateRequest_builder{Ref: rstr.HolderRef_builder{Id: e.kim.Bytes()}.Build()}.Build())
-		return err
+	e.Listening(t)
+	heard(t, got, e.Kim, func() error {
+		e.SignOutEverywhere(t, e.Kim)
+		return nil
 	}, func(v standing.Standing) bool { return !v.Invalidated.IsZero() })
 	x.True(everyProcess(loop))
 	n, ok := loop.(spin.Named)
@@ -940,15 +966,15 @@ func TestAStreamListeningIsSaid(t *testing.T) {
 	e := newExternal(t)
 	d := &dropping{}
 	l := &logs{}
-	follow(t, accounts(t, standing.Config{Conn: e.dial(t, d.option()), As: at(e.key, "acme"), Log: slog.New(slog.NewTextHandler(l, nil))}))
+	follow(t, accounts(t, standing.Config{Conn: e.Dial(t, d.option()), As: rostertest.At(e.Key, "acme"), Log: slog.New(slog.NewTextHandler(l, nil))}))
 	listening := func() int {
 		return strings.Count(l.String(), `level=INFO msg="standing: listening to roster's sync stream`)
 	}
 
-	e.listening(t)
+	e.Listening(t)
 	x.Eventually(func() bool { return listening() == 1 }, 10*time.Second, 10*time.Millisecond, "the first time:\n%s", l.String())
 	d.cut()
-	e.listening(t)
+	e.Listening(t)
 	x.Eventually(func() bool { return listening() == 2 }, 10*time.Second, 10*time.Millisecond, "and again:\n%s", l.String())
 	x.Contains(l.String(), "again")
 }
@@ -964,11 +990,11 @@ func TestTheSameEndingIsSaidOnce(t *testing.T) {
 		x := require.New(t)
 		e := newExternal(t)
 		without := slices.DeleteFunc(slices.Clone(methods), func(m string) bool { return m == rstr.SyncService_Watch_FullMethodName })
-		e.role(t, without)
+		role(t, e, without)
 		d := &dropping{}
 		l := &logs{}
 		follow(t, accounts(t, standing.Config{
-			Conn: e.dial(t, d.option()), As: at(e.key, "acme"),
+			Conn: e.Dial(t, d.option()), As: rostertest.At(e.Key, "acme"),
 			Log: slog.New(slog.NewTextHandler(l, nil)), Refused: 50 * time.Millisecond,
 		}))
 		refusals := func() int { return strings.Count(l.String(), "level=ERROR") }
@@ -980,9 +1006,9 @@ func TestTheSameEndingIsSaidOnce(t *testing.T) {
 		x.Contains(l.String(), "PermissionDenied", "roster's own words beside")
 
 		// Listening in between, and then the same refusal is said again.
-		e.role(t, methods)
-		e.listening(t)
-		e.role(t, without)
+		role(t, e, methods)
+		e.Listening(t)
+		role(t, e, without)
 		d.cut()
 		opens := d.opens()
 		x.Eventually(func() bool { return d.opens() >= opens+3 }, 10*time.Second, 10*time.Millisecond)
@@ -995,7 +1021,7 @@ func TestTheSameEndingIsSaidOnce(t *testing.T) {
 		l := &logs{}
 		var asked atomic.Int32
 		mine := errors.New("no directory yet")
-		follow(t, accounts(t, standing.Config{Conn: em.dial(t), Log: slog.New(slog.NewTextHandler(l, nil)),
+		follow(t, accounts(t, standing.Config{Conn: em.Dial(t), Log: slog.New(slog.NewTextHandler(l, nil)),
 			As: func(context.Context) (context.Context, error) { asked.Add(1); return nil, mine }}))
 
 		x.Eventually(func() bool { return asked.Load() >= 2 }, 10*time.Second, 10*time.Millisecond)

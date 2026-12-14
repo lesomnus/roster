@@ -9,7 +9,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/lesomnus/roster/account"
-	"github.com/lesomnus/roster/internal/idptest"
+	"github.com/lesomnus/roster/idptest"
 	rstr "github.com/lesomnus/roster/rstr"
 )
 

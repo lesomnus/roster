@@ -19,6 +19,7 @@ import (
 
 	"github.com/lesomnus/payday/pdid"
 
+	"github.com/lesomnus/roster/rostertest"
 	"github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/standing"
 )
@@ -51,7 +52,7 @@ func TestAStandingIsTheFourFactsAndWhenTheyBegan(t *testing.T) {
 // TestAnAppSaysWhichRosterAndWhoItIsThere: neither is a default.
 func TestAnAppSaysWhichRosterAndWhoItIsThere(t *testing.T) {
 	x := require.New(t)
-	conn := newEmbedded(t).dial(t)
+	conn := newEmbedded(t).Dial(t)
 	as := func(ctx context.Context) (context.Context, error) { return ctx, nil }
 
 	_, err := standing.New(standing.Config{As: as})
@@ -91,7 +92,7 @@ func TestAnAccountIsHeldToWhatRosterSaysOfItOnEitherRoster(t *testing.T) {
 
 			// Signed out everywhere, and asked again: the sessions from
 			// before end, and one after is good.
-			x.NoError(r.invalidate())
+			r.invalidate()
 			a.Recheck(r.account)
 			x.ErrorIs(a.Held(ctx, r.account, began), standing.ErrRefused, "a session from before")
 			after := time.Now().Add(time.Second)
@@ -99,7 +100,7 @@ func TestAnAccountIsHeldToWhatRosterSaysOfItOnEitherRoster(t *testing.T) {
 
 			// Suspended, and nobody told: believed as roster last said for
 			// HeldTtl, and refused once that is over.
-			x.NoError(r.suspend())
+			r.suspend()
 			c.Add(standing.HeldTtl - time.Second)
 			x.NoError(a.Held(ctx, r.account, after), "what roster said last, within HeldTtl")
 			c.Add(2 * time.Second)
@@ -122,21 +123,21 @@ func TestAStandingIsNoReadOfSomebodysData(t *testing.T) {
 	x := require.New(t)
 	ctx := t.Context()
 	e := newExternal(t)
-	a := accounts(t, standing.Config{Conn: e.dial(t), As: at(e.key, "acme")})
+	a := accounts(t, standing.Config{Conn: e.Dial(t), As: rostertest.At(e.Key, "acme")})
 
-	_, err := a.StandingOf(ctx, e.kim)
+	_, err := a.StandingOf(ctx, e.Kim)
 	x.NoError(err)
-	x.Zero(e.s.Access.Pending(), "a standing read as a read of the person")
+	x.Zero(e.Server.Access.Pending(), "a standing read as a read of the person")
 
 	// What was asked before this: the whole row.
-	as, err := at(e.key, "acme")(ctx)
+	as, err := rostertest.At(e.Key, "acme")(ctx)
 	x.NoError(err)
-	_, err = rstr.NewHolderServiceClient(e.dial(t)).Get(as, rstr.HolderGetRequest_builder{
-		Ref:    rstr.HolderRef_builder{Id: e.kim.Bytes()}.Build(),
+	_, err = rstr.NewHolderServiceClient(e.Dial(t)).Get(as, rstr.HolderGetRequest_builder{
+		Ref:    rstr.HolderRef_builder{Id: e.Kim.Bytes()}.Build(),
 		Select: rstr.HolderSelect_builder{All: proto.Bool(true)}.Build(),
 	}.Build())
 	x.NoError(err)
-	x.Equal(1, e.s.Access.Pending(), "the whole row, which is a read of the person")
+	x.Equal(1, e.Server.Access.Pending(), "the whole row, which is a read of the person")
 }
 
 // cutting is roster as the app asks it, over a connection of its own: one that
@@ -235,16 +236,16 @@ func TestWhatIsDroppedWhileRosterIsAskedIsNotKept(t *testing.T) {
 	em := newEmbedded(t)
 	c := &cutting{}
 	clk := &clock{now: time.Now()}
-	a := accounts(t, standing.Config{Conn: em.dial(t, c.option()), As: em.as, Now: clk.Now})
+	a := accounts(t, standing.Config{Conn: em.Dial(t, c.option()), As: em.As, Now: clk.Now})
 
-	c.cut.Store(&cut{method: rstr.HolderService_Get_FullMethodName, end: func() { a.Recheck(em.kim) }})
-	x.NoError(a.Held(ctx, em.kim, time.Now()), "the call that was asking has its answer")
+	c.cut.Store(&cut{method: rstr.HolderService_Get_FullMethodName, end: func() { a.Recheck(em.Kim) }})
+	x.NoError(a.Held(ctx, em.Kim, time.Now()), "the call that was asking has its answer")
 	x.Nil(c.cut.Load())
 
 	asked := c.asked.Load()
-	x.NoError(a.Held(ctx, em.kim, time.Now()))
+	x.NoError(a.Held(ctx, em.Kim, time.Now()))
 	x.Equal(asked+1, c.asked.Load(), "the next call asked")
-	x.NoError(a.Held(ctx, em.kim, time.Now()))
+	x.NoError(a.Held(ctx, em.Kim, time.Now()))
 	x.Equal(asked+1, c.asked.Load(), "and what it was told is kept, as ever")
 }
 
@@ -276,11 +277,11 @@ func TestOnlyAnAddressSomebodyCheckedIsAnAccounts(t *testing.T) {
 	t.Run("on the roster in this process", func(t *testing.T) {
 		x := require.New(t)
 		em := newEmbedded(t)
-		address(t, em.s.Ungated, em.kim, "kim@home.example", true)
-		address(t, em.s.Ungated, em.kim, "boss@home.example", false)
+		address(t, em.Server.Ungated, em.Kim, "kim@home.example", true)
+		address(t, em.Server.Ungated, em.Kim, "boss@home.example", false)
 
-		a := accounts(t, standing.Config{Conn: em.dial(t), As: em.as})
-		got, err := a.Addresses(t.Context(), em.kim)
+		a := accounts(t, standing.Config{Conn: em.Dial(t), As: em.As})
+		got, err := a.Addresses(t.Context(), em.Kim)
 		x.NoError(err)
 		x.Equal([]string{"kim@home.example"}, got)
 
@@ -292,15 +293,15 @@ func TestOnlyAnAddressSomebodyCheckedIsAnAccounts(t *testing.T) {
 	t.Run("on a roster of its own", func(t *testing.T) {
 		x := require.New(t)
 		e := newExternal(t)
-		address(t, e.s.Ungated, e.kim, "kim@acme.example", true)
-		address(t, e.s.Ungated, e.kim, "ceo@acme.example", false)
+		address(t, e.Server.Ungated, e.Kim, "kim@acme.example", true)
+		address(t, e.Server.Ungated, e.Kim, "ceo@acme.example", false)
 
 		for name, as := range map[string]func(context.Context) (context.Context, error){
-			"with a deployment key": at(e.key, "acme"),
-			"with a tenant key":     bearer(e.tenantKey),
+			"with a deployment key": rostertest.At(e.Key, "acme"),
+			"with a tenant key":     rostertest.Bearer(e.TenantKey),
 		} {
-			a := accounts(t, standing.Config{Conn: e.dial(t), As: as})
-			got, err := a.Addresses(t.Context(), e.kim)
+			a := accounts(t, standing.Config{Conn: e.Dial(t), As: as})
+			got, err := a.Addresses(t.Context(), e.Kim)
 			x.NoError(err, name)
 			x.Equal([]string{"kim@acme.example"}, got, name)
 		}
@@ -312,12 +313,12 @@ func TestOnlyAnAddressSomebodyCheckedIsAnAccounts(t *testing.T) {
 		x := require.New(t)
 		em := newEmbedded(t)
 		for i := range 20 {
-			address(t, em.s.Ungated, em.kim, "kim+"+string(rune('a'+i))+"@home.example", false)
+			address(t, em.Server.Ungated, em.Kim, "kim+"+string(rune('a'+i))+"@home.example", false)
 		}
-		address(t, em.s.Ungated, em.kim, "kim@home.example", true)
+		address(t, em.Server.Ungated, em.Kim, "kim@home.example", true)
 
-		a := accounts(t, standing.Config{Conn: em.dial(t), As: em.as})
-		got, err := a.Addresses(t.Context(), em.kim)
+		a := accounts(t, standing.Config{Conn: em.Dial(t), As: em.As})
+		got, err := a.Addresses(t.Context(), em.Kim)
 		x.NoError(err)
 		x.Equal([]string{"kim@home.example"}, got)
 	})
@@ -368,7 +369,7 @@ func TestARosterThatDoesNotAnswerCouldNotBeAsked(t *testing.T) {
 	x.NoError(err)
 	t.Cleanup(func() { conn.Close() })
 	clk := &clock{now: time.Now()}
-	a := accounts(t, standing.Config{Conn: conn, As: bearer("rk_x"), Now: clk.Now})
+	a := accounts(t, standing.Config{Conn: conn, As: rostertest.Bearer("rk_x"), Now: clk.Now})
 	kim := pdid.New(pdid.Domain(2))
 
 	// The caller's own deadline is long, and is a bound on a test that fails.
@@ -396,27 +397,27 @@ func TestEveryRoadSaysTheSameOfRosterBeingAway(t *testing.T) {
 	ctx := t.Context()
 	em := newEmbedded(t)
 	c := &cutting{}
-	a := accounts(t, standing.Config{Conn: em.dial(t, c.option()), As: em.as})
+	a := accounts(t, standing.Config{Conn: em.Dial(t, c.option()), As: em.As})
 
 	c.down.Store(true)
-	_, err := a.StandingOf(ctx, em.kim)
+	_, err := a.StandingOf(ctx, em.Kim)
 	x.ErrorIs(err, standing.ErrUnreachable, "StandingOf")
-	_, err = a.Addresses(ctx, em.kim)
+	_, err = a.Addresses(ctx, em.Kim)
 	x.ErrorIs(err, standing.ErrUnreachable, "Addresses")
-	_, err = a.Reconcile(ctx, []pdid.Id{em.kim}, nil)
+	_, err = a.Reconcile(ctx, []pdid.Id{em.Kim}, nil)
 	x.ErrorIs(err, standing.ErrUnreachable, "Reconcile")
-	x.ErrorIs(a.Settle(ctx, []pdid.Id{em.kim}, nil, nil), standing.ErrUnreachable, "Settle")
-	x.ErrorIs(a.Held(ctx, em.kim, time.Now()), standing.ErrUnreachable, "Held")
+	x.ErrorIs(a.Settle(ctx, []pdid.Id{em.Kim}, nil, nil), standing.ErrUnreachable, "Settle")
+	x.ErrorIs(a.Held(ctx, em.Kim, time.Now()), standing.ErrUnreachable, "Held")
 
 	mine := errors.New("no directory yet")
-	failing := accounts(t, standing.Config{Conn: em.dial(t), As: func(context.Context) (context.Context, error) { return nil, mine }})
-	_, err = failing.StandingOf(ctx, em.kim)
+	failing := accounts(t, standing.Config{Conn: em.Dial(t), As: func(context.Context) (context.Context, error) { return nil, mine }})
+	_, err = failing.StandingOf(ctx, em.Kim)
 	x.ErrorIs(err, standing.ErrUnreachable, "As failing")
 	x.ErrorIs(err, mine, "and the app's own error beside it")
-	_, err = failing.Addresses(ctx, em.kim)
+	_, err = failing.Addresses(ctx, em.Kim)
 	x.ErrorIs(err, standing.ErrUnreachable)
 	x.ErrorIs(err, mine)
-	err = failing.Held(ctx, em.kim, time.Now())
+	err = failing.Held(ctx, em.Kim, time.Now())
 	x.ErrorIs(err, standing.ErrUnreachable)
 	x.ErrorIs(err, mine)
 }
@@ -427,7 +428,7 @@ func TestEveryRoadSaysTheSameOfRosterBeingAway(t *testing.T) {
 func TestHeldOfNobodyIsNoPersonToo(t *testing.T) {
 	x := require.New(t)
 	em := newEmbedded(t)
-	a := accounts(t, standing.Config{Conn: em.dial(t), As: em.as})
+	a := accounts(t, standing.Config{Conn: em.Dial(t), As: em.As})
 
 	err := a.Held(t.Context(), pdid.New(pdid.Domain(2)), time.Now())
 	x.ErrorIs(err, standing.ErrRefused)
@@ -462,18 +463,18 @@ func handedOn(t *testing.T, err error, code codes.Code, says error, hidden ...st
 func TestWhatIsAnsweredCanBeHandedToACaller(t *testing.T) {
 	ctx := t.Context()
 	em := newEmbedded(t)
-	a := accounts(t, standing.Config{Conn: em.dial(t), As: em.as})
+	a := accounts(t, standing.Config{Conn: em.Dial(t), As: em.As})
 
 	t.Run("refused", func(t *testing.T) {
 		x := require.New(t)
-		_, err := em.s.Ungated.Holder().Disable(ctx, rstr.HolderDisableRequest_builder{Ref: rstr.HolderRef_builder{Id: em.kim.Bytes()}.Build()}.Build())
+		_, err := em.Server.Ungated.Holder().Disable(ctx, rstr.HolderDisableRequest_builder{Ref: rstr.HolderRef_builder{Id: em.Kim.Bytes()}.Build()}.Build())
 		x.NoError(err)
 		defer func() {
-			_, err := em.s.Ungated.Holder().Enable(ctx, rstr.HolderEnableRequest_builder{Ref: rstr.HolderRef_builder{Id: em.kim.Bytes()}.Build()}.Build())
+			_, err := em.Server.Ungated.Holder().Enable(ctx, rstr.HolderEnableRequest_builder{Ref: rstr.HolderRef_builder{Id: em.Kim.Bytes()}.Build()}.Build())
 			x.NoError(err)
-			a.Recheck(em.kim)
+			a.Recheck(em.Kim)
 		}()
-		err = a.Held(ctx, em.kim, time.Now())
+		err = a.Held(ctx, em.Kim, time.Now())
 		handedOn(t, err, codes.Unauthenticated, standing.ErrRefused, "suspended")
 		x.ErrorIs(err, standing.ErrRefused)
 	})
@@ -491,10 +492,10 @@ func TestWhatIsAnsweredCanBeHandedToACaller(t *testing.T) {
 
 	t.Run("the caller left", func(t *testing.T) {
 		x := require.New(t)
-		a.Recheck(em.kim)
+		a.Recheck(em.Kim)
 		cctx, cancel := context.WithCancel(ctx)
 		cancel()
-		err := a.Held(cctx, em.kim, time.Now())
+		err := a.Held(cctx, em.Kim, time.Now())
 		handedOn(t, err, codes.Canceled, context.Canceled)
 		x.ErrorIs(err, context.Canceled)
 	})
@@ -508,18 +509,18 @@ func TestWhatIsAnsweredCanBeHandedToACaller(t *testing.T) {
 		conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 		x.NoError(err)
 		t.Cleanup(func() { conn.Close() })
-		away := accounts(t, standing.Config{Conn: conn, As: em.as})
+		away := accounts(t, standing.Config{Conn: conn, As: em.As})
 
-		err = away.Held(ctx, em.kim, time.Now())
+		err = away.Held(ctx, em.Kim, time.Now())
 		handedOn(t, err, codes.Unavailable, standing.ErrUnreachable, addr)
 		x.ErrorIs(err, standing.ErrUnreachable)
 		var st interface{ GRPCStatus() *status.Status }
 		x.ErrorAs(errors.Unwrap(err), &st, "roster's own error, in the chain")
-		_, err = away.StandingOf(ctx, em.kim)
+		_, err = away.StandingOf(ctx, em.Kim)
 		handedOn(t, err, codes.Unavailable, standing.ErrUnreachable, addr)
-		_, err = away.Addresses(ctx, em.kim)
+		_, err = away.Addresses(ctx, em.Kim)
 		handedOn(t, err, codes.Unavailable, standing.ErrUnreachable, addr)
-		_, err = away.Reconcile(ctx, []pdid.Id{em.kim}, nil)
+		_, err = away.Reconcile(ctx, []pdid.Id{em.Kim}, nil)
 		handedOn(t, err, codes.Unavailable, standing.ErrUnreachable, addr)
 		x.ErrorIs(err, standing.ErrUnreachable)
 	})
@@ -527,19 +528,19 @@ func TestWhatIsAnsweredCanBeHandedToACaller(t *testing.T) {
 	t.Run("roster refusing the app", func(t *testing.T) {
 		x := require.New(t)
 		e := newExternal(t)
-		stranger := accounts(t, standing.Config{Conn: e.dial(t), As: bearer("rk_nobody")})
-		as, _ := bearer("rk_nobody")(ctx)
-		_, raw := rstr.NewHolderServiceClient(e.dial(t)).Get(as, rstr.HolderGetRequest_builder{Ref: rstr.HolderRef_builder{Id: e.kim.Bytes()}.Build()}.Build())
+		stranger := accounts(t, standing.Config{Conn: e.Dial(t), As: rostertest.Bearer("rk_nobody")})
+		as, _ := rostertest.Bearer("rk_nobody")(ctx)
+		_, raw := rstr.NewHolderServiceClient(e.Dial(t)).Get(as, rstr.HolderGetRequest_builder{Ref: rstr.HolderRef_builder{Id: e.Kim.Bytes()}.Build()}.Build())
 		x.Error(raw)
-		err := stranger.Held(ctx, e.kim, time.Now())
+		err := stranger.Held(ctx, e.Kim, time.Now())
 		handedOn(t, err, codes.Unavailable, standing.ErrUnreachable, status.Convert(raw).Message())
 	})
 
 	t.Run("the app's own error", func(t *testing.T) {
 		x := require.New(t)
 		mine := errors.New("no directory yet")
-		failing := accounts(t, standing.Config{Conn: em.dial(t), As: func(context.Context) (context.Context, error) { return nil, mine }})
-		err := failing.Held(ctx, em.kim, time.Now())
+		failing := accounts(t, standing.Config{Conn: em.Dial(t), As: func(context.Context) (context.Context, error) { return nil, mine }})
+		err := failing.Held(ctx, em.Kim, time.Now())
 		handedOn(t, err, codes.Unavailable, standing.ErrUnreachable, mine.Error())
 		x.ErrorIs(err, mine)
 	})

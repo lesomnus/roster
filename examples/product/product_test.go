@@ -15,12 +15,12 @@ import (
 
 	"github.com/lesomnus/payday/auth/authsession"
 
-	"github.com/lesomnus/roster/internal/idptest"
+	"github.com/lesomnus/roster/idptest"
 )
 
 // The product half of the picture in `docs/login.md`, walked.
 //
-// The issuer here is `internal/idptest` rather than Hydra, and that is the
+// The issuer here is `idptest` rather than Hydra, and that is the
 // point of the fake existing: what this app does is verify a signed token from
 // somewhere and keep a session of its own, and none of it is about **who**
 // signed it. `scripts/hydra.sh` is where the real issuer is walked.

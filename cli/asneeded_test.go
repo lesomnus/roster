@@ -17,11 +17,11 @@ import (
 // The entity commands' connectors are said on the page in words, and are
 // not in its list.
 var asNeededBy = map[string][]string{
-	"Connect":             nil,
-	"newCmdKeyList":       {"key list"},
-	"newCmdKeyAdd":        {"key add"},
-	"newCmdKeyRevoke":     {"key revoke"},
-	"newCmdControlKeyAdd": {"control key add"},
+	"Connect":         nil,
+	"newCmdKeyList":   {"key list"},
+	"newCmdKeyAdd":    {"key add"},
+	"newCmdKeyRevoke": {"key revoke"},
+	"ControlKey":      {"control key add"},
 	"vouching": {
 		"vouch reset", "vouch set", "vouch unlock",
 		"control vouch reset", "control vouch set", "control vouch unlock",

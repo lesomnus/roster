@@ -553,7 +553,12 @@ s.Spin = append(s.Spin, reaches.Follower("loft.roster-reach"))
   and `SyncService/Watch`, beside `standing.Methods`.
 
 `reach/reach.go` and `reach/follow.go` are the package, and its tests run both
-rosters, as `standing`'s do.
+rosters, as `standing`'s do. An app's tests can run them too: `rostertest` is
+roster itself for a test, a deployment of its own on a loopback port
+(`NewExternal`) or roster in the test's process (`NewEmbedded`), with the app
+installed and the acts a test makes happen -- a role of the app's and a binding
+of it (`Role`, `Bind`), a suspension -- made where the stream hears them. A
+test then meets the wire the app will meet, and keeps no double of it.
 
 ### One request, end to end
 
