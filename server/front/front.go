@@ -53,42 +53,28 @@ type Server struct {
 // there is no second stack to get right.
 func New(open app.Server) *Server { return &Server{open: open} }
 
-// HeaderAt is the name a request says it arrived at, and the whole of what a
-// front door fronting many tenants has to send.
+// HeaderAt is [app.HeaderAt], the name a request says it arrived at, defined
+// there; what it is and what a caller writes in it is said there.
 //
-// Here rather than in `server/keys`, where the handler that reads it lives, for
-// one reason that is a rule rather than a preference: a **consumer** has to
-// write this header, and a consumer may import no server package but this one
-// (`scripts/test.sh`, *the consumers reach roster only over the wire*). The
-// Login App is that consumer -- one `rk_`, narrowed per request by the name it
-// declares (#36) -- and a header name written out in two repositories is a
-// header spelled differently in one of them.
+// It was here first, for one reason that was a rule rather than a preference:
+// a consumer has to write this header, and a consumer may import no server
+// package but this one (`scripts/test.sh`, *the consumers reach roster only
+// over the wire*). `rstr` is the package every consumer imports anyway, so it
+// is defined there now (#710), and this name stays for the server's own.
 //
-// This package is where it belongs anyway: `FrontService.WhoseHost` answers the
-// same question from the other side, which is *whose is this name*.
-//
-// `keys.HeaderAt` is this constant, and `server/keys` is where what happens when
-// a request carries it is written down.
-//
-// # A name, or a tenant
-//
-// The value is a name a tenant answers at -- a `Host` -- or [AtTenant] of a
-// tenant itself, `@contoso` or `@<its identifier>`. The second is for a caller
-// with no name to give: a directory resolves its tenant from a DN, a job from
-// its own configuration. It loses nothing beside the first, because the name
-// was only ever how the tenant was chosen; what decides whether the key may act
-// there is the tenant's `Nomination` for it, either way (#76).
-const HeaderAt = "roster-at"
+// This package is where the server's half belongs: `FrontService.WhoseHost`
+// answers the same question from the other side, which is *whose is this
+// name*. `keys.HeaderAt` is this constant as well, and `server/keys` is where
+// what happens when a request carries it is written down.
+const HeaderAt = app.HeaderAt
 
-// AtTenant is the value of [HeaderAt] that names a tenant directly, by alias or
-// identifier, rather than by a name it answers at.
-func AtTenant(ref string) string { return TenantMark + ref }
+// AtTenant is [app.AtTenant], defined there.
+func AtTenant(ref string) string { return app.AtTenant(ref) }
 
-// TenantMark is what a [HeaderAt] value naming a tenant begins with. Not a
-// character a hostname may hold, so the two cannot be mistaken for each other
-// -- and `server/core` holds a `Host` to being a hostname, so no row is named
-// with one.
-const TenantMark = "@"
+// TenantMark is [app.TenantMark], defined there: what a [HeaderAt] value
+// naming a tenant begins with. `server/core` holds a `Host` to being a
+// hostname, so no row is named with one.
+const TenantMark = app.TenantMark
 
 // Hostname is a host as this app stores and compares one: lowercased, with any
 // port removed, an address literal unbracketed, and without the dot a fully

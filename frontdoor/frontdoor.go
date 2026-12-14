@@ -65,7 +65,6 @@ import (
 	"github.com/lesomnus/payday/pdid"
 
 	rstr "github.com/lesomnus/roster/rstr"
-	"github.com/lesomnus/roster/server/keys"
 )
 
 // ErrNotSignedIn is a request from a browser that has not finished.
@@ -330,7 +329,7 @@ func (d *Door) Acting(ctx context.Context, r *http.Request) (context.Context, er
 		return nil, ErrNotSignedIn
 	}
 
-	return metadata.AppendToOutgoingContext(ctx, keys.HeaderActing, token), nil
+	return metadata.AppendToOutgoingContext(ctx, rstr.HeaderActing, token), nil
 }
 
 // Who is the person this browser is, or nothing.

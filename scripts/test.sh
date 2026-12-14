@@ -102,8 +102,12 @@ go tool pd gen --check --ts .
 # of the account app's terminal sign-in an app imports, which reaches less
 # than any of them -- the standard library alone, held by its own test -- and
 # is in this list for what the list is: what a client of roster imports.
+#
+# And `frontdoor/`, the sign-in an app mounts: the account app and the Login
+# App import it, so anything it reaches, they reach. It writes the two headers,
+# and takes their names from `rstr` (#710).
 echo "== the consumers reach roster only over the wire"
-for pkg in ./account/ ./arrives/ ./ldap/ ./login/ ./reach/ ./scim/ ./standing/ ./terminal/; do
+for pkg in ./account/ ./arrives/ ./frontdoor/ ./ldap/ ./login/ ./reach/ ./scim/ ./standing/ ./terminal/; do
 	if go list -f '{{join .Imports "\n"}}' "${pkg}" | grep -E '^github.com/lesomnus/roster/(internal|cmd|server/)' | grep -v '^github.com/lesomnus/roster/server/front$'; then
 		echo "${pkg} imports a server package; it is a consumer and reaches roster over the wire" >&2
 		exit 1

@@ -610,7 +610,9 @@ const (
 	// Administers is what the first holder of a tenant is called. A name
 	// somebody can guess from outside, because a caller that has just made a
 	// tenant has to be able to name its administrator without being told.
-	Administers = "admin"
+	// The alias is defined in `rstr`, the package an app imports
+	// ([app.HolderAdministers]).
+	Administers = app.HolderAdministers
 )
 
 // Add is a tenant **and somebody who can administer it**.

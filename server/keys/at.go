@@ -31,9 +31,9 @@ import (
 // the request declares, and refuse a request that declares nothing rather than
 // falling through to a default. The failure it avoids is the same one -- a call
 // that lands somewhere plausible and answers with somebody else's rows.
-// `server/front`'s, because a consumer has to be able to write it and may import
-// no server package but that one; the reasoning is there.
-const HeaderAt = front.HeaderAt
+// The word is defined in `rstr`, the package a caller imports
+// ([app.HeaderAt]), and `front.HeaderAt` is the same constant.
+const HeaderAt = app.HeaderAt
 
 // Nominated is the holder `borrower`'s keys are answered as in the tenant `at`
 // chooses -- a name it answers at, or the tenant itself written `@contoso` -- or
