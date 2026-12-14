@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/lesomnus/payday/audit"
 	"github.com/lesomnus/payday/pdid"
@@ -348,7 +350,8 @@ func (b *built) written(t *testing.T, ctx context.Context) map[string]func(ctx c
 // the row hanging off a blank person: a binding, a place in a site, in a team
 // and in a group, and a nomination each answered OK and were there, on
 // somebody no pass looks at again, since a pass finds people by the name a
-// forgotten one has not got. Right is a refusal that says why, and no row.
+// forgotten one has not got. Right is a refusal whose cause says why -- on the
+// server's log, and to `errors.Is` in the process -- and no row.
 //
 // So a write is asked once more after it is made, inside its own transaction:
 // whether whoever its row names has been forgotten (`forget.Nobody`). The
@@ -380,7 +383,11 @@ func TestNothingIsWrittenForSomebodyForgottenAtOnce(t *testing.T) {
 
 			x.Empty(b.namingTheForgotten(t, ctx), "%s was written for somebody forgotten in the meantime", kind)
 			x.Error(err, "and the write answered OK")
-			x.ErrorContains(err, "forgotten while it was being written", "what the write is refused for is not said")
+			// In payday's words over the wire, and the recorder's beneath
+			// them in the process (`forget.Nobody`).
+			x.Equal(codes.Internal, status.Code(err))
+			x.Contains(status.Convert(err).Message(), "record the write by /roster.")
+			x.ErrorIs(err, forget.ErrForgottenMeanwhile, "what the write is refused for is not said")
 		})
 	}
 }

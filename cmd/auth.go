@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/lesomnus/z"
 	"google.golang.org/grpc/codes"
@@ -108,6 +109,7 @@ func Resolver(s app.Server, keyrows app.Server) auth.Resolver {
 		// and the person inside it: see [delegated].
 		var row proto.Message = v
 		var by *frame.Principal
+		var methods []string
 		through, ok := keys.Through(id)
 		if ok {
 			d, err := delegated(ctx, s, through, v)
@@ -115,6 +117,7 @@ func Resolver(s app.Server, keyrows app.Server) auth.Resolver {
 				return nil, err
 			}
 			row = d
+			methods = d.GetMethods()
 			if by, err = presenter(ctx, s, d); err != nil {
 				return nil, err
 			}
@@ -141,6 +144,15 @@ func Resolver(s app.Server, keyrows app.Server) auth.Resolver {
 			served.Caller = by
 			served.Presence = "roster-as:" + through.String()
 			served.Delegated = true
+
+			// And what the delegation covers, which payday holds every
+			// method it decides for a delegated call to (`gate.Covered`):
+			// the one gRPC dispatched, unary or stream. Its own list, as the
+			// row holds it, by the rule the credential's grant reads it by
+			// (`frame.Covers`) -- so this says what `keys.Acting` already
+			// narrowed the grant to, and a delegated call is answered as it
+			// was. Left unset, payday refuses every delegated call.
+			served.Covers = covers(methods)
 		}
 
 		return served, nil
@@ -172,6 +184,7 @@ func delegated(ctx context.Context, s app.Server, through pdid.Id, who *app.Hold
 		Ref: app.DelegationRef_builder{Id: through.Bytes()}.Build(),
 		Select: app.DelegationSelect_builder{
 			IssuedTo: z.Ptr(true),
+			Methods:  z.Ptr(true),
 			Holder:   app.HolderSelect_builder{}.Build(),
 		}.Build(),
 	}.Build())
@@ -188,6 +201,19 @@ func delegated(ctx context.Context, s app.Server, through pdid.Id, who *app.Hold
 	v.SetHolder(who)
 
 	return v, nil
+}
+
+// covers is `frame.Frame.Covers` for a delegation listing `methods`: a method
+// one of them covers (`frame.Covers`), each entry a name or a pattern. An empty
+// list covers nothing, as it allows nothing in the grant.
+//
+// The list is cloned, so what the frame answers is the delegation as it was
+// read, whatever later holds the slice.
+func covers(methods []string) func(string) bool {
+	methods = slices.Clone(methods)
+	return func(method string) bool {
+		return slices.ContainsFunc(methods, func(m string) bool { return frame.Covers(m, method) })
+	}
 }
 
 // presenter is the caller a delegation was presented by: the holder, or the

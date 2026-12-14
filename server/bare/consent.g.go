@@ -20,6 +20,7 @@ import (
 	status "google.golang.org/grpc/status"
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	time "time"
 	uuid "uuid"
 )
 
@@ -119,6 +120,22 @@ func (s ConsentServiceServer) image(v *rstr.Consent) *rstr.Consent {
 		}
 	}
 	return out
+}
+func (s ConsentServiceServer) stamp(ctx context.Context, p predicate.Consent) (time.Time, error) {
+	q := s.Db.Consent.Query().Where(p).Select(entConsent.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		if s.Db.Dialect() != dialect.SQLite {
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
 }
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
@@ -267,11 +284,7 @@ func (s consentAddRuled) Add(ctx context.Context, req *rstr.ConsentAddRequest) (
 }
 
 func (s ConsentServiceServer) Get(ctx context.Context, req *rstr.ConsentGetRequest) (*rstr.Consent, error) {
-	p, err := ConsentPick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := ConsentPickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -432,6 +445,25 @@ var consentOrmEntity = ormpatch.MustEntityOf(rstr.File_app_consent_proto, "Conse
 var consentPatchColumns = entpatch.Columns{
 	1: entConsent.FieldId, 2: entConsent.HolderColumn, 8: entConsent.FieldApp, 9: entConsent.FieldScope, 10: entConsent.FieldDocument, 11: entConsent.FieldTenantId, 12: entConsent.FieldVersion, 16: entConsent.FieldAct, 17: entConsent.FieldOptional, 18: entConsent.FieldClient, 19: entConsent.FieldSeq, 13: entConsent.FieldDateUpdated, 14: entConsent.FieldDateErased, 15: entConsent.FieldDateCreated}
 
+func (s ConsentServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.ConsentRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return ConsentGetKey(ctx, db, ref)
+	}
+	var z uuid.UUID
+	p, err := ConsentPickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.Consent.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "Consent not found")
+		}
+		return z, err
+	}
+	return v, nil
+}
+
 func (s ConsentServiceServer) apply(ctx context.Context, ref *rstr.ConsentRef, doc *patchpb.Patch, by string) (*rstr.Consent, error) {
 	plan := &ormpatch.Plan{Entity: consentOrmEntity}
 	if doc != nil {
@@ -470,7 +502,7 @@ func (s ConsentServiceServer) apply(ctx context.Context, ref *rstr.ConsentRef, d
 	st := s
 	st.Db = tx.Db
 
-	k, err := ConsentGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -517,7 +549,11 @@ func (s ConsentServiceServer) apply(ctx context.Context, ref *rstr.ConsentRef, d
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -572,16 +608,12 @@ func (s ConsentServiceServer) Erase(ctx context.Context, req *rstr.ConsentRef) (
 	if s.admission != nil {
 		ctx = request(ctx, req)
 	}
-	p, err := ConsentPick(req)
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := ConsentPickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -615,10 +647,14 @@ func (s ConsentServiceServer) Erase(ctx context.Context, req *rstr.ConsentRef) (
 		p = entConsent.And(p, entConsent.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.Consent.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
@@ -691,4 +727,36 @@ func pickConsent(req *rstr.ConsentRef) (predicate.Consent, error) {
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// ConsentPickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a Consent is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func ConsentPickWithin(ctx context.Context, scope Scope, req *rstr.ConsentRef) (predicate.Consent, error) {
+	p, err := ConsentPick(req)
+	if err != nil {
+		return nil, err
+	}
+	switch req.WhichKey() {
+	case rstr.ConsentRef_Acts_case:
+		k := req.GetActs()
+		ps := []predicate.Consent{}
+		if p, err := HolderPickWithin(ctx, scope, k.GetHolder()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entConsent.HasHolderWith(p))
+		}
+		if v, err := entuuid.FromBytes(k.GetApp()); err != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "acts.app: %s", err)
+		} else {
+			ps = append(ps, entConsent.AppEQ(v))
+		}
+		ps = append(ps, entConsent.ScopeEQ(k.GetScope()))
+		ps = append(ps, entConsent.DocumentEQ(k.GetDocument()))
+		ps = append(ps, entConsent.VersionEQ(k.GetVersion()))
+		ps = append(ps, entConsent.SeqEQ(k.GetSeq()))
+		p = entConsent.And(ps...)
+	}
+	return ConsentNarrow(ctx, scope, p)
 }

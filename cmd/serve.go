@@ -744,10 +744,12 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	// `core` is inside the gate and outside the sink: it reads through the wall
 	// to make its judgements, so it must be behind whatever installs one, and it
 	// refuses before the write happens rather than after.
-	// `pd.Secret` is on the walled stack and on no other. What it clears is
-	// what a caller is answered with; `vouch` and `keys` read the same columns
-	// through `Ungated`, deliberately, because comparing a verifier is the whole
-	// of their job.
+	// `pd.Secret` is on the walled stack and on no other. The gate stacks it
+	// directly beneath itself (`pd.GateBuild`), so it is not named in this list:
+	// every stack with a gate clears a secret out of whatever it answers. What it
+	// clears is what a caller is answered with; `vouch` and `keys` read the same
+	// columns through `Ungated`, which has no gate, deliberately, because
+	// comparing a verifier is the whole of their job.
 	//
 	// What keeps it out of the **trail** is not this layer -- the recorder is
 	// behind every layer -- but the declaration on the field, which the recorder
@@ -788,7 +790,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 		return nil, err
 	}
 
-	stacked, err := app.Build(walled.WithWatch(w), core.Build(rules, core.On(drv, Locking(client)), core.WithBreached(core.Breached(leaked)), core.WithKeyring(keyring), core.WithPrefix(prefix), core.WithLockout(lockout), core.WithPassword(password), core.WithBadge(badge), core.WithProving(c.Host.Asking()), core.WithRestoreWithin(c.Tenant.RestoreWithin), core.WithDelegationLife(c.Delegation.Life), core.WithAssets(assets), core.WithErase(erasing(client, assets))), core.SelfBuild(), pd.AuditBuild(), pd.SecretBuild(), pd.GateBuild(pd.GateAssets(assets)))
+	stacked, err := app.Build(walled.WithWatch(w), core.Build(rules, core.On(drv, Locking(client)), core.WithBreached(core.Breached(leaked)), core.WithKeyring(keyring), core.WithPrefix(prefix), core.WithLockout(lockout), core.WithPassword(password), core.WithBadge(badge), core.WithProving(c.Host.Asking()), core.WithRestoreWithin(c.Tenant.RestoreWithin), core.WithDelegationLife(c.Delegation.Life), core.WithAssets(assets), core.WithErase(erasing(client, assets))), core.SelfBuild(), pd.AuditBuild(), pd.GateBuild(pd.GateAssets(assets)))
 	if err != nil {
 		db.Close()
 		return nil, err

@@ -20,6 +20,7 @@ import (
 	status "google.golang.org/grpc/status"
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	time "time"
 	uuid "uuid"
 )
 
@@ -119,6 +120,22 @@ func (s CredentialServiceServer) image(v *rstr.Credential) *rstr.Credential {
 		}
 	}
 	return out
+}
+func (s CredentialServiceServer) stamp(ctx context.Context, p predicate.Credential) (time.Time, error) {
+	q := s.Db.Credential.Query().Where(p).Select(entCredential.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		if s.Db.Dialect() != dialect.SQLite {
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
 }
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
@@ -264,11 +281,7 @@ func (s credentialAddRuled) Add(ctx context.Context, req *rstr.CredentialAddRequ
 }
 
 func (s CredentialServiceServer) Get(ctx context.Context, req *rstr.CredentialGetRequest) (*rstr.Credential, error) {
-	p, err := CredentialPick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := CredentialPickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -426,6 +439,25 @@ var credentialOrmEntity = ormpatch.MustEntityOf(rstr.File_app_credential_proto, 
 var credentialPatchColumns = entpatch.Columns{
 	1: entCredential.FieldId, 2: entCredential.HolderColumn, 5: entCredential.FieldName, 8: entCredential.FieldKind, 9: entCredential.FieldSecret, 10: entCredential.FieldFailures, 11: entCredential.FieldDateUnlocked, 12: entCredential.FieldDateRotated, 16: entCredential.FieldLastStep, 17: entCredential.FieldPrevious, 13: entCredential.FieldDateUpdated, 14: entCredential.FieldDateErased, 15: entCredential.FieldDateCreated}
 
+func (s CredentialServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.CredentialRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return CredentialGetKey(ctx, db, ref)
+	}
+	var z uuid.UUID
+	p, err := CredentialPickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.Credential.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "Credential not found")
+		}
+		return z, err
+	}
+	return v, nil
+}
+
 func (s CredentialServiceServer) apply(ctx context.Context, ref *rstr.CredentialRef, doc *patchpb.Patch, by string) (*rstr.Credential, error) {
 	plan := &ormpatch.Plan{Entity: credentialOrmEntity}
 	if doc != nil {
@@ -464,7 +496,7 @@ func (s CredentialServiceServer) apply(ctx context.Context, ref *rstr.Credential
 	st := s
 	st.Db = tx.Db
 
-	k, err := CredentialGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -511,7 +543,11 @@ func (s CredentialServiceServer) apply(ctx context.Context, ref *rstr.Credential
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -566,16 +602,12 @@ func (s CredentialServiceServer) Erase(ctx context.Context, req *rstr.Credential
 	if s.admission != nil {
 		ctx = request(ctx, req)
 	}
-	p, err := CredentialPick(req)
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := CredentialPickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -609,10 +641,14 @@ func (s CredentialServiceServer) Erase(ctx context.Context, req *rstr.Credential
 		p = entCredential.And(p, entCredential.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.Credential.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
@@ -678,4 +714,29 @@ func pickCredential(req *rstr.CredentialRef) (predicate.Credential, error) {
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// CredentialPickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a Credential is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func CredentialPickWithin(ctx context.Context, scope Scope, req *rstr.CredentialRef) (predicate.Credential, error) {
+	p, err := CredentialPick(req)
+	if err != nil {
+		return nil, err
+	}
+	switch req.WhichKey() {
+	case rstr.CredentialRef_Kind_case:
+		k := req.GetKind()
+		ps := []predicate.Credential{}
+		if p, err := HolderPickWithin(ctx, scope, k.GetHolder()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entCredential.HasHolderWith(p))
+		}
+		ps = append(ps, entCredential.KindEQ(k.GetKind()))
+		ps = append(ps, entCredential.NameEQ(k.GetName()))
+		p = entCredential.And(ps...)
+	}
+	return CredentialNarrow(ctx, scope, p)
 }

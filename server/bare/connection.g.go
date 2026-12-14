@@ -20,6 +20,7 @@ import (
 	status "google.golang.org/grpc/status"
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	time "time"
 	uuid "uuid"
 )
 
@@ -119,6 +120,22 @@ func (s ConnectionServiceServer) image(v *rstr.Connection) *rstr.Connection {
 		}
 	}
 	return out
+}
+func (s ConnectionServiceServer) stamp(ctx context.Context, p predicate.Connection) (time.Time, error) {
+	q := s.Db.Connection.Query().Where(p).Select(entConnection.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		if s.Db.Dialect() != dialect.SQLite {
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
 }
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
@@ -263,11 +280,7 @@ func (s connectionAddRuled) Add(ctx context.Context, req *rstr.ConnectionAddRequ
 }
 
 func (s ConnectionServiceServer) Get(ctx context.Context, req *rstr.ConnectionGetRequest) (*rstr.Connection, error) {
-	p, err := ConnectionPick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := ConnectionPickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -438,6 +451,25 @@ func (s ConnectionServiceServer) Apply(ctx context.Context, req *rstr.Connection
 	return s.apply(ctx, req.GetRef(), req.GetPatch(), rstr.ConnectionService_Apply_FullMethodName)
 }
 
+func (s ConnectionServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.ConnectionRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return ConnectionGetKey(ctx, db, ref)
+	}
+	var z uuid.UUID
+	p, err := ConnectionPickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.Connection.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "Connection not found")
+		}
+		return z, err
+	}
+	return v, nil
+}
+
 func (s ConnectionServiceServer) apply(ctx context.Context, ref *rstr.ConnectionRef, doc *patchpb.Patch, by string) (*rstr.Connection, error) {
 	plan := &ormpatch.Plan{Entity: connectionOrmEntity}
 	if doc != nil {
@@ -476,7 +508,7 @@ func (s ConnectionServiceServer) apply(ctx context.Context, ref *rstr.Connection
 	st := s
 	st.Db = tx.Db
 
-	k, err := ConnectionGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -523,7 +555,11 @@ func (s ConnectionServiceServer) apply(ctx context.Context, ref *rstr.Connection
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -578,16 +614,12 @@ func (s ConnectionServiceServer) Erase(ctx context.Context, req *rstr.Connection
 	if s.admission != nil {
 		ctx = request(ctx, req)
 	}
-	p, err := ConnectionPick(req)
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := ConnectionPickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -621,10 +653,14 @@ func (s ConnectionServiceServer) Erase(ctx context.Context, req *rstr.Connection
 		p = entConnection.And(p, entConnection.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.Connection.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
@@ -689,4 +725,28 @@ func pickConnection(req *rstr.ConnectionRef) (predicate.Connection, error) {
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// ConnectionPickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a Connection is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func ConnectionPickWithin(ctx context.Context, scope Scope, req *rstr.ConnectionRef) (predicate.Connection, error) {
+	p, err := ConnectionPick(req)
+	if err != nil {
+		return nil, err
+	}
+	switch req.WhichKey() {
+	case rstr.ConnectionRef_At_case:
+		k := req.GetAt()
+		ps := []predicate.Connection{}
+		if p, err := TenantPickWithin(ctx, scope, k.GetTenant()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entConnection.HasTenantWith(p))
+		}
+		ps = append(ps, entConnection.NameEQ(k.GetName()))
+		p = entConnection.And(ps...)
+	}
+	return ConnectionNarrow(ctx, scope, p)
 }

@@ -20,6 +20,7 @@ import (
 	status "google.golang.org/grpc/status"
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	time "time"
 	uuid "uuid"
 )
 
@@ -133,6 +134,22 @@ func (s RelationServiceServer) image(v *rstr.Relation) *rstr.Relation {
 		}
 	}
 	return out
+}
+func (s RelationServiceServer) stamp(ctx context.Context, p predicate.Relation) (time.Time, error) {
+	q := s.Db.Relation.Query().Where(p).Select(entRelation.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		if s.Db.Dialect() != dialect.SQLite {
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
 }
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
@@ -280,11 +297,7 @@ func (s relationAddRuled) Add(ctx context.Context, req *rstr.RelationAddRequest)
 }
 
 func (s RelationServiceServer) Get(ctx context.Context, req *rstr.RelationGetRequest) (*rstr.Relation, error) {
-	p, err := RelationPick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := RelationPickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -439,6 +452,25 @@ var relationOrmEntity = ormpatch.MustEntityOf(rstr.File_app_relation_proto, "Rel
 var relationPatchColumns = entpatch.Columns{
 	1: entRelation.FieldId, 2: entRelation.HolderColumn, 7: entRelation.FieldLabels, 8: entRelation.OtherColumn, 11: entRelation.FieldTenantId, 13: entRelation.FieldDateUpdated, 14: entRelation.FieldDateErased, 15: entRelation.FieldDateCreated}
 
+func (s RelationServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.RelationRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return RelationGetKey(ctx, db, ref)
+	}
+	var z uuid.UUID
+	p, err := RelationPickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.Relation.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "Relation not found")
+		}
+		return z, err
+	}
+	return v, nil
+}
+
 func (s RelationServiceServer) apply(ctx context.Context, ref *rstr.RelationRef, doc *patchpb.Patch, by string) (*rstr.Relation, error) {
 	plan := &ormpatch.Plan{Entity: relationOrmEntity}
 	if doc != nil {
@@ -477,7 +509,7 @@ func (s RelationServiceServer) apply(ctx context.Context, ref *rstr.RelationRef,
 	st := s
 	st.Db = tx.Db
 
-	k, err := RelationGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -524,7 +556,11 @@ func (s RelationServiceServer) apply(ctx context.Context, ref *rstr.RelationRef,
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -579,16 +615,12 @@ func (s RelationServiceServer) Erase(ctx context.Context, req *rstr.RelationRef)
 	if s.admission != nil {
 		ctx = request(ctx, req)
 	}
-	p, err := RelationPick(req)
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := RelationPickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -622,10 +654,14 @@ func (s RelationServiceServer) Erase(ctx context.Context, req *rstr.RelationRef)
 		p = entRelation.And(p, entRelation.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.Relation.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
@@ -694,4 +730,32 @@ func pickRelation(req *rstr.RelationRef) (predicate.Relation, error) {
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// RelationPickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a Relation is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func RelationPickWithin(ctx context.Context, scope Scope, req *rstr.RelationRef) (predicate.Relation, error) {
+	p, err := RelationPick(req)
+	if err != nil {
+		return nil, err
+	}
+	switch req.WhichKey() {
+	case rstr.RelationRef_Pair_case:
+		k := req.GetPair()
+		ps := []predicate.Relation{}
+		if p, err := HolderPickWithin(ctx, scope, k.GetHolder()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entRelation.HasHolderWith(p))
+		}
+		if p, err := HolderPickWithin(ctx, scope, k.GetOther()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entRelation.HasOtherWith(p))
+		}
+		p = entRelation.And(ps...)
+	}
+	return RelationNarrow(ctx, scope, p)
 }

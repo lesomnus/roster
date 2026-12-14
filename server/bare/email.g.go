@@ -21,6 +21,7 @@ import (
 	status "google.golang.org/grpc/status"
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	time "time"
 	uuid "uuid"
 )
 
@@ -134,6 +135,22 @@ func (s EmailServiceServer) image(v *rstr.Email) *rstr.Email {
 		}
 	}
 	return out
+}
+func (s EmailServiceServer) stamp(ctx context.Context, p predicate.Email) (time.Time, error) {
+	q := s.Db.Email.Query().Where(p).Select(entEmail.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		if s.Db.Dialect() != dialect.SQLite {
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
 }
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
@@ -287,11 +304,7 @@ func (s emailAddRuled) Add(ctx context.Context, req *rstr.EmailAddRequest) (*rst
 }
 
 func (s EmailServiceServer) Get(ctx context.Context, req *rstr.EmailGetRequest) (*rstr.Email, error) {
-	p, err := EmailPick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := EmailPickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -462,6 +475,25 @@ var emailOrmEntity = ormpatch.MustEntityOf(rstr.File_app_email_proto, "Email")
 var emailPatchColumns = entpatch.Columns{
 	1: entEmail.FieldId, 2: entEmail.HolderColumn, 8: entEmail.FieldAddress, 9: entEmail.FieldDateVerified, 10: entEmail.VouchedByColumn, 12: entEmail.FieldEnteredBy, 11: entEmail.FieldTenantId, 13: entEmail.FieldDateUpdated, 14: entEmail.FieldDateErased, 15: entEmail.FieldDateCreated}
 
+func (s EmailServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.EmailRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return EmailGetKey(ctx, db, ref)
+	}
+	var z uuid.UUID
+	p, err := EmailPickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.Email.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "Email not found")
+		}
+		return z, err
+	}
+	return v, nil
+}
+
 func (s EmailServiceServer) apply(ctx context.Context, ref *rstr.EmailRef, doc *patchpb.Patch, by string) (*rstr.Email, error) {
 	plan := &ormpatch.Plan{Entity: emailOrmEntity}
 	if doc != nil {
@@ -500,7 +532,7 @@ func (s EmailServiceServer) apply(ctx context.Context, ref *rstr.EmailRef, doc *
 	st := s
 	st.Db = tx.Db
 
-	k, err := EmailGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -547,7 +579,11 @@ func (s EmailServiceServer) apply(ctx context.Context, ref *rstr.EmailRef, doc *
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -602,16 +638,12 @@ func (s EmailServiceServer) Erase(ctx context.Context, req *rstr.EmailRef) (*rst
 	if s.admission != nil {
 		ctx = request(ctx, req)
 	}
-	p, err := EmailPick(req)
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := EmailPickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -645,10 +677,14 @@ func (s EmailServiceServer) Erase(ctx context.Context, req *rstr.EmailRef) (*rst
 		p = entEmail.And(p, entEmail.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.Email.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
@@ -723,4 +759,28 @@ func pickEmail(req *rstr.EmailRef) (predicate.Email, error) {
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// EmailPickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a Email is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func EmailPickWithin(ctx context.Context, scope Scope, req *rstr.EmailRef) (predicate.Email, error) {
+	p, err := EmailPick(req)
+	if err != nil {
+		return nil, err
+	}
+	switch req.WhichKey() {
+	case rstr.EmailRef_Address_case:
+		k := req.GetAddress()
+		ps := []predicate.Email{}
+		if p, err := HolderPickWithin(ctx, scope, k.GetHolder()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entEmail.HasHolderWith(p))
+		}
+		ps = append(ps, entEmail.AddressEQ(k.GetAddress()))
+		p = entEmail.And(ps...)
+	}
+	return EmailNarrow(ctx, scope, p)
 }
