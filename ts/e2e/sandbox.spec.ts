@@ -20,7 +20,7 @@ test('site add modal keeps equal control insets when its body scrolls', async ({
 	await expect(page.locator('nav .who')).toHaveText('admin', { timeout: 90_000 })
 	const navigation = page.locator('nav')
 	await navigation.getByRole('button', { name: 'tenants', exact: true }).click()
-	await page.getByRole('link', { name: 'contoso', exact: true }).click()
+	await page.getByRole('link', { name: /\bcontoso$/ }).click()
 	const domains = page.getByRole('table', { name: 'Mail domain list' })
 	await expect(domains.getByRole('row').filter({ has: page.getByRole('button', { name: 'contoso.example', exact: true }) })).toContainText('entra')
 	await expect(domains.getByRole('row', { name: /contractors\.contoso\.example/ })).toContainText('google')
@@ -68,7 +68,7 @@ test('the sandbox signs in, and its second server stands a customer up', async (
 
 	await page.locator('nav button', { hasText: 'tenants' }).click()
 	await expect(page.getByRole('table', { name: 'Tenant list' })).toBeVisible()
-	await expect(page.getByRole('link', { name: 'contoso', exact: true })).toBeVisible({ timeout: 90_000 })
+	await expect(page.getByRole('link', { name: /\bcontoso$/ })).toBeVisible({ timeout: 90_000 })
 
 	await page.getByRole('button', { name: 'Add tenant', exact: true }).click()
 	const form = page.locator('.sheet .new-tenant form')
@@ -76,12 +76,12 @@ test('the sandbox signs in, and its second server stands a customer up', async (
 	await form.locator('input[name=who]').fill('admin')
 	await form.locator('button[type=submit]').click()
 	await expect(page.locator('.sheet')).toHaveCount(0)
-	await expect(page.getByRole('link', { name: 'fabrikam', exact: true })).toBeVisible()
+	await expect(page.getByRole('link', { name: /\bfabrikam$/ })).toBeVisible()
 
 	// Opening one lands on the tenant itself, named by the head of the sidebar, and
 	// its holders are one click below -- the administrator `Tenant.Add` wrote, read
 	// back through the second server this page is running.
-	await page.getByRole('link', { name: 'fabrikam', exact: true }).click()
+	await page.getByRole('link', { name: /\bfabrikam$/ }).click()
 	await expect(page.locator('nav button.head')).toHaveText('fabrikam')
 	await page.locator('nav button', { hasText: 'holders' }).click()
 	const holders = page.getByRole('table', { name: 'Holder list' })
@@ -94,7 +94,7 @@ test('the sandbox signs in, and its second server stands a customer up', async (
 	await expect(holders).toBeVisible()
 
 	await page.locator('nav').getByRole('button', { name: 'tenants', exact: true }).click()
-	await page.getByRole('link', { name: 'contoso', exact: true }).click()
+	await page.getByRole('link', { name: /\bcontoso$/ }).click()
 	const connections = page.getByRole('region', { name: 'Connections', exact: true }).getByRole('table', { name: 'Connection list' })
 	await expect(connections.locator('tbody tr')).toHaveCount(3)
 	for (const name of ['entra', 'github', 'google']) {
@@ -447,7 +447,7 @@ test('a picture kept in the sandbox is drawn', async ({ page }) => {
 	await expect(page.locator('nav .who')).toHaveText('admin', { timeout: 90_000 })
 	const navigation = page.locator('nav')
 	await navigation.getByRole('button', { name: 'tenants', exact: true }).click()
-	await page.getByRole('link', { name: 'contoso', exact: true }).click()
+	await page.getByRole('link', { name: /\bcontoso$/ }).click()
 	await navigation.getByRole('button', { name: 'holders', exact: true }).click()
 	await page.getByRole('link', { name: /\badmin$/ }).first().click()
 

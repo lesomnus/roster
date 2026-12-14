@@ -704,8 +704,6 @@ dialog.search-choice-dialog { width: min(320px, calc(100vw - 4 * var(--ui-space)
 .table-section-status { display: grid; justify-items: start; gap: 8px; padding: 12px var(--ui-table-cell-padding); }
 .table-section-end { height: 1px; }
 .console .table-select-cell { text-align: center; }
-.table-alias { text-decoration: none; }
-.table-alias:hover,.table-alias:focus-visible { text-decoration: underline; }
 .alias-name-link small { font-size: 11px; }
 .console-overview-title { justify-self: center; margin: 0; font-size: 16px; line-height: 22px; }
 .tenant-detail-scroll {

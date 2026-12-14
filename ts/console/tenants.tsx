@@ -78,7 +78,7 @@ import { AppsDirectory, ConnectionsDirectory, GroupsDirectory, HostsDirectory, M
 // this file's own business.
 import { Tenant as TenantScreen } from '#lib/tenant/tenant.js'
 import { Sheet } from '#lib/ui.js'
-import { AliasTable, useTableSelection } from '#lib/alias-table.js'
+import { AliasNameLink, AliasTable, useTableSelection } from '#lib/alias-table.js'
 import { ListPage, useListPages } from '#lib/list-pages.js'
 import { bytesOf, uuid } from '#lib/tenant/parts.js'
 import { HolderDetails, HolderList, type HolderListControls } from './holders.js'
@@ -269,8 +269,7 @@ function Table(props: {
 				items={items}
 				selection={selection}
 				columns={[
-					{ field: 'alias', cell: (row, link) => <a className="table-alias" {...link}>{row.alias}</a> },
-					{ field: 'name', cell: (row) => row.name || '—' },
+					{ field: 'name', width: 208, cell: (row, link) => <AliasNameLink {...link} name={row.name} alias={row.alias} /> },
 					{ field: 'date_created', cell: (row) => when(row.dateCreated) || '—' },
 				]}
 				link={(tenant) => adminRowLink(adminPath('tenant', tenant.alias))}

@@ -23,7 +23,8 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 
 	await page.locator('nav button', { hasText: 'tenants' }).click()
 	await expect(page.getByRole('table', { name: 'Tenant list' })).toBeVisible()
-	await expect(page.getByRole('link', { name: 'contoso', exact: true })).toBeVisible()
+	await expect(page.getByRole('table', { name: 'Tenant list' }).getByRole('columnheader')).toHaveText(['', 'name', 'date_created'])
+	await expect(page.getByRole('link', { name: /\bcontoso$/ })).toBeVisible()
 
 	const topbar = page.locator('.console-topbar')
 	const addTenant = topbar.getByRole('button', { name: 'Add tenant', exact: true })
@@ -35,16 +36,16 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	await form.locator('input[name=who]').fill('admin')
 	await form.locator('button[type=submit]').click()
 	await expect(page.locator('.sheet')).toHaveCount(0)
-	await expect(page.getByRole('link', { name: 'fabrikam', exact: true })).toBeVisible()
+	await expect(page.getByRole('link', { name: 'Fabrikam fabrikam', exact: true }).locator('small')).toHaveText('fabrikam')
 
 	const search = page.getByRole('searchbox', { name: 'Search tenants' })
 	await search.fill('fabri')
 	await expect(page).toHaveURL(/\/tenant\?q=fabri$/)
-	await expect(page.getByRole('link', { name: 'contoso', exact: true })).toHaveCount(0)
-	await expect(page.getByRole('link', { name: 'fabrikam', exact: true })).toBeVisible()
+	await expect(page.getByRole('link', { name: /\bcontoso$/ })).toHaveCount(0)
+	await expect(page.getByRole('link', { name: /\bfabrikam$/ })).toBeVisible()
 	await page.reload()
 	await expect(search).toHaveValue('fabri')
-	await expect(page.getByRole('link', { name: 'contoso', exact: true })).toHaveCount(0)
+	await expect(page.getByRole('link', { name: /\bcontoso$/ })).toHaveCount(0)
 	await search.fill('')
 
 	// Selecting a tenant puts its screens in the **sidebar**, which is the shape
@@ -55,7 +56,7 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	await expect(selected).toBeChecked()
 	await expect(page.getByRole('checkbox', { name: 'Select all listed tenants' })).toBeChecked({ indeterminate: true })
 	await expect(page).toHaveURL(/\/tenant$/)
-	await page.getByRole('link', { name: 'fabrikam', exact: true }).click()
+	await page.getByRole('link', { name: /\bfabrikam$/ }).click()
 
 	// Opening one lands on the tenant **itself** and not on its holders: the first
 	// thing somebody who just chose a customer wants is to know they chose the
@@ -244,7 +245,7 @@ test('the tenant list scrolls inside the section and fetches later pages', async
 
 	// A search with no match in the loaded rows continues through the rest.
 	await page.getByRole('searchbox', { name: 'Search tenants' }).fill('scroll-44')
-	await expect(scroll.getByRole('link', { name: 'scroll-44', exact: true })).toBeVisible()
+	await expect(scroll.getByRole('link', { name: 'Tenant 44 scroll-44', exact: true })).toBeVisible()
 	await expect(rows).toHaveCount(1)
 	expect(nextRequests).toBe(3)
 })
