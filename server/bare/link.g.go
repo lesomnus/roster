@@ -16,6 +16,7 @@ import (
 	status "google.golang.org/grpc/status"
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	time "time"
 	uuid "uuid"
 )
 
@@ -129,6 +130,22 @@ func (s LinkServiceServer) image(v *rstr.Link) *rstr.Link {
 		}
 	}
 	return out
+}
+func (s LinkServiceServer) stamp(ctx context.Context, p predicate.Link) (time.Time, error) {
+	q := s.Db.Link.Query().Where(p).Select(entLink.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		if s.Db.Dialect() != dialect.SQLite {
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
 }
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
@@ -281,11 +298,7 @@ func (s linkAddRuled) Add(ctx context.Context, req *rstr.LinkAddRequest) (*rstr.
 }
 
 func (s LinkServiceServer) Get(ctx context.Context, req *rstr.LinkGetRequest) (*rstr.Link, error) {
-	p, err := LinkPick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := LinkPickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -401,16 +414,12 @@ func (s LinkServiceServer) Erase(ctx context.Context, req *rstr.LinkRef) (*rstr.
 	if s.admission != nil {
 		ctx = request(ctx, req)
 	}
-	p, err := LinkPick(req)
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := LinkPickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -444,10 +453,14 @@ func (s LinkServiceServer) Erase(ctx context.Context, req *rstr.LinkRef) (*rstr.
 		p = entLink.And(p, entLink.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.Link.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
@@ -504,4 +517,16 @@ func pickLink(req *rstr.LinkRef) (predicate.Link, error) {
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// LinkPickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a Link is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func LinkPickWithin(ctx context.Context, scope Scope, req *rstr.LinkRef) (predicate.Link, error) {
+	p, err := LinkPick(req)
+	if err != nil {
+		return nil, err
+	}
+	return LinkNarrow(ctx, scope, p)
 }

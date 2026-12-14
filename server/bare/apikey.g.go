@@ -20,6 +20,7 @@ import (
 	status "google.golang.org/grpc/status"
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	time "time"
 	uuid "uuid"
 )
 
@@ -133,6 +134,22 @@ func (s ApiKeyServiceServer) image(v *rstr.ApiKey) *rstr.ApiKey {
 		}
 	}
 	return out
+}
+func (s ApiKeyServiceServer) stamp(ctx context.Context, p predicate.ApiKey) (time.Time, error) {
+	q := s.Db.ApiKey.Query().Where(p).Select(entApiKey.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		if s.Db.Dialect() != dialect.SQLite {
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
 }
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
@@ -302,11 +319,7 @@ func (s apiKeyAddRuled) Add(ctx context.Context, req *rstr.ApiKeyAddRequest) (*r
 }
 
 func (s ApiKeyServiceServer) Get(ctx context.Context, req *rstr.ApiKeyGetRequest) (*rstr.ApiKey, error) {
-	p, err := ApiKeyPick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := ApiKeyPickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -485,6 +498,25 @@ var apiKeyOrmEntity = ormpatch.MustEntityOf(rstr.File_app_apikey_proto, "ApiKey"
 var apiKeyPatchColumns = entpatch.Columns{
 	1: entApiKey.FieldId, 2: entApiKey.HolderColumn, 4: entApiKey.FieldAlias, 5: entApiKey.FieldName, 6: entApiKey.FieldDesc, 8: entApiKey.FieldMethods, 9: entApiKey.FieldSecret, 10: entApiKey.FieldDateUsed, 11: entApiKey.FieldDateExpired, 18: entApiKey.FieldDateRevoked, 12: entApiKey.FieldDateAuthenticated, 16: entApiKey.AppColumn, 17: entApiKey.FieldScope, 13: entApiKey.FieldDateUpdated, 14: entApiKey.FieldDateErased, 15: entApiKey.FieldDateCreated}
 
+func (s ApiKeyServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.ApiKeyRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return ApiKeyGetKey(ctx, db, ref)
+	}
+	var z uuid.UUID
+	p, err := ApiKeyPickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.ApiKey.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "ApiKey not found")
+		}
+		return z, err
+	}
+	return v, nil
+}
+
 func (s ApiKeyServiceServer) apply(ctx context.Context, ref *rstr.ApiKeyRef, doc *patchpb.Patch, by string) (*rstr.ApiKey, error) {
 	plan := &ormpatch.Plan{Entity: apiKeyOrmEntity}
 	if doc != nil {
@@ -523,7 +555,7 @@ func (s ApiKeyServiceServer) apply(ctx context.Context, ref *rstr.ApiKeyRef, doc
 	st := s
 	st.Db = tx.Db
 
-	k, err := ApiKeyGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -570,7 +602,11 @@ func (s ApiKeyServiceServer) apply(ctx context.Context, ref *rstr.ApiKeyRef, doc
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -625,16 +661,12 @@ func (s ApiKeyServiceServer) Erase(ctx context.Context, req *rstr.ApiKeyRef) (*r
 	if s.admission != nil {
 		ctx = request(ctx, req)
 	}
-	p, err := ApiKeyPick(req)
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := ApiKeyPickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -668,10 +700,14 @@ func (s ApiKeyServiceServer) Erase(ctx context.Context, req *rstr.ApiKeyRef) (*r
 		p = entApiKey.And(p, entApiKey.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.ApiKey.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
@@ -738,4 +774,28 @@ func pickApiKey(req *rstr.ApiKeyRef) (predicate.ApiKey, error) {
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// ApiKeyPickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a ApiKey is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func ApiKeyPickWithin(ctx context.Context, scope Scope, req *rstr.ApiKeyRef) (predicate.ApiKey, error) {
+	p, err := ApiKeyPick(req)
+	if err != nil {
+		return nil, err
+	}
+	switch req.WhichKey() {
+	case rstr.ApiKeyRef_Slug_case:
+		k := req.GetSlug()
+		ps := []predicate.ApiKey{}
+		ps = append(ps, entApiKey.AliasEQ(k.GetAlias()))
+		if p, err := HolderPickWithin(ctx, scope, k.GetHolder()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entApiKey.HasHolderWith(p))
+		}
+		p = entApiKey.And(ps...)
+	}
+	return ApiKeyNarrow(ctx, scope, p)
 }

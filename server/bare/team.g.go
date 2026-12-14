@@ -20,6 +20,7 @@ import (
 	status "google.golang.org/grpc/status"
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	time "time"
 	uuid "uuid"
 )
 
@@ -133,6 +134,22 @@ func (s TeamServiceServer) image(v *rstr.Team) *rstr.Team {
 		}
 	}
 	return out
+}
+func (s TeamServiceServer) stamp(ctx context.Context, p predicate.Team) (time.Time, error) {
+	q := s.Db.Team.Query().Where(p).Select(entTeam.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		if s.Db.Dialect() != dialect.SQLite {
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
 }
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
@@ -277,11 +294,7 @@ func (s teamAddRuled) Add(ctx context.Context, req *rstr.TeamAddRequest) (*rstr.
 }
 
 func (s TeamServiceServer) Get(ctx context.Context, req *rstr.TeamGetRequest) (*rstr.Team, error) {
-	p, err := TeamPick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := TeamPickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -439,6 +452,25 @@ var teamOrmEntity = ormpatch.MustEntityOf(rstr.File_app_team_proto, "Team")
 var teamPatchColumns = entpatch.Columns{
 	1: entTeam.FieldId, 2: entTeam.TenantColumn, 3: entTeam.SiteColumn, 4: entTeam.FieldAlias, 5: entTeam.FieldName, 6: entTeam.FieldDesc, 13: entTeam.FieldDateUpdated, 14: entTeam.FieldDateErased, 15: entTeam.FieldDateCreated}
 
+func (s TeamServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.TeamRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return TeamGetKey(ctx, db, ref)
+	}
+	var z uuid.UUID
+	p, err := TeamPickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.Team.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "Team not found")
+		}
+		return z, err
+	}
+	return v, nil
+}
+
 func (s TeamServiceServer) apply(ctx context.Context, ref *rstr.TeamRef, doc *patchpb.Patch, by string) (*rstr.Team, error) {
 	plan := &ormpatch.Plan{Entity: teamOrmEntity}
 	if doc != nil {
@@ -477,7 +509,7 @@ func (s TeamServiceServer) apply(ctx context.Context, ref *rstr.TeamRef, doc *pa
 	st := s
 	st.Db = tx.Db
 
-	k, err := TeamGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -524,7 +556,11 @@ func (s TeamServiceServer) apply(ctx context.Context, ref *rstr.TeamRef, doc *pa
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -579,16 +615,12 @@ func (s TeamServiceServer) Erase(ctx context.Context, req *rstr.TeamRef) (*rstr.
 	if s.admission != nil {
 		ctx = request(ctx, req)
 	}
-	p, err := TeamPick(req)
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := TeamPickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -622,10 +654,14 @@ func (s TeamServiceServer) Erase(ctx context.Context, req *rstr.TeamRef) (*rstr.
 		p = entTeam.And(p, entTeam.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.Team.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
@@ -690,4 +726,28 @@ func pickTeam(req *rstr.TeamRef) (predicate.Team, error) {
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// TeamPickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a Team is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func TeamPickWithin(ctx context.Context, scope Scope, req *rstr.TeamRef) (predicate.Team, error) {
+	p, err := TeamPick(req)
+	if err != nil {
+		return nil, err
+	}
+	switch req.WhichKey() {
+	case rstr.TeamRef_Slug_case:
+		k := req.GetSlug()
+		ps := []predicate.Team{}
+		ps = append(ps, entTeam.AliasEQ(k.GetAlias()))
+		if p, err := SitePickWithin(ctx, scope, k.GetSite()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entTeam.HasSiteWith(p))
+		}
+		p = entTeam.And(ps...)
+	}
+	return TeamNarrow(ctx, scope, p)
 }

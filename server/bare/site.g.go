@@ -20,6 +20,7 @@ import (
 	status "google.golang.org/grpc/status"
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	time "time"
 	uuid "uuid"
 )
 
@@ -119,6 +120,22 @@ func (s SiteServiceServer) image(v *rstr.Site) *rstr.Site {
 		}
 	}
 	return out
+}
+func (s SiteServiceServer) stamp(ctx context.Context, p predicate.Site) (time.Time, error) {
+	q := s.Db.Site.Query().Where(p).Select(entSite.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		if s.Db.Dialect() != dialect.SQLite {
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
 }
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
@@ -256,11 +273,7 @@ func (s siteAddRuled) Add(ctx context.Context, req *rstr.SiteAddRequest) (*rstr.
 }
 
 func (s SiteServiceServer) Get(ctx context.Context, req *rstr.SiteGetRequest) (*rstr.Site, error) {
-	p, err := SitePick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := SitePickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -406,6 +419,25 @@ var siteOrmEntity = ormpatch.MustEntityOf(rstr.File_app_site_proto, "Site")
 var sitePatchColumns = entpatch.Columns{
 	1: entSite.FieldId, 2: entSite.TenantColumn, 4: entSite.FieldAlias, 5: entSite.FieldName, 6: entSite.FieldDesc, 7: entSite.FieldLabels, 13: entSite.FieldDateUpdated, 14: entSite.FieldDateErased, 15: entSite.FieldDateCreated}
 
+func (s SiteServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.SiteRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return SiteGetKey(ctx, db, ref)
+	}
+	var z uuid.UUID
+	p, err := SitePickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.Site.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "Site not found")
+		}
+		return z, err
+	}
+	return v, nil
+}
+
 func (s SiteServiceServer) apply(ctx context.Context, ref *rstr.SiteRef, doc *patchpb.Patch, by string) (*rstr.Site, error) {
 	plan := &ormpatch.Plan{Entity: siteOrmEntity}
 	if doc != nil {
@@ -444,7 +476,7 @@ func (s SiteServiceServer) apply(ctx context.Context, ref *rstr.SiteRef, doc *pa
 	st := s
 	st.Db = tx.Db
 
-	k, err := SiteGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -491,7 +523,11 @@ func (s SiteServiceServer) apply(ctx context.Context, ref *rstr.SiteRef, doc *pa
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -546,16 +582,12 @@ func (s SiteServiceServer) Erase(ctx context.Context, req *rstr.SiteRef) (*rstr.
 	if s.admission != nil {
 		ctx = request(ctx, req)
 	}
-	p, err := SitePick(req)
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := SitePickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -589,10 +621,14 @@ func (s SiteServiceServer) Erase(ctx context.Context, req *rstr.SiteRef) (*rstr.
 		p = entSite.And(p, entSite.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.Site.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
@@ -657,4 +693,28 @@ func pickSite(req *rstr.SiteRef) (predicate.Site, error) {
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// SitePickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a Site is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func SitePickWithin(ctx context.Context, scope Scope, req *rstr.SiteRef) (predicate.Site, error) {
+	p, err := SitePick(req)
+	if err != nil {
+		return nil, err
+	}
+	switch req.WhichKey() {
+	case rstr.SiteRef_Slug_case:
+		k := req.GetSlug()
+		ps := []predicate.Site{}
+		ps = append(ps, entSite.AliasEQ(k.GetAlias()))
+		if p, err := TenantPickWithin(ctx, scope, k.GetTenant()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entSite.HasTenantWith(p))
+		}
+		p = entSite.And(ps...)
+	}
+	return SiteNarrow(ctx, scope, p)
 }

@@ -21,6 +21,7 @@ import (
 	status "google.golang.org/grpc/status"
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	time "time"
 	uuid "uuid"
 )
 
@@ -134,6 +135,22 @@ func (s NominationServiceServer) image(v *rstr.Nomination) *rstr.Nomination {
 		}
 	}
 	return out
+}
+func (s NominationServiceServer) stamp(ctx context.Context, p predicate.Nomination) (time.Time, error) {
+	q := s.Db.Nomination.Query().Where(p).Select(entNomination.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		if s.Db.Dialect() != dialect.SQLite {
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
 }
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
@@ -282,11 +299,7 @@ func (s nominationAddRuled) Add(ctx context.Context, req *rstr.NominationAddRequ
 }
 
 func (s NominationServiceServer) Get(ctx context.Context, req *rstr.NominationGetRequest) (*rstr.Nomination, error) {
-	p, err := NominationPick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := NominationPickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -454,6 +467,25 @@ var nominationOrmEntity = ormpatch.MustEntityOf(rstr.File_app_nomination_proto, 
 var nominationPatchColumns = entpatch.Columns{
 	1: entNomination.FieldId, 2: entNomination.TenantColumn, 7: entNomination.FieldLabels, 5: entNomination.FieldName, 8: entNomination.FieldBorrowerId, 9: entNomination.ActsAsColumn, 13: entNomination.FieldDateUpdated, 14: entNomination.FieldDateErased, 15: entNomination.FieldDateCreated}
 
+func (s NominationServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.NominationRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return NominationGetKey(ctx, db, ref)
+	}
+	var z uuid.UUID
+	p, err := NominationPickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.Nomination.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "Nomination not found")
+		}
+		return z, err
+	}
+	return v, nil
+}
+
 func (s NominationServiceServer) apply(ctx context.Context, ref *rstr.NominationRef, doc *patchpb.Patch, by string) (*rstr.Nomination, error) {
 	plan := &ormpatch.Plan{Entity: nominationOrmEntity}
 	if doc != nil {
@@ -492,7 +524,7 @@ func (s NominationServiceServer) apply(ctx context.Context, ref *rstr.Nomination
 	st := s
 	st.Db = tx.Db
 
-	k, err := NominationGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -539,7 +571,11 @@ func (s NominationServiceServer) apply(ctx context.Context, ref *rstr.Nomination
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -594,16 +630,12 @@ func (s NominationServiceServer) Erase(ctx context.Context, req *rstr.Nomination
 	if s.admission != nil {
 		ctx = request(ctx, req)
 	}
-	p, err := NominationPick(req)
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := NominationPickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -637,10 +669,14 @@ func (s NominationServiceServer) Erase(ctx context.Context, req *rstr.Nomination
 		p = entNomination.And(p, entNomination.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.Nomination.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
@@ -709,4 +745,32 @@ func pickNomination(req *rstr.NominationRef) (predicate.Nomination, error) {
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// NominationPickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a Nomination is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func NominationPickWithin(ctx context.Context, scope Scope, req *rstr.NominationRef) (predicate.Nomination, error) {
+	p, err := NominationPick(req)
+	if err != nil {
+		return nil, err
+	}
+	switch req.WhichKey() {
+	case rstr.NominationRef_Borrower_case:
+		k := req.GetBorrower()
+		ps := []predicate.Nomination{}
+		if p, err := TenantPickWithin(ctx, scope, k.GetTenant()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entNomination.HasTenantWith(p))
+		}
+		if v, err := entuuid.FromBytes(k.GetBorrowerId()); err != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "borrower.borrower_id: %s", err)
+		} else {
+			ps = append(ps, entNomination.BorrowerIdEQ(v))
+		}
+		p = entNomination.And(ps...)
+	}
+	return NominationNarrow(ctx, scope, p)
 }

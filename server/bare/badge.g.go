@@ -20,6 +20,7 @@ import (
 	status "google.golang.org/grpc/status"
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	time "time"
 	uuid "uuid"
 )
 
@@ -119,6 +120,22 @@ func (s BadgeServiceServer) image(v *rstr.Badge) *rstr.Badge {
 		}
 	}
 	return out
+}
+func (s BadgeServiceServer) stamp(ctx context.Context, p predicate.Badge) (time.Time, error) {
+	q := s.Db.Badge.Query().Where(p).Select(entBadge.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		if s.Db.Dialect() != dialect.SQLite {
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
 }
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
@@ -264,11 +281,7 @@ func (s badgeAddRuled) Add(ctx context.Context, req *rstr.BadgeAddRequest) (*rst
 }
 
 func (s BadgeServiceServer) Get(ctx context.Context, req *rstr.BadgeGetRequest) (*rstr.Badge, error) {
-	p, err := BadgePick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := BadgePickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -420,6 +433,25 @@ var badgeOrmEntity = ormpatch.MustEntityOf(rstr.File_app_badge_proto, "Badge")
 var badgePatchColumns = entpatch.Columns{
 	1: entBadge.FieldId, 2: entBadge.HolderColumn, 8: entBadge.FieldCode, 9: entBadge.FieldSecret, 10: entBadge.FieldFailures, 11: entBadge.FieldDateLocked, 12: entBadge.FieldDateRotated, 16: entBadge.FieldTenantId, 13: entBadge.FieldDateUpdated, 14: entBadge.FieldDateErased, 15: entBadge.FieldDateCreated}
 
+func (s BadgeServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.BadgeRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return BadgeGetKey(ctx, db, ref)
+	}
+	var z uuid.UUID
+	p, err := BadgePickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.Badge.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "Badge not found")
+		}
+		return z, err
+	}
+	return v, nil
+}
+
 func (s BadgeServiceServer) apply(ctx context.Context, ref *rstr.BadgeRef, doc *patchpb.Patch, by string) (*rstr.Badge, error) {
 	plan := &ormpatch.Plan{Entity: badgeOrmEntity}
 	if doc != nil {
@@ -458,7 +490,7 @@ func (s BadgeServiceServer) apply(ctx context.Context, ref *rstr.BadgeRef, doc *
 	st := s
 	st.Db = tx.Db
 
-	k, err := BadgeGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -505,7 +537,11 @@ func (s BadgeServiceServer) apply(ctx context.Context, ref *rstr.BadgeRef, doc *
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -560,16 +596,12 @@ func (s BadgeServiceServer) Erase(ctx context.Context, req *rstr.BadgeRef) (*rst
 	if s.admission != nil {
 		ctx = request(ctx, req)
 	}
-	p, err := BadgePick(req)
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := BadgePickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -603,10 +635,14 @@ func (s BadgeServiceServer) Erase(ctx context.Context, req *rstr.BadgeRef) (*rst
 		p = entBadge.And(p, entBadge.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.Badge.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
@@ -680,4 +716,27 @@ func pickBadge(req *rstr.BadgeRef) (predicate.Badge, error) {
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// BadgePickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a Badge is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func BadgePickWithin(ctx context.Context, scope Scope, req *rstr.BadgeRef) (predicate.Badge, error) {
+	p, err := BadgePick(req)
+	if err != nil {
+		return nil, err
+	}
+	switch req.WhichKey() {
+	case rstr.BadgeRef_Holder_case:
+		k := req.GetHolder()
+		ps := []predicate.Badge{}
+		if p, err := HolderPickWithin(ctx, scope, k.GetHolder()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entBadge.HasHolderWith(p))
+		}
+		p = entBadge.And(ps...)
+	}
+	return BadgeNarrow(ctx, scope, p)
 }

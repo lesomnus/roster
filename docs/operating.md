@@ -3542,9 +3542,11 @@ came second says what the first did: `restore` that they have been forgotten,
 that it destroyed nothing -- run it again if it is still meant. And nothing is
 written for somebody forgotten: a binding, a place in a team, an address or any
 other row that names a person, written at the moment they are forgotten, is either
-taken with them or refused, saying that whoever it names was forgotten while it
-was being written. That refusal is `Internal` over the wire, with the sentence in
-it; asked again, the same write is answered that there is nobody of that name.
+taken with them or refused. That refusal is `Internal` over the wire, in payday's
+words for a write whose record failed (`record the write by` the method); why --
+that whoever it names was forgotten while it was being written -- is on the log
+at `ERROR`, under `answered Internal over a cause its words do not say`. Asked
+again, the same write is answered that there is nobody of that name.
 
 **It gives back the account, and not the sign-ins.** A restore stamps the moment
 everything issued before it is void, as `roster holder invalidate` does and in the

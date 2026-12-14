@@ -21,6 +21,7 @@ import (
 	status "google.golang.org/grpc/status"
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	time "time"
 	uuid "uuid"
 )
 
@@ -136,6 +137,22 @@ func (s SiteMembershipServiceServer) image(v *rstr.SiteMembership) *rstr.SiteMem
 		}
 	}
 	return out
+}
+func (s SiteMembershipServiceServer) stamp(ctx context.Context, p predicate.SiteMembership) (time.Time, error) {
+	q := s.Db.SiteMembership.Query().Where(p).Select(entSiteMembership.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		if s.Db.Dialect() != dialect.SQLite {
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
 }
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
@@ -275,11 +292,7 @@ func (s siteMembershipAddRuled) Add(ctx context.Context, req *rstr.SiteMembershi
 }
 
 func (s SiteMembershipServiceServer) Get(ctx context.Context, req *rstr.SiteMembershipGetRequest) (*rstr.SiteMembership, error) {
-	p, err := SiteMembershipPick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := SiteMembershipPickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -428,6 +441,25 @@ var siteMembershipOrmEntity = ormpatch.MustEntityOf(rstr.File_app_membership_pro
 var siteMembershipPatchColumns = entpatch.Columns{
 	1: entSiteMembership.FieldId, 2: entSiteMembership.HolderColumn, 3: entSiteMembership.SiteColumn, 13: entSiteMembership.FieldDateUpdated, 14: entSiteMembership.FieldDateErased, 15: entSiteMembership.FieldDateCreated}
 
+func (s SiteMembershipServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.SiteMembershipRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return SiteMembershipGetKey(ctx, db, ref)
+	}
+	var z uuid.UUID
+	p, err := SiteMembershipPickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.SiteMembership.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "SiteMembership not found")
+		}
+		return z, err
+	}
+	return v, nil
+}
+
 func (s SiteMembershipServiceServer) apply(ctx context.Context, ref *rstr.SiteMembershipRef, doc *patchpb.Patch, by string) (*rstr.SiteMembership, error) {
 	plan := &ormpatch.Plan{Entity: siteMembershipOrmEntity}
 	if doc != nil {
@@ -466,7 +498,7 @@ func (s SiteMembershipServiceServer) apply(ctx context.Context, ref *rstr.SiteMe
 	st := s
 	st.Db = tx.Db
 
-	k, err := SiteMembershipGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -513,7 +545,11 @@ func (s SiteMembershipServiceServer) apply(ctx context.Context, ref *rstr.SiteMe
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -568,16 +604,12 @@ func (s SiteMembershipServiceServer) Erase(ctx context.Context, req *rstr.SiteMe
 	if s.admission != nil {
 		ctx = request(ctx, req)
 	}
-	p, err := SiteMembershipPick(req)
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := SiteMembershipPickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -611,10 +643,14 @@ func (s SiteMembershipServiceServer) Erase(ctx context.Context, req *rstr.SiteMe
 		p = entSiteMembership.And(p, entSiteMembership.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.SiteMembership.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
@@ -683,6 +719,34 @@ func pickSiteMembership(req *rstr.SiteMembershipRef) (predicate.SiteMembership, 
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// SiteMembershipPickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a SiteMembership is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func SiteMembershipPickWithin(ctx context.Context, scope Scope, req *rstr.SiteMembershipRef) (predicate.SiteMembership, error) {
+	p, err := SiteMembershipPick(req)
+	if err != nil {
+		return nil, err
+	}
+	switch req.WhichKey() {
+	case rstr.SiteMembershipRef_Member_case:
+		k := req.GetMember()
+		ps := []predicate.SiteMembership{}
+		if p, err := HolderPickWithin(ctx, scope, k.GetHolder()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entSiteMembership.HasHolderWith(p))
+		}
+		if p, err := SitePickWithin(ctx, scope, k.GetSite()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entSiteMembership.HasSiteWith(p))
+		}
+		p = entSiteMembership.And(ps...)
+	}
+	return SiteMembershipNarrow(ctx, scope, p)
 }
 
 type TeamMembershipServiceServer struct {
@@ -805,6 +869,22 @@ func (s TeamMembershipServiceServer) image(v *rstr.TeamMembership) *rstr.TeamMem
 		}
 	}
 	return out
+}
+func (s TeamMembershipServiceServer) stamp(ctx context.Context, p predicate.TeamMembership) (time.Time, error) {
+	q := s.Db.TeamMembership.Query().Where(p).Select(entTeamMembership.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		if s.Db.Dialect() != dialect.SQLite {
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
 }
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
@@ -957,11 +1037,7 @@ func (s teamMembershipAddRuled) Add(ctx context.Context, req *rstr.TeamMembershi
 }
 
 func (s TeamMembershipServiceServer) Get(ctx context.Context, req *rstr.TeamMembershipGetRequest) (*rstr.TeamMembership, error) {
-	p, err := TeamMembershipPick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := TeamMembershipPickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -1138,6 +1214,25 @@ var teamMembershipOrmEntity = ormpatch.MustEntityOf(rstr.File_app_membership_pro
 var teamMembershipPatchColumns = entpatch.Columns{
 	1: entTeamMembership.FieldId, 2: entTeamMembership.HolderColumn, 8: entTeamMembership.TeamColumn, 9: entTeamMembership.RoleColumn, 10: entTeamMembership.FieldDateAppointed, 13: entTeamMembership.FieldDateUpdated, 14: entTeamMembership.FieldDateErased, 15: entTeamMembership.FieldDateCreated}
 
+func (s TeamMembershipServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.TeamMembershipRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return TeamMembershipGetKey(ctx, db, ref)
+	}
+	var z uuid.UUID
+	p, err := TeamMembershipPickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.TeamMembership.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "TeamMembership not found")
+		}
+		return z, err
+	}
+	return v, nil
+}
+
 func (s TeamMembershipServiceServer) apply(ctx context.Context, ref *rstr.TeamMembershipRef, doc *patchpb.Patch, by string) (*rstr.TeamMembership, error) {
 	plan := &ormpatch.Plan{Entity: teamMembershipOrmEntity}
 	if doc != nil {
@@ -1176,7 +1271,7 @@ func (s TeamMembershipServiceServer) apply(ctx context.Context, ref *rstr.TeamMe
 	st := s
 	st.Db = tx.Db
 
-	k, err := TeamMembershipGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -1223,7 +1318,11 @@ func (s TeamMembershipServiceServer) apply(ctx context.Context, ref *rstr.TeamMe
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -1278,16 +1377,12 @@ func (s TeamMembershipServiceServer) Erase(ctx context.Context, req *rstr.TeamMe
 	if s.admission != nil {
 		ctx = request(ctx, req)
 	}
-	p, err := TeamMembershipPick(req)
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := TeamMembershipPickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1321,10 +1416,14 @@ func (s TeamMembershipServiceServer) Erase(ctx context.Context, req *rstr.TeamMe
 		p = entTeamMembership.And(p, entTeamMembership.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.TeamMembership.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
@@ -1393,6 +1492,34 @@ func pickTeamMembership(req *rstr.TeamMembershipRef) (predicate.TeamMembership, 
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// TeamMembershipPickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a TeamMembership is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func TeamMembershipPickWithin(ctx context.Context, scope Scope, req *rstr.TeamMembershipRef) (predicate.TeamMembership, error) {
+	p, err := TeamMembershipPick(req)
+	if err != nil {
+		return nil, err
+	}
+	switch req.WhichKey() {
+	case rstr.TeamMembershipRef_Member_case:
+		k := req.GetMember()
+		ps := []predicate.TeamMembership{}
+		if p, err := HolderPickWithin(ctx, scope, k.GetHolder()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entTeamMembership.HasHolderWith(p))
+		}
+		if p, err := TeamPickWithin(ctx, scope, k.GetTeam()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entTeamMembership.HasTeamWith(p))
+		}
+		p = entTeamMembership.And(ps...)
+	}
+	return TeamMembershipNarrow(ctx, scope, p)
 }
 
 type GroupMembershipServiceServer struct {
@@ -1515,6 +1642,22 @@ func (s GroupMembershipServiceServer) image(v *rstr.GroupMembership) *rstr.Group
 		}
 	}
 	return out
+}
+func (s GroupMembershipServiceServer) stamp(ctx context.Context, p predicate.GroupMembership) (time.Time, error) {
+	q := s.Db.GroupMembership.Query().Where(p).Select(entGroupMembership.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		if s.Db.Dialect() != dialect.SQLite {
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
 }
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
@@ -1664,11 +1807,7 @@ func (s groupMembershipAddRuled) Add(ctx context.Context, req *rstr.GroupMembers
 }
 
 func (s GroupMembershipServiceServer) Get(ctx context.Context, req *rstr.GroupMembershipGetRequest) (*rstr.GroupMembership, error) {
-	p, err := GroupMembershipPick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := GroupMembershipPickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -1842,6 +1981,25 @@ var groupMembershipOrmEntity = ormpatch.MustEntityOf(rstr.File_app_membership_pr
 var groupMembershipPatchColumns = entpatch.Columns{
 	1: entGroupMembership.FieldId, 2: entGroupMembership.HolderColumn, 8: entGroupMembership.GroupColumn, 9: entGroupMembership.RoleColumn, 13: entGroupMembership.FieldDateUpdated, 14: entGroupMembership.FieldDateErased, 15: entGroupMembership.FieldDateCreated}
 
+func (s GroupMembershipServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.GroupMembershipRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return GroupMembershipGetKey(ctx, db, ref)
+	}
+	var z uuid.UUID
+	p, err := GroupMembershipPickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.GroupMembership.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "GroupMembership not found")
+		}
+		return z, err
+	}
+	return v, nil
+}
+
 func (s GroupMembershipServiceServer) apply(ctx context.Context, ref *rstr.GroupMembershipRef, doc *patchpb.Patch, by string) (*rstr.GroupMembership, error) {
 	plan := &ormpatch.Plan{Entity: groupMembershipOrmEntity}
 	if doc != nil {
@@ -1880,7 +2038,7 @@ func (s GroupMembershipServiceServer) apply(ctx context.Context, ref *rstr.Group
 	st := s
 	st.Db = tx.Db
 
-	k, err := GroupMembershipGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -1927,7 +2085,11 @@ func (s GroupMembershipServiceServer) apply(ctx context.Context, ref *rstr.Group
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -1982,16 +2144,12 @@ func (s GroupMembershipServiceServer) Erase(ctx context.Context, req *rstr.Group
 	if s.admission != nil {
 		ctx = request(ctx, req)
 	}
-	p, err := GroupMembershipPick(req)
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := GroupMembershipPickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -2025,10 +2183,14 @@ func (s GroupMembershipServiceServer) Erase(ctx context.Context, req *rstr.Group
 		p = entGroupMembership.And(p, entGroupMembership.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.GroupMembership.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
@@ -2097,4 +2259,32 @@ func pickGroupMembership(req *rstr.GroupMembershipRef) (predicate.GroupMembershi
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// GroupMembershipPickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a GroupMembership is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func GroupMembershipPickWithin(ctx context.Context, scope Scope, req *rstr.GroupMembershipRef) (predicate.GroupMembership, error) {
+	p, err := GroupMembershipPick(req)
+	if err != nil {
+		return nil, err
+	}
+	switch req.WhichKey() {
+	case rstr.GroupMembershipRef_Member_case:
+		k := req.GetMember()
+		ps := []predicate.GroupMembership{}
+		if p, err := HolderPickWithin(ctx, scope, k.GetHolder()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entGroupMembership.HasHolderWith(p))
+		}
+		if p, err := GroupPickWithin(ctx, scope, k.GetGroup()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entGroupMembership.HasGroupWith(p))
+		}
+		p = entGroupMembership.And(ps...)
+	}
+	return GroupMembershipNarrow(ctx, scope, p)
 }

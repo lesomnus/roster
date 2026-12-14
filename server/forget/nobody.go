@@ -2,6 +2,7 @@ package forget
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -87,13 +88,21 @@ import (
 // the transaction, and where a caller did, by the caller, whom it reaches as
 // the write's own error ([bare.Recorder]).
 //
-// It reaches them as `Internal`, with these words in it. That is the
-// generated server's: whatever a recorder answers is reported so
-// (`bare.record`), on the reasoning that a recorder keeps the trail and a
-// trail not kept is the server's fault. `NotFound` is what the same write is
+// It reaches them as `Internal`, in the generated server's words and not
+// these: *record the write by <the RPC>*. Whatever a recorder answers is
+// reported so (`bare.record`), on the reasoning that a recorder keeps the
+// trail, a trail not kept is the server's fault, and what the recorder said
+// is the store's and not the caller's to read. These words are on the
+// server's log, at `ERROR`, under `answered Internal over a cause its words
+// do not say`; in the process, the error the write answers is
+// [ErrForgottenMeanwhile] to `errors.Is`. `NotFound` is what the same write is
 // answered a moment later, when its own read finds nobody, and would be the
 // better word here; a recorder cannot say it.
 func Nobody() bare.Recorder { return nobody{} }
+
+// ErrForgottenMeanwhile is what [Nobody] refuses a write for: whoever its row
+// names was forgotten while it was being written.
+var ErrForgottenMeanwhile = errors.New("whoever this names was forgotten while it was being written, and nothing is written for somebody forgotten")
 
 type nobody struct{}
 
@@ -114,8 +123,7 @@ func (nobody) Record(ctx context.Context, s bare.Server, c bare.Change) error {
 		return err
 	}
 	if gone {
-		return fmt.Errorf("%s: whoever this names was forgotten while it was being written, and nothing is written for somebody forgotten",
-			strings.Join(of.fields(), ", "))
+		return fmt.Errorf("%s: %w", strings.Join(of.fields(), ", "), ErrForgottenMeanwhile)
 	}
 
 	return nil

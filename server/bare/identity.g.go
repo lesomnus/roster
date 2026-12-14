@@ -20,6 +20,7 @@ import (
 	status "google.golang.org/grpc/status"
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	time "time"
 	uuid "uuid"
 )
 
@@ -119,6 +120,22 @@ func (s IdentityServiceServer) image(v *rstr.Identity) *rstr.Identity {
 		}
 	}
 	return out
+}
+func (s IdentityServiceServer) stamp(ctx context.Context, p predicate.Identity) (time.Time, error) {
+	q := s.Db.Identity.Query().Where(p).Select(entIdentity.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		if s.Db.Dialect() != dialect.SQLite {
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
 }
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
@@ -257,11 +274,7 @@ func (s identityAddRuled) Add(ctx context.Context, req *rstr.IdentityAddRequest)
 }
 
 func (s IdentityServiceServer) Get(ctx context.Context, req *rstr.IdentityGetRequest) (*rstr.Identity, error) {
-	p, err := IdentityPick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := IdentityPickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -404,6 +417,25 @@ var identityOrmEntity = ormpatch.MustEntityOf(rstr.File_app_identity_proto, "Ide
 var identityPatchColumns = entpatch.Columns{
 	1: entIdentity.FieldId, 2: entIdentity.HolderColumn, 8: entIdentity.FieldProvider, 9: entIdentity.FieldSubject, 10: entIdentity.FieldTenantId, 13: entIdentity.FieldDateUpdated, 14: entIdentity.FieldDateErased, 15: entIdentity.FieldDateCreated}
 
+func (s IdentityServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.IdentityRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return IdentityGetKey(ctx, db, ref)
+	}
+	var z uuid.UUID
+	p, err := IdentityPickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.Identity.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "Identity not found")
+		}
+		return z, err
+	}
+	return v, nil
+}
+
 func (s IdentityServiceServer) apply(ctx context.Context, ref *rstr.IdentityRef, doc *patchpb.Patch, by string) (*rstr.Identity, error) {
 	plan := &ormpatch.Plan{Entity: identityOrmEntity}
 	if doc != nil {
@@ -442,7 +474,7 @@ func (s IdentityServiceServer) apply(ctx context.Context, ref *rstr.IdentityRef,
 	st := s
 	st.Db = tx.Db
 
-	k, err := IdentityGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -489,7 +521,11 @@ func (s IdentityServiceServer) apply(ctx context.Context, ref *rstr.IdentityRef,
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -544,16 +580,12 @@ func (s IdentityServiceServer) Erase(ctx context.Context, req *rstr.IdentityRef)
 	if s.admission != nil {
 		ctx = request(ctx, req)
 	}
-	p, err := IdentityPick(req)
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := IdentityPickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -587,10 +619,14 @@ func (s IdentityServiceServer) Erase(ctx context.Context, req *rstr.IdentityRef)
 		p = entIdentity.And(p, entIdentity.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.Identity.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
@@ -656,4 +692,16 @@ func pickIdentity(req *rstr.IdentityRef) (predicate.Identity, error) {
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// IdentityPickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a Identity is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func IdentityPickWithin(ctx context.Context, scope Scope, req *rstr.IdentityRef) (predicate.Identity, error) {
+	p, err := IdentityPick(req)
+	if err != nil {
+		return nil, err
+	}
+	return IdentityNarrow(ctx, scope, p)
 }

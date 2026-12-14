@@ -20,6 +20,7 @@ import (
 	status "google.golang.org/grpc/status"
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	time "time"
 	uuid "uuid"
 )
 
@@ -119,6 +120,22 @@ func (s PhoneServiceServer) image(v *rstr.Phone) *rstr.Phone {
 		}
 	}
 	return out
+}
+func (s PhoneServiceServer) stamp(ctx context.Context, p predicate.Phone) (time.Time, error) {
+	q := s.Db.Phone.Query().Where(p).Select(entPhone.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		if s.Db.Dialect() != dialect.SQLite {
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
 }
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
@@ -257,11 +274,7 @@ func (s phoneAddRuled) Add(ctx context.Context, req *rstr.PhoneAddRequest) (*rst
 }
 
 func (s PhoneServiceServer) Get(ctx context.Context, req *rstr.PhoneGetRequest) (*rstr.Phone, error) {
-	p, err := PhonePick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := PhonePickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -404,6 +417,25 @@ var phoneOrmEntity = ormpatch.MustEntityOf(rstr.File_app_phone_proto, "Phone")
 var phonePatchColumns = entpatch.Columns{
 	1: entPhone.FieldId, 2: entPhone.HolderColumn, 8: entPhone.FieldNumber, 9: entPhone.FieldKind, 11: entPhone.FieldTenantId, 13: entPhone.FieldDateUpdated, 14: entPhone.FieldDateErased, 15: entPhone.FieldDateCreated}
 
+func (s PhoneServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.PhoneRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return PhoneGetKey(ctx, db, ref)
+	}
+	var z uuid.UUID
+	p, err := PhonePickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.Phone.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "Phone not found")
+		}
+		return z, err
+	}
+	return v, nil
+}
+
 func (s PhoneServiceServer) apply(ctx context.Context, ref *rstr.PhoneRef, doc *patchpb.Patch, by string) (*rstr.Phone, error) {
 	plan := &ormpatch.Plan{Entity: phoneOrmEntity}
 	if doc != nil {
@@ -442,7 +474,7 @@ func (s PhoneServiceServer) apply(ctx context.Context, ref *rstr.PhoneRef, doc *
 	st := s
 	st.Db = tx.Db
 
-	k, err := PhoneGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -489,7 +521,11 @@ func (s PhoneServiceServer) apply(ctx context.Context, ref *rstr.PhoneRef, doc *
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -544,16 +580,12 @@ func (s PhoneServiceServer) Erase(ctx context.Context, req *rstr.PhoneRef) (*rst
 	if s.admission != nil {
 		ctx = request(ctx, req)
 	}
-	p, err := PhonePick(req)
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := PhonePickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -587,10 +619,14 @@ func (s PhoneServiceServer) Erase(ctx context.Context, req *rstr.PhoneRef) (*rst
 		p = entPhone.And(p, entPhone.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.Phone.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
@@ -656,4 +692,29 @@ func pickPhone(req *rstr.PhoneRef) (predicate.Phone, error) {
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// PhonePickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a Phone is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func PhonePickWithin(ctx context.Context, scope Scope, req *rstr.PhoneRef) (predicate.Phone, error) {
+	p, err := PhonePick(req)
+	if err != nil {
+		return nil, err
+	}
+	switch req.WhichKey() {
+	case rstr.PhoneRef_Number_case:
+		k := req.GetNumber()
+		ps := []predicate.Phone{}
+		if p, err := HolderPickWithin(ctx, scope, k.GetHolder()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entPhone.HasHolderWith(p))
+		}
+		ps = append(ps, entPhone.NumberEQ(k.GetNumber()))
+		ps = append(ps, entPhone.KindEQ(k.GetKind()))
+		p = entPhone.And(ps...)
+	}
+	return PhoneNarrow(ctx, scope, p)
 }

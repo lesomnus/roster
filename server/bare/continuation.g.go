@@ -16,6 +16,7 @@ import (
 	status "google.golang.org/grpc/status"
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	time "time"
 	uuid "uuid"
 )
 
@@ -115,6 +116,22 @@ func (s ContinuationServiceServer) image(v *rstr.Continuation) *rstr.Continuatio
 		}
 	}
 	return out
+}
+func (s ContinuationServiceServer) stamp(ctx context.Context, p predicate.Continuation) (time.Time, error) {
+	q := s.Db.Continuation.Query().Where(p).Select(entContinuation.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		if s.Db.Dialect() != dialect.SQLite {
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
 }
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
@@ -261,11 +278,7 @@ func (s continuationAddRuled) Add(ctx context.Context, req *rstr.ContinuationAdd
 }
 
 func (s ContinuationServiceServer) Get(ctx context.Context, req *rstr.ContinuationGetRequest) (*rstr.Continuation, error) {
-	p, err := ContinuationPick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := ContinuationPickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -366,16 +379,12 @@ func (s ContinuationServiceServer) Erase(ctx context.Context, req *rstr.Continua
 	if s.admission != nil {
 		ctx = request(ctx, req)
 	}
-	p, err := ContinuationPick(req)
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := ContinuationPickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -409,10 +418,14 @@ func (s ContinuationServiceServer) Erase(ctx context.Context, req *rstr.Continua
 		p = entContinuation.And(p, entContinuation.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.Continuation.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
@@ -469,4 +482,16 @@ func pickContinuation(req *rstr.ContinuationRef) (predicate.Continuation, error)
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// ContinuationPickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a Continuation is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func ContinuationPickWithin(ctx context.Context, scope Scope, req *rstr.ContinuationRef) (predicate.Continuation, error) {
+	p, err := ContinuationPick(req)
+	if err != nil {
+		return nil, err
+	}
+	return ContinuationNarrow(ctx, scope, p)
 }

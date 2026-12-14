@@ -80,11 +80,7 @@ func (s SessionServiceServer) narrow(ctx context.Context, p predicate.Session) (
 }
 
 func (s SessionServiceServer) Get(ctx context.Context, req *rstr.SessionGetRequest) (*rstr.Session, error) {
-	p, err := SessionPick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := SessionPickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -214,4 +210,16 @@ func pickSession(req *rstr.SessionRef) (predicate.Session, error) {
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// SessionPickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a Session is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func SessionPickWithin(ctx context.Context, scope Scope, req *rstr.SessionRef) (predicate.Session, error) {
+	p, err := SessionPick(req)
+	if err != nil {
+		return nil, err
+	}
+	return SessionNarrow(ctx, scope, p)
 }
