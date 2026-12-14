@@ -126,7 +126,11 @@ func (s HostServiceServer) image(v *rstr.Host) *rstr.Host {
 func (s HostServiceServer) stamp(ctx context.Context, p predicate.Host) (time.Time, error) {
 	q := s.Db.Host.Query().Where(p).Select(entHost.FieldDateUpdated)
 	q.Modify(func(q *sql.Selector) {
-		if s.Db.Dialect() != dialect.SQLite {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
 			q.ForUpdate()
 		}
 	})
@@ -799,7 +803,11 @@ func (s MailDomainServiceServer) image(v *rstr.MailDomain) *rstr.MailDomain {
 func (s MailDomainServiceServer) stamp(ctx context.Context, p predicate.MailDomain) (time.Time, error) {
 	q := s.Db.MailDomain.Query().Where(p).Select(entMailDomain.FieldDateUpdated)
 	q.Modify(func(q *sql.Selector) {
-		if s.Db.Dialect() != dialect.SQLite {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
 			q.ForUpdate()
 		}
 	})
@@ -1490,7 +1498,11 @@ func (s HostProofServiceServer) image(v *rstr.HostProof) *rstr.HostProof {
 func (s HostProofServiceServer) stamp(ctx context.Context, p predicate.HostProof) (time.Time, error) {
 	q := s.Db.HostProof.Query().Where(p).Select(entHostProof.FieldDateUpdated)
 	q.Modify(func(q *sql.Selector) {
-		if s.Db.Dialect() != dialect.SQLite {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
 			q.ForUpdate()
 		}
 	})

@@ -124,7 +124,11 @@ func (s BadgeServiceServer) image(v *rstr.Badge) *rstr.Badge {
 func (s BadgeServiceServer) stamp(ctx context.Context, p predicate.Badge) (time.Time, error) {
 	q := s.Db.Badge.Query().Where(p).Select(entBadge.FieldDateUpdated)
 	q.Modify(func(q *sql.Selector) {
-		if s.Db.Dialect() != dialect.SQLite {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
 			q.ForUpdate()
 		}
 	})

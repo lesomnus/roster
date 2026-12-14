@@ -124,7 +124,11 @@ func (s CredentialServiceServer) image(v *rstr.Credential) *rstr.Credential {
 func (s CredentialServiceServer) stamp(ctx context.Context, p predicate.Credential) (time.Time, error) {
 	q := s.Db.Credential.Query().Where(p).Select(entCredential.FieldDateUpdated)
 	q.Modify(func(q *sql.Selector) {
-		if s.Db.Dialect() != dialect.SQLite {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
 			q.ForUpdate()
 		}
 	})

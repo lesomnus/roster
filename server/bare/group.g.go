@@ -153,7 +153,11 @@ func (s GroupServiceServer) image(v *rstr.Group) *rstr.Group {
 func (s GroupServiceServer) stamp(ctx context.Context, p predicate.Group) (time.Time, error) {
 	q := s.Db.Group.Query().Where(p).Select(entGroup.FieldDateUpdated)
 	q.Modify(func(q *sql.Selector) {
-		if s.Db.Dialect() != dialect.SQLite {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
 			q.ForUpdate()
 		}
 	})
@@ -894,7 +898,11 @@ func (s GroupExposureServiceServer) image(v *rstr.GroupExposure) *rstr.GroupExpo
 func (s GroupExposureServiceServer) stamp(ctx context.Context, p predicate.GroupExposure) (time.Time, error) {
 	q := s.Db.GroupExposure.Query().Where(p).Select(entGroupExposure.FieldDateUpdated)
 	q.Modify(func(q *sql.Selector) {
-		if s.Db.Dialect() != dialect.SQLite {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
 			q.ForUpdate()
 		}
 	})

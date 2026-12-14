@@ -138,7 +138,11 @@ func (s RelationServiceServer) image(v *rstr.Relation) *rstr.Relation {
 func (s RelationServiceServer) stamp(ctx context.Context, p predicate.Relation) (time.Time, error) {
 	q := s.Db.Relation.Query().Where(p).Select(entRelation.FieldDateUpdated)
 	q.Modify(func(q *sql.Selector) {
-		if s.Db.Dialect() != dialect.SQLite {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
 			q.ForUpdate()
 		}
 	})
