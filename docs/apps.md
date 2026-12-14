@@ -446,8 +446,8 @@ Whatever the shape, a request from a person arrives with one of:
 | --- | --- |
 | a session of the app's own, made when they signed in (a password through `VouchService/Verify`, or the issuer's tokens) | the app's own store; and held to roster on every call (`standing`, [relying-app.md](relying-app.md)) |
 | an access token from the issuer, `aud` = this app | the issuer's keys (`/.well-known/jwks.json`, JWT access tokens); `aud` must name **this** API; `sub` is a `Holder.id`. See *People's tokens* below |
-| an `rt_` of the person's **for this app** (`ApiKey.app`; a script) | `payday.TokenService/Introspect`, which answers a key to the app it is for and to no other: the holder, tenant, the key's methods and its scope. A key of roster's, or another app's, is answered as a token that is none (§ *Giving an app's users API tokens*) |
-| an `rd_` this app was given | `Introspect`, which answers only the app it was issued to |
+| an `rt_` of the person's **for this app** (`ApiKey.app`; a script) | `payday.TokenService/Introspect`, which answers a key to the app it is for and to no other: the holder, tenant, the key's methods, its scope and which key it is (`credential_id`, the key's identifier). A key of roster's, or another app's, is answered as a token that is none (§ *Giving an app's users API tokens*) |
+| an `rd_` this app was given | `Introspect`, which answers only the app it was issued to, with the delegation's identifier as `credential_id` |
 
 and then asks roster what that person may call **at the app**, with
 `HolderService/Reaches`, and decides with `frame.Covers` against the method being
@@ -737,12 +737,20 @@ naming fewer, which is used as it stands until somebody widens it.
 
 **Checking one it is handed** is two questions: whose key it is, and what they
 may call. `TokenService/Introspect`, asked as the app, answers a key for the
-app with its holder, its tenant, its methods and its scope, and anybody else
+app with its holder, its tenant, its methods, its scope and its identifier
+(`credential_id`), and anybody else
 -- another app, the tenant's administrator -- with `NotFound: no such token`;
 then `Reaches` says what the holder may call at the app, and the call is
 served where both cover it: the key's methods are the app's to hold it to. A key
 ended is none at the next ask. `/payday.TokenService/Introspect` is payday's
 and not under `/roster.*/*`, so an app that checks keys names it in `--allow`.
+
+`credential_id` is the key's identifier -- the one `ApiKeyService/List` answers
+it with and `/Erase` ends it by -- or, for an `rd_`, the delegation's, and
+nothing of the token. `id` names the person, so two keys of erin's are one `id`
+and two `credential_id`s. payday puts it on the frame of the call the token
+came with, `frame.Must(ctx).CredentialId()`, so a handler can name the key a
+call came with: to show it, or to end it.
 
 The whole of it, as Loft:
 
@@ -761,7 +769,7 @@ loft   ─ as itself ─▶ ApiKeyService/Erase {id: <the key>}                 
 
 ci     ─ Bearer rt_… ─▶ loft, at /loft.AssetService/Get
 loft   ─ as itself ─▶ TokenService/Introspect {token: rt_…}
-       ◀─ {id: <erin>, tenant_id: <acme>, grant: {actions: [/loft.AssetService/Get]}, scope: "share:0193…"}
+       ◀─ {id: <erin>, tenant_id: <acme>, grant: {actions: [/loft.AssetService/Get]}, scope: "share:0193…", credential_id: <the key>}
 loft   ─ Reaches(erin) covers it, and so does the key; the share lists the asset → served
 ```
 

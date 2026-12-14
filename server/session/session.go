@@ -310,6 +310,14 @@ func (s *Store) Get(ctx context.Context, key string) (authsession.Session, error
 		Id:       pdid.Id(h.Id).String(),
 		TenantId: tenantOf(h.TenantId),
 		Grant:    decode(v.Grant),
+
+		// Which session this is: the row's identifier, which names it on the
+		// trail ([Minted], [Used], [Ended]) and to a console listing them, and
+		// is nothing of the cookie. `authsession` carries it to the frame
+		// (`frame.Frame.CredentialId`). The one `Mint` hands [Store.Put] is
+		// not kept: the row's is of the session kind, which a fresh one of
+		// `Mint`'s is not (#280).
+		CredentialId: v.Id[:],
 	}
 	if v.DateAuthenticated != nil {
 		out.DateAuthenticated = *v.DateAuthenticated
