@@ -1162,7 +1162,7 @@ of it, and only a tenant newly nominated is read: a tenant's alias is as of when
 it was first read, since the layer is how the app calls roster as itself in a
 tenant and not where it reads a tenant's name. A read that failed keeps nothing
 of what is served, and its error is the answer for five seconds before roster
-is asked again; each call the layer makes has five seconds to be answered
+is asked again, unless it ended because its caller's context did; each call the layer makes has five seconds to be answered
 (`CallWait`), sooner where the caller's context ends first. B and C are read
 once.
 

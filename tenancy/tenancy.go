@@ -382,7 +382,8 @@ func (t *Tenancy) unknown(now time.Time) bool {
 // knowing is the tenants known, read again first where `again` says so -- by
 // one caller at a time, each asking `again` once it is its turn, so callers
 // that found them stale together read them once. Within [UnknownRetry] of a
-// read that failed, its error is the answer and roster is not asked.
+// read that failed, its error is the answer and roster is not asked -- but
+// for one that ended because its caller's context did, which keeps nothing.
 func (t *Tenancy) knowing(ctx context.Context, again func(now time.Time) bool) (map[pdid.Id]served, error) {
 	if again(t.now()) {
 		t.reading.Lock()
@@ -400,7 +401,12 @@ func (t *Tenancy) knowing(ctx context.Context, again func(now time.Time) bool) (
 			known, err := t.readAll(ctx, was)
 			t.mu.Lock()
 			if err != nil {
-				t.failed, t.failedAt = err, now
+				// A read ended by the caller's own context ending is the
+				// caller's doing, and nobody else is answered with it: it
+				// keeps nothing, as `standing` keeps nothing of one.
+				if ctx.Err() == nil {
+					t.failed, t.failedAt = err, now
+				}
 				t.mu.Unlock()
 
 				return nil, err

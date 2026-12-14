@@ -417,6 +417,39 @@ func TestAReadThatFailedIsAnsweredForFiveSecondsAndThenReadAgain(t *testing.T) {
 	x.Len(calls.of(rstr.TenantService_Get_FullMethodName), 2)
 }
 
+func TestAReadItsCallerCancelledKeepsNothingAndTheNextCallerReads(t *testing.T) {
+	x := require.New(t)
+	e := newExternal(t, exactly(oneShape))
+	calls := &calls{}
+	now := newClock()
+
+	// The first call to roster is cancelled by its caller while it is made.
+	ctx, cancel := context.WithCancel(t.Context())
+	cancelling := grpc.WithChainUnaryInterceptor(func(c context.Context, method string, req, reply any, cc *grpc.ClientConn, invoker grpc.UnaryInvoker, opts ...grpc.CallOption) error {
+		if c.Value(cancelKey{}) != nil {
+			cancel()
+			<-c.Done()
+			return status.FromContextError(c.Err()).Err()
+		}
+		return invoker(c, method, req, reply, cc, opts...)
+	})
+	ten, err := tenancy.New(tenancy.Config{Conn: e.Dial(t, calls.option(), cancelling), Key: e.Key, Tenant: "acme", Now: now.Now})
+	x.NoError(err)
+
+	_, err = ten.Serves(context.WithValue(ctx, cancelKey{}, true))
+	x.Equal(codes.Canceled, status.Code(err), "its own error")
+	x.Len(calls.of(rstr.TenantService_Get_FullMethodName), 1)
+
+	// At the same instant of the clock, the next caller asks roster.
+	served, err := ten.Serves(t.Context())
+	x.NoError(err)
+	x.Equal([]tenancy.Tenant{{Id: e.Acme, Alias: "acme"}}, served)
+	x.Len(calls.of(rstr.TenantService_Get_FullMethodName), 2)
+}
+
+// cancelKey marks the caller whose call is cancelled as it is made.
+type cancelKey struct{}
+
 func TestATenantKnownIsNotReadAgainWhenTheNominationsAreListedAgain(t *testing.T) {
 	x := require.New(t)
 	ctx := t.Context()
