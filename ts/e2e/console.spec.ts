@@ -64,7 +64,7 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	// asserted -- `h1` says which deployment and never which tenant, because a name
 	// in both places is a name somebody has to keep in step.
 	const head = page.locator('nav button.head')
-	await expect(page).toHaveURL(/\/tenant\/@fabrikam\/tenant$/)
+	await expect(page).toHaveURL(/\/tenant\/@fabrikam$/)
 	await expect(head).toHaveText('fabrikam')
 	await expect(page.locator('.console-brand h1')).toHaveText('roster')
 
@@ -97,7 +97,7 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	await page.goBack()
 	await expect(page).toHaveURL(/\/tenant$/)
 	await page.goForward()
-	await expect(page).toHaveURL(/\/tenant\/@fabrikam\/tenant$/)
+	await expect(page).toHaveURL(/\/tenant\/@fabrikam$/)
 	await page.reload()
 	await expect(head).toHaveText('fabrikam')
 
@@ -113,7 +113,10 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	// The old Hosts address opens the tenant settings section.
 	await expect(page.locator('nav').getByRole('button', { name: 'hosts', exact: true })).toHaveCount(0)
 	await page.goto(new URL('/tenant/@fabrikam/host', base).href)
-	await expect(page).toHaveURL(/\/tenant\/@fabrikam\/tenant#hosts$/)
+	await expect(page).toHaveURL(/\/tenant\/@fabrikam#hosts$/)
+	await page.goto(new URL('/tenant/@fabrikam/tenant?q=fabrikam#hosts', base).href)
+	await expect(page).toHaveURL(/\/tenant\/@fabrikam\?q=fabrikam#hosts$/)
+	await page.getByRole('searchbox', { name: 'Search hosts' }).fill('')
 	await expect(page.getByRole('region', { name: 'Configuration' })).toBeAttached()
 	const hosts = page.getByRole('region', { name: 'Hosts', exact: true })
 	const names = hosts.getByRole('table', { name: 'Host list' })
@@ -143,7 +146,7 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	await expect(page.getByRole('dialog', { name: 'Host proofs' })).toBeVisible()
 
 	await page.goto(new URL('/tenant/@fabrikam/connection?q=example', base).href)
-	await expect(page).toHaveURL(/\/tenant\/@fabrikam\/tenant\?connectionQ=example#connections$/)
+	await expect(page).toHaveURL(/\/tenant\/@fabrikam\?connectionQ=example#connections$/)
 	await expect(page.locator('nav').getByRole('button', { name: 'connections', exact: true })).toHaveCount(0)
 	await expect(hostSearch).toHaveValue('')
 	const connections = page.getByRole('region', { name: 'Connections', exact: true })
@@ -157,7 +160,7 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	await expect(connections.getByRole('row', { name: /example-oidc/ })).toBeVisible()
 
 	await page.goto(new URL('/tenant/@fabrikam/maildomain?q=other', base).href)
-	await expect(page).toHaveURL(/\/tenant\/@fabrikam\/tenant\?mailDomainQ=other#mail-domains$/)
+	await expect(page).toHaveURL(/\/tenant\/@fabrikam\?mailDomainQ=other#mail-domains$/)
 	await expect(page.locator('nav').getByRole('button', { name: 'mail domains', exact: true })).toHaveCount(0)
 	const domains = page.getByRole('region', { name: 'Mail domains', exact: true })
 	await expect(domains.getByRole('searchbox', { name: 'Search mail domains' })).toHaveValue('other')

@@ -4,7 +4,6 @@ import { createContext, useContext, type ReactNode } from 'react'
 import type { RowLink } from '#lib/alias-table.js'
 
 const paths = {
-	tenant: 'tenant',
 	holders: 'holder/{-$item}',
 	apps: 'app',
 	sites: 'site/{-$item}',
@@ -14,7 +13,7 @@ const paths = {
 	trail: 'trail',
 } as const
 
-export type TenantScreen = keyof typeof paths
+export type TenantScreen = 'tenant' | keyof typeof paths
 export type Screen = TenantScreen | 'tenants' | 'you'
 
 type ConsoleSearch = { q?: string | undefined; connectionQ?: string | undefined; mailDomainQ?: string | undefined }
@@ -49,7 +48,7 @@ const root = createRootRoute({
 				url.searchParams.delete('q')
 				url.searchParams.set(searchField, filter)
 			}
-			throw redirect({ href: `${base}/tenant/${alias}/tenant${url.search}#${section}`, replace: true })
+			throw redirect({ href: `${base}/tenant/${alias}${url.search}#${section}`, replace: true })
 		}
 		const canonical = canonicalPath(path)
 		if (canonical !== path) throw redirect({ href: base + canonical + url.search + url.hash, replace: true })
@@ -59,14 +58,14 @@ const root = createRootRoute({
 const home = createRoute({ getParentRoute: () => root, path: '/', staticData: { screen: 'tenants' } })
 const tenants = createRoute({ getParentRoute: () => root, path: 'tenant', staticData: { screen: 'tenants' } })
 const you = createRoute({ getParentRoute: () => root, path: 'you', staticData: { screen: 'you' } })
-const tenant = createRoute({ getParentRoute: () => tenants, path: '@{$tenant}' })
+const tenant = createRoute({ getParentRoute: () => tenants, path: '@{$tenant}', staticData: { screen: 'tenant' } })
 
-function tenantRoute<S extends TenantScreen>(screen: S) {
+function tenantRoute<S extends keyof typeof paths>(screen: S) {
 	return createRoute({ getParentRoute: () => tenant, path: paths[screen], staticData: { screen } })
 }
 
 const routeTree = root.addChildren([home, you, tenants.addChildren([tenant.addChildren([
-	tenantRoute('tenant'), tenantRoute('holders'),
+	tenantRoute('holders'),
 	tenantRoute('apps'), tenantRoute('sites'), tenantRoute('teams'),
 	tenantRoute('groups'), tenantRoute('roles'), tenantRoute('trail'),
 ])])])
@@ -74,8 +73,9 @@ const routeTree = root.addChildren([home, you, tenants.addChildren([tenant.addCh
 function canonicalPath(pathname: string): string {
 	const [root, alias, resource, ...suffix] = pathname.split('/').slice(1)
 	if (root !== 'tenants' && root !== 'tenant') return pathname
-	const route = Object.keys(paths).find((key): key is TenantScreen => key === resource)
+	const route = Object.keys(paths).find((key): key is keyof typeof paths => key === resource)
 	const next = ['/tenant', ...(alias === undefined ? [] : [alias.replace(/^%40/i, '@')])]
+	if (alias?.match(/^(?:@|%40).+/i) && resource === 'tenant' && suffix.every((part) => part === '')) return next.join('/')
 	if (resource !== undefined) next.push(route === undefined ? resource : paths[route].split('/')[0]!, ...suffix)
 	return next.join('/')
 }
@@ -151,6 +151,7 @@ export function setAdminSearch(text: string, field: keyof ConsoleSearch = 'q'): 
 export function adminPath(screen: Screen, alias?: string | null, item?: string) {
 	if (screen === 'you') return linkOptions({ to: '/you' })
 	if (screen === 'tenants' || !alias) return linkOptions({ to: '/tenant' })
+	if (screen === 'tenant') return linkOptions({ to: '/tenant/@{$tenant}', params: { tenant: alias } })
 	return linkOptions({ to: `/tenant/@{$tenant}/${paths[screen]}` as const, params: { tenant: alias, item } })
 }
 
