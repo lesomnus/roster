@@ -56,7 +56,8 @@ and one in the app's process are the same calls. A connection held open for
 the stream is dialed with a keepalive -- `grpc.WithKeepaliveParams`, a ping
 every thirty seconds and ten seconds' wait -- since without one a path that goes
 dark is not noticed and the follower hears nothing more, with nothing to say
-so; [operating.md](operating.md) says what roster allows a client that pings. `As` is the app's because who
+so; [operating.md](operating.md) says what roster allows a client that pings,
+and `tenancy.Dial` dials with exactly that. `As` is the app's because who
 an app is at roster is its shape ([apps.md](apps.md)), and the package holds no
 key:
 
@@ -66,11 +67,19 @@ key:
 | a tenant key (C) | `authorization: Bearer rt_…`, whose tenant is the directory |
 | roster in its own process | payday's Plain, naming the app's holder: `@<the directory>/<its alias>` |
 
+An app holding a key has `tenancy` write it ([apps.md](apps.md) § *One client
+for all three*): it reads the shape off the key's prefix, finds the tenants the
+app serves, and answers `As` for one of them. Roster in the app's own process
+holds no key, and its `As` is written by hand:
+
 ```go
-// A deployment key: the tenant that nominated it, by `roster-at`.
+// A key, of either kind: the first two rows.
+t, err := tenancy.New(tenancy.Config{Conn: conn, Key: key})
+accounts, err := standing.New(standing.Config{Conn: conn, As: t.As(acme)})
+
+// roster in the app's own process: payday's Plain, naming the app's holder.
 as := func(ctx context.Context) (context.Context, error) {
-	ctx = auth.BearerProvider(key).Provide(ctx)
-	return metadata.AppendToOutgoingContext(ctx, rstr.HeaderAt, rstr.AtTenant("acme")), nil
+	return auth.PlainProvider(rstr.AtTenant("home") + "/loft").Provide(ctx), nil
 }
 ```
 

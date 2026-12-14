@@ -1109,37 +1109,83 @@ trail  ─ actor erin, caller @acme/loft, presence roster-as:<the delegation>
 
 ## One client for all three
 
-An app's business logic wants to say *as this tenant, call roster* or *as this
-tenant, call levyan*. Which credential and which header that takes is the shape's,
-and can be decided from the key and from roster rather than from configuration:
+An app's business logic wants to say *as this tenant, call roster*. Which
+credential and which header that takes is the shape's, and is decided from the
+key and from roster rather than from configuration: the key's prefix says how
+to authenticate, roster says which tenants. `tenancy` is that layer, a package
+an app imports:
 
 ```go
-// What business logic sees.
-type Tenancy interface {
-	// The tenants this instance serves.
-	Serves(ctx context.Context) ([]pdid.Id, error)
-	// A context whose calls to roster are answered as this app's holder in tenant.
-	Roster(ctx context.Context, tenant pdid.Id) (context.Context, error)
-	// A token naming this app's holder in tenant, for calling app.
-	Token(ctx context.Context, tenant pdid.Id, app string) (string, error)
-}
+conn, err := tenancy.Dial("roster.example.com:443", tenancy.Dialing{})
+t, err := tenancy.New(tenancy.Config{Conn: conn, Key: key})
 
-var ErrNotServed = errors.New("this instance does not serve that tenant")
+served, err := t.Serves(ctx)           // the tenants this instance serves, by alias
+ctx, err = t.Roster(ctx, tenant)       // calls answered as the app's holder there
+accounts, err := standing.New(standing.Config{Conn: conn, As: t.As(tenant)})
 ```
 
-- **The prefix says how to authenticate.** `rt_` is C: one tenant, read from
-  `MeService.Get`, and `Roster()` is the bearer alone. `rk_` is A or B: the
-  bearer and `roster-at`.
-- **roster says which tenants.** For an `rk_`, `NominationService/List` asked as
-  the key answers its own nominations and nobody else's -- roster holds a key to
-  its own `borrower_id` (`server/core/nomination.go`) -- and `roster-at: @<tenant>`
-  names any of them with no `Host` to look up. One tenant is B, several is A --
-  the same binary, a different key. A key cannot **watch** them (a watch names
-  rows by reference); it lists again, which the account app does when a name
-  arrives for a tenant it has not read. The account app and `ldap serve` are this
-  layer, written twice.
-- **`Token()`** is `DelegationService/Exchange`, asked narrowed to the tenant,
-  for the app's holder there; in C, the same call with the `rt_`.
+It is given a connection and one key -- or `Keys`, a tenant's alias to its own
+`rt_`, for several tenants each with a key of its own -- and asks roster nothing
+until it is asked. **The prefix says the shape**, and what it asks roster in
+each:
+
+- **An `rk_`** with no `Tenant` is A: the tenants are the key's own
+  nominations. `NominationService/List`, asked as the bare key, answers its own
+  nominations and nobody else's -- roster holds a key to its own `borrower_id`
+  (`server/core/nomination.go`) -- every page of them; then each one's alias by
+  `TenantService/Get`, asked as the app there (`roster-at: @<tenant>`, which
+  names it with no `Host` to look up). A tenant whose read fails -- the holder
+  it nominated suspended, or its role narrowed, which are the tenant's own to
+  do -- is said once at `WARN` and left out, rather than failing the app for
+  every other tenant.
+- **An `rk_`** with a `Tenant` is B: one tenant, by alias or identifier, read
+  once by `TenantService/Get` at `roster-at` naming it. Nothing is listed. The
+  same binary as A, a different configuration.
+- **An `rt_`** is C: the tenant's own key, whose tenant is the key's, by
+  `MeService/Get`, and its alias by `TenantService/Get`, once.
+- **`Keys`** is each tenant read by `TenantService/Get` by its alias, as its
+  key; one whose read fails is left out, as in A.
+
+`Roster` answers a context whose calls are answered as the app's holder in that
+tenant: the bearer, and for an `rk_` `roster-at` naming the tenant by
+identifier, written into the outgoing metadata, so it needs no interceptor and
+works on any connection. A tenant this instance does not serve is
+`ErrNotServed`. `As` is the same in the shape `standing` and `reach` take.
+
+**What is known is kept, and asked again by need.** A key cannot **watch** its
+nominations (a watch names rows by reference), so it lists them again: `Serves`
+answers what was read within the last minute (`ServedTtl`), and `Roster` for a
+tenant not among those known reads them again, no more often than every five
+seconds (`UnknownRetry`) -- so a tenant that installs the app is found when one
+of its people arrives. Listed again, a tenant already known keeps what was read
+of it, and only a tenant newly nominated is read: a tenant's alias is as of when
+it was first read, since the layer is how the app calls roster as itself in a
+tenant and not where it reads a tenant's name. A read that failed keeps nothing
+of what is served, and its error is the answer for five seconds before roster
+is asked again, unless it ended because its caller's context did; each call the layer makes has five seconds to be answered
+(`CallWait`), sooner where the caller's context ends first. B and C are read
+once.
+
+**A refusal says what to allow.** Where roster refuses the listing or a read,
+the error names the method the key or the app's role lacks, and
+`tenancy.MethodsOf(config)` is the methods the layer calls in that shape, from
+which an install's `--allow` is built beside `standing.Methods` and
+`reach.Methods`.
+
+**`Dial`** is the connection an app would otherwise assemble: TLS 1.2 at least
+against the system's roots or a `Ca` of its own, or `Insecure`; and the
+keepalive a follower of the stream is told to use ([operating.md](operating.md)
+§ *A stream held open*), a ping every thirty seconds and ten seconds' wait, with
+no ping while no stream is open. It injects no credential.
+
+The account app and `ldap serve` are this layer, written twice, and are not
+its callers yet; nor are `login` and `scim`, which hold a third and a fourth
+copy of the dial. Making them its callers is a change of its own.
+
+**No token for another app.** This section drew a `Token` beside `Roster`, over
+`DelegationService/Exchange`, naming the app's holder in a tenant for calling
+another app. Nothing in this repository but a test calls `Exchange`, and none
+of the apps built on roster does, so it is left out until something calls it.
 
 What this layer **cannot** hide, and should not try to:
 
@@ -1213,7 +1259,8 @@ no app sweeps a ledger it shares.
 | `server/core/handsover.go` | `Role.HandsOver`: which of a list of methods hand over more than they read as, for an app's own page that binds a role |
 | `server/core/apikey.go`, `server/keys/service.go` | a key for an app: minted as the person, listed and ended by the app, answered to it alone by `Introspect` |
 | `proto/app/consent.proto`, `server/core/consent.go` | an app's ledger of consent, and why every act is a row |
-| `account/account.go`, `ldap/ldap.go` | two consumers in the A shape |
+| `tenancy/tenancy.go`, `tenancy/dial.go` | the layer an app calls roster through: the shape by the key's prefix, the tenants it serves, and the dial |
+| `account/account.go`, `ldap/ldap.go` | two consumers in the A shape, each the layer written again |
 | `ts/lib/tenant/apps.tsx` | the *apps* tab, in both consoles |
 | `docker/flow.sh` | an access token for one API, naming the client that asked for it |
 | [login.md](login.md) § *What a front door needs* | the same arrangement from the Login App's side |

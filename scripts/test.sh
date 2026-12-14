@@ -107,13 +107,18 @@ go tool pd gen --check --ts .
 # App import it, so anything it reaches, they reach. It writes the two headers,
 # and takes their names from `rstr` (#710).
 #
+# And `tenancy/`, the layer an app writes to call roster as one tenant or
+# another: the tenants it serves, and the context a call goes out with (#710).
+# It is what an app in another repository imports first, so it reaches roster
+# as one does.
+#
 # `rostertest/` is on the other side: roster itself for a test, built from
 # `cmd` and `cli`, so a consumer that imported it would reach roster around
 # the wire as surely as one importing `cmd`. Their tests stand it up, which
 # this reads nothing of: it reads a package's own imports. And `idptest/`
 # beside it: a package for tests is no client's to link outside one.
 echo "== the consumers reach roster only over the wire"
-for pkg in ./account/ ./arrives/ ./frontdoor/ ./ldap/ ./login/ ./reach/ ./scim/ ./standing/ ./terminal/; do
+for pkg in ./account/ ./arrives/ ./frontdoor/ ./ldap/ ./login/ ./reach/ ./scim/ ./standing/ ./tenancy/ ./terminal/; do
 	if go list -f '{{join .Imports "\n"}}' "${pkg}" | grep -E '^github.com/lesomnus/roster/(internal|cmd|server/|rostertest$|idptest$)' | grep -v '^github.com/lesomnus/roster/server/front$'; then
 		echo "${pkg} imports a server package; it is a consumer and reaches roster over the wire" >&2
 		exit 1
