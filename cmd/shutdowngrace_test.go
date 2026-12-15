@@ -198,8 +198,11 @@ func graceDial(t *testing.T, addr string) *grpc.ClientConn {
 // calls through the first of them.
 //
 // Read from the deadline each listener is given and not from a stopwatch:
-// every listener begins its stop before any has finished one, and all of them
-// are given the one deadline.
+// every listener begins its stop before one that holds a stream has finished
+// its own, and all of them are given the one deadline. Only those two, since
+// each stop runs in a goroutine of its own: the control listener holds nothing
+// here and is stopped as soon as it is asked, which may be before another's
+// goroutine has run, and is no listener that another waited for.
 func TestStoppingIsOneGraceForEveryListener(t *testing.T) {
 	x := require.New(t)
 	ctx := t.Context()
@@ -236,13 +239,14 @@ func TestStoppingIsOneGraceForEveryListener(t *testing.T) {
 	said := stops.all()
 	began := map[string]time.Time{}
 	for i, v := range said {
-		if v.stopped {
+		switch {
+		case !v.stopped:
+			began[v.listener] = v.until
+		case v.listener != "control":
 			for _, w := range said[i+1:] {
 				x.True(w.stopped, "%s began its stop after %s had finished its own: %v", w.listener, v.listener, said)
 			}
-			break
 		}
-		began[v.listener] = v.until
 	}
 	for _, name := range []string{"grpc", "control", "admin"} {
 		x.Contains(began, name, "%s was not stopped with the others: %v", name, said)
