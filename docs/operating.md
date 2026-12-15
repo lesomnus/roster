@@ -3851,7 +3851,8 @@ A template is copied once. `TenantService/Provision` writes the tenant with
 its `config`, its connections, its hosts with `{alias}` replaced -- unproved,
 as any name the deployment writes, and so a name the front doors answer at --
 and each app installed as `roster app install --file … --administer admin`
-installs it, in one transaction; nothing it writes is declared, so the rows are
+installs it -- each that serves methods of its own, and one that serves none
+with nobody to administer it -- in one transaction; nothing it writes is declared, so the rows are
 the tenant's, and a template changed or taken out later changes no tenant made
 before. A deployment with no templates answers every `Provision` that it
 declares none of that name.

@@ -89,7 +89,8 @@ type Provisioning func(ctx context.Context, drv dialect.Driver, write func(ctx c
 // puts it back: true of the deployment at work in its own process and of an
 // operator, false of a key ([coreTenant.Install]). It answers the release the
 // tenant is recorded at and what was written, a sentence each, as the command
-// says it; an app no document declares is [ErrUndeclared].
+// says it; an app no document declares is [ErrUndeclared], and somebody in
+// `administer` for an app whose document serves nothing is [ErrServesNothing].
 //
 // A function of `cmd`'s for [Fronting]'s reasons: an app's document is read by
 // `cli`, which this package does not import, and what is written is written
@@ -106,6 +107,15 @@ type Installed struct {
 // ErrUndeclared is an [Installing] asked for an app no document of `apps`
 // declares, which each verb refuses in words of its own.
 var ErrUndeclared = errors.New("no document of apps declares it")
+
+// ErrServesNothing is an [Installing] asked to have somebody administer an app
+// whose document serves nothing of its own, answered before anything is
+// written: what an administrator of an app is handed is the app's own methods
+// and roster's verbs over what is the app's, and such an app has neither. Each
+// verb meets it in its own way: `Install` refuses it on `administer`, which
+// its caller named, and `Provision` installs the app with nobody to
+// administer it, since nobody asked it for anybody.
+var ErrServesNothing = errors.New("its document serves nothing of its own, so nobody is given it to administer")
 
 // The deployment's own work, with the caller beside it.
 
@@ -278,6 +288,16 @@ func (s coreTenant) fill(work context.Context, drv dialect.Driver, at app.Server
 	// nothing for `mends` to decide: true, as the command.
 	for _, a := range t.Apps {
 		_, err := s.rules.Installing(work, drv, id, v.GetAlias(), a, [][]byte{admin}, true)
+		if errors.Is(err, ErrServesNothing) {
+			// `admin` is the deployment's choice and not the caller's, made
+			// so that the tenant's administrator holds what each app serves;
+			// an app that serves nothing has nothing of its own to hand on,
+			// so it is installed with nobody administering it. Refused, the
+			// caller was refused on `administer`, a field it never sent. It
+			// is answered before anything is written, so the transaction
+			// goes on.
+			_, err = s.rules.Installing(work, drv, id, v.GetAlias(), a, nil, true)
+		}
 		if errors.Is(err, ErrUndeclared) {
 			return status.Errorf(codes.FailedPrecondition, "template: installs %s, and no document of apps: declares it", a)
 		}
