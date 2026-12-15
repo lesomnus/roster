@@ -583,6 +583,35 @@ func (s coreApiKey) Erase(ctx context.Context, req *app.ApiKeyRef) (*app.ApiKeyE
 	return s.ApiKeyServiceServer.Erase(ctx, req)
 }
 
+// Renounce ends the key the call was made with, as its person ends one of
+// their own: through [coreApiKey.Erase], so the row is erased as `Erase`
+// erases it -- the key is no token at the next asking, and its name is free
+// for the next one to take, which a terminal signing in again under the same
+// name needs. Not [coreApiKey.Revoke], which keeps the name.
+//
+// Which key is the frame's (`frame.Frame.CredentialId`), for a tenant's key
+// presented as the bearer and nothing else ([keys.Renounced]). The request
+// names nobody, so it cannot be pointed at another key, of the person's or
+// anybody's: two keys of one person each end only themselves.
+//
+// It is on the trail as itself, on the key's row: the write is filed under
+// the method being served.
+//
+// The moment answered is when the erase came back, and the key was no token
+// from before it.
+func (s coreApiKey) Renounce(ctx context.Context, _ *app.ApiKeyRenounceRequest) (*app.ApiKeyRenounceResponse, error) {
+	id, err := keys.Renounced(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if _, err := s.Erase(ctx, app.ApiKeyRef_builder{Id: id}.Build()); err != nil {
+		return nil, err
+	}
+
+	return app.ApiKeyRenounceResponse_builder{DateErased: timestamppb.Now()}.Build(), nil
+}
+
 // reaches is `mayReach` on the holder of the key a reference names, read
 // through the wall first so a key outside the caller's tenant is `NotFound`
 // before anybody is compared.

@@ -758,6 +758,16 @@ call came with: to show it, or to end it. So an app ends the key it was handed
 -- a task's, once the task is done -- by the identifier it was answered, with
 `Revoke` or `Erase` as itself, and no list and nobody picking from one.
 
+**A terminal's sign-out** ends the key its sign-in was handed. A key of
+roster's ends itself by being presented: `ApiKeyService/Renounce` takes
+nothing, ends the key the call was made with whatever its list names, and
+erases it as `Erase` does, so its name is free for the next sign-in --
+`roster sign-out` is that call, and then removes the file `sign-in --out`
+wrote ([usage/ways-in.md](usage/ways-in.md) § *Signing a terminal out*). A key
+for the app is no credential at roster and is not presented there: its
+sign-out is the app's, which ends it by the identifier `Introspect` answered,
+with `Erase` as itself, and the name comes free the same way.
+
 The whole of it, as Loft:
 
 ```

@@ -178,6 +178,10 @@ func TestNothingTheWallIsWaivedForCanNameAnybody(t *testing.T) {
 	// check refuses. Both scopes -- one session, and every credential.
 	x.Contains(waived, app.MeService_SignOutEverywhere_FullMethodName)
 
+	// And a key ending itself, which is `SignOut` for a key: its request
+	// names nobody, and the loop above read it for that.
+	x.Contains(waived, app.ApiKeyService_Renounce_FullMethodName)
+
 	// `AuthService` is asked directly rather than through the loop, because the
 	// loop reads the **data plane's** descriptors and this service is
 	// registered on the control listener alone. Which is also how it went

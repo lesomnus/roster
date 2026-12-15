@@ -192,6 +192,14 @@ func NewCmdEntities(c *cmd.Config) xli.Commands {
 		panic(err)
 	}
 
+	// And `sign-out`, the sibling of `sign-in`, on the same connection: it
+	// ends the key that connection is made with (`newCmdSignOut`).
+	out := newCmdSignOut(c)
+	out.Handler = xli.Chain(wireOnly(c, t), out.Handler)
+	if err := t.Add("sign-out", out); err != nil {
+		panic(err)
+	}
+
 	overlays(t)
 	handsOverSaid(t)
 	nowhere(t)

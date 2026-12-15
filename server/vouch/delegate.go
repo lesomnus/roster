@@ -215,8 +215,11 @@ func (s *Server) mayDelegate(ctx context.Context, methods []string) error {
 		return nil
 	}
 
+	// As the credential named it ([keys.Named]): a key may end itself
+	// whatever its list says, and that is not something it hands out.
+	named := keys.Named(f)
 	for _, m := range methods {
-		if !f.Grant.Allows(m) {
+		if !named.Allows(m) {
 			return status.Errorf(codes.PermissionDenied,
 				"methods: you may not call %s, so you may not hand it out", quote.Sent(m))
 		}

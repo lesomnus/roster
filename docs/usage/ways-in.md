@@ -392,6 +392,32 @@ first one:
   can see who is signed in. `account/device.go` says why roster itself answers
   none of it.
 
+#### Signing a terminal out
+
+```sh
+roster sign-out
+```
+
+ends the key this terminal calls with, and then removes it from the file
+`sign-in --out` wrote, where `client.auth.credential` reads it as
+`${file:…}`. The key first: it is `ApiKeyService/Renounce`, which takes nothing
+and ends the key the call was made with, **whatever its list names** -- a key
+asked for with nothing but `/roster.MeService/Get` signs out all the same,
+because ending yourself hands nobody anything. It is erased as `Erase` erases
+one, so it is no token at the next asking and the next `sign-in --name laptop`
+takes the name again. The file second, and where that fails the command says
+the key is already ended; a key configured as it is, or from the environment,
+is ended and nothing is removed, which it says.
+
+It ends that key and no other: the request has nothing to name one with. And
+only a tenant's key: the command refuses, before it calls anything, where the
+configured credential is not an `rt_`, and roster refuses the rest,
+`FailedPrecondition`, each naming what ends it -- a deployment's key is ended
+where it was made, a call through a delegation is ended by
+`DelegationService/Revoke`, a console's session by `AuthService/SignOut`. A key
+for an app is no credential at roster, and its sign-out is the app's
+([../apps.md](../apps.md) § *Giving an app's users API tokens*).
+
 #### For an app
 
 `--app` names the app the key is for (§ *A key for an app*), by its alias in
@@ -1069,6 +1095,13 @@ and removes it from live reads. The trail keeps the erased row.
 The holder's Keys menu offers two API actions. `Revoke` calls
 `ApiKeyService/Revoke`, which keeps the row visible with its revocation time
 and permanently rejects its token. `Erase` also removes the row from the list.
+
+`Revoke` keeps the key's name taken, since the row stays; `Erase` frees it for
+another key of the person's. Both name a key by reference, and are called by a
+role that names them. A key ending **itself** is the third road, and names
+nothing: `ApiKeyService/Renounce`, which any key of a tenant's may call whatever
+its list names, ends the key the call was made with as `Erase` does --
+`roster sign-out` (§ *Signing a terminal out*).
 
 For a person rather than a key, there are three acts — separate because a role
 is a list of methods, and what you can grant is exactly what you can name:

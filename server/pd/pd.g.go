@@ -26287,6 +26287,14 @@ func (s guardedApiKey) Revoke(ctx context.Context, req *rstr.ApiKeyRevokeRequest
 	return s.ApiKeyServiceServer.Revoke(ctx, req)
 }
 
+func (s guardedApiKey) Renounce(ctx context.Context, req *rstr.ApiKeyRenounceRequest) (*rstr.ApiKeyRenounceResponse, error) {
+	if err := gate.Direct(ctx, rstr.ApiKeyService_Renounce_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ApiKeyServiceServer.Renounce(ctx, req)
+}
+
 // guardedBadge enforces method declarations on in-process calls too.
 type guardedBadge struct{ rstr.BadgeServiceServer }
 
@@ -33390,6 +33398,11 @@ func (s interceptApiKey) Issue(ctx context.Context, req *rstr.ApiKeyIssueRequest
 func (s interceptApiKey) Revoke(ctx context.Context, req *rstr.ApiKeyRevokeRequest) (*rstr.ApiKeyRevokeResponse, error) {
 	return grpcx.RunUnary(ctx, s.unary, s.ApiKeyServiceServer,
 		rstr.ApiKeyService_Revoke_FullMethodName, req, s.ApiKeyServiceServer.Revoke)
+}
+
+func (s interceptApiKey) Renounce(ctx context.Context, req *rstr.ApiKeyRenounceRequest) (*rstr.ApiKeyRenounceResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ApiKeyServiceServer,
+		rstr.ApiKeyService_Renounce_FullMethodName, req, s.ApiKeyServiceServer.Renounce)
 }
 
 func (s Intercept) Badge() rstr.BadgeServiceServer {

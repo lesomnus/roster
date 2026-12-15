@@ -59,7 +59,6 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/lesomnus/payday/auth"
-	"github.com/lesomnus/payday/frame"
 	"github.com/lesomnus/payday/grpcx"
 	"github.com/lesomnus/payday/pdid"
 
@@ -254,7 +253,15 @@ func Store(deployment app.Server, tenant app.Server) auth.TokenStore {
 			// What it may call, and nothing wider. An empty `methods` is
 			// `Grant`'s zero for actions, which allows nothing -- a key
 			// somebody forgot to fill in opens no door.
-			Grant: frame.Whole().To(v.Methods...),
+			//
+			// But for one method: ending itself, [Renounce], which every
+			// key may call whatever its list names, because ending yourself
+			// hands nobody anything. The one exception to *a credential
+			// narrows and never widens*, and this is one of the two places
+			// it is made; `cmd.Policy`'s waiver is the other. What reads
+			// the grant to say what a key holds reads it through [Named],
+			// which takes it off again.
+			Grant: grantOfKey(v.Methods),
 
 			// Carried so that a stream ends when the key does; see
 			// `auth.InterceptorStream`.
