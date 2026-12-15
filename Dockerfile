@@ -41,7 +41,7 @@ RUN npm run build
 # The Go of `go.mod`'s `toolchain`, to the patch: the binary pushed is compiled
 # by the Go every test ran on, and not by whichever 1.27 was newest the day the
 # image was built.
-FROM --platform=$BUILDPLATFORM golang:1.27.4 AS base
+FROM --platform=$BUILDPLATFORM golang:1.27.5 AS base
 
 WORKDIR /src
 

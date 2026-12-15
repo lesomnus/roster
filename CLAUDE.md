@@ -485,7 +485,7 @@ admin console (the operator who runs a deployment), the user console (a
 tenant's own administrator), the account app (a person and their own account)
 and the Login App's page (the sign-in screens an issuer sends a browser to).
 
-**The machine** needs Go as `go.mod` names it (`toolchain go1.27.4`, which a Go
+**The machine** needs Go as `go.mod` names it (`toolchain go1.27.5`, which a Go
 of 1.21 or later fetches itself) and Node 22 or later (payday's floor; CI and
 the image use 26). **The install step**, from the root:
 
