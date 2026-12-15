@@ -51,6 +51,30 @@ import (
 // Whichever way it goes after that, its erase is inside the transaction and
 // goes with it.
 //
+// # The rows it is taken on, and in what order
+//
+// A person's, for their ways in and what is written onto them; a tenant's,
+// for who administers it, the team of no site it names once and the one
+// connection its directory provisions through; a site's, for what is put in
+// it while it is erased; and a role's, for a binding of it made twice.
+//
+// Most writes take one. Where a person's and their tenant's are both taken --
+// a person suspended, erased or leaving when they are somebody who
+// administers the tenant -- it is the **person's first**, and the tenant's
+// inside it ([coreHolder.keepsTheirs]). Two transactions that take the same
+// two rows in opposite orders can each hold the one the other waits for, and
+// PostgreSQL ends one of them as a deadlock, which its caller was answered as
+// an internal failure: a suspension took the tenant's and then wrote the
+// person's, while an erase of the same person took the person's and then the
+// tenant's (#705). It is this way round because a person's row is written
+// before anything asks for the tenant's -- `MeService/Leave` signs them out
+// everywhere first (`server/me`), and cannot know whether the tenant's will be
+// asked for -- and a transaction cannot take a row before one it has already
+// written.
+//
+// No deadlock is asked again. One answered here is an order that is wrong,
+// and asking again would hide it.
+//
 // # And what it is not, which is where the first attempt went
 //
 // It is not the generated `Patch` with a version precondition and nothing else.

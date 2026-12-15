@@ -533,7 +533,8 @@ func (s coreHolder) erasesAcrossTheTenant(ctx context.Context, ref *app.HolderRe
 // suspends or erases them -- which may leave the tenant with nobody
 // administering it when they are somebody who does, through a binding across
 // the whole tenant. A person nobody can see is refused by the write itself,
-// which is asked as it always was.
+// which is asked as it always was. Where it locks, it locks the person's row
+// and then the tenant's, whichever write it is.
 func (s coreHolder) keepsTheirs(ctx context.Context, ref *app.HolderRef, what string, write func(next app.Server) error) error {
 	v, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{
 		Ref:    ref,
@@ -566,8 +567,20 @@ func (s coreHolder) keepsTheirs(ctx context.Context, ref *app.HolderRef, what st
 		}
 		could = grantsAdministration(held)
 	}
+	if !could || s.operators || inProcess(ctx) {
+		// [Core.keepsAdministered]'s own early road, taken before the
+		// person's row as well: what takes no lock there takes none here.
+		return s.keepsAdministered(ctx, tenant, could, what, write)
+	}
 
-	return s.keepsAdministered(ctx, tenant, could, what, write)
+	// The person's row, and the tenant's inside it: the order [Core.only]
+	// says, and the one an erase is in already when it arrives here.
+	// Suspending took the tenant's and then wrote the person's, so a
+	// suspension and an erase of one administrator at once each held what the
+	// other waited for (#705).
+	return s.only(ctx, who.Bytes(), func(next app.Server, tx dialect.Driver) error {
+		return s.over(next, tx).keepsAdministered(ctx, tenant, could, what, write)
+	})
 }
 
 // grantsOfGroup is what a group's bindings grant everybody in it, each at its
