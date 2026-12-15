@@ -14,6 +14,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/lesomnus/payday/frame"
 	"github.com/lesomnus/payday/pdid"
 
 	"github.com/lesomnus/roster/internal/moment"
@@ -220,6 +221,10 @@ func (s *Server) Redeem(ctx context.Context, req *app.VouchRedeemRequest) (*app.
 		return app.VouchDelegateResponse_builder{Verified: no()}.Build(), nil
 	}
 
+	if v.GetInvite() {
+		return s.redeemInvite(ctx, v, methods, req.GetDateExpired(), issuer)
+	}
+
 	// Spent whatever happens next, which is the whole of what single-use means:
 	// *used* is *not there*. And **only the caller that spent it** goes on --
 	// the erase answers who did, because a link is a first factor with no
@@ -279,11 +284,86 @@ func (s *Server) Redeem(ctx context.Context, req *app.VouchRedeemRequest) (*app.
 	return s.mint(ctx, res, holder, issuer, methods, req.GetDateExpired(), time.Now())
 }
 
+// redeemInvite is [Server.Redeem] of an invitation ([Server.link] has found
+// it, and it is of the caller's tenant).
+//
+// # Not spent
+//
+// Nothing is erased: it is good until they have a way in or it runs out, so
+// that somebody who opened it on a telephone and closed it can open it again
+// at a desk (`Link.invite`). Until then whoever holds the link is that person,
+// which is so of it before its first use too. So what ends it is asked here,
+// each time: whether they have a way in now ([NoWayIn]), and one who has is a
+// dead link; and whether an address of theirs routes, in a tenant that says
+// `routed_only` ([Addressed]), as `HolderService.Invite` asked it, since a
+// domain may have begun to route in between.
+func (s *Server) redeemInvite(ctx context.Context, v *app.Link, methods []string, until *timestamppb.Timestamp, issuer pdid.Id) (*app.VouchDelegateResponse, error) {
+	h := v.GetHolder()
+
+	// As the deployment's own read, for [NoWayIn]'s reason: it is a rule, and
+	// on this server the layer that narrows a list of keys to the caller's own
+	// is above the read.
+	none, err := NoWayIn(frame.Without(ctx), s.open, h.GetId())
+	if err != nil {
+		return nil, err
+	}
+	if !none {
+		return app.VouchDelegateResponse_builder{Verified: no()}.Build(), nil
+	}
+
+	if r, err := Addressed(ctx, s.open, h.GetTenant(), h.GetId()); err != nil {
+		return nil, err
+	} else if r.Holds() {
+		return app.VouchDelegateResponse_builder{Verified: no()}.Build(), nil
+	}
+
+	// A first factor like any other, as a recovery's is -- and with no way in,
+	// there is no second one to ask for.
+	res, err := s.answer(ctx, h, []string{KindLink}, nil, issuer)
+	if err != nil {
+		return nil, err
+	}
+	if !res.GetOk() {
+		return app.VouchDelegateResponse_builder{Verified: res}.Build(), nil
+	}
+
+	holder, err := pdid.From(h.GetId())
+	if err != nil {
+		return nil, err
+	}
+
+	// Proved now, which is what lets them set a first password of their own
+	// (`CredentialService/Set`) and connect an account (`IdentityService/
+	// Attest`), by the rules there are.
+	return s.mint(ctx, res, holder, issuer, methods, until, time.Now())
+}
+
 // link finds the row a token names, if it is the caller's and still open.
+//
+// # An invitation is the caller's tenant's, and not the caller's
+//
+// Every other kind is bound to the caller it was issued to. An invitation is
+// minted by an administrator or a product and spent by whichever front door
+// the person opens it at, so what binds it is the tenant: the person's, read
+// off the row, against the caller's, read off the frame. A caller of another
+// tenant -- and the deployment's own bare key, which is of none -- is answered
+// as for a token that is none. This read is through the unwalled server
+// ([Server.row]), so this comparison is the whole of what keeps one tenant's
+// front door from spending another's invitation.
 func (s *Server) link(ctx context.Context, token string, by pdid.Id) (*app.Link, error) {
 	v, err := s.row(ctx, token)
 	if err != nil {
 		return nil, err
+	}
+
+	if v.GetInvite() {
+		f, ok := frame.From(ctx)
+		if !ok || f.Tenant.IsZero() || v.GetAt() != "" || len(v.GetEmail().GetId()) != 0 || v.GetLeave() ||
+			subtle.ConstantTimeCompare(v.GetHolder().GetTenant().GetId(), f.Tenant.Bytes()) != 1 {
+			return nil, status.Error(codes.NotFound, "no such link")
+		}
+
+		return v, nil
 	}
 
 	if len(v.GetIssuedTo()) == 0 || by == pdid.Nil ||
@@ -378,6 +458,7 @@ func (s *Server) row(ctx context.Context, token string) (*app.Link, error) {
 			// holder's was last ended (`date_invalidated`, below).
 			DateCreated: z.Ptr(true),
 			Leave:       z.Ptr(true),
+			Invite:      z.Ptr(true),
 			// The address a link was mailed to, for the kind that is spent on
 			// whether it is still theirs and still proved (`leave.go`).
 			Email: app.EmailSelect_builder{
@@ -488,7 +569,7 @@ func (s *Server) SpendAt(ctx context.Context, token, at, tenant string) (*app.Vo
 	// another door's; and a name that has changed hands since the mint is
 	// caught by the tenant behind it, which is belt beside braces.
 	if v.GetAt() == "" || v.GetAt() != at || v.GetHolder().GetTenant().GetAlias() != tenant ||
-		len(v.GetEmail().GetId()) != 0 || v.GetLeave() {
+		len(v.GetEmail().GetId()) != 0 || v.GetLeave() || v.GetInvite() {
 		return no(), nil
 	}
 

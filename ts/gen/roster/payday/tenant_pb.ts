@@ -267,6 +267,10 @@ export type TenantConfig = Message<"roster.TenantConfig"> & {
    * (`/login`, `/callback`) and a path written here would be a second copy of
    * one of them. `server/core` refuses anything else on the way in.
    *
+   * Nor does roster build a URL of a front door's out of it. Whoever delivers
+   * an invitation (`HolderService.Invite`) writes the line itself, this origin
+   * and the account app's route: `<front_door>/invited?at=<tenant id>&token=<token>`.
+   *
    * @generated from field: string front_door = 2;
    */
   frontDoor: string;

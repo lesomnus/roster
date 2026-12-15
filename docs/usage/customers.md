@@ -46,6 +46,16 @@ Neither is written for you, deliberately. A command that created a person with a
 password would put a secret on the screen before there was anybody to give it to,
 and one that created them with permissions would decide something only you know.
 
+What there is instead, where nobody has a password to hand over and nobody knows
+what a provider will call them, is an **invitation**: a link roster mints for
+somebody with no way in yet and answers to you, for you to deliver. It signs
+them in, and they connect an account or set a password of their own from there
+([ways-in.md](ways-in.md) § *An invitation*):
+
+```sh
+roster --as admin holder invite '{"ref":{"slug":{"alias":"alice","tenant":{"alias":"newco"}}}}'
+```
+
 ### How much is written of anybody
 
 Everything a caller writes onto a row has a length. A write past it is refused

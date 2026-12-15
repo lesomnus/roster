@@ -24,7 +24,7 @@ const (
 )
 
 // Link is a way in that roster mints and somebody else delivers -- or, for two
-// of its four kinds, a proof of a mailbox that lets nobody in: an address
+// of its five kinds, a proof of a mailbox that lets nobody in: an address
 // confirmed (`email`), and an account deleted (`leave`).
 //
 // A magic link, and the machine behind a recovery: *a single-use opaque nonce
@@ -62,6 +62,7 @@ type Link struct {
 	xxx_hidden_Email       *Email                 `protobuf:"bytes,12,opt,name=email"`
 	xxx_hidden_At          string                 `protobuf:"bytes,8,opt,name=at"`
 	xxx_hidden_Leave       bool                   `protobuf:"varint,16,opt,name=leave"`
+	xxx_hidden_Invite      bool                   `protobuf:"varint,17,opt,name=invite"`
 	xxx_hidden_Secret      []byte                 `protobuf:"bytes,9,opt,name=secret"`
 	xxx_hidden_IssuedTo    []byte                 `protobuf:"bytes,10,opt,name=issued_to,json=issuedTo"`
 	xxx_hidden_DateExpired *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expired,json=dateExpired"`
@@ -132,6 +133,13 @@ func (x *Link) GetLeave() bool {
 	return false
 }
 
+func (x *Link) GetInvite() bool {
+	if x != nil {
+		return x.xxx_hidden_Invite
+	}
+	return false
+}
+
 func (x *Link) GetSecret() []byte {
 	if x != nil {
 		return x.xxx_hidden_Secret
@@ -195,6 +203,10 @@ func (x *Link) SetAt(v string) {
 
 func (x *Link) SetLeave(v bool) {
 	x.xxx_hidden_Leave = v
+}
+
+func (x *Link) SetInvite(v bool) {
+	x.xxx_hidden_Invite = v
 }
 
 func (x *Link) SetSecret(v []byte) {
@@ -357,6 +369,35 @@ type Link_builder struct {
 	//
 	// False by default, which is every link minted before the kind existed.
 	Leave bool
+	// Whether this link is an **invitation**: the fifth kind,
+	// `HolderService.Invite`'s, minted for somebody with no way in yet and
+	// spent by `Vouch.Redeem`.
+	//
+	// # Bound to the tenant, and not to who asked
+	//
+	// `issued_to` is whoever asked, as on every link, for the trail; and it is
+	// not what binds it. Who mints one is an administrator or a product, and who
+	// spends it is the front door the person opens it at, so it is spent by any
+	// caller of the person's own tenant that holds `Redeem`, and a caller of
+	// another tenant -- the deployment's own bare key among them, which is of
+	// none -- is answered as for a token that is none.
+	//
+	// # Not single use
+	//
+	// Spending it erases nothing. It is good until they have a way in -- an
+	// account connected, a password, a key: asked again at each spend, and one
+	// who has is a dead link -- or until it runs out, so that somebody who opened
+	// it on a telephone and closed it can open it again at a desk. What that
+	// means is said plainly: until then whoever holds the link is that person,
+	// which is so of it before its first use too. A second invitation of the
+	// same person erases the first.
+	//
+	// Every other door refuses it -- `Vouch.Redeem` for any other kind, the
+	// user console's `SpendAt`, `Vouch.Leave` and `Email.Confirm` -- and
+	// `Vouch.Redeem` reads it before it reads `issued_to`.
+	//
+	// False by default, which is every link minted before the kind existed.
+	Invite bool
 	// The verifier, never the link -- the shape `ApiKey` argued and every
 	// short-lived thing here has repeated: 256 bits from `crypto/rand` have no
 	// dictionary, so the hash is fast and unsalted, and it is also how the row is
@@ -373,6 +414,11 @@ type Link_builder struct {
 	// issued. Opaque bytes and never an edge; see `delegation.proto`.
 	//
 	// Not personal: a key's identifier, as bytes.
+	//
+	// Empty on an invitation the deployment made itself -- a command at the
+	// box, or a `TenantService/Provision` -- which no caller asked for: it is
+	// then nobody's to spend by this column, and an invitation is spent by its
+	// tenant and not by this column anyway (`invite`, above).
 	IssuedTo []byte
 	// When it stops working, and there is no such thing as one that does not.
 	//
@@ -393,8 +439,9 @@ type Link_builder struct {
 	// was read, the first of two recovery links asked for outlived the second
 	// being followed, and replaced the password it had handed over.
 	//
-	// It ends the three kinds that act for the person: a recovery, a hand into
-	// the user console (`at`) and a departure (`leave`). Not a verification
+	// It ends the four kinds that act for the person: a recovery, a hand into
+	// the user console (`at`), a departure (`leave`) and an invitation
+	// (`invite`). Not a verification
 	// (`email`), which signs nobody in and hands nothing over: somebody who
 	// changed their password a minute ago still reads their mailbox. What ends
 	// that one is what ends every kind -- whoever it is for erased or
@@ -411,6 +458,7 @@ func (b0 Link_builder) Build() *Link {
 	x.xxx_hidden_Email = b.Email
 	x.xxx_hidden_At = b.At
 	x.xxx_hidden_Leave = b.Leave
+	x.xxx_hidden_Invite = b.Invite
 	x.xxx_hidden_Secret = b.Secret
 	x.xxx_hidden_IssuedTo = b.IssuedTo
 	x.xxx_hidden_DateExpired = b.DateExpired
@@ -424,7 +472,7 @@ var File_app_link_proto protoreflect.FileDescriptor
 
 const file_app_link_proto_rawDesc = "" +
 	"\n" +
-	"\x0eapp/link.proto\x12\x06roster\x1a\x1aroster/payday/holder.proto\x1a\x0fapp/email.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\"\xab\x05\n" +
+	"\x0eapp/link.proto\x12\x06roster\x1a\x1aroster/payday/holder.proto\x1a\x0fapp/email.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\"\x8e\x06\n" +
 	"\x04Link\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\fB\v\xea\x82\x16\a\x10@(\x01\x82\x01\x00R\x02id\x12.\n" +
 	"\x06holder\x18\x02 \x01(\v2\x0e.roster.HolderB\x06\xf2\x82\x16\x02@\x01R\x06holder\x12-\n" +
@@ -432,6 +480,8 @@ const file_app_link_proto_rawDesc = "" +
 	"\x02at\x18\b \x01(\tB\f\xea\x82\x16\x02@\x01\xaa\xc1\x16\x02\x18\x00R\x02at\x12$\n" +
 	"\x05leave\x18\x10 \x01(\bB\x0e\xea\x82\x16\n" +
 	"@\x01\x82\x01\x05falseR\x05leave\x12&\n" +
+	"\x06invite\x18\x11 \x01(\bB\x0e\xea\x82\x16\n" +
+	"@\x01\x82\x01\x05falseR\x06invite\x12&\n" +
 	"\x06secret\x18\t \x01(\fB\x0e\xea\x82\x16\x040\x01@\x01\xaa\xc1\x16\x02\b\x01R\x06secret\x12)\n" +
 	"\tissued_to\x18\n" +
 	" \x01(\fB\f\xea\x82\x16\x02@\x01\xaa\xc1\x16\x02\x18\x00R\bissuedTo\x12G\n" +
@@ -439,16 +489,21 @@ const file_app_link_proto_rawDesc = "" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x8a\x01\x00R\vdateUpdated\x12D\n" +
 	"\vdate_erased\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x92\x01\x00R\n" +
 	"dateErased\x12H\n" +
-	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated:o\xca\xfc\x15-\x12\t\x82\x01\x00\x8a\x01\x00\x9a\x01\x00\x1a \x12\x04page\x1a\x10\n" +
+	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated:\xa9\x01\xca\xfc\x15]\x12\t\x82\x01\x00\x8a\x01\x00\x9a\x01\x00\x1a \x12\x04page\x1a\x10\n" +
 	"\fdate_created\x10\x0f\x1a\x06\n" +
-	"\x02id\x10\x01\x8a\xbb\x16:\b\x172%\n" +
+	"\x02id\x10\x01\x1a.\x12\x06holder\x1a\n" +
+	"\n" +
+	"\x06holder\x10\x02\x1a\x10\n" +
+	"\fdate_created\x10\x0f\x1a\x06\n" +
+	"\x02id\x10\x01\x8a\xbb\x16D\b\x172/\n" +
 	"\x10\n" +
 	"\x0e\n" +
 	"\fdate_created\n" +
 	"\x06\n" +
 	"\x04\n" +
 	"\x02id\x1a\x05\n" +
-	"\x03ref \x14(d\"\x0f\n" +
+	"\x03ref\x1a\b\n" +
+	"\x06holder \x14(d\"\x0f\n" +
 	"\rholder.tenantB&Z\x1fgithub.com/lesomnus/roster/rstr\x92\x03\x02\b\x02b\beditionsp\xe8\a"
 
 var file_app_link_proto_msgTypes = make([]protoimpl.MessageInfo, 1)

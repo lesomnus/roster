@@ -286,9 +286,15 @@ func newCmdControlEntities(c *cmd.Config) xli.Commands {
 	// call made as nobody, which every call at the box is. On the data
 	// plane's tree they go over the wire; this tree is local and nothing
 	// else, so here they could only refuse (#286).
+	//
+	// And `holder invite`: nothing redeems an invitation of an operator's.
+	// An operator signs in at the admin console with a password, and no front
+	// door spends a link for the control plane's tenant, so the link would be
+	// a way in nobody could open.
 	for _, path := range []string{
 		"tenant/add", "tenant/close", "tenant/restore", "tenant/provision", "tenant/install",
 		"consent/agree", "consent/withdraw", "consent/settled", "email/claim", "email/confirm",
+		"holder/invite",
 	} {
 		if err := t.Drop(path); err != nil {
 			// A path the schema no longer has, which is a mistake in this file

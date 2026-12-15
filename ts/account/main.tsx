@@ -168,6 +168,9 @@ function Account(props: { of: Providers; onSignOut: () => void; onLeft: (forgott
 				</div>
 				<div className="account-settings" id="account-details">
 				<SectionLayout maxWidth="var(--account-content-width)">
+				{v.identities.length === 0 && !v.credentials.some((c) => c.kind === 'password') && (
+					<NoWayIn connect={props.of.providers.length > 0} password={props.of.password} />
+				)}
 				<Profile own={own} alias={v.alias} provisioned={v.provisionedThrough} may={may} />
 				<Ways of={props.of} own={own} identities={v.identities} credentials={v.credentials} may={may} />
 				<Addresses own={own} may={may} />
@@ -192,6 +195,28 @@ function Account(props: { of: Providers; onSignOut: () => void; onLeft: (forgott
 				</div>
 			</main>
 		</div>
+	)
+}
+
+/**
+ * NoWayIn is said above the rest whenever the person signed in here has no
+ * account connected and no password: they are in by a link, or by a sign-in
+ * that will not come again, and cannot sign in again until they have one. Read
+ * from the record and not from how they came, so it is said until it is no
+ * longer so, and offers what the tenant offers.
+ */
+function NoWayIn(props: { connect: boolean; password: boolean }): React.ReactNode {
+	return (
+		<Section className="account-section no-way-in" aria-label="no way in yet">
+			<h2>you cannot sign in again yet</h2>
+			<p>
+				You have no way of your own to sign in: when this session ends, you cannot come back until you
+				{props.connect && props.password ? ' connect an account or set a password' : props.connect ? ' connect an account' : props.password ? ' set a password' : ' are given a way in'}.
+			</p>
+			{props.connect && <p><a href="#signs-in-with">connect an account</a></p>}
+			{props.password && <p><a href="#password">set a password</a></p>}
+			{!props.connect && !props.password && <p className="note">This organisation offers neither here; whoever administers it gives you one.</p>}
+		</Section>
 	)
 }
 
@@ -477,7 +502,7 @@ function Ways(props: {
 	}
 
 	return (
-		<Section className="account-section">
+		<Section className="account-section" id="signs-in-with">
 			<h2>signs in with</h2>
 			<Table>
 				<TableBody>
@@ -685,7 +710,7 @@ function Password(props: { own: Uint8Array; has: boolean; offered: boolean; may:
 	if (!props.has && !props.offered) return null
 
 	return (
-		<Section className="account-section">
+		<Section className="account-section" id="password">
 			<h2>password</h2>
 			{!allowed && <Needs method="/roster.CredentialService/Set" />}
 			{allowed && (

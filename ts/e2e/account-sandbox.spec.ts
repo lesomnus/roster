@@ -99,6 +99,23 @@ test('account sandbox previews MFA, empty, directory and limited states', async 
 	await expect(section(page, 'you').getByText('this needs a role naming /roster.HolderService/Update')).toBeVisible()
 })
 
+test('somebody with no way in is told above the rest until they have one', async ({ page }) => {
+	const banner = section(page, 'you cannot sign in again yet')
+	await page.goto(`${base}/?sandbox=account`)
+	await expect(page.getByRole('heading', { name: 'you', exact: true })).toBeVisible()
+	await expect(banner).toHaveCount(0)
+
+	await page.goto(`${base}/?sandbox=invited`)
+	await expect(banner).toBeVisible()
+	await expect(banner.getByRole('link', { name: 'connect an account' })).toBeVisible()
+	await expect(banner.getByRole('link', { name: 'set a password' })).toBeVisible()
+
+	// Said from the record: a password set, and it is gone.
+	await section(page, 'password').locator('input[name=next]').fill('a passphrase of my own choosing')
+	await section(page, 'password').getByRole('button', { name: 'set', exact: true }).click()
+	await expect(banner).toHaveCount(0)
+})
+
 test('account sandbox simulates providers and security keys without leaving the browser', async ({ page }) => {
 	await page.goto(`${base}/?sandbox=signed-out`)
 	await page.getByRole('link', { name: 'sign in with github' }).click()

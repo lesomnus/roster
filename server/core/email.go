@@ -650,6 +650,7 @@ func (s coreEmail) Confirm(ctx context.Context, req *app.EmailConfirmRequest) (*
 			IssuedTo:    z.Ptr(true),
 			DateExpired: z.Ptr(true),
 			Leave:       z.Ptr(true),
+			Invite:      z.Ptr(true),
 			// With the address, for [coreEmail.mailboxRouted] below.
 			Email: app.EmailSelect_builder{Address: z.Ptr(true), TenantId: z.Ptr(true)}.Build(),
 			// Whose claim it is, which for an ordinary verification is the row's
@@ -679,7 +680,11 @@ func (s coreEmail) Confirm(ctx context.Context, req *app.EmailConfirmRequest) (*
 		// mailed to as well, and is not a verification of it: spent here, it
 		// would be a departure somebody confirmed and nobody made (`link.proto`
 		// § `leave`).
-		l.GetLeave():
+		l.GetLeave(),
+		// Nor is an invitation, which names no address and is spent by
+		// `Vouch.Redeem` (`link.proto` § `invite`): read here as the others'
+		// kinds are, so that the discriminator is read on every door.
+		l.GetInvite():
 		return nil, no
 	}
 

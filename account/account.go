@@ -630,6 +630,8 @@ func (a *App) Handler() http.Handler {
 	// [App.asking].
 	m.HandleFunc("GET /redeem", a.asking(redeemAsk))
 	m.HandleFunc("POST /redeem", a.redeem)
+	m.HandleFunc("GET /invited", a.asking(invitedAsk))
+	m.HandleFunc("POST /invited", a.invited)
 	m.HandleFunc("POST /verify", a.verify)
 	m.HandleFunc("POST /claim", a.claim)
 	m.HandleFunc("POST /prove", a.prove)
@@ -676,7 +678,8 @@ func (a *App) Handler() http.Handler {
 //     minutes, as many as `arrives.StatesHeld`;
 //   - a recovery asked for, which mails a link;
 //   - a mailed link spent: one that recovers an account, one that confirms
-//     an address, one that deletes an account. Each is a secret, and its page
+//     an address, one that deletes an account, and an invitation, which
+//     whoever asked delivered. Each is a secret, and its page
 //     (the `GET`) spends nothing and asks roster nothing;
 //   - a terminal asking for a code, which is held here for a quarter of an
 //     hour, as many as [TerminalsWaiting], as a provider's round trip is.
@@ -694,6 +697,7 @@ var limited = []string{
 	"GET /login",
 	"POST /recover",
 	"POST /redeem",
+	"POST /invited",
 	"POST /confirm",
 	"POST /leave",
 	"POST /device/begin",
@@ -1857,6 +1861,36 @@ func (a *App) redeem(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// invited spends an invitation (`HolderService.Invite`) and signs the browser
+// in as the person it was minted for, and the browser lands on the account
+// page.
+//
+// Whoever asked for it delivered it, in its own words, as
+// `<config.front_door>/invited?at=<tenant id>&token=<token>`; this is the page
+// that line opens ([App.asking]), and the answer to it. A session, unlike a
+// recovery's: somebody invited has no password to be given back, and what
+// they need is to be in, to connect an account or set a password of their own
+// -- which the account page offers them whenever they have neither, and which
+// the sign-in this opens is fresh enough for (`CredentialService/Set`).
+//
+// The link is not spent by this: it is good until they have a way in, so one
+// opened on a telephone and closed opens again at a desk (`Link.invite`).
+func (a *App) invited(w http.ResponseWriter, r *http.Request) {
+	token, t, ok := a.answered(w, r)
+	if !ok {
+		return
+	}
+	if err := a.door.Redeem(t.on(r.Context()), w, token); err != nil {
+		if !errors.Is(err, frontdoor.ErrNotSignedIn) {
+			fmt.Fprintf(os.Stderr, "account: invitation at %s: %v\n", t.alias, err)
+		}
+		page(w, http.StatusNotFound, notInvited)
+		return
+	}
+
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
 // asking is where a mailed link lands: a page that says what the link does and
 // asks, and spends nothing. What the page posts is what acts.
 //
@@ -2411,6 +2445,23 @@ const confirmAsk = `<!doctype html><meta charset="utf-8"><title>confirm your add
 <p><button type="submit">this address is mine</button></p>
 </form>
 <p>Did not ask for this? Close this page, and do not confirm: the address would be recorded as somebody else's. Nothing has happened, and the link stops working by itself a few minutes after it was sent.</p></main>`
+
+// What an invitation asks before anything happens, and where one that is not
+// one ends.
+const invitedAsk = `<!doctype html><meta charset="utf-8"><title>you are invited</title>
+<main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem">
+<h1>You are invited</h1>
+<p>You were given an account here, and this link signs you in to it. Once in, connect an account you sign in with elsewhere, or set a password: until you do, this link is the only way in.</p>
+<form method="post" action="/invited?%s">
+<input type="hidden" name="token" value="%s">
+<p><button type="submit">sign me in</button></p>
+</form>
+<p>Not expecting this? Close this page: nothing has happened.</p></main>`
+
+const notInvited = `<!doctype html><meta charset="utf-8"><title>not invited</title>
+<main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem">
+<h1>This invitation is not one, or is no longer</h1>
+<p>It ends once you have a way to sign in of your own, and after the days it was good for. If you have one, <a href="/">sign in</a>; if not, ask whoever invited you for another.</p></main>`
 
 // What a recovery link ends at for somebody who holds a second factor.
 const noSecond = `<!doctype html><meta charset="utf-8"><title>not recovered</title>

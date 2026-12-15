@@ -63,6 +63,10 @@ func init() {
 	linkDescLeave := linkFields[2].Descriptor()
 	// entlink.DefaultLeave holds the default value on creation for the leave field.
 	entlink.DefaultLeave = linkDescLeave.Default.(bool)
+	// linkDescInvite is the schema descriptor for invite field.
+	linkDescInvite := linkFields[3].Descriptor()
+	// entlink.DefaultInvite holds the default value on creation for the invite field.
+	entlink.DefaultInvite = linkDescInvite.Default.(bool)
 	tenantFields := schema.Tenant{}.Fields()
 	_ = tenantFields
 	// tenantDescConfig is the schema descriptor for config field.

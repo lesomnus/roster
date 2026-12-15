@@ -45,6 +45,20 @@ func (_c *LinkCreate) SetNillableLeave(v *bool) *LinkCreate {
 	return _c
 }
 
+// SetInvite sets the "invite" field.
+func (_c *LinkCreate) SetInvite(v bool) *LinkCreate {
+	_c.mutation.SetInvite(v)
+	return _c
+}
+
+// SetNillableInvite sets the "invite" field if the given value is not nil.
+func (_c *LinkCreate) SetNillableInvite(v *bool) *LinkCreate {
+	if v != nil {
+		_c.SetInvite(*v)
+	}
+	return _c
+}
+
 // SetSecret sets the "secret" field.
 func (_c *LinkCreate) SetSecret(v []byte) *LinkCreate {
 	_c.mutation.SetSecret(v)
@@ -180,6 +194,10 @@ func (_c *LinkCreate) defaults() {
 		v := entlink.DefaultLeave
 		_c.mutation.SetLeave(v)
 	}
+	if _, ok := _c.mutation.Invite(); !ok {
+		v := entlink.DefaultInvite
+		_c.mutation.SetInvite(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -263,6 +281,10 @@ func (_c *LinkCreate) createSpec() (*Link, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Leave(); ok {
 		_spec.SetField(entlink.FieldLeave, field.TypeBool, value)
 		_node.Leave = value
+	}
+	if value, ok := _c.mutation.Invite(); ok {
+		_spec.SetField(entlink.FieldInvite, field.TypeBool, value)
+		_node.Invite = value
 	}
 	if value, ok := _c.mutation.Secret(); ok {
 		_spec.SetField(entlink.FieldSecret, field.TypeBytes, value)

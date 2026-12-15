@@ -744,6 +744,7 @@ func TestEveryVerbIsAReadAWayInOrAWriteAHookIsAskedAbout(t *testing.T) {
 		"/roster.HolderService/Disable",
 		"/roster.HolderService/Enable",
 		"/roster.HolderService/Invalidate",
+		"/roster.HolderService/Invite",
 		"/roster.HolderService/Portray",
 		"/roster.HolderService/Provision",
 		"/roster.HolderService/Realias",

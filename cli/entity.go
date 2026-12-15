@@ -375,6 +375,7 @@ func overlays(t *pdcmd.Tree) {
 		{"holder/portray", "roster.HolderService.Portray", "keep an image as somebody's picture, or take theirs away; roster makes the sizes"},
 		{"holder/portrait", "roster.HolderService.Portrait", "somebody's picture, at one of its two sizes, as the JPEG roster keeps"},
 		{"holder/fill", "roster.HolderService.Fill", "write a name or a picture where somebody's profile has none, and nothing else"},
+		{"holder/invite", "roster.HolderService.Invite", "mint a link for somebody with no way in yet, printed once; delivering it is yours"},
 		{"tenant/update", "roster.TenantService.Update", "what a customer says about itself: name, note, labels; never the alias"},
 		{"tenant/close", "roster.TenantService.Close", "shut everybody of a customer out, now; nothing is destroyed"},
 		{"tenant/restore", "roster.TenantService.Restore", "undo a close while tenant.restore_within lasts"},

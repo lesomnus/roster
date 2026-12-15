@@ -100,6 +100,16 @@ var handsOver = []handedOver{
 			"which, given to two people of it, is each other",
 	},
 	{
+		// Held to the rule about a way in, and across the tenant only
+		// (`invite.go`): what it hands over is the link, answered to whoever
+		// asked, which any front door of the tenant spends as that person.
+		grant:   "holderserviceinvite",
+		methods: []string{app.HolderService_Invite_FullMethodName},
+		readsAs: "may invite people",
+		tenant: "a way into the account of anybody of the tenant with no way in yet who holds no more than " +
+			"whoever is given it: the link is answered to whoever asked for it, and is that person until they have a way in",
+	},
+	{
 		// Neither is held to the rule about a way in, and cannot be: a front
 		// door holds nothing. Said of the one that mints, since a link is
 		// answered to whoever asked for it.

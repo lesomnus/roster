@@ -985,6 +985,7 @@ var (
 		{Name: "id", Type: field.TypeUuid, Unique: true},
 		{Name: "at", Type: field.TypeString},
 		{Name: "leave", Type: field.TypeBool, Nullable: true, Default: false},
+		{Name: "invite", Type: field.TypeBool, Nullable: true, Default: false},
 		{Name: "secret", Type: field.TypeBytes},
 		{Name: "issued_to", Type: field.TypeBytes},
 		{Name: "date_expired", Type: field.TypeTime, Nullable: true},
@@ -1002,13 +1003,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "link_holder_holder",
-				Columns:    []*schema.Column{LinkColumns[9]},
+				Columns:    []*schema.Column{LinkColumns[10]},
 				RefColumns: []*schema.Column{HolderColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "link_email_email",
-				Columns:    []*schema.Column{LinkColumns[10]},
+				Columns:    []*schema.Column{LinkColumns[11]},
 				RefColumns: []*schema.Column{EmailColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -1017,12 +1018,17 @@ var (
 			{
 				Name:    "link_page",
 				Unique:  false,
-				Columns: []*schema.Column{LinkColumns[8], LinkColumns[0]},
+				Columns: []*schema.Column{LinkColumns[9], LinkColumns[0]},
+			},
+			{
+				Name:    "link_holder",
+				Unique:  false,
+				Columns: []*schema.Column{LinkColumns[10], LinkColumns[9], LinkColumns[0]},
 			},
 			{
 				Name:    "link_secret",
 				Unique:  true,
-				Columns: []*schema.Column{LinkColumns[3]},
+				Columns: []*schema.Column{LinkColumns[4]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},

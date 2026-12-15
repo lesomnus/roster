@@ -187,7 +187,7 @@ func (s *Server) Leave(ctx context.Context, req *app.VouchLeaveRequest) (*app.Me
 	}
 	e := v.GetEmail()
 	switch {
-	case !v.GetLeave(), v.GetAt() != "", len(e.GetId()) == 0,
+	case !v.GetLeave(), v.GetInvite(), v.GetAt() != "", len(e.GetId()) == 0,
 		subtle.ConstantTimeCompare(v.GetIssuedTo(), issuer.Bytes()) != 1,
 		e.GetDateErased() != nil, e.GetDateVerified() == nil,
 		!bytes.Equal(e.GetHolder().GetId(), v.GetHolder().GetId()):

@@ -46,3 +46,16 @@ func (x *Holder) NoPerson() bool {
 
 	return l[LabelDeclared] != "" || l[LabelApp] != ""
 }
+
+// NoWayIn is whether an answer of `HolderService.SignsIn` is of somebody with
+// no way in yet: no account at a provider, no credential, no key. A badge is
+// not one, since it opens a station and signs nobody in.
+//
+// One test, read on both sides of the wire: by `arrives`, which matches
+// somebody to the address an operator entered only until they have arrived,
+// and by roster, which mints an invitation for somebody only until then
+// (`HolderService.Invite`) and lets one be spent only until then
+// (`Link.invite`). Two copies of it would be two answers to who has arrived.
+func (x *HolderSignsInResponse) NoWayIn() bool {
+	return len(x.GetIdentities()) == 0 && len(x.GetCredentials()) == 0 && len(x.GetKeys()) == 0
+}

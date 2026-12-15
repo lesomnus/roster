@@ -496,7 +496,8 @@ func aliasOf(address string) string {
 //   - **It is an invitation.** Somebody other than its holder wrote it
 //     (`entered_by`), no directory vouched for it (`vouched_by`), and the
 //     holder has no way in yet -- no identity, no credential, no key
-//     (`HolderService.SignsIn`). That is an operator entering somebody before
+//     (`HolderService.SignsIn`, read by [rstr.HolderSignsInResponse.NoWayIn],
+//     which is what roster asks of an invitation it mints too). That is an operator entering somebody before
 //     they arrive, which is what [Expected] is for, and it lasts until they
 //     do: their first sign-in stamps the address, and from then it is proved.
 //
@@ -583,7 +584,7 @@ func invitation(ctx context.Context, c rstr.Client, who Caller) (pdid.Id, bool, 
 	if err != nil {
 		return pdid.Nil, false, err
 	}
-	if len(ways.GetIdentities()) > 0 || len(ways.GetCredentials()) > 0 || len(ways.GetKeys()) > 0 {
+	if !ways.NoWayIn() {
 		// Somebody who has arrived already: whatever wrote the address, a way
 		// into their account is not handed to whoever proves a mailbox now.
 		return pdid.Nil, false, nil

@@ -124,6 +124,9 @@ func (_u *LinkUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.LeaveCleared() {
 		_spec.ClearField(entlink.FieldLeave, field.TypeBool)
 	}
+	if _u.mutation.InviteCleared() {
+		_spec.ClearField(entlink.FieldInvite, field.TypeBool)
+	}
 	if _u.mutation.DateExpiredCleared() {
 		_spec.ClearField(entlink.FieldDateExpired, field.TypeTime)
 	}
@@ -291,6 +294,9 @@ func (_u *LinkUpdateOne) sqlSave(ctx context.Context) (_node *Link, err error) {
 	}
 	if _u.mutation.LeaveCleared() {
 		_spec.ClearField(entlink.FieldLeave, field.TypeBool)
+	}
+	if _u.mutation.InviteCleared() {
+		_spec.ClearField(entlink.FieldInvite, field.TypeBool)
 	}
 	if _u.mutation.DateExpiredCleared() {
 		_spec.ClearField(entlink.FieldDateExpired, field.TypeTime)

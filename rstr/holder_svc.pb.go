@@ -6083,6 +6083,183 @@ func (b0 DirectoryEntry_builder) Build() *DirectoryEntry {
 	return m0
 }
 
+type HolderInviteRequest struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Ref         *HolderRef             `protobuf:"bytes,1,opt,name=ref"`
+	xxx_hidden_DateExpired *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=date_expired,json=dateExpired"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *HolderInviteRequest) Reset() {
+	*x = HolderInviteRequest{}
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HolderInviteRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HolderInviteRequest) ProtoMessage() {}
+
+func (x *HolderInviteRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *HolderInviteRequest) GetRef() *HolderRef {
+	if x != nil {
+		return x.xxx_hidden_Ref
+	}
+	return nil
+}
+
+func (x *HolderInviteRequest) GetDateExpired() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateExpired
+	}
+	return nil
+}
+
+func (x *HolderInviteRequest) SetRef(v *HolderRef) {
+	x.xxx_hidden_Ref = v
+}
+
+func (x *HolderInviteRequest) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
+}
+
+func (x *HolderInviteRequest) HasRef() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Ref != nil
+}
+
+func (x *HolderInviteRequest) HasDateExpired() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateExpired != nil
+}
+
+func (x *HolderInviteRequest) ClearRef() {
+	x.xxx_hidden_Ref = nil
+}
+
+func (x *HolderInviteRequest) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
+}
+
+type HolderInviteRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Ref *HolderRef
+	// How long it is good for. Empty is seven days; more than thirty is refused.
+	DateExpired *timestamppb.Timestamp
+}
+
+func (b0 HolderInviteRequest_builder) Build() *HolderInviteRequest {
+	m0 := &HolderInviteRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Ref = b.Ref
+	x.xxx_hidden_DateExpired = b.DateExpired
+	return m0
+}
+
+type HolderInviteResponse struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Token       string                 `protobuf:"bytes,1,opt,name=token"`
+	xxx_hidden_DateExpired *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=date_expired,json=dateExpired"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *HolderInviteResponse) Reset() {
+	*x = HolderInviteResponse{}
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HolderInviteResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HolderInviteResponse) ProtoMessage() {}
+
+func (x *HolderInviteResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_roster_payday_holder_svc_g_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *HolderInviteResponse) GetToken() string {
+	if x != nil {
+		return x.xxx_hidden_Token
+	}
+	return ""
+}
+
+func (x *HolderInviteResponse) GetDateExpired() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateExpired
+	}
+	return nil
+}
+
+func (x *HolderInviteResponse) SetToken(v string) {
+	x.xxx_hidden_Token = v
+}
+
+func (x *HolderInviteResponse) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
+}
+
+func (x *HolderInviteResponse) HasDateExpired() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateExpired != nil
+}
+
+func (x *HolderInviteResponse) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
+}
+
+type HolderInviteResponse_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// Once; roster keeps its hash.
+	Token       string
+	DateExpired *timestamppb.Timestamp
+}
+
+func (b0 HolderInviteResponse_builder) Build() *HolderInviteResponse {
+	m0 := &HolderInviteResponse{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Token = b.Token
+	x.xxx_hidden_DateExpired = b.DateExpired
+	return m0
+}
+
 var File_roster_payday_holder_svc_g_proto protoreflect.FileDescriptor
 
 const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
@@ -6317,11 +6494,17 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"\x0eDirectoryEntry\x12\x18\n" +
 	"\asubject\x18\x01 \x01(\tR\asubject\x12\x18\n" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x12\n" +
-	"\x04name\x18\x03 \x01(\tR\x04name*_\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\"y\n" +
+	"\x13HolderInviteRequest\x12#\n" +
+	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12=\n" +
+	"\fdate_expired\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\"r\n" +
+	"\x14HolderInviteResponse\x12\x1b\n" +
+	"\x05token\x18\x01 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05token\x12=\n" +
+	"\fdate_expired\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired*_\n" +
 	"\fPortraitSize\x12\x1d\n" +
 	"\x19PORTRAIT_SIZE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13PORTRAIT_SIZE_SMALL\x10\x01\x12\x17\n" +
-	"\x13PORTRAIT_SIZE_LARGE\x10\x022\x83\n" +
+	"\x13PORTRAIT_SIZE_LARGE\x10\x022\xc8\n" +
 	"\n" +
 	"\rHolderService\x12/\n" +
 	"\x03Add\x12\x18.roster.HolderAddRequest\x1a\x0e.roster.Holder\x12/\n" +
@@ -6346,10 +6529,11 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"\n" +
 	"Deactivate\x12\x1f.roster.HolderDeactivateRequest\x1a\x0e.roster.Holder\x129\n" +
 	"\bActivate\x12\x1d.roster.HolderActivateRequest\x1a\x0e.roster.Holder\x121\n" +
-	"\x04Tell\x12\x19.roster.HolderTellRequest\x1a\x0e.roster.HolderB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
+	"\x04Tell\x12\x19.roster.HolderTellRequest\x1a\x0e.roster.Holder\x12C\n" +
+	"\x06Invite\x12\x1b.roster.HolderInviteRequest\x1a\x1c.roster.HolderInviteResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
 var file_roster_payday_holder_svc_g_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_roster_payday_holder_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
+var file_roster_payday_holder_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
 var file_roster_payday_holder_svc_g_proto_goTypes = []any{
 	(PortraitSize)(0),               // 0: roster.PortraitSize
 	(*HolderAddRequest)(nil),        // 1: roster.HolderAddRequest
@@ -6390,146 +6574,153 @@ var file_roster_payday_holder_svc_g_proto_goTypes = []any{
 	(*HolderActivateRequest)(nil),   // 36: roster.HolderActivateRequest
 	(*HolderTellRequest)(nil),       // 37: roster.HolderTellRequest
 	(*DirectoryEntry)(nil),          // 38: roster.DirectoryEntry
-	nil,                             // 39: roster.HolderAddRequest.LabelsEntry
-	nil,                             // 40: roster.HolderPatchRequest.LabelsEntry
-	nil,                             // 41: roster.HolderFilter.LabelsEntry
-	(*TenantRef)(nil),               // 42: roster.TenantRef
-	(*timestamppb.Timestamp)(nil),   // 43: google.protobuf.Timestamp
-	(*Profile)(nil),                 // 44: roster.Profile
-	(*anypb.Any)(nil),               // 45: google.protobuf.Any
-	(DirectoryStanding)(0),          // 46: roster.DirectoryStanding
-	(*pdpb.Asset)(nil),              // 47: payday.Asset
-	(*TenantSelect)(nil),            // 48: roster.TenantSelect
-	(*Holder)(nil),                  // 49: roster.Holder
-	(*SignInIdentity)(nil),          // 50: roster.SignInIdentity
-	(*SignInCredential)(nil),        // 51: roster.SignInCredential
-	(*SignInKey)(nil),               // 52: roster.SignInKey
+	(*HolderInviteRequest)(nil),     // 39: roster.HolderInviteRequest
+	(*HolderInviteResponse)(nil),    // 40: roster.HolderInviteResponse
+	nil,                             // 41: roster.HolderAddRequest.LabelsEntry
+	nil,                             // 42: roster.HolderPatchRequest.LabelsEntry
+	nil,                             // 43: roster.HolderFilter.LabelsEntry
+	(*TenantRef)(nil),               // 44: roster.TenantRef
+	(*timestamppb.Timestamp)(nil),   // 45: google.protobuf.Timestamp
+	(*Profile)(nil),                 // 46: roster.Profile
+	(*anypb.Any)(nil),               // 47: google.protobuf.Any
+	(DirectoryStanding)(0),          // 48: roster.DirectoryStanding
+	(*pdpb.Asset)(nil),              // 49: payday.Asset
+	(*TenantSelect)(nil),            // 50: roster.TenantSelect
+	(*Holder)(nil),                  // 51: roster.Holder
+	(*SignInIdentity)(nil),          // 52: roster.SignInIdentity
+	(*SignInCredential)(nil),        // 53: roster.SignInCredential
+	(*SignInKey)(nil),               // 54: roster.SignInKey
 }
 var file_roster_payday_holder_svc_g_proto_depIdxs = []int32{
-	42, // 0: roster.HolderAddRequest.tenant:type_name -> roster.TenantRef
-	39, // 1: roster.HolderAddRequest.labels:type_name -> roster.HolderAddRequest.LabelsEntry
-	43, // 2: roster.HolderAddRequest.date_created:type_name -> google.protobuf.Timestamp
-	44, // 3: roster.HolderAddRequest.profile:type_name -> roster.Profile
-	45, // 4: roster.HolderAddRequest.data:type_name -> google.protobuf.Any
-	43, // 5: roster.HolderAddRequest.date_invalidated:type_name -> google.protobuf.Timestamp
-	43, // 6: roster.HolderAddRequest.date_disabled:type_name -> google.protobuf.Timestamp
-	46, // 7: roster.HolderAddRequest.directory_standing:type_name -> roster.DirectoryStanding
-	47, // 8: roster.HolderAddRequest.portrait_small:type_name -> payday.Asset
-	47, // 9: roster.HolderAddRequest.portrait_large:type_name -> payday.Asset
-	3,  // 10: roster.HolderGetRequest.ref:type_name -> roster.HolderRef
-	8,  // 11: roster.HolderGetRequest.select:type_name -> roster.HolderSelect
-	4,  // 12: roster.HolderRef.slug:type_name -> roster.HolderRefBySlug
-	5,  // 13: roster.HolderRef.known:type_name -> roster.HolderRefByKnown
-	6,  // 14: roster.HolderRef.said:type_name -> roster.HolderRefBySaid
-	7,  // 15: roster.HolderRef.named:type_name -> roster.HolderRefByNamed
-	42, // 16: roster.HolderRefBySlug.tenant:type_name -> roster.TenantRef
-	42, // 17: roster.HolderRefByKnown.tenant:type_name -> roster.TenantRef
-	42, // 18: roster.HolderRefBySaid.tenant:type_name -> roster.TenantRef
-	42, // 19: roster.HolderRefByNamed.tenant:type_name -> roster.TenantRef
-	48, // 20: roster.HolderSelect.tenant:type_name -> roster.TenantSelect
-	3,  // 21: roster.HolderPatchRequest.ref:type_name -> roster.HolderRef
-	40, // 22: roster.HolderPatchRequest.labels:type_name -> roster.HolderPatchRequest.LabelsEntry
-	43, // 23: roster.HolderPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
-	44, // 24: roster.HolderPatchRequest.profile:type_name -> roster.Profile
-	45, // 25: roster.HolderPatchRequest.data:type_name -> google.protobuf.Any
-	43, // 26: roster.HolderPatchRequest.date_invalidated:type_name -> google.protobuf.Timestamp
-	43, // 27: roster.HolderPatchRequest.date_disabled:type_name -> google.protobuf.Timestamp
-	46, // 28: roster.HolderPatchRequest.directory_standing:type_name -> roster.DirectoryStanding
-	47, // 29: roster.HolderPatchRequest.portrait_small:type_name -> payday.Asset
-	47, // 30: roster.HolderPatchRequest.portrait_large:type_name -> payday.Asset
-	13, // 31: roster.HolderListRequest.filters:type_name -> roster.HolderFilter
-	8,  // 32: roster.HolderListRequest.select:type_name -> roster.HolderSelect
-	49, // 33: roster.HolderListResponse.items:type_name -> roster.Holder
-	3,  // 34: roster.HolderFilter.ref:type_name -> roster.HolderRef
-	42, // 35: roster.HolderFilter.tenant:type_name -> roster.TenantRef
-	41, // 36: roster.HolderFilter.labels:type_name -> roster.HolderFilter.LabelsEntry
-	13, // 37: roster.HolderWatchRequest.filters:type_name -> roster.HolderFilter
-	16, // 38: roster.HolderWatchResponse.items:type_name -> roster.HolderWatchItem
-	49, // 39: roster.HolderWatchItem.value:type_name -> roster.Holder
-	3,  // 40: roster.HolderUpdateRequest.ref:type_name -> roster.HolderRef
-	43, // 41: roster.HolderUpdateRequest.date_updated:type_name -> google.protobuf.Timestamp
-	44, // 42: roster.HolderUpdateRequest.profile:type_name -> roster.Profile
-	45, // 43: roster.HolderUpdateRequest.data:type_name -> google.protobuf.Any
-	3,  // 44: roster.HolderRealiasRequest.ref:type_name -> roster.HolderRef
-	43, // 45: roster.HolderRealiasRequest.date_updated:type_name -> google.protobuf.Timestamp
-	3,  // 46: roster.HolderDisableRequest.ref:type_name -> roster.HolderRef
-	43, // 47: roster.HolderDisableRequest.date_updated:type_name -> google.protobuf.Timestamp
-	3,  // 48: roster.HolderEnableRequest.ref:type_name -> roster.HolderRef
-	43, // 49: roster.HolderEnableRequest.date_updated:type_name -> google.protobuf.Timestamp
-	3,  // 50: roster.HolderInvalidateRequest.ref:type_name -> roster.HolderRef
-	43, // 51: roster.HolderInvalidateRequest.date_updated:type_name -> google.protobuf.Timestamp
-	3,  // 52: roster.HolderSignsInRequest.ref:type_name -> roster.HolderRef
-	50, // 53: roster.HolderSignsInResponse.identities:type_name -> roster.SignInIdentity
-	51, // 54: roster.HolderSignsInResponse.credentials:type_name -> roster.SignInCredential
-	52, // 55: roster.HolderSignsInResponse.keys:type_name -> roster.SignInKey
-	24, // 56: roster.HolderSignsInResponse.badge:type_name -> roster.SignInBadge
-	43, // 57: roster.SignInBadge.date_rotated:type_name -> google.protobuf.Timestamp
-	43, // 58: roster.SignInBadge.date_locked:type_name -> google.protobuf.Timestamp
-	3,  // 59: roster.HolderReachesRequest.ref:type_name -> roster.HolderRef
-	3,  // 60: roster.HolderReachesRequest.app:type_name -> roster.HolderRef
-	13, // 61: roster.HolderSearchRequest.filters:type_name -> roster.HolderFilter
-	49, // 62: roster.HolderSearchResponse.items:type_name -> roster.Holder
-	3,  // 63: roster.HolderFillRequest.ref:type_name -> roster.HolderRef
-	3,  // 64: roster.HolderPortrayRequest.ref:type_name -> roster.HolderRef
-	43, // 65: roster.HolderPortrayRequest.date_updated:type_name -> google.protobuf.Timestamp
-	3,  // 66: roster.HolderPortraitRequest.ref:type_name -> roster.HolderRef
-	0,  // 67: roster.HolderPortraitRequest.size:type_name -> roster.PortraitSize
-	42, // 68: roster.HolderProvisionRequest.tenant:type_name -> roster.TenantRef
-	44, // 69: roster.HolderProvisionRequest.profile:type_name -> roster.Profile
-	3,  // 70: roster.HolderDeactivateRequest.ref:type_name -> roster.HolderRef
-	43, // 71: roster.HolderDeactivateRequest.date_updated:type_name -> google.protobuf.Timestamp
-	3,  // 72: roster.HolderActivateRequest.ref:type_name -> roster.HolderRef
-	43, // 73: roster.HolderActivateRequest.date_updated:type_name -> google.protobuf.Timestamp
-	3,  // 74: roster.HolderTellRequest.ref:type_name -> roster.HolderRef
-	38, // 75: roster.HolderTellRequest.entry:type_name -> roster.DirectoryEntry
-	43, // 76: roster.HolderTellRequest.date_updated:type_name -> google.protobuf.Timestamp
-	1,  // 77: roster.HolderService.Add:input_type -> roster.HolderAddRequest
-	2,  // 78: roster.HolderService.Get:input_type -> roster.HolderGetRequest
-	9,  // 79: roster.HolderService.Patch:input_type -> roster.HolderPatchRequest
-	3,  // 80: roster.HolderService.Erase:input_type -> roster.HolderRef
-	11, // 81: roster.HolderService.List:input_type -> roster.HolderListRequest
-	14, // 82: roster.HolderService.Watch:input_type -> roster.HolderWatchRequest
-	17, // 83: roster.HolderService.Update:input_type -> roster.HolderUpdateRequest
-	18, // 84: roster.HolderService.Realias:input_type -> roster.HolderRealiasRequest
-	19, // 85: roster.HolderService.Disable:input_type -> roster.HolderDisableRequest
-	20, // 86: roster.HolderService.Enable:input_type -> roster.HolderEnableRequest
-	21, // 87: roster.HolderService.Invalidate:input_type -> roster.HolderInvalidateRequest
-	22, // 88: roster.HolderService.SignsIn:input_type -> roster.HolderSignsInRequest
-	25, // 89: roster.HolderService.Reaches:input_type -> roster.HolderReachesRequest
-	27, // 90: roster.HolderService.Search:input_type -> roster.HolderSearchRequest
-	29, // 91: roster.HolderService.Fill:input_type -> roster.HolderFillRequest
-	31, // 92: roster.HolderService.Portray:input_type -> roster.HolderPortrayRequest
-	32, // 93: roster.HolderService.Portrait:input_type -> roster.HolderPortraitRequest
-	34, // 94: roster.HolderService.Provision:input_type -> roster.HolderProvisionRequest
-	35, // 95: roster.HolderService.Deactivate:input_type -> roster.HolderDeactivateRequest
-	36, // 96: roster.HolderService.Activate:input_type -> roster.HolderActivateRequest
-	37, // 97: roster.HolderService.Tell:input_type -> roster.HolderTellRequest
-	49, // 98: roster.HolderService.Add:output_type -> roster.Holder
-	49, // 99: roster.HolderService.Get:output_type -> roster.Holder
-	49, // 100: roster.HolderService.Patch:output_type -> roster.Holder
-	10, // 101: roster.HolderService.Erase:output_type -> roster.HolderEraseResponse
-	12, // 102: roster.HolderService.List:output_type -> roster.HolderListResponse
-	15, // 103: roster.HolderService.Watch:output_type -> roster.HolderWatchResponse
-	49, // 104: roster.HolderService.Update:output_type -> roster.Holder
-	49, // 105: roster.HolderService.Realias:output_type -> roster.Holder
-	49, // 106: roster.HolderService.Disable:output_type -> roster.Holder
-	49, // 107: roster.HolderService.Enable:output_type -> roster.Holder
-	49, // 108: roster.HolderService.Invalidate:output_type -> roster.Holder
-	23, // 109: roster.HolderService.SignsIn:output_type -> roster.HolderSignsInResponse
-	26, // 110: roster.HolderService.Reaches:output_type -> roster.HolderReachesResponse
-	28, // 111: roster.HolderService.Search:output_type -> roster.HolderSearchResponse
-	30, // 112: roster.HolderService.Fill:output_type -> roster.HolderFillResponse
-	49, // 113: roster.HolderService.Portray:output_type -> roster.Holder
-	33, // 114: roster.HolderService.Portrait:output_type -> roster.HolderPortraitResponse
-	49, // 115: roster.HolderService.Provision:output_type -> roster.Holder
-	49, // 116: roster.HolderService.Deactivate:output_type -> roster.Holder
-	49, // 117: roster.HolderService.Activate:output_type -> roster.Holder
-	49, // 118: roster.HolderService.Tell:output_type -> roster.Holder
-	98, // [98:119] is the sub-list for method output_type
-	77, // [77:98] is the sub-list for method input_type
-	77, // [77:77] is the sub-list for extension type_name
-	77, // [77:77] is the sub-list for extension extendee
-	0,  // [0:77] is the sub-list for field type_name
+	44,  // 0: roster.HolderAddRequest.tenant:type_name -> roster.TenantRef
+	41,  // 1: roster.HolderAddRequest.labels:type_name -> roster.HolderAddRequest.LabelsEntry
+	45,  // 2: roster.HolderAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	46,  // 3: roster.HolderAddRequest.profile:type_name -> roster.Profile
+	47,  // 4: roster.HolderAddRequest.data:type_name -> google.protobuf.Any
+	45,  // 5: roster.HolderAddRequest.date_invalidated:type_name -> google.protobuf.Timestamp
+	45,  // 6: roster.HolderAddRequest.date_disabled:type_name -> google.protobuf.Timestamp
+	48,  // 7: roster.HolderAddRequest.directory_standing:type_name -> roster.DirectoryStanding
+	49,  // 8: roster.HolderAddRequest.portrait_small:type_name -> payday.Asset
+	49,  // 9: roster.HolderAddRequest.portrait_large:type_name -> payday.Asset
+	3,   // 10: roster.HolderGetRequest.ref:type_name -> roster.HolderRef
+	8,   // 11: roster.HolderGetRequest.select:type_name -> roster.HolderSelect
+	4,   // 12: roster.HolderRef.slug:type_name -> roster.HolderRefBySlug
+	5,   // 13: roster.HolderRef.known:type_name -> roster.HolderRefByKnown
+	6,   // 14: roster.HolderRef.said:type_name -> roster.HolderRefBySaid
+	7,   // 15: roster.HolderRef.named:type_name -> roster.HolderRefByNamed
+	44,  // 16: roster.HolderRefBySlug.tenant:type_name -> roster.TenantRef
+	44,  // 17: roster.HolderRefByKnown.tenant:type_name -> roster.TenantRef
+	44,  // 18: roster.HolderRefBySaid.tenant:type_name -> roster.TenantRef
+	44,  // 19: roster.HolderRefByNamed.tenant:type_name -> roster.TenantRef
+	50,  // 20: roster.HolderSelect.tenant:type_name -> roster.TenantSelect
+	3,   // 21: roster.HolderPatchRequest.ref:type_name -> roster.HolderRef
+	42,  // 22: roster.HolderPatchRequest.labels:type_name -> roster.HolderPatchRequest.LabelsEntry
+	45,  // 23: roster.HolderPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	46,  // 24: roster.HolderPatchRequest.profile:type_name -> roster.Profile
+	47,  // 25: roster.HolderPatchRequest.data:type_name -> google.protobuf.Any
+	45,  // 26: roster.HolderPatchRequest.date_invalidated:type_name -> google.protobuf.Timestamp
+	45,  // 27: roster.HolderPatchRequest.date_disabled:type_name -> google.protobuf.Timestamp
+	48,  // 28: roster.HolderPatchRequest.directory_standing:type_name -> roster.DirectoryStanding
+	49,  // 29: roster.HolderPatchRequest.portrait_small:type_name -> payday.Asset
+	49,  // 30: roster.HolderPatchRequest.portrait_large:type_name -> payday.Asset
+	13,  // 31: roster.HolderListRequest.filters:type_name -> roster.HolderFilter
+	8,   // 32: roster.HolderListRequest.select:type_name -> roster.HolderSelect
+	51,  // 33: roster.HolderListResponse.items:type_name -> roster.Holder
+	3,   // 34: roster.HolderFilter.ref:type_name -> roster.HolderRef
+	44,  // 35: roster.HolderFilter.tenant:type_name -> roster.TenantRef
+	43,  // 36: roster.HolderFilter.labels:type_name -> roster.HolderFilter.LabelsEntry
+	13,  // 37: roster.HolderWatchRequest.filters:type_name -> roster.HolderFilter
+	16,  // 38: roster.HolderWatchResponse.items:type_name -> roster.HolderWatchItem
+	51,  // 39: roster.HolderWatchItem.value:type_name -> roster.Holder
+	3,   // 40: roster.HolderUpdateRequest.ref:type_name -> roster.HolderRef
+	45,  // 41: roster.HolderUpdateRequest.date_updated:type_name -> google.protobuf.Timestamp
+	46,  // 42: roster.HolderUpdateRequest.profile:type_name -> roster.Profile
+	47,  // 43: roster.HolderUpdateRequest.data:type_name -> google.protobuf.Any
+	3,   // 44: roster.HolderRealiasRequest.ref:type_name -> roster.HolderRef
+	45,  // 45: roster.HolderRealiasRequest.date_updated:type_name -> google.protobuf.Timestamp
+	3,   // 46: roster.HolderDisableRequest.ref:type_name -> roster.HolderRef
+	45,  // 47: roster.HolderDisableRequest.date_updated:type_name -> google.protobuf.Timestamp
+	3,   // 48: roster.HolderEnableRequest.ref:type_name -> roster.HolderRef
+	45,  // 49: roster.HolderEnableRequest.date_updated:type_name -> google.protobuf.Timestamp
+	3,   // 50: roster.HolderInvalidateRequest.ref:type_name -> roster.HolderRef
+	45,  // 51: roster.HolderInvalidateRequest.date_updated:type_name -> google.protobuf.Timestamp
+	3,   // 52: roster.HolderSignsInRequest.ref:type_name -> roster.HolderRef
+	52,  // 53: roster.HolderSignsInResponse.identities:type_name -> roster.SignInIdentity
+	53,  // 54: roster.HolderSignsInResponse.credentials:type_name -> roster.SignInCredential
+	54,  // 55: roster.HolderSignsInResponse.keys:type_name -> roster.SignInKey
+	24,  // 56: roster.HolderSignsInResponse.badge:type_name -> roster.SignInBadge
+	45,  // 57: roster.SignInBadge.date_rotated:type_name -> google.protobuf.Timestamp
+	45,  // 58: roster.SignInBadge.date_locked:type_name -> google.protobuf.Timestamp
+	3,   // 59: roster.HolderReachesRequest.ref:type_name -> roster.HolderRef
+	3,   // 60: roster.HolderReachesRequest.app:type_name -> roster.HolderRef
+	13,  // 61: roster.HolderSearchRequest.filters:type_name -> roster.HolderFilter
+	51,  // 62: roster.HolderSearchResponse.items:type_name -> roster.Holder
+	3,   // 63: roster.HolderFillRequest.ref:type_name -> roster.HolderRef
+	3,   // 64: roster.HolderPortrayRequest.ref:type_name -> roster.HolderRef
+	45,  // 65: roster.HolderPortrayRequest.date_updated:type_name -> google.protobuf.Timestamp
+	3,   // 66: roster.HolderPortraitRequest.ref:type_name -> roster.HolderRef
+	0,   // 67: roster.HolderPortraitRequest.size:type_name -> roster.PortraitSize
+	44,  // 68: roster.HolderProvisionRequest.tenant:type_name -> roster.TenantRef
+	46,  // 69: roster.HolderProvisionRequest.profile:type_name -> roster.Profile
+	3,   // 70: roster.HolderDeactivateRequest.ref:type_name -> roster.HolderRef
+	45,  // 71: roster.HolderDeactivateRequest.date_updated:type_name -> google.protobuf.Timestamp
+	3,   // 72: roster.HolderActivateRequest.ref:type_name -> roster.HolderRef
+	45,  // 73: roster.HolderActivateRequest.date_updated:type_name -> google.protobuf.Timestamp
+	3,   // 74: roster.HolderTellRequest.ref:type_name -> roster.HolderRef
+	38,  // 75: roster.HolderTellRequest.entry:type_name -> roster.DirectoryEntry
+	45,  // 76: roster.HolderTellRequest.date_updated:type_name -> google.protobuf.Timestamp
+	3,   // 77: roster.HolderInviteRequest.ref:type_name -> roster.HolderRef
+	45,  // 78: roster.HolderInviteRequest.date_expired:type_name -> google.protobuf.Timestamp
+	45,  // 79: roster.HolderInviteResponse.date_expired:type_name -> google.protobuf.Timestamp
+	1,   // 80: roster.HolderService.Add:input_type -> roster.HolderAddRequest
+	2,   // 81: roster.HolderService.Get:input_type -> roster.HolderGetRequest
+	9,   // 82: roster.HolderService.Patch:input_type -> roster.HolderPatchRequest
+	3,   // 83: roster.HolderService.Erase:input_type -> roster.HolderRef
+	11,  // 84: roster.HolderService.List:input_type -> roster.HolderListRequest
+	14,  // 85: roster.HolderService.Watch:input_type -> roster.HolderWatchRequest
+	17,  // 86: roster.HolderService.Update:input_type -> roster.HolderUpdateRequest
+	18,  // 87: roster.HolderService.Realias:input_type -> roster.HolderRealiasRequest
+	19,  // 88: roster.HolderService.Disable:input_type -> roster.HolderDisableRequest
+	20,  // 89: roster.HolderService.Enable:input_type -> roster.HolderEnableRequest
+	21,  // 90: roster.HolderService.Invalidate:input_type -> roster.HolderInvalidateRequest
+	22,  // 91: roster.HolderService.SignsIn:input_type -> roster.HolderSignsInRequest
+	25,  // 92: roster.HolderService.Reaches:input_type -> roster.HolderReachesRequest
+	27,  // 93: roster.HolderService.Search:input_type -> roster.HolderSearchRequest
+	29,  // 94: roster.HolderService.Fill:input_type -> roster.HolderFillRequest
+	31,  // 95: roster.HolderService.Portray:input_type -> roster.HolderPortrayRequest
+	32,  // 96: roster.HolderService.Portrait:input_type -> roster.HolderPortraitRequest
+	34,  // 97: roster.HolderService.Provision:input_type -> roster.HolderProvisionRequest
+	35,  // 98: roster.HolderService.Deactivate:input_type -> roster.HolderDeactivateRequest
+	36,  // 99: roster.HolderService.Activate:input_type -> roster.HolderActivateRequest
+	37,  // 100: roster.HolderService.Tell:input_type -> roster.HolderTellRequest
+	39,  // 101: roster.HolderService.Invite:input_type -> roster.HolderInviteRequest
+	51,  // 102: roster.HolderService.Add:output_type -> roster.Holder
+	51,  // 103: roster.HolderService.Get:output_type -> roster.Holder
+	51,  // 104: roster.HolderService.Patch:output_type -> roster.Holder
+	10,  // 105: roster.HolderService.Erase:output_type -> roster.HolderEraseResponse
+	12,  // 106: roster.HolderService.List:output_type -> roster.HolderListResponse
+	15,  // 107: roster.HolderService.Watch:output_type -> roster.HolderWatchResponse
+	51,  // 108: roster.HolderService.Update:output_type -> roster.Holder
+	51,  // 109: roster.HolderService.Realias:output_type -> roster.Holder
+	51,  // 110: roster.HolderService.Disable:output_type -> roster.Holder
+	51,  // 111: roster.HolderService.Enable:output_type -> roster.Holder
+	51,  // 112: roster.HolderService.Invalidate:output_type -> roster.Holder
+	23,  // 113: roster.HolderService.SignsIn:output_type -> roster.HolderSignsInResponse
+	26,  // 114: roster.HolderService.Reaches:output_type -> roster.HolderReachesResponse
+	28,  // 115: roster.HolderService.Search:output_type -> roster.HolderSearchResponse
+	30,  // 116: roster.HolderService.Fill:output_type -> roster.HolderFillResponse
+	51,  // 117: roster.HolderService.Portray:output_type -> roster.Holder
+	33,  // 118: roster.HolderService.Portrait:output_type -> roster.HolderPortraitResponse
+	51,  // 119: roster.HolderService.Provision:output_type -> roster.Holder
+	51,  // 120: roster.HolderService.Deactivate:output_type -> roster.Holder
+	51,  // 121: roster.HolderService.Activate:output_type -> roster.Holder
+	51,  // 122: roster.HolderService.Tell:output_type -> roster.Holder
+	40,  // 123: roster.HolderService.Invite:output_type -> roster.HolderInviteResponse
+	102, // [102:124] is the sub-list for method output_type
+	80,  // [80:102] is the sub-list for method input_type
+	80,  // [80:80] is the sub-list for extension type_name
+	80,  // [80:80] is the sub-list for extension extendee
+	0,   // [0:80] is the sub-list for field type_name
 }
 
 func init() { file_roster_payday_holder_svc_g_proto_init() }
@@ -6557,7 +6748,7 @@ func file_roster_payday_holder_svc_g_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_roster_payday_holder_svc_g_proto_rawDesc), len(file_roster_payday_holder_svc_g_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   41,
+			NumMessages:   43,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

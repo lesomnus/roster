@@ -19,6 +19,7 @@ type Mutation struct {
 	typ           string
 	at            *string
 	leave         *bool
+	invite        *bool
 	secret        *[]byte
 	issued_to     *[]byte
 	date_expired  *time.Time
@@ -98,6 +99,39 @@ func (m *Mutation) LeaveCleared() bool {
 func (m *Mutation) ResetLeave() {
 	m.leave = nil
 	delete(m.clearedFields, FieldLeave)
+}
+
+// SetInvite sets the "invite" field.
+func (m *Mutation) SetInvite(b bool) {
+	m.invite = &b
+	delete(m.clearedFields, FieldInvite)
+}
+
+// Invite returns the value of the "invite" field in the mutation.
+func (m *Mutation) Invite() (r bool, exists bool) {
+	v := m.invite
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearInvite clears the value of the "invite" field.
+func (m *Mutation) ClearInvite() {
+	m.invite = nil
+	m.clearedFields[FieldInvite] = struct{}{}
+}
+
+// InviteCleared returns if the "invite" field was cleared in this mutation.
+func (m *Mutation) InviteCleared() bool {
+	_, ok := m.clearedFields[FieldInvite]
+	return ok
+}
+
+// ResetInvite resets all changes to the "invite" field.
+func (m *Mutation) ResetInvite() {
+	m.invite = nil
+	delete(m.clearedFields, FieldInvite)
 }
 
 // SetSecret sets the "secret" field.
@@ -401,12 +435,15 @@ func (m *Mutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *Mutation) Fields() []string {
-	fields := make([]string, 0, 10)
+	fields := make([]string, 0, 11)
 	if m.at != nil {
 		fields = append(fields, FieldAt)
 	}
 	if m.leave != nil {
 		fields = append(fields, FieldLeave)
+	}
+	if m.invite != nil {
+		fields = append(fields, FieldInvite)
 	}
 	if m.secret != nil {
 		fields = append(fields, FieldSecret)
@@ -450,6 +487,8 @@ func (m *Mutation) Field(name string) (ent.Value, bool) {
 		return m.At()
 	case FieldLeave:
 		return m.Leave()
+	case FieldInvite:
+		return m.Invite()
 	case FieldSecret:
 		return m.Secret()
 	case FieldIssuedTo:
@@ -504,6 +543,16 @@ func (m *Mutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetLeave(v)
+		return nil
+	case FieldInvite:
+		v, ok := value.(bool)
+		if !ok {
+			if e, ok := value.(sql.Querier); ok {
+				return m.SetFieldExpr(name, e)
+			}
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetInvite(v)
 		return nil
 	case FieldSecret:
 		v, ok := value.([]byte)
@@ -611,6 +660,8 @@ func (m *Mutation) SetFieldExpr(name string, expr sql.Querier) error {
 		return fmt.Errorf("field %s cannot be assigned an expression: it is immutable, and an expression is written only by an update", name)
 	case FieldLeave:
 		return fmt.Errorf("field %s cannot be assigned an expression: it is immutable, and an expression is written only by an update", name)
+	case FieldInvite:
+		return fmt.Errorf("field %s cannot be assigned an expression: it is immutable, and an expression is written only by an update", name)
 	case FieldSecret:
 		return fmt.Errorf("field %s cannot be assigned an expression: it is immutable, and an expression is written only by an update", name)
 	case FieldIssuedTo:
@@ -686,6 +737,9 @@ func (m *Mutation) ClearedFields() []string {
 	if m.FieldCleared(FieldLeave) {
 		fields = append(fields, FieldLeave)
 	}
+	if m.FieldCleared(FieldInvite) {
+		fields = append(fields, FieldInvite)
+	}
 	if m.FieldCleared(FieldDateExpired) {
 		fields = append(fields, FieldDateExpired)
 	}
@@ -715,6 +769,9 @@ func (m *Mutation) ClearField(name string) error {
 	case FieldLeave:
 		m.ClearLeave()
 		return nil
+	case FieldInvite:
+		m.ClearInvite()
+		return nil
 	case FieldDateExpired:
 		m.ClearDateExpired()
 		return nil
@@ -740,6 +797,9 @@ func (m *Mutation) ResetField(name string) error {
 		return nil
 	case FieldLeave:
 		m.ResetLeave()
+		return nil
+	case FieldInvite:
+		m.ResetInvite()
 		return nil
 	case FieldSecret:
 		m.ResetSecret()

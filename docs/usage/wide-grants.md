@@ -20,6 +20,7 @@ of roster once, as what it is ([below](#what-says-so-when-one-is-granted)).
 | | reads as | is |
 | --- | --- | --- |
 | [A person's verb, across the tenant](#a-persons-verb-across-the-tenant) | *may manage keys*, *may add an address*, *may hand out badges* | every colleague who holds no more |
+| [`HolderService/Invite`](#holderserviceinvite) | *may invite people* | everybody who has not arrived and holds no more |
 | [`VouchService/Link` with `Redeem`](#vouchservicelink-with-redeem) | *may send recovery links* | every account of the tenant |
 | [`VouchService/Accept`](#vouchserviceaccept) | *may sign people in* | a credential for anybody, on the caller's word |
 | [`ConnectionService/Add` and `Update`](#connectionserviceadd-and-update) | *may set up sign-in through a directory* | everybody who signs in through it |
@@ -77,6 +78,26 @@ does to their own account is their tenant's `self-service` role, which nobody
 is bound and which reaches nobody else
 ([permissions.md](permissions.md) § *What somebody does to their own account*).
 Bound in a site, one of these reaches the people of that site and no further.
+
+### `HolderService/Invite`
+
+**Reads as** *may invite people*. **Is** a way into anybody of the tenant with
+no way in yet who holds no more than the caller.
+
+> 1. An administrator enters erlich with the role `everything`, and calls
+>    `Holder.Invite {ref: erlich}`. The link is answered **to the caller**.
+> 2. Whoever holds it opens it at the tenant's account app, and is erlich --
+>    and is, each time it is opened, until erlich has a way in of his own.
+
+It is held to the rule about whose account a way in is written into, as a
+person's verb is, and is refused bound in a site: it is held across the tenant
+or not at all (`TestInvitingIsHeldAcrossTheTenantAndOverNobodyWider`). What it
+reaches is everybody who has not arrived yet, which is who an administrator who
+puts people in is putting in.
+
+**It is for** an administrator, and a product that puts people into a tenant
+and delivers the link in its own words ([ways-in.md](ways-in.md) §
+*An invitation*).
 
 ### `VouchService/Link` with `Redeem`
 
@@ -639,7 +660,7 @@ And all of roster -- binding `everything`, which is how a second administrator
 is made -- is one note (`TestAGrantOfAllOfRosterIsToldOnce`):
 
 ```
-NOTE: `/roster.*/*` reads as "every method roster serves", and is every one a later release adds too, the day it is added: all 19 other grants on the page, across the tenant, which is the tenant itself, as `everything` holds it.
+NOTE: `/roster.*/*` reads as "every method roster serves", and is every one a later release adds too, the day it is added: all 20 other grants on the page, across the tenant, which is the tenant itself, as `everything` holds it.
   docs/usage/wide-grants.md#a-pattern
 ```
 

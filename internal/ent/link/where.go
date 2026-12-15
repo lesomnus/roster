@@ -66,6 +66,11 @@ func Leave(v bool) predicate.Link {
 	return predicate.Link(sql.FieldEQ(FieldLeave, v))
 }
 
+// Invite applies equality check predicate on the "invite" field. It's identical to InviteEQ.
+func Invite(v bool) predicate.Link {
+	return predicate.Link(sql.FieldEQ(FieldInvite, v))
+}
+
 // Secret applies equality check predicate on the "secret" field. It's identical to SecretEQ.
 func Secret(v []byte) predicate.Link {
 	return predicate.Link(sql.FieldEQ(FieldSecret, v))
@@ -189,6 +194,26 @@ func LeaveIsNil() predicate.Link {
 // LeaveNotNil applies the NotNil predicate on the "leave" field.
 func LeaveNotNil() predicate.Link {
 	return predicate.Link(sql.FieldNotNull(FieldLeave))
+}
+
+// InviteEQ applies the EQ predicate on the "invite" field.
+func InviteEQ(v bool) predicate.Link {
+	return predicate.Link(sql.FieldEQ(FieldInvite, v))
+}
+
+// InviteNEQ applies the NEQ predicate on the "invite" field.
+func InviteNEQ(v bool) predicate.Link {
+	return predicate.Link(sql.FieldNEQ(FieldInvite, v))
+}
+
+// InviteIsNil applies the IsNil predicate on the "invite" field.
+func InviteIsNil() predicate.Link {
+	return predicate.Link(sql.FieldIsNull(FieldInvite))
+}
+
+// InviteNotNil applies the NotNil predicate on the "invite" field.
+func InviteNotNil() predicate.Link {
+	return predicate.Link(sql.FieldNotNull(FieldInvite))
 }
 
 // SecretEQ applies the EQ predicate on the "secret" field.
