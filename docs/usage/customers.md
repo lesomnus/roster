@@ -153,6 +153,74 @@ screen, over `admin.http`, as a session and through every rule. Nothing is only
 in one path: [operating.md](../operating.md) § "The admin console" is why that
 works, and what it costs.
 
+## One made by a portal
+
+A portal -- a service where a customer makes a workspace for themselves -- has
+no use for `add`: after it, somebody still writes the connection people sign in
+through, with the deployment's secret, the name the tenant is served at, each
+app's installation, and a way in for the first person. **A template** is all
+of that but the alias, written once in the deployment's configuration
+([operating.md](../operating.md) § *A tenant from a template*):
+
+```yaml
+apps: [/etc/roster/apps/loft.yaml]
+tenant:
+  templates:
+    loft:
+      hosts: ["{alias}.loft.example"]
+      connections:
+        - { name: google, issuer: https://accounts.google.com, client_id: …, secret_ref: env:GOOGLE_CLIENT_SECRET }
+      config: { password: false, enrol: invited }
+      apps: [loft]
+```
+
+and `TenantService/Provision` makes a tenant of it, in one write or none of it.
+The portal's key lists that method and nothing else:
+
+```sh
+roster control key add --allow /roster.TenantService/Provision portal
+```
+
+**What it sends** is the template's name, the alias, the tenant's name, an
+identifier where it keeps a record of its own (asked again after an answer it
+never got, that is `AlreadyExists` and not a second tenant), the **owner**, and
+which of the owner's addresses goes with them. **What it gets** is the tenant.
+What it does not send is a method, a secret, a host or a connection: all four
+are the template's, so a key that leaks makes tenants of the shapes the
+deployment declared and nothing else. What was made is the tenant's from then
+on -- nothing of it is declared, and a template changed later changes no
+tenant made before.
+
+**The owner is somebody already here**, by their `Holder.id`, of any tenant --
+usually whoever signed in to the portal, through roster. They
+become `@<alias>/admin` -- their name, one proved address (the one named, or
+the one they proved first), and their accounts at the template's connections:
+an account of theirs is taken where its connection has the same issuer and
+the same claim as one of the template's, and the same client id unless the
+claim is Entra's `oid`, since a `sub` may be one a provider mints for each
+client. **An owner left with no account refuses the whole of it**, because
+nothing else lets an administrator in: a recovery mail gives no password to
+somebody who holds a role of roster's, and an address links nobody who does.
+Somebody suspended or erased, of a tenant that is closed, or an app's holder is
+refused as the owner. A portal that wants a tenant whose people have only
+passwords leaves the owner out and has `roster vouch reset @newco/admin` after
+it, as with `add`.
+
+**What is the portal's to keep**, since roster does not: which aliases a
+customer may not have -- a template's host is `{alias}` under the deployment's
+own domain, so an alias of `login` or `www` there is the deployment's own name,
+and `Provision` writes it as any other; how many tenants one person makes; and
+who may make one at all. The deployment's hook is asked about a `Provision`
+once, about the tenant, with the portal's key as the caller and its request
+([operating.md](../operating.md) § *A hook a deployment refuses a write by*),
+which is where a limit the portal cannot be trusted with is kept.
+
+**Who may** is the deployment: a deployment key as itself whose list names the
+method, an operator at `admin.addr`, and a command at the box
+(`roster tenant provision`). A tenant's administrator is refused it whatever
+they hold, and so is a key narrowed to one ([wide-grants.md](wide-grants.md) §
+*`TenantService/Provision`*).
+
 ## Where a customer's requests come from
 
 If your product resolves a customer by hostname, the name has to be a row. A front

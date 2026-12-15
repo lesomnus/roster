@@ -2541,6 +2541,14 @@ after, lifted out. Nothing secret is in it: what the schema declares a secret
 is cleared from the request and from both rows, and no credential of the
 caller's is sent on.
 
+**Of a `TenantService/Provision` it is asked once**, about the tenant's row,
+with the caller as who is asking and `Provision`'s request as the request, and
+not about the rows the template writes after it -- the `admin` and the roles
+of every tenant, the connections, the names, the apps and the owner's accounts
+-- which are the deployment's own work, as what a file of resources declares
+is. A hook that limits how many tenants are made names `Provision` and counts
+the tenants.
+
 **What it answers** is `refused` and `why`. A refusal undoes the whole write,
 and its caller is told `PermissionDenied`, *refused by this deployment's hook:
 "…"*, with its words cut to eighty bytes and quoted. It is on the access
@@ -3804,6 +3812,53 @@ the row, and `roster.consent.destroy` beside it says when the row went. A deploy
 that means an agreement to be gone after `consent.keep` gives the trail a window no
 longer than that; kept for ever, the trail goes on saying that the identifier
 agreed.
+
+## A tenant from a template
+
+What a portal makes a tenant of (#706; [usage/customers.md](usage/customers.md)
+§ *One made by a portal*) is declared in two keys:
+
+```yaml
+# The documents of the apps this deployment hosts (apps.md): what
+# `roster app install --file` reads, named once.
+apps:
+  - /etc/roster/apps/loft.yaml
+
+tenant:
+  templates:
+    loft:                                   # what TenantService/Provision names
+      hosts: ["{alias}.loft.example"]       # each with one {alias}, the tenant's
+      connections:                          # as a resources file's Connection, less kind, tenant and provisions
+        - name: google
+          issuer: https://accounts.google.com
+          client_id: …
+          secret_ref: env:GOOGLE_CLIENT_SECRET
+      config:                               # as a resources file's Tenant config
+        password: false
+        enrol: invited
+      apps: [loft]                          # by the name its document declares
+```
+
+A template is copied once. `TenantService/Provision` writes the tenant with
+its `config`, its connections, its hosts with `{alias}` replaced -- unproved,
+as any name the deployment writes, and so a name the front doors answer at --
+and each app installed as `roster app install --file … --administer admin`
+installs it, in one transaction; nothing it writes is declared, so the rows are
+the tenant's, and a template changed or taken out later changes no tenant made
+before. A deployment with no templates answers every `Provision` that it
+declares none of that name.
+
+`serve` reads every document of `apps` as it starts; a command at the box reads
+them when a `Provision` arrives, so a document that does not read stops no
+other command. Refused as the server starts, each by its key: a template whose
+name is no alias; a host with no `{alias}`, with two, or that is no host name
+with an alias in its place, and two hosts alike; a connection whose name,
+issuer, client id, claim or secret reference roster refuses of any connection,
+and two of one name; a `config` roster refuses; an app no document of `apps`
+declares; and of `apps`, a document that does not read and two of one name.
+An app installed by a template makes its holder at the control plane, as
+`app install` does; that is another database, so a `Provision` refused after
+it leaves that holder, with no key.
 
 ## A tenant leaving
 

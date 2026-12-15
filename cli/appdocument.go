@@ -276,16 +276,22 @@ func notAMethod(v string) string {
 // serve by that release, are each refused with the file, the line and the
 // column, before anything is opened.
 func ReadAppDocument(path string) (*AppDocument, error) {
+	return readAppDocument("--file", path)
+}
+
+// readAppDocument is [ReadAppDocument], each refusal naming `key`: the flag,
+// or the key of the configuration that named the file (`apps[0]`).
+func readAppDocument(key, path string) (*AppDocument, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("--file: %w", err)
+		return nil, fmt.Errorf("%s: %w", key, err)
 	}
 	f, err := parser.ParseBytes(b, 0)
 	if err != nil {
-		return nil, fmt.Errorf("--file: %s: %w", path, err)
+		return nil, fmt.Errorf("%s: %s: %w", key, path, err)
 	}
 
-	r := docReader{path: path, nodes: map[string]ast.Node{}}
+	r := docReader{key: key, path: path, nodes: map[string]ast.Node{}}
 	var body ast.Node
 	for i, d := range f.Docs {
 		if d.Body == nil || docComment(d.Body) {
@@ -297,7 +303,7 @@ func ReadAppDocument(path string) (*AppDocument, error) {
 		body = d.Body
 	}
 	if body == nil {
-		return nil, fmt.Errorf("--file: %s: declares no app; write kind: App, its name and its releases", path)
+		return nil, fmt.Errorf("%s: %s: declares no app; write kind: App, its name and its releases", key, path)
 	}
 
 	out, err := r.document(body)
@@ -318,13 +324,14 @@ func ReadAppDocument(path string) (*AppDocument, error) {
 // docReader is one file being read, and where in it each thing a refusal may
 // name is.
 type docReader struct {
+	key   string
 	path  string
 	nodes map[string]ast.Node
 }
 
 func (r docReader) at(n ast.Node, key string, why string, args ...any) error {
 	pos := docPos(n)
-	return fmt.Errorf("--file: %s:%d:%d: %s: %s", r.path, pos.Line, pos.Column, key, fmt.Sprintf(why, args...))
+	return fmt.Errorf("%s: %s:%d:%d: %s: %s", r.key, r.path, pos.Line, pos.Column, key, fmt.Sprintf(why, args...))
 }
 
 func (r docReader) document(body ast.Node) (*AppDocument, error) {

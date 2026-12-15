@@ -203,6 +203,10 @@ type Server struct {
 	// whoever built it ([Completing]).
 	completes *completing
 
+	// templates is `tenant.templates`, which the admin port's rules are
+	// handed as this plane's are.
+	templates map[string]core.Template
+
 	// served is what a role of roster's may name ([Served]), kept for the
 	// operators' port, whose stack is built from the control plane's rules.
 	served []string
@@ -314,6 +318,35 @@ type Server struct {
 // So a display name written at the box where no `serve` drains was at rest in
 // a row of `outbox` until one did. This is what `forget` queues already.
 func queued() bare.Recorder { return keysOnly{pd.OutboxRecorder()} }
+
+// callerNamed is the trail's recorder, telling it who the caller is where the
+// write is the deployment's own work done for them
+// ([core.AsTheDeployment]): the frame set aside is put back for the trail
+// alone, so that a row `TenantService/Provision` writes as the deployment
+// names the key that asked for it, as the tenant's own row does. A write with
+// a frame, and one with none and nobody set aside, is told as it was.
+//
+// It keeps `Snapshots`: what the trail asks a write to capture is what it
+// keeps of the row, and a wrapper that dropped it would keep nothing.
+func callerNamed(next bare.Recorder) bare.Recorder {
+	return naming{next.(bare.SnapshotRecorder)}
+}
+
+type naming struct{ next bare.SnapshotRecorder }
+
+var _ bare.SnapshotRecorder = naming{}
+
+func (n naming) Snapshots(method string) bare.SnapshotOptions { return n.next.Snapshots(method) }
+
+func (n naming) Record(ctx context.Context, s bare.Server, c bare.Change) error {
+	if _, framed := frame.From(ctx); !framed {
+		if f, ok := core.SetAside(ctx); ok {
+			ctx = frame.Into(ctx, f)
+		}
+	}
+
+	return n.next.Record(ctx, s, c)
+}
 
 type keysOnly struct{ next bare.Recorder }
 
@@ -631,7 +664,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	// The access record's after the publish (payday#111): what it writes at
 	// the commit is of the data the call's writes wrote, so it is told of each
 	// and writes once, in the same transaction.
-	rec := bare.Recorders{pd.Recorder(content), pd.WatchRecorder(w), pd.AccessRecorder()}
+	rec := bare.Recorders{callerNamed(pd.Recorder(content)), pd.WatchRecorder(w), pd.AccessRecorder()}
 	if c.Watch.Outbox {
 		// Last, so that a queue this could not be written to undoes a write
 		// which the trail and the in-process publish have already agreed to
@@ -780,6 +813,11 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	// build ([Completing]); empty until then, and for good where nothing does.
 	completes := &completing{}
 	rules.Fronting = completes.front
+	// And the tenants this deployment makes on request, and how an app is
+	// installed in one, which the process fills too ([Completing.Install]).
+	rules.Templates = c.Tenant.templates()
+	rules.Installing = completes.install
+	rules.Provisioning = completes.provision
 	// What a role of roster's may name, at every port and at the box alike:
 	// the methods this build serves ([Served]).
 	served := Served(sink)
@@ -840,6 +878,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 		hook:          hook,
 		owners:        owners,
 		completes:     completes,
+		templates:     rules.Templates,
 		fronts:        &doors{},
 		served:        served,
 		contents:      content,

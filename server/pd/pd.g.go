@@ -26057,6 +26057,14 @@ func (s guardedTenant) Restore(ctx context.Context, req *rstr.TenantRestoreReque
 	return s.TenantServiceServer.Restore(ctx, req)
 }
 
+func (s guardedTenant) Provision(ctx context.Context, req *rstr.TenantProvisionRequest) (*rstr.TenantProvisionResponse, error) {
+	if err := gate.Direct(ctx, rstr.TenantService_Provision_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.TenantServiceServer.Provision(ctx, req)
+}
+
 // guardedHolder enforces method declarations on in-process calls too.
 type guardedHolder struct{ rstr.HolderServiceServer }
 
@@ -33240,6 +33248,11 @@ func (s interceptTenant) Close(ctx context.Context, req *rstr.TenantCloseRequest
 func (s interceptTenant) Restore(ctx context.Context, req *rstr.TenantRestoreRequest) (*rstr.Tenant, error) {
 	return grpcx.RunUnary(ctx, s.unary, s.TenantServiceServer,
 		rstr.TenantService_Restore_FullMethodName, req, s.TenantServiceServer.Restore)
+}
+
+func (s interceptTenant) Provision(ctx context.Context, req *rstr.TenantProvisionRequest) (*rstr.TenantProvisionResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.TenantServiceServer,
+		rstr.TenantService_Provision_FullMethodName, req, s.TenantServiceServer.Provision)
 }
 
 func (s Intercept) Holder() rstr.HolderServiceServer {

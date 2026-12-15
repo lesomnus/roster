@@ -295,6 +295,23 @@ type Rules struct {
 	// [Fronting].
 	Fronting Fronting
 
+	// Templates is the tenants this deployment declares, by name
+	// (`tenant.templates`), which `TenantService/Provision` makes. None is a
+	// deployment that declares none, whose `Provision` makes nothing. See
+	// [Template].
+	Templates map[string]Template
+
+	// Provisioning writes, as the deployment, every row of a provision after
+	// the tenant's own. Nil is a stack that cannot, and `Provision` is refused
+	// before anything is written. See [Provisioning].
+	Provisioning Provisioning
+
+	// Installing installs an app this deployment declares in a tenant, on
+	// the transaction the tenant is written in, which a template naming apps
+	// asks. Nil is a stack that cannot, and such a template is refused. See
+	// [Installing].
+	Installing Installing
+
 	// Held is the same union as [Rules.Holding] at one app, in the shape a
 	// page reads: the method patterns, the sites, and whether a binding
 	// reaches the whole tenant. It is what `Holder.Reaches` answers with and,

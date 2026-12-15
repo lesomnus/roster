@@ -676,56 +676,11 @@ func (s coreTenant) Add(ctx context.Context, req *app.TenantAddRequest) (*app.Te
 	}
 
 	var out *app.Tenant
-
-	// `below` and not `at.Tenant()`: the row is the write this layer is
-	// **in** the middle of, so sending it back through the layer would be
-	// this method calling itself. The three after it do go through, because
-	// each is a write the layer has rules about.
 	run := func(at app.Server, below app.TenantServiceServer) error {
-		t, err := below.Add(ctx, req)
-		if err != nil {
-			return err
-		}
-
-		h, err := at.Holder().Add(ctx, app.HolderAddRequest_builder{
-			Tenant: app.TenantRef_builder{Id: t.GetId()}.Build(),
-			Alias:  Administers,
-		}.Build())
-		if err != nil {
-			return err
-		}
-
-		r, err := at.Role().Add(ctx, app.RoleAddRequest_builder{
-			Tenant:  app.TenantRef_builder{Id: t.GetId()}.Build(),
-			Alias:   Everyverb,
-			Desc:    "Everything roster serves about this tenant, including what a later release adds.",
-			Methods: []string{EveryMethod},
-		}.Build())
-		if err != nil {
-			return err
-		}
-
-		if _, err := at.Binding().Add(ctx, app.BindingAddRequest_builder{
-			Role:   app.RoleRef_builder{Id: r.GetId()}.Build(),
-			Holder: app.HolderRef_builder{Id: h.GetId()}.Build(),
-		}.Build()); err != nil {
-			return err
-		}
-
-		// And what everybody of it does to their own account, which nobody is
-		// bound: see `own.go`.
-		if _, err := at.Role().Add(ctx, app.RoleAddRequest_builder{
-			Tenant:  app.TenantRef_builder{Id: t.GetId()}.Build(),
-			Alias:   Owns,
-			Desc:    "What somebody of this tenant does to their own account. Everybody holds it, over what is theirs; take a method out to turn it off for everybody.",
-			Methods: Owning,
-		}.Build()); err != nil {
-			return err
-		}
-
+		t, err := s.made(ctx, at, below, req)
 		out = t
 
-		return nil
+		return err
 	}
 
 	if s.drv == nil {
@@ -758,4 +713,70 @@ func (s coreTenant) Add(ctx context.Context, req *app.TenantAddRequest) (*app.Te
 	}
 
 	return out, nil
+}
+
+// made writes a tenant and what makes it whole: the row, through `below`, and
+// then [coreTenant.whole] through `at`.
+//
+// `below` and not `at.Tenant()` for the row: it is the write this layer is
+// **in** the middle of, so sending it back through the layer would be this
+// method calling itself. The four after it do go through, because each is a
+// write the layer has rules about.
+func (s coreTenant) made(ctx context.Context, at app.Server, below app.TenantServiceServer, req *app.TenantAddRequest) (*app.Tenant, error) {
+	t, err := below.Add(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.whole(ctx, at, t); err != nil {
+		return nil, err
+	}
+
+	return t, nil
+}
+
+// whole writes what makes the tenant `t` one somebody can administer --
+// `admin`, `everything`, the binding of the one to the other, and
+// `self-service` -- through `at`, and answers with `admin`'s identifier.
+//
+// [coreTenant.Add] writes them as the caller, through this layer, after the
+// row. [coreTenant.Provision] writes them as the deployment's own work, through
+// the server [Rules.Provisioning] hands it, after a row the caller wrote.
+func (s coreTenant) whole(ctx context.Context, at app.Server, t *app.Tenant) ([]byte, error) {
+	h, err := at.Holder().Add(ctx, app.HolderAddRequest_builder{
+		Tenant: app.TenantRef_builder{Id: t.GetId()}.Build(),
+		Alias:  Administers,
+	}.Build())
+	if err != nil {
+		return nil, err
+	}
+
+	r, err := at.Role().Add(ctx, app.RoleAddRequest_builder{
+		Tenant:  app.TenantRef_builder{Id: t.GetId()}.Build(),
+		Alias:   Everyverb,
+		Desc:    "Everything roster serves about this tenant, including what a later release adds.",
+		Methods: []string{EveryMethod},
+	}.Build())
+	if err != nil {
+		return nil, err
+	}
+
+	if _, err := at.Binding().Add(ctx, app.BindingAddRequest_builder{
+		Role:   app.RoleRef_builder{Id: r.GetId()}.Build(),
+		Holder: app.HolderRef_builder{Id: h.GetId()}.Build(),
+	}.Build()); err != nil {
+		return nil, err
+	}
+
+	// And what everybody of it does to their own account, which nobody is
+	// bound: see `own.go`.
+	if _, err := at.Role().Add(ctx, app.RoleAddRequest_builder{
+		Tenant:  app.TenantRef_builder{Id: t.GetId()}.Build(),
+		Alias:   Owns,
+		Desc:    "What somebody of this tenant does to their own account. Everybody holds it, over what is theirs; take a method out to turn it off for everybody.",
+		Methods: Owning,
+	}.Build()); err != nil {
+		return nil, err
+	}
+
+	return h.GetId(), nil
 }

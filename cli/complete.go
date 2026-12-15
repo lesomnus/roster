@@ -2,6 +2,10 @@ package cli
 
 import (
 	"context"
+	"fmt"
+	"maps"
+	"slices"
+	"sync"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -11,6 +15,7 @@ import (
 	"github.com/lesomnus/roster/account"
 	"github.com/lesomnus/roster/cmd"
 	rstr "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/core"
 )
 
 // What a process does to complete a tenant, handed to the server it built
@@ -41,10 +46,18 @@ import (
 // tenant, and are what rewrites a role for a release and what repairs.
 
 // completes fills `s`'s slot with what this process does to complete a tenant,
-// under `c`, the configuration it was built from. Both places `cli` builds a
-// server call it ([unnamed], `roster serve`), so the method lists are taken
-// from the configuration once, here.
+// under `c`, the configuration it was built from: a command at the box
+// ([unnamed]), which reads the documents of `apps:` when a tenant is
+// provisioned and not before, so that a document that does not read stops no
+// `roster tenant ls`.
 func completes(s *cmd.Server, c cmd.Config) {
+	completesWith(s, c, sync.OnceValues(func() (map[string]*AppDocument, error) { return declaredApps(c) }))
+}
+
+// completesWith is [completes] with the documents of `apps:` read by `apps`:
+// `roster serve` reads them as it starts ([declaredApps]) and hands them
+// here. The method lists are taken from the configuration once, here.
+func completesWith(s *cmd.Server, c cmd.Config, apps func() (map[string]*AppDocument, error)) {
 	doors := []frontDoorOf{
 		{alias: provisioned, methods: loginMethodsFor(c.Login.Enrol), declaredBy: "config: login"},
 		{alias: accountProvisioned, methods: policyMethods(account.Calls, c.Account.Enrol), declaredBy: "config: account"},
@@ -54,7 +67,72 @@ func completes(s *cmd.Server, c cmd.Config) {
 		Front: func(ctx context.Context, s *cmd.Server, tenant pdid.Id) error {
 			return frontIn(ctx, s, tenant, doors)
 		},
+		Install: func(ctx context.Context, s *cmd.Server, tenant pdid.Id, alias string, name string) error {
+			return installDeclared(ctx, s, apps, alias, name)
+		},
 	})
+}
+
+// installDeclared installs the app `apps:` declares as `name` in the tenant
+// `alias`, from its document, with the tenant's `admin` administering it:
+// `roster app install --file` for a template's app
+// (`TenantService/Provision`).
+//
+// Refused as `FailedPrecondition` in the words the install has, since what a
+// refusal here says is about the deployment's own documents and rows, to the
+// deployment.
+//
+// The install makes the app's holder at the control plane where there is none.
+// That is another database and not in the provision's transaction: making it
+// again is a no-op, and one left behind by a refusal is a holder with no key.
+func installDeclared(ctx context.Context, s *cmd.Server, apps func() (map[string]*AppDocument, error), alias, name string) error {
+	docs, err := apps()
+	if err != nil {
+		return status.Error(codes.FailedPrecondition, err.Error())
+	}
+	d, ok := docs[name]
+	if !ok {
+		return status.Errorf(codes.FailedPrecondition, "template: installs %s, and no document of apps: declares it", name)
+	}
+
+	if _, err := InstallApp(ctx, s, AppInstall{Tenant: alias, Document: d, Administer: []string{core.Administers}}); err != nil {
+		if _, ok := status.FromError(err); ok {
+			return err
+		}
+
+		return status.Errorf(codes.FailedPrecondition, "installing %s: %v", name, err)
+	}
+
+	return nil
+}
+
+// declaredApps reads the documents `apps:` names, by the name each declares,
+// and refuses -- naming the key -- one that does not read, two that declare
+// one name, and a template that installs an app none of them declares.
+func declaredApps(c cmd.Config) (map[string]*AppDocument, error) {
+	out := map[string]*AppDocument{}
+	at := map[string]int{}
+	for i, p := range c.Apps {
+		key := fmt.Sprintf("apps[%d]", i)
+		d, err := readAppDocument(key, p)
+		if err != nil {
+			return nil, err
+		}
+		if j, ok := at[d.Name]; ok {
+			return nil, fmt.Errorf("%s: %s declares %s, as apps[%d] does; an app is one document", key, p, d.Name, j)
+		}
+		out[d.Name], at[d.Name] = d, i
+	}
+
+	for _, name := range slices.Sorted(maps.Keys(c.Tenant.Templates)) {
+		for i, a := range c.Tenant.Templates[name].Apps {
+			if _, ok := out[a]; !ok {
+				return nil, fmt.Errorf("tenant.templates.%s.apps[%d]: no document of apps declares %s", name, i, a)
+			}
+		}
+	}
+
+	return out, nil
 }
 
 // frontDoorOf is one front door's rows in a tenant: its name, its role's

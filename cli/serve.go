@@ -151,6 +151,14 @@ func NewCmdServe(c *cmd.Config) *xli.Command {
 				return err
 			}
 
+			// The documents of the apps a template installs, before anything
+			// is opened: one that does not read stops the start, as the rest
+			// of the file does.
+			apps, err := declaredApps(*c)
+			if err != nil {
+				return err
+			}
+
 			s, err := cmd.Build(ctx, *c)
 			if err != nil {
 				return err
@@ -159,7 +167,7 @@ func NewCmdServe(c *cmd.Config) *xli.Command {
 
 			// What completes a tenant given a name, before anything can
 			// give one: the resources below, or a caller (`cli/complete.go`).
-			completes(s, *c)
+			completesWith(s, *c, func() (map[string]*AppDocument, error) { return apps, nil })
 
 			if err := Ready(ctx, s, *c); err != nil {
 				return err

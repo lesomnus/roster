@@ -7,9 +7,14 @@ import (
 
 	"github.com/protobuf-orm/ent/dialect"
 	"github.com/protobuf-orm/protoc-gen-orm-ent/runtime/enttx"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/lesomnus/payday/frame"
 	"github.com/lesomnus/payday/pdid"
+
+	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/core"
 )
 
 // Completing is the work a process does to complete a tenant, which a write in
@@ -38,6 +43,14 @@ type Completing struct {
 	// in, and with no frame -- the deployment's own work, whoever wrote the
 	// name. Nil writes nothing.
 	Front func(ctx context.Context, s *Server, tenant pdid.Id) error
+
+	// Install installs the app this deployment declares as `app` (`apps:`)
+	// in `tenant`, whose alias is `alias`, through `s`, as [Completing.Front]
+	// is handed it: what a template's apps are, for `TenantService/Provision`
+	// ([core.Installing]). One app in one tenant that is there already, so
+	// that a later verb installing a declared app in a tenant asks the same.
+	// Nil installs nothing, and a template that names an app is refused.
+	Install func(ctx context.Context, s *Server, tenant pdid.Id, alias string, app string) error
 }
 
 // completing is a [Server]'s slot for its [Completing], and the server it
@@ -64,13 +77,58 @@ func (c *completing) front(ctx context.Context, drv dialect.Driver, tenant pdid.
 		return nil
 	}
 
-	at, err := enttx.Rebind(c.s.Ungated, drv)
+	in, err := c.bound(drv)
 	if err != nil {
 		return err
+	}
+
+	return c.Front(frame.Without(ctx), in, tenant)
+}
+
+// install is [core.Installing]: [Completing.Install] on a copy of the server
+// bound to `drv`, as [completing.front] is, and `Unimplemented` where the slot
+// is empty -- the Wasm build and `embedded`, which read no app's document.
+func (c *completing) install(ctx context.Context, drv dialect.Driver, tenant pdid.Id, alias string, app string) error {
+	if c.Install == nil || c.s == nil {
+		return status.Errorf(codes.Unimplemented,
+			"template: installs %s, and this process reads no app's document; a template that installs none is provisioned here", app)
+	}
+
+	in, err := c.bound(drv)
+	if err != nil {
+		return err
+	}
+
+	return c.Install(frame.Without(ctx), in, tenant, alias, app)
+}
+
+// bound is a copy of the server whose `Ungated` is bound to `drv`.
+func (c *completing) bound(drv dialect.Driver) (*Server, error) {
+	at, err := enttx.Rebind(c.s.Ungated, drv)
+	if err != nil {
+		return nil, err
 	}
 
 	in := *c.s
 	in.Ungated = at
 
-	return c.Front(frame.Without(ctx), &in, tenant)
+	return &in, nil
+}
+
+// provision is [core.Provisioning]: `write` handed `Ungated` bound to `drv`,
+// as [completing.front] binds it, and the context [core.AsTheDeployment]
+// makes -- the frame set aside, the caller kept for the trail, admission
+// trusted. Not the slot's: it reads no app's document, so every server built
+// with this slot provisions, the Wasm build and `embedded` among them.
+func (c *completing) provision(ctx context.Context, drv dialect.Driver, write func(context.Context, app.Server) error) error {
+	if c.s == nil {
+		return status.Error(codes.Unimplemented, "this server is not built yet, so it provisions nothing")
+	}
+
+	at, err := enttx.Rebind(c.s.Ungated, drv)
+	if err != nil {
+		return err
+	}
+
+	return write(core.AsTheDeployment(ctx), at)
 }
