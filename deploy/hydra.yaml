@@ -118,6 +118,10 @@ spec:
             # deployment's own processes may reach. `docs/apps.md`, "People's
             # tokens"; `docker/flow.sh` checks it.
             - { name: STRATEGIES_ACCESS_TOKEN, value: jwt }
+            # And its scopes written both ways: `scp`, an array, is the
+            # issuer's own, and a reader of the access token (RFC 9068) looks
+            # for `scope`, a string. `docker/terminal.sh` checks both are there.
+            - { name: STRATEGIES_JWT_SCOPE_CLAIM, value: both }
 
             # **Rotating this invalidates every token and every remembered
             # session**, which is the safe direction and is why Hydra takes a

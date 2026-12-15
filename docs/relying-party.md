@@ -32,8 +32,10 @@ the issuer's side; this document is it from the product's.
 | `docker/itself.sh` | the walk: sign in, read the page, sign out, and be asked for a form again |
 | `docker/behind.sh` | the same walk for the proxy shape, plus the two asymmetries only it has |
 | `docker/device.sh` | the third shape: a client with **no browser**, RFC 8628 ([`login.md`](login.md) § *A device with no browser*) |
+| `docker/terminal.sh` | a terminal: a **public** client, the code grant back to a loopback port with PKCE and no secret, the device grant, a refresh and its revocation ([`login.md`](login.md) § *What changes when Hydra is in front*, *A command line*) |
 | `compose.yaml` | both services, their clients, and Hydra's six `URLS_*` |
 | `deploy/product.yaml`, `deploy/clients/product.json` | `itself` as a manifest and a declared client |
+| `deploy/clients/cli.json` | a terminal's client, declared and shipped |
 | `scripts/hydra.sh` | stands compose up and runs eight walks |
 | `scripts/cluster.sh` | k3d over `deploy/`, and `itself.sh` as a Job inside it |
 | `login/doctor.go` | `roster login doctor`: whether the clients are registered in a way any of this works with |
@@ -655,7 +657,7 @@ The client, from `deploy/clients/product.json`:
   "client_id": "product",
   "grant_types": ["authorization_code", "refresh_token"],
   "response_types": ["code"],
-  "scope": "openid offline profile email",
+  "scope": "openid offline offline_access profile email",
   "token_endpoint_auth_method": "client_secret_basic",
   "redirect_uris": ["https://roster-product.roster.svc.cluster.local:5555/callback"],
   "post_logout_redirect_uris": ["https://roster-product.roster.svc.cluster.local:5555"]
@@ -676,13 +678,22 @@ flow carries no redirect and that is what the answer is read off. A device clien
 with none has the right password refused, and `roster login doctor` says so.
 
 A **command line** that signs somebody in through their browser registers its
-loopback address beside the tenant's own host:
-`"redirect_uris": ["http://127.0.0.1/callback", "https://contoso.app.example/callback"]`.
+loopback addresses beside the tenant's own host:
+`"redirect_uris": ["https://contoso.app.example/callback", "http://127.0.0.1/callback", "http://[::1]/callback"]`.
 The port is whatever the command opened when it runs, and Hydra matches any port
 against a registration of the same address, path and query. A loopback address
 says nothing about the tenant, so the tenant comes from the other address, which
-nothing redirects to; the same client can do the device grant too.
-[login.md](login.md) § *What changes when Hydra is in front* says the rule.
+nothing redirects to; the same client does the device grant too. It is
+**public**, as a device's is -- `none`, no secret, PKCE -- with the code grant,
+the device grant and `refresh_token`, and the audience of the API it calls:
+`deploy/clients/cli.json` ships it, and `docker/terminal.sh` walks it.
+[login.md](login.md) § *What changes when Hydra is in front*, *A command line*,
+says the rule and the whole registration.
+
+Every client's scope carries **both words for a refresh**, `offline` (the
+issuer's) and `offline_access` (the standard's, and what a terminal asks by
+default): a registration with `offline` alone answers `offline_access` with
+`invalid_scope`.
 
 And Hydra, six variables of it (`compose.yaml`, and the same six in
 `deploy/hydra.yaml`):
@@ -710,6 +721,7 @@ roster login doctor --hydra …
 | `docker/behind.sh` | does a **standard third party** accept this issuer, and what does its session say | compose, and a cluster |
 | `docker/itself.sh` | do the URLs **our app builds** work | compose, and a cluster |
 | `docker/device.sh` | does a client with **no browser** get a token, and does polling before anybody typed the code get nothing | compose |
+| `docker/terminal.sh` | does a terminal's **public** client sign in with PKCE and no secret, by the browser and by the device grant, refresh by `offline_access`, and sign out by revoking | compose, and a cluster |
 | `scripts/cluster.sh` | does any of it work over the real manifests, with no `--dev` -- including **after the registration changes under the running pods** | k3d |
 
 `login/doctor.go` is the cheapest of them and the one that would have caught

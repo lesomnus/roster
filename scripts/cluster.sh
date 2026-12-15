@@ -55,12 +55,13 @@
 # deployment writes and because nothing had ever written one, so *the base is
 # overlay-able* was a claim and not a fact.
 #
-# # And all three walks, not one
+# # And all four walks, not one
 #
 # `docker/itself.sh` is our own app, `docker/flow.sh` is the protocol with curl,
-# and `docker/behind.sh` is `oauth2-proxy` in front of a page -- a **standard
+# `docker/terminal.sh` is a terminal's public client as the base ships it, and
+# `docker/behind.sh` is `oauth2-proxy` in front of a page -- a **standard
 # third party**, which does its own discovery and fetches the key set itself over
-# TLS it has to be taught to trust. All three are the scripts `scripts/hydra.sh`
+# TLS it has to be taught to trust. All four are the scripts `scripts/hydra.sh`
 # runs against compose, told where things are.
 #
 # # What this script is red for, when it is not the code
@@ -797,37 +798,6 @@ s = open(p).read().replace(
 open(p, "w").write(s)
 PY
 
-# A **public** client beside the base's, registered the way a command line's
-# is (`docs/login.md`, *A command line*): no secret, no mount, the browser's
-# flow back to a loopback port beside a redirect at the tenant's own host, and
-# the device grant. The clients Job asked every client for a secret, so a
-# deployment that registered one restated the Job's whole loop; this is the
-# rig holding the base to taking it as it is. Its line in the Job's log is
-# asked for below. The tenant's host is first because it is the redirect
-# `roster login doctor` probes the issuer with, for the client it samples, and
-# that probe is about where Hydra sends a browser, not about loopback ports.
-cat > "${work}/deploy/clients/cli.json" <<'EOF'
-{
-  "client_id": "cli",
-  "client_name": "a command line, which keeps no secret",
-  "grant_types": ["authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:device_code"],
-  "response_types": ["code"],
-  "scope": "openid offline profile email",
-
-  "token_endpoint_auth_method": "none",
-
-  "redirect_uris": ["https://roster-product.roster.svc.cluster.local/cli/callback", "http://127.0.0.1/callback"]
-}
-EOF
-python3 - "${work}/deploy/kustomization.yaml" <<'PY'
-import sys
-p = sys.argv[1]
-s = open(p).read()
-old = "      - clients/product.json"
-assert old in s
-open(p, "w").write(s.replace(old, old + "\n      - clients/cli.json", 1))
-PY
-
 # The issuer's certificate, made here rather than checked in: one in git works
 # until a date nobody wrote down. Hydra terminates TLS itself in this rig --
 # `deploy/hydra.yaml` says what that gives up -- and everything that talks to it
@@ -1036,8 +1006,11 @@ case "${ran}" in
 *) echo; echo "cluster: the check refused this deployment:"; kube "kubectl -n ${NS} logs job/roster-hydra-clients-check"; exit 1 ;;
 esac
 kube "kubectl -n ${NS} logs job/roster-hydra-clients-check"
-# The public client, written with no secret: `cli: 201` the first time Hydra
-# hears of it, `cli: 200` on a sync after.
+# The public client the base ships, `deploy/clients/cli.json`, written with no
+# secret and no mount: `cli: 201` the first time Hydra hears of it, `cli: 200`
+# on a sync after. The clients Job asked every client for a secret, so a
+# deployment that registered one restated the Job's whole loop; this is the
+# rig holding the base to taking it as it is.
 said "cli: 20" "the clients Job did not register the public client cli; it said:" \
 	"kubectl -n ${NS} logs job/roster-hydra-clients" || exit 1
 
@@ -1649,8 +1622,8 @@ walk || { echo "cluster: the flow does not survive TLS ending in front of it" >&
 echo "   and the flow goes round, with nothing serving its own TLS"
 
 
-# **The other two walks**, which are the other two halves of what a deployment
-# runs -- and both against the terminated shape above, because that is the one a
+# **The other three walks**, which are the other halves of what a deployment
+# runs -- and all against the terminated shape above, because that is the one a
 # deployment has.
 #
 # `docker/flow.sh` is the **protocol**, walked with curl rather than by an app, so
@@ -1658,13 +1631,16 @@ echo "   and the flow goes round, with nothing serving its own TLS"
 # a code with, the `Holder.id` the token has to name, and a key that may sign her
 # out and enrol a second factor.
 #
+# `docker/terminal.sh` is a terminal, which keeps no secret: the client the base
+# ships for one, walked as a command line uses it.
+#
 # `docker/behind.sh` is `oauth2-proxy` in front of a page: a **standard third
 # party**, which is the half of a deployment's apps our own code cannot speak for
 # -- it does its own discovery and fetches the key set itself, over TLS it has to
 # be taught to trust, which is a thing only somebody else's client can check for
 # us.
 echo
-echo "== the other two walks, over the manifests"
+echo "== the other three walks, over the manifests"
 
 # Who erin is, which is the fact the token has to carry.
 #
@@ -1762,6 +1738,54 @@ if ! settled roster-flow; then
 fi
 kube "kubectl -n ${NS} logs job/roster-flow"
 
+# `docker/terminal.sh`, against the client the base ships for a terminal
+# (`deploy/clients/cli.json`): the code grant back to a loopback port with PKCE
+# and no secret, the device grant, a refresh, and the refresh token revoked. It
+# is the one walk here of a **public** client, and the one place a client of
+# loopback addresses is walked against a Hydra with no `--dev`, which refuses
+# a redirect over plain http anywhere else.
+cat > "${work}/terminal.yaml" <<EOF
+# docker/terminal.sh in the cluster: a terminal's client, as shipped.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: roster-terminal
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: terminal
+          image: roster-walk:${CLUSTER}
+          command: ["/usr/local/bin/terminal.sh"]
+          env:
+            - { name: SEED_USER, value: "erin" }
+            - { name: SEED_PASSWORD, value: "correct horse battery staple" }
+            - { name: LOGIN, value: "http://roster-login.roster.svc.cluster.local:8091" }
+            - { name: ISSUER, value: "https://roster-issuer.roster.svc.cluster.local" }
+            - { name: ADMIN, value: "http://roster-hydra:4445" }
+            - { name: TERMINAL_CLIENT, value: "cli" }
+            - { name: EXPECT_SUB, value: "${sub}" }
+            - { name: CURL_CA_BUNDLE, value: /tls/ca.crt }
+          volumeMounts:
+            - { name: tls, mountPath: /tls, readOnly: true }
+      volumes:
+        - name: tls
+          secret:
+            secretName: roster-hydra-tls
+            items: [{ key: ca.crt, path: ca.crt }]
+EOF
+carry
+
+kube "kubectl -n ${NS} delete job roster-terminal --ignore-not-found >/dev/null 2>&1; kubectl -n ${NS} apply -f /w/terminal.yaml >/dev/null"
+if ! settled roster-terminal; then
+	kube "kubectl -n ${NS} logs job/roster-terminal"
+	echo "cluster: the terminal's walk did not finish" >&2
+	exit 1
+fi
+kube "kubectl -n ${NS} logs job/roster-terminal"
+
 
 # A second relying party is a second **declared** client, which is three files and
 # not one: the document, the secret it names, and the `Host` row that says whose
@@ -1781,7 +1805,7 @@ cat > "${work}/deploy/clients/behind.json" <<'EOF'
   "client_secret": "@SECRET@",
   "grant_types": ["authorization_code", "refresh_token"],
   "response_types": ["code"],
-  "scope": "openid offline profile email",
+  "scope": "openid offline offline_access profile email",
 
   "token_endpoint_auth_method": "client_secret_basic",
 

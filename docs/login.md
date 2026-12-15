@@ -241,13 +241,46 @@ the tenant's own host, which nothing redirects to and which is what says whose
 it is:
 
 ```json
-"redirect_uris": ["http://127.0.0.1/callback", "https://contoso.app.example/callback"]
+"redirect_uris": ["https://contoso.app.example/callback", "http://127.0.0.1/callback", "http://[::1]/callback"]
 ```
 
 An app's command line need not write that flow: payday's `authoidc.Terminal`
 is it, loopback and device grant both, and `relying.Withdrawn` in front of the
 API it calls is the join to roster's word ([relying-app.md](relying-app.md)
 § *Signed in through roster's issuer: `relying`*).
+
+**What a terminal's client registers**, whole -- `cli` in `compose.yaml`, and
+`deploy/clients/cli.json`, which ships it:
+
+- **public**: `token_endpoint_auth_method: none`, and no secret. A binary
+  somebody installed keeps none -- one written into it is in every copy, and
+  so nobody's -- and PKCE is what proves the code is spent by whoever asked for
+  it. It was registered with a secret, which was a registration nobody could
+  ship
+- **the three grants**: `authorization_code` for the browser,
+  `urn:ietf:params:oauth:grant-type:device_code` for a terminal with no browser
+  at hand (§ *A device with no browser*), and `refresh_token`, since it keeps
+  one and revokes it to sign out
+- **the two loopback callbacks**, `http://127.0.0.1/callback` and
+  `http://[::1]/callback`, each registered, and **the tenant's host** beside them
+- **the `audience` of the API it calls**, which its access token is for
+- **both words for a refresh** in its scope: `openid offline offline_access
+  profile email`. `offline` is the issuer's word and `offline_access` the
+  standard's, which `authoidc.Terminal` asks by default; a registration that
+  carries `offline` alone answers a terminal asking `offline_access` with
+  `invalid_scope`. Every
+  registration this repository ships carries both. No code of roster's reads
+  either: the consent grants what was asked, whole
+
+It registers no `post_logout_redirect_uris`: a terminal ends its sign-in by
+revoking its refresh token, and no browser comes back to it, so `roster login
+doctor` asks a public client with a loopback callback for none
+(`TestDoctorAsksNoTerminalWhereItComesBackAfterSigningOut`). `docker/terminal.sh`
+walks it on both rigs: the code grant back to a loopback port it was not
+registered with, with PKCE and no secret; the person of the tenant whose host it
+registered; the access token's `aud`, and its `scope` beside `scp`; the device
+grant; a refresh asked by `offline_access`; the spent refresh token refused; and
+the refresh token revoked, after which a refresh is refused.
 
 What Hydra (v26.2.0) asks of the registration for **any port** to match is a
 registered redirect with the same IP literal, path and query as the request's:
@@ -623,7 +656,12 @@ And the rules, which are the part that is easy to get wrong and the reason
 
 One answer for each claim, which is what a product writes against. All of it is
 in the `id_token`, each claim only for a client that asked the scope that
-carries it; the access token carries nothing of roster's.
+carries it; the access token carries nothing of roster's. What it does carry -- `sub`,
+`aud`, `client_id`, and the scopes granted, written twice, as `scp`, an array,
+and `scope`, a string -- is the issuer's: `scp` is Hydra's own, and `scope` is
+RFC 9068's, which a reader of an access token looks for, and Hydra writes it
+because it is told `strategies.jwt.scope_claim: both` (`compose.yaml`,
+`deploy/hydra.yaml`).
 
 | claim | scope | what it is |
 | --- | --- | --- |
@@ -968,7 +1006,11 @@ that, is handed a token on its next poll. An app's own command line that is such
 device need not write it: payday's `authoidc.Terminal` is the flow (`--device`),
 and `relying.Withdrawn` in front of the API the token is for is the join to
 roster's word ([relying-app.md](relying-app.md) § *Signed in through roster's
-issuer: `relying`*).
+issuer: `relying`*). Its client is the terminal's, which does the device grant beside the code
+grant: public, the tenant's host beside its two loopback callbacks, the
+audience of its API and both words for a refresh (§ *What changes when Hydra is
+in front*, *A command line*), and `docker/terminal.sh` walks its device grant
+too, a refresh and the revocation after it.
 
 **It is not how a terminal gets a roster credential.** That is the account app's
 `roster sign-in`, it is a different flow for a different caller, and
