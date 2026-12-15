@@ -191,6 +191,10 @@ The portal's key lists that method and nothing else:
 roster control key add --allow /roster.TenantService/Provision portal
 ```
 
+A whole portal -- one that also looks somebody's workspaces up, sets how
+people sign in to each and installs a second app -- lists two methods more,
+and is [portal.md](../portal.md), step by step.
+
 **What it sends** is the template's name, the alias, the tenant's name, an
 identifier where it keeps a record of its own (asked again after an answer it
 never got, that is `AlreadyExists` and not a second tenant), the **owner**, and

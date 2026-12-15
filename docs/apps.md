@@ -526,6 +526,9 @@ whether the address is proved there, which is that tenant's word. It is a wide
 grant (`usage/wide-grants.md`), every customer's people by address, so the app
 asks it only of an address its person has proved to it first, and the list it
 draws is where they may sign in, each sign-in naming its tenant.
+[portal.md](portal.md) is such a portal built whole, with one key: the
+workspace made, the portal narrowed to it as the app installed there, and what
+its document lets it set.
 
 Three things follow from the nomination being found by the key.
 

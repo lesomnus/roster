@@ -76,7 +76,12 @@ app names, and who runs roster's loops there.
 [loft.md](loft.md) -- the worked case: Loft, a product on roster, step by step
 as it is built -- one self-hosted deployment for one tenant, shape C -- with what
 of roster carries each step and what it is on roster today; then the portal
-proposed for it and not built, and what that would need of roster.
+proposed for it, and what of roster it needs, which is there now.
+
+[portal.md](portal.md) -- a portal of workspaces, built on roster with one
+deployment key: somebody signs in once, sees their workspaces, makes one and
+sets how people sign in to it. What is roster's and what is the portal's, and
+each step's method, key and refusals, in the order a test walks them.
 
 [relying-app.md](relying-app.md) -- what an app keeps asking roster about the
 people it signed in, and `standing`, the package that does it: an account's
