@@ -145,6 +145,97 @@ administrator can end the nomination from the user console's *apps* tab. The Log
 every tenant with a name that is not being destroyed -- so for them ending it
 lasts until the next start.
 
+**Or from the app's document** (#714). An app ships what it needs of roster
+as one document, and the operator installs from it in place of `--allow` and
+`--serves`:
+
+```yaml
+# loft.yaml
+kind: App
+name: loft
+releases:
+  - allow:  [/roster.HolderService/Reaches, /roster.SyncService/Watch]
+    itself: [/roster.RoleService/Add, /roster.RoleService/Widen]
+    serves: [/loft.BookingService/*, /loft.CatalogService/*]
+    roles:
+      loft-member: [/loft.BookingService/Book, /loft.BookingService/Cancel]
+  - allow:  [/roster.HolderService/Portrait]
+    serves: [/loft.AuditService/*]
+    roles:
+      loft-member:  [/loft.CatalogService/Get]
+      loft-auditor: [/loft.AuditService/List]
+```
+
+```sh
+roster --as admin app install --tenant acme --file loft.yaml --administer admin
+```
+
+**A release is what that release added.** The first entry is release 1, the
+second release 2. `allow` is what `--allow` is, the methods of roster's the
+app calls (`loft-app`); `serves` is what `--serves` is, the app's own methods
+as patterns (`loft-everything`); `itself` is the verbs of `app-administrator`
+the app calls as itself, each one it names, which widens nothing and is what a
+key of the app's is held to beside `allow`; `roles` is the roles the app ships,
+by alias, each with the methods that release gave it, each covered by what the
+document serves as of that release. They are the app's (`Role.app`). A
+program that carries roster builds the same as an `embedded.Document` -- from
+`standing.Methods`, `reach.Methods`, `tenancy.MethodsOf` and its own, or with
+`embedded.ReadDocument` -- and hands it to `embedded.Roster.Install`. The file is read as a `resources` file is: a key nothing
+reads, a value of the wrong type, a method that is none, an `itself` that is
+no verb of `app-administrator`, and a role's method the document does not
+serve by then are refused with the file, the line and the column, before
+anything is opened. `--file` beside `--allow` or `--serves` is refused, and so
+is an `APP` that is not the document's `name`; with `--file`, `APP` may be
+left out.
+
+**The tenant records the last release applied**, as the label
+`roster.app.release` on the app's holder, beside `roster.app`: roster's to
+write, at the box, and refused in a request at any port as the two beside it
+are. Which of four a tenant is decides what a run does:
+
+| the tenant | what install does |
+| --- | --- |
+| the app is not in it: no holder, or one with no record and none of the app's roles | what the flags do, `loft-app` of every release's `allow`, `loft-everything` of every release's `serves`, each shipped role of what every release gave it; release **0** recorded in the first write, and the newest in the last |
+| it records release n, 0 among them | each role that is there widened, as `RoleService/Widen` widens, by what the releases **after n** gave it and by nothing else; a shipped role a release after n first names made; **a shipped role that is gone said and not made again**; the record written. Where n is the newest, nothing is widened |
+| it records a release above the document's newest | said, and nothing is done: the record is never lowered |
+| the app's holder and roles are there and no record -- installed with the flags, or before there was one | recorded as the newest release and **given nothing**, each role said with what of the document it does not hold. `--from n` says the tenant has had release n, and it is the second row |
+
+So **a release of the app that calls one more method is one more entry and
+one command, run in each tenant**; the operator copies no list. A role is
+never compared with the document's whole, so a method a tenant's
+administrator took out of `loft-member` with `Role.Narrow` stays out, and what
+they added stays. What is put back where it is gone is what the flags put back
+-- `loft-app`, `loft-everything`, `app-administrator`, the bindings and the
+nomination -- since that is how an operator puts an app back; a role the app
+ships is not, since a tenant that erased one meant it. **A release, once
+shipped, is never edited**: a tenant recorded at it has had it, and an edit
+reaches none of them -- a change is a new entry. Nothing can tell that one was
+edited, so this is the rule. The flags' way records nothing, and a tenant
+installed with it is the last row the first time a document is applied.
+
+**Release 0 is an install that was begun and not finished.** A first install
+writes it with the holder, or with `roster.app` on a holder that was there,
+and the newest release in its last write; so one a refusal, a failed write or
+a cancelled command stopped half way records 0, and the next run finishes it:
+every role there widened by what every release gave it, every role the app
+ships that is not there made, and the same rows a run never stopped leaves.
+The one difference from a first run is a `loft-app` that was there before the
+app's holder: a first run leaves it as the tenant has it, and the run that
+finishes a stopped one widens it. `--from` beside 0 is refused, and the flags'
+way writes no 0.
+
+`--dry-run` reads and says everything -- each row it would make, each role it
+would widen and by what, the record it would write, the keys -- and writes
+nothing; the run after it says the same sentences. **A key does not follow a
+role**: a key is a list written when it is minted, and an install changes
+none. Each live key of the app's presented to roster -- on the control plane's
+holder, and on the tenant's with no `app` -- is said, at every run, with the
+methods of every release's `allow` and `itself` it does not cover and the
+`roster control key add` or `roster key add` line that mints one that does; a
+narrowed deployment key lists nothing and falls short of nothing.
+`roster app uninstall` leaves the record on the holder, as it leaves the label
+beside it.
+
 **A program that carries roster inside itself** imports `embedded` (#713),
 and not `cmd`, `cli`, `server/...` or `internal/...`. `embedded.Open` on a
 database -- brought into this build's shape where `Db.Migrate` says so, and
@@ -163,7 +254,11 @@ surface is the whole of it:
 | `Close` | the listener stopped, the access record written once more, the database given back |
 
 `Install` is `roster app install`, and answers the same sentences: an
-`embedded.App` holds the argument and the flags by their names. Such a
+`embedded.App` holds the argument and the flags by their names, and its
+`Document` is `--file` -- an `embedded.Document`, with its
+`embedded.Release`s, built in the program or read with
+`embedded.ReadDocument` -- so a release of the app that adds a method is the
+document given to `Install` again. Such a
 deployment has no control plane, so the table's last row is not written -- no
 holder there, no nomination, no key listed -- and it says so: *this
 deployment has no control plane, so nothing nominates shale in acme and no key
@@ -298,6 +393,18 @@ took out -- with `Role.Narrow`, in the user console, one method at a time. A
 role the tenant made wider than the app holds -- a method the app does not hold
 at itself -- is refused a widen, as a patch of it would be, and is the tenant
 administrator's to change, who holds what is in it.
+
+**Or the app ships them in its document**, and the operator's install writes
+and widens them (§ *Installing one*): its `roles`, each with what each release
+gave it, made as the app's at the first `roster app install --file` in a
+tenant and widened at each later one by what the releases since the tenant's
+record added -- the same rule as above, kept by roster rather than by the app.
+The release a tenant has had is on the app's holder there
+(`roster.app.release`), so a release that adds a method is one more entry in
+the document and the same command run in each tenant; what is put back where
+it is gone is the flags' rows, and a shipped role the tenant erased is said and
+not made again. An app that writes its roles itself, at its own setup, keeps
+its own record of the release, as Loft keeps its ledger.
 
 Somebody has to be bound to the first of them. An administrator of the tenant
 does it, or an app's administrator (§ *An app's administrators*), who holds
@@ -1348,6 +1455,7 @@ no app sweeps a ledger it shares.
 | `cli/control.go`, `narrowedFlag` | a deployment key with nothing on it |
 | `cli/login.go`, `nominate` | the Login App setting itself up in every tenant |
 | `cli/app.go` | `roster app install` / `uninstall`: every row it writes, and what it refuses first |
+| `cli/appdocument.go`, `cli/appreleases.go` | an app's document, how it is read, and what `roster app install --file` does with a tenant by the release it records |
 | `server/core/forapp.go` | `app-administrator` and `ForAnApp`: roster's verbs held for one app |
 | `server/core/holder.go`, `reachedAt` | which app a `Reaches` is answered at, and to whom |
 | `cmd/policy.go`, `HeldAt` | what is read to answer it: the bindings of the app's roles that reach somebody |

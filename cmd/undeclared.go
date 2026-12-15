@@ -56,6 +56,12 @@ import (
 // labels but `Add`, which makes a row, and `Patch` is served nowhere
 // ([Server.closed]).
 //
+// [app.LabelAppRelease] beside it, for the same reason and one more: it is
+// the release of an app's document a tenant has had, and an install widens
+// the app's roles by what came after it. Written at a port, it would have the
+// next install give back what the tenant took out, or give nothing a release
+// brought.
+//
 // # What it reads
 //
 // Any `labels` there is in the request, at any depth, so that a request which
@@ -75,6 +81,11 @@ func Undeclared() grpc.UnaryServerInterceptor {
 			return nil, status.Errorf(codes.InvalidArgument,
 				"labels: %q says a holder is an app's, and is written by `roster app install` at the box "+
 					"and not by a caller", app.LabelApp)
+		}
+		if carries(m.ProtoReflect(), app.LabelAppRelease) {
+			return nil, status.Errorf(codes.InvalidArgument,
+				"labels: %q says which release of an app's document a tenant has had, and is written by "+
+					"`roster app install --file` at the box and not by a caller", app.LabelAppRelease)
 		}
 
 		return next(ctx, req)

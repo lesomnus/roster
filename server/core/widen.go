@@ -70,7 +70,7 @@ func (s coreRole) Widen(ctx context.Context, req *app.RoleWidenRequest) (*app.Ro
 			return nil, err
 		}
 
-		next := widened(got.GetMethods(), req.GetMethods())
+		next := Widened(got.GetMethods(), req.GetMethods())
 		if len(next) == len(got.GetMethods()) {
 			// Nothing new, and so no write: the role as it is.
 			return got, nil
@@ -99,14 +99,15 @@ func (s coreRole) Widen(ctx context.Context, req *app.RoleWidenRequest) (*app.Ro
 		"the role changed each of the %d times it was read, so nothing was added; ask again", widenTries)
 }
 
-// widened is `have` and each of `add` that nothing in it covers yet, in the
-// order they were named and each once.
+// Widened is `have` and each of `add` that nothing in it covers yet, in the
+// order they were named and each once: what [coreRole.Widen] writes, and what
+// `roster app install --file` says a widen would add before it asks for one.
 //
 // Covered and not merely spelled the same: `/loft.Permission/RunWork` added to
 // a role holding `/loft.*/*` would grant nothing more, and kept beside it, it
 // would outlive the wider pattern being taken out -- which a tenant narrowing
 // the role would not expect.
-func widened(have, add []string) []string {
+func Widened(have, add []string) []string {
 	next := slices.Clone(have)
 	for _, m := range add {
 		if slices.ContainsFunc(next, func(h string) bool { return frame.Covers(h, m) }) {

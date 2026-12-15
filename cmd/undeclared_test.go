@@ -179,3 +179,43 @@ func TestNobodyAtAPortSaysAHolderIsAnApps(t *testing.T) {
 	x.NoError(err)
 	x.Equal("loft", got.GetLabels()[appLabelKey])
 }
+
+// TestNobodyAtAPortSaysWhichReleaseATenantHasHad: `roster.app.release` is the
+// release of an app's document a tenant has had, which `roster app install
+// --file` writes beside `roster.app` and widens the app's roles from (#714).
+// Written at a port, it would have the next install give back what the tenant
+// took out, or give nothing a release brought. So it is refused where requests
+// arrive, as the two labels beside it are, naming the label.
+func TestNobodyAtAPortSaysWhichReleaseATenantHasHad(t *testing.T) {
+	x := require.New(t)
+	b := keyFor(t, verify)
+	ctx := t.Context()
+
+	const all = "/roster.*/*"
+
+	role, err := b.Ungated.Role().Add(ctx, app.RoleAddRequest_builder{
+		Tenant:  app.TenantRef_builder{Id: b.Contoso.Bytes()}.Build(),
+		Alias:   "administers",
+		Methods: []string{all},
+	}.Build())
+	x.NoError(err)
+	_, err = b.Ungated.Binding().Add(ctx, app.BindingAddRequest_builder{
+		Role:   app.RoleRef_builder{Id: role.GetId()}.Build(),
+		Holder: app.HolderRef_builder{Id: b.Who.Bytes()}.Build(),
+	}.Build())
+	x.NoError(err)
+
+	as := bearing(ctx, mintFor(t, ctx, b, b.Who, "theirs", []string{all}, time.Time{}))
+	contoso := app.TenantRef_builder{Id: b.Contoso.Bytes()}.Build()
+
+	_, err = app.NewHolderServiceClient(b.Conn).Add(as, app.HolderAddRequest_builder{
+		Tenant: contoso, Alias: "ghost", Labels: map[string]string{app.LabelAppRelease: "9"},
+	}.Build())
+	x.Equal(codes.InvalidArgument, status.Code(err), "a holder was made at a port saying which release it has had: %v", err)
+	x.ErrorContains(err, app.LabelAppRelease)
+
+	_, err = app.NewRoleServiceClient(b.Conn).Add(as, app.RoleAddRequest_builder{
+		Tenant: contoso, Alias: "ghostly", Methods: []string{all}, Labels: map[string]string{app.LabelAppRelease: "9"},
+	}.Build())
+	x.Equal(codes.InvalidArgument, status.Code(err), "%v", err)
+}

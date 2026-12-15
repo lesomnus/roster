@@ -78,13 +78,21 @@ func NewCmdApp(c *cmd.Config) *xli.Command {
 // runs it every time -- does not undo it. What it does put back is a row that
 // is gone, a nomination or a binding: that is how an operator puts an app back
 // after a tenant ended it, which the tenant usually cannot do itself.
+//
+// # Or from the app's document, release by release
+//
+// `--file` is the app's document ([AppDocument]) in place of `--allow` and
+// `--serves`, and it is the one way a role is ever widened by this command:
+// the tenant records the last release of the document applied, and a second
+// run gives each role what the releases after that one added, and nothing
+// else (`appreleases.go`). The flags' way records nothing, and is as it was.
 func newCmdAppInstall(c *cmd.Config) *xli.Command {
 	return &xli.Command{
 		Name:  "install",
 		Brief: "make an app's holder, roles and nomination in a tenant, and name who administers it there",
 
 		Args: arg.Args{
-			&arg.String{Name: "APP", Brief: "the app, as the control-plane holder its deployment key hangs off; made if new"},
+			&arg.String{Name: "APP", Optional: true, Brief: "the app, as the control-plane holder its deployment key hangs off; made if new. With --file, the document's name, and left out"},
 		},
 
 		Flags: flg.Flags{
@@ -93,6 +101,9 @@ func newCmdAppInstall(c *cmd.Config) *xli.Command {
 			&flg.Strings{Name: "serves", Brief: "the app's own methods, as patterns: a role of the app's, held by it and by whoever --administer names"},
 			&flg.Strings{Name: "administer", Brief: "people of the tenant, by alias, who administer the app: what --serves names, and roster's verbs for the app; repeat it, or comma separate"},
 			&flg.Switch{Name: "adopt", Brief: "use a holder of the app's name that already holds roles, keys or a way to sign in, with all of it"},
+			&flg.String{Name: "file", Brief: "the app's document -- kind: App, its name, and what each release added -- in place of --allow and --serves"},
+			&flg.Int{Name: "from", Brief: "with --file, for a tenant the app was installed in before a release was recorded: the release it has had"},
+			&flg.Switch{Name: "dry-run", Brief: "with --file, say everything it would write, and write nothing"},
 		},
 
 		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
@@ -103,8 +114,26 @@ func newCmdAppInstall(c *cmd.Config) *xli.Command {
 			in.Serves, _ = flg.Find[[]string](cl, "serves")
 			in.Administer, _ = flg.Find[[]string](cl, "administer")
 			in.Adopt, _ = flg.Find[bool](cl, "adopt")
-			if _, _, _, err := in.read(); err != nil {
-				return err
+			in.From, _ = flg.Find[int](cl, "from")
+			in.DryRun, _ = flg.Find[bool](cl, "dry-run")
+			if p, _ := flg.Find[string](cl, "file"); p != "" {
+				// Read whole, and refused with the file, the line and the
+				// column, before anything is opened.
+				d, err := ReadAppDocument(p)
+				if err != nil {
+					return invocation(err)
+				}
+				in.Document = d
+				if _, err := in.readDocument(); err != nil {
+					return err
+				}
+			} else {
+				if in.Name == "" {
+					return invocation(errors.New("APP: which app to install, as the control-plane holder its deployment key hangs off"))
+				}
+				if _, _, _, err := in.read(); err != nil {
+					return err
+				}
 			}
 
 			s, err := controlled(ctx, c)
@@ -121,6 +150,9 @@ func newCmdAppInstall(c *cmd.Config) *xli.Command {
 			for _, line := range got {
 				fmt.Fprintln(os.Stderr, "roster: "+line)
 			}
+			if in.DryRun {
+				fmt.Fprintln(os.Stderr, "roster: a dry run: nothing above was written.")
+			}
 
 			return nil
 		}),
@@ -129,7 +161,8 @@ func newCmdAppInstall(c *cmd.Config) *xli.Command {
 
 // AppInstall is what `roster app install` is told, by the names of its
 // argument and its flags: what [InstallApp] takes, from the command and from
-// a program that carries roster in itself alike.
+// a program that carries roster in itself alike, which hands it to
+// `embedded.Roster.Install` as an `embedded.App`.
 type AppInstall struct {
 	// Name is `APP`: the app's holder's alias in the tenant, and the
 	// control-plane holder its deployment key hangs off where there is one.
@@ -146,12 +179,29 @@ type AppInstall struct {
 	// Adopt is `--adopt`: a holder of the app's name that already holds
 	// roles, keys or a way to sign in is used, with all of it.
 	Adopt bool
+
+	// Document is `--file`: the app's document, in place of `Allow` and
+	// `Serves`, and `Name` its name or empty. Nil is the flags' way, which
+	// records nothing ([AppDocument]).
+	Document *AppDocument
+	// From is `--from`, with a document: for a tenant the app was installed
+	// in before a release was recorded, the release it has had. 0 is none.
+	From int
+	// DryRun is `--dry-run`, with a document: everything is read and said,
+	// and nothing is written.
+	DryRun bool
 }
 
 // read is what `in` says, refused as the command refuses its flags and before
 // anything is opened: the methods of `Allow` and `Serves`, and the people of
 // `Administer`, each once.
 func (in AppInstall) read() (methods, own, people []string, err error) {
+	if in.From != 0 {
+		return nil, nil, nil, invocation(errors.New("--from: a release of the app's document, which only --file says"))
+	}
+	if in.DryRun {
+		return nil, nil, nil, invocation(errors.New("--dry-run: with --file; the flags' way says what it wrote"))
+	}
 	if in.Tenant == "" {
 		return nil, nil, nil, invocation(errors.New("--tenant: which tenant to install it into"))
 	}
@@ -180,8 +230,8 @@ func (in AppInstall) read() (methods, own, people []string, err error) {
 
 // InstallApp is `roster app install` without the process ([newCmdAppInstall]),
 // and answers with what it wrote, one sentence each, for the log. The command
-// calls it, and so may a program that carries roster in itself, on the
-// [cmd.Server] it built: every row is written through `s.Ungated`, as the
+// calls it, and so does `embedded.Roster.Install` for a program that carries
+// roster in itself: every row is written through `s.Ungated`, as the
 // deployment's own work. A field of `in` is refused as the command refuses
 // its flag, by the flag's name.
 //
@@ -232,13 +282,22 @@ func (in AppInstall) read() (methods, own, people []string, err error) {
 //
 // The nomination and the keys are the control plane's half: the app's key is
 // a row there, and the nomination names its holder. A deployment with none
-// (`s.Control` is nil, as a program that carries roster builds it from a
-// database alone) has no key to answer as the app, so that half is not
+// (`s.Control` is nil, as `embedded` opens roster on a database alone) has no key to answer as the app, so that half is not
 // attempted -- no holder there, no nomination, no keys listed -- and a
 // sentence says so. The tenant's half is written whole, with the same reads
 // before it and the same refusals, so the app's holder and the people named
 // hold what they would hold anywhere else.
+//
+// # From a document
+//
+// `in.Document` (`--file`) is the app's document in place of `Allow` and
+// `Serves`: the same reads before it, the same rows, and the tenant's record
+// of the release it has had, which a later run widens the app's roles from
+// and `DryRun` says without writing. `appreleases.go` is that half.
 func InstallApp(ctx context.Context, s *cmd.Server, in AppInstall) ([]string, error) {
+	if in.Document != nil {
+		return installDocument(ctx, s, in)
+	}
 	methods, own, people, err := in.read()
 	if err != nil {
 		return nil, err

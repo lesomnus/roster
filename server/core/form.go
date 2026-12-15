@@ -199,7 +199,7 @@ func written(req interface {
 	ProtoReflect() protoreflect.Message
 }) error {
 	h := header.Of(req)
-	if err := spelled("alias", h.Alias); err != nil {
+	if err := Spelled("alias", h.Alias); err != nil {
 		return err
 	}
 	if err := lettered("name", h.Name, MaxName); err != nil {
@@ -212,8 +212,10 @@ func written(req interface {
 	return labelled(h.Labels)
 }
 
-// spelled refuses an alias that is not written as it will be read: in small
-// letters, with nothing before or after it.
+// Spelled refuses an alias that is not written as it will be read: in small
+// letters, with nothing before or after it. Every `Add` and `Patch` of a row
+// named by an alias is held to it, and `roster app install --file` asks it of
+// the names an app's document gives before anything is written.
 //
 // # Why it is refused, and was folded
 //
@@ -245,7 +247,7 @@ func written(req interface {
 // did. And an alias that is not one in any spelling -- a space inside it, a
 // digit first -- which is refused in the words the grammar has for it, since
 // there is no spelling to name.
-func spelled(field, v string) error {
+func Spelled(field, v string) error {
 	if v == "" {
 		return nil
 	}
