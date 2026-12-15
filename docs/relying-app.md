@@ -96,6 +96,11 @@ accounts, err := standing.New(standing.Config{Conn: e.Dial(t), As: e.As})
 e.Suspend(t, e.Kim) // heard on the stream, as an operator's is
 ```
 
+The issuer for a test of the app's own sign-in is payday's
+`auth/authoidc/oidctest`, which holds a relying party to what a real issuer
+does; roster's `internal/idptest` is the providers roster signs people in
+through, made up, and is not for an app.
+
 An error from `As` is a roster that could not be asked, `standing.ErrUnreachable`,
 on every call that asks roster, and passes through beside it -- so an app whose
 `As` looks its directory up can still tell *no directory yet* from *roster is

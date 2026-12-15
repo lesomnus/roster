@@ -28,7 +28,7 @@ the issuer's side; this document is it from the product's.
 | | |
 | --- | --- |
 | `examples/product/product.go` | the whole of the `itself` app, one file |
-| `examples/product/product_test.go` | its flow against `idptest`, a fake issuer |
+| `examples/product/product_test.go` | its flow against `internal/idptest`, a fake issuer |
 | `docker/itself.sh` | the walk: sign in, read the page, sign out, and be asked for a form again |
 | `docker/behind.sh` | the same walk for the proxy shape, plus the two asymmetries only it has |
 | `docker/device.sh` | the third shape: a client with **no browser**, RFC 8628 ([`login.md`](login.md) § *A device with no browser*) |
@@ -37,6 +37,14 @@ the issuer's side; this document is it from the product's.
 | `scripts/hydra.sh` | stands compose up and runs eight walks |
 | `scripts/cluster.sh` | k3d over `deploy/`, and `itself.sh` as a Job inside it |
 | `login/doctor.go` | `roster login doctor`: whether the clients are registered in a way any of this works with |
+
+`internal/idptest` is roster's own: the providers roster signs people in
+through, made up, and as an issuer it holds a client to little. The issuer for
+an app's tests of its own sign-in is payday's `auth/authoidc/oidctest`, which
+holds a relying party to what a real issuer does -- an exact redirect, PKCE for
+every client, a code spent once. `examples/product` is not on it yet: it sends
+no PKCE and no nonce, which its rewrite on payday's `authoidc.Page` mends
+([#711](https://github.com/lesomnus/roster/issues/711)).
 
 ## The loop, twice
 

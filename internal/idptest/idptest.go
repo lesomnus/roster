@@ -6,13 +6,27 @@
 // rows, so both need one of these, and a second copy would be the thing
 // `arrives` exists to prevent one directory down.
 //
-// It is for this module's tests and for an app's. An app built on roster is a
-// relying party as well, and its tests want an issuer that signs what they say
-// as much as roster's do; while this was `internal`, one app's was a copy of
-// it. It is imported by `_test` packages only: the consumer rule in
-// `scripts/test.sh` reads a package's own imports, and what it is about is an
-// app reaching roster around the wire rather than a test standing up a fake
-// directory.
+// It is the providers roster signs people in through, made up: Microsoft's
+// `/common` and its `tid`, a userinfo endpoint and a picture behind it,
+// GitHub, an issuer that answers whatever a test tells it ([Idp.Claims],
+// [Idp.Answer], [Idp.Sign]), and counters of what roster asked
+// ([Idp.Exchanges], [Idp.Photos]). `login`, `arrives` and `account` use every
+// one of those.
+//
+// And it is roster's alone, because as an issuer for a relying party's tests
+// it holds a client to little: PKCE is checked only where a challenge was
+// sent, there is one code and it is never spent, no secret is checked, and a
+// sign-out is redirected anywhere. An app's tests of its own sign-in stand up
+// payday's `auth/authoidc/oidctest`, which holds a client to what a real
+// issuer does -- an exact redirect, PKCE for every client, a code spent once,
+// the secret in the header only, a sign-out only to a registered address --
+// and has none of the providers above. For a while this was exported, for
+// want of that one (#712).
+//
+// It is `internal` and it is only ever imported by a `_test` package: the
+// consumer rule in `scripts/test.sh` reads a package's own imports, and what it
+// is about is an app reaching roster around the wire rather than a test
+// standing up a fake directory.
 package idptest
 
 import (

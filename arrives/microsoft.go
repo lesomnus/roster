@@ -67,7 +67,7 @@ var microsoftHosts = []string{
 //
 // By the host and over https, the way [Providers.gitHub] reads GitHub off an
 // issuer: a path is the issuer's to choose, and an issuer anybody stands up
-// may mirror Microsoft's paths -- the fake in `idptest` does.
+// may mirror Microsoft's paths -- the fake in `internal/idptest` does.
 func (p *Providers) microsoft(issuer string) bool {
 	u, err := url.Parse(issuer)
 	if err != nil || u.Host == "" {

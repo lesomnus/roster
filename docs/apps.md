@@ -563,7 +563,9 @@ roster itself for a test, a deployment of its own on a loopback port
 (`NewExternal`) or roster in the test's process (`NewEmbedded`), with the app
 installed and the acts a test makes happen -- a role of the app's and a binding
 of it (`Role`, `Bind`), a suspension -- made where the stream hears them. A
-test then meets the wire the app will meet, and keeps no double of it.
+test then meets the wire the app will meet, and keeps no double of it. The
+issuer for a test of the app's own sign-in is payday's `auth/authoidc/oidctest`,
+which holds a relying party to what a real issuer does.
 
 ### One request, end to end
 
