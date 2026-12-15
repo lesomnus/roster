@@ -207,6 +207,87 @@ at all, which is a roster that will not answer; asked from outside it, as a
 deployment key on its own may be, the closing is the fourth fact
 (`TestAClosedDirectoryIsTheFourthFactToAKeyOutsideIt`).
 
+### Signed in through roster's issuer: `relying`
+
+An app that signs people in through roster's issuer with payday's sign-in --
+`authoidc.Page` for a page, `authoidc.Terminal` for a command line, and
+`authoidc.Blocked` in front of an API that reads the issuer's tokens -- has
+the join to all of the above written once, in `relying`: three functions over
+one `standing.Accounts`, and no type of its own.
+
+A page lets in who roster serves, and holds each use of the session to
+roster's word:
+
+```go
+sessions := authsession.New(store)
+page, err := authoidc.NewPage(c, sessions, authoidc.WithPageSession(relying.Session(accounts)))
+page.Mount(mux)
+
+// and where the app's calls are authenticated:
+h := relying.Held(sessions.Handler(), accounts, sessions)
+```
+
+`relying.Session` reads the ID token's `sub` as the `Holder.id` it is
+([login.md](login.md) § *What a token says of somebody*), refuses a subject
+that is no holder's, asks roster about them as the app, and refuses nobody
+there -- which is also somebody of a tenant the app does not serve -- and
+anybody suspended, erased or of a closed directory. roster not answering is
+`authoidc.ErrIssuerUnavailable`, so the page says it could not ask rather than
+that the person may not come in. The session is the holder, their tenant and
+the whole grant: what somebody may call is the gate's to say at each call
+(`reach`). An app that lets in fewer wraps it.
+
+`relying.Held` asks `Accounts.Held` of each use, from the session's
+`DateAuthenticated`. Where roster refuses, the session is ended -- the store
+forgets it -- and the call is `Unauthenticated`, saying the session ended and
+not why, which is on the log at `INFO` once; where roster cannot be asked,
+the call is `Unavailable`, the session is kept, and the caller is told nothing
+of where roster is. A session with no `DateAuthenticated` is asked about as
+begun at the zero time, which roster refuses for anybody ever signed out
+everywhere: the safe side.
+
+An API that reads the issuer's tokens asks the same of each token:
+
+```go
+h = authoidc.Blocked(h, relying.Withdrawn(accounts))
+```
+
+A token is withdrawn where roster refuses its holder at its `auth_time`, or
+its subject is no holder's; where roster cannot be asked the call is
+`Unavailable` and not a bad token. A token that says no `auth_time` -- an
+access token of roster's issuer says none -- is held to `Accounts.Held` with
+the present as its start, and kept as that keeps an answer: withdrawn for a
+suspension, an erasure, a closed tenant or nobody there, and not for a
+sign-out everywhere, which it has no start to hold it to. That sign-out has
+the issuer revoke its grants, so no new token is minted from before it and one
+already minted runs out within its own life, while `Held` holds a page's
+session, which has the ID token's `auth_time`, to all four; where this
+process's clock is behind roster's, such a token is refused for that long
+after a sign-out everywhere
+(`TestATokenThatSaysNoSignInIsNotWithdrawnBySigningOutEverywhereAndIsByTheRest`,
+`TestATokenThatSaysNoSignInIsWithdrawnOnceItsTenantIsClosed`,
+`TestTwoTokensThatSayNoSignInOfOnePersonAskRosterOnce`,
+`TestSomebodyOfTheTenantSignsInAtAPageAndTheSessionIsTheirs`,
+`TestWhoRosterDoesNotServeIsRefusedAtThePageAndNothingIsMinted`,
+`TestASessionIsServedUntilItsPersonIsSuspended`,
+`TestSigningOutEverywhereEndsASessionThatBeganBeforeItAndNotOneAfter`,
+`TestRosterNotAnsweringKeepsTheSessionAndSaysNothingOfWhereRosterIs`,
+`TestATokenIsWithdrawnWhereRosterRefusesItsHolder`).
+
+What it does not do:
+
+- **It ends no session until that session is next used.** payday's
+  `authsession.Store` has no way to end an account's sessions; the stream drops
+  what was kept of the person, so the next use asks roster again and is
+  refused.
+- **It cuts no open stream itself.** payday checks an open stream's session
+  again on its own clock (`sessions.Recheck()`), and that check, wrapped in
+  `relying.Held` as a call's is, comes here.
+- **It knows nothing of tenants by host.** A `Page` is one origin, so an app at
+  a name a tenant has is one `Page` a tenant.
+- **It adds nothing to a terminal's sign-in** but `relying.Withdrawn` on the
+  API's side.
+
 ## Heard: the stream
 
 `Accounts.Follow(ctx, on)` holds `SyncService/Watch` open and hands `on` each
@@ -387,6 +468,7 @@ somebody on purpose; of an identifier nobody has, nothing and no error.
 | `standing/standing.go` | `Standing`, `Held` and its two lifetimes, `StandingOf`, `Addresses` |
 | `standing/follow.go` | the stream, its refusals, and why it runs in every process |
 | `standing/reconcile.go` | the mark, the rule, `Settle` and `Reconcile` |
+| `relying/relying.go` | `Session`, `Held` and `Withdrawn`: payday's sign-in held to roster's word, and what it does not do |
 | `proto/app/sync.proto` | what the stream promises, and why it carries state |
 | `server/sync/sync.go` | how roster works out what changed, and an erasure heard on first sight |
 | `server/forget/forget.go` | `forget` and `restore`, written past the servers and put on the stream by hand |

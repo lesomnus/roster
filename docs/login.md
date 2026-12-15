@@ -244,6 +244,11 @@ it is:
 "redirect_uris": ["http://127.0.0.1/callback", "https://contoso.app.example/callback"]
 ```
 
+An app's command line need not write that flow: payday's `authoidc.Terminal`
+is it, loopback and device grant both, and `relying.Withdrawn` in front of the
+API it calls is the join to roster's word ([relying-app.md](relying-app.md)
+§ *Signed in through roster's issuer: `relying`*).
+
 What Hydra (v26.2.0) asks of the registration for **any port** to match is a
 registered redirect with the same IP literal, path and query as the request's:
 it leaves the port out of the comparison on both sides, so `http://127.0.0.1/callback`
@@ -665,6 +670,12 @@ tenants. It tells its tenants apart by the **redirect**: it registers one
 tenant whose redirect it named, and the code comes back to that redirect and no
 other.
 
+A product's page need not write the flow that reads this token: payday's
+`authoidc.Page` is it, and `relying.Session` the join -- `sub` read as the
+`Holder.id`, roster asked whether the app serves them -- with `relying.Held`
+holding the session to roster's word after ([relying-app.md](relying-app.md)
+§ *Signed in through roster's issuer: `relying`*).
+
 ### A relying party that grants on groups
 
 Some relying parties cannot ask roster what somebody may do: Dependency-Track,
@@ -884,7 +895,11 @@ still remembers the browser and answers it **without a form**, and the person wh
 clicked the button is looking at their name again. Nothing has leaked. They are
 still right. So an app that means it sends the browser to the issuer's
 `end_session_endpoint` -- `examples/product` reads it off discovery -- and Hydra
-redirects here with a `logout_challenge`.
+redirects here with a `logout_challenge`. payday's `authoidc.Page` makes both
+hops itself and keeps the ID token for `id_token_hint`, and `relying` is the
+join that ends its session when roster refuses the person
+([relying-app.md](relying-app.md) § *Signed in through roster's issuer:
+`relying`*).
 
 Three things about that are worth knowing before you deploy it, and each of them
 cost a cluster run to find:
@@ -949,7 +964,11 @@ set-top box, a shell on a server. It asks the issuer for a `device_code` and a s
 `user_code`, prints the code and an address, and polls the token endpoint until
 somebody has been there. What a person does is open the address on a phone or a
 laptop, type the eight characters, and sign in; the device, which never sees any of
-that, is handed a token on its next poll.
+that, is handed a token on its next poll. An app's own command line that is such a
+device need not write it: payday's `authoidc.Terminal` is the flow (`--device`),
+and `relying.Withdrawn` in front of the API the token is for is the join to
+roster's word ([relying-app.md](relying-app.md) § *Signed in through roster's
+issuer: `relying`*).
 
 **It is not how a terminal gets a roster credential.** That is the account app's
 `roster sign-in`, it is a different flow for a different caller, and
