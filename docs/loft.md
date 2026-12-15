@@ -277,7 +277,7 @@ What it says it would need of roster, each as roster is today:
 
 | #326 asks for | today |
 | --- | --- |
-| one door that makes the tenant, its `Host`, the install, the first owner and the binding together, in one transaction | **not there.** `TenantService/Add` makes a tenant with its first administrator in one act (`server/core/tenant.go`); a `Host`, another holder and a binding are each a write of their own; and the install is `roster app install`, a command at the box with no RPC (`cli/app.go`) |
+| one door that makes the tenant, its `Host`, the install, the first owner and the binding together, in one transaction | **there** (#706): `TenantService/Provision` makes a tenant from a template the deployment declares -- its connections, its hosts, its apps installed from their documents, and the owner as its `admin` -- in one transaction, and a key may list it alone ([usage/customers.md](usage/customers.md) § *One made by a portal*). A second app for a workspace already there is `TenantService/Install`, from the document the deployment names; and the workspace app brings every tenant it is in up to its newest release at its own start with the same verb ([apps.md](apps.md) § *Installing one*) |
 | which tenants have a holder with this identity -- this provider's account -- asked with a deployment key | **not there.** An account at a provider is found within one tenant (`IdentityRefBySubject` names the tenant), and `IdentityService/List` filters by holder and tenant and not by provider and subject |
 | a callback at the issuer for every workspace's host | **there** (#708). The Login App takes one client with several tenants' redirects, each flow being the tenant whose redirect it names, and where `login.callbacks` names Loft's client and the names it is served at (`*.loft.example`), it adds the callback at a workspace's host to that client as the host is written, and takes none away; it registers no client ([login.md](login.md) § *What changes when Hydra is in front*). A workspace's own domain is written out in `login.callbacks` as an exact name |
 | invitation mail | **not there.** A front door mails the links roster mints -- a recovery link, an address to confirm, a deletion -- and nothing else (`cmd/consumers.go`, `MailConfig`). An invitation is an address somebody else entered, matched at the first sign-in ([login.md](login.md) § *Putting people in, and letting them arrive*); nothing mails it |
@@ -293,4 +293,5 @@ app rebuilt on roster's API.
 Since #326 was written: `roster app install` no longer writes the tenant
 administrators' role (it binds `loft-everything` and `app-administrator` to the
 people `--administer` names), an app's roles are roles of the app's, and a key
-can be for one app. None of it is one of the five above.
+can be for one app. None of that is one of the five above; the first of them
+is #706's.

@@ -133,6 +133,15 @@ var handsOver = []handedOver{
 			"linked to it as its administrator",
 	},
 	{
+		// The deployment's alone (`install.go`), as `Provision` is.
+		grant:   "tenantserviceinstall",
+		methods: []string{app.TenantService_Install_FullMethodName},
+		readsAs: "may bring an app up",
+		deployment: "any app the deployment declares put into any tenant that is open, with every method its " +
+			"document gives it there, and the people of that tenant the caller names given the app's own methods " +
+			"and roster's verbs for it",
+	},
+	{
 		// The tenant's as a whole (`tenantwide.go`), and held to nothing about
 		// who arrives through the connection: an account at a provider is kept
 		// by the connection's **name**, `VouchService/Accept` asks no reach,

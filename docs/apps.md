@@ -243,8 +243,34 @@ document under `apps:` and the app in a template of `tenant.templates`
 --administer admin` installs it, in the write that makes the tenant: the same
 rows, the newest release recorded, and a refusal of it refuses the tenant. What
 it does not do is say anything: the keys an install would say fall short are
-not said, and a release added later is `roster app install --file` in that
-tenant, as for any other.
+not said, and a release added later is brought up as for any other tenant.
+
+**Over the wire it is `TenantService/Install`** (#706): the app by the name
+its document declares -- one of `apps:`, and no other -- a tenant, and the
+people who administer it there by their `Holder.id`s, as `--administer`. It
+is the command, in one transaction, answering the release the tenant is
+recorded at and the sentences the command prints. Only the deployment calls
+it, as `Provision`: a deployment key as itself whose list names it, an
+operator at `admin.addr`, `roster tenant install` at the box. A tenant that is
+closed is refused, and so is one destroyed; the next run after a restore finds
+it. `--adopt` and `--from` are not there: a tenant that needs either -- a
+holder of the app's name that holds something, an app installed with no record
+of a release -- is refused, to every caller, with the command that says it.
+**What a tenant took away is not put back by a key**: of an app installed
+there (a release of 1 or more recorded), a nomination that is gone refuses the
+key -- the tenant ended it, and an operator puts it back, since the tenant
+usually cannot (above) -- and a binding or a role of the app's that is gone is left as the tenant has
+it, and said. An operator and the box put each back, as the command does.
+Asked again at the newest release, it writes nothing.
+
+**An app brings its tenants up at its own start** with it: its deployment key,
+listing `NominationService/List` and `TenantService/Install`, asks as itself
+which tenants nominated it -- the account app does the same -- and calls
+`Install` for each, with no one to administer it. A release that calls one more
+method is then one more entry in the document the deployment names and a
+restart, and no operator walks the tenants. A tenant that ended the app is
+refused, and the app goes on to the next. No package of roster's does this for
+an app; it is the two calls.
 
 **A program that carries roster inside itself** imports `embedded` (#713),
 and not `cmd`, `cli`, `server/...` or `internal/...`. `embedded.Open` on a

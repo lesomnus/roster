@@ -68,7 +68,9 @@ import (
 // In every one but the record above, `NAME-app`, `NAME-everything`,
 // `app-administrator`, the bindings and the nomination are made or put back
 // where they are gone, as the flags' way does: that is how an operator puts an
-// app back after a tenant ended it.
+// app back after a tenant ended it. `TenantService/Install` by a key does not
+// put back what a tenant took away from an app installed there
+// ([overTheWire]), and has no `--adopt` or `--from`.
 //
 // # Worked out, then written
 //
@@ -123,9 +125,31 @@ func (in AppInstall) readDocument() ([]string, error) {
 
 // installDocument is [InstallApp] for `in.Document`: see the top of this file.
 func installDocument(ctx context.Context, s *cmd.Server, in AppInstall) ([]string, error) {
+	said, _, err := installAsked(ctx, s, in, nil)
+
+	return said, err
+}
+
+// overTheWire is an install asked for by a verb of `TenantService` --
+// `Install`, and a template's app in `Provision` ([installDeclared]) -- and
+// not by the command: nil is the command, and `embedded`.
+//
+// Two things differ. A tenant that needs `--adopt` or `--from` is refused:
+// each is an operator's judgement about a tenant, and the verb has neither.
+// And unless `mends` -- an operator, or the box -- what a tenant took away
+// from an app installed there, a release of 1 or more recorded, is not put
+// back: a nomination that is gone refuses it, and a binding or a role of the
+// app's that is gone is left and said (`server/core/install.go`).
+type overTheWire struct {
+	mends bool
+}
+
+// installAsked is [installDocument] asked by `wire`, answering also the
+// release the tenant is recorded at once it is done.
+func installAsked(ctx context.Context, s *cmd.Server, in AppInstall, wire *overTheWire) ([]string, int, error) {
 	people, err := in.readDocument()
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	d := *in.Document
 	name, tenant := d.Name, in.Tenant
@@ -139,7 +163,7 @@ func installDocument(ctx context.Context, s *cmd.Server, in AppInstall) ([]strin
 		Select: rstr.TenantSelect_builder{}.Build(),
 	}.Build())
 	if err != nil {
-		return nil, fmt.Errorf("--tenant %s: %w", tenant, err)
+		return nil, 0, fmt.Errorf("--tenant %s: %w", tenant, err)
 	}
 	at = rstr.TenantRef_builder{Id: tn.GetId()}.Build()
 
@@ -147,44 +171,44 @@ func installDocument(ctx context.Context, s *cmd.Server, in AppInstall) ([]strin
 	for _, alias := range people {
 		v, err := holderFound(ctx, s, at, alias)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		if v == nil {
-			return nil, fmt.Errorf("--administer %s: nobody of %s is called that", alias, tenant)
+			return nil, 0, fmt.Errorf("--administer %s: nobody of %s is called that", alias, tenant)
 		}
 		admins = append(admins, v)
 	}
 
 	existing, err := roleNamed(ctx, s, at, AppRole(name))
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if existing != nil {
 		if err := appRoleIsRosters(ctx, s, existing, tenant, name); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 	}
 	administers, err := roleNamed(ctx, s, at, core.AppAdministrator)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if administers != nil && len(serves) > 0 {
 		if err := administersAnApp(ctx, s, administers, tenant); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 	}
 	everything, err := roleNamed(ctx, s, at, EveryRole(name))
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if everything != nil && len(serves) > 0 {
 		if err := everyRoleIsTheApps(ctx, s, at, everything, tenant, name); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 	}
 	who, err := holderFound(ctx, s, at, name)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 
 	// The roles it ships, each there or not: one there of that name that is
@@ -195,7 +219,7 @@ func installDocument(ctx context.Context, s *cmd.Server, in AppInstall) ([]strin
 	for _, alias := range d.shipped() {
 		id, err := roleNamed(ctx, s, at, alias)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		if id == nil {
 			continue
@@ -205,10 +229,10 @@ func installDocument(ctx context.Context, s *cmd.Server, in AppInstall) ([]strin
 			Select: rstr.RoleSelect_builder{App: rstr.HolderSelect_builder{}.Build()}.Build(),
 		}.Build())
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		if who == nil || !bytes.Equal(v.GetApp().GetId(), who) {
-			return nil, fmt.Errorf("%s already has a role %s, and it is not @%s/%s's", tenant, alias, tenant, name)
+			return nil, 0, fmt.Errorf("%s already has a role %s, and it is not @%s/%s's", tenant, alias, tenant, name)
 		}
 		shipped[alias] = id
 	}
@@ -221,16 +245,20 @@ func installDocument(ctx context.Context, s *cmd.Server, in AppInstall) ([]strin
 	if who != nil {
 		own, err := appsOwn(ctx, s, who, name)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		h, err := holdingOf(ctx, s, who, existing, everything)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		switch {
 		case own, h.empty():
+		case wire != nil:
+			return nil, 0, status.Errorf(codes.FailedPrecondition, "@%s/%s is already there and holds %s: the app's key would be answered with all of it, "+
+				"and whoever signs in as it would hold the app's methods. Whether it is the app's is an operator's to say: "+
+				"roster app install --tenant %s --file … --adopt", tenant, name, h, tenant)
 		case !in.Adopt:
-			return nil, fmt.Errorf("@%s/%s is already there and holds %s: the app's key would be answered with all of it, "+
+			return nil, 0, fmt.Errorf("@%s/%s is already there and holds %s: the app's key would be answered with all of it, "+
 				"and whoever signs in as it would hold the app's methods. Name the app something else, or say --adopt", tenant, name, h)
 		default:
 			say("adopted @%s/%s, which already held %s; the app is answered with all of it.", tenant, name, h)
@@ -240,7 +268,7 @@ func installDocument(ctx context.Context, s *cmd.Server, in AppInstall) ([]strin
 	// Which release the tenant has had, and so which of the four it is.
 	record, recorded, err := releaseOf(ctx, s, who)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	there := existing != nil || everything != nil || len(shipped) > 0
 	const (
@@ -252,34 +280,46 @@ func installDocument(ctx context.Context, s *cmd.Server, in AppInstall) ([]strin
 	switch {
 	case who == nil || (!recorded && !there):
 		if in.From != 0 {
-			return nil, invocation(fmt.Errorf("--from %d: %s is not in %s yet, and is installed from its first release; --from is for a tenant it was installed in before there was a record", in.From, name, tenant))
+			return nil, 0, invocation(fmt.Errorf("--from %d: %s is not in %s yet, and is installed from its first release; --from is for a tenant it was installed in before there was a record", in.From, name, tenant))
 		}
 	case recorded && record == 0 && in.From != 0:
-		return nil, invocation(fmt.Errorf("--from %d: an install of %s in %s was begun and not finished (@%s/%s records release 0); run it again without --from, and it is finished", in.From, name, tenant, tenant, name))
+		return nil, 0, invocation(fmt.Errorf("--from %d: an install of %s in %s was begun and not finished (@%s/%s records release 0); run it again without --from, and it is finished", in.From, name, tenant, tenant, name))
 	case recorded:
 		if in.From != 0 {
-			return nil, invocation(fmt.Errorf("--from %d: @%s/%s records release %d already; --from is for a tenant %s was installed in before there was a record", in.From, tenant, name, record, name))
+			return nil, 0, invocation(fmt.Errorf("--from %d: @%s/%s records release %d already; --from is for a tenant %s was installed in before there was a record", in.From, tenant, name, record, name))
 		}
 		how, n = since, record
 	case in.From != 0:
 		how, n = since, in.From
+	case wire != nil:
+		// Recorded as the newest and given nothing, the tenant could never
+		// be told which release it had: `--from` is refused once there is a
+		// record. So the verb, which has no `--from`, does not decide it.
+		return nil, 0, status.Errorf(codes.FailedPrecondition, "@%s/%s is in %s, with its roles, and records no release of %s: "+
+			"which it had is an operator's to say, roster app install --tenant %s --file … --from n", tenant, name, tenant, name, tenant)
 	default:
 		how, n = unrecorded, newest
 	}
+
+	// What the tenant took away from an app installed there stays away,
+	// unless the caller mends ([overTheWire]). Release 0 is an install
+	// stopped before its nomination, which never was: finished as the
+	// command finishes it.
+	kept := wire != nil && !wire.mends && recorded && record >= 1
 
 	if recorded && record > newest {
 		// A later document applied, then this one: nothing of it is this
 		// document's to give, and the record is never lowered.
 		said := []string{fmt.Sprintf("@%s/%s records release %d of %s, and this document's newest is %d: nothing is done.", tenant, name, record, name, newest)}
 		if s.Control == nil {
-			return said, nil
+			return said, record, nil
 		}
 		keys, err := keysSaid(ctx, s, tenant, name, who, d)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 
-		return append(said, keys...), nil
+		return append(said, keys...), record, nil
 	}
 
 	// The holder, made where there is none; and labelled the app's.
@@ -367,40 +407,92 @@ func installDocument(ctx context.Context, s *cmd.Server, in AppInstall) ([]strin
 		return nil
 	}
 
-	if err := role(AppRole(name), existing, allow, d.allow(n), func() []byte { return nil },
-		fmt.Sprintf("@%s/%s may call %d method(s) in %s through role %s.", tenant, name, len(allow), tenant, AppRole(name)), "", &r.appRole); err != nil {
-		return nil, err
+	// Of an app installed there, a role of the app's that is gone stays gone
+	// where the tenant's taking away is kept ([overTheWire]), and so do the
+	// bindings to it; a binding that is gone from a role that is there, too.
+	//
+	// Of the served half -- `NAME-everything`, `app-administrator`, the app's
+	// bindings to them -- only where a release the tenant has had served
+	// something: before that they were never there to be taken out, and the
+	// first release that serves makes them, whoever asks.
+	servedKept := kept && d.servedBy(n)
+	tookOut := func(alias string, kept bool) string {
+		if !kept {
+			return ""
+		}
+		return fmt.Sprintf("%s has no role %s, which @%s/%s held: the tenant took it out, and it is left so; an operator's install puts it back.", tenant, alias, tenant, name)
 	}
-	write(func(ctx context.Context) error { return ensureBinding(ctx, s, r.appRole, r.who, nil) })
+	bind := func(kept bool, role []byte, alias string, to []byte, of []byte, w func(ctx context.Context) error) (bool, error) {
+		if kept && role != nil {
+			there, err := boundTo(ctx, s, role, to, of)
+			if err != nil {
+				return false, err
+			}
+			if !there {
+				say("@%s/%s holds role %s no more: the tenant took it out, and it is left so; an operator's install puts it back.", tenant, name, alias)
+				return false, nil
+			}
+		}
+		write(w)
+		return true, nil
+	}
+
+	if err := role(AppRole(name), existing, allow, d.allow(n), func() []byte { return nil },
+		fmt.Sprintf("@%s/%s may call %d method(s) in %s through role %s.", tenant, name, len(allow), tenant, AppRole(name)), tookOut(AppRole(name), kept), &r.appRole); err != nil {
+		return nil, 0, err
+	}
+	if existing != nil || !kept {
+		if _, err := bind(kept, existing, AppRole(name), who, nil, func(ctx context.Context) error { return ensureBinding(ctx, s, r.appRole, r.who, nil) }); err != nil {
+			return nil, 0, err
+		}
+	}
 
 	if len(serves) > 0 {
 		if err := role(EveryRole(name), everything, serves, d.serves(n), func() []byte { return r.who },
-			fmt.Sprintf("@%s/%s holds %d method(s) of its own at itself through role %s.", tenant, name, len(serves), EveryRole(name)), "", &r.everyRole); err != nil {
-			return nil, err
+			fmt.Sprintf("@%s/%s holds %d method(s) of its own at itself through role %s.", tenant, name, len(serves), EveryRole(name)), tookOut(EveryRole(name), servedKept), &r.everyRole); err != nil {
+			return nil, 0, err
 		}
-		write(func(ctx context.Context) error { return ensureBinding(ctx, s, r.everyRole, r.who, nil) })
-		for i, v := range admins {
-			write(func(ctx context.Context) error { return ensureBinding(ctx, s, r.everyRole, v, nil) })
-			say("@%s/%s may hand on %s's methods at @%s/%s through role %s.", tenant, people[i], name, tenant, name, EveryRole(name))
+		if everything != nil || !servedKept {
+			if _, err := bind(servedKept, everything, EveryRole(name), who, nil, func(ctx context.Context) error { return ensureBinding(ctx, s, r.everyRole, r.who, nil) }); err != nil {
+				return nil, 0, err
+			}
+			for i, v := range admins {
+				write(func(ctx context.Context) error { return ensureBinding(ctx, s, r.everyRole, v, nil) })
+				say("@%s/%s may hand on %s's methods at @%s/%s through role %s.", tenant, people[i], name, tenant, name, EveryRole(name))
+			}
 		}
 
 		// roster's verbs for the app, as the flags' way: never widened, since
-		// it names them all.
-		if administers == nil {
+		// it names them all. The one that is there is used, and one is made
+		// only where there is none: an `Add` refused as `AlreadyExists` ends
+		// the transaction it is in, which `TenantService/Install` and a
+		// template's second app are written in.
+		r.administers = administers
+		switch {
+		case administers == nil && servedKept:
+			say("%s", tookOut(core.AppAdministrator, servedKept))
+		case administers == nil:
 			say("%s has role %s, naming the %d method(s) of roster's that reach an app's rows.", tenant, core.AppAdministrator, len(core.ForAnApp))
-		} else {
+			write(func(ctx context.Context) error {
+				var err error
+				r.administers, _, err = roleOnce(ctx, s, at, core.AppAdministrator, core.ForAnApp, nil)
+				return err
+			})
+		default:
 			say("%s already has role %s; left as the tenant has it.", tenant, core.AppAdministrator)
 		}
-		write(func(ctx context.Context) error {
-			var err error
-			r.administers, _, err = roleOnce(ctx, s, at, core.AppAdministrator, core.ForAnApp, nil)
-			return err
-		})
-		write(func(ctx context.Context) error { return ensureBindingFor(ctx, s, r.administers, r.who, r.who) })
-		say("@%s/%s reads and writes what is its own at roster through role %s, for itself.", tenant, name, core.AppAdministrator)
-		for i, v := range admins {
-			write(func(ctx context.Context) error { return ensureBindingFor(ctx, s, r.administers, v, r.who) })
-			say("@%s/%s administers @%s/%s at roster through role %s, for @%s/%s.", tenant, people[i], tenant, name, core.AppAdministrator, tenant, name)
+		if administers != nil || !servedKept {
+			written, err := bind(servedKept, administers, core.AppAdministrator, who, who, func(ctx context.Context) error { return ensureBindingFor(ctx, s, r.administers, r.who, r.who) })
+			if err != nil {
+				return nil, 0, err
+			}
+			if written {
+				say("@%s/%s reads and writes what is its own at roster through role %s, for itself.", tenant, name, core.AppAdministrator)
+			}
+			for i, v := range admins {
+				write(func(ctx context.Context) error { return ensureBindingFor(ctx, s, r.administers, v, r.who) })
+				say("@%s/%s administers @%s/%s at roster through role %s, for @%s/%s.", tenant, people[i], tenant, name, core.AppAdministrator, tenant, name)
+			}
 		}
 	}
 
@@ -417,7 +509,7 @@ func installDocument(ctx context.Context, s *cmd.Server, in AppInstall) ([]strin
 		}
 		if err := role(alias, shipped[alias], all, d.role(n, alias), func() []byte { return r.who },
 			fmt.Sprintf("@%s/%s ships role %s in %s, naming %d method(s) of its own.", tenant, name, alias, tenant, len(all)), gone, nil); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 	}
 
@@ -428,14 +520,22 @@ func installDocument(ctx context.Context, s *cmd.Server, in AppInstall) ([]strin
 		switch borrower, err := cmd.ControlHolder(ctx, s.Control, name); {
 		case status.Code(err) == codes.NotFound:
 		case err != nil:
-			return nil, err
+			return nil, 0, err
 		default:
 			nominated, err = nominationOf(ctx, s, at, borrower)
 			if status.Code(err) != codes.NotFound && err != nil {
-				return nil, err
+				return nil, 0, err
 			}
 		}
 		switch {
+		case nominated == nil && kept:
+			// The tenant ended it (`roster app uninstall` is an operator
+			// ending it for them): an app at its own start does not put
+			// itself back.
+			return nil, 0, status.Errorf(codes.FailedPrecondition,
+				"@%s/%s records release %d of %s and nothing nominates %s's key in %s: this tenant ended it. "+
+					"An operator puts it back: roster app install --tenant %s --file …",
+				tenant, name, record, name, name, tenant, tenant)
 		case nominated == nil:
 			say("%s's key is answered as @%s/%s in %s.", name, tenant, name, tenant)
 			write(func(ctx context.Context) error {
@@ -478,7 +578,7 @@ func installDocument(ctx context.Context, s *cmd.Server, in AppInstall) ([]strin
 	} else {
 		keys, err := keysSaid(ctx, s, tenant, name, who, d)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		for _, v := range keys {
 			say("%s", v)
@@ -492,12 +592,12 @@ func installDocument(ctx context.Context, s *cmd.Server, in AppInstall) ([]strin
 		}
 		if v.write != nil && !in.DryRun {
 			if err := v.write(ctx); err != nil {
-				return nil, err
+				return nil, 0, err
 			}
 		}
 	}
 
-	return said, nil
+	return said, newest, nil
 }
 
 // releaseOf is the release the holder `who` records ([rstr.LabelAppRelease]),
@@ -523,6 +623,31 @@ func releaseOf(ctx context.Context, s *cmd.Server, who []byte) (int, bool, error
 	}
 
 	return n, true, nil
+}
+
+// boundTo is whether `role` is bound to `who` as an install binds it: across
+// the tenant where `of` is nil ([ensureBinding]), and for the app `of`
+// otherwise ([ensureBindingFor]).
+func boundTo(ctx context.Context, s *cmd.Server, role, who, of []byte) (bool, error) {
+	vs, err := s.Ungated.Binding().List(ctx, rstr.BindingListRequest_builder{
+		Filters: []*rstr.BindingFilter{rstr.BindingFilter_builder{
+			Role:   rstr.RoleRef_builder{Id: role}.Build(),
+			Holder: rstr.HolderRef_builder{Id: who}.Build(),
+		}.Build()},
+	}.Build())
+	if err != nil {
+		return false, err
+	}
+	for _, v := range vs.GetItems() {
+		if of == nil && len(v.GetSite().GetId()) == 0 {
+			return true, nil
+		}
+		if of != nil && bytes.Equal(v.GetApp().GetId(), of) {
+			return true, nil
+		}
+	}
+
+	return false, nil
 }
 
 // methodsOf is what the role `id` names.

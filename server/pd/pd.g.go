@@ -26065,6 +26065,14 @@ func (s guardedTenant) Provision(ctx context.Context, req *rstr.TenantProvisionR
 	return s.TenantServiceServer.Provision(ctx, req)
 }
 
+func (s guardedTenant) Install(ctx context.Context, req *rstr.TenantInstallRequest) (*rstr.TenantInstallResponse, error) {
+	if err := gate.Direct(ctx, rstr.TenantService_Install_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.TenantServiceServer.Install(ctx, req)
+}
+
 // guardedHolder enforces method declarations on in-process calls too.
 type guardedHolder struct{ rstr.HolderServiceServer }
 
@@ -33253,6 +33261,11 @@ func (s interceptTenant) Restore(ctx context.Context, req *rstr.TenantRestoreReq
 func (s interceptTenant) Provision(ctx context.Context, req *rstr.TenantProvisionRequest) (*rstr.TenantProvisionResponse, error) {
 	return grpcx.RunUnary(ctx, s.unary, s.TenantServiceServer,
 		rstr.TenantService_Provision_FullMethodName, req, s.TenantServiceServer.Provision)
+}
+
+func (s interceptTenant) Install(ctx context.Context, req *rstr.TenantInstallRequest) (*rstr.TenantInstallResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.TenantServiceServer,
+		rstr.TenantService_Install_FullMethodName, req, s.TenantServiceServer.Install)
 }
 
 func (s Intercept) Holder() rstr.HolderServiceServer {

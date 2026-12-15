@@ -451,6 +451,9 @@ func TestAHookThatCannotBeMeantIsRefusedAtStart(t *testing.T) {
 			`hook.writes[0]: "/roster.CredentialService/Set" is a way in`},
 		{"a service of ways in", cmd.HookConfig{Addr: "hook.internal:9443", Writes: []string{"/roster.VouchService/*"}},
 			`hook.writes[0]: "/roster.VouchService/*" is a way in`},
+		{"the deployment's own work alone", cmd.HookConfig{Addr: "hook.internal:9443", Writes: []string{app.TenantService_Install_FullMethodName}},
+			`hook.writes[0]: "/roster.TenantService/Install" covers /roster.TenantService/Install, which no hook is asked about: ` +
+				`what it writes is what the deployment's own document declares; a deployment that would not have it made lists it on no key`},
 	} {
 		t.Run(v.name, func(t *testing.T) {
 			drv, dsn := pdtest.DB(t)
@@ -717,9 +720,11 @@ func TestACommandAtTheBoxAsksNoHook(t *testing.T) {
 }
 
 // TestEveryVerbIsAReadAWayInOrAWriteAHookIsAskedAbout: a hand-written verb a
-// port serves is one of three to a hook, and which is said of each -- a read,
+// port serves is one of four to a hook, and which is said of each -- a read,
 // which nothing asks about; a way in, which no hook is asked about whatever its
-// patterns say (`cmd.WayIn`); or a write, which a pattern may name. A verb
+// patterns say (`cmd.WayIn`); a write of which no row is the caller's, the
+// deployment's own work (`cmd.TheDeployments`), which nothing asks about
+// either; or a write, which a pattern may name. A verb
 // added tomorrow is none of them until somebody says, so that a sign-in is not
 // a write a hook can stop by nobody having thought of it.
 func TestEveryVerbIsAReadAWayInOrAWriteAHookIsAskedAbout(t *testing.T) {
@@ -766,13 +771,13 @@ func TestEveryVerbIsAReadAWayInOrAWriteAHookIsAskedAbout(t *testing.T) {
 		case "Add", "AddMany", "Patch", "Apply", "Erase", "Get", "List", "Watch":
 			continue
 		}
-		if cmd.Reads(m) || cmd.WayIn(m) || slices.Contains(asked, m) {
+		if cmd.Reads(m) || cmd.WayIn(m) || cmd.TheDeployments(m) || slices.Contains(asked, m) {
 			continue
 		}
-		t.Errorf("%s is no read, no way in and no write a hook may be asked about: say which", m)
+		t.Errorf("%s is no read, no way in, not the deployment's own and no write a hook may be asked about: say which", m)
 	}
 	for _, m := range asked {
-		require.False(t, cmd.WayIn(m) || cmd.Reads(m), "%s is said twice", m)
+		require.False(t, cmd.WayIn(m) || cmd.Reads(m) || cmd.TheDeployments(m), "%s is said twice", m)
 	}
 }
 

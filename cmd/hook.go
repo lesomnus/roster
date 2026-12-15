@@ -251,6 +251,17 @@ var hookReads = []string{
 	"/payday.TokenService/Introspect",
 }
 
+// hookDeployments is every write a port serves of which no row is the
+// caller's: each is the deployment's own work, done for the caller with the
+// frame set aside (`core.AsTheDeployment`), so no hook is asked about it --
+// what a pattern naming one alone is refused for, and what a wide pattern
+// leaves out, as a read. `TenantService/Install` writes what the deployment's
+// own document declares, and the holder's record of a release, a label no
+// port may write. `Provision` is not one: the tenant's row is the caller's.
+var hookDeployments = []string{
+	app.TenantService_Install_FullMethodName,
+}
+
 // isHookRead is whether a method is a read: a generated read, or one of
 // [hookReads].
 func isHookRead(method string) bool {
@@ -270,7 +281,8 @@ func isWayIn(method string) bool {
 
 // hookWrites is the methods `patterns` asks about, of the ones this build
 // serves, refused by name where a pattern cannot be meant: none at all, one
-// that covers nothing roster has, one that covers only reads, and one that
+// that covers nothing roster has, one that covers only reads or the
+// deployment's own work ([hookDeployments]), and one that
 // names a way in where `waysKey` is not said -- the key that says it, or empty
 // where nothing can ([Config.Admission]).
 func hookWrites(key string, patterns []string, served []string, waysKey string, waysSaid bool) (map[string]bool, error) {
@@ -281,7 +293,7 @@ func hookWrites(key string, patterns []string, served []string, waysKey string, 
 
 	asks := map[string]bool{}
 	for i, p := range patterns {
-		var covered, ways, reads []string
+		var covered, ways, reads, owns []string
 		for _, m := range served {
 			if !frame.Covers(p, m) {
 				continue
@@ -290,6 +302,8 @@ func hookWrites(key string, patterns []string, served []string, waysKey string, 
 			switch {
 			case isHookRead(m):
 				reads = append(reads, m)
+			case slices.Contains(hookDeployments, m):
+				owns = append(owns, m)
 			case isWayIn(m) && !waysSaid:
 				ways = append(ways, m)
 			default:
@@ -302,7 +316,7 @@ func hookWrites(key string, patterns []string, served []string, waysKey string, 
 		case len(covered) == 0:
 			return nil, fmt.Errorf("%s: %s covers no method roster serves. write a method as gRPC names it, "+
 				"/roster.HolderService/Disable, or every one of a service's with /*", at, quote.Sent(p))
-		case len(covered) > len(ways)+len(reads):
+		case len(covered) > len(ways)+len(reads)+len(owns):
 		case len(ways) > 0 && waysKey == "":
 			return nil, fmt.Errorf("%s: %s is a way in (%s): a policy in the process is not asked about signing "+
 				"in, proving or recovering, so that one that fails shuts nobody out. take it out", at, quote.Sent(p), strings.Join(ways, ", "))
@@ -310,6 +324,10 @@ func hookWrites(key string, patterns []string, served []string, waysKey string, 
 			return nil, fmt.Errorf("%s: %s is a way in (%s): a hook that does not answer then shuts out everybody "+
 				"who signs in that way, and the box is where it is put right. say %s: true to have it asked, "+
 				"or take it out", at, quote.Sent(p), strings.Join(ways, ", "), waysKey)
+		case len(owns) > 0:
+			return nil, fmt.Errorf("%s: %s covers %s, which no hook is asked about: what it writes is what the deployment's "+
+				"own document declares; a deployment that would not have it made lists it on no key. name a write",
+				at, quote.Sent(p), strings.Join(owns, ", "))
 		default:
 			return nil, fmt.Errorf("%s: %s covers only reads (%s), and a hook is asked about writes. name a write",
 				at, quote.Sent(p), strings.Join(reads, ", "))
@@ -936,3 +954,7 @@ func WayIn(method string) bool { return isWayIn(method) }
 // Reads is whether `method` is a read, which no hook is asked about: a pattern
 // that covers only reads is refused, and a wider one leaves them out.
 func Reads(method string) bool { return isHookRead(method) }
+
+// TheDeployments is whether `method` writes nothing that is the caller's
+// ([hookDeployments]), which no hook is asked about, as a read is not.
+func TheDeployments(method string) bool { return slices.Contains(hookDeployments, method) }

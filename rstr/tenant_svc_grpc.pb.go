@@ -28,6 +28,7 @@ const (
 	TenantService_Close_FullMethodName     = "/roster.TenantService/Close"
 	TenantService_Restore_FullMethodName   = "/roster.TenantService/Restore"
 	TenantService_Provision_FullMethodName = "/roster.TenantService/Provision"
+	TenantService_Install_FullMethodName   = "/roster.TenantService/Install"
 )
 
 // TenantServiceClient is the client API for TenantService service.
@@ -102,6 +103,39 @@ type TenantServiceClient interface {
 	// What it writes is the tenant's from then on: none of it is labelled
 	// declared, and a template changed later changes no tenant made before.
 	Provision(ctx context.Context, in *TenantProvisionRequest, opts ...grpc.CallOption) (*TenantProvisionResponse, error)
+	// Install puts an app this deployment declares (`apps` in its configuration)
+	// into a tenant, or brings it up there to the newest release of its document.
+	//
+	// `roster app install --file` over the wire, from the document the
+	// deployment names and no other: an app whose release calls one more method
+	// asks it for each tenant at its own start, rather than an operator running
+	// the command for every one, and a portal puts a second app into a workspace
+	// that is already there. The caller names the app and never a method: what
+	// is written is what the deployment's own document declares.
+	//
+	// # Who may
+	//
+	// The deployment and nobody else, as `Provision`: a deployment key as itself
+	// whose list names it, an operator at `admin.addr`, a command at the box.
+	// Refused on the control plane. Every row is the deployment's own work,
+	// with the caller kept for the trail; no hook is asked about any of it.
+	//
+	// # What a tenant took away
+	//
+	// Is not put back by a key. The command puts back a nomination, a binding
+	// and a role of the app's that are gone, which is how an operator puts an
+	// app back after a tenant ended it; an app that brought itself up at its own
+	// start would do that to every tenant that ended it. So of an app installed
+	// there -- its holder records a release of 1 or more -- a nomination that is
+	// gone refuses a key, and a binding or a role of the app's that is gone is
+	// left as the tenant has it, and said. An operator and the box put them
+	// back, as the command does.
+	//
+	// `--adopt` and `--from` are not here: each is an operator's judgement about
+	// a tenant, and a tenant that needs one is refused, to every caller, with
+	// the command that says it. Run again at the newest release, it writes
+	// nothing.
+	Install(ctx context.Context, in *TenantInstallRequest, opts ...grpc.CallOption) (*TenantInstallResponse, error)
 }
 
 type tenantServiceClient struct {
@@ -202,6 +236,16 @@ func (c *tenantServiceClient) Provision(ctx context.Context, in *TenantProvision
 	return out, nil
 }
 
+func (c *tenantServiceClient) Install(ctx context.Context, in *TenantInstallRequest, opts ...grpc.CallOption) (*TenantInstallResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TenantInstallResponse)
+	err := c.cc.Invoke(ctx, TenantService_Install_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // TenantServiceServer is the server API for TenantService service.
 // All implementations must embed UnimplementedTenantServiceServer
 // for forward compatibility.
@@ -274,6 +318,39 @@ type TenantServiceServer interface {
 	// What it writes is the tenant's from then on: none of it is labelled
 	// declared, and a template changed later changes no tenant made before.
 	Provision(context.Context, *TenantProvisionRequest) (*TenantProvisionResponse, error)
+	// Install puts an app this deployment declares (`apps` in its configuration)
+	// into a tenant, or brings it up there to the newest release of its document.
+	//
+	// `roster app install --file` over the wire, from the document the
+	// deployment names and no other: an app whose release calls one more method
+	// asks it for each tenant at its own start, rather than an operator running
+	// the command for every one, and a portal puts a second app into a workspace
+	// that is already there. The caller names the app and never a method: what
+	// is written is what the deployment's own document declares.
+	//
+	// # Who may
+	//
+	// The deployment and nobody else, as `Provision`: a deployment key as itself
+	// whose list names it, an operator at `admin.addr`, a command at the box.
+	// Refused on the control plane. Every row is the deployment's own work,
+	// with the caller kept for the trail; no hook is asked about any of it.
+	//
+	// # What a tenant took away
+	//
+	// Is not put back by a key. The command puts back a nomination, a binding
+	// and a role of the app's that are gone, which is how an operator puts an
+	// app back after a tenant ended it; an app that brought itself up at its own
+	// start would do that to every tenant that ended it. So of an app installed
+	// there -- its holder records a release of 1 or more -- a nomination that is
+	// gone refuses a key, and a binding or a role of the app's that is gone is
+	// left as the tenant has it, and said. An operator and the box put them
+	// back, as the command does.
+	//
+	// `--adopt` and `--from` are not here: each is an operator's judgement about
+	// a tenant, and a tenant that needs one is refused, to every caller, with
+	// the command that says it. Run again at the newest release, it writes
+	// nothing.
+	Install(context.Context, *TenantInstallRequest) (*TenantInstallResponse, error)
 	mustEmbedUnimplementedTenantServiceServer()
 }
 
@@ -310,6 +387,9 @@ func (UnimplementedTenantServiceServer) Restore(context.Context, *TenantRestoreR
 }
 func (UnimplementedTenantServiceServer) Provision(context.Context, *TenantProvisionRequest) (*TenantProvisionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Provision not implemented")
+}
+func (UnimplementedTenantServiceServer) Install(context.Context, *TenantInstallRequest) (*TenantInstallResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Install not implemented")
 }
 func (UnimplementedTenantServiceServer) mustEmbedUnimplementedTenantServiceServer() {}
 func (UnimplementedTenantServiceServer) testEmbeddedByValue()                       {}
@@ -494,6 +574,24 @@ func _TenantService_Provision_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TenantService_Install_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TenantInstallRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TenantServiceServer).Install(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TenantService_Install_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TenantServiceServer).Install(ctx, req.(*TenantInstallRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // TenantService_ServiceDesc is the grpc.ServiceDesc for TenantService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -536,6 +634,10 @@ var TenantService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Provision",
 			Handler:    _TenantService_Provision_Handler,
+		},
+		{
+			MethodName: "Install",
+			Handler:    _TenantService_Install_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

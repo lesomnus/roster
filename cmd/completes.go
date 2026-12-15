@@ -46,11 +46,11 @@ type Completing struct {
 
 	// Install installs the app this deployment declares as `app` (`apps:`)
 	// in `tenant`, whose alias is `alias`, through `s`, as [Completing.Front]
-	// is handed it: what a template's apps are, for `TenantService/Provision`
-	// ([core.Installing]). One app in one tenant that is there already, so
-	// that a later verb installing a declared app in a tenant asks the same.
-	// Nil installs nothing, and a template that names an app is refused.
-	Install func(ctx context.Context, s *Server, tenant pdid.Id, alias string, app string) error
+	// is handed it, with `administer` administering it and putting back what
+	// the tenant took away where `mends` says so: what a template's apps are,
+	// for `TenantService/Provision`, and what `TenantService/Install` is
+	// ([core.Installing]). Nil installs nothing, and both are refused.
+	Install func(ctx context.Context, s *Server, tenant pdid.Id, alias string, app string, administer [][]byte, mends bool) (core.Installed, error)
 }
 
 // completing is a [Server]'s slot for its [Completing], and the server it
@@ -88,18 +88,22 @@ func (c *completing) front(ctx context.Context, drv dialect.Driver, tenant pdid.
 // install is [core.Installing]: [Completing.Install] on a copy of the server
 // bound to `drv`, as [completing.front] is, and `Unimplemented` where the slot
 // is empty -- the Wasm build and `embedded`, which read no app's document.
-func (c *completing) install(ctx context.Context, drv dialect.Driver, tenant pdid.Id, alias string, app string) error {
+//
+// `ctx` is the one [core.AsTheDeployment] made, and is handed on as it is:
+// the frame is off already, and the caller it set aside is what the trail
+// names on every row.
+func (c *completing) install(ctx context.Context, drv dialect.Driver, tenant pdid.Id, alias string, app string, administer [][]byte, mends bool) (core.Installed, error) {
 	if c.Install == nil || c.s == nil {
-		return status.Errorf(codes.Unimplemented,
-			"template: installs %s, and this process reads no app's document; a template that installs none is provisioned here", app)
+		return core.Installed{}, status.Errorf(codes.Unimplemented,
+			"installing %s: this process reads no app's document, so it installs none", app)
 	}
 
 	in, err := c.bound(drv)
 	if err != nil {
-		return err
+		return core.Installed{}, err
 	}
 
-	return c.Install(frame.Without(ctx), in, tenant, alias, app)
+	return c.Install(frame.Without(ctx), in, tenant, alias, app, administer, mends)
 }
 
 // bound is a copy of the server whose `Ungated` is bound to `drv`.

@@ -379,6 +379,7 @@ func overlays(t *pdcmd.Tree) {
 		{"tenant/close", "roster.TenantService.Close", "shut everybody of a customer out, now; nothing is destroyed"},
 		{"tenant/restore", "roster.TenantService.Restore", "undo a close while tenant.restore_within lasts"},
 		{"tenant/provision", "roster.TenantService.Provision", "make a customer from a template tenant.templates declares, for somebody already here"},
+		{"tenant/install", "roster.TenantService.Install", "put an app apps declares into a customer, or bring it up to the newest release"},
 		{"host/update", "roster.HostService.Update", "a host's note; never its name"},
 		{"mail-domain/update", "roster.MailDomainService.Update", "where a domain routes, and its note; never its name"},
 		{"group/update", "roster.GroupService.Update", "what a group is called, and its note; never its alias"},

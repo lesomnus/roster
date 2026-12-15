@@ -79,6 +79,60 @@ service TenantService {
   // What it writes is the tenant's from then on: none of it is labelled
   // declared, and a template changed later changes no tenant made before.
   rpc Provision(TenantProvisionRequest) returns (TenantProvisionResponse);
+
+  // Install puts an app this deployment declares (`apps` in its configuration)
+  // into a tenant, or brings it up there to the newest release of its document.
+  //
+  // `roster app install --file` over the wire, from the document the
+  // deployment names and no other: an app whose release calls one more method
+  // asks it for each tenant at its own start, rather than an operator running
+  // the command for every one, and a portal puts a second app into a workspace
+  // that is already there. The caller names the app and never a method: what
+  // is written is what the deployment's own document declares.
+  //
+  // # Who may
+  //
+  // The deployment and nobody else, as `Provision`: a deployment key as itself
+  // whose list names it, an operator at `admin.addr`, a command at the box.
+  // Refused on the control plane. Every row is the deployment's own work,
+  // with the caller kept for the trail; no hook is asked about any of it.
+  //
+  // # What a tenant took away
+  //
+  // Is not put back by a key. The command puts back a nomination, a binding
+  // and a role of the app's that are gone, which is how an operator puts an
+  // app back after a tenant ended it; an app that brought itself up at its own
+  // start would do that to every tenant that ended it. So of an app installed
+  // there -- its holder records a release of 1 or more -- a nomination that is
+  // gone refuses a key, and a binding or a role of the app's that is gone is
+  // left as the tenant has it, and said. An operator and the box put them
+  // back, as the command does.
+  //
+  // `--adopt` and `--from` are not here: each is an operator's judgement about
+  // a tenant, and a tenant that needs one is refused, to every caller, with
+  // the command that says it. Run again at the newest release, it writes
+  // nothing.
+  rpc Install(TenantInstallRequest) returns (TenantInstallResponse);
+}
+
+message TenantInstallRequest {
+  TenantRef ref = 1;
+
+  // The app, by its document's name.
+  string app = 2 [features.field_presence = IMPLICIT];
+
+  // People of the tenant who administer the app there, as `--administer`:
+  // their `Holder.id`s. Not `HolderRef`s, for `Provision.owner`'s reason (the
+  // two service files would import each other).
+  repeated bytes administer = 3;
+}
+
+message TenantInstallResponse {
+  // The release the tenant is recorded at now.
+  int32 release = 1 [features.field_presence = IMPLICIT];
+
+  // What was written, a sentence each, as the command prints.
+  repeated string said = 2;
 }
 
 message TenantProvisionRequest {
