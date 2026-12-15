@@ -113,8 +113,19 @@ type hydra struct {
 	// Where a test says, the redirect a challenge's authorization request named
 	// and what a client registered: a command line's loopback address, and the
 	// registration beside it. The harness's own otherwise ([redirectHostFor]).
-	sendsTo   map[string]string   // challenge -> redirect_uri
+	sendsTo   map[string]string   // challenge -> redirect_uris
 	registers map[string][]string // client -> redirect_uris
+
+	// Clients held whole, where a test says: the document `GET` answers and
+	// `PATCH` writes, as Hydra does (`callbacks_test.go`). `patched` counts
+	// the patches taken, `read` the reads of a held document; `meddle` is
+	// another writer whose document lands just after the next patch; and
+	// `down` answers every call about a client 503.
+	docs    map[string]map[string]any
+	patched int
+	read    int
+	meddle  func(before map[string]any) map[string]any
+	down    bool
 }
 
 func newHydra(t *testing.T) *hydra {
@@ -138,6 +149,7 @@ func newHydra(t *testing.T) *hydra {
 		loginNo:    map[string]string{},
 		consented:  map[string]bool{},
 		device:     map[string]bool{},
+		docs:       map[string]map[string]any{},
 		sendsTo:    map[string]string{},
 		registers:  map[string][]string{},
 	}
@@ -258,9 +270,25 @@ func newHydra(t *testing.T) *hydra {
 	// What a client registered, which a flow with no redirect in its request is
 	// resolved through (`login/at.go`): a device's. One redirect, at the host
 	// the harness gives that client's tenant.
+	m.HandleFunc("PATCH /admin/clients/{id}", h.patch)
 	m.HandleFunc("GET /admin/clients/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		h.mu.Lock()
+		if h.down {
+			h.mu.Unlock()
+			http.Error(w, `{"error":"unavailable"}`, http.StatusServiceUnavailable)
+
+			return
+		}
+		if doc, ok := h.docs[id]; ok {
+			h.read++
+			b, _ := json.Marshal(doc)
+			h.mu.Unlock()
+			w.Header().Set("content-type", "application/json")
+			_, _ = w.Write(b)
+
+			return
+		}
 		redirects := h.registers[id]
 		h.mu.Unlock()
 		if redirects == nil {
@@ -718,6 +746,17 @@ func serveFor(t *testing.T, how login.Consent, with func(*login.Config), tenants
 	// call *inside* a flow may do is the nominated holder's role, because
 	// `keys.At` answers as that holder with `frame.Whole()` and does not carry
 	// the key's own list through.
+	//
+	// And `HostService/List` where the configuration has callbacks, as
+	// `roster login provision` adds it then.
+	resolving := cli.LoginResolving
+	if with != nil {
+		probe := login.Config{}
+		with(&probe)
+		if len(probe.Callbacks) > 0 {
+			resolving = append(slices.Clone(cli.LoginResolving), rstr.HostService_List_FullMethodName)
+		}
+	}
 	var borrower pdid.Id
 	front := func() string {
 		who, err := cmd.HolderNamed(ctx, s.Control, "login-app")
@@ -727,7 +766,7 @@ func serveFor(t *testing.T, how login.Consent, with func(*login.Config), tenants
 		x.NoError(err)
 		_, err = s.Control.Ungated.ApiKey().Add(ctx, rstr.ApiKeyAddRequest_builder{
 			Holder: rstr.HolderRef_builder{Id: who.Bytes()}.Build(), Alias: "login-app", Secret: sum,
-			Methods: cli.LoginResolving,
+			Methods: resolving,
 		}.Build())
 		x.NoError(err)
 

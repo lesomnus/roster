@@ -224,6 +224,14 @@ services:
       SEED_PASSWORD: ${SEED_PASSWORD:-correct horse battery staple}
       SEED_OPERATOR: ${ROSTER_ROOT_USER:-admin}
       PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
+      # The demo product served at a name per tenant as well (#708): the Login
+      # App adds a tenant's name under `callbacks.test` to the `demo` client's
+      # callbacks. Here because `login provision` mints the key with
+      # `HostService/List` only where this says something, and on the Login App
+      # below, which does the adding; `scripts/hydra.sh` gives a name and signs
+      # in at it. https, and nothing answers there: a walk reads the code off
+      # the redirect and never follows it.
+      ROSTER_LOGIN_CALLBACKS: &callbacks '[{"client":"demo","names":["*.callbacks.test"],"redirects":["https://{name}/callback"],"after_logout":["https://{name}/"]}]'
     volumes:
       - account:/var/lib/roster-account
 
@@ -579,6 +587,7 @@ services:
       SEED_CUSTOMER: ${SEED_CUSTOMER:-contoso}
       PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
       OAUTH_CLIENT: demo
+      ROSTER_LOGIN_CALLBACKS: *callbacks
       # `skip` grants what the client asked for and draws nothing, which is
       # right for a client this deployment registered itself; `ask` draws a
       # screen. `scripts/hydra.sh` walks both.

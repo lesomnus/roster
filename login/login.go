@@ -277,6 +277,17 @@ type Config struct {
 	// had a provider's round trip to bind a browser to.
 	InsecureCookie bool
 
+	// Callbacks is which of the deployment's names each OAuth client is
+	// served at, and its callbacks there, which [App.Callbacks] adds to the
+	// client's registration at the issuer (`login.callbacks`). Empty adds
+	// nothing.
+	Callbacks []Callback
+
+	// Mend is how often [App.Callbacks] reads each client's registration and
+	// puts back what it should list. Zero is ten seconds, which is what every
+	// deployment gets: nothing under `login:` writes this.
+	Mend time.Duration
+
 	// Page is the sign-in page, when a deployment serves its own rather than
 	// the one embedded here. What it may not leave out is the last hop --
 	// `POST /accept` -- because that is the half no other front door has.
@@ -358,6 +369,10 @@ type App struct {
 	// claims is refused and not remembered, so the `Host` row a tenant has just
 	// written works on their next attempt rather than after a restart.
 	known *hosts
+
+	// renamed says the deployment's names may have changed: the stream said
+	// so, or came back ([App.Callbacks]).
+	renamed chan struct{}
 }
 
 // tenant is one customer, as a flow found them.
@@ -466,6 +481,8 @@ func New(ctx context.Context, c Config) (*App, error) {
 		flows:  arrives.Held[flow](),
 		limit:  limit,
 		known:  &hosts{at: map[string]*tenant{}},
+
+		renamed: make(chan struct{}, 1),
 
 		// From now: what a sign-out first heard is held against is when this
 		// process started, and this is where it does.

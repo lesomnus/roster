@@ -868,6 +868,11 @@ login:                                    # only with Hydra in front; see login.
   # the key itself in ROSTER_LOGIN_DEPLOYMENT_KEY
   # tenants: [guests]                     # serve these alone, asking about no other; every tenant that
                                           # nominated the key if left out (login.md, A door for some tenants only)
+  # callbacks:                            # a tenant's new name, added to the callbacks of the client
+  #   - client: loft                      # served at it; adds, never takes away, registers no client
+  #     names: ["*.loft.example"]         # an exact name, or *. and one label; refused beside tenants
+  #     redirects: ["https://{name}/auth/callback"]
+  #     after_logout: ["https://{name}/"]
 
   consent: skip                           # ask draws a screen instead; a device's flow is always drawn one
   base: https://login.contoso.example     # the origin every connection's redirect is under
@@ -890,6 +895,20 @@ where the app starts, so one written with anything between `://` and `@` is
 refused at start, by its key and without the address. A proxy in front of
 Hydra's admin API that wants a credential is given it in `login.hydra.header`,
 `Name: value`, whose values `roster config` never prints.
+
+**A tenant's new name is a callback at the issuer** where `login.callbacks`
+says which names a client is served at: the Login App adds the client's
+callbacks at each such name to its registration, `PATCH /admin/clients/{id}`,
+as a tenant is given one, and puts them back within ten seconds when a sync of
+declared clients writes the document without them ([login.md](login.md),
+§ *What changes when Hydra is in front*). Its key then holds `HostService/List`
+as itself, which `roster login provision` and every start mint it with. An
+entry with no client, no name or no redirect, a name of another shape, a URL
+with no `{name}` in its host, with a fragment or that is no `https` URL (`http`
+only at a loopback address), an `after_logout` at the scheme, host and port of
+none of the entry's redirects, the same client twice, and `callbacks` beside `tenants` are
+refused at start by their key. It takes nothing away: `roster login doctor`
+says a callback at a name no tenant has, for a person to prune.
 
 **A Login App of its own, outside, for some tenants only.** `roster login serve`
 as a process of its own, with a Hydra of its own, on the internet for a tenant

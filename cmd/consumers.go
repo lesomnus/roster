@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -565,6 +566,24 @@ type LoginConfig struct {
 	// `docs/login.md`, *A door for some tenants only*, is how one is set up.
 	Tenants []string `yaml:"tenants"`
 
+	// Callbacks is which of this deployment's names each OAuth client is
+	// served at, and the callbacks it has there: the Login App, which holds
+	// the issuer's admin address, adds them to the client's registration as a
+	// tenant is given a name (#708, `login/callbacks.go`).
+	//
+	//	callbacks:
+	//	  - client: loft
+	//	    names: ["*.loft.example"]
+	//	    redirects: ["https://{name}/auth/callback"]
+	//	    after_logout: ["https://{name}/"]
+	//
+	// It adds and it never takes away, and it registers no client: a client is
+	// the product's, and the one named here is one the issuer already holds.
+	// Empty, the default, registers nothing and the key is minted as it was.
+	// Refused beside [LoginConfig.Tenants]: a door outside for some tenants is
+	// not to list every tenant's names.
+	Callbacks []LoginCallback `yaml:"callbacks"`
+
 	// Base is this app's public origin, which every provider has registered as
 	// the redirect: `https://login.example.com`.
 	//
@@ -660,6 +679,128 @@ type LoginConfig struct {
 	Limit DoorLimit `yaml:"limit"`
 }
 
+// LoginCallback is one client's callbacks at the names it is served at
+// ([LoginConfig.Callbacks]).
+type LoginCallback struct {
+	// Client is the client's id at the issuer, which holds it already.
+	Client string `yaml:"client"`
+
+	// Names is which of the deployment's `Host` names the client is served
+	// at: each an exact name, or `*.` before a name, where `*` is exactly one
+	// label. A name no entry covers is nobody's here, and is left to whoever
+	// registers it by hand: a customer's own domain is written out.
+	Names []string `yaml:"names"`
+
+	// Redirects and AfterLogout are URLs with `{name}` once, in the host,
+	// written for every name covered into the client's `redirect_uris` and
+	// `post_logout_redirect_uris`. AfterLogout may be left out.
+	Redirects   []string `yaml:"redirects"`
+	AfterLogout []string `yaml:"after_logout"`
+}
+
+// callbackName is what a callback's URL says a name is in.
+const callbackName = "{name}"
+
+// meant refuses an entry of `login.callbacks` not of its form, naming its key.
+func (c LoginCallback) meant(key string) error {
+	switch {
+	case c.Client == "":
+		return fmt.Errorf("%s.client: which client of the issuer's these are callbacks of", key)
+	case len(c.Names) == 0:
+		return fmt.Errorf("%s.names: which names the client is served at, as an exact name or *. before a name", key)
+	case len(c.Redirects) == 0:
+		return fmt.Errorf("%s.redirects: the callback at each name, as https://{name}/callback", key)
+	}
+	for i, v := range c.Names {
+		if err := callbackPattern(v); err != nil {
+			return fmt.Errorf("%s.names[%d]: %q %w", key, i, v, err)
+		}
+	}
+	for _, f := range []struct {
+		key string
+		vs  []string
+	}{{"redirects", c.Redirects}, {"after_logout", c.AfterLogout}} {
+		for i, v := range f.vs {
+			if err := callbackURL(v, c.Names); err != nil {
+				return fmt.Errorf("%s.%s[%d]: %q %w", key, f.key, i, v, err)
+			}
+		}
+	}
+
+	// The issuer refuses a `post_logout_redirect_uri` at no registered
+	// redirect's origin, and the whole patch that carried it, so an
+	// `after_logout` that would be one is refused here rather than at every
+	// round.
+	for i, v := range c.AfterLogout {
+		if !slices.ContainsFunc(c.Redirects, func(r string) bool { return callbackOrigin(r) == callbackOrigin(v) }) {
+			return fmt.Errorf("%s.after_logout[%d]: %q is at the scheme, host and port of none of the entry's redirects, and the issuer refuses one that is", key, i, v)
+		}
+	}
+
+	return nil
+}
+
+// callbackOrigin is a callback's scheme, host and port, `{name}` and all, as
+// the issuer compares a sign-out's URL with the redirects.
+func callbackOrigin(v string) string {
+	u, err := url.Parse(strings.Replace(v, callbackName, "name.callback.invalid", 1))
+	if err != nil {
+		return ""
+	}
+
+	return u.Scheme + "://" + u.Hostname() + ":" + u.Port()
+}
+
+// callbackPattern refuses a name of `login.callbacks` that is neither a name
+// as a `Host` holds one nor `*.` before one, `*` being exactly one label.
+func callbackPattern(v string) error {
+	name, _ := strings.CutPrefix(v, "*.")
+	if front.Hostname(name) != name || name == "" {
+		return fmt.Errorf("is no name as a Host holds one: in small letters, with no port and no dot at its end")
+	}
+	if why := front.NotHostname(name); why != "" {
+		return fmt.Errorf("is no pattern: %s; a pattern is an exact name, or *. before a name, where * is one label", why)
+	}
+
+	return nil
+}
+
+// callbackURL refuses a callback of `login.callbacks` with no `{name}`, with
+// it twice or outside the host, with a fragment, or that is no `https` URL.
+// `http` is taken only where every name the entry covers is a loopback
+// address, which is what the Login App reads an `http` redirect as anywhere
+// (`login/at.go`): `127.0.0.1` or `::1`.
+func callbackURL(v string, names []string) error {
+	if strings.Count(v, callbackName) != 1 {
+		return fmt.Errorf("says %s once, in the host, where it says %d times", callbackName, strings.Count(v, callbackName))
+	}
+	const marker = "name.callback.invalid"
+	u, err := url.Parse(strings.Replace(v, callbackName, marker, 1))
+	if err != nil || u.Host == "" || !strings.Contains(u.Hostname(), marker) {
+		return fmt.Errorf("is no URL with %s in its host, as https://{name}/callback", callbackName)
+	}
+	if u.User != nil {
+		return fmt.Errorf("carries a credential before its host")
+	}
+	if strings.Contains(v, "#") {
+		return fmt.Errorf("carries a fragment, which the issuer refuses in a redirect")
+	}
+	switch u.Scheme {
+	case "https":
+		return nil
+	case "http":
+		for _, n := range names {
+			if n != "127.0.0.1" && n != "::1" {
+				return fmt.Errorf("is http at %s, which is no loopback address; a callback is https but at 127.0.0.1 or ::1", n)
+			}
+		}
+
+		return nil
+	}
+
+	return fmt.Errorf("is no https URL")
+}
+
 // HydraConfig is where Hydra's admin API answers.
 type HydraConfig struct {
 	// Admin is its base URL, e.g. `http://hydra:4445`.
@@ -703,6 +844,21 @@ func (c LoginConfig) Meant() error {
 			return fmt.Errorf("login.tenants: %s is named twice; name each tenant once", v)
 		}
 		seen[v] = true
+	}
+	if len(c.Callbacks) > 0 && len(c.Tenants) > 0 {
+		return fmt.Errorf("login.callbacks: said beside login.tenants, and a door outside for some tenants is not to list " +
+			"every tenant's names; the door every tenant signs in at registers its callbacks")
+	}
+	clients := map[string]bool{}
+	for i, v := range c.Callbacks {
+		key := fmt.Sprintf("login.callbacks[%d]", i)
+		if err := v.meant(key); err != nil {
+			return err
+		}
+		if clients[v.Client] {
+			return fmt.Errorf("%s.client: %s is named twice; one entry a client, with every name it is served at", key, v.Client)
+		}
+		clients[v.Client] = true
 	}
 
 	return dirThere("login.page.dir (--static)", c.Page.Dir)

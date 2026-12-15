@@ -1,6 +1,7 @@
 package login
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net/url"
@@ -248,18 +249,25 @@ func (a *App) whoseHost(ctx context.Context, name string) (*rstr.FrontWhoseHostR
 // recorded. The device grant has no redirect at all.
 //
 // So the fallback is the client's own registration, and the condition on it is
-// **one host**: several that resolve to one tenant would be fine and several
-// that do not are a flow with two answers, which is not something to pick
-// between. Refused, naming them, and `roster login doctor` is where a deployment
-// finds out before somebody tries to sign in: a client that can do the device
-// grant, with redirects of several tenants, is the one such client it reports
-// broken.
+// **one tenant**. Each host of its redirects that is not a loopback address is
+// asked about, in the order registered: a name nobody has is passed by, and
+// the first a tenant has is the answer -- unless a later one is another
+// tenant's, which is a flow with two answers and not something to pick
+// between, refused naming the two. Several names of one tenant are one answer,
+// which is the client of a product served at a name per tenant
+// (`login.callbacks`) with one tenant in it; and a name a tenant has let go of
+// stays registered, since nothing takes a callback away, and is passed by. A
+// roster that did not answer is an error and not a name nobody has. Under
+// `login.tenants` a name of a tenant this door does not serve is nobody's, so
+// this door signs nobody in to it. `roster login doctor` counts tenants the
+// same way, and is where a deployment finds out before somebody tries to sign
+// in.
 //
 // # A command line's redirect is no answer
 //
 // A [loopback] redirect -- `http://127.0.0.1:<port>/callback`, where a command
 // line signing somebody in through their browser is listening -- is read as a
-// request that named none, and the registration answers: the one host of its
+// request that named none, and the registration answers: the tenant of its
 // redirects that are not loopback addresses. It was read as the name
 // `127.0.0.1`, which is no tenant's, and a registration with one beside the
 // tenant's host was two hosts, which broke the device grant of that client
@@ -276,8 +284,13 @@ func (a *App) arrivedAt(ctx context.Context, requested, client string) (string, 
 		return "", fmt.Errorf("login: %q named no redirect a tenant answers at and its client could not be read: %w", client, err)
 	}
 
-	var one string
-	loopbacks := false
+	var (
+		one       string
+		whose     []byte
+		hosts     bool
+		loopbacks bool
+		asked     = map[string]bool{}
+	)
 	for _, u := range v.Redirects {
 		if loopback(u) {
 			loopbacks = true
@@ -285,28 +298,41 @@ func (a *App) arrivedAt(ctx context.Context, requested, client string) (string, 
 			continue
 		}
 		h := front.Hostname(hostOf(u))
-		if h == "" || h == one {
+		if h == "" || asked[h] {
 			continue
 		}
-		if one != "" {
+		asked[h], hosts = true, true
+
+		res, err := a.whoseHost(ctx, h)
+		if status.Code(err) == codes.NotFound {
+			continue
+		}
+		if err != nil {
+			return "", fmt.Errorf("login: %q named no redirect a tenant answers at, and whose %s is could not be asked: %w", client, h, err)
+		}
+		switch {
+		case one == "":
+			one, whose = h, res.GetTenant()
+		case !bytes.Equal(whose, res.GetTenant()):
 			return "", fmt.Errorf(
 				"login: %q named no redirect a tenant answers at, and its client is registered across %s and %s, "+
-					"so which tenant this flow is about has two answers (roster login doctor)",
+					"which are two tenants', so which tenant this flow is about has two answers (roster login doctor)",
 				client, one, h)
 		}
-		one = h
 	}
-	if one == "" && loopbacks {
+	switch {
+	case one != "":
+		return one, nil
+	case hosts:
+		return "", fmt.Errorf("login: %q named no redirect a tenant answers at, and no tenant answers at any of its redirects (roster login doctor)", client)
+	case loopbacks:
 		return "", fmt.Errorf(
 			"login: %q named no redirect a tenant answers at, and its client registered loopback addresses alone; "+
 				"a loopback address names no tenant, so register a redirect at the tenant's own host beside them (roster login doctor)",
 			client)
 	}
-	if one == "" {
-		return "", fmt.Errorf("login: %q named no redirect and its client has none registered", client)
-	}
 
-	return one, nil
+	return "", fmt.Errorf("login: %q named no redirect and its client has none registered", client)
 }
 
 // redirectHost is the host of the `redirect_uri` in an authorization URL, or

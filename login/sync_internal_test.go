@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/lesomnus/payday/pdid"
@@ -120,6 +121,9 @@ func (e *ended) Watch(context.Context, *rstr.SyncWatchRequest, ...grpc.CallOptio
 type over struct{ grpc.ClientStream }
 
 func (over) Recv() (*rstr.SyncEvent, error) { return nil, io.EOF }
+
+// Header is a stream that listened, and then ended.
+func (over) Header() (metadata.MD, error) { return metadata.MD{}, nil }
 
 // TestAStreamRosterEndedIsAskedForAgain: a stream roster closes without an
 // error was read as *nothing more to hear*, and the watcher returned -- for the
