@@ -785,8 +785,10 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	served := Served(sink)
 	rules.Serves = Serves(served)
 	// With what this deployment's trail keeps of a row, which `Rules` is not
-	// handed: a name taken is on the trail of whoever held it.
-	rules.Releasing = Releasing(client, content)
+	// handed: a name taken is on the trail of whoever held it -- and on the
+	// stream, through the queue, since nothing else says a write past the
+	// servers.
+	rules.Releasing = Releasing(client, content, queue)
 
 	// The files rows refer to, before the stack: a person's picture is two
 	// of them (`server/core/portrait.go`), written by `core` and claimed for
@@ -1500,9 +1502,12 @@ func (s *Server) Grpc(ctx context.Context, c Config, opts ...grpc.ServerOption) 
 	// reached, erased or not, which is read through the tenant's wall alone.
 	// The person it reaches is then read through the whole narrowing, so a
 	// follower bound in a site hears of a grant made across the tenant to
-	// somebody it may ask about, and of nobody it may not (`server/sync`).
+	// somebody it may ask about, and of nobody it may not (`server/sync`). And
+	// whose a name let go of was, narrowed by the same scope as an erased
+	// person, so that a tenant's names changing is heard by whoever could see
+	// the name.
 	app.RegisterSyncServiceServer(g, rostersync.Service(s.Walled, s.Watch,
-		rostersync.Erased(s.Ent, s.narrow), rostersync.Reaching(s.Ent, pd.Wall())))
+		rostersync.Erased(s.Ent, s.narrow), rostersync.Reaching(s.Ent, pd.Wall()), rostersync.LettingGo(s.Ent, s.narrow)))
 
 	// A customer minting a key for themselves, which until now needed a shell
 	// on the box.

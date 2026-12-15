@@ -171,9 +171,10 @@ func (h *Holders) follow(ctx context.Context, listened func()) error {
 			return fmt.Errorf("roster: %w", err)
 		}
 		if len(ev.GetHolder()) == 0 {
-			// About nobody, which roster sends none of: it is kept for a sign
-			// of life on a stream that is quiet, and a follower of this
-			// release does not complain of one.
+			// About nobody: a tenant whose names changed
+			// (`SYNC_REASON_NAMES`), which is no news of anybody's, and kept
+			// for a sign of life on a stream that is quiet. A follower of
+			// this release does not complain of one.
 			continue
 		}
 		k, err := pdid.From(ev.GetHolder())

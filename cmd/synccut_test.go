@@ -37,7 +37,7 @@ func cutSync(t *testing.T) string {
 	b, _ := build(t)
 
 	g := grpc.NewServer()
-	app.RegisterSyncServiceServer(g, rostersync.Service(b.Walled, watch.New(cutBroker{}), nil, nil))
+	app.RegisterSyncServiceServer(g, rostersync.Service(b.Walled, watch.New(cutBroker{}), nil, nil, nil))
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	t.Cleanup(g.Stop)
@@ -56,7 +56,7 @@ func TestAStreamThatIsCutSaysWhatHappened(t *testing.T) {
 	x := require.New(t)
 	b, ctx := build(t)
 
-	s := rostersync.Service(b.Walled, watch.New(cutBroker{}), nil, nil)
+	s := rostersync.Service(b.Walled, watch.New(cutBroker{}), nil, nil, nil)
 	err := s.Watch(app.SyncWatchRequest_builder{}.Build(), &collector{ctx: ctx})
 	x.Error(err)
 	x.Equal(codes.ResourceExhausted, status.Code(err))

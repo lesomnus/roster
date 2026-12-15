@@ -194,7 +194,7 @@ func TestALockIsTakenOnTheTransactionItIsHanded(t *testing.T) {
 	b, ctx := build(t)
 	who := b.holder(t, ctx, b.Contoso, "person")
 
-	lock, release := cmd.Locking(b.Ent), cmd.Releasing(b.Ent, audit.Contents{})
+	lock, release := cmd.Locking(b.Ent), cmd.Releasing(b.Ent, audit.Contents{}, nil)
 	drv, tx, err := dialect.BeginTx(ctx, b.Drv)
 	x.NoError(err)
 	x.NoError(lock(ctx, drv, who))

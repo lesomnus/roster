@@ -18,6 +18,7 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/test/bufconn"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/lesomnus/payday/pdid"
 	"github.com/lesomnus/payday/spin"
@@ -673,4 +674,39 @@ func TestTheSameEndingIsSaidOnce(t *testing.T) {
 		x.Contains(l.String(), "could not be somebody at roster")
 		x.Contains(l.String(), mine.Error())
 	})
+}
+
+// TestATenantsNamesChangingIsNoNewsOfAnybody: roster says a tenant's names
+// changed as an event about nobody (`SYNC_REASON_NAMES`). Nothing kept of
+// anybody is dropped for it, and nothing is said of it.
+func TestATenantsNamesChangingIsNoNewsOfAnybody(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	r := &reaching{may: []string{get}}
+	s, conn := newScripted(t, r)
+	l := &logs{}
+	h := holders(t, reach.Config{Conn: conn, As: func(ctx context.Context) (context.Context, error) { return ctx, nil },
+		Log: slog.New(slog.NewTextHandler(l, nil)), Now: (&clock{now: time.Now()}).Now})
+	follow(t, h)
+
+	// An event whose line says it was read: once it is there, the stream
+	// listened and what it forgot then is forgotten.
+	warned := func(n int) {
+		t.Helper()
+		s.send(t, rstr.SyncEvent_builder{Holder: []byte("not an identifier")}.Build())
+		x.Eventually(func() bool { return strings.Count(l.String(), "level=WARN") >= n }, 10*time.Second, 10*time.Millisecond,
+			"the stream was not read")
+	}
+	warned(1)
+
+	someone := pdid.New(pdid.Domain(2))
+	x.NoError(h.May(ctx, someone, get))
+	x.True(h.Kept(someone))
+	s.send(t, rstr.SyncEvent_builder{
+		Tenant: pdid.New(pdid.Domain(1)).Bytes(), Reason: rstr.SyncReason_SYNC_REASON_NAMES, DateSent: timestamppb.Now(),
+	}.Build())
+	warned(2)
+
+	x.True(h.Kept(someone), "a tenant's names changing dropped what was kept of somebody")
+	x.Equal(2, strings.Count(l.String(), "level=WARN"), "a line for a tenant's names:\n%s", l.String())
 }

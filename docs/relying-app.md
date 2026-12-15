@@ -418,8 +418,11 @@ What it promises:
   when a write is heard: forgotten when `Watch` returned, which is before, an
   answer asked for in between was believed over a write made in between
   (`TestTheFollowerForgetsWhenTheStreamListens`). An event that names nobody is
-  passed by without a word; roster sends none, and keeps it for a sign of life
-  on a quiet stream (`TestAnEventAboutNobodyIsPassedBy`).
+  passed by without a word (`TestAnEventAboutNobodyIsPassedBy`): roster sends
+  one when a tenant's names changed (`SYNC_REASON_NAMES`), which is no news of
+  anybody's standing and drops nothing known
+  (`TestATenantsNamesChangingIsNoNewsOfAnybodysStanding`), and keeps it besides
+  for a sign of life on a quiet stream.
 - **An erasure is heard even when it is the first thing heard of somebody**,
   which it usually is (roster#104,
   `TestAnErasureIsHeardOfSomebodyNothingElseHappenedTo`), and a directory closed
