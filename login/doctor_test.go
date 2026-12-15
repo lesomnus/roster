@@ -51,7 +51,7 @@ func good() map[string]any {
 		"client_name":                "app",
 		"grant_types":                []string{"authorization_code", "refresh_token"},
 		"response_types":             []string{"code"},
-		"scope":                      "openid offline profile email",
+		"scope":                      "openid offline offline_access profile email",
 		"redirect_uris":              []string{"https://app.test/callback"},
 		"post_logout_redirect_uris":  []string{"https://app.test"},
 		"token_endpoint_auth_method": login.AuthMethod,
@@ -86,6 +86,27 @@ func TestDoctorPassesAPublicClient(t *testing.T) {
 	found, err := login.Doctor(context.Background(), at, "", nil, at_(t, "app.test", "contoso"))
 	x.NoError(err)
 	x.Empty(found)
+}
+
+// TestDoctorAsksNoTerminalWhereItComesBackAfterSigningOut: a public client with a
+// loopback callback is a terminal's, and it has no `post_logout_redirect_uris`
+// to register. It signs out by revoking its refresh token, and no browser comes
+// back to it -- so the finding said of every other client with the code grant
+// is advice about a URL nothing will ever redirect to.
+func TestDoctorAsksNoTerminalWhereItComesBackAfterSigningOut(t *testing.T) {
+	x := require.New(t)
+
+	cli := good()
+	cli["client_id"] = "cli"
+	cli["token_endpoint_auth_method"] = login.PublicAuthMethod
+	cli["grant_types"] = []string{"authorization_code", login.DeviceGrant, "refresh_token"}
+	cli["redirect_uris"] = []string{"https://app.test/callback", "http://127.0.0.1/callback", "http://[::1]/callback"}
+	delete(cli, "post_logout_redirect_uris")
+
+	at := clients(t, map[string]map[string]any{"cli": cli})
+	found, err := login.Doctor(context.Background(), at, "", nil, at_(t, "app.test", "contoso"))
+	x.NoError(err)
+	x.Empty(found, "a terminal was asked where it comes back after signing out: %+v", found)
 }
 
 // TestDoctorFindsWhatCostAnHourEach: one case per defect a person found in a
@@ -454,7 +475,7 @@ func device() map[string]any {
 		"client_name":                "the one with no browser",
 		"grant_types":                []string{login.DeviceGrant, "refresh_token"},
 		"response_types":             []string{"code"},
-		"scope":                      "openid offline profile email",
+		"scope":                      "openid offline offline_access profile email",
 		"redirect_uris":              []string{"https://app.test/callback"},
 		"token_endpoint_auth_method": login.PublicAuthMethod,
 	}

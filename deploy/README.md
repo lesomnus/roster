@@ -97,7 +97,7 @@ What an overlay is expected to bring, and what it should leave alone:
 
 | | |
 | --- | --- |
-| its own | hosts, secrets (`roster-checkpoints` among them, `key.pem`, with the `trail` component), storage class, image digests, the products it actually runs and a client for each (a file of `clients/*.json` named for its id, in the `roster-hydra-clients` generator, and its secret mounted at `/secrets/<id>` in the clients Job; a public client, which says `token_endpoint_auth_method: none` -- a command line signing in by the device grant or with PKCE -- needs no secret and no mount), whether it keeps the trail's archive (below), and `config.yaml` -- by a `configMapGenerator` for `roster` with `behavior: replace`; and everything § *Before this is safe* lists |
+| its own | hosts, secrets (`roster-checkpoints` among them, `key.pem`, with the `trail` component), storage class, image digests, the products it actually runs and a client for each (a file of `clients/*.json` named for its id, in the `roster-hydra-clients` generator, and its secret mounted at `/secrets/<id>` in the clients Job; a public client, which says `token_endpoint_auth_method: none` -- a command line signing in by the device grant or with PKCE -- needs no secret and no mount, and the base ships one, `clients/cli.json`, a terminal's), whether it keeps the trail's archive (below), and `config.yaml` -- by a `configMapGenerator` for `roster` with `behavior: replace`; and everything § *Before this is safe* lists |
 | the base's | what a client has to be registered with, which `URLS_*` Hydra needs, that the clients are applied and then **checked** -- the four things that were wrong when they were written twice |
 
 **`config.yaml` is one file, and an overlay that replaces it restates all of
@@ -163,12 +163,13 @@ immutable*, since a Job's template cannot change. Without Argo, delete both Jobs
 and apply, wait for the clients' Job to finish, then delete the check and apply
 again, which is what `scripts/cluster.sh` does (`resync`).
 
-**The namespace is `roster`, in thirteen addresses.** The base names none, and
+**The namespace is `roster`, in fourteen addresses.** The base names none, and
 an overlay chooses it; but the full names a relying party and the issuer are
 reached by say `roster.svc.cluster.local`: the six `URLS_` of `hydra.yaml`,
 `login.base` in `config.yaml`, `--issuer` and `--base` in `product.yaml`,
-`--public` in `clients.yaml`'s check, the `Host` row in `resources.yaml`, and
-the two redirects of `clients/product.json`. An overlay in another namespace
+`--public` in `clients.yaml`'s check, the `Host` row in `resources.yaml`, the
+two redirects of `clients/product.json`, and the tenant's redirect of
+`clients/cli.json`. An overlay in another namespace
 restates each -- most of them are its own hosts anyway -- and one it misses is
 a name that resolves nowhere.
 
@@ -329,7 +330,7 @@ its own scheme out from `r.TLS` is wrong there. One did.
 
 ## The walks
 
-The three scripts `scripts/hydra.sh` runs against compose, as Jobs **inside** the
+The four scripts `scripts/hydra.sh` runs against compose, as Jobs **inside** the
 cluster -- which is what makes the Services resolve and the issuer's certificate
 trustable:
 
@@ -337,6 +338,7 @@ trustable:
 | --- | --- |
 | `docker/itself.sh` | our own app, round the whole loop: the page nobody is signed in for, the sign-in, the page naming her, the sign-out with the token it kept for it, and the form asked for again |
 | `docker/flow.sh` | the protocol with curl, which is where the claims in the token, a second flow the issuer skips the form for, and an `Invalidate` reaching the issuer are checked |
+| `docker/terminal.sh` | a terminal, against `clients/cli.json` as shipped: a **public** client's code grant back to a loopback port with PKCE and no secret, its device grant, a refresh asked by `offline_access`, and the refresh token revoked |
 | `docker/behind.sh` | `oauth2-proxy` in front of a page: a **standard third party**, which does its own discovery and fetches the key set itself over TLS it has to be taught to trust -- the one thing our own code cannot check for us |
 
 Somebody to sign in **as** is the rig's, not `deploy/`'s: `Holder`,

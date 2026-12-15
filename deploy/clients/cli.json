@@ -1,0 +1,12 @@
+{
+  "client_id": "cli",
+  "client_name": "a command line, which keeps no secret",
+  "grant_types": ["authorization_code", "urn:ietf:params:oauth:grant-type:device_code", "refresh_token"],
+  "response_types": ["code"],
+  "scope": "openid offline offline_access profile email",
+  "audience": ["urn:roster:demo:api"],
+
+  "token_endpoint_auth_method": "none",
+
+  "redirect_uris": ["https://roster-product.roster.svc.cluster.local:5555/cli/callback", "http://127.0.0.1/callback", "http://[::1]/callback"]
+}

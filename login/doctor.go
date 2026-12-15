@@ -146,6 +146,18 @@ func deviceOnly(v *hydraClient) bool {
 	return slices.Contains(v.Grants, DeviceGrant) && !slices.Contains(v.Grants, "authorization_code")
 }
 
+// terminal is whether a client is a terminal's: a **public** one with a
+// [loopback] callback, which is a command line that signs somebody in through
+// their browser and is sent back to the port it opened (`docs/login.md`, *A
+// command line*).
+//
+// What that changes is the sign-out. A terminal signs out by revoking the
+// refresh token it keeps, and asks the issuer to end no browser's session, so
+// a `post_logout_redirect_uris` would be a URL nothing ever comes back to.
+func terminal(v *hydraClient) bool {
+	return v.AuthMethod == PublicAuthMethod && slices.ContainsFunc(v.Redirects, loopback)
+}
+
 // hydraClient is what the admin API says about a registered client. It is the
 // whole document rather than the two fields the flow needs, because what this
 // checks is the fields nothing else reads.
@@ -415,7 +427,10 @@ func check(id string, v *hydraClient) []Finding {
 	// differently. Signing out is a browser ending a session it holds, and a
 	// device holds none: what it has is a token that runs out. A row here would
 	// be advice to register a URL nothing will ever redirect to.
-	if !device && len(v.AfterOut) == 0 {
+	//
+	// A terminal is exempt for the same reason: it ends its sign-in by revoking
+	// its refresh token, and no browser comes back to it ([terminal]).
+	if !device && !terminal(v) && len(v.AfterOut) == 0 {
 		add(Fragile, "it has no post_logout_redirect_uris",
 			"an app that sends an id_token_hint to come back here is refused; one that does not lands on urls.post_logout_redirect")
 	}
