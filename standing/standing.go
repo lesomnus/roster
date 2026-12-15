@@ -42,10 +42,12 @@
 package standing
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -464,6 +466,15 @@ func (a *Accounts) Recheck(account pdid.Id) {
 // them as verified, by a link it sent or by the provider the account signed in
 // through -- as roster stores them, folded.
 //
+// They are in the order a token's `email` is chosen by: the one proved first
+// first -- by `date_verified`, then by the identifier of the row, which is the
+// order they were written in -- so the first is the address roster's issuer
+// says is theirs (`emails` in `server/me/me.go`, `login/claims.go`). They were
+// in the order roster lists an `Email` by, written first first, and that named
+// another address for one person where an older one was proved later: an app
+// mailed the first of these while its issuer's token said the other
+// (`TestTheFirstAddressIsTheOneATokenSays`).
+//
 // Of somebody erased it answers the addresses they checked, and no error:
 // roster lists what outlived somebody on purpose, for a restore to give back.
 // Of an identifier nobody has, it answers nothing and no error. Neither is
@@ -493,7 +504,12 @@ func (a *Accounts) Addresses(ctx context.Context, account pdid.Id) ([]string, er
 		return c.Get(ctx, req)
 	}
 
-	var out []string
+	type checked struct {
+		address string
+		at      time.Time
+		id      []byte
+	}
+	var out []checked
 	after := ""
 	for {
 		vs, err := list(rstr.EmailListRequest_builder{
@@ -524,13 +540,28 @@ func (a *Accounts) Addresses(ctx context.Context, account pdid.Id) ([]string, er
 				return nil, failed(ctx, err)
 			}
 			if e.HasDateVerified() {
-				out = append(out, strings.ToLower(strings.TrimSpace(e.GetAddress())))
+				out = append(out, checked{strings.ToLower(strings.TrimSpace(e.GetAddress())), e.GetDateVerified().AsTime(), v.GetId()})
 			}
 		}
 		if after = vs.GetNext(); after == "" || len(vs.GetItems()) == 0 {
-			return out, nil
+			break
 		}
 	}
+
+	// Sorted here, as `server/me` sorts them, and not asked of the list:
+	// roster lists an Email by when it was written.
+	slices.SortFunc(out, func(a, b checked) int {
+		if c := a.at.Compare(b.at); c != 0 {
+			return c
+		}
+		return bytes.Compare(a.id, b.id)
+	})
+	var addresses []string
+	for _, v := range out {
+		addresses = append(addresses, v.address)
+	}
+
+	return addresses, nil
 }
 
 // at is a timestamp as a time, and an unset one as zero: an unset `Timestamp`

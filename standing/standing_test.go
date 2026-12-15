@@ -17,6 +17,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/lesomnus/payday/auth"
 	"github.com/lesomnus/payday/pdid"
 
 	"github.com/lesomnus/roster/rostertest"
@@ -322,6 +323,53 @@ func TestOnlyAnAddressSomebodyCheckedIsAnAccounts(t *testing.T) {
 		x.NoError(err)
 		x.Equal([]string{"kim@home.example"}, got)
 	})
+}
+
+// TestTheFirstAddressIsTheOneATokenSays: Addresses answers in the order a
+// token's `email` is chosen by -- the one proved first first -- so its first is
+// the address roster's issuer says, which is the first proved address
+// `MeService/Get` answers the person. Of somebody whose older address was
+// proved later, it answered in the order the rows were written, and named the
+// other one first.
+func TestTheFirstAddressIsTheOneATokenSays(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	em := newEmbedded(t)
+	s := em.Server.Ungated
+	proved := func(address string, at time.Time) {
+		t.Helper()
+		v, err := s.Email().Add(ctx, rstr.EmailAddRequest_builder{
+			Holder: rstr.HolderRef_builder{Id: em.Kim.Bytes()}.Build(), Address: address,
+		}.Build())
+		x.NoError(err)
+		_, err = s.Email().Patch(ctx, rstr.EmailPatchRequest_builder{
+			Ref:          rstr.EmailRef_builder{Id: v.GetId()}.Build(),
+			DateVerified: timestamppb.New(at),
+			DateUpdated:  v.GetDateUpdated(),
+		}.Build())
+		x.NoError(err)
+	}
+	now := time.Now()
+	// Written first, and proved an hour after the one written second.
+	proved("kim@old.example", now.Add(-time.Hour))
+	proved("kim@new.example", now.Add(-2*time.Hour))
+
+	a := accounts(t, standing.Config{Conn: em.Dial(t), As: em.As})
+	got, err := a.Addresses(ctx, em.Kim)
+	x.NoError(err)
+	x.Equal([]string{"kim@new.example", "kim@old.example"}, got, "the one proved first first")
+
+	// As the person, which is how a front door asks for a token's claims.
+	as := auth.PlainProvider(rstr.AtTenant(rostertest.Directory) + "/kim").Provide(ctx)
+	me, err := rstr.NewMeServiceClient(em.Dial(t)).Get(as, &rstr.MeGetRequest{})
+	x.NoError(err)
+	var token []string
+	for _, e := range me.GetEmails() {
+		if e.HasDateVerified() {
+			token = append(token, e.GetAddress())
+		}
+	}
+	x.Equal(token, got, "as server/me says them")
 }
 
 // silentRoster is a listener that takes every connection and says nothing on
