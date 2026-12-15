@@ -338,6 +338,9 @@ func Widest(kind string, methods []string) string {
 		{app.VouchService_Accept_FullMethodName, MintsForAnybody, MintsForAnybody},
 		{app.VouchService_Link_FullMethodName, LinksAnybody, LinksAnybodyAnywhere},
 		{app.DelegationService_Issue_FullMethodName, MintsDelegations, MintsDelegationsAnywhere},
+		// A deployment's alone: a customer's is refused it, so nothing is
+		// said of one.
+		{app.FrontService_WhoseAddress_FullMethodName, "", SaysWhereAnybodyIs},
 	}
 
 	deployments := strings.HasPrefix(kind, keys.PrefixDeployment)
@@ -367,6 +370,9 @@ func Widest(kind string, methods []string) string {
 			why := v.theirs
 			if deployments {
 				why = v.ours
+			}
+			if why == "" {
+				continue
 			}
 
 			// The method the note is about, and the pattern that named it:
@@ -464,6 +470,13 @@ const MintsDelegationsAnywhere = "hands whoever holds it a delegation of anythin
 	"in every tenant: `DelegationService/Issue` is asked what the person it names may\n" +
 	"call, and not what this key lists, and the delegation goes to any holder of that\n" +
 	"person's tenant. Grant it only to something that is to hand that out."
+
+// SaysWhereAnybodyIs is `FrontService/WhoseAddress` on a deployment's key,
+// which is the only kind it answers.
+const SaysWhereAnybodyIs = "reads as looking an address up, and is in which of every customer's\n" +
+	"organisations somebody is, and who they are there: every tenant the address is in,\n" +
+	"proved or not. Grant it only to something that asks of an address its person has\n" +
+	"proved to it first, or it tells one person where another works."
 
 // There was a third, `BecomesAnOperator`, and it is gone because the hole it
 // warned about closed.

@@ -30,7 +30,9 @@ import (
 //
 // # An address is a way to sign in
 //
-// Not by itself -- nothing resolves anybody by address alone. But `Vouch.Link`
+// Not by itself -- nothing signs anybody in by address alone, and the one read
+// that takes an address with no tenant, `FrontService/WhoseAddress`, answers
+// a deployment's key where somebody is and signs nobody in. But `Vouch.Link`
 // mints a way in **at an address**, and `Vouch.Verify` and `Vouch.Reset` take
 // one in place of a name. So a row on somebody's account naming a mailbox
 // somebody else reads is that person's account, one mail away:

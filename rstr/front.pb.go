@@ -285,6 +285,275 @@ func (b0 FrontWhereFromResponse_builder) Build() *FrontWhereFromResponse {
 	return m0
 }
 
+type FrontWhoseAddressRequest struct {
+	state              protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Address string                 `protobuf:"bytes,1,opt,name=address"`
+	xxx_hidden_Size    int32                  `protobuf:"varint,2,opt,name=size"`
+	xxx_hidden_After   string                 `protobuf:"bytes,3,opt,name=after"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *FrontWhoseAddressRequest) Reset() {
+	*x = FrontWhoseAddressRequest{}
+	mi := &file_app_front_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FrontWhoseAddressRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FrontWhoseAddressRequest) ProtoMessage() {}
+
+func (x *FrontWhoseAddressRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_front_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *FrontWhoseAddressRequest) GetAddress() string {
+	if x != nil {
+		return x.xxx_hidden_Address
+	}
+	return ""
+}
+
+func (x *FrontWhoseAddressRequest) GetSize() int32 {
+	if x != nil {
+		return x.xxx_hidden_Size
+	}
+	return 0
+}
+
+func (x *FrontWhoseAddressRequest) GetAfter() string {
+	if x != nil {
+		return x.xxx_hidden_After
+	}
+	return ""
+}
+
+func (x *FrontWhoseAddressRequest) SetAddress(v string) {
+	x.xxx_hidden_Address = v
+}
+
+func (x *FrontWhoseAddressRequest) SetSize(v int32) {
+	x.xxx_hidden_Size = v
+}
+
+func (x *FrontWhoseAddressRequest) SetAfter(v string) {
+	x.xxx_hidden_After = v
+}
+
+type FrontWhoseAddressRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// The address, compared as it is stored (`front.Address`): case is folded
+	// and space trimmed here.
+	Address string
+	// As a List's: 20 unless said, 100 at most.
+	Size int32
+	// As a List's: the `next` of the page before. The order is the address's
+	// rows, as they were made.
+	After string
+}
+
+func (b0 FrontWhoseAddressRequest_builder) Build() *FrontWhoseAddressRequest {
+	m0 := &FrontWhoseAddressRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Address = b.Address
+	x.xxx_hidden_Size = b.Size
+	x.xxx_hidden_After = b.After
+	return m0
+}
+
+type FrontWhoseAddressResponse struct {
+	state            protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Items *[]*FrontAddressee     `protobuf:"bytes,1,rep,name=items"`
+	xxx_hidden_Next  string                 `protobuf:"bytes,2,opt,name=next"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *FrontWhoseAddressResponse) Reset() {
+	*x = FrontWhoseAddressResponse{}
+	mi := &file_app_front_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FrontWhoseAddressResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FrontWhoseAddressResponse) ProtoMessage() {}
+
+func (x *FrontWhoseAddressResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_front_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *FrontWhoseAddressResponse) GetItems() []*FrontAddressee {
+	if x != nil {
+		if x.xxx_hidden_Items != nil {
+			return *x.xxx_hidden_Items
+		}
+	}
+	return nil
+}
+
+func (x *FrontWhoseAddressResponse) GetNext() string {
+	if x != nil {
+		return x.xxx_hidden_Next
+	}
+	return ""
+}
+
+func (x *FrontWhoseAddressResponse) SetItems(v []*FrontAddressee) {
+	x.xxx_hidden_Items = &v
+}
+
+func (x *FrontWhoseAddressResponse) SetNext(v string) {
+	x.xxx_hidden_Next = v
+}
+
+type FrontWhoseAddressResponse_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Items []*FrontAddressee
+	// Where the next page begins, and empty after the last.
+	Next string
+}
+
+func (b0 FrontWhoseAddressResponse_builder) Build() *FrontWhoseAddressResponse {
+	m0 := &FrontWhoseAddressResponse{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Items = &b.Items
+	x.xxx_hidden_Next = b.Next
+	return m0
+}
+
+// FrontAddressee is somebody who has the address in one tenant: a person not
+// erased, not suspended, of a tenant not closed, by an address not erased.
+type FrontAddressee struct {
+	state             protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Tenant []byte                 `protobuf:"bytes,1,opt,name=tenant"`
+	xxx_hidden_Holder []byte                 `protobuf:"bytes,2,opt,name=holder"`
+	xxx_hidden_Proved bool                   `protobuf:"varint,3,opt,name=proved"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *FrontAddressee) Reset() {
+	*x = FrontAddressee{}
+	mi := &file_app_front_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FrontAddressee) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FrontAddressee) ProtoMessage() {}
+
+func (x *FrontAddressee) ProtoReflect() protoreflect.Message {
+	mi := &file_app_front_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *FrontAddressee) GetTenant() []byte {
+	if x != nil {
+		return x.xxx_hidden_Tenant
+	}
+	return nil
+}
+
+func (x *FrontAddressee) GetHolder() []byte {
+	if x != nil {
+		return x.xxx_hidden_Holder
+	}
+	return nil
+}
+
+func (x *FrontAddressee) GetProved() bool {
+	if x != nil {
+		return x.xxx_hidden_Proved
+	}
+	return false
+}
+
+func (x *FrontAddressee) SetTenant(v []byte) {
+	if v == nil {
+		v = []byte{}
+	}
+	x.xxx_hidden_Tenant = v
+}
+
+func (x *FrontAddressee) SetHolder(v []byte) {
+	if v == nil {
+		v = []byte{}
+	}
+	x.xxx_hidden_Holder = v
+}
+
+func (x *FrontAddressee) SetProved(v bool) {
+	x.xxx_hidden_Proved = v
+}
+
+type FrontAddressee_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Tenant []byte
+	Holder []byte
+	// Whether the address is proved there.
+	//
+	// **That tenant's word**, and no more: a tenant's administrator can make an
+	// address proved on their own say (`docs/usage/wide-grants.md`,
+	// `EmailService/Attest`). So the answer is for a list somebody then signs in
+	// from, and it is **no evidence of who anybody is**. An address not proved
+	// is answered too, and said so: an invitation is one, and so is an address
+	// somebody typed onto their own account.
+	//
+	// And whoever asks has to have had the address proved to itself first --
+	// the person signed in to it, by a link to that mailbox or a provider that
+	// vouched for it -- or it tells one person where another works.
+	Proved bool
+}
+
+func (b0 FrontAddressee_builder) Build() *FrontAddressee {
+	m0 := &FrontAddressee{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Tenant = b.Tenant
+	x.xxx_hidden_Holder = b.Holder
+	x.xxx_hidden_Proved = b.Proved
+	return m0
+}
+
 var File_app_front_proto protoreflect.FileDescriptor
 
 const file_app_front_proto_rawDesc = "" +
@@ -298,28 +567,46 @@ const file_app_front_proto_rawDesc = "" +
 	"\x06tenant\x18\x01 \x01(\fR\x06tenant\x12\x18\n" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\"4\n" +
 	"\x16FrontWhereFromResponse\x12\x1a\n" +
-	"\bprovider\x18\x01 \x01(\tR\bprovider2\xa6\x01\n" +
+	"\bprovider\x18\x01 \x01(\tR\bprovider\"^\n" +
+	"\x18FrontWhoseAddressRequest\x12\x18\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x12\n" +
+	"\x04size\x18\x02 \x01(\x05R\x04size\x12\x14\n" +
+	"\x05after\x18\x03 \x01(\tR\x05after\"]\n" +
+	"\x19FrontWhoseAddressResponse\x12,\n" +
+	"\x05items\x18\x01 \x03(\v2\x16.roster.FrontAddresseeR\x05items\x12\x12\n" +
+	"\x04next\x18\x02 \x01(\tR\x04next\"X\n" +
+	"\x0eFrontAddressee\x12\x16\n" +
+	"\x06tenant\x18\x01 \x01(\fR\x06tenant\x12\x16\n" +
+	"\x06holder\x18\x02 \x01(\fR\x06holder\x12\x16\n" +
+	"\x06proved\x18\x03 \x01(\bR\x06proved2\xfb\x01\n" +
 	"\fFrontService\x12J\n" +
 	"\tWhoseHost\x12\x1d.roster.FrontWhoseHostRequest\x1a\x1e.roster.FrontWhoseHostResponse\x12J\n" +
-	"\tWhereFrom\x12\x1d.roster.FrontWhereFromRequest\x1a\x1e.roster.FrontWhereFromResponseB&Z\x1fgithub.com/lesomnus/roster/rstr\x92\x03\x02\b\x02b\beditionsp\xe8\a"
+	"\tWhereFrom\x12\x1d.roster.FrontWhereFromRequest\x1a\x1e.roster.FrontWhereFromResponse\x12S\n" +
+	"\fWhoseAddress\x12 .roster.FrontWhoseAddressRequest\x1a!.roster.FrontWhoseAddressResponseB&Z\x1fgithub.com/lesomnus/roster/rstr\x92\x03\x02\b\x02b\beditionsp\xe8\a"
 
-var file_app_front_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_app_front_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_app_front_proto_goTypes = []any{
-	(*FrontWhoseHostRequest)(nil),  // 0: roster.FrontWhoseHostRequest
-	(*FrontWhoseHostResponse)(nil), // 1: roster.FrontWhoseHostResponse
-	(*FrontWhereFromRequest)(nil),  // 2: roster.FrontWhereFromRequest
-	(*FrontWhereFromResponse)(nil), // 3: roster.FrontWhereFromResponse
+	(*FrontWhoseHostRequest)(nil),     // 0: roster.FrontWhoseHostRequest
+	(*FrontWhoseHostResponse)(nil),    // 1: roster.FrontWhoseHostResponse
+	(*FrontWhereFromRequest)(nil),     // 2: roster.FrontWhereFromRequest
+	(*FrontWhereFromResponse)(nil),    // 3: roster.FrontWhereFromResponse
+	(*FrontWhoseAddressRequest)(nil),  // 4: roster.FrontWhoseAddressRequest
+	(*FrontWhoseAddressResponse)(nil), // 5: roster.FrontWhoseAddressResponse
+	(*FrontAddressee)(nil),            // 6: roster.FrontAddressee
 }
 var file_app_front_proto_depIdxs = []int32{
-	0, // 0: roster.FrontService.WhoseHost:input_type -> roster.FrontWhoseHostRequest
-	2, // 1: roster.FrontService.WhereFrom:input_type -> roster.FrontWhereFromRequest
-	1, // 2: roster.FrontService.WhoseHost:output_type -> roster.FrontWhoseHostResponse
-	3, // 3: roster.FrontService.WhereFrom:output_type -> roster.FrontWhereFromResponse
-	2, // [2:4] is the sub-list for method output_type
-	0, // [0:2] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	6, // 0: roster.FrontWhoseAddressResponse.items:type_name -> roster.FrontAddressee
+	0, // 1: roster.FrontService.WhoseHost:input_type -> roster.FrontWhoseHostRequest
+	2, // 2: roster.FrontService.WhereFrom:input_type -> roster.FrontWhereFromRequest
+	4, // 3: roster.FrontService.WhoseAddress:input_type -> roster.FrontWhoseAddressRequest
+	1, // 4: roster.FrontService.WhoseHost:output_type -> roster.FrontWhoseHostResponse
+	3, // 5: roster.FrontService.WhereFrom:output_type -> roster.FrontWhereFromResponse
+	5, // 6: roster.FrontService.WhoseAddress:output_type -> roster.FrontWhoseAddressResponse
+	4, // [4:7] is the sub-list for method output_type
+	1, // [1:4] is the sub-list for method input_type
+	1, // [1:1] is the sub-list for extension type_name
+	1, // [1:1] is the sub-list for extension extendee
+	0, // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_app_front_proto_init() }
@@ -333,7 +620,7 @@ func file_app_front_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_front_proto_rawDesc), len(file_app_front_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

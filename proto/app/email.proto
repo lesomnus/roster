@@ -252,6 +252,18 @@ message Email {
           {name: "address", number: 8}
         ]
         unique: true
+      },
+
+      // Every tenant an address is in, in the order its rows were made:
+      // what `FrontService/WhoseAddress` reads through, one address across
+      // the deployment, a page at a time. Not unique, for D3's consultant.
+      {
+        name: "by_address"
+        refs: [
+          {name: "address", number: 8},
+          {name: "date_created", number: 15},
+          {name: "id", number: 1}
+        ]
       }
     ]
   };

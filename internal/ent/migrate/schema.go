@@ -622,6 +622,11 @@ var (
 					Where: "date_erased IS NULL",
 				},
 			},
+			{
+				Name:    "email_by_address",
+				Unique:  false,
+				Columns: []*schema.Column{EmailColumns[1], EmailColumns[7], EmailColumns[0]},
+			},
 		},
 	}
 	// GroupColumns holds the columns for the "group" table.
