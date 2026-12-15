@@ -114,25 +114,16 @@ type Resource struct {
 	// `Tenant` needs one.
 	Tenant string `yaml:"tenant"`
 
-	// Alias is a `Tenant`'s; Name is what every other kind is called.
-	Alias string `yaml:"alias"`
-	Name  string `yaml:"name"`
-	Desc  string `yaml:"desc"`
+	// Alias is a `Tenant`'s; Name is what every other kind is called, and
+	// Desc every kind's note: both in [ConnectionKeys], with what else a
+	// `Connection` is written by.
+	Alias          string `yaml:"alias"`
+	ConnectionKeys `yaml:",inline"`
 
 	// Id is a `Tenant`'s identifier as roster prints one, which it is made
 	// under where it is not there; empty is one roster mints. See
 	// [ApplyResources].
 	Id string `yaml:"id"`
-
-	// Connection.
-	Issuer    string   `yaml:"issuer"`
-	ClientId  string   `yaml:"client_id"`
-	Scopes    []string `yaml:"scopes"`
-	SecretRef string   `yaml:"secret_ref"`
-
-	// Connection: which claim of the ID token is a person's subject, `sub`
-	// when left out. `oid` for Entra; `Connection.subject_claim` says why.
-	SubjectClaim string `yaml:"subject_claim"`
 
 	// Connection: whether the tenant's directory provisions its people
 	// through it (`docs/scim.md`). One connection a tenant at most.
@@ -156,6 +147,35 @@ type Resource struct {
 	// nothing is a file that declares no row, handed on as one so that
 	// [ApplyResources] says so: it is no row.
 	nothing bool
+}
+
+// ConnectionKeys is a connection as a file writes one: what a resources file
+// reads of a `Connection` but its `kind`, its `tenant` and `provisions`, and
+// what a template's `connections` are ([TenantTemplate]). One struct, so that
+// the two are written by the same words.
+type ConnectionKeys struct {
+	Name string `yaml:"name"`
+	Desc string `yaml:"desc"`
+
+	Issuer    string   `yaml:"issuer"`
+	ClientId  string   `yaml:"client_id"`
+	Scopes    []string `yaml:"scopes"`
+	SecretRef string   `yaml:"secret_ref"`
+
+	// SubjectClaim is which claim of the ID token is a person's subject,
+	// `sub` when left out. `oid` for Entra; `Connection.subject_claim` says
+	// why.
+	SubjectClaim string `yaml:"subject_claim"`
+}
+
+// add is the connection these keys write, in `tenant`, with `labels`.
+func (k ConnectionKeys) add(tenant *app.TenantRef, labels map[string]string) *app.ConnectionAddRequest {
+	return app.ConnectionAddRequest_builder{
+		Tenant: tenant, Name: k.Name, Desc: k.Desc,
+		Issuer: k.Issuer, ClientId: k.ClientId, Scopes: k.Scopes, SecretRef: k.SecretRef,
+		SubjectClaim: k.SubjectClaim,
+		Labels:       labels,
+	}.Build()
 }
 
 // Settings is `Tenant.config` as a file declares it, and every field is a
@@ -1263,13 +1283,9 @@ func applyConnection(ctx context.Context, s app.Server, r Resource) (string, []s
 		Select: app.ConnectionSelect_builder{All: proto.Bool(true)}.Build(),
 	}.Build())
 	if status.Code(err) == codes.NotFound {
-		_, err = s.Connection().Add(ctx, app.ConnectionAddRequest_builder{
-			Tenant: at, Name: r.Name, Desc: r.Desc,
-			Issuer: r.Issuer, ClientId: r.ClientId, Scopes: r.Scopes, SecretRef: r.SecretRef,
-			SubjectClaim: r.SubjectClaim,
-			Provisions:   r.Provisions,
-			Labels:       labelsOf(r),
-		}.Build())
+		add := r.add(at, labelsOf(r))
+		add.SetProvisions(r.Provisions)
+		_, err = s.Connection().Add(ctx, add)
 
 		return "added", nil, made(err)
 	}

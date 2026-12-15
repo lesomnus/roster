@@ -122,6 +122,17 @@ var handsOver = []handedOver{
 		deployment: "a credential for anybody of any tenant, minted on the caller's word that a provider signed them in",
 	},
 	{
+		// The deployment's alone (`provision.go`): a tenant's holder is
+		// refused it whatever they hold, so it is said of the deployment's
+		// plane and nowhere else.
+		grant:   "tenantserviceprovision",
+		methods: []string{app.TenantService_Provision_FullMethodName},
+		readsAs: "may make a customer",
+		deployment: "a tenant of any shape the deployment declares, with the deployment's secrets behind its " +
+			"connections and its names under the deployment's domains, and the account of anybody of any tenant " +
+			"linked to it as its administrator",
+	},
+	{
 		// The tenant's as a whole (`tenantwide.go`), and held to nothing about
 		// who arrives through the connection: an account at a provider is kept
 		// by the connection's **name**, `VouchService/Accept` asks no reach,

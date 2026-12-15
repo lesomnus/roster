@@ -40,6 +40,7 @@ of roster once, as what it is ([below](#what-says-so-when-one-is-granted)).
 | [`SyncService/Watch`](#syncservicewatch) | *may hear when a sign-in stops being good* | when everybody in sight is suspended, erased, signed out or closed, unrecorded |
 | [`FrontService/WhoseAddress`](#frontservicewhoseaddress) | *may look an address up* | in which of every customer's organisations somebody is |
 | [A deployment key](#a-deployment-key) | a key for one app | its list, in every tenant |
+| [`TenantService/Provision`](#tenantserviceprovision) | *may make a customer* | a tenant with the deployment's secrets and names, and anybody's account as its administrator |
 | [A key that mints keys](#a-key-that-mints-keys) | a key that lists one method | everything its holder holds |
 | [A directory's key](#a-directorys-key) | a sync job | makes people, writes anybody's profile, reads everybody's addresses and accounts, and suspends the last administrator |
 | [The `self-service` role](#the-self-service-role) | a role nobody is bound | on for everybody the moment a method is in it |
@@ -404,6 +405,37 @@ narrowed -- and narrowed, it is whoever each tenant nominated for it.
 about. A key that reads across tenants on purpose -- a job that exports the
 trail -- is the other kind, and should be the only kind that is not narrowed
 ([ways-in.md](ways-in.md) § *A deployment key*).
+
+### `TenantService/Provision`
+
+**Reads as** *may make a customer*: a portal's key that lists it alone, and no
+`TenantService/Add`. **Is** a tenant of any shape the deployment declares in
+`tenant.templates` -- with the deployment's secrets behind its connections and
+its names under the deployment's domains -- and, as that tenant's first
+administrator, the account of anybody of **any** tenant the caller names.
+
+> A portal's key is read off its host. Whoever has it names, as the owner of a
+> tenant they make, the administrator of another customer. That administrator's
+> account at the template's provider is linked to the new tenant's
+> administrator, and signs in there as them.
+
+What is kept: the caller names a template and never what is in it, so no
+method, secret, host or connection is theirs to choose
+(`TestAKeyThatListsProvisionAloneMakesATenantFromATemplate`); a tenant's holder
+is refused it whatever they hold, and a key that lists `Add` is not one that
+lists it (`TestProvisionIsTheDeploymentsAlone`); the owner is somebody already here,
+suspended, erased, of a closed tenant or an app's holder refused
+(`TestAnOwnerWhoCannotBeTheFirstAdministratorIsRefused`); and only the owner's
+accounts at the template's own providers go with them, so the new tenant
+reaches no other sign-in of theirs
+(`TestAnOwnersAccountGoesWithThemOnlyWhereItIsOneAtTheTemplatesProvider`). What
+is not asked is whether the owner agreed, and roster cannot ask it: whoever
+holds the key is the portal, and the portal is who says somebody signed in to
+it.
+
+**It is for** a portal that signs people in first and makes them a tenant
+after; nothing it makes reaches any tenant but the one made
+([customers.md](customers.md) § *One made by a portal*).
 
 ### A key that mints keys
 

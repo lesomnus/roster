@@ -39,6 +39,44 @@ service TenantService {
   // The same verb as a person's (`roster restore`), for the same reason: a
   // grace with no undo is only a delay.
   rpc Restore(TenantRestoreRequest) returns (Tenant);
+  // Provision makes a tenant from a template this deployment's configuration
+  // declares (`tenant.templates`): the tenant as `Add` makes it with the
+  // template's settings, the template's connections, its hosts with
+  // `{alias}` the tenant's alias, its apps installed, and the `owner`'s
+  // account at those connections on `admin` -- in one write, or none of it.
+  //
+  // # Why a verb of its own and not more of `Add`
+  //
+  // A key may hold this and not `Add`: a portal that makes workspaces on
+  // request holds the one verb that makes them whole, and nothing that makes
+  // a bare one or reaches into one made. And what its caller sends names no
+  // method, no secret, no host and no connection -- all four are the
+  // template's -- so a key that leaks makes tenants of the shapes the
+  // deployment declared, and nothing else.
+  //
+  // # Who may
+  //
+  // The deployment and nobody else: a deployment key as itself whose list
+  // names it, an operator at `admin.addr`, a command at the box. A tenant's
+  // administrator, whose role names every verb of roster's, is refused, and
+  // so is a key narrowed to a tenant. Refused on the control plane, whose one
+  // tenant is the deployment itself.
+  //
+  // # The owner
+  //
+  // Somebody who is already a holder of another tenant, who is made its first
+  // administrator: `admin` is given their name, one proved address, and their
+  // accounts at the providers the template's connections are. An owner with
+  // no account at any of them refuses the whole of it, since nobody could
+  // then sign in to the tenant: a recovery mail gives no password to
+  // somebody who holds a role of roster's, and an address links nobody who
+  // does. A caller that wants a tenant whose people have passwords alone
+  // leaves `owner` out and gives `admin` a way in after it, as after `Add`
+  // (`roster vouch reset @newco/admin`).
+  //
+  // What it writes is the tenant's from then on: none of it is labelled
+  // declared, and a template changed later changes no tenant made before.
+  rpc Provision(TenantProvisionRequest) returns (TenantProvisionResponse);
 }
 
 message TenantAddRequest {
@@ -220,4 +258,37 @@ message TenantCloseRequest {
 message TenantRestoreRequest {
   TenantRef ref = 1;
   google.protobuf.Timestamp date_updated = 13;
+}
+
+message TenantProvisionRequest {
+  // Which of `tenant.templates`.
+  string template = 1 [features.field_presence = IMPLICIT];
+
+  // As on `Add`: empty is one roster mints. A caller that keeps a record of
+  // its own sends one, so that asked again after an answer it never got is
+  // `AlreadyExists` and not a second tenant.
+  bytes id = 2 [features.field_presence = IMPLICIT];
+  string alias = 3 [features.field_presence = IMPLICIT];
+  string name = 4 [features.field_presence = IMPLICIT];
+
+  // Somebody who is already a holder, in another tenant: who the tenant's
+  // first administrator is. Absent leaves the administrator as `Add` does,
+  // with no way in until somebody writes one.
+  //
+  // Their `Holder.id`, and not a `HolderRef`: a caller that makes a tenant
+  // for somebody signed in to it knows them by `sub`, which is that
+  // identifier, and a `HolderRef` here would have this file and the holder's
+  // import each other. One that is no identifier of a holder is refused.
+  bytes owner = 5 [features.field_presence = IMPLICIT];
+
+  // Which of the owner's proved addresses goes with them. Empty is the one
+  // proved first.
+  string address = 6 [features.field_presence = IMPLICIT];
+}
+
+// A message of its own and not the bare `Tenant`, because there is one more
+// thing to answer: an owner who has no account to bring is to be answered with
+// an invitation (#709), which is not built yet.
+message TenantProvisionResponse {
+  Tenant tenant = 1;
 }

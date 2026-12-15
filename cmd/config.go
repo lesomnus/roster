@@ -96,6 +96,14 @@ type Config struct {
 	// writes it owns.
 	Resources []string `yaml:"resources"`
 
+	// Apps are the documents of the apps this deployment hosts
+	// (`docs/apps.md`): what `roster app install --file` reads, named once,
+	// so that a template installs an app by its name
+	// ([TenantsConfig.Templates]). Read by `cli`, which reads app documents:
+	// `serve` as it starts, and a command at the box when a tenant is
+	// provisioned.
+	Apps []string `yaml:"apps"`
+
 	// Policy adds read-only, tenant-wide grants from a file. Its groups and
 	// memberships belong to the file; database groups do not modify them.
 	Policy rbacfile.Config `yaml:"policy"`
@@ -246,7 +254,7 @@ type Config struct {
 	// roster's, beside `holder` and for that block's reason one level up:
 	// payday has a `Tenant` and no opinion about a customer leaving. See
 	// `server/forget`, and `docs/operating.md` § "A tenant leaving".
-	Tenant TenantLeaveConfig `yaml:"tenant"`
+	Tenant TenantsConfig `yaml:"tenant"`
 
 	// Delegation is how long a delegation somebody hands an app may live
 	// (`DelegationService/Issue`). See [DelegationConfig].
@@ -294,8 +302,9 @@ func (c DelegationConfig) Lives() time.Duration {
 	return core.DelegationLife
 }
 
-// TenantLeaveConfig is a closed tenant's grace, and its alias's after it is
-// destroyed.
+// TenantsConfig is a closed tenant's grace, and its alias's after it is
+// destroyed; and the tenants this deployment makes on request, from a
+// template ([TenantTemplate]).
 //
 // # Two windows, with opposite defaults
 //
@@ -309,7 +318,7 @@ func (c DelegationConfig) Lives() time.Duration {
 // old organisation's people in -- so empty is a year. A deployment that wants
 // less says so; an operator frees one name early on purpose with
 // `roster forget --reuse @tenant`, and the trail records that they did.
-type TenantLeaveConfig struct {
+type TenantsConfig struct {
 	// RestoreWithin is how long after a close the tenant is destroyed, and
 	// until when `Restore` may undo it. Empty is never.
 	RestoreWithin time.Duration `yaml:"restore_within"`
@@ -320,14 +329,86 @@ type TenantLeaveConfig struct {
 
 	// Every is how often both are checked. Empty is a day, as `holder.every`.
 	Every time.Duration `yaml:"every"`
+
+	// Templates are the tenants `TenantService/Provision` makes, by the name
+	// a caller asks for. None is a deployment whose `Provision` makes
+	// nothing. See [TenantTemplate].
+	Templates map[string]TenantTemplate `yaml:"templates"`
+}
+
+// TenantTemplate is a tenant this deployment makes on request
+// (`TenantService/Provision`, #706): what a portal that makes workspaces
+// names, and the whole of what is written, so that a key that may call it
+// makes tenants of the shapes declared here and nothing else.
+//
+// A template is copied once. What it writes is the tenant's from then on,
+// labelled declared nowhere, and a template changed later changes no tenant
+// made before.
+type TenantTemplate struct {
+	// Hosts are the names a tenant made from it is served at, each with
+	// `{alias}` once, which is the tenant's alias: `{alias}.loft.example`.
+	Hosts []string `yaml:"hosts"`
+
+	// Connections are what its people sign in through, written by the keys a
+	// resources file writes a `Connection` by, but `kind`, `tenant` and
+	// `provisions`.
+	Connections []ConnectionKeys `yaml:"connections"`
+
+	// Config is its settings, by the keys a resources file writes a
+	// `Tenant`'s `config` by ([Settings]).
+	Config *Settings `yaml:"config"`
+
+	// Apps are the apps installed in it, each by the name a document of
+	// [Config.Apps] declares.
+	Apps []string `yaml:"apps"`
+}
+
+// Templates is [TenantsConfig.Templates] as `server/core` takes them, which
+// reads no YAML.
+func (c TenantsConfig) templates() map[string]core.Template {
+	if len(c.Templates) == 0 {
+		return nil
+	}
+
+	out := make(map[string]core.Template, len(c.Templates))
+	for name, t := range c.Templates {
+		v := core.Template{Hosts: t.Hosts, Apps: t.Apps}
+		for _, k := range t.Connections {
+			v.Connections = append(v.Connections, k.add(nil, nil))
+		}
+		if t.Config != nil {
+			v.Config = settle(nil, t.Config)
+		}
+		out[name] = v
+	}
+
+	return out
+}
+
+// templatesMeant refuses `tenant.templates` that cannot be meant, by the
+// core's own rules ([core.TemplatesMeant]) and by [Settings.check]; and two
+// of `apps` alike. What an app's document says is `cli`'s to read.
+func templatesMeant(c Config) error {
+	for i, p := range c.Apps {
+		if j := slices.Index(c.Apps[:i], p); j >= 0 {
+			return fmt.Errorf("apps[%d]: %s is apps[%d] too", i, p, j)
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(c.Tenant.Templates)) {
+		if err := c.Tenant.Templates[name].Config.check(); err != nil {
+			return fmt.Errorf("tenant.templates.%s.%w", name, err)
+		}
+	}
+
+	return core.TemplatesMeant("tenant.templates", c.Tenant.templates())
 }
 
 // DefaultAliasHold is a year: long enough for the bookmarks, the mail and the
 // sign-in habits of a tenant's former people to have stopped pointing at it.
 const DefaultAliasHold = 365 * 24 * time.Hour
 
-// Hold is [TenantLeaveConfig.AliasHold], with the default filled in.
-func (c TenantLeaveConfig) Hold() time.Duration {
+// Hold is [TenantsConfig.AliasHold], with the default filled in.
+func (c TenantsConfig) Hold() time.Duration {
 	if c.AliasHold > 0 {
 		return c.AliasHold
 	}
@@ -710,6 +791,7 @@ func (c Config) Meant() error {
 		noEffect,
 		severalOverSqlite,
 		hookMeant,
+		templatesMeant,
 	} {
 		if err := v(c); err != nil {
 			return err

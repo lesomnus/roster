@@ -236,6 +236,16 @@ narrowed deployment key lists nothing and falls short of nothing.
 `roster app uninstall` leaves the record on the holder, as it leaves the label
 beside it.
 
+**A template installs the same way.** A deployment that names the app's
+document under `apps:` and the app in a template of `tenant.templates`
+([operating.md](operating.md) § *A tenant from a template*) has each tenant
+`TenantService/Provision` makes installed as `roster app install --file …
+--administer admin` installs it, in the write that makes the tenant: the same
+rows, the newest release recorded, and a refusal of it refuses the tenant. What
+it does not do is say anything: the keys an install would say fall short are
+not said, and a release added later is `roster app install --file` in that
+tenant, as for any other.
+
 **A program that carries roster inside itself** imports `embedded` (#713),
 and not `cmd`, `cli`, `server/...` or `internal/...`. `embedded.Open` on a
 database -- brought into this build's shape where `Db.Migrate` says so, and
