@@ -2486,6 +2486,179 @@ func (b0 TenantProvisionResponse_builder) Build() *TenantProvisionResponse {
 	return m0
 }
 
+type TenantInstallRequest struct {
+	state                 protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Ref        *TenantRef             `protobuf:"bytes,1,opt,name=ref"`
+	xxx_hidden_App        string                 `protobuf:"bytes,2,opt,name=app"`
+	xxx_hidden_Administer [][]byte               `protobuf:"bytes,3,rep,name=administer"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *TenantInstallRequest) Reset() {
+	*x = TenantInstallRequest{}
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TenantInstallRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TenantInstallRequest) ProtoMessage() {}
+
+func (x *TenantInstallRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *TenantInstallRequest) GetRef() *TenantRef {
+	if x != nil {
+		return x.xxx_hidden_Ref
+	}
+	return nil
+}
+
+func (x *TenantInstallRequest) GetApp() string {
+	if x != nil {
+		return x.xxx_hidden_App
+	}
+	return ""
+}
+
+func (x *TenantInstallRequest) GetAdminister() [][]byte {
+	if x != nil {
+		return x.xxx_hidden_Administer
+	}
+	return nil
+}
+
+func (x *TenantInstallRequest) SetRef(v *TenantRef) {
+	x.xxx_hidden_Ref = v
+}
+
+func (x *TenantInstallRequest) SetApp(v string) {
+	x.xxx_hidden_App = v
+}
+
+func (x *TenantInstallRequest) SetAdminister(v [][]byte) {
+	x.xxx_hidden_Administer = v
+}
+
+func (x *TenantInstallRequest) HasRef() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Ref != nil
+}
+
+func (x *TenantInstallRequest) ClearRef() {
+	x.xxx_hidden_Ref = nil
+}
+
+type TenantInstallRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Ref *TenantRef
+	// The app, by its document's name.
+	App string
+	// People of the tenant who administer the app there, as `--administer`:
+	// their `Holder.id`s. Not `HolderRef`s, for `Provision.owner`'s reason (the
+	// two service files would import each other).
+	Administer [][]byte
+}
+
+func (b0 TenantInstallRequest_builder) Build() *TenantInstallRequest {
+	m0 := &TenantInstallRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Ref = b.Ref
+	x.xxx_hidden_App = b.App
+	x.xxx_hidden_Administer = b.Administer
+	return m0
+}
+
+type TenantInstallResponse struct {
+	state              protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Release int32                  `protobuf:"varint,1,opt,name=release"`
+	xxx_hidden_Said    []string               `protobuf:"bytes,2,rep,name=said"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *TenantInstallResponse) Reset() {
+	*x = TenantInstallResponse{}
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TenantInstallResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TenantInstallResponse) ProtoMessage() {}
+
+func (x *TenantInstallResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *TenantInstallResponse) GetRelease() int32 {
+	if x != nil {
+		return x.xxx_hidden_Release
+	}
+	return 0
+}
+
+func (x *TenantInstallResponse) GetSaid() []string {
+	if x != nil {
+		return x.xxx_hidden_Said
+	}
+	return nil
+}
+
+func (x *TenantInstallResponse) SetRelease(v int32) {
+	x.xxx_hidden_Release = v
+}
+
+func (x *TenantInstallResponse) SetSaid(v []string) {
+	x.xxx_hidden_Said = v
+}
+
+type TenantInstallResponse_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// The release the tenant is recorded at now.
+	Release int32
+	// What was written, a sentence each, as the command prints.
+	Said []string
+}
+
+func (b0 TenantInstallResponse_builder) Build() *TenantInstallResponse {
+	m0 := &TenantInstallResponse{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Release = b.Release
+	x.xxx_hidden_Said = b.Said
+	return m0
+}
+
 var File_roster_payday_tenant_svc_g_proto protoreflect.FileDescriptor
 
 const file_roster_payday_tenant_svc_g_proto_rawDesc = "" +
@@ -2591,7 +2764,16 @@ const file_roster_payday_tenant_svc_g_proto_rawDesc = "" +
 	"\x05owner\x18\x05 \x01(\fB\x05\xaa\x01\x02\b\x02R\x05owner\x12\x1f\n" +
 	"\aaddress\x18\x06 \x01(\tB\x05\xaa\x01\x02\b\x02R\aaddress\"A\n" +
 	"\x17TenantProvisionResponse\x12&\n" +
-	"\x06tenant\x18\x01 \x01(\v2\x0e.roster.TenantR\x06tenant2\x8d\x04\n" +
+	"\x06tenant\x18\x01 \x01(\v2\x0e.roster.TenantR\x06tenant\"t\n" +
+	"\x14TenantInstallRequest\x12#\n" +
+	"\x03ref\x18\x01 \x01(\v2\x11.roster.TenantRefR\x03ref\x12\x17\n" +
+	"\x03app\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x03app\x12\x1e\n" +
+	"\n" +
+	"administer\x18\x03 \x03(\fR\n" +
+	"administer\"L\n" +
+	"\x15TenantInstallResponse\x12\x1f\n" +
+	"\arelease\x18\x01 \x01(\x05B\x05\xaa\x01\x02\b\x02R\arelease\x12\x12\n" +
+	"\x04said\x18\x02 \x03(\tR\x04said2\xd5\x04\n" +
 	"\rTenantService\x12/\n" +
 	"\x03Add\x12\x18.roster.TenantAddRequest\x1a\x0e.roster.Tenant\x12/\n" +
 	"\x03Get\x12\x18.roster.TenantGetRequest\x1a\x0e.roster.Tenant\x123\n" +
@@ -2601,9 +2783,10 @@ const file_roster_payday_tenant_svc_g_proto_rawDesc = "" +
 	"\x06Update\x12\x1b.roster.TenantUpdateRequest\x1a\x0e.roster.Tenant\x123\n" +
 	"\x05Close\x12\x1a.roster.TenantCloseRequest\x1a\x0e.roster.Tenant\x127\n" +
 	"\aRestore\x12\x1c.roster.TenantRestoreRequest\x1a\x0e.roster.Tenant\x12L\n" +
-	"\tProvision\x12\x1e.roster.TenantProvisionRequest\x1a\x1f.roster.TenantProvisionResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
+	"\tProvision\x12\x1e.roster.TenantProvisionRequest\x1a\x1f.roster.TenantProvisionResponse\x12F\n" +
+	"\aInstall\x12\x1c.roster.TenantInstallRequest\x1a\x1d.roster.TenantInstallResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
-var file_roster_payday_tenant_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_roster_payday_tenant_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_roster_payday_tenant_svc_g_proto_goTypes = []any{
 	(*TenantAddRequest)(nil),        // 0: roster.TenantAddRequest
 	(*TenantGetRequest)(nil),        // 1: roster.TenantGetRequest
@@ -2619,68 +2802,73 @@ var file_roster_payday_tenant_svc_g_proto_goTypes = []any{
 	(*TenantRestoreRequest)(nil),    // 11: roster.TenantRestoreRequest
 	(*TenantProvisionRequest)(nil),  // 12: roster.TenantProvisionRequest
 	(*TenantProvisionResponse)(nil), // 13: roster.TenantProvisionResponse
-	nil,                             // 14: roster.TenantAddRequest.LabelsEntry
-	nil,                             // 15: roster.TenantPatchRequest.LabelsEntry
-	nil,                             // 16: roster.TenantUpdateRequest.LabelsEntry
-	(*timestamppb.Timestamp)(nil),   // 17: google.protobuf.Timestamp
-	(*TenantConfig)(nil),            // 18: roster.TenantConfig
-	(*patchpb.Patch)(nil),           // 19: patch.Patch
-	(*Tenant)(nil),                  // 20: roster.Tenant
+	(*TenantInstallRequest)(nil),    // 14: roster.TenantInstallRequest
+	(*TenantInstallResponse)(nil),   // 15: roster.TenantInstallResponse
+	nil,                             // 16: roster.TenantAddRequest.LabelsEntry
+	nil,                             // 17: roster.TenantPatchRequest.LabelsEntry
+	nil,                             // 18: roster.TenantUpdateRequest.LabelsEntry
+	(*timestamppb.Timestamp)(nil),   // 19: google.protobuf.Timestamp
+	(*TenantConfig)(nil),            // 20: roster.TenantConfig
+	(*patchpb.Patch)(nil),           // 21: patch.Patch
+	(*Tenant)(nil),                  // 22: roster.Tenant
 }
 var file_roster_payday_tenant_svc_g_proto_depIdxs = []int32{
-	14, // 0: roster.TenantAddRequest.labels:type_name -> roster.TenantAddRequest.LabelsEntry
-	17, // 1: roster.TenantAddRequest.date_created:type_name -> google.protobuf.Timestamp
-	18, // 2: roster.TenantAddRequest.config:type_name -> roster.TenantConfig
-	17, // 3: roster.TenantAddRequest.date_closed:type_name -> google.protobuf.Timestamp
-	17, // 4: roster.TenantAddRequest.date_destroyed:type_name -> google.protobuf.Timestamp
-	17, // 5: roster.TenantAddRequest.date_held:type_name -> google.protobuf.Timestamp
+	16, // 0: roster.TenantAddRequest.labels:type_name -> roster.TenantAddRequest.LabelsEntry
+	19, // 1: roster.TenantAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	20, // 2: roster.TenantAddRequest.config:type_name -> roster.TenantConfig
+	19, // 3: roster.TenantAddRequest.date_closed:type_name -> google.protobuf.Timestamp
+	19, // 4: roster.TenantAddRequest.date_destroyed:type_name -> google.protobuf.Timestamp
+	19, // 5: roster.TenantAddRequest.date_held:type_name -> google.protobuf.Timestamp
 	2,  // 6: roster.TenantGetRequest.ref:type_name -> roster.TenantRef
 	3,  // 7: roster.TenantGetRequest.select:type_name -> roster.TenantSelect
 	2,  // 8: roster.TenantPatchRequest.ref:type_name -> roster.TenantRef
-	15, // 9: roster.TenantPatchRequest.labels:type_name -> roster.TenantPatchRequest.LabelsEntry
-	17, // 10: roster.TenantPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
-	18, // 11: roster.TenantPatchRequest.config:type_name -> roster.TenantConfig
-	17, // 12: roster.TenantPatchRequest.date_closed:type_name -> google.protobuf.Timestamp
-	17, // 13: roster.TenantPatchRequest.date_destroyed:type_name -> google.protobuf.Timestamp
-	17, // 14: roster.TenantPatchRequest.date_held:type_name -> google.protobuf.Timestamp
+	17, // 9: roster.TenantPatchRequest.labels:type_name -> roster.TenantPatchRequest.LabelsEntry
+	19, // 10: roster.TenantPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	20, // 11: roster.TenantPatchRequest.config:type_name -> roster.TenantConfig
+	19, // 12: roster.TenantPatchRequest.date_closed:type_name -> google.protobuf.Timestamp
+	19, // 13: roster.TenantPatchRequest.date_destroyed:type_name -> google.protobuf.Timestamp
+	19, // 14: roster.TenantPatchRequest.date_held:type_name -> google.protobuf.Timestamp
 	2,  // 15: roster.TenantApplyRequest.ref:type_name -> roster.TenantRef
-	19, // 16: roster.TenantApplyRequest.patch:type_name -> patch.Patch
+	21, // 16: roster.TenantApplyRequest.patch:type_name -> patch.Patch
 	8,  // 17: roster.TenantListRequest.filters:type_name -> roster.TenantFilter
 	3,  // 18: roster.TenantListRequest.select:type_name -> roster.TenantSelect
-	20, // 19: roster.TenantListResponse.items:type_name -> roster.Tenant
+	22, // 19: roster.TenantListResponse.items:type_name -> roster.Tenant
 	2,  // 20: roster.TenantFilter.ref:type_name -> roster.TenantRef
 	2,  // 21: roster.TenantUpdateRequest.ref:type_name -> roster.TenantRef
-	17, // 22: roster.TenantUpdateRequest.date_updated:type_name -> google.protobuf.Timestamp
-	16, // 23: roster.TenantUpdateRequest.labels:type_name -> roster.TenantUpdateRequest.LabelsEntry
-	18, // 24: roster.TenantUpdateRequest.config:type_name -> roster.TenantConfig
+	19, // 22: roster.TenantUpdateRequest.date_updated:type_name -> google.protobuf.Timestamp
+	18, // 23: roster.TenantUpdateRequest.labels:type_name -> roster.TenantUpdateRequest.LabelsEntry
+	20, // 24: roster.TenantUpdateRequest.config:type_name -> roster.TenantConfig
 	2,  // 25: roster.TenantCloseRequest.ref:type_name -> roster.TenantRef
-	17, // 26: roster.TenantCloseRequest.date_updated:type_name -> google.protobuf.Timestamp
+	19, // 26: roster.TenantCloseRequest.date_updated:type_name -> google.protobuf.Timestamp
 	2,  // 27: roster.TenantRestoreRequest.ref:type_name -> roster.TenantRef
-	17, // 28: roster.TenantRestoreRequest.date_updated:type_name -> google.protobuf.Timestamp
-	20, // 29: roster.TenantProvisionResponse.tenant:type_name -> roster.Tenant
-	0,  // 30: roster.TenantService.Add:input_type -> roster.TenantAddRequest
-	1,  // 31: roster.TenantService.Get:input_type -> roster.TenantGetRequest
-	4,  // 32: roster.TenantService.Patch:input_type -> roster.TenantPatchRequest
-	5,  // 33: roster.TenantService.Apply:input_type -> roster.TenantApplyRequest
-	6,  // 34: roster.TenantService.List:input_type -> roster.TenantListRequest
-	9,  // 35: roster.TenantService.Update:input_type -> roster.TenantUpdateRequest
-	10, // 36: roster.TenantService.Close:input_type -> roster.TenantCloseRequest
-	11, // 37: roster.TenantService.Restore:input_type -> roster.TenantRestoreRequest
-	12, // 38: roster.TenantService.Provision:input_type -> roster.TenantProvisionRequest
-	20, // 39: roster.TenantService.Add:output_type -> roster.Tenant
-	20, // 40: roster.TenantService.Get:output_type -> roster.Tenant
-	20, // 41: roster.TenantService.Patch:output_type -> roster.Tenant
-	20, // 42: roster.TenantService.Apply:output_type -> roster.Tenant
-	7,  // 43: roster.TenantService.List:output_type -> roster.TenantListResponse
-	20, // 44: roster.TenantService.Update:output_type -> roster.Tenant
-	20, // 45: roster.TenantService.Close:output_type -> roster.Tenant
-	20, // 46: roster.TenantService.Restore:output_type -> roster.Tenant
-	13, // 47: roster.TenantService.Provision:output_type -> roster.TenantProvisionResponse
-	39, // [39:48] is the sub-list for method output_type
-	30, // [30:39] is the sub-list for method input_type
-	30, // [30:30] is the sub-list for extension type_name
-	30, // [30:30] is the sub-list for extension extendee
-	0,  // [0:30] is the sub-list for field type_name
+	19, // 28: roster.TenantRestoreRequest.date_updated:type_name -> google.protobuf.Timestamp
+	22, // 29: roster.TenantProvisionResponse.tenant:type_name -> roster.Tenant
+	2,  // 30: roster.TenantInstallRequest.ref:type_name -> roster.TenantRef
+	0,  // 31: roster.TenantService.Add:input_type -> roster.TenantAddRequest
+	1,  // 32: roster.TenantService.Get:input_type -> roster.TenantGetRequest
+	4,  // 33: roster.TenantService.Patch:input_type -> roster.TenantPatchRequest
+	5,  // 34: roster.TenantService.Apply:input_type -> roster.TenantApplyRequest
+	6,  // 35: roster.TenantService.List:input_type -> roster.TenantListRequest
+	9,  // 36: roster.TenantService.Update:input_type -> roster.TenantUpdateRequest
+	10, // 37: roster.TenantService.Close:input_type -> roster.TenantCloseRequest
+	11, // 38: roster.TenantService.Restore:input_type -> roster.TenantRestoreRequest
+	12, // 39: roster.TenantService.Provision:input_type -> roster.TenantProvisionRequest
+	14, // 40: roster.TenantService.Install:input_type -> roster.TenantInstallRequest
+	22, // 41: roster.TenantService.Add:output_type -> roster.Tenant
+	22, // 42: roster.TenantService.Get:output_type -> roster.Tenant
+	22, // 43: roster.TenantService.Patch:output_type -> roster.Tenant
+	22, // 44: roster.TenantService.Apply:output_type -> roster.Tenant
+	7,  // 45: roster.TenantService.List:output_type -> roster.TenantListResponse
+	22, // 46: roster.TenantService.Update:output_type -> roster.Tenant
+	22, // 47: roster.TenantService.Close:output_type -> roster.Tenant
+	22, // 48: roster.TenantService.Restore:output_type -> roster.Tenant
+	13, // 49: roster.TenantService.Provision:output_type -> roster.TenantProvisionResponse
+	15, // 50: roster.TenantService.Install:output_type -> roster.TenantInstallResponse
+	41, // [41:51] is the sub-list for method output_type
+	31, // [31:41] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_roster_payday_tenant_svc_g_proto_init() }
@@ -2699,7 +2887,7 @@ func file_roster_payday_tenant_svc_g_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_roster_payday_tenant_svc_g_proto_rawDesc), len(file_roster_payday_tenant_svc_g_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   17,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

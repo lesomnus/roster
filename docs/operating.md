@@ -2549,6 +2549,14 @@ of every tenant, the connections, the names, the apps and the owner's accounts
 is. A hook that limits how many tenants are made names `Provision` and counts
 the tenants.
 
+**Of a `TenantService/Install` it is asked nothing.** No row of it is the
+caller's: what it writes is what the deployment's own document declares, and
+the holder's record of a release is a label no port may write. So a pattern
+that names `Install` alone is refused as the server starts -- *what it writes
+is what the deployment's own document declares; a deployment that would not
+have it made lists it on no key* -- and a wider one, `/roster.TenantService/*`
+or `/roster.*/*`, leaves it out, as it leaves out a read.
+
 **What it answers** is `refused` and `why`. A refusal undoes the whole write,
 and its caller is told `PermissionDenied`, *refused by this deployment's hook:
 "…"*, with its words cut to eighty bytes and quoted. It is on the access
@@ -3859,6 +3867,11 @@ declares; and of `apps`, a document that does not read and two of one name.
 An app installed by a template makes its holder at the control plane, as
 `app install` does; that is another database, so a `Provision` refused after
 it leaves that holder, with no key.
+
+The same documents are what `TenantService/Install` installs from, in a tenant
+already there, and what an app brings its tenants up to at its own start
+([apps.md](apps.md) § *Installing one*); a command at the box reads them when
+an `Install` arrives, as for a `Provision`.
 
 ## A tenant leaving
 

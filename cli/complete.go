@@ -7,9 +7,11 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/lesomnus/z"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/lesomnus/payday/pderr"
 	"github.com/lesomnus/payday/pdid"
 
 	"github.com/lesomnus/roster/account"
@@ -19,8 +21,9 @@ import (
 )
 
 // What a process does to complete a tenant, handed to the server it built
-// ([cmd.Completing]): today, the front doors nominated in a tenant given its
-// first name, in the write that gives it (#706).
+// ([cmd.Completing]): the front doors nominated in a tenant given its first
+// name, in the write that gives it, and an app the deployment declares
+// installed in one (#706).
 //
 // # Which front doors
 //
@@ -67,43 +70,65 @@ func completesWith(s *cmd.Server, c cmd.Config, apps func() (map[string]*AppDocu
 		Front: func(ctx context.Context, s *cmd.Server, tenant pdid.Id) error {
 			return frontIn(ctx, s, tenant, doors)
 		},
-		Install: func(ctx context.Context, s *cmd.Server, tenant pdid.Id, alias string, name string) error {
-			return installDeclared(ctx, s, apps, alias, name)
+		Install: func(ctx context.Context, s *cmd.Server, tenant pdid.Id, alias string, name string, administer [][]byte, mends bool) (core.Installed, error) {
+			return installDeclared(ctx, s, apps, alias, name, administer, mends)
 		},
 	})
 }
 
 // installDeclared installs the app `apps:` declares as `name` in the tenant
-// `alias`, from its document, with the tenant's `admin` administering it:
-// `roster app install --file` for a template's app
-// (`TenantService/Provision`).
+// `alias`, from its document, with each holder of `administer` administering
+// it: `roster app install --file` for a template's app
+// (`TenantService/Provision`), and for `TenantService/Install`, which is told
+// whether to put back what the tenant took away (`mends`; [overTheWire]). An
+// app no document declares is [core.ErrUndeclared], which each says in words
+// of its own.
 //
-// Refused as `FailedPrecondition` in the words the install has, since what a
-// refusal here says is about the deployment's own documents and rows, to the
-// deployment.
+// Refused as `FailedPrecondition` in the words the install has, where those
+// are not a status already, since what a refusal here says is about the
+// deployment's own documents and rows, to the deployment.
 //
 // The install makes the app's holder at the control plane where there is none.
-// That is another database and not in the provision's transaction: making it
+// That is another database and not in the write's transaction: making it
 // again is a no-op, and one left behind by a refusal is a holder with no key.
-func installDeclared(ctx context.Context, s *cmd.Server, apps func() (map[string]*AppDocument, error), alias, name string) error {
+func installDeclared(ctx context.Context, s *cmd.Server, apps func() (map[string]*AppDocument, error), alias, name string, administer [][]byte, mends bool) (core.Installed, error) {
 	docs, err := apps()
 	if err != nil {
-		return status.Error(codes.FailedPrecondition, err.Error())
+		return core.Installed{}, status.Error(codes.FailedPrecondition, err.Error())
 	}
 	d, ok := docs[name]
 	if !ok {
-		return status.Errorf(codes.FailedPrecondition, "template: installs %s, and no document of apps: declares it", name)
+		return core.Installed{}, core.ErrUndeclared
+	}
+	if len(administer) > 0 && len(d.serves(0)) == 0 {
+		return core.Installed{}, pderr.Invalidf("administer",
+			"people hold the app's own methods, which %s's document's serves names; it names none", name)
 	}
 
-	if _, err := InstallApp(ctx, s, AppInstall{Tenant: alias, Document: d, Administer: []string{core.Administers}}); err != nil {
+	// By alias, as `--administer` names them; each is of the tenant, which
+	// the caller's half asked already.
+	people := make([]string, 0, len(administer))
+	for _, id := range administer {
+		v, err := s.Ungated.Holder().Get(ctx, rstr.HolderGetRequest_builder{
+			Ref:    rstr.HolderRef_builder{Id: id}.Build(),
+			Select: rstr.HolderSelect_builder{Alias: z.Ptr(true)}.Build(),
+		}.Build())
+		if err != nil {
+			return core.Installed{}, err
+		}
+		people = append(people, v.GetAlias())
+	}
+
+	said, release, err := installAsked(ctx, s, AppInstall{Tenant: alias, Document: d, Administer: people}, &overTheWire{mends: mends})
+	if err != nil {
 		if _, ok := status.FromError(err); ok {
-			return err
+			return core.Installed{}, err
 		}
 
-		return status.Errorf(codes.FailedPrecondition, "installing %s: %v", name, err)
+		return core.Installed{}, status.Errorf(codes.FailedPrecondition, "installing %s: %v", name, err)
 	}
 
-	return nil
+	return core.Installed{Release: release, Said: said}, nil
 }
 
 // declaredApps reads the documents `apps:` names, by the name each declares,

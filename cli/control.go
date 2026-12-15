@@ -277,7 +277,9 @@ func newCmdControlEntities(c *cmd.Config) xli.Commands {
 	// closing it would leave nobody to restore it, so the server refuses the
 	// first and has nothing to undo for the second (#284). And `tenant
 	// provision`, dropped with `tenant add`: a tenant is made from a template
-	// on the data plane, and the server refuses it here as it refuses a close.
+	// on the data plane, and the server refuses it here as it refuses a close;
+	// and `tenant install`, for the same reason: an app is installed in a
+	// tenant of the data plane.
 	//
 	// And five more the overlays mount: `consent agree`, `withdraw`,
 	// `settled`, `email claim` and `confirm` ask who is calling and refuse a
@@ -285,7 +287,7 @@ func newCmdControlEntities(c *cmd.Config) xli.Commands {
 	// plane's tree they go over the wire; this tree is local and nothing
 	// else, so here they could only refuse (#286).
 	for _, path := range []string{
-		"tenant/add", "tenant/close", "tenant/restore", "tenant/provision",
+		"tenant/add", "tenant/close", "tenant/restore", "tenant/provision", "tenant/install",
 		"consent/agree", "consent/withdraw", "consent/settled", "email/claim", "email/confirm",
 	} {
 		if err := t.Drop(path); err != nil {

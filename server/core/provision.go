@@ -79,15 +79,33 @@ const AliasIn = "{alias}"
 type Provisioning func(ctx context.Context, drv dialect.Driver, write func(ctx context.Context, at app.Server) error) error
 
 // Installing installs the app this deployment declares as `app` in `tenant`,
-// whose alias is `alias`, on `drv`, the transaction the tenant is written in:
-// `roster app install --file` from the app's document, with the tenant's
-// `admin` administering it. Nil is a deployment that installs none, and a
-// template that names an app is refused `Unimplemented`.
+// whose alias is `alias`, on `drv`, the transaction the write is in:
+// `roster app install --file` from the app's document, with each holder of
+// `administer` administering it -- their identifiers, each of the tenant's.
+// Nil is a deployment that installs none: a template that names an app, and
+// `Install`, are refused `Unimplemented`.
+//
+// `mends` is whether what a tenant took away is put back, as the command
+// puts it back: true of the deployment at work in its own process and of an
+// operator, false of a key ([coreTenant.Install]). It answers the release the
+// tenant is recorded at and what was written, a sentence each, as the command
+// says it; an app no document declares is [ErrUndeclared].
 //
 // A function of `cmd`'s for [Fronting]'s reasons: an app's document is read by
 // `cli`, which this package does not import, and what is written is written
 // through the server with no wall.
-type Installing func(ctx context.Context, drv dialect.Driver, tenant pdid.Id, alias string, app string) error
+type Installing func(ctx context.Context, drv dialect.Driver, tenant pdid.Id, alias string, app string, administer [][]byte, mends bool) (Installed, error)
+
+// Installed is what came of an install: the release the tenant is recorded at
+// now, and what was written, a sentence each.
+type Installed struct {
+	Release int
+	Said    []string
+}
+
+// ErrUndeclared is an [Installing] asked for an app no document of `apps`
+// declares, which each verb refuses in words of its own.
+var ErrUndeclared = errors.New("no document of apps declares it")
 
 // The deployment's own work, with the caller beside it.
 
@@ -256,8 +274,14 @@ func (s coreTenant) fill(work context.Context, drv dialect.Driver, at app.Server
 	if err != nil {
 		return err
 	}
+	// A tenant made in this transaction has taken nothing away, so there is
+	// nothing for `mends` to decide: true, as the command.
 	for _, a := range t.Apps {
-		if err := s.rules.Installing(work, drv, id, v.GetAlias(), a); err != nil {
+		_, err := s.rules.Installing(work, drv, id, v.GetAlias(), a, [][]byte{admin}, true)
+		if errors.Is(err, ErrUndeclared) {
+			return status.Errorf(codes.FailedPrecondition, "template: installs %s, and no document of apps: declares it", a)
+		}
+		if err != nil {
 			return err
 		}
 	}

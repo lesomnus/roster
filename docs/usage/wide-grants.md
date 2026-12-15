@@ -41,6 +41,7 @@ of roster once, as what it is ([below](#what-says-so-when-one-is-granted)).
 | [`FrontService/WhoseAddress`](#frontservicewhoseaddress) | *may look an address up* | in which of every customer's organisations somebody is |
 | [A deployment key](#a-deployment-key) | a key for one app | its list, in every tenant |
 | [`TenantService/Provision`](#tenantserviceprovision) | *may make a customer* | a tenant with the deployment's secrets and names, and anybody's account as its administrator |
+| [`TenantService/Install`](#tenantserviceinstall) | *may bring an app up* | any app the deployment declares, in any tenant, and the people it names given the app's methods |
 | [A key that mints keys](#a-key-that-mints-keys) | a key that lists one method | everything its holder holds |
 | [A directory's key](#a-directorys-key) | a sync job | makes people, writes anybody's profile, reads everybody's addresses and accounts, and suspends the last administrator |
 | [The `self-service` role](#the-self-service-role) | a role nobody is bound | on for everybody the moment a method is in it |
@@ -436,6 +437,34 @@ it.
 **It is for** a portal that signs people in first and makes them a tenant
 after; nothing it makes reaches any tenant but the one made
 ([customers.md](customers.md) § *One made by a portal*).
+
+### `TenantService/Install`
+
+**Reads as** *may bring an app up*: an app's key that lists it to bring its
+tenants up to its newest release at its start, or a portal's beside
+`Provision`. **Is** any app the deployment declares under `apps` put into
+**any** tenant that is open, with every method its document gives it there,
+and the people of that tenant the caller names given the app's own methods and
+roster's verbs for it.
+
+> An app's key is read off its host. Whoever has it puts every app the
+> deployment declares into every customer, whether or not they asked for it,
+> and names somebody of each to administer it.
+
+What is kept: the caller names an app and never a method, so what is written
+is what the deployment's own document declares
+(`TestAKeyThatListsInstallPutsADeclaredAppIntoATenant`); a tenant's holder is
+refused it whatever they hold, and so is a key narrowed to one
+(`TestInstallIsTheDeploymentsAlone`); and what a tenant took away is not put
+back by a key -- an app the tenant ended is refused, and a role or a binding
+of the app's that the tenant took out is left as it is, for an operator to put
+back (`TestATenantThatEndedAnAppIsRefusedToAKeyAndMendedByAnOperator`). What is
+not asked is whether a tenant wanted the app; that is the portal's to know, or
+the app's, which asks `NominationService/List` which tenants nominated it
+([apps.md](../apps.md) § *Installing one*).
+
+**It is for** an app that brings the tenants it is in up to its newest
+release, and a portal that offers a second app to a workspace already there.
 
 ### A key that mints keys
 

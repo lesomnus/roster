@@ -338,9 +338,11 @@ func Widest(kind string, methods []string) string {
 		{app.VouchService_Accept_FullMethodName, MintsForAnybody, MintsForAnybody},
 		{app.VouchService_Link_FullMethodName, LinksAnybody, LinksAnybodyAnywhere},
 		{app.DelegationService_Issue_FullMethodName, MintsDelegations, MintsDelegationsAnywhere},
-		// A deployment's alone: a customer's is refused it, so nothing is
-		// said of one.
+		// Each a deployment's alone: a customer's is refused it, so nothing
+		// is said of one.
 		{app.FrontService_WhoseAddress_FullMethodName, "", SaysWhereAnybodyIs},
+		{app.TenantService_Provision_FullMethodName, "", MakesCustomers},
+		{app.TenantService_Install_FullMethodName, "", InstallsAnywhere},
 	}
 
 	deployments := strings.HasPrefix(kind, keys.PrefixDeployment)
@@ -477,6 +479,22 @@ const SaysWhereAnybodyIs = "reads as looking an address up, and is in which of e
 	"organisations somebody is, and who they are there: every tenant the address is in,\n" +
 	"proved or not. Grant it only to something that asks of an address its person has\n" +
 	"proved to it first, or it tells one person where another works."
+
+// MakesCustomers is `TenantService/Provision` on a deployment's key, which is
+// the only kind it answers (`docs/usage/wide-grants.md` §
+// *`TenantService/Provision`*).
+const MakesCustomers = "reads as making a customer, and is a tenant of any shape the deployment\n" +
+	"declares, with the deployment's secrets behind its connections and its names under\n" +
+	"the deployment's domains, and the account of anybody of any tenant the caller names\n" +
+	"as its administrator. Grant it only to a portal that signs that person in first."
+
+// InstallsAnywhere is `TenantService/Install` on a deployment's key, which is
+// the only kind it answers (`docs/usage/wide-grants.md` §
+// *`TenantService/Install`*).
+const InstallsAnywhere = "reads as bringing an app up, and is any app the deployment declares put\n" +
+	"into any tenant that is open, with every method its document gives it there, and\n" +
+	"the people of that tenant the caller names given the app's own methods. Grant it\n" +
+	"only to an app that brings its own tenants up, or to a portal that offers it."
 
 // There was a third, `BecomesAnOperator`, and it is gone because the hole it
 // warned about closed.

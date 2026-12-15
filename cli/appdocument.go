@@ -41,6 +41,16 @@ import (
 // has had it, and what is changed in it reaches no such tenant. A change is a
 // new release. Nothing here can tell that one was edited; the manual says the
 // rule.
+//
+// # Brought up by the app itself
+//
+// A document the deployment names under `apps:` is installed over the wire
+// too (`TenantService/Install`, #706), and that is how an app brings the
+// tenants it is in up to its newest release at its own start: with its
+// deployment key as itself, `NominationService/List` says which tenants
+// nominated it, and `Install` for each brings one up. A tenant that ended the
+// app is refused to the key, and stays as it is. No package does this for an
+// app; it is those two calls (`docs/apps.md`).
 type AppDocument struct {
 	// Name is the app's: its holder's alias in a tenant, and the
 	// control-plane holder its deployment key hangs off -- what `APP` is.
@@ -118,6 +128,20 @@ func (d AppDocument) shipped() []string {
 	slices.Sort(out)
 
 	return out
+}
+
+// servedBy is whether a release up to `n`, counted from 1, serves something:
+// whether a tenant recorded at `n` has had `NAME-everything` and
+// `app-administrator` for the app, which [AppDocument.firstNamed] asks of a
+// shipped role.
+func (d AppDocument) servedBy(n int) bool {
+	for _, r := range d.Releases[:min(n, len(d.Releases))] {
+		if len(r.Serves) > 0 {
+			return true
+		}
+	}
+
+	return false
 }
 
 // firstNamed is the release, counted from 1, that first names the role
