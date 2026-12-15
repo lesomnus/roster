@@ -66,10 +66,12 @@ const (
 //
 // A stream roster refuses is said once, as an error, in so many words, and
 // asked for again only after [Config.Refused]: no retry changes a role without
-// `SyncService/Watch` in it, or a roster with no broker to publish from -- the
-// one an app runs in its own process, which has no stream and needs none,
-// since every change to its people is the app's own. Nothing stops working
-// meanwhile: [Accounts.Held] still asks within [HeldTtl]. But an erased account
+// `SyncService/Watch` in it, or a roster with no broker to publish from -- one
+// an app runs in its own process (`embedded`) with the broker `none`, which
+// has no stream, and whose app calls [Accounts.Recheck] after a change of its
+// own. Such a roster has the stream its app named: with a broker, a change
+// made through its own door is heard once the process that runs its loops has
+// drained it. Nothing stops working meanwhile: [Accounts.Held] still asks within [HeldTtl]. But an erased account
 // is not heard leaving until a reconcile finds it.
 //
 // What it says in its log: a stream that listens is a line at the level of

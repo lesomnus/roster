@@ -1,7 +1,8 @@
 // Package rostertest is roster itself, for a test: a deployment of its own on a
-// loopback port ([NewExternal]) or roster in the test's process over an
-// in-memory listener ([NewEmbedded]), each with a tenant, somebody in it and an
-// app installed, and the handful of acts a test makes happen to them. And the
+// loopback port ([NewExternal]) or roster in the test's process, which is the
+// package `embedded` on a temporary database ([NewEmbedded]), each with a
+// tenant, somebody in it and an app installed, and the handful of acts a test
+// makes happen to them. And the
 // account app in front of the first ([External.Account]), for an app that
 // relays a terminal's sign-in: the other end of `terminal`, with somebody
 // there to say yes or no.
@@ -18,10 +19,10 @@
 //
 // # What it is not
 //
-// It is no surface for running roster inside an app. That is #713 and is not
-// decided; what is here is held still only as far as `standing`'s and
-// `reach`'s tests use it, and it imports `cmd` and `cli`, so it is linked into
-// a test and into nothing else (`scripts/test.sh`).
+// It is no surface for running roster inside an app: that is `embedded`
+// (#713), which [NewEmbedded] is built on. What is here is held still only as
+// far as `standing`'s and `reach`'s tests use it, and it imports `cmd` and
+// `cli`, so it is linked into a test and into nothing else (`scripts/test.sh`).
 //
 // Nor are there stand-ins for `standing` and `reach` here. With roster itself
 // for a test there is nothing for one to stand in for: an app's test wires
@@ -34,7 +35,8 @@
 // there is a stream: each act of [External] is made over the served stack, as
 // whoever may make it, because what publishes is the interceptor on that stack
 // and a write through [External.Server] in this process tells the stream
-// nothing. A frame is one app's (lesomnus/payday#474): roster's generated
+// nothing. [Embedded] names no broker, so its acts are made through its door,
+// [embedded.Roster.Own], and nothing is told. A frame is one app's (lesomnus/payday#474): roster's generated
 // stacks, walled and ungated, read a frame another app's chain made as no
 // frame, so a call from the app's own request into roster's servers is made as
 // nobody and not as that request's caller. A call from such a request into
@@ -56,7 +58,6 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
-	"google.golang.org/grpc/test/bufconn"
 
 	"github.com/lesomnus/payday/auth"
 	"github.com/lesomnus/payday/config"
@@ -65,6 +66,7 @@ import (
 
 	"github.com/lesomnus/roster/cli"
 	"github.com/lesomnus/roster/cmd"
+	"github.com/lesomnus/roster/embedded"
 	"github.com/lesomnus/roster/reach"
 	"github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/standing"
@@ -93,9 +95,10 @@ func App(name string) Option { return func(o *options) { o.app = name } }
 func Allow(methods ...string) Option { return func(o *options) { o.allow = methods } }
 
 // Serves is the app's own methods, as patterns (`app install --serves`): where
-// it is said, the app's `NAME-everything` and `app-administrator` are made on
-// [External], held by the app and by acme's administrator (`--administer
-// admin`). Nothing where it is not.
+// it is said, the app's `NAME-everything` and `app-administrator` are made,
+// held by the app and by the tenant's administrator (`--administer admin`) --
+// acme's on [External], the directory's on [Embedded]. Nothing where it is
+// not.
 func Serves(patterns ...string) Option { return func(o *options) { o.serves = patterns } }
 
 func optionsOf(opts []Option) options {
@@ -381,17 +384,18 @@ func (e *External) Bind(t testing.TB, role *rstr.RoleRef, who pdid.Id, site *rst
 	return bind(t, wire(ctx, rstr.NewBindingServiceClient(conn).Add), role, who, site)
 }
 
-// Embedded is roster in the app's own process, as Loft runs it: its own
-// database, no broker, served on an in-memory listener nothing outside can
-// dial -- which is why it may believe what a caller says it is -- with the
-// app's holder written into the directory by the deployment's own door.
+// Embedded is roster in the app's own process, as an app carries it: the
+// package `embedded` on a database of its own, with no broker, served on an
+// in-memory listener nothing outside can dial -- which is why it may believe
+// what a caller says it is -- and the app installed into the directory as
+// [External]'s is into acme, by `Install`.
 //
-// Its acts are made through [Embedded.Server], in the process: it has no
-// stream to tell, and an app with roster in its process calls `Recheck` after
-// a change of its own.
+// Its acts are made through the deployment's own door, [embedded.Roster.Own],
+// in the process: it has no stream to tell, and an app with roster in its
+// process and no broker calls `Recheck` after a change of its own.
 type Embedded struct {
-	// Server is roster's server in this process.
-	Server *cmd.Server
+	// Roster is roster in this process.
+	Roster *embedded.Roster
 
 	// Dir is the directory, [Directory], and Kim somebody in it.
 	Dir pdid.Id
@@ -401,7 +405,6 @@ type Embedded struct {
 	App pdid.Id
 
 	app string
-	lis *bufconn.Listener
 }
 
 // NewEmbedded stands [Embedded] up, and stops it when the test ends.
@@ -412,37 +415,33 @@ func NewEmbedded(t testing.TB, opts ...Option) *Embedded {
 	o := optionsOf(opts)
 
 	drv, dsn := pdtest.DB(t)
-	c := cmd.Config{Db: config.DbConfig{Driver: drv, Dsn: dsn}}
-	c.Watch.Broker = config.BrokerNone
-	s, err := cmd.Build(ctx, c)
+	r, err := embedded.Open(ctx, embedded.Config{
+		Db:    config.DbConfig{Driver: drv, Dsn: dsn, Migrate: true},
+		Watch: config.WatchConfig{Broker: config.BrokerNone},
+	})
 	x.NoError(err)
-	t.Cleanup(func() { s.Close() })
-	x.NoError(cli.Migrate(ctx, s))
-	s.Auth = auth.PlainInProcess()
-	g, err := s.Grpc(ctx, c)
-	x.NoError(err)
-	e := &Embedded{Server: s, app: o.app, lis: bufconn.Listen(1 << 20)}
-	go func() { _ = g.Serve(e.lis) }()
-	t.Cleanup(g.Stop)
+	t.Cleanup(func() { r.Close() })
+	e := &Embedded{Roster: r, app: o.app}
 
-	d, err := s.Ungated.Tenant().Add(ctx, rstr.TenantAddRequest_builder{Alias: Directory, Name: "Home"}.Build())
+	// The directory and kim through the door, and not `Seed`: kim is
+	// somebody of it, and does not administer it.
+	own := r.Own()
+	d, err := own.Tenant().Add(ctx, rstr.TenantAddRequest_builder{Alias: Directory, Name: "Home"}.Build())
 	x.NoError(err)
 	e.Dir, err = pdid.From(d.GetId())
 	x.NoError(err)
-	e.Kim = person(t, s.Ungated.Holder().Add, e.Dir, "kim")
+	e.Kim = person(t, own.Holder().Add, e.Dir, "kim")
 
-	tref := rstr.TenantRef_builder{Id: d.GetId()}.Build()
-	h, err := s.Ungated.Holder().Add(ctx, rstr.HolderAddRequest_builder{Tenant: tref, Alias: o.app, Name: "the app"}.Build())
+	// The app installed as `roster app install` installs it, as [External]'s
+	// is: its methods in `NAME-app`, and where it serves its own, the
+	// directory's administrator administering it there.
+	in := embedded.App{Name: o.app, Tenant: Directory, Allow: o.allow}
+	if len(o.serves) > 0 {
+		in.Serves, in.Administer = o.serves, []string{"admin"}
+	}
+	_, err = r.Install(ctx, in)
 	x.NoError(err)
-	r, err := s.Ungated.Role().Add(ctx, rstr.RoleAddRequest_builder{Tenant: tref, Alias: o.app, Methods: o.allow}.Build())
-	x.NoError(err)
-	_, err = s.Ungated.Binding().Add(ctx, rstr.BindingAddRequest_builder{
-		Role:   rstr.RoleRef_builder{Id: r.GetId()}.Build(),
-		Holder: rstr.HolderRef_builder{Id: h.GetId()}.Build(),
-	}.Build())
-	x.NoError(err)
-	e.App, err = pdid.From(h.GetId())
-	x.NoError(err)
+	e.App = holderOf(t, own, e.Dir, o.app)
 
 	return e
 }
@@ -450,10 +449,7 @@ func NewEmbedded(t testing.TB, opts ...Option) *Embedded {
 // Dial is a connection to the roster in this process.
 func (e *Embedded) Dial(t testing.TB, opts ...grpc.DialOption) *grpc.ClientConn {
 	t.Helper()
-	conn, err := grpc.NewClient("passthrough:///roster", append([]grpc.DialOption{
-		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return e.lis.DialContext(ctx) }),
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-	}, opts...)...)
+	conn, err := e.Roster.Dial(opts...)
 	require.NoError(t, err)
 	t.Cleanup(func() { conn.Close() })
 
@@ -463,19 +459,19 @@ func (e *Embedded) Dial(t testing.TB, opts ...grpc.DialOption) *grpc.ClientConn 
 // As is what the app's own calls travel as on the roster in this process:
 // payday's Plain, naming the app's holder in the directory.
 func (e *Embedded) As(ctx context.Context) (context.Context, error) {
-	return auth.PlainProvider(rstr.AtTenant(Directory) + "/" + e.app).Provide(ctx), nil
+	return e.Roster.As(Directory, e.app)(ctx)
 }
 
 // Person is somebody new in a tenant.
 func (e *Embedded) Person(t testing.TB, tenant pdid.Id, alias string) pdid.Id {
 	t.Helper()
-	return person(t, e.Server.Ungated.Holder().Add, tenant, alias)
+	return person(t, e.Roster.Own().Holder().Add, tenant, alias)
 }
 
 // Password issues somebody a password, and answers it.
 func (e *Embedded) Password(t testing.TB, holder pdid.Id) string {
 	t.Helper()
-	return password(t, e.Server.Ungated.Credential().Issue, holder)
+	return password(t, e.Roster.Own().Credential().Issue, holder)
 }
 
 // KeyFor is a key of somebody's in the directory for the app (`ApiKey.app`),
@@ -485,27 +481,27 @@ func (e *Embedded) Password(t testing.TB, holder pdid.Id) string {
 // here, where Plain answers every caller, and a key for the app is not one.
 func (e *Embedded) KeyFor(t testing.TB, holder pdid.Id, methods ...string) string {
 	t.Helper()
-	return keyFor(t, e.Server.Ungated.ApiKey().Issue, holder, e.App, e.app, methods)
+	return keyFor(t, e.Roster.Own().ApiKey().Issue, holder, e.App, e.app, methods)
 }
 
 // Suspend stops somebody signing in (`Holder.Disable`).
 func (e *Embedded) Suspend(t testing.TB, holder pdid.Id) {
 	t.Helper()
-	_, err := e.Server.Ungated.Holder().Disable(t.Context(), rstr.HolderDisableRequest_builder{Ref: holderRef(holder)}.Build())
+	_, err := e.Roster.Own().Holder().Disable(t.Context(), rstr.HolderDisableRequest_builder{Ref: holderRef(holder)}.Build())
 	require.NoError(t, err)
 }
 
 // Reinstate lets somebody suspended sign in again (`Holder.Enable`).
 func (e *Embedded) Reinstate(t testing.TB, holder pdid.Id) {
 	t.Helper()
-	_, err := e.Server.Ungated.Holder().Enable(t.Context(), rstr.HolderEnableRequest_builder{Ref: holderRef(holder)}.Build())
+	_, err := e.Roster.Own().Holder().Enable(t.Context(), rstr.HolderEnableRequest_builder{Ref: holderRef(holder)}.Build())
 	require.NoError(t, err)
 }
 
 // Erase erases somebody.
 func (e *Embedded) Erase(t testing.TB, holder pdid.Id) {
 	t.Helper()
-	_, err := e.Server.Ungated.Holder().Erase(t.Context(), holderRef(holder))
+	_, err := e.Roster.Own().Holder().Erase(t.Context(), holderRef(holder))
 	require.NoError(t, err)
 }
 
@@ -513,35 +509,35 @@ func (e *Embedded) Erase(t testing.TB, holder pdid.Id) {
 // (`Holder.Invalidate`).
 func (e *Embedded) SignOutEverywhere(t testing.TB, holder pdid.Id) {
 	t.Helper()
-	_, err := e.Server.Ungated.Holder().Invalidate(t.Context(), rstr.HolderInvalidateRequest_builder{Ref: holderRef(holder)}.Build())
+	_, err := e.Roster.Own().Holder().Invalidate(t.Context(), rstr.HolderInvalidateRequest_builder{Ref: holderRef(holder)}.Build())
 	require.NoError(t, err)
 }
 
 // Close shuts everybody of a tenant out.
 func (e *Embedded) Close(t testing.TB, tenant pdid.Id) {
 	t.Helper()
-	_, err := e.Server.Ungated.Tenant().Close(t.Context(), rstr.TenantCloseRequest_builder{Ref: tenantRef(tenant)}.Build())
+	_, err := e.Roster.Own().Tenant().Close(t.Context(), rstr.TenantCloseRequest_builder{Ref: tenantRef(tenant)}.Build())
 	require.NoError(t, err)
 }
 
 // Reopen undoes [Embedded.Close] (`Tenant.Restore`).
 func (e *Embedded) Reopen(t testing.TB, tenant pdid.Id) {
 	t.Helper()
-	_, err := e.Server.Ungated.Tenant().Restore(t.Context(), rstr.TenantRestoreRequest_builder{Ref: tenantRef(tenant)}.Build())
+	_, err := e.Roster.Own().Tenant().Restore(t.Context(), rstr.TenantRestoreRequest_builder{Ref: tenantRef(tenant)}.Build())
 	require.NoError(t, err)
 }
 
 // Role is a role of the app's in the directory holding `methods` (`Role.app`).
 func (e *Embedded) Role(t testing.TB, alias string, methods ...string) *rstr.RoleRef {
 	t.Helper()
-	return role(t, e.Server.Ungated.Role().Add, e.Dir, e.App, alias, methods)
+	return role(t, e.Roster.Own().Role().Add, e.Dir, e.App, alias, methods)
 }
 
 // Bind binds a role to somebody, at a site or across the directory where
 // `site` is nil, and answers the binding.
 func (e *Embedded) Bind(t testing.TB, role *rstr.RoleRef, who pdid.Id, site *rstr.SiteRef) *rstr.BindingRef {
 	t.Helper()
-	return bind(t, e.Server.Ungated.Binding().Add, role, who, site)
+	return bind(t, e.Roster.Own().Binding().Add, role, who, site)
 }
 
 // wire is a client's call as a server's, with the caller's context in it,

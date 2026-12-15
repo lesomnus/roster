@@ -56,7 +56,7 @@ checked, which is what an invitation is found by.
 ```go
 accounts, err := standing.New(standing.Config{
 	// roster's data plane, dialed as the app dials it -- or the roster the
-	// app runs in its own process, over the bufconn it serves it on.
+	// app runs in its own process, `embedded.Roster.Dial`.
 	Conn: conn,
 
 	// A context whose calls roster answers as the app's holder in the
@@ -79,12 +79,12 @@ key:
 | --- | --- |
 | a deployment key (A, B) | `authorization: Bearer rk_…` and `roster-at: @<the directory>` |
 | a tenant key (C) | `authorization: Bearer rt_…`, whose tenant is the directory |
-| roster in its own process | payday's Plain, naming the app's holder: `@<the directory>/<its alias>` |
+| roster in its own process (`embedded`) | payday's Plain, naming the app's holder: `@<the directory>/<its alias>`, which `embedded.Roster.As` writes |
 
 An app holding a key has `tenancy` write it ([apps.md](apps.md) § *One client
 for all three*): it reads the shape off the key's prefix, finds the tenants the
 app serves, and answers `As` for one of them. Roster in the app's own process
-holds no key, and its `As` is written by hand:
+holds no key, and its `As` is the package's:
 
 ```go
 // A key, of either kind: the first two rows.
@@ -92,9 +92,9 @@ t, err := tenancy.New(tenancy.Config{Conn: conn, Key: key})
 accounts, err := standing.New(standing.Config{Conn: conn, As: t.As(acme)})
 
 // roster in the app's own process: payday's Plain, naming the app's holder.
-as := func(ctx context.Context) (context.Context, error) {
-	return auth.PlainProvider(rstr.AtTenant("home") + "/loft").Provide(ctx), nil
-}
+r, err := embedded.Open(ctx, embedded.Config{Db: db, Watch: watch})
+conn, err := r.Dial()
+accounts, err := standing.New(standing.Config{Conn: conn, As: r.As("home", "loft")})
 ```
 
 `t.As(acme)` replaces what the context carried of the two, `authorization`
@@ -103,7 +103,7 @@ same.
 
 An app's tests have both rosters to wire it to, in `rostertest`: roster itself,
 a deployment of its own (`NewExternal`) or roster in the test's process
-(`NewEmbedded`), each with somebody in it, the app installed, and what an
+(`NewEmbedded`, `embedded` on a temporary database), each with somebody in it, the app installed, and what an
 operator does to them -- a suspension, an erasure, a sign-out everywhere --
 made where the stream hears it.
 
@@ -261,7 +261,8 @@ wraps the error before it returns it has chosen its own words.
   (`TestACallThatEndsWhileRosterIsAskedSaysNothingOfRoster`).
 - **`Accounts.Recheck` drops what is known of an account**, for a change the
   app made itself to be seen at once -- an account it suspended at the roster in
-  its own process, which has no stream to say so. A call that was already asking
+  its own process, where that roster names no broker and so has no stream to
+  say so. A call that was already asking
   roster when the account was dropped keeps nothing of its answer, which may be
   from before the drop: the next call asks (`TestWhatIsDroppedWhileRosterIsAskedIsNotKept`).
 
@@ -449,9 +450,18 @@ What it promises:
   of information, the first time and each time it is back
   (`TestAStreamListeningIsSaid`).
 
-The roster an app runs in its own process has no broker, so it has no stream,
-and needs none: every change to its people is the app's own, which calls
-`Recheck` after making it. An app does not run the follower for it.
+The roster an app runs in its own process (`embedded`) has the stream its app
+named. With `watch.broker: none` it has none, `SyncService/Watch` answers
+`Unimplemented`, and every change to its people is the app's own, which calls
+`Recheck` after making it; an app does not run the follower for it. With
+`memory`, or any broker, the follower is run as for any roster: a write over
+the connection is heard as it is made, and one through the deployment's own
+door (`Own`), or by another process that opened the same database for a
+moment, once the process that runs roster's loops (`Loops`) has drained the
+queue, within `watch.drain_every`. Where nothing runs them, nothing queued is
+heard. A write over the connection is published by its call and again by the
+drain: a standing is told once, since a stream tells it only when it moved,
+and what somebody may call is told twice.
 
 ## Looked again: what the stream cannot carry
 
@@ -541,7 +551,10 @@ first of them while its issuer's token said the other
   what that state does to its rows.
 - **Anything that writes at roster.** An app running roster in its own process
   makes its people, gives them passwords and suspends them through that
-  roster's own server, and calls `Recheck` after.
+  roster's own door (`embedded.Roster.Own`), or over the connection as
+  somebody who may, and calls `Recheck` after where it named no broker. The
+  door is for what no caller of the wire may do in that shape, and never for
+  something a caller of the app sent unchecked.
 - **Who it is at roster**, which `As` says, and the directory, which is the
   app's configuration.
 

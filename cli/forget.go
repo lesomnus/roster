@@ -83,19 +83,6 @@ func NewCmdForget(c *cmd.Config) *xli.Command {
 				}
 			}()
 
-			p, err := c.Holder.Trail(ctx, *c)
-			if err != nil {
-				return err
-			}
-			// What a hold keeps, it keeps from this as well. See `forget.Hold`.
-			p = forget.Held(p, s.Ent)
-
-			// What a destruction leaves is on the trail as the act it is.
-			cs, err := c.Audit.Contents()
-			if err != nil {
-				return fmt.Errorf("audit: %w", err)
-			}
-
 			dry, _ := flg.Find[bool](cl, "dry-run")
 			reuse, _ := flg.Find[bool](cl, "reuse")
 
@@ -110,6 +97,11 @@ func NewCmdForget(c *cmd.Config) *xli.Command {
 						fmt.Fprintf(os.Stdout, "%s\n", t)
 
 						return nil
+					}
+
+					p, cs, err := forgetting(ctx, s, *c)
+					if err != nil {
+						return err
 					}
 
 					return destroyed(ctx, s, t, p, cs, reuse)
@@ -128,10 +120,21 @@ func NewCmdForget(c *cmd.Config) *xli.Command {
 				// No grace. They asked, and the clock a regulator counts is
 				// already running -- a window inside it would be risk bought
 				// with nothing.
-				return forgotten(ctx, s, who, p, cs)
+				res, err := Forget(ctx, s, *c, who)
+				if err != nil {
+					return err
+				}
+				reported(who, res)
+
+				return nil
 			}
 			if reuse {
 				return invocation(errors.New("--reuse frees one tenant's alias, so name the tenant"))
+			}
+
+			p, _, err := forgetting(ctx, s, *c)
+			if err != nil {
+				return err
 			}
 
 			// Nobody named, so everything a clock is done waiting for. Which is
@@ -554,20 +557,57 @@ func restoredOne(ctx context.Context, s *cmd.Server, who pdid.Id, cs audit.Conte
 	return nil
 }
 
-func forgotten(ctx context.Context, s *cmd.Server, who pdid.Id, p trail.Policy, cs audit.Contents) error {
+// Forget is what `roster forget @tenant/alias` does for one person, without
+// the printing: the trail's policy read as the command reads it, with
+// roster's holds on it (`forget.Held`), what the trail keeps of each kind, and
+// `forget.Forget` with what this deployment queues for the stream. The
+// command calls it and says what it answers ([reported]); so does a program
+// that carries roster in itself (`embedded.Roster.Forget`), so that the two
+// keep the same holds.
+//
+// `who` is an identifier, and nothing is asked of it first: somebody
+// forgotten already is forgotten again, which destroys nothing more and
+// answers no error, and an identifier nobody has is refused with the
+// database's words for a holder it has not got, after the identifier. The
+// command finds who a REF names before it calls this ([tenantOrHolder]), and
+// refuses an identifier nobody has in a sentence of its own.
+func Forget(ctx context.Context, s *cmd.Server, c cmd.Config, who pdid.Id) (forget.Result, error) {
+	p, cs, err := forgetting(ctx, s, c)
+	if err != nil {
+		return forget.Result{}, err
+	}
+
 	res, err := forget.Forget(ctx, s.Ent, s.Assets, who, p, cs, s.Queue)
 	if err != nil {
 		// Once: a forget that lost a race to a restore says who already.
 		if strings.HasPrefix(err.Error(), who.String()) {
-			return err
+			return res, err
 		}
 
-		return fmt.Errorf("%s: %w", who, err)
+		return res, fmt.Errorf("%s: %w", who, err)
 	}
 
-	reported(who, res)
+	return res, nil
+}
 
-	return nil
+// forgetting is what a destruction answers to, read as `roster forget` reads
+// it: the trail's policy with roster's holds on it, and what the trail keeps
+// of each kind.
+func forgetting(ctx context.Context, s *cmd.Server, c cmd.Config) (trail.Policy, audit.Contents, error) {
+	p, err := c.Holder.Trail(ctx, c)
+	if err != nil {
+		return trail.Policy{}, audit.Contents{}, err
+	}
+	// What a hold keeps, it keeps from this as well. See `forget.Hold`.
+	p = forget.Held(p, s.Ent)
+
+	// What a destruction leaves is on the trail as the act it is.
+	cs, err := c.Audit.Contents()
+	if err != nil {
+		return trail.Policy{}, audit.Contents{}, fmt.Errorf("audit: %w", err)
+	}
+
+	return p, cs, nil
 }
 
 // reported is one person forgotten, as the command says it.

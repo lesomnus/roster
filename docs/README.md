@@ -69,7 +69,9 @@ shapes a product takes **beside** roster (roster-hosted for many tenants,
 roster-hosted for one, self-hosted): which key it holds, how a request says
 which tenant it is about, whose name lands in the trail, and `tenancy`, the
 one client an app calls roster through in any of them, with what it cannot hide
-about the difference.
+about the difference. And `embedded`, roster inside an app's own process: its
+connection, the deployment's own door and what it is not for, the stream the
+app names, and who runs roster's loops there.
 
 [loft.md](loft.md) -- the worked case: Loft, a product on roster, step by step
 as it is built -- one self-hosted deployment for one tenant, shape C -- with what

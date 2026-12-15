@@ -90,7 +90,7 @@ func TestAGrantAtOneSiteIsNotEverywhere(t *testing.T) {
 	ctx := t.Context()
 	em := newEmbedded(t)
 	d := doorIn(t, em)
-	site, err := em.Server.Ungated.Site().Add(ctx, rstr.SiteAddRequest_builder{
+	site, err := em.Roster.Own().Site().Add(ctx, rstr.SiteAddRequest_builder{
 		Tenant: rstr.TenantRef_builder{Id: em.Dir.Bytes()}.Build(), Alias: "seoul",
 	}.Build())
 	x.NoError(err)
@@ -109,7 +109,7 @@ func TestAGrantAtOneSiteIsNotEverywhere(t *testing.T) {
 // TestWhatRosterSaidIsKeptForHeldTtl: what roster answered is believed for
 // standing's HeldTtl -- a session and what it may call land late by the same
 // time -- and Recheck drops it at once, for a change the app made itself on
-// the roster in its process, which has no stream. What a caller is handed is
+// the roster in its process, which names no broker and has no stream. What a caller is handed is
 // theirs: changing it changes nothing kept.
 func TestWhatRosterSaidIsKeptForHeldTtl(t *testing.T) {
 	x := require.New(t)

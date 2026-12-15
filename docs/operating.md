@@ -2484,8 +2484,9 @@ bound, thirty-two, and is not a setting.
 
 An app that runs roster in its own process hands `cmd` the same thing in Go
 rather than naming a service: `cmd.Config.Admission`, payday's
-`admission.Policy` and the patterns it is asked about. Its answers are told a
-caller in the same words a service's are.
+`admission.Policy` and the patterns it is asked about -- `embedded` exposes no
+such setting, so an app that needs one still builds the server with `cmd`. Its
+answers are told a caller in the same words a service's are.
 
 **What it is told** is `proto/hook/v1/hook.proto`, package `roster.hook.v1`:
 `HookService.Review(WriteReview) returns (WriteVerdict)`. It is asked inside the

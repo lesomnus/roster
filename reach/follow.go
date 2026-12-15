@@ -45,9 +45,10 @@ const (
 //
 // A stream roster refuses is said once, as an error, and asked for again only
 // after [Config.Refused]: a role without `SyncService/Watch`, or a roster with
-// no broker -- the one an app runs in its own process, which has no stream and
-// needs none, since every change to its roles is the app's own and it calls
-// [Holders.Recheck]. Nothing stops working meanwhile: what roster said is still
+// no broker -- one an app runs in its own process (`embedded`) with the broker
+// `none`, which has no stream, and whose app calls [Holders.Recheck] after a
+// change of its own. Such a roster has the stream its app named. Nothing stops
+// working meanwhile: what roster said is still
 // asked again within [standing.HeldTtl].
 //
 // What it says in its log is what [standing.Accounts.Follow] says: a stream

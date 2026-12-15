@@ -234,8 +234,8 @@ func TestAStreamOpenedAgainForgetsWhatWasKept(t *testing.T) {
 }
 
 // TestAStreamRosterRefusesIsSaid: an app whose role does not hold
-// `SyncService/Watch` is refused roster's stream, and the roster an app runs
-// in its own process publishes nothing. Each is said once, as an error, with
+// `SyncService/Watch` is refused roster's stream, and a roster an app runs in
+// its own process with no broker publishes nothing. Each is said once, as an error, with
 // what to do -- and is not a stream that keeps dropping.
 func TestAStreamRosterRefusesIsSaid(t *testing.T) {
 	t.Run("a role without the stream", func(t *testing.T) {
