@@ -15,10 +15,10 @@ import (
 
 // An app reads and ends the keys that are for it (#567).
 //
-// `ApiKeyService`'s `Get`, `List` and `Erase` are among roster's verbs held for
-// one app, and a key is an app's row when its `app` is that app: so the app,
-// as itself, and its administrators list somebody's keys for it and end one,
-// and an app's page shows a person their own keys for it.
+// `ApiKeyService`'s `Get`, `List`, `Revoke` and `Erase` are among roster's
+// verbs held for one app, and a key is an app's row when its `app` is that
+// app: so the app, as itself, and its administrators list somebody's keys for
+// it and end one, and an app's page shows a person their own keys for it.
 
 // TestAnAppReadsAndEndsTheKeysThatAreForIt.
 //
@@ -124,4 +124,49 @@ func TestAnAppReadsAndEndsTheKeysThatAreForIt(t *testing.T) {
 		x.NoError(end(w.foo, k))
 		x.Equal(codes.NotFound, status.Code(ask()))
 	})
+}
+
+// TestAnAppEndsTheKeyItWasHanded.
+//
+// An app that holds `app-administrator` for itself, as `roster app install`
+// binds it, takes the identifier of a key it was handed from `Introspect` and
+// ends that key by it -- by `Revoke`, and by `Erase` -- and the key stops: it
+// is none at the next ask.
+func TestAnAppEndsTheKeyItWasHanded(t *testing.T) {
+	b, ctx := build(t)
+	w := b.appsWorld(t, ctx)
+	b.forApp(t, ctx, w.foo, w.admin, w.foo) // what `roster app install` binds
+	b.binds(t, w.foo, b.role(t, ctx, "foo-introspects", introspect), nil)
+	erin := b.holder(t, ctx, b.Contoso, "erin")
+
+	conn := served(t, b.Server)
+	tokens := pdpb.NewTokenServiceClient(conn)
+	keys := app.NewApiKeyServiceClient(conn)
+	ask := func(token string) (*pdpb.TokenIntrospectResponse, error) {
+		return tokens.Introspect(asOverTheWire(ctx, w.foo), pdpb.TokenIntrospectRequest_builder{Token: token}.Build())
+	}
+
+	for name, end := range map[string]func(ref *app.ApiKeyRef) error{
+		"revoke": func(ref *app.ApiKeyRef) error {
+			_, err := keys.Revoke(asOverTheWire(ctx, w.foo), app.ApiKeyRevokeRequest_builder{Ref: ref}.Build())
+			return err
+		},
+		"erase": func(ref *app.ApiKeyRef) error {
+			_, err := keys.Erase(asOverTheWire(ctx, w.foo), ref)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := require.New(t)
+
+			token, _ := keyForApp(t, ctx, b.Server, erin, w.foo, "handed-"+name, "/foo.AssetService/Get")
+			res, err := ask(token)
+			x.NoError(err)
+			x.NotEmpty(res.GetCredentialId(), "Introspect named no key")
+
+			x.NoError(end(app.ApiKeyRef_builder{Id: res.GetCredentialId()}.Build()), "Foo did not end the key it was handed")
+			_, err = ask(token)
+			x.Equal(codes.NotFound, status.Code(err), "the key Foo ended did not stop: %v", err)
+		})
+	}
 }
