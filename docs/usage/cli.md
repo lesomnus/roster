@@ -178,7 +178,13 @@ a tenant -- its holder there, its role of roster's, the nomination, and with
 `--serves` a role of the app's own and roster's verbs for the app
 (`app-administrator`), each held by it and by the people `--administer` names --
 and `roster app uninstall` takes it out
-([apps.md](../apps.md)). Something a
+([apps.md](../apps.md)). `roster app install --tenant T --file app.yaml` does
+the same from the app's own document in place of `--allow` and `--serves`, and
+run again brings the tenant up to the document's newest release: each role
+widened by what the releases since the one the tenant records added, and
+nothing an administrator took out put back. `--dry-run` says what it would
+write and writes nothing; `--from n` is for a tenant the app was installed in
+before a release was recorded. Something a
 **customer** runs for themselves is not this. It is a holder in their tenant with
 an `rt_`: `roster key add --tenant … --holder …`.
 

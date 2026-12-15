@@ -695,3 +695,53 @@ func TestAWriteOverTheConnectionIsPublishedTwice(t *testing.T) {
 	x.Equal(2, count(rstr.SyncReason_SYNC_REASON_REACH), "a binding was told more than twice")
 	x.Equal(1, count(rstr.SyncReason_SYNC_REASON_SUSPENDED), "a suspension was told more than once")
 }
+
+// TestInstallFromADocumentWidensByWhatTheNextReleaseAdded: an app installed
+// from a document of one release, then given the document with a second, has
+// its role widened by what the second added, and a method the tenant took out
+// of it in between is still out.
+func TestInstallFromADocumentWidensByWhatTheNextReleaseAdded(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	r := opened(t, database(t), config.BrokerNone)
+	own := r.Own()
+
+	v, err := r.Seed(ctx, embedded.Seeding{Tenant: home, Holder: rstr.HolderAdministers})
+	x.NoError(err)
+
+	releases := []embedded.Release{
+		{
+			Allow:  standing.Methods,
+			Serves: []string{"/relying.*/*"},
+			Roles:  map[string][]string{"relying-member": {"/relying.BookingService/Book", "/relying.BookingService/Cancel"}},
+		},
+		{
+			Roles: map[string][]string{"relying-member": {"/relying.CatalogService/Get"}},
+		},
+	}
+	install := func(n int) {
+		_, err := r.Install(ctx, embedded.App{Tenant: home, Document: &embedded.Document{Name: app, Releases: releases[:n]}})
+		x.NoError(err)
+	}
+	role := func() *rstr.Role {
+		v, err := own.Role().Get(ctx, rstr.RoleGetRequest_builder{
+			Ref:    rstr.RoleRef_builder{Slug: rstr.RoleRefBySlug_builder{Alias: proto.String("relying-member"), Tenant: tenantRef(v.Tenant)}.Build()}.Build(),
+			Select: rstr.RoleSelect_builder{Methods: proto.Bool(true), DateUpdated: proto.Bool(true)}.Build(),
+		}.Build())
+		x.NoError(err)
+		return v
+	}
+
+	install(1)
+	was := role()
+	x.Equal([]string{"/relying.BookingService/Book", "/relying.BookingService/Cancel"}, was.GetMethods())
+
+	// What the tenant decided: Cancel taken out.
+	_, err = own.Role().Patch(ctx, rstr.RolePatchRequest_builder{
+		Ref: rstr.RoleRef_builder{Id: was.GetId()}.Build(), Methods: []string{"/relying.BookingService/Book"}, DateUpdated: was.GetDateUpdated(),
+	}.Build())
+	x.NoError(err)
+
+	install(2)
+	x.Equal([]string{"/relying.BookingService/Book", "/relying.CatalogService/Get"}, role().GetMethods())
+}

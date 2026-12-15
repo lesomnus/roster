@@ -1333,16 +1333,24 @@ const (
 // everybody does to their own account.
 var Kept = []string{Owns, Manages, Everyverb, AppAdministrator, LoginRole, AccountRole, ScimRole}
 
+// Keeps is whether `alias` is one roster keeps ([Kept]), as a write folds it:
+// what a role of an app's may not be called. One that is no alias is not.
+func Keeps(alias string) bool {
+	if alias == "" {
+		return false
+	}
+	name, err := slug.ParseAlias(alias)
+
+	return err == nil && slices.Contains(Kept, name)
+}
+
 // keptBy refuses a role of an app's -- `of` is not [pdid.Nil] -- an alias
 // roster keeps ([Kept]). One that is no alias is the write's to refuse.
 func (s Core) keptBy(ctx context.Context, of pdid.Id, alias string) error {
-	if of == pdid.Nil || alias == "" {
+	if of == pdid.Nil || !Keeps(alias) {
 		return nil
 	}
-	name, err := slug.ParseAlias(alias)
-	if err != nil || !slices.Contains(Kept, name) {
-		return nil
-	}
+	name, _ := slug.ParseAlias(alias)
 
 	return pderr.Invalidf("alias", "%q is roster's own: roster finds a role of its own by it, and this is a role of %s's", name, s.appNamed(ctx, of))
 }

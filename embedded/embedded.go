@@ -269,12 +269,29 @@ func (r *Roster) Seed(ctx context.Context, in Seeding) (Seeded, error) {
 // flags, by their names.
 type App = cli.AppInstall
 
+// Document is `roster app install --file`'s document: what the app needs of
+// roster, release by release, each release what it added. [App]'s `Document`.
+type Document = cli.AppDocument
+
+// Release is what one release of the app added: a [Document]'s `Releases`.
+type Release = cli.AppRelease
+
+// ReadDocument reads a [Document] from the file at `path`, strictly, as
+// `roster app install --file` reads it (`cli.ReadAppDocument`).
+func ReadDocument(path string) (*Document, error) {
+	return cli.ReadAppDocument(path)
+}
+
 // Install is `roster app install` (`cli.InstallApp`): the app's holder in a
 // tenant, labelled the app's, `NAME-app` naming what it may call at roster
 // and bound to it, and where it serves methods of its own, `NAME-everything`
-// and `app-administrator` bound to it and to the people it names. Run again
-// it says what is already there and leaves it as the tenant has it. With no
-// control plane there is no nomination and no key, and the last line says so.
+// and `app-administrator` bound to it and to the people it names. With the
+// lists (`Allow`, `Serves`), run again it says what is already there and
+// leaves it as the tenant has it. With a [Document], the tenant records the
+// release it has had, and a release that adds a method is the document given
+// again: each role is widened by what the releases since added, and nothing a
+// tenant took out is put back. With no control plane there is no nomination
+// and no key, and the last line says so.
 // It answers what it wrote, one sentence each. Made as the deployment
 // whoever's request `ctx` is.
 func (r *Roster) Install(ctx context.Context, in App) ([]string, error) {

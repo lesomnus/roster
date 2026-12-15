@@ -18,6 +18,10 @@ import (
 // declared (`keys.Used`, `forget.DestroyedTenant`, `cli`'s `holdPlaced`), and
 // four of them are unexported in `cli`, which a test here cannot name. Tests,
 // `ts/` and `node_modules` are not read.
+//
+// A label is not one, though it is spelled as one: `rstr`'s words for a
+// row's labels are named `Label…` (`rstr.LabelAppRelease`, `roster.app.release`),
+// and are passed over.
 func trailNamesWritten(t *testing.T) map[string][]string {
 	t.Helper()
 
@@ -45,6 +49,9 @@ func trailNamesWritten(t *testing.T) map[string][]string {
 			return err
 		}
 		for _, m := range declared.FindAllStringSubmatch(string(src), -1) {
+			if strings.HasPrefix(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(m[0]), "const")), "Label") {
+				continue
+			}
 			rel, _ := filepath.Rel(root, path)
 			out[m[1]] = append(out[m[1]], rel)
 		}

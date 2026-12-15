@@ -349,6 +349,13 @@ func holdingOf(ctx context.Context, s *cmd.Server, who []byte, except ...[]byte)
 				Ref:    rstr.RoleRef_builder{Id: r}.Build(),
 				Select: rstr.RoleSelect_builder{Alias: z.Ptr(true)}.Build(),
 			}.Build())
+			if status.Code(err) == codes.NotFound {
+				// A binding whose role is gone gives nobody anything
+				// (`docs/usage/permissions.md`), so it is nothing held. Read
+				// as a failure, it stopped every later install of an app whose
+				// role had been erased.
+				continue
+			}
 			if err != nil {
 				return holding{}, err
 			}

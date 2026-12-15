@@ -16,6 +16,19 @@ const LabelDeclared = "roster.declared"
 // caller (`cmd.Undeclared`). Nothing reads it to decide what anybody may do.
 const LabelApp = "roster.app"
 
+// LabelAppRelease is the label `roster app install --file` writes beside
+// [LabelApp], on the same holder: the number of the last release of the app's
+// document applied in that tenant, `1` and on; `0` is an install that was
+// begun and applied no release, which a first install writes in its first
+// write and moves to the newest in its last, so that the next run finishes
+// one that was stopped half way. A later install widens the
+// roles the app ships by what the releases after it added, and by nothing
+// else, so that what a tenant took out of one is not put back
+// (`docs/apps.md`). Written by that command, at the box, and by no caller
+// (`cmd.Undeclared`); never lowered, and left by `roster app uninstall`.
+// Nothing reads it to decide what anybody may do.
+const LabelAppRelease = "roster.app.release"
+
 // NoPerson is whether a holder's own row says it is a machine: a front door's
 // ([LabelDeclared]) or an app's ([LabelApp]).
 //
