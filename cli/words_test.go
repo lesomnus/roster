@@ -88,3 +88,81 @@ func TestAWordOfTheWireIsWrittenOutOnlyWhereItIsDefined(t *testing.T) {
 	// A walk that read nothing holds nothing.
 	x.Greater(read, 100)
 }
+
+// TestRostersFourConsumersDialRosterOnlyWithTenancyDial holds the account
+// app, the directory, the Login App and the SCIM endpoint to one dial,
+// `tenancy.Dial`, which is the one an app outside this repository is given.
+//
+// Each held a copy of its own (#710): TLS on the system's roots or plaintext,
+// and no keepalive, though the Login App holds a stream open and
+// `docs/operating.md` tells a follower of one which keepalive to dial with.
+// A fifth copy would be the same drift again, with nothing failing. So the Go
+// files of the four that are not tests are read, and a call of gRPC's own
+// dial in one is named, with the dial to use instead.
+func TestRostersFourConsumersDialRosterOnlyWithTenancyDial(t *testing.T) {
+	x := require.New(t)
+	root := repoRoot(t)
+
+	read := 0
+	for _, pkg := range []string{"account", "ldap", "login", "scim"} {
+		x.NoError(filepath.Walk(filepath.Join(root, pkg), func(p string, info os.FileInfo, err error) error {
+			if err != nil {
+				return err
+			}
+			if info.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
+				return nil
+			}
+
+			rel, err := filepath.Rel(root, p)
+			if err != nil {
+				return err
+			}
+
+			fset := token.NewFileSet()
+			f, err := parser.ParseFile(fset, p, nil, parser.SkipObjectResolution)
+			if err != nil {
+				return err
+			}
+			read++
+
+			// gRPC under whatever name the file imports it as.
+			name := ""
+			for _, imp := range f.Imports {
+				if v, _ := strconv.Unquote(imp.Path.Value); v == "google.golang.org/grpc" {
+					name = "grpc"
+					if imp.Name != nil {
+						name = imp.Name.Name
+					}
+				}
+			}
+			if name == "" {
+				return nil
+			}
+
+			ast.Inspect(f, func(n ast.Node) bool {
+				call, ok := n.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				sel, ok := call.Fun.(*ast.SelectorExpr)
+				if !ok {
+					return true
+				}
+				if id, ok := sel.X.(*ast.Ident); !ok || id.Name != name {
+					return true
+				}
+				switch sel.Sel.Name {
+				case "NewClient", "Dial", "DialContext":
+					t.Errorf("%s:%d dials roster itself with grpc.%s; dial with tenancy.Dial", rel, fset.Position(call.Pos()).Line, sel.Sel.Name)
+				}
+
+				return true
+			})
+
+			return nil
+		}))
+	}
+
+	// A walk that read nothing holds nothing.
+	x.Greater(read, 20)
+}

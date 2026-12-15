@@ -70,8 +70,6 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
@@ -84,6 +82,7 @@ import (
 	"github.com/lesomnus/roster/frontdoor"
 	rstr "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/front"
+	"github.com/lesomnus/roster/tenancy"
 )
 
 // Methods is what a delegation this app mints is allowed to do.
@@ -412,10 +411,6 @@ func New(ctx context.Context, c Config) (*App, error) {
 	// carries, put there by `flow` from the challenge the request named. A call
 	// made with none goes out with none and is refused by roster, which is the
 	// right answer for a request no flow resolved.
-	creds := credentials.NewTLS(nil)
-	if c.Insecure {
-		creds = insecure.NewCredentials()
-	}
 	// One credential on every call, and `roster-at` on every call a flow made.
 	//
 	// It was the credential that varied -- one `rt_` per tenant, picked from the
@@ -425,14 +420,14 @@ func New(ctx context.Context, c Config) (*App, error) {
 	// flow, where `inFlow` has already put a name in the context. Where
 	// [Config.Tenants] is said, those two name a tenant too, and a call naming
 	// none is not sent.
-	opts := append(auth.Inject(auth.ProviderFunc(func(ctx context.Context) context.Context {
+	opts := auth.Inject(auth.ProviderFunc(func(ctx context.Context) context.Context {
 		ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+c.Key)
 		if at, ok := atOf(ctx); ok {
 			ctx = metadata.AppendToOutgoingContext(ctx, front.HeaderAt, at)
 		}
 
 		return ctx
-	})), grpc.WithTransportCredentials(creds))
+	}))
 	if len(c.Tenants) > 0 {
 		opts = append(opts,
 			grpc.WithChainUnaryInterceptor(func(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, invoker grpc.UnaryInvoker, o ...grpc.CallOption) error {
@@ -452,9 +447,12 @@ func New(ctx context.Context, c Config) (*App, error) {
 		)
 	}
 
-	conn, err := grpc.NewClient(c.Roster, opts...)
+	// Dialed as any app dials roster (`tenancy.Dial`): the keepalive it pings
+	// with is the one `docs/operating.md` tells a follower, and this app is
+	// one, holding `SyncService/Watch` open (`sync.go`).
+	conn, err := tenancy.Dial(c.Roster, tenancy.Dialing{Insecure: c.Insecure, Options: opts})
 	if err != nil {
-		return nil, fmt.Errorf("login: %s: %w", c.Roster, err)
+		return nil, fmt.Errorf("login: %w", err)
 	}
 
 	a := &App{
