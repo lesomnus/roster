@@ -43,7 +43,9 @@ restart, and under its new one from then: its people go on binding and
 searching under the old one meanwhile, by password as by app password, since
 every call names the tenant by its identifier.
 A tenant running its own copy gives it that tenant's `rt_` instead,
-`--tenant-key contoso=rt_…` or `ROSTER_LDAP_TENANT_KEY_CONTOSO`.
+`--tenant-key contoso=rt_…` or `ROSTER_LDAP_TENANT_KEY_CONTOSO`. An `rt_`
+given as `--deployment-key` is refused at start, saying it goes in
+`--tenant-key`, and so is a `--tenant-key` that is no `rt_`, naming its alias.
 
 **A bind holds a connection to one tenant.** One process serving many tenants
 answers each connection as the tenant its bind DN is in: the root DSE names that
@@ -733,7 +735,7 @@ The promises, in `baseline.md`'s shape, each with its test:
 | somebody disabled is not in the tree, from the next search on -- there is no cache | `TestTheDisabledAreNotListed` |
 | every write and every SASL bind is refused with the code above, and the connection stays usable; a critical control the server does not know refuses the operation; two searches share a connection; an abandoned search answers nothing | `ldap/wire`: `TestTheDirectoryIsReadOnlyOnTheWire` · `TestASaslBindIsNotSupported` · `TestAnUnknownCriticalControlRefusesTheOperation` · `TestTwoSearchesShareAConnection` · `TestAnAbandonedSearchAnswersNothing` |
 | a plain-TCP bind is refused when TLS is required, and StartTLS turns the connection; LDAPS is the listener's | `TestStartTlsTurnsTheConnection` · `TestLdapsIsTheListenersBusiness` |
-| `roster ldap serve` refuses to start with no key, a malformed key, base or bind mode, TLS flags with nothing to offer, a base naming a tenant it has no key for, or a key for one tenant given as another's; told everything, a client binds with an app password and searches | `TestLdapServeIsToldEverything` · `TestLdapIsToldEverything` |
+| `roster ldap serve` refuses to start with no key, a malformed key, base or bind mode, TLS flags with nothing to offer, a base naming a tenant it has no key for, a key for one tenant given as another's, a tenant's own key given as the deployment key, or a tenant key that is no `rt_`; told everything, a client binds with an app password and searches | `TestLdapServeIsToldEverything` · `TestLdapIsToldEverything` · `TestATenantsOwnKeyGivenAsTheDeploymentKeyRefusesTheStart` · `TestAKeyOfKeysThatIsNoTenantKeyRefusesTheStartByItsAlias` |
 
 ## The order
 
