@@ -49,8 +49,6 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
@@ -61,6 +59,7 @@ import (
 	"github.com/lesomnus/roster/ldap/wire"
 	rstr "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/front"
+	"github.com/lesomnus/roster/tenancy"
 )
 
 // Mode is what a bind's password may be.
@@ -250,24 +249,23 @@ func New(ctx context.Context, c Config) (*Directory, error) {
 		c.Now = time.Now
 	}
 
-	creds := credentials.NewTLS(nil)
-	if c.Insecure {
-		creds = insecure.NewCredentials()
-	}
-	opts := append(auth.Inject(auth.ProviderFunc(func(ctx context.Context) context.Context {
-		if k, ok := keyOf(ctx); ok {
-			ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+k.key)
-			if k.at != "" {
-				ctx = metadata.AppendToOutgoingContext(ctx, front.HeaderAt, k.at)
+	// Dialed as any app dials roster (`tenancy.Dial`), which is also the
+	// keepalive `docs/operating.md` tells a follower.
+	conn, err := tenancy.Dial(c.Roster, tenancy.Dialing{
+		Insecure: c.Insecure,
+		Options: auth.Inject(auth.ProviderFunc(func(ctx context.Context) context.Context {
+			if k, ok := keyOf(ctx); ok {
+				ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+k.key)
+				if k.at != "" {
+					ctx = metadata.AppendToOutgoingContext(ctx, front.HeaderAt, k.at)
+				}
 			}
-		}
 
-		return ctx
-	})), grpc.WithTransportCredentials(creds))
-
-	conn, err := grpc.NewClient(c.Roster, opts...)
+			return ctx
+		})),
+	})
 	if err != nil {
-		return nil, fmt.Errorf("ldap: %s: %w", c.Roster, err)
+		return nil, fmt.Errorf("ldap: %w", err)
 	}
 
 	d := &Directory{

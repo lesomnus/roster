@@ -1196,8 +1196,10 @@ keepalive a follower of the stream is told to use ([operating.md](operating.md)
 no ping while no stream is open. It injects no credential.
 
 The account app and `ldap serve` are this layer, written twice, and are not
-its callers yet; nor are `login` and `scim`, which hold a third and a fourth
-copy of the dial. Making them its callers is a change of its own.
+its callers yet but for the dial: they, `login` and `scim` dial roster with
+`Dial`, and a test fails where one of the four dials it itself
+(`TestRostersFourConsumersDialRosterOnlyWithTenancyDial`). Making the two its
+callers for the tenants they serve is a change of its own.
 
 **No token for another app.** This section drew a `Token` beside `Roster`, over
 `DelegationService/Exchange`, naming the app's holder in a tenant for calling

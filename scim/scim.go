@@ -37,13 +37,12 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
 	rstr "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/front"
+	dial "github.com/lesomnus/roster/tenancy"
 )
 
 // Base is where the protocol is served. A deployment exposes this path and
@@ -235,13 +234,11 @@ func New(c Config) (*Server, error) {
 		c.Log = slog.Default()
 	}
 
-	creds := credentials.NewTLS(nil)
-	if c.Insecure {
-		creds = insecure.NewCredentials()
-	}
-	conn, err := grpc.NewClient(c.Roster, grpc.WithTransportCredentials(creds))
+	// Dialed as any app dials roster. The package is `dial` here because
+	// `tenancy` is this one's own type, a tenant as a request reached it.
+	conn, err := dial.Dial(c.Roster, dial.Dialing{Insecure: c.Insecure})
 	if err != nil {
-		return nil, fmt.Errorf("scim: %s: %w", c.Roster, err)
+		return nil, fmt.Errorf("scim: %w", err)
 	}
 
 	s := &Server{

@@ -692,6 +692,15 @@ that asks more often than `min_time` is hung up on, `ENHANCE_YOUR_CALM` and
 `too_many_pings`: a deployment that raises `min_time` raises what its followers
 dial with first.
 
+**roster's own front doors dial with the same two numbers** (`tenancy.Dial`):
+the account app, the directory, the Login App and the SCIM endpoint, as
+processes of their own or as blocks of `serve`. None pings while nothing is
+open on its connection, so the one that pings is the Login App's, which holds
+`SyncService/Watch`: a path to roster gone dark under it is given up ten
+seconds after a ping goes unanswered, where it waited on its caller. So a
+deployment that raises `min_time` above thirty seconds has roster hang up on
+its own Login App's stream, `too_many_pings`, as on any follower's.
+
 **An age with no grace ends no stream.** `max_connection_age` asks a client to
 move once its connection is that old, and gRPC then waits for every stream open
 on it for as long as `max_connection_age_grace` says, which is for ever where
