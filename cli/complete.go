@@ -11,7 +11,6 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/lesomnus/payday/pderr"
 	"github.com/lesomnus/payday/pdid"
 
 	"github.com/lesomnus/roster/account"
@@ -81,8 +80,9 @@ func completesWith(s *cmd.Server, c cmd.Config, apps func() (map[string]*AppDocu
 // it: `roster app install --file` for a template's app
 // (`TenantService/Provision`), and for `TenantService/Install`, which is told
 // whether to put back what the tenant took away (`mends`; [overTheWire]). An
-// app no document declares is [core.ErrUndeclared], which each says in words
-// of its own.
+// app no document declares is [core.ErrUndeclared], and somebody to
+// administer an app whose document serves nothing is [core.ErrServesNothing],
+// which each meets in its own way.
 //
 // Refused as `FailedPrecondition` in the words the install has, where those
 // are not a status already, since what a refusal here says is about the
@@ -101,8 +101,7 @@ func installDeclared(ctx context.Context, s *cmd.Server, apps func() (map[string
 		return core.Installed{}, core.ErrUndeclared
 	}
 	if len(administer) > 0 && len(d.serves(0)) == 0 {
-		return core.Installed{}, pderr.Invalidf("administer",
-			"people hold the app's own methods, which %s's document's serves names; it names none", name)
+		return core.Installed{}, core.ErrServesNothing
 	}
 
 	// By alias, as `--administer` names them; each is of the tenant, which

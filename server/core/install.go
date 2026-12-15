@@ -121,6 +121,10 @@ func (s coreTenant) Install(ctx context.Context, req *app.TenantInstallRequest) 
 	if errors.Is(err, ErrUndeclared) {
 		return nil, pderr.Invalidf("app", "this deployment declares no app called %s (apps)", quote.Sent(req.GetApp()))
 	}
+	if errors.Is(err, ErrServesNothing) {
+		return nil, pderr.Invalidf("administer",
+			"people hold the app's own methods, which %s's document's serves names; it names none", req.GetApp())
+	}
 	if err != nil {
 		return nil, err
 	}

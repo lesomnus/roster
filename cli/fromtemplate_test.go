@@ -537,3 +537,66 @@ func TestAnOperatorAtTheAdminPortProvisionsATenant(t *testing.T) {
 	}.Build())
 	x.NoError(err, "the template's app was not installed at the admin port")
 }
+
+// TestATemplatesAppThatServesNothingIsInstalledWithNobodyAdministeringIt: a
+// template installs each app with `admin` administering it where the app
+// serves methods of its own, and one whose document serves nothing with
+// nobody, since there is nothing of it to hand on -- where it refused every
+// provision, on `administer`, a field the caller never sent. Each app's rows
+// are those the command leaves: `--administer admin` for the first, nobody
+// for the second. And `Install`, whose caller names somebody to administer
+// such an app, is still refused on `administer`.
+func TestATemplatesAppThatServesNothingIsInstalledWithNobodyAdministeringIt(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	reports := filepath.Join(t.TempDir(), "reports.yaml")
+	x.NoError(os.WriteFile(reports, []byte(reportsFirst), 0o600))
+	with := func(c *cmd.Config) {
+		templated(t, loftDocument)(c)
+		c.Apps = append(c.Apps, reports)
+		tm := c.Tenant.Templates["loft"]
+		tm.Apps = []string{"loft", "reports"}
+		c.Tenant.Templates["loft"] = tm
+	}
+	s := frontedDeployment(t, with)
+	var c cmd.Config
+	with(&c)
+
+	_, err := s.Ungated.Tenant().Provision(ctx, rstr.TenantProvisionRequest_builder{Template: "loft", Alias: "provisioned"}.Build())
+	x.NoError(err, "a template's app that serves nothing refused the provision")
+
+	// The same, one command after another.
+	tm := c.Tenant.Templates["loft"]
+	tn, err := s.Ungated.Tenant().Add(ctx, rstr.TenantAddRequest_builder{
+		Alias:  "commanded",
+		Config: rstr.TenantConfig_builder{Password: z.Ptr(false), Enrol: rstr.TenantEnrol_TENANT_ENROL_INVITED}.Build(),
+	}.Build())
+	x.NoError(err)
+	at := rstr.TenantRef_builder{Id: tn.GetId()}.Build()
+	k := tm.Connections[0]
+	_, err = s.Ungated.Connection().Add(ctx, rstr.ConnectionAddRequest_builder{
+		Tenant: at, Name: k.Name, Issuer: k.Issuer, ClientId: k.ClientId, SecretRef: k.SecretRef,
+	}.Build())
+	x.NoError(err)
+	_, err = s.Ungated.Host().Add(ctx, rstr.HostAddRequest_builder{Tenant: at, Name: "commanded.loft.example"}.Build())
+	x.NoError(err)
+	_, err = InstallApp(ctx, s, AppInstall{Tenant: "commanded", Document: documentOf(t, loftDocument), Administer: []string{core.Administers}})
+	x.NoError(err)
+	_, err = InstallApp(ctx, s, AppInstall{Tenant: "commanded", Document: documentOf(t, reportsFirst)})
+	x.NoError(err)
+
+	x.Equal(madeRows(t, s, "commanded"), madeRows(t, s, "provisioned"))
+	x.Equal("1", holderIn(t, s, "provisioned", "reports").GetLabels()[rstr.LabelAppRelease])
+
+	t.Run("and Install that names somebody to administer it is refused on administer", func(t *testing.T) {
+		x := require.New(t)
+		declaring(t, s, loftDocument, reportsFirst)
+		tenantCalled(t, s, "contoso")
+		_, err := s.Ungated.Tenant().Install(t.Context(), rstr.TenantInstallRequest_builder{
+			Ref: rstr.TenantRef_builder{Alias: z.Ptr("contoso")}.Build(), App: "reports",
+			Administer: [][]byte{adminOf(t, s, "contoso")},
+		}.Build())
+		x.Equal(codes.InvalidArgument, status.Code(err), "%v", err)
+		x.Contains(err.Error(), "administer: people hold the app's own methods, which reports's document's serves names; it names none")
+	})
+}
