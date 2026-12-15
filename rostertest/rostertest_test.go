@@ -60,7 +60,7 @@ func TestEachActIsMadeOnBothRosters(t *testing.T) {
 		tenant pdid.Id
 	}{
 		"of its own":      {ex, ex.Server.Ungated, ex.Acme},
-		"in this process": {em, em.Server.Ungated, em.Dir},
+		"in this process": {em, em.Roster.Own(), em.Dir},
 	} {
 		t.Run(name, func(t *testing.T) {
 			x := require.New(t)

@@ -251,8 +251,8 @@ func TestAStreamRosterRefusesIsSaidAndThenHeld(t *testing.T) {
 	}, func(v standing.Standing) bool { return !v.Invalidated.IsZero() })
 }
 
-// TestARosterThatPublishesNothingIsSaidOnce: the roster an app runs in its own
-// process has no broker, so it has no stream -- and says so, which is said
+// TestARosterThatPublishesNothingIsSaidOnce: a roster an app runs in its own
+// process with no broker has no stream -- and says so, which is said
 // once as an error and asked about again only after Refused, rather than as a
 // stream that keeps dropping.
 func TestARosterThatPublishesNothingIsSaidOnce(t *testing.T) {

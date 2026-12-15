@@ -57,7 +57,7 @@ func bothRosters(t *testing.T) []rosterUnder {
 	e := newExternal(t)
 
 	return []rosterUnder{
-		{name: "in this process", dial: em.Dial, as: em.As, tenant: em.Dir, kim: em.Kim, ungated: em.Server.Ungated},
+		{name: "in this process", dial: em.Dial, as: em.As, tenant: em.Dir, kim: em.Kim, ungated: em.Roster.Own()},
 		{name: "of its own", dial: e.Dial, as: e.As, tenant: e.Acme, kim: e.Kim, ungated: e.Server.Ungated},
 	}
 }

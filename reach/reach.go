@@ -417,8 +417,8 @@ func (h *Holders) May(ctx context.Context, holder pdid.Id, method string) error 
 // Recheck drops what is kept of a holder, so that the next [Holders.Reach]
 // asks roster rather than believing what it said up to [standing.HeldTtl]
 // ago: for a change the app made itself -- a role it wrote at the roster in
-// its own process, which has no stream to say so. The stream does the same
-// for what it hears.
+// its own process, where that roster names no broker and so has no stream to
+// say so. The stream does the same for what it hears.
 func (h *Holders) Recheck(holder pdid.Id) {
 	h.mu.Lock()
 	delete(h.known, holder)

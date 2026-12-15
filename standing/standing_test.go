@@ -278,8 +278,8 @@ func TestOnlyAnAddressSomebodyCheckedIsAnAccounts(t *testing.T) {
 	t.Run("on the roster in this process", func(t *testing.T) {
 		x := require.New(t)
 		em := newEmbedded(t)
-		address(t, em.Server.Ungated, em.Kim, "kim@home.example", true)
-		address(t, em.Server.Ungated, em.Kim, "boss@home.example", false)
+		address(t, em.Roster.Own(), em.Kim, "kim@home.example", true)
+		address(t, em.Roster.Own(), em.Kim, "boss@home.example", false)
 
 		a := accounts(t, standing.Config{Conn: em.Dial(t), As: em.As})
 		got, err := a.Addresses(t.Context(), em.Kim)
@@ -314,9 +314,9 @@ func TestOnlyAnAddressSomebodyCheckedIsAnAccounts(t *testing.T) {
 		x := require.New(t)
 		em := newEmbedded(t)
 		for i := range 20 {
-			address(t, em.Server.Ungated, em.Kim, "kim+"+string(rune('a'+i))+"@home.example", false)
+			address(t, em.Roster.Own(), em.Kim, "kim+"+string(rune('a'+i))+"@home.example", false)
 		}
-		address(t, em.Server.Ungated, em.Kim, "kim@home.example", true)
+		address(t, em.Roster.Own(), em.Kim, "kim@home.example", true)
 
 		a := accounts(t, standing.Config{Conn: em.Dial(t), As: em.As})
 		got, err := a.Addresses(t.Context(), em.Kim)
@@ -335,7 +335,7 @@ func TestTheFirstAddressIsTheOneATokenSays(t *testing.T) {
 	x := require.New(t)
 	ctx := t.Context()
 	em := newEmbedded(t)
-	s := em.Server.Ungated
+	s := em.Roster.Own()
 	proved := func(address string, at time.Time) {
 		t.Helper()
 		v, err := s.Email().Add(ctx, rstr.EmailAddRequest_builder{
@@ -515,10 +515,10 @@ func TestWhatIsAnsweredCanBeHandedToACaller(t *testing.T) {
 
 	t.Run("refused", func(t *testing.T) {
 		x := require.New(t)
-		_, err := em.Server.Ungated.Holder().Disable(ctx, rstr.HolderDisableRequest_builder{Ref: rstr.HolderRef_builder{Id: em.Kim.Bytes()}.Build()}.Build())
+		_, err := em.Roster.Own().Holder().Disable(ctx, rstr.HolderDisableRequest_builder{Ref: rstr.HolderRef_builder{Id: em.Kim.Bytes()}.Build()}.Build())
 		x.NoError(err)
 		defer func() {
-			_, err := em.Server.Ungated.Holder().Enable(ctx, rstr.HolderEnableRequest_builder{Ref: rstr.HolderRef_builder{Id: em.Kim.Bytes()}.Build()}.Build())
+			_, err := em.Roster.Own().Holder().Enable(ctx, rstr.HolderEnableRequest_builder{Ref: rstr.HolderRef_builder{Id: em.Kim.Bytes()}.Build()}.Build())
 			x.NoError(err)
 			a.Recheck(em.Kim)
 		}()

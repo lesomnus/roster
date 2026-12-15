@@ -73,7 +73,7 @@ func TestANameIsTheOneATokenSays(t *testing.T) {
 	x := require.New(t)
 	ctx := t.Context()
 	em := newEmbedded(t)
-	s := em.Server.Ungated
+	s := em.Roster.Own()
 	shown := someone(t, s, em.Dir, "lee", "Lee Added", rstr.Profile_builder{DisplayName: "Lee Shown"}.Build())
 	blank := someone(t, s, em.Dir, "max", "Max Added", rstr.Profile_builder{Title: "Engineer"}.Build())
 	renamed := someone(t, s, em.Dir, "ann", "Ann Added", nil)
@@ -129,7 +129,7 @@ func TestWhoSomebodyIsIsKeptForKept(t *testing.T) {
 	v, err := p.Of(ctx, em.Kim)
 	x.NoError(err)
 	x.Equal("Kim", v.Name)
-	rename(t, em.Server.Ungated, em.Kim, rstr.Profile_builder{DisplayName: "Kim Renamed"}.Build())
+	rename(t, em.Roster.Own(), em.Kim, rstr.Profile_builder{DisplayName: "Kim Renamed"}.Build())
 	c.Add(person.Kept - time.Second)
 	v, err = p.Of(ctx, em.Kim)
 	x.NoError(err)
@@ -164,13 +164,13 @@ func TestRecheckAsksAgainAtOnce(t *testing.T) {
 	em := newEmbedded(t)
 	a := &asking{}
 	p := people(t, person.Config{Conn: em.Dial(t, a.option()), As: em.As})
-	lee := someone(t, em.Server.Ungated, em.Dir, "lee", "Lee", nil)
+	lee := someone(t, em.Roster.Own(), em.Dir, "lee", "Lee", nil)
 
 	for _, who := range []pdid.Id{em.Kim, lee} {
 		_, err := p.Of(ctx, who)
 		x.NoError(err)
 	}
-	rename(t, em.Server.Ungated, em.Kim, rstr.Profile_builder{DisplayName: "Kim Renamed"}.Build())
+	rename(t, em.Roster.Own(), em.Kim, rstr.Profile_builder{DisplayName: "Kim Renamed"}.Build())
 	p.Recheck(em.Kim)
 	v, err := p.Of(ctx, em.Kim)
 	x.NoError(err)
@@ -205,15 +205,21 @@ func TestNobodyIsNoPerson(t *testing.T) {
 
 // TestAnAppsHolderIsAnsweredAsAHolderIs: the package does not decide who is a
 // person. The app's own holder, which `rstr.Holder.NoPerson` would leave out
-// of a directory, is answered with its alias and its name.
+// of a directory, is answered with its alias and its name, as `app install`
+// wrote them.
 func TestAnAppsHolderIsAnsweredAsAHolderIs(t *testing.T) {
 	x := require.New(t)
 	em := newEmbedded(t)
 	p := people(t, person.Config{Conn: em.Dial(t), As: em.As})
+	row, err := em.Roster.Own().Holder().Get(t.Context(), rstr.HolderGetRequest_builder{
+		Ref:    rstr.HolderRef_builder{Id: em.App.Bytes()}.Build(),
+		Select: rstr.HolderSelect_builder{Alias: proto.Bool(true), Name: proto.Bool(true)}.Build(),
+	}.Build())
+	x.NoError(err)
 
 	v, err := p.Of(t.Context(), em.App)
 	x.NoError(err)
-	x.Equal(person.Person{Id: em.App, Tenant: em.Dir, Alias: "relying", Name: "the app"}, v)
+	x.Equal(person.Person{Id: em.App, Tenant: em.Dir, Alias: "relying", Name: row.GetName()}, v)
 }
 
 // TestARosterThatCannotBeAskedIsNotAskedAgainForRetry: a roster that does not

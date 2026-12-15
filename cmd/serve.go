@@ -1934,7 +1934,7 @@ func (s *Server) Serve(ctx context.Context, c Config, l net.Listener) error {
 	halt := func() { once.Do(stops.run) }
 	defer func() {
 		halt()
-		s.flushAccess(ctx)
+		s.FlushAccess(ctx)
 	}()
 
 	stopHttp, err := s.serveHttp(ctx, c, g)
@@ -1997,10 +1997,15 @@ func (s *Server) Serve(ctx context.Context, c Config, l net.Listener) error {
 	return err
 }
 
-// flushAccess writes what each plane's access record holds once more, once
+// FlushAccess writes what each plane's access record holds once more, once
 // nothing answers: what the listeners answered while they drained is queued
 // after the writers' own last write, which they made as their loops stopped.
-func (s *Server) flushAccess(ctx context.Context) {
+// Within [ShutdownGrace], and what could not be written is said in the log.
+//
+// Exported for the other process that stops a server: one that carries
+// roster inside itself (`embedded.Roster.Close`), where the loop that writes
+// the record may never have run at all.
+func (s *Server) FlushAccess(ctx context.Context) {
 	last, cancel := context.WithTimeout(context.WithoutCancel(ctx), ShutdownGrace)
 	defer cancel()
 

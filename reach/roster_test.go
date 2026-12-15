@@ -53,8 +53,8 @@ func newEmbedded(t *testing.T) *rostertest.Embedded {
 // door is whoever changes a tenant's roles and people, on either roster: on
 // [rostertest.External] acme's administrator over the wire, which is the only
 // way the stream hears of them; on [rostertest.Embedded] the deployment's own
-// server in this process, which publishes nothing -- an app with roster in its
-// process has no stream, and calls `Recheck` after a change of its own.
+// door in this process, on a roster that names no broker -- so it has no
+// stream, and an app calls `Recheck` after a change of its own.
 type door struct {
 	ctx    context.Context
 	tenant pdid.Id
@@ -106,7 +106,7 @@ func wire[Req, Res any](f func(context.Context, Req, ...grpc.CallOption) (Res, e
 // doorIn is the deployment's own: the server in this process.
 func doorIn(t *testing.T, e *rostertest.Embedded) door {
 	t.Helper()
-	u := e.Server.Ungated
+	u := e.Roster.Own()
 
 	return door{
 		ctx: t.Context(), tenant: e.Dir, app: e.App,
@@ -141,7 +141,7 @@ func bothRosters(t *testing.T) []rosterUnder {
 	e := newExternal(t)
 
 	return []rosterUnder{
-		{name: "in this process", dial: em.Dial, as: em.As, door: func(t *testing.T) door { return doorIn(t, em) }, holder: em.Kim, tenant: em.Dir, ungated: em.Server.Ungated},
+		{name: "in this process", dial: em.Dial, as: em.As, door: func(t *testing.T) door { return doorIn(t, em) }, holder: em.Kim, tenant: em.Dir, ungated: em.Roster.Own()},
 		{name: "of its own", dial: e.Dial, as: e.As, door: func(t *testing.T) door { return doorOf(t, e) }, holder: e.Kim, tenant: e.Acme, ungated: e.Server.Ungated},
 	}
 }

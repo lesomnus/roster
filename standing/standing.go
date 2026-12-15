@@ -453,7 +453,7 @@ func (a *Accounts) Held(ctx context.Context, account pdid.Id, began time.Time) e
 // Recheck drops what is known of an account, so that the next [Accounts.Held]
 // asks roster rather than believing what it said up to [HeldTtl] ago: for a
 // change the app made itself -- an account it suspended at the roster in its
-// own process -- to be seen at once. The stream does the same for what it
+// own process, where that roster names no broker -- to be seen at once. The stream does the same for what it
 // hears.
 func (a *Accounts) Recheck(account pdid.Id) {
 	a.mu.Lock()
