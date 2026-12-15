@@ -229,13 +229,75 @@ of somebody*). The one such client that is broken is one that can do the device
 grant: a device flow names no redirect, so of two tenants' it is about neither
 (§ *A device with no browser*).
 
+**A tenant's new name is a callback of the clients served at it** (#708). A
+product served at a name per tenant (`acme.loft.example`) is one client with a
+callback at every name, and Hydra refuses a redirect its client does not list.
+Where `login.callbacks` says which names a client is served at, the Login App,
+which holds Hydra's admin address, adds the callbacks to that client's
+registration as a tenant is given a name:
+
+```yaml
+login:
+  callbacks:
+    - client: loft
+      names: ["*.loft.example"]          # an exact name, or *. and one label
+      redirects: ["https://{name}/auth/callback"]
+      after_logout: ["https://{name}/"]  # may be left out
+```
+
+It reads every `Host` name (`HostService/List`, as its key) at start, on each
+`SYNC_REASON_NAMES` the stream hears, when the stream comes back, and at least
+every minute; and each client's registration at start, after each reading of
+the names and every ten seconds, since a deployment that declares its clients
+in files writes the whole document at a sync. What is missing is appended by a
+JSON patch, an `add` at `/redirect_uris/-` or `/post_logout_redirect_uris/-`
+for each URL, and the client is read again; three patches at most in a round,
+and what is still missing after that is read again ten seconds on. Each patch
+is said in the log at `INFO`, with the client and what it added.
+
+An append sends nothing of what was read, so the Login App puts back no list it
+read earlier. Hydra itself reads the client, applies the patch and writes the
+whole of it, and has no compare-and-set (a patch's `test` it refuses), so of
+two writes at the same moment one may be lost. The Login App's is added again
+within the period. Somebody else's -- a sync of the declared client in that
+same moment -- is theirs to run again. Two replicas that add the same URL at
+once may list it twice, which Hydra takes and which does nothing. Hydra refuses
+a `post_logout_redirect_uri` at the scheme, host and port of no redirect, and a
+redirect with a fragment, so an entry that would write either is refused at
+start.
+
+**It adds and never takes away**, as `resources` and `deploy/clients.yaml` do: a
+callback at a name no tenant has does nothing, since a flow that names it
+resolves to no tenant and one that names none passes it by, and `roster login
+doctor` says which those are for a person to prune. It writes
+nothing else of a client and registers none: what a client is stays the
+product's. A name no entry covers is left to whoever registers it by hand, so a
+customer's own domain is written out as an exact name. A failure -- Hydra down,
+a refusal -- is logged as it begins and as it ends and tried again; a sign-in
+never waits for it (`TestATenantsNewNameIsACallbackOfTheClientsServedAtIt`,
+`TestARegistrationPutBackWithoutTheCallbacksIsMended`,
+`TestAPatchAnotherWriterOverwroteIsMadeAgainAndTheirsStands`,
+`TestAClientWithNoListsIsGivenThem`,
+`TestNothingIsTakenAwayWhenANameGoes`,
+`TestAnIssuerThatIsDownIsTriedAgainAndASignInIsAnsweredMeanwhile`). It is
+refused beside `login.tenants`: a door outside for some tenants is not to list
+every tenant's names.
+
+What follows for a product served at many tenants: a flow of that client that
+names no redirect of its own -- a command line's, at a loopback address, or a
+device's -- is read off the registration, which has many tenants' names, and is
+refused as having two answers. So a command line or a device of such a product
+is a client of its own, per tenant, as it was.
+
 **A command line** that signs somebody in through their browser redirects to
 the loopback interface on whatever port it could open,
 `http://127.0.0.1:<port>/callback` (RFC 8252 §7.3), and that address is the same
 on every machine and in every tenant: it **says nothing about the tenant**. A
 loopback redirect -- `http`, at the IP literal `127.0.0.1` or `[::1]`, any port,
 any path -- is read as a flow that named no redirect, and the client's
-registration answers, with its one host that is not a loopback address. So a
+registration answers, with the one tenant of its hosts that are not loopback
+addresses: each is asked about in the order registered, a name nobody has is
+passed by, and several names of one tenant are one answer. So a
 command line's client registers its loopback address **beside** a redirect at
 the tenant's own host, which nothing redirects to and which is what says whose
 it is:
@@ -290,12 +352,17 @@ registrations, for a command line that listens on either. `localhost` is not a
 loopback address here -- RFC 8252 §8.3 tells a native app not to use it, Hydra
 compares it exactly, and it is a name, which a tenant can claim with a `Host` row
 and is then that tenant's like any other. A client of loopback addresses alone
-names no tenant and every flow of it is refused, saying so; and with two
-tenants' hosts beside them it is two answers, as without them. `roster login
-doctor` counts no loopback address as a tenant's, so a client of one tenant's
+names no tenant and every flow of it is refused, saying so; with hosts beside
+them that no tenant has, it is refused saying that; and with two tenants'
+hosts beside them it is two answers, as without them, refused naming the two.
+A roster that does not answer while one is asked about is an error, not a name
+nobody has. `roster login doctor` counts tenants the same way and no loopback
+address as a tenant's, so a client of one tenant's
 host and loopback addresses passes, device grant or not, and one of loopback
 addresses alone is reported broken (`TestACommandLinesLoopbackRedirectIsTheTenantItsClientRegistered`,
-`TestDoctorCountsNoLoopbackAddressAsATenant`).
+`TestDoctorCountsNoLoopbackAddressAsATenant`,
+`TestARegistrationIsAboutTheOneTenantItsNamesAre`,
+`TestDoctorCountsTenantsAsTheLoginAppDoes`).
 
 The consent hop **grants what the client asked for and draws nothing**, which is
 `consent: skip`, the default and a decision: every client this app can have was
@@ -491,7 +558,8 @@ stream says what has stopped being good in roster's own vocabulary, to any app
 holding a credential, and turning that into a `DELETE` is the Login App's. What
 it also says -- that what somebody may call may have changed, `SYNC_REASON_REACH`
 -- is no sign-out, and tells Hydra nothing (`TestWhatSomebodyMayCallIsNoSignOut`);
-nor is a tenant's names changing, `SYNC_REASON_NAMES`, which is about nobody.
+nor is a tenant's names changing, `SYNC_REASON_NAMES`, which is about nobody and
+has the names read again for the callbacks at the issuer.
 
 **What is promised of it, and what is not.** The stream replays nothing, so the
 promise has two halves: what an instance heard, and what none did.
@@ -1043,8 +1111,9 @@ Three things to know before deploying it:
   device client with none resolves to nobody. What that looks like is **the right
   password being refused**, which is why `roster login doctor` reports it as broken
   and says why. Register the tenant's own host; nothing will redirect to it. And
-  one tenant's: with redirects at two tenants' names a device flow is about
-  neither and is refused, which `doctor` reports as broken too. A command line's
+  one tenant's: several names of one tenant are one answer and a name nobody
+  has is passed by, but with redirects at two tenants' names a device flow is
+  about neither and is refused, which `doctor` reports as broken too. A command line's
   loopback address beside it is not counted (§ *What changes when Hydra is in
   front*, *A command line*), so one client can do both.
 - **A device asks for an API as a client's redirect does**: `audience` on its

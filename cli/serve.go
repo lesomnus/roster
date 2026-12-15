@@ -489,7 +489,7 @@ func loginApp(ctx context.Context, c *cmd.Config, l net.Listener, s *cmd.Server)
 			return gc, "", nil
 		}
 
-		token, borrower, err := provisionKey(ctx, s, "")
+		token, borrower, err := provisionKey(ctx, s, loginResolvingFor(gc), "")
 		if err != nil {
 			return gc, "", fmt.Errorf("login.deployment_key: none named, and making one here: %w", err)
 		}

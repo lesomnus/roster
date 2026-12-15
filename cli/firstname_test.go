@@ -162,7 +162,7 @@ func TestATenantsFirstNameAtTheAdminPortIsFrontedAtOnce(t *testing.T) {
 	s, err := cmd.Build(ctx, c)
 	x.NoError(err)
 	t.Cleanup(func() { s.Close() })
-	token, _, err := provisionKey(ctx, s, "")
+	token, _, err := provisionKey(ctx, s, LoginResolving, "")
 	x.NoError(err)
 	contoso := tenantCalled(t, s, "contoso")
 	conn := served(t, s)
@@ -247,7 +247,7 @@ func TestATenantsFirstNameAtTheBoxIsFrontedAtOnce(t *testing.T) {
 	s, err := cmd.Build(ctx, c)
 	x.NoError(err)
 	t.Cleanup(func() { s.Close() })
-	token, _, err := provisionKey(ctx, s, "")
+	token, _, err := provisionKey(ctx, s, LoginResolving, "")
 	x.NoError(err)
 
 	file := filepath.Join(t.TempDir(), "resources.yaml")
@@ -277,7 +277,7 @@ func TestATenantThatProvesItsNameIsFrontedAndItsAdministratorGainsNothing(t *tes
 	published := prove.Static{}
 	s := frontedDeployment(t, func(c *cmd.Config) { c.Host.Asks = published })
 
-	token, _, err := provisionKey(ctx, s, "")
+	token, _, err := provisionKey(ctx, s, LoginResolving, "")
 	x.NoError(err)
 	contoso := tenantCalled(t, s, "contoso")
 	in := rstr.TenantRef_builder{Id: contoso}.Build()
@@ -386,7 +386,7 @@ func TestATenantsOwnHolderOfADoorsNameIsLeftAndTheNameWritten(t *testing.T) {
 	ctx := t.Context()
 	s := frontedDeployment(t, nil)
 
-	token, _, err := provisionKey(ctx, s, "")
+	token, _, err := provisionKey(ctx, s, LoginResolving, "")
 	x.NoError(err)
 	_, _, err = provisionAccount(ctx, s, "", "")
 	x.NoError(err)
@@ -427,7 +427,7 @@ func TestASecondNameTouchesNoNomination(t *testing.T) {
 	ctx := t.Context()
 	s := frontedDeployment(t, nil)
 
-	_, _, err := provisionKey(ctx, s, "")
+	_, _, err := provisionKey(ctx, s, LoginResolving, "")
 	x.NoError(err)
 	contoso := tenantCalled(t, s, "contoso")
 	in := rstr.TenantRef_builder{Id: contoso}.Build()

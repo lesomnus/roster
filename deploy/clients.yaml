@@ -39,6 +39,12 @@
 # rename, a bad merge or a `git revert` should not be able to do that. Removing
 # a client is a person's act, with `hydra delete client <id>`, after the file.
 #
+# **And it writes the whole document.** `PUT` replaces a client with its file,
+# so a client the Login App adds a tenant's callbacks to (`login.callbacks`,
+# #708) is put back without them at every sync, and the Login App adds them
+# again within ten seconds. A sign-in begun in between at such a name is
+# refused by the issuer.
+#
 # **It does not reconcile.** It runs on a sync, so a client somebody changes by
 # hand stays changed until the next one. Continuous reconciliation is what ORY's
 # `OAuth2Client` CRD is for, and that is an operator to run and keep -- more

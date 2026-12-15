@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -54,6 +55,13 @@ import (
 // naming a tenant, which is the wide frame a `Nomination` exists to take away.
 func provisioned(t *testing.T, enrol string) (key, role []string) {
 	t.Helper()
+
+	return provisionedAs(t, cmd.LoginConfig{Enrol: enrol})
+}
+
+// provisionedAs is [provisioned] under a whole `login:` block.
+func provisionedAs(t *testing.T, login cmd.LoginConfig) (key, role []string) {
+	t.Helper()
 	x := require.New(t)
 	ctx := t.Context()
 
@@ -65,7 +73,7 @@ func provisioned(t *testing.T, enrol string) (key, role []string) {
 		Db:      config.DbConfig{Driver: drv, Dsn: dsn},
 		Watch:   config.WatchConfig{Broker: config.BrokerMemory},
 		Control: cmd.ControlConfig{Db: config.DbConfig{Driver: cdrv, Dsn: cdsn}},
-		Login:   cmd.LoginConfig{Enrol: enrol},
+		Login:   login,
 	}
 
 	s, err := cmd.Build(ctx, c)
@@ -564,4 +572,23 @@ func TestAFrontDoorsOwnRowsAreDeclared(t *testing.T) {
 	// And the deployment, which has the configuration too, may.
 	_, err = s.Ungated.Nomination().Erase(ctx, app.NominationRef_builder{Id: ns.GetItems()[0].GetId()}.Build())
 	x.NoError(err, "the deployment could not erase what it declared")
+}
+
+// TestTheKeyListsTheNamesOnlyWhereCallbacksAreSaid: where `login.callbacks`
+// says something, the key is allowed `HostService/List` as itself -- every
+// name of the deployment, which the callbacks at the issuer are added at --
+// and otherwise it is not, as `enrol` adds `HolderService/Add` to the role
+// only where it is said. Nothing of it reaches the role.
+func TestTheKeyListsTheNamesOnlyWhereCallbacksAreSaid(t *testing.T) {
+	x := require.New(t)
+	const list = "/roster.HostService/List"
+
+	key, _ := provisioned(t, "")
+	x.NotContains(key, list)
+
+	key, role := provisionedAs(t, cmd.LoginConfig{Callbacks: []cmd.LoginCallback{{
+		Client: "loft", Names: []string{"*.loft.example"}, Redirects: []string{"https://{name}/auth/callback"},
+	}}})
+	x.ElementsMatch(append(slices.Clone(cli.LoginResolving), list), key)
+	x.NotContains(role, list)
 }

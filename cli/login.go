@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -242,7 +244,7 @@ func newCmdLoginProvision(c *cmd.Config) *xli.Command {
 			// customer existed, the server would not start without the files, and
 			// the customer could not be made without the server. `deploy/` hit
 			// exactly that on its first run against an empty cluster.
-			_, borrower, err := provisionKey(ctx, s, out)
+			_, borrower, err := provisionKey(ctx, s, loginResolvingFor(c.Login), out)
 			if err != nil {
 				return err
 			}
@@ -325,8 +327,29 @@ func newCmdLoginDoctor(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 			// to read a pass that did not happen, which is `--public`'s
 			// arrangement one field over.
 			var whose login.Whose
+			// And every name of the deployment, for `login.callbacks`: which
+			// callbacks a client should list, and which it lists at a name
+			// nobody has. Nil where roster cannot be reached, which is said.
+			var names []string
+			reached := false
 			if s, err := built(ctx, *c); err == nil {
 				defer s.Close()
+				if len(c.Login.Callbacks) > 0 {
+					after := ""
+					for {
+						res, err := s.Ungated.Host().List(ctx, rstr.HostListRequest_builder{After: after}.Build())
+						if err != nil {
+							return err
+						}
+						for _, v := range res.GetItems() {
+							names = append(names, v.GetName())
+						}
+						if after = res.GetNext(); after == "" {
+							break
+						}
+					}
+				}
+				reached = true
 				whose = func(ctx context.Context, host string) (string, error) {
 					res, err := front.New(s.Ungated).WhoseHost(ctx, rstr.FrontWhoseHostRequest_builder{Host: host}.Build())
 					if err != nil {
@@ -347,6 +370,22 @@ func newCmdLoginDoctor(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 			found, err := login.Doctor(ctx, at, public, nil, whose)
 			if err != nil {
 				return err
+			}
+			if len(c.Login.Callbacks) > 0 {
+				if reached {
+					more, err := login.DoctorCallbacks(ctx, at, nil, callbacksOf(c.Login.Callbacks), names)
+					if err != nil {
+						return err
+					}
+					found = append(found, more...)
+				} else {
+					found = append(found, login.Finding{
+						Severity: login.Fragile,
+						What:     "login.callbacks is not checked against the deployment's names",
+						Costs:    "this run cannot reach roster, so which callbacks a client should list is unchecked",
+					})
+				}
+				sort.SliceStable(found, func(i, j int) bool { return found[i].Severity < found[j].Severity })
 			}
 
 			broken := 0
@@ -497,6 +536,22 @@ var LoginResolving = []string{
 	rstr.SyncService_Watch_FullMethodName,
 }
 
+// loginResolvingFor is what the key is allowed as itself under the `login:`
+// block `c`: [LoginResolving], and `HostService/List` where `login.callbacks`
+// says something, as `enrol` adds `HolderService/Add` to the role -- every
+// `Host` name of the deployment, which the callbacks at the issuer are added
+// at (`login/callbacks.go`), read as the key and of every tenant at once, and
+// held by no key that does not add them. The key is minted again by every
+// `provision` and every start, so a deployment upgraded has it.
+func loginResolvingFor(c cmd.LoginConfig) []string {
+	vs := slices.Clone(LoginResolving)
+	if len(c.Callbacks) > 0 {
+		vs = append(vs, rstr.HostService_List_FullMethodName)
+	}
+
+	return vs
+}
+
 // LoginTenantMethods is what the nominee's role holds for a Login App told
 // which tenants it serves (`login.tenants`), under the enrolment policy
 // `enrol`: what a flow calls ([loginMethodsFor]), and the two calls the key
@@ -550,8 +605,11 @@ func newCmdLoginMethods(c *cmd.Config) *xli.Command {
 // key's alias is unique per holder and cannot be read back, so the row from the
 // last run is of no use to anybody and is one more thing that would answer if it
 // leaked. A restart is a rotation.
-func provisionKey(ctx context.Context, s *cmd.Server, out string) (string, pdid.Id, error) {
-	return provisionDeploymentKey(ctx, s, provisioned, LoginResolving, out)
+//
+// `methods` is what the key is allowed as itself: [LoginResolving], and what
+// the deployment's `login:` block adds to it ([loginResolvingFor]).
+func provisionKey(ctx context.Context, s *cmd.Server, methods []string, out string) (string, pdid.Id, error) {
+	return provisionDeploymentKey(ctx, s, provisioned, methods, out)
 }
 
 // provisionDeploymentKey mints the one deployment key a roster-hosted app holds,
@@ -1021,6 +1079,10 @@ func serveLogin(ctx context.Context, lc cmd.LoginConfig, key string) error {
 		// nominated the key otherwise.
 		Tenants: lc.Tenants,
 
+		// Which names each client is served at, for its callbacks at the
+		// issuer.
+		Callbacks: callbacksOf(lc.Callbacks),
+
 		// How many tries one address may make, where the file says how its
 		// address is read.
 		Limit: doorLimit(lc.Limit.Address),
@@ -1077,9 +1139,26 @@ func serveLogin(ctx context.Context, lc cmd.LoginConfig, key string) error {
 	g, ctx := errgroup.WithContext(ctx)
 	g.Go(func() error { return a.Watch(ctx) })
 
+	// And the callbacks at the issuer, where `login.callbacks` says something
+	// (`login/callbacks.go`). As `Watch`, it stops for nothing but ctx: what it
+	// cannot do is said and tried again, and a sign-in never waits for it.
+	if len(cfg.Callbacks) > 0 {
+		g.Go(func() error { return a.Callbacks(ctx) })
+	}
+
 	// Stopped as roster's own listeners stop: a request in flight is
 	// answered, under the one grace from the signal.
 	g.Go(func() error { return cmd.ServeUntil(ctx, srv, l) })
 
 	return g.Wait()
+}
+
+// callbacksOf is `login.callbacks` as the Login App takes it.
+func callbacksOf(vs []cmd.LoginCallback) []login.Callback {
+	out := make([]login.Callback, len(vs))
+	for i, v := range vs {
+		out[i] = login.Callback{Client: v.Client, Names: v.Names, Redirects: v.Redirects, AfterLogout: v.AfterLogout}
+	}
+
+	return out
 }

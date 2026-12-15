@@ -273,6 +273,13 @@ func (a *App) stream(ctx context.Context, at string, served func()) error {
 	if err != nil {
 		return err
 	}
+	// The stream listens once its header arrives, and what it missed while it
+	// did not includes a tenant's names: they are read again
+	// ([App.Callbacks]). A header that does not come is the stream failing,
+	// which the first `Recv` says.
+	if _, err := s.Header(); err == nil {
+		a.namesMoved()
+	}
 
 	// See [watchServed]. Asked for and not yet answered is all that is known
 	// here; a refusal is the answer to that, and comes at once.
@@ -288,6 +295,15 @@ func (a *App) stream(ctx context.Context, at string, served func()) error {
 			return err
 		}
 		served()
+
+		if v.GetReason() == rstr.SyncReason_SYNC_REASON_NAMES {
+			// A tenant's names changed, which is about nobody and is no
+			// session of Hydra's: the names are read again, for the callbacks
+			// at the issuer ([App.Callbacks]).
+			a.namesMoved()
+
+			continue
+		}
 
 		who, err := pdid.From(v.GetHolder())
 		if err != nil {
