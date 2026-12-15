@@ -50,8 +50,9 @@ import (
 // taking away one of the last two ways the tenant is administered would each
 // see the other's still there, and both go through. So it is counted in one
 // transaction with the write, after a write on the **tenant's** row that every
-// such write takes first ([Lock]), and asked about that transaction's own rows
-// -- before the write, and after it.
+// such write takes ([Lock]) -- first, or after the person's for a write that
+// ends one ([coreHolder.keepsTheirs], and [Core.only] for why that order) --
+// and asked about that transaction's own rows, before the write and after it.
 
 // administers is whether one of `methods` covers [EveryMethod] on its own:
 // whether a grant of them administers the tenant.
