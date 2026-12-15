@@ -148,7 +148,7 @@ func newCmdAccountProvision(c *cmd.Config) *xli.Command {
 				// front is not a deployment that should fail to come up.
 				fmt.Fprintln(os.Stderr,
 					"roster: no tenant has a `Host` row yet, so there is nobody to front."+
-						" A tenant registers a name and this runs again on the next start.")
+						" The write that gives a tenant its first name nominates it.")
 			}
 
 			return nil

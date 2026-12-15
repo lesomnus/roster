@@ -252,18 +252,21 @@ func NewCmdServe(c *cmd.Config) *xli.Command {
 					return err
 				}
 
-				// **Nothing to front, so it stays off and the rest serves.**
+				// **No key, so it stays off and the rest serves.**
 				//
-				// `minted` drops an operator whose key has not been written
-				// yet, which on a first start is all of them: `roster login
-				// provision` skips a tenant that does not exist, and the
-				// tenant is made by `resources:` a moment from now, by this
-				// process. Refusing here would be the deployment that cannot
-				// come up because it has not come up -- which is what it was,
-				// and what `deploy/` found on an empty cluster.
+				// `login.deployment_key` names a file that is not there: this
+				// process started before `roster login provision` wrote it,
+				// which `deploy/` runs first, as an init container, so that
+				// the first start serves. Refusing here would be a deployment
+				// that cannot come up until something ran beside it, which is
+				// what `deploy/` found on an empty cluster when the key needed
+				// a tenant.
 				//
-				// The next start finds the key and fronts them. Until then
-				// this says so, once, rather than a browser saying it.
+				// Only the key waits: a tenant's first name nominates in the
+				// write that gives it (#706), and `provision` nominates in
+				// every tenant with a name where it runs after. The next start
+				// reads the key. Until then this says so, once, rather than a
+				// browser saying it.
 				//
 				// `roster login serve` still refuses: somebody typed that, and
 				// a process whose only job is the Login App has nothing to do
@@ -512,10 +515,9 @@ func loginApp(ctx context.Context, c *cmd.Config, l net.Listener, s *cmd.Server)
 	key, err := gc.DeploymentKey.Value()
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			// `${file:}` naming a path that is not there, which is a first
-			// start: the init container writes it and this process is what
-			// makes the tenant it is for. No key, so the caller says so and
-			// carries on.
+			// `${file:}` naming a path that is not there: `roster login
+			// provision` has not run before this process. No key, so the
+			// caller says so and carries on.
 			return gc, "", nil
 		}
 

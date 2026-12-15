@@ -1405,18 +1405,18 @@ not: that tenant is skipped and said on stderr, and nothing of it is written.
 The account app's provisioning is the same under `account`.
 
 **A tenant's first name declared in `resources:` is nominated in on the start
-that applies it where the app's holder is at the control plane when the file is
-applied.** This makes that holder with the key, so where it runs before the
-server -- an init container -- the write that gives the name nominates (#706).
-Not at the very first start of a fresh deployment where the key is made after
-the file is applied: the write finds no holder to nominate for, and the tenant
-has no `Nomination` for the key. A flow for it then resolves to a tenant and is
-refused at the next read, of what that tenant is called -- before a form is
-drawn, as *this login is not working* -- because `keys.At` will not answer as
-the key for a tenant that nominated nobody for it. One restart fixes it. In one
-process the key made at start is made after the file is applied, and the pass
-made with it walks every tenant with a name then, the new one included. A name
-written by hand rather than by file is nominated in the write, as above.
+that applies it**, from the very first. The write that gives the name nominates
+the app's holder where it is at the control plane (#706), and this makes that
+holder with the key, so the order decides who nominates and not whether: run
+before the server -- an init container, as `deploy/` does -- the holder is
+there when the file is applied and the write nominates; in one process the key
+made at start is made after the file is applied, and the pass made with it
+walks every tenant with a name then, the new one included; and run by hand after
+a first `serve`, its own pass does the same. What a second start is still owed
+is the key alone: a server whose `login.deployment_key` names a file that is not
+there yet serves without the Login App, says so, and reads the file at its next
+start. A name written by hand rather than by file is nominated in the write, as
+above.
 
 Beside the process is where it belongs: an `initContainer` in Kubernetes, a line
 before `ExecStart` on a box. `deploy/` is that, as manifests.

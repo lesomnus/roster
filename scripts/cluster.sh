@@ -491,30 +491,6 @@ resync() {
 	return "${out}"
 }
 
-# renominated is roster restarted so that `login provision` sees a name that was
-# not there when it last ran.
-#
-# **Why a tenant's first declared name takes two starts.** `roster login
-# provision` is an init container, so it runs *before* `serve` -- and `serve` is
-# what applies `resources:`. So the pass that would nominate the Login App in a
-# tenant that has just got its first `Host` row happens before the row exists,
-# and the tenant has no `Nomination` for the app's key yet. What that looks like
-# from a walk is `WhoseHost` answering fine and the read after it, of what the
-# tenant is called, answering `Unauthenticated` -- *this login is not working*,
-# before a form is drawn -- because `keys.At` refuses a tenant that nominated
-# nobody for this key rather than answering as the key. A further name in a
-# tenant already nominated in needs no second start: the nomination is the
-# tenant's, not the name's.
-#
-# It is not a rig quirk: any deployment that declares a name in a file has it, and
-# `docs/operating.md` says so beside the command. The first start already needed
-# this for the same reason, which is the restart a hundred lines below. Every
-# phase that adds a name needs it too, and this is that, once.
-renominated() {
-	kube -t 360 "kubectl -n ${NS} delete pod -l app.kubernetes.io/component=server >/dev/null 2>&1; \
-		kubectl -n ${NS} rollout status deploy/roster --timeout=300s >/dev/null"
-}
-
 # product is the pod serving the relying party, by uid. Which pod it is matters
 # for exactly one assertion and it is the assertion the last phase is about.
 product() {
@@ -898,21 +874,17 @@ kube "kubectl -n ${NS} create secret generic roster-checkpoints \
 kube "kubectl -n ${NS} apply -k /w/deploy >/dev/null"
 kube -t 330 "kubectl -n ${NS} rollout status deploy/roster-hydra --timeout=300s"
 
-# **Twice, and the second one is the check.**
+# **Once, and the first start is the check.**
 #
-# `login provision` nominates the holder each `Host` row borrows, and the rows are
-# made by `resources:` when the server starts -- so a first start has a key and
-# nothing to nominate on, and the *second* wires it. It was the **key** that the
-# first start could not mint, when there was one per tenant and a tenant had to
-# exist first; an `rk_` needs no customer, so what the restart is for now is the
-# nomination rather than the credential (#36).
+# The `login provision` init container makes the key and the holder it is
+# answered as before `serve` applies `resources:`, and the write that gives acme
+# its first name nominates that holder in it (#706) -- so the walks below sign
+# somebody in to a tenant the file declared, on the start that declared it. It
+# took a second start until #740, and the rig restarted here for it.
 #
-# Written with `emptyDir` volumes this could never happen: the database went with
-# the pod and every start was a first one. Restarting here is what proves the
-# volumes outlive it.
+# That the volumes outlive a pod is held further on: the person seeded below is
+# signed in after the rollouts that a changed `resources.yaml` makes.
 kube -t 330 "kubectl -n ${NS} rollout status deploy/roster --timeout=300s"
-echo "== again, for the nomination the first start had nothing to write"
-kube -t 360 "kubectl -n ${NS} delete pod -l app.kubernetes.io/component=server >/dev/null 2>&1; kubectl -n ${NS} rollout status deploy/roster --timeout=300s"
 
 echo
 echo "== is the login app fronting anybody"
@@ -1591,9 +1563,9 @@ kube -t 330 "kubectl -n ${NS} rollout status deploy/roster-product --timeout=300
 # name is what says which tenant a flow is about (#36) -- so acme has to claim it,
 # which is a row in that file. The file is in the `roster` ConfigMap, whose name
 # carries a hash of its contents, so the change is a new pod template and a
-# rollout. Two things happen on it and both are the pod's: `serve` applies the new
-# `Host` row, and the `login provision` init container nominates the holder that
-# name borrows.
+# rollout, on which `serve` applies the new `Host` row. Nothing else is owed it:
+# the write of a tenant's name nominates where the tenant had none (#706), and
+# acme has had its own since the first start.
 #
 # Waited for rather than assumed, which is the same mistake `roster-hydra` and the
 # three above are waited for to avoid. Unwaited, the walk below runs against a pod
@@ -1601,9 +1573,6 @@ kube -t 330 "kubectl -n ${NS} rollout status deploy/roster-product --timeout=300
 # sentence about the wrong thing, which is what this phase said on its first run
 # after #36.
 kube -t 330 "kubectl -n ${NS} rollout status deploy/roster --timeout=300s >/dev/null"
-# And once more, so the init container nominates on the name that rollout applied;
-# `renominated` says why a declared name takes two starts.
-renominated
 echo "   the issuer is behind nginx, and the app came up against it"
 
 moved=0
@@ -1880,17 +1849,16 @@ resync /w/behind || two=$?
 #
 # `resources.yaml` is in the `roster` ConfigMap, whose name carries a hash of its
 # contents -- so declaring the second name gives the Deployment a new pod template
-# and a rollout. Two things have to happen on that rollout and both are the
-# pod's: `serve` applies the new `Host` row, and -- for a tenant that had no
-# name before -- the `login provision` init container nominates the Login App in
-# it. Until both, a flow raised for the client resolves to a name that claims
-# nobody, or to a tenant that nominated nobody for the key, and is refused.
+# and a rollout, on which `serve` applies the new `Host` row. Nothing else is
+# owed it: acme is nominated in since the write of its first name, on the first
+# start (#706), and a tenant with no name before would be nominated by the write
+# of this one. Until the rollout, a flow raised for the client resolves to a
+# name that claims nobody, and is refused.
 #
 # What that looks like from the walk is `the password was not accepted`, which is
 # a sentence about the wrong thing; it cost a CI run, where everything is slower
 # than on a desk and the race actually lands.
 kube -t 330 "kubectl -n ${NS} rollout status deploy/roster --timeout=300s >/dev/null"
-renominated
 echo "   a second relying party is declared, registered and claimed"
 
 cat > "${work}/behind.yaml" <<EOF
