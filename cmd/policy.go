@@ -1043,7 +1043,7 @@ func Rules(db *ent.Client, sources ...rbac.Source) core.Rules {
 		Held:         HeldAt(db, sources...),
 		Everywhere:   Everywhere(db, sources...),
 		Administered: Administered(db),
-		Releasing:    Releasing(db, audit.Contents{}),
+		Releasing:    Releasing(db, audit.Contents{}, nil),
 		Named:        Named(db),
 		Sited:        Sited(db),
 		Bound:        Bound(db),
@@ -1291,7 +1291,15 @@ func Named(db *ent.Client) core.Named {
 // Every other road refuses a write to one, since the file is where it is
 // written from (`core.mayWriteDeclared`); this one erased it, and the next
 // `resources apply` then met a name that was somebody else's.
-func Releasing(db *ent.Client, cs audit.Contents) core.Releasing {
+//
+// # And it is put on the stream
+//
+// The erase is queued through `q`, in the same transaction and after the
+// trail, so that the tenant that lost the name hears its names changed
+// (`SYNC_REASON_NAMES`) once the drain has published it: a write past the
+// servers is said by nothing else, which is what [Server.Queue] is for. Nil
+// queues nothing.
+func Releasing(db *ent.Client, cs audit.Contents, q bare.Recorder) core.Releasing {
 	return func(ctx context.Context, drv dialect.Driver, name string) error {
 		// On the driver it is handed, which is the transaction `server/core`
 		// opened, for `Locking`'s reason: a write outside it could not be undone
@@ -1323,9 +1331,15 @@ func Releasing(db *ent.Client, cs audit.Contents) core.Releasing {
 			return err
 		}
 
-		_, err = pd.Record(ctx, c, cs, Released, []pdid.Id{pdid.Id(held.Id)})
+		if _, err := pd.Record(ctx, c, cs, Released, []pdid.Id{pdid.Id(held.Id)}); err != nil {
+			return err
+		}
+		if q == nil {
+			return nil
+		}
 
-		return err
+		return q.Record(ctx, bare.Server{Store: bare.Store{Db: c}},
+			bare.Change{Method: Released, By: app.HostService_Erase_FullMethodName, Key: held.Id})
 	}
 }
 

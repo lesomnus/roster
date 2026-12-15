@@ -134,6 +134,17 @@
 // event still to come -- would have been compared against itself and said
 // nothing.
 //
+// # And a tenant's names
+//
+// A `Host` written, proved or let go of is a name a product is now served at,
+// or no longer, and what follows the names -- the Login App registering a
+// callback at the issuer (#708) -- has to hear it. So a write to one is read
+// for whose it is, through the wall, and an erased one as an erased person is
+// ([LetGo]), so that letting go of a name is heard by whoever could see it.
+// Each tenant whose names a batch wrote is told once, as `SYNC_REASON_NAMES`
+// with no `holder`: an event about nobody, which every follower of the people
+// passes by. It carries no names, and no facts: an app that cares asks.
+//
 // # And what it costs
 //
 // One entry per person this stream has heard about, for as long as it is held.
@@ -176,9 +187,11 @@ import (
 // `gone` is how somebody the wall hides is told apart from somebody erased
 // ([Erased]); nil hears no erasure of anybody this stream had not read before.
 // `reached` is who a write to the access model may have changed what they may
-// call for ([Reaching]); nil hears none of those writes.
-func Service(s app.Server, w *watch.Watch, gone Gone, reached Reached) app.SyncServiceServer {
-	return &server{s: s, w: w, gone: gone, reached: reached}
+// call for ([Reaching]); nil hears none of those writes. `letGo` is how a name
+// the wall hides is told apart from one let go of ([LettingGo]); nil hears no
+// name let go of.
+func Service(s app.Server, w *watch.Watch, gone Gone, reached Reached, letGo LetGo) app.SyncServiceServer {
+	return &server{s: s, w: w, gone: gone, reached: reached, letGo: letGo}
 }
 
 type server struct {
@@ -188,6 +201,7 @@ type server struct {
 	w       *watch.Watch
 	gone    Gone
 	reached Reached
+	letGo   LetGo
 }
 
 // Gone is a person the wall now hides from this caller, if they are hidden for
@@ -344,6 +358,8 @@ func (s *server) watch(_ *app.SyncWatchRequest, out grpc.ServerStreamingServer[a
 			// batch so that a role and its binding written together are one
 			// event each for the people they reach.
 			reach := map[pdid.Id]bool{}
+			// And whose names it wrote, each told once however many.
+			named := map[string]bool{}
 			for k := range ks {
 				var err error
 				switch k.Domain() {
@@ -360,6 +376,12 @@ func (s *server) watch(_ *app.SyncWatchRequest, out grpc.ServerStreamingServer[a
 					for _, v := range who {
 						reach[v] = true
 					}
+				case pd.HostDomain:
+					var t []byte
+					t, err = s.named(ctx, k)
+					if len(t) > 0 {
+						named[string(t)] = true
+					}
 				}
 				if err != nil {
 					return err
@@ -371,6 +393,12 @@ func (s *server) watch(_ *app.SyncWatchRequest, out grpc.ServerStreamingServer[a
 					continue
 				}
 				if err := s.reach(ctx, out, k); err != nil {
+					return err
+				}
+			}
+
+			for t := range named {
+				if err := s.names(out, []byte(t)); err != nil {
 					return err
 				}
 			}

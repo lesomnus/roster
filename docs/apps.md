@@ -690,7 +690,9 @@ s.Spin = append(s.Spin, reaches.Follower("loft.roster-reach"))
   `SYNC_REASON_REACH` (`proto/app/sync.proto`) -- and the follower
   drops what is kept of anybody it hears of, a suspension or an erasure as
   much as a role. `standing`'s follower passes those events by, so an app
-  running both holds two streams, one each.
+  running both holds two streams, one each. Both pass by an event about
+  nobody, which is what a tenant's names changing is (`SYNC_REASON_NAMES`),
+  and drop nothing for it.
 - **A roster that cannot be asked is a refusal**: `reach.ErrUnreachable`,
   which is `standing`'s own, so an app tells its caller *this is not your
   doing* the same way whichever asked. So is one that does not answer within
@@ -1064,7 +1066,10 @@ app*), and **when that changes** is the stream: `SyncService/Watch` says
 was written for, or a group or a team they are in erased, and `standing`'s
 events say a person suspended, signed out everywhere or erased and a tenant
 closed ([relying-app.md](relying-app.md) § *Heard: the stream*). `reach`'s
-follower and `standing`'s are the two that hear them.
+follower and `standing`'s are the two that hear them. A tenant's names
+changing -- a `Host` written, proved or let go of -- is said as well, about
+nobody (`SYNC_REASON_NAMES`), for what registers a product's names elsewhere,
+the Login App among them; an app that cares asks `HostService/List`.
 
 Taking somebody out of Loft is ending their place in its group, or their
 binding: there is no exclusion and no denial, and nothing for a reader to

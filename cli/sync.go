@@ -11,6 +11,7 @@ import (
 	"github.com/lesomnus/xli"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/lesomnus/roster/cmd"
 
@@ -30,7 +31,7 @@ import (
 func newCmdSync(c *cmd.Config) *xli.Command {
 	return &xli.Command{
 		Name:  "sync",
-		Brief: "the stream that says somebody's standing, or what they may call, stopped being what an app was told",
+		Brief: "the stream that says somebody's standing, or what they may call, or a tenant's names, stopped being what an app was told",
 
 		Commands: xli.Commands{
 			newCmdSyncWatch(c),
@@ -39,7 +40,7 @@ func newCmdSync(c *cmd.Config) *xli.Command {
 }
 
 // newCmdSyncWatch prints one line per event: who, whose tenant, the word for
-// what moved, and the timestamps that are the actual message.
+// what moved, and the timestamps that are the actual message ([syncLine]).
 //
 // # It fails when the stream ends
 //
@@ -78,29 +79,44 @@ func newCmdSyncWatch(c *cmd.Config) *xli.Command {
 					return ended(err)
 				}
 
-				h, _ := pdid.From(v.GetHolder())
-				t, _ := pdid.From(v.GetTenant())
-				cl.Printf("%s\t%s\t%s", h, t,
-					strings.ToLower(strings.TrimPrefix(v.GetReason().String(), "SYNC_REASON_")))
-
-				// Only the stamps that are set, so the line reads as the fact
-				// it is: nothing after the reason is somebody in good standing.
-				if w := v.GetDateInvalidated(); w != nil {
-					cl.Printf("\tinvalidated=%s", w.AsTime().Format(time.RFC3339))
-				}
-				if w := v.GetDateDisabled(); w != nil {
-					cl.Printf("\tdisabled=%s", w.AsTime().Format(time.RFC3339))
-				}
-				if w := v.GetDateErased(); w != nil {
-					cl.Printf("\terased=%s", w.AsTime().Format(time.RFC3339))
-				}
-				if w := v.GetDateClosed(); w != nil {
-					cl.Printf("\tclosed=%s", w.AsTime().Format(time.RFC3339))
-				}
-				cl.Printf("\n")
+				cl.Printf("%s\n", syncLine(v))
 			}
 		}),
 	}
+}
+
+// syncLine is one event as `sync watch` prints it: who, whose tenant, the word
+// for what moved, and only the stamps that are set, so the line reads as the
+// fact it is -- nothing after the reason is somebody in good standing.
+//
+// An event about nobody -- a tenant whose names changed -- is `-` where who
+// would be, the tenant and the word, and nothing after: it carries neither
+// the names nor anybody's facts.
+func syncLine(v *app.SyncEvent) string {
+	t, _ := pdid.From(v.GetTenant())
+	reason := strings.ToLower(strings.TrimPrefix(v.GetReason().String(), "SYNC_REASON_"))
+	if len(v.GetHolder()) == 0 {
+		return fmt.Sprintf("-\t%s\t%s", t, reason)
+	}
+
+	h, _ := pdid.From(v.GetHolder())
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s\t%s\t%s", h, t, reason)
+	for _, w := range []struct {
+		name string
+		at   *timestamppb.Timestamp
+	}{
+		{"invalidated", v.GetDateInvalidated()},
+		{"disabled", v.GetDateDisabled()},
+		{"erased", v.GetDateErased()},
+		{"closed", v.GetDateClosed()},
+	} {
+		if w.at != nil {
+			fmt.Fprintf(&b, "\t%s=%s", w.name, w.at.AsTime().Format(time.RFC3339))
+		}
+	}
+
+	return b.String()
 }
 
 // ended is what `sync watch` says of a stream the server, or the connection,

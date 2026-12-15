@@ -1030,3 +1030,37 @@ func TestTheSameEndingIsSaidOnce(t *testing.T) {
 		x.Contains(l.String(), mine.Error())
 	})
 }
+
+// TestATenantsNamesChangingIsNoNewsOfAnybodysStanding: roster says a tenant's
+// names changed as an event about nobody (`SYNC_REASON_NAMES`). Nothing known
+// of anybody is dropped for it, `on` is handed nothing, and nothing is said of
+// it.
+func TestATenantsNamesChangingIsNoNewsOfAnybodysStanding(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	st := newStandings()
+	sc, conn := newScripted(t, func(g grpc.ServiceRegistrar) { rstr.RegisterHolderServiceServer(g, st) })
+	l := &logs{}
+	a := accounts(t, standing.Config{Conn: conn, As: func(ctx context.Context) (context.Context, error) { return ctx, nil },
+		Log: slog.New(slog.NewTextHandler(l, nil)), Now: (&clock{now: time.Now()}).Now})
+	got := follow(t, a)
+	sc.streams.wait(t)
+
+	someone, marker := pdid.New(pdid.Domain(2)), pdid.New(pdid.Domain(2))
+	x.NoError(a.Held(ctx, someone, time.Now().Add(-time.Second)))
+	x.Equal(1, st.askedOf(someone))
+	sc.send(t, rstr.SyncEvent_builder{
+		Tenant: pdid.New(pdid.Domain(1)).Bytes(), Reason: rstr.SyncReason_SYNC_REASON_NAMES, DateSent: timestamppb.Now(),
+	}.Build())
+	sc.send(t, rstr.SyncEvent_builder{Holder: marker.Bytes()}.Build())
+	select {
+	case v := <-got:
+		x.Equal(marker, v.Holder, "on was handed something for a tenant's names")
+	case <-time.After(10 * time.Second):
+		t.Fatal("nothing was handed on")
+	}
+
+	x.NoError(a.Held(ctx, someone, time.Now().Add(-time.Second)))
+	x.Equal(1, st.askedOf(someone), "a tenant's names changing dropped what was known of somebody")
+	x.NotContains(l.String(), "level=WARN", "a line for a tenant's names")
+}

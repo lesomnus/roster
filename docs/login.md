@@ -490,7 +490,8 @@ roster does not know Hydra exists and this does not change that: the
 stream says what has stopped being good in roster's own vocabulary, to any app
 holding a credential, and turning that into a `DELETE` is the Login App's. What
 it also says -- that what somebody may call may have changed, `SYNC_REASON_REACH`
--- is no sign-out, and tells Hydra nothing (`TestWhatSomebodyMayCallIsNoSignOut`).
+-- is no sign-out, and tells Hydra nothing (`TestWhatSomebodyMayCallIsNoSignOut`);
+nor is a tenant's names changing, `SYNC_REASON_NAMES`, which is about nobody.
 
 **What is promised of it, and what is not.** The stream replays nothing, so the
 promise has two halves: what an instance heard, and what none did.

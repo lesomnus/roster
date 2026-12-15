@@ -24,9 +24,10 @@ const (
 // SyncReason is why a copy has stopped being good.
 //
 // See [SyncEvent.reason]: this is commentary on the timestamps and not the
-// message. Every value here but `SYNC_REASON_REACH` can be derived from a pair
-// of events, and is here so that a log and a screen have a word for what
-// happened; that one is what nothing on the event could say otherwise.
+// message. Every value here but `SYNC_REASON_REACH` and `SYNC_REASON_NAMES` can
+// be derived from a pair of events, and is here so that a log and a screen
+// have a word for what happened; those two are what nothing on the event could
+// say otherwise.
 type SyncReason int32
 
 const (
@@ -59,6 +60,22 @@ const (
 	// `HolderService/Reaches` answered about them asks again; the event says
 	// nothing of what they reach, which is that method's to answer.
 	SyncReason_SYNC_REASON_REACH SyncReason = 7
+	// The tenant's names changed: a `Host` of theirs was written, proved, or
+	// let go of -- by them, or by another tenant proving it. About nobody: no
+	// `holder` and none of the timestamps, only `tenant`, the reason and
+	// `date_sent`, once for each tenant a batch of writes named, however many
+	// names. It does not carry the names: an app that cares, the Login App
+	// registering a callback at every name a product is served at (#708), asks
+	// `HostService/List`.
+	//
+	// Who hears it is who could read the name: a name let go of is heard by
+	// whoever could see it while it was held, and one of a tenant destroyed is
+	// said by nothing. A name another tenant took over by proving it is heard
+	// for the tenant that took it at once, by its call, and for the tenant that
+	// lost it within `watch.drain_every`, not at once: the release is a write
+	// past the servers, put on the deployment's queue and published by its
+	// drain.
+	SyncReason_SYNC_REASON_NAMES SyncReason = 8
 )
 
 // Enum value maps for SyncReason.
@@ -72,6 +89,7 @@ var (
 		5: "SYNC_REASON_CLOSED",
 		6: "SYNC_REASON_REOPENED",
 		7: "SYNC_REASON_REACH",
+		8: "SYNC_REASON_NAMES",
 	}
 	SyncReason_value = map[string]int32{
 		"SYNC_REASON_UNSPECIFIED": 0,
@@ -82,6 +100,7 @@ var (
 		"SYNC_REASON_CLOSED":      5,
 		"SYNC_REASON_REOPENED":    6,
 		"SYNC_REASON_REACH":       7,
+		"SYNC_REASON_NAMES":       8,
 	}
 )
 
@@ -357,6 +376,8 @@ type SyncEvent_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	// Who it is about, by the identifier every product knows them by -- `sub`.
+	// Unset on an event about nobody, which carries `tenant`, `reason` and
+	// `date_sent` and nothing else (`SYNC_REASON_NAMES`).
 	Holder []byte
 	// And which tenant they are in, so an app serving several does not have to
 	// ask to know which of its sessions to look at.
@@ -449,7 +470,7 @@ const file_app_sync_proto_rawDesc = "" +
 	"\vdate_erased\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"dateErased\x12;\n" +
 	"\vdate_closed\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"dateClosed*\xde\x01\n" +
+	"dateClosed*\xf5\x01\n" +
 	"\n" +
 	"SyncReason\x12\x1b\n" +
 	"\x17SYNC_REASON_UNSPECIFIED\x10\x00\x12\x1b\n" +
@@ -459,7 +480,8 @@ const file_app_sync_proto_rawDesc = "" +
 	"\x12SYNC_REASON_ERASED\x10\x04\x12\x16\n" +
 	"\x12SYNC_REASON_CLOSED\x10\x05\x12\x18\n" +
 	"\x14SYNC_REASON_REOPENED\x10\x06\x12\x15\n" +
-	"\x11SYNC_REASON_REACH\x10\a2E\n" +
+	"\x11SYNC_REASON_REACH\x10\a\x12\x15\n" +
+	"\x11SYNC_REASON_NAMES\x10\b2E\n" +
 	"\vSyncService\x126\n" +
 	"\x05Watch\x12\x18.roster.SyncWatchRequest\x1a\x11.roster.SyncEvent0\x01B&Z\x1fgithub.com/lesomnus/roster/rstr\x92\x03\x02\b\x02b\beditionsp\xe8\a"
 

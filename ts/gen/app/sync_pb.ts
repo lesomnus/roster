@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/sync.proto.
  */
 export const file_app_sync: GenFile = /*@__PURE__*/
-  fileDesc("Cg5hcHAvc3luYy5wcm90bxIGcm9zdGVyIhIKEFN5bmNXYXRjaFJlcXVlc3QiyQIKCVN5bmNFdmVudBIOCgZob2xkZXIYASABKAwSDgoGdGVuYW50GAIgASgMEiIKBnJlYXNvbhgIIAEoDjISLnJvc3Rlci5TeW5jUmVhc29uEi0KCWRhdGVfc2VudBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNAoQZGF0ZV9pbnZhbGlkYXRlZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMQoNZGF0ZV9kaXNhYmxlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZGF0ZV9lcmFzZWQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2RhdGVfY2xvc2VkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCreAQoKU3luY1JlYXNvbhIbChdTWU5DX1JFQVNPTl9VTlNQRUNJRklFRBAAEhsKF1NZTkNfUkVBU09OX0lOVkFMSURBVEVEEAESGQoVU1lOQ19SRUFTT05fU1VTUEVOREVEEAISGgoWU1lOQ19SRUFTT05fUkVJTlNUQVRFRBADEhYKElNZTkNfUkVBU09OX0VSQVNFRBAEEhYKElNZTkNfUkVBU09OX0NMT1NFRBAFEhgKFFNZTkNfUkVBU09OX1JFT1BFTkVEEAYSFQoRU1lOQ19SRUFTT05fUkVBQ0gQBzJFCgtTeW5jU2VydmljZRI2CgVXYXRjaBIYLnJvc3Rlci5TeW5jV2F0Y2hSZXF1ZXN0GhEucm9zdGVyLlN5bmNFdmVudDABQiZaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHKSAwIIAmIIZWRpdGlvbnNw6Ac", [file_google_protobuf_timestamp]);
+  fileDesc("Cg5hcHAvc3luYy5wcm90bxIGcm9zdGVyIhIKEFN5bmNXYXRjaFJlcXVlc3QiyQIKCVN5bmNFdmVudBIOCgZob2xkZXIYASABKAwSDgoGdGVuYW50GAIgASgMEiIKBnJlYXNvbhgIIAEoDjISLnJvc3Rlci5TeW5jUmVhc29uEi0KCWRhdGVfc2VudBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNAoQZGF0ZV9pbnZhbGlkYXRlZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMQoNZGF0ZV9kaXNhYmxlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZGF0ZV9lcmFzZWQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2RhdGVfY2xvc2VkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCr1AQoKU3luY1JlYXNvbhIbChdTWU5DX1JFQVNPTl9VTlNQRUNJRklFRBAAEhsKF1NZTkNfUkVBU09OX0lOVkFMSURBVEVEEAESGQoVU1lOQ19SRUFTT05fU1VTUEVOREVEEAISGgoWU1lOQ19SRUFTT05fUkVJTlNUQVRFRBADEhYKElNZTkNfUkVBU09OX0VSQVNFRBAEEhYKElNZTkNfUkVBU09OX0NMT1NFRBAFEhgKFFNZTkNfUkVBU09OX1JFT1BFTkVEEAYSFQoRU1lOQ19SRUFTT05fUkVBQ0gQBxIVChFTWU5DX1JFQVNPTl9OQU1FUxAIMkUKC1N5bmNTZXJ2aWNlEjYKBVdhdGNoEhgucm9zdGVyLlN5bmNXYXRjaFJlcXVlc3QaES5yb3N0ZXIuU3luY0V2ZW50MAFCJlofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cpIDAggCYghlZGl0aW9uc3DoBw", [file_google_protobuf_timestamp]);
 
 /**
  * Nothing that names **whose** events: who an app hears is the caller's own
@@ -29,10 +29,12 @@ export const file_app_sync: GenFile = /*@__PURE__*/
  * than a convenience.
  *
  * What it answers is a header and then events, each about somebody. **An
- * event with no `holder` is about nobody, and is passed by without a
- * line.** roster sends none today. It is reserved so that a sign of life on
- * an idle stream can be sent later without a follower written against this
- * release complaining of it.
+ * event with no `holder` is about nobody, and a follower of people passes
+ * it by without a line.** roster sends one for a tenant whose names
+ * changed (`SYNC_REASON_NAMES`), which is news to whatever registers a
+ * product's names elsewhere and to no session. Its other use is still
+ * reserved: a sign of life on an idle stream, sent later without a follower
+ * written against this release complaining of it.
  *
  * @generated from message roster.SyncWatchRequest
  */
@@ -68,6 +70,8 @@ export const SyncWatchRequestSchema: GenMessage<SyncWatchRequest> = /*@__PURE__*
 export type SyncEvent = Message<"roster.SyncEvent"> & {
   /**
    * Who it is about, by the identifier every product knows them by -- `sub`.
+   * Unset on an event about nobody, which carries `tenant`, `reason` and
+   * `date_sent` and nothing else (`SYNC_REASON_NAMES`).
    *
    * @generated from field: bytes holder = 1;
    */
@@ -178,9 +182,10 @@ export const SyncEventSchema: GenMessage<SyncEvent> = /*@__PURE__*/
  * SyncReason is why a copy has stopped being good.
  *
  * See [SyncEvent.reason]: this is commentary on the timestamps and not the
- * message. Every value here but `SYNC_REASON_REACH` can be derived from a pair
- * of events, and is here so that a log and a screen have a word for what
- * happened; that one is what nothing on the event could say otherwise.
+ * message. Every value here but `SYNC_REASON_REACH` and `SYNC_REASON_NAMES` can
+ * be derived from a pair of events, and is here so that a log and a screen
+ * have a word for what happened; those two are what nothing on the event could
+ * say otherwise.
  *
  * @generated from enum roster.SyncReason
  */
@@ -253,6 +258,27 @@ export enum SyncReason {
    * @generated from enum value: SYNC_REASON_REACH = 7;
    */
   REACH = 7,
+
+  /**
+   * The tenant's names changed: a `Host` of theirs was written, proved, or
+   * let go of -- by them, or by another tenant proving it. About nobody: no
+   * `holder` and none of the timestamps, only `tenant`, the reason and
+   * `date_sent`, once for each tenant a batch of writes named, however many
+   * names. It does not carry the names: an app that cares, the Login App
+   * registering a callback at every name a product is served at (#708), asks
+   * `HostService/List`.
+   *
+   * Who hears it is who could read the name: a name let go of is heard by
+   * whoever could see it while it was held, and one of a tenant destroyed is
+   * said by nothing. A name another tenant took over by proving it is heard
+   * for the tenant that took it at once, by its call, and for the tenant that
+   * lost it within `watch.drain_every`, not at once: the release is a write
+   * past the servers, put on the deployment's queue and published by its
+   * drain.
+   *
+   * @generated from enum value: SYNC_REASON_NAMES = 8;
+   */
+  NAMES = 8,
 }
 
 /**
