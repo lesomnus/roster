@@ -192,6 +192,17 @@ echo "${E2E_GRACE_PASSWORD}" | op vouch set --password-stdin @contoso/grace >/de
 op holder add @contoso/heidi >/dev/null
 echo "${E2E_HEIDI_PASSWORD}" | op vouch set --password-stdin @contoso/heidi >/dev/null
 op host add '{"tenant":{"alias":"contoso"},"name":"localhost"}' >/dev/null
+# And ivan, who has no way in at all: the link an administrator hands him
+# (`HolderService/Invite`, #709) is the whole of how he arrives, and the
+# account page's spec opens it as he would.
+op holder add @contoso/ivan >/dev/null
+contoso="$(op tenant get -o json @contoso | sed -n 's/^  "id": "\([^"]*\)".*/\1/p')"
+invitation="$(op holder invite -o json @contoso/ivan | sed -n 's/.*"token": "\([^"]*\)".*/\1/p')"
+if [ -z "${contoso}" ] || [ -z "${invitation}" ]; then
+	echo "ivan was not invited" >&2
+	exit 1
+fi
+export E2E_INVITATION="${E2E_ACCOUNT}/invited?at=${contoso}&token=${invitation}"
 
 # tailspin: frank, with a password and an address nobody has confirmed yet --
 # and a tenant that lets its people leave, which is what a link that deletes an

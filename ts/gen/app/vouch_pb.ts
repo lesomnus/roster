@@ -1068,6 +1068,13 @@ export const VouchService: GenService<{
    * links somebody asked for -- and the attempt one of them left open, where
    * somebody with a second factor had spent it (`Continuation.date_created`).
    *
+   * # And an invitation
+   *
+   * Spent here too (`HolderService.Invite`, `Link.invite`), and spent unlike
+   * the others: by any caller of the person's tenant and not by the caller it
+   * was issued to, and not used up -- good until they have a way in, which is
+   * asked again at each spend, or until it runs out.
+   *
    * @generated from rpc roster.VouchService.Redeem
    */
   redeem: {

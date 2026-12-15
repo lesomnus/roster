@@ -338,3 +338,30 @@ test('a sign-out that leaves what was seen on this browser says so', async ({ pa
 	await expect(page.getByRole('alert')).toContainText('this browser still holds what you saw here')
 	await expect(page.locator('input[name=password]')).toBeVisible()
 })
+
+// ivan, whom the script made with no way in and invited (#709): the link
+// signs him in, the page says above the rest that he cannot come back yet,
+// and a password of his own both ends that and spends the link for good.
+test('an invitation signs somebody in once, until they set a way of their own', async ({ page }) => {
+	const invitation = process.env['E2E_INVITATION'] ?? ''
+	test.skip(invitation === '', 'the script invites nobody')
+	const banner = page.locator('section').filter({ has: page.getByRole('heading', { name: 'you cannot sign in again yet', exact: true }) })
+
+	await page.goto(invitation)
+	await expect(page.getByRole('heading', { name: 'You are invited' })).toBeVisible()
+	await page.getByRole('button', { name: 'sign me in' }).click()
+	await expect(page.getByRole('heading', { name: 'you', exact: true })).toBeVisible()
+	await expect(page.locator('code', { hasText: 'ivan' }).first()).toBeVisible()
+	await expect(banner).toBeVisible()
+
+	const form = page.locator('form', { has: page.locator('input[name=next]') })
+	await expect(form.locator('input[name=current]')).toHaveCount(0)
+	await form.locator('input[name=next]').fill('ivan arrived by a link once')
+	await form.locator('button[type=submit]').click()
+	await expect(banner).toHaveCount(0)
+
+	await page.getByRole('button', { name: 'sign out', exact: true }).click()
+	await page.goto(invitation)
+	await page.getByRole('button', { name: 'sign me in' }).click()
+	await expect(page.getByRole('heading', { name: 'This invitation is not one, or is no longer' })).toBeVisible()
+})

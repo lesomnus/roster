@@ -40,6 +40,7 @@ const (
 	HolderService_Deactivate_FullMethodName = "/roster.HolderService/Deactivate"
 	HolderService_Activate_FullMethodName   = "/roster.HolderService/Activate"
 	HolderService_Tell_FullMethodName       = "/roster.HolderService/Tell"
+	HolderService_Invite_FullMethodName     = "/roster.HolderService/Invite"
 )
 
 // HolderServiceClient is the client API for HolderService service.
@@ -386,6 +387,57 @@ type HolderServiceClient interface {
 	// one person's within a tenant -- a second person called the same is
 	// refused as taken.
 	Tell(ctx context.Context, in *HolderTellRequest, opts ...grpc.CallOption) (*Holder, error)
+	// Invite mints a link for somebody with no way in yet, and answers it to
+	// whoever asked, who delivers it.
+	//
+	// # The road it mends
+	//
+	// Somebody put into a tenant as a row and an address got in the first time
+	// by one of two roads, and each had a hole. A provider matches them by their
+	// address verified (`arrives`, `login.enrol: expected`): not where they
+	// arrive with another address than the one entered, and not where they were
+	// given a role first, since a front door links nobody who holds more than it
+	// does. Or a password an administrator issues and hands over. So an
+	// administrator added by another was let in by neither without somebody
+	// reading a subject off a provider. This is the third road: the link lets
+	// them in, and once in they connect an account or set a password by the
+	// rules there are (`docs/login.md`).
+	//
+	// # Delivering it is yours
+	//
+	// As every other link's (`EmailService/Claim`, `VouchService/Link`): the
+	// words of an invitation are a product's, in its language and under its
+	// name, which roster has none of. Whoever delivers it writes
+	// `<config.front_door>/invited?at=<tenant id>&token=<token>`; roster builds
+	// no URL of a front door's (`TenantConfig.front_door`).
+	//
+	// # Who may, and for whom
+	//
+	// It writes a way into an account, so it is held as `Identity.Add` is:
+	// across the tenant, by somebody who holds no less than the person does
+	// (`server/core/escalate.go`, `mayWriteAWayIn`). Held in a site only, it
+	// is refused.
+	//
+	// For somebody with no way in -- no account at a provider, no credential,
+	// no key, the one test `arrives` reads off `SignsIn` too
+	// (`HolderSignsInResponse.NoWayIn`) -- and otherwise `FailedPrecondition`.
+	// Refused as well, each in words of its own: somebody suspended, a closed
+	// tenant, an app's holder, and somebody with an address, proved or not, at
+	// a domain that routes to a connection, in a tenant that says
+	// `config.routed_only`: the tenant said its domain's people come through
+	// the connection and not by a link, and whether an address was proved is
+	// nothing an administrator sees as the difference between two people. They
+	// sign in through it; put in with a role, an administrator links the
+	// account (`IdentityService/Add`), or they are given the role once they
+	// have arrived. Asked again when the invitation is spent, since a domain
+	// may have begun to route in between.
+	//
+	// # One at a time
+	//
+	// An earlier invitation of the same person's is erased in the same write:
+	// the last one is the one that works. What it is and how it is spent is
+	// `Link.invite`.
+	Invite(ctx context.Context, in *HolderInviteRequest, opts ...grpc.CallOption) (*HolderInviteResponse, error)
 }
 
 type holderServiceClient struct {
@@ -609,6 +661,16 @@ func (c *holderServiceClient) Tell(ctx context.Context, in *HolderTellRequest, o
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Holder)
 	err := c.cc.Invoke(ctx, HolderService_Tell_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *holderServiceClient) Invite(ctx context.Context, in *HolderInviteRequest, opts ...grpc.CallOption) (*HolderInviteResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HolderInviteResponse)
+	err := c.cc.Invoke(ctx, HolderService_Invite_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -959,6 +1021,57 @@ type HolderServiceServer interface {
 	// one person's within a tenant -- a second person called the same is
 	// refused as taken.
 	Tell(context.Context, *HolderTellRequest) (*Holder, error)
+	// Invite mints a link for somebody with no way in yet, and answers it to
+	// whoever asked, who delivers it.
+	//
+	// # The road it mends
+	//
+	// Somebody put into a tenant as a row and an address got in the first time
+	// by one of two roads, and each had a hole. A provider matches them by their
+	// address verified (`arrives`, `login.enrol: expected`): not where they
+	// arrive with another address than the one entered, and not where they were
+	// given a role first, since a front door links nobody who holds more than it
+	// does. Or a password an administrator issues and hands over. So an
+	// administrator added by another was let in by neither without somebody
+	// reading a subject off a provider. This is the third road: the link lets
+	// them in, and once in they connect an account or set a password by the
+	// rules there are (`docs/login.md`).
+	//
+	// # Delivering it is yours
+	//
+	// As every other link's (`EmailService/Claim`, `VouchService/Link`): the
+	// words of an invitation are a product's, in its language and under its
+	// name, which roster has none of. Whoever delivers it writes
+	// `<config.front_door>/invited?at=<tenant id>&token=<token>`; roster builds
+	// no URL of a front door's (`TenantConfig.front_door`).
+	//
+	// # Who may, and for whom
+	//
+	// It writes a way into an account, so it is held as `Identity.Add` is:
+	// across the tenant, by somebody who holds no less than the person does
+	// (`server/core/escalate.go`, `mayWriteAWayIn`). Held in a site only, it
+	// is refused.
+	//
+	// For somebody with no way in -- no account at a provider, no credential,
+	// no key, the one test `arrives` reads off `SignsIn` too
+	// (`HolderSignsInResponse.NoWayIn`) -- and otherwise `FailedPrecondition`.
+	// Refused as well, each in words of its own: somebody suspended, a closed
+	// tenant, an app's holder, and somebody with an address, proved or not, at
+	// a domain that routes to a connection, in a tenant that says
+	// `config.routed_only`: the tenant said its domain's people come through
+	// the connection and not by a link, and whether an address was proved is
+	// nothing an administrator sees as the difference between two people. They
+	// sign in through it; put in with a role, an administrator links the
+	// account (`IdentityService/Add`), or they are given the role once they
+	// have arrived. Asked again when the invitation is spent, since a domain
+	// may have begun to route in between.
+	//
+	// # One at a time
+	//
+	// An earlier invitation of the same person's is erased in the same write:
+	// the last one is the one that works. What it is and how it is spent is
+	// `Link.invite`.
+	Invite(context.Context, *HolderInviteRequest) (*HolderInviteResponse, error)
 	mustEmbedUnimplementedHolderServiceServer()
 }
 
@@ -1031,6 +1144,9 @@ func (UnimplementedHolderServiceServer) Activate(context.Context, *HolderActivat
 }
 func (UnimplementedHolderServiceServer) Tell(context.Context, *HolderTellRequest) (*Holder, error) {
 	return nil, status.Error(codes.Unimplemented, "method Tell not implemented")
+}
+func (UnimplementedHolderServiceServer) Invite(context.Context, *HolderInviteRequest) (*HolderInviteResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Invite not implemented")
 }
 func (UnimplementedHolderServiceServer) mustEmbedUnimplementedHolderServiceServer() {}
 func (UnimplementedHolderServiceServer) testEmbeddedByValue()                       {}
@@ -1424,6 +1540,24 @@ func _HolderService_Tell_Handler(srv interface{}, ctx context.Context, dec func(
 	return interceptor(ctx, in, info, handler)
 }
 
+func _HolderService_Invite_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HolderInviteRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HolderServiceServer).Invite(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HolderService_Invite_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HolderServiceServer).Invite(ctx, req.(*HolderInviteRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // HolderService_ServiceDesc is the grpc.ServiceDesc for HolderService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1510,6 +1644,10 @@ var HolderService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Tell",
 			Handler:    _HolderService_Tell_Handler,
+		},
+		{
+			MethodName: "Invite",
+			Handler:    _HolderService_Invite_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

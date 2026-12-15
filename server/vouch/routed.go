@@ -80,6 +80,37 @@ func RoutedOnly(t *app.Tenant) bool { return t.GetConfig().GetRoutedOnly() }
 // `t` is the holder's tenant with its `config`, as the caller already read it;
 // its identifier is what the mail domains are looked for in.
 func Routed(ctx context.Context, s app.Server, t *app.Tenant, holder []byte) (Route, error) {
+	return routed(ctx, s, t, holder, true)
+}
+
+// Addressed is [Routed] over every address of `holder`'s that is not erased,
+// proved or not: who is a domain's person to an invitation
+// (`HolderService.Invite`, `Link.invite`), which is minted and spent for
+// somebody who has not arrived, and whose address nobody has proved yet.
+//
+// # Why it does not ask for a proof
+//
+// [Routed] asks it because a sign-in is about somebody who arrived, and an
+// address they typed is a claim nobody checked. An invitation is about
+// somebody an administrator entered, and whether their address was proved is
+// nothing that administrator sees as the difference between two people. A
+// tenant that says `routed_only` said its domain's people come through the
+// connection and not by a link: they have that road, matched by their address
+// at their first sign-in there.
+func Addressed(ctx context.Context, s app.Server, t *app.Tenant, holder []byte) (Route, error) {
+	return routed(ctx, s, t, holder, false)
+}
+
+// Invited is the refusal of an invitation for somebody [Addressed] holds: where
+// they sign in, and what an administrator does instead.
+func (r Route) Invited() error {
+	return status.Errorf(codes.FailedPrecondition,
+		"%s, and so they are not invited by a link: they sign in through it; somebody who was given a role "+
+			"before they ever did is linked by an administrator (IdentityService/Add), or is given the role once they have arrived",
+		r.Said())
+}
+
+func routed(ctx context.Context, s app.Server, t *app.Tenant, holder []byte, proved bool) (Route, error) {
 	if !RoutedOnly(t) || len(holder) == 0 {
 		return Route{}, nil
 	}
@@ -102,7 +133,7 @@ func Routed(ctx context.Context, s app.Server, t *app.Tenant, holder []byte) (Ro
 			return Route{}, err
 		}
 		for _, v := range vs.GetItems() {
-			if v.GetDateVerified() == nil {
+			if proved && v.GetDateVerified() == nil {
 				continue
 			}
 			domain := front.Domain(v.GetAddress())

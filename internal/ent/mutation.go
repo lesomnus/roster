@@ -6358,6 +6358,23 @@ func (m *LinkMutation) OldLeave(ctx context.Context) (v bool, err error) {
 	return oldValue.Leave, nil
 }
 
+// OldInvite returns the old "invite" field's value of the Link entity.
+// If the Link object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinkMutation) OldInvite(ctx context.Context) (v bool, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldInvite is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldInvite requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldInvite: %w", err)
+	}
+	return oldValue.Invite, nil
+}
+
 // OldSecret returns the old "secret" field's value of the Link entity.
 // If the Link object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
@@ -6503,6 +6520,8 @@ func (m *LinkMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldAt(ctx)
 	case entlink.FieldLeave:
 		return m.OldLeave(ctx)
+	case entlink.FieldInvite:
+		return m.OldInvite(ctx)
 	case entlink.FieldSecret:
 		return m.OldSecret(ctx)
 	case entlink.FieldIssuedTo:

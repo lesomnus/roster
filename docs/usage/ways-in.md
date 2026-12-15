@@ -27,6 +27,7 @@ them*, and what an app does with the answer is the app's.
 | **`rd_`** delegation | short-lived, bound to the key it was issued to: minutes at a sign-in, `delegation.life` at most, a day unless said, when somebody hands one to an app | an app, *beside* its own key | the same interceptor |
 | an **identity** | `(tenant, provider, subject)` — an account somewhere else | nobody; it is a fact, not a secret | whoever verified the provider |
 | a **second factor** | TOTP seed, or a WebAuthn credential | a person, after the first factor | `VouchService.Verify` |
+| an **invitation** | a `Link` row (`invite`), its hash; for somebody with no way in yet | whoever was handed it, at the tenant's front door | `VouchService.Redeem`, by a caller of their tenant |
 | a **badge** and a PIN | a `Badge` row: what the card says, and the PIN's hash sealed under `vouch.keys` | a person, at an app's station; no way into roster | `BadgeService.Verify`, asked by the station's holder |
 
 ## A password
@@ -942,6 +943,63 @@ connection: an account elsewhere and a password sign them in nowhere.
 unlink.** It is what their tenant's directory finds them by, and what lets it
 suspend them when they leave; unlinked, they would be out of its hands. Taking
 one away there is an administrator's ([scim.md](../scim.md)).
+
+## An invitation
+
+For somebody put in who has **no way in yet** -- no account at a provider, no
+credential, no key -- and nobody to read a subject off a provider or hand over
+a password. roster mints a link and answers it to whoever asked; delivering it
+is theirs, in their own words and under their own name, as every link roster
+mints is delivered:
+
+```sh
+roster --as admin holder invite '{"ref":{"slug":{"alias":"erlich","tenant":{"alias":"newco"}}}}'
+```
+
+```
+token        rl_…
+date_expired 2026-12-22T09:00:00Z
+```
+
+**The line to deliver** is the account app's, at the origin the tenant names as
+its front door:
+
+```
+<config.front_door>/invited?at=<tenant id>&token=<token>
+```
+
+roster builds no URL of a front door's (`TenantConfig.front_door`). The page
+there asks before anything happens, signs them in, and lands on their account
+page, which tells them -- whenever they have no account connected and no
+password -- that they cannot sign in again until they have one, and offers
+whichever the tenant offers. Both are theirs to do then: the sign-in the link
+made is a fresh one, which a first password takes
+(§ *Changing your own password*).
+
+**How long.** Seven days, unless the request asks for less
+(`date_expired`); more than thirty days is refused.
+
+**How it ends.** When they have a way in -- an account connected, a password,
+a key -- or when it runs out, or when a second invitation of theirs is minted,
+which replaces it. Until then it is not used up: whoever opened it on a
+telephone and closed it opens it again at a desk. What that means is plain:
+until then whoever holds the link is that person, which is so of it before its
+first use too.
+
+**Who may.** Whoever may write a way into the person's account -- across the
+tenant, holding no less than they do -- which is an administrator of the
+tenant; held in a site, it is refused ([wide-grants.md](wide-grants.md)
+§ *`HolderService/Invite`*). Refused, each in words of its own: somebody who
+can sign in already, somebody suspended, a closed tenant, an app's holder, and
+somebody with an address at a domain that routes to a connection, in a tenant
+that says `config.routed_only`, who signs in through it.
+
+**Who spends it** is any caller of the person's tenant that holds
+`VouchService/Redeem` -- the front door they open it at -- and not the caller
+that asked for it: a caller of another tenant, and a deployment's key as
+itself, are answered as for a link that is none
+(`TestAnInvitationIsSpentInItsOwnTenantOnly`). Every other door refuses it,
+and it is spent at none of theirs (`TestAnInvitationIsNoOtherKindOfLink`).
 
 ## A second factor
 

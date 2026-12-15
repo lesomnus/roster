@@ -760,6 +760,19 @@ Every other door refuses it, and it refuses every other kind.
 > her phone, types `erin`, and is gone -- and the link opened nothing else on
 > the way.
 
+And a fifth, an **invitation** (`invite`, #709): a link `HolderService.Invite`
+mints for somebody with no way in yet, answered to whoever asked, who delivers
+it. It is the one kind bound to a **tenant** and not to a caller -- any front
+door of the person's tenant spends it through `Vouch.Redeem` -- and the one kind
+not used up when it is spent: it is good until they have a way in or it runs
+out, and a second invitation of theirs erases the first. Every other door
+refuses it, and `Redeem` reads it before `issued_to`.
+
+> gavin is entered with the role `everything` by another administrator, who
+> invites him. The product they work in mails him the link in its own words; he
+> opens it on his phone, closes it, opens it again at his desk, connects his
+> GitHub account, and the link is dead from then on.
+
 ### 🍪 `Session` — a console's cookie, in a table
 
 `authsession`'s shipped store is right for one replica and **silently wrong**

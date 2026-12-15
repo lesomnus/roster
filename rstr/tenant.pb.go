@@ -663,6 +663,10 @@ type TenantConfig_builder struct {
 	// needs one -- because the front door's own routes are the front door's
 	// (`/login`, `/callback`) and a path written here would be a second copy of
 	// one of them. `server/core` refuses anything else on the way in.
+	//
+	// Nor does roster build a URL of a front door's out of it. Whoever delivers
+	// an invitation (`HolderService.Invite`) writes the line itself, this origin
+	// and the account app's route: `<front_door>/invited?at=<tenant id>&token=<token>`.
 	FrontDoor string
 	// How a sign-in fills what this tenant's people's profiles lack, and from
 	// where.

@@ -352,6 +352,57 @@ service HolderService {
   // one person's within a tenant -- a second person called the same is
   // refused as taken.
   rpc Tell(HolderTellRequest) returns (Holder);
+  // Invite mints a link for somebody with no way in yet, and answers it to
+  // whoever asked, who delivers it.
+  //
+  // # The road it mends
+  //
+  // Somebody put into a tenant as a row and an address got in the first time
+  // by one of two roads, and each had a hole. A provider matches them by their
+  // address verified (`arrives`, `login.enrol: expected`): not where they
+  // arrive with another address than the one entered, and not where they were
+  // given a role first, since a front door links nobody who holds more than it
+  // does. Or a password an administrator issues and hands over. So an
+  // administrator added by another was let in by neither without somebody
+  // reading a subject off a provider. This is the third road: the link lets
+  // them in, and once in they connect an account or set a password by the
+  // rules there are (`docs/login.md`).
+  //
+  // # Delivering it is yours
+  //
+  // As every other link's (`EmailService/Claim`, `VouchService/Link`): the
+  // words of an invitation are a product's, in its language and under its
+  // name, which roster has none of. Whoever delivers it writes
+  // `<config.front_door>/invited?at=<tenant id>&token=<token>`; roster builds
+  // no URL of a front door's (`TenantConfig.front_door`).
+  //
+  // # Who may, and for whom
+  //
+  // It writes a way into an account, so it is held as `Identity.Add` is:
+  // across the tenant, by somebody who holds no less than the person does
+  // (`server/core/escalate.go`, `mayWriteAWayIn`). Held in a site only, it
+  // is refused.
+  //
+  // For somebody with no way in -- no account at a provider, no credential,
+  // no key, the one test `arrives` reads off `SignsIn` too
+  // (`HolderSignsInResponse.NoWayIn`) -- and otherwise `FailedPrecondition`.
+  // Refused as well, each in words of its own: somebody suspended, a closed
+  // tenant, an app's holder, and somebody with an address, proved or not, at
+  // a domain that routes to a connection, in a tenant that says
+  // `config.routed_only`: the tenant said its domain's people come through
+  // the connection and not by a link, and whether an address was proved is
+  // nothing an administrator sees as the difference between two people. They
+  // sign in through it; put in with a role, an administrator links the
+  // account (`IdentityService/Add`), or they are given the role once they
+  // have arrived. Asked again when the invitation is spent, since a domain
+  // may have begun to route in between.
+  //
+  // # One at a time
+  //
+  // An earlier invitation of the same person's is erased in the same write:
+  // the last one is the one that works. What it is and how it is spent is
+  // `Link.invite`.
+  rpc Invite(HolderInviteRequest) returns (HolderInviteResponse);
 }
 
 message HolderAddRequest {
@@ -958,4 +1009,18 @@ message DirectoryEntry {
   // The name the directory looks them up by, lowercased and trimmed. Empty is
   // their first address being that name.
   string name = 3;
+}
+
+message HolderInviteRequest {
+  HolderRef ref = 1;
+
+  // How long it is good for. Empty is seven days; more than thirty is refused.
+  google.protobuf.Timestamp date_expired = 2;
+}
+
+message HolderInviteResponse {
+  // Once; roster keeps its hash.
+  string token = 1 [features.field_presence = IMPLICIT];
+
+  google.protobuf.Timestamp date_expired = 2;
 }

@@ -181,7 +181,10 @@ func (c Config) AtTheBox() Config {
 // PIN given to somebody at a console or a shell. A hook that is down holds up
 // that write and lets everybody in, so it is taken in `hook.writes` as any
 // write is (it was refused here as a way in, #606, for a reason true only of
-// signing in).
+// signing in). And `HolderService/Invite`, an invitation minted for somebody
+// who has not arrived: an administrator's or a product's act about somebody
+// else, as an enrolled badge is, and taken in `hook.writes` the same way.
+// Spending one is `VouchService/Redeem`, which is here.
 //
 // Read from what `docs/usage/ways-in.md` says a way in is and from what the
 // Login App (`cli.LoginMethods`), the account app (`account.Calls`) and the

@@ -195,6 +195,11 @@ func (st LinkServiceServer) create(ctx context.Context, req *rstr.LinkAddRequest
 	} else {
 		q.SetLeave(false)
 	}
+	if req.HasInvite() {
+		q.SetInvite(req.GetInvite())
+	} else {
+		q.SetInvite(false)
+	}
 	q.SetSecret(req.GetSecret())
 	q.SetIssuedTo(req.GetIssuedTo())
 	if req.HasDateExpired() {
@@ -340,6 +345,9 @@ func LinkSelectedFields(m *rstr.LinkSelect) []string {
 	}
 	if m.GetLeave() {
 		vs = append(vs, entLink.FieldLeave)
+	}
+	if m.GetInvite() {
+		vs = append(vs, entLink.FieldInvite)
 	}
 	if m.GetSecret() {
 		vs = append(vs, entLink.FieldSecret)

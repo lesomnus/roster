@@ -1196,6 +1196,27 @@ and a role of the tenant's own is refused her, naming the app:
 roster: rpc error: code = PermissionDenied desc = app: you hold /roster.RoleService/Add for @acme/loft, and this role is not @acme/loft's
 ```
 
+### An app that puts people in
+
+An app whose own screens add people to a tenant -- *invite a colleague* --
+writes the person through roster (`HolderService/Add`, and their address), and
+then asks for an **invitation** for them (`HolderService/Invite`): a link
+roster answers to the app, and the app delivers it, in its own words, in the
+person's language and under its own name, which roster has none of. The line it
+delivers is the tenant's front door's:
+
+```
+<config.front_door>/invited?at=<tenant id>&token=<token>
+```
+
+The person opens it at the account app, is signed in, and connects an account
+or sets a password of their own there. It is held as every way into an account
+is: the app's holder holds `HolderService/Invite` across the tenant, and
+invites nobody who holds more than it does -- so a colleague given a role the
+app does not hold is invited by an administrator, or given the role once they
+have arrived ([usage/ways-in.md](usage/ways-in.md) § *An invitation*;
+[usage/wide-grants.md](usage/wide-grants.md) § *`HolderService/Invite`*).
+
 ## An app calling another app
 
 Loft calling levyan about acme has to show levyan it is `@acme/loft`, and its

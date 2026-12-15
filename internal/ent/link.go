@@ -24,6 +24,8 @@ type Link struct {
 	At string `json:"at,omitempty"`
 	// Leave holds the value of the "leave" field.
 	Leave bool `json:"leave,omitempty"`
+	// Invite holds the value of the "invite" field.
+	Invite bool `json:"invite,omitempty"`
 	// Secret holds the value of the "secret" field.
 	Secret []byte `json:"secret,omitempty"`
 	// IssuedTo holds the value of the "issued_to" field.
@@ -86,7 +88,7 @@ func (*Link) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case entlink.FieldSecret, entlink.FieldIssuedTo:
 			values[i] = new([]byte)
-		case entlink.FieldLeave:
+		case entlink.FieldLeave, entlink.FieldInvite:
 			values[i] = new(sql.NullBool)
 		case entlink.FieldAt:
 			values[i] = new(sql.NullString)
@@ -128,6 +130,12 @@ func (_m *Link) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field leave", values[i])
 			} else if value.Valid {
 				_m.Leave = value.Bool
+			}
+		case entlink.FieldInvite:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field invite", values[i])
+			} else if value.Valid {
+				_m.Invite = value.Bool
 			}
 		case entlink.FieldSecret:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -236,6 +244,9 @@ func (_m *Link) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("leave=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Leave))
+	builder.WriteString(", ")
+	builder.WriteString("invite=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Invite))
 	builder.WriteString(", ")
 	builder.WriteString("secret=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Secret))

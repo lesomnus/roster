@@ -16,6 +16,8 @@ const (
 	FieldAt = "at"
 	// FieldLeave holds the string denoting the leave field in the database.
 	FieldLeave = "leave"
+	// FieldInvite holds the string denoting the invite field in the database.
+	FieldInvite = "invite"
 	// FieldSecret holds the string denoting the secret field in the database.
 	FieldSecret = "secret"
 	// FieldIssuedTo holds the string denoting the issued_to field in the database.
@@ -59,6 +61,7 @@ var Columns = []string{
 	FieldId,
 	FieldAt,
 	FieldLeave,
+	FieldInvite,
 	FieldSecret,
 	FieldIssuedTo,
 	FieldDateExpired,
@@ -82,6 +85,8 @@ func ValidColumn(column string) bool {
 var (
 	// DefaultLeave holds the default value on creation for the "leave" field.
 	DefaultLeave bool
+	// DefaultInvite holds the default value on creation for the "invite" field.
+	DefaultInvite bool
 )
 
 // OrderOption defines the ordering options for the Link queries.
@@ -100,6 +105,11 @@ func ByAt(opts ...sql.OrderTermOption) OrderOption {
 // ByLeave orders the results by the leave field.
 func ByLeave(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLeave, opts...).ToFunc()
+}
+
+// ByInvite orders the results by the invite field.
+func ByInvite(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldInvite, opts...).ToFunc()
 }
 
 // ByDateExpired orders the results by the date_expired field.

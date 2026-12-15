@@ -1344,6 +1344,43 @@ Where the subject is minted for this app -- a connection reading Entra's `sub`
 enter somebody first and bind them their role after they have arrived once, and
 the front door links them itself.
 
+**Or invite them: the third road, and the one that needs nobody to read a
+subject.** Each road above has a hole. Matched by their address, somebody is not
+let in where they arrive with another address than the one entered, nor where
+they were given a role first; handed a password, somebody has to hand it over.
+So an administrator added by another was let in by neither without somebody
+reading a subject off a provider, and nothing told anybody they were added.
+`HolderService/Invite` mints a link for somebody with **no way in yet** -- no
+account at a provider, no credential, no key, the test `SignsIn` answers and an
+address is matched by -- and answers it to whoever asked, who delivers it, in a
+product's words and under its name, as every link is delivered:
+
+```
+<config.front_door>/invited?at=<tenant id>&token=<token>
+```
+
+The account app's `/invited` asks, then signs them in; and on their account
+page, whenever they have no account connected and no password, they are told
+they cannot sign in again until they have one, and offered whichever the tenant
+offers. Connecting an account is theirs then, at whatever address the provider
+says, and so is a first password: the sign-in the link made is fresh. It is
+held as `Identity.Add` is -- across the tenant, by somebody who holds no less
+than the person -- so an administrator invites another. It is good for seven
+days unless asked for less (thirty at the most), is spent again and again until
+they have a way in, and a second invitation ends the first
+([usage/ways-in.md](usage/ways-in.md) § *An invitation*;
+`TestSomebodyInvitedConnectsAnAccountAndSignsInWithIt`,
+`TestSomebodyInvitedToATenantWithPasswordsSetsOne`).
+
+Not in a tenant that says `config.routed_only`, for somebody with an address,
+proved or not, at a domain that routes to a connection: the tenant has said
+its domain's people come through the connection and not by a link. `Invite`
+refuses them, and a domain that begins to route after the invitation ends it
+(`TestAnInvitationIsForNobodyWhoseDomainRoutes`). They sign in through that
+connection; somebody given a role before they ever did is linked by an
+administrator (`IdentityService/Add`, above), or is given the role once they
+have arrived.
+
 **Nor is somebody linked who already signs in through that provider by another
 account.** A proved address names its holder to whoever arrives verified at
 it, and that holder may have an account at the same provider already: theirs

@@ -39,6 +39,7 @@ const scenarios = [
 	['mfa', 'second factor sign-in'],
 	['directory', 'directory-managed account'],
 	['limited', 'limited permissions'],
+	['invited', 'invited, with no way in yet'],
 ] as const
 
 const selected = new URLSearchParams(location.search).get('sandbox') ?? 'account'
@@ -78,8 +79,8 @@ export function start() {
 		id: holder.id, tenant, alias: holder.alias,
 		own: scenario === 'limited' ? ['/roster.HolderService/Get'] : methods,
 		provisionedThrough: scenario === 'directory' ? 'entra' : '',
-		credentials: [{ kind: 'password' }, ...(scenario === 'mfa' ? [{ kind: 'totp', name: 'phone' }] : [])],
-		identities: empty ? [] : [{ id: id(), provider: 'entra', subject: `${alias}@contoso.example`, dateCreated: now() }],
+		credentials: scenario === 'invited' ? [] : [{ kind: 'password' }, ...(scenario === 'mfa' ? [{ kind: 'totp', name: 'phone' }] : [])],
+		identities: empty || scenario === 'invited' ? [] : [{ id: id(), provider: 'entra', subject: `${alias}@contoso.example`, dateCreated: now() }],
 	})
 	let emails = empty ? [] : [
 		create(EmailSchema, { id: id(), holder, address: `${alias}@contoso.example`, dateVerified: now(), dateCreated: now(), dateUpdated: now() }),
@@ -197,10 +198,13 @@ export function start() {
 		})
 		router.service(CredentialService, {
 			set(req) {
-				if (new TextDecoder().decode(req.current) !== currentPassword) refuse('the current password did not match')
+				// A first password asks for none, as roster's own row does.
+				const first = !me.credentials.some((c) => c.kind === 'password')
+				if (!first && new TextDecoder().decode(req.current) !== currentPassword) refuse('the current password did not match')
 				const next = new TextDecoder().decode(req.secret)
 				if (next.length < 8) refuse('use at least 8 characters')
 				currentPassword = next
+				if (first) me.credentials.push({ $typeName: 'roster.SignInCredential', kind: 'password', name: '' })
 				return {}
 			},
 			enrol(req) {
