@@ -78,6 +78,7 @@ CREATE INDEX `delegation_page` ON `delegation` (`date_created`, `id`);
 CREATE UNIQUE INDEX `delegation_secret` ON `delegation` (`secret`) WHERE date_erased IS NULL;
 CREATE UNIQUE INDEX `email_address` ON `email` (`holder_id`, `address`) WHERE date_erased IS NULL;
 CREATE UNIQUE INDEX `email_at` ON `email` (`tenant_id`, `address`) WHERE date_erased IS NULL;
+CREATE INDEX `email_by_address` ON `email` (`address`, `date_created`, `id`);
 CREATE INDEX `email_page` ON `email` (`tenant_id`, `date_created`, `id`);
 CREATE INDEX flob_ref_blob_id ON flob_ref (blob_id);
 CREATE INDEX `group_by_app` ON `group` (`app_id`);

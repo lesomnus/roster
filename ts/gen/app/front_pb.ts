@@ -11,7 +11,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/front.proto.
  */
 export const file_app_front: GenFile = /*@__PURE__*/
-  fileDesc("Cg9hcHAvZnJvbnQucHJvdG8SBnJvc3RlciIlChVGcm9udFdob3NlSG9zdFJlcXVlc3QSDAoEaG9zdBgBIAEoCSIoChZGcm9udFdob3NlSG9zdFJlc3BvbnNlEg4KBnRlbmFudBgBIAEoDCI4ChVGcm9udFdoZXJlRnJvbVJlcXVlc3QSDgoGdGVuYW50GAEgASgMEg8KB2FkZHJlc3MYAiABKAkiKgoWRnJvbnRXaGVyZUZyb21SZXNwb25zZRIQCghwcm92aWRlchgBIAEoCTKmAQoMRnJvbnRTZXJ2aWNlEkoKCVdob3NlSG9zdBIdLnJvc3Rlci5Gcm9udFdob3NlSG9zdFJlcXVlc3QaHi5yb3N0ZXIuRnJvbnRXaG9zZUhvc3RSZXNwb25zZRJKCglXaGVyZUZyb20SHS5yb3N0ZXIuRnJvbnRXaGVyZUZyb21SZXF1ZXN0Gh4ucm9zdGVyLkZyb250V2hlcmVGcm9tUmVzcG9uc2VCJlofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cpIDAggCYghlZGl0aW9uc3DoBw");
+  fileDesc("Cg9hcHAvZnJvbnQucHJvdG8SBnJvc3RlciIlChVGcm9udFdob3NlSG9zdFJlcXVlc3QSDAoEaG9zdBgBIAEoCSIoChZGcm9udFdob3NlSG9zdFJlc3BvbnNlEg4KBnRlbmFudBgBIAEoDCI4ChVGcm9udFdoZXJlRnJvbVJlcXVlc3QSDgoGdGVuYW50GAEgASgMEg8KB2FkZHJlc3MYAiABKAkiKgoWRnJvbnRXaGVyZUZyb21SZXNwb25zZRIQCghwcm92aWRlchgBIAEoCSJIChhGcm9udFdob3NlQWRkcmVzc1JlcXVlc3QSDwoHYWRkcmVzcxgBIAEoCRIMCgRzaXplGAIgASgFEg0KBWFmdGVyGAMgASgJIlAKGUZyb250V2hvc2VBZGRyZXNzUmVzcG9uc2USJQoFaXRlbXMYASADKAsyFi5yb3N0ZXIuRnJvbnRBZGRyZXNzZWUSDAoEbmV4dBgCIAEoCSJACg5Gcm9udEFkZHJlc3NlZRIOCgZ0ZW5hbnQYASABKAwSDgoGaG9sZGVyGAIgASgMEg4KBnByb3ZlZBgDIAEoCDL7AQoMRnJvbnRTZXJ2aWNlEkoKCVdob3NlSG9zdBIdLnJvc3Rlci5Gcm9udFdob3NlSG9zdFJlcXVlc3QaHi5yb3N0ZXIuRnJvbnRXaG9zZUhvc3RSZXNwb25zZRJKCglXaGVyZUZyb20SHS5yb3N0ZXIuRnJvbnRXaGVyZUZyb21SZXF1ZXN0Gh4ucm9zdGVyLkZyb250V2hlcmVGcm9tUmVzcG9uc2USUwoMV2hvc2VBZGRyZXNzEiAucm9zdGVyLkZyb250V2hvc2VBZGRyZXNzUmVxdWVzdBohLnJvc3Rlci5Gcm9udFdob3NlQWRkcmVzc1Jlc3BvbnNlQiZaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHKSAwIIAmIIZWRpdGlvbnNw6Ac");
 
 /**
  * @generated from message roster.FrontWhoseHostRequest
@@ -109,6 +109,108 @@ export const FrontWhereFromResponseSchema: GenMessage<FrontWhereFromResponse> = 
   messageDesc(file_app_front, 3);
 
 /**
+ * @generated from message roster.FrontWhoseAddressRequest
+ */
+export type FrontWhoseAddressRequest = Message<"roster.FrontWhoseAddressRequest"> & {
+  /**
+   * The address, compared as it is stored (`front.Address`): case is folded
+   * and space trimmed here.
+   *
+   * @generated from field: string address = 1;
+   */
+  address: string;
+
+  /**
+   * As a List's: 20 unless said, 100 at most.
+   *
+   * @generated from field: int32 size = 2;
+   */
+  size: number;
+
+  /**
+   * As a List's: the `next` of the page before. The order is the address's
+   * rows, as they were made.
+   *
+   * @generated from field: string after = 3;
+   */
+  after: string;
+};
+
+/**
+ * Describes the message roster.FrontWhoseAddressRequest.
+ * Use `create(FrontWhoseAddressRequestSchema)` to create a new message.
+ */
+export const FrontWhoseAddressRequestSchema: GenMessage<FrontWhoseAddressRequest> = /*@__PURE__*/
+  messageDesc(file_app_front, 4);
+
+/**
+ * @generated from message roster.FrontWhoseAddressResponse
+ */
+export type FrontWhoseAddressResponse = Message<"roster.FrontWhoseAddressResponse"> & {
+  /**
+   * @generated from field: repeated roster.FrontAddressee items = 1;
+   */
+  items: FrontAddressee[];
+
+  /**
+   * Where the next page begins, and empty after the last.
+   *
+   * @generated from field: string next = 2;
+   */
+  next: string;
+};
+
+/**
+ * Describes the message roster.FrontWhoseAddressResponse.
+ * Use `create(FrontWhoseAddressResponseSchema)` to create a new message.
+ */
+export const FrontWhoseAddressResponseSchema: GenMessage<FrontWhoseAddressResponse> = /*@__PURE__*/
+  messageDesc(file_app_front, 5);
+
+/**
+ * FrontAddressee is somebody who has the address in one tenant: a person not
+ * erased, not suspended, of a tenant not closed, by an address not erased.
+ *
+ * @generated from message roster.FrontAddressee
+ */
+export type FrontAddressee = Message<"roster.FrontAddressee"> & {
+  /**
+   * @generated from field: bytes tenant = 1;
+   */
+  tenant: Uint8Array;
+
+  /**
+   * @generated from field: bytes holder = 2;
+   */
+  holder: Uint8Array;
+
+  /**
+   * Whether the address is proved there.
+   *
+   * **That tenant's word**, and no more: a tenant's administrator can make an
+   * address proved on their own say (`docs/usage/wide-grants.md`,
+   * `EmailService/Attest`). So the answer is for a list somebody then signs in
+   * from, and it is **no evidence of who anybody is**. An address not proved
+   * is answered too, and said so: an invitation is one, and so is an address
+   * somebody typed onto their own account.
+   *
+   * And whoever asks has to have had the address proved to itself first --
+   * the person signed in to it, by a link to that mailbox or a provider that
+   * vouched for it -- or it tells one person where another works.
+   *
+   * @generated from field: bool proved = 3;
+   */
+  proved: boolean;
+};
+
+/**
+ * Describes the message roster.FrontAddressee.
+ * Use `create(FrontAddresseeSchema)` to create a new message.
+ */
+export const FrontAddresseeSchema: GenMessage<FrontAddressee> = /*@__PURE__*/
+  messageDesc(file_app_front, 6);
+
+/**
  * FrontService is what a front door asks before it knows anything.
  *
  * # Why it is not `HostService.Get`
@@ -160,6 +262,47 @@ export const FrontService: GenService<{
     methodKind: "unary";
     input: typeof FrontWhereFromRequestSchema;
     output: typeof FrontWhereFromResponseSchema;
+  },
+  /**
+   * WhoseAddress is every tenant somebody has this address in, and who they
+   * are there.
+   *
+   * For a service above many tenants -- a portal where somebody signs in once
+   * and sees their workspaces -- which has to learn the tenants a person is in,
+   * and not only the ones it put them in (#707). Asked of an address and not
+   * of an account at a provider: an issuer and a subject do not always name
+   * one account, a tenant that signs people in by a password has none to
+   * match, and somebody entered and not yet arrived has none either. An
+   * address covers the three -- whoever entered them wrote it, and a sign-in
+   * through a provider records the one it vouched for (`EmailService/Attest`).
+   *
+   * # It is the lookup with no tenant, and it signs nobody in
+   *
+   * `VouchWho` takes no address alone, since a lookup that names no tenant is
+   * one a front door that forgot which tenant it serves answers a sign-in
+   * wrongly by. This answers no sign-in: its answer is a list somebody then
+   * signs in from, and every sign-in still names its tenant. And it answers
+   * identifiers and no row, as the two above do.
+   *
+   * # Asked across every tenant, so only by what reads every tenant
+   *
+   * A deployment's key as itself, and the deployment's own work in process.
+   * Anybody else -- a tenant's key or person, a deployment key narrowed with
+   * `roster-at`, a session -- is `PermissionDenied`: inside the wall there is
+   * one tenant and the question spans them all. A wide grant
+   * (`docs/usage/wide-grants.md`): it reads as *may look an address up* and is
+   * in which of every customer's organisations somebody is.
+   *
+   * Each holder answered is a row of the access record, under their tenant,
+   * naming the key; an address nobody has here is an empty answer, never
+   * `NotFound`.
+   *
+   * @generated from rpc roster.FrontService.WhoseAddress
+   */
+  whoseAddress: {
+    methodKind: "unary";
+    input: typeof FrontWhoseAddressRequestSchema;
+    output: typeof FrontWhoseAddressResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_app_front, 0);

@@ -325,6 +325,16 @@ var handsOver = []handedOver{
 			"their tenant closed -- of everybody of every tenant, and no row of the access record is written for it",
 	},
 	{
+		// A deployment's key as itself and nobody else (`server/front`,
+		// `WhoseAddress`): held by a customer it answers nothing, so it is
+		// said of the deployment alone.
+		grant:   "frontservicewhoseaddress",
+		methods: []string{app.FrontService_WhoseAddress_FullMethodName},
+		readsAs: "may look an address up",
+		deployment: "in which of every customer's organisations somebody is, and who they are there: every " +
+			"tenant an address is in, proved there or not, and an address proved is that tenant's word",
+	},
+	{
 		// `mayGrant` reads what the caller's **holder** is bound, and not the
 		// list of the credential that asks: it is how a terminal is signed in
 		// (`account`, the device grant). Said of the tenant, where a key is

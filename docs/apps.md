@@ -481,6 +481,14 @@ which is refused as itself and answered as whoever each tenant nominated (#74).
 An app that has to learn which tenants it serves adds one method:
 `--allow /roster.NominationService/List` (§ *One client for all three*).
 
+An app above many tenants that shows somebody **their** tenants -- a portal
+listing *my workspaces* -- asks `FrontService/WhoseAddress` with its key as
+itself: every tenant an address is on a person's row in, the holder there, and
+whether the address is proved there, which is that tenant's word. It is a wide
+grant (`usage/wide-grants.md`), every customer's people by address, so the app
+asks it only of an address its person has proved to it first, and the list it
+draws is where they may sign in, each sign-in naming its tenant.
+
 Three things follow from the nomination being found by the key.
 
 - **A key nobody nominated is refused.** It does not borrow whoever a name

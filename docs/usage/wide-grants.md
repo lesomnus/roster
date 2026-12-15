@@ -38,6 +38,7 @@ of roster once, as what it is ([below](#what-says-so-when-one-is-granted)).
 | [`AuditService`](#auditservice) | *may read the audit log* | what every write said, of every row |
 | [`HolderService/SignsIn`](#holderservicesignsin) | *may see how somebody signs in* | everybody's keys and sessions, by name |
 | [`SyncService/Watch`](#syncservicewatch) | *may hear when a sign-in stops being good* | when everybody in sight is suspended, erased, signed out or closed, unrecorded |
+| [`FrontService/WhoseAddress`](#frontservicewhoseaddress) | *may look an address up* | in which of every customer's organisations somebody is |
 | [A deployment key](#a-deployment-key) | a key for one app | its list, in every tenant |
 | [A key that mints keys](#a-key-that-mints-keys) | a key that lists one method | everything its holder holds |
 | [A directory's key](#a-directorys-key) | a sync job | makes people, writes anybody's profile, reads everybody's addresses and accounts, and suspends the last administrator |
@@ -359,6 +360,34 @@ the tenant, everybody of it. No row travels on it, and no row of the access
 record is written for it, so who was told of whom is not on the record.
 
 **It is for** an app's own key, and not for a person.
+
+### `FrontService/WhoseAddress`
+
+**Reads as** *may look an address up*. **Is** in which of every customer's
+organisations somebody is, and who they are in each: every tenant the address
+is on a person's row in, by identifier, and whether it is proved there. It is
+answered to a deployment's key as itself and to nothing else -- a customer's
+key, a person, and a deployment key narrowed with `roster-at` are refused
+(`TestOnlyADeploymentKeyAsItselfIsToldWhoseAnAddressIs`) -- so it is held on
+the deployment's own plane, and there it is every tenant.
+
+`proved` is each tenant's own word. Whoever administers a tenant may write an
+address onto anybody of it and say it proved ([`EmailService/Attest`](#emailserviceattest)),
+so the answer is a list somebody signs in from, and no evidence of who anybody
+is. And an address nobody proved is answered too: an invitation is one, and so
+is an address somebody typed onto their own account.
+
+> A portal is minted a key with it to show somebody their workspaces, and asks
+> of whatever address is typed into its search box. Whoever types
+> `cfo@contoso.example` learns every customer that person is in.
+
+Each holder answered is a row of the access record, under their tenant, naming
+the key, and the row keeps no address
+(`TestWhoseAnAddressIsIsOnTheRecordOfEachTenantAndSaysNoAddress`).
+
+**It is for** a service above many tenants, which asks it only of an address
+its person has proved to it first -- signed in to it, by a link to that mailbox
+or a provider that vouched for it.
 
 ## Keys
 

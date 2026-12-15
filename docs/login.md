@@ -1678,6 +1678,13 @@ naming a tenant is one a front door that forgot to think about which one compile
 wrong answer for -- which is the same reason the tenant is in `Identity`'s key
 rather than checked afterwards.
 
+`FrontService/WhoseAddress` takes an address alone, and is not this. It signs
+nobody in: it answers a deployment's key, and nobody of a tenant, every tenant
+the address is on somebody's row in, for a list somebody then picks a tenant
+from -- and the sign-in that follows names the tenant picked, as every sign-in
+does. What it answers is no evidence of who anybody is: whether an address is
+proved there is each tenant's own word (`front.proto`, `FrontAddressee`).
+
 ### And only an address somebody has checked
 
 The row has to carry `date_verified`, or it names nobody. Which is the rule #42
@@ -1727,6 +1734,14 @@ service and to beta's, and those are two Holders with two histories and two sets
 permissions. Nothing here relates them, and nothing should -- a row that spanned
 tenants would have no owner, no answer to who may erase it, and no tenant whose
 trail it belongs to.
+
+What a service above many tenants may ask is where somebody is:
+`FrontService/WhoseAddress` answers a deployment's key each tenant an address is
+on a person's row in, and the holder there (#707). It is a read and no row, so
+nothing relates the two holders afterwards, and it is no lookup a sign-in is
+answered by: a front door still learns its tenant from the name the browser
+arrived at, and answering a sign-in for the wrong tenant stays what a lookup
+with no tenant is refused for.
 
 Within one tenant, the opposite is on purpose: `Identity` is one-to-many, so the
 same human arriving through Entra on Monday and GitHub on Saturday lands on one

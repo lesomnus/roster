@@ -15,7 +15,8 @@ import (
 )
 
 // newCmdFront is `roster front`: the two questions a front door asks before it
-// knows who anybody is.
+// knows who anybody is, and the one a service above many tenants asks of an
+// address.
 //
 // They are worth a command because they are the questions an operator debugs
 // with. "Why does this name not resolve" and "where do we send @contoso.com"
@@ -37,6 +38,7 @@ func newCmdFront(c *cmd.Config) *xli.Command {
 		Commands: xli.Commands{
 			newCmdFrontWhoseHost(c),
 			newCmdFrontWhereFrom(c),
+			newCmdFrontWhoseAddress(c),
 		},
 	}
 }
@@ -129,6 +131,59 @@ func newCmdFrontWhereFrom(c *cmd.Config) *xli.Command {
 			// about -- and it prints as one, because a front door that learns
 			// nothing offers whatever it offers everybody.
 			cl.Printf("%s\n", v.GetProvider())
+
+			return next(ctx)
+		}),
+	}
+}
+
+// newCmdFrontWhoseAddress is `roster front whose-address`: every tenant an
+// address is in, a line each -- the tenant, the holder there, and whether the
+// address is proved there -- every page of it. Answered to a deployment key
+// as itself and refused to anything else, as `FrontService/WhoseAddress` is.
+func newCmdFrontWhoseAddress(c *cmd.Config) *xli.Command {
+	return &xli.Command{
+		Name:  "whose-address",
+		Brief: "every tenant somebody has an address in, and who they are there",
+
+		Args: arg.Args{
+			&arg.String{Name: "ADDRESS", Brief: "the address; case is folded"},
+		},
+
+		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
+			conn, err := fronting(ctx, c)
+			if err != nil {
+				return err
+			}
+
+			addr, _ := arg.Get[string](cl, "ADDRESS")
+			if addr == "" {
+				return invocation(errors.New("ADDRESS: which address"))
+			}
+
+			f := app.NewFrontServiceClient(conn)
+			for after := ""; ; {
+				v, err := f.WhoseAddress(ctx, app.FrontWhoseAddressRequest_builder{Address: addr, After: after}.Build())
+				if err != nil {
+					return err
+				}
+
+				// Identifiers, as the RPC answers them, and whether it is
+				// that tenant's word that the address is theirs.
+				for _, a := range v.GetItems() {
+					t, _ := pdid.From(a.GetTenant())
+					h, _ := pdid.From(a.GetHolder())
+					proved := "unproved"
+					if a.GetProved() {
+						proved = "proved"
+					}
+					cl.Printf("%s %s %s\n", t, h, proved)
+				}
+
+				if after = v.GetNext(); after == "" {
+					break
+				}
+			}
 
 			return next(ctx)
 		}),

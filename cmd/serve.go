@@ -1550,10 +1550,12 @@ func (s *Server) Grpc(ctx context.Context, c Config, opts ...grpc.ServerOption) 
 		vouch.WithKeys(s.Keyring), vouch.WithLeaving(mine), vouch.WithGate(s.policy())))
 
 	// What a front door asks before it knows anything, and therefore through
-	// the server the wall was never installed on. Neither RPC answers with a
-	// row -- one identifier or one provider name -- which is what keeps that
-	// from being a hole; `server/front` says it at length.
-	app.RegisterFrontServiceServer(g, front.New(s.Ungated))
+	// the server the wall was never installed on. No RPC answers with a row --
+	// one identifier, one provider name, or a tenant and a holder by
+	// identifier -- which is what keeps that from being a hole;
+	// `server/front` says it at length. And the database beside it, for the
+	// one question across every tenant, `WhoseAddress` ([Addressed]).
+	app.RegisterFrontServiceServer(g, front.New(s.Ungated, front.WithAddressed(Addressed(s.Ent))))
 
 	// And the door a **roster user** signs in at, where this deployment serves
 	// one. Registered rather than served-and-refusing: a method that answers no
