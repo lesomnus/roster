@@ -289,6 +289,12 @@ type Rules struct {
 	// attempted. See [Releasing].
 	Releasing Releasing
 
+	// Fronting writes, in a tenant just given a name, what the front doors
+	// this deployment runs need there. Nil is a stack whose deployment runs
+	// none, or that cannot say, and a name is then written alone. See
+	// [Fronting].
+	Fronting Fronting
+
 	// Held is the same union as [Rules.Holding] at one app, in the shape a
 	// page reads: the method patterns, the sites, and whether a binding
 	// reaches the whole tenant. It is what `Holder.Reaches` answers with and,
@@ -415,6 +421,39 @@ type Borrower func(ctx context.Context, key pdid.Id) (pdid.Id, error)
 // ordinary case, and a function that refused it would make the caller ask first,
 // which is a read that the insert already answers.
 type Releasing func(ctx context.Context, drv dialect.Driver, name string) error
+
+// Fronting writes what the front doors this deployment runs need in a tenant
+// that has just been given a name, on `drv`, the transaction the name is
+// written in.
+//
+// # Why writing a name completes a tenant
+//
+// A tenant is signed in to only where it has nominated the front doors' keys:
+// a holder of the Login App's and of the account app's, a role each, a binding
+// each, and the nomination that answers the door's key as that holder there.
+// Those were written by `roster login provision`, `roster account provision`
+// and `roster serve`'s start, for every tenant with a name -- so a tenant given
+// its first name while roster ran was refused at its sign-in until something
+// restarted (#706). A tenant with a name and no front door is not a smaller
+// tenant but an unfinished one, which is CLAUDE.md's *completing* branch: the
+// rows go in the write that gives the name, on both roads to one, whoever
+// writes it ([coreHost.Add]).
+//
+// # Why a function, and the driver
+//
+// What is written is the deployment's own work and not the caller's: a
+// tenant's administrator proving a name does not hold, and is not asked to
+// hold, what the Login App's role names. So it is written through the server
+// with no wall, which this package is never handed ([Releasing]'s reason); and
+// which front doors there are is a question about the control plane, which is
+// another database and is built after this stack (`cmd`, as for [Borrower]).
+// It takes the driver for `Releasing`'s reason: the row and what completes it
+// are one transaction, and a failure of either leaves neither.
+//
+// `tenant` is the tenant the name was written into. A tenant already
+// nominated in is left as it is: `provision` and a start rewrite a role's
+// list, and a name does not.
+type Fronting func(ctx context.Context, drv dialect.Driver, tenant pdid.Id) error
 
 // Held is what somebody may call and where at the app `of`, as the gate
 // decides it at roster: of the roles that name that app's methods, and

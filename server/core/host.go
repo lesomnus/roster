@@ -91,6 +91,13 @@ func (s Core) Host() app.HostServiceServer { return coreHost{s, s.Next().Host()}
 // And a tenant cannot reach the other road by naming somebody else's tenant: the
 // gate refuses an `Add` whose edges point into a tenant the caller cannot see,
 // which is what `cmd/foreignedge_test.go` is about.
+//
+// # And either road completes the tenant
+//
+// In the same transaction as the row, the front doors this deployment runs are
+// nominated in the tenant ([Fronting]), whoever wrote it, and a failure of that
+// refuses the name. A tenant with a name and no front door is an unfinished
+// one, and it was until something restarted (#706).
 func (s coreHost) Add(ctx context.Context, req *app.HostAddRequest) (*app.Host, error) {
 	if err := s.acrossTheTenant(ctx, app.HostService_Add_FullMethodName); err != nil {
 		return nil, err
@@ -105,7 +112,26 @@ func (s coreHost) Add(ctx context.Context, req *app.HostAddRequest) (*app.Host, 
 	if !own {
 		// `date_proved` stays unset, which is the row saying nobody proved it.
 		// The trail says who wrote it.
-		return s.HostServiceServer.Add(ctx, req)
+		if s.rules.Fronting == nil {
+			return s.HostServiceServer.Add(ctx, req)
+		}
+
+		// And the front doors nominated in its tenant, in the same
+		// transaction ([Fronting]): a refusal of either leaves neither. In
+		// one opened here, or in the one this stack already runs on.
+		var v *app.Host
+		if err := s.atomicallyOn(ctx, "write a name and what its tenant's front doors need as one", func(next app.Server, drv dialect.Driver) error {
+			var err error
+			if v, err = next.Host().Add(ctx, req); err != nil {
+				return err
+			}
+
+			return s.front(ctx, drv, v)
+		}); err != nil {
+			return nil, err
+		}
+
+		return v, nil
 	}
 
 	return s.proved(ctx, req)
@@ -266,6 +292,14 @@ func (s coreHost) proved(ctx context.Context, req *app.HostAddRequest) (*app.Hos
 		return nil, err
 	}
 
+	// The front doors nominated in the tenant, as on the other road
+	// ([Fronting]): the deployment's work, in this transaction.
+	if s.rules.Fronting != nil {
+		if err := s.front(ctx, drv, v); err != nil {
+			return nil, err
+		}
+	}
+
 	// Spent by an erase, the way a `Continuation` is: *used* is *not there*, so
 	// there is no second column recording the same fact.
 	if _, err := next.HostProof().Erase(ctx,
@@ -278,6 +312,36 @@ func (s coreHost) proved(ctx context.Context, req *app.HostAddRequest) (*app.Hos
 	}
 
 	return v, nil
+}
+
+// front is [Rules.Fronting] for the tenant the name `v` was written into, on
+// `drv`, the transaction that wrote it.
+//
+// Its failure is the caller's, since the name is refused with it: a status as
+// it was said, and anything else as `Internal`, with what failed in the log.
+// That is the deployment's own work going wrong, and its words -- a row of
+// the tenant's, the control plane's -- are for the operator who reads the log,
+// not for whoever wrote the name.
+func (s coreHost) front(ctx context.Context, drv dialect.Driver, v *app.Host) error {
+	t, err := pdid.From(v.GetTenant().GetId())
+	if err != nil {
+		return err
+	}
+
+	err = s.rules.Fronting(ctx, drv, t)
+	if err == nil {
+		return nil
+	}
+	if _, ok := status.FromError(err); ok {
+		return err
+	}
+
+	log.From(ctx).ErrorContext(ctx, "host: could not write what the front doors need in the tenant a name was given to",
+		slog.String("name", v.GetName()), slog.Any("err", err))
+
+	return status.Errorf(codes.Internal,
+		"%s: not written, since what this deployment's front doors need in its tenant could not be written with it; "+
+			"what failed is in this deployment's log, for a roster operator to read", v.GetName())
 }
 
 func (s coreHost) Patch(ctx context.Context, req *app.HostPatchRequest) (*app.Host, error) {

@@ -26,12 +26,20 @@ import (
 // transaction, cannot make the writes one, and is refused: `what` says what it
 // will not do.
 func (s Core) atomically(ctx context.Context, what string, fn func(next app.Server) error) error {
+	return s.atomicallyOn(ctx, what, func(next app.Server, _ dialect.Driver) error { return fn(next) })
+}
+
+// atomicallyOn is [Core.atomically] for a rule that also hands the
+// transaction on, to a function of [Rules] that writes on its driver
+// ([Fronting]): `fn` is told the driver its writes are on, whichever
+// transaction that is.
+func (s Core) atomicallyOn(ctx context.Context, what string, fn func(next app.Server, drv dialect.Driver) error) error {
 	if s.drv == nil {
 		if s.tx == nil {
 			return status.Errorf(codes.Unimplemented, "this server cannot open a transaction, so it will not %s", what)
 		}
 
-		return fn(s.Next())
+		return fn(s.Next(), s.tx)
 	}
 
 	drv, tx, err := dialect.BeginTx(ctx, s.drv)
@@ -44,7 +52,7 @@ func (s Core) atomically(ctx context.Context, what string, fn func(next app.Serv
 	if err != nil {
 		return err
 	}
-	if err := fn(next); err != nil {
+	if err := fn(next, drv); err != nil {
 		return err
 	}
 

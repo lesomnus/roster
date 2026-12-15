@@ -36,9 +36,11 @@ import (
 // The ones with a `Host` row. A tenant that registered a name is a tenant a
 // front door fronts (#42), so *who do we front* is a query and not a list. A
 // tenant with no name yet is unreachable from a browser whatever key the app
-// holds, so there is nothing to nominate in, and one that registers a name after
-// this ran is nominated in on the next run -- which the running app then finds
-// for itself, by its own nominations, without a restart.
+// holds, so there is nothing to nominate in, and one that registers its first
+// name after this ran is nominated in by the write that gives the name, by the
+// same function ([nominateIn], `cli/complete.go`) -- which the running app then
+// finds for itself, by its own nominations, without a restart. This still walks
+// every tenant: it is what rewrites a role for a release, and what repairs.
 //
 // # Where the key goes
 //

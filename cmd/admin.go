@@ -539,6 +539,9 @@ func (s *Server) GrpcAdmin(ctx context.Context, c Config, opts ...grpc.ServerOpt
 //
 // And `TenantOf`, which is of whom a customer's delegation was issued to: on
 // the control plane nobody of a customer's is anybody.
+//
+// And `Fronting`, which is what completes a customer's tenant given a name
+// ([Completing]): this process's front doors, through the data plane.
 func adminRules(s *Server) core.Rules {
 	r := Rules(s.Control.Ent)
 	r.Held = HeldAt(s.Ent, s.policySources...)
@@ -550,6 +553,7 @@ func adminRules(s *Server) core.Rules {
 	r.Bound = Bound(s.Ent)
 	r.Unsited = Unsited(s.Ent)
 	r.Serves = Serves(s.served)
+	r.Fronting = s.completes.front
 
 	return r
 }

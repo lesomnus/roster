@@ -1231,9 +1231,10 @@ binding, and the nomination that answers the key as that holder -- with the toke
 kept in memory. That is one replica, and a restart is a rotation: the
 account page asks everybody to sign in again, which is all a rotation costs, since
 the key is a row like any other whichever way it was made. A tenant that registers
-a name later is nominated in at the next start, and the account app finds it at
-a request for that name without one, once five seconds have passed since it
-last read its tenants: a name pointed at the app by a tenant that never
+its first name later is nominated in by the write that gives it the name, with
+nothing restarted (§ *The key cannot exist before this has run once*), and the
+account app finds it at a request for that name without one, once five seconds
+have passed since it last read its tenants: a name pointed at the app by a tenant that never
 nominated it would otherwise have it list every nomination again at each
 request. In five processes nothing is made
 for you: each `provision` writes its keys into a directory the app's own process
@@ -1245,6 +1246,11 @@ it was missing, or both apps' `FrontService/WhereFrom`, which a tenant at
 `config.enrol: domains` is read with -- is a restart in one process and
 `provision` run again in five. So is an `enrol` moved to `domains` or
 `enrolling`, which is what puts `HolderService/Add` on the role.
+A tenant given its first name is nominated in by the process that writes the
+name -- `serve`, or a command at the box -- with the role's list as **that**
+process reads `login.enrol` and `account.enrol`. So in five processes those two
+settings are in `serve`'s file as well as each app's, or a role written there
+lacks `HolderService/Add` until the next `provision`.
 The directory's key is still yours to write either way:
 `roster --as admin control key add --allow /roster.NominationService/List directory`, and
 `roster app install --tenant … --allow … directory` in each tenant it serves.
@@ -1330,8 +1336,9 @@ names no setting is said on standard error as a misspelt one is.
 ### The key cannot exist before this has run once
 
 `roster login serve` refuses to start without its deployment key, and the key
-answers in a tenant only once this has nominated it there -- which takes a
-tenant, which somebody makes after the first boot.
+answers in a tenant only once it is nominated there: by this, in every tenant
+with a name when it runs, and in a tenant given its first name afterwards by the
+write that gives the name.
 
 ```sh
 roster login provision --out /run/roster-login
@@ -1356,6 +1363,15 @@ number of names it has, and it touches no other app's nomination: two
 roster-hosted apps arriving at one name are two nominations, not one field to
 fight over (#73).
 
+**And in the write that gives a tenant its first name** (#706): whoever writes
+it -- an operator at the admin console, a command at the box, a file applied, a
+tenant proving its own -- the same rows are written in that tenant, in the same
+transaction, for each front door whose holder this has made on the control
+plane; a failure refuses the name. They are the deployment's work and not the
+caller's, so a tenant administrator proving a name holds nothing of the Login
+App's role for it, and gains nothing by it. A tenant already nominated in is not
+touched by a further name: this, and a start, are what rewrite a role's list.
+
 A deployment with no names yet is **said and not refused**, because this runs on
 every start and a fresh volume has nothing to nominate. It replaces rather than
 adds -- a key cannot be read back, so a restart is a rotation -- and it writes
@@ -1369,17 +1385,19 @@ that does not carry the label it writes on what it makes
 not: that tenant is skipped and said on stderr, and nothing of it is written.
 The account app's provisioning is the same under `account`.
 
-**A tenant's first name declared in `resources:` is nominated in on the next
-start, not this one.** This runs *before* the server, and the server is what
-applies `resources:` -- so the pass that would nominate in a tenant that has just
-got its first `Host` row happens before the row exists, and the tenant has no
-`Nomination` for the key. A flow for it then resolves to a tenant and is refused
-at the next read, of what that tenant is called -- before a form is drawn, as
-*this login is not working* -- because `keys.At` will not answer as the key for
-a tenant that nominated nobody for it. One restart fixes it. A further name for a tenant
-already nominated in works on the start that applies it, and a deployment that
-adds names by hand rather than by file does not have it at all: write the row,
-and the next start nominates.
+**A tenant's first name declared in `resources:` is nominated in on the start
+that applies it where the app's holder is at the control plane when the file is
+applied.** This makes that holder with the key, so where it runs before the
+server -- an init container -- the write that gives the name nominates (#706).
+Not at the very first start of a fresh deployment where the key is made after
+the file is applied: the write finds no holder to nominate for, and the tenant
+has no `Nomination` for the key. A flow for it then resolves to a tenant and is
+refused at the next read, of what that tenant is called -- before a form is
+drawn, as *this login is not working* -- because `keys.At` will not answer as
+the key for a tenant that nominated nobody for it. One restart fixes it. In one
+process the key made at start is made after the file is applied, and the pass
+made with it walks every tenant with a name then, the new one included. A name
+written by hand rather than by file is nominated in the write, as above.
 
 Beside the process is where it belongs: an `initContainer` in Kubernetes, a line
 before `ExecStart` on a box. `deploy/` is that, as manifests.
