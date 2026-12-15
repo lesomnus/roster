@@ -220,8 +220,9 @@ walk skip "$@"
 # And an API the demo client is not registered for. Hydra compares a requested
 # audience with the registration as a URL, and these are URNs -- a scheme and
 # nothing else -- so it lets any of them through for a client registered for
-# one. The Login App is what refuses it, and this is that refusal against a
-# real Hydra rather than the harness's.
+# one. The Login App is what refuses it, at `GET /consent` before any screen
+# is drawn, and this is that refusal against a real Hydra rather than the
+# harness's. A device asking one is `docker/device.sh`'s last step.
 echo
 echo "== and an API the client is not registered for"
 docker compose run --rm --no-deps --entrypoint /usr/local/bin/flow.sh \

@@ -266,7 +266,9 @@ sign_in() {
 	# The walk that asks for an API this client is not registered for, which
 	# Hydra lets through when the audiences are URNs -- it compares them as URLs,
 	# and a URN is a scheme and nothing else. The Login App refuses it at
-	# consent, by name (`login/login.go`, `grant`).
+	# `GET /consent`, by name, before it decides whether a screen is drawn --
+	# so under `ask` too this is the redirect and no screen (`login/login.go`,
+	# `consent` and `stray`).
 	if [ -n "${EXPECT_REFUSED:-}" ]; then
 		case "${l}" in
 		*error=invalid_target*)

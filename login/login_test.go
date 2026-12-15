@@ -84,6 +84,7 @@ type hydra struct {
 	registered map[string][]string // client -> registered
 	granted    []string
 	refusal    string
+	refusals   map[string]int // challenge -> how often a consent was refused
 
 	// What else a challenge's authorization request carried, which a real
 	// Hydra keeps in `request_url` with the rest of it.
@@ -128,6 +129,7 @@ func newHydra(t *testing.T) *hydra {
 
 		audience:   map[string][]string{},
 		registered: map[string][]string{},
+		refusals:   map[string]int{},
 		asking:     map[string]url.Values{},
 		scope:      map[string][]string{},
 
@@ -297,6 +299,7 @@ func newHydra(t *testing.T) *hydra {
 
 		h.mu.Lock()
 		h.rejected, h.refusal = true, body.Error
+		h.refusals[r.URL.Query().Get("consent_challenge")]++
 		h.mu.Unlock()
 
 		writeJson(w, map[string]string{"redirect_to": "/denied"})
@@ -545,6 +548,14 @@ func (h *hydra) times(subject string) int {
 	}
 
 	return n
+}
+
+// refusedConsent is how often a consent challenge was answered with a refusal.
+func (h *hydra) refusedConsent(challenge string) int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	return h.refusals[challenge]
 }
 
 func (h *hydra) said() (int, bool) {

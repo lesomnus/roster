@@ -57,6 +57,16 @@ import (
 // and a sign-in were a device granted, with nothing anywhere having named it
 // (#278).
 //
+// Unless what it asks is refused anyway. An audience its client is not
+// registered for is refused at `GET /consent`, before the screen asks anybody
+// to allow it: the issuer is told, `invalid_target`, the page is served and not
+// a redirect to the issuer -- whose answer to a browser sent on with a device's
+// refusal is a bare `400` -- and `/flow` answers it `403`, so the page draws
+// *this login is not working*. It was refused after the person clicked allow.
+// The device itself goes on being answered `authorization_pending` until its
+// code runs out: how the issuer ends a device's request is the issuer's, and
+// nothing here knows it.
+//
 // # And which tenant a device flow is about
 //
 // The client's **registered** redirect, which is `arrivedAt`'s fallback and the

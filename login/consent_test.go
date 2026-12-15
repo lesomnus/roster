@@ -2,6 +2,7 @@ package login_test
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/url"
 	"testing"
@@ -220,5 +221,109 @@ func TestADeviceIsGrantedOnAScreen(t *testing.T) {
 		x.NoError(err)
 		defer res.Body.Close()
 		x.Equal(http.StatusSeeOther, res.StatusCode)
+	})
+}
+
+// TestAnAudienceIsRefusedBeforeAnybodyIsAskedToAllowIt: a consent for an
+// audience its client is not registered for is refused at `GET /consent`,
+// before a screen asks anybody anything.
+//
+// It was refused at `POST /consent`, after the person had been drawn a screen
+// naming the client and its scopes and had clicked allow: under `ask` for a
+// client's redirect, and for a device's flow always, since a device's consent
+// is always a screen. And a device's browser was then sent on to the issuer,
+// which answers a browser it is sent with that refusal with a bare `400`.
+//
+// Now a flow its client sent goes back to it with `invalid_target` and no
+// screen, under `ask` as under `skip`; and a device's is told to the issuer and
+// served the page, whose `/flow` answers `403` -- *this login is not working*,
+// which is so: the client's registration, or the app that asked, is what has
+// to change.
+func TestAnAudienceIsRefusedBeforeAnybodyIsAskedToAllowIt(t *testing.T) {
+	// asks is a flow, signed in, whose consent asks an API its client is not
+	// registered for.
+	asks := func(t *testing.T, how login.Consent, raise func(h *hydra)) (*deployment, *http.Client) {
+		t.Helper()
+		d := serveWith(t, how)
+		b := d.browser(t)
+		raise(d.hydra)
+		d.hydra.mu.Lock()
+		d.hydra.registered["contoso-web"] = []string{"urn:example:api:loft"}
+		d.hydra.registered["contoso-tv"] = []string{"urn:example:api:loft"}
+		d.hydra.audience["c1"] = []string{"urn:example:api:levyan"}
+		d.hydra.mu.Unlock()
+
+		_, code := d.signIn(t, b, "c1", "erin", password)
+		require.Equal(t, http.StatusOK, code)
+
+		return d, b
+	}
+	client := func(h *hydra) { h.raise("c1", "contoso-web") }
+	device := func(h *hydra) { h.printedFor("c1", "contoso-tv") }
+
+	// strayed is `/flow` for the challenge: 403, with the sentence the client
+	// was refused with.
+	strayed := func(t *testing.T, d *deployment, b *http.Client) {
+		t.Helper()
+		x := require.New(t)
+
+		res, err := b.Get(d.app.URL + "/flow?consent_challenge=c1")
+		x.NoError(err)
+		defer res.Body.Close()
+		body, err := io.ReadAll(res.Body)
+		x.NoError(err)
+		x.Equal(http.StatusForbidden, res.StatusCode, "a page was told what to draw for a consent this app will not grant")
+		x.Contains(string(body), "urn:example:api:levyan is not an audience client")
+	}
+
+	t.Run("a client's redirect, under ask, goes back to it with no screen", func(t *testing.T) {
+		x := require.New(t)
+		d, b := asks(t, login.Ask, client)
+
+		res, err := b.Get(d.app.URL + "/consent?consent_challenge=c1")
+		x.NoError(err)
+		defer res.Body.Close()
+		x.Equal(http.StatusSeeOther, res.StatusCode, "somebody was asked to allow what is refused whatever they answer")
+		x.Equal("/denied", res.Header.Get("Location"))
+
+		d.hydra.mu.Lock()
+		x.Equal("invalid_target", d.hydra.refusal)
+		d.hydra.mu.Unlock()
+		x.Equal(1, d.hydra.refusedConsent("c1"))
+		_, claims := d.hydra.told()
+		x.Nil(claims)
+	})
+
+	t.Run("a device's is told to the issuer and its page cannot go on", func(t *testing.T) {
+		x := require.New(t)
+		d, b := asks(t, login.Skip, device)
+
+		res, err := b.Get(d.app.URL + "/consent?consent_challenge=c1")
+		x.NoError(err)
+		res.Body.Close()
+		x.Equal(http.StatusOK, res.StatusCode, "a device's browser was not served the page")
+		x.Empty(res.Header.Get("Location"), "a device's browser was sent on to the issuer")
+
+		d.hydra.mu.Lock()
+		x.Equal("invalid_target", d.hydra.refusal)
+		d.hydra.mu.Unlock()
+		x.Equal(1, d.hydra.refusedConsent("c1"))
+		_, claims := d.hydra.told()
+		x.Nil(claims)
+
+		// And asked twice, as a page may, it tells the issuer nothing more.
+		strayed(t, d, b)
+		strayed(t, d, b)
+		x.Equal(1, d.hydra.refusedConsent("c1"), "the issuer was told again")
+	})
+
+	t.Run("and flow answers the same with no consent asked before it", func(t *testing.T) {
+		for name, raise := range map[string]func(*hydra){"a client's": client, "a device's": device} {
+			t.Run(name, func(t *testing.T) {
+				d, b := asks(t, login.Ask, raise)
+				strayed(t, d, b)
+				require.Zero(t, d.hydra.refusedConsent("c1"), "a page asking about a consent told the issuer something")
+			})
+		}
 	})
 }

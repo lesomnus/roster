@@ -1134,6 +1134,35 @@ func (a *App) consent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// An audience its client is not registered for, refused before anything
+	// decides whether a screen is drawn: a screen would ask somebody to allow
+	// what this app is about to refuse whatever they answer.
+	//
+	// A flow its client sent goes back to that client with the refusal, as one
+	// nobody is asked about does, under `ask` as under `skip`. A device's is
+	// still served the page, and not sent to the issuer: what the issuer
+	// answers a browser it is sent with a device's refusal is a bare `400` of
+	// its own. The page asks `/flow`, which answers `403` for this challenge,
+	// and draws what it draws for an answer it cannot go on from: *an operator
+	// has to look at it*, which is so -- the client's registration, or the app
+	// that asked, is what has to change, and neither is the person's.
+	if aud := stray(v); aud != "" {
+		to, err := a.refuseTarget(r.Context(), v, aud)
+		if err != nil {
+			a.broken(w, r, err)
+
+			return
+		}
+		if sentByItsClient(v.Url) {
+			http.Redirect(w, r, to, http.StatusSeeOther)
+
+			return
+		}
+		a.page().ServeHTTP(w, r)
+
+		return
+	}
+
 	if (v.Skip || a.c.Consent == Skip) && sentByItsClient(v.Url) {
 		if to, ok := a.grant(w, r, v, o); ok {
 			http.Redirect(w, r, to, http.StatusSeeOther)
@@ -1235,6 +1264,15 @@ func (a *App) flow(w http.ResponseWriter, r *http.Request) {
 	if c := r.URL.Query().Get(consentChallenge); c != "" {
 		var req *consentRequest
 		if req, o, err = a.asking(ctx, c); err == nil {
+			// A consent this app will not grant is no screen to draw. Asked
+			// here and not remembered: `/flow` is a `GET` a page may ask
+			// twice, so it tells the issuer nothing, and it answers the same
+			// whether or not `GET /consent` refused the challenge first.
+			if aud := stray(req); aud != "" {
+				http.Error(w, strayWhy(req, aud), http.StatusForbidden)
+
+				return
+			}
 			client, scope = named(req.Client), req.Scope
 		}
 	} else if v, o, err = a.whose(ctx, r.URL.Query().Get(Challenge)); err == nil {
@@ -1437,16 +1475,21 @@ func (a *App) decide(w http.ResponseWriter, r *http.Request) {
 // registered for Loft's, it got levyan's and one that names nothing.
 // Compared here as strings, exactly, and anything else refused: the client is
 // sent back with `invalid_target` (RFC 8707) and nobody's token.
+//
+// Asked first at `GET /consent`, before a screen is drawn, so that nobody is
+// asked to allow what is refused after they do (`consent`). And asked here
+// again, by the same [stray]: a `POST /consent` needs no `GET` before it, and a
+// deployment's own page may never ask this app's. A yes for a challenge the
+// `GET` already refused -- which only a page that went on past `/flow`'s `403`
+// sends -- reads the request again and refuses it again: the issuer still
+// answers a consent request it was told is refused (v26.2.0, `docker/device.sh`),
+// which is also why `/flow` can answer `403` for one, and this app keeps no
+// state of a challenge to tell it was refused before.
 func (a *App) grant(w http.ResponseWriter, r *http.Request, v *consentRequest, o *tenant) (string, bool) {
 	ctx := r.Context()
 
-	for _, aud := range v.Audience {
-		if slices.Contains(v.Client.Audience, aud) {
-			continue
-		}
-
-		to, err := a.admin.refuseConsent(ctx, v.Challenge, "invalid_target",
-			fmt.Sprintf("%s is not an audience client %s is registered for", aud, v.Client.Id))
+	if aud := stray(v); aud != "" {
+		to, err := a.refuseTarget(ctx, v, aud)
 		if err != nil {
 			a.broken(w, r, err)
 
@@ -1536,6 +1579,39 @@ func (a *App) grant(w http.ResponseWriter, r *http.Request, v *consentRequest, o
 	}
 
 	return to, true
+}
+
+// stray is the first audience a consent asks for that its client is not
+// registered for, by its exact name, or nothing ([App.grant] says why exactly).
+func stray(v *consentRequest) string {
+	for _, aud := range v.Audience {
+		if !slices.Contains(v.Client.Audience, aud) {
+			return aud
+		}
+	}
+
+	return ""
+}
+
+// strayWhy is the sentence a stray audience is refused with: to the client,
+// through the issuer, and to a page that asks `/flow` about it.
+func strayWhy(v *consentRequest, aud string) string {
+	return fmt.Sprintf("%s is not an audience client %s is registered for", aud, v.Client.Id)
+}
+
+// refuseTarget tells the issuer a consent is refused for a stray audience,
+// `invalid_target`, and answers where it says the browser goes.
+//
+// And says so on this app's log. Without it the only trace was what the issuer
+// was told, and an operator sent to look by a person at *this login is not
+// working* -- which is what a device's person is drawn -- would find nothing
+// here: which client, which audience, and whether it was a device's flow, which
+// is the one that draws that screen.
+func (a *App) refuseTarget(ctx context.Context, v *consentRequest, aud string) (string, error) {
+	slog.WarnContext(ctx, "login: an audience its client is not registered for is refused",
+		"client", v.Client.Id, "audience", aud, "device", !sentByItsClient(v.Url))
+
+	return a.admin.refuseConsent(ctx, v.Challenge, "invalid_target", strayWhy(v, aud))
 }
 
 // asking is the consent request and the tenant it belongs to.
