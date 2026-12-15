@@ -15,8 +15,9 @@
 //
 // `ldap serve` is its caller for which tenants it fronts and as whom, read once
 // at start ([Tenancy.Serves], [Tenancy.LeftOut], [Tenancy.Bearer]), and writes
-// the key onto each call itself. The account app is this layer written again,
-// and is not its caller yet: making it so is a change with gates of its own.
+// the key onto each call itself. The account app is its caller for which
+// tenants it fronts, at start and again by [Tenancy.Bearer] for a tenant it
+// does not front yet, and writes the key onto each call itself too.
 //
 // # The three shapes, by the key's prefix
 //

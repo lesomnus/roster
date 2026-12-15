@@ -39,6 +39,7 @@ import (
 	rstr "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/keys"
 	"github.com/lesomnus/roster/server/vouch"
+	"github.com/lesomnus/roster/tenancy"
 )
 
 // deployment is a roster fronting two operators, and the account app in front
@@ -1179,6 +1180,9 @@ func TestATenantPutIntoTheAppLaterIsFrontedWithoutARestart(t *testing.T) {
 	}.Build())
 	x.NoError(err)
 
+	// Five seconds since the app last read its tenants, which is how soon it
+	// reads them again for a tenant it does not know.
+	account.Turn(t, tenancy.UnknownRetry)
 	code, body := d.browser(t, "northwind.test").do(t, http.MethodGet, "/providers", "", nil)
 	x.Equal(http.StatusOK, code, body)
 	x.Contains(body, `"alias":"northwind"`)
@@ -1232,6 +1236,9 @@ func TestOneTenantCannotStopTheAppForTheOthers(t *testing.T) {
 	installed("northwind", true)
 	installed("westwind", false)
 
+	// Five seconds since the app last read its tenants, which is how soon it
+	// reads them again for a tenant it does not know.
+	account.Turn(t, tenancy.UnknownRetry)
 	code, body := d.browser(t, "westwind.test").do(t, http.MethodGet, "/providers", "", nil)
 	x.Equal(http.StatusOK, code, body)
 	x.Contains(body, `"alias":"westwind"`)

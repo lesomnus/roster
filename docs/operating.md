@@ -1231,8 +1231,11 @@ binding, and the nomination that answers the key as that holder -- with the toke
 kept in memory. That is one replica, and a restart is a rotation: the
 account page asks everybody to sign in again, which is all a rotation costs, since
 the key is a row like any other whichever way it was made. A tenant that registers
-a name later is nominated in at the next start, and the account app finds it on
-the first request for that name without one. In five processes nothing is made
+a name later is nominated in at the next start, and the account app finds it at
+a request for that name without one, once five seconds have passed since it
+last read its tenants: a name pointed at the app by a tenant that never
+nominated it would otherwise have it list every nomination again at each
+request. In five processes nothing is made
 for you: each `provision` writes its keys into a directory the app's own process
 reads with `${file:}`, and a key that was written down is left exactly as written --
 a reference that resolves to nothing is a refusal, never a fresh key made quietly

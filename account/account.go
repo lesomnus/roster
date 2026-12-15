@@ -66,7 +66,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -118,8 +117,9 @@ type Config struct {
 	// minted for this app on the control plane, and every call narrowed to the
 	// holder the tenant it is about nominated for it (`roster-at`,
 	// `docs/apps.md`). Which tenants those are is read from the key's own
-	// nominations -- at start, and again when a name arrives for a tenant not
-	// yet read -- so a tenant this app is installed into after it started is
+	// nominations, by `tenancy` -- at start, and again when a name arrives for
+	// a tenant not yet read, no sooner than five seconds after the last
+	// reading -- so a tenant this app is installed into after it started is
 	// fronted without a restart. The key itself needs [Resolving] and nothing
 	// else; everything in [Calls] is the nominated holder's role.
 	//
@@ -406,6 +406,10 @@ type App struct {
 	vouch  rstr.VouchServiceClient
 	door   *frontdoor.Door
 
+	// ten is which tenants this app fronts, and with what a call about each
+	// goes out, as roster says ([App.fronted], [App.found]).
+	ten *tenancy.Tenancy
+
 	mu      sync.RWMutex
 	byId    map[pdid.Id]*tenant
 	byAlias map[string]*tenant
@@ -460,6 +464,16 @@ func New(ctx context.Context, c Config) (*App, error) {
 		return nil, errors.New("account: Keys and Key: one way to front tenants, not two")
 	case c.Sessions == nil:
 		return nil, errors.New("account: Sessions: the cookie is the app's, so the app makes it")
+	case strings.HasPrefix(c.Key, rstr.PrefixTenant):
+		// `tenancy` reads the shape off the prefix and would take an `rt_`
+		// here as its own tenant's; a tenant's own key is said in Keys, by
+		// its tenant's alias, as `ldap` says it.
+		return nil, fmt.Errorf("account: Key: a tenant's own key (%s) goes in Keys (--tenant-key alias=%s…), by its tenant's alias; Key is one deployment key", rstr.PrefixTenant, rstr.PrefixTenant)
+	}
+	for alias, key := range c.Keys {
+		if !strings.HasPrefix(key, rstr.PrefixTenant) {
+			return nil, fmt.Errorf("account: Keys: the key for %q is not a tenant key (%s…), and each of Keys is one", alias, rstr.PrefixTenant)
+		}
 	}
 	if c.Secret == nil {
 		c.Secret = EnvSecret
@@ -516,33 +530,16 @@ func New(ctx context.Context, c Config) (*App, error) {
 	a.arrives.Google = c.Google
 	a.arrives.PrivateHosts = c.PrivateHosts
 
-	if c.Key != "" {
-		if err := a.nominated(ctx); err != nil {
-			conn.Close()
+	a.ten, err = tenancy.New(tenancy.Config{Conn: conn, Key: c.Key, Keys: c.Keys, Now: clock})
+	if err != nil {
+		conn.Close()
 
-			return nil, err
-		}
+		return nil, fmt.Errorf("account: %w", err)
 	}
+	if err := a.fronted(ctx); err != nil {
+		conn.Close()
 
-	for alias, key := range c.Keys {
-		v, err := a.roster.Tenant().Get(withKey(ctx, key), rstr.TenantGetRequest_builder{
-			Ref: rstr.TenantRef_builder{Alias: proto.String(alias)}.Build(),
-		}.Build())
-		if err != nil {
-			conn.Close()
-
-			return nil, fmt.Errorf("account: the key for %q cannot see %q: %w", alias, alias, err)
-		}
-		id, err := pdid.From(v.GetId())
-		if err != nil {
-			conn.Close()
-
-			return nil, err
-		}
-
-		t := &tenant{id: id, alias: alias, key: key}
-		a.byId[id] = t
-		a.byAlias[alias] = t
+		return nil, err
 	}
 
 	a.door, err = frontdoor.New(frontdoor.Config{
@@ -804,11 +801,15 @@ func (a *App) tenantOf(ctx context.Context, host string) (*tenant, error) {
 	}
 	t, ok := a.tenant(id)
 	if !ok && a.c.Key != "" {
-		// A tenant this app was put into after it last read its nominations.
-		if err := a.nominated(ctx); err != nil {
+		// A tenant this app was put into after it last read its nominations,
+		// asked of `tenancy` with no key of this app's on the context: what
+		// `ctx` carries is the host's tenant's, where it carries one, and
+		// `tenancy` writes its own reads' metadata while this connection's
+		// provider appends a key wherever [keyOf] finds one -- two
+		// `authorization`. The request's deadline is kept.
+		if t, ok, err = a.found(withKey(ctx, ""), id); err != nil {
 			return nil, err
 		}
-		t, ok = a.tenant(id)
 	}
 	if !ok {
 		// roster serves this name for an operator this app holds no key for:
@@ -1472,66 +1473,121 @@ func (a *App) tenant(id pdid.Id) (*tenant, bool) {
 	return t, ok
 }
 
-// nominated reads which tenants nominated [Config.Key], and fronts each.
+// turned is how far a test has turned [clock] on (`export_test.go`); a
+// deployment has no way to. Atomic, since the test turns it while the app's
+// handlers read it.
+var turned atomic.Int64
+
+// clock is the clock this app hands `tenancy`, by which it reads its tenants
+// again: the time, turned on by [turned].
+func clock() time.Time { return time.Now().Add(time.Duration(turned.Load())) }
+
+// fronted is every tenant this app fronts at start, as `tenancy` says: the
+// tenants that nominated [Config.Key], or each of [Config.Keys], read with
+// what each will be called with. `ctx` is the start's and carries no [cred]:
+// `tenancy` writes its own reads' metadata, and this connection's provider
+// appends a key wherever [keyOf] finds one.
 //
-// Asked with the key as itself, which sees its own nominations and nobody
-// else's (`server/core`, `coreNomination.List`). A tenant's alias is then read
-// **narrowed to that tenant**, so a nomination that names a holder who may not
-// read their own tenant is found out here rather than at somebody's sign-in.
+// A tenant key whose tenant cannot be read refuses the start, as it did:
+// whoever gave it means that tenant fronted, and is told so before somebody's
+// first sign-in is.
 //
-// # One tenant is skipped, not the app
+// # One tenant is left out, not the app
 //
-// Found out, it is said and that tenant is left unfronted. It used to fail
-// the whole app -- and in `roster serve` the app shares the server's errgroup,
-// so the server with it. Everything that makes the read fail is the tenant's
-// own to do: disable the holder it nominated, narrow that holder's role. So
-// one tenant's administrator, acting on their own rows, crash-looped the
+// A nominated tenant that cannot be read as the app there is left out and said
+// once at `WARN`, by `tenancy`, and the rest are fronted. It used to fail the
+// whole app -- and in `roster serve` the app shares the server's errgroup, so
+// the server with it. Everything that makes the read fail is the tenant's own
+// to do: disable the holder it nominated, narrow that holder's role. So one
+// tenant's administrator, acting on their own rows, crash-looped the
 // deployment every other tenant signs in through.
-func (a *App) nominated(ctx context.Context) error {
-	found := []*tenant{}
+func (a *App) fronted(ctx context.Context) error {
+	served, err := a.ten.Serves(ctx)
+	switch {
+	case err != nil && a.c.Key != "":
+		return fmt.Errorf("account: which tenants nominated this app's key: %w", err)
+	case err != nil:
+		return fmt.Errorf("account: %w", err)
+	}
+	if len(a.c.Keys) > 0 {
+		if left := a.ten.LeftOut(); len(left) > 0 {
+			return fmt.Errorf("account: the key for %q cannot see %q: %w", left[0].Tenant, left[0].Tenant, left[0].Err)
+		}
+	}
 
-	after := ""
-	for {
-		vs, err := a.roster.Nomination().List(withKey(ctx, a.c.Key), rstr.NominationListRequest_builder{
-			Size: 100, After: after,
-		}.Build())
-		if err != nil {
-			return fmt.Errorf("account: which tenants nominated this app's key: %w", err)
+	for _, v := range served {
+		if _, err := a.keep(ctx, v); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// found is a tenant this app does not front yet, named by `WhoseHost`, asked
+// of `tenancy`: which reads the nominations again where five seconds have
+// passed since it last read them (`tenancy.UnknownRetry`), and otherwise
+// answers what it read then. Not served is `ok` false, as a name nobody
+// serves is. `ctx` carries no [cred], for the reason [App.fronted] gives.
+//
+// The five seconds are what a host pointed at this app by a tenant that never
+// nominated it costs: it read every nomination again at each such request.
+// So a tenant put in after the app started is fronted without a restart once
+// five seconds have passed since the app last read its tenants, and not at
+// the first request for its name.
+func (a *App) found(ctx context.Context, id pdid.Id) (*tenant, bool, error) {
+	if _, _, err := a.ten.Bearer(ctx, id); err != nil {
+		if errors.Is(err, tenancy.ErrNotServed) {
+			return nil, false, nil
 		}
 
-		for _, v := range vs.GetItems() {
-			id, err := pdid.From(v.GetTenant().GetId())
-			if err != nil {
-				return err
-			}
+		return nil, false, err
+	}
 
-			t := &tenant{id: id, key: a.c.Key, at: front.AtTenant(id.String())}
-			tn, err := a.roster.Tenant().Get(t.on(ctx), rstr.TenantGetRequest_builder{
-				Ref:    rstr.TenantRef_builder{Id: id.Bytes()}.Build(),
-				Select: rstr.TenantSelect_builder{Alias: proto.Bool(true)}.Build(),
-			}.Build())
-			if err != nil {
-				slog.Warn("account: a tenant nominated a holder for this app that cannot read it; not fronting it",
-					slog.String("tenant", id.String()), slog.Any("err", err))
-				continue
-			}
-			t.alias = tn.GetAlias()
-			found = append(found, t)
-		}
+	served, err := a.ten.Serves(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	i := slices.IndexFunc(served, func(v tenancy.Tenant) bool { return v.Id == id })
+	if i < 0 {
+		return nil, false, nil
+	}
 
-		if after = vs.GetNext(); after == "" {
-			break
-		}
+	t, err := a.keep(ctx, served[i])
+	if err != nil {
+		return nil, false, err
+	}
+
+	return t, true, nil
+}
+
+// keep makes `v` a tenant this app fronts, with what `tenancy` says a call
+// about it goes out with, and answers it.
+//
+// # The tenants this app fronts only ever gain one
+//
+// A tenant that withdrew its nomination stays here until the app starts
+// again, and roster refuses the calls made about it, as it always did. That
+// is not `tenancy`'s answer, which drops such a tenant at its next reading,
+// but this app's, kept on purpose: the change that made `tenancy` say which
+// tenants this app fronts moved no behaviour it did not name. A tenant already
+// here is kept as it is.
+func (a *App) keep(ctx context.Context, v tenancy.Tenant) (*tenant, error) {
+	key, at, err := a.ten.Bearer(ctx, v.Id)
+	if err != nil {
+		return nil, fmt.Errorf("account: %s: %w", v.Alias, err)
 	}
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	for _, t := range found {
-		a.byId[t.id] = t
-		a.byAlias[t.alias] = t
+	if t, ok := a.byId[v.Id]; ok {
+		return t, nil
 	}
+	t := &tenant{id: v.Id, alias: v.Alias, key: key, at: at}
+	a.byId[t.id] = t
+	a.byAlias[t.alias] = t
 
-	return nil
+	return t, nil
 }
 
 // recover starts a recovery: a link mailed to the address a person names.

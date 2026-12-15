@@ -1198,17 +1198,28 @@ no ping while no stream is open. It injects no credential.
 roster's own four consumers dial roster with `Dial` -- the account app,
 `ldap serve`, `login` and `scim` -- and a test fails where one of the four
 dials it itself (`TestRostersFourConsumersDialRosterOnlyWithTenancyDial`).
-**`ldap serve` asks `tenancy` which tenants it fronts, and as whom**, once at
-start: `Serves`; `LeftOut`, the tenants that reading left out and why, on
-which it refuses to start where it was given a tenant key that cannot read its
-tenant; `Tenant.Holder`, the holder a nomination names, which it leaves out of
-a tenant's people; and `Bearer`, the key and the `roster-at` a call about a
-tenant carries. **It still writes the key onto each call itself**, by an
-injecting provider of its own rather than by `Roster`: a bind by app password
-is `MeService/Get` bearing the password the client presented, and that
-credential travels the same road the directory's key does, so one road carries
-both. The account app is this layer written again, and making it a caller is a
-change of its own.
+**Both front doors ask `tenancy` which tenants they front now, and each still
+writes the key onto each call itself.**
+
+**`ldap serve` asks which tenants, and as whom**, once at start: `Serves`;
+`LeftOut`, the tenants that reading left out and why, on which it refuses to
+start where it was given a tenant key that cannot read its tenant;
+`Tenant.Holder`, the holder a nomination names, which it leaves out of a
+tenant's people; and `Bearer`, the key and the `roster-at` a call about a
+tenant carries. It writes the key by an injecting provider of its own rather
+than by `Roster`: a bind by app password is `MeService/Get` bearing the
+password the client presented, and that credential travels the same road the
+directory's key does, so one road carries both.
+
+**The account app asks at start**, `Serves`, `LeftOut` and `Bearer` as
+`ldap serve` does, refusing to start on the same tenant key; **and again when a
+name arrives for a tenant it does not front**, by `Bearer`, which reads the
+nominations again no sooner than five seconds after its last reading. What it
+fronts only ever gains a tenant, until it starts again, as it always did: one
+that withdrew its nomination stays, and roster refuses the calls made about
+it. It writes the key by a provider of its own as well, from the tenant a
+request resolved to, which is also what the browser's calls are handed on to
+roster with.
 
 **No token for another app.** This section drew a `Token` beside `Roster`, over
 `DelegationService/Exchange`, naming the app's holder in a tenant for calling
@@ -1288,7 +1299,7 @@ no app sweeps a ledger it shares.
 | `server/core/apikey.go`, `server/keys/service.go` | a key for an app: minted as the person, listed and ended by the app, answered to it alone by `Introspect` |
 | `proto/app/consent.proto`, `server/core/consent.go` | an app's ledger of consent, and why every act is a row |
 | `tenancy/tenancy.go`, `tenancy/dial.go` | the layer an app calls roster through: the shape by the key's prefix, the tenants it serves, and the dial |
-| `account/account.go`, `ldap/ldap.go` | two consumers in the A shape: the account app the layer written again, and `ldap serve` a caller of it that writes its key itself |
+| `account/account.go`, `ldap/ldap.go` | two consumers in the A shape, each a caller of it that writes its key itself |
 | `ts/lib/tenant/apps.tsx` | the *apps* tab, in both consoles |
 | `docker/flow.sh` | an access token for one API, naming the client that asked for it |
 | [login.md](login.md) § *What a front door needs* | the same arrangement from the Login App's side |
