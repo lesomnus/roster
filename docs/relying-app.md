@@ -21,6 +21,20 @@ long as a standing is, and dropped when the stream says a role, a binding or a
 membership reaching them was written ([apps.md](apps.md) § *Asking it:
 `reach`*). This page is the first half.
 
+The third thing an app keeps asking is not part of the copy at all: **who
+somebody is, for a screen** -- their alias, what they are called, their title
+and their department -- which is `person`, asked with one read and kept for
+ten minutes (§ *Who somebody is: `person`*, below). Before it, each app
+answered it its own way: a copy made when somebody first arrived and never
+read again, an alias of the app's own invention, a whole row read for four
+fields of it (#715).
+
+| the app asks | the package | asked with | kept |
+| --- | --- | --- | --- |
+| whether somebody is still in good standing | `standing` | `HolderService/Get`, four stamps | `standing.HeldTtl`, thirty seconds, and dropped by the stream |
+| what they may call | `reach` | `HolderService/Reaches` | `standing.HeldTtl`, and dropped by the stream |
+| who they are, for a screen | `person` | `HolderService/Get`, the alias, the name and the profile | `person.Kept`, ten minutes, and dropped by the app (`Recheck`) |
+
 ## The three ways an app learns
 
 | | | |
@@ -125,6 +139,9 @@ upgrade first where it does not (lesomnus/payday#480).
 page of the app draws beside the name it read and which is asked of its own
 method. It is the part of the role this package asks for; an app
 adds what it asks itself -- Loft adds the password check and the tenant read.
+`person.Methods` is `HolderService/Get` alone, which `standing.Methods` holds
+already, so an app asking both adds nothing for `person`; an app asking
+`person` alone is installed with that one method.
 
 ```sh
 roster --as admin app install --tenant acme \
@@ -141,6 +158,65 @@ roster --as admin role patch @acme/levyan-app '{"methods": ["…"], "date_update
 
 A role without `SyncService/Watch` has the stream refused, and is told so
 (below).
+
+### Who somebody is: `person`
+
+A page that draws somebody asks `person`, wired as the other two are -- the
+same connection, and the same `As`:
+
+```go
+accounts, err := standing.New(standing.Config{Conn: conn, As: as})
+reaches, err := reach.New(reach.Config{Conn: conn, As: as})
+people, err := person.New(person.Config{Conn: conn, As: as})
+
+// Who somebody is, for a screen: their alias, what they are called, their
+// title and their department.
+p, err := people.Of(ctx, holder)
+
+// Somebody suspended or erased is standing's to say: its follower drops them
+// here too.
+s.Spin = append(s.Spin, accounts.Follower("app.roster", func(ctx context.Context, st standing.Standing) error {
+	people.Recheck(st.Holder)
+	return nil
+}))
+```
+
+- **One read, selecting what `person.Person` holds and no more**:
+  `HolderService/Get` with a `select` of the tenant, the alias, the name and
+  the profile, and never the whole row (`TestOnlyWhatAPersonHoldsIsAsked`).
+  `Name` is what a token's `name` claim says: the profile's display name, and
+  where that is blank the name they were added with
+  (`TestANameIsTheOneATokenSays`).
+- **Kept ten minutes** (`person.Kept`), and nobody there as long; a roster that
+  could not be asked for five seconds (`person.Retry`), and each asking has five
+  seconds to be answered (`person.Wait`). Ten minutes and not thirty seconds,
+  for two reasons. A name on a screen may be minutes old. And **each asking
+  is a row of roster's access record**, since an alias and a name are
+  personal (§ *Asked*, below): how long an answer is kept is how many rows an
+  app writes about somebody -- one in ten minutes, however often a page draws
+  them once it has an answer; askings that begin together before the first is
+  answered each ask
+  (`TestAReadOfSomebodyIsOneRowInKept`, `TestWhoSomebodyIsIsKeptForKept`). A
+  call that ends while roster is asked keeps nothing, as in `standing`.
+- **No stream of its own.** A rename is not heard -- roster's stream wakes
+  nobody for one ([baseline.md](baseline.md)) -- so there is nothing to
+  follow for it, and somebody suspended or erased is `standing`'s to say.
+  `People.Recheck` drops one person, for an app that knows better: it just
+  renamed them itself, or `standing`'s follower told it somebody was erased
+  (`TestRecheckAsksAgainAtOnce`).
+- **Its errors are `standing`'s**, as its own values: `person.ErrNoPerson` is
+  nobody there -- never there, erased, or in a tenant the app cannot see
+  (`TestNobodyIsNoPerson`) -- and `person.ErrUnreachable` a roster that refused
+  the app, was not there, did not answer, or an `As` that failed, each handed
+  to a caller in the package's words and nothing of where roster is dialed
+  (`TestWhatIsAnsweredCanBeHandedToACaller`).
+- **It does not decide who is a person**: an app's holder is answered as any
+  holder is (`TestAnAppsHolderIsAnsweredAsAHolderIs`), and an app that leaves
+  such holders off a page reads their labels itself (`rstr.Holder.NoPerson`).
+
+Not in it: a picture (`HolderService/Portrait`, which a page asks of its own
+method), a list of people or a search, and the row an app makes of somebody the
+first time it sees them.
 
 ## Asked: what a session is held to
 
@@ -449,6 +525,14 @@ invitation found by an unchecked address goes to whoever typed it
 the addresses they checked, and no error, since roster lists what outlived
 somebody on purpose; of an identifier nobody has, nothing and no error.
 
+They come in the order a token's `email` is chosen by: the one proved first
+first -- by when it was proved, then by the row's identifier -- so the first is
+the address roster's issuer says is theirs ([login.md](login.md)). They came in
+the order roster lists an address by, written first first, which named another
+address for somebody whose older address was proved later: an app mailed the
+first of them while its issuer's token said the other
+(`TestTheFirstAddressIsTheOneATokenSays`).
+
 ## What stays the app's
 
 - **What a change means.** Loft ends sessions and marks memberships
@@ -468,6 +552,7 @@ somebody on purpose; of an identifier nobody has, nothing and no error.
 | `standing/standing.go` | `Standing`, `Held` and its two lifetimes, `StandingOf`, `Addresses` |
 | `standing/follow.go` | the stream, its refusals, and why it runs in every process |
 | `standing/reconcile.go` | the mark, the rule, `Settle` and `Reconcile` |
+| `person/person.go` | `Person`, `Of`, `Kept` and why it is ten minutes, and why there is no stream |
 | `relying/relying.go` | `Session`, `Held` and `Withdrawn`: payday's sign-in held to roster's word, and what it does not do |
 | `proto/app/sync.proto` | what the stream promises, and why it carries state |
 | `server/sync/sync.go` | how roster works out what changed, and an erasure heard on first sight |

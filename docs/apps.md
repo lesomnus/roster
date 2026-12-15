@@ -1169,7 +1169,8 @@ each:
 tenant: the bearer, and for an `rk_` `roster-at` naming the tenant by
 identifier, written into the outgoing metadata, so it needs no interceptor and
 works on any connection. A tenant this instance does not serve is
-`ErrNotServed`. `As` is the same in the shape `standing` and `reach` take.
+`ErrNotServed`. `As` is the same in the shape `standing`, `reach` and `person`
+take.
 
 **What is known is kept, and asked again by need.** A key cannot **watch** its
 nominations (a watch names rows by reference), so it lists them again: `Serves`
@@ -1188,8 +1189,8 @@ once.
 **A refusal says what to allow.** Where roster refuses the listing or a read,
 the error names the method the key or the app's role lacks, and
 `tenancy.MethodsOf(config)` is the methods the layer calls in that shape, from
-which an install's `--allow` is built beside `standing.Methods` and
-`reach.Methods`.
+which an install's `--allow` is built beside `standing.Methods`,
+`reach.Methods` and `person.Methods`.
 
 **`Dial`** is the connection an app would otherwise assemble: TLS 1.2 at least
 against the system's roots or a `Ca` of its own, or `Insecure`; and the
@@ -1294,6 +1295,7 @@ no app sweeps a ledger it shares.
 | `server/core/holder.go`, `reachedAt` | which app a `Reaches` is answered at, and to whom |
 | `cmd/policy.go`, `HeldAt` | what is read to answer it: the bindings of the app's roles that reach somebody |
 | `reach/reach.go`, `reach/follow.go` | what somebody may call, asked, kept and dropped: `Holders.May` |
+| `person/person.go` | who somebody is, for a screen: `People.Of`, kept ten minutes, and the third thing an app keeps asking ([relying-app.md](relying-app.md)) |
 | `server/sync/reach.go` | who a write to a role, a binding or a membership reaches, for the stream |
 | `proto/ext/app/role_svc.ext.proto`, `server/core/widen.go` | `Role.Widen`: what an app adds to the roles it ships, and the rule it is held to |
 | `server/core/narrow.go` | `Role.Narrow`: what a tenant takes out of a role, what it may take, and the administrator it may not |

@@ -80,9 +80,10 @@ proposed for it and not built, and what that would need of roster.
 people it signed in, and `standing`, the package that does it: an account's
 standing held to on every call, the sync stream followed in every process, and
 what the stream cannot carry -- whatever was said while the app was not
-listening -- asked about again before an app acts; and `relying`, which holds
-payday's sign-in through roster's issuer -- a page's session, an API's token
--- to the same word.
+listening -- asked about again before an app acts; `person`, the third thing
+an app keeps asking, who somebody is for a screen, kept ten minutes; and
+`relying`, which holds payday's sign-in through roster's issuer -- a page's
+session, an API's token -- to the same word.
 
 ## Reference
 
