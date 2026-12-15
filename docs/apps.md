@@ -724,7 +724,7 @@ account app's guard (`frontdoor.Guard`), and what the poll answers is kept on
 the server.
 
 **The app's own list is the keys that are for it.** `app-administrator` names
-`ApiKeyService`'s `Get`, `List` and `Erase`, and `install` binds it to the app
+`ApiKeyService`'s `Get`, `List`, `Revoke` and `Erase`, and `install` binds it to the app
 for itself -- in C, its key lists them too -- so Loft, as itself, and Loft's
 administrators list the keys that are for Loft, of one person or of everybody,
 read one, and end one whoever's it is. A key of roster's, or for another app, is not seen by them and not ended,
@@ -752,7 +752,9 @@ it with and `/Erase` ends it by -- or, for an `rd_`, the delegation's, and
 nothing of the token. `id` names the person, so two keys of erin's are one `id`
 and two `credential_id`s. payday puts it on the frame of the call the token
 came with, `frame.Must(ctx).CredentialId()`, so a handler can name the key a
-call came with: to show it, or to end it.
+call came with: to show it, or to end it. So an app ends the key it was handed
+-- a task's, once the task is done -- by the identifier it was answered, with
+`Revoke` or `Erase` as itself, and no list and nobody picking from one.
 
 The whole of it, as Loft:
 
@@ -767,7 +769,7 @@ loft   ─ Bearer <Loft's key> + roster-as: rd_… ─▶ ApiKeyService/Issue
             scope: "share:0193…"}                                # Loft's own row, which roster does not read
        ◀─ {token: rt_…, key}                                    # shown to erin once
 loft   ─ as itself ─▶ ApiKeyService/List {filters: [{holder: {id: <erin>}}]}    # her keys for Loft
-loft   ─ as itself ─▶ ApiKeyService/Erase {id: <the key>}                       # and ending one
+loft   ─ as itself ─▶ ApiKeyService/Erase {id: <the key>}                       # and ending one, its id from the list or from Introspect's credential_id
 
 ci     ─ Bearer rt_… ─▶ loft, at /loft.AssetService/Get
 loft   ─ as itself ─▶ TokenService/Introspect {token: rt_…}
