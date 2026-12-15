@@ -15,7 +15,7 @@ import (
 
 	"github.com/lesomnus/payday/auth/authsession"
 
-	"github.com/lesomnus/roster/idptest"
+	"github.com/lesomnus/roster/internal/idptest"
 )
 
 // The product half of the picture in `docs/login.md`, walked.

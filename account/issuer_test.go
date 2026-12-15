@@ -16,7 +16,7 @@ import (
 	"github.com/lesomnus/roster/account"
 	"github.com/lesomnus/roster/arrives"
 	"github.com/lesomnus/roster/cmd"
-	"github.com/lesomnus/roster/idptest"
+	"github.com/lesomnus/roster/internal/idptest"
 	rstr "github.com/lesomnus/roster/rstr"
 )
 

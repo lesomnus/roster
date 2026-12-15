@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/lesomnus/roster/arrives"
-	"github.com/lesomnus/roster/idptest"
+	"github.com/lesomnus/roster/internal/idptest"
 )
 
 // clientId is what the fake provider knows this app as.
