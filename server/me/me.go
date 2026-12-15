@@ -212,7 +212,11 @@ func (s *Server) Get(ctx context.Context, _ *app.MeGetRequest) (*app.MeGetRespon
 		//
 		// `frame.Whole` allows everything, so somebody signing in the ordinary
 		// way sees no difference.
-		res.Methods = meet(ms, f.Grant)
+		//
+		// As the credential named it ([keys.Named]): a key may end itself
+		// whatever its list says, and that is not something it holds.
+		grant := keys.Named(f)
+		res.Methods = meet(ms, grant)
 
 		// And what is theirs to do to their own account, said apart: it
 		// reaches nobody else, and `methods` is what does.
@@ -221,7 +225,7 @@ func (s *Server) Get(ctx context.Context, _ *app.MeGetRequest) (*app.MeGetRespon
 			if err != nil {
 				return nil, err
 			}
-			res.Own = meet(theirs, f.Grant)
+			res.Own = meet(theirs, grant)
 		}
 
 		// Each site once, in the order of their identifiers: [Held] says it

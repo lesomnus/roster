@@ -57,6 +57,31 @@ service ApiKeyService {
 
   // Revoke permanently stops a key while retaining its metadata and lookup alias.
   rpc Revoke(ApiKeyRevokeRequest) returns (ApiKeyRevokeResponse);
+
+  // Renounce ends the key the call was made with, as its person ends one of
+  // their own: the row is erased as `Erase` erases it, so the key is no token
+  // at the next asking and its name is free for the next one to take.
+  //
+  // It takes nothing, and which key to end comes out of the credential the
+  // call came with, so it is subject-less in the strongest sense -- there is
+  // not a field it could be pointed with -- which is `AuthService.SignOut`'s
+  // property exactly, for a key rather than a session. `cmd.Policy` waives a
+  // binding for it on that ground, and a key may call it whatever its list
+  // names: ending yourself hands nobody anything (`server/keys`, `Store`).
+  //
+  // A tenant's key (`rt_`) presented as the bearer, and nothing else. A
+  // deployment's key is ended where it was made; a call through a delegation
+  // ends the delegation with `DelegationService/Revoke`; a console's session
+  // ends with `AuthService/SignOut`. Each is refused, `FailedPrecondition`,
+  // naming which.
+  rpc Renounce(ApiKeyRenounceRequest) returns (ApiKeyRenounceResponse);
+}
+
+message ApiKeyRenounceRequest {}
+
+message ApiKeyRenounceResponse {
+  // The moment the key was ended.
+  google.protobuf.Timestamp date_erased = 1;
 }
 
 message ApiKeyRevokeRequest {

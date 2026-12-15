@@ -2735,6 +2735,118 @@ func (b0 ApiKeyRevokeResponse_builder) Build() *ApiKeyRevokeResponse {
 	return m0
 }
 
+type ApiKeyRenounceRequest struct {
+	state         protoimpl.MessageState `protogen:"opaque.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApiKeyRenounceRequest) Reset() {
+	*x = ApiKeyRenounceRequest{}
+	mi := &file_app_apikey_svc_g_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApiKeyRenounceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApiKeyRenounceRequest) ProtoMessage() {}
+
+func (x *ApiKeyRenounceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_apikey_svc_g_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+type ApiKeyRenounceRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+}
+
+func (b0 ApiKeyRenounceRequest_builder) Build() *ApiKeyRenounceRequest {
+	m0 := &ApiKeyRenounceRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	return m0
+}
+
+type ApiKeyRenounceResponse struct {
+	state                 protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_DateErased *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=date_erased,json=dateErased"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *ApiKeyRenounceResponse) Reset() {
+	*x = ApiKeyRenounceResponse{}
+	mi := &file_app_apikey_svc_g_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApiKeyRenounceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApiKeyRenounceResponse) ProtoMessage() {}
+
+func (x *ApiKeyRenounceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_apikey_svc_g_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ApiKeyRenounceResponse) GetDateErased() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateErased
+	}
+	return nil
+}
+
+func (x *ApiKeyRenounceResponse) SetDateErased(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateErased = v
+}
+
+func (x *ApiKeyRenounceResponse) HasDateErased() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateErased != nil
+}
+
+func (x *ApiKeyRenounceResponse) ClearDateErased() {
+	x.xxx_hidden_DateErased = nil
+}
+
+type ApiKeyRenounceResponse_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// The moment the key was ended.
+	DateErased *timestamppb.Timestamp
+}
+
+func (b0 ApiKeyRenounceResponse_builder) Build() *ApiKeyRenounceResponse {
+	m0 := &ApiKeyRenounceResponse{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_DateErased = b.DateErased
+	return m0
+}
+
 var File_app_apikey_svc_g_proto protoreflect.FileDescriptor
 
 const file_app_apikey_svc_g_proto_rawDesc = "" +
@@ -2833,7 +2945,11 @@ const file_app_apikey_svc_g_proto_rawDesc = "" +
 	"\x13ApiKeyRevokeRequest\x12#\n" +
 	"\x03ref\x18\x01 \x01(\v2\x11.roster.ApiKeyRefR\x03ref\"U\n" +
 	"\x14ApiKeyRevokeResponse\x12=\n" +
-	"\fdate_revoked\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\vdateRevoked2\xa5\x03\n" +
+	"\fdate_revoked\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\vdateRevoked\"\x17\n" +
+	"\x15ApiKeyRenounceRequest\"U\n" +
+	"\x16ApiKeyRenounceResponse\x12;\n" +
+	"\vdate_erased\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"dateErased2\xf0\x03\n" +
 	"\rApiKeyService\x12/\n" +
 	"\x03Add\x12\x18.roster.ApiKeyAddRequest\x1a\x0e.roster.ApiKey\x12/\n" +
 	"\x03Get\x12\x18.roster.ApiKeyGetRequest\x1a\x0e.roster.ApiKey\x123\n" +
@@ -2841,79 +2957,85 @@ const file_app_apikey_svc_g_proto_rawDesc = "" +
 	"\x05Erase\x12\x11.roster.ApiKeyRef\x1a\x1b.roster.ApiKeyEraseResponse\x12=\n" +
 	"\x04List\x12\x19.roster.ApiKeyListRequest\x1a\x1a.roster.ApiKeyListResponse\x12@\n" +
 	"\x05Issue\x12\x1a.roster.ApiKeyIssueRequest\x1a\x1b.roster.ApiKeyIssueResponse\x12C\n" +
-	"\x06Revoke\x12\x1b.roster.ApiKeyRevokeRequest\x1a\x1c.roster.ApiKeyRevokeResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
+	"\x06Revoke\x12\x1b.roster.ApiKeyRevokeRequest\x1a\x1c.roster.ApiKeyRevokeResponse\x12I\n" +
+	"\bRenounce\x12\x1d.roster.ApiKeyRenounceRequest\x1a\x1e.roster.ApiKeyRenounceResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
-var file_app_apikey_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_app_apikey_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_app_apikey_svc_g_proto_goTypes = []any{
-	(*ApiKeyAddRequest)(nil),      // 0: roster.ApiKeyAddRequest
-	(*ApiKeyGetRequest)(nil),      // 1: roster.ApiKeyGetRequest
-	(*ApiKeyRef)(nil),             // 2: roster.ApiKeyRef
-	(*ApiKeyRefBySlug)(nil),       // 3: roster.ApiKeyRefBySlug
-	(*ApiKeySelect)(nil),          // 4: roster.ApiKeySelect
-	(*ApiKeyPatchRequest)(nil),    // 5: roster.ApiKeyPatchRequest
-	(*ApiKeyEraseResponse)(nil),   // 6: roster.ApiKeyEraseResponse
-	(*ApiKeyListRequest)(nil),     // 7: roster.ApiKeyListRequest
-	(*ApiKeyListResponse)(nil),    // 8: roster.ApiKeyListResponse
-	(*ApiKeyFilter)(nil),          // 9: roster.ApiKeyFilter
-	(*ApiKeyIssueRequest)(nil),    // 10: roster.ApiKeyIssueRequest
-	(*ApiKeyIssueResponse)(nil),   // 11: roster.ApiKeyIssueResponse
-	(*ApiKeyRevokeRequest)(nil),   // 12: roster.ApiKeyRevokeRequest
-	(*ApiKeyRevokeResponse)(nil),  // 13: roster.ApiKeyRevokeResponse
-	(*HolderRef)(nil),             // 14: roster.HolderRef
-	(*timestamppb.Timestamp)(nil), // 15: google.protobuf.Timestamp
-	(*HolderSelect)(nil),          // 16: roster.HolderSelect
-	(*ApiKey)(nil),                // 17: roster.ApiKey
+	(*ApiKeyAddRequest)(nil),       // 0: roster.ApiKeyAddRequest
+	(*ApiKeyGetRequest)(nil),       // 1: roster.ApiKeyGetRequest
+	(*ApiKeyRef)(nil),              // 2: roster.ApiKeyRef
+	(*ApiKeyRefBySlug)(nil),        // 3: roster.ApiKeyRefBySlug
+	(*ApiKeySelect)(nil),           // 4: roster.ApiKeySelect
+	(*ApiKeyPatchRequest)(nil),     // 5: roster.ApiKeyPatchRequest
+	(*ApiKeyEraseResponse)(nil),    // 6: roster.ApiKeyEraseResponse
+	(*ApiKeyListRequest)(nil),      // 7: roster.ApiKeyListRequest
+	(*ApiKeyListResponse)(nil),     // 8: roster.ApiKeyListResponse
+	(*ApiKeyFilter)(nil),           // 9: roster.ApiKeyFilter
+	(*ApiKeyIssueRequest)(nil),     // 10: roster.ApiKeyIssueRequest
+	(*ApiKeyIssueResponse)(nil),    // 11: roster.ApiKeyIssueResponse
+	(*ApiKeyRevokeRequest)(nil),    // 12: roster.ApiKeyRevokeRequest
+	(*ApiKeyRevokeResponse)(nil),   // 13: roster.ApiKeyRevokeResponse
+	(*ApiKeyRenounceRequest)(nil),  // 14: roster.ApiKeyRenounceRequest
+	(*ApiKeyRenounceResponse)(nil), // 15: roster.ApiKeyRenounceResponse
+	(*HolderRef)(nil),              // 16: roster.HolderRef
+	(*timestamppb.Timestamp)(nil),  // 17: google.protobuf.Timestamp
+	(*HolderSelect)(nil),           // 18: roster.HolderSelect
+	(*ApiKey)(nil),                 // 19: roster.ApiKey
 }
 var file_app_apikey_svc_g_proto_depIdxs = []int32{
-	14, // 0: roster.ApiKeyAddRequest.holder:type_name -> roster.HolderRef
-	15, // 1: roster.ApiKeyAddRequest.date_used:type_name -> google.protobuf.Timestamp
-	15, // 2: roster.ApiKeyAddRequest.date_expired:type_name -> google.protobuf.Timestamp
-	15, // 3: roster.ApiKeyAddRequest.date_revoked:type_name -> google.protobuf.Timestamp
-	15, // 4: roster.ApiKeyAddRequest.date_authenticated:type_name -> google.protobuf.Timestamp
-	14, // 5: roster.ApiKeyAddRequest.app:type_name -> roster.HolderRef
-	15, // 6: roster.ApiKeyAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	16, // 0: roster.ApiKeyAddRequest.holder:type_name -> roster.HolderRef
+	17, // 1: roster.ApiKeyAddRequest.date_used:type_name -> google.protobuf.Timestamp
+	17, // 2: roster.ApiKeyAddRequest.date_expired:type_name -> google.protobuf.Timestamp
+	17, // 3: roster.ApiKeyAddRequest.date_revoked:type_name -> google.protobuf.Timestamp
+	17, // 4: roster.ApiKeyAddRequest.date_authenticated:type_name -> google.protobuf.Timestamp
+	16, // 5: roster.ApiKeyAddRequest.app:type_name -> roster.HolderRef
+	17, // 6: roster.ApiKeyAddRequest.date_created:type_name -> google.protobuf.Timestamp
 	2,  // 7: roster.ApiKeyGetRequest.ref:type_name -> roster.ApiKeyRef
 	4,  // 8: roster.ApiKeyGetRequest.select:type_name -> roster.ApiKeySelect
 	3,  // 9: roster.ApiKeyRef.slug:type_name -> roster.ApiKeyRefBySlug
-	14, // 10: roster.ApiKeyRefBySlug.holder:type_name -> roster.HolderRef
-	16, // 11: roster.ApiKeySelect.holder:type_name -> roster.HolderSelect
-	16, // 12: roster.ApiKeySelect.app:type_name -> roster.HolderSelect
+	16, // 10: roster.ApiKeyRefBySlug.holder:type_name -> roster.HolderRef
+	18, // 11: roster.ApiKeySelect.holder:type_name -> roster.HolderSelect
+	18, // 12: roster.ApiKeySelect.app:type_name -> roster.HolderSelect
 	2,  // 13: roster.ApiKeyPatchRequest.ref:type_name -> roster.ApiKeyRef
-	15, // 14: roster.ApiKeyPatchRequest.date_used:type_name -> google.protobuf.Timestamp
-	15, // 15: roster.ApiKeyPatchRequest.date_expired:type_name -> google.protobuf.Timestamp
-	15, // 16: roster.ApiKeyPatchRequest.date_revoked:type_name -> google.protobuf.Timestamp
-	15, // 17: roster.ApiKeyPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	17, // 14: roster.ApiKeyPatchRequest.date_used:type_name -> google.protobuf.Timestamp
+	17, // 15: roster.ApiKeyPatchRequest.date_expired:type_name -> google.protobuf.Timestamp
+	17, // 16: roster.ApiKeyPatchRequest.date_revoked:type_name -> google.protobuf.Timestamp
+	17, // 17: roster.ApiKeyPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
 	9,  // 18: roster.ApiKeyListRequest.filters:type_name -> roster.ApiKeyFilter
 	4,  // 19: roster.ApiKeyListRequest.select:type_name -> roster.ApiKeySelect
-	17, // 20: roster.ApiKeyListResponse.items:type_name -> roster.ApiKey
+	19, // 20: roster.ApiKeyListResponse.items:type_name -> roster.ApiKey
 	2,  // 21: roster.ApiKeyFilter.ref:type_name -> roster.ApiKeyRef
-	14, // 22: roster.ApiKeyFilter.holder:type_name -> roster.HolderRef
-	14, // 23: roster.ApiKeyFilter.app:type_name -> roster.HolderRef
-	14, // 24: roster.ApiKeyIssueRequest.holder:type_name -> roster.HolderRef
-	15, // 25: roster.ApiKeyIssueRequest.date_expired:type_name -> google.protobuf.Timestamp
-	14, // 26: roster.ApiKeyIssueRequest.app:type_name -> roster.HolderRef
-	17, // 27: roster.ApiKeyIssueResponse.key:type_name -> roster.ApiKey
+	16, // 22: roster.ApiKeyFilter.holder:type_name -> roster.HolderRef
+	16, // 23: roster.ApiKeyFilter.app:type_name -> roster.HolderRef
+	16, // 24: roster.ApiKeyIssueRequest.holder:type_name -> roster.HolderRef
+	17, // 25: roster.ApiKeyIssueRequest.date_expired:type_name -> google.protobuf.Timestamp
+	16, // 26: roster.ApiKeyIssueRequest.app:type_name -> roster.HolderRef
+	19, // 27: roster.ApiKeyIssueResponse.key:type_name -> roster.ApiKey
 	2,  // 28: roster.ApiKeyRevokeRequest.ref:type_name -> roster.ApiKeyRef
-	15, // 29: roster.ApiKeyRevokeResponse.date_revoked:type_name -> google.protobuf.Timestamp
-	0,  // 30: roster.ApiKeyService.Add:input_type -> roster.ApiKeyAddRequest
-	1,  // 31: roster.ApiKeyService.Get:input_type -> roster.ApiKeyGetRequest
-	5,  // 32: roster.ApiKeyService.Patch:input_type -> roster.ApiKeyPatchRequest
-	2,  // 33: roster.ApiKeyService.Erase:input_type -> roster.ApiKeyRef
-	7,  // 34: roster.ApiKeyService.List:input_type -> roster.ApiKeyListRequest
-	10, // 35: roster.ApiKeyService.Issue:input_type -> roster.ApiKeyIssueRequest
-	12, // 36: roster.ApiKeyService.Revoke:input_type -> roster.ApiKeyRevokeRequest
-	17, // 37: roster.ApiKeyService.Add:output_type -> roster.ApiKey
-	17, // 38: roster.ApiKeyService.Get:output_type -> roster.ApiKey
-	17, // 39: roster.ApiKeyService.Patch:output_type -> roster.ApiKey
-	6,  // 40: roster.ApiKeyService.Erase:output_type -> roster.ApiKeyEraseResponse
-	8,  // 41: roster.ApiKeyService.List:output_type -> roster.ApiKeyListResponse
-	11, // 42: roster.ApiKeyService.Issue:output_type -> roster.ApiKeyIssueResponse
-	13, // 43: roster.ApiKeyService.Revoke:output_type -> roster.ApiKeyRevokeResponse
-	37, // [37:44] is the sub-list for method output_type
-	30, // [30:37] is the sub-list for method input_type
-	30, // [30:30] is the sub-list for extension type_name
-	30, // [30:30] is the sub-list for extension extendee
-	0,  // [0:30] is the sub-list for field type_name
+	17, // 29: roster.ApiKeyRevokeResponse.date_revoked:type_name -> google.protobuf.Timestamp
+	17, // 30: roster.ApiKeyRenounceResponse.date_erased:type_name -> google.protobuf.Timestamp
+	0,  // 31: roster.ApiKeyService.Add:input_type -> roster.ApiKeyAddRequest
+	1,  // 32: roster.ApiKeyService.Get:input_type -> roster.ApiKeyGetRequest
+	5,  // 33: roster.ApiKeyService.Patch:input_type -> roster.ApiKeyPatchRequest
+	2,  // 34: roster.ApiKeyService.Erase:input_type -> roster.ApiKeyRef
+	7,  // 35: roster.ApiKeyService.List:input_type -> roster.ApiKeyListRequest
+	10, // 36: roster.ApiKeyService.Issue:input_type -> roster.ApiKeyIssueRequest
+	12, // 37: roster.ApiKeyService.Revoke:input_type -> roster.ApiKeyRevokeRequest
+	14, // 38: roster.ApiKeyService.Renounce:input_type -> roster.ApiKeyRenounceRequest
+	19, // 39: roster.ApiKeyService.Add:output_type -> roster.ApiKey
+	19, // 40: roster.ApiKeyService.Get:output_type -> roster.ApiKey
+	19, // 41: roster.ApiKeyService.Patch:output_type -> roster.ApiKey
+	6,  // 42: roster.ApiKeyService.Erase:output_type -> roster.ApiKeyEraseResponse
+	8,  // 43: roster.ApiKeyService.List:output_type -> roster.ApiKeyListResponse
+	11, // 44: roster.ApiKeyService.Issue:output_type -> roster.ApiKeyIssueResponse
+	13, // 45: roster.ApiKeyService.Revoke:output_type -> roster.ApiKeyRevokeResponse
+	15, // 46: roster.ApiKeyService.Renounce:output_type -> roster.ApiKeyRenounceResponse
+	39, // [39:47] is the sub-list for method output_type
+	31, // [31:39] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_app_apikey_svc_g_proto_init() }
@@ -2938,7 +3060,7 @@ func file_app_apikey_svc_g_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_apikey_svc_g_proto_rawDesc), len(file_app_apikey_svc_g_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

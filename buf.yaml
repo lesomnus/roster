@@ -82,19 +82,3 @@ breaking:
     # their pin (CLAUDE.md). From `v0.2.0` on, put it back: then it is a
     # compile error somebody else has to fix.
     - FIELD_SAME_CARDINALITY
-  # One change, on purpose and before the first app's launch (CLAUDE.md): a
-  # person's picture leaves the row for the plane's file store. `Holder`'s
-  # `portrait` (16, reserved) and the messages `Portrait` and `Rendition` go,
-  # and with them the field each generated request had for it; two
-  # `payday.Asset` fields and `HolderService/Portrait` come. Loft and levyan
-  # move their pin for it.
-  #
-  # Out with the first change after this reaches `main`, which is the only
-  # baseline here, as #234 took #233's out: left in, it is a hole in the check
-  # for the next change to those files.
-  ignore_only:
-    PACKAGE_MESSAGE_NO_DELETE:
-      - proto/roster/payday/holder.proto
-    FIELD_NO_DELETE:
-      - proto/roster/payday/holder.proto
-      - proto/roster/payday/holder_svc.g.proto

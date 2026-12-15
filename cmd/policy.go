@@ -315,6 +315,22 @@ func ofTheWholeTenant(method string) bool {
 // not happen to name it would be signed in and drawn a sign-in form -- every
 // person at the user console whose role is anything less than all of roster.
 //
+// # And `ApiKeyService.Renounce`, which is `SignOut` for a key
+//
+// It takes an empty request and ends the key the call was made with, which
+// it reads from the credential the call came with (`keys.Renounced`): there
+// is not a field it could be pointed with, and a key renouncing itself
+// reaches no other key, of its person's or anybody's. So it is here for
+// `SignOut`'s reason -- a terminal signing out must not need a role that
+// names it -- and a key may call it whatever its list names, which is the
+// other half of the same exception, made where a key's grant is built
+// (`server/keys`, `Renounce`): ending yourself hands nobody anything.
+//
+// It is not a self-only twin of `ApiKeyService.Erase`, which a person calls
+// with the reference of any key of theirs, by a role naming it. This names no
+// key; it is about the credential and not the person, as `SignOut` is about
+// the session and not the person.
+//
 // # And nothing else, which is now a rule rather than a list
 //
 // `Link`, `IssueKey` and `RevokeKey` sat beside these for a while, not waived
@@ -333,7 +349,8 @@ func aboutYourself(method string) bool {
 		app.MeService_SignOutEverywhere_FullMethodName,
 		app.MeService_Leave_FullMethodName,
 		app.AuthService_SignOut_FullMethodName,
-		app.AuthService_Which_FullMethodName:
+		app.AuthService_Which_FullMethodName,
+		app.ApiKeyService_Renounce_FullMethodName:
 		return true
 	}
 

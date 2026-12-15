@@ -265,8 +265,11 @@ func (s coreDelegation) Exchange(ctx context.Context, req *app.DelegationExchang
 		return nil, err
 	}
 
+	// As the credential named it ([keys.Named]): a key may end itself
+	// whatever its list says, and that is not something it hands on.
+	named := keys.Named(f)
 	for _, m := range req.GetMethods() {
-		if !f.Grant.Allows(m) {
+		if !named.Allows(m) {
 			return nil, status.Errorf(codes.PermissionDenied,
 				"methods: you may not call %s, so you may not hand it on", quote.Sent(m))
 		}
