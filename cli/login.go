@@ -269,7 +269,7 @@ func newCmdLoginProvision(c *cmd.Config) *xli.Command {
 			if n == 0 {
 				fmt.Fprintln(os.Stderr,
 					"roster: no tenant has a `Host` row yet, so there is nobody to front."+
-						" A tenant registers a name and this runs again on the next start.")
+						" The write that gives a tenant its first name nominates it.")
 			}
 
 			return nil
