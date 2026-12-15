@@ -2416,13 +2416,14 @@ func (b0 TenantProvisionRequest_builder) Build() *TenantProvisionRequest {
 }
 
 // A message of its own and not the bare `Tenant`, because there is one more
-// thing to answer: an owner who has no account to bring is to be answered with
-// an invitation (#709), which is not built yet.
+// thing to answer: the invitation of an owner who has no account to bring.
 type TenantProvisionResponse struct {
-	state             protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Tenant *Tenant                `protobuf:"bytes,1,opt,name=tenant"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state                        protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Tenant            *Tenant                `protobuf:"bytes,1,opt,name=tenant"`
+	xxx_hidden_Invitation        string                 `protobuf:"bytes,2,opt,name=invitation"`
+	xxx_hidden_InvitationExpired *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=invitation_expired,json=invitationExpired"`
+	unknownFields                protoimpl.UnknownFields
+	sizeCache                    protoimpl.SizeCache
 }
 
 func (x *TenantProvisionResponse) Reset() {
@@ -2457,8 +2458,30 @@ func (x *TenantProvisionResponse) GetTenant() *Tenant {
 	return nil
 }
 
+func (x *TenantProvisionResponse) GetInvitation() string {
+	if x != nil {
+		return x.xxx_hidden_Invitation
+	}
+	return ""
+}
+
+func (x *TenantProvisionResponse) GetInvitationExpired() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_InvitationExpired
+	}
+	return nil
+}
+
 func (x *TenantProvisionResponse) SetTenant(v *Tenant) {
 	x.xxx_hidden_Tenant = v
+}
+
+func (x *TenantProvisionResponse) SetInvitation(v string) {
+	x.xxx_hidden_Invitation = v
+}
+
+func (x *TenantProvisionResponse) SetInvitationExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_InvitationExpired = v
 }
 
 func (x *TenantProvisionResponse) HasTenant() bool {
@@ -2468,14 +2491,38 @@ func (x *TenantProvisionResponse) HasTenant() bool {
 	return x.xxx_hidden_Tenant != nil
 }
 
+func (x *TenantProvisionResponse) HasInvitationExpired() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_InvitationExpired != nil
+}
+
 func (x *TenantProvisionResponse) ClearTenant() {
 	x.xxx_hidden_Tenant = nil
+}
+
+func (x *TenantProvisionResponse) ClearInvitationExpired() {
+	x.xxx_hidden_InvitationExpired = nil
 }
 
 type TenantProvisionResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Tenant *Tenant
+	// The token of an invitation for the tenant's `admin`, where `owner` had no
+	// account at any connection of the template: printed once, and kept
+	// nowhere it can be read again. The account app's front door spends it at
+	// `<front_door>/invited?at=<tenant id>&token=<token>`; whoever made the
+	// tenant delivers it. Empty where the owner's accounts went with them, and
+	// where there is no owner.
+	//
+	// Two fields of its own and not `HolderInviteResponse`, which is of the
+	// holder's service file, and that file and this would import each other.
+	Invitation string
+	// When `invitation` ends, whether or not it has been spent: seven days from
+	// the provision, as an invitation asked for with no date is.
+	InvitationExpired *timestamppb.Timestamp
 }
 
 func (b0 TenantProvisionResponse_builder) Build() *TenantProvisionResponse {
@@ -2483,6 +2530,8 @@ func (b0 TenantProvisionResponse_builder) Build() *TenantProvisionResponse {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Tenant = b.Tenant
+	x.xxx_hidden_Invitation = b.Invitation
+	x.xxx_hidden_InvitationExpired = b.InvitationExpired
 	return m0
 }
 
@@ -2762,9 +2811,13 @@ const file_roster_payday_tenant_svc_g_proto_rawDesc = "" +
 	"\x05alias\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05alias\x12\x19\n" +
 	"\x04name\x18\x04 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04name\x12\x1b\n" +
 	"\x05owner\x18\x05 \x01(\fB\x05\xaa\x01\x02\b\x02R\x05owner\x12\x1f\n" +
-	"\aaddress\x18\x06 \x01(\tB\x05\xaa\x01\x02\b\x02R\aaddress\"A\n" +
+	"\aaddress\x18\x06 \x01(\tB\x05\xaa\x01\x02\b\x02R\aaddress\"\xb3\x01\n" +
 	"\x17TenantProvisionResponse\x12&\n" +
-	"\x06tenant\x18\x01 \x01(\v2\x0e.roster.TenantR\x06tenant\"t\n" +
+	"\x06tenant\x18\x01 \x01(\v2\x0e.roster.TenantR\x06tenant\x12%\n" +
+	"\n" +
+	"invitation\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\n" +
+	"invitation\x12I\n" +
+	"\x12invitation_expired\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x11invitationExpired\"t\n" +
 	"\x14TenantInstallRequest\x12#\n" +
 	"\x03ref\x18\x01 \x01(\v2\x11.roster.TenantRefR\x03ref\x12\x17\n" +
 	"\x03app\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x03app\x12\x1e\n" +
@@ -2843,32 +2896,33 @@ var file_roster_payday_tenant_svc_g_proto_depIdxs = []int32{
 	2,  // 27: roster.TenantRestoreRequest.ref:type_name -> roster.TenantRef
 	19, // 28: roster.TenantRestoreRequest.date_updated:type_name -> google.protobuf.Timestamp
 	22, // 29: roster.TenantProvisionResponse.tenant:type_name -> roster.Tenant
-	2,  // 30: roster.TenantInstallRequest.ref:type_name -> roster.TenantRef
-	0,  // 31: roster.TenantService.Add:input_type -> roster.TenantAddRequest
-	1,  // 32: roster.TenantService.Get:input_type -> roster.TenantGetRequest
-	4,  // 33: roster.TenantService.Patch:input_type -> roster.TenantPatchRequest
-	5,  // 34: roster.TenantService.Apply:input_type -> roster.TenantApplyRequest
-	6,  // 35: roster.TenantService.List:input_type -> roster.TenantListRequest
-	9,  // 36: roster.TenantService.Update:input_type -> roster.TenantUpdateRequest
-	10, // 37: roster.TenantService.Close:input_type -> roster.TenantCloseRequest
-	11, // 38: roster.TenantService.Restore:input_type -> roster.TenantRestoreRequest
-	12, // 39: roster.TenantService.Provision:input_type -> roster.TenantProvisionRequest
-	14, // 40: roster.TenantService.Install:input_type -> roster.TenantInstallRequest
-	22, // 41: roster.TenantService.Add:output_type -> roster.Tenant
-	22, // 42: roster.TenantService.Get:output_type -> roster.Tenant
-	22, // 43: roster.TenantService.Patch:output_type -> roster.Tenant
-	22, // 44: roster.TenantService.Apply:output_type -> roster.Tenant
-	7,  // 45: roster.TenantService.List:output_type -> roster.TenantListResponse
-	22, // 46: roster.TenantService.Update:output_type -> roster.Tenant
-	22, // 47: roster.TenantService.Close:output_type -> roster.Tenant
-	22, // 48: roster.TenantService.Restore:output_type -> roster.Tenant
-	13, // 49: roster.TenantService.Provision:output_type -> roster.TenantProvisionResponse
-	15, // 50: roster.TenantService.Install:output_type -> roster.TenantInstallResponse
-	41, // [41:51] is the sub-list for method output_type
-	31, // [31:41] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	19, // 30: roster.TenantProvisionResponse.invitation_expired:type_name -> google.protobuf.Timestamp
+	2,  // 31: roster.TenantInstallRequest.ref:type_name -> roster.TenantRef
+	0,  // 32: roster.TenantService.Add:input_type -> roster.TenantAddRequest
+	1,  // 33: roster.TenantService.Get:input_type -> roster.TenantGetRequest
+	4,  // 34: roster.TenantService.Patch:input_type -> roster.TenantPatchRequest
+	5,  // 35: roster.TenantService.Apply:input_type -> roster.TenantApplyRequest
+	6,  // 36: roster.TenantService.List:input_type -> roster.TenantListRequest
+	9,  // 37: roster.TenantService.Update:input_type -> roster.TenantUpdateRequest
+	10, // 38: roster.TenantService.Close:input_type -> roster.TenantCloseRequest
+	11, // 39: roster.TenantService.Restore:input_type -> roster.TenantRestoreRequest
+	12, // 40: roster.TenantService.Provision:input_type -> roster.TenantProvisionRequest
+	14, // 41: roster.TenantService.Install:input_type -> roster.TenantInstallRequest
+	22, // 42: roster.TenantService.Add:output_type -> roster.Tenant
+	22, // 43: roster.TenantService.Get:output_type -> roster.Tenant
+	22, // 44: roster.TenantService.Patch:output_type -> roster.Tenant
+	22, // 45: roster.TenantService.Apply:output_type -> roster.Tenant
+	7,  // 46: roster.TenantService.List:output_type -> roster.TenantListResponse
+	22, // 47: roster.TenantService.Update:output_type -> roster.Tenant
+	22, // 48: roster.TenantService.Close:output_type -> roster.Tenant
+	22, // 49: roster.TenantService.Restore:output_type -> roster.Tenant
+	13, // 50: roster.TenantService.Provision:output_type -> roster.TenantProvisionResponse
+	15, // 51: roster.TenantService.Install:output_type -> roster.TenantInstallResponse
+	42, // [42:52] is the sub-list for method output_type
+	32, // [32:42] is the sub-list for method input_type
+	32, // [32:32] is the sub-list for extension type_name
+	32, // [32:32] is the sub-list for extension extendee
+	0,  // [0:32] is the sub-list for field type_name
 }
 
 func init() { file_roster_payday_tenant_svc_g_proto_init() }

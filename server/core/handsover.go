@@ -140,7 +140,8 @@ var handsOver = []handedOver{
 		readsAs: "may make a customer",
 		deployment: "a tenant of any shape the deployment declares, with the deployment's secrets behind its " +
 			"connections and its names under the deployment's domains, and the account of anybody of any tenant " +
-			"linked to it as its administrator",
+			"linked to it as its administrator -- or, for somebody with no account at its providers, a link answered " +
+			"to the caller that signs in as its administrator until they have a way in",
 	},
 	{
 		// The deployment's alone (`install.go`), as `Provision` is.

@@ -93,12 +93,15 @@ type TenantServiceClient interface {
 	// Somebody who is already a holder of another tenant, who is made its first
 	// administrator: `admin` is given their name, one proved address, and their
 	// accounts at the providers the template's connections are. An owner with
-	// no account at any of them refuses the whole of it, since nobody could
-	// then sign in to the tenant: a recovery mail gives no password to
-	// somebody who holds a role of roster's, and an address links nobody who
-	// does. A caller that wants a tenant whose people have passwords alone
-	// leaves `owner` out and gives `admin` a way in after it, as after `Add`
-	// (`roster vouch reset @newco/admin`).
+	// no account at any of them -- a tenant whose people have passwords, or a
+	// provider they have not used -- is answered an invitation for `admin`
+	// instead (`HolderService/Invite`, #709), minted in the same write as the
+	// deployment's own work: nothing else would let them in, since a recovery
+	// mail gives no password to somebody who holds a role of roster's, and an
+	// address links nobody who does. Delivering it is the caller's, as it is of
+	// every invitation; it is good until `admin` has a way in of their own.
+	// With no `owner` there is none, and `admin` has no way in until somebody
+	// writes one, as after `Add`.
 	//
 	// What it writes is the tenant's from then on: none of it is labelled
 	// declared, and a template changed later changes no tenant made before.
@@ -308,12 +311,15 @@ type TenantServiceServer interface {
 	// Somebody who is already a holder of another tenant, who is made its first
 	// administrator: `admin` is given their name, one proved address, and their
 	// accounts at the providers the template's connections are. An owner with
-	// no account at any of them refuses the whole of it, since nobody could
-	// then sign in to the tenant: a recovery mail gives no password to
-	// somebody who holds a role of roster's, and an address links nobody who
-	// does. A caller that wants a tenant whose people have passwords alone
-	// leaves `owner` out and gives `admin` a way in after it, as after `Add`
-	// (`roster vouch reset @newco/admin`).
+	// no account at any of them -- a tenant whose people have passwords, or a
+	// provider they have not used -- is answered an invitation for `admin`
+	// instead (`HolderService/Invite`, #709), minted in the same write as the
+	// deployment's own work: nothing else would let them in, since a recovery
+	// mail gives no password to somebody who holds a role of roster's, and an
+	// address links nobody who does. Delivering it is the caller's, as it is of
+	// every invitation; it is good until `admin` has a way in of their own.
+	// With no `owner` there is none, and `admin` has no way in until somebody
+	// writes one, as after `Add`.
 	//
 	// What it writes is the tenant's from then on: none of it is labelled
 	// declared, and a template changed later changes no tenant made before.

@@ -1001,6 +1001,14 @@ itself, are answered as for a link that is none
 (`TestAnInvitationIsSpentInItsOwnTenantOnly`). Every other door refuses it,
 and it is spent at none of theirs (`TestAnInvitationIsNoOtherKindOfLink`).
 
+**A tenant made for somebody with no account to bring** answers one too:
+`TenantService/Provision`, whose owner has no account at any provider of the
+template's, answers an invitation for the new tenant's `admin` beside the
+tenant, in `invitation` and `invitation_expired`, minted in the same write, and
+the portal that asked delivers it as any other
+(`TestAnOwnerWithNoAccountToBringIsInvitedAsTheAdministrator`;
+[customers.md](customers.md) § *One made by a portal*).
+
 ## A second factor
 
 ```

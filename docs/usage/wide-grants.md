@@ -41,7 +41,7 @@ of roster once, as what it is ([below](#what-says-so-when-one-is-granted)).
 | [`SyncService/Watch`](#syncservicewatch) | *may hear when a sign-in stops being good* | when everybody in sight is suspended, erased, signed out or closed, unrecorded |
 | [`FrontService/WhoseAddress`](#frontservicewhoseaddress) | *may look an address up* | in which of every customer's organisations somebody is |
 | [A deployment key](#a-deployment-key) | a key for one app | its list, in every tenant |
-| [`TenantService/Provision`](#tenantserviceprovision) | *may make a customer* | a tenant with the deployment's secrets and names, and anybody's account as its administrator |
+| [`TenantService/Provision`](#tenantserviceprovision) | *may make a customer* | a tenant with the deployment's secrets and names, and anybody's account, or a link answered to the caller, as its administrator |
 | [`TenantService/Install`](#tenantserviceinstall) | *may bring an app up* | any app the deployment declares, in any tenant, and the people it names given the app's methods |
 | [A key that mints keys](#a-key-that-mints-keys) | a key that lists one method | everything its holder holds |
 | [A directory's key](#a-directorys-key) | a sync job | makes people, writes anybody's profile, reads everybody's addresses and accounts, and suspends the last administrator |
@@ -434,7 +434,10 @@ trail -- is the other kind, and should be the only kind that is not narrowed
 `TenantService/Add`. **Is** a tenant of any shape the deployment declares in
 `tenant.templates` -- with the deployment's secrets behind its connections and
 its names under the deployment's domains -- and, as that tenant's first
-administrator, the account of anybody of **any** tenant the caller names.
+administrator, the account of anybody of **any** tenant the caller names; or,
+where that somebody has no account at the template's providers, an
+invitation answered to the caller, which signs in as the tenant's
+administrator until they have a way in of their own.
 
 > A portal's key is read off its host. Whoever has it names, as the owner of a
 > tenant they make, the administrator of another customer. That administrator's
@@ -450,7 +453,10 @@ suspended, erased, of a closed tenant or an app's holder refused
 (`TestAnOwnerWhoCannotBeTheFirstAdministratorIsRefused`); and only the owner's
 accounts at the template's own providers go with them, so the new tenant
 reaches no other sign-in of theirs
-(`TestAnOwnersAccountGoesWithThemOnlyWhereItIsOneAtTheTemplatesProvider`). What
+(`TestAnOwnersAccountGoesWithThemOnlyWhereItIsOneAtTheTemplatesProvider`); and
+an invitation is answered only for an owner with no account to bring, for the
+tenant just made and nobody else, and is spent only by that tenant's own front
+door (`TestAnOwnerWithNoAccountToBringIsInvitedAsTheAdministrator`). What
 is not asked is whether the owner agreed, and roster cannot ask it: whoever
 holds the key is the portal, and the portal is who says somebody signed in to
 it.

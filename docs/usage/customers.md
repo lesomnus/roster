@@ -208,13 +208,19 @@ the one they proved first), and their accounts at the template's connections:
 an account of theirs is taken where its connection has the same issuer and
 the same claim as one of the template's, and the same client id unless the
 claim is Entra's `oid`, since a `sub` may be one a provider mints for each
-client. **An owner left with no account refuses the whole of it**, because
-nothing else lets an administrator in: a recovery mail gives no password to
-somebody who holds a role of roster's, and an address links nobody who does.
-Somebody suspended or erased, of a tenant that is closed, or an app's holder is
-refused as the owner. A portal that wants a tenant whose people have only
-passwords leaves the owner out and has `roster vouch reset @newco/admin` after
-it, as with `add`.
+client. **An owner left with no account is invited**, because nothing else
+lets an administrator in -- a recovery mail gives no password to somebody who
+holds a role of roster's, and an address links nobody who does: the answer
+carries, beside the tenant, an `invitation` for `@<alias>/admin` and when it
+ends (`invitation_expired`, seven days on), minted in the same write. The
+portal delivers it, as the line
+`<front_door>/invited?at=<tenant id>&token=<invitation>`, and the owner who
+opens it connects an account or sets a password of their own there
+([ways-in.md](ways-in.md) § *An invitation*;
+`TestAnOwnerWithNoAccountToBringIsInvitedAsTheAdministrator`). An owner whose
+account went with them is answered none, and so is a tenant made with no
+owner. Somebody suspended or erased, of a tenant that is closed, or an app's
+holder is refused as the owner.
 
 **What is the portal's to keep**, since roster does not: which aliases a
 customer may not have -- a template's host is `{alias}` under the deployment's
