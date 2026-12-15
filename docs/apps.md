@@ -1217,6 +1217,12 @@ app does not hold is invited by an administrator, or given the role once they
 have arrived ([usage/ways-in.md](usage/ways-in.md) § *An invitation*;
 [usage/wide-grants.md](usage/wide-grants.md) § *`HolderService/Invite`*).
 
+A portal that makes the tenant itself (`TenantService/Provision`) asks for
+nothing more: where the owner it names has no account at the template's
+providers, the answer carries their invitation as `@<alias>/admin` beside the
+tenant, and the portal delivers that line the same way
+([usage/customers.md](usage/customers.md) § *One made by a portal*).
+
 ## An app calling another app
 
 Loft calling levyan about acme has to show levyan it is `@acme/loft`, and its

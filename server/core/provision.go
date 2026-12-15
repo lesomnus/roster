@@ -170,7 +170,8 @@ func SetAside(ctx context.Context) (*frame.Frame, bool) {
 // # One transaction
 //
 // The tenant, its connections, its hosts (which nominate the front doors,
-// [Fronting]), its apps ([Installing]) and the owner on `admin`: a refusal
+// [Fronting]), its apps ([Installing]), the owner on `admin`, and an owner's
+// invitation where they brought no account ([coreHolder.Invite]): a refusal
 // anywhere leaves nothing. But for one thing, which is not in this database:
 // an app's holder at the control plane, which an install makes where there is
 // none. That write is idempotent, and one left by a refusal is a holder with
@@ -222,6 +223,7 @@ func (s coreTenant) Provision(ctx context.Context, req *app.TenantProvisionReque
 	// a person's row before their tenant's keeps (#705) has nothing to hold
 	// against here.
 	var out *app.Tenant
+	var invited *app.HolderInviteResponse
 	err = s.atomicallyOn(ctx, "make a tenant and what its template writes into it as one", func(next app.Server, drv dialect.Driver) error {
 		// The row, as the caller, through the stack they called: what the
 		// hook is asked about, once.
@@ -235,7 +237,8 @@ func (s coreTenant) Provision(ctx context.Context, req *app.TenantProvisionReque
 
 		// And the rest, as the deployment, on the same transaction.
 		err = s.rules.Provisioning(ctx, drv, func(work context.Context, at app.Server) error {
-			return s.fill(work, drv, at, v, t, owner, req.GetTemplate())
+			invited, err = s.fill(work, drv, at, v, t, owner, req.GetTemplate())
+			return err
 		})
 		if err != nil {
 			return err
@@ -249,15 +252,20 @@ func (s coreTenant) Provision(ctx context.Context, req *app.TenantProvisionReque
 		return nil, err
 	}
 
-	return app.TenantProvisionResponse_builder{Tenant: out}.Build(), nil
+	return app.TenantProvisionResponse_builder{
+		Tenant:            out,
+		Invitation:        invited.GetToken(),
+		InvitationExpired: invited.GetDateExpired(),
+	}.Build(), nil
 }
 
 // fill writes, through `at` on `drv`, what makes `v` whole and what the
-// template `t` declares in it, and the owner onto its `admin`.
-func (s coreTenant) fill(work context.Context, drv dialect.Driver, at app.Server, v *app.Tenant, t Template, owner *owned, template string) error {
+// template `t` declares in it, and the owner onto its `admin`; and answers an
+// invitation for `admin` where the owner brought no account, nil otherwise.
+func (s coreTenant) fill(work context.Context, drv dialect.Driver, at app.Server, v *app.Tenant, t Template, owner *owned, template string) (*app.HolderInviteResponse, error) {
 	admin, err := s.whole(work, at, v)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	tenant := app.TenantRef_builder{Id: v.GetId()}.Build()
 
@@ -265,7 +273,7 @@ func (s coreTenant) fill(work context.Context, drv dialect.Driver, at app.Server
 		c = proto.Clone(c).(*app.ConnectionAddRequest)
 		c.SetTenant(tenant)
 		if _, err := at.Connection().Add(work, c); err != nil {
-			return fmt.Errorf("template %s, connections[%d]: %w", template, i, err)
+			return nil, fmt.Errorf("template %s, connections[%d]: %w", template, i, err)
 		}
 	}
 
@@ -273,16 +281,16 @@ func (s coreTenant) fill(work context.Context, drv dialect.Driver, at app.Server
 		name := strings.Replace(h, AliasIn, v.GetAlias(), 1)
 		_, err := at.Host().Add(work, app.HostAddRequest_builder{Tenant: tenant, Name: name}.Build())
 		if status.Code(err) == codes.AlreadyExists {
-			return status.Errorf(codes.AlreadyExists, "%s: another tenant is served at this name already, so @%s cannot be", name, v.GetAlias())
+			return nil, status.Errorf(codes.AlreadyExists, "%s: another tenant is served at this name already, so @%s cannot be", name, v.GetAlias())
 		}
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
 
 	id, err := pdid.From(v.GetId())
 	if err != nil {
-		return err
+		return nil, err
 	}
 	// A tenant made in this transaction has taken nothing away, so there is
 	// nothing for `mends` to decide: true, as the command.
@@ -299,18 +307,31 @@ func (s coreTenant) fill(work context.Context, drv dialect.Driver, at app.Server
 			_, err = s.rules.Installing(work, drv, id, v.GetAlias(), a, nil, true)
 		}
 		if errors.Is(err, ErrUndeclared) {
-			return status.Errorf(codes.FailedPrecondition, "template: installs %s, and no document of apps: declares it", a)
+			return nil, status.Errorf(codes.FailedPrecondition, "template: installs %s, and no document of apps: declares it", a)
 		}
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
 
-	if owner != nil {
-		return owner.write(work, at, admin)
+	if owner == nil {
+		return nil, nil
+	}
+	if err := owner.write(work, at, admin); err != nil {
+		return nil, err
+	}
+	if len(owner.identities) > 0 {
+		return nil, nil
 	}
 
-	return nil
+	// An owner with no account to bring: nothing else lets them in -- a
+	// recovery mail gives no password to somebody who holds a role of
+	// roster's, and an address links nobody who does -- so they are invited,
+	// through the same server, by the same rules as any invitation, as the
+	// deployment's own work. The caller delivers it.
+	return at.Holder().Invite(work, app.HolderInviteRequest_builder{
+		Ref: app.HolderRef_builder{Id: admin}.Build(),
+	}.Build())
 }
 
 // owned is what of the owner goes onto `admin`: their name, one address, and
@@ -386,14 +407,9 @@ func (s coreTenant) owner(ctx context.Context, req *app.TenantProvisionRequest, 
 	if out.address, err = s.ownersAddress(ctx, id, req.GetAddress()); err != nil {
 		return nil, err
 	}
+	// None is no refusal: `fill` invites them.
 	if out.identities, err = s.ownersAccounts(ctx, id, h.GetTenant().GetId(), t); err != nil {
 		return nil, err
-	}
-	if len(out.identities) == 0 {
-		return nil, status.Error(codes.FailedPrecondition,
-			"owner: they have no account at any connection of this template, so nobody could sign in to the tenant; "+
-				"a recovery mail gives no password to somebody who holds a role of roster's, and an address links nobody who does. "+
-				"leave the owner out, and give admin a way in after it (`roster vouch reset @<alias>/admin`)")
 	}
 
 	return out, nil

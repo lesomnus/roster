@@ -3,6 +3,7 @@ package cmd_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
@@ -16,10 +17,12 @@ import (
 	"github.com/lesomnus/payday/pdid"
 
 	"github.com/lesomnus/roster/cmd"
+	entlink "github.com/lesomnus/roster/internal/ent/link"
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/core"
 	"github.com/lesomnus/roster/server/front"
 	"github.com/lesomnus/roster/server/pd"
+	"github.com/lesomnus/roster/server/vouch"
 )
 
 // A tenant made from a template the deployment declares (#706):
@@ -175,6 +178,8 @@ func TestAKeyThatListsProvisionAloneMakesATenantFromATemplate(t *testing.T) {
 	v, err := provision(b, "newco", owner.Bytes(), "")
 	x.NoError(err)
 	x.Equal("newco", v.GetTenant().GetAlias())
+	x.Empty(v.GetInvitation(), "an owner who brought an account was invited too")
+	x.Nil(v.GetInvitationExpired())
 
 	made, ok := leftIn(t, b.Server, "newco")
 	x.True(ok)
@@ -388,18 +393,19 @@ func TestAnOwnerWhoCannotBeTheFirstAdministratorIsRefused(t *testing.T) {
 // TestAnOwnersAccountGoesWithThemOnlyWhereItIsOneAtTheTemplatesProvider: an
 // account at another client of the same issuer is copied where the claim is
 // `oid`, which is the person whichever client asks, and not where it is `sub`;
-// and an owner left with no account refuses the whole of it.
+// and an owner left with no account is invited instead.
 func TestAnOwnersAccountGoesWithThemOnlyWhereItIsOneAtTheTemplatesProvider(t *testing.T) {
 	t.Run("sub, at another client", func(t *testing.T) {
 		x := require.New(t)
 		b := provisioning(t, nil, app.TenantService_Provision_FullMethodName)
 		owner := anOwner(t, b.Server, b.Contoso, "erin", "another-client", "")
 
-		_, err := provision(b, "newco", owner.Bytes(), "")
-		x.Equal(codes.FailedPrecondition, status.Code(err), "%v", err)
-		x.Contains(status.Convert(err).Message(), "no account at any connection of this template")
-		_, ok := leftIn(t, b.Server, "newco")
-		x.False(ok)
+		v, err := provision(b, "newco", owner.Bytes(), "")
+		x.NoError(err)
+		x.NotEmpty(v.GetInvitation(), "an owner with no account to bring was not invited")
+		made, ok := leftIn(t, b.Server, "newco")
+		x.True(ok)
+		x.Empty(made.identities, "an account at another client went with them under `sub`")
 	})
 	t.Run("oid, at another client", func(t *testing.T) {
 		x := require.New(t)
@@ -419,13 +425,94 @@ func TestAnOwnersAccountGoesWithThemOnlyWhereItIsOneAtTheTemplatesProvider(t *te
 		x.NoError(err)
 		mustIdentity(t, ctx, b.Server, mustId(t, v.GetId()), "entra", "5f0c8a1e-7b2d-4c3e-9a1f-2b3c4d5e6f70")
 
-		_, err = provision(b, "newco", v.GetId(), "")
+		res, err := provision(b, "newco", v.GetId(), "")
 		x.NoError(err)
+		x.Empty(res.GetInvitation(), "an owner whose account went with them was invited too")
 		made, _ := leftIn(t, b.Server, "newco")
 		x.Len(made.identities, 1)
 		x.Equal("google", made.identities[0].GetProvider())
 		x.Equal("5f0c8a1e-7b2d-4c3e-9a1f-2b3c4d5e6f70", made.identities[0].GetSubject())
 		x.Empty(made.emails, "an owner who proved no address was given one")
+	})
+}
+
+// TestAnOwnerWithNoAccountToBringIsInvitedAsTheAdministrator: an owner whose
+// accounts are at no provider of the template's -- here, at none at all -- is
+// answered an invitation for the tenant's `admin`, written in the provision's
+// one write, good for seven days; the tenant's own front door spends it, and
+// it signs them in as `@newco/admin`, while a front door of another tenant's
+// is answered as for no token. A provision refused after it leaves no
+// invitation behind.
+func TestAnOwnerWithNoAccountToBringIsInvitedAsTheAdministrator(t *testing.T) {
+	x := require.New(t)
+	b := provisioning(t, nil, app.TenantService_Provision_FullMethodName, redeem)
+	ctx := t.Context()
+
+	at := app.TenantRef_builder{Id: b.Contoso.Bytes()}.Build()
+	h, err := b.Ungated.Holder().Add(ctx, app.HolderAddRequest_builder{Tenant: at, Alias: "dinesh", Name: "Dinesh"}.Build())
+	x.NoError(err)
+
+	before := time.Now()
+	v, err := provision(b, "newco", h.GetId(), "")
+	x.NoError(err)
+	x.NotEmpty(v.GetInvitation())
+	x.WithinDuration(before.Add(vouch.InviteFor), v.GetInvitationExpired().AsTime(), time.Minute)
+
+	made, ok := leftIn(t, b.Server, "newco")
+	x.True(ok)
+	x.Equal("Dinesh", made.admin.GetName())
+	x.Empty(made.identities)
+	newco := mustId(t, made.tenant.GetId())
+
+	// The front doors, as `Host.Add` nominates them where a process has one:
+	// this one has none, so they are written here, one in each tenant.
+	answersAt(t, b.Server, b.Contoso, "contoso.example")
+	for _, in := range []pdid.Id{newco, b.Contoso} {
+		front := addHolder(t, ctx, b.Server, in, "front")
+		nominates(t, b.Server, in, b.Service, front)
+		permits(t, ctx, b, in, front, "fronts", redeem)
+	}
+	spend := func(name string) (*app.VouchDelegateResponse, error) {
+		return app.NewVouchServiceClient(b.Conn).Redeem(arrivedAt(ctx, b.Token, name), app.VouchRedeemRequest_builder{
+			Token: v.GetInvitation(), Methods: []string{getMe},
+		}.Build())
+	}
+
+	res, err := spend("contoso.example")
+	x.NoError(err)
+	x.False(res.GetVerified().GetOk(), "another tenant's front door spent the invitation")
+	x.Empty(res.GetToken())
+
+	res, err = spend("newco.loft.example")
+	x.NoError(err)
+	x.True(res.GetVerified().GetOk())
+	x.Equal(made.admin.GetId(), res.GetVerified().GetHolder(), "the invitation signed in somebody other than @newco/admin")
+
+	// On the trail as every row of the provision is: naming the key.
+	ks, err := b.Control.Ungated.ApiKey().List(ctx, app.ApiKeyListRequest_builder{
+		Filters: []*app.ApiKeyFilter{app.ApiKeyFilter_builder{Holder: app.HolderRef_builder{Id: b.Service.Bytes()}.Build()}.Build()},
+	}.Build())
+	x.NoError(err)
+	x.Len(ks.GetItems(), 1)
+	rows, err := b.Ungated.Audit().List(ctx, app.AuditListRequest_builder{}.Build())
+	x.NoError(err)
+	linked := false
+	for _, r := range rows.GetItems() {
+		if r.GetAction() == app.TenantService_Provision_FullMethodName && pdid.Domain(r.GetDomain()) == pd.LinkDomain {
+			linked = true
+			x.Equal(ks.GetItems()[0].GetId(), r.GetActorId(), "the invitation's row named somebody other than the key")
+		}
+	}
+	x.True(linked, "the invitation is not on the trail of the provision")
+
+	t.Run("and a provision refused leaves none", func(t *testing.T) {
+		n, err := b.Ent.Link.Query().Where(entlink.DateErasedIsNil()).Count(ctx)
+		require.NoError(t, err)
+		_, err = provision(b, "newco", h.GetId(), "")
+		require.Equal(t, codes.AlreadyExists, status.Code(err), "%v", err)
+		m, err := b.Ent.Link.Query().Where(entlink.DateErasedIsNil()).Count(ctx)
+		require.NoError(t, err)
+		require.Equal(t, n, m, "a provision refused wrote an invitation")
 	})
 }
 
@@ -436,8 +523,9 @@ func TestATenantProvisionedWithNoOwnerHasAnAdministratorWithNoWayIn(t *testing.T
 	x := require.New(t)
 	b := provisioning(t, nil, app.TenantService_Provision_FullMethodName)
 
-	_, err := provision(b, "newco", nil, "")
+	v, err := provision(b, "newco", nil, "")
 	x.NoError(err)
+	x.Empty(v.GetInvitation(), "nobody was named, and somebody was invited")
 	made, ok := leftIn(t, b.Server, "newco")
 	x.True(ok)
 	x.Empty(made.emails)
