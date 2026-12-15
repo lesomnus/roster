@@ -1,7 +1,10 @@
 // Package rostertest is roster itself, for a test: a deployment of its own on a
 // loopback port ([NewExternal]) or roster in the test's process over an
 // in-memory listener ([NewEmbedded]), each with a tenant, somebody in it and an
-// app installed, and the handful of acts a test makes happen to them.
+// app installed, and the handful of acts a test makes happen to them. And the
+// account app in front of the first ([External.Account]), for an app that
+// relays a terminal's sign-in: the other end of `terminal`, with somebody
+// there to say yes or no.
 //
 // # Why it is a package and not a test file
 //
@@ -19,6 +22,11 @@
 // decided; what is here is held still only as far as `standing`'s and
 // `reach`'s tests use it, and it imports `cmd` and `cli`, so it is linked into
 // a test and into nothing else (`scripts/test.sh`).
+//
+// Nor are there stand-ins for `standing` and `reach` here. With roster itself
+// for a test there is nothing for one to stand in for: an app's test wires
+// the real package to this roster and makes happen what it wants answered.
+// A stand-in would be a double of the wire again.
 //
 // # A test calls roster over the connection
 //
@@ -137,6 +145,10 @@ type External struct {
 
 	app string
 
+	// grpc is the data plane's server, which [External.Account] serves over
+	// Connect as well.
+	grpc *grpc.Server
+
 	// streams says when a stream on a connection [External.Dial] made
 	// listens.
 	streams *listens
@@ -222,6 +234,7 @@ func NewExternal(t testing.TB, opts ...Option) *External {
 	go func() { _ = g.Serve(l) }()
 	t.Cleanup(g.Stop)
 	e.Addr = l.Addr().String()
+	e.grpc = g
 
 	return e
 }

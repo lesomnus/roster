@@ -721,7 +721,9 @@ begins with `Begin`, hands the code to its page, and waits with `Wait` in a
 request of its own, or asks once with `Poll`; the page does not begin one
 itself, since a browser's request from another origin is refused by the
 account app's guard (`frontdoor.Guard`), and what the poll answers is kept on
-the server.
+the server. Its tests have the account app in `rostertest`
+(`External.Account`), the real one in front of roster for a test, with
+somebody there to approve the code or deny it.
 
 **The app's own list is the keys that are for it.** `app-administrator` names
 `ApiKeyService`'s `Get`, `List`, `Revoke` and `Erase`, and `install` binds it to the app
