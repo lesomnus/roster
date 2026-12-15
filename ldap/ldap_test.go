@@ -744,6 +744,30 @@ func TestLdapIsToldEverything(t *testing.T) {
 	x.ErrorContains(err, "cannot see", "a key for one tenant was taken as another's")
 }
 
+// TestATenantsOwnKeyGivenAsTheDeploymentKeyRefusesTheStart: an `rt_` as Key
+// started a directory that fronted nobody. It is refused, in a sentence that
+// says where a tenant's own key goes.
+func TestATenantsOwnKeyGivenAsTheDeploymentKeyRefusesTheStart(t *testing.T) {
+	x := require.New(t)
+	d := stand(t)
+
+	_, err := ldap.New(t.Context(), ldap.Config{Roster: d.roster, Insecure: true, Key: d.keys["contoso"]})
+	x.ErrorContains(err, "Keys")
+	x.ErrorContains(err, "--tenant-key")
+}
+
+// TestAKeyOfKeysThatIsNoTenantKeyRefusesTheStartByItsAlias: each of Keys is a
+// tenant's own key, and one that is not is refused naming the tenant it was
+// given for, before roster is asked anything.
+func TestAKeyOfKeysThatIsNoTenantKeyRefusesTheStartByItsAlias(t *testing.T) {
+	x := require.New(t)
+	d := stand(t)
+
+	_, err := ldap.New(t.Context(), ldap.Config{Roster: d.roster, Insecure: true, Keys: map[string]string{"contoso": d.deployed}})
+	x.ErrorContains(err, `ldap: Keys: the key for "contoso"`)
+	x.ErrorContains(err, ldap.KeyPrefix)
+}
+
 func dialRoster(t *testing.T, addr string) *grpc.ClientConn {
 	t.Helper()
 	c, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))

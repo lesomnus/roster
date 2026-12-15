@@ -13,8 +13,10 @@
 // nominated it, [rstr.PrefixTenant] is a tenant's own key. Business logic says
 // *as this tenant* and nothing more.
 //
-// The account app and `ldap serve` are this layer, written twice, and are not
-// its callers yet: making them so is a change with gates of its own.
+// `ldap serve` is its caller for which tenants it fronts and as whom, read once
+// at start ([Tenancy.Serves], [Tenancy.LeftOut], [Tenancy.Bearer]), and writes
+// the key onto each call itself. The account app is this layer written again,
+// and is not its caller yet: making it so is a change with gates of its own.
 //
 // # The three shapes, by the key's prefix
 //
@@ -111,6 +113,23 @@ type Tenant struct {
 	// read again while the tenant is served: this is how an app calls roster
 	// as itself in a tenant, and not where it reads a tenant's name.
 	Alias string
+
+	// Holder is who the app is answered as in the tenant, where the reading
+	// that found the tenant says so: a nomination's `acts_as`, taken again at
+	// each listing, and `MeService/Get` for a tenant's own key. Zero for a
+	// deployment key with [Config.Tenant] and for [Config.Keys], whose
+	// readings do not say: a call spent on it there would be one more method
+	// every install of every app has to allow, for an answer few apps want.
+	// `ldap` wants it, to leave its own holder out of a tenant's people.
+	Holder pdid.Id
+}
+
+// Left is a tenant a reading left out, and why: its read as the app there
+// failed. Tenant is the alias for [Config.Keys] and the identifier for a
+// nomination, which is what the reading had of it.
+type Left struct {
+	Tenant string
+	Err    error
 }
 
 // ErrNotServed is a tenant this instance does not serve: not among the key's
@@ -223,15 +242,18 @@ type Tenancy struct {
 	now    func() time.Time
 
 	// reading is held while roster is read, so that callers who all find
-	// the tenants stale read them once.
+	// the tenants stale read them once; and leaving, the tenants the reading
+	// under way has left out so far, is held by it.
 	reading sync.Mutex
+	leaving []Left
 
 	// What was last read and when, and the tenants whose read failed and
 	// was said, so a tenant left out is said once and not at every reading;
 	// and the last read that failed and when, answered until [UnknownRetry]
-	// has passed since.
+	// has passed since; and the tenants the last reading left out.
 	mu       sync.Mutex
 	known    map[pdid.Id]served
+	left     []Left
 	read     time.Time
 	ok       bool
 	warned   map[string]bool
@@ -319,6 +341,22 @@ func (t *Tenancy) Serves(ctx context.Context) ([]Tenant, error) {
 	return out, nil
 }
 
+// LeftOut is the tenants the last reading left out, each with why: what
+// [Config.Keys] holds a key for and the key cannot read, or a tenant that
+// nominated the app and cannot be read as the app there. Empty after a reading
+// that left none out, and before any reading. A reading that failed is not
+// one: what the one before it left out is answered.
+//
+// Each is said once at `WARN` as well, as it is left out; this is for a caller
+// that decides something on it, as `ldap` refuses to start where a tenant it
+// was given a key for is one.
+func (t *Tenancy) LeftOut() []Left {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	return slices.Clone(t.left)
+}
+
 // Roster is a context whose calls roster answers as the app's holder in
 // `tenant`: the bearer, and for a deployment key `roster-at` naming the
 // tenant by identifier, written into its outgoing metadata. A tenant not among
@@ -338,6 +376,33 @@ func (t *Tenancy) Serves(ctx context.Context) ([]Tenant, error) {
 // metadata is kept as it was -- [rstr.HeaderActing] above all, the person a
 // call acts for -- and its incoming metadata is not touched.
 func (t *Tenancy) Roster(ctx context.Context, tenant pdid.Id) (context.Context, error) {
+	v, err := t.serving(ctx, tenant)
+	if err != nil {
+		return nil, err
+	}
+
+	return v.on(ctx), nil
+}
+
+// Bearer is what a call about `tenant` goes out with, for a caller that
+// writes it onto a call itself: the key, and the `roster-at` that names the
+// tenant, empty for a tenant's own key. It is [Tenancy.Roster] without the
+// context -- the same reading for a tenant not known, the same
+// [ErrNotServed] -- for a caller whose calls carry a credential by a road of
+// their own, as `ldap`'s do, where the binding client's own password travels
+// the road the directory's key does.
+func (t *Tenancy) Bearer(ctx context.Context, tenant pdid.Id) (key, at string, err error) {
+	v, err := t.serving(ctx, tenant)
+	if err != nil {
+		return "", "", err
+	}
+
+	return v.key, v.at, nil
+}
+
+// serving is `tenant` as known, read again first where it is not known and
+// [UnknownRetry] has passed, or [ErrNotServed].
+func (t *Tenancy) serving(ctx context.Context, tenant pdid.Id) (served, error) {
 	known, err := t.knowing(ctx, func(now time.Time) bool {
 		t.mu.Lock()
 		_, ok := t.known[tenant]
@@ -346,15 +411,15 @@ func (t *Tenancy) Roster(ctx context.Context, tenant pdid.Id) (context.Context, 
 		return !ok && t.unknown(now)
 	})
 	if err != nil {
-		return nil, err
+		return served{}, err
 	}
 
 	v, ok := known[tenant]
 	if !ok {
-		return nil, ErrNotServed
+		return served{}, ErrNotServed
 	}
 
-	return v.on(ctx), nil
+	return v, nil
 }
 
 // As is [Tenancy.Roster] for one tenant, in the shape `standing.Config.As`
@@ -425,7 +490,8 @@ func (t *Tenancy) knowing(ctx context.Context, again func(now time.Time) bool) (
 
 				return nil, err
 			}
-			t.known, t.read, t.ok, t.failed = known, now, true, nil
+			slices.SortFunc(t.leaving, func(l, r Left) int { return strings.Compare(l.Tenant, r.Tenant) })
+			t.known, t.read, t.ok, t.failed, t.left = known, now, true, nil, t.leaving
 			t.mu.Unlock()
 		}
 	}
@@ -451,6 +517,7 @@ func (t *Tenancy) knowing(ctx context.Context, again func(now time.Time) bool) (
 // person -- and refuse it, or answer what that person may see.
 func (t *Tenancy) readAll(ctx context.Context, known map[pdid.Id]served) (map[pdid.Id]served, error) {
 	ctx = metadata.NewOutgoingContext(ctx, metadata.MD{})
+	t.leaving = nil
 
 	switch t.shape {
 	case many:
@@ -508,12 +575,19 @@ func (t *Tenancy) nominated(ctx context.Context, known map[pdid.Id]served) (map[
 			if err != nil {
 				return nil, fmt.Errorf("tenancy: a nomination's tenant: %w", err)
 			}
+			holder, err := pdid.From(v.GetActsAs().GetId())
+			if err != nil {
+				return nil, fmt.Errorf("tenancy: a nomination's holder: %w", err)
+			}
 			if s, ok := known[id]; ok {
+				// The nomination as it is now: a tenant may name another
+				// holder for the app and keep the nomination.
+				s.Holder = holder
 				out[id] = s
 				continue
 			}
 
-			s := served{Tenant: Tenant{Id: id}, key: t.key, at: rstr.AtTenant(id.String())}
+			s := served{Tenant: Tenant{Id: id, Holder: holder}, key: t.key, at: rstr.AtTenant(id.String())}
 			tn, err := t.get(s.on(ctx), rstr.TenantGetRequest_builder{
 				Ref:    rstr.TenantRef_builder{Id: id.Bytes()}.Build(),
 				Select: rstr.TenantSelect_builder{Alias: proto.Bool(true)}.Build(),
@@ -573,6 +647,10 @@ func (t *Tenancy) itsOwn(ctx context.Context) (map[pdid.Id]served, error) {
 	if err != nil {
 		return nil, fmt.Errorf("tenancy: the key's tenant: %w", err)
 	}
+	holder, err := pdid.From(me.GetId())
+	if err != nil {
+		return nil, fmt.Errorf("tenancy: the key's holder: %w", err)
+	}
 
 	tn, err := t.get(as, rstr.TenantGetRequest_builder{
 		Ref:    rstr.TenantRef_builder{Id: id.Bytes()}.Build(),
@@ -582,7 +660,7 @@ func (t *Tenancy) itsOwn(ctx context.Context) (map[pdid.Id]served, error) {
 		return nil, refused(err, rstr.TenantService_Get_FullMethodName, "this app's key, or its holder's role")
 	}
 
-	return map[pdid.Id]served{id: {Tenant: Tenant{Id: id, Alias: tn.GetAlias()}, key: t.key}}, nil
+	return map[pdid.Id]served{id: {Tenant: Tenant{Id: id, Alias: tn.GetAlias(), Holder: holder}, key: t.key}}, nil
 }
 
 // each is the tenants of [Config.Keys], each read by its alias as its own
@@ -611,9 +689,12 @@ func (t *Tenancy) each(ctx context.Context) (map[pdid.Id]served, error) {
 	return out, nil
 }
 
-// leftOut says, once at `WARN`, that a tenant is not served because its read
-// failed, and says it again only once it was read in between.
+// leftOut is a tenant the reading under way leaves out because its read
+// failed ([Tenancy.LeftOut]). It is said once at `WARN`, and again only once it
+// was read in between.
 func (t *Tenancy) leftOut(tenant string, err error) {
+	t.leaving = append(t.leaving, Left{Tenant: tenant, Err: err})
+
 	t.mu.Lock()
 	said := t.warned[tenant]
 	t.warned[tenant] = true

@@ -212,9 +212,9 @@ type tenant struct {
 	at string
 
 	// self is the holder this directory is answered as in the tenant, which
-	// is not one of its people ([Directory.listed]). Known where the tenant
-	// nominated one for a deployment key; a tenant's own key does not say
-	// whose it is, and names no read that would.
+	// is not one of its people ([Directory.listed]): `tenancy.Tenant.Holder`.
+	// Known where the tenant nominated one for a deployment key; a tenant's
+	// own key does not say whose it is, and names no read that would.
 	self []byte
 }
 
@@ -238,6 +238,15 @@ func New(ctx context.Context, c Config) (*Directory, error) {
 		return nil, errors.New("ldap: Keys or Key: one tenant key per operator this directory fronts, or one deployment key; none is nobody to front")
 	case len(c.Keys) > 0 && c.Key != "":
 		return nil, errors.New("ldap: Keys and Key: one way to front tenants, not two")
+	case strings.HasPrefix(c.Key, KeyPrefix):
+		// `tenancy` would serve that key's tenant; this directory started and
+		// fronted nobody, which was no working deployment either.
+		return nil, fmt.Errorf("ldap: Key: a tenant's own key (%s) goes in Keys (--tenant-key alias=%s…), by its tenant's alias; Key is one deployment key", KeyPrefix, KeyPrefix)
+	}
+	for alias, key := range c.Keys {
+		if !strings.HasPrefix(key, KeyPrefix) {
+			return nil, fmt.Errorf("ldap: Keys: the key for %q is not a tenant key (%s…), and each of Keys is one", alias, KeyPrefix)
+		}
 	}
 	if c.PageSize <= 0 || c.PageSize > DefaultPageSize {
 		c.PageSize = DefaultPageSize
@@ -918,60 +927,58 @@ func keyOf(ctx context.Context) (cred, bool) {
 // fronted is every tenant this directory fronts, by alias, each proved to be
 // readable with what it will be read with: a tenant key reading its own
 // tenant, or the deployment key narrowed to the holder each tenant nominated.
+//
+// # Which tenants, and as whom, are `tenancy`'s to say
+//
+// It is asked once, at start: a tenant that nominates the directory later is
+// fronted from the next start (`docs/ldap.md`). How a call goes out is not
+// `tenancy`'s: what it answers is made a [tenant] whose key and `roster-at`
+// this process's own provider writes onto each call ([tenant.on]), on the road
+// the binding client's own password travels too ([withKey]).
+//
+// A tenant key whose tenant cannot be read refuses the start, as it did:
+// whoever gave it means that tenant fronted. A nominated tenant that cannot be
+// read as the app there is left out and said at `WARN`, by `tenancy`, and the
+// rest are fronted -- it is that tenant's own doing, a holder suspended or a
+// role narrowed, and failing for it failed the directory for every tenant.
 func (d *Directory) fronted(ctx context.Context) (map[string]*tenant, error) {
+	ten, err := tenancy.New(tenancy.Config{Conn: d.conn, Key: d.c.Key, Keys: d.c.Keys, Log: d.c.Log})
+	if err != nil {
+		return nil, fmt.Errorf("ldap: %w", err)
+	}
+
+	// `ctx` is the start's, and carries no [cred] of this process's: `tenancy`
+	// writes the metadata of its own reads itself, and the provider this
+	// connection injects appends a key wherever [keyOf] finds one, so a
+	// context that carried one would send both -- two `authorization`.
+	served, err := ten.Serves(ctx)
+	switch {
+	case err != nil && d.c.Key != "":
+		return nil, fmt.Errorf("ldap: which tenants nominated this directory's key: %w", err)
+	case err != nil:
+		return nil, fmt.Errorf("ldap: %w", err)
+	}
+	if len(d.c.Keys) > 0 {
+		if left := ten.LeftOut(); len(left) > 0 {
+			return nil, fmt.Errorf("ldap: the key for %q cannot see %q: %w", left[0].Tenant, left[0].Tenant, left[0].Err)
+		}
+	}
+
 	out := map[string]*tenant{}
+	for _, v := range served {
+		key, at, err := ten.Bearer(ctx, v.Id)
+		if err != nil {
+			return nil, fmt.Errorf("ldap: %s: %w", v.Alias, err)
+		}
 
-	for alias, key := range d.c.Keys {
-		v, err := d.roster.Tenant().Get(withKey(ctx, key), rstr.TenantGetRequest_builder{
-			Ref: rstr.TenantRef_builder{Alias: proto.String(alias)}.Build(),
-		}.Build())
-		if err != nil {
-			return nil, fmt.Errorf("ldap: the key for %q cannot see %q: %w", alias, alias, err)
+		t := &tenant{alias: v.Alias, id: v.Id, key: key, at: at}
+		if v.Holder != pdid.Nil {
+			t.self = v.Holder.Bytes()
 		}
-		id, err := pdid.From(v.GetId())
-		if err != nil {
-			return nil, err
-		}
-		out[alias] = &tenant{alias: alias, id: id, key: key}
-	}
-	if d.c.Key == "" {
-		return out, nil
+		out[v.Alias] = t
 	}
 
-	after := ""
-	for {
-		vs, err := d.roster.Nomination().List(withKey(ctx, d.c.Key), rstr.NominationListRequest_builder{
-			Size: 100, After: after,
-		}.Build())
-		if err != nil {
-			return nil, fmt.Errorf("ldap: which tenants nominated this directory's key: %w", err)
-		}
-		for _, v := range vs.GetItems() {
-			id, err := pdid.From(v.GetTenant().GetId())
-			if err != nil {
-				return nil, err
-			}
-
-			t := &tenant{id: id, key: d.c.Key, at: front.AtTenant(id.String()), self: v.GetActsAs().GetId()}
-			tn, err := d.roster.Tenant().Get(t.on(ctx), rstr.TenantGetRequest_builder{
-				Ref:    rstr.TenantRef_builder{Id: id.Bytes()}.Build(),
-				Select: rstr.TenantSelect_builder{Alias: proto.Bool(true)}.Build(),
-			}.Build())
-			if err != nil {
-				// The tenant's own doing -- a holder disabled, a role narrowed --
-				// so the tenant goes unfronted and the directory serves everybody
-				// else. Failing here failed the directory for every tenant.
-				d.c.Log.Warn("ldap: a tenant nominated a holder for this directory that cannot read it; not fronting it",
-					slog.String("tenant", id.String()), slog.Any("err", err))
-				continue
-			}
-			t.alias = tn.GetAlias()
-			out[t.alias] = t
-		}
-		if after = vs.GetNext(); after == "" {
-			return out, nil
-		}
-	}
+	return out, nil
 }
 
 // refusal turns a roster error into the search's result. Not found is an

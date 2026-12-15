@@ -1195,11 +1195,20 @@ keepalive a follower of the stream is told to use ([operating.md](operating.md)
 § *A stream held open*), a ping every thirty seconds and ten seconds' wait, with
 no ping while no stream is open. It injects no credential.
 
-The account app and `ldap serve` are this layer, written twice, and are not
-its callers yet but for the dial: they, `login` and `scim` dial roster with
-`Dial`, and a test fails where one of the four dials it itself
-(`TestRostersFourConsumersDialRosterOnlyWithTenancyDial`). Making the two its
-callers for the tenants they serve is a change of its own.
+roster's own four consumers dial roster with `Dial` -- the account app,
+`ldap serve`, `login` and `scim` -- and a test fails where one of the four
+dials it itself (`TestRostersFourConsumersDialRosterOnlyWithTenancyDial`).
+**`ldap serve` asks `tenancy` which tenants it fronts, and as whom**, once at
+start: `Serves`; `LeftOut`, the tenants that reading left out and why, on
+which it refuses to start where it was given a tenant key that cannot read its
+tenant; `Tenant.Holder`, the holder a nomination names, which it leaves out of
+a tenant's people; and `Bearer`, the key and the `roster-at` a call about a
+tenant carries. **It still writes the key onto each call itself**, by an
+injecting provider of its own rather than by `Roster`: a bind by app password
+is `MeService/Get` bearing the password the client presented, and that
+credential travels the same road the directory's key does, so one road carries
+both. The account app is this layer written again, and making it a caller is a
+change of its own.
 
 **No token for another app.** This section drew a `Token` beside `Roster`, over
 `DelegationService/Exchange`, naming the app's holder in a tenant for calling
@@ -1279,7 +1288,7 @@ no app sweeps a ledger it shares.
 | `server/core/apikey.go`, `server/keys/service.go` | a key for an app: minted as the person, listed and ended by the app, answered to it alone by `Introspect` |
 | `proto/app/consent.proto`, `server/core/consent.go` | an app's ledger of consent, and why every act is a row |
 | `tenancy/tenancy.go`, `tenancy/dial.go` | the layer an app calls roster through: the shape by the key's prefix, the tenants it serves, and the dial |
-| `account/account.go`, `ldap/ldap.go` | two consumers in the A shape, each the layer written again |
+| `account/account.go`, `ldap/ldap.go` | two consumers in the A shape: the account app the layer written again, and `ldap serve` a caller of it that writes its key itself |
 | `ts/lib/tenant/apps.tsx` | the *apps* tab, in both consoles |
 | `docker/flow.sh` | an access token for one API, naming the client that asked for it |
 | [login.md](login.md) § *What a front door needs* | the same arrangement from the Login App's side |
