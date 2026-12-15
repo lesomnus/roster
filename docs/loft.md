@@ -20,8 +20,10 @@ is not, since Loft has not been built against it.
 **Remembered: a portal that makes a tenant for each user.** That is
 [lesomnus/loft#326](https://github.com/lesomnus/loft/issues/326), a proposal,
 open: a portal at `loft.example` where somebody signs in and makes a
-workspace, which is a roster tenant of its own with a host of its own. It is
-the last section of this page, as proposed and not built.
+workspace, which is a roster tenant of its own with a host of its own. The
+last section of this page says what of roster it needs, all of which is there
+now; the portal itself is not built, and [portal.md](portal.md) is how one is
+built on roster.
 
 **Built: one deployment, one tenant.** On 2026-11-12 the owner decided
 ([lesomnus/loft#327](https://github.com/lesomnus/loft/issues/327), closed that
@@ -261,7 +263,7 @@ console ([apps.md](apps.md) § *Writing for its administrator, at roster*). **An
 roles once, which its administrators fill, rather than a binding per person
 ([apps.md](apps.md) § *Reading an app's users and what each may do*).
 
-## The portal, as proposed and not built
+## The portal: what is there, by issue, and the portal itself proposed
 
 [lesomnus/loft#326](https://github.com/lesomnus/loft/issues/326) would split
 Loft in two: a portal, where somebody signs in, makes workspaces and pays, and
@@ -273,25 +275,36 @@ as the portal's; and the owner's binding. The workspace app would be shape A
 of [apps.md](apps.md), one instance for every tenant, each request naming its
 tenant by the host it arrived at (`roster-at`).
 
-What it says it would need of roster, each as roster is today:
+What roster carries of it is there now, and [portal.md](portal.md) is how a
+portal is built on it, step by step, with one key. What is still proposed is
+the portal itself, which is a service in a repository of its own.
 
 | #326 asks for | today |
 | --- | --- |
 | one door that makes the tenant, its `Host`, the install, the first owner and the binding together, in one transaction | **there** (#706): `TenantService/Provision` makes a tenant from a template the deployment declares -- its connections, its hosts, its apps installed from their documents, and the owner as its `admin` -- in one transaction, and a key may list it alone ([usage/customers.md](usage/customers.md) § *One made by a portal*). A second app for a workspace already there is `TenantService/Install`, from the document the deployment names; and the workspace app brings every tenant it is in up to its newest release at its own start with the same verb ([apps.md](apps.md) § *Installing one*) |
-| which tenants have a holder with this identity -- this provider's account -- asked with a deployment key | **not there.** An account at a provider is found within one tenant (`IdentityRefBySubject` names the tenant), and `IdentityService/List` filters by holder and tenant and not by provider and subject |
+| which tenants have a holder with this identity -- this provider's account -- asked with a deployment key | **there, by an address** (#707): `FrontService/WhoseAddress`, asked by a deployment key as itself, answers every tenant an address is on a person's row in, the holder there, and whether it is proved there. An address stands for the account because the portal has proved it -- its person signed in to it through a provider that vouched for it -- and because a person may be in a workspace through another provider than the portal's, the company's own IdP or a password, which a lookup by the portal's provider's account would not find. What it does not find: somebody in a workspace under another address than the one proved to the portal, or none; somebody suspended or erased there; a workspace that is closed. `proved` is each tenant's word, so the answer is a list to sign in from and no evidence of who anybody is |
 | a callback at the issuer for every workspace's host | **there** (#708). The Login App takes one client with several tenants' redirects, each flow being the tenant whose redirect it names, and where `login.callbacks` names Loft's client and the names it is served at (`*.loft.example`), it adds the callback at a workspace's host to that client as the host is written, and takes none away; it registers no client ([login.md](login.md) § *What changes when Hydra is in front*). A workspace's own domain is written out in `login.callbacks` as an exact name |
-| invitation mail | **not there.** A front door mails the links roster mints -- a recovery link, an address to confirm, a deletion -- and nothing else (`cmd/consumers.go`, `MailConfig`). An invitation is an address somebody else entered, matched at the first sign-in ([login.md](login.md) § *Putting people in, and letting them arrive*); nothing mails it |
+| invitation mail | **there, the link** (#709): `HolderService/Invite` mints a link for somebody with no way in yet and answers it to whoever asked, who delivers it, in their own words; roster mails none ([usage/ways-in.md](usage/ways-in.md) § *An invitation*). A workspace made for an owner with no account at the template's providers is answered one for its `admin` beside it |
 | the app's half of asking -- `Reaches`, `Covers`, a cache and the stream -- as a Go package beside `standing` | **there**: `reach` ([apps.md](apps.md) § *Asking it: `reach`*) |
 
-And its own list of risks: roster holding every workspace of the service as a
-tenant, thousands of them, each with the app's holder, roles, bindings,
-nomination and `Host`; a redirect to register at Hydra for each workspace;
-writes across the portal, roster and the app that are not one transaction,
-needing a way to finish one that failed half way; and the people pages of the
-app rebuilt on roster's API.
+And its own list of risks, each as it is now:
+
+- **roster holding every workspace of the service as a tenant**, thousands of
+  them, each with the app's holder, roles, bindings, nomination and `Host`.
+  Still so: that is what a workspace is. Each is made by one `Provision`, and
+  the app brings them up at its own start, a call each.
+- **A redirect to register at Hydra for each workspace.** Not a risk any more:
+  the Login App adds it as the workspace's name is written (#708).
+- **Writes across the portal, roster and the app that are not one
+  transaction, needing a way to finish one that failed half way.** roster's
+  part is one write now, asked again by the same identifier and answered
+  `AlreadyExists`; what the portal and the app record of a workspace is theirs
+  to keep in step ([portal.md](portal.md) § *3. A workspace*).
+- **The people pages of the app rebuilt on roster's API.** Still the app's.
+  What roster offers beside it is the user console at the workspace's own
+  name, where its administrator manages its people and ends an app.
 
 Since #326 was written: `roster app install` no longer writes the tenant
 administrators' role (it binds `loft-everything` and `app-administrator` to the
 people `--administer` names), an app's roles are roles of the app's, and a key
-can be for one app. None of that is one of the five above; the first of them
-is #706's.
+can be for one app.
