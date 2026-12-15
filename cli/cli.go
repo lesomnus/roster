@@ -203,7 +203,16 @@ func unnamed(ctx context.Context, c cmd.Config) (*cmd.Server, error) {
 	// At the box, which is where the line falls between a write a hook is
 	// asked about and one that is the deployment's own: a command here has no
 	// caller (`cmd/hook.go`).
-	return cmd.Build(ctx, c.Queued().AtTheBox())
+	s, err := cmd.Build(ctx, c.Queued().AtTheBox())
+	if err != nil {
+		return nil, err
+	}
+
+	// And a tenant a command gives a name completed as one a running
+	// `serve` does (`cli/complete.go`).
+	completes(s, c)
+
+	return s, nil
 }
 
 // namedTooEarly refuses a name `--as` gives where the control plane has no

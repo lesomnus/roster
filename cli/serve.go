@@ -157,6 +157,10 @@ func NewCmdServe(c *cmd.Config) *xli.Command {
 			}
 			defer s.Close()
 
+			// What completes a tenant given a name, before anything can
+			// give one: the resources below, or a caller (`cli/complete.go`).
+			completes(s, *c)
+
 			if err := Ready(ctx, s, *c); err != nil {
 				return err
 			}

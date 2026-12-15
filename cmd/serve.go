@@ -199,6 +199,10 @@ type Server struct {
 	// off, for this plane's rules ([keyOwners]).
 	owners *keyOwners
 
+	// completes is what this process does to complete a tenant, filled by
+	// whoever built it ([Completing]).
+	completes *completing
+
 	// served is what a role of roster's may name ([Served]), kept for the
 	// operators' port, whose stack is built from the control plane's rules.
 	served []string
@@ -211,8 +215,9 @@ type Server struct {
 
 	// fronts are the front doors this process runs beside the data plane
 	// ([Server.Front]), which call into it: its gRPC server is not stopped
-	// under a request one of them is still answering.
-	fronts doors
+	// under a request one of them is still answering. A pointer, so that a
+	// copy of this server ([completing.front]) counts the same doors.
+	fronts *doors
 
 	// RestoreWithin is `tenant.restore_within`, for the same servers: a close
 	// undone at the admin port answers to the same grace as one undone here.
@@ -771,6 +776,10 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	owners := &keyOwners{}
 	rules := Rules(client, policySources...)
 	rules.Borrower = owners.of
+	// What completes a tenant given a name, which the process fills after the
+	// build ([Completing]); empty until then, and for good where nothing does.
+	completes := &completing{}
+	rules.Fronting = completes.front
 	// What a role of roster's may name, at every port and at the box alike:
 	// the methods this build serves ([Served]).
 	served := Served(sink)
@@ -828,11 +837,15 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 		admits:        admits != nil,
 		hook:          hook,
 		owners:        owners,
+		completes:     completes,
+		fronts:        &doors{},
 		served:        served,
 		contents:      content,
 		log:           log.From(ctx),
 		Assets:        assets,
 	}
+
+	completes.s = s
 
 	if policyFile != nil {
 		s.Spin = append(s.Spin, policyFile)

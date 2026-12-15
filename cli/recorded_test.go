@@ -309,6 +309,7 @@ func TestEveryReadOfSomebodyAtTheBoxIsRecordedOrSaysWhy(t *testing.T) {
 		"ensureBinding":       "finds or makes the binding a provisioner declares, with the labels the command chose; prints nothing of the row",
 		"ensureBindingFor":    "finds or makes the binding of roster's for an app that install writes, by identifier; prints nothing of the row",
 		"ensureNominated":     "finds or makes the nomination a front door declares, with the labels the command chose; prints nothing of the row",
+		"frontIn":             "whether a tenant given its first name is nominated in already for a front door's key, by identifier; prints nothing of the row",
 		"nominationOf":        "the nomination of an app in a tenant, for install and uninstall, which read who it acts as by identifier; prints nothing itself",
 		"InstallApp":          "makes an app's holder, role, binding and nomination under the name the operator typed, and says which keys borrow through it by identifier; prints nothing of a row",
 		"installDocument":     "InstallApp from an app's document: makes or widens the app's holder, roles, bindings and nomination under the name the document gives, and reads the roles of that name by identifier; prints nothing of a row",

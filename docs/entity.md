@@ -831,7 +831,9 @@ Writing one is a way to act as that holder, so nobody nominates a holder wider
 than themselves, and forgetting a holder removes the nominations naming them.
 `name` is the app's, for a screen -- a tenant cannot read the control plane
 `borrower_id` points into. A deployment key reading nominations as itself is
-held to its own; `roster app install` writes them (#75).
+held to its own; `roster app install` writes them (#75), and the front doors'
+own are written by their `provision`, by a start, and by the write that gives a
+tenant its first name, in that tenant (#706).
 
 > The Login App and a product both arrive at `contoso.example.com`. contoso has
 > two nominations, one per app, so the sign-in is answered as contoso's

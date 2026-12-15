@@ -657,15 +657,9 @@ func nominate(ctx context.Context, s *cmd.Server, methods []string, borrower pdi
 
 // nominateAs is [nominate] for the roster-hosted app called `alias`: a holder of
 // that name in each tenant with a name, its role, one binding, and the
-// nomination for `borrower`.
+// nomination for `borrower`. Each tenant's is [nominateIn], which a tenant's
+// first name also asks for, in the write that gives it (`cli/complete.go`).
 func nominateAs(ctx context.Context, s *cmd.Server, alias string, methods []string, borrower pdid.Id, declaredBy string) (int, error) {
-	// Every row below is the configuration's: it is written because the
-	// deployment turned this front door on, and rewritten at every start. So
-	// each carries the label that makes it read-only to anybody reaching it
-	// through a port (`server/core/declared.go`) -- a tenant ending the Login
-	// App's nomination was everybody's sign-in stopping until the next deploy.
-	labels := map[string]string{cmd.Declared: declaredBy}
-
 	tenants, err := tenantsWithNames(ctx, s)
 	if err != nil {
 		return 0, err
@@ -673,80 +667,120 @@ func nominateAs(ctx context.Context, s *cmd.Server, alias string, methods []stri
 
 	n := 0
 	for _, t := range tenants {
-		at := rstr.TenantRef_builder{Id: t.Bytes()}.Build()
-
-		tn, err := s.Ungated.Tenant().Get(ctx, rstr.TenantGetRequest_builder{
-			Ref:    at,
-			Select: rstr.TenantSelect_builder{Alias: z.Ptr(true), DateDestroyed: z.Ptr(true)}.Build(),
-		}.Build())
+		in, err := nominateIn(ctx, s, t, alias, methods, borrower, declaredBy, toStderr)
 		if err != nil {
 			return n, err
 		}
-		name := tn.GetAlias()
-
-		// A row of the same name that is somebody else's is said and the
-		// tenant skipped, rather than failing the run: this is an init
-		// container, and one that fails is every tenant's sign-in down because
-		// one tenant named somebody `login-app`.
-		skip := func(why string) {
-			fmt.Fprintf(os.Stderr, "roster: %s: not answering @%s's key as @%s/%s: %s.\n", name, alias, name, alias, why)
+		if in {
+			n++
 		}
-
-		// And a tenant that is being destroyed, for the same reason. Its
-		// names are the last of it to go, so one whose destruction is under
-		// way -- or that an operator holds half way -- is still walked here,
-		// and nothing is written into a tenant that is gone: this made a
-		// person there at every start, and refused, it would stop the run
-		// (#279). A closed tenant is not this, and is provisioned as it was:
-		// restored, its people sign in at once.
-		if tn.GetDateDestroyed() != nil {
-			skip("the tenant is destroyed, and nothing is written into one that is gone")
-			continue
-		}
-
-		// Whose the rows of this name are, asked before anything is written:
-		// the holder is looked at and not yet made or marked ([holderFound]).
-		found, err := holderFound(ctx, s, at, alias)
-		if err != nil {
-			return n, fmt.Errorf("%s: %w", name, err)
-		}
-		existing, err := roleNamed(ctx, s, at, alias)
-		if err != nil {
-			return n, fmt.Errorf("%s: %w", name, err)
-		}
-		why, err := somebodys(ctx, s, name, alias, found, existing, labels)
-		if err != nil {
-			return n, fmt.Errorf("%s: %w", name, err)
-		}
-		if why != "" {
-			skip(why)
-			continue
-		}
-
-		who, _, err := holderNamed(ctx, s, at, alias, labels)
-		if err != nil {
-			return n, fmt.Errorf("%s: %w", name, err)
-		}
-		role, err := ensureRoleNamed(ctx, s, at, alias, methods, labels)
-		if err != nil {
-			return n, fmt.Errorf("%s: %w", name, err)
-		}
-		if err := ensureBinding(ctx, s, role, who, labels); err != nil {
-			return n, fmt.Errorf("%s: %w", name, err)
-		}
-
-		changed, err := ensureNominated(ctx, s, at, borrower, who, alias, labels)
-		if err != nil {
-			return n, fmt.Errorf("%s: %w", name, err)
-		}
-		if changed {
-			fmt.Fprintf(os.Stderr, "roster: %s: @%s's key is answered as @%s/%s, allowing %d method(s).\n",
-				name, alias, name, alias, len(methods))
-		}
-		n++
 	}
 
 	return n, nil
+}
+
+// telling is where [nominateIn] says what it skipped and what it wrote: a
+// command's standard error ([toStderr]), or the log of a process serving a
+// call ([toLog]). `skipped` is a tenant left as it was.
+type telling func(ctx context.Context, skipped bool, msg string)
+
+// toStderr is a command's: the line `provision` and a start have always said.
+func toStderr(_ context.Context, _ bool, msg string) {
+	fmt.Fprintf(os.Stderr, "roster: %s.\n", msg)
+}
+
+// toLog is a served call's, which has no terminal to say it on.
+func toLog(ctx context.Context, skipped bool, msg string) {
+	level := slog.LevelInfo
+	if skipped {
+		level = slog.LevelWarn
+	}
+	log.From(ctx).Log(ctx, level, msg)
+}
+
+// nominateIn is [nominateAs] in one tenant, `t`: the holder, the role, the
+// binding and the nomination, or the tenant skipped and said why. It answers
+// whether the app is nominated in it now.
+func nominateIn(ctx context.Context, s *cmd.Server, t pdid.Id, alias string, methods []string, borrower pdid.Id, declaredBy string, tell telling) (bool, error) {
+	// Every row below is the configuration's: it is written because the
+	// deployment turned this front door on, and rewritten at every start. So
+	// each carries the label that makes it read-only to anybody reaching it
+	// through a port (`server/core/declared.go`) -- a tenant ending the Login
+	// App's nomination was everybody's sign-in stopping until the next deploy.
+	labels := map[string]string{cmd.Declared: declaredBy}
+
+	at := rstr.TenantRef_builder{Id: t.Bytes()}.Build()
+
+	tn, err := s.Ungated.Tenant().Get(ctx, rstr.TenantGetRequest_builder{
+		Ref:    at,
+		Select: rstr.TenantSelect_builder{Alias: z.Ptr(true), DateDestroyed: z.Ptr(true)}.Build(),
+	}.Build())
+	if err != nil {
+		return false, err
+	}
+	name := tn.GetAlias()
+
+	// A row of the same name that is somebody else's is said and the
+	// tenant skipped, rather than failing the run: this is an init
+	// container, and one that fails is every tenant's sign-in down because
+	// one tenant named somebody `login-app`.
+	skip := func(why string) {
+		tell(ctx, true, fmt.Sprintf("%s: not answering @%s's key as @%s/%s: %s", name, alias, name, alias, why))
+	}
+
+	// And a tenant that is being destroyed, for the same reason. Its
+	// names are the last of it to go, so one whose destruction is under
+	// way -- or that an operator holds half way -- is still walked here,
+	// and nothing is written into a tenant that is gone: this made a
+	// person there at every start, and refused, it would stop the run
+	// (#279). A closed tenant is not this, and is provisioned as it was:
+	// restored, its people sign in at once.
+	if tn.GetDateDestroyed() != nil {
+		skip("the tenant is destroyed, and nothing is written into one that is gone")
+		return false, nil
+	}
+
+	// Whose the rows of this name are, asked before anything is written:
+	// the holder is looked at and not yet made or marked ([holderFound]).
+	found, err := holderFound(ctx, s, at, alias)
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", name, err)
+	}
+	existing, err := roleNamed(ctx, s, at, alias)
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", name, err)
+	}
+	why, err := somebodys(ctx, s, name, alias, found, existing, labels)
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", name, err)
+	}
+	if why != "" {
+		skip(why)
+		return false, nil
+	}
+
+	who, _, err := holderNamed(ctx, s, at, alias, labels)
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", name, err)
+	}
+	role, err := ensureRoleNamed(ctx, s, at, alias, methods, labels)
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", name, err)
+	}
+	if err := ensureBinding(ctx, s, role, who, labels); err != nil {
+		return false, fmt.Errorf("%s: %w", name, err)
+	}
+
+	changed, err := ensureNominated(ctx, s, at, borrower, who, alias, labels)
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", name, err)
+	}
+	if changed {
+		tell(ctx, false, fmt.Sprintf("%s: @%s's key is answered as @%s/%s, allowing %d method(s)",
+			name, alias, name, alias, len(methods)))
+	}
+
+	return true, nil
 }
 
 // tenantsWithNames is every tenant that has a `Host` row, once each, in the

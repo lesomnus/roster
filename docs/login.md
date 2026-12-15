@@ -1770,7 +1770,11 @@ bindings, which are not the key's methods and may be wider. So a nomination is a
 way to act as that holder, held by whoever holds the key: it is found by the key
 (a key nobody nominated is refused), and writing one is held to the rule a way
 into an account is -- nobody nominates a holder wider than themselves. Either that
-tenant's administrator or a roster operator may write one. `server/keys/at.go` is
+tenant's administrator or a roster operator may write one. The deployment writes
+its own front doors': `roster login provision` and a start in every tenant with a
+name, and the write that gives a tenant its first name in that tenant, whoever
+writes it (#706) -- so a tenant made and named while the Login App runs is
+signed in at with nothing restarted, its nomination included. `server/keys/at.go` is
 the mechanism, `proto/app/nomination.proto` the row and why it is not a field on
 `Host`.
 
