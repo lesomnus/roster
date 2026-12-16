@@ -501,7 +501,18 @@ A product whose sign-in screen is its own -- *continue with Google* beside
 `connection=google`, and the Login App sends the browser straight to that
 provider rather than drawing a page that asks again ([login.md](login.md)
 § *An account at a provider, with Hydra in front*). Hydra ignores a parameter it
-does not know, so the request is still a plain authorization request to it. `a.flows` is in memory, so a restart refuses a flow in progress and so
+does not know, so the request is still a plain authorization request to it.
+
+A browser whose request names none is sent on all the same, to the connection
+it last signed in through in the tenant ([login.md](login.md) § *The way they
+came last*). A client that wants
+somebody **asked** -- a sign-in made now, or a chance to pick another account
+-- sends `prompt=login` or `prompt=select_account`, and the page is drawn;
+`max_age` alone is not that. And a sign-out that is to be one goes to the
+issuer's `end_session_endpoint`: one that ends the product's own session and
+nothing else leaves the next sign-in to go straight through.
+
+`a.flows` is in memory, so a restart refuses a flow in progress and so
 does a second replica -- `no flow here started with that state`, which the log
 says and the browser does not.
 

@@ -879,7 +879,7 @@ login:                                    # only with Hydra in front; see login.
   enrol: invited                          # invited | expected | domains | enrolling; a tenant's config.enrol narrows it
   # private_hosts: [idp.corp.example]     # as account's: where a provider may be asked
   page: { dir: /usr/share/roster/login }
-  remember: 1h
+  remember: 1h                            # how long Hydra skips the form; 0 asks every time, and keeps no way a browser came in
   seal: ["${env:LOGIN_SEAL}"]
   # limit:                                # as account's (A front door on the internet, below)
   #   address: { from: CF-Connecting-IP, burst: 20, every: 3s }
