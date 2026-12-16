@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	"google.golang.org/protobuf/proto"
@@ -11,6 +12,7 @@ import (
 	"github.com/lesomnus/payday/pdid"
 
 	rstr "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/front"
 )
 
 // What a tenant says about who a sign-in may make a person of in it
@@ -124,6 +126,16 @@ func narrower(door, tenant rstr.TenantEnrol) rstr.TenantEnrol {
 // which connection is its directory by naming it on the domain, and that
 // directory's word about its own domain is the one a person is made on.
 //
+// # And the organisation's account, where the connection has personal ones
+//
+// At Google, the connection a domain routes to has two kinds of account at
+// the domain's addresses: the one the organisation keeps, and a personal one
+// anybody may make with an address they read mail at -- and `email_verified`
+// says only that they once did. So a [Caller.Personal] arrival is not vouched
+// for by the tenant's directory, whatever its address: [routed] answers no,
+// and they are [ErrUninvited]. Somebody entered by address still arrives by
+// [Expected]'s half, through whatever connection verified it.
+//
 // # The read
 //
 // Whether a domain routes to a connection is `FrontService/WhereFrom`, the
@@ -156,7 +168,7 @@ func Domains() Enrol {
 
 // routed is whether the tenant's own directory vouched for this arrival's
 // address: verified, at a domain of the tenant's that names the connection
-// they came through.
+// they came through, on an account that is not a personal one there.
 func routed(ctx context.Context, c rstr.Client, who Caller) (bool, error) {
 	if who.Email == "" || !who.Verified || who.Provider == "" || !strings.Contains(who.Email, "@") {
 		return false, nil
@@ -174,7 +186,20 @@ func routed(ctx context.Context, c rstr.Client, who Caller) (bool, error) {
 		return false, fmt.Errorf("enrol: where %s's people sign in: %w", who.Email, err)
 	}
 
-	return v.GetProvider() != "" && v.GetProvider() == who.Provider, nil
+	if v.GetProvider() == "" || v.GetProvider() != who.Provider {
+		return false, nil
+	}
+	if who.Personal {
+		// Said once, where the domain would have admitted them, for the
+		// administrator who asks why somebody at the right address was turned
+		// away -- and not the address.
+		slog.InfoContext(ctx, "arrives: not made a person, because a personal account is not the organisation's, whatever its address",
+			"tenant", who.TenantAlias, "provider", who.Provider, "subject", who.Subject, "domain", front.Domain(who.Email))
+
+		return false, nil
+	}
+
+	return true, nil
 }
 
 // errNoFront is [Domains] handed a client that cannot ask where an address's

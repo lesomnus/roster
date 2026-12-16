@@ -1912,6 +1912,24 @@ other:
   sign-in: the account page mails them a link that deletes the account where
   it can send mail, and otherwise it is you who deletes it
   ([usage/ways-in.md](usage/ways-in.md#deleting-your-own-account)).
+- **A company's address is not a company's account.** Anybody may make a
+  personal Google account with an address they read mail at, and Google's
+  `email_verified` says only that they once did. Google answers for the
+  address where the token has `hd`, the domain of the Google Workspace or
+  Cloud organisation the account belongs to, which a front door reads at
+  Google's issuer and nowhere else. So a mail domain routed to a connection at
+  Google admits the organisation's accounts only: under `enrol: domains` a
+  personal account at that domain is made nobody, and under
+  `config.routed_only` it is refused, linked or not ([login.md](login.md)
+  § *Putting people in, and letting them arrive*). `hd` is
+  not compared with the address's domain, since an organisation has more than
+  one. A tenant upgraded keeps whoever a personal account made a person before;
+  roster cannot say which of them those are, since it never kept `hd`. What it
+  can say is who arrived through that connection: the identities at it
+  (`roster identity list` with a `tenant_id` filter, which has no provider
+  filter, read for the connection's name; the admin console shows each
+  person's on their page, `HolderService/SignsIn`), for an administrator who
+  knows the organisation's people to read.
 - **Google does not ask again when asked.** Its guide says it does not support
   reauthentication requests; it lists no `max_age` among the parameters it
   takes, and its `prompt` has no `login`. So a front door sends it neither, and a
