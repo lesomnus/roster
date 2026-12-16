@@ -107,7 +107,7 @@ export E2E_FRANK_PASSWORD="tailspin-$(head -c 12 /dev/urandom | base64 | tr -d '
 if [ "${E2E_MAIL:-1}" != "0" ]; then
 	mailpit="roster-e2e-mailpit-$$"
 	docker run -d --rm --name "${mailpit}" -p 127.0.0.1:18025:1025 -p 127.0.0.1:18026:8025 \
-		axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d >/dev/null
+		axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721 >/dev/null
 	export E2E_MAILPIT="http://127.0.0.1:18026"
 fi
 
