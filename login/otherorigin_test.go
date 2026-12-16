@@ -204,8 +204,9 @@ func TestTheLoginAppsOwnRoutesTakeNoRequestFromAnotherOrigin(t *testing.T) {
 // domain's to set, so a host beside this one could hand a browser the state of
 // a round trip of its own choosing and have that browser's callback finish it.
 // The account app's took the prefix for that reason (#277) and this one had
-// not: `Set-Cookie: login_state=…`; right is `__Host-login_state=…`, and a
-// callback carrying the bare one is refused.
+// not: `Set-Cookie: login_state=…`; right is `__Host-login_state_<…>=…`, and a
+// callback carrying the bare one is refused. One a trip, named by the state's
+// first characters (`TestTwoTripsBegunTogetherBothFinish`).
 func TestTheRoundTripsCookieIsThisHostsAlone(t *testing.T) {
 	// begun is a round trip begun and gone to the directory and back as far as
 	// the address the directory sends the browser to, with the cookie the
@@ -258,13 +259,13 @@ func TestTheRoundTripsCookieIsThisHostsAlone(t *testing.T) {
 		d.hydra.raise("c1", "contoso-web")
 
 		c, back := begun(t, d)
-		x.Equal("__Host-login_state", c.Name)
+		x.Equal("__Host-login_state_"+c.Value[:16], c.Name)
 		x.True(c.Secure)
 		x.True(c.HttpOnly)
 		x.Equal("/", c.Path)
 		x.Empty(c.Domain, "a `__Host-` cookie names no domain, or a browser refuses it")
 
-		res := lands(t, d, back, "login_state", c.Value)
+		res := lands(t, d, back, strings.TrimPrefix(c.Name, "__Host-"), c.Value)
 		x.Equal(http.StatusBadRequest, res.StatusCode, "a cookie a host beside this one could set finished the round trip")
 		accepted, _ := d.hydra.said()
 		x.Zero(accepted)
@@ -294,7 +295,7 @@ func TestTheRoundTripsCookieIsThisHostsAlone(t *testing.T) {
 		d.hydra.raise("c1", "contoso-web")
 
 		c, _ := begun(t, d)
-		x.Equal("login_state", c.Name)
+		x.Equal("login_state_"+c.Value[:16], c.Name)
 		x.False(c.Secure)
 	})
 }

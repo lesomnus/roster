@@ -653,7 +653,9 @@ type LoginConfig struct {
 	Consent string `yaml:"consent"`
 
 	// Remember is how long Hydra should skip the form for a browser that has
-	// already signed in. Zero asks every time.
+	// already signed in. Zero asks every time: then the Login App also keeps
+	// no way a browser came in, and draws the page whatever connection
+	// somebody signed in through last (`login/lastway.go`).
 	Remember time.Duration `yaml:"remember"`
 
 	// Seal is the key sessions are sealed into the cookie under; see

@@ -212,6 +212,10 @@ type Config struct {
 	// Remember is how long Hydra should skip the form, and the consent screen,
 	// for a browser that has already been through them. Zero asks every time.
 	//
+	// Zero also keeps no way a browser came in: every flow is asked, so the
+	// page is drawn whatever connection somebody signed in through last, and
+	// nothing of it is written or read (`lastway.go`).
+	//
 	// It is this app's own session's clock as well, and a little more
 	// ([outlast]): every flow Hydra answers without a form reads the claims with
 	// that session, so it has to be there for the last of them.
@@ -267,9 +271,10 @@ type Config struct {
 
 	// InsecureCookie drops `Secure` from the cookies this app sets itself, for
 	// a page served over plain http in development. It is the same setting
-	// `Sessions` is built with and is here because this app sets one cookie of
-	// its own -- the state of a provider's round trip ([App.stateName]) -- and
-	// that one is not `authsession`'s to mark. A deployment fact and not a
+	// `Sessions` is built with and is here because this app sets two kinds of
+	// cookie of its own -- the state of a provider's round trip, one a trip
+	// ([App.trips]), and the way a browser came in last, one a tenant
+	// ([App.last]) -- and those are not `authsession`'s to mark. A deployment fact and not a
 	// guess from the request, for the reason `account.Config.InsecureCookie`
 	// gives.
 	//
@@ -644,8 +649,8 @@ func (a *App) Handler() http.Handler {
 	m.HandleFunc("GET /flow", a.flow)
 
 	// The sign-in protocol, behind the flow the challenge names.
-	m.Handle("/session", a.inFlow(a.door.Handler()))
-	m.Handle("/session/", a.inFlow(a.door.Handler()))
+	m.Handle("/session", a.inFlow(a.signsOut(a.door.Handler())))
+	m.Handle("/session/", a.inFlow(a.signsOut(a.door.Handler())))
 
 	// What turns a finished sign-in into Hydra's answer.
 	m.Handle("POST /accept", a.inFlow(http.HandlerFunc(a.accept)))
@@ -677,7 +682,14 @@ func (a *App) Handler() http.Handler {
 	// It exists because the alternative is Hydra's fallback page, which tells a
 	// person who clicked *sign out* that an administrator has not configured
 	// something.
+	//
+	// And it is the one thing here that hears of a sign-out Hydra had no
+	// session for: v26.2.0 sends that browser straight to
+	// `urls.post_logout_redirect` and raises no challenge
+	// (`consent/strategy_default.go`, `issueLogoutVerifier`). So the way it
+	// came in is forgotten here, every tenant's (`lastway.go`).
 	m.HandleFunc("GET /signed-out", func(w http.ResponseWriter, r *http.Request) {
+		a.forgetAll(w, r)
 		a.page().ServeHTTP(w, r)
 	})
 
@@ -699,6 +711,18 @@ func (a *App) Handler() http.Handler {
 	// And where the deployment says, a try is counted against the address it
 	// came from before anything else is done with it ([Config.Limit]).
 	return a.limit.Only(frontdoor.Guard(m), limited...)
+}
+
+// signsOut is `frontdoor`'s routes with `DELETE /session` forgetting the way
+// this browser came in, every tenant's, as every sign-out here does
+// (`lastway.go`). Before the door answers, which writes the status.
+func (a *App) signsOut(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodDelete && r.URL.Path == "/session" {
+			a.forgetAll(w, r)
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // limited is what [Config.Limit] counts here: every request by somebody not
@@ -801,7 +825,15 @@ func (a *App) begin(w http.ResponseWriter, r *http.Request) {
 	// A product that drew its own buttons names the one somebody pressed, and
 	// the browser goes there rather than to a page asking them again.
 	if name := connectionNamed(v.Url); name != "" && a.offers(r.Context(), o, name) {
-		http.Redirect(w, r, "/provider?"+url.Values{Challenge: {challenge}, "connection": {name}}.Encode(), http.StatusSeeOther)
+		toProvider(w, r, challenge, name)
+
+		return
+	}
+
+	// And a browser that came in through a connection last goes that way
+	// again, where nothing says somebody is to be asked (`lastway.go`).
+	if name, ok := a.cameLast(r.Context(), w, r, v, o); ok {
+		toProvider(w, r, challenge, name)
 
 		return
 	}
@@ -858,6 +890,10 @@ func prompted(request, v string) bool {
 // the subject's to carry: a token names one person, and what it says about
 // them is read as that person or not at all. Anything else is roster being
 // unreachable, which the caller answers as broken.
+//
+// One of those is told apart, for `begin`, as [errRefused]: a session roster
+// refuses the delegation of. It is still [frontdoor.ErrNotSignedIn] to
+// whoever asks `errors.Is` of that, which is every other caller.
 func (a *App) reads(ctx context.Context, r *http.Request, o *tenant, subject string) (*rstr.MeGetResponse, error) {
 	as, err := a.door.Acting(withAt(ctx, o.at), r)
 	if err != nil {
@@ -867,7 +903,7 @@ func (a *App) reads(ctx context.Context, r *http.Request, o *tenant, subject str
 	me, err := a.me.Get(as, rstr.MeGetRequest_builder{}.Build())
 	switch {
 	case status.Code(err) == codes.Unauthenticated:
-		return nil, frontdoor.ErrNotSignedIn
+		return nil, errRefused
 	case err != nil:
 		return nil, err
 	}
@@ -878,6 +914,11 @@ func (a *App) reads(ctx context.Context, r *http.Request, o *tenant, subject str
 
 	return me, nil
 }
+
+// errRefused is [frontdoor.ErrNotSignedIn] where the session is there and roster
+// refused its delegation: somebody ended it, since the two end at the same
+// moment by the clock ([App.cameLast]).
+var errRefused = fmt.Errorf("%w: roster no longer answers for its delegation", frontdoor.ErrNotSignedIn)
 
 // offers is whether a tenant has a connection by that name.
 func (a *App) offers(ctx context.Context, o *tenant, name string) bool {
@@ -960,6 +1001,8 @@ func (a *App) accept(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The way they came last is now the form.
+	a.forget(w, o.id)
 	writeJson(w, map[string]string{"redirect_to": to})
 }
 
@@ -1040,7 +1083,12 @@ func (a *App) logout(w http.ResponseWriter, r *http.Request) {
 	// signed out of. It lasts as long as Hydra's memory of the same browser, so
 	// a person signing out with one open is exactly a person who would
 	// otherwise sign in again and find the old one waiting.
+	//
+	// And the way this browser came in, at every tenant and whoever the
+	// logout is about: forgetting it ends nothing, and a sign-out is somebody
+	// meaning the next sign-in to ask them (`lastway.go`).
 	a.left(w, r, v)
+	a.forgetAll(w, r)
 	http.Redirect(w, r, to, http.StatusSeeOther)
 }
 
@@ -1122,6 +1170,7 @@ func (a *App) leave(w http.ResponseWriter, r *http.Request) {
 	}
 
 	a.left(w, r, v)
+	a.forgetAll(w, r)
 	writeJson(w, map[string]any{"signed_out": true, "to": to})
 }
 

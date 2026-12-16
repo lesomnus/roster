@@ -663,20 +663,20 @@ functions stop agreeing, in either direction.
 
 | mounted as | what it promises a page | pinned by |
 | --- | --- | --- |
-| `GET /login` | the first screen, as a document. Hydra's own `skip` is answered here instead, with a 303 and no page drawn, when this app can still read the person Hydra remembers -- and with the page when it cannot, or a 303 carrying `login_required` for `prompt=none`; so is an authorization request that named one of the tenant's connections (`connection=`), with a 303 to `/provider` for it | `TestALoginAppTellsHydraWhoSignedIn` · `TestASecondFlowCarriesTheClaimsToo` · `TestABrowserThisAppForgotIsAskedAgain` · `TestAFlowThatNamesAConnectionGoesStraightThere` |
+| `GET /login` | the first screen, as a document. Hydra's own `skip` is answered here instead, with a 303 and no page drawn, when this app can still read the person Hydra remembers -- and with the page when it cannot, or a 303 carrying `login_required` for `prompt=none`; so is an authorization request that named one of the tenant's connections (`connection=`), with a 303 to `/provider` for it; and then a browser that came in last through one of the tenant's connections, with the same 303, unless the client asked with `prompt=login` or `select_account`, a round trip of the browser's is under way, or its session here is one roster ended (§ *The way they came last*) | `TestALoginAppTellsHydraWhoSignedIn` · `TestASecondFlowCarriesTheClaimsToo` · `TestABrowserThisAppForgotIsAskedAgain` · `TestAFlowThatNamesAConnectionGoesStraightThere` · `TestABrowserIsSentBackTheWayItCameOnceHydraHasForgottenIt` · `TestAClientThatAsksForSomebodyToBeAskedGetsThePage` · `TestASessionRosterEndedDrawsThePage` |
 | `GET /flow` | `{brand, client, scope, providers, password}` for a login challenge, `{brand, client, scope}` for a consent one, with `providers` empty and `password` false beside them, `{brand, logout}` for a logout one. **403 for a consent this app will not grant** -- an audience its client is not registered for -- with the sentence the client is refused with, whether or not `GET /consent` was asked first; it tells the issuer nothing, being a `GET` a page may ask twice. **The only thing a page may ask**, because what a flow is about is Hydra's to say and only this app may ask Hydra | `TestATenantWithNoPasswordDrawsNoForm` · `TestADeviceIsGrantedOnAScreen` · `TestAnAudienceIsRefusedBeforeAnybodyIsAskedToAllowIt` · `ts/e2e/login.spec.ts` |
 | `/session`, `/session/` | mounted so `frontdoor`'s three below see the whole path. One handler, three methods | `TestALoginAppTellsHydraWhoSignedIn` |
 | `POST /session` | *frontdoor.* `{alias\|address, password}` → **204** signed in · **200** `{satisfied, available}` one factor proved and more to prove · **403** `{said, connection}` an address whose people sign in through their domain's connection only, where the tenant says so: no password was checked, `said` is the sentence to show and `connection` the provider to offer · **401** everything else. What was typed is an address where it was sent as `address`, or as `alias` with an `@` in it | `TestALoginAppTellsHydraWhoSignedIn` · `TestASecondFactorIsAskedForAndTheFlowWaitsForIt` · `TestARosterThatIsDownIsNotAWrongPassword` · `TestATypedAddressOfARoutedDomainIsToldWhereItsPeopleSignIn` |
 | `POST /session/continue` | *frontdoor.* `{kind, name, secret}` → **204** · **401**. One attempt per first form: the half-session is spent whether the answer was right or not | `TestAWrongSecondFactorFinishesNothing` · `TestAHalfSessionIsOverWhenTheAppSaidItWas` · `TestASignedInBrowserSurvivesAStraySecondForm` |
-| `DELETE /session` | *frontdoor.* Drops this app's session and revokes the delegation, in the tenant the session is of. Not part of the flow -- the flow's own ending is `POST /accept` -- and mounted because it is the same handler | `TestSigningOutRevokesEvenAWindowThatHasPassed` · `TestASessionIsEndedInItsOwnTenant` · `TestEveryEndingRevokesTheDelegation` |
-| `POST /accept` | `{redirect_to}`, and **the hop no other front door has**: it turns a finished sign-in into `acceptLoginRequest{subject}`. A page that leaves this out signs somebody in and never ends the flow. 401 when nobody is signed in, or is half way; when the sign-in was not made at **this** `login_challenge`; and when roster no longer answers for whoever it was | `TestALoginAppTellsHydraWhoSignedIn` · `TestAFlowReachesOnlyItsOwnOperator` · `TestASignInAnswersOnlyTheChallengeItWasMadeFor` · `TestASessionOfOneTenantDoesNotAnswerAnothersChallenge` · `TestAnAcceptAsksRosterWhoIsThere` |
-| `GET /provider` | 302 to the directory this operator's `Connection` names, with the state in a cookie that is this host's alone (`__Host-login_state`; bare under `--insecure-cookie`) | `TestSomebodyArrivesThroughAProvider` · `TestAProviderFlowReachesOnlyItsOwnOperator` · `TestTheRoundTripsCookieIsThisHostsAlone` |
-| `GET /callback/{tenant}/{connection}` | where a directory sends the browser back: one URL per connection, which is what is registered at that provider. **Not** in a flow: which flow it belongs to comes from the state, and the connection the path names has to be the one that flow went to | `TestACallbackWithoutItsOwnStateIsRefused` · `TestAnAnswerIsHeldToTheRoundTripThatAskedForIt` · `TestAStrangerIsRefusedUnlessTheDeploymentEnrols` |
+| `DELETE /session` | *frontdoor.* Drops this app's session and revokes the delegation, in the tenant the session is of, and forgets the way the browser came in at every tenant. Not part of the flow -- the flow's own ending is `POST /accept` -- and mounted because it is the same handler | `TestSigningOutRevokesEvenAWindowThatHasPassed` · `TestASessionIsEndedInItsOwnTenant` · `TestEveryEndingRevokesTheDelegation` · `TestASignOutForgetsTheWayItCame` |
+| `POST /accept` | `{redirect_to}`, and **the hop no other front door has**: it turns a finished sign-in into `acceptLoginRequest{subject}`. A page that leaves this out signs somebody in and never ends the flow. 401 when nobody is signed in, or is half way; when the sign-in was not made at **this** `login_challenge`; and when roster no longer answers for whoever it was. Once Hydra is told, the way the browser came in at this tenant is forgotten: it is now the form | `TestALoginAppTellsHydraWhoSignedIn` · `TestAFlowReachesOnlyItsOwnOperator` · `TestASignInAnswersOnlyTheChallengeItWasMadeFor` · `TestASessionOfOneTenantDoesNotAnswerAnothersChallenge` · `TestAnAcceptAsksRosterWhoIsThere` · `TestASignInByTheFormForgetsTheWay` |
+| `GET /provider` | 302 to the directory this operator's `Connection` names, with the state in a cookie of the trip's own that is this host's alone (`__Host-login_state_<the state's first characters>`; bare under `--insecure-cookie`), at most eight a browser. Every other answer forgets the way the browser came in at this tenant | `TestSomebodyArrivesThroughAProvider` · `TestAProviderFlowReachesOnlyItsOwnOperator` · `TestTheRoundTripsCookieIsThisHostsAlone` · `TestTwoTripsBegunTogetherBothFinish` · `TestARoundTripThatDidNotEndInASignInForgetsTheWay` · `TestANinthCookieOfAKindDropsTheRest` |
+| `GET /callback/{tenant}/{connection}` | where a directory sends the browser back: one URL per connection, which is what is registered at that provider. **Not** in a flow: which flow it belongs to comes from the state, and the connection the path names has to be the one that flow went to. A sign-in keeps the way the browser came in at this tenant (`__Host-login_last_<tenant id>`, thirty days), and every other answer, once the flow is known, forgets it; the trip's own cookie is cleared, and no other trip's | `TestACallbackWithoutItsOwnStateIsRefused` · `TestAnAnswerIsHeldToTheRoundTripThatAskedForIt` · `TestAStrangerIsRefusedUnlessTheDeploymentEnrols` · `TestTheWaysCookieIsThisHostsAlone` · `TestARoundTripThatDidNotEndInASignInForgetsTheWay` · `TestNoAnswerSetsOneCookieTwice` |
 | `GET /consent` | a screen when `login.consent` is `ask`, a 303 when it is `skip` or Hydra remembered -- to Hydra with the claims, or carrying `login_required` when there is nobody here to read the subject as. **Always a screen for a consent that belongs to a device's flow**, which nothing before it could name the client of. **First, an audience its client is not registered for is refused**, before anything decides whether a screen is drawn: Hydra is told `invalid_target` (`consent/reject`), and a flow its client sent is a 303 to where Hydra says, the client's callback with the error, under `ask` as under `skip`; a device's flow is served the page, not sent to the issuer, and its `/flow` is 403 | `TestTheConsentScreenIsDrawnWhenTheDeploymentAsksForOne` · `TestATokenIsNotHandedOutWithoutTheClaimsItAskedFor` · `TestAConsentWhoseSubjectCannotBeReadIsRefused` · `TestADeviceIsGrantedOnAScreen` · `TestAnAudienceIsRefusedBeforeAnybodyIsAskedToAllowIt` · `docker/device.sh` |
 | `POST /consent` | the screen's answer: `{consent_challenge, allow}` → `{redirect_to}`, which is Hydra -- with the grant, or with a refusal for the client where the answer was a no (`consent/reject`) or this app refused. **Told, not redirected**, as `POST /accept` is: the issuer is another origin and a page's `fetch` cannot follow a redirect to one. A yes for a challenge `GET /consent` already refused for its audience -- which only a page that went on past `/flow`'s 403 sends -- reads the request again and refuses it again, since the issuer still answers a consent request it was told is refused (v26.2.0, as `docker/device.sh` found) and this app keeps no state of a challenge | `TestAConsentIsAnsweredWhereThePageCanFollowIt` · `TestTheConsentScreenIsDrawnWhenTheDeploymentAsksForOne` · `ts/e2e/login.spec.ts` · `docker/flow.sh` |
-| `GET /logout` | a screen only half the time: drawn when nothing proved a relying party started the sign-out, answered with a 303 when something did. With that 303 this app's own session is ended and its delegation revoked, when the logout is about whoever this browser is signed in as here | `TestALogoutNobodyProvedAnAppAskedForIsConfirmed` · `TestSigningOutEndsWhatTheIssuerRemembers` · `TestEveryEndingRevokesTheDelegation` · `TestASignOutEndsOnlyItsOwnSubjectsSession` · `docker/behind.sh` |
-| `POST /logout` | `{logout_challenge, allow}` → `{signed_out, to}`, or `{signed_out: false}` and nowhere to go. **400 for a logout an app did prove it started**, because that one is never drawn | `TestTheConfirmedSignOutIsTheOneThatEnds` · `TestTheAnswerIsForTheScreenThatWasDrawn` · `TestALogoutChallengeIsAskedAbout` |
-| `GET /signed-out` | the page a sign-out that asked to come back nowhere ends on. The one screen here with no challenge on it | `docker/behind.sh` · `ts/e2e/login.spec.ts` |
+| `GET /logout` | a screen only half the time: drawn when nothing proved a relying party started the sign-out, answered with a 303 when something did. With that 303 this app's own session is ended and its delegation revoked, when the logout is about whoever this browser is signed in as here; and the way the browser came in is forgotten at every tenant, whoever the logout is about | `TestALogoutNobodyProvedAnAppAskedForIsConfirmed` · `TestSigningOutEndsWhatTheIssuerRemembers` · `TestEveryEndingRevokesTheDelegation` · `TestASignOutEndsOnlyItsOwnSubjectsSession` · `TestASignOutForgetsTheWayItCame` · `docker/behind.sh` |
+| `POST /logout` | `{logout_challenge, allow}` → `{signed_out, to}`, or `{signed_out: false}` and nowhere to go. **400 for a logout an app did prove it started**, because that one is never drawn. A yes forgets the way the browser came in at every tenant, as `GET /logout`'s 303 does; a no forgets nothing | `TestTheConfirmedSignOutIsTheOneThatEnds` · `TestTheAnswerIsForTheScreenThatWasDrawn` · `TestALogoutChallengeIsAskedAbout` · `TestASignOutForgetsTheWayItCame` |
+| `GET /signed-out` | the page a sign-out that asked to come back nowhere ends on. The one screen here with no challenge on it. It forgets the way the browser came in at every tenant: Hydra v26.2.0 sends a browser it has no session for here with no challenge raised, so this is the one thing here that hears of that sign-out | `TestASignOutForgetsTheWayItCame` · `docker/behind.sh` · `ts/e2e/login.spec.ts` |
 | `GET /device` | where somebody types the code a device with no browser printed. **The one screen that asks the app nothing** -- Hydra has no getter for a device challenge, so there is no `/flow` for it and no client name to draw | `TestADeviceChallengeIsAnsweredWithWhereToGoNext` · `docker/device.sh` · `ts/e2e/login.spec.ts` |
 | `POST /device` | `{device_challenge, user_code}` → `{to}`, which is Hydra, which comes back as an ordinary login challenge. **400 for a code Hydra refused**, one answer for never issued, already used and expired | `TestEveryWrongDeviceCodeIsOneAnswer` · `docker/device.sh` · `ts/e2e/login.spec.ts` |
 | `/` | the build, and its assets. `/login`, `/consent`, `/logout`, `/device` and `/signed-out` are rewritten to `/` rather than redirected, so a page is **one document** that reads which screen it is from the challenge in its own URL | `docker/itself.sh` · `ts/e2e/login.spec.ts` |
@@ -995,6 +995,99 @@ So a cookie that leaks reads one person's own profile until its delegation
 ends, and signs nobody in: a challenge its thief raises is not the one it was
 made for, and Hydra takes the answer to a challenge only in the browser it
 raised it for.
+
+### The way they came last
+
+`GET /login` draws the page whenever Hydra does not answer for the browser:
+after `remember`, after a `max_age` the client asked for, after a restart with
+no `login.seal`. Somebody whose company signs in at one directory presses the
+same button each time, and the directory, which still knows them, asks nothing.
+The press was all the page got out of them. So **a browser is sent on by the
+connection it last signed in through in this tenant, and where somebody ended
+that on purpose, or it did not work, the page waits for them**
+(`login/lastway.go`). A client that names a connection (`connection=`, above)
+still comes first.
+
+**What is remembered** is one cookie a tenant, `__Host-login_last_<tenant id>`
+(bare under `--insecure-cookie`), `HttpOnly`, `SameSite=Lax`, on every path,
+its value the connection's name, for thirty days from the last sign-in through
+it. It names nobody: which connection, and nothing of who. It is not sealed,
+because it is a hint believed as `connection=` is: only where the tenant has a
+connection by that name, so one written by hand chooses among the tenant's own
+connections and nothing else, and a connection erased or renamed since is the
+page. It is written when a provider's round trip ends in a sign-in, with a
+challenge or without one (`TestABrowserIsSentBackTheWayItCameOnceHydraHasForgottenIt`,
+`TestTheWayItCameIsTheLastOneAndEachTenantsOwn`,
+`TestAWayWrittenByHandChoosesAmongTheTenantsOwnConnections`,
+`TestAConnectionErasedOrRenamedSinceDrawsThePage`,
+`TestTheWaysCookieIsThisHostsAlone`). **`login.remember: 0` keeps none**: it
+says every flow is asked, and that stays true; such an app neither writes the
+cookie nor follows one (`TestRememberingNothingKeepsNoWay`).
+
+**What forgets it:**
+
+- **A sign-out, every tenant's at once.** A sign-out names a subject and often
+  no tenant this app can tell, and what is lost is one press. A logout Hydra was
+  told yes to, silent or confirmed, whoever it is about -- unlike this app's
+  session, since forgetting this ends nothing; `GET /signed-out`, where Hydra
+  v26.2.0 sends a browser it has no session for straight away, raising no
+  challenge, so that page is the one thing here that hears of that sign-out;
+  and `DELETE /session`. A confirmation answered no forgets nothing
+  (`TestASignOutForgetsTheWayItCame`).
+- **A round trip that did not end in a sign-in**, this tenant's: every answer of
+  the callback but the sign-in -- the provider's `access_denied`, somebody not
+  invited, an answer refused -- and every failure of `GET /provider`, a provider
+  that cannot be reached among them. Otherwise somebody who picked the wrong
+  account at their provider would be sent back to it by every retry, with no
+  page to choose on (`TestARoundTripThatDidNotEndInASignInForgetsTheWay`).
+- **A sign-in by the form**, this tenant's, once Hydra is told: the way they
+  came last is then the form (`TestASignInByTheFormForgetsTheWay`).
+
+**When it is not followed**, and the page is drawn, after Hydra's `skip` is
+answered and after `connection=`:
+
+- the client asked that somebody be asked: `prompt` has `login` or
+  `select_account` (`TestAClientThatAsksForSomebodyToBeAskedGetsThePage`);
+- a round trip of this browser's is under way -- another tab is at the
+  provider, or somebody came back from it by the browser's own *back*, and the
+  page is the second one's only way to a choice (`TestATripUnderWayDrawsThePage`).
+  Each trip has a cookie of its own, `__Host-login_state_<the state's first
+  characters>`, so several begun at once in one browser each finish
+  (`TestTwoTripsBegunTogetherBothFinish`);
+- this browser still holds this app's session in this tenant and roster no
+  longer answers for it. The session and its delegation end at the same moment
+  by the clock, so one roster refuses was ended by somebody -- signed out
+  everywhere, ended from the account page, suspended, erased -- and that is a
+  sign-out this browser had not heard of: this tenant's way is forgotten too,
+  and the page goes on being drawn. No session here, or one of another tenant,
+  says nothing (`TestASessionRosterEndedDrawsThePage`);
+- nothing is remembered for this tenant, or what is names no connection it has.
+
+**`max_age` is not on that list.** A browser past it is sent on, and what the
+issuer then stamps as `auth_time` is what it stamps today when the button is
+pressed: the moment this app answered the challenge, after a round trip to a
+provider that, still knowing them, may have asked nothing. `max_age` is not a
+promise that somebody typed something; a client that wants somebody asked
+sends `prompt=login`.
+
+A browser holds at most eight of either kind, the round trips' or the ways':
+setting a ninth drops the others, because a request's headers are what the
+proxy in front takes, and neither is worth a sign-in answered 431
+(`TestANinthCookieOfAKindDropsTheRest`). And no answer sets one name twice
+(`TestNoAnswerSetsOneCookieTwice`). **A page of a deployment's own has nothing
+to do for any of it**: the cookies are this app's, set and read by the routes
+below, and a page that never sees them is right.
+
+**What it does not reach.** An app that ends its own session and never sends
+the browser to the issuer's `end_session_endpoint` has signed nobody out here,
+and the next visit goes straight through: to Hydra, while it remembers, and now
+to the provider by the way they came, for as long as the provider remembers
+them. That was so for as long as `remember`, and is now so for longer; a
+sign-out that is to be one goes to the issuer (§ *Signing out reaches the
+issuer*, below). Nor does a sign-out whose `id_token_hint` is of a session Hydra
+has already ended: Hydra v26.2.0 raises no challenge for one and sends the
+browser back to the app, having ended nothing. And a provider that knows the browser by more than one account
+asks which: that is its page, and the one place left where somebody chooses.
 
 ### Signing out reaches the issuer
 
