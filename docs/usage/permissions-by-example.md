@@ -137,7 +137,7 @@ for who in alice bob kim park; do roster --as admin key add --tenant newco --hol
 key 01a230d6-1b39-… for @newco/alice, allowing 1 method(s). This is the only time it is shown.
 
 NOTE: `/roster.*/*` is every method roster serves, and every one a later release adds, the day it is
-added: whatever whoever it is for holds, and with it the 20 grants
+added: whatever whoever it is for holds, and with it the 21 grants
 docs/usage/wide-grants.md lists. Grant it only to something that is to act as them
 in everything.
 …

@@ -357,6 +357,7 @@ var (
 		{Name: "client_id", Type: field.TypeString},
 		{Name: "scopes", Type: field.TypeJson, Nullable: true},
 		{Name: "secret_ref", Type: field.TypeString},
+		{Name: "secret", Type: field.TypeBytes, Nullable: true},
 		{Name: "subject_claim", Type: field.TypeString},
 		{Name: "provisions", Type: field.TypeBool},
 		{Name: "date_updated", Type: field.TypeTime},
@@ -372,7 +373,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "connection_tenant_tenant",
-				Columns:    []*schema.Column{ConnectionColumns[13]},
+				Columns:    []*schema.Column{ConnectionColumns[14]},
 				RefColumns: []*schema.Column{TenantColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -381,12 +382,12 @@ var (
 			{
 				Name:    "connection_page",
 				Unique:  false,
-				Columns: []*schema.Column{ConnectionColumns[13], ConnectionColumns[12], ConnectionColumns[0]},
+				Columns: []*schema.Column{ConnectionColumns[14], ConnectionColumns[13], ConnectionColumns[0]},
 			},
 			{
 				Name:    "connection_at",
 				Unique:  true,
-				Columns: []*schema.Column{ConnectionColumns[13], ConnectionColumns[1]},
+				Columns: []*schema.Column{ConnectionColumns[14], ConnectionColumns[1]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},

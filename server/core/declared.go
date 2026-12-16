@@ -206,6 +206,7 @@ func (s coreConnection) Erase(ctx context.Context, req *app.ConnectionRef) (*app
 	got, err := s.ConnectionServiceServer.Get(ctx, app.ConnectionGetRequest_builder{
 		Ref: req, Select: app.ConnectionSelect_builder{
 			Labels: z.Ptr(true), Name: z.Ptr(true), Tenant: app.TenantSelect_builder{}.Build(),
+			SecretRef: z.Ptr(true), DateUpdated: z.Ptr(true),
 		}.Build(),
 	}.Build())
 	if status.Code(err) == codes.NotFound {
@@ -221,8 +222,34 @@ func (s coreConnection) Erase(ctx context.Context, req *app.ConnectionRef) (*app
 	if err := s.stoodOn(ctx, got); err != nil {
 		return nil, err
 	}
+	if got.GetSecretRef() != app.SecretKept {
+		return s.ConnectionServiceServer.Erase(ctx, req)
+	}
 
-	return s.ConnectionServiceServer.Erase(ctx, req)
+	// A secret the connection keeps goes before the row does, in the same
+	// transaction: nothing brings an erased connection back, so a sealed
+	// secret left on its row would be kept for nobody -- in every backup, for as
+	// long as the key that sealed it is.
+	var out *app.ConnectionEraseResponse
+	err = s.atomically(ctx, "erase a connection and the secret it keeps", func(next app.Server) error {
+		_, err := versioned(next.Connection().Patch(ctx, app.ConnectionPatchRequest_builder{
+			Ref:         app.ConnectionRef_builder{Id: got.GetId()}.Build(),
+			SecretRef:   z.Ptr(""),
+			Secret:      []byte{},
+			DateUpdated: got.GetDateUpdated(),
+		}.Build()))
+		if err != nil {
+			return err
+		}
+		out, err = next.Connection().Erase(ctx, app.ConnectionRef_builder{Id: got.GetId()}.Build())
+
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return out, nil
 }
 
 func (s coreHost) Erase(ctx context.Context, req *app.HostRef) (*app.HostEraseResponse, error) {

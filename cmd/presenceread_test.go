@@ -40,12 +40,13 @@ func TestAFieldWrittenByHandHasPresenceWhereItIsRead(t *testing.T) {
 	// here and held by `TestARowKeepsHowItWasAskedAndNotTheWordsItWasAskedBy`.
 	const record = "cmd/record.go:378"
 	read := map[string]string{
-		"ConnectionUpdateRequest.issuer":        "server/core/connection.go:698",
-		"ConnectionUpdateRequest.client_id":     "server/core/connection.go:701",
-		"ConnectionUpdateRequest.secret_ref":    "server/core/connection.go:708",
-		"ConnectionUpdateRequest.desc":          "server/core/connection.go:711",
-		"ConnectionUpdateRequest.subject_claim": "server/core/connection.go:714",
-		"ConnectionUpdateRequest.provisions":    "server/core/connection.go:717",
+		"ConnectionUpdateRequest.issuer":        "server/core/connection.go:863",
+		"ConnectionUpdateRequest.client_id":     "server/core/connection.go:868",
+		"ConnectionUpdateRequest.secret_ref":    "server/core/connection.go:873",
+		"ConnectionUpdateRequest.desc":          "server/core/connection.go:959",
+		"ConnectionUpdateRequest.subject_claim": "server/core/connection.go:904",
+		"ConnectionUpdateRequest.provisions":    "server/core/connection.go:920",
+		"ConnectionUpdateRequest.secret":        "server/core/connection.go:838",
 		"GroupUpdateRequest.name":               "server/core/group.go:332",
 		"GroupUpdateRequest.desc":               "server/core/group.go:335",
 		"DirectoryEntry.subject":                "server/core/directory.go:462",

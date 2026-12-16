@@ -19,7 +19,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/connection_svc.g.proto.
  */
 export const file_app_connection_svc_g: GenFile = /*@__PURE__*/
-  fileDesc("ChphcHAvY29ubmVjdGlvbl9zdmMuZy5wcm90bxIGcm9zdGVyIqcDChRDb25uZWN0aW9uQWRkUmVxdWVzdBISCgJpZBgBIAEoDEIG6oIWAhBAEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSEwoEbmFtZRgFIAEoCUIFqgECCAISEwoEZGVzYxgGIAEoCUIFqgECCAISOAoGbGFiZWxzGAcgAygLMigucm9zdGVyLkNvbm5lY3Rpb25BZGRSZXF1ZXN0LkxhYmVsc0VudHJ5EhUKBmlzc3VlchgIIAEoCUIFqgECCAISGAoJY2xpZW50X2lkGAkgASgJQgWqAQIIAhIOCgZzY29wZXMYCiADKAkSGQoKc2VjcmV0X3JlZhgLIAEoCUIFqgECCAISHAoNc3ViamVjdF9jbGFpbRgMIAEoCUIFqgECCAISGQoKcHJvdmlzaW9ucxgQIAEoCEIFqgECCAISMAoMZGF0ZV9jcmVhdGVkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBImQKFENvbm5lY3Rpb25HZXRSZXF1ZXN0EiIKA3JlZhgBIAEoCzIVLnJvc3Rlci5Db25uZWN0aW9uUmVmEigKBnNlbGVjdBgCIAEoCzIYLnJvc3Rlci5Db25uZWN0aW9uU2VsZWN0IlUKDUNvbm5lY3Rpb25SZWYSFAoCaWQYASABKAxCBuqCFgIQQEgAEicKAmF0GAIgASgLMhkucm9zdGVyLkNvbm5lY3Rpb25SZWZCeUF0SABCBQoDa2V5IkQKEUNvbm5lY3Rpb25SZWZCeUF0EiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSDAoEbmFtZRgFIAEoCSKkAgoQQ29ubmVjdGlvblNlbGVjdBILCgNhbGwYASABKAgSJAoGdGVuYW50GAIgASgLMhQucm9zdGVyLlRlbmFudFNlbGVjdBIMCgRuYW1lGAUgASgIEgwKBGRlc2MYBiABKAgSDgoGbGFiZWxzGAcgASgIEg4KBmlzc3VlchgIIAEoCBIRCgljbGllbnRfaWQYCSABKAgSDgoGc2NvcGVzGAogASgIEhIKCnNlY3JldF9yZWYYCyABKAgSFQoNc3ViamVjdF9jbGFpbRgMIAEoCBISCgpwcm92aXNpb25zGBAgASgIEhQKDGRhdGVfdXBkYXRlZBgNIAEoCBITCgtkYXRlX2VyYXNlZBgOIAEoCBIUCgxkYXRlX2NyZWF0ZWQYDyABKAgigwMKFkNvbm5lY3Rpb25QYXRjaFJlcXVlc3QSIgoDcmVmGAEgASgLMhUucm9zdGVyLkNvbm5lY3Rpb25SZWYSDAoEbmFtZRgKIAEoCRIMCgRkZXNjGAwgASgJEjoKBmxhYmVscxgOIAMoCzIqLnJvc3Rlci5Db25uZWN0aW9uUGF0Y2hSZXF1ZXN0LkxhYmVsc0VudHJ5Eg4KBmlzc3VlchgQIAEoCRIRCgljbGllbnRfaWQYEiABKAkSDgoGc2NvcGVzGBQgAygJEhIKCnNlY3JldF9yZWYYFiABKAkSFQoNc3ViamVjdF9jbGFpbRgYIAEoCRISCgpwcm92aXNpb25zGCAgASgIEjAKDGRhdGVfdXBkYXRlZBgaIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZGF0ZV91cGRhdGVkX2ZvcmNlGBsgASgIGi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiWQoWQ29ubmVjdGlvbkFwcGx5UmVxdWVzdBIiCgNyZWYYASABKAsyFS5yb3N0ZXIuQ29ubmVjdGlvblJlZhIbCgVwYXRjaBgCIAEoCzIMLnBhdGNoLlBhdGNoIikKF0Nvbm5lY3Rpb25FcmFzZVJlc3BvbnNlEg4KBmVyYXNlZBgBIAEoCCKvAQoVQ29ubmVjdGlvbkxpc3RSZXF1ZXN0EikKB2ZpbHRlcnMYASADKAsyGC5yb3N0ZXIuQ29ubmVjdGlvbkZpbHRlchITCgRzaXplGAIgASgFQgWqAQIIAhIUCgVhZnRlchgDIAEoCUIFqgECCAISFgoHcmV2ZXJzZRgEIAEoCEIFqgECCAISKAoGc2VsZWN0GAYgASgLMhgucm9zdGVyLkNvbm5lY3Rpb25TZWxlY3QiUAoWQ29ubmVjdGlvbkxpc3RSZXNwb25zZRIhCgVpdGVtcxgBIAMoCzISLnJvc3Rlci5Db25uZWN0aW9uEhMKBG5leHQYAiABKAlCBaoBAggCIlkKEENvbm5lY3Rpb25GaWx0ZXISIgoDcmVmGAEgASgLMhUucm9zdGVyLkNvbm5lY3Rpb25SZWYSIQoGdGVuYW50GAIgASgLMhEucm9zdGVyLlRlbmFudFJlZiLvAQoXQ29ubmVjdGlvblVwZGF0ZVJlcXVlc3QSIgoDcmVmGAEgASgLMhUucm9zdGVyLkNvbm5lY3Rpb25SZWYSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZpc3N1ZXIYCCABKAkSEQoJY2xpZW50X2lkGAkgASgJEg4KBnNjb3BlcxgKIAMoCRISCgpzZWNyZXRfcmVmGAsgASgJEhUKDXN1YmplY3RfY2xhaW0YDCABKAkSEgoKcHJvdmlzaW9ucxgQIAEoCBIMCgRkZXNjGAYgASgJMsYDChFDb25uZWN0aW9uU2VydmljZRI3CgNBZGQSHC5yb3N0ZXIuQ29ubmVjdGlvbkFkZFJlcXVlc3QaEi5yb3N0ZXIuQ29ubmVjdGlvbhI3CgNHZXQSHC5yb3N0ZXIuQ29ubmVjdGlvbkdldFJlcXVlc3QaEi5yb3N0ZXIuQ29ubmVjdGlvbhI7CgVQYXRjaBIeLnJvc3Rlci5Db25uZWN0aW9uUGF0Y2hSZXF1ZXN0GhIucm9zdGVyLkNvbm5lY3Rpb24SOwoFQXBwbHkSHi5yb3N0ZXIuQ29ubmVjdGlvbkFwcGx5UmVxdWVzdBoSLnJvc3Rlci5Db25uZWN0aW9uEj8KBUVyYXNlEhUucm9zdGVyLkNvbm5lY3Rpb25SZWYaHy5yb3N0ZXIuQ29ubmVjdGlvbkVyYXNlUmVzcG9uc2USRQoETGlzdBIdLnJvc3Rlci5Db25uZWN0aW9uTGlzdFJlcXVlc3QaHi5yb3N0ZXIuQ29ubmVjdGlvbkxpc3RSZXNwb25zZRI9CgZVcGRhdGUSHy5yb3N0ZXIuQ29ubmVjdGlvblVwZGF0ZVJlcXVlc3QaEi5yb3N0ZXIuQ29ubmVjdGlvbkIhWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RyYghlZGl0aW9uc3DoBw", [file_app_connection, file_google_protobuf_timestamp, file_orm, file_patch_patch, file_roster_payday_tenant_svc_g]);
+  fileDesc("ChphcHAvY29ubmVjdGlvbl9zdmMuZy5wcm90bxIGcm9zdGVyIrcDChRDb25uZWN0aW9uQWRkUmVxdWVzdBISCgJpZBgBIAEoDEIG6oIWAhBAEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSEwoEbmFtZRgFIAEoCUIFqgECCAISEwoEZGVzYxgGIAEoCUIFqgECCAISOAoGbGFiZWxzGAcgAygLMigucm9zdGVyLkNvbm5lY3Rpb25BZGRSZXF1ZXN0LkxhYmVsc0VudHJ5EhUKBmlzc3VlchgIIAEoCUIFqgECCAISGAoJY2xpZW50X2lkGAkgASgJQgWqAQIIAhIOCgZzY29wZXMYCiADKAkSGQoKc2VjcmV0X3JlZhgLIAEoCUIFqgECCAISDgoGc2VjcmV0GBEgASgMEhwKDXN1YmplY3RfY2xhaW0YDCABKAlCBaoBAggCEhkKCnByb3Zpc2lvbnMYECABKAhCBaoBAggCEjAKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJkChRDb25uZWN0aW9uR2V0UmVxdWVzdBIiCgNyZWYYASABKAsyFS5yb3N0ZXIuQ29ubmVjdGlvblJlZhIoCgZzZWxlY3QYAiABKAsyGC5yb3N0ZXIuQ29ubmVjdGlvblNlbGVjdCJVCg1Db25uZWN0aW9uUmVmEhQKAmlkGAEgASgMQgbqghYCEEBIABInCgJhdBgCIAEoCzIZLnJvc3Rlci5Db25uZWN0aW9uUmVmQnlBdEgAQgUKA2tleSJEChFDb25uZWN0aW9uUmVmQnlBdBIhCgZ0ZW5hbnQYAiABKAsyES5yb3N0ZXIuVGVuYW50UmVmEgwKBG5hbWUYBSABKAkitAIKEENvbm5lY3Rpb25TZWxlY3QSCwoDYWxsGAEgASgIEiQKBnRlbmFudBgCIAEoCzIULnJvc3Rlci5UZW5hbnRTZWxlY3QSDAoEbmFtZRgFIAEoCBIMCgRkZXNjGAYgASgIEg4KBmxhYmVscxgHIAEoCBIOCgZpc3N1ZXIYCCABKAgSEQoJY2xpZW50X2lkGAkgASgIEg4KBnNjb3BlcxgKIAEoCBISCgpzZWNyZXRfcmVmGAsgASgIEg4KBnNlY3JldBgRIAEoCBIVCg1zdWJqZWN0X2NsYWltGAwgASgIEhIKCnByb3Zpc2lvbnMYECABKAgSFAoMZGF0ZV91cGRhdGVkGA0gASgIEhMKC2RhdGVfZXJhc2VkGA4gASgIEhQKDGRhdGVfY3JlYXRlZBgPIAEoCCKTAwoWQ29ubmVjdGlvblBhdGNoUmVxdWVzdBIiCgNyZWYYASABKAsyFS5yb3N0ZXIuQ29ubmVjdGlvblJlZhIMCgRuYW1lGAogASgJEgwKBGRlc2MYDCABKAkSOgoGbGFiZWxzGA4gAygLMioucm9zdGVyLkNvbm5lY3Rpb25QYXRjaFJlcXVlc3QuTGFiZWxzRW50cnkSDgoGaXNzdWVyGBAgASgJEhEKCWNsaWVudF9pZBgSIAEoCRIOCgZzY29wZXMYFCADKAkSEgoKc2VjcmV0X3JlZhgWIAEoCRIOCgZzZWNyZXQYIiABKAwSFQoNc3ViamVjdF9jbGFpbRgYIAEoCRISCgpwcm92aXNpb25zGCAgASgIEjAKDGRhdGVfdXBkYXRlZBgaIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZGF0ZV91cGRhdGVkX2ZvcmNlGBsgASgIGi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiWQoWQ29ubmVjdGlvbkFwcGx5UmVxdWVzdBIiCgNyZWYYASABKAsyFS5yb3N0ZXIuQ29ubmVjdGlvblJlZhIbCgVwYXRjaBgCIAEoCzIMLnBhdGNoLlBhdGNoIikKF0Nvbm5lY3Rpb25FcmFzZVJlc3BvbnNlEg4KBmVyYXNlZBgBIAEoCCKvAQoVQ29ubmVjdGlvbkxpc3RSZXF1ZXN0EikKB2ZpbHRlcnMYASADKAsyGC5yb3N0ZXIuQ29ubmVjdGlvbkZpbHRlchITCgRzaXplGAIgASgFQgWqAQIIAhIUCgVhZnRlchgDIAEoCUIFqgECCAISFgoHcmV2ZXJzZRgEIAEoCEIFqgECCAISKAoGc2VsZWN0GAYgASgLMhgucm9zdGVyLkNvbm5lY3Rpb25TZWxlY3QiUAoWQ29ubmVjdGlvbkxpc3RSZXNwb25zZRIhCgVpdGVtcxgBIAMoCzISLnJvc3Rlci5Db25uZWN0aW9uEhMKBG5leHQYAiABKAlCBaoBAggCIlkKEENvbm5lY3Rpb25GaWx0ZXISIgoDcmVmGAEgASgLMhUucm9zdGVyLkNvbm5lY3Rpb25SZWYSIQoGdGVuYW50GAIgASgLMhEucm9zdGVyLlRlbmFudFJlZiL/AQoXQ29ubmVjdGlvblVwZGF0ZVJlcXVlc3QSIgoDcmVmGAEgASgLMhUucm9zdGVyLkNvbm5lY3Rpb25SZWYSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZpc3N1ZXIYCCABKAkSEQoJY2xpZW50X2lkGAkgASgJEg4KBnNjb3BlcxgKIAMoCRISCgpzZWNyZXRfcmVmGAsgASgJEhUKDXN1YmplY3RfY2xhaW0YDCABKAkSEgoKcHJvdmlzaW9ucxgQIAEoCBIMCgRkZXNjGAYgASgJEg4KBnNlY3JldBgRIAEoDCJUChdDb25uZWN0aW9uUmV2ZWFsUmVxdWVzdBIiCgNyZWYYASABKAsyFS5yb3N0ZXIuQ29ubmVjdGlvblJlZhIVCgZpc3N1ZXIYCCABKAlCBaoBAggCIjEKGENvbm5lY3Rpb25SZXZlYWxSZXNwb25zZRIVCgZzZWNyZXQYASABKAxCBaoBAggCMpMEChFDb25uZWN0aW9uU2VydmljZRI3CgNBZGQSHC5yb3N0ZXIuQ29ubmVjdGlvbkFkZFJlcXVlc3QaEi5yb3N0ZXIuQ29ubmVjdGlvbhI3CgNHZXQSHC5yb3N0ZXIuQ29ubmVjdGlvbkdldFJlcXVlc3QaEi5yb3N0ZXIuQ29ubmVjdGlvbhI7CgVQYXRjaBIeLnJvc3Rlci5Db25uZWN0aW9uUGF0Y2hSZXF1ZXN0GhIucm9zdGVyLkNvbm5lY3Rpb24SOwoFQXBwbHkSHi5yb3N0ZXIuQ29ubmVjdGlvbkFwcGx5UmVxdWVzdBoSLnJvc3Rlci5Db25uZWN0aW9uEj8KBUVyYXNlEhUucm9zdGVyLkNvbm5lY3Rpb25SZWYaHy5yb3N0ZXIuQ29ubmVjdGlvbkVyYXNlUmVzcG9uc2USRQoETGlzdBIdLnJvc3Rlci5Db25uZWN0aW9uTGlzdFJlcXVlc3QaHi5yb3N0ZXIuQ29ubmVjdGlvbkxpc3RSZXNwb25zZRI9CgZVcGRhdGUSHy5yb3N0ZXIuQ29ubmVjdGlvblVwZGF0ZVJlcXVlc3QaEi5yb3N0ZXIuQ29ubmVjdGlvbhJLCgZSZXZlYWwSHy5yb3N0ZXIuQ29ubmVjdGlvblJldmVhbFJlcXVlc3QaIC5yb3N0ZXIuQ29ubmVjdGlvblJldmVhbFJlc3BvbnNlQiFaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHJiCGVkaXRpb25zcOgH", [file_app_connection, file_google_protobuf_timestamp, file_orm, file_patch_patch, file_roster_payday_tenant_svc_g]);
 
 /**
  * @generated from message roster.ConnectionAddRequest
@@ -69,6 +69,11 @@ export type ConnectionAddRequest = Message<"roster.ConnectionAddRequest"> & {
    * @generated from field: string secret_ref = 11 [features.field_presence = IMPLICIT];
    */
   secretRef: string;
+
+  /**
+   * @generated from field: bytes secret = 17;
+   */
+  secret: Uint8Array;
 
   /**
    * @generated from field: string subject_claim = 12 [features.field_presence = IMPLICIT];
@@ -216,6 +221,11 @@ export type ConnectionSelect = Message<"roster.ConnectionSelect"> & {
   secretRef: boolean;
 
   /**
+   * @generated from field: bool secret = 17;
+   */
+  secret: boolean;
+
+  /**
    * @generated from field: bool subject_claim = 12;
    */
   subjectClaim: boolean;
@@ -291,6 +301,11 @@ export type ConnectionPatchRequest = Message<"roster.ConnectionPatchRequest"> & 
    * @generated from field: string secret_ref = 22;
    */
   secretRef: string;
+
+  /**
+   * @generated from field: bytes secret = 34;
+   */
+  secret: Uint8Array;
 
   /**
    * @generated from field: string subject_claim = 24;
@@ -550,6 +565,15 @@ export type ConnectionUpdateRequest = Message<"roster.ConnectionUpdateRequest"> 
    * @generated from field: string desc = 6;
    */
   desc: string;
+
+  /**
+   * A client secret for this connection to keep, replacing whatever it had:
+   * sealed, and `secret_ref` written `roster:kept` beside it. Sent empty is
+   * refused; `secret_ref` sent empty is what takes a secret away.
+   *
+   * @generated from field: bytes secret = 17;
+   */
+  secret: Uint8Array;
 };
 
 /**
@@ -558,6 +582,49 @@ export type ConnectionUpdateRequest = Message<"roster.ConnectionUpdateRequest"> 
  */
 export const ConnectionUpdateRequestSchema: GenMessage<ConnectionUpdateRequest> = /*@__PURE__*/
   messageDesc(file_app_connection_svc_g, 11);
+
+/**
+ * @generated from message roster.ConnectionRevealRequest
+ */
+export type ConnectionRevealRequest = Message<"roster.ConnectionRevealRequest"> & {
+  /**
+   * @generated from field: roster.ConnectionRef ref = 1;
+   */
+  ref?: ConnectionRef | undefined;
+
+  /**
+   * The issuer the secret is about to be sent to. Required, and refused where
+   * the connection names another: a connection moved while a sign-in was under
+   * way would otherwise have its new secret sent to its old issuer.
+   *
+   * @generated from field: string issuer = 8 [features.field_presence = IMPLICIT];
+   */
+  issuer: string;
+};
+
+/**
+ * Describes the message roster.ConnectionRevealRequest.
+ * Use `create(ConnectionRevealRequestSchema)` to create a new message.
+ */
+export const ConnectionRevealRequestSchema: GenMessage<ConnectionRevealRequest> = /*@__PURE__*/
+  messageDesc(file_app_connection_svc_g, 12);
+
+/**
+ * @generated from message roster.ConnectionRevealResponse
+ */
+export type ConnectionRevealResponse = Message<"roster.ConnectionRevealResponse"> & {
+  /**
+   * @generated from field: bytes secret = 1 [features.field_presence = IMPLICIT];
+   */
+  secret: Uint8Array;
+};
+
+/**
+ * Describes the message roster.ConnectionRevealResponse.
+ * Use `create(ConnectionRevealResponseSchema)` to create a new message.
+ */
+export const ConnectionRevealResponseSchema: GenMessage<ConnectionRevealResponse> = /*@__PURE__*/
+  messageDesc(file_app_connection_svc_g, 13);
 
 /**
  * @generated from service roster.ConnectionService
@@ -632,6 +699,17 @@ export const ConnectionService: GenService<{
     methodKind: "unary";
     input: typeof ConnectionUpdateRequestSchema;
     output: typeof ConnectionSchema;
+  },
+  /**
+   * Reveal answers the client secret this connection keeps, to a front door
+   * about to spend it.
+   *
+   * @generated from rpc roster.ConnectionService.Reveal
+   */
+  reveal: {
+    methodKind: "unary";
+    input: typeof ConnectionRevealRequestSchema;
+    output: typeof ConnectionRevealResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_app_connection_svc_g, 0);

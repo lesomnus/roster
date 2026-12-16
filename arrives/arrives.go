@@ -657,8 +657,10 @@ type Providers struct {
 }
 
 // New is the relying party for whatever `Connection` rows the given client can
-// see. `secret` turns a `Connection.secret_ref` into the client secret it
-// names; roster stores that reference and never reads it.
+// see. `secret` turns a `Connection.secret_ref` of the deployment's into the
+// client secret it names; roster stores that reference and never reads it. A
+// connection that keeps its secret (`roster:kept`) is not `secret`'s: it is
+// asked of roster at the exchange ([Providers.Claim]).
 func New(c rstr.Client, secret func(ref string) (string, error)) *Providers {
 	p := &Providers{roster: c, secret: secret, anywhere: publicClient(public)}
 
@@ -841,6 +843,10 @@ type verifier struct {
 	// whose check this is ([Trip]).
 	issuer string
 
+	// kept is whether the connection keeps its client secret, which is asked
+	// for at the exchange ([Providers.revealed]).
+	kept bool
+
 	subject     string
 	gitHub      string
 	directories string
@@ -863,8 +869,10 @@ func (p *Providers) relying(ctx context.Context, t *Trip) (*oauth2.Config, *veri
 		return nil, nil, err
 	}
 
-	secret := ""
-	if ref := c.GetSecretRef(); ref != "" && p.secret != nil {
+	// A secret the connection keeps is asked for at the exchange alone
+	// ([Providers.revealed]); any other reference is the app's to resolve.
+	secret, kept := "", c.GetSecretRef() == rstr.SecretKept
+	if ref := c.GetSecretRef(); ref != "" && !kept && p.secret != nil {
 		secret, err = p.secret(ref)
 		if err != nil {
 			return nil, nil, err
@@ -879,7 +887,7 @@ func (p *Providers) relying(ctx context.Context, t *Trip) (*oauth2.Config, *veri
 			return nil, nil, fmt.Errorf("connection %s: GitHub names its people by their account's id, and %q is a claim of an ID token, which GitHub does not issue", t.connection, named)
 		}
 
-		return gitHubRelying(c.GetIssuer(), c.GetClientId(), secret, t.redirect, c.GetScopes()), &verifier{issuer: c.GetIssuer(), gitHub: api}, nil
+		return gitHubRelying(c.GetIssuer(), c.GetClientId(), secret, t.redirect, c.GetScopes()), &verifier{issuer: c.GetIssuer(), gitHub: api, kept: kept}, nil
 	}
 
 	// The issuer is checked here, against the token's own directory, for an
@@ -896,6 +904,7 @@ func (p *Providers) relying(ctx context.Context, t *Trip) (*oauth2.Config, *veri
 	}, &verifier{
 		id:          v.Verifier(&oidc.Config{ClientID: c.GetClientId(), SkipIssuerCheck: every != ""}),
 		issuer:      c.GetIssuer(),
+		kept:        kept,
 		subject:     c.GetSubjectClaim(),
 		directories: every,
 		microsoft:   p.microsoft(c.GetIssuer()),
@@ -996,6 +1005,11 @@ func (p *Providers) Claim(ctx context.Context, t *Trip, back *http.Request) (Cal
 		return Caller{}, fmt.Errorf("%w: connection %s was moved to another issuer after this round trip began, and the first one's code is not sent to the second",
 			ErrUnfinished, t.connection)
 	}
+	if v.kept {
+		if cfg.ClientSecret, err = p.revealed(ctx, t); err != nil {
+			return Caller{}, fmt.Errorf("%w: %w", ErrUnfinished, err)
+		}
+	}
 	who, err := p.exchange(ctx, cfg, v, t, back.URL.Query().Get("code"))
 	if err != nil {
 		return Caller{}, err
@@ -1004,6 +1018,35 @@ func (p *Providers) Claim(ctx context.Context, t *Trip, back *http.Request) (Cal
 	who.issuer = t.issuer
 
 	return who, nil
+}
+
+// revealed is the client secret a connection keeps (`roster:kept`), asked of
+// roster at the exchange it is about to be sent in, for the issuer the trip
+// went to, in the context the app calls in for the tenant.
+//
+// Never at [Providers.Begin], which sends no secret anywhere, and kept by
+// nothing: asked at each exchange, so a secret replaced is the next
+// sign-in's, and one taken away is nobody's from then on.
+func (p *Providers) revealed(ctx context.Context, t *Trip) (string, error) {
+	v, err := p.roster.Connection().Reveal(ctx, rstr.ConnectionRevealRequest_builder{
+		Ref: rstr.ConnectionRef_builder{
+			At: rstr.ConnectionRefByAt_builder{
+				Tenant: rstr.TenantRef_builder{Id: t.tenant.Bytes()}.Build(),
+				Name:   proto.String(t.connection),
+			}.Build(),
+		}.Build(),
+		Issuer: t.issuer,
+	}.Build())
+	if status.Code(err) == codes.PermissionDenied {
+		return "", fmt.Errorf("connection %s keeps its client secret, and this front door may not ask for it: "+
+			"its role in the tenant lacks ConnectionService/Reveal -- provision it again, "+
+			"or see `roster login methods` for one installed by hand: %w", t.connection, err)
+	}
+	if err != nil {
+		return "", fmt.Errorf("connection %s keeps its client secret, and it could not be had: %w", t.connection, err)
+	}
+
+	return string(v.GetSecret()), nil
 }
 
 // exchange is the code turned into who signed in: the token, with the trip's

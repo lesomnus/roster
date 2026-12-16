@@ -301,7 +301,7 @@ to say.
 
 | | |
 | --- | --- |
-| `vouch.keys` | what every second factor's seed is sealed under ([below](#passwords-and-what-closes-an-account)). Restored without the key a seed was sealed with, the people who enrolled have a factor nobody can check |
+| `vouch.keys` | what every second factor's seed, every badge's PIN and every client secret a connection keeps is sealed under ([below](#passwords-and-what-closes-an-account)). Restored without the key a seed was sealed with, the people who enrolled have a factor nobody can check; without the key a connection's secret was sealed with, nobody signs in through it until the secret is sent again |
 | `audit.checkpoints.key`, the archive and its witnesses | the trail's own account of itself ([The audit trail](#the-audit-trail)): kept apart from the database on purpose, so each is backed up as itself. A database restored behind its archive is accepted as a restore, and that section says how |
 
 **A person's picture is in the database**, as two files the row refers to by
@@ -1896,6 +1896,10 @@ other:
   Google Auth Platform (*Clients*), with the connection's callback as an
   authorized redirect URI -- `https://<the Login App>/callback/<tenant>/<connection>`,
   and the account app's when it offers Google too. One client takes several.
+  Google's console refuses a wildcard there, so a template's shared Google
+  connection is one more redirect URI on that client, by hand, for every
+  tenant made from it; a customer's own Google is their own client
+  ([portal.md](portal.md) § *Set up once, by the operator*).
 - **The person is their `sub`**, which Google never hands to anybody else, and
   their address is verified on Google's `email_verified`. Google's tokens carry
   no `oid`, so a connection at its issuer that says `subject_claim: oid` is
@@ -2407,6 +2411,18 @@ with no key refuses to enrol rather than storing one in the clear. Each is
 holds the whole set, so order only decides which key new seeds are sealed with:
 rotate in two phases, giving every replica the new key *second* first, and only
 then moving it to the front.
+
+A third thing is sealed under it: **a client secret a connection keeps**
+(`secret_ref: roster:kept`, [entity.md](entity.md) § *Connection*), which a
+tenant's administrator or a portal sends for the tenant's own provider. A
+deployment with no key refuses to keep one, naming this setting, and a
+reference of the deployment's (`env:`) needs none. Rotated, a kept secret opens
+with the key that sealed it as long as that key is in the set. **A key taken
+out, or lost, costs every secret sealed under it**: nobody signs in through
+those connections, the front door's log says the secret was sealed with a key
+this deployment no longer holds, and each secret is sent again -- by whoever
+sent it, from their provider's console, where a new one may be made -- before
+anybody does. Nothing seals a secret again under a newer key.
 
 What to type -- `roster vouch reset|set|unlock`, and the same three RPCs from a
 console -- is [usage/ways-in.md](usage/ways-in.md). An operator who has lost

@@ -52,6 +52,14 @@ that outlives the answer and has to be believed by people who cannot ask.**
 | **Which name is whose** | `Host` — the name a front door answers at, and the tenant it belongs to — and `MailDomain`, where the people at an address authenticate |
 | **Who an app is, in each tenant** | `Nomination` — the holder a deployment key is answered as in one tenant, so a roster-hosted app acts there as one of that tenant's own ([apps.md](apps.md)) |
 
+A credential is verified here and never handed out. One secret roster keeps is
+handed out, and it is nobody's way in here: a connection's **client secret**,
+where a tenant gives its connection one to keep, is roster's client's credential
+at that tenant's provider. It is sealed, and answered to the front door that
+sends it to that provider (`ConnectionService/Reveal`) and to nothing else;
+roster does not do the exchange it is for ([entity.md](entity.md) §
+*Connection*).
+
 The first four are the original sentence. The last two are what it costs to
 serve the first four to more than one product.
 

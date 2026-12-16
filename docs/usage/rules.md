@@ -324,6 +324,7 @@ in is the same whoever wrote it.
 | A connection's name is an alias, its issuer an address with a host in small letters and no query or fragment, and its client has a name | `server/core/connection.go` | `TestAConnectionsNameIsHeldToAnAliasesGrammar` · `TestAConnectionsIssuerIsAnAddress` |
 | It names its people by `oid` only where the provider may issue one: not at GitHub's, and not at Google's | `server/core/connection.go` | `TestAConnectionNamesNoClaimItsProviderIssuesNone` |
 | A front door asks a provider in plain `http` only at a host its deployment named (`private_hosts`) | `arrives/dial.go` | `TestAProviderIsAskedInTheClearOnlyWhereTheDeploymentNamedIt` |
+| A client secret a connection keeps: sealed under `vouch.keys` for the issuer it was sent with, a reference's or a kept one and never both, refused to a file and a template, a printable line of at most 4,096 bytes not said back when refused, gone with the connection, and answered by `ConnectionService/Reveal` alone, to a front door's key narrowed to the tenant, for the issuer it names -- by no other read, trail, record, hook or log | `server/core/connection.go` | `TestAConnectionKeepsItsSecretSealedForTheIssuerItWasGivenFor` · `TestAPatchWritesNoSecretAndKeepsTheRulesOfOne` · `TestAFileAndATemplateNameNoSecretRosterKeeps` · `TestAnErasedConnectionTakesItsSecretWithIt` · `TestAKeptSecretIsRevealedToAFrontDoorAlone` · `TestAKeptSecretOutlivesARotationAndNotItsKey` · `TestAKeptSecretIsInNoAnswerButReveal` |
 
 ### A picture is one a process can afford to render
 

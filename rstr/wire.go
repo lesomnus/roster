@@ -33,6 +33,18 @@ const HeaderAt = "roster-at"
 // identifier, rather than by a name it answers at.
 func AtTenant(ref string) string { return TenantMark + ref }
 
+// SecretKept is what `Connection.secret_ref` says of a connection that keeps
+// its client secret itself, sealed (`Connection.secret`), rather than naming
+// one of the deployment's.
+//
+// The server writes it, beside the secret a caller sends, and no caller does:
+// `roster:` is roster's own scheme, and a reference written in it is refused
+// (`server/core/connection.go`). A front door reads it, and asks for the
+// secret at the exchange it spends it in (`ConnectionService/Reveal`,
+// `arrives`). One that does not know the word refuses it, as it refuses any
+// reference it cannot read.
+const SecretKept = "roster:kept"
+
 // TenantMark is what a [HeaderAt] value naming a tenant begins with. Not a
 // character a hostname may hold, so the two cannot be mistaken for each other.
 const TenantMark = "@"

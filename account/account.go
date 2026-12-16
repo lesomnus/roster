@@ -289,6 +289,9 @@ var Calls = append([]string{
 	rstr.FrontService_WhoseHost_FullMethodName,
 	rstr.ConnectionService_List_FullMethodName,
 	rstr.ConnectionService_Get_FullMethodName,
+	// The client secret a connection keeps, at the exchange it is spent in
+	// (`cli.LoginMethods` says why it is held always).
+	rstr.ConnectionService_Reveal_FullMethodName,
 	rstr.IdentityService_Get_FullMethodName,
 	// A first sign-in's link, as itself: the account a provider vouched for,
 	// written onto somebody already here who has none there

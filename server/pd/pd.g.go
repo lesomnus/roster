@@ -26470,6 +26470,14 @@ func (s guardedConnection) Update(ctx context.Context, req *rstr.ConnectionUpdat
 	return s.ConnectionServiceServer.Update(ctx, req)
 }
 
+func (s guardedConnection) Reveal(ctx context.Context, req *rstr.ConnectionRevealRequest) (*rstr.ConnectionRevealResponse, error) {
+	if err := gate.Direct(ctx, rstr.ConnectionService_Reveal_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ConnectionServiceServer.Reveal(ctx, req)
+}
+
 // guardedConsent enforces method declarations on in-process calls too.
 type guardedConsent struct{ rstr.ConsentServiceServer }
 
@@ -28277,7 +28285,7 @@ var (
 		[]protoreflect.FieldNumber{},
 		[]protoreflect.FieldNumber{7})
 	describedConnection = describe((*rstr.Connection)(nil),
-		[]protoreflect.FieldNumber{},
+		[]protoreflect.FieldNumber{17},
 		[]protoreflect.FieldNumber{})
 	describedConsent = describe((*rstr.Consent)(nil),
 		[]protoreflect.FieldNumber{},
@@ -28607,6 +28615,11 @@ func subject(ctx context.Context, s bare.Server, key pdid.Id, image proto.Messag
 		b := []byte{}
 		if keep {
 			kept := row
+			kept = proto.Clone(row).(*rstr.Connection)
+			_, secret, personal := described(key)
+			audit.Clear(kept, secret)
+			audit.Clear(kept, personal)
+
 			v, err := proto.Marshal(kept)
 			if err != nil {
 				return uuid.Nil(), nil, err
@@ -32635,6 +32648,59 @@ func (s secretBadge) Enrol(ctx context.Context, req *rstr.BadgeEnrolRequest) (*r
 	return hideBadge(v), err
 }
 
+func (s Secret) Connection() rstr.ConnectionServiceServer {
+	return secretConnection{s, s.Next().Connection()}
+}
+
+type secretConnection struct {
+	Secret
+	rstr.ConnectionServiceServer
+}
+
+func (s secretConnection) Add(ctx context.Context, req *rstr.ConnectionAddRequest) (*rstr.Connection, error) {
+	v, err := s.ConnectionServiceServer.Add(ctx, req)
+
+	return hideConnection(v), err
+}
+
+func (s secretConnection) Get(ctx context.Context, req *rstr.ConnectionGetRequest) (*rstr.Connection, error) {
+	v, err := s.ConnectionServiceServer.Get(ctx, req)
+
+	return hideConnection(v), err
+}
+
+func (s secretConnection) Patch(ctx context.Context, req *rstr.ConnectionPatchRequest) (*rstr.Connection, error) {
+	v, err := s.ConnectionServiceServer.Patch(ctx, req)
+
+	return hideConnection(v), err
+}
+
+func (s secretConnection) Apply(ctx context.Context, req *rstr.ConnectionApplyRequest) (*rstr.Connection, error) {
+	v, err := s.ConnectionServiceServer.Apply(ctx, req)
+
+	return hideConnection(v), err
+}
+
+func (s secretConnection) List(ctx context.Context, req *rstr.ConnectionListRequest) (*rstr.ConnectionListResponse, error) {
+	v, err := s.ConnectionServiceServer.List(ctx, req)
+	if v == nil {
+		return v, err
+	}
+
+	for _, w := range v.GetItems() {
+		hideConnection(w)
+	}
+
+	return v, err
+}
+
+// Update clears the secrets its answer can carry.
+func (s secretConnection) Update(ctx context.Context, req *rstr.ConnectionUpdateRequest) (*rstr.Connection, error) {
+	v, err := s.ConnectionServiceServer.Update(ctx, req)
+
+	return hideConnection(v), err
+}
+
 func (s Secret) Continuation() rstr.ContinuationServiceServer {
 	return secretContinuation{s, s.Next().Continuation()}
 }
@@ -32983,6 +33049,39 @@ func hideBadge(v *rstr.Badge) *rstr.Badge {
 	m := v.ProtoReflect()
 	fs := m.Descriptor().Fields()
 	for _, n := range []protoreflect.FieldNumber{9} {
+		m.Clear(fs.ByNumber(n))
+	}
+
+	return v
+}
+
+// hideConnection clears what this entity declared it never answers with,
+// and what any row it holds declared -- an edge is a row, answered where it
+// was selected.
+//
+// A nil row passes through, because an error is answered with one and the
+// caller of this is handing both on.
+//
+// By field number and through the descriptor, rather than a setter per
+// field, because a setter's argument has a type and this has to hold for
+// every field a row can carry. A `Set<F>(nil)` per secret is what this
+// was, and it compiled only while every secret anybody had declared was
+// `bytes`: a `string` one ended the build in a generated file, and an
+// enum would have needed its own type spelled out here to say zero.
+//
+// Clear is also the truer word. A field with presence is **absent**
+// afterwards rather than present and empty, which is what "never answered
+// with" says; one without presence reads as its zero value either way.
+// And the numbers are the ones `hidden` filters the trail's patch by, so
+// the two cannot come to disagree about which fields they are.
+func hideConnection(v *rstr.Connection) *rstr.Connection {
+	if v == nil {
+		return nil
+	}
+
+	m := v.ProtoReflect()
+	fs := m.Descriptor().Fields()
+	for _, n := range []protoreflect.FieldNumber{17} {
 		m.Clear(fs.ByNumber(n))
 	}
 
@@ -33560,6 +33659,11 @@ func (s interceptConnection) List(ctx context.Context, req *rstr.ConnectionListR
 func (s interceptConnection) Update(ctx context.Context, req *rstr.ConnectionUpdateRequest) (*rstr.Connection, error) {
 	return grpcx.RunUnary(ctx, s.unary, s.ConnectionServiceServer,
 		rstr.ConnectionService_Update_FullMethodName, req, s.ConnectionServiceServer.Update)
+}
+
+func (s interceptConnection) Reveal(ctx context.Context, req *rstr.ConnectionRevealRequest) (*rstr.ConnectionRevealResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ConnectionServiceServer,
+		rstr.ConnectionService_Reveal_FullMethodName, req, s.ConnectionServiceServer.Reveal)
 }
 
 func (s Intercept) Consent() rstr.ConsentServiceServer {
@@ -36316,6 +36420,9 @@ var resourceSecrets = map[protoreflect.FullName][]protoreflect.FieldNumber{
 	},
 	"roster.Badge": {
 		9,
+	},
+	"roster.Connection": {
+		17,
 	},
 	"roster.Continuation": {
 		9,

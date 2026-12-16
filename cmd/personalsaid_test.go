@@ -160,6 +160,7 @@ func TestWhatIsDeclaredPersonalOrSecretIsThisList(t *testing.T) {
 	secret := []string{
 		"ApiKey.secret",
 		"Badge.secret",
+		"Connection.secret",
 		"Continuation.secret",
 		"Credential.previous",
 		"Credential.secret",

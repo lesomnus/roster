@@ -26,6 +26,8 @@ const (
 	FieldScopes = "scopes"
 	// FieldSecretRef holds the string denoting the secret_ref field in the database.
 	FieldSecretRef = "secret_ref"
+	// FieldSecret holds the string denoting the secret field in the database.
+	FieldSecret = "secret"
 	// FieldSubjectClaim holds the string denoting the subject_claim field in the database.
 	FieldSubjectClaim = "subject_claim"
 	// FieldProvisions holds the string denoting the provisions field in the database.
@@ -61,6 +63,7 @@ var Columns = []string{
 	FieldClientId,
 	FieldScopes,
 	FieldSecretRef,
+	FieldSecret,
 	FieldSubjectClaim,
 	FieldProvisions,
 	FieldDateUpdated,

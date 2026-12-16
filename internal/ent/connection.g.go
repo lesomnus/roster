@@ -26,6 +26,7 @@ func (e *Connection) Proto() *rstr.Connection {
 	x.SetClientId(e.ClientId)
 	x.SetScopes(e.Scopes)
 	x.SetSecretRef(e.SecretRef)
+	x.SetSecret(e.Secret)
 	x.SetSubjectClaim(e.SubjectClaim)
 	x.SetProvisions(e.Provisions)
 	x.SetDateUpdated(timestamppb.New(e.DateUpdated))

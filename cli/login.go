@@ -463,6 +463,13 @@ var LoginMethods = append([]string{
 	rstr.DelegationService_Revoke_FullMethodName,
 	rstr.ConnectionService_Get_FullMethodName,
 	rstr.ConnectionService_List_FullMethodName,
+
+	// The client secret a connection keeps, asked at the exchange it is spent
+	// in and kept by nothing (`arrives`, `Connection.secret`). Held always,
+	// like `Fill`: whether a connection keeps one is each tenant's, and what it
+	// answers goes to the issuer the tenant named and nowhere else.
+	rstr.ConnectionService_Reveal_FullMethodName,
+
 	rstr.IdentityService_Get_FullMethodName,
 	rstr.IdentityService_Add_FullMethodName,
 	rstr.EmailService_Get_FullMethodName,

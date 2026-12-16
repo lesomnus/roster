@@ -358,6 +358,10 @@ its methods say:
   bound in a site makes one in that site;
 - the trail (`AuditService`), read. A line of it is about whatever was written,
   wherever, and carries what the write said.
+- a connection's kept client secret (`ConnectionService/Reveal`), read -- and
+  that by a front door's deployment key narrowed to the tenant alone: a person,
+  a session and a tenant's key are refused it whatever they hold
+  ([wide-grants.md](wide-grants.md) § *`ConnectionService/Reveal`*).
 
 The gate counts every place a role reaches, which is right for rows a site
 narrows; none of these is a site's. Rows that carry a site -- roles, bindings,

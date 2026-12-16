@@ -28,9 +28,10 @@ leaving    roster ────▶ the Login App ────▶ Hydra ───�
            issuer, and the Login App tells it who.
 ```
 
-Neither direction is roster's to walk. In the first, somebody has to hold the
-tenant's client secret and check Entra's signature, and `connection.proto` says
-that somebody is not roster. In the second, somebody has to sign what the
+Neither direction is roster's to walk. In the first, somebody has to send the
+tenant's client secret to Entra and check Entra's signature, and
+`connection.proto` says that somebody is not roster: roster may keep the secret,
+sealed, and hands it to the front door that walks it, which sends it. In the second, somebody has to sign what the
 products verify, and [position.md](position.md) says that somebody is Hydra.
 What roster does in both is answer *who is this*, once, and own the answer.
 
@@ -489,14 +490,18 @@ sequenceDiagram
   B->>L: GET /provider?login_challenge=…&connection=entra
   L->>R: ConnectionService.Get
   R-->>L: {issuer, client_id, scopes, secret_ref}
-  Note over L: secret_ref is resolved here.<br/>roster stores it and never reads it
+  Note over L: a deployment's secret_ref is resolved here.<br/>roster stores it and never reads it
   L-->>B: 302 → Entra, state in a cookie
   Note over L,E: with a PKCE challenge and a nonce,<br/>and redirect_uri /callback/contoso/entra
   B->>E: the authorization request
   E-->>B: 302 → /callback/contoso/entra?code=…&state=…
 
   B->>L: GET /callback/contoso/entra
-  L->>E: POST /token with the verifier, and verify the id_token and its nonce
+  opt secret_ref is roster:kept
+    L->>R: ConnectionService.Reveal {ref, issuer}
+    R-->>L: {secret}
+  end
+  L->>E: POST /token with the verifier and the secret, and verify the id_token and its nonce
   E-->>L: {sub, oid, email, name}
   L->>R: IdentityService.Get {tenant, provider, subject}
   Note over L,R: subject is the claim the connection names:<br/>sub, or oid for Entra
@@ -530,6 +535,7 @@ sequenceDiagram
 | which operator | the challenge, again | `/provider` is in a flow, so the `Connection` rows read are the ones the tenant behind the redirect can see -- the call is narrowed to the holder that tenant nominated. fabrikam's challenge cannot reach contoso's directory |
 | the redirect | `login.base` | **one origin for the whole app**, because Hydra sends every browser here under one name, and **one path per connection** under it: `<base>/callback/<tenant>/<connection>`, which is what a deployment registers at that provider. Which flow a callback belongs to comes from the state, a nonce naming a row this app kept; the path has to name the connection that flow went to, so a provider's code can only come back through its own connection's door -- one URL for every connection let a server of one tenant's send a browser on to another's provider and be handed the code that came back (a mix-up, RFC 9700 § 4.4) |
 | the round trip's own checks | `arrives.Trip` | a **PKCE** challenge (S256) on every connection, whose verifier the exchange sends, so a code injected into somebody else's browser is refused by the provider itself; and on an OpenID connection a **nonce**, which the ID token has to carry back. GitHub issues no ID token, so it has the first and not the second |
+| the client secret | `secret_ref`, or `ConnectionService.Reveal` | what the exchange is sent, where the provider wants one. A reference of the deployment's (`env:NAME`) is read here from the door's own environment. `roster:kept` is a secret the connection keeps, sealed under `vouch.keys`, which a tenant's administrator or a portal sent, and it is asked for **at the exchange and not before**, for the issuer the trip began at: a connection moved under a sign-in is not answered, so the issuer it left is never sent the secret given for another. Kept nowhere by this app, and in no log. A door whose role does not name `Reveal` -- one provisioned before it was there -- fails the sign-in and says so in its log: `roster login provision` again, or see `roster login methods`. `TestAConnectionsKeptSecretIsSentToItsIssuerAtEachSignIn` |
 | the exchange | the provider's own | the Login App is the relying party, exactly as the account app is. Where the connection's row says the provider is, which is asked only at an address on the internet, and only over `https`, unless the deployment named the host (`login.private_hosts`; [operating.md](operating.md) § *Where a provider is asked*) -- and the issuer the row names now, with no restart when it moves |
 | who may sign in | `login.enrol`, the tenant's `config.enrol`, `FrontService.WhereFrom`, `HolderService.SignsIn` | `invited` admits only somebody already linked; `expected` admits somebody an operator entered, matched by the **address** on their row; `domains` admits a stranger too where the tenant's own directory vouches for them -- their address verified, at a mail domain of the tenant that names the connection they arrived through (`WhereFrom`), on an account that is not a personal one at Google (no `hd`); `enrolling` admits any stranger, named by their address where the directory says it is verified and by a name nobody chose where it does not. **The front door's is the ceiling, and a tenant's narrows it**: what applies is the narrower of `login.enrol` and the tenant's `config.enrol`, read at the sign-in, and a tenant that says nothing gets the front door's. An address matches only when it is **proved**, or is an **invitation** -- written by somebody other than the person (`Email.entered_by`), vouched for by no directory, about somebody with no identity, credential or key yet, which `SignsIn` says. An address somebody wrote onto their own account, or a directory handed over unchecked, matches nobody: it would hand whoever arrived verified at that mailbox to the account that claimed it first. **Somebody matched who holds more than this app is not linked by it**: the first link is a way in written by the app, which writes none for anybody who holds what its own role does not -- so somebody entered and given a role is answered `403`, *an administrator of your organisation has to link it for you*, until one does, or links them ahead where the connection's subject is one an administrator knows (§ *Putting people in, and letting them arrive*). **Somebody erased is neither signed in nor made again**, under any of the four: their account and the address they proved are theirs until they are forgotten, and arriving by either they are answered `403`, *this account was deleted here*, until they are brought back or let go (the same section). **An address whose people sign in through another connection counts for nothing**, where the tenant says `config.routed_only`: verified at a mail domain of the tenant that names a connection other than the one they arrived through, it matches no invitation and enrols nobody, and somebody nobody has linked is answered `403`, *people with an address at … sign in here through … only*; nor does a personal Google account (no `hd`) verified at a mail domain that names the connection it arrived through, which is answered `403` whether or not it is linked (§ *A domain's people, through their domain's connection only*). `domains` and `enrolling` need `HolderService.Add`, which `roster login provision` puts on the nominated holder's role and never on the key |
 | what the profile lacks | the tenant's `config.profile` | `fill` gives the profile what its source says where it has **nothing**: a display name, and a picture for somebody with none. The source is the provider -- the token's `name` and `picture`, else userinfo's, the picture fetched with the token from the provider's own API (Entra's needs `User.Read` among the connection's scopes, consented for the directory first) -- or, where the deployment named the tenant's Slack workspace, Slack's real name and the picture the person chose, found by their address where the directory says it is verified. [operating.md](operating.md) § *A picture from the directory*. Only blanks, through `HolderService.Fill`, which writes nothing over a value and reads nothing back. Never a reason to refuse the sign-in |

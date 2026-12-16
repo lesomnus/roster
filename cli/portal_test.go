@@ -2,6 +2,8 @@ package cli
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,6 +21,7 @@ import (
 
 	"github.com/lesomnus/roster/arrives"
 	"github.com/lesomnus/roster/cmd"
+	"github.com/lesomnus/roster/internal/idptest"
 	rstr "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/core"
 	"github.com/lesomnus/roster/server/front"
@@ -173,6 +176,9 @@ func TestAPortalOfWorkspacesIsBuiltWithOneKey(t *testing.T) {
 		return signedIn
 	}
 
+	// The company's own IdP, which a workspace's owner brings in step 5.
+	acmeIdp := idptest.New(t, "roster-at-acme")
+
 	var (
 		alice     []byte // her `sub` at the portal
 		workspace *rstr.Tenant
@@ -299,13 +305,54 @@ func TestAPortalOfWorkspacesIsBuiltWithOneKey(t *testing.T) {
 		}.Build())
 		x.NoError(err, "the portal could not set how people sign in to the workspace")
 
-		// The company's own IdP, as a public client: no secret.
+		// The company's own IdP, which wants a client secret: the company
+		// registered roster there, and the portal writes the client and its
+		// secret, which the connection keeps.
+		acmeIdp.Secret = "the-secret-acme-issued"
 		_, err = rstr.NewConnectionServiceClient(conn).Add(ctx, rstr.ConnectionAddRequest_builder{
-			Tenant: acme, Name: "acme", Issuer: "https://login.acme.example", ClientId: "roster-at-acme",
+			Tenant: acme, Name: "acme", Issuer: acmeIdp.URL, ClientId: acmeIdp.Audience, Scopes: []string{"email"},
+			Secret: []byte("the-secret-acme-issued"),
 		}.Build())
-		x.NoError(err, "the portal could not add the company's IdP as a public client")
+		x.NoError(err, "the portal could not add the company's IdP with its secret")
 
-		t.Run("and a connection with a secret is the deployment's to write", func(t *testing.T) {
+		t.Run("and cannot read the secret back", func(t *testing.T) {
+			_, err := rstr.NewConnectionServiceClient(conn).Reveal(ctx, rstr.ConnectionRevealRequest_builder{
+				Ref: rstr.ConnectionRef_builder{At: rstr.ConnectionRefByAt_builder{
+					Tenant: acme, Name: z.Ptr("acme"),
+				}.Build()}.Build(),
+				Issuer: acmeIdp.URL,
+			}.Build())
+			require.Equal(t, codes.PermissionDenied, status.Code(err), "the portal read a customer's secret back: %v", err)
+		})
+
+		// Somebody the company entered by address signs in there through the
+		// company's IdP, by the whole round trip, as the Login App walks it:
+		// the IdP is sent the secret at the exchange, and the person is linked
+		// at their first sign-in.
+		t.Run("and somebody signs in through it, the IdP sent its secret", func(t *testing.T) {
+			x := require.New(t)
+			erlich, err := rstr.NewHolderServiceClient(conn).Add(ctx, rstr.HolderAddRequest_builder{
+				Tenant: acme, Alias: "erlich", Name: "Erlich",
+			}.Build())
+			x.NoError(err)
+			_, err = rstr.NewEmailServiceClient(conn).Add(ctx, rstr.EmailAddRequest_builder{
+				Holder: rstr.HolderRef_builder{Id: erlich.GetId()}.Build(), Address: "erlich@acme.example",
+			}.Build())
+			x.NoError(err)
+
+			acmeIdp.Subject = "erlich-at-acme"
+			acmeIdp.Claims = map[string]any{"email": "erlich@acme.example", "email_verified": true}
+			exchanges := acmeIdp.Exchanges.Load()
+			who := roundTrip(t, conn, door, workspace, "acme.loft.example", "acme", acmeIdp)
+			x.Equal(exchanges+1, acmeIdp.Exchanges.Load(), "the IdP was not asked for a token")
+			x.Equal(erlich.GetId(), who.Bytes(), "the round trip signed somebody else in")
+
+			signedIn, err := signsInAt(t, conn, door, "acme.loft.example", "acme", "erlich-at-acme")
+			x.NoError(err)
+			x.Equal(erlich.GetId(), signedIn)
+		})
+
+		t.Run("and a connection naming a secret of the deployment's is the deployment's to write", func(t *testing.T) {
 			x := require.New(t)
 			_, err := rstr.NewConnectionServiceClient(conn).Add(ctx, rstr.ConnectionAddRequest_builder{
 				Tenant: acme, Name: "acme-confidential", Issuer: "https://login.acme.example", ClientId: "roster-at-acme",
@@ -492,6 +539,43 @@ func TestAPortalOfWorkspacesIsBuiltWithOneKey(t *testing.T) {
 	})
 }
 
+// roundTrip is one sign-in at the workspace's name through one of its
+// connections, as the Login App walks it with `arrives`: the authorization
+// request, the provider's answer at the callback, the exchange, and who the
+// workspace's policy makes of what the provider said.
+func roundTrip(t *testing.T, conn *grpc.ClientConn, door string, workspace *rstr.Tenant, name, connection string, p *idptest.Idp) pdid.Id {
+	t.Helper()
+	x := require.New(t)
+	ctx := at(t.Context(), door, name)
+
+	providers := arrives.New(rstr.NewClient(conn), nil)
+	hosts, err := arrives.ParsePrivateHosts(idptest.Loopback)
+	x.NoError(err)
+	providers.PrivateHosts = hosts
+
+	tenant, err := pdid.From(workspace.GetId())
+	x.NoError(err)
+	trip, err := providers.Begin(ctx, tenant, workspace.GetAlias(), connection, "https://login.loft.example", "a-state", false)
+	x.NoError(err)
+
+	browser := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, err := browser.Get(trip.URL)
+	x.NoError(err)
+	res.Body.Close()
+	x.Equal(http.StatusFound, res.StatusCode, "the provider did not answer the authorization request")
+
+	back := httptest.NewRequest(http.MethodGet, res.Header.Get("location"), nil)
+	back.SetPathValue("tenant", workspace.GetAlias())
+	back.SetPathValue("connection", connection)
+	who, err := providers.Claim(ctx, trip, back)
+	x.NoError(err, "the round trip was not finished")
+
+	id, err := providers.Known(ctx, arrives.Expected(), &who)
+	x.NoError(err)
+
+	return id
+}
+
 // signsInAt is [signsInAs] with the Login App narrowed to a name the tenant
 // answers at, as it is in a flow whose redirect names that name.
 func signsInAt(t *testing.T, conn *grpc.ClientConn, door, name, provider, subject string) ([]byte, error) {
@@ -562,4 +646,45 @@ func TestAPortalClosesAWorkspaceAndDoesNotRestoreItNarrowed(t *testing.T) {
 	got, err := tenants.Restore(bearing(ctx, portal), rstr.TenantRestoreRequest_builder{Ref: acme}.Build())
 	x.NoError(err, "a key as itself whose list names Restore did not restore the workspace")
 	x.Nil(got.GetDateClosed())
+}
+
+// TestAPortalWhoseDocumentNamesRevealReadsAKeptSecret: the walk's portal
+// writes a workspace's connection with its secret and cannot read the secret
+// back, since its document does not name `ConnectionService/Reveal`. A portal
+// that finishes sign-ins itself names it, and is answered, narrowed, with the
+// secret it wrote -- and, as itself, is not.
+func TestAPortalWhoseDocumentNamesRevealReadsAKeptSecret(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	s := frontedDeployment(t, portalDeployment(t, strings.Replace(portalDocument,
+		"      - /roster.ConnectionService/Add\n", "      - /roster.ConnectionService/Add\n      - /roster.ConnectionService/Reveal\n", 1)))
+	_, _, err := provisionKey(ctx, s, LoginResolving, "")
+	x.NoError(err)
+	portal := keyOf(t, s, "portal", rstr.TenantService_Provision_FullMethodName)
+	conn := served(t, s)
+
+	v, err := rstr.NewTenantServiceClient(conn).Provision(bearing(ctx, portal), rstr.TenantProvisionRequest_builder{Template: "workspace", Alias: "acme"}.Build())
+	x.NoError(err)
+	acme := rstr.TenantRef_builder{Id: v.GetTenant().GetId()}.Build()
+	narrowed := at(ctx, portal, front.AtTenant("acme"))
+
+	connections := rstr.NewConnectionServiceClient(conn)
+	_, err = connections.Add(narrowed, rstr.ConnectionAddRequest_builder{
+		Tenant: acme, Name: "acme", Issuer: "https://login.acme.example", ClientId: "roster-at-acme",
+		Secret: []byte("the-secret-acme-issued"),
+	}.Build())
+	x.NoError(err)
+
+	reveal := rstr.ConnectionRevealRequest_builder{
+		Ref: rstr.ConnectionRef_builder{At: rstr.ConnectionRefByAt_builder{
+			Tenant: acme, Name: z.Ptr("acme"),
+		}.Build()}.Build(),
+		Issuer: "https://login.acme.example",
+	}.Build()
+	got, err := connections.Reveal(narrowed, reveal)
+	x.NoError(err, "a portal whose document names Reveal was not answered")
+	x.Equal([]byte("the-secret-acme-issued"), got.GetSecret())
+
+	_, err = connections.Reveal(bearing(ctx, portal), reveal)
+	x.Equal(codes.PermissionDenied, status.Code(err), "the portal as itself was answered: %v", err)
 }

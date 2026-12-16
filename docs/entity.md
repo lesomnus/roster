@@ -907,18 +907,34 @@ and the setting is contoso saying it of contoso's own people.
 
 ### 🔌 `Connection` — which provider one operator's people arrive through
 
-Everything about a connection that varies per tenant is public -- `issuer`,
-`client_id`, `scopes` -- so roster stores it. The client secret is not here, and
-that is the decision: `secret_ref` is only *where the deployment keeps it*
-(`env:CONTOSO_ENTRA_SECRET`), a string roster stores and answers with but never
-reads. roster could not use it anyway -- using it means doing the OIDC exchange,
-which is being the relying party, and D19 says roster is not.
+Everything about a connection that varies per tenant but its secret is public
+-- `issuer`, `client_id`, `scopes` -- so roster stores it. The client secret is
+in one of two places, and `secret_ref` says which. It is **named** here --
+`env:CONTOSO_ENTRA_SECRET`, where the deployment keeps it, a string roster
+stores and answers with but never reads -- or it is **kept** here, and
+`secret_ref` says `roster:kept`. Either way roster does not use it: using it
+means doing the OIDC exchange, which is being the relying party, and D19 says
+roster is not. The front door that walks the sign-in sends it.
 
-What the reference names is still the **deployment's** secret, which the front
+A kept secret is `secret`, sealed under the deployment's `vouch.keys` as a
+second factor's seed is, and declared secret: no read answers it, nor the trail, the
+access record, a hook, or a log. It is answered by `ConnectionService/Reveal`
+alone, to a deployment key narrowed to the tenant -- the front door's -- for
+the issuer the asker names. It is the tenant's to send, its administrator's or
+a portal's, for an issuer of the tenant's choosing, since the secret is one the
+tenant's own provider issued to roster's client; a request sends it in `secret`,
+and nothing reads it back. It is sealed for the issuer it came with: an issuer
+moved while it stays is refused, to the deployment too, and moving the issuer
+sends the secret again with it or takes it away first. A key lost from
+`vouch.keys` loses every secret sealed under it, and each is sent again
+([operating.md](operating.md) § *Passwords, and what closes an account*).
+
+What a reference names is still the **deployment's** secret, which the front
 door sends to the connection's issuer -- so a new reference, and a new issuer
 for a connection that has one, are the deployment's to write, never a tenant's.
 A tenant may keep the reference or take it away, and a connection with no
-secret, a public client, is its own.
+secret, a public client, is its own. A connection has a reference or a kept
+secret, never both, and a file or a template names no kept one.
 
 `provisions` marks the one connection a tenant's directory provisions its people
 through, so the people it makes are linked there and it may suspend those who sign
@@ -933,6 +949,10 @@ stranger under the old claim -- so going back is the deployment's.
 > `env:CONTOSO_ENTRA_SECRET` saying where the deployment keeps the secret.
 > roster stores that string and never reads it, because reading it would mean
 > doing the exchange, and doing the exchange is being the relying party.
+>
+> `okta` is fabrikam's own, which fabrikam's administrator added with the
+> secret their Okta issued: `secret_ref` says `roster:kept`, and the Login App
+> asks `Reveal` for it at each sign-in, at the exchange.
 
 ## What an app keeps here
 

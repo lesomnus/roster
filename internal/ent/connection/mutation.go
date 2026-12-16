@@ -25,6 +25,7 @@ type Mutation struct {
 	scopes        *[]string
 	appendscopes  []string
 	secret_ref    *string
+	secret        *[]byte
 	subject_claim *string
 	provisions    *bool
 	date_updated  *time.Time
@@ -244,6 +245,42 @@ func (m *Mutation) ResetSecretRef() {
 	delete(m.exprs, FieldSecretRef)
 }
 
+// SetSecret sets the "secret" field.
+func (m *Mutation) SetSecret(b []byte) {
+	m.secret = &b
+	delete(m.clearedFields, FieldSecret)
+	delete(m.exprs, FieldSecret)
+}
+
+// Secret returns the value of the "secret" field in the mutation.
+func (m *Mutation) Secret() (r []byte, exists bool) {
+	v := m.secret
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearSecret clears the value of the "secret" field.
+func (m *Mutation) ClearSecret() {
+	m.secret = nil
+	delete(m.exprs, FieldSecret)
+	m.clearedFields[FieldSecret] = struct{}{}
+}
+
+// SecretCleared returns if the "secret" field was cleared in this mutation.
+func (m *Mutation) SecretCleared() bool {
+	_, ok := m.clearedFields[FieldSecret]
+	return ok
+}
+
+// ResetSecret resets all changes to the "secret" field.
+func (m *Mutation) ResetSecret() {
+	m.secret = nil
+	delete(m.clearedFields, FieldSecret)
+	delete(m.exprs, FieldSecret)
+}
+
 // SetSubjectClaim sets the "subject_claim" field.
 func (m *Mutation) SetSubjectClaim(s string) {
 	m.subject_claim = &s
@@ -456,7 +493,7 @@ func (m *Mutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *Mutation) Fields() []string {
-	fields := make([]string, 0, 13)
+	fields := make([]string, 0, 14)
 	if m.name != nil || m.exprs[FieldName] != nil {
 		fields = append(fields, FieldName)
 	}
@@ -477,6 +514,9 @@ func (m *Mutation) Fields() []string {
 	}
 	if m.secret_ref != nil || m.exprs[FieldSecretRef] != nil {
 		fields = append(fields, FieldSecretRef)
+	}
+	if m.secret != nil || m.exprs[FieldSecret] != nil {
+		fields = append(fields, FieldSecret)
 	}
 	if m.subject_claim != nil || m.exprs[FieldSubjectClaim] != nil {
 		fields = append(fields, FieldSubjectClaim)
@@ -524,6 +564,8 @@ func (m *Mutation) Field(name string) (ent.Value, bool) {
 		return m.Scopes()
 	case FieldSecretRef:
 		return m.SecretRef()
+	case FieldSecret:
+		return m.Secret()
 	case FieldSubjectClaim:
 		return m.SubjectClaim()
 	case FieldProvisions:
@@ -625,6 +667,16 @@ func (m *Mutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetSecretRef(v)
 		return nil
+	case FieldSecret:
+		v, ok := value.([]byte)
+		if !ok {
+			if e, ok := value.(sql.Querier); ok {
+				return m.SetFieldExpr(name, e)
+			}
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSecret(v)
+		return nil
 	case FieldSubjectClaim:
 		v, ok := value.(string)
 		if !ok {
@@ -721,6 +773,8 @@ func (m *Mutation) SetFieldExpr(name string, expr sql.Querier) error {
 		m.ResetScopes()
 	case FieldSecretRef:
 		m.ResetSecretRef()
+	case FieldSecret:
+		m.ResetSecret()
 	case FieldSubjectClaim:
 		m.ResetSubjectClaim()
 	case FieldProvisions:
@@ -775,6 +829,9 @@ func (m *Mutation) ExprFields() []string {
 	if _, ok := m.exprs[FieldSecretRef]; ok {
 		fields = append(fields, FieldSecretRef)
 	}
+	if _, ok := m.exprs[FieldSecret]; ok {
+		fields = append(fields, FieldSecret)
+	}
 	if _, ok := m.exprs[FieldSubjectClaim]; ok {
 		fields = append(fields, FieldSubjectClaim)
 	}
@@ -822,6 +879,9 @@ func (m *Mutation) ClearedFields() []string {
 	if m.FieldCleared(FieldScopes) {
 		fields = append(fields, FieldScopes)
 	}
+	if m.FieldCleared(FieldSecret) {
+		fields = append(fields, FieldSecret)
+	}
 	if m.FieldCleared(FieldDateErased) {
 		fields = append(fields, FieldDateErased)
 	}
@@ -847,6 +907,9 @@ func (m *Mutation) ClearField(name string) error {
 		return nil
 	case FieldScopes:
 		m.ClearScopes()
+		return nil
+	case FieldSecret:
+		m.ClearSecret()
 		return nil
 	case FieldDateErased:
 		m.ClearDateErased()
@@ -882,6 +945,9 @@ func (m *Mutation) ResetField(name string) error {
 		return nil
 	case FieldSecretRef:
 		m.ResetSecretRef()
+		return nil
+	case FieldSecret:
+		m.ResetSecret()
 		return nil
 	case FieldSubjectClaim:
 		m.ResetSubjectClaim()

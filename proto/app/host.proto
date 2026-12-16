@@ -249,11 +249,12 @@ message Host {
 // # What it names, and what it does not
 //
 // A provider by the name `Identity.provider` already uses. Not a connection: a
-// connection carries a client secret, and handing one back would make it the
-// first secret roster returns rather than checks -- which argues with D13. A
-// name needs no secret, so this half came first; when `Connection` arrived it
-// kept the same rule from the other side, holding a **reference** to where the
-// deployment keeps the secret and never the secret itself.
+// connection carries a client secret, which this answer -- asked before
+// anybody is known -- has no business near. A name needs no secret, so this
+// half came first. `Connection` holds a **reference** to where the deployment
+// keeps a secret, or keeps a tenant's own sealed and answers it to the front
+// door that sends it and to nothing else (`ConnectionService/Reveal`); never
+// here.
 //
 // # Within a tenant, and only within one
 //

@@ -133,7 +133,7 @@ func TestAPageIsToldWhatAGrantHandsOver(t *testing.T) {
 		// Answered every grant it covers, it was twenty notes for the
 		// commonest binding there is, each saying `/roster.*/*` reads as
 		// something it does not (`TestAGrantOfAllOfRosterIsToldOnce`).
-		for held, others := range map[app.RoleHeld]string{tenant: "all 20 other grants", site: "all 10 other grants"} {
+		for held, others := range map[app.RoleHeld]string{tenant: "all 21 other grants", site: "all 10 other grants"} {
 			got := handedOver(t, ctx, b.Ungated, held, "/roster.*/*", app.CredentialService_Issue_FullMethodName)
 			x.Len(got, 1, held)
 			x.Equal([]string{"/roster.*/*"}, got["a-pattern"].GetMethods(), held)
@@ -177,13 +177,14 @@ func TestAPageIsToldWhatAGrantHandsOver(t *testing.T) {
 			"emailserviceattest",
 			"vouchserviceleavelink-with-leave",
 			"connectionserviceadd-and-update",
+			"connectionservicereveal",
 			"a-role-bound-to-a-group",
 			"syncservicewatch",
 			"a-directorys-key",
 		} {
 			x.Contains(got, grant)
 		}
-		x.Len(got, 21, "and nothing that is another plane's, or somebody's own")
+		x.Len(got, 22, "and nothing that is another plane's, or somebody's own")
 		x.Equal([]string{"/roster.HolderService/*"}, got["a-pattern"].GetMethods())
 
 		// A service's, for what is that service's and no more, each by the

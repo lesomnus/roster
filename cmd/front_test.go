@@ -275,16 +275,17 @@ func TestSigningInByAddressIsF7Closed(t *testing.T) {
 	})
 }
 
-// TestAConnectionIsRostersAndItsSecretIsNot is item 9's decision, and it is the
-// decision rather than the schema that was open.
+// TestAConnectionIsRostersAndAReferenceIsTheDeployments is item 9's decision,
+// as far as it stands.
 //
-// A connection carries a client secret, and handing one back would make it the
-// first secret roster returns rather than checks — which is what D13 refuses.
-// The way out is not to hold it: everything about a connection that varies per
-// tenant is **public**, and the secret is one string that has to reach the
-// front door anyway, because using it means being the relying party and that is
-// what D19 says roster is not.
-func TestAConnectionIsRostersAndItsSecretIsNot(t *testing.T) {
+// Everything about a connection that varies per tenant is **public**, and is
+// roster's to hold and answer with. A client secret has to reach the front
+// door, because using it means being the relying party, which D19 says roster
+// is not. Item 9 held none, and a reference to where the deployment keeps one;
+// a connection may keep its own since (`connection.proto`,
+// `TestAConnectionKeepsItsSecretSealedForTheIssuerItWasGivenFor`), and the
+// reference is still the deployment's other road.
+func TestAConnectionIsRostersAndAReferenceIsTheDeployments(t *testing.T) {
 	x := require.New(t)
 	b, ctx := build(t)
 
