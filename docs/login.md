@@ -531,7 +531,7 @@ sequenceDiagram
 | the redirect | `login.base` | **one origin for the whole app**, because Hydra sends every browser here under one name, and **one path per connection** under it: `<base>/callback/<tenant>/<connection>`, which is what a deployment registers at that provider. Which flow a callback belongs to comes from the state, a nonce naming a row this app kept; the path has to name the connection that flow went to, so a provider's code can only come back through its own connection's door -- one URL for every connection let a server of one tenant's send a browser on to another's provider and be handed the code that came back (a mix-up, RFC 9700 § 4.4) |
 | the round trip's own checks | `arrives.Trip` | a **PKCE** challenge (S256) on every connection, whose verifier the exchange sends, so a code injected into somebody else's browser is refused by the provider itself; and on an OpenID connection a **nonce**, which the ID token has to carry back. GitHub issues no ID token, so it has the first and not the second |
 | the exchange | the provider's own | the Login App is the relying party, exactly as the account app is. Where the connection's row says the provider is, which is asked only at an address on the internet, and only over `https`, unless the deployment named the host (`login.private_hosts`; [operating.md](operating.md) § *Where a provider is asked*) -- and the issuer the row names now, with no restart when it moves |
-| who may sign in | `login.enrol`, the tenant's `config.enrol`, `FrontService.WhereFrom`, `HolderService.SignsIn` | `invited` admits only somebody already linked; `expected` admits somebody an operator entered, matched by the **address** on their row; `domains` admits a stranger too where the tenant's own directory vouches for them -- their address verified, at a mail domain of the tenant that names the connection they arrived through (`WhereFrom`); `enrolling` admits any stranger, named by their address where the directory says it is verified and by a name nobody chose where it does not. **The front door's is the ceiling, and a tenant's narrows it**: what applies is the narrower of `login.enrol` and the tenant's `config.enrol`, read at the sign-in, and a tenant that says nothing gets the front door's. An address matches only when it is **proved**, or is an **invitation** -- written by somebody other than the person (`Email.entered_by`), vouched for by no directory, about somebody with no identity, credential or key yet, which `SignsIn` says. An address somebody wrote onto their own account, or a directory handed over unchecked, matches nobody: it would hand whoever arrived verified at that mailbox to the account that claimed it first. **Somebody matched who holds more than this app is not linked by it**: the first link is a way in written by the app, which writes none for anybody who holds what its own role does not -- so somebody entered and given a role is answered `403`, *an administrator of your organisation has to link it for you*, until one does, or links them ahead where the connection's subject is one an administrator knows (§ *Putting people in, and letting them arrive*). **Somebody erased is neither signed in nor made again**, under any of the four: their account and the address they proved are theirs until they are forgotten, and arriving by either they are answered `403`, *this account was deleted here*, until they are brought back or let go (the same section). **An address whose people sign in through another connection counts for nothing**, where the tenant says `config.routed_only`: verified at a mail domain of the tenant that names a connection other than the one they arrived through, it matches no invitation and enrols nobody, and somebody nobody has linked is answered `403`, *people with an address at … sign in here through … only* (§ *A domain's people, through their domain's connection only*). `domains` and `enrolling` need `HolderService.Add`, which `roster login provision` puts on the nominated holder's role and never on the key |
+| who may sign in | `login.enrol`, the tenant's `config.enrol`, `FrontService.WhereFrom`, `HolderService.SignsIn` | `invited` admits only somebody already linked; `expected` admits somebody an operator entered, matched by the **address** on their row; `domains` admits a stranger too where the tenant's own directory vouches for them -- their address verified, at a mail domain of the tenant that names the connection they arrived through (`WhereFrom`), on an account that is not a personal one at Google (no `hd`); `enrolling` admits any stranger, named by their address where the directory says it is verified and by a name nobody chose where it does not. **The front door's is the ceiling, and a tenant's narrows it**: what applies is the narrower of `login.enrol` and the tenant's `config.enrol`, read at the sign-in, and a tenant that says nothing gets the front door's. An address matches only when it is **proved**, or is an **invitation** -- written by somebody other than the person (`Email.entered_by`), vouched for by no directory, about somebody with no identity, credential or key yet, which `SignsIn` says. An address somebody wrote onto their own account, or a directory handed over unchecked, matches nobody: it would hand whoever arrived verified at that mailbox to the account that claimed it first. **Somebody matched who holds more than this app is not linked by it**: the first link is a way in written by the app, which writes none for anybody who holds what its own role does not -- so somebody entered and given a role is answered `403`, *an administrator of your organisation has to link it for you*, until one does, or links them ahead where the connection's subject is one an administrator knows (§ *Putting people in, and letting them arrive*). **Somebody erased is neither signed in nor made again**, under any of the four: their account and the address they proved are theirs until they are forgotten, and arriving by either they are answered `403`, *this account was deleted here*, until they are brought back or let go (the same section). **An address whose people sign in through another connection counts for nothing**, where the tenant says `config.routed_only`: verified at a mail domain of the tenant that names a connection other than the one they arrived through, it matches no invitation and enrols nobody, and somebody nobody has linked is answered `403`, *people with an address at … sign in here through … only*; nor does a personal Google account (no `hd`) verified at a mail domain that names the connection it arrived through, which is answered `403` whether or not it is linked (§ *A domain's people, through their domain's connection only*). `domains` and `enrolling` need `HolderService.Add`, which `roster login provision` puts on the nominated holder's role and never on the key |
 | what the profile lacks | the tenant's `config.profile` | `fill` gives the profile what its source says where it has **nothing**: a display name, and a picture for somebody with none. The source is the provider -- the token's `name` and `picture`, else userinfo's, the picture fetched with the token from the provider's own API (Entra's needs `User.Read` among the connection's scopes, consented for the directory first) -- or, where the deployment named the tenant's Slack workspace, Slack's real name and the picture the person chose, found by their address where the directory says it is verified. [operating.md](operating.md) § *A picture from the directory*. Only blanks, through `HolderService.Fill`, which writes nothing over a value and reads nothing back. Never a reason to refuse the sign-in |
 | the sign-in | `VouchService.Accept` | the claim this app verified, exchanged for a delegation. Not `Verify`: there is no password here to check. Where the tenant says `config.routed_only`, a domain's person through a connection that is not theirs is refused, `FailedPrecondition`, and answered `403` with a sentence naming the connection they sign in through (§ *A domain's people, through their domain's connection only*); any other refusal here is this app failing, `502`, somebody suspended among them |
 | the session | `Door.Accept` | minted here for the same reason the password path has one -- the consent hop reads the person **as them** to fill the claims |
@@ -1186,9 +1186,10 @@ so it is every tenant's and every connection's that does not say otherwise. A
 connection at an issuer anybody has an account at -- GitHub, Google,
 Microsoft's `common` or `organizations` -- then makes a person of that tenant
 out of anybody who signs in there: nothing holds such a connection to one
-organisation's accounts, and Google's `hd` is not read. It is the setting for a
-deployment where that is meant, or whose tenants connect only directories of
-their own.
+organisation's accounts, and what Google says of whose account it is (`hd`,
+below) is asked only under `domains` and `config.routed_only`. It is the
+setting for a deployment where that is meant, or whose tenants connect only
+directories of their own.
 
 **A tenant says otherwise with `config.enrol`**, which narrows the front
 door's and never widens it: the narrower of the two applies, so a tenant at
@@ -1213,7 +1214,21 @@ company's domain is not the company's directory saying they are theirs, and
 makes nobody. So *our company's addresses just get in, and anybody else is
 refused unless they were entered* is a tenant at `domains` with a mail domain
 routed to its directory's connection, under a front door at `domains` or
-`enrolling`. A mail domain that routes to no connection admits nobody of its
+`enrolling`. **At Google, a company's address is not a company's account.**
+Anybody may make a personal Google account with an address they read mail at,
+and `email_verified` says only that they once did; Google answers for the
+address where the token has `hd`, the domain of the Google Workspace or Cloud
+organisation the account belongs to. So an arrival through a connection at
+Google's issuer whose token has no `hd` is a personal account, which the
+organisation's directory does not vouch for: at a domain routed to that
+connection it is `403`, *this account has not been invited*, and nobody is
+made, and the front door says so once in its log -- the tenant, the provider,
+the subject and the domain, and not the address. `hd` is not compared with the
+address's domain, since an organisation has more than one domain; the address
+being verified on an organisation's account is what makes it the
+organisation's. Somebody entered by address still arrives by a personal
+account, as by any account that verified it. `hd` is read in a token Google
+signed and nowhere else, as `xms_edov` is read only in Microsoft's. A mail domain that routes to no connection admits nobody of its
 domain; one whose connection is gone cannot be, since a connection a mail
 domain names is not erased, and a name that is no connection is refused when
 it is written (`MailDomain.provider`). A mail domain written before that rule
@@ -1627,6 +1642,21 @@ sign in here through … only*; somebody linked goes on to `Accept`, which
 decides. So an entered `alice@contoso.example` arriving through GitHub with
 that address verified is neither linked nor proved there, and nothing is left
 behind.
+
+**And a personal account at the domain's own connection is refused too.** At
+Google, the connection a domain routes to carries both the account the
+organisation keeps and a personal account somebody made at an address of the
+domain, and roster cannot tell them apart: both say `google`, so `Accept` signs
+either in. A token from Google with no `hd` is a personal account (§ *Putting
+people in, and letting them arrive*); verified at a domain that routes to the
+connection it arrived through, in a tenant that says the setting, it matches no
+invitation, enrols nobody, is not attested and is answered `403`, *people with
+an address at … sign in here through … with the Google account their
+organisation keeps, and this one is a personal account* -- whether or not it is
+linked already, so somebody shut out of the organisation's Google does not go
+on signing in by a personal one. It is asked before anybody linked is looked
+for, and costs a read for a personal Google account and nobody else. Outside
+the setting, a personal account already linked signs in as before.
 
 **And so do the forms, for an address.** An address at a routed domain signs
 nobody in by a secret, whoever holds it: proved, its holder is a domain's

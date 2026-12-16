@@ -6,7 +6,8 @@ import (
 	"strings"
 )
 
-// Google's sign-in, and what it says about when it asked somebody.
+// Google's sign-in: what it says about when it asked somebody, and about whose
+// account it is.
 //
 // # Only when asked by name, and only where it was let
 //
@@ -28,6 +29,32 @@ import (
 // ([Providers.Begin] with `again`) sends Google nothing more than any other
 // round trip to it, and what it answers is when it last asked -- which is a
 // moment ago when the browser was not signed in to Google.
+//
+// # And a company's address is not a company's account
+//
+// Anybody may make a Google account with an address they read mail at, and
+// `email_verified` then says Google checked it when the account was made.
+// Google's guide on verifying its ID token says which addresses it is
+// authoritative for: one at `gmail.com`, and one whose token says
+// `email_verified` and has `hd`, the domain of the Google Workspace or Cloud
+// organisation the account belongs to. With no `hd`, Google is not, and the
+// ownership of the mailbox may have changed since -- somebody the company let
+// go, or who once read one of its mailboxes, still has the account. Under
+// `domains`, and under `routed_only`, a domain routed to a connection at Google
+// would make them one of its people.
+//
+// So `hd` is read, at Google's issuer and nowhere else, as `xms_edov` is read
+// only in a token Microsoft signed, and what is made of it is
+// [Caller.Personal]: a token with no `hd` is a personal account. Nothing is sent
+// for it: `hd` in the authorization request is a hint for Google's page, and
+// Google says to check the claim.
+//
+// Present and not empty is enough; it is **not** compared with the address's
+// domain ([organisation]). An organisation has more than one domain and Google
+// documents the claim as the organisation's, so a comparison would turn away
+// its people at its second one. What makes presence enough is that the address
+// is verified too: an organisation's account is at a domain the organisation
+// proved to Google, so a verified address on it is one the organisation keeps.
 
 // googleHosts is where Google signs people in and issues their ID tokens.
 var googleHosts = []string{"accounts.google.com"}
@@ -38,7 +65,8 @@ var googleHosts = []string{"accounts.google.com"}
 const authTimeClaims = `{"id_token":{"auth_time":{"essential":true}}}`
 
 // google is whether an issuer is Google's sign-in, which decides what its
-// authorization request asks for ([asking]).
+// authorization request asks for ([asking]) and whether a token's `hd` is
+// anybody's word ([Caller.Personal]).
 //
 // By the host and over https, as [Providers.microsoft] reads Microsoft's: the
 // fact is the host, and a name or a path is the operator's to choose.
@@ -54,4 +82,14 @@ func (p *Providers) google(issuer string) bool {
 	}
 
 	return u.Scheme == "https" && slices.ContainsFunc(googleHosts, func(h string) bool { return strings.EqualFold(h, u.Host) })
+}
+
+// organisation is whether a token's `hd` names the organisation an account
+// belongs to: a string, and not empty. Its value is not compared with anything
+// (the file comment says why), and anything else -- absent, empty, not a
+// string -- is no organisation.
+func organisation(hd any) bool {
+	v, ok := hd.(string)
+
+	return ok && v != ""
 }

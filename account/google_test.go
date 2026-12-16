@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/lesomnus/roster/account"
+	"github.com/lesomnus/roster/internal/ent/identity"
 	"github.com/lesomnus/roster/internal/idptest"
 	rstr "github.com/lesomnus/roster/rstr"
 )
@@ -149,5 +150,84 @@ func TestSomebodyWhoArrivesThroughGoogleDeletesTheirAccount(t *testing.T) {
 		code, body = leaves(t, b)
 		x.Equal(http.StatusOK, code, body)
 		x.Contains(body, "dateErased")
+	})
+}
+
+// TestAtGoogleAPersonalAccountIsNotTheOrganisationsHereToo is the Login App's
+// `TestAtGoogleAPersonalAccountIsNotTheOrganisationsUnderRoutedOnly` at the
+// account app. Where contoso says its domains' people sign in through their
+// domain's connection only, and contoso.com routes to a connection at Google, a
+// personal Google account verified at erin's address was matched to her by it
+// and linked, and one linked already signed in as her. Right: `403`, with the
+// sentence that says it is a personal account, linked or not; and the account
+// Google says is the organisation's (`hd`) signs her in.
+func TestAtGoogleAPersonalAccountIsNotTheOrganisationsHereToo(t *testing.T) {
+	setUp := func(t *testing.T) (*idptest.Idp, *deployment) {
+		t.Helper()
+		x := require.New(t)
+		g := idptest.New(t, clientId)
+		d := serve(t, account.Expected(), func(c *account.Config) { c.Google = g.URL })
+		ctx := t.Context()
+		at := rstr.TenantRef_builder{Id: d.contoso.Bytes()}.Build()
+
+		_, err := d.ungated.Connection().Add(ctx, rstr.ConnectionAddRequest_builder{
+			Tenant: at, Name: "google", Issuer: g.URL, ClientId: clientId,
+			Scopes: []string{"email", "profile"}, SecretRef: "env:EXAMPLE_SECRET",
+		}.Build())
+		x.NoError(err)
+		_, err = d.ungated.MailDomain().Add(ctx, rstr.MailDomainAddRequest_builder{Tenant: at, Name: "contoso.com", Provider: "google"}.Build())
+		x.NoError(err)
+		_, err = d.ungated.Tenant().Patch(ctx, rstr.TenantPatchRequest_builder{
+			Ref: at, Config: rstr.TenantConfig_builder{RoutedOnly: true}.Build(), DateUpdatedForce: proto.Bool(true),
+		}.Build())
+		x.NoError(err)
+		proved(t, d, d.erin, "erin@contoso.com")
+
+		return g, d
+	}
+	linked := func(t *testing.T, d *deployment, subject string) {
+		t.Helper()
+		_, err := d.ungated.Identity().Add(t.Context(), rstr.IdentityAddRequest_builder{
+			Holder: rstr.HolderRef_builder{Id: d.erin}.Build(), Provider: "google", Subject: subject,
+		}.Build())
+		require.NoError(t, err)
+	}
+	arrive := func(t *testing.T, d *deployment, g *idptest.Idp, subject string, claims map[string]any) (int, string) {
+		t.Helper()
+		g.Subject, g.Claims = subject, claims
+
+		return d.browser(t, "contoso.test").do(t, http.MethodGet, "/login?connection=google", "", nil)
+	}
+	personal := map[string]any{"email": "erin@contoso.com", "email_verified": true}
+	refused := func(t *testing.T, code int, body string) {
+		t.Helper()
+		x := require.New(t)
+		x.Equal(http.StatusForbidden, code, "a personal account signed in as the organisation's: %s", body)
+		x.Contains(body, "people with an address at contoso.com sign in here through google with the Google account their organisation keeps")
+		x.Contains(body, "personal account")
+	}
+
+	t.Run("not linked: refused, not matched to her address", func(t *testing.T) {
+		g, d := setUp(t)
+		code, body := arrive(t, d, g, "erin-personal", personal)
+		refused(t, code, body)
+		n, err := d.s.Ent.Identity.Query().Where(identity.SubjectEQ("erin-personal")).Count(t.Context())
+		require.NoError(t, err)
+		require.Zero(t, n, "the personal account was linked to her")
+	})
+
+	t.Run("linked: refused all the same", func(t *testing.T) {
+		g, d := setUp(t)
+		linked(t, d, "erin-personal")
+		code, body := arrive(t, d, g, "erin-personal", personal)
+		refused(t, code, body)
+	})
+
+	t.Run("the organisation's account signs her in", func(t *testing.T) {
+		g, d := setUp(t)
+		linked(t, d, "erin-at-contoso")
+		code, body := arrive(t, d, g, "erin-at-contoso",
+			map[string]any{"email": "erin@contoso.com", "email_verified": true, "hd": "contoso.com"})
+		require.Equal(t, http.StatusOK, code, body)
 	})
 }

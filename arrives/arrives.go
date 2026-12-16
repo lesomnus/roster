@@ -97,6 +97,16 @@ type Caller struct {
 	Verified bool
 	Name     string
 
+	// Personal is an account its provider says is nobody's but the person's own:
+	// at Google, one whose token names no organisation (`hd`). False is an
+	// organisation's, or a provider that does not say.
+	//
+	// It is what a verified address is worth to a tenant's directory: a
+	// personal account verified at a domain the tenant routes to this
+	// connection is not one of its organisation's people ([Domains],
+	// [Providers.personal]). `google.go` says why `hd` and nothing else.
+	Personal bool
+
 	// Picture is the token's `picture` claim: where the provider says a
 	// picture of them is, when it said so in the token. Entra never does; its
 	// userinfo does, and [Providers.Fill] reads that only when a picture is
@@ -840,8 +850,8 @@ type verifier struct {
 	microsoft bool
 
 	// google is whether the issuer is Google's, which is asked for
-	// `auth_time` by name and never to authenticate somebody again
-	// ([Providers.google]).
+	// `auth_time` by name and never to authenticate somebody again, and is
+	// the one place `hd` means anything ([Providers.google]).
 	google bool
 }
 
@@ -1043,6 +1053,12 @@ func (p *Providers) exchange(ctx context.Context, cfg *oauth2.Config, v *verifie
 
 		// Microsoft's word for `email_verified`, which it does not send.
 		DomainVerified any `json:"xms_edov"`
+
+		// Google's word for whose account it is: the organisation's domain,
+		// and absent for a personal account. Read loosely, as `auth_time`:
+		// a claim of another issuer's that is not a string must not be the
+		// reason a sign-in there fails.
+		HostedDomain any `json:"hd"`
 	}
 	if err := id.Claims(&claims); err != nil {
 		return Caller{}, err
@@ -1056,6 +1072,10 @@ func (p *Providers) exchange(ctx context.Context, cfg *oauth2.Config, v *verifie
 		// have put there, and an address is verified on the provider's own
 		// word and nothing else.
 		Verified: claims.Verified || (v.microsoft && domainVerified(claims.DomainVerified)),
+		// `hd` is Google's word, read only in a token Google signed, as
+		// `xms_edov` is Microsoft's: anywhere else it is nothing, and no
+		// account is said to be personal.
+		Personal: v.google && !organisation(claims.HostedDomain),
 		Name:     claims.Name,
 		Picture:  claims.Picture,
 		token:    tok,
@@ -1137,6 +1157,12 @@ func authTime(v any) time.Time {
 // [ErrRouted] before anything is written. A first link roster refuses for the
 // person the policy found, who is one of a domain's people, is [ErrRouted] too.
 //
+// And a personal account ([Caller.Personal]) verified at a domain that routes
+// to this very connection is refused the same way, and before anybody linked
+// is looked for: roster cannot tell it from the account the organisation
+// keeps, since both arrive through the one connection, so `Accept` would sign
+// it in ([Providers.personal]).
+//
 // # And so is somebody who was erased
 //
 // Their account here and the address they proved outlive them until they are
@@ -1166,6 +1192,15 @@ func (p *Providers) Known(ctx context.Context, enrol Enrol, who *Caller) (pdid.I
 	// and then may make somebody and link them, and two arrivals of one new
 	// person that both looked first are two people.
 	defer p.arriving.take(who.Tenant.String() + "\x00" + who.Provider + "\x00" + who.Subject)()
+
+	// A personal account at the connection of the domain it is verified at,
+	// where the tenant says its domains' people sign in through it: not the
+	// organisation's account, linked or not ([Providers.personal]).
+	if r, err := p.personal(ctx, *who); err != nil {
+		return pdid.Nil, err
+	} else if r != nil {
+		return pdid.Nil, r
+	}
 
 	if id, ok, err := p.linked(ctx, who); err != nil || ok {
 		return id, err
