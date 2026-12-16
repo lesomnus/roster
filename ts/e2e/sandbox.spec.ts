@@ -434,3 +434,72 @@ test('a picture kept in the sandbox is drawn', async ({ page }) => {
 	await expect(photo.locator('img')).toHaveAttribute('src', /^blob:/)
 	await expect.poll(() => drawn(photo.locator('img'))).toBeGreaterThan(0)
 })
+
+// A client secret typed at the admin console is sent once and kept by the
+// connection, sealed: the row says `kept`, and nothing of the page holds what
+// was typed once the write has landed -- not the form, which is gone, not the
+// document, and not the page's storage. Typed with a space at its end it is
+// refused, and the refusal says so without the secret.
+test('a client secret typed at the admin console is kept, and the page holds it nowhere', async ({ page }, testInfo) => {
+	test.setTimeout(120_000)
+	const secret = 'admin-console-e2e-secret'
+	await page.goto(base)
+	await page.locator('input[name=alias]').fill('admin')
+	await page.locator('input[name=password]').fill('admin')
+	await page.locator('button[type=submit]', { hasText: 'sign in' }).click()
+	await expect(page.locator('nav .who')).toHaveText('admin', { timeout: 90_000 })
+	await page.locator('nav').getByRole('button', { name: 'tenants', exact: true }).click()
+	await page.getByRole('link', { name: 'contoso', exact: true }).click()
+	await page.locator('nav').getByRole('button', { name: 'connections', exact: true }).click()
+
+	await page.getByRole('button', { name: 'Add provider', exact: true }).click()
+	const add = page.getByRole('dialog', { name: 'Add provider', exact: true })
+	await add.getByRole('textbox', { name: 'Name', exact: true }).fill('okta')
+	await add.getByRole('textbox', { name: 'Issuer', exact: true }).fill('https://okta.example.test')
+	await add.getByRole('textbox', { name: 'Client ID', exact: true }).fill('roster-at-okta')
+	const typed = add.getByLabel('Client secret', { exact: true })
+	await expect(typed).toHaveAttribute('type', 'password')
+	await expect(typed).toHaveAttribute('autocomplete', 'new-password')
+
+	await typed.fill(`${secret} `)
+	await add.getByRole('button', { name: 'Confirm', exact: true }).click()
+	const refused = page.getByText(/begins or ends with a space/)
+	await expect(refused).toBeVisible()
+	await expect(refused).not.toContainText(secret)
+
+	await typed.fill(secret)
+	await add.getByRole('button', { name: 'Confirm', exact: true }).click()
+	await expect(add).toHaveCount(0)
+	const row = page.getByRole('row', { name: /okta/ })
+	await expect(row).toContainText('kept')
+
+	await heldNowhere(page, secret)
+
+	// Edited, the field is empty and says one is kept.
+	await row.getByRole('button', { name: /okta/ }).click()
+	const edit = page.getByRole('dialog', { name: 'Edit okta', exact: true })
+	await expect(edit.getByLabel('Client secret', { exact: true })).toHaveValue('')
+	await expect(edit.getByLabel('Client secret', { exact: true })).toHaveAttribute('placeholder', /one is kept/)
+	await expect(edit.getByText('To change the issuer, type its client secret again')).toBeVisible()
+	await page.screenshot({ path: testInfo.outputPath('admin-console-editing-a-kept-secret.png') })
+
+	// The reference begins empty, and saved so, with no secret typed, the
+	// connection goes on keeping the one it has.
+	await expect(edit.getByRole('textbox', { name: 'Secret reference', exact: true })).toHaveValue('')
+	await edit.getByRole('textbox', { name: 'Client ID', exact: true }).fill('roster-at-okta-again')
+	await edit.getByRole('button', { name: 'Save', exact: true }).click()
+	await expect(edit).toHaveCount(0)
+	await expect(row).toContainText('roster-at-okta-again')
+	await expect(row).toContainText('kept')
+})
+
+// heldNowhere is a secret in no part of the page a script can read: the
+// document, the value of any field, and the page's storage.
+async function heldNowhere(page: import('@playwright/test').Page, secret: string) {
+	expect(await page.content()).not.toContain(secret)
+	// The fields' values and the page's storage, read in the page: neither is
+	// in what `content()` answers.
+	const values = await page.locator('input, textarea').evaluateAll((vs) => vs.map((v) => (v as unknown as { value: string }).value))
+	const storage = await page.evaluate<string>('JSON.stringify([localStorage, sessionStorage])')
+	for (const v of [...values, storage, page.url()]) expect(v).not.toContain(secret)
+}
