@@ -22,7 +22,7 @@ type DirectoryForm = {
 type DirectoryPanel = { title: string; body: ReactNode }
 
 export function Directory<I extends DescMessage, Page extends Message & { next: string; items: { id: Uint8Array }[] }>({
-	label, singular, method, input, filter, actionTarget, name, match, columns, add, edit, details, erase, extra,
+	label, singular, method, input, filter, actionTarget, name, match, columns, add, edit, details, erase, extra, more,
 }: DirectoryControls & {
 	label: string
 	singular: string
@@ -36,6 +36,9 @@ export function Directory<I extends DescMessage, Page extends Message & { next: 
 	details?: (item: Page['items'][number]) => DirectoryPanel
 	erase: { enabled: boolean; run: (item: Page['items'][number]) => Promise<unknown>; allowed?: (item: Page['items'][number]) => boolean; label?: string; description?: string }
 	extra?: DirectoryPanel
+	// more is what else may be done to one row, picked: each a form, as `edit`
+	// is, offered where `enabled` says it means something for that row.
+	more?: readonly { label: string; enabled: (item: Page['items'][number]) => boolean; form: (item: Page['items'][number]) => DirectoryForm }[]
 }): ReactNode {
 	const list = useListPages<Page>()
 	const selection = useTableSelection()
@@ -83,6 +86,8 @@ export function Directory<I extends DescMessage, Page extends Message & { next: 
 				<ActionMenu label={`${singular} actions`} triggerClassName="console-topbar-more" items={[
 					...(extra === undefined ? [] : [{ label: extra.title, run: () => show(extra) }]),
 					...(edit === undefined ? [] : [{ label: 'Edit', disabled: !edit.enabled || checked.length !== 1, run: () => show(edit.form(checked[0]!.data)) }]),
+					...(more ?? []).map((action) => ({ label: action.label, disabled: checked.length !== 1 || !action.enabled(checked[0]!.data),
+						run: () => show(action.form(checked[0]!.data)) })),
 					{ label: eraseLabel, danger: true, disabled: !erase.enabled || erasable.length === 0, run: confirmErase },
 				]} />
 			</div>

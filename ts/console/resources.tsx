@@ -20,6 +20,7 @@ import { HostClaims } from '#lib/tenant/hosts.js'
 import { SiteAdd } from '#lib/tenant/sites.js'
 import { by, bytesOf, ref, said, uuid, type May } from '#lib/tenant/parts.js'
 import { RoleBindings } from '#lib/tenant/roles.js'
+import { KEPT, SecretField, secretOf, secretSaid } from '#lib/tenant/secret.js'
 import { Directory, DirectoryDate, DirectoryValue, type DirectoryControls } from './directory.js'
 import { adminPath, adminRowLink } from './routes.js'
 
@@ -59,23 +60,43 @@ export function HostsDirectory({ tenant, may, ...controls }: Scope): ReactNode {
 		extra={{ title: 'Host proofs', body: <HostClaims tenant={tenant} may={may} /> }} />
 }
 
+// ConnectionFields is a connection's form at the admin console, where the
+// operator may write a reference to a secret of the deployment's as well as
+// type one for the connection to keep -- one or the other, which the server
+// holds. The secret is never filled in from the row (`#lib/tenant/secret`), and
+// a row that keeps one draws no reference: `roster:kept` is roster's own word,
+// and nobody's to write.
 function ConnectionFields({ row }: { row?: Connection }): ReactNode {
 	return <>
 		{row === undefined && <Input name="name" label="Name" required />}
 		<Input name="issuer" label="Issuer" defaultValue={row?.issuer} required />
+		{row?.secretRef === KEPT && <p className="note">To change the issuer, type its client secret again below.</p>}
 		<Input name="client_id" label="Client ID" defaultValue={row?.clientId} required />
 		<Input name="scopes" label="Scopes beyond openid" defaultValue={row?.scopes.join(' ')} />
-		<Input name="secret_ref" label="Secret reference" defaultValue={row?.secretRef} />
+		<SecretField label="Client secret" secretRef={row?.secretRef ?? ''} />
+		<Input name="secret_ref" label="Secret reference" placeholder="env:NAME, or a secret typed above" defaultValue={named(row)} />
 		<Picker name="subject_claim" label="Subject claim" initial={row?.subjectClaim ?? ''}
 			options={[{ value: '', label: 'sub' }, { value: 'oid', label: 'oid (Entra)' }]} />
 		<Input name="desc" label="Description" defaultValue={row?.desc} />
 	</>
 }
 
-function connectionFields(data: FormData) {
+// named is the reference a row's form begins with: the deployment's, and none
+// where the connection keeps its secret.
+function named(row?: Connection): string {
+	return row === undefined || row.secretRef === KEPT ? '' : row.secretRef
+}
+
+// connectionFields is what the form says. The reference is sent where it
+// changed, so that a row that names `env:…` and is sent back with a secret
+// typed is the secret replacing it, and not the two side by side; and one that
+// keeps a secret, saved with neither typed, goes on keeping it.
+function connectionFields(data: FormData, row?: Connection) {
+	const secretRef = read(data, 'secret_ref')
 	return {
 		issuer: read(data, 'issuer'), clientId: read(data, 'client_id'), scopes: words(data, 'scopes'),
-		secretRef: read(data, 'secret_ref'), subjectClaim: read(data, 'subject_claim'), desc: read(data, 'desc'),
+		...secretOf(data), ...(row !== undefined && secretRef === named(row) ? {} : { secretRef }),
+		subjectClaim: read(data, 'subject_claim'), desc: read(data, 'desc'),
 	}
 }
 
@@ -90,13 +111,22 @@ export function ConnectionsDirectory({ tenant, may, ...controls }: Scope): React
 			{ field: 'client_id', width: 196, cell: ({ clientId }) => <DirectoryValue value={clientId} /> },
 			{ field: 'scopes', width: 144, cell: ({ scopes }) => <DirectoryValue value={scopes.join(' ')} /> },
 			{ field: 'subject_claim', width: 112, cell: ({ subjectClaim }) => subjectClaim || 'sub' },
-			{ field: 'secret_ref', width: 168, cell: ({ secretRef }) => <DirectoryValue value={secretRef} /> },
+			{ field: 'secret', width: 168, cell: ({ secretRef }) => <DirectoryValue value={secretSaid(secretRef)} /> },
 		]} add={{ title: 'Add provider', enabled: may('/roster.ConnectionService/Add'), fields: <ConnectionFields />,
 			submit: (data) => add.call({ tenant: ref(tenant), name: read(data, 'name'), ...connectionFields(data) }) }}
 		edit={{ enabled: may('/roster.ConnectionService/Update'), form: (row) => ({
 			title: `Edit ${row.name}`, confirm: 'Save', fields: <ConnectionFields row={row} />,
-			submit: (data) => update.call({ ref: ref(row.id), dateUpdated: row.dateUpdated, ...connectionFields(data) }),
-		}) }} erase={{ enabled: may('/roster.ConnectionService/Erase'), run: (row) => erase.call(ref(row.id)) }} />
+			submit: (data) => update.call({ ref: ref(row.id), dateUpdated: row.dateUpdated, ...connectionFields(data, row) }),
+		}) }} more={[{
+			label: 'Take the secret away', enabled: (row) => may('/roster.ConnectionService/Update') && row.secretRef !== '',
+			form: (row) => ({
+				title: `Take the secret of ${row.name} away`, confirm: 'Take away', danger: true,
+				fields: <p>{row.secretRef === KEPT
+					? 'The secret this connection keeps is erased, and it is sent to its provider no more.'
+					: `The connection names ${row.secretRef} no more, and sends its provider no secret.`}</p>,
+				submit: () => update.call({ ref: ref(row.id), dateUpdated: row.dateUpdated, secretRef: '' }),
+			}),
+		}]} erase={{ enabled: may('/roster.ConnectionService/Erase'), run: (row) => erase.call(ref(row.id)) }} />
 }
 
 function ProviderPicker({ tenant, may, value = '' }: { tenant: Uint8Array; may: May; value?: string }): ReactNode {

@@ -4,13 +4,22 @@ import { Choice, Form, Input } from '#lib/presentation.js'
  * The directories a tenant's people arrive through: its `Connection` rows.
  *
  * What a deployment keeps here is what a **login app** needs to talk to a
- * provider -- the issuer, the client id, and where the secret is kept. roster is
- * not the relying party: it holds no client secret, validates no token, and has no
- * opinion about which provider a tenant uses.
+ * provider -- the issuer, the client id, and the client secret or where it is
+ * kept. roster is not the relying party: it validates no token, sends no
+ * secret anywhere, and has no opinion about which provider a tenant uses.
  *
- * Which is why `secret_ref` is a **reference** and not a secret. A page that
- * offered to type one in would be a page asking somebody to put a credential
- * somewhere roster would then have to protect.
+ * # The secret
+ *
+ * A tenant's own provider issues roster's client a secret, and the connection
+ * keeps it, sealed (`secret_ref` says `roster:kept`): it is typed here, sent
+ * once, and never read back -- no read answers it, only the front doors at a
+ * sign-in (`ConnectionService/Reveal`). So the field is a password field
+ * filled from nothing, inside the form and out of React's state, and the form
+ * is gone or reset once the write lands ([SecretField]).
+ *
+ * A **reference** (`env:NAME`) names a secret of the deployment's, and is the
+ * operator's to write: this console draws it as text, and offers only to take
+ * it away, as it does a kept one.
  *
  * @module
  */
@@ -31,6 +40,7 @@ import { HostProofService, HostService, MailDomainService } from '#gen/app/host_
  */
 
 import { by, ref as at, said, uuid, when } from './parts.js'
+import { KEPT, SecretField, secretOf, secretSaid } from './secret.js'
 import { Bar, Fill, Menu, Sheet } from '#lib/ui.js'
 
 export function Connections(props: {
@@ -73,14 +83,12 @@ function ConnectionList(props: { tenant: Uint8Array; may: (m: string) => boolean
 		<Section>
 			<h4>connections</h4>
 			<p className="note">
-				Where this customer's people authenticate — Entra, Google, GitHub. What
-				is here is public: the issuer, the client id, the scopes. The client
-				secret is <strong>not</strong> here and never will be; <code>secret ref</code>{' '}
-				is where the account app finds it (<code>env:CONTOSO_ENTRA_SECRET</code>),
-				and roster stores that string without reading it. It names one of the
-				deployment's secrets, so a new one — or a new issuer for a connection
-				that has one — is the deployment's to write: a tenant keeps it or takes
-				it away, and a connection with no secret is the tenant's own.
+				Where this customer's people authenticate — Entra, Google, GitHub — and
+				roster's client there: the issuer, the client id and the scopes are
+				public, and a client secret typed here is kept sealed and never shown
+				again, not even here.
+				A secret of the deployment's is the operator's to name, and here it is
+				only kept or taken away.
 			</p>
 			<p className="note">
 				<code>subject</code> is which claim of the token names the person: <code>sub</code>{' '}
@@ -122,7 +130,7 @@ function ConnectionList(props: { tenant: Uint8Array; may: (m: string) => boolean
 						<TableRow>
 							<TableHead>name, and the issuer it is</TableHead>
 							<TableHead>client id, and the scopes asked for</TableHead>
-							<TableHead>secret ref</TableHead>
+							<TableHead>secret</TableHead>
 							<TableHead />
 						</TableRow>
 					</TableHeader>
@@ -142,6 +150,9 @@ function ConnectionList(props: { tenant: Uint8Array; may: (m: string) => boolean
 													.map((s) => s.trim())
 													.filter((s) => s !== '')
 												setBad(null)
+												// Sent and not kept: the call takes it, and
+												// the form it was typed in is gone once the
+												// write lands.
 												void update
 													.call({
 														ref: { key: { case: 'id', value: v.id } },
@@ -149,7 +160,7 @@ function ConnectionList(props: { tenant: Uint8Array; may: (m: string) => boolean
 														issuer: String(f.get('issuer') ?? '').trim(),
 														clientId: String(f.get('client_id') ?? '').trim(),
 														scopes,
-														secretRef: String(f.get('secret_ref') ?? '').trim(),
+														...secretOf(f),
 														subjectClaim: String(f.get('subject_claim') ?? ''),
 														desc: String(f.get('desc') ?? '').trim(),
 													})
@@ -158,9 +169,20 @@ function ConnectionList(props: { tenant: Uint8Array; may: (m: string) => boolean
 											}}
 										>
 											<Input name="issuer" defaultValue={v.issuer} required autoFocus />
+											{v.secretRef === KEPT && (
+												<p className="note">
+													To change the issuer, type its client secret again below.
+												</p>
+											)}
 											<Input name="client_id" defaultValue={v.clientId} required />
 											<Input name="scopes" label="scopes beyond openid" defaultValue={v.scopes.join(' ')} />
-											<Input name="secret_ref" placeholder="env:CONTOSO_ENTRA_SECRET" defaultValue={v.secretRef} />
+											<SecretField secretRef={v.secretRef} />
+											{v.secretRef !== '' && v.secretRef !== KEPT && (
+												<p className="note">
+													The secret is the deployment's, <code>{v.secretRef}</code>; one typed
+													here replaces it with one this connection keeps.
+												</p>
+											)}
 											<Subject value={v.subjectClaim} />
 											<Input name="desc" label="note" defaultValue={v.desc} />
 											<Button type="submit" disabled={update.state === 'pending'}>
@@ -188,7 +210,7 @@ function ConnectionList(props: { tenant: Uint8Array; may: (m: string) => boolean
 										{v.subjectClaim !== '' && ` · subject ${v.subjectClaim}`}
 									</span>
 								</TableCell>
-								<TableCell className="mono">{v.secretRef}</TableCell>
+								<TableCell className="mono">{secretSaid(v.secretRef)}</TableCell>
 								<TableCell className="acts">
 									<Button disabled={!props.may('/roster.ConnectionService/Update')} onClick={() => setEditing(uuid(v.id))}>
 										edit
@@ -196,6 +218,20 @@ function ConnectionList(props: { tenant: Uint8Array; may: (m: string) => boolean
 									<Menu
 										label={`more for ${v.name}`}
 										items={[
+											{
+												label: 'take the secret away',
+												disabled: v.secretRef === '' || !props.may('/roster.ConnectionService/Update'),
+												run: () => {
+													setBad(null)
+													void update
+														.call({
+															ref: { key: { case: 'id', value: v.id } },
+															dateUpdated: v.dateUpdated,
+															secretRef: '',
+														})
+														.catch((e: unknown) => setBad(said(e)))
+												},
+											},
 											{
 												label: 'remove provider',
 												danger: true,
@@ -245,7 +281,7 @@ function ConnectionList(props: { tenant: Uint8Array; may: (m: string) => boolean
 							issuer,
 							clientId,
 							scopes,
-							secretRef: String(f.get('secret_ref') ?? '').trim(),
+							...secretOf(f),
 							subjectClaim: String(f.get('subject_claim') ?? ''),
 							desc: String(f.get('desc') ?? '').trim(),
 						})
@@ -263,7 +299,7 @@ function ConnectionList(props: { tenant: Uint8Array; may: (m: string) => boolean
 				<Input name="issuer" placeholder="https://login.microsoftonline.com/…/v2.0" required />
 				<Input name="client_id" required />
 				<Input name="scopes" label="scopes beyond openid" placeholder="e.g. email" />
-				<Input name="secret_ref" placeholder="env:CONTOSO_ENTRA_SECRET" />
+				<SecretField secretRef="" />
 				<Subject value="" />
 				<Input name="desc" label="note" />
 				<Button

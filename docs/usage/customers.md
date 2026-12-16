@@ -331,6 +331,14 @@ issuer it came with, and is not sent to another
 (`TestAConnectionKeepsItsSecretSealedForTheIssuerItWasGivenFor`). A deployment
 with no `vouch.keys` keeps none, and says so.
 
+At the user console it is the connections screen: a *client secret* field,
+a password field filled from nothing, which on a row that keeps one says so
+and that typing another replaces it; left empty it sends nothing. The column
+says `kept`, the row's menu takes it away, and once the write lands the page
+holds nothing of what was typed (`ts/lib/tenant/secret.tsx`). A reference of
+the deployment's is drawn there as text, and the admin console is where one
+is written.
+
 **By the operator.** Where the secret is the deployment's to hold -- one client
 it registered for several tenants, or a customer who hands it over -- it is in
 the front doors' environment, and the connection names it, `env:NAME`; roster
