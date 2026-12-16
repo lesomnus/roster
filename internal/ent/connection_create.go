@@ -66,6 +66,12 @@ func (_c *ConnectionCreate) SetSecretRef(v string) *ConnectionCreate {
 	return _c
 }
 
+// SetSecret sets the "secret" field.
+func (_c *ConnectionCreate) SetSecret(v []byte) *ConnectionCreate {
+	_c.mutation.SetSecret(v)
+	return _c
+}
+
 // SetSubjectClaim sets the "subject_claim" field.
 func (_c *ConnectionCreate) SetSubjectClaim(v string) *ConnectionCreate {
 	_c.mutation.SetSubjectClaim(v)
@@ -274,6 +280,10 @@ func (_c *ConnectionCreate) createSpec() (*Connection, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.SecretRef(); ok {
 		_spec.SetField(entconnection.FieldSecretRef, field.TypeString, value)
 		_node.SecretRef = value
+	}
+	if value, ok := _c.mutation.Secret(); ok {
+		_spec.SetField(entconnection.FieldSecret, field.TypeBytes, value)
+		_node.Secret = value
 	}
 	if value, ok := _c.mutation.SubjectClaim(); ok {
 		_spec.SetField(entconnection.FieldSubjectClaim, field.TypeString, value)

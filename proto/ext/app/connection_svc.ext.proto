@@ -16,9 +16,35 @@ import "app/connection.proto";
 // use to say *this* provider: a connection erased and added under a new name
 // would make every person who arrives through it a stranger, silently. So the
 // name is not here, and the rest can be told the way `Tenant.Update` is told.
+//
+// # Why Reveal is a method of this service
+//
+// It reads one column of one connection, which is what an overlay is for: the
+// client secret a connection keeps (`Connection.secret`), answered by no other
+// read. Its own method, and not a column a `Get` may select, so that who may
+// have it is said once, positively, where the method is
+// (`server/core/connection.go`), and nothing that reads a connection -- a
+// console, a sync, a portal -- is ever one select away from it.
 service ConnectionService {
   // Update replaces a provider's configuration, under the version read.
   rpc Update(ConnectionUpdateRequest) returns (Connection);
+
+  // Reveal answers the client secret this connection keeps, to a front door
+  // about to spend it.
+  rpc Reveal(ConnectionRevealRequest) returns (ConnectionRevealResponse);
+}
+
+message ConnectionRevealRequest {
+  ConnectionRef ref = 1;
+
+  // The issuer the secret is about to be sent to. Required, and refused where
+  // the connection names another: a connection moved while a sign-in was under
+  // way would otherwise have its new secret sent to its old issuer.
+  string issuer = 8 [features.field_presence = IMPLICIT];
+}
+
+message ConnectionRevealResponse {
+  bytes secret = 1 [features.field_presence = IMPLICIT];
 }
 
 message ConnectionUpdateRequest {
@@ -39,4 +65,9 @@ message ConnectionUpdateRequest {
   string subject_claim = 12;
   bool provisions = 16;
   string desc = 6;
+
+  // A client secret for this connection to keep, replacing whatever it had:
+  // sealed, and `secret_ref` written `roster:kept` beside it. Sent empty is
+  // refused; `secret_ref` sent empty is what takes a secret away.
+  bytes secret = 17;
 }

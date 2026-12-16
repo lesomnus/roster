@@ -645,7 +645,7 @@ func (t Template) meant(at string) error {
 			named("name", c.GetName()),
 			addressed("issuer", c.GetIssuer()),
 			called("client_id", c.GetClientId()),
-			referenced("secret_ref", c.GetSecretRef()),
+			referencedInAFile("secret_ref", c.GetSecretRef()),
 			claimed(c.GetSubjectClaim()),
 			mayNameBy("subject_claim", c.GetSubjectClaim(), c.GetIssuer()),
 			connected(c.GetIssuer(), c.GetClientId(), c.GetSecretRef(), c.GetScopes()),

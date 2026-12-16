@@ -391,7 +391,7 @@ func overlays(t *pdcmd.Tree) {
 		{"role/widen", "roster.RoleService.Widen", "add methods to a role and take none away; never what you may not grant"},
 		{"role/narrow", "roster.RoleService.Narrow", "take methods out of a role and add none; only what you hold, and never the tenant's last administrator"},
 		{"role/hands-over", "roster.RoleService.HandsOver", "which of a list of methods hand over more than they read as, where they would be held"},
-		{"connection/update", "roster.ConnectionService.Update", "a provider's issuer, client id, scopes, secret ref, subject claim, note; never its name"},
+		{"connection/update", "roster.ConnectionService.Update", "a provider's issuer, client id, scopes, secret ref or a secret to keep, subject claim, note; never its name; a secret goes in by -, the request on stdin, and not as an argument"},
 		{"badge/enrol", "roster.BadgeService.Enrol", "give somebody a badge and a PIN, or replace theirs whole; the request on stdin, as -, so the PIN is in no history"},
 		{"badge/unlock", "roster.BadgeService.Unlock", "open a badge too many wrong PINs locked, leaving the PIN"},
 		{"badge/verify", "roster.BadgeService.Verify", "ask whether a PIN is the one for a badge, as a station of the caller's tenant does; the request on stdin, as -"},

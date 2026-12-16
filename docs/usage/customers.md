@@ -85,6 +85,7 @@ organisation's list of people unreadable by what they write about themselves.
 | a list of `methods`, on a role, a key or a delegation | 1,024 entries; an entry 255; 16,384 in all | bytes |
 | a connection's `issuer` | 2,048 | bytes |
 | a connection's `scopes` | 32 of them; each 255 | bytes |
+| a connection's `secret`, a client secret it keeps | 4,096, of printable ASCII, no space at either end | bytes |
 | an identifier: a connection's `client_id` and `secret_ref`, the `provider` a mail domain names, the `client` a group is shown to, each of the words a consent is said in | 255 | bytes |
 
 A name and a note are counted in characters, so a name is as long in Hangul as
@@ -184,7 +185,14 @@ tenant:
       apps: [loft]
 ```
 
-and `TenantService/Provision` makes a tenant of it, in one write or none of it.
+The template's `google` is one client the operator registered once, which
+every tenant made from it shares, and its callback names each tenant's alias:
+Google's console takes no wildcard there, so each tenant's callback is added to
+that client by hand. A template's shared connection suits a provider whose
+registration the deployment can add to; a customer's own Google is their own
+client, connected as below (§ *A customer's directory*).
+
+`TenantService/Provision` makes a tenant of the template, in one write or none of it.
 The portal's key lists that method and nothing else:
 
 ```sh
@@ -290,6 +298,54 @@ roster --as admin connection add '{"tenant":{"alias":"newco"},"name":"entra",
   "secret_ref":"env:NEWCO_ENTRA_SECRET"}'
 roster --as admin mail-domain add '{"tenant":{"alias":"newco"},"name":"newco.com","provider":"entra"}'
 ```
+
+## A customer's directory
+
+A `Connection` is where a tenant's people are asked who they are: an issuer,
+roster's client there, and the client secret where the provider gives one
+([entity.md](../entity.md) § *Connection*). What the customer registers at
+their provider first is the callback, for each front door that offers the
+connection: `<login.base>/callback/<tenant alias>/<connection name>`, and
+`<account.base>/…` with the same two names
+([operating.md](../operating.md) § *Where a provider sends people back*).
+
+**By the customer.** Their administrator -- or a portal narrowed to their
+tenant -- adds it with the secret their provider issued, and the connection
+keeps it, sealed under the deployment's `vouch.keys`:
+
+```sh
+# okta.json, written in an editor and readable by you alone:
+#   {"tenant":{"alias":"newco"},"name":"okta","issuer":"https://newco.okta.com",
+#    "client_id":"<the client's id>","secret":"<the secret, base64>"}
+roster connection add - < okta.json && rm okta.json
+```
+
+`secret` is bytes on the wire, so base64 in JSON. The request is read from
+standard input (`-`), and from a file, because what is typed on the command
+line -- an argument, or a here-document -- is in the shell's history. Nothing reads it back: the row says `secret_ref: roster:kept`, and
+only the front doors are answered the secret, at a sign-in
+(`ConnectionService/Reveal`). Another is sent the same way, by `update`, and
+replaces it; `secret_ref` sent empty takes it away. Moving the issuer sends the
+secret again with it, or takes it away first: a secret is sealed for the
+issuer it came with, and is not sent to another
+(`TestAConnectionKeepsItsSecretSealedForTheIssuerItWasGivenFor`). A deployment
+with no `vouch.keys` keeps none, and says so.
+
+**By the operator.** Where the secret is the deployment's to hold -- one client
+it registered for several tenants, or a customer who hands it over -- it is in
+the front doors' environment, and the connection names it, `env:NAME`; roster
+stores the name and never reads it. A connection that names one is the
+deployment's to write, and a tenant's administrator is refused it
+(`TestAConnectionsSecretGoesWhereTheDeploymentSays`):
+
+```sh
+roster --as admin connection add '{"tenant":{"alias":"newco"},"name":"entra",
+  "issuer":"https://login.microsoftonline.com/<tenant>/v2.0","client_id":"<the app registration>",
+  "secret_ref":"env:NEWCO_ENTRA_SECRET"}'
+```
+
+A file and a template name a reference and never a kept secret: neither holds
+the secret itself, and a file that wrote one would put it on the box's disk.
 
 ## Removing somebody
 

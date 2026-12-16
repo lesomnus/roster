@@ -2470,6 +2470,23 @@ func (m *ConnectionMutation) OldSecretRef(ctx context.Context) (v string, err er
 	return oldValue.SecretRef, nil
 }
 
+// OldSecret returns the old "secret" field's value of the Connection entity.
+// If the Connection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConnectionMutation) OldSecret(ctx context.Context) (v []byte, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldSecret is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldSecret requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSecret: %w", err)
+	}
+	return oldValue.Secret, nil
+}
+
 // OldSubjectClaim returns the old "subject_claim" field's value of the Connection entity.
 // If the Connection object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
@@ -2591,6 +2608,8 @@ func (m *ConnectionMutation) OldField(ctx context.Context, name string) (ent.Val
 		return m.OldScopes(ctx)
 	case entconnection.FieldSecretRef:
 		return m.OldSecretRef(ctx)
+	case entconnection.FieldSecret:
+		return m.OldSecret(ctx)
 	case entconnection.FieldSubjectClaim:
 		return m.OldSubjectClaim(ctx)
 	case entconnection.FieldProvisions:

@@ -149,6 +149,7 @@ export const Connection = {
 	refs: [{ field: "tenant", to: "roster.Tenant" }],
 	key: "id",
 	ids: ["id"],
+	secrets: ["secret"],
 	service: ConnectionService,
 } as const satisfies EntityDesc
 

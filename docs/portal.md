@@ -53,6 +53,15 @@ the portal starts.
         apps: [portal, loft]
   ```
 
+  `google` there is one client the operator registered once, shared by
+  every workspace made from the template: its callback names each
+  workspace's alias, and Google's console refuses a wildcard in a redirect
+  URI, so each workspace's is added to that client by hand. A template's
+  shared connection suits a provider whose registration the deployment can
+  add to as workspaces are made; the road for a customer's own Google is
+  the customer's own client, added in step 5 ([operating.md](operating.md)
+  § *Google*).
+
   Each is installed in a workspace as its document says, in the write that
   makes it, with the workspace's `admin` administering the ones that serve
   methods of their own ([apps.md](apps.md) § *Installing one*). The portal's
@@ -135,14 +144,33 @@ sets there. The walk's lists `TenantService/Get` and `Update`,
 password alone (`config.password`); the deployment's Google from the
 template; the company's own IdP, which the portal adds as a connection
 (`ConnectionService/Add`) and the settings beside it (`TenantService/Update`,
-`config.enrol`). Of the last, what works with nobody's help is a **public
-client**: PKCE, no secret. A client with a secret needs whoever runs roster:
-the secret is the deployment's, put where a `secret_ref` names it -- an
-environment variable, a file -- and a connection naming one is the
-deployment's to write, an operator's or the box's; the portal narrowed is
-refused it, on `secret_ref`
+`config.enrol`). The company's IdP is the portal's to write **whole, its
+secret too**: a public client (PKCE, no secret) is a connection with no
+secret, and a client with one is sent with the connection's `secret`, which
+the connection keeps, sealed under the deployment's key, and `secret_ref` then
+says `roster:kept` ([entity.md](entity.md) § *Connection*). The portal does
+not read it back -- its document does not name `ConnectionService/Reveal`,
+and needs not, since the front doors read it at each sign-in and the portal
+signs nobody in there. What stays the deployment's is a **reference** to a
+secret of its own (`env:NAME`, which roster's front doors read from their
+environment and nothing else): a connection naming one is an operator's or
+the box's to write, and the portal narrowed is refused it, on `secret_ref`
 ([usage/wide-grants.md](usage/wide-grants.md) § *`ConnectionService/Add` and
 `Update`*).
+
+**What the company registers at its IdP**, which the portal shows them before
+they have a client id to type: the callback,
+`<login.base>/callback/<the workspace's alias>/<the connection's name>`, and
+the account app's beside it, `<account.base>/callback/…` with the same two
+names, where the workspace's front door is the account app. The portal writes
+it out itself: `login.base` is the operator's and the two names are the
+portal's own choosing -- the alias it provisioned the workspace with, and the
+name it will add the connection by. An alias changed later
+(`TenantService/Update`) changes the callback with it: from then on the front
+doors send the new one, which the IdP refuses until it is registered there too,
+so a portal that lets a workspace rename itself shows the new callback to
+register first. The people are not lost by it: an account at a provider is
+kept by the connection's name and the tenant, not the alias.
 
 **What it cannot do with less than everything**: make an administrator, or
 invite somebody who is one, since nobody hands out what they do not hold. The

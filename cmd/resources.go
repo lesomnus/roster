@@ -429,8 +429,10 @@ func readResourceFile(p string) ([]Resource, error) {
 		}
 
 		// Where the file is read, with its name, before anything is opened:
-		// the server refuses it too, without the file.
-		if err := core.Referenced(r.SecretRef); err != nil {
+		// the server refuses it too, without the file. And not in roster's
+		// own scheme, which names a secret a connection keeps: a file knows
+		// no secret, and a reference is how it names one.
+		if err := core.ReferencedInAFile(r.SecretRef); err != nil {
 			for _, kv := range kvs {
 				if keyOf(kv) == "secret_ref" {
 					return nil, at(kv.Key, entry+".secret_ref", "%s", err.Error())

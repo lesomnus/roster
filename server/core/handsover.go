@@ -366,6 +366,17 @@ var handsOver = []handedOver{
 			"tenant an address is in, proved there or not, and an address proved is that tenant's word",
 	},
 	{
+		// A deployment key narrowed to the tenant and nobody else
+		// (`connection.go`, `Reveal`): held by anybody else it answers
+		// nothing, and a key as itself is refused it, so there is nothing to
+		// say of the deployment's plane.
+		grant:   "connectionservicereveal",
+		methods: []string{app.ConnectionService_Reveal_FullMethodName},
+		readsAs: "may finish a sign-in through a directory",
+		tenant: "to an app the tenant nominated, the client secret of every connection of the tenant that keeps " +
+			"one; to anybody else, nothing",
+	},
+	{
 		// `mayGrant` reads what the caller's **holder** is bound, and not the
 		// list of the credential that asks: it is how a terminal is signed in
 		// (`account`, the device grant). Said of the tenant, where a key is

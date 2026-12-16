@@ -180,6 +180,11 @@ func (st ConnectionServiceServer) create(ctx context.Context, req *rstr.Connecti
 		q.SetScopes(u)
 	}
 	q.SetSecretRef(req.GetSecretRef())
+	if req.HasSecret() {
+		q.SetSecret(req.GetSecret())
+	} else {
+		q.SetSecret([]byte{})
+	}
 	q.SetSubjectClaim(req.GetSubjectClaim())
 	q.SetProvisions(req.GetProvisions())
 	q.SetDateUpdated(st.now())
@@ -338,6 +343,9 @@ func ConnectionSelectedFields(m *rstr.ConnectionSelect) []string {
 	if m.GetSecretRef() {
 		vs = append(vs, entConnection.FieldSecretRef)
 	}
+	if m.GetSecret() {
+		vs = append(vs, entConnection.FieldSecret)
+	}
 	if m.GetSubjectClaim() {
 		vs = append(vs, entConnection.FieldSubjectClaim)
 	}
@@ -443,7 +451,7 @@ func ConnectionGetKey(ctx context.Context, db *ent.Client, ref *rstr.ConnectionR
 var connectionOrmEntity = ormpatch.MustEntityOf(rstr.File_app_connection_proto, "Connection")
 
 var connectionPatchColumns = entpatch.Columns{
-	1: entConnection.FieldId, 2: entConnection.TenantColumn, 5: entConnection.FieldName, 6: entConnection.FieldDesc, 7: entConnection.FieldLabels, 8: entConnection.FieldIssuer, 9: entConnection.FieldClientId, 10: entConnection.FieldScopes, 11: entConnection.FieldSecretRef, 12: entConnection.FieldSubjectClaim, 16: entConnection.FieldProvisions, 13: entConnection.FieldDateUpdated, 14: entConnection.FieldDateErased, 15: entConnection.FieldDateCreated}
+	1: entConnection.FieldId, 2: entConnection.TenantColumn, 5: entConnection.FieldName, 6: entConnection.FieldDesc, 7: entConnection.FieldLabels, 8: entConnection.FieldIssuer, 9: entConnection.FieldClientId, 10: entConnection.FieldScopes, 11: entConnection.FieldSecretRef, 17: entConnection.FieldSecret, 12: entConnection.FieldSubjectClaim, 16: entConnection.FieldProvisions, 13: entConnection.FieldDateUpdated, 14: entConnection.FieldDateErased, 15: entConnection.FieldDateCreated}
 
 func (s ConnectionServiceServer) Apply(ctx context.Context, req *rstr.ConnectionApplyRequest) (*rstr.Connection, error) {
 	if s.admission != nil {

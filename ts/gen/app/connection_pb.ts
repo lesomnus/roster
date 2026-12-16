@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/connection.proto.
  */
 export const file_app_connection: GenFile = /*@__PURE__*/
-  fileDesc("ChRhcHAvY29ubmVjdGlvbi5wcm90bxIGcm9zdGVyIscFCgpDb25uZWN0aW9uEhcKAmlkGAEgASgMQgvqghYHEEAoAYIBABImCgZ0ZW5hbnQYAiABKAsyDi5yb3N0ZXIuVGVuYW50QgbyghYCQAESFAoEbmFtZRgFIAEoCUIGqsEWAhgAEhQKBGRlc2MYBiABKAlCBqrBFgIYABI2CgZsYWJlbHMYByADKAsyHi5yb3N0ZXIuQ29ubmVjdGlvbi5MYWJlbHNFbnRyeUIGqsEWAhgAEhYKBmlzc3VlchgIIAEoCUIGqsEWAhgAEhkKCWNsaWVudF9pZBgJIAEoCUIGqsEWAhgAEhYKBnNjb3BlcxgKIAMoCUIGqsEWAhgAEhoKCnNlY3JldF9yZWYYCyABKAlCBqrBFgIYABIdCg1zdWJqZWN0X2NsYWltGAwgASgJQgaqwRYCGAASEgoKcHJvdmlzaW9ucxgQIAEoCBI5CgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDigEAEjgKC2RhdGVfZXJhc2VkGA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA5IBABI7CgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgnqghYFQAGCAQAaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ATqYAcr8FV0SD4IBAIoBAJIBAJoBAKIBABosEgRwYWdlGgoKBnRlbmFudBACGhAKDGRhdGVfY3JlYXRlZBAPGgYKAmlkEAEaHBICYXQaCgoGdGVuYW50EAIaCAoEbmFtZRAFMAGKuxYzCBkyLwoQCg4KDGRhdGVfY3JlYXRlZAoGCgQKAmlkGgUKA3JlZhoICgZ0ZW5hbnQgFChkQiZaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHKSAwIIAmIIZWRpdGlvbnNw6Ac", [file_roster_payday_tenant, file_google_protobuf_timestamp, file_orm, file_payday]);
+  fileDesc("ChRhcHAvY29ubmVjdGlvbi5wcm90bxIGcm9zdGVyIuYFCgpDb25uZWN0aW9uEhcKAmlkGAEgASgMQgvqghYHEEAoAYIBABImCgZ0ZW5hbnQYAiABKAsyDi5yb3N0ZXIuVGVuYW50QgbyghYCQAESFAoEbmFtZRgFIAEoCUIGqsEWAhgAEhQKBGRlc2MYBiABKAlCBqrBFgIYABI2CgZsYWJlbHMYByADKAsyHi5yb3N0ZXIuQ29ubmVjdGlvbi5MYWJlbHNFbnRyeUIGqsEWAhgAEhYKBmlzc3VlchgIIAEoCUIGqsEWAhgAEhkKCWNsaWVudF9pZBgJIAEoCUIGqsEWAhgAEhYKBnNjb3BlcxgKIAMoCUIGqsEWAhgAEhoKCnNlY3JldF9yZWYYCyABKAlCBqrBFgIYABIdCgZzZWNyZXQYESABKAxCDeqCFgOCAQCqwRYCCAESHQoNc3ViamVjdF9jbGFpbRgMIAEoCUIGqsEWAhgAEhIKCnByb3Zpc2lvbnMYECABKAgSOQoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA4oBABI4CgtkYXRlX2VyYXNlZBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOSAQASOwoMZGF0ZV9jcmVhdGVkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIJ6oIWBUABggEAGi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAE6mAHK/BVdEg+CAQCKAQCSAQCaAQCiAQAaLBIEcGFnZRoKCgZ0ZW5hbnQQAhoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABGhwSAmF0GgoKBnRlbmFudBACGggKBG5hbWUQBTABirsWMwgZMi8KEAoOCgxkYXRlX2NyZWF0ZWQKBgoECgJpZBoFCgNyZWYaCAoGdGVuYW50IBQoZEImWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RykgMCCAJiCGVkaXRpb25zcOgH", [file_roster_payday_tenant, file_google_protobuf_timestamp, file_orm, file_payday]);
 
 /**
  * Connection is which provider one operator's people arrive through.
@@ -26,23 +26,32 @@ export const file_app_connection: GenFile = /*@__PURE__*/
  * front door would otherwise hold a stale copy of -- the same argument [Host]
  * makes about a name, one hop further along.
  *
- * # The secret is not here, and that is the decision
+ * # The client secret: named here, or kept here
  *
- * Item 9 of the twelve (docs/roadmap.md) left this open, because a connection
- * carries a **client secret** and handing one back would make it the first
- * secret roster returns rather than checks -- which is what D13 refuses.
+ * Everything about a connection that varies per tenant is public -- which
+ * issuer, which client id, which scopes -- but the **client secret**, where
+ * the provider asks for one. It has to reach the front door, because the front
+ * door does the OIDC exchange: roster still does none, being the relying party
+ * is what D19 says roster is not, and so a secret roster keeps is a secret
+ * roster hands back. It is the one secret roster answers with rather than
+ * checks, which D13 otherwise refuses, and that is said plainly here rather
+ * than argued away.
  *
- * The way out is not to hold it. Everything about a connection that varies per
- * tenant is **public**: which issuer, which client id, which scopes. The secret
- * is one string, and it has to reach the front door -- roster cannot use it,
- * because using it means doing the OIDC exchange, which is being the relying
- * party and is what D19 says roster is not.
+ * It was not held at all: [Connection.secret_ref] named one of the
+ * deployment's secrets and the deployment resolved it. That left a tenant
+ * whose provider is its own -- an Okta, a Keycloak, an Entra registration of
+ * theirs -- unable to be connected without whoever runs roster putting their
+ * secret in the front doors' environment, and a portal of workspaces, whose
+ * customers each bring a provider, stopped there (`docs/portal.md`).
  *
- * So roster holds a **reference** and the deployment resolves it. What that
- * costs is a line of configuration per connection, in the place a deployment's
- * secret story already lives -- an environment variable, a file, whatever
- * mounts one. What it buys is that D13 holds without an exception, and that
- * roster does not become a secret manager, which is a product it is not.
+ * So a connection may **keep** its secret ([Connection.secret]), sealed under
+ * the deployment's keyring as a TOTP seed and a badge's PIN are: a copy of the
+ * database opens nothing. A deployment with no key keeps none. Who writes one
+ * is whoever may write the connection, since it is theirs and goes to the
+ * issuer they name; who reads it back is a front door, narrowed to the tenant,
+ * at the exchange, and nobody else (`ConnectionService/Reveal`). A reference to
+ * one of the deployment's stays the other road, and a connection has one or the
+ * other, never both.
  *
  * # Why it is not a field on Tenant
  *
@@ -147,13 +156,18 @@ export type Connection = Message<"roster.Connection"> & {
   scopes: string[];
 
   /**
-   * Where the deployment keeps the client secret, in whatever words it uses
-   * for that -- "env:CONTOSO_ENTRA_SECRET", "file:/run/secrets/contoso-entra".
+   * Where the client secret is, in whatever words the deployment uses for
+   * that -- "env:CONTOSO_ENTRA_SECRET", "file:/run/secrets/contoso-entra" --
+   * or `roster:kept`, which says this connection keeps it itself
+   * ([Connection.secret]).
    *
-   * **roster does not read this.** It is a string this app stores and answers
-   * with, and what it means is the front door's to know. That is the whole of
-   * how D13 survives a connection: nothing here is a secret, so nothing here is
-   * a secret being handed out.
+   * **roster does not read a reference of the deployment's.** It is a string
+   * this app stores and answers with, and what it means is the front door's to
+   * know. `roster:` is roster's own scheme, and the server alone writes it: a
+   * caller sends `secret`, and `roster:kept` is written beside it
+   * (`server/core/connection.go`). So every reader of a connection sees whether
+   * there is a secret and whose, with no field more, and a front door that does
+   * not know the word refuses it, as it refuses any word it does not know.
    *
    * The front doors roster ships read `env:NAME` and refuse every other word
    * (`account.EnvSecret`): a `file:` reference is one a front door of a
@@ -166,9 +180,9 @@ export type Connection = Message<"roster.Connection"> & {
    * Empty is a provider that needs none -- a public client with PKCE, which is
    * what a front door with no back end has.
    *
-   * # The deployment's to write
+   * # A reference is the deployment's to write
    *
-   * What this names is one of the **deployment's** secrets, and the front door
+   * A reference names one of the **deployment's** secrets, and the front door
    * sends it to this connection's issuer. So a new reference, and a new issuer
    * for a connection that has one, come from the deployment alone -- the file
    * it declares its tenants in, the CLI on its database, a key of its own, an
@@ -176,11 +190,32 @@ export type Connection = Message<"roster.Connection"> & {
    * could otherwise name any
    * secret the front door holds beside an issuer of their own
    * (`server/core/connection.go`). A tenant keeps the reference it was given or
-   * takes it away, and a connection with none is wholly its own.
+   * takes it away, and a connection with none, or with a secret it keeps, is
+   * wholly its own.
    *
    * @generated from field: string secret_ref = 11;
    */
   secretRef: string;
+
+  /**
+   * The client secret this connection keeps, sealed under the deployment's
+   * keyring (`vouch.keys`), with the name of the key that sealed it; empty for
+   * none. Written when a caller sends one, and `secret_ref` says `roster:kept`
+   * beside it.
+   *
+   * Answered by no read: `Get`, `List`, the stream, the trail and the access
+   * record carry neither the secret nor the sealed bytes. It leaves roster by
+   * one road, `ConnectionService/Reveal`, to a front door narrowed to the
+   * tenant, at the exchange it is spent in. Declared `secret`, which is what
+   * keeps it out of the trail (`Credential.secret` says how that was found).
+   *
+   * A key that is gone is every secret it sealed gone with it, and each is sent
+   * again: a sealed secret a deployment could open without its key was not
+   * sealed (`server/vouch/seed.go`).
+   *
+   * @generated from field: bytes secret = 17;
+   */
+  secret: Uint8Array;
 
   /**
    * Which claim of the ID token is a person's `Identity.subject` here.

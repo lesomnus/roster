@@ -11,13 +11,17 @@ import (
 	"github.com/protobuf-orm/ent/dialect"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 
+	"github.com/lesomnus/payday/frame"
 	"github.com/lesomnus/payday/pderr"
+	"github.com/lesomnus/payday/pdid"
 	"github.com/lesomnus/payday/slug"
 
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/front"
 	"github.com/lesomnus/roster/server/quote"
+	"github.com/lesomnus/roster/server/vouch"
 )
 
 // coreConnection is the layer over the generated `ConnectionService`, for its
@@ -63,6 +67,158 @@ func (s Core) maySend(ctx context.Context, was *app.Connection, ref, issuer stri
 	if issuer != was.GetIssuer() {
 		return status.Error(codes.PermissionDenied,
 			"issuer: a connection with a secret sends it to its issuer, so moving it is the deployment's; take the secret away first, or ask the deployment")
+	}
+
+	return nil
+}
+
+// # A secret the connection keeps
+//
+// A tenant whose provider is its own -- an Okta, a Keycloak, an Entra
+// registration of theirs -- and asks for a client secret could not be
+// connected without whoever runs roster putting that secret where a
+// `secret_ref` names it, so a portal whose customers each bring a provider
+// stopped there (`docs/portal.md`). So a connection may keep the secret itself
+// (`Connection.secret`), sealed under the keyring a TOTP seed and a badge's
+// PIN are sealed under, and `secret_ref` says `roster:kept` beside it.
+//
+// It is the one secret roster answers with: roster still does no OIDC
+// exchange, the front door does, so the secret has to reach it. Who writes one
+// is whoever may write the connection -- a tenant's administrator, a
+// deployment key narrowed to one -- since it is theirs and goes to the issuer
+// they name; [Core.maySend] is not asked, because none of the deployment's is
+// sent. Who reads it back is [coreConnection.Reveal]'s, and is a front door.
+//
+// The rules a write is held to, one for each way it was found or could go
+// wrong:
+//
+//   - `secret` sent: sealed, and `secret_ref` becomes `roster:kept`. It may
+//     come with a new issuer, and over a reference of the deployment's, which
+//     a tenant could take away anyway.
+//   - `secret` beside a reference of the deployment's: refused. One or the
+//     other.
+//   - `secret` sent empty, to `Update`: refused. `secret_ref` sent empty is
+//     what takes a secret away, and one road for one thing.
+//   - A reference in roster's own scheme, `roster:`, without `secret`:
+//     refused, unless it is `roster:kept` and the row says so already -- a
+//     form sent back whole, which changes nothing.
+//   - `secret_ref` empty, or one of the deployment's, over a kept secret: the
+//     secret goes in the same write. Who may name a reference is [maySend]'s.
+//   - A new issuer over a secret that stays kept: refused to everybody, the
+//     deployment included. It was given for the issuer it was given with, and
+//     a tenant's administrator who does not know it could otherwise have it
+//     sent to a server of their own. Sent again with the issuer, or taken away
+//     first, it is somebody's word for where it goes.
+//   - Its form ([clientSecret]), and a deployment with no key, which keeps
+//     none ([Core.sealed]).
+
+// ownScheme is the scheme of the references roster writes itself, and no
+// caller does: today `roster:kept` ([app.SecretKept]) alone.
+const ownScheme = "roster:"
+
+// MaxClientSecret is the most bytes a client secret kept here may be: more
+// than any provider issues, and few enough that a paste of the wrong thing --
+// a certificate, a file -- is refused rather than kept.
+const MaxClientSecret = 4096
+
+// clientSecret holds a secret to what RFC 6749 says one is (appendix A.2,
+// `client-secret = *VSCHAR`): printable ASCII, `%x20-7E`, and here neither
+// beginning nor ending with a space, and at most [MaxClientSecret] bytes.
+//
+// A line end pasted with it is the mistake this is for: it is a secret the
+// provider refuses at every exchange, found out by whoever signs in next. And
+// no refusal repeats what was sent, since it is the secret.
+func clientSecret(v []byte) error {
+	switch {
+	case len(v) == 0:
+		return pderr.Invalidf("secret", "must not be empty: the client secret the provider issued")
+	case len(v) > MaxClientSecret:
+		return pderr.Invalidf("secret", "at most %d bytes, and this is %d; what was sent is not repeated, since it is the secret", MaxClientSecret, len(v))
+	}
+	for _, c := range v {
+		if c < 0x20 || c > 0x7e {
+			return pderr.Invalidf("secret",
+				"holds a byte that is not printable ASCII, which a client secret is (RFC 6749, appendix A.2) -- "+
+					"most often a line end pasted with it; what was sent is not repeated, since it is the secret")
+		}
+	}
+	if v[0] == ' ' || v[len(v)-1] == ' ' {
+		return pderr.Invalidf("secret",
+			"begins or ends with a space, which a provider's secret does not -- most often pasted with it; "+
+				"what was sent is not repeated, since it is the secret")
+	}
+
+	return nil
+}
+
+// sealed is a client secret held to its form and sealed with the current key,
+// as it is stored. A deployment with no key keeps none, and says so as it says
+// so of a second factor.
+func (s Core) sealed(v []byte) ([]byte, error) {
+	if s.keyring.Current == "" {
+		return nil, status.Error(codes.FailedPrecondition,
+			"secret: this deployment holds no key to seal a client secret with (vouch.keys), so it keeps none; "+
+				"a connection may name one of the deployment's with secret_ref instead")
+	}
+	if err := clientSecret(v); err != nil {
+		return nil, err
+	}
+
+	out, err := s.keyring.Wrap(v)
+	if err != nil {
+		return nil, status.Error(codes.Internal, "the secret cannot be kept just now")
+	}
+
+	return out, nil
+}
+
+// beside refuses a secret sent with a reference of the deployment's: a
+// connection keeps its secret or names one, never both. `roster:kept` beside
+// it is the form sent back whole, and empty is none.
+func beside(ref string) error {
+	if ref == "" || ref == app.SecretKept {
+		return nil
+	}
+
+	return pderr.Invalidf("secret",
+		"sent beside a secret_ref of the deployment's: a connection keeps its secret or names one of the deployment's, never both; send one")
+}
+
+// unowned refuses a reference in roster's own scheme from a caller, unless it
+// is `roster:kept` on a row that says so already: what is written there is the
+// server's, beside a secret a caller sends.
+func unowned(ref string, wasKept bool) error {
+	if !strings.HasPrefix(ref, ownScheme) || (ref == app.SecretKept && wasKept) {
+		return nil
+	}
+
+	return pderr.Invalidf("secret_ref",
+		"%s is roster's own scheme, which roster writes: to have a connection keep its secret, send it as secret", quote.Sent(ownScheme))
+}
+
+// unmoved refuses a new issuer under a secret that stays kept, to everybody:
+// the secret was given for the issuer it was given with.
+func unmoved(wasKept, staysKept bool, was, now string) error {
+	if !wasKept || !staysKept || was == now {
+		return nil
+	}
+
+	return status.Error(codes.FailedPrecondition,
+		"issuer: this connection keeps a secret given for the issuer it names, and it is not sent to another; "+
+			"send the secret again with the new issuer, or take it away first (secret_ref empty)")
+}
+
+// ReferencedInAFile is [Referenced] for a reference a file writes -- a
+// resources file's, a template's -- which may not be in roster's own scheme
+// either. A file knows no `secret`: a secret in a file is what a reference is
+// for, and a reference is how a file names one.
+func ReferencedInAFile(v string) error {
+	if err := Referenced(v); err != nil {
+		return err
+	}
+	if strings.HasPrefix(v, ownScheme) {
+		return errors.New("is in roster's own scheme, which names a secret a connection keeps and which a file does not write: " +
+			"a file names where the deployment keeps a secret, as env:NAME")
 	}
 
 	return nil
@@ -207,6 +363,16 @@ func schemed(v string) bool {
 // referenced is [Referenced] as a refusal of the field.
 func referenced(field, v string) error {
 	if err := Referenced(v); err != nil {
+		return pderr.Invalidf(field, "%s", err.Error())
+	}
+
+	return nil
+}
+
+// referencedInAFile is [ReferencedInAFile] as a refusal of the field, for a
+// template's connections, which are a file's.
+func referencedInAFile(field, v string) error {
+	if err := ReferencedInAFile(v); err != nil {
 		return pderr.Invalidf(field, "%s", err.Error())
 	}
 
@@ -472,9 +638,11 @@ func (s Core) tenantOfConnection(ctx context.Context, ref *app.ConnectionRef) ([
 	return v.GetTenant().GetId(), v.GetId(), nil
 }
 
-// Add refuses a secret from a tenant, for [maySend]'s reason: a new connection
-// is a new reference and a new issuer at once. And a row that is not of the
-// form a connection is held to ([named], [addressed], [called]).
+// Add refuses a reference of the deployment's from a tenant, for [maySend]'s
+// reason: a new connection is a new reference and a new issuer at once; and
+// keeps a secret sent with it, sealed, whoever sends it (*A secret the
+// connection keeps*). And a row that is not of the form a connection is held
+// to ([named], [addressed], [called]).
 func (s coreConnection) Add(ctx context.Context, req *app.ConnectionAddRequest) (*app.Connection, error) {
 	if err := s.acrossTheTenant(ctx, app.ConnectionService_Add_FullMethodName); err != nil {
 		return nil, err
@@ -491,8 +659,24 @@ func (s coreConnection) Add(ctx context.Context, req *app.ConnectionAddRequest) 
 	if err := referenced("secret_ref", req.GetSecretRef()); err != nil {
 		return nil, err
 	}
-	if err := s.maySend(ctx, nil, req.GetSecretRef(), req.GetIssuer()); err != nil {
-		return nil, err
+	if len(req.GetSecret()) > 0 {
+		if err := beside(req.GetSecretRef()); err != nil {
+			return nil, err
+		}
+		sealed, err := s.sealed(req.GetSecret())
+		if err != nil {
+			return nil, err
+		}
+		req = proto.CloneOf(req)
+		req.SetSecretRef(app.SecretKept)
+		req.SetSecret(sealed)
+	} else {
+		if err := unowned(req.GetSecretRef(), false); err != nil {
+			return nil, err
+		}
+		if err := s.maySend(ctx, nil, req.GetSecretRef(), req.GetIssuer()); err != nil {
+			return nil, err
+		}
 	}
 	if err := s.maySubject(ctx, "", req.GetSubjectClaim()); err != nil {
 		return nil, err
@@ -533,9 +717,19 @@ func (s coreConnection) Add(ctx context.Context, req *app.ConnectionAddRequest) 
 // to what is true of a connection whoever wrote it: the form of one, the
 // claims a front door can read, and where each may be named. Everything that
 // reaches it is the deployment, which [Core.maySubject] lets move either way.
+//
+// It writes no client secret: the deployment's writers know none, a file
+// being where a reference is written and a secret is not. What is true of a
+// kept one whoever writes holds here as well: a reference in roster's own
+// scheme is not written, one that replaces a kept secret takes it with it, and
+// the issuer of one that stays kept does not move.
 func (s coreConnection) Patch(ctx context.Context, req *app.ConnectionPatchRequest) (*app.Connection, error) {
 	if err := s.acrossTheTenant(ctx, app.ConnectionService_Patch_FullMethodName); err != nil {
 		return nil, err
+	}
+	if req.HasSecret() {
+		return nil, pderr.Invalidf("secret",
+			"is not written by a Patch, which is the deployment's own writers' and knows no secret; ConnectionService/Update keeps one")
 	}
 	if req.HasName() {
 		if err := named("name", req.GetName()); err != nil {
@@ -562,16 +756,33 @@ func (s coreConnection) Patch(ctx context.Context, req *app.ConnectionPatchReque
 			return nil, err
 		}
 	}
-	if req.HasIssuer() || req.HasSubjectClaim() || req.GetProvisions() {
+	if req.HasIssuer() || req.HasSubjectClaim() || req.GetProvisions() || req.HasSecretRef() {
 		// Whichever half the patch moves, the other is what the row holds.
 		was, err := s.ConnectionServiceServer.Get(ctx, app.ConnectionGetRequest_builder{
 			Ref: req.GetRef(),
 			Select: app.ConnectionSelect_builder{
-				Issuer: z.Ptr(true), SubjectClaim: z.Ptr(true), Provisions: z.Ptr(true),
+				Issuer: z.Ptr(true), SubjectClaim: z.Ptr(true), Provisions: z.Ptr(true), SecretRef: z.Ptr(true),
 			}.Build(),
 		}.Build())
 		if err != nil {
 			return nil, err
+		}
+		wasKept := was.GetSecretRef() == app.SecretKept
+		staysKept := wasKept && (!req.HasSecretRef() || req.GetSecretRef() == app.SecretKept)
+		if req.HasSecretRef() {
+			if err := unowned(req.GetSecretRef(), wasKept); err != nil {
+				return nil, err
+			}
+		}
+		if req.HasIssuer() {
+			if err := unmoved(wasKept, staysKept, was.GetIssuer(), req.GetIssuer()); err != nil {
+				return nil, err
+			}
+		}
+		if wasKept && !staysKept {
+			// The secret goes with the word that said it was kept.
+			req = proto.CloneOf(req)
+			req.SetSecret([]byte{})
 		}
 		issuer, claim, provisions := was.GetIssuer(), was.GetSubjectClaim(), was.GetProvisions()
 		if req.HasIssuer() {
@@ -617,11 +828,16 @@ func (s coreConnection) Patch(ctx context.Context, req *app.ConnectionPatchReque
 }
 
 // Update is `Patch` with the name held back -- and refused outright on a row a
-// file declared, which `declared.go` argues for -- and where a secret goes held
-// to [maySend].
+// file declared, which `declared.go` argues for -- where a reference of the
+// deployment's goes held to [maySend], and a secret the connection keeps held
+// to the rules *A secret the connection keeps* lists.
 func (s coreConnection) Update(ctx context.Context, req *app.ConnectionUpdateRequest) (*app.Connection, error) {
 	if err := s.acrossTheTenant(ctx, app.ConnectionService_Update_FullMethodName); err != nil {
 		return nil, err
+	}
+	if req.HasSecret() && len(req.GetSecret()) == 0 {
+		return nil, pderr.Invalidf("secret",
+			"sent empty, which takes nothing away: send secret_ref empty to take a secret away, and secret only with one to keep")
 	}
 	got, err := s.ConnectionServiceServer.Get(ctx, app.ConnectionGetRequest_builder{
 		Ref: req.GetRef(),
@@ -659,8 +875,31 @@ func (s coreConnection) Update(ctx context.Context, req *app.ConnectionUpdateReq
 			return nil, err
 		}
 	}
-	if err := s.maySend(ctx, got, ref, issuer); err != nil {
-		return nil, err
+	wasKept := got.GetSecretRef() == app.SecretKept
+	var sealed []byte
+	if req.HasSecret() {
+		// Theirs, to the issuer they name: [maySend] is not asked.
+		if req.HasSecretRef() {
+			if err := beside(req.GetSecretRef()); err != nil {
+				return nil, err
+			}
+		}
+		if sealed, err = s.sealed(req.GetSecret()); err != nil {
+			return nil, err
+		}
+		ref = app.SecretKept
+	} else {
+		if req.HasSecretRef() {
+			if err := unowned(req.GetSecretRef(), wasKept); err != nil {
+				return nil, err
+			}
+		}
+		if err := unmoved(wasKept, ref == app.SecretKept, got.GetIssuer(), issuer); err != nil {
+			return nil, err
+		}
+		if err := s.maySend(ctx, got, ref, issuer); err != nil {
+			return nil, err
+		}
 	}
 	if req.HasSubjectClaim() {
 		if err := s.maySubject(ctx, got.GetSubjectClaim(), req.GetSubjectClaim()); err != nil {
@@ -706,8 +945,16 @@ func (s coreConnection) Update(ctx context.Context, req *app.ConnectionUpdateReq
 	if len(req.GetScopes()) > 0 {
 		patch.Scopes = req.GetScopes()
 	}
-	if req.HasSecretRef() {
+	switch {
+	case sealed != nil:
+		patch.SecretRef = z.Ptr(app.SecretKept)
+		patch.Secret = sealed
+	case req.HasSecretRef():
 		patch.SecretRef = z.Ptr(req.GetSecretRef())
+		if wasKept && req.GetSecretRef() != app.SecretKept {
+			// The secret goes with the word that said it was kept.
+			patch.Secret = []byte{}
+		}
 	}
 	if req.HasDesc() {
 		patch.Desc = z.Ptr(req.GetDesc())
@@ -733,4 +980,108 @@ func (s coreConnection) Update(ctx context.Context, req *app.ConnectionUpdateReq
 	}
 
 	return out, nil
+}
+
+// Reveal answers the client secret a connection keeps, to a front door about
+// to spend it at the exchange, and to nobody else.
+//
+// # Who may
+//
+// Said positively, as `FrontService/WhoseAddress` says its own: a deployment
+// key narrowed to the tenant ([Core.mayReveal]), whose holder there holds this
+// method across the tenant -- which the role a front door is installed with
+// names (`cli.LoginMethods`, `account.Calls`). Everybody else is refused,
+// whatever their role names: a tenant's administrator with `/roster.*/*`, a
+// tenant's own key (one made for the front door's own holder among them), a
+// delegation, an operator, a deployment key as itself, and a call with no
+// frame.
+//
+// Why so narrow: whoever administers a tenant writes a secret and never reads
+// one back, so a session somebody left open, or a portal's key, is not every
+// customer's provider. And not a deployment key as itself: one told
+// `login.tenants` holds nothing as itself, and narrowed it answers for one
+// tenant that nominated it.
+//
+// # What it is held to
+//
+// The issuer the secret is about to be sent to, which has to be the one the
+// connection names: a connection moved while a sign-in was under way would
+// otherwise have its new secret sent to its old issuer. Another tenant's
+// connection is not there, by the wall. And a secret whose key is gone is
+// gone, and is sent again.
+//
+// # What it leaves
+//
+// Nothing: it is asked at every sign-in, and what it answers is nobody's
+// personal data, so it is no row of the trail or of the access record.
+func (s coreConnection) Reveal(ctx context.Context, req *app.ConnectionRevealRequest) (*app.ConnectionRevealResponse, error) {
+	if err := s.mayReveal(ctx); err != nil {
+		return nil, err
+	}
+	if err := s.acrossTheTenant(ctx, app.ConnectionService_Reveal_FullMethodName); err != nil {
+		return nil, err
+	}
+	if req.GetIssuer() == "" {
+		return nil, pderr.Invalidf("issuer", "must not be empty: the issuer the secret is about to be sent to")
+	}
+
+	v, err := s.ConnectionServiceServer.Get(ctx, app.ConnectionGetRequest_builder{
+		Ref: req.GetRef(),
+		Select: app.ConnectionSelect_builder{
+			Issuer: z.Ptr(true), SecretRef: z.Ptr(true), Secret: z.Ptr(true),
+		}.Build(),
+	}.Build())
+	if err != nil {
+		return nil, err
+	}
+	if v.GetSecretRef() != app.SecretKept || len(v.GetSecret()) == 0 {
+		return nil, status.Error(codes.FailedPrecondition,
+			"this connection keeps no client secret: it names none, or one of the deployment's, which its secret_ref says")
+	}
+	if v.GetIssuer() != req.GetIssuer() {
+		return nil, status.Error(codes.FailedPrecondition,
+			"issuer: this connection names another issuer now, and its secret is not sent to the one asked; begin the sign-in again")
+	}
+
+	secret, err := s.keyring.Unwrap(v.GetSecret())
+	switch {
+	case errors.Is(err, vouch.ErrWrongKey):
+		return nil, status.Error(codes.FailedPrecondition,
+			"the key this connection's secret was sealed with is not in vouch.keys, so it cannot be opened; "+
+				"the secret is sent again (ConnectionService/Update)")
+	case err != nil:
+		return nil, status.Error(codes.Internal, "the kept secret cannot be read")
+	}
+
+	return app.ConnectionRevealResponse_builder{Secret: secret}.Build(), nil
+}
+
+// mayReveal is who [coreConnection.Reveal] answers: a frame in a tenant, with
+// no caller acting for somebody, held by no more than that tenant, whose
+// credential is a live key of the control plane's ([Rules.Borrower] answers
+// it) -- which is a deployment key narrowed to the tenant, and nothing else.
+func (s Core) mayReveal(ctx context.Context) error {
+	no := status.Error(codes.PermissionDenied,
+		"ConnectionService/Reveal answers a connection's client secret to a front door about to spend it, "+
+			"which is a deployment key narrowed to the tenant, and to nobody else: not a tenant's administrator or key, "+
+			"a delegation, an operator, or a deployment key as itself")
+
+	f, ok := frame.From(ctx)
+	if !ok || f.Tenant.IsZero() || f.Caller != nil || f.Scope.All() || s.rules.Borrower == nil {
+		return no
+	}
+	key, err := pdid.From(f.CredentialId())
+	if err != nil {
+		return no
+	}
+	if _, err := s.rules.Borrower(ctx, key); err != nil {
+		switch status.Code(err) {
+		case codes.NotFound, codes.Unimplemented:
+			return no
+		}
+
+		return err
+	}
+
+	return nil
 }

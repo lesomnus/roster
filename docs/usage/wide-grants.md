@@ -43,6 +43,7 @@ of roster once, as what it is ([below](#what-says-so-when-one-is-granted)).
 | [A deployment key](#a-deployment-key) | a key for one app | its list, in every tenant |
 | [`TenantService/Provision`](#tenantserviceprovision) | *may make a customer* | a tenant with the deployment's secrets and names, and anybody's account, or a link answered to the caller, as its administrator |
 | [`TenantService/Install`](#tenantserviceinstall) | *may bring an app up* | any app the deployment declares, in any tenant, and the people it names given the app's methods |
+| [`ConnectionService/Reveal`](#connectionservicereveal) | *may finish a sign-in through a directory* | the client secret of every connection a tenant keeps one for |
 | [A key that mints keys](#a-key-that-mints-keys) | a key that lists one method | everything its holder holds |
 | [A directory's key](#a-directorys-key) | a sync job | makes people, writes anybody's profile, reads everybody's addresses and accounts, and suspends the last administrator |
 | [The `self-service` role](#the-self-service-role) | a role nobody is bound | on for everybody the moment a method is in it |
@@ -145,7 +146,10 @@ sign-in on, and whoever the new issuer says they are is who signs in.
 What is kept: it is held across the tenant, so a role bound in a site writes no
 connection; a tenant cannot move a connection that carries one of the
 deployment's secrets, nor give one a secret of the deployment's
-(`TestAConnectionsSecretGoesWhereTheDeploymentSays`); and a connection a file
+(`TestAConnectionsSecretGoesWhereTheDeploymentSays`); a secret a connection
+keeps is sealed for the issuer it was sent with, so moving the issuer asks for
+the secret again or takes it away, and the new issuer is never sent the old
+one (`TestAConnectionKeepsItsSecretSealedForTheIssuerItWasGivenFor`); and a connection a file
 declares is written from the file. What is not asked is who arrives through it,
 and it cannot be: that is everybody, on purpose.
 
@@ -493,6 +497,35 @@ the app's, which asks `NominationService/List` which tenants nominated it
 **It is for** an app that brings the tenants it is in up to its newest
 release, and a portal that offers a second app to a workspace already there.
 
+### `ConnectionService/Reveal`
+
+**Reads as** *may finish a sign-in through a directory*, which is what a front
+door lists it for. **Is** the client secret of every connection of the tenant
+that keeps one -- the one thing roster answers that is a credential at
+somebody else's issuer. Whoever has it can ask that issuer for tokens as
+roster's client there, and with the client id and a callback the issuer
+allows, can stand in for roster's sign-in at it.
+
+> A portal's document lists `Reveal` beside `ConnectionService/Add`, in the
+> belief that writing a customer's directory with its secret needs both.
+> Whoever has the portal's key reads, narrowed to each tenant the portal was
+> installed in, the secret every one of those customers gave their directory.
+
+What is kept: it is answered only to a deployment key narrowed to a tenant
+that nominated its app, and only when the holder it is answered as holds it
+across the tenant; a key as itself, a tenant's key, a person and a session
+are refused whatever they hold, and a key narrowed to another tenant is told
+of no such connection (`TestAKeptSecretIsRevealedToAFrontDoorAlone`). It is
+answered for the issuer the asker names, so a connection moved since is not
+answered with the secret it was given for another; and nothing answers the
+secret but this, and this is on no trail
+(`TestAKeptSecretIsInNoAnswerButReveal`).
+
+**It is for** the Login App and the account app, whose roles name it (`roster
+login methods`).
+A portal that writes a connection's secret does not need it to
+(`TestAPortalOfWorkspacesIsBuiltWithOneKey`).
+
 ### A key that mints keys
 
 A key, or a delegation, that lists `ApiKeyService/Issue` or
@@ -666,7 +699,7 @@ And all of roster -- binding `everything`, which is how a second administrator
 is made -- is one note (`TestAGrantOfAllOfRosterIsToldOnce`):
 
 ```
-NOTE: `/roster.*/*` reads as "every method roster serves", and is every one a later release adds too, the day it is added: all 20 other grants on the page, across the tenant, which is the tenant itself, as `everything` holds it.
+NOTE: `/roster.*/*` reads as "every method roster serves", and is every one a later release adds too, the day it is added: all 21 other grants on the page, across the tenant, which is the tenant itself, as `everything` holds it.
   docs/usage/wide-grants.md#a-pattern
 ```
 

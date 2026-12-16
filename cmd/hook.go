@@ -242,6 +242,7 @@ var waysIn = []string{
 var hookReads = []string{
 	app.AuthService_Offers_FullMethodName,
 	app.AuthService_Which_FullMethodName,
+	app.ConnectionService_Reveal_FullMethodName,
 	app.ConsentService_Settled_FullMethodName,
 	app.FrontService_WhereFrom_FullMethodName,
 	app.FrontService_WhoseHost_FullMethodName,
@@ -494,6 +495,7 @@ var hookSecrets = map[protoreflect.FullName][]protoreflect.FieldNumber{
 	"roster.AuthSignInRequest":       {9},
 	"roster.BadgeEnrolRequest":       {3},
 	"roster.BadgeVerifyRequest":      {2},
+	"roster.ConnectionUpdateRequest": {17},
 	"roster.CredentialSetRequest":    {3, 4},
 	"roster.DelegationRevokeRequest": {1},
 	"roster.EmailConfirmRequest":     {1},

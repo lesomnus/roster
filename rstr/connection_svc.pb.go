@@ -34,6 +34,7 @@ type ConnectionAddRequest struct {
 	xxx_hidden_ClientId     string                 `protobuf:"bytes,9,opt,name=client_id,json=clientId"`
 	xxx_hidden_Scopes       []string               `protobuf:"bytes,10,rep,name=scopes"`
 	xxx_hidden_SecretRef    string                 `protobuf:"bytes,11,opt,name=secret_ref,json=secretRef"`
+	xxx_hidden_Secret       []byte                 `protobuf:"bytes,17,opt,name=secret"`
 	xxx_hidden_SubjectClaim string                 `protobuf:"bytes,12,opt,name=subject_claim,json=subjectClaim"`
 	xxx_hidden_Provisions   bool                   `protobuf:"varint,16,opt,name=provisions"`
 	xxx_hidden_DateCreated  *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
@@ -131,6 +132,13 @@ func (x *ConnectionAddRequest) GetSecretRef() string {
 	return ""
 }
 
+func (x *ConnectionAddRequest) GetSecret() []byte {
+	if x != nil {
+		return x.xxx_hidden_Secret
+	}
+	return nil
+}
+
 func (x *ConnectionAddRequest) GetSubjectClaim() string {
 	if x != nil {
 		return x.xxx_hidden_SubjectClaim
@@ -157,7 +165,7 @@ func (x *ConnectionAddRequest) SetId(v []byte) {
 		v = []byte{}
 	}
 	x.xxx_hidden_Id = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 13)
 }
 
 func (x *ConnectionAddRequest) SetTenant(v *TenantRef) {
@@ -192,6 +200,14 @@ func (x *ConnectionAddRequest) SetSecretRef(v string) {
 	x.xxx_hidden_SecretRef = v
 }
 
+func (x *ConnectionAddRequest) SetSecret(v []byte) {
+	if v == nil {
+		v = []byte{}
+	}
+	x.xxx_hidden_Secret = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 13)
+}
+
 func (x *ConnectionAddRequest) SetSubjectClaim(v string) {
 	x.xxx_hidden_SubjectClaim = v
 }
@@ -218,6 +234,13 @@ func (x *ConnectionAddRequest) HasTenant() bool {
 	return x.xxx_hidden_Tenant != nil
 }
 
+func (x *ConnectionAddRequest) HasSecret() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 9)
+}
+
 func (x *ConnectionAddRequest) HasDateCreated() bool {
 	if x == nil {
 		return false
@@ -232,6 +255,11 @@ func (x *ConnectionAddRequest) ClearId() {
 
 func (x *ConnectionAddRequest) ClearTenant() {
 	x.xxx_hidden_Tenant = nil
+}
+
+func (x *ConnectionAddRequest) ClearSecret() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
+	x.xxx_hidden_Secret = nil
 }
 
 func (x *ConnectionAddRequest) ClearDateCreated() {
@@ -250,6 +278,7 @@ type ConnectionAddRequest_builder struct {
 	ClientId     string
 	Scopes       []string
 	SecretRef    string
+	Secret       []byte
 	SubjectClaim string
 	Provisions   bool
 	DateCreated  *timestamppb.Timestamp
@@ -260,7 +289,7 @@ func (b0 ConnectionAddRequest_builder) Build() *ConnectionAddRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 13)
 		x.xxx_hidden_Id = b.Id
 	}
 	x.xxx_hidden_Tenant = b.Tenant
@@ -271,6 +300,10 @@ func (b0 ConnectionAddRequest_builder) Build() *ConnectionAddRequest {
 	x.xxx_hidden_ClientId = b.ClientId
 	x.xxx_hidden_Scopes = b.Scopes
 	x.xxx_hidden_SecretRef = b.SecretRef
+	if b.Secret != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 13)
+		x.xxx_hidden_Secret = b.Secret
+	}
 	x.xxx_hidden_SubjectClaim = b.SubjectClaim
 	x.xxx_hidden_Provisions = b.Provisions
 	x.xxx_hidden_DateCreated = b.DateCreated
@@ -654,6 +687,7 @@ type ConnectionSelect struct {
 	xxx_hidden_ClientId     bool                   `protobuf:"varint,9,opt,name=client_id,json=clientId"`
 	xxx_hidden_Scopes       bool                   `protobuf:"varint,10,opt,name=scopes"`
 	xxx_hidden_SecretRef    bool                   `protobuf:"varint,11,opt,name=secret_ref,json=secretRef"`
+	xxx_hidden_Secret       bool                   `protobuf:"varint,17,opt,name=secret"`
 	xxx_hidden_SubjectClaim bool                   `protobuf:"varint,12,opt,name=subject_claim,json=subjectClaim"`
 	xxx_hidden_Provisions   bool                   `protobuf:"varint,16,opt,name=provisions"`
 	xxx_hidden_DateUpdated  bool                   `protobuf:"varint,13,opt,name=date_updated,json=dateUpdated"`
@@ -753,6 +787,13 @@ func (x *ConnectionSelect) GetSecretRef() bool {
 	return false
 }
 
+func (x *ConnectionSelect) GetSecret() bool {
+	if x != nil {
+		return x.xxx_hidden_Secret
+	}
+	return false
+}
+
 func (x *ConnectionSelect) GetSubjectClaim() bool {
 	if x != nil {
 		return x.xxx_hidden_SubjectClaim
@@ -790,7 +831,7 @@ func (x *ConnectionSelect) GetDateCreated() bool {
 
 func (x *ConnectionSelect) SetAll(v bool) {
 	x.xxx_hidden_All = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 15)
 }
 
 func (x *ConnectionSelect) SetTenant(v *TenantSelect) {
@@ -799,62 +840,67 @@ func (x *ConnectionSelect) SetTenant(v *TenantSelect) {
 
 func (x *ConnectionSelect) SetName(v bool) {
 	x.xxx_hidden_Name = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 15)
 }
 
 func (x *ConnectionSelect) SetDesc(v bool) {
 	x.xxx_hidden_Desc = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 15)
 }
 
 func (x *ConnectionSelect) SetLabels(v bool) {
 	x.xxx_hidden_Labels = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 15)
 }
 
 func (x *ConnectionSelect) SetIssuer(v bool) {
 	x.xxx_hidden_Issuer = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 15)
 }
 
 func (x *ConnectionSelect) SetClientId(v bool) {
 	x.xxx_hidden_ClientId = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 15)
 }
 
 func (x *ConnectionSelect) SetScopes(v bool) {
 	x.xxx_hidden_Scopes = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 15)
 }
 
 func (x *ConnectionSelect) SetSecretRef(v bool) {
 	x.xxx_hidden_SecretRef = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 15)
+}
+
+func (x *ConnectionSelect) SetSecret(v bool) {
+	x.xxx_hidden_Secret = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 15)
 }
 
 func (x *ConnectionSelect) SetSubjectClaim(v bool) {
 	x.xxx_hidden_SubjectClaim = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 15)
 }
 
 func (x *ConnectionSelect) SetProvisions(v bool) {
 	x.xxx_hidden_Provisions = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 15)
 }
 
 func (x *ConnectionSelect) SetDateUpdated(v bool) {
 	x.xxx_hidden_DateUpdated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 15)
 }
 
 func (x *ConnectionSelect) SetDateErased(v bool) {
 	x.xxx_hidden_DateErased = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 15)
 }
 
 func (x *ConnectionSelect) SetDateCreated(v bool) {
 	x.xxx_hidden_DateCreated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 15)
 }
 
 func (x *ConnectionSelect) HasAll() bool {
@@ -920,39 +966,46 @@ func (x *ConnectionSelect) HasSecretRef() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 8)
 }
 
-func (x *ConnectionSelect) HasSubjectClaim() bool {
+func (x *ConnectionSelect) HasSecret() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 9)
 }
 
-func (x *ConnectionSelect) HasProvisions() bool {
+func (x *ConnectionSelect) HasSubjectClaim() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 10)
 }
 
-func (x *ConnectionSelect) HasDateUpdated() bool {
+func (x *ConnectionSelect) HasProvisions() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 11)
 }
 
-func (x *ConnectionSelect) HasDateErased() bool {
+func (x *ConnectionSelect) HasDateUpdated() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 12)
 }
 
-func (x *ConnectionSelect) HasDateCreated() bool {
+func (x *ConnectionSelect) HasDateErased() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 13)
+}
+
+func (x *ConnectionSelect) HasDateCreated() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 14)
 }
 
 func (x *ConnectionSelect) ClearAll() {
@@ -999,28 +1052,33 @@ func (x *ConnectionSelect) ClearSecretRef() {
 	x.xxx_hidden_SecretRef = false
 }
 
-func (x *ConnectionSelect) ClearSubjectClaim() {
+func (x *ConnectionSelect) ClearSecret() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
+	x.xxx_hidden_Secret = false
+}
+
+func (x *ConnectionSelect) ClearSubjectClaim() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 10)
 	x.xxx_hidden_SubjectClaim = false
 }
 
 func (x *ConnectionSelect) ClearProvisions() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 10)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 11)
 	x.xxx_hidden_Provisions = false
 }
 
 func (x *ConnectionSelect) ClearDateUpdated() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 11)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 12)
 	x.xxx_hidden_DateUpdated = false
 }
 
 func (x *ConnectionSelect) ClearDateErased() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 12)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 13)
 	x.xxx_hidden_DateErased = false
 }
 
 func (x *ConnectionSelect) ClearDateCreated() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 13)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 14)
 	x.xxx_hidden_DateCreated = false
 }
 
@@ -1036,6 +1094,7 @@ type ConnectionSelect_builder struct {
 	ClientId     *bool
 	Scopes       *bool
 	SecretRef    *bool
+	Secret       *bool
 	SubjectClaim *bool
 	Provisions   *bool
 	DateUpdated  *bool
@@ -1048,56 +1107,60 @@ func (b0 ConnectionSelect_builder) Build() *ConnectionSelect {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.All != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 15)
 		x.xxx_hidden_All = *b.All
 	}
 	x.xxx_hidden_Tenant = b.Tenant
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 15)
 		x.xxx_hidden_Name = *b.Name
 	}
 	if b.Desc != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 15)
 		x.xxx_hidden_Desc = *b.Desc
 	}
 	if b.Labels != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 15)
 		x.xxx_hidden_Labels = *b.Labels
 	}
 	if b.Issuer != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 15)
 		x.xxx_hidden_Issuer = *b.Issuer
 	}
 	if b.ClientId != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 15)
 		x.xxx_hidden_ClientId = *b.ClientId
 	}
 	if b.Scopes != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 15)
 		x.xxx_hidden_Scopes = *b.Scopes
 	}
 	if b.SecretRef != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 15)
 		x.xxx_hidden_SecretRef = *b.SecretRef
 	}
+	if b.Secret != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 15)
+		x.xxx_hidden_Secret = *b.Secret
+	}
 	if b.SubjectClaim != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 15)
 		x.xxx_hidden_SubjectClaim = *b.SubjectClaim
 	}
 	if b.Provisions != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 15)
 		x.xxx_hidden_Provisions = *b.Provisions
 	}
 	if b.DateUpdated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 15)
 		x.xxx_hidden_DateUpdated = *b.DateUpdated
 	}
 	if b.DateErased != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 15)
 		x.xxx_hidden_DateErased = *b.DateErased
 	}
 	if b.DateCreated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 15)
 		x.xxx_hidden_DateCreated = *b.DateCreated
 	}
 	return m0
@@ -1113,6 +1176,7 @@ type ConnectionPatchRequest struct {
 	xxx_hidden_ClientId         *string                `protobuf:"bytes,18,opt,name=client_id,json=clientId"`
 	xxx_hidden_Scopes           []string               `protobuf:"bytes,20,rep,name=scopes"`
 	xxx_hidden_SecretRef        *string                `protobuf:"bytes,22,opt,name=secret_ref,json=secretRef"`
+	xxx_hidden_Secret           []byte                 `protobuf:"bytes,34,opt,name=secret"`
 	xxx_hidden_SubjectClaim     *string                `protobuf:"bytes,24,opt,name=subject_claim,json=subjectClaim"`
 	xxx_hidden_Provisions       bool                   `protobuf:"varint,32,opt,name=provisions"`
 	xxx_hidden_DateUpdated      *timestamppb.Timestamp `protobuf:"bytes,26,opt,name=date_updated,json=dateUpdated"`
@@ -1219,6 +1283,13 @@ func (x *ConnectionPatchRequest) GetSecretRef() string {
 	return ""
 }
 
+func (x *ConnectionPatchRequest) GetSecret() []byte {
+	if x != nil {
+		return x.xxx_hidden_Secret
+	}
+	return nil
+}
+
 func (x *ConnectionPatchRequest) GetSubjectClaim() string {
 	if x != nil {
 		if x.xxx_hidden_SubjectClaim != nil {
@@ -1256,12 +1327,12 @@ func (x *ConnectionPatchRequest) SetRef(v *ConnectionRef) {
 
 func (x *ConnectionPatchRequest) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 13)
 }
 
 func (x *ConnectionPatchRequest) SetDesc(v string) {
 	x.xxx_hidden_Desc = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 13)
 }
 
 func (x *ConnectionPatchRequest) SetLabels(v map[string]string) {
@@ -1270,12 +1341,12 @@ func (x *ConnectionPatchRequest) SetLabels(v map[string]string) {
 
 func (x *ConnectionPatchRequest) SetIssuer(v string) {
 	x.xxx_hidden_Issuer = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 13)
 }
 
 func (x *ConnectionPatchRequest) SetClientId(v string) {
 	x.xxx_hidden_ClientId = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 13)
 }
 
 func (x *ConnectionPatchRequest) SetScopes(v []string) {
@@ -1284,17 +1355,25 @@ func (x *ConnectionPatchRequest) SetScopes(v []string) {
 
 func (x *ConnectionPatchRequest) SetSecretRef(v string) {
 	x.xxx_hidden_SecretRef = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 13)
+}
+
+func (x *ConnectionPatchRequest) SetSecret(v []byte) {
+	if v == nil {
+		v = []byte{}
+	}
+	x.xxx_hidden_Secret = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 13)
 }
 
 func (x *ConnectionPatchRequest) SetSubjectClaim(v string) {
 	x.xxx_hidden_SubjectClaim = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 13)
 }
 
 func (x *ConnectionPatchRequest) SetProvisions(v bool) {
 	x.xxx_hidden_Provisions = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 13)
 }
 
 func (x *ConnectionPatchRequest) SetDateUpdated(v *timestamppb.Timestamp) {
@@ -1303,7 +1382,7 @@ func (x *ConnectionPatchRequest) SetDateUpdated(v *timestamppb.Timestamp) {
 
 func (x *ConnectionPatchRequest) SetDateUpdatedForce(v bool) {
 	x.xxx_hidden_DateUpdatedForce = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 13)
 }
 
 func (x *ConnectionPatchRequest) HasRef() bool {
@@ -1348,18 +1427,25 @@ func (x *ConnectionPatchRequest) HasSecretRef() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
 }
 
-func (x *ConnectionPatchRequest) HasSubjectClaim() bool {
+func (x *ConnectionPatchRequest) HasSecret() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 8)
 }
 
-func (x *ConnectionPatchRequest) HasProvisions() bool {
+func (x *ConnectionPatchRequest) HasSubjectClaim() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 9)
+}
+
+func (x *ConnectionPatchRequest) HasProvisions() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 10)
 }
 
 func (x *ConnectionPatchRequest) HasDateUpdated() bool {
@@ -1373,7 +1459,7 @@ func (x *ConnectionPatchRequest) HasDateUpdatedForce() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 11)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 12)
 }
 
 func (x *ConnectionPatchRequest) ClearRef() {
@@ -1405,13 +1491,18 @@ func (x *ConnectionPatchRequest) ClearSecretRef() {
 	x.xxx_hidden_SecretRef = nil
 }
 
-func (x *ConnectionPatchRequest) ClearSubjectClaim() {
+func (x *ConnectionPatchRequest) ClearSecret() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 8)
+	x.xxx_hidden_Secret = nil
+}
+
+func (x *ConnectionPatchRequest) ClearSubjectClaim() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
 	x.xxx_hidden_SubjectClaim = nil
 }
 
 func (x *ConnectionPatchRequest) ClearProvisions() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 10)
 	x.xxx_hidden_Provisions = false
 }
 
@@ -1420,7 +1511,7 @@ func (x *ConnectionPatchRequest) ClearDateUpdated() {
 }
 
 func (x *ConnectionPatchRequest) ClearDateUpdatedForce() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 11)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 12)
 	x.xxx_hidden_DateUpdatedForce = false
 }
 
@@ -1435,6 +1526,7 @@ type ConnectionPatchRequest_builder struct {
 	ClientId     *string
 	Scopes       []string
 	SecretRef    *string
+	Secret       []byte
 	SubjectClaim *string
 	Provisions   *bool
 	// The version this update requires the stored date_updated to be.
@@ -1459,38 +1551,42 @@ func (b0 ConnectionPatchRequest_builder) Build() *ConnectionPatchRequest {
 	_, _ = b, x
 	x.xxx_hidden_Ref = b.Ref
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 13)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.Desc != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 13)
 		x.xxx_hidden_Desc = b.Desc
 	}
 	x.xxx_hidden_Labels = b.Labels
 	if b.Issuer != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 13)
 		x.xxx_hidden_Issuer = b.Issuer
 	}
 	if b.ClientId != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 13)
 		x.xxx_hidden_ClientId = b.ClientId
 	}
 	x.xxx_hidden_Scopes = b.Scopes
 	if b.SecretRef != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 13)
 		x.xxx_hidden_SecretRef = b.SecretRef
 	}
+	if b.Secret != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 13)
+		x.xxx_hidden_Secret = b.Secret
+	}
 	if b.SubjectClaim != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 13)
 		x.xxx_hidden_SubjectClaim = b.SubjectClaim
 	}
 	if b.Provisions != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 13)
 		x.xxx_hidden_Provisions = *b.Provisions
 	}
 	x.xxx_hidden_DateUpdated = b.DateUpdated
 	if b.DateUpdatedForce != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 13)
 		x.xxx_hidden_DateUpdatedForce = *b.DateUpdatedForce
 	}
 	return m0
@@ -2000,6 +2096,7 @@ type ConnectionUpdateRequest struct {
 	xxx_hidden_SubjectClaim *string                `protobuf:"bytes,12,opt,name=subject_claim,json=subjectClaim"`
 	xxx_hidden_Provisions   bool                   `protobuf:"varint,16,opt,name=provisions"`
 	xxx_hidden_Desc         *string                `protobuf:"bytes,6,opt,name=desc"`
+	xxx_hidden_Secret       []byte                 `protobuf:"bytes,17,opt,name=secret"`
 	XXX_raceDetectHookData  protoimpl.RaceDetectHookData
 	XXX_presence            [1]uint32
 	unknownFields           protoimpl.UnknownFields
@@ -2109,6 +2206,13 @@ func (x *ConnectionUpdateRequest) GetDesc() string {
 	return ""
 }
 
+func (x *ConnectionUpdateRequest) GetSecret() []byte {
+	if x != nil {
+		return x.xxx_hidden_Secret
+	}
+	return nil
+}
+
 func (x *ConnectionUpdateRequest) SetRef(v *ConnectionRef) {
 	x.xxx_hidden_Ref = v
 }
@@ -2119,12 +2223,12 @@ func (x *ConnectionUpdateRequest) SetDateUpdated(v *timestamppb.Timestamp) {
 
 func (x *ConnectionUpdateRequest) SetIssuer(v string) {
 	x.xxx_hidden_Issuer = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 10)
 }
 
 func (x *ConnectionUpdateRequest) SetClientId(v string) {
 	x.xxx_hidden_ClientId = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 10)
 }
 
 func (x *ConnectionUpdateRequest) SetScopes(v []string) {
@@ -2133,22 +2237,30 @@ func (x *ConnectionUpdateRequest) SetScopes(v []string) {
 
 func (x *ConnectionUpdateRequest) SetSecretRef(v string) {
 	x.xxx_hidden_SecretRef = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 10)
 }
 
 func (x *ConnectionUpdateRequest) SetSubjectClaim(v string) {
 	x.xxx_hidden_SubjectClaim = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 10)
 }
 
 func (x *ConnectionUpdateRequest) SetProvisions(v bool) {
 	x.xxx_hidden_Provisions = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 10)
 }
 
 func (x *ConnectionUpdateRequest) SetDesc(v string) {
 	x.xxx_hidden_Desc = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 10)
+}
+
+func (x *ConnectionUpdateRequest) SetSecret(v []byte) {
+	if v == nil {
+		v = []byte{}
+	}
+	x.xxx_hidden_Secret = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 10)
 }
 
 func (x *ConnectionUpdateRequest) HasRef() bool {
@@ -2207,6 +2319,13 @@ func (x *ConnectionUpdateRequest) HasDesc() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 8)
 }
 
+func (x *ConnectionUpdateRequest) HasSecret() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 9)
+}
+
 func (x *ConnectionUpdateRequest) ClearRef() {
 	x.xxx_hidden_Ref = nil
 }
@@ -2245,6 +2364,11 @@ func (x *ConnectionUpdateRequest) ClearDesc() {
 	x.xxx_hidden_Desc = nil
 }
 
+func (x *ConnectionUpdateRequest) ClearSecret() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
+	x.xxx_hidden_Secret = nil
+}
+
 type ConnectionUpdateRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -2263,6 +2387,10 @@ type ConnectionUpdateRequest_builder struct {
 	SubjectClaim *string
 	Provisions   *bool
 	Desc         *string
+	// A client secret for this connection to keep, replacing whatever it had:
+	// sealed, and `secret_ref` written `roster:kept` beside it. Sent empty is
+	// refused; `secret_ref` sent empty is what takes a secret away.
+	Secret []byte
 }
 
 func (b0 ConnectionUpdateRequest_builder) Build() *ConnectionUpdateRequest {
@@ -2272,30 +2400,179 @@ func (b0 ConnectionUpdateRequest_builder) Build() *ConnectionUpdateRequest {
 	x.xxx_hidden_Ref = b.Ref
 	x.xxx_hidden_DateUpdated = b.DateUpdated
 	if b.Issuer != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 10)
 		x.xxx_hidden_Issuer = b.Issuer
 	}
 	if b.ClientId != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 10)
 		x.xxx_hidden_ClientId = b.ClientId
 	}
 	x.xxx_hidden_Scopes = b.Scopes
 	if b.SecretRef != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 10)
 		x.xxx_hidden_SecretRef = b.SecretRef
 	}
 	if b.SubjectClaim != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 10)
 		x.xxx_hidden_SubjectClaim = b.SubjectClaim
 	}
 	if b.Provisions != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 10)
 		x.xxx_hidden_Provisions = *b.Provisions
 	}
 	if b.Desc != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 10)
 		x.xxx_hidden_Desc = b.Desc
 	}
+	if b.Secret != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 10)
+		x.xxx_hidden_Secret = b.Secret
+	}
+	return m0
+}
+
+type ConnectionRevealRequest struct {
+	state             protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Ref    *ConnectionRef         `protobuf:"bytes,1,opt,name=ref"`
+	xxx_hidden_Issuer string                 `protobuf:"bytes,8,opt,name=issuer"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *ConnectionRevealRequest) Reset() {
+	*x = ConnectionRevealRequest{}
+	mi := &file_app_connection_svc_g_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectionRevealRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectionRevealRequest) ProtoMessage() {}
+
+func (x *ConnectionRevealRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_connection_svc_g_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ConnectionRevealRequest) GetRef() *ConnectionRef {
+	if x != nil {
+		return x.xxx_hidden_Ref
+	}
+	return nil
+}
+
+func (x *ConnectionRevealRequest) GetIssuer() string {
+	if x != nil {
+		return x.xxx_hidden_Issuer
+	}
+	return ""
+}
+
+func (x *ConnectionRevealRequest) SetRef(v *ConnectionRef) {
+	x.xxx_hidden_Ref = v
+}
+
+func (x *ConnectionRevealRequest) SetIssuer(v string) {
+	x.xxx_hidden_Issuer = v
+}
+
+func (x *ConnectionRevealRequest) HasRef() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Ref != nil
+}
+
+func (x *ConnectionRevealRequest) ClearRef() {
+	x.xxx_hidden_Ref = nil
+}
+
+type ConnectionRevealRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Ref *ConnectionRef
+	// The issuer the secret is about to be sent to. Required, and refused where
+	// the connection names another: a connection moved while a sign-in was under
+	// way would otherwise have its new secret sent to its old issuer.
+	Issuer string
+}
+
+func (b0 ConnectionRevealRequest_builder) Build() *ConnectionRevealRequest {
+	m0 := &ConnectionRevealRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Ref = b.Ref
+	x.xxx_hidden_Issuer = b.Issuer
+	return m0
+}
+
+type ConnectionRevealResponse struct {
+	state             protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Secret []byte                 `protobuf:"bytes,1,opt,name=secret"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *ConnectionRevealResponse) Reset() {
+	*x = ConnectionRevealResponse{}
+	mi := &file_app_connection_svc_g_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectionRevealResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectionRevealResponse) ProtoMessage() {}
+
+func (x *ConnectionRevealResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_connection_svc_g_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ConnectionRevealResponse) GetSecret() []byte {
+	if x != nil {
+		return x.xxx_hidden_Secret
+	}
+	return nil
+}
+
+func (x *ConnectionRevealResponse) SetSecret(v []byte) {
+	if v == nil {
+		v = []byte{}
+	}
+	x.xxx_hidden_Secret = v
+}
+
+type ConnectionRevealResponse_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Secret []byte
+}
+
+func (b0 ConnectionRevealResponse_builder) Build() *ConnectionRevealResponse {
+	m0 := &ConnectionRevealResponse{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Secret = b.Secret
 	return m0
 }
 
@@ -2303,7 +2580,7 @@ var File_app_connection_svc_g_proto protoreflect.FileDescriptor
 
 const file_app_connection_svc_g_proto_rawDesc = "" +
 	"\n" +
-	"\x1aapp/connection_svc.g.proto\x12\x06roster\x1a\x14app/connection.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\x11patch/patch.proto\x1a roster/payday/tenant_svc.g.proto\"\x9f\x04\n" +
+	"\x1aapp/connection_svc.g.proto\x12\x06roster\x1a\x14app/connection.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\x11patch/patch.proto\x1a roster/payday/tenant_svc.g.proto\"\xb7\x04\n" +
 	"\x14ConnectionAddRequest\x12\x16\n" +
 	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@R\x02id\x12)\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\x12\x19\n" +
@@ -2315,7 +2592,8 @@ const file_app_connection_svc_g_proto_rawDesc = "" +
 	"\x06scopes\x18\n" +
 	" \x03(\tR\x06scopes\x12$\n" +
 	"\n" +
-	"secret_ref\x18\v \x01(\tB\x05\xaa\x01\x02\b\x02R\tsecretRef\x12*\n" +
+	"secret_ref\x18\v \x01(\tB\x05\xaa\x01\x02\b\x02R\tsecretRef\x12\x16\n" +
+	"\x06secret\x18\x11 \x01(\fR\x06secret\x12*\n" +
 	"\rsubject_claim\x18\f \x01(\tB\x05\xaa\x01\x02\b\x02R\fsubjectClaim\x12%\n" +
 	"\n" +
 	"provisions\x18\x10 \x01(\bB\x05\xaa\x01\x02\b\x02R\n" +
@@ -2333,7 +2611,7 @@ const file_app_connection_svc_g_proto_rawDesc = "" +
 	"\x03key\"R\n" +
 	"\x11ConnectionRefByAt\x12)\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\x12\x12\n" +
-	"\x04name\x18\x05 \x01(\tR\x04name\"\xaa\x03\n" +
+	"\x04name\x18\x05 \x01(\tR\x04name\"\xc2\x03\n" +
 	"\x10ConnectionSelect\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\x12,\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x14.roster.TenantSelectR\x06tenant\x12\x12\n" +
@@ -2345,7 +2623,8 @@ const file_app_connection_svc_g_proto_rawDesc = "" +
 	"\x06scopes\x18\n" +
 	" \x01(\bR\x06scopes\x12\x1d\n" +
 	"\n" +
-	"secret_ref\x18\v \x01(\bR\tsecretRef\x12#\n" +
+	"secret_ref\x18\v \x01(\bR\tsecretRef\x12\x16\n" +
+	"\x06secret\x18\x11 \x01(\bR\x06secret\x12#\n" +
 	"\rsubject_claim\x18\f \x01(\bR\fsubjectClaim\x12\x1e\n" +
 	"\n" +
 	"provisions\x18\x10 \x01(\bR\n" +
@@ -2353,7 +2632,7 @@ const file_app_connection_svc_g_proto_rawDesc = "" +
 	"\fdate_updated\x18\r \x01(\bR\vdateUpdated\x12\x1f\n" +
 	"\vdate_erased\x18\x0e \x01(\bR\n" +
 	"dateErased\x12!\n" +
-	"\fdate_created\x18\x0f \x01(\bR\vdateCreated\"\x86\x04\n" +
+	"\fdate_created\x18\x0f \x01(\bR\vdateCreated\"\x9e\x04\n" +
 	"\x16ConnectionPatchRequest\x12'\n" +
 	"\x03ref\x18\x01 \x01(\v2\x15.roster.ConnectionRefR\x03ref\x12\x12\n" +
 	"\x04name\x18\n" +
@@ -2364,7 +2643,8 @@ const file_app_connection_svc_g_proto_rawDesc = "" +
 	"\tclient_id\x18\x12 \x01(\tR\bclientId\x12\x16\n" +
 	"\x06scopes\x18\x14 \x03(\tR\x06scopes\x12\x1d\n" +
 	"\n" +
-	"secret_ref\x18\x16 \x01(\tR\tsecretRef\x12#\n" +
+	"secret_ref\x18\x16 \x01(\tR\tsecretRef\x12\x16\n" +
+	"\x06secret\x18\" \x01(\fR\x06secret\x12#\n" +
 	"\rsubject_claim\x18\x18 \x01(\tR\fsubjectClaim\x12\x1e\n" +
 	"\n" +
 	"provisions\x18  \x01(\bR\n" +
@@ -2390,7 +2670,7 @@ const file_app_connection_svc_g_proto_rawDesc = "" +
 	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"f\n" +
 	"\x10ConnectionFilter\x12'\n" +
 	"\x03ref\x18\x01 \x01(\v2\x15.roster.ConnectionRefR\x03ref\x12)\n" +
-	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\"\xc6\x02\n" +
+	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\"\xde\x02\n" +
 	"\x17ConnectionUpdateRequest\x12'\n" +
 	"\x03ref\x18\x01 \x01(\v2\x15.roster.ConnectionRefR\x03ref\x12=\n" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12\x16\n" +
@@ -2404,7 +2684,13 @@ const file_app_connection_svc_g_proto_rawDesc = "" +
 	"\n" +
 	"provisions\x18\x10 \x01(\bR\n" +
 	"provisions\x12\x12\n" +
-	"\x04desc\x18\x06 \x01(\tR\x04desc2\xc6\x03\n" +
+	"\x04desc\x18\x06 \x01(\tR\x04desc\x12\x16\n" +
+	"\x06secret\x18\x11 \x01(\fR\x06secret\"a\n" +
+	"\x17ConnectionRevealRequest\x12'\n" +
+	"\x03ref\x18\x01 \x01(\v2\x15.roster.ConnectionRefR\x03ref\x12\x1d\n" +
+	"\x06issuer\x18\b \x01(\tB\x05\xaa\x01\x02\b\x02R\x06issuer\"9\n" +
+	"\x18ConnectionRevealResponse\x12\x1d\n" +
+	"\x06secret\x18\x01 \x01(\fB\x05\xaa\x01\x02\b\x02R\x06secret2\x93\x04\n" +
 	"\x11ConnectionService\x127\n" +
 	"\x03Add\x12\x1c.roster.ConnectionAddRequest\x1a\x12.roster.Connection\x127\n" +
 	"\x03Get\x12\x1c.roster.ConnectionGetRequest\x1a\x12.roster.Connection\x12;\n" +
@@ -2412,70 +2698,76 @@ const file_app_connection_svc_g_proto_rawDesc = "" +
 	"\x05Apply\x12\x1e.roster.ConnectionApplyRequest\x1a\x12.roster.Connection\x12?\n" +
 	"\x05Erase\x12\x15.roster.ConnectionRef\x1a\x1f.roster.ConnectionEraseResponse\x12E\n" +
 	"\x04List\x12\x1d.roster.ConnectionListRequest\x1a\x1e.roster.ConnectionListResponse\x12=\n" +
-	"\x06Update\x12\x1f.roster.ConnectionUpdateRequest\x1a\x12.roster.ConnectionB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
+	"\x06Update\x12\x1f.roster.ConnectionUpdateRequest\x1a\x12.roster.Connection\x12K\n" +
+	"\x06Reveal\x12\x1f.roster.ConnectionRevealRequest\x1a .roster.ConnectionRevealResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
-var file_app_connection_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_app_connection_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_app_connection_svc_g_proto_goTypes = []any{
-	(*ConnectionAddRequest)(nil),    // 0: roster.ConnectionAddRequest
-	(*ConnectionGetRequest)(nil),    // 1: roster.ConnectionGetRequest
-	(*ConnectionRef)(nil),           // 2: roster.ConnectionRef
-	(*ConnectionRefByAt)(nil),       // 3: roster.ConnectionRefByAt
-	(*ConnectionSelect)(nil),        // 4: roster.ConnectionSelect
-	(*ConnectionPatchRequest)(nil),  // 5: roster.ConnectionPatchRequest
-	(*ConnectionApplyRequest)(nil),  // 6: roster.ConnectionApplyRequest
-	(*ConnectionEraseResponse)(nil), // 7: roster.ConnectionEraseResponse
-	(*ConnectionListRequest)(nil),   // 8: roster.ConnectionListRequest
-	(*ConnectionListResponse)(nil),  // 9: roster.ConnectionListResponse
-	(*ConnectionFilter)(nil),        // 10: roster.ConnectionFilter
-	(*ConnectionUpdateRequest)(nil), // 11: roster.ConnectionUpdateRequest
-	nil,                             // 12: roster.ConnectionAddRequest.LabelsEntry
-	nil,                             // 13: roster.ConnectionPatchRequest.LabelsEntry
-	(*TenantRef)(nil),               // 14: roster.TenantRef
-	(*timestamppb.Timestamp)(nil),   // 15: google.protobuf.Timestamp
-	(*TenantSelect)(nil),            // 16: roster.TenantSelect
-	(*patchpb.Patch)(nil),           // 17: patch.Patch
-	(*Connection)(nil),              // 18: roster.Connection
+	(*ConnectionAddRequest)(nil),     // 0: roster.ConnectionAddRequest
+	(*ConnectionGetRequest)(nil),     // 1: roster.ConnectionGetRequest
+	(*ConnectionRef)(nil),            // 2: roster.ConnectionRef
+	(*ConnectionRefByAt)(nil),        // 3: roster.ConnectionRefByAt
+	(*ConnectionSelect)(nil),         // 4: roster.ConnectionSelect
+	(*ConnectionPatchRequest)(nil),   // 5: roster.ConnectionPatchRequest
+	(*ConnectionApplyRequest)(nil),   // 6: roster.ConnectionApplyRequest
+	(*ConnectionEraseResponse)(nil),  // 7: roster.ConnectionEraseResponse
+	(*ConnectionListRequest)(nil),    // 8: roster.ConnectionListRequest
+	(*ConnectionListResponse)(nil),   // 9: roster.ConnectionListResponse
+	(*ConnectionFilter)(nil),         // 10: roster.ConnectionFilter
+	(*ConnectionUpdateRequest)(nil),  // 11: roster.ConnectionUpdateRequest
+	(*ConnectionRevealRequest)(nil),  // 12: roster.ConnectionRevealRequest
+	(*ConnectionRevealResponse)(nil), // 13: roster.ConnectionRevealResponse
+	nil,                              // 14: roster.ConnectionAddRequest.LabelsEntry
+	nil,                              // 15: roster.ConnectionPatchRequest.LabelsEntry
+	(*TenantRef)(nil),                // 16: roster.TenantRef
+	(*timestamppb.Timestamp)(nil),    // 17: google.protobuf.Timestamp
+	(*TenantSelect)(nil),             // 18: roster.TenantSelect
+	(*patchpb.Patch)(nil),            // 19: patch.Patch
+	(*Connection)(nil),               // 20: roster.Connection
 }
 var file_app_connection_svc_g_proto_depIdxs = []int32{
-	14, // 0: roster.ConnectionAddRequest.tenant:type_name -> roster.TenantRef
-	12, // 1: roster.ConnectionAddRequest.labels:type_name -> roster.ConnectionAddRequest.LabelsEntry
-	15, // 2: roster.ConnectionAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	16, // 0: roster.ConnectionAddRequest.tenant:type_name -> roster.TenantRef
+	14, // 1: roster.ConnectionAddRequest.labels:type_name -> roster.ConnectionAddRequest.LabelsEntry
+	17, // 2: roster.ConnectionAddRequest.date_created:type_name -> google.protobuf.Timestamp
 	2,  // 3: roster.ConnectionGetRequest.ref:type_name -> roster.ConnectionRef
 	4,  // 4: roster.ConnectionGetRequest.select:type_name -> roster.ConnectionSelect
 	3,  // 5: roster.ConnectionRef.at:type_name -> roster.ConnectionRefByAt
-	14, // 6: roster.ConnectionRefByAt.tenant:type_name -> roster.TenantRef
-	16, // 7: roster.ConnectionSelect.tenant:type_name -> roster.TenantSelect
+	16, // 6: roster.ConnectionRefByAt.tenant:type_name -> roster.TenantRef
+	18, // 7: roster.ConnectionSelect.tenant:type_name -> roster.TenantSelect
 	2,  // 8: roster.ConnectionPatchRequest.ref:type_name -> roster.ConnectionRef
-	13, // 9: roster.ConnectionPatchRequest.labels:type_name -> roster.ConnectionPatchRequest.LabelsEntry
-	15, // 10: roster.ConnectionPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	15, // 9: roster.ConnectionPatchRequest.labels:type_name -> roster.ConnectionPatchRequest.LabelsEntry
+	17, // 10: roster.ConnectionPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
 	2,  // 11: roster.ConnectionApplyRequest.ref:type_name -> roster.ConnectionRef
-	17, // 12: roster.ConnectionApplyRequest.patch:type_name -> patch.Patch
+	19, // 12: roster.ConnectionApplyRequest.patch:type_name -> patch.Patch
 	10, // 13: roster.ConnectionListRequest.filters:type_name -> roster.ConnectionFilter
 	4,  // 14: roster.ConnectionListRequest.select:type_name -> roster.ConnectionSelect
-	18, // 15: roster.ConnectionListResponse.items:type_name -> roster.Connection
+	20, // 15: roster.ConnectionListResponse.items:type_name -> roster.Connection
 	2,  // 16: roster.ConnectionFilter.ref:type_name -> roster.ConnectionRef
-	14, // 17: roster.ConnectionFilter.tenant:type_name -> roster.TenantRef
+	16, // 17: roster.ConnectionFilter.tenant:type_name -> roster.TenantRef
 	2,  // 18: roster.ConnectionUpdateRequest.ref:type_name -> roster.ConnectionRef
-	15, // 19: roster.ConnectionUpdateRequest.date_updated:type_name -> google.protobuf.Timestamp
-	0,  // 20: roster.ConnectionService.Add:input_type -> roster.ConnectionAddRequest
-	1,  // 21: roster.ConnectionService.Get:input_type -> roster.ConnectionGetRequest
-	5,  // 22: roster.ConnectionService.Patch:input_type -> roster.ConnectionPatchRequest
-	6,  // 23: roster.ConnectionService.Apply:input_type -> roster.ConnectionApplyRequest
-	2,  // 24: roster.ConnectionService.Erase:input_type -> roster.ConnectionRef
-	8,  // 25: roster.ConnectionService.List:input_type -> roster.ConnectionListRequest
-	11, // 26: roster.ConnectionService.Update:input_type -> roster.ConnectionUpdateRequest
-	18, // 27: roster.ConnectionService.Add:output_type -> roster.Connection
-	18, // 28: roster.ConnectionService.Get:output_type -> roster.Connection
-	18, // 29: roster.ConnectionService.Patch:output_type -> roster.Connection
-	18, // 30: roster.ConnectionService.Apply:output_type -> roster.Connection
-	7,  // 31: roster.ConnectionService.Erase:output_type -> roster.ConnectionEraseResponse
-	9,  // 32: roster.ConnectionService.List:output_type -> roster.ConnectionListResponse
-	18, // 33: roster.ConnectionService.Update:output_type -> roster.Connection
-	27, // [27:34] is the sub-list for method output_type
-	20, // [20:27] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	17, // 19: roster.ConnectionUpdateRequest.date_updated:type_name -> google.protobuf.Timestamp
+	2,  // 20: roster.ConnectionRevealRequest.ref:type_name -> roster.ConnectionRef
+	0,  // 21: roster.ConnectionService.Add:input_type -> roster.ConnectionAddRequest
+	1,  // 22: roster.ConnectionService.Get:input_type -> roster.ConnectionGetRequest
+	5,  // 23: roster.ConnectionService.Patch:input_type -> roster.ConnectionPatchRequest
+	6,  // 24: roster.ConnectionService.Apply:input_type -> roster.ConnectionApplyRequest
+	2,  // 25: roster.ConnectionService.Erase:input_type -> roster.ConnectionRef
+	8,  // 26: roster.ConnectionService.List:input_type -> roster.ConnectionListRequest
+	11, // 27: roster.ConnectionService.Update:input_type -> roster.ConnectionUpdateRequest
+	12, // 28: roster.ConnectionService.Reveal:input_type -> roster.ConnectionRevealRequest
+	20, // 29: roster.ConnectionService.Add:output_type -> roster.Connection
+	20, // 30: roster.ConnectionService.Get:output_type -> roster.Connection
+	20, // 31: roster.ConnectionService.Patch:output_type -> roster.Connection
+	20, // 32: roster.ConnectionService.Apply:output_type -> roster.Connection
+	7,  // 33: roster.ConnectionService.Erase:output_type -> roster.ConnectionEraseResponse
+	9,  // 34: roster.ConnectionService.List:output_type -> roster.ConnectionListResponse
+	20, // 35: roster.ConnectionService.Update:output_type -> roster.Connection
+	13, // 36: roster.ConnectionService.Reveal:output_type -> roster.ConnectionRevealResponse
+	29, // [29:37] is the sub-list for method output_type
+	21, // [21:29] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_app_connection_svc_g_proto_init() }
@@ -2495,7 +2787,7 @@ func file_app_connection_svc_g_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_connection_svc_g_proto_rawDesc), len(file_app_connection_svc_g_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

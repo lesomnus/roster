@@ -34,6 +34,8 @@ type Connection struct {
 	Scopes []string `json:"scopes,omitempty"`
 	// SecretRef holds the value of the "secret_ref" field.
 	SecretRef string `json:"secret_ref,omitempty"`
+	// Secret holds the value of the "secret" field.
+	Secret []byte `json:"secret,omitempty"`
 	// SubjectClaim holds the value of the "subject_claim" field.
 	SubjectClaim string `json:"subject_claim,omitempty"`
 	// Provisions holds the value of the "provisions" field.
@@ -77,7 +79,7 @@ func (*Connection) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case entconnection.FieldLabels, entconnection.FieldScopes:
+		case entconnection.FieldLabels, entconnection.FieldScopes, entconnection.FieldSecret:
 			values[i] = new([]byte)
 		case entconnection.FieldProvisions:
 			values[i] = new(sql.NullBool)
@@ -153,6 +155,12 @@ func (_m *Connection) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field secret_ref", values[i])
 			} else if value.Valid {
 				_m.SecretRef = value.String
+			}
+		case entconnection.FieldSecret:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field secret", values[i])
+			} else if value != nil {
+				_m.Secret = *value
 			}
 		case entconnection.FieldSubjectClaim:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -252,6 +260,9 @@ func (_m *Connection) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("secret_ref=")
 	builder.WriteString(_m.SecretRef)
+	builder.WriteString(", ")
+	builder.WriteString("secret=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Secret))
 	builder.WriteString(", ")
 	builder.WriteString("subject_claim=")
 	builder.WriteString(_m.SubjectClaim)

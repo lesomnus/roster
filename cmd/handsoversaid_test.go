@@ -214,7 +214,7 @@ func TestAGrantOfAllOfRosterIsToldOnce(t *testing.T) {
 		_, said, err := handsOverSaidRun(t, &b.Hers, "role", "add", "@newco/admins2", `{"methods":["/roster.*/*"]}`)
 		x.NoError(err)
 		x.Equal("\nNOTE: `/roster.*/*` reads as \"every method roster serves\", and is every one a later release adds too, "+
-			"the day it is added: all 20 other grants on the page, across the tenant, which is the tenant itself, "+
+			"the day it is added: all 21 other grants on the page, across the tenant, which is the tenant itself, "+
 			"as `everything` holds it.\n  docs/usage/wide-grants.md#a-pattern\n", said)
 		x.Contains(string(page), strings.TrimPrefix(said, "\n"), "docs/usage/wide-grants.md shows another note")
 
@@ -278,7 +278,7 @@ func TestAGrantOfAllOfRosterIsToldOnce(t *testing.T) {
 		// were `AuditService/List`.
 		v := cmd.Widest(keys.PrefixTenant, []string{"/roster.*/*"})
 		x.True(strings.HasPrefix(v, "NOTE: `/roster.*/*` is every method roster serves"), v)
-		x.Contains(v, "20 grants")
+		x.Contains(v, "21 grants")
 		x.NotContains(v, "audit trail")
 
 		v = cmd.Widest(keys.PrefixDeployment, []string{"/roster.*/*"})

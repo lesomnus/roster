@@ -15,8 +15,9 @@
 //
 // And it is roster's alone, because as an issuer for a relying party's tests
 // it holds a client to little: PKCE is checked only where a challenge was
-// sent, there is one code and it is never spent, no secret is checked, and a
-// sign-out is redirected anywhere. An app's tests of its own sign-in stand up
+// sent, there is one code and it is never spent, a secret is checked only
+// where a test gave it one ([Idp.Secret]), and a sign-out is redirected
+// anywhere. An app's tests of its own sign-in stand up
 // payday's `auth/authoidc/oidctest`, which holds a client to what a real
 // issuer does -- an exact redirect, PKCE for every client, a code spent once,
 // the secret in the header only, a sign-out only to a registered address --
@@ -86,6 +87,13 @@ type Idp struct {
 	// not: a code that reached it reached it, whatever it then said.
 	Exchanges atomic.Int32
 
+	// Secret is the client secret its token endpoint demands, as a
+	// confidential client's provider does: in the `authorization` header
+	// (`client_secret_basic`) or in the form (`client_secret_post`), either of
+	// which a provider may take (RFC 6749 § 2.3.1). Empty demands none, which
+	// is a public client's.
+	Secret string
+
 	key *rsa.PrivateKey
 
 	mu        sync.Mutex
@@ -143,6 +151,25 @@ func heldTo(asked url.Values, form url.Values) string {
 	}
 
 	return ""
+}
+
+// authenticated is whether a token request carries the client's id and
+// secret, in the header or in the form, and not both.
+func authenticated(r *http.Request, client, secret string) bool {
+	id, given, basic := r.BasicAuth()
+	posted := r.PostForm.Get("client_secret")
+	if basic && posted != "" {
+		return false
+	}
+	if basic {
+		// Form-encoded inside the header, as RFC 6749 § 2.3.1 says.
+		id, _ = url.QueryUnescape(id)
+		given, _ = url.QueryUnescape(given)
+	} else {
+		id, given = r.PostForm.Get("client_id"), posted
+	}
+
+	return id == client && given == secret
 }
 
 // AccessToken is the one the token endpoint hands out, which `/userinfo` and
@@ -244,6 +271,13 @@ func New(t *testing.T, audience string) *Idp {
 		why := heldTo(asked, r.PostForm)
 		if unissued {
 			why = "no authorization code was issued"
+		}
+		if p.Secret != "" && !authenticated(r, p.Audience, p.Secret) {
+			w.Header().Set("content-type", "application/json")
+			w.WriteHeader(http.StatusUnauthorized)
+			_ = json.NewEncoder(w).Encode(map[string]any{"error": "invalid_client", "error_description": "the client did not authenticate"})
+
+			return
 		}
 		if why != "" {
 			w.Header().Set("content-type", "application/json")

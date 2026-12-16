@@ -81,6 +81,11 @@ func SecretRef(v string) predicate.Connection {
 	return predicate.Connection(sql.FieldEQ(FieldSecretRef, v))
 }
 
+// Secret applies equality check predicate on the "secret" field. It's identical to SecretEQ.
+func Secret(v []byte) predicate.Connection {
+	return predicate.Connection(sql.FieldEQ(FieldSecret, v))
+}
+
 // SubjectClaim applies equality check predicate on the "subject_claim" field. It's identical to SubjectClaimEQ.
 func SubjectClaim(v string) predicate.Connection {
 	return predicate.Connection(sql.FieldEQ(FieldSubjectClaim, v))
@@ -454,6 +459,56 @@ func SecretRefEqualFold(v string) predicate.Connection {
 // SecretRefContainsFold applies the ContainsFold predicate on the "secret_ref" field.
 func SecretRefContainsFold(v string) predicate.Connection {
 	return predicate.Connection(sql.FieldContainsFold(FieldSecretRef, v))
+}
+
+// SecretEQ applies the EQ predicate on the "secret" field.
+func SecretEQ(v []byte) predicate.Connection {
+	return predicate.Connection(sql.FieldEQ(FieldSecret, v))
+}
+
+// SecretNEQ applies the NEQ predicate on the "secret" field.
+func SecretNEQ(v []byte) predicate.Connection {
+	return predicate.Connection(sql.FieldNEQ(FieldSecret, v))
+}
+
+// SecretIn applies the In predicate on the "secret" field.
+func SecretIn(vs ...[]byte) predicate.Connection {
+	return predicate.Connection(sql.FieldIn(FieldSecret, vs...))
+}
+
+// SecretNotIn applies the NotIn predicate on the "secret" field.
+func SecretNotIn(vs ...[]byte) predicate.Connection {
+	return predicate.Connection(sql.FieldNotIn(FieldSecret, vs...))
+}
+
+// SecretGT applies the GT predicate on the "secret" field.
+func SecretGT(v []byte) predicate.Connection {
+	return predicate.Connection(sql.FieldGT(FieldSecret, v))
+}
+
+// SecretGTE applies the GTE predicate on the "secret" field.
+func SecretGTE(v []byte) predicate.Connection {
+	return predicate.Connection(sql.FieldGTE(FieldSecret, v))
+}
+
+// SecretLT applies the LT predicate on the "secret" field.
+func SecretLT(v []byte) predicate.Connection {
+	return predicate.Connection(sql.FieldLT(FieldSecret, v))
+}
+
+// SecretLTE applies the LTE predicate on the "secret" field.
+func SecretLTE(v []byte) predicate.Connection {
+	return predicate.Connection(sql.FieldLTE(FieldSecret, v))
+}
+
+// SecretIsNil applies the IsNil predicate on the "secret" field.
+func SecretIsNil() predicate.Connection {
+	return predicate.Connection(sql.FieldIsNull(FieldSecret))
+}
+
+// SecretNotNil applies the NotNil predicate on the "secret" field.
+func SecretNotNil() predicate.Connection {
+	return predicate.Connection(sql.FieldNotNull(FieldSecret))
 }
 
 // SubjectClaimEQ applies the EQ predicate on the "subject_claim" field.

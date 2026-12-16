@@ -130,6 +130,18 @@ func (_u *ConnectionUpdate) SetNillableSecretRef(v *string) *ConnectionUpdate {
 	return _u
 }
 
+// SetSecret sets the "secret" field.
+func (_u *ConnectionUpdate) SetSecret(v []byte) *ConnectionUpdate {
+	_u.mutation.SetSecret(v)
+	return _u
+}
+
+// ClearSecret clears the value of the "secret" field.
+func (_u *ConnectionUpdate) ClearSecret() *ConnectionUpdate {
+	_u.mutation.ClearSecret()
+	return _u
+}
+
 // SetSubjectClaim sets the "subject_claim" field.
 func (_u *ConnectionUpdate) SetSubjectClaim(v string) *ConnectionUpdate {
 	_u.mutation.SetSubjectClaim(v)
@@ -303,6 +315,15 @@ func (_u *ConnectionUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	if e, ok := _u.mutation.FieldExpr(entconnection.FieldSecretRef); ok {
 		_spec.SetField(entconnection.FieldSecretRef, field.TypeString, e)
 	}
+	if value, ok := _u.mutation.Secret(); ok {
+		_spec.SetField(entconnection.FieldSecret, field.TypeBytes, value)
+	}
+	if e, ok := _u.mutation.FieldExpr(entconnection.FieldSecret); ok {
+		_spec.SetField(entconnection.FieldSecret, field.TypeBytes, e)
+	}
+	if _u.mutation.SecretCleared() {
+		_spec.ClearField(entconnection.FieldSecret, field.TypeBytes)
+	}
 	if value, ok := _u.mutation.SubjectClaim(); ok {
 		_spec.SetField(entconnection.FieldSubjectClaim, field.TypeString, value)
 	}
@@ -452,6 +473,18 @@ func (_u *ConnectionUpdateOne) SetNillableSecretRef(v *string) *ConnectionUpdate
 	if v != nil {
 		_u.SetSecretRef(*v)
 	}
+	return _u
+}
+
+// SetSecret sets the "secret" field.
+func (_u *ConnectionUpdateOne) SetSecret(v []byte) *ConnectionUpdateOne {
+	_u.mutation.SetSecret(v)
+	return _u
+}
+
+// ClearSecret clears the value of the "secret" field.
+func (_u *ConnectionUpdateOne) ClearSecret() *ConnectionUpdateOne {
+	_u.mutation.ClearSecret()
 	return _u
 }
 
@@ -657,6 +690,15 @@ func (_u *ConnectionUpdateOne) sqlSave(ctx context.Context) (_node *Connection, 
 	}
 	if e, ok := _u.mutation.FieldExpr(entconnection.FieldSecretRef); ok {
 		_spec.SetField(entconnection.FieldSecretRef, field.TypeString, e)
+	}
+	if value, ok := _u.mutation.Secret(); ok {
+		_spec.SetField(entconnection.FieldSecret, field.TypeBytes, value)
+	}
+	if e, ok := _u.mutation.FieldExpr(entconnection.FieldSecret); ok {
+		_spec.SetField(entconnection.FieldSecret, field.TypeBytes, e)
+	}
+	if _u.mutation.SecretCleared() {
+		_spec.ClearField(entconnection.FieldSecret, field.TypeBytes)
 	}
 	if value, ok := _u.mutation.SubjectClaim(); ok {
 		_spec.SetField(entconnection.FieldSubjectClaim, field.TypeString, value)
