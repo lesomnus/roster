@@ -625,6 +625,51 @@ rule, and a person then gets a sign-out that works and a page that is the
 issuer's. Asking anyway was the shape this had for an afternoon, and it turned a
 sign-out that quietly did half the job into one that errored.
 
+### When the session has ended, who starts the next sign-in
+
+The issuer sends a browser it knows straight on, by Hydra's `skip` and then by the
+way it came last ([login.md](login.md) § *The way they came last*). That begins
+when the product sends the browser there. A product that waits with a *sign in*
+button of its own has put a press in front of a sign-in that asks nothing, and it
+is pressed every time the product's session ends.
+
+`examples/product` has no such button: its `/` answers a request with no session
+with the redirect. A product whose server draws its pages does that and is done.
+
+**A page that loads first and asks who is there afterwards** -- a single-page app,
+whose first screen is also for somebody who has just signed out -- starts the
+sign-in itself for a browser that **was signed in here when the page last
+looked**, and shows its button to every other:
+
+| the page finds | it |
+| --- | --- |
+| a session | sets a mark, `localStorage["<app>.signed-in"] = "1"` |
+| no session, and the mark | removes the mark, and then goes to its sign-in route with `location.replace` |
+| no session, and no mark | shows the button; when another tab sets the mark (the `storage` event), loads again |
+| no answer: a 5xx, the network | shows what it shows for that, and touches nothing |
+| somebody pressing *sign out* | removes the mark, **before** the request that signs out |
+
+- **The mark is spent by going**, and only a page with a session sets it. A trip
+  that ended with no session therefore ends at the button, and nothing counts or
+  times anything to prevent a loop.
+- **It says nothing of who**, and decides nothing: a mark written by hand starts
+  a sign-in, which a link to the sign-in route does too.
+- **`replace`**, so that *back* from the issuer's page is not a page stopped on
+  its way out.
+- Several tabs lose one session at once. One of them has the mark and goes, and
+  the others come back with it.
+- Where the page was is the product's to keep over the trip, as for its button.
+- A request refused **under an open page** is not yet *no session*: it may be
+  another person's by now, or access that was taken away. The page asks again who
+  is there and goes by that answer, and only where leaving loses nothing somebody
+  was writing.
+- Each access to `localStorage` is in a `try`: a browser that refuses it gets the
+  button.
+
+With a sign-out that stops at the product (above), the mark keeps the product's
+own page from going straight back, and the first press of its button does it all
+the same. So the two go together: the mark removed, and the issuer told.
+
 ### What the walk asserts that no test can
 
 `docker/itself.sh` exists because nothing ran this app. Its own tests use a fake
