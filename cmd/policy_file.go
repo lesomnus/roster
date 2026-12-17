@@ -131,7 +131,9 @@ func policySubjects(ctx context.Context, db *ent.Client, file string) func(rbac.
 			t, h, _ := strings.Cut(strings.TrimPrefix(name, "@"), "/")
 			tenant, _ := pdid.Parse(t)
 			who, _ := pdid.Parse(h)
-			v, err := db.Holder.Query().Where(holder.IdEQ(who.Uuid()), holder.TenantIdEQ(tenant.Uuid())).Only(ctx)
+			v, err := db.Holder.Query().Where(holder.IdEQ(who.Uuid()), holder.TenantIdEQ(tenant.Uuid())).
+				Select(holder.FieldDateErased).
+				Only(ctx)
 			if ent.IsNotFound(err) {
 				return fmt.Errorf("policy holder %s: no holder in this tenant has this identifier, and a file names somebody who is already there", name)
 			}

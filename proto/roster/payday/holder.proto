@@ -5,6 +5,7 @@ import "google/protobuf/any.proto";
 import "google/protobuf/timestamp.proto";
 import "orm.proto";
 import "payday.proto";
+import "payday/asset.proto";
 import "roster/payday/tenant.proto";
 
 option features.field_presence = IMPLICIT;
@@ -69,7 +70,12 @@ message Holder {
     default: ""
   }];
   option (orm.message) = {
-    rpc: {crud: true}
+    rpc: {
+      add: {}
+      get: {}
+      patch: {}
+      erase: {}
+    }
     indexes: [
       {
         name: "slug"
@@ -226,7 +232,7 @@ message Holder {
   // they have a screen to draw, cached for a minute or two -- which is the same
   // reason it is not in the token: a profile changes and a token does not.
   //
-  // Personal (payday#92), and so are `data` and `portrait` below: the trail
+  // Personal (payday#92), and so are `data` and the portrait below: the trail
   // records that one was set, and never to what. A person is corrected and
   // forgotten here, on the row, and the trail is the copy nothing rewrites.
   Profile profile = 9 [(payday.field) = {personal: true}];
@@ -308,8 +314,8 @@ message Holder {
   google.protobuf.Timestamp date_disabled = 12 [(orm.field) = {nullable: true}];
   // Whose suspension `date_disabled` is, when it is the **directory's**: the
   // directory provisioning this person (SCIM, `docs/scim.md`) said they are
-  // `inactive`, or `deleted` them. Empty when nobody suspended them, or an
-  // operator did.
+  // inactive, or deleted them ([DirectoryStanding]). Unspecified when nobody
+  // suspended them, or an operator did.
   //
   // # Why it is not a second `date_disabled`
   //
@@ -328,42 +334,14 @@ message Holder {
   // the suspension theirs.
   //
   // Written by those verbs and nothing else: a request's `Add` is refused it
-  // -- `stamped`, so the generated gate says so (payday#29) -- and `Patch` is
-  // closed at the transport. Not personal: it names a directory, not a
-  // person, and which one suspended somebody is the record.
-  string directory = 8 [(payday.field) = {
+  // -- `stamped`, so the generated gate says so (payday#29) -- and no port
+  // serves `Patch`. Not personal: it holds which of two things the directory
+  // said of this person, or that it said nothing, and that a directory
+  // suspended somebody is the record.
+  DirectoryStanding directory_standing = 20 [(payday.field) = {
     stamped: true
     personal: false
   }];
-  // A picture of this person, kept here: one square image at the sizes a
-  // screen draws one, inline.
-  //
-  // # Why roster keeps the image and not only where it is
-  //
-  // `profile.picture` says where a picture is, which is enough when that is
-  // somewhere a browser can fetch -- and a directory's often is not. Entra
-  // hands its photo only to a caller holding a token for Microsoft Graph, so
-  // the one moment anybody here can have it is a sign-in, and after that it
-  // is whatever was kept then. Kept here, a deployment with nowhere else to
-  // put an image still has a picture of everybody, and who may see it is who
-  // may read this row: the wall decides, rather than whoever learns a URL.
-  //
-  // # Why it is not in `Profile`
-  //
-  // `Profile` is replaced whole, and roster's own pages write it from a form
-  // -- the admin console and the user console from a row they read in a
-  // **list**. A list carries one size of this and not all of them
-  // (`server/core/portrait.go` says why), so a portrait inside the profile
-  // would be cut down by the next person to fix a typo in a department. Here a profile write cannot reach it: `Portray`
-  // and `Fill` write it, and both take an image and make the sizes themselves.
-  //
-  // # What it costs
-  //
-  // A few kilobytes on the row -- six or so for a photograph, at every size --
-  // in every `Get` that selects it. Bounded by what roster renders rather than
-  // by what a caller sends, which is why nothing writes it but roster. Not on
-  // the trail: it is a picture of a person, and personal (payday#92).
-  Portrait portrait = 16 [(payday.field) = {personal: true}];
   // What their directory calls them, where that is not how roster knows them:
   // the `externalId` it wrote onto somebody it matched by address and roster
   // has not linked (`docs/scim.md` § *What it does with a person*).
@@ -438,6 +416,71 @@ message Holder {
       personal: true
     }
   ];
+  // A picture of this person, kept by roster: one square image, rendered
+  // twice, each a file in roster's file store, which the row refers to by
+  // digest. `portrait_small` is 128 pixels a side, for a person drawn in a
+  // row or a list; `portrait_large` 512, for one drawn large. An image
+  // smaller than a size is that size at its own: a person with a picture has
+  // both, and where the two are the same image they are the same file.
+  //
+  // # Why roster keeps the image and not only where it is
+  //
+  // `profile.picture` says where a picture is, which is enough when that is
+  // somewhere a browser can fetch -- and a directory's often is not. Entra
+  // hands its photo only to a caller holding a token for Microsoft Graph, so
+  // the one moment anybody here can have it is a sign-in, and after that it
+  // is whatever was kept then. Kept here, a deployment with nowhere else to
+  // put an image still has a picture of everybody. Who may see it is asked of
+  // its own method, `HolderService.Portrait`, which reads the row through the
+  // wall as `Get` does: the wall decides whose, and the policy decides
+  // whether this caller sees faces at all, rather than whoever learns a
+  // digest.
+  //
+  // # Why it is not in `Profile`
+  //
+  // `Profile` is replaced whole, and roster's own pages write it from a form,
+  // from a row they read in a list. A picture is not a thing a form sends
+  // back: `Portray` and `Fill` write these two, each from an image they
+  // render themselves, and a profile write cannot reach them. **Stamped**, so
+  // no request sets them -- the generated gate refuses an `Add` that does --
+  // and what a row refers to is only ever what roster rendered.
+  //
+  // # What it costs
+  //
+  // Two digests on the row, and nothing of the image: no read of somebody
+  // carries their picture. The files are tens of kilobytes, in the plane's
+  // database or in `assets.dir`, and a page fetches the one it draws by
+  // `GET /portraits/{holder}/{size}` or by `Portrait`. Not on the trail: a
+  // picture of a person is personal (payday#92), digest and all.
+  //
+  // A picture taken away is written as an empty `payday.Asset` in both,
+  // rather than as nothing: a page's store reads a field absent from an
+  // answer as one that was not selected, and would go on drawing the
+  // picture it had (`server/core/portrait.go`).
+  payday.Asset portrait_small = 21 [
+    (orm.field) = {nullable: true},
+    (payday.field) = {
+      stamped: true
+      personal: true
+    }
+  ];
+  payday.Asset portrait_large = 22 [
+    (orm.field) = {nullable: true},
+    (payday.field) = {
+      stamped: true
+      personal: true
+    }
+  ];
+
+  // A `string` once, at 8; a number does not change its type.
+  reserved 8;
+
+  // A JSON column of three inline images once, at 16; its pictures are
+  // carried into the two above by the migration (`cli.Migrate`,
+  // `server/carry`).
+  reserved 16;
+
+  reserved portrait;
 }
 
 // Profile is what a person is called, and it is replaced whole.
@@ -449,8 +492,12 @@ message Holder {
 //
 // Stored as the canonical protobuf JSON, so these **names** are the storage.
 // Renaming one does not break the build and does not break the wire; it stops
-// finding the old value. From the first app's launch on, renaming a field here
-// is a migration; until then it moves the compatibility epoch (CLAUDE.md).
+// finding the old value. So renaming a field here is a migration, which maps
+// the values already stored to the new name (CLAUDE.md).
+//
+// A field added is a name added, and needs no migration: a profile stored
+// before it reads with it unset, and is saved with it unset until somebody
+// writes it.
 message Profile {
   string display_name = 1;
   string picture = 2;
@@ -460,42 +507,75 @@ message Profile {
   string department = 3;
   string employee_no = 4;
   string locale = 5;
+
+  // Their job title, as the company writes it: free text, beside
+  // `department`, and bounded as it is. An app that keeps who approved
+  // something, and in what capacity, takes it from here with the department
+  // (#415). A directory provisioning them fills it from the core User's
+  // `title` (`docs/scim.md`), and the LDAP directory publishes it as `title`.
+  string title = 6;
+
+  // Where they are in the day: a name the time zone database knows, as IANA
+  // writes it, such as `Asia/Seoul`. Empty is not said.
+  //
+  // Theirs, as their name is, and not what their organisation says of them. A
+  // page draws their hour beside them; nothing here reads it.
+  string time_zone = 7;
+
+  // Their accounts elsewhere, as they wrote them: a service, and a handle
+  // there, an address of their page there, or both.
+  //
+  // **What the person says of themselves, and nothing roster proved.** An
+  // [Identity] is an account at a provider that a sign-in proved, and the
+  // `identities` claim carries those (`login/claims.go`): an app grants on
+  // those. This is not one. It is never in a token, never matched to an
+  // [Identity], and no rule reads it: `github` and a handle here say who
+  // somebody says they are at GitHub, and anybody can write anybody's handle.
+  repeated ProfileAccount accounts = 8;
+
+  // Pages they chose to show beside their name, each with a name of their
+  // own. What they say, as `accounts` is.
+  repeated ProfileLink links = 9;
 }
 
-// Portrait is one picture of somebody, at the sizes roster keeps it.
-//
-// Made by roster and never written by a caller: `Portray` and `Fill` take an
-// image and render it, so every portrait has the same sizes in the same format
-// however the image arrived.
-//
-// # JPEG, and these sizes
-//
-// JPEG because Go's standard library writes it and does not write WebP -- an
-// encoder for that is libwebp, which is cgo, which this binary does not link --
-// and at these sizes WebP would save a kilobyte or two. 32, 64 and 128 pixels
-// because a screen draws a person at 16 to 64 CSS pixels, at up to two device
-// pixels to one of those; anything larger is for somewhere that is not a row.
-// An image smaller than 128 pixels is not enlarged: its own size is the
-// largest one.
-//
-// One with no renditions is no picture, and is what a picture taken away is
-// written as, rather than as nothing: a page's store reads a field that is
-// absent from an answer as one that was not selected, and would go on drawing
-// the picture it had.
-//
-// Stored as the canonical protobuf JSON, so these **names** are the storage,
-// as `Profile`'s are.
-message Portrait {
-  // Smallest first, each the same image, square.
-  repeated Rendition renditions = 1;
+// ProfileAccount is one account a person says they have elsewhere
+// (`Profile.accounts`). Stored inside the profile, so these names are the
+// storage as `Profile`'s are.
+message ProfileAccount {
+  // What it is an account at, as they write it: `GitHub`, `Mastodon`.
+  string service = 1;
+
+  // What they are called there. One of this and `url` at least.
+  string handle = 2;
+
+  // Where their page there is: https, as a picture's address is.
+  string url = 3;
 }
 
-// Rendition is a portrait at one size.
-message Rendition {
-  // Width and height, in pixels.
-  uint32 size = 1;
+// ProfileLink is one page a person shows beside their name
+// (`Profile.links`). Stored inside the profile, so these names are the
+// storage as `Profile`'s are.
+message ProfileLink {
+  // What they call it.
+  string name = 1;
 
-  // `data:image/jpeg;base64,...`: a URI, so a page puts it in `src` as it is,
-  // and one that says what it holds, so nothing has to be told the format.
-  string uri = 2;
+  // Where it is: https, as a picture's address is.
+  string url = 2;
+}
+
+// DirectoryStanding is what the directory that provisions somebody said of
+// their standing, which `Holder.directory_standing` keeps: a closed set roster
+// writes itself, from what `HolderService.Deactivate` and `Activate` are told.
+enum DirectoryStanding {
+  // The directory has said nothing of them, or took back what it said: they
+  // are active as far as it is concerned, and any suspension is an operator's.
+  DIRECTORY_STANDING_UNSPECIFIED = 0;
+
+  // The directory said they are inactive, and the suspension is its own: it
+  // lifts it when it says they are active again.
+  DIRECTORY_STANDING_INACTIVE = 1;
+
+  // The directory deleted them: suspended, not erased, and nobody it speaks
+  // of any more.
+  DIRECTORY_STANDING_DELETED = 2;
 }

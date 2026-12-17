@@ -11,9 +11,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/lesomnus/payday/auth"
 	"github.com/lesomnus/payday/spin"
 
 	"github.com/lesomnus/roster/cli"
+	"github.com/lesomnus/roster/rostertest"
 	"github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/standing"
 )
@@ -31,11 +33,11 @@ import (
 
 // serving runs what `roster serve` runs besides answering calls -- the outbox's
 // drain among it -- until the test ends.
-func (e *external) serving(t *testing.T) {
+func serving(t *testing.T, e *rostertest.External) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	go func() { done <- spin.Run(ctx, slices.Values(e.s.Spin)) }()
+	go func() { done <- spin.Run(ctx, slices.Values(e.Server.Spin)) }()
 	t.Cleanup(func() {
 		cancel()
 		require.NoError(t, <-done)
@@ -44,12 +46,12 @@ func (e *external) serving(t *testing.T) {
 
 // shell is `roster ARGS` at the server's own box: this deployment's
 // configuration, and its database read directly.
-func (e *external) shell(t *testing.T, args ...string) {
+func shell(t *testing.T, e *rostertest.External, args ...string) {
 	t.Helper()
 
 	// As the operator `init` made: a command at the box names who is at the
 	// shell, for the access record (#221).
-	c := e.c
+	c := e.Config
 	c.Client.As = "admin"
 
 	k := &xli.Command{Name: "roster", Commands: append(xli.Commands{
@@ -59,8 +61,8 @@ func (e *external) shell(t *testing.T, args ...string) {
 	require.NoError(t, k.Run(t.Context(), args), strings.Join(args, " "))
 }
 
-// said is a write made somewhere else, which is waited for rather than made
-// again: a shell's word is said once.
+// said is a write made somewhere else, before [heard] is asked to wait for
+// it: a shell's word.
 func said() error { return nil }
 
 // TestWhatAShellSaysArrivesAsItIsSaid: roster's operator suspending somebody,
@@ -72,29 +74,27 @@ func said() error { return nil }
 func TestWhatAShellSaysArrivesAsItIsSaid(t *testing.T) {
 	x := require.New(t)
 	e := newExternal(t)
-	e.serving(t)
-	got := follow(t, accounts(t, standing.Config{Conn: e.dial(t), As: at(e.key, "acme")}))
-	op, as := e.asOperator(t)
-	ref := rstr.HolderRef_builder{Id: e.kim.Bytes()}.Build()
+	serving(t, e)
+	got := follow(t, accounts(t, standing.Config{Conn: e.Dial(t), As: rostertest.At(e.Key, "acme")}))
+	e.Listening(t)
 
-	// Over the wire first, for the stream to be known to be open: a write
-	// before it is heard by nobody, however it was made.
-	v := heard(t, got, e.kim, func() error {
-		_, err := op.Invalidate(as, rstr.HolderInvalidateRequest_builder{Ref: ref}.Build())
-		return err
+	// Over the wire first, for what the shell's are compared with.
+	v := heard(t, got, e.Kim, func() error {
+		e.SignOutEverywhere(t, e.Kim)
+		return nil
 	}, func(v standing.Standing) bool { return !v.Invalidated.IsZero() })
 
-	e.shell(t, "holder", "disable", "@acme/kim")
-	v = heard(t, got, e.kim, said, func(v standing.Standing) bool { return !v.Disabled.IsZero() })
+	shell(t, e, "holder", "disable", "@acme/kim")
+	v = heard(t, got, e.Kim, said, func(v standing.Standing) bool { return !v.Disabled.IsZero() })
 	x.False(v.Good(time.Now()), "suspended, at the shell")
 
-	e.shell(t, "holder", "enable", "@acme/kim")
-	heard(t, got, e.kim, said, func(v standing.Standing) bool { return v.Disabled.IsZero() })
+	shell(t, e, "holder", "enable", "@acme/kim")
+	heard(t, got, e.Kim, said, func(v standing.Standing) bool { return v.Disabled.IsZero() })
 
 	before := v.Invalidated
-	e.shell(t, "holder", "invalidate", "@acme/kim")
-	v = heard(t, got, e.kim, said, func(v standing.Standing) bool { return v.Invalidated.After(before) })
-	x.Equal(e.acme, v.Tenant)
+	shell(t, e, "holder", "invalidate", "@acme/kim")
+	v = heard(t, got, e.Kim, said, func(v standing.Standing) bool { return v.Invalidated.After(before) })
+	x.Equal(e.Acme, v.Tenant)
 }
 
 // TestADirectoryRestoredAtTheShellIsHeard: a command that calls the
@@ -103,16 +103,12 @@ func TestWhatAShellSaysArrivesAsItIsSaid(t *testing.T) {
 func TestADirectoryRestoredAtTheShellIsHeard(t *testing.T) {
 	x := require.New(t)
 	e := newExternal(t)
-	e.serving(t)
-	got := follow(t, accounts(t, standing.Config{Conn: e.dial(t), As: at(e.key, "acme")}))
-	op, as := e.asOperator(t)
-	tenants := rstr.NewTenantServiceClient(e.dial(t))
-	ref := rstr.TenantRef_builder{Id: e.acme.Bytes()}.Build()
-
-	heard(t, got, e.kim, func() error {
-		_, err := op.Invalidate(as, rstr.HolderInvalidateRequest_builder{Ref: rstr.HolderRef_builder{Id: e.kim.Bytes()}.Build()}.Build())
-		return err
-	}, func(v standing.Standing) bool { return !v.Invalidated.IsZero() })
+	serving(t, e)
+	got := follow(t, accounts(t, standing.Config{Conn: e.Dial(t), As: rostertest.At(e.Key, "acme")}))
+	as := auth.BearerProvider(e.Operator).Provide(t.Context())
+	tenants := rstr.NewTenantServiceClient(e.Dial(t))
+	ref := rstr.TenantRef_builder{Id: e.Acme.Bytes()}.Build()
+	e.Listening(t)
 
 	// Read once before it closes, so that the stream saw it open; see
 	// `TestADirectoryClosedShutsOutEveryoneInIt`.
@@ -120,13 +116,12 @@ func TestADirectoryRestoredAtTheShellIsHeard(t *testing.T) {
 	x.NoError(err)
 	_, err = tenants.Update(as, rstr.TenantUpdateRequest_builder{Ref: ref, DateUpdated: was.GetDateUpdated(), Desc: proto.String("seen")}.Build())
 	x.NoError(err)
-	_, err = tenants.Close(as, rstr.TenantCloseRequest_builder{Ref: ref}.Build())
-	x.NoError(err)
-	heard(t, got, e.kim, said, func(v standing.Standing) bool { return !v.Closed.IsZero() })
+	e.Close(t, e.Acme)
+	heard(t, got, e.Kim, said, func(v standing.Standing) bool { return !v.Closed.IsZero() })
 
-	e.shell(t, "restore", "@acme")
-	v := heard(t, got, e.kim, said, func(v standing.Standing) bool { return v.Closed.IsZero() })
-	x.Equal(e.acme, v.Tenant)
+	shell(t, e, "restore", "@acme")
+	v := heard(t, got, e.Kim, said, func(v standing.Standing) bool { return v.Closed.IsZero() })
+	x.Equal(e.Acme, v.Tenant)
 }
 
 // TestARestoreIsHeardAsItIsMade: `roster restore` brings back somebody erased,
@@ -139,23 +134,20 @@ func TestADirectoryRestoredAtTheShellIsHeard(t *testing.T) {
 func TestARestoreIsHeardAsItIsMade(t *testing.T) {
 	x := require.New(t)
 	e := newExternal(t)
-	e.serving(t)
-	got := follow(t, accounts(t, standing.Config{Conn: e.dial(t), As: at(e.key, "acme")}))
-	op, as := e.asOperator(t)
-	ref := rstr.HolderRef_builder{Id: e.kim.Bytes()}.Build()
+	serving(t, e)
+	got := follow(t, accounts(t, standing.Config{Conn: e.Dial(t), As: rostertest.At(e.Key, "acme")}))
 
-	// Invalidated first, for the stream to be known to be open: an erasure is
-	// made once, and one made before the stream is open is heard by nobody.
-	was := heard(t, got, e.kim, func() error {
-		_, err := op.Invalidate(as, rstr.HolderInvalidateRequest_builder{Ref: ref}.Build())
-		return err
+	// Invalidated first, for what the restore's moment is compared with.
+	e.Listening(t)
+	was := heard(t, got, e.Kim, func() error {
+		e.SignOutEverywhere(t, e.Kim)
+		return nil
 	}, func(v standing.Standing) bool { return !v.Invalidated.IsZero() })
-	_, err := op.Erase(as, ref)
-	x.NoError(err)
-	heard(t, got, e.kim, said, func(v standing.Standing) bool { return !v.Erased.IsZero() })
+	e.Erase(t, e.Kim)
+	heard(t, got, e.Kim, said, func(v standing.Standing) bool { return !v.Erased.IsZero() })
 
-	e.shell(t, "restore", "@acme/kim")
-	v := heard(t, got, e.kim, said, func(v standing.Standing) bool { return v.Erased.IsZero() })
+	shell(t, e, "restore", "@acme/kim")
+	v := heard(t, got, e.Kim, said, func(v standing.Standing) bool { return v.Erased.IsZero() })
 	x.False(v.Invalidated.IsZero(), "what roster says of them now, which is everything but the erasure")
 
 	// And the moment is the restore's: it gives back the account and not the
@@ -174,16 +166,11 @@ func TestARestoreIsHeardAsItIsMade(t *testing.T) {
 func TestAForgetIsHeardAsTheErasureItIs(t *testing.T) {
 	x := require.New(t)
 	e := newExternal(t)
-	e.serving(t)
-	got := follow(t, accounts(t, standing.Config{Conn: e.dial(t), As: at(e.key, "acme")}))
-	op, as := e.asOperator(t)
+	serving(t, e)
+	got := follow(t, accounts(t, standing.Config{Conn: e.Dial(t), As: rostertest.At(e.Key, "acme")}))
+	e.Listening(t)
 
-	heard(t, got, e.kim, func() error {
-		_, err := op.Invalidate(as, rstr.HolderInvalidateRequest_builder{Ref: rstr.HolderRef_builder{Id: e.kim.Bytes()}.Build()}.Build())
-		return err
-	}, func(v standing.Standing) bool { return !v.Invalidated.IsZero() })
-
-	e.shell(t, "forget", "@acme/kim")
-	v := heard(t, got, e.kim, said, func(v standing.Standing) bool { return !v.Erased.IsZero() })
-	x.Equal(e.acme, v.Tenant)
+	shell(t, e, "forget", "@acme/kim")
+	v := heard(t, got, e.Kim, said, func(v standing.Standing) bool { return !v.Erased.IsZero() })
+	x.Equal(e.Acme, v.Tenant)
 }

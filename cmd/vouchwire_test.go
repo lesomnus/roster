@@ -95,7 +95,7 @@ func sets(t *testing.T, b *cliServed, who []byte, secret string) {
 	t.Helper()
 
 	_, err := b.Server.Ungated.Credential().Set(t.Context(), app.CredentialSetRequest_builder{
-		Ref:    app.HolderRef_builder{Id: who}.Build(),
+		Holder: app.HolderRef_builder{Id: who}.Build(),
 		Secret: []byte(secret),
 	}.Build())
 	require.NoError(t, err)
@@ -113,7 +113,7 @@ func actingAs(t *testing.T, b *cliServed, delegation string, of []byte) error {
 	t.Cleanup(func() { conn.Close() })
 
 	ctx := metadata.AppendToOutgoingContext(t.Context(),
-		"authorization", "Bearer "+b.Hers.Client.Auth.Credential,
+		"authorization", "Bearer "+b.Token,
 		keys.HeaderActing, delegation,
 	)
 

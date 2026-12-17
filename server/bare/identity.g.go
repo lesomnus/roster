@@ -8,10 +8,8 @@ import (
 	errors "errors"
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
-	identity "github.com/lesomnus/roster/internal/ent/identity"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
 	rstr "github.com/lesomnus/roster/rstr"
-	ent1 "github.com/protobuf-orm/ent"
 	dialect "github.com/protobuf-orm/ent/dialect"
 	sql "github.com/protobuf-orm/ent/dialect/sql"
 	sqlgraph "github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -22,7 +20,12 @@ import (
 	status "google.golang.org/grpc/status"
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	time "time"
 	uuid "uuid"
+)
+
+import (
+	entIdentity "github.com/lesomnus/roster/internal/ent/identity"
 )
 
 type IdentityServiceServer struct {
@@ -35,11 +38,14 @@ type IdentityServiceServer struct {
 //
 // It takes the options of [Server] so that what is built here can be told
 // where to report its writes and what it may see. Built without them, it
-// reports nowhere and sees everything.
+// reports nowhere and sees everything. An invalid option panics; use NewServer
+// to handle configuration errors before constructing individual services.
 func NewIdentityServiceServer(db *ent.Client, opts ...Option) rstr.IdentityServiceServer {
 	s := Server{Store: Store{Db: db}}
 	for _, opt := range opts {
-		opt(&s)
+		if err := opt(&s); err != nil {
+			panic(err)
+		}
 	}
 	return IdentityServiceServer{Store: s.Store}
 }
@@ -55,7 +61,7 @@ func IdentityNarrow(ctx context.Context, scope Scope, p predicate.Identity) (pre
 	ps := make([]predicate.Identity, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, identity.DateErasedIsNil())
+	ps = append(ps, entIdentity.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -75,7 +81,7 @@ func IdentityNarrow(ctx context.Context, scope Scope, p predicate.Identity) (pre
 	case 1:
 		return ps[0], nil
 	default:
-		return identity.And(ps...), nil
+		return entIdentity.And(ps...), nil
 	}
 }
 
@@ -115,6 +121,26 @@ func (s IdentityServiceServer) image(v *rstr.Identity) *rstr.Identity {
 	}
 	return out
 }
+func (s IdentityServiceServer) stamp(ctx context.Context, p predicate.Identity) (time.Time, error) {
+	q := s.Db.Identity.Query().Where(p).Select(entIdentity.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
+}
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
 // and what the answer says about its edges. Add and AddMany both write
@@ -152,7 +178,7 @@ func (st IdentityServiceServer) create(ctx context.Context, req *rstr.IdentityAd
 	}
 	q.SetDateUpdated(st.now())
 	if req.HasDateCreated() {
-		q.SetDateCreated(req.GetDateCreated().AsTime())
+		q.SetDateCreated(written(req.GetDateCreated().AsTime()))
 	} else {
 		q.SetDateCreated(st.now())
 	}
@@ -160,7 +186,10 @@ func (st IdentityServiceServer) create(ctx context.Context, req *rstr.IdentityAd
 }
 
 func (s IdentityServiceServer) Add(ctx context.Context, req *rstr.IdentityAddRequest) (*rstr.Identity, error) {
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
+	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +204,7 @@ func (s IdentityServiceServer) Add(ctx context.Context, req *rstr.IdentityAddReq
 	}
 
 	var stored *ent.Identity
-	if snapshotOptions(s.Rec, rstr.IdentityService_Add_FullMethodName).Value {
+	if s.images(rstr.IdentityService_Add_FullMethodName).Value {
 		q.Stored(&stored)
 	}
 
@@ -201,10 +230,11 @@ func (s IdentityServiceServer) Add(ctx context.Context, req *rstr.IdentityAddReq
 	if stored != nil {
 		value = s.image(stored.Proto())
 	}
-	if err := record(ctx, s.Rec, st.Db, Change{
-		By:    rstr.IdentityService_Add_FullMethodName,
-		Key:   u.Id,
-		Value: value,
+	if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+		Entity: "roster.Identity",
+		By:     rstr.IdentityService_Add_FullMethodName,
+		Key:    u.Id,
+		Value:  value,
 	}); err != nil {
 		return nil, err
 	}
@@ -248,11 +278,7 @@ func (s identityAddRuled) Add(ctx context.Context, req *rstr.IdentityAddRequest)
 }
 
 func (s IdentityServiceServer) Get(ctx context.Context, req *rstr.IdentityGetRequest) (*rstr.Identity, error) {
-	p, err := IdentityPick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := IdentityPickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -273,35 +299,35 @@ func (s IdentityServiceServer) Get(ctx context.Context, req *rstr.IdentityGetReq
 }
 
 func selectIdentityKey(q *ent.IdentityQuery) {
-	q.Select(identity.FieldId)
+	q.Select(entIdentity.FieldId)
 }
 
 func IdentitySelectedFields(m *rstr.IdentitySelect) []string {
 	if m.GetAll() {
-		return identity.Columns
+		return entIdentity.Columns
 	}
 
-	vs := make([]string, 0, len(identity.Columns))
+	vs := make([]string, 0, len(entIdentity.Columns))
 	{
-		vs = append(vs, identity.FieldId)
+		vs = append(vs, entIdentity.FieldId)
 	}
 	if m.GetProvider() {
-		vs = append(vs, identity.FieldProvider)
+		vs = append(vs, entIdentity.FieldProvider)
 	}
 	if m.GetSubject() {
-		vs = append(vs, identity.FieldSubject)
+		vs = append(vs, entIdentity.FieldSubject)
 	}
 	if m.GetTenantId() {
-		vs = append(vs, identity.FieldTenantId)
+		vs = append(vs, entIdentity.FieldTenantId)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, identity.FieldDateUpdated)
+		vs = append(vs, entIdentity.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, identity.FieldDateErased)
+		vs = append(vs, entIdentity.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, identity.FieldDateCreated)
+		vs = append(vs, entIdentity.FieldDateCreated)
 	}
 
 	return vs
@@ -344,6 +370,9 @@ func IdentitySelectInit(ctx context.Context, scope Scope, q *ent.IdentityQuery, 
 }
 
 func (s IdentityServiceServer) Patch(ctx context.Context, req *rstr.IdentityPatchRequest) (*rstr.Identity, error) {
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
 	doc, err := ormpatch.FromPatchRequest(identityOrmEntity, req.ProtoReflect(), nil)
 	if err != nil {
 		if _, ok := status.FromError(err); ok {
@@ -390,13 +419,25 @@ func IdentityGetKey(ctx context.Context, db *ent.Client, ref *rstr.IdentityRef) 
 var identityOrmEntity = ormpatch.MustEntityOf(rstr.File_app_identity_proto, "Identity")
 
 var identityPatchColumns = entpatch.Columns{
-	1: identity.FieldId, 2: identity.HolderColumn, 8: identity.FieldProvider, 9: identity.FieldSubject, 10: identity.FieldTenantId, 13: identity.FieldDateUpdated, 14: identity.FieldDateErased, 15: identity.FieldDateCreated}
+	1: entIdentity.FieldId, 2: entIdentity.HolderColumn, 8: entIdentity.FieldProvider, 9: entIdentity.FieldSubject, 10: entIdentity.FieldTenantId, 13: entIdentity.FieldDateUpdated, 14: entIdentity.FieldDateErased, 15: entIdentity.FieldDateCreated}
 
-func (s IdentityServiceServer) Apply(ctx context.Context, req *rstr.IdentityApplyRequest) (*rstr.Identity, error) {
-	if !req.HasPatch() {
-		return nil, status.Errorf(codes.InvalidArgument, "%s", ormpatch.ErrNoPatch)
+func (s IdentityServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.IdentityRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return IdentityGetKey(ctx, db, ref)
 	}
-	return s.apply(ctx, req.GetRef(), req.GetPatch(), rstr.IdentityService_Apply_FullMethodName)
+	var z uuid.UUID
+	p, err := IdentityPickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.Identity.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "Identity not found")
+		}
+		return z, err
+	}
+	return v, nil
 }
 
 func (s IdentityServiceServer) apply(ctx context.Context, ref *rstr.IdentityRef, doc *patchpb.Patch, by string) (*rstr.Identity, error) {
@@ -410,6 +451,14 @@ func (s IdentityServiceServer) apply(ctx context.Context, ref *rstr.IdentityRef,
 			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
 		}
 		plan = v
+		for i, u := range plan.Writes {
+			switch u.Prop.Number() {
+			case 13, 14, 15:
+				if op, ok := u.Op.(ormpatch.SetColumn); ok {
+					plan.Writes[i].Op = ormpatch.SetColumn{Value: writtenTimestamp(op.Value)}
+				}
+			}
+		}
 	}
 
 	pred, mod, err := entpatch.Build(plan, identityPatchColumns, s.Db.Dialect())
@@ -420,7 +469,7 @@ func (s IdentityServiceServer) apply(ctx context.Context, ref *rstr.IdentityRef,
 		return nil, status.Errorf(codes.Internal, "%s", err)
 	}
 
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, true)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -429,19 +478,19 @@ func (s IdentityServiceServer) apply(ctx context.Context, ref *rstr.IdentityRef,
 	st := s
 	st.Db = tx.Db
 
-	k, err := IdentityGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
 	at := &rstr.IdentityRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, identity.IdEQ(k))
+	p, err := s.narrow(ctx, entIdentity.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
 
 	var previous *rstr.Identity
-	images := snapshotOptions(s.Rec, by)
+	images := s.images(by)
 	if images.Previous && mod != nil {
 		u, err := st.snapshot(ctx, p, true)
 		if err != nil {
@@ -476,7 +525,11 @@ func (s IdentityServiceServer) apply(ctx context.Context, ref *rstr.IdentityRef,
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -510,7 +563,8 @@ func (s IdentityServiceServer) apply(ctx context.Context, ref *rstr.IdentityRef,
 		if images.Value {
 			value = s.image(out)
 		}
-		if err := record(ctx, s.Rec, st.Db, Change{
+		if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+			Entity:   "roster.Identity",
 			By:       by,
 			Key:      k,
 			Patch:    doc,
@@ -527,16 +581,15 @@ func (s IdentityServiceServer) apply(ctx context.Context, ref *rstr.IdentityRef,
 }
 
 func (s IdentityServiceServer) Erase(ctx context.Context, req *rstr.IdentityRef) (*rstr.IdentityEraseResponse, error) {
-	p, err := IdentityPick(req)
-	if err != nil {
-		return nil, err
+	if s.admission != nil {
+		ctx = request(ctx, req)
 	}
-	p, err = s.narrow(ctx, p)
+	p, err := IdentityPickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -547,14 +600,14 @@ func (s IdentityServiceServer) Erase(ctx context.Context, req *rstr.IdentityRef)
 
 	var k any
 	var previous *rstr.Identity
-	if s.Rec != nil {
-		images := snapshotOptions(s.Rec, rstr.IdentityService_Erase_FullMethodName)
+	if s.Rec != nil || s.admission != nil {
+		images := s.images(rstr.IdentityService_Erase_FullMethodName)
 		var v *ent.Identity
 		var err error
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Identity.Query().Where(p).Select(identity.FieldId).Only(ctx)
+			v, err = st.Db.Identity.Query().Where(p).Select(entIdentity.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -567,19 +620,24 @@ func (s IdentityServiceServer) Erase(ctx context.Context, req *rstr.IdentityRef)
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = identity.And(p, identity.IdEQ(v.Id))
+		p = entIdentity.And(p, entIdentity.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.Identity.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if n > 0 {
-		if err := record(ctx, s.Rec, st.Db, Change{
+		if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+			Entity:   "roster.Identity",
 			By:       rstr.IdentityService_Erase_FullMethodName,
 			Key:      k,
 			Previous: previous,
@@ -611,7 +669,7 @@ func IdentityPick(req *rstr.IdentityRef) (predicate.Identity, error) {
 		return nil, err
 	}
 
-	return identity.And(identity.DateErasedIsNil(), p), nil
+	return entIdentity.And(entIdentity.DateErasedIsNil(), p), nil
 }
 
 func pickIdentity(req *rstr.IdentityRef) (predicate.Identity, error) {
@@ -620,7 +678,7 @@ func pickIdentity(req *rstr.IdentityRef) (predicate.Identity, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return identity.IdEQ(v), nil
+			return entIdentity.IdEQ(v), nil
 		}
 	case rstr.IdentityRef_Subject_case:
 		k := req.GetSubject()
@@ -628,14 +686,26 @@ func pickIdentity(req *rstr.IdentityRef) (predicate.Identity, error) {
 		if v, err := entuuid.FromBytes(k.GetTenantId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "subject.tenant_id: %s", err)
 		} else {
-			ps = append(ps, identity.TenantIdEQ(v))
+			ps = append(ps, entIdentity.TenantIdEQ(v))
 		}
-		ps = append(ps, identity.ProviderEQ(k.GetProvider()))
-		ps = append(ps, identity.SubjectEQ(k.GetSubject()))
-		return identity.And(ps...), nil
+		ps = append(ps, entIdentity.ProviderEQ(k.GetProvider()))
+		ps = append(ps, entIdentity.SubjectEQ(k.GetSubject()))
+		return entIdentity.And(ps...), nil
 	case rstr.IdentityRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Identity")
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// IdentityPickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a Identity is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func IdentityPickWithin(ctx context.Context, scope Scope, req *rstr.IdentityRef) (predicate.Identity, error) {
+	p, err := IdentityPick(req)
+	if err != nil {
+		return nil, err
+	}
+	return IdentityNarrow(ctx, scope, p)
 }

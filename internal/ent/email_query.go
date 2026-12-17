@@ -8,9 +8,9 @@ import (
 	"math"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/email"
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/identity"
+	entemail "github.com/lesomnus/roster/internal/ent/email"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entidentity "github.com/lesomnus/roster/internal/ent/identity"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
@@ -22,7 +22,7 @@ import (
 type EmailQuery struct {
 	config
 	ctx           *QueryContext
-	order         []email.OrderOption
+	order         []entemail.OrderOption
 	inters        []Interceptor
 	predicates    []predicate.Email
 	withHolder    *HolderQuery
@@ -59,7 +59,7 @@ func (_q *EmailQuery) Unique(unique bool) *EmailQuery {
 }
 
 // Order specifies how the records should be ordered.
-func (_q *EmailQuery) Order(o ...email.OrderOption) *EmailQuery {
+func (_q *EmailQuery) Order(o ...entemail.OrderOption) *EmailQuery {
 	_q.order = append(_q.order, o...)
 	return _q
 }
@@ -76,9 +76,9 @@ func (_q *EmailQuery) QueryHolder() *HolderQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(email.Table, email.FieldId, selector),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, email.HolderTable, email.HolderColumn),
+			sqlgraph.From(entemail.Table, entemail.FieldId, selector),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entemail.HolderTable, entemail.HolderColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -98,9 +98,9 @@ func (_q *EmailQuery) QueryVouchedBy() *IdentityQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(email.Table, email.FieldId, selector),
-			sqlgraph.To(identity.Table, identity.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, email.VouchedByTable, email.VouchedByColumn),
+			sqlgraph.From(entemail.Table, entemail.FieldId, selector),
+			sqlgraph.To(entidentity.Table, entidentity.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entemail.VouchedByTable, entemail.VouchedByColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -116,7 +116,7 @@ func (_q *EmailQuery) First(ctx context.Context) (*Email, error) {
 		return nil, err
 	}
 	if len(nodes) == 0 {
-		return nil, &NotFoundError{email.Label}
+		return nil, &NotFoundError{entemail.Label}
 	}
 	return nodes[0], nil
 }
@@ -138,7 +138,7 @@ func (_q *EmailQuery) FirstId(ctx context.Context) (id uuid.UUID, err error) {
 		return
 	}
 	if len(ids) == 0 {
-		err = &NotFoundError{email.Label}
+		err = &NotFoundError{entemail.Label}
 		return
 	}
 	return ids[0], nil
@@ -165,9 +165,9 @@ func (_q *EmailQuery) Only(ctx context.Context) (*Email, error) {
 	case 1:
 		return nodes[0], nil
 	case 0:
-		return nil, &NotFoundError{email.Label}
+		return nil, &NotFoundError{entemail.Label}
 	default:
-		return nil, &NotSingularError{email.Label}
+		return nil, &NotSingularError{entemail.Label}
 	}
 }
 
@@ -192,9 +192,9 @@ func (_q *EmailQuery) OnlyId(ctx context.Context) (id uuid.UUID, err error) {
 	case 1:
 		id = ids[0]
 	case 0:
-		err = &NotFoundError{email.Label}
+		err = &NotFoundError{entemail.Label}
 	default:
-		err = &NotSingularError{email.Label}
+		err = &NotSingularError{entemail.Label}
 	}
 	return
 }
@@ -233,7 +233,7 @@ func (_q *EmailQuery) Ids(ctx context.Context) (ids []uuid.UUID, err error) {
 		_q.Unique(true)
 	}
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryIds)
-	if err = _q.Select(email.FieldId).Scan(ctx, &ids); err != nil {
+	if err = _q.Select(entemail.FieldId).Scan(ctx, &ids); err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -297,7 +297,7 @@ func (_q *EmailQuery) Clone() *EmailQuery {
 	return &EmailQuery{
 		config:        _q.config,
 		ctx:           _q.ctx.Clone(),
-		order:         append([]email.OrderOption{}, _q.order...),
+		order:         append([]entemail.OrderOption{}, _q.order...),
 		inters:        append([]Interceptor{}, _q.inters...),
 		predicates:    append([]predicate.Email{}, _q.predicates...),
 		withHolder:    _q.withHolder.Clone(),
@@ -342,14 +342,14 @@ func (_q *EmailQuery) WithVouchedBy(opts ...func(*IdentityQuery)) *EmailQuery {
 //	}
 //
 //	client.Email.Query().
-//		GroupBy(email.FieldAddress).
+//		GroupBy(entemail.FieldAddress).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *EmailQuery) GroupBy(field string, fields ...string) *EmailGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
 	grbuild := &EmailGroupBy{build: _q}
 	grbuild.flds = &_q.ctx.Fields
-	grbuild.label = email.Label
+	grbuild.label = entemail.Label
 	grbuild.scan = grbuild.Scan
 	return grbuild
 }
@@ -364,12 +364,12 @@ func (_q *EmailQuery) GroupBy(field string, fields ...string) *EmailGroupBy {
 //	}
 //
 //	client.Email.Query().
-//		Select(email.FieldAddress).
+//		Select(entemail.FieldAddress).
 //		Scan(ctx, &v)
 func (_q *EmailQuery) Select(fields ...string) *EmailSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
 	sbuild := &EmailSelect{EmailQuery: _q}
-	sbuild.label = email.Label
+	sbuild.label = entemail.Label
 	sbuild.flds, sbuild.scan = &_q.ctx.Fields, sbuild.Scan
 	return sbuild
 }
@@ -391,7 +391,7 @@ func (_q *EmailQuery) prepareQuery(ctx context.Context) error {
 		}
 	}
 	for _, f := range _q.ctx.Fields {
-		if !email.ValidColumn(f) {
+		if !entemail.ValidColumn(f) {
 			return &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 		}
 	}
@@ -463,7 +463,7 @@ func (_q *EmailQuery) loadHolder(ctx context.Context, query *HolderQuery, nodes 
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(holder.IdIn(ids...))
+	query.Where(entholder.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -492,7 +492,7 @@ func (_q *EmailQuery) loadVouchedBy(ctx context.Context, query *IdentityQuery, n
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(identity.IdIn(ids...))
+	query.Where(entidentity.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -522,7 +522,7 @@ func (_q *EmailQuery) sqlCount(ctx context.Context) (int, error) {
 }
 
 func (_q *EmailQuery) querySpec() *sqlgraph.QuerySpec {
-	_spec := sqlgraph.NewQuerySpec(email.Table, email.Columns, sqlgraph.NewFieldSpec(email.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewQuerySpec(entemail.Table, entemail.Columns, sqlgraph.NewFieldSpec(entemail.FieldId, field.TypeUuid))
 	_spec.From = _q.sql
 	if unique := _q.ctx.Unique; unique != nil {
 		_spec.Unique = *unique
@@ -531,17 +531,17 @@ func (_q *EmailQuery) querySpec() *sqlgraph.QuerySpec {
 	}
 	if fields := _q.ctx.Fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, email.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entemail.FieldId)
 		for i := range fields {
-			if fields[i] != email.FieldId {
+			if fields[i] != entemail.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
 		if _q.withHolder != nil {
-			_spec.Node.AddColumnOnce(email.FieldHolderId)
+			_spec.Node.AddColumnOnce(entemail.FieldHolderId)
 		}
 		if _q.withVouchedBy != nil {
-			_spec.Node.AddColumnOnce(email.FieldVouchedById)
+			_spec.Node.AddColumnOnce(entemail.FieldVouchedById)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -569,10 +569,10 @@ func (_q *EmailQuery) querySpec() *sqlgraph.QuerySpec {
 
 func (_q *EmailQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	builder := sql.Dialect(_q.driver.Dialect())
-	t1 := builder.Table(email.Table)
+	t1 := builder.Table(entemail.Table)
 	columns := _q.ctx.Fields
 	if len(columns) == 0 {
-		columns = email.Columns
+		columns = entemail.Columns
 	}
 	selector := builder.Select(t1.Columns(columns...)...).From(t1)
 	if _q.sql != nil {

@@ -8,8 +8,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/phone"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entphone "github.com/lesomnus/roster/internal/ent/phone"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 )
@@ -54,7 +54,7 @@ func (e PhoneEdges) HolderOrErr() (*Holder, error) {
 	if e.Holder != nil {
 		return e.Holder, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: holder.Label}
+		return nil, &NotFoundError{label: entholder.Label}
 	}
 	return nil, &NotLoadedError{edge: "holder"}
 }
@@ -64,11 +64,11 @@ func (*Phone) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case phone.FieldNumber, phone.FieldKind:
+		case entphone.FieldNumber, entphone.FieldKind:
 			values[i] = new(sql.NullString)
-		case phone.FieldDateUpdated, phone.FieldDateErased, phone.FieldDateCreated:
+		case entphone.FieldDateUpdated, entphone.FieldDateErased, entphone.FieldDateCreated:
 			values[i] = new(sql.NullTime)
-		case phone.FieldId, phone.FieldTenantId, phone.FieldHolderId:
+		case entphone.FieldId, entphone.FieldTenantId, entphone.FieldHolderId:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -85,50 +85,50 @@ func (_m *Phone) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case phone.FieldId:
+		case entphone.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case phone.FieldNumber:
+		case entphone.FieldNumber:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field number", values[i])
 			} else if value.Valid {
 				_m.Number = value.String
 			}
-		case phone.FieldKind:
+		case entphone.FieldKind:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field kind", values[i])
 			} else if value.Valid {
 				_m.Kind = value.String
 			}
-		case phone.FieldTenantId:
+		case entphone.FieldTenantId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field tenant_id", values[i])
 			} else if value != nil {
 				_m.TenantId = *value
 			}
-		case phone.FieldDateUpdated:
+		case entphone.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case phone.FieldDateErased:
+		case entphone.FieldDateErased:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_erased", values[i])
 			} else if value.Valid {
 				_m.DateErased = new(time.Time)
 				*_m.DateErased = value.Time
 			}
-		case phone.FieldDateCreated:
+		case entphone.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case phone.FieldHolderId:
+		case entphone.FieldHolderId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field holder_id", values[i])
 			} else if value != nil {

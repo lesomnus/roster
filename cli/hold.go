@@ -11,6 +11,7 @@ import (
 	"github.com/lesomnus/xli/arg"
 	"github.com/lesomnus/xli/flg"
 
+	"github.com/lesomnus/payday/grpcx"
 	"github.com/lesomnus/payday/pdcmd"
 	"github.com/lesomnus/payday/pdid"
 
@@ -54,7 +55,7 @@ func NewCmdHold(c *cmd.Config) *xli.Command {
 					why, _ := flg.Find[string](cl, "why")
 
 					return onHeld(ctx, c, cl, func(s *cmd.Server, t pdid.Id) error {
-						if err := forget.Hold(ctx, s.Ungated, t, why); err != nil {
+						if err := forget.Hold(grpcx.AsMethod(ctx, holdPlaced), s.Ungated, t, why); err != nil {
 							return err
 						}
 						fmt.Fprintf(os.Stderr, "%s is held: %s\n", t, why)
@@ -69,7 +70,7 @@ func NewCmdHold(c *cmd.Config) *xli.Command {
 				Args:  tenantArg(),
 				Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
 					return onHeld(ctx, c, cl, func(s *cmd.Server, t pdid.Id) error {
-						if err := forget.Lift(ctx, s.Ungated, t); err != nil {
+						if err := forget.Lift(grpcx.AsMethod(ctx, holdLifted), s.Ungated, t); err != nil {
 							return err
 						}
 						fmt.Fprintf(os.Stderr, "%s is no longer held\n", t)
@@ -79,8 +80,9 @@ func NewCmdHold(c *cmd.Config) *xli.Command {
 				}),
 			},
 			{
-				Name:  "ls",
-				Brief: "every tenant held, since when, and what for",
+				Name:    "ls",
+				Aliases: []string{"list"},
+				Brief:   "every tenant held, since when, and what for",
 				Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
 					s, err := built(ctx, *c)
 					if err != nil {
@@ -104,6 +106,16 @@ func NewCmdHold(c *cmd.Config) *xli.Command {
 		Handler: xli.RequireSubcommand(),
 	}
 }
+
+// What a hold placed and a hold lifted are called on the trail. Each is a
+// patch of the tenant, and was filed under the generated method that wrote it,
+// `/roster.TenantService/Patch`, the same for both and for any change of a
+// tenant's note (#284). They have no RPC, so they are named as
+// `roster.holder.restore` and `roster.apikey.use` are.
+const (
+	holdPlaced = "roster.hold.place"
+	holdLifted = "roster.hold.lift"
+)
 
 // leaving says, of a tenant just held that is on its way out, what the hold
 // does not do for it.
@@ -143,7 +155,7 @@ func leaving(ctx context.Context, s *cmd.Server, c *cmd.Config, t pdid.Id) error
 	case time.Now().Before(v.DateClosed.Add(within)):
 		fmt.Fprintf(os.Stderr, "%[1]s is closed, and its grace runs on under a hold (tenant.restore_within): it can be restored until %[2]s and not after, "+
 			"held or not. From then the hold is all that keeps it, and lifting it lets the next pass destroy the tenant. "+
-			"If it is to come back, `roster restore %[1]s` before then\n",
+			"If it is to come back, `roster --as <alias> restore %[1]s` before then\n",
 			t, v.DateClosed.Add(within).UTC().Format(time.RFC3339))
 
 	default:
@@ -159,7 +171,7 @@ func leaving(ctx context.Context, s *cmd.Server, c *cmd.Config, t pdid.Id) error
 func onHeld(ctx context.Context, c *cmd.Config, cl *xli.Command, f func(s *cmd.Server, t pdid.Id) error) error {
 	ref, ok := arg.Get[pdcmd.Ref](cl, "TENANT")
 	if !ok {
-		return errors.New("TENANT: which tenant")
+		return invocation(errors.New("TENANT: which tenant"))
 	}
 
 	s, err := built(ctx, *c)

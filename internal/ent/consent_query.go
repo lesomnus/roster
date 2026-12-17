@@ -8,8 +8,8 @@ import (
 	"math"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/consent"
-	"github.com/lesomnus/roster/internal/ent/holder"
+	entconsent "github.com/lesomnus/roster/internal/ent/consent"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
@@ -21,7 +21,7 @@ import (
 type ConsentQuery struct {
 	config
 	ctx        *QueryContext
-	order      []consent.OrderOption
+	order      []entconsent.OrderOption
 	inters     []Interceptor
 	predicates []predicate.Consent
 	withHolder *HolderQuery
@@ -57,7 +57,7 @@ func (_q *ConsentQuery) Unique(unique bool) *ConsentQuery {
 }
 
 // Order specifies how the records should be ordered.
-func (_q *ConsentQuery) Order(o ...consent.OrderOption) *ConsentQuery {
+func (_q *ConsentQuery) Order(o ...entconsent.OrderOption) *ConsentQuery {
 	_q.order = append(_q.order, o...)
 	return _q
 }
@@ -74,9 +74,9 @@ func (_q *ConsentQuery) QueryHolder() *HolderQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(consent.Table, consent.FieldId, selector),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, consent.HolderTable, consent.HolderColumn),
+			sqlgraph.From(entconsent.Table, entconsent.FieldId, selector),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entconsent.HolderTable, entconsent.HolderColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -92,7 +92,7 @@ func (_q *ConsentQuery) First(ctx context.Context) (*Consent, error) {
 		return nil, err
 	}
 	if len(nodes) == 0 {
-		return nil, &NotFoundError{consent.Label}
+		return nil, &NotFoundError{entconsent.Label}
 	}
 	return nodes[0], nil
 }
@@ -114,7 +114,7 @@ func (_q *ConsentQuery) FirstId(ctx context.Context) (id uuid.UUID, err error) {
 		return
 	}
 	if len(ids) == 0 {
-		err = &NotFoundError{consent.Label}
+		err = &NotFoundError{entconsent.Label}
 		return
 	}
 	return ids[0], nil
@@ -141,9 +141,9 @@ func (_q *ConsentQuery) Only(ctx context.Context) (*Consent, error) {
 	case 1:
 		return nodes[0], nil
 	case 0:
-		return nil, &NotFoundError{consent.Label}
+		return nil, &NotFoundError{entconsent.Label}
 	default:
-		return nil, &NotSingularError{consent.Label}
+		return nil, &NotSingularError{entconsent.Label}
 	}
 }
 
@@ -168,9 +168,9 @@ func (_q *ConsentQuery) OnlyId(ctx context.Context) (id uuid.UUID, err error) {
 	case 1:
 		id = ids[0]
 	case 0:
-		err = &NotFoundError{consent.Label}
+		err = &NotFoundError{entconsent.Label}
 	default:
-		err = &NotSingularError{consent.Label}
+		err = &NotSingularError{entconsent.Label}
 	}
 	return
 }
@@ -209,7 +209,7 @@ func (_q *ConsentQuery) Ids(ctx context.Context) (ids []uuid.UUID, err error) {
 		_q.Unique(true)
 	}
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryIds)
-	if err = _q.Select(consent.FieldId).Scan(ctx, &ids); err != nil {
+	if err = _q.Select(entconsent.FieldId).Scan(ctx, &ids); err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -273,7 +273,7 @@ func (_q *ConsentQuery) Clone() *ConsentQuery {
 	return &ConsentQuery{
 		config:     _q.config,
 		ctx:        _q.ctx.Clone(),
-		order:      append([]consent.OrderOption{}, _q.order...),
+		order:      append([]entconsent.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.Consent{}, _q.predicates...),
 		withHolder: _q.withHolder.Clone(),
@@ -306,14 +306,14 @@ func (_q *ConsentQuery) WithHolder(opts ...func(*HolderQuery)) *ConsentQuery {
 //	}
 //
 //	client.Consent.Query().
-//		GroupBy(consent.FieldApp).
+//		GroupBy(entconsent.FieldApp).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *ConsentQuery) GroupBy(field string, fields ...string) *ConsentGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
 	grbuild := &ConsentGroupBy{build: _q}
 	grbuild.flds = &_q.ctx.Fields
-	grbuild.label = consent.Label
+	grbuild.label = entconsent.Label
 	grbuild.scan = grbuild.Scan
 	return grbuild
 }
@@ -328,12 +328,12 @@ func (_q *ConsentQuery) GroupBy(field string, fields ...string) *ConsentGroupBy 
 //	}
 //
 //	client.Consent.Query().
-//		Select(consent.FieldApp).
+//		Select(entconsent.FieldApp).
 //		Scan(ctx, &v)
 func (_q *ConsentQuery) Select(fields ...string) *ConsentSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
 	sbuild := &ConsentSelect{ConsentQuery: _q}
-	sbuild.label = consent.Label
+	sbuild.label = entconsent.Label
 	sbuild.flds, sbuild.scan = &_q.ctx.Fields, sbuild.Scan
 	return sbuild
 }
@@ -355,7 +355,7 @@ func (_q *ConsentQuery) prepareQuery(ctx context.Context) error {
 		}
 	}
 	for _, f := range _q.ctx.Fields {
-		if !consent.ValidColumn(f) {
+		if !entconsent.ValidColumn(f) {
 			return &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 		}
 	}
@@ -420,7 +420,7 @@ func (_q *ConsentQuery) loadHolder(ctx context.Context, query *HolderQuery, node
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(holder.IdIn(ids...))
+	query.Where(entholder.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -450,7 +450,7 @@ func (_q *ConsentQuery) sqlCount(ctx context.Context) (int, error) {
 }
 
 func (_q *ConsentQuery) querySpec() *sqlgraph.QuerySpec {
-	_spec := sqlgraph.NewQuerySpec(consent.Table, consent.Columns, sqlgraph.NewFieldSpec(consent.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewQuerySpec(entconsent.Table, entconsent.Columns, sqlgraph.NewFieldSpec(entconsent.FieldId, field.TypeUuid))
 	_spec.From = _q.sql
 	if unique := _q.ctx.Unique; unique != nil {
 		_spec.Unique = *unique
@@ -459,14 +459,14 @@ func (_q *ConsentQuery) querySpec() *sqlgraph.QuerySpec {
 	}
 	if fields := _q.ctx.Fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, consent.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entconsent.FieldId)
 		for i := range fields {
-			if fields[i] != consent.FieldId {
+			if fields[i] != entconsent.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
 		if _q.withHolder != nil {
-			_spec.Node.AddColumnOnce(consent.FieldHolderId)
+			_spec.Node.AddColumnOnce(entconsent.FieldHolderId)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -494,10 +494,10 @@ func (_q *ConsentQuery) querySpec() *sqlgraph.QuerySpec {
 
 func (_q *ConsentQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	builder := sql.Dialect(_q.driver.Dialect())
-	t1 := builder.Table(consent.Table)
+	t1 := builder.Table(entconsent.Table)
 	columns := _q.ctx.Fields
 	if len(columns) == 0 {
-		columns = consent.Columns
+		columns = entconsent.Columns
 	}
 	selector := builder.Select(t1.Columns(columns...)...).From(t1)
 	if _q.sql != nil {

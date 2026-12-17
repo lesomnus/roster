@@ -116,6 +116,9 @@ json() { sed "s/.*\"$1\":\"//; s/\".*//"; }
 # `offline` as well, which every registration this repository ships allows: a
 # refresh token is what a product keeps to go on acting for somebody with no
 # browser in front of it, and so what signing out everywhere has to reach.
+# `offline` is the issuer's word for it; every registration carries the
+# standard's, `offline_access`, beside it, and `docker/terminal.sh` asks by
+# that one, so both are walked.
 : "${AUDIENCE:=urn:roster:demo:api}"
 authorize="${ISSUER}/oauth2/auth?client_id=${OAUTH_CLIENT}&response_type=code&scope=openid+offline+profile+email&redirect_uri=$(printf '%s' "${CALLBACK}" | sed 's|:|%3A|g; s|/|%2F|g')&audience=$(printf '%s' "${AUDIENCE}" | sed 's|:|%3A|g')&state=abcdefghijklmnopqrst"
 
@@ -141,7 +144,7 @@ if [ "${FACTOR:-}" = "totp" ]; then
 	[ -n "${INVALIDATE_KEY:-}" ] || die "a factor needs a key to enrol it with"
 
 	seed=$(rpc CredentialService/Enrol \
-		"$(printf '{"ref":{"slug":{"alias":"%s","tenant":{"alias":"%s"}}},"kind":"totp"}' "${SEED_USER}" "${SEED_CUSTOMER}")" \
+		"$(printf '{"holder":{"slug":{"alias":"%s","tenant":{"alias":"%s"}}},"kind":"totp"}' "${SEED_USER}" "${SEED_CUSTOMER}")" \
 		| json seed)
 	case "${seed}" in "") die "roster enrolled no authenticator";; esac
 
@@ -263,7 +266,9 @@ sign_in() {
 	# The walk that asks for an API this client is not registered for, which
 	# Hydra lets through when the audiences are URNs -- it compares them as URLs,
 	# and a URN is a scheme and nothing else. The Login App refuses it at
-	# consent, by name (`login/login.go`, `grant`).
+	# `GET /consent`, by name, before it decides whether a screen is drawn --
+	# so under `ask` too this is the redirect and no screen (`login/login.go`,
+	# `consent` and `stray`).
 	if [ -n "${EXPECT_REFUSED:-}" ]; then
 		case "${l}" in
 		*error=invalid_target*)

@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/maildomain"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	entmaildomain "github.com/lesomnus/roster/internal/ent/maildomain"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -187,11 +187,11 @@ func (_c *MailDomainCreate) sqlSave(ctx context.Context) (*MailDomain, error) {
 func (_c *MailDomainCreate) createSpec() (*MailDomain, *sqlgraph.CreateSpec) {
 	var (
 		_node = &MailDomain{config: _c.config}
-		_spec = sqlgraph.NewCreateSpec(maildomain.Table, sqlgraph.NewFieldSpec(maildomain.FieldId, field.TypeUuid))
+		_spec = sqlgraph.NewCreateSpec(entmaildomain.Table, sqlgraph.NewFieldSpec(entmaildomain.FieldId, field.TypeUuid))
 	)
 	if _c.stored != nil {
 		_stored := &MailDomain{config: _c.config}
-		_spec.Returning = maildomain.Columns
+		_spec.Returning = entmaildomain.Columns
 		_spec.ScanValues = _stored.scanValues
 		_spec.Assign = func(columns []string, values []any) error {
 			if err := _stored.assignValues(columns, values); err != nil {
@@ -206,42 +206,42 @@ func (_c *MailDomainCreate) createSpec() (*MailDomain, *sqlgraph.CreateSpec) {
 		_spec.Id.Value = &id
 	}
 	if value, ok := _c.mutation.Name(); ok {
-		_spec.SetField(maildomain.FieldName, field.TypeString, value)
+		_spec.SetField(entmaildomain.FieldName, field.TypeString, value)
 		_node.Name = value
 	}
 	if value, ok := _c.mutation.Provider(); ok {
-		_spec.SetField(maildomain.FieldProvider, field.TypeString, value)
+		_spec.SetField(entmaildomain.FieldProvider, field.TypeString, value)
 		_node.Provider = value
 	}
 	if value, ok := _c.mutation.Desc(); ok {
-		_spec.SetField(maildomain.FieldDesc, field.TypeString, value)
+		_spec.SetField(entmaildomain.FieldDesc, field.TypeString, value)
 		_node.Desc = value
 	}
 	if value, ok := _c.mutation.Labels(); ok {
-		_spec.SetField(maildomain.FieldLabels, field.TypeJson, value)
+		_spec.SetField(entmaildomain.FieldLabels, field.TypeJson, value)
 		_node.Labels = value
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
-		_spec.SetField(maildomain.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entmaildomain.FieldDateUpdated, field.TypeTime, value)
 		_node.DateUpdated = value
 	}
 	if value, ok := _c.mutation.DateErased(); ok {
-		_spec.SetField(maildomain.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entmaildomain.FieldDateErased, field.TypeTime, value)
 		_node.DateErased = &value
 	}
 	if value, ok := _c.mutation.DateCreated(); ok {
-		_spec.SetField(maildomain.FieldDateCreated, field.TypeTime, value)
+		_spec.SetField(entmaildomain.FieldDateCreated, field.TypeTime, value)
 		_node.DateCreated = value
 	}
 	if nodes := _c.mutation.TenantIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   maildomain.TenantTable,
-			Columns: []string{maildomain.TenantColumn},
+			Table:   entmaildomain.TenantTable,
+			Columns: []string{entmaildomain.TenantColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(tenant.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(enttenant.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {

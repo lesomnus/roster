@@ -8,10 +8,8 @@ import (
 	errors "errors"
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
-	phone "github.com/lesomnus/roster/internal/ent/phone"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
 	rstr "github.com/lesomnus/roster/rstr"
-	ent1 "github.com/protobuf-orm/ent"
 	dialect "github.com/protobuf-orm/ent/dialect"
 	sql "github.com/protobuf-orm/ent/dialect/sql"
 	sqlgraph "github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -22,7 +20,12 @@ import (
 	status "google.golang.org/grpc/status"
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	time "time"
 	uuid "uuid"
+)
+
+import (
+	entPhone "github.com/lesomnus/roster/internal/ent/phone"
 )
 
 type PhoneServiceServer struct {
@@ -35,11 +38,14 @@ type PhoneServiceServer struct {
 //
 // It takes the options of [Server] so that what is built here can be told
 // where to report its writes and what it may see. Built without them, it
-// reports nowhere and sees everything.
+// reports nowhere and sees everything. An invalid option panics; use NewServer
+// to handle configuration errors before constructing individual services.
 func NewPhoneServiceServer(db *ent.Client, opts ...Option) rstr.PhoneServiceServer {
 	s := Server{Store: Store{Db: db}}
 	for _, opt := range opts {
-		opt(&s)
+		if err := opt(&s); err != nil {
+			panic(err)
+		}
 	}
 	return PhoneServiceServer{Store: s.Store}
 }
@@ -55,7 +61,7 @@ func PhoneNarrow(ctx context.Context, scope Scope, p predicate.Phone) (predicate
 	ps := make([]predicate.Phone, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, phone.DateErasedIsNil())
+	ps = append(ps, entPhone.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -75,7 +81,7 @@ func PhoneNarrow(ctx context.Context, scope Scope, p predicate.Phone) (predicate
 	case 1:
 		return ps[0], nil
 	default:
-		return phone.And(ps...), nil
+		return entPhone.And(ps...), nil
 	}
 }
 
@@ -115,6 +121,26 @@ func (s PhoneServiceServer) image(v *rstr.Phone) *rstr.Phone {
 	}
 	return out
 }
+func (s PhoneServiceServer) stamp(ctx context.Context, p predicate.Phone) (time.Time, error) {
+	q := s.Db.Phone.Query().Where(p).Select(entPhone.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
+}
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
 // and what the answer says about its edges. Add and AddMany both write
@@ -152,7 +178,7 @@ func (st PhoneServiceServer) create(ctx context.Context, req *rstr.PhoneAddReque
 	}
 	q.SetDateUpdated(st.now())
 	if req.HasDateCreated() {
-		q.SetDateCreated(req.GetDateCreated().AsTime())
+		q.SetDateCreated(written(req.GetDateCreated().AsTime()))
 	} else {
 		q.SetDateCreated(st.now())
 	}
@@ -160,7 +186,10 @@ func (st PhoneServiceServer) create(ctx context.Context, req *rstr.PhoneAddReque
 }
 
 func (s PhoneServiceServer) Add(ctx context.Context, req *rstr.PhoneAddRequest) (*rstr.Phone, error) {
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
+	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +204,7 @@ func (s PhoneServiceServer) Add(ctx context.Context, req *rstr.PhoneAddRequest) 
 	}
 
 	var stored *ent.Phone
-	if snapshotOptions(s.Rec, rstr.PhoneService_Add_FullMethodName).Value {
+	if s.images(rstr.PhoneService_Add_FullMethodName).Value {
 		q.Stored(&stored)
 	}
 
@@ -201,10 +230,11 @@ func (s PhoneServiceServer) Add(ctx context.Context, req *rstr.PhoneAddRequest) 
 	if stored != nil {
 		value = s.image(stored.Proto())
 	}
-	if err := record(ctx, s.Rec, st.Db, Change{
-		By:    rstr.PhoneService_Add_FullMethodName,
-		Key:   u.Id,
-		Value: value,
+	if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+		Entity: "roster.Phone",
+		By:     rstr.PhoneService_Add_FullMethodName,
+		Key:    u.Id,
+		Value:  value,
 	}); err != nil {
 		return nil, err
 	}
@@ -248,11 +278,7 @@ func (s phoneAddRuled) Add(ctx context.Context, req *rstr.PhoneAddRequest) (*rst
 }
 
 func (s PhoneServiceServer) Get(ctx context.Context, req *rstr.PhoneGetRequest) (*rstr.Phone, error) {
-	p, err := PhonePick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := PhonePickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -273,35 +299,35 @@ func (s PhoneServiceServer) Get(ctx context.Context, req *rstr.PhoneGetRequest) 
 }
 
 func selectPhoneKey(q *ent.PhoneQuery) {
-	q.Select(phone.FieldId)
+	q.Select(entPhone.FieldId)
 }
 
 func PhoneSelectedFields(m *rstr.PhoneSelect) []string {
 	if m.GetAll() {
-		return phone.Columns
+		return entPhone.Columns
 	}
 
-	vs := make([]string, 0, len(phone.Columns))
+	vs := make([]string, 0, len(entPhone.Columns))
 	{
-		vs = append(vs, phone.FieldId)
+		vs = append(vs, entPhone.FieldId)
 	}
 	if m.GetNumber() {
-		vs = append(vs, phone.FieldNumber)
+		vs = append(vs, entPhone.FieldNumber)
 	}
 	if m.GetKind() {
-		vs = append(vs, phone.FieldKind)
+		vs = append(vs, entPhone.FieldKind)
 	}
 	if m.GetTenantId() {
-		vs = append(vs, phone.FieldTenantId)
+		vs = append(vs, entPhone.FieldTenantId)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, phone.FieldDateUpdated)
+		vs = append(vs, entPhone.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, phone.FieldDateErased)
+		vs = append(vs, entPhone.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, phone.FieldDateCreated)
+		vs = append(vs, entPhone.FieldDateCreated)
 	}
 
 	return vs
@@ -344,6 +370,9 @@ func PhoneSelectInit(ctx context.Context, scope Scope, q *ent.PhoneQuery, m *rst
 }
 
 func (s PhoneServiceServer) Patch(ctx context.Context, req *rstr.PhonePatchRequest) (*rstr.Phone, error) {
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
 	doc, err := ormpatch.FromPatchRequest(phoneOrmEntity, req.ProtoReflect(), nil)
 	if err != nil {
 		if _, ok := status.FromError(err); ok {
@@ -390,13 +419,25 @@ func PhoneGetKey(ctx context.Context, db *ent.Client, ref *rstr.PhoneRef) (uuid.
 var phoneOrmEntity = ormpatch.MustEntityOf(rstr.File_app_phone_proto, "Phone")
 
 var phonePatchColumns = entpatch.Columns{
-	1: phone.FieldId, 2: phone.HolderColumn, 8: phone.FieldNumber, 9: phone.FieldKind, 11: phone.FieldTenantId, 13: phone.FieldDateUpdated, 14: phone.FieldDateErased, 15: phone.FieldDateCreated}
+	1: entPhone.FieldId, 2: entPhone.HolderColumn, 8: entPhone.FieldNumber, 9: entPhone.FieldKind, 11: entPhone.FieldTenantId, 13: entPhone.FieldDateUpdated, 14: entPhone.FieldDateErased, 15: entPhone.FieldDateCreated}
 
-func (s PhoneServiceServer) Apply(ctx context.Context, req *rstr.PhoneApplyRequest) (*rstr.Phone, error) {
-	if !req.HasPatch() {
-		return nil, status.Errorf(codes.InvalidArgument, "%s", ormpatch.ErrNoPatch)
+func (s PhoneServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.PhoneRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return PhoneGetKey(ctx, db, ref)
 	}
-	return s.apply(ctx, req.GetRef(), req.GetPatch(), rstr.PhoneService_Apply_FullMethodName)
+	var z uuid.UUID
+	p, err := PhonePickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.Phone.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "Phone not found")
+		}
+		return z, err
+	}
+	return v, nil
 }
 
 func (s PhoneServiceServer) apply(ctx context.Context, ref *rstr.PhoneRef, doc *patchpb.Patch, by string) (*rstr.Phone, error) {
@@ -410,6 +451,14 @@ func (s PhoneServiceServer) apply(ctx context.Context, ref *rstr.PhoneRef, doc *
 			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
 		}
 		plan = v
+		for i, u := range plan.Writes {
+			switch u.Prop.Number() {
+			case 13, 14, 15:
+				if op, ok := u.Op.(ormpatch.SetColumn); ok {
+					plan.Writes[i].Op = ormpatch.SetColumn{Value: writtenTimestamp(op.Value)}
+				}
+			}
+		}
 	}
 
 	pred, mod, err := entpatch.Build(plan, phonePatchColumns, s.Db.Dialect())
@@ -420,7 +469,7 @@ func (s PhoneServiceServer) apply(ctx context.Context, ref *rstr.PhoneRef, doc *
 		return nil, status.Errorf(codes.Internal, "%s", err)
 	}
 
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, true)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -429,19 +478,19 @@ func (s PhoneServiceServer) apply(ctx context.Context, ref *rstr.PhoneRef, doc *
 	st := s
 	st.Db = tx.Db
 
-	k, err := PhoneGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
 	at := &rstr.PhoneRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, phone.IdEQ(k))
+	p, err := s.narrow(ctx, entPhone.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
 
 	var previous *rstr.Phone
-	images := snapshotOptions(s.Rec, by)
+	images := s.images(by)
 	if images.Previous && mod != nil {
 		u, err := st.snapshot(ctx, p, true)
 		if err != nil {
@@ -476,7 +525,11 @@ func (s PhoneServiceServer) apply(ctx context.Context, ref *rstr.PhoneRef, doc *
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -510,7 +563,8 @@ func (s PhoneServiceServer) apply(ctx context.Context, ref *rstr.PhoneRef, doc *
 		if images.Value {
 			value = s.image(out)
 		}
-		if err := record(ctx, s.Rec, st.Db, Change{
+		if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+			Entity:   "roster.Phone",
 			By:       by,
 			Key:      k,
 			Patch:    doc,
@@ -527,16 +581,15 @@ func (s PhoneServiceServer) apply(ctx context.Context, ref *rstr.PhoneRef, doc *
 }
 
 func (s PhoneServiceServer) Erase(ctx context.Context, req *rstr.PhoneRef) (*rstr.PhoneEraseResponse, error) {
-	p, err := PhonePick(req)
-	if err != nil {
-		return nil, err
+	if s.admission != nil {
+		ctx = request(ctx, req)
 	}
-	p, err = s.narrow(ctx, p)
+	p, err := PhonePickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -547,14 +600,14 @@ func (s PhoneServiceServer) Erase(ctx context.Context, req *rstr.PhoneRef) (*rst
 
 	var k any
 	var previous *rstr.Phone
-	if s.Rec != nil {
-		images := snapshotOptions(s.Rec, rstr.PhoneService_Erase_FullMethodName)
+	if s.Rec != nil || s.admission != nil {
+		images := s.images(rstr.PhoneService_Erase_FullMethodName)
 		var v *ent.Phone
 		var err error
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Phone.Query().Where(p).Select(phone.FieldId).Only(ctx)
+			v, err = st.Db.Phone.Query().Where(p).Select(entPhone.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -567,19 +620,24 @@ func (s PhoneServiceServer) Erase(ctx context.Context, req *rstr.PhoneRef) (*rst
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = phone.And(p, phone.IdEQ(v.Id))
+		p = entPhone.And(p, entPhone.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.Phone.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if n > 0 {
-		if err := record(ctx, s.Rec, st.Db, Change{
+		if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+			Entity:   "roster.Phone",
 			By:       rstr.PhoneService_Erase_FullMethodName,
 			Key:      k,
 			Previous: previous,
@@ -611,7 +669,7 @@ func PhonePick(req *rstr.PhoneRef) (predicate.Phone, error) {
 		return nil, err
 	}
 
-	return phone.And(phone.DateErasedIsNil(), p), nil
+	return entPhone.And(entPhone.DateErasedIsNil(), p), nil
 }
 
 func pickPhone(req *rstr.PhoneRef) (predicate.Phone, error) {
@@ -620,7 +678,7 @@ func pickPhone(req *rstr.PhoneRef) (predicate.Phone, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return phone.IdEQ(v), nil
+			return entPhone.IdEQ(v), nil
 		}
 	case rstr.PhoneRef_Number_case:
 		k := req.GetNumber()
@@ -628,14 +686,39 @@ func pickPhone(req *rstr.PhoneRef) (predicate.Phone, error) {
 		if p, err := HolderPick(k.GetHolder()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "number.holder: %s", err)
 		} else {
-			ps = append(ps, phone.HasHolderWith(p))
+			ps = append(ps, entPhone.HasHolderWith(p))
 		}
-		ps = append(ps, phone.NumberEQ(k.GetNumber()))
-		ps = append(ps, phone.KindEQ(k.GetKind()))
-		return phone.And(ps...), nil
+		ps = append(ps, entPhone.NumberEQ(k.GetNumber()))
+		ps = append(ps, entPhone.KindEQ(k.GetKind()))
+		return entPhone.And(ps...), nil
 	case rstr.PhoneRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Phone")
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// PhonePickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a Phone is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func PhonePickWithin(ctx context.Context, scope Scope, req *rstr.PhoneRef) (predicate.Phone, error) {
+	p, err := PhonePick(req)
+	if err != nil {
+		return nil, err
+	}
+	switch req.WhichKey() {
+	case rstr.PhoneRef_Number_case:
+		k := req.GetNumber()
+		ps := []predicate.Phone{}
+		if p, err := HolderPickWithin(ctx, scope, k.GetHolder()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entPhone.HasHolderWith(p))
+		}
+		ps = append(ps, entPhone.NumberEQ(k.GetNumber()))
+		ps = append(ps, entPhone.KindEQ(k.GetKind()))
+		p = entPhone.And(ps...)
+	}
+	return PhoneNarrow(ctx, scope, p)
 }

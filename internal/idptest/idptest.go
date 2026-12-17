@@ -6,6 +6,24 @@
 // rows, so both need one of these, and a second copy would be the thing
 // `arrives` exists to prevent one directory down.
 //
+// It is the providers roster signs people in through, made up: Microsoft's
+// `/common` and its `tid`, a userinfo endpoint and a picture behind it,
+// GitHub, an issuer that answers whatever a test tells it ([Idp.Claims],
+// [Idp.Answer], [Idp.Sign]), and counters of what roster asked
+// ([Idp.Exchanges], [Idp.Photos]). `login`, `arrives` and `account` use every
+// one of those.
+//
+// And it is roster's alone, because as an issuer for a relying party's tests
+// it holds a client to little: PKCE is checked only where a challenge was
+// sent, there is one code and it is never spent, a secret is checked only
+// where a test gave it one ([Idp.Secret]), and a sign-out is redirected
+// anywhere. An app's tests of its own sign-in stand up
+// payday's `auth/authoidc/oidctest`, which holds a client to what a real
+// issuer does -- an exact redirect, PKCE for every client, a code spent once,
+// the secret in the header only, a sign-out only to a registered address --
+// and has none of the providers above. For a while this was exported, for
+// want of that one (#712).
+//
 // It is `internal` and it is only ever imported by a `_test` package: the
 // consumer rule in `scripts/test.sh` reads a package's own imports, and what it
 // is about is an app reaching roster around the wire rather than a test
@@ -68,6 +86,13 @@ type Idp struct {
 	// Exchanges counts the requests its token endpoint was sent, answered or
 	// not: a code that reached it reached it, whatever it then said.
 	Exchanges atomic.Int32
+
+	// Secret is the client secret its token endpoint demands, as a
+	// confidential client's provider does: in the `authorization` header
+	// (`client_secret_basic`) or in the form (`client_secret_post`), either of
+	// which a provider may take (RFC 6749 § 2.3.1). Empty demands none, which
+	// is a public client's.
+	Secret string
 
 	// Refuse, when set, is why the token endpoint turns the next code down
 	// (`invalid_grant`) -- a code that expired, or was already redeemed, at a
@@ -135,6 +160,25 @@ func heldTo(asked url.Values, form url.Values) string {
 	}
 
 	return ""
+}
+
+// authenticated is whether a token request carries the client's id and
+// secret, in the header or in the form, and not both.
+func authenticated(r *http.Request, client, secret string) bool {
+	id, given, basic := r.BasicAuth()
+	posted := r.PostForm.Get("client_secret")
+	if basic && posted != "" {
+		return false
+	}
+	if basic {
+		// Form-encoded inside the header, as RFC 6749 § 2.3.1 says.
+		id, _ = url.QueryUnescape(id)
+		given, _ = url.QueryUnescape(given)
+	} else {
+		id, given = r.PostForm.Get("client_id"), posted
+	}
+
+	return id == client && given == secret
 }
 
 // AccessToken is the one the token endpoint hands out, which `/userinfo` and
@@ -236,6 +280,13 @@ func New(t *testing.T, audience string) *Idp {
 		why := heldTo(asked, r.PostForm)
 		if unissued {
 			why = "no authorization code was issued"
+		}
+		if p.Secret != "" && !authenticated(r, p.Audience, p.Secret) {
+			w.Header().Set("content-type", "application/json")
+			w.WriteHeader(http.StatusUnauthorized)
+			_ = json.NewEncoder(w).Encode(map[string]any{"error": "invalid_client", "error_description": "the client did not authenticate"})
+
+			return
 		}
 		if p.Refuse != "" {
 			why = p.Refuse

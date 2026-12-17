@@ -14,6 +14,8 @@ const (
 	FieldId = "id"
 	// FieldAlias holds the string denoting the alias field in the database.
 	FieldAlias = "alias"
+	// FieldName holds the string denoting the name field in the database.
+	FieldName = "name"
 	// FieldDesc holds the string denoting the desc field in the database.
 	FieldDesc = "desc"
 	// FieldMethods holds the string denoting the methods field in the database.
@@ -22,10 +24,14 @@ const (
 	FieldSecret = "secret"
 	// FieldDateUsed holds the string denoting the date_used field in the database.
 	FieldDateUsed = "date_used"
-	// FieldDateExpires holds the string denoting the date_expires field in the database.
-	FieldDateExpires = "date_expires"
+	// FieldDateExpired holds the string denoting the date_expired field in the database.
+	FieldDateExpired = "date_expired"
+	// FieldDateRevoked holds the string denoting the date_revoked field in the database.
+	FieldDateRevoked = "date_revoked"
 	// FieldDateAuthenticated holds the string denoting the date_authenticated field in the database.
 	FieldDateAuthenticated = "date_authenticated"
+	// FieldScope holds the string denoting the scope field in the database.
+	FieldScope = "scope"
 	// FieldDateUpdated holds the string denoting the date_updated field in the database.
 	FieldDateUpdated = "date_updated"
 	// FieldDateErased holds the string denoting the date_erased field in the database.
@@ -34,8 +40,12 @@ const (
 	FieldDateCreated = "date_created"
 	// FieldHolderId holds the string denoting the holder_id field in the database.
 	FieldHolderId = "holder_id"
+	// FieldAppId holds the string denoting the app_id field in the database.
+	FieldAppId = "app_id"
 	// EdgeHolder holds the string denoting the holder edge name in mutations.
 	EdgeHolder = "holder"
+	// EdgeApp holds the string denoting the app edge name in mutations.
+	EdgeApp = "app"
 	// Table holds the table name of the apikey in the database.
 	Table = "apikey"
 	// HolderTable is the table that holds the holder relation/edge.
@@ -45,22 +55,33 @@ const (
 	HolderInverseTable = "holder"
 	// HolderColumn is the table column denoting the holder relation/edge.
 	HolderColumn = "holder_id"
+	// AppTable is the table that holds the app relation/edge.
+	AppTable = "apikey"
+	// AppInverseTable is the table name for the Holder entity.
+	// It exists in this package in order to avoid circular dependency with the "holder" package.
+	AppInverseTable = "holder"
+	// AppColumn is the table column denoting the app relation/edge.
+	AppColumn = "app_id"
 )
 
 // Columns holds all SQL columns for apikey fields.
 var Columns = []string{
 	FieldId,
 	FieldAlias,
+	FieldName,
 	FieldDesc,
 	FieldMethods,
 	FieldSecret,
 	FieldDateUsed,
-	FieldDateExpires,
+	FieldDateExpired,
+	FieldDateRevoked,
 	FieldDateAuthenticated,
+	FieldScope,
 	FieldDateUpdated,
 	FieldDateErased,
 	FieldDateCreated,
 	FieldHolderId,
+	FieldAppId,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -72,6 +93,13 @@ func ValidColumn(column string) bool {
 	}
 	return false
 }
+
+var (
+	// DefaultName holds the default value on creation for the "name" field.
+	DefaultName string
+	// DefaultScope holds the default value on creation for the "scope" field.
+	DefaultScope string
+)
 
 // OrderOption defines the ordering options for the ApiKey queries.
 type OrderOption func(*sql.Selector)
@@ -86,6 +114,11 @@ func ByAlias(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAlias, opts...).ToFunc()
 }
 
+// ByName orders the results by the name field.
+func ByName(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldName, opts...).ToFunc()
+}
+
 // ByDesc orders the results by the desc field.
 func ByDesc(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDesc, opts...).ToFunc()
@@ -96,14 +129,24 @@ func ByDateUsed(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDateUsed, opts...).ToFunc()
 }
 
-// ByDateExpires orders the results by the date_expires field.
-func ByDateExpires(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldDateExpires, opts...).ToFunc()
+// ByDateExpired orders the results by the date_expired field.
+func ByDateExpired(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDateExpired, opts...).ToFunc()
+}
+
+// ByDateRevoked orders the results by the date_revoked field.
+func ByDateRevoked(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDateRevoked, opts...).ToFunc()
 }
 
 // ByDateAuthenticated orders the results by the date_authenticated field.
 func ByDateAuthenticated(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDateAuthenticated, opts...).ToFunc()
+}
+
+// ByScope orders the results by the scope field.
+func ByScope(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldScope, opts...).ToFunc()
 }
 
 // ByDateUpdated orders the results by the date_updated field.
@@ -126,10 +169,22 @@ func ByHolderId(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldHolderId, opts...).ToFunc()
 }
 
+// ByAppId orders the results by the app_id field.
+func ByAppId(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAppId, opts...).ToFunc()
+}
+
 // ByHolderField orders the results by holder field.
 func ByHolderField(field string, opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
 		sqlgraph.OrderByNeighborTerms(s, newHolderStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByAppField orders the results by app field.
+func ByAppField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAppStep(), sql.OrderByField(field, opts...))
 	}
 }
 func newHolderStep() *sqlgraph.Step {
@@ -137,5 +192,12 @@ func newHolderStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldId),
 		sqlgraph.To(HolderInverseTable, FieldId),
 		sqlgraph.Edge(sqlgraph.M2O, false, HolderTable, HolderColumn),
+	)
+}
+func newAppStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldId),
+		sqlgraph.To(AppInverseTable, FieldId),
+		sqlgraph.Edge(sqlgraph.M2O, false, AppTable, AppColumn),
 	)
 }

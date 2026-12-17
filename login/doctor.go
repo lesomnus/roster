@@ -2,6 +2,8 @@ package login
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -144,6 +146,18 @@ func deviceOnly(v *hydraClient) bool {
 	return slices.Contains(v.Grants, DeviceGrant) && !slices.Contains(v.Grants, "authorization_code")
 }
 
+// terminal is whether a client is a terminal's: a **public** one with a
+// [loopback] callback, which is a command line that signs somebody in through
+// their browser and is sent back to the port it opened (`docs/login.md`, *A
+// command line*).
+//
+// What that changes is the sign-out. A terminal signs out by revoking the
+// refresh token it keeps, and asks the issuer to end no browser's session, so
+// a `post_logout_redirect_uris` would be a URL nothing ever comes back to.
+func terminal(v *hydraClient) bool {
+	return v.AuthMethod == PublicAuthMethod && slices.ContainsFunc(v.Redirects, loopback)
+}
+
 // hydraClient is what the admin API says about a registered client. It is the
 // whole document rather than the two fields the flow needs, because what this
 // checks is the fields nothing else reads.
@@ -171,6 +185,13 @@ func Doctor(ctx context.Context, hydra, public string, header http.Header, whose
 	// One registered client, for the probes below: what Hydra was **told** can
 	// only be found out by asking it to do something, and asking it to start a
 	// flow needs a client and one of its own redirect URIs.
+	//
+	// A client that can start the flow, too: the `authorization_code` grant
+	// and a redirect. This took the first client that had a redirect, and
+	// one of the device grant alone is refused by Hydra before it decides
+	// where to send anybody -- at the client's own redirect, which is no
+	// fallback -- so with such a client first, a `urls.login` that pointed
+	// nowhere passed.
 	var sample *hydraClient
 
 	// Every client Hydra holds, and no list to compare against.
@@ -194,7 +215,7 @@ func Doctor(ctx context.Context, hydra, public string, header http.Header, whose
 			return nil, err
 		}
 
-		if sample == nil && v != nil && len(v.Redirects) > 0 {
+		if sample == nil && v != nil && len(v.Redirects) > 0 && slices.Contains(v.Grants, "authorization_code") {
 			sample = v
 		}
 
@@ -266,8 +287,17 @@ func ambiguous(ctx context.Context, whose Whose, id string, v *hydraClient) []Fi
 		}}
 	}
 
+	// A loopback address is not asked about: the Login App reads no tenant off
+	// one ([loopback]), so a `Host` row that claims `127.0.0.1` would make it a
+	// tenant here and nowhere else.
 	seen := map[string]bool{}
+	loopbacks := false
 	for _, u := range v.Redirects {
+		if loopback(u) {
+			loopbacks = true
+
+			continue
+		}
 		h := front.Hostname(hostOf(u))
 		if h == "" {
 			continue
@@ -281,6 +311,15 @@ func ambiguous(ctx context.Context, whose Whose, id string, v *hydraClient) []Fi
 
 	switch len(seen) {
 	case 0:
+		if loopbacks {
+			return []Finding{{
+				Severity: Broken,
+				About:    id,
+				What:     "no tenant answers at any of its redirect_uris, and a loopback address names none",
+				Costs:    "every flow raised for it reaches a page saying the login is not working; a command line registers its loopback address beside a redirect at the tenant's own host, which is what says whose it is",
+			}}
+		}
+
 		return []Finding{{
 			Severity: Broken,
 			About:    id,
@@ -388,7 +427,10 @@ func check(id string, v *hydraClient) []Finding {
 	// differently. Signing out is a browser ending a session it holds, and a
 	// device holds none: what it has is a token that runs out. A row here would
 	// be advice to register a URL nothing will ever redirect to.
-	if !device && len(v.AfterOut) == 0 {
+	//
+	// A terminal is exempt for the same reason: it ends its sign-in by revoking
+	// its refresh token, and no browser comes back to it ([terminal]).
+	if !device && !terminal(v) && len(v.AfterOut) == 0 {
 		add(Fragile, "it has no post_logout_redirect_uris",
 			"an app that sends an id_token_hint to come back here is refused; one that does not lands on urls.post_logout_redirect")
 	}
@@ -482,17 +524,33 @@ func told(ctx context.Context, public string, sample *hydraClient) []Finding {
 	// And where a browser is sent to sign in. It needs a client and one of its
 	// own redirect URIs, because Hydra refuses the request before it decides
 	// where to send anybody.
-	if sample != nil {
-		u := fmt.Sprintf("%s/oauth2/auth?client_id=%s&response_type=code&scope=openid&state=%s&redirect_uri=%s",
-			public, url.QueryEscape(sample.Id), "roster-login-doctor-probe", url.QueryEscape(sample.Redirects[0]))
-		if to, err := at(u); err == nil && isFallback(to) {
-			add(Broken, "urls.login does not point at this app",
-				"a browser sent here to sign in lands on hydra's fallback page instead of a form")
-		}
+	//
+	// With a PKCE challenge, which a confidential client may send and a
+	// public one must where Hydra enforces it -- as it may for every client.
+	// Without one, either of those was refused at the client's redirect, and
+	// that read as `urls.login` being fine. Nothing redeems the code, so the
+	// verifier is a constant.
+	if sample == nil {
+		add(Fragile, "where urls.login sends a browser was not checked: no client has the authorization_code grant and a redirect to start a flow with",
+			"a urls.login that does not point at this app is not found here; a deployment of device clients alone is told it by the first sign-in instead")
+
+		return out
+	}
+	sum := sha256.Sum256([]byte(probeVerifier))
+	u := fmt.Sprintf("%s/oauth2/auth?client_id=%s&response_type=code&scope=openid&state=%s&redirect_uri=%s&code_challenge=%s&code_challenge_method=S256",
+		public, url.QueryEscape(sample.Id), "roster-login-doctor-probe", url.QueryEscape(sample.Redirects[0]),
+		base64.RawURLEncoding.EncodeToString(sum[:]))
+	if to, err := at(u); err == nil && isFallback(to) {
+		add(Broken, "urls.login does not point at this app",
+			"a browser sent here to sign in lands on hydra's fallback page instead of a form")
 	}
 
 	return out
 }
+
+// probeVerifier is the PKCE verifier of the flow [told] starts and nobody
+// finishes: RFC 7636's length, and no secret, since no code is redeemed.
+const probeVerifier = "roster-login-doctor-probe-verifier-of-a-flow-nobody-finishes"
 
 // isFallback is Hydra answering with a page of its own because it was told
 // nowhere to send the browser.

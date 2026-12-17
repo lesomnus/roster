@@ -3,7 +3,7 @@
 // # Why the join is roster's and not a page's
 //
 // Every part of the answer is readable on its own. What is not is the
-// **union**: which Rpcs somebody effectively holds is bindings, plus the groups
+// **union**: which RPCs somebody effectively holds is bindings, plus the groups
 // carrying bindings, plus a role held in a team, and an app that added those up
 // from the parts would be a second implementation of `gate.Policy` -- one that
 // decides what to show, drifting from the one that decides what is allowed.
@@ -42,7 +42,6 @@ import (
 
 	"github.com/protobuf-orm/ent/dialect"
 	"github.com/protobuf-orm/protoc-gen-orm-ent/runtime/enttx"
-	"github.com/protobuf-orm/protoc-gen-orm-ent/runtime/entuuid"
 
 	"github.com/lesomnus/roster/internal/ent"
 	"github.com/lesomnus/roster/internal/ent/apikey"
@@ -60,6 +59,7 @@ import (
 	"github.com/lesomnus/roster/internal/ent/tenant"
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/keys"
+	"github.com/lesomnus/roster/server/pd"
 )
 
 // Held is the union `gate.Policy` enforces, asked here so that what a page
@@ -69,10 +69,11 @@ import (
 // already reads it, and a second implementation of one question is two that
 // drift.
 //
-// The methods are in the order of their spelling. The sites are each said
+// The methods are in the order of their spelling. The sites, and the apps a
+// binding of roster's that reaches them is for (`Binding.app`), are each said
 // once, in the order of their identifiers, which is the order they were made
 // in.
-type Held func(ctx context.Context, who pdid.Id) (methods []string, sites []pdid.Id, every bool, err error)
+type Held func(ctx context.Context, who pdid.Id) (methods []string, sites, apps []pdid.Id, every bool, err error)
 
 // Own is what somebody may call about their own account and nobody else's:
 // what the gate lets through for everybody of their tenant, by its
@@ -86,16 +87,14 @@ type Server struct {
 	held Held
 	own  Own
 
-	// walled is the stack the two writes go through: `Unlink` and
-	// `SignOutEverywhere`, the waived ones. What a person does beyond those is
-	// the entity's verb with their own reference, and not this service's.
-	//
+	// walled is the stack the writes go through: `SignOutEverywhere` and
+	// `Leave`, the waived ones. What a person does beyond those is the
+	// entity's verb with their own reference, and not this service's.
 	//
 	// The reads here go to ent because the missing subject has already narrowed
 	// them and there is nothing left for a wall to do. A write is different: the
-	// rules that make one safe -- refusing the removal of somebody's only way in
-	// -- live in a layer, and going around them would be a button that locks
-	// somebody out of their own account.
+	// rules that make one safe live in a layer, and going around them would be
+	// a button that does what no rule allowed.
 	//
 	// Nil is a server that answers and does not write, which is what `cmd`
 	// hands the admin port and what a caller gets `Unimplemented` from.
@@ -136,10 +135,22 @@ func (s *Server) Get(ctx context.Context, _ *app.MeGetRequest) (*app.MeGetRespon
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "who is asking?")
 	}
+	if f.Actor.Domain() == pd.ApiKeyDomain {
+		// A deployment's key is answered as the key itself, and is nobody's
+		// row of a tenant until a request names one and the tenant's
+		// nominee answers for it. Said as what it is: it was answered the
+		// sentence below, written for somebody erased between two lines, to
+		// every deployment key there is.
+		return nil, status.Error(codes.NotFound,
+			"this credential is a deployment's key, and is nobody of a tenant until it names one")
+	}
 
+	// What this answers of their row and their tenant's, and nothing else:
+	// a holder's row carries the app's `data` and a portrait besides.
 	v, err := s.db.Holder.Query().
 		Where(holder.IdEQ(f.Actor.Uuid())).
-		WithTenant().
+		Select(holder.FieldAlias, holder.FieldName, holder.FieldProfile, holder.FieldTenantId).
+		WithTenant(func(q *ent.TenantQuery) { q.Select(tenant.FieldId) }).
 		Only(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
@@ -156,7 +167,7 @@ func (s *Server) Get(ctx context.Context, _ *app.MeGetRequest) (*app.MeGetRespon
 		Id:     f.Actor.Bytes(),
 		Tenant: f.Tenant.Bytes(),
 		Alias:  v.Alias,
-		Name:   called(v),
+		Name:   called(v.Profile, v.Name),
 	}
 
 	if res.Emails, err = s.emails(ctx, f.Actor); err != nil {
@@ -178,13 +189,13 @@ func (s *Server) Get(ctx context.Context, _ *app.MeGetRequest) (*app.MeGetRespon
 		return nil, err
 	}
 	if v.Edges.Tenant != nil {
-		if res.ProvisionedThrough, err = s.directoryOf(ctx, v); err != nil {
+		if res.ProvisionedThrough, err = s.directoryOf(ctx, v.Edges.Tenant.Id, v.Id); err != nil {
 			return nil, err
 		}
 	}
 
 	if s.held != nil {
-		ms, sites, every, err := s.held(ctx, f.Actor)
+		ms, sites, apps, every, err := s.held(ctx, f.Actor)
 		if err != nil {
 			return nil, err
 		}
@@ -201,7 +212,11 @@ func (s *Server) Get(ctx context.Context, _ *app.MeGetRequest) (*app.MeGetRespon
 		//
 		// `frame.Whole` allows everything, so somebody signing in the ordinary
 		// way sees no difference.
-		res.Methods = meet(ms, f.Grant)
+		//
+		// As the credential named it ([keys.Named]): a key may end itself
+		// whatever its list says, and that is not something it holds.
+		grant := keys.Named(f)
+		res.Methods = meet(ms, grant)
 
 		// And what is theirs to do to their own account, said apart: it
 		// reaches nobody else, and `methods` is what does.
@@ -210,7 +225,7 @@ func (s *Server) Get(ctx context.Context, _ *app.MeGetRequest) (*app.MeGetRespon
 			if err != nil {
 				return nil, err
 			}
-			res.Own = meet(theirs, f.Grant)
+			res.Own = meet(theirs, grant)
 		}
 
 		// Each site once, in the order of their identifiers: [Held] says it
@@ -218,6 +233,12 @@ func (s *Server) Get(ctx context.Context, _ *app.MeGetRequest) (*app.MeGetRespon
 		res.EverySite = every
 		for _, k := range sites {
 			res.Sites = append(res.Sites, k.Bytes())
+		}
+
+		// And which apps what of `methods` is held for one app is for: over
+		// that app's rows alone (`Binding.app`).
+		for _, k := range apps {
+			res.Apps = append(res.Apps, k.Bytes())
 		}
 	}
 
@@ -238,12 +259,12 @@ func (s *Server) Get(ctx context.Context, _ *app.MeGetRequest) (*app.MeGetRespon
 // So it is the display name where there is one, and what they were added as
 // where there is none -- which is how a directory is answered the same
 // question (`scim/user.go`).
-func called(v *ent.Holder) string {
-	if n := v.Profile.GetDisplayName(); n != "" {
+func called(profile *app.Profile, name string) string {
+	if n := profile.GetDisplayName(); n != "" {
 		return n
 	}
 
-	return v.Name
+	return name
 }
 
 // emails is every address roster holds for them, verified or not: the ones
@@ -356,6 +377,9 @@ func (s *Server) teams(ctx context.Context, who pdid.Id) ([]*app.MeTeam, error) 
 		}
 		if v.Edges.Role != nil {
 			m.Role = v.Edges.Role.Alias
+		}
+		if v.DateAppointed != nil {
+			m.DateAppointed = timestamppb.New(*v.DateAppointed)
 		}
 
 		out = append(out, m.Build())
@@ -494,11 +518,11 @@ func (s *Server) credentials(ctx context.Context, who pdid.Id) ([]*app.SignInCre
 		if v.DateRotated != nil {
 			c.DateRotated = timestamppb.New(*v.DateRotated)
 		}
-		if v.DateLocked != nil && v.DateLocked.After(time.Now()) {
+		if v.DateUnlocked != nil && v.DateUnlocked.After(time.Now()) {
 			// Only while it is closed. A stamp left over from a lockout that
 			// has expired would put "locked until" on a page for an account
 			// somebody can sign into right now.
-			c.DateLocked = timestamppb.New(*v.DateLocked)
+			c.DateUnlocked = timestamppb.New(*v.DateUnlocked)
 		}
 
 		out = append(out, c.Build())
@@ -521,6 +545,7 @@ func (s *Server) credentials(ctx context.Context, who pdid.Id) ([]*app.SignInCre
 func (s *Server) keys(ctx context.Context, who pdid.Id) ([]*app.SignInKey, error) {
 	vs, err := s.db.ApiKey.Query().
 		Where(apikey.DateErasedIsNil(), apikey.HasHolderWith(holder.IdEQ(who.Uuid()))).
+		WithApp(func(q *ent.HolderQuery) { q.Select(holder.FieldAlias) }).
 		Order(apikey.ByDateCreated(), apikey.ById()).
 		All(ctx)
 	if err != nil {
@@ -532,73 +557,33 @@ func (s *Server) keys(ctx context.Context, who pdid.Id) ([]*app.SignInKey, error
 		k := app.SignInKey_builder{
 			Id:      v.Id[:],
 			Alias:   v.Alias,
+			Name:    v.Name,
 			Methods: v.Methods,
 		}
-		if v.DateExpires != nil {
-			k.DateExpires = timestamppb.New(*v.DateExpires)
+		if v.DateExpired != nil {
+			k.DateExpired = timestamppb.New(*v.DateExpired)
+		}
+		if v.DateRevoked != nil {
+			k.DateRevoked = timestamppb.New(*v.DateRevoked)
 		}
 		if v.DateUsed != nil {
 			k.DateUsed = timestamppb.New(*v.DateUsed)
+		}
+		if v.AppId != uuid.Nil() {
+			// The app it is spent at (`ApiKey.app`), and none for roster's.
+			k.App = v.AppId[:]
+			if a := v.Edges.App; a != nil {
+				k.AppAlias = a.Alias
+			}
+
+			// And the app's word about it, as it was given (`ApiKey.scope`).
+			k.Scope = v.Scope
 		}
 
 		out = append(out, k.Build())
 	}
 
 	return out, nil
-}
-
-// Unlink removes one of the caller's own ways in.
-//
-// # A which, never a whose
-//
-// The identifier names one of **their** rows and the query says so: the read
-// that finds it is narrowed by the caller before it is narrowed by the
-// identifier, so one that belongs to somebody else is `NotFound` rather than
-// refused. Told apart, this would answer whether an identity exists.
-//
-// # And it goes through the stack rather than around it
-//
-// Unlike everything else in this file. The read here goes to ent because there
-// is nothing to narrow that the missing subject has not already narrowed; the
-// **write** has a rule on it -- `server/core` refuses the removal of somebody's
-// only way in -- and that rule lives in a layer. Going around it would be a
-// button that locks somebody out of their own account.
-func (s *Server) Unlink(ctx context.Context, req *app.MeUnlinkRequest) (*app.MeUnlinkResponse, error) {
-	f, ok := frame.From(ctx)
-	if !ok {
-		return nil, status.Error(codes.Unauthenticated, "who is asking?")
-	}
-	if s.walled == nil {
-		return nil, status.Error(codes.Unimplemented, "this server cannot write")
-	}
-
-	id, err := entuuid.FromBytes(req.GetId())
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
-	}
-
-	// Theirs, or nothing. The holder is the first predicate and the identifier
-	// the second, which is the order that makes the answer about the caller.
-	n, err := s.db.Identity.Query().
-		Where(
-			identity.DateErasedIsNil(),
-			identity.HasHolderWith(holder.IdEQ(f.Actor.Uuid())),
-			identity.IdEQ(id),
-		).
-		Count(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if n == 0 {
-		return nil, status.Error(codes.NotFound, "no such way in")
-	}
-
-	if _, err := s.walled.Identity().Erase(ctx,
-		app.IdentityRef_builder{Id: req.GetId()}.Build()); err != nil {
-		return nil, err
-	}
-
-	return app.MeUnlinkResponse_builder{}.Build(), nil
 }
 
 // SignOutEverywhere voids everything issued to the caller before now.
@@ -735,26 +720,39 @@ func (s *Server) Depart(ctx context.Context, confirm string, proved func(context
 	return s.erase(ctx, me)
 }
 
+// leaving is what the rules of leaving read of somebody and their tenant,
+// and all that is read: [Server.leaver] fetches these columns and no others.
+type leaving struct {
+	id     uuid.UUID
+	alias  string
+	labels map[string]string
+
+	// Whether their tenant is held, which stops the forget clock (#105).
+	held bool
+}
+
 // leaver is somebody about to leave, read, once their tenant has said it lets
 // them -- the first two of [Server.Leave]'s rules, which are about the person
 // and their tenant and not about the call.
-func (s *Server) leaver(ctx context.Context, who pdid.Id) (*ent.Holder, error) {
+func (s *Server) leaver(ctx context.Context, who pdid.Id) (leaving, error) {
 	me, err := s.db.Holder.Query().
 		Where(holder.IdEQ(who.Uuid()), holder.DateErasedIsNil()).
-		WithTenant().
+		Select(holder.FieldAlias, holder.FieldLabels, holder.FieldTenantId).
+		WithTenant(func(q *ent.TenantQuery) { q.Select(tenant.FieldConfig, tenant.FieldDateHeld) }).
 		Only(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
-			return nil, status.Error(codes.NotFound, "there is no such person any more")
+			return leaving{}, status.Error(codes.NotFound, "there is no such person any more")
 		}
 
-		return nil, err
+		return leaving{}, err
 	}
 
 	// The tenant's to offer, and off unless it said so: a directory a company
 	// provisions is the company's to empty. See `TenantConfig.leave`.
-	if t := me.Edges.Tenant; t == nil || !t.Config.GetLeave() {
-		return nil, status.Error(codes.PermissionDenied,
+	t := me.Edges.Tenant
+	if t == nil || !t.Config.GetLeave() {
+		return leaving{}, status.Error(codes.PermissionDenied,
 			"your organisation does not let its people delete their own account here; whoever runs it can")
 	}
 
@@ -762,23 +760,23 @@ func (s *Server) leaver(ctx context.Context, who pdid.Id) (*ent.Holder, error) {
 	// directory says when they leave. One who erased themselves would be
 	// somebody it can neither find nor make again until they are forgotten --
 	// and then makes again, with nothing of theirs.
-	by, err := s.directoryOf(ctx, me)
+	by, err := s.directoryOf(ctx, t.Id, me.Id)
 	if err != nil {
-		return nil, err
+		return leaving{}, err
 	}
 	if by != "" {
-		return nil, status.Errorf(codes.PermissionDenied,
+		return leaving{}, status.Errorf(codes.PermissionDenied,
 			"your organisation's directory keeps your account, through %s, and says when you leave; whoever runs it can", by)
 	}
 
-	return me, nil
+	return leaving{id: me.Id, alias: me.Alias, labels: me.Labels, held: t.DateHeld != nil}, nil
 }
 
 // meant is the last two of the rules: the alias typed, so that nothing does
 // this by accident, and no file declaring the row.
-func meant(me *ent.Holder, confirm string) error {
-	if confirm != me.Alias {
-		return pderr.Invalidf("confirm", "your alias, %q, as it is: that this is meant", me.Alias)
+func meant(me leaving, confirm string) error {
+	if confirm != me.alias {
+		return pderr.Invalidf("confirm", "your alias, %q, as it is: that this is meant", me.alias)
 	}
 
 	return declared(me)
@@ -788,8 +786,8 @@ func meant(me *ent.Holder, confirm string) error {
 // `HolderService.Erase`'s rule -- asked here first, among the rules about the
 // person, so that it is said before a proof is spent on a leaving that will
 // be refused ([Server.Depart], [Server.MayLeave]).
-func declared(me *ent.Holder) error {
-	if by, ok := me.Labels[declaredBy]; ok {
+func declared(me leaving) error {
+	if by, ok := me.labels[declaredBy]; ok {
 		return status.Errorf(codes.FailedPrecondition,
 			"this account is declared in %s and is removed from there, not here", by)
 	}
@@ -812,8 +810,8 @@ func declared(me *ent.Holder) error {
 // sign-in the call came with included; and they are who has to give it to
 // somebody else. A refusal at the erase, that one or any other, now leaves
 // them as they were.
-func (s *Server) erase(ctx context.Context, me *ent.Holder) (*app.MeLeaveResponse, error) {
-	ref := app.HolderRef_builder{Id: pdid.Id(me.Id).Bytes()}.Build()
+func (s *Server) erase(ctx context.Context, me leaving) (*app.MeLeaveResponse, error) {
+	ref := app.HolderRef_builder{Id: pdid.Id(me.id).Bytes()}.Build()
 
 	// The stack again, on a transaction of this call's own, which is what an
 	// RPC that writes several rows as one does (`cmd/init.go`): every rule the
@@ -849,29 +847,46 @@ func (s *Server) erase(ctx context.Context, me *ent.Holder) (*app.MeLeaveRespons
 		// Somebody else erased them between the read above and this.
 		return nil, status.Error(codes.NotFound, "there is no such person any more")
 	}
+
+	// When the erase stamped them, read in its transaction: an erase answers
+	// whether it erased and not when, and the moment this call came back to
+	// was a later one than the row keeps, by as long as the two writes took.
+	// What they are told is what a read of them gives, and what the forget
+	// clock is counted from (`forget.Due`).
+	erased, err := ent.NewClient(ent.Driver(drv)).Holder.Query().
+		Where(holder.IdEQ(me.id)).
+		Select(holder.FieldDateErased).
+		Only(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if erased.DateErased == nil {
+		return nil, status.Error(codes.NotFound, "there is no such person any more")
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 
-	at := time.Now()
+	at := *erased.DateErased
 	out := app.MeLeaveResponse_builder{DateErased: timestamppb.New(at)}.Build()
 	// A hold on the tenant stops the forget clock for its people (#105), so a
 	// date said now would be a promise the hold is there to break.
-	if s.forgetAfter > 0 && me.Edges.Tenant.DateHeld == nil {
+	if s.forgetAfter > 0 && !me.held {
 		out.SetDateForgotten(timestamppb.New(at.Add(s.forgetAfter)))
 	}
 
 	return out, nil
 }
 
-// directoryOf is the connection somebody's tenant's directory provisions them
-// through, and empty when it provisions nobody or not them. The people a
+// directoryOf is the connection the directory of tenant `of` provisions
+// somebody of it, `who`, through, and empty when it provisions nobody or not
+// them. The people a
 // directory speaks for are the ones who sign in through that connection
 // (`server/core/directory.go`), whether it made them or found them there.
-func (s *Server) directoryOf(ctx context.Context, who *ent.Holder) (string, error) {
+func (s *Server) directoryOf(ctx context.Context, of, who uuid.UUID) (string, error) {
 	names, err := s.db.Connection.Query().
 		Where(
-			connection.HasTenantWith(tenant.IdEQ(who.Edges.Tenant.Id)),
+			connection.HasTenantWith(tenant.IdEQ(of)),
 			connection.Provisions(true),
 			connection.DateErasedIsNil(),
 		).
@@ -883,7 +898,7 @@ func (s *Server) directoryOf(ctx context.Context, who *ent.Holder) (string, erro
 
 	v, err := s.db.Identity.Query().
 		Where(
-			identity.HasHolderWith(holder.IdEQ(who.Id)),
+			identity.HasHolderWith(holder.IdEQ(who)),
 			identity.ProviderIn(names...),
 			identity.DateErasedIsNil(),
 		).

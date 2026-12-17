@@ -8,10 +8,10 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/role"
-	"github.com/lesomnus/roster/internal/ent/team"
-	"github.com/lesomnus/roster/internal/ent/teammembership"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entrole "github.com/lesomnus/roster/internal/ent/role"
+	entteam "github.com/lesomnus/roster/internal/ent/team"
+	entteammembership "github.com/lesomnus/roster/internal/ent/teammembership"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 )
@@ -21,6 +21,8 @@ type TeamMembership struct {
 	config `json:"-"`
 	// Id of the ent.
 	Id uuid.UUID `json:"id,omitempty"`
+	// DateAppointed holds the value of the "date_appointed" field.
+	DateAppointed *time.Time `json:"date_appointed,omitempty"`
 	// DateUpdated holds the value of the "date_updated" field.
 	DateUpdated time.Time `json:"date_updated,omitempty"`
 	// DateErased holds the value of the "date_erased" field.
@@ -58,7 +60,7 @@ func (e TeamMembershipEdges) HolderOrErr() (*Holder, error) {
 	if e.Holder != nil {
 		return e.Holder, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: holder.Label}
+		return nil, &NotFoundError{label: entholder.Label}
 	}
 	return nil, &NotLoadedError{edge: "holder"}
 }
@@ -69,7 +71,7 @@ func (e TeamMembershipEdges) TeamOrErr() (*Team, error) {
 	if e.Team != nil {
 		return e.Team, nil
 	} else if e.loadedTypes[1] {
-		return nil, &NotFoundError{label: team.Label}
+		return nil, &NotFoundError{label: entteam.Label}
 	}
 	return nil, &NotLoadedError{edge: "team"}
 }
@@ -80,7 +82,7 @@ func (e TeamMembershipEdges) RoleOrErr() (*Role, error) {
 	if e.Role != nil {
 		return e.Role, nil
 	} else if e.loadedTypes[2] {
-		return nil, &NotFoundError{label: role.Label}
+		return nil, &NotFoundError{label: entrole.Label}
 	}
 	return nil, &NotLoadedError{edge: "role"}
 }
@@ -90,11 +92,11 @@ func (*TeamMembership) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case teammembership.FieldDateUpdated, teammembership.FieldDateErased, teammembership.FieldDateCreated:
+		case entteammembership.FieldDateAppointed, entteammembership.FieldDateUpdated, entteammembership.FieldDateErased, entteammembership.FieldDateCreated:
 			values[i] = new(sql.NullTime)
-		case teammembership.FieldRoleId:
+		case entteammembership.FieldRoleId:
 			values[i] = new(sql.Null[uuid.UUID])
-		case teammembership.FieldId, teammembership.FieldHolderId, teammembership.FieldTeamId:
+		case entteammembership.FieldId, entteammembership.FieldHolderId, entteammembership.FieldTeamId:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -111,44 +113,51 @@ func (_m *TeamMembership) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case teammembership.FieldId:
+		case entteammembership.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case teammembership.FieldDateUpdated:
+		case entteammembership.FieldDateAppointed:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field date_appointed", values[i])
+			} else if value.Valid {
+				_m.DateAppointed = new(time.Time)
+				*_m.DateAppointed = value.Time
+			}
+		case entteammembership.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case teammembership.FieldDateErased:
+		case entteammembership.FieldDateErased:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_erased", values[i])
 			} else if value.Valid {
 				_m.DateErased = new(time.Time)
 				*_m.DateErased = value.Time
 			}
-		case teammembership.FieldDateCreated:
+		case entteammembership.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case teammembership.FieldHolderId:
+		case entteammembership.FieldHolderId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field holder_id", values[i])
 			} else if value != nil {
 				_m.HolderId = *value
 			}
-		case teammembership.FieldTeamId:
+		case entteammembership.FieldTeamId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field team_id", values[i])
 			} else if value != nil {
 				_m.TeamId = *value
 			}
-		case teammembership.FieldRoleId:
+		case entteammembership.FieldRoleId:
 			if value, ok := values[i].(*sql.Null[uuid.UUID]); !ok {
 				return fmt.Errorf("unexpected type %T for field role_id", values[i])
 			} else if value.Valid {
@@ -205,6 +214,11 @@ func (_m *TeamMembership) String() string {
 	var builder strings.Builder
 	builder.WriteString("TeamMembership(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.Id))
+	if v := _m.DateAppointed; v != nil {
+		builder.WriteString("date_appointed=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
 	builder.WriteString("date_updated=")
 	builder.WriteString(_m.DateUpdated.Format(time.ANSIC))
 	builder.WriteString(", ")

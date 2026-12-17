@@ -3,6 +3,7 @@ package cmd_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/lesomnus/z"
 	"github.com/protobuf-orm/ent/dialect"
@@ -10,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/lesomnus/roster/cmd"
 	app "github.com/lesomnus/roster/rstr"
@@ -105,9 +107,9 @@ func TestAnAttestationIsOneOfATransaction(t *testing.T) {
 		return func(s app.Server) error {
 			_, err := s.Email().Attest(b.door, app.EmailAttestRequest_builder{
 				Holder:    app.HolderRef_builder{Id: ceo.Bytes()}.Build(),
-				Address:   z.Ptr(address),
+				Address:   address,
 				VouchedBy: app.IdentityRef_builder{Id: who.GetId()}.Build(),
-				Verified:  z.Ptr(verified),
+				Verified:  verified,
 			}.Build())
 
 			return err
@@ -172,11 +174,16 @@ func TestAClaimIsSpentInsideATransaction(t *testing.T) {
 
 	ceo := b.holder(t, b.ctx, b.Contoso, "ceo")
 	door := b.as(b.ctx, b.holder(t, b.ctx, b.Contoso, "front-door"), b.Contoso)
-	v, err := b.Walled.Email().Verify(door, app.EmailVerifyRequest_builder{
-		Ref:    app.EmailRef_builder{At: app.EmailRefByAt_builder{TenantId: b.Contoso.Bytes(), Address: z.Ptr(theirs)}.Build()}.Build(),
-		Holder: app.HolderRef_builder{Id: ceo.Bytes()}.Build(),
+	v, err := b.Walled.Email().Claim(door, app.EmailClaimRequest_builder{
+		Ref:         app.EmailRef_builder{At: app.EmailRefByAt_builder{TenantId: b.Contoso.Bytes(), Address: z.Ptr(theirs)}.Build()}.Build(),
+		Holder:      app.HolderRef_builder{Id: ceo.Bytes()}.Build(),
+		DateExpired: timestamppb.New(nanosecondsOf(time.Now().Add(time.Minute))),
 	}.Build())
 	x.NoError(err)
+	link, err := b.Ent.Link.Query().Only(b.ctx)
+	x.NoError(err)
+	x.True(link.DateExpired.Equal(v.GetDateExpired().AsTime()), "the claim said it ends at %s, and its row says %s",
+		v.GetDateExpired().AsTime().Format(time.RFC3339Nano), link.DateExpired.Format(time.RFC3339Nano))
 
 	x.NoError(b.do(t, func(s app.Server) error {
 		_, err := s.Email().Confirm(b.door, app.EmailConfirmRequest_builder{Token: v.GetToken()}.Build())
@@ -214,11 +221,11 @@ func TestAnAddressDoesNotMoveWhereItsWritesCannotBeOne(t *testing.T) {
 	x.NoError(err)
 	_, err = bare.Email().Attest(ctx, app.EmailAttestRequest_builder{
 		Holder:    app.HolderRef_builder{Id: ceo.Bytes()}.Build(),
-		Address:   z.Ptr(theirs),
+		Address:   theirs,
 		VouchedBy: app.IdentityRef_builder{Id: who.GetId()}.Build(),
-		Verified:  z.Ptr(true),
+		Verified:  true,
 	}.Build())
-	x.Equal(codes.FailedPrecondition, status.Code(err), "%v", err)
+	x.Equal(codes.Unimplemented, status.Code(err), "a server not set up to make the writes one: %v", err)
 
 	v, err := b.Ungated.Email().Get(ctx, app.EmailGetRequest_builder{
 		Ref:    app.EmailRef_builder{At: app.EmailRefByAt_builder{TenantId: b.Contoso.Bytes(), Address: z.Ptr(theirs)}.Build()}.Build(),

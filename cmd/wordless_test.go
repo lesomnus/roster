@@ -12,6 +12,8 @@ import (
 	"github.com/lesomnus/z"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -26,6 +28,7 @@ import (
 	"github.com/lesomnus/roster/cmd"
 	"github.com/lesomnus/roster/internal/ent"
 	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/keys"
 	"github.com/lesomnus/roster/server/pd"
 )
@@ -250,18 +253,24 @@ func TestARowKeepsHowItWasAskedAndNotTheWordsItWasAskedBy(t *testing.T) {
 		kept(t, app.HolderService_Watch_FullMethodName, &app.HolderWatchRequest{}, req)
 	})
 
+	// A key is not read by its verifier at a port any more
+	// (`TestAVerifierNamesNoRowOverTheWire`), and the refusal keeps nothing of
+	// what it was asked, as any refusal does.
 	t.Run("a key by its verifier", func(t *testing.T) {
+		x := require.New(t)
+
 		sel := app.ApiKeySelect_builder{Alias: z.Ptr(true), Holder: app.HolderSelect_builder{Alias: z.Ptr(true)}.Build()}.Build()
-		v, err := app.NewApiKeyServiceClient(conn).Get(as, app.ApiKeyGetRequest_builder{
+		_, err := app.NewApiKeyServiceClient(conn).Get(as, app.ApiKeyGetRequest_builder{
 			Ref: app.ApiKeyRef_builder{Secret: verifier}.Build(), Select: sel,
 		}.Build())
-		require.NoError(t, err)
-		require.Equal(t, "laptop", v.GetAlias())
+		x.Equal(codes.InvalidArgument, status.Code(err), "%v", err)
 
-		// That it was read by `secret`, and nothing of the secret.
-		kept(t, app.ApiKeyService_Get_FullMethodName, &app.ApiKeyGetRequest{}, app.ApiKeyGetRequest_builder{
-			Ref: app.ApiKeyRef_builder{Secret: []byte{}}.Build(), Select: sel,
-		}.Build())
+		for _, r := range filed(t, ctx, b.Server, app.ApiKeyService_Get_FullMethodName) {
+			d := &pdpb.AccessDetail{}
+			x.NoError(proto.Unmarshal(r.Value, d))
+			x.Empty(d.GetRequest())
+			x.NotContains(string(r.Value), string(verifier))
+		}
 	})
 
 	t.Run("and a call that was refused keeps nothing of what it asked, as before", func(t *testing.T) {
@@ -491,27 +500,34 @@ func TestNothingDeclaredSecretReachesTheRecord(t *testing.T) {
 		},
 		"Continuation.secret": func(secret []byte) error {
 			_, err := b.Ungated.Continuation().Add(ctx, app.ContinuationAddRequest_builder{
-				Holder: whose, Issuer: issuer, Secret: secret, DateExpires: soon,
+				Holder: whose, IssuedTo: issuer, Secret: secret, DateExpired: soon,
 			}.Build())
 			return err
 		},
 		"Delegation.secret": func(secret []byte) error {
 			_, err := b.Ungated.Delegation().Add(ctx, app.DelegationAddRequest_builder{
-				Holder: whose, Issuer: issuer, Secret: secret, Methods: []string{app.MeService_Get_FullMethodName}, DateExpires: soon,
+				Holder: whose, IssuedTo: issuer, Secret: secret, Methods: []string{app.MeService_Get_FullMethodName}, DateExpired: soon,
 			}.Build())
 			return err
 		},
 		"Link.secret": func(secret []byte) error {
 			_, err := b.Ungated.Link().Add(ctx, app.LinkAddRequest_builder{
-				Holder: whose, Issuer: issuer, At: "alice@contoso.example", Secret: secret, DateExpires: soon,
+				Holder: whose, IssuedTo: issuer, At: "alice@contoso.example", Secret: secret, DateExpired: soon,
 			}.Build())
 			return err
 		},
+		// Through ent, as `server/session`'s store writes one: no call adds a
+		// session.
 		"Session.secret": func(secret []byte) error {
-			_, err := b.Ungated.Session().Add(ctx, app.SessionAddRequest_builder{
-				Holder: whose, Grant: []byte{0}, Secret: secret, DateExpires: soon,
-			}.Build())
-			return err
+			now := time.Now()
+			return b.Ent.Session.Create().
+				SetId(pdid.New(pd.SessionDomain).Uuid()).
+				SetHolderId(alice.Uuid()).
+				SetSecret(secret).
+				SetGrant([]byte{0}).
+				SetDateExpired(soon.AsTime()).
+				SetDateUpdated(now).
+				SetDateCreated(now).Exec(bare.TrustAdmission(ctx))
 		},
 	}
 
@@ -536,7 +552,7 @@ func TestNothingDeclaredSecretReachesTheRecord(t *testing.T) {
 			_, secret, err := keys.Mint(keys.PrefixTenant)
 			x.NoError(err)
 			x.NoError(made[arm](secret))
-			_, err = b.Ent.Access.Delete().Exec(ctx)
+			_, err = b.Ent.Access.Delete().Exec(bare.TrustAdmission(ctx))
 			x.NoError(err)
 
 			// `Get`, by that arm, with a `select` that reaches the holder's

@@ -7,7 +7,7 @@
 package rstr
 
 import (
-	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
+	_ "github.com/protobuf-orm/protobuf-orm/ormpb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -1408,99 +1408,6 @@ func (b0 EmailPatchRequest_builder) Build() *EmailPatchRequest {
 	return m0
 }
 
-type EmailApplyRequest struct {
-	state            protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref   *EmailRef              `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_Patch *patchpb.Patch         `protobuf:"bytes,2,opt,name=patch"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *EmailApplyRequest) Reset() {
-	*x = EmailApplyRequest{}
-	mi := &file_app_email_svc_g_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *EmailApplyRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*EmailApplyRequest) ProtoMessage() {}
-
-func (x *EmailApplyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_email_svc_g_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *EmailApplyRequest) GetRef() *EmailRef {
-	if x != nil {
-		return x.xxx_hidden_Ref
-	}
-	return nil
-}
-
-func (x *EmailApplyRequest) GetPatch() *patchpb.Patch {
-	if x != nil {
-		return x.xxx_hidden_Patch
-	}
-	return nil
-}
-
-func (x *EmailApplyRequest) SetRef(v *EmailRef) {
-	x.xxx_hidden_Ref = v
-}
-
-func (x *EmailApplyRequest) SetPatch(v *patchpb.Patch) {
-	x.xxx_hidden_Patch = v
-}
-
-func (x *EmailApplyRequest) HasRef() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Ref != nil
-}
-
-func (x *EmailApplyRequest) HasPatch() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Patch != nil
-}
-
-func (x *EmailApplyRequest) ClearRef() {
-	x.xxx_hidden_Ref = nil
-}
-
-func (x *EmailApplyRequest) ClearPatch() {
-	x.xxx_hidden_Patch = nil
-}
-
-type EmailApplyRequest_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	Ref   *EmailRef
-	Patch *patchpb.Patch
-}
-
-func (b0 EmailApplyRequest_builder) Build() *EmailApplyRequest {
-	m0 := &EmailApplyRequest{}
-	b, x := &b0, m0
-	_, _ = b, x
-	x.xxx_hidden_Ref = b.Ref
-	x.xxx_hidden_Patch = b.Patch
-	return m0
-}
-
 type EmailEraseResponse struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Erased      bool                   `protobuf:"varint,1,opt,name=erased"`
@@ -1512,7 +1419,7 @@ type EmailEraseResponse struct {
 
 func (x *EmailEraseResponse) Reset() {
 	*x = EmailEraseResponse{}
-	mi := &file_app_email_svc_g_proto_msgTypes[8]
+	mi := &file_app_email_svc_g_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1524,7 +1431,7 @@ func (x *EmailEraseResponse) String() string {
 func (*EmailEraseResponse) ProtoMessage() {}
 
 func (x *EmailEraseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_email_svc_g_proto_msgTypes[8]
+	mi := &file_app_email_svc_g_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1587,13 +1494,14 @@ type EmailListRequest struct {
 	xxx_hidden_Size    int32                  `protobuf:"varint,2,opt,name=size"`
 	xxx_hidden_After   string                 `protobuf:"bytes,3,opt,name=after"`
 	xxx_hidden_Reverse bool                   `protobuf:"varint,4,opt,name=reverse"`
+	xxx_hidden_Select  *EmailSelect           `protobuf:"bytes,6,opt,name=select"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *EmailListRequest) Reset() {
 	*x = EmailListRequest{}
-	mi := &file_app_email_svc_g_proto_msgTypes[9]
+	mi := &file_app_email_svc_g_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1605,7 +1513,7 @@ func (x *EmailListRequest) String() string {
 func (*EmailListRequest) ProtoMessage() {}
 
 func (x *EmailListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_email_svc_g_proto_msgTypes[9]
+	mi := &file_app_email_svc_g_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1646,6 +1554,13 @@ func (x *EmailListRequest) GetReverse() bool {
 	return false
 }
 
+func (x *EmailListRequest) GetSelect() *EmailSelect {
+	if x != nil {
+		return x.xxx_hidden_Select
+	}
+	return nil
+}
+
 func (x *EmailListRequest) SetFilters(v []*EmailFilter) {
 	x.xxx_hidden_Filters = &v
 }
@@ -1660,6 +1575,21 @@ func (x *EmailListRequest) SetAfter(v string) {
 
 func (x *EmailListRequest) SetReverse(v bool) {
 	x.xxx_hidden_Reverse = v
+}
+
+func (x *EmailListRequest) SetSelect(v *EmailSelect) {
+	x.xxx_hidden_Select = v
+}
+
+func (x *EmailListRequest) HasSelect() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Select != nil
+}
+
+func (x *EmailListRequest) ClearSelect() {
+	x.xxx_hidden_Select = nil
 }
 
 type EmailListRequest_builder struct {
@@ -1682,6 +1612,15 @@ type EmailListRequest_builder struct {
 	// from the other end. A cursor is of the way it was read, so the next page
 	// carries on that way, and one of the other way is refused.
 	Reverse bool
+	// Which fields of each row to answer with, and which edges filled and how
+	// deep, as a Get's select says it. Unset is what a list answers without
+	// one. Each row is read as a Get of it with this select would read it, each
+	// edge through what the caller may see of its entity; a list costs one
+	// read for the rows and one for each edge selected, at any depth, however
+	// many rows the page holds.
+	//
+	// Field 6 in every entity: 5 is the order's, declared or not.
+	Select *EmailSelect
 }
 
 func (b0 EmailListRequest_builder) Build() *EmailListRequest {
@@ -1692,6 +1631,7 @@ func (b0 EmailListRequest_builder) Build() *EmailListRequest {
 	x.xxx_hidden_Size = b.Size
 	x.xxx_hidden_After = b.After
 	x.xxx_hidden_Reverse = b.Reverse
+	x.xxx_hidden_Select = b.Select
 	return m0
 }
 
@@ -1705,7 +1645,7 @@ type EmailListResponse struct {
 
 func (x *EmailListResponse) Reset() {
 	*x = EmailListResponse{}
-	mi := &file_app_email_svc_g_proto_msgTypes[10]
+	mi := &file_app_email_svc_g_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1717,7 +1657,7 @@ func (x *EmailListResponse) String() string {
 func (*EmailListResponse) ProtoMessage() {}
 
 func (x *EmailListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_email_svc_g_proto_msgTypes[10]
+	mi := &file_app_email_svc_g_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1785,7 +1725,7 @@ type EmailFilter struct {
 
 func (x *EmailFilter) Reset() {
 	*x = EmailFilter{}
-	mi := &file_app_email_svc_g_proto_msgTypes[11]
+	mi := &file_app_email_svc_g_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1797,7 +1737,7 @@ func (x *EmailFilter) String() string {
 func (*EmailFilter) ProtoMessage() {}
 
 func (x *EmailFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_app_email_svc_g_proto_msgTypes[11]
+	mi := &file_app_email_svc_g_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1878,7 +1818,7 @@ type EmailWatchRequest struct {
 
 func (x *EmailWatchRequest) Reset() {
 	*x = EmailWatchRequest{}
-	mi := &file_app_email_svc_g_proto_msgTypes[12]
+	mi := &file_app_email_svc_g_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1890,7 +1830,7 @@ func (x *EmailWatchRequest) String() string {
 func (*EmailWatchRequest) ProtoMessage() {}
 
 func (x *EmailWatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_email_svc_g_proto_msgTypes[12]
+	mi := &file_app_email_svc_g_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1928,13 +1868,15 @@ func (x *EmailWatchRequest) SetSkipSnapshot(v bool) {
 type EmailWatchRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// Which rows to watch, in the same words List takes them: what is watched is
-	// what that list would answer with, now and afterwards.
+	// Which rows to watch, each named by its filter's ref. A filter that names
+	// no row is refused, though List takes it: what a stream is about is the
+	// rows its filters name, resolved once when it opens, and not what a List
+	// of the same filters would answer later. The first message is that List's
+	// answer now.
 	//
-	// Required, and bounded the way a List is -- for a heavier reason. A list
-	// runs its filters once; a watch runs them again for every write that touches
-	// the entity, for as long as the stream is open. A watch with no filters is
-	// the whole table, forever, which is the one shape that has no cap at all.
+	// Required, and bounded as a List's filters are. A watch with no filters
+	// would be the whole table, forever, which is the one shape that has no cap
+	// at all.
 	Filters []*EmailFilter
 	// Skip what is there now and send only what changes from here.
 	//
@@ -1962,7 +1904,7 @@ type EmailWatchResponse struct {
 
 func (x *EmailWatchResponse) Reset() {
 	*x = EmailWatchResponse{}
-	mi := &file_app_email_svc_g_proto_msgTypes[13]
+	mi := &file_app_email_svc_g_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1974,7 +1916,7 @@ func (x *EmailWatchResponse) String() string {
 func (*EmailWatchResponse) ProtoMessage() {}
 
 func (x *EmailWatchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_email_svc_g_proto_msgTypes[13]
+	mi := &file_app_email_svc_g_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2026,7 +1968,7 @@ type EmailWatchItem struct {
 
 func (x *EmailWatchItem) Reset() {
 	*x = EmailWatchItem{}
-	mi := &file_app_email_svc_g_proto_msgTypes[14]
+	mi := &file_app_email_svc_g_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2038,7 +1980,7 @@ func (x *EmailWatchItem) String() string {
 func (*EmailWatchItem) ProtoMessage() {}
 
 func (x *EmailWatchItem) ProtoReflect() protoreflect.Message {
-	mi := &file_app_email_svc_g_proto_msgTypes[14]
+	mi := &file_app_email_svc_g_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2115,7 +2057,7 @@ type EmailWatchItem_builder struct {
 	// Which row. Always said, since one that is gone still has to be named.
 	Id []byte
 	// The row as it is now, and **absent when it is no longer one this caller may
-	// see**: erased, or moved out of the filters this stream named.
+	// see** as a write to it left it: erased, or out of this caller's sight.
 	//
 	// Absence is the whole of how a removal is said. There is no flag for it, and
 	// there is deliberately no way to tell those two apart -- a stream that
@@ -2123,7 +2065,8 @@ type EmailWatchItem_builder struct {
 	// about rows that stopped being theirs, which is the thing the wall is for.
 	//
 	// It is only ever said about a row this stream has already carried. One that
-	// never matched is not news.
+	// never matched is not news. And only of a row a write touched: a row that
+	// left this caller's sight because what they may see changed is not said.
 	Value *Email
 	// The RPC that changed it, by the name gRPC knows it by. It is what the
 	// caller of *that* RPC asked for and not the write it became, so an RPC
@@ -2147,30 +2090,30 @@ func (b0 EmailWatchItem_builder) Build() *EmailWatchItem {
 	return m0
 }
 
-type EmailVerifyRequest struct {
+type EmailClaimRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref         *EmailRef              `protobuf:"bytes,1,opt,name=ref"`
 	xxx_hidden_Holder      *HolderRef             `protobuf:"bytes,3,opt,name=holder"`
-	xxx_hidden_DateExpires *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_DateExpired *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=date_expired,json=dateExpired"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
 
-func (x *EmailVerifyRequest) Reset() {
-	*x = EmailVerifyRequest{}
-	mi := &file_app_email_svc_g_proto_msgTypes[15]
+func (x *EmailClaimRequest) Reset() {
+	*x = EmailClaimRequest{}
+	mi := &file_app_email_svc_g_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *EmailVerifyRequest) String() string {
+func (x *EmailClaimRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*EmailVerifyRequest) ProtoMessage() {}
+func (*EmailClaimRequest) ProtoMessage() {}
 
-func (x *EmailVerifyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_email_svc_g_proto_msgTypes[15]
+func (x *EmailClaimRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_email_svc_g_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2181,73 +2124,73 @@ func (x *EmailVerifyRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-func (x *EmailVerifyRequest) GetRef() *EmailRef {
+func (x *EmailClaimRequest) GetRef() *EmailRef {
 	if x != nil {
 		return x.xxx_hidden_Ref
 	}
 	return nil
 }
 
-func (x *EmailVerifyRequest) GetHolder() *HolderRef {
+func (x *EmailClaimRequest) GetHolder() *HolderRef {
 	if x != nil {
 		return x.xxx_hidden_Holder
 	}
 	return nil
 }
 
-func (x *EmailVerifyRequest) GetDateExpires() *timestamppb.Timestamp {
+func (x *EmailClaimRequest) GetDateExpired() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return nil
 }
 
-func (x *EmailVerifyRequest) SetRef(v *EmailRef) {
+func (x *EmailClaimRequest) SetRef(v *EmailRef) {
 	x.xxx_hidden_Ref = v
 }
 
-func (x *EmailVerifyRequest) SetHolder(v *HolderRef) {
+func (x *EmailClaimRequest) SetHolder(v *HolderRef) {
 	x.xxx_hidden_Holder = v
 }
 
-func (x *EmailVerifyRequest) SetDateExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateExpires = v
+func (x *EmailClaimRequest) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
 }
 
-func (x *EmailVerifyRequest) HasRef() bool {
+func (x *EmailClaimRequest) HasRef() bool {
 	if x == nil {
 		return false
 	}
 	return x.xxx_hidden_Ref != nil
 }
 
-func (x *EmailVerifyRequest) HasHolder() bool {
+func (x *EmailClaimRequest) HasHolder() bool {
 	if x == nil {
 		return false
 	}
 	return x.xxx_hidden_Holder != nil
 }
 
-func (x *EmailVerifyRequest) HasDateExpires() bool {
+func (x *EmailClaimRequest) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateExpires != nil
+	return x.xxx_hidden_DateExpired != nil
 }
 
-func (x *EmailVerifyRequest) ClearRef() {
+func (x *EmailClaimRequest) ClearRef() {
 	x.xxx_hidden_Ref = nil
 }
 
-func (x *EmailVerifyRequest) ClearHolder() {
+func (x *EmailClaimRequest) ClearHolder() {
 	x.xxx_hidden_Holder = nil
 }
 
-func (x *EmailVerifyRequest) ClearDateExpires() {
-	x.xxx_hidden_DateExpires = nil
+func (x *EmailClaimRequest) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
 }
 
-type EmailVerifyRequest_builder struct {
+type EmailClaimRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	// Which address, by reference.
@@ -2273,42 +2216,42 @@ type EmailVerifyRequest_builder struct {
 	Holder *HolderRef
 	// When the link stops working; unset, or later than the default, is the
 	// default (`vouch.LinkFor`).
-	DateExpires *timestamppb.Timestamp
+	DateExpired *timestamppb.Timestamp
 }
 
-func (b0 EmailVerifyRequest_builder) Build() *EmailVerifyRequest {
-	m0 := &EmailVerifyRequest{}
+func (b0 EmailClaimRequest_builder) Build() *EmailClaimRequest {
+	m0 := &EmailClaimRequest{}
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Ref = b.Ref
 	x.xxx_hidden_Holder = b.Holder
-	x.xxx_hidden_DateExpires = b.DateExpires
+	x.xxx_hidden_DateExpired = b.DateExpired
 	return m0
 }
 
-type EmailVerifyResponse struct {
+type EmailClaimResponse struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Token       string                 `protobuf:"bytes,1,opt,name=token"`
-	xxx_hidden_DateExpires *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_DateExpired *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=date_expired,json=dateExpired"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
 
-func (x *EmailVerifyResponse) Reset() {
-	*x = EmailVerifyResponse{}
-	mi := &file_app_email_svc_g_proto_msgTypes[16]
+func (x *EmailClaimResponse) Reset() {
+	*x = EmailClaimResponse{}
+	mi := &file_app_email_svc_g_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *EmailVerifyResponse) String() string {
+func (x *EmailClaimResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*EmailVerifyResponse) ProtoMessage() {}
+func (*EmailClaimResponse) ProtoMessage() {}
 
-func (x *EmailVerifyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_email_svc_g_proto_msgTypes[16]
+func (x *EmailClaimResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_email_svc_g_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2319,53 +2262,53 @@ func (x *EmailVerifyResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-func (x *EmailVerifyResponse) GetToken() string {
+func (x *EmailClaimResponse) GetToken() string {
 	if x != nil {
 		return x.xxx_hidden_Token
 	}
 	return ""
 }
 
-func (x *EmailVerifyResponse) GetDateExpires() *timestamppb.Timestamp {
+func (x *EmailClaimResponse) GetDateExpired() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return nil
 }
 
-func (x *EmailVerifyResponse) SetToken(v string) {
+func (x *EmailClaimResponse) SetToken(v string) {
 	x.xxx_hidden_Token = v
 }
 
-func (x *EmailVerifyResponse) SetDateExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateExpires = v
+func (x *EmailClaimResponse) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
 }
 
-func (x *EmailVerifyResponse) HasDateExpires() bool {
+func (x *EmailClaimResponse) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateExpires != nil
+	return x.xxx_hidden_DateExpired != nil
 }
 
-func (x *EmailVerifyResponse) ClearDateExpires() {
-	x.xxx_hidden_DateExpires = nil
+func (x *EmailClaimResponse) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
 }
 
-type EmailVerifyResponse_builder struct {
+type EmailClaimResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	// The link, and the only time it is readable. What is stored is a hash.
 	Token       string
-	DateExpires *timestamppb.Timestamp
+	DateExpired *timestamppb.Timestamp
 }
 
-func (b0 EmailVerifyResponse_builder) Build() *EmailVerifyResponse {
-	m0 := &EmailVerifyResponse{}
+func (b0 EmailClaimResponse_builder) Build() *EmailClaimResponse {
+	m0 := &EmailClaimResponse{}
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Token = b.Token
-	x.xxx_hidden_DateExpires = b.DateExpires
+	x.xxx_hidden_DateExpired = b.DateExpired
 	return m0
 }
 
@@ -2378,7 +2321,7 @@ type EmailConfirmRequest struct {
 
 func (x *EmailConfirmRequest) Reset() {
 	*x = EmailConfirmRequest{}
-	mi := &file_app_email_svc_g_proto_msgTypes[17]
+	mi := &file_app_email_svc_g_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2390,7 +2333,7 @@ func (x *EmailConfirmRequest) String() string {
 func (*EmailConfirmRequest) ProtoMessage() {}
 
 func (x *EmailConfirmRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_email_svc_g_proto_msgTypes[17]
+	mi := &file_app_email_svc_g_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2435,7 +2378,7 @@ type EmailConfirmResponse struct {
 
 func (x *EmailConfirmResponse) Reset() {
 	*x = EmailConfirmResponse{}
-	mi := &file_app_email_svc_g_proto_msgTypes[18]
+	mi := &file_app_email_svc_g_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2447,7 +2390,7 @@ func (x *EmailConfirmResponse) String() string {
 func (*EmailConfirmResponse) ProtoMessage() {}
 
 func (x *EmailConfirmResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_email_svc_g_proto_msgTypes[18]
+	mi := &file_app_email_svc_g_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2496,20 +2439,18 @@ func (b0 EmailConfirmResponse_builder) Build() *EmailConfirmResponse {
 }
 
 type EmailAttestRequest struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Holder      *HolderRef             `protobuf:"bytes,1,opt,name=holder"`
-	xxx_hidden_Address     *string                `protobuf:"bytes,8,opt,name=address"`
-	xxx_hidden_VouchedBy   *IdentityRef           `protobuf:"bytes,10,opt,name=vouched_by,json=vouchedBy"`
-	xxx_hidden_Verified    bool                   `protobuf:"varint,9,opt,name=verified"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state                protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Holder    *HolderRef             `protobuf:"bytes,1,opt,name=holder"`
+	xxx_hidden_Address   string                 `protobuf:"bytes,8,opt,name=address"`
+	xxx_hidden_VouchedBy *IdentityRef           `protobuf:"bytes,10,opt,name=vouched_by,json=vouchedBy"`
+	xxx_hidden_Verified  bool                   `protobuf:"varint,9,opt,name=verified"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *EmailAttestRequest) Reset() {
 	*x = EmailAttestRequest{}
-	mi := &file_app_email_svc_g_proto_msgTypes[19]
+	mi := &file_app_email_svc_g_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2521,7 +2462,7 @@ func (x *EmailAttestRequest) String() string {
 func (*EmailAttestRequest) ProtoMessage() {}
 
 func (x *EmailAttestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_email_svc_g_proto_msgTypes[19]
+	mi := &file_app_email_svc_g_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2541,10 +2482,7 @@ func (x *EmailAttestRequest) GetHolder() *HolderRef {
 
 func (x *EmailAttestRequest) GetAddress() string {
 	if x != nil {
-		if x.xxx_hidden_Address != nil {
-			return *x.xxx_hidden_Address
-		}
-		return ""
+		return x.xxx_hidden_Address
 	}
 	return ""
 }
@@ -2568,8 +2506,7 @@ func (x *EmailAttestRequest) SetHolder(v *HolderRef) {
 }
 
 func (x *EmailAttestRequest) SetAddress(v string) {
-	x.xxx_hidden_Address = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
+	x.xxx_hidden_Address = v
 }
 
 func (x *EmailAttestRequest) SetVouchedBy(v *IdentityRef) {
@@ -2578,7 +2515,6 @@ func (x *EmailAttestRequest) SetVouchedBy(v *IdentityRef) {
 
 func (x *EmailAttestRequest) SetVerified(v bool) {
 	x.xxx_hidden_Verified = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
 }
 
 func (x *EmailAttestRequest) HasHolder() bool {
@@ -2588,13 +2524,6 @@ func (x *EmailAttestRequest) HasHolder() bool {
 	return x.xxx_hidden_Holder != nil
 }
 
-func (x *EmailAttestRequest) HasAddress() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
-}
-
 func (x *EmailAttestRequest) HasVouchedBy() bool {
 	if x == nil {
 		return false
@@ -2602,29 +2531,12 @@ func (x *EmailAttestRequest) HasVouchedBy() bool {
 	return x.xxx_hidden_VouchedBy != nil
 }
 
-func (x *EmailAttestRequest) HasVerified() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
-}
-
 func (x *EmailAttestRequest) ClearHolder() {
 	x.xxx_hidden_Holder = nil
 }
 
-func (x *EmailAttestRequest) ClearAddress() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
-	x.xxx_hidden_Address = nil
-}
-
 func (x *EmailAttestRequest) ClearVouchedBy() {
 	x.xxx_hidden_VouchedBy = nil
-}
-
-func (x *EmailAttestRequest) ClearVerified() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
-	x.xxx_hidden_Verified = false
 }
 
 type EmailAttestRequest_builder struct {
@@ -2634,7 +2546,7 @@ type EmailAttestRequest_builder struct {
 	Holder *HolderRef
 	// The address, as the provider spelled it. Normalised here the way every
 	// other write is, so that a lookup and a write agree.
-	Address *string
+	Address string
 	// Which identity vouched, and it is **required**: an attestation with no
 	// voucher is an address somebody typed, and that has `Add` and a link.
 	//
@@ -2646,7 +2558,7 @@ type EmailAttestRequest_builder struct {
 	// in a token. False writes the row and stamps nothing, which is the right
 	// answer for a directory that does not say: the address is kept, the evidence
 	// is kept, and nothing claims a check that did not happen.
-	Verified *bool
+	Verified bool
 }
 
 func (b0 EmailAttestRequest_builder) Build() *EmailAttestRequest {
@@ -2654,15 +2566,9 @@ func (b0 EmailAttestRequest_builder) Build() *EmailAttestRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Holder = b.Holder
-	if b.Address != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
-		x.xxx_hidden_Address = b.Address
-	}
+	x.xxx_hidden_Address = b.Address
 	x.xxx_hidden_VouchedBy = b.VouchedBy
-	if b.Verified != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
-		x.xxx_hidden_Verified = *b.Verified
-	}
+	x.xxx_hidden_Verified = b.Verified
 	return m0
 }
 
@@ -2670,9 +2576,9 @@ var File_app_email_svc_g_proto protoreflect.FileDescriptor
 
 const file_app_email_svc_g_proto_rawDesc = "" +
 	"\n" +
-	"\x15app/email_svc.g.proto\x12\x06roster\x1a\x0fapp/email.proto\x1a\x18app/identity_svc.g.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x11patch/patch.proto\x1a roster/payday/holder_svc.g.proto\"\xe4\x02\n" +
-	"\x0fEmailAddRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\fR\x02id\x12)\n" +
+	"\x15app/email_svc.g.proto\x12\x06roster\x1a\x0fapp/email.proto\x1a\x18app/identity_svc.g.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a roster/payday/holder_svc.g.proto\"\xf2\x02\n" +
+	"\x0fEmailAddRequest\x12\x16\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@R\x02id\x12)\n" +
 	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\x12\x1f\n" +
 	"\aaddress\x18\b \x01(\tB\x05\xaa\x01\x02\b\x02R\aaddress\x12?\n" +
 	"\rdate_verified\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\fdateVerified\x122\n" +
@@ -2680,22 +2586,22 @@ const file_app_email_svc_g_proto_rawDesc = "" +
 	"vouched_by\x18\n" +
 	" \x01(\v2\x13.roster.IdentityRefR\tvouchedBy\x12\x1d\n" +
 	"\n" +
-	"entered_by\x18\f \x01(\fR\tenteredBy\x12\"\n" +
-	"\ttenant_id\x18\v \x01(\fB\x05\xaa\x01\x02\b\x02R\btenantId\x12=\n" +
+	"entered_by\x18\f \x01(\fR\tenteredBy\x12(\n" +
+	"\ttenant_id\x18\v \x01(\fB\v\xea\x82\x16\x02\x10@\xaa\x01\x02\b\x02R\btenantId\x12=\n" +
 	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vdateCreated\"b\n" +
 	"\x0fEmailGetRequest\x12\"\n" +
 	"\x03ref\x18\x01 \x01(\v2\x10.roster.EmailRefR\x03ref\x12+\n" +
-	"\x06select\x18\x02 \x01(\v2\x13.roster.EmailSelectR\x06select\"\x82\x01\n" +
-	"\bEmailRef\x12\x10\n" +
-	"\x02id\x18\x01 \x01(\fH\x00R\x02id\x125\n" +
+	"\x06select\x18\x02 \x01(\v2\x13.roster.EmailSelectR\x06select\"\x8a\x01\n" +
+	"\bEmailRef\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@H\x00R\x02id\x125\n" +
 	"\aaddress\x18\x02 \x01(\v2\x19.roster.EmailRefByAddressH\x00R\aaddress\x12&\n" +
 	"\x02at\x18\v \x01(\v2\x14.roster.EmailRefByAtH\x00R\x02atB\x05\n" +
 	"\x03key\"X\n" +
 	"\x11EmailRefByAddress\x12)\n" +
 	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\x12\x18\n" +
-	"\aaddress\x18\b \x01(\tR\aaddress\"E\n" +
-	"\fEmailRefByAt\x12\x1b\n" +
-	"\ttenant_id\x18\v \x01(\fR\btenantId\x12\x18\n" +
+	"\aaddress\x18\b \x01(\tR\aaddress\"M\n" +
+	"\fEmailRefByAt\x12#\n" +
+	"\ttenant_id\x18\v \x01(\fB\x06\xea\x82\x16\x02\x10@R\btenantId\x12\x18\n" +
 	"\aaddress\x18\b \x01(\tR\aaddress\"\xe6\x02\n" +
 	"\vEmailSelect\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\x12,\n" +
@@ -2721,17 +2627,15 @@ const file_app_email_svc_g_proto_rawDesc = "" +
 	"vouched_by\x18\x14 \x01(\v2\x13.roster.IdentityRefR\tvouchedBy\x12&\n" +
 	"\x0fvouched_by_null\x18\x15 \x01(\bR\rvouchedByNull\x12=\n" +
 	"\fdate_updated\x18\x1a \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12,\n" +
-	"\x12date_updated_force\x18\x1b \x01(\bR\x10dateUpdatedForce\"[\n" +
-	"\x11EmailApplyRequest\x12\"\n" +
-	"\x03ref\x18\x01 \x01(\v2\x10.roster.EmailRefR\x03ref\x12\"\n" +
-	"\x05patch\x18\x02 \x01(\v2\f.patch.PatchR\x05patch\",\n" +
+	"\x12date_updated_force\x18\x1b \x01(\bR\x10dateUpdatedForce\",\n" +
 	"\x12EmailEraseResponse\x12\x16\n" +
-	"\x06erased\x18\x01 \x01(\bR\x06erased\"\x9a\x01\n" +
+	"\x06erased\x18\x01 \x01(\bR\x06erased\"\xc7\x01\n" +
 	"\x10EmailListRequest\x12-\n" +
 	"\afilters\x18\x01 \x03(\v2\x13.roster.EmailFilterR\afilters\x12\x19\n" +
 	"\x04size\x18\x02 \x01(\x05B\x05\xaa\x01\x02\b\x02R\x04size\x12\x1b\n" +
 	"\x05after\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05after\x12\x1f\n" +
-	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\"S\n" +
+	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\x12+\n" +
+	"\x06select\x18\x06 \x01(\v2\x13.roster.EmailSelectR\x06select\"S\n" +
 	"\x11EmailListResponse\x12#\n" +
 	"\x05items\x18\x01 \x03(\v2\r.roster.EmailR\x05items\x12\x19\n" +
 	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"\\\n" +
@@ -2746,38 +2650,37 @@ const file_app_email_svc_g_proto_rawDesc = "" +
 	"\x0eEmailWatchItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12#\n" +
 	"\x05value\x18\x02 \x01(\v2\r.roster.EmailR\x05value\x12\x1d\n" +
-	"\x06action\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x06action\"\xa2\x01\n" +
-	"\x12EmailVerifyRequest\x12\"\n" +
+	"\x06action\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x06action\"\xa1\x01\n" +
+	"\x11EmailClaimRequest\x12\"\n" +
 	"\x03ref\x18\x01 \x01(\v2\x10.roster.EmailRefR\x03ref\x12)\n" +
 	"\x06holder\x18\x03 \x01(\v2\x11.roster.HolderRefR\x06holder\x12=\n" +
-	"\fdate_expires\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpires\"q\n" +
-	"\x13EmailVerifyResponse\x12\x1b\n" +
+	"\fdate_expired\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\"p\n" +
+	"\x12EmailClaimResponse\x12\x1b\n" +
 	"\x05token\x18\x01 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05token\x12=\n" +
-	"\fdate_expires\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpires\"2\n" +
+	"\fdate_expired\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\"2\n" +
 	"\x13EmailConfirmRequest\x12\x1b\n" +
 	"\x05token\x18\x01 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05token\";\n" +
 	"\x14EmailConfirmResponse\x12#\n" +
-	"\x05email\x18\x01 \x01(\v2\r.roster.EmailR\x05email\"\xa9\x01\n" +
+	"\x05email\x18\x01 \x01(\v2\r.roster.EmailR\x05email\"\xb7\x01\n" +
 	"\x12EmailAttestRequest\x12)\n" +
-	"\x06holder\x18\x01 \x01(\v2\x11.roster.HolderRefR\x06holder\x12\x18\n" +
-	"\aaddress\x18\b \x01(\tR\aaddress\x122\n" +
+	"\x06holder\x18\x01 \x01(\v2\x11.roster.HolderRefR\x06holder\x12\x1f\n" +
+	"\aaddress\x18\b \x01(\tB\x05\xaa\x01\x02\b\x02R\aaddress\x122\n" +
 	"\n" +
 	"vouched_by\x18\n" +
-	" \x01(\v2\x13.roster.IdentityRefR\tvouchedBy\x12\x1a\n" +
-	"\bverified\x18\t \x01(\bR\bverified2\xc6\x04\n" +
+	" \x01(\v2\x13.roster.IdentityRefR\tvouchedBy\x12!\n" +
+	"\bverified\x18\t \x01(\bB\x05\xaa\x01\x02\b\x02R\bverified2\x90\x04\n" +
 	"\fEmailService\x12-\n" +
 	"\x03Add\x12\x17.roster.EmailAddRequest\x1a\r.roster.Email\x12-\n" +
 	"\x03Get\x12\x17.roster.EmailGetRequest\x1a\r.roster.Email\x121\n" +
-	"\x05Patch\x12\x19.roster.EmailPatchRequest\x1a\r.roster.Email\x121\n" +
-	"\x05Apply\x12\x19.roster.EmailApplyRequest\x1a\r.roster.Email\x125\n" +
+	"\x05Patch\x12\x19.roster.EmailPatchRequest\x1a\r.roster.Email\x125\n" +
 	"\x05Erase\x12\x10.roster.EmailRef\x1a\x1a.roster.EmailEraseResponse\x12;\n" +
 	"\x04List\x12\x18.roster.EmailListRequest\x1a\x19.roster.EmailListResponse\x12@\n" +
-	"\x05Watch\x12\x19.roster.EmailWatchRequest\x1a\x1a.roster.EmailWatchResponse0\x01\x12A\n" +
-	"\x06Verify\x12\x1a.roster.EmailVerifyRequest\x1a\x1b.roster.EmailVerifyResponse\x12D\n" +
+	"\x05Watch\x12\x19.roster.EmailWatchRequest\x1a\x1a.roster.EmailWatchResponse0\x01\x12>\n" +
+	"\x05Claim\x12\x19.roster.EmailClaimRequest\x1a\x1a.roster.EmailClaimResponse\x12D\n" +
 	"\aConfirm\x12\x1b.roster.EmailConfirmRequest\x1a\x1c.roster.EmailConfirmResponse\x123\n" +
 	"\x06Attest\x12\x1a.roster.EmailAttestRequest\x1a\r.roster.EmailB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
-var file_app_email_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_app_email_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_app_email_svc_g_proto_goTypes = []any{
 	(*EmailAddRequest)(nil),       // 0: roster.EmailAddRequest
 	(*EmailGetRequest)(nil),       // 1: roster.EmailGetRequest
@@ -2786,84 +2689,79 @@ var file_app_email_svc_g_proto_goTypes = []any{
 	(*EmailRefByAt)(nil),          // 4: roster.EmailRefByAt
 	(*EmailSelect)(nil),           // 5: roster.EmailSelect
 	(*EmailPatchRequest)(nil),     // 6: roster.EmailPatchRequest
-	(*EmailApplyRequest)(nil),     // 7: roster.EmailApplyRequest
-	(*EmailEraseResponse)(nil),    // 8: roster.EmailEraseResponse
-	(*EmailListRequest)(nil),      // 9: roster.EmailListRequest
-	(*EmailListResponse)(nil),     // 10: roster.EmailListResponse
-	(*EmailFilter)(nil),           // 11: roster.EmailFilter
-	(*EmailWatchRequest)(nil),     // 12: roster.EmailWatchRequest
-	(*EmailWatchResponse)(nil),    // 13: roster.EmailWatchResponse
-	(*EmailWatchItem)(nil),        // 14: roster.EmailWatchItem
-	(*EmailVerifyRequest)(nil),    // 15: roster.EmailVerifyRequest
-	(*EmailVerifyResponse)(nil),   // 16: roster.EmailVerifyResponse
-	(*EmailConfirmRequest)(nil),   // 17: roster.EmailConfirmRequest
-	(*EmailConfirmResponse)(nil),  // 18: roster.EmailConfirmResponse
-	(*EmailAttestRequest)(nil),    // 19: roster.EmailAttestRequest
-	(*HolderRef)(nil),             // 20: roster.HolderRef
-	(*timestamppb.Timestamp)(nil), // 21: google.protobuf.Timestamp
-	(*IdentityRef)(nil),           // 22: roster.IdentityRef
-	(*HolderSelect)(nil),          // 23: roster.HolderSelect
-	(*IdentitySelect)(nil),        // 24: roster.IdentitySelect
-	(*patchpb.Patch)(nil),         // 25: patch.Patch
-	(*Email)(nil),                 // 26: roster.Email
+	(*EmailEraseResponse)(nil),    // 7: roster.EmailEraseResponse
+	(*EmailListRequest)(nil),      // 8: roster.EmailListRequest
+	(*EmailListResponse)(nil),     // 9: roster.EmailListResponse
+	(*EmailFilter)(nil),           // 10: roster.EmailFilter
+	(*EmailWatchRequest)(nil),     // 11: roster.EmailWatchRequest
+	(*EmailWatchResponse)(nil),    // 12: roster.EmailWatchResponse
+	(*EmailWatchItem)(nil),        // 13: roster.EmailWatchItem
+	(*EmailClaimRequest)(nil),     // 14: roster.EmailClaimRequest
+	(*EmailClaimResponse)(nil),    // 15: roster.EmailClaimResponse
+	(*EmailConfirmRequest)(nil),   // 16: roster.EmailConfirmRequest
+	(*EmailConfirmResponse)(nil),  // 17: roster.EmailConfirmResponse
+	(*EmailAttestRequest)(nil),    // 18: roster.EmailAttestRequest
+	(*HolderRef)(nil),             // 19: roster.HolderRef
+	(*timestamppb.Timestamp)(nil), // 20: google.protobuf.Timestamp
+	(*IdentityRef)(nil),           // 21: roster.IdentityRef
+	(*HolderSelect)(nil),          // 22: roster.HolderSelect
+	(*IdentitySelect)(nil),        // 23: roster.IdentitySelect
+	(*Email)(nil),                 // 24: roster.Email
 }
 var file_app_email_svc_g_proto_depIdxs = []int32{
-	20, // 0: roster.EmailAddRequest.holder:type_name -> roster.HolderRef
-	21, // 1: roster.EmailAddRequest.date_verified:type_name -> google.protobuf.Timestamp
-	22, // 2: roster.EmailAddRequest.vouched_by:type_name -> roster.IdentityRef
-	21, // 3: roster.EmailAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	19, // 0: roster.EmailAddRequest.holder:type_name -> roster.HolderRef
+	20, // 1: roster.EmailAddRequest.date_verified:type_name -> google.protobuf.Timestamp
+	21, // 2: roster.EmailAddRequest.vouched_by:type_name -> roster.IdentityRef
+	20, // 3: roster.EmailAddRequest.date_created:type_name -> google.protobuf.Timestamp
 	2,  // 4: roster.EmailGetRequest.ref:type_name -> roster.EmailRef
 	5,  // 5: roster.EmailGetRequest.select:type_name -> roster.EmailSelect
 	3,  // 6: roster.EmailRef.address:type_name -> roster.EmailRefByAddress
 	4,  // 7: roster.EmailRef.at:type_name -> roster.EmailRefByAt
-	20, // 8: roster.EmailRefByAddress.holder:type_name -> roster.HolderRef
-	23, // 9: roster.EmailSelect.holder:type_name -> roster.HolderSelect
-	24, // 10: roster.EmailSelect.vouched_by:type_name -> roster.IdentitySelect
+	19, // 8: roster.EmailRefByAddress.holder:type_name -> roster.HolderRef
+	22, // 9: roster.EmailSelect.holder:type_name -> roster.HolderSelect
+	23, // 10: roster.EmailSelect.vouched_by:type_name -> roster.IdentitySelect
 	2,  // 11: roster.EmailPatchRequest.ref:type_name -> roster.EmailRef
-	21, // 12: roster.EmailPatchRequest.date_verified:type_name -> google.protobuf.Timestamp
-	22, // 13: roster.EmailPatchRequest.vouched_by:type_name -> roster.IdentityRef
-	21, // 14: roster.EmailPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
-	2,  // 15: roster.EmailApplyRequest.ref:type_name -> roster.EmailRef
-	25, // 16: roster.EmailApplyRequest.patch:type_name -> patch.Patch
-	11, // 17: roster.EmailListRequest.filters:type_name -> roster.EmailFilter
-	26, // 18: roster.EmailListResponse.items:type_name -> roster.Email
-	2,  // 19: roster.EmailFilter.ref:type_name -> roster.EmailRef
-	20, // 20: roster.EmailFilter.holder:type_name -> roster.HolderRef
-	11, // 21: roster.EmailWatchRequest.filters:type_name -> roster.EmailFilter
-	14, // 22: roster.EmailWatchResponse.items:type_name -> roster.EmailWatchItem
-	26, // 23: roster.EmailWatchItem.value:type_name -> roster.Email
-	2,  // 24: roster.EmailVerifyRequest.ref:type_name -> roster.EmailRef
-	20, // 25: roster.EmailVerifyRequest.holder:type_name -> roster.HolderRef
-	21, // 26: roster.EmailVerifyRequest.date_expires:type_name -> google.protobuf.Timestamp
-	21, // 27: roster.EmailVerifyResponse.date_expires:type_name -> google.protobuf.Timestamp
-	26, // 28: roster.EmailConfirmResponse.email:type_name -> roster.Email
-	20, // 29: roster.EmailAttestRequest.holder:type_name -> roster.HolderRef
-	22, // 30: roster.EmailAttestRequest.vouched_by:type_name -> roster.IdentityRef
-	0,  // 31: roster.EmailService.Add:input_type -> roster.EmailAddRequest
-	1,  // 32: roster.EmailService.Get:input_type -> roster.EmailGetRequest
-	6,  // 33: roster.EmailService.Patch:input_type -> roster.EmailPatchRequest
-	7,  // 34: roster.EmailService.Apply:input_type -> roster.EmailApplyRequest
-	2,  // 35: roster.EmailService.Erase:input_type -> roster.EmailRef
-	9,  // 36: roster.EmailService.List:input_type -> roster.EmailListRequest
-	12, // 37: roster.EmailService.Watch:input_type -> roster.EmailWatchRequest
-	15, // 38: roster.EmailService.Verify:input_type -> roster.EmailVerifyRequest
-	17, // 39: roster.EmailService.Confirm:input_type -> roster.EmailConfirmRequest
-	19, // 40: roster.EmailService.Attest:input_type -> roster.EmailAttestRequest
-	26, // 41: roster.EmailService.Add:output_type -> roster.Email
-	26, // 42: roster.EmailService.Get:output_type -> roster.Email
-	26, // 43: roster.EmailService.Patch:output_type -> roster.Email
-	26, // 44: roster.EmailService.Apply:output_type -> roster.Email
-	8,  // 45: roster.EmailService.Erase:output_type -> roster.EmailEraseResponse
-	10, // 46: roster.EmailService.List:output_type -> roster.EmailListResponse
-	13, // 47: roster.EmailService.Watch:output_type -> roster.EmailWatchResponse
-	16, // 48: roster.EmailService.Verify:output_type -> roster.EmailVerifyResponse
-	18, // 49: roster.EmailService.Confirm:output_type -> roster.EmailConfirmResponse
-	26, // 50: roster.EmailService.Attest:output_type -> roster.Email
-	41, // [41:51] is the sub-list for method output_type
-	31, // [31:41] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	20, // 12: roster.EmailPatchRequest.date_verified:type_name -> google.protobuf.Timestamp
+	21, // 13: roster.EmailPatchRequest.vouched_by:type_name -> roster.IdentityRef
+	20, // 14: roster.EmailPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	10, // 15: roster.EmailListRequest.filters:type_name -> roster.EmailFilter
+	5,  // 16: roster.EmailListRequest.select:type_name -> roster.EmailSelect
+	24, // 17: roster.EmailListResponse.items:type_name -> roster.Email
+	2,  // 18: roster.EmailFilter.ref:type_name -> roster.EmailRef
+	19, // 19: roster.EmailFilter.holder:type_name -> roster.HolderRef
+	10, // 20: roster.EmailWatchRequest.filters:type_name -> roster.EmailFilter
+	13, // 21: roster.EmailWatchResponse.items:type_name -> roster.EmailWatchItem
+	24, // 22: roster.EmailWatchItem.value:type_name -> roster.Email
+	2,  // 23: roster.EmailClaimRequest.ref:type_name -> roster.EmailRef
+	19, // 24: roster.EmailClaimRequest.holder:type_name -> roster.HolderRef
+	20, // 25: roster.EmailClaimRequest.date_expired:type_name -> google.protobuf.Timestamp
+	20, // 26: roster.EmailClaimResponse.date_expired:type_name -> google.protobuf.Timestamp
+	24, // 27: roster.EmailConfirmResponse.email:type_name -> roster.Email
+	19, // 28: roster.EmailAttestRequest.holder:type_name -> roster.HolderRef
+	21, // 29: roster.EmailAttestRequest.vouched_by:type_name -> roster.IdentityRef
+	0,  // 30: roster.EmailService.Add:input_type -> roster.EmailAddRequest
+	1,  // 31: roster.EmailService.Get:input_type -> roster.EmailGetRequest
+	6,  // 32: roster.EmailService.Patch:input_type -> roster.EmailPatchRequest
+	2,  // 33: roster.EmailService.Erase:input_type -> roster.EmailRef
+	8,  // 34: roster.EmailService.List:input_type -> roster.EmailListRequest
+	11, // 35: roster.EmailService.Watch:input_type -> roster.EmailWatchRequest
+	14, // 36: roster.EmailService.Claim:input_type -> roster.EmailClaimRequest
+	16, // 37: roster.EmailService.Confirm:input_type -> roster.EmailConfirmRequest
+	18, // 38: roster.EmailService.Attest:input_type -> roster.EmailAttestRequest
+	24, // 39: roster.EmailService.Add:output_type -> roster.Email
+	24, // 40: roster.EmailService.Get:output_type -> roster.Email
+	24, // 41: roster.EmailService.Patch:output_type -> roster.Email
+	7,  // 42: roster.EmailService.Erase:output_type -> roster.EmailEraseResponse
+	9,  // 43: roster.EmailService.List:output_type -> roster.EmailListResponse
+	12, // 44: roster.EmailService.Watch:output_type -> roster.EmailWatchResponse
+	15, // 45: roster.EmailService.Claim:output_type -> roster.EmailClaimResponse
+	17, // 46: roster.EmailService.Confirm:output_type -> roster.EmailConfirmResponse
+	24, // 47: roster.EmailService.Attest:output_type -> roster.Email
+	39, // [39:48] is the sub-list for method output_type
+	30, // [30:39] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_app_email_svc_g_proto_init() }
@@ -2885,7 +2783,7 @@ func file_app_email_svc_g_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_email_svc_g_proto_rawDesc), len(file_app_email_svc_g_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

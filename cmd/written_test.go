@@ -74,10 +74,23 @@ func TestWhatSomebodyWritesOfThemselvesHasALength(t *testing.T) {
 
 	holders := app.NewHolderServiceClient(served(t, b.Server))
 	wire := asOverTheWire(ctx, who)
+
+	// What their organisation says of them is not theirs to write
+	// (`TestSomebodyChangingTheirOwnProfileKeepsWhatTheirOrganisationSaysOfThem`),
+	// so a profile that changes one of those three is written by whoever
+	// administers the tenant's people, and held to the same bounds.
+	b.mayAnything(b.ContosoUser, b.Contoso)
+	admin := asOverTheWire(ctx, b.ContosoUser)
 	update := func(t *testing.T, p *app.Profile, data *anypb.Any) error {
 		t.Helper()
-		got, err := holders.Get(wire, app.HolderGetRequest_builder{Ref: ref}.Build())
+		got, err := holders.Get(admin, app.HolderGetRequest_builder{Ref: ref}.Build())
 		require.NoError(t, err)
+		wire := wire
+		for _, o := range core.Organisational {
+			if p != nil && o.Of(p) != o.Of(got.GetProfile()) {
+				wire = admin
+			}
+		}
 		_, err = holders.Update(wire, app.HolderUpdateRequest_builder{
 			Ref: ref, DateUpdated: got.GetDateUpdated(), Profile: p, Data: data,
 		}.Build())
@@ -92,6 +105,7 @@ func TestWhatSomebodyWritesOfThemselvesHasALength(t *testing.T) {
 	}{
 		{"profile.display_name", core.MaxName, func(v string) *app.Profile { return app.Profile_builder{DisplayName: v}.Build() }},
 		{"profile.department", core.MaxName, func(v string) *app.Profile { return app.Profile_builder{Department: v}.Build() }},
+		{"profile.title", core.MaxName, func(v string) *app.Profile { return app.Profile_builder{Title: v}.Build() }},
 		{"profile.employee_no", core.MaxEmployeeNo, func(v string) *app.Profile { return app.Profile_builder{EmployeeNo: v}.Build() }},
 		{"profile.locale", core.MaxLocale, func(v string) *app.Profile { return app.Profile_builder{Locale: v}.Build() }},
 	} {
@@ -293,7 +307,9 @@ func noise(t *testing.T, side int) []byte {
 
 // longest is somebody with everything written of them at its bound: every
 // character four bytes, every label a full one, `data` full, and a portrait
-// that does not compress.
+// that does not compress -- which the row now refers to rather than holds
+// (two files in the plane's store), so what it adds to the row is two
+// references, and it is here so that stays so.
 func (b *built) longest(t *testing.T, ctx context.Context, alias string, picture []byte, data *anypb.Any) {
 	t.Helper()
 
@@ -310,8 +326,12 @@ func (b *built) longest(t *testing.T, ctx context.Context, alias string, picture
 		Profile: app.Profile_builder{
 			DisplayName: strings.Repeat(wide, core.MaxName),
 			Department:  strings.Repeat(wide, core.MaxName),
+			Title:       strings.Repeat(wide, core.MaxName),
 			EmployeeNo:  strings.Repeat(wide, core.MaxEmployeeNo),
 			Locale:      strings.Repeat(wide, core.MaxLocale),
+			TimeZone:    "America/Argentina/ComodRivadavia",
+			Accounts:    longestAccounts(),
+			Links:       longestLinks(),
 		}.Build(),
 		Data: data,
 	}.Build())
@@ -321,6 +341,38 @@ func (b *built) longest(t *testing.T, ctx context.Context, alias string, picture
 		Ref: app.HolderRef_builder{Id: v.GetId()}.Build(), DateUpdated: v.GetDateUpdated(), Image: picture,
 	}.Build())
 	require.NoError(t, err)
+}
+
+// longestAddress is an address at the most bytes one is, the `i`th of them.
+func longestAddress(i int) string {
+	head := fmt.Sprintf("https://%02d.example/", i)
+
+	return head + strings.Repeat("x", core.MaxElsewhere-len(head))
+}
+
+// longestAccounts is as many accounts elsewhere as a profile lists, each at
+// every bound.
+func longestAccounts() []*app.ProfileAccount {
+	vs := make([]*app.ProfileAccount, core.MaxAccounts)
+	for i := range vs {
+		vs[i] = app.ProfileAccount_builder{
+			Service: strings.Repeat(wide, core.MaxService),
+			Handle:  strings.Repeat(wide, core.MaxHandle),
+			Url:     longestAddress(i),
+		}.Build()
+	}
+
+	return vs
+}
+
+// longestLinks is as many links as a profile lists, each at every bound.
+func longestLinks() []*app.ProfileLink {
+	vs := make([]*app.ProfileLink, core.MaxLinks)
+	for i := range vs {
+		vs[i] = app.ProfileLink_builder{Name: strings.Repeat(wide, core.MaxLinkName), Url: longestAddress(i)}.Build()
+	}
+
+	return vs
 }
 
 // TestAListOfPeopleAtTheirLongestIsAnswered: nobody makes their tenant's list
@@ -358,7 +410,7 @@ func TestAListOfPeopleAtTheirLongestIsAnswered(t *testing.T) {
 		assert.Equal(t, codes.InvalidArgument, status.Code(err), "a display name of 900 KiB, written by somebody of themselves: %v", err)
 	}
 
-	picture, data := noise(t, portrait.Sizes[len(portrait.Sizes)-1]), dataOf(t, core.MaxData)
+	picture, data := noise(t, portrait.Large), dataOf(t, core.MaxData)
 	for i := range 100 {
 		b.longest(t, ctx, fmt.Sprintf("longest-%d", i), picture, data)
 	}

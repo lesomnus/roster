@@ -9,7 +9,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/lesomnus/roster/rstr"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
@@ -50,16 +50,16 @@ func (*Tenant) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case tenant.FieldLabels:
+		case enttenant.FieldLabels:
 			values[i] = new([]byte)
-		case tenant.FieldAlias, tenant.FieldName, tenant.FieldDesc, tenant.FieldHold:
+		case enttenant.FieldAlias, enttenant.FieldName, enttenant.FieldDesc, enttenant.FieldHold:
 			values[i] = new(sql.NullString)
-		case tenant.FieldDateUpdated, tenant.FieldDateCreated, tenant.FieldDateClosed, tenant.FieldDateDestroyed, tenant.FieldDateHeld:
+		case enttenant.FieldDateUpdated, enttenant.FieldDateCreated, enttenant.FieldDateClosed, enttenant.FieldDateDestroyed, enttenant.FieldDateHeld:
 			values[i] = new(sql.NullTime)
-		case tenant.FieldId:
+		case enttenant.FieldId:
 			values[i] = new(uuid.UUID)
-		case tenant.FieldConfig:
-			values[i] = tenant.ValueScanner.Config.ScanValue()
+		case enttenant.FieldConfig:
+			values[i] = enttenant.ValueScanner.Config.ScanValue()
 		default:
 			values[i] = new(sql.UnknownType)
 		}
@@ -75,31 +75,31 @@ func (_m *Tenant) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case tenant.FieldId:
+		case enttenant.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case tenant.FieldAlias:
+		case enttenant.FieldAlias:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field alias", values[i])
 			} else if value.Valid {
 				_m.Alias = value.String
 			}
-		case tenant.FieldName:
+		case enttenant.FieldName:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field name", values[i])
 			} else if value.Valid {
 				_m.Name = value.String
 			}
-		case tenant.FieldDesc:
+		case enttenant.FieldDesc:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field desc", values[i])
 			} else if value.Valid {
 				_m.Desc = value.String
 			}
-		case tenant.FieldLabels:
+		case enttenant.FieldLabels:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field labels", values[i])
 			} else if value != nil && len(*value) > 0 {
@@ -107,46 +107,46 @@ func (_m *Tenant) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field labels: %w", err)
 				}
 			}
-		case tenant.FieldDateUpdated:
+		case enttenant.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case tenant.FieldDateCreated:
+		case enttenant.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case tenant.FieldConfig:
-			if value, err := tenant.ValueScanner.Config.FromValue(values[i]); err != nil {
+		case enttenant.FieldConfig:
+			if value, err := enttenant.ValueScanner.Config.FromValue(values[i]); err != nil {
 				return err
 			} else {
 				_m.Config = value
 			}
-		case tenant.FieldDateClosed:
+		case enttenant.FieldDateClosed:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_closed", values[i])
 			} else if value.Valid {
 				_m.DateClosed = new(time.Time)
 				*_m.DateClosed = value.Time
 			}
-		case tenant.FieldDateDestroyed:
+		case enttenant.FieldDateDestroyed:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_destroyed", values[i])
 			} else if value.Valid {
 				_m.DateDestroyed = new(time.Time)
 				*_m.DateDestroyed = value.Time
 			}
-		case tenant.FieldDateHeld:
+		case enttenant.FieldDateHeld:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_held", values[i])
 			} else if value.Valid {
 				_m.DateHeld = new(time.Time)
 				*_m.DateHeld = value.Time
 			}
-		case tenant.FieldHold:
+		case enttenant.FieldHold:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field hold", values[i])
 			} else if value.Valid {

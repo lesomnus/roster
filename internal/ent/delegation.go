@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/delegation"
-	"github.com/lesomnus/roster/internal/ent/holder"
+	entdelegation "github.com/lesomnus/roster/internal/ent/delegation"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 )
@@ -24,10 +24,10 @@ type Delegation struct {
 	Methods []string `json:"methods,omitempty"`
 	// Secret holds the value of the "secret" field.
 	Secret []byte `json:"secret,omitempty"`
-	// Issuer holds the value of the "issuer" field.
-	Issuer []byte `json:"issuer,omitempty"`
-	// DateExpires holds the value of the "date_expires" field.
-	DateExpires *time.Time `json:"date_expires,omitempty"`
+	// IssuedTo holds the value of the "issued_to" field.
+	IssuedTo []byte `json:"issued_to,omitempty"`
+	// DateExpired holds the value of the "date_expired" field.
+	DateExpired *time.Time `json:"date_expired,omitempty"`
 	// DateAuthenticated holds the value of the "date_authenticated" field.
 	DateAuthenticated *time.Time `json:"date_authenticated,omitempty"`
 	// DateUpdated holds the value of the "date_updated" field.
@@ -59,7 +59,7 @@ func (e DelegationEdges) HolderOrErr() (*Holder, error) {
 	if e.Holder != nil {
 		return e.Holder, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: holder.Label}
+		return nil, &NotFoundError{label: entholder.Label}
 	}
 	return nil, &NotLoadedError{edge: "holder"}
 }
@@ -69,11 +69,11 @@ func (*Delegation) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case delegation.FieldMethods, delegation.FieldSecret, delegation.FieldIssuer:
+		case entdelegation.FieldMethods, entdelegation.FieldSecret, entdelegation.FieldIssuedTo:
 			values[i] = new([]byte)
-		case delegation.FieldDateExpires, delegation.FieldDateAuthenticated, delegation.FieldDateUpdated, delegation.FieldDateErased, delegation.FieldDateCreated:
+		case entdelegation.FieldDateExpired, entdelegation.FieldDateAuthenticated, entdelegation.FieldDateUpdated, entdelegation.FieldDateErased, entdelegation.FieldDateCreated:
 			values[i] = new(sql.NullTime)
-		case delegation.FieldId, delegation.FieldHolderId:
+		case entdelegation.FieldId, entdelegation.FieldHolderId:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -90,13 +90,13 @@ func (_m *Delegation) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case delegation.FieldId:
+		case entdelegation.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case delegation.FieldMethods:
+		case entdelegation.FieldMethods:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field methods", values[i])
 			} else if value != nil && len(*value) > 0 {
@@ -104,7 +104,7 @@ func (_m *Delegation) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field methods: %w", err)
 				}
 			}
-		case delegation.FieldSecret:
+		case entdelegation.FieldSecret:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field secret", values[i])
 			} else if value != nil {
@@ -113,49 +113,49 @@ func (_m *Delegation) assignValues(columns []string, values []any) error {
 					_m.Secret = []byte{}
 				}
 			}
-		case delegation.FieldIssuer:
+		case entdelegation.FieldIssuedTo:
 			if value, ok := values[i].(*[]byte); !ok {
-				return fmt.Errorf("unexpected type %T for field issuer", values[i])
+				return fmt.Errorf("unexpected type %T for field issued_to", values[i])
 			} else if value != nil {
-				_m.Issuer = *value
-				if _m.Issuer == nil {
-					_m.Issuer = []byte{}
+				_m.IssuedTo = *value
+				if _m.IssuedTo == nil {
+					_m.IssuedTo = []byte{}
 				}
 			}
-		case delegation.FieldDateExpires:
+		case entdelegation.FieldDateExpired:
 			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field date_expires", values[i])
+				return fmt.Errorf("unexpected type %T for field date_expired", values[i])
 			} else if value.Valid {
-				_m.DateExpires = new(time.Time)
-				*_m.DateExpires = value.Time
+				_m.DateExpired = new(time.Time)
+				*_m.DateExpired = value.Time
 			}
-		case delegation.FieldDateAuthenticated:
+		case entdelegation.FieldDateAuthenticated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_authenticated", values[i])
 			} else if value.Valid {
 				_m.DateAuthenticated = new(time.Time)
 				*_m.DateAuthenticated = value.Time
 			}
-		case delegation.FieldDateUpdated:
+		case entdelegation.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case delegation.FieldDateErased:
+		case entdelegation.FieldDateErased:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_erased", values[i])
 			} else if value.Valid {
 				_m.DateErased = new(time.Time)
 				*_m.DateErased = value.Time
 			}
-		case delegation.FieldDateCreated:
+		case entdelegation.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case delegation.FieldHolderId:
+		case entdelegation.FieldHolderId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field holder_id", values[i])
 			} else if value != nil {
@@ -208,11 +208,11 @@ func (_m *Delegation) String() string {
 	builder.WriteString("secret=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Secret))
 	builder.WriteString(", ")
-	builder.WriteString("issuer=")
-	builder.WriteString(fmt.Sprintf("%v", _m.Issuer))
+	builder.WriteString("issued_to=")
+	builder.WriteString(fmt.Sprintf("%v", _m.IssuedTo))
 	builder.WriteString(", ")
-	if v := _m.DateExpires; v != nil {
-		builder.WriteString("date_expires=")
+	if v := _m.DateExpired; v != nil {
+		builder.WriteString("date_expired=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
 	builder.WriteString(", ")

@@ -14,6 +14,7 @@ import (
 
 	"github.com/lesomnus/roster/cmd"
 	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/bare"
 )
 
 // directory is a tenant whose `entra` connection names people by `oid` and is
@@ -177,7 +178,7 @@ func TestADirectoryLiftsOnlyItsOwnSuspension(t *testing.T) {
 		t.Helper()
 		v, err := b.Ungated.Holder().Get(ctx, app.HolderGetRequest_builder{
 			Ref:    ref,
-			Select: app.HolderSelect_builder{DateDisabled: z.Ptr(true), Directory: z.Ptr(true)}.Build(),
+			Select: app.HolderSelect_builder{DateDisabled: z.Ptr(true), DirectoryStanding: z.Ptr(true)}.Build(),
 		}.Build())
 		require.NoError(t, err)
 
@@ -201,12 +202,12 @@ func TestADirectoryLiftsOnlyItsOwnSuspension(t *testing.T) {
 		x.NoError(deactivate(false))
 		v := read()
 		x.NotNil(v.GetDateDisabled())
-		x.Equal("inactive", v.GetDirectory())
+		x.Equal(app.DirectoryStanding_DIRECTORY_STANDING_INACTIVE, v.GetDirectoryStanding())
 
 		x.NoError(activate())
 		v = read()
 		x.Nil(v.GetDateDisabled())
-		x.Empty(v.GetDirectory())
+		x.Empty(v.GetDirectoryStanding())
 	})
 
 	t.Run("not an operator's", func(t *testing.T) {
@@ -219,7 +220,7 @@ func TestADirectoryLiftsOnlyItsOwnSuspension(t *testing.T) {
 		x.NotNil(read().GetDateDisabled(), "the directory lifted an operator's suspension")
 
 		x.NoError(deactivate(false))
-		x.Empty(read().GetDirectory(), "the directory took an operator's suspension for its own")
+		x.Empty(read().GetDirectoryStanding(), "the directory took an operator's suspension for its own")
 
 		_, err = b.Walled.Holder().Enable(admin, app.HolderEnableRequest_builder{Ref: ref}.Build())
 		x.NoError(err)
@@ -231,7 +232,7 @@ func TestADirectoryLiftsOnlyItsOwnSuspension(t *testing.T) {
 		x.NoError(deactivate(false))
 		_, err := b.Walled.Holder().Disable(admin, app.HolderDisableRequest_builder{Ref: ref}.Build())
 		x.NoError(err)
-		x.Empty(read().GetDirectory())
+		x.Empty(read().GetDirectoryStanding())
 
 		err = activate()
 		x.Equal(codes.PermissionDenied, status.Code(err), "%v", err)
@@ -245,7 +246,7 @@ func TestADirectoryLiftsOnlyItsOwnSuspension(t *testing.T) {
 		x.NoError(deactivate(true))
 		v := read()
 		x.NotNil(v.GetDateDisabled())
-		x.Equal("deleted", v.GetDirectory())
+		x.Equal(app.DirectoryStanding_DIRECTORY_STANDING_DELETED, v.GetDirectoryStanding())
 
 		err := activate()
 		x.Equal(codes.FailedPrecondition, status.Code(err), "%v", err)
@@ -253,7 +254,7 @@ func TestADirectoryLiftsOnlyItsOwnSuspension(t *testing.T) {
 		_, err = b.Walled.Holder().Enable(admin, app.HolderEnableRequest_builder{Ref: ref}.Build())
 		x.NoError(err)
 		x.Nil(read().GetDateDisabled())
-		x.Empty(read().GetDirectory())
+		x.Empty(read().GetDirectoryStanding())
 	})
 
 	t.Run("and only people who sign in through it", func(t *testing.T) {
@@ -267,9 +268,9 @@ func TestADirectoryLiftsOnlyItsOwnSuspension(t *testing.T) {
 
 	t.Run("and the state is not something an Add carries", func(t *testing.T) {
 		_, err := b.Walled.Holder().Add(admin, app.HolderAddRequest_builder{
-			Tenant:    app.TenantRef_builder{Id: b.Contoso.Bytes()}.Build(),
-			Alias:     "ghost",
-			Directory: "inactive",
+			Tenant:            app.TenantRef_builder{Id: b.Contoso.Bytes()}.Build(),
+			Alias:             "ghost",
+			DirectoryStanding: app.DirectoryStanding_DIRECTORY_STANDING_INACTIVE,
 		}.Build())
 		require.Equal(t, codes.InvalidArgument, status.Code(err), "%v", err)
 	})
@@ -354,8 +355,7 @@ func TestADirectoryProvisionsThroughItsOrganisationsOwnDoor(t *testing.T) {
 		// Past every write above: a row from before the rule, or one a database
 		// was edited into.
 		x.NoError(b.Ent.Connection.UpdateOneId(mustId(t, entra.GetId()).Uuid()).
-			SetIssuer("https://login.microsoftonline.com/common/v2.0").
-			Exec(ctx))
+			SetIssuer("https://login.microsoftonline.com/common/v2.0").Exec(bare.TrustAdmission(ctx)))
 
 		_, err := b.provision(as, "zoe", fredOid, "zoe@contoso.example")
 		x.Equal(codes.FailedPrecondition, status.Code(err), "%v", err)
@@ -423,7 +423,7 @@ func TestWhatADirectorySaysIsKeptAndBelievedByNothing(t *testing.T) {
 		}.Build())
 	}
 	tell := func(ref *app.HolderRef, subject, address *string) error {
-		_, err := b.Walled.Holder().Tell(as, app.HolderTellRequest_builder{Ref: ref, Subject: subject, Address: address}.Build())
+		_, err := b.Walled.Holder().Tell(as, app.HolderTellRequest_builder{Ref: ref, Entry: app.DirectoryEntry_builder{Subject: subject, Address: address}.Build()}.Build())
 
 		return err
 	}
@@ -472,7 +472,7 @@ func TestWhatADirectorySaysIsKeptAndBelievedByNothing(t *testing.T) {
 	t.Run("and the name it looks them up by, which is not their address", func(t *testing.T) {
 		x := require.New(t)
 		name := func(ref *app.HolderRef, v string) error {
-			_, err := b.Walled.Holder().Tell(as, app.HolderTellRequest_builder{Ref: ref, Name: z.Ptr(v)}.Build())
+			_, err := b.Walled.Holder().Tell(as, app.HolderTellRequest_builder{Ref: ref, Entry: app.DirectoryEntry_builder{Name: z.Ptr(v)}.Build()}.Build())
 
 			return err
 		}
@@ -560,6 +560,28 @@ func TestWhatADirectorySaysIsKeptAndBelievedByNothing(t *testing.T) {
 		err = tell(app.HolderRef_builder{Id: h.GetId()}.Build(), z.Ptr(erinOid), nil)
 		x.Equal(codes.FailedPrecondition, status.Code(err), "%v", err)
 	})
+
+	// Nor about the holder `roster app install` made, which says it is an
+	// app's (`roster.app`): it was answered OK, and `adopt` then had an id
+	// for a holder nobody signs in as (#451). Refused as a declared row is,
+	// by the test the directory and the SCIM endpoint ask.
+	t.Run("nor about a row an app acts as", func(t *testing.T) {
+		x := require.New(t)
+		h, err := b.Ungated.Holder().Add(ctx, app.HolderAddRequest_builder{
+			Tenant: at, Alias: "loft", Labels: map[string]string{app.LabelApp: "loft"},
+		}.Build())
+		x.NoError(err)
+		ref := app.HolderRef_builder{Id: h.GetId()}.Build()
+		err = tell(ref, z.Ptr(ginaOid), nil)
+		x.Equal(codes.FailedPrecondition, status.Code(err), "%v", err)
+		x.Equal("ref: this row is what the app loft acts as, and a directory says nothing of it", status.Convert(err).Message())
+
+		got, err := b.Ungated.Holder().Get(ctx, app.HolderGetRequest_builder{
+			Ref: ref, Select: app.HolderSelect_builder{DirectorySubject: z.Ptr(true)}.Build(),
+		}.Build())
+		x.NoError(err)
+		x.Empty(got.GetDirectorySubject(), "what a directory said of an app's holder was kept")
+	})
 }
 
 // TestATenantWithNoDirectoryIsToldNothing: what `Tell` keeps is a directory's
@@ -571,7 +593,7 @@ func TestATenantWithNoDirectoryIsToldNothing(t *testing.T) {
 
 	fred := b.holder(t, ctx, b.Contoso, "fred")
 	_, err := b.Walled.Holder().Tell(admin, app.HolderTellRequest_builder{
-		Ref: app.HolderRef_builder{Id: fred.Bytes()}.Build(), Subject: z.Ptr(fredOid),
+		Ref: app.HolderRef_builder{Id: fred.Bytes()}.Build(), Entry: app.DirectoryEntry_builder{Subject: z.Ptr(fredOid)}.Build(),
 	}.Build())
 	require.Equal(t, codes.FailedPrecondition, status.Code(err), "%v", err)
 }

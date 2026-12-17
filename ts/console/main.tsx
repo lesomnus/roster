@@ -1,3 +1,5 @@
+import { Button } from '@lesomnus/nox'
+import { Field, Form } from '#lib/presentation.js'
 /**
  * Where the page starts.
  *
@@ -23,25 +25,28 @@ import { MeService } from '#gen/app/me_pb.js'
 import { events } from '#gen/events.js'
 import { caller, type Caller } from '#lib/caller.js'
 import { writes, type Writes } from '#lib/client.js'
+import { PicturesFrom, type Pictures } from '#lib/picture.js'
 import { letGo, nobody, open, stillHere } from '#lib/store.js'
 import { left, Second, type Left } from '#lib/second.js'
 import { Page } from './page.js'
+import { AdminRouting, resetAdminRoute, useAdminRoute } from './routes.js'
 import type { Progress, Sandbox } from '#lib/sandbox.js'
-import { go, useRoute } from '#lib/route.js'
 // payday's panel, where this build has one; see `devtools.tsx`.
 import { Devtools } from '#lib/devtools.js'
 import { entities } from '#gen/entities.js'
+import { AppUI } from '#lib/presentation.js'
+import '@lesomnus/nox/styles.css'
 import '#lib/style.css'
 
 /**
  * Where the app answers.
  *
  * `npm run dev` is a different origin from the server, so the server has to say
- * this page may call it — `origins:` under `control.http`. A build served by
+ * this page may call it — `origins:` under `admin.http`. A build served by
  * the app itself is same-origin and needs none of that.
  *
- * The **control** listener, which is what this console is: who runs the
- * customers, and where an operator signs in. Not `server.http`, which fronts
+ * The **admin** listener, which is what this console calls: the customers with
+ * no wall, and where an operator signs in. Not `server.http`, which fronts
  * the walled data plane where an operator's session names nobody; and not
  * `control.http`, which serves the RPCs a shell makes and no page at all.
  *
@@ -61,6 +66,13 @@ import '#lib/style.css'
 // bundler substitutes rather than a guess about a URL.
 const ADDR: string =
 	import.meta.env['VITE_ADDR'] ?? (import.meta.env.DEV ? 'http://localhost:8081' : location.origin)
+
+/**
+ * Where pictures are read from (`#lib/picture.js`): the route on the listener
+ * the RPCs are on, which the browser sends the session's cookie to; and in the
+ * sandbox, which has no listener, the call.
+ */
+const pictures: Pictures = import.meta.env['VITE_SANDBOX'] === undefined ? { route: ADDR } : { call: true }
 
 const root = createRoot(document.getElementById('root') as HTMLElement)
 
@@ -96,8 +108,28 @@ async function connect(): Promise<Transport> {
 	const { start } = await import('#lib/sandbox.js')
 	sandbox = await start(booting)
 
+	// Signed in as the operator the sandbox seeds, where the flag asks for it:
+	// the call the form makes, once, before the form would be drawn. Written
+	// with a dot so a build without the flag leaves the import out (`#lib/
+	// sandbox-seeded.ts`).
+	if (import.meta.env.VITE_SANDBOX_SIGNED_IN !== undefined) {
+		const { signInAsSeeded } = await import('#lib/sandbox-seeded.js')
+		await signInAsSeeded(sandbox.transport).catch((e: unknown) => {
+			console.error('sign-in refused:', e)
+			refusedAtOpen = { e }
+		})
+	}
+
 	return sandbox.transport
 }
+
+/**
+ * What the sign-in the sandbox made as the page opened was refused with, for
+ * the form to say as it says a typed one's; null where there was none or it
+ * was not refused. Said on the first form alone: a sign-out after it shows
+ * the form as it is.
+ */
+let refusedAtOpen: { e: unknown } | null = null
 
 /**
  * booting draws where the sandbox has got to, because a hundred megabytes
@@ -106,9 +138,9 @@ async function connect(): Promise<Transport> {
  */
 function booting(p: Progress): void {
 	root.render(
-		<StrictMode>
+		<StrictMode><AppUI>
 			<Booting at={p} />
-		</StrictMode>,
+		</AppUI></StrictMode>,
 	)
 }
 
@@ -199,8 +231,10 @@ async function held(): Promise<string | null> {
  */
 let auth: Client<typeof AuthService>
 
-function SignIn(props: { onDone: () => void; said?: string | undefined }): React.ReactNode {
-	const [bad, setBad] = useState(false)
+function SignIn(props: { onDone: () => void; said?: string | undefined; refused?: { e: unknown } | undefined }): React.ReactNode {
+	// A refusal the page met before the form was drawn is said as one typed
+	// here is: "no", with the reason already where `refused` below puts it.
+	const [bad, setBad] = useState(props.refused !== undefined)
 
 	// What a right password left to prove, for somebody who has more than one:
 	// the second form is drawn from it, and a wrong answer there is this form
@@ -238,7 +272,7 @@ function SignIn(props: { onDone: () => void; said?: string | undefined }): React
 	}
 
 	return (
-		<form
+		<Form
 			className="sign-in"
 			onSubmit={(e) => {
 				e.preventDefault()
@@ -247,7 +281,7 @@ function SignIn(props: { onDone: () => void; said?: string | undefined }): React
 				void auth
 					.signIn({
 						alias: String(f.get('alias') ?? ''),
-						password: String(f.get('password') ?? ''),
+						secret: new TextEncoder().encode(String(f.get('password') ?? '')),
 					})
 					.then(answered)
 					.catch(refused)
@@ -259,15 +293,9 @@ function SignIn(props: { onDone: () => void; said?: string | undefined }): React
 					{props.said}
 				</p>
 			)}
-			<label>
-				operator
-				<input name="alias" defaultValue="admin" autoFocus />
-			</label>
-			<label>
-				password
-				<input name="password" type="password" />
-			</label>
-			<button type="submit">sign in</button>
+			<Field label="operator" name="alias" defaultValue="admin" autoFocus />
+			<Field label="password" name="password" type="password" />
+			<Button type="submit">sign in</Button>
 
 			{/* One answer however it was wrong. Which of "no such person",
 			    "wrong password" and "locked" it was is an oracle, and the
@@ -278,7 +306,7 @@ function SignIn(props: { onDone: () => void; said?: string | undefined }): React
 				Run <code>roster init</code> first; it prints the operator and their
 				password, once.
 			</p>
-		</form>
+		</Form>
 	)
 }
 
@@ -327,9 +355,10 @@ function Shell(props: {
 	writes: Writes | null
 	ungated: { control?: Transport; admin?: Transport }
 	said?: string | undefined
+	refused?: { e: unknown } | undefined
 }): React.ReactNode {
-	const route = useRoute()
-	const here = !(props.signedIn && route[0] === 'tenants')
+	const route = useAdminRoute()
+	const here = !props.signedIn || route.at === 'you'
 
 	return (
 		<>
@@ -341,7 +370,7 @@ function Shell(props: {
 					ungated={props.ungated.admin}
 				/>
 			) : (
-				<SignIn onDone={props.onSignIn} said={props.said} />
+				<SignIn onDone={props.onSignIn} said={props.said} refused={props.refused} />
 			)}
 			{here && <Devtools {...(props.ungated.control !== undefined ? { ungated: props.ungated.control } : {})} />}
 		</>
@@ -370,11 +399,12 @@ async function run(transport: Transport): Promise<void> {
 		theirs: { app: App; writes: Writes } | null,
 		out: () => void,
 		said?: string,
+		refused?: { e: unknown },
 	): void => {
 		root.render(
-			<StrictMode>
+			<StrictMode><AppUI><PicturesFrom.Provider value={pictures}>
 				<Provider app={app}>
-					<Shell
+					<AdminRouting><Shell
 						signedIn={signedIn}
 						onSignIn={() => void boot()}
 						onSignOut={out}
@@ -382,9 +412,10 @@ async function run(transport: Transport): Promise<void> {
 						writes={theirs?.writes ?? null}
 						ungated={ungated}
 						said={said}
-					/>
+						refused={refused}
+					/></AdminRouting>
 				</Provider>
-			</StrictMode>,
+			</PicturesFrom.Provider></AppUI></StrictMode>,
 		)
 	}
 
@@ -417,7 +448,11 @@ async function run(transport: Transport): Promise<void> {
 			calls?.drop()
 			// The window a development build draws beneath the form has a
 			// store to look at, and it is nobody's.
-			return draw(nobody(transport), false, null, () => {}, said)
+			// And what the sign-in made as the page opened was refused with,
+			// the once it is drawn.
+			const refused = refusedAtOpen ?? undefined
+			refusedAtOpen = null
+			return draw(nobody(transport), false, null, () => {}, said, refused)
 		}
 
 		const app = await open(transport, { name: 'roster', identity }, calls !== null)
@@ -453,7 +488,7 @@ async function run(transport: Transport): Promise<void> {
 				// Back to the first screen, replacing rather than pushing: the
 				// screens this session was on are not somewhere the next sign-in
 				// should be able to step back into.
-				go([], true)
+				resetAdminRoute()
 				if (hold !== undefined) hold.out()
 				else leave(true)
 			})

@@ -7,7 +7,7 @@
 package rstr
 
 import (
-	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
+	_ "github.com/protobuf-orm/protobuf-orm/ormpb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -1085,99 +1085,6 @@ func (b0 IdentityPatchRequest_builder) Build() *IdentityPatchRequest {
 	return m0
 }
 
-type IdentityApplyRequest struct {
-	state            protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref   *IdentityRef           `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_Patch *patchpb.Patch         `protobuf:"bytes,2,opt,name=patch"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *IdentityApplyRequest) Reset() {
-	*x = IdentityApplyRequest{}
-	mi := &file_app_identity_svc_g_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *IdentityApplyRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*IdentityApplyRequest) ProtoMessage() {}
-
-func (x *IdentityApplyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_identity_svc_g_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *IdentityApplyRequest) GetRef() *IdentityRef {
-	if x != nil {
-		return x.xxx_hidden_Ref
-	}
-	return nil
-}
-
-func (x *IdentityApplyRequest) GetPatch() *patchpb.Patch {
-	if x != nil {
-		return x.xxx_hidden_Patch
-	}
-	return nil
-}
-
-func (x *IdentityApplyRequest) SetRef(v *IdentityRef) {
-	x.xxx_hidden_Ref = v
-}
-
-func (x *IdentityApplyRequest) SetPatch(v *patchpb.Patch) {
-	x.xxx_hidden_Patch = v
-}
-
-func (x *IdentityApplyRequest) HasRef() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Ref != nil
-}
-
-func (x *IdentityApplyRequest) HasPatch() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Patch != nil
-}
-
-func (x *IdentityApplyRequest) ClearRef() {
-	x.xxx_hidden_Ref = nil
-}
-
-func (x *IdentityApplyRequest) ClearPatch() {
-	x.xxx_hidden_Patch = nil
-}
-
-type IdentityApplyRequest_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	Ref   *IdentityRef
-	Patch *patchpb.Patch
-}
-
-func (b0 IdentityApplyRequest_builder) Build() *IdentityApplyRequest {
-	m0 := &IdentityApplyRequest{}
-	b, x := &b0, m0
-	_, _ = b, x
-	x.xxx_hidden_Ref = b.Ref
-	x.xxx_hidden_Patch = b.Patch
-	return m0
-}
-
 type IdentityEraseResponse struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Erased      bool                   `protobuf:"varint,1,opt,name=erased"`
@@ -1189,7 +1096,7 @@ type IdentityEraseResponse struct {
 
 func (x *IdentityEraseResponse) Reset() {
 	*x = IdentityEraseResponse{}
-	mi := &file_app_identity_svc_g_proto_msgTypes[7]
+	mi := &file_app_identity_svc_g_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1201,7 +1108,7 @@ func (x *IdentityEraseResponse) String() string {
 func (*IdentityEraseResponse) ProtoMessage() {}
 
 func (x *IdentityEraseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_identity_svc_g_proto_msgTypes[7]
+	mi := &file_app_identity_svc_g_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1264,13 +1171,14 @@ type IdentityListRequest struct {
 	xxx_hidden_Size    int32                  `protobuf:"varint,2,opt,name=size"`
 	xxx_hidden_After   string                 `protobuf:"bytes,3,opt,name=after"`
 	xxx_hidden_Reverse bool                   `protobuf:"varint,4,opt,name=reverse"`
+	xxx_hidden_Select  *IdentitySelect        `protobuf:"bytes,6,opt,name=select"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *IdentityListRequest) Reset() {
 	*x = IdentityListRequest{}
-	mi := &file_app_identity_svc_g_proto_msgTypes[8]
+	mi := &file_app_identity_svc_g_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1282,7 +1190,7 @@ func (x *IdentityListRequest) String() string {
 func (*IdentityListRequest) ProtoMessage() {}
 
 func (x *IdentityListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_identity_svc_g_proto_msgTypes[8]
+	mi := &file_app_identity_svc_g_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1323,6 +1231,13 @@ func (x *IdentityListRequest) GetReverse() bool {
 	return false
 }
 
+func (x *IdentityListRequest) GetSelect() *IdentitySelect {
+	if x != nil {
+		return x.xxx_hidden_Select
+	}
+	return nil
+}
+
 func (x *IdentityListRequest) SetFilters(v []*IdentityFilter) {
 	x.xxx_hidden_Filters = &v
 }
@@ -1337,6 +1252,21 @@ func (x *IdentityListRequest) SetAfter(v string) {
 
 func (x *IdentityListRequest) SetReverse(v bool) {
 	x.xxx_hidden_Reverse = v
+}
+
+func (x *IdentityListRequest) SetSelect(v *IdentitySelect) {
+	x.xxx_hidden_Select = v
+}
+
+func (x *IdentityListRequest) HasSelect() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Select != nil
+}
+
+func (x *IdentityListRequest) ClearSelect() {
+	x.xxx_hidden_Select = nil
 }
 
 type IdentityListRequest_builder struct {
@@ -1359,6 +1289,15 @@ type IdentityListRequest_builder struct {
 	// from the other end. A cursor is of the way it was read, so the next page
 	// carries on that way, and one of the other way is refused.
 	Reverse bool
+	// Which fields of each row to answer with, and which edges filled and how
+	// deep, as a Get's select says it. Unset is what a list answers without
+	// one. Each row is read as a Get of it with this select would read it, each
+	// edge through what the caller may see of its entity; a list costs one
+	// read for the rows and one for each edge selected, at any depth, however
+	// many rows the page holds.
+	//
+	// Field 6 in every entity: 5 is the order's, declared or not.
+	Select *IdentitySelect
 }
 
 func (b0 IdentityListRequest_builder) Build() *IdentityListRequest {
@@ -1369,6 +1308,7 @@ func (b0 IdentityListRequest_builder) Build() *IdentityListRequest {
 	x.xxx_hidden_Size = b.Size
 	x.xxx_hidden_After = b.After
 	x.xxx_hidden_Reverse = b.Reverse
+	x.xxx_hidden_Select = b.Select
 	return m0
 }
 
@@ -1382,7 +1322,7 @@ type IdentityListResponse struct {
 
 func (x *IdentityListResponse) Reset() {
 	*x = IdentityListResponse{}
-	mi := &file_app_identity_svc_g_proto_msgTypes[9]
+	mi := &file_app_identity_svc_g_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1394,7 +1334,7 @@ func (x *IdentityListResponse) String() string {
 func (*IdentityListResponse) ProtoMessage() {}
 
 func (x *IdentityListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_identity_svc_g_proto_msgTypes[9]
+	mi := &file_app_identity_svc_g_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1465,7 +1405,7 @@ type IdentityFilter struct {
 
 func (x *IdentityFilter) Reset() {
 	*x = IdentityFilter{}
-	mi := &file_app_identity_svc_g_proto_msgTypes[10]
+	mi := &file_app_identity_svc_g_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1477,7 +1417,7 @@ func (x *IdentityFilter) String() string {
 func (*IdentityFilter) ProtoMessage() {}
 
 func (x *IdentityFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_app_identity_svc_g_proto_msgTypes[10]
+	mi := &file_app_identity_svc_g_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1590,7 +1530,7 @@ type IdentityWatchRequest struct {
 
 func (x *IdentityWatchRequest) Reset() {
 	*x = IdentityWatchRequest{}
-	mi := &file_app_identity_svc_g_proto_msgTypes[11]
+	mi := &file_app_identity_svc_g_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1602,7 +1542,7 @@ func (x *IdentityWatchRequest) String() string {
 func (*IdentityWatchRequest) ProtoMessage() {}
 
 func (x *IdentityWatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_identity_svc_g_proto_msgTypes[11]
+	mi := &file_app_identity_svc_g_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1640,13 +1580,15 @@ func (x *IdentityWatchRequest) SetSkipSnapshot(v bool) {
 type IdentityWatchRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// Which rows to watch, in the same words List takes them: what is watched is
-	// what that list would answer with, now and afterwards.
+	// Which rows to watch, each named by its filter's ref. A filter that names
+	// no row is refused, though List takes it: what a stream is about is the
+	// rows its filters name, resolved once when it opens, and not what a List
+	// of the same filters would answer later. The first message is that List's
+	// answer now.
 	//
-	// Required, and bounded the way a List is -- for a heavier reason. A list
-	// runs its filters once; a watch runs them again for every write that touches
-	// the entity, for as long as the stream is open. A watch with no filters is
-	// the whole table, forever, which is the one shape that has no cap at all.
+	// Required, and bounded as a List's filters are. A watch with no filters
+	// would be the whole table, forever, which is the one shape that has no cap
+	// at all.
 	Filters []*IdentityFilter
 	// Skip what is there now and send only what changes from here.
 	//
@@ -1674,7 +1616,7 @@ type IdentityWatchResponse struct {
 
 func (x *IdentityWatchResponse) Reset() {
 	*x = IdentityWatchResponse{}
-	mi := &file_app_identity_svc_g_proto_msgTypes[12]
+	mi := &file_app_identity_svc_g_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1686,7 +1628,7 @@ func (x *IdentityWatchResponse) String() string {
 func (*IdentityWatchResponse) ProtoMessage() {}
 
 func (x *IdentityWatchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_identity_svc_g_proto_msgTypes[12]
+	mi := &file_app_identity_svc_g_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1738,7 +1680,7 @@ type IdentityWatchItem struct {
 
 func (x *IdentityWatchItem) Reset() {
 	*x = IdentityWatchItem{}
-	mi := &file_app_identity_svc_g_proto_msgTypes[13]
+	mi := &file_app_identity_svc_g_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1750,7 +1692,7 @@ func (x *IdentityWatchItem) String() string {
 func (*IdentityWatchItem) ProtoMessage() {}
 
 func (x *IdentityWatchItem) ProtoReflect() protoreflect.Message {
-	mi := &file_app_identity_svc_g_proto_msgTypes[13]
+	mi := &file_app_identity_svc_g_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1827,7 +1769,7 @@ type IdentityWatchItem_builder struct {
 	// Which row. Always said, since one that is gone still has to be named.
 	Id []byte
 	// The row as it is now, and **absent when it is no longer one this caller may
-	// see**: erased, or moved out of the filters this stream named.
+	// see** as a write to it left it: erased, or out of this caller's sight.
 	//
 	// Absence is the whole of how a removal is said. There is no flag for it, and
 	// there is deliberately no way to tell those two apart -- a stream that
@@ -1835,7 +1777,8 @@ type IdentityWatchItem_builder struct {
 	// about rows that stopped being theirs, which is the thing the wall is for.
 	//
 	// It is only ever said about a row this stream has already carried. One that
-	// never matched is not news.
+	// never matched is not news. And only of a row a write touched: a row that
+	// left this caller's sight because what they may see changed is not said.
 	Value *Identity
 	// The RPC that changed it, by the name gRPC knows it by. It is what the
 	// caller of *that* RPC asked for and not the write it became, so an RPC
@@ -1863,16 +1806,14 @@ type IdentityResubjectRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref         *IdentityRef           `protobuf:"bytes,1,opt,name=ref"`
 	xxx_hidden_DateUpdated *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=date_updated,json=dateUpdated"`
-	xxx_hidden_Subject     *string                `protobuf:"bytes,9,opt,name=subject"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
+	xxx_hidden_Subject     string                 `protobuf:"bytes,9,opt,name=subject"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
 
 func (x *IdentityResubjectRequest) Reset() {
 	*x = IdentityResubjectRequest{}
-	mi := &file_app_identity_svc_g_proto_msgTypes[14]
+	mi := &file_app_identity_svc_g_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1884,7 +1825,7 @@ func (x *IdentityResubjectRequest) String() string {
 func (*IdentityResubjectRequest) ProtoMessage() {}
 
 func (x *IdentityResubjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_identity_svc_g_proto_msgTypes[14]
+	mi := &file_app_identity_svc_g_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1911,10 +1852,7 @@ func (x *IdentityResubjectRequest) GetDateUpdated() *timestamppb.Timestamp {
 
 func (x *IdentityResubjectRequest) GetSubject() string {
 	if x != nil {
-		if x.xxx_hidden_Subject != nil {
-			return *x.xxx_hidden_Subject
-		}
-		return ""
+		return x.xxx_hidden_Subject
 	}
 	return ""
 }
@@ -1928,8 +1866,7 @@ func (x *IdentityResubjectRequest) SetDateUpdated(v *timestamppb.Timestamp) {
 }
 
 func (x *IdentityResubjectRequest) SetSubject(v string) {
-	x.xxx_hidden_Subject = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 3)
+	x.xxx_hidden_Subject = v
 }
 
 func (x *IdentityResubjectRequest) HasRef() bool {
@@ -1946,13 +1883,6 @@ func (x *IdentityResubjectRequest) HasDateUpdated() bool {
 	return x.xxx_hidden_DateUpdated != nil
 }
 
-func (x *IdentityResubjectRequest) HasSubject() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
-}
-
 func (x *IdentityResubjectRequest) ClearRef() {
 	x.xxx_hidden_Ref = nil
 }
@@ -1961,22 +1891,18 @@ func (x *IdentityResubjectRequest) ClearDateUpdated() {
 	x.xxx_hidden_DateUpdated = nil
 }
 
-func (x *IdentityResubjectRequest) ClearSubject() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
-	x.xxx_hidden_Subject = nil
-}
-
 type IdentityResubjectRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Ref *IdentityRef
-	// Optimistic locking, as `Patch` takes it: the version this caller read.
-	// Left out, the move does not wait on one -- the rules above are what it is
-	// held to, and none of them depends on a value somebody else could have
-	// changed in between.
+	// The version this caller read, or nothing. Left out, the move does not wait
+	// on one and the row is taken as whatever it is now -- the rules above are
+	// what it is held to, and none of them depends on a value somebody else could
+	// have changed in between. One given that has moved since is answered
+	// `Aborted`, and the caller reads again.
 	DateUpdated *timestamppb.Timestamp
 	// What the provider calls this person under the connection's claim.
-	Subject *string
+	Subject string
 }
 
 func (b0 IdentityResubjectRequest_builder) Build() *IdentityResubjectRequest {
@@ -1985,10 +1911,106 @@ func (b0 IdentityResubjectRequest_builder) Build() *IdentityResubjectRequest {
 	_, _ = b, x
 	x.xxx_hidden_Ref = b.Ref
 	x.xxx_hidden_DateUpdated = b.DateUpdated
-	if b.Subject != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 3)
-		x.xxx_hidden_Subject = b.Subject
+	x.xxx_hidden_Subject = b.Subject
+	return m0
+}
+
+type IdentityAttestRequest struct {
+	state               protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Holder   *HolderRef             `protobuf:"bytes,2,opt,name=holder"`
+	xxx_hidden_Provider string                 `protobuf:"bytes,8,opt,name=provider"`
+	xxx_hidden_Subject  string                 `protobuf:"bytes,9,opt,name=subject"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *IdentityAttestRequest) Reset() {
+	*x = IdentityAttestRequest{}
+	mi := &file_app_identity_svc_g_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IdentityAttestRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IdentityAttestRequest) ProtoMessage() {}
+
+func (x *IdentityAttestRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_identity_svc_g_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
 	}
+	return mi.MessageOf(x)
+}
+
+func (x *IdentityAttestRequest) GetHolder() *HolderRef {
+	if x != nil {
+		return x.xxx_hidden_Holder
+	}
+	return nil
+}
+
+func (x *IdentityAttestRequest) GetProvider() string {
+	if x != nil {
+		return x.xxx_hidden_Provider
+	}
+	return ""
+}
+
+func (x *IdentityAttestRequest) GetSubject() string {
+	if x != nil {
+		return x.xxx_hidden_Subject
+	}
+	return ""
+}
+
+func (x *IdentityAttestRequest) SetHolder(v *HolderRef) {
+	x.xxx_hidden_Holder = v
+}
+
+func (x *IdentityAttestRequest) SetProvider(v string) {
+	x.xxx_hidden_Provider = v
+}
+
+func (x *IdentityAttestRequest) SetSubject(v string) {
+	x.xxx_hidden_Subject = v
+}
+
+func (x *IdentityAttestRequest) HasHolder() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Holder != nil
+}
+
+func (x *IdentityAttestRequest) ClearHolder() {
+	x.xxx_hidden_Holder = nil
+}
+
+type IdentityAttestRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// Whose account it is: the caller's own.
+	Holder *HolderRef
+	// The provider, by the name of the tenant's connection to it.
+	Provider string
+	// Who that provider says they are.
+	Subject string
+}
+
+func (b0 IdentityAttestRequest_builder) Build() *IdentityAttestRequest {
+	m0 := &IdentityAttestRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Holder = b.Holder
+	x.xxx_hidden_Provider = b.Provider
+	x.xxx_hidden_Subject = b.Subject
 	return m0
 }
 
@@ -1996,26 +2018,26 @@ var File_app_identity_svc_g_proto protoreflect.FileDescriptor
 
 const file_app_identity_svc_g_proto_rawDesc = "" +
 	"\n" +
-	"\x18app/identity_svc.g.proto\x12\x06roster\x1a\x12app/identity.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x11patch/patch.proto\x1a roster/payday/holder_svc.g.proto\"\xf6\x01\n" +
-	"\x12IdentityAddRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\fR\x02id\x12)\n" +
+	"\x18app/identity_svc.g.proto\x12\x06roster\x1a\x12app/identity.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a roster/payday/holder_svc.g.proto\"\x84\x02\n" +
+	"\x12IdentityAddRequest\x12\x16\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@R\x02id\x12)\n" +
 	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\x12!\n" +
 	"\bprovider\x18\b \x01(\tB\x05\xaa\x01\x02\b\x02R\bprovider\x12\x1f\n" +
-	"\asubject\x18\t \x01(\tB\x05\xaa\x01\x02\b\x02R\asubject\x12\"\n" +
+	"\asubject\x18\t \x01(\tB\x05\xaa\x01\x02\b\x02R\asubject\x12(\n" +
 	"\ttenant_id\x18\n" +
-	" \x01(\fB\x05\xaa\x01\x02\b\x02R\btenantId\x12=\n" +
+	" \x01(\fB\v\xea\x82\x16\x02\x10@\xaa\x01\x02\b\x02R\btenantId\x12=\n" +
 	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vdateCreated\"k\n" +
 	"\x12IdentityGetRequest\x12%\n" +
 	"\x03ref\x18\x01 \x01(\v2\x13.roster.IdentityRefR\x03ref\x12.\n" +
-	"\x06select\x18\x02 \x01(\v2\x16.roster.IdentitySelectR\x06select\"`\n" +
-	"\vIdentityRef\x12\x10\n" +
-	"\x02id\x18\x01 \x01(\fH\x00R\x02id\x128\n" +
+	"\x06select\x18\x02 \x01(\v2\x16.roster.IdentitySelectR\x06select\"h\n" +
+	"\vIdentityRef\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@H\x00R\x02id\x128\n" +
 	"\asubject\x18\n" +
 	" \x01(\v2\x1c.roster.IdentityRefBySubjectH\x00R\asubjectB\x05\n" +
-	"\x03key\"i\n" +
-	"\x14IdentityRefBySubject\x12\x1b\n" +
+	"\x03key\"q\n" +
+	"\x14IdentityRefBySubject\x12#\n" +
 	"\ttenant_id\x18\n" +
-	" \x01(\fR\btenantId\x12\x1a\n" +
+	" \x01(\fB\x06\xea\x82\x16\x02\x10@R\btenantId\x12\x1a\n" +
 	"\bprovider\x18\b \x01(\tR\bprovider\x12\x18\n" +
 	"\asubject\x18\t \x01(\tR\asubject\"\x8a\x02\n" +
 	"\x0eIdentitySelect\x12\x10\n" +
@@ -2034,24 +2056,22 @@ const file_app_identity_svc_g_proto_rawDesc = "" +
 	"\bprovider\x18\x10 \x01(\tR\bprovider\x12\x18\n" +
 	"\asubject\x18\x12 \x01(\tR\asubject\x12=\n" +
 	"\fdate_updated\x18\x1a \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12,\n" +
-	"\x12date_updated_force\x18\x1b \x01(\bR\x10dateUpdatedForce\"a\n" +
-	"\x14IdentityApplyRequest\x12%\n" +
-	"\x03ref\x18\x01 \x01(\v2\x13.roster.IdentityRefR\x03ref\x12\"\n" +
-	"\x05patch\x18\x02 \x01(\v2\f.patch.PatchR\x05patch\"/\n" +
+	"\x12date_updated_force\x18\x1b \x01(\bR\x10dateUpdatedForce\"/\n" +
 	"\x15IdentityEraseResponse\x12\x16\n" +
-	"\x06erased\x18\x01 \x01(\bR\x06erased\"\xa0\x01\n" +
+	"\x06erased\x18\x01 \x01(\bR\x06erased\"\xd0\x01\n" +
 	"\x13IdentityListRequest\x120\n" +
 	"\afilters\x18\x01 \x03(\v2\x16.roster.IdentityFilterR\afilters\x12\x19\n" +
 	"\x04size\x18\x02 \x01(\x05B\x05\xaa\x01\x02\b\x02R\x04size\x12\x1b\n" +
 	"\x05after\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05after\x12\x1f\n" +
-	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\"Y\n" +
+	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\x12.\n" +
+	"\x06select\x18\x06 \x01(\v2\x16.roster.IdentitySelectR\x06select\"Y\n" +
 	"\x14IdentityListResponse\x12&\n" +
 	"\x05items\x18\x01 \x03(\v2\x10.roster.IdentityR\x05items\x12\x19\n" +
-	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"\x7f\n" +
+	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"\x87\x01\n" +
 	"\x0eIdentityFilter\x12%\n" +
 	"\x03ref\x18\x01 \x01(\v2\x13.roster.IdentityRefR\x03ref\x12)\n" +
-	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\x12\x1b\n" +
-	"\ttenant_id\x18\x03 \x01(\fR\btenantId\"t\n" +
+	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\x12#\n" +
+	"\ttenant_id\x18\x03 \x01(\fB\x06\xea\x82\x16\x02\x10@R\btenantId\"t\n" +
 	"\x14IdentityWatchRequest\x120\n" +
 	"\afilters\x18\x01 \x03(\v2\x16.roster.IdentityFilterR\afilters\x12*\n" +
 	"\rskip_snapshot\x18\x02 \x01(\bB\x05\xaa\x01\x02\b\x02R\fskipSnapshot\"H\n" +
@@ -2060,20 +2080,24 @@ const file_app_identity_svc_g_proto_rawDesc = "" +
 	"\x11IdentityWatchItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12&\n" +
 	"\x05value\x18\x02 \x01(\v2\x10.roster.IdentityR\x05value\x12\x1d\n" +
-	"\x06action\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x06action\"\x9a\x01\n" +
+	"\x06action\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x06action\"\xa1\x01\n" +
 	"\x18IdentityResubjectRequest\x12%\n" +
 	"\x03ref\x18\x01 \x01(\v2\x13.roster.IdentityRefR\x03ref\x12=\n" +
-	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12\x18\n" +
-	"\asubject\x18\t \x01(\tR\asubject2\xf6\x03\n" +
+	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12\x1f\n" +
+	"\asubject\x18\t \x01(\tB\x05\xaa\x01\x02\b\x02R\asubject\"\x86\x01\n" +
+	"\x15IdentityAttestRequest\x12)\n" +
+	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\x12!\n" +
+	"\bprovider\x18\b \x01(\tB\x05\xaa\x01\x02\b\x02R\bprovider\x12\x1f\n" +
+	"\asubject\x18\t \x01(\tB\x05\xaa\x01\x02\b\x02R\asubject2\xf8\x03\n" +
 	"\x0fIdentityService\x123\n" +
 	"\x03Add\x12\x1a.roster.IdentityAddRequest\x1a\x10.roster.Identity\x123\n" +
 	"\x03Get\x12\x1a.roster.IdentityGetRequest\x1a\x10.roster.Identity\x127\n" +
-	"\x05Patch\x12\x1c.roster.IdentityPatchRequest\x1a\x10.roster.Identity\x127\n" +
-	"\x05Apply\x12\x1c.roster.IdentityApplyRequest\x1a\x10.roster.Identity\x12;\n" +
+	"\x05Patch\x12\x1c.roster.IdentityPatchRequest\x1a\x10.roster.Identity\x12;\n" +
 	"\x05Erase\x12\x13.roster.IdentityRef\x1a\x1d.roster.IdentityEraseResponse\x12A\n" +
 	"\x04List\x12\x1b.roster.IdentityListRequest\x1a\x1c.roster.IdentityListResponse\x12F\n" +
 	"\x05Watch\x12\x1c.roster.IdentityWatchRequest\x1a\x1d.roster.IdentityWatchResponse0\x01\x12?\n" +
-	"\tResubject\x12 .roster.IdentityResubjectRequest\x1a\x10.roster.IdentityB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
+	"\tResubject\x12 .roster.IdentityResubjectRequest\x1a\x10.roster.Identity\x129\n" +
+	"\x06Attest\x12\x1d.roster.IdentityAttestRequest\x1a\x10.roster.IdentityB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
 var file_app_identity_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_app_identity_svc_g_proto_goTypes = []any{
@@ -2083,20 +2107,19 @@ var file_app_identity_svc_g_proto_goTypes = []any{
 	(*IdentityRefBySubject)(nil),     // 3: roster.IdentityRefBySubject
 	(*IdentitySelect)(nil),           // 4: roster.IdentitySelect
 	(*IdentityPatchRequest)(nil),     // 5: roster.IdentityPatchRequest
-	(*IdentityApplyRequest)(nil),     // 6: roster.IdentityApplyRequest
-	(*IdentityEraseResponse)(nil),    // 7: roster.IdentityEraseResponse
-	(*IdentityListRequest)(nil),      // 8: roster.IdentityListRequest
-	(*IdentityListResponse)(nil),     // 9: roster.IdentityListResponse
-	(*IdentityFilter)(nil),           // 10: roster.IdentityFilter
-	(*IdentityWatchRequest)(nil),     // 11: roster.IdentityWatchRequest
-	(*IdentityWatchResponse)(nil),    // 12: roster.IdentityWatchResponse
-	(*IdentityWatchItem)(nil),        // 13: roster.IdentityWatchItem
-	(*IdentityResubjectRequest)(nil), // 14: roster.IdentityResubjectRequest
+	(*IdentityEraseResponse)(nil),    // 6: roster.IdentityEraseResponse
+	(*IdentityListRequest)(nil),      // 7: roster.IdentityListRequest
+	(*IdentityListResponse)(nil),     // 8: roster.IdentityListResponse
+	(*IdentityFilter)(nil),           // 9: roster.IdentityFilter
+	(*IdentityWatchRequest)(nil),     // 10: roster.IdentityWatchRequest
+	(*IdentityWatchResponse)(nil),    // 11: roster.IdentityWatchResponse
+	(*IdentityWatchItem)(nil),        // 12: roster.IdentityWatchItem
+	(*IdentityResubjectRequest)(nil), // 13: roster.IdentityResubjectRequest
+	(*IdentityAttestRequest)(nil),    // 14: roster.IdentityAttestRequest
 	(*HolderRef)(nil),                // 15: roster.HolderRef
 	(*timestamppb.Timestamp)(nil),    // 16: google.protobuf.Timestamp
 	(*HolderSelect)(nil),             // 17: roster.HolderSelect
-	(*patchpb.Patch)(nil),            // 18: patch.Patch
-	(*Identity)(nil),                 // 19: roster.Identity
+	(*Identity)(nil),                 // 18: roster.Identity
 }
 var file_app_identity_svc_g_proto_depIdxs = []int32{
 	15, // 0: roster.IdentityAddRequest.holder:type_name -> roster.HolderRef
@@ -2107,33 +2130,33 @@ var file_app_identity_svc_g_proto_depIdxs = []int32{
 	17, // 5: roster.IdentitySelect.holder:type_name -> roster.HolderSelect
 	2,  // 6: roster.IdentityPatchRequest.ref:type_name -> roster.IdentityRef
 	16, // 7: roster.IdentityPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
-	2,  // 8: roster.IdentityApplyRequest.ref:type_name -> roster.IdentityRef
-	18, // 9: roster.IdentityApplyRequest.patch:type_name -> patch.Patch
-	10, // 10: roster.IdentityListRequest.filters:type_name -> roster.IdentityFilter
-	19, // 11: roster.IdentityListResponse.items:type_name -> roster.Identity
-	2,  // 12: roster.IdentityFilter.ref:type_name -> roster.IdentityRef
-	15, // 13: roster.IdentityFilter.holder:type_name -> roster.HolderRef
-	10, // 14: roster.IdentityWatchRequest.filters:type_name -> roster.IdentityFilter
-	13, // 15: roster.IdentityWatchResponse.items:type_name -> roster.IdentityWatchItem
-	19, // 16: roster.IdentityWatchItem.value:type_name -> roster.Identity
-	2,  // 17: roster.IdentityResubjectRequest.ref:type_name -> roster.IdentityRef
-	16, // 18: roster.IdentityResubjectRequest.date_updated:type_name -> google.protobuf.Timestamp
+	9,  // 8: roster.IdentityListRequest.filters:type_name -> roster.IdentityFilter
+	4,  // 9: roster.IdentityListRequest.select:type_name -> roster.IdentitySelect
+	18, // 10: roster.IdentityListResponse.items:type_name -> roster.Identity
+	2,  // 11: roster.IdentityFilter.ref:type_name -> roster.IdentityRef
+	15, // 12: roster.IdentityFilter.holder:type_name -> roster.HolderRef
+	9,  // 13: roster.IdentityWatchRequest.filters:type_name -> roster.IdentityFilter
+	12, // 14: roster.IdentityWatchResponse.items:type_name -> roster.IdentityWatchItem
+	18, // 15: roster.IdentityWatchItem.value:type_name -> roster.Identity
+	2,  // 16: roster.IdentityResubjectRequest.ref:type_name -> roster.IdentityRef
+	16, // 17: roster.IdentityResubjectRequest.date_updated:type_name -> google.protobuf.Timestamp
+	15, // 18: roster.IdentityAttestRequest.holder:type_name -> roster.HolderRef
 	0,  // 19: roster.IdentityService.Add:input_type -> roster.IdentityAddRequest
 	1,  // 20: roster.IdentityService.Get:input_type -> roster.IdentityGetRequest
 	5,  // 21: roster.IdentityService.Patch:input_type -> roster.IdentityPatchRequest
-	6,  // 22: roster.IdentityService.Apply:input_type -> roster.IdentityApplyRequest
-	2,  // 23: roster.IdentityService.Erase:input_type -> roster.IdentityRef
-	8,  // 24: roster.IdentityService.List:input_type -> roster.IdentityListRequest
-	11, // 25: roster.IdentityService.Watch:input_type -> roster.IdentityWatchRequest
-	14, // 26: roster.IdentityService.Resubject:input_type -> roster.IdentityResubjectRequest
-	19, // 27: roster.IdentityService.Add:output_type -> roster.Identity
-	19, // 28: roster.IdentityService.Get:output_type -> roster.Identity
-	19, // 29: roster.IdentityService.Patch:output_type -> roster.Identity
-	19, // 30: roster.IdentityService.Apply:output_type -> roster.Identity
-	7,  // 31: roster.IdentityService.Erase:output_type -> roster.IdentityEraseResponse
-	9,  // 32: roster.IdentityService.List:output_type -> roster.IdentityListResponse
-	12, // 33: roster.IdentityService.Watch:output_type -> roster.IdentityWatchResponse
-	19, // 34: roster.IdentityService.Resubject:output_type -> roster.Identity
+	2,  // 22: roster.IdentityService.Erase:input_type -> roster.IdentityRef
+	7,  // 23: roster.IdentityService.List:input_type -> roster.IdentityListRequest
+	10, // 24: roster.IdentityService.Watch:input_type -> roster.IdentityWatchRequest
+	13, // 25: roster.IdentityService.Resubject:input_type -> roster.IdentityResubjectRequest
+	14, // 26: roster.IdentityService.Attest:input_type -> roster.IdentityAttestRequest
+	18, // 27: roster.IdentityService.Add:output_type -> roster.Identity
+	18, // 28: roster.IdentityService.Get:output_type -> roster.Identity
+	18, // 29: roster.IdentityService.Patch:output_type -> roster.Identity
+	6,  // 30: roster.IdentityService.Erase:output_type -> roster.IdentityEraseResponse
+	8,  // 31: roster.IdentityService.List:output_type -> roster.IdentityListResponse
+	11, // 32: roster.IdentityService.Watch:output_type -> roster.IdentityWatchResponse
+	18, // 33: roster.IdentityService.Resubject:output_type -> roster.Identity
+	18, // 34: roster.IdentityService.Attest:output_type -> roster.Identity
 	27, // [27:35] is the sub-list for method output_type
 	19, // [19:27] is the sub-list for method input_type
 	19, // [19:19] is the sub-list for extension type_name

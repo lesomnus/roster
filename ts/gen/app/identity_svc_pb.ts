@@ -8,8 +8,7 @@ import type { Identity, IdentitySchema } from "./identity_pb.js";
 import { file_app_identity } from "./identity_pb.js";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import type { Patch } from "../patch/patch_pb.js";
-import { file_patch_patch } from "../patch/patch_pb.js";
+import { file_orm } from "../orm_pb.js";
 import type { HolderRef, HolderSelect } from "../roster/payday/holder_svc_pb.js";
 import { file_roster_payday_holder_svc_g } from "../roster/payday/holder_svc_pb.js";
 import type { Message } from "@bufbuild/protobuf";
@@ -18,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/identity_svc.g.proto.
  */
 export const file_app_identity_svc_g: GenFile = /*@__PURE__*/
-  fileDesc("ChhhcHAvaWRlbnRpdHlfc3ZjLmcucHJvdG8SBnJvc3RlciLAAQoSSWRlbnRpdHlBZGRSZXF1ZXN0EgoKAmlkGAEgASgMEiEKBmhvbGRlchgCIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSFwoIcHJvdmlkZXIYCCABKAlCBaoBAggCEhYKB3N1YmplY3QYCSABKAlCBaoBAggCEhgKCXRlbmFudF9pZBgKIAEoDEIFqgECCAISMAoMZGF0ZV9jcmVhdGVkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJeChJJZGVudGl0eUdldFJlcXVlc3QSIAoDcmVmGAEgASgLMhMucm9zdGVyLklkZW50aXR5UmVmEiYKBnNlbGVjdBgCIAEoCzIWLnJvc3Rlci5JZGVudGl0eVNlbGVjdCJTCgtJZGVudGl0eVJlZhIMCgJpZBgBIAEoDEgAEi8KB3N1YmplY3QYCiABKAsyHC5yb3N0ZXIuSWRlbnRpdHlSZWZCeVN1YmplY3RIAEIFCgNrZXkiTAoUSWRlbnRpdHlSZWZCeVN1YmplY3QSEQoJdGVuYW50X2lkGAogASgMEhAKCHByb3ZpZGVyGAggASgJEg8KB3N1YmplY3QYCSABKAkiugEKDklkZW50aXR5U2VsZWN0EgsKA2FsbBgBIAEoCBIkCgZob2xkZXIYAiABKAsyFC5yb3N0ZXIuSG9sZGVyU2VsZWN0EhAKCHByb3ZpZGVyGAggASgIEg8KB3N1YmplY3QYCSABKAgSEQoJdGVuYW50X2lkGAogASgIEhQKDGRhdGVfdXBkYXRlZBgNIAEoCBITCgtkYXRlX2VyYXNlZBgOIAEoCBIUCgxkYXRlX2NyZWF0ZWQYDyABKAgiqQEKFElkZW50aXR5UGF0Y2hSZXF1ZXN0EiAKA3JlZhgBIAEoCzITLnJvc3Rlci5JZGVudGl0eVJlZhIQCghwcm92aWRlchgQIAEoCRIPCgdzdWJqZWN0GBIgASgJEjAKDGRhdGVfdXBkYXRlZBgaIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZGF0ZV91cGRhdGVkX2ZvcmNlGBsgASgIIlUKFElkZW50aXR5QXBwbHlSZXF1ZXN0EiAKA3JlZhgBIAEoCzITLnJvc3Rlci5JZGVudGl0eVJlZhIbCgVwYXRjaBgCIAEoCzIMLnBhdGNoLlBhdGNoIicKFUlkZW50aXR5RXJhc2VSZXNwb25zZRIOCgZlcmFzZWQYASABKAgigQEKE0lkZW50aXR5TGlzdFJlcXVlc3QSJwoHZmlsdGVycxgBIAMoCzIWLnJvc3Rlci5JZGVudGl0eUZpbHRlchITCgRzaXplGAIgASgFQgWqAQIIAhIUCgVhZnRlchgDIAEoCUIFqgECCAISFgoHcmV2ZXJzZRgEIAEoCEIFqgECCAIiTAoUSWRlbnRpdHlMaXN0UmVzcG9uc2USHwoFaXRlbXMYASADKAsyEC5yb3N0ZXIuSWRlbnRpdHkSEwoEbmV4dBgCIAEoCUIFqgECCAIiaAoOSWRlbnRpdHlGaWx0ZXISIAoDcmVmGAEgASgLMhMucm9zdGVyLklkZW50aXR5UmVmEiEKBmhvbGRlchgCIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSEQoJdGVuYW50X2lkGAMgASgMIl0KFElkZW50aXR5V2F0Y2hSZXF1ZXN0EicKB2ZpbHRlcnMYASADKAsyFi5yb3N0ZXIuSWRlbnRpdHlGaWx0ZXISHAoNc2tpcF9zbmFwc2hvdBgCIAEoCEIFqgECCAIiQQoVSWRlbnRpdHlXYXRjaFJlc3BvbnNlEigKBWl0ZW1zGAEgAygLMhkucm9zdGVyLklkZW50aXR5V2F0Y2hJdGVtIlcKEUlkZW50aXR5V2F0Y2hJdGVtEgoKAmlkGAEgASgMEh8KBXZhbHVlGAIgASgLMhAucm9zdGVyLklkZW50aXR5EhUKBmFjdGlvbhgDIAEoCUIFqgECCAIifwoYSWRlbnRpdHlSZXN1YmplY3RSZXF1ZXN0EiAKA3JlZhgBIAEoCzITLnJvc3Rlci5JZGVudGl0eVJlZhIwCgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3N1YmplY3QYCSABKAky9gMKD0lkZW50aXR5U2VydmljZRIzCgNBZGQSGi5yb3N0ZXIuSWRlbnRpdHlBZGRSZXF1ZXN0GhAucm9zdGVyLklkZW50aXR5EjMKA0dldBIaLnJvc3Rlci5JZGVudGl0eUdldFJlcXVlc3QaEC5yb3N0ZXIuSWRlbnRpdHkSNwoFUGF0Y2gSHC5yb3N0ZXIuSWRlbnRpdHlQYXRjaFJlcXVlc3QaEC5yb3N0ZXIuSWRlbnRpdHkSNwoFQXBwbHkSHC5yb3N0ZXIuSWRlbnRpdHlBcHBseVJlcXVlc3QaEC5yb3N0ZXIuSWRlbnRpdHkSOwoFRXJhc2USEy5yb3N0ZXIuSWRlbnRpdHlSZWYaHS5yb3N0ZXIuSWRlbnRpdHlFcmFzZVJlc3BvbnNlEkEKBExpc3QSGy5yb3N0ZXIuSWRlbnRpdHlMaXN0UmVxdWVzdBocLnJvc3Rlci5JZGVudGl0eUxpc3RSZXNwb25zZRJGCgVXYXRjaBIcLnJvc3Rlci5JZGVudGl0eVdhdGNoUmVxdWVzdBodLnJvc3Rlci5JZGVudGl0eVdhdGNoUmVzcG9uc2UwARI/CglSZXN1YmplY3QSIC5yb3N0ZXIuSWRlbnRpdHlSZXN1YmplY3RSZXF1ZXN0GhAucm9zdGVyLklkZW50aXR5QiFaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHJiCGVkaXRpb25zcOgH", [file_app_identity, file_google_protobuf_timestamp, file_patch_patch, file_roster_payday_holder_svc_g]);
+  fileDesc("ChhhcHAvaWRlbnRpdHlfc3ZjLmcucHJvdG8SBnJvc3RlciLOAQoSSWRlbnRpdHlBZGRSZXF1ZXN0EhIKAmlkGAEgASgMQgbqghYCEEASIQoGaG9sZGVyGAIgASgLMhEucm9zdGVyLkhvbGRlclJlZhIXCghwcm92aWRlchgIIAEoCUIFqgECCAISFgoHc3ViamVjdBgJIAEoCUIFqgECCAISHgoJdGVuYW50X2lkGAogASgMQguqAQIIAuqCFgIQQBIwCgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIl4KEklkZW50aXR5R2V0UmVxdWVzdBIgCgNyZWYYASABKAsyEy5yb3N0ZXIuSWRlbnRpdHlSZWYSJgoGc2VsZWN0GAIgASgLMhYucm9zdGVyLklkZW50aXR5U2VsZWN0IlsKC0lkZW50aXR5UmVmEhQKAmlkGAEgASgMQgbqghYCEEBIABIvCgdzdWJqZWN0GAogASgLMhwucm9zdGVyLklkZW50aXR5UmVmQnlTdWJqZWN0SABCBQoDa2V5IlQKFElkZW50aXR5UmVmQnlTdWJqZWN0EhkKCXRlbmFudF9pZBgKIAEoDEIG6oIWAhBAEhAKCHByb3ZpZGVyGAggASgJEg8KB3N1YmplY3QYCSABKAkiugEKDklkZW50aXR5U2VsZWN0EgsKA2FsbBgBIAEoCBIkCgZob2xkZXIYAiABKAsyFC5yb3N0ZXIuSG9sZGVyU2VsZWN0EhAKCHByb3ZpZGVyGAggASgIEg8KB3N1YmplY3QYCSABKAgSEQoJdGVuYW50X2lkGAogASgIEhQKDGRhdGVfdXBkYXRlZBgNIAEoCBITCgtkYXRlX2VyYXNlZBgOIAEoCBIUCgxkYXRlX2NyZWF0ZWQYDyABKAgiqQEKFElkZW50aXR5UGF0Y2hSZXF1ZXN0EiAKA3JlZhgBIAEoCzITLnJvc3Rlci5JZGVudGl0eVJlZhIQCghwcm92aWRlchgQIAEoCRIPCgdzdWJqZWN0GBIgASgJEjAKDGRhdGVfdXBkYXRlZBgaIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZGF0ZV91cGRhdGVkX2ZvcmNlGBsgASgIIicKFUlkZW50aXR5RXJhc2VSZXNwb25zZRIOCgZlcmFzZWQYASABKAgiqQEKE0lkZW50aXR5TGlzdFJlcXVlc3QSJwoHZmlsdGVycxgBIAMoCzIWLnJvc3Rlci5JZGVudGl0eUZpbHRlchITCgRzaXplGAIgASgFQgWqAQIIAhIUCgVhZnRlchgDIAEoCUIFqgECCAISFgoHcmV2ZXJzZRgEIAEoCEIFqgECCAISJgoGc2VsZWN0GAYgASgLMhYucm9zdGVyLklkZW50aXR5U2VsZWN0IkwKFElkZW50aXR5TGlzdFJlc3BvbnNlEh8KBWl0ZW1zGAEgAygLMhAucm9zdGVyLklkZW50aXR5EhMKBG5leHQYAiABKAlCBaoBAggCInAKDklkZW50aXR5RmlsdGVyEiAKA3JlZhgBIAEoCzITLnJvc3Rlci5JZGVudGl0eVJlZhIhCgZob2xkZXIYAiABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEhkKCXRlbmFudF9pZBgDIAEoDEIG6oIWAhBAIl0KFElkZW50aXR5V2F0Y2hSZXF1ZXN0EicKB2ZpbHRlcnMYASADKAsyFi5yb3N0ZXIuSWRlbnRpdHlGaWx0ZXISHAoNc2tpcF9zbmFwc2hvdBgCIAEoCEIFqgECCAIiQQoVSWRlbnRpdHlXYXRjaFJlc3BvbnNlEigKBWl0ZW1zGAEgAygLMhkucm9zdGVyLklkZW50aXR5V2F0Y2hJdGVtIlcKEUlkZW50aXR5V2F0Y2hJdGVtEgoKAmlkGAEgASgMEh8KBXZhbHVlGAIgASgLMhAucm9zdGVyLklkZW50aXR5EhUKBmFjdGlvbhgDIAEoCUIFqgECCAIihgEKGElkZW50aXR5UmVzdWJqZWN0UmVxdWVzdBIgCgNyZWYYASABKAsyEy5yb3N0ZXIuSWRlbnRpdHlSZWYSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCgdzdWJqZWN0GAkgASgJQgWqAQIIAiJrChVJZGVudGl0eUF0dGVzdFJlcXVlc3QSIQoGaG9sZGVyGAIgASgLMhEucm9zdGVyLkhvbGRlclJlZhIXCghwcm92aWRlchgIIAEoCUIFqgECCAISFgoHc3ViamVjdBgJIAEoCUIFqgECCAIy+AMKD0lkZW50aXR5U2VydmljZRIzCgNBZGQSGi5yb3N0ZXIuSWRlbnRpdHlBZGRSZXF1ZXN0GhAucm9zdGVyLklkZW50aXR5EjMKA0dldBIaLnJvc3Rlci5JZGVudGl0eUdldFJlcXVlc3QaEC5yb3N0ZXIuSWRlbnRpdHkSNwoFUGF0Y2gSHC5yb3N0ZXIuSWRlbnRpdHlQYXRjaFJlcXVlc3QaEC5yb3N0ZXIuSWRlbnRpdHkSOwoFRXJhc2USEy5yb3N0ZXIuSWRlbnRpdHlSZWYaHS5yb3N0ZXIuSWRlbnRpdHlFcmFzZVJlc3BvbnNlEkEKBExpc3QSGy5yb3N0ZXIuSWRlbnRpdHlMaXN0UmVxdWVzdBocLnJvc3Rlci5JZGVudGl0eUxpc3RSZXNwb25zZRJGCgVXYXRjaBIcLnJvc3Rlci5JZGVudGl0eVdhdGNoUmVxdWVzdBodLnJvc3Rlci5JZGVudGl0eVdhdGNoUmVzcG9uc2UwARI/CglSZXN1YmplY3QSIC5yb3N0ZXIuSWRlbnRpdHlSZXN1YmplY3RSZXF1ZXN0GhAucm9zdGVyLklkZW50aXR5EjkKBkF0dGVzdBIdLnJvc3Rlci5JZGVudGl0eUF0dGVzdFJlcXVlc3QaEC5yb3N0ZXIuSWRlbnRpdHlCIVofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cmIIZWRpdGlvbnNw6Ac", [file_app_identity, file_google_protobuf_timestamp, file_orm, file_roster_payday_holder_svc_g]);
 
 /**
  * @generated from message roster.IdentityAddRequest
@@ -244,28 +243,6 @@ export const IdentityPatchRequestSchema: GenMessage<IdentityPatchRequest> = /*@_
   messageDesc(file_app_identity_svc_g, 5);
 
 /**
- * @generated from message roster.IdentityApplyRequest
- */
-export type IdentityApplyRequest = Message<"roster.IdentityApplyRequest"> & {
-  /**
-   * @generated from field: roster.IdentityRef ref = 1;
-   */
-  ref?: IdentityRef | undefined;
-
-  /**
-   * @generated from field: patch.Patch patch = 2;
-   */
-  patch?: Patch | undefined;
-};
-
-/**
- * Describes the message roster.IdentityApplyRequest.
- * Use `create(IdentityApplyRequestSchema)` to create a new message.
- */
-export const IdentityApplyRequestSchema: GenMessage<IdentityApplyRequest> = /*@__PURE__*/
-  messageDesc(file_app_identity_svc_g, 6);
-
-/**
  * @generated from message roster.IdentityEraseResponse
  */
 export type IdentityEraseResponse = Message<"roster.IdentityEraseResponse"> & {
@@ -286,7 +263,7 @@ export type IdentityEraseResponse = Message<"roster.IdentityEraseResponse"> & {
  * Use `create(IdentityEraseResponseSchema)` to create a new message.
  */
 export const IdentityEraseResponseSchema: GenMessage<IdentityEraseResponse> = /*@__PURE__*/
-  messageDesc(file_app_identity_svc_g, 7);
+  messageDesc(file_app_identity_svc_g, 6);
 
 /**
  * @generated from message roster.IdentityListRequest
@@ -328,6 +305,20 @@ export type IdentityListRequest = Message<"roster.IdentityListRequest"> & {
    * @generated from field: bool reverse = 4 [features.field_presence = IMPLICIT];
    */
   reverse: boolean;
+
+  /**
+   * Which fields of each row to answer with, and which edges filled and how
+   * deep, as a Get's select says it. Unset is what a list answers without
+   * one. Each row is read as a Get of it with this select would read it, each
+   * edge through what the caller may see of its entity; a list costs one
+   * read for the rows and one for each edge selected, at any depth, however
+   * many rows the page holds.
+   *
+   * Field 6 in every entity: 5 is the order's, declared or not.
+   *
+   * @generated from field: roster.IdentitySelect select = 6;
+   */
+  select?: IdentitySelect | undefined;
 };
 
 /**
@@ -335,7 +326,7 @@ export type IdentityListRequest = Message<"roster.IdentityListRequest"> & {
  * Use `create(IdentityListRequestSchema)` to create a new message.
  */
 export const IdentityListRequestSchema: GenMessage<IdentityListRequest> = /*@__PURE__*/
-  messageDesc(file_app_identity_svc_g, 8);
+  messageDesc(file_app_identity_svc_g, 7);
 
 /**
  * @generated from message roster.IdentityListResponse
@@ -365,7 +356,7 @@ export type IdentityListResponse = Message<"roster.IdentityListResponse"> & {
  * Use `create(IdentityListResponseSchema)` to create a new message.
  */
 export const IdentityListResponseSchema: GenMessage<IdentityListResponse> = /*@__PURE__*/
-  messageDesc(file_app_identity_svc_g, 9);
+  messageDesc(file_app_identity_svc_g, 8);
 
 /**
  * @generated from message roster.IdentityFilter
@@ -392,20 +383,22 @@ export type IdentityFilter = Message<"roster.IdentityFilter"> & {
  * Use `create(IdentityFilterSchema)` to create a new message.
  */
 export const IdentityFilterSchema: GenMessage<IdentityFilter> = /*@__PURE__*/
-  messageDesc(file_app_identity_svc_g, 10);
+  messageDesc(file_app_identity_svc_g, 9);
 
 /**
  * @generated from message roster.IdentityWatchRequest
  */
 export type IdentityWatchRequest = Message<"roster.IdentityWatchRequest"> & {
   /**
-   * Which rows to watch, in the same words List takes them: what is watched is
-   * what that list would answer with, now and afterwards.
+   * Which rows to watch, each named by its filter's ref. A filter that names
+   * no row is refused, though List takes it: what a stream is about is the
+   * rows its filters name, resolved once when it opens, and not what a List
+   * of the same filters would answer later. The first message is that List's
+   * answer now.
    *
-   * Required, and bounded the way a List is -- for a heavier reason. A list
-   * runs its filters once; a watch runs them again for every write that touches
-   * the entity, for as long as the stream is open. A watch with no filters is
-   * the whole table, forever, which is the one shape that has no cap at all.
+   * Required, and bounded as a List's filters are. A watch with no filters
+   * would be the whole table, forever, which is the one shape that has no cap
+   * at all.
    *
    * @generated from field: repeated roster.IdentityFilter filters = 1;
    */
@@ -428,7 +421,7 @@ export type IdentityWatchRequest = Message<"roster.IdentityWatchRequest"> & {
  * Use `create(IdentityWatchRequestSchema)` to create a new message.
  */
 export const IdentityWatchRequestSchema: GenMessage<IdentityWatchRequest> = /*@__PURE__*/
-  messageDesc(file_app_identity_svc_g, 11);
+  messageDesc(file_app_identity_svc_g, 10);
 
 /**
  * @generated from message roster.IdentityWatchResponse
@@ -447,7 +440,7 @@ export type IdentityWatchResponse = Message<"roster.IdentityWatchResponse"> & {
  * Use `create(IdentityWatchResponseSchema)` to create a new message.
  */
 export const IdentityWatchResponseSchema: GenMessage<IdentityWatchResponse> = /*@__PURE__*/
-  messageDesc(file_app_identity_svc_g, 12);
+  messageDesc(file_app_identity_svc_g, 11);
 
 /**
  * @generated from message roster.IdentityWatchItem
@@ -462,7 +455,7 @@ export type IdentityWatchItem = Message<"roster.IdentityWatchItem"> & {
 
   /**
    * The row as it is now, and **absent when it is no longer one this caller may
-   * see**: erased, or moved out of the filters this stream named.
+   * see** as a write to it left it: erased, or out of this caller's sight.
    *
    * Absence is the whole of how a removal is said. There is no flag for it, and
    * there is deliberately no way to tell those two apart -- a stream that
@@ -470,7 +463,8 @@ export type IdentityWatchItem = Message<"roster.IdentityWatchItem"> & {
    * about rows that stopped being theirs, which is the thing the wall is for.
    *
    * It is only ever said about a row this stream has already carried. One that
-   * never matched is not news.
+   * never matched is not news. And only of a row a write touched: a row that
+   * left this caller's sight because what they may see changed is not said.
    *
    * @generated from field: roster.Identity value = 2;
    */
@@ -494,7 +488,7 @@ export type IdentityWatchItem = Message<"roster.IdentityWatchItem"> & {
  * Use `create(IdentityWatchItemSchema)` to create a new message.
  */
 export const IdentityWatchItemSchema: GenMessage<IdentityWatchItem> = /*@__PURE__*/
-  messageDesc(file_app_identity_svc_g, 13);
+  messageDesc(file_app_identity_svc_g, 12);
 
 /**
  * @generated from message roster.IdentityResubjectRequest
@@ -506,10 +500,11 @@ export type IdentityResubjectRequest = Message<"roster.IdentityResubjectRequest"
   ref?: IdentityRef | undefined;
 
   /**
-   * Optimistic locking, as `Patch` takes it: the version this caller read.
-   * Left out, the move does not wait on one -- the rules above are what it is
-   * held to, and none of them depends on a value somebody else could have
-   * changed in between.
+   * The version this caller read, or nothing. Left out, the move does not wait
+   * on one and the row is taken as whatever it is now -- the rules above are
+   * what it is held to, and none of them depends on a value somebody else could
+   * have changed in between. One given that has moved since is answered
+   * `Aborted`, and the caller reads again.
    *
    * @generated from field: google.protobuf.Timestamp date_updated = 13;
    */
@@ -518,7 +513,7 @@ export type IdentityResubjectRequest = Message<"roster.IdentityResubjectRequest"
   /**
    * What the provider calls this person under the connection's claim.
    *
-   * @generated from field: string subject = 9;
+   * @generated from field: string subject = 9 [features.field_presence = IMPLICIT];
    */
   subject: string;
 };
@@ -528,6 +523,39 @@ export type IdentityResubjectRequest = Message<"roster.IdentityResubjectRequest"
  * Use `create(IdentityResubjectRequestSchema)` to create a new message.
  */
 export const IdentityResubjectRequestSchema: GenMessage<IdentityResubjectRequest> = /*@__PURE__*/
+  messageDesc(file_app_identity_svc_g, 13);
+
+/**
+ * @generated from message roster.IdentityAttestRequest
+ */
+export type IdentityAttestRequest = Message<"roster.IdentityAttestRequest"> & {
+  /**
+   * Whose account it is: the caller's own.
+   *
+   * @generated from field: roster.HolderRef holder = 2;
+   */
+  holder?: HolderRef | undefined;
+
+  /**
+   * The provider, by the name of the tenant's connection to it.
+   *
+   * @generated from field: string provider = 8 [features.field_presence = IMPLICIT];
+   */
+  provider: string;
+
+  /**
+   * Who that provider says they are.
+   *
+   * @generated from field: string subject = 9 [features.field_presence = IMPLICIT];
+   */
+  subject: string;
+};
+
+/**
+ * Describes the message roster.IdentityAttestRequest.
+ * Use `create(IdentityAttestRequestSchema)` to create a new message.
+ */
+export const IdentityAttestRequestSchema: GenMessage<IdentityAttestRequest> = /*@__PURE__*/
   messageDesc(file_app_identity_svc_g, 14);
 
 /**
@@ -565,16 +593,6 @@ export const IdentityService: GenService<{
     output: typeof IdentitySchema;
   },
   /**
-   * Apply applies a patch document to an existing Identity
-   *
-   * @generated from rpc roster.IdentityService.Apply
-   */
-  apply: {
-    methodKind: "unary";
-    input: typeof IdentityApplyRequestSchema;
-    output: typeof IdentitySchema;
-  },
-  /**
    * Erase deletes a Identity
    *
    * @generated from rpc roster.IdentityService.Erase
@@ -597,15 +615,23 @@ export const IdentityService: GenService<{
   /**
    * Watch the Identitys this caller may see, as they are now and as they change.
    *
-   * What arrives is **state and never a delta**, so a client converges rather
-   * than replays: it keeps what it was last told about a row and replaces it.
-   * An event it did not receive is one it does not need, since the next one
-   * about that row carries the whole of it.
+   * What arrives is **state and never a delta**: an item is the whole of a row
+   * as this caller's Get reads it when the item is sent, and a client replaces
+   * what it held of that row. An item is sent when a write touches a row the
+   * stream is about, so a row erased, or taken out of this caller's sight by a
+   * write, arrives with no value. A row that leaves this caller's sight with no
+   * write to it -- what they may see changed, not the row -- is not said, and a
+   * client goes on holding it for as long as the stream is open.
+   *
+   * A stream that cannot keep up is ended, and is not let skip: an open stream
+   * has missed nothing. One that ended has, and asking again is how it is put
+   * right, since the first message of the new one is everything that matches
+   * then; a row that stopped matching in between is in no message of either.
    *
    * The first message is everything that matches right now, so a client does
    * not have to List first and race the subscription. A row may arrive twice --
    * once in that first message and once as a change that happened while it was
-   * being read -- and that is harmless for the same reason.
+   * being read -- and that is harmless, since each is the whole row.
    *
    * @generated from rpc roster.IdentityService.Watch
    */
@@ -629,6 +655,42 @@ export const IdentityService: GenService<{
   resubject: {
     methodKind: "unary";
     input: typeof IdentityResubjectRequestSchema;
+    output: typeof IdentitySchema;
+  },
+  /**
+   * Attest writes an account at a provider onto the caller's own row, on the
+   * word of a front door that saw the provider say it is theirs.
+   *
+   * # Why it is not `Add`
+   *
+   * `Add` takes no proof: whoever may call it writes an account under any
+   * provider's name and any subject, and the row is live at once -- a way in
+   * for whoever holds that account and, at a connection a directory
+   * provisions through, who the directory finds its user by. So `Add` is for
+   * whoever holds it across the tenant: an administrator, and a front door
+   * linking somebody at their first sign-in. What a person connects
+   * themselves is proved by the round trip to the provider, which roster
+   * cannot see and the front door that made it can. This is the verb it
+   * vouches with, as `EmailService/Attest` is beside `EmailService/Add`.
+   *
+   * # Who it is taken from
+   *
+   * It is in what everybody holds over what is their own (`self-service`), so
+   * a tenant switches its people's *connect* off by taking it out of that
+   * role. It is taken for the caller's own row only, and only through a
+   * delegation whose app holds `IdentityService/Attest` across the tenant --
+   * a binding with no site -- which is the front door vouching. A key of
+   * one's own, or a session, is refused `PermissionDenied`, and so is a
+   * delegation whose app does not hold it. Somebody else's row is answered as
+   * any method of `self-service` answers one: there is nobody there.
+   *
+   * It writes what `Add` writes, held to every rule `Add` asks of the row.
+   *
+   * @generated from rpc roster.IdentityService.Attest
+   */
+  attest: {
+    methodKind: "unary";
+    input: typeof IdentityAttestRequestSchema;
     output: typeof IdentitySchema;
   },
 }> = /*@__PURE__*/

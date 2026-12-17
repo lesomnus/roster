@@ -8,11 +8,8 @@ import (
 	errors "errors"
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
-	binding "github.com/lesomnus/roster/internal/ent/binding"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
-	role "github.com/lesomnus/roster/internal/ent/role"
 	rstr "github.com/lesomnus/roster/rstr"
-	ent1 "github.com/protobuf-orm/ent"
 	dialect "github.com/protobuf-orm/ent/dialect"
 	sql "github.com/protobuf-orm/ent/dialect/sql"
 	sqlgraph "github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -23,7 +20,13 @@ import (
 	status "google.golang.org/grpc/status"
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	time "time"
 	uuid "uuid"
+)
+
+import (
+	entBinding "github.com/lesomnus/roster/internal/ent/binding"
+	entRole "github.com/lesomnus/roster/internal/ent/role"
 )
 
 type RoleServiceServer struct {
@@ -36,11 +39,14 @@ type RoleServiceServer struct {
 //
 // It takes the options of [Server] so that what is built here can be told
 // where to report its writes and what it may see. Built without them, it
-// reports nowhere and sees everything.
+// reports nowhere and sees everything. An invalid option panics; use NewServer
+// to handle configuration errors before constructing individual services.
 func NewRoleServiceServer(db *ent.Client, opts ...Option) rstr.RoleServiceServer {
 	s := Server{Store: Store{Db: db}}
 	for _, opt := range opts {
-		opt(&s)
+		if err := opt(&s); err != nil {
+			panic(err)
+		}
 	}
 	return RoleServiceServer{Store: s.Store}
 }
@@ -56,7 +62,7 @@ func RoleNarrow(ctx context.Context, scope Scope, p predicate.Role) (predicate.R
 	ps := make([]predicate.Role, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, role.DateErasedIsNil())
+	ps = append(ps, entRole.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -76,7 +82,7 @@ func RoleNarrow(ctx context.Context, scope Scope, p predicate.Role) (predicate.R
 	case 1:
 		return ps[0], nil
 	default:
-		return role.And(ps...), nil
+		return entRole.And(ps...), nil
 	}
 }
 
@@ -128,14 +134,48 @@ func (s RoleServiceServer) image(v *rstr.Role) *rstr.Role {
 			trim(m.Get(f).Message())
 		}
 	}
+	{
+		f := m.Descriptor().Fields().ByNumber(9)
+		if m.Has(f) {
+			trim := func(r protoreflect.Message) {
+				r.Range(func(f protoreflect.FieldDescriptor, _ protoreflect.Value) bool {
+					if f.Number() != 1 {
+						r.Clear(f)
+					}
+					return true
+				})
+			}
+			trim(m.Get(f).Message())
+		}
+	}
 	return out
+}
+func (s RoleServiceServer) stamp(ctx context.Context, p predicate.Role) (time.Time, error) {
+	q := s.Db.Role.Query().Where(p).Select(entRole.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
 }
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
 // and what the answer says about its edges. Add and AddMany both write
 // with it, so that an item of an AddMany is the row an Add of it would be.
 func (st RoleServiceServer) create(ctx context.Context, req *rstr.RoleAddRequest) (*ent.RoleCreate, []func(v *rstr.Role), error) {
-	ds := make([]func(v *rstr.Role), 0, 2)
+	ds := make([]func(v *rstr.Role), 0, 3)
 	q := st.Db.Role.Create()
 	var k uuid.UUID
 	if req.HasId() {
@@ -177,9 +217,19 @@ func (st RoleServiceServer) create(ctx context.Context, req *rstr.RoleAddRequest
 	if u := req.GetMethods(); len(u) > 0 {
 		q.SetMethods(u)
 	}
+	if req.HasApp() {
+		if k, err := HolderGetKey(ctx, st.Db, req.GetApp()); err != nil {
+			return nil, nil, err
+		} else {
+			q.SetAppId(k)
+			ds = append(ds, func(v *rstr.Role) {
+				v.SetApp(rstr.Holder_builder{Id: k[:]}.Build())
+			})
+		}
+	}
 	q.SetDateUpdated(st.now())
 	if req.HasDateCreated() {
-		q.SetDateCreated(req.GetDateCreated().AsTime())
+		q.SetDateCreated(written(req.GetDateCreated().AsTime()))
 	} else {
 		q.SetDateCreated(st.now())
 	}
@@ -187,7 +237,10 @@ func (st RoleServiceServer) create(ctx context.Context, req *rstr.RoleAddRequest
 }
 
 func (s RoleServiceServer) Add(ctx context.Context, req *rstr.RoleAddRequest) (*rstr.Role, error) {
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
+	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -202,7 +255,7 @@ func (s RoleServiceServer) Add(ctx context.Context, req *rstr.RoleAddRequest) (*
 	}
 
 	var stored *ent.Role
-	if snapshotOptions(s.Rec, rstr.RoleService_Add_FullMethodName).Value {
+	if s.images(rstr.RoleService_Add_FullMethodName).Value {
 		q.Stored(&stored)
 	}
 
@@ -228,10 +281,11 @@ func (s RoleServiceServer) Add(ctx context.Context, req *rstr.RoleAddRequest) (*
 	if stored != nil {
 		value = s.image(stored.Proto())
 	}
-	if err := record(ctx, s.Rec, st.Db, Change{
-		By:    rstr.RoleService_Add_FullMethodName,
-		Key:   u.Id,
-		Value: value,
+	if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+		Entity: "roster.Role",
+		By:     rstr.RoleService_Add_FullMethodName,
+		Key:    u.Id,
+		Value:  value,
 	}); err != nil {
 		return nil, err
 	}
@@ -275,11 +329,7 @@ func (s roleAddRuled) Add(ctx context.Context, req *rstr.RoleAddRequest) (*rstr.
 }
 
 func (s RoleServiceServer) Get(ctx context.Context, req *rstr.RoleGetRequest) (*rstr.Role, error) {
-	p, err := RolePick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := RolePickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -300,41 +350,41 @@ func (s RoleServiceServer) Get(ctx context.Context, req *rstr.RoleGetRequest) (*
 }
 
 func selectRoleKey(q *ent.RoleQuery) {
-	q.Select(role.FieldId)
+	q.Select(entRole.FieldId)
 }
 
 func RoleSelectedFields(m *rstr.RoleSelect) []string {
 	if m.GetAll() {
-		return role.Columns
+		return entRole.Columns
 	}
 
-	vs := make([]string, 0, len(role.Columns))
+	vs := make([]string, 0, len(entRole.Columns))
 	{
-		vs = append(vs, role.FieldId)
+		vs = append(vs, entRole.FieldId)
 	}
 	if m.GetAlias() {
-		vs = append(vs, role.FieldAlias)
+		vs = append(vs, entRole.FieldAlias)
 	}
 	if m.GetName() {
-		vs = append(vs, role.FieldName)
+		vs = append(vs, entRole.FieldName)
 	}
 	if m.GetDesc() {
-		vs = append(vs, role.FieldDesc)
+		vs = append(vs, entRole.FieldDesc)
 	}
 	if m.GetLabels() {
-		vs = append(vs, role.FieldLabels)
+		vs = append(vs, entRole.FieldLabels)
 	}
 	if m.GetMethods() {
-		vs = append(vs, role.FieldMethods)
+		vs = append(vs, entRole.FieldMethods)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, role.FieldDateUpdated)
+		vs = append(vs, entRole.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, role.FieldDateErased)
+		vs = append(vs, entRole.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, role.FieldDateCreated)
+		vs = append(vs, entRole.FieldDateCreated)
 	}
 
 	return vs
@@ -379,6 +429,21 @@ func RoleSelect(ctx context.Context, scope Scope, q *ent.RoleQuery, m *rstr.Role
 			return err
 		}
 	}
+	if m.HasApp() {
+		p, err := HolderNarrow(ctx, scope, nil)
+		if err != nil {
+			return err
+		}
+		q.WithApp(func(q *ent.HolderQuery) {
+			if p != nil {
+				q.Where(p)
+			}
+			err = HolderSelect(ctx, scope, q, m.GetApp())
+		})
+		if err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -392,6 +457,9 @@ func RoleSelectInit(ctx context.Context, scope Scope, q *ent.RoleQuery, m *rstr.
 }
 
 func (s RoleServiceServer) Patch(ctx context.Context, req *rstr.RolePatchRequest) (*rstr.Role, error) {
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
 	doc, err := ormpatch.FromPatchRequest(roleOrmEntity, req.ProtoReflect(), nil)
 	if err != nil {
 		if _, ok := status.FromError(err); ok {
@@ -438,13 +506,35 @@ func RoleGetKey(ctx context.Context, db *ent.Client, ref *rstr.RoleRef) (uuid.UU
 var roleOrmEntity = ormpatch.MustEntityOf(rstr.File_app_role_proto, "Role")
 
 var rolePatchColumns = entpatch.Columns{
-	1: role.FieldId, 2: role.TenantColumn, 3: role.SiteColumn, 4: role.FieldAlias, 5: role.FieldName, 6: role.FieldDesc, 7: role.FieldLabels, 8: role.FieldMethods, 13: role.FieldDateUpdated, 14: role.FieldDateErased, 15: role.FieldDateCreated}
+	1: entRole.FieldId, 2: entRole.TenantColumn, 3: entRole.SiteColumn, 4: entRole.FieldAlias, 5: entRole.FieldName, 6: entRole.FieldDesc, 7: entRole.FieldLabels, 8: entRole.FieldMethods, 9: entRole.AppColumn, 13: entRole.FieldDateUpdated, 14: entRole.FieldDateErased, 15: entRole.FieldDateCreated}
 
 func (s RoleServiceServer) Apply(ctx context.Context, req *rstr.RoleApplyRequest) (*rstr.Role, error) {
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
 	if !req.HasPatch() {
 		return nil, status.Errorf(codes.InvalidArgument, "%s", ormpatch.ErrNoPatch)
 	}
 	return s.apply(ctx, req.GetRef(), req.GetPatch(), rstr.RoleService_Apply_FullMethodName)
+}
+
+func (s RoleServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.RoleRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return RoleGetKey(ctx, db, ref)
+	}
+	var z uuid.UUID
+	p, err := RolePickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.Role.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "Role not found")
+		}
+		return z, err
+	}
+	return v, nil
 }
 
 func (s RoleServiceServer) apply(ctx context.Context, ref *rstr.RoleRef, doc *patchpb.Patch, by string) (*rstr.Role, error) {
@@ -458,6 +548,14 @@ func (s RoleServiceServer) apply(ctx context.Context, ref *rstr.RoleRef, doc *pa
 			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
 		}
 		plan = v
+		for i, u := range plan.Writes {
+			switch u.Prop.Number() {
+			case 13, 14, 15:
+				if op, ok := u.Op.(ormpatch.SetColumn); ok {
+					plan.Writes[i].Op = ormpatch.SetColumn{Value: writtenTimestamp(op.Value)}
+				}
+			}
+		}
 	}
 
 	pred, mod, err := entpatch.Build(plan, rolePatchColumns, s.Db.Dialect())
@@ -468,7 +566,7 @@ func (s RoleServiceServer) apply(ctx context.Context, ref *rstr.RoleRef, doc *pa
 		return nil, status.Errorf(codes.Internal, "%s", err)
 	}
 
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, true)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -477,19 +575,19 @@ func (s RoleServiceServer) apply(ctx context.Context, ref *rstr.RoleRef, doc *pa
 	st := s
 	st.Db = tx.Db
 
-	k, err := RoleGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
 	at := &rstr.RoleRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, role.IdEQ(k))
+	p, err := s.narrow(ctx, entRole.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
 
 	var previous *rstr.Role
-	images := snapshotOptions(s.Rec, by)
+	images := s.images(by)
 	if images.Previous && mod != nil {
 		u, err := st.snapshot(ctx, p, true)
 		if err != nil {
@@ -524,7 +622,11 @@ func (s RoleServiceServer) apply(ctx context.Context, ref *rstr.RoleRef, doc *pa
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -558,7 +660,8 @@ func (s RoleServiceServer) apply(ctx context.Context, ref *rstr.RoleRef, doc *pa
 		if images.Value {
 			value = s.image(out)
 		}
-		if err := record(ctx, s.Rec, st.Db, Change{
+		if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+			Entity:   "roster.Role",
 			By:       by,
 			Key:      k,
 			Patch:    doc,
@@ -575,16 +678,15 @@ func (s RoleServiceServer) apply(ctx context.Context, ref *rstr.RoleRef, doc *pa
 }
 
 func (s RoleServiceServer) Erase(ctx context.Context, req *rstr.RoleRef) (*rstr.RoleEraseResponse, error) {
-	p, err := RolePick(req)
-	if err != nil {
-		return nil, err
+	if s.admission != nil {
+		ctx = request(ctx, req)
 	}
-	p, err = s.narrow(ctx, p)
+	p, err := RolePickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -595,14 +697,14 @@ func (s RoleServiceServer) Erase(ctx context.Context, req *rstr.RoleRef) (*rstr.
 
 	var k any
 	var previous *rstr.Role
-	if s.Rec != nil {
-		images := snapshotOptions(s.Rec, rstr.RoleService_Erase_FullMethodName)
+	if s.Rec != nil || s.admission != nil {
+		images := s.images(rstr.RoleService_Erase_FullMethodName)
 		var v *ent.Role
 		var err error
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Role.Query().Where(p).Select(role.FieldId).Only(ctx)
+			v, err = st.Db.Role.Query().Where(p).Select(entRole.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -615,19 +717,24 @@ func (s RoleServiceServer) Erase(ctx context.Context, req *rstr.RoleRef) (*rstr.
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = role.And(p, role.IdEQ(v.Id))
+		p = entRole.And(p, entRole.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.Role.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if n > 0 {
-		if err := record(ctx, s.Rec, st.Db, Change{
+		if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+			Entity:   "roster.Role",
 			By:       rstr.RoleService_Erase_FullMethodName,
 			Key:      k,
 			Previous: previous,
@@ -659,7 +766,7 @@ func RolePick(req *rstr.RoleRef) (predicate.Role, error) {
 		return nil, err
 	}
 
-	return role.And(role.DateErasedIsNil(), p), nil
+	return entRole.And(entRole.DateErasedIsNil(), p), nil
 }
 
 func pickRole(req *rstr.RoleRef) (predicate.Role, error) {
@@ -668,23 +775,47 @@ func pickRole(req *rstr.RoleRef) (predicate.Role, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return role.IdEQ(v), nil
+			return entRole.IdEQ(v), nil
 		}
 	case rstr.RoleRef_Slug_case:
 		k := req.GetSlug()
 		ps := make([]predicate.Role, 0, 2)
-		ps = append(ps, role.AliasEQ(k.GetAlias()))
+		ps = append(ps, entRole.AliasEQ(k.GetAlias()))
 		if p, err := TenantPick(k.GetTenant()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "slug.tenant: %s", err)
 		} else {
-			ps = append(ps, role.HasTenantWith(p))
+			ps = append(ps, entRole.HasTenantWith(p))
 		}
-		return role.And(ps...), nil
+		return entRole.And(ps...), nil
 	case rstr.RoleRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Role")
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// RolePickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a Role is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func RolePickWithin(ctx context.Context, scope Scope, req *rstr.RoleRef) (predicate.Role, error) {
+	p, err := RolePick(req)
+	if err != nil {
+		return nil, err
+	}
+	switch req.WhichKey() {
+	case rstr.RoleRef_Slug_case:
+		k := req.GetSlug()
+		ps := []predicate.Role{}
+		ps = append(ps, entRole.AliasEQ(k.GetAlias()))
+		if p, err := TenantPickWithin(ctx, scope, k.GetTenant()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entRole.HasTenantWith(p))
+		}
+		p = entRole.And(ps...)
+	}
+	return RoleNarrow(ctx, scope, p)
 }
 
 type BindingServiceServer struct {
@@ -697,11 +828,14 @@ type BindingServiceServer struct {
 //
 // It takes the options of [Server] so that what is built here can be told
 // where to report its writes and what it may see. Built without them, it
-// reports nowhere and sees everything.
+// reports nowhere and sees everything. An invalid option panics; use NewServer
+// to handle configuration errors before constructing individual services.
 func NewBindingServiceServer(db *ent.Client, opts ...Option) rstr.BindingServiceServer {
 	s := Server{Store: Store{Db: db}}
 	for _, opt := range opts {
-		opt(&s)
+		if err := opt(&s); err != nil {
+			panic(err)
+		}
 	}
 	return BindingServiceServer{Store: s.Store}
 }
@@ -717,7 +851,7 @@ func BindingNarrow(ctx context.Context, scope Scope, p predicate.Binding) (predi
 	ps := make([]predicate.Binding, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, binding.DateErasedIsNil())
+	ps = append(ps, entBinding.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -737,7 +871,7 @@ func BindingNarrow(ctx context.Context, scope Scope, p predicate.Binding) (predi
 	case 1:
 		return ps[0], nil
 	default:
-		return binding.And(ps...), nil
+		return entBinding.And(ps...), nil
 	}
 }
 
@@ -817,14 +951,48 @@ func (s BindingServiceServer) image(v *rstr.Binding) *rstr.Binding {
 			trim(m.Get(f).Message())
 		}
 	}
+	{
+		f := m.Descriptor().Fields().ByNumber(10)
+		if m.Has(f) {
+			trim := func(r protoreflect.Message) {
+				r.Range(func(f protoreflect.FieldDescriptor, _ protoreflect.Value) bool {
+					if f.Number() != 1 {
+						r.Clear(f)
+					}
+					return true
+				})
+			}
+			trim(m.Get(f).Message())
+		}
+	}
 	return out
+}
+func (s BindingServiceServer) stamp(ctx context.Context, p predicate.Binding) (time.Time, error) {
+	q := s.Db.Binding.Query().Where(p).Select(entBinding.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
 }
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
 // and what the answer says about its edges. Add and AddMany both write
 // with it, so that an item of an AddMany is the row an Add of it would be.
 func (st BindingServiceServer) create(ctx context.Context, req *rstr.BindingAddRequest) (*ent.BindingCreate, []func(v *rstr.Binding), error) {
-	ds := make([]func(v *rstr.Binding), 0, 4)
+	ds := make([]func(v *rstr.Binding), 0, 5)
 	q := st.Db.Binding.Create()
 	var k uuid.UUID
 	if req.HasId() {
@@ -877,12 +1045,22 @@ func (st BindingServiceServer) create(ctx context.Context, req *rstr.BindingAddR
 			})
 		}
 	}
+	if req.HasApp() {
+		if k, err := HolderGetKey(ctx, st.Db, req.GetApp()); err != nil {
+			return nil, nil, err
+		} else {
+			q.SetAppId(k)
+			ds = append(ds, func(v *rstr.Binding) {
+				v.SetApp(rstr.Holder_builder{Id: k[:]}.Build())
+			})
+		}
+	}
 	if u := req.GetLabels(); len(u) > 0 {
 		q.SetLabels(u)
 	}
 	q.SetDateUpdated(st.now())
 	if req.HasDateCreated() {
-		q.SetDateCreated(req.GetDateCreated().AsTime())
+		q.SetDateCreated(written(req.GetDateCreated().AsTime()))
 	} else {
 		q.SetDateCreated(st.now())
 	}
@@ -890,7 +1068,10 @@ func (st BindingServiceServer) create(ctx context.Context, req *rstr.BindingAddR
 }
 
 func (s BindingServiceServer) Add(ctx context.Context, req *rstr.BindingAddRequest) (*rstr.Binding, error) {
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
+	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -905,7 +1086,7 @@ func (s BindingServiceServer) Add(ctx context.Context, req *rstr.BindingAddReque
 	}
 
 	var stored *ent.Binding
-	if snapshotOptions(s.Rec, rstr.BindingService_Add_FullMethodName).Value {
+	if s.images(rstr.BindingService_Add_FullMethodName).Value {
 		q.Stored(&stored)
 	}
 
@@ -931,10 +1112,11 @@ func (s BindingServiceServer) Add(ctx context.Context, req *rstr.BindingAddReque
 	if stored != nil {
 		value = s.image(stored.Proto())
 	}
-	if err := record(ctx, s.Rec, st.Db, Change{
-		By:    rstr.BindingService_Add_FullMethodName,
-		Key:   u.Id,
-		Value: value,
+	if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+		Entity: "roster.Binding",
+		By:     rstr.BindingService_Add_FullMethodName,
+		Key:    u.Id,
+		Value:  value,
 	}); err != nil {
 		return nil, err
 	}
@@ -978,11 +1160,7 @@ func (s bindingAddRuled) Add(ctx context.Context, req *rstr.BindingAddRequest) (
 }
 
 func (s BindingServiceServer) Get(ctx context.Context, req *rstr.BindingGetRequest) (*rstr.Binding, error) {
-	p, err := BindingPick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := BindingPickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -1003,29 +1181,29 @@ func (s BindingServiceServer) Get(ctx context.Context, req *rstr.BindingGetReque
 }
 
 func selectBindingKey(q *ent.BindingQuery) {
-	q.Select(binding.FieldId)
+	q.Select(entBinding.FieldId)
 }
 
 func BindingSelectedFields(m *rstr.BindingSelect) []string {
 	if m.GetAll() {
-		return binding.Columns
+		return entBinding.Columns
 	}
 
-	vs := make([]string, 0, len(binding.Columns))
+	vs := make([]string, 0, len(entBinding.Columns))
 	{
-		vs = append(vs, binding.FieldId)
+		vs = append(vs, entBinding.FieldId)
 	}
 	if m.GetLabels() {
-		vs = append(vs, binding.FieldLabels)
+		vs = append(vs, entBinding.FieldLabels)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, binding.FieldDateUpdated)
+		vs = append(vs, entBinding.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, binding.FieldDateErased)
+		vs = append(vs, entBinding.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, binding.FieldDateCreated)
+		vs = append(vs, entBinding.FieldDateCreated)
 	}
 
 	return vs
@@ -1100,6 +1278,21 @@ func BindingSelect(ctx context.Context, scope Scope, q *ent.BindingQuery, m *rst
 			return err
 		}
 	}
+	if m.HasApp() {
+		p, err := HolderNarrow(ctx, scope, nil)
+		if err != nil {
+			return err
+		}
+		q.WithApp(func(q *ent.HolderQuery) {
+			if p != nil {
+				q.Where(p)
+			}
+			err = HolderSelect(ctx, scope, q, m.GetApp())
+		})
+		if err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -1113,6 +1306,9 @@ func BindingSelectInit(ctx context.Context, scope Scope, q *ent.BindingQuery, m 
 }
 
 func (s BindingServiceServer) Patch(ctx context.Context, req *rstr.BindingPatchRequest) (*rstr.Binding, error) {
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
 	doc, err := ormpatch.FromPatchRequest(bindingOrmEntity, req.ProtoReflect(), nil)
 	if err != nil {
 		if _, ok := status.FromError(err); ok {
@@ -1159,13 +1355,25 @@ func BindingGetKey(ctx context.Context, db *ent.Client, ref *rstr.BindingRef) (u
 var bindingOrmEntity = ormpatch.MustEntityOf(rstr.File_app_role_proto, "Binding")
 
 var bindingPatchColumns = entpatch.Columns{
-	1: binding.FieldId, 2: binding.RoleColumn, 3: binding.SiteColumn, 8: binding.HolderColumn, 9: binding.GroupColumn, 7: binding.FieldLabels, 13: binding.FieldDateUpdated, 14: binding.FieldDateErased, 15: binding.FieldDateCreated}
+	1: entBinding.FieldId, 2: entBinding.RoleColumn, 3: entBinding.SiteColumn, 8: entBinding.HolderColumn, 9: entBinding.GroupColumn, 10: entBinding.AppColumn, 7: entBinding.FieldLabels, 13: entBinding.FieldDateUpdated, 14: entBinding.FieldDateErased, 15: entBinding.FieldDateCreated}
 
-func (s BindingServiceServer) Apply(ctx context.Context, req *rstr.BindingApplyRequest) (*rstr.Binding, error) {
-	if !req.HasPatch() {
-		return nil, status.Errorf(codes.InvalidArgument, "%s", ormpatch.ErrNoPatch)
+func (s BindingServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.BindingRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return BindingGetKey(ctx, db, ref)
 	}
-	return s.apply(ctx, req.GetRef(), req.GetPatch(), rstr.BindingService_Apply_FullMethodName)
+	var z uuid.UUID
+	p, err := BindingPickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.Binding.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "Binding not found")
+		}
+		return z, err
+	}
+	return v, nil
 }
 
 func (s BindingServiceServer) apply(ctx context.Context, ref *rstr.BindingRef, doc *patchpb.Patch, by string) (*rstr.Binding, error) {
@@ -1179,6 +1387,14 @@ func (s BindingServiceServer) apply(ctx context.Context, ref *rstr.BindingRef, d
 			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
 		}
 		plan = v
+		for i, u := range plan.Writes {
+			switch u.Prop.Number() {
+			case 13, 14, 15:
+				if op, ok := u.Op.(ormpatch.SetColumn); ok {
+					plan.Writes[i].Op = ormpatch.SetColumn{Value: writtenTimestamp(op.Value)}
+				}
+			}
+		}
 	}
 
 	pred, mod, err := entpatch.Build(plan, bindingPatchColumns, s.Db.Dialect())
@@ -1189,7 +1405,7 @@ func (s BindingServiceServer) apply(ctx context.Context, ref *rstr.BindingRef, d
 		return nil, status.Errorf(codes.Internal, "%s", err)
 	}
 
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, true)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1198,19 +1414,19 @@ func (s BindingServiceServer) apply(ctx context.Context, ref *rstr.BindingRef, d
 	st := s
 	st.Db = tx.Db
 
-	k, err := BindingGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
 	at := &rstr.BindingRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, binding.IdEQ(k))
+	p, err := s.narrow(ctx, entBinding.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
 
 	var previous *rstr.Binding
-	images := snapshotOptions(s.Rec, by)
+	images := s.images(by)
 	if images.Previous && mod != nil {
 		u, err := st.snapshot(ctx, p, true)
 		if err != nil {
@@ -1245,7 +1461,11 @@ func (s BindingServiceServer) apply(ctx context.Context, ref *rstr.BindingRef, d
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -1279,7 +1499,8 @@ func (s BindingServiceServer) apply(ctx context.Context, ref *rstr.BindingRef, d
 		if images.Value {
 			value = s.image(out)
 		}
-		if err := record(ctx, s.Rec, st.Db, Change{
+		if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+			Entity:   "roster.Binding",
 			By:       by,
 			Key:      k,
 			Patch:    doc,
@@ -1296,16 +1517,15 @@ func (s BindingServiceServer) apply(ctx context.Context, ref *rstr.BindingRef, d
 }
 
 func (s BindingServiceServer) Erase(ctx context.Context, req *rstr.BindingRef) (*rstr.BindingEraseResponse, error) {
-	p, err := BindingPick(req)
-	if err != nil {
-		return nil, err
+	if s.admission != nil {
+		ctx = request(ctx, req)
 	}
-	p, err = s.narrow(ctx, p)
+	p, err := BindingPickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1316,14 +1536,14 @@ func (s BindingServiceServer) Erase(ctx context.Context, req *rstr.BindingRef) (
 
 	var k any
 	var previous *rstr.Binding
-	if s.Rec != nil {
-		images := snapshotOptions(s.Rec, rstr.BindingService_Erase_FullMethodName)
+	if s.Rec != nil || s.admission != nil {
+		images := s.images(rstr.BindingService_Erase_FullMethodName)
 		var v *ent.Binding
 		var err error
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Binding.Query().Where(p).Select(binding.FieldId).Only(ctx)
+			v, err = st.Db.Binding.Query().Where(p).Select(entBinding.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -1336,19 +1556,24 @@ func (s BindingServiceServer) Erase(ctx context.Context, req *rstr.BindingRef) (
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = binding.And(p, binding.IdEQ(v.Id))
+		p = entBinding.And(p, entBinding.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.Binding.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if n > 0 {
-		if err := record(ctx, s.Rec, st.Db, Change{
+		if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+			Entity:   "roster.Binding",
 			By:       rstr.BindingService_Erase_FullMethodName,
 			Key:      k,
 			Previous: previous,
@@ -1380,7 +1605,7 @@ func BindingPick(req *rstr.BindingRef) (predicate.Binding, error) {
 		return nil, err
 	}
 
-	return binding.And(binding.DateErasedIsNil(), p), nil
+	return entBinding.And(entBinding.DateErasedIsNil(), p), nil
 }
 
 func pickBinding(req *rstr.BindingRef) (predicate.Binding, error) {
@@ -1389,11 +1614,23 @@ func pickBinding(req *rstr.BindingRef) (predicate.Binding, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return binding.IdEQ(v), nil
+			return entBinding.IdEQ(v), nil
 		}
 	case rstr.BindingRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Binding")
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// BindingPickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a Binding is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func BindingPickWithin(ctx context.Context, scope Scope, req *rstr.BindingRef) (predicate.Binding, error) {
+	p, err := BindingPick(req)
+	if err != nil {
+		return nil, err
+	}
+	return BindingNarrow(ctx, scope, p)
 }

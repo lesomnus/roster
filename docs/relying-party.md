@@ -32,11 +32,21 @@ the issuer's side; this document is it from the product's.
 | `docker/itself.sh` | the walk: sign in, read the page, sign out, and be asked for a form again |
 | `docker/behind.sh` | the same walk for the proxy shape, plus the two asymmetries only it has |
 | `docker/device.sh` | the third shape: a client with **no browser**, RFC 8628 ([`login.md`](login.md) § *A device with no browser*) |
-| `compose.yaml` | both services, their clients, and Hydra's five `URLS_*` |
+| `docker/terminal.sh` | a terminal: a **public** client, the code grant back to a loopback port with PKCE and no secret, the device grant, a refresh and its revocation ([`login.md`](login.md) § *What changes when Hydra is in front*, *A command line*) |
+| `compose.yaml` | both services, their clients, and Hydra's six `URLS_*` |
 | `deploy/product.yaml`, `deploy/clients/product.json` | `itself` as a manifest and a declared client |
-| `scripts/hydra.sh` | stands compose up and runs seven walks |
+| `deploy/clients/cli.json` | a terminal's client, declared and shipped |
+| `scripts/hydra.sh` | stands compose up and runs eight walks |
 | `scripts/cluster.sh` | k3d over `deploy/`, and `itself.sh` as a Job inside it |
 | `login/doctor.go` | `roster login doctor`: whether the clients are registered in a way any of this works with |
+
+`internal/idptest` is roster's own: the providers roster signs people in
+through, made up, and as an issuer it holds a client to little. The issuer for
+an app's tests of its own sign-in is payday's `auth/authoidc/oidctest`, which
+holds a relying party to what a real issuer does -- an exact redirect, PKCE for
+every client, a code spent once. `examples/product` is not on it yet: it sends
+no PKCE and no nonce, which its rewrite on payday's `authoidc.Page` mends
+([#711](https://github.com/lesomnus/roster/issues/711)).
 
 ## The loop, twice
 
@@ -72,7 +82,7 @@ sequenceDiagram
   L-->>B: {brand, client, scope}
   B->>L: POST /session {alias, password}
   L->>R: roster.VouchService/Delegate
-  R-->>L: {verified: {ok, token: rd_…}}
+  R-->>L: {verified: {ok}, token: rd_…}
   L-->>B: 204, Set-Cookie: the Login App's session
   B->>L: POST /accept?login_challenge=…
   L->>H: PUT …/requests/login/accept {subject: Holder.id}
@@ -222,7 +232,7 @@ that is what made *sign out* a lie.
 | the product | `GET /`, `GET /callback`, `GET /sign-out`, `GET /healthz` | the whole of `examples/product` |
 | `oauth2-proxy` | `GET /oauth2/start`, `/oauth2/callback`, `/oauth2/userinfo`, `/oauth2/sign_out?rd=`, `/ping` | the same four jobs, done by somebody else's code |
 | Hydra, public | `GET /.well-known/openid-configuration` · `GET /oauth2/auth` · `POST /oauth2/token` · `GET /oauth2/sessions/logout` · `POST /oauth2/device/auth` · `GET /oauth2/device/verify` | the protocol. A relying party touches only these -- the last two only if it has no browser |
-| Hydra, admin | `GET\|PUT /admin/oauth2/auth/requests/{login,consent,logout}[/accept\|/reject]` · `PUT /admin/oauth2/auth/requests/device/accept` · `GET /admin/clients` · `DELETE /admin/oauth2/auth/sessions/{consent,login}` | the Login App's side, and **private** -- `login/hydra.go` is all of it, in one file, with no SDK. The device one has **no getter beside it**, which is why that screen asks the app nothing |
+| Hydra, admin | `GET\|PUT /admin/oauth2/auth/requests/{login,consent,logout}[/accept\|/reject]` · `PUT /admin/oauth2/auth/requests/device/accept` · `GET /admin/clients` · `PATCH /admin/clients/{id}` · `DELETE /admin/oauth2/auth/sessions/{consent,login}` | the Login App's side, and **private** -- `login/hydra.go` is all of it, in one file, with no SDK. The `PATCH` adds a tenant's name to the callbacks of a client served at it, appending what is missing and taking nothing away, where `login.callbacks` says (`login/callbacks.go`). The device one has **no getter beside it**, which is why that screen asks the app nothing |
 | the Login App | `GET /login` · `GET /consent` · `POST /consent` · `GET /logout` · `POST /logout` · `GET /device` · `POST /device` · `GET /signed-out` · `GET /flow` · `POST /session` · `POST /session/continue` · `DELETE /session` · `POST /accept` | the pages Hydra's five `URLS_*` point at, the one endpoint the page may ask (`/flow`), and `frontdoor`'s three (`POST /session` and after) |
 | roster, gRPC | `roster.FrontService/WhoseHost` · `roster.VouchService/Delegate` · `roster.DelegationService/Revoke` · `roster.MeService/Get` · `roster.TenantService/Get` · `roster.SyncService/Watch` | the whole of what roster is asked on this route. `WhoseHost` turns the redirect's host into a tenant, before the Login App's key is narrowed to the holder that tenant nominated for it; `Delegate` verifies the secret **and** mints the `rd_` that `Me.Get` is then made with; `Watch` is continuous and in none of the diagrams -- it is how somebody being disabled reaches the sessions already open |
 
@@ -258,9 +268,9 @@ hands one to the browser as the other. `AuthService.SignIn` does exactly that,
 and for a while the absence of it here read as *issuing is HTTP*, which is wrong.
 
 The real line is **whose session it is**. `AuthService` mints roster's own
-session for roster's own browser -- the admin console, on the control plane's
-listener alone (`console.Auth(…, s.Sessions)` in `cmd/serve.go`), for operators,
-in roster's session store. The Login App's cookie is the Login App's: its origin,
+sessions for roster's own browsers -- the admin console, on the admin listener
+(`console.Auth(…, s.Sessions)` in `cmd/admin.go`), for operators, and the user
+console on the data plane, for a tenant's people -- in roster's session stores. The Login App's cookie is the Login App's: its origin,
 its store, its row, its lifetime. CLAUDE.md's second rule is what settles it --
 *a session cookie for another app's browser is not roster's to make* -- and so
 does the history: `POST /session` was once mounted on every listener that had
@@ -478,7 +488,7 @@ state := base64.RawURLEncoding.EncodeToString(b)
 a.flows[state] = flow{expires: now.Add(10 * time.Minute)}
 http.SetCookie(w, &http.Cookie{
 	Name: "product_state", Value: state, Path: "/",
-	HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode, MaxAge: 600,
+	HttpOnly: true, Secure: !a.insecure, SameSite: http.SameSiteLaxMode, MaxAge: 600,
 })
 http.Redirect(w, r, a.cfg.AuthCodeURL(state), http.StatusFound)
 ```
@@ -491,7 +501,18 @@ A product whose sign-in screen is its own -- *continue with Google* beside
 `connection=google`, and the Login App sends the browser straight to that
 provider rather than drawing a page that asks again ([login.md](login.md)
 § *An account at a provider, with Hydra in front*). Hydra ignores a parameter it
-does not know, so the request is still a plain authorization request to it. `a.flows` is in memory, so a restart refuses a flow in progress and so
+does not know, so the request is still a plain authorization request to it.
+
+A browser whose request names none is sent on all the same, to the connection
+it last signed in through in the tenant ([login.md](login.md) § *The way they
+came last*). A client that wants
+somebody **asked** -- a sign-in made now, or a chance to pick another account
+-- sends `prompt=login` or `prompt=select_account`, and the page is drawn;
+`max_age` alone is not that. And a sign-out that is to be one goes to the
+issuer's `end_session_endpoint`: one that ends the product's own session and
+nothing else leaves the next sign-in to go straight through.
+
+`a.flows` is in memory, so a restart refuses a flow in progress and so
 does a second replica -- `no flow here started with that state`, which the log
 says and the browser does not.
 
@@ -516,10 +537,10 @@ _, cookie, err := a.sessions.Mint(ctx, authsession.Session{
 // payday/auth/authoidc
 func Subject(_ context.Context, t *oidc.IDToken) (auth.Identity, error) {
 	if t.Subject == "" {
-		return auth.Identity{}, fmt.Errorf("%w: the token names nobody", auth.ErrNoCredential)
+		return auth.Identity{}, fmt.Errorf("%s: the token names nobody", Method)
 	}
 
-	return auth.Identity{Id: t.Subject, Grant: frame.Whole(), Expires: t.Expiry}, nil
+	return auth.Identity{Id: t.Subject, Grant: frame.Whole(), DateExpired: t.Expiry}, nil
 }
 ```
 
@@ -647,7 +668,7 @@ The client, from `deploy/clients/product.json`:
   "client_id": "product",
   "grant_types": ["authorization_code", "refresh_token"],
   "response_types": ["code"],
-  "scope": "openid offline profile email",
+  "scope": "openid offline offline_access profile email",
   "token_endpoint_auth_method": "client_secret_basic",
   "redirect_uris": ["https://roster-product.roster.svc.cluster.local:5555/callback"],
   "post_logout_redirect_uris": ["https://roster-product.roster.svc.cluster.local:5555"]
@@ -667,7 +688,25 @@ is `urn:ietf:params:oauth:grant-type:device_code`. What it keeps is
 flow carries no redirect and that is what the answer is read off. A device client
 with none has the right password refused, and `roster login doctor` says so.
 
-And Hydra, five variables of it (`compose.yaml`, and the same five in
+A **command line** that signs somebody in through their browser registers its
+loopback addresses beside the tenant's own host:
+`"redirect_uris": ["https://contoso.app.example/callback", "http://127.0.0.1/callback", "http://[::1]/callback"]`.
+The port is whatever the command opened when it runs, and Hydra matches any port
+against a registration of the same address, path and query. A loopback address
+says nothing about the tenant, so the tenant comes from the other address, which
+nothing redirects to; the same client does the device grant too. It is
+**public**, as a device's is -- `none`, no secret, PKCE -- with the code grant,
+the device grant and `refresh_token`, and the audience of the API it calls:
+`deploy/clients/cli.json` ships it, and `docker/terminal.sh` walks it.
+[login.md](login.md) § *What changes when Hydra is in front*, *A command line*,
+says the rule and the whole registration.
+
+Every client's scope carries **both words for a refresh**, `offline` (the
+issuer's) and `offline_access` (the standard's, and what a terminal asks by
+default): a registration with `offline` alone answers `offline_access` with
+`invalid_scope`.
+
+And Hydra, six variables of it (`compose.yaml`, and the same six in
 `deploy/hydra.yaml`):
 
 | | |
@@ -682,7 +721,7 @@ And Hydra, five variables of it (`compose.yaml`, and the same five in
 
 ```sh
 roster login doctor --hydra …
-./scripts/hydra.sh      # compose: doctor, then seven walks
+./scripts/hydra.sh      # compose: doctor, then eight walks
 ./scripts/cluster.sh    # k3d over deploy/, and itself.sh as a Job inside it
 ```
 
@@ -693,6 +732,7 @@ roster login doctor --hydra …
 | `docker/behind.sh` | does a **standard third party** accept this issuer, and what does its session say | compose, and a cluster |
 | `docker/itself.sh` | do the URLs **our app builds** work | compose, and a cluster |
 | `docker/device.sh` | does a client with **no browser** get a token, and does polling before anybody typed the code get nothing | compose |
+| `docker/terminal.sh` | does a terminal's **public** client sign in with PKCE and no secret, by the browser and by the device grant, refresh by `offline_access`, and sign out by revoking | compose, and a cluster |
 | `scripts/cluster.sh` | does any of it work over the real manifests, with no `--dev` -- including **after the registration changes under the running pods** | k3d |
 
 `login/doctor.go` is the cheapest of them and the one that would have caught

@@ -35,6 +35,7 @@ import (
 	"github.com/lesomnus/roster/internal/idptest"
 	"github.com/lesomnus/roster/login"
 	rstr "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/front"
 	"github.com/lesomnus/roster/server/keys"
 	"github.com/lesomnus/roster/server/vouch"
 	"github.com/lesomnus/roster/server/vouch/vouchtest"
@@ -83,6 +84,7 @@ type hydra struct {
 	registered map[string][]string // client -> registered
 	granted    []string
 	refusal    string
+	refusals   map[string]int // challenge -> how often a consent was refused
 
 	// What else a challenge's authorization request carried, which a real
 	// Hydra keeps in `request_url` with the rest of it.
@@ -107,6 +109,23 @@ type hydra struct {
 	// which a real Hydra records another request for ([hydra.printedFor]).
 	consented map[string]bool
 	device    map[string]bool
+
+	// Where a test says, the redirect a challenge's authorization request named
+	// and what a client registered: a command line's loopback address, and the
+	// registration beside it. The harness's own otherwise ([redirectHostFor]).
+	sendsTo   map[string]string   // challenge -> redirect_uris
+	registers map[string][]string // client -> redirect_uris
+
+	// Clients held whole, where a test says: the document `GET` answers and
+	// `PATCH` writes, as Hydra does (`callbacks_test.go`). `patched` counts
+	// the patches taken, `read` the reads of a held document; `meddle` is
+	// another writer whose document lands just after the next patch; and
+	// `down` answers every call about a client 503.
+	docs    map[string]map[string]any
+	patched int
+	read    int
+	meddle  func(before map[string]any) map[string]any
+	down    bool
 }
 
 func newHydra(t *testing.T) *hydra {
@@ -121,6 +140,7 @@ func newHydra(t *testing.T) *hydra {
 
 		audience:   map[string][]string{},
 		registered: map[string][]string{},
+		refusals:   map[string]int{},
 		asking:     map[string]url.Values{},
 		scope:      map[string][]string{},
 
@@ -129,6 +149,9 @@ func newHydra(t *testing.T) *hydra {
 		loginNo:    map[string]string{},
 		consented:  map[string]bool{},
 		device:     map[string]bool{},
+		docs:       map[string]map[string]any{},
+		sendsTo:    map[string]string{},
+		registers:  map[string][]string{},
 	}
 
 	m := http.NewServeMux()
@@ -247,11 +270,33 @@ func newHydra(t *testing.T) *hydra {
 	// What a client registered, which a flow with no redirect in its request is
 	// resolved through (`login/at.go`): a device's. One redirect, at the host
 	// the harness gives that client's tenant.
+	m.HandleFunc("PATCH /admin/clients/{id}", h.patch)
 	m.HandleFunc("GET /admin/clients/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
+		h.mu.Lock()
+		if h.down {
+			h.mu.Unlock()
+			http.Error(w, `{"error":"unavailable"}`, http.StatusServiceUnavailable)
+
+			return
+		}
+		if doc, ok := h.docs[id]; ok {
+			h.read++
+			b, _ := json.Marshal(doc)
+			h.mu.Unlock()
+			w.Header().Set("content-type", "application/json")
+			_, _ = w.Write(b)
+
+			return
+		}
+		redirects := h.registers[id]
+		h.mu.Unlock()
+		if redirects == nil {
+			redirects = []string{"https://" + redirectHostFor(id) + "/callback"}
+		}
 		writeJson(w, map[string]any{
 			"client_id":     id,
-			"redirect_uris": []string{"https://" + redirectHostFor(id) + "/callback"},
+			"redirect_uris": redirects,
 		})
 	})
 
@@ -282,6 +327,7 @@ func newHydra(t *testing.T) *hydra {
 
 		h.mu.Lock()
 		h.rejected, h.refusal = true, body.Error
+		h.refusals[r.URL.Query().Get("consent_challenge")]++
 		h.mu.Unlock()
 
 		writeJson(w, map[string]string{"redirect_to": "/denied"})
@@ -337,7 +383,11 @@ func (h *hydra) raised(w http.ResponseWriter, r *http.Request, param string) {
 		subject, skip = h.remembered[c], h.remembered[c] != ""
 	}
 	device := h.device[c]
+	redirect := h.sendsTo[c]
 	h.mu.Unlock()
+	if redirect == "" {
+		redirect = "https://" + redirectHostFor(client) + "/callback"
+	}
 	if scope == nil {
 		scope = []string{"openid", "profile", "email"}
 	}
@@ -353,7 +403,7 @@ func (h *hydra) raised(w http.ResponseWriter, r *http.Request, param string) {
 	// verification endpoint, with the client and no redirect: read off the
 	// image, for the login request and the consent request alike.
 	request := "https://issuer.test/oauth2/auth?client_id=" + client +
-		"&redirect_uri=" + url.QueryEscape("https://"+redirectHostFor(client)+"/callback") + extra
+		"&redirect_uri=" + url.QueryEscape(redirect) + extra
 	if device {
 		request = "https://issuer.test/oauth2/device/verify?client_id=" + client
 	}
@@ -528,6 +578,14 @@ func (h *hydra) times(subject string) int {
 	return n
 }
 
+// refusedConsent is how often a consent challenge was answered with a refusal.
+func (h *hydra) refusedConsent(challenge string) int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	return h.refusals[challenge]
+}
+
 func (h *hydra) said() (int, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -555,6 +613,80 @@ type deployment struct {
 	ops  context.Context
 
 	who map[string]pdid.Id // alias -> the person in that tenant's tenant
+
+	// asked is every method roster answered on the wire, counted where it
+	// arrived: what this app sent, as `account`'s harness counts it.
+	mu    sync.Mutex
+	asked []string
+
+	// door is the app's own key, and calls is every call roster answered that
+	// came with it, with the `roster-at` it carried, unary and streams alike:
+	// whom this app asked about, as roster saw it.
+	door  string
+	calls []doorCall
+}
+
+// doorCall is one call the app made, as roster received it.
+type doorCall struct {
+	method string
+	at     string
+}
+
+// recordDoor notes a call that came with the app's own key.
+func (d *deployment) recordDoor(ctx context.Context, method string) {
+	md, _ := metadata.FromIncomingContext(ctx)
+	if v := md.Get("authorization"); len(v) == 0 || v[0] != "Bearer "+d.door {
+		return
+	}
+	at := ""
+	if v := md.Get(front.HeaderAt); len(v) > 0 {
+		at = v[0]
+	}
+
+	d.mu.Lock()
+	d.calls = append(d.calls, doorCall{method, at})
+	d.mu.Unlock()
+}
+
+// doorCalls is what [deployment.recordDoor] noted so far.
+func (d *deployment) doorCalls() []doorCall {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	return slices.Clone(d.calls)
+}
+
+// streaming is [deployment.counting] for a stream, which notes it as the
+// app's own call and nothing else.
+func (d *deployment) streaming(srv any, ss grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
+	d.recordDoor(ss.Context(), info.FullMethod)
+
+	return handler(srv, ss)
+}
+
+// askedOf is how many times roster was asked `method`.
+func (d *deployment) askedOf(method string) int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	n := 0
+	for _, v := range d.asked {
+		if v == method {
+			n++
+		}
+	}
+
+	return n
+}
+
+// counting is the interceptor that fills [deployment.asked].
+func (d *deployment) counting(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+	d.mu.Lock()
+	d.asked = append(d.asked, info.FullMethod)
+	d.mu.Unlock()
+	d.recordDoor(ctx, info.FullMethod)
+
+	return handler(ctx, req)
 }
 
 func serve(t *testing.T) *deployment { return serveWith(t, login.Skip) }
@@ -564,6 +696,19 @@ func serveWith(t *testing.T, how login.Consent) *deployment { return serveAs(t, 
 // serveAs is the deployment with one more say over its configuration, for the
 // settings only one test is about -- the enrolment policy, so far.
 func serveAs(t *testing.T, how login.Consent, with func(*login.Config)) *deployment {
+	t.Helper()
+
+	return serveFor(t, how, with, nil)
+}
+
+// serveFor is the deployment, and where `tenants` names any, the app is the
+// door a deployment puts outside for those tenants alone (`login.tenants`):
+// installed in each as an app, `outside`, the way `docs/login.md` says --
+// [cli.InstallApp], which is `roster app install`, with the role's list
+// [cli.LoginTenantMethods] -- and holding a key that may call nothing as
+// itself. The tenants it is not installed in nominated only the app every
+// other test here is, whose key this one is not.
+func serveFor(t *testing.T, how login.Consent, with func(*login.Config), tenants []string) *deployment {
 	t.Helper()
 	x := require.New(t)
 	ctx := t.Context()
@@ -584,6 +729,8 @@ func serveAs(t *testing.T, how login.Consent, with func(*login.Config)) *deploym
 	t.Cleanup(func() { s.Close() })
 	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
 	x.NoError(entmigrate.NewSchema(s.Control.Drv).Create(ctx))
+	x.NoError(s.MakeFileTables(ctx))
+	x.NoError(s.Control.MakeFileTables(ctx))
 
 	_, err = cmd.Seed(ctx, s, cmd.Seeding{Tenant: "contoso", Holder: "admin", Operator: "ops"})
 	x.NoError(err)
@@ -599,6 +746,17 @@ func serveAs(t *testing.T, how login.Consent, with func(*login.Config)) *deploym
 	// call *inside* a flow may do is the nominated holder's role, because
 	// `keys.At` answers as that holder with `frame.Whole()` and does not carry
 	// the key's own list through.
+	//
+	// And `HostService/List` where the configuration has callbacks, as
+	// `roster login provision` adds it then.
+	resolving := cli.LoginResolving
+	if with != nil {
+		probe := login.Config{}
+		with(&probe)
+		if len(probe.Callbacks) > 0 {
+			resolving = append(slices.Clone(cli.LoginResolving), rstr.HostService_List_FullMethodName)
+		}
+	}
 	var borrower pdid.Id
 	front := func() string {
 		who, err := cmd.HolderNamed(ctx, s.Control, "login-app")
@@ -608,7 +766,7 @@ func serveAs(t *testing.T, how login.Consent, with func(*login.Config)) *deploym
 		x.NoError(err)
 		_, err = s.Control.Ungated.ApiKey().Add(ctx, rstr.ApiKeyAddRequest_builder{
 			Holder: rstr.HolderRef_builder{Id: who.Bytes()}.Build(), Alias: "login-app", Secret: sum,
-			Methods: cli.LoginResolving,
+			Methods: resolving,
 		}.Build())
 		x.NoError(err)
 
@@ -637,7 +795,7 @@ func serveAs(t *testing.T, how login.Consent, with func(*login.Config)) *deploym
 		}.Build())
 		x.NoError(err)
 		_, err = s.Ungated.Credential().Set(ctx, rstr.CredentialSetRequest_builder{
-			Ref: rstr.HolderRef_builder{Id: who.GetId()}.Build(), Secret: []byte(password),
+			Holder: rstr.HolderRef_builder{Id: who.GetId()}.Build(), Secret: []byte(password),
 		}.Build())
 		x.NoError(err)
 		id, err := pdid.From(who.GetId())
@@ -731,7 +889,25 @@ func serveAs(t *testing.T, how login.Consent, with func(*login.Config)) *deploym
 		x.NoError(err)
 	}
 
-	g, err := s.Grpc(ctx, cmd.Config{})
+	if len(tenants) > 0 {
+		for _, alias := range tenants {
+			_, err := cli.InstallApp(ctx, s, cli.AppInstall{Name: "outside", Tenant: alias, Allow: cli.LoginTenantMethods("")})
+			x.NoError(err)
+		}
+		who, err := cmd.HolderNamed(ctx, s.Control, "outside")
+		x.NoError(err)
+		token, sum, err := keys.Mint(keys.PrefixDeployment)
+		x.NoError(err)
+		// `--narrowed`: nothing of its own.
+		_, err = s.Control.Ungated.ApiKey().Add(ctx, rstr.ApiKeyAddRequest_builder{
+			Holder: rstr.HolderRef_builder{Id: who.Bytes()}.Build(), Alias: "door", Secret: sum,
+		}.Build())
+		x.NoError(err)
+		front = token
+	}
+	d.door = front
+
+	g, err := s.Grpc(ctx, cmd.Config{}, grpc.ChainUnaryInterceptor(d.counting), grpc.ChainStreamInterceptor(d.streaming))
 	x.NoError(err)
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	x.NoError(err)
@@ -772,6 +948,7 @@ func serveAs(t *testing.T, how login.Consent, with func(*login.Config)) *deploym
 		Hydra:          d.hydra.URL,
 		Sessions:       authsession.New(sealed, authsession.Insecure()),
 		Key:            front,
+		Tenants:        tenants,
 		InsecureCookie: true,
 	}
 	// The fake providers are on this machine, where this app asks no provider
@@ -957,6 +1134,46 @@ func TestATokenCarriesTheGroupsShownToItsClient(t *testing.T) {
 	_, claims := d.hydra.told()
 	x.Equal([]any{"dtrack-triage"}, claims["groups"])
 	x.NotContains(claims, "email", "a scope it did not ask for")
+}
+
+// TestATokenCarriesTheAccountsLinkedToThePerson, end to end: a client that
+// asked for `identities` is told every account at a provider linked to the
+// person, as `<provider>:<subject>` -- the ones an administrator linked ahead
+// and nobody has signed in with included, since the claim is roster's word
+// that they are this person's, and that word was given when they were linked.
+func TestATokenCarriesTheAccountsLinkedToThePerson(t *testing.T) {
+	x := require.New(t)
+	d := serve(t)
+	b := d.browser(t)
+	ctx := t.Context()
+
+	erin := rstr.HolderRef_builder{Id: d.who["contoso"].Bytes()}.Build()
+	for _, v := range []struct{ provider, subject string }{
+		{"github", "10667035"},
+		{"google", "117205943728836512345"},
+	} {
+		_, err := d.s.Ungated.Identity().Add(ctx, rstr.IdentityAddRequest_builder{
+			Holder: erin, Provider: v.provider, Subject: v.subject,
+		}.Build())
+		x.NoError(err)
+	}
+
+	// By password, so that neither account is the one this sign-in came through.
+	d.hydra.raiseWith("c1", "contoso-web", "openid", "identities")
+	res, err := b.Get(d.app.URL + "/login?login_challenge=c1")
+	x.NoError(err)
+	res.Body.Close()
+	_, code := d.signIn(t, b, "c1", "erin", password)
+	x.Equal(http.StatusOK, code)
+
+	res, err = b.Get(d.app.URL + "/consent?consent_challenge=c1")
+	x.NoError(err)
+	res.Body.Close()
+	x.Equal(http.StatusSeeOther, res.StatusCode)
+
+	_, claims := d.hydra.told()
+	x.Equal([]any{"github:10667035", "google:117205943728836512345"}, claims["identities"])
+	x.NotContains(claims, "preferred_username", "a scope it did not ask for")
 }
 
 // TestASecondFlowCarriesTheClaimsToo: the browser Hydra remembers, and the
@@ -1528,8 +1745,8 @@ func (d *deployment) enrolTotp(t *testing.T, ctx context.Context, who pdid.Id) [
 	x := require.New(t)
 
 	res, err := d.s.Ungated.Credential().Enrol(ctx, rstr.CredentialEnrolRequest_builder{
-		Ref:  rstr.HolderRef_builder{Id: who.Bytes()}.Build(),
-		Kind: vouch.KindTotp,
+		Holder: rstr.HolderRef_builder{Id: who.Bytes()}.Build(),
+		Kind:   vouch.KindTotp,
 	}.Build())
 	x.NoError(err)
 

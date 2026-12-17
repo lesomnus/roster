@@ -48,7 +48,7 @@ option go_package = "github.com/lesomnus/roster/rstr";
 // way here than it did for `Credential`: a delegation and a key are the same
 // **cost** and the same **cardinality**, and differ in who names the row.
 //
-// # The issuer is a column and cannot be an edge
+// # Who it was issued to is a column and cannot be an edge
 //
 // D21 and D23 both require the same condition -- *bound to the caller it was
 // issued to*, so that one product app cannot pick up what another was given.
@@ -118,8 +118,9 @@ message Delegation {
   //
   // Usually the caller that minted it, about somebody it just signed in. A
   // `DelegationService/Exchange` turns that round: the row is about the caller,
-  // and this names the **audience** -- the holder another app is in the same
-  // tenant -- so that only that app, introspecting, is told who it names (#74).
+  // and this names the **app** it was asked for -- the holder another app is in
+  // the same tenant -- so that only that app, introspecting, is told who it
+  // names (#74).
   // Either way it is a data-plane holder or a control-plane key, compared and
   // never followed.
   //
@@ -129,10 +130,10 @@ message Delegation {
   // Empty is not a state this can hold. A zero-length value compares equal to
   // an unresolved caller -- `subtle.ConstantTimeCompare` answers 1 for two
   // empty slices -- so "bound to nobody" and "bound to whoever forgot to say"
-  // would be one thing. Whatever mints one refuses an empty issuer instead.
+  // would be one thing. Whatever mints one refuses an empty `issued_to` instead.
   //
   // Not personal: a key's identifier, as bytes.
-  bytes issuer = 10 [
+  bytes issued_to = 10 [
     (orm.field) = {immutable: true},
     (payday.field) = {personal: false}
   ];
@@ -141,7 +142,7 @@ message Delegation {
   //
   // Nullable because the generator has no way to say required -- a singular
   // message field with neither `nullable` nor a default generates a NOT NULL
-  // column while the API still answers `HasDateExpires`, which is the thing D6
+  // column while the API still answers `HasDateExpired`, which is the thing D6
   // is about and F3 has open. So "always set" is the minting path's rule, and
   // the read refuses an absent one rather than treating it as forever.
   //
@@ -152,7 +153,7 @@ message Delegation {
   // -- and that is the declaration. This row is minted once and erased; a
   // delegation is never extended, because extending one is how a credential
   // that was meant to live for minutes comes to live for a day.
-  google.protobuf.Timestamp date_expires = 11 [(orm.field) = {
+  google.protobuf.Timestamp date_expired = 11 [(orm.field) = {
     nullable: true
     immutable: true
   }];
@@ -195,7 +196,12 @@ message Delegation {
   }];
 
   option (orm.message) = {
-    rpc: {crud: true}
+    rpc: {
+      add: {}
+      get: {}
+      patch: {}
+      erase: {}
+    }
     indexes: [
       {
         name: "page"

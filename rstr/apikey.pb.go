@@ -67,12 +67,16 @@ type ApiKey struct {
 	xxx_hidden_Id                []byte                 `protobuf:"bytes,1,opt,name=id"`
 	xxx_hidden_Holder            *Holder                `protobuf:"bytes,2,opt,name=holder"`
 	xxx_hidden_Alias             string                 `protobuf:"bytes,4,opt,name=alias"`
+	xxx_hidden_Name              string                 `protobuf:"bytes,5,opt,name=name"`
 	xxx_hidden_Desc              string                 `protobuf:"bytes,6,opt,name=desc"`
 	xxx_hidden_Methods           []string               `protobuf:"bytes,8,rep,name=methods"`
 	xxx_hidden_Secret            []byte                 `protobuf:"bytes,9,opt,name=secret"`
 	xxx_hidden_DateUsed          *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=date_used,json=dateUsed"`
-	xxx_hidden_DateExpires       *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_DateExpired       *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expired,json=dateExpired"`
+	xxx_hidden_DateRevoked       *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=date_revoked,json=dateRevoked"`
 	xxx_hidden_DateAuthenticated *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=date_authenticated,json=dateAuthenticated"`
+	xxx_hidden_App               *Holder                `protobuf:"bytes,16,opt,name=app"`
+	xxx_hidden_Scope             string                 `protobuf:"bytes,17,opt,name=scope"`
 	xxx_hidden_DateUpdated       *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=date_updated,json=dateUpdated"`
 	xxx_hidden_DateErased        *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=date_erased,json=dateErased"`
 	xxx_hidden_DateCreated       *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
@@ -126,6 +130,13 @@ func (x *ApiKey) GetAlias() string {
 	return ""
 }
 
+func (x *ApiKey) GetName() string {
+	if x != nil {
+		return x.xxx_hidden_Name
+	}
+	return ""
+}
+
 func (x *ApiKey) GetDesc() string {
 	if x != nil {
 		return x.xxx_hidden_Desc
@@ -154,9 +165,16 @@ func (x *ApiKey) GetDateUsed() *timestamppb.Timestamp {
 	return nil
 }
 
-func (x *ApiKey) GetDateExpires() *timestamppb.Timestamp {
+func (x *ApiKey) GetDateExpired() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
+	}
+	return nil
+}
+
+func (x *ApiKey) GetDateRevoked() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateRevoked
 	}
 	return nil
 }
@@ -166,6 +184,20 @@ func (x *ApiKey) GetDateAuthenticated() *timestamppb.Timestamp {
 		return x.xxx_hidden_DateAuthenticated
 	}
 	return nil
+}
+
+func (x *ApiKey) GetApp() *Holder {
+	if x != nil {
+		return x.xxx_hidden_App
+	}
+	return nil
+}
+
+func (x *ApiKey) GetScope() string {
+	if x != nil {
+		return x.xxx_hidden_Scope
+	}
+	return ""
 }
 
 func (x *ApiKey) GetDateUpdated() *timestamppb.Timestamp {
@@ -204,6 +236,10 @@ func (x *ApiKey) SetAlias(v string) {
 	x.xxx_hidden_Alias = v
 }
 
+func (x *ApiKey) SetName(v string) {
+	x.xxx_hidden_Name = v
+}
+
 func (x *ApiKey) SetDesc(v string) {
 	x.xxx_hidden_Desc = v
 }
@@ -223,12 +259,24 @@ func (x *ApiKey) SetDateUsed(v *timestamppb.Timestamp) {
 	x.xxx_hidden_DateUsed = v
 }
 
-func (x *ApiKey) SetDateExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateExpires = v
+func (x *ApiKey) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
+}
+
+func (x *ApiKey) SetDateRevoked(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateRevoked = v
 }
 
 func (x *ApiKey) SetDateAuthenticated(v *timestamppb.Timestamp) {
 	x.xxx_hidden_DateAuthenticated = v
+}
+
+func (x *ApiKey) SetApp(v *Holder) {
+	x.xxx_hidden_App = v
+}
+
+func (x *ApiKey) SetScope(v string) {
+	x.xxx_hidden_Scope = v
 }
 
 func (x *ApiKey) SetDateUpdated(v *timestamppb.Timestamp) {
@@ -257,11 +305,18 @@ func (x *ApiKey) HasDateUsed() bool {
 	return x.xxx_hidden_DateUsed != nil
 }
 
-func (x *ApiKey) HasDateExpires() bool {
+func (x *ApiKey) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateExpires != nil
+	return x.xxx_hidden_DateExpired != nil
+}
+
+func (x *ApiKey) HasDateRevoked() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateRevoked != nil
 }
 
 func (x *ApiKey) HasDateAuthenticated() bool {
@@ -269,6 +324,13 @@ func (x *ApiKey) HasDateAuthenticated() bool {
 		return false
 	}
 	return x.xxx_hidden_DateAuthenticated != nil
+}
+
+func (x *ApiKey) HasApp() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_App != nil
 }
 
 func (x *ApiKey) HasDateUpdated() bool {
@@ -300,12 +362,20 @@ func (x *ApiKey) ClearDateUsed() {
 	x.xxx_hidden_DateUsed = nil
 }
 
-func (x *ApiKey) ClearDateExpires() {
-	x.xxx_hidden_DateExpires = nil
+func (x *ApiKey) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
+}
+
+func (x *ApiKey) ClearDateRevoked() {
+	x.xxx_hidden_DateRevoked = nil
 }
 
 func (x *ApiKey) ClearDateAuthenticated() {
 	x.xxx_hidden_DateAuthenticated = nil
+}
+
+func (x *ApiKey) ClearApp() {
+	x.xxx_hidden_App = nil
 }
 
 func (x *ApiKey) ClearDateUpdated() {
@@ -326,10 +396,9 @@ type ApiKey_builder struct {
 	Id []byte
 	// Whose it is: the service, as a Holder of the control plane's one tenant.
 	Holder *Holder
-	// What somebody calls this key when deciding whether to revoke it --
-	// "loft, production". Unique per holder so that a list of them reads.
+	// The key's lookup alias, unique per holder.
 	//
-	// Personal (payday#92), and so is `desc`: each is what somebody wrote about
+	// Personal (payday#92), and so are `name` and `desc`: each can say something about
 	// a key of theirs, and what people write there is whose laptop it is on.
 	// The trail records that a key was named and never what; the row is the
 	// one copy, and goes with its holder when they are forgotten. It said
@@ -337,7 +406,9 @@ type ApiKey_builder struct {
 	// forget blanked them only by reaching the line (#280). A key is still
 	// listed, shown and found by its alias: that is the row's to answer.
 	Alias string
-	Desc  string
+	// The display name somebody gives this key. Several keys may share a name.
+	Name string
+	Desc string
 	// What this key may be used for: the gRPC methods, in full, as
 	// `frame.Grant.To` takes them.
 	//
@@ -352,8 +423,9 @@ type ApiKey_builder struct {
 	// say, and names no one.
 	Methods []string
 	// The verifier, never the key: a hash of it, and the key itself is shown once
-	// when it is made and never again. The same rule `Credential` states, and the
-	// reason this service's generated reads are shut a method at a time.
+	// when it is made and never again. The same rule `Credential` states.
+	// Declared `secret`, so it is in no answer, which is what lets this
+	// service's reads be served.
 	//
 	// # Why it is unsalted, and indexed
 	//
@@ -382,7 +454,9 @@ type ApiKey_builder struct {
 	// When it stops working. Null is a key that does not expire, which is what a
 	// service running unattended needs and what makes rotation somebody's job
 	// rather than an outage.
-	DateExpires *timestamppb.Timestamp
+	DateExpired *timestamppb.Timestamp
+	// When this key was revoked. A revoked key remains visible and cannot authenticate.
+	DateRevoked *timestamppb.Timestamp
 	// When the person it acts as proved who they are, for a key they issued
 	// themselves: the authentication the credential they issued it with carried
 	// (`Delegation.date_authenticated`), inherited rather than started again. A
@@ -394,9 +468,62 @@ type ApiKey_builder struct {
 	// person: what `MeService.Leave` refuses a key on. **Stamped**: a request
 	// cannot say it.
 	DateAuthenticated *timestamppb.Timestamp
-	DateUpdated       *timestamppb.Timestamp
-	DateErased        *timestamppb.Timestamp
-	DateCreated       *timestamppb.Timestamp
+	// The app this key is spent at, as the holder that app is answered as in
+	// the tenant of the key's holder; empty is roster's own: a key presented to
+	// roster itself.
+	//
+	// # A key is for one app
+	//
+	// A key's `methods` were a list of names, read by whoever the key was
+	// presented to: a key minted for one app was the same key at every app that
+	// read the same names, and at roster. Said here, a key's methods are that
+	// app's, held to what its minter holds **at that app**
+	// (`server/core/escalate.go`). And it is no credential at roster: presented
+	// to roster, in `authorization` or beside `roster-as`, it is refused as a
+	// key roster does not have is (`server/keys`), whatever its methods are
+	// called -- a name it shares with one of roster's opens nothing here.
+	//
+	// `TokenService.Introspect` answers a key for an app to that app alone,
+	// and a key of roster's to no app: it is spent by presenting it to roster.
+	// And a key for an app is that app's row: whoever holds roster's verbs for
+	// it (`Binding.app`) -- the app itself, and its administrators -- lists the
+	// keys that are for it and ends one, whoever's it is. Minting one is still
+	// the person's.
+	//
+	// One of the key's holder's tenant and not erased, and nothing more is
+	// asked of it. Set when the key is minted and never after. A key of the
+	// control plane's (`rk_`) is the deployment's own and is for no app.
+	//
+	// The holder's row is not deleted while a key names it here: the store
+	// refuses it, since a key that named no app would be one of roster's.
+	App *Holder
+	// The app's own word about this key, given when it is minted and answered
+	// to the app by `TokenService.Introspect` as it was given
+	// (`payday.TokenIntrospectResponse.scope`): an identifier of a row of the
+	// app's that lists what the key reaches there -- a collection of assets, a
+	// list of cameras. Empty is a key that carries none, which every key minted
+	// before there was such a thing is.
+	//
+	// # roster keeps it and does not read it
+	//
+	// No rule here compares it and nothing narrows by it: what a key may call
+	// at roster and at the app is its `methods`, held to what its minter holds
+	// at the app, as it was. The app narrows by it, in its own scope or handler,
+	// or nobody does: an app that does not has a key as wide as its methods.
+	//
+	// So it is only on a key for an app, and a key of roster's own that says one
+	// is refused: nobody would read it, and a narrowing nobody applies is one
+	// its holder would believe in. At most 256 bytes. Set when the key is
+	// minted and never after: a key's reach is what it was minted with, as its
+	// app is.
+	//
+	// Not personal, as `methods` is not: it says what the key is narrowed to,
+	// and an app puts an identifier here rather than a description of
+	// somebody (docs/apps.md).
+	Scope       string
+	DateUpdated *timestamppb.Timestamp
+	DateErased  *timestamppb.Timestamp
+	DateCreated *timestamppb.Timestamp
 }
 
 func (b0 ApiKey_builder) Build() *ApiKey {
@@ -406,12 +533,16 @@ func (b0 ApiKey_builder) Build() *ApiKey {
 	x.xxx_hidden_Id = b.Id
 	x.xxx_hidden_Holder = b.Holder
 	x.xxx_hidden_Alias = b.Alias
+	x.xxx_hidden_Name = b.Name
 	x.xxx_hidden_Desc = b.Desc
 	x.xxx_hidden_Methods = b.Methods
 	x.xxx_hidden_Secret = b.Secret
 	x.xxx_hidden_DateUsed = b.DateUsed
-	x.xxx_hidden_DateExpires = b.DateExpires
+	x.xxx_hidden_DateExpired = b.DateExpired
+	x.xxx_hidden_DateRevoked = b.DateRevoked
 	x.xxx_hidden_DateAuthenticated = b.DateAuthenticated
+	x.xxx_hidden_App = b.App
+	x.xxx_hidden_Scope = b.Scope
 	x.xxx_hidden_DateUpdated = b.DateUpdated
 	x.xxx_hidden_DateErased = b.DateErased
 	x.xxx_hidden_DateCreated = b.DateCreated
@@ -422,27 +553,33 @@ var File_app_apikey_proto protoreflect.FileDescriptor
 
 const file_app_apikey_proto_rawDesc = "" +
 	"\n" +
-	"\x10app/apikey.proto\x12\x06roster\x1a\x1aroster/payday/holder.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\"\xac\x06\n" +
+	"\x10app/apikey.proto\x12\x06roster\x1a\x1aroster/payday/holder.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\"\x95\b\n" +
 	"\x06ApiKey\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\fB\v\xea\x82\x16\a\x10@(\x01\x82\x01\x00R\x02id\x12.\n" +
 	"\x06holder\x18\x02 \x01(\v2\x0e.roster.HolderB\x06\xf2\x82\x16\x02@\x01R\x06holder\x12\x1c\n" +
-	"\x05alias\x18\x04 \x01(\tB\x06\xaa\xc1\x16\x02\x18\x01R\x05alias\x12\x1a\n" +
+	"\x05alias\x18\x04 \x01(\tB\x06\xaa\xc1\x16\x02\x18\x01R\x05alias\x12!\n" +
+	"\x04name\x18\x05 \x01(\tB\r\xea\x82\x16\x03\x82\x01\x00\xaa\xc1\x16\x02\x18\x01R\x04name\x12\x1a\n" +
 	"\x04desc\x18\x06 \x01(\tB\x06\xaa\xc1\x16\x02\x18\x01R\x04desc\x12 \n" +
 	"\amethods\x18\b \x03(\tB\x06\xaa\xc1\x16\x02\x18\x00R\amethods\x12$\n" +
 	"\x06secret\x18\t \x01(\fB\f\xea\x82\x16\x020\x01\xaa\xc1\x16\x02\b\x01R\x06secret\x12?\n" +
 	"\tdate_used\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampB\x06\xea\x82\x16\x028\x01R\bdateUsed\x12E\n" +
-	"\fdate_expires\x18\v \x01(\v2\x1a.google.protobuf.TimestampB\x06\xea\x82\x16\x028\x01R\vdateExpires\x12Y\n" +
-	"\x12date_authenticated\x18\f \x01(\v2\x1a.google.protobuf.TimestampB\x0e\xea\x82\x16\x048\x01@\x01\xaa\xc1\x16\x02\x10\x01R\x11dateAuthenticated\x12F\n" +
+	"\fdate_expired\x18\v \x01(\v2\x1a.google.protobuf.TimestampB\x06\xea\x82\x16\x028\x01R\vdateExpired\x12K\n" +
+	"\fdate_revoked\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampB\f\xea\x82\x16\x028\x01\xaa\xc1\x16\x02\x10\x01R\vdateRevoked\x12Y\n" +
+	"\x12date_authenticated\x18\f \x01(\v2\x1a.google.protobuf.TimestampB\x0e\xea\x82\x16\x048\x01@\x01\xaa\xc1\x16\x02\x10\x01R\x11dateAuthenticated\x12,\n" +
+	"\x03app\x18\x10 \x01(\v2\x0e.roster.HolderB\n" +
+	"\xf2\x82\x16\x068\x01@\x01H\x01R\x03app\x12%\n" +
+	"\x05scope\x18\x11 \x01(\tB\x0f\xea\x82\x16\x05@\x01\x82\x01\x00\xaa\xc1\x16\x02\x18\x00R\x05scope\x12F\n" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x8a\x01\x00R\vdateUpdated\x12D\n" +
 	"\vdate_erased\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x92\x01\x00R\n" +
 	"dateErased\x12H\n" +
-	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated:\x97\x01\xca\xfc\x15G\x12\x02\x10\x01\x1a \x12\x04page\x1a\x10\n" +
+	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated:\xbb\x01\xca\xfc\x15d\x12\f\x82\x01\x00\x8a\x01\x00\x92\x01\x00\x9a\x01\x00\x1a \x12\x04page\x1a\x10\n" +
 	"\fdate_created\x10\x0f\x1a\x06\n" +
 	"\x02id\x10\x01\x1a\x1f\x12\x04slug\x1a\t\n" +
 	"\x05alias\x10\x04\x1a\n" +
 	"\n" +
-	"\x06holder\x10\x020\x01\x8a\xbb\x16H\b\x0e23\n" +
+	"\x06holder\x10\x020\x01\x1a\x11\x12\x06by_app\x1a\a\n" +
+	"\x03app\x10\x10\x8a\xbb\x16O\b\x0e2:\n" +
 	"\x12\n" +
 	"\x10\n" +
 	"\fdate_created\x10\x0f\n" +
@@ -450,8 +587,9 @@ const file_app_apikey_proto_rawDesc = "" +
 	"\x06\n" +
 	"\x02id\x10\x01\x1a\x05\n" +
 	"\x03ref\x1a\b\n" +
-	"\x06holder \x14(d\"\x0f\n" +
-	"\rholder.tenantB&Z\x1fgithub.com/lesomnus/roster/rstr\x92\x03\x02\b\x02b\beditionsp\xe8\a"
+	"\x06holder\x1a\x05\n" +
+	"\x03app \x14(d\"\x0f\n" +
+	"\rholder.tenantB*\xca\xc7\x16\x00Z\x1fgithub.com/lesomnus/roster/rstr\x92\x03\x02\b\x02b\beditionsp\xe8\a"
 
 var file_app_apikey_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_app_apikey_proto_goTypes = []any{
@@ -462,16 +600,18 @@ var file_app_apikey_proto_goTypes = []any{
 var file_app_apikey_proto_depIdxs = []int32{
 	1, // 0: roster.ApiKey.holder:type_name -> roster.Holder
 	2, // 1: roster.ApiKey.date_used:type_name -> google.protobuf.Timestamp
-	2, // 2: roster.ApiKey.date_expires:type_name -> google.protobuf.Timestamp
-	2, // 3: roster.ApiKey.date_authenticated:type_name -> google.protobuf.Timestamp
-	2, // 4: roster.ApiKey.date_updated:type_name -> google.protobuf.Timestamp
-	2, // 5: roster.ApiKey.date_erased:type_name -> google.protobuf.Timestamp
-	2, // 6: roster.ApiKey.date_created:type_name -> google.protobuf.Timestamp
-	7, // [7:7] is the sub-list for method output_type
-	7, // [7:7] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	2, // 2: roster.ApiKey.date_expired:type_name -> google.protobuf.Timestamp
+	2, // 3: roster.ApiKey.date_revoked:type_name -> google.protobuf.Timestamp
+	2, // 4: roster.ApiKey.date_authenticated:type_name -> google.protobuf.Timestamp
+	1, // 5: roster.ApiKey.app:type_name -> roster.Holder
+	2, // 6: roster.ApiKey.date_updated:type_name -> google.protobuf.Timestamp
+	2, // 7: roster.ApiKey.date_erased:type_name -> google.protobuf.Timestamp
+	2, // 8: roster.ApiKey.date_created:type_name -> google.protobuf.Timestamp
+	9, // [9:9] is the sub-list for method output_type
+	9, // [9:9] is the sub-list for method input_type
+	9, // [9:9] is the sub-list for extension type_name
+	9, // [9:9] is the sub-list for extension extendee
+	0, // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_app_apikey_proto_init() }

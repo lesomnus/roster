@@ -8,10 +8,10 @@ import (
 	"math"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/nomination"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entnomination "github.com/lesomnus/roster/internal/ent/nomination"
 	"github.com/lesomnus/roster/internal/ent/predicate"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -22,7 +22,7 @@ import (
 type NominationQuery struct {
 	config
 	ctx        *QueryContext
-	order      []nomination.OrderOption
+	order      []entnomination.OrderOption
 	inters     []Interceptor
 	predicates []predicate.Nomination
 	withTenant *TenantQuery
@@ -59,7 +59,7 @@ func (_q *NominationQuery) Unique(unique bool) *NominationQuery {
 }
 
 // Order specifies how the records should be ordered.
-func (_q *NominationQuery) Order(o ...nomination.OrderOption) *NominationQuery {
+func (_q *NominationQuery) Order(o ...entnomination.OrderOption) *NominationQuery {
 	_q.order = append(_q.order, o...)
 	return _q
 }
@@ -76,9 +76,9 @@ func (_q *NominationQuery) QueryTenant() *TenantQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(nomination.Table, nomination.FieldId, selector),
-			sqlgraph.To(tenant.Table, tenant.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, nomination.TenantTable, nomination.TenantColumn),
+			sqlgraph.From(entnomination.Table, entnomination.FieldId, selector),
+			sqlgraph.To(enttenant.Table, enttenant.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entnomination.TenantTable, entnomination.TenantColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -98,9 +98,9 @@ func (_q *NominationQuery) QueryActsAs() *HolderQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(nomination.Table, nomination.FieldId, selector),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, nomination.ActsAsTable, nomination.ActsAsColumn),
+			sqlgraph.From(entnomination.Table, entnomination.FieldId, selector),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entnomination.ActsAsTable, entnomination.ActsAsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -116,7 +116,7 @@ func (_q *NominationQuery) First(ctx context.Context) (*Nomination, error) {
 		return nil, err
 	}
 	if len(nodes) == 0 {
-		return nil, &NotFoundError{nomination.Label}
+		return nil, &NotFoundError{entnomination.Label}
 	}
 	return nodes[0], nil
 }
@@ -138,7 +138,7 @@ func (_q *NominationQuery) FirstId(ctx context.Context) (id uuid.UUID, err error
 		return
 	}
 	if len(ids) == 0 {
-		err = &NotFoundError{nomination.Label}
+		err = &NotFoundError{entnomination.Label}
 		return
 	}
 	return ids[0], nil
@@ -165,9 +165,9 @@ func (_q *NominationQuery) Only(ctx context.Context) (*Nomination, error) {
 	case 1:
 		return nodes[0], nil
 	case 0:
-		return nil, &NotFoundError{nomination.Label}
+		return nil, &NotFoundError{entnomination.Label}
 	default:
-		return nil, &NotSingularError{nomination.Label}
+		return nil, &NotSingularError{entnomination.Label}
 	}
 }
 
@@ -192,9 +192,9 @@ func (_q *NominationQuery) OnlyId(ctx context.Context) (id uuid.UUID, err error)
 	case 1:
 		id = ids[0]
 	case 0:
-		err = &NotFoundError{nomination.Label}
+		err = &NotFoundError{entnomination.Label}
 	default:
-		err = &NotSingularError{nomination.Label}
+		err = &NotSingularError{entnomination.Label}
 	}
 	return
 }
@@ -233,7 +233,7 @@ func (_q *NominationQuery) Ids(ctx context.Context) (ids []uuid.UUID, err error)
 		_q.Unique(true)
 	}
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryIds)
-	if err = _q.Select(nomination.FieldId).Scan(ctx, &ids); err != nil {
+	if err = _q.Select(entnomination.FieldId).Scan(ctx, &ids); err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -297,7 +297,7 @@ func (_q *NominationQuery) Clone() *NominationQuery {
 	return &NominationQuery{
 		config:     _q.config,
 		ctx:        _q.ctx.Clone(),
-		order:      append([]nomination.OrderOption{}, _q.order...),
+		order:      append([]entnomination.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.Nomination{}, _q.predicates...),
 		withTenant: _q.withTenant.Clone(),
@@ -342,14 +342,14 @@ func (_q *NominationQuery) WithActsAs(opts ...func(*HolderQuery)) *NominationQue
 //	}
 //
 //	client.Nomination.Query().
-//		GroupBy(nomination.FieldLabels).
+//		GroupBy(entnomination.FieldLabels).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *NominationQuery) GroupBy(field string, fields ...string) *NominationGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
 	grbuild := &NominationGroupBy{build: _q}
 	grbuild.flds = &_q.ctx.Fields
-	grbuild.label = nomination.Label
+	grbuild.label = entnomination.Label
 	grbuild.scan = grbuild.Scan
 	return grbuild
 }
@@ -364,12 +364,12 @@ func (_q *NominationQuery) GroupBy(field string, fields ...string) *NominationGr
 //	}
 //
 //	client.Nomination.Query().
-//		Select(nomination.FieldLabels).
+//		Select(entnomination.FieldLabels).
 //		Scan(ctx, &v)
 func (_q *NominationQuery) Select(fields ...string) *NominationSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
 	sbuild := &NominationSelect{NominationQuery: _q}
-	sbuild.label = nomination.Label
+	sbuild.label = entnomination.Label
 	sbuild.flds, sbuild.scan = &_q.ctx.Fields, sbuild.Scan
 	return sbuild
 }
@@ -391,7 +391,7 @@ func (_q *NominationQuery) prepareQuery(ctx context.Context) error {
 		}
 	}
 	for _, f := range _q.ctx.Fields {
-		if !nomination.ValidColumn(f) {
+		if !entnomination.ValidColumn(f) {
 			return &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 		}
 	}
@@ -463,7 +463,7 @@ func (_q *NominationQuery) loadTenant(ctx context.Context, query *TenantQuery, n
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(tenant.IdIn(ids...))
+	query.Where(enttenant.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -492,7 +492,7 @@ func (_q *NominationQuery) loadActsAs(ctx context.Context, query *HolderQuery, n
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(holder.IdIn(ids...))
+	query.Where(entholder.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -522,7 +522,7 @@ func (_q *NominationQuery) sqlCount(ctx context.Context) (int, error) {
 }
 
 func (_q *NominationQuery) querySpec() *sqlgraph.QuerySpec {
-	_spec := sqlgraph.NewQuerySpec(nomination.Table, nomination.Columns, sqlgraph.NewFieldSpec(nomination.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewQuerySpec(entnomination.Table, entnomination.Columns, sqlgraph.NewFieldSpec(entnomination.FieldId, field.TypeUuid))
 	_spec.From = _q.sql
 	if unique := _q.ctx.Unique; unique != nil {
 		_spec.Unique = *unique
@@ -531,17 +531,17 @@ func (_q *NominationQuery) querySpec() *sqlgraph.QuerySpec {
 	}
 	if fields := _q.ctx.Fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, nomination.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entnomination.FieldId)
 		for i := range fields {
-			if fields[i] != nomination.FieldId {
+			if fields[i] != entnomination.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
 		if _q.withTenant != nil {
-			_spec.Node.AddColumnOnce(nomination.FieldTenantId)
+			_spec.Node.AddColumnOnce(entnomination.FieldTenantId)
 		}
 		if _q.withActsAs != nil {
-			_spec.Node.AddColumnOnce(nomination.FieldActsAsId)
+			_spec.Node.AddColumnOnce(entnomination.FieldActsAsId)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -569,10 +569,10 @@ func (_q *NominationQuery) querySpec() *sqlgraph.QuerySpec {
 
 func (_q *NominationQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	builder := sql.Dialect(_q.driver.Dialect())
-	t1 := builder.Table(nomination.Table)
+	t1 := builder.Table(entnomination.Table)
 	columns := _q.ctx.Fields
 	if len(columns) == 0 {
-		columns = nomination.Columns
+		columns = entnomination.Columns
 	}
 	selector := builder.Select(t1.Columns(columns...)...).From(t1)
 	if _q.sql != nil {

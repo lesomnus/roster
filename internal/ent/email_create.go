@@ -9,9 +9,9 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/email"
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/identity"
+	entemail "github.com/lesomnus/roster/internal/ent/email"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entidentity "github.com/lesomnus/roster/internal/ent/identity"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -212,11 +212,11 @@ func (_c *EmailCreate) sqlSave(ctx context.Context) (*Email, error) {
 func (_c *EmailCreate) createSpec() (*Email, *sqlgraph.CreateSpec) {
 	var (
 		_node = &Email{config: _c.config}
-		_spec = sqlgraph.NewCreateSpec(email.Table, sqlgraph.NewFieldSpec(email.FieldId, field.TypeUuid))
+		_spec = sqlgraph.NewCreateSpec(entemail.Table, sqlgraph.NewFieldSpec(entemail.FieldId, field.TypeUuid))
 	)
 	if _c.stored != nil {
 		_stored := &Email{config: _c.config}
-		_spec.Returning = email.Columns
+		_spec.Returning = entemail.Columns
 		_spec.ScanValues = _stored.scanValues
 		_spec.Assign = func(columns []string, values []any) error {
 			if err := _stored.assignValues(columns, values); err != nil {
@@ -231,42 +231,42 @@ func (_c *EmailCreate) createSpec() (*Email, *sqlgraph.CreateSpec) {
 		_spec.Id.Value = &id
 	}
 	if value, ok := _c.mutation.Address(); ok {
-		_spec.SetField(email.FieldAddress, field.TypeString, value)
+		_spec.SetField(entemail.FieldAddress, field.TypeString, value)
 		_node.Address = value
 	}
 	if value, ok := _c.mutation.DateVerified(); ok {
-		_spec.SetField(email.FieldDateVerified, field.TypeTime, value)
+		_spec.SetField(entemail.FieldDateVerified, field.TypeTime, value)
 		_node.DateVerified = &value
 	}
 	if value, ok := _c.mutation.EnteredBy(); ok {
-		_spec.SetField(email.FieldEnteredBy, field.TypeBytes, value)
+		_spec.SetField(entemail.FieldEnteredBy, field.TypeBytes, value)
 		_node.EnteredBy = &value
 	}
 	if value, ok := _c.mutation.TenantId(); ok {
-		_spec.SetField(email.FieldTenantId, field.TypeUuid, value)
+		_spec.SetField(entemail.FieldTenantId, field.TypeUuid, value)
 		_node.TenantId = value
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
-		_spec.SetField(email.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entemail.FieldDateUpdated, field.TypeTime, value)
 		_node.DateUpdated = value
 	}
 	if value, ok := _c.mutation.DateErased(); ok {
-		_spec.SetField(email.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entemail.FieldDateErased, field.TypeTime, value)
 		_node.DateErased = &value
 	}
 	if value, ok := _c.mutation.DateCreated(); ok {
-		_spec.SetField(email.FieldDateCreated, field.TypeTime, value)
+		_spec.SetField(entemail.FieldDateCreated, field.TypeTime, value)
 		_node.DateCreated = value
 	}
 	if nodes := _c.mutation.HolderIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   email.HolderTable,
-			Columns: []string{email.HolderColumn},
+			Table:   entemail.HolderTable,
+			Columns: []string{entemail.HolderColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(holder.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entholder.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {
@@ -279,11 +279,11 @@ func (_c *EmailCreate) createSpec() (*Email, *sqlgraph.CreateSpec) {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   email.VouchedByTable,
-			Columns: []string{email.VouchedByColumn},
+			Table:   entemail.VouchedByTable,
+			Columns: []string{entemail.VouchedByColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(identity.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entidentity.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {

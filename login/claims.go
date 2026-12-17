@@ -40,6 +40,14 @@ import (
 // shows to `client`, the one the token is for. Never the rest of their
 // membership: a client learns the groups a tenant's administrator chose for
 // it, whatever else the person is in.
+//
+// **Anything of an identity but whose account it is.** `identities` is for the
+// relying parties whose allow list is written by somebody with no view of
+// roster, who cannot name a holder or a group and can name an account at a
+// provider. It is `<provider>:<subject>` and nothing more: not the row's
+// identifier, which means nothing outside roster, and not when it was linked.
+// Nor is it folded into `profile` or `email`: account numbers are for a
+// relying party registered to be told them.
 func claimsOf(v *rstr.MeGetResponse, scope []string, client string) map[string]any {
 	claims := map[string]any{}
 
@@ -100,6 +108,31 @@ func claimsOf(v *rstr.MeGetResponse, scope []string, client string) map[string]a
 
 			break
 		}
+	}
+
+	// Every account at a provider the person has, as `<provider>:<subject>`,
+	// sorted and each once. Present whenever the scope is, and empty when they
+	// have none, for `groups`' reason: a relying party that syncs who may come
+	// in from the claim takes somebody out with their last account.
+	//
+	// Every one `Me.Get` answers, whichever this sign-in came through and
+	// whether or not any sign-in has used it yet: the claim is roster's word
+	// that these accounts are this person's, and an account an administrator
+	// linked ahead is that word too. So a relying party that grants on it
+	// trusts whoever may write an identity in that tenant, as one that grants
+	// on `groups` trusts whoever may write a membership.
+	//
+	// A provider is a connection's name, held to an alias's grammar, and has
+	// no colon in it (`server/core`'s `named`); a subject is the provider's and
+	// may hold anything. So whoever reads the claim splits it at the first
+	// colon, and nothing after it is escaped.
+	if slices.Contains(scope, "identities") {
+		identities := []string{}
+		for _, i := range v.GetIdentities() {
+			identities = append(identities, i.GetProvider()+":"+i.GetSubject())
+		}
+		slices.Sort(identities)
+		claims["identities"] = slices.Compact(identities)
 	}
 
 	return claims

@@ -58,6 +58,8 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"log"
 	"log/slog"
 
@@ -80,6 +82,7 @@ import (
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/console"
 	"github.com/lesomnus/roster/server/me"
+	"github.com/lesomnus/roster/server/pd"
 	"github.com/lesomnus/roster/server/vouch"
 	"github.com/lesomnus/roster/wasm/sandbox"
 	"github.com/lesomnus/roster/wasm/schema"
@@ -181,6 +184,10 @@ func main() {
 	// connection in the pool has an invisible database of its own. The schema
 	// was created on one, the seed written on it, and the first query that
 	// happened to be answered on another said `no such table: holder`.
+	var factorKey [32]byte
+	if _, err := rand.Read(factorKey[:]); err != nil {
+		log.Fatal(err)
+	}
 	s, err := cmd.Build(ctx, cmd.Config{
 		// One connection, because there is one of it. The engine is a single
 		// JS thread in a worker, so a second connection buys no parallelism
@@ -202,7 +209,10 @@ func main() {
 		// says so rather than carrying a password nobody remembers. A
 		// deployment's own setting, set the way a deployment would set it, and
 		// nothing the page could change.
-		Vouch: cmd.VouchConfig{Password: cmd.PasswordConfig{MinLength: len(password)}},
+		Vouch: cmd.VouchConfig{
+			Password: cmd.PasswordConfig{MinLength: len(password)},
+			Keys:     []string{"sandbox:" + base64.StdEncoding.EncodeToString(factorKey[:])},
+		},
 
 		// The door the user console signs in at, which is the whole of what
 		// `sign_in.enabled` turns on: `AuthService` on the data plane, over the
@@ -238,6 +248,22 @@ func main() {
 		log.Fatal(err)
 	}
 
+	// And each plane's files where a deployment that names no directory keeps
+	// them, in its own database: a person's picture, which `Portray` writes
+	// into the store and `Portrait` reads out of it, as a server does. The
+	// page draws it from `Portrait`, since there is no listener here to
+	// serve the route (`ts/lib/picture.tsx`). The script has flob's tables,
+	// since a migration makes them; flob is asked all the same, as a
+	// migration asks it, for the row it checks their layout by, which is no
+	// table and so no part of the script. A picture replaced or taken away is
+	// erased by the write that does it, as on a server.
+	if err := s.MakeFileTables(ctx); err != nil {
+		log.Fatal(err)
+	}
+	if err := s.Control.MakeFileTables(ctx); err != nil {
+		log.Fatal(err)
+	}
+
 	if err := seed(ctx, s); err != nil {
 		log.Fatal(err)
 	}
@@ -255,11 +281,11 @@ func main() {
 	srv := drpc.NewServer(gw,
 		drpc.WithStatsHandler(otxgrpc.NewServerLogger(o)),
 		drpc.ChainUnaryInterceptor(
-			pdauth.InterceptorUnary(who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
+			pdauth.InterceptorUnary(pd.App, who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
 			gate.Unary(cmd.Policy(s.Control.Ent)),
 		),
 		drpc.ChainStreamInterceptor(
-			pdauth.InterceptorStream(who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
+			pdauth.InterceptorStream(pd.App, who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
 			gate.Stream(cmd.Policy(s.Control.Ent)),
 		),
 	)
@@ -287,12 +313,12 @@ func main() {
 	asrv := drpc.NewServer(agw,
 		drpc.WithStatsHandler(otxgrpc.NewServerLogger(o)),
 		drpc.ChainUnaryInterceptor(
-			pdauth.InterceptorUnary(who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
+			pdauth.InterceptorUnary(pd.App, who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
 			gate.Unary(cmd.Policy(s.Control.Ent)),
 			cmd.Intent(s.Control.Ent),
 		),
 		drpc.ChainStreamInterceptor(
-			pdauth.InterceptorStream(who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
+			pdauth.InterceptorStream(pd.App, who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
 			gate.Stream(cmd.Policy(s.Control.Ent)),
 		),
 	)
@@ -321,11 +347,11 @@ func main() {
 	usrv := drpc.NewServer(ugw,
 		drpc.WithStatsHandler(otxgrpc.NewServerLogger(o)),
 		drpc.ChainUnaryInterceptor(
-			pdauth.InterceptorUnary(theirs, sandbox.Resolver(cmd.Resolver(s.Ungated, s.Control.Ungated)), cmd.Public),
+			pdauth.InterceptorUnary(pd.App, theirs, sandbox.Resolver(cmd.Resolver(s.Ungated, s.Control.Ungated)), cmd.Public),
 			gate.Unary(cmd.Policy(s.Ent)),
 		),
 		drpc.ChainStreamInterceptor(
-			pdauth.InterceptorStream(theirs, sandbox.Resolver(cmd.Resolver(s.Ungated, s.Control.Ungated)), cmd.Public),
+			pdauth.InterceptorStream(pd.App, theirs, sandbox.Resolver(cmd.Resolver(s.Ungated, s.Control.Ungated)), cmd.Public),
 			gate.Stream(cmd.Policy(s.Ent)),
 		),
 	)
@@ -342,7 +368,8 @@ func main() {
 		return hostAt
 	}
 	app.RegisterAuthServiceServer(usrv, sandbox.Auth(
-		console.Auth(s.Ungated, s.Ent, s.People, console.WithTenant(at), console.WithArrival(arrived)), at, user))
+		console.Auth(s.Ungated, s.Ent, s.People, console.WithTenant(at), console.WithArrival(arrived),
+			console.WithVouch(vouch.WithKeys(s.Keyring))), at, user))
 	app.RegisterVouchServiceServer(usrv, vouch.New(s.Ungated, s.Walled,
 		vouch.WithKeys(s.Keyring), vouch.WithLockout(s.Lockout), vouch.WithGate(cmd.Policy(s.Ent))))
 
@@ -412,11 +439,11 @@ func seed(ctx context.Context, s *cmd.Server) error {
 	// `stand`). Here there is nobody to do that and nowhere to print what they
 	// would be handed, so it is the same written-down password as above.
 	if _, err := s.Ungated.Credential().Set(ctx, app.CredentialSetRequest_builder{
-		Ref:    app.HolderRef_builder{Id: v.Holder.Bytes()}.Build(),
+		Holder: app.HolderRef_builder{Id: v.Holder.Bytes()}.Build(),
 		Secret: []byte(password),
 	}.Build()); err != nil {
 		return err
 	}
 
-	return nil
+	return seedExamples(ctx, s, v)
 }

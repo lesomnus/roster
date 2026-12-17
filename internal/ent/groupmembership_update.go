@@ -9,9 +9,9 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/groupmembership"
+	entgroupmembership "github.com/lesomnus/roster/internal/ent/groupmembership"
 	"github.com/lesomnus/roster/internal/ent/predicate"
-	"github.com/lesomnus/roster/internal/ent/role"
+	entrole "github.com/lesomnus/roster/internal/ent/role"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -149,7 +149,7 @@ func (_u *GroupMembershipUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(groupmembership.Table, groupmembership.Columns, sqlgraph.NewFieldSpec(groupmembership.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entgroupmembership.Table, entgroupmembership.Columns, sqlgraph.NewFieldSpec(entgroupmembership.FieldId, field.TypeUuid))
 	if ps := _u.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -158,32 +158,32 @@ func (_u *GroupMembershipUpdate) sqlSave(ctx context.Context) (_node int, err er
 		}
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(groupmembership.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entgroupmembership.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(groupmembership.FieldDateUpdated); ok {
-		_spec.SetField(groupmembership.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entgroupmembership.FieldDateUpdated); ok {
+		_spec.SetField(entgroupmembership.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(groupmembership.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entgroupmembership.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(groupmembership.FieldDateErased); ok {
-		_spec.SetField(groupmembership.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entgroupmembership.FieldDateErased); ok {
+		_spec.SetField(entgroupmembership.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(groupmembership.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entgroupmembership.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(groupmembership.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entgroupmembership.FieldDateCreated, field.TypeTime)
 	}
 	if _u.mutation.RoleCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   groupmembership.RoleTable,
-			Columns: []string{groupmembership.RoleColumn},
+			Table:   entgroupmembership.RoleTable,
+			Columns: []string{entgroupmembership.RoleColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(role.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entrole.FieldId, field.TypeUuid),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -192,11 +192,11 @@ func (_u *GroupMembershipUpdate) sqlSave(ctx context.Context) (_node int, err er
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   groupmembership.RoleTable,
-			Columns: []string{groupmembership.RoleColumn},
+			Table:   entgroupmembership.RoleTable,
+			Columns: []string{entgroupmembership.RoleColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(role.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entrole.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {
@@ -207,7 +207,7 @@ func (_u *GroupMembershipUpdate) sqlSave(ctx context.Context) (_node int, err er
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{groupmembership.Label}
+			err = &NotFoundError{entgroupmembership.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}
@@ -357,7 +357,7 @@ func (_u *GroupMembershipUpdateOne) sqlSave(ctx context.Context) (_node *GroupMe
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(groupmembership.Table, groupmembership.Columns, sqlgraph.NewFieldSpec(groupmembership.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entgroupmembership.Table, entgroupmembership.Columns, sqlgraph.NewFieldSpec(entgroupmembership.FieldId, field.TypeUuid))
 	id, ok := _u.mutation.Id()
 	if !ok {
 		return nil, &ValidationError{Name: "id", err: errors.New(`ent: missing "GroupMembership.id" for update`)}
@@ -365,12 +365,12 @@ func (_u *GroupMembershipUpdateOne) sqlSave(ctx context.Context) (_node *GroupMe
 	_spec.Node.Id.Value = id
 	if fields := _u.fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, groupmembership.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entgroupmembership.FieldId)
 		for _, f := range fields {
-			if !groupmembership.ValidColumn(f) {
+			if !entgroupmembership.ValidColumn(f) {
 				return nil, &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 			}
-			if f != groupmembership.FieldId {
+			if f != entgroupmembership.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, f)
 			}
 		}
@@ -383,32 +383,32 @@ func (_u *GroupMembershipUpdateOne) sqlSave(ctx context.Context) (_node *GroupMe
 		}
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(groupmembership.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entgroupmembership.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(groupmembership.FieldDateUpdated); ok {
-		_spec.SetField(groupmembership.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entgroupmembership.FieldDateUpdated); ok {
+		_spec.SetField(entgroupmembership.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(groupmembership.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entgroupmembership.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(groupmembership.FieldDateErased); ok {
-		_spec.SetField(groupmembership.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entgroupmembership.FieldDateErased); ok {
+		_spec.SetField(entgroupmembership.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(groupmembership.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entgroupmembership.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(groupmembership.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entgroupmembership.FieldDateCreated, field.TypeTime)
 	}
 	if _u.mutation.RoleCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   groupmembership.RoleTable,
-			Columns: []string{groupmembership.RoleColumn},
+			Table:   entgroupmembership.RoleTable,
+			Columns: []string{entgroupmembership.RoleColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(role.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entrole.FieldId, field.TypeUuid),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -417,11 +417,11 @@ func (_u *GroupMembershipUpdateOne) sqlSave(ctx context.Context) (_node *GroupMe
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   groupmembership.RoleTable,
-			Columns: []string{groupmembership.RoleColumn},
+			Table:   entgroupmembership.RoleTable,
+			Columns: []string{entgroupmembership.RoleColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(role.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entrole.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {
@@ -435,7 +435,7 @@ func (_u *GroupMembershipUpdateOne) sqlSave(ctx context.Context) (_node *GroupMe
 	_spec.ScanValues = _node.scanValues
 	if err = sqlgraph.UpdateNode(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{groupmembership.Label}
+			err = &NotFoundError{entgroupmembership.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}

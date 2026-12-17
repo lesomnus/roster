@@ -36,9 +36,9 @@
 // shipped.
 //
 // Beside that, and smaller: the generated `Watch` carries the whole row and
-// every change to it, because that is what a watch is; this carries three
-// columns and only when one of them moved, with a rename or a re-label
-// swallowed.
+// every change to it, because that is what a watch is; this carries four
+// columns -- three of the person's and their tenant's closing -- and only when
+// one of them moved, with a rename or a re-label swallowed.
 //
 // # How it knows what changed, without being told
 //
@@ -49,11 +49,11 @@
 // holder that comes with a new tenant -- under a third. A table of those names
 // is a table that is wrong the day somebody adds an RPC, and wrong silently.
 //
-// So it compares state. The three facts are columns; the stream keeps what it
+// So it compares state. The four facts are columns; the stream keeps what it
 // last sent for each person and can then say which of them moved. That is the
 // model the watch machinery is built on -- *a stream of state gets cheaper when
 // it falls behind, which a stream of deltas cannot* -- applied one level up:
-// what is kept is not the row but the three stamps on it.
+// what is kept is not the row but the four stamps.
 //
 // # And the first time it hears about somebody
 //
@@ -70,7 +70,7 @@
 // nicety: a suspension landing just after an app connects is the first thing
 // this stream hears about that person, and so was the one event it swallowed.
 //
-// What replaces it is narrower than "always send": somebody with all three
+// What replaces it is narrower than "always send": somebody with all four
 // stamps unset has had nothing happen to them, so no copy anybody holds can be
 // wrong, and there is nothing to say. That keeps a rename silent -- which is
 // the sentence the whole service is argued from -- and still carries the write
@@ -116,11 +116,11 @@
 // and a role, a binding or a membership changes -- none of them a column on the
 // person. So a write to one of those is read for who it reaches ([Reached]):
 // the person a binding or a membership names, everybody in the group a binding
-// names, everybody a role reaches by any of those, everybody in a group that
-// was erased. Each of them the caller may see is told, with their four facts as
-// they are and `SYNC_REASON_REACH`, once per batch and not at all when a fact
-// of theirs moved in it -- an event about them is already on its way, and an
-// app drops what it knew of somebody on any event.
+// names, everybody a role reaches by any of those, everybody in a group or on a
+// team that was erased. Each of them the caller may see is told, with their
+// four facts as they are and `SYNC_REASON_REACH`, once per batch and not at all
+// when a fact of theirs moved in it -- an event about them is already on its
+// way, and an app drops what it knew of somebody on any event.
 //
 // It compares nothing, unlike the four facts. Whether what a person reaches
 // really moved is the policy asked about everybody a role is bound to, at every
@@ -134,6 +134,17 @@
 // event still to come -- would have been compared against itself and said
 // nothing.
 //
+// # And a tenant's names
+//
+// A `Host` written, proved or let go of is a name a product is now served at,
+// or no longer, and what follows the names -- the Login App registering a
+// callback at the issuer (#708) -- has to hear it. So a write to one is read
+// for whose it is, through the wall, and an erased one as an erased person is
+// ([LetGo]), so that letting go of a name is heard by whoever could see it.
+// Each tenant whose names a batch wrote is told once, as `SYNC_REASON_NAMES`
+// with no `holder`: an event about nobody, which every follower of the people
+// passes by. It carries no names, and no facts: an app that cares asks.
+//
 // # And what it costs
 //
 // One entry per person this stream has heard about, for as long as it is held.
@@ -143,6 +154,7 @@ package sync
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -156,6 +168,7 @@ import (
 
 	"github.com/lesomnus/roster/internal/ent"
 	"github.com/lesomnus/roster/internal/ent/holder"
+	"github.com/lesomnus/roster/internal/ent/tenant"
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/pd"
@@ -164,17 +177,21 @@ import (
 // Service is `SyncService` over the server it is handed.
 //
 // The **walled** one, so what an app hears is narrowed exactly as a read is: a
-// deployment key hears every tenant and a credential resolving to a person
-// hears theirs. That is the whole of the narrowing and there is no field beside
-// it -- two answers to *what may this caller see* is the shape of the bug
-// rather than a convenience.
+// tenant's key hears its tenant; a deployment key hears every tenant, or the
+// one it names with `roster-at`; a grant made in a site hears the site's
+// people, and what reaches them from anywhere in the tenant ([Reaching]).
+// That is the whole of the narrowing and there is no field beside it -- two
+// answers to *what may this caller see* is the shape of the bug rather than a
+// convenience.
 //
 // `gone` is how somebody the wall hides is told apart from somebody erased
 // ([Erased]); nil hears no erasure of anybody this stream had not read before.
 // `reached` is who a write to the access model may have changed what they may
-// call for ([Reaching]); nil hears none of those writes.
-func Service(s app.Server, w *watch.Watch, gone Gone, reached Reached) app.SyncServiceServer {
-	return &server{s: s, w: w, gone: gone, reached: reached}
+// call for ([Reaching]); nil hears none of those writes. `letGo` is how a name
+// the wall hides is told apart from one let go of ([LettingGo]); nil hears no
+// name let go of.
+func Service(s app.Server, w *watch.Watch, gone Gone, reached Reached, letGo LetGo) app.SyncServiceServer {
+	return &server{s: s, w: w, gone: gone, reached: reached, letGo: letGo}
 }
 
 type server struct {
@@ -184,6 +201,7 @@ type server struct {
 	w       *watch.Watch
 	gone    Gone
 	reached Reached
+	letGo   LetGo
 }
 
 // Gone is a person the wall now hides from this caller, if they are hidden for
@@ -217,7 +235,10 @@ func Erased(db *ent.Client, narrow bare.Scope) Gone {
 		if p != nil {
 			q = q.Where(p)
 		}
-		v, err := q.WithTenant().Only(ctx)
+		v, err := q.
+			Select(holder.FieldTenantId, holder.FieldDateInvalidated, holder.FieldDateDisabled, holder.FieldDateErased).
+			WithTenant(func(t *ent.TenantQuery) { t.Select(tenant.FieldDateClosed) }).
+			Only(ctx)
 		if ent.IsNotFound(err) {
 			return Left{}, false, nil
 		}
@@ -247,11 +268,11 @@ func deref(v *time.Time) time.Time {
 	return *v
 }
 
-// held is the three stamps, as this stream last sent them.
+// held is the four stamps, as this stream last sent them.
 //
 // `time.Time` and not the message, because what is compared is the instant and
 // keeping the message would keep a row this stream deliberately does not send.
-// holderService is the prefix of every Rpc of that service, which is how a
+// holderService is the prefix of every RPC of that service, which is how a
 // change is known to be about a Holder.
 //
 // Through `watch.ServiceOf` and not `ServiceDesc.ServiceName`, which is the
@@ -291,7 +312,25 @@ type stamps struct {
 	closed      time.Time
 }
 
-func (s *server) Watch(_ *app.SyncWatchRequest, out grpc.ServerStreamingServer[app.SyncEvent]) error {
+// errCut is what a stream cut off by the broker ends with, in place of
+// `watch.ErrBehind`: the same code, and what is so of this stream. payday's
+// words are an entity's watch's, which begins again with everything that
+// matches now; this one begins with nothing, and a broker that lost its
+// connection cuts every stream that had nothing to do with falling behind.
+var errCut = status.Error(codes.ResourceExhausted,
+	"this stream was cut, because it fell behind or the deployment's broker lost its connection; "+
+		"changes may have been missed, and nothing is said again: open another, and ask about whoever you hold")
+
+func (s *server) Watch(req *app.SyncWatchRequest, out grpc.ServerStreamingServer[app.SyncEvent]) error {
+	err := s.watch(req, out)
+	if errors.Is(err, watch.ErrBehind) {
+		return errCut
+	}
+
+	return err
+}
+
+func (s *server) watch(_ *app.SyncWatchRequest, out grpc.ServerStreamingServer[app.SyncEvent]) error {
 	ctx := out.Context()
 	was := map[pdid.Id]held{}
 	// And each tenant's closing as this stream last saw it, which is what
@@ -308,7 +347,7 @@ func (s *server) Watch(_ *app.SyncWatchRequest, out grpc.ServerStreamingServer[a
 	// every holder this caller can see -- for a deployment key, every holder of
 	// every tenant -- which is the read the generated `Watch` refuses to do
 	// without filters, and this has none to give it.
-	return watch.Stream(ctx, s.w, written, nil,
+	return watch.Stream(ctx, s.w, written, func(watch.Seen) error { return out.SendHeader(nil) },
 		func(ks map[pdid.Id]string, _ watch.Seen) error {
 			// Whom this batch told anything, so that a person whose facts
 			// moved is not told a second time that what they may call might
@@ -319,6 +358,8 @@ func (s *server) Watch(_ *app.SyncWatchRequest, out grpc.ServerStreamingServer[a
 			// batch so that a role and its binding written together are one
 			// event each for the people they reach.
 			reach := map[pdid.Id]bool{}
+			// And whose names it wrote, each told once however many.
+			named := map[string]bool{}
 			for k := range ks {
 				var err error
 				switch k.Domain() {
@@ -326,7 +367,7 @@ func (s *server) Watch(_ *app.SyncWatchRequest, out grpc.ServerStreamingServer[a
 					err = s.one(ctx, told, was, k)
 				case pd.TenantDomain:
 					err = s.people(ctx, told, was, tenants, k)
-				case pd.BindingDomain, pd.RoleDomain, pd.GroupDomain, pd.GroupMembershipDomain, pd.TeamMembershipDomain:
+				case pd.BindingDomain, pd.RoleDomain, pd.GroupDomain, pd.TeamDomain, pd.GroupMembershipDomain, pd.TeamMembershipDomain:
 					if s.reached == nil {
 						continue
 					}
@@ -334,6 +375,12 @@ func (s *server) Watch(_ *app.SyncWatchRequest, out grpc.ServerStreamingServer[a
 					who, err = s.reached(ctx, k)
 					for _, v := range who {
 						reach[v] = true
+					}
+				case pd.HostDomain:
+					var t []byte
+					t, err = s.named(ctx, k)
+					if len(t) > 0 {
+						named[string(t)] = true
 					}
 				}
 				if err != nil {
@@ -346,6 +393,12 @@ func (s *server) Watch(_ *app.SyncWatchRequest, out grpc.ServerStreamingServer[a
 					continue
 				}
 				if err := s.reach(ctx, out, k); err != nil {
+					return err
+				}
+			}
+
+			for t := range named {
+				if err := s.names(out, []byte(t)); err != nil {
 					return err
 				}
 			}
@@ -369,7 +422,7 @@ func (s sending) Send(v *app.SyncEvent) error {
 	return s.ServerStreamingServer.Send(v)
 }
 
-// one reads a person and sends the three facts, if any of them moved.
+// one reads a person and sends the four facts, if any of them moved.
 //
 // A read that answers `NotFound` is not an error here and is not silence
 // either: the wall narrows this exactly as it narrows any read, so a person in

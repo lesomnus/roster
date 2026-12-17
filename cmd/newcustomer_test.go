@@ -3,6 +3,7 @@ package cmd_test
 import (
 	"testing"
 
+	"github.com/lesomnus/z"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -94,7 +95,7 @@ func TestAnOperatorStandsUpACustomerThatCanBeUsed(t *testing.T) {
 		x.NoError(err)
 
 		v, err := app.NewVouchServiceClient(admin).Verify(as, app.VouchVerifyRequest_builder{
-			Who:    app.VouchWho_builder{Tenant: "newco", Alias: "bare"}.Build(),
+			Who:    app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("newco")}.Build(), Alias: "bare"}.Build(),
 			Secret: []byte("anything"),
 		}.Build())
 		x.NoError(err)
@@ -163,7 +164,7 @@ func TestAnOperatorStandsUpACustomerThatCanBeUsed(t *testing.T) {
 		x := require.New(t)
 
 		v, err := app.NewCredentialServiceClient(admin).Issue(as, app.CredentialIssueRequest_builder{
-			Ref: app.HolderRef_builder{Id: h.GetId()}.Build(),
+			Holder: app.HolderRef_builder{Id: h.GetId()}.Build(),
 		}.Build())
 		x.NoError(err)
 		x.NotEmpty(v.GetSecret())

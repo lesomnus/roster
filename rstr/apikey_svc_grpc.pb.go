@@ -19,13 +19,14 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ApiKeyService_Add_FullMethodName   = "/roster.ApiKeyService/Add"
-	ApiKeyService_Get_FullMethodName   = "/roster.ApiKeyService/Get"
-	ApiKeyService_Patch_FullMethodName = "/roster.ApiKeyService/Patch"
-	ApiKeyService_Apply_FullMethodName = "/roster.ApiKeyService/Apply"
-	ApiKeyService_Erase_FullMethodName = "/roster.ApiKeyService/Erase"
-	ApiKeyService_List_FullMethodName  = "/roster.ApiKeyService/List"
-	ApiKeyService_Issue_FullMethodName = "/roster.ApiKeyService/Issue"
+	ApiKeyService_Add_FullMethodName      = "/roster.ApiKeyService/Add"
+	ApiKeyService_Get_FullMethodName      = "/roster.ApiKeyService/Get"
+	ApiKeyService_Patch_FullMethodName    = "/roster.ApiKeyService/Patch"
+	ApiKeyService_Erase_FullMethodName    = "/roster.ApiKeyService/Erase"
+	ApiKeyService_List_FullMethodName     = "/roster.ApiKeyService/List"
+	ApiKeyService_Issue_FullMethodName    = "/roster.ApiKeyService/Issue"
+	ApiKeyService_Revoke_FullMethodName   = "/roster.ApiKeyService/Revoke"
+	ApiKeyService_Renounce_FullMethodName = "/roster.ApiKeyService/Renounce"
 )
 
 // ApiKeyServiceClient is the client API for ApiKeyService service.
@@ -38,8 +39,6 @@ type ApiKeyServiceClient interface {
 	Get(ctx context.Context, in *ApiKeyGetRequest, opts ...grpc.CallOption) (*ApiKey, error)
 	// Patch updates an existing ApiKey
 	Patch(ctx context.Context, in *ApiKeyPatchRequest, opts ...grpc.CallOption) (*ApiKey, error)
-	// Apply applies a patch document to an existing ApiKey
-	Apply(ctx context.Context, in *ApiKeyApplyRequest, opts ...grpc.CallOption) (*ApiKey, error)
 	// Erase deletes a ApiKey
 	Erase(ctx context.Context, in *ApiKeyRef, opts ...grpc.CallOption) (*ApiKeyEraseResponse, error)
 	// List reads ApiKeys a page at a time.
@@ -51,8 +50,28 @@ type ApiKeyServiceClient interface {
 	// to more than one row and the wall narrows a reference to the ones this
 	// caller sees; or a `holder_alias` on the control plane's one tenant, which
 	// is created if it is not there, because a caller of this deployment's own is
-	// not a row set up on purpose before it is needed. Giving both is refused.
+	// not a row set up on purpose before it is needed. The two are a `oneof`, so
+	// a request carries one or neither, and neither is refused.
 	Issue(ctx context.Context, in *ApiKeyIssueRequest, opts ...grpc.CallOption) (*ApiKeyIssueResponse, error)
+	// Revoke permanently stops a key while retaining its metadata and lookup alias.
+	Revoke(ctx context.Context, in *ApiKeyRevokeRequest, opts ...grpc.CallOption) (*ApiKeyRevokeResponse, error)
+	// Renounce ends the key the call was made with, as its person ends one of
+	// their own: the row is erased as `Erase` erases it, so the key is no token
+	// at the next asking and its name is free for the next one to take.
+	//
+	// It takes nothing, and which key to end comes out of the credential the
+	// call came with, so it is subject-less in the strongest sense -- there is
+	// not a field it could be pointed with -- which is `AuthService.SignOut`'s
+	// property exactly, for a key rather than a session. `cmd.Policy` waives a
+	// binding for it on that ground, and a key may call it whatever its list
+	// names: ending yourself hands nobody anything (`server/keys`, `Store`).
+	//
+	// A tenant's key (`rt_`) presented as the bearer, and nothing else. A
+	// deployment's key is ended where it was made; a call through a delegation
+	// ends the delegation with `DelegationService/Revoke`; a console's session
+	// ends with `AuthService/SignOut`. Each is refused, `FailedPrecondition`,
+	// naming which.
+	Renounce(ctx context.Context, in *ApiKeyRenounceRequest, opts ...grpc.CallOption) (*ApiKeyRenounceResponse, error)
 }
 
 type apiKeyServiceClient struct {
@@ -93,16 +112,6 @@ func (c *apiKeyServiceClient) Patch(ctx context.Context, in *ApiKeyPatchRequest,
 	return out, nil
 }
 
-func (c *apiKeyServiceClient) Apply(ctx context.Context, in *ApiKeyApplyRequest, opts ...grpc.CallOption) (*ApiKey, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ApiKey)
-	err := c.cc.Invoke(ctx, ApiKeyService_Apply_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (c *apiKeyServiceClient) Erase(ctx context.Context, in *ApiKeyRef, opts ...grpc.CallOption) (*ApiKeyEraseResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ApiKeyEraseResponse)
@@ -133,6 +142,26 @@ func (c *apiKeyServiceClient) Issue(ctx context.Context, in *ApiKeyIssueRequest,
 	return out, nil
 }
 
+func (c *apiKeyServiceClient) Revoke(ctx context.Context, in *ApiKeyRevokeRequest, opts ...grpc.CallOption) (*ApiKeyRevokeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ApiKeyRevokeResponse)
+	err := c.cc.Invoke(ctx, ApiKeyService_Revoke_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *apiKeyServiceClient) Renounce(ctx context.Context, in *ApiKeyRenounceRequest, opts ...grpc.CallOption) (*ApiKeyRenounceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ApiKeyRenounceResponse)
+	err := c.cc.Invoke(ctx, ApiKeyService_Renounce_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ApiKeyServiceServer is the server API for ApiKeyService service.
 // All implementations must embed UnimplementedApiKeyServiceServer
 // for forward compatibility.
@@ -143,8 +172,6 @@ type ApiKeyServiceServer interface {
 	Get(context.Context, *ApiKeyGetRequest) (*ApiKey, error)
 	// Patch updates an existing ApiKey
 	Patch(context.Context, *ApiKeyPatchRequest) (*ApiKey, error)
-	// Apply applies a patch document to an existing ApiKey
-	Apply(context.Context, *ApiKeyApplyRequest) (*ApiKey, error)
 	// Erase deletes a ApiKey
 	Erase(context.Context, *ApiKeyRef) (*ApiKeyEraseResponse, error)
 	// List reads ApiKeys a page at a time.
@@ -156,8 +183,28 @@ type ApiKeyServiceServer interface {
 	// to more than one row and the wall narrows a reference to the ones this
 	// caller sees; or a `holder_alias` on the control plane's one tenant, which
 	// is created if it is not there, because a caller of this deployment's own is
-	// not a row set up on purpose before it is needed. Giving both is refused.
+	// not a row set up on purpose before it is needed. The two are a `oneof`, so
+	// a request carries one or neither, and neither is refused.
 	Issue(context.Context, *ApiKeyIssueRequest) (*ApiKeyIssueResponse, error)
+	// Revoke permanently stops a key while retaining its metadata and lookup alias.
+	Revoke(context.Context, *ApiKeyRevokeRequest) (*ApiKeyRevokeResponse, error)
+	// Renounce ends the key the call was made with, as its person ends one of
+	// their own: the row is erased as `Erase` erases it, so the key is no token
+	// at the next asking and its name is free for the next one to take.
+	//
+	// It takes nothing, and which key to end comes out of the credential the
+	// call came with, so it is subject-less in the strongest sense -- there is
+	// not a field it could be pointed with -- which is `AuthService.SignOut`'s
+	// property exactly, for a key rather than a session. `cmd.Policy` waives a
+	// binding for it on that ground, and a key may call it whatever its list
+	// names: ending yourself hands nobody anything (`server/keys`, `Store`).
+	//
+	// A tenant's key (`rt_`) presented as the bearer, and nothing else. A
+	// deployment's key is ended where it was made; a call through a delegation
+	// ends the delegation with `DelegationService/Revoke`; a console's session
+	// ends with `AuthService/SignOut`. Each is refused, `FailedPrecondition`,
+	// naming which.
+	Renounce(context.Context, *ApiKeyRenounceRequest) (*ApiKeyRenounceResponse, error)
 	mustEmbedUnimplementedApiKeyServiceServer()
 }
 
@@ -177,9 +224,6 @@ func (UnimplementedApiKeyServiceServer) Get(context.Context, *ApiKeyGetRequest) 
 func (UnimplementedApiKeyServiceServer) Patch(context.Context, *ApiKeyPatchRequest) (*ApiKey, error) {
 	return nil, status.Error(codes.Unimplemented, "method Patch not implemented")
 }
-func (UnimplementedApiKeyServiceServer) Apply(context.Context, *ApiKeyApplyRequest) (*ApiKey, error) {
-	return nil, status.Error(codes.Unimplemented, "method Apply not implemented")
-}
 func (UnimplementedApiKeyServiceServer) Erase(context.Context, *ApiKeyRef) (*ApiKeyEraseResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Erase not implemented")
 }
@@ -188,6 +232,12 @@ func (UnimplementedApiKeyServiceServer) List(context.Context, *ApiKeyListRequest
 }
 func (UnimplementedApiKeyServiceServer) Issue(context.Context, *ApiKeyIssueRequest) (*ApiKeyIssueResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Issue not implemented")
+}
+func (UnimplementedApiKeyServiceServer) Revoke(context.Context, *ApiKeyRevokeRequest) (*ApiKeyRevokeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Revoke not implemented")
+}
+func (UnimplementedApiKeyServiceServer) Renounce(context.Context, *ApiKeyRenounceRequest) (*ApiKeyRenounceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Renounce not implemented")
 }
 func (UnimplementedApiKeyServiceServer) mustEmbedUnimplementedApiKeyServiceServer() {}
 func (UnimplementedApiKeyServiceServer) testEmbeddedByValue()                       {}
@@ -264,24 +314,6 @@ func _ApiKeyService_Patch_Handler(srv interface{}, ctx context.Context, dec func
 	return interceptor(ctx, in, info, handler)
 }
 
-func _ApiKeyService_Apply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ApiKeyApplyRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(ApiKeyServiceServer).Apply(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: ApiKeyService_Apply_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ApiKeyServiceServer).Apply(ctx, req.(*ApiKeyApplyRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _ApiKeyService_Erase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ApiKeyRef)
 	if err := dec(in); err != nil {
@@ -336,6 +368,42 @@ func _ApiKeyService_Issue_Handler(srv interface{}, ctx context.Context, dec func
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ApiKeyService_Revoke_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ApiKeyRevokeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ApiKeyServiceServer).Revoke(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ApiKeyService_Revoke_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ApiKeyServiceServer).Revoke(ctx, req.(*ApiKeyRevokeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ApiKeyService_Renounce_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ApiKeyRenounceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ApiKeyServiceServer).Renounce(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ApiKeyService_Renounce_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ApiKeyServiceServer).Renounce(ctx, req.(*ApiKeyRenounceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ApiKeyService_ServiceDesc is the grpc.ServiceDesc for ApiKeyService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -356,10 +424,6 @@ var ApiKeyService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _ApiKeyService_Patch_Handler,
 		},
 		{
-			MethodName: "Apply",
-			Handler:    _ApiKeyService_Apply_Handler,
-		},
-		{
 			MethodName: "Erase",
 			Handler:    _ApiKeyService_Erase_Handler,
 		},
@@ -370,6 +434,14 @@ var ApiKeyService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Issue",
 			Handler:    _ApiKeyService_Issue_Handler,
+		},
+		{
+			MethodName: "Revoke",
+			Handler:    _ApiKeyService_Revoke_Handler,
+		},
+		{
+			MethodName: "Renounce",
+			Handler:    _ApiKeyService_Renounce_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

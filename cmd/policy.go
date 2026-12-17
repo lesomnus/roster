@@ -3,7 +3,6 @@ package cmd
 import (
 	"bytes"
 	"context"
-	"time"
 
 	"github.com/protobuf-orm/ent/dialect"
 	entsql "github.com/protobuf-orm/ent/dialect/sql"
@@ -16,6 +15,7 @@ import (
 	"github.com/lesomnus/payday/audit"
 	"github.com/lesomnus/payday/frame"
 	"github.com/lesomnus/payday/gate"
+	"github.com/lesomnus/payday/pderr"
 	"github.com/lesomnus/payday/pdid"
 	"github.com/lesomnus/payday/rbac"
 
@@ -34,6 +34,8 @@ import (
 	entteam "github.com/lesomnus/roster/internal/ent/team"
 	"github.com/lesomnus/roster/internal/ent/teammembership"
 	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
+	"github.com/lesomnus/roster/internal/moment"
+	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/core"
 	"github.com/lesomnus/roster/server/me"
 	"github.com/lesomnus/roster/server/pd"
@@ -138,7 +140,7 @@ func (p policy) May(ctx context.Context, c gate.Call) error {
 			return err
 		}
 
-		held, err := p.of(ctx, holder)
+		held, err := p.of(ctx, holder, roster)
 		if err != nil {
 			return err
 		}
@@ -151,7 +153,7 @@ func (p policy) May(ctx context.Context, c gate.Call) error {
 		return nil
 	}
 
-	held, err := p.of(ctx, c.Actor.Uuid())
+	held, err := p.of(ctx, c.Actor.Uuid(), roster)
 	if err != nil {
 		return err
 	}
@@ -189,8 +191,8 @@ func (p policy) May(ctx context.Context, c gate.Call) error {
 // into, what may be granted or taken away -- since everybody has it and it
 // reaches nobody else. And it is not held across the tenant.
 //
-// A role of that name in a site, or erased, is no such role; and a method it
-// names that is not somebody's own to call is not held through it
+// A role of that name in a site, of an app's, or erased, is no such role; and
+// a method it names that is not somebody's own to call is not held through it
 // ([core.Owned]).
 func (p policy) own(ctx context.Context, tenant uuid.UUID) ([]string, error) {
 	if tenant == uuid.Nil() {
@@ -198,7 +200,7 @@ func (p policy) own(ctx context.Context, tenant uuid.UUID) ([]string, error) {
 	}
 
 	r, err := p.db.Role.Query().
-		Where(entrole.TenantIdEQ(tenant), entrole.AliasEQ(core.Owns), entrole.SiteIdIsNil(), entrole.DateErasedIsNil()).
+		Where(entrole.TenantIdEQ(tenant), entrole.AliasEQ(core.Owns), entrole.SiteIdIsNil(), entrole.AppIdIsNil(), entrole.DateErasedIsNil()).
 		First(ctx)
 	if ent.IsNotFound(err) {
 		return nil, nil
@@ -252,21 +254,19 @@ func ofTheWholeTenant(method string) bool {
 //
 // # The writes, and why they are on the list
 //
-// `Unlink` and `SignOutEverywhere` write, which is the part worth
-// stopping on. They are here for `Get`'s reason and not by extension of it:
-// neither takes a subject, so neither can be pointed at anybody else, and what
-// each does is something a person may do to their own account by definition.
+// `SignOutEverywhere` writes, which is the part worth stopping on. It is here
+// for `Get`'s reason and not by extension of it: it takes no subject, so it
+// cannot be pointed at anybody else, and what it does is something a person
+// may do to their own account by definition.
 //
-// The alternative is a role, and a role is the wrong shape twice over. It would
-// have to reach every identity in the tenant, since `Identity` narrows by
-// tenant and there is no permission smaller than that -- so "may remove their
-// own way in" would be granted as "may remove anybody's". And requiring one at
-// all means somebody who has just been given an account cannot sign themselves
-// out of a session they no longer trust, which is the moment they most want to.
+// The alternative is a role, and requiring one at all means somebody who has
+// just been given an account cannot sign themselves out of a session they no
+// longer trust, which is the moment they most want to.
 //
-// What keeps them safe is the same absence that keeps `Get` safe, plus the
-// rules in the layer: `server/core` refuses the removal of a last way in, so
-// the button cannot lock somebody out of their own account.
+// What keeps it safe is the same absence that keeps `Get` safe. Taking back a
+// way in is not here: it is `IdentityService/Erase` with one's own row, which
+// everybody holds over what is theirs (`server/core`, `own.go`), and the layer
+// refuses the removal of a last way in.
 //
 // # And `Leave`, which a tenant offers and a role cannot
 //
@@ -315,14 +315,30 @@ func ofTheWholeTenant(method string) bool {
 // not happen to name it would be signed in and drawn a sign-in form -- every
 // person at the user console whose role is anything less than all of roster.
 //
+// # And `ApiKeyService.Renounce`, which is `SignOut` for a key
+//
+// It takes an empty request and ends the key the call was made with, which
+// it reads from the credential the call came with (`keys.Renounced`): there
+// is not a field it could be pointed with, and a key renouncing itself
+// reaches no other key, of its person's or anybody's. So it is here for
+// `SignOut`'s reason -- a terminal signing out must not need a role that
+// names it -- and a key may call it whatever its list names, which is the
+// other half of the same exception, made where a key's grant is built
+// (`server/keys`, `Renounce`): ending yourself hands nobody anything.
+//
+// It is not a self-only twin of `ApiKeyService.Erase`, which a person calls
+// with the reference of any key of theirs, by a role naming it. This names no
+// key; it is about the credential and not the person, as `SignOut` is about
+// the session and not the person.
+//
 // # And nothing else, which is now a rule rather than a list
 //
 // `Link`, `IssueKey` and `RevokeKey` sat beside these for a while, not waived
 // but subject-less, for the grant that let a role name -- *may add a way into
 // your own account* -- without the entity permission that reaches the tenant.
 // They are gone: CLAUDE.md, *no self-only twin of a verb*. A person calls
-// `Identity.Add`, `ApiKey.Issue` and `ApiKey.Erase` with their own
-// reference, RBAC grants the method as it grants any other, and *whose row* is
+// `Identity.Attest` (through a front door), `ApiKey.Issue` and `ApiKey.Erase`
+// with their own reference, RBAC grants the method as it grants any other, and *whose row* is
 // `server/core`'s (`mayReach`, `mayWriteAWayIn`: yourself always passes). So
 // what is on this list is exactly what cannot be asked for with a role, and a
 // method that takes a subject can never join it -- `cmd/asself_test.go`
@@ -330,11 +346,11 @@ func ofTheWholeTenant(method string) bool {
 func aboutYourself(method string) bool {
 	switch method {
 	case app.MeService_Get_FullMethodName,
-		app.MeService_Unlink_FullMethodName,
 		app.MeService_SignOutEverywhere_FullMethodName,
 		app.MeService_Leave_FullMethodName,
 		app.AuthService_SignOut_FullMethodName,
-		app.AuthService_Which_FullMethodName:
+		app.AuthService_Which_FullMethodName,
+		app.ApiKeyService_Renounce_FullMethodName:
 		return true
 	}
 
@@ -396,7 +412,7 @@ func (p policy) sets(ctx context.Context) ([]uuid.UUID, bool, error) {
 		return nil, true, nil
 	}
 
-	held, err := p.of(ctx, f.Actor.Uuid())
+	held, err := p.of(ctx, f.Actor.Uuid(), roster)
 	if err != nil {
 		return nil, false, err
 	}
@@ -436,19 +452,41 @@ type held struct {
 //     the second axis gets (see [policy.of]); or the tenant when the team is
 //     in none, which only somebody holding it across the tenant could have
 //     given (`mayGrant`);
+//   - what an appointment on a team gives ([core.TeamManaging]) reaches the
+//     same, for the same reason;
 //   - a manager's role in a group reaches the group's site, or the tenant
 //     when it is in none -- and names only what changes that group's members;
-//   - what a file grants reaches the tenant.
+//   - what a file grants reaches the tenant;
+//   - a binding of a role of roster's for an app reaches that app's rows, in
+//     whatever site, and `of` says which: the wall that narrows it is
+//     [Apps], and the sites are not asked.
 type reach struct {
 	methods []string
 	site    uuid.UUID
 	all     bool
+	of      uuid.UUID
 }
 
 // sitesFor is where this caller holds `method`: the sites, or everywhere.
+//
+// What is held for an app is narrowed by its app ([Apps]) and the layer, and
+// not by a site: held for an app, a method is everywhere here. Held besides
+// by a grant of no app in a site, it is still everywhere here, and [Apps]
+// answers the app's rows and the site's, each once: two grants are two
+// grants, and narrowed by a site here and by an app there a call was
+// answered what both narrow to, the rows of the site that were the app's,
+// which is less than either. A write is held to what either reaches by the
+// layer (`server/core`, `mayWriteOfApp`), which reads what a row of the
+// site's names as the grant in the site alone reads it.
 func (h held) sitesFor(method string) (sites []uuid.UUID, all bool) {
+	forApp := false
 	for _, r := range h.reaches {
 		if !slices.ContainsFunc(r.methods, func(m string) bool { return frame.Covers(m, method) }) {
+			continue
+		}
+		if r.of != uuid.Nil() {
+			forApp = true
+
 			continue
 		}
 		if r.all {
@@ -457,6 +495,9 @@ func (h held) sitesFor(method string) (sites []uuid.UUID, all bool) {
 		if !slices.Contains(sites, r.site) {
 			sites = append(sites, r.site)
 		}
+	}
+	if forApp {
+		return nil, true
 	}
 
 	return sites, false
@@ -578,8 +619,21 @@ func bindingsReaching(ctx context.Context, db *ent.Client, who uuid.UUID) ([]*en
 	return q.WithRole(live).WithSite().All(ctx)
 }
 
-// of reads the bindings a holder has, by being them or by being in a group.
-func (p policy) of(ctx context.Context, who uuid.UUID) (held, error) {
+// roster is the app a role of roster's own names the methods of: none.
+//
+// What somebody holds is held at an app (`Role.app`). The gate, the wall and
+// every reader that decides a call to roster ask it of this one, so that a
+// role of an app's gives nothing here -- no method, and no site: a method's
+// name is no app's, and read at roster, a role of Foo's naming
+// `/roster.HolderService/Erase` let whoever it was bound erase anybody.
+var roster = uuid.Nil()
+
+// of reads the bindings a holder has, by being them or by being in a group,
+// of the roles that name the methods of `app` -- [roster] for the gate's.
+//
+// Every one of the four ways a role reaches somebody is read at the app, and
+// so is what a deployment's file grants, which is roster's.
+func (p policy) of(ctx context.Context, who uuid.UUID, app uuid.UUID) (held, error) {
 	h := held{methods: map[string]struct{}{}, everywhere: map[string]struct{}{}}
 
 	vs, err := bindingsReaching(ctx, p.db, who)
@@ -609,6 +663,13 @@ func (p policy) of(ctx context.Context, who uuid.UUID) (held, error) {
 		return held{}, err
 	}
 	for _, v := range ts {
+		if v.Edges.Role != nil && (v.Edges.Role.AppId != uuid.Nil() || app != roster) {
+			// Of an app's, which a place on a team does not carry
+			// (`core.heldInATeam`) and which reaches nobody anywhere by one;
+			// or roster's, asked at an app, where it is nothing -- not even
+			// the sight of the team's site.
+			continue
+		}
 		if v.Edges.Role != nil {
 			for _, m := range v.Edges.Role.Methods {
 				h.methods[m] = struct{}{}
@@ -617,6 +678,22 @@ func (p policy) of(ctx context.Context, who uuid.UUID) (held, error) {
 			r := reach{methods: v.Edges.Role.Methods, all: true}
 			if v.Edges.Team != nil && v.Edges.Team.Edges.Site != nil {
 				r = reach{methods: v.Edges.Role.Methods, site: v.Edges.Team.Edges.Site.Id}
+			}
+			h.reaches = append(h.reaches, r)
+		}
+
+		// And what an appointment gives on the team, counted as a role held
+		// there is and for its reason: the gate lets a manager through for the
+		// two methods, and `server/core` refuses every team but theirs. They
+		// are roster's, so asked at an app it is nothing.
+		if v.DateAppointed != nil && app == roster {
+			for _, m := range core.TeamManaging {
+				h.methods[m] = struct{}{}
+			}
+
+			r := reach{methods: core.TeamManaging, all: true}
+			if v.Edges.Team != nil && v.Edges.Team.Edges.Site != nil {
+				r = reach{methods: core.TeamManaging, site: v.Edges.Team.Edges.Site.Id}
 			}
 			h.reaches = append(h.reaches, r)
 		}
@@ -655,7 +732,7 @@ func (p policy) of(ctx context.Context, who uuid.UUID) (held, error) {
 		return held{}, err
 	}
 	for _, v := range gs {
-		if v.Edges.Role == nil {
+		if v.Edges.Role == nil || v.Edges.Role.AppId != app {
 			continue
 		}
 		for _, m := range v.Edges.Role.Methods {
@@ -670,9 +747,33 @@ func (p policy) of(ctx context.Context, who uuid.UUID) (held, error) {
 	}
 
 	for _, v := range vs {
-		if v.Edges.Role == nil {
+		if v.Edges.Role == nil || v.Edges.Role.AppId != app {
 			// A binding of a role that was erased, which grants nothing --
-			// not even the sight of the site it was made in.
+			// not even the sight of the site it was made in; or of a role of
+			// another app's, which grants nothing here.
+			continue
+		}
+		if v.AppId != uuid.Nil() {
+			// Held for one app (`Binding.app`): the verbs that reach an app's
+			// rows and no other, whatever the role names by now
+			// ([core.HeldForAnApp]) -- for any other method it is as if it
+			// were not held. Across the tenant for the gate, and held to the
+			// app's rows by the wall ([Apps]) and the layer; not the sight of
+			// a site, nor anything `everywhere` says, which is the tenant's
+			// whole. A binding that says a site as well, or of a role of an
+			// app's, was refused where it was written, and gives nothing.
+			//
+			// And not at all where the layer reads a write as the caller's
+			// grants of no app alone read it (`core.OfNoApp`).
+			if app != roster || v.Edges.Site != nil || core.OfNoApp(ctx) {
+				continue
+			}
+			ms := core.HeldForAnApp(v.Edges.Role.Methods)
+			for _, m := range ms {
+				h.methods[m] = struct{}{}
+			}
+			h.reaches = append(h.reaches, reach{methods: ms, all: true, of: v.AppId})
+
 			continue
 		}
 		for _, m := range v.Edges.Role.Methods {
@@ -694,6 +795,10 @@ func (p policy) of(ctx context.Context, who uuid.UUID) (held, error) {
 
 		h.sites = append(h.sites, v.Edges.Site.Id)
 		h.reaches = append(h.reaches, reach{methods: v.Edges.Role.Methods, site: v.Edges.Site.Id})
+	}
+
+	if app != roster {
+		return h, nil
 	}
 
 	extra, err := configuredGrants(ctx, p.db, who, p.sources)
@@ -754,13 +859,18 @@ func (p policy) of(ctx context.Context, who uuid.UUID) (held, error) {
 // # Whose row
 //
 // The person's, for a count of what is theirs; the tenant's, for whether
-// anybody still administers it, and whether it has a team of a name in no
-// site; the site's, for whether anything is in it when it is erased, and
+// anybody still administers it, whether it has a team of a name in no site,
+// and whether another of its connections is marked to provision; the site's, for whether anything is in it when it is erased, and
 // whether a role is bound there already; and the role's, for whether it is
 // bound across the tenant already. Which of them `who` is, is in the
 // identifier.
 func Locking(db *ent.Client) core.Lock {
 	return func(ctx context.Context, drv dialect.Driver, who pdid.Id) error {
+		// A lock is no write anybody asked for: it writes a column to what it
+		// holds, past the recorder, so it is the deployment's own and asks no
+		// hook (`cmd/hook.go`).
+		ctx = bare.TrustAdmission(ctx)
+
 		// On the driver it is handed, which is the transaction `server/core`
 		// opened or was rebuilt on. A write on the client this was built from
 		// would be a write outside it, and then there is nothing to contend
@@ -854,8 +964,10 @@ func asItIs(column string) func(*entsql.UpdateBuilder) {
 }
 
 // Administered is [core.Administered] on this deployment's rows: the tenant's
-// roles whose patterns cover `method`, bound with no site to somebody there and
-// not suspended, or to a group of the tenant's with such somebody in it.
+// roles of roster's whose patterns cover `method`, bound with no site and for
+// no app to somebody there and not suspended, or to a group of the tenant's
+// with such somebody in it. A role of an app's is nothing at roster, whatever
+// it names, and a binding for an app reaches that app's rows alone.
 //
 // Bindings and groups, and not a team: a role held in a team is held at the
 // team's site, which is not the whole tenant. And not what a deployment's
@@ -873,8 +985,8 @@ func Administered(db *ent.Client) core.Administered {
 		}
 
 		rs, err := c.Role.Query().
-			Where(entrole.TenantIdEQ(tenant.Uuid()), entrole.DateErasedIsNil()).
-			Select(entrole.FieldId, entrole.FieldMethods).
+			Where(entrole.TenantIdEQ(tenant.Uuid()), entrole.AppIdIsNil(), entrole.DateErasedIsNil()).
+			Select(entrole.FieldId, entrole.FieldMethods, entrole.FieldAppId).
 			All(ctx)
 		if err != nil {
 			return false, err
@@ -890,7 +1002,7 @@ func Administered(db *ent.Client) core.Administered {
 		}
 
 		live := []predicate.Holder{holder.DateErasedIsNil(), holder.DateDisabledIsNil()}
-		across := []predicate.Binding{binding.RoleIdIn(ids...), binding.DateErasedIsNil(), binding.Not(binding.HasSite())}
+		across := []predicate.Binding{binding.RoleIdIn(ids...), binding.DateErasedIsNil(), binding.Not(binding.HasSite()), binding.AppIdIsNil()}
 		ok, err := c.Binding.Query().Where(append(across, binding.HasHolderWith(live...))...).Exist(ctx)
 		if err != nil || ok {
 			return ok, err
@@ -927,25 +1039,105 @@ func Rules(db *ent.Client, sources ...rbac.Source) core.Rules {
 		Joining:      Joining(db),
 		Holding:      Holding(db, sources...),
 		Giving:       Giving(db),
-		Held:         core.Held(Everything(db, sources...)),
+		Appointing:   Appointing(db),
+		Held:         HeldAt(db, sources...),
 		Everywhere:   Everywhere(db, sources...),
 		Administered: Administered(db),
-		Releasing:    Releasing(db, audit.Contents{}),
+		Releasing:    Releasing(db, audit.Contents{}, nil),
 		Named:        Named(db),
 		Sited:        Sited(db),
 		Bound:        Bound(db),
 		Unsited:      Unsited(db),
+		TenantOf:     TenantOf(db),
+		Resident:     Resident(db),
+		Calls:        Calls(db, sources...),
+	}
+}
+
+// Calls is whether somebody may call a method at roster at all, for
+// [core.Calls]: the gate's own [policy.May], asked of them as if they were
+// calling it, so that what a delegation of theirs may name is what the gate
+// would let them call, and not a second reading of their bindings.
+func Calls(db *ent.Client, sources ...rbac.Source) core.Calls {
+	p := policy{db: db, sources: sources}
+
+	return func(ctx context.Context, who, tenant pdid.Id, method string) error {
+		return p.May(ctx, gate.Call{Actor: who, Tenant: tenant, Action: method})
+	}
+}
+
+// Resident is the live holder of a tenant a reference names, for
+// [core.Resident]: by its identifier, or by its alias where the reference's
+// tenant is that one. Read from the rows, so it answers the same whoever is
+// asking, and only of the tenant it is asked about.
+func Resident(db *ent.Client) core.Resident {
+	return func(ctx context.Context, tenant pdid.Id, ref *app.HolderRef) (pdid.Id, error) {
+		ps := []predicate.Holder{holder.TenantIdEQ(tenant.Uuid()), holder.DateErasedIsNil()}
+		switch {
+		case len(ref.GetId()) > 0:
+			k, err := pdid.From(ref.GetId())
+			if err != nil {
+				return pdid.Nil, pderr.Invalidf("id", "got %d bytes, want %d", len(ref.GetId()), len(pdid.Nil))
+			}
+			ps = append(ps, holder.IdEQ(k.Uuid()))
+		case ref.GetSlug() != nil && ref.GetSlug().GetAlias() != "":
+			at := ref.GetSlug().GetTenant()
+			switch {
+			case len(at.GetId()) > 0:
+				k, err := pdid.From(at.GetId())
+				if err != nil {
+					return pdid.Nil, status.Error(codes.NotFound, "Holder not found")
+				}
+				ps = append(ps, holder.HasTenantWith(enttenant.IdEQ(k.Uuid())))
+			case at.GetAlias() != "":
+				ps = append(ps, holder.HasTenantWith(enttenant.AliasEQ(at.GetAlias())))
+			default:
+				return pdid.Nil, status.Error(codes.NotFound, "Holder not found")
+			}
+			ps = append(ps, holder.AliasEQ(ref.GetSlug().GetAlias()))
+		default:
+			return pdid.Nil, status.Error(codes.NotFound, "Holder not found")
+		}
+
+		v, err := db.Holder.Query().Where(ps...).OnlyId(ctx)
+		if ent.IsNotFound(err) {
+			return pdid.Nil, status.Error(codes.NotFound, "Holder not found")
+		}
+		if err != nil {
+			return pdid.Nil, err
+		}
+
+		return pdid.Id(v), nil
+	}
+}
+
+// TenantOf is the tenant a live holder is of, for [core.TenantOf], and the
+// nil identifier for anybody else.
+func TenantOf(db *ent.Client) core.TenantOf {
+	return func(ctx context.Context, who pdid.Id) (pdid.Id, error) {
+		v, err := db.Holder.Query().Where(holder.IdEQ(who.Uuid()), holder.DateErasedIsNil()).
+			Select(holder.FieldTenantId).
+			Only(ctx)
+		if ent.IsNotFound(err) {
+			return pdid.Nil, nil
+		}
+		if err != nil {
+			return pdid.Nil, err
+		}
+
+		return pdid.Id(v.TenantId), nil
 	}
 }
 
 // Bound is whether a role is already bound to somebody, or to a group, in a
 // place, for [core.Bound]: a live binding of that role to that holder or
-// group, in that site or -- where `site` is the nil identifier -- in none.
+// group, in that site or -- where `site` is the nil identifier -- in none, and
+// for that app or for none.
 //
 // Written out where an index would say it, because an index cannot: a null
 // site is a value here, and no two nulls are equal to SQL.
 func Bound(db *ent.Client) core.Bound {
-	return func(ctx context.Context, drv dialect.Driver, role, to, site pdid.Id) (bool, error) {
+	return func(ctx context.Context, drv dialect.Driver, role, to, site, of pdid.Id) (bool, error) {
 		// On the driver it is handed, as [Administered] is: the transaction
 		// the binding is written in.
 		c := db
@@ -963,6 +1155,11 @@ func Bound(db *ent.Client) core.Bound {
 			ps = append(ps, binding.SiteIdIsNil())
 		} else {
 			ps = append(ps, binding.SiteIdEQ(site.Uuid()))
+		}
+		if of == pdid.Nil {
+			ps = append(ps, binding.AppIdIsNil())
+		} else {
+			ps = append(ps, binding.AppIdEQ(of.Uuid()))
 		}
 
 		return c.Binding.Query().Where(ps...).Exist(ctx)
@@ -1029,8 +1226,9 @@ func Sited(db *ent.Client) core.Sited {
 	}
 }
 
-// Named is a tenant's role by its alias, for [core.Named]: read from the rows
-// and not through a server, so that it answers the same whoever is asking.
+// Named is a tenant's role of roster's by its alias, for [core.Named]: read
+// from the rows and not through a server, so that it answers the same whoever
+// is asking. A role of an app's names nothing a rule of roster's is about.
 func Named(db *ent.Client) core.Named {
 	return func(ctx context.Context, drv dialect.Driver, tenant pdid.Id, alias string) (*core.NamedRole, error) {
 		// On the driver it is handed, as [Administered] is.
@@ -1040,7 +1238,7 @@ func Named(db *ent.Client) core.Named {
 		}
 
 		v, err := c.Role.Query().
-			Where(entrole.TenantIdEQ(tenant.Uuid()), entrole.AliasEQ(alias), entrole.DateErasedIsNil()).
+			Where(entrole.TenantIdEQ(tenant.Uuid()), entrole.AliasEQ(alias), entrole.AppIdIsNil(), entrole.DateErasedIsNil()).
 			WithSite().
 			Only(ctx)
 		if ent.IsNotFound(err) {
@@ -1093,7 +1291,15 @@ func Named(db *ent.Client) core.Named {
 // Every other road refuses a write to one, since the file is where it is
 // written from (`core.mayWriteDeclared`); this one erased it, and the next
 // `resources apply` then met a name that was somebody else's.
-func Releasing(db *ent.Client, cs audit.Contents) core.Releasing {
+//
+// # And it is put on the stream
+//
+// The erase is queued through `q`, in the same transaction and after the
+// trail, so that the tenant that lost the name hears its names changed
+// (`SYNC_REASON_NAMES`) once the drain has published it: a write past the
+// servers is said by nothing else, which is what [Server.Queue] is for. Nil
+// queues nothing.
+func Releasing(db *ent.Client, cs audit.Contents, q bare.Recorder) core.Releasing {
 	return func(ctx context.Context, drv dialect.Driver, name string) error {
 		// On the driver it is handed, which is the transaction `server/core`
 		// opened, for `Locking`'s reason: a write outside it could not be undone
@@ -1119,13 +1325,21 @@ func Releasing(db *ent.Client, cs audit.Contents) core.Releasing {
 					"whoever runs this deployment takes it out of the file first", name, from)
 		}
 
-		if err := c.Host.UpdateOneId(held.Id).SetDateErased(time.Now()).Exec(ctx); err != nil {
+		// As the database keeps it (`internal/moment`), as the erase of the
+		// generated store writes one.
+		if err := c.Host.UpdateOneId(held.Id).SetDateErased(moment.Now()).Exec(ctx); err != nil {
 			return err
 		}
 
-		_, err = pd.Record(ctx, c, cs, Released, []pdid.Id{pdid.Id(held.Id)})
+		if _, err := pd.Record(ctx, c, cs, Released, []pdid.Id{pdid.Id(held.Id)}); err != nil {
+			return err
+		}
+		if q == nil {
+			return nil
+		}
 
-		return err
+		return q.Record(ctx, bare.Server{Store: bare.Store{Db: c}},
+			bare.Change{Method: Released, By: app.HostService_Erase_FullMethodName, Key: held.Id})
 	}
 }
 
@@ -1141,7 +1355,7 @@ const Released = "roster.host.release"
 // and flattened into a single list the two are the same strings. That is not
 // hypothetical: somebody bound to a role in Seoul had those methods in a flat
 // list with no trace of Seoul on them, so `mayGrant` compared them against a
-// tenant-wide write and agreed. Two Rpcs later they held the tenant.
+// tenant-wide write and agreed. Two RPCs later they held the tenant.
 //
 // Kept together, `mayGrant` takes the scope being written to and only what
 // reaches it counts. A site administrator delegates inside their own site,
@@ -1258,7 +1472,7 @@ func Giving(db *ent.Client) core.Giving {
 					continue
 				}
 
-				g := core.Grant{Methods: v.Edges.Role.Methods}
+				g := core.Grant{Methods: v.Edges.Role.Methods, App: appOf(v.Edges.Role)}
 				if v.Edges.Team != nil && v.Edges.Team.Edges.Site != nil {
 					g.Site = pdid.Id(v.Edges.Team.Edges.Site.Id)
 				}
@@ -1275,15 +1489,23 @@ func Giving(db *ent.Client) core.Giving {
 					groupmembership.HasGroupWith(group.DateErasedIsNil()),
 				).
 				WithRole(live).
+				WithGroup().
 				All(ctx)
 			if err != nil {
 				return nil, err
 			}
 
+			// A manager's place in a group of an app's is held for that app,
+			// as appointing one was asked (`core`'s `mayAppoint`): it reaches
+			// that group alone, which is the app's.
 			var gs []core.Grant
 			for _, v := range vs {
 				if v.Edges.Role != nil {
-					gs = append(gs, core.Grant{Methods: v.Edges.Role.Methods})
+					g := core.Grant{Methods: v.Edges.Role.Methods, App: appOf(v.Edges.Role)}
+					if v.Edges.Group != nil && v.Edges.Group.AppId != uuid.Nil() {
+						g.For = pdid.Id(v.Edges.Group.AppId)
+					}
+					gs = append(gs, g)
 				}
 			}
 
@@ -1291,6 +1513,46 @@ func Giving(db *ent.Client) core.Giving {
 		}
 
 		return nil, nil
+	}
+}
+
+// Appointing is what a place on a team gives by carrying an appointment, for
+// [core.Appointing]: [core.TeamManaging] at the team's site, at roster, read
+// as [policy.of] reads it -- nothing for a place that carries none, or that
+// was erased, or whose team was ([liveTeam]). Where appointing them asked
+// about it (`core`'s `Promote`), and where the gate holds it.
+//
+// Beside [Giving] rather than in it, for the reason [core.Appointing] gives:
+// the role and the appointment are taken away apart.
+func Appointing(db *ent.Client) core.Appointing {
+	return func(ctx context.Context, row pdid.Id) ([]core.Grant, error) {
+		if row.Domain() != pd.TeamMembershipDomain {
+			return nil, nil
+		}
+
+		vs, err := db.TeamMembership.Query().
+			Where(
+				teammembership.IdEQ(row.Uuid()),
+				teammembership.DateErasedIsNil(),
+				teammembership.DateAppointedNotNil(),
+				liveTeam,
+			).
+			WithTeam(func(q *ent.TeamQuery) { q.WithSite() }).
+			All(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		var gs []core.Grant
+		for _, v := range vs {
+			g := core.Grant{Methods: core.TeamManaging}
+			if v.Edges.Team != nil && v.Edges.Team.Edges.Site != nil {
+				g.Site = pdid.Id(v.Edges.Team.Edges.Site.Id)
+			}
+			gs = append(gs, g)
+		}
+
+		return gs, nil
 	}
 }
 
@@ -1334,11 +1596,16 @@ func Holding(db *ent.Client, sources ...rbac.Source) core.Holding {
 		}
 
 		for _, v := range ts {
+			if v.DateAppointed != nil {
+				// What an appointment gives, across the tenant for the same
+				// reason.
+				gs = append(gs, core.Grant{Methods: core.TeamManaging})
+			}
 			if v.Edges.Role == nil {
 				continue
 			}
 
-			gs = append(gs, core.Grant{Methods: v.Edges.Role.Methods})
+			gs = append(gs, core.Grant{Methods: v.Edges.Role.Methods, App: appOf(v.Edges.Role)})
 		}
 
 		// And a manager's, across the tenant for the same reason: the gate
@@ -1349,7 +1616,7 @@ func Holding(db *ent.Client, sources ...rbac.Source) core.Holding {
 			return nil, err
 		}
 		for _, r := range rs {
-			gs = append(gs, core.Grant{Methods: r.Methods})
+			gs = append(gs, core.Grant{Methods: r.Methods, App: appOf(r)})
 		}
 
 		extra, err := configuredGrants(ctx, db, who.Uuid(), sources)
@@ -1360,8 +1627,9 @@ func Holding(db *ent.Client, sources ...rbac.Source) core.Holding {
 	}
 }
 
-// grantsOf is a set of bindings as the rule reads them: what each allows, and
-// where.
+// grantsOf is a set of bindings as the rule reads them: what each allows,
+// where, at which app, and for which -- a binding of a role of roster's for an
+// app ([core.Grant]).
 //
 // One function because both answers are the same rows read the same way, and
 // two copies of this loop would be two places to remember that a binding with
@@ -1373,9 +1641,19 @@ func grantsOf(vs []*ent.Binding) []core.Grant {
 			continue
 		}
 
-		g := core.Grant{Methods: v.Edges.Role.Methods}
+		g := core.Grant{Methods: v.Edges.Role.Methods, App: appOf(v.Edges.Role)}
 		if v.Edges.Site != nil {
 			g.Site = pdid.Id(v.Edges.Site.Id)
+		}
+		if v.AppId != uuid.Nil() {
+			// Held for one app: the verbs that reach an app's rows and no
+			// other, as the gate counts it ([policy.of]). A binding that says
+			// a site as well gives nothing.
+			if v.Edges.Site != nil || v.Edges.Role.AppId != roster {
+				continue
+			}
+			g.Methods = core.HeldForAnApp(v.Edges.Role.Methods)
+			g.For = pdid.Id(v.AppId)
 		}
 
 		gs = append(gs, g)
@@ -1391,7 +1669,8 @@ func grantsOf(vs []*ent.Binding) []core.Grant {
 // **binding** is the tenant or a site and is never about one team or group, so
 // holding one is enough by itself. A **team membership** is that team, and a
 // **group membership** that group -- its manager's -- so each counts only when
-// the call is about it. Which of the two `scope` names is in its identifier.
+// the call is about it. A place on the team counts by its role, and by an
+// appointment for the two methods that gives ([core.TeamManaging]). Which of the two `scope` names is in its identifier.
 //
 // One function rather than two, because it is one question. The gate asks a
 // weaker version of it -- may you ever call this -- and a layer asks this one,
@@ -1418,6 +1697,16 @@ func Holds(db *ent.Client, sources ...rbac.Source) core.Holds {
 		)
 		for _, v := range vs {
 			if !allows(v.Edges.Role, method) {
+				continue
+			}
+			if v.AppId != uuid.Nil() {
+				// Held for one app: a group of that app's, by one of the verbs
+				// that reach an app's rows, and nothing else.
+				ok, err := ofTheApp(ctx, db, v, method, scope)
+				if err != nil || ok {
+					return ok, err
+				}
+
 				continue
 			}
 			if v.Edges.Site == nil || scope == pdid.Nil {
@@ -1485,10 +1774,28 @@ func Holds(db *ent.Client, sources ...rbac.Source) core.Holds {
 			if allows(v.Edges.Role, method) {
 				return true, nil
 			}
+
+			// Or an appointment, for the two methods it gives and no other.
+			if v.DateAppointed != nil && slices.Contains(core.TeamManaging, method) {
+				return true, nil
+			}
 		}
 
 		return false, nil
 	}
+}
+
+// ofTheApp is whether a binding for an app (`Binding.app`) lets its holder
+// call `method` on the group `scope`: one of [core.ForAnApp], a group of that
+// app's, and the binding saying no site, which one for an app never does.
+func ofTheApp(ctx context.Context, db *ent.Client, v *ent.Binding, method string, scope pdid.Id) (bool, error) {
+	if v.Edges.Site != nil || scope.Domain() != pd.GroupDomain || !slices.Contains(core.ForAnApp, method) {
+		return false, nil
+	}
+
+	return db.Group.Query().
+		Where(group.IdEQ(scope.Uuid()), group.AppIdEQ(v.AppId), group.DateErasedIsNil()).
+		Exist(ctx)
 }
 
 // siteOf is the site a team or a group is in, and the nil identifier for one in none
@@ -1517,8 +1824,21 @@ func siteOf(ctx context.Context, db *ent.Client, scope pdid.Id) (uuid.UUID, erro
 	return v.SiteId, nil
 }
 
+// appOf is the app a role names the methods of, as a grant says it:
+// [pdid.Nil] for roster's own.
+func appOf(r *ent.Role) pdid.Id {
+	if r.AppId == roster {
+		return pdid.Nil
+	}
+
+	return pdid.Id(r.AppId)
+}
+
+// allows is whether a role of roster's allows `method`. One of an app's allows
+// nothing at roster, whatever it names, which is what every reader of a call
+// to roster here asks.
 func allows(r *ent.Role, method string) bool {
-	if r == nil {
+	if r == nil || r.AppId != roster {
 		return false
 	}
 
@@ -1531,13 +1851,15 @@ func allows(r *ent.Role, method string) bool {
 	return false
 }
 
-// Everywhere is [Everything] without a site or a team: the patterns held
-// through a binding across the whole tenant, for `Holder.Reaches`.
+// Everywhere is [HeldAt] without a site or a team: the patterns held through a
+// binding across the whole tenant, at an app, for `Holder.Reaches` -- and at
+// roster for the rules of `server/core` that ask what somebody holds across
+// it.
 func Everywhere(db *ent.Client, sources ...rbac.Source) core.Everywhere {
 	p := policy{db: db, sources: sources}
 
-	return func(ctx context.Context, who pdid.Id) ([]string, error) {
-		h, err := p.of(ctx, who.Uuid())
+	return func(ctx context.Context, who, of pdid.Id) ([]string, error) {
+		h, err := p.of(ctx, who.Uuid(), of.Uuid())
 		if err != nil {
 			return nil, err
 		}
@@ -1552,17 +1874,27 @@ func Everywhere(db *ent.Client, sources ...rbac.Source) core.Everywhere {
 	}
 }
 
-// Everything is what a caller effectively holds, for `server/me`.
+// Everything is what a caller effectively holds at roster, for `server/me`.
 //
 // The same union the gate enforces, so that what a page shows and what the
 // server allows come from one function rather than two that agree today.
 func Everything(db *ent.Client, sources ...rbac.Source) me.Held {
+	held := HeldAt(db, sources...)
+
+	return func(ctx context.Context, who pdid.Id) ([]string, []pdid.Id, []pdid.Id, bool, error) {
+		return held(ctx, who, pdid.Nil)
+	}
+}
+
+// HeldAt is [Everything] at an app: what somebody holds of the roles that name
+// that app's methods, for `Holder.Reaches`; [pdid.Nil] is roster's.
+func HeldAt(db *ent.Client, sources ...rbac.Source) core.Held {
 	p := policy{db: db, sources: sources}
 
-	return func(ctx context.Context, who pdid.Id) ([]string, []pdid.Id, bool, error) {
-		h, err := p.of(ctx, who.Uuid())
+	return func(ctx context.Context, who, of pdid.Id) ([]string, []pdid.Id, []pdid.Id, bool, error) {
+		h, err := p.of(ctx, who.Uuid(), of.Uuid())
 		if err != nil {
-			return nil, nil, false, err
+			return nil, nil, nil, false, err
 		}
 
 		// The patterns themselves, not what they expand to.
@@ -1596,7 +1928,18 @@ func Everything(db *ent.Client, sources ...rbac.Source) me.Held {
 		slices.SortFunc(ks, func(a, b pdid.Id) int { return bytes.Compare(a.Bytes(), b.Bytes()) })
 		ks = slices.Compact(ks)
 
-		return ms, ks, h.anySite, nil
+		// And the apps what is held for one app is for (`Binding.app`), said
+		// as the sites are. None at an app: a binding for one is roster's.
+		as := make([]pdid.Id, 0)
+		for _, r := range h.reaches {
+			if r.of != uuid.Nil() {
+				as = append(as, pdid.Id(r.of))
+			}
+		}
+		slices.SortFunc(as, func(a, b pdid.Id) int { return bytes.Compare(a.Bytes(), b.Bytes()) })
+		as = slices.Compact(as)
+
+		return ms, ks, as, h.anySite, nil
 	}
 }
 
@@ -1608,7 +1951,10 @@ func configuredGrants(ctx context.Context, db *ent.Client, who uuid.UUID, source
 	if len(sources) == 0 {
 		return nil, nil
 	}
-	h, err := db.Holder.Query().Where(holder.IdEQ(who), holder.DateErasedIsNil()).WithTenant().Only(ctx)
+	h, err := db.Holder.Query().Where(holder.IdEQ(who), holder.DateErasedIsNil()).
+		Select(holder.FieldTenantId).
+		WithTenant(func(q *ent.TenantQuery) { q.Select(enttenant.FieldId) }).
+		Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, nil
 	}

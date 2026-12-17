@@ -43,6 +43,14 @@ import (
 // is no recovery and there should not be one: a wrapped seed a deployment can
 // unwrap without its key is a seed that was not wrapped. What that costs is an
 // operator resetting second factors, which is what D28's surface is for.
+//
+// # What else is sealed with it
+//
+// A badge's PIN (`badge.go`), and a client secret a connection keeps
+// (`server/core/connection.go`): the one secret here that is handed out, to
+// the front door that sends it to the connection's issuer. A key gone costs
+// those too -- a badge enrolled again, and each such secret sent again by
+// whoever has it from their provider.
 
 // ErrNoKey is a deployment asked to hold a seed with nowhere to put it.
 var ErrNoKey = errors.New("vouch: this deployment holds no key to wrap a seed with")
@@ -76,7 +84,10 @@ func NewKeyring(vs []string) (Keyring, error) {
 	for _, v := range vs {
 		name, raw, ok := strings.Cut(v, ":")
 		if !ok || name == "" {
-			return Keyring{}, fmt.Errorf("vouch: a key is `name:base64`, and %q is not", v)
+			// Not said back: what is written where a key belongs is a key,
+			// and this sentence is the process's log.
+			return Keyring{}, errors.New("vouch.keys: a key is written `name:base64`, and one has no name before its colon. " +
+				"it is not said back, since what is written there is the key")
 		}
 
 		b, err := base64.StdEncoding.DecodeString(raw)

@@ -7,7 +7,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/lesomnus/z"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -77,7 +76,7 @@ func TestATenantMadeAtTheOperatorsPortIsWholeOrNotThere(t *testing.T) {
 	second := addHolder(t, ctx, s.Control, controlTenant(t, ctx, s), "second")
 	boundOnControl(t, ctx, s, second.Bytes(), "customers", "/roster.TenantService/*", "/roster.HolderService/*")
 	_, err := s.Control.Ungated.Credential().Set(ctx, app.CredentialSetRequest_builder{
-		Ref: app.HolderRef_builder{Id: second.Bytes()}.Build(), Secret: []byte("a second operator's password"),
+		Holder: app.HolderRef_builder{Id: second.Bytes()}.Build(), Secret: []byte("a second operator's password"),
 	}.Build())
 	x.NoError(err)
 
@@ -239,9 +238,9 @@ func TestTheOperatorsStackWritesAsOneWhatTheDataPlaneDoes(t *testing.T) {
 
 		v, err := operated.Email().Attest(as, app.EmailAttestRequest_builder{
 			Holder:    app.HolderRef_builder{Id: ceo.Bytes()}.Build(),
-			Address:   z.Ptr(theirs),
+			Address:   theirs,
 			VouchedBy: app.IdentityRef_builder{Id: who.GetId()}.Build(),
-			Verified:  z.Ptr(true),
+			Verified:  true,
 		}.Build())
 		x.NoError(err)
 		x.Equal(ceo.Bytes(), v.GetHolder().GetId())

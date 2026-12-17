@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lesomnus/z"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -14,6 +15,7 @@ import (
 	"github.com/lesomnus/payday/pdtest"
 
 	"github.com/lesomnus/roster/cmd"
+	entcredential "github.com/lesomnus/roster/internal/ent/credential"
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/vouch"
 )
@@ -37,7 +39,7 @@ func personOn(t *testing.T, with func(c *cmd.Config)) (*cmd.Server, []byte) {
 
 func setFor(ctx context.Context, s *cmd.Server, who []byte, secret string) error {
 	_, err := s.Ungated.Credential().Set(ctx, app.CredentialSetRequest_builder{
-		Ref: app.HolderRef_builder{Id: who}.Build(), Secret: []byte(secret),
+		Holder: app.HolderRef_builder{Id: who}.Build(), Secret: []byte(secret),
 	}.Build())
 
 	return err
@@ -66,10 +68,14 @@ func TestTheLockoutIsTheDeploymentsNumbers(t *testing.T) {
 	}
 	first := wrong()
 	x.False(first.GetOk())
-	x.Nil(first.GetDateLocked(), "locked one answer early")
+	x.Nil(first.GetDateUnlocked(), "locked one answer early")
 	res := wrong()
-	x.NotNil(res.GetDateLocked(), "two wrong answers did not lock, as the deployment said they should")
-	x.WithinDuration(time.Now().Add(time.Hour), res.GetDateLocked().AsTime(), time.Minute, "locked for the default rather than for what was said")
+	x.NotNil(res.GetDateUnlocked(), "two wrong answers did not lock, as the deployment said they should")
+	x.WithinDuration(time.Now().Add(time.Hour), res.GetDateUnlocked().AsTime(), time.Minute, "locked for the default rather than for what was said")
+	row, err := s.Ent.Credential.Query().Where(entcredential.DateUnlockedNotNil()).Only(ctx)
+	x.NoError(err)
+	x.True(row.DateUnlocked.Equal(res.GetDateUnlocked().AsTime()), "told it opens at %s, and its row says %s",
+		res.GetDateUnlocked().AsTime().Format(time.RFC3339Nano), row.DateUnlocked.Format(time.RFC3339Nano))
 
 	t.Run("and unset is the default", func(t *testing.T) {
 		x := require.New(t)
@@ -105,11 +111,11 @@ func TestTheConsolesSignInCountsByTheDeploymentsLockout(t *testing.T) {
 		x := require.New(t)
 
 		for range 2 {
-			_, err := auth.SignIn(at, app.AuthSignInRequest_builder{Alias: alias, Password: "not it, not it"}.Build())
+			_, err := auth.SignIn(at, app.AuthSignInRequest_builder{Alias: alias, Secret: []byte("not it, not it")}.Build())
 			x.Equal(codes.Unauthenticated, status.Code(err), "%v", err)
 		}
 
-		_, err := auth.SignIn(at, app.AuthSignInRequest_builder{Alias: alias, Password: secret}.Build())
+		_, err := auth.SignIn(at, app.AuthSignInRequest_builder{Alias: alias, Secret: []byte(secret)}.Build())
 		x.Equal(codes.Unauthenticated, status.Code(err),
 			"two wrong passwords did not close the account at this door, as the deployment said they should: %v", err)
 	}
@@ -137,8 +143,8 @@ func TestTheConsolesSignInCountsByTheDeploymentsLockout(t *testing.T) {
 		}.Build())
 		x.NoError(err)
 		x.Len(v.GetCredentials(), 1)
-		x.NotNil(v.GetCredentials()[0].GetDateLocked())
-		x.WithinDuration(time.Now().Add(time.Hour), v.GetCredentials()[0].GetDateLocked().AsTime(), time.Minute)
+		x.NotNil(v.GetCredentials()[0].GetDateUnlocked())
+		x.WithinDuration(time.Now().Add(time.Hour), v.GetCredentials()[0].GetDateUnlocked().AsTime(), time.Minute)
 	})
 
 	t.Run("an operator, at the admin listener", func(t *testing.T) {
@@ -208,9 +214,9 @@ func TestAClosedAccountCostsWhatAWrongPasswordCosts(t *testing.T) {
 	x.NoError(err)
 
 	closed, locked := ask(theirs)
-	x.NotNil(closed.GetDateLocked(), "the account is not closed, so this measured nothing")
+	x.NotNil(closed.GetDateUnlocked(), "the account is not closed, so this measured nothing")
 
-	_, stranger := ask(app.VouchWho_builder{Tenant: "contoso", Alias: "nobody-by-this-name"}.Build())
+	_, stranger := ask(app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build(), Alias: "nobody-by-this-name"}.Build())
 
 	// Not *equal*, which no clock would hold to. A closed account answered
 	// some thirty times sooner; a third is far inside what the same work on

@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/email"
-	"github.com/lesomnus/roster/internal/ent/identity"
+	entemail "github.com/lesomnus/roster/internal/ent/email"
+	entidentity "github.com/lesomnus/roster/internal/ent/identity"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -180,7 +180,7 @@ func (_u *EmailUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(email.Table, email.Columns, sqlgraph.NewFieldSpec(email.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entemail.Table, entemail.Columns, sqlgraph.NewFieldSpec(entemail.FieldId, field.TypeUuid))
 	if ps := _u.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -189,50 +189,50 @@ func (_u *EmailUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 	}
 	if value, ok := _u.mutation.Address(); ok {
-		_spec.SetField(email.FieldAddress, field.TypeString, value)
+		_spec.SetField(entemail.FieldAddress, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(email.FieldAddress); ok {
-		_spec.SetField(email.FieldAddress, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entemail.FieldAddress); ok {
+		_spec.SetField(entemail.FieldAddress, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.DateVerified(); ok {
-		_spec.SetField(email.FieldDateVerified, field.TypeTime, value)
+		_spec.SetField(entemail.FieldDateVerified, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(email.FieldDateVerified); ok {
-		_spec.SetField(email.FieldDateVerified, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entemail.FieldDateVerified); ok {
+		_spec.SetField(entemail.FieldDateVerified, field.TypeTime, e)
 	}
 	if _u.mutation.DateVerifiedCleared() {
-		_spec.ClearField(email.FieldDateVerified, field.TypeTime)
+		_spec.ClearField(entemail.FieldDateVerified, field.TypeTime)
 	}
 	if _u.mutation.EnteredByCleared() {
-		_spec.ClearField(email.FieldEnteredBy, field.TypeBytes)
+		_spec.ClearField(entemail.FieldEnteredBy, field.TypeBytes)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(email.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entemail.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(email.FieldDateUpdated); ok {
-		_spec.SetField(email.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entemail.FieldDateUpdated); ok {
+		_spec.SetField(entemail.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(email.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entemail.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(email.FieldDateErased); ok {
-		_spec.SetField(email.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entemail.FieldDateErased); ok {
+		_spec.SetField(entemail.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(email.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entemail.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(email.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entemail.FieldDateCreated, field.TypeTime)
 	}
 	if _u.mutation.VouchedByCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   email.VouchedByTable,
-			Columns: []string{email.VouchedByColumn},
+			Table:   entemail.VouchedByTable,
+			Columns: []string{entemail.VouchedByColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(identity.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entidentity.FieldId, field.TypeUuid),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -241,11 +241,11 @@ func (_u *EmailUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   email.VouchedByTable,
-			Columns: []string{email.VouchedByColumn},
+			Table:   entemail.VouchedByTable,
+			Columns: []string{entemail.VouchedByColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(identity.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entidentity.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {
@@ -256,7 +256,7 @@ func (_u *EmailUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{email.Label}
+			err = &NotFoundError{entemail.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}
@@ -437,7 +437,7 @@ func (_u *EmailUpdateOne) sqlSave(ctx context.Context) (_node *Email, err error)
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(email.Table, email.Columns, sqlgraph.NewFieldSpec(email.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entemail.Table, entemail.Columns, sqlgraph.NewFieldSpec(entemail.FieldId, field.TypeUuid))
 	id, ok := _u.mutation.Id()
 	if !ok {
 		return nil, &ValidationError{Name: "id", err: errors.New(`ent: missing "Email.id" for update`)}
@@ -445,12 +445,12 @@ func (_u *EmailUpdateOne) sqlSave(ctx context.Context) (_node *Email, err error)
 	_spec.Node.Id.Value = id
 	if fields := _u.fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, email.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entemail.FieldId)
 		for _, f := range fields {
-			if !email.ValidColumn(f) {
+			if !entemail.ValidColumn(f) {
 				return nil, &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 			}
-			if f != email.FieldId {
+			if f != entemail.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, f)
 			}
 		}
@@ -463,50 +463,50 @@ func (_u *EmailUpdateOne) sqlSave(ctx context.Context) (_node *Email, err error)
 		}
 	}
 	if value, ok := _u.mutation.Address(); ok {
-		_spec.SetField(email.FieldAddress, field.TypeString, value)
+		_spec.SetField(entemail.FieldAddress, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(email.FieldAddress); ok {
-		_spec.SetField(email.FieldAddress, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entemail.FieldAddress); ok {
+		_spec.SetField(entemail.FieldAddress, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.DateVerified(); ok {
-		_spec.SetField(email.FieldDateVerified, field.TypeTime, value)
+		_spec.SetField(entemail.FieldDateVerified, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(email.FieldDateVerified); ok {
-		_spec.SetField(email.FieldDateVerified, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entemail.FieldDateVerified); ok {
+		_spec.SetField(entemail.FieldDateVerified, field.TypeTime, e)
 	}
 	if _u.mutation.DateVerifiedCleared() {
-		_spec.ClearField(email.FieldDateVerified, field.TypeTime)
+		_spec.ClearField(entemail.FieldDateVerified, field.TypeTime)
 	}
 	if _u.mutation.EnteredByCleared() {
-		_spec.ClearField(email.FieldEnteredBy, field.TypeBytes)
+		_spec.ClearField(entemail.FieldEnteredBy, field.TypeBytes)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(email.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entemail.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(email.FieldDateUpdated); ok {
-		_spec.SetField(email.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entemail.FieldDateUpdated); ok {
+		_spec.SetField(entemail.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(email.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entemail.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(email.FieldDateErased); ok {
-		_spec.SetField(email.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entemail.FieldDateErased); ok {
+		_spec.SetField(entemail.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(email.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entemail.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(email.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entemail.FieldDateCreated, field.TypeTime)
 	}
 	if _u.mutation.VouchedByCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   email.VouchedByTable,
-			Columns: []string{email.VouchedByColumn},
+			Table:   entemail.VouchedByTable,
+			Columns: []string{entemail.VouchedByColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(identity.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entidentity.FieldId, field.TypeUuid),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -515,11 +515,11 @@ func (_u *EmailUpdateOne) sqlSave(ctx context.Context) (_node *Email, err error)
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   email.VouchedByTable,
-			Columns: []string{email.VouchedByColumn},
+			Table:   entemail.VouchedByTable,
+			Columns: []string{entemail.VouchedByColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(identity.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entidentity.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {
@@ -533,7 +533,7 @@ func (_u *EmailUpdateOne) sqlSave(ctx context.Context) (_node *Email, err error)
 	_spec.ScanValues = _node.scanValues
 	if err = sqlgraph.UpdateNode(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{email.Label}
+			err = &NotFoundError{entemail.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}

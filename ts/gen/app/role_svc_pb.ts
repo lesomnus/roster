@@ -12,6 +12,7 @@ import type { SiteRef, SiteSelect } from "./site_svc_pb.js";
 import { file_app_site_svc_g } from "./site_svc_pb.js";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import { file_orm } from "../orm_pb.js";
 import type { Patch } from "../patch/patch_pb.js";
 import { file_patch_patch } from "../patch/patch_pb.js";
 import type { HolderRef, HolderSelect } from "../roster/payday/holder_svc_pb.js";
@@ -24,7 +25,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/role_svc.g.proto.
  */
 export const file_app_role_svc_g: GenFile = /*@__PURE__*/
-  fileDesc("ChRhcHAvcm9sZV9zdmMuZy5wcm90bxIGcm9zdGVyIsQCCg5Sb2xlQWRkUmVxdWVzdBIKCgJpZBgBIAEoDBIhCgZ0ZW5hbnQYAiABKAsyES5yb3N0ZXIuVGVuYW50UmVmEh0KBHNpdGUYAyABKAsyDy5yb3N0ZXIuU2l0ZVJlZhIUCgVhbGlhcxgEIAEoCUIFqgECCAISEwoEbmFtZRgFIAEoCUIFqgECCAISEwoEZGVzYxgGIAEoCUIFqgECCAISMgoGbGFiZWxzGAcgAygLMiIucm9zdGVyLlJvbGVBZGRSZXF1ZXN0LkxhYmVsc0VudHJ5Eg8KB21ldGhvZHMYCCADKAkSMAoMZGF0ZV9jcmVhdGVkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIlIKDlJvbGVHZXRSZXF1ZXN0EhwKA3JlZhgBIAEoCzIPLnJvc3Rlci5Sb2xlUmVmEiIKBnNlbGVjdBgCIAEoCzISLnJvc3Rlci5Sb2xlU2VsZWN0IkUKB1JvbGVSZWYSDAoCaWQYASABKAxIABIlCgRzbHVnGAQgASgLMhUucm9zdGVyLlJvbGVSZWZCeVNsdWdIAEIFCgNrZXkiQQoNUm9sZVJlZkJ5U2x1ZxINCgVhbGlhcxgEIAEoCRIhCgZ0ZW5hbnQYAiABKAsyES5yb3N0ZXIuVGVuYW50UmVmIu4BCgpSb2xlU2VsZWN0EgsKA2FsbBgBIAEoCBIkCgZ0ZW5hbnQYAiABKAsyFC5yb3N0ZXIuVGVuYW50U2VsZWN0EiAKBHNpdGUYAyABKAsyEi5yb3N0ZXIuU2l0ZVNlbGVjdBINCgVhbGlhcxgEIAEoCBIMCgRuYW1lGAUgASgIEgwKBGRlc2MYBiABKAgSDgoGbGFiZWxzGAcgASgIEg8KB21ldGhvZHMYCCABKAgSFAoMZGF0ZV91cGRhdGVkGA0gASgIEhMKC2RhdGVfZXJhc2VkGA4gASgIEhQKDGRhdGVfY3JlYXRlZBgPIAEoCCKfAgoQUm9sZVBhdGNoUmVxdWVzdBIcCgNyZWYYASABKAsyDy5yb3N0ZXIuUm9sZVJlZhINCgVhbGlhcxgIIAEoCRIMCgRuYW1lGAogASgJEgwKBGRlc2MYDCABKAkSNAoGbGFiZWxzGA4gAygLMiQucm9zdGVyLlJvbGVQYXRjaFJlcXVlc3QuTGFiZWxzRW50cnkSDwoHbWV0aG9kcxgQIAMoCRIwCgxkYXRlX3VwZGF0ZWQYGiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmRhdGVfdXBkYXRlZF9mb3JjZRgbIAEoCBotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIk0KEFJvbGVBcHBseVJlcXVlc3QSHAoDcmVmGAEgASgLMg8ucm9zdGVyLlJvbGVSZWYSGwoFcGF0Y2gYAiABKAsyDC5wYXRjaC5QYXRjaCIjChFSb2xlRXJhc2VSZXNwb25zZRIOCgZlcmFzZWQYASABKAgieQoPUm9sZUxpc3RSZXF1ZXN0EiMKB2ZpbHRlcnMYASADKAsyEi5yb3N0ZXIuUm9sZUZpbHRlchITCgRzaXplGAIgASgFQgWqAQIIAhIUCgVhZnRlchgDIAEoCUIFqgECCAISFgoHcmV2ZXJzZRgEIAEoCEIFqgECCAIiRAoQUm9sZUxpc3RSZXNwb25zZRIbCgVpdGVtcxgBIAMoCzIMLnJvc3Rlci5Sb2xlEhMKBG5leHQYAiABKAlCBaoBAggCImwKClJvbGVGaWx0ZXISHAoDcmVmGAEgASgLMg8ucm9zdGVyLlJvbGVSZWYSIQoGdGVuYW50GAIgASgLMhEucm9zdGVyLlRlbmFudFJlZhIdCgRzaXRlGAMgASgLMg8ucm9zdGVyLlNpdGVSZWYiQQoQUm9sZVdpZGVuUmVxdWVzdBIcCgNyZWYYASABKAsyDy5yb3N0ZXIuUm9sZVJlZhIPCgdtZXRob2RzGAggAygJIkIKEVJvbGVOYXJyb3dSZXF1ZXN0EhwKA3JlZhgBIAEoCzIPLnJvc3Rlci5Sb2xlUmVmEg8KB21ldGhvZHMYCCADKAkiTgoUUm9sZUhhbmRzT3ZlclJlcXVlc3QSDwoHbWV0aG9kcxgIIAMoCRIlCgRoZWxkGAkgASgOMhAucm9zdGVyLlJvbGVIZWxkQgWqAQIIAiI/ChVSb2xlSGFuZHNPdmVyUmVzcG9uc2USJgoGZ3JhbnRzGAggAygLMhYucm9zdGVyLlJvbGVIYW5kZWRPdmVyImsKDlJvbGVIYW5kZWRPdmVyEhQKBWdyYW50GAQgASgJQgWqAQIIAhIPCgdtZXRob2RzGAggAygJEhcKCHJlYWRzX2FzGAkgASgJQgWqAQIIAhIZCgpoYW5kc19vdmVyGAogASgJQgWqAQIIAiK5AgoRQmluZGluZ0FkZFJlcXVlc3QSCgoCaWQYASABKAwSHQoEcm9sZRgCIAEoCzIPLnJvc3Rlci5Sb2xlUmVmEh0KBHNpdGUYAyABKAsyDy5yb3N0ZXIuU2l0ZVJlZhIhCgZob2xkZXIYCCABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEh8KBWdyb3VwGAkgASgLMhAucm9zdGVyLkdyb3VwUmVmEjUKBmxhYmVscxgHIAMoCzIlLnJvc3Rlci5CaW5kaW5nQWRkUmVxdWVzdC5MYWJlbHNFbnRyeRIwCgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wGi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiWwoRQmluZGluZ0dldFJlcXVlc3QSHwoDcmVmGAEgASgLMhIucm9zdGVyLkJpbmRpbmdSZWYSJQoGc2VsZWN0GAIgASgLMhUucm9zdGVyLkJpbmRpbmdTZWxlY3QiIQoKQmluZGluZ1JlZhIMCgJpZBgBIAEoDEgAQgUKA2tleSL7AQoNQmluZGluZ1NlbGVjdBILCgNhbGwYASABKAgSIAoEcm9sZRgCIAEoCzISLnJvc3Rlci5Sb2xlU2VsZWN0EiAKBHNpdGUYAyABKAsyEi5yb3N0ZXIuU2l0ZVNlbGVjdBIkCgZob2xkZXIYCCABKAsyFC5yb3N0ZXIuSG9sZGVyU2VsZWN0EiIKBWdyb3VwGAkgASgLMhMucm9zdGVyLkdyb3VwU2VsZWN0Eg4KBmxhYmVscxgHIAEoCBIUCgxkYXRlX3VwZGF0ZWQYDSABKAgSEwoLZGF0ZV9lcmFzZWQYDiABKAgSFAoMZGF0ZV9jcmVhdGVkGA8gASgIIuwBChNCaW5kaW5nUGF0Y2hSZXF1ZXN0Eh8KA3JlZhgBIAEoCzISLnJvc3Rlci5CaW5kaW5nUmVmEjcKBmxhYmVscxgOIAMoCzInLnJvc3Rlci5CaW5kaW5nUGF0Y2hSZXF1ZXN0LkxhYmVsc0VudHJ5EjAKDGRhdGVfdXBkYXRlZBgaIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZGF0ZV91cGRhdGVkX2ZvcmNlGBsgASgIGi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiUwoTQmluZGluZ0FwcGx5UmVxdWVzdBIfCgNyZWYYASABKAsyEi5yb3N0ZXIuQmluZGluZ1JlZhIbCgVwYXRjaBgCIAEoCzIMLnBhdGNoLlBhdGNoIiYKFEJpbmRpbmdFcmFzZVJlc3BvbnNlEg4KBmVyYXNlZBgBIAEoCCJ/ChJCaW5kaW5nTGlzdFJlcXVlc3QSJgoHZmlsdGVycxgBIAMoCzIVLnJvc3Rlci5CaW5kaW5nRmlsdGVyEhMKBHNpemUYAiABKAVCBaoBAggCEhQKBWFmdGVyGAMgASgJQgWqAQIIAhIWCgdyZXZlcnNlGAQgASgIQgWqAQIIAiJKChNCaW5kaW5nTGlzdFJlc3BvbnNlEh4KBWl0ZW1zGAEgAygLMg8ucm9zdGVyLkJpbmRpbmcSEwoEbmV4dBgCIAEoCUIFqgECCAIisgEKDUJpbmRpbmdGaWx0ZXISHwoDcmVmGAEgASgLMhIucm9zdGVyLkJpbmRpbmdSZWYSHQoEcm9sZRgCIAEoCzIPLnJvc3Rlci5Sb2xlUmVmEiEKBmhvbGRlchgDIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSHwoFZ3JvdXAYBCABKAsyEC5yb3N0ZXIuR3JvdXBSZWYSHQoEc2l0ZRgFIAEoCzIPLnJvc3Rlci5TaXRlUmVmKnYKCFJvbGVIZWxkEhkKFVJPTEVfSEVMRF9VTlNQRUNJRklFRBAAEh8KG1JPTEVfSEVMRF9BQ1JPU1NfVEhFX1RFTkFOVBABEhcKE1JPTEVfSEVMRF9JTl9BX1NJVEUQAhIVChFST0xFX0hFTERfTk9XSEVSRRADMucDCgtSb2xlU2VydmljZRIrCgNBZGQSFi5yb3N0ZXIuUm9sZUFkZFJlcXVlc3QaDC5yb3N0ZXIuUm9sZRIrCgNHZXQSFi5yb3N0ZXIuUm9sZUdldFJlcXVlc3QaDC5yb3N0ZXIuUm9sZRIvCgVQYXRjaBIYLnJvc3Rlci5Sb2xlUGF0Y2hSZXF1ZXN0Ggwucm9zdGVyLlJvbGUSLwoFQXBwbHkSGC5yb3N0ZXIuUm9sZUFwcGx5UmVxdWVzdBoMLnJvc3Rlci5Sb2xlEjMKBUVyYXNlEg8ucm9zdGVyLlJvbGVSZWYaGS5yb3N0ZXIuUm9sZUVyYXNlUmVzcG9uc2USOQoETGlzdBIXLnJvc3Rlci5Sb2xlTGlzdFJlcXVlc3QaGC5yb3N0ZXIuUm9sZUxpc3RSZXNwb25zZRIvCgVXaWRlbhIYLnJvc3Rlci5Sb2xlV2lkZW5SZXF1ZXN0Ggwucm9zdGVyLlJvbGUSMQoGTmFycm93Ehkucm9zdGVyLlJvbGVOYXJyb3dSZXF1ZXN0Ggwucm9zdGVyLlJvbGUSSAoJSGFuZHNPdmVyEhwucm9zdGVyLlJvbGVIYW5kc092ZXJSZXF1ZXN0Gh0ucm9zdGVyLlJvbGVIYW5kc092ZXJSZXNwb25zZTLgAgoOQmluZGluZ1NlcnZpY2USMQoDQWRkEhkucm9zdGVyLkJpbmRpbmdBZGRSZXF1ZXN0Gg8ucm9zdGVyLkJpbmRpbmcSMQoDR2V0Ehkucm9zdGVyLkJpbmRpbmdHZXRSZXF1ZXN0Gg8ucm9zdGVyLkJpbmRpbmcSNQoFUGF0Y2gSGy5yb3N0ZXIuQmluZGluZ1BhdGNoUmVxdWVzdBoPLnJvc3Rlci5CaW5kaW5nEjUKBUFwcGx5Ehsucm9zdGVyLkJpbmRpbmdBcHBseVJlcXVlc3QaDy5yb3N0ZXIuQmluZGluZxI5CgVFcmFzZRISLnJvc3Rlci5CaW5kaW5nUmVmGhwucm9zdGVyLkJpbmRpbmdFcmFzZVJlc3BvbnNlEj8KBExpc3QSGi5yb3N0ZXIuQmluZGluZ0xpc3RSZXF1ZXN0Ghsucm9zdGVyLkJpbmRpbmdMaXN0UmVzcG9uc2VCIVofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cmIIZWRpdGlvbnNw6Ac", [file_app_group_svc_g, file_app_role, file_app_site_svc_g, file_google_protobuf_timestamp, file_patch_patch, file_roster_payday_holder_svc_g, file_roster_payday_tenant_svc_g]);
+  fileDesc("ChRhcHAvcm9sZV9zdmMuZy5wcm90bxIGcm9zdGVyIuwCCg5Sb2xlQWRkUmVxdWVzdBISCgJpZBgBIAEoDEIG6oIWAhBAEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSHQoEc2l0ZRgDIAEoCzIPLnJvc3Rlci5TaXRlUmVmEhQKBWFsaWFzGAQgASgJQgWqAQIIAhITCgRuYW1lGAUgASgJQgWqAQIIAhITCgRkZXNjGAYgASgJQgWqAQIIAhIyCgZsYWJlbHMYByADKAsyIi5yb3N0ZXIuUm9sZUFkZFJlcXVlc3QuTGFiZWxzRW50cnkSDwoHbWV0aG9kcxgIIAMoCRIeCgNhcHAYCSABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEjAKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJSCg5Sb2xlR2V0UmVxdWVzdBIcCgNyZWYYASABKAsyDy5yb3N0ZXIuUm9sZVJlZhIiCgZzZWxlY3QYAiABKAsyEi5yb3N0ZXIuUm9sZVNlbGVjdCJNCgdSb2xlUmVmEhQKAmlkGAEgASgMQgbqghYCEEBIABIlCgRzbHVnGAQgASgLMhUucm9zdGVyLlJvbGVSZWZCeVNsdWdIAEIFCgNrZXkiQQoNUm9sZVJlZkJ5U2x1ZxINCgVhbGlhcxgEIAEoCRIhCgZ0ZW5hbnQYAiABKAsyES5yb3N0ZXIuVGVuYW50UmVmIpECCgpSb2xlU2VsZWN0EgsKA2FsbBgBIAEoCBIkCgZ0ZW5hbnQYAiABKAsyFC5yb3N0ZXIuVGVuYW50U2VsZWN0EiAKBHNpdGUYAyABKAsyEi5yb3N0ZXIuU2l0ZVNlbGVjdBINCgVhbGlhcxgEIAEoCBIMCgRuYW1lGAUgASgIEgwKBGRlc2MYBiABKAgSDgoGbGFiZWxzGAcgASgIEg8KB21ldGhvZHMYCCABKAgSIQoDYXBwGAkgASgLMhQucm9zdGVyLkhvbGRlclNlbGVjdBIUCgxkYXRlX3VwZGF0ZWQYDSABKAgSEwoLZGF0ZV9lcmFzZWQYDiABKAgSFAoMZGF0ZV9jcmVhdGVkGA8gASgIIp8CChBSb2xlUGF0Y2hSZXF1ZXN0EhwKA3JlZhgBIAEoCzIPLnJvc3Rlci5Sb2xlUmVmEg0KBWFsaWFzGAggASgJEgwKBG5hbWUYCiABKAkSDAoEZGVzYxgMIAEoCRI0CgZsYWJlbHMYDiADKAsyJC5yb3N0ZXIuUm9sZVBhdGNoUmVxdWVzdC5MYWJlbHNFbnRyeRIPCgdtZXRob2RzGBAgAygJEjAKDGRhdGVfdXBkYXRlZBgaIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZGF0ZV91cGRhdGVkX2ZvcmNlGBsgASgIGi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiTQoQUm9sZUFwcGx5UmVxdWVzdBIcCgNyZWYYASABKAsyDy5yb3N0ZXIuUm9sZVJlZhIbCgVwYXRjaBgCIAEoCzIMLnBhdGNoLlBhdGNoIiMKEVJvbGVFcmFzZVJlc3BvbnNlEg4KBmVyYXNlZBgBIAEoCCKdAQoPUm9sZUxpc3RSZXF1ZXN0EiMKB2ZpbHRlcnMYASADKAsyEi5yb3N0ZXIuUm9sZUZpbHRlchITCgRzaXplGAIgASgFQgWqAQIIAhIUCgVhZnRlchgDIAEoCUIFqgECCAISFgoHcmV2ZXJzZRgEIAEoCEIFqgECCAISIgoGc2VsZWN0GAYgASgLMhIucm9zdGVyLlJvbGVTZWxlY3QiRAoQUm9sZUxpc3RSZXNwb25zZRIbCgVpdGVtcxgBIAMoCzIMLnJvc3Rlci5Sb2xlEhMKBG5leHQYAiABKAlCBaoBAggCIowBCgpSb2xlRmlsdGVyEhwKA3JlZhgBIAEoCzIPLnJvc3Rlci5Sb2xlUmVmEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSHQoEc2l0ZRgDIAEoCzIPLnJvc3Rlci5TaXRlUmVmEh4KA2FwcBgEIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYiQQoQUm9sZVdpZGVuUmVxdWVzdBIcCgNyZWYYASABKAsyDy5yb3N0ZXIuUm9sZVJlZhIPCgdtZXRob2RzGAggAygJIkIKEVJvbGVOYXJyb3dSZXF1ZXN0EhwKA3JlZhgBIAEoCzIPLnJvc3Rlci5Sb2xlUmVmEg8KB21ldGhvZHMYCCADKAkiTgoUUm9sZUhhbmRzT3ZlclJlcXVlc3QSDwoHbWV0aG9kcxgIIAMoCRIlCgRoZWxkGAkgASgOMhAucm9zdGVyLlJvbGVIZWxkQgWqAQIIAiI/ChVSb2xlSGFuZHNPdmVyUmVzcG9uc2USJgoGZ3JhbnRzGAggAygLMhYucm9zdGVyLlJvbGVIYW5kZWRPdmVyImsKDlJvbGVIYW5kZWRPdmVyEhQKBWdyYW50GAQgASgJQgWqAQIIAhIPCgdtZXRob2RzGAggAygJEhcKCHJlYWRzX2FzGAkgASgJQgWqAQIIAhIZCgpoYW5kc19vdmVyGAogASgJQgWqAQIIAiLhAgoRQmluZGluZ0FkZFJlcXVlc3QSEgoCaWQYASABKAxCBuqCFgIQQBIdCgRyb2xlGAIgASgLMg8ucm9zdGVyLlJvbGVSZWYSHQoEc2l0ZRgDIAEoCzIPLnJvc3Rlci5TaXRlUmVmEiEKBmhvbGRlchgIIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSHwoFZ3JvdXAYCSABKAsyEC5yb3N0ZXIuR3JvdXBSZWYSHgoDYXBwGAogASgLMhEucm9zdGVyLkhvbGRlclJlZhI1CgZsYWJlbHMYByADKAsyJS5yb3N0ZXIuQmluZGluZ0FkZFJlcXVlc3QuTGFiZWxzRW50cnkSMAoMZGF0ZV9jcmVhdGVkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIlsKEUJpbmRpbmdHZXRSZXF1ZXN0Eh8KA3JlZhgBIAEoCzISLnJvc3Rlci5CaW5kaW5nUmVmEiUKBnNlbGVjdBgCIAEoCzIVLnJvc3Rlci5CaW5kaW5nU2VsZWN0IikKCkJpbmRpbmdSZWYSFAoCaWQYASABKAxCBuqCFgIQQEgAQgUKA2tleSKeAgoNQmluZGluZ1NlbGVjdBILCgNhbGwYASABKAgSIAoEcm9sZRgCIAEoCzISLnJvc3Rlci5Sb2xlU2VsZWN0EiAKBHNpdGUYAyABKAsyEi5yb3N0ZXIuU2l0ZVNlbGVjdBIkCgZob2xkZXIYCCABKAsyFC5yb3N0ZXIuSG9sZGVyU2VsZWN0EiIKBWdyb3VwGAkgASgLMhMucm9zdGVyLkdyb3VwU2VsZWN0EiEKA2FwcBgKIAEoCzIULnJvc3Rlci5Ib2xkZXJTZWxlY3QSDgoGbGFiZWxzGAcgASgIEhQKDGRhdGVfdXBkYXRlZBgNIAEoCBITCgtkYXRlX2VyYXNlZBgOIAEoCBIUCgxkYXRlX2NyZWF0ZWQYDyABKAgi7AEKE0JpbmRpbmdQYXRjaFJlcXVlc3QSHwoDcmVmGAEgASgLMhIucm9zdGVyLkJpbmRpbmdSZWYSNwoGbGFiZWxzGA4gAygLMicucm9zdGVyLkJpbmRpbmdQYXRjaFJlcXVlc3QuTGFiZWxzRW50cnkSMAoMZGF0ZV91cGRhdGVkGBogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIaChJkYXRlX3VwZGF0ZWRfZm9yY2UYGyABKAgaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASImChRCaW5kaW5nRXJhc2VSZXNwb25zZRIOCgZlcmFzZWQYASABKAgipgEKEkJpbmRpbmdMaXN0UmVxdWVzdBImCgdmaWx0ZXJzGAEgAygLMhUucm9zdGVyLkJpbmRpbmdGaWx0ZXISEwoEc2l6ZRgCIAEoBUIFqgECCAISFAoFYWZ0ZXIYAyABKAlCBaoBAggCEhYKB3JldmVyc2UYBCABKAhCBaoBAggCEiUKBnNlbGVjdBgGIAEoCzIVLnJvc3Rlci5CaW5kaW5nU2VsZWN0IkoKE0JpbmRpbmdMaXN0UmVzcG9uc2USHgoFaXRlbXMYASADKAsyDy5yb3N0ZXIuQmluZGluZxITCgRuZXh0GAIgASgJQgWqAQIIAiLSAQoNQmluZGluZ0ZpbHRlchIfCgNyZWYYASABKAsyEi5yb3N0ZXIuQmluZGluZ1JlZhIdCgRyb2xlGAIgASgLMg8ucm9zdGVyLlJvbGVSZWYSIQoGaG9sZGVyGAMgASgLMhEucm9zdGVyLkhvbGRlclJlZhIfCgVncm91cBgEIAEoCzIQLnJvc3Rlci5Hcm91cFJlZhIdCgRzaXRlGAUgASgLMg8ucm9zdGVyLlNpdGVSZWYSHgoDYXBwGAYgASgLMhEucm9zdGVyLkhvbGRlclJlZip2CghSb2xlSGVsZBIZChVST0xFX0hFTERfVU5TUEVDSUZJRUQQABIfChtST0xFX0hFTERfQUNST1NTX1RIRV9URU5BTlQQARIXChNST0xFX0hFTERfSU5fQV9TSVRFEAISFQoRUk9MRV9IRUxEX05PV0hFUkUQAzLnAwoLUm9sZVNlcnZpY2USKwoDQWRkEhYucm9zdGVyLlJvbGVBZGRSZXF1ZXN0Ggwucm9zdGVyLlJvbGUSKwoDR2V0EhYucm9zdGVyLlJvbGVHZXRSZXF1ZXN0Ggwucm9zdGVyLlJvbGUSLwoFUGF0Y2gSGC5yb3N0ZXIuUm9sZVBhdGNoUmVxdWVzdBoMLnJvc3Rlci5Sb2xlEi8KBUFwcGx5Ehgucm9zdGVyLlJvbGVBcHBseVJlcXVlc3QaDC5yb3N0ZXIuUm9sZRIzCgVFcmFzZRIPLnJvc3Rlci5Sb2xlUmVmGhkucm9zdGVyLlJvbGVFcmFzZVJlc3BvbnNlEjkKBExpc3QSFy5yb3N0ZXIuUm9sZUxpc3RSZXF1ZXN0Ghgucm9zdGVyLlJvbGVMaXN0UmVzcG9uc2USLwoFV2lkZW4SGC5yb3N0ZXIuUm9sZVdpZGVuUmVxdWVzdBoMLnJvc3Rlci5Sb2xlEjEKBk5hcnJvdxIZLnJvc3Rlci5Sb2xlTmFycm93UmVxdWVzdBoMLnJvc3Rlci5Sb2xlEkgKCUhhbmRzT3ZlchIcLnJvc3Rlci5Sb2xlSGFuZHNPdmVyUmVxdWVzdBodLnJvc3Rlci5Sb2xlSGFuZHNPdmVyUmVzcG9uc2UyqQIKDkJpbmRpbmdTZXJ2aWNlEjEKA0FkZBIZLnJvc3Rlci5CaW5kaW5nQWRkUmVxdWVzdBoPLnJvc3Rlci5CaW5kaW5nEjEKA0dldBIZLnJvc3Rlci5CaW5kaW5nR2V0UmVxdWVzdBoPLnJvc3Rlci5CaW5kaW5nEjUKBVBhdGNoEhsucm9zdGVyLkJpbmRpbmdQYXRjaFJlcXVlc3QaDy5yb3N0ZXIuQmluZGluZxI5CgVFcmFzZRISLnJvc3Rlci5CaW5kaW5nUmVmGhwucm9zdGVyLkJpbmRpbmdFcmFzZVJlc3BvbnNlEj8KBExpc3QSGi5yb3N0ZXIuQmluZGluZ0xpc3RSZXF1ZXN0Ghsucm9zdGVyLkJpbmRpbmdMaXN0UmVzcG9uc2VCIVofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cmIIZWRpdGlvbnNw6Ac", [file_app_group_svc_g, file_app_role, file_app_site_svc_g, file_google_protobuf_timestamp, file_orm, file_patch_patch, file_roster_payday_holder_svc_g, file_roster_payday_tenant_svc_g]);
 
 /**
  * @generated from message roster.RoleAddRequest
@@ -69,6 +70,11 @@ export type RoleAddRequest = Message<"roster.RoleAddRequest"> & {
    * @generated from field: repeated string methods = 8;
    */
   methods: string[];
+
+  /**
+   * @generated from field: roster.HolderRef app = 9;
+   */
+  app?: HolderRef | undefined;
 
   /**
    * @generated from field: google.protobuf.Timestamp date_created = 15;
@@ -199,6 +205,11 @@ export type RoleSelect = Message<"roster.RoleSelect"> & {
    * @generated from field: bool methods = 8;
    */
   methods: boolean;
+
+  /**
+   * @generated from field: roster.HolderSelect app = 9;
+   */
+  app?: HolderSelect | undefined;
 
   /**
    * @generated from field: bool date_updated = 13;
@@ -374,6 +385,20 @@ export type RoleListRequest = Message<"roster.RoleListRequest"> & {
    * @generated from field: bool reverse = 4 [features.field_presence = IMPLICIT];
    */
   reverse: boolean;
+
+  /**
+   * Which fields of each row to answer with, and which edges filled and how
+   * deep, as a Get's select says it. Unset is what a list answers without
+   * one. Each row is read as a Get of it with this select would read it, each
+   * edge through what the caller may see of its entity; a list costs one
+   * read for the rows and one for each edge selected, at any depth, however
+   * many rows the page holds.
+   *
+   * Field 6 in every entity: 5 is the order's, declared or not.
+   *
+   * @generated from field: roster.RoleSelect select = 6;
+   */
+  select?: RoleSelect | undefined;
 };
 
 /**
@@ -431,6 +456,11 @@ export type RoleFilter = Message<"roster.RoleFilter"> & {
    * @generated from field: roster.SiteRef site = 3;
    */
   site?: SiteRef | undefined;
+
+  /**
+   * @generated from field: roster.HolderRef app = 4;
+   */
+  app?: HolderRef | undefined;
 };
 
 /**
@@ -522,8 +552,9 @@ export const RoleHandsOverRequestSchema: GenMessage<RoleHandsOverRequest> = /*@_
  */
 export type RoleHandsOverResponse = Message<"roster.RoleHandsOverResponse"> & {
   /**
-   * One for each grant the methods reach, in the order of the page. Empty is
-   * a list that means what it says.
+   * One for each grant the methods reach, in the order of the page, or one
+   * alone where a method is all of roster. Empty is a list that means what it
+   * says.
    *
    * @generated from field: repeated roster.RoleHandedOver grants = 8;
    */
@@ -553,8 +584,13 @@ export type RoleHandedOver = Message<"roster.RoleHandedOver"> & {
   grant: string;
 
   /**
-   * Which of the methods asked about reach it, as they were written -- so
-   * `/roster.*\/*` is answered here for every grant it covers.
+   * Its own methods that those asked about cover, by their whole names: a
+   * pattern is not what the grant reads as, so `/roster.CredentialService/*`
+   * is answered `CredentialService/Issue`, `/Enrol` and `/Unlock` here. For
+   * the grant that is a pattern (`a-pattern`), the patterns asked about, as
+   * they were written. A method that covers every grant of the page --
+   * `/roster.*\/*` -- is answered that one grant alone, which says how many
+   * others it holds.
    *
    * @generated from field: repeated string methods = 8;
    */
@@ -610,6 +646,11 @@ export type BindingAddRequest = Message<"roster.BindingAddRequest"> & {
    * @generated from field: roster.GroupRef group = 9;
    */
   group?: GroupRef | undefined;
+
+  /**
+   * @generated from field: roster.HolderRef app = 10;
+   */
+  app?: HolderRef | undefined;
 
   /**
    * @generated from field: map<string, string> labels = 7;
@@ -704,6 +745,11 @@ export type BindingSelect = Message<"roster.BindingSelect"> & {
   group?: GroupSelect | undefined;
 
   /**
+   * @generated from field: roster.HolderSelect app = 10;
+   */
+  app?: HolderSelect | undefined;
+
+  /**
    * @generated from field: bool labels = 7;
    */
   labels: boolean;
@@ -778,28 +824,6 @@ export const BindingPatchRequestSchema: GenMessage<BindingPatchRequest> = /*@__P
   messageDesc(file_app_role_svc_g, 20);
 
 /**
- * @generated from message roster.BindingApplyRequest
- */
-export type BindingApplyRequest = Message<"roster.BindingApplyRequest"> & {
-  /**
-   * @generated from field: roster.BindingRef ref = 1;
-   */
-  ref?: BindingRef | undefined;
-
-  /**
-   * @generated from field: patch.Patch patch = 2;
-   */
-  patch?: Patch | undefined;
-};
-
-/**
- * Describes the message roster.BindingApplyRequest.
- * Use `create(BindingApplyRequestSchema)` to create a new message.
- */
-export const BindingApplyRequestSchema: GenMessage<BindingApplyRequest> = /*@__PURE__*/
-  messageDesc(file_app_role_svc_g, 21);
-
-/**
  * @generated from message roster.BindingEraseResponse
  */
 export type BindingEraseResponse = Message<"roster.BindingEraseResponse"> & {
@@ -820,7 +844,7 @@ export type BindingEraseResponse = Message<"roster.BindingEraseResponse"> & {
  * Use `create(BindingEraseResponseSchema)` to create a new message.
  */
 export const BindingEraseResponseSchema: GenMessage<BindingEraseResponse> = /*@__PURE__*/
-  messageDesc(file_app_role_svc_g, 22);
+  messageDesc(file_app_role_svc_g, 21);
 
 /**
  * @generated from message roster.BindingListRequest
@@ -862,6 +886,20 @@ export type BindingListRequest = Message<"roster.BindingListRequest"> & {
    * @generated from field: bool reverse = 4 [features.field_presence = IMPLICIT];
    */
   reverse: boolean;
+
+  /**
+   * Which fields of each row to answer with, and which edges filled and how
+   * deep, as a Get's select says it. Unset is what a list answers without
+   * one. Each row is read as a Get of it with this select would read it, each
+   * edge through what the caller may see of its entity; a list costs one
+   * read for the rows and one for each edge selected, at any depth, however
+   * many rows the page holds.
+   *
+   * Field 6 in every entity: 5 is the order's, declared or not.
+   *
+   * @generated from field: roster.BindingSelect select = 6;
+   */
+  select?: BindingSelect | undefined;
 };
 
 /**
@@ -869,7 +907,7 @@ export type BindingListRequest = Message<"roster.BindingListRequest"> & {
  * Use `create(BindingListRequestSchema)` to create a new message.
  */
 export const BindingListRequestSchema: GenMessage<BindingListRequest> = /*@__PURE__*/
-  messageDesc(file_app_role_svc_g, 23);
+  messageDesc(file_app_role_svc_g, 22);
 
 /**
  * @generated from message roster.BindingListResponse
@@ -899,7 +937,7 @@ export type BindingListResponse = Message<"roster.BindingListResponse"> & {
  * Use `create(BindingListResponseSchema)` to create a new message.
  */
 export const BindingListResponseSchema: GenMessage<BindingListResponse> = /*@__PURE__*/
-  messageDesc(file_app_role_svc_g, 24);
+  messageDesc(file_app_role_svc_g, 23);
 
 /**
  * @generated from message roster.BindingFilter
@@ -929,6 +967,11 @@ export type BindingFilter = Message<"roster.BindingFilter"> & {
    * @generated from field: roster.SiteRef site = 5;
    */
   site?: SiteRef | undefined;
+
+  /**
+   * @generated from field: roster.HolderRef app = 6;
+   */
+  app?: HolderRef | undefined;
 };
 
 /**
@@ -936,7 +979,7 @@ export type BindingFilter = Message<"roster.BindingFilter"> & {
  * Use `create(BindingFilterSchema)` to create a new message.
  */
 export const BindingFilterSchema: GenMessage<BindingFilter> = /*@__PURE__*/
-  messageDesc(file_app_role_svc_g, 25);
+  messageDesc(file_app_role_svc_g, 24);
 
 /**
  * RoleHeld is where a role's methods are held, which is what decides who a
@@ -1181,16 +1224,6 @@ export const BindingService: GenService<{
   patch: {
     methodKind: "unary";
     input: typeof BindingPatchRequestSchema;
-    output: typeof BindingSchema;
-  },
-  /**
-   * Apply applies a patch document to an existing Binding
-   *
-   * @generated from rpc roster.BindingService.Apply
-   */
-  apply: {
-    methodKind: "unary";
-    input: typeof BindingApplyRequestSchema;
     output: typeof BindingSchema;
   },
   /**

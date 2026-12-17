@@ -8,6 +8,7 @@ package rstr
 
 import (
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
+	_ "github.com/protobuf-orm/protobuf-orm/ormpb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -88,6 +89,7 @@ type RoleAddRequest struct {
 	xxx_hidden_Desc        string                 `protobuf:"bytes,6,opt,name=desc"`
 	xxx_hidden_Labels      map[string]string      `protobuf:"bytes,7,rep,name=labels" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	xxx_hidden_Methods     []string               `protobuf:"bytes,8,rep,name=methods"`
+	xxx_hidden_App         *HolderRef             `protobuf:"bytes,9,opt,name=app"`
 	xxx_hidden_DateCreated *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
@@ -176,6 +178,13 @@ func (x *RoleAddRequest) GetMethods() []string {
 	return nil
 }
 
+func (x *RoleAddRequest) GetApp() *HolderRef {
+	if x != nil {
+		return x.xxx_hidden_App
+	}
+	return nil
+}
+
 func (x *RoleAddRequest) GetDateCreated() *timestamppb.Timestamp {
 	if x != nil {
 		return x.xxx_hidden_DateCreated
@@ -188,7 +197,7 @@ func (x *RoleAddRequest) SetId(v []byte) {
 		v = []byte{}
 	}
 	x.xxx_hidden_Id = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 10)
 }
 
 func (x *RoleAddRequest) SetTenant(v *TenantRef) {
@@ -219,6 +228,10 @@ func (x *RoleAddRequest) SetMethods(v []string) {
 	x.xxx_hidden_Methods = v
 }
 
+func (x *RoleAddRequest) SetApp(v *HolderRef) {
+	x.xxx_hidden_App = v
+}
+
 func (x *RoleAddRequest) SetDateCreated(v *timestamppb.Timestamp) {
 	x.xxx_hidden_DateCreated = v
 }
@@ -244,6 +257,13 @@ func (x *RoleAddRequest) HasSite() bool {
 	return x.xxx_hidden_Site != nil
 }
 
+func (x *RoleAddRequest) HasApp() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_App != nil
+}
+
 func (x *RoleAddRequest) HasDateCreated() bool {
 	if x == nil {
 		return false
@@ -264,6 +284,10 @@ func (x *RoleAddRequest) ClearSite() {
 	x.xxx_hidden_Site = nil
 }
 
+func (x *RoleAddRequest) ClearApp() {
+	x.xxx_hidden_App = nil
+}
+
 func (x *RoleAddRequest) ClearDateCreated() {
 	x.xxx_hidden_DateCreated = nil
 }
@@ -279,6 +303,7 @@ type RoleAddRequest_builder struct {
 	Desc        string
 	Labels      map[string]string
 	Methods     []string
+	App         *HolderRef
 	DateCreated *timestamppb.Timestamp
 }
 
@@ -287,7 +312,7 @@ func (b0 RoleAddRequest_builder) Build() *RoleAddRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 10)
 		x.xxx_hidden_Id = b.Id
 	}
 	x.xxx_hidden_Tenant = b.Tenant
@@ -297,6 +322,7 @@ func (b0 RoleAddRequest_builder) Build() *RoleAddRequest {
 	x.xxx_hidden_Desc = b.Desc
 	x.xxx_hidden_Labels = b.Labels
 	x.xxx_hidden_Methods = b.Methods
+	x.xxx_hidden_App = b.App
 	x.xxx_hidden_DateCreated = b.DateCreated
 	return m0
 }
@@ -677,6 +703,7 @@ type RoleSelect struct {
 	xxx_hidden_Desc        bool                   `protobuf:"varint,6,opt,name=desc"`
 	xxx_hidden_Labels      bool                   `protobuf:"varint,7,opt,name=labels"`
 	xxx_hidden_Methods     bool                   `protobuf:"varint,8,opt,name=methods"`
+	xxx_hidden_App         *HolderSelect          `protobuf:"bytes,9,opt,name=app"`
 	xxx_hidden_DateUpdated bool                   `protobuf:"varint,13,opt,name=date_updated,json=dateUpdated"`
 	xxx_hidden_DateErased  bool                   `protobuf:"varint,14,opt,name=date_erased,json=dateErased"`
 	xxx_hidden_DateCreated bool                   `protobuf:"varint,15,opt,name=date_created,json=dateCreated"`
@@ -767,6 +794,13 @@ func (x *RoleSelect) GetMethods() bool {
 	return false
 }
 
+func (x *RoleSelect) GetApp() *HolderSelect {
+	if x != nil {
+		return x.xxx_hidden_App
+	}
+	return nil
+}
+
 func (x *RoleSelect) GetDateUpdated() bool {
 	if x != nil {
 		return x.xxx_hidden_DateUpdated
@@ -790,7 +824,7 @@ func (x *RoleSelect) GetDateCreated() bool {
 
 func (x *RoleSelect) SetAll(v bool) {
 	x.xxx_hidden_All = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 12)
 }
 
 func (x *RoleSelect) SetTenant(v *TenantSelect) {
@@ -803,42 +837,46 @@ func (x *RoleSelect) SetSite(v *SiteSelect) {
 
 func (x *RoleSelect) SetAlias(v bool) {
 	x.xxx_hidden_Alias = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 12)
 }
 
 func (x *RoleSelect) SetName(v bool) {
 	x.xxx_hidden_Name = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 12)
 }
 
 func (x *RoleSelect) SetDesc(v bool) {
 	x.xxx_hidden_Desc = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 12)
 }
 
 func (x *RoleSelect) SetLabels(v bool) {
 	x.xxx_hidden_Labels = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 12)
 }
 
 func (x *RoleSelect) SetMethods(v bool) {
 	x.xxx_hidden_Methods = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 12)
+}
+
+func (x *RoleSelect) SetApp(v *HolderSelect) {
+	x.xxx_hidden_App = v
 }
 
 func (x *RoleSelect) SetDateUpdated(v bool) {
 	x.xxx_hidden_DateUpdated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 12)
 }
 
 func (x *RoleSelect) SetDateErased(v bool) {
 	x.xxx_hidden_DateErased = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 12)
 }
 
 func (x *RoleSelect) SetDateCreated(v bool) {
 	x.xxx_hidden_DateCreated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 12)
 }
 
 func (x *RoleSelect) HasAll() bool {
@@ -897,25 +935,32 @@ func (x *RoleSelect) HasMethods() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
 }
 
-func (x *RoleSelect) HasDateUpdated() bool {
+func (x *RoleSelect) HasApp() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 8)
+	return x.xxx_hidden_App != nil
 }
 
-func (x *RoleSelect) HasDateErased() bool {
+func (x *RoleSelect) HasDateUpdated() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 9)
 }
 
-func (x *RoleSelect) HasDateCreated() bool {
+func (x *RoleSelect) HasDateErased() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 10)
+}
+
+func (x *RoleSelect) HasDateCreated() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 11)
 }
 
 func (x *RoleSelect) ClearAll() {
@@ -956,18 +1001,22 @@ func (x *RoleSelect) ClearMethods() {
 	x.xxx_hidden_Methods = false
 }
 
+func (x *RoleSelect) ClearApp() {
+	x.xxx_hidden_App = nil
+}
+
 func (x *RoleSelect) ClearDateUpdated() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 8)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
 	x.xxx_hidden_DateUpdated = false
 }
 
 func (x *RoleSelect) ClearDateErased() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 10)
 	x.xxx_hidden_DateErased = false
 }
 
 func (x *RoleSelect) ClearDateCreated() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 10)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 11)
 	x.xxx_hidden_DateCreated = false
 }
 
@@ -982,6 +1031,7 @@ type RoleSelect_builder struct {
 	Desc        *bool
 	Labels      *bool
 	Methods     *bool
+	App         *HolderSelect
 	DateUpdated *bool
 	DateErased  *bool
 	DateCreated *bool
@@ -992,41 +1042,42 @@ func (b0 RoleSelect_builder) Build() *RoleSelect {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.All != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 12)
 		x.xxx_hidden_All = *b.All
 	}
 	x.xxx_hidden_Tenant = b.Tenant
 	x.xxx_hidden_Site = b.Site
 	if b.Alias != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 12)
 		x.xxx_hidden_Alias = *b.Alias
 	}
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 12)
 		x.xxx_hidden_Name = *b.Name
 	}
 	if b.Desc != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 12)
 		x.xxx_hidden_Desc = *b.Desc
 	}
 	if b.Labels != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 12)
 		x.xxx_hidden_Labels = *b.Labels
 	}
 	if b.Methods != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 12)
 		x.xxx_hidden_Methods = *b.Methods
 	}
+	x.xxx_hidden_App = b.App
 	if b.DateUpdated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 12)
 		x.xxx_hidden_DateUpdated = *b.DateUpdated
 	}
 	if b.DateErased != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 12)
 		x.xxx_hidden_DateErased = *b.DateErased
 	}
 	if b.DateCreated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 12)
 		x.xxx_hidden_DateCreated = *b.DateCreated
 	}
 	return m0
@@ -1475,6 +1526,7 @@ type RoleListRequest struct {
 	xxx_hidden_Size    int32                  `protobuf:"varint,2,opt,name=size"`
 	xxx_hidden_After   string                 `protobuf:"bytes,3,opt,name=after"`
 	xxx_hidden_Reverse bool                   `protobuf:"varint,4,opt,name=reverse"`
+	xxx_hidden_Select  *RoleSelect            `protobuf:"bytes,6,opt,name=select"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -1534,6 +1586,13 @@ func (x *RoleListRequest) GetReverse() bool {
 	return false
 }
 
+func (x *RoleListRequest) GetSelect() *RoleSelect {
+	if x != nil {
+		return x.xxx_hidden_Select
+	}
+	return nil
+}
+
 func (x *RoleListRequest) SetFilters(v []*RoleFilter) {
 	x.xxx_hidden_Filters = &v
 }
@@ -1548,6 +1607,21 @@ func (x *RoleListRequest) SetAfter(v string) {
 
 func (x *RoleListRequest) SetReverse(v bool) {
 	x.xxx_hidden_Reverse = v
+}
+
+func (x *RoleListRequest) SetSelect(v *RoleSelect) {
+	x.xxx_hidden_Select = v
+}
+
+func (x *RoleListRequest) HasSelect() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Select != nil
+}
+
+func (x *RoleListRequest) ClearSelect() {
+	x.xxx_hidden_Select = nil
 }
 
 type RoleListRequest_builder struct {
@@ -1570,6 +1644,15 @@ type RoleListRequest_builder struct {
 	// from the other end. A cursor is of the way it was read, so the next page
 	// carries on that way, and one of the other way is refused.
 	Reverse bool
+	// Which fields of each row to answer with, and which edges filled and how
+	// deep, as a Get's select says it. Unset is what a list answers without
+	// one. Each row is read as a Get of it with this select would read it, each
+	// edge through what the caller may see of its entity; a list costs one
+	// read for the rows and one for each edge selected, at any depth, however
+	// many rows the page holds.
+	//
+	// Field 6 in every entity: 5 is the order's, declared or not.
+	Select *RoleSelect
 }
 
 func (b0 RoleListRequest_builder) Build() *RoleListRequest {
@@ -1580,6 +1663,7 @@ func (b0 RoleListRequest_builder) Build() *RoleListRequest {
 	x.xxx_hidden_Size = b.Size
 	x.xxx_hidden_After = b.After
 	x.xxx_hidden_Reverse = b.Reverse
+	x.xxx_hidden_Select = b.Select
 	return m0
 }
 
@@ -1668,6 +1752,7 @@ type RoleFilter struct {
 	xxx_hidden_Ref    *RoleRef               `protobuf:"bytes,1,opt,name=ref"`
 	xxx_hidden_Tenant *TenantRef             `protobuf:"bytes,2,opt,name=tenant"`
 	xxx_hidden_Site   *SiteRef               `protobuf:"bytes,3,opt,name=site"`
+	xxx_hidden_App    *HolderRef             `protobuf:"bytes,4,opt,name=app"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -1718,6 +1803,13 @@ func (x *RoleFilter) GetSite() *SiteRef {
 	return nil
 }
 
+func (x *RoleFilter) GetApp() *HolderRef {
+	if x != nil {
+		return x.xxx_hidden_App
+	}
+	return nil
+}
+
 func (x *RoleFilter) SetRef(v *RoleRef) {
 	x.xxx_hidden_Ref = v
 }
@@ -1728,6 +1820,10 @@ func (x *RoleFilter) SetTenant(v *TenantRef) {
 
 func (x *RoleFilter) SetSite(v *SiteRef) {
 	x.xxx_hidden_Site = v
+}
+
+func (x *RoleFilter) SetApp(v *HolderRef) {
+	x.xxx_hidden_App = v
 }
 
 func (x *RoleFilter) HasRef() bool {
@@ -1751,6 +1847,13 @@ func (x *RoleFilter) HasSite() bool {
 	return x.xxx_hidden_Site != nil
 }
 
+func (x *RoleFilter) HasApp() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_App != nil
+}
+
 func (x *RoleFilter) ClearRef() {
 	x.xxx_hidden_Ref = nil
 }
@@ -1763,12 +1866,17 @@ func (x *RoleFilter) ClearSite() {
 	x.xxx_hidden_Site = nil
 }
 
+func (x *RoleFilter) ClearApp() {
+	x.xxx_hidden_App = nil
+}
+
 type RoleFilter_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Ref    *RoleRef
 	Tenant *TenantRef
 	Site   *SiteRef
+	App    *HolderRef
 }
 
 func (b0 RoleFilter_builder) Build() *RoleFilter {
@@ -1778,6 +1886,7 @@ func (b0 RoleFilter_builder) Build() *RoleFilter {
 	x.xxx_hidden_Ref = b.Ref
 	x.xxx_hidden_Tenant = b.Tenant
 	x.xxx_hidden_Site = b.Site
+	x.xxx_hidden_App = b.App
 	return m0
 }
 
@@ -2071,8 +2180,9 @@ func (x *RoleHandsOverResponse) SetGrants(v []*RoleHandedOver) {
 type RoleHandsOverResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// One for each grant the methods reach, in the order of the page. Empty is
-	// a list that means what it says.
+	// One for each grant the methods reach, in the order of the page, or one
+	// alone where a method is all of roster. Empty is a list that means what it
+	// says.
 	Grants []*RoleHandedOver
 }
 
@@ -2171,8 +2281,13 @@ type RoleHandedOver_builder struct {
 	// does not change when its sentences do. What a page links to, and what it
 	// keys a sentence of its own by.
 	Grant string
-	// Which of the methods asked about reach it, as they were written -- so
-	// `/roster.*/*` is answered here for every grant it covers.
+	// Its own methods that those asked about cover, by their whole names: a
+	// pattern is not what the grant reads as, so `/roster.CredentialService/*`
+	// is answered `CredentialService/Issue`, `/Enrol` and `/Unlock` here. For
+	// the grant that is a pattern (`a-pattern`), the patterns asked about, as
+	// they were written. A method that covers every grant of the page --
+	// `/roster.*/*` -- is answered that one grant alone, which says how many
+	// others it holds.
 	Methods []string
 	// What it reads as: *may send recovery links*.
 	ReadsAs string
@@ -2198,6 +2313,7 @@ type BindingAddRequest struct {
 	xxx_hidden_Site        *SiteRef               `protobuf:"bytes,3,opt,name=site"`
 	xxx_hidden_Holder      *HolderRef             `protobuf:"bytes,8,opt,name=holder"`
 	xxx_hidden_Group       *GroupRef              `protobuf:"bytes,9,opt,name=group"`
+	xxx_hidden_App         *HolderRef             `protobuf:"bytes,10,opt,name=app"`
 	xxx_hidden_Labels      map[string]string      `protobuf:"bytes,7,rep,name=labels" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	xxx_hidden_DateCreated *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
@@ -2266,6 +2382,13 @@ func (x *BindingAddRequest) GetGroup() *GroupRef {
 	return nil
 }
 
+func (x *BindingAddRequest) GetApp() *HolderRef {
+	if x != nil {
+		return x.xxx_hidden_App
+	}
+	return nil
+}
+
 func (x *BindingAddRequest) GetLabels() map[string]string {
 	if x != nil {
 		return x.xxx_hidden_Labels
@@ -2285,7 +2408,7 @@ func (x *BindingAddRequest) SetId(v []byte) {
 		v = []byte{}
 	}
 	x.xxx_hidden_Id = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 8)
 }
 
 func (x *BindingAddRequest) SetRole(v *RoleRef) {
@@ -2302,6 +2425,10 @@ func (x *BindingAddRequest) SetHolder(v *HolderRef) {
 
 func (x *BindingAddRequest) SetGroup(v *GroupRef) {
 	x.xxx_hidden_Group = v
+}
+
+func (x *BindingAddRequest) SetApp(v *HolderRef) {
+	x.xxx_hidden_App = v
 }
 
 func (x *BindingAddRequest) SetLabels(v map[string]string) {
@@ -2347,6 +2474,13 @@ func (x *BindingAddRequest) HasGroup() bool {
 	return x.xxx_hidden_Group != nil
 }
 
+func (x *BindingAddRequest) HasApp() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_App != nil
+}
+
 func (x *BindingAddRequest) HasDateCreated() bool {
 	if x == nil {
 		return false
@@ -2375,6 +2509,10 @@ func (x *BindingAddRequest) ClearGroup() {
 	x.xxx_hidden_Group = nil
 }
 
+func (x *BindingAddRequest) ClearApp() {
+	x.xxx_hidden_App = nil
+}
+
 func (x *BindingAddRequest) ClearDateCreated() {
 	x.xxx_hidden_DateCreated = nil
 }
@@ -2387,6 +2525,7 @@ type BindingAddRequest_builder struct {
 	Site        *SiteRef
 	Holder      *HolderRef
 	Group       *GroupRef
+	App         *HolderRef
 	Labels      map[string]string
 	DateCreated *timestamppb.Timestamp
 }
@@ -2396,13 +2535,14 @@ func (b0 BindingAddRequest_builder) Build() *BindingAddRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 8)
 		x.xxx_hidden_Id = b.Id
 	}
 	x.xxx_hidden_Role = b.Role
 	x.xxx_hidden_Site = b.Site
 	x.xxx_hidden_Holder = b.Holder
 	x.xxx_hidden_Group = b.Group
+	x.xxx_hidden_App = b.App
 	x.xxx_hidden_Labels = b.Labels
 	x.xxx_hidden_DateCreated = b.DateCreated
 	return m0
@@ -2634,6 +2774,7 @@ type BindingSelect struct {
 	xxx_hidden_Site        *SiteSelect            `protobuf:"bytes,3,opt,name=site"`
 	xxx_hidden_Holder      *HolderSelect          `protobuf:"bytes,8,opt,name=holder"`
 	xxx_hidden_Group       *GroupSelect           `protobuf:"bytes,9,opt,name=group"`
+	xxx_hidden_App         *HolderSelect          `protobuf:"bytes,10,opt,name=app"`
 	xxx_hidden_Labels      bool                   `protobuf:"varint,7,opt,name=labels"`
 	xxx_hidden_DateUpdated bool                   `protobuf:"varint,13,opt,name=date_updated,json=dateUpdated"`
 	xxx_hidden_DateErased  bool                   `protobuf:"varint,14,opt,name=date_erased,json=dateErased"`
@@ -2704,6 +2845,13 @@ func (x *BindingSelect) GetGroup() *GroupSelect {
 	return nil
 }
 
+func (x *BindingSelect) GetApp() *HolderSelect {
+	if x != nil {
+		return x.xxx_hidden_App
+	}
+	return nil
+}
+
 func (x *BindingSelect) GetLabels() bool {
 	if x != nil {
 		return x.xxx_hidden_Labels
@@ -2734,7 +2882,7 @@ func (x *BindingSelect) GetDateCreated() bool {
 
 func (x *BindingSelect) SetAll(v bool) {
 	x.xxx_hidden_All = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 10)
 }
 
 func (x *BindingSelect) SetRole(v *RoleSelect) {
@@ -2753,24 +2901,28 @@ func (x *BindingSelect) SetGroup(v *GroupSelect) {
 	x.xxx_hidden_Group = v
 }
 
+func (x *BindingSelect) SetApp(v *HolderSelect) {
+	x.xxx_hidden_App = v
+}
+
 func (x *BindingSelect) SetLabels(v bool) {
 	x.xxx_hidden_Labels = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 10)
 }
 
 func (x *BindingSelect) SetDateUpdated(v bool) {
 	x.xxx_hidden_DateUpdated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 10)
 }
 
 func (x *BindingSelect) SetDateErased(v bool) {
 	x.xxx_hidden_DateErased = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 10)
 }
 
 func (x *BindingSelect) SetDateCreated(v bool) {
 	x.xxx_hidden_DateCreated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 10)
 }
 
 func (x *BindingSelect) HasAll() bool {
@@ -2808,32 +2960,39 @@ func (x *BindingSelect) HasGroup() bool {
 	return x.xxx_hidden_Group != nil
 }
 
-func (x *BindingSelect) HasLabels() bool {
+func (x *BindingSelect) HasApp() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
+	return x.xxx_hidden_App != nil
 }
 
-func (x *BindingSelect) HasDateUpdated() bool {
+func (x *BindingSelect) HasLabels() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
 }
 
-func (x *BindingSelect) HasDateErased() bool {
+func (x *BindingSelect) HasDateUpdated() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
 }
 
-func (x *BindingSelect) HasDateCreated() bool {
+func (x *BindingSelect) HasDateErased() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 8)
+}
+
+func (x *BindingSelect) HasDateCreated() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 9)
 }
 
 func (x *BindingSelect) ClearAll() {
@@ -2857,23 +3016,27 @@ func (x *BindingSelect) ClearGroup() {
 	x.xxx_hidden_Group = nil
 }
 
+func (x *BindingSelect) ClearApp() {
+	x.xxx_hidden_App = nil
+}
+
 func (x *BindingSelect) ClearLabels() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
 	x.xxx_hidden_Labels = false
 }
 
 func (x *BindingSelect) ClearDateUpdated() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
 	x.xxx_hidden_DateUpdated = false
 }
 
 func (x *BindingSelect) ClearDateErased() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 8)
 	x.xxx_hidden_DateErased = false
 }
 
 func (x *BindingSelect) ClearDateCreated() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 8)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
 	x.xxx_hidden_DateCreated = false
 }
 
@@ -2885,6 +3048,7 @@ type BindingSelect_builder struct {
 	Site        *SiteSelect
 	Holder      *HolderSelect
 	Group       *GroupSelect
+	App         *HolderSelect
 	Labels      *bool
 	DateUpdated *bool
 	DateErased  *bool
@@ -2896,27 +3060,28 @@ func (b0 BindingSelect_builder) Build() *BindingSelect {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.All != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 10)
 		x.xxx_hidden_All = *b.All
 	}
 	x.xxx_hidden_Role = b.Role
 	x.xxx_hidden_Site = b.Site
 	x.xxx_hidden_Holder = b.Holder
 	x.xxx_hidden_Group = b.Group
+	x.xxx_hidden_App = b.App
 	if b.Labels != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 10)
 		x.xxx_hidden_Labels = *b.Labels
 	}
 	if b.DateUpdated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 10)
 		x.xxx_hidden_DateUpdated = *b.DateUpdated
 	}
 	if b.DateErased != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 10)
 		x.xxx_hidden_DateErased = *b.DateErased
 	}
 	if b.DateCreated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 10)
 		x.xxx_hidden_DateCreated = *b.DateCreated
 	}
 	return m0
@@ -3073,99 +3238,6 @@ func (b0 BindingPatchRequest_builder) Build() *BindingPatchRequest {
 	return m0
 }
 
-type BindingApplyRequest struct {
-	state            protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref   *BindingRef            `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_Patch *patchpb.Patch         `protobuf:"bytes,2,opt,name=patch"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *BindingApplyRequest) Reset() {
-	*x = BindingApplyRequest{}
-	mi := &file_app_role_svc_g_proto_msgTypes[21]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *BindingApplyRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*BindingApplyRequest) ProtoMessage() {}
-
-func (x *BindingApplyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_role_svc_g_proto_msgTypes[21]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *BindingApplyRequest) GetRef() *BindingRef {
-	if x != nil {
-		return x.xxx_hidden_Ref
-	}
-	return nil
-}
-
-func (x *BindingApplyRequest) GetPatch() *patchpb.Patch {
-	if x != nil {
-		return x.xxx_hidden_Patch
-	}
-	return nil
-}
-
-func (x *BindingApplyRequest) SetRef(v *BindingRef) {
-	x.xxx_hidden_Ref = v
-}
-
-func (x *BindingApplyRequest) SetPatch(v *patchpb.Patch) {
-	x.xxx_hidden_Patch = v
-}
-
-func (x *BindingApplyRequest) HasRef() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Ref != nil
-}
-
-func (x *BindingApplyRequest) HasPatch() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Patch != nil
-}
-
-func (x *BindingApplyRequest) ClearRef() {
-	x.xxx_hidden_Ref = nil
-}
-
-func (x *BindingApplyRequest) ClearPatch() {
-	x.xxx_hidden_Patch = nil
-}
-
-type BindingApplyRequest_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	Ref   *BindingRef
-	Patch *patchpb.Patch
-}
-
-func (b0 BindingApplyRequest_builder) Build() *BindingApplyRequest {
-	m0 := &BindingApplyRequest{}
-	b, x := &b0, m0
-	_, _ = b, x
-	x.xxx_hidden_Ref = b.Ref
-	x.xxx_hidden_Patch = b.Patch
-	return m0
-}
-
 type BindingEraseResponse struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Erased      bool                   `protobuf:"varint,1,opt,name=erased"`
@@ -3177,7 +3249,7 @@ type BindingEraseResponse struct {
 
 func (x *BindingEraseResponse) Reset() {
 	*x = BindingEraseResponse{}
-	mi := &file_app_role_svc_g_proto_msgTypes[22]
+	mi := &file_app_role_svc_g_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3189,7 +3261,7 @@ func (x *BindingEraseResponse) String() string {
 func (*BindingEraseResponse) ProtoMessage() {}
 
 func (x *BindingEraseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_role_svc_g_proto_msgTypes[22]
+	mi := &file_app_role_svc_g_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3252,13 +3324,14 @@ type BindingListRequest struct {
 	xxx_hidden_Size    int32                  `protobuf:"varint,2,opt,name=size"`
 	xxx_hidden_After   string                 `protobuf:"bytes,3,opt,name=after"`
 	xxx_hidden_Reverse bool                   `protobuf:"varint,4,opt,name=reverse"`
+	xxx_hidden_Select  *BindingSelect         `protobuf:"bytes,6,opt,name=select"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *BindingListRequest) Reset() {
 	*x = BindingListRequest{}
-	mi := &file_app_role_svc_g_proto_msgTypes[23]
+	mi := &file_app_role_svc_g_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3270,7 +3343,7 @@ func (x *BindingListRequest) String() string {
 func (*BindingListRequest) ProtoMessage() {}
 
 func (x *BindingListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_role_svc_g_proto_msgTypes[23]
+	mi := &file_app_role_svc_g_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3311,6 +3384,13 @@ func (x *BindingListRequest) GetReverse() bool {
 	return false
 }
 
+func (x *BindingListRequest) GetSelect() *BindingSelect {
+	if x != nil {
+		return x.xxx_hidden_Select
+	}
+	return nil
+}
+
 func (x *BindingListRequest) SetFilters(v []*BindingFilter) {
 	x.xxx_hidden_Filters = &v
 }
@@ -3325,6 +3405,21 @@ func (x *BindingListRequest) SetAfter(v string) {
 
 func (x *BindingListRequest) SetReverse(v bool) {
 	x.xxx_hidden_Reverse = v
+}
+
+func (x *BindingListRequest) SetSelect(v *BindingSelect) {
+	x.xxx_hidden_Select = v
+}
+
+func (x *BindingListRequest) HasSelect() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Select != nil
+}
+
+func (x *BindingListRequest) ClearSelect() {
+	x.xxx_hidden_Select = nil
 }
 
 type BindingListRequest_builder struct {
@@ -3347,6 +3442,15 @@ type BindingListRequest_builder struct {
 	// from the other end. A cursor is of the way it was read, so the next page
 	// carries on that way, and one of the other way is refused.
 	Reverse bool
+	// Which fields of each row to answer with, and which edges filled and how
+	// deep, as a Get's select says it. Unset is what a list answers without
+	// one. Each row is read as a Get of it with this select would read it, each
+	// edge through what the caller may see of its entity; a list costs one
+	// read for the rows and one for each edge selected, at any depth, however
+	// many rows the page holds.
+	//
+	// Field 6 in every entity: 5 is the order's, declared or not.
+	Select *BindingSelect
 }
 
 func (b0 BindingListRequest_builder) Build() *BindingListRequest {
@@ -3357,6 +3461,7 @@ func (b0 BindingListRequest_builder) Build() *BindingListRequest {
 	x.xxx_hidden_Size = b.Size
 	x.xxx_hidden_After = b.After
 	x.xxx_hidden_Reverse = b.Reverse
+	x.xxx_hidden_Select = b.Select
 	return m0
 }
 
@@ -3370,7 +3475,7 @@ type BindingListResponse struct {
 
 func (x *BindingListResponse) Reset() {
 	*x = BindingListResponse{}
-	mi := &file_app_role_svc_g_proto_msgTypes[24]
+	mi := &file_app_role_svc_g_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3382,7 +3487,7 @@ func (x *BindingListResponse) String() string {
 func (*BindingListResponse) ProtoMessage() {}
 
 func (x *BindingListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_role_svc_g_proto_msgTypes[24]
+	mi := &file_app_role_svc_g_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3447,13 +3552,14 @@ type BindingFilter struct {
 	xxx_hidden_Holder *HolderRef             `protobuf:"bytes,3,opt,name=holder"`
 	xxx_hidden_Group  *GroupRef              `protobuf:"bytes,4,opt,name=group"`
 	xxx_hidden_Site   *SiteRef               `protobuf:"bytes,5,opt,name=site"`
+	xxx_hidden_App    *HolderRef             `protobuf:"bytes,6,opt,name=app"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
 
 func (x *BindingFilter) Reset() {
 	*x = BindingFilter{}
-	mi := &file_app_role_svc_g_proto_msgTypes[25]
+	mi := &file_app_role_svc_g_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3465,7 +3571,7 @@ func (x *BindingFilter) String() string {
 func (*BindingFilter) ProtoMessage() {}
 
 func (x *BindingFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_app_role_svc_g_proto_msgTypes[25]
+	mi := &file_app_role_svc_g_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3511,6 +3617,13 @@ func (x *BindingFilter) GetSite() *SiteRef {
 	return nil
 }
 
+func (x *BindingFilter) GetApp() *HolderRef {
+	if x != nil {
+		return x.xxx_hidden_App
+	}
+	return nil
+}
+
 func (x *BindingFilter) SetRef(v *BindingRef) {
 	x.xxx_hidden_Ref = v
 }
@@ -3529,6 +3642,10 @@ func (x *BindingFilter) SetGroup(v *GroupRef) {
 
 func (x *BindingFilter) SetSite(v *SiteRef) {
 	x.xxx_hidden_Site = v
+}
+
+func (x *BindingFilter) SetApp(v *HolderRef) {
+	x.xxx_hidden_App = v
 }
 
 func (x *BindingFilter) HasRef() bool {
@@ -3566,6 +3683,13 @@ func (x *BindingFilter) HasSite() bool {
 	return x.xxx_hidden_Site != nil
 }
 
+func (x *BindingFilter) HasApp() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_App != nil
+}
+
 func (x *BindingFilter) ClearRef() {
 	x.xxx_hidden_Ref = nil
 }
@@ -3586,6 +3710,10 @@ func (x *BindingFilter) ClearSite() {
 	x.xxx_hidden_Site = nil
 }
 
+func (x *BindingFilter) ClearApp() {
+	x.xxx_hidden_App = nil
+}
+
 type BindingFilter_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -3594,6 +3722,7 @@ type BindingFilter_builder struct {
 	Holder *HolderRef
 	Group  *GroupRef
 	Site   *SiteRef
+	App    *HolderRef
 }
 
 func (b0 BindingFilter_builder) Build() *BindingFilter {
@@ -3605,6 +3734,7 @@ func (b0 BindingFilter_builder) Build() *BindingFilter {
 	x.xxx_hidden_Holder = b.Holder
 	x.xxx_hidden_Group = b.Group
 	x.xxx_hidden_Site = b.Site
+	x.xxx_hidden_App = b.App
 	return m0
 }
 
@@ -3612,30 +3742,31 @@ var File_app_role_svc_g_proto protoreflect.FileDescriptor
 
 const file_app_role_svc_g_proto_rawDesc = "" +
 	"\n" +
-	"\x14app/role_svc.g.proto\x12\x06roster\x1a\x15app/group_svc.g.proto\x1a\x0eapp/role.proto\x1a\x14app/site_svc.g.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x11patch/patch.proto\x1a roster/payday/holder_svc.g.proto\x1a roster/payday/tenant_svc.g.proto\"\x93\x03\n" +
-	"\x0eRoleAddRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\fR\x02id\x12)\n" +
+	"\x14app/role_svc.g.proto\x12\x06roster\x1a\x15app/group_svc.g.proto\x1a\x0eapp/role.proto\x1a\x14app/site_svc.g.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\x11patch/patch.proto\x1a roster/payday/holder_svc.g.proto\x1a roster/payday/tenant_svc.g.proto\"\xc0\x03\n" +
+	"\x0eRoleAddRequest\x12\x16\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@R\x02id\x12)\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\x12#\n" +
 	"\x04site\x18\x03 \x01(\v2\x0f.roster.SiteRefR\x04site\x12\x1b\n" +
 	"\x05alias\x18\x04 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05alias\x12\x19\n" +
 	"\x04name\x18\x05 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04name\x12\x19\n" +
 	"\x04desc\x18\x06 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04desc\x12:\n" +
 	"\x06labels\x18\a \x03(\v2\".roster.RoleAddRequest.LabelsEntryR\x06labels\x12\x18\n" +
-	"\amethods\x18\b \x03(\tR\amethods\x12=\n" +
+	"\amethods\x18\b \x03(\tR\amethods\x12#\n" +
+	"\x03app\x18\t \x01(\v2\x11.roster.HolderRefR\x03app\x12=\n" +
 	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vdateCreated\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"_\n" +
 	"\x0eRoleGetRequest\x12!\n" +
 	"\x03ref\x18\x01 \x01(\v2\x0f.roster.RoleRefR\x03ref\x12*\n" +
-	"\x06select\x18\x02 \x01(\v2\x12.roster.RoleSelectR\x06select\"O\n" +
-	"\aRoleRef\x12\x10\n" +
-	"\x02id\x18\x01 \x01(\fH\x00R\x02id\x12+\n" +
+	"\x06select\x18\x02 \x01(\v2\x12.roster.RoleSelectR\x06select\"W\n" +
+	"\aRoleRef\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@H\x00R\x02id\x12+\n" +
 	"\x04slug\x18\x04 \x01(\v2\x15.roster.RoleRefBySlugH\x00R\x04slugB\x05\n" +
 	"\x03key\"P\n" +
 	"\rRoleRefBySlug\x12\x14\n" +
 	"\x05alias\x18\x04 \x01(\tR\x05alias\x12)\n" +
-	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\"\xcb\x02\n" +
+	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\"\xf3\x02\n" +
 	"\n" +
 	"RoleSelect\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\x12,\n" +
@@ -3645,7 +3776,8 @@ const file_app_role_svc_g_proto_rawDesc = "" +
 	"\x04name\x18\x05 \x01(\bR\x04name\x12\x12\n" +
 	"\x04desc\x18\x06 \x01(\bR\x04desc\x12\x16\n" +
 	"\x06labels\x18\a \x01(\bR\x06labels\x12\x18\n" +
-	"\amethods\x18\b \x01(\bR\amethods\x12!\n" +
+	"\amethods\x18\b \x01(\bR\amethods\x12&\n" +
+	"\x03app\x18\t \x01(\v2\x14.roster.HolderSelectR\x03app\x12!\n" +
 	"\fdate_updated\x18\r \x01(\bR\vdateUpdated\x12\x1f\n" +
 	"\vdate_erased\x18\x0e \x01(\bR\n" +
 	"dateErased\x12!\n" +
@@ -3667,20 +3799,22 @@ const file_app_role_svc_g_proto_rawDesc = "" +
 	"\x03ref\x18\x01 \x01(\v2\x0f.roster.RoleRefR\x03ref\x12\"\n" +
 	"\x05patch\x18\x02 \x01(\v2\f.patch.PatchR\x05patch\"+\n" +
 	"\x11RoleEraseResponse\x12\x16\n" +
-	"\x06erased\x18\x01 \x01(\bR\x06erased\"\x98\x01\n" +
+	"\x06erased\x18\x01 \x01(\bR\x06erased\"\xc4\x01\n" +
 	"\x0fRoleListRequest\x12,\n" +
 	"\afilters\x18\x01 \x03(\v2\x12.roster.RoleFilterR\afilters\x12\x19\n" +
 	"\x04size\x18\x02 \x01(\x05B\x05\xaa\x01\x02\b\x02R\x04size\x12\x1b\n" +
 	"\x05after\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05after\x12\x1f\n" +
-	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\"Q\n" +
+	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\x12*\n" +
+	"\x06select\x18\x06 \x01(\v2\x12.roster.RoleSelectR\x06select\"Q\n" +
 	"\x10RoleListResponse\x12\"\n" +
 	"\x05items\x18\x01 \x03(\v2\f.roster.RoleR\x05items\x12\x19\n" +
-	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"\x7f\n" +
+	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"\xa4\x01\n" +
 	"\n" +
 	"RoleFilter\x12!\n" +
 	"\x03ref\x18\x01 \x01(\v2\x0f.roster.RoleRefR\x03ref\x12)\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\x12#\n" +
-	"\x04site\x18\x03 \x01(\v2\x0f.roster.SiteRefR\x04site\"O\n" +
+	"\x04site\x18\x03 \x01(\v2\x0f.roster.SiteRefR\x04site\x12#\n" +
+	"\x03app\x18\x04 \x01(\v2\x11.roster.HolderRefR\x03app\"O\n" +
 	"\x10RoleWidenRequest\x12!\n" +
 	"\x03ref\x18\x01 \x01(\v2\x0f.roster.RoleRefR\x03ref\x12\x18\n" +
 	"\amethods\x18\b \x03(\tR\amethods\"P\n" +
@@ -3698,13 +3832,15 @@ const file_app_role_svc_g_proto_rawDesc = "" +
 	"\breads_as\x18\t \x01(\tB\x05\xaa\x01\x02\b\x02R\areadsAs\x12$\n" +
 	"\n" +
 	"hands_over\x18\n" +
-	" \x01(\tB\x05\xaa\x01\x02\b\x02R\thandsOver\"\xf9\x02\n" +
-	"\x11BindingAddRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\fR\x02id\x12#\n" +
+	" \x01(\tB\x05\xaa\x01\x02\b\x02R\thandsOver\"\xa6\x03\n" +
+	"\x11BindingAddRequest\x12\x16\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@R\x02id\x12#\n" +
 	"\x04role\x18\x02 \x01(\v2\x0f.roster.RoleRefR\x04role\x12#\n" +
 	"\x04site\x18\x03 \x01(\v2\x0f.roster.SiteRefR\x04site\x12)\n" +
 	"\x06holder\x18\b \x01(\v2\x11.roster.HolderRefR\x06holder\x12&\n" +
-	"\x05group\x18\t \x01(\v2\x10.roster.GroupRefR\x05group\x12=\n" +
+	"\x05group\x18\t \x01(\v2\x10.roster.GroupRefR\x05group\x12#\n" +
+	"\x03app\x18\n" +
+	" \x01(\v2\x11.roster.HolderRefR\x03app\x12=\n" +
 	"\x06labels\x18\a \x03(\v2%.roster.BindingAddRequest.LabelsEntryR\x06labels\x12=\n" +
 	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vdateCreated\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
@@ -3712,17 +3848,19 @@ const file_app_role_svc_g_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"h\n" +
 	"\x11BindingGetRequest\x12$\n" +
 	"\x03ref\x18\x01 \x01(\v2\x12.roster.BindingRefR\x03ref\x12-\n" +
-	"\x06select\x18\x02 \x01(\v2\x15.roster.BindingSelectR\x06select\"%\n" +
+	"\x06select\x18\x02 \x01(\v2\x15.roster.BindingSelectR\x06select\"-\n" +
 	"\n" +
-	"BindingRef\x12\x10\n" +
-	"\x02id\x18\x01 \x01(\fH\x00R\x02idB\x05\n" +
-	"\x03key\"\xc9\x02\n" +
+	"BindingRef\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@H\x00R\x02idB\x05\n" +
+	"\x03key\"\xf1\x02\n" +
 	"\rBindingSelect\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\x12&\n" +
 	"\x04role\x18\x02 \x01(\v2\x12.roster.RoleSelectR\x04role\x12&\n" +
 	"\x04site\x18\x03 \x01(\v2\x12.roster.SiteSelectR\x04site\x12,\n" +
 	"\x06holder\x18\b \x01(\v2\x14.roster.HolderSelectR\x06holder\x12)\n" +
-	"\x05group\x18\t \x01(\v2\x13.roster.GroupSelectR\x05group\x12\x16\n" +
+	"\x05group\x18\t \x01(\v2\x13.roster.GroupSelectR\x05group\x12&\n" +
+	"\x03app\x18\n" +
+	" \x01(\v2\x14.roster.HolderSelectR\x03app\x12\x16\n" +
 	"\x06labels\x18\a \x01(\bR\x06labels\x12!\n" +
 	"\fdate_updated\x18\r \x01(\bR\vdateUpdated\x12\x1f\n" +
 	"\vdate_erased\x18\x0e \x01(\bR\n" +
@@ -3735,26 +3873,25 @@ const file_app_role_svc_g_proto_rawDesc = "" +
 	"\x12date_updated_force\x18\x1b \x01(\bR\x10dateUpdatedForce\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"_\n" +
-	"\x13BindingApplyRequest\x12$\n" +
-	"\x03ref\x18\x01 \x01(\v2\x12.roster.BindingRefR\x03ref\x12\"\n" +
-	"\x05patch\x18\x02 \x01(\v2\f.patch.PatchR\x05patch\".\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\".\n" +
 	"\x14BindingEraseResponse\x12\x16\n" +
-	"\x06erased\x18\x01 \x01(\bR\x06erased\"\x9e\x01\n" +
+	"\x06erased\x18\x01 \x01(\bR\x06erased\"\xcd\x01\n" +
 	"\x12BindingListRequest\x12/\n" +
 	"\afilters\x18\x01 \x03(\v2\x15.roster.BindingFilterR\afilters\x12\x19\n" +
 	"\x04size\x18\x02 \x01(\x05B\x05\xaa\x01\x02\b\x02R\x04size\x12\x1b\n" +
 	"\x05after\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05after\x12\x1f\n" +
-	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\"W\n" +
+	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\x12-\n" +
+	"\x06select\x18\x06 \x01(\v2\x15.roster.BindingSelectR\x06select\"W\n" +
 	"\x13BindingListResponse\x12%\n" +
 	"\x05items\x18\x01 \x03(\v2\x0f.roster.BindingR\x05items\x12\x19\n" +
-	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"\xd2\x01\n" +
+	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"\xf7\x01\n" +
 	"\rBindingFilter\x12$\n" +
 	"\x03ref\x18\x01 \x01(\v2\x12.roster.BindingRefR\x03ref\x12#\n" +
 	"\x04role\x18\x02 \x01(\v2\x0f.roster.RoleRefR\x04role\x12)\n" +
 	"\x06holder\x18\x03 \x01(\v2\x11.roster.HolderRefR\x06holder\x12&\n" +
 	"\x05group\x18\x04 \x01(\v2\x10.roster.GroupRefR\x05group\x12#\n" +
-	"\x04site\x18\x05 \x01(\v2\x0f.roster.SiteRefR\x04site*v\n" +
+	"\x04site\x18\x05 \x01(\v2\x0f.roster.SiteRefR\x04site\x12#\n" +
+	"\x03app\x18\x06 \x01(\v2\x11.roster.HolderRefR\x03app*v\n" +
 	"\bRoleHeld\x12\x19\n" +
 	"\x15ROLE_HELD_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bROLE_HELD_ACROSS_THE_TENANT\x10\x01\x12\x17\n" +
@@ -3769,17 +3906,16 @@ const file_app_role_svc_g_proto_rawDesc = "" +
 	"\x04List\x12\x17.roster.RoleListRequest\x1a\x18.roster.RoleListResponse\x12/\n" +
 	"\x05Widen\x12\x18.roster.RoleWidenRequest\x1a\f.roster.Role\x121\n" +
 	"\x06Narrow\x12\x19.roster.RoleNarrowRequest\x1a\f.roster.Role\x12H\n" +
-	"\tHandsOver\x12\x1c.roster.RoleHandsOverRequest\x1a\x1d.roster.RoleHandsOverResponse2\xe0\x02\n" +
+	"\tHandsOver\x12\x1c.roster.RoleHandsOverRequest\x1a\x1d.roster.RoleHandsOverResponse2\xa9\x02\n" +
 	"\x0eBindingService\x121\n" +
 	"\x03Add\x12\x19.roster.BindingAddRequest\x1a\x0f.roster.Binding\x121\n" +
 	"\x03Get\x12\x19.roster.BindingGetRequest\x1a\x0f.roster.Binding\x125\n" +
-	"\x05Patch\x12\x1b.roster.BindingPatchRequest\x1a\x0f.roster.Binding\x125\n" +
-	"\x05Apply\x12\x1b.roster.BindingApplyRequest\x1a\x0f.roster.Binding\x129\n" +
+	"\x05Patch\x12\x1b.roster.BindingPatchRequest\x1a\x0f.roster.Binding\x129\n" +
 	"\x05Erase\x12\x12.roster.BindingRef\x1a\x1c.roster.BindingEraseResponse\x12?\n" +
 	"\x04List\x12\x1a.roster.BindingListRequest\x1a\x1b.roster.BindingListResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
 var file_app_role_svc_g_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_app_role_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
+var file_app_role_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_app_role_svc_g_proto_goTypes = []any{
 	(RoleHeld)(0),                 // 0: roster.RoleHeld
 	(*RoleAddRequest)(nil),        // 1: roster.RoleAddRequest
@@ -3803,112 +3939,115 @@ var file_app_role_svc_g_proto_goTypes = []any{
 	(*BindingRef)(nil),            // 19: roster.BindingRef
 	(*BindingSelect)(nil),         // 20: roster.BindingSelect
 	(*BindingPatchRequest)(nil),   // 21: roster.BindingPatchRequest
-	(*BindingApplyRequest)(nil),   // 22: roster.BindingApplyRequest
-	(*BindingEraseResponse)(nil),  // 23: roster.BindingEraseResponse
-	(*BindingListRequest)(nil),    // 24: roster.BindingListRequest
-	(*BindingListResponse)(nil),   // 25: roster.BindingListResponse
-	(*BindingFilter)(nil),         // 26: roster.BindingFilter
-	nil,                           // 27: roster.RoleAddRequest.LabelsEntry
-	nil,                           // 28: roster.RolePatchRequest.LabelsEntry
-	nil,                           // 29: roster.BindingAddRequest.LabelsEntry
-	nil,                           // 30: roster.BindingPatchRequest.LabelsEntry
-	(*TenantRef)(nil),             // 31: roster.TenantRef
-	(*SiteRef)(nil),               // 32: roster.SiteRef
+	(*BindingEraseResponse)(nil),  // 22: roster.BindingEraseResponse
+	(*BindingListRequest)(nil),    // 23: roster.BindingListRequest
+	(*BindingListResponse)(nil),   // 24: roster.BindingListResponse
+	(*BindingFilter)(nil),         // 25: roster.BindingFilter
+	nil,                           // 26: roster.RoleAddRequest.LabelsEntry
+	nil,                           // 27: roster.RolePatchRequest.LabelsEntry
+	nil,                           // 28: roster.BindingAddRequest.LabelsEntry
+	nil,                           // 29: roster.BindingPatchRequest.LabelsEntry
+	(*TenantRef)(nil),             // 30: roster.TenantRef
+	(*SiteRef)(nil),               // 31: roster.SiteRef
+	(*HolderRef)(nil),             // 32: roster.HolderRef
 	(*timestamppb.Timestamp)(nil), // 33: google.protobuf.Timestamp
 	(*TenantSelect)(nil),          // 34: roster.TenantSelect
 	(*SiteSelect)(nil),            // 35: roster.SiteSelect
-	(*patchpb.Patch)(nil),         // 36: patch.Patch
-	(*Role)(nil),                  // 37: roster.Role
-	(*HolderRef)(nil),             // 38: roster.HolderRef
+	(*HolderSelect)(nil),          // 36: roster.HolderSelect
+	(*patchpb.Patch)(nil),         // 37: patch.Patch
+	(*Role)(nil),                  // 38: roster.Role
 	(*GroupRef)(nil),              // 39: roster.GroupRef
-	(*HolderSelect)(nil),          // 40: roster.HolderSelect
-	(*GroupSelect)(nil),           // 41: roster.GroupSelect
-	(*Binding)(nil),               // 42: roster.Binding
+	(*GroupSelect)(nil),           // 40: roster.GroupSelect
+	(*Binding)(nil),               // 41: roster.Binding
 }
 var file_app_role_svc_g_proto_depIdxs = []int32{
-	31, // 0: roster.RoleAddRequest.tenant:type_name -> roster.TenantRef
-	32, // 1: roster.RoleAddRequest.site:type_name -> roster.SiteRef
-	27, // 2: roster.RoleAddRequest.labels:type_name -> roster.RoleAddRequest.LabelsEntry
-	33, // 3: roster.RoleAddRequest.date_created:type_name -> google.protobuf.Timestamp
-	3,  // 4: roster.RoleGetRequest.ref:type_name -> roster.RoleRef
-	5,  // 5: roster.RoleGetRequest.select:type_name -> roster.RoleSelect
-	4,  // 6: roster.RoleRef.slug:type_name -> roster.RoleRefBySlug
-	31, // 7: roster.RoleRefBySlug.tenant:type_name -> roster.TenantRef
-	34, // 8: roster.RoleSelect.tenant:type_name -> roster.TenantSelect
-	35, // 9: roster.RoleSelect.site:type_name -> roster.SiteSelect
-	3,  // 10: roster.RolePatchRequest.ref:type_name -> roster.RoleRef
-	28, // 11: roster.RolePatchRequest.labels:type_name -> roster.RolePatchRequest.LabelsEntry
-	33, // 12: roster.RolePatchRequest.date_updated:type_name -> google.protobuf.Timestamp
-	3,  // 13: roster.RoleApplyRequest.ref:type_name -> roster.RoleRef
-	36, // 14: roster.RoleApplyRequest.patch:type_name -> patch.Patch
-	11, // 15: roster.RoleListRequest.filters:type_name -> roster.RoleFilter
-	37, // 16: roster.RoleListResponse.items:type_name -> roster.Role
-	3,  // 17: roster.RoleFilter.ref:type_name -> roster.RoleRef
-	31, // 18: roster.RoleFilter.tenant:type_name -> roster.TenantRef
-	32, // 19: roster.RoleFilter.site:type_name -> roster.SiteRef
-	3,  // 20: roster.RoleWidenRequest.ref:type_name -> roster.RoleRef
-	3,  // 21: roster.RoleNarrowRequest.ref:type_name -> roster.RoleRef
-	0,  // 22: roster.RoleHandsOverRequest.held:type_name -> roster.RoleHeld
-	16, // 23: roster.RoleHandsOverResponse.grants:type_name -> roster.RoleHandedOver
-	3,  // 24: roster.BindingAddRequest.role:type_name -> roster.RoleRef
-	32, // 25: roster.BindingAddRequest.site:type_name -> roster.SiteRef
-	38, // 26: roster.BindingAddRequest.holder:type_name -> roster.HolderRef
-	39, // 27: roster.BindingAddRequest.group:type_name -> roster.GroupRef
-	29, // 28: roster.BindingAddRequest.labels:type_name -> roster.BindingAddRequest.LabelsEntry
-	33, // 29: roster.BindingAddRequest.date_created:type_name -> google.protobuf.Timestamp
-	19, // 30: roster.BindingGetRequest.ref:type_name -> roster.BindingRef
-	20, // 31: roster.BindingGetRequest.select:type_name -> roster.BindingSelect
-	5,  // 32: roster.BindingSelect.role:type_name -> roster.RoleSelect
-	35, // 33: roster.BindingSelect.site:type_name -> roster.SiteSelect
-	40, // 34: roster.BindingSelect.holder:type_name -> roster.HolderSelect
-	41, // 35: roster.BindingSelect.group:type_name -> roster.GroupSelect
-	19, // 36: roster.BindingPatchRequest.ref:type_name -> roster.BindingRef
-	30, // 37: roster.BindingPatchRequest.labels:type_name -> roster.BindingPatchRequest.LabelsEntry
-	33, // 38: roster.BindingPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
-	19, // 39: roster.BindingApplyRequest.ref:type_name -> roster.BindingRef
-	36, // 40: roster.BindingApplyRequest.patch:type_name -> patch.Patch
-	26, // 41: roster.BindingListRequest.filters:type_name -> roster.BindingFilter
-	42, // 42: roster.BindingListResponse.items:type_name -> roster.Binding
-	19, // 43: roster.BindingFilter.ref:type_name -> roster.BindingRef
-	3,  // 44: roster.BindingFilter.role:type_name -> roster.RoleRef
-	38, // 45: roster.BindingFilter.holder:type_name -> roster.HolderRef
-	39, // 46: roster.BindingFilter.group:type_name -> roster.GroupRef
-	32, // 47: roster.BindingFilter.site:type_name -> roster.SiteRef
-	1,  // 48: roster.RoleService.Add:input_type -> roster.RoleAddRequest
-	2,  // 49: roster.RoleService.Get:input_type -> roster.RoleGetRequest
-	6,  // 50: roster.RoleService.Patch:input_type -> roster.RolePatchRequest
-	7,  // 51: roster.RoleService.Apply:input_type -> roster.RoleApplyRequest
-	3,  // 52: roster.RoleService.Erase:input_type -> roster.RoleRef
-	9,  // 53: roster.RoleService.List:input_type -> roster.RoleListRequest
-	12, // 54: roster.RoleService.Widen:input_type -> roster.RoleWidenRequest
-	13, // 55: roster.RoleService.Narrow:input_type -> roster.RoleNarrowRequest
-	14, // 56: roster.RoleService.HandsOver:input_type -> roster.RoleHandsOverRequest
-	17, // 57: roster.BindingService.Add:input_type -> roster.BindingAddRequest
-	18, // 58: roster.BindingService.Get:input_type -> roster.BindingGetRequest
-	21, // 59: roster.BindingService.Patch:input_type -> roster.BindingPatchRequest
-	22, // 60: roster.BindingService.Apply:input_type -> roster.BindingApplyRequest
-	19, // 61: roster.BindingService.Erase:input_type -> roster.BindingRef
-	24, // 62: roster.BindingService.List:input_type -> roster.BindingListRequest
-	37, // 63: roster.RoleService.Add:output_type -> roster.Role
-	37, // 64: roster.RoleService.Get:output_type -> roster.Role
-	37, // 65: roster.RoleService.Patch:output_type -> roster.Role
-	37, // 66: roster.RoleService.Apply:output_type -> roster.Role
-	8,  // 67: roster.RoleService.Erase:output_type -> roster.RoleEraseResponse
-	10, // 68: roster.RoleService.List:output_type -> roster.RoleListResponse
-	37, // 69: roster.RoleService.Widen:output_type -> roster.Role
-	37, // 70: roster.RoleService.Narrow:output_type -> roster.Role
-	15, // 71: roster.RoleService.HandsOver:output_type -> roster.RoleHandsOverResponse
-	42, // 72: roster.BindingService.Add:output_type -> roster.Binding
-	42, // 73: roster.BindingService.Get:output_type -> roster.Binding
-	42, // 74: roster.BindingService.Patch:output_type -> roster.Binding
-	42, // 75: roster.BindingService.Apply:output_type -> roster.Binding
-	23, // 76: roster.BindingService.Erase:output_type -> roster.BindingEraseResponse
-	25, // 77: roster.BindingService.List:output_type -> roster.BindingListResponse
-	63, // [63:78] is the sub-list for method output_type
-	48, // [48:63] is the sub-list for method input_type
-	48, // [48:48] is the sub-list for extension type_name
-	48, // [48:48] is the sub-list for extension extendee
-	0,  // [0:48] is the sub-list for field type_name
+	30, // 0: roster.RoleAddRequest.tenant:type_name -> roster.TenantRef
+	31, // 1: roster.RoleAddRequest.site:type_name -> roster.SiteRef
+	26, // 2: roster.RoleAddRequest.labels:type_name -> roster.RoleAddRequest.LabelsEntry
+	32, // 3: roster.RoleAddRequest.app:type_name -> roster.HolderRef
+	33, // 4: roster.RoleAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	3,  // 5: roster.RoleGetRequest.ref:type_name -> roster.RoleRef
+	5,  // 6: roster.RoleGetRequest.select:type_name -> roster.RoleSelect
+	4,  // 7: roster.RoleRef.slug:type_name -> roster.RoleRefBySlug
+	30, // 8: roster.RoleRefBySlug.tenant:type_name -> roster.TenantRef
+	34, // 9: roster.RoleSelect.tenant:type_name -> roster.TenantSelect
+	35, // 10: roster.RoleSelect.site:type_name -> roster.SiteSelect
+	36, // 11: roster.RoleSelect.app:type_name -> roster.HolderSelect
+	3,  // 12: roster.RolePatchRequest.ref:type_name -> roster.RoleRef
+	27, // 13: roster.RolePatchRequest.labels:type_name -> roster.RolePatchRequest.LabelsEntry
+	33, // 14: roster.RolePatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	3,  // 15: roster.RoleApplyRequest.ref:type_name -> roster.RoleRef
+	37, // 16: roster.RoleApplyRequest.patch:type_name -> patch.Patch
+	11, // 17: roster.RoleListRequest.filters:type_name -> roster.RoleFilter
+	5,  // 18: roster.RoleListRequest.select:type_name -> roster.RoleSelect
+	38, // 19: roster.RoleListResponse.items:type_name -> roster.Role
+	3,  // 20: roster.RoleFilter.ref:type_name -> roster.RoleRef
+	30, // 21: roster.RoleFilter.tenant:type_name -> roster.TenantRef
+	31, // 22: roster.RoleFilter.site:type_name -> roster.SiteRef
+	32, // 23: roster.RoleFilter.app:type_name -> roster.HolderRef
+	3,  // 24: roster.RoleWidenRequest.ref:type_name -> roster.RoleRef
+	3,  // 25: roster.RoleNarrowRequest.ref:type_name -> roster.RoleRef
+	0,  // 26: roster.RoleHandsOverRequest.held:type_name -> roster.RoleHeld
+	16, // 27: roster.RoleHandsOverResponse.grants:type_name -> roster.RoleHandedOver
+	3,  // 28: roster.BindingAddRequest.role:type_name -> roster.RoleRef
+	31, // 29: roster.BindingAddRequest.site:type_name -> roster.SiteRef
+	32, // 30: roster.BindingAddRequest.holder:type_name -> roster.HolderRef
+	39, // 31: roster.BindingAddRequest.group:type_name -> roster.GroupRef
+	32, // 32: roster.BindingAddRequest.app:type_name -> roster.HolderRef
+	28, // 33: roster.BindingAddRequest.labels:type_name -> roster.BindingAddRequest.LabelsEntry
+	33, // 34: roster.BindingAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	19, // 35: roster.BindingGetRequest.ref:type_name -> roster.BindingRef
+	20, // 36: roster.BindingGetRequest.select:type_name -> roster.BindingSelect
+	5,  // 37: roster.BindingSelect.role:type_name -> roster.RoleSelect
+	35, // 38: roster.BindingSelect.site:type_name -> roster.SiteSelect
+	36, // 39: roster.BindingSelect.holder:type_name -> roster.HolderSelect
+	40, // 40: roster.BindingSelect.group:type_name -> roster.GroupSelect
+	36, // 41: roster.BindingSelect.app:type_name -> roster.HolderSelect
+	19, // 42: roster.BindingPatchRequest.ref:type_name -> roster.BindingRef
+	29, // 43: roster.BindingPatchRequest.labels:type_name -> roster.BindingPatchRequest.LabelsEntry
+	33, // 44: roster.BindingPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	25, // 45: roster.BindingListRequest.filters:type_name -> roster.BindingFilter
+	20, // 46: roster.BindingListRequest.select:type_name -> roster.BindingSelect
+	41, // 47: roster.BindingListResponse.items:type_name -> roster.Binding
+	19, // 48: roster.BindingFilter.ref:type_name -> roster.BindingRef
+	3,  // 49: roster.BindingFilter.role:type_name -> roster.RoleRef
+	32, // 50: roster.BindingFilter.holder:type_name -> roster.HolderRef
+	39, // 51: roster.BindingFilter.group:type_name -> roster.GroupRef
+	31, // 52: roster.BindingFilter.site:type_name -> roster.SiteRef
+	32, // 53: roster.BindingFilter.app:type_name -> roster.HolderRef
+	1,  // 54: roster.RoleService.Add:input_type -> roster.RoleAddRequest
+	2,  // 55: roster.RoleService.Get:input_type -> roster.RoleGetRequest
+	6,  // 56: roster.RoleService.Patch:input_type -> roster.RolePatchRequest
+	7,  // 57: roster.RoleService.Apply:input_type -> roster.RoleApplyRequest
+	3,  // 58: roster.RoleService.Erase:input_type -> roster.RoleRef
+	9,  // 59: roster.RoleService.List:input_type -> roster.RoleListRequest
+	12, // 60: roster.RoleService.Widen:input_type -> roster.RoleWidenRequest
+	13, // 61: roster.RoleService.Narrow:input_type -> roster.RoleNarrowRequest
+	14, // 62: roster.RoleService.HandsOver:input_type -> roster.RoleHandsOverRequest
+	17, // 63: roster.BindingService.Add:input_type -> roster.BindingAddRequest
+	18, // 64: roster.BindingService.Get:input_type -> roster.BindingGetRequest
+	21, // 65: roster.BindingService.Patch:input_type -> roster.BindingPatchRequest
+	19, // 66: roster.BindingService.Erase:input_type -> roster.BindingRef
+	23, // 67: roster.BindingService.List:input_type -> roster.BindingListRequest
+	38, // 68: roster.RoleService.Add:output_type -> roster.Role
+	38, // 69: roster.RoleService.Get:output_type -> roster.Role
+	38, // 70: roster.RoleService.Patch:output_type -> roster.Role
+	38, // 71: roster.RoleService.Apply:output_type -> roster.Role
+	8,  // 72: roster.RoleService.Erase:output_type -> roster.RoleEraseResponse
+	10, // 73: roster.RoleService.List:output_type -> roster.RoleListResponse
+	38, // 74: roster.RoleService.Widen:output_type -> roster.Role
+	38, // 75: roster.RoleService.Narrow:output_type -> roster.Role
+	15, // 76: roster.RoleService.HandsOver:output_type -> roster.RoleHandsOverResponse
+	41, // 77: roster.BindingService.Add:output_type -> roster.Binding
+	41, // 78: roster.BindingService.Get:output_type -> roster.Binding
+	41, // 79: roster.BindingService.Patch:output_type -> roster.Binding
+	22, // 80: roster.BindingService.Erase:output_type -> roster.BindingEraseResponse
+	24, // 81: roster.BindingService.List:output_type -> roster.BindingListResponse
+	68, // [68:82] is the sub-list for method output_type
+	54, // [54:68] is the sub-list for method input_type
+	54, // [54:54] is the sub-list for extension type_name
+	54, // [54:54] is the sub-list for extension extendee
+	0,  // [0:54] is the sub-list for field type_name
 }
 
 func init() { file_app_role_svc_g_proto_init() }
@@ -3934,7 +4073,7 @@ func file_app_role_svc_g_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_role_svc_g_proto_rawDesc), len(file_app_role_svc_g_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   30,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

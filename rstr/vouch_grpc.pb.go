@@ -66,9 +66,9 @@ const (
 //
 // [VouchService.Delegate] answers with a string and is not an exception to
 // that. What it hands back is a secret roster **made**, whose verifier goes
-// into a row before the answer leaves -- which is `IssueService`'s established
-// shape, and the opposite of answering with a verifier somebody else's password
-// is checked against.
+// into a row before the answer leaves -- which is the shape `ApiKey.Issue` and
+// `Credential.Issue` have, and the opposite of answering with a verifier
+// somebody else's password is checked against.
 //
 // The distinction is the same one `Credential` states about comparison. A hash
 // that has left the store puts timing-safe comparison, attempt counting and
@@ -158,6 +158,13 @@ type VouchServiceClient interface {
 	// `Credential.Issue`, and it is the password issued that ends the other
 	// links somebody asked for -- and the attempt one of them left open, where
 	// somebody with a second factor had spent it (`Continuation.date_created`).
+	//
+	// # And an invitation
+	//
+	// Spent here too (`HolderService.Invite`, `Link.invite`), and spent unlike
+	// the others: by any caller of the person's tenant and not by the caller it
+	// was issued to, and not used up -- good until they have a way in, which is
+	// asked again at each spend, or until it runs out.
 	Redeem(ctx context.Context, in *VouchRedeemRequest, opts ...grpc.CallOption) (*VouchDelegateResponse, error)
 	// LeaveLink mints a link that confirms one person **leaving**, and answers
 	// with it once, for the front door to mail to an address of theirs that
@@ -425,9 +432,9 @@ func (c *vouchServiceClient) Accept(ctx context.Context, in *VouchAcceptRequest,
 //
 // [VouchService.Delegate] answers with a string and is not an exception to
 // that. What it hands back is a secret roster **made**, whose verifier goes
-// into a row before the answer leaves -- which is `IssueService`'s established
-// shape, and the opposite of answering with a verifier somebody else's password
-// is checked against.
+// into a row before the answer leaves -- which is the shape `ApiKey.Issue` and
+// `Credential.Issue` have, and the opposite of answering with a verifier
+// somebody else's password is checked against.
 //
 // The distinction is the same one `Credential` states about comparison. A hash
 // that has left the store puts timing-safe comparison, attempt counting and
@@ -517,6 +524,13 @@ type VouchServiceServer interface {
 	// `Credential.Issue`, and it is the password issued that ends the other
 	// links somebody asked for -- and the attempt one of them left open, where
 	// somebody with a second factor had spent it (`Continuation.date_created`).
+	//
+	// # And an invitation
+	//
+	// Spent here too (`HolderService.Invite`, `Link.invite`), and spent unlike
+	// the others: by any caller of the person's tenant and not by the caller it
+	// was issued to, and not used up -- good until they have a way in, which is
+	// asked again at each spend, or until it runs out.
 	Redeem(context.Context, *VouchRedeemRequest) (*VouchDelegateResponse, error)
 	// LeaveLink mints a link that confirms one person **leaving**, and answers
 	// with it once, for the front door to mail to an address of theirs that

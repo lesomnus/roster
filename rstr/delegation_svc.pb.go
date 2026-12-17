@@ -7,7 +7,7 @@
 package rstr
 
 import (
-	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
+	_ "github.com/protobuf-orm/protobuf-orm/ormpb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -28,8 +28,8 @@ type DelegationAddRequest struct {
 	xxx_hidden_Holder            *HolderRef             `protobuf:"bytes,2,opt,name=holder"`
 	xxx_hidden_Methods           []string               `protobuf:"bytes,8,rep,name=methods"`
 	xxx_hidden_Secret            []byte                 `protobuf:"bytes,9,opt,name=secret"`
-	xxx_hidden_Issuer            []byte                 `protobuf:"bytes,10,opt,name=issuer"`
-	xxx_hidden_DateExpires       *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_IssuedTo          []byte                 `protobuf:"bytes,10,opt,name=issued_to,json=issuedTo"`
+	xxx_hidden_DateExpired       *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expired,json=dateExpired"`
 	xxx_hidden_DateAuthenticated *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=date_authenticated,json=dateAuthenticated"`
 	xxx_hidden_DateCreated       *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
 	XXX_raceDetectHookData       protoimpl.RaceDetectHookData
@@ -91,16 +91,16 @@ func (x *DelegationAddRequest) GetSecret() []byte {
 	return nil
 }
 
-func (x *DelegationAddRequest) GetIssuer() []byte {
+func (x *DelegationAddRequest) GetIssuedTo() []byte {
 	if x != nil {
-		return x.xxx_hidden_Issuer
+		return x.xxx_hidden_IssuedTo
 	}
 	return nil
 }
 
-func (x *DelegationAddRequest) GetDateExpires() *timestamppb.Timestamp {
+func (x *DelegationAddRequest) GetDateExpired() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return nil
 }
@@ -142,15 +142,15 @@ func (x *DelegationAddRequest) SetSecret(v []byte) {
 	x.xxx_hidden_Secret = v
 }
 
-func (x *DelegationAddRequest) SetIssuer(v []byte) {
+func (x *DelegationAddRequest) SetIssuedTo(v []byte) {
 	if v == nil {
 		v = []byte{}
 	}
-	x.xxx_hidden_Issuer = v
+	x.xxx_hidden_IssuedTo = v
 }
 
-func (x *DelegationAddRequest) SetDateExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateExpires = v
+func (x *DelegationAddRequest) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
 }
 
 func (x *DelegationAddRequest) SetDateAuthenticated(v *timestamppb.Timestamp) {
@@ -175,11 +175,11 @@ func (x *DelegationAddRequest) HasHolder() bool {
 	return x.xxx_hidden_Holder != nil
 }
 
-func (x *DelegationAddRequest) HasDateExpires() bool {
+func (x *DelegationAddRequest) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateExpires != nil
+	return x.xxx_hidden_DateExpired != nil
 }
 
 func (x *DelegationAddRequest) HasDateAuthenticated() bool {
@@ -205,8 +205,8 @@ func (x *DelegationAddRequest) ClearHolder() {
 	x.xxx_hidden_Holder = nil
 }
 
-func (x *DelegationAddRequest) ClearDateExpires() {
-	x.xxx_hidden_DateExpires = nil
+func (x *DelegationAddRequest) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
 }
 
 func (x *DelegationAddRequest) ClearDateAuthenticated() {
@@ -224,8 +224,8 @@ type DelegationAddRequest_builder struct {
 	Holder            *HolderRef
 	Methods           []string
 	Secret            []byte
-	Issuer            []byte
-	DateExpires       *timestamppb.Timestamp
+	IssuedTo          []byte
+	DateExpired       *timestamppb.Timestamp
 	DateAuthenticated *timestamppb.Timestamp
 	DateCreated       *timestamppb.Timestamp
 }
@@ -241,8 +241,8 @@ func (b0 DelegationAddRequest_builder) Build() *DelegationAddRequest {
 	x.xxx_hidden_Holder = b.Holder
 	x.xxx_hidden_Methods = b.Methods
 	x.xxx_hidden_Secret = b.Secret
-	x.xxx_hidden_Issuer = b.Issuer
-	x.xxx_hidden_DateExpires = b.DateExpires
+	x.xxx_hidden_IssuedTo = b.IssuedTo
+	x.xxx_hidden_DateExpired = b.DateExpired
 	x.xxx_hidden_DateAuthenticated = b.DateAuthenticated
 	x.xxx_hidden_DateCreated = b.DateCreated
 	return m0
@@ -516,8 +516,8 @@ type DelegationSelect struct {
 	xxx_hidden_Holder            *HolderSelect          `protobuf:"bytes,2,opt,name=holder"`
 	xxx_hidden_Methods           bool                   `protobuf:"varint,8,opt,name=methods"`
 	xxx_hidden_Secret            bool                   `protobuf:"varint,9,opt,name=secret"`
-	xxx_hidden_Issuer            bool                   `protobuf:"varint,10,opt,name=issuer"`
-	xxx_hidden_DateExpires       bool                   `protobuf:"varint,11,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_IssuedTo          bool                   `protobuf:"varint,10,opt,name=issued_to,json=issuedTo"`
+	xxx_hidden_DateExpired       bool                   `protobuf:"varint,11,opt,name=date_expired,json=dateExpired"`
 	xxx_hidden_DateAuthenticated bool                   `protobuf:"varint,12,opt,name=date_authenticated,json=dateAuthenticated"`
 	xxx_hidden_DateUpdated       bool                   `protobuf:"varint,13,opt,name=date_updated,json=dateUpdated"`
 	xxx_hidden_DateErased        bool                   `protobuf:"varint,14,opt,name=date_erased,json=dateErased"`
@@ -581,16 +581,16 @@ func (x *DelegationSelect) GetSecret() bool {
 	return false
 }
 
-func (x *DelegationSelect) GetIssuer() bool {
+func (x *DelegationSelect) GetIssuedTo() bool {
 	if x != nil {
-		return x.xxx_hidden_Issuer
+		return x.xxx_hidden_IssuedTo
 	}
 	return false
 }
 
-func (x *DelegationSelect) GetDateExpires() bool {
+func (x *DelegationSelect) GetDateExpired() bool {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return false
 }
@@ -642,13 +642,13 @@ func (x *DelegationSelect) SetSecret(v bool) {
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 10)
 }
 
-func (x *DelegationSelect) SetIssuer(v bool) {
-	x.xxx_hidden_Issuer = v
+func (x *DelegationSelect) SetIssuedTo(v bool) {
+	x.xxx_hidden_IssuedTo = v
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 10)
 }
 
-func (x *DelegationSelect) SetDateExpires(v bool) {
-	x.xxx_hidden_DateExpires = v
+func (x *DelegationSelect) SetDateExpired(v bool) {
+	x.xxx_hidden_DateExpired = v
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 10)
 }
 
@@ -700,14 +700,14 @@ func (x *DelegationSelect) HasSecret() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
 }
 
-func (x *DelegationSelect) HasIssuer() bool {
+func (x *DelegationSelect) HasIssuedTo() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
 }
 
-func (x *DelegationSelect) HasDateExpires() bool {
+func (x *DelegationSelect) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
@@ -761,14 +761,14 @@ func (x *DelegationSelect) ClearSecret() {
 	x.xxx_hidden_Secret = false
 }
 
-func (x *DelegationSelect) ClearIssuer() {
+func (x *DelegationSelect) ClearIssuedTo() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
-	x.xxx_hidden_Issuer = false
+	x.xxx_hidden_IssuedTo = false
 }
 
-func (x *DelegationSelect) ClearDateExpires() {
+func (x *DelegationSelect) ClearDateExpired() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
-	x.xxx_hidden_DateExpires = false
+	x.xxx_hidden_DateExpired = false
 }
 
 func (x *DelegationSelect) ClearDateAuthenticated() {
@@ -798,8 +798,8 @@ type DelegationSelect_builder struct {
 	Holder            *HolderSelect
 	Methods           *bool
 	Secret            *bool
-	Issuer            *bool
-	DateExpires       *bool
+	IssuedTo          *bool
+	DateExpired       *bool
 	DateAuthenticated *bool
 	DateUpdated       *bool
 	DateErased        *bool
@@ -823,13 +823,13 @@ func (b0 DelegationSelect_builder) Build() *DelegationSelect {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 10)
 		x.xxx_hidden_Secret = *b.Secret
 	}
-	if b.Issuer != nil {
+	if b.IssuedTo != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 10)
-		x.xxx_hidden_Issuer = *b.Issuer
+		x.xxx_hidden_IssuedTo = *b.IssuedTo
 	}
-	if b.DateExpires != nil {
+	if b.DateExpired != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 10)
-		x.xxx_hidden_DateExpires = *b.DateExpires
+		x.xxx_hidden_DateExpired = *b.DateExpired
 	}
 	if b.DateAuthenticated != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 10)
@@ -987,99 +987,6 @@ func (b0 DelegationPatchRequest_builder) Build() *DelegationPatchRequest {
 	return m0
 }
 
-type DelegationApplyRequest struct {
-	state            protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref   *DelegationRef         `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_Patch *patchpb.Patch         `protobuf:"bytes,2,opt,name=patch"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *DelegationApplyRequest) Reset() {
-	*x = DelegationApplyRequest{}
-	mi := &file_app_delegation_svc_g_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DelegationApplyRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DelegationApplyRequest) ProtoMessage() {}
-
-func (x *DelegationApplyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_delegation_svc_g_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *DelegationApplyRequest) GetRef() *DelegationRef {
-	if x != nil {
-		return x.xxx_hidden_Ref
-	}
-	return nil
-}
-
-func (x *DelegationApplyRequest) GetPatch() *patchpb.Patch {
-	if x != nil {
-		return x.xxx_hidden_Patch
-	}
-	return nil
-}
-
-func (x *DelegationApplyRequest) SetRef(v *DelegationRef) {
-	x.xxx_hidden_Ref = v
-}
-
-func (x *DelegationApplyRequest) SetPatch(v *patchpb.Patch) {
-	x.xxx_hidden_Patch = v
-}
-
-func (x *DelegationApplyRequest) HasRef() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Ref != nil
-}
-
-func (x *DelegationApplyRequest) HasPatch() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Patch != nil
-}
-
-func (x *DelegationApplyRequest) ClearRef() {
-	x.xxx_hidden_Ref = nil
-}
-
-func (x *DelegationApplyRequest) ClearPatch() {
-	x.xxx_hidden_Patch = nil
-}
-
-type DelegationApplyRequest_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	Ref   *DelegationRef
-	Patch *patchpb.Patch
-}
-
-func (b0 DelegationApplyRequest_builder) Build() *DelegationApplyRequest {
-	m0 := &DelegationApplyRequest{}
-	b, x := &b0, m0
-	_, _ = b, x
-	x.xxx_hidden_Ref = b.Ref
-	x.xxx_hidden_Patch = b.Patch
-	return m0
-}
-
 type DelegationEraseResponse struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Erased      bool                   `protobuf:"varint,1,opt,name=erased"`
@@ -1091,7 +998,7 @@ type DelegationEraseResponse struct {
 
 func (x *DelegationEraseResponse) Reset() {
 	*x = DelegationEraseResponse{}
-	mi := &file_app_delegation_svc_g_proto_msgTypes[6]
+	mi := &file_app_delegation_svc_g_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1103,7 +1010,7 @@ func (x *DelegationEraseResponse) String() string {
 func (*DelegationEraseResponse) ProtoMessage() {}
 
 func (x *DelegationEraseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_delegation_svc_g_proto_msgTypes[6]
+	mi := &file_app_delegation_svc_g_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1166,13 +1073,14 @@ type DelegationListRequest struct {
 	xxx_hidden_Size    int32                  `protobuf:"varint,2,opt,name=size"`
 	xxx_hidden_After   string                 `protobuf:"bytes,3,opt,name=after"`
 	xxx_hidden_Reverse bool                   `protobuf:"varint,4,opt,name=reverse"`
+	xxx_hidden_Select  *DelegationSelect      `protobuf:"bytes,6,opt,name=select"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *DelegationListRequest) Reset() {
 	*x = DelegationListRequest{}
-	mi := &file_app_delegation_svc_g_proto_msgTypes[7]
+	mi := &file_app_delegation_svc_g_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1184,7 +1092,7 @@ func (x *DelegationListRequest) String() string {
 func (*DelegationListRequest) ProtoMessage() {}
 
 func (x *DelegationListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_delegation_svc_g_proto_msgTypes[7]
+	mi := &file_app_delegation_svc_g_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1225,6 +1133,13 @@ func (x *DelegationListRequest) GetReverse() bool {
 	return false
 }
 
+func (x *DelegationListRequest) GetSelect() *DelegationSelect {
+	if x != nil {
+		return x.xxx_hidden_Select
+	}
+	return nil
+}
+
 func (x *DelegationListRequest) SetFilters(v []*DelegationFilter) {
 	x.xxx_hidden_Filters = &v
 }
@@ -1239,6 +1154,21 @@ func (x *DelegationListRequest) SetAfter(v string) {
 
 func (x *DelegationListRequest) SetReverse(v bool) {
 	x.xxx_hidden_Reverse = v
+}
+
+func (x *DelegationListRequest) SetSelect(v *DelegationSelect) {
+	x.xxx_hidden_Select = v
+}
+
+func (x *DelegationListRequest) HasSelect() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Select != nil
+}
+
+func (x *DelegationListRequest) ClearSelect() {
+	x.xxx_hidden_Select = nil
 }
 
 type DelegationListRequest_builder struct {
@@ -1261,6 +1191,15 @@ type DelegationListRequest_builder struct {
 	// from the other end. A cursor is of the way it was read, so the next page
 	// carries on that way, and one of the other way is refused.
 	Reverse bool
+	// Which fields of each row to answer with, and which edges filled and how
+	// deep, as a Get's select says it. Unset is what a list answers without
+	// one. Each row is read as a Get of it with this select would read it, each
+	// edge through what the caller may see of its entity; a list costs one
+	// read for the rows and one for each edge selected, at any depth, however
+	// many rows the page holds.
+	//
+	// Field 6 in every entity: 5 is the order's, declared or not.
+	Select *DelegationSelect
 }
 
 func (b0 DelegationListRequest_builder) Build() *DelegationListRequest {
@@ -1271,6 +1210,7 @@ func (b0 DelegationListRequest_builder) Build() *DelegationListRequest {
 	x.xxx_hidden_Size = b.Size
 	x.xxx_hidden_After = b.After
 	x.xxx_hidden_Reverse = b.Reverse
+	x.xxx_hidden_Select = b.Select
 	return m0
 }
 
@@ -1284,7 +1224,7 @@ type DelegationListResponse struct {
 
 func (x *DelegationListResponse) Reset() {
 	*x = DelegationListResponse{}
-	mi := &file_app_delegation_svc_g_proto_msgTypes[8]
+	mi := &file_app_delegation_svc_g_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1296,7 +1236,7 @@ func (x *DelegationListResponse) String() string {
 func (*DelegationListResponse) ProtoMessage() {}
 
 func (x *DelegationListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_delegation_svc_g_proto_msgTypes[8]
+	mi := &file_app_delegation_svc_g_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1364,7 +1304,7 @@ type DelegationFilter struct {
 
 func (x *DelegationFilter) Reset() {
 	*x = DelegationFilter{}
-	mi := &file_app_delegation_svc_g_proto_msgTypes[9]
+	mi := &file_app_delegation_svc_g_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1376,7 +1316,7 @@ func (x *DelegationFilter) String() string {
 func (*DelegationFilter) ProtoMessage() {}
 
 func (x *DelegationFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_app_delegation_svc_g_proto_msgTypes[9]
+	mi := &file_app_delegation_svc_g_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1456,7 +1396,7 @@ type DelegationRevokeRequest struct {
 
 func (x *DelegationRevokeRequest) Reset() {
 	*x = DelegationRevokeRequest{}
-	mi := &file_app_delegation_svc_g_proto_msgTypes[10]
+	mi := &file_app_delegation_svc_g_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1468,7 +1408,7 @@ func (x *DelegationRevokeRequest) String() string {
 func (*DelegationRevokeRequest) ProtoMessage() {}
 
 func (x *DelegationRevokeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_delegation_svc_g_proto_msgTypes[10]
+	mi := &file_app_delegation_svc_g_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1513,7 +1453,7 @@ type DelegationRevokeResponse struct {
 
 func (x *DelegationRevokeResponse) Reset() {
 	*x = DelegationRevokeResponse{}
-	mi := &file_app_delegation_svc_g_proto_msgTypes[11]
+	mi := &file_app_delegation_svc_g_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1525,7 +1465,7 @@ func (x *DelegationRevokeResponse) String() string {
 func (*DelegationRevokeResponse) ProtoMessage() {}
 
 func (x *DelegationRevokeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_delegation_svc_g_proto_msgTypes[11]
+	mi := &file_app_delegation_svc_g_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1549,16 +1489,16 @@ func (b0 DelegationRevokeResponse_builder) Build() *DelegationRevokeResponse {
 }
 
 type DelegationExchangeRequest struct {
-	state               protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Audience *HolderRef             `protobuf:"bytes,1,opt,name=audience"`
-	xxx_hidden_Methods  []string               `protobuf:"bytes,2,rep,name=methods"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_App     *HolderRef             `protobuf:"bytes,1,opt,name=app"`
+	xxx_hidden_Methods []string               `protobuf:"bytes,2,rep,name=methods"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *DelegationExchangeRequest) Reset() {
 	*x = DelegationExchangeRequest{}
-	mi := &file_app_delegation_svc_g_proto_msgTypes[12]
+	mi := &file_app_delegation_svc_g_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1570,7 +1510,7 @@ func (x *DelegationExchangeRequest) String() string {
 func (*DelegationExchangeRequest) ProtoMessage() {}
 
 func (x *DelegationExchangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_delegation_svc_g_proto_msgTypes[12]
+	mi := &file_app_delegation_svc_g_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1581,9 +1521,9 @@ func (x *DelegationExchangeRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-func (x *DelegationExchangeRequest) GetAudience() *HolderRef {
+func (x *DelegationExchangeRequest) GetApp() *HolderRef {
 	if x != nil {
-		return x.xxx_hidden_Audience
+		return x.xxx_hidden_App
 	}
 	return nil
 }
@@ -1595,31 +1535,32 @@ func (x *DelegationExchangeRequest) GetMethods() []string {
 	return nil
 }
 
-func (x *DelegationExchangeRequest) SetAudience(v *HolderRef) {
-	x.xxx_hidden_Audience = v
+func (x *DelegationExchangeRequest) SetApp(v *HolderRef) {
+	x.xxx_hidden_App = v
 }
 
 func (x *DelegationExchangeRequest) SetMethods(v []string) {
 	x.xxx_hidden_Methods = v
 }
 
-func (x *DelegationExchangeRequest) HasAudience() bool {
+func (x *DelegationExchangeRequest) HasApp() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_Audience != nil
+	return x.xxx_hidden_App != nil
 }
 
-func (x *DelegationExchangeRequest) ClearAudience() {
-	x.xxx_hidden_Audience = nil
+func (x *DelegationExchangeRequest) ClearApp() {
+	x.xxx_hidden_App = nil
 }
 
 type DelegationExchangeRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	// Who the token is for: the holder the receiving app is in this tenant -- the
-	// one its own key is narrowed to when it introspects.
-	Audience *HolderRef
+	// one its own key is narrowed to when it introspects. `app`, as a role, a
+	// group and a key say the app they are of.
+	App *HolderRef
 	// What the token is for, at the receiver: usually its own methods. The
 	// receiver narrows by them as it would by a key's; what the caller may
 	// actually do there is still the receiver's to decide, with
@@ -1637,7 +1578,7 @@ func (b0 DelegationExchangeRequest_builder) Build() *DelegationExchangeRequest {
 	m0 := &DelegationExchangeRequest{}
 	b, x := &b0, m0
 	_, _ = b, x
-	x.xxx_hidden_Audience = b.Audience
+	x.xxx_hidden_App = b.App
 	x.xxx_hidden_Methods = b.Methods
 	return m0
 }
@@ -1645,14 +1586,14 @@ func (b0 DelegationExchangeRequest_builder) Build() *DelegationExchangeRequest {
 type DelegationExchangeResponse struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Token       string                 `protobuf:"bytes,1,opt,name=token"`
-	xxx_hidden_DateExpires *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_DateExpired *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=date_expired,json=dateExpired"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
 
 func (x *DelegationExchangeResponse) Reset() {
 	*x = DelegationExchangeResponse{}
-	mi := &file_app_delegation_svc_g_proto_msgTypes[13]
+	mi := &file_app_delegation_svc_g_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1664,7 +1605,7 @@ func (x *DelegationExchangeResponse) String() string {
 func (*DelegationExchangeResponse) ProtoMessage() {}
 
 func (x *DelegationExchangeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_delegation_svc_g_proto_msgTypes[13]
+	mi := &file_app_delegation_svc_g_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1682,9 +1623,9 @@ func (x *DelegationExchangeResponse) GetToken() string {
 	return ""
 }
 
-func (x *DelegationExchangeResponse) GetDateExpires() *timestamppb.Timestamp {
+func (x *DelegationExchangeResponse) GetDateExpired() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return nil
 }
@@ -1693,19 +1634,19 @@ func (x *DelegationExchangeResponse) SetToken(v string) {
 	x.xxx_hidden_Token = v
 }
 
-func (x *DelegationExchangeResponse) SetDateExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateExpires = v
+func (x *DelegationExchangeResponse) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
 }
 
-func (x *DelegationExchangeResponse) HasDateExpires() bool {
+func (x *DelegationExchangeResponse) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateExpires != nil
+	return x.xxx_hidden_DateExpired != nil
 }
 
-func (x *DelegationExchangeResponse) ClearDateExpires() {
-	x.xxx_hidden_DateExpires = nil
+func (x *DelegationExchangeResponse) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
 }
 
 type DelegationExchangeResponse_builder struct {
@@ -1714,7 +1655,7 @@ type DelegationExchangeResponse_builder struct {
 	// The token, shown once.
 	Token string
 	// When it stops working.
-	DateExpires *timestamppb.Timestamp
+	DateExpired *timestamppb.Timestamp
 }
 
 func (b0 DelegationExchangeResponse_builder) Build() *DelegationExchangeResponse {
@@ -1722,7 +1663,234 @@ func (b0 DelegationExchangeResponse_builder) Build() *DelegationExchangeResponse
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Token = b.Token
-	x.xxx_hidden_DateExpires = b.DateExpires
+	x.xxx_hidden_DateExpired = b.DateExpired
+	return m0
+}
+
+type DelegationIssueRequest struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Holder      *HolderRef             `protobuf:"bytes,1,opt,name=holder"`
+	xxx_hidden_App         *HolderRef             `protobuf:"bytes,2,opt,name=app"`
+	xxx_hidden_Methods     []string               `protobuf:"bytes,3,rep,name=methods"`
+	xxx_hidden_DateExpired *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=date_expired,json=dateExpired"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *DelegationIssueRequest) Reset() {
+	*x = DelegationIssueRequest{}
+	mi := &file_app_delegation_svc_g_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DelegationIssueRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DelegationIssueRequest) ProtoMessage() {}
+
+func (x *DelegationIssueRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_delegation_svc_g_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *DelegationIssueRequest) GetHolder() *HolderRef {
+	if x != nil {
+		return x.xxx_hidden_Holder
+	}
+	return nil
+}
+
+func (x *DelegationIssueRequest) GetApp() *HolderRef {
+	if x != nil {
+		return x.xxx_hidden_App
+	}
+	return nil
+}
+
+func (x *DelegationIssueRequest) GetMethods() []string {
+	if x != nil {
+		return x.xxx_hidden_Methods
+	}
+	return nil
+}
+
+func (x *DelegationIssueRequest) GetDateExpired() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateExpired
+	}
+	return nil
+}
+
+func (x *DelegationIssueRequest) SetHolder(v *HolderRef) {
+	x.xxx_hidden_Holder = v
+}
+
+func (x *DelegationIssueRequest) SetApp(v *HolderRef) {
+	x.xxx_hidden_App = v
+}
+
+func (x *DelegationIssueRequest) SetMethods(v []string) {
+	x.xxx_hidden_Methods = v
+}
+
+func (x *DelegationIssueRequest) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
+}
+
+func (x *DelegationIssueRequest) HasHolder() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Holder != nil
+}
+
+func (x *DelegationIssueRequest) HasApp() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_App != nil
+}
+
+func (x *DelegationIssueRequest) HasDateExpired() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateExpired != nil
+}
+
+func (x *DelegationIssueRequest) ClearHolder() {
+	x.xxx_hidden_Holder = nil
+}
+
+func (x *DelegationIssueRequest) ClearApp() {
+	x.xxx_hidden_App = nil
+}
+
+func (x *DelegationIssueRequest) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
+}
+
+type DelegationIssueRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// Whose it is: one's own, or somebody whose account the caller may write a
+	// way into. None is refused.
+	Holder *HolderRef
+	// The app it is issued to, as the holder that app is answered as in the
+	// tenant of whose it is: the one whose own key presents it. Required.
+	App *HolderRef
+	// What it may call: roster's methods, each one the person may call at all.
+	// Required, for `Exchange`'s reason: a delegation that allows nothing opens
+	// no door.
+	Methods []string
+	// When it stops working: no later than `delegation.life` from now. Unset is
+	// that bound.
+	DateExpired *timestamppb.Timestamp
+}
+
+func (b0 DelegationIssueRequest_builder) Build() *DelegationIssueRequest {
+	m0 := &DelegationIssueRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Holder = b.Holder
+	x.xxx_hidden_App = b.App
+	x.xxx_hidden_Methods = b.Methods
+	x.xxx_hidden_DateExpired = b.DateExpired
+	return m0
+}
+
+type DelegationIssueResponse struct {
+	state                 protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Token      string                 `protobuf:"bytes,1,opt,name=token"`
+	xxx_hidden_Delegation *Delegation            `protobuf:"bytes,2,opt,name=delegation"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *DelegationIssueResponse) Reset() {
+	*x = DelegationIssueResponse{}
+	mi := &file_app_delegation_svc_g_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DelegationIssueResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DelegationIssueResponse) ProtoMessage() {}
+
+func (x *DelegationIssueResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_delegation_svc_g_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *DelegationIssueResponse) GetToken() string {
+	if x != nil {
+		return x.xxx_hidden_Token
+	}
+	return ""
+}
+
+func (x *DelegationIssueResponse) GetDelegation() *Delegation {
+	if x != nil {
+		return x.xxx_hidden_Delegation
+	}
+	return nil
+}
+
+func (x *DelegationIssueResponse) SetToken(v string) {
+	x.xxx_hidden_Token = v
+}
+
+func (x *DelegationIssueResponse) SetDelegation(v *Delegation) {
+	x.xxx_hidden_Delegation = v
+}
+
+func (x *DelegationIssueResponse) HasDelegation() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Delegation != nil
+}
+
+func (x *DelegationIssueResponse) ClearDelegation() {
+	x.xxx_hidden_Delegation = nil
+}
+
+type DelegationIssueResponse_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// The token, and the only time it is ever readable. What is stored is a
+	// hash.
+	Token string
+	// The row, so a page can list it beside the others without asking again.
+	// Its `secret` is cleared like any other answer.
+	Delegation *Delegation
+}
+
+func (b0 DelegationIssueResponse_builder) Build() *DelegationIssueResponse {
+	m0 := &DelegationIssueResponse{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Token = b.Token
+	x.xxx_hidden_Delegation = b.Delegation
 	return m0
 }
 
@@ -1730,32 +1898,32 @@ var File_app_delegation_svc_g_proto protoreflect.FileDescriptor
 
 const file_app_delegation_svc_g_proto_rawDesc = "" +
 	"\n" +
-	"\x1aapp/delegation_svc.g.proto\x12\x06roster\x1a\x14app/delegation.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x11patch/patch.proto\x1a roster/payday/holder_svc.g.proto\"\xf2\x02\n" +
-	"\x14DelegationAddRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\fR\x02id\x12)\n" +
+	"\x1aapp/delegation_svc.g.proto\x12\x06roster\x1a\x14app/delegation.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a roster/payday/holder_svc.g.proto\"\xff\x02\n" +
+	"\x14DelegationAddRequest\x12\x16\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@R\x02id\x12)\n" +
 	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\x12\x18\n" +
 	"\amethods\x18\b \x03(\tR\amethods\x12\x1d\n" +
-	"\x06secret\x18\t \x01(\fB\x05\xaa\x01\x02\b\x02R\x06secret\x12\x1d\n" +
-	"\x06issuer\x18\n" +
-	" \x01(\fB\x05\xaa\x01\x02\b\x02R\x06issuer\x12=\n" +
-	"\fdate_expires\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpires\x12I\n" +
+	"\x06secret\x18\t \x01(\fB\x05\xaa\x01\x02\b\x02R\x06secret\x12\"\n" +
+	"\tissued_to\x18\n" +
+	" \x01(\fB\x05\xaa\x01\x02\b\x02R\bissuedTo\x12=\n" +
+	"\fdate_expired\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\x12I\n" +
 	"\x12date_authenticated\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\x11dateAuthenticated\x12=\n" +
 	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vdateCreated\"q\n" +
 	"\x14DelegationGetRequest\x12'\n" +
 	"\x03ref\x18\x01 \x01(\v2\x15.roster.DelegationRefR\x03ref\x120\n" +
-	"\x06select\x18\x02 \x01(\v2\x18.roster.DelegationSelectR\x06select\"B\n" +
-	"\rDelegationRef\x12\x10\n" +
-	"\x02id\x18\x01 \x01(\fH\x00R\x02id\x12\x18\n" +
+	"\x06select\x18\x02 \x01(\v2\x18.roster.DelegationSelectR\x06select\"J\n" +
+	"\rDelegationRef\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@H\x00R\x02id\x12\x18\n" +
 	"\x06secret\x18\t \x01(\fH\x00R\x06secretB\x05\n" +
-	"\x03key\"\xd5\x02\n" +
+	"\x03key\"\xda\x02\n" +
 	"\x10DelegationSelect\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\x12,\n" +
 	"\x06holder\x18\x02 \x01(\v2\x14.roster.HolderSelectR\x06holder\x12\x18\n" +
 	"\amethods\x18\b \x01(\bR\amethods\x12\x16\n" +
-	"\x06secret\x18\t \x01(\bR\x06secret\x12\x16\n" +
-	"\x06issuer\x18\n" +
-	" \x01(\bR\x06issuer\x12!\n" +
-	"\fdate_expires\x18\v \x01(\bR\vdateExpires\x12-\n" +
+	"\x06secret\x18\t \x01(\bR\x06secret\x12\x1b\n" +
+	"\tissued_to\x18\n" +
+	" \x01(\bR\bissuedTo\x12!\n" +
+	"\fdate_expired\x18\v \x01(\bR\vdateExpired\x12-\n" +
 	"\x12date_authenticated\x18\f \x01(\bR\x11dateAuthenticated\x12!\n" +
 	"\fdate_updated\x18\r \x01(\bR\vdateUpdated\x12\x1f\n" +
 	"\vdate_erased\x18\x0e \x01(\bR\n" +
@@ -1764,17 +1932,15 @@ const file_app_delegation_svc_g_proto_rawDesc = "" +
 	"\x16DelegationPatchRequest\x12'\n" +
 	"\x03ref\x18\x01 \x01(\v2\x15.roster.DelegationRefR\x03ref\x12=\n" +
 	"\fdate_updated\x18\x1a \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12,\n" +
-	"\x12date_updated_force\x18\x1b \x01(\bR\x10dateUpdatedForce\"e\n" +
-	"\x16DelegationApplyRequest\x12'\n" +
-	"\x03ref\x18\x01 \x01(\v2\x15.roster.DelegationRefR\x03ref\x12\"\n" +
-	"\x05patch\x18\x02 \x01(\v2\f.patch.PatchR\x05patch\"1\n" +
+	"\x12date_updated_force\x18\x1b \x01(\bR\x10dateUpdatedForce\"1\n" +
 	"\x17DelegationEraseResponse\x12\x16\n" +
-	"\x06erased\x18\x01 \x01(\bR\x06erased\"\xa4\x01\n" +
+	"\x06erased\x18\x01 \x01(\bR\x06erased\"\xd6\x01\n" +
 	"\x15DelegationListRequest\x122\n" +
 	"\afilters\x18\x01 \x03(\v2\x18.roster.DelegationFilterR\afilters\x12\x19\n" +
 	"\x04size\x18\x02 \x01(\x05B\x05\xaa\x01\x02\b\x02R\x04size\x12\x1b\n" +
 	"\x05after\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05after\x12\x1f\n" +
-	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\"]\n" +
+	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\x120\n" +
+	"\x06select\x18\x06 \x01(\v2\x18.roster.DelegationSelectR\x06select\"]\n" +
 	"\x16DelegationListResponse\x12(\n" +
 	"\x05items\x18\x01 \x03(\v2\x12.roster.DelegationR\x05items\x12\x19\n" +
 	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"f\n" +
@@ -1783,84 +1949,97 @@ const file_app_delegation_svc_g_proto_rawDesc = "" +
 	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\"6\n" +
 	"\x17DelegationRevokeRequest\x12\x1b\n" +
 	"\x05token\x18\x01 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05token\"\x1a\n" +
-	"\x18DelegationRevokeResponse\"d\n" +
-	"\x19DelegationExchangeRequest\x12-\n" +
-	"\baudience\x18\x01 \x01(\v2\x11.roster.HolderRefR\baudience\x12\x18\n" +
+	"\x18DelegationRevokeResponse\"Z\n" +
+	"\x19DelegationExchangeRequest\x12#\n" +
+	"\x03app\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03app\x12\x18\n" +
 	"\amethods\x18\x02 \x03(\tR\amethods\"x\n" +
 	"\x1aDelegationExchangeResponse\x12\x1b\n" +
 	"\x05token\x18\x01 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05token\x12=\n" +
-	"\fdate_expires\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpires2\xa7\x04\n" +
+	"\fdate_expired\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\"\xc1\x01\n" +
+	"\x16DelegationIssueRequest\x12)\n" +
+	"\x06holder\x18\x01 \x01(\v2\x11.roster.HolderRefR\x06holder\x12#\n" +
+	"\x03app\x18\x02 \x01(\v2\x11.roster.HolderRefR\x03app\x12\x18\n" +
+	"\amethods\x18\x03 \x03(\tR\amethods\x12=\n" +
+	"\fdate_expired\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\"j\n" +
+	"\x17DelegationIssueResponse\x12\x1b\n" +
+	"\x05token\x18\x01 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05token\x122\n" +
+	"\n" +
+	"delegation\x18\x02 \x01(\v2\x12.roster.DelegationR\n" +
+	"delegation2\xb4\x04\n" +
 	"\x11DelegationService\x127\n" +
 	"\x03Add\x12\x1c.roster.DelegationAddRequest\x1a\x12.roster.Delegation\x127\n" +
 	"\x03Get\x12\x1c.roster.DelegationGetRequest\x1a\x12.roster.Delegation\x12;\n" +
-	"\x05Patch\x12\x1e.roster.DelegationPatchRequest\x1a\x12.roster.Delegation\x12;\n" +
-	"\x05Apply\x12\x1e.roster.DelegationApplyRequest\x1a\x12.roster.Delegation\x12?\n" +
+	"\x05Patch\x12\x1e.roster.DelegationPatchRequest\x1a\x12.roster.Delegation\x12?\n" +
 	"\x05Erase\x12\x15.roster.DelegationRef\x1a\x1f.roster.DelegationEraseResponse\x12E\n" +
 	"\x04List\x12\x1d.roster.DelegationListRequest\x1a\x1e.roster.DelegationListResponse\x12K\n" +
 	"\x06Revoke\x12\x1f.roster.DelegationRevokeRequest\x1a .roster.DelegationRevokeResponse\x12Q\n" +
-	"\bExchange\x12!.roster.DelegationExchangeRequest\x1a\".roster.DelegationExchangeResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
+	"\bExchange\x12!.roster.DelegationExchangeRequest\x1a\".roster.DelegationExchangeResponse\x12H\n" +
+	"\x05Issue\x12\x1e.roster.DelegationIssueRequest\x1a\x1f.roster.DelegationIssueResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
-var file_app_delegation_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_app_delegation_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_app_delegation_svc_g_proto_goTypes = []any{
 	(*DelegationAddRequest)(nil),       // 0: roster.DelegationAddRequest
 	(*DelegationGetRequest)(nil),       // 1: roster.DelegationGetRequest
 	(*DelegationRef)(nil),              // 2: roster.DelegationRef
 	(*DelegationSelect)(nil),           // 3: roster.DelegationSelect
 	(*DelegationPatchRequest)(nil),     // 4: roster.DelegationPatchRequest
-	(*DelegationApplyRequest)(nil),     // 5: roster.DelegationApplyRequest
-	(*DelegationEraseResponse)(nil),    // 6: roster.DelegationEraseResponse
-	(*DelegationListRequest)(nil),      // 7: roster.DelegationListRequest
-	(*DelegationListResponse)(nil),     // 8: roster.DelegationListResponse
-	(*DelegationFilter)(nil),           // 9: roster.DelegationFilter
-	(*DelegationRevokeRequest)(nil),    // 10: roster.DelegationRevokeRequest
-	(*DelegationRevokeResponse)(nil),   // 11: roster.DelegationRevokeResponse
-	(*DelegationExchangeRequest)(nil),  // 12: roster.DelegationExchangeRequest
-	(*DelegationExchangeResponse)(nil), // 13: roster.DelegationExchangeResponse
-	(*HolderRef)(nil),                  // 14: roster.HolderRef
-	(*timestamppb.Timestamp)(nil),      // 15: google.protobuf.Timestamp
-	(*HolderSelect)(nil),               // 16: roster.HolderSelect
-	(*patchpb.Patch)(nil),              // 17: patch.Patch
+	(*DelegationEraseResponse)(nil),    // 5: roster.DelegationEraseResponse
+	(*DelegationListRequest)(nil),      // 6: roster.DelegationListRequest
+	(*DelegationListResponse)(nil),     // 7: roster.DelegationListResponse
+	(*DelegationFilter)(nil),           // 8: roster.DelegationFilter
+	(*DelegationRevokeRequest)(nil),    // 9: roster.DelegationRevokeRequest
+	(*DelegationRevokeResponse)(nil),   // 10: roster.DelegationRevokeResponse
+	(*DelegationExchangeRequest)(nil),  // 11: roster.DelegationExchangeRequest
+	(*DelegationExchangeResponse)(nil), // 12: roster.DelegationExchangeResponse
+	(*DelegationIssueRequest)(nil),     // 13: roster.DelegationIssueRequest
+	(*DelegationIssueResponse)(nil),    // 14: roster.DelegationIssueResponse
+	(*HolderRef)(nil),                  // 15: roster.HolderRef
+	(*timestamppb.Timestamp)(nil),      // 16: google.protobuf.Timestamp
+	(*HolderSelect)(nil),               // 17: roster.HolderSelect
 	(*Delegation)(nil),                 // 18: roster.Delegation
 }
 var file_app_delegation_svc_g_proto_depIdxs = []int32{
-	14, // 0: roster.DelegationAddRequest.holder:type_name -> roster.HolderRef
-	15, // 1: roster.DelegationAddRequest.date_expires:type_name -> google.protobuf.Timestamp
-	15, // 2: roster.DelegationAddRequest.date_authenticated:type_name -> google.protobuf.Timestamp
-	15, // 3: roster.DelegationAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	15, // 0: roster.DelegationAddRequest.holder:type_name -> roster.HolderRef
+	16, // 1: roster.DelegationAddRequest.date_expired:type_name -> google.protobuf.Timestamp
+	16, // 2: roster.DelegationAddRequest.date_authenticated:type_name -> google.protobuf.Timestamp
+	16, // 3: roster.DelegationAddRequest.date_created:type_name -> google.protobuf.Timestamp
 	2,  // 4: roster.DelegationGetRequest.ref:type_name -> roster.DelegationRef
 	3,  // 5: roster.DelegationGetRequest.select:type_name -> roster.DelegationSelect
-	16, // 6: roster.DelegationSelect.holder:type_name -> roster.HolderSelect
+	17, // 6: roster.DelegationSelect.holder:type_name -> roster.HolderSelect
 	2,  // 7: roster.DelegationPatchRequest.ref:type_name -> roster.DelegationRef
-	15, // 8: roster.DelegationPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
-	2,  // 9: roster.DelegationApplyRequest.ref:type_name -> roster.DelegationRef
-	17, // 10: roster.DelegationApplyRequest.patch:type_name -> patch.Patch
-	9,  // 11: roster.DelegationListRequest.filters:type_name -> roster.DelegationFilter
-	18, // 12: roster.DelegationListResponse.items:type_name -> roster.Delegation
-	2,  // 13: roster.DelegationFilter.ref:type_name -> roster.DelegationRef
-	14, // 14: roster.DelegationFilter.holder:type_name -> roster.HolderRef
-	14, // 15: roster.DelegationExchangeRequest.audience:type_name -> roster.HolderRef
-	15, // 16: roster.DelegationExchangeResponse.date_expires:type_name -> google.protobuf.Timestamp
-	0,  // 17: roster.DelegationService.Add:input_type -> roster.DelegationAddRequest
-	1,  // 18: roster.DelegationService.Get:input_type -> roster.DelegationGetRequest
-	4,  // 19: roster.DelegationService.Patch:input_type -> roster.DelegationPatchRequest
-	5,  // 20: roster.DelegationService.Apply:input_type -> roster.DelegationApplyRequest
-	2,  // 21: roster.DelegationService.Erase:input_type -> roster.DelegationRef
-	7,  // 22: roster.DelegationService.List:input_type -> roster.DelegationListRequest
-	10, // 23: roster.DelegationService.Revoke:input_type -> roster.DelegationRevokeRequest
-	12, // 24: roster.DelegationService.Exchange:input_type -> roster.DelegationExchangeRequest
-	18, // 25: roster.DelegationService.Add:output_type -> roster.Delegation
-	18, // 26: roster.DelegationService.Get:output_type -> roster.Delegation
-	18, // 27: roster.DelegationService.Patch:output_type -> roster.Delegation
-	18, // 28: roster.DelegationService.Apply:output_type -> roster.Delegation
-	6,  // 29: roster.DelegationService.Erase:output_type -> roster.DelegationEraseResponse
-	8,  // 30: roster.DelegationService.List:output_type -> roster.DelegationListResponse
-	11, // 31: roster.DelegationService.Revoke:output_type -> roster.DelegationRevokeResponse
-	13, // 32: roster.DelegationService.Exchange:output_type -> roster.DelegationExchangeResponse
-	25, // [25:33] is the sub-list for method output_type
-	17, // [17:25] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	16, // 8: roster.DelegationPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	8,  // 9: roster.DelegationListRequest.filters:type_name -> roster.DelegationFilter
+	3,  // 10: roster.DelegationListRequest.select:type_name -> roster.DelegationSelect
+	18, // 11: roster.DelegationListResponse.items:type_name -> roster.Delegation
+	2,  // 12: roster.DelegationFilter.ref:type_name -> roster.DelegationRef
+	15, // 13: roster.DelegationFilter.holder:type_name -> roster.HolderRef
+	15, // 14: roster.DelegationExchangeRequest.app:type_name -> roster.HolderRef
+	16, // 15: roster.DelegationExchangeResponse.date_expired:type_name -> google.protobuf.Timestamp
+	15, // 16: roster.DelegationIssueRequest.holder:type_name -> roster.HolderRef
+	15, // 17: roster.DelegationIssueRequest.app:type_name -> roster.HolderRef
+	16, // 18: roster.DelegationIssueRequest.date_expired:type_name -> google.protobuf.Timestamp
+	18, // 19: roster.DelegationIssueResponse.delegation:type_name -> roster.Delegation
+	0,  // 20: roster.DelegationService.Add:input_type -> roster.DelegationAddRequest
+	1,  // 21: roster.DelegationService.Get:input_type -> roster.DelegationGetRequest
+	4,  // 22: roster.DelegationService.Patch:input_type -> roster.DelegationPatchRequest
+	2,  // 23: roster.DelegationService.Erase:input_type -> roster.DelegationRef
+	6,  // 24: roster.DelegationService.List:input_type -> roster.DelegationListRequest
+	9,  // 25: roster.DelegationService.Revoke:input_type -> roster.DelegationRevokeRequest
+	11, // 26: roster.DelegationService.Exchange:input_type -> roster.DelegationExchangeRequest
+	13, // 27: roster.DelegationService.Issue:input_type -> roster.DelegationIssueRequest
+	18, // 28: roster.DelegationService.Add:output_type -> roster.Delegation
+	18, // 29: roster.DelegationService.Get:output_type -> roster.Delegation
+	18, // 30: roster.DelegationService.Patch:output_type -> roster.Delegation
+	5,  // 31: roster.DelegationService.Erase:output_type -> roster.DelegationEraseResponse
+	7,  // 32: roster.DelegationService.List:output_type -> roster.DelegationListResponse
+	10, // 33: roster.DelegationService.Revoke:output_type -> roster.DelegationRevokeResponse
+	12, // 34: roster.DelegationService.Exchange:output_type -> roster.DelegationExchangeResponse
+	14, // 35: roster.DelegationService.Issue:output_type -> roster.DelegationIssueResponse
+	28, // [28:36] is the sub-list for method output_type
+	20, // [20:28] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_app_delegation_svc_g_proto_init() }
@@ -1880,7 +2059,7 @@ func file_app_delegation_svc_g_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_delegation_svc_g_proto_rawDesc), len(file_app_delegation_svc_g_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

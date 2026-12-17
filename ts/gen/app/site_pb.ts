@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/site.proto.
  */
 export const file_app_site: GenFile = /*@__PURE__*/
-  fileDesc("Cg5hcHAvc2l0ZS5wcm90bxIGcm9zdGVyIrQECgRTaXRlEhcKAmlkGAEgASgMQgvqghYHEEAoAYIBABImCgZ0ZW5hbnQYAiABKAsyDi5yb3N0ZXIuVGVuYW50QgbyghYCQAESFQoFYWxpYXMYBCABKAlCBqrBFgIYABIUCgRuYW1lGAUgASgJQgaqwRYCGAASFAoEZGVzYxgGIAEoCUIGqsEWAhgAEjAKBmxhYmVscxgHIAMoCzIYLnJvc3Rlci5TaXRlLkxhYmVsc0VudHJ5QgaqwRYCGAASOQoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA4oBABI4CgtkYXRlX2VyYXNlZBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOSAQASOwoMZGF0ZV9jcmVhdGVkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIJ6oIWBUABggEAGi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAE6lAHK/BVTEgIQARosEgRwYWdlGgoKBnRlbmFudBACGhAKDGRhdGVfY3JlYXRlZBAPGgYKAmlkEAEaHxIEc2x1ZxoJCgVhbGlhcxAEGgoKBnRlbmFudBACMAGKuxY5CAcyMwoSChAKDGRhdGVfY3JlYXRlZBAPCggKBgoCaWQQARoFCgNyZWYaCAoGdGVuYW50IBQoZDoAQiZaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHKSAwIIAmIIZWRpdGlvbnNw6Ac", [file_roster_payday_tenant, file_google_protobuf_timestamp, file_orm, file_payday]);
+  fileDesc("Cg5hcHAvc2l0ZS5wcm90bxIGcm9zdGVyIr4ECgRTaXRlEhcKAmlkGAEgASgMQgvqghYHEEAoAYIBABImCgZ0ZW5hbnQYAiABKAsyDi5yb3N0ZXIuVGVuYW50QgbyghYCQAESFQoFYWxpYXMYBCABKAlCBqrBFgIYABIUCgRuYW1lGAUgASgJQgaqwRYCGAASFAoEZGVzYxgGIAEoCUIGqsEWAhgAEjAKBmxhYmVscxgHIAMoCzIYLnJvc3Rlci5TaXRlLkxhYmVsc0VudHJ5QgaqwRYCGAASOQoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA4oBABI4CgtkYXRlX2VyYXNlZBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOSAQASOwoMZGF0ZV9jcmVhdGVkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIJ6oIWBUABggEAGi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAE6ngHK/BVdEgyCAQCKAQCSAQCaAQAaLBIEcGFnZRoKCgZ0ZW5hbnQQAhoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABGh8SBHNsdWcaCQoFYWxpYXMQBBoKCgZ0ZW5hbnQQAjABirsWOQgHMjMKEgoQCgxkYXRlX2NyZWF0ZWQQDwoICgYKAmlkEAEaBQoDcmVmGggKBnRlbmFudCAUKGQ6AEImWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RykgMCCAJiCGVkaXRpb25zcOgH", [file_roster_payday_tenant, file_google_protobuf_timestamp, file_orm, file_payday]);
 
 /**
  * Site is where a deployment of the product runs, and the boundary everything
@@ -32,13 +32,9 @@ export const file_app_site: GenFile = /*@__PURE__*/
  * It is a row rather than a label because things point at it and because it has
  * a name people say.
  *
- * # What is said of one is said when it is made
- *
- * A site has `Add` and `Erase` and no write between them, and no port serves
- * a general one (`cmd/serve.go`). So over the wire its alias, its name, its
- * description and its labels are what `Add` was told. Changing one is the
- * deployment's, at the box (`roster site patch`); or the site is erased and
- * made again, which takes what is in it out first.
+ * Rename updates the display name while keeping the site's alias. No port
+ * serves a general write (`cmd/serve.go`); the deployment can change the
+ * remaining fields with `roster site patch`.
  *
  * @generated from message roster.Site
  */

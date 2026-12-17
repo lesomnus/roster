@@ -12,6 +12,8 @@ const (
 	Label = "team_membership"
 	// FieldId holds the string denoting the id field in the database.
 	FieldId = "id"
+	// FieldDateAppointed holds the string denoting the date_appointed field in the database.
+	FieldDateAppointed = "date_appointed"
 	// FieldDateUpdated holds the string denoting the date_updated field in the database.
 	FieldDateUpdated = "date_updated"
 	// FieldDateErased holds the string denoting the date_erased field in the database.
@@ -58,6 +60,7 @@ const (
 // Columns holds all SQL columns for teammembership fields.
 var Columns = []string{
 	FieldId,
+	FieldDateAppointed,
 	FieldDateUpdated,
 	FieldDateErased,
 	FieldDateCreated,
@@ -82,6 +85,11 @@ type OrderOption func(*sql.Selector)
 // ById orders the results by the id field.
 func ById(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldId, opts...).ToFunc()
+}
+
+// ByDateAppointed orders the results by the date_appointed field.
+func ByDateAppointed(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDateAppointed, opts...).ToFunc()
 }
 
 // ByDateUpdated orders the results by the date_updated field.

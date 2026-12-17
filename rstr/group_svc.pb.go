@@ -7,7 +7,7 @@
 package rstr
 
 import (
-	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
+	_ "github.com/protobuf-orm/protobuf-orm/ormpb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -31,6 +31,7 @@ type GroupAddRequest struct {
 	xxx_hidden_Name        string                 `protobuf:"bytes,5,opt,name=name"`
 	xxx_hidden_Desc        string                 `protobuf:"bytes,6,opt,name=desc"`
 	xxx_hidden_Labels      map[string]string      `protobuf:"bytes,7,rep,name=labels" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	xxx_hidden_App         *HolderRef             `protobuf:"bytes,8,opt,name=app"`
 	xxx_hidden_DateCreated *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
@@ -112,6 +113,13 @@ func (x *GroupAddRequest) GetLabels() map[string]string {
 	return nil
 }
 
+func (x *GroupAddRequest) GetApp() *HolderRef {
+	if x != nil {
+		return x.xxx_hidden_App
+	}
+	return nil
+}
+
 func (x *GroupAddRequest) GetDateCreated() *timestamppb.Timestamp {
 	if x != nil {
 		return x.xxx_hidden_DateCreated
@@ -124,7 +132,7 @@ func (x *GroupAddRequest) SetId(v []byte) {
 		v = []byte{}
 	}
 	x.xxx_hidden_Id = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 9)
 }
 
 func (x *GroupAddRequest) SetTenant(v *TenantRef) {
@@ -149,6 +157,10 @@ func (x *GroupAddRequest) SetDesc(v string) {
 
 func (x *GroupAddRequest) SetLabels(v map[string]string) {
 	x.xxx_hidden_Labels = v
+}
+
+func (x *GroupAddRequest) SetApp(v *HolderRef) {
+	x.xxx_hidden_App = v
 }
 
 func (x *GroupAddRequest) SetDateCreated(v *timestamppb.Timestamp) {
@@ -176,6 +188,13 @@ func (x *GroupAddRequest) HasSite() bool {
 	return x.xxx_hidden_Site != nil
 }
 
+func (x *GroupAddRequest) HasApp() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_App != nil
+}
+
 func (x *GroupAddRequest) HasDateCreated() bool {
 	if x == nil {
 		return false
@@ -196,6 +215,10 @@ func (x *GroupAddRequest) ClearSite() {
 	x.xxx_hidden_Site = nil
 }
 
+func (x *GroupAddRequest) ClearApp() {
+	x.xxx_hidden_App = nil
+}
+
 func (x *GroupAddRequest) ClearDateCreated() {
 	x.xxx_hidden_DateCreated = nil
 }
@@ -210,6 +233,7 @@ type GroupAddRequest_builder struct {
 	Name        string
 	Desc        string
 	Labels      map[string]string
+	App         *HolderRef
 	DateCreated *timestamppb.Timestamp
 }
 
@@ -218,7 +242,7 @@ func (b0 GroupAddRequest_builder) Build() *GroupAddRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 9)
 		x.xxx_hidden_Id = b.Id
 	}
 	x.xxx_hidden_Tenant = b.Tenant
@@ -227,6 +251,7 @@ func (b0 GroupAddRequest_builder) Build() *GroupAddRequest {
 	x.xxx_hidden_Name = b.Name
 	x.xxx_hidden_Desc = b.Desc
 	x.xxx_hidden_Labels = b.Labels
+	x.xxx_hidden_App = b.App
 	x.xxx_hidden_DateCreated = b.DateCreated
 	return m0
 }
@@ -606,6 +631,7 @@ type GroupSelect struct {
 	xxx_hidden_Name        bool                   `protobuf:"varint,5,opt,name=name"`
 	xxx_hidden_Desc        bool                   `protobuf:"varint,6,opt,name=desc"`
 	xxx_hidden_Labels      bool                   `protobuf:"varint,7,opt,name=labels"`
+	xxx_hidden_App         *HolderSelect          `protobuf:"bytes,8,opt,name=app"`
 	xxx_hidden_DateUpdated bool                   `protobuf:"varint,13,opt,name=date_updated,json=dateUpdated"`
 	xxx_hidden_DateErased  bool                   `protobuf:"varint,14,opt,name=date_erased,json=dateErased"`
 	xxx_hidden_DateCreated bool                   `protobuf:"varint,15,opt,name=date_created,json=dateCreated"`
@@ -689,6 +715,13 @@ func (x *GroupSelect) GetLabels() bool {
 	return false
 }
 
+func (x *GroupSelect) GetApp() *HolderSelect {
+	if x != nil {
+		return x.xxx_hidden_App
+	}
+	return nil
+}
+
 func (x *GroupSelect) GetDateUpdated() bool {
 	if x != nil {
 		return x.xxx_hidden_DateUpdated
@@ -712,7 +745,7 @@ func (x *GroupSelect) GetDateCreated() bool {
 
 func (x *GroupSelect) SetAll(v bool) {
 	x.xxx_hidden_All = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 11)
 }
 
 func (x *GroupSelect) SetTenant(v *TenantSelect) {
@@ -725,37 +758,41 @@ func (x *GroupSelect) SetSite(v *SiteSelect) {
 
 func (x *GroupSelect) SetAlias(v bool) {
 	x.xxx_hidden_Alias = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 11)
 }
 
 func (x *GroupSelect) SetName(v bool) {
 	x.xxx_hidden_Name = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 11)
 }
 
 func (x *GroupSelect) SetDesc(v bool) {
 	x.xxx_hidden_Desc = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 11)
 }
 
 func (x *GroupSelect) SetLabels(v bool) {
 	x.xxx_hidden_Labels = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 11)
+}
+
+func (x *GroupSelect) SetApp(v *HolderSelect) {
+	x.xxx_hidden_App = v
 }
 
 func (x *GroupSelect) SetDateUpdated(v bool) {
 	x.xxx_hidden_DateUpdated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 11)
 }
 
 func (x *GroupSelect) SetDateErased(v bool) {
 	x.xxx_hidden_DateErased = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 11)
 }
 
 func (x *GroupSelect) SetDateCreated(v bool) {
 	x.xxx_hidden_DateCreated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 11)
 }
 
 func (x *GroupSelect) HasAll() bool {
@@ -807,25 +844,32 @@ func (x *GroupSelect) HasLabels() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
 }
 
-func (x *GroupSelect) HasDateUpdated() bool {
+func (x *GroupSelect) HasApp() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
+	return x.xxx_hidden_App != nil
 }
 
-func (x *GroupSelect) HasDateErased() bool {
+func (x *GroupSelect) HasDateUpdated() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 8)
 }
 
-func (x *GroupSelect) HasDateCreated() bool {
+func (x *GroupSelect) HasDateErased() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 9)
+}
+
+func (x *GroupSelect) HasDateCreated() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 10)
 }
 
 func (x *GroupSelect) ClearAll() {
@@ -861,18 +905,22 @@ func (x *GroupSelect) ClearLabels() {
 	x.xxx_hidden_Labels = false
 }
 
+func (x *GroupSelect) ClearApp() {
+	x.xxx_hidden_App = nil
+}
+
 func (x *GroupSelect) ClearDateUpdated() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 8)
 	x.xxx_hidden_DateUpdated = false
 }
 
 func (x *GroupSelect) ClearDateErased() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 8)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
 	x.xxx_hidden_DateErased = false
 }
 
 func (x *GroupSelect) ClearDateCreated() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 10)
 	x.xxx_hidden_DateCreated = false
 }
 
@@ -886,6 +934,7 @@ type GroupSelect_builder struct {
 	Name        *bool
 	Desc        *bool
 	Labels      *bool
+	App         *HolderSelect
 	DateUpdated *bool
 	DateErased  *bool
 	DateCreated *bool
@@ -896,37 +945,38 @@ func (b0 GroupSelect_builder) Build() *GroupSelect {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.All != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 11)
 		x.xxx_hidden_All = *b.All
 	}
 	x.xxx_hidden_Tenant = b.Tenant
 	x.xxx_hidden_Site = b.Site
 	if b.Alias != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 11)
 		x.xxx_hidden_Alias = *b.Alias
 	}
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 11)
 		x.xxx_hidden_Name = *b.Name
 	}
 	if b.Desc != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 11)
 		x.xxx_hidden_Desc = *b.Desc
 	}
 	if b.Labels != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 11)
 		x.xxx_hidden_Labels = *b.Labels
 	}
+	x.xxx_hidden_App = b.App
 	if b.DateUpdated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 11)
 		x.xxx_hidden_DateUpdated = *b.DateUpdated
 	}
 	if b.DateErased != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 11)
 		x.xxx_hidden_DateErased = *b.DateErased
 	}
 	if b.DateCreated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 11)
 		x.xxx_hidden_DateCreated = *b.DateCreated
 	}
 	return m0
@@ -1182,99 +1232,6 @@ func (b0 GroupPatchRequest_builder) Build() *GroupPatchRequest {
 	return m0
 }
 
-type GroupApplyRequest struct {
-	state            protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref   *GroupRef              `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_Patch *patchpb.Patch         `protobuf:"bytes,2,opt,name=patch"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *GroupApplyRequest) Reset() {
-	*x = GroupApplyRequest{}
-	mi := &file_app_group_svc_g_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GroupApplyRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GroupApplyRequest) ProtoMessage() {}
-
-func (x *GroupApplyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_group_svc_g_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *GroupApplyRequest) GetRef() *GroupRef {
-	if x != nil {
-		return x.xxx_hidden_Ref
-	}
-	return nil
-}
-
-func (x *GroupApplyRequest) GetPatch() *patchpb.Patch {
-	if x != nil {
-		return x.xxx_hidden_Patch
-	}
-	return nil
-}
-
-func (x *GroupApplyRequest) SetRef(v *GroupRef) {
-	x.xxx_hidden_Ref = v
-}
-
-func (x *GroupApplyRequest) SetPatch(v *patchpb.Patch) {
-	x.xxx_hidden_Patch = v
-}
-
-func (x *GroupApplyRequest) HasRef() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Ref != nil
-}
-
-func (x *GroupApplyRequest) HasPatch() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Patch != nil
-}
-
-func (x *GroupApplyRequest) ClearRef() {
-	x.xxx_hidden_Ref = nil
-}
-
-func (x *GroupApplyRequest) ClearPatch() {
-	x.xxx_hidden_Patch = nil
-}
-
-type GroupApplyRequest_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	Ref   *GroupRef
-	Patch *patchpb.Patch
-}
-
-func (b0 GroupApplyRequest_builder) Build() *GroupApplyRequest {
-	m0 := &GroupApplyRequest{}
-	b, x := &b0, m0
-	_, _ = b, x
-	x.xxx_hidden_Ref = b.Ref
-	x.xxx_hidden_Patch = b.Patch
-	return m0
-}
-
 type GroupEraseResponse struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Erased      bool                   `protobuf:"varint,1,opt,name=erased"`
@@ -1286,7 +1243,7 @@ type GroupEraseResponse struct {
 
 func (x *GroupEraseResponse) Reset() {
 	*x = GroupEraseResponse{}
-	mi := &file_app_group_svc_g_proto_msgTypes[7]
+	mi := &file_app_group_svc_g_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1298,7 +1255,7 @@ func (x *GroupEraseResponse) String() string {
 func (*GroupEraseResponse) ProtoMessage() {}
 
 func (x *GroupEraseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_group_svc_g_proto_msgTypes[7]
+	mi := &file_app_group_svc_g_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1361,13 +1318,14 @@ type GroupListRequest struct {
 	xxx_hidden_Size    int32                  `protobuf:"varint,2,opt,name=size"`
 	xxx_hidden_After   string                 `protobuf:"bytes,3,opt,name=after"`
 	xxx_hidden_Reverse bool                   `protobuf:"varint,4,opt,name=reverse"`
+	xxx_hidden_Select  *GroupSelect           `protobuf:"bytes,6,opt,name=select"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *GroupListRequest) Reset() {
 	*x = GroupListRequest{}
-	mi := &file_app_group_svc_g_proto_msgTypes[8]
+	mi := &file_app_group_svc_g_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1379,7 +1337,7 @@ func (x *GroupListRequest) String() string {
 func (*GroupListRequest) ProtoMessage() {}
 
 func (x *GroupListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_group_svc_g_proto_msgTypes[8]
+	mi := &file_app_group_svc_g_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1420,6 +1378,13 @@ func (x *GroupListRequest) GetReverse() bool {
 	return false
 }
 
+func (x *GroupListRequest) GetSelect() *GroupSelect {
+	if x != nil {
+		return x.xxx_hidden_Select
+	}
+	return nil
+}
+
 func (x *GroupListRequest) SetFilters(v []*GroupFilter) {
 	x.xxx_hidden_Filters = &v
 }
@@ -1434,6 +1399,21 @@ func (x *GroupListRequest) SetAfter(v string) {
 
 func (x *GroupListRequest) SetReverse(v bool) {
 	x.xxx_hidden_Reverse = v
+}
+
+func (x *GroupListRequest) SetSelect(v *GroupSelect) {
+	x.xxx_hidden_Select = v
+}
+
+func (x *GroupListRequest) HasSelect() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Select != nil
+}
+
+func (x *GroupListRequest) ClearSelect() {
+	x.xxx_hidden_Select = nil
 }
 
 type GroupListRequest_builder struct {
@@ -1456,6 +1436,15 @@ type GroupListRequest_builder struct {
 	// from the other end. A cursor is of the way it was read, so the next page
 	// carries on that way, and one of the other way is refused.
 	Reverse bool
+	// Which fields of each row to answer with, and which edges filled and how
+	// deep, as a Get's select says it. Unset is what a list answers without
+	// one. Each row is read as a Get of it with this select would read it, each
+	// edge through what the caller may see of its entity; a list costs one
+	// read for the rows and one for each edge selected, at any depth, however
+	// many rows the page holds.
+	//
+	// Field 6 in every entity: 5 is the order's, declared or not.
+	Select *GroupSelect
 }
 
 func (b0 GroupListRequest_builder) Build() *GroupListRequest {
@@ -1466,6 +1455,7 @@ func (b0 GroupListRequest_builder) Build() *GroupListRequest {
 	x.xxx_hidden_Size = b.Size
 	x.xxx_hidden_After = b.After
 	x.xxx_hidden_Reverse = b.Reverse
+	x.xxx_hidden_Select = b.Select
 	return m0
 }
 
@@ -1479,7 +1469,7 @@ type GroupListResponse struct {
 
 func (x *GroupListResponse) Reset() {
 	*x = GroupListResponse{}
-	mi := &file_app_group_svc_g_proto_msgTypes[9]
+	mi := &file_app_group_svc_g_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1491,7 +1481,7 @@ func (x *GroupListResponse) String() string {
 func (*GroupListResponse) ProtoMessage() {}
 
 func (x *GroupListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_group_svc_g_proto_msgTypes[9]
+	mi := &file_app_group_svc_g_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1554,13 +1544,14 @@ type GroupFilter struct {
 	xxx_hidden_Ref    *GroupRef              `protobuf:"bytes,1,opt,name=ref"`
 	xxx_hidden_Tenant *TenantRef             `protobuf:"bytes,2,opt,name=tenant"`
 	xxx_hidden_Site   *SiteRef               `protobuf:"bytes,3,opt,name=site"`
+	xxx_hidden_App    *HolderRef             `protobuf:"bytes,4,opt,name=app"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
 
 func (x *GroupFilter) Reset() {
 	*x = GroupFilter{}
-	mi := &file_app_group_svc_g_proto_msgTypes[10]
+	mi := &file_app_group_svc_g_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1572,7 +1563,7 @@ func (x *GroupFilter) String() string {
 func (*GroupFilter) ProtoMessage() {}
 
 func (x *GroupFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_app_group_svc_g_proto_msgTypes[10]
+	mi := &file_app_group_svc_g_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1604,6 +1595,13 @@ func (x *GroupFilter) GetSite() *SiteRef {
 	return nil
 }
 
+func (x *GroupFilter) GetApp() *HolderRef {
+	if x != nil {
+		return x.xxx_hidden_App
+	}
+	return nil
+}
+
 func (x *GroupFilter) SetRef(v *GroupRef) {
 	x.xxx_hidden_Ref = v
 }
@@ -1614,6 +1612,10 @@ func (x *GroupFilter) SetTenant(v *TenantRef) {
 
 func (x *GroupFilter) SetSite(v *SiteRef) {
 	x.xxx_hidden_Site = v
+}
+
+func (x *GroupFilter) SetApp(v *HolderRef) {
+	x.xxx_hidden_App = v
 }
 
 func (x *GroupFilter) HasRef() bool {
@@ -1637,6 +1639,13 @@ func (x *GroupFilter) HasSite() bool {
 	return x.xxx_hidden_Site != nil
 }
 
+func (x *GroupFilter) HasApp() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_App != nil
+}
+
 func (x *GroupFilter) ClearRef() {
 	x.xxx_hidden_Ref = nil
 }
@@ -1649,12 +1658,17 @@ func (x *GroupFilter) ClearSite() {
 	x.xxx_hidden_Site = nil
 }
 
+func (x *GroupFilter) ClearApp() {
+	x.xxx_hidden_App = nil
+}
+
 type GroupFilter_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Ref    *GroupRef
 	Tenant *TenantRef
 	Site   *SiteRef
+	App    *HolderRef
 }
 
 func (b0 GroupFilter_builder) Build() *GroupFilter {
@@ -1664,6 +1678,7 @@ func (b0 GroupFilter_builder) Build() *GroupFilter {
 	x.xxx_hidden_Ref = b.Ref
 	x.xxx_hidden_Tenant = b.Tenant
 	x.xxx_hidden_Site = b.Site
+	x.xxx_hidden_App = b.App
 	return m0
 }
 
@@ -1681,7 +1696,7 @@ type GroupUpdateRequest struct {
 
 func (x *GroupUpdateRequest) Reset() {
 	*x = GroupUpdateRequest{}
-	mi := &file_app_group_svc_g_proto_msgTypes[11]
+	mi := &file_app_group_svc_g_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1693,7 +1708,7 @@ func (x *GroupUpdateRequest) String() string {
 func (*GroupUpdateRequest) ProtoMessage() {}
 
 func (x *GroupUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_group_svc_g_proto_msgTypes[11]
+	mi := &file_app_group_svc_g_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1806,7 +1821,9 @@ type GroupUpdateRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Ref *GroupRef
-	// Optimistic locking, as `Patch` takes it: the version this caller read.
+	// The version this caller read, and required: this replaces what they read,
+	// so one left out is refused. One that has moved since is answered `Aborted`,
+	// and the caller reads again.
 	DateUpdated *timestamppb.Timestamp
 	// What it is called, and the note about it. Unset is left as it was.
 	Name *string
@@ -1844,7 +1861,7 @@ type GroupExposureAddRequest struct {
 
 func (x *GroupExposureAddRequest) Reset() {
 	*x = GroupExposureAddRequest{}
-	mi := &file_app_group_svc_g_proto_msgTypes[12]
+	mi := &file_app_group_svc_g_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1856,7 +1873,7 @@ func (x *GroupExposureAddRequest) String() string {
 func (*GroupExposureAddRequest) ProtoMessage() {}
 
 func (x *GroupExposureAddRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_group_svc_g_proto_msgTypes[12]
+	mi := &file_app_group_svc_g_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1982,7 +1999,7 @@ type GroupExposureGetRequest struct {
 
 func (x *GroupExposureGetRequest) Reset() {
 	*x = GroupExposureGetRequest{}
-	mi := &file_app_group_svc_g_proto_msgTypes[13]
+	mi := &file_app_group_svc_g_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1994,7 +2011,7 @@ func (x *GroupExposureGetRequest) String() string {
 func (*GroupExposureGetRequest) ProtoMessage() {}
 
 func (x *GroupExposureGetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_group_svc_g_proto_msgTypes[13]
+	mi := &file_app_group_svc_g_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2074,7 +2091,7 @@ type GroupExposureRef struct {
 
 func (x *GroupExposureRef) Reset() {
 	*x = GroupExposureRef{}
-	mi := &file_app_group_svc_g_proto_msgTypes[14]
+	mi := &file_app_group_svc_g_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2086,7 +2103,7 @@ func (x *GroupExposureRef) String() string {
 func (*GroupExposureRef) ProtoMessage() {}
 
 func (x *GroupExposureRef) ProtoReflect() protoreflect.Message {
-	mi := &file_app_group_svc_g_proto_msgTypes[14]
+	mi := &file_app_group_svc_g_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2212,7 +2229,7 @@ func (b0 GroupExposureRef_builder) Build() *GroupExposureRef {
 type case_GroupExposureRef_Key protoreflect.FieldNumber
 
 func (x case_GroupExposureRef_Key) String() string {
-	md := file_app_group_svc_g_proto_msgTypes[14].Descriptor()
+	md := file_app_group_svc_g_proto_msgTypes[13].Descriptor()
 	if x == 0 {
 		return "not set"
 	}
@@ -2247,7 +2264,7 @@ type GroupExposureRefByCarried struct {
 
 func (x *GroupExposureRefByCarried) Reset() {
 	*x = GroupExposureRefByCarried{}
-	mi := &file_app_group_svc_g_proto_msgTypes[15]
+	mi := &file_app_group_svc_g_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2259,7 +2276,7 @@ func (x *GroupExposureRefByCarried) String() string {
 func (*GroupExposureRefByCarried) ProtoMessage() {}
 
 func (x *GroupExposureRefByCarried) ProtoReflect() protoreflect.Message {
-	mi := &file_app_group_svc_g_proto_msgTypes[15]
+	mi := &file_app_group_svc_g_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2354,7 +2371,7 @@ type GroupExposureSelect struct {
 
 func (x *GroupExposureSelect) Reset() {
 	*x = GroupExposureSelect{}
-	mi := &file_app_group_svc_g_proto_msgTypes[16]
+	mi := &file_app_group_svc_g_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2366,7 +2383,7 @@ func (x *GroupExposureSelect) String() string {
 func (*GroupExposureSelect) ProtoMessage() {}
 
 func (x *GroupExposureSelect) ProtoReflect() protoreflect.Message {
-	mi := &file_app_group_svc_g_proto_msgTypes[16]
+	mi := &file_app_group_svc_g_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2571,7 +2588,7 @@ type GroupExposurePatchRequest struct {
 
 func (x *GroupExposurePatchRequest) Reset() {
 	*x = GroupExposurePatchRequest{}
-	mi := &file_app_group_svc_g_proto_msgTypes[17]
+	mi := &file_app_group_svc_g_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2583,7 +2600,7 @@ func (x *GroupExposurePatchRequest) String() string {
 func (*GroupExposurePatchRequest) ProtoMessage() {}
 
 func (x *GroupExposurePatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_group_svc_g_proto_msgTypes[17]
+	mi := &file_app_group_svc_g_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2695,99 +2712,6 @@ func (b0 GroupExposurePatchRequest_builder) Build() *GroupExposurePatchRequest {
 	return m0
 }
 
-type GroupExposureApplyRequest struct {
-	state            protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref   *GroupExposureRef      `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_Patch *patchpb.Patch         `protobuf:"bytes,2,opt,name=patch"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *GroupExposureApplyRequest) Reset() {
-	*x = GroupExposureApplyRequest{}
-	mi := &file_app_group_svc_g_proto_msgTypes[18]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GroupExposureApplyRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GroupExposureApplyRequest) ProtoMessage() {}
-
-func (x *GroupExposureApplyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_group_svc_g_proto_msgTypes[18]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *GroupExposureApplyRequest) GetRef() *GroupExposureRef {
-	if x != nil {
-		return x.xxx_hidden_Ref
-	}
-	return nil
-}
-
-func (x *GroupExposureApplyRequest) GetPatch() *patchpb.Patch {
-	if x != nil {
-		return x.xxx_hidden_Patch
-	}
-	return nil
-}
-
-func (x *GroupExposureApplyRequest) SetRef(v *GroupExposureRef) {
-	x.xxx_hidden_Ref = v
-}
-
-func (x *GroupExposureApplyRequest) SetPatch(v *patchpb.Patch) {
-	x.xxx_hidden_Patch = v
-}
-
-func (x *GroupExposureApplyRequest) HasRef() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Ref != nil
-}
-
-func (x *GroupExposureApplyRequest) HasPatch() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Patch != nil
-}
-
-func (x *GroupExposureApplyRequest) ClearRef() {
-	x.xxx_hidden_Ref = nil
-}
-
-func (x *GroupExposureApplyRequest) ClearPatch() {
-	x.xxx_hidden_Patch = nil
-}
-
-type GroupExposureApplyRequest_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	Ref   *GroupExposureRef
-	Patch *patchpb.Patch
-}
-
-func (b0 GroupExposureApplyRequest_builder) Build() *GroupExposureApplyRequest {
-	m0 := &GroupExposureApplyRequest{}
-	b, x := &b0, m0
-	_, _ = b, x
-	x.xxx_hidden_Ref = b.Ref
-	x.xxx_hidden_Patch = b.Patch
-	return m0
-}
-
 type GroupExposureEraseResponse struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Erased      bool                   `protobuf:"varint,1,opt,name=erased"`
@@ -2799,7 +2723,7 @@ type GroupExposureEraseResponse struct {
 
 func (x *GroupExposureEraseResponse) Reset() {
 	*x = GroupExposureEraseResponse{}
-	mi := &file_app_group_svc_g_proto_msgTypes[19]
+	mi := &file_app_group_svc_g_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2811,7 +2735,7 @@ func (x *GroupExposureEraseResponse) String() string {
 func (*GroupExposureEraseResponse) ProtoMessage() {}
 
 func (x *GroupExposureEraseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_group_svc_g_proto_msgTypes[19]
+	mi := &file_app_group_svc_g_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2874,13 +2798,14 @@ type GroupExposureListRequest struct {
 	xxx_hidden_Size    int32                   `protobuf:"varint,2,opt,name=size"`
 	xxx_hidden_After   string                  `protobuf:"bytes,3,opt,name=after"`
 	xxx_hidden_Reverse bool                    `protobuf:"varint,4,opt,name=reverse"`
+	xxx_hidden_Select  *GroupExposureSelect    `protobuf:"bytes,6,opt,name=select"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *GroupExposureListRequest) Reset() {
 	*x = GroupExposureListRequest{}
-	mi := &file_app_group_svc_g_proto_msgTypes[20]
+	mi := &file_app_group_svc_g_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2892,7 +2817,7 @@ func (x *GroupExposureListRequest) String() string {
 func (*GroupExposureListRequest) ProtoMessage() {}
 
 func (x *GroupExposureListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_group_svc_g_proto_msgTypes[20]
+	mi := &file_app_group_svc_g_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2933,6 +2858,13 @@ func (x *GroupExposureListRequest) GetReverse() bool {
 	return false
 }
 
+func (x *GroupExposureListRequest) GetSelect() *GroupExposureSelect {
+	if x != nil {
+		return x.xxx_hidden_Select
+	}
+	return nil
+}
+
 func (x *GroupExposureListRequest) SetFilters(v []*GroupExposureFilter) {
 	x.xxx_hidden_Filters = &v
 }
@@ -2947,6 +2879,21 @@ func (x *GroupExposureListRequest) SetAfter(v string) {
 
 func (x *GroupExposureListRequest) SetReverse(v bool) {
 	x.xxx_hidden_Reverse = v
+}
+
+func (x *GroupExposureListRequest) SetSelect(v *GroupExposureSelect) {
+	x.xxx_hidden_Select = v
+}
+
+func (x *GroupExposureListRequest) HasSelect() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Select != nil
+}
+
+func (x *GroupExposureListRequest) ClearSelect() {
+	x.xxx_hidden_Select = nil
 }
 
 type GroupExposureListRequest_builder struct {
@@ -2969,6 +2916,15 @@ type GroupExposureListRequest_builder struct {
 	// from the other end. A cursor is of the way it was read, so the next page
 	// carries on that way, and one of the other way is refused.
 	Reverse bool
+	// Which fields of each row to answer with, and which edges filled and how
+	// deep, as a Get's select says it. Unset is what a list answers without
+	// one. Each row is read as a Get of it with this select would read it, each
+	// edge through what the caller may see of its entity; a list costs one
+	// read for the rows and one for each edge selected, at any depth, however
+	// many rows the page holds.
+	//
+	// Field 6 in every entity: 5 is the order's, declared or not.
+	Select *GroupExposureSelect
 }
 
 func (b0 GroupExposureListRequest_builder) Build() *GroupExposureListRequest {
@@ -2979,6 +2935,7 @@ func (b0 GroupExposureListRequest_builder) Build() *GroupExposureListRequest {
 	x.xxx_hidden_Size = b.Size
 	x.xxx_hidden_After = b.After
 	x.xxx_hidden_Reverse = b.Reverse
+	x.xxx_hidden_Select = b.Select
 	return m0
 }
 
@@ -2992,7 +2949,7 @@ type GroupExposureListResponse struct {
 
 func (x *GroupExposureListResponse) Reset() {
 	*x = GroupExposureListResponse{}
-	mi := &file_app_group_svc_g_proto_msgTypes[21]
+	mi := &file_app_group_svc_g_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3004,7 +2961,7 @@ func (x *GroupExposureListResponse) String() string {
 func (*GroupExposureListResponse) ProtoMessage() {}
 
 func (x *GroupExposureListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_group_svc_g_proto_msgTypes[21]
+	mi := &file_app_group_svc_g_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3072,7 +3029,7 @@ type GroupExposureFilter struct {
 
 func (x *GroupExposureFilter) Reset() {
 	*x = GroupExposureFilter{}
-	mi := &file_app_group_svc_g_proto_msgTypes[22]
+	mi := &file_app_group_svc_g_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3084,7 +3041,7 @@ func (x *GroupExposureFilter) String() string {
 func (*GroupExposureFilter) ProtoMessage() {}
 
 func (x *GroupExposureFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_app_group_svc_g_proto_msgTypes[22]
+	mi := &file_app_group_svc_g_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3159,29 +3116,30 @@ var File_app_group_svc_g_proto protoreflect.FileDescriptor
 
 const file_app_group_svc_g_proto_rawDesc = "" +
 	"\n" +
-	"\x15app/group_svc.g.proto\x12\x06roster\x1a\x0fapp/group.proto\x1a\x14app/site_svc.g.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x11patch/patch.proto\x1a roster/payday/tenant_svc.g.proto\"\xfb\x02\n" +
-	"\x0fGroupAddRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\fR\x02id\x12)\n" +
+	"\x15app/group_svc.g.proto\x12\x06roster\x1a\x0fapp/group.proto\x1a\x14app/site_svc.g.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a roster/payday/holder_svc.g.proto\x1a roster/payday/tenant_svc.g.proto\"\xa8\x03\n" +
+	"\x0fGroupAddRequest\x12\x16\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@R\x02id\x12)\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\x12#\n" +
 	"\x04site\x18\x03 \x01(\v2\x0f.roster.SiteRefR\x04site\x12\x1b\n" +
 	"\x05alias\x18\x04 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05alias\x12\x19\n" +
 	"\x04name\x18\x05 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04name\x12\x19\n" +
 	"\x04desc\x18\x06 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04desc\x12;\n" +
-	"\x06labels\x18\a \x03(\v2#.roster.GroupAddRequest.LabelsEntryR\x06labels\x12=\n" +
+	"\x06labels\x18\a \x03(\v2#.roster.GroupAddRequest.LabelsEntryR\x06labels\x12#\n" +
+	"\x03app\x18\b \x01(\v2\x11.roster.HolderRefR\x03app\x12=\n" +
 	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vdateCreated\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"b\n" +
 	"\x0fGroupGetRequest\x12\"\n" +
 	"\x03ref\x18\x01 \x01(\v2\x10.roster.GroupRefR\x03ref\x12+\n" +
-	"\x06select\x18\x02 \x01(\v2\x13.roster.GroupSelectR\x06select\"Q\n" +
-	"\bGroupRef\x12\x10\n" +
-	"\x02id\x18\x01 \x01(\fH\x00R\x02id\x12,\n" +
+	"\x06select\x18\x02 \x01(\v2\x13.roster.GroupSelectR\x06select\"Y\n" +
+	"\bGroupRef\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@H\x00R\x02id\x12,\n" +
 	"\x04slug\x18\x04 \x01(\v2\x16.roster.GroupRefBySlugH\x00R\x04slugB\x05\n" +
 	"\x03key\"Q\n" +
 	"\x0eGroupRefBySlug\x12\x14\n" +
 	"\x05alias\x18\x04 \x01(\tR\x05alias\x12)\n" +
-	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\"\xb2\x02\n" +
+	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\"\xda\x02\n" +
 	"\vGroupSelect\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\x12,\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x14.roster.TenantSelectR\x06tenant\x12&\n" +
@@ -3189,7 +3147,8 @@ const file_app_group_svc_g_proto_rawDesc = "" +
 	"\x05alias\x18\x04 \x01(\bR\x05alias\x12\x12\n" +
 	"\x04name\x18\x05 \x01(\bR\x04name\x12\x12\n" +
 	"\x04desc\x18\x06 \x01(\bR\x04desc\x12\x16\n" +
-	"\x06labels\x18\a \x01(\bR\x06labels\x12!\n" +
+	"\x06labels\x18\a \x01(\bR\x06labels\x12&\n" +
+	"\x03app\x18\b \x01(\v2\x14.roster.HolderSelectR\x03app\x12!\n" +
 	"\fdate_updated\x18\r \x01(\bR\vdateUpdated\x12\x1f\n" +
 	"\vdate_erased\x18\x0e \x01(\bR\n" +
 	"dateErased\x12!\n" +
@@ -3205,39 +3164,38 @@ const file_app_group_svc_g_proto_rawDesc = "" +
 	"\x12date_updated_force\x18\x1b \x01(\bR\x10dateUpdatedForce\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"[\n" +
-	"\x11GroupApplyRequest\x12\"\n" +
-	"\x03ref\x18\x01 \x01(\v2\x10.roster.GroupRefR\x03ref\x12\"\n" +
-	"\x05patch\x18\x02 \x01(\v2\f.patch.PatchR\x05patch\",\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\",\n" +
 	"\x12GroupEraseResponse\x12\x16\n" +
-	"\x06erased\x18\x01 \x01(\bR\x06erased\"\x9a\x01\n" +
+	"\x06erased\x18\x01 \x01(\bR\x06erased\"\xc7\x01\n" +
 	"\x10GroupListRequest\x12-\n" +
 	"\afilters\x18\x01 \x03(\v2\x13.roster.GroupFilterR\afilters\x12\x19\n" +
 	"\x04size\x18\x02 \x01(\x05B\x05\xaa\x01\x02\b\x02R\x04size\x12\x1b\n" +
 	"\x05after\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05after\x12\x1f\n" +
-	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\"S\n" +
+	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\x12+\n" +
+	"\x06select\x18\x06 \x01(\v2\x13.roster.GroupSelectR\x06select\"S\n" +
 	"\x11GroupListResponse\x12#\n" +
 	"\x05items\x18\x01 \x03(\v2\r.roster.GroupR\x05items\x12\x19\n" +
-	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"\x81\x01\n" +
+	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"\xa6\x01\n" +
 	"\vGroupFilter\x12\"\n" +
 	"\x03ref\x18\x01 \x01(\v2\x10.roster.GroupRefR\x03ref\x12)\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\x12#\n" +
-	"\x04site\x18\x03 \x01(\v2\x0f.roster.SiteRefR\x04site\"\x9f\x01\n" +
+	"\x04site\x18\x03 \x01(\v2\x0f.roster.SiteRefR\x04site\x12#\n" +
+	"\x03app\x18\x04 \x01(\v2\x11.roster.HolderRefR\x03app\"\x9f\x01\n" +
 	"\x12GroupUpdateRequest\x12\"\n" +
 	"\x03ref\x18\x01 \x01(\v2\x10.roster.GroupRefR\x03ref\x12=\n" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12\x12\n" +
 	"\x04name\x18\x05 \x01(\tR\x04name\x12\x12\n" +
-	"\x04desc\x18\x06 \x01(\tR\x04desc\"\xaf\x01\n" +
-	"\x17GroupExposureAddRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\fR\x02id\x12&\n" +
+	"\x04desc\x18\x06 \x01(\tR\x04desc\"\xb7\x01\n" +
+	"\x17GroupExposureAddRequest\x12\x16\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@R\x02id\x12&\n" +
 	"\x05group\x18\x02 \x01(\v2\x10.roster.GroupRefR\x05group\x12\x1d\n" +
 	"\x06client\x18\b \x01(\tB\x05\xaa\x01\x02\b\x02R\x06client\x12=\n" +
 	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vdateCreated\"z\n" +
 	"\x17GroupExposureGetRequest\x12*\n" +
 	"\x03ref\x18\x01 \x01(\v2\x18.roster.GroupExposureRefR\x03ref\x123\n" +
-	"\x06select\x18\x02 \x01(\v2\x1b.roster.GroupExposureSelectR\x06select\"j\n" +
-	"\x10GroupExposureRef\x12\x10\n" +
-	"\x02id\x18\x01 \x01(\fH\x00R\x02id\x12=\n" +
+	"\x06select\x18\x02 \x01(\v2\x1b.roster.GroupExposureSelectR\x06select\"r\n" +
+	"\x10GroupExposureRef\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@H\x00R\x02id\x12=\n" +
 	"\acarried\x18\x02 \x01(\v2!.roster.GroupExposureRefByCarriedH\x00R\acarriedB\x05\n" +
 	"\x03key\"[\n" +
 	"\x19GroupExposureRefByCarried\x12&\n" +
@@ -3254,40 +3212,36 @@ const file_app_group_svc_g_proto_rawDesc = "" +
 	"\x19GroupExposurePatchRequest\x12*\n" +
 	"\x03ref\x18\x01 \x01(\v2\x18.roster.GroupExposureRefR\x03ref\x12=\n" +
 	"\fdate_updated\x18\x1a \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12,\n" +
-	"\x12date_updated_force\x18\x1b \x01(\bR\x10dateUpdatedForce\"k\n" +
-	"\x19GroupExposureApplyRequest\x12*\n" +
-	"\x03ref\x18\x01 \x01(\v2\x18.roster.GroupExposureRefR\x03ref\x12\"\n" +
-	"\x05patch\x18\x02 \x01(\v2\f.patch.PatchR\x05patch\"4\n" +
+	"\x12date_updated_force\x18\x1b \x01(\bR\x10dateUpdatedForce\"4\n" +
 	"\x1aGroupExposureEraseResponse\x12\x16\n" +
-	"\x06erased\x18\x01 \x01(\bR\x06erased\"\xaa\x01\n" +
+	"\x06erased\x18\x01 \x01(\bR\x06erased\"\xdf\x01\n" +
 	"\x18GroupExposureListRequest\x125\n" +
 	"\afilters\x18\x01 \x03(\v2\x1b.roster.GroupExposureFilterR\afilters\x12\x19\n" +
 	"\x04size\x18\x02 \x01(\x05B\x05\xaa\x01\x02\b\x02R\x04size\x12\x1b\n" +
 	"\x05after\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05after\x12\x1f\n" +
-	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\"c\n" +
+	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\x123\n" +
+	"\x06select\x18\x06 \x01(\v2\x1b.roster.GroupExposureSelectR\x06select\"c\n" +
 	"\x19GroupExposureListResponse\x12+\n" +
 	"\x05items\x18\x01 \x03(\v2\x15.roster.GroupExposureR\x05items\x12\x19\n" +
 	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"i\n" +
 	"\x13GroupExposureFilter\x12*\n" +
 	"\x03ref\x18\x01 \x01(\v2\x18.roster.GroupExposureRefR\x03ref\x12&\n" +
-	"\x05group\x18\x02 \x01(\v2\x10.roster.GroupRefR\x05group2\xfb\x02\n" +
+	"\x05group\x18\x02 \x01(\v2\x10.roster.GroupRefR\x05group2\xc8\x02\n" +
 	"\fGroupService\x12-\n" +
 	"\x03Add\x12\x17.roster.GroupAddRequest\x1a\r.roster.Group\x12-\n" +
 	"\x03Get\x12\x17.roster.GroupGetRequest\x1a\r.roster.Group\x121\n" +
-	"\x05Patch\x12\x19.roster.GroupPatchRequest\x1a\r.roster.Group\x121\n" +
-	"\x05Apply\x12\x19.roster.GroupApplyRequest\x1a\r.roster.Group\x125\n" +
+	"\x05Patch\x12\x19.roster.GroupPatchRequest\x1a\r.roster.Group\x125\n" +
 	"\x05Erase\x12\x10.roster.GroupRef\x1a\x1a.roster.GroupEraseResponse\x12;\n" +
 	"\x04List\x12\x18.roster.GroupListRequest\x1a\x19.roster.GroupListResponse\x123\n" +
-	"\x06Update\x12\x1a.roster.GroupUpdateRequest\x1a\r.roster.Group2\xae\x03\n" +
+	"\x06Update\x12\x1a.roster.GroupUpdateRequest\x1a\r.roster.Group2\xeb\x02\n" +
 	"\x14GroupExposureService\x12=\n" +
 	"\x03Add\x12\x1f.roster.GroupExposureAddRequest\x1a\x15.roster.GroupExposure\x12=\n" +
 	"\x03Get\x12\x1f.roster.GroupExposureGetRequest\x1a\x15.roster.GroupExposure\x12A\n" +
-	"\x05Patch\x12!.roster.GroupExposurePatchRequest\x1a\x15.roster.GroupExposure\x12A\n" +
-	"\x05Apply\x12!.roster.GroupExposureApplyRequest\x1a\x15.roster.GroupExposure\x12E\n" +
+	"\x05Patch\x12!.roster.GroupExposurePatchRequest\x1a\x15.roster.GroupExposure\x12E\n" +
 	"\x05Erase\x12\x18.roster.GroupExposureRef\x1a\".roster.GroupExposureEraseResponse\x12K\n" +
 	"\x04List\x12 .roster.GroupExposureListRequest\x1a!.roster.GroupExposureListResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
-var file_app_group_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_app_group_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_app_group_svc_g_proto_goTypes = []any{
 	(*GroupAddRequest)(nil),            // 0: roster.GroupAddRequest
 	(*GroupGetRequest)(nil),            // 1: roster.GroupGetRequest
@@ -3295,103 +3249,99 @@ var file_app_group_svc_g_proto_goTypes = []any{
 	(*GroupRefBySlug)(nil),             // 3: roster.GroupRefBySlug
 	(*GroupSelect)(nil),                // 4: roster.GroupSelect
 	(*GroupPatchRequest)(nil),          // 5: roster.GroupPatchRequest
-	(*GroupApplyRequest)(nil),          // 6: roster.GroupApplyRequest
-	(*GroupEraseResponse)(nil),         // 7: roster.GroupEraseResponse
-	(*GroupListRequest)(nil),           // 8: roster.GroupListRequest
-	(*GroupListResponse)(nil),          // 9: roster.GroupListResponse
-	(*GroupFilter)(nil),                // 10: roster.GroupFilter
-	(*GroupUpdateRequest)(nil),         // 11: roster.GroupUpdateRequest
-	(*GroupExposureAddRequest)(nil),    // 12: roster.GroupExposureAddRequest
-	(*GroupExposureGetRequest)(nil),    // 13: roster.GroupExposureGetRequest
-	(*GroupExposureRef)(nil),           // 14: roster.GroupExposureRef
-	(*GroupExposureRefByCarried)(nil),  // 15: roster.GroupExposureRefByCarried
-	(*GroupExposureSelect)(nil),        // 16: roster.GroupExposureSelect
-	(*GroupExposurePatchRequest)(nil),  // 17: roster.GroupExposurePatchRequest
-	(*GroupExposureApplyRequest)(nil),  // 18: roster.GroupExposureApplyRequest
-	(*GroupExposureEraseResponse)(nil), // 19: roster.GroupExposureEraseResponse
-	(*GroupExposureListRequest)(nil),   // 20: roster.GroupExposureListRequest
-	(*GroupExposureListResponse)(nil),  // 21: roster.GroupExposureListResponse
-	(*GroupExposureFilter)(nil),        // 22: roster.GroupExposureFilter
-	nil,                                // 23: roster.GroupAddRequest.LabelsEntry
-	nil,                                // 24: roster.GroupPatchRequest.LabelsEntry
-	(*TenantRef)(nil),                  // 25: roster.TenantRef
-	(*SiteRef)(nil),                    // 26: roster.SiteRef
-	(*timestamppb.Timestamp)(nil),      // 27: google.protobuf.Timestamp
-	(*TenantSelect)(nil),               // 28: roster.TenantSelect
-	(*SiteSelect)(nil),                 // 29: roster.SiteSelect
-	(*patchpb.Patch)(nil),              // 30: patch.Patch
-	(*Group)(nil),                      // 31: roster.Group
-	(*GroupExposure)(nil),              // 32: roster.GroupExposure
+	(*GroupEraseResponse)(nil),         // 6: roster.GroupEraseResponse
+	(*GroupListRequest)(nil),           // 7: roster.GroupListRequest
+	(*GroupListResponse)(nil),          // 8: roster.GroupListResponse
+	(*GroupFilter)(nil),                // 9: roster.GroupFilter
+	(*GroupUpdateRequest)(nil),         // 10: roster.GroupUpdateRequest
+	(*GroupExposureAddRequest)(nil),    // 11: roster.GroupExposureAddRequest
+	(*GroupExposureGetRequest)(nil),    // 12: roster.GroupExposureGetRequest
+	(*GroupExposureRef)(nil),           // 13: roster.GroupExposureRef
+	(*GroupExposureRefByCarried)(nil),  // 14: roster.GroupExposureRefByCarried
+	(*GroupExposureSelect)(nil),        // 15: roster.GroupExposureSelect
+	(*GroupExposurePatchRequest)(nil),  // 16: roster.GroupExposurePatchRequest
+	(*GroupExposureEraseResponse)(nil), // 17: roster.GroupExposureEraseResponse
+	(*GroupExposureListRequest)(nil),   // 18: roster.GroupExposureListRequest
+	(*GroupExposureListResponse)(nil),  // 19: roster.GroupExposureListResponse
+	(*GroupExposureFilter)(nil),        // 20: roster.GroupExposureFilter
+	nil,                                // 21: roster.GroupAddRequest.LabelsEntry
+	nil,                                // 22: roster.GroupPatchRequest.LabelsEntry
+	(*TenantRef)(nil),                  // 23: roster.TenantRef
+	(*SiteRef)(nil),                    // 24: roster.SiteRef
+	(*HolderRef)(nil),                  // 25: roster.HolderRef
+	(*timestamppb.Timestamp)(nil),      // 26: google.protobuf.Timestamp
+	(*TenantSelect)(nil),               // 27: roster.TenantSelect
+	(*SiteSelect)(nil),                 // 28: roster.SiteSelect
+	(*HolderSelect)(nil),               // 29: roster.HolderSelect
+	(*Group)(nil),                      // 30: roster.Group
+	(*GroupExposure)(nil),              // 31: roster.GroupExposure
 }
 var file_app_group_svc_g_proto_depIdxs = []int32{
-	25, // 0: roster.GroupAddRequest.tenant:type_name -> roster.TenantRef
-	26, // 1: roster.GroupAddRequest.site:type_name -> roster.SiteRef
-	23, // 2: roster.GroupAddRequest.labels:type_name -> roster.GroupAddRequest.LabelsEntry
-	27, // 3: roster.GroupAddRequest.date_created:type_name -> google.protobuf.Timestamp
-	2,  // 4: roster.GroupGetRequest.ref:type_name -> roster.GroupRef
-	4,  // 5: roster.GroupGetRequest.select:type_name -> roster.GroupSelect
-	3,  // 6: roster.GroupRef.slug:type_name -> roster.GroupRefBySlug
-	25, // 7: roster.GroupRefBySlug.tenant:type_name -> roster.TenantRef
-	28, // 8: roster.GroupSelect.tenant:type_name -> roster.TenantSelect
-	29, // 9: roster.GroupSelect.site:type_name -> roster.SiteSelect
-	2,  // 10: roster.GroupPatchRequest.ref:type_name -> roster.GroupRef
-	24, // 11: roster.GroupPatchRequest.labels:type_name -> roster.GroupPatchRequest.LabelsEntry
-	27, // 12: roster.GroupPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
-	2,  // 13: roster.GroupApplyRequest.ref:type_name -> roster.GroupRef
-	30, // 14: roster.GroupApplyRequest.patch:type_name -> patch.Patch
-	10, // 15: roster.GroupListRequest.filters:type_name -> roster.GroupFilter
-	31, // 16: roster.GroupListResponse.items:type_name -> roster.Group
-	2,  // 17: roster.GroupFilter.ref:type_name -> roster.GroupRef
-	25, // 18: roster.GroupFilter.tenant:type_name -> roster.TenantRef
-	26, // 19: roster.GroupFilter.site:type_name -> roster.SiteRef
-	2,  // 20: roster.GroupUpdateRequest.ref:type_name -> roster.GroupRef
-	27, // 21: roster.GroupUpdateRequest.date_updated:type_name -> google.protobuf.Timestamp
-	2,  // 22: roster.GroupExposureAddRequest.group:type_name -> roster.GroupRef
-	27, // 23: roster.GroupExposureAddRequest.date_created:type_name -> google.protobuf.Timestamp
-	14, // 24: roster.GroupExposureGetRequest.ref:type_name -> roster.GroupExposureRef
-	16, // 25: roster.GroupExposureGetRequest.select:type_name -> roster.GroupExposureSelect
-	15, // 26: roster.GroupExposureRef.carried:type_name -> roster.GroupExposureRefByCarried
-	2,  // 27: roster.GroupExposureRefByCarried.group:type_name -> roster.GroupRef
-	4,  // 28: roster.GroupExposureSelect.group:type_name -> roster.GroupSelect
-	14, // 29: roster.GroupExposurePatchRequest.ref:type_name -> roster.GroupExposureRef
-	27, // 30: roster.GroupExposurePatchRequest.date_updated:type_name -> google.protobuf.Timestamp
-	14, // 31: roster.GroupExposureApplyRequest.ref:type_name -> roster.GroupExposureRef
-	30, // 32: roster.GroupExposureApplyRequest.patch:type_name -> patch.Patch
-	22, // 33: roster.GroupExposureListRequest.filters:type_name -> roster.GroupExposureFilter
-	32, // 34: roster.GroupExposureListResponse.items:type_name -> roster.GroupExposure
-	14, // 35: roster.GroupExposureFilter.ref:type_name -> roster.GroupExposureRef
-	2,  // 36: roster.GroupExposureFilter.group:type_name -> roster.GroupRef
-	0,  // 37: roster.GroupService.Add:input_type -> roster.GroupAddRequest
-	1,  // 38: roster.GroupService.Get:input_type -> roster.GroupGetRequest
-	5,  // 39: roster.GroupService.Patch:input_type -> roster.GroupPatchRequest
-	6,  // 40: roster.GroupService.Apply:input_type -> roster.GroupApplyRequest
+	23, // 0: roster.GroupAddRequest.tenant:type_name -> roster.TenantRef
+	24, // 1: roster.GroupAddRequest.site:type_name -> roster.SiteRef
+	21, // 2: roster.GroupAddRequest.labels:type_name -> roster.GroupAddRequest.LabelsEntry
+	25, // 3: roster.GroupAddRequest.app:type_name -> roster.HolderRef
+	26, // 4: roster.GroupAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	2,  // 5: roster.GroupGetRequest.ref:type_name -> roster.GroupRef
+	4,  // 6: roster.GroupGetRequest.select:type_name -> roster.GroupSelect
+	3,  // 7: roster.GroupRef.slug:type_name -> roster.GroupRefBySlug
+	23, // 8: roster.GroupRefBySlug.tenant:type_name -> roster.TenantRef
+	27, // 9: roster.GroupSelect.tenant:type_name -> roster.TenantSelect
+	28, // 10: roster.GroupSelect.site:type_name -> roster.SiteSelect
+	29, // 11: roster.GroupSelect.app:type_name -> roster.HolderSelect
+	2,  // 12: roster.GroupPatchRequest.ref:type_name -> roster.GroupRef
+	22, // 13: roster.GroupPatchRequest.labels:type_name -> roster.GroupPatchRequest.LabelsEntry
+	26, // 14: roster.GroupPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	9,  // 15: roster.GroupListRequest.filters:type_name -> roster.GroupFilter
+	4,  // 16: roster.GroupListRequest.select:type_name -> roster.GroupSelect
+	30, // 17: roster.GroupListResponse.items:type_name -> roster.Group
+	2,  // 18: roster.GroupFilter.ref:type_name -> roster.GroupRef
+	23, // 19: roster.GroupFilter.tenant:type_name -> roster.TenantRef
+	24, // 20: roster.GroupFilter.site:type_name -> roster.SiteRef
+	25, // 21: roster.GroupFilter.app:type_name -> roster.HolderRef
+	2,  // 22: roster.GroupUpdateRequest.ref:type_name -> roster.GroupRef
+	26, // 23: roster.GroupUpdateRequest.date_updated:type_name -> google.protobuf.Timestamp
+	2,  // 24: roster.GroupExposureAddRequest.group:type_name -> roster.GroupRef
+	26, // 25: roster.GroupExposureAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	13, // 26: roster.GroupExposureGetRequest.ref:type_name -> roster.GroupExposureRef
+	15, // 27: roster.GroupExposureGetRequest.select:type_name -> roster.GroupExposureSelect
+	14, // 28: roster.GroupExposureRef.carried:type_name -> roster.GroupExposureRefByCarried
+	2,  // 29: roster.GroupExposureRefByCarried.group:type_name -> roster.GroupRef
+	4,  // 30: roster.GroupExposureSelect.group:type_name -> roster.GroupSelect
+	13, // 31: roster.GroupExposurePatchRequest.ref:type_name -> roster.GroupExposureRef
+	26, // 32: roster.GroupExposurePatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	20, // 33: roster.GroupExposureListRequest.filters:type_name -> roster.GroupExposureFilter
+	15, // 34: roster.GroupExposureListRequest.select:type_name -> roster.GroupExposureSelect
+	31, // 35: roster.GroupExposureListResponse.items:type_name -> roster.GroupExposure
+	13, // 36: roster.GroupExposureFilter.ref:type_name -> roster.GroupExposureRef
+	2,  // 37: roster.GroupExposureFilter.group:type_name -> roster.GroupRef
+	0,  // 38: roster.GroupService.Add:input_type -> roster.GroupAddRequest
+	1,  // 39: roster.GroupService.Get:input_type -> roster.GroupGetRequest
+	5,  // 40: roster.GroupService.Patch:input_type -> roster.GroupPatchRequest
 	2,  // 41: roster.GroupService.Erase:input_type -> roster.GroupRef
-	8,  // 42: roster.GroupService.List:input_type -> roster.GroupListRequest
-	11, // 43: roster.GroupService.Update:input_type -> roster.GroupUpdateRequest
-	12, // 44: roster.GroupExposureService.Add:input_type -> roster.GroupExposureAddRequest
-	13, // 45: roster.GroupExposureService.Get:input_type -> roster.GroupExposureGetRequest
-	17, // 46: roster.GroupExposureService.Patch:input_type -> roster.GroupExposurePatchRequest
-	18, // 47: roster.GroupExposureService.Apply:input_type -> roster.GroupExposureApplyRequest
-	14, // 48: roster.GroupExposureService.Erase:input_type -> roster.GroupExposureRef
-	20, // 49: roster.GroupExposureService.List:input_type -> roster.GroupExposureListRequest
-	31, // 50: roster.GroupService.Add:output_type -> roster.Group
-	31, // 51: roster.GroupService.Get:output_type -> roster.Group
-	31, // 52: roster.GroupService.Patch:output_type -> roster.Group
-	31, // 53: roster.GroupService.Apply:output_type -> roster.Group
-	7,  // 54: roster.GroupService.Erase:output_type -> roster.GroupEraseResponse
-	9,  // 55: roster.GroupService.List:output_type -> roster.GroupListResponse
-	31, // 56: roster.GroupService.Update:output_type -> roster.Group
-	32, // 57: roster.GroupExposureService.Add:output_type -> roster.GroupExposure
-	32, // 58: roster.GroupExposureService.Get:output_type -> roster.GroupExposure
-	32, // 59: roster.GroupExposureService.Patch:output_type -> roster.GroupExposure
-	32, // 60: roster.GroupExposureService.Apply:output_type -> roster.GroupExposure
-	19, // 61: roster.GroupExposureService.Erase:output_type -> roster.GroupExposureEraseResponse
-	21, // 62: roster.GroupExposureService.List:output_type -> roster.GroupExposureListResponse
-	50, // [50:63] is the sub-list for method output_type
-	37, // [37:50] is the sub-list for method input_type
-	37, // [37:37] is the sub-list for extension type_name
-	37, // [37:37] is the sub-list for extension extendee
-	0,  // [0:37] is the sub-list for field type_name
+	7,  // 42: roster.GroupService.List:input_type -> roster.GroupListRequest
+	10, // 43: roster.GroupService.Update:input_type -> roster.GroupUpdateRequest
+	11, // 44: roster.GroupExposureService.Add:input_type -> roster.GroupExposureAddRequest
+	12, // 45: roster.GroupExposureService.Get:input_type -> roster.GroupExposureGetRequest
+	16, // 46: roster.GroupExposureService.Patch:input_type -> roster.GroupExposurePatchRequest
+	13, // 47: roster.GroupExposureService.Erase:input_type -> roster.GroupExposureRef
+	18, // 48: roster.GroupExposureService.List:input_type -> roster.GroupExposureListRequest
+	30, // 49: roster.GroupService.Add:output_type -> roster.Group
+	30, // 50: roster.GroupService.Get:output_type -> roster.Group
+	30, // 51: roster.GroupService.Patch:output_type -> roster.Group
+	6,  // 52: roster.GroupService.Erase:output_type -> roster.GroupEraseResponse
+	8,  // 53: roster.GroupService.List:output_type -> roster.GroupListResponse
+	30, // 54: roster.GroupService.Update:output_type -> roster.Group
+	31, // 55: roster.GroupExposureService.Add:output_type -> roster.GroupExposure
+	31, // 56: roster.GroupExposureService.Get:output_type -> roster.GroupExposure
+	31, // 57: roster.GroupExposureService.Patch:output_type -> roster.GroupExposure
+	17, // 58: roster.GroupExposureService.Erase:output_type -> roster.GroupExposureEraseResponse
+	19, // 59: roster.GroupExposureService.List:output_type -> roster.GroupExposureListResponse
+	49, // [49:60] is the sub-list for method output_type
+	38, // [38:49] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_app_group_svc_g_proto_init() }
@@ -3401,12 +3351,13 @@ func file_app_group_svc_g_proto_init() {
 	}
 	file_app_group_proto_init()
 	file_app_site_svc_g_proto_init()
+	file_roster_payday_holder_svc_g_proto_init()
 	file_roster_payday_tenant_svc_g_proto_init()
 	file_app_group_svc_g_proto_msgTypes[2].OneofWrappers = []any{
 		(*groupRef_Id)(nil),
 		(*groupRef_Slug)(nil),
 	}
-	file_app_group_svc_g_proto_msgTypes[14].OneofWrappers = []any{
+	file_app_group_svc_g_proto_msgTypes[13].OneofWrappers = []any{
 		(*groupExposureRef_Id)(nil),
 		(*groupExposureRef_Carried)(nil),
 	}
@@ -3416,7 +3367,7 @@ func file_app_group_svc_g_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_group_svc_g_proto_rawDesc), len(file_app_group_svc_g_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   25,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

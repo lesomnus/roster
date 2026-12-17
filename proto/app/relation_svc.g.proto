@@ -3,7 +3,7 @@ package roster;
 
 import "app/relation.proto";
 import "google/protobuf/timestamp.proto";
-import "patch/patch.proto";
+import "orm.proto";
 import "roster/payday/holder_svc.g.proto";
 
 option go_package = "github.com/lesomnus/roster/rstr";
@@ -15,8 +15,6 @@ service RelationService {
   rpc Get(RelationGetRequest) returns (Relation);
   // Patch updates an existing Relation
   rpc Patch(RelationPatchRequest) returns (Relation);
-  // Apply applies a patch document to an existing Relation
-  rpc Apply(RelationApplyRequest) returns (Relation);
   // Erase deletes a Relation
   rpc Erase(RelationRef) returns (RelationEraseResponse);
   // List reads Relations a page at a time.
@@ -24,11 +22,14 @@ service RelationService {
 }
 
 message RelationAddRequest {
-  bytes id = 1;
+  bytes id = 1 [(orm.field) = {type: TYPE_UUID}];
   HolderRef holder = 2;
   map<string, string> labels = 7;
   HolderRef other = 8;
-  bytes tenant_id = 11 [features.field_presence = IMPLICIT];
+  bytes tenant_id = 11 [
+    (orm.field) = {type: TYPE_UUID},
+    features.field_presence = IMPLICIT
+  ];
   google.protobuf.Timestamp date_created = 15;
 }
 
@@ -39,7 +40,7 @@ message RelationGetRequest {
 
 message RelationRef {
   oneof key {
-    bytes id = 1;
+    bytes id = 1 [(orm.field) = {type: TYPE_UUID}];
     RelationRefByPair pair = 2;
   }
 }
@@ -79,11 +80,6 @@ message RelationPatchRequest {
   bool date_updated_force = 27;
 }
 
-message RelationApplyRequest {
-  RelationRef ref = 1;
-  patch.Patch patch = 2;
-}
-
 message RelationEraseResponse {
   // Erased is whether this call is the one that erased the row.
   //
@@ -114,6 +110,16 @@ message RelationListRequest {
   // from the other end. A cursor is of the way it was read, so the next page
   // carries on that way, and one of the other way is refused.
   bool reverse = 4 [features.field_presence = IMPLICIT];
+
+  // Which fields of each row to answer with, and which edges filled and how
+  // deep, as a Get's select says it. Unset is what a list answers without
+  // one. Each row is read as a Get of it with this select would read it, each
+  // edge through what the caller may see of its entity; a list costs one
+  // read for the rows and one for each edge selected, at any depth, however
+  // many rows the page holds.
+  //
+  // Field 6 in every entity: 5 is the order's, declared or not.
+  RelationSelect select = 6;
 }
 
 message RelationListResponse {

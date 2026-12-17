@@ -7,6 +7,7 @@ import (
 	"github.com/protobuf-orm/ent/dialect"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/lesomnus/payday/pderr"
 	"github.com/lesomnus/payday/pdid"
@@ -107,19 +108,46 @@ func (s coreTeamMembership) Add(ctx context.Context, req *app.TeamMembershipAddR
 	// of a role somebody holds in a team into what they may ever call, so
 	// naming one here **is** granting it. See `escalate.go`, "and through a
 	// team, which the gate cannot narrow".
-	ms, err := s.methodsOf(ctx, req.GetRole())
+	ms, of, err := s.methodsOf(ctx, req.GetRole())
 	if err != nil {
+		return nil, err
+	}
+	if err := s.heldInATeam(ctx, of); err != nil {
 		return nil, err
 	}
 	at, err := s.siteOfTeam(ctx, req.GetTeam())
 	if err != nil {
 		return nil, err
 	}
-	if err := s.mayGrant(ctx, "role", ms, at); err != nil {
+	if err := s.mayGrant(ctx, "role", ms, at, of, pdid.Nil); err != nil {
 		return nil, err
 	}
 
 	return s.TeamMembershipServiceServer.Add(ctx, req)
+}
+
+// heldInATeam refuses a role of an app's (`of`, [pdid.Nil] for roster's) held
+// in a team: a place on a team carries a role of roster's and no other.
+//
+// # An app's role reaches somebody by a binding
+//
+// To them, across the tenant or in a site, or to a group of that app
+// ([Core.boundInItsApp]), and by nothing else. A place on a team was in
+// nobody's list at the app: an app's administrator, who reads the app's
+// roles, the bindings of them and its groups, could neither see it nor take
+// it away without taking the person off the team, and only somebody who
+// administered the team and held the role at the app could have made it.
+// What it gave, a site, a binding to the person already gives. So an app's
+// own lists are everybody who holds anything at it. Refused in the words a
+// role of an app's bound to another's group is.
+func (s Core) heldInATeam(ctx context.Context, of pdid.Id) error {
+	if of == pdid.Nil {
+		return nil
+	}
+	named := s.appNamed(ctx, of)
+
+	return status.Errorf(codes.PermissionDenied,
+		"role: a role of %s's is bound to a person or to a group of %s's, and a place on a team carries a role of roster's and no other", named, named)
 }
 
 // Patch is `Add`'s two questions asked again, and it has to be.
@@ -133,23 +161,197 @@ func (s coreTeamMembership) Add(ctx context.Context, req *app.TeamMembershipAddR
 //	Alice adds herself to a team, naming no role. Allowed, and rightly.
 //	Alice patches that membership to name the tenant's admin role.
 //
-// `role` is the only field this request has besides the version, so there is
-// nothing else here to guard -- and `role_null` clears it, which takes a
-// permission away and is not this rule's business (D26, the same place
-// `Disable` sits).
+// `role_null` clears the role, which takes a permission away and is not this
+// rule's business (D26, the same place `Disable` sits).
+//
+// And `date_appointed`, which is `Promote`'s grant arriving by the general
+// write: held to what `Promote` is held to. Clearing it takes away, as
+// `role_null` does.
 //
 // The team is read off the row rather than taken from the request, because the
 // request cannot say it: the edge is immutable, so what a patch is about is
 // whatever the row already names.
 func (s coreTeamMembership) Patch(ctx context.Context, req *app.TeamMembershipPatchRequest) (*app.TeamMembership, error) {
+	if req.HasDateAppointed() {
+		if _, err := s.mayPromote(ctx, app.TeamMembershipService_Patch_FullMethodName, req.GetRef()); err != nil {
+			return nil, err
+		}
+	}
 	if req.GetRole() == nil {
-		// Nothing being handed out. A clear, a version bump, or a request that
+		// No role being handed out. A clear, a version bump, or a request that
 		// changes nothing at all.
 		return s.TeamMembershipServiceServer.Patch(ctx, req)
 	}
+	if _, err := s.checkRoleChange(ctx, app.TeamMembershipService_Patch_FullMethodName, req.GetRef(), req.GetRole()); err != nil {
+		return nil, err
+	}
+	return s.TeamMembershipServiceServer.Patch(ctx, req)
+}
 
+func (s coreTeamMembership) ChangeRole(ctx context.Context, req *app.TeamMembershipChangeRoleRequest) (*app.TeamMembership, error) {
+	if !req.HasDateUpdated() {
+		return nil, pderr.Invalidf("date_updated", "a membership version is required")
+	}
+	id, err := s.checkRoleChange(ctx, app.TeamMembershipService_ChangeRole_FullMethodName, req.GetRef(), req.GetRole())
+	if err != nil {
+		return nil, err
+	}
+	// Held over what the role gave and nothing else ([Giving]): an
+	// appointment the place carries stays where it is, and is not this
+	// write's to take.
+	gs, err := s.given(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.mayTakeAll(ctx, "ref", gs); err != nil {
+		return nil, err
+	}
+	return versioned(s.TeamMembershipServiceServer.Patch(ctx, app.TeamMembershipPatchRequest_builder{
+		Ref: app.TeamMembershipRef_builder{Id: id}.Build(), Role: req.GetRole(),
+		RoleNull: z.Ptr(req.GetRole() == nil), DateUpdated: req.GetDateUpdated(),
+	}.Build()))
+}
+
+// Promote appoints a member a manager of their team, and writes nothing for
+// one who is already: they keep the moment they were appointed, as somebody
+// suspended twice keeps the first (`coreHolder.Disable`).
+//
+// Asked whether the caller may change the team for `Promote`, which no
+// appointment gives, and whether they could hand out [TeamManaging] at the
+// team's site through a binding ([Core.mayGrant]): an appointment is a grant
+// of those two, and nobody grants what they do not hold. Asked before the
+// row is answered, so that a caller refused is refused whatever the row says.
+//
+// The moment is decided on what was read, so it is written on the version
+// read: a promotion that lands between the read and the write is seen, and
+// its moment kept, when this is decided again. A row that will not hold
+// still three times over is written as it is, with nothing asked of the
+// version, which a verb that takes none cannot be refused for.
+func (s coreTeamMembership) Promote(ctx context.Context, req *app.TeamMembershipRef) (*app.TeamMembership, error) {
+	for try := 0; ; try++ {
+		v, err := s.mayPromote(ctx, app.TeamMembershipService_Promote_FullMethodName, req)
+		if err != nil {
+			return nil, err
+		}
+		ref := app.TeamMembershipRef_builder{Id: v.GetId()}.Build()
+		if v.HasDateAppointed() {
+			return s.TeamMembershipServiceServer.Get(ctx, app.TeamMembershipGetRequest_builder{Ref: ref}.Build())
+		}
+
+		out, err := s.TeamMembershipServiceServer.Patch(ctx, appointing(ref, v, try, app.TeamMembershipPatchRequest_builder{
+			Ref: ref, DateAppointed: timestamppb.Now(),
+		}))
+		if try < 3 && status.Code(err) == codes.FailedPrecondition {
+			continue
+		}
+
+		return out, err
+	}
+}
+
+// Demote stands a manager down, and writes nothing for a plain member. Their
+// place and their role stay.
+//
+// Asked whether the caller may change the team for `Demote`, and held to
+// taking away only what they could have given ([Core.mayTakeAway]) over what
+// the appointment gives ([Appointing]): a plain member's place gives nothing
+// by it, so standing nobody down asks nothing of what the caller holds. On
+// the version read, as `Promote` is, though here only so that a promotion
+// between the read and the write is not stood down unasked.
+func (s coreTeamMembership) Demote(ctx context.Context, req *app.TeamMembershipRef) (*app.TeamMembership, error) {
+	for try := 0; ; try++ {
+		v, err := s.Next().TeamMembership().Get(ctx, app.TeamMembershipGetRequest_builder{
+			Ref: req,
+			Select: app.TeamMembershipSelect_builder{
+				Team:          app.TeamSelect_builder{}.Build(),
+				DateAppointed: z.Ptr(true),
+				DateUpdated:   z.Ptr(true),
+			}.Build(),
+		}.Build())
+		if err != nil {
+			return nil, err
+		}
+		err = s.mayChangeTeam(ctx, app.TeamMembershipService_Demote_FullMethodName,
+			app.TeamRef_builder{Id: v.GetTeam().GetId()}.Build())
+		if err != nil {
+			return nil, err
+		}
+		gs, err := s.appointed(ctx, v.GetId())
+		if err != nil {
+			return nil, err
+		}
+		if err := s.mayTakeAll(ctx, "ref", gs); err != nil {
+			return nil, err
+		}
+
+		ref := app.TeamMembershipRef_builder{Id: v.GetId()}.Build()
+		if !v.HasDateAppointed() {
+			return s.TeamMembershipServiceServer.Get(ctx, app.TeamMembershipGetRequest_builder{Ref: ref}.Build())
+		}
+
+		out, err := s.TeamMembershipServiceServer.Patch(ctx, appointing(ref, v, try, app.TeamMembershipPatchRequest_builder{
+			Ref: ref, DateAppointedNull: z.Ptr(true),
+		}))
+		if try < 3 && status.Code(err) == codes.FailedPrecondition {
+			continue
+		}
+
+		return out, err
+	}
+}
+
+// appointing is a write of `Promote` or `Demote` on the version of the row
+// read, `v`, for its first three tries, and with nothing asked of the version
+// after them.
+func appointing(ref *app.TeamMembershipRef, v *app.TeamMembership, try int, patch app.TeamMembershipPatchRequest_builder) *app.TeamMembershipPatchRequest {
+	patch.Ref = ref
+	if try < 3 {
+		patch.DateUpdated = v.GetDateUpdated()
+	} else {
+		patch.DateUpdatedForce = z.Ptr(true)
+	}
+
+	return patch.Build()
+}
+
+// mayPromote refuses a caller who may not make the place `ref` names a
+// manager's, by `method`: whoever does not hold it for the place's team, and
+// whoever could not hand out [TeamManaging] at the team's site, for roster,
+// through a binding. It answers the place, with whether it is appointed and
+// its version.
+func (s coreTeamMembership) mayPromote(ctx context.Context, method string, ref *app.TeamMembershipRef) (*app.TeamMembership, error) {
 	v, err := s.Next().TeamMembership().Get(ctx, app.TeamMembershipGetRequest_builder{
-		Ref: req.GetRef(),
+		Ref: ref,
+		Select: app.TeamMembershipSelect_builder{
+			Team:          app.TeamSelect_builder{Site: app.SiteSelect_builder{}.Build()}.Build(),
+			DateAppointed: z.Ptr(true),
+			DateUpdated:   z.Ptr(true),
+		}.Build(),
+	}.Build())
+	if err != nil {
+		return nil, err
+	}
+
+	if err := s.mayChangeTeam(ctx, method, app.TeamRef_builder{Id: v.GetTeam().GetId()}.Build()); err != nil {
+		return nil, err
+	}
+
+	at := pdid.Nil
+	if b := v.GetTeam().GetSite().GetId(); len(b) > 0 {
+		if at, err = pdid.From(b); err != nil {
+			return nil, err
+		}
+	}
+	if err := s.mayGrant(ctx, "ref", TeamManaging, at, pdid.Nil, pdid.Nil); err != nil {
+		return nil, err
+	}
+
+	return v, nil
+}
+
+func (s coreTeamMembership) checkRoleChange(ctx context.Context, method string, ref *app.TeamMembershipRef, role *app.RoleRef) ([]byte, error) {
+	v, err := s.Next().TeamMembership().Get(ctx, app.TeamMembershipGetRequest_builder{
+		Ref: ref,
 		Select: app.TeamMembershipSelect_builder{
 			Team: app.TeamSelect_builder{Site: app.SiteSelect_builder{}.Build()}.Build(),
 		}.Build(),
@@ -159,12 +361,29 @@ func (s coreTeamMembership) Patch(ctx context.Context, req *app.TeamMembershipPa
 	}
 
 	team := app.TeamRef_builder{Id: v.GetTeam().GetId()}.Build()
-	if err := s.mayChangeTeam(ctx, app.TeamMembershipService_Patch_FullMethodName, team); err != nil {
+	if err := s.mayChangeTeam(ctx, method, team); err != nil {
+		return nil, err
+	}
+	if role == nil {
+		return v.GetId(), nil
+	}
+	where, err := s.tenantOfTeam(ctx, team)
+	if err != nil {
+		return nil, err
+	}
+	what, err := s.tenantOfRole(ctx, role)
+	if err != nil {
+		return nil, err
+	}
+	if err := tenantsAgree("role", where, what); err != nil {
 		return nil, err
 	}
 
-	ms, err := s.methodsOf(ctx, req.GetRole())
+	ms, of, err := s.methodsOf(ctx, role)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.heldInATeam(ctx, of); err != nil {
 		return nil, err
 	}
 
@@ -175,11 +394,11 @@ func (s coreTeamMembership) Patch(ctx context.Context, req *app.TeamMembershipPa
 			return nil, err
 		}
 	}
-	if err := s.mayGrant(ctx, "role", ms, at); err != nil {
+	if err := s.mayGrant(ctx, "role", ms, at, of, pdid.Nil); err != nil {
 		return nil, err
 	}
 
-	return s.TeamMembershipServiceServer.Patch(ctx, req)
+	return v.GetId(), nil
 }
 
 // Erase asks the same question the write does, about the team the row names.
@@ -231,11 +450,18 @@ func (s coreTeamMembership) Erase(ctx context.Context, req *app.TeamMembershipRe
 	// about at the team's site (`takeaway.go`): read from the row, and nothing
 	// when the role or the team was erased. A team's role is never held
 	// across the tenant, so nothing about who administers it changes here.
+	//
+	// And what an appointment there gave ([Appointing]), at the same site:
+	// the place going takes both.
 	gs, err := s.given(ctx, v.GetId())
 	if err != nil {
 		return nil, err
 	}
-	if err := s.mayTakeAll(ctx, "ref", gs); err != nil {
+	as, err := s.appointed(ctx, v.GetId())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.mayTakeAll(ctx, "ref", append(gs, as...)); err != nil {
 		return nil, err
 	}
 
@@ -393,7 +619,7 @@ func (s coreTeam) Erase(ctx context.Context, req *app.TeamRef) (*app.TeamEraseRe
 			return nil, err
 		}
 		for _, m := range ms.GetItems() {
-			if len(m.GetRole().GetId()) == 0 {
+			if len(m.GetRole().GetId()) == 0 && !m.HasDateAppointed() {
 				// In the team and holding nothing in it.
 				continue
 			}
@@ -404,11 +630,18 @@ func (s coreTeam) Erase(ctx context.Context, req *app.TeamRef) (*app.TeamEraseRe
 			// as the caller reads one, and a role erased since -- or one of
 			// the whole tenant, to somebody who sees one site -- was a
 			// `NotFound` about a role, for the erase of a team (#279).
+			//
+			// And what an appointment gives, as taking the place out asks
+			// it: a team erased is every manager of it stood down.
 			gs, err := s.given(ctx, m.GetId())
 			if err != nil {
 				return nil, err
 			}
-			if err := s.mayTakeAll(ctx, "ref", gs); err != nil {
+			as, err := s.appointed(ctx, m.GetId())
+			if err != nil {
+				return nil, err
+			}
+			if err := s.mayTakeAll(ctx, "ref", append(gs, as...)); err != nil {
 				return nil, err
 			}
 		}
@@ -454,6 +687,17 @@ func (s coreGroupMembership) Add(ctx context.Context, req *app.GroupMembershipAd
 	if err := s.mayChangeGroup(ctx, app.GroupMembershipService_Add_FullMethodName, req.GetGroup()); err != nil {
 		return nil, err
 	}
+	// And let through by a grant in a site for a group that is not the app's,
+	// whoever is put in is that grant's to see ([Core.reachedInASite]).
+	of, err := s.appOfGroup(ctx, req.GetGroup())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.reachedInASite(ctx, app.GroupMembershipService_Add_FullMethodName, of,
+		func(ctx context.Context) error { _, err := s.tenantOfHolder(ctx, req.GetHolder()); return err },
+	); err != nil {
+		return nil, err
+	}
 
 	// And what being in that group hands them, which is every binding written
 	// to it -- the other half of the write `Binding.Add` already asks about.
@@ -465,7 +709,7 @@ func (s coreGroupMembership) Add(ctx context.Context, req *app.GroupMembershipAd
 	// And, naming a role, the manager it appoints: a role that reaches no
 	// further than this group, held to what the appointer holds **through a
 	// binding** -- so a manager puts people in and does not make another.
-	if err := s.mayAppoint(ctx, req.GetRole()); err != nil {
+	if err := s.mayAppoint(ctx, req.GetRole(), req.GetGroup()); err != nil {
 		return nil, err
 	}
 
@@ -479,19 +723,45 @@ func (s coreGroupMembership) Add(ctx context.Context, req *app.GroupMembershipAd
 // binding's -- the scope a role held in a group is handed out at, since the
 // gate holds it everywhere -- and a role held in a group counts for nothing.
 // `TeamMembership.Add` asks the same of a team's role.
-func (s coreGroupMembership) mayAppoint(ctx context.Context, ref *app.RoleRef) error {
+//
+// For the app the group is of (`Group.app`): a manager's role reaches that
+// group alone, so in a group of an app's it is handed out for that app, and
+// whoever holds roster's verbs for the app appoints one there.
+func (s coreGroupMembership) mayAppoint(ctx context.Context, ref *app.RoleRef, group *app.GroupRef) error {
 	if ref == nil {
 		return nil
 	}
 	if err := s.mayHoldInGroup(ctx, ref); err != nil {
 		return err
 	}
-	ms, err := s.methodsOf(ctx, ref)
+	ms, of, err := s.methodsOf(ctx, ref)
+	if err != nil {
+		return err
+	}
+	to, err := s.appOfGroup(ctx, group)
 	if err != nil {
 		return err
 	}
 
-	return s.mayGrant(ctx, "role", ms, pdid.Nil)
+	return s.mayGrant(ctx, "role", ms, pdid.Nil, of, to)
+}
+
+// appOfGroup is the app a group is of (`Group.app`), [pdid.Nil] for the
+// tenant's own, read through this stack.
+func (s Core) appOfGroup(ctx context.Context, ref *app.GroupRef) (pdid.Id, error) {
+	if ref == nil {
+		return pdid.Nil, nil
+	}
+
+	v, err := s.Next().Group().Get(ctx, app.GroupGetRequest_builder{
+		Ref:    ref,
+		Select: app.GroupSelect_builder{App: app.HolderSelect_builder{}.Build()}.Build(),
+	}.Build())
+	if err != nil {
+		return pdid.Nil, err
+	}
+
+	return idOr(v.GetApp().GetId())
 }
 
 // Patch is `Add`'s questions about a role, asked when one is attached later --
@@ -518,7 +788,7 @@ func (s coreGroupMembership) Patch(ctx context.Context, req *app.GroupMembership
 	if err := s.mayChangeGroup(ctx, app.GroupMembershipService_Patch_FullMethodName, group); err != nil {
 		return nil, err
 	}
-	if err := s.mayAppoint(ctx, req.GetRole()); err != nil {
+	if err := s.mayAppoint(ctx, req.GetRole(), group); err != nil {
 		return nil, err
 	}
 
@@ -604,10 +874,6 @@ type coreRole struct {
 func (s Core) Role() app.RoleServiceServer { return coreRole{s, s.Next().Role()} }
 
 func (s coreRole) Add(ctx context.Context, req *app.RoleAddRequest) (*app.Role, error) {
-	if err := mayBeOwned(req.GetAlias(), req.GetSite() != nil, req.GetMethods()); err != nil {
-		return nil, err
-	}
-
 	of, err := s.tenantOfRef(ctx, req.GetTenant())
 	if err != nil {
 		return nil, err
@@ -620,17 +886,51 @@ func (s coreRole) Add(ctx context.Context, req *app.RoleAddRequest) (*app.Role, 
 		return nil, err
 	}
 
+	// The app it names the methods of is a holder of its own tenant, read as
+	// the caller reads one -- and that is all that is asked of it (`Role.app`).
+	whose, err := s.tenantOfHolder(ctx, req.GetApp())
+	if err != nil {
+		return nil, err
+	}
+	if err := tenantsAgree("app", of, whose); err != nil {
+		return nil, err
+	}
+	by, err := s.appOf(ctx, req.GetApp())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.keptBy(ctx, by, req.GetAlias()); err != nil {
+		return nil, err
+	}
+	if err := mayBeOwned(req.GetAlias(), req.GetSite() != nil, req.GetMethods()); err != nil {
+		return nil, err
+	}
+
+	// And one of roster's names what roster serves ([Serves]): one naming
+	// another app's methods grants nothing anywhere.
+	if err := s.namesRosters(by, req.GetMethods()); err != nil {
+		return nil, err
+	}
+
 	// A role nobody may bind is a delayed version of binding it, so writing one
 	// is held to the same rule as granting one. See `escalate.go`.
 	//
 	// The scope is the role's **own** site, because that is where it may be
 	// bound: a role of no site is bindable across the tenant, so writing one is
-	// a tenant-wide grant however narrow the writer is.
+	// a tenant-wide grant however narrow the writer is. And its own app: what
+	// it names is held there, and only what the writer holds there covers it.
 	at, err := s.siteOf(ctx, req.GetSite())
 	if err != nil {
 		return nil, err
 	}
-	if err := s.mayGrant(ctx, "methods", req.GetMethods(), at); err != nil {
+
+	// Made by somebody who holds this for an app alone, it is that app's
+	// role: refused without that `app`, and not quietly given it
+	// ([Core.mayWriteOfApp]).
+	if err := s.mayWriteOfApp(ctx, "app", app.RoleService_Add_FullMethodName, "role", by, at); err != nil {
+		return nil, err
+	}
+	if err := s.mayGrant(ctx, "methods", req.GetMethods(), at, by, pdid.Nil); err != nil {
 		return nil, err
 	}
 
@@ -673,14 +973,19 @@ func (s coreRole) Patch(ctx context.Context, req *app.RolePatchRequest) (*app.Ro
 	if err := s.declaredRole(ctx, req.GetRef()); err != nil {
 		return nil, err
 	}
-	// Read off the row rather than taken from the request: `Role.site` is
-	// immutable, so the request has no say in it, and asking the request would
-	// be asking the caller which rules to hold them to.
-	where, err := s.siteOfRole(ctx, req.GetRef())
+	// Read off the row rather than taken from the request: `Role.site` and
+	// `Role.app` are immutable, so the request has no say in them, and asking
+	// the request would be asking the caller which rules to hold them to.
+	where, of, err := s.siteOfRole(ctx, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
-	if err := s.mayGrant(ctx, "methods", req.GetMethods(), where); err != nil {
+	// `Role.Widen` is this, and is held to it here: one of roster's names
+	// what roster serves ([Serves]).
+	if err := s.namesRosters(of, req.GetMethods()); err != nil {
+		return nil, err
+	}
+	if err := s.mayGrant(ctx, "methods", req.GetMethods(), where, of, pdid.Nil); err != nil {
 		return nil, err
 	}
 	if len(req.GetMethods()) == 0 {
@@ -704,7 +1009,7 @@ func (s coreRole) Patch(ctx context.Context, req *app.RolePatchRequest) (*app.Ro
 			out = append(out, m)
 		}
 	}
-	if err := s.mayTakeAway(ctx, "methods", out, where); err != nil {
+	if err := s.mayTakeAway(ctx, "methods", out, where, of, pdid.Nil); err != nil {
 		return nil, err
 	}
 	tenant, err := pdid.From(got.GetTenant().GetId())
@@ -713,7 +1018,7 @@ func (s coreRole) Patch(ctx context.Context, req *app.RolePatchRequest) (*app.Ro
 	}
 
 	var v *app.Role
-	could := where == pdid.Nil && administers(got.GetMethods()) && !administers(req.GetMethods())
+	could := where == pdid.Nil && of == pdid.Nil && administers(got.GetMethods()) && !administers(req.GetMethods())
 	err = s.keepsAdministered(ctx, tenant, could, "taking "+EveryMethod+" out of "+got.GetAlias(), func(next app.Server) error {
 		var err error
 		v, err = next.Role().Patch(ctx, req)
@@ -732,12 +1037,26 @@ type coreGroup struct {
 func (s Core) Group() app.GroupServiceServer { return coreGroup{s, s.Next().Group()} }
 
 func (s coreGroup) Add(ctx context.Context, req *app.GroupAddRequest) (*app.Group, error) {
+	// The app whose group it is, [pdid.Nil] for the tenant's own: the
+	// holder, read as the caller reads one.
+	by, err := s.appOf(ctx, req.GetApp())
+	if err != nil {
+		return nil, err
+	}
+
 	// A group of no site is the tenant's, as a team of none is
 	// ([coreTeam.Add]): its maker manages it, and somebody bound in a site
-	// would manage a group of the whole tenant.
+	// would manage a group of the whole tenant. A group of an app's of no site
+	// is that app's whole, which a grant for the app reaches.
 	if req.GetSite() == nil {
-		if err := s.acrossTheTenant(ctx, app.GroupService_Add_FullMethodName); err != nil {
+		held, err := s.heldForApp(ctx, app.GroupService_Add_FullMethodName, by)
+		if err != nil {
 			return nil, err
+		}
+		if !held {
+			if err := s.acrossTheTenant(ctx, app.GroupService_Add_FullMethodName); err != nil {
+				return nil, err
+			}
 		}
 	}
 
@@ -750,6 +1069,27 @@ func (s coreGroup) Add(ctx context.Context, req *app.GroupAddRequest) (*app.Grou
 		return nil, err
 	}
 	if err := tenantsAgree("site", of, where); err != nil {
+		return nil, err
+	}
+
+	// The app whose group it is, a holder of its own tenant read as the
+	// caller reads one -- and that is all that is asked of it (`Group.app`),
+	// as of a role's.
+	whose, err := s.tenantOfHolder(ctx, req.GetApp())
+	if err != nil {
+		return nil, err
+	}
+	if err := tenantsAgree("app", of, whose); err != nil {
+		return nil, err
+	}
+
+	// Made by somebody who holds this for an app alone, it is that app's
+	// group: refused without that `app`, and not quietly given it.
+	site, err := s.siteOf(ctx, req.GetSite())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.mayWriteOfApp(ctx, "app", app.GroupService_Add_FullMethodName, "group", by, site); err != nil {
 		return nil, err
 	}
 
@@ -810,9 +1150,18 @@ func (s coreBinding) Add(ctx context.Context, req *app.BindingAddRequest) (*app.
 	case holder == nil && group == nil:
 		return nil, pderr.Invalidf("holder",
 			"a binding grants to somebody; this names nobody, and would allow nothing forever")
+	case req.GetApp() != nil && req.GetSite() != nil:
+		// Both narrow what the role reaches, the one to an app's rows and the
+		// other to a site's, and a binding says one of them or neither.
+		return nil, pderr.Invalidf("app",
+			"a binding is held for an app or in a site, and this says both; one for an app reaches that app's rows wherever they are")
 	}
 
 	who, err := s.tenantOfHolder(ctx, holder)
+	if err != nil {
+		return nil, err
+	}
+	whose, err := s.tenantOfHolder(ctx, req.GetApp())
 	if err != nil {
 		return nil, err
 	}
@@ -828,7 +1177,7 @@ func (s coreBinding) Add(ctx context.Context, req *app.BindingAddRequest) (*app.
 	if err != nil {
 		return nil, err
 	}
-	if err := tenantsAgree("role", who, what, role, where); err != nil {
+	if err := tenantsAgree("role", who, what, role, where, whose); err != nil {
 		return nil, err
 	}
 
@@ -841,15 +1190,45 @@ func (s coreBinding) Add(ctx context.Context, req *app.BindingAddRequest) (*app.
 		return nil, err
 	}
 
-	ms, err := s.methodsOf(ctx, req.GetRole())
+	ms, of, err := s.methodsOf(ctx, req.GetRole())
 	if err != nil {
 		return nil, err
 	}
+
+	// And a group is bound the roles of its own app: see [Core.boundInItsApp].
+	if group != nil {
+		if err := s.boundInItsApp(ctx, req.GetRole(), of, group); err != nil {
+			return nil, err
+		}
+	}
+
+	// And for an app: roster's verbs over that app's rows (`forapp.go`).
+	to, err := s.bindsFor(ctx, req.GetApp(), of, ms)
+	if err != nil {
+		return nil, err
+	}
+
 	at, err := s.siteOf(ctx, req.GetSite())
 	if err != nil {
 		return nil, err
 	}
-	if err := s.mayGrant(ctx, "role", ms, at); err != nil {
+
+	// Written by somebody who holds this for an app alone, it is a binding of
+	// that app's: of a role of its own, or of roster's for it.
+	row := of
+	if row == pdid.Nil {
+		row = to
+	}
+	// Let through by a grant in a site, the role and whoever it is bound to are
+	// that grant's to see as well.
+	if err := s.mayWriteOfApp(ctx, "role", app.BindingService_Add_FullMethodName, "binding", row, at,
+		func(ctx context.Context) error { _, err := s.tenantOfRole(ctx, req.GetRole()); return err },
+		func(ctx context.Context) error { _, err := s.tenantOfHolder(ctx, holder); return err },
+		func(ctx context.Context) error { _, err := s.tenantOfGroup(ctx, group); return err },
+	); err != nil {
+		return nil, err
+	}
+	if err := s.mayGrant(ctx, "role", ms, at, of, to); err != nil {
 		return nil, err
 	}
 
@@ -859,11 +1238,11 @@ func (s coreBinding) Add(ctx context.Context, req *app.BindingAddRequest) (*app.
 	if err != nil {
 		return nil, err
 	}
-	var to pdid.Id
+	var subject pdid.Id
 	if holder != nil {
-		to, err = s.holderOf(ctx, holder)
+		subject, err = s.holderOf(ctx, holder)
 	} else {
-		to, err = s.groupOf(ctx, group)
+		subject, err = s.groupOf(ctx, group)
 	}
 	if err != nil {
 		return nil, err
@@ -887,7 +1266,7 @@ func (s coreBinding) Add(ctx context.Context, req *app.BindingAddRequest) (*app.
 	var out *app.Binding
 	err = s.only(ctx, on.Bytes(), func(next app.Server, tx dialect.Driver) error {
 		if s.rules.Bound != nil {
-			made, err := s.rules.Bound(ctx, tx, which, to, at)
+			made, err := s.rules.Bound(ctx, tx, which, subject, at, to)
 			if err != nil {
 				return err
 			}
@@ -909,8 +1288,10 @@ func (s coreBinding) Add(ctx context.Context, req *app.BindingAddRequest) (*app.
 }
 
 // Bound is whether a role is already bound to somebody, or to a group, in a
-// place: `to` is the holder or the group, told apart by its identifier, and
-// `site` is [pdid.Nil] for a binding across the tenant.
+// place: `to` is the holder or the group, told apart by its identifier,
+// `site` is [pdid.Nil] for a binding across the tenant, and `of` the app it is
+// held for (`Binding.app`), [pdid.Nil] for the tenant's whole. One for Foo
+// and one for Bar are two grants.
 //
 // # A grant is made once
 //
@@ -929,7 +1310,132 @@ func (s coreBinding) Add(ctx context.Context, req *app.BindingAddRequest) (*app.
 // On the driver it is handed, as [Administered] is: asked inside the
 // transaction the binding is written in. Nil is a stack that cannot say, and
 // a binding is then made as it always was.
-type Bound func(ctx context.Context, drv dialect.Driver, role, to, site pdid.Id) (bool, error)
+type Bound func(ctx context.Context, drv dialect.Driver, role, to, site, of pdid.Id) (bool, error)
+
+// The roles roster's own front doors are provisioned with, each found by its
+// alias in every tenant they answer in (`cli/login.go`, `cli/provision.go`,
+// `cli/scim.go`).
+const (
+	LoginRole   = "login-app"
+	AccountRole = "account"
+	ScimRole    = "scim"
+)
+
+// Kept is every alias roster finds a role of its own by: the tenant's
+// [Owns], its [Manages], the role it is administered by ([Everyverb]), what
+// an app's administrators hold for it ([AppAdministrator]), and the front
+// doors' roles.
+//
+// A role's alias is one within its tenant, whichever app's it is. So a role
+// of an app's that took one of these stood where roster looks for its own:
+// the group-manager role an app had written stopped the tenant making its
+// first group, and one called `self-service` would have been asked what
+// everybody does to their own account.
+var Kept = []string{Owns, Manages, Everyverb, AppAdministrator, LoginRole, AccountRole, ScimRole}
+
+// Keeps is whether `alias` is one roster keeps ([Kept]), as a write folds it:
+// what a role of an app's may not be called. One that is no alias is not.
+func Keeps(alias string) bool {
+	if alias == "" {
+		return false
+	}
+	name, err := slug.ParseAlias(alias)
+
+	return err == nil && slices.Contains(Kept, name)
+}
+
+// keptBy refuses a role of an app's -- `of` is not [pdid.Nil] -- an alias
+// roster keeps ([Kept]). One that is no alias is the write's to refuse.
+func (s Core) keptBy(ctx context.Context, of pdid.Id, alias string) error {
+	if of == pdid.Nil || !Keeps(alias) {
+		return nil
+	}
+	name, _ := slug.ParseAlias(alias)
+
+	return pderr.Invalidf("alias", "%q is roster's own: roster finds a role of its own by it, and this is a role of %s's", name, s.appNamed(ctx, of))
+}
+
+// boundInItsApp refuses a role bound to a group of another app's (`Group.app`):
+// a role of an app's to the tenant's own group or to another app's, and a role
+// of roster's to a group of an app's. `of` is the role's app, [pdid.Nil] for
+// roster's.
+//
+// # An app's users are the people in its groups
+//
+// And the people bound its roles, so that taking one of them out is ending a
+// membership or a binding: there is no exclusion and no denial. Bound to a
+// group somebody else keeps -- the directory's `employees` -- a person held
+// the app's role for as long as they were in that group, and the app could
+// not take them out. And a group of an app's is that app's list of its users,
+// which a role of roster's or of another app's bound to it would make
+// something else: a grant at roster to whoever the app enrols.
+//
+// A role of roster's bound to a group of the tenant's is as it always was.
+func (s Core) boundInItsApp(ctx context.Context, role *app.RoleRef, of pdid.Id, group *app.GroupRef) error {
+	v, err := s.Next().Group().Get(ctx, app.GroupGetRequest_builder{
+		Ref: group,
+		Select: app.GroupSelect_builder{
+			Alias:  z.Ptr(true),
+			Tenant: app.TenantSelect_builder{Alias: z.Ptr(true)}.Build(),
+			App:    app.HolderSelect_builder{}.Build(),
+		}.Build(),
+	}.Build())
+	if err != nil {
+		return err
+	}
+	theirs, err := idOr(v.GetApp().GetId())
+	if err != nil {
+		return err
+	}
+	if theirs == of {
+		return nil
+	}
+
+	g := "@" + v.GetTenant().GetAlias() + "/" + v.GetAlias()
+	if of != pdid.Nil {
+		whose := "the tenant's own"
+		if theirs != pdid.Nil {
+			whose = s.appNamed(ctx, theirs) + "'s"
+		}
+		named := s.appNamed(ctx, of)
+
+		return status.Errorf(codes.PermissionDenied,
+			"group: a role of %s's is bound to a person or to a group of %s's, and %s is %s", named, named, g, whose)
+	}
+
+	named := s.appNamed(ctx, theirs)
+
+	return status.Errorf(codes.PermissionDenied,
+		"group: %s is a group of %s's, which is bound a role of %s's and no other, and %s is roster's", g, named, named, s.roleNamed(ctx, role))
+}
+
+// roleNamed is how a refusal names a role: `@tenant/alias`, read through this
+// stack, and its reference as it was sent where the caller cannot read it.
+func (s Core) roleNamed(ctx context.Context, ref *app.RoleRef) string {
+	v, err := s.Next().Role().Get(ctx, app.RoleGetRequest_builder{
+		Ref: ref,
+		Select: app.RoleSelect_builder{
+			Alias:  z.Ptr(true),
+			Tenant: app.TenantSelect_builder{Alias: z.Ptr(true)}.Build(),
+		}.Build(),
+	}.Build())
+	if err != nil || v.GetAlias() == "" || v.GetTenant().GetAlias() == "" {
+		return "the role"
+	}
+
+	return "@" + v.GetTenant().GetAlias() + "/" + v.GetAlias()
+}
+
+// appOf is the identifier a role's `app` names, [pdid.Nil] for none -- a
+// role of roster's own. [Core.holderOf], so one the caller cannot see is
+// nobody's.
+func (s Core) appOf(ctx context.Context, ref *app.HolderRef) (pdid.Id, error) {
+	if ref == nil {
+		return pdid.Nil, nil
+	}
+
+	return s.holderOf(ctx, ref)
+}
 
 // roleOf is the identifier a `RoleRef` names, read when it named something
 // else -- [Core.groupOf]'s shape, through `Next()`.
@@ -938,7 +1444,7 @@ func (s Core) roleOf(ctx context.Context, ref *app.RoleRef) (pdid.Id, error) {
 		return pdid.Nil, nil
 	}
 	if b := ref.GetId(); len(b) > 0 {
-		return pdid.From(b)
+		return sentId(b)
 	}
 
 	v, err := s.Next().Role().Get(ctx, app.RoleGetRequest_builder{

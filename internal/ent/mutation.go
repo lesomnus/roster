@@ -10,39 +10,41 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/access"
-	"github.com/lesomnus/roster/internal/ent/apikey"
-	"github.com/lesomnus/roster/internal/ent/archived"
-	"github.com/lesomnus/roster/internal/ent/audit"
-	"github.com/lesomnus/roster/internal/ent/binding"
-	"github.com/lesomnus/roster/internal/ent/connection"
-	"github.com/lesomnus/roster/internal/ent/consent"
-	"github.com/lesomnus/roster/internal/ent/continuation"
-	"github.com/lesomnus/roster/internal/ent/credential"
-	"github.com/lesomnus/roster/internal/ent/delegation"
-	"github.com/lesomnus/roster/internal/ent/email"
-	"github.com/lesomnus/roster/internal/ent/group"
-	"github.com/lesomnus/roster/internal/ent/groupexposure"
-	"github.com/lesomnus/roster/internal/ent/groupmembership"
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/host"
-	"github.com/lesomnus/roster/internal/ent/hostproof"
-	"github.com/lesomnus/roster/internal/ent/identity"
-	"github.com/lesomnus/roster/internal/ent/link"
-	"github.com/lesomnus/roster/internal/ent/maildomain"
-	"github.com/lesomnus/roster/internal/ent/nomination"
-	"github.com/lesomnus/roster/internal/ent/outbox"
-	"github.com/lesomnus/roster/internal/ent/owed"
-	"github.com/lesomnus/roster/internal/ent/phone"
-	"github.com/lesomnus/roster/internal/ent/relation"
-	"github.com/lesomnus/roster/internal/ent/role"
-	"github.com/lesomnus/roster/internal/ent/rowseal"
-	"github.com/lesomnus/roster/internal/ent/session"
-	"github.com/lesomnus/roster/internal/ent/site"
-	"github.com/lesomnus/roster/internal/ent/sitemembership"
-	"github.com/lesomnus/roster/internal/ent/team"
-	"github.com/lesomnus/roster/internal/ent/teammembership"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	"github.com/lesomnus/payday/pdpb"
+	entaccess "github.com/lesomnus/roster/internal/ent/access"
+	entapikey "github.com/lesomnus/roster/internal/ent/apikey"
+	entarchived "github.com/lesomnus/roster/internal/ent/archived"
+	entaudit "github.com/lesomnus/roster/internal/ent/audit"
+	entbadge "github.com/lesomnus/roster/internal/ent/badge"
+	entbinding "github.com/lesomnus/roster/internal/ent/binding"
+	entconnection "github.com/lesomnus/roster/internal/ent/connection"
+	entconsent "github.com/lesomnus/roster/internal/ent/consent"
+	entcontinuation "github.com/lesomnus/roster/internal/ent/continuation"
+	entcredential "github.com/lesomnus/roster/internal/ent/credential"
+	entdelegation "github.com/lesomnus/roster/internal/ent/delegation"
+	entemail "github.com/lesomnus/roster/internal/ent/email"
+	entgroup "github.com/lesomnus/roster/internal/ent/group"
+	entgroupexposure "github.com/lesomnus/roster/internal/ent/groupexposure"
+	entgroupmembership "github.com/lesomnus/roster/internal/ent/groupmembership"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	enthost "github.com/lesomnus/roster/internal/ent/host"
+	enthostproof "github.com/lesomnus/roster/internal/ent/hostproof"
+	entidentity "github.com/lesomnus/roster/internal/ent/identity"
+	entlink "github.com/lesomnus/roster/internal/ent/link"
+	entmaildomain "github.com/lesomnus/roster/internal/ent/maildomain"
+	entnomination "github.com/lesomnus/roster/internal/ent/nomination"
+	entoutbox "github.com/lesomnus/roster/internal/ent/outbox"
+	entowed "github.com/lesomnus/roster/internal/ent/owed"
+	entphone "github.com/lesomnus/roster/internal/ent/phone"
+	entrelation "github.com/lesomnus/roster/internal/ent/relation"
+	entrole "github.com/lesomnus/roster/internal/ent/role"
+	entrowseal "github.com/lesomnus/roster/internal/ent/rowseal"
+	entsession "github.com/lesomnus/roster/internal/ent/session"
+	entsite "github.com/lesomnus/roster/internal/ent/site"
+	entsitemembership "github.com/lesomnus/roster/internal/ent/sitemembership"
+	entteam "github.com/lesomnus/roster/internal/ent/team"
+	entteammembership "github.com/lesomnus/roster/internal/ent/teammembership"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/lesomnus/roster/rstr"
 	"github.com/protobuf-orm/ent"
 	"google.golang.org/protobuf/types/known/anypb"
@@ -61,6 +63,7 @@ const (
 	TypeApiKey          = "ApiKey"
 	TypeArchived        = "Archived"
 	TypeAudit           = "Audit"
+	TypeBadge           = "Badge"
 	TypeBinding         = "Binding"
 	TypeConnection      = "Connection"
 	TypeConsent         = "Consent"
@@ -94,7 +97,7 @@ const (
 
 // AccessMutation represents an operation that mutates the Access nodes in the graph.
 type AccessMutation struct {
-	access.Mutation
+	entaccess.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -109,7 +112,7 @@ type accessOption func(*AccessMutation)
 // newAccessMutation creates new mutation for the Access entity.
 func newAccessMutation(c config, op Op, opts ...accessOption) *AccessMutation {
 	m := &AccessMutation{
-		Mutation: *access.NewMutation(op),
+		Mutation: *entaccess.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -412,29 +415,29 @@ func (m *AccessMutation) OldSubjectCount(ctx context.Context) (v uint32, err err
 // database failed.
 func (m *AccessMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case access.FieldTenantId:
+	case entaccess.FieldTenantId:
 		return m.OldTenantId(ctx)
-	case access.FieldActorId:
+	case entaccess.FieldActorId:
 		return m.OldActorId(ctx)
-	case access.FieldTraceId:
+	case entaccess.FieldTraceId:
 		return m.OldTraceId(ctx)
-	case access.FieldAction:
+	case entaccess.FieldAction:
 		return m.OldAction(ctx)
-	case access.FieldKind:
+	case entaccess.FieldKind:
 		return m.OldKind(ctx)
-	case access.FieldResult:
+	case entaccess.FieldResult:
 		return m.OldResult(ctx)
-	case access.FieldDateCreated:
+	case entaccess.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case access.FieldActorTenantId:
+	case entaccess.FieldActorTenantId:
 		return m.OldActorTenantId(ctx)
-	case access.FieldValue:
+	case entaccess.FieldValue:
 		return m.OldValue(ctx)
-	case access.FieldDomain:
+	case entaccess.FieldDomain:
 		return m.OldDomain(ctx)
-	case access.FieldSubjects:
+	case entaccess.FieldSubjects:
 		return m.OldSubjects(ctx)
-	case access.FieldSubjectCount:
+	case entaccess.FieldSubjectCount:
 		return m.OldSubjectCount(ctx)
 	}
 	return nil, fmt.Errorf("unknown Access field %s", name)
@@ -442,7 +445,7 @@ func (m *AccessMutation) OldField(ctx context.Context, name string) (ent.Value, 
 
 // ApiKeyMutation represents an operation that mutates the ApiKey nodes in the graph.
 type ApiKeyMutation struct {
-	apikey.Mutation
+	entapikey.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -457,7 +460,7 @@ type apikeyOption func(*ApiKeyMutation)
 // newApiKeyMutation creates new mutation for the ApiKey entity.
 func newApiKeyMutation(c config, op Op, opts ...apikeyOption) *ApiKeyMutation {
 	m := &ApiKeyMutation{
-		Mutation: *apikey.NewMutation(op),
+		Mutation: *entapikey.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -568,6 +571,23 @@ func (m *ApiKeyMutation) OldAlias(ctx context.Context) (v string, err error) {
 	return oldValue.Alias, nil
 }
 
+// OldName returns the old "name" field's value of the ApiKey entity.
+// If the ApiKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ApiKeyMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldName requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
 // OldDesc returns the old "desc" field's value of the ApiKey entity.
 // If the ApiKey object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
@@ -636,21 +656,38 @@ func (m *ApiKeyMutation) OldDateUsed(ctx context.Context) (v *time.Time, err err
 	return oldValue.DateUsed, nil
 }
 
-// OldDateExpires returns the old "date_expires" field's value of the ApiKey entity.
+// OldDateExpired returns the old "date_expired" field's value of the ApiKey entity.
 // If the ApiKey object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ApiKeyMutation) OldDateExpires(ctx context.Context) (v *time.Time, err error) {
+func (m *ApiKeyMutation) OldDateExpired(ctx context.Context) (v *time.Time, err error) {
 	if !m.Op().Is(OpUpdateOne) {
-		return v, errors.New("OldDateExpires is only allowed on UpdateOne operations")
+		return v, errors.New("OldDateExpired is only allowed on UpdateOne operations")
 	}
 	if _, exists := m.Id(); !exists || m.oldValue == nil {
-		return v, errors.New("OldDateExpires requires an Id field in the mutation")
+		return v, errors.New("OldDateExpired requires an Id field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldDateExpires: %w", err)
+		return v, fmt.Errorf("querying old value for OldDateExpired: %w", err)
 	}
-	return oldValue.DateExpires, nil
+	return oldValue.DateExpired, nil
+}
+
+// OldDateRevoked returns the old "date_revoked" field's value of the ApiKey entity.
+// If the ApiKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ApiKeyMutation) OldDateRevoked(ctx context.Context) (v *time.Time, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldDateRevoked is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldDateRevoked requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDateRevoked: %w", err)
+	}
+	return oldValue.DateRevoked, nil
 }
 
 // OldDateAuthenticated returns the old "date_authenticated" field's value of the ApiKey entity.
@@ -668,6 +705,23 @@ func (m *ApiKeyMutation) OldDateAuthenticated(ctx context.Context) (v *time.Time
 		return v, fmt.Errorf("querying old value for OldDateAuthenticated: %w", err)
 	}
 	return oldValue.DateAuthenticated, nil
+}
+
+// OldScope returns the old "scope" field's value of the ApiKey entity.
+// If the ApiKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ApiKeyMutation) OldScope(ctx context.Context) (v string, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldScope is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldScope requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScope: %w", err)
+	}
+	return oldValue.Scope, nil
 }
 
 // OldDateUpdated returns the old "date_updated" field's value of the ApiKey entity.
@@ -738,40 +792,65 @@ func (m *ApiKeyMutation) OldHolderId(ctx context.Context) (v uuid.UUID, err erro
 	return oldValue.HolderId, nil
 }
 
+// OldAppId returns the old "app_id" field's value of the ApiKey entity.
+// If the ApiKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ApiKeyMutation) OldAppId(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldAppId is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldAppId requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAppId: %w", err)
+	}
+	return oldValue.AppId, nil
+}
+
 // OldField returns the old value of the field from the database. An error is
 // returned if the mutation operation is not UpdateOne, or the query to the
 // database failed.
 func (m *ApiKeyMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case apikey.FieldAlias:
+	case entapikey.FieldAlias:
 		return m.OldAlias(ctx)
-	case apikey.FieldDesc:
+	case entapikey.FieldName:
+		return m.OldName(ctx)
+	case entapikey.FieldDesc:
 		return m.OldDesc(ctx)
-	case apikey.FieldMethods:
+	case entapikey.FieldMethods:
 		return m.OldMethods(ctx)
-	case apikey.FieldSecret:
+	case entapikey.FieldSecret:
 		return m.OldSecret(ctx)
-	case apikey.FieldDateUsed:
+	case entapikey.FieldDateUsed:
 		return m.OldDateUsed(ctx)
-	case apikey.FieldDateExpires:
-		return m.OldDateExpires(ctx)
-	case apikey.FieldDateAuthenticated:
+	case entapikey.FieldDateExpired:
+		return m.OldDateExpired(ctx)
+	case entapikey.FieldDateRevoked:
+		return m.OldDateRevoked(ctx)
+	case entapikey.FieldDateAuthenticated:
 		return m.OldDateAuthenticated(ctx)
-	case apikey.FieldDateUpdated:
+	case entapikey.FieldScope:
+		return m.OldScope(ctx)
+	case entapikey.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case apikey.FieldDateErased:
+	case entapikey.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case apikey.FieldDateCreated:
+	case entapikey.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case apikey.FieldHolderId:
+	case entapikey.FieldHolderId:
 		return m.OldHolderId(ctx)
+	case entapikey.FieldAppId:
+		return m.OldAppId(ctx)
 	}
 	return nil, fmt.Errorf("unknown ApiKey field %s", name)
 }
 
 // ArchivedMutation represents an operation that mutates the Archived nodes in the graph.
 type ArchivedMutation struct {
-	archived.Mutation
+	entarchived.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -786,7 +865,7 @@ type archivedOption func(*ArchivedMutation)
 // newArchivedMutation creates new mutation for the Archived entity.
 func newArchivedMutation(c config, op Op, opts ...archivedOption) *ArchivedMutation {
 	m := &ArchivedMutation{
-		Mutation: *archived.NewMutation(op),
+		Mutation: *entarchived.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -1072,27 +1151,27 @@ func (m *ArchivedMutation) OldSignedBy(ctx context.Context) (v []byte, err error
 // database failed.
 func (m *ArchivedMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case archived.FieldLabels:
+	case entarchived.FieldLabels:
 		return m.OldLabels(ctx)
-	case archived.FieldNamespace:
+	case entarchived.FieldNamespace:
 		return m.OldNamespace(ctx)
-	case archived.FieldDigest:
+	case entarchived.FieldDigest:
 		return m.OldDigest(ctx)
-	case archived.FieldIntent:
+	case entarchived.FieldIntent:
 		return m.OldIntent(ctx)
-	case archived.FieldState:
+	case entarchived.FieldState:
 		return m.OldState(ctx)
-	case archived.FieldSince:
+	case entarchived.FieldSince:
 		return m.OldSince(ctx)
-	case archived.FieldDateUpdated:
+	case entarchived.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case archived.FieldDateCreated:
+	case entarchived.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case archived.FieldGone:
+	case entarchived.FieldGone:
 		return m.OldGone(ctx)
-	case archived.FieldSignature:
+	case entarchived.FieldSignature:
 		return m.OldSignature(ctx)
-	case archived.FieldSignedBy:
+	case entarchived.FieldSignedBy:
 		return m.OldSignedBy(ctx)
 	}
 	return nil, fmt.Errorf("unknown Archived field %s", name)
@@ -1100,7 +1179,7 @@ func (m *ArchivedMutation) OldField(ctx context.Context, name string) (ent.Value
 
 // AuditMutation represents an operation that mutates the Audit nodes in the graph.
 type AuditMutation struct {
-	audit.Mutation
+	entaudit.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -1115,7 +1194,7 @@ type auditOption func(*AuditMutation)
 // newAuditMutation creates new mutation for the Audit entity.
 func newAuditMutation(c config, op Op, opts ...auditOption) *AuditMutation {
 	m := &AuditMutation{
-		Mutation: *audit.NewMutation(op),
+		Mutation: *entaudit.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -1241,6 +1320,74 @@ func (m *AuditMutation) OldActorId(ctx context.Context) (v uuid.UUID, err error)
 		return v, fmt.Errorf("querying old value for OldActorId: %w", err)
 	}
 	return oldValue.ActorId, nil
+}
+
+// OldCallerId returns the old "caller_id" field's value of the Audit entity.
+// If the Audit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuditMutation) OldCallerId(ctx context.Context) (v *uuid.UUID, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldCallerId is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldCallerId requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCallerId: %w", err)
+	}
+	return oldValue.CallerId, nil
+}
+
+// OldCallerTenantId returns the old "caller_tenant_id" field's value of the Audit entity.
+// If the Audit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuditMutation) OldCallerTenantId(ctx context.Context) (v *uuid.UUID, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldCallerTenantId is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldCallerTenantId requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCallerTenantId: %w", err)
+	}
+	return oldValue.CallerTenantId, nil
+}
+
+// OldPresence returns the old "presence" field's value of the Audit entity.
+// If the Audit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuditMutation) OldPresence(ctx context.Context) (v *string, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldPresence is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldPresence requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPresence: %w", err)
+	}
+	return oldValue.Presence, nil
+}
+
+// OldReason returns the old "reason" field's value of the Audit entity.
+// If the Audit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuditMutation) OldReason(ctx context.Context) (v *string, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldReason is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldReason requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReason: %w", err)
+	}
+	return oldValue.Reason, nil
 }
 
 // OldTraceId returns the old "trace_id" field's value of the Audit entity.
@@ -1452,41 +1599,359 @@ func (m *AuditMutation) OldDigestFields(ctx context.Context) (v []uint32, err er
 // database failed.
 func (m *AuditMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case audit.FieldTenantId:
+	case entaudit.FieldTenantId:
 		return m.OldTenantId(ctx)
-	case audit.FieldActorId:
+	case entaudit.FieldActorId:
 		return m.OldActorId(ctx)
-	case audit.FieldTraceId:
+	case entaudit.FieldCallerId:
+		return m.OldCallerId(ctx)
+	case entaudit.FieldCallerTenantId:
+		return m.OldCallerTenantId(ctx)
+	case entaudit.FieldPresence:
+		return m.OldPresence(ctx)
+	case entaudit.FieldReason:
+		return m.OldReason(ctx)
+	case entaudit.FieldTraceId:
 		return m.OldTraceId(ctx)
-	case audit.FieldAction:
+	case entaudit.FieldAction:
 		return m.OldAction(ctx)
-	case audit.FieldObjectId:
+	case entaudit.FieldObjectId:
 		return m.OldObjectId(ctx)
-	case audit.FieldPatch:
+	case entaudit.FieldPatch:
 		return m.OldPatch(ctx)
-	case audit.FieldDateCreated:
+	case entaudit.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case audit.FieldActorTenantId:
+	case entaudit.FieldActorTenantId:
 		return m.OldActorTenantId(ctx)
-	case audit.FieldValue:
+	case entaudit.FieldValue:
 		return m.OldValue(ctx)
-	case audit.FieldCounterpartTenantId:
+	case entaudit.FieldCounterpartTenantId:
 		return m.OldCounterpartTenantId(ctx)
-	case audit.FieldDomain:
+	case entaudit.FieldDomain:
 		return m.OldDomain(ctx)
-	case audit.FieldFields:
+	case entaudit.FieldFields:
 		return m.OldFields(ctx)
-	case audit.FieldDigest:
+	case entaudit.FieldDigest:
 		return m.OldDigest(ctx)
-	case audit.FieldDigestFields:
+	case entaudit.FieldDigestFields:
 		return m.OldDigestFields(ctx)
 	}
 	return nil, fmt.Errorf("unknown Audit field %s", name)
 }
 
+// BadgeMutation represents an operation that mutates the Badge nodes in the graph.
+type BadgeMutation struct {
+	entbadge.Mutation
+	config
+	id       *uuid.UUID
+	done     bool
+	oldValue func(context.Context) (*Badge, error)
+}
+
+var _ ent.Mutation = (*BadgeMutation)(nil)
+
+// badgeOption allows management of the mutation configuration using functional options.
+type badgeOption func(*BadgeMutation)
+
+// newBadgeMutation creates new mutation for the Badge entity.
+func newBadgeMutation(c config, op Op, opts ...badgeOption) *BadgeMutation {
+	m := &BadgeMutation{
+		Mutation: *entbadge.NewMutation(op),
+		config:   c,
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// SetId sets the value of the id field. Note that this
+// operation is only accepted on creation of Badge entities.
+func (m *BadgeMutation) SetId(id uuid.UUID) {
+	m.id = &id
+}
+
+// Id returns the Id value in the mutation. Note that the Id is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *BadgeMutation) Id() (id uuid.UUID, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// withBadgeId sets the Id field of the mutation.
+func withBadgeId(id uuid.UUID) badgeOption {
+	return func(m *BadgeMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Badge
+		)
+		m.oldValue = func(ctx context.Context) (*Badge, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Badge.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withBadge sets the old Badge of the mutation.
+func withBadge(node *Badge) badgeOption {
+	return func(m *BadgeMutation) {
+		m.oldValue = func(context.Context) (*Badge, error) {
+			return node, nil
+		}
+		m.id = &node.Id
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m BadgeMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m BadgeMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// Ids queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *BadgeMutation) Ids(ctx context.Context) ([]uuid.UUID, error) {
+	switch {
+	case m.Op().Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.Id()
+		if exists {
+			return []uuid.UUID{id}, nil
+		}
+		fallthrough
+	case m.Op().Is(OpUpdate | OpDelete):
+		return m.Client().Badge.Query().Where(m.Predicates()...).Ids(ctx)
+	default:
+		return nil, fmt.Errorf("Ids is not allowed on %s operations", m.Op())
+	}
+}
+
+// OldCode returns the old "code" field's value of the Badge entity.
+// If the Badge object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BadgeMutation) OldCode(ctx context.Context) (v string, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldCode is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldCode requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCode: %w", err)
+	}
+	return oldValue.Code, nil
+}
+
+// OldSecret returns the old "secret" field's value of the Badge entity.
+// If the Badge object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BadgeMutation) OldSecret(ctx context.Context) (v []byte, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldSecret is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldSecret requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSecret: %w", err)
+	}
+	return oldValue.Secret, nil
+}
+
+// OldFailures returns the old "failures" field's value of the Badge entity.
+// If the Badge object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BadgeMutation) OldFailures(ctx context.Context) (v int32, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldFailures is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldFailures requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFailures: %w", err)
+	}
+	return oldValue.Failures, nil
+}
+
+// OldDateLocked returns the old "date_locked" field's value of the Badge entity.
+// If the Badge object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BadgeMutation) OldDateLocked(ctx context.Context) (v *time.Time, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldDateLocked is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldDateLocked requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDateLocked: %w", err)
+	}
+	return oldValue.DateLocked, nil
+}
+
+// OldDateRotated returns the old "date_rotated" field's value of the Badge entity.
+// If the Badge object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BadgeMutation) OldDateRotated(ctx context.Context) (v *time.Time, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldDateRotated is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldDateRotated requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDateRotated: %w", err)
+	}
+	return oldValue.DateRotated, nil
+}
+
+// OldTenantId returns the old "tenant_id" field's value of the Badge entity.
+// If the Badge object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BadgeMutation) OldTenantId(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldTenantId is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldTenantId requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTenantId: %w", err)
+	}
+	return oldValue.TenantId, nil
+}
+
+// OldDateUpdated returns the old "date_updated" field's value of the Badge entity.
+// If the Badge object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BadgeMutation) OldDateUpdated(ctx context.Context) (v time.Time, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldDateUpdated is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldDateUpdated requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDateUpdated: %w", err)
+	}
+	return oldValue.DateUpdated, nil
+}
+
+// OldDateErased returns the old "date_erased" field's value of the Badge entity.
+// If the Badge object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BadgeMutation) OldDateErased(ctx context.Context) (v *time.Time, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldDateErased is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldDateErased requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDateErased: %w", err)
+	}
+	return oldValue.DateErased, nil
+}
+
+// OldDateCreated returns the old "date_created" field's value of the Badge entity.
+// If the Badge object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BadgeMutation) OldDateCreated(ctx context.Context) (v time.Time, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldDateCreated is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldDateCreated requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDateCreated: %w", err)
+	}
+	return oldValue.DateCreated, nil
+}
+
+// OldHolderId returns the old "holder_id" field's value of the Badge entity.
+// If the Badge object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BadgeMutation) OldHolderId(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldHolderId is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldHolderId requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHolderId: %w", err)
+	}
+	return oldValue.HolderId, nil
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *BadgeMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case entbadge.FieldCode:
+		return m.OldCode(ctx)
+	case entbadge.FieldSecret:
+		return m.OldSecret(ctx)
+	case entbadge.FieldFailures:
+		return m.OldFailures(ctx)
+	case entbadge.FieldDateLocked:
+		return m.OldDateLocked(ctx)
+	case entbadge.FieldDateRotated:
+		return m.OldDateRotated(ctx)
+	case entbadge.FieldTenantId:
+		return m.OldTenantId(ctx)
+	case entbadge.FieldDateUpdated:
+		return m.OldDateUpdated(ctx)
+	case entbadge.FieldDateErased:
+		return m.OldDateErased(ctx)
+	case entbadge.FieldDateCreated:
+		return m.OldDateCreated(ctx)
+	case entbadge.FieldHolderId:
+		return m.OldHolderId(ctx)
+	}
+	return nil, fmt.Errorf("unknown Badge field %s", name)
+}
+
 // BindingMutation represents an operation that mutates the Binding nodes in the graph.
 type BindingMutation struct {
-	binding.Mutation
+	entbinding.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -1501,7 +1966,7 @@ type bindingOption func(*BindingMutation)
 // newBindingMutation creates new mutation for the Binding entity.
 func newBindingMutation(c config, op Op, opts ...bindingOption) *BindingMutation {
 	m := &BindingMutation{
-		Mutation: *binding.NewMutation(op),
+		Mutation: *entbinding.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -1731,34 +2196,53 @@ func (m *BindingMutation) OldGroupId(ctx context.Context) (v uuid.UUID, err erro
 	return oldValue.GroupId, nil
 }
 
+// OldAppId returns the old "app_id" field's value of the Binding entity.
+// If the Binding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BindingMutation) OldAppId(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldAppId is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldAppId requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAppId: %w", err)
+	}
+	return oldValue.AppId, nil
+}
+
 // OldField returns the old value of the field from the database. An error is
 // returned if the mutation operation is not UpdateOne, or the query to the
 // database failed.
 func (m *BindingMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case binding.FieldLabels:
+	case entbinding.FieldLabels:
 		return m.OldLabels(ctx)
-	case binding.FieldDateUpdated:
+	case entbinding.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case binding.FieldDateErased:
+	case entbinding.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case binding.FieldDateCreated:
+	case entbinding.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case binding.FieldRoleId:
+	case entbinding.FieldRoleId:
 		return m.OldRoleId(ctx)
-	case binding.FieldSiteId:
+	case entbinding.FieldSiteId:
 		return m.OldSiteId(ctx)
-	case binding.FieldHolderId:
+	case entbinding.FieldHolderId:
 		return m.OldHolderId(ctx)
-	case binding.FieldGroupId:
+	case entbinding.FieldGroupId:
 		return m.OldGroupId(ctx)
+	case entbinding.FieldAppId:
+		return m.OldAppId(ctx)
 	}
 	return nil, fmt.Errorf("unknown Binding field %s", name)
 }
 
 // ConnectionMutation represents an operation that mutates the Connection nodes in the graph.
 type ConnectionMutation struct {
-	connection.Mutation
+	entconnection.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -1773,7 +2257,7 @@ type connectionOption func(*ConnectionMutation)
 // newConnectionMutation creates new mutation for the Connection entity.
 func newConnectionMutation(c config, op Op, opts ...connectionOption) *ConnectionMutation {
 	m := &ConnectionMutation{
-		Mutation: *connection.NewMutation(op),
+		Mutation: *entconnection.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -1986,6 +2470,23 @@ func (m *ConnectionMutation) OldSecretRef(ctx context.Context) (v string, err er
 	return oldValue.SecretRef, nil
 }
 
+// OldSecret returns the old "secret" field's value of the Connection entity.
+// If the Connection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConnectionMutation) OldSecret(ctx context.Context) (v []byte, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldSecret is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldSecret requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSecret: %w", err)
+	}
+	return oldValue.Secret, nil
+}
+
 // OldSubjectClaim returns the old "subject_claim" field's value of the Connection entity.
 // If the Connection object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
@@ -2093,31 +2594,33 @@ func (m *ConnectionMutation) OldTenantId(ctx context.Context) (v uuid.UUID, err 
 // database failed.
 func (m *ConnectionMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case connection.FieldName:
+	case entconnection.FieldName:
 		return m.OldName(ctx)
-	case connection.FieldDesc:
+	case entconnection.FieldDesc:
 		return m.OldDesc(ctx)
-	case connection.FieldLabels:
+	case entconnection.FieldLabels:
 		return m.OldLabels(ctx)
-	case connection.FieldIssuer:
+	case entconnection.FieldIssuer:
 		return m.OldIssuer(ctx)
-	case connection.FieldClientId:
+	case entconnection.FieldClientId:
 		return m.OldClientId(ctx)
-	case connection.FieldScopes:
+	case entconnection.FieldScopes:
 		return m.OldScopes(ctx)
-	case connection.FieldSecretRef:
+	case entconnection.FieldSecretRef:
 		return m.OldSecretRef(ctx)
-	case connection.FieldSubjectClaim:
+	case entconnection.FieldSecret:
+		return m.OldSecret(ctx)
+	case entconnection.FieldSubjectClaim:
 		return m.OldSubjectClaim(ctx)
-	case connection.FieldProvisions:
+	case entconnection.FieldProvisions:
 		return m.OldProvisions(ctx)
-	case connection.FieldDateUpdated:
+	case entconnection.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case connection.FieldDateErased:
+	case entconnection.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case connection.FieldDateCreated:
+	case entconnection.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case connection.FieldTenantId:
+	case entconnection.FieldTenantId:
 		return m.OldTenantId(ctx)
 	}
 	return nil, fmt.Errorf("unknown Connection field %s", name)
@@ -2125,7 +2628,7 @@ func (m *ConnectionMutation) OldField(ctx context.Context, name string) (ent.Val
 
 // ConsentMutation represents an operation that mutates the Consent nodes in the graph.
 type ConsentMutation struct {
-	consent.Mutation
+	entconsent.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -2140,7 +2643,7 @@ type consentOption func(*ConsentMutation)
 // newConsentMutation creates new mutation for the Consent entity.
 func newConsentMutation(c config, op Op, opts ...consentOption) *ConsentMutation {
 	m := &ConsentMutation{
-		Mutation: *consent.NewMutation(op),
+		Mutation: *entconsent.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -2460,31 +2963,31 @@ func (m *ConsentMutation) OldHolderId(ctx context.Context) (v uuid.UUID, err err
 // database failed.
 func (m *ConsentMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case consent.FieldApp:
+	case entconsent.FieldApp:
 		return m.OldApp(ctx)
-	case consent.FieldScope:
+	case entconsent.FieldScope:
 		return m.OldScope(ctx)
-	case consent.FieldDocument:
+	case entconsent.FieldDocument:
 		return m.OldDocument(ctx)
-	case consent.FieldTenantId:
+	case entconsent.FieldTenantId:
 		return m.OldTenantId(ctx)
-	case consent.FieldVersion:
+	case entconsent.FieldVersion:
 		return m.OldVersion(ctx)
-	case consent.FieldAct:
+	case entconsent.FieldAct:
 		return m.OldAct(ctx)
-	case consent.FieldOptional:
+	case entconsent.FieldOptional:
 		return m.OldOptional(ctx)
-	case consent.FieldClient:
+	case entconsent.FieldClient:
 		return m.OldClient(ctx)
-	case consent.FieldSeq:
+	case entconsent.FieldSeq:
 		return m.OldSeq(ctx)
-	case consent.FieldDateUpdated:
+	case entconsent.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case consent.FieldDateErased:
+	case entconsent.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case consent.FieldDateCreated:
+	case entconsent.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case consent.FieldHolderId:
+	case entconsent.FieldHolderId:
 		return m.OldHolderId(ctx)
 	}
 	return nil, fmt.Errorf("unknown Consent field %s", name)
@@ -2492,7 +2995,7 @@ func (m *ConsentMutation) OldField(ctx context.Context, name string) (ent.Value,
 
 // ContinuationMutation represents an operation that mutates the Continuation nodes in the graph.
 type ContinuationMutation struct {
-	continuation.Mutation
+	entcontinuation.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -2507,7 +3010,7 @@ type continuationOption func(*ContinuationMutation)
 // newContinuationMutation creates new mutation for the Continuation entity.
 func newContinuationMutation(c config, op Op, opts ...continuationOption) *ContinuationMutation {
 	m := &ContinuationMutation{
-		Mutation: *continuation.NewMutation(op),
+		Mutation: *entcontinuation.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -2635,21 +3138,21 @@ func (m *ContinuationMutation) OldSecret(ctx context.Context) (v []byte, err err
 	return oldValue.Secret, nil
 }
 
-// OldIssuer returns the old "issuer" field's value of the Continuation entity.
+// OldIssuedTo returns the old "issued_to" field's value of the Continuation entity.
 // If the Continuation object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ContinuationMutation) OldIssuer(ctx context.Context) (v []byte, err error) {
+func (m *ContinuationMutation) OldIssuedTo(ctx context.Context) (v []byte, err error) {
 	if !m.Op().Is(OpUpdateOne) {
-		return v, errors.New("OldIssuer is only allowed on UpdateOne operations")
+		return v, errors.New("OldIssuedTo is only allowed on UpdateOne operations")
 	}
 	if _, exists := m.Id(); !exists || m.oldValue == nil {
-		return v, errors.New("OldIssuer requires an Id field in the mutation")
+		return v, errors.New("OldIssuedTo requires an Id field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldIssuer: %w", err)
+		return v, fmt.Errorf("querying old value for OldIssuedTo: %w", err)
 	}
-	return oldValue.Issuer, nil
+	return oldValue.IssuedTo, nil
 }
 
 // OldMeteredBy returns the old "metered_by" field's value of the Continuation entity.
@@ -2669,21 +3172,21 @@ func (m *ContinuationMutation) OldMeteredBy(ctx context.Context) (v *uuid.UUID, 
 	return oldValue.MeteredBy, nil
 }
 
-// OldDateExpires returns the old "date_expires" field's value of the Continuation entity.
+// OldDateExpired returns the old "date_expired" field's value of the Continuation entity.
 // If the Continuation object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ContinuationMutation) OldDateExpires(ctx context.Context) (v *time.Time, err error) {
+func (m *ContinuationMutation) OldDateExpired(ctx context.Context) (v *time.Time, err error) {
 	if !m.Op().Is(OpUpdateOne) {
-		return v, errors.New("OldDateExpires is only allowed on UpdateOne operations")
+		return v, errors.New("OldDateExpired is only allowed on UpdateOne operations")
 	}
 	if _, exists := m.Id(); !exists || m.oldValue == nil {
-		return v, errors.New("OldDateExpires requires an Id field in the mutation")
+		return v, errors.New("OldDateExpired requires an Id field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldDateExpires: %w", err)
+		return v, fmt.Errorf("querying old value for OldDateExpired: %w", err)
 	}
-	return oldValue.DateExpires, nil
+	return oldValue.DateExpired, nil
 }
 
 // OldDateUpdated returns the old "date_updated" field's value of the Continuation entity.
@@ -2759,23 +3262,23 @@ func (m *ContinuationMutation) OldHolderId(ctx context.Context) (v uuid.UUID, er
 // database failed.
 func (m *ContinuationMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case continuation.FieldSatisfied:
+	case entcontinuation.FieldSatisfied:
 		return m.OldSatisfied(ctx)
-	case continuation.FieldSecret:
+	case entcontinuation.FieldSecret:
 		return m.OldSecret(ctx)
-	case continuation.FieldIssuer:
-		return m.OldIssuer(ctx)
-	case continuation.FieldMeteredBy:
+	case entcontinuation.FieldIssuedTo:
+		return m.OldIssuedTo(ctx)
+	case entcontinuation.FieldMeteredBy:
 		return m.OldMeteredBy(ctx)
-	case continuation.FieldDateExpires:
-		return m.OldDateExpires(ctx)
-	case continuation.FieldDateUpdated:
+	case entcontinuation.FieldDateExpired:
+		return m.OldDateExpired(ctx)
+	case entcontinuation.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case continuation.FieldDateErased:
+	case entcontinuation.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case continuation.FieldDateCreated:
+	case entcontinuation.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case continuation.FieldHolderId:
+	case entcontinuation.FieldHolderId:
 		return m.OldHolderId(ctx)
 	}
 	return nil, fmt.Errorf("unknown Continuation field %s", name)
@@ -2783,7 +3286,7 @@ func (m *ContinuationMutation) OldField(ctx context.Context, name string) (ent.V
 
 // CredentialMutation represents an operation that mutates the Credential nodes in the graph.
 type CredentialMutation struct {
-	credential.Mutation
+	entcredential.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -2798,7 +3301,7 @@ type credentialOption func(*CredentialMutation)
 // newCredentialMutation creates new mutation for the Credential entity.
 func newCredentialMutation(c config, op Op, opts ...credentialOption) *CredentialMutation {
 	m := &CredentialMutation{
-		Mutation: *credential.NewMutation(op),
+		Mutation: *entcredential.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -2960,21 +3463,21 @@ func (m *CredentialMutation) OldFailures(ctx context.Context) (v int32, err erro
 	return oldValue.Failures, nil
 }
 
-// OldDateLocked returns the old "date_locked" field's value of the Credential entity.
+// OldDateUnlocked returns the old "date_unlocked" field's value of the Credential entity.
 // If the Credential object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *CredentialMutation) OldDateLocked(ctx context.Context) (v *time.Time, err error) {
+func (m *CredentialMutation) OldDateUnlocked(ctx context.Context) (v *time.Time, err error) {
 	if !m.Op().Is(OpUpdateOne) {
-		return v, errors.New("OldDateLocked is only allowed on UpdateOne operations")
+		return v, errors.New("OldDateUnlocked is only allowed on UpdateOne operations")
 	}
 	if _, exists := m.Id(); !exists || m.oldValue == nil {
-		return v, errors.New("OldDateLocked requires an Id field in the mutation")
+		return v, errors.New("OldDateUnlocked requires an Id field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldDateLocked: %w", err)
+		return v, fmt.Errorf("querying old value for OldDateUnlocked: %w", err)
 	}
-	return oldValue.DateLocked, nil
+	return oldValue.DateUnlocked, nil
 }
 
 // OldDateRotated returns the old "date_rotated" field's value of the Credential entity.
@@ -3101,29 +3604,29 @@ func (m *CredentialMutation) OldHolderId(ctx context.Context) (v uuid.UUID, err 
 // database failed.
 func (m *CredentialMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case credential.FieldName:
+	case entcredential.FieldName:
 		return m.OldName(ctx)
-	case credential.FieldKind:
+	case entcredential.FieldKind:
 		return m.OldKind(ctx)
-	case credential.FieldSecret:
+	case entcredential.FieldSecret:
 		return m.OldSecret(ctx)
-	case credential.FieldFailures:
+	case entcredential.FieldFailures:
 		return m.OldFailures(ctx)
-	case credential.FieldDateLocked:
-		return m.OldDateLocked(ctx)
-	case credential.FieldDateRotated:
+	case entcredential.FieldDateUnlocked:
+		return m.OldDateUnlocked(ctx)
+	case entcredential.FieldDateRotated:
 		return m.OldDateRotated(ctx)
-	case credential.FieldLastStep:
+	case entcredential.FieldLastStep:
 		return m.OldLastStep(ctx)
-	case credential.FieldPrevious:
+	case entcredential.FieldPrevious:
 		return m.OldPrevious(ctx)
-	case credential.FieldDateUpdated:
+	case entcredential.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case credential.FieldDateErased:
+	case entcredential.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case credential.FieldDateCreated:
+	case entcredential.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case credential.FieldHolderId:
+	case entcredential.FieldHolderId:
 		return m.OldHolderId(ctx)
 	}
 	return nil, fmt.Errorf("unknown Credential field %s", name)
@@ -3131,7 +3634,7 @@ func (m *CredentialMutation) OldField(ctx context.Context, name string) (ent.Val
 
 // DelegationMutation represents an operation that mutates the Delegation nodes in the graph.
 type DelegationMutation struct {
-	delegation.Mutation
+	entdelegation.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -3146,7 +3649,7 @@ type delegationOption func(*DelegationMutation)
 // newDelegationMutation creates new mutation for the Delegation entity.
 func newDelegationMutation(c config, op Op, opts ...delegationOption) *DelegationMutation {
 	m := &DelegationMutation{
-		Mutation: *delegation.NewMutation(op),
+		Mutation: *entdelegation.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -3274,38 +3777,38 @@ func (m *DelegationMutation) OldSecret(ctx context.Context) (v []byte, err error
 	return oldValue.Secret, nil
 }
 
-// OldIssuer returns the old "issuer" field's value of the Delegation entity.
+// OldIssuedTo returns the old "issued_to" field's value of the Delegation entity.
 // If the Delegation object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *DelegationMutation) OldIssuer(ctx context.Context) (v []byte, err error) {
+func (m *DelegationMutation) OldIssuedTo(ctx context.Context) (v []byte, err error) {
 	if !m.Op().Is(OpUpdateOne) {
-		return v, errors.New("OldIssuer is only allowed on UpdateOne operations")
+		return v, errors.New("OldIssuedTo is only allowed on UpdateOne operations")
 	}
 	if _, exists := m.Id(); !exists || m.oldValue == nil {
-		return v, errors.New("OldIssuer requires an Id field in the mutation")
+		return v, errors.New("OldIssuedTo requires an Id field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldIssuer: %w", err)
+		return v, fmt.Errorf("querying old value for OldIssuedTo: %w", err)
 	}
-	return oldValue.Issuer, nil
+	return oldValue.IssuedTo, nil
 }
 
-// OldDateExpires returns the old "date_expires" field's value of the Delegation entity.
+// OldDateExpired returns the old "date_expired" field's value of the Delegation entity.
 // If the Delegation object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *DelegationMutation) OldDateExpires(ctx context.Context) (v *time.Time, err error) {
+func (m *DelegationMutation) OldDateExpired(ctx context.Context) (v *time.Time, err error) {
 	if !m.Op().Is(OpUpdateOne) {
-		return v, errors.New("OldDateExpires is only allowed on UpdateOne operations")
+		return v, errors.New("OldDateExpired is only allowed on UpdateOne operations")
 	}
 	if _, exists := m.Id(); !exists || m.oldValue == nil {
-		return v, errors.New("OldDateExpires requires an Id field in the mutation")
+		return v, errors.New("OldDateExpired requires an Id field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldDateExpires: %w", err)
+		return v, fmt.Errorf("querying old value for OldDateExpired: %w", err)
 	}
-	return oldValue.DateExpires, nil
+	return oldValue.DateExpired, nil
 }
 
 // OldDateAuthenticated returns the old "date_authenticated" field's value of the Delegation entity.
@@ -3398,23 +3901,23 @@ func (m *DelegationMutation) OldHolderId(ctx context.Context) (v uuid.UUID, err 
 // database failed.
 func (m *DelegationMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case delegation.FieldMethods:
+	case entdelegation.FieldMethods:
 		return m.OldMethods(ctx)
-	case delegation.FieldSecret:
+	case entdelegation.FieldSecret:
 		return m.OldSecret(ctx)
-	case delegation.FieldIssuer:
-		return m.OldIssuer(ctx)
-	case delegation.FieldDateExpires:
-		return m.OldDateExpires(ctx)
-	case delegation.FieldDateAuthenticated:
+	case entdelegation.FieldIssuedTo:
+		return m.OldIssuedTo(ctx)
+	case entdelegation.FieldDateExpired:
+		return m.OldDateExpired(ctx)
+	case entdelegation.FieldDateAuthenticated:
 		return m.OldDateAuthenticated(ctx)
-	case delegation.FieldDateUpdated:
+	case entdelegation.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case delegation.FieldDateErased:
+	case entdelegation.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case delegation.FieldDateCreated:
+	case entdelegation.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case delegation.FieldHolderId:
+	case entdelegation.FieldHolderId:
 		return m.OldHolderId(ctx)
 	}
 	return nil, fmt.Errorf("unknown Delegation field %s", name)
@@ -3422,7 +3925,7 @@ func (m *DelegationMutation) OldField(ctx context.Context, name string) (ent.Val
 
 // EmailMutation represents an operation that mutates the Email nodes in the graph.
 type EmailMutation struct {
-	email.Mutation
+	entemail.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -3437,7 +3940,7 @@ type emailOption func(*EmailMutation)
 // newEmailMutation creates new mutation for the Email entity.
 func newEmailMutation(c config, op Op, opts ...emailOption) *EmailMutation {
 	m := &EmailMutation{
-		Mutation: *email.NewMutation(op),
+		Mutation: *entemail.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -3689,23 +4192,23 @@ func (m *EmailMutation) OldVouchedById(ctx context.Context) (v uuid.UUID, err er
 // database failed.
 func (m *EmailMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case email.FieldAddress:
+	case entemail.FieldAddress:
 		return m.OldAddress(ctx)
-	case email.FieldDateVerified:
+	case entemail.FieldDateVerified:
 		return m.OldDateVerified(ctx)
-	case email.FieldEnteredBy:
+	case entemail.FieldEnteredBy:
 		return m.OldEnteredBy(ctx)
-	case email.FieldTenantId:
+	case entemail.FieldTenantId:
 		return m.OldTenantId(ctx)
-	case email.FieldDateUpdated:
+	case entemail.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case email.FieldDateErased:
+	case entemail.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case email.FieldDateCreated:
+	case entemail.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case email.FieldHolderId:
+	case entemail.FieldHolderId:
 		return m.OldHolderId(ctx)
-	case email.FieldVouchedById:
+	case entemail.FieldVouchedById:
 		return m.OldVouchedById(ctx)
 	}
 	return nil, fmt.Errorf("unknown Email field %s", name)
@@ -3713,7 +4216,7 @@ func (m *EmailMutation) OldField(ctx context.Context, name string) (ent.Value, e
 
 // GroupMutation represents an operation that mutates the Group nodes in the graph.
 type GroupMutation struct {
-	group.Mutation
+	entgroup.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -3728,7 +4231,7 @@ type groupOption func(*GroupMutation)
 // newGroupMutation creates new mutation for the Group entity.
 func newGroupMutation(c config, op Op, opts ...groupOption) *GroupMutation {
 	m := &GroupMutation{
-		Mutation: *group.NewMutation(op),
+		Mutation: *entgroup.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -3975,36 +4478,55 @@ func (m *GroupMutation) OldSiteId(ctx context.Context) (v uuid.UUID, err error) 
 	return oldValue.SiteId, nil
 }
 
+// OldAppId returns the old "app_id" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldAppId(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldAppId is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldAppId requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAppId: %w", err)
+	}
+	return oldValue.AppId, nil
+}
+
 // OldField returns the old value of the field from the database. An error is
 // returned if the mutation operation is not UpdateOne, or the query to the
 // database failed.
 func (m *GroupMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case group.FieldAlias:
+	case entgroup.FieldAlias:
 		return m.OldAlias(ctx)
-	case group.FieldName:
+	case entgroup.FieldName:
 		return m.OldName(ctx)
-	case group.FieldDesc:
+	case entgroup.FieldDesc:
 		return m.OldDesc(ctx)
-	case group.FieldLabels:
+	case entgroup.FieldLabels:
 		return m.OldLabels(ctx)
-	case group.FieldDateUpdated:
+	case entgroup.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case group.FieldDateErased:
+	case entgroup.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case group.FieldDateCreated:
+	case entgroup.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case group.FieldTenantId:
+	case entgroup.FieldTenantId:
 		return m.OldTenantId(ctx)
-	case group.FieldSiteId:
+	case entgroup.FieldSiteId:
 		return m.OldSiteId(ctx)
+	case entgroup.FieldAppId:
+		return m.OldAppId(ctx)
 	}
 	return nil, fmt.Errorf("unknown Group field %s", name)
 }
 
 // GroupExposureMutation represents an operation that mutates the GroupExposure nodes in the graph.
 type GroupExposureMutation struct {
-	groupexposure.Mutation
+	entgroupexposure.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -4019,7 +4541,7 @@ type groupexposureOption func(*GroupExposureMutation)
 // newGroupExposureMutation creates new mutation for the GroupExposure entity.
 func newGroupExposureMutation(c config, op Op, opts ...groupexposureOption) *GroupExposureMutation {
 	m := &GroupExposureMutation{
-		Mutation: *groupexposure.NewMutation(op),
+		Mutation: *entgroupexposure.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -4203,15 +4725,15 @@ func (m *GroupExposureMutation) OldGroupId(ctx context.Context) (v uuid.UUID, er
 // database failed.
 func (m *GroupExposureMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case groupexposure.FieldClient:
+	case entgroupexposure.FieldClient:
 		return m.OldClient(ctx)
-	case groupexposure.FieldDateUpdated:
+	case entgroupexposure.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case groupexposure.FieldDateErased:
+	case entgroupexposure.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case groupexposure.FieldDateCreated:
+	case entgroupexposure.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case groupexposure.FieldGroupId:
+	case entgroupexposure.FieldGroupId:
 		return m.OldGroupId(ctx)
 	}
 	return nil, fmt.Errorf("unknown GroupExposure field %s", name)
@@ -4219,7 +4741,7 @@ func (m *GroupExposureMutation) OldField(ctx context.Context, name string) (ent.
 
 // GroupMembershipMutation represents an operation that mutates the GroupMembership nodes in the graph.
 type GroupMembershipMutation struct {
-	groupmembership.Mutation
+	entgroupmembership.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -4234,7 +4756,7 @@ type groupmembershipOption func(*GroupMembershipMutation)
 // newGroupMembershipMutation creates new mutation for the GroupMembership entity.
 func newGroupMembershipMutation(c config, op Op, opts ...groupmembershipOption) *GroupMembershipMutation {
 	m := &GroupMembershipMutation{
-		Mutation: *groupmembership.NewMutation(op),
+		Mutation: *entgroupmembership.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -4435,17 +4957,17 @@ func (m *GroupMembershipMutation) OldRoleId(ctx context.Context) (v uuid.UUID, e
 // database failed.
 func (m *GroupMembershipMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case groupmembership.FieldDateUpdated:
+	case entgroupmembership.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case groupmembership.FieldDateErased:
+	case entgroupmembership.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case groupmembership.FieldDateCreated:
+	case entgroupmembership.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case groupmembership.FieldHolderId:
+	case entgroupmembership.FieldHolderId:
 		return m.OldHolderId(ctx)
-	case groupmembership.FieldGroupId:
+	case entgroupmembership.FieldGroupId:
 		return m.OldGroupId(ctx)
-	case groupmembership.FieldRoleId:
+	case entgroupmembership.FieldRoleId:
 		return m.OldRoleId(ctx)
 	}
 	return nil, fmt.Errorf("unknown GroupMembership field %s", name)
@@ -4453,7 +4975,7 @@ func (m *GroupMembershipMutation) OldField(ctx context.Context, name string) (en
 
 // HolderMutation represents an operation that mutates the Holder nodes in the graph.
 type HolderMutation struct {
-	holder.Mutation
+	entholder.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -4468,7 +4990,7 @@ type holderOption func(*HolderMutation)
 // newHolderMutation creates new mutation for the Holder entity.
 func newHolderMutation(c config, op Op, opts ...holderOption) *HolderMutation {
 	m := &HolderMutation{
-		Mutation: *holder.NewMutation(op),
+		Mutation: *entholder.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -4749,38 +5271,21 @@ func (m *HolderMutation) OldDateDisabled(ctx context.Context) (v *time.Time, err
 	return oldValue.DateDisabled, nil
 }
 
-// OldDirectory returns the old "directory" field's value of the Holder entity.
+// OldDirectoryStanding returns the old "directory_standing" field's value of the Holder entity.
 // If the Holder object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *HolderMutation) OldDirectory(ctx context.Context) (v string, err error) {
+func (m *HolderMutation) OldDirectoryStanding(ctx context.Context) (v int32, err error) {
 	if !m.Op().Is(OpUpdateOne) {
-		return v, errors.New("OldDirectory is only allowed on UpdateOne operations")
+		return v, errors.New("OldDirectoryStanding is only allowed on UpdateOne operations")
 	}
 	if _, exists := m.Id(); !exists || m.oldValue == nil {
-		return v, errors.New("OldDirectory requires an Id field in the mutation")
+		return v, errors.New("OldDirectoryStanding requires an Id field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldDirectory: %w", err)
+		return v, fmt.Errorf("querying old value for OldDirectoryStanding: %w", err)
 	}
-	return oldValue.Directory, nil
-}
-
-// OldPortrait returns the old "portrait" field's value of the Holder entity.
-// If the Holder object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *HolderMutation) OldPortrait(ctx context.Context) (v *rstr.Portrait, err error) {
-	if !m.Op().Is(OpUpdateOne) {
-		return v, errors.New("OldPortrait is only allowed on UpdateOne operations")
-	}
-	if _, exists := m.Id(); !exists || m.oldValue == nil {
-		return v, errors.New("OldPortrait requires an Id field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldPortrait: %w", err)
-	}
-	return oldValue.Portrait, nil
+	return oldValue.DirectoryStanding, nil
 }
 
 // OldDirectorySubject returns the old "directory_subject" field's value of the Holder entity.
@@ -4834,6 +5339,40 @@ func (m *HolderMutation) OldDirectoryName(ctx context.Context) (v *string, err e
 	return oldValue.DirectoryName, nil
 }
 
+// OldPortraitSmall returns the old "portrait_small" field's value of the Holder entity.
+// If the Holder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HolderMutation) OldPortraitSmall(ctx context.Context) (v *pdpb.Asset, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldPortraitSmall is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldPortraitSmall requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPortraitSmall: %w", err)
+	}
+	return oldValue.PortraitSmall, nil
+}
+
+// OldPortraitLarge returns the old "portrait_large" field's value of the Holder entity.
+// If the Holder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HolderMutation) OldPortraitLarge(ctx context.Context) (v *pdpb.Asset, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldPortraitLarge is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldPortraitLarge requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPortraitLarge: %w", err)
+	}
+	return oldValue.PortraitLarge, nil
+}
+
 // OldTenantId returns the old "tenant_id" field's value of the Holder entity.
 // If the Holder object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
@@ -4856,39 +5395,41 @@ func (m *HolderMutation) OldTenantId(ctx context.Context) (v uuid.UUID, err erro
 // database failed.
 func (m *HolderMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case holder.FieldAlias:
+	case entholder.FieldAlias:
 		return m.OldAlias(ctx)
-	case holder.FieldName:
+	case entholder.FieldName:
 		return m.OldName(ctx)
-	case holder.FieldDesc:
+	case entholder.FieldDesc:
 		return m.OldDesc(ctx)
-	case holder.FieldLabels:
+	case entholder.FieldLabels:
 		return m.OldLabels(ctx)
-	case holder.FieldDateUpdated:
+	case entholder.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case holder.FieldDateErased:
+	case entholder.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case holder.FieldDateCreated:
+	case entholder.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case holder.FieldProfile:
+	case entholder.FieldProfile:
 		return m.OldProfile(ctx)
-	case holder.FieldData:
+	case entholder.FieldData:
 		return m.OldData(ctx)
-	case holder.FieldDateInvalidated:
+	case entholder.FieldDateInvalidated:
 		return m.OldDateInvalidated(ctx)
-	case holder.FieldDateDisabled:
+	case entholder.FieldDateDisabled:
 		return m.OldDateDisabled(ctx)
-	case holder.FieldDirectory:
-		return m.OldDirectory(ctx)
-	case holder.FieldPortrait:
-		return m.OldPortrait(ctx)
-	case holder.FieldDirectorySubject:
+	case entholder.FieldDirectoryStanding:
+		return m.OldDirectoryStanding(ctx)
+	case entholder.FieldDirectorySubject:
 		return m.OldDirectorySubject(ctx)
-	case holder.FieldDirectoryAddress:
+	case entholder.FieldDirectoryAddress:
 		return m.OldDirectoryAddress(ctx)
-	case holder.FieldDirectoryName:
+	case entholder.FieldDirectoryName:
 		return m.OldDirectoryName(ctx)
-	case holder.FieldTenantId:
+	case entholder.FieldPortraitSmall:
+		return m.OldPortraitSmall(ctx)
+	case entholder.FieldPortraitLarge:
+		return m.OldPortraitLarge(ctx)
+	case entholder.FieldTenantId:
 		return m.OldTenantId(ctx)
 	}
 	return nil, fmt.Errorf("unknown Holder field %s", name)
@@ -4896,7 +5437,7 @@ func (m *HolderMutation) OldField(ctx context.Context, name string) (ent.Value, 
 
 // HostMutation represents an operation that mutates the Host nodes in the graph.
 type HostMutation struct {
-	host.Mutation
+	enthost.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -4911,7 +5452,7 @@ type hostOption func(*HostMutation)
 // newHostMutation creates new mutation for the Host entity.
 func newHostMutation(c config, op Op, opts ...hostOption) *HostMutation {
 	m := &HostMutation{
-		Mutation: *host.NewMutation(op),
+		Mutation: *enthost.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -5146,21 +5687,21 @@ func (m *HostMutation) OldTenantId(ctx context.Context) (v uuid.UUID, err error)
 // database failed.
 func (m *HostMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case host.FieldName:
+	case enthost.FieldName:
 		return m.OldName(ctx)
-	case host.FieldDesc:
+	case enthost.FieldDesc:
 		return m.OldDesc(ctx)
-	case host.FieldLabels:
+	case enthost.FieldLabels:
 		return m.OldLabels(ctx)
-	case host.FieldDateProved:
+	case enthost.FieldDateProved:
 		return m.OldDateProved(ctx)
-	case host.FieldDateUpdated:
+	case enthost.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case host.FieldDateErased:
+	case enthost.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case host.FieldDateCreated:
+	case enthost.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case host.FieldTenantId:
+	case enthost.FieldTenantId:
 		return m.OldTenantId(ctx)
 	}
 	return nil, fmt.Errorf("unknown Host field %s", name)
@@ -5168,7 +5709,7 @@ func (m *HostMutation) OldField(ctx context.Context, name string) (ent.Value, er
 
 // HostProofMutation represents an operation that mutates the HostProof nodes in the graph.
 type HostProofMutation struct {
-	hostproof.Mutation
+	enthostproof.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -5183,7 +5724,7 @@ type hostproofOption func(*HostProofMutation)
 // newHostProofMutation creates new mutation for the HostProof entity.
 func newHostProofMutation(c config, op Op, opts ...hostproofOption) *HostProofMutation {
 	m := &HostProofMutation{
-		Mutation: *hostproof.NewMutation(op),
+		Mutation: *enthostproof.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -5311,21 +5852,21 @@ func (m *HostProofMutation) OldToken(ctx context.Context) (v string, err error) 
 	return oldValue.Token, nil
 }
 
-// OldDateExpires returns the old "date_expires" field's value of the HostProof entity.
+// OldDateExpired returns the old "date_expired" field's value of the HostProof entity.
 // If the HostProof object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *HostProofMutation) OldDateExpires(ctx context.Context) (v *time.Time, err error) {
+func (m *HostProofMutation) OldDateExpired(ctx context.Context) (v *time.Time, err error) {
 	if !m.Op().Is(OpUpdateOne) {
-		return v, errors.New("OldDateExpires is only allowed on UpdateOne operations")
+		return v, errors.New("OldDateExpired is only allowed on UpdateOne operations")
 	}
 	if _, exists := m.Id(); !exists || m.oldValue == nil {
-		return v, errors.New("OldDateExpires requires an Id field in the mutation")
+		return v, errors.New("OldDateExpired requires an Id field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldDateExpires: %w", err)
+		return v, fmt.Errorf("querying old value for OldDateExpired: %w", err)
 	}
-	return oldValue.DateExpires, nil
+	return oldValue.DateExpired, nil
 }
 
 // OldDesc returns the old "desc" field's value of the HostProof entity.
@@ -5418,21 +5959,21 @@ func (m *HostProofMutation) OldTenantId(ctx context.Context) (v uuid.UUID, err e
 // database failed.
 func (m *HostProofMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case hostproof.FieldName:
+	case enthostproof.FieldName:
 		return m.OldName(ctx)
-	case hostproof.FieldToken:
+	case enthostproof.FieldToken:
 		return m.OldToken(ctx)
-	case hostproof.FieldDateExpires:
-		return m.OldDateExpires(ctx)
-	case hostproof.FieldDesc:
+	case enthostproof.FieldDateExpired:
+		return m.OldDateExpired(ctx)
+	case enthostproof.FieldDesc:
 		return m.OldDesc(ctx)
-	case hostproof.FieldDateUpdated:
+	case enthostproof.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case hostproof.FieldDateErased:
+	case enthostproof.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case hostproof.FieldDateCreated:
+	case enthostproof.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case hostproof.FieldTenantId:
+	case enthostproof.FieldTenantId:
 		return m.OldTenantId(ctx)
 	}
 	return nil, fmt.Errorf("unknown HostProof field %s", name)
@@ -5440,7 +5981,7 @@ func (m *HostProofMutation) OldField(ctx context.Context, name string) (ent.Valu
 
 // IdentityMutation represents an operation that mutates the Identity nodes in the graph.
 type IdentityMutation struct {
-	identity.Mutation
+	entidentity.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -5455,7 +5996,7 @@ type identityOption func(*IdentityMutation)
 // newIdentityMutation creates new mutation for the Identity entity.
 func newIdentityMutation(c config, op Op, opts ...identityOption) *IdentityMutation {
 	m := &IdentityMutation{
-		Mutation: *identity.NewMutation(op),
+		Mutation: *entidentity.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -5673,19 +6214,19 @@ func (m *IdentityMutation) OldHolderId(ctx context.Context) (v uuid.UUID, err er
 // database failed.
 func (m *IdentityMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case identity.FieldProvider:
+	case entidentity.FieldProvider:
 		return m.OldProvider(ctx)
-	case identity.FieldSubject:
+	case entidentity.FieldSubject:
 		return m.OldSubject(ctx)
-	case identity.FieldTenantId:
+	case entidentity.FieldTenantId:
 		return m.OldTenantId(ctx)
-	case identity.FieldDateUpdated:
+	case entidentity.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case identity.FieldDateErased:
+	case entidentity.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case identity.FieldDateCreated:
+	case entidentity.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case identity.FieldHolderId:
+	case entidentity.FieldHolderId:
 		return m.OldHolderId(ctx)
 	}
 	return nil, fmt.Errorf("unknown Identity field %s", name)
@@ -5693,7 +6234,7 @@ func (m *IdentityMutation) OldField(ctx context.Context, name string) (ent.Value
 
 // LinkMutation represents an operation that mutates the Link nodes in the graph.
 type LinkMutation struct {
-	link.Mutation
+	entlink.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -5708,7 +6249,7 @@ type linkOption func(*LinkMutation)
 // newLinkMutation creates new mutation for the Link entity.
 func newLinkMutation(c config, op Op, opts ...linkOption) *LinkMutation {
 	m := &LinkMutation{
-		Mutation: *link.NewMutation(op),
+		Mutation: *entlink.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -5836,6 +6377,23 @@ func (m *LinkMutation) OldLeave(ctx context.Context) (v bool, err error) {
 	return oldValue.Leave, nil
 }
 
+// OldInvite returns the old "invite" field's value of the Link entity.
+// If the Link object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LinkMutation) OldInvite(ctx context.Context) (v bool, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldInvite is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldInvite requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldInvite: %w", err)
+	}
+	return oldValue.Invite, nil
+}
+
 // OldSecret returns the old "secret" field's value of the Link entity.
 // If the Link object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
@@ -5853,38 +6411,38 @@ func (m *LinkMutation) OldSecret(ctx context.Context) (v []byte, err error) {
 	return oldValue.Secret, nil
 }
 
-// OldIssuer returns the old "issuer" field's value of the Link entity.
+// OldIssuedTo returns the old "issued_to" field's value of the Link entity.
 // If the Link object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *LinkMutation) OldIssuer(ctx context.Context) (v []byte, err error) {
+func (m *LinkMutation) OldIssuedTo(ctx context.Context) (v []byte, err error) {
 	if !m.Op().Is(OpUpdateOne) {
-		return v, errors.New("OldIssuer is only allowed on UpdateOne operations")
+		return v, errors.New("OldIssuedTo is only allowed on UpdateOne operations")
 	}
 	if _, exists := m.Id(); !exists || m.oldValue == nil {
-		return v, errors.New("OldIssuer requires an Id field in the mutation")
+		return v, errors.New("OldIssuedTo requires an Id field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldIssuer: %w", err)
+		return v, fmt.Errorf("querying old value for OldIssuedTo: %w", err)
 	}
-	return oldValue.Issuer, nil
+	return oldValue.IssuedTo, nil
 }
 
-// OldDateExpires returns the old "date_expires" field's value of the Link entity.
+// OldDateExpired returns the old "date_expired" field's value of the Link entity.
 // If the Link object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *LinkMutation) OldDateExpires(ctx context.Context) (v *time.Time, err error) {
+func (m *LinkMutation) OldDateExpired(ctx context.Context) (v *time.Time, err error) {
 	if !m.Op().Is(OpUpdateOne) {
-		return v, errors.New("OldDateExpires is only allowed on UpdateOne operations")
+		return v, errors.New("OldDateExpired is only allowed on UpdateOne operations")
 	}
 	if _, exists := m.Id(); !exists || m.oldValue == nil {
-		return v, errors.New("OldDateExpires requires an Id field in the mutation")
+		return v, errors.New("OldDateExpired requires an Id field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldDateExpires: %w", err)
+		return v, fmt.Errorf("querying old value for OldDateExpired: %w", err)
 	}
-	return oldValue.DateExpires, nil
+	return oldValue.DateExpired, nil
 }
 
 // OldDateUpdated returns the old "date_updated" field's value of the Link entity.
@@ -5977,25 +6535,27 @@ func (m *LinkMutation) OldEmailId(ctx context.Context) (v uuid.UUID, err error) 
 // database failed.
 func (m *LinkMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case link.FieldAt:
+	case entlink.FieldAt:
 		return m.OldAt(ctx)
-	case link.FieldLeave:
+	case entlink.FieldLeave:
 		return m.OldLeave(ctx)
-	case link.FieldSecret:
+	case entlink.FieldInvite:
+		return m.OldInvite(ctx)
+	case entlink.FieldSecret:
 		return m.OldSecret(ctx)
-	case link.FieldIssuer:
-		return m.OldIssuer(ctx)
-	case link.FieldDateExpires:
-		return m.OldDateExpires(ctx)
-	case link.FieldDateUpdated:
+	case entlink.FieldIssuedTo:
+		return m.OldIssuedTo(ctx)
+	case entlink.FieldDateExpired:
+		return m.OldDateExpired(ctx)
+	case entlink.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case link.FieldDateErased:
+	case entlink.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case link.FieldDateCreated:
+	case entlink.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case link.FieldHolderId:
+	case entlink.FieldHolderId:
 		return m.OldHolderId(ctx)
-	case link.FieldEmailId:
+	case entlink.FieldEmailId:
 		return m.OldEmailId(ctx)
 	}
 	return nil, fmt.Errorf("unknown Link field %s", name)
@@ -6003,7 +6563,7 @@ func (m *LinkMutation) OldField(ctx context.Context, name string) (ent.Value, er
 
 // MailDomainMutation represents an operation that mutates the MailDomain nodes in the graph.
 type MailDomainMutation struct {
-	maildomain.Mutation
+	entmaildomain.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -6018,7 +6578,7 @@ type maildomainOption func(*MailDomainMutation)
 // newMailDomainMutation creates new mutation for the MailDomain entity.
 func newMailDomainMutation(c config, op Op, opts ...maildomainOption) *MailDomainMutation {
 	m := &MailDomainMutation{
-		Mutation: *maildomain.NewMutation(op),
+		Mutation: *entmaildomain.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -6253,21 +6813,21 @@ func (m *MailDomainMutation) OldTenantId(ctx context.Context) (v uuid.UUID, err 
 // database failed.
 func (m *MailDomainMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case maildomain.FieldName:
+	case entmaildomain.FieldName:
 		return m.OldName(ctx)
-	case maildomain.FieldProvider:
+	case entmaildomain.FieldProvider:
 		return m.OldProvider(ctx)
-	case maildomain.FieldDesc:
+	case entmaildomain.FieldDesc:
 		return m.OldDesc(ctx)
-	case maildomain.FieldLabels:
+	case entmaildomain.FieldLabels:
 		return m.OldLabels(ctx)
-	case maildomain.FieldDateUpdated:
+	case entmaildomain.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case maildomain.FieldDateErased:
+	case entmaildomain.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case maildomain.FieldDateCreated:
+	case entmaildomain.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case maildomain.FieldTenantId:
+	case entmaildomain.FieldTenantId:
 		return m.OldTenantId(ctx)
 	}
 	return nil, fmt.Errorf("unknown MailDomain field %s", name)
@@ -6275,7 +6835,7 @@ func (m *MailDomainMutation) OldField(ctx context.Context, name string) (ent.Val
 
 // NominationMutation represents an operation that mutates the Nomination nodes in the graph.
 type NominationMutation struct {
-	nomination.Mutation
+	entnomination.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -6290,7 +6850,7 @@ type nominationOption func(*NominationMutation)
 // newNominationMutation creates new mutation for the Nomination entity.
 func newNominationMutation(c config, op Op, opts ...nominationOption) *NominationMutation {
 	m := &NominationMutation{
-		Mutation: *nomination.NewMutation(op),
+		Mutation: *entnomination.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -6525,21 +7085,21 @@ func (m *NominationMutation) OldActsAsId(ctx context.Context) (v uuid.UUID, err 
 // database failed.
 func (m *NominationMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case nomination.FieldLabels:
+	case entnomination.FieldLabels:
 		return m.OldLabels(ctx)
-	case nomination.FieldName:
+	case entnomination.FieldName:
 		return m.OldName(ctx)
-	case nomination.FieldBorrowerId:
+	case entnomination.FieldBorrowerId:
 		return m.OldBorrowerId(ctx)
-	case nomination.FieldDateUpdated:
+	case entnomination.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case nomination.FieldDateErased:
+	case entnomination.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case nomination.FieldDateCreated:
+	case entnomination.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case nomination.FieldTenantId:
+	case entnomination.FieldTenantId:
 		return m.OldTenantId(ctx)
-	case nomination.FieldActsAsId:
+	case entnomination.FieldActsAsId:
 		return m.OldActsAsId(ctx)
 	}
 	return nil, fmt.Errorf("unknown Nomination field %s", name)
@@ -6547,7 +7107,7 @@ func (m *NominationMutation) OldField(ctx context.Context, name string) (ent.Val
 
 // OutboxMutation represents an operation that mutates the Outbox nodes in the graph.
 type OutboxMutation struct {
-	outbox.Mutation
+	entoutbox.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -6562,7 +7122,7 @@ type outboxOption func(*OutboxMutation)
 // newOutboxMutation creates new mutation for the Outbox entity.
 func newOutboxMutation(c config, op Op, opts ...outboxOption) *OutboxMutation {
 	m := &OutboxMutation{
-		Mutation: *outbox.NewMutation(op),
+		Mutation: *entoutbox.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -6792,34 +7352,72 @@ func (m *OutboxMutation) OldEvent(ctx context.Context) (v *[]byte, err error) {
 	return oldValue.Event, nil
 }
 
+// OldRoutes returns the old "routes" field's value of the Outbox entity.
+// If the Outbox object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OutboxMutation) OldRoutes(ctx context.Context) (v *[]byte, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldRoutes is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldRoutes requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRoutes: %w", err)
+	}
+	return oldValue.Routes, nil
+}
+
+// OldSignal returns the old "signal" field's value of the Outbox entity.
+// If the Outbox object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OutboxMutation) OldSignal(ctx context.Context) (v *[]byte, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldSignal is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldSignal requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSignal: %w", err)
+	}
+	return oldValue.Signal, nil
+}
+
 // OldField returns the old value of the field from the database. An error is
 // returned if the mutation operation is not UpdateOne, or the query to the
 // database failed.
 func (m *OutboxMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case outbox.FieldTenantId:
+	case entoutbox.FieldTenantId:
 		return m.OldTenantId(ctx)
-	case outbox.FieldActorId:
+	case entoutbox.FieldActorId:
 		return m.OldActorId(ctx)
-	case outbox.FieldMethod:
+	case entoutbox.FieldMethod:
 		return m.OldMethod(ctx)
-	case outbox.FieldBy:
+	case entoutbox.FieldBy:
 		return m.OldBy(ctx)
-	case outbox.FieldObjectId:
+	case entoutbox.FieldObjectId:
 		return m.OldObjectId(ctx)
-	case outbox.FieldPatch:
+	case entoutbox.FieldPatch:
 		return m.OldPatch(ctx)
-	case outbox.FieldDateCreated:
+	case entoutbox.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case outbox.FieldEvent:
+	case entoutbox.FieldEvent:
 		return m.OldEvent(ctx)
+	case entoutbox.FieldRoutes:
+		return m.OldRoutes(ctx)
+	case entoutbox.FieldSignal:
+		return m.OldSignal(ctx)
 	}
 	return nil, fmt.Errorf("unknown Outbox field %s", name)
 }
 
 // OwedMutation represents an operation that mutates the Owed nodes in the graph.
 type OwedMutation struct {
-	owed.Mutation
+	entowed.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -6834,7 +7432,7 @@ type owedOption func(*OwedMutation)
 // newOwedMutation creates new mutation for the Owed entity.
 func newOwedMutation(c config, op Op, opts ...owedOption) *OwedMutation {
 	m := &OwedMutation{
-		Mutation: *owed.NewMutation(op),
+		Mutation: *entowed.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -6984,11 +7582,11 @@ func (m *OwedMutation) OldDateCreated(ctx context.Context) (v time.Time, err err
 // database failed.
 func (m *OwedMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case owed.FieldObject:
+	case entowed.FieldObject:
 		return m.OldObject(ctx)
-	case owed.FieldHeldBy:
+	case entowed.FieldHeldBy:
 		return m.OldHeldBy(ctx)
-	case owed.FieldDateCreated:
+	case entowed.FieldDateCreated:
 		return m.OldDateCreated(ctx)
 	}
 	return nil, fmt.Errorf("unknown Owed field %s", name)
@@ -6996,7 +7594,7 @@ func (m *OwedMutation) OldField(ctx context.Context, name string) (ent.Value, er
 
 // PhoneMutation represents an operation that mutates the Phone nodes in the graph.
 type PhoneMutation struct {
-	phone.Mutation
+	entphone.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -7011,7 +7609,7 @@ type phoneOption func(*PhoneMutation)
 // newPhoneMutation creates new mutation for the Phone entity.
 func newPhoneMutation(c config, op Op, opts ...phoneOption) *PhoneMutation {
 	m := &PhoneMutation{
-		Mutation: *phone.NewMutation(op),
+		Mutation: *entphone.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -7229,19 +7827,19 @@ func (m *PhoneMutation) OldHolderId(ctx context.Context) (v uuid.UUID, err error
 // database failed.
 func (m *PhoneMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case phone.FieldNumber:
+	case entphone.FieldNumber:
 		return m.OldNumber(ctx)
-	case phone.FieldKind:
+	case entphone.FieldKind:
 		return m.OldKind(ctx)
-	case phone.FieldTenantId:
+	case entphone.FieldTenantId:
 		return m.OldTenantId(ctx)
-	case phone.FieldDateUpdated:
+	case entphone.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case phone.FieldDateErased:
+	case entphone.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case phone.FieldDateCreated:
+	case entphone.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case phone.FieldHolderId:
+	case entphone.FieldHolderId:
 		return m.OldHolderId(ctx)
 	}
 	return nil, fmt.Errorf("unknown Phone field %s", name)
@@ -7249,7 +7847,7 @@ func (m *PhoneMutation) OldField(ctx context.Context, name string) (ent.Value, e
 
 // RelationMutation represents an operation that mutates the Relation nodes in the graph.
 type RelationMutation struct {
-	relation.Mutation
+	entrelation.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -7264,7 +7862,7 @@ type relationOption func(*RelationMutation)
 // newRelationMutation creates new mutation for the Relation entity.
 func newRelationMutation(c config, op Op, opts ...relationOption) *RelationMutation {
 	m := &RelationMutation{
-		Mutation: *relation.NewMutation(op),
+		Mutation: *entrelation.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -7482,19 +8080,19 @@ func (m *RelationMutation) OldOtherId(ctx context.Context) (v uuid.UUID, err err
 // database failed.
 func (m *RelationMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case relation.FieldLabels:
+	case entrelation.FieldLabels:
 		return m.OldLabels(ctx)
-	case relation.FieldTenantId:
+	case entrelation.FieldTenantId:
 		return m.OldTenantId(ctx)
-	case relation.FieldDateUpdated:
+	case entrelation.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case relation.FieldDateErased:
+	case entrelation.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case relation.FieldDateCreated:
+	case entrelation.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case relation.FieldHolderId:
+	case entrelation.FieldHolderId:
 		return m.OldHolderId(ctx)
-	case relation.FieldOtherId:
+	case entrelation.FieldOtherId:
 		return m.OldOtherId(ctx)
 	}
 	return nil, fmt.Errorf("unknown Relation field %s", name)
@@ -7502,7 +8100,7 @@ func (m *RelationMutation) OldField(ctx context.Context, name string) (ent.Value
 
 // RoleMutation represents an operation that mutates the Role nodes in the graph.
 type RoleMutation struct {
-	role.Mutation
+	entrole.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -7517,7 +8115,7 @@ type roleOption func(*RoleMutation)
 // newRoleMutation creates new mutation for the Role entity.
 func newRoleMutation(c config, op Op, opts ...roleOption) *RoleMutation {
 	m := &RoleMutation{
-		Mutation: *role.NewMutation(op),
+		Mutation: *entrole.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -7781,38 +8379,57 @@ func (m *RoleMutation) OldSiteId(ctx context.Context) (v uuid.UUID, err error) {
 	return oldValue.SiteId, nil
 }
 
+// OldAppId returns the old "app_id" field's value of the Role entity.
+// If the Role object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RoleMutation) OldAppId(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldAppId is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldAppId requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAppId: %w", err)
+	}
+	return oldValue.AppId, nil
+}
+
 // OldField returns the old value of the field from the database. An error is
 // returned if the mutation operation is not UpdateOne, or the query to the
 // database failed.
 func (m *RoleMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case role.FieldAlias:
+	case entrole.FieldAlias:
 		return m.OldAlias(ctx)
-	case role.FieldName:
+	case entrole.FieldName:
 		return m.OldName(ctx)
-	case role.FieldDesc:
+	case entrole.FieldDesc:
 		return m.OldDesc(ctx)
-	case role.FieldLabels:
+	case entrole.FieldLabels:
 		return m.OldLabels(ctx)
-	case role.FieldMethods:
+	case entrole.FieldMethods:
 		return m.OldMethods(ctx)
-	case role.FieldDateUpdated:
+	case entrole.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case role.FieldDateErased:
+	case entrole.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case role.FieldDateCreated:
+	case entrole.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case role.FieldTenantId:
+	case entrole.FieldTenantId:
 		return m.OldTenantId(ctx)
-	case role.FieldSiteId:
+	case entrole.FieldSiteId:
 		return m.OldSiteId(ctx)
+	case entrole.FieldAppId:
+		return m.OldAppId(ctx)
 	}
 	return nil, fmt.Errorf("unknown Role field %s", name)
 }
 
 // RowSealMutation represents an operation that mutates the RowSeal nodes in the graph.
 type RowSealMutation struct {
-	rowseal.Mutation
+	entrowseal.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -7827,7 +8444,7 @@ type rowsealOption func(*RowSealMutation)
 // newRowSealMutation creates new mutation for the RowSeal entity.
 func newRowSealMutation(c config, op Op, opts ...rowsealOption) *RowSealMutation {
 	m := &RowSealMutation{
-		Mutation: *rowseal.NewMutation(op),
+		Mutation: *entrowseal.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -7977,11 +8594,11 @@ func (m *RowSealMutation) OldFields(ctx context.Context) (v []uint32, err error)
 // database failed.
 func (m *RowSealMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case rowseal.FieldTenantId:
+	case entrowseal.FieldTenantId:
 		return m.OldTenantId(ctx)
-	case rowseal.FieldSum:
+	case entrowseal.FieldSum:
 		return m.OldSum(ctx)
-	case rowseal.FieldFields:
+	case entrowseal.FieldFields:
 		return m.OldFields(ctx)
 	}
 	return nil, fmt.Errorf("unknown RowSeal field %s", name)
@@ -7989,7 +8606,7 @@ func (m *RowSealMutation) OldField(ctx context.Context, name string) (ent.Value,
 
 // SessionMutation represents an operation that mutates the Session nodes in the graph.
 type SessionMutation struct {
-	session.Mutation
+	entsession.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -8004,7 +8621,7 @@ type sessionOption func(*SessionMutation)
 // newSessionMutation creates new mutation for the Session entity.
 func newSessionMutation(c config, op Op, opts ...sessionOption) *SessionMutation {
 	m := &SessionMutation{
-		Mutation: *session.NewMutation(op),
+		Mutation: *entsession.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -8132,21 +8749,38 @@ func (m *SessionMutation) OldSecret(ctx context.Context) (v []byte, err error) {
 	return oldValue.Secret, nil
 }
 
-// OldDateExpires returns the old "date_expires" field's value of the Session entity.
+// OldDateAuthenticated returns the old "date_authenticated" field's value of the Session entity.
 // If the Session object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *SessionMutation) OldDateExpires(ctx context.Context) (v *time.Time, err error) {
+func (m *SessionMutation) OldDateAuthenticated(ctx context.Context) (v *time.Time, err error) {
 	if !m.Op().Is(OpUpdateOne) {
-		return v, errors.New("OldDateExpires is only allowed on UpdateOne operations")
+		return v, errors.New("OldDateAuthenticated is only allowed on UpdateOne operations")
 	}
 	if _, exists := m.Id(); !exists || m.oldValue == nil {
-		return v, errors.New("OldDateExpires requires an Id field in the mutation")
+		return v, errors.New("OldDateAuthenticated requires an Id field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldDateExpires: %w", err)
+		return v, fmt.Errorf("querying old value for OldDateAuthenticated: %w", err)
 	}
-	return oldValue.DateExpires, nil
+	return oldValue.DateAuthenticated, nil
+}
+
+// OldDateExpired returns the old "date_expired" field's value of the Session entity.
+// If the Session object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionMutation) OldDateExpired(ctx context.Context) (v *time.Time, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldDateExpired is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldDateExpired requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDateExpired: %w", err)
+	}
+	return oldValue.DateExpired, nil
 }
 
 // OldDateIdle returns the old "date_idle" field's value of the Session entity.
@@ -8239,21 +8873,23 @@ func (m *SessionMutation) OldHolderId(ctx context.Context) (v uuid.UUID, err err
 // database failed.
 func (m *SessionMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case session.FieldGrant:
+	case entsession.FieldGrant:
 		return m.OldGrant(ctx)
-	case session.FieldSecret:
+	case entsession.FieldSecret:
 		return m.OldSecret(ctx)
-	case session.FieldDateExpires:
-		return m.OldDateExpires(ctx)
-	case session.FieldDateIdle:
+	case entsession.FieldDateAuthenticated:
+		return m.OldDateAuthenticated(ctx)
+	case entsession.FieldDateExpired:
+		return m.OldDateExpired(ctx)
+	case entsession.FieldDateIdle:
 		return m.OldDateIdle(ctx)
-	case session.FieldDateUpdated:
+	case entsession.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case session.FieldDateErased:
+	case entsession.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case session.FieldDateCreated:
+	case entsession.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case session.FieldHolderId:
+	case entsession.FieldHolderId:
 		return m.OldHolderId(ctx)
 	}
 	return nil, fmt.Errorf("unknown Session field %s", name)
@@ -8261,7 +8897,7 @@ func (m *SessionMutation) OldField(ctx context.Context, name string) (ent.Value,
 
 // SiteMutation represents an operation that mutates the Site nodes in the graph.
 type SiteMutation struct {
-	site.Mutation
+	entsite.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -8276,7 +8912,7 @@ type siteOption func(*SiteMutation)
 // newSiteMutation creates new mutation for the Site entity.
 func newSiteMutation(c config, op Op, opts ...siteOption) *SiteMutation {
 	m := &SiteMutation{
-		Mutation: *site.NewMutation(op),
+		Mutation: *entsite.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -8511,21 +9147,21 @@ func (m *SiteMutation) OldTenantId(ctx context.Context) (v uuid.UUID, err error)
 // database failed.
 func (m *SiteMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case site.FieldAlias:
+	case entsite.FieldAlias:
 		return m.OldAlias(ctx)
-	case site.FieldName:
+	case entsite.FieldName:
 		return m.OldName(ctx)
-	case site.FieldDesc:
+	case entsite.FieldDesc:
 		return m.OldDesc(ctx)
-	case site.FieldLabels:
+	case entsite.FieldLabels:
 		return m.OldLabels(ctx)
-	case site.FieldDateUpdated:
+	case entsite.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case site.FieldDateErased:
+	case entsite.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case site.FieldDateCreated:
+	case entsite.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case site.FieldTenantId:
+	case entsite.FieldTenantId:
 		return m.OldTenantId(ctx)
 	}
 	return nil, fmt.Errorf("unknown Site field %s", name)
@@ -8533,7 +9169,7 @@ func (m *SiteMutation) OldField(ctx context.Context, name string) (ent.Value, er
 
 // SiteMembershipMutation represents an operation that mutates the SiteMembership nodes in the graph.
 type SiteMembershipMutation struct {
-	sitemembership.Mutation
+	entsitemembership.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -8548,7 +9184,7 @@ type sitemembershipOption func(*SiteMembershipMutation)
 // newSiteMembershipMutation creates new mutation for the SiteMembership entity.
 func newSiteMembershipMutation(c config, op Op, opts ...sitemembershipOption) *SiteMembershipMutation {
 	m := &SiteMembershipMutation{
-		Mutation: *sitemembership.NewMutation(op),
+		Mutation: *entsitemembership.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -8732,15 +9368,15 @@ func (m *SiteMembershipMutation) OldSiteId(ctx context.Context) (v uuid.UUID, er
 // database failed.
 func (m *SiteMembershipMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case sitemembership.FieldDateUpdated:
+	case entsitemembership.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case sitemembership.FieldDateErased:
+	case entsitemembership.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case sitemembership.FieldDateCreated:
+	case entsitemembership.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case sitemembership.FieldHolderId:
+	case entsitemembership.FieldHolderId:
 		return m.OldHolderId(ctx)
-	case sitemembership.FieldSiteId:
+	case entsitemembership.FieldSiteId:
 		return m.OldSiteId(ctx)
 	}
 	return nil, fmt.Errorf("unknown SiteMembership field %s", name)
@@ -8748,7 +9384,7 @@ func (m *SiteMembershipMutation) OldField(ctx context.Context, name string) (ent
 
 // TeamMutation represents an operation that mutates the Team nodes in the graph.
 type TeamMutation struct {
-	team.Mutation
+	entteam.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -8763,7 +9399,7 @@ type teamOption func(*TeamMutation)
 // newTeamMutation creates new mutation for the Team entity.
 func newTeamMutation(c config, op Op, opts ...teamOption) *TeamMutation {
 	m := &TeamMutation{
-		Mutation: *team.NewMutation(op),
+		Mutation: *entteam.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -8998,21 +9634,21 @@ func (m *TeamMutation) OldSiteId(ctx context.Context) (v uuid.UUID, err error) {
 // database failed.
 func (m *TeamMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case team.FieldAlias:
+	case entteam.FieldAlias:
 		return m.OldAlias(ctx)
-	case team.FieldName:
+	case entteam.FieldName:
 		return m.OldName(ctx)
-	case team.FieldDesc:
+	case entteam.FieldDesc:
 		return m.OldDesc(ctx)
-	case team.FieldDateUpdated:
+	case entteam.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case team.FieldDateErased:
+	case entteam.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case team.FieldDateCreated:
+	case entteam.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case team.FieldTenantId:
+	case entteam.FieldTenantId:
 		return m.OldTenantId(ctx)
-	case team.FieldSiteId:
+	case entteam.FieldSiteId:
 		return m.OldSiteId(ctx)
 	}
 	return nil, fmt.Errorf("unknown Team field %s", name)
@@ -9020,7 +9656,7 @@ func (m *TeamMutation) OldField(ctx context.Context, name string) (ent.Value, er
 
 // TeamMembershipMutation represents an operation that mutates the TeamMembership nodes in the graph.
 type TeamMembershipMutation struct {
-	teammembership.Mutation
+	entteammembership.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -9035,7 +9671,7 @@ type teammembershipOption func(*TeamMembershipMutation)
 // newTeamMembershipMutation creates new mutation for the TeamMembership entity.
 func newTeamMembershipMutation(c config, op Op, opts ...teammembershipOption) *TeamMembershipMutation {
 	m := &TeamMembershipMutation{
-		Mutation: *teammembership.NewMutation(op),
+		Mutation: *entteammembership.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -9127,6 +9763,23 @@ func (m *TeamMembershipMutation) Ids(ctx context.Context) ([]uuid.UUID, error) {
 	default:
 		return nil, fmt.Errorf("Ids is not allowed on %s operations", m.Op())
 	}
+}
+
+// OldDateAppointed returns the old "date_appointed" field's value of the TeamMembership entity.
+// If the TeamMembership object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TeamMembershipMutation) OldDateAppointed(ctx context.Context) (v *time.Time, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldDateAppointed is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldDateAppointed requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDateAppointed: %w", err)
+	}
+	return oldValue.DateAppointed, nil
 }
 
 // OldDateUpdated returns the old "date_updated" field's value of the TeamMembership entity.
@@ -9236,17 +9889,19 @@ func (m *TeamMembershipMutation) OldRoleId(ctx context.Context) (v uuid.UUID, er
 // database failed.
 func (m *TeamMembershipMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case teammembership.FieldDateUpdated:
+	case entteammembership.FieldDateAppointed:
+		return m.OldDateAppointed(ctx)
+	case entteammembership.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case teammembership.FieldDateErased:
+	case entteammembership.FieldDateErased:
 		return m.OldDateErased(ctx)
-	case teammembership.FieldDateCreated:
+	case entteammembership.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case teammembership.FieldHolderId:
+	case entteammembership.FieldHolderId:
 		return m.OldHolderId(ctx)
-	case teammembership.FieldTeamId:
+	case entteammembership.FieldTeamId:
 		return m.OldTeamId(ctx)
-	case teammembership.FieldRoleId:
+	case entteammembership.FieldRoleId:
 		return m.OldRoleId(ctx)
 	}
 	return nil, fmt.Errorf("unknown TeamMembership field %s", name)
@@ -9254,7 +9909,7 @@ func (m *TeamMembershipMutation) OldField(ctx context.Context, name string) (ent
 
 // TenantMutation represents an operation that mutates the Tenant nodes in the graph.
 type TenantMutation struct {
-	tenant.Mutation
+	enttenant.Mutation
 	config
 	id       *uuid.UUID
 	done     bool
@@ -9269,7 +9924,7 @@ type tenantOption func(*TenantMutation)
 // newTenantMutation creates new mutation for the Tenant entity.
 func newTenantMutation(c config, op Op, opts ...tenantOption) *TenantMutation {
 	m := &TenantMutation{
-		Mutation: *tenant.NewMutation(op),
+		Mutation: *enttenant.NewMutation(op),
 		config:   c,
 	}
 	for _, opt := range opts {
@@ -9555,27 +10210,27 @@ func (m *TenantMutation) OldHold(ctx context.Context) (v string, err error) {
 // database failed.
 func (m *TenantMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case tenant.FieldAlias:
+	case enttenant.FieldAlias:
 		return m.OldAlias(ctx)
-	case tenant.FieldName:
+	case enttenant.FieldName:
 		return m.OldName(ctx)
-	case tenant.FieldDesc:
+	case enttenant.FieldDesc:
 		return m.OldDesc(ctx)
-	case tenant.FieldLabels:
+	case enttenant.FieldLabels:
 		return m.OldLabels(ctx)
-	case tenant.FieldDateUpdated:
+	case enttenant.FieldDateUpdated:
 		return m.OldDateUpdated(ctx)
-	case tenant.FieldDateCreated:
+	case enttenant.FieldDateCreated:
 		return m.OldDateCreated(ctx)
-	case tenant.FieldConfig:
+	case enttenant.FieldConfig:
 		return m.OldConfig(ctx)
-	case tenant.FieldDateClosed:
+	case enttenant.FieldDateClosed:
 		return m.OldDateClosed(ctx)
-	case tenant.FieldDateDestroyed:
+	case enttenant.FieldDateDestroyed:
 		return m.OldDateDestroyed(ctx)
-	case tenant.FieldDateHeld:
+	case enttenant.FieldDateHeld:
 		return m.OldDateHeld(ctx)
-	case tenant.FieldHold:
+	case enttenant.FieldHold:
 		return m.OldHold(ctx)
 	}
 	return nil, fmt.Errorf("unknown Tenant field %s", name)

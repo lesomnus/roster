@@ -37,7 +37,7 @@
 // gone, and [subjects] says what it was read as once it named nothing.
 //
 // The `Holder` row itself **stays, blank**. Its identifier is referenced --
-// `Audit.actor_id` is it, and seventeen foreign keys point at it -- and what makes
+// `Audit.actor_id` is it, and twenty-two foreign keys point at it -- and what makes
 // it personal data is that it resolves to a name. Emptied of the columns that
 // name somebody -- every one the schema declares personal, their picture and
 // what their directory called them among them -- it is a stable pseudonym
@@ -52,6 +52,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"uuid"
@@ -60,13 +61,16 @@ import (
 	"github.com/protobuf-orm/ent/dialect"
 	"github.com/protobuf-orm/ent/dialect/sql"
 
+	"github.com/lesomnus/payday/asset"
 	"github.com/lesomnus/payday/audit"
 	"github.com/lesomnus/payday/pdid"
+	"github.com/lesomnus/payday/pdpb"
 	"github.com/lesomnus/payday/spin"
 	"github.com/lesomnus/payday/trail"
 
 	"github.com/lesomnus/roster/internal/ent"
 	"github.com/lesomnus/roster/internal/ent/apikey"
+	"github.com/lesomnus/roster/internal/ent/badge"
 	"github.com/lesomnus/roster/internal/ent/binding"
 	"github.com/lesomnus/roster/internal/ent/continuation"
 	"github.com/lesomnus/roster/internal/ent/credential"
@@ -84,6 +88,7 @@ import (
 	"github.com/lesomnus/roster/internal/ent/sitemembership"
 	"github.com/lesomnus/roster/internal/ent/teammembership"
 	"github.com/lesomnus/roster/internal/ent/tenant"
+	"github.com/lesomnus/roster/internal/moment"
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/expire"
@@ -94,6 +99,10 @@ import (
 type Result struct {
 	// Rows is how many rows of the person's own were removed.
 	Rows int
+
+	// Files is how many of their files were erased: their picture, at one
+	// size or two.
+	Files int
 
 	// Trail is how many trail rows lost their contents.
 	Trail int
@@ -200,13 +209,19 @@ func (r Result) String() string {
 // forgotten ([Restore]), and this that they are back. It is not made on what
 // was true a moment ago, because it is the one of the two that cannot be
 // taken back; asked again, of the person as they are, it is made.
-func Forget(ctx context.Context, db *ent.Client, who pdid.Id, p trail.Policy, cs audit.Contents, q bare.Recorder) (Result, error) {
-	was, err := db.Holder.Get(ctx, who.Uuid())
+func Forget(ctx context.Context, db *ent.Client, files *asset.Store, who pdid.Id, p trail.Policy, cs audit.Contents, q bare.Recorder) (Result, error) {
+	// Through ent, past the servers, on purpose, and the deployment's own
+	// whoever runs it -- a person's window running out, an operator at the
+	// box: so where a hook is installed it is asked nothing, and payday's
+	// guard is told so (`cmd/hook.go`).
+	ctx = bare.TrustAdmission(ctx)
+
+	was, err := read(ctx, db.Holder.Query().Where(holder.IdEQ(who.Uuid())))
 	if err != nil {
 		return Result{}, err
 	}
 
-	return forget(ctx, db, who, p, cs, q, func(v *ent.Holder, _ *ent.Tenant) error {
+	return forget(ctx, db, files, who, p, cs, q, func(v person, _ *ent.Tenant) error {
 		if was.DateErased != nil && v.DateErased == nil {
 			return fmt.Errorf("%s was restored while this was being decided, and is left as they are: forgetting somebody is not taken back, "+
 				"so it is not made on what was true a moment ago. Ask again if they are still to be forgotten", who)
@@ -226,7 +241,7 @@ var ErrNotDue = errors.New("no longer due")
 // restored and erased again has a grace that began again; not forgotten
 // already, by another pass or by name; and of a tenant nobody holds.
 func due(before time.Time) asked {
-	return func(v *ent.Holder, in *ent.Tenant) error {
+	return func(v person, in *ent.Tenant) error {
 		switch {
 		case v.DateErased == nil:
 			return fmt.Errorf("%w: restored since the pass read who was", ErrNotDue)
@@ -245,7 +260,7 @@ func due(before time.Time) asked {
 // asked is what a forget asks again of somebody once their row is its own:
 // the row and their tenant's, as they are inside the transaction that
 // destroys. Nil goes on, and anything else leaves the person as they are.
-type asked func(v *ent.Holder, in *ent.Tenant) error
+type asked func(v person, in *ent.Tenant) error
 
 // forget is [Forget] on the condition `still`.
 //
@@ -259,7 +274,11 @@ type asked func(v *ent.Holder, in *ent.Tenant) error
 // cannot have moved by the time the write lands: of the person's row once the
 // transaction has it for itself ([mine]), and of their tenant's read after
 // that.
-func forget(ctx context.Context, db *ent.Client, who pdid.Id, p trail.Policy, cs audit.Contents, q bare.Recorder, still asked) (Result, error) {
+func forget(ctx context.Context, db *ent.Client, files *asset.Store, who pdid.Id, p trail.Policy, cs audit.Contents, q bare.Recorder, still asked) (Result, error) {
+	// The deployment's own, as [Forget] says: a pass on the clock arrives
+	// here without it.
+	ctx = bare.TrustAdmission(ctx)
+
 	var out Result
 
 	tx, err := db.Tx(ctx)
@@ -313,9 +332,12 @@ func forget(ctx context.Context, db *ent.Client, who pdid.Id, p trail.Policy, cs
 	// Every column the schema declares personal, in the one update: the six a
 	// holder had when this was written, and their picture and what their
 	// directory called them, which came later and stayed on the row until
-	// somebody read one (#279). `TestSomebodyForgottenIsABlankRow` holds the
+	// somebody read one (#279). The picture's files are erased once this
+	// commits, below. `TestSomebodyForgottenIsABlankRow` holds the
 	// list to the schema, so the next column declared personal is cleared here
-	// or fails there.
+	// or fails there. Its moments as the database keeps them
+	// (`internal/moment`), as the generated store writes its own.
+	now := moment.Now()
 	u := tx.Holder.UpdateOneId(who.Uuid()).
 		SetAlias("").
 		SetName("").
@@ -323,18 +345,19 @@ func forget(ctx context.Context, db *ent.Client, who pdid.Id, p trail.Policy, cs
 		SetLabels(map[string]string{}).
 		ClearProfile().
 		ClearData().
-		ClearPortrait().
+		ClearPortraitSmall().
+		ClearPortraitLarge().
 		ClearDirectorySubject().
 		ClearDirectoryAddress().
 		ClearDirectoryName().
-		SetDateUpdated(time.Now())
+		SetDateUpdated(now)
 	if v.DateErased == nil {
 		// Asked for by somebody who had not left first. Leaving is implied by
 		// the request, and it is the state everything else already assumes.
 		// Decided on the row as this transaction holds it, and not on a read
 		// before it: a restore in between is somebody live, who is erased here
 		// as anybody live is.
-		u = u.SetDateErased(time.Now())
+		u = u.SetDateErased(now)
 	}
 	if err := u.Exec(ctx); err != nil {
 		return out, err
@@ -364,6 +387,14 @@ func forget(ctx context.Context, db *ent.Client, who pdid.Id, p trail.Policy, cs
 		return out, err
 	}
 	out.Trail = got.Rows
+
+	// Their picture's files, erased now and not a pass's three holds from now
+	// (payday's `docs/guide/files.md` § 9, *Erasing now*): after the commit,
+	// because a rollback brings rows back and no file. One a row still refers
+	// to -- the same image as somebody else's, in their tenant -- is kept.
+	// What fails here is left to the pass, which takes a file no row refers
+	// to; the person is forgotten either way.
+	out.Files = erase(ctx, db, files, pdid.Id(v.TenantId), v.Portraits)
 	out.Held = got.Held
 	out.Owed = got.Owed
 
@@ -419,7 +450,11 @@ func forget(ctx context.Context, db *ent.Client, who pdid.Id, p trail.Policy, cs
 // So a restore stamps `date_invalidated`, the moment everything issued before
 // it is void, as `Invalidate` does and in the write that brings them back.
 // Now, and taken from nobody, for `Invalidate`'s reason. What comes back is
-// the rows: the name, the ways in, what they may do. A key comes back too --
+// the rows: the name, the ways in, what they may do. Not the roles, the
+// groups, the bindings and the keys that were of them as an app (`Role.app`,
+// `Group.app`, `Binding.app`, `ApiKey.app`, whoever's key): those were erased
+// with them, as their own act, and stay erased. A key of their own comes back
+// too --
 // it is not ended by signing somebody out everywhere, on purpose
 // (`holder.ext.proto`, `date_invalidated`) -- and is an operator's to revoke,
 // which they can while its holder is erased.
@@ -452,7 +487,13 @@ func forget(ctx context.Context, db *ent.Client, who pdid.Id, p trail.Policy, cs
 // somebody of a tenant, and there is none for them to be of. Refused in
 // words ([standing]), and part of the write's condition.
 func Restore(ctx context.Context, db *ent.Client, who pdid.Id, cs audit.Contents, q bare.Recorder) error {
-	v, err := db.Holder.Get(ctx, who.Uuid())
+	// Through ent, past the servers, on purpose, and the deployment's own
+	// whoever runs it -- a person's window running out, an operator at the
+	// box: so where a hook is installed it is asked nothing, and payday's
+	// guard is told so (`cmd/hook.go`).
+	ctx = bare.TrustAdmission(ctx)
+
+	v, err := read(ctx, db.Holder.Query().Where(holder.IdEQ(who.Uuid())))
 	if err != nil {
 		return err
 	}
@@ -472,7 +513,7 @@ func Restore(ctx context.Context, db *ent.Client, who pdid.Id, cs audit.Contents
 	}
 	defer tx.Rollback()
 
-	now := time.Now()
+	now := moment.Now()
 	n, err := tx.Holder.Update().
 		Where(
 			holder.IdEQ(who.Uuid()), holder.DateErasedNotNil(), holder.AliasNEQ(""),
@@ -498,7 +539,7 @@ func Restore(ctx context.Context, db *ent.Client, who pdid.Id, cs audit.Contents
 		// Forgotten, or restored by somebody else, between the question and
 		// the write. Asked again outside the transaction, which this ends.
 		tx.Rollback()
-		if v, err = db.Holder.Get(ctx, who.Uuid()); err != nil {
+		if v, err = read(ctx, db.Holder.Query().Where(holder.IdEQ(who.Uuid()))); err != nil {
 			return err
 		}
 		if err := restorable(who, v); err != nil {
@@ -523,7 +564,7 @@ func Restore(ctx context.Context, db *ent.Client, who pdid.Id, cs audit.Contents
 // restorable is whether somebody as they were read can be brought back:
 // erased, and not forgotten. What answers the second is the row itself; see
 // [Restore].
-func restorable(who pdid.Id, v *ent.Holder) error {
+func restorable(who pdid.Id, v person) error {
 	switch {
 	case v.DateErased == nil:
 		return fmt.Errorf("%s has not been erased, so there is nothing to bring back", who)
@@ -536,7 +577,7 @@ func restorable(who pdid.Id, v *ent.Holder) error {
 
 // standing refuses a restore of somebody whose tenant is destroyed; see
 // [Restore].
-func standing(ctx context.Context, db *ent.Client, who pdid.Id, v *ent.Holder) error {
+func standing(ctx context.Context, db *ent.Client, who pdid.Id, v person) error {
 	in, err := db.Tenant.Get(ctx, v.TenantId)
 	if err != nil {
 		return err
@@ -577,7 +618,7 @@ func standing(ctx context.Context, db *ent.Client, who pdid.Id, v *ent.Holder) e
 //
 // The tenant is read after the row is held, in a statement of its own: a
 // hold placed while this waited for the row is one it finds.
-func mine(ctx context.Context, tx *ent.Client, who pdid.Id) (*ent.Holder, *ent.Tenant, error) {
+func mine(ctx context.Context, tx *ent.Client, who pdid.Id) (person, *ent.Tenant, error) {
 	q := tx.Holder.Query().Where(holder.IdEQ(who.Uuid()))
 	q.Modify(func(s *sql.Selector) {
 		if tx.Dialect() != dialect.SQLite {
@@ -585,16 +626,93 @@ func mine(ctx context.Context, tx *ent.Client, who pdid.Id) (*ent.Holder, *ent.T
 		}
 	})
 
-	v, err := q.Only(ctx)
+	v, err := read(ctx, q)
 	if err != nil {
-		return nil, nil, err
+		return person{}, nil, err
 	}
 	in, err := tx.Tenant.Get(ctx, v.TenantId)
 	if err != nil {
-		return nil, nil, err
+		return person{}, nil, err
 	}
 
 	return v, in, nil
+}
+
+// person is what a forget and a restore decide on of somebody's row: the
+// columns [read] fetches, and no others. The rest of a row -- the profile, the
+// app's `data` -- is cleared by a forget and asked by neither; of the
+// portrait, a forget asks which files to erase.
+type person struct {
+	Id       uuid.UUID
+	TenantId uuid.UUID
+	Alias    string
+
+	DateErased *time.Time
+
+	// What their directory called them, which a restore asks is nobody
+	// else's now ([taken]).
+	DirectorySubject *string
+	DirectoryAddress *string
+	DirectoryName    *string
+
+	// The digests their picture's two fields refer to, which a forget erases
+	// once it has committed.
+	Portraits []string
+}
+
+// read is the one row `q` finds, as a [person].
+func read(ctx context.Context, q *ent.HolderQuery) (person, error) {
+	v, err := q.Select(
+		holder.FieldTenantId,
+		holder.FieldAlias,
+		holder.FieldDateErased,
+		holder.FieldDirectorySubject,
+		holder.FieldDirectoryAddress,
+		holder.FieldDirectoryName,
+		holder.FieldPortraitSmall,
+		holder.FieldPortraitLarge,
+	).Only(ctx)
+	if err != nil {
+		return person{}, err
+	}
+
+	var portraits []string
+	for _, a := range []*pdpb.Asset{v.PortraitSmall, v.PortraitLarge} {
+		if d := a.GetRef().GetDigest(); d != "" && !slices.Contains(portraits, d) {
+			portraits = append(portraits, d)
+		}
+	}
+
+	return person{
+		Id:               v.Id,
+		TenantId:         v.TenantId,
+		Alias:            v.Alias,
+		DateErased:       v.DateErased,
+		DirectorySubject: v.DirectorySubject,
+		DirectoryAddress: v.DirectoryAddress,
+		DirectoryName:    v.DirectoryName,
+		Portraits:        portraits,
+	}, nil
+}
+
+// erase takes the files `digests` out of `tenant` now, and answers how many it
+// took; a digest a row still refers to stays. Nothing to erase, or no store,
+// is nothing done. A failure is said at ERROR with what it left: nothing
+// takes a file nothing refers to (payday#447), so it stays in the store
+// until somebody erases it.
+func erase(ctx context.Context, db *ent.Client, files *asset.Store, tenant pdid.Id, digests []string) int {
+	if files == nil || len(digests) == 0 {
+		return 0
+	}
+
+	erased, _, err := pd.AssetErase(ctx, db, files, tenant, digests)
+	if err != nil {
+		left := slices.DeleteFunc(slices.Clone(digests), func(d string) bool { return slices.Contains(erased, d) })
+		log.From(ctx).ErrorContext(ctx, "forget: a picture's files are left in the store, and nothing takes them",
+			"tenant", tenant.String(), "digests", left, "err", err)
+	}
+
+	return len(erased)
 }
 
 // taken is the refusal a restore answers when a name of somebody erased is
@@ -618,7 +736,7 @@ func mine(ctx context.Context, tx *ent.Client, who pdid.Id) (*ent.Holder, *ent.T
 // the name and not what it is, and the commands it gives name them by
 // identifier. The first of those is a read with `--as`, which is where the
 // name is read by somebody the record names.
-func taken(ctx context.Context, db *ent.Client, v *ent.Holder) error {
+func taken(ctx context.Context, db *ent.Client, v person) error {
 	who := pdid.Id(v.Id)
 	living := func(p predicate.Holder) (pdid.Id, bool, error) {
 		id, err := db.Holder.Query().
@@ -823,6 +941,17 @@ func subjects() []subject {
 				return db.Credential.Delete().Where(credential.HasHolderWith(holder.IdEQ(k))).Exec(ctx)
 			},
 		},
+		// The badge that opened a station for them: what it says is personal,
+		// and a forgotten person opens nothing.
+		{
+			name: "badge",
+			ids: func(ctx context.Context, db *ent.Client, k uuid.UUID) ([]uuid.UUID, error) {
+				return db.Badge.Query().Where(badge.HasHolderWith(holder.IdEQ(k))).Ids(ctx)
+			},
+			remove: func(ctx context.Context, db *ent.Client, k uuid.UUID) (int, error) {
+				return db.Badge.Delete().Where(badge.HasHolderWith(holder.IdEQ(k))).Exec(ctx)
+			},
+		},
 		// The credentials issued to them, and the half-finished sign-ins. These
 		// expire anyway; taking them now is the difference between *cannot sign
 		// in* and *whatever was already issued still works*.
@@ -866,14 +995,19 @@ func subjects() []subject {
 		// waiting to be a surprise.
 		//
 		// And there is an asymmetry underneath worth knowing about, which
-		// nothing else states: of the seventeen foreign keys into `holder`,
-		// sixteen are `NO ACTION` and `binding_holder_holder` alone is
-		// `SET NULL` -- see `internal/ent/migrate/schema.go`. Nothing depends
-		// on it today, because an erase is an UPDATE and no `ON DELETE` rule
-		// fires. It would matter the day somebody builds a **hard** erase of a
-		// person: sixteen children would block it and `Binding` would quietly
-		// keep a row whose holder is NULL. Removing these here is what makes
-		// that irrelevant either way.
+		// nothing else states: of the twenty-two foreign keys into `holder`,
+		// seventeen are `NO ACTION`, `binding_holder_holder` is `SET NULL`,
+		// and `binding_holder_app`, `role_holder_app`, `group_holder_app` and
+		// `apikey_holder_app` are `RESTRICT` -- see
+		// `internal/ent/migrate/schema.go`. Nothing depends on it today,
+		// because an erase is an UPDATE and no `ON DELETE` rule fires. It
+		// would matter the day somebody builds a **hard** erase of a person:
+		// twenty-one children would block it, and `Binding` would quietly keep
+		// a row whose holder is NULL. The four that name an app refuse rather
+		// than clear, since a role, a group, a binding or a key whose app is
+		// NULL is roster's own (#567). Removing the bindings here is what makes
+		// the one `SET NULL` irrelevant either way; the rest is the day's to
+		// settle.
 		{
 			name: "binding",
 			ids: func(ctx context.Context, db *ent.Client, k uuid.UUID) ([]uuid.UUID, error) {
@@ -971,7 +1105,7 @@ type Lapsed struct {
 //
 // A person that fails does not stop it. Each is their own act, and what one
 // of them could not have done to them says nothing of the next.
-func Pass(ctx context.Context, db *ent.Client, before time.Time, p trail.Policy, cs audit.Contents, q bare.Recorder) ([]Lapsed, error) {
+func Pass(ctx context.Context, db *ent.Client, files *asset.Store, before time.Time, p trail.Policy, cs audit.Contents, q bare.Recorder) ([]Lapsed, error) {
 	vs, err := Due(ctx, db, before)
 	if err != nil {
 		return nil, err
@@ -979,7 +1113,7 @@ func Pass(ctx context.Context, db *ent.Client, before time.Time, p trail.Policy,
 
 	out := make([]Lapsed, 0, len(vs))
 	for _, who := range vs {
-		res, err := forget(ctx, db, who, p, cs, q, due(before))
+		res, err := forget(ctx, db, files, who, p, cs, q, due(before))
 		out = append(out, Lapsed{Who: who, Result: res, Err: err})
 	}
 
@@ -997,7 +1131,7 @@ func Pass(ctx context.Context, db *ent.Client, before time.Time, p trail.Policy,
 // each person is their own act -- there is no batch here to be half of. Each
 // is put on the stream through `q`, as [Forget] says. What a pass is, and
 // what it asks again of each person, is [Pass].
-func Sweep(db *ent.Client, after time.Duration, p trail.Policy, cs audit.Contents, q bare.Recorder, every time.Duration) spin.Func {
+func Sweep(db *ent.Client, files *asset.Store, after time.Duration, p trail.Policy, cs audit.Contents, q bare.Recorder, every time.Duration) spin.Func {
 	if every <= 0 {
 		every = Swept
 	}
@@ -1005,7 +1139,7 @@ func Sweep(db *ent.Client, after time.Duration, p trail.Policy, cs audit.Content
 	return spin.Every(every, func(ctx context.Context) error {
 		before := time.Now().Add(-after)
 
-		vs, err := Pass(ctx, db, before, p, cs, q)
+		vs, err := Pass(ctx, db, files, before, p, cs, q)
 		if err != nil {
 			log.From(ctx).WarnContext(ctx, "forget: who is due", "err", err, "before", before)
 

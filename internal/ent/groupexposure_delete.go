@@ -5,11 +5,12 @@ package ent
 import (
 	"context"
 
-	"github.com/lesomnus/roster/internal/ent/groupexposure"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
+
+	entgroupexposure "github.com/lesomnus/roster/internal/ent/groupexposure"
 )
 
 // GroupExposureDelete is the builder for deleting a GroupExposure entity.
@@ -40,7 +41,7 @@ func (_d *GroupExposureDelete) ExecX(ctx context.Context) int {
 }
 
 func (_d *GroupExposureDelete) sqlExec(ctx context.Context) (int, error) {
-	_spec := sqlgraph.NewDeleteSpec(groupexposure.Table, sqlgraph.NewFieldSpec(groupexposure.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewDeleteSpec(entgroupexposure.Table, sqlgraph.NewFieldSpec(entgroupexposure.FieldId, field.TypeUuid))
 	if ps := _d.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -74,7 +75,7 @@ func (_d *GroupExposureDeleteOne) Exec(ctx context.Context) error {
 	case err != nil:
 		return err
 	case n == 0:
-		return &NotFoundError{groupexposure.Label}
+		return &NotFoundError{entgroupexposure.Label}
 	default:
 		return nil
 	}

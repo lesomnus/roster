@@ -3,11 +3,17 @@ package cli
 import (
 	"context"
 	"errors"
-	"github.com/lesomnus/roster/cmd"
+	"fmt"
+	"io"
 	"strings"
 	"time"
 
 	"github.com/lesomnus/xli"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/lesomnus/roster/cmd"
 
 	"github.com/lesomnus/payday/pdcmd"
 	"github.com/lesomnus/payday/pdid"
@@ -25,7 +31,7 @@ import (
 func newCmdSync(c *cmd.Config) *xli.Command {
 	return &xli.Command{
 		Name:  "sync",
-		Brief: "the stream that says somebody's standing, or what they may call, stopped being what an app was told",
+		Brief: "the stream that says somebody's standing, or what they may call, or a tenant's names, stopped being what an app was told",
 
 		Commands: xli.Commands{
 			newCmdSyncWatch(c),
@@ -34,14 +40,15 @@ func newCmdSync(c *cmd.Config) *xli.Command {
 }
 
 // newCmdSyncWatch prints one line per event: who, whose tenant, the word for
-// what moved, and the timestamps that are the actual message.
+// what moved, and the timestamps that are the actual message ([syncLine]).
 //
 // # It fails when the stream ends
 //
 // The same stance `pdcmd`'s `watch` takes, for the same reason: a watch has no
 // backlog, so a stream that stopped and a stream where nothing is happening
 // look exactly alike, and a command that returned quietly would be somebody
-// reading an empty screen and believing it.
+// reading an empty screen and believing it. What it fails with is what the
+// server ended the stream with ([ended]).
 func newCmdSyncWatch(c *cmd.Config) *xli.Command {
 	return &xli.Command{
 		Name:  "watch",
@@ -69,31 +76,79 @@ func newCmdSyncWatch(c *cmd.Config) *xli.Command {
 						return next(ctx)
 					}
 
-					return errors.New("the stream ended, and a watch has no backlog: " +
-						"whatever changed after this was sent to nobody. Run it again")
+					return ended(err)
 				}
 
-				h, _ := pdid.From(v.GetHolder())
-				t, _ := pdid.From(v.GetTenant())
-				cl.Printf("%s\t%s\t%s", h, t,
-					strings.ToLower(strings.TrimPrefix(v.GetReason().String(), "SYNC_REASON_")))
-
-				// Only the stamps that are set, so the line reads as the fact
-				// it is: nothing after the reason is somebody in good standing.
-				if w := v.GetDateInvalidated(); w != nil {
-					cl.Printf("\tinvalidated=%s", w.AsTime().Format(time.RFC3339))
-				}
-				if w := v.GetDateDisabled(); w != nil {
-					cl.Printf("\tdisabled=%s", w.AsTime().Format(time.RFC3339))
-				}
-				if w := v.GetDateErased(); w != nil {
-					cl.Printf("\terased=%s", w.AsTime().Format(time.RFC3339))
-				}
-				if w := v.GetDateClosed(); w != nil {
-					cl.Printf("\tclosed=%s", w.AsTime().Format(time.RFC3339))
-				}
-				cl.Printf("\n")
+				cl.Printf("%s\n", syncLine(v))
 			}
 		}),
 	}
+}
+
+// syncLine is one event as `sync watch` prints it: who, whose tenant, the word
+// for what moved, and only the stamps that are set, so the line reads as the
+// fact it is -- nothing after the reason is somebody in good standing.
+//
+// An event about nobody -- a tenant whose names changed -- is `-` where who
+// would be, the tenant and the word, and nothing after: it carries neither
+// the names nor anybody's facts.
+func syncLine(v *app.SyncEvent) string {
+	t, _ := pdid.From(v.GetTenant())
+	reason := strings.ToLower(strings.TrimPrefix(v.GetReason().String(), "SYNC_REASON_"))
+	if len(v.GetHolder()) == 0 {
+		return fmt.Sprintf("-\t%s\t%s", t, reason)
+	}
+
+	h, _ := pdid.From(v.GetHolder())
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s\t%s\t%s", h, t, reason)
+	for _, w := range []struct {
+		name string
+		at   *timestamppb.Timestamp
+	}{
+		{"invalidated", v.GetDateInvalidated()},
+		{"disabled", v.GetDateDisabled()},
+		{"erased", v.GetDateErased()},
+		{"closed", v.GetDateClosed()},
+	} {
+		if w.at != nil {
+			fmt.Fprintf(&b, "\t%s=%s", w.name, w.at.AsTime().Format(time.RFC3339))
+		}
+	}
+
+	return b.String()
+}
+
+// ended is what `sync watch` says of a stream the server, or the connection,
+// ended: its code and its words, and *run it again* only where running it
+// again mends it. A connection lost (`Unavailable`), a stream cut for falling
+// behind or for a broker that lost its connection (`ResourceExhausted`), and a
+// stream roster ended to have its caller ask again (`Unauthenticated`, whose
+// words end in *reconnect*: `stream.recheck`, a credential or a policy that
+// changed) are mended by it. A refusal, a deployment with no broker and a key
+// that is not one are not, and are the server's words and nothing more.
+//
+// A stream that ended with no error at all is said as one that is mended by
+// running it again, which is what this said of every ending before: roster
+// ends none that way.
+func ended(err error) error {
+	if errors.Is(err, io.EOF) {
+		return errors.New("the stream ended, and a watch has no backlog: " +
+			"whatever changed after this was sent to nobody. Run it again")
+	}
+
+	v := status.Convert(err)
+	again := false
+	switch v.Code() {
+	case codes.Unavailable, codes.ResourceExhausted:
+		again = true
+	case codes.Unauthenticated:
+		again = strings.HasSuffix(v.Message(), "reconnect")
+	}
+	if !again {
+		return fmt.Errorf("the stream ended, %s: %s", v.Code(), v.Message())
+	}
+
+	return fmt.Errorf("the stream ended, %s: %s. A watch has no backlog: "+
+		"whatever changed after this was sent to nobody. Run it again", v.Code(), v.Message())
 }

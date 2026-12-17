@@ -19,8 +19,9 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	FrontService_WhoseHost_FullMethodName = "/roster.FrontService/WhoseHost"
-	FrontService_WhereFrom_FullMethodName = "/roster.FrontService/WhereFrom"
+	FrontService_WhoseHost_FullMethodName    = "/roster.FrontService/WhoseHost"
+	FrontService_WhereFrom_FullMethodName    = "/roster.FrontService/WhereFrom"
+	FrontService_WhoseAddress_FullMethodName = "/roster.FrontService/WhoseAddress"
 )
 
 // FrontServiceClient is the client API for FrontService service.
@@ -60,6 +61,39 @@ type FrontServiceClient interface {
 	// says whether that account is here. The answer for `nobody@contoso.com` is
 	// the answer for everybody at contoso.
 	WhereFrom(ctx context.Context, in *FrontWhereFromRequest, opts ...grpc.CallOption) (*FrontWhereFromResponse, error)
+	// WhoseAddress is every tenant somebody has this address in, and who they
+	// are there.
+	//
+	// For a service above many tenants -- a portal where somebody signs in once
+	// and sees their workspaces -- which has to learn the tenants a person is in,
+	// and not only the ones it put them in (#707). Asked of an address and not
+	// of an account at a provider: an issuer and a subject do not always name
+	// one account, a tenant that signs people in by a password has none to
+	// match, and somebody entered and not yet arrived has none either. An
+	// address covers the three -- whoever entered them wrote it, and a sign-in
+	// through a provider records the one it vouched for (`EmailService/Attest`).
+	//
+	// # It is the lookup with no tenant, and it signs nobody in
+	//
+	// `VouchWho` takes no address alone, since a lookup that names no tenant is
+	// one a front door that forgot which tenant it serves answers a sign-in
+	// wrongly by. This answers no sign-in: its answer is a list somebody then
+	// signs in from, and every sign-in still names its tenant. And it answers
+	// identifiers and no row, as the two above do.
+	//
+	// # Asked across every tenant, so only by what reads every tenant
+	//
+	// A deployment's key as itself, and the deployment's own work in process.
+	// Anybody else -- a tenant's key or person, a deployment key narrowed with
+	// `roster-at`, a session -- is `PermissionDenied`: inside the wall there is
+	// one tenant and the question spans them all. A wide grant
+	// (`docs/usage/wide-grants.md`): it reads as *may look an address up* and is
+	// in which of every customer's organisations somebody is.
+	//
+	// Each holder answered is a row of the access record, under their tenant,
+	// naming the key; an address nobody has here is an empty answer, never
+	// `NotFound`.
+	WhoseAddress(ctx context.Context, in *FrontWhoseAddressRequest, opts ...grpc.CallOption) (*FrontWhoseAddressResponse, error)
 }
 
 type frontServiceClient struct {
@@ -84,6 +118,16 @@ func (c *frontServiceClient) WhereFrom(ctx context.Context, in *FrontWhereFromRe
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(FrontWhereFromResponse)
 	err := c.cc.Invoke(ctx, FrontService_WhereFrom_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *frontServiceClient) WhoseAddress(ctx context.Context, in *FrontWhoseAddressRequest, opts ...grpc.CallOption) (*FrontWhoseAddressResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FrontWhoseAddressResponse)
+	err := c.cc.Invoke(ctx, FrontService_WhoseAddress_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -127,6 +171,39 @@ type FrontServiceServer interface {
 	// says whether that account is here. The answer for `nobody@contoso.com` is
 	// the answer for everybody at contoso.
 	WhereFrom(context.Context, *FrontWhereFromRequest) (*FrontWhereFromResponse, error)
+	// WhoseAddress is every tenant somebody has this address in, and who they
+	// are there.
+	//
+	// For a service above many tenants -- a portal where somebody signs in once
+	// and sees their workspaces -- which has to learn the tenants a person is in,
+	// and not only the ones it put them in (#707). Asked of an address and not
+	// of an account at a provider: an issuer and a subject do not always name
+	// one account, a tenant that signs people in by a password has none to
+	// match, and somebody entered and not yet arrived has none either. An
+	// address covers the three -- whoever entered them wrote it, and a sign-in
+	// through a provider records the one it vouched for (`EmailService/Attest`).
+	//
+	// # It is the lookup with no tenant, and it signs nobody in
+	//
+	// `VouchWho` takes no address alone, since a lookup that names no tenant is
+	// one a front door that forgot which tenant it serves answers a sign-in
+	// wrongly by. This answers no sign-in: its answer is a list somebody then
+	// signs in from, and every sign-in still names its tenant. And it answers
+	// identifiers and no row, as the two above do.
+	//
+	// # Asked across every tenant, so only by what reads every tenant
+	//
+	// A deployment's key as itself, and the deployment's own work in process.
+	// Anybody else -- a tenant's key or person, a deployment key narrowed with
+	// `roster-at`, a session -- is `PermissionDenied`: inside the wall there is
+	// one tenant and the question spans them all. A wide grant
+	// (`docs/usage/wide-grants.md`): it reads as *may look an address up* and is
+	// in which of every customer's organisations somebody is.
+	//
+	// Each holder answered is a row of the access record, under their tenant,
+	// naming the key; an address nobody has here is an empty answer, never
+	// `NotFound`.
+	WhoseAddress(context.Context, *FrontWhoseAddressRequest) (*FrontWhoseAddressResponse, error)
 	mustEmbedUnimplementedFrontServiceServer()
 }
 
@@ -142,6 +219,9 @@ func (UnimplementedFrontServiceServer) WhoseHost(context.Context, *FrontWhoseHos
 }
 func (UnimplementedFrontServiceServer) WhereFrom(context.Context, *FrontWhereFromRequest) (*FrontWhereFromResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method WhereFrom not implemented")
+}
+func (UnimplementedFrontServiceServer) WhoseAddress(context.Context, *FrontWhoseAddressRequest) (*FrontWhoseAddressResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WhoseAddress not implemented")
 }
 func (UnimplementedFrontServiceServer) mustEmbedUnimplementedFrontServiceServer() {}
 func (UnimplementedFrontServiceServer) testEmbeddedByValue()                      {}
@@ -200,6 +280,24 @@ func _FrontService_WhereFrom_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _FrontService_WhoseAddress_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FrontWhoseAddressRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FrontServiceServer).WhoseAddress(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FrontService_WhoseAddress_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FrontServiceServer).WhoseAddress(ctx, req.(*FrontWhoseAddressRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // FrontService_ServiceDesc is the grpc.ServiceDesc for FrontService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -214,6 +312,10 @@ var FrontService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "WhereFrom",
 			Handler:    _FrontService_WhereFrom_Handler,
+		},
+		{
+			MethodName: "WhoseAddress",
+			Handler:    _FrontService_WhoseAddress_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

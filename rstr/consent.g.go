@@ -21,7 +21,7 @@ func (x *Consent) Ref() *ConsentRef {
 		v4 := x.GetDocument()
 		v5 := x.GetVersion()
 		v6 := x.GetSeq()
-		if v1 != nil && len(v2) > 0 && len(v3) > 0 && len(v4) > 0 && len(v5) > 0 && v6 != 0 {
+		if v1 != nil && len(v2) > 0 && len(v3) > 0 && len(v4) > 0 && len(v5) > 0 {
 			return ConsentByActs(v1.Ref(), v2, v3, v4, v5, v6)
 		}
 	}

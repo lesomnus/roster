@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/lesomnus/payday/audit"
 	"github.com/lesomnus/payday/pdid"
@@ -141,7 +143,7 @@ func TestAPassLeavesWhoeverWasRestoredAtOnce(t *testing.T) {
 	b.afterTheNextReadOfAPerson(func() {
 		x.NoError(forget.Restore(ctx, b.Ent, grace, audit.Contents{}, nil), "the restore was refused, so this proves nothing")
 	})
-	did, err := forget.Pass(ctx, b.Ent, time.Now().Add(time.Hour), forget.Held(trail.Policy{}, b.Ent), audit.Contents{}, nil)
+	did, err := forget.Pass(ctx, b.Ent, b.Assets, time.Now().Add(time.Hour), forget.Held(trail.Policy{}, b.Ent), audit.Contents{}, nil)
 	x.NoError(err)
 	x.Len(did, 3, "the pass read its list after the restore, so this proves nothing")
 
@@ -177,7 +179,7 @@ func TestAPassForgetsNobodyOfATenantHeldAtOnce(t *testing.T) {
 	b.afterTheNextReadOfAPerson(func() {
 		x.NoError(forget.Hold(ctx, b.Ungated, b.Contoso, "a claim that arrived while the pass ran"))
 	})
-	did, err := forget.Pass(ctx, b.Ent, time.Now().Add(time.Hour), forget.Held(trail.Policy{}, b.Ent), audit.Contents{}, nil)
+	did, err := forget.Pass(ctx, b.Ent, b.Assets, time.Now().Add(time.Hour), forget.Held(trail.Policy{}, b.Ent), audit.Contents{}, nil)
 	x.NoError(err)
 	x.Len(did, 3, "the pass read its list after the hold, so this proves nothing")
 
@@ -190,7 +192,7 @@ func TestAPassForgetsNobodyOfATenantHeldAtOnce(t *testing.T) {
 
 	// And they are due again once it lifts, which is what the hold put off.
 	x.NoError(forget.Lift(ctx, b.Ungated, b.Contoso))
-	did, err = forget.Pass(ctx, b.Ent, time.Now().Add(time.Hour), forget.Held(trail.Policy{}, b.Ent), audit.Contents{}, nil)
+	did, err = forget.Pass(ctx, b.Ent, b.Assets, time.Now().Add(time.Hour), forget.Held(trail.Policy{}, b.Ent), audit.Contents{}, nil)
 	x.NoError(err)
 	x.Len(did, 3)
 	for who, alias := range leavers {
@@ -261,7 +263,7 @@ func TestARestoreAndAForgetOfOnePersonAtOnceLeaveThemWhole(t *testing.T) {
 		erin := b.leaver(t, ctx, "erin")
 
 		b.afterTheNextReadOfAPerson(func() {
-			_, err := forget.Forget(ctx, b.Ent, erin, trail.Policy{}, audit.Contents{}, nil)
+			_, err := forget.Forget(ctx, b.Ent, b.Assets, erin, trail.Policy{}, audit.Contents{}, nil)
 			x.NoError(err, "the forget was refused, so this proves nothing")
 		})
 		err := forget.Restore(ctx, b.Ent, erin, audit.Contents{}, nil)
@@ -279,7 +281,7 @@ func TestARestoreAndAForgetOfOnePersonAtOnceLeaveThemWhole(t *testing.T) {
 		b.afterTheNextReadOfAPerson(func() {
 			x.NoError(forget.Restore(ctx, b.Ent, erin, audit.Contents{}, nil), "the restore was refused, so this proves nothing")
 		})
-		_, err := forget.Forget(ctx, b.Ent, erin, trail.Policy{}, audit.Contents{}, nil)
+		_, err := forget.Forget(ctx, b.Ent, b.Assets, erin, trail.Policy{}, audit.Contents{}, nil)
 
 		x.False(b.whole(t, ctx, erin, "erin"))
 		x.Error(err, "a forget of somebody restored in the meantime answered that they are forgotten")
@@ -287,7 +289,7 @@ func TestARestoreAndAForgetOfOnePersonAtOnceLeaveThemWhole(t *testing.T) {
 
 		// Asked again, of the person as they are now, it is made: somebody
 		// who is not erased is forgotten by name as anybody is.
-		_, err = forget.Forget(ctx, b.Ent, erin, trail.Policy{}, audit.Contents{}, nil)
+		_, err = forget.Forget(ctx, b.Ent, b.Assets, erin, trail.Policy{}, audit.Contents{}, nil)
 		x.NoError(err)
 		x.True(b.whole(t, ctx, erin, "erin"))
 	})
@@ -348,7 +350,8 @@ func (b *built) written(t *testing.T, ctx context.Context) map[string]func(ctx c
 // the row hanging off a blank person: a binding, a place in a site, in a team
 // and in a group, and a nomination each answered OK and were there, on
 // somebody no pass looks at again, since a pass finds people by the name a
-// forgotten one has not got. Right is a refusal that says why, and no row.
+// forgotten one has not got. Right is a refusal whose cause says why -- on the
+// server's log, and to `errors.Is` in the process -- and no row.
 //
 // So a write is asked once more after it is made, inside its own transaction:
 // whether whoever its row names has been forgotten (`forget.Nobody`). The
@@ -369,7 +372,7 @@ func TestNothingIsWrittenForSomebodyForgottenAtOnce(t *testing.T) {
 			who := b.holder(t, ctx, b.Contoso, "erin")
 
 			b.afterTheNextReadOfAPerson(func() {
-				_, err := forget.Forget(ctx, b.Ent, who, trail.Policy{}, audit.Contents{}, nil)
+				_, err := forget.Forget(ctx, b.Ent, b.Assets, who, trail.Policy{}, audit.Contents{}, nil)
 				x.NoError(err, "the forget was not made between the read and the write, so this proves nothing")
 			})
 			err := into(ctx, app.HolderRef_builder{Id: who.Bytes()}.Build())
@@ -380,7 +383,11 @@ func TestNothingIsWrittenForSomebodyForgottenAtOnce(t *testing.T) {
 
 			x.Empty(b.namingTheForgotten(t, ctx), "%s was written for somebody forgotten in the meantime", kind)
 			x.Error(err, "and the write answered OK")
-			x.ErrorContains(err, "forgotten while it was being written", "what the write is refused for is not said")
+			// In payday's words over the wire, and the recorder's beneath
+			// them in the process (`forget.Nobody`).
+			x.Equal(codes.Internal, status.Code(err))
+			x.Contains(status.Convert(err).Message(), "record the write by /roster.")
+			x.ErrorIs(err, forget.ErrForgottenMeanwhile, "what the write is refused for is not said")
 		})
 	}
 }
@@ -427,7 +434,7 @@ func TestNobodyForgottenIsBoundByTwoCallersAtOnce(t *testing.T) {
 			// A binding is asked more before it is written than a forget is,
 			// so the forget is begun a little after it: by more each time.
 			time.Sleep(time.Duration(i%20) * 200 * time.Microsecond)
-			_, goneErr = forget.Forget(ctx, b.Ent, who, trail.Policy{}, audit.Contents{}, nil)
+			_, goneErr = forget.Forget(ctx, b.Ent, b.Assets, who, trail.Policy{}, audit.Contents{}, nil)
 		}()
 		close(start)
 		wg.Wait()

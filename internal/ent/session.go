@@ -8,8 +8,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/session"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entsession "github.com/lesomnus/roster/internal/ent/session"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 )
@@ -23,8 +23,10 @@ type Session struct {
 	Grant []byte `json:"grant,omitempty"`
 	// Secret holds the value of the "secret" field.
 	Secret []byte `json:"secret,omitempty"`
-	// DateExpires holds the value of the "date_expires" field.
-	DateExpires *time.Time `json:"date_expires,omitempty"`
+	// DateAuthenticated holds the value of the "date_authenticated" field.
+	DateAuthenticated *time.Time `json:"date_authenticated,omitempty"`
+	// DateExpired holds the value of the "date_expired" field.
+	DateExpired *time.Time `json:"date_expired,omitempty"`
 	// DateIdle holds the value of the "date_idle" field.
 	DateIdle *time.Time `json:"date_idle,omitempty"`
 	// DateUpdated holds the value of the "date_updated" field.
@@ -56,7 +58,7 @@ func (e SessionEdges) HolderOrErr() (*Holder, error) {
 	if e.Holder != nil {
 		return e.Holder, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: holder.Label}
+		return nil, &NotFoundError{label: entholder.Label}
 	}
 	return nil, &NotLoadedError{edge: "holder"}
 }
@@ -66,11 +68,11 @@ func (*Session) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case session.FieldGrant, session.FieldSecret:
+		case entsession.FieldGrant, entsession.FieldSecret:
 			values[i] = new([]byte)
-		case session.FieldDateExpires, session.FieldDateIdle, session.FieldDateUpdated, session.FieldDateErased, session.FieldDateCreated:
+		case entsession.FieldDateAuthenticated, entsession.FieldDateExpired, entsession.FieldDateIdle, entsession.FieldDateUpdated, entsession.FieldDateErased, entsession.FieldDateCreated:
 			values[i] = new(sql.NullTime)
-		case session.FieldId, session.FieldHolderId:
+		case entsession.FieldId, entsession.FieldHolderId:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -87,13 +89,13 @@ func (_m *Session) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case session.FieldId:
+		case entsession.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case session.FieldGrant:
+		case entsession.FieldGrant:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field grant", values[i])
 			} else if value != nil {
@@ -102,7 +104,7 @@ func (_m *Session) assignValues(columns []string, values []any) error {
 					_m.Grant = []byte{}
 				}
 			}
-		case session.FieldSecret:
+		case entsession.FieldSecret:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field secret", values[i])
 			} else if value != nil {
@@ -111,40 +113,47 @@ func (_m *Session) assignValues(columns []string, values []any) error {
 					_m.Secret = []byte{}
 				}
 			}
-		case session.FieldDateExpires:
+		case entsession.FieldDateAuthenticated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field date_expires", values[i])
+				return fmt.Errorf("unexpected type %T for field date_authenticated", values[i])
 			} else if value.Valid {
-				_m.DateExpires = new(time.Time)
-				*_m.DateExpires = value.Time
+				_m.DateAuthenticated = new(time.Time)
+				*_m.DateAuthenticated = value.Time
 			}
-		case session.FieldDateIdle:
+		case entsession.FieldDateExpired:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field date_expired", values[i])
+			} else if value.Valid {
+				_m.DateExpired = new(time.Time)
+				*_m.DateExpired = value.Time
+			}
+		case entsession.FieldDateIdle:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_idle", values[i])
 			} else if value.Valid {
 				_m.DateIdle = new(time.Time)
 				*_m.DateIdle = value.Time
 			}
-		case session.FieldDateUpdated:
+		case entsession.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case session.FieldDateErased:
+		case entsession.FieldDateErased:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_erased", values[i])
 			} else if value.Valid {
 				_m.DateErased = new(time.Time)
 				*_m.DateErased = value.Time
 			}
-		case session.FieldDateCreated:
+		case entsession.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case session.FieldHolderId:
+		case entsession.FieldHolderId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field holder_id", values[i])
 			} else if value != nil {
@@ -197,8 +206,13 @@ func (_m *Session) String() string {
 	builder.WriteString("secret=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Secret))
 	builder.WriteString(", ")
-	if v := _m.DateExpires; v != nil {
-		builder.WriteString("date_expires=")
+	if v := _m.DateAuthenticated; v != nil {
+		builder.WriteString("date_authenticated=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.DateExpired; v != nil {
+		builder.WriteString("date_expired=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
 	builder.WriteString(", ")

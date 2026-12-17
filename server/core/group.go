@@ -18,6 +18,7 @@ import (
 	"github.com/lesomnus/payday/pdid"
 
 	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/quote"
 )
 
 // Who may change a group's members.
@@ -30,7 +31,9 @@ import (
 //   - the method held through a binding, which reaches every group of the
 //     scope it was made in -- a tenant's administrator;
 //   - the method held through a role in **this** group's own membership -- its
-//     managers.
+//     managers;
+//   - the method held for an app (`Binding.app`), which reaches that app's
+//     groups -- its administrators.
 //
 // What it does not replace is `mayJoin`. A group bound to roster's roles still
 // asks whoever puts somebody into it to hold what the group hands out. A
@@ -58,10 +61,37 @@ func (s Core) mayChangeGroup(ctx context.Context, method string, ref *app.GroupR
 		return err
 	}
 	if !ok {
-		return groupDenied(method)
+		return s.groupDeniedFor(ctx, method, ref)
 	}
 
 	return nil
+}
+
+// groupDeniedFor is [groupDenied], said to somebody who holds `method` for an
+// app (`Binding.app`): a binding for one reaches that app's groups and no
+// other ([Rules.Holds]), and the refusal names the app and the group.
+func (s Core) groupDeniedFor(ctx context.Context, method string, ref *app.GroupRef) error {
+	apps, _, _, err := s.heldFor(ctx, method)
+	if err != nil {
+		return err
+	}
+	if len(apps) == 0 {
+		return groupDenied(method)
+	}
+
+	g := "that group"
+	if v, err := s.Next().Group().Get(ctx, app.GroupGetRequest_builder{
+		Ref: ref,
+		Select: app.GroupSelect_builder{
+			Alias:  z.Ptr(true),
+			Tenant: app.TenantSelect_builder{Alias: z.Ptr(true)}.Build(),
+		}.Build(),
+	}.Build()); err == nil && v.GetAlias() != "" && v.GetTenant().GetAlias() != "" {
+		g = "@" + v.GetTenant().GetAlias() + "/" + v.GetAlias()
+	}
+
+	return status.Errorf(codes.PermissionDenied, "%s: you hold it for %s, and %s is not %s",
+		method, s.appsNamed(ctx, apps), g, s.whoseOf(ctx, apps))
 }
 
 func groupDenied(method string) error {
@@ -336,26 +366,35 @@ func (s coreGroup) Update(ctx context.Context, req *app.GroupUpdateRequest) (*ap
 		patch.Desc = z.Ptr(req.GetDesc())
 	}
 
-	return s.GroupServiceServer.Patch(ctx, patch.Build())
+	return versioned(s.GroupServiceServer.Patch(ctx, patch.Build()))
 }
 
 // mayHoldInGroup refuses a role that would reach past the group it is held in:
-// one bound to a site, or naming anything [managing] does not.
+// one bound to a site, or naming anything [managing] does not -- and one of an
+// app's, which names nothing at roster.
 func (s Core) mayHoldInGroup(ctx context.Context, ref *app.RoleRef) error {
 	if ref == nil {
 		return nil
 	}
 
-	at, err := s.siteOfRole(ctx, ref)
+	at, of, err := s.siteOfRole(ctx, ref)
 	if err != nil {
 		return err
+	}
+	if of != pdid.Nil {
+		// What a manager holds is roster's verbs on one group, and a role of
+		// an app's is nothing at roster: held there, it would make a manager
+		// of nobody, and read as one.
+		return pderr.Invalidf("role",
+			"a role held in a group is one of roster's, as the tenant's %q is; this is a role of %s's, which names nothing a manager does",
+			Manages, s.appNamed(ctx, of))
 	}
 	if at != pdid.Nil {
 		return pderr.Invalidf("role",
 			"a role held in a group belongs to no site; it names what changes the group's members, and that is not in a site")
 	}
 
-	ms, err := s.methodsOf(ctx, ref)
+	ms, _, err := s.methodsOf(ctx, ref)
 	if err != nil {
 		return err
 	}
@@ -406,6 +445,22 @@ func (s coreGroupExposure) Add(ctx context.Context, req *app.GroupExposureAddReq
 		return nil, err
 	}
 
+	// The group is read as a read of it would be, so that one erased is not
+	// there to be shown to anybody. The data port's wall read it on the way
+	// to the write and the operators' port, which has none, did not: the row
+	// was written onto a group that is gone, and a token carried it the day
+	// the group came back. Asked here, where both ports pass; a request that
+	// names no group is the write's to refuse, as it was.
+	if req.GetGroup() == nil {
+		return s.GroupExposureServiceServer.Add(ctx, req)
+	}
+	if _, err := s.Next().Group().Get(ctx, app.GroupGetRequest_builder{
+		Ref:    req.GetGroup(),
+		Select: app.GroupSelect_builder{}.Build(),
+	}.Build()); err != nil {
+		return nil, err
+	}
+
 	return s.GroupExposureServiceServer.Add(ctx, req)
 }
 
@@ -427,7 +482,7 @@ func isClient(v string) error {
 	case len(v) > maxClient:
 		return pderr.Invalidf("client", "at most %d bytes, and a client_id is a good deal shorter", maxClient)
 	case strings.IndexFunc(v, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0:
-		return pderr.Invalidf("client", "%q: a client_id has no space or control character in it", v)
+		return pderr.Invalidf("client", "%s: a client_id has no space or control character in it", quote.Sent(v))
 	}
 
 	return nil

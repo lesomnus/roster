@@ -18,6 +18,7 @@ import (
 
 	"github.com/lesomnus/payday/frame"
 	"github.com/lesomnus/payday/pdid"
+	"github.com/lesomnus/payday/pdpb"
 
 	"github.com/lesomnus/roster/arrives"
 	"github.com/lesomnus/roster/internal/idptest"
@@ -265,9 +266,8 @@ func TestAnAnswerIsHeldToTheRoundTripThatAskedForIt(t *testing.T) {
 
 	// What the provider answers with is believed only if the provider would
 	// stand behind it: a token for this client, signed with a key it publishes,
-	// from a code it agreed to redeem. A deployment's checks used to walk these
-	// with a fake provider in front of the whole stack (roster.hday.dev, #33);
-	// they are this app's, so they are here.
+	// from a code it agreed to redeem. These are this app's to hold, not a
+	// deployment's checks', so they are here.
 	for _, tc := range []struct {
 		name  string
 		bad   func(p *idptest.Idp)
@@ -459,10 +459,10 @@ func TestATenantWithNoPasswordDrawsNoForm(t *testing.T) {
 // TestSomebodyTheOperatorEnteredIsTheSamePerson is the other half of what a
 // deployment asked for: people put in by hand, and people who arrive.
 //
-// An tenant entering somebody knows their **address** and cannot know the
-// subject a directory will assert -- that is issued at the directory. So the
-// first sign-in is matched by the one and linked to the other, and every sign-in
-// after it is the ordinary `Identity` lookup.
+// An tenant entering somebody knows their **address**, and not always the
+// subject a directory will assert -- one it mints for this app is known to
+// nobody before. So the first sign-in is matched by the one and linked to the
+// other, and every sign-in after it is the ordinary `Identity` lookup.
 func TestSomebodyTheOperatorEnteredIsTheSamePerson(t *testing.T) {
 	// `expected` is the whole policy: the people an tenant entered, and
 	// nobody else. Before this existed, `invited` was the only refusing policy
@@ -973,15 +973,18 @@ func TestAProfileIsFilledFromTheProviderWhereItHasNothing(t *testing.T) {
 		res := d.through(t, d.browser(t), challenge, "entra")
 		require.Equal(t, http.StatusSeeOther, res.StatusCode, "the sign-in did not finish")
 	}
-	profile := func(t *testing.T, d *deployment) (*rstr.Profile, []uint32) {
+	profile := func(t *testing.T, d *deployment) (*rstr.Profile, []string) {
 		t.Helper()
 		v, err := d.s.Ungated.Holder().Get(t.Context(), rstr.HolderGetRequest_builder{
 			Ref: rstr.HolderRef_builder{Id: d.who["contoso"].Bytes()}.Build(),
 		}.Build())
 		require.NoError(t, err)
-		sizes := []uint32{}
-		for _, r := range v.GetPortrait().GetRenditions() {
-			sizes = append(sizes, r.GetSize())
+		// The files its row refers to, by digest: a picture is both.
+		sizes := []string{}
+		for _, a := range []*pdpb.Asset{v.GetPortraitSmall(), v.GetPortraitLarge()} {
+			if a.HasRef() {
+				sizes = append(sizes, a.GetRef().GetDigest())
+			}
 		}
 
 		return v.GetProfile(), sizes
@@ -994,7 +997,7 @@ func TestAProfileIsFilledFromTheProviderWhereItHasNothing(t *testing.T) {
 		signIn(t, d, "c1")
 		got, sizes := profile(t, d)
 		x.Equal("Erin Hart", got.GetDisplayName())
-		x.Equal([]uint32{32, 64, 128}, sizes)
+		x.Len(sizes, 2, "a picture is kept at both sizes")
 		x.Empty(got.GetPicture(), "a URL only a token can fetch was kept for browsers")
 		x.EqualValues(1, p.Photos.Load())
 
@@ -1135,7 +1138,7 @@ func TestATenantsSlackFillsWhatTheProfileLacks(t *testing.T) {
 
 		v := signIn(t, d, "c1")
 		x.Equal("Erin Hart", v.GetProfile().GetDisplayName())
-		x.Len(v.GetPortrait().GetRenditions(), 3)
+		x.True(v.GetPortraitSmall().HasRef() && v.GetPortraitLarge().HasRef(), "a picture is kept at both sizes")
 		x.Zero(p.Photos.Load(), "the directory was asked for a picture Slack was to give")
 		x.EqualValues(1, asked.Load())
 
@@ -1151,7 +1154,7 @@ func TestATenantsSlackFillsWhatTheProfileLacks(t *testing.T) {
 
 		v := signIn(t, d, "c1")
 		x.Empty(v.GetProfile().GetDisplayName(), "the directory's name was used for a tenant on Slack")
-		x.False(v.HasPortrait())
+		x.False(v.GetPortraitSmall().HasRef() || v.GetPortraitLarge().HasRef())
 		x.Zero(p.Photos.Load())
 	})
 }

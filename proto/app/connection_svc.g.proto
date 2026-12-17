@@ -3,6 +3,7 @@ package roster;
 
 import "app/connection.proto";
 import "google/protobuf/timestamp.proto";
+import "orm.proto";
 import "patch/patch.proto";
 import "roster/payday/tenant_svc.g.proto";
 
@@ -23,10 +24,13 @@ service ConnectionService {
   rpc List(ConnectionListRequest) returns (ConnectionListResponse);
   // Update replaces a provider's configuration, under the version read.
   rpc Update(ConnectionUpdateRequest) returns (Connection);
+  // Reveal answers the client secret this connection keeps, to a front door
+  // about to spend it.
+  rpc Reveal(ConnectionRevealRequest) returns (ConnectionRevealResponse);
 }
 
 message ConnectionAddRequest {
-  bytes id = 1;
+  bytes id = 1 [(orm.field) = {type: TYPE_UUID}];
   TenantRef tenant = 2;
   string name = 5 [features.field_presence = IMPLICIT];
   string desc = 6 [features.field_presence = IMPLICIT];
@@ -35,6 +39,7 @@ message ConnectionAddRequest {
   string client_id = 9 [features.field_presence = IMPLICIT];
   repeated string scopes = 10;
   string secret_ref = 11 [features.field_presence = IMPLICIT];
+  bytes secret = 17;
   string subject_claim = 12 [features.field_presence = IMPLICIT];
   bool provisions = 16 [features.field_presence = IMPLICIT];
   google.protobuf.Timestamp date_created = 15;
@@ -47,7 +52,7 @@ message ConnectionGetRequest {
 
 message ConnectionRef {
   oneof key {
-    bytes id = 1;
+    bytes id = 1 [(orm.field) = {type: TYPE_UUID}];
     ConnectionRefByAt at = 2;
   }
 }
@@ -67,6 +72,7 @@ message ConnectionSelect {
   bool client_id = 9;
   bool scopes = 10;
   bool secret_ref = 11;
+  bool secret = 17;
   bool subject_claim = 12;
   bool provisions = 16;
   bool date_updated = 13;
@@ -83,6 +89,7 @@ message ConnectionPatchRequest {
   string client_id = 18;
   repeated string scopes = 20;
   string secret_ref = 22;
+  bytes secret = 34;
   string subject_claim = 24;
   bool provisions = 32;
   // The version this update requires the stored date_updated to be.
@@ -136,6 +143,16 @@ message ConnectionListRequest {
   // from the other end. A cursor is of the way it was read, so the next page
   // carries on that way, and one of the other way is refused.
   bool reverse = 4 [features.field_presence = IMPLICIT];
+
+  // Which fields of each row to answer with, and which edges filled and how
+  // deep, as a Get's select says it. Unset is what a list answers without
+  // one. Each row is read as a Get of it with this select would read it, each
+  // edge through what the caller may see of its entity; a list costs one
+  // read for the rows and one for each edge selected, at any depth, however
+  // many rows the page holds.
+  //
+  // Field 6 in every entity: 5 is the order's, declared or not.
+  ConnectionSelect select = 6;
 }
 
 message ConnectionListResponse {
@@ -159,7 +176,9 @@ message ConnectionFilter {
 message ConnectionUpdateRequest {
   ConnectionRef ref = 1;
 
-  // Optimistic locking, as `Patch` takes it: the version this caller read.
+  // The version this caller read, and required: this replaces what they read,
+  // so one left out is refused. One that has moved since is answered `Aborted`,
+  // and the caller reads again.
   google.protobuf.Timestamp date_updated = 13;
 
   // Each replaced whole when present, and left as it is when absent. Scopes
@@ -172,4 +191,22 @@ message ConnectionUpdateRequest {
   string subject_claim = 12;
   bool provisions = 16;
   string desc = 6;
+
+  // A client secret for this connection to keep, replacing whatever it had:
+  // sealed, and `secret_ref` written `roster:kept` beside it. Sent empty is
+  // refused; `secret_ref` sent empty is what takes a secret away.
+  bytes secret = 17;
+}
+
+message ConnectionRevealRequest {
+  ConnectionRef ref = 1;
+
+  // The issuer the secret is about to be sent to. Required, and refused where
+  // the connection names another: a connection moved while a sign-in was under
+  // way would otherwise have its new secret sent to its old issuer.
+  string issuer = 8 [features.field_presence = IMPLICIT];
+}
+
+message ConnectionRevealResponse {
+  bytes secret = 1 [features.field_presence = IMPLICIT];
 }

@@ -55,7 +55,7 @@ fi
 # server left over from a `--hold` the day before answered for the sandbox,
 # serving the modules it had cached, and a change to the library it served
 # was invisible for an afternoon.
-for port in 18025 18026 18051 18052 18061 18062 18071 18072 18090 18100 18101 18102; do
+for port in 18025 18026 18051 18052 18061 18062 18071 18072 18090 18100 18101 18102 18103 18104 18105; do
 	if (exec 3<>"/dev/tcp/127.0.0.1/${port}") 2>/dev/null; then
 		echo "something is already listening on 127.0.0.1:${port}; stop it first (a --hold left running?)" >&2
 		exit 1
@@ -107,7 +107,7 @@ export E2E_FRANK_PASSWORD="tailspin-$(head -c 12 /dev/urandom | base64 | tr -d '
 if [ "${E2E_MAIL:-1}" != "0" ]; then
 	mailpit="roster-e2e-mailpit-$$"
 	docker run -d --rm --name "${mailpit}" -p 127.0.0.1:18025:1025 -p 127.0.0.1:18026:8025 \
-		axllent/mailpit:v1.33.1@sha256:aef2aacc11f075ec0fb6874275ee4a421e688e11a96ebb296134d1735c7761ce >/dev/null
+		axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721 >/dev/null
 	export E2E_MAILPIT="http://127.0.0.1:18026"
 fi
 
@@ -125,6 +125,8 @@ server:
   http:
     addr: 127.0.0.1:18052
     allow_web: true
+  console:
+    dir: ${__root}/ts/dist/user
 sign_in:
   enabled: true
 # This rig cannot publish a TXT record, so it says so rather than spending a
@@ -133,8 +135,6 @@ sign_in:
 # path is \`cmd/hostproof_test.go\`, over a zone written down in Go.
 host:
   resolver: none
-user_console:
-  dir: ${__root}/ts/dist/user
 control:
   db:
     driver: sqlite3
@@ -183,15 +183,26 @@ op tenant add @contoso '{"name":"Contoso"}' >/dev/null
 op holder add @contoso/erin >/dev/null
 echo '{"role":{"slug":{"alias":"everything","tenant":{"alias":"contoso"}}},"holder":{"slug":{"alias":"erin","tenant":{"alias":"contoso"}}}}' \
 	| op binding add - >/dev/null
-echo "${E2E_ERIN_PASSWORD}" | r vouch set --password-stdin @contoso/erin >/dev/null 2>&1
+echo "${E2E_ERIN_PASSWORD}" | op vouch set --password-stdin @contoso/erin >/dev/null 2>&1
 # And a way in for the administrator the tenant arrived with, which is who the
 # user console signs in -- and for grace, who signs in at it after them.
-echo "${E2E_TENANT_ADMIN_PASSWORD}" | r vouch set --password-stdin @contoso/admin >/dev/null
+echo "${E2E_TENANT_ADMIN_PASSWORD}" | op vouch set --password-stdin @contoso/admin >/dev/null
 op holder add @contoso/grace >/dev/null
-echo "${E2E_GRACE_PASSWORD}" | r vouch set --password-stdin @contoso/grace >/dev/null
+echo "${E2E_GRACE_PASSWORD}" | op vouch set --password-stdin @contoso/grace >/dev/null
 op holder add @contoso/heidi >/dev/null
-echo "${E2E_HEIDI_PASSWORD}" | r vouch set --password-stdin @contoso/heidi >/dev/null
+echo "${E2E_HEIDI_PASSWORD}" | op vouch set --password-stdin @contoso/heidi >/dev/null
 op host add '{"tenant":{"alias":"contoso"},"name":"localhost"}' >/dev/null
+# And ivan, who has no way in at all: the link an administrator hands him
+# (`HolderService/Invite`, #709) is the whole of how he arrives, and the
+# account page's spec opens it as he would.
+op holder add @contoso/ivan >/dev/null
+contoso="$(op tenant get -o json @contoso | sed -n 's/^  "id": "\([^"]*\)".*/\1/p')"
+invitation="$(op holder invite -o json @contoso/ivan | sed -n 's/.*"token": "\([^"]*\)".*/\1/p')"
+if [ -z "${contoso}" ] || [ -z "${invitation}" ]; then
+	echo "ivan was not invited" >&2
+	exit 1
+fi
+export E2E_INVITATION="${E2E_ACCOUNT}/invited?at=${contoso}&token=${invitation}"
 
 # tailspin: frank, with a password and an address nobody has confirmed yet --
 # and a tenant that lets its people leave, which is what a link that deletes an
@@ -207,7 +218,7 @@ op host add '{"tenant":{"alias":"contoso"},"name":"localhost"}' >/dev/null
 # `everything` is not.
 op tenant add @tailspin '{"name":"Tailspin","config":{"leave":true}}' >/dev/null
 op holder add @tailspin/frank >/dev/null
-echo "${E2E_FRANK_PASSWORD}" | r vouch set --password-stdin @tailspin/frank >/dev/null 2>&1
+echo "${E2E_FRANK_PASSWORD}" | op vouch set --password-stdin @tailspin/frank >/dev/null 2>&1
 op email add '{"holder":{"slug":{"alias":"frank","tenant":{"alias":"tailspin"}}},"address":"frank@tailspin.example"}' >/dev/null
 op host add '{"tenant":{"alias":"tailspin"},"name":"127.0.0.1"}' >/dev/null
 
@@ -236,8 +247,8 @@ key="${work}/keys/account.key"
 # A roster-hosted product put into contoso, which is what the *apps* tab lists
 # and what its administrator ends in `user.spec.ts`. The key is minted and
 # thrown away: nothing here calls as the app, and the rows are the point.
-r control key add --narrowed loft >/dev/null 2>&1
-r app install --tenant contoso --role '/loft.AssetService/*' loft >/dev/null 2>&1
+op control key add --narrowed loft >/dev/null 2>&1
+r app install --tenant contoso --allow '/roster.HolderService/Reaches' loft >/dev/null 2>&1
 
 echo "== serve"
 "${work}/roster" --config "${work}/roster.yaml" serve >"${work}/serve.log" 2>&1 &
@@ -259,7 +270,7 @@ up "${E2E_USER}"
 "${work}/roster" --config "${work}/roster.yaml" account serve --listen 127.0.0.1:18090 \
 	--roster 127.0.0.1:18051 --connect http://127.0.0.1:18052 --insecure \
 	--base "${E2E_ACCOUNT}" --static "${__root}/ts/dist/account" \
-	--deployment-key "file:${key}" --insecure-cookie >"${work}/account.log" 2>&1 &
+	--deployment-key "\${file:${key}}" --insecure-cookie >"${work}/account.log" 2>&1 &
 pids+=($!)
 
 up "${E2E_ACCOUNT}/providers"
@@ -280,8 +291,29 @@ if [ "${E2E_SANDBOX:-1}" != "0" ]; then
 	(cd ts && exec env VITE_SANDBOX=1 ./node_modules/.bin/vite --config vite.user.ts --port 18102 --strictPort >"${work}/usersandbox.log" 2>&1) &
 	pids+=($!)
 	up "${E2E_USER_SANDBOX}"
+
+	# And the two again with `VITE_SANDBOX_SIGNED_IN`, which opens each signed
+	# in as the person the sandbox seeds for it: two more dev servers over the
+	# same build, because the specs above drive the form and these drive a
+	# page that never draws it.
+	export E2E_SANDBOX_SIGNED_IN="http://localhost:18104/"
+	(cd ts && exec env VITE_SANDBOX=1 VITE_SANDBOX_SIGNED_IN=1 ./node_modules/.bin/vite --config vite.console.ts --port 18104 --strictPort >"${work}/sandboxsignedin.log" 2>&1) &
+	pids+=($!)
+	up "${E2E_SANDBOX_SIGNED_IN}"
+	export E2E_USER_SANDBOX_SIGNED_IN="http://localhost:18105/"
+	(cd ts && exec env VITE_SANDBOX=1 VITE_SANDBOX_SIGNED_IN=1 ./node_modules/.bin/vite --config vite.user.ts --port 18105 --strictPort >"${work}/usersandboxsignedin.log" 2>&1) &
+	pids+=($!)
+	up "${E2E_USER_SANDBOX_SIGNED_IN}"
+
+	# The account UI's preview keeps both API surfaces in browser memory.
+	# It needs neither this rig's backend nor the consoles' Wasm build.
+	export E2E_ACCOUNT_SANDBOX="http://localhost:18103"
+	(cd ts && exec env VITE_ACCOUNT_SANDBOX=1 ./node_modules/.bin/vite --config vite.account.ts --port 18103 --strictPort >"${work}/accountsandbox.log" 2>&1) &
+	pids+=($!)
+	up "${E2E_ACCOUNT_SANDBOX}"
 else
 	unset E2E_SANDBOX
+	unset E2E_ACCOUNT_SANDBOX
 fi
 
 # The Login App's page, against **nothing**: `vite.login.ts` is the app made up,

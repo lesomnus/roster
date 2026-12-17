@@ -31,9 +31,9 @@ import (
 // the request declares, and refuse a request that declares nothing rather than
 // falling through to a default. The failure it avoids is the same one -- a call
 // that lands somewhere plausible and answers with somebody else's rows.
-// `server/front`'s, because a consumer has to be able to write it and may import
-// no server package but that one; the reasoning is there.
-const HeaderAt = front.HeaderAt
+// The word is defined in `rstr`, the package a caller imports
+// ([app.HeaderAt]), and `front.HeaderAt` is the same constant.
+const HeaderAt = app.HeaderAt
 
 // Nominated is the holder `borrower`'s keys are answered as in the tenant `at`
 // chooses -- a name it answers at, or the tenant itself written `@contoso` -- or
@@ -285,11 +285,19 @@ func At(deployment app.Server, tenant app.Server) auth.Handler {
 			return no()
 		}
 		k, err := findKey(ctx, deployment, token)
+		if err != nil && status.Code(err) != codes.NotFound {
+			// The store could not be asked, which is not the credential
+			// failing; [Store] answers it the same way. It was this refusal.
+			return auth.Identity{}, unasked(ctx, err)
+		}
 		if err != nil || k.Holder == nil {
 			return no()
 		}
 
 		h, err := Nominated(ctx, tenant, at, k.Holder.GetId())
+		if unaskable(err) {
+			return auth.Identity{}, unasked(ctx, err)
+		}
 		if err != nil || h == nil {
 			// A name nothing claims, or a tenant that nominated nobody for this
 			// key. Refused rather than answered as the key, because answering
@@ -312,7 +320,11 @@ func At(deployment app.Server, tenant app.Server) auth.Handler {
 
 			// The key's, so that a stream opened with it ends when it does, as
 			// one answered by [Store] would. Left out, a watch outlived the key.
-			DateExpires: k.Expires,
+			DateExpired: k.Expires,
+
+			// The key that was narrowed, which is the credential the call came
+			// with: the holder is who it is answered as, and not a row of it.
+			CredentialId: k.Id,
 		}
 
 		if t := h.GetTenant().GetId(); len(t) > 0 {

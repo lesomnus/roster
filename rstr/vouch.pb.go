@@ -35,7 +35,7 @@ const (
 type VouchWho struct {
 	state              protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Id      []byte                 `protobuf:"bytes,1,opt,name=id"`
-	xxx_hidden_Tenant  string                 `protobuf:"bytes,2,opt,name=tenant"`
+	xxx_hidden_Tenant  *VouchTenant           `protobuf:"bytes,5,opt,name=tenant"`
 	xxx_hidden_Alias   string                 `protobuf:"bytes,3,opt,name=alias"`
 	xxx_hidden_Address string                 `protobuf:"bytes,4,opt,name=address"`
 	unknownFields      protoimpl.UnknownFields
@@ -74,11 +74,11 @@ func (x *VouchWho) GetId() []byte {
 	return nil
 }
 
-func (x *VouchWho) GetTenant() string {
+func (x *VouchWho) GetTenant() *VouchTenant {
 	if x != nil {
 		return x.xxx_hidden_Tenant
 	}
-	return ""
+	return nil
 }
 
 func (x *VouchWho) GetAlias() string {
@@ -102,7 +102,7 @@ func (x *VouchWho) SetId(v []byte) {
 	x.xxx_hidden_Id = v
 }
 
-func (x *VouchWho) SetTenant(v string) {
+func (x *VouchWho) SetTenant(v *VouchTenant) {
 	x.xxx_hidden_Tenant = v
 }
 
@@ -114,6 +114,17 @@ func (x *VouchWho) SetAddress(v string) {
 	x.xxx_hidden_Address = v
 }
 
+func (x *VouchWho) HasTenant() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Tenant != nil
+}
+
+func (x *VouchWho) ClearTenant() {
+	x.xxx_hidden_Tenant = nil
+}
+
 type VouchWho_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -123,8 +134,10 @@ type VouchWho_builder struct {
 	// make -- or the tenant and an [VouchWho.address], which is what a form that
 	// asks for an email collects.
 	//
-	// The tenant comes from the front door rather than from the form:
-	// `FrontService.WhoseHost` turns the name a browser arrived at into one.
+	// The tenant by its identifier or by its alias ([VouchTenant]), and it comes
+	// from the front door rather than from the form: `FrontService.WhoseHost`
+	// answers the identifier of the tenant a browser arrived at, and that is
+	// passed as it is.
 	//
 	// **Optional for a caller that is inside a tenant**, which a front door
 	// holding one key per tenant is: the key already says which one, `Verify`
@@ -133,7 +146,7 @@ type VouchWho_builder struct {
 	// guarantee. Left out, there is one thing: pick the right key. A caller in no
 	// tenant -- an `rk_`, or one with no frame at all -- must still name it, and
 	// naming none is the error it was.
-	Tenant string
+	Tenant *VouchTenant
 	Alias  string
 	// An address, within a tenant. What most sign-in forms actually collect.
 	//
@@ -172,6 +185,180 @@ func (b0 VouchWho_builder) Build() *VouchWho {
 	return m0
 }
 
+// VouchTenant names a tenant: `TenantRef`'s `oneof key`, arm for arm, the
+// same names, numbers and types.
+//
+// Written here rather than named, for [VouchWho]'s reason: the references are
+// generated from the entities in a later step than this file, so a service
+// written by hand cannot name `TenantRef`. It is that shape and nothing else,
+// so a caller holding a `TenantRef`, or the identifier
+// `FrontService.WhoseHost` answers, fills it in as it is.
+type VouchTenant struct {
+	state          protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Key isVouchTenant_Key      `protobuf_oneof:"key"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *VouchTenant) Reset() {
+	*x = VouchTenant{}
+	mi := &file_app_vouch_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VouchTenant) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VouchTenant) ProtoMessage() {}
+
+func (x *VouchTenant) ProtoReflect() protoreflect.Message {
+	mi := &file_app_vouch_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *VouchTenant) GetId() []byte {
+	if x != nil {
+		if x, ok := x.xxx_hidden_Key.(*vouchTenant_Id); ok {
+			return x.Id
+		}
+	}
+	return nil
+}
+
+func (x *VouchTenant) GetAlias() string {
+	if x != nil {
+		if x, ok := x.xxx_hidden_Key.(*vouchTenant_Alias); ok {
+			return x.Alias
+		}
+	}
+	return ""
+}
+
+func (x *VouchTenant) SetId(v []byte) {
+	if v == nil {
+		v = []byte{}
+	}
+	x.xxx_hidden_Key = &vouchTenant_Id{v}
+}
+
+func (x *VouchTenant) SetAlias(v string) {
+	x.xxx_hidden_Key = &vouchTenant_Alias{v}
+}
+
+func (x *VouchTenant) HasKey() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Key != nil
+}
+
+func (x *VouchTenant) HasId() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.xxx_hidden_Key.(*vouchTenant_Id)
+	return ok
+}
+
+func (x *VouchTenant) HasAlias() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.xxx_hidden_Key.(*vouchTenant_Alias)
+	return ok
+}
+
+func (x *VouchTenant) ClearKey() {
+	x.xxx_hidden_Key = nil
+}
+
+func (x *VouchTenant) ClearId() {
+	if _, ok := x.xxx_hidden_Key.(*vouchTenant_Id); ok {
+		x.xxx_hidden_Key = nil
+	}
+}
+
+func (x *VouchTenant) ClearAlias() {
+	if _, ok := x.xxx_hidden_Key.(*vouchTenant_Alias); ok {
+		x.xxx_hidden_Key = nil
+	}
+}
+
+const VouchTenant_Key_not_set_case case_VouchTenant_Key = 0
+const VouchTenant_Id_case case_VouchTenant_Key = 1
+const VouchTenant_Alias_case case_VouchTenant_Key = 4
+
+func (x *VouchTenant) WhichKey() case_VouchTenant_Key {
+	if x == nil {
+		return VouchTenant_Key_not_set_case
+	}
+	switch x.xxx_hidden_Key.(type) {
+	case *vouchTenant_Id:
+		return VouchTenant_Id_case
+	case *vouchTenant_Alias:
+		return VouchTenant_Alias_case
+	default:
+		return VouchTenant_Key_not_set_case
+	}
+}
+
+type VouchTenant_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// Fields of oneof xxx_hidden_Key:
+	Id    []byte
+	Alias *string
+	// -- end of xxx_hidden_Key
+}
+
+func (b0 VouchTenant_builder) Build() *VouchTenant {
+	m0 := &VouchTenant{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Id != nil {
+		x.xxx_hidden_Key = &vouchTenant_Id{b.Id}
+	}
+	if b.Alias != nil {
+		x.xxx_hidden_Key = &vouchTenant_Alias{*b.Alias}
+	}
+	return m0
+}
+
+type case_VouchTenant_Key protoreflect.FieldNumber
+
+func (x case_VouchTenant_Key) String() string {
+	md := file_app_vouch_proto_msgTypes[1].Descriptor()
+	if x == 0 {
+		return "not set"
+	}
+	return protoimpl.X.MessageFieldStringOf(md, protoreflect.FieldNumber(x))
+}
+
+type isVouchTenant_Key interface {
+	isVouchTenant_Key()
+}
+
+type vouchTenant_Id struct {
+	Id []byte `protobuf:"bytes,1,opt,name=id,oneof"`
+}
+
+type vouchTenant_Alias struct {
+	Alias string `protobuf:"bytes,4,opt,name=alias,oneof"`
+}
+
+func (*vouchTenant_Id) isVouchTenant_Key() {}
+
+func (*vouchTenant_Alias) isVouchTenant_Key() {}
+
 // VouchClaim is what a front door read out of a token it verified.
 //
 // # Why it is not a `VouchWho`, and not a ref either
@@ -208,7 +395,7 @@ type VouchClaim struct {
 
 func (x *VouchClaim) Reset() {
 	*x = VouchClaim{}
-	mi := &file_app_vouch_proto_msgTypes[1]
+	mi := &file_app_vouch_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -220,7 +407,7 @@ func (x *VouchClaim) String() string {
 func (*VouchClaim) ProtoMessage() {}
 
 func (x *VouchClaim) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[1]
+	mi := &file_app_vouch_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -337,7 +524,7 @@ type VouchVerifyRequest struct {
 
 func (x *VouchVerifyRequest) Reset() {
 	*x = VouchVerifyRequest{}
-	mi := &file_app_vouch_proto_msgTypes[2]
+	mi := &file_app_vouch_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -349,7 +536,7 @@ func (x *VouchVerifyRequest) String() string {
 func (*VouchVerifyRequest) ProtoMessage() {}
 
 func (x *VouchVerifyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[2]
+	mi := &file_app_vouch_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -462,17 +649,17 @@ func (b0 VouchVerifyRequest_builder) Build() *VouchVerifyRequest {
 
 // VouchFactor is one way somebody can prove themselves, and when.
 //
-// A message rather than a bare kind, for the reason `MeCredential` is one: a
-// person may be locked out of their second factor with their password fine, and
-// a page told only the kind draws a form that is already dead. Both fields are
-// **facts**; a display name, an order or a "required" flag is where D21's
+// A message rather than a bare kind, for the reason `SignInCredential` is one:
+// a person may be locked out of their second factor with their password fine,
+// and a page told only the kind draws a form that is already dead. Both fields
+// are **facts**; a display name, an order or a "required" flag is where D21's
 // warning about Kratos bites, and the shape is what makes that boundary
 // visible rather than tempting.
 type VouchFactor struct {
 	state                   protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Kind         string                 `protobuf:"bytes,8,opt,name=kind"`
 	xxx_hidden_Name         string                 `protobuf:"bytes,5,opt,name=name"`
-	xxx_hidden_DateLocked   *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=date_locked,json=dateLocked"`
+	xxx_hidden_DateUnlocked *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=date_unlocked,json=dateUnlocked"`
 	xxx_hidden_CredentialId string                 `protobuf:"bytes,9,opt,name=credential_id,json=credentialId"`
 	xxx_hidden_Challenge    string                 `protobuf:"bytes,10,opt,name=challenge"`
 	unknownFields           protoimpl.UnknownFields
@@ -481,7 +668,7 @@ type VouchFactor struct {
 
 func (x *VouchFactor) Reset() {
 	*x = VouchFactor{}
-	mi := &file_app_vouch_proto_msgTypes[3]
+	mi := &file_app_vouch_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -493,7 +680,7 @@ func (x *VouchFactor) String() string {
 func (*VouchFactor) ProtoMessage() {}
 
 func (x *VouchFactor) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[3]
+	mi := &file_app_vouch_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -518,9 +705,9 @@ func (x *VouchFactor) GetName() string {
 	return ""
 }
 
-func (x *VouchFactor) GetDateLocked() *timestamppb.Timestamp {
+func (x *VouchFactor) GetDateUnlocked() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateLocked
+		return x.xxx_hidden_DateUnlocked
 	}
 	return nil
 }
@@ -547,8 +734,8 @@ func (x *VouchFactor) SetName(v string) {
 	x.xxx_hidden_Name = v
 }
 
-func (x *VouchFactor) SetDateLocked(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateLocked = v
+func (x *VouchFactor) SetDateUnlocked(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateUnlocked = v
 }
 
 func (x *VouchFactor) SetCredentialId(v string) {
@@ -559,15 +746,15 @@ func (x *VouchFactor) SetChallenge(v string) {
 	x.xxx_hidden_Challenge = v
 }
 
-func (x *VouchFactor) HasDateLocked() bool {
+func (x *VouchFactor) HasDateUnlocked() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateLocked != nil
+	return x.xxx_hidden_DateUnlocked != nil
 }
 
-func (x *VouchFactor) ClearDateLocked() {
-	x.xxx_hidden_DateLocked = nil
+func (x *VouchFactor) ClearDateUnlocked() {
+	x.xxx_hidden_DateUnlocked = nil
 }
 
 type VouchFactor_builder struct {
@@ -579,7 +766,7 @@ type VouchFactor_builder struct {
 	// the only one.
 	Name string
 	// When they may try this one again, and unset for one that is open.
-	DateLocked *timestamppb.Timestamp
+	DateUnlocked *timestamppb.Timestamp
 	// For `webauthn`: the credential identifier the authenticator chose, as a
 	// browser is told to look for it (`allowCredentials`), base64url. What a
 	// page needs to ask `navigator.credentials.get` for this key and not another,
@@ -607,7 +794,7 @@ func (b0 VouchFactor_builder) Build() *VouchFactor {
 	_, _ = b, x
 	x.xxx_hidden_Kind = b.Kind
 	x.xxx_hidden_Name = b.Name
-	x.xxx_hidden_DateLocked = b.DateLocked
+	x.xxx_hidden_DateUnlocked = b.DateUnlocked
 	x.xxx_hidden_CredentialId = b.CredentialId
 	x.xxx_hidden_Challenge = b.Challenge
 	return m0
@@ -618,7 +805,7 @@ type VouchVerifyResponse struct {
 	xxx_hidden_Ok           bool                   `protobuf:"varint,1,opt,name=ok"`
 	xxx_hidden_Holder       []byte                 `protobuf:"bytes,2,opt,name=holder"`
 	xxx_hidden_Tenant       []byte                 `protobuf:"bytes,3,opt,name=tenant"`
-	xxx_hidden_DateLocked   *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=date_locked,json=dateLocked"`
+	xxx_hidden_DateUnlocked *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=date_unlocked,json=dateUnlocked"`
 	xxx_hidden_Satisfied    []string               `protobuf:"bytes,10,rep,name=satisfied"`
 	xxx_hidden_Available    *[]*VouchFactor        `protobuf:"bytes,11,rep,name=available"`
 	xxx_hidden_Continuation string                 `protobuf:"bytes,12,opt,name=continuation"`
@@ -628,7 +815,7 @@ type VouchVerifyResponse struct {
 
 func (x *VouchVerifyResponse) Reset() {
 	*x = VouchVerifyResponse{}
-	mi := &file_app_vouch_proto_msgTypes[4]
+	mi := &file_app_vouch_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -640,7 +827,7 @@ func (x *VouchVerifyResponse) String() string {
 func (*VouchVerifyResponse) ProtoMessage() {}
 
 func (x *VouchVerifyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[4]
+	mi := &file_app_vouch_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -672,9 +859,9 @@ func (x *VouchVerifyResponse) GetTenant() []byte {
 	return nil
 }
 
-func (x *VouchVerifyResponse) GetDateLocked() *timestamppb.Timestamp {
+func (x *VouchVerifyResponse) GetDateUnlocked() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateLocked
+		return x.xxx_hidden_DateUnlocked
 	}
 	return nil
 }
@@ -720,8 +907,8 @@ func (x *VouchVerifyResponse) SetTenant(v []byte) {
 	x.xxx_hidden_Tenant = v
 }
 
-func (x *VouchVerifyResponse) SetDateLocked(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateLocked = v
+func (x *VouchVerifyResponse) SetDateUnlocked(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateUnlocked = v
 }
 
 func (x *VouchVerifyResponse) SetSatisfied(v []string) {
@@ -736,15 +923,15 @@ func (x *VouchVerifyResponse) SetContinuation(v string) {
 	x.xxx_hidden_Continuation = v
 }
 
-func (x *VouchVerifyResponse) HasDateLocked() bool {
+func (x *VouchVerifyResponse) HasDateUnlocked() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateLocked != nil
+	return x.xxx_hidden_DateUnlocked != nil
 }
 
-func (x *VouchVerifyResponse) ClearDateLocked() {
-	x.xxx_hidden_DateLocked = nil
+func (x *VouchVerifyResponse) ClearDateUnlocked() {
+	x.xxx_hidden_DateUnlocked = nil
 }
 
 type VouchVerifyResponse_builder struct {
@@ -771,7 +958,7 @@ type VouchVerifyResponse_builder struct {
 	// which every other refusal here is careful not to. The alternative is a
 	// product where somebody locked out is told nothing and tries forever, and
 	// being locked out is already something they can discover by succeeding.
-	DateLocked *timestamppb.Timestamp
+	DateUnlocked *timestamppb.Timestamp
 	// What has been proved so far, and what else this person has.
 	//
 	// Set only on an answer that carries a continuation, which is D21's first
@@ -800,7 +987,7 @@ func (b0 VouchVerifyResponse_builder) Build() *VouchVerifyResponse {
 	x.xxx_hidden_Ok = b.Ok
 	x.xxx_hidden_Holder = b.Holder
 	x.xxx_hidden_Tenant = b.Tenant
-	x.xxx_hidden_DateLocked = b.DateLocked
+	x.xxx_hidden_DateUnlocked = b.DateUnlocked
 	x.xxx_hidden_Satisfied = b.Satisfied
 	x.xxx_hidden_Available = &b.Available
 	x.xxx_hidden_Continuation = b.Continuation
@@ -819,7 +1006,7 @@ type VouchContinueRequest struct {
 
 func (x *VouchContinueRequest) Reset() {
 	*x = VouchContinueRequest{}
-	mi := &file_app_vouch_proto_msgTypes[5]
+	mi := &file_app_vouch_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -831,7 +1018,7 @@ func (x *VouchContinueRequest) String() string {
 func (*VouchContinueRequest) ProtoMessage() {}
 
 func (x *VouchContinueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[5]
+	mi := &file_app_vouch_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -920,7 +1107,7 @@ type VouchContinueResponse struct {
 
 func (x *VouchContinueResponse) Reset() {
 	*x = VouchContinueResponse{}
-	mi := &file_app_vouch_proto_msgTypes[6]
+	mi := &file_app_vouch_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -932,7 +1119,7 @@ func (x *VouchContinueResponse) String() string {
 func (*VouchContinueResponse) ProtoMessage() {}
 
 func (x *VouchContinueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[6]
+	mi := &file_app_vouch_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -989,14 +1176,14 @@ type VouchDelegateRequest struct {
 	xxx_hidden_Continuation string                 `protobuf:"bytes,12,opt,name=continuation"`
 	xxx_hidden_Name         string                 `protobuf:"bytes,5,opt,name=name"`
 	xxx_hidden_Methods      []string               `protobuf:"bytes,10,rep,name=methods"`
-	xxx_hidden_DateExpires  *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_DateExpired  *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expired,json=dateExpired"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
 
 func (x *VouchDelegateRequest) Reset() {
 	*x = VouchDelegateRequest{}
-	mi := &file_app_vouch_proto_msgTypes[7]
+	mi := &file_app_vouch_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1008,7 +1195,7 @@ func (x *VouchDelegateRequest) String() string {
 func (*VouchDelegateRequest) ProtoMessage() {}
 
 func (x *VouchDelegateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[7]
+	mi := &file_app_vouch_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1061,9 +1248,9 @@ func (x *VouchDelegateRequest) GetMethods() []string {
 	return nil
 }
 
-func (x *VouchDelegateRequest) GetDateExpires() *timestamppb.Timestamp {
+func (x *VouchDelegateRequest) GetDateExpired() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return nil
 }
@@ -1095,8 +1282,8 @@ func (x *VouchDelegateRequest) SetMethods(v []string) {
 	x.xxx_hidden_Methods = v
 }
 
-func (x *VouchDelegateRequest) SetDateExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateExpires = v
+func (x *VouchDelegateRequest) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
 }
 
 func (x *VouchDelegateRequest) HasWho() bool {
@@ -1106,19 +1293,19 @@ func (x *VouchDelegateRequest) HasWho() bool {
 	return x.xxx_hidden_Who != nil
 }
 
-func (x *VouchDelegateRequest) HasDateExpires() bool {
+func (x *VouchDelegateRequest) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateExpires != nil
+	return x.xxx_hidden_DateExpired != nil
 }
 
 func (x *VouchDelegateRequest) ClearWho() {
 	x.xxx_hidden_Who = nil
 }
 
-func (x *VouchDelegateRequest) ClearDateExpires() {
-	x.xxx_hidden_DateExpires = nil
+func (x *VouchDelegateRequest) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
 }
 
 type VouchDelegateRequest_builder struct {
@@ -1182,7 +1369,7 @@ type VouchDelegateRequest_builder struct {
 	// it was minted for.
 	//
 	// A time in the past is refused rather than clamped.
-	DateExpires *timestamppb.Timestamp
+	DateExpired *timestamppb.Timestamp
 }
 
 func (b0 VouchDelegateRequest_builder) Build() *VouchDelegateRequest {
@@ -1195,7 +1382,7 @@ func (b0 VouchDelegateRequest_builder) Build() *VouchDelegateRequest {
 	x.xxx_hidden_Continuation = b.Continuation
 	x.xxx_hidden_Name = b.Name
 	x.xxx_hidden_Methods = b.Methods
-	x.xxx_hidden_DateExpires = b.DateExpires
+	x.xxx_hidden_DateExpired = b.DateExpired
 	return m0
 }
 
@@ -1203,7 +1390,7 @@ type VouchAcceptRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Claim       *VouchClaim            `protobuf:"bytes,1,opt,name=claim"`
 	xxx_hidden_Methods     []string               `protobuf:"bytes,2,rep,name=methods"`
-	xxx_hidden_DateExpires *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_DateExpired *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=date_expired,json=dateExpired"`
 	xxx_hidden_At          string                 `protobuf:"bytes,4,opt,name=at"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
@@ -1211,7 +1398,7 @@ type VouchAcceptRequest struct {
 
 func (x *VouchAcceptRequest) Reset() {
 	*x = VouchAcceptRequest{}
-	mi := &file_app_vouch_proto_msgTypes[8]
+	mi := &file_app_vouch_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1223,7 +1410,7 @@ func (x *VouchAcceptRequest) String() string {
 func (*VouchAcceptRequest) ProtoMessage() {}
 
 func (x *VouchAcceptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[8]
+	mi := &file_app_vouch_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1248,9 +1435,9 @@ func (x *VouchAcceptRequest) GetMethods() []string {
 	return nil
 }
 
-func (x *VouchAcceptRequest) GetDateExpires() *timestamppb.Timestamp {
+func (x *VouchAcceptRequest) GetDateExpired() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return nil
 }
@@ -1270,8 +1457,8 @@ func (x *VouchAcceptRequest) SetMethods(v []string) {
 	x.xxx_hidden_Methods = v
 }
 
-func (x *VouchAcceptRequest) SetDateExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateExpires = v
+func (x *VouchAcceptRequest) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
 }
 
 func (x *VouchAcceptRequest) SetAt(v string) {
@@ -1285,19 +1472,19 @@ func (x *VouchAcceptRequest) HasClaim() bool {
 	return x.xxx_hidden_Claim != nil
 }
 
-func (x *VouchAcceptRequest) HasDateExpires() bool {
+func (x *VouchAcceptRequest) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateExpires != nil
+	return x.xxx_hidden_DateExpired != nil
 }
 
 func (x *VouchAcceptRequest) ClearClaim() {
 	x.xxx_hidden_Claim = nil
 }
 
-func (x *VouchAcceptRequest) ClearDateExpires() {
-	x.xxx_hidden_DateExpires = nil
+func (x *VouchAcceptRequest) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
 }
 
 type VouchAcceptRequest_builder struct {
@@ -1310,7 +1497,7 @@ type VouchAcceptRequest_builder struct {
 	// opens no door.
 	Methods []string
 	// When it stops working. Unset is `keys.DelegateFor`, which is minutes.
-	DateExpires *timestamppb.Timestamp
+	DateExpired *timestamppb.Timestamp
 	// A name the person's own tenant answers at, to also mint a **link** for:
 	// one the front door hands the browser, and the user console at that name
 	// spends for a session of roster's own (`AuthService.SignIn`). Empty mints no
@@ -1357,7 +1544,7 @@ func (b0 VouchAcceptRequest_builder) Build() *VouchAcceptRequest {
 	_, _ = b, x
 	x.xxx_hidden_Claim = b.Claim
 	x.xxx_hidden_Methods = b.Methods
-	x.xxx_hidden_DateExpires = b.DateExpires
+	x.xxx_hidden_DateExpired = b.DateExpired
 	x.xxx_hidden_At = b.At
 	return m0
 }
@@ -1366,16 +1553,16 @@ type VouchDelegateResponse struct {
 	state                      protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Verified        *VouchVerifyResponse   `protobuf:"bytes,1,opt,name=verified"`
 	xxx_hidden_Token           string                 `protobuf:"bytes,10,opt,name=token"`
-	xxx_hidden_DateExpires     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_DateExpired     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expired,json=dateExpired"`
 	xxx_hidden_Link            string                 `protobuf:"bytes,12,opt,name=link"`
-	xxx_hidden_DateLinkExpires *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=date_link_expires,json=dateLinkExpires"`
+	xxx_hidden_DateLinkExpired *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=date_link_expired,json=dateLinkExpired"`
 	unknownFields              protoimpl.UnknownFields
 	sizeCache                  protoimpl.SizeCache
 }
 
 func (x *VouchDelegateResponse) Reset() {
 	*x = VouchDelegateResponse{}
-	mi := &file_app_vouch_proto_msgTypes[9]
+	mi := &file_app_vouch_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1387,7 +1574,7 @@ func (x *VouchDelegateResponse) String() string {
 func (*VouchDelegateResponse) ProtoMessage() {}
 
 func (x *VouchDelegateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[9]
+	mi := &file_app_vouch_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1412,9 +1599,9 @@ func (x *VouchDelegateResponse) GetToken() string {
 	return ""
 }
 
-func (x *VouchDelegateResponse) GetDateExpires() *timestamppb.Timestamp {
+func (x *VouchDelegateResponse) GetDateExpired() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return nil
 }
@@ -1426,9 +1613,9 @@ func (x *VouchDelegateResponse) GetLink() string {
 	return ""
 }
 
-func (x *VouchDelegateResponse) GetDateLinkExpires() *timestamppb.Timestamp {
+func (x *VouchDelegateResponse) GetDateLinkExpired() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateLinkExpires
+		return x.xxx_hidden_DateLinkExpired
 	}
 	return nil
 }
@@ -1441,16 +1628,16 @@ func (x *VouchDelegateResponse) SetToken(v string) {
 	x.xxx_hidden_Token = v
 }
 
-func (x *VouchDelegateResponse) SetDateExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateExpires = v
+func (x *VouchDelegateResponse) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
 }
 
 func (x *VouchDelegateResponse) SetLink(v string) {
 	x.xxx_hidden_Link = v
 }
 
-func (x *VouchDelegateResponse) SetDateLinkExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateLinkExpires = v
+func (x *VouchDelegateResponse) SetDateLinkExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateLinkExpired = v
 }
 
 func (x *VouchDelegateResponse) HasVerified() bool {
@@ -1460,30 +1647,30 @@ func (x *VouchDelegateResponse) HasVerified() bool {
 	return x.xxx_hidden_Verified != nil
 }
 
-func (x *VouchDelegateResponse) HasDateExpires() bool {
+func (x *VouchDelegateResponse) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateExpires != nil
+	return x.xxx_hidden_DateExpired != nil
 }
 
-func (x *VouchDelegateResponse) HasDateLinkExpires() bool {
+func (x *VouchDelegateResponse) HasDateLinkExpired() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateLinkExpires != nil
+	return x.xxx_hidden_DateLinkExpired != nil
 }
 
 func (x *VouchDelegateResponse) ClearVerified() {
 	x.xxx_hidden_Verified = nil
 }
 
-func (x *VouchDelegateResponse) ClearDateExpires() {
-	x.xxx_hidden_DateExpires = nil
+func (x *VouchDelegateResponse) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
 }
 
-func (x *VouchDelegateResponse) ClearDateLinkExpires() {
-	x.xxx_hidden_DateLinkExpires = nil
+func (x *VouchDelegateResponse) ClearDateLinkExpired() {
+	x.xxx_hidden_DateLinkExpired = nil
 }
 
 type VouchDelegateResponse_builder struct {
@@ -1504,7 +1691,7 @@ type VouchDelegateResponse_builder struct {
 	// `keys.HeaderActing` for why that is what makes it bindable at all.
 	Token string
 	// When it stops working, which is always set when a token is.
-	DateExpires *timestamppb.Timestamp
+	DateExpired *timestamppb.Timestamp
 	// The link, when [VouchAcceptRequest.at] asked for one, and the only time it
 	// is readable -- `link.proto` says what is stored. A browser carries it to
 	// the name it was minted for, once, within minutes (`vouch.LinkAtFor`).
@@ -1515,7 +1702,7 @@ type VouchDelegateResponse_builder struct {
 	// ask, the way `continuation` is absent for a finished sign-in.
 	Link string
 	// When the link stops working, set exactly when the link is.
-	DateLinkExpires *timestamppb.Timestamp
+	DateLinkExpired *timestamppb.Timestamp
 }
 
 func (b0 VouchDelegateResponse_builder) Build() *VouchDelegateResponse {
@@ -1524,23 +1711,23 @@ func (b0 VouchDelegateResponse_builder) Build() *VouchDelegateResponse {
 	_, _ = b, x
 	x.xxx_hidden_Verified = b.Verified
 	x.xxx_hidden_Token = b.Token
-	x.xxx_hidden_DateExpires = b.DateExpires
+	x.xxx_hidden_DateExpired = b.DateExpired
 	x.xxx_hidden_Link = b.Link
-	x.xxx_hidden_DateLinkExpires = b.DateLinkExpires
+	x.xxx_hidden_DateLinkExpired = b.DateLinkExpired
 	return m0
 }
 
 type VouchLinkRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Who         *VouchWho              `protobuf:"bytes,1,opt,name=who"`
-	xxx_hidden_DateExpires *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_DateExpired *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expired,json=dateExpired"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
 
 func (x *VouchLinkRequest) Reset() {
 	*x = VouchLinkRequest{}
-	mi := &file_app_vouch_proto_msgTypes[10]
+	mi := &file_app_vouch_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1552,7 +1739,7 @@ func (x *VouchLinkRequest) String() string {
 func (*VouchLinkRequest) ProtoMessage() {}
 
 func (x *VouchLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[10]
+	mi := &file_app_vouch_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1570,9 +1757,9 @@ func (x *VouchLinkRequest) GetWho() *VouchWho {
 	return nil
 }
 
-func (x *VouchLinkRequest) GetDateExpires() *timestamppb.Timestamp {
+func (x *VouchLinkRequest) GetDateExpired() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return nil
 }
@@ -1581,8 +1768,8 @@ func (x *VouchLinkRequest) SetWho(v *VouchWho) {
 	x.xxx_hidden_Who = v
 }
 
-func (x *VouchLinkRequest) SetDateExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateExpires = v
+func (x *VouchLinkRequest) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
 }
 
 func (x *VouchLinkRequest) HasWho() bool {
@@ -1592,19 +1779,19 @@ func (x *VouchLinkRequest) HasWho() bool {
 	return x.xxx_hidden_Who != nil
 }
 
-func (x *VouchLinkRequest) HasDateExpires() bool {
+func (x *VouchLinkRequest) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateExpires != nil
+	return x.xxx_hidden_DateExpired != nil
 }
 
 func (x *VouchLinkRequest) ClearWho() {
 	x.xxx_hidden_Who = nil
 }
 
-func (x *VouchLinkRequest) ClearDateExpires() {
-	x.xxx_hidden_DateExpires = nil
+func (x *VouchLinkRequest) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
 }
 
 type VouchLinkRequest_builder struct {
@@ -1617,7 +1804,7 @@ type VouchLinkRequest_builder struct {
 	// channel roster knows nothing about, and how long that channel takes is the
 	// caller's to know -- but how long a way into somebody's account may lie
 	// around is not.
-	DateExpires *timestamppb.Timestamp
+	DateExpired *timestamppb.Timestamp
 }
 
 func (b0 VouchLinkRequest_builder) Build() *VouchLinkRequest {
@@ -1625,21 +1812,21 @@ func (b0 VouchLinkRequest_builder) Build() *VouchLinkRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Who = b.Who
-	x.xxx_hidden_DateExpires = b.DateExpires
+	x.xxx_hidden_DateExpired = b.DateExpired
 	return m0
 }
 
 type VouchLinkResponse struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Token       string                 `protobuf:"bytes,1,opt,name=token"`
-	xxx_hidden_DateExpires *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_DateExpired *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expired,json=dateExpired"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
 
 func (x *VouchLinkResponse) Reset() {
 	*x = VouchLinkResponse{}
-	mi := &file_app_vouch_proto_msgTypes[11]
+	mi := &file_app_vouch_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1651,7 +1838,7 @@ func (x *VouchLinkResponse) String() string {
 func (*VouchLinkResponse) ProtoMessage() {}
 
 func (x *VouchLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[11]
+	mi := &file_app_vouch_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1669,9 +1856,9 @@ func (x *VouchLinkResponse) GetToken() string {
 	return ""
 }
 
-func (x *VouchLinkResponse) GetDateExpires() *timestamppb.Timestamp {
+func (x *VouchLinkResponse) GetDateExpired() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return nil
 }
@@ -1680,19 +1867,19 @@ func (x *VouchLinkResponse) SetToken(v string) {
 	x.xxx_hidden_Token = v
 }
 
-func (x *VouchLinkResponse) SetDateExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateExpires = v
+func (x *VouchLinkResponse) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
 }
 
-func (x *VouchLinkResponse) HasDateExpires() bool {
+func (x *VouchLinkResponse) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateExpires != nil
+	return x.xxx_hidden_DateExpired != nil
 }
 
-func (x *VouchLinkResponse) ClearDateExpires() {
-	x.xxx_hidden_DateExpires = nil
+func (x *VouchLinkResponse) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
 }
 
 type VouchLinkResponse_builder struct {
@@ -1704,7 +1891,7 @@ type VouchLinkResponse_builder struct {
 	// method for why: the alternative is a form that answers *is this address
 	// here* to anybody who types into it.
 	Token       string
-	DateExpires *timestamppb.Timestamp
+	DateExpired *timestamppb.Timestamp
 }
 
 func (b0 VouchLinkResponse_builder) Build() *VouchLinkResponse {
@@ -1712,7 +1899,7 @@ func (b0 VouchLinkResponse_builder) Build() *VouchLinkResponse {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Token = b.Token
-	x.xxx_hidden_DateExpires = b.DateExpires
+	x.xxx_hidden_DateExpired = b.DateExpired
 	return m0
 }
 
@@ -1726,7 +1913,7 @@ type VouchLeaveLinkRequest struct {
 
 func (x *VouchLeaveLinkRequest) Reset() {
 	*x = VouchLeaveLinkRequest{}
-	mi := &file_app_vouch_proto_msgTypes[12]
+	mi := &file_app_vouch_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1738,7 +1925,7 @@ func (x *VouchLeaveLinkRequest) String() string {
 func (*VouchLeaveLinkRequest) ProtoMessage() {}
 
 func (x *VouchLeaveLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[12]
+	mi := &file_app_vouch_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1805,14 +1992,14 @@ type VouchLeaveLinkResponse struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Token       string                 `protobuf:"bytes,1,opt,name=token"`
 	xxx_hidden_Address     string                 `protobuf:"bytes,2,opt,name=address"`
-	xxx_hidden_DateExpires *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_DateExpired *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expired,json=dateExpired"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
 
 func (x *VouchLeaveLinkResponse) Reset() {
 	*x = VouchLeaveLinkResponse{}
-	mi := &file_app_vouch_proto_msgTypes[13]
+	mi := &file_app_vouch_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1824,7 +2011,7 @@ func (x *VouchLeaveLinkResponse) String() string {
 func (*VouchLeaveLinkResponse) ProtoMessage() {}
 
 func (x *VouchLeaveLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[13]
+	mi := &file_app_vouch_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1849,9 +2036,9 @@ func (x *VouchLeaveLinkResponse) GetAddress() string {
 	return ""
 }
 
-func (x *VouchLeaveLinkResponse) GetDateExpires() *timestamppb.Timestamp {
+func (x *VouchLeaveLinkResponse) GetDateExpired() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return nil
 }
@@ -1864,19 +2051,19 @@ func (x *VouchLeaveLinkResponse) SetAddress(v string) {
 	x.xxx_hidden_Address = v
 }
 
-func (x *VouchLeaveLinkResponse) SetDateExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateExpires = v
+func (x *VouchLeaveLinkResponse) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
 }
 
-func (x *VouchLeaveLinkResponse) HasDateExpires() bool {
+func (x *VouchLeaveLinkResponse) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateExpires != nil
+	return x.xxx_hidden_DateExpired != nil
 }
 
-func (x *VouchLeaveLinkResponse) ClearDateExpires() {
-	x.xxx_hidden_DateExpires = nil
+func (x *VouchLeaveLinkResponse) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
 }
 
 type VouchLeaveLinkResponse_builder struct {
@@ -1887,7 +2074,7 @@ type VouchLeaveLinkResponse_builder struct {
 	// The address it is for, as roster holds it: what the front door mails, and
 	// not what it was asked.
 	Address     string
-	DateExpires *timestamppb.Timestamp
+	DateExpired *timestamppb.Timestamp
 }
 
 func (b0 VouchLeaveLinkResponse_builder) Build() *VouchLeaveLinkResponse {
@@ -1896,7 +2083,7 @@ func (b0 VouchLeaveLinkResponse_builder) Build() *VouchLeaveLinkResponse {
 	_, _ = b, x
 	x.xxx_hidden_Token = b.Token
 	x.xxx_hidden_Address = b.Address
-	x.xxx_hidden_DateExpires = b.DateExpires
+	x.xxx_hidden_DateExpired = b.DateExpired
 	return m0
 }
 
@@ -1910,7 +2097,7 @@ type VouchLeaveRequest struct {
 
 func (x *VouchLeaveRequest) Reset() {
 	*x = VouchLeaveRequest{}
-	mi := &file_app_vouch_proto_msgTypes[14]
+	mi := &file_app_vouch_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1922,7 +2109,7 @@ func (x *VouchLeaveRequest) String() string {
 func (*VouchLeaveRequest) ProtoMessage() {}
 
 func (x *VouchLeaveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[14]
+	mi := &file_app_vouch_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1978,14 +2165,14 @@ type VouchRedeemRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Token       string                 `protobuf:"bytes,1,opt,name=token"`
 	xxx_hidden_Methods     []string               `protobuf:"bytes,10,rep,name=methods"`
-	xxx_hidden_DateExpires *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_DateExpired *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expired,json=dateExpired"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
 
 func (x *VouchRedeemRequest) Reset() {
 	*x = VouchRedeemRequest{}
-	mi := &file_app_vouch_proto_msgTypes[15]
+	mi := &file_app_vouch_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1997,7 +2184,7 @@ func (x *VouchRedeemRequest) String() string {
 func (*VouchRedeemRequest) ProtoMessage() {}
 
 func (x *VouchRedeemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[15]
+	mi := &file_app_vouch_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2022,9 +2209,9 @@ func (x *VouchRedeemRequest) GetMethods() []string {
 	return nil
 }
 
-func (x *VouchRedeemRequest) GetDateExpires() *timestamppb.Timestamp {
+func (x *VouchRedeemRequest) GetDateExpired() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return nil
 }
@@ -2037,19 +2224,19 @@ func (x *VouchRedeemRequest) SetMethods(v []string) {
 	x.xxx_hidden_Methods = v
 }
 
-func (x *VouchRedeemRequest) SetDateExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateExpires = v
+func (x *VouchRedeemRequest) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
 }
 
-func (x *VouchRedeemRequest) HasDateExpires() bool {
+func (x *VouchRedeemRequest) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateExpires != nil
+	return x.xxx_hidden_DateExpired != nil
 }
 
-func (x *VouchRedeemRequest) ClearDateExpires() {
-	x.xxx_hidden_DateExpires = nil
+func (x *VouchRedeemRequest) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
 }
 
 type VouchRedeemRequest_builder struct {
@@ -2062,7 +2249,7 @@ type VouchRedeemRequest_builder struct {
 	// and no wider than the caller.
 	Methods []string
 	// When the delegation stops working. Unset takes the default.
-	DateExpires *timestamppb.Timestamp
+	DateExpired *timestamppb.Timestamp
 }
 
 func (b0 VouchRedeemRequest_builder) Build() *VouchRedeemRequest {
@@ -2071,7 +2258,7 @@ func (b0 VouchRedeemRequest_builder) Build() *VouchRedeemRequest {
 	_, _ = b, x
 	x.xxx_hidden_Token = b.Token
 	x.xxx_hidden_Methods = b.Methods
-	x.xxx_hidden_DateExpires = b.DateExpires
+	x.xxx_hidden_DateExpired = b.DateExpired
 	return m0
 }
 
@@ -2079,12 +2266,16 @@ var File_app_vouch_proto protoreflect.FileDescriptor
 
 const file_app_vouch_proto_rawDesc = "" +
 	"\n" +
-	"\x0fapp/vouch.proto\x12\x06roster\x1a\fapp/me.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"b\n" +
+	"\x0fapp/vouch.proto\x12\x06roster\x1a\fapp/me.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"}\n" +
 	"\bVouchWho\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\fR\x02id\x12\x16\n" +
-	"\x06tenant\x18\x02 \x01(\tR\x06tenant\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\fR\x02id\x12+\n" +
+	"\x06tenant\x18\x05 \x01(\v2\x13.roster.VouchTenantR\x06tenant\x12\x14\n" +
 	"\x05alias\x18\x03 \x01(\tR\x05alias\x12\x18\n" +
-	"\aaddress\x18\x04 \x01(\tR\aaddress\"\xa5\x01\n" +
+	"\aaddress\x18\x04 \x01(\tR\aaddressJ\x04\b\x02\x10\x03\">\n" +
+	"\vVouchTenant\x12\x10\n" +
+	"\x02id\x18\x01 \x01(\fH\x00R\x02id\x12\x16\n" +
+	"\x05alias\x18\x04 \x01(\tH\x00R\x05aliasB\x05\n" +
+	"\x03key\"\xa5\x01\n" +
 	"\n" +
 	"VouchClaim\x12\x16\n" +
 	"\x06tenant\x18\x01 \x01(\fR\x06tenant\x12\x1a\n" +
@@ -2095,21 +2286,19 @@ const file_app_vouch_proto_rawDesc = "" +
 	"\x03who\x18\x01 \x01(\v2\x10.roster.VouchWhoR\x03who\x12\x12\n" +
 	"\x04kind\x18\b \x01(\tR\x04kind\x12\x16\n" +
 	"\x06secret\x18\t \x01(\fR\x06secret\x12\x12\n" +
-	"\x04name\x18\x05 \x01(\tR\x04name\"\xb5\x01\n" +
+	"\x04name\x18\x05 \x01(\tR\x04name\"\xb9\x01\n" +
 	"\vVouchFactor\x12\x12\n" +
 	"\x04kind\x18\b \x01(\tR\x04kind\x12\x12\n" +
-	"\x04name\x18\x05 \x01(\tR\x04name\x12;\n" +
-	"\vdate_locked\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"dateLocked\x12#\n" +
+	"\x04name\x18\x05 \x01(\tR\x04name\x12?\n" +
+	"\rdate_unlocked\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\fdateUnlocked\x12#\n" +
 	"\rcredential_id\x18\t \x01(\tR\fcredentialId\x12\x1c\n" +
 	"\tchallenge\x18\n" +
-	" \x01(\tR\tchallenge\"\x87\x02\n" +
+	" \x01(\tR\tchallenge\"\x8b\x02\n" +
 	"\x13VouchVerifyResponse\x12\x0e\n" +
 	"\x02ok\x18\x01 \x01(\bR\x02ok\x12\x16\n" +
 	"\x06holder\x18\x02 \x01(\fR\x06holder\x12\x16\n" +
-	"\x06tenant\x18\x03 \x01(\fR\x06tenant\x12;\n" +
-	"\vdate_locked\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"dateLocked\x12\x1c\n" +
+	"\x06tenant\x18\x03 \x01(\fR\x06tenant\x12?\n" +
+	"\rdate_unlocked\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\fdateUnlocked\x12\x1c\n" +
 	"\tsatisfied\x18\n" +
 	" \x03(\tR\tsatisfied\x121\n" +
 	"\tavailable\x18\v \x03(\v2\x13.roster.VouchFactorR\tavailable\x12\"\n" +
@@ -2129,32 +2318,32 @@ const file_app_vouch_proto_rawDesc = "" +
 	"\x04name\x18\x05 \x01(\tR\x04name\x12\x18\n" +
 	"\amethods\x18\n" +
 	" \x03(\tR\amethods\x12=\n" +
-	"\fdate_expires\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpires\"\xa7\x01\n" +
+	"\fdate_expired\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\"\xa7\x01\n" +
 	"\x12VouchAcceptRequest\x12(\n" +
 	"\x05claim\x18\x01 \x01(\v2\x12.roster.VouchClaimR\x05claim\x12\x18\n" +
 	"\amethods\x18\x02 \x03(\tR\amethods\x12=\n" +
-	"\fdate_expires\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpires\x12\x0e\n" +
+	"\fdate_expired\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\x12\x0e\n" +
 	"\x02at\x18\x04 \x01(\tR\x02at\"\x81\x02\n" +
 	"\x15VouchDelegateResponse\x127\n" +
 	"\bverified\x18\x01 \x01(\v2\x1b.roster.VouchVerifyResponseR\bverified\x12\x14\n" +
 	"\x05token\x18\n" +
 	" \x01(\tR\x05token\x12=\n" +
-	"\fdate_expires\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpires\x12\x12\n" +
+	"\fdate_expired\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\x12\x12\n" +
 	"\x04link\x18\f \x01(\tR\x04link\x12F\n" +
-	"\x11date_link_expires\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\x0fdateLinkExpires\"u\n" +
+	"\x11date_link_expired\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\x0fdateLinkExpired\"u\n" +
 	"\x10VouchLinkRequest\x12\"\n" +
 	"\x03who\x18\x01 \x01(\v2\x10.roster.VouchWhoR\x03who\x12=\n" +
-	"\fdate_expires\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpires\"h\n" +
+	"\fdate_expired\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\"h\n" +
 	"\x11VouchLinkResponse\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12=\n" +
-	"\fdate_expires\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpires\"U\n" +
+	"\fdate_expired\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\"U\n" +
 	"\x15VouchLeaveLinkRequest\x12\"\n" +
 	"\x03who\x18\x01 \x01(\v2\x10.roster.VouchWhoR\x03who\x12\x18\n" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\"\x87\x01\n" +
 	"\x16VouchLeaveLinkResponse\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x18\n" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\x12=\n" +
-	"\fdate_expires\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpires\"C\n" +
+	"\fdate_expired\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\"C\n" +
 	"\x11VouchLeaveRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x18\n" +
 	"\aconfirm\x18\x02 \x01(\tR\aconfirm\"\x83\x01\n" +
@@ -2162,7 +2351,7 @@ const file_app_vouch_proto_rawDesc = "" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x18\n" +
 	"\amethods\x18\n" +
 	" \x03(\tR\amethods\x12=\n" +
-	"\fdate_expires\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpires2\xb3\x04\n" +
+	"\fdate_expired\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired2\xb3\x04\n" +
 	"\fVouchService\x12A\n" +
 	"\x06Verify\x12\x1a.roster.VouchVerifyRequest\x1a\x1b.roster.VouchVerifyResponse\x12G\n" +
 	"\bDelegate\x12\x1c.roster.VouchDelegateRequest\x1a\x1d.roster.VouchDelegateResponse\x12;\n" +
@@ -2173,68 +2362,70 @@ const file_app_vouch_proto_rawDesc = "" +
 	"\bContinue\x12\x1c.roster.VouchContinueRequest\x1a\x1d.roster.VouchContinueResponse\x12C\n" +
 	"\x06Accept\x12\x1a.roster.VouchAcceptRequest\x1a\x1d.roster.VouchDelegateResponseB&Z\x1fgithub.com/lesomnus/roster/rstr\x92\x03\x02\b\x02b\beditionsp\xe8\a"
 
-var file_app_vouch_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_app_vouch_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_app_vouch_proto_goTypes = []any{
 	(*VouchWho)(nil),               // 0: roster.VouchWho
-	(*VouchClaim)(nil),             // 1: roster.VouchClaim
-	(*VouchVerifyRequest)(nil),     // 2: roster.VouchVerifyRequest
-	(*VouchFactor)(nil),            // 3: roster.VouchFactor
-	(*VouchVerifyResponse)(nil),    // 4: roster.VouchVerifyResponse
-	(*VouchContinueRequest)(nil),   // 5: roster.VouchContinueRequest
-	(*VouchContinueResponse)(nil),  // 6: roster.VouchContinueResponse
-	(*VouchDelegateRequest)(nil),   // 7: roster.VouchDelegateRequest
-	(*VouchAcceptRequest)(nil),     // 8: roster.VouchAcceptRequest
-	(*VouchDelegateResponse)(nil),  // 9: roster.VouchDelegateResponse
-	(*VouchLinkRequest)(nil),       // 10: roster.VouchLinkRequest
-	(*VouchLinkResponse)(nil),      // 11: roster.VouchLinkResponse
-	(*VouchLeaveLinkRequest)(nil),  // 12: roster.VouchLeaveLinkRequest
-	(*VouchLeaveLinkResponse)(nil), // 13: roster.VouchLeaveLinkResponse
-	(*VouchLeaveRequest)(nil),      // 14: roster.VouchLeaveRequest
-	(*VouchRedeemRequest)(nil),     // 15: roster.VouchRedeemRequest
-	(*timestamppb.Timestamp)(nil),  // 16: google.protobuf.Timestamp
-	(*MeLeaveResponse)(nil),        // 17: roster.MeLeaveResponse
+	(*VouchTenant)(nil),            // 1: roster.VouchTenant
+	(*VouchClaim)(nil),             // 2: roster.VouchClaim
+	(*VouchVerifyRequest)(nil),     // 3: roster.VouchVerifyRequest
+	(*VouchFactor)(nil),            // 4: roster.VouchFactor
+	(*VouchVerifyResponse)(nil),    // 5: roster.VouchVerifyResponse
+	(*VouchContinueRequest)(nil),   // 6: roster.VouchContinueRequest
+	(*VouchContinueResponse)(nil),  // 7: roster.VouchContinueResponse
+	(*VouchDelegateRequest)(nil),   // 8: roster.VouchDelegateRequest
+	(*VouchAcceptRequest)(nil),     // 9: roster.VouchAcceptRequest
+	(*VouchDelegateResponse)(nil),  // 10: roster.VouchDelegateResponse
+	(*VouchLinkRequest)(nil),       // 11: roster.VouchLinkRequest
+	(*VouchLinkResponse)(nil),      // 12: roster.VouchLinkResponse
+	(*VouchLeaveLinkRequest)(nil),  // 13: roster.VouchLeaveLinkRequest
+	(*VouchLeaveLinkResponse)(nil), // 14: roster.VouchLeaveLinkResponse
+	(*VouchLeaveRequest)(nil),      // 15: roster.VouchLeaveRequest
+	(*VouchRedeemRequest)(nil),     // 16: roster.VouchRedeemRequest
+	(*timestamppb.Timestamp)(nil),  // 17: google.protobuf.Timestamp
+	(*MeLeaveResponse)(nil),        // 18: roster.MeLeaveResponse
 }
 var file_app_vouch_proto_depIdxs = []int32{
-	16, // 0: roster.VouchClaim.date_authenticated:type_name -> google.protobuf.Timestamp
-	0,  // 1: roster.VouchVerifyRequest.who:type_name -> roster.VouchWho
-	16, // 2: roster.VouchFactor.date_locked:type_name -> google.protobuf.Timestamp
-	16, // 3: roster.VouchVerifyResponse.date_locked:type_name -> google.protobuf.Timestamp
-	3,  // 4: roster.VouchVerifyResponse.available:type_name -> roster.VouchFactor
-	4,  // 5: roster.VouchContinueResponse.verified:type_name -> roster.VouchVerifyResponse
-	0,  // 6: roster.VouchDelegateRequest.who:type_name -> roster.VouchWho
-	16, // 7: roster.VouchDelegateRequest.date_expires:type_name -> google.protobuf.Timestamp
-	1,  // 8: roster.VouchAcceptRequest.claim:type_name -> roster.VouchClaim
-	16, // 9: roster.VouchAcceptRequest.date_expires:type_name -> google.protobuf.Timestamp
-	4,  // 10: roster.VouchDelegateResponse.verified:type_name -> roster.VouchVerifyResponse
-	16, // 11: roster.VouchDelegateResponse.date_expires:type_name -> google.protobuf.Timestamp
-	16, // 12: roster.VouchDelegateResponse.date_link_expires:type_name -> google.protobuf.Timestamp
-	0,  // 13: roster.VouchLinkRequest.who:type_name -> roster.VouchWho
-	16, // 14: roster.VouchLinkRequest.date_expires:type_name -> google.protobuf.Timestamp
-	16, // 15: roster.VouchLinkResponse.date_expires:type_name -> google.protobuf.Timestamp
-	0,  // 16: roster.VouchLeaveLinkRequest.who:type_name -> roster.VouchWho
-	16, // 17: roster.VouchLeaveLinkResponse.date_expires:type_name -> google.protobuf.Timestamp
-	16, // 18: roster.VouchRedeemRequest.date_expires:type_name -> google.protobuf.Timestamp
-	2,  // 19: roster.VouchService.Verify:input_type -> roster.VouchVerifyRequest
-	7,  // 20: roster.VouchService.Delegate:input_type -> roster.VouchDelegateRequest
-	10, // 21: roster.VouchService.Link:input_type -> roster.VouchLinkRequest
-	15, // 22: roster.VouchService.Redeem:input_type -> roster.VouchRedeemRequest
-	12, // 23: roster.VouchService.LeaveLink:input_type -> roster.VouchLeaveLinkRequest
-	14, // 24: roster.VouchService.Leave:input_type -> roster.VouchLeaveRequest
-	5,  // 25: roster.VouchService.Continue:input_type -> roster.VouchContinueRequest
-	8,  // 26: roster.VouchService.Accept:input_type -> roster.VouchAcceptRequest
-	4,  // 27: roster.VouchService.Verify:output_type -> roster.VouchVerifyResponse
-	9,  // 28: roster.VouchService.Delegate:output_type -> roster.VouchDelegateResponse
-	11, // 29: roster.VouchService.Link:output_type -> roster.VouchLinkResponse
-	9,  // 30: roster.VouchService.Redeem:output_type -> roster.VouchDelegateResponse
-	13, // 31: roster.VouchService.LeaveLink:output_type -> roster.VouchLeaveLinkResponse
-	17, // 32: roster.VouchService.Leave:output_type -> roster.MeLeaveResponse
-	6,  // 33: roster.VouchService.Continue:output_type -> roster.VouchContinueResponse
-	9,  // 34: roster.VouchService.Accept:output_type -> roster.VouchDelegateResponse
-	27, // [27:35] is the sub-list for method output_type
-	19, // [19:27] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	1,  // 0: roster.VouchWho.tenant:type_name -> roster.VouchTenant
+	17, // 1: roster.VouchClaim.date_authenticated:type_name -> google.protobuf.Timestamp
+	0,  // 2: roster.VouchVerifyRequest.who:type_name -> roster.VouchWho
+	17, // 3: roster.VouchFactor.date_unlocked:type_name -> google.protobuf.Timestamp
+	17, // 4: roster.VouchVerifyResponse.date_unlocked:type_name -> google.protobuf.Timestamp
+	4,  // 5: roster.VouchVerifyResponse.available:type_name -> roster.VouchFactor
+	5,  // 6: roster.VouchContinueResponse.verified:type_name -> roster.VouchVerifyResponse
+	0,  // 7: roster.VouchDelegateRequest.who:type_name -> roster.VouchWho
+	17, // 8: roster.VouchDelegateRequest.date_expired:type_name -> google.protobuf.Timestamp
+	2,  // 9: roster.VouchAcceptRequest.claim:type_name -> roster.VouchClaim
+	17, // 10: roster.VouchAcceptRequest.date_expired:type_name -> google.protobuf.Timestamp
+	5,  // 11: roster.VouchDelegateResponse.verified:type_name -> roster.VouchVerifyResponse
+	17, // 12: roster.VouchDelegateResponse.date_expired:type_name -> google.protobuf.Timestamp
+	17, // 13: roster.VouchDelegateResponse.date_link_expired:type_name -> google.protobuf.Timestamp
+	0,  // 14: roster.VouchLinkRequest.who:type_name -> roster.VouchWho
+	17, // 15: roster.VouchLinkRequest.date_expired:type_name -> google.protobuf.Timestamp
+	17, // 16: roster.VouchLinkResponse.date_expired:type_name -> google.protobuf.Timestamp
+	0,  // 17: roster.VouchLeaveLinkRequest.who:type_name -> roster.VouchWho
+	17, // 18: roster.VouchLeaveLinkResponse.date_expired:type_name -> google.protobuf.Timestamp
+	17, // 19: roster.VouchRedeemRequest.date_expired:type_name -> google.protobuf.Timestamp
+	3,  // 20: roster.VouchService.Verify:input_type -> roster.VouchVerifyRequest
+	8,  // 21: roster.VouchService.Delegate:input_type -> roster.VouchDelegateRequest
+	11, // 22: roster.VouchService.Link:input_type -> roster.VouchLinkRequest
+	16, // 23: roster.VouchService.Redeem:input_type -> roster.VouchRedeemRequest
+	13, // 24: roster.VouchService.LeaveLink:input_type -> roster.VouchLeaveLinkRequest
+	15, // 25: roster.VouchService.Leave:input_type -> roster.VouchLeaveRequest
+	6,  // 26: roster.VouchService.Continue:input_type -> roster.VouchContinueRequest
+	9,  // 27: roster.VouchService.Accept:input_type -> roster.VouchAcceptRequest
+	5,  // 28: roster.VouchService.Verify:output_type -> roster.VouchVerifyResponse
+	10, // 29: roster.VouchService.Delegate:output_type -> roster.VouchDelegateResponse
+	12, // 30: roster.VouchService.Link:output_type -> roster.VouchLinkResponse
+	10, // 31: roster.VouchService.Redeem:output_type -> roster.VouchDelegateResponse
+	14, // 32: roster.VouchService.LeaveLink:output_type -> roster.VouchLeaveLinkResponse
+	18, // 33: roster.VouchService.Leave:output_type -> roster.MeLeaveResponse
+	7,  // 34: roster.VouchService.Continue:output_type -> roster.VouchContinueResponse
+	10, // 35: roster.VouchService.Accept:output_type -> roster.VouchDelegateResponse
+	28, // [28:36] is the sub-list for method output_type
+	20, // [20:28] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_app_vouch_proto_init() }
@@ -2243,13 +2434,17 @@ func file_app_vouch_proto_init() {
 		return
 	}
 	file_app_me_proto_init()
+	file_app_vouch_proto_msgTypes[1].OneofWrappers = []any{
+		(*vouchTenant_Id)(nil),
+		(*vouchTenant_Alias)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_vouch_proto_rawDesc), len(file_app_vouch_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   16,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -8,9 +8,9 @@ import (
 	"math"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/host"
+	enthost "github.com/lesomnus/roster/internal/ent/host"
 	"github.com/lesomnus/roster/internal/ent/predicate"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -21,7 +21,7 @@ import (
 type HostQuery struct {
 	config
 	ctx        *QueryContext
-	order      []host.OrderOption
+	order      []enthost.OrderOption
 	inters     []Interceptor
 	predicates []predicate.Host
 	withTenant *TenantQuery
@@ -57,7 +57,7 @@ func (_q *HostQuery) Unique(unique bool) *HostQuery {
 }
 
 // Order specifies how the records should be ordered.
-func (_q *HostQuery) Order(o ...host.OrderOption) *HostQuery {
+func (_q *HostQuery) Order(o ...enthost.OrderOption) *HostQuery {
 	_q.order = append(_q.order, o...)
 	return _q
 }
@@ -74,9 +74,9 @@ func (_q *HostQuery) QueryTenant() *TenantQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(host.Table, host.FieldId, selector),
-			sqlgraph.To(tenant.Table, tenant.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, host.TenantTable, host.TenantColumn),
+			sqlgraph.From(enthost.Table, enthost.FieldId, selector),
+			sqlgraph.To(enttenant.Table, enttenant.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, enthost.TenantTable, enthost.TenantColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -92,7 +92,7 @@ func (_q *HostQuery) First(ctx context.Context) (*Host, error) {
 		return nil, err
 	}
 	if len(nodes) == 0 {
-		return nil, &NotFoundError{host.Label}
+		return nil, &NotFoundError{enthost.Label}
 	}
 	return nodes[0], nil
 }
@@ -114,7 +114,7 @@ func (_q *HostQuery) FirstId(ctx context.Context) (id uuid.UUID, err error) {
 		return
 	}
 	if len(ids) == 0 {
-		err = &NotFoundError{host.Label}
+		err = &NotFoundError{enthost.Label}
 		return
 	}
 	return ids[0], nil
@@ -141,9 +141,9 @@ func (_q *HostQuery) Only(ctx context.Context) (*Host, error) {
 	case 1:
 		return nodes[0], nil
 	case 0:
-		return nil, &NotFoundError{host.Label}
+		return nil, &NotFoundError{enthost.Label}
 	default:
-		return nil, &NotSingularError{host.Label}
+		return nil, &NotSingularError{enthost.Label}
 	}
 }
 
@@ -168,9 +168,9 @@ func (_q *HostQuery) OnlyId(ctx context.Context) (id uuid.UUID, err error) {
 	case 1:
 		id = ids[0]
 	case 0:
-		err = &NotFoundError{host.Label}
+		err = &NotFoundError{enthost.Label}
 	default:
-		err = &NotSingularError{host.Label}
+		err = &NotSingularError{enthost.Label}
 	}
 	return
 }
@@ -209,7 +209,7 @@ func (_q *HostQuery) Ids(ctx context.Context) (ids []uuid.UUID, err error) {
 		_q.Unique(true)
 	}
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryIds)
-	if err = _q.Select(host.FieldId).Scan(ctx, &ids); err != nil {
+	if err = _q.Select(enthost.FieldId).Scan(ctx, &ids); err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -273,7 +273,7 @@ func (_q *HostQuery) Clone() *HostQuery {
 	return &HostQuery{
 		config:     _q.config,
 		ctx:        _q.ctx.Clone(),
-		order:      append([]host.OrderOption{}, _q.order...),
+		order:      append([]enthost.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.Host{}, _q.predicates...),
 		withTenant: _q.withTenant.Clone(),
@@ -306,14 +306,14 @@ func (_q *HostQuery) WithTenant(opts ...func(*TenantQuery)) *HostQuery {
 //	}
 //
 //	client.Host.Query().
-//		GroupBy(host.FieldName).
+//		GroupBy(enthost.FieldName).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *HostQuery) GroupBy(field string, fields ...string) *HostGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
 	grbuild := &HostGroupBy{build: _q}
 	grbuild.flds = &_q.ctx.Fields
-	grbuild.label = host.Label
+	grbuild.label = enthost.Label
 	grbuild.scan = grbuild.Scan
 	return grbuild
 }
@@ -328,12 +328,12 @@ func (_q *HostQuery) GroupBy(field string, fields ...string) *HostGroupBy {
 //	}
 //
 //	client.Host.Query().
-//		Select(host.FieldName).
+//		Select(enthost.FieldName).
 //		Scan(ctx, &v)
 func (_q *HostQuery) Select(fields ...string) *HostSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
 	sbuild := &HostSelect{HostQuery: _q}
-	sbuild.label = host.Label
+	sbuild.label = enthost.Label
 	sbuild.flds, sbuild.scan = &_q.ctx.Fields, sbuild.Scan
 	return sbuild
 }
@@ -355,7 +355,7 @@ func (_q *HostQuery) prepareQuery(ctx context.Context) error {
 		}
 	}
 	for _, f := range _q.ctx.Fields {
-		if !host.ValidColumn(f) {
+		if !enthost.ValidColumn(f) {
 			return &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 		}
 	}
@@ -420,7 +420,7 @@ func (_q *HostQuery) loadTenant(ctx context.Context, query *TenantQuery, nodes [
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(tenant.IdIn(ids...))
+	query.Where(enttenant.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -450,7 +450,7 @@ func (_q *HostQuery) sqlCount(ctx context.Context) (int, error) {
 }
 
 func (_q *HostQuery) querySpec() *sqlgraph.QuerySpec {
-	_spec := sqlgraph.NewQuerySpec(host.Table, host.Columns, sqlgraph.NewFieldSpec(host.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewQuerySpec(enthost.Table, enthost.Columns, sqlgraph.NewFieldSpec(enthost.FieldId, field.TypeUuid))
 	_spec.From = _q.sql
 	if unique := _q.ctx.Unique; unique != nil {
 		_spec.Unique = *unique
@@ -459,14 +459,14 @@ func (_q *HostQuery) querySpec() *sqlgraph.QuerySpec {
 	}
 	if fields := _q.ctx.Fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, host.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, enthost.FieldId)
 		for i := range fields {
-			if fields[i] != host.FieldId {
+			if fields[i] != enthost.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
 		if _q.withTenant != nil {
-			_spec.Node.AddColumnOnce(host.FieldTenantId)
+			_spec.Node.AddColumnOnce(enthost.FieldTenantId)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -494,10 +494,10 @@ func (_q *HostQuery) querySpec() *sqlgraph.QuerySpec {
 
 func (_q *HostQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	builder := sql.Dialect(_q.driver.Dialect())
-	t1 := builder.Table(host.Table)
+	t1 := builder.Table(enthost.Table)
 	columns := _q.ctx.Fields
 	if len(columns) == 0 {
-		columns = host.Columns
+		columns = enthost.Columns
 	}
 	selector := builder.Select(t1.Columns(columns...)...).From(t1)
 	if _q.sql != nil {

@@ -10,8 +10,8 @@ import (
 	"uuid"
 
 	"github.com/lesomnus/roster/internal/ent/predicate"
-	"github.com/lesomnus/roster/internal/ent/role"
-	"github.com/lesomnus/roster/internal/ent/teammembership"
+	entrole "github.com/lesomnus/roster/internal/ent/role"
+	entteammembership "github.com/lesomnus/roster/internal/ent/teammembership"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -28,6 +28,26 @@ type TeamMembershipUpdate struct {
 // Where appends a list predicates to the TeamMembershipUpdate builder.
 func (_u *TeamMembershipUpdate) Where(ps ...predicate.TeamMembership) *TeamMembershipUpdate {
 	_u.mutation.Where(ps...)
+	return _u
+}
+
+// SetDateAppointed sets the "date_appointed" field.
+func (_u *TeamMembershipUpdate) SetDateAppointed(v time.Time) *TeamMembershipUpdate {
+	_u.mutation.SetDateAppointed(v)
+	return _u
+}
+
+// SetNillableDateAppointed sets the "date_appointed" field if the given value is not nil.
+func (_u *TeamMembershipUpdate) SetNillableDateAppointed(v *time.Time) *TeamMembershipUpdate {
+	if v != nil {
+		_u.SetDateAppointed(*v)
+	}
+	return _u
+}
+
+// ClearDateAppointed clears the value of the "date_appointed" field.
+func (_u *TeamMembershipUpdate) ClearDateAppointed() *TeamMembershipUpdate {
+	_u.mutation.ClearDateAppointed()
 	return _u
 }
 
@@ -149,7 +169,7 @@ func (_u *TeamMembershipUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(teammembership.Table, teammembership.Columns, sqlgraph.NewFieldSpec(teammembership.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entteammembership.Table, entteammembership.Columns, sqlgraph.NewFieldSpec(entteammembership.FieldId, field.TypeUuid))
 	if ps := _u.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -157,33 +177,42 @@ func (_u *TeamMembershipUpdate) sqlSave(ctx context.Context) (_node int, err err
 			}
 		}
 	}
-	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(teammembership.FieldDateUpdated, field.TypeTime, value)
+	if value, ok := _u.mutation.DateAppointed(); ok {
+		_spec.SetField(entteammembership.FieldDateAppointed, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(teammembership.FieldDateUpdated); ok {
-		_spec.SetField(teammembership.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entteammembership.FieldDateAppointed); ok {
+		_spec.SetField(entteammembership.FieldDateAppointed, field.TypeTime, e)
+	}
+	if _u.mutation.DateAppointedCleared() {
+		_spec.ClearField(entteammembership.FieldDateAppointed, field.TypeTime)
+	}
+	if value, ok := _u.mutation.DateUpdated(); ok {
+		_spec.SetField(entteammembership.FieldDateUpdated, field.TypeTime, value)
+	}
+	if e, ok := _u.mutation.FieldExpr(entteammembership.FieldDateUpdated); ok {
+		_spec.SetField(entteammembership.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(teammembership.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entteammembership.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(teammembership.FieldDateErased); ok {
-		_spec.SetField(teammembership.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entteammembership.FieldDateErased); ok {
+		_spec.SetField(entteammembership.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(teammembership.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entteammembership.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(teammembership.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entteammembership.FieldDateCreated, field.TypeTime)
 	}
 	if _u.mutation.RoleCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   teammembership.RoleTable,
-			Columns: []string{teammembership.RoleColumn},
+			Table:   entteammembership.RoleTable,
+			Columns: []string{entteammembership.RoleColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(role.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entrole.FieldId, field.TypeUuid),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -192,11 +221,11 @@ func (_u *TeamMembershipUpdate) sqlSave(ctx context.Context) (_node int, err err
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   teammembership.RoleTable,
-			Columns: []string{teammembership.RoleColumn},
+			Table:   entteammembership.RoleTable,
+			Columns: []string{entteammembership.RoleColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(role.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entrole.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {
@@ -207,7 +236,7 @@ func (_u *TeamMembershipUpdate) sqlSave(ctx context.Context) (_node int, err err
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{teammembership.Label}
+			err = &NotFoundError{entteammembership.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}
@@ -224,6 +253,26 @@ type TeamMembershipUpdateOne struct {
 	hooks     []Hook
 	mutation  *TeamMembershipMutation
 	modifiers []func(*sql.UpdateBuilder)
+}
+
+// SetDateAppointed sets the "date_appointed" field.
+func (_u *TeamMembershipUpdateOne) SetDateAppointed(v time.Time) *TeamMembershipUpdateOne {
+	_u.mutation.SetDateAppointed(v)
+	return _u
+}
+
+// SetNillableDateAppointed sets the "date_appointed" field if the given value is not nil.
+func (_u *TeamMembershipUpdateOne) SetNillableDateAppointed(v *time.Time) *TeamMembershipUpdateOne {
+	if v != nil {
+		_u.SetDateAppointed(*v)
+	}
+	return _u
+}
+
+// ClearDateAppointed clears the value of the "date_appointed" field.
+func (_u *TeamMembershipUpdateOne) ClearDateAppointed() *TeamMembershipUpdateOne {
+	_u.mutation.ClearDateAppointed()
+	return _u
 }
 
 // SetDateUpdated sets the "date_updated" field.
@@ -357,7 +406,7 @@ func (_u *TeamMembershipUpdateOne) sqlSave(ctx context.Context) (_node *TeamMemb
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(teammembership.Table, teammembership.Columns, sqlgraph.NewFieldSpec(teammembership.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entteammembership.Table, entteammembership.Columns, sqlgraph.NewFieldSpec(entteammembership.FieldId, field.TypeUuid))
 	id, ok := _u.mutation.Id()
 	if !ok {
 		return nil, &ValidationError{Name: "id", err: errors.New(`ent: missing "TeamMembership.id" for update`)}
@@ -365,12 +414,12 @@ func (_u *TeamMembershipUpdateOne) sqlSave(ctx context.Context) (_node *TeamMemb
 	_spec.Node.Id.Value = id
 	if fields := _u.fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, teammembership.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entteammembership.FieldId)
 		for _, f := range fields {
-			if !teammembership.ValidColumn(f) {
+			if !entteammembership.ValidColumn(f) {
 				return nil, &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 			}
-			if f != teammembership.FieldId {
+			if f != entteammembership.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, f)
 			}
 		}
@@ -382,33 +431,42 @@ func (_u *TeamMembershipUpdateOne) sqlSave(ctx context.Context) (_node *TeamMemb
 			}
 		}
 	}
-	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(teammembership.FieldDateUpdated, field.TypeTime, value)
+	if value, ok := _u.mutation.DateAppointed(); ok {
+		_spec.SetField(entteammembership.FieldDateAppointed, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(teammembership.FieldDateUpdated); ok {
-		_spec.SetField(teammembership.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entteammembership.FieldDateAppointed); ok {
+		_spec.SetField(entteammembership.FieldDateAppointed, field.TypeTime, e)
+	}
+	if _u.mutation.DateAppointedCleared() {
+		_spec.ClearField(entteammembership.FieldDateAppointed, field.TypeTime)
+	}
+	if value, ok := _u.mutation.DateUpdated(); ok {
+		_spec.SetField(entteammembership.FieldDateUpdated, field.TypeTime, value)
+	}
+	if e, ok := _u.mutation.FieldExpr(entteammembership.FieldDateUpdated); ok {
+		_spec.SetField(entteammembership.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(teammembership.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entteammembership.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(teammembership.FieldDateErased); ok {
-		_spec.SetField(teammembership.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entteammembership.FieldDateErased); ok {
+		_spec.SetField(entteammembership.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(teammembership.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entteammembership.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(teammembership.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entteammembership.FieldDateCreated, field.TypeTime)
 	}
 	if _u.mutation.RoleCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   teammembership.RoleTable,
-			Columns: []string{teammembership.RoleColumn},
+			Table:   entteammembership.RoleTable,
+			Columns: []string{entteammembership.RoleColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(role.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entrole.FieldId, field.TypeUuid),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -417,11 +475,11 @@ func (_u *TeamMembershipUpdateOne) sqlSave(ctx context.Context) (_node *TeamMemb
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   teammembership.RoleTable,
-			Columns: []string{teammembership.RoleColumn},
+			Table:   entteammembership.RoleTable,
+			Columns: []string{entteammembership.RoleColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(role.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entrole.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {
@@ -435,7 +493,7 @@ func (_u *TeamMembershipUpdateOne) sqlSave(ctx context.Context) (_node *TeamMemb
 	_spec.ScanValues = _node.scanValues
 	if err = sqlgraph.UpdateNode(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{teammembership.Label}
+			err = &NotFoundError{entteammembership.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}

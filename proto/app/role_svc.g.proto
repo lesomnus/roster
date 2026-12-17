@@ -5,6 +5,7 @@ import "app/group_svc.g.proto";
 import "app/role.proto";
 import "app/site_svc.g.proto";
 import "google/protobuf/timestamp.proto";
+import "orm.proto";
 import "patch/patch.proto";
 import "roster/payday/holder_svc.g.proto";
 import "roster/payday/tenant_svc.g.proto";
@@ -108,8 +109,6 @@ service BindingService {
   rpc Get(BindingGetRequest) returns (Binding);
   // Patch updates an existing Binding
   rpc Patch(BindingPatchRequest) returns (Binding);
-  // Apply applies a patch document to an existing Binding
-  rpc Apply(BindingApplyRequest) returns (Binding);
   // Erase deletes a Binding
   rpc Erase(BindingRef) returns (BindingEraseResponse);
   // List reads Bindings a page at a time.
@@ -117,7 +116,7 @@ service BindingService {
 }
 
 message RoleAddRequest {
-  bytes id = 1;
+  bytes id = 1 [(orm.field) = {type: TYPE_UUID}];
   TenantRef tenant = 2;
   SiteRef site = 3;
   string alias = 4 [features.field_presence = IMPLICIT];
@@ -125,6 +124,7 @@ message RoleAddRequest {
   string desc = 6 [features.field_presence = IMPLICIT];
   map<string, string> labels = 7;
   repeated string methods = 8;
+  HolderRef app = 9;
   google.protobuf.Timestamp date_created = 15;
 }
 
@@ -135,7 +135,7 @@ message RoleGetRequest {
 
 message RoleRef {
   oneof key {
-    bytes id = 1;
+    bytes id = 1 [(orm.field) = {type: TYPE_UUID}];
     RoleRefBySlug slug = 4;
   }
 }
@@ -154,6 +154,7 @@ message RoleSelect {
   bool desc = 6;
   bool labels = 7;
   bool methods = 8;
+  HolderSelect app = 9;
   bool date_updated = 13;
   bool date_erased = 14;
   bool date_created = 15;
@@ -217,6 +218,16 @@ message RoleListRequest {
   // from the other end. A cursor is of the way it was read, so the next page
   // carries on that way, and one of the other way is refused.
   bool reverse = 4 [features.field_presence = IMPLICIT];
+
+  // Which fields of each row to answer with, and which edges filled and how
+  // deep, as a Get's select says it. Unset is what a list answers without
+  // one. Each row is read as a Get of it with this select would read it, each
+  // edge through what the caller may see of its entity; a list costs one
+  // read for the rows and one for each edge selected, at any depth, however
+  // many rows the page holds.
+  //
+  // Field 6 in every entity: 5 is the order's, declared or not.
+  RoleSelect select = 6;
 }
 
 message RoleListResponse {
@@ -236,6 +247,7 @@ message RoleFilter {
   RoleRef ref = 1;
   TenantRef tenant = 2;
   SiteRef site = 3;
+  HolderRef app = 4;
 }
 
 message RoleWidenRequest {
@@ -264,8 +276,9 @@ message RoleHandsOverRequest {
 }
 
 message RoleHandsOverResponse {
-  // One for each grant the methods reach, in the order of the page. Empty is
-  // a list that means what it says.
+  // One for each grant the methods reach, in the order of the page, or one
+  // alone where a method is all of roster. Empty is a list that means what it
+  // says.
   repeated RoleHandedOver grants = 8;
 }
 
@@ -295,8 +308,13 @@ message RoleHandedOver {
   // keys a sentence of its own by.
   string grant = 4 [features.field_presence = IMPLICIT];
 
-  // Which of the methods asked about reach it, as they were written -- so
-  // `/roster.*/*` is answered here for every grant it covers.
+  // Its own methods that those asked about cover, by their whole names: a
+  // pattern is not what the grant reads as, so `/roster.CredentialService/*`
+  // is answered `CredentialService/Issue`, `/Enrol` and `/Unlock` here. For
+  // the grant that is a pattern (`a-pattern`), the patterns asked about, as
+  // they were written. A method that covers every grant of the page --
+  // `/roster.*/*` -- is answered that one grant alone, which says how many
+  // others it holds.
   repeated string methods = 8;
 
   // What it reads as: *may send recovery links*.
@@ -307,11 +325,12 @@ message RoleHandedOver {
 }
 
 message BindingAddRequest {
-  bytes id = 1;
+  bytes id = 1 [(orm.field) = {type: TYPE_UUID}];
   RoleRef role = 2;
   SiteRef site = 3;
   HolderRef holder = 8;
   GroupRef group = 9;
+  HolderRef app = 10;
   map<string, string> labels = 7;
   google.protobuf.Timestamp date_created = 15;
 }
@@ -323,7 +342,7 @@ message BindingGetRequest {
 
 message BindingRef {
   oneof key {
-    bytes id = 1;
+    bytes id = 1 [(orm.field) = {type: TYPE_UUID}];
   }
 }
 
@@ -333,6 +352,7 @@ message BindingSelect {
   SiteSelect site = 3;
   HolderSelect holder = 8;
   GroupSelect group = 9;
+  HolderSelect app = 10;
   bool labels = 7;
   bool date_updated = 13;
   bool date_erased = 14;
@@ -356,11 +376,6 @@ message BindingPatchRequest {
   // refused rather than assumed, because an unset field cannot be told
   // apart from a caller who never considered locking at all.
   bool date_updated_force = 27;
-}
-
-message BindingApplyRequest {
-  BindingRef ref = 1;
-  patch.Patch patch = 2;
 }
 
 message BindingEraseResponse {
@@ -393,6 +408,16 @@ message BindingListRequest {
   // from the other end. A cursor is of the way it was read, so the next page
   // carries on that way, and one of the other way is refused.
   bool reverse = 4 [features.field_presence = IMPLICIT];
+
+  // Which fields of each row to answer with, and which edges filled and how
+  // deep, as a Get's select says it. Unset is what a list answers without
+  // one. Each row is read as a Get of it with this select would read it, each
+  // edge through what the caller may see of its entity; a list costs one
+  // read for the rows and one for each edge selected, at any depth, however
+  // many rows the page holds.
+  //
+  // Field 6 in every entity: 5 is the order's, declared or not.
+  BindingSelect select = 6;
 }
 
 message BindingListResponse {
@@ -414,4 +439,5 @@ message BindingFilter {
   HolderRef holder = 3;
   GroupRef group = 4;
   SiteRef site = 5;
+  HolderRef app = 6;
 }

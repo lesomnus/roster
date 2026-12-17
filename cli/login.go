@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -32,6 +34,7 @@ import (
 	"github.com/lesomnus/roster/cmd"
 	"github.com/lesomnus/roster/login"
 	rstr "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/core"
 	"github.com/lesomnus/roster/server/front"
 	"github.com/lesomnus/roster/server/keys"
 )
@@ -49,7 +52,9 @@ func NewCmdLogin(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 		Name:  "login",
 		Brief: "the Login App, for a deployment with Hydra in front",
 
-		Commands: xli.Commands{newCmdLoginServe(l, c), newCmdLoginProvision(c), newCmdLoginDoctor(l, c)},
+		Commands: xli.Commands{newCmdLoginServe(l, c), newCmdLoginProvision(c), newCmdLoginDoctor(l, c), newCmdLoginMethods(c)},
+
+		Handler: xli.RequireSubcommand(),
 	}
 }
 
@@ -64,11 +69,11 @@ func newCmdLoginServe(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 			cfg.Bind(l, &c.Login.Roster, &flg.String{Name: "roster", Brief: "roster's data plane, gRPC: host:port"}),
 			cfg.Bind(l, &c.Login.Insecure, &flg.Switch{Name: "insecure", Brief: "dial roster without TLS"}),
 			cfg.Bind(l, &c.Login.Hydra.Admin, &flg.String{Name: "hydra", Brief: "Hydra's admin API, e.g. http://hydra:4445. Private: anybody who reaches it can sign anybody in as anybody"}),
-			cfg.Bind(l, &c.Login.Key, &flg.String{Name: "key", Brief: "this app's one deployment key (rk_…), or a reference to it: env:NAME, file:PATH"}),
+			cfg.BindText(l, &c.Login.DeploymentKey, &flg.String{Name: "deployment-key", Brief: "this app's one deployment key: rk_…, or one reference as the whole value, '${file:/run/key}' or '${env:NAME}' in single quotes"}),
 			cfg.Bind(l, &c.Login.Consent, &flg.String{Name: "consent", Brief: "what the consent hop does: skip (grant what the client asked for; the default) or ask (draw a screen)"}),
 			cfg.Bind(l, &c.Login.Base, &flg.String{Name: "base", Brief: "this app's public origin, registered with every provider as the redirect. One for the whole app"}),
-			cfg.Bind(l, &c.Login.Enrol, &flg.String{Name: "enrol", Brief: "who a provider may sign in: invited (only somebody already linked), expected (somebody entered by address), enrolling (anybody)"}),
-			cfg.Bind(l, &c.Login.Seal, &flg.Strings{Name: "seal", Brief: "the key sessions are sealed under, as env:NAME; repeat to rotate"}),
+			cfg.Bind(l, &c.Login.Enrol, &flg.String{Name: "enrol", Brief: "who a provider may sign in: invited (only somebody already linked), expected (somebody entered by address), domains (and anybody the tenant's own directory vouches for at its mail domains), enrolling (anybody); a tenant may narrow it (config.enrol)"}),
+			cfg.BindFunc(l, &c.Login.Seal, &flg.Strings{Name: "seal", Brief: "the key sessions are sealed under, 32 bytes base64, or one reference to it as the whole value, '${env:NAME}' or '${file:/path}' in single quotes; repeat to rotate"}, tokensOf),
 			cfg.Bind(l, &c.Login.InsecureCookie, &flg.Switch{Name: "insecure-cookie", Brief: "drop Secure from the cookies, for plain http in development"}),
 			cfg.Bind(l, &c.Login.Page.Dir, &flg.String{Name: "static", Brief: "the built sign-in page (ts/dist/login)"}),
 		},
@@ -83,10 +88,6 @@ func newCmdLoginServe(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 			// The block, with the flags bound above already in it.
 			lc := c.Login
 
-			// A reference or the token itself, which is what `secretRef` decides:
-			// a configuration file is committed and a key is a secret, so the
-			// file says `env:NAME` and a flag may say the thing.
-			//
 			// One key rather than one per tenant, and that removes the whole of
 			// `minted`: the file a per-tenant key lived in could be absent on a
 			// first start -- a fresh volume has no customers, so
@@ -94,11 +95,12 @@ func newCmdLoginServe(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 			// come up, so the customer could never be made. An `rk_` is the
 			// **control plane's** and needs no customer to exist, so it can be
 			// minted on an empty deployment and there is no cycle to break.
-			if lc.Key == "" {
-				return errors.New("--key (or login.key): this app's one deployment key")
+			if lc.DeploymentKey.IsZero() {
+				return errors.New("--deployment-key (or login.deployment_key): this app's one deployment key")
 			}
-			if lc.Key, err = tokenOrRef(lc.Key); err != nil {
-				return fmt.Errorf("login.key: %w", err)
+			key, err := lc.DeploymentKey.Value()
+			if err != nil {
+				return fmt.Errorf("login.deployment_key: %w", err)
 			}
 			// A **deployment** key, and an `rt_` is refused at start rather
 			// than at somebody's first sign-in.
@@ -110,8 +112,8 @@ func newCmdLoginServe(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 			// key it is. Here rather than in `login.New`, because the prefix is a
 			// fact `server/keys` owns and that app may import no server package
 			// but `server/front`.
-			if !strings.HasPrefix(lc.Key, keys.PrefixDeployment) {
-				return fmt.Errorf("login.key (--key): a deployment key (%s…), and this is not one",
+			if !strings.HasPrefix(key, keys.PrefixDeployment) {
+				return fmt.Errorf("login.deployment_key (--deployment-key): a deployment key (%s…), and this is not one",
 					keys.PrefixDeployment)
 			}
 
@@ -122,7 +124,7 @@ func newCmdLoginServe(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 				lc.Addr = ":8091"
 			}
 
-			return serveLogin(ctx, lc)
+			return serveLogin(ctx, lc, key)
 		}),
 	}
 }
@@ -136,7 +138,7 @@ func newCmdLoginServe(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 // cannot exist before this deployment has run once: minting one takes a tenant,
 // and a customer is made afterwards. So a deployment either does it by hand and
 // keeps the answer in a Secret, or runs this beside the process -- in the same
-// pod, on the same volume, before the server -- and points `login.key` at the
+// pod, on the same volume, before the server -- and points `login.deployment_key` at the
 // file it writes.
 //
 // The second is better than a Secret and not only shorter. The key never leaves
@@ -168,7 +170,7 @@ func newCmdLoginServe(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 func newCmdLoginProvision(c *cmd.Config) *xli.Command {
 	return &xli.Command{
 		Name:  "provision",
-		Brief: "mint this deployment's own Login App key into a file, for `login.key: file:…`",
+		Brief: "mint this deployment's own Login App key into a file, for `login.deployment_key: ${file:…}`",
 
 		Flags: flg.Flags{
 			&flg.String{Name: "out", Brief: "the directory to write login-app.key into; /run/roster-login if empty"},
@@ -183,11 +185,14 @@ func newCmdLoginProvision(c *cmd.Config) *xli.Command {
 				return err
 			}
 
-			s, err := built(ctx, *c)
+			s, err := unnamed(ctx, *c)
 			if err != nil {
 				return err
 			}
 			defer s.Close()
+			if err := namedTooEarly(ctx, c, s); err != nil {
+				return err
+			}
 
 			// The schema, said the way `serve` says it. This runs **before**
 			// the server on a fresh volume -- that is the whole point of it --
@@ -195,7 +200,7 @@ func newCmdLoginProvision(c *cmd.Config) *xli.Command {
 			// were would fail on exactly the first boot it exists for.
 			// `db.migrate: false` is a deployment saying this process may not
 			// alter tables, and it is answered here rather than worked around.
-			if err := ready(ctx, s, c.Db); err != nil {
+			if err := ready(told(ctx, cl), s, c.Db, "data"); err != nil {
 				return err
 			}
 
@@ -212,18 +217,23 @@ func newCmdLoginProvision(c *cmd.Config) *xli.Command {
 			// and what the rig reports is `timed out waiting for the condition`
 			// about a Deployment. Which is how this was found.
 			if s.Control != nil {
-				if err := ready(ctx, s.Control, c.Control.Db); err != nil {
+				if err := ready(told(ctx, cl), s.Control, c.Control.Db, "control"); err != nil {
 					return err
 				}
+			}
+
+			// Who `--as` names, now that both planes are this build's shape.
+			if _, err := namedAt(ctx, c, s); err != nil {
+				return err
 			}
 
 			// What the role of the app's holder in each tenant allows, which is
 			// [LoginMethods] plus the one grant a policy asks for -- and not
 			// what the key is allowed as itself, which is [LoginResolving] and
-			// is `provisionKey`'s. `enrolling` makes people, and making people
-			// is wider than signing them in -- so it is granted only where a
-			// deployment wrote `login.enrol: enrolling` down, and never by
-			// default.
+			// is `provisionKey`'s. `enrolling` and `domains` make people, and
+			// making people is wider than signing them in -- so it is granted
+			// only where a deployment wrote one of them down as `login.enrol`,
+			// and never by default.
 			methods := loginMethodsFor(c.Login.Enrol)
 
 			// The key first, because it is the half that needs no customer.
@@ -234,7 +244,7 @@ func newCmdLoginProvision(c *cmd.Config) *xli.Command {
 			// customer existed, the server would not start without the files, and
 			// the customer could not be made without the server. `deploy/` hit
 			// exactly that on its first run against an empty cluster.
-			_, borrower, err := provisionKey(ctx, s, out)
+			_, borrower, err := provisionKey(ctx, s, loginResolvingFor(c.Login), out)
 			if err != nil {
 				return err
 			}
@@ -259,7 +269,7 @@ func newCmdLoginProvision(c *cmd.Config) *xli.Command {
 			if n == 0 {
 				fmt.Fprintln(os.Stderr,
 					"roster: no tenant has a `Host` row yet, so there is nobody to front."+
-						" A tenant registers a name and this runs again on the next start.")
+						" The write that gives a tenant its first name nominates it.")
 			}
 
 			return nil
@@ -270,8 +280,9 @@ func newCmdLoginProvision(c *cmd.Config) *xli.Command {
 // newCmdLoginDoctor is the check a deployment runs before anybody clicks
 // anything, and `login/doctor.go` says at length what it is for.
 //
-// It exits **1** when something is broken, so a Job that runs it fails rather
-// than logging into a stream nobody reads. Fragile findings are printed and do
+// It exits **3** when something is broken, so a Job that runs it fails rather
+// than logging into a stream nobody reads, and tells a finding from a doctor
+// that could not ask (1). Fragile findings are printed and do
 // not fail: they are things that work, and a deployment that has decided to
 // live with one should not have a red sync forever.
 func newCmdLoginDoctor(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
@@ -316,8 +327,29 @@ func newCmdLoginDoctor(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 			// to read a pass that did not happen, which is `--public`'s
 			// arrangement one field over.
 			var whose login.Whose
+			// And every name of the deployment, for `login.callbacks`: which
+			// callbacks a client should list, and which it lists at a name
+			// nobody has. Nil where roster cannot be reached, which is said.
+			var names []string
+			reached := false
 			if s, err := built(ctx, *c); err == nil {
 				defer s.Close()
+				if len(c.Login.Callbacks) > 0 {
+					after := ""
+					for {
+						res, err := s.Ungated.Host().List(ctx, rstr.HostListRequest_builder{After: after}.Build())
+						if err != nil {
+							return err
+						}
+						for _, v := range res.GetItems() {
+							names = append(names, v.GetName())
+						}
+						if after = res.GetNext(); after == "" {
+							break
+						}
+					}
+				}
+				reached = true
 				whose = func(ctx context.Context, host string) (string, error) {
 					res, err := front.New(s.Ungated).WhoseHost(ctx, rstr.FrontWhoseHostRequest_builder{Host: host}.Build())
 					if err != nil {
@@ -339,6 +371,22 @@ func newCmdLoginDoctor(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 			if err != nil {
 				return err
 			}
+			if len(c.Login.Callbacks) > 0 {
+				if reached {
+					more, err := login.DoctorCallbacks(ctx, at, nil, callbacksOf(c.Login.Callbacks), names)
+					if err != nil {
+						return err
+					}
+					found = append(found, more...)
+				} else {
+					found = append(found, login.Finding{
+						Severity: login.Fragile,
+						What:     "login.callbacks is not checked against the deployment's names",
+						Costs:    "this run cannot reach roster, so which callbacks a client should list is unchecked",
+					})
+				}
+				sort.SliceStable(found, func(i, j int) bool { return found[i].Severity < found[j].Severity })
+			}
 
 			broken := 0
 			for _, f := range found {
@@ -359,7 +407,7 @@ func newCmdLoginDoctor(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 				return nil
 			}
 
-			return fmt.Errorf("%d thing(s) here cannot sign anybody in", broken)
+			return finding(fmt.Errorf("%d thing(s) here cannot sign anybody in", broken))
 		}),
 	}
 }
@@ -391,11 +439,12 @@ func newCmdLoginDoctor(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 // with the identity that vouched for it.
 //
 // **`HolderService.Add` is not here, and that is the point of the list.** It is
-// what `enrol: enrolling` needs, and making people is a wider grant than
-// signing them in: a key that holds it can write a row into an tenant's
-// tenant for anybody a directory will vouch for. `provision` adds it when --
-// and only when -- a deployment has written `login.enrol: enrolling` down, so
-// the grant follows a line somebody typed rather than a default.
+// what `enrol: enrolling` and `enrol: domains` need, and making people is a
+// wider grant than signing them in: a key that holds it can write a row into an
+// tenant's tenant for anybody a directory will vouch for. `provision` adds it
+// when -- and only when -- a deployment has written one of those two down as
+// `login.enrol`, so the grant follows a line somebody typed rather than a
+// default.
 //
 // `enrol: expected`, which admits the people an tenant entered and nobody
 // else, needs nothing beyond this list: it reads an `Email` row and writes an
@@ -414,9 +463,24 @@ var LoginMethods = append([]string{
 	rstr.DelegationService_Revoke_FullMethodName,
 	rstr.ConnectionService_Get_FullMethodName,
 	rstr.ConnectionService_List_FullMethodName,
+
+	// The client secret a connection keeps, asked at the exchange it is spent
+	// in and kept by nothing (`arrives`, `Connection.secret`). Held always,
+	// like `Fill`: whether a connection keeps one is each tenant's, and what it
+	// answers goes to the issuer the tenant named and nowhere else.
+	rstr.ConnectionService_Reveal_FullMethodName,
+
 	rstr.IdentityService_Get_FullMethodName,
 	rstr.IdentityService_Add_FullMethodName,
 	rstr.EmailService_Get_FullMethodName,
+
+	// Whether an address's domain is one of the tenant's and routes to the
+	// connection somebody arrived through, which is what a tenant at
+	// `config.enrol: domains` makes a stranger a person by
+	// (`arrives.Domains`). Held always, because which policy applies is each
+	// tenant's to narrow; it answers about the tenant the caller is narrowed
+	// to and no other (`server/front`).
+	rstr.FrontService_WhereFrom_FullMethodName,
 
 	// Whether the person an invitation names has arrived yet: an address an
 	// operator entered admits somebody only while they have no way in
@@ -479,6 +543,63 @@ var LoginResolving = []string{
 	rstr.SyncService_Watch_FullMethodName,
 }
 
+// loginResolvingFor is what the key is allowed as itself under the `login:`
+// block `c`: [LoginResolving], and `HostService/List` where `login.callbacks`
+// says something, as `enrol` adds `HolderService/Add` to the role -- every
+// `Host` name of the deployment, which the callbacks at the issuer are added
+// at (`login/callbacks.go`), read as the key and of every tenant at once, and
+// held by no key that does not add them. The key is minted again by every
+// `provision` and every start, so a deployment upgraded has it.
+func loginResolvingFor(c cmd.LoginConfig) []string {
+	vs := slices.Clone(LoginResolving)
+	if len(c.Callbacks) > 0 {
+		vs = append(vs, rstr.HostService_List_FullMethodName)
+	}
+
+	return vs
+}
+
+// LoginTenantMethods is what the nominee's role holds for a Login App told
+// which tenants it serves (`login.tenants`), under the enrolment policy
+// `enrol`: what a flow calls ([loginMethodsFor]), and the two calls the key
+// otherwise makes as itself ([LoginResolving]), which such an app makes as the
+// nominee instead. Its key holds nothing of its own.
+func LoginTenantMethods(enrol string) []string {
+	return append(loginMethodsFor(enrol), LoginResolving...)
+}
+
+// newCmdLoginMethods is `roster login methods`: the list a Login App's role in
+// a tenant has to hold, one method a line, for the `--allow` of `roster app
+// install` -- so that a deployment installing a door by hand types no list
+// from memory, and the manual cannot say one the release does not call.
+func newCmdLoginMethods(c *cmd.Config) *xli.Command {
+	return &xli.Command{
+		Name:  "methods",
+		Brief: "print what the Login App's role in a tenant holds, one method a line; --tenants for a door that serves the tenants login.tenants names",
+
+		Flags: flg.Flags{
+			&flg.Switch{Name: "tenants", Brief: "for a door told which tenants it serves (login.tenants), whose role also holds what its key would otherwise ask as itself"},
+		},
+
+		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
+			// The enrolment policy as `login provision` reads it, since
+			// `enrolling` and `domains` add the one method that makes people.
+			if _, err := arrives.ParseEnrol(c.Login.Enrol); err != nil {
+				return fmt.Errorf("login.enrol: %w", err)
+			}
+			vs := loginMethodsFor(c.Login.Enrol)
+			if tenants, _ := flg.Find[bool](cl, "tenants"); tenants {
+				vs = LoginTenantMethods(c.Login.Enrol)
+			}
+			for _, v := range vs {
+				cl.Println(v)
+			}
+
+			return nil
+		}),
+	}
+}
+
 // provisionKey mints the one credential this app holds, into a file.
 //
 // A **deployment** key, on a control-plane holder, which is the change #36 is:
@@ -491,8 +612,11 @@ var LoginResolving = []string{
 // key's alias is unique per holder and cannot be read back, so the row from the
 // last run is of no use to anybody and is one more thing that would answer if it
 // leaked. A restart is a rotation.
-func provisionKey(ctx context.Context, s *cmd.Server, out string) (string, pdid.Id, error) {
-	return provisionDeploymentKey(ctx, s, provisioned, LoginResolving, out)
+//
+// `methods` is what the key is allowed as itself: [LoginResolving], and what
+// the deployment's `login:` block adds to it ([loginResolvingFor]).
+func provisionKey(ctx context.Context, s *cmd.Server, methods []string, out string) (string, pdid.Id, error) {
+	return provisionDeploymentKey(ctx, s, provisioned, methods, out)
 }
 
 // provisionDeploymentKey mints the one deployment key a roster-hosted app holds,
@@ -538,9 +662,12 @@ func provisionDeploymentKey(ctx context.Context, s *cmd.Server, alias string, me
 }
 
 // loginMethodsFor is what the nominated holder's role allows: [LoginMethods],
-// plus the one grant a policy asks for. `enrolling` makes people, and making
-// people is wider than signing them in -- so it is granted only where a
-// deployment wrote `login.enrol: enrolling` down, and never by default.
+// plus the one grant a policy asks for. `enrolling` and `domains` make people,
+// and making people is wider than signing them in -- so it is granted only
+// where a deployment wrote one of them down as `login.enrol`, and never by
+// default. A tenant's own `config.enrol` narrows what the front door does and
+// grants nothing: it is read at the sign-in, and never widens the front
+// door's (`arrives.Tenanted`).
 func loginMethodsFor(enrol string) []string {
 	return policyMethods(LoginMethods, enrol)
 }
@@ -550,7 +677,7 @@ func loginMethodsFor(enrol string) []string {
 // same word in both.
 func policyMethods(own []string, enrol string) []string {
 	vs := append([]string{}, own...)
-	if enrol == "enrolling" {
+	if enrol == "enrolling" || enrol == "domains" {
 		vs = append(vs, rstr.HolderService_Add_FullMethodName)
 	}
 
@@ -595,15 +722,9 @@ func nominate(ctx context.Context, s *cmd.Server, methods []string, borrower pdi
 
 // nominateAs is [nominate] for the roster-hosted app called `alias`: a holder of
 // that name in each tenant with a name, its role, one binding, and the
-// nomination for `borrower`.
+// nomination for `borrower`. Each tenant's is [nominateIn], which a tenant's
+// first name also asks for, in the write that gives it (`cli/complete.go`).
 func nominateAs(ctx context.Context, s *cmd.Server, alias string, methods []string, borrower pdid.Id, declaredBy string) (int, error) {
-	// Every row below is the configuration's: it is written because the
-	// deployment turned this front door on, and rewritten at every start. So
-	// each carries the label that makes it read-only to anybody reaching it
-	// through a port (`server/core/declared.go`) -- a tenant ending the Login
-	// App's nomination was everybody's sign-in stopping until the next deploy.
-	labels := map[string]string{cmd.Declared: declaredBy}
-
 	tenants, err := tenantsWithNames(ctx, s)
 	if err != nil {
 		return 0, err
@@ -611,80 +732,120 @@ func nominateAs(ctx context.Context, s *cmd.Server, alias string, methods []stri
 
 	n := 0
 	for _, t := range tenants {
-		at := rstr.TenantRef_builder{Id: t.Bytes()}.Build()
-
-		tn, err := s.Ungated.Tenant().Get(ctx, rstr.TenantGetRequest_builder{
-			Ref:    at,
-			Select: rstr.TenantSelect_builder{Alias: z.Ptr(true), DateDestroyed: z.Ptr(true)}.Build(),
-		}.Build())
+		in, err := nominateIn(ctx, s, t, alias, methods, borrower, declaredBy, toStderr)
 		if err != nil {
 			return n, err
 		}
-		name := tn.GetAlias()
-
-		// A row of the same name that is somebody else's is said and the
-		// tenant skipped, rather than failing the run: this is an init
-		// container, and one that fails is every tenant's sign-in down because
-		// one tenant named somebody `login-app`.
-		skip := func(why string) {
-			fmt.Fprintf(os.Stderr, "roster: %s: not answering @%s's key as @%s/%s: %s.\n", name, alias, name, alias, why)
+		if in {
+			n++
 		}
-
-		// And a tenant that is being destroyed, for the same reason. Its
-		// names are the last of it to go, so one whose destruction is under
-		// way -- or that an operator holds half way -- is still walked here,
-		// and nothing is written into a tenant that is gone: this made a
-		// person there at every start, and refused, it would stop the run
-		// (#279). A closed tenant is not this, and is provisioned as it was:
-		// restored, its people sign in at once.
-		if tn.GetDateDestroyed() != nil {
-			skip("the tenant is destroyed, and nothing is written into one that is gone")
-			continue
-		}
-
-		// Whose the rows of this name are, asked before anything is written:
-		// the holder is looked at and not yet made or marked ([holderFound]).
-		found, err := holderFound(ctx, s, at, alias)
-		if err != nil {
-			return n, fmt.Errorf("%s: %w", name, err)
-		}
-		existing, err := roleNamed(ctx, s, at, alias)
-		if err != nil {
-			return n, fmt.Errorf("%s: %w", name, err)
-		}
-		why, err := somebodys(ctx, s, name, alias, found, existing)
-		if err != nil {
-			return n, fmt.Errorf("%s: %w", name, err)
-		}
-		if why != "" {
-			skip(why)
-			continue
-		}
-
-		who, _, err := holderNamed(ctx, s, at, alias, labels)
-		if err != nil {
-			return n, fmt.Errorf("%s: %w", name, err)
-		}
-		role, err := ensureRoleNamed(ctx, s, at, alias, methods, labels)
-		if err != nil {
-			return n, fmt.Errorf("%s: %w", name, err)
-		}
-		if err := ensureBinding(ctx, s, role, who, labels); err != nil {
-			return n, fmt.Errorf("%s: %w", name, err)
-		}
-
-		changed, err := ensureNominated(ctx, s, at, borrower, who, alias, labels)
-		if err != nil {
-			return n, fmt.Errorf("%s: %w", name, err)
-		}
-		if changed {
-			fmt.Fprintf(os.Stderr, "roster: %s: @%s's key is answered as @%s/%s, allowing %d method(s).\n",
-				name, alias, name, alias, len(methods))
-		}
-		n++
 	}
 
 	return n, nil
+}
+
+// telling is where [nominateIn] says what it skipped and what it wrote: a
+// command's standard error ([toStderr]), or the log of a process serving a
+// call ([toLog]). `skipped` is a tenant left as it was.
+type telling func(ctx context.Context, skipped bool, msg string)
+
+// toStderr is a command's: the line `provision` and a start have always said.
+func toStderr(_ context.Context, _ bool, msg string) {
+	fmt.Fprintf(os.Stderr, "roster: %s.\n", msg)
+}
+
+// toLog is a served call's, which has no terminal to say it on.
+func toLog(ctx context.Context, skipped bool, msg string) {
+	level := slog.LevelInfo
+	if skipped {
+		level = slog.LevelWarn
+	}
+	log.From(ctx).Log(ctx, level, msg)
+}
+
+// nominateIn is [nominateAs] in one tenant, `t`: the holder, the role, the
+// binding and the nomination, or the tenant skipped and said why. It answers
+// whether the app is nominated in it now.
+func nominateIn(ctx context.Context, s *cmd.Server, t pdid.Id, alias string, methods []string, borrower pdid.Id, declaredBy string, tell telling) (bool, error) {
+	// Every row below is the configuration's: it is written because the
+	// deployment turned this front door on, and rewritten at every start. So
+	// each carries the label that makes it read-only to anybody reaching it
+	// through a port (`server/core/declared.go`) -- a tenant ending the Login
+	// App's nomination was everybody's sign-in stopping until the next deploy.
+	labels := map[string]string{cmd.Declared: declaredBy}
+
+	at := rstr.TenantRef_builder{Id: t.Bytes()}.Build()
+
+	tn, err := s.Ungated.Tenant().Get(ctx, rstr.TenantGetRequest_builder{
+		Ref:    at,
+		Select: rstr.TenantSelect_builder{Alias: z.Ptr(true), DateDestroyed: z.Ptr(true)}.Build(),
+	}.Build())
+	if err != nil {
+		return false, err
+	}
+	name := tn.GetAlias()
+
+	// A row of the same name that is somebody else's is said and the
+	// tenant skipped, rather than failing the run: this is an init
+	// container, and one that fails is every tenant's sign-in down because
+	// one tenant named somebody `login-app`.
+	skip := func(why string) {
+		tell(ctx, true, fmt.Sprintf("%s: not answering @%s's key as @%s/%s: %s", name, alias, name, alias, why))
+	}
+
+	// And a tenant that is being destroyed, for the same reason. Its
+	// names are the last of it to go, so one whose destruction is under
+	// way -- or that an operator holds half way -- is still walked here,
+	// and nothing is written into a tenant that is gone: this made a
+	// person there at every start, and refused, it would stop the run
+	// (#279). A closed tenant is not this, and is provisioned as it was:
+	// restored, its people sign in at once.
+	if tn.GetDateDestroyed() != nil {
+		skip("the tenant is destroyed, and nothing is written into one that is gone")
+		return false, nil
+	}
+
+	// Whose the rows of this name are, asked before anything is written:
+	// the holder is looked at and not yet made or marked ([holderFound]).
+	found, err := holderFound(ctx, s, at, alias)
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", name, err)
+	}
+	existing, err := roleNamed(ctx, s, at, alias)
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", name, err)
+	}
+	why, err := somebodys(ctx, s, name, alias, found, existing, labels)
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", name, err)
+	}
+	if why != "" {
+		skip(why)
+		return false, nil
+	}
+
+	who, _, err := holderNamed(ctx, s, at, alias, labels)
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", name, err)
+	}
+	role, err := ensureRoleNamed(ctx, s, at, alias, methods, labels)
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", name, err)
+	}
+	if err := ensureBinding(ctx, s, role, who, labels); err != nil {
+		return false, fmt.Errorf("%s: %w", name, err)
+	}
+
+	changed, err := ensureNominated(ctx, s, at, borrower, who, alias, labels)
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", name, err)
+	}
+	if changed {
+		tell(ctx, false, fmt.Sprintf("%s: @%s's key is answered as @%s/%s, allowing %d method(s)",
+			name, alias, name, alias, len(methods)))
+	}
+
+	return true, nil
 }
 
 // tenantsWithNames is every tenant that has a `Host` row, once each, in the
@@ -779,7 +940,7 @@ func ensureNominated(ctx context.Context, s *cmd.Server, at *rstr.TenantRef, bor
 
 // provisioned is what this command's rows are called, so that a later run finds
 // them and a person reading the admin console can tell them from somebody's.
-const provisioned = "login-app"
+const provisioned = core.LoginRole
 
 func mustFind[T any](cl *xli.Command, name string) T {
 	v, _ := flg.Find[T](cl, name)
@@ -789,14 +950,20 @@ func mustFind[T any](cl *xli.Command, name string) T {
 
 // serveLogin answers login and consent challenges until ctx is done.
 //
-// Told a [cmd.LoginConfig] and nothing else, for the reason `serveAccount` is:
+// Told a [cmd.LoginConfig] and the key read from it, for the reason
+// `serveAccount` is:
 // it is called from the command above and from `roster serve` when `login:`
 // names an address, and both have to build the same thing.
-func serveLogin(ctx context.Context, lc cmd.LoginConfig) error {
+func serveLogin(ctx context.Context, lc cmd.LoginConfig, key string) error {
 	// Both names in every refusal, for the reason `serveLdap` gives: the value
 	// reached here from a block or from a flag and this cannot tell which.
 	if lc.Hydra.Admin == "" {
 		return errors.New("login.hydra.admin (--hydra): where Hydra's admin API answers")
+	}
+	// What has a form, held to it before anything is dialled; `roster serve`
+	// asks the same in `cmd.Build`.
+	if err := lc.Meant(); err != nil {
+		return err
 	}
 
 	sealed, err := sealOf("login", lc.Seal)
@@ -877,17 +1044,14 @@ func serveLogin(ctx context.Context, lc cmd.LoginConfig) error {
 	// added to the role `roster login provision` binds to this app's holder in
 	// each tenant, never to the key -- so it is only as wide as the tenant that
 	// role is in. Said at start rather than at the first stranger's sign-in.
-	var enrol arrives.Enrol
-	switch lc.Enrol {
-	case "", "invited":
-		enrol = arrives.Invited()
-	case "expected":
-		enrol = arrives.Expected()
-	case "enrolling":
-		enrol = arrives.Enrolling()
-	default:
-		return fmt.Errorf("login.enrol (--enrol): %q is not one of invited, expected, enrolling", lc.Enrol)
+	//
+	// The front door's is the ceiling, and each tenant may narrow it
+	// (`TenantConfig.enrol`), read at the sign-in it is asked about.
+	door, err := arrives.ParseEnrol(lc.Enrol)
+	if err != nil {
+		return fmt.Errorf("login.enrol (--enrol): %w", err)
 	}
+	enrol := arrives.Tenanted(door)
 
 	// Read at start, as the account app's is and for its reason.
 	private, err := arrives.ParsePrivateHosts(lc.PrivateHosts)
@@ -907,15 +1071,28 @@ func serveLogin(ctx context.Context, lc cmd.LoginConfig) error {
 		Enrol:          enrol,
 		PrivateHosts:   private,
 
-		// `env:NAME`, roster's one vocabulary for a reference to a secret. The
-		// same function the account app and the directory resolve theirs with,
-		// and its refusals name no app for that reason.
+		// `env:NAME`, a `Connection` row's word for where its secret is kept,
+		// which is the row's own and not the file's. The same function the
+		// account app resolves a row's with, and its refusals name no app for
+		// that reason.
 		Secret: account.EnvSecret,
 
 		// One credential, and the app narrows it per request. It was one `rt_`
 		// per tenant in a map, with a second map saying which OAuth client was
 		// whose so the right key could be picked; both are gone (#36).
-		Key: lc.Key,
+		Key: key,
+
+		// The tenants it serves, where the deployment said; every tenant that
+		// nominated the key otherwise.
+		Tenants: lc.Tenants,
+
+		// Which names each client is served at, for its callbacks at the
+		// issuer.
+		Callbacks: callbacksOf(lc.Callbacks),
+
+		// How many tries one address may make, where the file says how its
+		// address is read.
+		Limit: doorLimit(lc.Limit.Address),
 	}
 	if len(lc.Hydra.Header) > 0 {
 		cfg.HydraHeader = http.Header{}
@@ -953,10 +1130,6 @@ func serveLogin(ctx context.Context, lc cmd.LoginConfig) error {
 		IdleTimeout:       2 * time.Minute,
 		MaxHeaderBytes:    64 << 10,
 	}
-	go func() {
-		<-ctx.Done()
-		_ = srv.Close()
-	}()
 
 	// The sign-in and the sign-out, in one errgroup: an app that answers
 	// challenges while roster cannot tell it who has been signed out is an app
@@ -972,13 +1145,27 @@ func serveLogin(ctx context.Context, lc cmd.LoginConfig) error {
 	// restart.
 	g, ctx := errgroup.WithContext(ctx)
 	g.Go(func() error { return a.Watch(ctx) })
-	g.Go(func() error {
-		if err := srv.Serve(l); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			return err
-		}
 
-		return nil
-	})
+	// And the callbacks at the issuer, where `login.callbacks` says something
+	// (`login/callbacks.go`). As `Watch`, it stops for nothing but ctx: what it
+	// cannot do is said and tried again, and a sign-in never waits for it.
+	if len(cfg.Callbacks) > 0 {
+		g.Go(func() error { return a.Callbacks(ctx) })
+	}
+
+	// Stopped as roster's own listeners stop: a request in flight is
+	// answered, under the one grace from the signal.
+	g.Go(func() error { return cmd.ServeUntil(ctx, srv, l) })
 
 	return g.Wait()
+}
+
+// callbacksOf is `login.callbacks` as the Login App takes it.
+func callbacksOf(vs []cmd.LoginCallback) []login.Callback {
+	out := make([]login.Callback, len(vs))
+	for i, v := range vs {
+		out[i] = login.Callback{Client: v.Client, Names: v.Names, Redirects: v.Redirects, AfterLogout: v.AfterLogout}
+	}
+
+	return out
 }

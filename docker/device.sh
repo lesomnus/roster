@@ -46,6 +46,9 @@ set -eu
 # The public client with no secret, registered by `compose.yaml`. Its
 # `redirect_uris` exist for one reason and it is not redirecting: see there.
 : "${DEVICE_CLIENT:=device}"
+# An API it asks a token for, which `compose.yaml` registers it for (#450).
+: "${AUDIENCE:=urn:roster:demo:api}"
+: "${ADMIN:=http://hydra:4445}"
 
 jar=$(mktemp)
 trap 'rm -f "${jar}"' EXIT
@@ -63,7 +66,7 @@ die() { echo "device: $*" >&2; exit 1; }
 # 1. The device asks. No browser, no secret, no redirect -- which is the whole
 #    reason this grant exists.
 begun=$(curl -sS ${DIAL} -X POST "${ISSUER}/oauth2/device/auth" \
-	-d "client_id=${DEVICE_CLIENT}" -d 'scope=openid profile email')
+	-d "client_id=${DEVICE_CLIENT}" -d 'scope=openid profile email' -d "audience=${AUDIENCE}")
 
 device_code=$(printf '%s' "${begun}" | json device_code)
 user_code=$(printf '%s' "${begun}" | json user_code)
@@ -220,6 +223,17 @@ printf '%s' "${claims}" | grep -q '"preferred_username":"'"${SEED_USER}"'"' \
 printf '%s' "${claims}" | grep -q '"methods"' \
 	&& die "the id_token carries roster's method list"
 
+# And the API it asked for: what the access token is for, as the issuer's own
+# introspection answers it (#450). The device asked for it when it began, which
+# is the one request a device makes with its parameters in it.
+access=$(printf '%s' "${token}" | json access_token)
+[ -n "${access}" ] || die "the device was handed no access token: ${token}"
+seen=$(curl -sS ${DIAL} -X POST "${ADMIN}/admin/oauth2/introspect" -d "token=${access}")
+printf '%s' "${seen}" | grep -q '"active":true' || die "the issuer does not know its own access token: ${seen}"
+aud=$(printf '%s' "${seen}" | sed -n 's/.*"aud":\(\[[^]]*\]\).*/\1/p')
+step "the access token is for" "${aud:-nothing}"
+printf '%s' "${aud}" | grep -q "\"${AUDIENCE}\"" || die "the device asked for ${AUDIENCE} and the access token is not for it: ${seen}"
+
 # 8. And the code is spent. A device that polls again gets nothing, and a person
 #    who types the same code again is refused -- both of them Hydra's doing, and
 #    both worth seeing because a code that outlived its flow would be a code
@@ -230,5 +244,72 @@ again=$(curl -sS ${DIAL} -X POST "${ISSUER}/oauth2/token" \
 printf '%s' "${again}" | grep -q '"id_token"' \
 	&& die "the device code was spendable twice: ${again}"
 step "and the device code is spent" "refused"
+
+# 9. And a device that asks for an API its client is not registered for. The
+#    issuer lets it through -- it compares a requested audience with the
+#    registration as a URL, and a URN is a scheme and nothing else -- and the
+#    Login App is what refuses it, at the consent: **before** the screen asks
+#    anybody to allow it, where it was after they had. So the consent hop is the
+#    page and not a redirect, since a browser sent on to the issuer with a
+#    device's refusal is answered a bare 400; and `/flow` is 403, which the page
+#    draws as *this login is not working*.
+#
+#    A browser of its own, so that the person signs in as the first walk did
+#    rather than as somebody the issuer remembers.
+: > "${jar}"
+: "${STRAY_AUDIENCE:=urn:roster:other:api}"
+begun=$(curl -sS ${DIAL} -X POST "${ISSUER}/oauth2/device/auth" \
+	-d "client_id=${DEVICE_CLIENT}" -d 'scope=openid profile email' -d "audience=${STRAY_AUDIENCE}")
+device_code=$(printf '%s' "${begun}" | json device_code)
+user_code=$(printf '%s' "${begun}" | json user_code)
+verify=$(printf '%s' "${begun}" | json verification_uri | sed 's|\\/|/|g')
+[ -n "${device_code}" ] || die "the issuer minted no device code for ${STRAY_AUDIENCE}: ${begun}"
+step "a device asks for another API" "${STRAY_AUDIENCE}"
+
+l=$(c -o /dev/null -D - "$(printf '%s' "${verify}" | fix)" | loc | fix)
+challenge=$(printf '%s' "${l}" | sed 's/.*device_challenge=//; s/&.*//')
+to=$(c -X POST "${LOGIN}/device" \
+	-d "device_challenge=${challenge}" -d "user_code=${user_code}" \
+	| json to | sed 's|\\u0026|\&|g; s|\\/|/|g' | fix)
+case "${to}" in http*) ;; *) die "the second code was accepted and named nowhere: ${to}";; esac
+l=$(c -o /dev/null -D - "${to}" | loc | fix)
+login_challenge=$(printf '%s' "${l}" | sed 's/.*login_challenge=//; s/&.*//')
+[ -n "${login_challenge}" ] || die "the second code raised no login challenge: ${l}"
+got=$(c -o /dev/null -w '%{http_code}' -X POST "${LOGIN}/session?login_challenge=${login_challenge}" \
+	-H 'content-type: application/json' \
+	-d "$(printf '{"alias":"%s","password":"%s"}' "${SEED_USER}" "${SEED_PASSWORD}")")
+[ "${got}" = "204" ] || die "${SEED_USER}'s password answered ${got} on the second device"
+to=$(c -X POST "${LOGIN}/accept?login_challenge=${login_challenge}" \
+	| json redirect_to | sed 's|\\u0026|\&|g; s|\\/|/|g' | fix)
+case "${to}" in http*) ;; *) die "nothing was accepted on the second device: ${to}";; esac
+l=$(c -o /dev/null -D - "${to}" | loc | fix)
+case "${l}" in
+*/consent*consent_challenge=*) ;;
+*) die "signing in on the second device did not raise a consent challenge: ${l}" ;;
+esac
+consent=$(printf '%s' "${l}" | sed 's/.*consent_challenge=//; s/&.*//')
+step "  the code typed, ${SEED_USER} signed in" "-> /consent"
+
+head=$(c -o /dev/null -D - "${l}" | tr -d '\r')
+got=$(printf '%s' "${head}" | code)
+[ "${got}" = "200" ] || die "a device's refused consent answered ${got} where the page is served: ${head}"
+printf '%s' "${head}" | grep -qi '^location:' \
+	&& die "a device's refused consent sent the browser on: ${head}"
+step "  the consent is the page" "${got}, no redirect"
+
+got=$(c -o /dev/null -w '%{http_code}' "${LOGIN}/flow?consent_challenge=${consent}")
+[ "${got}" = "403" ] || die "/flow for a consent the app refused answered ${got} where 403 was asked for"
+step "  and /flow for it" "${got}, this login is not working"
+
+# The device's own wait, which is the **issuer's**: refused at the consent, the
+# device is still answered `authorization_pending` until its code runs out, and
+# nothing in this repository says how the issuer ends a device's request. It is
+# written down so that the day the issuer ends it, this says so.
+waiting=$(curl -sS ${DIAL} -X POST "${ISSUER}/oauth2/token" \
+	-d 'grant_type=urn:ietf:params:oauth:grant-type:device_code' \
+	-d "device_code=${device_code}" -d "client_id=${DEVICE_CLIENT}")
+printf '%s' "${waiting}" | grep -q 'authorization_pending' \
+	|| die "the issuer answers a refused device something new, which is worth knowing: ${waiting}"
+step "  and the device still waits" "authorization_pending, the issuer's"
 
 echo "device: ok"

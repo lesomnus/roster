@@ -11,6 +11,71 @@ this page names the ones a decision hangs on, not all of them:
 (`audit.checkpoints.key` is `ROSTER_AUDIT_CHECKPOINTS_KEY`), and a key the file
 names that nothing reads is refused at start, by name.
 
+A duration or a count less than none is refused at start too, by its key: each
+would be read as if it were not written. Nought is what each key's own
+description says it is. The one left is `server.timeout` (and `control.timeout`,
+`admin.timeout`), how long a call that came with no deadline of its own is
+given: thirty seconds unsaid, and less than none is **no deadline at all**.
+
+**The environment beside the file.** A variable beats the file, and one set
+empty clears what the file says (`ROSTER_SERVER_HTTP_ADDR=` opens no `http`
+listener whatever the file names). A key the file names that nothing reads is
+refused, but a `ROSTER_` variable that names no key is said on standard error --
+*… is set and nothing reads it*, a misspelt one among them -- and the process goes on, so read
+that line where a setting seems not to take. The file may also name a variable
+itself, `${env:NAME}`, in any key. `server.addr` unsaid is `:50051`, on every
+interface; the other listeners open nowhere unless named.
+
+**A value kept somewhere else** -- an app's keys and seals, the front door's
+mail credentials, a client's credential, a certificate -- is written where it
+is kept: `${file:/run/secrets/x}` or `${env:NAME}`, as the whole value, or the
+value itself, which a file is no place for where it is a key. `roster config`
+prints a reference as it is written and a key written as itself as
+`<redacted>`. A variable or a flag takes the value itself, or one reference as
+the whole of it: a shell is handed one in single quotes,
+`--deployment-key '${file:/run/key}'`. The words written without `${}`,
+`file:/path` and `env:NAME`, are refused at start, saying how to write one. In
+a file Docker Compose reads, `${` is Compose's own, and a reference for roster
+is written `$${env:NAME}`; a Kubernetes manifest hands `${…}` on as it is
+written. A value is read where the process starts or the app is built, and one
+that is replaced takes a restart.
+
+**A list or a map in a variable** is written in YAML's flow form, as the file
+would write it on one line: `ROSTER_VOUCH_KEYS='["one:…", "two:…"]'`,
+`ROSTER_LDAP_BASES='{acme: "dc=acme,dc=example"}'`. A map may also be written as
+pairs parted by commas, `acme=o=acme,newco=o=newco`, which cuts a value that holds
+commas of its own: an LDAP suffix of more than one part is written in the flow
+form, and a value that is no suffix -- what the pairs would make of one -- is
+refused at start.
+
+## What grows, and what makes it shrink
+
+Every write is a row, and most rows stay. What makes a table shrink is one of
+three things: a window the deployment names, a sweep on a clock of roster's own,
+or a command somebody types. Each is said where it is configured; this is all of
+them in one place.
+
+| table | what makes it shrink |
+| --- | --- |
+| `audit`, the data plane's trail | a window: `audit.retain` and the blocks under `audit.by` ([The audit trail](#the-audit-trail)), and nothing else. Every row a sweep, a forget or a tenant destroyed removes **adds** a line to it, saying the row went |
+| `audit` and `access`, the control plane's | nothing: neither is swept |
+| `access`, the data plane's record of who read whose data | a window of its own, `audit.by.access`, and nothing else; `serve` says at start while none is named ([Who read whose data](#who-read-whose-data)) |
+| `session`, and `delegation` | a sweep every hour, of those past their expiry |
+| `continuation` and `link`, sign-in attempts and the links mailed | a sweep every ten minutes, of those past their expiry |
+| `hostproof`, claims of a hostname | a sweep every day, of those past their expiry |
+| `outbox` | the drain, which runs in a `serve` that holds a broker. A command at the box writes here wherever there is a broker, so a deployment that names one and runs no `serve` grows it |
+| a person's rows -- their addresses, numbers, accounts at a provider, secrets, badges, keys, sessions, memberships and bindings | `holder.forget_after` after they are erased, or `roster forget`. Their own row stays, blank ([Destroying somebody](#destroying-somebody-which-an-erase-does-not)) |
+| a closed tenant's rows | `tenant.restore_within` after the close, or by hand. The tenant's own row stays, blank ([A tenant leaving](#a-tenant-leaving)) |
+| `consent` | `consent.keep` after the person's erase |
+| a plane's files (`flob_*`, or `assets.dir`), a person's picture | the write that replaces a picture or takes it away, once it is done; a person forgotten, or a tenant destroyed, takes theirs at once. Nothing else: `serve` runs no loop over the files, and a file one of those left -- an erase that failed, said at ERROR with the tenant and the digests -- stays until somebody erases it ([Pictures](#pictures)) |
+
+**What is erased over the wire is kept as a row for good**, but for what those
+destroy: a binding, a membership, a role, a group, a team, a site, an identity,
+an address, a key revoked or run out. An erase stamps the row and leaves it, so
+that the trail's lines about it name something. The only deletes in roster's own
+code are in `server/forget` -- `roster forget` and the windows above that run it --
+and in the four sweeps.
+
 ## Which database
 
 Either, and the trade is size rather than capability. Everything roster generates
@@ -48,9 +113,11 @@ transaction, and the one of the four an operator has no way to reason about from
 the database's own documentation. Two overlapping write RPCs, each reading the row
 it is about before changing it, are the one case SQLite refuses to *wait* for, so
 the second is refused at once and `busy_timeout` is never consulted. payday adds
-it to any SQLite DSN that does not say it (`config.DbConfig.Open`, which carries
-the measurements); it is written out here because a DSN is the one place an
-operator can see what their database was asked for.
+it to a SQLite DSN written as a `file:` name that does not say it
+(`config.DbConfig.Open`, which carries the measurements); a bare path is a
+filename to SQLite and is left as it is, so it goes without. It is written out
+here because a DSN is the one place an operator can see what their database was
+asked for.
 
 The driver is named by whatever registers it, so Postgres is `pgx` and not
 `postgres`, and a name nothing registered is refused at startup rather than
@@ -58,9 +125,45 @@ falling back.
 
 **`db.migrate` is off by default**, and `serve` then looks at the database before
 it answers anything and refuses one that is not the shape `internal/ent`
-describes, printing the SQL that is missing. That is what you want N replicas of;
-run the migration as its own step. `control.db.migrate` is the same switch for the
-other plane, and both are read.
+describes, printing the SQL that is missing -- and, after it, one whose file
+store's tables (`flob_*`, [Pictures](#pictures)) are not there or not this
+build's, naming the plane and the tables; with `assets.dir` the data plane's
+are not asked after, and the control plane's always are. That is what you want
+N replicas of; run the migration as its own step. `control.db.migrate` is the
+same switch for the other plane, and both are read. `roster init` is that step for a new deployment:
+it makes both planes' tables whatever the switches say, since no other command
+is. The others that make tables ask them first -- `serve`, `login provision`,
+`resources apply` and `control key add` make a plane's only where its switch
+is on, and otherwise refuse a database without them -- and every other command
+alters none. The two that open both planes, `resources apply` and `control key
+add`, ask both before they read anything, the operator `--as` names among it:
+the data plane's, then the control plane's, as a start asks them, refused in a
+start's words naming the plane. `resources apply` makes no plane's first tables, whatever the
+switch: on a deployment neither `init` nor `serve` has made, it says so and
+writes nothing.
+
+**An upgrade with the switch off** has no command of its own. Its migration is
+one start, or one `roster init`, of the new build with `ROSTER_DB_MIGRATE=true`
+and `ROSTER_CONTROL_DB_MIGRATE=true` set for that process alone; the replicas
+then start with the switch as the file has it. `init` on a deployment that has
+an operator makes the tables, and then answers `this deployment has an operator
+already` and exits 1.
+
+**`migrate: true` is for one process starting at a time.** Nothing takes a turn
+around the migration, or around what `resources` declares: of two processes
+started together on one database, one may exit -- in the database's words, or
+with a refusal about a row that is as the file declares -- and starts clean when
+it is started again, since each plane's migration is whole or not at all and
+nothing was made twice.
+
+**A migration is derived at each start, from the schema.** There is no file of
+migrations: the database is compared with the tables this build declares
+(`internal/ent/migrate`), and what differs is applied, whole or not at all, for
+each plane -- the data plane's, then the control plane's. On PostgreSQL it drops
+nothing. **On SQLite a change to a column makes the table again from the
+schema's columns**, and a column the schema does not declare goes, with what it
+held; a column of an earlier build kept on SQLite is kept only while nothing
+else of its table changes.
 
 **In `deploy/` the migration is the init container's.** `roster login provision`
 runs in the pod before `serve` and brings both planes to this build's shape
@@ -90,9 +193,9 @@ own, or the `_ccnew` a `REINDEX CONCURRENTLY` left -- is only logged.
 **It also refuses a column the schema does not declare that takes no row without
 a value** (payday#228): NOT NULL, with no default and nothing that makes one.
 Such a column is one an earlier build declared and this one does not -- a field
-taken out of the schema, or out of an overlay. A migration drops no column, and
-`serve`'s check asks only after what is missing, so the database reads as this
-build's shape; but nothing this build writes gives the column a value, so every
+taken out of the schema, or out of an overlay. A migration on PostgreSQL drops
+no column, and `serve`'s check asks only after what is missing, so the database
+reads as this build's shape; but nothing this build writes gives the column a value, so every
 row written to its table is refused from then on, in whichever handler writes
 there first. The refusal names the plane, the table and the column, and gives
 the statement that drops it -- and on PostgreSQL the one that gives it a default
@@ -101,7 +204,9 @@ if nothing reads it any more, or give it a default, then migrate again. With
 `db.migrate` off, `serve` refuses it too and does not start: unlike an invalid
 index, it is not a cost to every write but the end of every write to its table.
 A column the schema does not declare that is nullable or has a default is left
-alone, and so is a table the schema does not declare.
+alone on PostgreSQL, and on SQLite until a change to another column of its
+table makes the table again without it; a table the schema does not declare is
+left alone on both.
 
 A build started on a database a **later** one migrated meets the same check from
 the other side, and starts where what the later build added is a table, or a
@@ -109,16 +214,21 @@ column that takes a row without a value. Where it is refused, the statement it
 prints drops what the later build wrote there. Going back is the copy taken
 before the upgrade ([below](#backing-it-up)), and not that statement.
 
+**Two builds serving one database at once**, as a rolling update has them for a
+while, was not run. From the code, the older build writes its own columns by
+name: it goes on writing where what the newer one added is a table, or a column
+that is nullable or has a default, and its writes to a table fail where the
+newer one added a NOT NULL column with no default, or a unique index. `deploy/`
+is `Recreate`, so it does not have two.
+
 **A column that comes to a table which already has rows** needs something for
 the rows already there. A field with no default is a NOT NULL column with none,
 and adding one to a table with rows is refused by SQLite and by Postgres alike:
-that is a release that does not start. Until the first app launches, such a
-field moves the compatibility epoch (below) rather than declaring a default for
-the rows written before it; an entity added is a table of its own, and moves
-nothing. From the launch on, a field added to an existing entity says what the
-rows already there should hold -- `(orm.field).default`, which the generator
-gives the column as well as the server, so every row already there holds it
-rather than NULL. CI migrates empty databases and cannot see this, which is what
+that is a release that does not start. So a field added to an existing entity
+says what the rows already there should hold -- `(orm.field).default`, which the
+generator gives the column as well as the server, so every row already there
+holds it rather than NULL -- or the migration fills it; an entity added is a
+table of its own, and needs nothing. CI migrates empty databases and cannot see this, which is what
 `scripts/upgrade.sh` is for: one build makes a deployment's databases, a row
 goes into every table, and another starts on them twice. The `upgrade` job runs
 it from two builds: the one a change comes after -- a pull request's base, or
@@ -127,14 +237,38 @@ which `.github/workflows/ci.yml` names, with which deployment runs what, and
 moves forward when the one on the oldest build moves: to the oldest any of them
 then runs.
 
-**Nor from another compatibility epoch.** `.github/compat-epoch` is a number,
-and a build whose number is not the commit's is one the commit keeps nothing
-of: the `upgrade` job does not build it, migrates nothing it made, and says so.
-Until the first app launches, a change that breaks what an earlier build
-stored, exported, issued or was configured with moves the number rather than
-carrying a way forward ([CLAUDE.md](../CLAUDE.md)), and the pull request that
-moves it names the build a deployment with data migrates on first. From the
-launch on it moves only on the owner's word.
+**An upgrade within the compatibility epoch is in place.** The new build is
+started on the databases the old one made, and at start `serve` brings each
+plane to its shape where `db.migrate` is on -- a table, a column or an index an
+earlier build made under another name moved to this build's first, then an
+index PostgreSQL left invalid and a column this build does not declare that
+takes no row without a value refused, by name, with the statement to run, then
+what the schema declares made -- and where it is off, refuses a database that
+is not its shape, printing the SQL that is missing (above). A change to what
+roster stores carries what is stored ([CLAUDE.md](../CLAUDE.md)): a rename goes
+through payday's rename lists, so the rows move with the name; a required
+column that comes to a table with rows has a default, or the migration fills
+it; a value whose shape changes is mapped. A flag, a command or a key of the
+file that goes is refused by name at start or at the command line, and the
+release that took it out says it.
+
+**Not from another compatibility epoch.** `.github/compat-epoch` is a number,
+and it moves only where what an earlier build stored cannot be read by the
+next one, on the owner's word. A build whose number is not the commit's is one
+the commit keeps nothing of: the `upgrade` job does not build it, migrates
+nothing it made, and says so, and the pull request that moves it names the
+build a deployment with data migrates on first. A deployment of an earlier
+epoch is made again, as a new instance, rather than upgraded in place.
+
+What a migration here carries by itself is an addition: a table, a column that
+is nullable or has a default, an index over rows that do not repeat, and a
+table, column or index renamed through the rename lists. A change to the
+schema that is anything else -- a column retyped or made NOT NULL over rows
+that hold none, a unique index over rows that may repeat -- has no step of its
+own to run in, between the old shape and the new one, and the database keeps
+no record of which build's shape it holds: it is carried by a step written for
+it beside the migration, or it is a change whose rows cannot be carried, and
+then it is the epoch's, and the owner's to allow.
 
 ### Backing it up
 
@@ -167,8 +301,15 @@ to say.
 
 | | |
 | --- | --- |
-| `vouch.keys` | what every second factor's seed is sealed under ([below](#passwords-and-what-closes-an-account)). Restored without the key a seed was sealed with, the people who enrolled have a factor nobody can check |
+| `vouch.keys` | what every second factor's seed, every badge's PIN and every client secret a connection keeps is sealed under ([below](#passwords-and-what-closes-an-account)). Restored without the key a seed was sealed with, the people who enrolled have a factor nobody can check; without the key a connection's secret was sealed with, nobody signs in through it until the secret is sent again |
 | `audit.checkpoints.key`, the archive and its witnesses | the trail's own account of itself ([The audit trail](#the-audit-trail)): kept apart from the database on purpose, so each is backed up as itself. A database restored behind its archive is accepted as a restore, and that section says how |
+
+**A person's picture is in the database**, as two files the row refers to by
+digest, unless `assets.dir` names a directory for the data plane's: then that
+directory is a third thing to back up, from the same moment as the database. A
+database restored without the files its rows refer to draws no picture for
+those people, and says so at WARN, naming the person and the file, each time one
+is asked for ([Pictures](#pictures)).
 
 `login.seal` and the keys the consumers hold are not on the list: with another
 seal people sign in again and lose nothing, and `roster login provision` mints a
@@ -188,8 +329,9 @@ control:
   db:
     driver: sqlite3
     dsn: "file:roster-control.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_txlock=immediate"
-  # Where a console reaches it, and empty is nowhere. Bind it somewhere only a
-  # console can reach: it serves `ApiKeyService`, which every other port refuses.
+  # Where a shell reaches it, and empty is nowhere. Bind it somewhere only the
+  # deployment's operators reach: what it answers is who runs this deployment
+  # and the deployment keys of their apps.
   addr: "127.0.0.1:50052"
 ```
 
@@ -230,12 +372,18 @@ roster init
 control plane
   holder admin is 019ff2...
   bound to role "everything" = /roster.*/* -- every RPC roster serves, now and after an upgrade
-  password  kQ9x...
+  password  on standard output, alone
 
 sign in to the admin console as admin. that password is shown once and is not stored -- write it down now.
 
 there are no customers yet, which is the right state to start in.
+the admin console makes the first one -- a tenant, somebody in it, and the
+role that lets them administer it. see docs/operating.md.
 ```
+
+That is standard error. The password it made is the one line on standard
+output, `kQ9x...`, so `roster init > password` keeps it and nothing else;
+one given with `--password-stdin` is printed nowhere.
 
 One person -- the operator who runs this deployment, in the control plane -- and
 the role and binding that let them. Nothing in the data plane at all. `--operator`
@@ -322,8 +470,9 @@ reachable by design.
 ## The user console
 
 ```yaml
-user_console:
-  dir: /usr/share/roster/user       # empty serves no page
+server:
+  console:
+    dir: /usr/share/roster/user     # empty serves no page
 ```
 
 The page behind that door: a **roster user** signs in and sees their own tenant
@@ -349,7 +498,7 @@ roster minted for this name, which the page spends for the same session a
 password ends in. Nothing is configured on the deployment's side: the front door
 is the tenant's to name, as its providers are.
 
-**`user_console.dir` with `sign_in.enabled` off is refused**, rather than
+**`server.console.dir` with `sign_in.enabled` off is refused**, rather than
 serving a page whose form is answered `Unimplemented` by a method that is not on
 the wire. That combination looks like a working deployment from the outside,
 which is the only kind of mistake worth refusing at startup.
@@ -473,15 +622,20 @@ looked for in the zone the alias is written in.
 
 ## The listeners
 
-Five of roster's own at most, and which open is what the configuration named.
+Six of roster's own at most, and which open is what the configuration named.
 
 | | who calls it | |
 | --- | --- | --- |
 | `server.addr` | product apps | gRPC, **walled** and gated. Keys, and -- only where `sign_in.enabled` -- the session a roster user signed in for: the sign-in is served here and on the listener below alike, since one is the other transcoded |
-| `server.http.addr` | anything that cannot speak gRPC, and a roster user's browser | the same, transcoded (Connect, gRPC-Web). Serves the **user console** and the sign-in behind it |
+| `server.http.addr` | anything that cannot speak gRPC, and a roster user's browser | the same, transcoded (Connect, gRPC-Web) where `server.http.allow_web` says so. Serves the **user console** and the sign-in behind it; a console with no `allow_web` is refused at start |
 | `control.addr` | the roster operators' shells, and their jobs | who runs this deployment and the deployment keys of the apps they run. Takes an `rk_`, asked what its **holder** is bound on the control plane, and an operator's session from the admin listener |
-| `control.http.addr` | the same, over HTTP | the same RPCs, transcoded. **No page**, and no sign-in |
-| `admin.addr` / `.http.addr` | a roster operator's browser | **customers**: the data plane with no wall, behind an operator's session. Serves the **admin console** and the sign-in behind it |
+| `control.http.addr` | the same, over HTTP | the same RPCs, transcoded where `control.http.allow_web` says so. **No page**, and no sign-in: with neither `allow_web` nor `allow_pprof` it would answer nothing, and is refused at start |
+| `admin.addr` / `.http.addr` | a roster operator's browser | **customers**: the data plane with no wall, behind an operator's session. Serves the **admin console** and the sign-in behind it, the second transcoded where `admin.http.allow_web` says so; a console with no `allow_web` is refused at start |
+
+An `http` listener whose `addr` is empty is not opened, and its `allow_web`
+and `origins` then say nothing and do nothing: one is switched off by its
+address alone, `ROSTER_CONTROL_HTTP_ADDR=""` over the shipped `roster.yaml`
+among them.
 
 And one for each consumer `roster serve` is told to run beside them --
 `account.addr`, `ldap.addr` (and `ldap.addr_tls`), `login.addr`, `scim.addr` --
@@ -514,6 +668,61 @@ can reach. `server.http` is the wrong one for the **admin** console: it fronts
 the walled data plane, where an operator's session names nobody. It is the only
 right one for the **user** console, for the same reason read the other way --
 that is where a roster user's session names somebody.
+
+### A stream held open
+
+roster sends nothing on a sync stream nothing happens on, so a connection that
+died without a word looks like a quiet tenant to whoever holds it. What tells
+the two apart is gRPC's keepalive, a ping each side may send. Where
+`server.keepalive` leaves a key unsaid, roster's own are:
+
+| key | unsaid is | what it is |
+| --- | --- | --- |
+| `server.keepalive.time` | a minute | how long the server waits before asking an idle connection whether it is there |
+| `server.keepalive.timeout` | twenty seconds | how long it waits for the answer before hanging up |
+| `server.keepalive.min_time` | twenty seconds | how often a client may ask the same of the server |
+
+A value the file says is kept as it says it. `control` and `admin` are left to
+gRPC's, a ping after two hours and a client allowed one every five minutes.
+
+**A follower dials with a ping every thirty seconds and ten seconds' wait**
+(`keepalive.ClientParameters{Time: 30 * time.Second, Timeout: 10 * time.Second}`
+in Go), and so learns of a connection that died within forty seconds. A client
+that asks more often than `min_time` is hung up on, `ENHANCE_YOUR_CALM` and
+`too_many_pings`: a deployment that raises `min_time` raises what its followers
+dial with first.
+
+**roster's own front doors dial with the same two numbers** (`tenancy.Dial`):
+the account app, the directory, the Login App and the SCIM endpoint, as
+processes of their own or as blocks of `serve`. None pings while nothing is
+open on its connection, so the one that pings is the Login App's, which holds
+`SyncService/Watch`: a path to roster gone dark under it is given up ten
+seconds after a ping goes unanswered, where it waited on its caller. So a
+deployment that raises `min_time` above thirty seconds has roster hang up on
+its own Login App's stream, `too_many_pings`, as on any follower's.
+
+**An age with no grace ends no stream.** `max_connection_age` asks a client to
+move once its connection is that old, and gRPC then waits for every stream open
+on it for as long as `max_connection_age_grace` says, which is for ever where
+nothing does. A sync stream is open for as long as its follower holds it, so an
+age alone moves no follower. `serve` says so as it starts, at `WARN`, where a
+listener's file says the first and not the second; nothing is defaulted for the
+grace.
+
+### Stopping
+
+Told to stop (`SIGTERM`, or Ctrl-C), a process gives **one grace of five
+seconds, from the signal, to every listener it has**, whatever a deployment
+opened: roster's own and the front doors `roster serve` runs beside them stop
+together, and none begins after another has finished. A listener takes no new
+connection and answers the calls it holds, **whether they came over gRPC or
+through a page's HTTP listener**: the HTTP listeners stop first, and the gRPC
+server behind them once they have, inside the same five seconds. What is still
+open when they are up is cut, which is every stream, since a stream never ends
+on its own. The directory's LDAP connections are closed at the signal. The
+loops stop at the signal too and give the lease back, and once the listeners
+have stopped the access record is written once more. `docker stop` waits ten
+seconds before it kills, and Kubernetes thirty.
 
 ## The admin console
 
@@ -586,19 +795,28 @@ it.
 
 Standing here comes from the **port** rather than from a role, which is what
 lets an air gap have a roster operator instead of a mail server. Say what that
-means plainly: **this port is root.** It is the data plane with no wall, and two
-rules in `server/core` read bindings the caller has none of, so on this port they
-refuse nothing:
+means plainly: **this port is root.** It is the data plane with no wall, and the
+rule in `server/core` about whose account a way in is written into -- *their
+permissions are a subset of yours* -- reads bindings the caller has none of, so
+on this port it refuses nothing. Every verb that writes a way into somebody's
+account is answered here for any account of any tenant, an administrator's
+included:
 
-- **writing somebody's credential** (`Credential.Issue`, `Set`, `Unlock`) is not
-  held to *their permissions are a subset of yours*;
-- **writing a way into an account** (`Identity.Add`, `Email.Add`) is not either,
-  and this is the silent one -- those two carry the rule on the data plane, and
-  nothing about the call says which port it arrived at.
+- a key or a delegation that acts as them (`ApiKey.Issue`, `Delegation.Issue`);
+- a password, a second factor, and a lock cleared (`Credential.Issue`, `Enrol`,
+  `Unlock`), and a badge and its lock (`Badge.Enrol`, `Unlock`);
+- an account at a provider, or its subject moved (`Identity.Add`, `Resubject`),
+  and an address or a number a link or a code goes to (`Email.Add`,
+  `Phone.Add`).
+
+That is the list `server/core/handsover.go` keeps, and
+[wide-grants.md](usage/wide-grants.md) § *The same verbs at `admin.addr`* is its
+page. And this is the silent one: those verbs carry the rule on the data plane,
+and nothing about the call says which port it arrived at.
 
 So a role granted on this port is narrower than it looks: the methods it names
-are the ones a caller may reach, and the rules that would have narrowed *whose
-rows* are not running. Granting either of the two above is granting the account.
+are the ones a caller may reach, and the rule that would have narrowed *whose
+rows* is not running. Granting any of the verbs above is granting the account.
 `cmd/admin.go` is where that is written down beside the wiring.
 
 **What makes that acceptable is that it is no longer the only door.** A tenant's
@@ -625,41 +843,123 @@ account:
   addr: :8090
   base: https://account.contoso.example
   page: { dir: /usr/share/roster/account }
-  terminal: true                          # `roster sign-in`; off unless said
+  terminal: true                          # `roster sign-in`, and an app asking to act for somebody; off unless said
   # private_hosts: [idp.corp.example]     # a provider off the internet, or in plain http; none unless named
-  # key: left out -- one rk_ made at start, narrowed per request to the holder
-  # each tenant nominated. A process of its own names it: file:… from
-  # `roster account provision`. (`keys:` is a tenant running its own copy.)
+  # deployment_key: left out -- one rk_ made at start, narrowed per request to
+  # the holder each tenant nominated. A process of its own names it: ${file:…}
+  # from `roster account provision`. (`tenant_keys:` is a tenant running its own copy.)
+  # limit:                                # tries one address may make; nothing is counted unless said
+  #   address: { from: CF-Connecting-IP, burst: 20, every: 3s }   # the header its proxy writes, or peer
 
 ldap:
   addr: :389
   bind: key
-  key: file:/run/roster/directory.key     # `roster control key add --allow … directory`,
-                                          # and `roster app install … directory` per tenant
+  deployment_key: ${file:/run/roster/directory.key}  # `roster --as admin control key add --allow … directory`,
+                                                     # and `roster app install … directory` per tenant
+  # max_conns: 1024                       # connections held at once; 0 or left out is 1024, never no bound
+  # max_conns_per_addr: 256               # of them from one address, an IPv6 one counted with its /64; 0 is 256
 
 login:                                    # only with Hydra in front; see login.md
   addr: :8091
-  hydra: { admin: http://hydra:4445 }
-  # key: left out -- one rk_ made at start, narrowed per request. A process of
-  # its own names it: env:ROSTER_LOGIN_KEY, or file:… from `roster login provision`
+  hydra: { admin: http://hydra:4445 }      # an address and no credential; a proxy's goes in hydra.header,
+                                          # whose values are never printed
+  # deployment_key: left out -- one rk_ made at start, narrowed per request. A
+  # process of its own names it: ${file:…} from `roster login provision`, or
+  # the key itself in ROSTER_LOGIN_DEPLOYMENT_KEY
+  # tenants: [guests]                     # serve these alone, asking about no other; every tenant that
+                                          # nominated the key if left out (login.md, A door for some tenants only)
+  # callbacks:                            # a tenant's new name, added to the callbacks of the client
+  #   - client: loft                      # served at it; adds, never takes away, registers no client
+  #     names: ["*.loft.example"]         # an exact name, or *. and one label; refused beside tenants
+  #     redirects: ["https://{name}/auth/callback"]
+  #     after_logout: ["https://{name}/"]
 
   consent: skip                           # ask draws a screen instead; a device's flow is always drawn one
   base: https://login.contoso.example     # the origin every connection's redirect is under
-  enrol: invited                          # invited | expected | enrolling
+  enrol: invited                          # invited | expected | domains | enrolling; a tenant's config.enrol narrows it
   # private_hosts: [idp.corp.example]     # as account's: where a provider may be asked
   page: { dir: /usr/share/roster/login }
-  remember: 1h
-  seal: [env:LOGIN_SEAL]
+  remember: 1h                            # how long Hydra skips the form; 0 asks every time, and keeps no way a browser came in
+  seal: ["${env:LOGIN_SEAL}"]
+  # limit:                                # as account's (A front door on the internet, below)
+  #   address: { from: CF-Connecting-IP, burst: 20, every: 3s }
 
 scim:                                     # where a directory provisions people; see scim.md
   addr: :8092                             # a listener of its own, and /scim/v2 is all it serves
+  # concurrency: 4                        # requests of one tenant's directory worked on at once; below nought is refused
 ```
+
+**An address carries no credential.** `login.hydra.admin`, `login.base` and
+`account.base` are printed by `roster config` as the file writes them and logged
+where the app starts, so one written with anything between `://` and `@` is
+refused at start, by its key and without the address. A proxy in front of
+Hydra's admin API that wants a credential is given it in `login.hydra.header`,
+`Name: value`, whose values `roster config` never prints.
+
+**A tenant's new name is a callback at the issuer** where `login.callbacks`
+says which names a client is served at: the Login App adds the client's
+callbacks at each such name to its registration, `PATCH /admin/clients/{id}`,
+as a tenant is given one, and puts them back within ten seconds when a sync of
+declared clients writes the document without them ([login.md](login.md),
+§ *What changes when Hydra is in front*). Its key then holds `HostService/List`
+as itself, which `roster login provision` and every start mint it with. An
+entry with no client, no name or no redirect, a name of another shape, a URL
+with no `{name}` in its host, with a fragment or that is no `https` URL (`http`
+only at a loopback address), an `after_logout` at the scheme, host and port of
+none of the entry's redirects, the same client twice, and `callbacks` beside `tenants` are
+refused at start by their key. It takes nothing away: `roster login doctor`
+says a callback at a name no tenant has, for a person to prune.
+
+**A Login App of its own, outside, for some tenants only.** `roster login serve`
+as a process of its own, with a Hydra of its own, on the internet for a tenant
+of outsiders, is installed in that tenant as an app and not provisioned:
+`roster --as admin app install --tenant guests --allow "$(roster login methods
+--tenants | paste -sd, -)" outside`, `roster --as admin control key add
+--narrowed outside` for its `login.deployment_key`, and `login.tenants:
+[guests]`. Then which tenant a name is and whose sessions end are asked as its
+nominee in `guests`, and nothing it calls names no tenant or another one. It
+must not run `roster login provision`, which rotates the inside door's key away
+and nominates it everywhere, nor be called `login`, whose role would be the
+inside door's `login-app`. It is one replica or routed sticky, since a
+provider's round trip is held in the process; it reaches roster's data plane
+with no client certificate, so that port is opened to it by the network and to
+nothing else outside; and relying parties of both issuers key a person by issuer
+and subject together, with client identifiers that differ between the two
+Hydras. [login.md](login.md), *A door for some tenants only*, is all of it, and
+says what the account app would reach outside, where it has no such setting.
+
+**How many connections the directory holds is the deployment's to say.**
+`ldap.max_conns` is how many it holds at once, and `ldap.max_conns_per_addr`
+how many of them one address has, an IPv6 address counted with the /64 it is
+in. **0 or left out is the default**, 1024 and 256 -- never *no bound* -- and
+`roster config` shows the default where the key is left out. One more
+than either is closed with nothing said, and a line is logged once a minute
+while that goes on. A deployment whose every host keeps a connection of its own
+open, as SSSD does, has as many clients as it has hosts and raises the first;
+one whose clients arrive through one proxy or one NAT has the second between
+them and raises that. What the bound protects is the process's file
+descriptors: each connection is one, and inside `roster serve` they are roster's
+own, shared with the database and every port roster answers on, so a directory
+allowed more than the process has to spare takes roster down with it rather than
+itself. Each connection is also a goroutine and up to 64 KiB being read before a
+bind, so 1024 strangers cost about a hundred megabytes at the most. Raise it
+with the descriptor limit (`ulimit -n`, a container's `nofile`) raised beside
+it, or run the directory as a process of its own. A number below nought is
+refused at start, naming the key.
 
 `account.terminal` is **off unless a deployment says so**, and it is the one
 setting in that block that opens a door into an account: it lets a machine with no
-browser ask for a key, approved by the person in a page they are already signed in
-at ([usage/ways-in.md](usage/ways-in.md) § *A terminal, signed in from a browser*).
-Off, those endpoints answer 501 and the page draws no form for them. The blunt
+browser ask for a key, and an app ask to act for somebody at roster (a delegation
+issued to it, `delegate`), each approved by the person in a page they are already
+signed in at ([usage/ways-in.md](usage/ways-in.md) § *A terminal, signed in from a
+browser*). Off, those endpoints answer 501 to both and the page draws no form for
+them. The second also needs the front door to know `delegation.life`, which
+`roster serve` and `roster account serve` always hand it from the file, the
+default a day; a front door handed none offers no delegation, `501` saying so,
+and still signs a terminal in. A key a terminal asks for may say when it ends
+(`date_expired`) and carry the app's scope, each shown to the person before
+they say yes; nothing in this file bounds how long such a key lives, so one
+asked for with no end never ends, as a key minted any other way. The blunt
 control is a different thing and turns off more: take `ApiKeyService/Issue` out
 of the tenant's `self-service` role and **no** self-service key can be minted,
 the page's own app passwords included
@@ -674,7 +974,10 @@ arrived at, under `https`: its cookies are `Secure`, so it works over nothing
 else, and what a request says of its own scheme is the sender's to write. For
 the same reason a sign-in begun at a tenant's console (`next`) goes back to an
 `https` origin of that tenant's or is refused. A development rig that said its
-cookies are not `Secure` (`--insecure-cookie`) is read as it says.
+cookies are not `Secure` (`--insecure-cookie`) is read as it says. Beside an
+`https` base it is refused at start, naming both keys, for the account app and
+the Login App alike: `deploy/config.yaml` turns the switch on beside an `http`
+base, and an overlay that says its own base inherits it.
 
 **What is in front of the account app passes three headers as the browser wrote
 them.** `Host`, because which tenant a request is about is the name it arrived
@@ -699,6 +1002,82 @@ tenant a flow is about is Hydra's word -- but a browser that says no
 with: a development rig behind something that rewrites `Host` answers that
 browser 403.
 
+### A front door on the internet
+
+The account app and the Login App are what a deployment puts on the internet,
+and this is together what such a deployment sets, and what each does and does
+not stop.
+
+**`limit.address`, under `account:` and `login:`, counts the tries of one
+address**, and nothing is counted unless it is said:
+
+```yaml
+login:            # and account:
+  limit:
+    address:
+      from: CF-Connecting-IP   # the header the deployment's proxy writes the client's address in; peer is the connection's own
+      burst: 20                # how many tries one address may make at once
+      every: 3s                # and how often one more is allowed after that
+```
+
+A try is a request by somebody not signed in at a secret, at a provider's round
+trip or at having mail sent: the first form and its continuation, a provider's
+round trip begun, and at the Login App a device's code typed, and at the account
+app a recovery asked for, a mailed link spent (one that recovers an account,
+confirms an address or deletes one) and a terminal's code asked for. One past
+the allowance is answered `429` with `Retry-After` and a sentence, and nothing
+else happens: roster is not asked, no secret is checked, nothing counts against
+anybody's lockout, no round trip is begun and no mail is sent. A page and its
+assets, what a provider sends a browser back with, a terminal's poll and
+whatever a signed-in person does are not counted. An IPv4 address is one count
+and an IPv6 address is counted with its /64; at most 65,536 addresses are
+remembered, the one idle longest forgotten first, which costs it nothing but a
+full allowance. All three keys are said or none is, and a header's name must be
+one; otherwise the door does not start, naming the key.
+
+**A page's server lists no directory.** A directory of the build with no
+`index.html` in it (`/assets/`, `/assets`) is answered as a name that is no
+file: `404` at the account page and the Login App's, the document at the two
+consoles. Nothing says what is in it, or that it is there.
+
+**`from` is the deployment's to say, because only it knows.** Behind an ingress
+every request arrives from the ingress, so counting the connection's own address
+(`peer`) is one allowance for everybody; `peer` is for a door nothing stands in
+front of. A header named is the deployment saying **every request reaches the
+door through a proxy that sets it**. Where that is not true -- the door's port
+reachable some other way, or a proxy that passes on what the client sent --
+whoever reaches it that way writes the header themselves, and either evades the
+limit with a new address each time or spends somebody else's. The first address
+is read where the header holds a list, and nothing else of it: there is no list
+of trusted proxies and no walk of `X-Forwarded-For`. A request with no address
+there is counted with every other such, so a proxy that stops writing the header
+does not open the door, and that is logged once a minute while it goes on.
+
+**`server.limit`** (`rate`, `burst`) is roster's own, off unless said, and
+counts by tenant. A front door's calls are all of the tenant a request is about,
+so it bounds what one tenant's door asks of roster and nothing about who is
+asking it.
+
+**`vouch.lockout`** counts on the account: ten wrong answers in a row close it
+for fifteen minutes unless said ([below](#passwords-and-what-closes-an-account)).
+What it stops is guessing at one account, ten tries a quarter of an hour. What it
+does not stop is closing one: whoever can name an account closes it from
+anywhere, as often as they like. With `limit.address` an address closes no more
+accounts than its allowance reaches -- with the numbers above two at once, then
+one every thirty seconds -- and twenty tries at one account close it once, by
+the tenth, the ten after it answered as closed and counting nothing.
+
+**Two replicas are two counts.** `limit.address` and `server.limit` are each
+counted in the process that answers, so two replicas of a door are two
+allowances for every address; the lockout is a row, and counts once. A Login App is one replica or routed sticky anyway, since a
+provider's round trip is held in the process
+([login.md](login.md), *A door for some tenants only*).
+
+**The breached-password check is at setting a password, not at trying one.**
+`vouch.breached` refuses a password from the corpus when it is set
+(`Credential.Set`); a try at a password is checked against the account's own,
+and the lockout and this limit are what bound how many.
+
 ### The front door's mail
 
 The account app mails three links roster mints for it: one that **recovers** an
@@ -713,18 +1092,19 @@ and in the account app `roster serve` runs alike.
 account:
   mail:
     addr: smtp.postmarkapp.com:587          # host:port; empty sends nothing
-    username: env:SMTP_USER                 # or as itself: apikey
-    password: env:SMTP_PASSWORD             # env:NAME or file:PATH, never the password
+    username: ${env:SMTP_USER}              # or as itself: apikey
+    password: ${env:SMTP_PASSWORD}          # or ${file:/run/secrets/smtp}; this file is no place for it
     from: "Contoso <no-reply@mail.contoso.example>"
     tls: starttls                           # starttls (default) | implicit (465) | none
     timeout: 30s                            # one message, dial to last answer
 ```
 
 `username` is written as itself -- a provider's is often a fixed word like
-`apikey` -- or as a reference in the same words as the password, for a provider
-whose username is a credential too (SES's is derived from an access key);
-`password` is a **reference** and nothing else, and a value written as the
-password itself is refused at start. `tls: starttls` refuses a server that
+`apikey` -- or as a reference, for a provider whose username is a credential
+too (SES's is derived from an access key), and `roster config` prints it as it
+is written. `password` is a secret: written where it is kept, since a file is
+no place for one, and printed as `<redacted>` where it is written as itself.
+`tls: starttls` refuses a server that
 does not offer STARTTLS rather than speaking to it in the clear; `implicit` is TLS
 from the first byte, which is port 465; `none` is the clear, and reaches only this
 machine or a host named in `plaintext_hosts` -- a sink in development, never a
@@ -753,6 +1133,33 @@ password, the form answers 403 instead, as `/providers` has already told the pag
 with `recover: false`: that is the tenant's configuration and says nothing about
 anybody. The confirmation and deletion links are asked for by somebody signed
 in, and a failure is said to them as *cannot send*.
+
+**Somebody who holds a role of roster's is not given a password by mail.** A
+front door writes no credential of somebody who holds more than its own role
+does ([usage/rules.md](usage/rules.md)), and a mailbox is not to become an
+administrator's password. Their link is mailed as anybody's is, so the form
+still says nothing about who is here, and the page it opens answers `403`:
+*A new password could not be given through this page*, nothing has changed and
+the link is used up, and an administrator of their organisation gives them a
+new one -- at the admin console, on their panel, or with `roster vouch reset`
+([usage/ways-in.md](usage/ways-in.md) § *A password*) -- or the operator does.
+The link is spent by then: roster cannot tell what a link is spent for before
+it is.
+
+The same page answers two faults of the deployment, since roster refuses all
+three with one code and the page says nothing it could not say of each. The
+account app's log says which, in roster's own sentence, on the line
+`account: no password after redeem at <tenant>: …`:
+
+- `holder: they hold <a method> and you do not, so you may not write their
+  credential` is the rule above, and is meant: the person is given a password
+  by an administrator.
+- `this server cannot say what anybody holds, so it will not let you write
+  their credential` is a roster wired without what the rule reads, which the
+  shipped build is not.
+- Anything else is the app's own key refused `CredentialService/Issue`: its
+  role is not the one `roster account provision` writes, and is to be made
+  again.
 
 **A recovery followed ends the links before it.** Somebody who asked three
 times has three links, and each works until one is followed: that one hands
@@ -835,7 +1242,7 @@ already do. `roster serve` opens whichever are named, in the same errgroup as th
 server, so a front door that cannot come up is a start-up failure rather than a
 deployment that is half there.
 
-**And a key unsaid is a key made at start.** `account.key` and `login.key` left
+**And a key unsaid is a key made at start.** `account.deployment_key` and `login.deployment_key` left
 out in one process are the rows `roster account provision` and `roster login
 provision` would have written -- for each app, one `rk_` and, in each tenant with a
 `Host` row, a holder, a role holding exactly what the app calls as itself, one
@@ -843,17 +1250,29 @@ binding, and the nomination that answers the key as that holder -- with the toke
 kept in memory. That is one replica, and a restart is a rotation: the
 account page asks everybody to sign in again, which is all a rotation costs, since
 the key is a row like any other whichever way it was made. A tenant that registers
-a name later is nominated in at the next start, and the account app finds it on
-the first request for that name without one. In four processes nothing is made
+its first name later is nominated in by the write that gives it the name, with
+nothing restarted (§ *The key cannot exist before this has run once*), and the
+account app finds it at a request for that name without one, once five seconds
+have passed since it last read its tenants: a name pointed at the app by a tenant that never
+nominated it would otherwise have it list every nomination again at each
+request. In five processes nothing is made
 for you: each `provision` writes its keys into a directory the app's own process
-reads with `file:`, and a key that was written down is left exactly as written --
+reads with `${file:}`, and a key that was written down is left exactly as written --
 a reference that resolves to nothing is a refusal, never a fresh key made quietly
 over it. The role is written as exactly the app's list on every run, so a release
 whose app calls something more -- the account app's `EmailService/Attest`, which
-it was missing -- is a restart in one process and `provision` run again in four.
+it was missing, or both apps' `FrontService/WhereFrom`, which a tenant at
+`config.enrol: domains` is read with -- is a restart in one process and
+`provision` run again in five. So is an `enrol` moved to `domains` or
+`enrolling`, which is what puts `HolderService/Add` on the role.
+A tenant given its first name is nominated in by the process that writes the
+name -- `serve`, or a command at the box -- with the role's list as **that**
+process reads `login.enrol` and `account.enrol`. So in five processes those two
+settings are in `serve`'s file as well as each app's, or a role written there
+lacks `HolderService/Add` until the next `provision`.
 The directory's key is still yours to write either way:
-`roster control key add --allow /roster.NominationService/List directory`, and
-`roster app install --tenant … --role … directory` in each tenant it serves.
+`roster --as admin control key add --allow /roster.NominationService/List directory`, and
+`roster app install --tenant … --allow … directory` in each tenant it serves.
 
 **A sign-in through a provider is finished by the process that began it.** The
 Login App and the account app keep a round trip to a provider in memory for its
@@ -862,8 +1281,8 @@ answered `400` and starts again, and a restart ends the round trips under way.
 Run one replica of each, or keep a browser at the replica it began at. A
 sign-in by password has no such state.
 
-One replica is also what makes a first sign-in one person. Under `enrolling` a
-front door looks for an account, and where there is none makes the person and
+One replica is also what makes a first sign-in one person. Under `enrolling` or
+`domains` a front door looks for an account, and where there is none makes the person and
 links them; arrivals of one account take turns inside a process, and nothing
 orders them across two. Somebody new who arrives at two replicas in one moment
 is signed in at both as one person, and may leave a second, with a name nobody
@@ -877,11 +1296,11 @@ account page asks everybody to sign in again; the Login App asks each browser
 Hydra still remembers for the form once more, at the next product it opens. It
 used to wave that browser through and hand back a token carrying `sub` alone, for
 as long as Hydra remembered ([login.md](login.md) § *The app's own session, and
-why it is not shorter*). Name one -- 32 base64 bytes, as `env:` or `file:` --
+why it is not shorter*). Name one -- 32 base64 bytes, as `${env:}` or `${file:}` --
 where either of those matters.
 
 Each of the three is a **consumer**: it reaches roster over the wire with its own
-key and cannot reach past it, in one process exactly as in four -- each with one
+key and cannot reach past it, in one process exactly as in five -- each with one
 `rk_` narrowed per request to the holder each tenant nominated for it
 ([apps.md](apps.md)), or, run by a tenant for itself, that tenant's `rt_`. `scripts/test.sh`
 refuses the import rather than trusting anybody to remember. Their own designs are
@@ -918,24 +1337,27 @@ environment, and only when it was given, so an empty value is a value --
 `--insecure=false` turns off an `insecure: true` the file wrote. The same holds for
 the flags elsewhere that say a setting: `--hydra` of `roster login doctor` is
 `login.hydra.admin`, `--file` of `roster resources apply` is `resources`, and
-`--in` of `roster trail read` is `audit.archive`. What is
-not a setting is read as it was: `--key alias=rt_…` and the `--base` of
+`--archive` of `roster trail read` is `audit.archive`. What is
+not a setting is read as it was: `--tenant-key alias=rt_…` and the `--base` of
 `roster ldap serve` add to the block's map rather than replace it.
 
-**The keys are references, not tokens.** `env:NAME` and `file:PATH` are both
-understood. A tenant's own copy of the account app or the directory is given its
-`rt_` in one of two forms, merged: by reference in the block's `keys`, by alias,
-or in the environment, one variable per tenant -- `ROSTER_ACCOUNT_KEY_<ALIAS>`,
-`ROSTER_LDAP_KEY_<ALIAS>`. `--key alias=rt_…` takes a literal that is in the
+**A key is written where it is kept**, `${file:/path}` or `${env:NAME}`, as
+every value kept somewhere else is (the top of this page). A tenant's
+own copy of the account app or the directory is given its `rt_` in one of two
+forms, merged: in the block's `tenant_keys`, by alias, or in the environment,
+one variable per tenant holding the key -- `ROSTER_ACCOUNT_TENANT_KEY_<ALIAS>`,
+`ROSTER_LDAP_TENANT_KEY_<ALIAS>`. `--tenant-key alias=rt_…` takes the key, which is in the
 process list and says so. Do **not** name a `ROSTER_` variable in a reference:
-the configuration loader claims those for the fields of the same name, so
-`env:ROSTER_LOGIN_SEAL` is read as `login.seal` itself -- a key where a list was
-expected, and a process that refuses to start.
+the configuration loader reads those as the settings of the same name, so
+`${env:ROSTER_LOGIN_SEAL}` is read as `login.seal` itself as well, and one that
+names no setting is said on standard error as a misspelt one is.
 
 ### The key cannot exist before this has run once
 
-`roster login serve` refuses to start without a tenant key, and minting one takes
-a tenant, which somebody makes after the first boot.
+`roster login serve` refuses to start without its deployment key, and the key
+answers in a tenant only once it is nominated there: by this, in every tenant
+with a name when it runs, and in a tenant given its first name afterwards by the
+write that gives the name.
 
 ```sh
 roster login provision --out /run/roster-login
@@ -944,7 +1366,7 @@ roster login provision --out /run/roster-login
 Two halves, and neither takes a list of tenants.
 
 **Once:** one deployment key (`rk_`), on a control-plane holder, written to
-`<out>/login-app.key` -- so `login.key` is `file:/run/roster-login/login-app.key`
+`<out>/login-app.key` -- so `login.deployment_key` is `${file:/run/roster-login/login-app.key}`
 and there is no Secret at all. What it allows is what the app calls before a
 flow names a tenant, and nothing else: which tenant a name is
 (`FrontService/WhoseHost`), and the one stream that hears every tenant's
@@ -960,38 +1382,56 @@ number of names it has, and it touches no other app's nomination: two
 roster-hosted apps arriving at one name are two nominations, not one field to
 fight over (#73).
 
+**And in the write that gives a tenant its first name** (#706): whoever writes
+it -- an operator at the admin console, a command at the box, a file applied, a
+tenant proving its own -- the same rows are written in that tenant, in the same
+transaction, for each front door whose holder this has made on the control
+plane; a failure refuses the name. They are the deployment's work and not the
+caller's, so a tenant administrator proving a name holds nothing of the Login
+App's role for it, and gains nothing by it. A tenant already nominated in is not
+touched by a further name: this, and a start, are what rewrite a role's list.
+
 A deployment with no names yet is **said and not refused**, because this runs on
 every start and a fresh volume has nothing to nominate. It replaces rather than
 adds -- a key cannot be read back, so a restart is a rotation -- and it writes
-each tenant's role again with the list this build's app calls, so both lists
-are this build's from its first start.
+a tenant's role again where it holds another list than this build's app calls,
+so both lists are this build's from its first start; a role already as it should
+be is not written.
 
-**A tenant's first name declared in `resources:` is nominated in on the next
-start, not this one.** This runs *before* the server, and the server is what
-applies `resources:` -- so the pass that would nominate in a tenant that has just
-got its first `Host` row happens before the row exists, and the tenant has no
-`Nomination` for the key. A flow for it then resolves to a tenant and is refused
-at the next read, of what that tenant is called -- before a form is drawn, as
-*this login is not working* -- because `keys.At` will not answer as the key for
-a tenant that nominated nobody for it. One restart fixes it. A further name for a tenant
-already nominated in works on the start that applies it, and a deployment that
-adds names by hand rather than by file does not have it at all: write the row,
-and the next start nominates.
+**What it did not make is the tenant's.** A holder or a role called `login-app`
+that does not carry the label it writes on what it makes
+(`roster.declared: config: login`) is the tenant's own, bound to somebody or
+not: that tenant is skipped and said on stderr, and nothing of it is written.
+The account app's provisioning is the same under `account`.
+
+**A tenant's first name declared in `resources:` is nominated in on the start
+that applies it**, from the very first. The write that gives the name nominates
+the app's holder where it is at the control plane (#706), and this makes that
+holder with the key, so the order decides who nominates and not whether: run
+before the server -- an init container, as `deploy/` does -- the holder is
+there when the file is applied and the write nominates; in one process the key
+made at start is made after the file is applied, and the pass made with it
+walks every tenant with a name then, the new one included; and run by hand after
+a first `serve`, its own pass does the same. What a second start is still owed
+is the key alone: a server whose `login.deployment_key` names a file that is not
+there yet serves without the Login App, says so, and reads the file at its next
+start. A name written by hand rather than by file is nominated in the write, as
+above.
 
 Beside the process is where it belongs: an `initContainer` in Kubernetes, a line
 before `ExecStart` on a box. `deploy/` is that, as manifests.
 
 ### Which to run
 
-Four processes, when the blast radius is worth the pods: the account app and the
+Five processes, when the blast radius is worth the pods: the account app and the
 Login App face the internet and hold the credentials for every tenant they front,
 while the control plane holds every key and the database. In one process a bug in the first
-reaches the second; in four that is a kernel boundary rather than a code one.
+reaches the second; in five that is a kernel boundary rather than a code one.
 
-One process, when it is not. A deployment that is four containers to run one
+One process, when it is not. A deployment that is five containers to run one
 binary against one database pays for it in configuration, upgrades and things to
 watch, and gets a boundary it may never have needed. `compose.yaml` runs the
-four-process shape; this file's own configuration is the one-process one.
+five-process shape; this file's own configuration is the one-process one.
 
 ## Declaring the rows that are configuration
 
@@ -1006,12 +1446,15 @@ that cannot be stood up twice the same way.
 resources:
   - kind: Tenant
     alias: contoso
+    id: 0199e000-0000-8000-8001-000000000001   # where it must be the tenant it was; see below
     name: Contoso
     config:                              # how the tenant signs in; see below
       password: false                    # everybody arrives through a directory
       front_door: https://account.contoso.example
       profile: { fill: true }            # a sign-in fills a blank name and picture
       leave: false                       # whether people may delete their own account
+      enrol: domains                     # who a sign-in makes a person of, under the front door's enrol
+      routed_only: false                 # whether a domain's people sign in through its connection only
   - kind: Connection
     tenant: contoso
     name: entra
@@ -1034,6 +1477,50 @@ says what a file would do before a restart does it. In Kubernetes that is GitOps
 without roster knowing what Kubernetes is: the file is in a ConfigMap, editing it
 changes the hash, the pod is replaced, and the new one applies it.
 
+```
+$ roster resources apply --dry-run
++ Host @contoso/login.contoso.example
+~ Connection @contoso/entra: issuer, scopes
+  Tenant @contoso
+  MailDomain @contoso/contoso.example
+
+(dry run; nothing was written)
+```
+
+One line a row: `+` for a row it adds, `~` for one it changes, with the keys
+that change as the file writes them, two spaces for one that is as the file
+says, and `!` for one of a tenant that is closed or destroyed, which is left as
+it is. A run that stops at a row prints what it did before it. A dry run writes
+no row and alters no table: it looks the provisioner up and does not make it,
+and asks of both databases what `serve` asks before it serves, without
+migrating either.
+
+**A dry run says of each row what the run would say**, a refusal as much as a
+write: each row goes through every rule its write is held to and stops short of
+the write alone, so a row the run would refuse is refused, in the run's words
+and with its exit status, and the rows after it are not looked at, as the run
+does not look at them. What only the writes ahead of a row can answer is said
+under it rather than promised: what is asked of a tenant an earlier row adds,
+which is not there yet to be asked about -- a connection that provisions reads
+its tenant -- and of a connection that provisions where an earlier row moves
+which of the tenant's does.
+
+```
+$ roster resources apply --dry-run
++ Tenant @fabrikam
++ Connection @fabrikam/entra
+    not asked yet: @fabrikam is added by an earlier row; what is asked of it is asked when the run has written it
+
+(dry run; nothing was written)
+```
+
+**A file is read as the configuration is.** A key its top level does not hold,
+and a key the row's `kind` does not read -- one another kind reads among them --
+is refused, by the file, where the key is in it and its name; so is a `kind`
+this does not apply, before anything is written. A file that declares nothing
+is not refused, and is said: `serve` logs it as it starts, and `resources apply`
+says it on standard error.
+
 **A connection is held to a form**, from a file as from a console. Its `name`
 is an alias -- lower-case letters, digits and single hyphens, beginning with a
 letter -- because it is the `provider` of every identity through it and a
@@ -1043,17 +1530,33 @@ provider publishes it: written `https://` (or `http://`, § *Where a provider is
 asked*), with a host in small letters, and with no query, fragment or password
 -- `https://GitHub.com` is refused, since a front door reads an issuer as it is
 written and would not know it for GitHub's. Its `client_id`
-is not empty. And it names its people by `oid` only where the provider may
-issue one: not at GitHub's, and not at Google's. A row that is none of that is
+is not empty. Its `secret_ref`, where it has one, is a reference: a scheme of
+small letters, a colon and the rest -- `env:NAME` is what roster's own front
+doors read, and a front door of your own may read `file:` or a word of its own.
+One with no scheme is refused without being said back, since it is most often
+the secret itself; roster does not know which schemes a front door reads, so a
+secret that happens to look like `abc:def` is not caught. And it names its
+people by `oid` only where the provider may issue one: not at GitHub's, and not
+at Google's. A row that is none of that is
 refused where it is written, with the field it was, rather than at somebody's
 sign-in.
 
-Three properties, each deliberate:
+Four properties, each deliberate:
 
 - **It never erases.** A resource dropped from the file leaves its row where it
   is, because erase-and-add on a provider is a gap in service and, under a
   mistyped name, every identity through it orphaned silently. Removing a row is a
   person's act.
+- **A declared row is what the file says.** A key left out of an entry is
+  empty -- a `desc`, a `secret_ref`, a `subject_claim`, `routes`, and `scopes`,
+  which a file that once asked for some takes back by not saying them -- with one
+  exception: a tenant's `config`, whose keys left out leave the setting as it is
+  (below). So a row made by hand and then declared becomes the file's: its name,
+  description and labels are what the file says, which for a tenant declared by
+  its alias alone is no name, no description, and the labels that say it is
+  declared and which keys of its `config` the file says. Two entries that declare one row, in one file or two, are refused,
+  naming both, before anything is written; and a file applied twice writes
+  nothing the second time.
 - **It writes as somebody.** A `provisioner` holder in the control plane, framed
   as the actor of every write, so the trail names which rows a file wrote. It has
   no password and no key.
@@ -1061,7 +1564,8 @@ Three properties, each deliberate:
   **read-only** at a port: an edit is refused, and so is an erase, which used to
   pass and came back at the next start. The cost is real -- fixing a declared row
   during an outage becomes a git round trip -- so a deployment that would rather
-  have the text field declares fewer things.
+  have the text field declares fewer things. A tenant is the one kind the file
+  owns only in part (below).
 
 **And it leaves a tenant that is leaving alone.** What a file declares of a tenant
 that is closed or destroyed -- the tenant, and every row declared under it -- is
@@ -1079,7 +1583,87 @@ so a file that does not mention it never turns passwords off by omission, and
 nothing more, from a file exactly as from a form. `config.leave` is whether the
 tenant's people may delete their own account (`MeService.Leave`), off unless a
 file or the admin console says so, and like the others a file that does not mention it
-leaves it as it is.
+leaves it as it is. `config.enrol` is who a sign-in through a provider may make
+a person of in the tenant -- `invited`, `expected`, `domains` or `enrolling`,
+the words of `login.enrol` -- and narrows the front door's own `enrol`, never
+widening it; left out, it is left as it is, and a tenant that never said one
+gets the front door's ([login.md](login.md) § *Putting people in, and letting
+them arrive*). Over the wire, and to `roster tenant update`, it is the enum's
+name, `"enrol":"TENANT_ENROL_DOMAINS"`, inside a `config` that `Update` writes
+whole, so the rest of the settings go with it as they are. `config.routed_only`
+is whether people with a proved address at one of the tenant's mail domains that
+names a connection sign in through that connection only -- refused every other
+connection and a password -- off unless said, and left as it is by a file that
+does not mention it, and `"routed_only":true` in the `config` that `roster
+tenant update` sends whole. Before turning it on, read what it does not do
+([login.md](login.md) § *A domain's people, through their domain's connection
+only*): it ends no session already out, the accounts the domain's people
+connected elsewhere stay and stop signing them in, and somebody whose address
+there was proved another way and who has no account at its connection signs in
+nowhere until an administrator erases the address or links them. Where the
+directory is down, the way back is the box: `roster --as admin tenant update`
+asks no rule and turns it off; a password reset does not help, since the
+password is what it refuses them. And a setting the file does not say is carried as the row has
+it, whatever the setting: applying a file writes the tenant's settings as they
+are stored with what the file says written over them, so a setting added to
+roster after the file was written is not erased by it.
+
+**So a declared tenant is the file's in part.** What the file says is the
+file's: its `alias`, its `name` and `desc` (said or empty, and written either
+way), its labels (written whole, the file's own alone, whenever the row is), and
+each key of `config` the entry says. A change of one of those at a port is
+refused, naming the field and the file:
+
+```
+config.password: this is declared in /etc/roster/resources.yaml and is changed there, not here
+```
+
+The keys of `config` the entry leaves out are the tenant's own, written by
+whoever may call `TenantService/Update` -- the tenant's own administrator
+among them -- since no start puts them back. A
+field sent with the value it has is no change, so a form that sends the whole
+tenant back is refused only for what it changes. Which keys the entry says is on
+the row, in the label `roster.declared.config` (`password,front_door`, or empty
+where the entry says none), written each time the file is applied; so a key
+taken out of the file is the tenant's from the next start, with the value it had.
+A declared tenant written by a build before that label is the file's whole, every
+key of its `config` included, until the first start on a build that writes it,
+which prints the tenant as `~` once. At the box, `roster tenant update` writes
+every field of a declared tenant, as it does of any declared row: whoever is at
+the shell has the file too, and what it changes of what the file says, the next
+start puts back.
+
+**A tenant may say its identifier**, `id`, as roster prints one: it is for a
+deployment made again -- a new instance, or after the compatibility epoch moved
+-- whose tenant must be the tenant it was to whatever keeps it by its
+identifier, an app that anchors its rows on it or a [policy file](usage/file-policy.md).
+Where nobody of the alias is there, the tenant is made under it; where it is
+there under it, the row is applied as any other; left out, roster makes one. A
+tenant's identifier is not changed, so a file that says another than the one
+the tenant of the alias has, or one another tenant has, is refused at that row,
+naming the alias and both identifiers, and nothing of the row is written; so
+is one that is not a tenant's identifier, where the file is read, and two
+entries that say one. A dry run says each of these as the run would.
+
+**A declared tenant is there before `init` is.** `serve` makes it at its first
+start, and `init` comes after (§ *The first operator*), so what `init` says last
+is the customers there are -- how many, and which a file declared and which were
+made before it -- rather than that there are none:
+
+```sh
+roster init
+```
+
+```
+control plane
+  holder admin is 019ff2...
+  bound to role "everything" = /roster.*/* -- every RPC roster serves, now and after an upgrade
+  password  on standard output, alone
+
+sign in to the admin console as admin. that password is shown once and is not stored -- write it down now.
+
+there is 1 customer already, declared by the resources serve applies.
+```
 
 What is **not** declarable is `Holder`, `Credential`, `Identity` and `Email`:
 people and the ways into their accounts. A file that made those is a file that
@@ -1279,8 +1863,8 @@ in, so the connection names that directory's issuer, which is the third row.
   that matched an invitation by the bare `email` of a token from any directory
   would hand that user whichever account carries it -- the mistake known as
   nOAuth. So with no `xms_edov` every address from Microsoft is kept
-  unverified: `expected` finds nobody through it by address, `enrolling` names
-  nobody by it, and a tenant's Slack is asked about nobody by it. Microsoft's
+  unverified: `expected` finds nobody through it by address, `domains` makes
+  nobody by it, `enrolling` names nobody by it, and a tenant's Slack is asked about nobody by it. Microsoft's
   manifest reference says a registration for personal accounts as well as
   directories cannot use optional claims; where that holds, nothing a `common`
   connection hands over is verified, and people are found by their subject.
@@ -1312,6 +1896,10 @@ other:
   Google Auth Platform (*Clients*), with the connection's callback as an
   authorized redirect URI -- `https://<the Login App>/callback/<tenant>/<connection>`,
   and the account app's when it offers Google too. One client takes several.
+  Google's console refuses a wildcard there, so a template's shared Google
+  connection is one more redirect URI on that client, by hand, for every
+  tenant made from it; a customer's own Google is their own client
+  ([portal.md](portal.md) § *Set up once, by the operator*).
 - **The person is their `sub`**, which Google never hands to anybody else, and
   their address is verified on Google's `email_verified`. Google's tokens carry
   no `oid`, so a connection at its issuer that says `subject_claim: oid` is
@@ -1328,17 +1916,154 @@ other:
   sign-in: the account page mails them a link that deletes the account where
   it can send mail, and otherwise it is you who deletes it
   ([usage/ways-in.md](usage/ways-in.md#deleting-your-own-account)).
+- **A company's address is not a company's account.** Anybody may make a
+  personal Google account with an address they read mail at, and Google's
+  `email_verified` says only that they once did. Google answers for the
+  address where the token has `hd`, the domain of the Google Workspace or
+  Cloud organisation the account belongs to, which a front door reads at
+  Google's issuer and nowhere else. So a mail domain routed to a connection at
+  Google admits the organisation's accounts only: under `enrol: domains` a
+  personal account at that domain is made nobody, and under
+  `config.routed_only` it is refused, linked or not ([login.md](login.md)
+  § *Putting people in, and letting them arrive*). `hd` is
+  not compared with the address's domain, since an organisation has more than
+  one. A tenant upgraded keeps whoever a personal account made a person before;
+  roster cannot say which of them those are, since it never kept `hd`. What it
+  can say is who arrived through that connection: the identities at it
+  (`roster identity list` with a `tenant_id` filter, which has no provider
+  filter, read for the connection's name; the admin console shows each
+  person's on their page, `HolderService/SignsIn`), for an administrator who
+  knows the organisation's people to read.
 - **Google does not ask again when asked.** Its guide says it does not support
   reauthentication requests; it lists no `max_age` among the parameters it
   takes, and its `prompt` has no `login`. So a front door sends it neither, and a
   Google sign-in is a moment ago only when Google has just asked them -- which it
   does in a browser it has not signed in, such as a private window.
 
+### Pictures
+
+A person's picture is kept twice, at 128 and at 512 pixels a side (or the
+image's own side where it is smaller), as JPEGs roster renders from what it is
+handed -- by the person (`HolderService.Portray`), an administrator, or a front
+door filling a blank (below). The row carries no image: `portrait_small` and
+`portrait_large` refer to two files in the plane's file store by digest
+([entity.md](entity.md)). The data plane's store is `assets.dir` where it is
+written and the data plane's own database otherwise, in tables a migration
+(`roster init`, or a start with `db.migrate: true`) makes beside roster's
+(`flob_*`); the control plane's, an operator's picture, is
+the control plane's database always. payday's `assets.database: true` is that
+default written out, so the line an operator writes, if any, is `dir`; both
+together refuse the start.
+
+**Read by a method of its own.** The bytes are `HolderService/Portrait`, which
+the policy asks by its own name: seeing somebody's face is granted apart from
+reading their row. **A role, key or delegation that names `HolderService/Get`
+and is to show pictures names `HolderService/Portrait` too; `HolderService/*`
+has it.** Everybody may read their own, as they may `Get` their own row.
+Whose picture a caller may ask for is whom `Get` answers: somebody they may not
+read is `NotFound`, as `Get` is.
+
+**And at an address, for a browser.** `server.http`, where the user console is,
+`admin.http`, where the admin console is, and `control.http` each answer
+
+```
+GET /portraits/{holder}/{size}?v={digest}
+```
+
+`{holder}` the person's identifier as roster writes one, `{size}` `small` or
+`large`, and `v`, which may be left out, the digest the row holds for that
+size. It is `HolderService/Portrait` over HTTP, served through that listener's
+own chain: its limiter counts it, the access record has it, and the policy is
+asked it. A browser sends no `payday-identity` with an
+image, and a session with none is served as its cookie's: the picture is
+answered to whoever's cookie the browser holds, which, for a picture of
+somebody else, is right -- it is who is looking. A picture is `image/jpeg`,
+inline, `X-Content-Type-Options: nosniff`, with the digest as its `ETag`; one
+asked for at the digest the row holds is `Cache-Control: private,
+max-age=31536000, immutable`, so a page of a hundred people is fetched once a
+browser, and one asked for otherwise is `private, no-cache`. The admin console's
+or the user console's own build may not have a `portraits` of its own: `serve` refuses to start, naming
+the setting. **With `limit` set on a listener**, a page of people drawn for the
+first time is a call a picture, as many as the page shows.
+
+**A picture replaced is erased where it is written.** The files the row
+referred to before a write of its picture -- `Portray`, or an `Update` naming
+another picture, which takes the portrait away -- and does not refer to after it are erased once that write is done, and not
+before: a write that is refused erases nothing. A file another person of the
+tenant refers to stays, since one image is one file. Forgetting somebody erases
+theirs once their row is blank, and destroying a tenant empties its store.
+
+**Nothing else takes a file.** `serve` runs no loop over the files, so a file
+nothing refers to stays until it is erased. An erase that fails does not fail
+the write before it, and is said at ERROR, naming the tenant and the digests it
+left in the store -- or, for a tenant destroyed, its namespace -- for an
+operator to erase. A write that fails after it put the picture's files in the
+store lets those go the same way, but for a file a row refers to -- the
+picture the person already had stays whatever the write was -- and says at
+ERROR what it could not erase.
+
+**From a build that kept the picture on the row**, what a deployment's
+migration does, on each plane, once (`server/carry`), whichever command runs
+it -- `serve` with `db.migrate`, `init`, `login provision` in an init
+container -- and says it on that process's stderr, each line naming the plane:
+
+- **Every picture is carried into the store**: the largest the row kept, the
+  128, written into both fields, so a carried picture's 512 is its 128 until
+  the person picks one again. A portrait kept with no image in it -- a picture
+  taken away -- writes both fields as no picture, and is recorded like any
+  other, whether the fields had referred to a file or the row never had them.
+- **The roles that showed pictures still do.** A picture was on the rows
+  `HolderService/Get` and `/List` answered, so every role of roster's, erased
+  ones too, that names either of them exactly and covers no
+  `HolderService/Portrait` is given `Portrait` -- the `self-service` role every
+  tenant was given from the list in code as it was then among them, so
+  nobody needs an operator to run anything to see their own picture. Each is
+  said at INFO: the plane, the tenant, the alias, the identifier. An API key's
+  list and a delegation's are a machine's and are not carried; the account
+  app's delegation is given the method at its next sign-in, from the list in
+  code.
+- **Somebody forgotten keeps no file**: a row forgotten -- erased, with no
+  alias, as `server/forget` leaves it -- that still refers to a picture has
+  both fields cleared, and the files are erased once that is written.
+
+Each row it changes is written and recorded on the trail in one transaction,
+as an act of the migration's own (`roster.migrate.portrait`,
+`roster.migrate.role`, `roster.migrate.forgotten`) with the reason it was
+made: one line of the trail a row, and the row's seal with it, so `roster
+trail rows` finds nothing it changed that differs. The old column is no field
+of this build's: it is emptied after the row's new fields are written, and a
+run stopped between the two writes nothing again for that row the next time,
+only empties it.
+
+**When no row holds a value in the old column, it is dropped**, and that is
+what carried is: a later migration finds no column and does nothing, so a role
+a tenant narrows afterwards stays narrowed. A value it cannot read as a
+picture is left in the column and said at WARN with the person's identifier,
+at every migration, and keeps the column: the carry is unfinished, and runs
+again at each migration -- the roles with it, so one narrowed meanwhile is
+widened again -- until somebody resolves the value: writes `{}` (no picture)
+or a picture into it, and the next migration writes the row as that, records
+it, and drops the column. Not NULL: on a deployment that keeps digests, the
+earlier build's last line of the row sealed it with the old field set, and a
+row set NULL by hand is written and recorded by nobody, so `roster trail rows`
+finds it differs until it is accepted (`--accept`) -- as it finds the value
+left unreadable meanwhile.
+
+**Going back, and forward again.** A deployment rolled back by pinning the
+earlier image over the migrated databases gets the column back: the earlier
+build's own migration makes it, with `db.migrate: true`, and without it the
+earlier build refuses to start on a database that lacks it. What that build
+writes meanwhile is on the row as it keeps it, and the next promotion carries
+it again: a picture chosen replaces the carried one, a picture taken away is
+taken away, somebody forgotten keeps no file -- and a role narrowed before the
+rollback is widened again. The copies of both databases taken before the
+upgrade are still the way back to the earlier build as it was.
+
 ### A picture from the directory
 
 A tenant may have a sign-in fill what its people's profiles lack: a display
-name, and a picture, which roster keeps at the sizes a screen draws
-(`Holder.portrait`, [entity.md](entity.md)). It is the **tenant's** setting,
+name, and a picture, which roster keeps at the two sizes a screen draws
+(`portrait_small` and `portrait_large`, [entity.md](entity.md); § *Pictures*). It is the **tenant's** setting,
 `config.profile`, because tenants differ on it -- one wants nothing copied out of
 its directory, one keeps its pictures in Entra, where Teams puts them, one
 keeps them in Slack:
@@ -1377,13 +2102,15 @@ needs no role) -- is JPEG, PNG, GIF or WebP, at most 2 MiB and at most 2048 pixe
 a side. Its size is read from its header, and one larger is refused before any of
 it is decoded: a front door then keeps the URL alone, where the directory gave one
 a browser can fetch, and a page that takes a camera's photograph makes it smaller
-before it sends it. Rendering is the serving process's memory for as long as it
+before it sends it. roster's own do -- the admin console, the user console and the
+account app draw a larger image to 2048 pixels on its longer side, the way up the
+person sees it, and send that. Rendering is the serving process's memory for as long as it
 takes -- the image decoded whole -- and what a file weighs says little of that:
-the largest image there is costs up to 74 MiB for a second or two, as twenty-five
+the largest image there is costs up to 85 MiB for a second or two, as twenty-five
 kibibytes of progressive JPEG. So a process renders **two at once**, and a call
 beyond those waits its turn for as long as the call lasts; one that ends waiting
 is answered as a call that ran out of time is, and the next sign-in, or the next
-try, sends the image again. About 150 MiB is the most pictures take of a process,
+try, sends the image again. About 170 MiB is the most pictures take of a process,
 whoever sends what.
 
 **Entra: the consent before the scope.** A scope added to a connection is asked
@@ -1464,11 +2191,25 @@ into one that is gone. Either
 way the row is read-only to everybody who reaches it through a port: a tenant
 administrator, the user console, the admin console, a deployment key. Not
 edited, not suspended, not erased, and not renamed: what applies the file finds
-a row by the name the file says, and would make a second.
+a row by the name the file says, and would make a second. A tenant is read-only
+in what the file says of it, and the keys of its `config` the file leaves out
+are its own (§ *Declaring the rows that are configuration*).
 
 And the label is theirs alone to write. A request that carries
 `roster.declared` is refused at every port, whoever sent it, so a row is
 read-only because a file says it is and never because a caller said a file did.
+
+**What the provisioners write that is not declared.** The rest of what they
+write carries no label and is an operator's like any row: the control plane's
+`provisioner` and its binding to `everything`, which applying a file makes; each
+front door's holder on the control plane and the key minted on it, which a
+restart replaces; and every row `roster scim provision` and `roster app install`
+write, which are a command's, run once, and not a file's. The holder `roster app
+install` makes carries `roster.app` instead, which says it is an app's to a
+directory and makes nothing read-only ([apps.md](apps.md)). A provisioner that labels what it makes takes, of a
+holder or a role of its name, only one carrying its label, and says a tenant it
+skips; `scim provision`, which labels nothing, refuses a holder that holds
+something or a role bound to others, and takes one that does not.
 
 Turning one off is two steps, and neither is at a console:
 
@@ -1516,12 +2257,16 @@ instead leaves every write in the outbox, in that write's own transaction. The
 `watch.drain_every` (a second) -- and with no `serve` running, when one next
 starts. `forget` and `restore`, which write past the servers, put the person
 there themselves. With `watch.broker: none` there is no stream, and nothing is
-queued.
+queued. A row of the queue says which row was written, by what and by whom,
+and nothing of what was written: a name written at the box waits there as an
+identifier until a `serve` drains it.
 
 **What it reads and writes of anybody is on the access record, naming you**
 ([below](#who-read-whose-data)). Say who you are with `--as`, an operator of the
 control plane by alias -- the same person the admin console signs in, so a
-reviewer finds your reads at the admin console and at the shell under one name:
+reviewer finds your reads at the admin console and at the shell under one name.
+It takes any holder of the control plane that is not stopped, an operator or
+not (below):
 
 ```sh
 roster --as admin holder get @newco/alice
@@ -1529,9 +2274,11 @@ roster --as admin control holder list
 roster --as admin key list
 ```
 
-- **Every entity command, and `key list`**, on a deployment with a control
-  plane, is refused without it before anything is opened, and refused when it
-  names nobody or a disabled operator. It is a flag only, never the file or the
+- **Every entity command, `key list`, and every command that writes
+  somebody's way in** (below), on a deployment with a control plane, is
+  refused without it before anything is opened -- `restore` of a tenant as of a
+  person -- and refused when it names nobody
+  or a disabled operator. It is a flag only, never the file or the
   environment: those are everybody's who opens a shell on the box, and a name
   written there would be one person named for whoever ran the command.
 - A row is written **before the answer is printed**, and a read whose row cannot
@@ -1554,15 +2301,39 @@ roster --as admin key list
 - What the call may do is unchanged: it carries no frame, so it is still the
   deployment's own work, under no rule about callers. `--as` is read by the
   record and by nothing else.
+- It takes any holder of the control plane that is not stopped: an operator,
+  and also a service `control key add` made, the provisioner or the Login App's
+  holder. A deployment whose operators are all disabled has nobody else to
+  name, and naming a service is its way back:
+  `roster --as provisioner control holder enable @owner/admin`.
 - A deployment with no control plane has no operators to name: its rows name
   nobody, from this shell, and `--as` is refused there.
 
 `roster scim adopt` is asked too: it lists people, by address. The other
-commands -- `init`, `key add`, `vouch`, `forget`, `restore`, `hold`, `trail`,
-`login provision`, `scim provision` -- print no field anybody's row declares personal:
-identifiers, keys, secrets made for the occasion. They need no `--as`, and
-leave no row; `cli/recorded_test.go` holds every read of a person's rows a
-command makes to one or the other.
+commands print no field anybody's row declares personal -- identifiers, keys,
+secrets made for the occasion -- and those that write nobody's way in need no
+`--as`. Given, it is looked up by
+every command that opens the database, and a name that is nobody's, or
+somebody's who is stopped, is refused before anything is written; so is any
+name before `roster init` has made the control plane's tables, since nobody
+can be named there yet. Then:
+
+- **Kept**, by the commands that write somebody's way in or their standing:
+  `key add`, `key revoke`, `control key add`, `vouch reset|set|unlock` and
+  `control vouch reset|set|unlock|enrol|prove`, and `restore` of a person. Each write is
+  a call at the shell by who `--as` names, and leaves the row of the access
+  record that `roster --as … <entity> <verb>` of the same write leaves. Each
+  is refused without it where there is a control plane, as above; where there
+  is none, nobody can be named and they leave none.
+- **Kept** by `trail accept`, as who accepted, where `--by` would have said it;
+  `--by` stays for where `--as` is not given, and the two together are refused.
+- **Checked, and kept nowhere**, by the rest: `init`, `hold`, `forget`,
+  `restore` of a tenant, `trail`'s other commands, `app install|uninstall`,
+  `resources apply` and the `provision` commands.
+  None of them writes anybody's way in, or a row a person is named in.
+
+`cli/recorded_test.go` holds every command that opens the database to one or
+the other, and every read of a person's rows to a record or a reason.
 
 **A watch at the box is refused under `watch.broker: memory`.** It would
 subscribe to this process's own broker, which nothing the deployment does
@@ -1587,6 +2358,12 @@ vouch:
   password:
     min_length: 8
     no_reuse: 0         # former passwords refused; 0 keeps none
+  badge:                # a station's badge and PIN, apart from a password
+    pin:
+      min_length: 4     # decimal digits; never fewer than 4, never more than 12
+    lockout:
+      failures: 5       # wrong PINs in a row that lock a badge
+      for: 0s           # 0s, or unset: locked until somebody unlocks it
 ```
 
 Those are the defaults, so a file that says nothing gets them, and all of them are
@@ -1610,15 +2387,46 @@ costs nothing but disk. Named, it is a **refusal**: `Credential.Set` answers
 rather than trusted, because an unsorted file answers *no* to things that are in
 it -- the quiet direction in the one feature whose whole job is to say yes.
 
+**`vouch.badge`** is a station's, and nothing about a password reads it
+([usage/ways-in.md](usage/ways-in.md) § *A badge and a PIN, at a station*). A PIN
+is four digits unless said, and a `min_length` under four or over twelve is
+refused at start. Five wrong PINs lock a badge **until somebody unlocks it**
+(`BadgeService/Unlock`): four digits are enough with the card in hand only while
+guessing stops after a few tries, and a lock that lifts every quarter of an hour
+is four hundred and eighty guesses a day at a found badge. A deployment that would
+rather it lifted says how long, and the count starts again from none once it has.
+A badge's PIN is sealed under `vouch.keys` as a seed is, so a deployment with no
+key holds no badge.
+
+**A deployment with stations has a row of the access record for every badge
+that opened one**, under the tenant of whoever it opened for, naming the station:
+a read of who somebody is, at every change of shift. It is the record that grows
+fastest there, and `audit.by.access` is its window
+([below](#who-read-whose-data)).
+
 **`vouch.keys`** is what a second factor's seed is sealed under, and a deployment
-with no key refuses to enrol rather than storing one in the clear. Every replica
+with no key refuses to enrol rather than storing one in the clear. Each is
+`name:base64`, a name given once (two of one name are refused at start), and in
+`ROSTER_VOUCH_KEYS` the list is written in the flow form, `'["one:…"]'`. Every replica
 holds the whole set, so order only decides which key new seeds are sealed with:
 rotate in two phases, giving every replica the new key *second* first, and only
 then moving it to the front.
 
+A third thing is sealed under it: **a client secret a connection keeps**
+(`secret_ref: roster:kept`, [entity.md](entity.md) § *Connection*), which a
+tenant's administrator or a portal sends for the tenant's own provider. A
+deployment with no key refuses to keep one, naming this setting, and a
+reference of the deployment's (`env:`) needs none. Rotated, a kept secret opens
+with the key that sealed it as long as that key is in the set. **A key taken
+out, or lost, costs every secret sealed under it**: nobody signs in through
+those connections, the front door's log says the secret was sealed with a key
+this deployment no longer holds, and each secret is sent again -- by whoever
+sent it, from their provider's console, where a new one may be made -- before
+anybody does. Nothing seals a secret again under a newer key.
+
 What to type -- `roster vouch reset|set|unlock`, and the same three RPCs from a
 console -- is [usage/ways-in.md](usage/ways-in.md). An operator who has lost
-their own console password is `roster control vouch reset @admin` from a
+their own console password is `roster --as admin control vouch reset @admin` from a
 shell on the box; with one operator there is no other way back. Two rules run over all of
 them, and they are the reason that page exists as well as this one: nobody hands
 out a method they do not hold, and nobody writes a way into an account wider than
@@ -1665,10 +2473,36 @@ stream:
 Shorter is a few more reads for each open stream, and nothing else. There is no
 value that leaves a stream unasked.
 
+**A delegation somebody hands an app lives a day at most.** It is what an app's
+page writes for a person with (`DelegationService/Issue`, [usage/ways-in.md](usage/ways-in.md)
+§ *One somebody hands an app*), approved once rather than at every sign-in, so
+its bound is the deployment's:
+
+```yaml
+delegation:
+  life: 24h       # the default. No delegation handed to an app ends later than this from when it is made
+```
+
+A later end asked for is refused, saying this bound, and none takes it. It is
+stopped sooner as every delegation of theirs is: a suspension, signing out
+everywhere, an erasure, and the person ending it.
+
+The account app reads the same key from the file it was started with, and
+inside `roster serve` is handed the value the deployment read: it tells
+somebody approving an app's delegation how long it lasts, and mints it to end
+that long after their yes. A front door whose file says longer than roster's is
+refused at the approval, and the person is told so.
+
+A connection bound at the LDAP directory is held to the same rule by the
+directory, which asks roster about whoever bound it every five minutes it
+searches in. That number is the directory's own and this setting does not move
+it ([ldap.md](ldap.md) § *How long a bind lasts*).
+
 **A directory that provisions people suspends them too**, through verbs of its
 own -- `HolderService/Deactivate` and `Activate` -- and it is the same suspension:
 one `date_disabled`, refused everywhere `Disable` is. What differs is whose it is
-(`Holder.directory`). The directory lifts what it put there and nothing else, since
+(`Holder.directory_standing`). The directory lifts what it put there and nothing
+else, since
 restarting its provisioning says `active` for everybody in scope; an operator's
 `Disable` or `Enable` makes a suspension theirs, and somebody the directory deleted
 is an operator's to bring back ([scim.md](scim.md)). An erase it does not hear at
@@ -1682,6 +2516,154 @@ an operator, or signing in another way -- is matched by their address and is not
 one of them until they are linked, so its suspension of them is refused.
 `roster --as <operator> scim adopt --tenant …` lists who that is, and links them
 once the list is believed ([scim.md](scim.md) § *What it does with a person*).
+
+## A hook a deployment refuses a write by
+
+roster's rules are roster's, and some of what they leave a deployment wants a
+say in: which groups its people may leave, who may take whom out of one,
+suspending somebody wider than oneself ([usage/rules.md](usage/rules.md) §
+*What is not a rule, on purpose*). A **hook** is where it says so: a service the
+deployment runs, which roster asks about each write it names once every rule of
+roster's has let the write through, and which may refuse it. That is all it
+can do. It cannot allow what roster refused, change a write or add one.
+
+```yaml
+hook:
+  addr: hook.internal:9443       # the service asked; none is no hook
+  ca: ${file:/etc/roster/hook-ca.pem}   # what its certificate is verified by
+  timeout: 2s                    # unless said; at most 30s
+  writes:                        # which writes it is asked about
+    - /roster.GroupMembershipService/*
+    - /roster.HolderService/Disable
+  ways_in: false                 # unless said; true asks it about ways in too
+```
+
+`writes` are written as a role's methods are, where a `*` is a whole part, and a
+write no pattern covers asks nobody. It is dialled over TLS, and its
+certificate is verified against `ca` where one is named -- a PEM bundle, a value
+of the file as a listener's `tls.client_ca` is, since a hook is usually behind
+an authority of the deployment's own -- and against the system's roots where
+none is. `insecure: true` dials it without TLS, as `ldap.insecure` dials
+roster. No client certificate is presented. With no `hook:` nothing of this is
+installed. Refused as the server starts, each by its key: an address with no
+`writes`; `writes`, a timeout, `ca` or `insecure` with no address; a timeout
+below none or past thirty seconds; `ca` beside `insecure`, a `ca` that cannot
+be read, and one that holds no certificate; `ways_in` with no address; and a
+pattern that covers no method roster serves, only reads, or a way in where
+`ways_in` is not said -- `/roster.*/*` is taken as every write but those. How many questions wait on it at once is payday's
+bound, thirty-two, and is not a setting.
+
+An app that runs roster in its own process hands `cmd` the same thing in Go
+rather than naming a service: `cmd.Config.Admission`, payday's
+`admission.Policy` and the patterns it is asked about -- `embedded` exposes no
+such setting, so an app that needs one still builds the server with `cmd`. Its
+answers are told a caller in the same words a service's are.
+
+**What it is told** is `proto/hook/v1/hook.proto`, package `roster.hook.v1`:
+`HookService.Review(WriteReview) returns (WriteVerdict)`. It is asked inside the
+write's transaction, before it commits, **once for each row the write
+writes**, and always under the method the caller called: `Holder.Disable` asks
+about the person it suspends and about each row it writes besides, every one as
+`/roster.HolderService/Disable`, and never under the generated write
+underneath. A review is that method; who is asking -- the kind and identifier
+of the person or key, their tenant, whether they arrived by a session, a key
+or a delegation and which, and whom they act for; the request as it was sent;
+the entity and the row's identifier and tenant -- absent where roster could
+not tell it, which `proto/hook/v1/hook.proto` says when, and never because a
+row is in none; the row before and the row after, either absent where there is none; and the row's `labels` before and
+after, lifted out. Nothing secret is in it: what the schema declares a secret
+is cleared from the request and from both rows, and no credential of the
+caller's is sent on.
+
+**Of a `TenantService/Provision` it is asked once**, about the tenant's row,
+with the caller as who is asking and `Provision`'s request as the request, and
+not about the rows the template writes after it -- the `admin` and the roles
+of every tenant, the connections, the names, the apps and the owner's accounts
+-- which are the deployment's own work, as what a file of resources declares
+is. A hook that limits how many tenants are made names `Provision` and counts
+the tenants.
+
+**Of a `TenantService/Install` it is asked nothing.** No row of it is the
+caller's: what it writes is what the deployment's own document declares, and
+the holder's record of a release is a label no port may write. So a pattern
+that names `Install` alone is refused as the server starts -- *what it writes
+is what the deployment's own document declares; a deployment that would not
+have it made lists it on no key* -- and a wider one, `/roster.TenantService/*`
+or `/roster.*/*`, leaves it out, as it leaves out a read.
+
+**What it answers** is `refused` and `why`. A refusal undoes the whole write,
+and its caller is told `PermissionDenied`, *refused by this deployment's hook:
+"…"*, with its words cut to eighty bytes and quoted. It is on the access
+record as any refusal is, by its code, and the hook's words are not kept
+there: they are on the log, a warning with the method, the entity, the row and
+the words. Nothing is on the
+trail: nothing was written.
+
+**When it does not answer** -- past its timeout or the caller's deadline,
+whichever is sooner; nothing listening; an answer that is an error -- the
+write is refused too, `Unavailable`, *this deployment's hook did not answer,
+and nothing was written*, and the log has an error naming the method and the
+entity and nothing of the request. A hook is never taken to have said *go on*
+by saying nothing, so a hook that is down stops every write it names -- an
+administrator's write about somebody else's way in among them, such as a badge
+given to somebody (`BadgeService/Enrol`): a deployment that wants its hook
+asked before one is written names it in `writes`, and while the hook is down
+none is written and everybody still signs in.
+
+**And only those.** A deployment whose hook is down is still one its people
+get into: what the hook is not asked about -- a write no pattern covers, a
+read, a sign-in where `ways_in` is not said, a wrong password counted -- is let
+through before anything
+waits on the hook, so it is not held up even while thirty-two writes the hook
+is asked about wait on it, each until its deadline. A further write it is
+asked about, with all thirty-two waiting, is refused at once,
+`ResourceExhausted`. That is on PostgreSQL. **SQLite takes one write at a
+time**, so there a write waiting on its hook holds every other write, of any
+kind, until the hook answers or the write's deadline passes: a deployment on
+SQLite with a hook that is down signs people in a `hook.timeout` late.
+
+**A way in asks it only where the file says so.** A way in is how somebody
+gets in or stays in: signing in, proving a secret, spending a link, a
+delegation or a session minted, a person setting or recovering their own
+password, second factor or key, an address being proved, and what a sign-in
+writes on a provider's word (`waysIn` in `cmd/hook.go` is the list, each with
+why). A method that a person or a front door calls to get somebody in and an
+administrator calls for somebody else is one: `CredentialService/Issue` is the
+password a recovery link gives, `ApiKeyService/Issue` a person's own key, and
+`IdentityService/Add` the account a first sign-in links. Without `ways_in`, a pattern naming one is refused at start, and a
+wider one leaves them out, so that a hook that is down shuts nobody out. With
+`ways_in: true` they are asked about as any write is: a hook that does not
+answer then shuts out everybody who signs in that way, an administrator at a
+console among them, and the box, which asks no hook, is where it is put right.
+Making a person is not a way in: a
+hook that covers `HolderService/Add` is asked about a person a first sign-in
+makes where a tenant enrols them (`login.enrol: enrolling` or `domains`), so while such a
+hook is down nobody new is made, and everybody who exists still signs in. Nor
+is it asked about a read; about
+the control plane's own rows; about what roster writes for itself -- a sweep, a
+session, what a file of `resources` declares, `init`; or about a command at a
+shell on the box, which has no caller.
+
+A hook in Go, which refuses any write of a row that was labelled `frozen`
+(`examples/hook`, built and run by its tests):
+
+```go
+type hook struct {
+	rstr.UnimplementedHookServiceServer
+}
+
+// Review refuses a write of a row that was frozen, and lets every other be.
+func (hook) Review(ctx context.Context, r *rstr.WriteReview) (*rstr.WriteVerdict, error) {
+	if r.GetLabelsBefore()["frozen"] == "true" {
+		return rstr.WriteVerdict_builder{
+			Refused: true,
+			Why:     "this row is frozen; the people team takes the label off",
+		}.Build(), nil
+	}
+
+	return &rstr.WriteVerdict{}, nil
+}
+```
 
 ## The audit trail
 
@@ -1757,11 +2739,15 @@ roster trail profiles
 ```
 
 ```
-pci    retain=2160h destroy=8760h   PCI-DSS 10.5.1: one year of audit history, the last three months immediately available
-hipaa  retain=2160h destroy=52560h  HIPAA 45 CFR 164.316(b)(2)(i): documentation retained six years
-sox    retain=2160h destroy=61320h  SOX, via 17 CFR 210.2-06: audit records retained seven years
-pipa   retain=2160h destroy=8760h   개인정보의 안전성 확보조치 기준: access records kept at least one year
-gdpr   retain=2160h destroy=17520h  GDPR names no figure — Article 5(1)(e) asks for a stated limit rather than a particular one …
+forever          retain=forever  destroy=forever  kept, on purpose: an operating record of what a machine did is not personal data and usually has the opposite requirement
+gdpr             retain=2160h0m0s destroy=17520h0m0s GDPR names no figure -- Article 5(1)(e) asks for a stated limit rather than a particular one, and two years is a convention rather than a citation. Argue with it
+hipaa            retain=2160h0m0s destroy=52560h0m0s HIPAA 45 CFR 164.316(b)(2)(i): documentation retained six years
+pci              retain=2160h0m0s destroy=8760h0m0s PCI-DSS 10.5.1: one year of audit history, the last three months immediately available
+pipa             retain=2160h0m0s destroy=8760h0m0s 개인정보의 안전성 확보조치 기준: access records kept at least one year
+pipa-sensitive   retain=2160h0m0s destroy=17520h0m0s 개인정보의 안전성 확보조치 기준: two years for unique identifiers, sensitive data, or a larger processor
+sox              retain=2160h0m0s destroy=61320h0m0s SOX, via 17 CFR 210.2-06: audit records retained seven years
+
+A starting point and not a guarantee: what a deployment must keep depends on what it processes and for whom.
 ```
 
 `61320h` is unreadable; *seven years, because 17 CFR 210.2-06 says seven years* is
@@ -1802,7 +2788,7 @@ refuse each, before anything is opened, in a sentence that names the key and
 says what to write.
 
 Three that look the same are read, and are left. `checkpoints.key`, `.dir` and
-`.trust` with no `archive` are what the archive of a `prune --to` is signed and
+`.trust` with no `archive` are what the archive of a `prune --archive` is signed and
 checkpointed by, for a deployment that names none. `min` is what the
 deployment's own windows are held to at start -- a window under its floor is
 refused -- though a tenant of roster's answers no window for a floor to raise.
@@ -1815,11 +2801,23 @@ the request -- a line when one signs in and when they sign out, and a few an hou
 while their console is in use -- and it is the last thing anybody wants a clock
 deleting from.
 
+**A line names who did it, and through whom.** `actor_id` and `actor_tenant_id`
+are who the call was answered as. Where it came through a delegation (`roster-as`)
+that is the person, and three more columns say the rest: `caller_id` and
+`caller_tenant_id` the holder whose key presented it -- the app a person handed
+one to, or a front door, which on a deployment key narrowed with `roster-at` is
+the holder that tenant nominated for it -- and `presence` which delegation,
+`roster-as:<its id>`. A deployment key presenting one as itself is named by the
+key's own row, in no tenant (`caller_tenant_id` the nil identifier). A call made
+with no delegation leaves the three NULL. What was answered is the person's: the
+caller is recorded and not asked, since the delegation is what it may do for
+them.
+
 **A line is under the verb its caller asked for, and what the deployment writes
 of itself is under a name of its own.** When a key was last used
 (`ApiKey.date_used`) is written as the key is read, at most once an hour for a
 key, on the trail of the plane the key is a row of -- the control plane's for a
-deployment key. That line is `roster.keys.use`, about the key and by nobody. It
+deployment key. That line is `roster.apikey.use`, about the key and by nobody. It
 was filed under the verb of whatever call the key had been presented for, so the
 trail read for who called `HolderService/Add` answered keys beside the people.
 
@@ -1835,7 +2833,7 @@ What guards those rows is who may write that database.
 roster trail prune                                # apply the policy now, per kind
 roster trail prune --dry-run                      # what that pass would take, and nothing is changed
 roster trail prune --older-than 2160h --dry-run   # a window of your own: how many
-roster trail read --in /var/lib/roster/audit      # read an archive back
+roster trail read --archive /var/lib/roster/audit # read an archive back
 roster trail purge --older-than 61320h --dry-run  # which chunks would go
 roster trail verify --full                        # the archive against the database's account of it, and the digest of what it found
 roster trail accept --of sha256:… --full --why "a pass the 10-21 crash stopped"  # once somebody has looked at that
@@ -1856,7 +2854,7 @@ older than it, and says where the same line without `--dry-run` would put them.
 With none it says what the pass would take: for each kind the policy names and
 for everything else, how many rows are past the window and whether they would
 go to the archive or nowhere; each chunk of the archive that would be
-destroyed; and how many erasures owed it would pay. `--kind`, `--to` and
+destroyed; and how many erasures owed it would pay. `--kind`, `--archive` and
 `--discard` are read with a window of your own and no other way, so a `prune`
 with no window that is given one is refused by the flag's name, where it used
 to pass it over and apply the policy.
@@ -1892,7 +2890,7 @@ keeps what the job printed.
 deletes anything, and deletes the rows that are in the chunk rather than re-running
 the query -- so the one failure it can leave is rows in both places, which is the
 direction to fail in. Nothing takes a lock, so `read` reads the archive as a whole
-(`--in`, or the files named on the command line) and a row two runs both archived is
+(`--archive`, or the files named on the command line) and a row two runs both archived is
 dropped by whichever read sees both. `read` opens no database, which is the point
 of keeping the archive. Each line it prints is when, what, about which row and by
 whom, and a `-` in the last column is a line by nobody: a sweep's, or a command's
@@ -1922,7 +2920,7 @@ no line of the trail that is still in the database, which is all of them until
 a window has moved some, nor a row of the access record there; and it reads no
 live row, which is `trail rows`. A deployment that names no archive has no
 account and no checkpoint -- there is nothing for a witness to hear -- and
-`verify` is refused there (`--in: which directory`): what stands for that
+`verify` is refused there (`--archive: which directory`): what stands for that
 deployment's trail is `trail rows` alone.
 
 **An acceptance is of what was looked at** (payday#115). `verify` prints, on
@@ -1938,7 +2936,9 @@ accepted at checkpoint 41, 2026-10-21T03:12:09Z, by ops@bastion: a pass the 10-2
 one looked at was -- and is refused when that finds anything else: a finding
 that turned up after somebody looked is not taken in beside the ones they
 did. Run `verify` again, look at what it finds now, and accept its digest. Who
-accepts is `--by`, the user and host of the shell when it does not say, and
+accepts is the operator `--as` names and the shell they are at, as `trail rows
+--accept` says it; where `--as` is not given it is `--by`, the user and host of
+the shell when that does not say either, and the two together are refused.
 `--why` is required. Both are kept where the archive's own word is: in the
 checkpoint the acceptance ends in, which every checkpoint after it names, so
 that what was accepted is held to the key as the archive is, and in a receipt
@@ -1974,6 +2974,9 @@ row of the trail keeps a keyed digest of the row its write left, bound to the
 row of the trail that keeps it (payday#115). The key is a file of `openssl rand
 -base64 32` mounted as a secret, or `base64:` and the key in
 `ROSTER_AUDIT_DIGEST_KEY`, and keys rotated out go in `audit.digest.previous`.
+Give an old key there as a **file**, wherever the configuration may be printed:
+`roster config` redacts `audit.digest.key` and prints `audit.digest.previous` as
+written, so one written `base64:` is the key in clear.
 
 `trail rows` digests every row again -- live, or erased and not yet forgotten --
 and compares it with the newest row of the trail about it: in the database, or
@@ -2074,11 +3077,50 @@ is recorded as says which. A session made before #280 is the one that is a
 finding: its identifier says no kind, so the check prints `not-on-trail unknown
 <id>` for it and `--accept` accepts no row of it, and there is nothing to do
 but wait -- it is gone when its twelve hours are over and the sweep has passed.
+
 Before a pass destroys, out of the archive, the newest row of the trail
 about a row that is still there, it carries that row's digest forward, so a row
 nobody wrote since its window is still checked. A row of the trail a pass
 *discards* from the database is carried nowhere, which is why a `discard` beside
 `audit.digest.key` is refused at start (above).
+
+What a command at the box writes is called on the trail what the same act is
+called over the wire, on every line of it, so one name finds every reset
+however it was made: `vouch reset` and `control vouch reset` are
+`/roster.CredentialService/Issue`, `vouch set` `/Set` and `vouch unlock`
+`/Unlock`; `key add` and `control key add` mint as
+`/roster.ApiKeyService/Issue` (and a holder `control key add` makes is a
+`/roster.HolderService/Add`); `key revoke` is `/roster.ApiKeyService/Erase`.
+What has no RPC has a name of roster's own, written in `action` where an RPC's
+name is. These are all of them, and the row each line is about is the one its
+`object_id` names:
+
+| the name | what writes it | what the line is about (`object_id`) |
+| --- | --- | --- |
+| `roster.alias.free` | `roster forget`, and the sweep once `tenant.alias_hold` is past: a destroyed tenant's alias freed, or ahead of the hold with `roster forget --reuse` | the tenant |
+| `roster.apikey.use` | a call made with a key, at most once an hour a key | the API key: its last use, by nobody |
+| `roster.consent.destroy` | the consents' sweep: a consent of somebody erased, once `consent.keep` is past | the consent |
+| `roster.continuation.expire` | the sweep of a sign-in's attempts, of one past `date_expired` | the continuation |
+| `roster.delegation.expire` | the delegations' sweep, of one past `date_expired` | the delegation |
+| `roster.hold.lift` | `roster hold lift` | the tenant |
+| `roster.hold.place` | `roster hold place` | the tenant |
+| `roster.holder.forget` | `roster forget`, and the sweep once `holder.forget_after` is past: somebody erased, forgotten | the person, and a line for each row that went with them |
+| `roster.holder.restore` | `roster restore`: somebody erased, brought back | the person |
+| `roster.host.release` | a proof of a name another tenant holds (`HostService/Add`), which takes it from them | the host that held it, on its own tenant's trail |
+| `roster.hostproof.expire` | the claims' sweep, of a claim to a name past `date_expired` | the host proof (`HostProof`) |
+| `roster.link.expire` | the sweep of links, of one past `date_expired` | the link |
+| `roster.migrate.forgotten` | the migration from a build that kept pictures on the row ([Pictures](#pictures)): somebody forgotten whose row still referred to a picture, both fields cleared | the person |
+| `roster.migrate.portrait` | the same migration: a picture carried into the store, or one taken away written as none | the person |
+| `roster.migrate.role` | the same migration: a role that named `HolderService/Get` or `/List` given `HolderService/Portrait` | the role |
+| `roster.session.end` | a sign-out at roster's own door | the session |
+| `roster.session.expire` | the sessions' sweep | the session |
+| `roster.session.mint` | a sign-in at roster's own door | the session |
+| `roster.session.use` | a call that moved a session's idle clock, at most once in half an idle window | the session |
+| `roster.tenant.destroy` | `roster forget @tenant`, and the sweep once `tenant.restore_within` is past: a closed tenant destroyed | the tenant, and a line for each row that went with it |
+| `roster.trail.rows.accept` | `roster trail rows --accept` | each row accepted, of whatever kind |
+
+`TestTheTrailsOwnNamesAreTheManualsTable` holds the table to the names the code
+declares, both ways.
 
 A row a migration rewrote is a finding until somebody has looked. `trail rows`
 prints, on stderr, the digest of what it found, and `--accept --of <that digest>
@@ -2172,7 +3214,7 @@ roster trail accept --of sha256:… --why "signed by the key before 10-22, which
 roster trail verify                                                         # clean
 ```
 
-`prune --to`, and `--in` of `purge` and `accept`, name the archive
+`--archive` of `prune`, `purge` and `accept` names the archive
 `audit.archive` already is, or one for a deployment that names none. The account
 is of one archive: rows written into a second would be rows the first is found to
 be missing, and an acceptance or a purge read against a second would take every
@@ -2181,7 +3223,7 @@ chunk of the first for missing. Each is refused.
 A **legal hold** is the one thing a manual window does answer to: what one is on is
 left by `prune --discard` and by `purge`, which say how much they kept and go ahead
 for everything else. `--discard` writes no row into the archive, whether or not
-`audit.archive` names one; given beside `--to` it is refused, since the two say
+`audit.archive` names one; given beside `--archive` it is refused, since the two say
 two things about the same rows. A hold is a tenant's: an operator places one with `roster hold
 place --why … @tenant` (§ "A tenant leaving"), and the trail keeps what it holds of
 that tenant from then until it is lifted -- the lines that say a row of the
@@ -2402,13 +3444,24 @@ says for good is meant: `access: the access record has no window ...`. What
 writes most of it:
 
 - **A directory front that polls.** An LDAP search of a whole tenant is a row for
-  each page of a hundred people and, where it asks for `mail` or a number, one
-  more for each of them who has an address and each who has a number: for ten
-  thousand people who each have both, twenty thousand rows a search. A SCIM
-  `GET /Users` with no filter reads everybody the directory provisions on every
-  page it is asked for, three calls each, whatever the page's size: thirty
-  thousand rows a request, for ten thousand people. A lookup by filter that
-  finds somebody is three rows, and one that finds nobody is none.
+  each page of a hundred people and, where it asks for `mail` or a number, four
+  more a page for each of the two, since a list is asked about thirty-two
+  people at once: for ten thousand people who each have both, nine hundred rows
+  a search, naming each of them three times. Asked for `manager` it is up to
+  four more a page, for the calls that found somebody with a relation, and a
+  row for each read of a manager the search had not already read; asked for a
+  group's `member`, a row for every thirty-two members. Its lists of who is in
+  which group write none. A sign-in lookup -- `(uid=…)`, `(mail=…)`, the two
+  in an `|`, `(entryUUID=…)` -- is a row for each read that found somebody,
+  one or two, and none for a name nobody has ([ldap.md](ldap.md) § Search). A SCIM
+  `GET /Users` with no filter counts everybody the directory provisions on
+  every page it is asked for, by one call each that reads nothing personal and
+  leaves no row; what the count leaves is a row for each page of their
+  accounts at the connection that roster lists, ten for two hundred people. The
+  people the page shows are three rows each, and a fourth where they have a
+  number. A lookup by filter that finds somebody is three rows, or four, and
+  one that finds nobody is none. A group's `members` are read with nothing
+  personal, and leave no row.
 - **A refused call**, one row, from anybody with a credential: holding nothing
   is no bar to being refused. `server.limit.rate` is what bounds how fast, and is
   off until it is set.
@@ -2446,13 +3499,16 @@ it has left the database**: under a window with an archive a row is in the
 nothing here reads the archive's half yet -- so `retain` is how far back a review
 can look with a command. At the box it is the `access`
 table of each plane, and the entity commands read it like any other: `actor_id`
-and `actor_tenant_id` say who, `tenant_id` whose record it is, `action` the
+and `actor_tenant_id` say who -- for a call through a delegation, the person,
+and nothing of the app that presented it, which is the trail's to say
+([The audit trail](#the-audit-trail)) -- `tenant_id` whose record it is, `action` the
 RPC, `kind` `read`, `write` or `download`, `subjects` whose rows, and `value` an
 `AccessDetail` holding where the call came from and how a read was asked.
 There is **no filter by whom was read**: `subjects` is a list with no index, so
 *who read alice* is every row of her tenant read and searched, in SQL or in
-what `access list -o json` prints -- where `subjects` are base64 and not the
-UUIDs the other columns are. Both are left for later.
+what `access list -o json` prints -- where `subjects` are base64, as JSON
+writes bytes, and not the UUIDs the other columns are; the default output prints
+each as the identifier it is. Both are left for later.
 
 ```sh
 roster --as admin access list -o json '{"filters":[{"actor_id":"019ff2ab-..."}]}'   # what one operator did
@@ -2481,7 +3537,7 @@ it was given:
 | `EmailService/Get` by address | the tenant's identifier, and that an address was given |
 | `IdentityService/Get` by subject | the tenant's identifier, and that a provider and a subject were given |
 | `PhoneService/Get` by number | whose it is, as a reference is kept, and that a number and a kind were given |
-| `List` | each filter -- a row or a tenant by identifier, or that one was named by alias; a filter by labels as a filter with nothing in it -- the size, and `reverse`. Not the cursor, nor that there was one: it is the last row's place in the order, which for an order by name is a name |
+| `List` | each filter -- a row or a tenant by identifier, or that one was named by alias; a filter by labels as a filter with nothing in it -- the size, `reverse`, and the `select`. Not the cursor, nor that there was one: it is the last row's place in the order, which for an order by name is a name |
 | `Watch` | its filters, which name rows by identifier, and `skip_snapshot` |
 | a key, a delegation, a session, a link or a continuation by its `secret` | that it was read by `secret`, and nothing of it |
 | a write, and a call that was refused | nothing of the request |
@@ -2533,7 +3589,7 @@ For *destroy what you hold about them* there is a second act:
 roster forget @contoso/erin        # now, because they asked
 roster forget                      # everything a clock is done waiting for: what `serve`'s loops do, at once
 roster forget --dry-run            # who that would be
-roster restore @contoso/erin       # undo the erase, while there is one to undo
+roster --as admin restore @contoso/erin       # undo the erase, while there is one to undo
 ```
 
 ```yaml
@@ -2586,9 +3642,11 @@ came second says what the first did: `restore` that they have been forgotten,
 that it destroyed nothing -- run it again if it is still meant. And nothing is
 written for somebody forgotten: a binding, a place in a team, an address or any
 other row that names a person, written at the moment they are forgotten, is either
-taken with them or refused, saying that whoever it names was forgotten while it
-was being written. That refusal is `Internal` over the wire, with the sentence in
-it; asked again, the same write is answered that there is nobody of that name.
+taken with them or refused. That refusal is `Internal` over the wire, in payday's
+words for a write whose record failed (`record the write by` the method); why --
+that whoever it names was forgotten while it was being written -- is on the log
+at `ERROR`, under `answered Internal over a cause its words do not say`. Asked
+again, the same write is answered that there is nobody of that name.
 
 **It gives back the account, and not the sign-ins.** A restore stamps the moment
 everything issued before it is void, as `roster holder invalidate` does and in the
@@ -2607,21 +3665,20 @@ erased**, and then restore:
 
 ```sh
 roster --as admin key list                 # an erased person's keys are listed with everybody's
-roster key revoke --id 01a03322-…          # now, and for good
-roster restore @contoso/erin
+roster --as admin key revoke 01a03322-…   # now, and for good
+roster --as admin restore @contoso/erin
 ```
 
 **And it says when their name is somebody else's.** An erase frees the alias at
 once, so somebody new may be called it by the time of a restore, which then refuses
 in words: who has the name now, and the rename that makes way. It names them by
-identifier and prints no name -- `restore` takes no `--as`, so it shows nothing
-anybody's row declares personal, and the first command it gives is the read that
-does. Somebody erased is renamed by nothing, so it is the other who is:
+identifier and prints no name -- `restore` shows nothing anybody's row
+declares personal; the first command it gives is the read that does. Somebody erased is renamed by nothing, so it is the other who is:
 
 ```sh
 roster --as admin holder get -o json 01a03b71-…        # whoever has the name now: their alias, and their dateUpdated, whole
 roster --as admin holder realias 01a03b71-… '{"alias":"erin-2","date_updated":"2026-11-17T03:45:23.443111678Z"}'
-roster restore 01a0332f-…                              # the one who was erased, by identifier
+roster --as admin restore 01a0332f-…                   # the one who was erased, by identifier
 ```
 
 `@contoso/erin` names two people then, and `restore` and `forget` refuse to choose:
@@ -2679,7 +3736,7 @@ the rows that say what they may do, and any app's nomination to act as them. A l
 that names an address of theirs goes with the address, whoever it was mailed for:
 somebody else's claim of it has nothing left to prove, and is not left to be read as
 a link that signs its claimant in. The `Holder` row **stays, blank**: its
-identifier is `Audit.actor_id` and seventeen foreign keys point at it, and what makes
+identifier is `Audit.actor_id` and twenty-two foreign keys point at it, and what makes
 it personal data is that it *resolves*. Emptied, it is a stable pseudonym reaching
 nothing.
 
@@ -2687,8 +3744,9 @@ nothing.
 description, the labels, the profile, `data`, their picture, and what their
 directory called them (`directory_subject`, `directory_address`,
 `directory_name`). What the row still says is its identifier, its tenant, when it
-was made, erased, suspended and signed out everywhere, and which directory
-suspended them if one did (`directory`, a connection's name).
+was made, erased, suspended and signed out everywhere, and whether their
+directory suspended them and what it said (`directory_standing`: inactive, or
+deleted).
 
 The trail keeps its **events** and loses its **contents**, in the database and in
 the archive both -- the actor, the action, the object and the time stay, and so do
@@ -2797,13 +3855,66 @@ that means an agreement to be gone after `consent.keep` gives the trail a window
 longer than that; kept for ever, the trail goes on saying that the identifier
 agreed.
 
+## A tenant from a template
+
+What a portal makes a tenant of (#706; [usage/customers.md](usage/customers.md)
+§ *One made by a portal*) is declared in two keys:
+
+```yaml
+# The documents of the apps this deployment hosts (apps.md): what
+# `roster app install --file` reads, named once.
+apps:
+  - /etc/roster/apps/loft.yaml
+
+tenant:
+  templates:
+    loft:                                   # what TenantService/Provision names
+      hosts: ["{alias}.loft.example"]       # each with one {alias}, the tenant's
+      connections:                          # as a resources file's Connection, less kind, tenant and provisions
+        - name: google
+          issuer: https://accounts.google.com
+          client_id: …
+          secret_ref: env:GOOGLE_CLIENT_SECRET
+      config:                               # as a resources file's Tenant config
+        password: false
+        enrol: invited
+      apps: [loft]                          # by the name its document declares
+```
+
+A template is copied once. `TenantService/Provision` writes the tenant with
+its `config`, its connections, its hosts with `{alias}` replaced -- unproved,
+as any name the deployment writes, and so a name the front doors answer at --
+and each app installed as `roster app install --file … --administer admin`
+installs it -- each that serves methods of its own, and one that serves none
+with nobody to administer it -- in one transaction; nothing it writes is declared, so the rows are
+the tenant's, and a template changed or taken out later changes no tenant made
+before. A deployment with no templates answers every `Provision` that it
+declares none of that name.
+
+`serve` reads every document of `apps` as it starts; a command at the box reads
+them when a `Provision` arrives, so a document that does not read stops no
+other command. Refused as the server starts, each by its key: a template whose
+name is no alias; a host with no `{alias}`, with two, or that is no host name
+with an alias in its place, and two hosts alike; a connection whose name,
+issuer, client id, claim or secret reference roster refuses of any connection,
+and two of one name; a `config` roster refuses; an app no document of `apps`
+declares; and of `apps`, a document that does not read and two of one name.
+An app installed by a template makes its holder at the control plane, as
+`app install` does; that is another database, so a `Provision` refused after
+it leaves that holder, with no key.
+
+The same documents are what `TenantService/Install` installs from, in a tenant
+already there, and what an app brings its tenants up to at its own start
+([apps.md](apps.md) § *Installing one*); a command at the box reads them when
+an `Install` arrives, as for a `Provision`.
+
 ## A tenant leaving
 
 A person's lifecycle one level up, in four steps (#98):
 
 ```sh
 roster --as admin tenant close @newco         # nobody of it gets in; nothing is destroyed
-roster restore @newco                         # while tenant.restore_within lasts
+roster --as admin restore @newco              # while tenant.restore_within lasts
 roster forget @newco                          # destroy it now; it has to be closed first
 roster forget                                 # and every one whose grace has run out
 roster forget --reuse @newco                  # free its alias now rather than in a year
@@ -2820,10 +3931,10 @@ tenant:
 ```
 
 **There is no erase.** These steps are the whole of how a tenant ends.
-`TenantService/Erase` is in the schema and is served at no port: it answers
-`Unimplemented` (`501`), at `admin.addr` in a sentence that names the two steps
-above. `roster tenant --help` offers no `erase`, and `roster tenant erase` typed
-all the same prints that sentence and exits non-zero, having opened nothing.
+`TenantService` has no `Erase`: every port answers it as a method nobody
+serves, `Unimplemented` (`404` over HTTP). `roster tenant --help` offers no
+`erase`, and `roster tenant erase` typed all the same prints a sentence that
+names the two steps above and exits non-zero, having opened nothing.
 Every row of a tenant is keyed to its row, so the row does not go: destroyed, it
 stays, blank.
 
@@ -2848,7 +3959,7 @@ exactly as it was, keys and all, until `restore_within` has run out -- and refus
 after it even if the sweep has not got there yet, because what decides is the window
 and not when something ran. With no window, a close can be restored until somebody
 destroys the tenant. On the trail it is `TenantService/Restore`, whether it was made
-over the wire or by `roster restore @newco` at the box.
+over the wire or by `roster --as admin restore @newco` at the box.
 
 **Destroy** takes what is left: every person forgotten as `roster forget` forgets
 anybody, every other row of the tenant removed -- roles, bindings, groups, sites and
@@ -2960,6 +4071,14 @@ otel:
       exporters: [otlp]
 ```
 
+A call its caller cancelled is the caller's doing, whatever the database said
+of the read it interrupted: it is answered `Canceled`, its one line is the
+call's own (`.CX`, a warning), and it is not among roster's faults. A call whose
+deadline passed is answered `DeadlineExceeded`, and what it was waiting on is
+still on the log at `ERROR` -- a slow store is found by that line -- as is a
+store roster could not ask for a caller who was still there (`keys: could not
+ask whether a credential is good`, answered `Unavailable`).
+
 The trail is not this: the trail is what
 was written and by whom, kept; this is what was asked, as it happens. One thing
 in it is the trail's to be watched for, with a deployment that keeps an archive:
@@ -2972,11 +4091,17 @@ it prints on stderr, where whoever ran it is looking (§ "The audit trail").
 
 ## Running more than one
 
-Everything durable is in the database and nothing in `cmd/` or `server/` writes to
-local disk, so a second replica needs no shared filesystem and holds nothing the
-first one needs. Sessions, keys, delegations, failure counts, lockouts, the TOTP
-replay window, continuations and magic links are all rows, re-read on every
-request.
+Everything a request reads is in the database: sessions, keys, delegations,
+failure counts, lockouts, the TOTP replay window, continuations and magic links
+are all rows, re-read on every request, and a second replica holds nothing the
+first one needs to answer. **The trail is the exception.** `audit.archive`,
+`audit.checkpoints.dir` and a `store:` witness are directories on the disk of the
+process that writes them, and the pass that moves lines out of the database into
+them runs in whichever process holds its lease -- so with a disk each, the trail
+ends up in two places and verifies at neither. Each has to be one directory every
+process mounts. `serve` says so once as it starts, at `WARN`, naming the keys,
+where `spin.lease` is of several processes and any of the three is set; nothing is
+refused, since roster cannot see whether a path is shared.
 
 **`Watch` crosses replicas only if you say which broker.** There is no default,
 deliberately: memory is right for one process and silently wrong for two, and a
@@ -2997,11 +4122,21 @@ through a pooler, which `LISTEN` cannot cross.
 
 With `memory`, a client watching one replica never hears about a write that landed
 on another, and nothing reports it: the stream stays open and the client looks
-connected. `none` is honest instead -- it refuses `Watch` outright, so a client is
+connected. `serve` says so once as it starts, at `WARN`, where `memory` is beside a
+`spin.lease` of several processes (`postgres`) on either plane -- naming
+`control.watch.broker` where the control plane's is the one -- and refuses
+nothing: one process may hold such a lease.
+
+What a file declares (`resources`) is applied by `serve` as it starts, before it
+serves and past what publishes a write: a declared role whose methods changed is
+said to no follower, so a follower of another replica keeps what it had until its
+own copy runs out, thirty seconds in `reach`. `none` is honest instead -- it refuses `Watch` outright, so a client is
 told rather than left listening. What no broker promises is that nothing is missed:
 a notification reaches whoever is listening at that moment and is then forgotten,
-so a subscriber that falls behind is cut and re-reads a snapshot when it
-reconnects. An **outbox** answers the other question -- it makes an event survive a
+so a subscriber that falls behind is cut, `ResourceExhausted`, and so is every
+subscriber of a `postgres` broker that lost its connection. An entity's `Watch`
+re-reads a snapshot when it reconnects. The sync stream has none: it says
+nothing again, and a follower opens another and asks about whoever it holds. An **outbox** answers the other question -- it makes an event survive a
 crash between the commit and the publish -- and needs a broker to be worth
 anything. Its drain runs wherever there is a broker, with the setting or
 without: a command at a shell writes there whatever this file says (§ *The CLI
@@ -3023,7 +4158,9 @@ in, and runs in whichever replica holds it; when that replica goes, its locks go
 with its connection and another takes each loop within a few seconds. A host
 that vanishes rather than exits is noticed by TCP keepalives the lease asks for,
 within about a minute. Both planes' loops are under the one lease, named
-`roster.*` and `roster.control.*`; who holds what is the database's to say:
+`roster.*` and `roster.control.*`; a lease of several over a plane whose
+database is SQLite is refused at start, since each process would be a
+deployment of its own; who holds what is the database's to say:
 
 ```sql
 SELECT a.pid, a.client_addr, a.backend_start, l.objid
@@ -3037,16 +4174,20 @@ does not survive. `none` is a replica that runs no loop at all. What no lease
 promises is that a loop never runs twice at once: a replica cut off from the
 database goes on for up to a ping, five seconds, after another has taken its
 loops. roster's are fine with that. The expiry sweeps delete what is already past
-its time, the two forget windows act one person or one tenant at a time and log a
+its time, and a pass says on the trail that a row went only where its own delete
+removed it, so two at once say each row once; the two forget windows act one person or one tenant at a time and log a
 failure and carry on, and payday's drain and retention are written for it. A loop
 added here has to be too.
 
 The rest of the checklist:
 
-- **Set a maximum connection age.** `server.keepalive.max_connection_age`, and the
-  same under `control` and `admin`. Unset means a gRPC client holds its connection
-  forever, so a replica added to the pool gets no traffic until something else
-  disconnects. The HTTP transcoders balance per request and are unaffected.
+- **Set a maximum connection age, and its grace.** `server.keepalive.max_connection_age`
+  and `max_connection_age_grace`, and the same under `control` and `admin`. Unset
+  means a gRPC client holds its connection forever, so a replica added to the
+  pool gets no traffic until something else disconnects. An age with no grace
+  ends no stream that is open (§ *A stream held open*), so a follower of the
+  sync stream stays where it is. The HTTP transcoders balance per request and
+  are unaffected.
 - **The same `vouch.keys`, in the same order, everywhere** -- see above for why the
   rotation is two phases.
 - **The same breached-password corpus, or none.** It gates setting a password and
@@ -3056,6 +4197,16 @@ The rest of the checklist:
   in one, so N replicas mean N times the limit. The interface is the seam if that
   matters. The account app's limits on mail are counted the same way (*The front
   door's mail*, above).
+- **Bound the connections.** `db.max_open_conns` (and `control.db.max_open_conns`)
+  is the most a process's pool opens on a plane's database; unset is no bound.
+  Each process holds, beside its pools, two connections a plane for a `postgres`
+  broker -- one listening, one publishing -- and one for the lease. So what is
+  to stay under the server's `max_connections` is the number of processes times
+  the pool, and three more for each on the data plane's database and two on the
+  control plane's, with whatever else connects to it. Past it a call is refused
+  in PostgreSQL's words (`too many clients already`).
+- **The trail's directories on one filesystem every process mounts**:
+  `audit.archive`, `audit.checkpoints.dir` and any `store:` witness, as above.
 - **Seed once, out of band.** `docker/entrypoint.sh` keeps an *already seeded*
   marker on a local volume; that is a dev-image convenience and not a lock.
 
@@ -3093,7 +4244,7 @@ roster:
   addr: roster:50051
   token: ${PRODUCT_ROSTER_TOKEN}     # the app's own variable, not one of roster's
   tls:
-    ca_file: /etc/ssl/private-ca.pem
+    ca: ${file:/etc/ssl/private-ca.pem}
 ```
 
 Nothing written down is plaintext, and it warns once. Serving TLS is the
@@ -3102,6 +4253,14 @@ deployment's: either roster's own listeners (`tls:` beside `server.addr`,
 is what `deploy/` assumes and what `scripts/cluster.sh` exercises. The account
 app, the Login App and the SCIM endpoint speak plain HTTP and have no `tls:` of
 their own: each is always behind one.
+
+**A block's `tls:` is its gRPC listener's alone.** The `http.addr` beside it
+-- `server.http`, `control.http`, `admin.http` -- is plain whatever the block
+says, and is for a terminator in front that holds the certificate; `serve`
+says so once as it starts, for each block that says both. A block whose
+`tls.client_ca` asks every caller for a certificate and that names an
+`http.addr` is refused at start: the plain port would answer whoever the
+certificate keeps out.
 
 ## Locally, in one command
 

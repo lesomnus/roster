@@ -64,7 +64,7 @@ func TestALinkEndsWithWhatEndsASignIn(t *testing.T) {
 
 	// The account app's key, more or less: it mints and spends every kind.
 	b := keyedFor(t, func(c *cmd.Config) { c.SignIn.Enabled = true },
-		link, redeem, leaveLink, leaveByLink, accept, verifyEmail, confirmEmail, issue, set, signOut, getMe)
+		link, redeem, leaveLink, leaveByLink, accept, claimEmail, confirmEmail, issue, set, signOut, getMe)
 	ctx := t.Context()
 
 	// contoso answers at a name, has said where its people sign in, lets them
@@ -143,7 +143,7 @@ func TestALinkEndsWithWhatEndsASignIn(t *testing.T) {
 			_, err := app.NewCredentialServiceClient(b.Conn).Set(
 				acting(ctx, b.Token, signedInAt(t, ctx, b, who, []string{set}, time.Now())),
 				app.CredentialSetRequest_builder{
-					Ref:     app.HolderRef_builder{Id: who.Bytes()}.Build(),
+					Holder:  app.HolderRef_builder{Id: who.Bytes()}.Build(),
 					Current: []byte(held),
 					Secret:  []byte("a whole new set of words entirely"),
 				}.Build())
@@ -157,7 +157,7 @@ func TestALinkEndsWithWhatEndsASignIn(t *testing.T) {
 			// As the front door's key and by reference, which is what the
 			// account app does with a recovery link somebody followed.
 			_, err := app.NewCredentialServiceClient(b.Conn).Issue(as, app.CredentialIssueRequest_builder{
-				Ref: app.HolderRef_builder{Id: who.Bytes()}.Build(),
+				Holder: app.HolderRef_builder{Id: who.Bytes()}.Build(),
 			}.Build())
 			require.NoError(t, err)
 		})
@@ -281,8 +281,8 @@ func TestALinkEndsWithWhatEndsASignIn(t *testing.T) {
 			_, err = b.Ungated.Link().Add(ctx, app.LinkAddRequest_builder{
 				Holder:      app.HolderRef_builder{Id: who.Bytes()}.Build(),
 				Secret:      sum,
-				Issuer:      issuerOf(t, ctx, b),
-				DateExpires: timestamppb.New(time.Now().Add(time.Minute)),
+				IssuedTo:    issuerOf(t, ctx, b),
+				DateExpired: timestamppb.New(time.Now().Add(time.Minute)),
 				DateCreated: timestamppb.New(at),
 			}.Build())
 			x.NoError(err)
@@ -305,7 +305,7 @@ func TestALinkEndsWithWhatEndsASignIn(t *testing.T) {
 		x.NoError(err)
 
 		emails := app.NewEmailServiceClient(b.Conn)
-		v, err := emails.Verify(as, app.EmailVerifyRequest_builder{Ref: app.EmailRef_builder{Id: e.GetId()}.Build()}.Build())
+		v, err := emails.Claim(as, app.EmailClaimRequest_builder{Ref: app.EmailRef_builder{Id: e.GetId()}.Build()}.Build())
 		x.NoError(err)
 
 		signsOut(t, who)
@@ -343,7 +343,7 @@ func TestALinkEndsWithWhatEndsASignIn(t *testing.T) {
 			ref := app.EmailRef_builder{Id: e.GetId()}.Build()
 
 			emails := app.NewEmailServiceClient(b.Conn)
-			v, err := emails.Verify(as, app.EmailVerifyRequest_builder{Ref: ref}.Build())
+			v, err := emails.Claim(as, app.EmailClaimRequest_builder{Ref: ref}.Build())
 			x.NoError(err)
 
 			tc.stops(t, who)
@@ -455,7 +455,7 @@ func TestASignInBegunBeforeEverythingWasEndedDoesNotFinish(t *testing.T) {
 		secret := ""
 		ended(t, func() {
 			res, err := app.NewCredentialServiceClient(b.Conn).Issue(as, app.CredentialIssueRequest_builder{
-				Ref: app.HolderRef_builder{Id: who.Bytes()}.Build(),
+				Holder: app.HolderRef_builder{Id: who.Bytes()}.Build(),
 			}.Build())
 			require.NoError(t, err)
 			secret = res.GetSecret()
@@ -533,7 +533,7 @@ func TestASignInBegunBeforeEverythingWasEndedDoesNotFinish(t *testing.T) {
 		auth := app.NewAuthServiceClient(b.Conn)
 		at := metadata.NewOutgoingContext(ctx, arrivingAt(t, "contoso.example"))
 		begins := func(password string) string {
-			res, err := auth.SignIn(at, app.AuthSignInRequest_builder{Alias: "dan", Password: password}.Build())
+			res, err := auth.SignIn(at, app.AuthSignInRequest_builder{Alias: "dan", Secret: []byte(password)}.Build())
 			x.NoError(err)
 			x.NotEmpty(res.GetContinuation())
 
@@ -580,8 +580,8 @@ func TestASignInBegunBeforeEverythingWasEndedDoesNotFinish(t *testing.T) {
 				Holder:      app.HolderRef_builder{Id: who.Bytes()}.Build(),
 				Satisfied:   []string{vouch.KindPassword},
 				Secret:      sum256(handle),
-				Issuer:      issuerOf(t, ctx, b),
-				DateExpires: timestamppb.New(time.Now().Add(time.Minute)),
+				IssuedTo:    issuerOf(t, ctx, b),
+				DateExpired: timestamppb.New(time.Now().Add(time.Minute)),
 				DateCreated: timestamppb.New(at),
 			}.Build())
 			x.NoError(err)

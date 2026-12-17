@@ -50,7 +50,9 @@
 // nominated for this app. Two calls name no tenant: the one that asks which
 // tenant a name is, and the stream that hears every tenant's sign-outs. See
 // `docs/login.md`, § *What a front door needs*, for why one key narrowed per
-// request is not the wide credential it looks like.
+// request is not the wide credential it looks like. A deployment that lists
+// the tenants this app serves (`login.tenants`) has those two asked as the
+// nominee of each, and no call that names no tenant ([Config.Tenants]).
 package login
 
 import (
@@ -68,8 +70,6 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
@@ -82,6 +82,7 @@ import (
 	"github.com/lesomnus/roster/frontdoor"
 	rstr "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/front"
+	"github.com/lesomnus/roster/tenancy"
 )
 
 // Methods is what a delegation this app mints is allowed to do.
@@ -165,7 +166,39 @@ type Config struct {
 	// the one that asks which tenant a name is, since its answer is what the
 	// rest are narrowed by (`at.go`), and [App.Watch], which hears every tenant
 	// -- which is what an `rk_` is for.
+	//
+	// Where [Config.Tenants] names tenants, those two go out narrowed as well,
+	// and no call goes out naming none.
 	Key string
+
+	// Tenants is the tenants this app serves, by alias, and empty is every
+	// tenant that nominated its key (`login.tenants`).
+	//
+	// Said, it serves those and asks about no other. Which tenant claims a
+	// name is asked as its nominee in each, `roster-at: @<alias>`, in this
+	// order, and the first that claims it is the flow's: a name is one
+	// tenant's, and roster answers a caller held by a tenant about that
+	// tenant's names alone (`server/front`), so at most one does. A name none
+	// of them claims is refused as a name nobody claims is. Sign-outs are
+	// heard on one stream a tenant, each as the nominee there. And a call
+	// that names no tenant is not sent at all ([errNoTenant]): the key holds
+	// nothing of its own, so it would be refused anyway, and what is not sent
+	// is answered about nobody.
+	//
+	// It is for a door outside -- a second Login App and a second Hydra on the
+	// internet for a tenant of outsiders alone, installed in that tenant as an
+	// app (`docs/login.md`, *A door for some tenants only*) -- so that a
+	// break-in of it reaches that tenant and learns nothing of the others: not
+	// which tenant claims a name, and not whose sessions end.
+	Tenants []string
+
+	// Limit is how many tries one address may make here, and where the
+	// address is read (`login.limit.address`). Unset, nothing is counted.
+	//
+	// What is counted is [limited]'s routes: the tries of somebody not signed
+	// in at a secret, and at a provider's round trip. `frontdoor/limit.go`
+	// says why by address, and why the address is the deployment's to say.
+	Limit frontdoor.AddressLimit
 
 	// Now is the clock what a name resolved to is aged by (`login/at.go`). Nil
 	// is `time.Now`.
@@ -178,6 +211,10 @@ type Config struct {
 
 	// Remember is how long Hydra should skip the form, and the consent screen,
 	// for a browser that has already been through them. Zero asks every time.
+	//
+	// Zero also keeps no way a browser came in: every flow is asked, so the
+	// page is drawn whatever connection somebody signed in through last, and
+	// nothing of it is written or read (`lastway.go`).
 	//
 	// It is this app's own session's clock as well, and a little more
 	// ([outlast]): every flow Hydra answers without a form reads the claims with
@@ -234,15 +271,27 @@ type Config struct {
 
 	// InsecureCookie drops `Secure` from the cookies this app sets itself, for
 	// a page served over plain http in development. It is the same setting
-	// `Sessions` is built with and is here because this app sets one cookie of
-	// its own -- the state of a provider's round trip ([App.stateName]) -- and
-	// that one is not `authsession`'s to mark. A deployment fact and not a
+	// `Sessions` is built with and is here because this app sets two kinds of
+	// cookie of its own -- the state of a provider's round trip, one a trip
+	// ([App.trips]), and the way a browser came in last, one a tenant
+	// ([App.last]) -- and those are not `authsession`'s to mark. A deployment fact and not a
 	// guess from the request, for the reason `account.Config.InsecureCookie`
 	// gives.
 	//
 	// The comment here said this app sets no cookie of its own, from before it
 	// had a provider's round trip to bind a browser to.
 	InsecureCookie bool
+
+	// Callbacks is which of the deployment's names each OAuth client is
+	// served at, and its callbacks there, which [App.Callbacks] adds to the
+	// client's registration at the issuer (`login.callbacks`). Empty adds
+	// nothing.
+	Callbacks []Callback
+
+	// Mend is how often [App.Callbacks] reads each client's registration and
+	// puts back what it should list. Zero is ten seconds, which is what every
+	// deployment gets: nothing under `login:` writes this.
+	Mend time.Duration
 
 	// Page is the sign-in page, when a deployment serves its own rather than
 	// the one embedded here. What it may not leave out is the last hop --
@@ -304,6 +353,10 @@ type App struct {
 	// `Connection` rows, the discovery, the exchange and the enrolment.
 	arrives *arrives.Providers
 
+	// limit counts [limited]'s routes by the address they come from, or is
+	// nil where [Config.Limit] says nothing.
+	limit *frontdoor.Limiter
+
 	// flows is every round trip to a provider started and not yet finished.
 	flows *arrives.States[flow]
 
@@ -321,6 +374,10 @@ type App struct {
 	// claims is refused and not remembered, so the `Host` row a tenant has just
 	// written works on their next attempt rather than after a restart.
 	known *hosts
+
+	// renamed says the deployment's names may have changed: the stream said
+	// so, or came back ([App.Callbacks]).
+	renamed chan struct{}
 }
 
 // tenant is one customer, as a flow found them.
@@ -333,6 +390,12 @@ type tenant struct {
 	alias string
 	name  string
 	at    string
+
+	// routedOnly is whether the tenant says its domains' people sign in
+	// through their domain's connection only (`TenantConfig.routed_only`),
+	// read with the rest of this in `at` and believed as long: what the form
+	// asks before anybody is looked for, at no read of its own.
+	routedOnly bool
 }
 
 // New dials roster once and resolves each key to its tenant, so a key that
@@ -353,6 +416,10 @@ func New(ctx context.Context, c Config) (*App, error) {
 		// duration whose sign came out wrong is not one to guess at.
 		return nil, errors.New("login: Refused: a wait cannot be over before it begins")
 	}
+	limit, err := frontdoor.NewLimiter(c.Limit)
+	if err != nil {
+		return nil, fmt.Errorf("login: Limit: %w", err)
+	}
 
 	// **Not** a check that the key is an `rk_`, which is a real mistake and is
 	// refused one package out (`cli/login.go`). It is a fact about a prefix
@@ -364,29 +431,48 @@ func New(ctx context.Context, c Config) (*App, error) {
 	// carries, put there by `flow` from the challenge the request named. A call
 	// made with none goes out with none and is refused by roster, which is the
 	// right answer for a request no flow resolved.
-	creds := credentials.NewTLS(nil)
-	if c.Insecure {
-		creds = insecure.NewCredentials()
-	}
 	// One credential on every call, and `roster-at` on every call a flow made.
 	//
 	// It was the credential that varied -- one `rt_` per tenant, picked from the
 	// challenge -- and now it is the narrowing. A call with no name attached goes
-	// out as the deployment key itself, which is `frame.Everything`: exactly one
-	// caller does that on purpose ([App.Watch]) and everything else runs inside a
-	// flow, where `inFlow` has already put a name in the context.
-	opts := append(auth.Inject(auth.ProviderFunc(func(ctx context.Context) context.Context {
+	// out as the deployment key itself, which is `frame.Everything`: two callers
+	// do that on purpose (`at` and [App.Watch]) and everything else runs inside a
+	// flow, where `inFlow` has already put a name in the context. Where
+	// [Config.Tenants] is said, those two name a tenant too, and a call naming
+	// none is not sent.
+	opts := auth.Inject(auth.ProviderFunc(func(ctx context.Context) context.Context {
 		ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+c.Key)
 		if at, ok := atOf(ctx); ok {
 			ctx = metadata.AppendToOutgoingContext(ctx, front.HeaderAt, at)
 		}
 
 		return ctx
-	})), grpc.WithTransportCredentials(creds))
+	}))
+	if len(c.Tenants) > 0 {
+		opts = append(opts,
+			grpc.WithChainUnaryInterceptor(func(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, invoker grpc.UnaryInvoker, o ...grpc.CallOption) error {
+				if _, ok := atOf(ctx); !ok {
+					return errNoTenant(method)
+				}
 
-	conn, err := grpc.NewClient(c.Roster, opts...)
+				return invoker(ctx, method, req, reply, cc, o...)
+			}),
+			grpc.WithChainStreamInterceptor(func(ctx context.Context, desc *grpc.StreamDesc, cc *grpc.ClientConn, method string, streamer grpc.Streamer, o ...grpc.CallOption) (grpc.ClientStream, error) {
+				if _, ok := atOf(ctx); !ok {
+					return nil, errNoTenant(method)
+				}
+
+				return streamer(ctx, desc, cc, method, o...)
+			}),
+		)
+	}
+
+	// Dialed as any app dials roster (`tenancy.Dial`): the keepalive it pings
+	// with is the one `docs/operating.md` tells a follower, and this app is
+	// one, holding `SyncService/Watch` open (`sync.go`).
+	conn, err := tenancy.Dial(c.Roster, tenancy.Dialing{Insecure: c.Insecure, Options: opts})
 	if err != nil {
-		return nil, fmt.Errorf("login: %s: %w", c.Roster, err)
+		return nil, fmt.Errorf("login: %w", err)
 	}
 
 	a := &App{
@@ -398,14 +484,17 @@ func New(ctx context.Context, c Config) (*App, error) {
 		front:  rstr.NewFrontServiceClient(conn),
 		admin:  hydraAt(c.Hydra, c.HydraHeader),
 		flows:  arrives.Held[flow](),
+		limit:  limit,
 		known:  &hosts{at: map[string]*tenant{}},
+
+		renamed: make(chan struct{}, 1),
 
 		// From now: what a sign-out first heard is held against is when this
 		// process started, and this is where it does.
 		outs: newSignOuts(time.Now()),
 	}
 	a.admin.settle = a.outs.settle
-	a.arrives = arrives.New(a.roster, c.Secret)
+	a.arrives = arrives.New(arrives.WithFront(a.roster, a.front), c.Secret)
 	a.arrives.SlackAPI = c.SlackAPI
 	a.arrives.GitHub = c.GitHub
 	a.arrives.Microsoft = c.Microsoft
@@ -431,13 +520,13 @@ func New(ctx context.Context, c Config) (*App, error) {
 		// takes a `ctx` to answer from, which is the whole of what this app
 		// needs: `flow` has already put the tenant there, resolved from the
 		// challenge through Hydra.
-		Tenant: func(ctx context.Context, host string) (string, error) {
+		Tenant: func(ctx context.Context, host string) (*rstr.VouchTenant, error) {
 			o, ok := tenantOf(ctx)
 			if !ok {
-				return "", frontdoor.ErrUnknownHost
+				return nil, frontdoor.ErrUnknownHost
 			}
 
-			return o.alias, nil
+			return rstr.VouchTenant_builder{Id: o.id.Bytes()}.Build(), nil
 		},
 
 		// What a sign-in made at this door is for: the login challenge its form
@@ -455,6 +544,23 @@ func New(ctx context.Context, c Config) (*App, error) {
 		// recognised as this app's own.
 		In: func(ctx context.Context, tenant pdid.Id) context.Context {
 			return withAt(ctx, front.AtTenant(tenant.String()))
+		},
+
+		// Where the people at a typed address sign in, for a tenant that says
+		// its domains' people sign in through their domain's connection only:
+		// read off the tenant `inFlow` resolved, which `at` read the setting
+		// with, so a tenant that has not said it is asked nothing more.
+		Routed: func(ctx context.Context, address string) (*frontdoor.Routed, error) {
+			o, ok := tenantOf(ctx)
+			if !ok || !o.routedOnly {
+				return nil, nil
+			}
+			r, err := a.arrives.Typed(ctx, o.id.Bytes(), address)
+			if err != nil || r == nil {
+				return nil, err
+			}
+
+			return &frontdoor.Routed{Connection: r.Connection, Said: r.Sentence()}, nil
 		},
 	})
 	if err != nil {
@@ -482,6 +588,19 @@ func madeFor(challenge string) string {
 	sum := sha256.Sum256([]byte(challenge))
 
 	return base64.RawURLEncoding.EncodeToString(sum[:])
+}
+
+// errNoTenant is a call that names no tenant, from an app told which tenants
+// it serves ([Config.Tenants]): refused here, before it is sent.
+//
+// Every call such an app makes names one of its tenants, so this is reached
+// only by what cannot say whose it is: a session whose tenant could not be
+// read, ended here without its delegation being revoked at roster, which then
+// lives until its own lifetime runs out (`frontdoor.Door.End` says so in the
+// log). Sent, it would be the key as itself, which holds nothing.
+func errNoTenant(method string) error {
+	return status.Errorf(codes.FailedPrecondition,
+		"login: %s names no tenant, and this app serves the tenants login.tenants names and asks about no other", method)
 }
 
 // outlast is how much longer this app's session lives than Hydra remembers the
@@ -530,8 +649,8 @@ func (a *App) Handler() http.Handler {
 	m.HandleFunc("GET /flow", a.flow)
 
 	// The sign-in protocol, behind the flow the challenge names.
-	m.Handle("/session", a.inFlow(a.door.Handler()))
-	m.Handle("/session/", a.inFlow(a.door.Handler()))
+	m.Handle("/session", a.inFlow(a.signsOut(a.door.Handler())))
+	m.Handle("/session/", a.inFlow(a.signsOut(a.door.Handler())))
 
 	// What turns a finished sign-in into Hydra's answer.
 	m.Handle("POST /accept", a.inFlow(http.HandlerFunc(a.accept)))
@@ -563,7 +682,14 @@ func (a *App) Handler() http.Handler {
 	// It exists because the alternative is Hydra's fallback page, which tells a
 	// person who clicked *sign out* that an administrator has not configured
 	// something.
+	//
+	// And it is the one thing here that hears of a sign-out Hydra had no
+	// session for: v26.2.0 sends that browser straight to
+	// `urls.post_logout_redirect` and raises no challenge
+	// (`consent/strategy_default.go`, `issueLogoutVerifier`). So the way it
+	// came in is forgotten here, every tenant's (`lastway.go`).
 	m.HandleFunc("GET /signed-out", func(w http.ResponseWriter, r *http.Request) {
+		a.forgetAll(w, r)
 		a.page().ServeHTTP(w, r)
 	})
 
@@ -581,7 +707,44 @@ func (a *App) Handler() http.Handler {
 	// sign-out's confirmation and a device's code are bound by a challenge in
 	// the body, and `POST /session` signs a browser in as whoever its body
 	// names (#278).
-	return frontdoor.Guard(m)
+	//
+	// And where the deployment says, a try is counted against the address it
+	// came from before anything else is done with it ([Config.Limit]).
+	return a.limit.Only(frontdoor.Guard(m), limited...)
+}
+
+// signsOut is `frontdoor`'s routes with `DELETE /session` forgetting the way
+// this browser came in, every tenant's, as every sign-out here does
+// (`lastway.go`). Before the door answers, which writes the status.
+func (a *App) signsOut(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodDelete && r.URL.Path == "/session" {
+			a.forgetAll(w, r)
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// limited is what [Config.Limit] counts here: every request by somebody not
+// signed in that tries a secret or starts a provider's round trip.
+//
+//   - the first form and its continuation, which roster checks a secret at
+//     and counts the lockout by (`frontdoor.Door.Handler`);
+//   - a provider's round trip begun, which this app holds one of open for ten
+//     minutes, as many as `arrives.StatesHeld`, all of them one sender's to
+//     fill otherwise;
+//   - a device's code typed, which Hydra checks and this app hands on: the
+//     check and its window are Hydra's, and how often one address may type
+//     at it is this.
+//
+// Not what a provider sends a browser back with (`/callback`), which carries
+// a state only the round trip's own browser holds; not the last hop, the
+// consent or a sign-out, which try no secret; not the page and its assets.
+var limited = []string{
+	"POST /session",
+	"POST /session/continue",
+	"GET /provider",
+	"POST /device",
 }
 
 // begin is the redirect from Hydra: the start of one browser's flow.
@@ -662,7 +825,15 @@ func (a *App) begin(w http.ResponseWriter, r *http.Request) {
 	// A product that drew its own buttons names the one somebody pressed, and
 	// the browser goes there rather than to a page asking them again.
 	if name := connectionNamed(v.Url); name != "" && a.offers(r.Context(), o, name) {
-		http.Redirect(w, r, "/provider?"+url.Values{Challenge: {challenge}, "connection": {name}}.Encode(), http.StatusSeeOther)
+		toProvider(w, r, challenge, name)
+
+		return
+	}
+
+	// And a browser that came in through a connection last goes that way
+	// again, where nothing says somebody is to be asked (`lastway.go`).
+	if name, ok := a.cameLast(r.Context(), w, r, v, o); ok {
+		toProvider(w, r, challenge, name)
 
 		return
 	}
@@ -719,6 +890,10 @@ func prompted(request, v string) bool {
 // the subject's to carry: a token names one person, and what it says about
 // them is read as that person or not at all. Anything else is roster being
 // unreachable, which the caller answers as broken.
+//
+// One of those is told apart, for `begin`, as [errRefused]: a session roster
+// refuses the delegation of. It is still [frontdoor.ErrNotSignedIn] to
+// whoever asks `errors.Is` of that, which is every other caller.
 func (a *App) reads(ctx context.Context, r *http.Request, o *tenant, subject string) (*rstr.MeGetResponse, error) {
 	as, err := a.door.Acting(withAt(ctx, o.at), r)
 	if err != nil {
@@ -728,7 +903,7 @@ func (a *App) reads(ctx context.Context, r *http.Request, o *tenant, subject str
 	me, err := a.me.Get(as, rstr.MeGetRequest_builder{}.Build())
 	switch {
 	case status.Code(err) == codes.Unauthenticated:
-		return nil, frontdoor.ErrNotSignedIn
+		return nil, errRefused
 	case err != nil:
 		return nil, err
 	}
@@ -739,6 +914,11 @@ func (a *App) reads(ctx context.Context, r *http.Request, o *tenant, subject str
 
 	return me, nil
 }
+
+// errRefused is [frontdoor.ErrNotSignedIn] where the session is there and roster
+// refused its delegation: somebody ended it, since the two end at the same
+// moment by the clock ([App.cameLast]).
+var errRefused = fmt.Errorf("%w: roster no longer answers for its delegation", frontdoor.ErrNotSignedIn)
 
 // offers is whether a tenant has a connection by that name.
 func (a *App) offers(ctx context.Context, o *tenant, name string) bool {
@@ -821,6 +1001,8 @@ func (a *App) accept(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The way they came last is now the form.
+	a.forget(w, o.id)
 	writeJson(w, map[string]string{"redirect_to": to})
 }
 
@@ -901,7 +1083,12 @@ func (a *App) logout(w http.ResponseWriter, r *http.Request) {
 	// signed out of. It lasts as long as Hydra's memory of the same browser, so
 	// a person signing out with one open is exactly a person who would
 	// otherwise sign in again and find the old one waiting.
+	//
+	// And the way this browser came in, at every tenant and whoever the
+	// logout is about: forgetting it ends nothing, and a sign-out is somebody
+	// meaning the next sign-in to ask them (`lastway.go`).
 	a.left(w, r, v)
+	a.forgetAll(w, r)
 	http.Redirect(w, r, to, http.StatusSeeOther)
 }
 
@@ -983,6 +1170,7 @@ func (a *App) leave(w http.ResponseWriter, r *http.Request) {
 	}
 
 	a.left(w, r, v)
+	a.forgetAll(w, r)
 	writeJson(w, map[string]any{"signed_out": true, "to": to})
 }
 
@@ -1008,6 +1196,35 @@ func (a *App) consent(w http.ResponseWriter, r *http.Request) {
 	v, o, err := a.asking(r.Context(), r.URL.Query().Get(consentChallenge))
 	if err != nil {
 		a.broken(w, r, err)
+
+		return
+	}
+
+	// An audience its client is not registered for, refused before anything
+	// decides whether a screen is drawn: a screen would ask somebody to allow
+	// what this app is about to refuse whatever they answer.
+	//
+	// A flow its client sent goes back to that client with the refusal, as one
+	// nobody is asked about does, under `ask` as under `skip`. A device's is
+	// still served the page, and not sent to the issuer: what the issuer
+	// answers a browser it is sent with a device's refusal is a bare `400` of
+	// its own. The page asks `/flow`, which answers `403` for this challenge,
+	// and draws what it draws for an answer it cannot go on from: *an operator
+	// has to look at it*, which is so -- the client's registration, or the app
+	// that asked, is what has to change, and neither is the person's.
+	if aud := stray(v); aud != "" {
+		to, err := a.refuseTarget(r.Context(), v, aud)
+		if err != nil {
+			a.broken(w, r, err)
+
+			return
+		}
+		if sentByItsClient(v.Url) {
+			http.Redirect(w, r, to, http.StatusSeeOther)
+
+			return
+		}
+		a.page().ServeHTTP(w, r)
 
 		return
 	}
@@ -1113,6 +1330,15 @@ func (a *App) flow(w http.ResponseWriter, r *http.Request) {
 	if c := r.URL.Query().Get(consentChallenge); c != "" {
 		var req *consentRequest
 		if req, o, err = a.asking(ctx, c); err == nil {
+			// A consent this app will not grant is no screen to draw. Asked
+			// here and not remembered: `/flow` is a `GET` a page may ask
+			// twice, so it tells the issuer nothing, and it answers the same
+			// whether or not `GET /consent` refused the challenge first.
+			if aud := stray(req); aud != "" {
+				http.Error(w, strayWhy(req, aud), http.StatusForbidden)
+
+				return
+			}
 			client, scope = named(req.Client), req.Scope
 		}
 	} else if v, o, err = a.whose(ctx, r.URL.Query().Get(Challenge)); err == nil {
@@ -1315,16 +1541,21 @@ func (a *App) decide(w http.ResponseWriter, r *http.Request) {
 // registered for Loft's, it got levyan's and one that names nothing.
 // Compared here as strings, exactly, and anything else refused: the client is
 // sent back with `invalid_target` (RFC 8707) and nobody's token.
+//
+// Asked first at `GET /consent`, before a screen is drawn, so that nobody is
+// asked to allow what is refused after they do (`consent`). And asked here
+// again, by the same [stray]: a `POST /consent` needs no `GET` before it, and a
+// deployment's own page may never ask this app's. A yes for a challenge the
+// `GET` already refused -- which only a page that went on past `/flow`'s `403`
+// sends -- reads the request again and refuses it again: the issuer still
+// answers a consent request it was told is refused (v26.2.0, `docker/device.sh`),
+// which is also why `/flow` can answer `403` for one, and this app keeps no
+// state of a challenge to tell it was refused before.
 func (a *App) grant(w http.ResponseWriter, r *http.Request, v *consentRequest, o *tenant) (string, bool) {
 	ctx := r.Context()
 
-	for _, aud := range v.Audience {
-		if slices.Contains(v.Client.Audience, aud) {
-			continue
-		}
-
-		to, err := a.admin.refuseConsent(ctx, v.Challenge, "invalid_target",
-			fmt.Sprintf("%s is not an audience client %s is registered for", aud, v.Client.Id))
+	if aud := stray(v); aud != "" {
+		to, err := a.refuseTarget(ctx, v, aud)
 		if err != nil {
 			a.broken(w, r, err)
 
@@ -1414,6 +1645,39 @@ func (a *App) grant(w http.ResponseWriter, r *http.Request, v *consentRequest, o
 	}
 
 	return to, true
+}
+
+// stray is the first audience a consent asks for that its client is not
+// registered for, by its exact name, or nothing ([App.grant] says why exactly).
+func stray(v *consentRequest) string {
+	for _, aud := range v.Audience {
+		if !slices.Contains(v.Client.Audience, aud) {
+			return aud
+		}
+	}
+
+	return ""
+}
+
+// strayWhy is the sentence a stray audience is refused with: to the client,
+// through the issuer, and to a page that asks `/flow` about it.
+func strayWhy(v *consentRequest, aud string) string {
+	return fmt.Sprintf("%s is not an audience client %s is registered for", aud, v.Client.Id)
+}
+
+// refuseTarget tells the issuer a consent is refused for a stray audience,
+// `invalid_target`, and answers where it says the browser goes.
+//
+// And says so on this app's log. Without it the only trace was what the issuer
+// was told, and an operator sent to look by a person at *this login is not
+// working* -- which is what a device's person is drawn -- would find nothing
+// here: which client, which audience, and whether it was a device's flow, which
+// is the one that draws that screen.
+func (a *App) refuseTarget(ctx context.Context, v *consentRequest, aud string) (string, error) {
+	slog.WarnContext(ctx, "login: an audience its client is not registered for is refused",
+		"client", v.Client.Id, "audience", aud, "device", !sentByItsClient(v.Url))
+
+	return a.admin.refuseConsent(ctx, v.Challenge, "invalid_target", strayWhy(v, aud))
 }
 
 // asking is the consent request and the tenant it belongs to.

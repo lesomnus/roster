@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/nomination"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entnomination "github.com/lesomnus/roster/internal/ent/nomination"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -169,7 +169,7 @@ func (_u *NominationUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(nomination.Table, nomination.Columns, sqlgraph.NewFieldSpec(nomination.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entnomination.Table, entnomination.Columns, sqlgraph.NewFieldSpec(entnomination.FieldId, field.TypeUuid))
 	if ps := _u.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -178,47 +178,47 @@ func (_u *NominationUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 		}
 	}
 	if value, ok := _u.mutation.Labels(); ok {
-		_spec.SetField(nomination.FieldLabels, field.TypeJson, value)
+		_spec.SetField(entnomination.FieldLabels, field.TypeJson, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(nomination.FieldLabels); ok {
-		_spec.SetField(nomination.FieldLabels, field.TypeJson, e)
+	if e, ok := _u.mutation.FieldExpr(entnomination.FieldLabels); ok {
+		_spec.SetField(entnomination.FieldLabels, field.TypeJson, e)
 	}
 	if _u.mutation.LabelsCleared() {
-		_spec.ClearField(nomination.FieldLabels, field.TypeJson)
+		_spec.ClearField(entnomination.FieldLabels, field.TypeJson)
 	}
 	if value, ok := _u.mutation.Name(); ok {
-		_spec.SetField(nomination.FieldName, field.TypeString, value)
+		_spec.SetField(entnomination.FieldName, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(nomination.FieldName); ok {
-		_spec.SetField(nomination.FieldName, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entnomination.FieldName); ok {
+		_spec.SetField(entnomination.FieldName, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(nomination.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entnomination.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(nomination.FieldDateUpdated); ok {
-		_spec.SetField(nomination.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entnomination.FieldDateUpdated); ok {
+		_spec.SetField(entnomination.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(nomination.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entnomination.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(nomination.FieldDateErased); ok {
-		_spec.SetField(nomination.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entnomination.FieldDateErased); ok {
+		_spec.SetField(entnomination.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(nomination.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entnomination.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(nomination.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entnomination.FieldDateCreated, field.TypeTime)
 	}
 	if _u.mutation.ActsAsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   nomination.ActsAsTable,
-			Columns: []string{nomination.ActsAsColumn},
+			Table:   entnomination.ActsAsTable,
+			Columns: []string{entnomination.ActsAsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(holder.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entholder.FieldId, field.TypeUuid),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -227,11 +227,11 @@ func (_u *NominationUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   nomination.ActsAsTable,
-			Columns: []string{nomination.ActsAsColumn},
+			Table:   entnomination.ActsAsTable,
+			Columns: []string{entnomination.ActsAsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(holder.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entholder.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {
@@ -242,7 +242,7 @@ func (_u *NominationUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{nomination.Label}
+			err = &NotFoundError{entnomination.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}
@@ -412,7 +412,7 @@ func (_u *NominationUpdateOne) sqlSave(ctx context.Context) (_node *Nomination, 
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(nomination.Table, nomination.Columns, sqlgraph.NewFieldSpec(nomination.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entnomination.Table, entnomination.Columns, sqlgraph.NewFieldSpec(entnomination.FieldId, field.TypeUuid))
 	id, ok := _u.mutation.Id()
 	if !ok {
 		return nil, &ValidationError{Name: "id", err: errors.New(`ent: missing "Nomination.id" for update`)}
@@ -420,12 +420,12 @@ func (_u *NominationUpdateOne) sqlSave(ctx context.Context) (_node *Nomination, 
 	_spec.Node.Id.Value = id
 	if fields := _u.fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, nomination.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entnomination.FieldId)
 		for _, f := range fields {
-			if !nomination.ValidColumn(f) {
+			if !entnomination.ValidColumn(f) {
 				return nil, &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 			}
-			if f != nomination.FieldId {
+			if f != entnomination.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, f)
 			}
 		}
@@ -438,47 +438,47 @@ func (_u *NominationUpdateOne) sqlSave(ctx context.Context) (_node *Nomination, 
 		}
 	}
 	if value, ok := _u.mutation.Labels(); ok {
-		_spec.SetField(nomination.FieldLabels, field.TypeJson, value)
+		_spec.SetField(entnomination.FieldLabels, field.TypeJson, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(nomination.FieldLabels); ok {
-		_spec.SetField(nomination.FieldLabels, field.TypeJson, e)
+	if e, ok := _u.mutation.FieldExpr(entnomination.FieldLabels); ok {
+		_spec.SetField(entnomination.FieldLabels, field.TypeJson, e)
 	}
 	if _u.mutation.LabelsCleared() {
-		_spec.ClearField(nomination.FieldLabels, field.TypeJson)
+		_spec.ClearField(entnomination.FieldLabels, field.TypeJson)
 	}
 	if value, ok := _u.mutation.Name(); ok {
-		_spec.SetField(nomination.FieldName, field.TypeString, value)
+		_spec.SetField(entnomination.FieldName, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(nomination.FieldName); ok {
-		_spec.SetField(nomination.FieldName, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entnomination.FieldName); ok {
+		_spec.SetField(entnomination.FieldName, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(nomination.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entnomination.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(nomination.FieldDateUpdated); ok {
-		_spec.SetField(nomination.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entnomination.FieldDateUpdated); ok {
+		_spec.SetField(entnomination.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(nomination.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entnomination.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(nomination.FieldDateErased); ok {
-		_spec.SetField(nomination.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entnomination.FieldDateErased); ok {
+		_spec.SetField(entnomination.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(nomination.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entnomination.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(nomination.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entnomination.FieldDateCreated, field.TypeTime)
 	}
 	if _u.mutation.ActsAsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   nomination.ActsAsTable,
-			Columns: []string{nomination.ActsAsColumn},
+			Table:   entnomination.ActsAsTable,
+			Columns: []string{entnomination.ActsAsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(holder.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entholder.FieldId, field.TypeUuid),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -487,11 +487,11 @@ func (_u *NominationUpdateOne) sqlSave(ctx context.Context) (_node *Nomination, 
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   nomination.ActsAsTable,
-			Columns: []string{nomination.ActsAsColumn},
+			Table:   entnomination.ActsAsTable,
+			Columns: []string{entnomination.ActsAsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(holder.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entholder.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {
@@ -505,7 +505,7 @@ func (_u *NominationUpdateOne) sqlSave(ctx context.Context) (_node *Nomination, 
 	_spec.ScanValues = _node.scanValues
 	if err = sqlgraph.UpdateNode(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{nomination.Label}
+			err = &NotFoundError{entnomination.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}

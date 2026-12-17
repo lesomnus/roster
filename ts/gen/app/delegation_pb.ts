@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/delegation.proto.
  */
 export const file_app_delegation: GenFile = /*@__PURE__*/
-  fileDesc("ChRhcHAvZGVsZWdhdGlvbi5wcm90bxIGcm9zdGVyItQECgpEZWxlZ2F0aW9uEhcKAmlkGAEgASgMQgvqghYHEEAoAYIBABImCgZob2xkZXIYAiABKAsyDi5yb3N0ZXIuSG9sZGVyQgbyghYCQAESHQoHbWV0aG9kcxgIIAMoCUIM6oIWAkABqsEWAhgAEh4KBnNlY3JldBgJIAEoDEIO6oIWBDABQAGqwRYCCAESHAoGaXNzdWVyGAogASgMQgzqghYCQAGqwRYCGAASOgoMZGF0ZV9leHBpcmVzGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEII6oIWBDgBQAESRgoSZGF0ZV9hdXRoZW50aWNhdGVkGAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIO6oIWBDgBQAGqwRYCEAESOQoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA4oBABI4CgtkYXRlX2VyYXNlZBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOSAQASOwoMZGF0ZV9jcmVhdGVkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIJ6oIWBUABggEAOnLK/BUmEgIQARogEgRwYWdlGhAKDGRhdGVfY3JlYXRlZBAPGgYKAmlkEAGKuxZECBMyLwoQCg4KDGRhdGVfY3JlYXRlZAoGCgQKAmlkGgUKA3JlZhoICgZob2xkZXIgFChkIg8KDWhvbGRlci50ZW5hbnRCJlofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cpIDAggCYghlZGl0aW9uc3DoBw", [file_roster_payday_holder, file_google_protobuf_timestamp, file_orm, file_payday]);
+  fileDesc("ChRhcHAvZGVsZWdhdGlvbi5wcm90bxIGcm9zdGVyIuEECgpEZWxlZ2F0aW9uEhcKAmlkGAEgASgMQgvqghYHEEAoAYIBABImCgZob2xkZXIYAiABKAsyDi5yb3N0ZXIuSG9sZGVyQgbyghYCQAESHQoHbWV0aG9kcxgIIAMoCUIM6oIWAkABqsEWAhgAEh4KBnNlY3JldBgJIAEoDEIO6oIWBDABQAGqwRYCCAESHwoJaXNzdWVkX3RvGAogASgMQgzqghYCQAGqwRYCGAASOgoMZGF0ZV9leHBpcmVkGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEII6oIWBDgBQAESRgoSZGF0ZV9hdXRoZW50aWNhdGVkGAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIO6oIWBDgBQAGqwRYCEAESOQoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA4oBABI4CgtkYXRlX2VyYXNlZBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOSAQASOwoMZGF0ZV9jcmVhdGVkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIJ6oIWBUABggEAOnzK/BUwEgyCAQCKAQCSAQCaAQAaIBIEcGFnZRoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABirsWRAgTMi8KEAoOCgxkYXRlX2NyZWF0ZWQKBgoECgJpZBoFCgNyZWYaCAoGaG9sZGVyIBQoZCIPCg1ob2xkZXIudGVuYW50QiZaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHKSAwIIAmIIZWRpdGlvbnNw6Ac", [file_roster_payday_holder, file_google_protobuf_timestamp, file_orm, file_payday]);
 
 /**
  * Delegation is a product app calling roster **as** somebody it just signed in.
@@ -58,7 +58,7 @@ export const file_app_delegation: GenFile = /*@__PURE__*/
  * way here than it did for `Credential`: a delegation and a key are the same
  * **cost** and the same **cardinality**, and differ in who names the row.
  *
- * # The issuer is a column and cannot be an edge
+ * # Who it was issued to is a column and cannot be an edge
  *
  * D21 and D23 both require the same condition -- *bound to the caller it was
  * issued to*, so that one product app cannot pick up what another was given.
@@ -129,8 +129,9 @@ export type Delegation = Message<"roster.Delegation"> & {
    *
    * Usually the caller that minted it, about somebody it just signed in. A
    * `DelegationService/Exchange` turns that round: the row is about the caller,
-   * and this names the **audience** -- the holder another app is in the same
-   * tenant -- so that only that app, introspecting, is told who it names (#74).
+   * and this names the **app** it was asked for -- the holder another app is in
+   * the same tenant -- so that only that app, introspecting, is told who it
+   * names (#74).
    * Either way it is a data-plane holder or a control-plane key, compared and
    * never followed.
    *
@@ -140,20 +141,20 @@ export type Delegation = Message<"roster.Delegation"> & {
    * Empty is not a state this can hold. A zero-length value compares equal to
    * an unresolved caller -- `subtle.ConstantTimeCompare` answers 1 for two
    * empty slices -- so "bound to nobody" and "bound to whoever forgot to say"
-   * would be one thing. Whatever mints one refuses an empty issuer instead.
+   * would be one thing. Whatever mints one refuses an empty `issued_to` instead.
    *
    * Not personal: a key's identifier, as bytes.
    *
-   * @generated from field: bytes issuer = 10;
+   * @generated from field: bytes issued_to = 10;
    */
-  issuer: Uint8Array;
+  issuedTo: Uint8Array;
 
   /**
    * When it stops working, and there is no such thing as one that does not.
    *
    * Nullable because the generator has no way to say required -- a singular
    * message field with neither `nullable` nor a default generates a NOT NULL
-   * column while the API still answers `HasDateExpires`, which is the thing D6
+   * column while the API still answers `HasDateExpired`, which is the thing D6
    * is about and F3 has open. So "always set" is the minting path's rule, and
    * the read refuses an absent one rather than treating it as forever.
    *
@@ -165,9 +166,9 @@ export type Delegation = Message<"roster.Delegation"> & {
    * delegation is never extended, because extending one is how a credential
    * that was meant to live for minutes comes to live for a day.
    *
-   * @generated from field: google.protobuf.Timestamp date_expires = 11;
+   * @generated from field: google.protobuf.Timestamp date_expired = 11;
    */
-  dateExpires?: Timestamp | undefined;
+  dateExpired?: Timestamp | undefined;
 
   /**
    * When the person it is for proved who they are, by the sign-in that minted

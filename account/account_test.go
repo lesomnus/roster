@@ -21,6 +21,9 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -36,6 +39,7 @@ import (
 	rstr "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/keys"
 	"github.com/lesomnus/roster/server/vouch"
+	"github.com/lesomnus/roster/tenancy"
 )
 
 // deployment is a roster fronting two operators, and the account app in front
@@ -63,6 +67,42 @@ type deployment struct {
 	// mail is what the app asked to have delivered: the mailbox, and the link.
 	mu   sync.Mutex
 	mail []struct{ to, link string }
+
+	// asked is every call roster answered on the wire, by method, with the
+	// code it answered: what a front door sent, counted where it arrived.
+	asked []askedOfRoster
+}
+
+type askedOfRoster struct {
+	method string
+	code   codes.Code
+}
+
+// askedOf is how many times roster was asked `method`, and with what answers.
+func (d *deployment) askedOf(method string) []codes.Code {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	out := []codes.Code{}
+	for _, v := range d.asked {
+		if v.method == method {
+			out = append(out, v.code)
+		}
+	}
+
+	return out
+}
+
+// counting is the interceptor that fills [deployment.asked], outermost, so a
+// call refused anywhere inside is counted with its refusal.
+func (d *deployment) counting(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+	res, err := handler(ctx, req)
+
+	d.mu.Lock()
+	d.asked = append(d.asked, askedOfRoster{method: info.FullMethod, code: status.Code(err)})
+	d.mu.Unlock()
+
+	return res, err
 }
 
 func (d *deployment) sent(to string) string {
@@ -100,6 +140,8 @@ func serve(t *testing.T, enrol account.Enrol, with ...func(*account.Config)) *de
 	t.Cleanup(func() { s.Close() })
 	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
 	x.NoError(entmigrate.NewSchema(s.Control.Drv).Create(ctx))
+	x.NoError(s.MakeFileTables(ctx))
+	x.NoError(s.Control.MakeFileTables(ctx))
 
 	_, err = cmd.Seed(ctx, s, cmd.Seeding{Tenant: "contoso", Holder: "admin", Operator: "ops"})
 	x.NoError(err)
@@ -209,8 +251,8 @@ func serve(t *testing.T, enrol account.Enrol, with ...func(*account.Config)) *de
 	self, err := s.Ungated.Role().Add(ctx, rstr.RoleAddRequest_builder{
 		Tenant: rstr.TenantRef_builder{Id: d.contoso.Bytes()}.Build(), Alias: "self",
 		Methods: []string{
-			"/roster.IdentityService/Add", "/roster.EmailService/List", "/roster.EmailService/Get",
-			"/roster.EmailService/Add", "/roster.EmailService/Verify",
+			"/roster.IdentityService/Attest", "/roster.EmailService/List", "/roster.EmailService/Get",
+			"/roster.EmailService/Add", "/roster.EmailService/Claim",
 			"/roster.CredentialService/Set", "/roster.CredentialService/Enrol",
 		},
 	}.Build())
@@ -226,7 +268,7 @@ func serve(t *testing.T, enrol account.Enrol, with ...func(*account.Config)) *de
 	}.Build())
 	x.NoError(err)
 	_, err = s.Ungated.Credential().Set(ctx, rstr.CredentialSetRequest_builder{
-		Ref: rstr.HolderRef_builder{Id: bob.GetId()}.Build(), Secret: []byte("correct horse battery staple"),
+		Holder: rstr.HolderRef_builder{Id: bob.GetId()}.Build(), Secret: []byte("correct horse battery staple"),
 	}.Build())
 	x.NoError(err)
 	// And an address, which is where a recovery link goes -- **proved**, because
@@ -250,7 +292,7 @@ func serve(t *testing.T, enrol account.Enrol, with ...func(*account.Config)) *de
 	x.NoError(err)
 
 	// roster on the wire, twice off one server: gRPC and Connect.
-	g, err := s.Grpc(ctx, cmd.Config{})
+	g, err := s.Grpc(ctx, cmd.Config{}, grpc.ChainUnaryInterceptor(d.counting))
 	x.NoError(err)
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	x.NoError(err)
@@ -258,7 +300,7 @@ func serve(t *testing.T, enrol account.Enrol, with ...func(*account.Config)) *de
 	t.Cleanup(func() { g.Stop() })
 	d.grpc = l.Addr().String()
 
-	h, err := web.New(config.HttpConfig{AllowWeb: true}, g)
+	h, err := web.New(config.ServerConfig{Http: config.HttpConfig{AllowWeb: true}}, g)
 	x.NoError(err)
 	up := httptest.NewServer(h)
 	t.Cleanup(up.Close)
@@ -525,8 +567,16 @@ func TestTheAccountAppFrontsTwoOperators(t *testing.T) {
 		x.Contains(to, "link=already", "the page was not told why: %s", to)
 		x.Contains(to, "at=example")
 
+		// An account roster would not keep -- a subject that is an address --
+		// is the page's ordinary failure, and not *already*.
+		d.idp.Subject = "erin@contoso.com"
+		code, to = b.landed(t, http.MethodPost, "/ways?connection=other")
+		x.Equal(http.StatusOK, code, to)
+		x.Contains(to, "link=error", "a request roster would not take was said as something else: %s", to)
+
 		// At another provider it lands on her: the provider says who it is, the
 		// session says whose account it is for, and the request says nothing.
+		d.idp.Subject = "3002"
 		code, to = b.landed(t, http.MethodPost, "/ways?connection=other")
 		x.Equal(http.StatusOK, code, to)
 		x.Contains(to, "link=ok", "a link that worked did not say so: %s", to)
@@ -617,13 +667,13 @@ func TestTheProfileIsFilledWhereTheTenantSaysSo(t *testing.T) {
 		x := require.New(t)
 		v := signIn(t, serve(t, account.Invited()), true)
 		x.Equal("Erin Hart", v.GetProfile().GetDisplayName())
-		x.Len(v.GetPortrait().GetRenditions(), 3)
+		x.True(v.GetPortraitSmall().HasRef() && v.GetPortraitLarge().HasRef(), "a picture is kept at both sizes")
 	})
 	t.Run("and not, where it does not", func(t *testing.T) {
 		x := require.New(t)
 		v := signIn(t, serve(t, account.Invited()), false)
 		x.Empty(v.GetProfile().GetDisplayName())
-		x.False(v.HasPortrait())
+		x.False(v.GetPortraitSmall().HasRef() || v.GetPortraitLarge().HasRef())
 	})
 }
 
@@ -787,11 +837,11 @@ func TestSomebodyEnrolsAnAuthenticatorAppAndSignsInWithIt(t *testing.T) {
 	// A password first, on her own row: there is none to prove, and a first
 	// one is set for somebody -- so it goes in the operator way here.
 	_, err := d.ungated.Credential().Set(context.Background(), rstr.CredentialSetRequest_builder{
-		Ref: rstr.HolderRef_builder{Id: d.erin}.Build(), Secret: []byte("correct horse battery staple"),
+		Holder: rstr.HolderRef_builder{Id: d.erin}.Build(), Secret: []byte("correct horse battery staple"),
 	}.Build())
 	x.NoError(err)
 
-	code, body := b.rpc(t, "/roster.CredentialService/Enrol", `{"ref":{"id":"`+std(d.erin)+`"},"kind":"totp","name":"phone"}`)
+	code, body := b.rpc(t, "/roster.CredentialService/Enrol", `{"holder":{"id":"`+std(d.erin)+`"},"kind":"totp","name":"phone"}`)
 	x.Equal(http.StatusOK, code, body)
 	var enrolled struct{ Seed string }
 	x.NoError(json.Unmarshal([]byte(body), &enrolled))
@@ -1130,6 +1180,9 @@ func TestATenantPutIntoTheAppLaterIsFrontedWithoutARestart(t *testing.T) {
 	}.Build())
 	x.NoError(err)
 
+	// Five seconds since the app last read its tenants, which is how soon it
+	// reads them again for a tenant it does not know.
+	account.Turn(t, tenancy.UnknownRetry)
 	code, body := d.browser(t, "northwind.test").do(t, http.MethodGet, "/providers", "", nil)
 	x.Equal(http.StatusOK, code, body)
 	x.Contains(body, `"alias":"northwind"`)
@@ -1183,6 +1236,9 @@ func TestOneTenantCannotStopTheAppForTheOthers(t *testing.T) {
 	installed("northwind", true)
 	installed("westwind", false)
 
+	// Five seconds since the app last read its tenants, which is how soon it
+	// reads them again for a tenant it does not know.
+	account.Turn(t, tenancy.UnknownRetry)
 	code, body := d.browser(t, "westwind.test").do(t, http.MethodGet, "/providers", "", nil)
 	x.Equal(http.StatusOK, code, body)
 	x.Contains(body, `"alias":"westwind"`)

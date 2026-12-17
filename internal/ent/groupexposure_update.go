@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/lesomnus/roster/internal/ent/groupexposure"
+	entgroupexposure "github.com/lesomnus/roster/internal/ent/groupexposure"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -113,7 +113,7 @@ func (_u *GroupExposureUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(groupexposure.Table, groupexposure.Columns, sqlgraph.NewFieldSpec(groupexposure.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entgroupexposure.Table, entgroupexposure.Columns, sqlgraph.NewFieldSpec(entgroupexposure.FieldId, field.TypeUuid))
 	if ps := _u.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -122,27 +122,27 @@ func (_u *GroupExposureUpdate) sqlSave(ctx context.Context) (_node int, err erro
 		}
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(groupexposure.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entgroupexposure.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(groupexposure.FieldDateUpdated); ok {
-		_spec.SetField(groupexposure.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entgroupexposure.FieldDateUpdated); ok {
+		_spec.SetField(entgroupexposure.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(groupexposure.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entgroupexposure.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(groupexposure.FieldDateErased); ok {
-		_spec.SetField(groupexposure.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entgroupexposure.FieldDateErased); ok {
+		_spec.SetField(entgroupexposure.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(groupexposure.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entgroupexposure.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(groupexposure.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entgroupexposure.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{groupexposure.Label}
+			err = &NotFoundError{entgroupexposure.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}
@@ -258,7 +258,7 @@ func (_u *GroupExposureUpdateOne) sqlSave(ctx context.Context) (_node *GroupExpo
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(groupexposure.Table, groupexposure.Columns, sqlgraph.NewFieldSpec(groupexposure.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entgroupexposure.Table, entgroupexposure.Columns, sqlgraph.NewFieldSpec(entgroupexposure.FieldId, field.TypeUuid))
 	id, ok := _u.mutation.Id()
 	if !ok {
 		return nil, &ValidationError{Name: "id", err: errors.New(`ent: missing "GroupExposure.id" for update`)}
@@ -266,12 +266,12 @@ func (_u *GroupExposureUpdateOne) sqlSave(ctx context.Context) (_node *GroupExpo
 	_spec.Node.Id.Value = id
 	if fields := _u.fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, groupexposure.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entgroupexposure.FieldId)
 		for _, f := range fields {
-			if !groupexposure.ValidColumn(f) {
+			if !entgroupexposure.ValidColumn(f) {
 				return nil, &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 			}
-			if f != groupexposure.FieldId {
+			if f != entgroupexposure.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, f)
 			}
 		}
@@ -284,22 +284,22 @@ func (_u *GroupExposureUpdateOne) sqlSave(ctx context.Context) (_node *GroupExpo
 		}
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(groupexposure.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entgroupexposure.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(groupexposure.FieldDateUpdated); ok {
-		_spec.SetField(groupexposure.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entgroupexposure.FieldDateUpdated); ok {
+		_spec.SetField(entgroupexposure.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(groupexposure.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entgroupexposure.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(groupexposure.FieldDateErased); ok {
-		_spec.SetField(groupexposure.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entgroupexposure.FieldDateErased); ok {
+		_spec.SetField(entgroupexposure.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(groupexposure.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entgroupexposure.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(groupexposure.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entgroupexposure.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &GroupExposure{config: _u.config}
@@ -307,7 +307,7 @@ func (_u *GroupExposureUpdateOne) sqlSave(ctx context.Context) (_node *GroupExpo
 	_spec.ScanValues = _node.scanValues
 	if err = sqlgraph.UpdateNode(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{groupexposure.Label}
+			err = &NotFoundError{entgroupexposure.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}

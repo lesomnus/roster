@@ -168,8 +168,8 @@ echo "== a key that may sign her out"
 # A name of this run's own, because a key's name is unique per holder and this
 # script is run again on the same volumes.
 gate="hydra-gate-${RANDOM}${RANDOM}"
-invalidate="$(docker compose exec -T -e "GATE=${gate}" roster sh -lc \
-	'roster key add --tenant "${SEED_CUSTOMER:-contoso}" --holder "${SEED_USER:-erin}" \
+invalidate="$(docker compose exec -T -e "GATE=${gate}" -e "OPERATOR=${ROSTER_ROOT_USER:-admin}" roster sh -lc \
+	'roster --as "${OPERATOR}" key add --tenant "${SEED_CUSTOMER:-contoso}" --holder "${SEED_USER:-erin}" \
 		--name "${GATE}" \
 		--allow /roster.HolderService/Invalidate,/roster.CredentialService/Enrol,/roster.VouchService/Verify \
 		2>/dev/null' | tr -d "\r\n")"
@@ -220,13 +220,26 @@ walk skip "$@"
 # And an API the demo client is not registered for. Hydra compares a requested
 # audience with the registration as a URL, and these are URNs -- a scheme and
 # nothing else -- so it lets any of them through for a client registered for
-# one. The Login App is what refuses it, and this is that refusal against a
-# real Hydra rather than the harness's.
+# one. The Login App is what refuses it, at `GET /consent` before any screen
+# is drawn, and this is that refusal against a real Hydra rather than the
+# harness's. A device asking one is `docker/device.sh`'s last step.
 echo
 echo "== and an API the client is not registered for"
 docker compose run --rm --no-deps --entrypoint /usr/local/bin/flow.sh \
 	-e "EXPECT_SUB=${sub}" -e "CONSENT=skip" -e "AUDIENCE=urn:roster:other:api" -e "EXPECT_REFUSED=1" \
 	login "$@"
+
+# And a terminal: the command line's client, `cli`, which is public. It
+# redirects to the loopback interface on whatever port it opened, which its
+# registration does not say, and a loopback address says nothing about the
+# tenant (#450) -- so the code has to come back to that port, and the person has
+# to be the one of the tenant its other redirect is at. With PKCE and no secret,
+# then the device grant, a refresh asked by `offline_access`, and the refresh
+# token revoked (`docker/terminal.sh`).
+echo
+echo "== and a terminal, which keeps no secret"
+docker compose run --rm --no-deps --entrypoint /usr/local/bin/terminal.sh \
+	-e "EXPECT_SUB=${sub}" login "$@"
 
 # The second mode, which is a different app: the setting is read at start.
 # Put back afterwards, so `--hold` leaves what `compose.yaml` describes.
@@ -262,6 +275,50 @@ echo
 echo "== and a device with no browser, through the issuer"
 docker compose run --rm --no-deps --entrypoint /usr/local/bin/device.sh \
 	-e "EXPECT_SUB=${sub}" login "$@"
+
+# And a name given while all of it runs, with nothing restarted (#708).
+#
+# `compose.yaml` says the `demo` client is served at every name under
+# `callbacks.test`. A name contoso is given now is heard by the Login App on
+# its stream and added to the client's callbacks at Hydra, by a patch; the
+# walk then signs her in at it. Which is also the thing the Login App's own
+# tests cannot say against their fake: the client's **secret** works after the
+# patch, since Hydra reads the whole client and writes it back -- `flow.sh`
+# spends the code with it, and the refresh token. Then the name goes, and the
+# doctor says its callback is at a name no tenant has; nothing takes it away.
+echo
+echo "== and a name given while it runs, at which she signs in"
+named="c${RANDOM}${RANDOM}.callbacks.test"
+host="$(docker compose exec -T -e "OPERATOR=${ROSTER_ROOT_USER:-admin}" -e "NAMED=${named}" roster sh -lc \
+	'printf "{\"tenant\":{\"alias\":\"%s\"},\"name\":\"%s\"}" "${SEED_CUSTOMER:-contoso}" "${NAMED}" \
+		| roster --as "${OPERATOR}" host add -o json - 2>/dev/null' \
+	| sed -n 's/.*"id": "\([^"]*\)".*/\1/p' || true)"
+host="${host%%$'\n'*}"
+[ -n "${host}" ] || { echo "no name was given to contoso" >&2; exit 1; }
+i=0
+# A `case` and not `| grep -q`, which leaves early and makes `curl`'s SIGPIPE
+# the pipeline's status under `pipefail`.
+until case "$(docker compose run --rm --no-deps --entrypoint curl login -sS http://hydra:4445/admin/clients/demo 2>/dev/null || true)" in
+	*"https://${named}/callback"*) true ;; *) false ;; esac; do
+	i=$((i + 1))
+	[ "${i}" -lt 30 ] || { echo "the Login App never added https://${named}/callback to demo; 'docker compose logs login'" >&2; exit 1; }
+	sleep 1
+done
+echo "   https://${named}/callback is demo's"
+docker compose run --rm --no-deps --entrypoint /usr/local/bin/flow.sh \
+	-e "EXPECT_SUB=${sub}" -e "CONSENT=skip" -e "INVALIDATE_KEY=${invalidate}" \
+	-e "CALLBACK=https://${named}/callback" -e "AFTER_LOGOUT=https://${named}/" \
+	login "$@"
+
+docker compose exec -T -e "OPERATOR=${ROSTER_ROOT_USER:-admin}" -e "HOST=${host}" roster sh -lc \
+	'roster --as "${OPERATOR}" host erase "${HOST}" >/dev/null'
+# In `customer`, which has the database and `login.callbacks` both.
+said="$(docker compose run --rm --no-deps --entrypoint roster customer \
+	login doctor --hydra http://hydra:4445 2>&1 || true)"
+case "${said}" in
+*fragile*"https://${named}/callback"*) echo "   the doctor says it is at a name no tenant has" ;;
+*) printf '%s\n' "${said}" >&2; echo "the doctor did not say https://${named}/callback is at a name no tenant has" >&2; exit 1 ;;
+esac
 
 # And last, because it gives her an authenticator and does not take it away:
 # from here on the password alone is half of a sign-in.

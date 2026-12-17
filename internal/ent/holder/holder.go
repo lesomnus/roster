@@ -3,6 +3,7 @@
 package holder
 
 import (
+	"github.com/lesomnus/payday/pdpb"
 	"github.com/lesomnus/roster/rstr"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -37,16 +38,18 @@ const (
 	FieldDateInvalidated = "date_invalidated"
 	// FieldDateDisabled holds the string denoting the date_disabled field in the database.
 	FieldDateDisabled = "date_disabled"
-	// FieldDirectory holds the string denoting the directory field in the database.
-	FieldDirectory = "directory"
-	// FieldPortrait holds the string denoting the portrait field in the database.
-	FieldPortrait = "portrait"
+	// FieldDirectoryStanding holds the string denoting the directory_standing field in the database.
+	FieldDirectoryStanding = "directory_standing"
 	// FieldDirectorySubject holds the string denoting the directory_subject field in the database.
 	FieldDirectorySubject = "directory_subject"
 	// FieldDirectoryAddress holds the string denoting the directory_address field in the database.
 	FieldDirectoryAddress = "directory_address"
 	// FieldDirectoryName holds the string denoting the directory_name field in the database.
 	FieldDirectoryName = "directory_name"
+	// FieldPortraitSmall holds the string denoting the portrait_small field in the database.
+	FieldPortraitSmall = "portrait_small"
+	// FieldPortraitLarge holds the string denoting the portrait_large field in the database.
+	FieldPortraitLarge = "portrait_large"
 	// FieldTenantId holds the string denoting the tenant_id field in the database.
 	FieldTenantId = "tenant_id"
 	// EdgeTenant holds the string denoting the tenant edge name in mutations.
@@ -76,11 +79,12 @@ var Columns = []string{
 	FieldData,
 	FieldDateInvalidated,
 	FieldDateDisabled,
-	FieldDirectory,
-	FieldPortrait,
+	FieldDirectoryStanding,
 	FieldDirectorySubject,
 	FieldDirectoryAddress,
 	FieldDirectoryName,
+	FieldPortraitSmall,
+	FieldPortraitLarge,
 	FieldTenantId,
 }
 
@@ -97,9 +101,10 @@ func ValidColumn(column string) bool {
 var (
 	// ValueScanner of all Holder fields.
 	ValueScanner struct {
-		Profile  field.TypeValueScanner[*rstr.Profile]
-		Data     field.TypeValueScanner[*anypb.Any]
-		Portrait field.TypeValueScanner[*rstr.Portrait]
+		Profile       field.TypeValueScanner[*rstr.Profile]
+		Data          field.TypeValueScanner[*anypb.Any]
+		PortraitSmall field.TypeValueScanner[*pdpb.Asset]
+		PortraitLarge field.TypeValueScanner[*pdpb.Asset]
 	}
 )
 
@@ -151,9 +156,9 @@ func ByDateDisabled(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDateDisabled, opts...).ToFunc()
 }
 
-// ByDirectory orders the results by the directory field.
-func ByDirectory(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldDirectory, opts...).ToFunc()
+// ByDirectoryStanding orders the results by the directory_standing field.
+func ByDirectoryStanding(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDirectoryStanding, opts...).ToFunc()
 }
 
 // ByDirectorySubject orders the results by the directory_subject field.

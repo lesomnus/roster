@@ -70,6 +70,8 @@ func (Email) Indexes() []ent.Index {
 			StorageKey("email_at").
 			Unique().
 			Annotations(entsql.IndexWhere("date_erased IS NULL")),
+		index.Fields("address", "date_created", "id").
+			StorageKey("email_by_address"),
 	}
 }
 

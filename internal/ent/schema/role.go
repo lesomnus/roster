@@ -40,6 +40,9 @@ func (Role) Fields() []ent.Field {
 		field.Uuid("site_id").
 			Optional().
 			Immutable(),
+		field.Uuid("app_id").
+			Optional().
+			Immutable(),
 	}
 }
 
@@ -54,6 +57,11 @@ func (Role) Edges() []ent.Edge {
 			Unique().
 			Field("site_id").
 			Immutable(),
+		edge.To("app", Holder.Type).
+			Unique().
+			Field("app_id").
+			Immutable().
+			Annotations(entsql.OnDelete(entsql.Restrict)),
 	}
 }
 
@@ -65,6 +73,8 @@ func (Role) Indexes() []ent.Index {
 			StorageKey("role_slug").
 			Unique().
 			Annotations(entsql.IndexWhere("date_erased IS NULL")),
+		index.Fields("app_id").
+			StorageKey("role_by_app"),
 	}
 }
 
@@ -103,6 +113,9 @@ func (Binding) Fields() []ent.Field {
 		field.Uuid("group_id").
 			Optional().
 			Immutable(),
+		field.Uuid("app_id").
+			Optional().
+			Immutable(),
 	}
 }
 
@@ -125,6 +138,11 @@ func (Binding) Edges() []ent.Edge {
 			Unique().
 			Field("group_id").
 			Immutable(),
+		edge.To("app", Holder.Type).
+			Unique().
+			Field("app_id").
+			Immutable().
+			Annotations(entsql.OnDelete(entsql.Restrict)),
 	}
 }
 
@@ -132,6 +150,12 @@ func (Binding) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("date_created", "id").
 			StorageKey("binding_page"),
+		index.Fields("holder_id").
+			StorageKey("binding_by_holder"),
+		index.Fields("group_id").
+			StorageKey("binding_by_group"),
+		index.Fields("app_id").
+			StorageKey("binding_by_app"),
 	}
 }
 

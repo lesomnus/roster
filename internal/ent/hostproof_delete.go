@@ -5,11 +5,12 @@ package ent
 import (
 	"context"
 
-	"github.com/lesomnus/roster/internal/ent/hostproof"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
+
+	enthostproof "github.com/lesomnus/roster/internal/ent/hostproof"
 )
 
 // HostProofDelete is the builder for deleting a HostProof entity.
@@ -40,7 +41,7 @@ func (_d *HostProofDelete) ExecX(ctx context.Context) int {
 }
 
 func (_d *HostProofDelete) sqlExec(ctx context.Context) (int, error) {
-	_spec := sqlgraph.NewDeleteSpec(hostproof.Table, sqlgraph.NewFieldSpec(hostproof.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewDeleteSpec(enthostproof.Table, sqlgraph.NewFieldSpec(enthostproof.FieldId, field.TypeUuid))
 	if ps := _d.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -74,7 +75,7 @@ func (_d *HostProofDeleteOne) Exec(ctx context.Context) error {
 	case err != nil:
 		return err
 	case n == 0:
-		return &NotFoundError{hostproof.Label}
+		return &NotFoundError{enthostproof.Label}
 	default:
 		return nil
 	}

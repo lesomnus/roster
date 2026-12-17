@@ -57,6 +57,16 @@ import (
 // and a sign-in were a device granted, with nothing anywhere having named it
 // (#278).
 //
+// Unless what it asks is refused anyway. An audience its client is not
+// registered for is refused at `GET /consent`, before the screen asks anybody
+// to allow it: the issuer is told, `invalid_target`, the page is served and not
+// a redirect to the issuer -- whose answer to a browser sent on with a device's
+// refusal is a bare `400` -- and `/flow` answers it `403`, so the page draws
+// *this login is not working*. It was refused after the person clicked allow.
+// The device itself goes on being answered `authorization_pending` until its
+// code runs out: how the issuer ends a device's request is the issuer's, and
+// nothing here knows it.
+//
 // # And which tenant a device flow is about
 //
 // The client's **registered** redirect, which is `arrivedAt`'s fallback and the
@@ -66,6 +76,10 @@ import (
 //
 //	a client that can do the device grant registers a redirect URI naming the
 //	tenant's own host, even though the device grant never sends a browser to it
+//
+// A command line's loopback address registered beside it (`login/at.go`,
+// `loopback`) is not counted: it names no tenant, so the client that does
+// both is still the one tenant's.
 //
 // It is used for nothing but saying which tenant. Ugly, and it is the same cost
 // #36 recorded when it took the discriminator off the client id: what says which
@@ -115,9 +129,10 @@ func (a *App) device(w http.ResponseWriter, r *http.Request) {
 // real* to whoever is typing, which is the oracle RFC 8628 §5.1 is about. One
 // answer, and the person who has the code in front of them retypes it.
 //
-// Hydra is also the rate limit, which is why there is no counter here. A code is
-// bound to one device flow and Hydra refuses it after its own window; a second
-// meter in this app would be a second number to get wrong.
+// Hydra is the code's own limit: a code is bound to one device flow and Hydra
+// refuses it after its own window, so this app keeps no count per code. How
+// often one address may type codes here is the deployment's to say, as at every
+// other road that tries a secret (`login.limit.address`, [Config.Limit]).
 func (a *App) verify(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 

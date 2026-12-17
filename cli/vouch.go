@@ -13,6 +13,7 @@ import (
 	"github.com/lesomnus/xli"
 	"github.com/lesomnus/xli/arg"
 	"github.com/lesomnus/xli/flg"
+	"github.com/lesomnus/z"
 
 	"github.com/lesomnus/payday/pdcmd"
 
@@ -85,6 +86,8 @@ func NewCmdVouch(c *cmd.Config) *xli.Command {
 			newCmdVouchEnrol(c),
 			newCmdVouchAccept(c),
 		},
+
+		Handler: xli.RequireSubcommand(),
 	}
 }
 
@@ -92,7 +95,16 @@ func NewCmdVouch(c *cmd.Config) *xli.Command {
 //
 // `Ungated` on both arguments, which is what `cmd/admin.go` passes as well:
 // the wall narrows by a tenant the caller belongs to, and there is no caller.
+//
+// And refused, before anything is opened, where the deployment has operators
+// and `--as` names none ([saidWho]): every command that asks for this writes
+// somebody's way in, and a password reset by nobody is the gap `--as` exists
+// for (#284).
 func vouching(ctx context.Context, c *cmd.Config) (*cmd.Server, *vouch.Server, error) {
+	if err := saidWho(c); err != nil {
+		return nil, nil, err
+	}
+
 	s, err := built(ctx, *c)
 	if err != nil {
 		return nil, nil, err
@@ -132,30 +144,51 @@ func vouching(ctx context.Context, c *cmd.Config) (*cmd.Server, *vouch.Server, e
 // recovery. So the person is found here first, by lookup only, and `Issue` is
 // handed the alias of a row that already exists. `alias` is that name, and
 // empty on the data plane, where `Issue` takes a `ref`.
+//
+// # And who named them
+//
+// `by` is who `--as` named at this shell, or nil where it named nobody: a
+// reset, a set and an unlock are each a call of their RPC at the shell by
+// them, on the plane's access record, as the same write through the entity
+// tree is (#284). `plane` is the deployment the stack is of.
 type whomed struct {
 	at    app.Server
 	who   *app.VouchWho
 	alias string
+
+	plane *cmd.Server
+	by    *cmd.Operator
+}
+
+// kept is `write` as a call of `method` at the shell by whoever `--as` named
+// ([keptBy]).
+func (w whomed) kept(ctx context.Context, method string, write func(ctx context.Context) error) error {
+	return keptBy(ctx, w.plane, w.by, method, write)
 }
 
 // issuing is the request `reset` makes about this person.
 func (w whomed) issuing(kind string) *app.CredentialIssueRequest {
 	req := app.CredentialIssueRequest_builder{Kind: kind}
 	if w.alias != "" {
-		req.HolderAlias = w.alias
+		req.HolderAlias = z.Ptr(w.alias)
 	} else {
-		req.Ref = app.HolderRef_builder{Id: w.who.GetId()}.Build()
+		req.Holder = app.HolderRef_builder{Id: w.who.GetId()}.Build()
 	}
 
 	return req.Build()
 }
 
-func whom(ctx context.Context, s *cmd.Server, cl *xli.Command, control bool) (whomed, error) {
+func whom(ctx context.Context, c *cmd.Config, s *cmd.Server, cl *xli.Command, control bool) (whomed, error) {
 	ref, named := arg.Get[pdcmd.Ref](cl, "REF")
 	if !named {
-		return whomed{}, errors.New("REF: who, as @tenant/alias or an identifier")
+		return whomed{}, invocation(errors.New("REF: who, as @tenant/alias or an identifier"))
 	}
 	if err := ref.Expect(pd.HolderDomain); err != nil {
+		return whomed{}, invocation(err)
+	}
+
+	by, err := namedAt(ctx, c, s)
+	if err != nil {
 		return whomed{}, err
 	}
 
@@ -165,7 +198,7 @@ func whom(ctx context.Context, s *cmd.Server, cl *xli.Command, control bool) (wh
 			return whomed{}, err
 		}
 
-		return whomed{at: s.Ungated, who: app.VouchWho_builder{Id: who.Bytes()}.Build()}, nil
+		return whomed{at: s.Ungated, who: app.VouchWho_builder{Id: who.Bytes()}.Build(), plane: s, by: by}, nil
 	}
 
 	if s.Control == nil {
@@ -188,6 +221,8 @@ func whom(ctx context.Context, s *cmd.Server, cl *xli.Command, control bool) (wh
 		at:    s.Control.Ungated,
 		who:   app.VouchWho_builder{Id: who.Bytes()}.Build(),
 		alias: h.GetAlias(),
+		plane: s.Control,
+		by:    by,
 	}, nil
 }
 
@@ -227,15 +262,20 @@ func newCmdVouchReset(c *cmd.Config, control bool) *xli.Command {
 			}
 			defer s.Close()
 
-			w, err := whom(ctx, s, cl, control)
+			w, err := whom(ctx, c, s, cl, control)
 			if err != nil {
 				return err
 			}
 
 			kind, _ := flg.Find[string](cl, "kind")
 
-			res, err := w.at.Credential().Issue(ctx, w.issuing(kind))
-			if err != nil {
+			var res *app.CredentialIssueResponse
+			if err := w.kept(ctx, app.CredentialService_Issue_FullMethodName, func(ctx context.Context) error {
+				var err error
+				res, err = w.at.Credential().Issue(ctx, w.issuing(kind))
+
+				return err
+			}); err != nil {
 				return err
 			}
 
@@ -271,9 +311,9 @@ func newCmdVouchSet(c *cmd.Config, control bool) *xli.Command {
 
 		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
 			if v, _ := flg.Find[bool](cl, "password-stdin"); !v {
-				return errors.New(
+				return invocation(errors.New(
 					"--password-stdin: there is no flag to pass a password on, " +
-						"because an argument is in the shell history and in the process list")
+						"because an argument is in the shell history and in the process list"))
 			}
 
 			b, err := io.ReadAll(io.LimitReader(os.Stdin, 4<<10))
@@ -292,7 +332,7 @@ func newCmdVouchSet(c *cmd.Config, control bool) *xli.Command {
 			}
 			defer s.Close()
 
-			w, err := whom(ctx, s, cl, control)
+			w, err := whom(ctx, c, s, cl, control)
 			if err != nil {
 				return err
 			}
@@ -301,11 +341,15 @@ func newCmdVouchSet(c *cmd.Config, control bool) *xli.Command {
 
 			// Set is a `Credential` write now, named by reference. Locally,
 			// through `Ungated`, where a frameless caller waives the reach rule.
-			if _, err := w.at.Credential().Set(ctx, app.CredentialSetRequest_builder{
-				Ref:    app.HolderRef_builder{Id: w.who.GetId()}.Build(),
-				Kind:   kind,
-				Secret: []byte(secret),
-			}.Build()); err != nil {
+			if err := w.kept(ctx, app.CredentialService_Set_FullMethodName, func(ctx context.Context) error {
+				_, err := w.at.Credential().Set(ctx, app.CredentialSetRequest_builder{
+					Holder: app.HolderRef_builder{Id: w.who.GetId()}.Build(),
+					Kind:   kind,
+					Secret: []byte(secret),
+				}.Build())
+
+				return err
+			}); err != nil {
 				return err
 			}
 
@@ -340,7 +384,7 @@ func newCmdVouchUnlock(c *cmd.Config, control bool) *xli.Command {
 			}
 			defer s.Close()
 
-			w, err := whom(ctx, s, cl, control)
+			w, err := whom(ctx, c, s, cl, control)
 			if err != nil {
 				return err
 			}
@@ -350,11 +394,16 @@ func newCmdVouchUnlock(c *cmd.Config, control bool) *xli.Command {
 			// Unlock is a `Credential` write now (`Vouch.Unlock` moved onto the
 			// entity), named by reference. Locally, through `Ungated`, so the
 			// escalation rule waives itself for a frameless caller.
-			res, err := w.at.Credential().Unlock(ctx, app.CredentialUnlockRequest_builder{
-				Ref:  app.HolderRef_builder{Id: w.who.GetId()}.Build(),
-				Kind: kind,
-			}.Build())
-			if err != nil {
+			var res *app.CredentialUnlockResponse
+			if err := w.kept(ctx, app.CredentialService_Unlock_FullMethodName, func(ctx context.Context) error {
+				var err error
+				res, err = w.at.Credential().Unlock(ctx, app.CredentialUnlockRequest_builder{
+					Holder: app.HolderRef_builder{Id: w.who.GetId()}.Build(),
+					Kind:   kind,
+				}.Build())
+
+				return err
+			}); err != nil {
 				return err
 			}
 
@@ -362,7 +411,7 @@ func newCmdVouchUnlock(c *cmd.Config, control bool) *xli.Command {
 			// is not" from "it was never locked" -- which is the difference
 			// between having fixed something and having looked in the wrong
 			// place.
-			if u := res.GetDateLocked(); u != nil {
+			if u := res.GetDateUnlocked(); u != nil {
 				fmt.Fprintf(os.Stderr, "was locked until %s; open now.\n", u.AsTime().Format("15:04:05"))
 			} else {
 				fmt.Fprintln(os.Stderr, "was not locked.")
@@ -386,7 +435,7 @@ func newCmdVouchUnlock(c *cmd.Config, control bool) *xli.Command {
 func newCmdOperatorEnrol(c *cmd.Config) *xli.Command {
 	return &xli.Command{
 		Name:  "enrol",
-		Brief: "make an authenticator app's seed for an operator, printed once as an otpauth:// Uri",
+		Brief: "make an authenticator app's seed for an operator, printed once as an otpauth:// URI",
 
 		Args: refArg(),
 
@@ -402,7 +451,7 @@ func newCmdOperatorEnrol(c *cmd.Config) *xli.Command {
 			}
 			defer s.Close()
 
-			w, err := whom(ctx, s, cl, true)
+			w, err := whom(ctx, c, s, cl, true)
 			if err != nil {
 				return err
 			}
@@ -410,19 +459,26 @@ func newCmdOperatorEnrol(c *cmd.Config) *xli.Command {
 			name, _ := flg.Find[string](cl, "name")
 			issuer, _ := flg.Find[string](cl, "issuer")
 
-			v, err := w.at.Credential().Enrol(ctx, app.CredentialEnrolRequest_builder{
-				Ref:    app.HolderRef_builder{Id: w.who.GetId()}.Build(),
-				Kind:   vouch.KindTotp,
-				Name:   name,
-				Issuer: issuer,
-			}.Build())
-			if err != nil {
+			// An operator's way in, written: a call at the shell by whoever
+			// `--as` named, as a reset is (#284).
+			var v *app.CredentialEnrolResponse
+			if err := w.kept(ctx, app.CredentialService_Enrol_FullMethodName, func(ctx context.Context) error {
+				var err error
+				v, err = w.at.Credential().Enrol(ctx, app.CredentialEnrolRequest_builder{
+					Holder: app.HolderRef_builder{Id: w.who.GetId()}.Build(),
+					Kind:   vouch.KindTotp,
+					Name:   name,
+					Issuer: issuer,
+				}.Build())
+
+				return err
+			}); err != nil {
 				return err
 			}
 
 			fmt.Fprintf(os.Stdout, "%s\n", v.GetUri())
 			fmt.Fprintf(os.Stderr,
-				"the seed is the `secret` parameter of the Uri, and this is the only time it is "+
+				"the seed is the `secret` parameter of the URI, and this is the only time it is "+
 					"shown. It does not count until it is proved: one code, via\n  roster control vouch "+
 					"prove --code-stdin%s @%s\n",
 				nameFlag(name), w.alias)
@@ -456,7 +512,7 @@ func newCmdOperatorProve(c *cmd.Config) *xli.Command {
 
 		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
 			if v, _ := flg.Find[bool](cl, "code-stdin"); !v {
-				return errors.New("--code-stdin: the code is read from stdin, as every secret here is")
+				return invocation(errors.New("--code-stdin: the code is read from stdin, as every secret here is"))
 			}
 
 			b, err := io.ReadAll(io.LimitReader(os.Stdin, 4<<10))
@@ -475,7 +531,7 @@ func newCmdOperatorProve(c *cmd.Config) *xli.Command {
 			}
 			defer s.Close()
 
-			w, err := whom(ctx, s, cl, true)
+			w, err := whom(ctx, c, s, cl, true)
 			if err != nil {
 				return err
 			}
@@ -486,17 +542,27 @@ func newCmdOperatorProve(c *cmd.Config) *xli.Command {
 			// sealed under it.
 			v := vouch.New(w.at, w.at, vouch.WithKeys(s.Control.Keyring), vouch.WithLockout(s.Control.Lockout))
 
-			res, err := v.Verify(ctx, app.VouchVerifyRequest_builder{
-				Who:    w.who,
-				Kind:   vouch.KindTotp,
-				Name:   name,
-				Secret: []byte(code),
-			}.Build())
-			if err != nil {
+			// What proving writes -- the factor marked proved, a lockout
+			// counted -- is a call at the shell by whoever `--as` named, as a
+			// reset is (#284).
+			var res *app.VouchVerifyResponse
+			if err := w.kept(ctx, app.VouchService_Verify_FullMethodName, func(ctx context.Context) error {
+				var err error
+				res, err = v.Verify(ctx, app.VouchVerifyRequest_builder{
+					Who:    w.who,
+					Kind:   vouch.KindTotp,
+					Name:   name,
+					Secret: []byte(code),
+				}.Build())
+
+				return err
+			}); err != nil {
 				return err
 			}
 			if !slices.Contains(res.GetSatisfied(), vouch.KindTotp) {
-				return errors.New("no: that is not a code this seed makes now. Nothing is proved")
+				// The check ran to its end and said no: status 3, as `vouch
+				// verify`'s no is (#284).
+				return finding(errors.New("no: that is not a code this seed makes now. Nothing is proved"))
 			}
 
 			fmt.Fprintln(os.Stderr, "proved; it counts from now on.")

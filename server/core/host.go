@@ -20,6 +20,7 @@ import (
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/front"
 	"github.com/lesomnus/roster/server/prove"
+	"github.com/lesomnus/roster/server/quote"
 )
 
 // A name is stored as it will be compared, and this is what says so.
@@ -90,6 +91,13 @@ func (s Core) Host() app.HostServiceServer { return coreHost{s, s.Next().Host()}
 // And a tenant cannot reach the other road by naming somebody else's tenant: the
 // gate refuses an `Add` whose edges point into a tenant the caller cannot see,
 // which is what `cmd/foreignedge_test.go` is about.
+//
+// # And either road completes the tenant
+//
+// In the same transaction as the row, the front doors this deployment runs are
+// nominated in the tenant ([Fronting]), whoever wrote it, and a failure of that
+// refuses the name. A tenant with a name and no front door is an unfinished
+// one, and it was until something restarted (#706).
 func (s coreHost) Add(ctx context.Context, req *app.HostAddRequest) (*app.Host, error) {
 	if err := s.acrossTheTenant(ctx, app.HostService_Add_FullMethodName); err != nil {
 		return nil, err
@@ -104,7 +112,26 @@ func (s coreHost) Add(ctx context.Context, req *app.HostAddRequest) (*app.Host, 
 	if !own {
 		// `date_proved` stays unset, which is the row saying nobody proved it.
 		// The trail says who wrote it.
-		return s.HostServiceServer.Add(ctx, req)
+		if s.rules.Fronting == nil {
+			return s.HostServiceServer.Add(ctx, req)
+		}
+
+		// And the front doors nominated in its tenant, in the same
+		// transaction ([Fronting]): a refusal of either leaves neither. In
+		// one opened here, or in the one this stack already runs on.
+		var v *app.Host
+		if err := s.atomicallyOn(ctx, "write a name and what its tenant's front doors need as one", func(next app.Server, drv dialect.Driver) error {
+			var err error
+			if v, err = next.Host().Add(ctx, req); err != nil {
+				return err
+			}
+
+			return s.front(ctx, drv, v)
+		}); err != nil {
+			return nil, err
+		}
+
+		return v, nil
 	}
 
 	return s.proved(ctx, req)
@@ -158,12 +185,12 @@ func (s coreHost) ownName(ctx context.Context, at *app.TenantRef) (bool, error) 
 // same reason.
 func (s coreHost) proved(ctx context.Context, req *app.HostAddRequest) (*app.Host, error) {
 	if s.proving == nil {
-		return nil, status.Error(codes.FailedPrecondition,
+		return nil, status.Error(codes.Unimplemented,
 			"this deployment cannot check whether a name is yours, so a tenant cannot claim one here; "+
 				"a roster operator writes the row (host.resolver, and docs/operating.md)")
 	}
 	if s.rules.Releasing == nil {
-		return nil, status.Error(codes.FailedPrecondition,
+		return nil, status.Error(codes.Unimplemented,
 			"this server cannot let go of a name another tenant holds, so it will not take one")
 	}
 	if s.tx != nil {
@@ -176,7 +203,7 @@ func (s coreHost) proved(ctx context.Context, req *app.HostAddRequest) (*app.Hos
 				"which this server does only for a call that asks for that alone -- send the Add by itself")
 	}
 	if s.drv == nil {
-		return nil, status.Error(codes.FailedPrecondition,
+		return nil, status.Error(codes.Unimplemented,
 			"this server cannot open a transaction, so it will not take a name in three writes")
 	}
 
@@ -197,7 +224,7 @@ func (s coreHost) proved(ctx context.Context, req *app.HostAddRequest) (*app.Hos
 
 		return nil, err
 	}
-	if e := c.GetDateExpires(); e != nil && e.AsTime().Before(time.Now()) {
+	if e := c.GetDateExpired(); e != nil && e.AsTime().Before(time.Now()) {
 		return nil, status.Errorf(codes.FailedPrecondition,
 			"%s: that claim expired; make another and publish what it answers with", name)
 	}
@@ -265,6 +292,14 @@ func (s coreHost) proved(ctx context.Context, req *app.HostAddRequest) (*app.Hos
 		return nil, err
 	}
 
+	// The front doors nominated in the tenant, as on the other road
+	// ([Fronting]): the deployment's work, in this transaction.
+	if s.rules.Fronting != nil {
+		if err := s.front(ctx, drv, v); err != nil {
+			return nil, err
+		}
+	}
+
 	// Spent by an erase, the way a `Continuation` is: *used* is *not there*, so
 	// there is no second column recording the same fact.
 	if _, err := next.HostProof().Erase(ctx,
@@ -277,6 +312,36 @@ func (s coreHost) proved(ctx context.Context, req *app.HostAddRequest) (*app.Hos
 	}
 
 	return v, nil
+}
+
+// front is [Rules.Fronting] for the tenant the name `v` was written into, on
+// `drv`, the transaction that wrote it.
+//
+// Its failure is the caller's, since the name is refused with it: a status as
+// it was said, and anything else as `Internal`, with what failed in the log.
+// That is the deployment's own work going wrong, and its words -- a row of
+// the tenant's, the control plane's -- are for the operator who reads the log,
+// not for whoever wrote the name.
+func (s coreHost) front(ctx context.Context, drv dialect.Driver, v *app.Host) error {
+	t, err := pdid.From(v.GetTenant().GetId())
+	if err != nil {
+		return err
+	}
+
+	err = s.rules.Fronting(ctx, drv, t)
+	if err == nil {
+		return nil
+	}
+	if _, ok := status.FromError(err); ok {
+		return err
+	}
+
+	log.From(ctx).ErrorContext(ctx, "host: could not write what the front doors need in the tenant a name was given to",
+		slog.String("name", v.GetName()), slog.Any("err", err))
+
+	return status.Errorf(codes.Internal,
+		"%s: not written, since what this deployment's front doors need in its tenant could not be written with it; "+
+			"what failed is in this deployment's log, for a roster operator to read", v.GetName())
 }
 
 func (s coreHost) Patch(ctx context.Context, req *app.HostPatchRequest) (*app.Host, error) {
@@ -317,7 +382,7 @@ func (s coreHost) Update(ctx context.Context, req *app.HostUpdateRequest) (*app.
 		patch.Desc = z.Ptr(req.GetDesc())
 	}
 
-	return s.HostServiceServer.Patch(ctx, patch.Build())
+	return versioned(s.HostServiceServer.Patch(ctx, patch.Build()))
 }
 
 type coreMailDomain struct {
@@ -336,6 +401,9 @@ func (s coreMailDomain) Add(ctx context.Context, req *app.MailDomainAddRequest) 
 	if err := normalised("name", req.GetName(), front.Domain); err != nil {
 		return nil, err
 	}
+	if err := s.routesTo(ctx, req.GetTenant(), req.GetProvider()); err != nil {
+		return nil, err
+	}
 
 	return s.MailDomainServiceServer.Add(ctx, req)
 }
@@ -346,6 +414,19 @@ func (s coreMailDomain) Patch(ctx context.Context, req *app.MailDomainPatchReque
 	}
 	if req.HasName() {
 		if err := normalised("name", req.GetName(), front.Domain); err != nil {
+			return nil, err
+		}
+	}
+	if req.GetProvider() != "" {
+		got, err := s.MailDomainServiceServer.Get(ctx, app.MailDomainGetRequest_builder{
+			Ref:    req.GetRef(),
+			Select: app.MailDomainSelect_builder{Tenant: app.TenantSelect_builder{}.Build()}.Build(),
+		}.Build())
+		if err != nil {
+			return nil, err
+		}
+		at := app.TenantRef_builder{Id: got.GetTenant().GetId()}.Build()
+		if err := s.routesTo(ctx, at, req.GetProvider()); err != nil {
 			return nil, err
 		}
 	}
@@ -364,11 +445,11 @@ func normalised(field, v string, by func(string) string) error {
 		return nil
 	}
 	if w == "" {
-		return status.Errorf(codes.InvalidArgument, "%s: %q is not a name", field, v)
+		return status.Errorf(codes.InvalidArgument, "%s: %s is not a name", field, quote.Sent(v))
 	}
 
 	return status.Errorf(codes.InvalidArgument,
-		"%s: stored as it is compared, so %q rather than %q", field, w, v)
+		"%s: stored as it is compared, so %s rather than %s", field, quote.Sent(w), quote.Sent(v))
 }
 
 // hostnamed is [normalised] for a host's name, which is also held to being a
@@ -380,7 +461,7 @@ func normalised(field, v string, by func(string) string) error {
 func hostnamed(field, v string) error {
 	if w := front.Hostname(v); w != "" {
 		if why := front.NotHostname(w); why != "" {
-			return status.Errorf(codes.InvalidArgument, "%s: %q is not a hostname: %s", field, v, why)
+			return status.Errorf(codes.InvalidArgument, "%s: %s is not a hostname: %s", field, quote.Sent(v), why)
 		}
 	}
 
@@ -395,13 +476,19 @@ func (s coreMailDomain) Update(ctx context.Context, req *app.MailDomainUpdateReq
 	}
 	got, err := s.MailDomainServiceServer.Get(ctx, app.MailDomainGetRequest_builder{
 		Ref:    req.GetRef(),
-		Select: app.MailDomainSelect_builder{Labels: z.Ptr(true)}.Build(),
+		Select: app.MailDomainSelect_builder{Labels: z.Ptr(true), Tenant: app.TenantSelect_builder{}.Build()}.Build(),
 	}.Build())
 	if err != nil {
 		return nil, err
 	}
 	if err := s.mayWriteDeclared(ctx, "ref", got.GetLabels()); err != nil {
 		return nil, err
+	}
+	if req.HasProvider() {
+		at := app.TenantRef_builder{Id: got.GetTenant().GetId()}.Build()
+		if err := s.routesTo(ctx, at, req.GetProvider()); err != nil {
+			return nil, err
+		}
 	}
 
 	patch := app.MailDomainPatchRequest_builder{
@@ -415,5 +502,5 @@ func (s coreMailDomain) Update(ctx context.Context, req *app.MailDomainUpdateReq
 		patch.Desc = z.Ptr(req.GetDesc())
 	}
 
-	return s.MailDomainServiceServer.Patch(ctx, patch.Build())
+	return versioned(s.MailDomainServiceServer.Patch(ctx, patch.Build()))
 }

@@ -1,3 +1,5 @@
+import { Button, Section, SectionGroup, Table as NoxTable, TableBody, TableCell, TableHead, TableRow } from '@lesomnus/nox'
+import { ErrorPopover, Form, Input, Textarea } from '#lib/presentation.js'
 /**
  * The tenant itself: what it is, and what it says about itself.
  *
@@ -33,35 +35,63 @@
  * second person saving the same tenant from another tab is refused rather than
  * silently last-wins.
  *
+ * # A tenant a file declares
+ *
+ * Is the file's in what the file says of it: its name, its note, its labels and
+ * each key of its settings the file says, which the row lists in
+ * `roster.declared.config` (`server/core/tenant.go`, `mayUpdateDeclared`). Those
+ * are shown and not edited here, saying which file, and go back as they were
+ * read, which is no change; the labels do not go back at all, since they carry
+ * `roster.declared`, which no caller sends. The settings the file leaves out
+ * are the tenant's and are edited as any tenant's are. A declared tenant
+ * without that label was written by a build before it, and every setting of it
+ * is the file's.
+ *
  * @module
  */
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { clone, create } from '@bufbuild/protobuf'
 import { useCall, useQuery } from '@lesomnus/payday/react'
 
+import {
+	TenantConfigSchema,
+	TenantEnrol,
+	TenantProfileSchema,
+	type TenantConfig,
+} from '#gen/roster/payday/tenant_pb.js'
 import { TenantService } from '#gen/roster/payday/tenant_svc_pb.js'
 
 import { ref, said, uuid, when, type May } from './parts.js'
 
+// The labels a tenant a file declares carries: which file, and which keys of
+// its settings the file says (`rstr/tenant.go`). Written by what applies the
+// file, and by no caller.
+const declared = 'roster.declared'
+const declaredConfig = 'roster.declared.config'
+
 export function Tenant(props: {
 	tenant: { id?: Uint8Array; alias?: string } | undefined
 	may: May
+	overview?: boolean
 }): React.ReactNode {
 	const id = props.tenant?.id
 	if (id === undefined) return null
+	if (props.overview) return <Row tenant={id} may={props.may} overview />
 
 	return (
-		<section className="within">
+		<Section className="within">
 			<h3>{props.tenant?.alias}</h3>
 			<Row tenant={id} may={props.may} />
-		</section>
+		</Section>
 	)
 }
 
-function Row(props: { tenant: Uint8Array; may: May }): React.ReactNode {
+function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React.ReactNode {
 	const v = useQuery(TenantService.method.get, { ref: ref(props.tenant) })
 	const update = useCall(TenantService.method.update)
-	const [told, tell] = useState<{ kind: 'done' | 'bad'; text: string } | null>(null)
+	const [bad, setBad] = useState<string | null>(null)
+	const save = useRef<HTMLButtonElement>(null)
 
 	if (v.state === 'pending') return <p className="loading">…</p>
 	if (v.state === 'error') return <p className="error">{said(v.error)}</p>
@@ -75,39 +105,56 @@ function Row(props: { tenant: Uint8Array; may: May }): React.ReactNode {
 
 	const mayWrite = props.may('/roster.TenantService/Update')
 
-	return (
+	// What a file says of this tenant, and which file: see the top of this file.
+	const from = t.labels?.[declared]
+	const keys = t.labels?.[declaredConfig]
+	const files = (key: string): boolean =>
+		from !== undefined && (keys === undefined || keys.split(',').includes(key))
+	const fileSays = from === undefined ? undefined : `declared in ${from}, and changed there`
+	const ofFile = (key: string): string | undefined => (files(key) ? fileSays : undefined)
+
+	const identity = (
 		<>
 			{/* The identity first, and read-only because none of it is a field: the
 			    alias is how every reference to this tenant is written, and the dates
 			    are stamps. A screen that offered to edit them would be offering a
 			    write the server refuses. */}
-			<h4>what it is</h4>
-			<table className="facts">
-				<tbody>
-					<tr>
-						<th>alias</th>
-						<td>{t.alias}</td>
-					</tr>
-					<tr>
-						<th>id</th>
-						<td>
+			{!props.overview && <h4>what it is</h4>}
+			<NoxTable className="facts">
+				<TableBody>
+					<TableRow>
+						<TableHead scope="row">alias</TableHead>
+						<TableCell>{t.alias}</TableCell>
+					</TableRow>
+					<TableRow>
+						<TableHead scope="row">id</TableHead>
+						<TableCell>
 							<code>{uuid(t.id)}</code>
-						</td>
-					</tr>
-					<tr>
-						<th>created</th>
-						<td>{when(t.dateCreated)}</td>
-					</tr>
-					<tr>
-						<th>updated</th>
-						<td>{when(t.dateUpdated)}</td>
-					</tr>
-				</tbody>
-			</table>
-
-			<h4>what it says about itself</h4>
+						</TableCell>
+					</TableRow>
+					<TableRow>
+						<TableHead scope="row">created</TableHead>
+						<TableCell>{when(t.dateCreated)}</TableCell>
+					</TableRow>
+					<TableRow>
+						<TableHead scope="row">updated</TableHead>
+						<TableCell>{when(t.dateUpdated)}</TableCell>
+					</TableRow>
+				</TableBody>
+			</NoxTable>
+		</>
+	)
+	const settings = (
+		<>
+			{!props.overview && <h4>what it says about itself</h4>}
 			{!mayWrite && <p className="none">this needs /roster.TenantService/Update</p>}
-			<form
+			{from !== undefined && (
+				<p className="note">
+					declared in <code>{from}</code>: what it says is shown here and changed there, and the
+					rest is this tenant&apos;s
+				</p>
+			)}
+			<Form
 				className="profile"
 				onSubmit={(e) => {
 					e.preventDefault()
@@ -117,39 +164,31 @@ function Row(props: { tenant: Uint8Array; may: May }): React.ReactNode {
 						const i = line.indexOf('=')
 						if (i > 0) parsed[line.slice(0, i).trim()] = line.slice(i + 1).trim()
 					}
-					tell(null)
+					setBad(null)
 					void update
 						.call({
 							ref: ref(t.id),
 							dateUpdated: t.dateUpdated,
-							name: String(f.get('name') ?? '').trim(),
-							desc: String(f.get('desc') ?? '').trim(),
-							labels: parsed,
-							// Replaced whole, so the checkbox sends the whole
-							// message. `password: true` and not "unset" once
-							// somebody has touched the box: unset means the
-							// default and this is now a decision.
-							config: {
-								password: f.get('password') !== null,
-								frontDoor: String(f.get('front_door') ?? '').trim(),
-								// The Slack reference goes back as it was read:
-								// it names one of the deployment's secrets, and
-								// roster refuses a new one from anybody but the
-								// deployment (`tenant.ext.proto`).
-								profile: {
-									fill: f.get('fill') !== null,
-									slackSecretRef: t.config?.profile?.slackSecretRef ?? '',
-								},
-								leave: f.get('leave') !== null,
-							},
+							name: from !== undefined ? t.name : String(f.get('name') ?? '').trim(),
+							desc: from !== undefined ? t.desc : String(f.get('desc') ?? '').trim(),
+							// Empty is left as it is, which a declared
+							// tenant's are.
+							labels: from !== undefined ? {} : parsed,
+							config: settled(t.config, f, files),
 						})
-						.then(() => tell({ kind: 'done', text: 'saved' }))
-						.catch((e: unknown) => tell({ kind: 'bad', text: said(e) }))
+						.catch((e: unknown) => setBad(said(e)))
 				}}
 			>
-				<input name="name" placeholder="name" defaultValue={t.name} />
-				<input name="desc" placeholder="note" defaultValue={t.desc} />
-				<textarea name="labels" placeholder={'labels, one per line: brand=Contoso'} defaultValue={labels} rows={3} />
+				<Input name="name" defaultValue={t.name} readOnly={from !== undefined} title={fileSays} />
+				<Input name="desc" label="note" defaultValue={t.desc} readOnly={from !== undefined} title={fileSays} />
+				<Textarea
+					name="labels"
+					placeholder="one per line, e.g. brand=Contoso"
+					defaultValue={labels}
+					rows={3}
+					readOnly={from !== undefined}
+					title={fileSays}
+				/>
 				{/*
 					A way in, and not a screen setting: roster refuses a password
 					for a tenant with this off, so what the sign-in pages draw is
@@ -157,8 +196,13 @@ function Row(props: { tenant: Uint8Array; may: May }): React.ReactNode {
 					through a directory -- a form nobody uses is a form that says
 					somebody here has a password.
 				*/}
-				<label className="check">
-					<input type="checkbox" name="password" defaultChecked={t.config?.password ?? true} />
+				<label className="check" title={ofFile('password')}>
+					<input
+						type="checkbox"
+						name="password"
+						defaultChecked={t.config?.password ?? true}
+						disabled={files('password')}
+					/>
 					a password is a way in here
 				</label>
 				{/*
@@ -169,10 +213,12 @@ function Row(props: { tenant: Uint8Array; may: May }): React.ReactNode {
 					not a screen setting (`tenant.ext.proto`). Empty is no front
 					door, which is what a tenant whose people all have passwords is.
 				*/}
-				<input
+				<Input
 					name="front_door"
-					placeholder="front door: https://account.contoso.example"
+					placeholder="https://account.contoso.example"
 					defaultValue={t.config?.frontDoor ?? ''}
+					readOnly={files('front_door')}
+					title={ofFile('front_door')}
 				/>
 				{/*
 					What a sign-in through a directory fills a profile with, where
@@ -180,8 +226,13 @@ function Row(props: { tenant: Uint8Array; may: May }): React.ReactNode {
 					tenant's Slack workspace's when the deployment named one. The
 					front doors read it at every sign-in.
 				*/}
-				<label className="check">
-					<input type="checkbox" name="fill" defaultChecked={t.config?.profile?.fill ?? false} />
+				<label className="check" title={ofFile('profile.fill')}>
+					<input
+						type="checkbox"
+						name="fill"
+						defaultChecked={t.config?.profile?.fill ?? false}
+						disabled={files('profile.fill')}
+					/>
 					a sign-in fills a blank name and picture
 					{(t.config?.profile?.slackSecretRef ?? '') !== '' ? ', from Slack' : ', from the directory'}
 				</label>
@@ -191,16 +242,96 @@ function Row(props: { tenant: Uint8Array; may: May }): React.ReactNode {
 					company provisions is the company's to empty, and roster
 					refuses the call while this is off.
 				*/}
-				<label className="check">
-					<input type="checkbox" name="leave" defaultChecked={t.config?.leave ?? false} />
+				<label className="check" title={ofFile('leave')}>
+					<input type="checkbox" name="leave" defaultChecked={t.config?.leave ?? false} disabled={files('leave')} />
 					people here may delete their own account
 				</label>
-				<button type="submit" disabled={update.state === 'pending' || !mayWrite}>
+				{/*
+					Who a sign-in through a directory may make a person of here
+					(`TenantConfig.enrol`). The front door's own policy is the
+					ceiling and this narrows it; the page cannot read the front
+					door's, which is its deployment's file, so it says that much.
+				*/}
+				<label title={ofFile('enrol')}>
+					who a sign-in through a directory lets in{' '}
+					<select name="enrol" defaultValue={String(t.config?.enrol ?? TenantEnrol.UNSPECIFIED)} disabled={files('enrol')}>
+						<option value={TenantEnrol.UNSPECIFIED}>whoever the front door lets in</option>
+						<option value={TenantEnrol.INVITED}>only somebody already linked</option>
+						<option value={TenantEnrol.EXPECTED}>and somebody entered here, by address</option>
+						<option value={TenantEnrol.DOMAINS}>
+							and anybody at a mail domain here, through the connection it names
+						</option>
+						<option value={TenantEnrol.ENROLLING}>and anybody a directory vouches for</option>
+					</select>
+				</label>
+				<p className="note">this narrows the front door&apos;s own policy and never widens it</p>
+				{/*
+					Whether a domain's people sign in through their domain's
+					connection only (`TenantConfig.routed_only`): roster refuses
+					them every other connection, and a password. Off unless
+					somebody turns it on.
+				*/}
+				<label className="check" title={ofFile('routed_only')}>
+					<input
+						type="checkbox"
+						name="routed_only"
+						defaultChecked={t.config?.routedOnly ?? false}
+						disabled={files('routed_only')}
+					/>
+					people with an address at one of this tenant&apos;s mail domains that names a connection sign in through
+					that connection only
+				</label>
+				<Button ref={save} type="submit" disabled={update.state === 'pending' || !mayWrite}>
 					save
-				</button>
-			</form>
-			{told?.kind === 'done' && <p className="note">{told.text}</p>}
-			{told?.kind === 'bad' && <p className="bad">{told.text}</p>}
+				</Button>
+			</Form>
+			{props.overview ? <ErrorPopover anchor={save.current} message={bad} onDismiss={() => setBad(null)} />
+				: bad !== null && <p className="bad">{bad}</p>}
 		</>
 	)
+	return props.overview ? <SectionGroup className="console-tenant-overview" role="group" aria-label="Tenant settings">
+		<Section aria-label="Tenant identity"><h2>Tenant</h2>{identity}</Section>
+		<Section aria-label="Configuration"><h2>Configuration</h2>{settings}</Section>
+	</SectionGroup> : <>{identity}{settings}</>
+}
+
+/**
+ * The settings the form sends: the row's, as read, with what the form draws
+ * written over them.
+ *
+ * `Tenant.Update` replaces the settings whole, and the form built the message
+ * from the fields it draws, so a setting it did not draw was erased by every
+ * save -- one added to `TenantConfig` after the form was written, or one this
+ * build of the page does not know. So it starts from the stored message and
+ * changes only what it draws. What a file says goes back as it was read, and
+ * so does the Slack reference: it names one of the deployment's secrets, and
+ * roster refuses a new one from anybody but the deployment
+ * (`tenant.ext.proto`).
+ */
+function settled(was: TenantConfig | undefined, f: FormData, files: (key: string) => boolean): TenantConfig {
+	const out = was === undefined ? create(TenantConfigSchema) : clone(TenantConfigSchema, was)
+
+	// `password: true` and not "unset" once somebody has touched the box:
+	// unset means the default and this is now a decision. Where the file says
+	// it, the row's goes back, unset included: unset is a value of its own.
+	if (!files('password')) out.password = f.get('password') !== null
+	if (!files('front_door')) out.frontDoor = String(f.get('front_door') ?? '').trim()
+	if (!files('profile.fill')) {
+		out.profile = out.profile ?? create(TenantProfileSchema)
+		out.profile.fill = f.get('fill') !== null
+	}
+	if (!files('leave')) out.leave = f.get('leave') !== null
+	if (!files('enrol')) out.enrol = enrolOf(f.get('enrol'), out.enrol)
+	if (!files('routed_only')) out.routedOnly = f.get('routed_only') !== null
+
+	return out
+}
+
+// enrolOf is the choice as the enum it is, and the row's own where the form
+// sent none it knows.
+function enrolOf(v: FormDataEntryValue | null, was: TenantEnrol): TenantEnrol {
+	if (typeof v !== 'string' || v === '') return was
+	const n = Number(v)
+
+	return Object.values(TenantEnrol).includes(n) ? (n as TenantEnrol) : was
 }

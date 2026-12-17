@@ -8,12 +8,8 @@ import (
 	errors "errors"
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
-	host "github.com/lesomnus/roster/internal/ent/host"
-	hostproof "github.com/lesomnus/roster/internal/ent/hostproof"
-	maildomain "github.com/lesomnus/roster/internal/ent/maildomain"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
 	rstr "github.com/lesomnus/roster/rstr"
-	ent1 "github.com/protobuf-orm/ent"
 	dialect "github.com/protobuf-orm/ent/dialect"
 	sql "github.com/protobuf-orm/ent/dialect/sql"
 	sqlgraph "github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -24,7 +20,14 @@ import (
 	status "google.golang.org/grpc/status"
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	time "time"
 	uuid "uuid"
+)
+
+import (
+	entHost "github.com/lesomnus/roster/internal/ent/host"
+	entHostProof "github.com/lesomnus/roster/internal/ent/hostproof"
+	entMailDomain "github.com/lesomnus/roster/internal/ent/maildomain"
 )
 
 type HostServiceServer struct {
@@ -37,11 +40,14 @@ type HostServiceServer struct {
 //
 // It takes the options of [Server] so that what is built here can be told
 // where to report its writes and what it may see. Built without them, it
-// reports nowhere and sees everything.
+// reports nowhere and sees everything. An invalid option panics; use NewServer
+// to handle configuration errors before constructing individual services.
 func NewHostServiceServer(db *ent.Client, opts ...Option) rstr.HostServiceServer {
 	s := Server{Store: Store{Db: db}}
 	for _, opt := range opts {
-		opt(&s)
+		if err := opt(&s); err != nil {
+			panic(err)
+		}
 	}
 	return HostServiceServer{Store: s.Store}
 }
@@ -57,7 +63,7 @@ func HostNarrow(ctx context.Context, scope Scope, p predicate.Host) (predicate.H
 	ps := make([]predicate.Host, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, host.DateErasedIsNil())
+	ps = append(ps, entHost.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -77,7 +83,7 @@ func HostNarrow(ctx context.Context, scope Scope, p predicate.Host) (predicate.H
 	case 1:
 		return ps[0], nil
 	default:
-		return host.And(ps...), nil
+		return entHost.And(ps...), nil
 	}
 }
 
@@ -117,6 +123,26 @@ func (s HostServiceServer) image(v *rstr.Host) *rstr.Host {
 	}
 	return out
 }
+func (s HostServiceServer) stamp(ctx context.Context, p predicate.Host) (time.Time, error) {
+	q := s.Db.Host.Query().Where(p).Select(entHost.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
+}
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
 // and what the answer says about its edges. Add and AddMany both write
@@ -151,11 +177,11 @@ func (st HostServiceServer) create(ctx context.Context, req *rstr.HostAddRequest
 		q.SetLabels(u)
 	}
 	if req.HasDateProved() {
-		q.SetDateProved(req.GetDateProved().AsTime())
+		q.SetDateProved(written(req.GetDateProved().AsTime()))
 	}
 	q.SetDateUpdated(st.now())
 	if req.HasDateCreated() {
-		q.SetDateCreated(req.GetDateCreated().AsTime())
+		q.SetDateCreated(written(req.GetDateCreated().AsTime()))
 	} else {
 		q.SetDateCreated(st.now())
 	}
@@ -163,7 +189,10 @@ func (st HostServiceServer) create(ctx context.Context, req *rstr.HostAddRequest
 }
 
 func (s HostServiceServer) Add(ctx context.Context, req *rstr.HostAddRequest) (*rstr.Host, error) {
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
+	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +207,7 @@ func (s HostServiceServer) Add(ctx context.Context, req *rstr.HostAddRequest) (*
 	}
 
 	var stored *ent.Host
-	if snapshotOptions(s.Rec, rstr.HostService_Add_FullMethodName).Value {
+	if s.images(rstr.HostService_Add_FullMethodName).Value {
 		q.Stored(&stored)
 	}
 
@@ -204,10 +233,11 @@ func (s HostServiceServer) Add(ctx context.Context, req *rstr.HostAddRequest) (*
 	if stored != nil {
 		value = s.image(stored.Proto())
 	}
-	if err := record(ctx, s.Rec, st.Db, Change{
-		By:    rstr.HostService_Add_FullMethodName,
-		Key:   u.Id,
-		Value: value,
+	if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+		Entity: "roster.Host",
+		By:     rstr.HostService_Add_FullMethodName,
+		Key:    u.Id,
+		Value:  value,
 	}); err != nil {
 		return nil, err
 	}
@@ -251,11 +281,7 @@ func (s hostAddRuled) Add(ctx context.Context, req *rstr.HostAddRequest) (*rstr.
 }
 
 func (s HostServiceServer) Get(ctx context.Context, req *rstr.HostGetRequest) (*rstr.Host, error) {
-	p, err := HostPick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := HostPickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -276,38 +302,38 @@ func (s HostServiceServer) Get(ctx context.Context, req *rstr.HostGetRequest) (*
 }
 
 func selectHostKey(q *ent.HostQuery) {
-	q.Select(host.FieldId)
+	q.Select(entHost.FieldId)
 }
 
 func HostSelectedFields(m *rstr.HostSelect) []string {
 	if m.GetAll() {
-		return host.Columns
+		return entHost.Columns
 	}
 
-	vs := make([]string, 0, len(host.Columns))
+	vs := make([]string, 0, len(entHost.Columns))
 	{
-		vs = append(vs, host.FieldId)
+		vs = append(vs, entHost.FieldId)
 	}
 	if m.GetName() {
-		vs = append(vs, host.FieldName)
+		vs = append(vs, entHost.FieldName)
 	}
 	if m.GetDesc() {
-		vs = append(vs, host.FieldDesc)
+		vs = append(vs, entHost.FieldDesc)
 	}
 	if m.GetLabels() {
-		vs = append(vs, host.FieldLabels)
+		vs = append(vs, entHost.FieldLabels)
 	}
 	if m.GetDateProved() {
-		vs = append(vs, host.FieldDateProved)
+		vs = append(vs, entHost.FieldDateProved)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, host.FieldDateUpdated)
+		vs = append(vs, entHost.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, host.FieldDateErased)
+		vs = append(vs, entHost.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, host.FieldDateCreated)
+		vs = append(vs, entHost.FieldDateCreated)
 	}
 
 	return vs
@@ -350,6 +376,9 @@ func HostSelectInit(ctx context.Context, scope Scope, q *ent.HostQuery, m *rstr.
 }
 
 func (s HostServiceServer) Patch(ctx context.Context, req *rstr.HostPatchRequest) (*rstr.Host, error) {
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
 	doc, err := ormpatch.FromPatchRequest(hostOrmEntity, req.ProtoReflect(), nil)
 	if err != nil {
 		if _, ok := status.FromError(err); ok {
@@ -396,13 +425,25 @@ func HostGetKey(ctx context.Context, db *ent.Client, ref *rstr.HostRef) (uuid.UU
 var hostOrmEntity = ormpatch.MustEntityOf(rstr.File_app_host_proto, "Host")
 
 var hostPatchColumns = entpatch.Columns{
-	1: host.FieldId, 2: host.TenantColumn, 5: host.FieldName, 6: host.FieldDesc, 7: host.FieldLabels, 9: host.FieldDateProved, 13: host.FieldDateUpdated, 14: host.FieldDateErased, 15: host.FieldDateCreated}
+	1: entHost.FieldId, 2: entHost.TenantColumn, 5: entHost.FieldName, 6: entHost.FieldDesc, 7: entHost.FieldLabels, 9: entHost.FieldDateProved, 13: entHost.FieldDateUpdated, 14: entHost.FieldDateErased, 15: entHost.FieldDateCreated}
 
-func (s HostServiceServer) Apply(ctx context.Context, req *rstr.HostApplyRequest) (*rstr.Host, error) {
-	if !req.HasPatch() {
-		return nil, status.Errorf(codes.InvalidArgument, "%s", ormpatch.ErrNoPatch)
+func (s HostServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.HostRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return HostGetKey(ctx, db, ref)
 	}
-	return s.apply(ctx, req.GetRef(), req.GetPatch(), rstr.HostService_Apply_FullMethodName)
+	var z uuid.UUID
+	p, err := HostPickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.Host.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "Host not found")
+		}
+		return z, err
+	}
+	return v, nil
 }
 
 func (s HostServiceServer) apply(ctx context.Context, ref *rstr.HostRef, doc *patchpb.Patch, by string) (*rstr.Host, error) {
@@ -416,6 +457,14 @@ func (s HostServiceServer) apply(ctx context.Context, ref *rstr.HostRef, doc *pa
 			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
 		}
 		plan = v
+		for i, u := range plan.Writes {
+			switch u.Prop.Number() {
+			case 9, 13, 14, 15:
+				if op, ok := u.Op.(ormpatch.SetColumn); ok {
+					plan.Writes[i].Op = ormpatch.SetColumn{Value: writtenTimestamp(op.Value)}
+				}
+			}
+		}
 	}
 
 	pred, mod, err := entpatch.Build(plan, hostPatchColumns, s.Db.Dialect())
@@ -426,7 +475,7 @@ func (s HostServiceServer) apply(ctx context.Context, ref *rstr.HostRef, doc *pa
 		return nil, status.Errorf(codes.Internal, "%s", err)
 	}
 
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, true)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -435,19 +484,19 @@ func (s HostServiceServer) apply(ctx context.Context, ref *rstr.HostRef, doc *pa
 	st := s
 	st.Db = tx.Db
 
-	k, err := HostGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
 	at := &rstr.HostRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, host.IdEQ(k))
+	p, err := s.narrow(ctx, entHost.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
 
 	var previous *rstr.Host
-	images := snapshotOptions(s.Rec, by)
+	images := s.images(by)
 	if images.Previous && mod != nil {
 		u, err := st.snapshot(ctx, p, true)
 		if err != nil {
@@ -482,7 +531,11 @@ func (s HostServiceServer) apply(ctx context.Context, ref *rstr.HostRef, doc *pa
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -516,7 +569,8 @@ func (s HostServiceServer) apply(ctx context.Context, ref *rstr.HostRef, doc *pa
 		if images.Value {
 			value = s.image(out)
 		}
-		if err := record(ctx, s.Rec, st.Db, Change{
+		if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+			Entity:   "roster.Host",
 			By:       by,
 			Key:      k,
 			Patch:    doc,
@@ -533,16 +587,15 @@ func (s HostServiceServer) apply(ctx context.Context, ref *rstr.HostRef, doc *pa
 }
 
 func (s HostServiceServer) Erase(ctx context.Context, req *rstr.HostRef) (*rstr.HostEraseResponse, error) {
-	p, err := HostPick(req)
-	if err != nil {
-		return nil, err
+	if s.admission != nil {
+		ctx = request(ctx, req)
 	}
-	p, err = s.narrow(ctx, p)
+	p, err := HostPickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -553,14 +606,14 @@ func (s HostServiceServer) Erase(ctx context.Context, req *rstr.HostRef) (*rstr.
 
 	var k any
 	var previous *rstr.Host
-	if s.Rec != nil {
-		images := snapshotOptions(s.Rec, rstr.HostService_Erase_FullMethodName)
+	if s.Rec != nil || s.admission != nil {
+		images := s.images(rstr.HostService_Erase_FullMethodName)
 		var v *ent.Host
 		var err error
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Host.Query().Where(p).Select(host.FieldId).Only(ctx)
+			v, err = st.Db.Host.Query().Where(p).Select(entHost.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -573,19 +626,24 @@ func (s HostServiceServer) Erase(ctx context.Context, req *rstr.HostRef) (*rstr.
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = host.And(p, host.IdEQ(v.Id))
+		p = entHost.And(p, entHost.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.Host.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if n > 0 {
-		if err := record(ctx, s.Rec, st.Db, Change{
+		if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+			Entity:   "roster.Host",
 			By:       rstr.HostService_Erase_FullMethodName,
 			Key:      k,
 			Previous: previous,
@@ -617,7 +675,7 @@ func HostPick(req *rstr.HostRef) (predicate.Host, error) {
 		return nil, err
 	}
 
-	return host.And(host.DateErasedIsNil(), p), nil
+	return entHost.And(entHost.DateErasedIsNil(), p), nil
 }
 
 func pickHost(req *rstr.HostRef) (predicate.Host, error) {
@@ -626,15 +684,27 @@ func pickHost(req *rstr.HostRef) (predicate.Host, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return host.IdEQ(v), nil
+			return entHost.IdEQ(v), nil
 		}
 	case rstr.HostRef_Name_case:
-		return host.NameEQ(req.GetName()), nil
+		return entHost.NameEQ(req.GetName()), nil
 	case rstr.HostRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Host")
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// HostPickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a Host is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func HostPickWithin(ctx context.Context, scope Scope, req *rstr.HostRef) (predicate.Host, error) {
+	p, err := HostPick(req)
+	if err != nil {
+		return nil, err
+	}
+	return HostNarrow(ctx, scope, p)
 }
 
 type MailDomainServiceServer struct {
@@ -647,11 +717,14 @@ type MailDomainServiceServer struct {
 //
 // It takes the options of [Server] so that what is built here can be told
 // where to report its writes and what it may see. Built without them, it
-// reports nowhere and sees everything.
+// reports nowhere and sees everything. An invalid option panics; use NewServer
+// to handle configuration errors before constructing individual services.
 func NewMailDomainServiceServer(db *ent.Client, opts ...Option) rstr.MailDomainServiceServer {
 	s := Server{Store: Store{Db: db}}
 	for _, opt := range opts {
-		opt(&s)
+		if err := opt(&s); err != nil {
+			panic(err)
+		}
 	}
 	return MailDomainServiceServer{Store: s.Store}
 }
@@ -667,7 +740,7 @@ func MailDomainNarrow(ctx context.Context, scope Scope, p predicate.MailDomain) 
 	ps := make([]predicate.MailDomain, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, maildomain.DateErasedIsNil())
+	ps = append(ps, entMailDomain.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -687,7 +760,7 @@ func MailDomainNarrow(ctx context.Context, scope Scope, p predicate.MailDomain) 
 	case 1:
 		return ps[0], nil
 	default:
-		return maildomain.And(ps...), nil
+		return entMailDomain.And(ps...), nil
 	}
 }
 
@@ -727,6 +800,26 @@ func (s MailDomainServiceServer) image(v *rstr.MailDomain) *rstr.MailDomain {
 	}
 	return out
 }
+func (s MailDomainServiceServer) stamp(ctx context.Context, p predicate.MailDomain) (time.Time, error) {
+	q := s.Db.MailDomain.Query().Where(p).Select(entMailDomain.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
+}
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
 // and what the answer says about its edges. Add and AddMany both write
@@ -763,7 +856,7 @@ func (st MailDomainServiceServer) create(ctx context.Context, req *rstr.MailDoma
 	}
 	q.SetDateUpdated(st.now())
 	if req.HasDateCreated() {
-		q.SetDateCreated(req.GetDateCreated().AsTime())
+		q.SetDateCreated(written(req.GetDateCreated().AsTime()))
 	} else {
 		q.SetDateCreated(st.now())
 	}
@@ -771,7 +864,10 @@ func (st MailDomainServiceServer) create(ctx context.Context, req *rstr.MailDoma
 }
 
 func (s MailDomainServiceServer) Add(ctx context.Context, req *rstr.MailDomainAddRequest) (*rstr.MailDomain, error) {
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
+	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -786,7 +882,7 @@ func (s MailDomainServiceServer) Add(ctx context.Context, req *rstr.MailDomainAd
 	}
 
 	var stored *ent.MailDomain
-	if snapshotOptions(s.Rec, rstr.MailDomainService_Add_FullMethodName).Value {
+	if s.images(rstr.MailDomainService_Add_FullMethodName).Value {
 		q.Stored(&stored)
 	}
 
@@ -812,10 +908,11 @@ func (s MailDomainServiceServer) Add(ctx context.Context, req *rstr.MailDomainAd
 	if stored != nil {
 		value = s.image(stored.Proto())
 	}
-	if err := record(ctx, s.Rec, st.Db, Change{
-		By:    rstr.MailDomainService_Add_FullMethodName,
-		Key:   u.Id,
-		Value: value,
+	if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+		Entity: "roster.MailDomain",
+		By:     rstr.MailDomainService_Add_FullMethodName,
+		Key:    u.Id,
+		Value:  value,
 	}); err != nil {
 		return nil, err
 	}
@@ -859,11 +956,7 @@ func (s mailDomainAddRuled) Add(ctx context.Context, req *rstr.MailDomainAddRequ
 }
 
 func (s MailDomainServiceServer) Get(ctx context.Context, req *rstr.MailDomainGetRequest) (*rstr.MailDomain, error) {
-	p, err := MailDomainPick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := MailDomainPickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -884,38 +977,38 @@ func (s MailDomainServiceServer) Get(ctx context.Context, req *rstr.MailDomainGe
 }
 
 func selectMailDomainKey(q *ent.MailDomainQuery) {
-	q.Select(maildomain.FieldId)
+	q.Select(entMailDomain.FieldId)
 }
 
 func MailDomainSelectedFields(m *rstr.MailDomainSelect) []string {
 	if m.GetAll() {
-		return maildomain.Columns
+		return entMailDomain.Columns
 	}
 
-	vs := make([]string, 0, len(maildomain.Columns))
+	vs := make([]string, 0, len(entMailDomain.Columns))
 	{
-		vs = append(vs, maildomain.FieldId)
+		vs = append(vs, entMailDomain.FieldId)
 	}
 	if m.GetName() {
-		vs = append(vs, maildomain.FieldName)
+		vs = append(vs, entMailDomain.FieldName)
 	}
 	if m.GetProvider() {
-		vs = append(vs, maildomain.FieldProvider)
+		vs = append(vs, entMailDomain.FieldProvider)
 	}
 	if m.GetDesc() {
-		vs = append(vs, maildomain.FieldDesc)
+		vs = append(vs, entMailDomain.FieldDesc)
 	}
 	if m.GetLabels() {
-		vs = append(vs, maildomain.FieldLabels)
+		vs = append(vs, entMailDomain.FieldLabels)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, maildomain.FieldDateUpdated)
+		vs = append(vs, entMailDomain.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, maildomain.FieldDateErased)
+		vs = append(vs, entMailDomain.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, maildomain.FieldDateCreated)
+		vs = append(vs, entMailDomain.FieldDateCreated)
 	}
 
 	return vs
@@ -958,6 +1051,9 @@ func MailDomainSelectInit(ctx context.Context, scope Scope, q *ent.MailDomainQue
 }
 
 func (s MailDomainServiceServer) Patch(ctx context.Context, req *rstr.MailDomainPatchRequest) (*rstr.MailDomain, error) {
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
 	doc, err := ormpatch.FromPatchRequest(mailDomainOrmEntity, req.ProtoReflect(), nil)
 	if err != nil {
 		if _, ok := status.FromError(err); ok {
@@ -1004,13 +1100,25 @@ func MailDomainGetKey(ctx context.Context, db *ent.Client, ref *rstr.MailDomainR
 var mailDomainOrmEntity = ormpatch.MustEntityOf(rstr.File_app_host_proto, "MailDomain")
 
 var mailDomainPatchColumns = entpatch.Columns{
-	1: maildomain.FieldId, 2: maildomain.TenantColumn, 5: maildomain.FieldName, 9: maildomain.FieldProvider, 6: maildomain.FieldDesc, 7: maildomain.FieldLabels, 13: maildomain.FieldDateUpdated, 14: maildomain.FieldDateErased, 15: maildomain.FieldDateCreated}
+	1: entMailDomain.FieldId, 2: entMailDomain.TenantColumn, 5: entMailDomain.FieldName, 9: entMailDomain.FieldProvider, 6: entMailDomain.FieldDesc, 7: entMailDomain.FieldLabels, 13: entMailDomain.FieldDateUpdated, 14: entMailDomain.FieldDateErased, 15: entMailDomain.FieldDateCreated}
 
-func (s MailDomainServiceServer) Apply(ctx context.Context, req *rstr.MailDomainApplyRequest) (*rstr.MailDomain, error) {
-	if !req.HasPatch() {
-		return nil, status.Errorf(codes.InvalidArgument, "%s", ormpatch.ErrNoPatch)
+func (s MailDomainServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.MailDomainRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return MailDomainGetKey(ctx, db, ref)
 	}
-	return s.apply(ctx, req.GetRef(), req.GetPatch(), rstr.MailDomainService_Apply_FullMethodName)
+	var z uuid.UUID
+	p, err := MailDomainPickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.MailDomain.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "MailDomain not found")
+		}
+		return z, err
+	}
+	return v, nil
 }
 
 func (s MailDomainServiceServer) apply(ctx context.Context, ref *rstr.MailDomainRef, doc *patchpb.Patch, by string) (*rstr.MailDomain, error) {
@@ -1024,6 +1132,14 @@ func (s MailDomainServiceServer) apply(ctx context.Context, ref *rstr.MailDomain
 			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
 		}
 		plan = v
+		for i, u := range plan.Writes {
+			switch u.Prop.Number() {
+			case 13, 14, 15:
+				if op, ok := u.Op.(ormpatch.SetColumn); ok {
+					plan.Writes[i].Op = ormpatch.SetColumn{Value: writtenTimestamp(op.Value)}
+				}
+			}
+		}
 	}
 
 	pred, mod, err := entpatch.Build(plan, mailDomainPatchColumns, s.Db.Dialect())
@@ -1034,7 +1150,7 @@ func (s MailDomainServiceServer) apply(ctx context.Context, ref *rstr.MailDomain
 		return nil, status.Errorf(codes.Internal, "%s", err)
 	}
 
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, true)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1043,19 +1159,19 @@ func (s MailDomainServiceServer) apply(ctx context.Context, ref *rstr.MailDomain
 	st := s
 	st.Db = tx.Db
 
-	k, err := MailDomainGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
 	at := &rstr.MailDomainRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, maildomain.IdEQ(k))
+	p, err := s.narrow(ctx, entMailDomain.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
 
 	var previous *rstr.MailDomain
-	images := snapshotOptions(s.Rec, by)
+	images := s.images(by)
 	if images.Previous && mod != nil {
 		u, err := st.snapshot(ctx, p, true)
 		if err != nil {
@@ -1090,7 +1206,11 @@ func (s MailDomainServiceServer) apply(ctx context.Context, ref *rstr.MailDomain
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -1124,7 +1244,8 @@ func (s MailDomainServiceServer) apply(ctx context.Context, ref *rstr.MailDomain
 		if images.Value {
 			value = s.image(out)
 		}
-		if err := record(ctx, s.Rec, st.Db, Change{
+		if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+			Entity:   "roster.MailDomain",
 			By:       by,
 			Key:      k,
 			Patch:    doc,
@@ -1141,16 +1262,15 @@ func (s MailDomainServiceServer) apply(ctx context.Context, ref *rstr.MailDomain
 }
 
 func (s MailDomainServiceServer) Erase(ctx context.Context, req *rstr.MailDomainRef) (*rstr.MailDomainEraseResponse, error) {
-	p, err := MailDomainPick(req)
-	if err != nil {
-		return nil, err
+	if s.admission != nil {
+		ctx = request(ctx, req)
 	}
-	p, err = s.narrow(ctx, p)
+	p, err := MailDomainPickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1161,14 +1281,14 @@ func (s MailDomainServiceServer) Erase(ctx context.Context, req *rstr.MailDomain
 
 	var k any
 	var previous *rstr.MailDomain
-	if s.Rec != nil {
-		images := snapshotOptions(s.Rec, rstr.MailDomainService_Erase_FullMethodName)
+	if s.Rec != nil || s.admission != nil {
+		images := s.images(rstr.MailDomainService_Erase_FullMethodName)
 		var v *ent.MailDomain
 		var err error
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.MailDomain.Query().Where(p).Select(maildomain.FieldId).Only(ctx)
+			v, err = st.Db.MailDomain.Query().Where(p).Select(entMailDomain.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -1181,19 +1301,24 @@ func (s MailDomainServiceServer) Erase(ctx context.Context, req *rstr.MailDomain
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = maildomain.And(p, maildomain.IdEQ(v.Id))
+		p = entMailDomain.And(p, entMailDomain.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.MailDomain.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if n > 0 {
-		if err := record(ctx, s.Rec, st.Db, Change{
+		if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+			Entity:   "roster.MailDomain",
 			By:       rstr.MailDomainService_Erase_FullMethodName,
 			Key:      k,
 			Previous: previous,
@@ -1225,7 +1350,7 @@ func MailDomainPick(req *rstr.MailDomainRef) (predicate.MailDomain, error) {
 		return nil, err
 	}
 
-	return maildomain.And(maildomain.DateErasedIsNil(), p), nil
+	return entMailDomain.And(entMailDomain.DateErasedIsNil(), p), nil
 }
 
 func pickMailDomain(req *rstr.MailDomainRef) (predicate.MailDomain, error) {
@@ -1234,7 +1359,7 @@ func pickMailDomain(req *rstr.MailDomainRef) (predicate.MailDomain, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return maildomain.IdEQ(v), nil
+			return entMailDomain.IdEQ(v), nil
 		}
 	case rstr.MailDomainRef_At_case:
 		k := req.GetAt()
@@ -1242,15 +1367,39 @@ func pickMailDomain(req *rstr.MailDomainRef) (predicate.MailDomain, error) {
 		if p, err := TenantPick(k.GetTenant()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "at.tenant: %s", err)
 		} else {
-			ps = append(ps, maildomain.HasTenantWith(p))
+			ps = append(ps, entMailDomain.HasTenantWith(p))
 		}
-		ps = append(ps, maildomain.NameEQ(k.GetName()))
-		return maildomain.And(ps...), nil
+		ps = append(ps, entMailDomain.NameEQ(k.GetName()))
+		return entMailDomain.And(ps...), nil
 	case rstr.MailDomainRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: MailDomain")
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// MailDomainPickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a MailDomain is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func MailDomainPickWithin(ctx context.Context, scope Scope, req *rstr.MailDomainRef) (predicate.MailDomain, error) {
+	p, err := MailDomainPick(req)
+	if err != nil {
+		return nil, err
+	}
+	switch req.WhichKey() {
+	case rstr.MailDomainRef_At_case:
+		k := req.GetAt()
+		ps := []predicate.MailDomain{}
+		if p, err := TenantPickWithin(ctx, scope, k.GetTenant()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entMailDomain.HasTenantWith(p))
+		}
+		ps = append(ps, entMailDomain.NameEQ(k.GetName()))
+		p = entMailDomain.And(ps...)
+	}
+	return MailDomainNarrow(ctx, scope, p)
 }
 
 type HostProofServiceServer struct {
@@ -1263,11 +1412,14 @@ type HostProofServiceServer struct {
 //
 // It takes the options of [Server] so that what is built here can be told
 // where to report its writes and what it may see. Built without them, it
-// reports nowhere and sees everything.
+// reports nowhere and sees everything. An invalid option panics; use NewServer
+// to handle configuration errors before constructing individual services.
 func NewHostProofServiceServer(db *ent.Client, opts ...Option) rstr.HostProofServiceServer {
 	s := Server{Store: Store{Db: db}}
 	for _, opt := range opts {
-		opt(&s)
+		if err := opt(&s); err != nil {
+			panic(err)
+		}
 	}
 	return HostProofServiceServer{Store: s.Store}
 }
@@ -1283,7 +1435,7 @@ func HostProofNarrow(ctx context.Context, scope Scope, p predicate.HostProof) (p
 	ps := make([]predicate.HostProof, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, hostproof.DateErasedIsNil())
+	ps = append(ps, entHostProof.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -1303,7 +1455,7 @@ func HostProofNarrow(ctx context.Context, scope Scope, p predicate.HostProof) (p
 	case 1:
 		return ps[0], nil
 	default:
-		return hostproof.And(ps...), nil
+		return entHostProof.And(ps...), nil
 	}
 }
 
@@ -1343,6 +1495,26 @@ func (s HostProofServiceServer) image(v *rstr.HostProof) *rstr.HostProof {
 	}
 	return out
 }
+func (s HostProofServiceServer) stamp(ctx context.Context, p predicate.HostProof) (time.Time, error) {
+	q := s.Db.HostProof.Query().Where(p).Select(entHostProof.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
+}
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
 // and what the answer says about its edges. Add and AddMany both write
@@ -1373,13 +1545,13 @@ func (st HostProofServiceServer) create(ctx context.Context, req *rstr.HostProof
 	}
 	q.SetName(req.GetName())
 	q.SetToken(req.GetToken())
-	if req.HasDateExpires() {
-		q.SetDateExpires(req.GetDateExpires().AsTime())
+	if req.HasDateExpired() {
+		q.SetDateExpired(written(req.GetDateExpired().AsTime()))
 	}
 	q.SetDesc(req.GetDesc())
 	q.SetDateUpdated(st.now())
 	if req.HasDateCreated() {
-		q.SetDateCreated(req.GetDateCreated().AsTime())
+		q.SetDateCreated(written(req.GetDateCreated().AsTime()))
 	} else {
 		q.SetDateCreated(st.now())
 	}
@@ -1387,7 +1559,10 @@ func (st HostProofServiceServer) create(ctx context.Context, req *rstr.HostProof
 }
 
 func (s HostProofServiceServer) Add(ctx context.Context, req *rstr.HostProofAddRequest) (*rstr.HostProof, error) {
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
+	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1402,7 +1577,7 @@ func (s HostProofServiceServer) Add(ctx context.Context, req *rstr.HostProofAddR
 	}
 
 	var stored *ent.HostProof
-	if snapshotOptions(s.Rec, rstr.HostProofService_Add_FullMethodName).Value {
+	if s.images(rstr.HostProofService_Add_FullMethodName).Value {
 		q.Stored(&stored)
 	}
 
@@ -1428,10 +1603,11 @@ func (s HostProofServiceServer) Add(ctx context.Context, req *rstr.HostProofAddR
 	if stored != nil {
 		value = s.image(stored.Proto())
 	}
-	if err := record(ctx, s.Rec, st.Db, Change{
-		By:    rstr.HostProofService_Add_FullMethodName,
-		Key:   u.Id,
-		Value: value,
+	if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+		Entity: "roster.HostProof",
+		By:     rstr.HostProofService_Add_FullMethodName,
+		Key:    u.Id,
+		Value:  value,
 	}); err != nil {
 		return nil, err
 	}
@@ -1475,11 +1651,7 @@ func (s hostProofAddRuled) Add(ctx context.Context, req *rstr.HostProofAddReques
 }
 
 func (s HostProofServiceServer) Get(ctx context.Context, req *rstr.HostProofGetRequest) (*rstr.HostProof, error) {
-	p, err := HostProofPick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := HostProofPickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -1500,38 +1672,38 @@ func (s HostProofServiceServer) Get(ctx context.Context, req *rstr.HostProofGetR
 }
 
 func selectHostProofKey(q *ent.HostProofQuery) {
-	q.Select(hostproof.FieldId)
+	q.Select(entHostProof.FieldId)
 }
 
 func HostProofSelectedFields(m *rstr.HostProofSelect) []string {
 	if m.GetAll() {
-		return hostproof.Columns
+		return entHostProof.Columns
 	}
 
-	vs := make([]string, 0, len(hostproof.Columns))
+	vs := make([]string, 0, len(entHostProof.Columns))
 	{
-		vs = append(vs, hostproof.FieldId)
+		vs = append(vs, entHostProof.FieldId)
 	}
 	if m.GetName() {
-		vs = append(vs, hostproof.FieldName)
+		vs = append(vs, entHostProof.FieldName)
 	}
 	if m.GetToken() {
-		vs = append(vs, hostproof.FieldToken)
+		vs = append(vs, entHostProof.FieldToken)
 	}
-	if m.GetDateExpires() {
-		vs = append(vs, hostproof.FieldDateExpires)
+	if m.GetDateExpired() {
+		vs = append(vs, entHostProof.FieldDateExpired)
 	}
 	if m.GetDesc() {
-		vs = append(vs, hostproof.FieldDesc)
+		vs = append(vs, entHostProof.FieldDesc)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, hostproof.FieldDateUpdated)
+		vs = append(vs, entHostProof.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, hostproof.FieldDateErased)
+		vs = append(vs, entHostProof.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, hostproof.FieldDateCreated)
+		vs = append(vs, entHostProof.FieldDateCreated)
 	}
 
 	return vs
@@ -1574,6 +1746,9 @@ func HostProofSelectInit(ctx context.Context, scope Scope, q *ent.HostProofQuery
 }
 
 func (s HostProofServiceServer) Patch(ctx context.Context, req *rstr.HostProofPatchRequest) (*rstr.HostProof, error) {
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
 	doc, err := ormpatch.FromPatchRequest(hostProofOrmEntity, req.ProtoReflect(), nil)
 	if err != nil {
 		if _, ok := status.FromError(err); ok {
@@ -1620,13 +1795,25 @@ func HostProofGetKey(ctx context.Context, db *ent.Client, ref *rstr.HostProofRef
 var hostProofOrmEntity = ormpatch.MustEntityOf(rstr.File_app_host_proto, "HostProof")
 
 var hostProofPatchColumns = entpatch.Columns{
-	1: hostproof.FieldId, 2: hostproof.TenantColumn, 5: hostproof.FieldName, 9: hostproof.FieldToken, 10: hostproof.FieldDateExpires, 6: hostproof.FieldDesc, 13: hostproof.FieldDateUpdated, 14: hostproof.FieldDateErased, 15: hostproof.FieldDateCreated}
+	1: entHostProof.FieldId, 2: entHostProof.TenantColumn, 5: entHostProof.FieldName, 9: entHostProof.FieldToken, 10: entHostProof.FieldDateExpired, 6: entHostProof.FieldDesc, 13: entHostProof.FieldDateUpdated, 14: entHostProof.FieldDateErased, 15: entHostProof.FieldDateCreated}
 
-func (s HostProofServiceServer) Apply(ctx context.Context, req *rstr.HostProofApplyRequest) (*rstr.HostProof, error) {
-	if !req.HasPatch() {
-		return nil, status.Errorf(codes.InvalidArgument, "%s", ormpatch.ErrNoPatch)
+func (s HostProofServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.HostProofRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return HostProofGetKey(ctx, db, ref)
 	}
-	return s.apply(ctx, req.GetRef(), req.GetPatch(), rstr.HostProofService_Apply_FullMethodName)
+	var z uuid.UUID
+	p, err := HostProofPickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.HostProof.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "HostProof not found")
+		}
+		return z, err
+	}
+	return v, nil
 }
 
 func (s HostProofServiceServer) apply(ctx context.Context, ref *rstr.HostProofRef, doc *patchpb.Patch, by string) (*rstr.HostProof, error) {
@@ -1640,6 +1827,14 @@ func (s HostProofServiceServer) apply(ctx context.Context, ref *rstr.HostProofRe
 			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
 		}
 		plan = v
+		for i, u := range plan.Writes {
+			switch u.Prop.Number() {
+			case 10, 13, 14, 15:
+				if op, ok := u.Op.(ormpatch.SetColumn); ok {
+					plan.Writes[i].Op = ormpatch.SetColumn{Value: writtenTimestamp(op.Value)}
+				}
+			}
+		}
 	}
 
 	pred, mod, err := entpatch.Build(plan, hostProofPatchColumns, s.Db.Dialect())
@@ -1650,7 +1845,7 @@ func (s HostProofServiceServer) apply(ctx context.Context, ref *rstr.HostProofRe
 		return nil, status.Errorf(codes.Internal, "%s", err)
 	}
 
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, true)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1659,19 +1854,19 @@ func (s HostProofServiceServer) apply(ctx context.Context, ref *rstr.HostProofRe
 	st := s
 	st.Db = tx.Db
 
-	k, err := HostProofGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
 	at := &rstr.HostProofRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, hostproof.IdEQ(k))
+	p, err := s.narrow(ctx, entHostProof.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
 
 	var previous *rstr.HostProof
-	images := snapshotOptions(s.Rec, by)
+	images := s.images(by)
 	if images.Previous && mod != nil {
 		u, err := st.snapshot(ctx, p, true)
 		if err != nil {
@@ -1706,7 +1901,11 @@ func (s HostProofServiceServer) apply(ctx context.Context, ref *rstr.HostProofRe
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -1740,7 +1939,8 @@ func (s HostProofServiceServer) apply(ctx context.Context, ref *rstr.HostProofRe
 		if images.Value {
 			value = s.image(out)
 		}
-		if err := record(ctx, s.Rec, st.Db, Change{
+		if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+			Entity:   "roster.HostProof",
 			By:       by,
 			Key:      k,
 			Patch:    doc,
@@ -1757,16 +1957,15 @@ func (s HostProofServiceServer) apply(ctx context.Context, ref *rstr.HostProofRe
 }
 
 func (s HostProofServiceServer) Erase(ctx context.Context, req *rstr.HostProofRef) (*rstr.HostProofEraseResponse, error) {
-	p, err := HostProofPick(req)
-	if err != nil {
-		return nil, err
+	if s.admission != nil {
+		ctx = request(ctx, req)
 	}
-	p, err = s.narrow(ctx, p)
+	p, err := HostProofPickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1777,14 +1976,14 @@ func (s HostProofServiceServer) Erase(ctx context.Context, req *rstr.HostProofRe
 
 	var k any
 	var previous *rstr.HostProof
-	if s.Rec != nil {
-		images := snapshotOptions(s.Rec, rstr.HostProofService_Erase_FullMethodName)
+	if s.Rec != nil || s.admission != nil {
+		images := s.images(rstr.HostProofService_Erase_FullMethodName)
 		var v *ent.HostProof
 		var err error
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.HostProof.Query().Where(p).Select(hostproof.FieldId).Only(ctx)
+			v, err = st.Db.HostProof.Query().Where(p).Select(entHostProof.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -1797,19 +1996,24 @@ func (s HostProofServiceServer) Erase(ctx context.Context, req *rstr.HostProofRe
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = hostproof.And(p, hostproof.IdEQ(v.Id))
+		p = entHostProof.And(p, entHostProof.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.HostProof.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if n > 0 {
-		if err := record(ctx, s.Rec, st.Db, Change{
+		if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+			Entity:   "roster.HostProof",
 			By:       rstr.HostProofService_Erase_FullMethodName,
 			Key:      k,
 			Previous: previous,
@@ -1841,7 +2045,7 @@ func HostProofPick(req *rstr.HostProofRef) (predicate.HostProof, error) {
 		return nil, err
 	}
 
-	return hostproof.And(hostproof.DateErasedIsNil(), p), nil
+	return entHostProof.And(entHostProof.DateErasedIsNil(), p), nil
 }
 
 func pickHostProof(req *rstr.HostProofRef) (predicate.HostProof, error) {
@@ -1850,7 +2054,7 @@ func pickHostProof(req *rstr.HostProofRef) (predicate.HostProof, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return hostproof.IdEQ(v), nil
+			return entHostProof.IdEQ(v), nil
 		}
 	case rstr.HostProofRef_At_case:
 		k := req.GetAt()
@@ -1858,13 +2062,37 @@ func pickHostProof(req *rstr.HostProofRef) (predicate.HostProof, error) {
 		if p, err := TenantPick(k.GetTenant()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "at.tenant: %s", err)
 		} else {
-			ps = append(ps, hostproof.HasTenantWith(p))
+			ps = append(ps, entHostProof.HasTenantWith(p))
 		}
-		ps = append(ps, hostproof.NameEQ(k.GetName()))
-		return hostproof.And(ps...), nil
+		ps = append(ps, entHostProof.NameEQ(k.GetName()))
+		return entHostProof.And(ps...), nil
 	case rstr.HostProofRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: HostProof")
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// HostProofPickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a HostProof is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func HostProofPickWithin(ctx context.Context, scope Scope, req *rstr.HostProofRef) (predicate.HostProof, error) {
+	p, err := HostProofPick(req)
+	if err != nil {
+		return nil, err
+	}
+	switch req.WhichKey() {
+	case rstr.HostProofRef_At_case:
+		k := req.GetAt()
+		ps := []predicate.HostProof{}
+		if p, err := TenantPickWithin(ctx, scope, k.GetTenant()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entHostProof.HasTenantWith(p))
+		}
+		ps = append(ps, entHostProof.NameEQ(k.GetName()))
+		p = entHostProof.And(ps...)
+	}
+	return HostProofNarrow(ctx, scope, p)
 }

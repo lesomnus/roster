@@ -9,9 +9,12 @@ import (
 
 	"github.com/lesomnus/payday/frame"
 	"github.com/lesomnus/payday/pderr"
+	"github.com/lesomnus/payday/pdid"
 	"github.com/lesomnus/z"
 
 	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/keys"
+	"github.com/lesomnus/roster/server/quote"
 )
 
 // widenTries is how many times [coreRole.Widen] reads a role again because a
@@ -36,7 +39,7 @@ func (s coreRole) Widen(ctx context.Context, req *app.RoleWidenRequest) (*app.Ro
 	for range widenTries {
 		got, err := s.RoleServiceServer.Get(ctx, app.RoleGetRequest_builder{
 			Ref:    req.GetRef(),
-			Select: app.RoleSelect_builder{All: z.Ptr(true)}.Build(),
+			Select: app.RoleSelect_builder{All: z.Ptr(true), App: app.HolderSelect_builder{}.Build(), Site: app.SiteSelect_builder{}.Build()}.Build(),
 		}.Build())
 		if err != nil {
 			return nil, err
@@ -49,14 +52,34 @@ func (s coreRole) Widen(ctx context.Context, req *app.RoleWidenRequest) (*app.Ro
 			return nil, err
 		}
 
+		// Somebody who holds this for an app widens that app's roles, and is
+		// answered nothing of another's ([Core.mayWriteOfApp]).
+		of, err := idOr(got.GetApp().GetId())
+		if err != nil {
+			return nil, err
+		}
+		at, err := idOr(got.GetSite().GetId())
+		if err != nil {
+			return nil, err
+		}
+		if err := s.mayWriteOfApp(ctx, "ref", app.RoleService_Widen_FullMethodName, "role", of, at); err != nil {
+			return nil, err
+		}
+
 		if err := mayBeOwned(got.GetAlias(), false, req.GetMethods()); err != nil {
 			return nil, err
 		}
 
-		next := widened(got.GetMethods(), req.GetMethods())
+		next := Widened(got.GetMethods(), req.GetMethods())
 		if len(next) == len(got.GetMethods()) {
 			// Nothing new, and so no write: the role as it is.
 			return got, nil
+		}
+
+		// Asked here as well as in the patch, since the patch's refusal of
+		// it is the code a version that moved is answered with.
+		if err := s.namesRosters(of, next); err != nil {
+			return nil, err
 		}
 
 		v, err := s.Patch(ctx, app.RolePatchRequest_builder{
@@ -76,14 +99,15 @@ func (s coreRole) Widen(ctx context.Context, req *app.RoleWidenRequest) (*app.Ro
 		"the role changed each of the %d times it was read, so nothing was added; ask again", widenTries)
 }
 
-// widened is `have` and each of `add` that nothing in it covers yet, in the
-// order they were named and each once.
+// Widened is `have` and each of `add` that nothing in it covers yet, in the
+// order they were named and each once: what [coreRole.Widen] writes, and what
+// `roster app install --file` says a widen would add before it asks for one.
 //
 // Covered and not merely spelled the same: `/loft.Permission/RunWork` added to
 // a role holding `/loft.*/*` would grant nothing more, and kept beside it, it
 // would outlive the wider pattern being taken out -- which a tenant narrowing
 // the role would not expect.
-func widened(have, add []string) []string {
+func Widened(have, add []string) []string {
 	next := slices.Clone(have)
 	for _, m := range add {
 		if slices.ContainsFunc(next, func(h string) bool { return frame.Covers(h, m) }) {
@@ -93,4 +117,26 @@ func widened(have, add []string) []string {
 	}
 
 	return next
+}
+
+// namesRosters refuses a role of roster's -- `of` is [pdid.Nil] -- a pattern
+// that covers no method this deployment serves ([Serves]). A role of an
+// app's is taken as written.
+func (s Core) namesRosters(of pdid.Id, methods []string) error {
+	if of != pdid.Nil || s.rules.Serves == nil {
+		return nil
+	}
+	if keys.Listed("methods", methods) != nil {
+		// A list too long to be one, which the write refuses for its
+		// length, in its own words, whatever it names (`form.go`).
+		return nil
+	}
+	for _, m := range methods {
+		if !s.rules.Serves(m) {
+			return status.Errorf(codes.FailedPrecondition,
+				"methods: %s names no method of roster's; an app's methods are written in a role of that app (app)", quote.Sent(m))
+		}
+	}
+
+	return nil
 }

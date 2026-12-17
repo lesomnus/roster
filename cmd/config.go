@@ -10,9 +10,12 @@ package cmd
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"maps"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -20,11 +23,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lesomnus/flob"
+
 	"github.com/lesomnus/payday/auth"
 	"github.com/lesomnus/payday/config"
 	"github.com/lesomnus/payday/pdid"
 	"github.com/lesomnus/payday/rbac/rbacfile"
 
+	"github.com/lesomnus/roster/server/core"
 	"github.com/lesomnus/roster/server/pd"
 	"github.com/lesomnus/roster/server/prove"
 	// The two engines this app runs on, blank-imported here rather than by
@@ -60,12 +66,13 @@ const Name = "roster"
 //
 // The framework cannot own this struct, since what an app is configured with is
 // the app's. What it owns is the pieces: each of these is a payday type, and
-// what is written here is only which of them this app has.
+// what is written here is only which of them this app has. `server` holds one,
+// payday's listener, with the page it serves beside it, as `admin` does.
 type Config struct {
-	Server config.ServerConfig `yaml:"server"`
-	Db     config.DbConfig     `yaml:"db"`
-	Otel   config.OtelConfig   `yaml:"otel"`
-	Watch  config.WatchConfig  `yaml:"watch"`
+	Server ServerConfig       `yaml:"server"`
+	Db     config.DbConfig    `yaml:"db"`
+	Otel   config.OtelConfig  `yaml:"otel"`
+	Watch  config.WatchConfig `yaml:"watch"`
 
 	// Spin is which process of a deployment runs each background loop -- the
 	// sweeps, the trail's retention, the outbox drain -- and it is named for
@@ -88,6 +95,14 @@ type Config struct {
 	// erases, it writes as a `provisioner` the trail can name, and what it
 	// writes it owns.
 	Resources []string `yaml:"resources"`
+
+	// Apps are the documents of the apps this deployment hosts
+	// (`docs/apps.md`): what `roster app install --file` reads, named once,
+	// so that a template installs an app by its name
+	// ([TenantsConfig.Templates]). Read by `cli`, which reads app documents:
+	// `serve` as it starts, and a command at the box when a tenant is
+	// provisioned.
+	Apps []string `yaml:"apps"`
 
 	// Policy adds read-only, tenant-wide grants from a file. Its groups and
 	// memberships belong to the file; database groups do not modify them.
@@ -133,27 +148,6 @@ type Config struct {
 	// lockout in `server/vouch`; what makes it *narrow* is that a sign-in here
 	// is about one tenant, resolved from the name the browser arrived at.
 	SignIn SignInConfig `yaml:"sign_in"`
-
-	// UserConsole is the page a **roster user** opens: their own tenant, and
-	// nothing of anybody else's. Served by `server.http` at `/`, which is the
-	// listener behind the door above. Empty serves none.
-	//
-	// Two reasons it is this listener and not a fourth. A session is a
-	// `__Host-` cookie, host-only, so a page and the listener it signs in at
-	// have to be one host -- the same thing that moved the admin console onto
-	// `admin.http` (#27). And which tenant a sign-in is about is the name the
-	// browser arrived at (`Hosted`), so the page is served at the tenant's own
-	// name and the tenant is whoever claims it -- which a listener of its own
-	// would have to be told instead.
-	//
-	// It is **not** the admin console with a filter. The caller is the tenant's
-	// own holder, narrowed by the wall; the admin console's is a roster
-	// operator, and `admin.addr` waives two rules from the port (#34, #32).
-	//
-	// Named `user_console` rather than `console` because there are two pages and
-	// naming one of them after the category would be the ambiguity the glossary
-	// settled; see `docs/glossary.md`.
-	UserConsole ConsoleConfig `yaml:"user_console"`
 
 	// Admin is where an operator administers **customers**: the data plane,
 	// with no wall, behind a session. Empty is nowhere.
@@ -202,6 +196,33 @@ type Config struct {
 	// from.
 	Audit config.AuditConfig `yaml:"audit"`
 
+	// Assets is where the files rows refer to are kept -- a person's
+	// picture, at two sizes -- and how much of one is taken.
+	//
+	// `dir` names a directory for the data plane's; left out, which is the
+	// default, they are kept in the data plane's own database, beside the
+	// rows that refer to them. The control plane keeps its own in its own
+	// database whatever this says, with the numbers written here (`files.go`).
+	// A backup is then the database; with `dir`, it is the database and the
+	// directory, from the same moment (`docs/operating.md` § *Pictures*).
+	//
+	// payday's, as `audit` is: the store is payday's, and nothing of it
+	// takes a file away unasked -- a picture replaced is erased by the write
+	// that replaces it (`server/core/portrait.go`). Nothing of payday's serves a file here, so `path` serves
+	// nothing: it is the start of the `ref.url` a row keeps, which says where
+	// the store keeps a file and is not a link roster answers. A picture is
+	// read by `HolderService/Portrait`. See
+	// `docs/guide/files.md` in payday.
+	Assets config.AssetsConfig `yaml:"assets"`
+
+	// AssetStores is where the data plane's files are kept in place of
+	// `assets.dir` and the database, the rest of the block applying: memory,
+	// for a test that wants it. Handed in by code and never written in the
+	// file, as [Config.Admission] is not: a store in memory is one whose
+	// files are gone with the process, and a deployment that wrote it by
+	// mistake would find out at its first restart.
+	AssetStores flob.Stores `yaml:"-"`
+
 	// Host is what this deployment needs to check that a hostname is a tenant's.
 	//
 	// One setting, and `docs/operating.md` § "A tenant registers its own
@@ -233,11 +254,57 @@ type Config struct {
 	// roster's, beside `holder` and for that block's reason one level up:
 	// payday has a `Tenant` and no opinion about a customer leaving. See
 	// `server/forget`, and `docs/operating.md` § "A tenant leaving".
-	Tenant TenantLeaveConfig `yaml:"tenant"`
+	Tenant TenantsConfig `yaml:"tenant"`
+
+	// Delegation is how long a delegation somebody hands an app may live
+	// (`DelegationService/Issue`). See [DelegationConfig].
+	Delegation DelegationConfig `yaml:"delegation"`
+
+	// Hook is a service this deployment names to be asked about the writes
+	// roster's rules let through, which may refuse them and do nothing else
+	// (`cmd/hook.go`, #305). Empty is none, and then nothing of it is
+	// installed. See [HookConfig].
+	Hook HookConfig `yaml:"hook"`
+
+	// Admission is the same for an app that runs roster in its own process:
+	// a policy in Go, where a file names a service. Not in the file, as
+	// [ClientConfig.Local] is not. See [Admission].
+	Admission Admission `yaml:"-"`
+
+	// box is [Config.AtTheBox]: a command at a shell, which asks no hook.
+	box bool
 }
 
-// TenantLeaveConfig is a closed tenant's grace, and its alias's after it is
-// destroyed.
+// DelegationConfig bounds the delegations people hand apps.
+//
+// An app writes for a person through a delegation that person approved: it
+// presents its own key and the delegation beside it, and is answered as the
+// person (`server/keys`, `acting.go`). What a front door is handed at a
+// sign-in lives minutes; this one is approved once and lives for as long as
+// the app is to act for them, so it is the deployment's to bound. Signing
+// out everywhere, a suspension, an erasure and the person ending it stop it
+// sooner, at the next call.
+type DelegationConfig struct {
+	// Life is how long a delegation somebody hands an app may live: no
+	// `date_expired` later than this from now is taken, and none is this.
+	// Empty is [core.DelegationLife], a day.
+	Life time.Duration `yaml:"life"`
+}
+
+// Lives is [DelegationConfig.Life] with the default filled in: what roster
+// holds a delegation to, and what a front door is handed to tell the person
+// approving one.
+func (c DelegationConfig) Lives() time.Duration {
+	if c.Life > 0 {
+		return c.Life
+	}
+
+	return core.DelegationLife
+}
+
+// TenantsConfig is a closed tenant's grace, and its alias's after it is
+// destroyed; and the tenants this deployment makes on request, from a
+// template ([TenantTemplate]).
 //
 // # Two windows, with opposite defaults
 //
@@ -251,7 +318,7 @@ type Config struct {
 // old organisation's people in -- so empty is a year. A deployment that wants
 // less says so; an operator frees one name early on purpose with
 // `roster forget --reuse @tenant`, and the trail records that they did.
-type TenantLeaveConfig struct {
+type TenantsConfig struct {
 	// RestoreWithin is how long after a close the tenant is destroyed, and
 	// until when `Restore` may undo it. Empty is never.
 	RestoreWithin time.Duration `yaml:"restore_within"`
@@ -262,14 +329,86 @@ type TenantLeaveConfig struct {
 
 	// Every is how often both are checked. Empty is a day, as `holder.every`.
 	Every time.Duration `yaml:"every"`
+
+	// Templates are the tenants `TenantService/Provision` makes, by the name
+	// a caller asks for. None is a deployment whose `Provision` makes
+	// nothing. See [TenantTemplate].
+	Templates map[string]TenantTemplate `yaml:"templates"`
+}
+
+// TenantTemplate is a tenant this deployment makes on request
+// (`TenantService/Provision`, #706): what a portal that makes workspaces
+// names, and the whole of what is written, so that a key that may call it
+// makes tenants of the shapes declared here and nothing else.
+//
+// A template is copied once. What it writes is the tenant's from then on,
+// labelled declared nowhere, and a template changed later changes no tenant
+// made before.
+type TenantTemplate struct {
+	// Hosts are the names a tenant made from it is served at, each with
+	// `{alias}` once, which is the tenant's alias: `{alias}.loft.example`.
+	Hosts []string `yaml:"hosts"`
+
+	// Connections are what its people sign in through, written by the keys a
+	// resources file writes a `Connection` by, but `kind`, `tenant` and
+	// `provisions`.
+	Connections []ConnectionKeys `yaml:"connections"`
+
+	// Config is its settings, by the keys a resources file writes a
+	// `Tenant`'s `config` by ([Settings]).
+	Config *Settings `yaml:"config"`
+
+	// Apps are the apps installed in it, each by the name a document of
+	// [Config.Apps] declares.
+	Apps []string `yaml:"apps"`
+}
+
+// Templates is [TenantsConfig.Templates] as `server/core` takes them, which
+// reads no YAML.
+func (c TenantsConfig) templates() map[string]core.Template {
+	if len(c.Templates) == 0 {
+		return nil
+	}
+
+	out := make(map[string]core.Template, len(c.Templates))
+	for name, t := range c.Templates {
+		v := core.Template{Hosts: t.Hosts, Apps: t.Apps}
+		for _, k := range t.Connections {
+			v.Connections = append(v.Connections, k.add(nil, nil))
+		}
+		if t.Config != nil {
+			v.Config = settle(nil, t.Config)
+		}
+		out[name] = v
+	}
+
+	return out
+}
+
+// templatesMeant refuses `tenant.templates` that cannot be meant, by the
+// core's own rules ([core.TemplatesMeant]) and by [Settings.check]; and two
+// of `apps` alike. What an app's document says is `cli`'s to read.
+func templatesMeant(c Config) error {
+	for i, p := range c.Apps {
+		if j := slices.Index(c.Apps[:i], p); j >= 0 {
+			return fmt.Errorf("apps[%d]: %s is apps[%d] too", i, p, j)
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(c.Tenant.Templates)) {
+		if err := c.Tenant.Templates[name].Config.check(); err != nil {
+			return fmt.Errorf("tenant.templates.%s.%w", name, err)
+		}
+	}
+
+	return core.TemplatesMeant("tenant.templates", c.Tenant.templates())
 }
 
 // DefaultAliasHold is a year: long enough for the bookmarks, the mail and the
 // sign-in habits of a tenant's former people to have stopped pointing at it.
 const DefaultAliasHold = 365 * 24 * time.Hour
 
-// Hold is [TenantLeaveConfig.AliasHold], with the default filled in.
-func (c TenantLeaveConfig) Hold() time.Duration {
+// Hold is [TenantsConfig.AliasHold], with the default filled in.
+func (c TenantsConfig) Hold() time.Duration {
 	if c.AliasHold > 0 {
 		return c.AliasHold
 	}
@@ -472,8 +611,8 @@ var trailsOwn = []pdid.Domain{pd.AuditDomain, pd.OutboxDomain, pd.ArchivedDomain
 //
 // # What it leaves, which looked the same and is read
 //
-// `checkpoints.key`, `.dir` and `.trust` with no archive: `trail prune --to`,
-// and `--in` of `purge`, `verify` and `accept`, name the archive of one run
+// `checkpoints.key`, `.dir` and `.trust` with no archive: `--archive` of
+// `trail prune`, `purge`, `verify` and `accept` names the archive of one run
 // for a deployment that names none, and that archive is signed and
 // checkpointed by what these say. `min`: roster's tenants answer holds and
 // no windows, so a floor raises nobody's answer, but it is still what the
@@ -636,6 +775,489 @@ func AuditMeant(a config.AuditConfig) error {
 	return nil
 }
 
+// Meant refuses a file a deployment starts from whose settings cannot be
+// meant, as [AuditMeant] does an `audit:` block and for its reason: each of
+// these started, and did something other than what the file says, with
+// nothing to say so. Asked by [Build] before anything is opened, so a command
+// at the box is refused the same file `serve` is; each refusal names the key
+// as the file writes it, and says what would be right.
+func (c Config) Meant() error {
+	for _, v := range []func(Config) error{
+		plainBesideCertificate,
+		certificates,
+		answersNothing,
+		lessThanNone,
+		formed,
+		noEffect,
+		severalOverSqlite,
+		hookMeant,
+		templatesMeant,
+	} {
+		if err := v(c); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// listeners is the three listener blocks a file may say, by the name it
+// writes each with: the data plane's, the control plane's and the admin
+// listener.
+func (c Config) listeners() []listenerBlock {
+	return []listenerBlock{
+		{"server", c.Server.ServerConfig},
+		{"control", c.Control.ServerConfig},
+		{"admin", c.Admin.ServerConfig},
+	}
+}
+
+type listenerBlock struct {
+	key string
+	config.ServerConfig
+}
+
+// plainBesideCertificate refuses a block whose `tls:` asks every caller for a
+// certificate and that opens an `http.addr` beside it.
+//
+// A block's `tls:` is its gRPC listener's alone: the `http` listener beside it
+// is a plain socket and reads nothing of the block (`Server.http`). So the
+// second listener answers, transcoded, the calls of whoever the first refuses
+// at the handshake. Where the certificate is not asked of the caller the
+// `http` listener is plain on purpose, for a proxy in front that holds one,
+// and `serve` says so ([Server.plain]).
+func plainBesideCertificate(c Config) error {
+	for _, b := range c.listeners() {
+		if b.Tls.ClientCA.IsZero() || b.Http.Addr == "" {
+			continue
+		}
+
+		return fmt.Errorf("%[1]s.tls.client_ca: asks every caller of %[1]s.addr for a certificate, and %[1]s.http.addr "+
+			"beside it is plain -- tls: is the gRPC listener's alone -- so it would answer whoever the first keeps out. "+
+			"take %[1]s.http.addr out, or put a proxy that asks for the certificate in front of it and take client_ca out", b.key)
+	}
+
+	return nil
+}
+
+// certificates refuses a listener block's certificate that cannot be read,
+// naming the key: both `cert` and `key` or neither, each a value that can be
+// read and the two a certificate and its key, and `client_ca` one that holds a
+// certificate.
+//
+// payday reads them where the block's gRPC server is made, which `serve` does
+// after the resources are applied, the port is bound and the loops have
+// started, and says `tls: both cert and key must be set` with nothing to say
+// which of three blocks. So they are read here first, as payday will read
+// them: a `${file:}` is the file as it is now. No refusal repeats what a key
+// holds, since one of them is a private key.
+func certificates(c Config) error {
+	for _, b := range c.listeners() {
+		t := b.Tls
+		if !t.Active() {
+			continue
+		}
+		switch {
+		case t.Cert.IsZero() && t.Key.IsZero():
+			return fmt.Errorf("%[1]s.tls.cert: %[1]s.tls says TLS, and names neither cert nor key. "+
+				"name both, or take the block out", b.key)
+		case t.Cert.IsZero():
+			return fmt.Errorf("%[1]s.tls.cert: %[1]s.tls.key is named, and no certificate beside it. name both, or neither", b.key)
+		case t.Key.IsZero():
+			return fmt.Errorf("%[1]s.tls.key: %[1]s.tls.cert is named, and no key beside it. name both, or neither", b.key)
+		}
+
+		cert, err := t.Cert.Value()
+		if err != nil {
+			return fmt.Errorf("%s.tls.cert: %w", b.key, err)
+		}
+		key, err := t.Key.Value()
+		if err != nil {
+			return fmt.Errorf("%s.tls.key: %w", b.key, err)
+		}
+		if _, err := tls.X509KeyPair([]byte(cert), []byte(key)); err != nil {
+			return fmt.Errorf("%[1]s.tls.cert, %[1]s.tls.key: not a certificate and its key: %[2]w", b.key, err)
+		}
+		if !t.ClientCA.IsZero() {
+			ca, err := t.ClientCA.Value()
+			if err != nil {
+				return fmt.Errorf("%s.tls.client_ca: %w", b.key, err)
+			}
+			if !x509.NewCertPool().AppendCertsFromPEM([]byte(ca)) {
+				return fmt.Errorf("%s.tls.client_ca: holds no certificate", b.key)
+			}
+		}
+	}
+
+	return nil
+}
+
+// answersNothing refuses an `http.addr` that would answer nothing it is there
+// for.
+//
+// The transcoder is mounted only where `http.allow_web` says so, and payday
+// cannot refuse an address without it, since it does not know an app's
+// routes. roster knows its own. `control.http` has no page and no route of
+// its own, so with neither `allow_web` nor `allow_pprof` it answered `404` to
+// everything while the log said it was up; an `admin.http` or a `server.http`
+// that serves a console without `allow_web` served the page and none of the
+// calls the page makes.
+func answersNothing(c Config) error {
+	if c.Control.Serves() && c.Control.Http.Addr != "" && !c.Control.Http.AllowWeb && !c.Control.Http.AllowPprof {
+		return errors.New("control.http.addr: the listener has no page and no route of its own, and with neither " +
+			"control.http.allow_web nor control.http.allow_pprof it answers 404 to everything. turn allow_web on for " +
+			"the control plane's calls over HTTP, or take control.http.addr out: a shell asks control.addr")
+	}
+	for _, v := range []struct {
+		key, page string
+		http      config.HttpConfig
+		dir       string
+	}{
+		{"admin", "admin.console.dir", c.Admin.Http, c.Admin.Console.Dir},
+		{"server", "server.console.dir", c.Server.Http, c.Server.Console.Dir},
+	} {
+		if v.http.Addr == "" || v.dir == "" || v.http.AllowWeb {
+			continue
+		}
+
+		return fmt.Errorf("%[1]s.http.addr: serves the page %[2]s names, and %[1]s.http.allow_web is off, so none of "+
+			"the calls the page makes is answered. turn %[1]s.http.allow_web on, or take %[2]s out", v.key, v.page)
+	}
+
+	return nil
+}
+
+// lessThanNone refuses a duration or a count below nought, wherever the file
+// holds one.
+//
+// Each is read as if nothing were written: payday and roster both ask a clock
+// whether it is more than nothing, so `holder.forget_after: -720h` was never,
+// `consent.keep` negative for good, `stream.recheck` negative five minutes,
+// and a negative `server.keepalive.time` gave back gRPC's two hours. [AuditMeant]
+// refuses the same of `audit:` (#398) and [ScimConfig.Meant] of
+// `scim.concurrency` (#429), and this is the rest of the file, found by
+// walking it as the loader does so that the next key added is held too. What
+// nought means is still what each key's comment says.
+//
+// [clocksLeft] is what it leaves, with why.
+func lessThanNone(c Config) error {
+	var walk func(v reflect.Value, at string) error
+	walk = func(v reflect.Value, at string) error {
+		if _, ok := clocksLeft[at]; ok {
+			return nil
+		}
+
+		switch v.Kind() {
+		case reflect.Struct:
+			t := v.Type()
+			for i := range t.NumField() {
+				f := t.Field(i)
+				if !f.IsExported() {
+					continue
+				}
+				name, opts, _ := strings.Cut(f.Tag.Get("yaml"), ",")
+				if name == "-" {
+					continue
+				}
+				key := at
+				if opts != "inline" {
+					if name == "" {
+						name = strings.ToLower(f.Name)
+					}
+					key = strings.TrimPrefix(at+"."+name, ".")
+				}
+				if err := walk(v.Field(i), key); err != nil {
+					return err
+				}
+			}
+
+		case reflect.Map:
+			keys := v.MapKeys()
+			slices.SortFunc(keys, func(a, b reflect.Value) int { return strings.Compare(a.String(), b.String()) })
+			for _, k := range keys {
+				if err := walk(v.MapIndex(k), at+"."+k.String()); err != nil {
+					return err
+				}
+			}
+
+		case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+			if v.Int() >= 0 {
+				return nil
+			}
+			if v.Type() == reflect.TypeFor[time.Duration]() {
+				return fmt.Errorf("%s: %s is less than no time, and is read as if nothing were written. "+
+					"write how long, or take it out", at, time.Duration(v.Int()))
+			}
+
+			return fmt.Errorf("%s: %d is less than none, and is read as if nothing were written. "+
+				"write how many, or take it out", at, v.Int())
+
+		case reflect.Float32, reflect.Float64:
+			if v.Float() >= 0 {
+				return nil
+			}
+
+			return fmt.Errorf("%s: %v is less than none, and is read as if nothing were written. "+
+				"write how many, or take it out", at, v.Float())
+		}
+
+		return nil
+	}
+
+	return walk(reflect.ValueOf(c), "")
+}
+
+// clocksLeft is what [lessThanNone] does not walk, and why.
+var clocksLeft = map[string]string{
+	// payday reads it, and gives less than none a meaning: a call that came
+	// with no deadline is given none. The manual says so.
+	"server.timeout":  "payday's: no deadline at all",
+	"control.timeout": "payday's: no deadline at all",
+	"admin.timeout":   "payday's: no deadline at all",
+
+	// What reads it is the telemetry library, which holds its own block to
+	// its own rules.
+	"otel": "the telemetry library's",
+}
+
+// formed refuses a value that has a form and is not of it, each by its key.
+// Each started, and was found at the first request that read it or never.
+func formed(c Config) error {
+	if err := c.Host.Meant(); err != nil {
+		return err
+	}
+	if err := dirThere("server.console.dir", c.Server.Console.Dir); err != nil {
+		return err
+	}
+	if err := dirThere("admin.console.dir", c.Admin.Console.Dir); err != nil {
+		return err
+	}
+
+	// payday matches an origin against what a browser sends, which is a
+	// scheme and a host and nothing else, so one written with a path or with
+	// no scheme matches no browser's.
+	for _, b := range c.listeners() {
+		for _, o := range b.Http.Origins {
+			if o == "*" {
+				continue
+			}
+			u, err := url.Parse(o)
+			if err == nil && u.Scheme != "" && u.Host != "" && u.Path == "" && u.User == nil && u.RawQuery == "" && u.Fragment == "" {
+				continue
+			}
+
+			return fmt.Errorf("%s.http.origins: %q is no origin, which is a scheme and a host and nothing after them, "+
+				"as http://localhost:5173; a browser sends nothing else, so it would match none", b.key, o)
+		}
+	}
+
+	// Two keys of one name: the second replaced the first under the name new
+	// seeds are sealed with, so a seed sealed with the first could not be
+	// opened. The name is said and neither value.
+	names := map[string]bool{}
+	for _, v := range c.Vouch.Keys {
+		name, _, ok := strings.Cut(v, ":")
+		if !ok || name == "" {
+			// [vouch.NewKeyring] refuses it, in words of its own.
+			continue
+		}
+		if names[name] {
+			return fmt.Errorf("vouch.keys: two keys are named %q, and a seed names the key it is sealed with. "+
+				"name each key once", name)
+		}
+		names[name] = true
+	}
+
+	// A PIN shorter than four digits is a thousand guesses, and the lock keeps
+	// a guess slow only where there are enough of them to be slow through; one
+	// longer than twelve is past what anybody types at a station. Zero is
+	// unsaid, which is four, and less than none is [lessThanNone]'s.
+	if n := c.Vouch.Badge.Pin.MinLength; n > 0 && (n < core.MinPinLength || n > core.MaxPinLength) {
+		return fmt.Errorf("vouch.badge.pin.min_length: %d, and a PIN is at least %d digits and at most %d. "+
+			"write a number from %d to %d, or take it out for %d", n, core.MinPinLength, core.MaxPinLength,
+			core.MinPinLength, core.MaxPinLength, core.MinPinLength)
+	}
+
+	for _, v := range []struct {
+		serves bool
+		meant  func() error
+	}{
+		{c.Account.Serves(), c.Account.Meant},
+		{c.Ldap.Serves(), c.Ldap.Meant},
+		{c.Login.Serves(), c.Login.Meant},
+	} {
+		if !v.serves {
+			continue
+		}
+		if err := v.meant(); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// noEffect refuses a setting that is written down and cannot take effect, for
+// the reason [Build] refuses `control:` with no database and
+// `server.console.dir` with no sign-in: an address written down and not served
+// is worse than one that is refused, because it is a port somebody believes is
+// there. Each names both keys.
+//
+// A consumer's block said with no address is not among them: `roster ldap
+// serve` and the others read the same block.
+//
+// Nor a listener's `http.allow_web` and `http.origins` beside an empty
+// `http.addr`, which were (#474): they say nothing and do nothing then. The
+// shipped `roster.yaml` gives every listener both, and an overlay says its own
+// values through the environment, so switching one listener off took three
+// variables; and nothing was kept by it -- with no listener a connection is
+// refused, which is loud already, and a misspelled address key is an unknown
+// key. What stays is each a setting that looks in effect and is not:
+//
+//   - `admin.console.dir` with no control plane: the page is served, and
+//     nobody can sign in at it.
+//   - `admin.console.dir` with no `admin.http.addr`, and `server.console.dir`
+//     with sign-in on and no `server.http.addr`: a page somebody is told is
+//     there, and no port serves it.
+//   - `limit.burst` with no `limit.rate`: a bound that reads as a limit, and
+//     nothing is limited.
+//   - `policy.refresh` with no `policy.file`: a file read again that is never
+//     read.
+//   - `watch.dsn` under a broker that reads none: replicas that seem to hear
+//     each other, and do not.
+func noEffect(c Config) error {
+	if c.Admin.Console.Dir != "" && !c.Control.Serves() {
+		return errors.New("admin.console.dir: the admin console signs an operator in against the control plane, and " +
+			"control.db.driver names no database, so no listener serves it. name a control plane, or take the page out")
+	}
+	if c.Admin.Console.Dir != "" && c.Admin.Http.Addr == "" {
+		return errors.New("admin.console.dir: the page is served by admin.http.addr, which names no listener, so " +
+			"nothing serves it. name admin.http.addr, or take the page out")
+	}
+	if c.Server.Console.Dir != "" && c.SignIn.Enabled && c.Server.Http.Addr == "" {
+		return errors.New("server.console.dir: the page is served by server.http.addr, which names no listener, so " +
+			"nothing serves it. name server.http.addr, or take the page out")
+	}
+	for _, b := range c.listeners() {
+		if b.Limit.Burst != 0 && !b.Limit.Limits() {
+			return fmt.Errorf("%[1]s.limit.burst: says how many calls may arrive at once before %[1]s.limit.rate holds them, "+
+				"and no rate is said, so nothing is limited. write %[1]s.limit.rate, or take burst out", b.key)
+		}
+	}
+	if c.Policy.Refresh != 0 && c.Policy.File == "" {
+		return errors.New("policy.refresh: says how often policy.file is read again, and no file is named. " +
+			"name policy.file, or take refresh out")
+	}
+	planes := []struct {
+		key   string
+		watch config.WatchConfig
+	}{{"watch", c.Watch}}
+	if c.Control.Serves() {
+		planes = append(planes, struct {
+			key   string
+			watch config.WatchConfig
+		}{"control.watch", c.Control.watch(c.Watch)})
+	}
+	for _, v := range planes {
+		if v.watch.Dsn == "" || (v.watch.Broker != config.BrokerMemory && v.watch.Broker != config.BrokerNone) {
+			continue
+		}
+		broker := v.key + ".broker"
+		if v.key == "control.watch" && c.Control.Watch.Broker == "" {
+			broker = "watch.broker, which control.watch.broker took as it is empty,"
+		}
+
+		return fmt.Errorf("%[1]s.dsn: says where the broker connects, and %[2]s is %[3]q, which connects nowhere. "+
+			"take %[1]s.dsn out, or name a broker that reads it (postgres)", v.key, broker, v.watch.Broker)
+	}
+
+	return nil
+}
+
+// severalOverSqlite refuses a lease of several processes over a plane whose
+// database is SQLite.
+//
+// SQLite is a file on one machine, so several processes on it are several
+// deployments, each with operators, keys and sessions of its own. payday asks
+// the data plane's database of a lease only where `spin.dsn` names none, and
+// never asks the control plane's, so a lease of several stood over a SQLite
+// control plane always and over a SQLite data plane whose lease was kept
+// elsewhere.
+func severalOverSqlite(c Config) error {
+	switch c.Spin.Lease {
+	case "", config.LeaseLocal, config.LeaseNone:
+		return nil
+	}
+
+	for _, v := range []struct {
+		key string
+		db  config.DbConfig
+	}{
+		{"db", c.Db},
+		{"control.db", c.Control.Db},
+	} {
+		if v.db.Dialect != config.DialectSQLite && !strings.HasPrefix(v.db.Driver, "sqlite") {
+			continue
+		}
+
+		return fmt.Errorf("%[1]s.driver: %[2]q is a database on one machine, and spin.lease is %[3]q, which shares the "+
+			"loops among several processes: each would be a deployment of its own, with its own operators, keys and "+
+			"sessions. run one process (spin.lease: local), or put %[1]s on a database every process reaches", v.key, v.db.Driver, c.Spin.Lease)
+	}
+
+	return nil
+}
+
+// webOrigin refuses a URL a browser is sent to, or that is dialled, that has
+// no scheme of the web's or no host: `hydra:4445` was taken, logged, and
+// failed at the first call. Empty is left to whatever reads it.
+//
+// And one that carries a credential between `://` and `@`. An address is
+// printed by `roster config` as the file writes it and logged where an app
+// starts, so it is no place for one; a credential for Hydra's admin API goes
+// in `login.hydra.header`, whose values are never printed. The address is not
+// said back.
+func webOrigin(key, v string) error {
+	if v == "" {
+		return nil
+	}
+	authority := v
+	if _, rest, ok := strings.Cut(v, "://"); ok {
+		authority = rest
+	}
+	if i := strings.IndexAny(authority, "/?#"); i >= 0 {
+		authority = authority[:i]
+	}
+	if strings.Contains(authority, "@") {
+		return fmt.Errorf("%s: the address carries a credential before its host, and an address is printed and logged "+
+			"as it is written. write it without one; a credential for Hydra's admin API goes in login.hydra.header, "+
+			"whose values are never printed", key)
+	}
+	u, err := url.Parse(v)
+	if err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" {
+		return nil
+	}
+
+	return fmt.Errorf("%s: %q is no URL with a scheme of http or https and a host, as https://login.example.com", key, v)
+}
+
+// dirThere refuses a page's directory that is not there: it started, and
+// served nothing. Empty is no page, which is what each key says.
+func dirThere(key, dir string) error {
+	if dir == "" {
+		return nil
+	}
+	st, err := os.Stat(dir)
+	if err == nil && st.IsDir() {
+		return nil
+	}
+	if err == nil {
+		return fmt.Errorf("%s: %s is not a directory. name the directory the page was built into, or take it out for no page", key, dir)
+	}
+
+	return fmt.Errorf("%s: %w. name the directory the page was built into, or take it out for no page", key, err)
+}
+
 // within answers whether `dir` is `root` or under it, as far as their paths
 // say.
 func within(root, dir string) bool {
@@ -694,6 +1316,30 @@ type VouchConfig struct {
 	// former passwords are refused. See `core.Password` for what is
 	// deliberately not here.
 	Password PasswordConfig `yaml:"password"`
+
+	// Badge is what a station's badge and PIN are held to, apart from a
+	// password's: how long a PIN is, and what locks a badge and for how
+	// long. See `core.Badge`.
+	Badge BadgeConfig `yaml:"badge"`
+}
+
+// BadgeConfig is `core.Badge` as a file says it.
+type BadgeConfig struct {
+	Pin     BadgePinConfig     `yaml:"pin"`
+	Lockout BadgeLockoutConfig `yaml:"lockout"`
+}
+
+// BadgePinConfig is how many digits a PIN is at least: four unless said,
+// never fewer and never more than twelve.
+type BadgePinConfig struct {
+	MinLength int `yaml:"min_length"`
+}
+
+// BadgeLockoutConfig is how many wrong PINs in a row lock a badge, five
+// unless said, and for how long: unset is until somebody unlocks it.
+type BadgeLockoutConfig struct {
+	Failures int32         `yaml:"failures"`
+	For      time.Duration `yaml:"for"`
 }
 
 // LockoutConfig is `vouch.Lockout` as a file says it.
@@ -795,14 +1441,10 @@ type ClientAuthConfig struct {
 	Scheme string `yaml:"scheme"`
 
 	// Credential is what goes after the scheme -- a key for `bearer`, a slug
-	// for `plain`.
-	//
-	// CredentialFile is the same thing from a file, which is what a deployment
-	// that mounts a secret has. Both may be set and the file wins, so that a
-	// development default in a checked-in file is overridden by the mount
-	// rather than silently competing with it.
-	Credential     string `yaml:"credential"`
-	CredentialFile string `yaml:"credential_file"`
+	// for `plain` -- as a [Token]: the thing itself, or where a deployment
+	// keeps it, `${file:/run/secrets/roster-key}` for a mounted secret. The
+	// whitespace around it goes, because a file ends in a newline.
+	Credential Token `yaml:"credential"`
 }
 
 // IsSet reports whether this says anything at all.
@@ -810,7 +1452,7 @@ type ClientAuthConfig struct {
 // It is what makes `client.auth` with no `client.addr` a refusal rather than a
 // credential that is quietly never sent; see `cli/entity.go`.
 func (c ClientAuthConfig) IsSet() bool {
-	return c.Scheme != "" || c.Credential != "" || c.CredentialFile != ""
+	return c.Scheme != "" || !c.Credential.IsZero()
 }
 
 // Provider is how a command says who it is, or nil when it says nothing.
@@ -860,23 +1502,19 @@ func (c ClientAuthConfig) Provider() (auth.Provider, error) {
 	}
 }
 
-// value is the credential, from whichever of the two said one.
+// value is the credential, read.
 //
-// The file wins, and a file that is named and not there is an error rather than
-// an empty credential: a deployment that mounted a secret and got the mount
-// path wrong must not fall through to calling as nobody, which reads as a
-// permission problem three layers away.
+// A file that is named and not there is an error rather than an empty
+// credential: a deployment that mounted a secret and got the mount path wrong
+// must not fall through to calling as nobody, which reads as a permission
+// problem three layers away.
 func (c ClientAuthConfig) value() (string, error) {
-	if c.CredentialFile == "" {
-		return c.Credential, nil
-	}
-
-	b, err := os.ReadFile(c.CredentialFile)
+	v, err := c.Credential.Value()
 	if err != nil {
-		return "", fmt.Errorf("client.auth.credential_file: %w", err)
+		return "", fmt.Errorf("client.auth.credential: %w", err)
 	}
 
-	return strings.TrimSpace(string(b)), nil
+	return v, nil
 }
 
 // ControlConfig is the second roster: the one holding keys rather than people.
@@ -960,6 +1598,35 @@ type AdminConfig struct {
 	Console ConsoleConfig `yaml:"console"`
 }
 
+// ServerConfig is the data plane's listener, the one a product app and a
+// **roster user** call, and the user console's page, which it serves.
+type ServerConfig struct {
+	config.ServerConfig `yaml:",inline"`
+
+	// Console is the page a **roster user** opens: their own tenant, and
+	// nothing of anybody else's. Served by `server.http` at `/`, which is the
+	// listener `sign_in` puts the door on. Empty serves none.
+	//
+	// Two reasons it is this listener and not a fourth. A session is a
+	// `__Host-` cookie, host-only, so a page and the listener it signs in at
+	// have to be one host -- the same thing that moved the admin console onto
+	// `admin.http` (#27). And which tenant a sign-in is about is the name the
+	// browser arrived at (`Hosted`), so the page is served at the tenant's own
+	// name and the tenant is whoever claims it -- which a listener of its own
+	// would have to be told instead.
+	//
+	// It is **not** the admin console with a filter. The caller is the tenant's
+	// own holder, narrowed by the wall; the admin console's is a roster
+	// operator, and `admin.addr` waives two rules from the port (#34, #32).
+	//
+	// There are two pages, and each is the `console` of the listener that
+	// serves it: `admin.console` is the admin console and `server.console` the
+	// user console. The key says where a page is served because that is the
+	// fact that pins it: a `__Host-` cookie is host-only, and the name a
+	// request arrives at decides the tenant.
+	Console ConsoleConfig `yaml:"console"`
+}
+
 // SignInConfig is the data plane's own door for a roster user.
 //
 // A block rather than a boolean because what a deployment will want to say next
@@ -976,10 +1643,10 @@ type SignInConfig struct {
 
 // ConsoleConfig is a built page, as the listener that names it serves it.
 //
-// Two of them now -- `admin.console` is the admin console and `user_console` is
-// the user console -- and the type is one because what a listener needs to know
-// about a page is where the files are. Which page it is, and which caller it is
-// for, is whichever field holds this.
+// Two of them now -- `admin.console` is the admin console and `server.console`
+// is the user console -- and the type is one because what a listener needs to
+// know about a page is where the files are. Which page it is, and which caller
+// it is for, is whichever field holds this.
 //
 // One field, and the second one is gone with the arrangement that needed it.
 // `admin` named another origin for the page to call, because the page was

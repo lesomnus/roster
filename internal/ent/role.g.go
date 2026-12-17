@@ -31,6 +31,13 @@ func (e *Role) Proto() *rstr.Role {
 	x.SetDesc(e.Desc)
 	x.SetLabels(e.Labels)
 	x.SetMethods(e.Methods)
+	if v := e.Edges.App; v != nil {
+		x.SetApp(v.Proto())
+	} else if v := e.AppId; v != *new(uuid.UUID) {
+		r := &rstr.Holder{}
+		r.SetId(v[:])
+		x.SetApp(r)
+	}
 	x.SetDateUpdated(timestamppb.New(e.DateUpdated))
 	if e.DateErased != nil {
 		x.SetDateErased(timestamppb.New(*e.DateErased))
@@ -68,6 +75,13 @@ func (e *Binding) Proto() *rstr.Binding {
 		r := &rstr.Group{}
 		r.SetId(v[:])
 		x.SetGroup(r)
+	}
+	if v := e.Edges.App; v != nil {
+		x.SetApp(v.Proto())
+	} else if v := e.AppId; v != *new(uuid.UUID) {
+		r := &rstr.Holder{}
+		r.SetId(v[:])
+		x.SetApp(r)
 	}
 	x.SetLabels(e.Labels)
 	x.SetDateUpdated(timestamppb.New(e.DateUpdated))

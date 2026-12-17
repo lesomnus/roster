@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -54,6 +55,13 @@ import (
 // naming a tenant, which is the wide frame a `Nomination` exists to take away.
 func provisioned(t *testing.T, enrol string) (key, role []string) {
 	t.Helper()
+
+	return provisionedAs(t, cmd.LoginConfig{Enrol: enrol})
+}
+
+// provisionedAs is [provisioned] under a whole `login:` block.
+func provisionedAs(t *testing.T, login cmd.LoginConfig) (key, role []string) {
+	t.Helper()
 	x := require.New(t)
 	ctx := t.Context()
 
@@ -65,13 +73,15 @@ func provisioned(t *testing.T, enrol string) (key, role []string) {
 		Db:      config.DbConfig{Driver: drv, Dsn: dsn},
 		Watch:   config.WatchConfig{Broker: config.BrokerMemory},
 		Control: cmd.ControlConfig{Db: config.DbConfig{Driver: cdrv, Dsn: cdsn}},
-		Login:   cmd.LoginConfig{Enrol: enrol},
+		Login:   login,
 	}
 
 	s, err := cmd.Build(ctx, c)
 	x.NoError(err)
 	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
 	x.NoError(entmigrate.NewSchema(s.Control.Drv).Create(ctx))
+	x.NoError(s.MakeFileTables(ctx))
+	x.NoError(s.Control.MakeFileTables(ctx))
 	tn, err := s.Ungated.Tenant().Add(ctx, app.TenantAddRequest_builder{Alias: "contoso"}.Build())
 	x.NoError(err)
 
@@ -183,6 +193,26 @@ func TestTheProvisionedRoleAllowsWhatThePolicyAsksFor(t *testing.T) {
 		require.Contains(t, role, add)
 	})
 
+	// `domains` makes people too -- those the tenant's own directory vouches
+	// for at its mail domains -- so it is granted what `enrolling` is.
+	t.Run("and domains, which makes some", func(t *testing.T) {
+		_, role := provisioned(t, "domains")
+		require.Contains(t, role, add)
+	})
+
+	// Whether an address's domain routes to the connection somebody arrived
+	// through, which a tenant at `domains` is read for: held always, because
+	// which policy applies is each tenant's to narrow, and in the role and
+	// never the key, because it answers about the tenant it is narrowed to.
+	t.Run("where an address's people sign in is held always", func(t *testing.T) {
+		x := require.New(t)
+		const where = "/roster.FrontService/WhereFrom"
+
+		key, role := provisioned(t, "")
+		x.Contains(role, where)
+		x.NotContains(key, where)
+	})
+
 	// And the method that fills a profile, which is held whatever the policy:
 	// whether to fill is each tenant's to say (`TenantProfile`), and this is
 	// the grant that writes only blanks -- not `Update`, which rewrites.
@@ -266,6 +296,8 @@ func TestTheLoginAppsKeyReadsATenantAsWhoThatTenantNominated(t *testing.T) {
 	x.NoError(err)
 	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
 	x.NoError(entmigrate.NewSchema(s.Control.Drv).Create(ctx))
+	x.NoError(s.MakeFileTables(ctx))
+	x.NoError(s.Control.MakeFileTables(ctx))
 	ids := map[string][]byte{}
 	for _, alias := range []string{"contoso", "fabrikam"} {
 		tn, err := s.Ungated.Tenant().Add(ctx, app.TenantAddRequest_builder{Alias: alias}.Build())
@@ -380,6 +412,8 @@ func TestProvisionAgainBindsNothingTwiceAndLeavesOtherAppsAlone(t *testing.T) {
 	x.NoError(err)
 	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
 	x.NoError(entmigrate.NewSchema(s.Control.Drv).Create(ctx))
+	x.NoError(s.MakeFileTables(ctx))
+	x.NoError(s.Control.MakeFileTables(ctx))
 
 	tn, err := s.Ungated.Tenant().Add(ctx, app.TenantAddRequest_builder{Alias: "contoso"}.Build())
 	x.NoError(err)
@@ -462,6 +496,8 @@ func TestAFrontDoorsOwnRowsAreDeclared(t *testing.T) {
 	x.NoError(err)
 	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
 	x.NoError(entmigrate.NewSchema(s.Control.Drv).Create(ctx))
+	x.NoError(s.MakeFileTables(ctx))
+	x.NoError(s.Control.MakeFileTables(ctx))
 	tn, err := s.Ungated.Tenant().Add(ctx, app.TenantAddRequest_builder{Alias: "contoso"}.Build())
 	x.NoError(err)
 	at := app.TenantRef_builder{Id: tn.GetId()}.Build()
@@ -536,4 +572,23 @@ func TestAFrontDoorsOwnRowsAreDeclared(t *testing.T) {
 	// And the deployment, which has the configuration too, may.
 	_, err = s.Ungated.Nomination().Erase(ctx, app.NominationRef_builder{Id: ns.GetItems()[0].GetId()}.Build())
 	x.NoError(err, "the deployment could not erase what it declared")
+}
+
+// TestTheKeyListsTheNamesOnlyWhereCallbacksAreSaid: where `login.callbacks`
+// says something, the key is allowed `HostService/List` as itself -- every
+// name of the deployment, which the callbacks at the issuer are added at --
+// and otherwise it is not, as `enrol` adds `HolderService/Add` to the role
+// only where it is said. Nothing of it reaches the role.
+func TestTheKeyListsTheNamesOnlyWhereCallbacksAreSaid(t *testing.T) {
+	x := require.New(t)
+	const list = "/roster.HostService/List"
+
+	key, _ := provisioned(t, "")
+	x.NotContains(key, list)
+
+	key, role := provisionedAs(t, cmd.LoginConfig{Callbacks: []cmd.LoginCallback{{
+		Client: "loft", Names: []string{"*.loft.example"}, Redirects: []string{"https://{name}/auth/callback"},
+	}}})
+	x.ElementsMatch(append(slices.Clone(cli.LoginResolving), list), key)
+	x.NotContains(role, list)
 }

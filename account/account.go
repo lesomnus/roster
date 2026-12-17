@@ -66,7 +66,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -78,8 +77,6 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
@@ -94,6 +91,7 @@ import (
 	"github.com/lesomnus/roster/mail"
 	rstr "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/front"
+	"github.com/lesomnus/roster/tenancy"
 )
 
 // Config is what a deployment says.
@@ -119,8 +117,9 @@ type Config struct {
 	// minted for this app on the control plane, and every call narrowed to the
 	// holder the tenant it is about nominated for it (`roster-at`,
 	// `docs/apps.md`). Which tenants those are is read from the key's own
-	// nominations -- at start, and again when a name arrives for a tenant not
-	// yet read -- so a tenant this app is installed into after it started is
+	// nominations, by `tenancy` -- at start, and again when a name arrives for
+	// a tenant not yet read, no sooner than five seconds after the last
+	// reading -- so a tenant this app is installed into after it started is
 	// fronted without a restart. The key itself needs [Resolving] and nothing
 	// else; everything in [Calls] is the nominated holder's role.
 	//
@@ -180,10 +179,20 @@ type Config struct {
 	// something the deployment knows and the request does not.
 	InsecureCookie bool
 
-	// Terminal is whether `roster sign-in` works here: see [cmd.AccountConfig]'s
-	// field of the same name for why it is off unless a deployment says so. Off,
-	// the four `/device` endpoints answer 501 and the page draws nothing.
+	// Terminal is whether `roster sign-in` works here, and an app asking to act
+	// for somebody (`delegate`): see [cmd.AccountConfig]'s field of the same
+	// name for why it is off unless a deployment says so. Off, the four
+	// `/device` endpoints answer 501 and the page draws nothing.
 	Terminal bool
+
+	// DelegationLife is `delegation.life`, read from the file this app was
+	// started with, or handed the value `roster serve` read: how long a
+	// delegation an app asks for at a terminal's sign-in lives. The person
+	// approving is told it, and what is minted ends that long after their
+	// yes. The command always hands it what the file says, the
+	// configuration's default included; zero is a front door that was not
+	// told, and it offers no delegation -- a key, still, as before.
+	DelegationLife time.Duration
 
 	// Static is the page, or nil for a placeholder that says where the API is.
 	Static http.Handler
@@ -203,6 +212,15 @@ type Config struct {
 	// was. How much is handed to it is this app's to limit, and `outbox.go`
 	// says how.
 	Mail func(ctx context.Context, to, subject, link string) error
+
+	// Limit is how many tries one address may make here, and where the
+	// address is read (`account.limit.address`). Unset, nothing is counted.
+	//
+	// What is counted is [limited]'s routes: the tries of somebody not signed
+	// in at a secret, at a provider's round trip, and at having mail sent.
+	// `frontdoor/limit.go` says why by address, and why the address is the
+	// deployment's to say.
+	Limit frontdoor.AddressLimit
 }
 
 // Methods is what the delegation this app mints for a person allows: exactly
@@ -212,20 +230,23 @@ type Config struct {
 // intersection -- and what does is their tenant's `self-service` role, which
 // everybody of it holds over what is their own (`server/core`, `own.go`). So
 // a tenant that does not want self-service key minting takes `ApiKey.Issue`
-// out of that role. `Email.Verify` is not on it, and a person's delegation
+// out of that role. `Email.Claim` is not on it, and a person's delegation
 // does not carry it past the gate: the link that confirms an address is minted
 // by this app, as itself, and mailed (`verify` below).
 var Methods = []string{
 	rstr.MeService_Get_FullMethodName,
-	rstr.MeService_Unlink_FullMethodName,
 	rstr.MeService_SignOutEverywhere_FullMethodName,
 	rstr.MeService_Leave_FullMethodName,
 	rstr.HolderService_Get_FullMethodName,
 	rstr.HolderService_Update_FullMethodName,
 	rstr.HolderService_Portray_FullMethodName,
+	rstr.HolderService_Portrait_FullMethodName,
 	rstr.ApiKeyService_List_FullMethodName,
 	rstr.ApiKeyService_Erase_FullMethodName,
-	rstr.IdentityService_Add_FullMethodName,
+	// *Connect*: the account the round trip to a provider proved, written
+	// onto the person's row on this app's word ([App.callback]).
+	rstr.IdentityService_Attest_FullMethodName,
+	rstr.IdentityService_Erase_FullMethodName,
 	rstr.EmailService_List_FullMethodName,
 	rstr.EmailService_Get_FullMethodName,
 	rstr.EmailService_Add_FullMethodName,
@@ -236,6 +257,9 @@ var Methods = []string{
 	rstr.CredentialService_Erase_FullMethodName,
 	rstr.DelegationService_List_FullMethodName,
 	rstr.DelegationService_Erase_FullMethodName,
+	// An app asking, at a terminal's sign-in, to act for the person: the
+	// approval mints its delegation as them ([App.deviceDelegate]).
+	rstr.DelegationService_Issue_FullMethodName,
 }
 
 // Calls is what this app calls **as itself**, with the tenant's key, and the
@@ -250,9 +274,9 @@ var Methods = []string{
 // and the page would draw a section every answer to which is refused.
 //
 // What is **not** here is `Holder.Add`. Making people is a wider grant than
-// signing them in, and [Enrolling] is the one policy that needs it -- so
-// `provision` adds it where a deployment wrote `enrol: enrolling` down, and
-// never by default. `cli.LoginMethods` draws the same line for the same reason.
+// signing them in, and [Enrolling] and [Domains] are the policies that need
+// it -- so `provision` adds it where a deployment wrote `enrol: enrolling` or
+// `enrol: domains` down, and never by default. `cli.LoginMethods` draws the same line for the same reason.
 // Resolving is what [Config.Key] is allowed as itself, before a call names a
 // tenant: which tenant a name is, and which tenants nominated it.
 var Resolving = []string{
@@ -265,10 +289,22 @@ var Calls = append([]string{
 	rstr.FrontService_WhoseHost_FullMethodName,
 	rstr.ConnectionService_List_FullMethodName,
 	rstr.ConnectionService_Get_FullMethodName,
+	// The client secret a connection keeps, at the exchange it is spent in
+	// (`cli.LoginMethods` says why it is held always).
+	rstr.ConnectionService_Reveal_FullMethodName,
 	rstr.IdentityService_Get_FullMethodName,
+	// A first sign-in's link, as itself: the account a provider vouched for,
+	// written onto somebody already here who has none there
+	// (`arrives.Providers`). Held across the tenant, as whoever links
+	// somebody else holds it.
+	rstr.IdentityService_Add_FullMethodName,
 	// Whether the person an invitation names has arrived yet
 	// (`cli.LoginMethods` says why).
 	rstr.HolderService_SignsIn_FullMethodName,
+	// Whether an address's domain routes to the connection somebody arrived
+	// through, for a tenant at `config.enrol: domains` (`cli.LoginMethods`
+	// says why it is held always).
+	rstr.FrontService_WhereFrom_FullMethodName,
 	rstr.VouchService_Verify_FullMethodName,
 	rstr.VouchService_Delegate_FullMethodName,
 	rstr.VouchService_Accept_FullMethodName,
@@ -282,10 +318,10 @@ var Calls = append([]string{
 	rstr.DelegationService_Revoke_FullMethodName,
 	rstr.CredentialService_Issue_FullMethodName,
 	// The link that confirms an address, minted by this app as itself and
-	// mailed (`verify`), and spent by what its page posts. `Verify` is here
+	// mailed (`verify`), and spent by what its page posts. `Claim` is here
 	// and not on [Methods]: it answers the link to its caller, and through
 	// the page's road that caller was a browser.
-	rstr.EmailService_Verify_FullMethodName,
+	rstr.EmailService_Claim_FullMethodName,
 	rstr.EmailService_Confirm_FullMethodName,
 
 	// What a tenant's profile setting fills at a sign-in here, as the Login
@@ -306,7 +342,10 @@ var Calls = append([]string{
 
 // EnvSecret resolves `env:NAME` and refuses every other scheme. A second scheme
 // -- a file, a secrets manager -- is a deployment's to add through
-// [Config.Secret]; roster's own vocabulary is this one.
+// [Config.Secret]; roster's own vocabulary for a row's reference is this one.
+// It is the row's own, and not the configuration file's: a value of the file
+// kept somewhere else is the loader's to read, written `${env:NAME}` or
+// `${file:/path}`.
 //
 // Its refusals name **no app**, though this package is one. Three things call
 // it -- the account app, the directory and the Login App -- and a message that
@@ -346,6 +385,13 @@ type tenant struct {
 	// tenant itself, when the key is a deployment key narrowed to whoever the
 	// tenant nominated. Empty for a tenant key, which is in its tenant already.
 	at string
+
+	// routedOnly is whether the tenant says its domains' people sign in
+	// through their domain's connection only (`TenantConfig.routed_only`): set
+	// on the copy [App.tenantOf] keeps for a name, read beside the name and
+	// believed as long, so the form asks it before anybody is looked for at
+	// no read of its own.
+	routedOnly bool
 }
 
 // on is a context whose calls go out as this tenant's: its key, and the tenant
@@ -362,6 +408,10 @@ type App struct {
 	front  rstr.FrontServiceClient
 	vouch  rstr.VouchServiceClient
 	door   *frontdoor.Door
+
+	// ten is which tenants this app fronts, and with what a call about each
+	// goes out, as roster says ([App.fronted], [App.found]).
+	ten *tenancy.Tenancy
 
 	mu      sync.RWMutex
 	byId    map[pdid.Id]*tenant
@@ -391,6 +441,10 @@ type App struct {
 
 	// flows is every sign-in or link started and not yet finished, by state.
 	flows *arrives.States[flow]
+
+	// limit counts [limited]'s routes by the address they come from, or is
+	// nil where [Config.Limit] says nothing.
+	limit *frontdoor.Limiter
 }
 
 type hostAnswer struct {
@@ -413,6 +467,16 @@ func New(ctx context.Context, c Config) (*App, error) {
 		return nil, errors.New("account: Keys and Key: one way to front tenants, not two")
 	case c.Sessions == nil:
 		return nil, errors.New("account: Sessions: the cookie is the app's, so the app makes it")
+	case strings.HasPrefix(c.Key, rstr.PrefixTenant):
+		// `tenancy` reads the shape off the prefix and would take an `rt_`
+		// here as its own tenant's; a tenant's own key is said in Keys, by
+		// its tenant's alias, as `ldap` says it.
+		return nil, fmt.Errorf("account: Key: a tenant's own key (%s) goes in Keys (--tenant-key alias=%s…), by its tenant's alias; Key is one deployment key", rstr.PrefixTenant, rstr.PrefixTenant)
+	}
+	for alias, key := range c.Keys {
+		if !strings.HasPrefix(key, rstr.PrefixTenant) {
+			return nil, fmt.Errorf("account: Keys: the key for %q is not a tenant key (%s…), and each of Keys is one", alias, rstr.PrefixTenant)
+		}
 	}
 	if c.Secret == nil {
 		c.Secret = EnvSecret
@@ -420,29 +484,33 @@ func New(ctx context.Context, c Config) (*App, error) {
 	if c.Enrol == nil {
 		c.Enrol = Invited()
 	}
+	limit, err := frontdoor.NewLimiter(c.Limit)
+	if err != nil {
+		return nil, fmt.Errorf("account: Limit: %w", err)
+	}
 
 	// The credential of every call is whichever tenant's key the context
 	// carries, put there by `resolve` from the host the request arrived under.
 	// A call made with none goes out with none and is refused by roster, which
 	// is the right answer for a request nobody resolved.
-	creds := credentials.NewTLS(nil)
-	if c.Insecure {
-		creds = insecure.NewCredentials()
-	}
-	opts := append(auth.Inject(auth.ProviderFunc(func(ctx context.Context) context.Context {
-		if k, ok := keyOf(ctx); ok {
-			ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+k.key)
-			if k.at != "" {
-				ctx = metadata.AppendToOutgoingContext(ctx, front.HeaderAt, k.at)
+	//
+	// Dialed as any app dials roster (`tenancy.Dial`), which is also the
+	// keepalive `docs/operating.md` tells a follower.
+	conn, err := tenancy.Dial(c.Roster, tenancy.Dialing{
+		Insecure: c.Insecure,
+		Options: auth.Inject(auth.ProviderFunc(func(ctx context.Context) context.Context {
+			if k, ok := keyOf(ctx); ok {
+				ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+k.key)
+				if k.at != "" {
+					ctx = metadata.AppendToOutgoingContext(ctx, front.HeaderAt, k.at)
+				}
 			}
-		}
 
-		return ctx
-	})), grpc.WithTransportCredentials(creds))
-
-	conn, err := grpc.NewClient(c.Roster, opts...)
+			return ctx
+		})),
+	})
 	if err != nil {
-		return nil, fmt.Errorf("account: %s: %w", c.Roster, err)
+		return nil, fmt.Errorf("account: %w", err)
 	}
 
 	a := &App{
@@ -456,41 +524,25 @@ func New(ctx context.Context, c Config) (*App, error) {
 		flows:   arrives.Held[flow](),
 		devices: held(),
 		out:     newOutbox(),
+		limit:   limit,
 	}
-	a.arrives = arrives.New(a.roster, c.Secret)
+	a.arrives = arrives.New(arrives.WithFront(a.roster, a.front), c.Secret)
 	a.arrives.SlackAPI = c.SlackAPI
 	a.arrives.GitHub = c.GitHub
 	a.arrives.Microsoft = c.Microsoft
 	a.arrives.Google = c.Google
 	a.arrives.PrivateHosts = c.PrivateHosts
 
-	if c.Key != "" {
-		if err := a.nominated(ctx); err != nil {
-			conn.Close()
+	a.ten, err = tenancy.New(tenancy.Config{Conn: conn, Key: c.Key, Keys: c.Keys, Now: clock})
+	if err != nil {
+		conn.Close()
 
-			return nil, err
-		}
+		return nil, fmt.Errorf("account: %w", err)
 	}
+	if err := a.fronted(ctx); err != nil {
+		conn.Close()
 
-	for alias, key := range c.Keys {
-		v, err := a.roster.Tenant().Get(withKey(ctx, key), rstr.TenantGetRequest_builder{
-			Ref: rstr.TenantRef_builder{Alias: proto.String(alias)}.Build(),
-		}.Build())
-		if err != nil {
-			conn.Close()
-
-			return nil, fmt.Errorf("account: the key for %q cannot see %q: %w", alias, alias, err)
-		}
-		id, err := pdid.From(v.GetId())
-		if err != nil {
-			conn.Close()
-
-			return nil, err
-		}
-
-		t := &tenant{id: id, alias: alias, key: key}
-		a.byId[id] = t
-		a.byAlias[alias] = t
+		return nil, err
 	}
 
 	a.door, err = frontdoor.New(frontdoor.Config{
@@ -498,13 +550,13 @@ func New(ctx context.Context, c Config) (*App, error) {
 		Vouch:      rstr.NewVouchServiceClient(conn),
 		Delegation: rstr.NewDelegationServiceClient(conn),
 		Methods:    Methods,
-		Tenant: func(ctx context.Context, host string) (string, error) {
+		Tenant: func(ctx context.Context, host string) (*rstr.VouchTenant, error) {
 			t, err := a.tenantOf(ctx, host)
 			if err != nil {
-				return "", frontdoor.ErrUnknownHost
+				return nil, frontdoor.ErrUnknownHost
 			}
 
-			return t.alias, nil
+			return rstr.VouchTenant_builder{Id: t.id.Bytes()}.Build(), nil
 		},
 		// And held to it: every tenant is here at names of its own, and a
 		// browser's cookie goes to all of them.
@@ -515,6 +567,22 @@ func New(ctx context.Context, c Config) (*App, error) {
 			}
 
 			return t.id, nil
+		},
+		// Where the people at a typed address sign in, for a tenant that says
+		// its domains' people sign in through their domain's connection only:
+		// read off the tenant `resolve` put here, which `tenantOf` read the
+		// setting with, so a tenant that has not said it is asked nothing more.
+		Routed: func(ctx context.Context, address string) (*frontdoor.Routed, error) {
+			t, ok := tenantFrom(ctx)
+			if !ok || !t.routedOnly {
+				return nil, nil
+			}
+			r, err := a.arrives.Typed(t.on(ctx), t.id.Bytes(), address)
+			if err != nil || r == nil {
+				return nil, err
+			}
+
+			return &frontdoor.Routed{Connection: r.Connection, Said: r.Sentence()}, nil
 		},
 	})
 	if err != nil {
@@ -565,6 +633,8 @@ func (a *App) Handler() http.Handler {
 	// [App.asking].
 	m.HandleFunc("GET /redeem", a.asking(redeemAsk))
 	m.HandleFunc("POST /redeem", a.redeem)
+	m.HandleFunc("GET /invited", a.asking(invitedAsk))
+	m.HandleFunc("POST /invited", a.invited)
 	m.HandleFunc("POST /verify", a.verify)
 	m.HandleFunc("POST /claim", a.claim)
 	m.HandleFunc("POST /prove", a.prove)
@@ -594,7 +664,46 @@ func (a *App) Handler() http.Handler {
 
 	// Whatever changes something is asked by this origin's own page, or by
 	// what is not a browser; and no page here is drawn inside another's.
-	return a.resolve(frontdoor.Guard(m))
+	//
+	// And where the deployment says, a try is counted against the address it
+	// came from before anything else is done with it ([Config.Limit]): before
+	// `resolve` as well, which may ask roster whose a name is.
+	return a.limit.Only(a.resolve(frontdoor.Guard(m)), limited...)
+}
+
+// limited is what [Config.Limit] counts here: every request by somebody not
+// signed in that tries a secret, starts a provider's round trip or has mail
+// sent.
+//
+//   - the first form and its continuation, which roster checks a secret at
+//     and counts the lockout by (`frontdoor.Door.Handler`);
+//   - a provider's round trip begun to sign in, held open here for ten
+//     minutes, as many as `arrives.StatesHeld`;
+//   - a recovery asked for, which mails a link;
+//   - a mailed link spent: one that recovers an account, one that confirms
+//     an address, one that deletes an account, and an invitation, which
+//     whoever asked delivered. Each is a secret, and its page
+//     (the `GET`) spends nothing and asks roster nothing;
+//   - a terminal asking for a code, which is held here for a quarter of an
+//     hour, as many as [TerminalsWaiting], as a provider's round trip is.
+//
+// Not what a signed-in person does -- `/ways`, `/verify`, `/claim`, `/prove`,
+// `/leave/link`, a terminal approved, the page's own calls to roster -- which
+// a session they already hold stands behind; not what a provider sends a
+// browser back with (`/callback`); not a terminal's poll, which tries nothing
+// that can be guessed (a device code is twenty-four random bytes), asks
+// roster nothing, and comes every few seconds from a client that reads RFC
+// 8628's answers, of which `429` is none; not the page and its assets.
+var limited = []string{
+	"POST /session",
+	"POST /session/continue",
+	"GET /login",
+	"POST /recover",
+	"POST /redeem",
+	"POST /invited",
+	"POST /confirm",
+	"POST /leave",
+	"POST /device/begin",
 }
 
 // resolve puts the tenant a request is about -- and its key -- in the context,
@@ -634,12 +743,41 @@ func (a *App) forget(name string) {
 	})
 }
 
+// whoseHost is `FrontService.WhoseHost` about a name, asked as [tenantOf] says:
+// with the deployment key, or with each tenant's key until one claims it. A
+// name none claims is the last refusal, `NotFound` like any other.
+func (a *App) whoseHost(ctx context.Context, name string) (*rstr.FrontWhoseHostResponse, error) {
+	req := rstr.FrontWhoseHostRequest_builder{Host: name}.Build()
+	if a.c.Key != "" {
+		return a.front.WhoseHost(withKey(ctx, a.c.Key), req)
+	}
+
+	ts := a.tenants()
+	slices.SortFunc(ts, func(l, r *tenant) int { return strings.Compare(l.alias, r.alias) })
+
+	err := status.Error(codes.NotFound, "Host not found")
+	for _, t := range ts {
+		var res *rstr.FrontWhoseHostResponse
+		res, err = a.front.WhoseHost(withKey(ctx, t.key), req)
+		if status.Code(err) != codes.NotFound {
+			return res, err
+		}
+	}
+
+	return nil, err
+}
+
 // tenantOf is which operator a name means, asked of roster once and remembered.
 //
-// Asked with **any** key this app holds: `FrontService.WhoseHost` reads through
-// no wall and answers one identifier, so which tenant's key asks does not
-// change the answer -- and before the answer there is no tenant to choose one
-// by.
+// Asked with the deployment key where there is one, which roster answers about
+// every name. With a tenant key per tenant ([Config.Keys]) it is asked with
+// each in turn until one claims the name: roster answers a caller held by a
+// tenant about that tenant's names and no other's (`server/front`), so a key
+// of one tenant asking about another's name is told nobody claims it. It was
+// asked with any one of them, which was right while `WhoseHost` answered
+// every caller about every name. A name is one tenant's, so at most one key
+// claims it; they are asked in the order of their tenants' aliases, so which
+// is asked first does not hang on a map's.
 func (a *App) tenantOf(ctx context.Context, host string) (*tenant, error) {
 	name := front.Hostname(host)
 	if v, ok := a.hosts.Load(name); ok {
@@ -653,15 +791,7 @@ func (a *App) tenantOf(ctx context.Context, host string) (*tenant, error) {
 		}
 	}
 
-	any := a.c.Key
-	for _, t := range a.tenants() {
-		if any != "" {
-			break
-		}
-		any = t.key
-	}
-
-	res, err := a.front.WhoseHost(withKey(ctx, any), rstr.FrontWhoseHostRequest_builder{Host: name}.Build())
+	res, err := a.whoseHost(ctx, name)
 	if err != nil {
 		if status.Code(err) == codes.NotFound || status.Code(err) == codes.InvalidArgument {
 			a.forget(name)
@@ -678,11 +808,15 @@ func (a *App) tenantOf(ctx context.Context, host string) (*tenant, error) {
 	}
 	t, ok := a.tenant(id)
 	if !ok && a.c.Key != "" {
-		// A tenant this app was put into after it last read its nominations.
-		if err := a.nominated(ctx); err != nil {
+		// A tenant this app was put into after it last read its nominations,
+		// asked of `tenancy` with no key of this app's on the context: what
+		// `ctx` carries is the host's tenant's, where it carries one, and
+		// `tenancy` writes its own reads' metadata while this connection's
+		// provider appends a key wherever [keyOf] finds one -- two
+		// `authorization`. The request's deadline is kept.
+		if t, ok, err = a.found(withKey(ctx, ""), id); err != nil {
 			return nil, err
 		}
-		t, ok = a.tenant(id)
 	}
 	if !ok {
 		// roster serves this name for an operator this app holds no key for:
@@ -691,9 +825,23 @@ func (a *App) tenantOf(ctx context.Context, host string) (*tenant, error) {
 
 		return nil, ErrUnknownHost
 	}
-	a.hosts.Store(name, hostAnswer{t: t, until: time.Now().Add(time.Minute)})
 
-	return t, nil
+	// And the one setting the sign-in form asks before anybody is looked for
+	// (`routed_only`, `frontdoor.Config.Routed`), read beside the name and kept
+	// as long: one read a name a minute, the Login App's (`login/at.go`), and
+	// none at a sign-in. On a copy, since the tenant is every name's.
+	tn, err := a.roster.Tenant().Get(t.on(ctx), rstr.TenantGetRequest_builder{
+		Ref:    rstr.TenantRef_builder{Id: t.id.Bytes()}.Build(),
+		Select: rstr.TenantSelect_builder{Config: proto.Bool(true)}.Build(),
+	}.Build())
+	if err != nil {
+		return nil, fmt.Errorf("what %s says of where its people sign in: %w", t.alias, err)
+	}
+	held := *t
+	held.routedOnly = tn.GetConfig().GetRoutedOnly()
+	a.hosts.Store(name, hostAnswer{t: &held, until: time.Now().Add(time.Minute)})
+
+	return &held, nil
 }
 
 // bearer is the credential a proxied call goes out with: the key of the tenant
@@ -943,7 +1091,7 @@ func (a *App) addWay(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no", http.StatusForbidden)
 		return
 	}
-	if !lets(me, rstr.IdentityService_Add_FullMethodName) {
+	if !lets(me, rstr.IdentityService_Attest_FullMethodName) {
 		http.Error(w, "your organisation does not let its people connect an account themselves", http.StatusForbidden)
 		return
 	}
@@ -1059,11 +1207,15 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 		// signed in, and whether their tenant lets them, is roster's, and a
 		// write made as them is asked both. A round trip is ten minutes long,
 		// and one begun before somebody signed out finished after it.
+		//
+		// `Attest`, which is taken only through a delegation whose app holds
+		// it across the tenant: this app's role is roster's reason to believe
+		// the round trip happened (`server/core`, `identity.go`).
 		err := status.Error(codes.Unauthenticated, "nobody is signed in")
 		if now, ok := a.door.Who(ctx, r); ok && now == f.who {
 			var theirs context.Context
 			if theirs, err = a.door.Acting(ctx, r); err == nil {
-				_, err = a.roster.Identity().Add(f.tenant.on(theirs), rstr.IdentityAddRequest_builder{
+				_, err = a.roster.Identity().Attest(f.tenant.on(theirs), rstr.IdentityAttestRequest_builder{
 					Holder:   rstr.HolderRef_builder{Id: f.who.Bytes()}.Build(),
 					Provider: who.Provider,
 					Subject:  who.Subject,
@@ -1085,10 +1237,28 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 		switch status.Code(err) {
 		case codes.OK:
 			why = "ok"
+		case codes.FailedPrecondition:
+			// They are one of a domain's people, whose tenant says they sign
+			// in through their domain's connection, and this is another:
+			// roster writes them no account at it (`server/core/routed.go`).
+			why = "routed"
 		case codes.AlreadyExists:
+			// Either the account is on a row already, theirs or somebody
+			// else's, or they have another account at this provider: roster
+			// answers both as a row that exists already, and the page says
+			// which.
 			why = "taken"
-		case codes.InvalidArgument:
-			why = "already"
+			if _, err := a.roster.Identity().Get(as, rstr.IdentityGetRequest_builder{
+				Ref: rstr.IdentityRef_builder{
+					Subject: rstr.IdentityRefBySubject_builder{
+						TenantId: f.tenant.id.Bytes(),
+						Provider: proto.String(who.Provider),
+						Subject:  proto.String(who.Subject),
+					}.Build(),
+				}.Build(),
+			}.Build()); status.Code(err) == codes.NotFound {
+				why = "already"
+			}
 		default:
 			fmt.Fprintf(os.Stderr, "account: link %s/%s: %v\n", who.Provider, who.Subject, err)
 		}
@@ -1131,6 +1301,14 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 				"an administrator of your organisation can bring it back, or let it go", http.StatusForbidden)
 			return
 		}
+		var routed *arrives.Routed
+		if errors.As(err, &routed) {
+			// Somebody of a domain whose people sign in here through another
+			// connection, where the tenant says they do: a refusal too, and
+			// the page says which connection.
+			http.Error(w, routed.Sentence(), http.StatusForbidden)
+			return
+		}
 		fmt.Fprintf(os.Stderr, "account: %s/%s: %v\n", who.Provider, who.Subject, err)
 		http.Error(w, "cannot sign in", http.StatusInternalServerError)
 		return
@@ -1144,6 +1322,12 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 		// doors they passed through.
 		at := front.Hostname(f.next.Host)
 		handed, err := a.door.HandOn(as, w, claimOf(f.tenant, who), at)
+		if routed, ok := arrives.RoutedBy(err); ok {
+			// roster's refusal of a domain's person through a connection that
+			// is not theirs: a page, as below.
+			http.Error(w, routed.Sentence(), http.StatusForbidden)
+			return
+		}
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "account: hand %s/%s on to %s: %v\n", who.Provider, who.Subject, at, err)
 			http.Error(w, "cannot sign in", http.StatusInternalServerError)
@@ -1157,6 +1341,14 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 	// `Accept` resolves the claim on roster's side and mints the delegation;
 	// the session is this app's and says nothing about the provider.
 	if err := a.door.Accept(as, w, claimOf(f.tenant, who)); err != nil {
+		// A domain's person through a connection that is not theirs, where
+		// their tenant says they sign in through their own: roster's refusal,
+		// and a page, not this app failing. Any other refusal of `Accept` is
+		// answered as it was -- somebody suspended among them.
+		if routed, ok := arrives.RoutedBy(err); ok {
+			http.Error(w, routed.Sentence(), http.StatusForbidden)
+			return
+		}
 		fmt.Fprintf(os.Stderr, "account: accept %s/%s: %v\n", who.Provider, who.Subject, err)
 		http.Error(w, "cannot sign in", http.StatusInternalServerError)
 		return
@@ -1200,8 +1392,9 @@ func (a *App) nextOf(ctx context.Context, v string, t *tenant) (*url.URL, error)
 		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
 		return nil, bad
 	}
+	// By identifier: each name keeps a copy of its tenant (`tenantOf`).
 	at, err := a.tenantOf(ctx, u.Host)
-	if err != nil || at != t {
+	if err != nil || at.id != t.id {
 		return nil, bad
 	}
 
@@ -1287,66 +1480,121 @@ func (a *App) tenant(id pdid.Id) (*tenant, bool) {
 	return t, ok
 }
 
-// nominated reads which tenants nominated [Config.Key], and fronts each.
+// turned is how far a test has turned [clock] on (`export_test.go`); a
+// deployment has no way to. Atomic, since the test turns it while the app's
+// handlers read it.
+var turned atomic.Int64
+
+// clock is the clock this app hands `tenancy`, by which it reads its tenants
+// again: the time, turned on by [turned].
+func clock() time.Time { return time.Now().Add(time.Duration(turned.Load())) }
+
+// fronted is every tenant this app fronts at start, as `tenancy` says: the
+// tenants that nominated [Config.Key], or each of [Config.Keys], read with
+// what each will be called with. `ctx` is the start's and carries no [cred]:
+// `tenancy` writes its own reads' metadata, and this connection's provider
+// appends a key wherever [keyOf] finds one.
 //
-// Asked with the key as itself, which sees its own nominations and nobody
-// else's (`server/core`, `coreNomination.List`). A tenant's alias is then read
-// **narrowed to that tenant**, so a nomination that names a holder who may not
-// read their own tenant is found out here rather than at somebody's sign-in.
+// A tenant key whose tenant cannot be read refuses the start, as it did:
+// whoever gave it means that tenant fronted, and is told so before somebody's
+// first sign-in is.
 //
-// # One tenant is skipped, not the app
+// # One tenant is left out, not the app
 //
-// Found out, it is said and that tenant is left unfronted. It used to fail
-// the whole app -- and in `roster serve` the app shares the server's errgroup,
-// so the server with it. Everything that makes the read fail is the tenant's
-// own to do: disable the holder it nominated, narrow that holder's role. So
-// one tenant's administrator, acting on their own rows, crash-looped the
+// A nominated tenant that cannot be read as the app there is left out and said
+// once at `WARN`, by `tenancy`, and the rest are fronted. It used to fail the
+// whole app -- and in `roster serve` the app shares the server's errgroup, so
+// the server with it. Everything that makes the read fail is the tenant's own
+// to do: disable the holder it nominated, narrow that holder's role. So one
+// tenant's administrator, acting on their own rows, crash-looped the
 // deployment every other tenant signs in through.
-func (a *App) nominated(ctx context.Context) error {
-	found := []*tenant{}
+func (a *App) fronted(ctx context.Context) error {
+	served, err := a.ten.Serves(ctx)
+	switch {
+	case err != nil && a.c.Key != "":
+		return fmt.Errorf("account: which tenants nominated this app's key: %w", err)
+	case err != nil:
+		return fmt.Errorf("account: %w", err)
+	}
+	if len(a.c.Keys) > 0 {
+		if left := a.ten.LeftOut(); len(left) > 0 {
+			return fmt.Errorf("account: the key for %q cannot see %q: %w", left[0].Tenant, left[0].Tenant, left[0].Err)
+		}
+	}
 
-	after := ""
-	for {
-		vs, err := a.roster.Nomination().List(withKey(ctx, a.c.Key), rstr.NominationListRequest_builder{
-			Size: 100, After: after,
-		}.Build())
-		if err != nil {
-			return fmt.Errorf("account: which tenants nominated this app's key: %w", err)
+	for _, v := range served {
+		if _, err := a.keep(ctx, v); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// found is a tenant this app does not front yet, named by `WhoseHost`, asked
+// of `tenancy`: which reads the nominations again where five seconds have
+// passed since it last read them (`tenancy.UnknownRetry`), and otherwise
+// answers what it read then. Not served is `ok` false, as a name nobody
+// serves is. `ctx` carries no [cred], for the reason [App.fronted] gives.
+//
+// The five seconds are what a host pointed at this app by a tenant that never
+// nominated it costs: it read every nomination again at each such request.
+// So a tenant put in after the app started is fronted without a restart once
+// five seconds have passed since the app last read its tenants, and not at
+// the first request for its name.
+func (a *App) found(ctx context.Context, id pdid.Id) (*tenant, bool, error) {
+	if _, _, err := a.ten.Bearer(ctx, id); err != nil {
+		if errors.Is(err, tenancy.ErrNotServed) {
+			return nil, false, nil
 		}
 
-		for _, v := range vs.GetItems() {
-			id, err := pdid.From(v.GetTenant().GetId())
-			if err != nil {
-				return err
-			}
+		return nil, false, err
+	}
 
-			t := &tenant{id: id, key: a.c.Key, at: front.AtTenant(id.String())}
-			tn, err := a.roster.Tenant().Get(t.on(ctx), rstr.TenantGetRequest_builder{
-				Ref:    rstr.TenantRef_builder{Id: id.Bytes()}.Build(),
-				Select: rstr.TenantSelect_builder{Alias: proto.Bool(true)}.Build(),
-			}.Build())
-			if err != nil {
-				slog.Warn("account: a tenant nominated a holder for this app that cannot read it; not fronting it",
-					slog.String("tenant", id.String()), slog.Any("err", err))
-				continue
-			}
-			t.alias = tn.GetAlias()
-			found = append(found, t)
-		}
+	served, err := a.ten.Serves(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	i := slices.IndexFunc(served, func(v tenancy.Tenant) bool { return v.Id == id })
+	if i < 0 {
+		return nil, false, nil
+	}
 
-		if after = vs.GetNext(); after == "" {
-			break
-		}
+	t, err := a.keep(ctx, served[i])
+	if err != nil {
+		return nil, false, err
+	}
+
+	return t, true, nil
+}
+
+// keep makes `v` a tenant this app fronts, with what `tenancy` says a call
+// about it goes out with, and answers it.
+//
+// # The tenants this app fronts only ever gain one
+//
+// A tenant that withdrew its nomination stays here until the app starts
+// again, and roster refuses the calls made about it, as it always did. That
+// is not `tenancy`'s answer, which drops such a tenant at its next reading,
+// but this app's, kept on purpose: the change that made `tenancy` say which
+// tenants this app fronts moved no behaviour it did not name. A tenant already
+// here is kept as it is.
+func (a *App) keep(ctx context.Context, v tenancy.Tenant) (*tenant, error) {
+	key, at, err := a.ten.Bearer(ctx, v.Id)
+	if err != nil {
+		return nil, fmt.Errorf("account: %s: %w", v.Alias, err)
 	}
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	for _, t := range found {
-		a.byId[t.id] = t
-		a.byAlias[t.alias] = t
+	if t, ok := a.byId[v.Id]; ok {
+		return t, nil
 	}
+	t := &tenant{id: v.Id, alias: v.Alias, key: key, at: at}
+	a.byId[t.id] = t
+	a.byAlias[t.alias] = t
 
-	return nil
+	return t, nil
 }
 
 // recover starts a recovery: a link mailed to the address a person names.
@@ -1363,11 +1611,13 @@ func (a *App) nominated(ctx context.Context) error {
 // What does not depend on the address is answered at once: a deployment that
 // cannot send mail, and a tenant whose people have no password -- which
 // `/providers` has said to the page already, and which says nothing about
-// anybody. Everything that does depend on the address happens after the
-// answer, in the background: whether a link would work for whoever it names
-// ([redeemable]), whether the address has had its allowance of these
-// (`outbox.go`), the link, the message. So the form answers the same, and as
-// fast, whatever was typed and however often.
+// anybody -- and, where the tenant says its domains' people sign in through
+// their domain's connection only, an address at a domain that names one, which
+// is about the domain and nobody at it. Everything that does depend on who the
+// address is happens after the answer, in the background: whether a link would
+// work for whoever it names ([redeemable]), whether the address has had its
+// allowance of these (`outbox.go`), the link, the message. So the form answers
+// the same, and as fast, for every address of a domain and however often.
 func (a *App) recover(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	t, ok := tenantFrom(ctx)
@@ -1407,6 +1657,27 @@ func (a *App) recover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	address := front.Address(body.Address)
+
+	// An address whose people sign in through their domain's connection only,
+	// where the tenant says they do: no recovery link signs anybody there in
+	// (`vouch.Routed`, which refuses one where it is redeemed), so none is
+	// mailed, and the person is told where they sign in. About the domain and
+	// nobody at it -- `FrontService/WhereFrom`, one read, the same for every
+	// address of the domain whoever holds it -- so it is answered at once, as
+	// what does not depend on the address is; and asked only of a tenant that
+	// says so, read above.
+	if tn.GetConfig().GetRoutedOnly() {
+		routed, err := a.arrives.Typed(t.on(ctx), t.id.Bytes(), address)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "account: recover at %s: %v\n", t.alias, err)
+			http.Error(w, "cannot read the operator", http.StatusBadGateway)
+			return
+		}
+		if routed != nil {
+			http.Error(w, routed.Sentence(), http.StatusForbidden)
+			return
+		}
+	}
 
 	// One of the messages that may be on their way at once, taken here and not
 	// in the background, so that a flood of this form is a flood of 202s and
@@ -1458,7 +1729,7 @@ func (a *App) recover(w http.ResponseWriter, r *http.Request) {
 		}
 
 		res, err := a.vouch.Link(t.on(ask), rstr.VouchLinkRequest_builder{
-			Who: rstr.VouchWho_builder{Tenant: t.alias, Address: address}.Build(),
+			Who: rstr.VouchWho_builder{Tenant: rstr.VouchTenant_builder{Id: t.id.Bytes()}.Build(), Address: address}.Build(),
 		}.Build())
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "account: recover at %s: %s\n", t.alias, mail.Redact(err.Error()))
@@ -1492,6 +1763,19 @@ func (a *App) recover(w http.ResponseWriter, r *http.Request) {
 // What spending a link refuses of its holder -- erased, suspended, a tenant
 // closed (`vouch.row`) -- is in that list too, so a link this says would work
 // is one that works when it is followed, unless one of those changes first.
+//
+// One more refusal of roster's is not asked here, and is asked before this
+// instead. Where a tenant says its domains' people sign in through their
+// domain's connection only (`config.routed_only`), roster refuses one of them
+// a recovery link where it is redeemed, once it has held, and not where it is
+// minted, so that minting tells nobody who is one. An address at a domain that
+// names a connection is answered before anything is looked up ([App.recover]):
+// nothing is mailed, and the page says where its people sign in -- an answer
+// about the domain, which under that setting signs nobody in by a secret,
+// whoever holds the address. What is left is a domain's person asking at
+// another address of theirs, at a domain that names nothing: the link goes out
+// and is refused where it is redeemed, since telling that address's holder
+// from anybody else's would be saying who is one.
 // `TestARecoveryLinkGoesOutOnlyWhereItWouldWork` holds this and roster to the
 // same answer, state by state.
 //
@@ -1551,8 +1835,25 @@ func (a *App) redeem(w http.ResponseWriter, r *http.Request) {
 		}
 
 		reset, err := a.roster.Credential().Issue(as, rstr.CredentialIssueRequest_builder{
-			Ref: rstr.HolderRef_builder{Id: res.GetVerified().GetHolder()}.Build(),
+			Holder: rstr.HolderRef_builder{Id: res.GetVerified().GetHolder()}.Build(),
 		}.Build())
+		if status.Code(err) == codes.PermissionDenied {
+			// Refused, and not failed. Most often it is the rule about a way
+			// in: they hold a role of roster's this front door does not, and
+			// a front door writes no credential of somebody who holds more
+			// than it (`server/core/escalate.go`, `mayReach`), so a mailbox
+			// does not become such an account's password. But roster says no
+			// more than the code, and the same code is this app's own key not
+			// allowed `CredentialService/Issue`, or a roster that cannot say
+			// what anybody holds; so the page says what is true of all three,
+			// and why is the log's, in the server's sentence
+			// (`docs/operating.md`). The link is spent by now: `Vouch.Redeem`
+			// cannot know a password is what it is spent for, and this app
+			// cannot ask before it is.
+			fmt.Fprintf(os.Stderr, "account: no password after redeem at %s: %v\n", t.alias, err)
+			page(w, http.StatusForbidden, notByMail)
+			return
+		}
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "account: reset after redeem at %s: %v\n", t.alias, err)
 			http.Error(w, "the link is good and the password could not be made; ask an operator", http.StatusInternalServerError)
@@ -1561,6 +1862,36 @@ func (a *App) redeem(w http.ResponseWriter, r *http.Request) {
 
 		page(w, http.StatusOK, fmt.Sprintf(recovered, htmlEscape(reset.GetSecret())))
 	}
+}
+
+// invited spends an invitation (`HolderService.Invite`) and signs the browser
+// in as the person it was minted for, and the browser lands on the account
+// page.
+//
+// Whoever asked for it delivered it, in its own words, as
+// `<config.front_door>/invited?at=<tenant id>&token=<token>`; this is the page
+// that line opens ([App.asking]), and the answer to it. A session, unlike a
+// recovery's: somebody invited has no password to be given back, and what
+// they need is to be in, to connect an account or set a password of their own
+// -- which the account page offers them whenever they have neither, and which
+// the sign-in this opens is fresh enough for (`CredentialService/Set`).
+//
+// The link is not spent by this: it is good until they have a way in, so one
+// opened on a telephone and closed opens again at a desk (`Link.invite`).
+func (a *App) invited(w http.ResponseWriter, r *http.Request) {
+	token, t, ok := a.answered(w, r)
+	if !ok {
+		return
+	}
+	if err := a.door.Redeem(t.on(r.Context()), w, token); err != nil {
+		if !errors.Is(err, frontdoor.ErrNotSignedIn) {
+			fmt.Fprintf(os.Stderr, "account: invitation at %s: %v\n", t.alias, err)
+		}
+		page(w, http.StatusNotFound, notInvited)
+		return
+	}
+
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 // asking is where a mailed link lands: a page that says what the link does and
@@ -1622,7 +1953,7 @@ func (a *App) answered(w http.ResponseWriter, r *http.Request) (string, *tenant,
 // verify mails a link that proves one of the signed-in person's addresses.
 //
 // The row is read as the person, through their delegation, and the link is
-// minted by this app as itself: `Email.Verify` answers the link to whoever
+// minted by this app as itself: `Email.Claim` answers the link to whoever
 // calls it, so it is not a call the page makes -- it is not on [Methods] -- and
 // the reason there is a route here at all is delivery: the app mails, roster
 // does not. The address is read off the row, never from the request.
@@ -1680,7 +2011,7 @@ func (a *App) verify(w http.ResponseWriter, r *http.Request) {
 	}
 	defer done()
 
-	res, err := a.roster.Email().Verify(t.on(ctx), rstr.EmailVerifyRequest_builder{Ref: ref}.Build())
+	res, err := a.roster.Email().Claim(t.on(ctx), rstr.EmailClaimRequest_builder{Ref: ref}.Build())
 	if err != nil {
 		if status.Code(err) == codes.PermissionDenied {
 			http.Error(w, "no", http.StatusForbidden)
@@ -1771,7 +2102,7 @@ func (a *App) claim(w http.ResponseWriter, r *http.Request) {
 	}
 	defer done()
 
-	res, err := a.roster.Email().Verify(t.on(ctx), rstr.EmailVerifyRequest_builder{
+	res, err := a.roster.Email().Claim(t.on(ctx), rstr.EmailClaimRequest_builder{
 		Ref: rstr.EmailRef_builder{
 			At: rstr.EmailRefByAt_builder{TenantId: t.id.Bytes(), Address: proto.String(address)}.Build(),
 		}.Build(),
@@ -1938,8 +2269,8 @@ func (a *App) leaveLink(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusAccepted)
 	_ = json.NewEncoder(w).Encode(struct {
 		Address     string    `json:"address"`
-		DateExpires time.Time `json:"date_expires"`
-	}{res.GetAddress(), res.GetDateExpires().AsTime()})
+		DateExpired time.Time `json:"date_expired"`
+	}{res.GetAddress(), res.GetDateExpired().AsTime()})
 }
 
 // leaving is where a link that deletes an account lands: a page that asks for
@@ -2118,12 +2449,39 @@ const confirmAsk = `<!doctype html><meta charset="utf-8"><title>confirm your add
 </form>
 <p>Did not ask for this? Close this page, and do not confirm: the address would be recorded as somebody else's. Nothing has happened, and the link stops working by itself a few minutes after it was sent.</p></main>`
 
+// What an invitation asks before anything happens, and where one that is not
+// one ends.
+const invitedAsk = `<!doctype html><meta charset="utf-8"><title>you are invited</title>
+<main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem">
+<h1>You are invited</h1>
+<p>You were given an account here, and this link signs you in to it. Once in, connect an account you sign in with elsewhere, or set a password: until you do, this link is the only way in.</p>
+<form method="post" action="/invited?%s">
+<input type="hidden" name="token" value="%s">
+<p><button type="submit">sign me in</button></p>
+</form>
+<p>Not expecting this? Close this page: nothing has happened.</p></main>`
+
+const notInvited = `<!doctype html><meta charset="utf-8"><title>not invited</title>
+<main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem">
+<h1>This invitation is not one, or is no longer</h1>
+<p>It ends once you have a way to sign in of your own, and after the days it was good for. If you have one, <a href="/">sign in</a>; if not, ask whoever invited you for another.</p></main>`
+
 // What a recovery link ends at for somebody who holds a second factor.
 const noSecond = `<!doctype html><meta charset="utf-8"><title>not recovered</title>
 <main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem">
 <h1>This account is not recovered by mail</h1>
 <p>It asks for a second proof when somebody signs in, and a link in a message is not one. Nothing has changed: your password is the one you had.</p>
 <p>Whoever administers your organisation can give you a new password.</p></main>`
+
+// What a recovery link ends at where roster refused this app the password:
+// for somebody who holds a role of roster's that this front door does not,
+// and for the two faults of a deployment that answer the same code. True of
+// all three, and so it says what happened and who mends it, and not why.
+const notByMail = `<!doctype html><meta charset="utf-8"><title>not recovered</title>
+<main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem">
+<h1>A new password could not be given through this page</h1>
+<p>Nothing has changed: your password is the one you had, and this link is used up.</p>
+<p>An administrator of your organisation gives you a new password -- at the admin console, on your panel, or with <code>roster vouch reset</code> -- and so can the operator of this service.</p></main>`
 
 // The two pages those end at. Plain HTML, because a person arriving from a
 // mail client has no session and the page has one thing to say.

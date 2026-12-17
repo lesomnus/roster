@@ -2,6 +2,9 @@ package core
 
 import (
 	"context"
+	"fmt"
+	"maps"
+	"strconv"
 	"strings"
 	"time"
 
@@ -170,7 +173,7 @@ func (s Core) tenantOfRef(ctx context.Context, ref *app.TenantRef) (pdid.Id, err
 		return pdid.Nil, nil
 	}
 	if b := ref.GetId(); len(b) > 0 {
-		return pdid.From(b)
+		return sentId(b)
 	}
 
 	v, err := s.Next().Tenant().Get(ctx, app.TenantGetRequest_builder{
@@ -196,10 +199,8 @@ func (s Core) Tenant() app.TenantServiceServer { return coreTenant{s, s.Next().T
 // Update is the narrow write over a tenant: name, note, labels and the
 // settings, and never the alias or the identifier. See `tenant_svc.ext.proto`.
 //
-// Refused outright on a row a file declared, which `declared.go` argues for --
-// and argues hardest here, since the settings are the security-relevant half:
-// a password switch flipped in a console that the next start flips back is the
-// "right on Tuesday, wrong on Wednesday" that file is about.
+// On a row a file declared, what the file says is refused from a port and the
+// rest is not ([coreTenant.mayUpdateDeclared]).
 func (s coreTenant) Update(ctx context.Context, req *app.TenantUpdateRequest) (*app.Tenant, error) {
 	// The settings are how everybody in the tenant signs in, so they are
 	// written by somebody who holds this across it ([Core.acrossTheTenant]).
@@ -208,8 +209,10 @@ func (s coreTenant) Update(ctx context.Context, req *app.TenantUpdateRequest) (*
 	}
 
 	got, err := s.TenantServiceServer.Get(ctx, app.TenantGetRequest_builder{
-		Ref:    req.GetRef(),
-		Select: app.TenantSelect_builder{Labels: z.Ptr(true), Config: z.Ptr(true), DateDestroyed: z.Ptr(true)}.Build(),
+		Ref: req.GetRef(),
+		Select: app.TenantSelect_builder{
+			Name: z.Ptr(true), Desc: z.Ptr(true), Labels: z.Ptr(true), Config: z.Ptr(true), DateDestroyed: z.Ptr(true),
+		}.Build(),
 	}.Build())
 	if err != nil {
 		return nil, err
@@ -219,7 +222,17 @@ func (s coreTenant) Update(ctx context.Context, req *app.TenantUpdateRequest) (*
 	if at := got.GetDateDestroyed(); at != nil {
 		return nil, gone("ref", at.AsTime())
 	}
-	if err := s.mayWriteDeclared(ctx, "ref", got.GetLabels()); err != nil {
+
+	// The settings as they would be written, so that a front door is compared
+	// as it is stored.
+	var cfg *app.TenantConfig
+	if req.HasConfig() {
+		cfg, err = configOf(req.GetConfig())
+		if err != nil {
+			return nil, err
+		}
+	}
+	if err := s.mayUpdateDeclared(ctx, got, req, cfg); err != nil {
 		return nil, err
 	}
 
@@ -241,18 +254,107 @@ func (s coreTenant) Update(ctx context.Context, req *app.TenantUpdateRequest) (*
 	// one is *nothing is set* -- which for `password` means back to the default,
 	// and is a thing a caller may want to say.
 	if req.HasConfig() {
-		cfg, err := configOf(req.GetConfig())
-		if err != nil {
-			return nil, err
-		}
 		if err := s.maySlack(ctx, got.GetConfig(), cfg); err != nil {
 			return nil, err
 		}
 		patch.Config = cfg
 	}
 
-	return s.TenantServiceServer.Patch(ctx, patch.Build())
+	return versioned(s.TenantServiceServer.Patch(ctx, patch.Build()))
 }
+
+// mayUpdateDeclared refuses, on a tenant a file declares, a change from a port
+// of what the file says, and lets the rest through.
+//
+// # What the file says
+//
+// Every other declared kind is the file's whole, because applying the file
+// writes the whole row -- *a key left out is empty* -- and a change made
+// anywhere else is put back at the next start (`declared.go`). A tenant's row
+// is that too, but for its `config`, whose keys the entry leaves out are left
+// as they are (#480): nothing puts those back, so they are not the file's, and
+// refusing them left a declared tenant's own administrator unable to change a
+// setting the file never mentions -- which, since a file that declares a
+// tenant's connection or host declares the tenant too (#622), was most
+// tenants a file touches.
+//
+// So the file's are its `name` and `desc` (said or empty, and written either
+// way), its `labels` (written whole, the file's label alone, whenever the row
+// is), and each key of `config` the entry says, which the row records in
+// [app.LabelDeclaredConfig] for any process to read. Its `alias` is the
+// file's too, and is no field of this verb ([coreTenant.Patch]). A declared
+// tenant without that label was written by a build before it, and every key
+// of its `config` is the file's until its next start writes the label.
+//
+// # An unchanged copy is no change
+//
+// A page sends the whole object back, so a field sent with the value it has is
+// not refused for being sent: a person's organisational fields are held the
+// same way (#368). One that changes is refused naming the field and the file,
+// as the whole row was.
+//
+// Not of the deployment in its own process -- the box, and what applies the
+// file -- whose every write passes, as [Core.mayWriteDeclared] says.
+func (s coreTenant) mayUpdateDeclared(ctx context.Context, got *app.Tenant, req *app.TenantUpdateRequest, cfg *app.TenantConfig) error {
+	labels := got.GetLabels()
+	from, ok := labels[declaredBy]
+	if !ok || inProcess(ctx) {
+		return nil
+	}
+	said := func(field string) error {
+		return status.Error(codes.FailedPrecondition, fmt.Sprintf(
+			"%s: this is declared in %s and is changed there, not here", field, from))
+	}
+
+	switch {
+	case req.HasName() && req.GetName() != got.GetName():
+		return said("name")
+	case req.HasDesc() && req.GetDesc() != got.GetDesc():
+		return said("desc")
+	// Empty is *left as it is*, as the write below reads it.
+	case len(req.GetLabels()) > 0 && !maps.Equal(req.GetLabels(), labels):
+		return said("labels")
+	}
+	if cfg == nil {
+		return nil
+	}
+
+	keys := configKeys
+	if v, ok := labels[app.LabelDeclaredConfig]; ok {
+		keys = strings.Split(v, ",")
+	}
+	was := got.GetConfig()
+	for _, k := range keys {
+		of, ok := configKey[k]
+		if ok && of(was) != of(cfg) {
+			return said("config." + k)
+		}
+	}
+
+	return nil
+}
+
+// configKeys is every key of a tenant's `config` as a file writes it, and
+// configKey each one's value as one comparable string: what
+// [app.LabelDeclaredConfig] lists, and how a change of one is told.
+// `password` has presence, so unset is not `true` (`tenant.ext.proto`).
+var (
+	configKeys = []string{"password", "front_door", "profile.fill", "profile.slack", "leave", "enrol", "routed_only"}
+	configKey  = map[string]func(*app.TenantConfig) string{
+		"password": func(c *app.TenantConfig) string {
+			if !c.HasPassword() {
+				return ""
+			}
+			return strconv.FormatBool(c.GetPassword())
+		},
+		"front_door":    func(c *app.TenantConfig) string { return c.GetFrontDoor() },
+		"profile.fill":  func(c *app.TenantConfig) string { return strconv.FormatBool(c.GetProfile().GetFill()) },
+		"profile.slack": func(c *app.TenantConfig) string { return c.GetProfile().GetSlackSecretRef() },
+		"leave":         func(c *app.TenantConfig) string { return strconv.FormatBool(c.GetLeave()) },
+		"enrol":         func(c *app.TenantConfig) string { return c.GetEnrol().String() },
+		"routed_only":   func(c *app.TenantConfig) string { return strconv.FormatBool(c.GetRoutedOnly()) },
+	}
+)
 
 // Patch is the general write, which no port serves and a command at the box
 // reaches (`roster tenant patch`), with the two things about a tenant's row
@@ -476,37 +578,19 @@ func (s living) Connection() app.ConnectionServiceServer {
 
 // NotErased is what is said to anybody who asks for a tenant to be erased:
 // that none is, and what ends one instead.
+//
+// `Tenant` has no `Erase` (`proto/ext/payday/tenant.ext.proto`). payday's
+// declares a hard one, a `DELETE` of the row, and every row of a tenant is
+// keyed to it, so it met a foreign key at every point of a tenant's life and
+// answered the database's words about that (#279). What was meant is one of
+// two acts with words of their own: closing, which is one row and is undone
+// ([coreTenant.Close]), and destroying, which forgets every person and
+// removes every other row, from a shell or a sweep (`server/forget`), and is
+// not reachable over the wire on purpose. So no server has the method, and
+// `roster tenant erase`, typed as every other entity's erase is, says this.
 const NotErased = "a tenant is not erased. It is closed, which shuts its people out and is undone while tenant.restore_within lasts " +
 	"(TenantService/Close; `roster tenant close @tenant`), and a closed one is destroyed by whoever runs this deployment, " +
 	"from a shell on the box (`roster forget @tenant`)"
-
-// Erase is not served: a tenant is not erased, by anybody, through any stack.
-//
-// # What it was
-//
-// `Tenant` declares a hard erase, and the generated one is a `DELETE` of the
-// row. Every row of a tenant is keyed to it, and `Add` makes a tenant with a
-// person and two roles; a destroyed one keeps the blank rows of its people.
-// So the delete met a foreign key at every point of a tenant's life, and what
-// a caller was answered was the database's own words about that: `Unknown`,
-// *FOREIGN KEY constraint failed*, `500` over HTTP. The gate refuses the
-// method in a sentence, so that was the answer wherever there is no gate --
-// `admin.addr`, and `roster tenant erase` at the box (#279).
-//
-// # Why it refuses rather than doing what was meant
-//
-// What was meant is one of two things, and they are different acts with
-// different words. Closing is one row and can be undone
-// ([coreTenant.Close]). Destroying forgets every person and removes every
-// other row, through ent and past every server, from a shell or a sweep
-// (`server/forget`): it is not reachable over the wire on purpose. A verb
-// called *erase* that did either would be the other one's surprise.
-//
-// `Unimplemented`, the gate's own code for it: this is not about who is
-// asking, and no credential changes it.
-func (s coreTenant) Erase(context.Context, *app.TenantRef) (*app.TenantEraseResponse, error) {
-	return nil, status.Error(codes.Unimplemented, NotErased)
-}
 
 // Everyverb is what the first role of a tenant is called, and EveryMethod is
 // what it holds.
@@ -526,7 +610,9 @@ const (
 	// Administers is what the first holder of a tenant is called. A name
 	// somebody can guess from outside, because a caller that has just made a
 	// tenant has to be able to name its administrator without being told.
-	Administers = "admin"
+	// The alias is defined in `rstr`, the package an app imports
+	// ([app.HolderAdministers]).
+	Administers = app.HolderAdministers
 )
 
 // Add is a tenant **and somebody who can administer it**.
@@ -590,56 +676,11 @@ func (s coreTenant) Add(ctx context.Context, req *app.TenantAddRequest) (*app.Te
 	}
 
 	var out *app.Tenant
-
-	// `below` and not `at.Tenant()`: the row is the write this layer is
-	// **in** the middle of, so sending it back through the layer would be
-	// this method calling itself. The three after it do go through, because
-	// each is a write the layer has rules about.
 	run := func(at app.Server, below app.TenantServiceServer) error {
-		t, err := below.Add(ctx, req)
-		if err != nil {
-			return err
-		}
-
-		h, err := at.Holder().Add(ctx, app.HolderAddRequest_builder{
-			Tenant: app.TenantRef_builder{Id: t.GetId()}.Build(),
-			Alias:  Administers,
-		}.Build())
-		if err != nil {
-			return err
-		}
-
-		r, err := at.Role().Add(ctx, app.RoleAddRequest_builder{
-			Tenant:  app.TenantRef_builder{Id: t.GetId()}.Build(),
-			Alias:   Everyverb,
-			Desc:    "Everything roster serves about this tenant, including what a later release adds.",
-			Methods: []string{EveryMethod},
-		}.Build())
-		if err != nil {
-			return err
-		}
-
-		if _, err := at.Binding().Add(ctx, app.BindingAddRequest_builder{
-			Role:   app.RoleRef_builder{Id: r.GetId()}.Build(),
-			Holder: app.HolderRef_builder{Id: h.GetId()}.Build(),
-		}.Build()); err != nil {
-			return err
-		}
-
-		// And what everybody of it does to their own account, which nobody is
-		// bound: see `own.go`.
-		if _, err := at.Role().Add(ctx, app.RoleAddRequest_builder{
-			Tenant:  app.TenantRef_builder{Id: t.GetId()}.Build(),
-			Alias:   Owns,
-			Desc:    "What somebody of this tenant does to their own account. Everybody holds it, over what is theirs; take a method out to turn it off for everybody.",
-			Methods: Owning,
-		}.Build()); err != nil {
-			return err
-		}
-
+		t, err := s.made(ctx, at, below, req)
 		out = t
 
-		return nil
+		return err
 	}
 
 	if s.drv == nil {
@@ -672,4 +713,70 @@ func (s coreTenant) Add(ctx context.Context, req *app.TenantAddRequest) (*app.Te
 	}
 
 	return out, nil
+}
+
+// made writes a tenant and what makes it whole: the row, through `below`, and
+// then [coreTenant.whole] through `at`.
+//
+// `below` and not `at.Tenant()` for the row: it is the write this layer is
+// **in** the middle of, so sending it back through the layer would be this
+// method calling itself. The four after it do go through, because each is a
+// write the layer has rules about.
+func (s coreTenant) made(ctx context.Context, at app.Server, below app.TenantServiceServer, req *app.TenantAddRequest) (*app.Tenant, error) {
+	t, err := below.Add(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.whole(ctx, at, t); err != nil {
+		return nil, err
+	}
+
+	return t, nil
+}
+
+// whole writes what makes the tenant `t` one somebody can administer --
+// `admin`, `everything`, the binding of the one to the other, and
+// `self-service` -- through `at`, and answers with `admin`'s identifier.
+//
+// [coreTenant.Add] writes them as the caller, through this layer, after the
+// row. [coreTenant.Provision] writes them as the deployment's own work, through
+// the server [Rules.Provisioning] hands it, after a row the caller wrote.
+func (s coreTenant) whole(ctx context.Context, at app.Server, t *app.Tenant) ([]byte, error) {
+	h, err := at.Holder().Add(ctx, app.HolderAddRequest_builder{
+		Tenant: app.TenantRef_builder{Id: t.GetId()}.Build(),
+		Alias:  Administers,
+	}.Build())
+	if err != nil {
+		return nil, err
+	}
+
+	r, err := at.Role().Add(ctx, app.RoleAddRequest_builder{
+		Tenant:  app.TenantRef_builder{Id: t.GetId()}.Build(),
+		Alias:   Everyverb,
+		Desc:    "Everything roster serves about this tenant, including what a later release adds.",
+		Methods: []string{EveryMethod},
+	}.Build())
+	if err != nil {
+		return nil, err
+	}
+
+	if _, err := at.Binding().Add(ctx, app.BindingAddRequest_builder{
+		Role:   app.RoleRef_builder{Id: r.GetId()}.Build(),
+		Holder: app.HolderRef_builder{Id: h.GetId()}.Build(),
+	}.Build()); err != nil {
+		return nil, err
+	}
+
+	// And what everybody of it does to their own account, which nobody is
+	// bound: see `own.go`.
+	if _, err := at.Role().Add(ctx, app.RoleAddRequest_builder{
+		Tenant:  app.TenantRef_builder{Id: t.GetId()}.Build(),
+		Alias:   Owns,
+		Desc:    "What somebody of this tenant does to their own account. Everybody holds it, over what is theirs; take a method out to turn it off for everybody.",
+		Methods: Owning,
+	}.Build()); err != nil {
+		return nil, err
+	}
+
+	return h.GetId(), nil
 }

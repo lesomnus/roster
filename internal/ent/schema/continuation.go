@@ -26,13 +26,13 @@ func (Continuation) Fields() []ent.Field {
 			Optional(),
 		field.Bytes("secret").
 			Immutable(),
-		field.Bytes("issuer").
+		field.Bytes("issued_to").
 			Immutable(),
 		field.Uuid("metered_by").
 			Nillable().
 			Immutable().
 			Optional(),
-		field.Time("date_expires").
+		field.Time("date_expired").
 			Nillable().
 			Immutable().
 			Optional(),

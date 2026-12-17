@@ -7,7 +7,7 @@
 package rstr
 
 import (
-	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
+	_ "github.com/protobuf-orm/protobuf-orm/ormpb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -29,9 +29,10 @@ type LinkAddRequest struct {
 	xxx_hidden_Email       *EmailRef              `protobuf:"bytes,12,opt,name=email"`
 	xxx_hidden_At          string                 `protobuf:"bytes,8,opt,name=at"`
 	xxx_hidden_Leave       bool                   `protobuf:"varint,16,opt,name=leave"`
+	xxx_hidden_Invite      bool                   `protobuf:"varint,17,opt,name=invite"`
 	xxx_hidden_Secret      []byte                 `protobuf:"bytes,9,opt,name=secret"`
-	xxx_hidden_Issuer      []byte                 `protobuf:"bytes,10,opt,name=issuer"`
-	xxx_hidden_DateExpires *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_IssuedTo    []byte                 `protobuf:"bytes,10,opt,name=issued_to,json=issuedTo"`
+	xxx_hidden_DateExpired *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expired,json=dateExpired"`
 	xxx_hidden_DateCreated *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
@@ -99,6 +100,13 @@ func (x *LinkAddRequest) GetLeave() bool {
 	return false
 }
 
+func (x *LinkAddRequest) GetInvite() bool {
+	if x != nil {
+		return x.xxx_hidden_Invite
+	}
+	return false
+}
+
 func (x *LinkAddRequest) GetSecret() []byte {
 	if x != nil {
 		return x.xxx_hidden_Secret
@@ -106,16 +114,16 @@ func (x *LinkAddRequest) GetSecret() []byte {
 	return nil
 }
 
-func (x *LinkAddRequest) GetIssuer() []byte {
+func (x *LinkAddRequest) GetIssuedTo() []byte {
 	if x != nil {
-		return x.xxx_hidden_Issuer
+		return x.xxx_hidden_IssuedTo
 	}
 	return nil
 }
 
-func (x *LinkAddRequest) GetDateExpires() *timestamppb.Timestamp {
+func (x *LinkAddRequest) GetDateExpired() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return nil
 }
@@ -132,7 +140,7 @@ func (x *LinkAddRequest) SetId(v []byte) {
 		v = []byte{}
 	}
 	x.xxx_hidden_Id = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 10)
 }
 
 func (x *LinkAddRequest) SetHolder(v *HolderRef) {
@@ -149,7 +157,12 @@ func (x *LinkAddRequest) SetAt(v string) {
 
 func (x *LinkAddRequest) SetLeave(v bool) {
 	x.xxx_hidden_Leave = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 10)
+}
+
+func (x *LinkAddRequest) SetInvite(v bool) {
+	x.xxx_hidden_Invite = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 10)
 }
 
 func (x *LinkAddRequest) SetSecret(v []byte) {
@@ -159,15 +172,15 @@ func (x *LinkAddRequest) SetSecret(v []byte) {
 	x.xxx_hidden_Secret = v
 }
 
-func (x *LinkAddRequest) SetIssuer(v []byte) {
+func (x *LinkAddRequest) SetIssuedTo(v []byte) {
 	if v == nil {
 		v = []byte{}
 	}
-	x.xxx_hidden_Issuer = v
+	x.xxx_hidden_IssuedTo = v
 }
 
-func (x *LinkAddRequest) SetDateExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateExpires = v
+func (x *LinkAddRequest) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
 }
 
 func (x *LinkAddRequest) SetDateCreated(v *timestamppb.Timestamp) {
@@ -202,11 +215,18 @@ func (x *LinkAddRequest) HasLeave() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
 }
 
-func (x *LinkAddRequest) HasDateExpires() bool {
+func (x *LinkAddRequest) HasInvite() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateExpires != nil
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
+}
+
+func (x *LinkAddRequest) HasDateExpired() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateExpired != nil
 }
 
 func (x *LinkAddRequest) HasDateCreated() bool {
@@ -234,8 +254,13 @@ func (x *LinkAddRequest) ClearLeave() {
 	x.xxx_hidden_Leave = false
 }
 
-func (x *LinkAddRequest) ClearDateExpires() {
-	x.xxx_hidden_DateExpires = nil
+func (x *LinkAddRequest) ClearInvite() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	x.xxx_hidden_Invite = false
+}
+
+func (x *LinkAddRequest) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
 }
 
 func (x *LinkAddRequest) ClearDateCreated() {
@@ -250,9 +275,10 @@ type LinkAddRequest_builder struct {
 	Email       *EmailRef
 	At          string
 	Leave       *bool
+	Invite      *bool
 	Secret      []byte
-	Issuer      []byte
-	DateExpires *timestamppb.Timestamp
+	IssuedTo    []byte
+	DateExpired *timestamppb.Timestamp
 	DateCreated *timestamppb.Timestamp
 }
 
@@ -261,19 +287,23 @@ func (b0 LinkAddRequest_builder) Build() *LinkAddRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 10)
 		x.xxx_hidden_Id = b.Id
 	}
 	x.xxx_hidden_Holder = b.Holder
 	x.xxx_hidden_Email = b.Email
 	x.xxx_hidden_At = b.At
 	if b.Leave != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 10)
 		x.xxx_hidden_Leave = *b.Leave
 	}
+	if b.Invite != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 10)
+		x.xxx_hidden_Invite = *b.Invite
+	}
 	x.xxx_hidden_Secret = b.Secret
-	x.xxx_hidden_Issuer = b.Issuer
-	x.xxx_hidden_DateExpires = b.DateExpires
+	x.xxx_hidden_IssuedTo = b.IssuedTo
+	x.xxx_hidden_DateExpired = b.DateExpired
 	x.xxx_hidden_DateCreated = b.DateCreated
 	return m0
 }
@@ -547,9 +577,10 @@ type LinkSelect struct {
 	xxx_hidden_Email       *EmailSelect           `protobuf:"bytes,12,opt,name=email"`
 	xxx_hidden_At          bool                   `protobuf:"varint,8,opt,name=at"`
 	xxx_hidden_Leave       bool                   `protobuf:"varint,16,opt,name=leave"`
+	xxx_hidden_Invite      bool                   `protobuf:"varint,17,opt,name=invite"`
 	xxx_hidden_Secret      bool                   `protobuf:"varint,9,opt,name=secret"`
-	xxx_hidden_Issuer      bool                   `protobuf:"varint,10,opt,name=issuer"`
-	xxx_hidden_DateExpires bool                   `protobuf:"varint,11,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_IssuedTo    bool                   `protobuf:"varint,10,opt,name=issued_to,json=issuedTo"`
+	xxx_hidden_DateExpired bool                   `protobuf:"varint,11,opt,name=date_expired,json=dateExpired"`
 	xxx_hidden_DateUpdated bool                   `protobuf:"varint,13,opt,name=date_updated,json=dateUpdated"`
 	xxx_hidden_DateErased  bool                   `protobuf:"varint,14,opt,name=date_erased,json=dateErased"`
 	xxx_hidden_DateCreated bool                   `protobuf:"varint,15,opt,name=date_created,json=dateCreated"`
@@ -619,6 +650,13 @@ func (x *LinkSelect) GetLeave() bool {
 	return false
 }
 
+func (x *LinkSelect) GetInvite() bool {
+	if x != nil {
+		return x.xxx_hidden_Invite
+	}
+	return false
+}
+
 func (x *LinkSelect) GetSecret() bool {
 	if x != nil {
 		return x.xxx_hidden_Secret
@@ -626,16 +664,16 @@ func (x *LinkSelect) GetSecret() bool {
 	return false
 }
 
-func (x *LinkSelect) GetIssuer() bool {
+func (x *LinkSelect) GetIssuedTo() bool {
 	if x != nil {
-		return x.xxx_hidden_Issuer
+		return x.xxx_hidden_IssuedTo
 	}
 	return false
 }
 
-func (x *LinkSelect) GetDateExpires() bool {
+func (x *LinkSelect) GetDateExpired() bool {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return false
 }
@@ -663,7 +701,7 @@ func (x *LinkSelect) GetDateCreated() bool {
 
 func (x *LinkSelect) SetAll(v bool) {
 	x.xxx_hidden_All = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 12)
 }
 
 func (x *LinkSelect) SetHolder(v *HolderSelect) {
@@ -676,42 +714,47 @@ func (x *LinkSelect) SetEmail(v *EmailSelect) {
 
 func (x *LinkSelect) SetAt(v bool) {
 	x.xxx_hidden_At = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 12)
 }
 
 func (x *LinkSelect) SetLeave(v bool) {
 	x.xxx_hidden_Leave = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 12)
+}
+
+func (x *LinkSelect) SetInvite(v bool) {
+	x.xxx_hidden_Invite = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 12)
 }
 
 func (x *LinkSelect) SetSecret(v bool) {
 	x.xxx_hidden_Secret = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 12)
 }
 
-func (x *LinkSelect) SetIssuer(v bool) {
-	x.xxx_hidden_Issuer = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 11)
+func (x *LinkSelect) SetIssuedTo(v bool) {
+	x.xxx_hidden_IssuedTo = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 12)
 }
 
-func (x *LinkSelect) SetDateExpires(v bool) {
-	x.xxx_hidden_DateExpires = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 11)
+func (x *LinkSelect) SetDateExpired(v bool) {
+	x.xxx_hidden_DateExpired = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 12)
 }
 
 func (x *LinkSelect) SetDateUpdated(v bool) {
 	x.xxx_hidden_DateUpdated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 12)
 }
 
 func (x *LinkSelect) SetDateErased(v bool) {
 	x.xxx_hidden_DateErased = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 12)
 }
 
 func (x *LinkSelect) SetDateCreated(v bool) {
 	x.xxx_hidden_DateCreated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 12)
 }
 
 func (x *LinkSelect) HasAll() bool {
@@ -749,46 +792,53 @@ func (x *LinkSelect) HasLeave() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
 }
 
-func (x *LinkSelect) HasSecret() bool {
+func (x *LinkSelect) HasInvite() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
 }
 
-func (x *LinkSelect) HasIssuer() bool {
+func (x *LinkSelect) HasSecret() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
 }
 
-func (x *LinkSelect) HasDateExpires() bool {
+func (x *LinkSelect) HasIssuedTo() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
 }
 
-func (x *LinkSelect) HasDateUpdated() bool {
+func (x *LinkSelect) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 8)
 }
 
-func (x *LinkSelect) HasDateErased() bool {
+func (x *LinkSelect) HasDateUpdated() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 9)
 }
 
-func (x *LinkSelect) HasDateCreated() bool {
+func (x *LinkSelect) HasDateErased() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 10)
+}
+
+func (x *LinkSelect) HasDateCreated() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 11)
 }
 
 func (x *LinkSelect) ClearAll() {
@@ -814,33 +864,38 @@ func (x *LinkSelect) ClearLeave() {
 	x.xxx_hidden_Leave = false
 }
 
-func (x *LinkSelect) ClearSecret() {
+func (x *LinkSelect) ClearInvite() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	x.xxx_hidden_Invite = false
+}
+
+func (x *LinkSelect) ClearSecret() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
 	x.xxx_hidden_Secret = false
 }
 
-func (x *LinkSelect) ClearIssuer() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
-	x.xxx_hidden_Issuer = false
+func (x *LinkSelect) ClearIssuedTo() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
+	x.xxx_hidden_IssuedTo = false
 }
 
-func (x *LinkSelect) ClearDateExpires() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
-	x.xxx_hidden_DateExpires = false
+func (x *LinkSelect) ClearDateExpired() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 8)
+	x.xxx_hidden_DateExpired = false
 }
 
 func (x *LinkSelect) ClearDateUpdated() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 8)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
 	x.xxx_hidden_DateUpdated = false
 }
 
 func (x *LinkSelect) ClearDateErased() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 10)
 	x.xxx_hidden_DateErased = false
 }
 
 func (x *LinkSelect) ClearDateCreated() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 10)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 11)
 	x.xxx_hidden_DateCreated = false
 }
 
@@ -852,9 +907,10 @@ type LinkSelect_builder struct {
 	Email       *EmailSelect
 	At          *bool
 	Leave       *bool
+	Invite      *bool
 	Secret      *bool
-	Issuer      *bool
-	DateExpires *bool
+	IssuedTo    *bool
+	DateExpired *bool
 	DateUpdated *bool
 	DateErased  *bool
 	DateCreated *bool
@@ -865,273 +921,47 @@ func (b0 LinkSelect_builder) Build() *LinkSelect {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.All != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 12)
 		x.xxx_hidden_All = *b.All
 	}
 	x.xxx_hidden_Holder = b.Holder
 	x.xxx_hidden_Email = b.Email
 	if b.At != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 12)
 		x.xxx_hidden_At = *b.At
 	}
 	if b.Leave != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 12)
 		x.xxx_hidden_Leave = *b.Leave
 	}
+	if b.Invite != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 12)
+		x.xxx_hidden_Invite = *b.Invite
+	}
 	if b.Secret != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 12)
 		x.xxx_hidden_Secret = *b.Secret
 	}
-	if b.Issuer != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 11)
-		x.xxx_hidden_Issuer = *b.Issuer
+	if b.IssuedTo != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 12)
+		x.xxx_hidden_IssuedTo = *b.IssuedTo
 	}
-	if b.DateExpires != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 11)
-		x.xxx_hidden_DateExpires = *b.DateExpires
+	if b.DateExpired != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 12)
+		x.xxx_hidden_DateExpired = *b.DateExpired
 	}
 	if b.DateUpdated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 12)
 		x.xxx_hidden_DateUpdated = *b.DateUpdated
 	}
 	if b.DateErased != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 12)
 		x.xxx_hidden_DateErased = *b.DateErased
 	}
 	if b.DateCreated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 12)
 		x.xxx_hidden_DateCreated = *b.DateCreated
 	}
-	return m0
-}
-
-type LinkPatchRequest struct {
-	state                       protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref              *LinkRef               `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_DateUpdated      *timestamppb.Timestamp `protobuf:"bytes,26,opt,name=date_updated,json=dateUpdated"`
-	xxx_hidden_DateUpdatedForce bool                   `protobuf:"varint,27,opt,name=date_updated_force,json=dateUpdatedForce"`
-	XXX_raceDetectHookData      protoimpl.RaceDetectHookData
-	XXX_presence                [1]uint32
-	unknownFields               protoimpl.UnknownFields
-	sizeCache                   protoimpl.SizeCache
-}
-
-func (x *LinkPatchRequest) Reset() {
-	*x = LinkPatchRequest{}
-	mi := &file_app_link_svc_g_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *LinkPatchRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*LinkPatchRequest) ProtoMessage() {}
-
-func (x *LinkPatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_link_svc_g_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *LinkPatchRequest) GetRef() *LinkRef {
-	if x != nil {
-		return x.xxx_hidden_Ref
-	}
-	return nil
-}
-
-func (x *LinkPatchRequest) GetDateUpdated() *timestamppb.Timestamp {
-	if x != nil {
-		return x.xxx_hidden_DateUpdated
-	}
-	return nil
-}
-
-func (x *LinkPatchRequest) GetDateUpdatedForce() bool {
-	if x != nil {
-		return x.xxx_hidden_DateUpdatedForce
-	}
-	return false
-}
-
-func (x *LinkPatchRequest) SetRef(v *LinkRef) {
-	x.xxx_hidden_Ref = v
-}
-
-func (x *LinkPatchRequest) SetDateUpdated(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateUpdated = v
-}
-
-func (x *LinkPatchRequest) SetDateUpdatedForce(v bool) {
-	x.xxx_hidden_DateUpdatedForce = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 3)
-}
-
-func (x *LinkPatchRequest) HasRef() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Ref != nil
-}
-
-func (x *LinkPatchRequest) HasDateUpdated() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_DateUpdated != nil
-}
-
-func (x *LinkPatchRequest) HasDateUpdatedForce() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
-}
-
-func (x *LinkPatchRequest) ClearRef() {
-	x.xxx_hidden_Ref = nil
-}
-
-func (x *LinkPatchRequest) ClearDateUpdated() {
-	x.xxx_hidden_DateUpdated = nil
-}
-
-func (x *LinkPatchRequest) ClearDateUpdatedForce() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
-	x.xxx_hidden_DateUpdatedForce = false
-}
-
-type LinkPatchRequest_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	Ref *LinkRef
-	// The version this update requires the stored date_updated to be.
-	// It is a precondition, not a write: the update applies only if the row
-	// still holds this value, and the server stamps the new version itself.
-	// Setting it together with date_updated_force is an error --
-	// the version is the token every client's compare-and-swap is measured
-	// against, so it is not the caller's to choose.
-	DateUpdated *timestamppb.Timestamp
-	// Update whatever the stored date_updated is, with no precondition.
-	// The server still stamps a new version, so other clients' tokens are
-	// invalidated as usual; this declines the check for THIS update only.
-	// One of date_updated or this must be set. An omitted version is
-	// refused rather than assumed, because an unset field cannot be told
-	// apart from a caller who never considered locking at all.
-	DateUpdatedForce *bool
-}
-
-func (b0 LinkPatchRequest_builder) Build() *LinkPatchRequest {
-	m0 := &LinkPatchRequest{}
-	b, x := &b0, m0
-	_, _ = b, x
-	x.xxx_hidden_Ref = b.Ref
-	x.xxx_hidden_DateUpdated = b.DateUpdated
-	if b.DateUpdatedForce != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 3)
-		x.xxx_hidden_DateUpdatedForce = *b.DateUpdatedForce
-	}
-	return m0
-}
-
-type LinkApplyRequest struct {
-	state            protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref   *LinkRef               `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_Patch *patchpb.Patch         `protobuf:"bytes,2,opt,name=patch"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *LinkApplyRequest) Reset() {
-	*x = LinkApplyRequest{}
-	mi := &file_app_link_svc_g_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *LinkApplyRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*LinkApplyRequest) ProtoMessage() {}
-
-func (x *LinkApplyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_link_svc_g_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *LinkApplyRequest) GetRef() *LinkRef {
-	if x != nil {
-		return x.xxx_hidden_Ref
-	}
-	return nil
-}
-
-func (x *LinkApplyRequest) GetPatch() *patchpb.Patch {
-	if x != nil {
-		return x.xxx_hidden_Patch
-	}
-	return nil
-}
-
-func (x *LinkApplyRequest) SetRef(v *LinkRef) {
-	x.xxx_hidden_Ref = v
-}
-
-func (x *LinkApplyRequest) SetPatch(v *patchpb.Patch) {
-	x.xxx_hidden_Patch = v
-}
-
-func (x *LinkApplyRequest) HasRef() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Ref != nil
-}
-
-func (x *LinkApplyRequest) HasPatch() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Patch != nil
-}
-
-func (x *LinkApplyRequest) ClearRef() {
-	x.xxx_hidden_Ref = nil
-}
-
-func (x *LinkApplyRequest) ClearPatch() {
-	x.xxx_hidden_Patch = nil
-}
-
-type LinkApplyRequest_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	Ref   *LinkRef
-	Patch *patchpb.Patch
-}
-
-func (b0 LinkApplyRequest_builder) Build() *LinkApplyRequest {
-	m0 := &LinkApplyRequest{}
-	b, x := &b0, m0
-	_, _ = b, x
-	x.xxx_hidden_Ref = b.Ref
-	x.xxx_hidden_Patch = b.Patch
 	return m0
 }
 
@@ -1146,7 +976,7 @@ type LinkEraseResponse struct {
 
 func (x *LinkEraseResponse) Reset() {
 	*x = LinkEraseResponse{}
-	mi := &file_app_link_svc_g_proto_msgTypes[6]
+	mi := &file_app_link_svc_g_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1158,7 +988,7 @@ func (x *LinkEraseResponse) String() string {
 func (*LinkEraseResponse) ProtoMessage() {}
 
 func (x *LinkEraseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_link_svc_g_proto_msgTypes[6]
+	mi := &file_app_link_svc_g_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1221,13 +1051,14 @@ type LinkListRequest struct {
 	xxx_hidden_Size    int32                  `protobuf:"varint,2,opt,name=size"`
 	xxx_hidden_After   string                 `protobuf:"bytes,3,opt,name=after"`
 	xxx_hidden_Reverse bool                   `protobuf:"varint,4,opt,name=reverse"`
+	xxx_hidden_Select  *LinkSelect            `protobuf:"bytes,6,opt,name=select"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *LinkListRequest) Reset() {
 	*x = LinkListRequest{}
-	mi := &file_app_link_svc_g_proto_msgTypes[7]
+	mi := &file_app_link_svc_g_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1239,7 +1070,7 @@ func (x *LinkListRequest) String() string {
 func (*LinkListRequest) ProtoMessage() {}
 
 func (x *LinkListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_link_svc_g_proto_msgTypes[7]
+	mi := &file_app_link_svc_g_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1280,6 +1111,13 @@ func (x *LinkListRequest) GetReverse() bool {
 	return false
 }
 
+func (x *LinkListRequest) GetSelect() *LinkSelect {
+	if x != nil {
+		return x.xxx_hidden_Select
+	}
+	return nil
+}
+
 func (x *LinkListRequest) SetFilters(v []*LinkFilter) {
 	x.xxx_hidden_Filters = &v
 }
@@ -1294,6 +1132,21 @@ func (x *LinkListRequest) SetAfter(v string) {
 
 func (x *LinkListRequest) SetReverse(v bool) {
 	x.xxx_hidden_Reverse = v
+}
+
+func (x *LinkListRequest) SetSelect(v *LinkSelect) {
+	x.xxx_hidden_Select = v
+}
+
+func (x *LinkListRequest) HasSelect() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Select != nil
+}
+
+func (x *LinkListRequest) ClearSelect() {
+	x.xxx_hidden_Select = nil
 }
 
 type LinkListRequest_builder struct {
@@ -1316,6 +1169,15 @@ type LinkListRequest_builder struct {
 	// from the other end. A cursor is of the way it was read, so the next page
 	// carries on that way, and one of the other way is refused.
 	Reverse bool
+	// Which fields of each row to answer with, and which edges filled and how
+	// deep, as a Get's select says it. Unset is what a list answers without
+	// one. Each row is read as a Get of it with this select would read it, each
+	// edge through what the caller may see of its entity; a list costs one
+	// read for the rows and one for each edge selected, at any depth, however
+	// many rows the page holds.
+	//
+	// Field 6 in every entity: 5 is the order's, declared or not.
+	Select *LinkSelect
 }
 
 func (b0 LinkListRequest_builder) Build() *LinkListRequest {
@@ -1326,6 +1188,7 @@ func (b0 LinkListRequest_builder) Build() *LinkListRequest {
 	x.xxx_hidden_Size = b.Size
 	x.xxx_hidden_After = b.After
 	x.xxx_hidden_Reverse = b.Reverse
+	x.xxx_hidden_Select = b.Select
 	return m0
 }
 
@@ -1339,7 +1202,7 @@ type LinkListResponse struct {
 
 func (x *LinkListResponse) Reset() {
 	*x = LinkListResponse{}
-	mi := &file_app_link_svc_g_proto_msgTypes[8]
+	mi := &file_app_link_svc_g_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1351,7 +1214,7 @@ func (x *LinkListResponse) String() string {
 func (*LinkListResponse) ProtoMessage() {}
 
 func (x *LinkListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_link_svc_g_proto_msgTypes[8]
+	mi := &file_app_link_svc_g_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1410,15 +1273,16 @@ func (b0 LinkListResponse_builder) Build() *LinkListResponse {
 }
 
 type LinkFilter struct {
-	state          protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref *LinkRef               `protobuf:"bytes,1,opt,name=ref"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Ref    *LinkRef               `protobuf:"bytes,1,opt,name=ref"`
+	xxx_hidden_Holder *HolderRef             `protobuf:"bytes,2,opt,name=holder"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *LinkFilter) Reset() {
 	*x = LinkFilter{}
-	mi := &file_app_link_svc_g_proto_msgTypes[9]
+	mi := &file_app_link_svc_g_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1430,7 +1294,7 @@ func (x *LinkFilter) String() string {
 func (*LinkFilter) ProtoMessage() {}
 
 func (x *LinkFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_app_link_svc_g_proto_msgTypes[9]
+	mi := &file_app_link_svc_g_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1448,8 +1312,19 @@ func (x *LinkFilter) GetRef() *LinkRef {
 	return nil
 }
 
+func (x *LinkFilter) GetHolder() *HolderRef {
+	if x != nil {
+		return x.xxx_hidden_Holder
+	}
+	return nil
+}
+
 func (x *LinkFilter) SetRef(v *LinkRef) {
 	x.xxx_hidden_Ref = v
+}
+
+func (x *LinkFilter) SetHolder(v *HolderRef) {
+	x.xxx_hidden_Holder = v
 }
 
 func (x *LinkFilter) HasRef() bool {
@@ -1459,14 +1334,26 @@ func (x *LinkFilter) HasRef() bool {
 	return x.xxx_hidden_Ref != nil
 }
 
+func (x *LinkFilter) HasHolder() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Holder != nil
+}
+
 func (x *LinkFilter) ClearRef() {
 	x.xxx_hidden_Ref = nil
+}
+
+func (x *LinkFilter) ClearHolder() {
+	x.xxx_hidden_Holder = nil
 }
 
 type LinkFilter_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	Ref *LinkRef
+	Ref    *LinkRef
+	Holder *HolderRef
 }
 
 func (b0 LinkFilter_builder) Build() *LinkFilter {
@@ -1474,6 +1361,7 @@ func (b0 LinkFilter_builder) Build() *LinkFilter {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Ref = b.Ref
+	x.xxx_hidden_Holder = b.Holder
 	return m0
 }
 
@@ -1481,25 +1369,26 @@ var File_app_link_svc_g_proto protoreflect.FileDescriptor
 
 const file_app_link_svc_g_proto_rawDesc = "" +
 	"\n" +
-	"\x14app/link_svc.g.proto\x12\x06roster\x1a\x15app/email_svc.g.proto\x1a\x0eapp/link.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x11patch/patch.proto\x1a roster/payday/holder_svc.g.proto\"\xdc\x02\n" +
-	"\x0eLinkAddRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\fR\x02id\x12)\n" +
+	"\x14app/link_svc.g.proto\x12\x06roster\x1a\x15app/email_svc.g.proto\x1a\x0eapp/link.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a roster/payday/holder_svc.g.proto\"\x81\x03\n" +
+	"\x0eLinkAddRequest\x12\x16\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@R\x02id\x12)\n" +
 	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\x12&\n" +
 	"\x05email\x18\f \x01(\v2\x10.roster.EmailRefR\x05email\x12\x15\n" +
 	"\x02at\x18\b \x01(\tB\x05\xaa\x01\x02\b\x02R\x02at\x12\x14\n" +
-	"\x05leave\x18\x10 \x01(\bR\x05leave\x12\x1d\n" +
-	"\x06secret\x18\t \x01(\fB\x05\xaa\x01\x02\b\x02R\x06secret\x12\x1d\n" +
-	"\x06issuer\x18\n" +
-	" \x01(\fB\x05\xaa\x01\x02\b\x02R\x06issuer\x12=\n" +
-	"\fdate_expires\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpires\x12=\n" +
+	"\x05leave\x18\x10 \x01(\bR\x05leave\x12\x16\n" +
+	"\x06invite\x18\x11 \x01(\bR\x06invite\x12\x1d\n" +
+	"\x06secret\x18\t \x01(\fB\x05\xaa\x01\x02\b\x02R\x06secret\x12\"\n" +
+	"\tissued_to\x18\n" +
+	" \x01(\fB\x05\xaa\x01\x02\b\x02R\bissuedTo\x12=\n" +
+	"\fdate_expired\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\x12=\n" +
 	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vdateCreated\"_\n" +
 	"\x0eLinkGetRequest\x12!\n" +
 	"\x03ref\x18\x01 \x01(\v2\x0f.roster.LinkRefR\x03ref\x12*\n" +
-	"\x06select\x18\x02 \x01(\v2\x12.roster.LinkSelectR\x06select\"<\n" +
-	"\aLinkRef\x12\x10\n" +
-	"\x02id\x18\x01 \x01(\fH\x00R\x02id\x12\x18\n" +
+	"\x06select\x18\x02 \x01(\v2\x12.roster.LinkSelectR\x06select\"D\n" +
+	"\aLinkRef\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@H\x00R\x02id\x12\x18\n" +
 	"\x06secret\x18\t \x01(\fH\x00R\x06secretB\x05\n" +
-	"\x03key\"\xd7\x02\n" +
+	"\x03key\"\xf4\x02\n" +
 	"\n" +
 	"LinkSelect\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\x12,\n" +
@@ -1507,95 +1396,80 @@ const file_app_link_svc_g_proto_rawDesc = "" +
 	"\x05email\x18\f \x01(\v2\x13.roster.EmailSelectR\x05email\x12\x0e\n" +
 	"\x02at\x18\b \x01(\bR\x02at\x12\x14\n" +
 	"\x05leave\x18\x10 \x01(\bR\x05leave\x12\x16\n" +
-	"\x06secret\x18\t \x01(\bR\x06secret\x12\x16\n" +
-	"\x06issuer\x18\n" +
-	" \x01(\bR\x06issuer\x12!\n" +
-	"\fdate_expires\x18\v \x01(\bR\vdateExpires\x12!\n" +
+	"\x06invite\x18\x11 \x01(\bR\x06invite\x12\x16\n" +
+	"\x06secret\x18\t \x01(\bR\x06secret\x12\x1b\n" +
+	"\tissued_to\x18\n" +
+	" \x01(\bR\bissuedTo\x12!\n" +
+	"\fdate_expired\x18\v \x01(\bR\vdateExpired\x12!\n" +
 	"\fdate_updated\x18\r \x01(\bR\vdateUpdated\x12\x1f\n" +
 	"\vdate_erased\x18\x0e \x01(\bR\n" +
 	"dateErased\x12!\n" +
-	"\fdate_created\x18\x0f \x01(\bR\vdateCreated\"\xa2\x01\n" +
-	"\x10LinkPatchRequest\x12!\n" +
-	"\x03ref\x18\x01 \x01(\v2\x0f.roster.LinkRefR\x03ref\x12=\n" +
-	"\fdate_updated\x18\x1a \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12,\n" +
-	"\x12date_updated_force\x18\x1b \x01(\bR\x10dateUpdatedForce\"Y\n" +
-	"\x10LinkApplyRequest\x12!\n" +
-	"\x03ref\x18\x01 \x01(\v2\x0f.roster.LinkRefR\x03ref\x12\"\n" +
-	"\x05patch\x18\x02 \x01(\v2\f.patch.PatchR\x05patch\"+\n" +
+	"\fdate_created\x18\x0f \x01(\bR\vdateCreated\"+\n" +
 	"\x11LinkEraseResponse\x12\x16\n" +
-	"\x06erased\x18\x01 \x01(\bR\x06erased\"\x98\x01\n" +
+	"\x06erased\x18\x01 \x01(\bR\x06erased\"\xc4\x01\n" +
 	"\x0fLinkListRequest\x12,\n" +
 	"\afilters\x18\x01 \x03(\v2\x12.roster.LinkFilterR\afilters\x12\x19\n" +
 	"\x04size\x18\x02 \x01(\x05B\x05\xaa\x01\x02\b\x02R\x04size\x12\x1b\n" +
 	"\x05after\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05after\x12\x1f\n" +
-	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\"Q\n" +
+	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\x12*\n" +
+	"\x06select\x18\x06 \x01(\v2\x12.roster.LinkSelectR\x06select\"Q\n" +
 	"\x10LinkListResponse\x12\"\n" +
 	"\x05items\x18\x01 \x03(\v2\f.roster.LinkR\x05items\x12\x19\n" +
-	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"/\n" +
+	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"Z\n" +
 	"\n" +
 	"LinkFilter\x12!\n" +
-	"\x03ref\x18\x01 \x01(\v2\x0f.roster.LinkRefR\x03ref2\xb9\x02\n" +
+	"\x03ref\x18\x01 \x01(\v2\x0f.roster.LinkRefR\x03ref\x12)\n" +
+	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder2\xd7\x01\n" +
 	"\vLinkService\x12+\n" +
 	"\x03Add\x12\x16.roster.LinkAddRequest\x1a\f.roster.Link\x12+\n" +
-	"\x03Get\x12\x16.roster.LinkGetRequest\x1a\f.roster.Link\x12/\n" +
-	"\x05Patch\x12\x18.roster.LinkPatchRequest\x1a\f.roster.Link\x12/\n" +
-	"\x05Apply\x12\x18.roster.LinkApplyRequest\x1a\f.roster.Link\x123\n" +
+	"\x03Get\x12\x16.roster.LinkGetRequest\x1a\f.roster.Link\x123\n" +
 	"\x05Erase\x12\x0f.roster.LinkRef\x1a\x19.roster.LinkEraseResponse\x129\n" +
 	"\x04List\x12\x17.roster.LinkListRequest\x1a\x18.roster.LinkListResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
-var file_app_link_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_app_link_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_app_link_svc_g_proto_goTypes = []any{
 	(*LinkAddRequest)(nil),        // 0: roster.LinkAddRequest
 	(*LinkGetRequest)(nil),        // 1: roster.LinkGetRequest
 	(*LinkRef)(nil),               // 2: roster.LinkRef
 	(*LinkSelect)(nil),            // 3: roster.LinkSelect
-	(*LinkPatchRequest)(nil),      // 4: roster.LinkPatchRequest
-	(*LinkApplyRequest)(nil),      // 5: roster.LinkApplyRequest
-	(*LinkEraseResponse)(nil),     // 6: roster.LinkEraseResponse
-	(*LinkListRequest)(nil),       // 7: roster.LinkListRequest
-	(*LinkListResponse)(nil),      // 8: roster.LinkListResponse
-	(*LinkFilter)(nil),            // 9: roster.LinkFilter
-	(*HolderRef)(nil),             // 10: roster.HolderRef
-	(*EmailRef)(nil),              // 11: roster.EmailRef
-	(*timestamppb.Timestamp)(nil), // 12: google.protobuf.Timestamp
-	(*HolderSelect)(nil),          // 13: roster.HolderSelect
-	(*EmailSelect)(nil),           // 14: roster.EmailSelect
-	(*patchpb.Patch)(nil),         // 15: patch.Patch
-	(*Link)(nil),                  // 16: roster.Link
+	(*LinkEraseResponse)(nil),     // 4: roster.LinkEraseResponse
+	(*LinkListRequest)(nil),       // 5: roster.LinkListRequest
+	(*LinkListResponse)(nil),      // 6: roster.LinkListResponse
+	(*LinkFilter)(nil),            // 7: roster.LinkFilter
+	(*HolderRef)(nil),             // 8: roster.HolderRef
+	(*EmailRef)(nil),              // 9: roster.EmailRef
+	(*timestamppb.Timestamp)(nil), // 10: google.protobuf.Timestamp
+	(*HolderSelect)(nil),          // 11: roster.HolderSelect
+	(*EmailSelect)(nil),           // 12: roster.EmailSelect
+	(*Link)(nil),                  // 13: roster.Link
 }
 var file_app_link_svc_g_proto_depIdxs = []int32{
-	10, // 0: roster.LinkAddRequest.holder:type_name -> roster.HolderRef
-	11, // 1: roster.LinkAddRequest.email:type_name -> roster.EmailRef
-	12, // 2: roster.LinkAddRequest.date_expires:type_name -> google.protobuf.Timestamp
-	12, // 3: roster.LinkAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	8,  // 0: roster.LinkAddRequest.holder:type_name -> roster.HolderRef
+	9,  // 1: roster.LinkAddRequest.email:type_name -> roster.EmailRef
+	10, // 2: roster.LinkAddRequest.date_expired:type_name -> google.protobuf.Timestamp
+	10, // 3: roster.LinkAddRequest.date_created:type_name -> google.protobuf.Timestamp
 	2,  // 4: roster.LinkGetRequest.ref:type_name -> roster.LinkRef
 	3,  // 5: roster.LinkGetRequest.select:type_name -> roster.LinkSelect
-	13, // 6: roster.LinkSelect.holder:type_name -> roster.HolderSelect
-	14, // 7: roster.LinkSelect.email:type_name -> roster.EmailSelect
-	2,  // 8: roster.LinkPatchRequest.ref:type_name -> roster.LinkRef
-	12, // 9: roster.LinkPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
-	2,  // 10: roster.LinkApplyRequest.ref:type_name -> roster.LinkRef
-	15, // 11: roster.LinkApplyRequest.patch:type_name -> patch.Patch
-	9,  // 12: roster.LinkListRequest.filters:type_name -> roster.LinkFilter
-	16, // 13: roster.LinkListResponse.items:type_name -> roster.Link
-	2,  // 14: roster.LinkFilter.ref:type_name -> roster.LinkRef
-	0,  // 15: roster.LinkService.Add:input_type -> roster.LinkAddRequest
-	1,  // 16: roster.LinkService.Get:input_type -> roster.LinkGetRequest
-	4,  // 17: roster.LinkService.Patch:input_type -> roster.LinkPatchRequest
-	5,  // 18: roster.LinkService.Apply:input_type -> roster.LinkApplyRequest
-	2,  // 19: roster.LinkService.Erase:input_type -> roster.LinkRef
-	7,  // 20: roster.LinkService.List:input_type -> roster.LinkListRequest
-	16, // 21: roster.LinkService.Add:output_type -> roster.Link
-	16, // 22: roster.LinkService.Get:output_type -> roster.Link
-	16, // 23: roster.LinkService.Patch:output_type -> roster.Link
-	16, // 24: roster.LinkService.Apply:output_type -> roster.Link
-	6,  // 25: roster.LinkService.Erase:output_type -> roster.LinkEraseResponse
-	8,  // 26: roster.LinkService.List:output_type -> roster.LinkListResponse
-	21, // [21:27] is the sub-list for method output_type
-	15, // [15:21] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	11, // 6: roster.LinkSelect.holder:type_name -> roster.HolderSelect
+	12, // 7: roster.LinkSelect.email:type_name -> roster.EmailSelect
+	7,  // 8: roster.LinkListRequest.filters:type_name -> roster.LinkFilter
+	3,  // 9: roster.LinkListRequest.select:type_name -> roster.LinkSelect
+	13, // 10: roster.LinkListResponse.items:type_name -> roster.Link
+	2,  // 11: roster.LinkFilter.ref:type_name -> roster.LinkRef
+	8,  // 12: roster.LinkFilter.holder:type_name -> roster.HolderRef
+	0,  // 13: roster.LinkService.Add:input_type -> roster.LinkAddRequest
+	1,  // 14: roster.LinkService.Get:input_type -> roster.LinkGetRequest
+	2,  // 15: roster.LinkService.Erase:input_type -> roster.LinkRef
+	5,  // 16: roster.LinkService.List:input_type -> roster.LinkListRequest
+	13, // 17: roster.LinkService.Add:output_type -> roster.Link
+	13, // 18: roster.LinkService.Get:output_type -> roster.Link
+	4,  // 19: roster.LinkService.Erase:output_type -> roster.LinkEraseResponse
+	6,  // 20: roster.LinkService.List:output_type -> roster.LinkListResponse
+	17, // [17:21] is the sub-list for method output_type
+	13, // [13:17] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_app_link_svc_g_proto_init() }
@@ -1616,7 +1490,7 @@ func file_app_link_svc_g_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_link_svc_g_proto_rawDesc), len(file_app_link_svc_g_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

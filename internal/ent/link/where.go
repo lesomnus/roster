@@ -66,19 +66,24 @@ func Leave(v bool) predicate.Link {
 	return predicate.Link(sql.FieldEQ(FieldLeave, v))
 }
 
+// Invite applies equality check predicate on the "invite" field. It's identical to InviteEQ.
+func Invite(v bool) predicate.Link {
+	return predicate.Link(sql.FieldEQ(FieldInvite, v))
+}
+
 // Secret applies equality check predicate on the "secret" field. It's identical to SecretEQ.
 func Secret(v []byte) predicate.Link {
 	return predicate.Link(sql.FieldEQ(FieldSecret, v))
 }
 
-// Issuer applies equality check predicate on the "issuer" field. It's identical to IssuerEQ.
-func Issuer(v []byte) predicate.Link {
-	return predicate.Link(sql.FieldEQ(FieldIssuer, v))
+// IssuedTo applies equality check predicate on the "issued_to" field. It's identical to IssuedToEQ.
+func IssuedTo(v []byte) predicate.Link {
+	return predicate.Link(sql.FieldEQ(FieldIssuedTo, v))
 }
 
-// DateExpires applies equality check predicate on the "date_expires" field. It's identical to DateExpiresEQ.
-func DateExpires(v time.Time) predicate.Link {
-	return predicate.Link(sql.FieldEQ(FieldDateExpires, v))
+// DateExpired applies equality check predicate on the "date_expired" field. It's identical to DateExpiredEQ.
+func DateExpired(v time.Time) predicate.Link {
+	return predicate.Link(sql.FieldEQ(FieldDateExpired, v))
 }
 
 // DateUpdated applies equality check predicate on the "date_updated" field. It's identical to DateUpdatedEQ.
@@ -191,6 +196,26 @@ func LeaveNotNil() predicate.Link {
 	return predicate.Link(sql.FieldNotNull(FieldLeave))
 }
 
+// InviteEQ applies the EQ predicate on the "invite" field.
+func InviteEQ(v bool) predicate.Link {
+	return predicate.Link(sql.FieldEQ(FieldInvite, v))
+}
+
+// InviteNEQ applies the NEQ predicate on the "invite" field.
+func InviteNEQ(v bool) predicate.Link {
+	return predicate.Link(sql.FieldNEQ(FieldInvite, v))
+}
+
+// InviteIsNil applies the IsNil predicate on the "invite" field.
+func InviteIsNil() predicate.Link {
+	return predicate.Link(sql.FieldIsNull(FieldInvite))
+}
+
+// InviteNotNil applies the NotNil predicate on the "invite" field.
+func InviteNotNil() predicate.Link {
+	return predicate.Link(sql.FieldNotNull(FieldInvite))
+}
+
 // SecretEQ applies the EQ predicate on the "secret" field.
 func SecretEQ(v []byte) predicate.Link {
 	return predicate.Link(sql.FieldEQ(FieldSecret, v))
@@ -231,94 +256,94 @@ func SecretLTE(v []byte) predicate.Link {
 	return predicate.Link(sql.FieldLTE(FieldSecret, v))
 }
 
-// IssuerEQ applies the EQ predicate on the "issuer" field.
-func IssuerEQ(v []byte) predicate.Link {
-	return predicate.Link(sql.FieldEQ(FieldIssuer, v))
+// IssuedToEQ applies the EQ predicate on the "issued_to" field.
+func IssuedToEQ(v []byte) predicate.Link {
+	return predicate.Link(sql.FieldEQ(FieldIssuedTo, v))
 }
 
-// IssuerNEQ applies the NEQ predicate on the "issuer" field.
-func IssuerNEQ(v []byte) predicate.Link {
-	return predicate.Link(sql.FieldNEQ(FieldIssuer, v))
+// IssuedToNEQ applies the NEQ predicate on the "issued_to" field.
+func IssuedToNEQ(v []byte) predicate.Link {
+	return predicate.Link(sql.FieldNEQ(FieldIssuedTo, v))
 }
 
-// IssuerIn applies the In predicate on the "issuer" field.
-func IssuerIn(vs ...[]byte) predicate.Link {
-	return predicate.Link(sql.FieldIn(FieldIssuer, vs...))
+// IssuedToIn applies the In predicate on the "issued_to" field.
+func IssuedToIn(vs ...[]byte) predicate.Link {
+	return predicate.Link(sql.FieldIn(FieldIssuedTo, vs...))
 }
 
-// IssuerNotIn applies the NotIn predicate on the "issuer" field.
-func IssuerNotIn(vs ...[]byte) predicate.Link {
-	return predicate.Link(sql.FieldNotIn(FieldIssuer, vs...))
+// IssuedToNotIn applies the NotIn predicate on the "issued_to" field.
+func IssuedToNotIn(vs ...[]byte) predicate.Link {
+	return predicate.Link(sql.FieldNotIn(FieldIssuedTo, vs...))
 }
 
-// IssuerGT applies the GT predicate on the "issuer" field.
-func IssuerGT(v []byte) predicate.Link {
-	return predicate.Link(sql.FieldGT(FieldIssuer, v))
+// IssuedToGT applies the GT predicate on the "issued_to" field.
+func IssuedToGT(v []byte) predicate.Link {
+	return predicate.Link(sql.FieldGT(FieldIssuedTo, v))
 }
 
-// IssuerGTE applies the GTE predicate on the "issuer" field.
-func IssuerGTE(v []byte) predicate.Link {
-	return predicate.Link(sql.FieldGTE(FieldIssuer, v))
+// IssuedToGTE applies the GTE predicate on the "issued_to" field.
+func IssuedToGTE(v []byte) predicate.Link {
+	return predicate.Link(sql.FieldGTE(FieldIssuedTo, v))
 }
 
-// IssuerLT applies the LT predicate on the "issuer" field.
-func IssuerLT(v []byte) predicate.Link {
-	return predicate.Link(sql.FieldLT(FieldIssuer, v))
+// IssuedToLT applies the LT predicate on the "issued_to" field.
+func IssuedToLT(v []byte) predicate.Link {
+	return predicate.Link(sql.FieldLT(FieldIssuedTo, v))
 }
 
-// IssuerLTE applies the LTE predicate on the "issuer" field.
-func IssuerLTE(v []byte) predicate.Link {
-	return predicate.Link(sql.FieldLTE(FieldIssuer, v))
+// IssuedToLTE applies the LTE predicate on the "issued_to" field.
+func IssuedToLTE(v []byte) predicate.Link {
+	return predicate.Link(sql.FieldLTE(FieldIssuedTo, v))
 }
 
-// DateExpiresEQ applies the EQ predicate on the "date_expires" field.
-func DateExpiresEQ(v time.Time) predicate.Link {
-	return predicate.Link(sql.FieldEQ(FieldDateExpires, v))
+// DateExpiredEQ applies the EQ predicate on the "date_expired" field.
+func DateExpiredEQ(v time.Time) predicate.Link {
+	return predicate.Link(sql.FieldEQ(FieldDateExpired, v))
 }
 
-// DateExpiresNEQ applies the NEQ predicate on the "date_expires" field.
-func DateExpiresNEQ(v time.Time) predicate.Link {
-	return predicate.Link(sql.FieldNEQ(FieldDateExpires, v))
+// DateExpiredNEQ applies the NEQ predicate on the "date_expired" field.
+func DateExpiredNEQ(v time.Time) predicate.Link {
+	return predicate.Link(sql.FieldNEQ(FieldDateExpired, v))
 }
 
-// DateExpiresIn applies the In predicate on the "date_expires" field.
-func DateExpiresIn(vs ...time.Time) predicate.Link {
-	return predicate.Link(sql.FieldIn(FieldDateExpires, vs...))
+// DateExpiredIn applies the In predicate on the "date_expired" field.
+func DateExpiredIn(vs ...time.Time) predicate.Link {
+	return predicate.Link(sql.FieldIn(FieldDateExpired, vs...))
 }
 
-// DateExpiresNotIn applies the NotIn predicate on the "date_expires" field.
-func DateExpiresNotIn(vs ...time.Time) predicate.Link {
-	return predicate.Link(sql.FieldNotIn(FieldDateExpires, vs...))
+// DateExpiredNotIn applies the NotIn predicate on the "date_expired" field.
+func DateExpiredNotIn(vs ...time.Time) predicate.Link {
+	return predicate.Link(sql.FieldNotIn(FieldDateExpired, vs...))
 }
 
-// DateExpiresGT applies the GT predicate on the "date_expires" field.
-func DateExpiresGT(v time.Time) predicate.Link {
-	return predicate.Link(sql.FieldGT(FieldDateExpires, v))
+// DateExpiredGT applies the GT predicate on the "date_expired" field.
+func DateExpiredGT(v time.Time) predicate.Link {
+	return predicate.Link(sql.FieldGT(FieldDateExpired, v))
 }
 
-// DateExpiresGTE applies the GTE predicate on the "date_expires" field.
-func DateExpiresGTE(v time.Time) predicate.Link {
-	return predicate.Link(sql.FieldGTE(FieldDateExpires, v))
+// DateExpiredGTE applies the GTE predicate on the "date_expired" field.
+func DateExpiredGTE(v time.Time) predicate.Link {
+	return predicate.Link(sql.FieldGTE(FieldDateExpired, v))
 }
 
-// DateExpiresLT applies the LT predicate on the "date_expires" field.
-func DateExpiresLT(v time.Time) predicate.Link {
-	return predicate.Link(sql.FieldLT(FieldDateExpires, v))
+// DateExpiredLT applies the LT predicate on the "date_expired" field.
+func DateExpiredLT(v time.Time) predicate.Link {
+	return predicate.Link(sql.FieldLT(FieldDateExpired, v))
 }
 
-// DateExpiresLTE applies the LTE predicate on the "date_expires" field.
-func DateExpiresLTE(v time.Time) predicate.Link {
-	return predicate.Link(sql.FieldLTE(FieldDateExpires, v))
+// DateExpiredLTE applies the LTE predicate on the "date_expired" field.
+func DateExpiredLTE(v time.Time) predicate.Link {
+	return predicate.Link(sql.FieldLTE(FieldDateExpired, v))
 }
 
-// DateExpiresIsNil applies the IsNil predicate on the "date_expires" field.
-func DateExpiresIsNil() predicate.Link {
-	return predicate.Link(sql.FieldIsNull(FieldDateExpires))
+// DateExpiredIsNil applies the IsNil predicate on the "date_expired" field.
+func DateExpiredIsNil() predicate.Link {
+	return predicate.Link(sql.FieldIsNull(FieldDateExpired))
 }
 
-// DateExpiresNotNil applies the NotNil predicate on the "date_expires" field.
-func DateExpiresNotNil() predicate.Link {
-	return predicate.Link(sql.FieldNotNull(FieldDateExpires))
+// DateExpiredNotNil applies the NotNil predicate on the "date_expired" field.
+func DateExpiredNotNil() predicate.Link {
+	return predicate.Link(sql.FieldNotNull(FieldDateExpired))
 }
 
 // DateUpdatedEQ applies the EQ predicate on the "date_updated" field.

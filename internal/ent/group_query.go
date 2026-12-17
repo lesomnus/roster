@@ -8,10 +8,11 @@ import (
 	"math"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/group"
+	entgroup "github.com/lesomnus/roster/internal/ent/group"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/lesomnus/roster/internal/ent/predicate"
-	"github.com/lesomnus/roster/internal/ent/site"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	entsite "github.com/lesomnus/roster/internal/ent/site"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -22,11 +23,12 @@ import (
 type GroupQuery struct {
 	config
 	ctx        *QueryContext
-	order      []group.OrderOption
+	order      []entgroup.OrderOption
 	inters     []Interceptor
 	predicates []predicate.Group
 	withTenant *TenantQuery
 	withSite   *SiteQuery
+	withApp    *HolderQuery
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -59,7 +61,7 @@ func (_q *GroupQuery) Unique(unique bool) *GroupQuery {
 }
 
 // Order specifies how the records should be ordered.
-func (_q *GroupQuery) Order(o ...group.OrderOption) *GroupQuery {
+func (_q *GroupQuery) Order(o ...entgroup.OrderOption) *GroupQuery {
 	_q.order = append(_q.order, o...)
 	return _q
 }
@@ -76,9 +78,9 @@ func (_q *GroupQuery) QueryTenant() *TenantQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(group.Table, group.FieldId, selector),
-			sqlgraph.To(tenant.Table, tenant.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, group.TenantTable, group.TenantColumn),
+			sqlgraph.From(entgroup.Table, entgroup.FieldId, selector),
+			sqlgraph.To(enttenant.Table, enttenant.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entgroup.TenantTable, entgroup.TenantColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -98,9 +100,31 @@ func (_q *GroupQuery) QuerySite() *SiteQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(group.Table, group.FieldId, selector),
-			sqlgraph.To(site.Table, site.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, group.SiteTable, group.SiteColumn),
+			sqlgraph.From(entgroup.Table, entgroup.FieldId, selector),
+			sqlgraph.To(entsite.Table, entsite.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entgroup.SiteTable, entgroup.SiteColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryApp chains the current query on the "app" edge.
+func (_q *GroupQuery) QueryApp() *HolderQuery {
+	query := (&HolderClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(entgroup.Table, entgroup.FieldId, selector),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entgroup.AppTable, entgroup.AppColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -116,7 +140,7 @@ func (_q *GroupQuery) First(ctx context.Context) (*Group, error) {
 		return nil, err
 	}
 	if len(nodes) == 0 {
-		return nil, &NotFoundError{group.Label}
+		return nil, &NotFoundError{entgroup.Label}
 	}
 	return nodes[0], nil
 }
@@ -138,7 +162,7 @@ func (_q *GroupQuery) FirstId(ctx context.Context) (id uuid.UUID, err error) {
 		return
 	}
 	if len(ids) == 0 {
-		err = &NotFoundError{group.Label}
+		err = &NotFoundError{entgroup.Label}
 		return
 	}
 	return ids[0], nil
@@ -165,9 +189,9 @@ func (_q *GroupQuery) Only(ctx context.Context) (*Group, error) {
 	case 1:
 		return nodes[0], nil
 	case 0:
-		return nil, &NotFoundError{group.Label}
+		return nil, &NotFoundError{entgroup.Label}
 	default:
-		return nil, &NotSingularError{group.Label}
+		return nil, &NotSingularError{entgroup.Label}
 	}
 }
 
@@ -192,9 +216,9 @@ func (_q *GroupQuery) OnlyId(ctx context.Context) (id uuid.UUID, err error) {
 	case 1:
 		id = ids[0]
 	case 0:
-		err = &NotFoundError{group.Label}
+		err = &NotFoundError{entgroup.Label}
 	default:
-		err = &NotSingularError{group.Label}
+		err = &NotSingularError{entgroup.Label}
 	}
 	return
 }
@@ -233,7 +257,7 @@ func (_q *GroupQuery) Ids(ctx context.Context) (ids []uuid.UUID, err error) {
 		_q.Unique(true)
 	}
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryIds)
-	if err = _q.Select(group.FieldId).Scan(ctx, &ids); err != nil {
+	if err = _q.Select(entgroup.FieldId).Scan(ctx, &ids); err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -297,11 +321,12 @@ func (_q *GroupQuery) Clone() *GroupQuery {
 	return &GroupQuery{
 		config:     _q.config,
 		ctx:        _q.ctx.Clone(),
-		order:      append([]group.OrderOption{}, _q.order...),
+		order:      append([]entgroup.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.Group{}, _q.predicates...),
 		withTenant: _q.withTenant.Clone(),
 		withSite:   _q.withSite.Clone(),
+		withApp:    _q.withApp.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -331,6 +356,17 @@ func (_q *GroupQuery) WithSite(opts ...func(*SiteQuery)) *GroupQuery {
 	return _q
 }
 
+// WithApp tells the query-builder to eager-load the nodes that are connected to
+// the "app" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *GroupQuery) WithApp(opts ...func(*HolderQuery)) *GroupQuery {
+	query := (&HolderClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withApp = query
+	return _q
+}
+
 // GroupBy is used to group vertices by one or more fields/columns.
 // It is often used with aggregate functions, like: count, max, mean, min, sum.
 //
@@ -342,14 +378,14 @@ func (_q *GroupQuery) WithSite(opts ...func(*SiteQuery)) *GroupQuery {
 //	}
 //
 //	client.Group.Query().
-//		GroupBy(group.FieldAlias).
+//		GroupBy(entgroup.FieldAlias).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *GroupQuery) GroupBy(field string, fields ...string) *GroupGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
 	grbuild := &GroupGroupBy{build: _q}
 	grbuild.flds = &_q.ctx.Fields
-	grbuild.label = group.Label
+	grbuild.label = entgroup.Label
 	grbuild.scan = grbuild.Scan
 	return grbuild
 }
@@ -364,12 +400,12 @@ func (_q *GroupQuery) GroupBy(field string, fields ...string) *GroupGroupBy {
 //	}
 //
 //	client.Group.Query().
-//		Select(group.FieldAlias).
+//		Select(entgroup.FieldAlias).
 //		Scan(ctx, &v)
 func (_q *GroupQuery) Select(fields ...string) *GroupSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
 	sbuild := &GroupSelect{GroupQuery: _q}
-	sbuild.label = group.Label
+	sbuild.label = entgroup.Label
 	sbuild.flds, sbuild.scan = &_q.ctx.Fields, sbuild.Scan
 	return sbuild
 }
@@ -391,7 +427,7 @@ func (_q *GroupQuery) prepareQuery(ctx context.Context) error {
 		}
 	}
 	for _, f := range _q.ctx.Fields {
-		if !group.ValidColumn(f) {
+		if !entgroup.ValidColumn(f) {
 			return &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 		}
 	}
@@ -409,9 +445,10 @@ func (_q *GroupQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Group,
 	var (
 		nodes       = []*Group{}
 		_spec       = _q.querySpec()
-		loadedTypes = [2]bool{
+		loadedTypes = [3]bool{
 			_q.withTenant != nil,
 			_q.withSite != nil,
+			_q.withApp != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -447,6 +484,12 @@ func (_q *GroupQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Group,
 			return nil, err
 		}
 	}
+	if query := _q.withApp; query != nil {
+		if err := _q.loadApp(ctx, query, nodes, nil,
+			func(n *Group, e *Holder) { n.Edges.App = e }); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
 }
 
@@ -463,7 +506,7 @@ func (_q *GroupQuery) loadTenant(ctx context.Context, query *TenantQuery, nodes 
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(tenant.IdIn(ids...))
+	query.Where(enttenant.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -492,7 +535,7 @@ func (_q *GroupQuery) loadSite(ctx context.Context, query *SiteQuery, nodes []*G
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(site.IdIn(ids...))
+	query.Where(entsite.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -501,6 +544,35 @@ func (_q *GroupQuery) loadSite(ctx context.Context, query *SiteQuery, nodes []*G
 		nodes, ok := nodeids[n.Id]
 		if !ok {
 			return fmt.Errorf(`unexpected foreign-key "site_id" returned %v`, n.Id)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *GroupQuery) loadApp(ctx context.Context, query *HolderQuery, nodes []*Group, init func(*Group), assign func(*Group, *Holder)) error {
+	ids := make([]uuid.UUID, 0, len(nodes))
+	nodeids := make(map[uuid.UUID][]*Group)
+	for i := range nodes {
+		fk := nodes[i].AppId
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(entholder.IdIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.Id]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "app_id" returned %v`, n.Id)
 		}
 		for i := range nodes {
 			assign(nodes[i], n)
@@ -522,7 +594,7 @@ func (_q *GroupQuery) sqlCount(ctx context.Context) (int, error) {
 }
 
 func (_q *GroupQuery) querySpec() *sqlgraph.QuerySpec {
-	_spec := sqlgraph.NewQuerySpec(group.Table, group.Columns, sqlgraph.NewFieldSpec(group.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewQuerySpec(entgroup.Table, entgroup.Columns, sqlgraph.NewFieldSpec(entgroup.FieldId, field.TypeUuid))
 	_spec.From = _q.sql
 	if unique := _q.ctx.Unique; unique != nil {
 		_spec.Unique = *unique
@@ -531,17 +603,20 @@ func (_q *GroupQuery) querySpec() *sqlgraph.QuerySpec {
 	}
 	if fields := _q.ctx.Fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, group.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entgroup.FieldId)
 		for i := range fields {
-			if fields[i] != group.FieldId {
+			if fields[i] != entgroup.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
 		if _q.withTenant != nil {
-			_spec.Node.AddColumnOnce(group.FieldTenantId)
+			_spec.Node.AddColumnOnce(entgroup.FieldTenantId)
 		}
 		if _q.withSite != nil {
-			_spec.Node.AddColumnOnce(group.FieldSiteId)
+			_spec.Node.AddColumnOnce(entgroup.FieldSiteId)
+		}
+		if _q.withApp != nil {
+			_spec.Node.AddColumnOnce(entgroup.FieldAppId)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -569,10 +644,10 @@ func (_q *GroupQuery) querySpec() *sqlgraph.QuerySpec {
 
 func (_q *GroupQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	builder := sql.Dialect(_q.driver.Dialect())
-	t1 := builder.Table(group.Table)
+	t1 := builder.Table(entgroup.Table)
 	columns := _q.ctx.Fields
 	if len(columns) == 0 {
-		columns = group.Columns
+		columns = entgroup.Columns
 	}
 	selector := builder.Select(t1.Columns(columns...)...).From(t1)
 	if _q.sql != nil {

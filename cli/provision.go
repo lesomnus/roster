@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/lesomnus/z"
@@ -14,6 +16,7 @@ import (
 	"github.com/lesomnus/roster/account"
 	"github.com/lesomnus/roster/cmd"
 	rstr "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/core"
 	"github.com/lesomnus/roster/server/keys"
 )
 
@@ -33,15 +36,17 @@ import (
 // The ones with a `Host` row. A tenant that registered a name is a tenant a
 // front door fronts (#42), so *who do we front* is a query and not a list. A
 // tenant with no name yet is unreachable from a browser whatever key the app
-// holds, so there is nothing to nominate in, and one that registers a name after
-// this ran is nominated in on the next run -- which the running app then finds
-// for itself, by its own nominations, without a restart.
+// holds, so there is nothing to nominate in, and one that registers its first
+// name after this ran is nominated in by the write that gives the name, by the
+// same function ([nominateIn], `cli/complete.go`) -- which the running app then
+// finds for itself, by its own nominations, without a restart. This still walks
+// every tenant: it is what rewrites a role for a release, and what repairs.
 //
 // # Where the key goes
 //
 // Into a file when `out` names a directory -- `roster account provision`, run
 // beside a process of its own -- and into memory when it does not, which is
-// what `roster serve` asks for when `account.key` and `account.keys` say nothing: a key made at
+// what `roster serve` asks for when `account.deployment_key` and `account.tenant_keys` say nothing: a key made at
 // start, which is one replica, exactly as `account.seal` reads an empty value.
 // Either way the row is a key like any other. It is in the trail, it can be
 // revoked, and a restart is a rotation -- so what a deployment gives up by
@@ -53,7 +58,7 @@ import (
 // somebody's. `docker/customer.sh` has minted a holder and a key of this name
 // by hand for as long as it existed, which is what makes this the replacement
 // for a runbook step rather than a second name for one.
-const accountProvisioned = "account"
+const accountProvisioned = core.AccountRole
 
 // provisionAccount ensures the account app's rows in every tenant that has a
 // name, mints its one deployment key, and answers with the key and how many
@@ -113,24 +118,36 @@ func holderNamed(ctx context.Context, s *cmd.Server, at *rstr.TenantRef, alias s
 		return nil, false, err
 	}
 
+	got, err := labelled(ctx, s, rstr.HolderRef_builder{
+		Slug: rstr.HolderRefBySlug_builder{Alias: z.Ptr(alias), Tenant: at}.Build(),
+	}.Build(), labels)
+	if err != nil {
+		return nil, false, err
+	}
+
+	return got, false, nil
+}
+
+// labelled writes `labels` on the holder `ref` where it lacks them or says
+// otherwise, leaving the rest of its labels as they are, and answers with its
+// identifier. Nothing is written where nothing would change.
+func labelled(ctx context.Context, s *cmd.Server, ref *rstr.HolderRef, labels map[string]string) ([]byte, error) {
 	got, err := s.Ungated.Holder().Get(ctx, rstr.HolderGetRequest_builder{
-		Ref: rstr.HolderRef_builder{
-			Slug: rstr.HolderRefBySlug_builder{Alias: z.Ptr(alias), Tenant: at}.Build(),
-		}.Build(),
+		Ref:    ref,
 		Select: rstr.HolderSelect_builder{Labels: z.Ptr(true), DateUpdated: z.Ptr(true)}.Build(),
 	}.Build())
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	if next, ok := withLabels(got.GetLabels(), labels); ok {
 		if _, err := s.Ungated.Holder().Patch(ctx, rstr.HolderPatchRequest_builder{
 			Ref: rstr.HolderRef_builder{Id: got.GetId()}.Build(), Labels: next, DateUpdated: got.GetDateUpdated(),
 		}.Build()); err != nil {
-			return nil, false, err
+			return nil, err
 		}
 	}
 
-	return got.GetId(), false, nil
+	return got.GetId(), nil
 }
 
 // holderFound is the holder called `alias` in the tenant, or nil where there is
@@ -159,10 +176,48 @@ func holderFound(ctx context.Context, s *cmd.Server, at *rstr.TenantRef, alias s
 // -- a role, a way in -- so the app would be answered as them; or the role is
 // bound to others, who would be handed the app's methods by its rewriting.
 //
+// And, for a provisioner that labels what it makes (`mine`), a holder or a
+// role that does not carry that label is the tenant's, bound or not. Whether
+// a role is bound today is not whose it is: a tenant's own role `account`,
+// described and bound to nobody yet, was patched to the account app's forty
+// methods and labelled declared, read-only at every port from then on. The
+// label is what the provisioner writes on what it makes, so it is what says a
+// row is the provisioner's. `roster scim provision` labels nothing (its rows
+// are a command's and not a file's), so it passes nil and keeps the rule
+// above alone.
+//
 // `who` nil is nobody of that name yet, and `role` nil no such role. Asked
 // before anything is written, by every provisioner that finds its rows by
 // name.
-func somebodys(ctx context.Context, s *cmd.Server, tenant, alias string, who, role []byte) (string, error) {
+func somebodys(ctx context.Context, s *cmd.Server, tenant, alias string, who, role []byte, mine map[string]string) (string, error) {
+	if mine != nil {
+		if who != nil {
+			got, err := s.Ungated.Holder().Get(ctx, rstr.HolderGetRequest_builder{
+				Ref:    rstr.HolderRef_builder{Id: who}.Build(),
+				Select: rstr.HolderSelect_builder{Labels: z.Ptr(true)}.Build(),
+			}.Build())
+			if err != nil {
+				return "", err
+			}
+			if !carries(got.GetLabels(), mine) {
+				return fmt.Sprintf("@%s/%s was not made by this provisioner -- it carries no %s -- and is the tenant's",
+					tenant, alias, labelsSaid(mine)), nil
+			}
+		}
+		if role != nil {
+			got, err := s.Ungated.Role().Get(ctx, rstr.RoleGetRequest_builder{
+				Ref:    rstr.RoleRef_builder{Id: role}.Build(),
+				Select: rstr.RoleSelect_builder{Labels: z.Ptr(true)}.Build(),
+			}.Build())
+			if err != nil {
+				return "", err
+			}
+			if !carries(got.GetLabels(), mine) {
+				return fmt.Sprintf("the tenant's role %q was not made by this provisioner -- it carries no %s -- and is the tenant's",
+					alias, labelsSaid(mine)), nil
+			}
+		}
+	}
 	if who != nil {
 		h, err := holdingOf(ctx, s, who, role)
 		if err != nil {
@@ -183,6 +238,27 @@ func somebodys(ctx context.Context, s *cmd.Server, tenant, alias string, who, ro
 	}
 
 	return "", nil
+}
+
+// carries is whether `have` holds every label of `want`, as `want` says it.
+func carries(have, want map[string]string) bool {
+	for k, v := range want {
+		if w, ok := have[k]; !ok || w != v {
+			return false
+		}
+	}
+
+	return true
+}
+
+// labelsSaid is labels as a sentence says them: `roster.declared: config: login`.
+func labelsSaid(labels map[string]string) string {
+	out := []string{}
+	for _, k := range slices.Sorted(maps.Keys(labels)) {
+		out = append(out, k+": "+labels[k])
+	}
+
+	return strings.Join(out, ", ")
 }
 
 // withLabels is `have` with `want` over it, and whether that differs from
@@ -241,9 +317,12 @@ func (h holding) String() string {
 	return strings.Join(out, "; ")
 }
 
-// holdingOf reads what `who` holds, leaving out bindings to `except`: the role
-// being given, which a second run finds already bound and which is not news.
-func holdingOf(ctx context.Context, s *cmd.Server, who []byte, except []byte) (holding, error) {
+// holdingOf reads what `who` holds, leaving out bindings to `except`: the
+// roles being given, which a second run finds already bound and which are not
+// news. And a binding of roster's for `who` itself (`Binding.app`), which is
+// what `roster app install` writes so that an app reads and writes what is its
+// own, and is not news either.
+func holdingOf(ctx context.Context, s *cmd.Server, who []byte, except ...[]byte) (holding, error) {
 	ref := rstr.HolderRef_builder{Id: who}.Build()
 	out := holding{}
 
@@ -260,7 +339,10 @@ func holdingOf(ctx context.Context, s *cmd.Server, who []byte, except []byte) (h
 		}
 		for _, v := range vs.GetItems() {
 			r := v.GetRole().GetId()
-			if bytes.Equal(r, except) || seen[string(r)] {
+			if bytes.Equal(v.GetApp().GetId(), who) {
+				continue
+			}
+			if slices.ContainsFunc(except, func(e []byte) bool { return bytes.Equal(r, e) }) || seen[string(r)] {
 				continue
 			}
 			seen[string(r)] = true
@@ -269,6 +351,13 @@ func holdingOf(ctx context.Context, s *cmd.Server, who []byte, except []byte) (h
 				Ref:    rstr.RoleRef_builder{Id: r}.Build(),
 				Select: rstr.RoleSelect_builder{Alias: z.Ptr(true)}.Build(),
 			}.Build())
+			if status.Code(err) == codes.NotFound {
+				// A binding whose role is gone gives nobody anything
+				// (`docs/usage/permissions.md`), so it is nothing held. Read
+				// as a failure, it stopped every later install of an app whose
+				// role had been erased.
+				continue
+			}
 			if err != nil {
 				return holding{}, err
 			}
@@ -337,6 +426,11 @@ func roleNamed(ctx context.Context, s *cmd.Server, at *rstr.TenantRef, alias str
 // The question [ensureRoleNamed] has to ask before it rewrites a role it finds
 // by name: a tenant's own role of the same name, bound to its people, would be
 // rewritten to an app's methods -- and every one of them would hold those.
+//
+// A binding whose holder is erased is nobody's: an erase leaves it hanging, on
+// purpose (#279), and whoever reads one reads past it. Counted, it held the
+// name of a provisioner's holder that was erased, and the command refused for
+// good with a role bound to others that was bound to nobody.
 func boundToOthers(ctx context.Context, s *cmd.Server, role, who []byte) (bool, error) {
 	after := ""
 	for {
@@ -349,7 +443,23 @@ func boundToOthers(ctx context.Context, s *cmd.Server, role, who []byte) (bool, 
 			return false, err
 		}
 		for _, v := range vs.GetItems() {
-			if !bytes.Equal(v.GetHolder().GetId(), who) || len(v.GetGroup().GetId()) > 0 {
+			if len(v.GetGroup().GetId()) > 0 {
+				return true, nil
+			}
+			if bytes.Equal(v.GetHolder().GetId(), who) {
+				continue
+			}
+			h, err := s.Ungated.Holder().Get(ctx, rstr.HolderGetRequest_builder{
+				Ref:    rstr.HolderRef_builder{Id: v.GetHolder().GetId()}.Build(),
+				Select: rstr.HolderSelect_builder{DateErased: z.Ptr(true)}.Build(),
+			}.Build())
+			if status.Code(err) == codes.NotFound {
+				continue
+			}
+			if err != nil {
+				return false, err
+			}
+			if h.GetDateErased() == nil {
 				return true, nil
 			}
 		}
@@ -362,9 +472,14 @@ func boundToOthers(ctx context.Context, s *cmd.Server, role, who []byte) (bool, 
 // ensureRoleNamed is a role called `alias` holding exactly `methods`.
 //
 // An ensure, run at every provision: made when there is none, and patched to
-// `methods` when it is there rather than left alone. The role is what this
-// binary calls as the app, so it is written from what the binary says and not
-// from whatever the row says.
+// `methods` when it is there and holds other methods or lacks a label, rather
+// than left alone. The role is what this binary calls as the app, so it is
+// written from what the binary says and not from whatever the row says.
+//
+// And not written when it is as it should be: it was patched at every run, a
+// `/roster.RoleService/Patch` in every tenant fronted at every start, where
+// the rest of what a provisioner ensures is kept from being a row changed in
+// every tenant at a restart.
 func ensureRoleNamed(ctx context.Context, s *cmd.Server, at *rstr.TenantRef, alias string, methods []string, labels map[string]string) ([]byte, error) {
 	v, err := s.Ungated.Role().Add(ctx, rstr.RoleAddRequest_builder{
 		Tenant: at, Alias: alias, Methods: methods, Labels: labels,
@@ -383,12 +498,15 @@ func ensureRoleNamed(ctx context.Context, s *cmd.Server, at *rstr.TenantRef, ali
 		// `date_updated` because a patch is refused without the version it is
 		// against -- which is the rule keeping two writers from each thinking
 		// they wrote last.
-		Select: rstr.RoleSelect_builder{DateUpdated: z.Ptr(true), Labels: z.Ptr(true)}.Build(),
+		Select: rstr.RoleSelect_builder{DateUpdated: z.Ptr(true), Labels: z.Ptr(true), Methods: z.Ptr(true)}.Build(),
 	}.Build())
 	if err != nil {
 		return nil, err
 	}
-	next, _ := withLabels(got.GetLabels(), labels)
+	next, relabel := withLabels(got.GetLabels(), labels)
+	if !relabel && slices.Equal(got.GetMethods(), methods) {
+		return got.GetId(), nil
+	}
 	if _, err := s.Ungated.Role().Patch(ctx, rstr.RolePatchRequest_builder{
 		Ref:         rstr.RoleRef_builder{Id: got.GetId()}.Build(),
 		Methods:     methods,

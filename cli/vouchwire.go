@@ -86,28 +86,23 @@ func dialed(ctx context.Context, c *cmd.Config) (pdcmd.Conn, func(), error) {
 }
 
 // refFrom is [whoSaid]'s answer as a `HolderRef`, for the writes that name a
-// holder rather than a sign-in form. An address is refused here rather than at
-// the server: `Credential.Enrol` names a holder, and an email is a sign-in
-// form's way of finding one -- which recovery does and this does not.
+// holder rather than a sign-in form: `@tenant/alias` or an identifier. Such a
+// command takes no `--address`, which is a sign-in form's way of finding
+// somebody -- recovery's, and not a write's.
 func refFrom(who *app.VouchWho) (*app.HolderRef, error) {
 	if id := who.GetId(); len(id) > 0 {
 		return app.HolderRef_builder{Id: id}.Build(), nil
 	}
-	if who.GetAddress() != "" {
-		return nil, errors.New(
-			"enrol names a holder by @tenant/alias or an identifier, not an address -- " +
-				"an email is how recovery finds somebody, not how a factor is added")
-	}
-	if who.GetTenant() != "" && who.GetAlias() != "" {
+	if t := who.GetTenant(); t.GetAlias() != "" && who.GetAlias() != "" {
 		return app.HolderRef_builder{
 			Slug: app.HolderRefBySlug_builder{
-				Tenant: app.TenantRef_builder{Alias: z.Ptr(who.GetTenant())}.Build(),
+				Tenant: app.TenantRef_builder{Alias: z.Ptr(t.GetAlias())}.Build(),
 				Alias:  z.Ptr(who.GetAlias()),
 			}.Build(),
 		}.Build(), nil
 	}
 
-	return nil, errors.New("who: @tenant/alias or an identifier")
+	return nil, invocation(errors.New("who: @tenant/alias or an identifier"))
 }
 
 // whoSaid is the person, in the words a sign-in form collects.
@@ -123,39 +118,46 @@ func whoSaid(cl *xli.Command) (*app.VouchWho, error) {
 
 	if address != "" {
 		if named {
-			return nil, errors.New("WHO or --address; naming somebody twice is not naming them better")
+			return nil, invocation(errors.New("WHO or --address; naming somebody twice is not naming them better"))
 		}
 
 		// The tenant does not travel inside an address, deliberately -- the
 		// server refuses an address alone, so the refusal here can name the
 		// flag instead of echoing the server's sentence.
-		return app.VouchWho_builder{Tenant: tenant, Address: address}.Build(), nil
+		return app.VouchWho_builder{Tenant: vouchTenant(tenant), Address: address}.Build(), nil
 	}
 	if tenant != "" {
-		return nil, errors.New("--tenant goes with --address; with WHO the tenant is in the name")
+		return nil, invocation(errors.New("--tenant goes with --address; with WHO the tenant is in the name"))
 	}
 	if !named {
-		return nil, errors.New("WHO: who, as @tenant/alias or an identifier -- or --tenant with --address")
+		return nil, invocation(errors.New("WHO: who, as @tenant/alias or an identifier -- or --tenant with --address"))
 	}
 	if err := ref.Expect(pd.HolderDomain); err != nil {
-		return nil, err
+		return nil, invocation(err)
 	}
 
 	if !ref.Id.IsZero() {
 		return app.VouchWho_builder{Id: ref.Id.Bytes()}.Build(), nil
 	}
 
-	return app.VouchWho_builder{Tenant: ref.Tenant, Alias: ref.Alias}.Build(), nil
+	return app.VouchWho_builder{Tenant: vouchTenant(ref.Tenant), Alias: ref.Alias}.Build(), nil
+}
+
+// vouchTenant is a tenant's alias as `VouchWho` takes it, and none for none.
+func vouchTenant(alias string) *app.VouchTenant {
+	if alias == "" {
+		return nil
+	}
+
+	return app.VouchTenant_builder{Alias: z.Ptr(alias)}.Build()
 }
 
 // whoTyped is the WHO a command was given, back in the words it was given in,
 // so a hint that echoes it names the same person the command just did.
+//
+// Its one caller is `vouch enrol`, which takes WHO alone: it read `--tenant`
+// and `--address` too, which that command no longer has.
 func whoTyped(cl *xli.Command) string {
-	if tenant, _ := flg.Find[string](cl, "tenant"); tenant != "" {
-		if address, _ := flg.Find[string](cl, "address"); address != "" {
-			return fmt.Sprintf("--tenant %s --address %s", tenant, address)
-		}
-	}
 	if ref, named := arg.Get[pdcmd.Ref](cl, "WHO"); named {
 		return pdcmd.RefParser{}.ToString(ref)
 	}
@@ -191,9 +193,9 @@ func whoFlags() flg.Flags {
 // history or the process list.
 func secretFrom(cl *xli.Command, name string) ([]byte, error) {
 	if on, _ := flg.Find[bool](cl, name); !on {
-		return nil, fmt.Errorf(
+		return nil, invocation(fmt.Errorf(
 			"--%s: there is no flag to pass a secret on, because an argument is in the "+
-				"shell history and in the process list", name)
+				"shell history and in the process list", name))
 	}
 
 	b, err := io.ReadAll(io.LimitReader(os.Stdin, 4<<10))
@@ -211,9 +213,12 @@ func secretFrom(cl *xli.Command, name string) ([]byte, error) {
 // is empty in the server's own words.
 func allowed(cl *xli.Command) ([]string, error) {
 	vs, _ := flg.Find[[]string](cl, "allow")
-	methods := cmd.SplitMethods(vs)
+	methods, err := cmd.MethodsOf("--allow", vs)
+	if err != nil {
+		return nil, invocation(err)
+	}
 	if len(methods) == 0 {
-		return nil, errors.New("--allow: a delegation that allows nothing opens no door; name the methods")
+		return nil, invocation(errors.New("--allow: a delegation that allows nothing opens no door; name the methods"))
 	}
 
 	return methods, nil
@@ -228,14 +233,14 @@ func expiresOf(cl *xli.Command) (*timestamppb.Timestamp, error) {
 
 	d, err := time.ParseDuration(v)
 	if err != nil {
-		return nil, fmt.Errorf("--expires: %w", err)
+		return nil, invocation(fmt.Errorf("--expires: %w", err))
 	}
 	if d <= 0 {
 		// A sign the wrong way round, or a zero that was meant as forever
 		// (which is the flag left out). Minted, it was a credential that had
 		// already stopped working, printed under *this is the only time it is
 		// shown* (#276).
-		return nil, fmt.Errorf("--expires %s: how long it lasts from now, so more than nothing; leave it out for one that does not expire", v)
+		return nil, invocation(fmt.Errorf("--expires %s: how long it lasts from now, so more than nothing; leave it out for one that does not expire", v))
 	}
 
 	return timestamppb.New(time.Now().Add(d)), nil
@@ -250,7 +255,7 @@ func expiresOf(cl *xli.Command) (*timestamppb.Timestamp, error) {
 // the factors still open on stderr, which also says it is not a credential.
 // No: an error, and deliberately one sentence for every reason.
 func answered(v *app.VouchVerifyResponse, token string, expires *timestamppb.Timestamp) error {
-	if w := v.GetDateLocked(); w != nil {
+	if w := v.GetDateUnlocked(); w != nil {
 		return fmt.Errorf("locked until %s. Attempts do not extend it, and `roster vouch unlock` is the operator's answer",
 			w.AsTime().Format(time.RFC3339))
 	}
@@ -267,7 +272,7 @@ func answered(v *app.VouchVerifyResponse, token string, expires *timestamppb.Tim
 			if n := f.GetName(); n != "" {
 				w += " " + fmt.Sprintf("%q", n)
 			}
-			if u := f.GetDateLocked(); u != nil {
+			if u := f.GetDateUnlocked(); u != nil {
 				w += " (locked until " + u.AsTime().Format(time.RFC3339) + ")"
 			}
 
@@ -353,7 +358,9 @@ func newCmdVouchVerify(c *cmd.Config) *xli.Command {
 				return err
 			}
 			if err := answered(v, "", nil); err != nil {
-				return err
+				// The check ran to its end and did not say yes: a no, a lock
+				// and a sign-in not finished alike, each status 3 (#284).
+				return finding(err)
 			}
 
 			return next(ctx)
@@ -401,10 +408,10 @@ func newCmdVouchDelegate(c *cmd.Config) *xli.Command {
 				// The server refuses who-and-continuation rather than resolving
 				// one by precedence, so that a call cannot name one person and
 				// sign in another. Said here, where the flags can be named.
-				return errors.New(
+				return invocation(errors.New(
 					"a continuation carries on a sign-in already begun; naming somebody too " +
 						"would be a second answer to who this is. Give one -- WHO to start, " +
-						"--continuation to carry on")
+						"--continuation to carry on"))
 
 			case cont != "":
 				req.Continuation = cont
@@ -434,7 +441,7 @@ func newCmdVouchDelegate(c *cmd.Config) *xli.Command {
 			if err != nil {
 				return err
 			}
-			req.DateExpires = expires
+			req.DateExpired = expires
 
 			kind, _ := flg.Find[string](cl, "kind")
 			name, _ := flg.Find[string](cl, "name")
@@ -445,7 +452,7 @@ func newCmdVouchDelegate(c *cmd.Config) *xli.Command {
 			if err != nil {
 				return err
 			}
-			if err := answered(v.GetVerified(), v.GetToken(), v.GetDateExpires()); err != nil {
+			if err := answered(v.GetVerified(), v.GetToken(), v.GetDateExpired()); err != nil {
 				return err
 			}
 			if w := cmd.Widest(v.GetToken(), methods); w != "" && v.GetToken() != "" {
@@ -483,7 +490,7 @@ func newCmdVouchContinue(c *cmd.Config) *xli.Command {
 
 			cont, _ := flg.Find[string](cl, "continuation")
 			if cont == "" {
-				return errors.New("--continuation: what the last call printed; there is nothing to carry on from")
+				return invocation(errors.New("--continuation: what the last call printed; there is nothing to carry on from"))
 			}
 			secret, err := secretFrom(cl, "secret-stdin")
 			if err != nil {
@@ -553,7 +560,7 @@ func newCmdVouchLink(c *cmd.Config) *xli.Command {
 
 			v, err := client.Link(ctx, app.VouchLinkRequest_builder{
 				Who:         who,
-				DateExpires: expires,
+				DateExpired: expires,
 			}.Build())
 			if err != nil {
 				return err
@@ -564,7 +571,7 @@ func newCmdVouchLink(c *cmd.Config) *xli.Command {
 				"until %s, single use. This is the only time it is shown, and roster does not "+
 					"deliver it -- that is the point. It answers the same for a name that is "+
 					"nobody's; a dud fails at redeem like any bad token.\n",
-				v.GetDateExpires().AsTime().Format(time.RFC3339))
+				v.GetDateExpired().AsTime().Format(time.RFC3339))
 
 			return next(ctx)
 		}),
@@ -608,12 +615,12 @@ func newCmdVouchRedeem(c *cmd.Config) *xli.Command {
 			v, err := client.Redeem(ctx, app.VouchRedeemRequest_builder{
 				Token:       string(token),
 				Methods:     methods,
-				DateExpires: expires,
+				DateExpired: expires,
 			}.Build())
 			if err != nil {
 				return err
 			}
-			if err := answered(v.GetVerified(), v.GetToken(), v.GetDateExpires()); err != nil {
+			if err := answered(v.GetVerified(), v.GetToken(), v.GetDateExpired()); err != nil {
 				return err
 			}
 
@@ -653,7 +660,7 @@ func newCmdVouchLeaveLink(c *cmd.Config) *xli.Command {
 			}
 			to, _ := flg.Find[string](cl, "to")
 			if to == "" {
-				return errors.New("--to: the address the link goes to, one of theirs that somebody proved")
+				return invocation(errors.New("--to: the address the link goes to, one of theirs that somebody proved"))
 			}
 
 			v, err := client.LeaveLink(ctx, app.VouchLeaveLinkRequest_builder{Who: who, Address: to}.Build())
@@ -666,7 +673,7 @@ func newCmdVouchLeaveLink(c *cmd.Config) *xli.Command {
 				"for %s, until %s, single use. It deletes their account once spent with their "+
 					"alias typed, and signs nobody in. This is the only time it is shown, and roster "+
 					"does not deliver it: send it to that address and nowhere else.\n",
-				v.GetAddress(), v.GetDateExpires().AsTime().Format(time.RFC3339))
+				v.GetAddress(), v.GetDateExpired().AsTime().Format(time.RFC3339))
 
 			return next(ctx)
 		}),
@@ -776,20 +783,27 @@ func newCmdVouchRevoke(c *cmd.Config) *xli.Command {
 // Remote, because this is the write a customer makes for their own account: a
 // person with a key adds a factor to it, the way `set` and `unlock` are the
 // operator's local writes. `Vouch.Enrol` moved onto `Credential`, so it names a
-// holder by reference now -- `refFrom` turns the sign-in form the shell collects
-// into one, and refuses an address, which is recovery's way of naming somebody
-// and not this.
+// holder by reference now -- `refFrom` turns WHO into one.
+//
+// # WHO, and no address
+//
+// It took `--tenant` and `--address`, the sign-in form the commands beside it
+// take, and refused them whenever they were given: an address is recovery's
+// way of naming somebody, and not this (#284). A flag that is always refused
+// is not one to offer, so WHO is all it takes.
 func newCmdVouchEnrol(c *cmd.Config) *xli.Command {
 	return &xli.Command{
 		Name:  "enrol",
-		Brief: "make a second factor for somebody, printed once as an otpauth:// Uri",
+		Brief: "make a second factor for somebody, printed once as an otpauth:// URI",
 
-		Args: whoArg(),
-		Flags: append(whoFlags(),
+		Args: arg.Args{
+			&pdcmd.ArgRef{Name: "WHO", Brief: "who, as @tenant/alias or an identifier"},
+		},
+		Flags: flg.Flags{
 			&flg.String{Name: "kind", Brief: "the kind of factor; empty is totp, and webauthn needs a browser"},
 			&flg.String{Name: "name", Brief: "what they call it, when there is more than one to tell apart"},
 			&flg.String{Name: "issuer", Brief: "what their authenticator app lists it under; empty is \"roster\""},
-		),
+		},
 
 		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
 			kind, _ := flg.Find[string](cl, "kind")
@@ -797,9 +811,9 @@ func newCmdVouchEnrol(c *cmd.Config) *xli.Command {
 				kind = "totp"
 			}
 			if kind == "webauthn" {
-				return errors.New(
+				return invocation(errors.New(
 					"--kind webauthn: an authenticator makes that one and roster is handed the " +
-						"public half; there is nothing a shell can attest with")
+						"public half; there is nothing a shell can attest with"))
 			}
 
 			conn, done, err := dialed(ctx, c)
@@ -821,7 +835,7 @@ func newCmdVouchEnrol(c *cmd.Config) *xli.Command {
 			issuer, _ := flg.Find[string](cl, "issuer")
 
 			v, err := app.NewCredentialServiceClient(conn).Enrol(ctx, app.CredentialEnrolRequest_builder{
-				Ref:    ref,
+				Holder: ref,
 				Kind:   kind,
 				Name:   name,
 				Issuer: issuer,
@@ -832,7 +846,7 @@ func newCmdVouchEnrol(c *cmd.Config) *xli.Command {
 
 			fmt.Fprintf(os.Stdout, "%s\n", v.GetUri())
 			fmt.Fprintf(os.Stderr,
-				"the seed is the `secret` parameter of the Uri, and this is the only time it is "+
+				"the seed is the `secret` parameter of the URI, and this is the only time it is "+
 					"shown. It does not count until it is proved: one code, via\n  roster vouch "+
 					"verify --kind %s%s --secret-stdin %s\n",
 				kind, nameFlag(name), whoTyped(cl))
@@ -875,7 +889,7 @@ func newCmdVouchAccept(c *cmd.Config) *xli.Command {
 
 			k, err := pdid.Parse(tenant)
 			if err != nil {
-				return fmt.Errorf("--tenant: an identifier, which is what `front whose-host` answers: %w", err)
+				return invocation(fmt.Errorf("--tenant: an identifier, which is what `front whose-host` answers: %w", err))
 			}
 
 			methods, err := allowed(cl)
@@ -894,12 +908,12 @@ func newCmdVouchAccept(c *cmd.Config) *xli.Command {
 					Subject:  subject,
 				}.Build(),
 				Methods:     methods,
-				DateExpires: expires,
+				DateExpired: expires,
 			}.Build())
 			if err != nil {
 				return err
 			}
-			if err := answered(v.GetVerified(), v.GetToken(), v.GetDateExpires()); err != nil {
+			if err := answered(v.GetVerified(), v.GetToken(), v.GetDateExpired()); err != nil {
 				return err
 			}
 

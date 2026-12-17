@@ -24,9 +24,10 @@ const (
 // SyncReason is why a copy has stopped being good.
 //
 // See [SyncEvent.reason]: this is commentary on the timestamps and not the
-// message. Every value here but `SYNC_REASON_REACH` can be derived from a pair
-// of events, and is here so that a log and a screen have a word for what
-// happened; that one is what nothing on the event could say otherwise.
+// message. Every value here but `SYNC_REASON_REACH` and `SYNC_REASON_NAMES` can
+// be derived from a pair of events, and is here so that a log and a screen
+// have a word for what happened; those two are what nothing on the event could
+// say otherwise.
 type SyncReason int32
 
 const (
@@ -38,22 +39,43 @@ const (
 	SyncReason_SYNC_REASON_INVALIDATED SyncReason = 1
 	// [SyncEvent.date_disabled] was set.
 	SyncReason_SYNC_REASON_SUSPENDED SyncReason = 2
-	// And cleared, which is here because an app that dropped their sessions has
-	// no other way to learn it may stop refusing them.
+	// And cleared. Heard only on a stream that said the suspension: a stream
+	// that began after it has nothing to compare against, and says nothing of
+	// the lifting. A follower forgets what it held when a stream begins, and so
+	// what it then believed of anybody it asked; an app that keeps a mark of a
+	// suspension of its own asks roster before it acts on it.
 	SyncReason_SYNC_REASON_REINSTATED SyncReason = 3
 	// [SyncEvent.date_erased] was set.
 	SyncReason_SYNC_REASON_ERASED SyncReason = 4
 	// [SyncEvent.date_closed] was set: their tenant was closed.
 	SyncReason_SYNC_REASON_CLOSED SyncReason = 5
-	// And cleared: their tenant was restored. Here for the reason
-	// `SYNC_REASON_REINSTATED` is.
+	// And cleared: their tenant was restored. Heard, as
+	// `SYNC_REASON_REINSTATED` is, only on a stream that said the closing; an
+	// app that keeps a mark of a closing of its own asks before it acts on it.
 	SyncReason_SYNC_REASON_REOPENED SyncReason = 6
 	// What they may call may have changed: a role, a binding or a membership
 	// that reaches them -- through a group, or a team -- was written, added or
-	// erased. None of the timestamps moved. An app keeping what
+	// erased, or a group or a team they are in was erased. None of the
+	// timestamps moved. An app keeping what
 	// `HolderService/Reaches` answered about them asks again; the event says
 	// nothing of what they reach, which is that method's to answer.
 	SyncReason_SYNC_REASON_REACH SyncReason = 7
+	// The tenant's names changed: a `Host` of theirs was written, proved, or
+	// let go of -- by them, or by another tenant proving it. About nobody: no
+	// `holder` and none of the timestamps, only `tenant`, the reason and
+	// `date_sent`, once for each tenant a batch of writes named, however many
+	// names. It does not carry the names: an app that cares, the Login App
+	// registering a callback at every name a product is served at (#708), asks
+	// `HostService/List`.
+	//
+	// Who hears it is who could read the name: a name let go of is heard by
+	// whoever could see it while it was held, and one of a tenant destroyed is
+	// said by nothing. A name another tenant took over by proving it is heard
+	// for the tenant that took it at once, by its call, and for the tenant that
+	// lost it within `watch.drain_every`, not at once: the release is a write
+	// past the servers, put on the deployment's queue and published by its
+	// drain.
+	SyncReason_SYNC_REASON_NAMES SyncReason = 8
 )
 
 // Enum value maps for SyncReason.
@@ -67,6 +89,7 @@ var (
 		5: "SYNC_REASON_CLOSED",
 		6: "SYNC_REASON_REOPENED",
 		7: "SYNC_REASON_REACH",
+		8: "SYNC_REASON_NAMES",
 	}
 	SyncReason_value = map[string]int32{
 		"SYNC_REASON_UNSPECIFIED": 0,
@@ -77,6 +100,7 @@ var (
 		"SYNC_REASON_CLOSED":      5,
 		"SYNC_REASON_REOPENED":    6,
 		"SYNC_REASON_REACH":       7,
+		"SYNC_REASON_NAMES":       8,
 	}
 )
 
@@ -151,13 +175,14 @@ func (b0 SyncWatchRequest_builder) Build() *SyncWatchRequest {
 // # It carries state and not a delta
 //
 // Which is the rule the whole watch machinery is built on, and the reason a
-// stream that missed something is still correct: what arrives is the three
-// facts as they are, so a duplicate is a no-op, an out-of-order pair converges,
-// and an app that reconnects is told the truth rather than a history. An event
-// saying only *invalidated* would be a delta, and a delta that did not arrive
-// is a lie that never gets corrected.
+// stream that missed something is still correct: what arrives is the four
+// facts as they are, so a duplicate is a no-op and an out-of-order pair
+// converges. An app that reconnects is told nothing of anybody until they are
+// next written, and forgets what it held. An event saying only *invalidated*
+// would be a delta, and a delta that did not arrive is a lie that never gets
+// corrected.
 //
-// So the three timestamps below are the message, and [SyncEvent.reason] is
+// So the four timestamps below are the message, and [SyncEvent.reason] is
 // commentary on them.
 type SyncEvent struct {
 	state                      protoimpl.MessageState `protogen:"opaque.v1"`
@@ -351,6 +376,8 @@ type SyncEvent_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	// Who it is about, by the identifier every product knows them by -- `sub`.
+	// Unset on an event about nobody, which carries `tenant`, `reason` and
+	// `date_sent` and nothing else (`SYNC_REASON_NAMES`).
 	Holder []byte
 	// And which tenant they are in, so an app serving several does not have to
 	// ask to know which of its sessions to look at.
@@ -366,7 +393,7 @@ type SyncEvent_builder struct {
 	// about somebody it has the facts and not the movement -- which is exactly
 	// what every event is immediately after a reconnect, and is why the facts are
 	// here beside it. An app that switches on this field alone will be told
-	// nothing on that first event; an app that compares the three timestamps
+	// nothing on that first event; an app that compares the four timestamps
 	// against its own session is right every time.
 	//
 	// `SYNC_REASON_REACH` is the one answer that is not about the timestamps,
@@ -377,7 +404,7 @@ type SyncEvent_builder struct {
 	// and nothing else may pass it by.
 	Reason SyncReason
 	// When this was sent, which is worth having for a log and for nothing else.
-	// What decides anything is the three fields below.
+	// What decides anything is the four fields below.
 	DateSent *timestamppb.Timestamp
 	// Everything issued to them before this is void, and unset means nothing is.
 	//
@@ -387,8 +414,9 @@ type SyncEvent_builder struct {
 	DateInvalidated *timestamppb.Timestamp
 	// They may not sign in, and everything they already held stopped working.
 	// Unset is somebody in good standing -- including somebody who **was**
-	// suspended and is not any more, which is a fact an app has no other way to
-	// learn.
+	// suspended and is not any more. That is said, `SYNC_REASON_REINSTATED`, on
+	// a stream that said the suspension; a stream that began after it says
+	// nothing of its lifting.
 	DateDisabled *timestamppb.Timestamp
 	// They are gone. Nothing resolves to them any more, and an app holding a
 	// session for them is holding a name for nobody.
@@ -442,7 +470,7 @@ const file_app_sync_proto_rawDesc = "" +
 	"\vdate_erased\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"dateErased\x12;\n" +
 	"\vdate_closed\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"dateClosed*\xde\x01\n" +
+	"dateClosed*\xf5\x01\n" +
 	"\n" +
 	"SyncReason\x12\x1b\n" +
 	"\x17SYNC_REASON_UNSPECIFIED\x10\x00\x12\x1b\n" +
@@ -452,7 +480,8 @@ const file_app_sync_proto_rawDesc = "" +
 	"\x12SYNC_REASON_ERASED\x10\x04\x12\x16\n" +
 	"\x12SYNC_REASON_CLOSED\x10\x05\x12\x18\n" +
 	"\x14SYNC_REASON_REOPENED\x10\x06\x12\x15\n" +
-	"\x11SYNC_REASON_REACH\x10\a2E\n" +
+	"\x11SYNC_REASON_REACH\x10\a\x12\x15\n" +
+	"\x11SYNC_REASON_NAMES\x10\b2E\n" +
 	"\vSyncService\x126\n" +
 	"\x05Watch\x12\x18.roster.SyncWatchRequest\x1a\x11.roster.SyncEvent0\x01B&Z\x1fgithub.com/lesomnus/roster/rstr\x92\x03\x02\b\x02b\beditionsp\xe8\a"
 

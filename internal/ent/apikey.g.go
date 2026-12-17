@@ -20,18 +20,30 @@ func (e *ApiKey) Proto() *rstr.ApiKey {
 		x.SetHolder(r)
 	}
 	x.SetAlias(e.Alias)
+	x.SetName(e.Name)
 	x.SetDesc(e.Desc)
 	x.SetMethods(e.Methods)
 	x.SetSecret(e.Secret)
 	if e.DateUsed != nil {
 		x.SetDateUsed(timestamppb.New(*e.DateUsed))
 	}
-	if e.DateExpires != nil {
-		x.SetDateExpires(timestamppb.New(*e.DateExpires))
+	if e.DateExpired != nil {
+		x.SetDateExpired(timestamppb.New(*e.DateExpired))
+	}
+	if e.DateRevoked != nil {
+		x.SetDateRevoked(timestamppb.New(*e.DateRevoked))
 	}
 	if e.DateAuthenticated != nil {
 		x.SetDateAuthenticated(timestamppb.New(*e.DateAuthenticated))
 	}
+	if v := e.Edges.App; v != nil {
+		x.SetApp(v.Proto())
+	} else if v := e.AppId; v != *new(uuid.UUID) {
+		r := &rstr.Holder{}
+		r.SetId(v[:])
+		x.SetApp(r)
+	}
+	x.SetScope(e.Scope)
 	x.SetDateUpdated(timestamppb.New(e.DateUpdated))
 	if e.DateErased != nil {
 		x.SetDateErased(timestamppb.New(*e.DateErased))

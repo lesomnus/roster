@@ -8,10 +8,10 @@ import (
 	"math"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/holder"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/lesomnus/roster/internal/ent/predicate"
-	"github.com/lesomnus/roster/internal/ent/site"
-	"github.com/lesomnus/roster/internal/ent/sitemembership"
+	entsite "github.com/lesomnus/roster/internal/ent/site"
+	entsitemembership "github.com/lesomnus/roster/internal/ent/sitemembership"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -22,7 +22,7 @@ import (
 type SiteMembershipQuery struct {
 	config
 	ctx        *QueryContext
-	order      []sitemembership.OrderOption
+	order      []entsitemembership.OrderOption
 	inters     []Interceptor
 	predicates []predicate.SiteMembership
 	withHolder *HolderQuery
@@ -59,7 +59,7 @@ func (_q *SiteMembershipQuery) Unique(unique bool) *SiteMembershipQuery {
 }
 
 // Order specifies how the records should be ordered.
-func (_q *SiteMembershipQuery) Order(o ...sitemembership.OrderOption) *SiteMembershipQuery {
+func (_q *SiteMembershipQuery) Order(o ...entsitemembership.OrderOption) *SiteMembershipQuery {
 	_q.order = append(_q.order, o...)
 	return _q
 }
@@ -76,9 +76,9 @@ func (_q *SiteMembershipQuery) QueryHolder() *HolderQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(sitemembership.Table, sitemembership.FieldId, selector),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, sitemembership.HolderTable, sitemembership.HolderColumn),
+			sqlgraph.From(entsitemembership.Table, entsitemembership.FieldId, selector),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entsitemembership.HolderTable, entsitemembership.HolderColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -98,9 +98,9 @@ func (_q *SiteMembershipQuery) QuerySite() *SiteQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(sitemembership.Table, sitemembership.FieldId, selector),
-			sqlgraph.To(site.Table, site.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, sitemembership.SiteTable, sitemembership.SiteColumn),
+			sqlgraph.From(entsitemembership.Table, entsitemembership.FieldId, selector),
+			sqlgraph.To(entsite.Table, entsite.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entsitemembership.SiteTable, entsitemembership.SiteColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -116,7 +116,7 @@ func (_q *SiteMembershipQuery) First(ctx context.Context) (*SiteMembership, erro
 		return nil, err
 	}
 	if len(nodes) == 0 {
-		return nil, &NotFoundError{sitemembership.Label}
+		return nil, &NotFoundError{entsitemembership.Label}
 	}
 	return nodes[0], nil
 }
@@ -138,7 +138,7 @@ func (_q *SiteMembershipQuery) FirstId(ctx context.Context) (id uuid.UUID, err e
 		return
 	}
 	if len(ids) == 0 {
-		err = &NotFoundError{sitemembership.Label}
+		err = &NotFoundError{entsitemembership.Label}
 		return
 	}
 	return ids[0], nil
@@ -165,9 +165,9 @@ func (_q *SiteMembershipQuery) Only(ctx context.Context) (*SiteMembership, error
 	case 1:
 		return nodes[0], nil
 	case 0:
-		return nil, &NotFoundError{sitemembership.Label}
+		return nil, &NotFoundError{entsitemembership.Label}
 	default:
-		return nil, &NotSingularError{sitemembership.Label}
+		return nil, &NotSingularError{entsitemembership.Label}
 	}
 }
 
@@ -192,9 +192,9 @@ func (_q *SiteMembershipQuery) OnlyId(ctx context.Context) (id uuid.UUID, err er
 	case 1:
 		id = ids[0]
 	case 0:
-		err = &NotFoundError{sitemembership.Label}
+		err = &NotFoundError{entsitemembership.Label}
 	default:
-		err = &NotSingularError{sitemembership.Label}
+		err = &NotSingularError{entsitemembership.Label}
 	}
 	return
 }
@@ -233,7 +233,7 @@ func (_q *SiteMembershipQuery) Ids(ctx context.Context) (ids []uuid.UUID, err er
 		_q.Unique(true)
 	}
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryIds)
-	if err = _q.Select(sitemembership.FieldId).Scan(ctx, &ids); err != nil {
+	if err = _q.Select(entsitemembership.FieldId).Scan(ctx, &ids); err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -297,7 +297,7 @@ func (_q *SiteMembershipQuery) Clone() *SiteMembershipQuery {
 	return &SiteMembershipQuery{
 		config:     _q.config,
 		ctx:        _q.ctx.Clone(),
-		order:      append([]sitemembership.OrderOption{}, _q.order...),
+		order:      append([]entsitemembership.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.SiteMembership{}, _q.predicates...),
 		withHolder: _q.withHolder.Clone(),
@@ -342,14 +342,14 @@ func (_q *SiteMembershipQuery) WithSite(opts ...func(*SiteQuery)) *SiteMembershi
 //	}
 //
 //	client.SiteMembership.Query().
-//		GroupBy(sitemembership.FieldDateUpdated).
+//		GroupBy(entsitemembership.FieldDateUpdated).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *SiteMembershipQuery) GroupBy(field string, fields ...string) *SiteMembershipGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
 	grbuild := &SiteMembershipGroupBy{build: _q}
 	grbuild.flds = &_q.ctx.Fields
-	grbuild.label = sitemembership.Label
+	grbuild.label = entsitemembership.Label
 	grbuild.scan = grbuild.Scan
 	return grbuild
 }
@@ -364,12 +364,12 @@ func (_q *SiteMembershipQuery) GroupBy(field string, fields ...string) *SiteMemb
 //	}
 //
 //	client.SiteMembership.Query().
-//		Select(sitemembership.FieldDateUpdated).
+//		Select(entsitemembership.FieldDateUpdated).
 //		Scan(ctx, &v)
 func (_q *SiteMembershipQuery) Select(fields ...string) *SiteMembershipSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
 	sbuild := &SiteMembershipSelect{SiteMembershipQuery: _q}
-	sbuild.label = sitemembership.Label
+	sbuild.label = entsitemembership.Label
 	sbuild.flds, sbuild.scan = &_q.ctx.Fields, sbuild.Scan
 	return sbuild
 }
@@ -391,7 +391,7 @@ func (_q *SiteMembershipQuery) prepareQuery(ctx context.Context) error {
 		}
 	}
 	for _, f := range _q.ctx.Fields {
-		if !sitemembership.ValidColumn(f) {
+		if !entsitemembership.ValidColumn(f) {
 			return &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 		}
 	}
@@ -463,7 +463,7 @@ func (_q *SiteMembershipQuery) loadHolder(ctx context.Context, query *HolderQuer
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(holder.IdIn(ids...))
+	query.Where(entholder.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -492,7 +492,7 @@ func (_q *SiteMembershipQuery) loadSite(ctx context.Context, query *SiteQuery, n
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(site.IdIn(ids...))
+	query.Where(entsite.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -522,7 +522,7 @@ func (_q *SiteMembershipQuery) sqlCount(ctx context.Context) (int, error) {
 }
 
 func (_q *SiteMembershipQuery) querySpec() *sqlgraph.QuerySpec {
-	_spec := sqlgraph.NewQuerySpec(sitemembership.Table, sitemembership.Columns, sqlgraph.NewFieldSpec(sitemembership.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewQuerySpec(entsitemembership.Table, entsitemembership.Columns, sqlgraph.NewFieldSpec(entsitemembership.FieldId, field.TypeUuid))
 	_spec.From = _q.sql
 	if unique := _q.ctx.Unique; unique != nil {
 		_spec.Unique = *unique
@@ -531,17 +531,17 @@ func (_q *SiteMembershipQuery) querySpec() *sqlgraph.QuerySpec {
 	}
 	if fields := _q.ctx.Fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, sitemembership.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entsitemembership.FieldId)
 		for i := range fields {
-			if fields[i] != sitemembership.FieldId {
+			if fields[i] != entsitemembership.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
 		if _q.withHolder != nil {
-			_spec.Node.AddColumnOnce(sitemembership.FieldHolderId)
+			_spec.Node.AddColumnOnce(entsitemembership.FieldHolderId)
 		}
 		if _q.withSite != nil {
-			_spec.Node.AddColumnOnce(sitemembership.FieldSiteId)
+			_spec.Node.AddColumnOnce(entsitemembership.FieldSiteId)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -569,10 +569,10 @@ func (_q *SiteMembershipQuery) querySpec() *sqlgraph.QuerySpec {
 
 func (_q *SiteMembershipQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	builder := sql.Dialect(_q.driver.Dialect())
-	t1 := builder.Table(sitemembership.Table)
+	t1 := builder.Table(entsitemembership.Table)
 	columns := _q.ctx.Fields
 	if len(columns) == 0 {
-		columns = sitemembership.Columns
+		columns = entsitemembership.Columns
 	}
 	selector := builder.Select(t1.Columns(columns...)...).From(t1)
 	if _q.sql != nil {

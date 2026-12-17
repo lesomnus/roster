@@ -26,12 +26,13 @@ func TestTheTerminalReachesEveryOverlayVerb(t *testing.T) {
 		domainUpdate     = "/roster.MailDomainService/Update"
 		connectionUpdate = "/roster.ConnectionService/Update"
 		reaches          = "/roster.HolderService/Reaches"
+		listBindings     = "/roster.BindingService/List"
 		search           = "/roster.HolderService/Search"
-		verify           = "/roster.EmailService/Verify"
+		claim            = "/roster.EmailService/Claim"
 		confirm          = "/roster.EmailService/Confirm"
 	)
 
-	b := cliUp(t, tenantUpdate, hostUpdate, domainUpdate, connectionUpdate, reaches, search, verify, confirm)
+	b := cliUp(t, tenantUpdate, hostUpdate, domainUpdate, connectionUpdate, reaches, listBindings, search, claim, confirm)
 	ctx := t.Context()
 	at := app.TenantRef_builder{Id: b.Tenant.GetId()}.Build()
 	id := func(v []byte) string {
@@ -76,14 +77,15 @@ func TestTheTerminalReachesEveryOverlayVerb(t *testing.T) {
 		x := require.New(t)
 		d, err := b.Server.Ungated.MailDomain().Add(ctx, app.MailDomainAddRequest_builder{Tenant: at, Name: "newco.example"}.Build())
 		x.NoError(err)
+		enrolConnection(t, ctx, b.Server.Ungated, at, "directory")
 
 		out, err := cliRun(t, &b.Hers, "mail-domain", "update",
-			id(d.GetId()), fmt.Sprintf(`{"date_updated":%q,"provider":"entra"}`, version(d)))
+			id(d.GetId()), fmt.Sprintf(`{"date_updated":%q,"provider":"directory"}`, version(d)))
 		x.NoError(err, out)
 
 		v, err := b.Server.Ungated.MailDomain().Get(ctx, app.MailDomainGetRequest_builder{Ref: app.MailDomainRef_builder{Id: d.GetId()}.Build()}.Build())
 		x.NoError(err)
-		x.Equal("entra", v.GetProvider())
+		x.Equal("directory", v.GetProvider())
 	})
 
 	t.Run("connection update", func(t *testing.T) {
@@ -105,7 +107,7 @@ func TestTheTerminalReachesEveryOverlayVerb(t *testing.T) {
 
 	t.Run("holder reaches", func(t *testing.T) {
 		x := require.New(t)
-		out, err := cliRun(t, &b.Hers, "holder", "reaches", "@newco/alice")
+		out, err := cliRun(t, &b.Hers, "holder", "reaches", "@newco/alice", `{"roster": true}`)
 		x.NoError(err, out)
 		x.Contains(out, reaches, "what alice reaches did not list the method she called this with")
 	})
@@ -118,14 +120,14 @@ func TestTheTerminalReachesEveryOverlayVerb(t *testing.T) {
 		x.NotContains(out, "bob")
 	})
 
-	t.Run("email verify, then confirm", func(t *testing.T) {
+	t.Run("email claim, then confirm", func(t *testing.T) {
 		x := require.New(t)
 		e, err := b.Server.Ungated.Email().Add(ctx, app.EmailAddRequest_builder{
 			Holder: app.HolderRef_builder{Id: b.Alice.GetId()}.Build(), Address: "alice@newco.example",
 		}.Build())
 		x.NoError(err)
 
-		out, err := cliRun(t, &b.Hers, "email", "verify", "-o", "protojson", id(e.GetId()))
+		out, err := cliRun(t, &b.Hers, "email", "claim", "-o", "protojson", id(e.GetId()))
 		x.NoError(err, out)
 		token := regexp.MustCompile(`rl_[A-Za-z0-9_-]+`).FindString(out)
 		x.NotEmpty(token, "no link in: %s", out)
@@ -136,5 +138,81 @@ func TestTheTerminalReachesEveryOverlayVerb(t *testing.T) {
 		v, err := b.Server.Ungated.Email().Get(ctx, app.EmailGetRequest_builder{Ref: app.EmailRef_builder{Id: e.GetId()}.Build()}.Build())
 		x.NoError(err)
 		x.NotNil(v.GetDateVerified(), "confirmed from a terminal and not stamped")
+	})
+}
+
+// TestTheTerminalChangesAPlaceOnATeamAndASitesName is D58 for the verbs a
+// console reached and a terminal did not: the role on somebody's place
+// (`ChangeRole`), whether they manage the team (`Promote`, `Demote`), and
+// what a site is called (`Rename`) -- each called over the wire as a
+// customer's person holding a key that names them.
+func TestTheTerminalChangesAPlaceOnATeamAndASitesName(t *testing.T) {
+	const (
+		changeRole = "/roster.TeamMembershipService/ChangeRole"
+		promote    = "/roster.TeamMembershipService/Promote"
+		demote     = "/roster.TeamMembershipService/Demote"
+		addMember  = "/roster.TeamMembershipService/Add"
+		eraseMem   = "/roster.TeamMembershipService/Erase"
+		rename     = "/roster.SiteService/Rename"
+	)
+
+	b := cliUp(t, changeRole, promote, demote, addMember, eraseMem, rename, getHolder)
+	ctx := t.Context()
+	at := app.TenantRef_builder{Id: b.Tenant.GetId()}.Build()
+	id := func(v []byte) string {
+		k, err := pdid.From(v)
+		require.NoError(t, err)
+		return k.String()
+	}
+
+	site, err := b.Server.Ungated.Site().Add(ctx, app.SiteAddRequest_builder{Tenant: at, Alias: "seoul"}.Build())
+	require.NoError(t, err)
+	team, err := b.Server.Ungated.Team().Add(ctx, app.TeamAddRequest_builder{Tenant: at, Alias: "ops"}.Build())
+	require.NoError(t, err)
+	reader, err := b.Server.Ungated.Role().Add(ctx, app.RoleAddRequest_builder{Tenant: at, Alias: "reader", Methods: []string{getHolder}}.Build())
+	require.NoError(t, err)
+	place, err := b.Server.Ungated.TeamMembership().Add(ctx, app.TeamMembershipAddRequest_builder{
+		Team: app.TeamRef_builder{Id: team.GetId()}.Build(), Holder: app.HolderRef_builder{Id: b.Bob.GetId()}.Build(),
+	}.Build())
+	require.NoError(t, err)
+	row := func(t *testing.T) *app.TeamMembership {
+		t.Helper()
+		v, err := b.Server.Ungated.TeamMembership().Get(ctx, app.TeamMembershipGetRequest_builder{
+			Ref: app.TeamMembershipRef_builder{Id: place.GetId()}.Build(),
+		}.Build())
+		require.NoError(t, err)
+		return v
+	}
+
+	t.Run("team-membership change-role", func(t *testing.T) {
+		x := require.New(t)
+		out, err := cliRun(t, &b.Hers, "team-membership", "change-role", id(place.GetId()), fmt.Sprintf(`{"role":{"id":%q},"date_updated":%q}`,
+			id(reader.GetId()), row(t).GetDateUpdated().AsTime().Format(time.RFC3339Nano)))
+		x.NoError(err, out)
+		x.Equal(reader.GetId(), row(t).GetRole().GetId())
+	})
+
+	t.Run("team-membership promote, then demote", func(t *testing.T) {
+		x := require.New(t)
+		out, err := cliRun(t, &b.Hers, "team-membership", "promote", fmt.Sprintf(`{"id":%q}`, id(place.GetId())))
+		x.NoError(err, out)
+		x.NotNil(row(t).GetDateAppointed())
+
+		out, err = cliRun(t, &b.Hers, "team-membership", "demote", fmt.Sprintf(`{"id":%q}`, id(place.GetId())))
+		x.NoError(err, out)
+		x.Nil(row(t).GetDateAppointed())
+		x.Equal(reader.GetId(), row(t).GetRole().GetId(), "standing down took the role")
+	})
+
+	t.Run("site rename", func(t *testing.T) {
+		x := require.New(t)
+		out, err := cliRun(t, &b.Hers, "site", "rename", id(site.GetId()),
+			fmt.Sprintf(`{"date_updated":%q,"name":"Seoul Office"}`, site.GetDateUpdated().AsTime().Format(time.RFC3339Nano)))
+		x.NoError(err, out)
+
+		v, err := b.Server.Ungated.Site().Get(ctx, app.SiteGetRequest_builder{Ref: app.SiteRef_builder{Id: site.GetId()}.Build()}.Build())
+		x.NoError(err)
+		x.Equal("Seoul Office", v.GetName())
+		x.Equal("seoul", v.GetAlias())
 	})
 }

@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/continuation"
-	"github.com/lesomnus/roster/internal/ent/holder"
+	entcontinuation "github.com/lesomnus/roster/internal/ent/continuation"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 )
@@ -24,12 +24,12 @@ type Continuation struct {
 	Satisfied []string `json:"satisfied,omitempty"`
 	// Secret holds the value of the "secret" field.
 	Secret []byte `json:"secret,omitempty"`
-	// Issuer holds the value of the "issuer" field.
-	Issuer []byte `json:"issuer,omitempty"`
+	// IssuedTo holds the value of the "issued_to" field.
+	IssuedTo []byte `json:"issued_to,omitempty"`
 	// MeteredBy holds the value of the "metered_by" field.
 	MeteredBy *uuid.UUID `json:"metered_by,omitempty"`
-	// DateExpires holds the value of the "date_expires" field.
-	DateExpires *time.Time `json:"date_expires,omitempty"`
+	// DateExpired holds the value of the "date_expired" field.
+	DateExpired *time.Time `json:"date_expired,omitempty"`
 	// DateUpdated holds the value of the "date_updated" field.
 	DateUpdated time.Time `json:"date_updated,omitempty"`
 	// DateErased holds the value of the "date_erased" field.
@@ -59,7 +59,7 @@ func (e ContinuationEdges) HolderOrErr() (*Holder, error) {
 	if e.Holder != nil {
 		return e.Holder, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: holder.Label}
+		return nil, &NotFoundError{label: entholder.Label}
 	}
 	return nil, &NotLoadedError{edge: "holder"}
 }
@@ -69,13 +69,13 @@ func (*Continuation) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case continuation.FieldSatisfied, continuation.FieldSecret, continuation.FieldIssuer:
+		case entcontinuation.FieldSatisfied, entcontinuation.FieldSecret, entcontinuation.FieldIssuedTo:
 			values[i] = new([]byte)
-		case continuation.FieldDateExpires, continuation.FieldDateUpdated, continuation.FieldDateErased, continuation.FieldDateCreated:
+		case entcontinuation.FieldDateExpired, entcontinuation.FieldDateUpdated, entcontinuation.FieldDateErased, entcontinuation.FieldDateCreated:
 			values[i] = new(sql.NullTime)
-		case continuation.FieldMeteredBy:
+		case entcontinuation.FieldMeteredBy:
 			values[i] = new(sql.Null[uuid.UUID])
-		case continuation.FieldId, continuation.FieldHolderId:
+		case entcontinuation.FieldId, entcontinuation.FieldHolderId:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -92,13 +92,13 @@ func (_m *Continuation) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case continuation.FieldId:
+		case entcontinuation.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case continuation.FieldSatisfied:
+		case entcontinuation.FieldSatisfied:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field satisfied", values[i])
 			} else if value != nil && len(*value) > 0 {
@@ -106,7 +106,7 @@ func (_m *Continuation) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field satisfied: %w", err)
 				}
 			}
-		case continuation.FieldSecret:
+		case entcontinuation.FieldSecret:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field secret", values[i])
 			} else if value != nil {
@@ -115,49 +115,49 @@ func (_m *Continuation) assignValues(columns []string, values []any) error {
 					_m.Secret = []byte{}
 				}
 			}
-		case continuation.FieldIssuer:
+		case entcontinuation.FieldIssuedTo:
 			if value, ok := values[i].(*[]byte); !ok {
-				return fmt.Errorf("unexpected type %T for field issuer", values[i])
+				return fmt.Errorf("unexpected type %T for field issued_to", values[i])
 			} else if value != nil {
-				_m.Issuer = *value
-				if _m.Issuer == nil {
-					_m.Issuer = []byte{}
+				_m.IssuedTo = *value
+				if _m.IssuedTo == nil {
+					_m.IssuedTo = []byte{}
 				}
 			}
-		case continuation.FieldMeteredBy:
+		case entcontinuation.FieldMeteredBy:
 			if value, ok := values[i].(*sql.Null[uuid.UUID]); !ok {
 				return fmt.Errorf("unexpected type %T for field metered_by", values[i])
 			} else if value.Valid {
 				_m.MeteredBy = new(uuid.UUID)
 				*_m.MeteredBy = value.V
 			}
-		case continuation.FieldDateExpires:
+		case entcontinuation.FieldDateExpired:
 			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field date_expires", values[i])
+				return fmt.Errorf("unexpected type %T for field date_expired", values[i])
 			} else if value.Valid {
-				_m.DateExpires = new(time.Time)
-				*_m.DateExpires = value.Time
+				_m.DateExpired = new(time.Time)
+				*_m.DateExpired = value.Time
 			}
-		case continuation.FieldDateUpdated:
+		case entcontinuation.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case continuation.FieldDateErased:
+		case entcontinuation.FieldDateErased:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_erased", values[i])
 			} else if value.Valid {
 				_m.DateErased = new(time.Time)
 				*_m.DateErased = value.Time
 			}
-		case continuation.FieldDateCreated:
+		case entcontinuation.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case continuation.FieldHolderId:
+		case entcontinuation.FieldHolderId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field holder_id", values[i])
 			} else if value != nil {
@@ -210,16 +210,16 @@ func (_m *Continuation) String() string {
 	builder.WriteString("secret=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Secret))
 	builder.WriteString(", ")
-	builder.WriteString("issuer=")
-	builder.WriteString(fmt.Sprintf("%v", _m.Issuer))
+	builder.WriteString("issued_to=")
+	builder.WriteString(fmt.Sprintf("%v", _m.IssuedTo))
 	builder.WriteString(", ")
 	if v := _m.MeteredBy; v != nil {
 		builder.WriteString("metered_by=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
 	builder.WriteString(", ")
-	if v := _m.DateExpires; v != nil {
-		builder.WriteString("date_expires=")
+	if v := _m.DateExpired; v != nil {
+		builder.WriteString("date_expired=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
 	builder.WriteString(", ")

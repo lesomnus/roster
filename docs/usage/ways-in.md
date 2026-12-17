@@ -23,18 +23,20 @@ them*, and what an app does with the answer is the app's.
 | --- | --- | --- | --- |
 | a **password** | an argon2id verifier on a `Credential` row | a person, to your front door | `VouchService.Verify`, here |
 | **`rk_`** deployment key | a control-plane row; presents **as itself**, or -- naming a tenant with `roster-at` -- as the holder that tenant nominated for it | an app you run across tenants | the auth interceptor, every request |
-| **`rt_`** tenant key | a data-plane row; **resolves to its holder** | a customer's script, or their app | the same interceptor |
-| **`rd_`** delegation | short-lived, bound to the key that asked for it | an app, *beside* its own key | the same interceptor |
+| **`rt_`** tenant key | a data-plane row; **resolves to its holder**, and is for roster or for one app | a customer's script, or their app | the same interceptor, for one of roster's; `Introspect`, by the app it is for and nobody else, for an app's |
+| **`rd_`** delegation | short-lived, bound to the key it was issued to: minutes at a sign-in, `delegation.life` at most, a day unless said, when somebody hands one to an app | an app, *beside* its own key | the same interceptor |
 | an **identity** | `(tenant, provider, subject)` — an account somewhere else | nobody; it is a fact, not a secret | whoever verified the provider |
 | a **second factor** | TOTP seed, or a WebAuthn credential | a person, after the first factor | `VouchService.Verify` |
+| an **invitation** | a `Link` row (`invite`), its hash; for somebody with no way in yet | whoever was handed it, at the tenant's front door | `VouchService.Redeem`, by a caller of their tenant |
+| a **badge** and a PIN | a `Badge` row: what the card says, and the PIN's hash sealed under `vouch.keys` | a person, at an app's station; no way into roster | `BadgeService.Verify`, asked by the station's holder |
 
 ## A password
 
 For a person at a browser. Two ways to write one:
 
 ```sh
-roster vouch reset @newco/alice                        # generated here, printed once
-printf '%s' "${PW}" | roster vouch set --password-stdin @newco/alice
+roster --as admin vouch reset @newco/alice                        # generated here, printed once
+printf '%s' "${PW}" | roster --as admin vouch set --password-stdin @newco/alice
 ```
 
 `reset` generates thirty-two random bytes, because a secret the caller chose is
@@ -44,10 +46,13 @@ argument, since an argument is in the shell history and in the process list.
 Neither can tell you what a password *was*: what is stored is a hash.
 
 An account that wrong answers closed opens again by itself, and sooner if you
-say so:
+say so. The count is the account's, whoever typed the answers and from
+wherever; a front door on the internet also counts the tries of each address,
+where its deployment says how to read one (`limit.address`,
+[operating.md](../operating.md), *A front door on the internet*):
 
 ```sh
-roster vouch unlock @newco/alice
+roster --as admin vouch unlock @newco/alice
 ```
 
 The same three acts are on the admin console, on a person's own panel. Nothing is only
@@ -59,8 +64,8 @@ The operator `roster init` made lives on the **control plane**, a different
 database from the people above, so the same three are under `roster control`:
 
 ```sh
-roster control vouch reset @admin                      # generated here, printed once
-roster control vouch unlock @admin
+roster --as admin control vouch reset @admin                      # generated here, printed once
+roster --as admin control vouch unlock @admin
 ```
 
 This is the way back for a deployment with **one** operator who has lost the
@@ -93,7 +98,7 @@ Your front door — a login app, an account portal, a product's session
 endpoint — asks roster:
 
 ```
-VouchService.Verify { who: {tenant: "newco", alias: "alice"}, secret: … }
+VouchService.Verify { who: {tenant: {alias: "newco"}, alias: "alice"}, secret: … }
   → { ok: true, holder: …, tenant: … }
 ```
 
@@ -125,14 +130,15 @@ that holder's bindings: everything a product does for one of your customers.
 [apps.md](../apps.md) is which of those an app needs, and the shapes it can take.
 
 A key narrowed to a tenant needs that tenant to have nominated somebody for it,
-which `roster app install --tenant T --role … NAME` does: the holder, its role,
-the binding and the nomination, once.
+which `roster app install --tenant T --allow … NAME` does: the holder, its role,
+the binding and the nomination, once -- and with `--serves`, the app's first
+role at itself and roster's verbs for it ([apps.md](../apps.md#installing-one-roster-app-install)).
 
 Something a **tenant** runs -- their CI, their sync job, their own copy of an app
 -- is a holder in their tenant with an `rt_` ([below](#a-tenant-key--rt_)).
 
 ```sh
-roster control key add --allow '/roster.VouchService/Verify,/roster.MeService/Get' loft
+roster --as admin control key add --allow '/roster.VouchService/Verify,/roster.MeService/Get' loft
 ```
 
 ```
@@ -152,7 +158,7 @@ asked for, and nothing mints a key that silently does not work. The one key with
 nothing on it that works is said so:
 
 ```sh
-roster control key add --narrowed levyan
+roster --as admin control key add --narrowed levyan
 ```
 
 It is refused as itself and answered as whoever each tenant nominated -- the key
@@ -163,7 +169,7 @@ Write it however reads best — the flag repeats, and each occurrence may itself
 be a comma-separated list:
 
 ```sh
-roster control key add \
+roster --as admin control key add \
   --allow /roster.VouchService/Verify \
   --allow /roster.MeService/Get \
   loft
@@ -178,7 +184,8 @@ when you grant one:
 ```
 NOTE: `/roster.AuditService/List` reaches the audit trail, which holds the contents of every
 write in this deployment, in every tenant, for as long as the retention policy
-keeps them.
+keeps them. A deployment's key is not walled by tenant. Grant it only to
+something that has to read other customers' history.
 ```
 
 `--expires 720h` bounds one. Empty is forever, which is what an unattended app wants.
@@ -215,7 +222,7 @@ holder, so a call made with it is made *as them* — behind the wall, narrowed t
 their tenant, and never wider than what they hold.
 
 ```sh
-roster key add --tenant newco --holder alice --allow '/roster.HolderService/Get'
+roster --as admin key add --tenant newco --holder alice --allow '/roster.HolderService/Get'
 ```
 
 Naming a holder who is not there is a **refusal**, unlike `roster control key
@@ -230,7 +237,8 @@ whoever it is for is allowed the read across the tenant.
 ```
 NOTE: `/roster.AuditService/List` reaches the audit trail of its tenant, which holds the
 contents of every write there, of rows long since erased too, for as long as
-the retention policy keeps them.
+the retention policy keeps them. It reads it where whoever it is for is allowed
+to across the tenant. Grant it only to something that has to read that history.
 ```
 
 Three other ways to get one, all the same row:
@@ -272,6 +280,60 @@ at all:
 The local CLI is outside both, like every local command -- see
 [cli.md](cli.md) § "Two modes".
 
+### A key for an app
+
+A key says **the app it is spent at** (`ApiKey.app`, the holder that app is
+answered as in the tenant), and none is a key of roster's own -- every key
+above. A key for an app names that app's methods, and is held to what its
+minter holds **at that app**: somebody who holds `/loft.BookingService/Cancel`
+at Loft mints a key for Loft naming it, and is refused the same key for levyan,
+or for roster.
+
+```sh
+roster --as admin key add --tenant newco --holder alice --app loft --allow '/loft.BookingService/Cancel'
+```
+
+`ApiKeyService.Issue` takes `app` the same way, on this plane alone: an `rk_`
+is the deployment's own and is for no app. So does a person minting their own:
+`roster me issue-key --app loft …`, and the account page's form to mint a key,
+which takes the app's alias and leaves it empty for one of roster's. The app is somebody of the key's
+tenant, and nothing more is asked of it.
+
+**It is no credential at roster.** Presented here -- in `authorization`, or
+beside `roster-as` -- a key for an app is refused as a key roster does not have
+is, and nothing says whose it is: its methods are the app's, and a name they
+share with one of roster's (`/roster.HolderService/Erase` written into a key for
+Loft) opens nothing here. What somebody is told of their keys, by `MeService.Get`
+and `HolderService.SignsIn`, says each one's `app`, and its alias in `app_alias`;
+the account page draws it `@loft`, and `roster me get` and `roster key list`
+print `app=@…`, each saying nothing of a key of roster's. What ends the app's
+holder ends the keys that are for it, whoever's they are.
+
+**It may carry the app's own word about it, its scope** (`ApiKey.scope`): an
+identifier of a row of the app's that lists what the key reaches there -- one
+collection of Loft's assets, say. It is given when the key is minted, by
+`ApiKeyService.Issue`'s `scope` or a terminal's (§ *For an app*), and never
+changed; `Introspect` answers it to the app as it was given, and the app
+narrows by it. **roster does not read it**: no rule compares it, and the key
+is exactly as wide here and at the app as its methods say, so an app that
+does not narrow by its scope has a key as wide as its methods. At most 256
+bytes, and only on a key for an app: one of roster's that says one is
+refused, `InvalidArgument` on `scope`, since no app is there to read it. It is
+not a note about somebody; an app puts an identifier there. Wherever a key is
+listed its scope is said with it -- `MeService.Get` and `HolderService.SignsIn`
+(`SignInKey.scope`), `ApiKeyService`'s `Get` and `List`, the account page and
+the user console beside the methods, and `roster me get` and `roster key list`
+as `scope="…"` after `app=@…` -- and nothing of a key that carries none.
+
+**It is the app's row.** The app itself and its administrators, who hold
+roster's verbs for it, list the keys that are for it -- of one person, or of
+everybody -- read one and end one, whoever's it is; none of roster's and none
+of another app's ([../apps.md](../apps.md) § *Giving an app's users API
+tokens*). Minting one stays the person's: at a terminal's sign-in that names
+the app (§ *For an app*), or by the app as them, through a delegation naming
+`ApiKeyService/Issue` that they handed it (§ *One somebody hands an app*). Each
+road takes the app's scope.
+
 ### A terminal, signed in from a browser
 
 A machine with no browser -- a server over SSH, a container, somebody's laptop on
@@ -297,8 +359,12 @@ rather than anything cleverer, because a machine in that position has nothing th
 can be called back. A poll is posted, with the terminal's own code in its body
 and in no address; a wrong code typed costs whoever typed it, ten of them stop
 any code of theirs being answered for a quarter of an hour; one code is one key,
-whoever says yes how many times; and a front door holds a thousand terminals
-waiting and tells the next to come back.
+whoever says yes how many times; and a front door holds a thousand and
+twenty-four terminals waiting and tells the next to come back.
+
+What it says to you is on standard error; without `--out`, the key is the one
+line on standard output, so `roster sign-in … > key` keeps the key and the
+terminal still shows what to type.
 
 What comes out is an ordinary `rt_`: it belongs to the person who approved it, is
 **never wider than they are**, appears in their keys beside the app passwords, and
@@ -327,6 +393,150 @@ first one:
   can see who is signed in. `account/device.go` says why roster itself answers
   none of it.
 
+#### Signing a terminal out
+
+```sh
+roster sign-out
+```
+
+ends the key this terminal calls with, and then removes it from the file
+`sign-in --out` wrote, where `client.auth.credential` reads it as
+`${file:…}`. The key first: it is `ApiKeyService/Renounce`, which takes nothing
+and ends the key the call was made with, **whatever its list names** -- a key
+asked for with nothing but `/roster.MeService/Get` signs out all the same,
+because ending yourself hands nobody anything. It is erased as `Erase` erases
+one, so it is no token at the next asking and the next `sign-in --name laptop`
+takes the name again. The file second, and where that fails the command says
+the key is already ended; a key configured as it is, or from the environment,
+is ended and nothing is removed, which it says.
+
+It ends that key and no other: the request has nothing to name one with. And
+only a tenant's key: the command refuses, before it calls anything, where the
+configured credential is not an `rt_`, and roster refuses the rest,
+`FailedPrecondition`, each naming what ends it -- a deployment's key is ended
+where it was made, a call through a delegation is ended by
+`DelegationService/Revoke`, a console's session by `AuthService/SignOut`. A key
+for an app is no credential at roster, and its sign-out is the app's
+([../apps.md](../apps.md) § *Giving an app's users API tokens*).
+
+#### For an app
+
+`--app` names the app the key is for (§ *A key for an app*), by its alias in
+the tenant the front door answers for; none is a key of roster's, as above.
+
+```sh
+roster sign-in --at https://account.contoso.example \
+  --app loft --name laptop --allow /loft.AssetService/Get
+```
+
+The person approving is shown the app beside the terminal's name and what it
+asked to be allowed -- it is part of what they approve -- and the key minted is
+for that app: held to what they hold **at that app**, or refused as a terminal
+asking more than its approver holds is; answered to that app at `Introspect`,
+and no credential at roster.
+
+**It may carry the app's scope, and it may end.** A terminal asks for both as
+`ApiKeyService/Issue` takes them, `scope` and `date_expired`, and the person
+approving is shown both beside the rest: the scope as it will be kept, said to
+be the app's own word that roster does not read, and when the key ends or that
+it does not (`/device/pending` answers `scope`, empty for none, and
+`date_expired`, absent for a key that does not end). A key asked for with no
+end never ends, as before; nothing in a deployment's file bounds how long a
+key lives, so any end after now is taken, and an end that passed while the
+code waited is refused at the yes, `400`, in `Issue`'s words.
+
+**Anybody may begin one**, as before -- and so an app's own server begins one for
+the person in front of its page, and an app's own command line may, against the
+same request `roster sign-in` sends. Nothing is minted without the person's approval
+at the front door. Neither writes the client: it is `terminal`
+(`terminal/terminal.go`), the one `roster sign-in` is a caller of, which imports
+the standard library alone. An app's server begins with `Begin`, hands the code
+to its page, and waits with `Wait` in a request of its own; a page does not
+begin one itself, since a browser's request from another origin is refused by
+the account app's guard (`frontdoor.Guard`). The request is what such a client
+writes against:
+
+`POST /device/begin`, a JSON body of
+
+| field | what it is |
+| --- | --- |
+| `name` | what the key will be called, in the spelling a key's name is kept in; empty is `terminal` |
+| `allow` | the methods it may call, in full: of the app's where `app` names one, of roster's where it does not |
+| `app` | the app the key is for, by its alias in the tenant the request arrived at; absent or empty is a key of roster's |
+| `scope` | the app's own word about the key, kept as it is sent and answered to the app by `Introspect` (§ *A key for an app*); only with `app`, at most 256 bytes; absent or empty is a key that carries none |
+| `date_expired` | when the key stops working, as RFC 3339 writes a time, and after now; absent is a key that does not end |
+| `delegate` | `true`: what is asked for is a delegation issued to `app`, for that app to act as the person at roster, and not a key; `allow` is then roster's methods, and `app` is required |
+
+and answered RFC 8628 §3.2's `device_code`, `user_code`, `verification_uri`,
+`verification_uri_complete`, `expires_in` and `interval`; a poll is `POST
+/device/poll` with `{"device_code": …}`, answered `200` with the token once,
+or `400` with one of §3.5's errors or one of the front door's own:
+
+| answer | when |
+| --- | --- |
+| `{"token": …}` | somebody said yes and roster made it: the key, or with `delegate` the delegation; once, and the code is over |
+| `{"error": "authorization_pending"}` | nobody has answered yet, or a yes failed for want of the front door or of roster and not because roster refused it (`500`, *the key could not be made*); keep polling |
+| `{"error": "slow_down"}` | sooner than `interval` after the last poll; keep polling, five seconds slower |
+| `{"error": "access_denied"}` | the person said no; over |
+| `{"error": "refused", "error_description": …}` | the person said yes and roster would not make it -- a method they do not hold, a name they already use, an app that is nobody, an end that passed while the code waited, a delegation longer than roster allows -- in the sentence the approval page showed them, and nothing more; over, and no second yes is taken. `roster sign-in` prints *roster would not make the key:* and the sentence, and exits `1` |
+| `{"error": "expired_token"}` | the code ran out, was never one, or was answered and told already |
+
+What `begin` refuses, each in these words:
+
+| status | words | when |
+| --- | --- | --- |
+| `501` | `this deployment does not sign terminals in` | `account.terminal` is off |
+| `404` | `no operator here serves this name` | no tenant answers at the name the request arrived at |
+| `400` | `…: this request has no such field` | the body names a field that is none of the above, which is named |
+| `400` | `a name and what to allow` | the body is not that JSON |
+| `400` | `allow: which methods this terminal may call` | `allow` is empty |
+| `400` | `app: a delegation is issued to an app; name the one that is to act for you` | `delegate` is said, and `app` is not |
+| `501` | `this deployment does not let an app act for somebody here: delegation.life is not set for this front door` | `delegate` is said, and the front door was handed no `delegation.life` |
+| `400` | `scope: a delegation carries none; a scope is the word of the app a key is for` | `delegate` is said, with a `scope` |
+| `400` | `date_expired: a delegation lasts delegation.life, which is what the person approving is told` | `delegate` is said, with a `date_expired` |
+| `400` | `scope: this key is roster's own and for no app, so no app is there to read a scope; a scope is the word of the app a key is for, and nothing here reads it` | a `scope`, and no `app` |
+| `400` | `scope: at most … bytes, and this is …` | a `scope` of more than 256 bytes, and how many |
+| `400` | `date_expired: when the key stops working, as RFC 3339 writes a time` | a `date_expired` that is not a time |
+| `400` | `date_expired: a key cannot have already expired` | a `date_expired` that is not after now |
+| `503` | `too many terminals are waiting to be approved here; try again in a minute` | a thousand and twenty-four are waiting, with `retry-after: 60` |
+| `500` | `cannot begin` | the front door could not make a code |
+
+**`begin` does not look `app` up**: it takes any well-formed alias and says
+nothing of it, since a request nobody signed would otherwise be told whether a
+name is somebody of the tenant -- and roster does not tell an app's holder from
+a person's. The person approving is shown the name that was asked for, and one
+that is nobody of the tenant is refused there, `404` in the words a name nobody
+serves is. `TestTheTerminalsBeginningIsWhatTheManualSays`
+holds the three tables to `account/device.go`, as `login/contract_test.go` holds
+the Login App's routes to theirs; a `…` in the words is a value the refusal
+fills in.
+
+**A field it does not know is refused, naming it**, where it was dropped: a
+body that wrote `scopes` for `scope` began a terminal whose key would carry no
+scope, which at the app that narrows by one is a key wider than its client
+meant. The approval is held to the same rule (`deny` misspelled was a yes); a
+poll is not, since nothing it carries changes what is minted.
+
+**An app may ask to act for the person instead** (`delegate`): what its page
+writes for them -- putting somebody into its group because they pressed the
+button -- it then writes **as them**, through a delegation they approved here
+(§ *One somebody hands an app*). The page they approve at says so, in a
+delegation's words and not a key's: that this app will act as them at roster,
+what it may call, and for how long and until when (`/device/pending` answers
+`delegate` and `life`, in seconds: `delegation.life` as the front door read it
+from its own file). Their yes mints it with `DelegationService/Issue`, as them
+-- held to what they may call at roster, or refused in a delegation's words,
+`403` -- ending that long after the yes, which is what they were told; where
+roster's own `delegation.life` is shorter, roster refuses it and they are told so,
+`409`, and nothing is minted; either way the poll is told `refused`, in the
+words they were shown. The poll answers
+`{"token": "rd_…"}` once, as it answers a key, and the app presents it beside
+its own key in `roster-as`. The same switch opens it, `account.terminal`, and
+off it is told so at once, `501`, as a terminal is; and a front door that was
+handed no `delegation.life` offers none, `501` saying so, and still signs a
+terminal in. Anybody may begin one;
+nothing is minted without the person's approval.
+
 > **The other device grant.** A deployment with Hydra in front has a second one,
 > and it is not this: the Login App's `/device` screen, where a person types a code
 > a **television** printed so that the device gets an **OAuth token** out of the
@@ -342,7 +552,9 @@ its own reach.
 It is minted by `VouchService.Delegate` (a password checked, and a credential
 back in one call), `Accept` (a front door that verified an SSO token vouches for
 who it saw), or `Redeem` (a magic link). It lives for minutes, is single-use in
-the ways that matter, and is **bound to the key that asked for it**.
+the ways that matter, and is **bound to the key that asked for it**. Or the
+person hands one to an app themselves, which lives longer (§ *One somebody
+hands an app*).
 
 It rides beside that key rather than instead of it:
 
@@ -359,6 +571,48 @@ An app asks for one at the moment it needs it, and a shell can too:
 `roster vouch delegate` prints one for scripting the same flow, bound to the
 key in `client.auth` exactly as an app's would be.
 
+### One somebody hands an app
+
+An app's page that writes for a person -- puts somebody into the app's group
+because its administrator pressed the button -- writes as that person, through a
+delegation they handed it at roster:
+
+```
+DelegationService/Issue { holder: erin, app: @contoso/foo, methods: [...] }
+  → rd_…, once, and the row
+```
+
+Foo then presents its own key and the token beside it, as above, and is answered
+**as erin**: within the methods, held to what erin holds, and the trail names
+her. A key Foo mints for her that way carries whatever `scope` Foo's request
+gives it, as one she minted herself would (§ *A key for an app*). Another app presenting the token is refused, and so is the token alone;
+`Introspect` answers it to Foo and nobody else.
+
+- **It is the person's own act.** Everybody of a tenant may hand an app a
+  delegation of their own, since the tenant's `self-service` role names
+  `DelegationService/Issue`; a tenant that does not want it takes it out as it
+  takes any of them out. One for somebody else is held to the rule every way in
+  is: nobody writes a way into an account wider than their own.
+- **It adds nothing.** Each method is one of roster's that the person may call
+  at all -- through a binding, a team, a group, over what is their own, or asked
+  of nobody -- and one they may call nowhere is refused, naming it.
+- **It is issued to an app of the person's own tenant**, live, and not to the
+  person themselves.
+- **It lives a day at most**, `delegation.life` from now unless the deployment
+  says otherwise; none is that bound, and a later end is refused saying it
+  ([../operating.md](../operating.md) § *Stopping somebody*).
+- **What ends it** is what ends every delegation of theirs: its end; the app
+  ending it, with the token (`DelegationService/Revoke`, the app's: it ends what
+  the caller was issued); the person ending it by reference
+  (`DelegationService/Erase`, which `self-service` names); signing out
+  everywhere, a suspension, an erasure. Each stops it at the next call.
+
+`Exchange` still refuses a caller acting through a delegation; `Issue` does not,
+since a person's road to it from a browser is the account app acting for them.
+But the app such a call came through is not handed one by it: a front door
+approves for another app, never for itself (`InvalidArgument`, `app: the app
+this call came through is not handed a delegation by it`).
+
 ### What a key means, to the app that was handed one
 
 A token somebody pastes into a script means something only here, so the app that
@@ -368,6 +622,19 @@ receives it has to ask:
 payday.TokenService/Introspect { token: "rt_…" }
   → who it stands for, and what it was narrowed to
 ```
+
+**A key is answered to the app it is for, and to no other** (§ *A key for an
+app*): the app asking is the holder the key says, by its own key or by a
+deployment key narrowed to the holder its tenant nominated for it, as a
+delegation is answered only to the app it was issued to. Asked by anybody else
+-- another app, the tenant's administrator -- it is answered what a token that
+is none is answered, `NotFound: no such token`, and nothing says it is a key
+or whose. **A key of roster's own is answered to no app**: it is spent by
+presenting it to roster. So a script that calls Loft holds a key minted for
+Loft, and one that calls roster a key of roster's. What is answered is whose
+it is, the tenant, the key's methods, its dates, and its `scope` as it was
+given, empty for a key that carries none; two keys of one person for one app
+are answered each its own.
 
 The app asks with **its own** key, which is the whole of the trust decision and is
 per app. Two things about the answer: it is about the **holder** rather than the
@@ -387,9 +654,12 @@ somebody else does, and the keys that act as them. The method list is the union 
 server enforces, so what a page shows and what it is allowed to do cannot drift.
 
 It needs **no role**: requiring one to learn that you hold none is a deployment
-where a new account cannot be told what it is for. `MeService/Unlink` and
-`MeService/SignOutEverywhere` are waived for the same reason -- neither can be
-pointed at anybody else, and only a subject-less method can be waived at all.
+where a new account cannot be told what it is for. `MeService/SignOutEverywhere`
+is waived for the same reason -- it cannot be pointed at anybody else, and only
+a subject-less method can be waived at all. Taking one of your own accounts at
+a provider away is `IdentityService/Erase` with its identifier, as an address
+is `EmailService/Erase`: the tenant's `self-service` role, which everybody
+holds over what is their own, names it.
 
 ### Changing your own password
 
@@ -525,8 +795,9 @@ not say when it last authenticated them -- GitHub, which has no such claim, and
 Google where its project does not let it: all are refused with *sign in again*.
 
 Everything else a person does about their own row is the **operator's verb with
-their own reference**: `IdentityService/Add` to attach a provider account,
-`ApiKeyService/Issue` and `/Erase` for their own keys. There is no self-only twin
+their own reference**: `IdentityService/Erase` to take a provider account
+back, `ApiKeyService/Issue` and `/Erase` for their own keys. Attaching a
+provider account is a front door's word, `IdentityService/Attest`, below. There is no self-only twin
 of a verb anywhere in roster. What lets somebody call one about themselves is
 their tenant's `self-service` role, which everybody of it holds over what is
 their own and nobody is bound ([permissions.md](permissions.md) § *What
@@ -583,6 +854,38 @@ write one:
   about a person who has not arrived. An address somebody wrote onto their **own**
   row invites nobody; see [../login.md](../login.md) § *Putting people in, and
   letting them arrive*.
+- **Or the tenant lets its own directory make them.** A tenant's `config.enrol`
+  narrows the front door's `enrol` for that tenant, and never widens it. At
+  `domains`, somebody nobody entered is made a person at their first sign-in only
+  where the provider says their address is verified, the address is at one of
+  the tenant's mail domains, and that domain routes to the connection they came
+  through -- so the company's own directory lets the company's own people in,
+  and another provider's word about the same address makes nobody. The domain
+  is routed to the connection, which has to be there first, since a mail domain
+  routes to a connection of its tenant or to none:
+
+  ```sh
+  roster --as admin mail-domain add '{"tenant":{"alias":"newco"},"name":"newco.example","provider":"entra"}'
+  ```
+
+  and the tenant says `enrol: domains`, on the admin console's page of the
+  tenant or in a file of resources ([../operating.md](../operating.md)). A front
+  door at `domains` or `enrolling` is one that may make people at all.
+- **And the tenant may hold its domains' people to their domain's connection.**
+  Where it says `config.routed_only`, somebody with a proved address at a mail
+  domain of it that routes to a connection signs in through that connection and
+  no other: another connection's sign-in is refused, a password is answered as a
+  wrong one, no account at another connection is written for them, and an
+  address at such a domain is proved by its connection's word alone -- not by
+  another provider's, and not by its mailbox. An address at such a domain typed
+  into a form -- either front door's sign-in, the account app's recovery, the
+  user console's -- is told where that domain's people sign in, with no password
+  checked; an alias, or an address at a domain that names no connection, is
+  answered as before, so a domain's person who types their alias is told their
+  right password is a wrong one. What it does not do -- end what has
+  begun, take away what they connected before -- is
+  [../login.md](../login.md) § *A domain's people, through their domain's
+  connection only*.
 
 > Writing an identity or an address onto somebody's row is a way to sign in as
 > them. Both are guarded by the same rule a password is: nobody writes a way
@@ -595,19 +898,25 @@ arrived through one of them and may want both. That is the account page's *signs
 in with* section: a row per directory the operator offers, where the one they
 arrived through says who they are there and offers to unlink, and the one they
 have not used offers **connect**. Pressing it is a round trip to that directory
-and back, and what lands on their row is `Identity.Add` with their own
-reference, **made as them**: the provider proves the account, which is the
-front door's part, and roster is asked what it is asked of any call of theirs --
-that their session still stands when the round trip ends, and that their tenant
-lets them (`IdentityService/Add` in its `self-service` role, or a role of their
+and back, and what lands on their row is `Identity.Attest` with their own
+reference, **made as them** through the delegation their sign-in handed the
+account app: the provider proves the account, which is the front door's part,
+and roster takes its word for it only from an app that holds
+`IdentityService/Attest` across the tenant, which `roster account provision`
+binds it. And roster is asked what it is asked of any call of theirs -- that
+their session still stands when the round trip ends, and that their tenant lets
+them (`IdentityService/Attest` in its `self-service` role, or a role of their
 own).
 
-Two things it does not do, each for a reason:
+What it does not do, each for a reason:
 
 - **It does not offer the directory they already use.** roster refuses a second
   identity at one provider -- *a second one is a link that found the wrong row*
   (`server/core/identity.go`) -- so a button for it would be a trip to a
   directory that ends in a refusal.
+- **It does not link another connection for one of a domain's people**, where
+  the tenant says `config.routed_only`: they sign in through their domain's, and
+  *connect* elsewhere ends in a refusal, which the page says in words of its own.
 - **It does not link the directory their tenant provisions through.** An
   account there is who the tenant's directory means by somebody, so it is the
   directory's to say and not the person's ([scim.md](../scim.md)): *connect*
@@ -626,12 +935,79 @@ a `Connection` to, or a password in a tenant that takes passwords
 (`config.password`). An account at a directory the operator has since removed
 is a row and not a way in, and so is a password where passwords are off; a
 second factor never was one. Somebody left with only those is given another way
-in first.
+in first. For one of a domain's people, where the tenant says
+`config.routed_only`, what is left has to be an account at their domain's
+connection: an account elsewhere and a password sign them in nowhere.
 
 **And the account a directory provisions them through is not theirs to
 unlink.** It is what their tenant's directory finds them by, and what lets it
 suspend them when they leave; unlinked, they would be out of its hands. Taking
 one away there is an administrator's ([scim.md](../scim.md)).
+
+## An invitation
+
+For somebody put in who has **no way in yet** -- no account at a provider, no
+credential, no key -- and nobody to read a subject off a provider or hand over
+a password. roster mints a link and answers it to whoever asked; delivering it
+is theirs, in their own words and under their own name, as every link roster
+mints is delivered:
+
+```sh
+roster --as admin holder invite '{"ref":{"slug":{"alias":"erlich","tenant":{"alias":"newco"}}}}'
+```
+
+```
+token        rl_…
+date_expired 2026-12-22T09:00:00Z
+```
+
+**The line to deliver** is the account app's, at the origin the tenant names as
+its front door:
+
+```
+<config.front_door>/invited?at=<tenant id>&token=<token>
+```
+
+roster builds no URL of a front door's (`TenantConfig.front_door`). The page
+there asks before anything happens, signs them in, and lands on their account
+page, which tells them -- whenever they have no account connected and no
+password -- that they cannot sign in again until they have one, and offers
+whichever the tenant offers. Both are theirs to do then: the sign-in the link
+made is a fresh one, which a first password takes
+(§ *Changing your own password*).
+
+**How long.** Seven days, unless the request asks for less
+(`date_expired`); more than thirty days is refused.
+
+**How it ends.** When they have a way in -- an account connected, a password,
+a key -- or when it runs out, or when a second invitation of theirs is minted,
+which replaces it. Until then it is not used up: whoever opened it on a
+telephone and closed it opens it again at a desk. What that means is plain:
+until then whoever holds the link is that person, which is so of it before its
+first use too.
+
+**Who may.** Whoever may write a way into the person's account -- across the
+tenant, holding no less than they do -- which is an administrator of the
+tenant; held in a site, it is refused ([wide-grants.md](wide-grants.md)
+§ *`HolderService/Invite`*). Refused, each in words of its own: somebody who
+can sign in already, somebody suspended, a closed tenant, an app's holder, and
+somebody with an address at a domain that routes to a connection, in a tenant
+that says `config.routed_only`, who signs in through it.
+
+**Who spends it** is any caller of the person's tenant that holds
+`VouchService/Redeem` -- the front door they open it at -- and not the caller
+that asked for it: a caller of another tenant, and a deployment's key as
+itself, are answered as for a link that is none
+(`TestAnInvitationIsSpentInItsOwnTenantOnly`). Every other door refuses it,
+and it is spent at none of theirs (`TestAnInvitationIsNoOtherKindOfLink`).
+
+**A tenant made for somebody with no account to bring** answers one too:
+`TenantService/Provision`, whose owner has no account at any provider of the
+template's, answers an invitation for the new tenant's `admin` beside the
+tenant, in `invitation` and `invitation_expired`, minted in the same write, and
+the portal that asked delivers it as any other
+(`TestAnOwnerWithNoAccountToBringIsInvitedAsTheAdministrator`;
+[customers.md](customers.md) § *One made by a portal*).
 
 ## A second factor
 
@@ -671,9 +1047,19 @@ admin console: `AuthService.SignIn` answers what is left and a `continuation`
 with no cookie, and a second call carries that and the code.
 
 ```
-AuthService.SignIn { alias: …, password: … }                        -> { available: [{kind: "totp"}], continuation: "vc_…" }
-AuthService.SignIn { continuation: "vc_…", kind: "totp", secret: "123456" }  -> a cookie
+AuthService.SignIn { alias: …, secret: <the password> }                     -> { available: [{kind: "totp"}], continuation: "vc_…" }
+AuthService.SignIn { address: …, secret: <the password> }                   -> the same, by a proved address
+AuthService.SignIn { continuation: "vc_…", kind: "totp", secret: <the code> } -> a cookie
 ```
+
+`secret` is what is proved at each step, as bytes: the password beside the
+alias, the code beside the continuation.
+
+A person names themselves at the user console as at a front door's form: by
+their alias, or by a **proved** address of theirs, `AuthSignInRequest.address`
+-- exactly one of the two, and the page sends what was typed as an address
+where it has an `@`. An address nobody proved, or nobody holds, is answered
+as a wrong password is.
 
 One attempt per password: a wrong code spends the continuation, and is counted
 where a wrong password is. A link a front door hands a browser is the one
@@ -691,7 +1077,7 @@ customers. An authenticator app; a security key is registered by a browser at
 the name it will be asked for at.
 
 ```sh
-roster --as admin control vouch enrol @admin        # an otpauth:// Uri, once, on stdout
+roster --as admin control vouch enrol @admin        # an otpauth:// URI, once, on stdout
 roster --as admin control vouch prove --code-stdin @admin
 ```
 
@@ -700,15 +1086,88 @@ then on. An operator who has lost the app is somebody at the box again:
 `roster --as admin control credential list` names the row, and `control
 credential erase` takes it away.
 
+## A badge and a PIN, at a station
+
+For an app whose stations people walk up to -- a line on a factory floor, a
+time clock -- and present a card and four digits. roster holds the badge and
+answers whether the PIN is the one for it; what the station does then is the
+app's. **It is no way into roster**: no sign-in takes one, it is never offered
+as a second factor, and the rule that keeps somebody's last way in does not
+count it.
+
+An administrator of the tenant's people writes it, the code the card says and a
+PIN, which makes the badge or replaces all of it -- the code, the PIN, the count
+and the lock. One for a person. The request goes on stdin, `-`, and the PIN in it
+from a variable, so it is in no shell's history and no process list:
+
+```sh
+printf '{"holder": "@contoso/park", "code": "0042-7781", "pin": "%s"}' "${PIN}" \
+  | roster --as admin badge enrol -
+roster --as admin badge unlock '{"holder": "@contoso/park"}'
+roster --as admin badge list
+roster --as admin badge erase 01a1e7ef-…
+```
+
+`BadgeService/Enrol`, `/Unlock` and `/Erase` are held to the rule every way in
+is: nobody writes one for somebody who holds more than they do. A code another
+person of the tenant has is refused, `AlreadyExists`, naming the field and
+nobody; it is compared as written, so a reader that spells one card two ways
+makes them one before it asks. Nothing of it is in the `self-service` role: a
+person has no door to set their own PIN at.
+
+**A PIN is decimal digits**, four at least unless the deployment says more
+(`vouch.badge`, [operating.md](../operating.md) § *Passwords, and what closes an
+account*), and twelve at most. **Five wrong PINs in a row lock the badge** until
+somebody unlocks it, unless the deployment gives the lock a time. A deployment
+with no `vouch.keys` holds no badge: the PIN's hash is sealed under it, because
+a hash of four digits keeps nothing from a copy of the rows, and each verb says
+so, `Unimplemented`.
+
+The station asks, as a holder of the tenant bound a role that names
+`BadgeService/Verify`:
+
+```
+BadgeService.Verify { code: "0042-7781", pin: "2580" }  -> { ok: true, holder: …, tenant: … }
+BadgeService.Verify { code: "0042-7781", pin: "1111" }  -> { }
+BadgeService.Verify { code: "0042-7781", pin: "2580" }  -> { locked: true }   # after five wrong
+```
+
+In `VouchService.Verify`'s habit: `ok` is false, one answer at one cost, for a
+code nobody has, a wrong PIN, somebody suspended or erased or of a closed
+tenant, and somebody the station's grant does not reach -- **bound in a site, a
+station checks the badges of that site's people**, and one of somebody outside
+it is a code nobody has. `locked` beside it is a person at a station being told
+to go and ask. Anything else is roster not having answered. It makes no session,
+no delegation and nothing to sign out of.
+
+`HolderService.SignsIn` says somebody's badge beside their ways in -- that there
+is one, when its PIN was set, whether it is locked -- and never what it says.
+The trail has each write -- an enrolment, a wrong PIN counted under the station
+that asked, the lock, the unlock, an erase -- and never the PIN. The access
+record has each verification that answered somebody, under their tenant, naming
+the station and the badge; [apps.md](../apps.md) § *A station that reads badges*
+is the app's side of it.
+
 ## Stopping one
 
 ```sh
 roster --as admin key list                  # both planes, with what each may call
-roster key revoke --id 01a03322-…           # now, on whichever plane holds it
+roster --as admin key revoke 01a03322-…           # now, on whichever plane holds it
 ```
 
-A revoke is a delete and not a flag: the next call carrying that key finds
-nothing. There is no window and nothing to expire. The trail keeps what it was.
+The `key revoke` CLI command calls `ApiKeyService/Erase`, which stops the key
+and removes it from live reads. The trail keeps the erased row.
+
+The holder's Keys menu offers two API actions. `Revoke` calls
+`ApiKeyService/Revoke`, which keeps the row visible with its revocation time
+and permanently rejects its token. `Erase` also removes the row from the list.
+
+`Revoke` keeps the key's name taken, since the row stays; `Erase` frees it for
+another key of the person's. Both name a key by reference, and are called by a
+role that names them. A key ending **itself** is the third road, and names
+nothing: `ApiKeyService/Renounce`, which any key of a tenant's may call whatever
+its list names, ends the key the call was made with as `Erase` does --
+`roster sign-out` (§ *Signing a terminal out*).
 
 For a person rather than a key, there are three acts — separate because a role
 is a list of methods, and what you can grant is exactly what you can name:
@@ -767,7 +1226,7 @@ the same stream every app holds.
 
 The same shape holds for every other overlay verb, so there is nothing a
 console can do that a terminal cannot: `roster holder reaches`, `holder search`, `tenant update`,
-`host update`, `mail-domain update`, `connection update`, `email verify` and
+`host update`, `mail-domain update`, `connection update`, `email claim` and
 `email confirm` are one line each in `cli/entity.go`, taking the request as
 JSON the way the generated verbs do.
 

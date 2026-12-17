@@ -95,7 +95,7 @@ func TestWhatTheTrailOwesIsPaidWhereItIsKeptForEver(t *testing.T) {
 
 	// Held, forgotten by name, and the hold lifted.
 	x.NoError(forget.Hold(ctx, b.Ungated, b.Contoso, "Contoso v. Fabrikam, 2026-123"))
-	res, err := forget.Forget(ctx, b.Ent, erin, p, cs, b.Queue)
+	res, err := forget.Forget(ctx, b.Ent, b.Assets, erin, p, cs, b.Queue)
 	x.NoError(err)
 	x.True(res.Held.Any(), "the hold kept nothing of the trail, so nothing is owed and this proves nothing")
 	x.NotZero(stillSaying(t, ctx, b.Ent, hers), "the trail says nothing of their key under the hold, so this proves nothing")

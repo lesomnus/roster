@@ -89,8 +89,8 @@ func bearing(ctx context.Context, token string) context.Context {
 }
 
 // TestAFrontDoorsKeysAreMadeWhereTheyAreUsed is `roster account provision`,
-// and the half of it `roster serve` runs at start when `account.key` and
-// `account.keys` say nothing.
+// and the half of it `roster serve` runs at start when
+// `account.deployment_key` and `account.tenant_keys` say nothing.
 //
 // A front door's key was a runbook step: a holder, a role with the right
 // thirty methods, a binding, `roster key add`, and the token carried into the
@@ -234,7 +234,7 @@ func TestAFrontDoorsKeysAreMadeWhereTheyAreUsed(t *testing.T) {
 		x.Equal(os.FileMode(0o600), st.Mode().Perm(), "a credential readable by anybody on the box")
 
 		// And the reference a deployment writes resolves to it.
-		got, err := tokenOrRef("file:" + path)
+		got, err := keyAt(t, "${file:"+path+"}").Value()
 		x.NoError(err)
 		x.Equal(made, got)
 	})

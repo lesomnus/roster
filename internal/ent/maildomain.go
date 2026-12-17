@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/maildomain"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	entmaildomain "github.com/lesomnus/roster/internal/ent/maildomain"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 )
@@ -57,7 +57,7 @@ func (e MailDomainEdges) TenantOrErr() (*Tenant, error) {
 	if e.Tenant != nil {
 		return e.Tenant, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: tenant.Label}
+		return nil, &NotFoundError{label: enttenant.Label}
 	}
 	return nil, &NotLoadedError{edge: "tenant"}
 }
@@ -67,13 +67,13 @@ func (*MailDomain) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case maildomain.FieldLabels:
+		case entmaildomain.FieldLabels:
 			values[i] = new([]byte)
-		case maildomain.FieldName, maildomain.FieldProvider, maildomain.FieldDesc:
+		case entmaildomain.FieldName, entmaildomain.FieldProvider, entmaildomain.FieldDesc:
 			values[i] = new(sql.NullString)
-		case maildomain.FieldDateUpdated, maildomain.FieldDateErased, maildomain.FieldDateCreated:
+		case entmaildomain.FieldDateUpdated, entmaildomain.FieldDateErased, entmaildomain.FieldDateCreated:
 			values[i] = new(sql.NullTime)
-		case maildomain.FieldId, maildomain.FieldTenantId:
+		case entmaildomain.FieldId, entmaildomain.FieldTenantId:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -90,31 +90,31 @@ func (_m *MailDomain) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case maildomain.FieldId:
+		case entmaildomain.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case maildomain.FieldName:
+		case entmaildomain.FieldName:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field name", values[i])
 			} else if value.Valid {
 				_m.Name = value.String
 			}
-		case maildomain.FieldProvider:
+		case entmaildomain.FieldProvider:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field provider", values[i])
 			} else if value.Valid {
 				_m.Provider = value.String
 			}
-		case maildomain.FieldDesc:
+		case entmaildomain.FieldDesc:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field desc", values[i])
 			} else if value.Valid {
 				_m.Desc = value.String
 			}
-		case maildomain.FieldLabels:
+		case entmaildomain.FieldLabels:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field labels", values[i])
 			} else if value != nil && len(*value) > 0 {
@@ -122,26 +122,26 @@ func (_m *MailDomain) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field labels: %w", err)
 				}
 			}
-		case maildomain.FieldDateUpdated:
+		case entmaildomain.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case maildomain.FieldDateErased:
+		case entmaildomain.FieldDateErased:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_erased", values[i])
 			} else if value.Valid {
 				_m.DateErased = new(time.Time)
 				*_m.DateErased = value.Time
 			}
-		case maildomain.FieldDateCreated:
+		case entmaildomain.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case maildomain.FieldTenantId:
+		case entmaildomain.FieldTenantId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field tenant_id", values[i])
 			} else if value != nil {

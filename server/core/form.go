@@ -3,7 +3,13 @@ package core
 import (
 	"context"
 	"fmt"
+	"time"
 	"unicode/utf8"
+
+	// The time zone database, in the binary: a profile's `time_zone` is
+	// held to the names it knows ([zoned]), and which those are is then this
+	// build's answer and not the image's, which may have none.
+	_ "time/tzdata"
 
 	"github.com/protobuf-orm/ent/dialect"
 	"github.com/protobuf-orm/protoc-gen-orm-ent/runtime/enttx"
@@ -18,6 +24,7 @@ import (
 	"github.com/lesomnus/roster/server/front"
 	"github.com/lesomnus/roster/server/keys"
 	"github.com/lesomnus/roster/server/portrait"
+	"github.com/lesomnus/roster/server/quote"
 )
 
 // What is written of a row has a length.
@@ -59,9 +66,9 @@ import (
 // every one of them is compared and none is read.
 const (
 	// MaxName is the most characters a `name` has, of anything -- a person, a
-	// team, a tenant -- and the most a profile's display name or department
-	// has. What a directory lets a display name be (Entra's is 256), and what
-	// `Fill` has always written at most.
+	// team, a tenant -- and the most a profile's display name, department or
+	// title has. What a directory lets a display name be (Entra's is 256), and
+	// what `Fill` has always written at most.
 	MaxName = 256
 
 	// MaxDesc is the most characters a `desc` has: a note of a paragraph.
@@ -105,6 +112,35 @@ const (
 
 	// MaxScopes is how many scopes a connection asks its provider for.
 	MaxScopes = 32
+
+	// MaxAccounts and MaxLinks are how many accounts elsewhere and links a
+	// profile lists; MaxService and MaxHandle the most characters an
+	// account's service and its handle are, and MaxLinkName a link's name;
+	// MaxElsewhere the most bytes the address of either is, which is
+	// otherwise held to what a picture's is ([portrait.CheckURL]).
+	//
+	// They are what a page of people has room for. A person at every bound
+	// before these was some 29 KB of the 4 MiB a page of a hundred may be
+	// (2.8 MiB in all), which left about 12 KB a person. These cost at most
+	// five accounts of 32 and 64 four-byte characters and a 512-byte address,
+	// 5 x (128 + 256 + 512) = 4,480 bytes, and five links of 64 such
+	// characters and an address, 5 x (256 + 512) = 3,840: some 8.3 KB with
+	// what the encoding adds, and about 4 KB a person left for whatever is
+	// added next. `TestAListOfPeopleAtTheirLongestIsAnswered` holds the sum.
+	MaxAccounts  = 5
+	MaxLinks     = 5
+	MaxService   = 32
+	MaxHandle    = 64
+	MaxLinkName  = 64
+	MaxElsewhere = 512
+
+	// MaxKeyScope is the most bytes a key's scope is (`ApiKey.scope`): an
+	// app's identifier of a row of its own, compared by the app and never
+	// read here. payday holds nothing of it and so bounds nothing; the store
+	// that keeps it does. The bound is defined in `rstr`, the package an app
+	// imports, so that an app refusing a longer scope before roster would
+	// says the same number ([app.MaxKeyScope]).
+	MaxKeyScope = app.MaxKeyScope
 )
 
 // form is the last thing in front of the store: what a write says of a row is
@@ -163,7 +199,7 @@ func written(req interface {
 	ProtoReflect() protoreflect.Message
 }) error {
 	h := header.Of(req)
-	if err := spelled("alias", h.Alias); err != nil {
+	if err := Spelled("alias", h.Alias); err != nil {
 		return err
 	}
 	if err := lettered("name", h.Name, MaxName); err != nil {
@@ -176,8 +212,10 @@ func written(req interface {
 	return labelled(h.Labels)
 }
 
-// spelled refuses an alias that is not written as it will be read: in small
-// letters, with nothing before or after it.
+// Spelled refuses an alias that is not written as it will be read: in small
+// letters, with nothing before or after it. Every `Add` and `Patch` of a row
+// named by an alias is held to it, and `roster app install --file` asks it of
+// the names an app's document gives before anything is written.
 //
 // # Why it is refused, and was folded
 //
@@ -209,7 +247,7 @@ func written(req interface {
 // did. And an alias that is not one in any spelling -- a space inside it, a
 // digit first -- which is refused in the words the grammar has for it, since
 // there is no spelling to name.
-func spelled(field, v string) error {
+func Spelled(field, v string) error {
 	if v == "" {
 		return nil
 	}
@@ -219,7 +257,7 @@ func spelled(field, v string) error {
 		return pderr.At(field, err)
 	}
 	if w != v {
-		return pderr.Invalidf(field, "written as it is read, so %q rather than %s", w, quoted(v))
+		return pderr.Invalidf(field, "written as it is read, so %s rather than %s", quote.Sent(w), quote.Sent(v))
 	}
 
 	return nil
@@ -256,10 +294,10 @@ func labelled(labels map[string]string) error {
 	}
 	for k, v := range labels {
 		if len(k) > MaxLabelKey {
-			return pderr.Invalidf("labels", "a key is at most %d bytes, and %s is %d", MaxLabelKey, quoted(k), len(k))
+			return pderr.Invalidf("labels", "a key is at most %d bytes, and %s is %d", MaxLabelKey, quote.Sent(k), len(k))
 		}
 		if len(v) > MaxLabelValue {
-			return pderr.Invalidf("labels", "a value is at most %d bytes, and that of %s is %d", MaxLabelValue, quoted(k), len(v))
+			return pderr.Invalidf("labels", "a value is at most %d bytes, and that of %s is %d", MaxLabelValue, quote.Sent(k), len(v))
 		}
 	}
 
@@ -272,6 +310,11 @@ func labelled(labels map[string]string) error {
 // The picture's address has had its length since it had a rule
 // ([portrait.CheckURL]), asked where a caller changes it. It is asked again
 // here for the roads that do not pass that.
+//
+// The time zone, the accounts elsewhere and the links are held to their whole
+// form here, by every road and at every write of the profile, the address of
+// each included: they came after the rest, so nothing was stored before the
+// rule that it fails.
 func personal(p *app.Profile, data *anypb.Any) error {
 	if p != nil {
 		for _, f := range []struct {
@@ -281,6 +324,7 @@ func personal(p *app.Profile, data *anypb.Any) error {
 		}{
 			{"display_name", p.GetDisplayName(), MaxName},
 			{"department", p.GetDepartment(), MaxName},
+			{"title", p.GetTitle(), MaxName},
 			{"employee_no", p.GetEmployeeNo(), MaxEmployeeNo},
 			{"locale", p.GetLocale(), MaxLocale},
 		} {
@@ -291,9 +335,120 @@ func personal(p *app.Profile, data *anypb.Any) error {
 		if err := sized("picture", p.GetPicture(), portrait.MaxURL); err != nil {
 			return pderr.At("profile", err)
 		}
+		if err := bounded(zoned(p.GetTimeZone()), accounted(p.GetAccounts()), linked(p.GetLinks())); err != nil {
+			return pderr.At("profile", err)
+		}
 	}
 	if n := len(data.GetTypeUrl()) + len(data.GetValue()); n > MaxData {
 		return pderr.Invalidf("data", "at most %d bytes, its type and its value together, and this is %d", MaxData, n)
+	}
+	if data.GetTypeUrl() != "" || len(data.GetValue()) > 0 {
+		// Read as the store will write it, which is as a message of a type
+		// this server knows. Not asked, `Add` handed it to the store, whose
+		// encoder failed in words of its own that read as `Unknown`, where
+		// `Update` refused the same as the caller's mistake. One that says
+		// nothing at all is stored as nothing, as it was.
+		if _, err := data.UnmarshalNew(); err != nil {
+			return pderr.Invalidf("data", "roster cannot read a message of type %s from it", quote.Sent(data.GetTypeUrl()))
+		}
+	}
+
+	return nil
+}
+
+// zoned refuses a time zone the time zone database does not know. Empty is
+// none said, and fine.
+//
+// `Local` is a name `time.LoadLocation` knows and the database does not: it
+// is wherever the process runs, which is nowhere a person is.
+func zoned(v string) error {
+	if v == "" {
+		return nil
+	}
+	if v == "Local" {
+		return pderr.Invalidf("time_zone", "a name the time zone database knows, such as Asia/Seoul or UTC; Local is where this server runs")
+	}
+	if _, err := time.LoadLocation(v); err != nil {
+		return pderr.Invalidf("time_zone", "a name the time zone database knows, such as Asia/Seoul or UTC, and it does not know %s", quote.Sent(v))
+	}
+
+	return nil
+}
+
+// linkable refuses an address a page cannot draw as a link.
+//
+// It is the rule a picture's address is held to ([portrait.CheckURL]), asked
+// of these as it is: a page puts an account's address and a link's in
+// `href`, and what makes a picture's address one roster hands a page --
+// https, a host, nobody's password in it -- is what makes a link's. Its
+// length is these addresses' own ([MaxElsewhere]).
+func linkable(field, v string) error {
+	if err := portrait.CheckURLWithin(v, MaxElsewhere); err != nil {
+		return pderr.Invalidf(field, "%s", err)
+	}
+
+	return nil
+}
+
+// accounted refuses more accounts than a profile lists, one that says no
+// service or neither a handle nor an address, one past its lengths, and the
+// same account twice.
+func accounted(vs []*app.ProfileAccount) error {
+	if len(vs) > MaxAccounts {
+		return pderr.Invalidf("accounts", "at most %d of them, and these are %d", MaxAccounts, len(vs))
+	}
+	type key struct{ service, handle, url string }
+	seen := make(map[key]bool, len(vs))
+	for i, v := range vs {
+		at := fmt.Sprintf("accounts[%d]", i)
+		if v.GetService() == "" {
+			return pderr.Invalidf(at+".service", "what it is an account at, such as GitHub")
+		}
+		if v.GetHandle() == "" && v.GetUrl() == "" {
+			return pderr.Invalidf(at, "a handle, an address or both: what they are called there or where their page is")
+		}
+		err := bounded(
+			lettered(at+".service", v.GetService(), MaxService),
+			lettered(at+".handle", v.GetHandle(), MaxHandle),
+		)
+		if err != nil {
+			return err
+		}
+		if v.GetUrl() != "" {
+			if err := linkable(at+".url", v.GetUrl()); err != nil {
+				return err
+			}
+		}
+		k := key{v.GetService(), v.GetHandle(), v.GetUrl()}
+		if seen[k] {
+			return pderr.Invalidf(at, "the same account as one before it")
+		}
+		seen[k] = true
+	}
+
+	return nil
+}
+
+// linked refuses more links than a profile lists, and one with no name or no
+// address, or past its lengths.
+func linked(vs []*app.ProfileLink) error {
+	if len(vs) > MaxLinks {
+		return pderr.Invalidf("links", "at most %d of them, and these are %d", MaxLinks, len(vs))
+	}
+	for i, v := range vs {
+		at := fmt.Sprintf("links[%d]", i)
+		if v.GetName() == "" {
+			return pderr.Invalidf(at+".name", "what they call it")
+		}
+		if err := lettered(at+".name", v.GetName(), MaxLinkName); err != nil {
+			return err
+		}
+		if v.GetUrl() == "" {
+			return pderr.Invalidf(at+".url", "where it is: an https address")
+		}
+		if err := linkable(at+".url", v.GetUrl()); err != nil {
+			return err
+		}
 	}
 
 	return nil
@@ -337,14 +492,34 @@ func connected(issuer, client, secret string, scopes []string) error {
 	)
 }
 
-// held is a write made once what it says has passed [written].
+// keyScoped refuses a key's scope (`ApiKey.scope`) past [MaxKeyScope], and
+// any on a key that is for no app.
+//
+// The second is not about the value. A scope is the word of the app a key is
+// for, and that app is the only thing that reads it: roster narrows nothing
+// by it. On a key of roster's own nobody would, and a key that says it is
+// narrowed where nothing narrows it is one its holder believes in. So it is
+// refused here, whichever verb wrote it, rather than kept and ignored.
+func keyScoped(scope string, forApp bool) error {
+	if scope != "" && !forApp {
+		return pderr.Invalidf("scope",
+			"this key is roster's own and for no app, so no app is there to read a scope; a scope is the word of the app a key is for, and nothing here reads it")
+	}
+
+	return sized("scope", scope, MaxKeyScope)
+}
+
+// held is a write made once what it says has passed [written], and not made
+// in a dry run ([Dry]), which it answers [ErrDry].
 func held[Q interface {
 	ProtoReflect() protoreflect.Message
 }, R any](ctx context.Context, req Q, write func(context.Context, Q) (R, error)) (R, error) {
+	var none R
 	if err := written(req); err != nil {
-		var none R
-
 		return none, err
+	}
+	if dry(ctx) {
+		return none, ErrDry
 	}
 
 	return write(ctx, req)
@@ -491,6 +666,9 @@ func (s form) Tenant() app.TenantServiceServer         { return formTenant{s.Nex
 
 func (s formApiKey) Add(ctx context.Context, req *app.ApiKeyAddRequest) (*app.ApiKey, error) {
 	if err := keys.Listed("methods", req.GetMethods()); err != nil {
+		return nil, err
+	}
+	if err := keyScoped(req.GetScope(), req.GetApp() != nil); err != nil {
 		return nil, err
 	}
 

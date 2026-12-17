@@ -28,9 +28,10 @@ leaving    roster ────▶ the Login App ────▶ Hydra ───�
            issuer, and the Login App tells it who.
 ```
 
-Neither direction is roster's to walk. In the first, somebody has to hold the
-tenant's client secret and check Entra's signature, and `connection.proto` says
-that somebody is not roster. In the second, somebody has to sign what the
+Neither direction is roster's to walk. In the first, somebody has to send the
+tenant's client secret to Entra and check Entra's signature, and
+`connection.proto` says that somebody is not roster: roster may keep the secret,
+sealed, and hands it to the front door that walks it, which sends it. In the second, somebody has to sign what the
 products verify, and [position.md](position.md) says that somebody is Hydra.
 What roster does in both is answer *who is this*, once, and own the answer.
 
@@ -77,9 +78,10 @@ sequenceDiagram
 the session is the app's, because a cookie belongs to the origin the browser is
 actually talking to.
 
-roster does serve one browser of its own -- the admin console, on the control
-plane, on a cookie roster mints and checks (`AuthService.SignIn`). Different
-plane, different people, and nothing about a customer's sign-in passes through it.
+roster does serve browsers of its own -- the admin console, on the control
+plane, and the user console (§ *The user console, through the front door*), on a
+cookie roster mints and checks (`AuthService.SignIn`). Neither is a product's,
+and nothing about a product's sign-in passes through them.
 
 ### What each side answers
 
@@ -88,7 +90,7 @@ plane, different people, and nothing about a customer's sign-in passes through i
 | `POST /session` → **204**, no body | The cookie is the answer. What a page needs *about the person* is a request it should make, against the same server and behind the same wall |
 | `POST /session` → **401** | Wrong password, unknown person, no such tenant -- one answer for all of them |
 | `Vouch.Verify` → `{ok:false}` | Same, and it takes the same time |
-| `Vouch.Verify` → `{date_locked}` | Too many wrong answers in a row closed the account for a while -- ten and fifteen minutes unless `vouch.lockout` says otherwise |
+| `Vouch.Verify` → `{date_unlocked}` | Too many wrong answers in a row closed the account for a while -- ten and fifteen minutes unless `vouch.lockout` says otherwise |
 | `DELETE /session` → **204** | The row is deleted, so the key is dead in every browser at once |
 | any RPC → **401** | No cookie, a cookie naming nothing, an expired session, or a session naming somebody since erased |
 
@@ -100,7 +102,10 @@ a list of addresses is asking. The one refusal that is distinguishable is a
 lockout, which is a deliberate trade: it says the person exists, and the
 alternative is somebody locked out being told nothing and trying forever.
 `server/vouch`'s package comment has the rest, including what a lockout does
-**not** fix.
+**not** fix. It counts on the account, so whoever can name one can close it from
+anywhere; what bounds how many one address closes is the front door's
+`limit.address`, which a door on the internet says
+([operating.md](operating.md), *A front door on the internet*).
 
 ### The app's session, and what is in it
 
@@ -165,7 +170,7 @@ Line by line, against the no-Hydra picture:
 | | without Hydra | with Hydra |
 | --- | --- | --- |
 | who asks roster | the product app | the **Login App** |
-| what it asks | `VouchService.Verify` | `Identity` → `Holder.id`, and `Vouch` only if there is a password |
+| what it asks | `VouchService.Verify` | `Identity` → `Holder.id` and then `Vouch.Accept`, or `Vouch.Delegate` for a password |
 | what the product app gets back | `{ok, holder, tenant}` | an `id_token` carrying the same `sub` |
 | the cookie | the app's own, opaque | **unchanged** -- the app's own, opaque |
 | a second product | has to sign in again | is already signed in, at Hydra |
@@ -181,8 +186,9 @@ the challenge, draws the same `frontdoor` forms **and the operator's providers**
 and answers `acceptLoginRequest{subject}` with a `Holder.id` either way. The
 consent hop then reads the person once, *as them*, and puts `preferred_username`,
 `name`, `teams`, a **verified** address and -- for a relying party that grants on
-names -- the `groups` shown to that client into the `id_token`, each only if the
-client asked for the scope that carries it. What it never puts there is `methods`
+names -- the `groups` shown to that client, and for one that grants on accounts
+at a provider, the `identities` linked to them, into the `id_token`, each only
+if the client asked for the scope that carries it. What it never puts there is `methods`
 -- roster's answer about roster, which a product holding a copy of would hold a
 stale one.
 
@@ -223,6 +229,141 @@ the redirect, because a token says nothing of the tenant (§ *What a token says
 of somebody*). The one such client that is broken is one that can do the device
 grant: a device flow names no redirect, so of two tenants' it is about neither
 (§ *A device with no browser*).
+
+**A tenant's new name is a callback of the clients served at it** (#708). A
+product served at a name per tenant (`acme.loft.example`) is one client with a
+callback at every name, and Hydra refuses a redirect its client does not list.
+Where `login.callbacks` says which names a client is served at, the Login App,
+which holds Hydra's admin address, adds the callbacks to that client's
+registration as a tenant is given a name:
+
+```yaml
+login:
+  callbacks:
+    - client: loft
+      names: ["*.loft.example"]          # an exact name, or *. and one label
+      redirects: ["https://{name}/auth/callback"]
+      after_logout: ["https://{name}/"]  # may be left out
+```
+
+It reads every `Host` name (`HostService/List`, as its key) at start, on each
+`SYNC_REASON_NAMES` the stream hears, when the stream comes back, and at least
+every minute; and each client's registration at start, after each reading of
+the names and every ten seconds, since a deployment that declares its clients
+in files writes the whole document at a sync. What is missing is appended by a
+JSON patch, an `add` at `/redirect_uris/-` or `/post_logout_redirect_uris/-`
+for each URL, and the client is read again; three patches at most in a round,
+and what is still missing after that is read again ten seconds on. Each patch
+is said in the log at `INFO`, with the client and what it added.
+
+An append sends nothing of what was read, so the Login App puts back no list it
+read earlier. Hydra itself reads the client, applies the patch and writes the
+whole of it, and has no compare-and-set (a patch's `test` it refuses), so of
+two writes at the same moment one may be lost. The Login App's is added again
+within the period. Somebody else's -- a sync of the declared client in that
+same moment -- is theirs to run again. Two replicas that add the same URL at
+once may list it twice, which Hydra takes and which does nothing. Hydra refuses
+a `post_logout_redirect_uri` at the scheme, host and port of no redirect, and a
+redirect with a fragment, so an entry that would write either is refused at
+start.
+
+**It adds and never takes away**, as `resources` and `deploy/clients.yaml` do: a
+callback at a name no tenant has does nothing, since a flow that names it
+resolves to no tenant and one that names none passes it by, and `roster login
+doctor` says which those are for a person to prune. It writes
+nothing else of a client and registers none: what a client is stays the
+product's. A name no entry covers is left to whoever registers it by hand, so a
+customer's own domain is written out as an exact name. A failure -- Hydra down,
+a refusal -- is logged as it begins and as it ends and tried again; a sign-in
+never waits for it (`TestATenantsNewNameIsACallbackOfTheClientsServedAtIt`,
+`TestARegistrationPutBackWithoutTheCallbacksIsMended`,
+`TestAPatchAnotherWriterOverwroteIsMadeAgainAndTheirsStands`,
+`TestAClientWithNoListsIsGivenThem`,
+`TestNothingIsTakenAwayWhenANameGoes`,
+`TestAnIssuerThatIsDownIsTriedAgainAndASignInIsAnsweredMeanwhile`). It is
+refused beside `login.tenants`: a door outside for some tenants is not to list
+every tenant's names.
+
+What follows for a product served at many tenants: a flow of that client that
+names no redirect of its own -- a command line's, at a loopback address, or a
+device's -- is read off the registration, which has many tenants' names, and is
+refused as having two answers. So a command line or a device of such a product
+is a client of its own, per tenant, as it was.
+
+**A command line** that signs somebody in through their browser redirects to
+the loopback interface on whatever port it could open,
+`http://127.0.0.1:<port>/callback` (RFC 8252 §7.3), and that address is the same
+on every machine and in every tenant: it **says nothing about the tenant**. A
+loopback redirect -- `http`, at the IP literal `127.0.0.1` or `[::1]`, any port,
+any path -- is read as a flow that named no redirect, and the client's
+registration answers, with the one tenant of its hosts that are not loopback
+addresses: each is asked about in the order registered, a name nobody has is
+passed by, and several names of one tenant are one answer. So a
+command line's client registers its loopback address **beside** a redirect at
+the tenant's own host, which nothing redirects to and which is what says whose
+it is:
+
+```json
+"redirect_uris": ["https://contoso.app.example/callback", "http://127.0.0.1/callback", "http://[::1]/callback"]
+```
+
+An app's command line need not write that flow: payday's `authoidc.Terminal`
+is it, loopback and device grant both, and `relying.Withdrawn` in front of the
+API it calls is the join to roster's word ([relying-app.md](relying-app.md)
+§ *Signed in through roster's issuer: `relying`*).
+
+**What a terminal's client registers**, whole -- `cli` in `compose.yaml`, and
+`deploy/clients/cli.json`, which ships it:
+
+- **public**: `token_endpoint_auth_method: none`, and no secret. A binary
+  somebody installed keeps none -- one written into it is in every copy, and
+  so nobody's -- and PKCE is what proves the code is spent by whoever asked for
+  it. It was registered with a secret, which was a registration nobody could
+  ship
+- **the three grants**: `authorization_code` for the browser,
+  `urn:ietf:params:oauth:grant-type:device_code` for a terminal with no browser
+  at hand (§ *A device with no browser*), and `refresh_token`, since it keeps
+  one and revokes it to sign out
+- **the two loopback callbacks**, `http://127.0.0.1/callback` and
+  `http://[::1]/callback`, each registered, and **the tenant's host** beside them
+- **the `audience` of the API it calls**, which its access token is for
+- **both words for a refresh** in its scope: `openid offline offline_access
+  profile email`. `offline` is the issuer's word and `offline_access` the
+  standard's, which `authoidc.Terminal` asks by default; a registration that
+  carries `offline` alone answers a terminal asking `offline_access` with
+  `invalid_scope`. Every
+  registration this repository ships carries both. No code of roster's reads
+  either: the consent grants what was asked, whole
+
+It registers no `post_logout_redirect_uris`: a terminal ends its sign-in by
+revoking its refresh token, and no browser comes back to it, so `roster login
+doctor` asks a public client with a loopback callback for none
+(`TestDoctorAsksNoTerminalWhereItComesBackAfterSigningOut`). `docker/terminal.sh`
+walks it on both rigs: the code grant back to a loopback port it was not
+registered with, with PKCE and no secret; the person of the tenant whose host it
+registered; the access token's `aud`, and its `scope` beside `scp`; the device
+grant; a refresh asked by `offline_access`; the spent refresh token refused; and
+the refresh token revoked, after which a refresh is refused.
+
+What Hydra (v26.2.0) asks of the registration for **any port** to match is a
+registered redirect with the same IP literal, path and query as the request's:
+it leaves the port out of the comparison on both sides, so `http://127.0.0.1/callback`
+matches `http://127.0.0.1:53117/callback`. `127.0.0.1` and `[::1]` are two
+registrations, for a command line that listens on either. `localhost` is not a
+loopback address here -- RFC 8252 §8.3 tells a native app not to use it, Hydra
+compares it exactly, and it is a name, which a tenant can claim with a `Host` row
+and is then that tenant's like any other. A client of loopback addresses alone
+names no tenant and every flow of it is refused, saying so; with hosts beside
+them that no tenant has, it is refused saying that; and with two tenants'
+hosts beside them it is two answers, as without them, refused naming the two.
+A roster that does not answer while one is asked about is an error, not a name
+nobody has. `roster login doctor` counts tenants the same way and no loopback
+address as a tenant's, so a client of one tenant's
+host and loopback addresses passes, device grant or not, and one of loopback
+addresses alone is reported broken (`TestACommandLinesLoopbackRedirectIsTheTenantItsClientRegistered`,
+`TestDoctorCountsNoLoopbackAddressAsATenant`,
+`TestARegistrationIsAboutTheOneTenantItsNamesAre`,
+`TestDoctorCountsTenantsAsTheLoginAppDoes`).
 
 The consent hop **grants what the client asked for and draws nothing**, which is
 `consent: skip`, the default and a decision: every client this app can have was
@@ -277,7 +418,7 @@ sequenceDiagram
 
   B->>L: POST /session {alias, password}
   L->>R: VouchService.Delegate
-  R-->>L: {ok, holder, token: rd_…} · {satisfied, available} · {date_locked}
+  R-->>L: {ok, holder, token: rd_…} · {satisfied, available} · {date_unlocked}
   L-->>B: 204 · 200 {factors} · 401
 
   opt a second factor
@@ -312,10 +453,10 @@ sequenceDiagram
 | the challenge | `GET /admin/oauth2/auth/requests/login` | which **client**, and the redirect it named -- whose host is the tenant (§ *What a front door needs*). Asked before a form is drawn, so a challenge this app fronts nobody for fails here rather than after somebody has typed a password |
 | `skip` | `MeService.Get`, as the person | Hydra already knows this browser, within `remember`. `acceptLogin(v.Subject)` straight away **if this app can still read that person** -- its session is there, its delegation is alive, and it is the subject's. The subject is Hydra's and this app does not second-guess it; what it checks is that the consent hop will be able to fill the claims. Otherwise the form, as if Hydra remembered nothing, and `login_required` for a client that asked for `prompt=none` |
 | the page | `GET /flow` | `{brand, client, scope}`. The page may not ask Hydra and this app may, so this is the one endpoint it has |
-| the first form | `VouchService.Delegate` | 204 signed in · 200 one factor proved, another to prove · 401 everything else. `Delegate` and not `Verify` because a yes has to come back with the `rd_` the consent hop reads `Me.Get` with |
+| the first form | `VouchService.Delegate` | 204 signed in · 200 one factor proved, another to prove · 401 everything else. `Delegate` and not `Verify` because a yes has to come back with the `rd_` the consent hop reads `Me.Get` with. Where the tenant says `config.routed_only` and what was typed is an address at a mail domain that names a connection (`FrontService.WhereFrom`), roster is not asked: 403 with where that domain's people sign in (§ *A domain's people, through their domain's connection only*) |
 | the second form | `VouchService.Delegate` with the continuation | the app holds no half-signed-in state: the continuation is roster's, short-lived and single-use |
 | the accept | `MeService.Get`, as the person; `PUT …/login/accept` | **`subject` is the `Holder.id`.** Nobody is named until every form is answered -- accepting after the first would hand a product a token for somebody who proved half of what the deployment asked for. And nobody is named but **the sign-in made at this challenge, still standing**: the session answers the challenge its form was posted at and no other, in that challenge's tenant, and roster is asked who is there before Hydra is told -- signed out of, signed out everywhere or suspended is a 401 and Hydra hears nothing (§ *The last hop answers the sign-in made for it*) |
-| the claims | `MeService.Get`, as the person | `preferred_username`, `name`, `teams`, a **verified** address, `groups` -- each only if the client asked for the scope that carries it, and each as § *What a token says of somebody* says. Never `methods`. `teams` is the aliases of the person's teams -- an organisation's structure, and nothing a product should grant on. It was `groups`, which relying parties read as permission groups; roster's own `Group`s are in a token only as `groups`, and only the ones a `GroupExposure` shows to the client the token is for (§ *A relying party that grants on groups*) -- what somebody may do is otherwise `HolderService/Reaches` ([apps.md](apps.md)) |
+| the claims | `MeService.Get`, as the person | `preferred_username`, `name`, `teams`, a **verified** address, `groups`, `identities` -- each only if the client asked for the scope that carries it, and each as § *What a token says of somebody* says. Never `methods`. `teams` is the aliases of the person's teams -- an organisation's structure, and nothing a product should grant on. It was `groups`, which relying parties read as permission groups; roster's own `Group`s are in a token only as `groups`, and only the ones a `GroupExposure` shows to the client the token is for (§ *A relying party that grants on groups*) -- what somebody may do is otherwise `HolderService/Reaches` ([apps.md](apps.md)) |
 | the grant | `PUT …/consent/accept` | `consent: skip` grants and draws nothing; `ask` draws the screen and `POST /consent` is its answer, told `{redirect_to}` as the accept is. A device's flow is drawn the screen either way. With nobody here to read the subject -- a session that ended between the hops of one flow, or somebody signed out everywhere or suspended between them -- the client is refused with `login_required` (`PUT …/consent/reject`) rather than granted `sub` alone, **whatever it asked for**: the read is also how this hop knows the subject is still somebody |
 
 The delegation this app minted is **kept** after the grant, for as long as Hydra
@@ -349,14 +490,18 @@ sequenceDiagram
   B->>L: GET /provider?login_challenge=…&connection=entra
   L->>R: ConnectionService.Get
   R-->>L: {issuer, client_id, scopes, secret_ref}
-  Note over L: secret_ref is resolved here.<br/>roster stores it and never reads it
+  Note over L: a deployment's secret_ref is resolved here.<br/>roster stores it and never reads it
   L-->>B: 302 → Entra, state in a cookie
   Note over L,E: with a PKCE challenge and a nonce,<br/>and redirect_uri /callback/contoso/entra
   B->>E: the authorization request
   E-->>B: 302 → /callback/contoso/entra?code=…&state=…
 
   B->>L: GET /callback/contoso/entra
-  L->>E: POST /token with the verifier, and verify the id_token and its nonce
+  opt secret_ref is roster:kept
+    L->>R: ConnectionService.Reveal {ref, issuer}
+    R-->>L: {secret}
+  end
+  L->>E: POST /token with the verifier and the secret, and verify the id_token and its nonce
   E-->>L: {sub, oid, email, name}
   L->>R: IdentityService.Get {tenant, provider, subject}
   Note over L,R: subject is the claim the connection names:<br/>sub, or oid for Entra
@@ -390,10 +535,11 @@ sequenceDiagram
 | which operator | the challenge, again | `/provider` is in a flow, so the `Connection` rows read are the ones the tenant behind the redirect can see -- the call is narrowed to the holder that tenant nominated. fabrikam's challenge cannot reach contoso's directory |
 | the redirect | `login.base` | **one origin for the whole app**, because Hydra sends every browser here under one name, and **one path per connection** under it: `<base>/callback/<tenant>/<connection>`, which is what a deployment registers at that provider. Which flow a callback belongs to comes from the state, a nonce naming a row this app kept; the path has to name the connection that flow went to, so a provider's code can only come back through its own connection's door -- one URL for every connection let a server of one tenant's send a browser on to another's provider and be handed the code that came back (a mix-up, RFC 9700 § 4.4) |
 | the round trip's own checks | `arrives.Trip` | a **PKCE** challenge (S256) on every connection, whose verifier the exchange sends, so a code injected into somebody else's browser is refused by the provider itself; and on an OpenID connection a **nonce**, which the ID token has to carry back. GitHub issues no ID token, so it has the first and not the second |
+| the client secret | `secret_ref`, or `ConnectionService.Reveal` | what the exchange is sent, where the provider wants one. A reference of the deployment's (`env:NAME`) is read here from the door's own environment. `roster:kept` is a secret the connection keeps, sealed under `vouch.keys`, which a tenant's administrator or a portal sent, and it is asked for **at the exchange and not before**, for the issuer the trip began at: a connection moved under a sign-in is not answered, so the issuer it left is never sent the secret given for another. Kept nowhere by this app, and in no log. A door whose role does not name `Reveal` -- one provisioned before it was there -- fails the sign-in and says so in its log: `roster login provision` again, or see `roster login methods`. `TestAConnectionsKeptSecretIsSentToItsIssuerAtEachSignIn` |
 | the exchange | the provider's own | the Login App is the relying party, exactly as the account app is. Where the connection's row says the provider is, which is asked only at an address on the internet, and only over `https`, unless the deployment named the host (`login.private_hosts`; [operating.md](operating.md) § *Where a provider is asked*) -- and the issuer the row names now, with no restart when it moves |
-| who may sign in | `login.enrol`, `HolderService.SignsIn` | `invited` admits only somebody already linked; `expected` admits somebody an operator entered, matched by the **address** on their row; `enrolling` admits a stranger too, named by their address where the directory says it is verified and by a name nobody chose where it does not. An address matches only when it is **proved**, or is an **invitation** -- written by somebody other than the person (`Email.entered_by`), vouched for by no directory, about somebody with no identity, credential or key yet, which `SignsIn` says. An address somebody wrote onto their own account, or a directory handed over unchecked, matches nobody: it would hand whoever arrived verified at that mailbox to the account that claimed it first. **Somebody matched who holds more than this app is not linked by it**: the first link is a way in written by the app, which writes none for anybody who holds what its own role does not -- so somebody entered and given a role is answered `403`, *an administrator of your organisation has to link it for you*, until one does (§ *Putting people in, and letting them arrive*). **Somebody erased is neither signed in nor made again**, under any of the three: their account and the address they proved are theirs until they are forgotten, and arriving by either they are answered `403`, *this account was deleted here*, until they are brought back or let go (the same section). `enrolling` needs `HolderService.Add`, which `roster login provision` puts on the nominated holder's role and never on the key |
+| who may sign in | `login.enrol`, the tenant's `config.enrol`, `FrontService.WhereFrom`, `HolderService.SignsIn` | `invited` admits only somebody already linked; `expected` admits somebody an operator entered, matched by the **address** on their row; `domains` admits a stranger too where the tenant's own directory vouches for them -- their address verified, at a mail domain of the tenant that names the connection they arrived through (`WhereFrom`), on an account that is not a personal one at Google (no `hd`); `enrolling` admits any stranger, named by their address where the directory says it is verified and by a name nobody chose where it does not. **The front door's is the ceiling, and a tenant's narrows it**: what applies is the narrower of `login.enrol` and the tenant's `config.enrol`, read at the sign-in, and a tenant that says nothing gets the front door's. An address matches only when it is **proved**, or is an **invitation** -- written by somebody other than the person (`Email.entered_by`), vouched for by no directory, about somebody with no identity, credential or key yet, which `SignsIn` says. An address somebody wrote onto their own account, or a directory handed over unchecked, matches nobody: it would hand whoever arrived verified at that mailbox to the account that claimed it first. **Somebody matched who holds more than this app is not linked by it**: the first link is a way in written by the app, which writes none for anybody who holds what its own role does not -- so somebody entered and given a role is answered `403`, *an administrator of your organisation has to link it for you*, until one does, or links them ahead where the connection's subject is one an administrator knows (§ *Putting people in, and letting them arrive*). **Somebody erased is neither signed in nor made again**, under any of the four: their account and the address they proved are theirs until they are forgotten, and arriving by either they are answered `403`, *this account was deleted here*, until they are brought back or let go (the same section). **An address whose people sign in through another connection counts for nothing**, where the tenant says `config.routed_only`: verified at a mail domain of the tenant that names a connection other than the one they arrived through, it matches no invitation and enrols nobody, and somebody nobody has linked is answered `403`, *people with an address at … sign in here through … only*; nor does a personal Google account (no `hd`) verified at a mail domain that names the connection it arrived through, which is answered `403` whether or not it is linked (§ *A domain's people, through their domain's connection only*). `domains` and `enrolling` need `HolderService.Add`, which `roster login provision` puts on the nominated holder's role and never on the key |
 | what the profile lacks | the tenant's `config.profile` | `fill` gives the profile what its source says where it has **nothing**: a display name, and a picture for somebody with none. The source is the provider -- the token's `name` and `picture`, else userinfo's, the picture fetched with the token from the provider's own API (Entra's needs `User.Read` among the connection's scopes, consented for the directory first) -- or, where the deployment named the tenant's Slack workspace, Slack's real name and the picture the person chose, found by their address where the directory says it is verified. [operating.md](operating.md) § *A picture from the directory*. Only blanks, through `HolderService.Fill`, which writes nothing over a value and reads nothing back. Never a reason to refuse the sign-in |
-| the sign-in | `VouchService.Accept` | the claim this app verified, exchanged for a delegation. Not `Verify`: there is no password here to check |
+| the sign-in | `VouchService.Accept` | the claim this app verified, exchanged for a delegation. Not `Verify`: there is no password here to check. Where the tenant says `config.routed_only`, a domain's person through a connection that is not theirs is refused, `FailedPrecondition`, and answered `403` with a sentence naming the connection they sign in through (§ *A domain's people, through their domain's connection only*); any other refusal here is this app failing, `502`, somebody suspended among them |
 | the session | `Door.Accept` | minted here for the same reason the password path has one -- the consent hop reads the person **as them** to fill the claims |
 | the accept | `PUT …/login/accept` | the `Holder.id`. The same string a password would have produced for the same person, which is what makes Monday-Entra and Saturday-password one `sub` |
 
@@ -417,7 +563,9 @@ roster does not know Hydra exists and this does not change that: the
 stream says what has stopped being good in roster's own vocabulary, to any app
 holding a credential, and turning that into a `DELETE` is the Login App's. What
 it also says -- that what somebody may call may have changed, `SYNC_REASON_REACH`
--- is no sign-out, and tells Hydra nothing (`TestWhatSomebodyMayCallIsNoSignOut`).
+-- is no sign-out, and tells Hydra nothing (`TestWhatSomebodyMayCallIsNoSignOut`);
+nor is a tenant's names changing, `SYNC_REASON_NAMES`, which is about nobody and
+has the names read again for the callbacks at the issuer.
 
 **What is promised of it, and what is not.** The stream replays nothing, so the
 promise has two halves: what an instance heard, and what none did.
@@ -515,20 +663,20 @@ functions stop agreeing, in either direction.
 
 | mounted as | what it promises a page | pinned by |
 | --- | --- | --- |
-| `GET /login` | the first screen, as a document. Hydra's own `skip` is answered here instead, with a 303 and no page drawn, when this app can still read the person Hydra remembers -- and with the page when it cannot, or a 303 carrying `login_required` for `prompt=none`; so is an authorization request that named one of the tenant's connections (`connection=`), with a 303 to `/provider` for it | `TestALoginAppTellsHydraWhoSignedIn` · `TestASecondFlowCarriesTheClaimsToo` · `TestABrowserThisAppForgotIsAskedAgain` · `TestAFlowThatNamesAConnectionGoesStraightThere` |
-| `GET /flow` | `{brand, client, scope, providers, password}` for a login challenge, `{brand, logout}` for a logout one. **The only thing a page may ask**, because what a flow is about is Hydra's to say and only this app may ask Hydra | `TestATenantWithNoPasswordDrawsNoForm` · `ts/e2e/login.spec.ts` |
+| `GET /login` | the first screen, as a document. Hydra's own `skip` is answered here instead, with a 303 and no page drawn, when this app can still read the person Hydra remembers -- and with the page when it cannot, or a 303 carrying `login_required` for `prompt=none`; so is an authorization request that named one of the tenant's connections (`connection=`), with a 303 to `/provider` for it; and then a browser that came in last through one of the tenant's connections, with the same 303, unless the client asked with `prompt=login` or `select_account`, a round trip of the browser's is under way, or its session here is one roster ended (§ *The way they came last*) | `TestALoginAppTellsHydraWhoSignedIn` · `TestASecondFlowCarriesTheClaimsToo` · `TestABrowserThisAppForgotIsAskedAgain` · `TestAFlowThatNamesAConnectionGoesStraightThere` · `TestABrowserIsSentBackTheWayItCameOnceHydraHasForgottenIt` · `TestAClientThatAsksForSomebodyToBeAskedGetsThePage` · `TestASessionRosterEndedDrawsThePage` |
+| `GET /flow` | `{brand, client, scope, providers, password}` for a login challenge, `{brand, client, scope}` for a consent one, with `providers` empty and `password` false beside them, `{brand, logout}` for a logout one. **403 for a consent this app will not grant** -- an audience its client is not registered for -- with the sentence the client is refused with, whether or not `GET /consent` was asked first; it tells the issuer nothing, being a `GET` a page may ask twice. **The only thing a page may ask**, because what a flow is about is Hydra's to say and only this app may ask Hydra | `TestATenantWithNoPasswordDrawsNoForm` · `TestADeviceIsGrantedOnAScreen` · `TestAnAudienceIsRefusedBeforeAnybodyIsAskedToAllowIt` · `ts/e2e/login.spec.ts` |
 | `/session`, `/session/` | mounted so `frontdoor`'s three below see the whole path. One handler, three methods | `TestALoginAppTellsHydraWhoSignedIn` |
-| `POST /session` | *frontdoor.* `{alias\|address, password}` → **204** signed in · **200** `{satisfied, available}` one factor proved and more to prove · **401** everything else | `TestALoginAppTellsHydraWhoSignedIn` · `TestASecondFactorIsAskedForAndTheFlowWaitsForIt` · `TestARosterThatIsDownIsNotAWrongPassword` |
+| `POST /session` | *frontdoor.* `{alias\|address, password}` → **204** signed in · **200** `{satisfied, available}` one factor proved and more to prove · **403** `{said, connection}` an address whose people sign in through their domain's connection only, where the tenant says so: no password was checked, `said` is the sentence to show and `connection` the provider to offer · **401** everything else. What was typed is an address where it was sent as `address`, or as `alias` with an `@` in it | `TestALoginAppTellsHydraWhoSignedIn` · `TestASecondFactorIsAskedForAndTheFlowWaitsForIt` · `TestARosterThatIsDownIsNotAWrongPassword` · `TestATypedAddressOfARoutedDomainIsToldWhereItsPeopleSignIn` |
 | `POST /session/continue` | *frontdoor.* `{kind, name, secret}` → **204** · **401**. One attempt per first form: the half-session is spent whether the answer was right or not | `TestAWrongSecondFactorFinishesNothing` · `TestAHalfSessionIsOverWhenTheAppSaidItWas` · `TestASignedInBrowserSurvivesAStraySecondForm` |
-| `DELETE /session` | *frontdoor.* Drops this app's session and revokes the delegation, in the tenant the session is of. Not part of the flow -- the flow's own ending is `POST /accept` -- and mounted because it is the same handler | `TestSigningOutRevokesEvenAWindowThatHasPassed` · `TestASessionIsEndedInItsOwnTenant` · `TestEveryEndingRevokesTheDelegation` |
-| `POST /accept` | `{redirect_to}`, and **the hop no other front door has**: it turns a finished sign-in into `acceptLoginRequest{subject}`. A page that leaves this out signs somebody in and never ends the flow. 401 when nobody is signed in, or is half way; when the sign-in was not made at **this** `login_challenge`; and when roster no longer answers for whoever it was | `TestALoginAppTellsHydraWhoSignedIn` · `TestAFlowReachesOnlyItsOwnOperator` · `TestASignInAnswersOnlyTheChallengeItWasMadeFor` · `TestASessionOfOneTenantDoesNotAnswerAnothersChallenge` · `TestAnAcceptAsksRosterWhoIsThere` |
-| `GET /provider` | 302 to the directory this operator's `Connection` names, with the state in a cookie that is this host's alone (`__Host-login_state`; bare under `--insecure-cookie`) | `TestSomebodyArrivesThroughAProvider` · `TestAProviderFlowReachesOnlyItsOwnOperator` · `TestTheRoundTripsCookieIsThisHostsAlone` |
-| `GET /callback/{tenant}/{connection}` | where a directory sends the browser back: one URL per connection, which is what is registered at that provider. **Not** in a flow: which flow it belongs to comes from the state, and the connection the path names has to be the one that flow went to | `TestACallbackWithoutItsOwnStateIsRefused` · `TestAnAnswerIsHeldToTheRoundTripThatAskedForIt` · `TestAStrangerIsRefusedUnlessTheDeploymentEnrols` |
-| `GET /consent` | a screen when `login.consent` is `ask`, a 303 when it is `skip` or Hydra remembered -- to Hydra with the claims, or carrying `login_required` when there is nobody here to read the subject as. **Always a screen for a consent that belongs to a device's flow**, which nothing before it could name the client of | `TestTheConsentScreenIsDrawnWhenTheDeploymentAsksForOne` · `TestATokenIsNotHandedOutWithoutTheClaimsItAskedFor` · `TestAConsentWhoseSubjectCannotBeReadIsRefused` · `TestADeviceIsGrantedOnAScreen` · `docker/device.sh` |
-| `POST /consent` | the screen's answer: `{consent_challenge, allow}` → `{redirect_to}`, which is Hydra -- with the grant, or with a refusal for the client where the answer was a no (`consent/reject`) or this app refused. **Told, not redirected**, as `POST /accept` is: the issuer is another origin and a page's `fetch` cannot follow a redirect to one | `TestAConsentIsAnsweredWhereThePageCanFollowIt` · `TestTheConsentScreenIsDrawnWhenTheDeploymentAsksForOne` · `ts/e2e/login.spec.ts` · `docker/flow.sh` |
-| `GET /logout` | a screen only half the time: drawn when nothing proved a relying party started the sign-out, answered with a 303 when something did. With that 303 this app's own session is ended and its delegation revoked, when the logout is about whoever this browser is signed in as here | `TestALogoutNobodyProvedAnAppAskedForIsConfirmed` · `TestSigningOutEndsWhatTheIssuerRemembers` · `TestEveryEndingRevokesTheDelegation` · `TestASignOutEndsOnlyItsOwnSubjectsSession` · `docker/behind.sh` |
-| `POST /logout` | `{logout_challenge, allow}` → `{signed_out, to}`, or `{signed_out: false}` and nowhere to go. **400 for a logout an app did prove it started**, because that one is never drawn | `TestTheConfirmedSignOutIsTheOneThatEnds` · `TestTheAnswerIsForTheScreenThatWasDrawn` · `TestALogoutChallengeIsAskedAbout` |
-| `GET /signed-out` | the page a sign-out that asked to come back nowhere ends on. The one screen here with no challenge on it | `docker/behind.sh` · `ts/e2e/login.spec.ts` |
+| `DELETE /session` | *frontdoor.* Drops this app's session and revokes the delegation, in the tenant the session is of, and forgets the way the browser came in at every tenant. Not part of the flow -- the flow's own ending is `POST /accept` -- and mounted because it is the same handler | `TestSigningOutRevokesEvenAWindowThatHasPassed` · `TestASessionIsEndedInItsOwnTenant` · `TestEveryEndingRevokesTheDelegation` · `TestASignOutForgetsTheWayItCame` |
+| `POST /accept` | `{redirect_to}`, and **the hop no other front door has**: it turns a finished sign-in into `acceptLoginRequest{subject}`. A page that leaves this out signs somebody in and never ends the flow. 401 when nobody is signed in, or is half way; when the sign-in was not made at **this** `login_challenge`; and when roster no longer answers for whoever it was. Once Hydra is told, the way the browser came in at this tenant is forgotten: it is now the form | `TestALoginAppTellsHydraWhoSignedIn` · `TestAFlowReachesOnlyItsOwnOperator` · `TestASignInAnswersOnlyTheChallengeItWasMadeFor` · `TestASessionOfOneTenantDoesNotAnswerAnothersChallenge` · `TestAnAcceptAsksRosterWhoIsThere` · `TestASignInByTheFormForgetsTheWay` |
+| `GET /provider` | 302 to the directory this operator's `Connection` names, with the state in a cookie of the trip's own that is this host's alone (`__Host-login_state_<the state's first characters>`; bare under `--insecure-cookie`), at most eight a browser. Every other answer forgets the way the browser came in at this tenant | `TestSomebodyArrivesThroughAProvider` · `TestAProviderFlowReachesOnlyItsOwnOperator` · `TestTheRoundTripsCookieIsThisHostsAlone` · `TestTwoTripsBegunTogetherBothFinish` · `TestARoundTripThatDidNotEndInASignInForgetsTheWay` · `TestANinthCookieOfAKindDropsTheRest` |
+| `GET /callback/{tenant}/{connection}` | where a directory sends the browser back: one URL per connection, which is what is registered at that provider. **Not** in a flow: which flow it belongs to comes from the state, and the connection the path names has to be the one that flow went to. A sign-in keeps the way the browser came in at this tenant (`__Host-login_last_<tenant id>`, thirty days), and every other answer, once the flow is known, forgets it; the trip's own cookie is cleared, and no other trip's | `TestACallbackWithoutItsOwnStateIsRefused` · `TestAnAnswerIsHeldToTheRoundTripThatAskedForIt` · `TestAStrangerIsRefusedUnlessTheDeploymentEnrols` · `TestTheWaysCookieIsThisHostsAlone` · `TestARoundTripThatDidNotEndInASignInForgetsTheWay` · `TestNoAnswerSetsOneCookieTwice` |
+| `GET /consent` | a screen when `login.consent` is `ask`, a 303 when it is `skip` or Hydra remembered -- to Hydra with the claims, or carrying `login_required` when there is nobody here to read the subject as. **Always a screen for a consent that belongs to a device's flow**, which nothing before it could name the client of. **First, an audience its client is not registered for is refused**, before anything decides whether a screen is drawn: Hydra is told `invalid_target` (`consent/reject`), and a flow its client sent is a 303 to where Hydra says, the client's callback with the error, under `ask` as under `skip`; a device's flow is served the page, not sent to the issuer, and its `/flow` is 403 | `TestTheConsentScreenIsDrawnWhenTheDeploymentAsksForOne` · `TestATokenIsNotHandedOutWithoutTheClaimsItAskedFor` · `TestAConsentWhoseSubjectCannotBeReadIsRefused` · `TestADeviceIsGrantedOnAScreen` · `TestAnAudienceIsRefusedBeforeAnybodyIsAskedToAllowIt` · `docker/device.sh` |
+| `POST /consent` | the screen's answer: `{consent_challenge, allow}` → `{redirect_to}`, which is Hydra -- with the grant, or with a refusal for the client where the answer was a no (`consent/reject`) or this app refused. **Told, not redirected**, as `POST /accept` is: the issuer is another origin and a page's `fetch` cannot follow a redirect to one. A yes for a challenge `GET /consent` already refused for its audience -- which only a page that went on past `/flow`'s 403 sends -- reads the request again and refuses it again, since the issuer still answers a consent request it was told is refused (v26.2.0, as `docker/device.sh` found) and this app keeps no state of a challenge | `TestAConsentIsAnsweredWhereThePageCanFollowIt` · `TestTheConsentScreenIsDrawnWhenTheDeploymentAsksForOne` · `ts/e2e/login.spec.ts` · `docker/flow.sh` |
+| `GET /logout` | a screen only half the time: drawn when nothing proved a relying party started the sign-out, answered with a 303 when something did. With that 303 this app's own session is ended and its delegation revoked, when the logout is about whoever this browser is signed in as here; and the way the browser came in is forgotten at every tenant, whoever the logout is about | `TestALogoutNobodyProvedAnAppAskedForIsConfirmed` · `TestSigningOutEndsWhatTheIssuerRemembers` · `TestEveryEndingRevokesTheDelegation` · `TestASignOutEndsOnlyItsOwnSubjectsSession` · `TestASignOutForgetsTheWayItCame` · `docker/behind.sh` |
+| `POST /logout` | `{logout_challenge, allow}` → `{signed_out, to}`, or `{signed_out: false}` and nowhere to go. **400 for a logout an app did prove it started**, because that one is never drawn. A yes forgets the way the browser came in at every tenant, as `GET /logout`'s 303 does; a no forgets nothing | `TestTheConfirmedSignOutIsTheOneThatEnds` · `TestTheAnswerIsForTheScreenThatWasDrawn` · `TestALogoutChallengeIsAskedAbout` · `TestASignOutForgetsTheWayItCame` |
+| `GET /signed-out` | the page a sign-out that asked to come back nowhere ends on. The one screen here with no challenge on it. It forgets the way the browser came in at every tenant: Hydra v26.2.0 sends a browser it has no session for here with no challenge raised, so this is the one thing here that hears of that sign-out | `TestASignOutForgetsTheWayItCame` · `docker/behind.sh` · `ts/e2e/login.spec.ts` |
 | `GET /device` | where somebody types the code a device with no browser printed. **The one screen that asks the app nothing** -- Hydra has no getter for a device challenge, so there is no `/flow` for it and no client name to draw | `TestADeviceChallengeIsAnsweredWithWhereToGoNext` · `docker/device.sh` · `ts/e2e/login.spec.ts` |
 | `POST /device` | `{device_challenge, user_code}` → `{to}`, which is Hydra, which comes back as an ordinary login challenge. **400 for a code Hydra refused**, one answer for never issued, already used and expired | `TestEveryWrongDeviceCodeIsOneAnswer` · `docker/device.sh` · `ts/e2e/login.spec.ts` |
 | `/` | the build, and its assets. `/login`, `/consent`, `/logout`, `/device` and `/signed-out` are rewritten to `/` rather than redirected, so a page is **one document** that reads which screen it is from the challenge in its own URL | `docker/itself.sh` · `ts/e2e/login.spec.ts` |
@@ -557,6 +705,16 @@ And the rules, which are the part that is easy to get wrong and the reason
   `POST /logout` and `POST /device` read a form -- urlencoded, or the multipart
   a `FormData` is -- to sixteen kilobytes, which is a challenge and a word or
   two, and answer 413 to more (`TestAScreensAnswerIsReadToASize`).
+- **Too many tries from one address is 429.** Where the deployment counts by
+  address (`login.limit.address`), `POST /session`, `POST /session/continue`,
+  `GET /provider` and `POST /device` answer **429** with `Retry-After` to an
+  address past its allowance, before anything is checked
+  (`TestEachRoadAtTheLoginAppIsCounted`). It says nothing about anybody: it is
+  not a wrong password and nothing typed needs typing again. `frontdoor.js`
+  reads it as `{state: 'limited', seconds}`, the seconds `Retry-After` gives (0
+  where it gives none), and roster's page says *too many tries were made from
+  here; try again in 3 seconds* and leaves the form as it was typed. The body
+  is that sentence, for a page that draws what it is answered.
 - **An answer you do not recognise is a refusal, not a crash.** Two rows above
   gained a state after they were first written, and a page that draws *this did not
   work* for an unknown answer survives that. It is the one thing asked of a page in
@@ -573,7 +731,12 @@ And the rules, which are the part that is easy to get wrong and the reason
 
 One answer for each claim, which is what a product writes against. All of it is
 in the `id_token`, each claim only for a client that asked the scope that
-carries it; the access token carries nothing of roster's.
+carries it; the access token carries nothing of roster's. What it does carry -- `sub`,
+`aud`, `client_id`, and the scopes granted, written twice, as `scp`, an array,
+and `scope`, a string -- is the issuer's: `scp` is Hydra's own, and `scope` is
+RFC 9068's, which a reader of an access token looks for, and Hydra writes it
+because it is told `strategies.jwt.scope_claim: both` (`compose.yaml`,
+`deploy/hydra.yaml`).
 
 | claim | scope | what it is |
 | --- | --- | --- |
@@ -583,6 +746,7 @@ carries it; the access token carries nothing of roster's.
 | `teams` | `profile` | the aliases of the teams they are in, each once and in order. The site is not said, so a team of one name at two sites is one word. Absent for somebody in none |
 | `email`, `email_verified` | `email` | the address they **proved first**, of the ones they still have: the earliest `Email.date_verified`, and of two stamped at one instant the row written first. Proving another address does not change it, and nor does proving it again -- a link confirmed a second time, a directory vouching for it at each sign-in -- since a proof of an address already proved leaves the moment it was first proved; erasing it makes the next one proved the answer, and an address erased and written again is proved anew. An address nobody proved is never said, so `email_verified` is never false, and somebody with none proved has neither claim |
 | `groups` | `groups` | the aliases of their groups that are shown to this client, in order; present and empty when none is (§ *A relying party that grants on groups*) |
+| `identities` | `identities` | every account at a provider linked to them, each `<provider>:<subject>` (`github:10667035`), in order and each once; present and empty when they have none (§ *A relying party that grants on an account*) |
 
 **Every claim is a copy, made when consent is answered.** The person is read
 once, at the consent hop -- of every authorization flow, the ones Hydra answers
@@ -595,7 +759,7 @@ authorization endpoint, and what it does to a refresh token already issued is:
 | --- | --- |
 | they were suspended or erased, signed out everywhere, or their tenant closed | **ended**. The Login App hears it and has Hydra revoke every client's grant for them -- *signing somebody out in roster reaches Hydra*, above |
 | a group or a team was taken from them, or given; a group of theirs was erased | mints on, with the `groups` and `teams` of the last consent. roster says only that what they may call may have changed (`SYNC_REASON_REACH`), which is no sign-out and tells Hydra nothing |
-| a group stopped being shown to the client; an address was proved, erased or moved; their alias or their name changed | mints on, with the old claims. Nothing tells the Login App |
+| a group stopped being shown to the client; an address was proved, erased or moved; an account at a provider was linked to them or taken away; their alias or their name changed | mints on, with the old claims. Nothing tells the Login App |
 
 An access token already issued verifies until it expires, in every row. And no
 registration this repository ships sets a refresh lifetime
@@ -611,12 +775,19 @@ contoso and fabrikam can each have an `erin`, and each somebody at
 to its tenant -- by a link a front door mailed for it, on the word of a
 directory it connected, or by a key it lets mint such a link and spend it --
 and is held against no other tenant's. `groups` and `teams` are names a
-tenant's administrator chose. So a product that serves several tenants **keys
+tenant's administrator chose, and `identities` the accounts a tenant linked:
+one account at a provider may be linked to a person of each. So a product that serves several tenants **keys
 its accounts on `sub`**, and never on an address or a username read across
 tenants. It tells its tenants apart by the **redirect**: it registers one
 `redirect_uri` for each, at a name that tenant claimed, a flow is about the
 tenant whose redirect it named, and the code comes back to that redirect and no
 other.
+
+A product's page need not write the flow that reads this token: payday's
+`authoidc.Page` is it, and `relying.Session` the join -- `sub` read as the
+`Holder.id`, roster asked whether the app serves them -- with `relying.Held`
+holding the session to roster's word after ([relying-app.md](relying-app.md)
+§ *Signed in through roster's issuer: `relying`*).
 
 ### A relying party that grants on groups
 
@@ -658,6 +829,53 @@ already issued verifies until it expires.
 (`claimMappings.groups.prefix: "roster:"`), so that a group's name can never be
 one the cluster gives meaning to on its own. roster's aliases cannot spell
 `system:` anyway; the prefix keeps it so whatever an alias may hold later.
+
+### A relying party that grants on an account
+
+Some allow lists are written by somebody with no view of roster: a static
+site's, kept by whoever runs the site. They cannot name a holder or a group of
+roster's, and they can name what the world outside calls somebody -- an
+address, or an account at a provider (*GitHub's account 10667035*). For them
+the token carries `identities`:
+
+- **Only for a client registered for the `identities` scope**, as `groups` is.
+  It is not in `profile` or `email`: account numbers are for a relying party
+  registered to be told them.
+- **Every account at a provider linked to the person**, each
+  `<provider>:<subject>` -- `github:10667035` -- in order and each once, and
+  nothing else of it. The provider is the connection's name, which is held to
+  an alias's grammar (lower-case letters, digits and single hyphens) and has no
+  colon in it; the subject is the provider's own identifier and may hold
+  anything, colons included. So **split it at the first colon**.
+- **Whichever they signed in through this time, and whether or not any sign-in
+  has used it yet.** The claim is roster's word that these accounts are this
+  person's, and an account an administrator linked ahead of the person's first
+  sign-in is that word too.
+- **Present whenever the scope is**, and empty when they have none, for
+  `groups`' reason.
+
+Two administrators then say one thing each, on their own side: roster's links
+the account to a person, the site's allows the account, and neither alone lets
+anybody in. Which means **a relying party that grants on it trusts whoever may
+write an identity in that tenant**, exactly as one that grants on `groups`
+trusts whoever may write a membership: whoever holds `IdentityService/Add` or
+`/Resubject` where the person is, a front door's `Attest` of an account it saw the provider
+sign in, a directory provisioning through its connection, an operator at
+`admin.addr` ([usage/permissions.md](usage/permissions.md) § *And you cannot
+write a way into an account wider than yours*). An account is also a way in,
+so those writes are guarded already as what they are. And it is one tenant's
+word: a product of several tenants reads it beside the redirect the flow came
+back to, as every claim but `sub` (§ *What a token says of somebody*).
+
+**Not the accounts a person lists in their profile.** `profile.accounts` is
+what somebody says of themselves -- *I am erinpark at GitHub* -- and anybody
+may write any handle there of their own row. It is never in a token, never
+matched to an `Identity`, and nothing grants on it ([entity.md](entity.md)
+§ *Holder*). The claim is the accounts roster linked, and only those.
+
+It is a copy read at consent, as every claim is: an account linked or taken
+away reaches the relying party at the next flow through the authorization
+endpoint, and a refresh mints on with the old list.
 
 ### The app's own session, and why it is not shorter
 
@@ -778,6 +996,99 @@ ends, and signs nobody in: a challenge its thief raises is not the one it was
 made for, and Hydra takes the answer to a challenge only in the browser it
 raised it for.
 
+### The way they came last
+
+`GET /login` draws the page whenever Hydra does not answer for the browser:
+after `remember`, after a `max_age` the client asked for, after a restart with
+no `login.seal`. Somebody whose company signs in at one directory presses the
+same button each time, and the directory, which still knows them, asks nothing.
+The press was all the page got out of them. So **a browser is sent on by the
+connection it last signed in through in this tenant, and where somebody ended
+that on purpose, or it did not work, the page waits for them**
+(`login/lastway.go`). A client that names a connection (`connection=`, above)
+still comes first.
+
+**What is remembered** is one cookie a tenant, `__Host-login_last_<tenant id>`
+(bare under `--insecure-cookie`), `HttpOnly`, `SameSite=Lax`, on every path,
+its value the connection's name, for thirty days from the last sign-in through
+it. It names nobody: which connection, and nothing of who. It is not sealed,
+because it is a hint believed as `connection=` is: only where the tenant has a
+connection by that name, so one written by hand chooses among the tenant's own
+connections and nothing else, and a connection erased or renamed since is the
+page. It is written when a provider's round trip ends in a sign-in, with a
+challenge or without one (`TestABrowserIsSentBackTheWayItCameOnceHydraHasForgottenIt`,
+`TestTheWayItCameIsTheLastOneAndEachTenantsOwn`,
+`TestAWayWrittenByHandChoosesAmongTheTenantsOwnConnections`,
+`TestAConnectionErasedOrRenamedSinceDrawsThePage`,
+`TestTheWaysCookieIsThisHostsAlone`). **`login.remember: 0` keeps none**: it
+says every flow is asked, and that stays true; such an app neither writes the
+cookie nor follows one (`TestRememberingNothingKeepsNoWay`).
+
+**What forgets it:**
+
+- **A sign-out, every tenant's at once.** A sign-out names a subject and often
+  no tenant this app can tell, and what is lost is one press. A logout Hydra was
+  told yes to, silent or confirmed, whoever it is about -- unlike this app's
+  session, since forgetting this ends nothing; `GET /signed-out`, where Hydra
+  v26.2.0 sends a browser it has no session for straight away, raising no
+  challenge, so that page is the one thing here that hears of that sign-out;
+  and `DELETE /session`. A confirmation answered no forgets nothing
+  (`TestASignOutForgetsTheWayItCame`).
+- **A round trip that did not end in a sign-in**, this tenant's: every answer of
+  the callback but the sign-in -- the provider's `access_denied`, somebody not
+  invited, an answer refused -- and every failure of `GET /provider`, a provider
+  that cannot be reached among them. Otherwise somebody who picked the wrong
+  account at their provider would be sent back to it by every retry, with no
+  page to choose on (`TestARoundTripThatDidNotEndInASignInForgetsTheWay`).
+- **A sign-in by the form**, this tenant's, once Hydra is told: the way they
+  came last is then the form (`TestASignInByTheFormForgetsTheWay`).
+
+**When it is not followed**, and the page is drawn, after Hydra's `skip` is
+answered and after `connection=`:
+
+- the client asked that somebody be asked: `prompt` has `login` or
+  `select_account` (`TestAClientThatAsksForSomebodyToBeAskedGetsThePage`);
+- a round trip of this browser's is under way -- another tab is at the
+  provider, or somebody came back from it by the browser's own *back*, and the
+  page is the second one's only way to a choice (`TestATripUnderWayDrawsThePage`).
+  Each trip has a cookie of its own, `__Host-login_state_<the state's first
+  characters>`, so several begun at once in one browser each finish
+  (`TestTwoTripsBegunTogetherBothFinish`);
+- this browser still holds this app's session in this tenant and roster no
+  longer answers for it. The session and its delegation end at the same moment
+  by the clock, so one roster refuses was ended by somebody -- signed out
+  everywhere, ended from the account page, suspended, erased -- and that is a
+  sign-out this browser had not heard of: this tenant's way is forgotten too,
+  and the page goes on being drawn. No session here, or one of another tenant,
+  says nothing (`TestASessionRosterEndedDrawsThePage`);
+- nothing is remembered for this tenant, or what is names no connection it has.
+
+**`max_age` is not on that list.** A browser past it is sent on, and what the
+issuer then stamps as `auth_time` is what it stamps today when the button is
+pressed: the moment this app answered the challenge, after a round trip to a
+provider that, still knowing them, may have asked nothing. `max_age` is not a
+promise that somebody typed something; a client that wants somebody asked
+sends `prompt=login`.
+
+A browser holds at most eight of either kind, the round trips' or the ways':
+setting a ninth drops the others, because a request's headers are what the
+proxy in front takes, and neither is worth a sign-in answered 431
+(`TestANinthCookieOfAKindDropsTheRest`). And no answer sets one name twice
+(`TestNoAnswerSetsOneCookieTwice`). **A page of a deployment's own has nothing
+to do for any of it**: the cookies are this app's, set and read by the routes
+below, and a page that never sees them is right.
+
+**What it does not reach.** An app that ends its own session and never sends
+the browser to the issuer's `end_session_endpoint` has signed nobody out here,
+and the next visit goes straight through: to Hydra, while it remembers, and now
+to the provider by the way they came, for as long as the provider remembers
+them. That was so for as long as `remember`, and is now so for longer; a
+sign-out that is to be one goes to the issuer (§ *Signing out reaches the
+issuer*, below). Nor does a sign-out whose `id_token_hint` is of a session Hydra
+has already ended: Hydra v26.2.0 raises no challenge for one and sends the
+browser back to the app, having ended nothing. And a provider that knows the browser by more than one account
+asks which: that is its page, and the one place left where somebody chooses.
+
 ### Signing out reaches the issuer
 
 `/logout` is the third thing Hydra redirects to, beside `/login` and `/consent`,
@@ -790,7 +1101,11 @@ still remembers the browser and answers it **without a form**, and the person wh
 clicked the button is looking at their name again. Nothing has leaked. They are
 still right. So an app that means it sends the browser to the issuer's
 `end_session_endpoint` -- `examples/product` reads it off discovery -- and Hydra
-redirects here with a `logout_challenge`.
+redirects here with a `logout_challenge`. payday's `authoidc.Page` makes both
+hops itself and keeps the ID token for `id_token_hint`, and `relying` is the
+join that ends its session when roster refuses the person
+([relying-app.md](relying-app.md) § *Signed in through roster's issuer:
+`relying`*).
 
 Three things about that are worth knowing before you deploy it, and each of them
 cost a cluster run to find:
@@ -855,7 +1170,15 @@ set-top box, a shell on a server. It asks the issuer for a `device_code` and a s
 `user_code`, prints the code and an address, and polls the token endpoint until
 somebody has been there. What a person does is open the address on a phone or a
 laptop, type the eight characters, and sign in; the device, which never sees any of
-that, is handed a token on its next poll.
+that, is handed a token on its next poll. An app's own command line that is such a
+device need not write it: payday's `authoidc.Terminal` is the flow (`--device`),
+and `relying.Withdrawn` in front of the API the token is for is the join to
+roster's word ([relying-app.md](relying-app.md) § *Signed in through roster's
+issuer: `relying`*). Its client is the terminal's, which does the device grant beside the code
+grant: public, the tenant's host beside its two loopback callbacks, the
+audience of its API and both words for a refresh (§ *What changes when Hydra is
+in front*, *A command line*), and `docker/terminal.sh` walks its device grant
+too, a refresh and the revocation after it.
 
 **It is not how a terminal gets a roster credential.** That is the account app's
 `roster sign-in`, it is a different flow for a different caller, and
@@ -887,8 +1210,30 @@ Three things to know before deploying it:
   device client with none resolves to nobody. What that looks like is **the right
   password being refused**, which is why `roster login doctor` reports it as broken
   and says why. Register the tenant's own host; nothing will redirect to it. And
-  one tenant's: with redirects at two tenants' names a device flow is about
-  neither and is refused, which `doctor` reports as broken too.
+  one tenant's: several names of one tenant are one answer and a name nobody
+  has is passed by, but with redirects at two tenants' names a device flow is
+  about neither and is refused, which `doctor` reports as broken too. A command line's
+  loopback address beside it is not counted (§ *What changes when Hydra is in
+  front*, *A command line*), so one client can do both.
+- **A device asks for an API as a client's redirect does**: `audience` on its
+  `POST /oauth2/device/auth`, for an API its client is registered for, and the
+  access token it is handed at the end is for that API -- Hydra's own
+  introspection answers `aud: ["urn:roster:demo:api"]` for the token
+  `docker/device.sh` polls for (v26.2.0). It is held to the client's
+  registration at consent, as every flow's audience is -- and for a device that
+  is **before the screen asks anybody**: an audience its client is not
+  registered for is refused at `GET /consent`, Hydra told `invalid_target`, and
+  the page served rather than the browser sent on to the issuer, whose answer
+  to one sent with a device's refusal is a bare `400`. The page's `/flow` is
+  403 for it, so what the person sees is *this login is not working … an
+  operator has to look at it*, which is so: the client's registration, or the
+  app that asked, is what has to change. The operator finds it on this app's
+  log, once, at `WARN`, with the client, the audience and that it was a
+  device's. It was refused after the person had clicked allow. **The device
+  itself is still answered `authorization_pending`** until its code runs out:
+  how the issuer ends a device's request is the issuer's, and nothing here
+  knows it (`TestAnAudienceIsRefusedBeforeAnybodyIsAskedToAllowIt`;
+  `docker/device.sh` walks it).
 - **The screen cannot say what is being authorised.** Hydra offers no way to read a
   device challenge -- there is `.../requests/device/accept` and no getter beside it
   -- so there is no `/flow` for this screen, no client name and no brand on it. What
@@ -916,10 +1261,15 @@ that a mistyped code is not reported as a broken deployment.
 
 ### Putting people in, and letting them arrive
 
-An operator entering somebody in advance knows their **address**. They cannot know
-the subject a directory will assert -- that is issued at the directory and does not
-exist until the first sign-in -- so `invited`, which matches an `Identity` row, can
-admit nobody through a directory unless somebody writes those rows by hand.
+An operator entering somebody in advance knows their **address**. Whether they
+know the subject a directory will assert depends on the claim the connection
+reads it from (§ *Which claim is the person*). Where it is one the directory
+mints for this app -- Entra's `sub`, one per app registration -- it does not
+exist until the first sign-in. Where it is the directory's own identifier of the
+person -- Entra's `oid`, the *Object ID* its portal shows -- it is known before,
+and the `Identity` row can be written ahead (below). So `invited`, which matches
+an `Identity` row, admits nobody through a directory but those somebody linked
+by hand, or a directory provisioned ([scim.md](scim.md)).
 
 `expected` is the policy that means what *putting people in* sounds like: a
 `Holder` with an `Email` row, matched on the first sign-in and linked to the
@@ -931,12 +1281,74 @@ sign-in, because the alias an operator chose is the alias `enrolling` derives an
 
 **`enrolling` makes a person of whoever a directory says signed in, and some
 directories are everybody's.** `login.enrol` is one setting for the whole app,
-so it is every tenant's and every connection's. A connection at an issuer
-anybody has an account at -- GitHub, Google, Microsoft's `common` or
-`organizations` -- then makes a person of that tenant out of anybody who signs
-in there: nothing holds such a connection to one organisation's accounts, and
-Google's `hd` is not read. It is the setting for a deployment where that is
-meant, or whose tenants connect only directories of their own.
+so it is every tenant's and every connection's that does not say otherwise. A
+connection at an issuer anybody has an account at -- GitHub, Google,
+Microsoft's `common` or `organizations` -- then makes a person of that tenant
+out of anybody who signs in there: nothing holds such a connection to one
+organisation's accounts, and what Google says of whose account it is (`hd`,
+below) is asked only under `domains` and `config.routed_only`. It is the
+setting for a deployment where that is meant, or whose tenants connect only
+directories of their own.
+
+**A tenant says otherwise with `config.enrol`**, which narrows the front
+door's and never widens it: the narrower of the two applies, so a tenant at
+`expected` under a front door at `enrolling` makes nobody, and a tenant at
+`enrolling` under one at `expected` makes nobody either, because the front
+door's role holds no `HolderService.Add` to make anybody with. **That is the
+cost of a front door that enrols**: every tenant on it that says nothing is
+enrolling, so a deployment whose front door enrols and that has a tenant that
+should not, sets that tenant's `enrol`. The setting is read at the sign-in of
+somebody nobody has linked yet -- the only sign-in a policy is asked about --
+so a change is the next such sign-in's, with no restart.
+
+**`domains` is the one that holds a connection to an organisation's own
+accounts.** `expected`'s match comes first, as under `enrolling`, so somebody
+an operator entered arrives at whatever address and through whatever
+connection verified it. Then a stranger is made only where all three hold: the
+provider says the address is verified; its domain, the exact string after the
+last `@`, is a `MailDomain` of the tenant; and that mail domain's `provider` is
+the connection they arrived through. *Verified* is each provider's word about
+its own users: GitHub verifying that somebody reads a mailbox at the
+company's domain is not the company's directory saying they are theirs, and
+makes nobody. So *our company's addresses just get in, and anybody else is
+refused unless they were entered* is a tenant at `domains` with a mail domain
+routed to its directory's connection, under a front door at `domains` or
+`enrolling`. **At Google, a company's address is not a company's account.**
+Anybody may make a personal Google account with an address they read mail at,
+and `email_verified` says only that they once did; Google answers for the
+address where the token has `hd`, the domain of the Google Workspace or Cloud
+organisation the account belongs to. So an arrival through a connection at
+Google's issuer whose token has no `hd` is a personal account, which the
+organisation's directory does not vouch for: at a domain routed to that
+connection it is `403`, *this account has not been invited*, and nobody is
+made, and the front door says so once in its log -- the tenant, the provider,
+the subject and the domain, and not the address. `hd` is not compared with the
+address's domain, since an organisation has more than one domain; the address
+being verified on an organisation's account is what makes it the
+organisation's. Somebody entered by address still arrives by a personal
+account, as by any account that verified it. `hd` is read in a token Google
+signed and nowhere else, as `xms_edov` is read only in Microsoft's. A mail domain that routes to no connection admits nobody of its
+domain; one whose connection is gone cannot be, since a connection a mail
+domain names is not erased, and a name that is no connection is refused when
+it is written (`MailDomain.provider`). A mail domain written before that rule
+that names no connection is not looked at again: it routes nowhere, and under
+`domains` admits nobody until it is written again. Whether a domain routes to
+a connection is `FrontService/WhereFrom`, which both front doors' roles hold
+always; a front door that runs as a process of its own takes it, and
+`HolderService.Add` for `domains`, when its `provision` is run again.
+
+**And a tenant may hold its domains' people to their domain's connection**
+(`config.routed_only`). `domains` admits a stranger by their domain's
+connection; this refuses the domain's people every other one -- a sign-in, an
+account written, a password, an address proved on another provider's word --
+and so ends a person of the company who was shut out of its directory going on
+signing in by a GitHub account they had connected. An arrival verified at the
+company's domain through another connection is then refused before anything is
+written: matched to no invitation, linked to nobody, its address not proved;
+and an address at that domain typed into a form is told where its people sign
+in, with no password checked.
+What turning it on does and does not do, and the way back when the directory is
+down, is § *A domain's people, through their domain's connection only*.
 
 **A first sign-in under `enrolling` is two writes, the person and then their
 account, and the front door keeps them together as far as it can.** Roster has
@@ -999,8 +1411,7 @@ anybody whose address a directory will vouch for. They are answered `403`,
 *this account is known here and is not linked yet; an administrator of your
 organisation has to link it for you*, at the Login App and at the account app
 alike, and the front door says in its log, as a warning and not an error, who
-arrived and what to link -- the subject, which is issued at the directory and
-is not known before this:
+arrived and what to link -- the subject, as the directory asserted it:
 
 ```
 arrives: known here and not linked, because this front door may not write their way in; … tenant=contoso holder=… provider=entra subject=<what the directory calls them>
@@ -1014,8 +1425,75 @@ roster --as admin identity add '{"holder":{"slug":{"alias":"dana","tenant":{"ali
                       "provider":"entra","subject":"<the subject the log said>"}'
 ```
 
-Enter somebody first and bind them their role after they have arrived once, and
+**Or link them before they arrive, where the subject is known.** At a
+connection that reads `oid`, the subject is the person's Object ID at Entra,
+which an administrator of the directory reads off the person's page in its
+portal, and the same command writes the link ahead of any sign-in. It is held
+to what every way in is held to -- whoever writes it holds no less than the
+person -- and an administrator of the tenant does:
+
+```sh
+roster --as admin identity add '{"holder":{"slug":{"alias":"dana","tenant":{"alias":"contoso"}}},
+                      "provider":"entra","subject":"5d3f1c2a-8b7e-4f6a-9c1d-2e3f4a5b6c7d"}'
+```
+
+```
+id           01a21710-b918-8c1e-9608-139c908638f3
+holder       01a21710-9855-8c8b-8402-8db4e9a3ad38
+provider     entra
+subject      5d3f1c2a-8b7e-4f6a-9c1d-2e3f4a5b6c7d
+tenant_id    01a21710-7a18-8fac-ae01-6e08de137cc7
+date_updated 2026-11-26T08:55:01Z
+date_created 2026-11-26T08:55:01Z
+```
+
+Their first sign-in is then the ordinary lookup, under any `login.enrol`, and
+binding them their role first changes nothing. Where the tenant's directory
+provisions people over SCIM, `roster scim adopt` writes the same link for
+everybody it matched, from the identifier the directory sends
+([scim.md](scim.md)).
+
+Where the subject is minted for this app -- a connection reading Entra's `sub`
+-- nobody knows it before the first sign-in, and the order is the other one:
+enter somebody first and bind them their role after they have arrived once, and
 the front door links them itself.
+
+**Or invite them: the third road, and the one that needs nobody to read a
+subject.** Each road above has a hole. Matched by their address, somebody is not
+let in where they arrive with another address than the one entered, nor where
+they were given a role first; handed a password, somebody has to hand it over.
+So an administrator added by another was let in by neither without somebody
+reading a subject off a provider, and nothing told anybody they were added.
+`HolderService/Invite` mints a link for somebody with **no way in yet** -- no
+account at a provider, no credential, no key, the test `SignsIn` answers and an
+address is matched by -- and answers it to whoever asked, who delivers it, in a
+product's words and under its name, as every link is delivered:
+
+```
+<config.front_door>/invited?at=<tenant id>&token=<token>
+```
+
+The account app's `/invited` asks, then signs them in; and on their account
+page, whenever they have no account connected and no password, they are told
+they cannot sign in again until they have one, and offered whichever the tenant
+offers. Connecting an account is theirs then, at whatever address the provider
+says, and so is a first password: the sign-in the link made is fresh. It is
+held as `Identity.Add` is -- across the tenant, by somebody who holds no less
+than the person -- so an administrator invites another. It is good for seven
+days unless asked for less (thirty at the most), is spent again and again until
+they have a way in, and a second invitation ends the first
+([usage/ways-in.md](usage/ways-in.md) § *An invitation*;
+`TestSomebodyInvitedConnectsAnAccountAndSignsInWithIt`,
+`TestSomebodyInvitedToATenantWithPasswordsSetsOne`).
+
+Not in a tenant that says `config.routed_only`, for somebody with an address,
+proved or not, at a domain that routes to a connection: the tenant has said
+its domain's people come through the connection and not by a link. `Invite`
+refuses them, and a domain that begins to route after the invitation ends it
+(`TestAnInvitationIsForNobodyWhoseDomainRoutes`). They sign in through that
+connection; somebody given a role before they ever did is linked by an
+administrator (`IdentityService/Add`, above), or is given the role once they
+have arrived.
 
 **Nor is somebody linked who already signs in through that provider by another
 account.** A proved address names its holder to whoever arrives verified at
@@ -1064,7 +1542,7 @@ lets go of what they still hold, after which the next arrival is a stranger's
 and the policy decides:
 
 ```sh
-roster restore <the holder the log said>                # they are who they were
+roster --as admin restore <the holder the log said>                # they are who they were
 roster --as admin identity list '{"filters":[{"holder":{"id":"<the holder the log said>"}}]}'
 roster --as admin identity erase <the id of the account>    # or: the account is nobody's
 roster --as admin email list '{"filters":[{"holder":{"id":"<the holder the log said>"}}]}'
@@ -1102,7 +1580,7 @@ Nothing above applies to them, because `login.enrol` decides where somebody who
 
 ```sh
 roster --as admin holder add @contoso/intern-kim
-roster vouch reset @contoso/intern-kim      # thirty-two bytes, printed once
+roster --as admin vouch reset @contoso/intern-kim      # thirty-two bytes, printed once
 ```
 
 and a role, the way [usage/permissions.md](usage/permissions.md) writes one. The
@@ -1134,7 +1612,7 @@ roster --as admin email add '{"holder":{"slug":{"alias":"intern-kim","tenant":{"
 The first sign-in through the directory then finds that row, links the identity to
 it, and every sign-in after that is the ordinary lookup. The other way round works
 too and is the person's own: signed in with their password, they attach the
-provider account from the account page (`Identity.Add` with their own reference)
+provider account from the account page (`Identity.Attest` with their own reference)
 -- except at the connection the tenant's directory provisions through, where an
 account is the directory's to say and not the person's ([scim.md](scim.md)).
 
@@ -1181,6 +1659,21 @@ to keep the evidence rather than guess. `Email.vouched_by` is *which identity
 vouched for it, if one did*, and `Email.Attest` is the second road to
 `date_verified`.
 
+It is written at every sign-in, not only the first, so a directory that starts
+saying an address is checked is believed about people who arrived before. A
+sign-in after the first reads the address first (`EmailService.Get`, which both
+front doors hold) and sends nothing when there is nothing to write: the address
+is already that person's, and the directory says no check that the row does not
+already have. A first sign-in writes with no read, since its address is new more
+often than not.
+
+So what roster's log shows of a sign-in is a write when there is one. The one
+refusal left is the rule that no front door writes a way into the account of
+somebody who holds more than it does ([usage/rules.md](usage/rules.md)): an
+administrator whose address at the directory is one roster does not have for
+them leaves a `NotFound` and a `PermissionDenied` at every sign-in, and signs in
+all the same, until an administrator adds the address to them.
+
 What a magic link is still for is the other thing entirely: an address **nobody**
 has vouched for, typed by a person, where the way to find out whether they hold
 that mailbox is to send a nonce there and see it come back.
@@ -1199,7 +1692,7 @@ There are **three** of them, and the third was told last: the user console drew 
 form unconditionally until `AuthService.Offers` existed, so for such a tenant it
 offered one whose every answer `Vouch.Verify` refused, and said only *no*. The Login
 App is told by `/flow` and the account app by `GET /providers`; on the data plane a
-page cannot be told by a route (`cmd.serveHttp` says why) and cannot read the tenant
+page cannot be told by a route (`Server.http` in `cmd/serve.go` says why) and cannot read the tenant
 through the wall before it has a frame, so it asks.
 
 Three things it deliberately does not reach:
@@ -1213,6 +1706,110 @@ Three things it deliberately does not reach:
 **Unset is yes.** The field carries presence where everything around it does not,
 for exactly that: a tenant that has never said would read *false* for an implicit
 bool, and lose the one credential roster holds itself.
+
+### A domain's people, through their domain's connection only
+
+A person of the company who arrives through its directory and has also
+connected another provider's account -- GitHub, say -- would go on signing in
+by that account after the directory had shut them out. A tenant that says
+`config.routed_only` ends that, and it is off unless said.
+
+**Who it holds.** A **domain's person** is somebody with an address somebody
+proved (`Email.date_verified`) at a mail domain of the tenant whose `provider`
+names a connection; **their connections** are the ones the mail domains of
+their proved addresses name -- two, for somebody proved at two domains routed
+to two. Everybody else is an outsider, an entered contractor at an address
+elsewhere among them, and signs in as before. It is asked in one place
+(`vouch.Routed`), off the tenant a sign-in already holds, so a tenant that has
+not said it pays nothing.
+
+**What it does to a domain's person:**
+
+| | |
+| --- | --- |
+| a sign-in through another connection | refused by `VouchService.Accept`, `FailedPrecondition`, *claim.provider: people with an address at … sign in here through … only*; both front doors answer `403` with that sentence |
+| a password, a recovery link | what `config.password: false` does to everybody, done to them -- the right password is answered as a wrong one and counted as one, a recovery link redeemed is a dead one -- asked only once the secret has held, so the forms tell nobody who is a domain's person. A password is still written for them. Typed by **address**, the forms ask first, below |
+| an account at another connection | not written for them, by them (*connect*), by a front door's first link, or by an administrator: `FailedPrecondition` |
+| an address at a routed domain | proved by its connection's word alone: another provider's `verified` neither writes nor stamps it, and a mailbox link does not prove it |
+| stepping out | their own erase of such an address is refused, an administrator's is not; an account at another connection or a password is no way in left to them, so their last account at their own connection is not unlinked |
+
+**And the front doors ask first.** An arrival whose verified address is at a
+routed domain that names another connection has an address that counts for
+nothing here: it matches no invitation, enrols nobody and is not attested.
+Somebody nobody has linked is answered `403`, *people with an address at …
+sign in here through … only*; somebody linked goes on to `Accept`, which
+decides. So an entered `alice@contoso.example` arriving through GitHub with
+that address verified is neither linked nor proved there, and nothing is left
+behind.
+
+**And a personal account at the domain's own connection is refused too.** At
+Google, the connection a domain routes to carries both the account the
+organisation keeps and a personal account somebody made at an address of the
+domain, and roster cannot tell them apart: both say `google`, so `Accept` signs
+either in. A token from Google with no `hd` is a personal account (§ *Putting
+people in, and letting them arrive*); verified at a domain that routes to the
+connection it arrived through, in a tenant that says the setting, it matches no
+invitation, enrols nobody, is not attested and is answered `403`, *people with
+an address at … sign in here through … with the Google account their
+organisation keeps, and this one is a personal account* -- whether or not it is
+linked already, so somebody shut out of the organisation's Google does not go
+on signing in by a personal one. It is asked before anybody linked is looked
+for, and costs a read for a personal Google account and nobody else. Outside
+the setting, a personal account already linked signs in as before.
+
+**And so do the forms, for an address.** An address at a routed domain signs
+nobody in by a secret, whoever holds it: proved, its holder is a domain's
+person; unproved, it names nobody. So where somebody types one, the form says
+where that domain's people sign in instead of checking a password -- an answer
+about the domain, the same for every address at it, for the right password, a
+wrong one and an address nobody holds. It is asked before anybody is looked for
+(`FrontService.WhereFrom`, one read of a mail domain), only of a tenant that
+says the setting, and nothing is counted against anybody's lockout, since
+nobody was tried. Both front doors read the setting where they resolve the
+name a browser arrived at, beside it, and keep it as long as they keep that
+name: **a change of the setting is the forms' within a minute.**
+
+- both front doors' forms -- the Login App's and the account app's -- answer
+  `403` `{said, connection}`, and the page shows the sentence with that
+  connection's sign-in under it;
+- the account app's recovery form mails nothing and answers `403` with the
+  sentence;
+- the user console's form is refused `FailedPrecondition`, *address: people
+  with an address at … sign in here through … only* (or *alias:*, for a page
+  that sends the address as an alias), and the page says it.
+
+Somebody who types an alias, or an address at a domain that names no
+connection, is answered as before: the password is checked, and a domain's
+person's is a wrong one.
+
+**What turning it on does not do.**
+
+- It ends nothing that has begun. It is asked at a sign-in, and a session at a
+  front door runs to its end, and a delegation handed to an app up to a day
+  (`delegation.life`). `HolderService/Invalidate` ends one person's at once;
+  there is no tenant-wide one.
+- It stops no key and no token somebody made: neither is a sign-in, and a token
+  carries no door.
+- It erases nothing. The accounts at other providers a domain's people already
+  connected stay as rows and stop signing them in. To find them today, list the
+  tenant's accounts (`roster identity list` with a `tenant_id` filter, which has
+  no provider filter) and read the people they belong to; the admin console
+  shows each person's on their page (`HolderService/SignsIn`).
+- Somebody whose address at a routed domain was proved some other way before --
+  a mailbox link, another provider's word -- and who has no account at its
+  connection, signs in nowhere until an administrator erases that address or
+  links them at the connection.
+- The connection a directory provisions through (`Connection.provisions`)
+  should be the one its domain names. `HolderService/Provision` writes the
+  address it is given **unproved**, and it is proved at the person's first
+  sign-in by the provisioning connection's word; where that is not the
+  domain's connection, the word is refused, the address stays unproved, and
+  the person is no domain's person and is not held by the setting.
+- **The way back when the directory is down** is the box: `roster --as admin
+  tenant update`, which asks no rule, turns the setting off. A password reset
+  does not help, since the password is refused to a domain's person, and a
+  tenant's own administrators, if they are of the domain, are shut out with
+  everybody else.
 
 ### The user console, through the front door
 
@@ -1288,8 +1885,8 @@ answers with an opaque `continuation` -- short-lived, single-use, resolvable onl
 the caller it was issued to -- and the app hands it back with the second secret. So
 the two forms are the app's and the fact that both were the same person is
 roster's. Beside it come the two things needed to draw the second form: what is
-`satisfied` so far and what is `available` to this person, each a kind, a name and a
-lockout. What does not come is how many steps there are, which method to offer, or
+`satisfied` so far, by kind, and what is `available` to this person, each a kind, a
+name and a lockout. What does not come is how many steps there are, which method to offer, or
 what to call them.
 
 ## Signing in by address, and where the tenant comes from
@@ -1316,6 +1913,13 @@ naming a tenant is one a front door that forgot to think about which one compile
 wrong answer for -- which is the same reason the tenant is in `Identity`'s key
 rather than checked afterwards.
 
+`FrontService/WhoseAddress` takes an address alone, and is not this. It signs
+nobody in: it answers a deployment's key, and nobody of a tenant, every tenant
+the address is on somebody's row in, for a list somebody then picks a tenant
+from -- and the sign-in that follows names the tenant picked, as every sign-in
+does. What it answers is no evidence of who anybody is: whether an address is
+proved there is each tenant's own word (`front.proto`, `FrontAddressee`).
+
 ### And only an address somebody has checked
 
 The row has to carry `date_verified`, or it names nobody. Which is the rule #42
@@ -1337,7 +1941,7 @@ So two things hold together, and either alone is worse than neither:
 | | |
 | --- | --- |
 | the lookup reads the stamp | an unproved row resolves nobody |
-| a proof takes an unproved address | `EmailVerifyRequest.holder` — so a squat blocks nobody either |
+| a proof takes an unproved address | `EmailClaimRequest.holder` — so a squat blocks nobody either |
 
 A claim is a link minted for the address on somebody else's unproved row, naming
 whose claim it is. roster does not deliver it, as it does not deliver any of them:
@@ -1366,6 +1970,14 @@ permissions. Nothing here relates them, and nothing should -- a row that spanned
 tenants would have no owner, no answer to who may erase it, and no tenant whose
 trail it belongs to.
 
+What a service above many tenants may ask is where somebody is:
+`FrontService/WhoseAddress` answers a deployment's key each tenant an address is
+on a person's row in, and the holder there (#707). It is a read and no row, so
+nothing relates the two holders afterwards, and it is no lookup a sign-in is
+answered by: a front door still learns its tenant from the name the browser
+arrived at, and answering a sign-in for the wrong tenant stays what a lookup
+with no tenant is refused for.
+
 Within one tenant, the opposite is on purpose: `Identity` is one-to-many, so the
 same human arriving through Entra on Monday and GitHub on Saturday lands on one
 Holder with one history.
@@ -1377,7 +1989,9 @@ shapes and the difference is which of those two the deployment gets from where.
 
 **Self-hosted** -- a roster user running a front door for their own tenant --
 holds **one `rt_`**. It resolves to a holder inside that tenant, and the wall
-narrows every call with no discipline asked of the app.
+narrows every call with no discipline asked of the app. That is the account
+app's shape (`account.tenant_keys`); the Login App has only the other one, and
+refuses an `rt_` at start (`cli/login.go`).
 
 **Roster-hosted** -- one instance a roster operator runs for many tenants --
 holds **one `rk_`** and declares a name on every call. This page refused that for
@@ -1407,7 +2021,11 @@ bindings, which are not the key's methods and may be wider. So a nomination is a
 way to act as that holder, held by whoever holds the key: it is found by the key
 (a key nobody nominated is refused), and writing one is held to the rule a way
 into an account is -- nobody nominates a holder wider than themselves. Either that
-tenant's administrator or a roster operator may write one. `server/keys/at.go` is
+tenant's administrator or a roster operator may write one. The deployment writes
+its own front doors': `roster login provision` and a start in every tenant with a
+name, and the write that gives a tenant its first name in that tenant, whoever
+writes it (#706) -- so a tenant made and named while the Login App runs is
+signed in at with nothing restarted, its nomination included. `server/keys/at.go` is
 the mechanism, `proto/app/nomination.proto` the row and why it is not a field on
 `Host`.
 
@@ -1441,7 +2059,9 @@ calls there and no more: what the tenant a name resolved to is called
 key reads no tenant's row as itself; and the role holds neither `Verify`, since
 the app checks a password with `Delegate`, nor `Watch`, which is the key's
 (`TestTheProvisionedKeyIsNarrowerThanTheRole`,
-`TestTheLoginAppsKeyReadsATenantAsWhoThatTenantNominated`).
+`TestTheLoginAppsKeyReadsATenantAsWhoThatTenantNominated`). A Login App told
+which tenants it serves is the exception, and the next section is it: its key
+holds nothing, and the role holds `WhoseHost` and `Watch` as well.
 
 | | |
 | --- | --- |
@@ -1458,11 +2078,97 @@ the app checks a password with `Delegate`, nor `Watch`, which is the key's
 
 Not `CredentialService/Set` -- changing a password belongs to whatever account
 portal owns the person -- and no `Holder` writes, since a product does not own the
-people it serves. Nor `HolderService/Add`, which only `enrol: enrolling` adds --
-to the role `roster login provision` binds to the Login App's holder in each
-tenant, never to its key -- which is what makes it a deliberate extra rather than
-a default. `HolderService/Fill` is the other way round, held always: whether to
-fill is each tenant's to say (`config.profile`), and it writes only blanks.
+people it serves. Nor `HolderService/Add`, which only `enrol: enrolling` or
+`enrol: domains` adds -- to the role `roster login provision` binds to the Login
+App's holder in each tenant, never to its key -- which is what makes it a
+deliberate extra rather than a default. `HolderService/Fill` is the other way
+round, held always: whether to fill is each tenant's to say (`config.profile`),
+and it writes only blanks. So is `FrontService/WhereFrom` on that role, for the
+same reason: whether a tenant's own domains let its people in is each tenant's
+to say (`config.enrol`).
+
+### A door for some tenants only
+
+A deployment can keep roster, its Login App and its Hydra on its own network for
+its tenant of employees, and put **a second Login App and a second Hydra on the
+internet for a tenant of outsiders alone** -- so that a break-in of what is
+outside reaches that tenant and nothing of the others. The second door is an
+app installed in that one tenant, with a key of its own, told which tenants it
+serves:
+
+```sh
+# The role's list, one method a line: what a flow calls, and the two calls
+# such a door makes as its nominee rather than as its key.
+roster login methods --tenants
+
+# In `guests` only: the holder `outside`, the role `outside-app` holding that
+# list, the binding, and the nomination of the control-plane holder `outside`.
+roster --as admin app install --tenant guests \
+  --allow "$(roster login methods --tenants | paste -sd, -)" outside
+
+# Its key, on that control-plane holder, holding nothing of its own. Printed
+# once; it is the door's `login.deployment_key`.
+roster --as admin control key add --narrowed outside
+```
+
+```yaml
+login:
+  tenants: [guests]                 # serve these, ask about no other
+  deployment_key: ${file:/run/outside/key}
+  hydra: { admin: http://hydra-outside:4445 }
+  base: https://login.guests.example
+  enrol: expected
+  seal: ["${env:LOGIN_SEAL}"]
+```
+
+`login.tenants` empty, the default, is every other door's: which tenant claims
+a name (`FrontService/WhoseHost`) and the stream of sign-outs
+(`SyncService/Watch`) are asked as the key, of no tenant, and the door serves
+every tenant that nominated it. **Said**, each of the two is asked as the
+nominee in each tenant it names (`roster-at: @guests`): which tenant claims a
+name is asked of each in the order given, and the first that claims it is the
+flow's -- a name is one tenant's, and roster answers a caller held by a tenant
+about that tenant's names alone, another tenant's as a name nobody claims -- and
+there is one stream a tenant. A flow whose redirect's host none of them claims
+is refused as a name nobody claims is, and **no call goes out naming no
+tenant**: what cannot say whose it is -- a session whose tenant could not be
+read -- is not sent, and its delegation is left to its own lifetime
+(`TestADoorToldItsTenantsAsksAboutNoOther`,
+`TestADoorForOneTenantIsInstalledAsTheManualSays`, which runs the commands
+above). A tenant added to the list is heard from the next start.
+
+`roster login methods` prints what `roster login provision` gives its role,
+`--tenants` that and the two besides; both read `login.enrol` as provision does,
+so under `enrolling` or `domains` the list carries `HolderService/Add` --
+`ROSTER_LOGIN_ENROL=domains roster login methods --tenants` where the box's own
+file says otherwise.
+
+**What it must not do.** Run `roster login provision`: that mints the key named
+`login-app` on the holder `login-app` again -- the inside door's, rotated away --
+and nominates the door it is given in every tenant with a name. And be called
+`login`: its role would be called `login-app`, which is the inside door's role in
+every tenant.
+
+**Three things the outside asks of the deployment.**
+
+- **One replica, or routed sticky.** A round trip to a provider is held in the
+  process that began it, and the callback that lands on another replica finds
+  nothing and is refused. `login.seal` is the only thing two replicas share.
+- **roster's data plane is opened to it by the network.** The door reaches
+  roster over TLS or in the clear (`login.insecure`) and presents no client
+  certificate, so what stands between the internet and roster's gRPC port is a
+  rule that lets this door's address reach it and nothing else.
+- **Two issuers, one roster.** `sub` is the `Holder.id` whichever Hydra signs
+  it, so a relying party that trusts both keys a person by issuer and subject
+  together, never by `sub` alone. And each Hydra's clients have identifiers of
+  their own: a group is shown to a client by its identifier alone
+  (`GroupExposure`), with no issuer, so the two must not share one.
+
+The account app has no such setting yet: put outside, it asks which tenant
+claims a name as its deployment key, about every tenant's names -- or, holding
+one tenant's own key (`account.tenant_keys`), about that tenant's alone -- and
+holds that tenant's `account.Calls`, which issue passwords and mint recovery
+links and keys for whoever it signs in.
 
 ## Asking roster as the person who just signed in
 
@@ -1481,7 +2187,7 @@ sequenceDiagram
 
   Note over A,R: POST /session {alias, password}
   A->>R: Vouch.Delegate
-  R-->>A: {ok, holder, tenant, token, date_expires}
+  R-->>A: {verified: {ok, holder, tenant}, token, date_expired}
 
   Note over A,R: later, drawing a page
   A->>R: MeService/Get<br/>authorization: Bearer rk_… (who is calling)<br/>roster-as: rd_… (who the call is about)

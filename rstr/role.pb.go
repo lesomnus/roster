@@ -59,6 +59,7 @@ type Role struct {
 	xxx_hidden_Desc        string                 `protobuf:"bytes,6,opt,name=desc"`
 	xxx_hidden_Labels      map[string]string      `protobuf:"bytes,7,rep,name=labels" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	xxx_hidden_Methods     []string               `protobuf:"bytes,8,rep,name=methods"`
+	xxx_hidden_App         *Holder                `protobuf:"bytes,9,opt,name=app"`
 	xxx_hidden_DateUpdated *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=date_updated,json=dateUpdated"`
 	xxx_hidden_DateErased  *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=date_erased,json=dateErased"`
 	xxx_hidden_DateCreated *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
@@ -147,6 +148,13 @@ func (x *Role) GetMethods() []string {
 	return nil
 }
 
+func (x *Role) GetApp() *Holder {
+	if x != nil {
+		return x.xxx_hidden_App
+	}
+	return nil
+}
+
 func (x *Role) GetDateUpdated() *timestamppb.Timestamp {
 	if x != nil {
 		return x.xxx_hidden_DateUpdated
@@ -203,6 +211,10 @@ func (x *Role) SetMethods(v []string) {
 	x.xxx_hidden_Methods = v
 }
 
+func (x *Role) SetApp(v *Holder) {
+	x.xxx_hidden_App = v
+}
+
 func (x *Role) SetDateUpdated(v *timestamppb.Timestamp) {
 	x.xxx_hidden_DateUpdated = v
 }
@@ -227,6 +239,13 @@ func (x *Role) HasSite() bool {
 		return false
 	}
 	return x.xxx_hidden_Site != nil
+}
+
+func (x *Role) HasApp() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_App != nil
 }
 
 func (x *Role) HasDateUpdated() bool {
@@ -256,6 +275,10 @@ func (x *Role) ClearTenant() {
 
 func (x *Role) ClearSite() {
 	x.xxx_hidden_Site = nil
+}
+
+func (x *Role) ClearApp() {
+	x.xxx_hidden_App = nil
 }
 
 func (x *Role) ClearDateUpdated() {
@@ -324,7 +347,36 @@ type Role_builder struct {
 	// `roster init` prints what it made in the words it made it. See
 	// `frame.Covers` for what a pattern may and may not say -- a whole part or
 	// nothing, never `*Get*`.
-	Methods     []string
+	Methods []string
+	// The app whose methods `methods` names, as the holder that app is answered
+	// as in this tenant; empty is roster's own.
+	//
+	// # A grant is at one app
+	//
+	// A method's name is held across a tenant, and every app is answered the
+	// whole of what somebody holds -- so a role naming a method two apps both
+	// serve was a grant at both, and whoever could hand the name out handed it
+	// out wherever it was read. Said here, a role is read by the app it names
+	// and by nobody else: roster's gate and wall read roster's roles alone
+	// (`cmd/policy.go`), and nobody hands out a method at an app who does not
+	// hold it there (`server/core/escalate.go`).
+	//
+	// One of the role's own tenant and not erased, and that is all that is
+	// asked of it: roster does not tell an app from a person to decide
+	// anything, only what each holds. Set when the role is made and never
+	// after, so `Widen`, `Narrow` and an erase keep it.
+	//
+	// A role of an app's reaches somebody by a binding to them, across the
+	// tenant or in a site, or by a binding to a group of that app, and is held
+	// in no team: so the app's own lists are everybody who holds anything at
+	// it.
+	//
+	// Its alias is still one within the tenant, whichever app's it is:
+	// `@acme/viewer` names one role.
+	//
+	// The holder's row is not deleted while a role names it here: the store
+	// refuses it, since a role that named no app would be one of roster's.
+	App         *Holder
 	DateUpdated *timestamppb.Timestamp
 	DateErased  *timestamppb.Timestamp
 	DateCreated *timestamppb.Timestamp
@@ -342,6 +394,7 @@ func (b0 Role_builder) Build() *Role {
 	x.xxx_hidden_Desc = b.Desc
 	x.xxx_hidden_Labels = b.Labels
 	x.xxx_hidden_Methods = b.Methods
+	x.xxx_hidden_App = b.App
 	x.xxx_hidden_DateUpdated = b.DateUpdated
 	x.xxx_hidden_DateErased = b.DateErased
 	x.xxx_hidden_DateCreated = b.DateCreated
@@ -384,6 +437,7 @@ type Binding struct {
 	xxx_hidden_Site        *Site                  `protobuf:"bytes,3,opt,name=site"`
 	xxx_hidden_Holder      *Holder                `protobuf:"bytes,8,opt,name=holder"`
 	xxx_hidden_Group       *Group                 `protobuf:"bytes,9,opt,name=group"`
+	xxx_hidden_App         *Holder                `protobuf:"bytes,10,opt,name=app"`
 	xxx_hidden_Labels      map[string]string      `protobuf:"bytes,7,rep,name=labels" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	xxx_hidden_DateUpdated *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=date_updated,json=dateUpdated"`
 	xxx_hidden_DateErased  *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=date_erased,json=dateErased"`
@@ -452,6 +506,13 @@ func (x *Binding) GetGroup() *Group {
 	return nil
 }
 
+func (x *Binding) GetApp() *Holder {
+	if x != nil {
+		return x.xxx_hidden_App
+	}
+	return nil
+}
+
 func (x *Binding) GetLabels() map[string]string {
 	if x != nil {
 		return x.xxx_hidden_Labels
@@ -503,6 +564,10 @@ func (x *Binding) SetGroup(v *Group) {
 	x.xxx_hidden_Group = v
 }
 
+func (x *Binding) SetApp(v *Holder) {
+	x.xxx_hidden_App = v
+}
+
 func (x *Binding) SetLabels(v map[string]string) {
 	x.xxx_hidden_Labels = v
 }
@@ -547,6 +612,13 @@ func (x *Binding) HasGroup() bool {
 	return x.xxx_hidden_Group != nil
 }
 
+func (x *Binding) HasApp() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_App != nil
+}
+
 func (x *Binding) HasDateUpdated() bool {
 	if x == nil {
 		return false
@@ -584,6 +656,10 @@ func (x *Binding) ClearGroup() {
 	x.xxx_hidden_Group = nil
 }
 
+func (x *Binding) ClearApp() {
+	x.xxx_hidden_App = nil
+}
+
 func (x *Binding) ClearDateUpdated() {
 	x.xxx_hidden_DateUpdated = nil
 }
@@ -608,6 +684,30 @@ type Binding_builder struct {
 	// Who it is for: one of these, never both and never neither.
 	Holder *Holder
 	Group  *Group
+	// The app this role of roster's is held for, as the holder that app is
+	// answered as; empty is the tenant's whole.
+	//
+	// # roster's verbs, held for one app
+	//
+	// *This role of roster's, over what is that app's and nothing else*: its
+	// roles, the bindings of them, its groups and their memberships, and the
+	// keys that are for it (`ApiKey.app`). It is what
+	// an app's administrator holds -- they put people into the app's groups and
+	// bind them the app's roles, and make a second administrator -- and it
+	// narrows as `site` narrows, so the two are not said together.
+	//
+	// Only for a role of roster's that names nothing but the verbs that reach an
+	// app's rows (`server/core`, `ForAnApp`), and the gate counts it for those
+	// alone whatever the role names after (`cmd/policy.go`); a binding of an
+	// app's own role says no app, since the role says it. What is held for one
+	// app is handed out for that app and no wider.
+	//
+	// One of the tenant's and not erased, set when the binding is made and never
+	// after.
+	//
+	// The holder's row is not deleted while a binding names it here: the store
+	// refuses it, since a binding that named no app would be held for roster.
+	App *Holder
 	// Whatever the deployment keeps about this row that the schema does not name.
 	//
 	// Number seven, the one an entity spends on labels (`host.proto`). A row a
@@ -636,6 +736,7 @@ func (b0 Binding_builder) Build() *Binding {
 	x.xxx_hidden_Site = b.Site
 	x.xxx_hidden_Holder = b.Holder
 	x.xxx_hidden_Group = b.Group
+	x.xxx_hidden_App = b.App
 	x.xxx_hidden_Labels = b.Labels
 	x.xxx_hidden_DateUpdated = b.DateUpdated
 	x.xxx_hidden_DateErased = b.DateErased
@@ -647,7 +748,7 @@ var File_app_role_proto protoreflect.FileDescriptor
 
 const file_app_role_proto_rawDesc = "" +
 	"\n" +
-	"\x0eapp/role.proto\x12\x06roster\x1a\x1aroster/payday/tenant.proto\x1a\x1aroster/payday/holder.proto\x1a\x0eapp/site.proto\x1a\x0fapp/group.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\"\xe1\x05\n" +
+	"\x0eapp/role.proto\x12\x06roster\x1a\x1aroster/payday/tenant.proto\x1a\x1aroster/payday/holder.proto\x1a\x0eapp/site.proto\x1a\x0fapp/group.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\"\xb6\x06\n" +
 	"\x04Role\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\fB\v\xea\x82\x16\a\x10@(\x01\x82\x01\x00R\x02id\x12.\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x0e.roster.TenantB\x06\xf2\x82\x16\x02@\x01R\x06tenant\x12*\n" +
@@ -656,21 +757,24 @@ const file_app_role_proto_rawDesc = "" +
 	"\x04name\x18\x05 \x01(\tB\x06\xaa\xc1\x16\x02\x18\x00R\x04name\x12\x1a\n" +
 	"\x04desc\x18\x06 \x01(\tB\x06\xaa\xc1\x16\x02\x18\x00R\x04desc\x128\n" +
 	"\x06labels\x18\a \x03(\v2\x18.roster.Role.LabelsEntryB\x06\xaa\xc1\x16\x02\x18\x00R\x06labels\x12 \n" +
-	"\amethods\x18\b \x03(\tB\x06\xaa\xc1\x16\x02\x18\x00R\amethods\x12F\n" +
+	"\amethods\x18\b \x03(\tB\x06\xaa\xc1\x16\x02\x18\x00R\amethods\x12,\n" +
+	"\x03app\x18\t \x01(\v2\x0e.roster.HolderB\n" +
+	"\xf2\x82\x16\x068\x01@\x01H\x01R\x03app\x12F\n" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x8a\x01\x00R\vdateUpdated\x12D\n" +
 	"\vdate_erased\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x92\x01\x00R\n" +
 	"dateErased\x12H\n" +
 	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01:\x9a\x01\xca\xfc\x15S\x12\x02\x10\x01\x1a,\x12\x04page\x1a\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01:\xc1\x01\xca\xfc\x15s\x12\x0f\x82\x01\x00\x8a\x01\x00\x92\x01\x00\x9a\x01\x00\xa2\x01\x00\x1a,\x12\x04page\x1a\n" +
 	"\n" +
 	"\x06tenant\x10\x02\x1a\x10\n" +
 	"\fdate_created\x10\x0f\x1a\x06\n" +
 	"\x02id\x10\x01\x1a\x1f\x12\x04slug\x1a\t\n" +
 	"\x05alias\x10\x04\x1a\n" +
 	"\n" +
-	"\x06tenant\x10\x020\x01\x8a\xbb\x16?\b\x0f2;\n" +
+	"\x06tenant\x10\x020\x01\x1a\x11\x12\x06by_app\x1a\a\n" +
+	"\x03app\x10\t\x8a\xbb\x16F\b\x0f2B\n" +
 	"\x12\n" +
 	"\x10\n" +
 	"\fdate_created\x10\x0f\n" +
@@ -679,13 +783,17 @@ const file_app_role_proto_rawDesc = "" +
 	"\x02id\x10\x01\x1a\x05\n" +
 	"\x03ref\x1a\b\n" +
 	"\x06tenant\x1a\x06\n" +
-	"\x04site \x14(d\"\xbd\x05\n" +
+	"\x04site\x1a\x05\n" +
+	"\x03app \x14(d\"\xbf\x06\n" +
 	"\aBinding\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\fB\v\xea\x82\x16\a\x10@(\x01\x82\x01\x00R\x02id\x12(\n" +
 	"\x04role\x18\x02 \x01(\v2\f.roster.RoleB\x06\xf2\x82\x16\x02@\x01R\x04role\x12*\n" +
 	"\x04site\x18\x03 \x01(\v2\f.roster.SiteB\b\xf2\x82\x16\x048\x01@\x01R\x04site\x120\n" +
 	"\x06holder\x18\b \x01(\v2\x0e.roster.HolderB\b\xf2\x82\x16\x048\x01@\x01R\x06holder\x12-\n" +
-	"\x05group\x18\t \x01(\v2\r.roster.GroupB\b\xf2\x82\x16\x048\x01@\x01R\x05group\x12;\n" +
+	"\x05group\x18\t \x01(\v2\r.roster.GroupB\b\xf2\x82\x16\x048\x01@\x01R\x05group\x12,\n" +
+	"\x03app\x18\n" +
+	" \x01(\v2\x0e.roster.HolderB\n" +
+	"\xf2\x82\x16\x068\x01@\x01H\x01R\x03app\x12;\n" +
 	"\x06labels\x18\a \x03(\v2\x1b.roster.Binding.LabelsEntryB\x06\xaa\xc1\x16\x02\x18\x01R\x06labels\x12F\n" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x8a\x01\x00R\vdateUpdated\x12D\n" +
 	"\vdate_erased\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x92\x01\x00R\n" +
@@ -693,9 +801,14 @@ const file_app_role_proto_rawDesc = "" +
 	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01:\x8d\x01\xca\xfc\x15&\x12\x02\x10\x01\x1a \x12\x04page\x1a\x10\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01:\xe1\x01\xca\xfc\x15s\x12\f\x82\x01\x00\x8a\x01\x00\x92\x01\x00\x9a\x01\x00\x1a \x12\x04page\x1a\x10\n" +
 	"\fdate_created\x10\x0f\x1a\x06\n" +
-	"\x02id\x10\x01\x8a\xbb\x16_\b\x122L\n" +
+	"\x02id\x10\x01\x1a\x17\x12\tby_holder\x1a\n" +
+	"\n" +
+	"\x06holder\x10\b\x1a\x15\x12\bby_group\x1a\t\n" +
+	"\x05group\x10\t\x1a\x11\x12\x06by_app\x1a\a\n" +
+	"\x03app\x10\n" +
+	"\x8a\xbb\x16f\b\x122S\n" +
 	"\x12\n" +
 	"\x10\n" +
 	"\fdate_created\x10\x0f\n" +
@@ -706,7 +819,8 @@ const file_app_role_proto_rawDesc = "" +
 	"\x04role\x1a\b\n" +
 	"\x06holder\x1a\a\n" +
 	"\x05group\x1a\x06\n" +
-	"\x04site \x14(d\"\r\n" +
+	"\x04site\x1a\x05\n" +
+	"\x03app \x14(d\"\r\n" +
 	"\vrole.tenantB&Z\x1fgithub.com/lesomnus/roster/rstr\x92\x03\x02\b\x02b\beditionsp\xe8\a"
 
 var file_app_role_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
@@ -717,30 +831,32 @@ var file_app_role_proto_goTypes = []any{
 	nil,                           // 3: roster.Binding.LabelsEntry
 	(*Tenant)(nil),                // 4: roster.Tenant
 	(*Site)(nil),                  // 5: roster.Site
-	(*timestamppb.Timestamp)(nil), // 6: google.protobuf.Timestamp
-	(*Holder)(nil),                // 7: roster.Holder
+	(*Holder)(nil),                // 6: roster.Holder
+	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
 	(*Group)(nil),                 // 8: roster.Group
 }
 var file_app_role_proto_depIdxs = []int32{
 	4,  // 0: roster.Role.tenant:type_name -> roster.Tenant
 	5,  // 1: roster.Role.site:type_name -> roster.Site
 	2,  // 2: roster.Role.labels:type_name -> roster.Role.LabelsEntry
-	6,  // 3: roster.Role.date_updated:type_name -> google.protobuf.Timestamp
-	6,  // 4: roster.Role.date_erased:type_name -> google.protobuf.Timestamp
-	6,  // 5: roster.Role.date_created:type_name -> google.protobuf.Timestamp
-	0,  // 6: roster.Binding.role:type_name -> roster.Role
-	5,  // 7: roster.Binding.site:type_name -> roster.Site
-	7,  // 8: roster.Binding.holder:type_name -> roster.Holder
-	8,  // 9: roster.Binding.group:type_name -> roster.Group
-	3,  // 10: roster.Binding.labels:type_name -> roster.Binding.LabelsEntry
-	6,  // 11: roster.Binding.date_updated:type_name -> google.protobuf.Timestamp
-	6,  // 12: roster.Binding.date_erased:type_name -> google.protobuf.Timestamp
-	6,  // 13: roster.Binding.date_created:type_name -> google.protobuf.Timestamp
-	14, // [14:14] is the sub-list for method output_type
-	14, // [14:14] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	6,  // 3: roster.Role.app:type_name -> roster.Holder
+	7,  // 4: roster.Role.date_updated:type_name -> google.protobuf.Timestamp
+	7,  // 5: roster.Role.date_erased:type_name -> google.protobuf.Timestamp
+	7,  // 6: roster.Role.date_created:type_name -> google.protobuf.Timestamp
+	0,  // 7: roster.Binding.role:type_name -> roster.Role
+	5,  // 8: roster.Binding.site:type_name -> roster.Site
+	6,  // 9: roster.Binding.holder:type_name -> roster.Holder
+	8,  // 10: roster.Binding.group:type_name -> roster.Group
+	6,  // 11: roster.Binding.app:type_name -> roster.Holder
+	3,  // 12: roster.Binding.labels:type_name -> roster.Binding.LabelsEntry
+	7,  // 13: roster.Binding.date_updated:type_name -> google.protobuf.Timestamp
+	7,  // 14: roster.Binding.date_erased:type_name -> google.protobuf.Timestamp
+	7,  // 15: roster.Binding.date_created:type_name -> google.protobuf.Timestamp
+	16, // [16:16] is the sub-list for method output_type
+	16, // [16:16] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_app_role_proto_init() }

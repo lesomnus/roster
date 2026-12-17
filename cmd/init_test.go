@@ -63,18 +63,19 @@ func initedWith(t *testing.T, with func(*cmd.Config), args ...string) (*cmd.Serv
 		with(&c)
 	}
 
-	out := &bytes.Buffer{}
+	// What was said and then what was printed, the password last ([initRun]).
+	out, said := &bytes.Buffer{}, &bytes.Buffer{}
 	k := cli.NewCmdInit(&c)
-	k.Writer = out
+	k.Writer, k.ErrWriter = out, said
 
-	x.NoError(k.Run(ctx, args), "init: %s", out)
+	x.NoError(k.Run(ctx, args), "init: %s", said)
 
 	// A second server on the same database, since the command closed its own.
 	s, err := cmd.Build(ctx, c)
 	x.NoError(err)
 	t.Cleanup(func() { s.Close() })
 
-	return s, out.String()
+	return s, said.String() + out.String()
 }
 
 // TestInitLeavesADeploymentThatWorks is the thing that was missing, and it is
@@ -102,7 +103,18 @@ func TestInitLeavesADeploymentThatWorks(t *testing.T) {
 	// granted in. A permission nobody reads about is one nobody remembers is
 	// there, and a pattern printed as prose is one nobody can grep for.
 	x.Contains(out, "/roster.*/*")
-	x.Contains(out, "every Rpc roster serves")
+	x.Contains(out, "every RPC roster serves")
+	everything, err := s.Control.Ent.Role.Query().Only(ctx)
+	x.NoError(err)
+	x.Equal("Every RPC roster serves, including ones added by a later release.", everything.Desc)
+
+	// In the manual's words: the page it names is the admin console, which
+	// is the glossary's word for it on every page, and `RPC` is how the manual
+	// writes the acronym. It named the page `console` alone, twice, and said
+	// `Rpc`, which no page could show as printed.
+	x.Contains(out, "sign in to the admin console as admin.")
+	x.Contains(out, "the admin console makes the first one")
+	x.NotRegexp(`(?i)\bthe console\b`, out)
 
 	// And the customer that is not there, which is the half that used to read
 	// as its opposite: this printed `sign in as: @contoso/admin`, and a data
@@ -378,21 +390,19 @@ const everythingAlias = "everything-as-well"
 
 func strPtr(s string) *string { return &s }
 
-// passwordFrom picks the secret out of what init printed, which is also a check
-// that it is printed in a shape somebody can copy.
+// passwordFrom picks the secret out of what init said and printed, which is
+// also a check that it is printed in a shape somebody can copy: alone, on the
+// last line, which is standard output's ([initRun]).
 func passwordFrom(t *testing.T, out string) string {
 	t.Helper()
 
-	for _, line := range strings.Split(out, "\n") {
-		line = strings.TrimSpace(line)
-		if v, ok := strings.CutPrefix(line, "password "); ok {
-			return strings.TrimSpace(v)
-		}
+	lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
+	v := lines[len(lines)-1]
+	if v == "" || strings.ContainsAny(v, " \t") {
+		t.Fatalf("no password alone on the last line of:\n%s", out)
 	}
 
-	t.Fatalf("no password line in:\n%s", out)
-
-	return ""
+	return v
 }
 
 // framed is a call made straight at a stack, with the frame `gate.Decide`

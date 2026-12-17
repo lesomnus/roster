@@ -83,13 +83,13 @@ func wrote(t *testing.T, ctx context.Context, b *keyedBuilt, who pdid.Id, method
 	x.NoError(err)
 
 	req := app.DelegationAddRequest_builder{
-		Holder:  app.HolderRef_builder{Id: who.Bytes()}.Build(),
-		Secret:  sum,
-		Issuer:  issuerOf(t, ctx, b),
-		Methods: methods,
+		Holder:   app.HolderRef_builder{Id: who.Bytes()}.Build(),
+		Secret:   sum,
+		IssuedTo: issuerOf(t, ctx, b),
+		Methods:  methods,
 	}
 	if expires != nil {
-		req.DateExpires = expires
+		req.DateExpired = expires
 	}
 
 	_, err = b.Ungated.Delegation().Add(ctx, req.Build())
@@ -247,7 +247,7 @@ func TestADelegationIsBoundToWhoeverWasGivenIt(t *testing.T) {
 		x.NoError(err)
 		x.True(id.Grant.Allows(get))
 		x.False(id.Grant.IsWhole())
-		x.False(id.DateExpires.IsZero(), "a delegation that never expires is not one")
+		x.False(id.DateExpired.IsZero(), "a delegation that never expires is not one")
 	})
 
 	// A second app, holding its own key, presenting the first one's delegation.
@@ -533,7 +533,7 @@ func TestDelegateIsVerifyAndOneMoreThing(t *testing.T) {
 	mayList(t, ctx, b, b.Who, listHolders)
 
 	_, err := b.Ungated.Credential().Set(ctx, app.CredentialSetRequest_builder{
-		Ref:    app.HolderRef_builder{Id: b.Who.Bytes()}.Build(),
+		Holder: app.HolderRef_builder{Id: b.Who.Bytes()}.Build(),
 		Secret: []byte("correct horse battery staple"),
 	}.Build())
 	x.NoError(err)
@@ -545,7 +545,7 @@ func TestDelegateIsVerifyAndOneMoreThing(t *testing.T) {
 		x.True(res.GetVerified().GetOk())
 		x.Equal(b.Who.Bytes(), res.GetVerified().GetHolder())
 		x.NotEmpty(res.GetToken())
-		x.NotNil(res.GetDateExpires(), "a delegation that never expires is not one")
+		x.NotNil(res.GetDateExpired(), "a delegation that never expires is not one")
 
 		_, err := app.NewHolderServiceClient(b.Conn).List(
 			acting(ctx, b.Token, res.GetToken()), app.HolderListRequest_builder{}.Build())
@@ -589,7 +589,7 @@ func TestOverAskingIsRefusedBeforeThePasswordIsCompared(t *testing.T) {
 	ctx := t.Context()
 
 	_, err := b.Ungated.Credential().Set(ctx, app.CredentialSetRequest_builder{
-		Ref:    app.HolderRef_builder{Id: b.Who.Bytes()}.Build(),
+		Holder: app.HolderRef_builder{Id: b.Who.Bytes()}.Build(),
 		Secret: []byte("correct horse battery staple"),
 	}.Build())
 	x.NoError(err)
@@ -616,7 +616,7 @@ func TestOverAskingIsRefusedBeforeThePasswordIsCompared(t *testing.T) {
 	// request rather than about the person.
 	_, err = app.NewVouchServiceClient(b.Conn).Delegate(bearing(ctx, b.Token),
 		app.VouchDelegateRequest_builder{
-			Who:     app.VouchWho_builder{Tenant: "contoso", Alias: "nobody-at-all"}.Build(),
+			Who:     app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build(), Alias: "nobody-at-all"}.Build(),
 			Secret:  []byte("whatever"),
 			Methods: []string{"/roster.HolderService/Erase"},
 		}.Build())
@@ -637,7 +637,7 @@ func TestRevokeIsTheDeleteD23PromisedAndDidNotHave(t *testing.T) {
 	mayList(t, ctx, b, b.Who, listHolders)
 
 	_, err := b.Ungated.Credential().Set(ctx, app.CredentialSetRequest_builder{
-		Ref:    app.HolderRef_builder{Id: b.Who.Bytes()}.Build(),
+		Holder: app.HolderRef_builder{Id: b.Who.Bytes()}.Build(),
 		Secret: []byte("correct horse battery staple"),
 	}.Build())
 	x.NoError(err)
@@ -723,7 +723,7 @@ func TestExpiredDelegationsAreCollected(t *testing.T) {
 	// And it is the live one that is left, rather than one of two.
 	left, err := b.Ent.Delegation.Query().Only(ctx)
 	x.NoError(err)
-	x.True(left.DateExpires.After(time.Now()))
+	x.True(left.DateExpired.After(time.Now()))
 
 	_, _ = dead, live
 }

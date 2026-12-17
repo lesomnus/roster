@@ -8,8 +8,8 @@ import (
 	"math"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/credential"
-	"github.com/lesomnus/roster/internal/ent/holder"
+	entcredential "github.com/lesomnus/roster/internal/ent/credential"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
@@ -21,7 +21,7 @@ import (
 type CredentialQuery struct {
 	config
 	ctx        *QueryContext
-	order      []credential.OrderOption
+	order      []entcredential.OrderOption
 	inters     []Interceptor
 	predicates []predicate.Credential
 	withHolder *HolderQuery
@@ -57,7 +57,7 @@ func (_q *CredentialQuery) Unique(unique bool) *CredentialQuery {
 }
 
 // Order specifies how the records should be ordered.
-func (_q *CredentialQuery) Order(o ...credential.OrderOption) *CredentialQuery {
+func (_q *CredentialQuery) Order(o ...entcredential.OrderOption) *CredentialQuery {
 	_q.order = append(_q.order, o...)
 	return _q
 }
@@ -74,9 +74,9 @@ func (_q *CredentialQuery) QueryHolder() *HolderQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(credential.Table, credential.FieldId, selector),
-			sqlgraph.To(holder.Table, holder.FieldId),
-			sqlgraph.Edge(sqlgraph.M2O, false, credential.HolderTable, credential.HolderColumn),
+			sqlgraph.From(entcredential.Table, entcredential.FieldId, selector),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entcredential.HolderTable, entcredential.HolderColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -92,7 +92,7 @@ func (_q *CredentialQuery) First(ctx context.Context) (*Credential, error) {
 		return nil, err
 	}
 	if len(nodes) == 0 {
-		return nil, &NotFoundError{credential.Label}
+		return nil, &NotFoundError{entcredential.Label}
 	}
 	return nodes[0], nil
 }
@@ -114,7 +114,7 @@ func (_q *CredentialQuery) FirstId(ctx context.Context) (id uuid.UUID, err error
 		return
 	}
 	if len(ids) == 0 {
-		err = &NotFoundError{credential.Label}
+		err = &NotFoundError{entcredential.Label}
 		return
 	}
 	return ids[0], nil
@@ -141,9 +141,9 @@ func (_q *CredentialQuery) Only(ctx context.Context) (*Credential, error) {
 	case 1:
 		return nodes[0], nil
 	case 0:
-		return nil, &NotFoundError{credential.Label}
+		return nil, &NotFoundError{entcredential.Label}
 	default:
-		return nil, &NotSingularError{credential.Label}
+		return nil, &NotSingularError{entcredential.Label}
 	}
 }
 
@@ -168,9 +168,9 @@ func (_q *CredentialQuery) OnlyId(ctx context.Context) (id uuid.UUID, err error)
 	case 1:
 		id = ids[0]
 	case 0:
-		err = &NotFoundError{credential.Label}
+		err = &NotFoundError{entcredential.Label}
 	default:
-		err = &NotSingularError{credential.Label}
+		err = &NotSingularError{entcredential.Label}
 	}
 	return
 }
@@ -209,7 +209,7 @@ func (_q *CredentialQuery) Ids(ctx context.Context) (ids []uuid.UUID, err error)
 		_q.Unique(true)
 	}
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryIds)
-	if err = _q.Select(credential.FieldId).Scan(ctx, &ids); err != nil {
+	if err = _q.Select(entcredential.FieldId).Scan(ctx, &ids); err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -273,7 +273,7 @@ func (_q *CredentialQuery) Clone() *CredentialQuery {
 	return &CredentialQuery{
 		config:     _q.config,
 		ctx:        _q.ctx.Clone(),
-		order:      append([]credential.OrderOption{}, _q.order...),
+		order:      append([]entcredential.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.Credential{}, _q.predicates...),
 		withHolder: _q.withHolder.Clone(),
@@ -306,14 +306,14 @@ func (_q *CredentialQuery) WithHolder(opts ...func(*HolderQuery)) *CredentialQue
 //	}
 //
 //	client.Credential.Query().
-//		GroupBy(credential.FieldName).
+//		GroupBy(entcredential.FieldName).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *CredentialQuery) GroupBy(field string, fields ...string) *CredentialGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
 	grbuild := &CredentialGroupBy{build: _q}
 	grbuild.flds = &_q.ctx.Fields
-	grbuild.label = credential.Label
+	grbuild.label = entcredential.Label
 	grbuild.scan = grbuild.Scan
 	return grbuild
 }
@@ -328,12 +328,12 @@ func (_q *CredentialQuery) GroupBy(field string, fields ...string) *CredentialGr
 //	}
 //
 //	client.Credential.Query().
-//		Select(credential.FieldName).
+//		Select(entcredential.FieldName).
 //		Scan(ctx, &v)
 func (_q *CredentialQuery) Select(fields ...string) *CredentialSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
 	sbuild := &CredentialSelect{CredentialQuery: _q}
-	sbuild.label = credential.Label
+	sbuild.label = entcredential.Label
 	sbuild.flds, sbuild.scan = &_q.ctx.Fields, sbuild.Scan
 	return sbuild
 }
@@ -355,7 +355,7 @@ func (_q *CredentialQuery) prepareQuery(ctx context.Context) error {
 		}
 	}
 	for _, f := range _q.ctx.Fields {
-		if !credential.ValidColumn(f) {
+		if !entcredential.ValidColumn(f) {
 			return &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 		}
 	}
@@ -420,7 +420,7 @@ func (_q *CredentialQuery) loadHolder(ctx context.Context, query *HolderQuery, n
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(holder.IdIn(ids...))
+	query.Where(entholder.IdIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -450,7 +450,7 @@ func (_q *CredentialQuery) sqlCount(ctx context.Context) (int, error) {
 }
 
 func (_q *CredentialQuery) querySpec() *sqlgraph.QuerySpec {
-	_spec := sqlgraph.NewQuerySpec(credential.Table, credential.Columns, sqlgraph.NewFieldSpec(credential.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewQuerySpec(entcredential.Table, entcredential.Columns, sqlgraph.NewFieldSpec(entcredential.FieldId, field.TypeUuid))
 	_spec.From = _q.sql
 	if unique := _q.ctx.Unique; unique != nil {
 		_spec.Unique = *unique
@@ -459,14 +459,14 @@ func (_q *CredentialQuery) querySpec() *sqlgraph.QuerySpec {
 	}
 	if fields := _q.ctx.Fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, credential.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entcredential.FieldId)
 		for i := range fields {
-			if fields[i] != credential.FieldId {
+			if fields[i] != entcredential.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
 		if _q.withHolder != nil {
-			_spec.Node.AddColumnOnce(credential.FieldHolderId)
+			_spec.Node.AddColumnOnce(entcredential.FieldHolderId)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -494,10 +494,10 @@ func (_q *CredentialQuery) querySpec() *sqlgraph.QuerySpec {
 
 func (_q *CredentialQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	builder := sql.Dialect(_q.driver.Dialect())
-	t1 := builder.Table(credential.Table)
+	t1 := builder.Table(entcredential.Table)
 	columns := _q.ctx.Fields
 	if len(columns) == 0 {
-		columns = credential.Columns
+		columns = entcredential.Columns
 	}
 	selector := builder.Select(t1.Columns(columns...)...).From(t1)
 	if _q.sql != nil {

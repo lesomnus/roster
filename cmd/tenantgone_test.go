@@ -41,6 +41,7 @@ import (
 	entsite "github.com/lesomnus/roster/internal/ent/site"
 	entteam "github.com/lesomnus/roster/internal/ent/team"
 	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/forget"
 )
 
@@ -108,7 +109,7 @@ func TestNothingIsWrittenIntoATenantThatIsGone(t *testing.T) {
 	op := addHolder(t, ctx, b.Control, controlTenant(t, ctx, b.Server), "operator")
 	boundOnControl(t, ctx, b.Server, op.Bytes(), "operators", "/roster.*/*")
 	_, err := b.Control.Ungated.Credential().Set(ctx, app.CredentialSetRequest_builder{
-		Ref: app.HolderRef_builder{Id: op.Bytes()}.Build(), Secret: []byte("an operator's own password"),
+		Holder: app.HolderRef_builder{Id: op.Bytes()}.Build(), Secret: []byte("an operator's own password"),
 	}.Build())
 	require.NoError(t, err)
 	k := signIn(t, b.Server, "operator", "an operator's own password")
@@ -237,7 +238,7 @@ func TestNothingIsWrittenIntoATenantThatIsGone(t *testing.T) {
 		}
 	})
 
-	_, err = forget.DestroyTenant(ctx, b.Ent, bolt, trail.Policy{}, audit.Contents{}, nil)
+	_, err = forget.DestroyTenant(ctx, b.Ent, b.Assets, bolt, trail.Policy{}, audit.Contents{}, nil)
 	require.NoError(t, err)
 	for kind, n := range under(t, ctx, b.Ent, bolt) {
 		require.Zero(t, n, "a destroyed tenant still has its %s, so this proves nothing", kind)
@@ -384,7 +385,7 @@ resources:
 
 		return got, said.String(), err
 	}
-	left := []string{"@newco", "@newco/entra", "newco.example", "newco.example"}
+	left := []string{"@newco", "@newco/entra", "@newco/newco.example", "@newco/newco.example"}
 
 	// Closed at the box, as a declared tenant is: no port closes one.
 	closes(t, ctx, b.Ungated, newco)
@@ -411,7 +412,7 @@ resources:
 		x.Contains(said, paths[0], "the log does not say which file still declares it")
 	})
 
-	_, err = forget.DestroyTenant(ctx, b.Ent, newco, trail.Policy{}, audit.Contents{}, nil)
+	_, err = forget.DestroyTenant(ctx, b.Ent, b.Assets, newco, trail.Policy{}, audit.Contents{}, nil)
 	x.NoError(err)
 
 	t.Run("destroyed, nothing of it or under it is written", func(t *testing.T) {
@@ -456,7 +457,7 @@ resources:
 		got, _, err := applied(false)
 		x.NoError(err)
 		x.Empty(got.Left)
-		x.Equal([]string{"@newco", "@newco/entra", "newco.example", "newco.example"}, got.Added)
+		x.Equal([]string{"@newco", "@newco/entra", "@newco/newco.example", "@newco/newco.example"}, got.Added)
 
 		for kind, n := range under(t, ctx, b.Ent, newco) {
 			x.Zero(n, "a %s was written under the tenant that is gone", kind)
@@ -569,6 +570,8 @@ func TestAFrontDoorIsNotAnsweredInATenantThatIsGone(t *testing.T) {
 	x.NoError(err)
 	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
 	x.NoError(entmigrate.NewSchema(s.Control.Drv).Create(ctx))
+	x.NoError(s.MakeFileTables(ctx))
+	x.NoError(s.Control.MakeFileTables(ctx))
 
 	named := func(alias string) pdid.Id {
 		tn, err := s.Ungated.Tenant().Add(ctx, app.TenantAddRequest_builder{Alias: alias}.Build())
@@ -585,11 +588,11 @@ func TestAFrontDoorIsNotAnsweredInATenantThatIsGone(t *testing.T) {
 	// A destruction under way: stamped, its people forgotten, and its names
 	// still there, which is where one an operator holds waits.
 	closes(t, ctx, s.Ungated, bolt)
-	x.NoError(s.Ent.Tenant.UpdateOneId(bolt.Uuid()).SetDateDestroyed(time.Now()).Exec(ctx))
+	x.NoError(s.Ent.Tenant.UpdateOneId(bolt.Uuid()).SetDateDestroyed(time.Now()).Exec(bare.TrustAdmission(ctx)))
 	who, err := s.Ent.Holder.Query().Where(entholder.TenantId(bolt.Uuid())).Ids(ctx)
 	x.NoError(err)
 	for _, h := range who {
-		_, err := forget.Forget(ctx, s.Ent, pdid.Id(h), trail.Policy{}, audit.Contents{}, nil)
+		_, err := forget.Forget(ctx, s.Ent, s.Assets, pdid.Id(h), trail.Policy{}, audit.Contents{}, nil)
 		x.NoError(err)
 	}
 	x.NoError(s.Close())

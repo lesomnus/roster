@@ -10,8 +10,7 @@ import type { IdentityRef, IdentitySelect } from "./identity_svc_pb.js";
 import { file_app_identity_svc_g } from "./identity_svc_pb.js";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import type { Patch } from "../patch/patch_pb.js";
-import { file_patch_patch } from "../patch/patch_pb.js";
+import { file_orm } from "../orm_pb.js";
 import type { HolderRef, HolderSelect } from "../roster/payday/holder_svc_pb.js";
 import { file_roster_payday_holder_svc_g } from "../roster/payday/holder_svc_pb.js";
 import type { Message } from "@bufbuild/protobuf";
@@ -20,7 +19,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/email_svc.g.proto.
  */
 export const file_app_email_svc_g: GenFile = /*@__PURE__*/
-  fileDesc("ChVhcHAvZW1haWxfc3ZjLmcucHJvdG8SBnJvc3RlciKUAgoPRW1haWxBZGRSZXF1ZXN0EgoKAmlkGAEgASgMEiEKBmhvbGRlchgCIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSFgoHYWRkcmVzcxgIIAEoCUIFqgECCAISMQoNZGF0ZV92ZXJpZmllZBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJwoKdm91Y2hlZF9ieRgKIAEoCzITLnJvc3Rlci5JZGVudGl0eVJlZhISCgplbnRlcmVkX2J5GAwgASgMEhgKCXRlbmFudF9pZBgLIAEoDEIFqgECCAISMAoMZGF0ZV9jcmVhdGVkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJVCg9FbWFpbEdldFJlcXVlc3QSHQoDcmVmGAEgASgLMhAucm9zdGVyLkVtYWlsUmVmEiMKBnNlbGVjdBgCIAEoCzITLnJvc3Rlci5FbWFpbFNlbGVjdCJxCghFbWFpbFJlZhIMCgJpZBgBIAEoDEgAEiwKB2FkZHJlc3MYAiABKAsyGS5yb3N0ZXIuRW1haWxSZWZCeUFkZHJlc3NIABIiCgJhdBgLIAEoCzIULnJvc3Rlci5FbWFpbFJlZkJ5QXRIAEIFCgNrZXkiRwoRRW1haWxSZWZCeUFkZHJlc3MSIQoGaG9sZGVyGAIgASgLMhEucm9zdGVyLkhvbGRlclJlZhIPCgdhZGRyZXNzGAggASgJIjIKDEVtYWlsUmVmQnlBdBIRCgl0ZW5hbnRfaWQYCyABKAwSDwoHYWRkcmVzcxgIIAEoCSL8AQoLRW1haWxTZWxlY3QSCwoDYWxsGAEgASgIEiQKBmhvbGRlchgCIAEoCzIULnJvc3Rlci5Ib2xkZXJTZWxlY3QSDwoHYWRkcmVzcxgIIAEoCBIVCg1kYXRlX3ZlcmlmaWVkGAkgASgIEioKCnZvdWNoZWRfYnkYCiABKAsyFi5yb3N0ZXIuSWRlbnRpdHlTZWxlY3QSEgoKZW50ZXJlZF9ieRgMIAEoCBIRCgl0ZW5hbnRfaWQYCyABKAgSFAoMZGF0ZV91cGRhdGVkGA0gASgIEhMKC2RhdGVfZXJhc2VkGA4gASgIEhQKDGRhdGVfY3JlYXRlZBgPIAEoCCKiAgoRRW1haWxQYXRjaFJlcXVlc3QSHQoDcmVmGAEgASgLMhAucm9zdGVyLkVtYWlsUmVmEg8KB2FkZHJlc3MYECABKAkSMQoNZGF0ZV92ZXJpZmllZBgSIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZGF0ZV92ZXJpZmllZF9udWxsGBMgASgIEicKCnZvdWNoZWRfYnkYFCABKAsyEy5yb3N0ZXIuSWRlbnRpdHlSZWYSFwoPdm91Y2hlZF9ieV9udWxsGBUgASgIEjAKDGRhdGVfdXBkYXRlZBgaIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZGF0ZV91cGRhdGVkX2ZvcmNlGBsgASgIIk8KEUVtYWlsQXBwbHlSZXF1ZXN0Eh0KA3JlZhgBIAEoCzIQLnJvc3Rlci5FbWFpbFJlZhIbCgVwYXRjaBgCIAEoCzIMLnBhdGNoLlBhdGNoIiQKEkVtYWlsRXJhc2VSZXNwb25zZRIOCgZlcmFzZWQYASABKAgiewoQRW1haWxMaXN0UmVxdWVzdBIkCgdmaWx0ZXJzGAEgAygLMhMucm9zdGVyLkVtYWlsRmlsdGVyEhMKBHNpemUYAiABKAVCBaoBAggCEhQKBWFmdGVyGAMgASgJQgWqAQIIAhIWCgdyZXZlcnNlGAQgASgIQgWqAQIIAiJGChFFbWFpbExpc3RSZXNwb25zZRIcCgVpdGVtcxgBIAMoCzINLnJvc3Rlci5FbWFpbBITCgRuZXh0GAIgASgJQgWqAQIIAiJPCgtFbWFpbEZpbHRlchIdCgNyZWYYASABKAsyEC5yb3N0ZXIuRW1haWxSZWYSIQoGaG9sZGVyGAIgASgLMhEucm9zdGVyLkhvbGRlclJlZiJXChFFbWFpbFdhdGNoUmVxdWVzdBIkCgdmaWx0ZXJzGAEgAygLMhMucm9zdGVyLkVtYWlsRmlsdGVyEhwKDXNraXBfc25hcHNob3QYAiABKAhCBaoBAggCIjsKEkVtYWlsV2F0Y2hSZXNwb25zZRIlCgVpdGVtcxgBIAMoCzIWLnJvc3Rlci5FbWFpbFdhdGNoSXRlbSJRCg5FbWFpbFdhdGNoSXRlbRIKCgJpZBgBIAEoDBIcCgV2YWx1ZRgCIAEoCzINLnJvc3Rlci5FbWFpbBIVCgZhY3Rpb24YAyABKAlCBaoBAggCIogBChJFbWFpbFZlcmlmeVJlcXVlc3QSHQoDcmVmGAEgASgLMhAucm9zdGVyLkVtYWlsUmVmEiEKBmhvbGRlchgDIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSMAoMZGF0ZV9leHBpcmVzGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJdChNFbWFpbFZlcmlmeVJlc3BvbnNlEhQKBXRva2VuGAEgASgJQgWqAQIIAhIwCgxkYXRlX2V4cGlyZXMYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIisKE0VtYWlsQ29uZmlybVJlcXVlc3QSFAoFdG9rZW4YASABKAlCBaoBAggCIjQKFEVtYWlsQ29uZmlybVJlc3BvbnNlEhwKBWVtYWlsGAEgASgLMg0ucm9zdGVyLkVtYWlsIoMBChJFbWFpbEF0dGVzdFJlcXVlc3QSIQoGaG9sZGVyGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhIPCgdhZGRyZXNzGAggASgJEicKCnZvdWNoZWRfYnkYCiABKAsyEy5yb3N0ZXIuSWRlbnRpdHlSZWYSEAoIdmVyaWZpZWQYCSABKAgyxgQKDEVtYWlsU2VydmljZRItCgNBZGQSFy5yb3N0ZXIuRW1haWxBZGRSZXF1ZXN0Gg0ucm9zdGVyLkVtYWlsEi0KA0dldBIXLnJvc3Rlci5FbWFpbEdldFJlcXVlc3QaDS5yb3N0ZXIuRW1haWwSMQoFUGF0Y2gSGS5yb3N0ZXIuRW1haWxQYXRjaFJlcXVlc3QaDS5yb3N0ZXIuRW1haWwSMQoFQXBwbHkSGS5yb3N0ZXIuRW1haWxBcHBseVJlcXVlc3QaDS5yb3N0ZXIuRW1haWwSNQoFRXJhc2USEC5yb3N0ZXIuRW1haWxSZWYaGi5yb3N0ZXIuRW1haWxFcmFzZVJlc3BvbnNlEjsKBExpc3QSGC5yb3N0ZXIuRW1haWxMaXN0UmVxdWVzdBoZLnJvc3Rlci5FbWFpbExpc3RSZXNwb25zZRJACgVXYXRjaBIZLnJvc3Rlci5FbWFpbFdhdGNoUmVxdWVzdBoaLnJvc3Rlci5FbWFpbFdhdGNoUmVzcG9uc2UwARJBCgZWZXJpZnkSGi5yb3N0ZXIuRW1haWxWZXJpZnlSZXF1ZXN0Ghsucm9zdGVyLkVtYWlsVmVyaWZ5UmVzcG9uc2USRAoHQ29uZmlybRIbLnJvc3Rlci5FbWFpbENvbmZpcm1SZXF1ZXN0Ghwucm9zdGVyLkVtYWlsQ29uZmlybVJlc3BvbnNlEjMKBkF0dGVzdBIaLnJvc3Rlci5FbWFpbEF0dGVzdFJlcXVlc3QaDS5yb3N0ZXIuRW1haWxCIVofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cmIIZWRpdGlvbnNw6Ac", [file_app_email, file_app_identity_svc_g, file_google_protobuf_timestamp, file_patch_patch, file_roster_payday_holder_svc_g]);
+  fileDesc("ChVhcHAvZW1haWxfc3ZjLmcucHJvdG8SBnJvc3RlciKiAgoPRW1haWxBZGRSZXF1ZXN0EhIKAmlkGAEgASgMQgbqghYCEEASIQoGaG9sZGVyGAIgASgLMhEucm9zdGVyLkhvbGRlclJlZhIWCgdhZGRyZXNzGAggASgJQgWqAQIIAhIxCg1kYXRlX3ZlcmlmaWVkGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBInCgp2b3VjaGVkX2J5GAogASgLMhMucm9zdGVyLklkZW50aXR5UmVmEhIKCmVudGVyZWRfYnkYDCABKAwSHgoJdGVuYW50X2lkGAsgASgMQguqAQIIAuqCFgIQQBIwCgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIlUKD0VtYWlsR2V0UmVxdWVzdBIdCgNyZWYYASABKAsyEC5yb3N0ZXIuRW1haWxSZWYSIwoGc2VsZWN0GAIgASgLMhMucm9zdGVyLkVtYWlsU2VsZWN0InkKCEVtYWlsUmVmEhQKAmlkGAEgASgMQgbqghYCEEBIABIsCgdhZGRyZXNzGAIgASgLMhkucm9zdGVyLkVtYWlsUmVmQnlBZGRyZXNzSAASIgoCYXQYCyABKAsyFC5yb3N0ZXIuRW1haWxSZWZCeUF0SABCBQoDa2V5IkcKEUVtYWlsUmVmQnlBZGRyZXNzEiEKBmhvbGRlchgCIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSDwoHYWRkcmVzcxgIIAEoCSI6CgxFbWFpbFJlZkJ5QXQSGQoJdGVuYW50X2lkGAsgASgMQgbqghYCEEASDwoHYWRkcmVzcxgIIAEoCSL8AQoLRW1haWxTZWxlY3QSCwoDYWxsGAEgASgIEiQKBmhvbGRlchgCIAEoCzIULnJvc3Rlci5Ib2xkZXJTZWxlY3QSDwoHYWRkcmVzcxgIIAEoCBIVCg1kYXRlX3ZlcmlmaWVkGAkgASgIEioKCnZvdWNoZWRfYnkYCiABKAsyFi5yb3N0ZXIuSWRlbnRpdHlTZWxlY3QSEgoKZW50ZXJlZF9ieRgMIAEoCBIRCgl0ZW5hbnRfaWQYCyABKAgSFAoMZGF0ZV91cGRhdGVkGA0gASgIEhMKC2RhdGVfZXJhc2VkGA4gASgIEhQKDGRhdGVfY3JlYXRlZBgPIAEoCCKiAgoRRW1haWxQYXRjaFJlcXVlc3QSHQoDcmVmGAEgASgLMhAucm9zdGVyLkVtYWlsUmVmEg8KB2FkZHJlc3MYECABKAkSMQoNZGF0ZV92ZXJpZmllZBgSIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZGF0ZV92ZXJpZmllZF9udWxsGBMgASgIEicKCnZvdWNoZWRfYnkYFCABKAsyEy5yb3N0ZXIuSWRlbnRpdHlSZWYSFwoPdm91Y2hlZF9ieV9udWxsGBUgASgIEjAKDGRhdGVfdXBkYXRlZBgaIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZGF0ZV91cGRhdGVkX2ZvcmNlGBsgASgIIiQKEkVtYWlsRXJhc2VSZXNwb25zZRIOCgZlcmFzZWQYASABKAgioAEKEEVtYWlsTGlzdFJlcXVlc3QSJAoHZmlsdGVycxgBIAMoCzITLnJvc3Rlci5FbWFpbEZpbHRlchITCgRzaXplGAIgASgFQgWqAQIIAhIUCgVhZnRlchgDIAEoCUIFqgECCAISFgoHcmV2ZXJzZRgEIAEoCEIFqgECCAISIwoGc2VsZWN0GAYgASgLMhMucm9zdGVyLkVtYWlsU2VsZWN0IkYKEUVtYWlsTGlzdFJlc3BvbnNlEhwKBWl0ZW1zGAEgAygLMg0ucm9zdGVyLkVtYWlsEhMKBG5leHQYAiABKAlCBaoBAggCIk8KC0VtYWlsRmlsdGVyEh0KA3JlZhgBIAEoCzIQLnJvc3Rlci5FbWFpbFJlZhIhCgZob2xkZXIYAiABKAsyES5yb3N0ZXIuSG9sZGVyUmVmIlcKEUVtYWlsV2F0Y2hSZXF1ZXN0EiQKB2ZpbHRlcnMYASADKAsyEy5yb3N0ZXIuRW1haWxGaWx0ZXISHAoNc2tpcF9zbmFwc2hvdBgCIAEoCEIFqgECCAIiOwoSRW1haWxXYXRjaFJlc3BvbnNlEiUKBWl0ZW1zGAEgAygLMhYucm9zdGVyLkVtYWlsV2F0Y2hJdGVtIlEKDkVtYWlsV2F0Y2hJdGVtEgoKAmlkGAEgASgMEhwKBXZhbHVlGAIgASgLMg0ucm9zdGVyLkVtYWlsEhUKBmFjdGlvbhgDIAEoCUIFqgECCAIihwEKEUVtYWlsQ2xhaW1SZXF1ZXN0Eh0KA3JlZhgBIAEoCzIQLnJvc3Rlci5FbWFpbFJlZhIhCgZob2xkZXIYAyABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEjAKDGRhdGVfZXhwaXJlZBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiXAoSRW1haWxDbGFpbVJlc3BvbnNlEhQKBXRva2VuGAEgASgJQgWqAQIIAhIwCgxkYXRlX2V4cGlyZWQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIisKE0VtYWlsQ29uZmlybVJlcXVlc3QSFAoFdG9rZW4YASABKAlCBaoBAggCIjQKFEVtYWlsQ29uZmlybVJlc3BvbnNlEhwKBWVtYWlsGAEgASgLMg0ucm9zdGVyLkVtYWlsIpEBChJFbWFpbEF0dGVzdFJlcXVlc3QSIQoGaG9sZGVyGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhIWCgdhZGRyZXNzGAggASgJQgWqAQIIAhInCgp2b3VjaGVkX2J5GAogASgLMhMucm9zdGVyLklkZW50aXR5UmVmEhcKCHZlcmlmaWVkGAkgASgIQgWqAQIIAjKQBAoMRW1haWxTZXJ2aWNlEi0KA0FkZBIXLnJvc3Rlci5FbWFpbEFkZFJlcXVlc3QaDS5yb3N0ZXIuRW1haWwSLQoDR2V0Ehcucm9zdGVyLkVtYWlsR2V0UmVxdWVzdBoNLnJvc3Rlci5FbWFpbBIxCgVQYXRjaBIZLnJvc3Rlci5FbWFpbFBhdGNoUmVxdWVzdBoNLnJvc3Rlci5FbWFpbBI1CgVFcmFzZRIQLnJvc3Rlci5FbWFpbFJlZhoaLnJvc3Rlci5FbWFpbEVyYXNlUmVzcG9uc2USOwoETGlzdBIYLnJvc3Rlci5FbWFpbExpc3RSZXF1ZXN0Ghkucm9zdGVyLkVtYWlsTGlzdFJlc3BvbnNlEkAKBVdhdGNoEhkucm9zdGVyLkVtYWlsV2F0Y2hSZXF1ZXN0Ghoucm9zdGVyLkVtYWlsV2F0Y2hSZXNwb25zZTABEj4KBUNsYWltEhkucm9zdGVyLkVtYWlsQ2xhaW1SZXF1ZXN0Ghoucm9zdGVyLkVtYWlsQ2xhaW1SZXNwb25zZRJECgdDb25maXJtEhsucm9zdGVyLkVtYWlsQ29uZmlybVJlcXVlc3QaHC5yb3N0ZXIuRW1haWxDb25maXJtUmVzcG9uc2USMwoGQXR0ZXN0Ehoucm9zdGVyLkVtYWlsQXR0ZXN0UmVxdWVzdBoNLnJvc3Rlci5FbWFpbEIhWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RyYghlZGl0aW9uc3DoBw", [file_app_email, file_app_identity_svc_g, file_google_protobuf_timestamp, file_orm, file_roster_payday_holder_svc_g]);
 
 /**
  * @generated from message roster.EmailAddRequest
@@ -314,28 +313,6 @@ export const EmailPatchRequestSchema: GenMessage<EmailPatchRequest> = /*@__PURE_
   messageDesc(file_app_email_svc_g, 6);
 
 /**
- * @generated from message roster.EmailApplyRequest
- */
-export type EmailApplyRequest = Message<"roster.EmailApplyRequest"> & {
-  /**
-   * @generated from field: roster.EmailRef ref = 1;
-   */
-  ref?: EmailRef | undefined;
-
-  /**
-   * @generated from field: patch.Patch patch = 2;
-   */
-  patch?: Patch | undefined;
-};
-
-/**
- * Describes the message roster.EmailApplyRequest.
- * Use `create(EmailApplyRequestSchema)` to create a new message.
- */
-export const EmailApplyRequestSchema: GenMessage<EmailApplyRequest> = /*@__PURE__*/
-  messageDesc(file_app_email_svc_g, 7);
-
-/**
  * @generated from message roster.EmailEraseResponse
  */
 export type EmailEraseResponse = Message<"roster.EmailEraseResponse"> & {
@@ -356,7 +333,7 @@ export type EmailEraseResponse = Message<"roster.EmailEraseResponse"> & {
  * Use `create(EmailEraseResponseSchema)` to create a new message.
  */
 export const EmailEraseResponseSchema: GenMessage<EmailEraseResponse> = /*@__PURE__*/
-  messageDesc(file_app_email_svc_g, 8);
+  messageDesc(file_app_email_svc_g, 7);
 
 /**
  * @generated from message roster.EmailListRequest
@@ -398,6 +375,20 @@ export type EmailListRequest = Message<"roster.EmailListRequest"> & {
    * @generated from field: bool reverse = 4 [features.field_presence = IMPLICIT];
    */
   reverse: boolean;
+
+  /**
+   * Which fields of each row to answer with, and which edges filled and how
+   * deep, as a Get's select says it. Unset is what a list answers without
+   * one. Each row is read as a Get of it with this select would read it, each
+   * edge through what the caller may see of its entity; a list costs one
+   * read for the rows and one for each edge selected, at any depth, however
+   * many rows the page holds.
+   *
+   * Field 6 in every entity: 5 is the order's, declared or not.
+   *
+   * @generated from field: roster.EmailSelect select = 6;
+   */
+  select?: EmailSelect | undefined;
 };
 
 /**
@@ -405,7 +396,7 @@ export type EmailListRequest = Message<"roster.EmailListRequest"> & {
  * Use `create(EmailListRequestSchema)` to create a new message.
  */
 export const EmailListRequestSchema: GenMessage<EmailListRequest> = /*@__PURE__*/
-  messageDesc(file_app_email_svc_g, 9);
+  messageDesc(file_app_email_svc_g, 8);
 
 /**
  * @generated from message roster.EmailListResponse
@@ -435,7 +426,7 @@ export type EmailListResponse = Message<"roster.EmailListResponse"> & {
  * Use `create(EmailListResponseSchema)` to create a new message.
  */
 export const EmailListResponseSchema: GenMessage<EmailListResponse> = /*@__PURE__*/
-  messageDesc(file_app_email_svc_g, 10);
+  messageDesc(file_app_email_svc_g, 9);
 
 /**
  * @generated from message roster.EmailFilter
@@ -457,20 +448,22 @@ export type EmailFilter = Message<"roster.EmailFilter"> & {
  * Use `create(EmailFilterSchema)` to create a new message.
  */
 export const EmailFilterSchema: GenMessage<EmailFilter> = /*@__PURE__*/
-  messageDesc(file_app_email_svc_g, 11);
+  messageDesc(file_app_email_svc_g, 10);
 
 /**
  * @generated from message roster.EmailWatchRequest
  */
 export type EmailWatchRequest = Message<"roster.EmailWatchRequest"> & {
   /**
-   * Which rows to watch, in the same words List takes them: what is watched is
-   * what that list would answer with, now and afterwards.
+   * Which rows to watch, each named by its filter's ref. A filter that names
+   * no row is refused, though List takes it: what a stream is about is the
+   * rows its filters name, resolved once when it opens, and not what a List
+   * of the same filters would answer later. The first message is that List's
+   * answer now.
    *
-   * Required, and bounded the way a List is -- for a heavier reason. A list
-   * runs its filters once; a watch runs them again for every write that touches
-   * the entity, for as long as the stream is open. A watch with no filters is
-   * the whole table, forever, which is the one shape that has no cap at all.
+   * Required, and bounded as a List's filters are. A watch with no filters
+   * would be the whole table, forever, which is the one shape that has no cap
+   * at all.
    *
    * @generated from field: repeated roster.EmailFilter filters = 1;
    */
@@ -493,7 +486,7 @@ export type EmailWatchRequest = Message<"roster.EmailWatchRequest"> & {
  * Use `create(EmailWatchRequestSchema)` to create a new message.
  */
 export const EmailWatchRequestSchema: GenMessage<EmailWatchRequest> = /*@__PURE__*/
-  messageDesc(file_app_email_svc_g, 12);
+  messageDesc(file_app_email_svc_g, 11);
 
 /**
  * @generated from message roster.EmailWatchResponse
@@ -512,7 +505,7 @@ export type EmailWatchResponse = Message<"roster.EmailWatchResponse"> & {
  * Use `create(EmailWatchResponseSchema)` to create a new message.
  */
 export const EmailWatchResponseSchema: GenMessage<EmailWatchResponse> = /*@__PURE__*/
-  messageDesc(file_app_email_svc_g, 13);
+  messageDesc(file_app_email_svc_g, 12);
 
 /**
  * @generated from message roster.EmailWatchItem
@@ -527,7 +520,7 @@ export type EmailWatchItem = Message<"roster.EmailWatchItem"> & {
 
   /**
    * The row as it is now, and **absent when it is no longer one this caller may
-   * see**: erased, or moved out of the filters this stream named.
+   * see** as a write to it left it: erased, or out of this caller's sight.
    *
    * Absence is the whole of how a removal is said. There is no flag for it, and
    * there is deliberately no way to tell those two apart -- a stream that
@@ -535,7 +528,8 @@ export type EmailWatchItem = Message<"roster.EmailWatchItem"> & {
    * about rows that stopped being theirs, which is the thing the wall is for.
    *
    * It is only ever said about a row this stream has already carried. One that
-   * never matched is not news.
+   * never matched is not news. And only of a row a write touched: a row that
+   * left this caller's sight because what they may see changed is not said.
    *
    * @generated from field: roster.Email value = 2;
    */
@@ -559,12 +553,12 @@ export type EmailWatchItem = Message<"roster.EmailWatchItem"> & {
  * Use `create(EmailWatchItemSchema)` to create a new message.
  */
 export const EmailWatchItemSchema: GenMessage<EmailWatchItem> = /*@__PURE__*/
-  messageDesc(file_app_email_svc_g, 14);
+  messageDesc(file_app_email_svc_g, 13);
 
 /**
- * @generated from message roster.EmailVerifyRequest
+ * @generated from message roster.EmailClaimRequest
  */
-export type EmailVerifyRequest = Message<"roster.EmailVerifyRequest"> & {
+export type EmailClaimRequest = Message<"roster.EmailClaimRequest"> & {
   /**
    * Which address, by reference.
    *
@@ -600,22 +594,22 @@ export type EmailVerifyRequest = Message<"roster.EmailVerifyRequest"> & {
    * When the link stops working; unset, or later than the default, is the
    * default (`vouch.LinkFor`).
    *
-   * @generated from field: google.protobuf.Timestamp date_expires = 2;
+   * @generated from field: google.protobuf.Timestamp date_expired = 2;
    */
-  dateExpires?: Timestamp | undefined;
+  dateExpired?: Timestamp | undefined;
 };
 
 /**
- * Describes the message roster.EmailVerifyRequest.
- * Use `create(EmailVerifyRequestSchema)` to create a new message.
+ * Describes the message roster.EmailClaimRequest.
+ * Use `create(EmailClaimRequestSchema)` to create a new message.
  */
-export const EmailVerifyRequestSchema: GenMessage<EmailVerifyRequest> = /*@__PURE__*/
-  messageDesc(file_app_email_svc_g, 15);
+export const EmailClaimRequestSchema: GenMessage<EmailClaimRequest> = /*@__PURE__*/
+  messageDesc(file_app_email_svc_g, 14);
 
 /**
- * @generated from message roster.EmailVerifyResponse
+ * @generated from message roster.EmailClaimResponse
  */
-export type EmailVerifyResponse = Message<"roster.EmailVerifyResponse"> & {
+export type EmailClaimResponse = Message<"roster.EmailClaimResponse"> & {
   /**
    * The link, and the only time it is readable. What is stored is a hash.
    *
@@ -624,17 +618,17 @@ export type EmailVerifyResponse = Message<"roster.EmailVerifyResponse"> & {
   token: string;
 
   /**
-   * @generated from field: google.protobuf.Timestamp date_expires = 2;
+   * @generated from field: google.protobuf.Timestamp date_expired = 2;
    */
-  dateExpires?: Timestamp | undefined;
+  dateExpired?: Timestamp | undefined;
 };
 
 /**
- * Describes the message roster.EmailVerifyResponse.
- * Use `create(EmailVerifyResponseSchema)` to create a new message.
+ * Describes the message roster.EmailClaimResponse.
+ * Use `create(EmailClaimResponseSchema)` to create a new message.
  */
-export const EmailVerifyResponseSchema: GenMessage<EmailVerifyResponse> = /*@__PURE__*/
-  messageDesc(file_app_email_svc_g, 16);
+export const EmailClaimResponseSchema: GenMessage<EmailClaimResponse> = /*@__PURE__*/
+  messageDesc(file_app_email_svc_g, 15);
 
 /**
  * @generated from message roster.EmailConfirmRequest
@@ -651,7 +645,7 @@ export type EmailConfirmRequest = Message<"roster.EmailConfirmRequest"> & {
  * Use `create(EmailConfirmRequestSchema)` to create a new message.
  */
 export const EmailConfirmRequestSchema: GenMessage<EmailConfirmRequest> = /*@__PURE__*/
-  messageDesc(file_app_email_svc_g, 17);
+  messageDesc(file_app_email_svc_g, 16);
 
 /**
  * @generated from message roster.EmailConfirmResponse
@@ -670,7 +664,7 @@ export type EmailConfirmResponse = Message<"roster.EmailConfirmResponse"> & {
  * Use `create(EmailConfirmResponseSchema)` to create a new message.
  */
 export const EmailConfirmResponseSchema: GenMessage<EmailConfirmResponse> = /*@__PURE__*/
-  messageDesc(file_app_email_svc_g, 18);
+  messageDesc(file_app_email_svc_g, 17);
 
 /**
  * @generated from message roster.EmailAttestRequest
@@ -687,7 +681,7 @@ export type EmailAttestRequest = Message<"roster.EmailAttestRequest"> & {
    * The address, as the provider spelled it. Normalised here the way every
    * other write is, so that a lookup and a write agree.
    *
-   * @generated from field: string address = 8;
+   * @generated from field: string address = 8 [features.field_presence = IMPLICIT];
    */
   address: string;
 
@@ -709,7 +703,7 @@ export type EmailAttestRequest = Message<"roster.EmailAttestRequest"> & {
    * answer for a directory that does not say: the address is kept, the evidence
    * is kept, and nothing claims a check that did not happen.
    *
-   * @generated from field: bool verified = 9;
+   * @generated from field: bool verified = 9 [features.field_presence = IMPLICIT];
    */
   verified: boolean;
 };
@@ -719,7 +713,7 @@ export type EmailAttestRequest = Message<"roster.EmailAttestRequest"> & {
  * Use `create(EmailAttestRequestSchema)` to create a new message.
  */
 export const EmailAttestRequestSchema: GenMessage<EmailAttestRequest> = /*@__PURE__*/
-  messageDesc(file_app_email_svc_g, 19);
+  messageDesc(file_app_email_svc_g, 18);
 
 /**
  * @generated from service roster.EmailService
@@ -756,16 +750,6 @@ export const EmailService: GenService<{
     output: typeof EmailSchema;
   },
   /**
-   * Apply applies a patch document to an existing Email
-   *
-   * @generated from rpc roster.EmailService.Apply
-   */
-  apply: {
-    methodKind: "unary";
-    input: typeof EmailApplyRequestSchema;
-    output: typeof EmailSchema;
-  },
-  /**
    * Erase deletes a Email
    *
    * @generated from rpc roster.EmailService.Erase
@@ -788,15 +772,23 @@ export const EmailService: GenService<{
   /**
    * Watch the Emails this caller may see, as they are now and as they change.
    *
-   * What arrives is **state and never a delta**, so a client converges rather
-   * than replays: it keeps what it was last told about a row and replaces it.
-   * An event it did not receive is one it does not need, since the next one
-   * about that row carries the whole of it.
+   * What arrives is **state and never a delta**: an item is the whole of a row
+   * as this caller's Get reads it when the item is sent, and a client replaces
+   * what it held of that row. An item is sent when a write touches a row the
+   * stream is about, so a row erased, or taken out of this caller's sight by a
+   * write, arrives with no value. A row that leaves this caller's sight with no
+   * write to it -- what they may see changed, not the row -- is not said, and a
+   * client goes on holding it for as long as the stream is open.
+   *
+   * A stream that cannot keep up is ended, and is not let skip: an open stream
+   * has missed nothing. One that ended has, and asking again is how it is put
+   * right, since the first message of the new one is everything that matches
+   * then; a row that stopped matching in between is in no message of either.
    *
    * The first message is everything that matches right now, so a client does
    * not have to List first and race the subscription. A row may arrive twice --
    * once in that first message and once as a change that happened while it was
-   * being read -- and that is harmless for the same reason.
+   * being read -- and that is harmless, since each is the whole row.
    *
    * @generated from rpc roster.EmailService.Watch
    */
@@ -806,7 +798,7 @@ export const EmailService: GenService<{
     output: typeof EmailWatchResponseSchema;
   },
   /**
-   * Verify mints a link that proves this address, and answers with it once.
+   * Claim mints a link that proves this address, and answers with it once.
    *
    * roster does not deliver it -- that is the point, as it is for `Vouch.Link`:
    * a store that mailed would be a store that knows how to reach people, which
@@ -816,7 +808,7 @@ export const EmailService: GenService<{
    *
    * # It also mints a link for an address that is somebody else's
    *
-   * Which is [EmailVerifyRequest.holder], and it exists because the shape
+   * Which is [EmailClaimRequest.holder], and it exists because the shape
    * without it left an address **squattable**. `Email` is unique on
    * `(tenant, address)` and `vouch.byAddress` resolves a person by one, so a row
    * nobody proved still named somebody -- and `Add` answering `AlreadyExists`
@@ -831,12 +823,12 @@ export const EmailService: GenService<{
    * [EmailService.Confirm] is where the address moves. What is deliberately not
    * here is a proved address moving; see `Confirm`.
    *
-   * @generated from rpc roster.EmailService.Verify
+   * @generated from rpc roster.EmailService.Claim
    */
-  verify: {
+  claim: {
     methodKind: "unary";
-    input: typeof EmailVerifyRequestSchema;
-    output: typeof EmailVerifyResponseSchema;
+    input: typeof EmailClaimRequestSchema;
+    output: typeof EmailClaimResponseSchema;
   },
   /**
    * Confirm spends a link and stamps the row it was minted for.
@@ -859,7 +851,7 @@ export const EmailService: GenService<{
    *
    * # And it is where an address changes hands
    *
-   * A link minted with [EmailVerifyRequest.holder] is a claim by somebody who
+   * A link minted with [EmailClaimRequest.holder] is a claim by somebody who
    * does not hold the address. Spending one **moves** it: the row that held it
    * unproved is erased and the address is written on the claimant, stamped, in
    * one transaction. `host.proto`'s `proved()` is the same three writes for the
@@ -887,7 +879,7 @@ export const EmailService: GenService<{
    *
    * # Why a link cannot answer this
    *
-   * `Verify` and `Confirm` are for an address nobody has vouched for: somebody
+   * `Claim` and `Confirm` are for an address nobody has vouched for: somebody
    * typed it, and the way to find out whether they hold that mailbox is to send
    * a nonce there and see it come back. An address that arrived inside a token
    * a directory signed is not that. The check has been done, by whoever the

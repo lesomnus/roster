@@ -257,25 +257,25 @@ func (b0 SiteMembership_builder) Build() *SiteMembership {
 // scope a team sits in. `server/core/escalate.go`.
 //
 // `Patch` is held to the same, and no port serves it (`cmd/serve.go`): it is
-// how the servers write and what a shell at the box reaches. So over the wire
-// the role on a place that is there is not changed. The place is taken away
-// and added again, carrying the other role or none.
+// how the servers write and what a shell at the box reaches. ChangeRole is
+// the wire method for replacing or clearing the role on a membership.
 //
 // The design derives roles from team membership **within a site**: the same
 // person is an operator in Seoul and a reader in Frankfurt, and a role that
 // meant one thing everywhere could not say that. A team belongs to a site, so
 // this row inherits the distinction rather than repeating it.
 type TeamMembership struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Id          []byte                 `protobuf:"bytes,1,opt,name=id"`
-	xxx_hidden_Holder      *Holder                `protobuf:"bytes,2,opt,name=holder"`
-	xxx_hidden_Team        *Team                  `protobuf:"bytes,8,opt,name=team"`
-	xxx_hidden_Role        *Role                  `protobuf:"bytes,9,opt,name=role"`
-	xxx_hidden_DateUpdated *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=date_updated,json=dateUpdated"`
-	xxx_hidden_DateErased  *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=date_erased,json=dateErased"`
-	xxx_hidden_DateCreated *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state                    protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Id            []byte                 `protobuf:"bytes,1,opt,name=id"`
+	xxx_hidden_Holder        *Holder                `protobuf:"bytes,2,opt,name=holder"`
+	xxx_hidden_Team          *Team                  `protobuf:"bytes,8,opt,name=team"`
+	xxx_hidden_Role          *Role                  `protobuf:"bytes,9,opt,name=role"`
+	xxx_hidden_DateAppointed *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=date_appointed,json=dateAppointed"`
+	xxx_hidden_DateUpdated   *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=date_updated,json=dateUpdated"`
+	xxx_hidden_DateErased    *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=date_erased,json=dateErased"`
+	xxx_hidden_DateCreated   *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *TeamMembership) Reset() {
@@ -331,6 +331,13 @@ func (x *TeamMembership) GetRole() *Role {
 	return nil
 }
 
+func (x *TeamMembership) GetDateAppointed() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateAppointed
+	}
+	return nil
+}
+
 func (x *TeamMembership) GetDateUpdated() *timestamppb.Timestamp {
 	if x != nil {
 		return x.xxx_hidden_DateUpdated
@@ -371,6 +378,10 @@ func (x *TeamMembership) SetRole(v *Role) {
 	x.xxx_hidden_Role = v
 }
 
+func (x *TeamMembership) SetDateAppointed(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateAppointed = v
+}
+
 func (x *TeamMembership) SetDateUpdated(v *timestamppb.Timestamp) {
 	x.xxx_hidden_DateUpdated = v
 }
@@ -402,6 +413,13 @@ func (x *TeamMembership) HasRole() bool {
 		return false
 	}
 	return x.xxx_hidden_Role != nil
+}
+
+func (x *TeamMembership) HasDateAppointed() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateAppointed != nil
 }
 
 func (x *TeamMembership) HasDateUpdated() bool {
@@ -437,6 +455,10 @@ func (x *TeamMembership) ClearRole() {
 	x.xxx_hidden_Role = nil
 }
 
+func (x *TeamMembership) ClearDateAppointed() {
+	x.xxx_hidden_DateAppointed = nil
+}
+
 func (x *TeamMembership) ClearDateUpdated() {
 	x.xxx_hidden_DateUpdated = nil
 }
@@ -465,12 +487,35 @@ type TeamMembership_builder struct {
 	// allows. Where the reference sits is the scope: on this row it is that team,
 	// and on a [Binding] it is a site or the whole tenant.
 	//
-	// Said when the place is made, and not changed over the wire on a place
-	// that is there: see the message's own comment.
-	Role        *Role
-	DateUpdated *timestamppb.Timestamp
-	DateErased  *timestamppb.Timestamp
-	DateCreated *timestamppb.Timestamp
+	// Set when the membership is made and changed with ChangeRole.
+	//
+	// A role of roster's. One of an app's is refused (`server/core`,
+	// `heldInATeam`): an app's role reaches somebody by a binding to them or to
+	// a group of that app, which the app's administrator can see and end.
+	Role *Role
+	// Since when this person manages the team, and unset is a plain member.
+	//
+	// A manager may put people into this team and take them out
+	// (`TeamMembershipService/Add` and `/Erase`), on this team and no other, and
+	// nothing else: not change a member's role, not appoint another manager, not
+	// rename or erase the team. Asked as a role held here is -- the gate lets
+	// them through for the method, and `server/core` refuses every team but this
+	// one -- and held, as a role is, to the rules of what is handed out: a
+	// manager adds somebody naming a role only where they hold it through a
+	// binding, and takes out only somebody whose place gave what they hold.
+	//
+	// It is not the role, and neither reads nor writes the other: a manager
+	// keeps the role they had, and a role that names the same two methods is a
+	// role, which ChangeRole writes and which makes nobody a manager.
+	//
+	// A moment and not a flag, for `Holder.date_disabled`'s reason: since when
+	// is a question an operator asks. Written by `Promote` and `Demote` and
+	// nothing else: **stamped**, so the generated gate refuses an `Add` that
+	// asserts it, and no port serves `Patch`.
+	DateAppointed *timestamppb.Timestamp
+	DateUpdated   *timestamppb.Timestamp
+	DateErased    *timestamppb.Timestamp
+	DateCreated   *timestamppb.Timestamp
 }
 
 func (b0 TeamMembership_builder) Build() *TeamMembership {
@@ -481,6 +526,7 @@ func (b0 TeamMembership_builder) Build() *TeamMembership {
 	x.xxx_hidden_Holder = b.Holder
 	x.xxx_hidden_Team = b.Team
 	x.xxx_hidden_Role = b.Role
+	x.xxx_hidden_DateAppointed = b.DateAppointed
 	x.xxx_hidden_DateUpdated = b.DateUpdated
 	x.xxx_hidden_DateErased = b.DateErased
 	x.xxx_hidden_DateCreated = b.DateCreated
@@ -704,9 +750,10 @@ type GroupMembership_builder struct {
 	// What they may do in this group, and empty is a plain member.
 	//
 	// Held here, it reaches this group and nothing else, so it may name only
-	// what changes the group's members -- `GroupMembershipService/Add` and
-	// `/Erase`. Anything wider would be handed out tenant-wide by the gate,
-	// which never sees which group a call is about.
+	// what changes the group: who is in it (`GroupMembershipService/Add` and
+	// `/Erase`), what it is called (`GroupService/Update`) and that it is there
+	// (`GroupService/Erase`). Anything wider would be handed out tenant-wide by
+	// the gate, which never sees which group a call is about.
 	//
 	// Attaching one is appointing a manager, and is held to what the appointer
 	// holds through a binding: a manager may put people in and may not make
@@ -739,7 +786,7 @@ var File_app_membership_proto protoreflect.FileDescriptor
 
 const file_app_membership_proto_rawDesc = "" +
 	"\n" +
-	"\x14app/membership.proto\x12\x06roster\x1a\x0eapp/site.proto\x1a\x0eapp/team.proto\x1a\x0fapp/group.proto\x1a\x0eapp/role.proto\x1a\x1aroster/payday/holder.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\"\x84\x04\n" +
+	"\x14app/membership.proto\x12\x06roster\x1a\x0eapp/site.proto\x1a\x0eapp/team.proto\x1a\x0fapp/group.proto\x1a\x0eapp/role.proto\x1a\x1aroster/payday/holder.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\"\xa3\x04\n" +
 	"\x0eSiteMembership\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\fB\v\xea\x82\x16\a\x10@(\x01\x82\x01\x00R\x02id\x12.\n" +
 	"\x06holder\x18\x02 \x01(\v2\x0e.roster.HolderB\x06\xf2\x82\x16\x02@\x01R\x06holder\x12(\n" +
@@ -747,12 +794,13 @@ const file_app_membership_proto_rawDesc = "" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x8a\x01\x00R\vdateUpdated\x12D\n" +
 	"\vdate_erased\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x92\x01\x00R\n" +
 	"dateErased\x12H\n" +
-	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated:\xa2\x01\xca\xfc\x15H\x12\x02\x10\x01\x1a \x12\x04page\x1a\x10\n" +
+	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated:\xc1\x01\xca\xfc\x15g\x12\f\x82\x01\x00\x8a\x01\x00\x92\x01\x00\x9a\x01\x00\x1a \x12\x04page\x1a\x10\n" +
 	"\fdate_created\x10\x0f\x1a\x06\n" +
 	"\x02id\x10\x01\x1a \x12\x06member\x1a\n" +
 	"\n" +
 	"\x06holder\x10\x02\x1a\b\n" +
-	"\x04site\x10\x030\x01\x8a\xbb\x16R\b\v2;\n" +
+	"\x04site\x10\x030\x01\x1a\x13\x12\aby_site\x1a\b\n" +
+	"\x04site\x10\x03\x8a\xbb\x16R\b\v2;\n" +
 	"\x12\n" +
 	"\x10\n" +
 	"\fdate_created\x10\x0f\n" +
@@ -762,21 +810,24 @@ const file_app_membership_proto_rawDesc = "" +
 	"\x03ref\x1a\b\n" +
 	"\x06holder\x1a\x06\n" +
 	"\x04site \x14(d:\x00\"\x0f\n" +
-	"\rholder.tenant\"\xae\x04\n" +
+	"\rholder.tenant\"\x9e\x05\n" +
 	"\x0eTeamMembership\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\fB\v\xea\x82\x16\a\x10@(\x01\x82\x01\x00R\x02id\x12.\n" +
 	"\x06holder\x18\x02 \x01(\v2\x0e.roster.HolderB\x06\xf2\x82\x16\x02@\x01R\x06holder\x12(\n" +
 	"\x04team\x18\b \x01(\v2\f.roster.TeamB\x06\xf2\x82\x16\x02@\x01R\x04team\x12(\n" +
-	"\x04role\x18\t \x01(\v2\f.roster.RoleB\x06\xf2\x82\x16\x028\x01R\x04role\x12F\n" +
+	"\x04role\x18\t \x01(\v2\f.roster.RoleB\x06\xf2\x82\x16\x028\x01R\x04role\x12O\n" +
+	"\x0edate_appointed\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampB\f\xea\x82\x16\x028\x01\xaa\xc1\x16\x02\x10\x01R\rdateAppointed\x12F\n" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x8a\x01\x00R\vdateUpdated\x12D\n" +
 	"\vdate_erased\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x92\x01\x00R\n" +
 	"dateErased\x12H\n" +
-	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated:\xa2\x01\xca\xfc\x15H\x12\x02\x10\x01\x1a \x12\x04page\x1a\x10\n" +
+	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated:\xc1\x01\xca\xfc\x15g\x12\f\x82\x01\x00\x8a\x01\x00\x92\x01\x00\x9a\x01\x00\x1a \x12\x04page\x1a\x10\n" +
 	"\fdate_created\x10\x0f\x1a\x06\n" +
 	"\x02id\x10\x01\x1a \x12\x06member\x1a\n" +
 	"\n" +
 	"\x06holder\x10\x02\x1a\b\n" +
-	"\x04team\x10\b0\x01\x8a\xbb\x16R\b\f2;\n" +
+	"\x04team\x10\b0\x01\x1a\x13\x12\aby_team\x1a\b\n" +
+	"\x04team\x10\b\x8a\xbb\x16R\b\f2;\n" +
 	"\x12\n" +
 	"\x10\n" +
 	"\fdate_created\x10\x0f\n" +
@@ -786,7 +837,7 @@ const file_app_membership_proto_rawDesc = "" +
 	"\x03ref\x1a\b\n" +
 	"\x06holder\x1a\x06\n" +
 	"\x04team \x14(d:\x00\"\x0f\n" +
-	"\rholder.tenant\"\xb2\x04\n" +
+	"\rholder.tenant\"\xd3\x04\n" +
 	"\x0fGroupMembership\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\fB\v\xea\x82\x16\a\x10@(\x01\x82\x01\x00R\x02id\x12.\n" +
 	"\x06holder\x18\x02 \x01(\v2\x0e.roster.HolderB\x06\xf2\x82\x16\x02@\x01R\x06holder\x12+\n" +
@@ -795,12 +846,13 @@ const file_app_membership_proto_rawDesc = "" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x8a\x01\x00R\vdateUpdated\x12D\n" +
 	"\vdate_erased\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x92\x01\x00R\n" +
 	"dateErased\x12H\n" +
-	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated:\xa2\x01\xca\xfc\x15I\x12\x02\x10\x01\x1a \x12\x04page\x1a\x10\n" +
+	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated:\xc3\x01\xca\xfc\x15j\x12\f\x82\x01\x00\x8a\x01\x00\x92\x01\x00\x9a\x01\x00\x1a \x12\x04page\x1a\x10\n" +
 	"\fdate_created\x10\x0f\x1a\x06\n" +
 	"\x02id\x10\x01\x1a!\x12\x06member\x1a\n" +
 	"\n" +
 	"\x06holder\x10\x02\x1a\t\n" +
-	"\x05group\x10\b0\x01\x8a\xbb\x16Q\b\x112<\n" +
+	"\x05group\x10\b0\x01\x1a\x15\x12\bby_group\x1a\t\n" +
+	"\x05group\x10\b\x8a\xbb\x16Q\b\x112<\n" +
 	"\x12\n" +
 	"\x10\n" +
 	"\fdate_created\x10\x0f\n" +
@@ -833,20 +885,21 @@ var file_app_membership_proto_depIdxs = []int32{
 	3,  // 5: roster.TeamMembership.holder:type_name -> roster.Holder
 	6,  // 6: roster.TeamMembership.team:type_name -> roster.Team
 	7,  // 7: roster.TeamMembership.role:type_name -> roster.Role
-	5,  // 8: roster.TeamMembership.date_updated:type_name -> google.protobuf.Timestamp
-	5,  // 9: roster.TeamMembership.date_erased:type_name -> google.protobuf.Timestamp
-	5,  // 10: roster.TeamMembership.date_created:type_name -> google.protobuf.Timestamp
-	3,  // 11: roster.GroupMembership.holder:type_name -> roster.Holder
-	8,  // 12: roster.GroupMembership.group:type_name -> roster.Group
-	7,  // 13: roster.GroupMembership.role:type_name -> roster.Role
-	5,  // 14: roster.GroupMembership.date_updated:type_name -> google.protobuf.Timestamp
-	5,  // 15: roster.GroupMembership.date_erased:type_name -> google.protobuf.Timestamp
-	5,  // 16: roster.GroupMembership.date_created:type_name -> google.protobuf.Timestamp
-	17, // [17:17] is the sub-list for method output_type
-	17, // [17:17] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	5,  // 8: roster.TeamMembership.date_appointed:type_name -> google.protobuf.Timestamp
+	5,  // 9: roster.TeamMembership.date_updated:type_name -> google.protobuf.Timestamp
+	5,  // 10: roster.TeamMembership.date_erased:type_name -> google.protobuf.Timestamp
+	5,  // 11: roster.TeamMembership.date_created:type_name -> google.protobuf.Timestamp
+	3,  // 12: roster.GroupMembership.holder:type_name -> roster.Holder
+	8,  // 13: roster.GroupMembership.group:type_name -> roster.Group
+	7,  // 14: roster.GroupMembership.role:type_name -> roster.Role
+	5,  // 15: roster.GroupMembership.date_updated:type_name -> google.protobuf.Timestamp
+	5,  // 16: roster.GroupMembership.date_erased:type_name -> google.protobuf.Timestamp
+	5,  // 17: roster.GroupMembership.date_created:type_name -> google.protobuf.Timestamp
+	18, // [18:18] is the sub-list for method output_type
+	18, // [18:18] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_app_membership_proto_init() }

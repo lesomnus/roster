@@ -5,11 +5,12 @@ package ent
 import (
 	"context"
 
-	"github.com/lesomnus/roster/internal/ent/binding"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
+
+	entbinding "github.com/lesomnus/roster/internal/ent/binding"
 )
 
 // BindingDelete is the builder for deleting a Binding entity.
@@ -40,7 +41,7 @@ func (_d *BindingDelete) ExecX(ctx context.Context) int {
 }
 
 func (_d *BindingDelete) sqlExec(ctx context.Context) (int, error) {
-	_spec := sqlgraph.NewDeleteSpec(binding.Table, sqlgraph.NewFieldSpec(binding.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewDeleteSpec(entbinding.Table, sqlgraph.NewFieldSpec(entbinding.FieldId, field.TypeUuid))
 	if ps := _d.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -74,7 +75,7 @@ func (_d *BindingDeleteOne) Exec(ctx context.Context) error {
 	case err != nil:
 		return err
 	case n == 0:
-		return &NotFoundError{binding.Label}
+		return &NotFoundError{entbinding.Label}
 	default:
 		return nil
 	}

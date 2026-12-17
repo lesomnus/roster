@@ -40,10 +40,7 @@ func (e *Holder) Proto() *rstr.Holder {
 	if e.DateDisabled != nil {
 		x.SetDateDisabled(timestamppb.New(*e.DateDisabled))
 	}
-	x.SetDirectory(e.Directory)
-	if e.Portrait != nil {
-		x.SetPortrait(e.Portrait)
-	}
+	x.SetDirectoryStanding(rstr.DirectoryStanding(e.DirectoryStanding))
 	if e.DirectorySubject != nil {
 		x.SetDirectorySubject(*e.DirectorySubject)
 	}
@@ -52,6 +49,12 @@ func (e *Holder) Proto() *rstr.Holder {
 	}
 	if e.DirectoryName != nil {
 		x.SetDirectoryName(*e.DirectoryName)
+	}
+	if e.PortraitSmall != nil {
+		x.SetPortraitSmall(e.PortraitSmall)
+	}
+	if e.PortraitLarge != nil {
+		x.SetPortraitLarge(e.PortraitLarge)
 	}
 	return x
 }

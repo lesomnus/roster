@@ -55,12 +55,13 @@
 # deployment writes and because nothing had ever written one, so *the base is
 # overlay-able* was a claim and not a fact.
 #
-# # And all three walks, not one
+# # And all four walks, not one
 #
 # `docker/itself.sh` is our own app, `docker/flow.sh` is the protocol with curl,
-# and `docker/behind.sh` is `oauth2-proxy` in front of a page -- a **standard
+# `docker/terminal.sh` is a terminal's public client as the base ships it, and
+# `docker/behind.sh` is `oauth2-proxy` in front of a page -- a **standard
 # third party**, which does its own discovery and fetches the key set itself over
-# TLS it has to be taught to trust. All three are the scripts `scripts/hydra.sh`
+# TLS it has to be taught to trust. All four are the scripts `scripts/hydra.sh`
 # runs against compose, told where things are.
 #
 # # What this script is red for, when it is not the code
@@ -98,6 +99,16 @@
 # cluster were doing, before anything is torn down. And because the way this
 # failed was by never finishing, CI gives the step twenty minutes and runs
 # `--state` itself after it, for a run that never got to say anything.
+#
+# The way out is bounded too, every call of it: a run whose node could not
+# make a sandbox for any pod said so six minutes in and was then held for
+# eleven by the one call there without a bound. Where that is what happened --
+# the kubelet's *failed to reserve sandbox name* in the node's log, and no
+# container of the namespace ever -- `runner` says in the last line, and as an
+# annotation, that it was the runner and not roster, and the script ends
+# within two minutes. Left, and only supposed to help: starting k3s without its
+# network policy controller, one of the writers of the tables the kernel was
+# blocked on.
 set -o errexit
 set -o nounset
 set -o pipefail
@@ -108,7 +119,7 @@ cd "${__root}"
 
 : "${CLUSTER:=roster-e2e}"
 : "${NS:=roster}"
-: "${KUBECTL_IMAGE:=alpine/k8s:1.31.0}"
+: "${KUBECTL_IMAGE:=alpine/k8s:1.37.3}"
 : "${ROSTER_APP_IMAGE:=}"
 : "${ROSTER_DEV_IMAGE:=}"
 # How long a run may take, in seconds, building the images aside.
@@ -181,9 +192,11 @@ by() {
 	echo "${t}"
 }
 
-# briefly is a call made on the way out: twenty seconds, whatever the run has
-# left -- which, when the budget is what ended it, is nothing.
-briefly() { timeout --foreground -k 5 20 "$@"; }
+# briefly is a call made on the way out: `brief` seconds, twenty unless the
+# way out is hurrying, whatever the run has left -- which, when the budget is
+# what ended it, is nothing.
+brief=20
+briefly() { timeout --foreground -k 5 "${brief}" "$@"; }
 
 # nodectl is kubectl as the node has it: k3s ships one pointed at itself, so
 # asking it needs no volume, no image and no network of this script's -- any of
@@ -241,14 +254,18 @@ resolver() {
 #
 # Every call is `briefly` and `|| true`, for `resolver`'s reason and one more: a
 # diagnostic that waits for ever is the failure it was meant to explain.
+#
+# And what needs the cluster's API is asked only once the API has answered,
+# once: a node whose API does not answer spent ten seconds on each of a dozen
+# calls saying so.
 state() {
 	{
 		echo
 		echo "-- the machine, and what is using its memory"
-		uptime 2>/dev/null || true
-		free -m 2>/dev/null || true
-		df -h / 2>/dev/null || true
-		ps -eo pid,rss,etime,comm --sort=-rss 2>/dev/null | head -n 11 || true
+		briefly uptime 2>/dev/null || true
+		briefly free -m 2>/dev/null || true
+		briefly df -h / 2>/dev/null || true
+		briefly ps -eo pid,rss,etime,comm --sort=-rss 2>/dev/null | head -n 11 || true
 
 		echo
 		echo "-- the engine: this cluster's containers, and any of this script's still running"
@@ -256,16 +273,23 @@ state() {
 		briefly docker ps --no-trunc --filter "label=roster.cluster=${CLUSTER}" --format '{{.RunningFor}}  {{.Command}}' 2>/dev/null || true
 	} >&2
 
-	docker inspect "${node}" >/dev/null 2>&1 || return 0
+	briefly docker inspect "${node}" >/dev/null 2>&1 || return 0
 
 	{
 		echo
 		echo "-- the node"
 		briefly docker inspect -f '{{.State.Status}}, restarted {{.RestartCount}} time(s), OOM-killed {{.State.OOMKilled}}' "${node}" 2>/dev/null || true
 		briefly docker stats --no-stream --format '{{.CPUPerc}} CPU, {{.MemUsage}}' "${node}" 2>/dev/null || true
-		# The API itself can be down; kubectl-only diagnostics then say nothing.
 		briefly docker logs --tail 60 "${node}" 2>&1 || true
+	} >&2
 
+	if ! nodectl get --raw=/readyz >/dev/null 2>&1; then
+		echo >&2
+		echo "-- the cluster: its API did not answer, so nothing that needs it is asked" >&2
+		return 0
+	fi
+
+	{
 		echo
 		echo "-- the cluster"
 		nodectl get nodes -o 'jsonpath={range .items[*].status.conditions[*]}{.type}={.status}  {.message}{"\n"}{end}' 2>&1 || true
@@ -310,32 +334,94 @@ bounded 30 docker volume create "${vol}" >/dev/null
 # `--init` and the label for the reasons `kube` gives.
 carry() {
 	tar -C "${work}" -cf - . \
-		| bounded 60 docker run --rm -i --init --label "roster.cluster=${CLUSTER}" -v "${vol}:/w" alpine sh -c 'tar -C /w -xf -'
+		| bounded 60 docker run --rm -i --init --label "roster.cluster=${CLUSTER}" -v "${vol}:/w" alpine:3.25 sh -c 'tar -C /w -xf -'
+}
+
+# The sentence a run says last when it went red for the runner and not for
+# roster.
+theRunner="this was the runner and not roster: the kubelet could not make a sandbox for any pod (failed to reserve sandbox name), and no container of ${NS} ever ran. Run it again"
+
+# runner is whether a run that went red went red for the machine it ran on.
+#
+# Three of a hundred pushes to `main` went red in this job and none was
+# roster's. Two were one failure: iptables blocked in the kernel, the network
+# policy controller's heartbeat missed, and the kubelet answering *failed to
+# reserve sandbox name* for every pod, so that nothing of roster's or Hydra's
+# ever started. The script knew six minutes in, said what it knew, and then
+# the job's twenty minutes ran out on the way out, with the annotation saying
+# only that time was up. It is told by both halves: the kubelet's sentence in
+# the node's log, which is read without the API, and no container of the
+# namespace in the node's runtime, ever -- which is what a defect of roster's
+# that stops a pod does not look like, since a container that ran and fell
+# over is still listed.
+runner() {
+	local said ran
+	said="$(briefly docker logs --tail 2000 "${node}" 2>&1)" || return 1
+	case "${said}" in
+	*"failed to reserve sandbox name"*) ;;
+	*) return 1 ;;
+	esac
+
+	ran="$(briefly docker exec "${node}" crictl ps -a -q --label "io.kubernetes.pod.namespace=${NS}" 2>/dev/null)" || return 1
+	[ -z "${ran}" ]
 }
 
 cleanup() {
 	# Before anything is torn down, and only when the run is going out red --
 	# and only when there is a cluster to ask, so that a run which fell over
 	# before one existed says what it fell over on and nothing else.
-	local out=$?
-	if [ "${out}" -ne 0 ] && docker inspect "${node}" >/dev/null 2>&1; then
+	local out=$? itwas=""
+	if [ "${out}" -ne 0 ] && briefly docker inspect "${node}" >/dev/null 2>&1; then
 		echo "cluster: out red, $(($(date +%s) - started))s in" >&2
-		state
+
+		# The runner's failure is said and the rest of the way out is quick:
+		# what the cluster was doing is the same story at length, and what of
+		# it needs the API waits on a node that is not answering. Each call
+		# from here is ten seconds at most, so the script ends within two
+		# minutes of going red.
+		if runner; then
+			itwas=runner
+			brief=10
+			if [ -n "${GITHUB_ACTIONS:-}" ]; then
+				echo "::error title=cluster::${theRunner}" >&2
+			fi
+			{
+				echo
+				echo "-- the machine"
+				briefly uptime 2>/dev/null || true
+				echo
+				echo "-- the node, what the kubelet said last"
+				briefly docker logs --tail 2000 "${node}" 2>&1 | grep 'failed to reserve sandbox name' | tail -n 3 || true
+			} >&2
+		else
+			state
+		fi
 	fi
 
 	# A call `bounded` stopped can leave its container behind, still waiting --
 	# and while it is there, neither the volume nor the cluster's network can go.
+	# The remove has a bound of its own: it was the one call on the way out
+	# without one, and a wedged engine held it until the job's limit.
 	briefly docker ps -aq --filter "label=roster.cluster=${CLUSTER}" 2>/dev/null \
-		| xargs -r docker rm -f >/dev/null 2>&1 || true
+		| xargs -r timeout --foreground -k 5 "${brief}" docker rm -f >/dev/null 2>&1 || true
 
 	rm -rf "${work}"
 	briefly docker volume rm -f "${vol}" >/dev/null 2>&1 || true
 	if [ -z "${hold}" ]; then
-		timeout --foreground -k 10 120 k3d cluster delete "${CLUSTER}" >/dev/null 2>&1 || true
+		# Two minutes, or twenty seconds where it was the runner: CI deletes it
+		# again in the step after, and the sentence below is to come first.
+		local within=120
+		[ -z "${itwas}" ] || within=20
+		timeout --foreground -k 10 "${within}" k3d cluster delete "${CLUSTER}" >/dev/null 2>&1 || true
 	else
 		echo
 		echo "cluster: left up. kubeconfig:"
 		echo "  k3d kubeconfig get ${CLUSTER}"
+	fi
+
+	# Last, so that it is the line a person reads first.
+	if [ -n "${itwas}" ]; then
+		echo "cluster: ${theRunner}" >&2
 	fi
 }
 trap cleanup EXIT
@@ -403,30 +489,6 @@ resync() {
 	settled roster-hydra-clients-check || out=$?
 
 	return "${out}"
-}
-
-# renominated is roster restarted so that `login provision` sees a name that was
-# not there when it last ran.
-#
-# **Why a tenant's first declared name takes two starts.** `roster login
-# provision` is an init container, so it runs *before* `serve` -- and `serve` is
-# what applies `resources:`. So the pass that would nominate the Login App in a
-# tenant that has just got its first `Host` row happens before the row exists,
-# and the tenant has no `Nomination` for the app's key yet. What that looks like
-# from a walk is `WhoseHost` answering fine and the read after it, of what the
-# tenant is called, answering `Unauthenticated` -- *this login is not working*,
-# before a form is drawn -- because `keys.At` refuses a tenant that nominated
-# nobody for this key rather than answering as the key. A further name in a
-# tenant already nominated in needs no second start: the nomination is the
-# tenant's, not the name's.
-#
-# It is not a rig quirk: any deployment that declares a name in a file has it, and
-# `docs/operating.md` says so beside the command. The first start already needed
-# this for the same reason, which is the restart a hundred lines below. Every
-# phase that adds a name needs it too, and this is that, once.
-renominated() {
-	kube -t 360 "kubectl -n ${NS} delete pod -l app.kubernetes.io/component=server >/dev/null 2>&1; \
-		kubectl -n ${NS} rollout status deploy/roster --timeout=300s >/dev/null"
 }
 
 # product is the pod serving the relying party, by uid. Which pod it is matters
@@ -639,8 +701,10 @@ image dev "${ROSTER_DEV_IMAGE}" "roster-walk:${CLUSTER}"
 deadline=$((deadline + $(date +%s) - built))
 
 # And the three it borrows, which the steps below would otherwise pull in the
-# middle of whatever they are waiting for.
-for borrowed in "${KUBECTL_IMAGE}" alpine alpine/openssl:3.3.2; do
+# middle of whatever they are waiting for. Each by a tag, which Renovate moves
+# (`renovate.json`): `alpine` had none, so it was whatever the registry said
+# that day.
+for borrowed in "${KUBECTL_IMAGE}" alpine:3.25 alpine/openssl:3.5.10; do
 	pulled "${borrowed}"
 done
 standing
@@ -656,8 +720,21 @@ standing
 #
 # The status is read for one thing: a copy `bounded` had to stop, which is no
 # `ERRO` line at all.
+#
+# A short read is tried once more, as `tried` tries a build: `ctr: failed to
+# ingest … short read` twenty seconds in was one of the three runs in a hundred
+# that went red for the runner, and a second import costs seconds.
 copied=0
 imported="$(bounded 180 k3d image import "roster-cluster:${CLUSTER}" "roster-walk:${CLUSTER}" -c "${CLUSTER}" 2>&1)" || copied=$?
+case "${copied}:${imported}" in
+124:* | 137:*) ;;
+*"short read"*)
+	printf '%s\n' "${imported}" >&2
+	echo "   (a short read as the images were copied in; trying once more)" >&2
+	copied=0
+	imported="$(bounded 180 k3d image import "roster-cluster:${CLUSTER}" "roster-walk:${CLUSTER}" -c "${CLUSTER}" 2>&1)" || copied=$?
+	;;
+esac
 case "${copied}" in
 124 | 137)
 	printf '%s\n' "${imported}" >&2
@@ -702,7 +779,7 @@ PY
 # `deploy/hydra.yaml` says what that gives up -- and everything that talks to it
 # is handed the CA, which is what `ca.crt` in the same Secret is for.
 echo "== a certificate for the issuer"
-bounded 120 docker run --rm --init --label "roster.cluster=${CLUSTER}" --entrypoint sh -v "${vol}:/w" alpine/openssl:3.3.2 -c '
+bounded 120 docker run --rm --init --label "roster.cluster=${CLUSTER}" --entrypoint sh -v "${vol}:/w" alpine/openssl:3.5.10 -c '
 	set -e
 	cd /tmp
 	openssl req -x509 -newkey rsa:2048 -nodes -days 1 -keyout ca.key -out ca.crt \
@@ -797,21 +874,17 @@ kube "kubectl -n ${NS} create secret generic roster-checkpoints \
 kube "kubectl -n ${NS} apply -k /w/deploy >/dev/null"
 kube -t 330 "kubectl -n ${NS} rollout status deploy/roster-hydra --timeout=300s"
 
-# **Twice, and the second one is the check.**
+# **Once, and the first start is the check.**
 #
-# `login provision` nominates the holder each `Host` row borrows, and the rows are
-# made by `resources:` when the server starts -- so a first start has a key and
-# nothing to nominate on, and the *second* wires it. It was the **key** that the
-# first start could not mint, when there was one per tenant and a tenant had to
-# exist first; an `rk_` needs no customer, so what the restart is for now is the
-# nomination rather than the credential (#36).
+# The `login provision` init container makes the key and the holder it is
+# answered as before `serve` applies `resources:`, and the write that gives acme
+# its first name nominates that holder in it (#706) -- so the walks below sign
+# somebody in to a tenant the file declared, on the start that declared it. It
+# took a second start until #740, and the rig restarted here for it.
 #
-# Written with `emptyDir` volumes this could never happen: the database went with
-# the pod and every start was a first one. Restarting here is what proves the
-# volumes outlive it.
+# That the volumes outlive a pod is held further on: the person seeded below is
+# signed in after the rollouts that a changed `resources.yaml` makes.
 kube -t 330 "kubectl -n ${NS} rollout status deploy/roster --timeout=300s"
-echo "== again, for the nomination the first start had nothing to write"
-kube -t 360 "kubectl -n ${NS} delete pod -l app.kubernetes.io/component=server >/dev/null 2>&1; kubectl -n ${NS} rollout status deploy/roster --timeout=300s"
 
 echo
 echo "== is the login app fronting anybody"
@@ -867,6 +940,31 @@ said "the key was not accepted" "the SCIM endpoint did not reach roster; it said
 	kubectl -n ${NS} logs pod/scim-probe 2>&1; \
 	kubectl -n ${NS} delete pod scim-probe --ignore-not-found >/dev/null 2>&1"
 
+# **And the admin console, through the Service a deployment routes a person
+# to** (`deploy/roster.yaml`, `roster`).
+#
+# A listener of the reference file answered 404 to everything from the day it
+# was written, and nothing here asked it (#470); `serve` refuses that file
+# now, and a Service whose port no listener opens was held by nothing. So the
+# page is asked for once, as the directory's endpoint is: from a pod of the
+# walk's image, its answer read from the pod's log. The page's title is the
+# console's, which a listener that is not it does not answer.
+echo
+echo "== the admin console, through its Service"
+said "<title>roster</title>" "the Service roster did not answer the admin console's page; it said:" \
+	"kubectl -n ${NS} delete pod console-probe --ignore-not-found >/dev/null 2>&1; \
+	kubectl -n ${NS} run console-probe --restart=Never \
+		--image=roster-walk:${CLUSTER} --image-pull-policy=Never --command -- \
+		curl -sS -m 20 http://roster:8071/ >/dev/null 2>&1; \
+	i=0; while [ \$i -lt 60 ]; do \
+		case \"\$(kubectl -n ${NS} get pod console-probe -o jsonpath='{.status.phase}' 2>/dev/null)\" in \
+		Succeeded | Failed) break ;; \
+		esac; \
+		i=\$((i + 1)); sleep 1; \
+	done; \
+	kubectl -n ${NS} logs pod/console-probe 2>&1; \
+	kubectl -n ${NS} delete pod console-probe --ignore-not-found >/dev/null 2>&1"
+
 echo
 echo "== the clients, as hydra has them"
 # The Jobs are Argo hooks, so nothing here runs them: `resync` does, in the
@@ -880,6 +978,13 @@ case "${ran}" in
 *) echo; echo "cluster: the check refused this deployment:"; kube "kubectl -n ${NS} logs job/roster-hydra-clients-check"; exit 1 ;;
 esac
 kube "kubectl -n ${NS} logs job/roster-hydra-clients-check"
+# The public client the base ships, `deploy/clients/cli.json`, written with no
+# secret and no mount: `cli: 201` the first time Hydra hears of it, `cli: 200`
+# on a sync after. The clients Job asked every client for a secret, so a
+# deployment that registered one restated the Job's whole loop; this is the
+# rig holding the base to taking it as it is.
+said "cli: 20" "the clients Job did not register the public client cli; it said:" \
+	"kubectl -n ${NS} logs job/roster-hydra-clients" || exit 1
 
 # **Somebody to sign in as**, which `deploy/` deliberately does not declare:
 # `Holder`, `Credential`, `Identity` and `Email` are the ways into an account,
@@ -964,7 +1069,7 @@ seed "--as rig role add @acme/everything '{\"methods\":[\"/roster.*/*\"]}'" >/de
 kube "printf '%s' '{\"role\":{\"slug\":{\"alias\":\"everything\",\"tenant\":{\"alias\":\"acme\"}}},\"holder\":{\"slug\":{\"alias\":\"erin\",\"tenant\":{\"alias\":\"acme\"}}}}' \
 	| kubectl -n ${NS} exec -i deploy/roster -c roster -- roster --config /config/config.yaml --as rig binding add -" >/dev/null 2>&1 || true
 kube "printf '%s' 'correct horse battery staple' \
-	| kubectl -n ${NS} exec -i deploy/roster -c roster -- roster --config /config/config.yaml vouch set --password-stdin @acme/erin" >/dev/null
+	| kubectl -n ${NS} exec -i deploy/roster -c roster -- roster --config /config/config.yaml --as rig vouch set --password-stdin @acme/erin" >/dev/null
 echo "erin, with a password"
 
 echo
@@ -1458,9 +1563,9 @@ kube -t 330 "kubectl -n ${NS} rollout status deploy/roster-product --timeout=300
 # name is what says which tenant a flow is about (#36) -- so acme has to claim it,
 # which is a row in that file. The file is in the `roster` ConfigMap, whose name
 # carries a hash of its contents, so the change is a new pod template and a
-# rollout. Two things happen on it and both are the pod's: `serve` applies the new
-# `Host` row, and the `login provision` init container nominates the holder that
-# name borrows.
+# rollout, on which `serve` applies the new `Host` row. Nothing else is owed it:
+# the write of a tenant's name nominates where the tenant had none (#706), and
+# acme has had its own since the first start.
 #
 # Waited for rather than assumed, which is the same mistake `roster-hydra` and the
 # three above are waited for to avoid. Unwaited, the walk below runs against a pod
@@ -1468,9 +1573,6 @@ kube -t 330 "kubectl -n ${NS} rollout status deploy/roster-product --timeout=300
 # sentence about the wrong thing, which is what this phase said on its first run
 # after #36.
 kube -t 330 "kubectl -n ${NS} rollout status deploy/roster --timeout=300s >/dev/null"
-# And once more, so the init container nominates on the name that rollout applied;
-# `renominated` says why a declared name takes two starts.
-renominated
 echo "   the issuer is behind nginx, and the app came up against it"
 
 moved=0
@@ -1489,8 +1591,8 @@ walk || { echo "cluster: the flow does not survive TLS ending in front of it" >&
 echo "   and the flow goes round, with nothing serving its own TLS"
 
 
-# **The other two walks**, which are the other two halves of what a deployment
-# runs -- and both against the terminated shape above, because that is the one a
+# **The other three walks**, which are the other halves of what a deployment
+# runs -- and all against the terminated shape above, because that is the one a
 # deployment has.
 #
 # `docker/flow.sh` is the **protocol**, walked with curl rather than by an app, so
@@ -1498,13 +1600,16 @@ echo "   and the flow goes round, with nothing serving its own TLS"
 # a code with, the `Holder.id` the token has to name, and a key that may sign her
 # out and enrol a second factor.
 #
+# `docker/terminal.sh` is a terminal, which keeps no secret: the client the base
+# ships for one, walked as a command line uses it.
+#
 # `docker/behind.sh` is `oauth2-proxy` in front of a page: a **standard third
 # party**, which is the half of a deployment's apps our own code cannot speak for
 # -- it does its own discovery and fetches the key set itself, over TLS it has to
 # be taught to trust, which is a thing only somebody else's client can check for
 # us.
 echo
-echo "== the other two walks, over the manifests"
+echo "== the other three walks, over the manifests"
 
 # Who erin is, which is the fact the token has to carry.
 #
@@ -1524,7 +1629,7 @@ sub="${sub%%$'\n'*}"
 # Piped into a Secret **inside the cluster** and never through this shell: a key
 # is a credential, and one that goes through a terminal is one in a scrollback.
 kube "kubectl -n ${NS} delete secret roster-walk-key --ignore-not-found >/dev/null 2>&1; \
-	kubectl -n ${NS} exec deploy/roster -c roster -- roster --config /config/config.yaml \
+	kubectl -n ${NS} exec deploy/roster -c roster -- roster --config /config/config.yaml --as rig \
 		key add --tenant acme --holder erin --name walk \
 		--allow /roster.HolderService/Invalidate,/roster.CredentialService/Enrol,/roster.VouchService/Verify \
 	| tr -d '\r\n' > /tmp/k && kubectl -n ${NS} create secret generic roster-walk-key --from-file=key=/tmp/k >/dev/null"
@@ -1602,6 +1707,54 @@ if ! settled roster-flow; then
 fi
 kube "kubectl -n ${NS} logs job/roster-flow"
 
+# `docker/terminal.sh`, against the client the base ships for a terminal
+# (`deploy/clients/cli.json`): the code grant back to a loopback port with PKCE
+# and no secret, the device grant, a refresh, and the refresh token revoked. It
+# is the one walk here of a **public** client, and the one place a client of
+# loopback addresses is walked against a Hydra with no `--dev`, which refuses
+# a redirect over plain http anywhere else.
+cat > "${work}/terminal.yaml" <<EOF
+# docker/terminal.sh in the cluster: a terminal's client, as shipped.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: roster-terminal
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: terminal
+          image: roster-walk:${CLUSTER}
+          command: ["/usr/local/bin/terminal.sh"]
+          env:
+            - { name: SEED_USER, value: "erin" }
+            - { name: SEED_PASSWORD, value: "correct horse battery staple" }
+            - { name: LOGIN, value: "http://roster-login.roster.svc.cluster.local:8091" }
+            - { name: ISSUER, value: "https://roster-issuer.roster.svc.cluster.local" }
+            - { name: ADMIN, value: "http://roster-hydra:4445" }
+            - { name: TERMINAL_CLIENT, value: "cli" }
+            - { name: EXPECT_SUB, value: "${sub}" }
+            - { name: CURL_CA_BUNDLE, value: /tls/ca.crt }
+          volumeMounts:
+            - { name: tls, mountPath: /tls, readOnly: true }
+      volumes:
+        - name: tls
+          secret:
+            secretName: roster-hydra-tls
+            items: [{ key: ca.crt, path: ca.crt }]
+EOF
+carry
+
+kube "kubectl -n ${NS} delete job roster-terminal --ignore-not-found >/dev/null 2>&1; kubectl -n ${NS} apply -f /w/terminal.yaml >/dev/null"
+if ! settled roster-terminal; then
+	kube "kubectl -n ${NS} logs job/roster-terminal"
+	echo "cluster: the terminal's walk did not finish" >&2
+	exit 1
+fi
+kube "kubectl -n ${NS} logs job/roster-terminal"
+
 
 # A second relying party is a second **declared** client, which is three files and
 # not one: the document, the secret it names, and the `Host` row that says whose
@@ -1621,7 +1774,7 @@ cat > "${work}/deploy/clients/behind.json" <<'EOF'
   "client_secret": "@SECRET@",
   "grant_types": ["authorization_code", "refresh_token"],
   "response_types": ["code"],
-  "scope": "openid offline profile email",
+  "scope": "openid offline offline_access profile email",
 
   "token_endpoint_auth_method": "client_secret_basic",
 
@@ -1696,17 +1849,16 @@ resync /w/behind || two=$?
 #
 # `resources.yaml` is in the `roster` ConfigMap, whose name carries a hash of its
 # contents -- so declaring the second name gives the Deployment a new pod template
-# and a rollout. Two things have to happen on that rollout and both are the
-# pod's: `serve` applies the new `Host` row, and -- for a tenant that had no
-# name before -- the `login provision` init container nominates the Login App in
-# it. Until both, a flow raised for the client resolves to a name that claims
-# nobody, or to a tenant that nominated nobody for the key, and is refused.
+# and a rollout, on which `serve` applies the new `Host` row. Nothing else is
+# owed it: acme is nominated in since the write of its first name, on the first
+# start (#706), and a tenant with no name before would be nominated by the write
+# of this one. Until the rollout, a flow raised for the client resolves to a
+# name that claims nobody, and is refused.
 #
 # What that looks like from the walk is `the password was not accepted`, which is
 # a sentence about the wrong thing; it cost a CI run, where everything is slower
 # than on a desk and the race actually lands.
 kube -t 330 "kubectl -n ${NS} rollout status deploy/roster --timeout=300s >/dev/null"
-renominated
 echo "   a second relying party is declared, registered and claimed"
 
 cat > "${work}/behind.yaml" <<EOF

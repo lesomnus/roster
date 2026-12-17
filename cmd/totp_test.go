@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lesomnus/z"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -39,7 +40,7 @@ func TestASecondFactorIsEnrolledOnceAndReadBackNever(t *testing.T) {
 	v := b.keyed2fa(t)
 
 	res, err := b.Ungated.Credential().Enrol(ctx, app.CredentialEnrolRequest_builder{
-		Ref:    app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
+		Holder: app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
 		Kind:   vouch.KindTotp,
 		Issuer: "roster",
 	}.Build())
@@ -125,16 +126,16 @@ func TestASecondFactorIsEnrolledOnceAndReadBackNever(t *testing.T) {
 		x := require.New(t)
 
 		_, err := b.Ungated.Credential().Enrol(ctx, app.CredentialEnrolRequest_builder{
-			Ref:  app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
-			Kind: vouch.KindTotp,
-			Name: "the spare phone",
+			Holder: app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
+			Kind:   vouch.KindTotp,
+			Name:   "the spare phone",
 		}.Build())
 		x.NoError(err, "a second authenticator was refused, which is WebAuthn's whole recovery story")
 
 		_, err = b.Ungated.Credential().Enrol(ctx, app.CredentialEnrolRequest_builder{
-			Ref:  app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
-			Kind: vouch.KindTotp,
-			Name: "the spare phone",
+			Holder: app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
+			Kind:   vouch.KindTotp,
+			Name:   "the spare phone",
 		}.Build())
 		x.Equal(codes.AlreadyExists, status.Code(err), "one name twice")
 	})
@@ -153,8 +154,8 @@ func TestADeploymentWithNoKeyHoldsNoSecondFactor(t *testing.T) {
 	v := b.vouched()
 
 	_, err := b.Ungated.Credential().Enrol(ctx, app.CredentialEnrolRequest_builder{
-		Ref:  app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
-		Kind: vouch.KindTotp,
+		Holder: app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
+		Kind:   vouch.KindTotp,
 	}.Build())
 	x.Equal(codes.Unimplemented, status.Code(err))
 
@@ -189,7 +190,7 @@ func TestAKindNobodyChecksIsRefusedBeforeAnybodyIsRead(t *testing.T) {
 
 	for _, who := range []*app.VouchWho{
 		app.VouchWho_builder{Id: b.ContosoUser.Bytes()}.Build(),
-		app.VouchWho_builder{Tenant: "contoso", Alias: "nobody-at-all"}.Build(),
+		app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr("contoso")}.Build(), Alias: "nobody-at-all"}.Build(),
 	} {
 		_, err := v.Verify(ctx, app.VouchVerifyRequest_builder{
 			Who:    who,

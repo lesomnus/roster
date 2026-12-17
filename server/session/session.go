@@ -39,7 +39,6 @@ package session
 import (
 	"context"
 	"crypto/sha256"
-	"time"
 
 	"google.golang.org/protobuf/proto"
 	"uuid"
@@ -54,6 +53,8 @@ import (
 	"github.com/lesomnus/roster/internal/ent"
 	"github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/lesomnus/roster/internal/ent/session"
+	"github.com/lesomnus/roster/internal/moment"
+	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/pd"
 )
 
@@ -82,6 +83,10 @@ var _ authsession.Store = (*Store)(nil)
 
 // Put writes a session, or moves the one clock that moves.
 //
+// What it keeps is what payday says a store keeps: who, the grant, both
+// clocks, and when its person signed in (`DateAuthenticated`), which is
+// written with the row and never by the update.
+//
 // `authsession` calls this twice for two different reasons: once when a cookie
 // is minted, and again -- rarely -- when the idle clock has passed its halfway
 // point. So a row that is already there is updated rather than refused, and the
@@ -104,11 +109,11 @@ func (s *Store) Put(ctx context.Context, v authsession.Session) error {
 	switch {
 	case err == nil:
 		return s.written(ctx, Used, pdid.Id(was.Id), was.HolderId, func(ctx context.Context, db *ent.Client) (bool, error) {
-			u := db.Session.UpdateOneId(was.Id).SetDateUpdated(time.Now())
+			u := db.Session.UpdateOneId(was.Id).SetDateUpdated(moment.Now())
 			if v.Idle.IsZero() {
 				u = u.ClearDateIdle()
 			} else {
-				u = u.SetDateIdle(v.Idle)
+				u = u.SetDateIdle(moment.Of(v.Idle))
 			}
 
 			return true, u.Exec(ctx)
@@ -161,18 +166,28 @@ func (s *Store) Put(ctx context.Context, v authsession.Session) error {
 	id := pdid.New(pd.SessionDomain)
 
 	return s.written(ctx, Minted, id, who.Uuid(), func(ctx context.Context, db *ent.Client) (bool, error) {
+		// Every time of the row as the database keeps it, on every database
+		// (`internal/moment`): what `Get` answers of it is then what was
+		// written, on SQLite as on PostgreSQL, and not the sign-in's
+		// nanoseconds on one and its microseconds on the other.
+		now := moment.Now()
 		c := db.Session.Create().
 			SetId(id.Uuid()).
 			SetHolderId(who.Uuid()).
 			SetSecret(sum).
 			SetGrant(grant).
-			SetDateUpdated(time.Now()).
-			SetDateCreated(time.Now())
+			SetDateUpdated(now).
+			SetDateCreated(now)
+		if !v.DateAuthenticated.IsZero() {
+			// When its person proved who they are, as the sign-in said it, and
+			// never moved after: the update above writes the idle clock alone.
+			c = c.SetDateAuthenticated(moment.Of(v.DateAuthenticated))
+		}
 		if !v.Expires.IsZero() {
-			c = c.SetDateExpires(v.Expires)
+			c = c.SetDateExpired(moment.Of(v.Expires))
 		}
 		if !v.Idle.IsZero() {
-			c = c.SetDateIdle(v.Idle)
+			c = c.SetDateIdle(moment.Of(v.Idle))
 		}
 
 		return true, c.Exec(ctx)
@@ -198,6 +213,12 @@ func (s *Store) written(
 	ctx context.Context, act string, id pdid.Id, who uuid.UUID,
 	write func(context.Context, *ent.Client) (bool, error),
 ) error {
+	// The store's own write, through ent and in a transaction of its own: a
+	// session is minted before anybody is anybody and moved by reading its
+	// cookie, so it is the deployment's and no hook is asked about it
+	// (`cmd/hook.go`).
+	ctx = bare.TrustAdmission(ctx)
+
 	tx, err := s.db.Tx(ctx)
 	if err != nil {
 		return err
@@ -231,7 +252,9 @@ func (s *Store) written(
 func (s *Store) Get(ctx context.Context, key string) (authsession.Session, error) {
 	v, err := s.db.Session.Query().
 		Where(session.SecretEQ(Sum(key)), session.DateErasedIsNil()).
-		WithHolder(func(q *ent.HolderQuery) { q.Where(holder.DateErasedIsNil()) }).
+		WithHolder(func(q *ent.HolderQuery) {
+			q.Where(holder.DateErasedIsNil()).Select(holder.FieldTenantId, holder.FieldDateInvalidated)
+		}).
 		Only(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
@@ -285,11 +308,22 @@ func (s *Store) Get(ctx context.Context, key string) (authsession.Session, error
 	out := authsession.Session{
 		Key:      key,
 		Id:       pdid.Id(h.Id).String(),
-		TenantId: tenantOf(h),
+		TenantId: tenantOf(h.TenantId),
 		Grant:    decode(v.Grant),
+
+		// Which session this is: the row's identifier, which names it on the
+		// trail ([Minted], [Used], [Ended]) and to a console listing them, and
+		// is nothing of the cookie. `authsession` carries it to the frame
+		// (`frame.Frame.CredentialId`). The one `Mint` hands [Store.Put] is
+		// not kept: the row's is of the session kind, which a fresh one of
+		// `Mint`'s is not (#280).
+		CredentialId: v.Id[:],
 	}
-	if v.DateExpires != nil {
-		out.Expires = *v.DateExpires
+	if v.DateAuthenticated != nil {
+		out.DateAuthenticated = *v.DateAuthenticated
+	}
+	if v.DateExpired != nil {
+		out.Expires = *v.DateExpired
 	}
 	if v.DateIdle != nil {
 		out.Idle = *v.DateIdle
@@ -320,7 +354,7 @@ func (s *Store) Del(ctx context.Context, key string) error {
 		// Asked again whether it is live, in the transaction: of two
 		// sign-outs at once one ends it, and the other finds it ended and
 		// says nothing.
-		now := time.Now()
+		now := moment.Now()
 		n, err := db.Session.Update().
 			Where(session.IdEQ(was.Id), session.DateErasedIsNil()).
 			SetDateErased(now).
@@ -376,10 +410,10 @@ func decode(b []byte) frame.Grant {
 	return id.Grant
 }
 
-func tenantOf(h *ent.Holder) string {
-	if h.TenantId == uuid.Nil() {
+func tenantOf(k uuid.UUID) string {
+	if k == uuid.Nil() {
 		return ""
 	}
 
-	return pdid.Id(h.TenantId).String()
+	return pdid.Id(k).String()
 }

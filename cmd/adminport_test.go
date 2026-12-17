@@ -23,6 +23,7 @@ import (
 	"github.com/lesomnus/roster/cmd"
 	"github.com/lesomnus/roster/internal/ent"
 	entaudit "github.com/lesomnus/roster/internal/ent/audit"
+	"github.com/lesomnus/roster/internal/moment"
 	app "github.com/lesomnus/roster/rstr"
 )
 
@@ -57,18 +58,19 @@ func adminDeployment(t *testing.T, with func(c *cmd.Config)) (*cmd.Server, cmd.C
 		with(&c)
 	}
 
-	out := &strings.Builder{}
+	// What was said and then what was printed, the password last ([initRun]).
+	out, said := &strings.Builder{}, &strings.Builder{}
 	k := cli.NewCmdInit(&c)
-	k.Writer = out
+	k.Writer, k.ErrWriter = out, said
 
-	x.NoError(k.Run(ctx, nil), "init: %s", out)
+	x.NoError(k.Run(ctx, nil), "init: %s", said)
 
 	// A second server on the same databases, since the command closed its own.
 	s, err := cmd.Build(ctx, c)
 	x.NoError(err)
 	t.Cleanup(func() { s.Close() })
 
-	return s, c, out.String()
+	return s, c, said.String() + out.String()
 }
 
 // leakedCorpus is a file of leaked hashes in the shape the well-known one is
@@ -154,7 +156,7 @@ func TestTheCorpusIsTheDeploymentsAndNotThePorts(t *testing.T) {
 	v := app.NewCredentialServiceClient(conn)
 	set := func(secret string) error {
 		_, err := app.NewCredentialServiceClient(conn).Set(as, app.CredentialSetRequest_builder{
-			Ref:    app.HolderRef_builder{Id: who}.Build(),
+			Holder: app.HolderRef_builder{Id: who}.Build(),
 			Secret: []byte(secret),
 		}.Build())
 
@@ -176,7 +178,7 @@ func TestTheCorpusIsTheDeploymentsAndNotThePorts(t *testing.T) {
 		x := require.New(t)
 
 		_, err := v.Issue(as, app.CredentialIssueRequest_builder{
-			Ref: app.HolderRef_builder{Id: who}.Build(),
+			Holder: app.HolderRef_builder{Id: who}.Build(),
 		}.Build())
 		x.NoError(err, "thirty-two random bytes were in a corpus of one")
 	})
@@ -211,7 +213,7 @@ func TestEveryOperatorWriteLeavesBothTrails(t *testing.T) {
 	}{
 		{"/roster.CredentialService/Set", func(as context.Context) error {
 			_, err := app.NewCredentialServiceClient(conn).Set(as, app.CredentialSetRequest_builder{
-				Ref:    app.HolderRef_builder{Id: who}.Build(),
+				Holder: app.HolderRef_builder{Id: who}.Build(),
 				Secret: []byte("correct horse battery staple"),
 			}.Build())
 
@@ -219,7 +221,7 @@ func TestEveryOperatorWriteLeavesBothTrails(t *testing.T) {
 		}},
 		{"/roster.CredentialService/Issue", func(as context.Context) error {
 			_, err := app.NewCredentialServiceClient(conn).Issue(as, app.CredentialIssueRequest_builder{
-				Ref: app.HolderRef_builder{Id: who}.Build(),
+				Holder: app.HolderRef_builder{Id: who}.Build(),
 			}.Build())
 
 			return err
@@ -237,6 +239,7 @@ func TestEveryOperatorWriteLeavesBothTrails(t *testing.T) {
 
 			was := adminTrail(t, s.Ent)
 
+			asked := moment.Now()
 			x.NoError(w.call(as))
 
 			// What changed, in the plane the customer is in.
@@ -272,6 +275,20 @@ func TestEveryOperatorWriteLeavesBothTrails(t *testing.T) {
 			who, err := s.Control.Ent.Holder.Get(ctx, intent.ActorId)
 			x.NoError(err, "the operator does not resolve in the plane that recorded them")
 			x.Equal("admin", who.Alias)
+
+			// And when. The row is written straight through ent, where no
+			// default fills `date_created`, and it was written with none: a
+			// decision with no time, on the trail that exists to say it came
+			// first. It is the call's own moment, as the databases keep it,
+			// and no later than anything the write then recorded.
+			x.False(intent.DateCreated.IsZero(), "%s: the decision says no time", w.name)
+			x.False(intent.DateCreated.Before(asked), "%s: decided at %s, before it was asked at %s", w.name, intent.DateCreated, asked)
+			x.False(intent.DateCreated.After(moment.Now()), "%s: decided in the future", w.name)
+			x.Zero(intent.DateCreated.Nanosecond()%1000, "%s: not as a database keeps it", w.name)
+			for _, v := range data {
+				x.False(v.DateCreated.Before(intent.DateCreated),
+					"%s: %s was recorded at %s, before the decision at %s", w.name, v.Action, v.DateCreated, intent.DateCreated)
+			}
 		})
 	}
 

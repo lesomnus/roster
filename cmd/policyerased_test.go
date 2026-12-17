@@ -44,12 +44,12 @@ func TestSomebodyErasedDoesNotStopTheDeploymentFromStarting(t *testing.T) {
 			require.NoError(t, err)
 		},
 		"forgotten": func(t *testing.T, ctx context.Context, b *built, who pdid.Id) {
-			_, err := forget.Forget(ctx, b.Ent, who, trail.Policy{}, audit.Contents{}, nil)
+			_, err := forget.Forget(ctx, b.Ent, b.Assets, who, trail.Policy{}, audit.Contents{}, nil)
 			require.NoError(t, err)
 		},
 		"gone with their tenant": func(t *testing.T, ctx context.Context, b *built, who pdid.Id) {
 			closes(t, ctx, b.Ungated, b.Contoso)
-			_, err := forget.DestroyTenant(ctx, b.Ent, b.Contoso, trail.Policy{}, audit.Contents{}, nil)
+			_, err := forget.DestroyTenant(ctx, b.Ent, b.Assets, b.Contoso, trail.Policy{}, audit.Contents{}, nil)
 			require.NoError(t, err)
 		},
 	} {

@@ -21,9 +21,9 @@ func (e *Delegation) Proto() *rstr.Delegation {
 	}
 	x.SetMethods(e.Methods)
 	x.SetSecret(e.Secret)
-	x.SetIssuer(e.Issuer)
-	if e.DateExpires != nil {
-		x.SetDateExpires(timestamppb.New(*e.DateExpires))
+	x.SetIssuedTo(e.IssuedTo)
+	if e.DateExpired != nil {
+		x.SetDateExpired(timestamppb.New(*e.DateExpired))
 	}
 	if e.DateAuthenticated != nil {
 		x.SetDateAuthenticated(timestamppb.New(*e.DateAuthenticated))

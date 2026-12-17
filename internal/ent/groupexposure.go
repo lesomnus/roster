@@ -8,8 +8,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/group"
-	"github.com/lesomnus/roster/internal/ent/groupexposure"
+	entgroup "github.com/lesomnus/roster/internal/ent/group"
+	entgroupexposure "github.com/lesomnus/roster/internal/ent/groupexposure"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 )
@@ -50,7 +50,7 @@ func (e GroupExposureEdges) GroupOrErr() (*Group, error) {
 	if e.Group != nil {
 		return e.Group, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: group.Label}
+		return nil, &NotFoundError{label: entgroup.Label}
 	}
 	return nil, &NotLoadedError{edge: "group"}
 }
@@ -60,11 +60,11 @@ func (*GroupExposure) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case groupexposure.FieldClient:
+		case entgroupexposure.FieldClient:
 			values[i] = new(sql.NullString)
-		case groupexposure.FieldDateUpdated, groupexposure.FieldDateErased, groupexposure.FieldDateCreated:
+		case entgroupexposure.FieldDateUpdated, entgroupexposure.FieldDateErased, entgroupexposure.FieldDateCreated:
 			values[i] = new(sql.NullTime)
-		case groupexposure.FieldId, groupexposure.FieldGroupId:
+		case entgroupexposure.FieldId, entgroupexposure.FieldGroupId:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -81,38 +81,38 @@ func (_m *GroupExposure) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case groupexposure.FieldId:
+		case entgroupexposure.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case groupexposure.FieldClient:
+		case entgroupexposure.FieldClient:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field client", values[i])
 			} else if value.Valid {
 				_m.Client = value.String
 			}
-		case groupexposure.FieldDateUpdated:
+		case entgroupexposure.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case groupexposure.FieldDateErased:
+		case entgroupexposure.FieldDateErased:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_erased", values[i])
 			} else if value.Valid {
 				_m.DateErased = new(time.Time)
 				*_m.DateErased = value.Time
 			}
-		case groupexposure.FieldDateCreated:
+		case entgroupexposure.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case groupexposure.FieldGroupId:
+		case entgroupexposure.FieldGroupId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field group_id", values[i])
 			} else if value != nil {

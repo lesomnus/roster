@@ -22,7 +22,6 @@ const (
 	HolderService_Add_FullMethodName        = "/roster.HolderService/Add"
 	HolderService_Get_FullMethodName        = "/roster.HolderService/Get"
 	HolderService_Patch_FullMethodName      = "/roster.HolderService/Patch"
-	HolderService_Apply_FullMethodName      = "/roster.HolderService/Apply"
 	HolderService_Erase_FullMethodName      = "/roster.HolderService/Erase"
 	HolderService_List_FullMethodName       = "/roster.HolderService/List"
 	HolderService_Watch_FullMethodName      = "/roster.HolderService/Watch"
@@ -36,10 +35,12 @@ const (
 	HolderService_Search_FullMethodName     = "/roster.HolderService/Search"
 	HolderService_Fill_FullMethodName       = "/roster.HolderService/Fill"
 	HolderService_Portray_FullMethodName    = "/roster.HolderService/Portray"
+	HolderService_Portrait_FullMethodName   = "/roster.HolderService/Portrait"
 	HolderService_Provision_FullMethodName  = "/roster.HolderService/Provision"
 	HolderService_Deactivate_FullMethodName = "/roster.HolderService/Deactivate"
 	HolderService_Activate_FullMethodName   = "/roster.HolderService/Activate"
 	HolderService_Tell_FullMethodName       = "/roster.HolderService/Tell"
+	HolderService_Invite_FullMethodName     = "/roster.HolderService/Invite"
 )
 
 // HolderServiceClient is the client API for HolderService service.
@@ -52,30 +53,35 @@ type HolderServiceClient interface {
 	Get(ctx context.Context, in *HolderGetRequest, opts ...grpc.CallOption) (*Holder, error)
 	// Patch updates an existing Holder
 	Patch(ctx context.Context, in *HolderPatchRequest, opts ...grpc.CallOption) (*Holder, error)
-	// Apply applies a patch document to an existing Holder
-	Apply(ctx context.Context, in *HolderApplyRequest, opts ...grpc.CallOption) (*Holder, error)
 	// Erase deletes a Holder
 	Erase(ctx context.Context, in *HolderRef, opts ...grpc.CallOption) (*HolderEraseResponse, error)
 	// List reads Holders a page at a time.
 	List(ctx context.Context, in *HolderListRequest, opts ...grpc.CallOption) (*HolderListResponse, error)
 	// Watch the Holders this caller may see, as they are now and as they change.
 	//
-	// What arrives is **state and never a delta**, so a client converges rather
-	// than replays: it keeps what it was last told about a row and replaces it.
-	// An event it did not receive is one it does not need, since the next one
-	// about that row carries the whole of it.
+	// What arrives is **state and never a delta**: an item is the whole of a row
+	// as this caller's Get reads it when the item is sent, and a client replaces
+	// what it held of that row. An item is sent when a write touches a row the
+	// stream is about, so a row erased, or taken out of this caller's sight by a
+	// write, arrives with no value. A row that leaves this caller's sight with no
+	// write to it -- what they may see changed, not the row -- is not said, and a
+	// client goes on holding it for as long as the stream is open.
+	//
+	// A stream that cannot keep up is ended, and is not let skip: an open stream
+	// has missed nothing. One that ended has, and asking again is how it is put
+	// right, since the first message of the new one is everything that matches
+	// then; a row that stopped matching in between is in no message of either.
 	//
 	// The first message is everything that matches right now, so a client does
 	// not have to List first and race the subscription. A row may arrive twice --
 	// once in that first message and once as a change that happened while it was
-	// being read -- and that is harmless for the same reason.
+	// being read -- and that is harmless, since each is the whole row.
 	Watch(ctx context.Context, in *HolderWatchRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[HolderWatchResponse], error)
 	// Update is the narrow write, and the one a caller is given.
 	//
-	// `Patch` and `Apply` write anything the schema holds, which is why they are
-	// closed at the transport unless a deployment says otherwise -- *what a
-	// caller may change, and under what conditions, is not something a general
-	// write can be told*.
+	// `Patch` and `Apply` write anything the schema holds, which is why no port
+	// serves them and no setting opens one -- *what a caller may change, and
+	// under what conditions, is not something a general write can be told*.
 	//
 	// This can be told. Two fields, both of them things a holder carries about
 	// itself and neither of them anything the wall, the trail or a permission
@@ -90,14 +96,14 @@ type HolderServiceClient interface {
 	//
 	// # A picture somewhere else takes the portrait away
 	//
-	// `profile.picture` and `portrait` are one picture in two forms: where it
+	// `profile.picture` and the portrait are one picture in two forms: where it
 	// is, and roster's copy. A profile naming a **different** picture leaves the
 	// copy depicting the old one, and a screen that prefers the copy -- because
-	// it needs no fetch -- would go on drawing the picture somebody just
-	// replaced. So a write that changes `profile.picture` clears `portrait`, and
-	// the URL is checked when it changes: https, which a page fetches as it is
-	// and which no page can run. A value written before that rule is left alone
-	// until somebody changes it.
+	// it is roster's own -- would go on drawing the picture somebody just
+	// replaced. So a write that changes `profile.picture` takes away both
+	// `portrait_small` and `portrait_large`, and the URL is checked when it
+	// changes: https, which a page fetches as it is and which no page can run.
+	// A value written before that rule is left alone until somebody changes it.
 	Update(ctx context.Context, in *HolderUpdateRequest, opts ...grpc.CallOption) (*Holder, error)
 	// Realias changes what a person is written as: `@contoso/alice` becomes
 	// `@contoso/alice-kim`.
@@ -161,10 +167,11 @@ type HolderServiceClient interface {
 	// # Why it cannot be read any other way
 	//
 	// `CredentialService`'s generated reads are shut a method at a time, because
-	// its `Get` answers with the verifier (D13). And `IdentityService` narrows by
-	// the **tenant**, so an operator's list of one person's identities is that
-	// whole tenant's, filtered in the app -- which is the leak D17 named and D23
-	// exists to remove.
+	// its `Get` answers with the verifier (D13). And `IdentityService` is held
+	// to the **tenant**: the grant that lists one person's identities lists the
+	// whole tenant's, and `IdentityFilter.holder` narrows what a list answers,
+	// not what its caller may read -- which is the leak D17 named and D23 exists
+	// to remove.
 	//
 	// # Why it is not MeService
 	//
@@ -185,8 +192,21 @@ type HolderServiceClient interface {
 	// `DelegationService`): the same fact about the same person, so one
 	// permission.
 	SignsIn(ctx context.Context, in *HolderSignsInRequest, opts ...grpc.CallOption) (*HolderSignsInResponse, error)
-	// Reaches is what somebody may call, as the gate would decide it -- the same
-	// answer `MeService.Get` gives about the caller, about somebody else.
+	// Reaches is what somebody may call at an app, as the gate would decide it
+	// there -- at roster, the same answer `MeService.Get` gives about the
+	// caller, about somebody else.
+	//
+	// # At an app
+	//
+	// A role says whose methods it names (`Role.app`), so what somebody may
+	// call is held at an app, and the answer is of the roles of one: the app
+	// asking, which is the caller itself, unless the request says `app` or
+	// `roster`. An app asks about itself and is answered as it was. About
+	// another app, only a caller who holds `/roster.BindingService/List` across
+	// the tenant or for that app (`Binding.app`) is answered, and about roster
+	// only one who holds it across the tenant: this adds up what the lists
+	// already answer that caller, and an app installed with `reach.Methods`
+	// holds no list.
 	//
 	// # Why it is the policy's function and not a read of the parts
 	//
@@ -271,6 +291,32 @@ type HolderServiceClient interface {
 	// somebody else's. So this writes the profile's `picture` empty, and takes
 	// the version it was read under, as `Update` does.
 	Portray(ctx context.Context, in *HolderPortrayRequest, opts ...grpc.CallOption) (*Holder, error)
+	// Portrait answers somebody's picture: the JPEG of the size asked for,
+	// roster's own rendering of it.
+	//
+	// # Why it is not `Get`
+	//
+	// Seeing somebody's face is granted apart from reading their row. A role,
+	// a key or a delegation that names `HolderService/Get` and is to show
+	// pictures names `HolderService/Portrait` too; `HolderService/*` has it.
+	// So a service that reads people to provision them need never see one,
+	// and a page asks whether it may (`may`) and draws a placeholder, with no
+	// request, where it may not. Everybody sees their own (`self-service`).
+	//
+	// Whose it answers is `Get`'s answer: the person is read through the wall
+	// as `Get` reads them, as the caller, so somebody the caller cannot see is
+	// answered as `Get` answers them. Somebody with no picture is `NotFound`,
+	// and so is a picture whose file the store has lost -- a restore of the
+	// database alone, or a pass -- which the log says at WARN.
+	//
+	// # And over HTTP, as an image
+	//
+	// `GET /portraits/{holder}/{size}`, on `server.http`, `admin.http` and
+	// `control.http`, is this call's second transport: the same chain, asked of
+	// this method (`docs/usage/permissions.md`). A page puts it in
+	// `<img src>`; a page that cannot -- the sandbox, the account page -- calls
+	// this and draws a `blob:` URL of the answer.
+	Portrait(ctx context.Context, in *HolderPortraitRequest, opts ...grpc.CallOption) (*HolderPortraitResponse, error)
 	// Provision makes somebody a directory says exists: the person, their
 	// identity at the connection that directory provisions through, and their
 	// address -- in one write, or none of it.
@@ -305,7 +351,7 @@ type HolderServiceClient interface {
 	// # Why it is not `Disable`
 	//
 	// Because the directory may lift what it put there and nothing else
-	// (`Holder.directory`), and one verb for both could not say whose a
+	// (`Holder.directory_standing`), and one verb for both could not say whose a
 	// suspension is. A suspension already an operator's stays theirs.
 	//
 	// Held to people the directory speaks for: somebody with an identity at the
@@ -341,6 +387,57 @@ type HolderServiceClient interface {
 	// one person's within a tenant -- a second person called the same is
 	// refused as taken.
 	Tell(ctx context.Context, in *HolderTellRequest, opts ...grpc.CallOption) (*Holder, error)
+	// Invite mints a link for somebody with no way in yet, and answers it to
+	// whoever asked, who delivers it.
+	//
+	// # The road it mends
+	//
+	// Somebody put into a tenant as a row and an address got in the first time
+	// by one of two roads, and each had a hole. A provider matches them by their
+	// address verified (`arrives`, `login.enrol: expected`): not where they
+	// arrive with another address than the one entered, and not where they were
+	// given a role first, since a front door links nobody who holds more than it
+	// does. Or a password an administrator issues and hands over. So an
+	// administrator added by another was let in by neither without somebody
+	// reading a subject off a provider. This is the third road: the link lets
+	// them in, and once in they connect an account or set a password by the
+	// rules there are (`docs/login.md`).
+	//
+	// # Delivering it is yours
+	//
+	// As every other link's (`EmailService/Claim`, `VouchService/Link`): the
+	// words of an invitation are a product's, in its language and under its
+	// name, which roster has none of. Whoever delivers it writes
+	// `<config.front_door>/invited?at=<tenant id>&token=<token>`; roster builds
+	// no URL of a front door's (`TenantConfig.front_door`).
+	//
+	// # Who may, and for whom
+	//
+	// It writes a way into an account, so it is held as `Identity.Add` is:
+	// across the tenant, by somebody who holds no less than the person does
+	// (`server/core/escalate.go`, `mayWriteAWayIn`). Held in a site only, it
+	// is refused.
+	//
+	// For somebody with no way in -- no account at a provider, no credential,
+	// no key, the one test `arrives` reads off `SignsIn` too
+	// (`HolderSignsInResponse.NoWayIn`) -- and otherwise `FailedPrecondition`.
+	// Refused as well, each in words of its own: somebody suspended, a closed
+	// tenant, an app's holder, and somebody with an address, proved or not, at
+	// a domain that routes to a connection, in a tenant that says
+	// `config.routed_only`: the tenant said its domain's people come through
+	// the connection and not by a link, and whether an address was proved is
+	// nothing an administrator sees as the difference between two people. They
+	// sign in through it; put in with a role, an administrator links the
+	// account (`IdentityService/Add`), or they are given the role once they
+	// have arrived. Asked again when the invitation is spent, since a domain
+	// may have begun to route in between.
+	//
+	// # One at a time
+	//
+	// An earlier invitation of the same person's is erased in the same write:
+	// the last one is the one that works. What it is and how it is spent is
+	// `Link.invite`.
+	Invite(ctx context.Context, in *HolderInviteRequest, opts ...grpc.CallOption) (*HolderInviteResponse, error)
 }
 
 type holderServiceClient struct {
@@ -375,16 +472,6 @@ func (c *holderServiceClient) Patch(ctx context.Context, in *HolderPatchRequest,
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Holder)
 	err := c.cc.Invoke(ctx, HolderService_Patch_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *holderServiceClient) Apply(ctx context.Context, in *HolderApplyRequest, opts ...grpc.CallOption) (*Holder, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(Holder)
-	err := c.cc.Invoke(ctx, HolderService_Apply_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -530,6 +617,16 @@ func (c *holderServiceClient) Portray(ctx context.Context, in *HolderPortrayRequ
 	return out, nil
 }
 
+func (c *holderServiceClient) Portrait(ctx context.Context, in *HolderPortraitRequest, opts ...grpc.CallOption) (*HolderPortraitResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HolderPortraitResponse)
+	err := c.cc.Invoke(ctx, HolderService_Portrait_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *holderServiceClient) Provision(ctx context.Context, in *HolderProvisionRequest, opts ...grpc.CallOption) (*Holder, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Holder)
@@ -570,6 +667,16 @@ func (c *holderServiceClient) Tell(ctx context.Context, in *HolderTellRequest, o
 	return out, nil
 }
 
+func (c *holderServiceClient) Invite(ctx context.Context, in *HolderInviteRequest, opts ...grpc.CallOption) (*HolderInviteResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HolderInviteResponse)
+	err := c.cc.Invoke(ctx, HolderService_Invite_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // HolderServiceServer is the server API for HolderService service.
 // All implementations must embed UnimplementedHolderServiceServer
 // for forward compatibility.
@@ -580,30 +687,35 @@ type HolderServiceServer interface {
 	Get(context.Context, *HolderGetRequest) (*Holder, error)
 	// Patch updates an existing Holder
 	Patch(context.Context, *HolderPatchRequest) (*Holder, error)
-	// Apply applies a patch document to an existing Holder
-	Apply(context.Context, *HolderApplyRequest) (*Holder, error)
 	// Erase deletes a Holder
 	Erase(context.Context, *HolderRef) (*HolderEraseResponse, error)
 	// List reads Holders a page at a time.
 	List(context.Context, *HolderListRequest) (*HolderListResponse, error)
 	// Watch the Holders this caller may see, as they are now and as they change.
 	//
-	// What arrives is **state and never a delta**, so a client converges rather
-	// than replays: it keeps what it was last told about a row and replaces it.
-	// An event it did not receive is one it does not need, since the next one
-	// about that row carries the whole of it.
+	// What arrives is **state and never a delta**: an item is the whole of a row
+	// as this caller's Get reads it when the item is sent, and a client replaces
+	// what it held of that row. An item is sent when a write touches a row the
+	// stream is about, so a row erased, or taken out of this caller's sight by a
+	// write, arrives with no value. A row that leaves this caller's sight with no
+	// write to it -- what they may see changed, not the row -- is not said, and a
+	// client goes on holding it for as long as the stream is open.
+	//
+	// A stream that cannot keep up is ended, and is not let skip: an open stream
+	// has missed nothing. One that ended has, and asking again is how it is put
+	// right, since the first message of the new one is everything that matches
+	// then; a row that stopped matching in between is in no message of either.
 	//
 	// The first message is everything that matches right now, so a client does
 	// not have to List first and race the subscription. A row may arrive twice --
 	// once in that first message and once as a change that happened while it was
-	// being read -- and that is harmless for the same reason.
+	// being read -- and that is harmless, since each is the whole row.
 	Watch(*HolderWatchRequest, grpc.ServerStreamingServer[HolderWatchResponse]) error
 	// Update is the narrow write, and the one a caller is given.
 	//
-	// `Patch` and `Apply` write anything the schema holds, which is why they are
-	// closed at the transport unless a deployment says otherwise -- *what a
-	// caller may change, and under what conditions, is not something a general
-	// write can be told*.
+	// `Patch` and `Apply` write anything the schema holds, which is why no port
+	// serves them and no setting opens one -- *what a caller may change, and
+	// under what conditions, is not something a general write can be told*.
 	//
 	// This can be told. Two fields, both of them things a holder carries about
 	// itself and neither of them anything the wall, the trail or a permission
@@ -618,14 +730,14 @@ type HolderServiceServer interface {
 	//
 	// # A picture somewhere else takes the portrait away
 	//
-	// `profile.picture` and `portrait` are one picture in two forms: where it
+	// `profile.picture` and the portrait are one picture in two forms: where it
 	// is, and roster's copy. A profile naming a **different** picture leaves the
 	// copy depicting the old one, and a screen that prefers the copy -- because
-	// it needs no fetch -- would go on drawing the picture somebody just
-	// replaced. So a write that changes `profile.picture` clears `portrait`, and
-	// the URL is checked when it changes: https, which a page fetches as it is
-	// and which no page can run. A value written before that rule is left alone
-	// until somebody changes it.
+	// it is roster's own -- would go on drawing the picture somebody just
+	// replaced. So a write that changes `profile.picture` takes away both
+	// `portrait_small` and `portrait_large`, and the URL is checked when it
+	// changes: https, which a page fetches as it is and which no page can run.
+	// A value written before that rule is left alone until somebody changes it.
 	Update(context.Context, *HolderUpdateRequest) (*Holder, error)
 	// Realias changes what a person is written as: `@contoso/alice` becomes
 	// `@contoso/alice-kim`.
@@ -689,10 +801,11 @@ type HolderServiceServer interface {
 	// # Why it cannot be read any other way
 	//
 	// `CredentialService`'s generated reads are shut a method at a time, because
-	// its `Get` answers with the verifier (D13). And `IdentityService` narrows by
-	// the **tenant**, so an operator's list of one person's identities is that
-	// whole tenant's, filtered in the app -- which is the leak D17 named and D23
-	// exists to remove.
+	// its `Get` answers with the verifier (D13). And `IdentityService` is held
+	// to the **tenant**: the grant that lists one person's identities lists the
+	// whole tenant's, and `IdentityFilter.holder` narrows what a list answers,
+	// not what its caller may read -- which is the leak D17 named and D23 exists
+	// to remove.
 	//
 	// # Why it is not MeService
 	//
@@ -713,8 +826,21 @@ type HolderServiceServer interface {
 	// `DelegationService`): the same fact about the same person, so one
 	// permission.
 	SignsIn(context.Context, *HolderSignsInRequest) (*HolderSignsInResponse, error)
-	// Reaches is what somebody may call, as the gate would decide it -- the same
-	// answer `MeService.Get` gives about the caller, about somebody else.
+	// Reaches is what somebody may call at an app, as the gate would decide it
+	// there -- at roster, the same answer `MeService.Get` gives about the
+	// caller, about somebody else.
+	//
+	// # At an app
+	//
+	// A role says whose methods it names (`Role.app`), so what somebody may
+	// call is held at an app, and the answer is of the roles of one: the app
+	// asking, which is the caller itself, unless the request says `app` or
+	// `roster`. An app asks about itself and is answered as it was. About
+	// another app, only a caller who holds `/roster.BindingService/List` across
+	// the tenant or for that app (`Binding.app`) is answered, and about roster
+	// only one who holds it across the tenant: this adds up what the lists
+	// already answer that caller, and an app installed with `reach.Methods`
+	// holds no list.
 	//
 	// # Why it is the policy's function and not a read of the parts
 	//
@@ -799,6 +925,32 @@ type HolderServiceServer interface {
 	// somebody else's. So this writes the profile's `picture` empty, and takes
 	// the version it was read under, as `Update` does.
 	Portray(context.Context, *HolderPortrayRequest) (*Holder, error)
+	// Portrait answers somebody's picture: the JPEG of the size asked for,
+	// roster's own rendering of it.
+	//
+	// # Why it is not `Get`
+	//
+	// Seeing somebody's face is granted apart from reading their row. A role,
+	// a key or a delegation that names `HolderService/Get` and is to show
+	// pictures names `HolderService/Portrait` too; `HolderService/*` has it.
+	// So a service that reads people to provision them need never see one,
+	// and a page asks whether it may (`may`) and draws a placeholder, with no
+	// request, where it may not. Everybody sees their own (`self-service`).
+	//
+	// Whose it answers is `Get`'s answer: the person is read through the wall
+	// as `Get` reads them, as the caller, so somebody the caller cannot see is
+	// answered as `Get` answers them. Somebody with no picture is `NotFound`,
+	// and so is a picture whose file the store has lost -- a restore of the
+	// database alone, or a pass -- which the log says at WARN.
+	//
+	// # And over HTTP, as an image
+	//
+	// `GET /portraits/{holder}/{size}`, on `server.http`, `admin.http` and
+	// `control.http`, is this call's second transport: the same chain, asked of
+	// this method (`docs/usage/permissions.md`). A page puts it in
+	// `<img src>`; a page that cannot -- the sandbox, the account page -- calls
+	// this and draws a `blob:` URL of the answer.
+	Portrait(context.Context, *HolderPortraitRequest) (*HolderPortraitResponse, error)
 	// Provision makes somebody a directory says exists: the person, their
 	// identity at the connection that directory provisions through, and their
 	// address -- in one write, or none of it.
@@ -833,7 +985,7 @@ type HolderServiceServer interface {
 	// # Why it is not `Disable`
 	//
 	// Because the directory may lift what it put there and nothing else
-	// (`Holder.directory`), and one verb for both could not say whose a
+	// (`Holder.directory_standing`), and one verb for both could not say whose a
 	// suspension is. A suspension already an operator's stays theirs.
 	//
 	// Held to people the directory speaks for: somebody with an identity at the
@@ -869,6 +1021,57 @@ type HolderServiceServer interface {
 	// one person's within a tenant -- a second person called the same is
 	// refused as taken.
 	Tell(context.Context, *HolderTellRequest) (*Holder, error)
+	// Invite mints a link for somebody with no way in yet, and answers it to
+	// whoever asked, who delivers it.
+	//
+	// # The road it mends
+	//
+	// Somebody put into a tenant as a row and an address got in the first time
+	// by one of two roads, and each had a hole. A provider matches them by their
+	// address verified (`arrives`, `login.enrol: expected`): not where they
+	// arrive with another address than the one entered, and not where they were
+	// given a role first, since a front door links nobody who holds more than it
+	// does. Or a password an administrator issues and hands over. So an
+	// administrator added by another was let in by neither without somebody
+	// reading a subject off a provider. This is the third road: the link lets
+	// them in, and once in they connect an account or set a password by the
+	// rules there are (`docs/login.md`).
+	//
+	// # Delivering it is yours
+	//
+	// As every other link's (`EmailService/Claim`, `VouchService/Link`): the
+	// words of an invitation are a product's, in its language and under its
+	// name, which roster has none of. Whoever delivers it writes
+	// `<config.front_door>/invited?at=<tenant id>&token=<token>`; roster builds
+	// no URL of a front door's (`TenantConfig.front_door`).
+	//
+	// # Who may, and for whom
+	//
+	// It writes a way into an account, so it is held as `Identity.Add` is:
+	// across the tenant, by somebody who holds no less than the person does
+	// (`server/core/escalate.go`, `mayWriteAWayIn`). Held in a site only, it
+	// is refused.
+	//
+	// For somebody with no way in -- no account at a provider, no credential,
+	// no key, the one test `arrives` reads off `SignsIn` too
+	// (`HolderSignsInResponse.NoWayIn`) -- and otherwise `FailedPrecondition`.
+	// Refused as well, each in words of its own: somebody suspended, a closed
+	// tenant, an app's holder, and somebody with an address, proved or not, at
+	// a domain that routes to a connection, in a tenant that says
+	// `config.routed_only`: the tenant said its domain's people come through
+	// the connection and not by a link, and whether an address was proved is
+	// nothing an administrator sees as the difference between two people. They
+	// sign in through it; put in with a role, an administrator links the
+	// account (`IdentityService/Add`), or they are given the role once they
+	// have arrived. Asked again when the invitation is spent, since a domain
+	// may have begun to route in between.
+	//
+	// # One at a time
+	//
+	// An earlier invitation of the same person's is erased in the same write:
+	// the last one is the one that works. What it is and how it is spent is
+	// `Link.invite`.
+	Invite(context.Context, *HolderInviteRequest) (*HolderInviteResponse, error)
 	mustEmbedUnimplementedHolderServiceServer()
 }
 
@@ -887,9 +1090,6 @@ func (UnimplementedHolderServiceServer) Get(context.Context, *HolderGetRequest) 
 }
 func (UnimplementedHolderServiceServer) Patch(context.Context, *HolderPatchRequest) (*Holder, error) {
 	return nil, status.Error(codes.Unimplemented, "method Patch not implemented")
-}
-func (UnimplementedHolderServiceServer) Apply(context.Context, *HolderApplyRequest) (*Holder, error) {
-	return nil, status.Error(codes.Unimplemented, "method Apply not implemented")
 }
 func (UnimplementedHolderServiceServer) Erase(context.Context, *HolderRef) (*HolderEraseResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Erase not implemented")
@@ -930,6 +1130,9 @@ func (UnimplementedHolderServiceServer) Fill(context.Context, *HolderFillRequest
 func (UnimplementedHolderServiceServer) Portray(context.Context, *HolderPortrayRequest) (*Holder, error) {
 	return nil, status.Error(codes.Unimplemented, "method Portray not implemented")
 }
+func (UnimplementedHolderServiceServer) Portrait(context.Context, *HolderPortraitRequest) (*HolderPortraitResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Portrait not implemented")
+}
 func (UnimplementedHolderServiceServer) Provision(context.Context, *HolderProvisionRequest) (*Holder, error) {
 	return nil, status.Error(codes.Unimplemented, "method Provision not implemented")
 }
@@ -941,6 +1144,9 @@ func (UnimplementedHolderServiceServer) Activate(context.Context, *HolderActivat
 }
 func (UnimplementedHolderServiceServer) Tell(context.Context, *HolderTellRequest) (*Holder, error) {
 	return nil, status.Error(codes.Unimplemented, "method Tell not implemented")
+}
+func (UnimplementedHolderServiceServer) Invite(context.Context, *HolderInviteRequest) (*HolderInviteResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Invite not implemented")
 }
 func (UnimplementedHolderServiceServer) mustEmbedUnimplementedHolderServiceServer() {}
 func (UnimplementedHolderServiceServer) testEmbeddedByValue()                       {}
@@ -1013,24 +1219,6 @@ func _HolderService_Patch_Handler(srv interface{}, ctx context.Context, dec func
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(HolderServiceServer).Patch(ctx, req.(*HolderPatchRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _HolderService_Apply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(HolderApplyRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(HolderServiceServer).Apply(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: HolderService_Apply_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(HolderServiceServer).Apply(ctx, req.(*HolderApplyRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1262,6 +1450,24 @@ func _HolderService_Portray_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _HolderService_Portrait_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HolderPortraitRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HolderServiceServer).Portrait(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HolderService_Portrait_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HolderServiceServer).Portrait(ctx, req.(*HolderPortraitRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _HolderService_Provision_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(HolderProvisionRequest)
 	if err := dec(in); err != nil {
@@ -1334,6 +1540,24 @@ func _HolderService_Tell_Handler(srv interface{}, ctx context.Context, dec func(
 	return interceptor(ctx, in, info, handler)
 }
 
+func _HolderService_Invite_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HolderInviteRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HolderServiceServer).Invite(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HolderService_Invite_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HolderServiceServer).Invite(ctx, req.(*HolderInviteRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // HolderService_ServiceDesc is the grpc.ServiceDesc for HolderService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1352,10 +1576,6 @@ var HolderService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Patch",
 			Handler:    _HolderService_Patch_Handler,
-		},
-		{
-			MethodName: "Apply",
-			Handler:    _HolderService_Apply_Handler,
 		},
 		{
 			MethodName: "Erase",
@@ -1406,6 +1626,10 @@ var HolderService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _HolderService_Portray_Handler,
 		},
 		{
+			MethodName: "Portrait",
+			Handler:    _HolderService_Portrait_Handler,
+		},
+		{
 			MethodName: "Provision",
 			Handler:    _HolderService_Provision_Handler,
 		},
@@ -1420,6 +1644,10 @@ var HolderService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Tell",
 			Handler:    _HolderService_Tell_Handler,
+		},
+		{
+			MethodName: "Invite",
+			Handler:    _HolderService_Invite_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

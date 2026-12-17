@@ -13,17 +13,28 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/sync.proto.
  */
 export const file_app_sync: GenFile = /*@__PURE__*/
-  fileDesc("Cg5hcHAvc3luYy5wcm90bxIGcm9zdGVyIhIKEFN5bmNXYXRjaFJlcXVlc3QiyQIKCVN5bmNFdmVudBIOCgZob2xkZXIYASABKAwSDgoGdGVuYW50GAIgASgMEiIKBnJlYXNvbhgIIAEoDjISLnJvc3Rlci5TeW5jUmVhc29uEi0KCWRhdGVfc2VudBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNAoQZGF0ZV9pbnZhbGlkYXRlZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMQoNZGF0ZV9kaXNhYmxlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZGF0ZV9lcmFzZWQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2RhdGVfY2xvc2VkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCreAQoKU3luY1JlYXNvbhIbChdTWU5DX1JFQVNPTl9VTlNQRUNJRklFRBAAEhsKF1NZTkNfUkVBU09OX0lOVkFMSURBVEVEEAESGQoVU1lOQ19SRUFTT05fU1VTUEVOREVEEAISGgoWU1lOQ19SRUFTT05fUkVJTlNUQVRFRBADEhYKElNZTkNfUkVBU09OX0VSQVNFRBAEEhYKElNZTkNfUkVBU09OX0NMT1NFRBAFEhgKFFNZTkNfUkVBU09OX1JFT1BFTkVEEAYSFQoRU1lOQ19SRUFTT05fUkVBQ0gQBzJFCgtTeW5jU2VydmljZRI2CgVXYXRjaBIYLnJvc3Rlci5TeW5jV2F0Y2hSZXF1ZXN0GhEucm9zdGVyLlN5bmNFdmVudDABQiZaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHKSAwIIAmIIZWRpdGlvbnNw6Ac", [file_google_protobuf_timestamp]);
+  fileDesc("Cg5hcHAvc3luYy5wcm90bxIGcm9zdGVyIhIKEFN5bmNXYXRjaFJlcXVlc3QiyQIKCVN5bmNFdmVudBIOCgZob2xkZXIYASABKAwSDgoGdGVuYW50GAIgASgMEiIKBnJlYXNvbhgIIAEoDjISLnJvc3Rlci5TeW5jUmVhc29uEi0KCWRhdGVfc2VudBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNAoQZGF0ZV9pbnZhbGlkYXRlZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMQoNZGF0ZV9kaXNhYmxlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZGF0ZV9lcmFzZWQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2RhdGVfY2xvc2VkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCr1AQoKU3luY1JlYXNvbhIbChdTWU5DX1JFQVNPTl9VTlNQRUNJRklFRBAAEhsKF1NZTkNfUkVBU09OX0lOVkFMSURBVEVEEAESGQoVU1lOQ19SRUFTT05fU1VTUEVOREVEEAISGgoWU1lOQ19SRUFTT05fUkVJTlNUQVRFRBADEhYKElNZTkNfUkVBU09OX0VSQVNFRBAEEhYKElNZTkNfUkVBU09OX0NMT1NFRBAFEhgKFFNZTkNfUkVBU09OX1JFT1BFTkVEEAYSFQoRU1lOQ19SRUFTT05fUkVBQ0gQBxIVChFTWU5DX1JFQVNPTl9OQU1FUxAIMkUKC1N5bmNTZXJ2aWNlEjYKBVdhdGNoEhgucm9zdGVyLlN5bmNXYXRjaFJlcXVlc3QaES5yb3N0ZXIuU3luY0V2ZW50MAFCJlofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cpIDAggCYghlZGl0aW9uc3DoBw", [file_google_protobuf_timestamp]);
 
 /**
- * Nothing, and that is the shape rather than a first version.
+ * Nothing that names **whose** events: who an app hears is the caller's own
+ * narrowing, and that is the shape rather than a first version. A field that
+ * names *when* is not ruled out by it.
  *
- * What an app hears is narrowed by the **wall**, exactly as a read is: a key
- * belongs to the deployment and hears every tenant, and a credential
- * resolving to a person hears their tenant. A field naming whose events to
+ * What an app hears is narrowed exactly as a read is. A tenant's key hears
+ * its tenant; a deployment key hears every tenant, or the one it names with
+ * `roster-at`; a grant made in a site hears the site's people, and what
+ * reaches them from anywhere in the tenant. A field naming whose events to
  * send would be a second narrowing beside the one that already decides, and
  * two answers to *what may this caller see* is the shape of the bug rather
  * than a convenience.
+ *
+ * What it answers is a header and then events, each about somebody. **An
+ * event with no `holder` is about nobody, and a follower of people passes
+ * it by without a line.** roster sends one for a tenant whose names
+ * changed (`SYNC_REASON_NAMES`), which is news to whatever registers a
+ * product's names elsewhere and to no session. Its other use is still
+ * reserved: a sign of life on an idle stream, sent later without a follower
+ * written against this release complaining of it.
  *
  * @generated from message roster.SyncWatchRequest
  */
@@ -44,13 +55,14 @@ export const SyncWatchRequestSchema: GenMessage<SyncWatchRequest> = /*@__PURE__*
  * # It carries state and not a delta
  *
  * Which is the rule the whole watch machinery is built on, and the reason a
- * stream that missed something is still correct: what arrives is the three
- * facts as they are, so a duplicate is a no-op, an out-of-order pair converges,
- * and an app that reconnects is told the truth rather than a history. An event
- * saying only *invalidated* would be a delta, and a delta that did not arrive
- * is a lie that never gets corrected.
+ * stream that missed something is still correct: what arrives is the four
+ * facts as they are, so a duplicate is a no-op and an out-of-order pair
+ * converges. An app that reconnects is told nothing of anybody until they are
+ * next written, and forgets what it held. An event saying only *invalidated*
+ * would be a delta, and a delta that did not arrive is a lie that never gets
+ * corrected.
  *
- * So the three timestamps below are the message, and [SyncEvent.reason] is
+ * So the four timestamps below are the message, and [SyncEvent.reason] is
  * commentary on them.
  *
  * @generated from message roster.SyncEvent
@@ -58,6 +70,8 @@ export const SyncWatchRequestSchema: GenMessage<SyncWatchRequest> = /*@__PURE__*
 export type SyncEvent = Message<"roster.SyncEvent"> & {
   /**
    * Who it is about, by the identifier every product knows them by -- `sub`.
+   * Unset on an event about nobody, which carries `tenant`, `reason` and
+   * `date_sent` and nothing else (`SYNC_REASON_NAMES`).
    *
    * @generated from field: bytes holder = 1;
    */
@@ -83,7 +97,7 @@ export type SyncEvent = Message<"roster.SyncEvent"> & {
    * about somebody it has the facts and not the movement -- which is exactly
    * what every event is immediately after a reconnect, and is why the facts are
    * here beside it. An app that switches on this field alone will be told
-   * nothing on that first event; an app that compares the three timestamps
+   * nothing on that first event; an app that compares the four timestamps
    * against its own session is right every time.
    *
    * `SYNC_REASON_REACH` is the one answer that is not about the timestamps,
@@ -99,7 +113,7 @@ export type SyncEvent = Message<"roster.SyncEvent"> & {
 
   /**
    * When this was sent, which is worth having for a log and for nothing else.
-   * What decides anything is the three fields below.
+   * What decides anything is the four fields below.
    *
    * @generated from field: google.protobuf.Timestamp date_sent = 9;
    */
@@ -119,8 +133,9 @@ export type SyncEvent = Message<"roster.SyncEvent"> & {
   /**
    * They may not sign in, and everything they already held stopped working.
    * Unset is somebody in good standing -- including somebody who **was**
-   * suspended and is not any more, which is a fact an app has no other way to
-   * learn.
+   * suspended and is not any more. That is said, `SYNC_REASON_REINSTATED`, on
+   * a stream that said the suspension; a stream that began after it says
+   * nothing of its lifting.
    *
    * @generated from field: google.protobuf.Timestamp date_disabled = 12;
    */
@@ -167,9 +182,10 @@ export const SyncEventSchema: GenMessage<SyncEvent> = /*@__PURE__*/
  * SyncReason is why a copy has stopped being good.
  *
  * See [SyncEvent.reason]: this is commentary on the timestamps and not the
- * message. Every value here but `SYNC_REASON_REACH` can be derived from a pair
- * of events, and is here so that a log and a screen have a word for what
- * happened; that one is what nothing on the event could say otherwise.
+ * message. Every value here but `SYNC_REASON_REACH` and `SYNC_REASON_NAMES` can
+ * be derived from a pair of events, and is here so that a log and a screen
+ * have a word for what happened; those two are what nothing on the event could
+ * say otherwise.
  *
  * @generated from enum roster.SyncReason
  */
@@ -198,8 +214,11 @@ export enum SyncReason {
   SUSPENDED = 2,
 
   /**
-   * And cleared, which is here because an app that dropped their sessions has
-   * no other way to learn it may stop refusing them.
+   * And cleared. Heard only on a stream that said the suspension: a stream
+   * that began after it has nothing to compare against, and says nothing of
+   * the lifting. A follower forgets what it held when a stream begins, and so
+   * what it then believed of anybody it asked; an app that keeps a mark of a
+   * suspension of its own asks roster before it acts on it.
    *
    * @generated from enum value: SYNC_REASON_REINSTATED = 3;
    */
@@ -220,8 +239,9 @@ export enum SyncReason {
   CLOSED = 5,
 
   /**
-   * And cleared: their tenant was restored. Here for the reason
-   * `SYNC_REASON_REINSTATED` is.
+   * And cleared: their tenant was restored. Heard, as
+   * `SYNC_REASON_REINSTATED` is, only on a stream that said the closing; an
+   * app that keeps a mark of a closing of its own asks before it acts on it.
    *
    * @generated from enum value: SYNC_REASON_REOPENED = 6;
    */
@@ -230,13 +250,35 @@ export enum SyncReason {
   /**
    * What they may call may have changed: a role, a binding or a membership
    * that reaches them -- through a group, or a team -- was written, added or
-   * erased. None of the timestamps moved. An app keeping what
+   * erased, or a group or a team they are in was erased. None of the
+   * timestamps moved. An app keeping what
    * `HolderService/Reaches` answered about them asks again; the event says
    * nothing of what they reach, which is that method's to answer.
    *
    * @generated from enum value: SYNC_REASON_REACH = 7;
    */
   REACH = 7,
+
+  /**
+   * The tenant's names changed: a `Host` of theirs was written, proved, or
+   * let go of -- by them, or by another tenant proving it. About nobody: no
+   * `holder` and none of the timestamps, only `tenant`, the reason and
+   * `date_sent`, once for each tenant a batch of writes named, however many
+   * names. It does not carry the names: an app that cares, the Login App
+   * registering a callback at every name a product is served at (#708), asks
+   * `HostService/List`.
+   *
+   * Who hears it is who could read the name: a name let go of is heard by
+   * whoever could see it while it was held, and one of a tenant destroyed is
+   * said by nothing. A name another tenant took over by proving it is heard
+   * for the tenant that took it at once, by its call, and for the tenant that
+   * lost it within `watch.drain_every`, not at once: the release is a write
+   * past the servers, put on the deployment's queue and published by its
+   * drain.
+   *
+   * @generated from enum value: SYNC_REASON_NAMES = 8;
+   */
+  NAMES = 8,
 }
 
 /**
@@ -277,7 +319,7 @@ export const SyncReasonSchema: GenEnum<SyncReason> = /*@__PURE__*/
  * being good, and -- once per person per connection, the first time it hears of
  * them with anything at all set -- when one may already have.
  *
- * It is also **less** than a watch on purpose: no row travels, only the three
+ * It is also **less** than a watch on purpose: no row travels, only the four
  * facts. And the generated `Watch` refuses a subscription with no filters --
  * *the whole table, forever* -- which is exactly the subscription an app wants
  * here and cannot narrow, because it does not know in advance who will sign in
@@ -306,10 +348,10 @@ export const SyncReasonSchema: GenEnum<SyncReason> = /*@__PURE__*/
  * The decision an app holds has two halves, and the four facts are the first:
  * *this is that person*. The second -- *they may do these things* -- is what
  * `HolderService/Reaches` answered when the app asked, and it stops being true
- * when somebody writes a role, a binding or a membership that reaches them. So
- * an event is sent about each person such a write may have changed that for,
- * saying so (`SYNC_REASON_REACH`), and an app that keeps what `Reaches` said
- * asks again (`reach`, `docs/apps.md`).
+ * when somebody writes a role, a binding or a membership that reaches them, or
+ * erases a group or a team they are in. So an event is sent about each person
+ * such a write may have changed that for, saying so (`SYNC_REASON_REACH`), and
+ * an app that keeps what `Reaches` said asks again (`reach`, `docs/apps.md`).
  *
  * It says *may have*, and names nobody's methods. Working out whether what a
  * person reaches really moved is asking the policy about everybody a role is
@@ -317,12 +359,21 @@ export const SyncReasonSchema: GenEnum<SyncReason> = /*@__PURE__*/
  * hand `Reaches` to whoever holds this stream and not that method. A person
  * told about who reaches what they did is asked about once more, which costs
  * one call; a person not told keeps a stale answer until the app's own copy
- * runs out.
+ * runs out. Once, or twice: where the deployment keeps a queue of its writes
+ * (`watch.outbox`), a write over the wire is published by its call and again
+ * by the queue, and an event about what somebody may call is compared with
+ * nothing, so it is said twice and they are asked about twice.
  *
  * @generated from service roster.SyncService
  */
 export const SyncService: GenService<{
   /**
+   * Watch is the stream. Its response header is the stream saying it
+   * listens: a write committed after the header is heard, and one committed
+   * before it may not be. So a follower forgets what it held when the header
+   * arrives, and not when the call returns, which may be before roster
+   * listens.
+   *
    * @generated from rpc roster.SyncService.Watch
    */
   watch: {

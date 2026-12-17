@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/lesomnus/roster/login"
@@ -50,7 +52,7 @@ func good() map[string]any {
 		"client_name":                "app",
 		"grant_types":                []string{"authorization_code", "refresh_token"},
 		"response_types":             []string{"code"},
-		"scope":                      "openid offline profile email",
+		"scope":                      "openid offline offline_access profile email",
 		"redirect_uris":              []string{"https://app.test/callback"},
 		"post_logout_redirect_uris":  []string{"https://app.test"},
 		"token_endpoint_auth_method": login.AuthMethod,
@@ -85,6 +87,27 @@ func TestDoctorPassesAPublicClient(t *testing.T) {
 	found, err := login.Doctor(context.Background(), at, "", nil, at_(t, "app.test", "contoso"))
 	x.NoError(err)
 	x.Empty(found)
+}
+
+// TestDoctorAsksNoTerminalWhereItComesBackAfterSigningOut: a public client with a
+// loopback callback is a terminal's, and it has no `post_logout_redirect_uris`
+// to register. It signs out by revoking its refresh token, and no browser comes
+// back to it -- so the finding said of every other client with the code grant
+// is advice about a URL nothing will ever redirect to.
+func TestDoctorAsksNoTerminalWhereItComesBackAfterSigningOut(t *testing.T) {
+	x := require.New(t)
+
+	cli := good()
+	cli["client_id"] = "cli"
+	cli["token_endpoint_auth_method"] = login.PublicAuthMethod
+	cli["grant_types"] = []string{"authorization_code", login.DeviceGrant, "refresh_token"}
+	cli["redirect_uris"] = []string{"https://app.test/callback", "http://127.0.0.1/callback", "http://[::1]/callback"}
+	delete(cli, "post_logout_redirect_uris")
+
+	at := clients(t, map[string]map[string]any{"cli": cli})
+	found, err := login.Doctor(context.Background(), at, "", nil, at_(t, "app.test", "contoso"))
+	x.NoError(err)
+	x.Empty(found, "a terminal was asked where it comes back after signing out: %+v", found)
 }
 
 // TestDoctorFindsWhatCostAnHourEach: one case per defect a person found in a
@@ -298,6 +321,13 @@ type issuer struct {
 	methods    []string
 	afterOut   string // where an end-session with no session lands
 	toForm     string // where an authorize lands
+
+	// What Hydra refuses before it decides where to send a browser, which it
+	// answers at the client's own redirect: a flow with no PKCE challenge
+	// where it enforces PKCE, and a code flow for a client in `refuses` -- one
+	// registered for the device grant alone.
+	pkce    bool
+	refuses []string
 }
 
 func serving(t *testing.T, v issuer) string {
@@ -319,6 +349,13 @@ func serving(t *testing.T, v issuer) string {
 		http.Redirect(w, r, v.afterOut, http.StatusFound)
 	})
 	m.HandleFunc("GET /oauth2/auth", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if slices.Contains(v.refuses, q.Get("client_id")) ||
+			(v.pkce && (q.Get("code_challenge") == "" || q.Get("code_challenge_method") != "S256")) {
+			http.Redirect(w, r, q.Get("redirect_uri")+"?error=invalid_request", http.StatusFound)
+
+			return
+		}
 		http.Redirect(w, r, v.toForm, http.StatusFound)
 	})
 
@@ -439,7 +476,7 @@ func device() map[string]any {
 		"client_name":                "the one with no browser",
 		"grant_types":                []string{login.DeviceGrant, "refresh_token"},
 		"response_types":             []string{"code"},
-		"scope":                      "openid offline profile email",
+		"scope":                      "openid offline offline_access profile email",
 		"redirect_uris":              []string{"https://app.test/callback"},
 		"token_endpoint_auth_method": login.PublicAuthMethod,
 	}
@@ -483,4 +520,248 @@ func TestADeviceClientWithNoRedirectIsToldWhyItNeedsOne(t *testing.T) {
 	x.Contains(found[0].What, "device grant")
 	x.Contains(found[0].Costs, "which tenant",
 		"the finding does not say why a client that never redirects needs a redirect")
+}
+
+// loopbackTenant is a resolver under which a loopback address is a tenant's
+// name -- as `127.0.0.1` can be, a `Host` row being any name -- beside
+// `app.test`'s, so that a check which asked about one would be seen to.
+func loopbackTenant(_ context.Context, host string) (string, error) {
+	switch host {
+	case "app.test":
+		return "contoso", nil
+	case "127.0.0.1", "::1":
+		return "fabrikam", nil
+	}
+
+	return "", errNobody
+}
+
+// TestDoctorCountsNoLoopbackAddressAsATenant: a command line's loopback
+// redirect, beside a tenant's host, is that tenant's client and passes; and
+// with nothing beside it, it is a client of nobody.
+//
+// The loopback address was asked about like any host, so a deployment with a
+// `Host` row for `127.0.0.1` had the client reported as two tenants' -- and
+// broken, with the device grant -- and one without it had a client of
+// loopback addresses alone told only that no tenant answers at them. The Login
+// App reads no tenant off a loopback address (`login/at.go`), and the check
+// says what it does.
+func TestDoctorCountsNoLoopbackAddressAsATenant(t *testing.T) {
+	beside := []string{"http://127.0.0.1/callback", "https://app.test/callback", "http://[::1]/callback"}
+
+	t.Run("beside one tenant's host", func(t *testing.T) {
+		x := require.New(t)
+
+		v := good()
+		v["redirect_uris"] = beside
+
+		at := clients(t, map[string]map[string]any{"app": v})
+		found, err := login.Doctor(context.Background(), at, "", nil, loopbackTenant)
+		x.NoError(err)
+		x.Empty(found, "a loopback address was counted as a tenant: %+v", found)
+	})
+
+	t.Run("and with the device grant", func(t *testing.T) {
+		x := require.New(t)
+
+		v := good()
+		v["redirect_uris"] = beside
+		v["grant_types"] = []string{"authorization_code", "refresh_token", login.DeviceGrant}
+
+		at := clients(t, map[string]map[string]any{"app": v})
+		found, err := login.Doctor(context.Background(), at, "", nil, loopbackTenant)
+		x.NoError(err)
+		x.Empty(found, "a loopback address was counted as a tenant: %+v", found)
+	})
+
+	t.Run("alone", func(t *testing.T) {
+		x := require.New(t)
+
+		v := good()
+		v["redirect_uris"] = []string{"http://127.0.0.1/callback", "http://[::1]/callback"}
+
+		at := clients(t, map[string]map[string]any{"app": v})
+		found, err := login.Doctor(context.Background(), at, "", nil, loopbackTenant)
+		x.NoError(err)
+		x.Len(found, 1)
+		x.Equal(login.Broken, found[0].Severity)
+		x.Equal("app", found[0].About)
+		x.Contains(found[0].What, "no tenant answers at any of its redirect_uris")
+		x.Contains(found[0].What, "a loopback address names none")
+	})
+}
+
+// TestDoctorCountsTenantsAsTheLoginAppDoes: the table `arrivedAt` is held to
+// (`TestARegistrationIsAboutTheOneTenantItsNamesAre`), given to the doctor, so
+// that the two agree. A client with the device grant -- whose flows name no
+// redirect -- registered at two names of one tenant, or at a name nobody has
+// beside a tenant's, is one tenant's and passes; at two tenants' it is broken.
+func TestDoctorCountsTenantsAsTheLoginAppDoes(t *testing.T) {
+	whose := func(_ context.Context, host string) (string, error) {
+		switch host {
+		case "contoso.app.test", "acme.loft.test":
+			return "contoso", nil
+		case "fabrikam.app.test":
+			return "fabrikam", nil
+		}
+
+		return "", errNobody
+	}
+	for what, c := range map[string]struct {
+		redirects []string
+		broken    bool
+	}{
+		"two names of one tenant":             {[]string{"https://contoso.app.test/callback", "https://acme.loft.test/callback"}, false},
+		"a name nobody has beside a tenant's": {[]string{"https://gone.loft.test/callback", "https://acme.loft.test/callback"}, false},
+		"two tenants'":                        {[]string{"https://acme.loft.test/callback", "https://fabrikam.app.test/callback"}, true},
+	} {
+		t.Run(what, func(t *testing.T) {
+			x := require.New(t)
+
+			v := good()
+			v["redirect_uris"] = append([]string{"http://127.0.0.1/callback"}, c.redirects...)
+			v["grant_types"] = []string{"authorization_code", "refresh_token", login.DeviceGrant}
+
+			at := clients(t, map[string]map[string]any{"app": v})
+			found, err := login.Doctor(context.Background(), at, "", nil, whose)
+			x.NoError(err)
+			if !c.broken {
+				x.Empty(found, "%+v", found)
+
+				return
+			}
+			x.Len(found, 1)
+			x.Equal(login.Broken, found[0].Severity)
+			x.Contains(found[0].What, "contoso and fabrikam")
+		})
+	}
+}
+
+// TestDoctorProbesUrlsLoginWithAClientHydraWillAnswer: where Hydra sends a
+// browser to sign in is asked by starting a flow, and the flow was started
+// for the first client by id that had a redirect, with no PKCE challenge. A
+// public client under enforced PKCE, or one of the device grant alone, is
+// refused by Hydra before it decides where to send anybody, at the client's
+// own redirect -- so with such a client first a `urls.login` that pointed
+// nowhere passed: answered nothing; right is Broken.
+//
+// The client is one with the `authorization_code` grant and a redirect, the
+// flow carries an S256 challenge so that a public client and a deployment
+// that enforces PKCE for every client are answered as a confidential one is,
+// and where no client can start such a flow the check is said not to have
+// been made rather than passed.
+func TestDoctorProbesUrlsLoginWithAClientHydraWillAnswer(t *testing.T) {
+	nowhere := func() issuer {
+		v := well()
+		v.toForm = "https://issuer.test/oauth2/fallbacks/error?error=x"
+		v.refuses = []string{"a-device"}
+
+		return v
+	}
+	public := func() map[string]any {
+		v := good()
+		v["client_id"] = "a-cli"
+		v["token_endpoint_auth_method"] = login.PublicAuthMethod
+
+		return v
+	}
+	aDevice := func() map[string]any {
+		v := device()
+		v["client_id"] = "a-device"
+
+		return v
+	}
+
+	for _, tc := range []struct {
+		name string
+		have map[string]map[string]any
+		pkce bool
+	}{
+		{"the first client is public, and PKCE is enforced", map[string]map[string]any{"a-cli": public()}, true},
+		{"the first client is a device's", map[string]map[string]any{"a-device": aDevice(), "app": good()}, false},
+		{"PKCE is enforced for every client", map[string]map[string]any{"app": good()}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			x := require.New(t)
+
+			v := nowhere()
+			v.pkce = tc.pkce
+			found, err := login.Doctor(context.Background(), clients(t, tc.have), serving(t, v), nil, at_(t, "app.test", "contoso"))
+			x.NoError(err)
+
+			var said []string
+			for _, f := range found {
+				if f.About == "" {
+					said = append(said, f.Severity.String()+" "+f.What)
+				}
+			}
+			x.Equal([]string{"broken urls.login does not point at this app"}, said)
+		})
+	}
+
+	t.Run("only a device client", func(t *testing.T) {
+		x := require.New(t)
+
+		v := well()
+		v.refuses = []string{"a-device"}
+		found, err := login.Doctor(context.Background(), clients(t, map[string]map[string]any{"a-device": aDevice()}),
+			serving(t, v), nil, at_(t, "app.test", "contoso"))
+		x.NoError(err)
+		x.Len(found, 1, "%+v", found)
+		x.Equal(login.Fragile, found[0].Severity)
+		x.Empty(found[0].About)
+		x.Contains(found[0].What, "urls.login")
+		x.Contains(found[0].What, "not checked")
+	})
+}
+
+// TestDoctorSaysWhatIsWrongWithACallbackOfANameEachWay: of `login.callbacks`,
+// a client the issuer does not hold is broken; a name covered whose callback
+// its client does not list is broken, since its people are refused by the
+// issuer; and a callback of the entry's shape at a name no tenant has is
+// fragile, since it does nothing and the Login App takes nothing away. A
+// registration that lists what it should, and callbacks no entry shapes, say
+// nothing.
+func TestDoctorSaysWhatIsWrongWithACallbackOfANameEachWay(t *testing.T) {
+	x := require.New(t)
+	ctx := context.Background()
+
+	served := good()
+	served["client_id"] = "loft"
+	served["redirect_uris"] = []string{
+		"https://acme.loft.test/auth/callback",
+		"https://gone.loft.test/auth/callback",
+		"https://loft.test/by-hand",
+	}
+	served["post_logout_redirect_uris"] = []string{"https://acme.loft.test/", "https://beta.loft.test/"}
+	at := clients(t, map[string]map[string]any{"loft": served})
+	cs := []login.Callback{
+		{Client: "loft", Names: []string{"*.loft.test"}, Redirects: []string{"https://{name}/auth/callback"}, AfterLogout: []string{"https://{name}/"}},
+		{Client: "nowhere", Names: []string{"*.nowhere.test"}, Redirects: []string{"https://{name}/cb"}},
+	}
+
+	found, err := login.DoctorCallbacks(ctx, at, nil, cs, []string{"acme.loft.test", "beta.loft.test", "contoso.app.test"})
+	x.NoError(err)
+
+	said := func(s login.Severity, about, what string) bool {
+		return slices.ContainsFunc(found, func(f login.Finding) bool {
+			return f.Severity == s && f.About == about && strings.Contains(f.What, what)
+		})
+	}
+	x.True(said(login.Broken, "nowhere", "hydra has no such client"), "%v", found)
+	x.True(said(login.Broken, "loft", "https://beta.loft.test/auth/callback"), "a name covered and not listed: %v", found)
+	x.True(said(login.Fragile, "loft", "https://gone.loft.test/auth/callback"), "a callback at a name nobody has: %v", found)
+	x.Len(found, 3, "%v", found)
+
+	t.Run("and nothing of a registration that lists what it should", func(t *testing.T) {
+		x := require.New(t)
+		clean := good()
+		clean["client_id"] = "loft"
+		clean["redirect_uris"] = []string{"https://acme.loft.test/auth/callback", "https://loft.test/by-hand"}
+		clean["post_logout_redirect_uris"] = []string{"https://acme.loft.test/"}
+		at := clients(t, map[string]map[string]any{"loft": clean})
+		found, err := login.DoctorCallbacks(ctx, at, nil, cs[:1], []string{"acme.loft.test", "contoso.app.test"})
+		x.NoError(err)
+		x.Empty(found)
+	})
 }

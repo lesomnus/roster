@@ -16,6 +16,7 @@ import (
 	"github.com/lesomnus/payday/pdid"
 
 	"github.com/lesomnus/roster/internal/ent"
+	"github.com/lesomnus/roster/internal/moment"
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/console"
 	"github.com/lesomnus/roster/server/core"
@@ -109,7 +110,14 @@ func Admin(s *Server) (app.Server, error) {
 			core.WithKeyring(s.Keyring),
 			core.WithLockout(s.Lockout),
 			core.WithPassword(s.Password),
+			core.WithBadge(s.Badge),
 			core.WithRestoreWithin(s.RestoreWithin),
+			core.WithDelegationLife(s.DelegationLife),
+
+			// The data plane's files, as its rows are: a picture an operator
+			// gives somebody is that person's, in their tenant's store.
+			core.WithAssets(s.Assets),
+			core.WithErase(erasing(s.Ent, s.Assets)),
 
 			// The data plane's kind: the admin port mints `rt_` for a customer's
 			// person, the same key that plane serves through `MeService`.
@@ -199,6 +207,16 @@ func Intent(control *ent.Client) grpc.UnaryServerInterceptor {
 				SetActorId(f.Actor.Uuid()).
 				SetTraceId(traceOf(ctx)).
 				SetAction(info.FullMethod).
+
+				// When, said here because nothing below says it. The column's
+				// default is the generated store's to fill, on an `Add`, and
+				// this write does not go through one; ent has none of its own.
+				// So a decision was recorded with no time at all -- NULL, read
+				// back as the year one -- on the one trail whose whole question
+				// is who decided what **before** it was attempted. As the
+				// databases keep it (`moment`), like every row roster writes
+				// itself.
+				SetDateCreated(moment.Now()).
 
 				// The zero identifier, because there is no object yet -- that
 				// is what "before the attempt" means. An `Add` has not chosen
@@ -333,13 +351,15 @@ func (s *Server) GrpcAdmin(ctx context.Context, c Config, opts ...grpc.ServerOpt
 	rate := c.Admin.Limiter()
 
 	// An operator's stream is asked again who opened it, as a customer's is
-	// ([AskedAgain]): a session ended is a console that stops being told.
+	// ([AskedAgain]): a session ended is a console that stops being told. Asked
+	// through `Recheck`, which is no use of the session, so a console left open
+	// on a stream idles out as one left on a page does (#275).
 	policy := Policy(s.Control.Ent)
 
 	chain := grpcx.Serving(ctx, grpcx.WithDeadline(c.Admin.CallTimeout())).
-		WithStream(AskedAgain(s.recheck, s.Sessions.Handler(), Resolver(s.Control.Ungated, nil), Public, policy)).
-		WithUnary(auth.InterceptorUnary(s.Sessions.Handler(), Resolver(s.Control.Ungated, nil), Public)).
-		WithStream(auth.InterceptorStream(s.Sessions.Handler(), Resolver(s.Control.Ungated, nil), Public)).
+		WithStream(AskedAgain(s.recheck, s.Sessions.Recheck(), Resolver(s.Control.Ungated, nil), Public, policy)).
+		WithUnary(auth.InterceptorUnary(pd.App, s.Sessions.Handler(), Resolver(s.Control.Ungated, nil), Public)).
+		WithStream(auth.InterceptorStream(pd.App, s.Sessions.Handler(), Resolver(s.Control.Ungated, nil), Public)).
 
 		// `admin:` is a whole `config.ServerConfig`, and this was the one knob
 		// of it nothing here read: the deadline is taken from it on the line
@@ -370,10 +390,12 @@ func (s *Server) GrpcAdmin(ctx context.Context, c Config, opts ...grpc.ServerOpt
 		With(s.accessed().Interceptor()).
 		With(gate.Interceptor(policy)).
 		WithUnary(Intent(s.Control.Ent)).
+		WithUnary(s.admitted()...).
 		With(s.Watch.Interceptor()).
 		WithUnary(grpcx.ClosedUnary(shut)).
 		WithStream(grpcx.ClosedStream(shut)).
 		WithUnary(Undeclared()).
+		With(NotByVerifier()).
 		WithUnary(Undated())
 
 	vs, err := c.Admin.GrpcOptions()
@@ -387,8 +409,11 @@ func (s *Server) GrpcAdmin(ctx context.Context, c Config, opts ...grpc.ServerOpt
 	g := grpc.NewServer(os...)
 
 	// What is served is the stack with a verifier cleared from every answer:
-	// see [answered].
-	Register(g, answered(admin))
+	// see [answered]. Kept with the chain, for the picture's route on
+	// `admin.http` to be served through both ([Server.AdminHttp]).
+	served := answered(admin)
+	Register(g, served)
+	s.adminUnary, s.adminServed = grpcx.ChainUnary(chain.Unary), served
 
 	// Signing in, and who the caller is -- both over the **control plane's**
 	// rows, because a roster operator is a holder of that plane and this port
@@ -508,15 +533,32 @@ func (s *Server) GrpcAdmin(ctx context.Context, c Config, opts ...grpc.ServerOpt
 // And `Bound` and `Unsited`, which are whether a customer's binding or team
 // is there already: asked of the control plane neither ever is, and an
 // operator made each twice.
+//
+// And `Serves`, which is what a customer's role of roster's may name: what
+// this build serves, which [Build] worked out once for both planes.
+//
+// And `TenantOf`, which is of whom a customer's delegation was issued to: on
+// the control plane nobody of a customer's is anybody.
+//
+// And `Fronting`, which is what completes a customer's tenant given a name
+// ([Completing]): this process's front doors, through the data plane; and
+// the templates `Provision` makes a tenant from, with how an app is installed
+// in one.
 func adminRules(s *Server) core.Rules {
 	r := Rules(s.Control.Ent)
-	r.Held = core.Held(Everything(s.Ent, s.policySources...))
+	r.Held = HeldAt(s.Ent, s.policySources...)
 	r.Everywhere = Everywhere(s.Ent, s.policySources...)
-	r.Releasing = Releasing(s.Ent, s.contents)
+	r.TenantOf = TenantOf(s.Ent)
+	r.Releasing = Releasing(s.Ent, s.contents, s.Queue)
 	r.Giving = Giving(s.Ent)
 	r.Sited = Sited(s.Ent)
 	r.Bound = Bound(s.Ent)
 	r.Unsited = Unsited(s.Ent)
+	r.Serves = Serves(s.served)
+	r.Fronting = s.completes.front
+	r.Templates = s.templates
+	r.Installing = s.completes.install
+	r.Provisioning = s.completes.provision
 
 	return r
 }

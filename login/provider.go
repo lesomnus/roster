@@ -32,12 +32,31 @@ import (
 // the redirect -- a provider sends a browser only to a URL it was registered
 // with, and one per flow is not that.
 
-// stateCookie binds a browser to the round trip it started, by the name
-// [App.stateName] gives it.
-const stateCookie = "login_state"
+// stateCookie is the kind that binds a browser to the round trips it started,
+// one a trip ([App.trips]).
+const stateCookie = "login_state_"
 
-// stateName is the name the round trip's cookie goes by: `__Host-` in front of
-// it wherever cookies are `Secure`, which is everywhere but a development rig.
+// stateKey is how many of a state's characters name its cookie.
+const stateKey = 16
+
+// trips is the round trips' cookies: `login_state_<the state's first
+// characters>`, each holding the whole state, and `__Host-` in front wherever
+// cookies are `Secure`, which is everywhere but a development rig.
+//
+// # One a trip
+//
+// It was one cookie, `login_state`, so a second trip begun in the same browser
+// overwrote the first, whose callback was then answered `no`. With the page in
+// between nobody pressed two buttons in one second; a browser sent on by the
+// way it came last (`lastway.go`) and restoring its tabs begins several trips
+// at once. So each has its own, which its callback finds by the state it was
+// handed and clears alone.
+//
+// **The name decides nothing.** The binding is what it was: the callback
+// compares the whole value with the whole state, so a name two states share,
+// or one written by hand, finishes no trip that is not this browser's.
+//
+// # `__Host-`
 //
 // The session's cookie has always had the prefix, so that another host of the
 // same domain cannot write one over it. This one had not, and it is what a
@@ -45,19 +64,33 @@ const stateCookie = "login_state"
 // which of its own round trips a browser's callback finished. The account app's
 // took the prefix for that (#277, `account.App.stateName`); this is the same
 // cookie one front door along (#278).
-func (a *App) stateName() string {
-	if a.c.InsecureCookie {
-		return stateCookie
+func (a *App) trips() cookies {
+	return cookies{prefix: stateCookie, insecure: a.c.InsecureCookie}
+}
+
+// tripOf is the key a state's cookie goes by, or false for a state no round
+// trip here began -- too short, or of characters `arrives.Nonce` does not
+// write, which no cookie may be named by.
+func tripOf(state string) (string, bool) {
+	if len(state) < stateKey {
+		return "", false
+	}
+	key := state[:stateKey]
+	for _, c := range key {
+		if !('a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9' || c == '-' || c == '_') {
+			return "", false
+		}
 	}
 
-	return "__Host-" + stateCookie
+	return key, true
 }
 
 // A flow is one round trip to a provider, started and not yet finished.
 type flow struct {
-	tenant    *tenant
-	trip      *arrives.Trip
-	challenge string
+	tenant     *tenant
+	trip       *arrives.Trip
+	challenge  string
+	connection string
 }
 
 // provider starts a sign-in through one of the tenant's providers.
@@ -74,10 +107,14 @@ func (a *App) provider(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Every answer but the one that leaves for the provider forgets the way
+	// this browser came in at this tenant: a round trip that did not begin is
+	// one that did not end in a sign-in (`lastway.go`).
 	name := r.URL.Query().Get("connection")
 	if name == "" {
 		cs, err := a.arrives.Connections(ctx, o.id)
 		if err != nil || len(cs) != 1 {
+			a.forget(w, o.id)
 			http.Error(w, "connection: which provider", http.StatusBadRequest)
 
 			return
@@ -87,12 +124,15 @@ func (a *App) provider(w http.ResponseWriter, r *http.Request) {
 
 	state, err := arrives.Nonce()
 	if err != nil {
+		a.forget(w, o.id)
 		a.broken(w, r, err)
 
 		return
 	}
+	key, _ := tripOf(state)
 	trip, err := a.arrives.Begin(ctx, o.id, o.alias, name, a.origin(r), state, false)
 	if err != nil {
+		a.forget(w, o.id)
 		if status.Code(err) == codes.NotFound {
 			http.Error(w, "connection: no such provider here", http.StatusNotFound)
 
@@ -102,22 +142,15 @@ func (a *App) provider(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
-	if !a.flows.Put(state, flow{tenant: o, trip: trip, challenge: r.URL.Query().Get(Challenge)}, 10*time.Minute) {
+	if !a.flows.Put(state, flow{tenant: o, trip: trip, challenge: r.URL.Query().Get(Challenge), connection: name}, 10*time.Minute) {
 		// As many round trips are under way as this holds (`arrives.StatesHeld`).
+		a.forget(w, o.id)
 		w.Header().Set("retry-after", "30")
 		http.Error(w, "too many sign-ins are under way here; try again in a moment", http.StatusServiceUnavailable)
 		return
 	}
 
-	http.SetCookie(w, &http.Cookie{
-		Name:     a.stateName(),
-		Value:    state,
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   !a.c.InsecureCookie,
-		SameSite: http.SameSiteLaxMode,
-		MaxAge:   600,
-	})
+	a.trips().set(w, r, key, state, 600)
 	http.Redirect(w, r, trip.URL, http.StatusFound)
 }
 
@@ -129,13 +162,18 @@ func (a *App) provider(w http.ResponseWriter, r *http.Request) {
 // that flow went to (`arrives.Trip`).
 func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	// Cleared as it was set: a browser takes no `__Host-` cookie that is not
-	// `Secure`, and one that clears is a cookie like any other.
-	http.SetCookie(w, &http.Cookie{Name: a.stateName(), Path: "/", MaxAge: -1, HttpOnly: true, Secure: !a.c.InsecureCookie})
 
+	// This trip's cookie, found by the state it was handed and cleared alone:
+	// another tab's trip is still under way. Cleared as it was set, since a
+	// browser takes no `__Host-` cookie that is not `Secure`, a clearing one
+	// included.
 	state := r.URL.Query().Get("state")
-	c, err := r.Cookie(a.stateName())
-	if err != nil || state == "" || c.Value != state {
+	key, named := tripOf(state)
+	if named {
+		a.trips().drop(w, key)
+	}
+	held, ok := a.trips().read(r, key)
+	if !named || !ok || held != state {
 		// One answer for a missing cookie, a missing parameter and a mismatch:
 		// saying which would tell whoever sent this browser how far they got.
 		http.Error(w, "no", http.StatusBadRequest)
@@ -151,6 +189,11 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 
 	o := f.tenant
 	as := withTenant(withAt(ctx, o.at), o)
+
+	// The way this browser came in at this tenant is forgotten by every
+	// answer from here, and put back by the one that ends in a sign-in -- in
+	// the place of this, so that the answer sets the name once (`cookies.go`).
+	a.forget(w, o.id)
 
 	who, err := a.arrives.Claim(as, f.trip, r)
 	if err != nil {
@@ -205,6 +248,15 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 
 			return
 		}
+		var routed *arrives.Routed
+		if errors.As(err, &routed) {
+			// Somebody of a domain whose people sign in here through another
+			// connection, where the tenant says they do: a refusal too, and
+			// the page says which connection.
+			http.Error(w, routed.Sentence(), http.StatusForbidden)
+
+			return
+		}
 		a.broken(w, r, err)
 
 		return
@@ -225,6 +277,15 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 	if err := a.door.Accept(as, w, frontdoor.Claim{
 		Tenant: o.id.String(), Provider: who.Provider, Subject: who.Subject, Authenticated: who.Authenticated,
 	}); err != nil {
+		// A domain's person through a connection that is not theirs, where
+		// their tenant says they sign in through their own: roster's refusal,
+		// and a page, not this login failing. Any other refusal of `Accept`
+		// is answered as it was -- somebody suspended among them.
+		if routed, ok := arrives.RoutedBy(err); ok {
+			http.Error(w, routed.Sentence(), http.StatusForbidden)
+
+			return
+		}
 		a.broken(w, r, err)
 
 		return
@@ -233,6 +294,7 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 	// A round trip somebody started at this page rather than from a flow --
 	// there is no challenge to answer and nothing to redirect to but the app.
 	if f.challenge == "" {
+		a.cameBy(w, r, o.id, f.connection)
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 
 		return
@@ -245,6 +307,7 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	a.cameBy(w, r, o.id, f.connection)
 	http.Redirect(w, r, to, http.StatusSeeOther)
 }
 

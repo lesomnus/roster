@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -20,10 +21,12 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/lesomnus/payday/access"
+	"github.com/lesomnus/payday/asset"
 	"github.com/lesomnus/payday/audit"
 	"github.com/lesomnus/payday/auth"
 	"github.com/lesomnus/payday/auth/authsession"
 	"github.com/lesomnus/payday/config"
+	"github.com/lesomnus/payday/frame"
 	"github.com/lesomnus/payday/gate"
 	"github.com/lesomnus/payday/grpcx"
 	"github.com/lesomnus/payday/pdpb"
@@ -166,13 +169,67 @@ type Server struct {
 	Lockout  vouch.Lockout
 	Password core.Password
 
+	// Badge is `vouch.badge` with the defaults filled in, for the same
+	// servers' `BadgeService`.
+	Badge core.Badge
+
 	// recheck is `stream.recheck`: how often a stream these servers have open
 	// is asked again who opened it ([AskedAgain]).
 	recheck time.Duration
 
+	// again is [Server.Auth] as an open stream's caller is asked again: the
+	// same handlers in the same order, but a session read through
+	// `Sessions.Recheck`, which checks the cookie and what it is bound to and
+	// is no use of the session (#275). Through `Handler` the asking was use,
+	// and past half its idle window it moved the deadline, so a page left open
+	// on a stream and calling nothing never idled out. Every other credential
+	// is asked as a call asks it. Nil is [Server.Auth].
+	again auth.Handler
+
+	// admits is whether this plane's writes are asked of a hook
+	// (`cmd/hook.go`), for the listeners to capture the request a caller sent
+	// before a layer changes it (`pd.AdmissionUnary`).
+	admits bool
+
+	// hook is the connection to the service this plane's writes are asked
+	// of, where they are asked of one; [Server.Close] closes it with the rest.
+	hook *grpc.ClientConn
+
+	// owners is who answers which control-plane holder a deployment key hangs
+	// off, for this plane's rules ([keyOwners]).
+	owners *keyOwners
+
+	// completes is what this process does to complete a tenant, filled by
+	// whoever built it ([Completing]).
+	completes *completing
+
+	// templates is `tenant.templates`, which the admin port's rules are
+	// handed as this plane's are.
+	templates map[string]core.Template
+
+	// served is what a role of roster's may name ([Served]), kept for the
+	// operators' port, whose stack is built from the control plane's rules.
+	served []string
+
+	// stopsSeen, where it is set, is told as each listener begins its stop,
+	// with the deadline it was given, and as it has stopped. Nothing of the
+	// app sets it: a test does, so that one grace for every listener is read
+	// off the deadlines rather than timed.
+	stopsSeen func(listener string, until time.Time, stopped bool)
+
+	// fronts are the front doors this process runs beside the data plane
+	// ([Server.Front]), which call into it: its gRPC server is not stopped
+	// under a request one of them is still answering. A pointer, so that a
+	// copy of this server ([completing.front]) counts the same doors.
+	fronts *doors
+
 	// RestoreWithin is `tenant.restore_within`, for the same servers: a close
 	// undone at the admin port answers to the same grace as one undone here.
 	RestoreWithin time.Duration
+
+	// DelegationLife is `delegation.life`, for the same servers: how long a
+	// delegation somebody hands an app may live.
+	DelegationLife time.Duration
 
 	// People is the cookie a **roster user** carries, minted by `AuthService`
 	// on the data plane and resolved against its holders. Nil unless
@@ -221,6 +278,25 @@ type Server struct {
 	// so.
 	accessKept trail.Keep
 
+	// Assets is where this plane keeps the files its rows refer to: a
+	// person's picture, at two sizes. Never nil, and never another plane's:
+	// `assets.dir`, or this plane's own database (`files.go`). Served by
+	// nothing of payday's; a picture is served by the route of what it is a
+	// picture of (`portrait.go`). See `docs/guide/files.md` in payday.
+	Assets *asset.Store
+
+	// unary is the unary half of the chain [Server.Grpc] built last, which
+	// the pictures' route runs through (`portrait.go`): the same
+	// interceptors and not a second chain made of the same parts, which would
+	// be a second limiter with buckets of its own.
+	unary grpc.UnaryServerInterceptor
+
+	// adminUnary and adminServed are the admin port's chain and the stack
+	// its gRPC server was handed, kept by [Server.GrpcAdmin] for the route
+	// [Server.AdminHttp] serves through them, as [Server.unary] is.
+	adminUnary  grpc.UnaryServerInterceptor
+	adminServed app.Server
+
 	// Spin is whatever this deployment has to run besides answering requests.
 	// It is a slice rather than a method because a server with nothing to run
 	// should write nothing at all; see `payday/spin`.
@@ -230,6 +306,60 @@ type Server struct {
 	// runs it, and `spin.Run` refuses a loop with none (payday#54).
 	Spin []any
 }
+
+// queued is the recorder that writes each write to the outbox, as
+// `pd.OutboxRecorder` does, told which row was written and not what was
+// written of it: the method, by what, and the key.
+//
+// payday's keeps the write's patch document in the row. Nothing that reads
+// the queue reads it -- the drain hands on keys, and a stream reads the row
+// again to say what it is now -- and a row waits until a `serve` drains it,
+// with no window, while forgetting somebody takes nothing out of the queue.
+// So a display name written at the box where no `serve` drains was at rest in
+// a row of `outbox` until one did. This is what `forget` queues already.
+func queued() bare.Recorder { return keysOnly{pd.OutboxRecorder()} }
+
+// callerNamed is the trail's recorder, telling it who the caller is where the
+// write is the deployment's own work done for them
+// ([core.AsTheDeployment]): the frame set aside is put back for the trail
+// alone, so that a row `TenantService/Provision` writes as the deployment
+// names the key that asked for it, as the tenant's own row does. A write with
+// a frame, and one with none and nobody set aside, is told as it was.
+//
+// It keeps `Snapshots`: what the trail asks a write to capture is what it
+// keeps of the row, and a wrapper that dropped it would keep nothing.
+func callerNamed(next bare.Recorder) bare.Recorder {
+	return naming{next.(bare.SnapshotRecorder)}
+}
+
+type naming struct{ next bare.SnapshotRecorder }
+
+var _ bare.SnapshotRecorder = naming{}
+
+func (n naming) Snapshots(method string) bare.SnapshotOptions { return n.next.Snapshots(method) }
+
+func (n naming) Record(ctx context.Context, s bare.Server, c bare.Change) error {
+	if _, framed := frame.From(ctx); !framed {
+		if f, ok := core.SetAside(ctx); ok {
+			ctx = frame.Into(ctx, f)
+		}
+	}
+
+	return n.next.Record(ctx, s, c)
+}
+
+type keysOnly struct{ next bare.Recorder }
+
+func (r keysOnly) Record(ctx context.Context, s bare.Server, c bare.Change) error {
+	return r.next.Record(ctx, s, bare.Change{Method: c.Method, By: c.By, Key: c.Key})
+}
+
+// brokerRefused is a plane's broker refusing to be built, which the caller
+// that builds the control plane names the setting of when it was taken from
+// the data plane; see where it is answered.
+type brokerRefused struct{ error }
+
+func (e brokerRefused) Unwrap() error { return e.error }
 
 // ErrOutboxHasNowhereToGo is `watch.outbox` on with no broker to publish into.
 //
@@ -311,6 +441,29 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 					"rules (`Update`, and each entity's own). take the setting out", v.block)
 		}
 	}
+	// And payday's keys that nothing of roster's reads, for the same reason:
+	// the manual promises that a key nothing reads is refused by name, and
+	// these were taken and changed nothing. No port registers reflection,
+	// roster has no `migrate plan` for a dev database to be worked with, and
+	// `watch.namespace` is read by payday's NATS broker alone, which roster
+	// does not link: `memory` and `postgres` ignore it.
+	for _, v := range []struct {
+		key  string
+		said bool
+		why  string
+	}{
+		{"server.allow_reflection", c.Server.AllowReflection, "roster serves no reflection on any port"},
+		{"control.allow_reflection", c.Control.AllowReflection, "roster serves no reflection on any port"},
+		{"admin.allow_reflection", c.Admin.AllowReflection, "roster serves no reflection on any port"},
+		{"db.dev_dsn", c.Db.DevDsn != "", "roster plans no migration, and db.migrate is how its tables are made"},
+		{"control.db.dev_dsn", c.Control.Db.DevDsn != "", "roster plans no migration, and control.db.migrate is how its tables are made"},
+		{"watch.namespace", c.Watch.Namespace != "", "no broker roster links reads it; memory and postgres keep a deployment apart without one"},
+		{"control.watch.namespace", c.Control.Watch.Namespace != "", "no broker roster links reads it; memory and postgres keep a deployment apart without one"},
+	} {
+		if v.said && prefix == keys.PrefixTenant {
+			return nil, fmt.Errorf("%s: nothing reads it -- %s. take the setting out", v.key, v.why)
+		}
+	}
 	// And an `audit:` block that cannot be meant: a setting nothing reads, or
 	// two that contradict each other. Each of them started, and did something
 	// other than what its file says -- a kind kept for ever, a trail that
@@ -325,6 +478,18 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	if err := AuditMeant(c.Audit); err != nil {
 		return nil, err
 	}
+	// A `scim:` block likewise; `roster scim serve` asks the same.
+	if err := c.Scim.Meant(); err != nil {
+		return nil, err
+	}
+	// And the rest of the file ([Config.Meant]), after those two, whose words
+	// are their own. Once, where it is the deployment's: the nested build that
+	// raises the control plane is handed a config this one made.
+	if prefix == keys.PrefixTenant {
+		if err := c.Meant(); err != nil {
+			return nil, err
+		}
+	}
 	// A directory's key is a tenant key, and a deployment with no control
 	// plane reads none: its callers are believed by name (`auth.Plain`), so
 	// the endpoint would answer whoever wrote one down.
@@ -333,6 +498,29 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 			"scim: a directory signs in with a tenant key, and control.db.driver names no database, so " +
 				"no key is read and every caller would be believed by name. name a control plane, or take the block out")
 	}
+	// A plane whose database is named by nothing. SQLite reads an empty name
+	// as a private temporary database, a new one for each connection of the
+	// pool: under `migrate: true` the tables were made on one connection, the
+	// loops found none on the others, and whatever was written was thrown
+	// away -- which is what a variable spelt wrong left, with one line on
+	// standard error to say so.
+	if prefix == keys.PrefixTenant {
+		for _, v := range []struct {
+			key string
+			db  config.DbConfig
+		}{
+			{"db", c.Db},
+			{"control.db", c.Control.Db},
+		} {
+			if v.db.Driver != "" && v.db.Dsn == "" {
+				return nil, fmt.Errorf("%[1]s.dsn: names no database, and %[1]s.driver is %[2]q -- a driver "+
+					"handed no name opens whatever it opens by default, and SQLite's is a database of its own for each "+
+					"connection that keeps nothing. name the database (a variable that says it is ROSTER_%[3]s_DSN)",
+					v.key, v.db.Driver, strings.ToUpper(strings.ReplaceAll(v.key, ".", "_")))
+			}
+		}
+	}
+
 	// And the two planes are two databases.
 	//
 	// Somebody who runs this deployment and somebody who is a customer of it
@@ -362,9 +550,9 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	// `Unimplemented` by a method that is not on the wire. There is nothing in
 	// that for anybody to read: the page looks served and the deployment looks
 	// up.
-	if c.UserConsole.Dir != "" && !c.SignIn.Enabled {
+	if c.Server.Console.Dir != "" && !c.SignIn.Enabled {
 		return nil, errors.New(
-			"user_console.dir: the page is where a roster user signs in, and sign_in.enabled is off " +
+			"server.console.dir: the page is where a roster user signs in, and sign_in.enabled is off " +
 				"-- so AuthService is not on this listener and the form on it can never be answered. " +
 				"turn sign_in.enabled on, or take the page out")
 	}
@@ -403,7 +591,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	b, err := c.Watch.Build(ctx, c.Db)
 	if err != nil {
 		db.Close()
-		return nil, err
+		return nil, brokerRefused{err}
 	}
 	if c.Watch.Outbox && b == nil {
 		// A queue with nothing at the other end of it.
@@ -430,11 +618,30 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 
 	w := watch.New(b)
 
+	// A build that fails from here gives back the broker, and the control
+	// plane once there is one, and not this plane's pool alone. Each failure
+	// below closes `db`, which was everything there was to close until a
+	// broker could be closed (lesomnus/payday#323): on `postgres` it is two
+	// connections outside the pool, and they stayed; so did the whole of a
+	// control plane built before the failure. Said once here rather than
+	// beside each of those lines, as the hook's connection is below.
+	var s *Server
+	built := false
+	defer func() {
+		if built {
+			return
+		}
+		_ = w.Close()
+		if s != nil && s.Control != nil {
+			_ = s.Control.Close()
+		}
+	}()
+
 	// What a write made past the servers is queued through, where there is
 	// anything to publish it to; see [Server.Queue].
 	var queue bare.Recorder
 	if b != nil {
-		queue = pd.OutboxRecorder()
+		queue = queued()
 	}
 
 	// The recorders, in the order they are told. The trail is required -- a
@@ -457,14 +664,14 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	// The access record's after the publish (payday#111): what it writes at
 	// the commit is of the data the call's writes wrote, so it is told of each
 	// and writes once, in the same transaction.
-	rec := bare.Recorders{pd.Recorder(content), pd.WatchRecorder(w), pd.AccessRecorder()}
+	rec := bare.Recorders{callerNamed(pd.Recorder(content)), pd.WatchRecorder(w), pd.AccessRecorder()}
 	if c.Watch.Outbox {
 		// Last, so that a queue this could not be written to undoes a write
 		// which the trail and the in-process publish have already agreed to
 		// rather than the other way round. It makes no difference to what is
 		// committed -- either way nothing is -- and it makes the log read in
 		// the order things were tried.
-		rec = append(rec, pd.OutboxRecorder())
+		rec = append(rec, queued())
 	}
 
 	// And before all of them, the one question asked of a write once it is
@@ -476,7 +683,33 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 
 	opts := []bare.Option{bare.WithMinter(pd.Minter()), bare.WithRecorder(rec)}
 
-	sink, err := pd.NewSink(client, opts...)
+	// And a hook, where this deployment named one or an app handed one over
+	// (`cmd/hook.go`): payday's admission, installed once, on the sink every
+	// stack of this plane is built from, so that the walled, the operators' and
+	// the unwalled stacks are one client with one guard on it. The data plane
+	// alone: the control plane's rows are the deployment's own. With none,
+	// nothing of it is installed and the servers are built as they were.
+	var admits *hooked
+	var hook *grpc.ClientConn
+	if prefix == keys.PrefixTenant {
+		if admits, hook, err = c.admitting(log.From(ctx), client); err != nil {
+			db.Close()
+			return nil, err
+		}
+	}
+	// A build refused below gives the hook's connection back, as
+	// [Server.Close] does once there is a server.
+	defer func() {
+		if !built && hook != nil {
+			_ = hook.Close()
+		}
+	}()
+	sinkOpts := opts
+	if admits != nil {
+		sinkOpts = append(slices.Clone(opts), admissionOf(admits, c, log.From(ctx)))
+	}
+
+	sink, err := pd.NewSink(client, sinkOpts...)
 	if err != nil {
 		db.Close()
 		return nil, err
@@ -491,11 +724,22 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	// whole tenant, and otherwise the sites they were bound in.
 	//
 	// And [People], for the rows that name no site: a person and what is
-	// theirs, reached by a grant made in a site when they are in it.
+	// theirs, reached by a grant made in a site when they are in it. And
+	// [Apps], for what is an app's, read by somebody who holds roster's verbs
+	// for that app and not across the tenant.
 	sets := Sets(client, policySources...)
-	narrow := bare.Scopes{pd.Wall(), pd.Grouped(sets), People(sets)}
+	narrow := bare.Scopes{pd.Wall(), pd.Grouped(sets), People(sets), Apps(client, policySources...)}
 
-	walled, err := pd.NewSink(client, append(opts, bare.WithScope(narrow))...)
+	var walled pd.Sink
+	if admits == nil {
+		walled, err = pd.NewSink(client, append(opts, bare.WithScope(narrow))...)
+	} else {
+		// The sink copied, for its wall, rather than built again: a second
+		// admission on the same client is a second guard on it, and payday
+		// refuses a write the first has not accounted for.
+		walled = sink
+		err = bare.WithScope(narrow)(&walled.Server)
+	}
 	if err != nil {
 		db.Close()
 		return nil, err
@@ -521,6 +765,11 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	// are malformed finds out when it starts rather than when somebody enrols.
 	lockout := vouch.Lockout{Failures: c.Vouch.Lockout.Failures, For: c.Vouch.Lockout.For}.Or(vouch.DefaultLockout)
 	password := core.Password{MinLength: c.Vouch.Password.MinLength, NoReuse: c.Vouch.Password.NoReuse}.Or()
+	badge := core.Badge{
+		MinLength: c.Vouch.Badge.Pin.MinLength,
+		Failures:  c.Vouch.Badge.Lockout.Failures,
+		For:       c.Vouch.Badge.Lockout.For,
+	}.Or()
 
 	keyring, err := vouch.NewKeyring(c.Vouch.Keys)
 	if err != nil {
@@ -533,10 +782,12 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	// `core` is inside the gate and outside the sink: it reads through the wall
 	// to make its judgements, so it must be behind whatever installs one, and it
 	// refuses before the write happens rather than after.
-	// `pd.Secret` is on the walled stack and on no other. What it clears is
-	// what a caller is answered with; `vouch` and `keys` read the same columns
-	// through `Ungated`, deliberately, because comparing a verifier is the whole
-	// of their job.
+	// `pd.Secret` is on the walled stack and on no other. The gate stacks it
+	// directly beneath itself (`pd.GateBuild`), so it is not named in this list:
+	// every stack with a gate clears a secret out of whatever it answers. What it
+	// clears is what a caller is answered with; `vouch` and `keys` read the same
+	// columns through `Ungated`, which has no gate, deliberately, because
+	// comparing a verifier is the whole of their job.
 	//
 	// What keeps it out of the **trail** is not this layer -- the recorder is
 	// behind every layer -- but the declaration on the field, which the recorder
@@ -558,11 +809,37 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	owners := &keyOwners{}
 	rules := Rules(client, policySources...)
 	rules.Borrower = owners.of
+	// What completes a tenant given a name, which the process fills after the
+	// build ([Completing]); empty until then, and for good where nothing does.
+	completes := &completing{}
+	rules.Fronting = completes.front
+	// And the tenants this deployment makes on request, and how an app is
+	// installed in one, which the process fills too ([Completing.Install]).
+	rules.Templates = c.Tenant.templates()
+	rules.Installing = completes.install
+	rules.Provisioning = completes.provision
+	// What a role of roster's may name, at every port and at the box alike:
+	// the methods this build serves ([Served]).
+	served := Served(sink)
+	rules.Serves = Serves(served)
 	// With what this deployment's trail keeps of a row, which `Rules` is not
-	// handed: a name taken is on the trail of whoever held it.
-	rules.Releasing = Releasing(client, content)
+	// handed: a name taken is on the trail of whoever held it -- and on the
+	// stream, through the queue, since nothing else says a write past the
+	// servers.
+	rules.Releasing = Releasing(client, content, queue)
 
-	stacked, err := app.Build(walled.WithWatch(w), core.Build(rules, core.On(drv, Locking(client)), core.WithBreached(core.Breached(leaked)), core.WithKeyring(keyring), core.WithPrefix(prefix), core.WithLockout(lockout), core.WithPassword(password), core.WithProving(c.Host.Asking()), core.WithRestoreWithin(c.Tenant.RestoreWithin)), core.SelfBuild(), pd.AuditBuild(), pd.SecretBuild(), pd.GateBuild())
+	// The files rows refer to, before the stack: a person's picture is two
+	// of them (`server/core/portrait.go`), written by `core` and claimed for
+	// the row's tenant there, and the gate claims a file a caller's write
+	// sets. This plane's own store, in `assets.dir` or in this plane's
+	// database (`files.go`).
+	assets, err := assetsOf(c.Assets, c.AssetStores, db, dialect)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+
+	stacked, err := app.Build(walled.WithWatch(w), core.Build(rules, core.On(drv, Locking(client)), core.WithBreached(core.Breached(leaked)), core.WithKeyring(keyring), core.WithPrefix(prefix), core.WithLockout(lockout), core.WithPassword(password), core.WithBadge(badge), core.WithProving(c.Host.Asking()), core.WithRestoreWithin(c.Tenant.RestoreWithin), core.WithDelegationLife(c.Delegation.Life), core.WithAssets(assets), core.WithErase(erasing(client, assets))), core.SelfBuild(), pd.AuditBuild(), pd.GateBuild(pd.GateAssets(assets)))
 	if err != nil {
 		db.Close()
 		return nil, err
@@ -577,21 +854,39 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	// what this app means -- an identity linked by `init` or by an admin console
 	// is still an identity, and a subject that is an email address is still
 	// wrong.
-	ungated, err := app.Build(sink.WithWatch(w), core.Build(rules, core.On(drv, Locking(client)), core.WithBreached(core.Breached(leaked)), core.WithKeyring(keyring), core.WithPrefix(prefix), core.WithLockout(lockout), core.WithPassword(password), core.WithProving(c.Host.Asking()), core.WithRestoreWithin(c.Tenant.RestoreWithin)), pd.AuditBuild())
+	//
+	// And with a hook, every call into it is the deployment's own, which no
+	// hook is asked about ([trustedUnary]): what writes through it is `init`,
+	// a sweep, a sign-in, a key noting its use -- nobody a caller is.
+	ungatedLayers := []app.Builder{core.Build(rules, core.On(drv, Locking(client)), core.WithBreached(core.Breached(leaked)), core.WithKeyring(keyring), core.WithPrefix(prefix), core.WithLockout(lockout), core.WithPassword(password), core.WithBadge(badge), core.WithProving(c.Host.Asking()), core.WithRestoreWithin(c.Tenant.RestoreWithin), core.WithDelegationLife(c.Delegation.Life), core.WithAssets(assets), core.WithErase(erasing(client, assets))), pd.AuditBuild()}
+	if admits != nil {
+		ungatedLayers = append(ungatedLayers, pd.InterceptBuild([]grpc.UnaryServerInterceptor{trustedUnary}, nil))
+	}
+	ungated, err := app.Build(sink.WithWatch(w), ungatedLayers...)
 	if err != nil {
 		db.Close()
 		return nil, err
 	}
 
-	s := &Server{
+	s = &Server{
 		PolicyFile: policyFile, policySources: policySources,
 		Db: db, Ent: client, Drv: drv, Dialect: dialect, Watch: w, broker: c.Watch.Broker, Queue: queue, sink: sink, narrow: narrow,
-		Walled: stacked, Ungated: ungated, Keyring: keyring, Breached: leaked, Lockout: lockout, Password: password,
+		Walled: stacked, Ungated: ungated, Keyring: keyring, Breached: leaked, Lockout: lockout, Password: password, Badge: badge, DelegationLife: c.Delegation.Life,
 		RestoreWithin: c.Tenant.RestoreWithin,
 		recheck:       c.Stream.Recheck,
+		admits:        admits != nil,
+		hook:          hook,
+		owners:        owners,
+		completes:     completes,
+		templates:     rules.Templates,
+		fronts:        &doors{},
+		served:        served,
 		contents:      content,
 		log:           log.From(ctx),
+		Assets:        assets,
 	}
+
+	completes.s = s
 
 	if policyFile != nil {
 		s.Spin = append(s.Spin, policyFile)
@@ -640,6 +935,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 		// reads to know which it is.
 		if !c.Control.Serves() {
 			s.Auth = auth.Seq(s.People.Handler(), auth.Plain())
+			s.again = auth.Seq(s.People.Recheck(), auth.Plain())
 		}
 	}
 
@@ -677,7 +973,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 			// the one account in it that could not ask for a second proof:
 			// enrolling answered that the deployment held no key to wrap a
 			// seed with, whatever `vouch.keys` said (#275).
-			Vouch: VouchConfig{Lockout: c.Vouch.Lockout, Password: c.Vouch.Password, Keys: c.Vouch.Keys},
+			Vouch: VouchConfig{Lockout: c.Vouch.Lockout, Password: c.Vouch.Password, Badge: c.Vouch.Badge, Keys: c.Vouch.Keys},
 
 			// What the trail keeps of a write, and nothing else of `audit`
 			// (payday#92). It is one decision for the deployment's trail,
@@ -687,6 +983,18 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 			// which is why this config had no `audit` before: see the policy
 			// below, which this leaves off.
 			Audit: contentOf(c.Audit),
+
+			// Its own files, in its own database whatever the data plane's
+			// are kept in: an operator's picture is a row of this plane, and a
+			// store shared with the other plane would be one whose erase takes
+			// the other's files for files nothing refers to, since it asks
+			// only its own plane's rows (`files.go`). The numbers are the
+			// deployment's, one block for both.
+			Assets: config.AssetsConfig{
+				Database:      true,
+				MaxUploadSize: c.Assets.MaxUploadSize, MaxEmbeddedSize: c.Assets.MaxEmbeddedSize,
+				RedirectTTL: c.Assets.RedirectTTL, UploadTTL: c.Assets.UploadTTL,
+			},
 
 			// And the corpus, which this left out while saying the line above
 			// (#18): every tenant's password -- their own change in the
@@ -713,10 +1021,19 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 					"control: %w (control.watch.broker is empty, so it took watch.broker)", err)
 			}
 
+			// And the broker the control plane took refusing its database --
+			// `postgres` over a SQLite `control.db` -- for the same reason.
+			if errors.As(err, new(brokerRefused)) && c.Control.Watch.Broker == "" {
+				return nil, fmt.Errorf(
+					"control: %w (control.watch.broker is empty, so it took watch.broker; the control plane takes "+
+						"the data plane's broker unless control.watch.broker names its own)", err)
+			}
+
 			return nil, fmt.Errorf("control: %w", err)
 		}
 
 		control.Keys = true
+		control.owners.control = true
 
 		s.Control = control
 		owners.db = control.Ent
@@ -774,11 +1091,14 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 		// says nothing of when, was fresh by a delegation nothing had checked
 		// (#276). A header is a caller saying who is asking, so it is what
 		// answers, and a wrong one refuses; a browser sends neither.
+		again := slices.Clone(chain)
 		if s.People != nil {
 			chain = append(chain, s.People.Handler())
+			again = append(again, s.People.Recheck())
 		}
 
 		s.Auth = auth.Seq(chain...)
+		s.again = auth.Seq(again...)
 
 		// What it serves with, said once as `Plain` says itself where it is
 		// what serves: so that the log says which of the two this is.
@@ -850,10 +1170,9 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 		// request carries at most one and the order decides nothing but which
 		// answers a request carrying both. A cookie naming **nobody** does not
 		// fall through: it is a credential that is there and wrong.
-		control.Auth = auth.Seq(
-			s.Sessions.Handler(),
-			auth.Bearer(keys.Store(control.Ungated, nil)),
-		)
+		bearer := auth.Bearer(keys.Store(control.Ungated, nil))
+		control.Auth = auth.Seq(s.Sessions.Handler(), bearer)
+		control.again = auth.Seq(s.Sessions.Recheck(), bearer)
 	}
 
 	// Collecting expired delegations, attempts and links.
@@ -954,7 +1273,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 
 		// The trail's own policy, so that what it erases of somebody answers
 		// to the same holds the retention sweep does.
-		s.Spin = append(s.Spin, loop(prefix, "forget", forget.Sweep(s.Ent, c.Holder.ForgetAfter, p, content, s.Queue, c.Holder.Every)))
+		s.Spin = append(s.Spin, loop(prefix, "forget", forget.Sweep(s.Ent, s.Assets, c.Holder.ForgetAfter, p, content, s.Queue, c.Holder.Every)))
 	}
 
 	// And what somebody consented to, kept past them as proof for
@@ -978,7 +1297,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 				"after", c.Tenant.RestoreWithin, "alias held", c.Tenant.Hold())
 		}
 
-		s.Spin = append(s.Spin, loop(prefix, "tenants", forget.SweepTenants(s.Ent, s.Ungated, c.Tenant.RestoreWithin, c.Tenant.Hold(), p, content, s.Queue, c.Tenant.Every)))
+		s.Spin = append(s.Spin, loop(prefix, "tenants", forget.SweepTenants(s.Ent, s.Assets, s.Ungated, c.Tenant.RestoreWithin, c.Tenant.Hold(), p, content, s.Queue, c.Tenant.Every)))
 	}
 
 	if b != nil {
@@ -1003,6 +1322,8 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 		s.Spin = append(s.Spin, loop(prefix, "outbox", pd.Drain(client, b, c.Watch.Every())))
 	}
 
+	built = true
+
 	return s, nil
 }
 
@@ -1017,15 +1338,29 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 // payday gives its own (`payday.trail`, `payday.outbox`) are not kept: both
 // planes may have an outbox, and two loops of one name are refused before any
 // of them starts.
+//
+// And as the deployment's own: what a loop writes -- a sweep collecting what
+// has expired, a person forgotten when their window ran out -- nobody asked
+// for, so no hook is asked about it (`cmd/hook.go`, [owned]).
 func loop(prefix string, name string, s spin.Spinner) spin.Spinner {
 	if prefix == keys.PrefixTenant {
-		return spin.Called("roster."+name, s)
+		return spin.Called("roster."+name, owned{s})
 	}
 
-	return spin.Called("roster.control."+name, s)
+	return spin.Called("roster.control."+name, owned{s})
 }
 
-// Close gives back what this deployment holds, which is **both** planes.
+// owned is a loop whose writes are the deployment's own
+// (`bare.TrustAdmission`): where a hook is installed, a sweep's direct write
+// is one payday's guard would otherwise refuse, and nobody's frame is on it
+// for a hook to be told of.
+type owned struct{ spin.Spinner }
+
+func (o owned) Spin(ctx context.Context) error { return o.Spinner.Spin(bare.TrustAdmission(ctx)) }
+func (o owned) Unwrap() spin.Spinner           { return o.Spinner }
+
+// Close gives back what this deployment holds, which is **both** planes, and
+// the connection to a hook it asks (`cmd/hook.go`).
 //
 // `Build` is recursive, so a deployment that names a `control:` plane is two
 // servers with a database and a pool each. This was one line closing the outer
@@ -1040,11 +1375,26 @@ func loop(prefix string, name string, s spin.Spinner) spin.Spinner {
 // connection was taken: a different set every run, which reads exactly like a
 // flaky suite and is not one.
 //
-// Both are attempted and the first error is answered, rather than returning on
+// The broker is the third thing held, and was found the same way, in another
+// app's suite (lesomnus/payday#323): on `watch.broker: postgres` it is a
+// listener and a publisher with a connection each, outside the pool, and
+// nothing ended them. So the Watch is closed, and before the pool, as payday's
+// own scaffold does; a stream still open is cut as when the broker loses its
+// database. Each plane has its own, and closes its own.
+//
+// All are attempted and the first error is answered, rather than returning on
 // the first: a data plane that would not close is not a reason to leave the
 // control plane's connections held as well.
 func (s *Server) Close() error {
-	err := s.Db.Close()
+	err := s.Watch.Close()
+	if e := s.Db.Close(); err == nil {
+		err = e
+	}
+	if s.hook != nil {
+		if e := s.hook.Close(); err == nil {
+			err = e
+		}
+	}
 	if s.Control != nil {
 		if e := s.Control.Close(); err == nil {
 			err = e
@@ -1083,6 +1433,10 @@ func (s *Server) Grpc(ctx context.Context, c Config, opts ...grpc.ServerOption) 
 	h := s.Auth
 	if h == nil {
 		h = auth.Plain()
+	}
+	again := s.again
+	if again == nil {
+		again = h
 	}
 
 	// The rows an api-key identifier is checked against, which is what makes it
@@ -1137,20 +1491,23 @@ func (s *Server) Grpc(ctx context.Context, c Config, opts ...grpc.ServerOption) 
 
 	chain := grpcx.Serving(ctx, grpcx.WithDeadline(c.Server.CallTimeout())).
 		With(s.policyInterceptors()).
-		WithStream(AskedAgain(s.recheck, h, r, Public, policy)).
-		WithUnary(auth.InterceptorUnary(h, r, Public)).
-		WithStream(auth.InterceptorStream(h, r, Public)).
+		WithStream(AskedAgain(s.recheck, again, r, Public, policy)).
+		WithUnary(auth.InterceptorUnary(pd.App, h, r, Public)).
+		WithStream(auth.InterceptorStream(pd.App, h, r, Public)).
 		WithUnary(grpcx.LimitUnary(rate, gate.ByTenant(), pd.Cost)).
 		WithStream(grpcx.LimitStream(rate, gate.ByTenant())).
 		With(s.accessed().Interceptor()).
 		WithUnary(callingUnary()).
 		WithStream(callingStream()).
 		With(gate.Interceptor(policy)).
+		WithUnary(s.admitted()...).
 		With(s.Watch.Interceptor()).
 		WithUnary(grpcx.ClosedUnary(shut)).
 		WithStream(grpcx.ClosedStream(shut)).
 		WithUnary(Undeclared()).
+		With(NotByVerifier()).
 		WithUnary(Undated())
+	s.unary = grpcx.ChainUnary(chain.Unary)
 
 	// A certificate that cannot be read is a server that must not start, which
 	// is why this answers with an error: `GrpcOptions` reads the files
@@ -1178,19 +1535,26 @@ func (s *Server) Grpc(ctx context.Context, c Config, opts ...grpc.ServerOption) 
 	// reads and which is the one failure a client cannot tell from a quiet
 	// system.
 	//
-	// And the database beside it, narrowed by the same scope, for the two
-	// things the walled server cannot answer: whether somebody it no longer
-	// shows was erased where this caller may see, and whom a binding or a
-	// membership reached once it is erased (`server/sync`).
+	// And the database beside it, for the two things the walled server cannot
+	// answer: whether somebody it no longer shows was erased where this caller
+	// may see, narrowed by the same scope; and whom a row of the access model
+	// reached, erased or not, which is read through the tenant's wall alone.
+	// The person it reaches is then read through the whole narrowing, so a
+	// follower bound in a site hears of a grant made across the tenant to
+	// somebody it may ask about, and of nobody it may not (`server/sync`). And
+	// whose a name let go of was, narrowed by the same scope as an erased
+	// person, so that a tenant's names changing is heard by whoever could see
+	// the name.
 	app.RegisterSyncServiceServer(g, rostersync.Service(s.Walled, s.Watch,
-		rostersync.Erased(s.Ent, s.narrow), rostersync.Reaching(s.Ent, s.narrow)))
+		rostersync.Erased(s.Ent, s.narrow), rostersync.Reaching(s.Ent, pd.Wall()), rostersync.LettingGo(s.Ent, s.narrow)))
 
 	// A customer minting a key for themselves, which until now needed a shell
 	// on the box.
 	//
-	// Not on the control plane, which mints the other kind and registers its
-	// own `IssueService` after this -- see [Server.Keys], which is the one flag
-	// that tells the two apart because `Control == nil` cannot.
+	// The control plane serves the same service, by the same `Register`, and
+	// mints the other kind there: which kind is the stack's (`core.WithPrefix`),
+	// and [Server.Keys] is the one flag that tells the two planes apart because
+	// `Control == nil` cannot.
 	//
 	// The **walled** server, so `core.ApiKey.Add` runs both rules a key is held
 	// to: nobody hands out a method they do not hold, and nobody writes a way
@@ -1225,10 +1589,12 @@ func (s *Server) Grpc(ctx context.Context, c Config, opts ...grpc.ServerOption) 
 		vouch.WithKeys(s.Keyring), vouch.WithLeaving(mine), vouch.WithGate(s.policy())))
 
 	// What a front door asks before it knows anything, and therefore through
-	// the server the wall was never installed on. Neither RPC answers with a
-	// row -- one identifier or one provider name -- which is what keeps that
-	// from being a hole; `server/front` says it at length.
-	app.RegisterFrontServiceServer(g, front.New(s.Ungated))
+	// the server the wall was never installed on. No RPC answers with a row --
+	// one identifier, one provider name, or a tenant and a holder by
+	// identifier -- which is what keeps that from being a hole;
+	// `server/front` says it at length. And the database beside it, for the
+	// one question across every tenant, `WhoseAddress` ([Addressed]).
+	app.RegisterFrontServiceServer(g, front.New(s.Ungated, front.WithAddressed(Addressed(s.Ent))))
 
 	// And the door a **roster user** signs in at, where this deployment serves
 	// one. Registered rather than served-and-refusing: a method that answers no
@@ -1247,8 +1613,8 @@ func (s *Server) Grpc(ctx context.Context, c Config, opts ...grpc.ServerOption) 
 	}
 
 	// And what a caller is, in one round trip. None of its methods takes a
-	// subject, so none can be pointed at anybody else -- `Unlink` names a
-	// *which* and never a *whose*; see `server/me` and [aboutYourself].
+	// subject, so none can be pointed at anybody else; see `server/me` and
+	// [aboutYourself].
 	app.RegisterMeServiceServer(g, mine)
 
 	// What a token stands for, for a product app that was handed one.
@@ -1263,9 +1629,10 @@ func (s *Server) Grpc(ctx context.Context, c Config, opts ...grpc.ServerOption) 
 	// databases were separated for.
 	//
 	// `Ungated` for the reason `vouch.Verify` uses one: this is asked before
-	// anybody has been resolved, so there is no frame to narrow by, and the row
-	// is unreadable through the wall anyway -- `ApiKeyService`'s generated reads
-	// are shut a method at a time, because its `Get` answers with the verifier.
+	// anybody has been resolved, so there is no frame to narrow by. No read a
+	// caller has would do: `ApiKeyService/Get` and `/List` are served behind
+	// the gate and the wall, which ask for the person this is asked to find,
+	// answer no verifier, and refuse a key named by one ([NotByVerifier]).
 	pdpb.RegisterTokenServiceServer(g, keys.Service(s.Ungated))
 
 	return g, nil
@@ -1274,17 +1641,19 @@ func (s *Server) Grpc(ctx context.Context, c Config, opts ...grpc.ServerOption) 
 // register puts every service on the wire, and it is written out rather than
 // being `app.RegisterServer` because of the ones that are missing.
 //
-// `CredentialService`, `ApiKeyService` and `DelegationService` are not here.
-// Each has a generated `Get` that answers with whatever columns it was asked
-// for, and in all three cases one of them is a verifier -- a password hash, a
+// `SessionService`, `LinkService` and `ContinuationService` are not here, and
+// `CredentialService`, `ApiKeyService` and `DelegationService` are here for
+// their verbs. Each of the six has a generated `Get` that answers with whatever
+// columns it was asked for, and one of them is a verifier -- a password hash, a
 // key hash, the hash of a delegation, the digest of a session cookie, the
-// secret of a link, the secret of a continuation -- six services in all, and
-// every one of them holds a column declared `secret`. Serving any of them is
-// publishing that column to anybody the wall lets read a row. The rows still
-// exist and this app still reads them, in process, but there is no method on
-// this server that answers with one.
+// secret of a link, the secret of a continuation -- every one of them a column
+// declared `secret`. The first three are served by nothing: the rows exist and
+// this app reads them, in process, but there is no method on this server that
+// answers with one. Of the other three, `closed` shuts a credential's reads and
+// its `Add`, and a key's and a delegation's `Add`; their reads are served, and
+// the column is cleared out of every answer.
 //
-// For `DelegationService` this is the **only** control that closes it, and that
+// For the first three this is the **only** control that closes them, and that
 // is worth knowing before somebody adds a line here for tidiness.
 //
 // `closed` below now reaches a stream as well, because both interceptors are
@@ -1304,18 +1673,24 @@ func (s *Server) Grpc(ctx context.Context, c Config, opts ...grpc.ServerOption) 
 // in. The other arrangement -- serve everything, then take one away -- fails by
 // publishing something nobody meant to, and it fails silently.
 func Register(g grpc.ServiceRegistrar, s app.Server) {
-	// `CredentialService` is served for its overlays (`Set`, `Unlock`, `Enrol`), and
-	// its generated reads and raw `Add`/`Erase` are shut by method in
-	// `closed` -- so nothing on the wire answers with the `secret` column.
+	// `CredentialService` is served for its overlays (`Set`, `Issue`, `Unlock`,
+	// `Enrol`) and its `Erase`, and its generated reads and raw `Add` are shut
+	// by method in `closed` -- so nothing on the wire answers with the `secret`
+	// column.
 	app.RegisterCredentialServiceServer(g, s.Credential())
-	// `DelegationService`, like `CredentialService`, for its overlay (`Revoke`)
-	// -- its reads and raw writes are shut by method in `closed`, so nothing on
-	// the wire answers with the token column.
+	// `BadgeService` for its overlays (`Enrol`, `Unlock`, `Verify`) and its
+	// `Get`, `List` and `Erase`, which answer no verifier: the column is
+	// cleared out of every answer. Its raw `Add` is shut by method in
+	// `closed`, and its general writes with everybody's.
+	app.RegisterBadgeServiceServer(g, s.Badge())
+	// `DelegationService` for its overlays (`Revoke`, `Exchange`) and its
+	// `Get`, `List` and `Erase`, which answer no token: the column is cleared
+	// out of every answer. Its raw `Add` is shut by method in `closed`.
 	app.RegisterDelegationServiceServer(g, s.Delegation())
 	// `ApiKeyService` for its `Issue` overlay -- the mint `IssueService.IssueKey`
-	// was. Its raw `Add` and its general writes are shut by method in `closed`,
-	// on every port, so a key is made by `Issue` alone and the prefix it stamps
-	// is the stack's, not the caller's.
+	// was, and its `Get`, `List` and `Erase`. Its raw `Add` and its general
+	// writes are shut by method in `closed`, on every port, so a key is made by
+	// `Issue` alone and the prefix it stamps is the stack's, not the caller's.
 	app.RegisterApiKeyServiceServer(g, s.ApiKey())
 	app.RegisterTenantServiceServer(g, s.Tenant())
 	app.RegisterHostServiceServer(g, s.Host())
@@ -1352,11 +1727,64 @@ func Register(g grpc.ServiceRegistrar, s app.Server) {
 	app.RegisterSiteMembershipServiceServer(g, s.SiteMembership())
 	app.RegisterTeamMembershipServiceServer(g, s.TeamMembership())
 	app.RegisterAuditServiceServer(g, s.Audit())
-	app.RegisterOutboxServiceServer(g, s.Outbox())
+	// Not `OutboxService`: it has no method, and what keeps one tenant's
+	// writes from another's is that nothing serves it at all
+	// (`outbox.proto`). Registered, a release of payday that gave it a read
+	// would be served on every port by moving a pin.
 	// For its overlays (`Agree`, `Withdraw`, `Settled`) and its reads, which
 	// `server/core` narrows to the calling app's own. Its generated writes are
 	// shut by method in `closed`: a consent is never written as a row.
 	app.RegisterConsentServiceServer(g, s.Consent())
+}
+
+// Served is every method a port of this build registers, both planes and the
+// operators' port together: what [Register] puts on each, and the services
+// [Server.Grpc] and [Server.GrpcAdmin] put beside it. `s` is any server of the
+// stack, whose services are named and not called.
+//
+// It is what a role of roster's may name ([Serves]), and a list kept beside
+// the registrations rather than read off a listener, because a role is also
+// written where there is none -- at the box, and by what applies a file.
+// `TestWhatRosterServesIsWhatItsPortsRegister` holds the two to each other,
+// so a service registered tomorrow and not here fails there.
+func Served(s app.Server) []string {
+	var r registered
+	Register(&r, s)
+	for _, d := range []*grpc.ServiceDesc{
+		&app.SyncService_ServiceDesc,
+		&app.VouchService_ServiceDesc,
+		&app.FrontService_ServiceDesc,
+		&app.AuthService_ServiceDesc,
+		&app.MeService_ServiceDesc,
+		&pdpb.TokenService_ServiceDesc,
+	} {
+		r.RegisterService(d, nil)
+	}
+
+	slices.Sort(r)
+
+	return slices.Compact(r)
+}
+
+// registered is the methods a registration names, as a gRPC server would
+// dispatch them.
+type registered []string
+
+func (r *registered) RegisterService(d *grpc.ServiceDesc, _ any) {
+	for _, m := range d.Methods {
+		*r = append(*r, "/"+d.ServiceName+"/"+m.MethodName)
+	}
+	for _, m := range d.Streams {
+		*r = append(*r, "/"+d.ServiceName+"/"+m.StreamName)
+	}
+}
+
+// Serves is [core.Serves] over [Served]: whether a pattern covers one of the
+// methods this build serves.
+func Serves(methods []string) core.Serves {
+	return func(pattern string) bool {
+		return slices.ContainsFunc(methods, func(m string) bool { return frame.Covers(pattern, m) })
+	}
 }
 
 // closed is what this server does not answer at all.
@@ -1406,8 +1834,8 @@ func Register(g grpc.ServiceRegistrar, s app.Server) {
 // mean *not served*.
 func (s *Server) closed() func(method string) bool {
 	// `ApiKey.Add` takes a verifier from the caller, so serving it beside
-	// `IssueService` would be offering the thing `Issue` exists to stop: a key
-	// whose secret somebody else chose, in a prefix they picked.
+	// `Issue` would be offering the thing `Issue` exists to stop: a key whose
+	// secret somebody else chose, in a prefix they picked.
 	//
 	// `CredentialService` is registered for its verbs (`Set`, `Issue`,
 	// `Unlock`, `Enrol`, `Erase`), so the rest of it is shut one method at a
@@ -1419,14 +1847,17 @@ func (s *Server) closed() func(method string) bool {
 		app.CredentialService_List_FullMethodName,
 		app.CredentialService_Watch_FullMethodName,
 		app.CredentialService_Add_FullMethodName,
+		// `Badge.Add` takes a verifier from the caller, which would walk past
+		// the PIN's rule and the keyring: a badge is made by `Enrol`.
+		app.BadgeService_Add_FullMethodName,
 		// `Credential.Erase` is served: it answers with no verifier and takes
-		// none, and `server/core` gives it the rules it needs (a password is
-		// replaced and not removed; not the last way in).
+		// none, and `server/core` restricts password removal to the admin
+		// port and keeps the holder's last working sign-in method.
 		// `Delegation.Get`/`List`/`Erase` are served too: the token in `secret`
 		// is stripped on the way out like every other secret, and the layer
 		// holds them to `mayReach` on the row's holder. What stays closed is
 		// `Add` -- a caller-chosen token. `DelegationService` is registered
-		// for its `Revoke` overlay.
+		// for those reads and its `Revoke` and `Exchange` overlays.
 		app.DelegationService_Add_FullMethodName,
 		// `Consent` is a ledger: `Agree` and `Withdraw` add to it, stamping
 		// what a request must not say, and nothing changes or removes a row of
@@ -1525,32 +1956,54 @@ func Public(method string) bool {
 
 // Serve answers on `l` until the context is done.
 func (s *Server) Serve(ctx context.Context, c Config, l net.Listener) error {
+	c.Server.Keepalive = c.ServerKeepalive()
 	g, err := s.Grpc(ctx, c)
 	if err != nil {
 		return err
 	}
 
 	s.unbounded(ctx)
+	s.aged(ctx, c)
+	s.alone(ctx, c)
+	s.disks(ctx, c)
+	s.plain(ctx, c)
 
-	// The stops, collected rather than deferred one at a time.
+	// The stops, collected rather than deferred one at a time, and all of
+	// them under one deadline.
 	//
 	// A `defer` per listener runs them in series, and each waits up to
 	// [ShutdownGrace] -- so five listeners is five graces end to end, and the
-	// number that justifies the grace is `docker stop`'s ten seconds. Five of
-	// them is twenty-five, which is SIGKILL with four of the five never having
-	// been asked. Run together, the budget is the grace whatever a deployment
-	// opened.
-	var stops shutdown
+	// number that justifies the grace is `docker stop`'s ten seconds. So is a
+	// data plane stopped and waited for before the others begin, which is how
+	// a stream on it and one on the admin listener came to two graces. Every
+	// stop is begun at the signal, and every one is given the deadline [budget]
+	// fixed then: the budget is the grace whatever a deployment opened.
+	//
+	// Each plane is its gRPC server and what calls into it. A page's call
+	// reaches the gRPC server through the HTTP listener in front of it, and a
+	// `GracefulStop` closes such a call at once, where it lets one made over
+	// gRPC finish: so the HTTP listeners stop first, taking no new connection
+	// and answering what they hold, and the gRPC server is stopped once they
+	// have, in what is left of the same deadline.
+	var (
+		at    budget
+		stops shutdown
+		once  sync.Once
+	)
+	halt := func() { once.Do(stops.run) }
 	defer func() {
-		stops.run()
-		s.flushAccess(ctx)
+		halt()
+		s.FlushAccess(ctx)
 	}()
 
-	stop, err := s.serveHttp(ctx, c, g)
+	stopHttp, err := s.serveHttp(ctx, c, g)
 	if err != nil {
 		return err
 	}
-	stops.add(stop)
+
+	// The data plane's own, with the front doors this process runs beside it,
+	// which call into it as well.
+	stops.add(s.plane(&at, "grpc", g, stopHttp, s.frontsStopped))
 
 	var control *grpc.Server
 	if s.Control != nil {
@@ -1560,39 +2013,36 @@ func (s *Server) Serve(ctx context.Context, c Config, l net.Listener) error {
 		}
 	}
 
-	stopControl, err := s.serveControl(ctx, c, control)
-	if err != nil {
+	if err := s.serveControl(ctx, c, control); err != nil {
 		return err
 	}
-	stops.add(stopControl)
 
 	stopControlHttp, err := s.serveControlHttp(ctx, c, control)
 	if err != nil {
 		return err
 	}
-	stops.add(stopControlHttp)
+	stops.add(s.plane(&at, "control", control, stopControlHttp))
 
 	admin, err := s.GrpcAdmin(ctx, c)
 	if err != nil {
 		return err
 	}
 
-	stopAdmin, err := s.serveAdmin(ctx, c, admin)
-	if err != nil {
+	if err := s.serveAdmin(ctx, c, admin); err != nil {
 		return err
 	}
-	stops.add(stopAdmin)
 
 	stopAdminHttp, err := s.serveAdminHttp(ctx, c, admin)
 	if err != nil {
 		return err
 	}
-	stops.add(stopAdminHttp)
+	stops.add(s.plane(&at, "admin", admin, stopAdminHttp))
 
 	stopped := make(chan struct{})
 	go func() {
 		<-ctx.Done()
-		stopping(g)
+		at.deadline()
+		halt()
 		close(stopped)
 	}()
 
@@ -1606,10 +2056,15 @@ func (s *Server) Serve(ctx context.Context, c Config, l net.Listener) error {
 	return err
 }
 
-// flushAccess writes what each plane's access record holds once more, once
+// FlushAccess writes what each plane's access record holds once more, once
 // nothing answers: what the listeners answered while they drained is queued
 // after the writers' own last write, which they made as their loops stopped.
-func (s *Server) flushAccess(ctx context.Context) {
+// Within [ShutdownGrace], and what could not be written is said in the log.
+//
+// Exported for the other process that stops a server: one that carries
+// roster inside itself (`embedded.Roster.Close`), where the loop that writes
+// the record may never have run at all.
+func (s *Server) FlushAccess(ctx context.Context) {
 	last, cancel := context.WithTimeout(context.WithoutCancel(ctx), ShutdownGrace)
 	defer cancel()
 
@@ -1654,6 +2109,150 @@ func (v *shutdown) run() {
 	wg.Wait()
 }
 
+// budget is the one deadline every listener's stop is given: [ShutdownGrace]
+// from the first time a stop asks for it, which is the signal.
+//
+// One deadline and not one grace each, so that what a stop is given does not
+// depend on when it began: a listener that waits for another before it stops
+// its own server waits inside the budget rather than adding to it.
+type budget struct {
+	once  sync.Once
+	until time.Time
+}
+
+func (v *budget) deadline() time.Time {
+	v.once.Do(func() { v.until = time.Now().Add(ShutdownGrace) })
+
+	return v.until
+}
+
+// plane is the stop of one gRPC server and of what calls into it: each of
+// `before` together, and the server once they have all returned, under the
+// one deadline `at` holds.
+//
+// A nil server is a plane this deployment does not have, and its stop is
+// only the others'.
+func (s *Server) plane(at *budget, name string, g *grpc.Server, before ...func(context.Context)) func() {
+	return func() {
+		until := at.deadline()
+		ctx, cancel := context.WithDeadline(context.Background(), until)
+		defer cancel()
+
+		s.seen(name, until, false)
+		defer s.seen(name, until, true)
+
+		var wg sync.WaitGroup
+		for _, f := range before {
+			wg.Go(func() { f(ctx) })
+		}
+		wg.Wait()
+
+		if g != nil {
+			stopping(ctx, g)
+		}
+	}
+}
+
+// seen tells [Server.stopsSeen], where a test set it.
+func (s *Server) seen(listener string, until time.Time, stopped bool) {
+	if s.stopsSeen != nil {
+		s.stopsSeen(listener, until, stopped)
+	}
+}
+
+// Front runs `serve`, a front door this process runs beside the data plane,
+// and counts it until it returns, which a front door does once what it was
+// answering is answered ([ServeUntil]): the data plane's gRPC server, which
+// the front door calls, is not stopped under a request it still holds.
+//
+// Counted as this is called and not as `serve` begins, so that a stop that
+// comes before the goroutine has run still waits for it.
+func (s *Server) Front(serve func() error) func() error {
+	s.fronts.add()
+
+	return func() error {
+		defer s.fronts.done()
+
+		return serve()
+	}
+}
+
+// frontsStopped waits for the front doors counted by [Server.Front], and no
+// longer than ctx.
+func (s *Server) frontsStopped(ctx context.Context) { s.fronts.wait(ctx) }
+
+// doors is a count of what is running that a wait can be bounded on.
+//
+// Not a `sync.WaitGroup`, which may not be added to from zero while somebody
+// waits: a front door is counted after `Serve` has begun, and a signal may
+// come in between.
+type doors struct {
+	mu   sync.Mutex
+	n    int
+	none chan struct{}
+}
+
+func (v *doors) add() {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+
+	if v.n == 0 {
+		v.none = make(chan struct{})
+	}
+	v.n++
+}
+
+func (v *doors) done() {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+
+	v.n--
+	if v.n == 0 {
+		close(v.none)
+	}
+}
+
+func (v *doors) wait(ctx context.Context) {
+	v.mu.Lock()
+	if v.n == 0 {
+		v.mu.Unlock()
+		return
+	}
+	none := v.none
+	v.mu.Unlock()
+
+	select {
+	case <-none:
+	case <-ctx.Done():
+	}
+}
+
+// ServeUntil answers on `l` with `srv` until ctx is done, and then stops it as
+// every listener of roster's stops: it takes no new connection, a request in
+// flight is answered, and what is still open [ShutdownGrace] after the signal
+// is cut. It returns once that is so, and not as the listener closes.
+func ServeUntil(ctx context.Context, srv *http.Server, l net.Listener) error {
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		<-ctx.Done()
+
+		last, cancel := context.WithTimeout(context.WithoutCancel(ctx), ShutdownGrace)
+		defer cancel()
+		if srv.Shutdown(last) != nil {
+			_ = srv.Close()
+		}
+	}()
+
+	err := srv.Serve(l)
+	if !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	<-stopped
+
+	return nil
+}
+
 // ShutdownGrace is how long a stop waits for the calls that are still in
 // flight.
 //
@@ -1671,25 +2270,192 @@ func (v *shutdown) run() {
 // Five seconds, and a constant rather than a setting because the number that
 // decides this is somebody else's: `docker stop` waits ten and then sends
 // SIGKILL, so a longer grace is one nothing lives to use. A deployment that
-// wants its streams cut sooner has `keepalive.max_connection_age`, which says
-// something truer about a long-lived stream than a shutdown timeout does.
+// wants its streams cut sooner has `keepalive.max_connection_age` with
+// `keepalive.max_connection_age_grace` beside it, which says something truer
+// about a long-lived stream than a shutdown timeout does. The age alone ends no
+// stream that is open: gRPC waits for one as long as the grace says, which is
+// for ever where nothing does ([Server.aged]).
 //
 // Exported so that a test can say *bounded by what this app chose* rather than
 // by a number copied beside it, which is the whole claim.
 const ShutdownGrace = 5 * time.Second
 
-// stopping takes a server down, and does not wait forever to.
+// What the data plane's listener asks of an idle connection, and lets a
+// client ask, where `server.keepalive` says nothing of it: see
+// [Config.ServerKeepalive].
+const (
+	KeepaliveTime    = time.Minute
+	KeepaliveTimeout = 20 * time.Second
+	KeepaliveMinTime = 20 * time.Second
+)
+
+// ServerKeepalive is what the data plane's listener is built with of
+// `server.keepalive`: what the file says, and where it leaves the server's
+// own ping, its wait or the least interval a client is allowed unsaid,
+// [KeepaliveTime], [KeepaliveTimeout] and [KeepaliveMinTime].
 //
-// Graceful first, so a unary call in flight finishes and its caller gets an
-// answer rather than a broken connection. Hard after [ShutdownGrace], because
-// waiting on a stream that has no reason to end is not waiting, it is hanging.
+// gRPC's own are a ping after two hours and a client allowed one every five
+// minutes, and roster sends nothing on a sync stream nothing happens on. So a
+// follower could not tell a connection that died from a quiet tenant within
+// any number worth having, and one that asked more often than every five
+// minutes was hung up on, `too_many_pings`. These let a follower ask every
+// thirty seconds, which is what `docs/operating.md` tells it to dial with, and
+// have the server find a dead one within a minute and twenty seconds.
+//
+// Nothing is defaulted for an age or its grace, which are a deployment's to
+// choose ([Server.aged]). The control plane and the admin listener are left as
+// their files say: no follower holds a sync stream there.
+func (c Config) ServerKeepalive() config.KeepaliveConfig {
+	k := c.Server.Keepalive
+	if k.Time == 0 {
+		k.Time = KeepaliveTime
+	}
+	if k.Timeout == 0 {
+		k.Timeout = KeepaliveTimeout
+	}
+	if k.MinTime == 0 {
+		k.MinTime = KeepaliveMinTime
+	}
+
+	return k
+}
+
+// aged says, where it is so, that a listener's `keepalive.max_connection_age`
+// has no `max_connection_age_grace` beside it, and so ends no stream that is
+// open: gRPC asks the client to move and waits for what is in flight as long
+// as the grace says, which is for ever where nothing does. A sync stream is in
+// flight for as long as its follower holds it, so an age alone moves no
+// follower to a new replica.
+//
+// Said rather than defaulted: how long a stream may be cut short for a
+// connection's age is the deployment's to choose. By `serve` as it starts, as
+// [Server.unbounded] is.
+func (s *Server) aged(ctx context.Context, c Config) {
+	for _, v := range []struct {
+		key string
+		k   config.KeepaliveConfig
+	}{
+		{"server", c.Server.Keepalive},
+		{"control", c.Control.Keepalive},
+		{"admin", c.Admin.Keepalive},
+	} {
+		if v.k.MaxConnectionAge <= 0 || v.k.MaxConnectionAgeGrace > 0 {
+			continue
+		}
+
+		log.From(ctx).WarnContext(ctx, fmt.Sprintf("%s.keepalive.max_connection_age is said and "+
+			"%s.keepalive.max_connection_age_grace is not, so a connection that reaches its age ends no stream that is open on it: "+
+			"gRPC waits for one for ever, and a follower of the sync stream is never moved. "+
+			"Say how long a stream is given once its connection is that old", v.key, v.key))
+	}
+}
+
+// plain says, where it is so, that a listener block says `tls:` and an
+// `http.addr`, and the second is plain: `tls:` is the block's gRPC listener's
+// alone. Right for a proxy in front that holds the certificate, so said and
+// not refused; a block whose certificate is asked of every caller is refused
+// ([Config.Meant]). By `serve` as it starts, as [Server.unbounded] is.
+func (s *Server) plain(ctx context.Context, c Config) {
+	for _, b := range c.listeners() {
+		if !b.Tls.Active() || b.Http.Addr == "" {
+			continue
+		}
+		if b.key != "server" && !c.Control.Serves() {
+			continue
+		}
+
+		log.From(ctx).WarnContext(ctx, fmt.Sprintf("%[1]s.tls is %[1]s.addr's alone, and %[1]s.http.addr is plain: "+
+			"what it answers travels in the clear unless a proxy in front of it holds a certificate", b.key))
+	}
+}
+
+// alone says, where it is so, that a plane's broker publishes inside the
+// process while the lease shares the loops among several: `watch.broker:
+// memory` beside `spin.lease: postgres`, or any lease but `local` and `none`.
+// The file says one process and several at once, and under it a follower of
+// one replica hears nothing written at another, on a stream that looks open.
+//
+// Both planes, in one line: the control plane's broker is a setting of its own
+// (`control.watch.broker`), named where it is the one, and a control plane
+// that left it unsaid took the data plane's, which `watch.broker` names.
+//
+// Said and not refused: one process may hold a lease of several, and is right
+// to while it is one. By `serve` as it starts, as [Server.unbounded] is; the
+// box asks [Server.HearsOnlyItself] of its own.
+func (s *Server) alone(ctx context.Context, c Config) {
+	switch c.Spin.Lease {
+	case "", config.LeaseLocal, config.LeaseNone:
+		return
+	}
+
+	said := []string{}
+	if s.HearsOnlyItself() {
+		said = append(said, "watch.broker")
+	}
+	if s.Control != nil && s.Control.HearsOnlyItself() && c.Control.Watch.Broker != "" {
+		said = append(said, "control.watch.broker")
+	}
+	if len(said) == 0 {
+		return
+	}
+
+	log.From(ctx).WarnContext(ctx, fmt.Sprintf("%s %q and spin.lease is %q, which shares the loops among several processes: "+
+		"a follower of the sync stream, and of any Watch, hears only the process it is connected to. "+
+		"Name a broker every process hears (postgres), or run one process",
+		strings.Join(said, " and ")+map[bool]string{true: " are", false: " is"}[len(said) > 1], config.BrokerMemory, c.Spin.Lease))
+}
+
+// disks says, where it may be so, that the trail is written to a directory of
+// this process's own disk by a loop several processes share.
+//
+// `audit.archive`, `audit.checkpoints.dir` and a `store:` witness are paths,
+// and the pass that moves lines of the trail out of the database into them
+// runs in whichever process holds its lease. With a disk each, the next holder
+// writes into its own directory: it finds the archive is not what its manifest
+// says, and goes on, and the trail is then in two places of which neither
+// verifies. Said and not refused, as [Server.alone] is, since roster cannot see
+// whether a path is one every process mounts -- which is what it has to be.
+func (s *Server) disks(ctx context.Context, c Config) {
+	switch c.Spin.Lease {
+	case "", config.LeaseLocal, config.LeaseNone:
+		return
+	}
+
+	said := []string{}
+	if c.Audit.Archive != "" {
+		said = append(said, "audit.archive")
+	}
+	if c.Audit.Checkpoints.Dir != "" {
+		said = append(said, "audit.checkpoints.dir")
+	}
+	if slices.ContainsFunc(c.Audit.Checkpoints.Witnesses, func(v string) bool { return strings.HasPrefix(v, "store:") }) {
+		said = append(said, "audit.checkpoints.witnesses")
+	}
+	if len(said) == 0 {
+		return
+	}
+
+	log.From(ctx).WarnContext(ctx, fmt.Sprintf("%s a directory on this process's disk and spin.lease is %q, which shares the loops among several processes: "+
+		"the trail's pass writes to it in whichever process holds its lease. "+
+		"Make each one directory every process mounts, or run one process",
+		strings.Join(said, ", ")+map[bool]string{true: " are each", false: " is"}[len(said) > 1], c.Spin.Lease))
+}
+
+// stopping takes a server down, and does not wait past ctx's deadline to.
+//
+// Graceful first, so a call made over gRPC that is in flight finishes and its
+// caller gets an answer rather than a broken connection. A call that came
+// through an HTTP listener is not among them -- `GracefulStop` closes those at
+// once -- which is why [Server.plane] stops the HTTP listeners in front of `g`
+// before it calls this. Hard at the deadline, because waiting on a stream that
+// has no reason to end is not waiting, it is hanging.
 //
 // `Stop` beside a `GracefulStop` already in flight is what unblocks it: it
 // closes the transports out from under the handlers, the connections drain, and
 // the graceful call returns -- which is why the goroutine is still waited for
 // rather than abandoned. Anything left running after this is running under a
 // process that is on its way out anyway.
-func stopping(g *grpc.Server) {
+func stopping(ctx context.Context, g *grpc.Server) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -1698,7 +2464,7 @@ func stopping(g *grpc.Server) {
 
 	select {
 	case <-done:
-	case <-time.After(ShutdownGrace):
+	case <-ctx.Done():
 		g.Stop()
 		<-done
 	}
@@ -1758,7 +2524,7 @@ func (s *Server) accessed() access.Config {
 // that is a channel. It was briefly not, and then the one registration that
 // makes this port worth opening was reachable only by opening it.
 func (s *Server) GrpcControl(ctx context.Context, c Config, opts ...grpc.ServerOption) (*grpc.Server, error) {
-	g, err := s.Control.Grpc(ctx, Config{Server: c.Control.ServerConfig}, opts...)
+	g, err := s.Control.Grpc(ctx, Config{Server: ServerConfig{ServerConfig: c.Control.ServerConfig}}, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1790,46 +2556,46 @@ func (s *Server) GrpcControl(ctx context.Context, c Config, opts ...grpc.ServerO
 // them is any customer's business.
 //
 // It is roster again, so it is the same `Grpc` with the same chain: the wall,
-// the gate, the trail. What differs is which database is behind it and one
-// registration, since `ApiKeyService` is the whole point of the port and is
-// closed on the other one.
-func (s *Server) serveControl(ctx context.Context, c Config, g *grpc.Server) (func(), error) {
+// the gate, the trail. What differs is which database is behind it: the
+// `ApiKeyService` here, as on every server (`Register`), mints and reads the
+// deployment's own keys, an `rk_`, where the data plane's are a tenant's.
+//
+// Its stop is `Serve`'s, with the listener in front of it, under the one
+// deadline: this port serves the same watchable services, so a console with a
+// stream open would otherwise hold the whole shutdown.
+func (s *Server) serveControl(ctx context.Context, c Config, g *grpc.Server) error {
 	if !c.Control.Answers() || g == nil {
-		return func() {}, nil
+		return nil
 	}
 
 	l, err := Listen(ctx, c.Control.Addr)
 	if err != nil {
-		return nil, err
+		return err
 	}
 
 	go func() { _ = g.Serve(l) }()
 
 	log.From(ctx).InfoContext(ctx, "control", slog.String("addr", l.Addr().String()))
 
-	// Bounded like the one above, and for the same reason: this port serves the
-	// same watchable services, so a console with a stream open would otherwise
-	// hold the whole shutdown -- from a `defer`, after the data plane had
-	// already stopped and with nothing left to report it.
-	return func() { stopping(g) }, nil
+	return nil
 }
 
 // serveAdmin is where an operator administers customers; see `admin.go`.
-func (s *Server) serveAdmin(ctx context.Context, c Config, g *grpc.Server) (func(), error) {
+func (s *Server) serveAdmin(ctx context.Context, c Config, g *grpc.Server) error {
 	if c.Admin.Addr == "" || g == nil {
-		return func() {}, nil
+		return nil
 	}
 
 	l, err := Listen(ctx, c.Admin.Addr)
 	if err != nil {
-		return nil, err
+		return err
 	}
 
 	go func() { _ = g.Serve(l) }()
 
 	log.From(ctx).InfoContext(ctx, "admin", slog.String("addr", l.Addr().String()))
 
-	return func() { stopping(g) }, nil
+	return nil
 }
 
 // serveHttp is the second listener, for whatever cannot speak gRPC -- which is
@@ -1842,10 +2608,37 @@ func (s *Server) serveAdmin(ctx context.Context, c Config, g *grpc.Server) (func
 // And it is where the **user console** is served, at `/`, beside the RPCs it
 // calls: a roster user signs in here, the wall narrows them to their own
 // tenant, and which tenant that is comes from the name they arrived at. See
-// [Config.UserConsole], which is refused unless `sign_in.enabled` puts the door
+// [ServerConfig.Console], which is refused unless `sign_in.enabled` puts the door
 // on this listener.
-func (s *Server) serveHttp(ctx context.Context, c Config, g *grpc.Server) (func(), error) {
-	return s.http(ctx, "http", c.Server.Http, g, ConsoleMount(c.UserConsole))
+func (s *Server) serveHttp(ctx context.Context, c Config, g *grpc.Server) (func(context.Context), error) {
+	return s.http(ctx, "http", c.Server.Http, func() (*web.Mux, error) { return s.Http(ctx, c, g) })
+}
+
+// Http is what `server.http` serves: `g` to a browser, and the user console
+// at `/`.
+//
+// A method of its own, apart from [Server.serveHttp], so that a test can
+// serve what a deployment serves rather than a mux of its own. Called after
+// [Server.Grpc] made `g`.
+//
+// And a person's picture, at [PortraitsPath], as the walled plane's
+// `HolderService/Portrait` through this listener's chain (`portrait.go`).
+// No file handler of payday's: nothing uploads a file to roster, and every
+// file roster keeps is a picture, served by the route of the person it is
+// of -- a door that handed bytes to whoever sees a tenant and knows a digest
+// is not one a picture of somebody should be behind.
+func (s *Server) Http(ctx context.Context, c Config, g *grpc.Server) (*web.Mux, error) {
+	h, err := web.New(c.Server.ServerConfig, g)
+	if err != nil {
+		return nil, err
+	}
+	if err := mountPortraits(h, portraits(ctx, s.unary, s.Walled.Holder()), "server.console.dir", c.Server.Console.Dir); err != nil {
+		return nil, err
+	}
+
+	ConsoleMount(c.Server.Console)(h)
+
+	return h, nil
 }
 
 // serveControlHttp is the control plane's own browser surface.
@@ -1853,12 +2646,29 @@ func (s *Server) serveHttp(ctx context.Context, c Config, g *grpc.Server) (func(
 // The first console is this one: who runs the deployment, which services call
 // it, what each key may do. All of that is here and none of it is on either of
 // the other two ports.
-func (s *Server) serveControlHttp(ctx context.Context, c Config, g *grpc.Server) (func(), error) {
+func (s *Server) serveControlHttp(ctx context.Context, c Config, g *grpc.Server) (func(context.Context), error) {
 	if g == nil {
-		return func() {}, nil
+		return func(context.Context) {}, nil
 	}
 
-	return s.http(ctx, "control.http", c.Control.Http, g)
+	return s.http(ctx, "control.http", c.Control.Http, func() (*web.Mux, error) { return s.ControlHttp(ctx, c, g) })
+}
+
+// ControlHttp is what `control.http` serves: the control plane's `g` to a
+// browser, and an operator's picture at [PortraitsPath], as that plane's
+// `HolderService/Portrait` through that plane's chain. Called after
+// [Server.GrpcControl] made `g`. It serves no page, so there is no console
+// for the route to shadow.
+func (s *Server) ControlHttp(ctx context.Context, c Config, g *grpc.Server) (*web.Mux, error) {
+	h, err := web.New(c.Control.ServerConfig, g)
+	if err != nil {
+		return nil, err
+	}
+	if err := mountPortraits(h, portraits(ctx, s.Control.unary, s.Control.Walled.Holder()), "control", ""); err != nil {
+		return nil, err
+	}
+
+	return h, nil
 }
 
 // ConsoleMount mounts the built page at `/`, beside the RPCs it calls.
@@ -1919,20 +2729,44 @@ func ConsoleMount(c ConsoleConfig) func(*web.Mux) {
 // A second listener rather than a route on the first, because both servers
 // register `roster.HolderService` and a transcoder routes by the method's own
 // path. There is nowhere to put a prefix that the name does not already occupy.
-func (s *Server) serveAdminHttp(ctx context.Context, c Config, g *grpc.Server) (func(), error) {
+func (s *Server) serveAdminHttp(ctx context.Context, c Config, g *grpc.Server) (func(context.Context), error) {
 	if g == nil {
-		return func() {}, nil
+		return func(context.Context) {}, nil
 	}
 
-	return s.http(ctx, "admin.http", c.Admin.Http, g, ConsoleMount(c.Admin.Console))
+	return s.http(ctx, "admin.http", c.Admin.Http, func() (*web.Mux, error) { return s.AdminHttp(ctx, c, g) })
 }
 
-func (s *Server) http(ctx context.Context, name string, c config.HttpConfig, g *grpc.Server, mounts ...func(*web.Mux)) (func(), error) {
+// AdminHttp is what `admin.http` serves: the admin port's `g` to a browser,
+// a customer's person's picture at [PortraitsPath] -- the data plane's,
+// behind the operator's session, through the admin port's own chain and the
+// stack its `g` was handed -- and the admin console at `/`. Called after
+// [Server.GrpcAdmin] made `g`.
+func (s *Server) AdminHttp(ctx context.Context, c Config, g *grpc.Server) (*web.Mux, error) {
+	h, err := web.New(c.Admin.ServerConfig, g)
+	if err != nil {
+		return nil, err
+	}
+	if err := mountPortraits(h, portraits(ctx, s.adminUnary, s.adminServed.Holder()), "admin.console.dir", c.Admin.Console.Dir); err != nil {
+		return nil, err
+	}
+	ConsoleMount(c.Admin.Console)(h)
+
+	return h, nil
+}
+
+// http opens a listener's browser surface, `mux`, at `c.addr`, and nothing
+// unless the address is written down.
+//
+// `mux` is made from the whole block of the listener whose `g` it forwards
+// to, and not its `http` alone: `web.New` reads `max_recv_msg_size` from it,
+// so that the listener reads no more of a call than that server takes.
+func (s *Server) http(ctx context.Context, name string, c config.HttpConfig, mux func() (*web.Mux, error)) (func(context.Context), error) {
 	if !c.Serves() {
-		return func() {}, nil
+		return func(context.Context) {}, nil
 	}
 
-	h, err := web.New(c, g)
+	h, err := mux()
 	if err != nil {
 		return nil, err
 	}
@@ -1954,11 +2788,9 @@ func (s *Server) http(ctx context.Context, name string, c config.HttpConfig, g *
 	// documented and pinned rather than removed.
 	//
 	// Whatever a listener serves over HTTP now is a service registered on its
-	// own `g`, and there is nowhere for a second answer to hide.
-
-	for _, mount := range mounts {
-		mount(h)
-	}
+	// own `g`, or a page, or a person's picture -- a call of `g`'s own method
+	// through `g`'s chain (`portrait.go`) -- and there is nowhere for a second
+	// answer to hide.
 
 	l, err := Listen(ctx, c.Addr)
 	if err != nil {
@@ -1974,7 +2806,18 @@ func (s *Server) http(ctx context.Context, name string, c config.HttpConfig, g *
 
 	log.From(ctx).InfoContext(ctx, name, slog.String("addr", l.Addr().String()))
 
-	return func() { srv.Close() }, nil
+	// `Shutdown` and not `Close`: no new connection is taken, and a call in
+	// flight is answered, as one over gRPC is. What is still open at the
+	// deadline -- a stream, which never ends on its own -- is cut.
+	return func(ctx context.Context) {
+		until, _ := ctx.Deadline()
+		s.seen(name, until, false)
+		defer s.seen(name, until, true)
+
+		if srv.Shutdown(ctx) != nil {
+			_ = srv.Close()
+		}
+	}, nil
 }
 
 // Arrived carries the name a browser came in on into the request's headers, so
@@ -2082,3 +2925,8 @@ func contentOf(a config.AuditConfig) config.AuditConfig {
 
 	return out
 }
+
+// Contents is what this plane's trail keeps of each kind's rows, for what is
+// written on the trail by something other than the recorder: a migration's
+// own writes (`server/carry`).
+func (s *Server) Contents() audit.Contents { return s.contents }

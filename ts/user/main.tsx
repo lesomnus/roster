@@ -1,3 +1,5 @@
+import { Button, ButtonAnchor, Section } from '@lesomnus/nox'
+import { Field, Form } from '#lib/presentation.js'
 /**
  * Where the user console starts.
  *
@@ -9,7 +11,7 @@
  * @module
  */
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import { Code, ConnectError, createClient, type Client, type Transport } from '@connectrpc/connect'
 import { createConnectTransport } from '@connectrpc/connect-web'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -23,12 +25,15 @@ import { MeService } from '#gen/app/me_pb.js'
 import { events } from '#gen/events.js'
 import { caller, type Caller } from '#lib/caller.js'
 import { writes, type Writes } from '#lib/client.js'
+import { PicturesFrom, type Pictures } from '#lib/picture.js'
 import { Devtools } from '#lib/devtools.js'
 import { go } from '#lib/route.js'
 import type { Progress, Sandbox } from '#lib/sandbox.js'
 import { letGo, nobody, open, stillHere } from '#lib/store.js'
 import { left, Second, type Left } from '#lib/second.js'
 import { Page } from './page.js'
+import { AppUI } from '#lib/presentation.js'
+import '@lesomnus/nox/styles.css'
 import '#lib/style.css'
 
 /**
@@ -50,6 +55,13 @@ import '#lib/style.css'
  */
 const ADDR: string =
 	import.meta.env['VITE_ADDR'] ?? (import.meta.env.DEV ? 'http://localhost:8080' : location.origin)
+
+/**
+ * Where pictures are read from (`#lib/picture.js`): the route on the listener
+ * the RPCs are on, which the browser sends the session's cookie to; and in the
+ * sandbox, which has no listener, the call.
+ */
+const pictures: Pictures = import.meta.env['VITE_SANDBOX'] === undefined ? { route: ADDR } : { call: true }
 
 const root = createRoot(document.getElementById('root') as HTMLElement)
 
@@ -91,8 +103,30 @@ async function connect(): Promise<Transport> {
 	// The **walled** data plane, which is what a deployment serves on
 	// `server.http` and the only server this page talks to. The default entry
 	// point is the control plane, where a roster user has no row at all.
-	return sandbox.dial('drpcUser')
+	const transport = sandbox.dial('drpcUser')
+
+	// Signed in as contoso's administrator, whom the sandbox seeds, where the
+	// flag asks for it: the call the form makes, once, before the form would
+	// be drawn. Written with a dot so a build without the flag leaves the
+	// import out (`#lib/sandbox-seeded.ts`).
+	if (import.meta.env.VITE_SANDBOX_SIGNED_IN !== undefined) {
+		const { signInAsSeeded } = await import('#lib/sandbox-seeded.js')
+		await signInAsSeeded(transport).catch((e: unknown) => {
+			console.error('sign-in refused:', e)
+			refusedAtOpen = { e }
+		})
+	}
+
+	return transport
 }
+
+/**
+ * What the sign-in the sandbox made as the page opened was refused with, for
+ * the form to say as it says a typed one's; null where there was none or it
+ * was not refused. Said on the first form alone: a sign-out after it shows
+ * the form as it is.
+ */
+let refusedAtOpen: { e: unknown } | null = null
 
 /**
  * booting draws where the sandbox has got to, because a hundred megabytes
@@ -100,9 +134,9 @@ async function connect(): Promise<Transport> {
  */
 function booting(p: Progress): void {
 	root.render(
-		<StrictMode>
+		<StrictMode><AppUI>
 			<Booting at={p} />
-		</StrictMode>,
+		</AppUI></StrictMode>,
 	)
 }
 
@@ -192,8 +226,27 @@ interface Offers {
 	frontDoor: string
 }
 
-function SignIn(props: { onDone: () => void; said?: string | undefined }): React.ReactNode {
-	const [bad, setBad] = useState(false)
+/**
+ * refusal is what the form says for a refused sign-in: where the people at a
+ * typed address sign in, where the tenant says its domains' people sign in
+ * through their domain's connection only -- roster's sentence, said instead of
+ * "no", since no password was checked (`server/console`, `SignIn`) -- and
+ * otherwise "no". Nothing about anybody: it is the same for every address of
+ * the domain.
+ */
+function refusal(e: unknown): { bad: boolean; routed: string | null } {
+	const c = ConnectError.from(e)
+	if (c.code === Code.FailedPrecondition) return { bad: false, routed: c.rawMessage.replace(/^(alias|address): /, '') }
+
+	return { bad: true, routed: null }
+}
+
+function SignIn(props: { onDone: () => void; said?: string | undefined; refused?: { e: unknown } | undefined }): React.ReactNode {
+	// A refusal the page met before the form was drawn is said as one typed
+	// here is, with the reason already where `refused` below puts it.
+	const first = props.refused === undefined ? { bad: false, routed: null } : refusal(props.refused.e)
+	const [bad, setBad] = useState(first.bad)
+	const [routed, setRouted] = useState<string | null>(first.routed)
 
 	// What a right password left to prove, for somebody who has more than one:
 	// the second form is drawn from it, and a wrong answer there is the first
@@ -205,13 +258,16 @@ function SignIn(props: { onDone: () => void; said?: string | undefined }): React
 		// where somebody developing this looks.
 		console.error('sign-in refused:', e)
 		setMore(null)
-		setBad(true)
+		const r = refusal(e)
+		setBad(r.bad)
+		setRouted(r.routed)
 	}
 	const answered = (v: Parameters<typeof left>[0]): void => {
 		const m = left(v)
 		if (m === null) return props.onDone()
 
 		setBad(false)
+		setRouted(null)
 		setMore(m)
 	}
 
@@ -288,35 +344,39 @@ function SignIn(props: { onDone: () => void; said?: string | undefined }): React
 				(`server/vouch/vouch.go`).
 			*/}
 			{offers.password && (
-				<form
+				<Form
 					onSubmit={(e) => {
 						e.preventDefault()
 
 						const f = new FormData(e.currentTarget)
+						// An address where what was typed has an `@`, which no
+						// alias does, and an alias where it has none: a person
+						// signs in by a proved address of theirs
+						// (`docs/usage/ways-in.md`), here as at a front door.
+						const who = String(f.get('alias') ?? '').trim()
 						void auth
 							.signIn({
-								alias: String(f.get('alias') ?? ''),
-								password: String(f.get('password') ?? ''),
+								...(who.includes('@') ? { address: who } : { alias: who }),
+								secret: new TextEncoder().encode(String(f.get('password') ?? '')),
 							})
 							.then(answered)
 							.catch(refused)
 					}}
 				>
-					<label>
-						who
-						<input name="alias" autoFocus />
-					</label>
-					<label>
-						password
-						<input name="password" type="password" />
-					</label>
-					<button type="submit">sign in</button>
+					<Field label="who" name="alias" autoFocus />
+					<Field label="password" name="password" type="password" />
+					<Button type="submit">sign in</Button>
 
 					{/* One answer however it was wrong. Which of "no such person",
 					    "wrong password" and "locked" it was is an oracle, and the
 					    lockout in `server/vouch` is what makes guessing expensive. */}
 					{bad && <p className="bad">no</p>}
-				</form>
+					{routed !== null && (
+						<p className="bad" role="alert">
+							{routed}
+						</p>
+					)}
+				</Form>
 			)}
 
 			{/* After the form and under a rule, as `#lib/signin.tsx` draws them
@@ -326,15 +386,15 @@ function SignIn(props: { onDone: () => void; said?: string | undefined }): React
 			{offers.password && doors.length > 0 && <p className="or">or</p>}
 
 			{doors.length > 0 && (
-				<section className="providers">
+				<Section className="providers">
 					{doors.map((p) => (
-						<a key={p.name} className="button" href={through(p.name)}>
+						<ButtonAnchor key={p.name} className="button" href={through(p.name)}>
 							<span className="mark" aria-hidden="true" />
 							<span className="with">sign in with</span>
 							<span className="who">{p.name}</span>
-						</a>
+						</ButtonAnchor>
 					))}
-				</section>
+				</Section>
 			)}
 
 			{!offers.password && doors.length === 0 && (
@@ -385,9 +445,9 @@ async function run(transport: Transport): Promise<void> {
 
 	const ungated = ungatedTransport()
 
-	const draw = (app: App, signedIn: boolean, out: () => void, said?: string): void => {
+	const draw = (app: App, signedIn: boolean, out: () => void, said?: string, refused?: { e: unknown }): void => {
 		root.render(
-			<StrictMode>
+			<StrictMode><AppUI><PicturesFrom.Provider value={pictures}>
 				<Provider app={app}>
 					<Shell
 						signedIn={signedIn}
@@ -396,9 +456,10 @@ async function run(transport: Transport): Promise<void> {
 						writes={writes(transport)}
 						{...(ungated !== undefined ? { ungated } : {})}
 						said={said}
+						refused={refused}
 					/>
 				</Provider>
-			</StrictMode>,
+			</PicturesFrom.Provider></AppUI></StrictMode>,
 		)
 	}
 
@@ -432,7 +493,11 @@ async function run(transport: Transport): Promise<void> {
 		}
 		if (identity === null) {
 			calls?.drop()
-			return draw(nobody(transport), false, () => {}, said)
+			// And what the sign-in made as the page opened was refused with,
+			// the once it is drawn.
+			const refused = refusedAtOpen ?? undefined
+			refusedAtOpen = null
+			return draw(nobody(transport), false, () => {}, said, refused)
 		}
 
 		const app = await open(transport, { name: 'roster', identity }, calls !== null)
@@ -484,13 +549,14 @@ function Shell(props: {
 	writes: Writes
 	ungated?: Transport | undefined
 	said?: string | undefined
+	refused?: { e: unknown } | undefined
 }): React.ReactNode {
 	return (
 		<>
 			{props.signedIn ? (
 				<Page onSignOut={props.onSignOut} writes={props.writes} />
 			) : (
-				<SignIn onDone={props.onSignIn} said={props.said} />
+				<SignIn onDone={props.onSignIn} said={props.said} refused={props.refused} />
 			)}
 			<Devtools {...(props.ungated !== undefined ? { ungated: props.ungated } : {})} />
 		</>

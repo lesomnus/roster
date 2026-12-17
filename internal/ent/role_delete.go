@@ -6,10 +6,11 @@ import (
 	"context"
 
 	"github.com/lesomnus/roster/internal/ent/predicate"
-	"github.com/lesomnus/roster/internal/ent/role"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
+
+	entrole "github.com/lesomnus/roster/internal/ent/role"
 )
 
 // RoleDelete is the builder for deleting a Role entity.
@@ -40,7 +41,7 @@ func (_d *RoleDelete) ExecX(ctx context.Context) int {
 }
 
 func (_d *RoleDelete) sqlExec(ctx context.Context) (int, error) {
-	_spec := sqlgraph.NewDeleteSpec(role.Table, sqlgraph.NewFieldSpec(role.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewDeleteSpec(entrole.Table, sqlgraph.NewFieldSpec(entrole.FieldId, field.TypeUuid))
 	if ps := _d.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -74,7 +75,7 @@ func (_d *RoleDeleteOne) Exec(ctx context.Context) error {
 	case err != nil:
 		return err
 	case n == 0:
-		return &NotFoundError{role.Label}
+		return &NotFoundError{entrole.Label}
 	default:
 		return nil
 	}

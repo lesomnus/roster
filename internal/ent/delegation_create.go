@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/delegation"
-	"github.com/lesomnus/roster/internal/ent/holder"
+	entdelegation "github.com/lesomnus/roster/internal/ent/delegation"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -36,22 +36,22 @@ func (_c *DelegationCreate) SetSecret(v []byte) *DelegationCreate {
 	return _c
 }
 
-// SetIssuer sets the "issuer" field.
-func (_c *DelegationCreate) SetIssuer(v []byte) *DelegationCreate {
-	_c.mutation.SetIssuer(v)
+// SetIssuedTo sets the "issued_to" field.
+func (_c *DelegationCreate) SetIssuedTo(v []byte) *DelegationCreate {
+	_c.mutation.SetIssuedTo(v)
 	return _c
 }
 
-// SetDateExpires sets the "date_expires" field.
-func (_c *DelegationCreate) SetDateExpires(v time.Time) *DelegationCreate {
-	_c.mutation.SetDateExpires(v)
+// SetDateExpired sets the "date_expired" field.
+func (_c *DelegationCreate) SetDateExpired(v time.Time) *DelegationCreate {
+	_c.mutation.SetDateExpired(v)
 	return _c
 }
 
-// SetNillableDateExpires sets the "date_expires" field if the given value is not nil.
-func (_c *DelegationCreate) SetNillableDateExpires(v *time.Time) *DelegationCreate {
+// SetNillableDateExpired sets the "date_expired" field if the given value is not nil.
+func (_c *DelegationCreate) SetNillableDateExpired(v *time.Time) *DelegationCreate {
 	if v != nil {
-		_c.SetDateExpires(*v)
+		_c.SetDateExpired(*v)
 	}
 	return _c
 }
@@ -161,8 +161,8 @@ func (_c *DelegationCreate) check() error {
 	if _, ok := _c.mutation.Secret(); !ok {
 		return &ValidationError{Name: "secret", err: errors.New(`ent: missing required field "Delegation.secret"`)}
 	}
-	if _, ok := _c.mutation.Issuer(); !ok {
-		return &ValidationError{Name: "issuer", err: errors.New(`ent: missing required field "Delegation.issuer"`)}
+	if _, ok := _c.mutation.IssuedTo(); !ok {
+		return &ValidationError{Name: "issued_to", err: errors.New(`ent: missing required field "Delegation.issued_to"`)}
 	}
 	if _, ok := _c.mutation.DateUpdated(); !ok {
 		return &ValidationError{Name: "date_updated", err: errors.New(`ent: missing required field "Delegation.date_updated"`)}
@@ -206,11 +206,11 @@ func (_c *DelegationCreate) sqlSave(ctx context.Context) (*Delegation, error) {
 func (_c *DelegationCreate) createSpec() (*Delegation, *sqlgraph.CreateSpec) {
 	var (
 		_node = &Delegation{config: _c.config}
-		_spec = sqlgraph.NewCreateSpec(delegation.Table, sqlgraph.NewFieldSpec(delegation.FieldId, field.TypeUuid))
+		_spec = sqlgraph.NewCreateSpec(entdelegation.Table, sqlgraph.NewFieldSpec(entdelegation.FieldId, field.TypeUuid))
 	)
 	if _c.stored != nil {
 		_stored := &Delegation{config: _c.config}
-		_spec.Returning = delegation.Columns
+		_spec.Returning = entdelegation.Columns
 		_spec.ScanValues = _stored.scanValues
 		_spec.Assign = func(columns []string, values []any) error {
 			if err := _stored.assignValues(columns, values); err != nil {
@@ -225,46 +225,46 @@ func (_c *DelegationCreate) createSpec() (*Delegation, *sqlgraph.CreateSpec) {
 		_spec.Id.Value = &id
 	}
 	if value, ok := _c.mutation.Methods(); ok {
-		_spec.SetField(delegation.FieldMethods, field.TypeJson, value)
+		_spec.SetField(entdelegation.FieldMethods, field.TypeJson, value)
 		_node.Methods = value
 	}
 	if value, ok := _c.mutation.Secret(); ok {
-		_spec.SetField(delegation.FieldSecret, field.TypeBytes, value)
+		_spec.SetField(entdelegation.FieldSecret, field.TypeBytes, value)
 		_node.Secret = value
 	}
-	if value, ok := _c.mutation.Issuer(); ok {
-		_spec.SetField(delegation.FieldIssuer, field.TypeBytes, value)
-		_node.Issuer = value
+	if value, ok := _c.mutation.IssuedTo(); ok {
+		_spec.SetField(entdelegation.FieldIssuedTo, field.TypeBytes, value)
+		_node.IssuedTo = value
 	}
-	if value, ok := _c.mutation.DateExpires(); ok {
-		_spec.SetField(delegation.FieldDateExpires, field.TypeTime, value)
-		_node.DateExpires = &value
+	if value, ok := _c.mutation.DateExpired(); ok {
+		_spec.SetField(entdelegation.FieldDateExpired, field.TypeTime, value)
+		_node.DateExpired = &value
 	}
 	if value, ok := _c.mutation.DateAuthenticated(); ok {
-		_spec.SetField(delegation.FieldDateAuthenticated, field.TypeTime, value)
+		_spec.SetField(entdelegation.FieldDateAuthenticated, field.TypeTime, value)
 		_node.DateAuthenticated = &value
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
-		_spec.SetField(delegation.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entdelegation.FieldDateUpdated, field.TypeTime, value)
 		_node.DateUpdated = value
 	}
 	if value, ok := _c.mutation.DateErased(); ok {
-		_spec.SetField(delegation.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entdelegation.FieldDateErased, field.TypeTime, value)
 		_node.DateErased = &value
 	}
 	if value, ok := _c.mutation.DateCreated(); ok {
-		_spec.SetField(delegation.FieldDateCreated, field.TypeTime, value)
+		_spec.SetField(entdelegation.FieldDateCreated, field.TypeTime, value)
 		_node.DateCreated = value
 	}
 	if nodes := _c.mutation.HolderIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   delegation.HolderTable,
-			Columns: []string{delegation.HolderColumn},
+			Table:   entdelegation.HolderTable,
+			Columns: []string{entdelegation.HolderColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(holder.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entholder.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {

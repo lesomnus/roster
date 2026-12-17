@@ -26,9 +26,9 @@
  * a delegation narrows to the intersection -- so a section whose call the role
  * does not cover says so rather than drawing a button that would be refused.
  *
- * Three take no reference at all and need no role, because they are about
- * nobody but the caller: `Me.SignOutEverywhere`, `Me.Unlink`, and -- where the
- * operator offers it -- `Me.Leave`, deleting the account.
+ * Two take no reference at all and need no role, because they are about
+ * nobody but the caller: `Me.SignOutEverywhere` and -- where the operator
+ * offers it -- `Me.Leave`, deleting the account.
  */
 
 import { Code, ConnectError } from '@connectrpc/connect'
@@ -42,18 +42,33 @@ import { ApiKeyService } from '#gen/app/apikey_svc_pb.js'
 import { CredentialService } from '#gen/app/credential_svc_pb.js'
 import { DelegationService } from '#gen/app/delegation_svc_pb.js'
 import { EmailService } from '#gen/app/email_svc_pb.js'
-import { MeService } from '#gen/app/me_pb.js'
+import { IdentityService } from '#gen/app/identity_svc_pb.js'
+import { MeService, type SignInKey } from '#gen/app/me_pb.js'
 import { events } from '#gen/events.js'
 import { HolderService } from '#gen/roster/payday/holder_svc_pb.js'
 import { covers } from '#lib/covers.js'
 import { expiries, expiresAt, until } from '#lib/expiry.js'
 import { b64url, SignIn, vendor, type Vendor } from '#lib/signin.js'
 import { Picture } from '#lib/picture.js'
+import { reprofiled } from '#lib/profile.js'
+import { Accounts, elsewhere, Links, TimeZone, written, type Account, type Link } from '#lib/profile-fields.js'
+import { ErrorPopover } from '#lib/presentation.js'
 import { caller } from '#lib/caller.js'
 import { letGo, open, stillHere } from '#lib/store.js'
-import '#lib/style.css'
+import { Button, Section, CopyButton, Form, PageToolbar, SectionLayout, Skeleton, Table, TableBody, TableRow, TableCell } from '@lesomnus/nox'
+import { AccountUI, ChoiceField, Field, signInControls } from './ui.js'
+import { EmployeeBadge } from './badge.js'
+import '@lesomnus/nox/styles.css'
+import './style.css'
 
+// The preview owns its API responses in browser memory; a shipped build never
+// imports it. Its store has no disk mirror, so a reset also forgets every edit.
+const sandbox = import.meta.env.DEV && import.meta.env['VITE_ACCOUNT_SANDBOX'] === '1'
+	? (await import('./sandbox.js')).start()
+	: null
+const request = sandbox?.request ?? fetch
 const root = createRoot(document.getElementById('root') as HTMLElement)
+const draw = (children: React.ReactNode): void => root.render(<AccountUI>{sandbox?.panel}{children}</AccountUI>)
 
 /** Providers is what `/providers` says: who this front door is for, and how they arrive. */
 interface Providers {
@@ -70,7 +85,7 @@ interface Providers {
 }
 
 async function providers(): Promise<Providers | null> {
-	const res = await fetch('/providers')
+	const res = await request('/providers')
 	if (!res.ok) return null
 
 	return (await res.json()) as Providers
@@ -117,12 +132,12 @@ function brandOf(of: Providers): string {
 function Account(props: { of: Providers; onSignOut: () => void; onLeft: (forgotten: string) => void }): React.ReactNode {
 	const me = useQuery(MeService.method.get, {})
 
-	if (me.state === 'pending') return <main className="loading">…</main>
+	if (me.state === 'pending') return <main className="loading" aria-label="Loading your account"><Skeleton width="100%" height={120} /></main>
 	if (me.state === 'error' || me.data === undefined) {
 		return (
 			<main className="error">
 				<p>cannot read your record</p>
-				<button onClick={props.onSignOut}>sign out</button>
+				<Button onClick={props.onSignOut}>sign out</Button>
 			</main>
 		)
 	}
@@ -137,12 +152,25 @@ function Account(props: { of: Providers; onSignOut: () => void; onLeft: (forgott
 
 	return (
 		<div className="account">
-			<nav>
-				<h1>{props.of.tenant.name || props.of.tenant.alias}</h1>
-				<span className="who">{v.alias}</span>
-				<button onClick={props.onSignOut}>sign out</button>
-			</nav>
+			<div className="account-backdrop" aria-hidden="true" />
 			<main>
+				<div className="account-opening">
+					<div className="account-header-track">
+						<PageToolbar className="account-header" actions={<Button className="account-sign-out" effect="none" aria-label="sign out" title="Sign out" onClick={props.onSignOut}>
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4M9 12h12m-5-5 5 5-5 5" /></svg>
+						</Button>}>
+							<h1 className="account-brand" aria-label={brandOf(props.of)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z" fill="currentColor" /></svg></h1>
+						</PageToolbar>
+					</div>
+					<EmployeeBadge own={own} alias={v.alias} brand={brandOf(props.of)} mayRead={may('/roster.HolderService/Get')}
+						mayUpdate={may('/roster.HolderService/Update')} mayPortray={may('/roster.HolderService/Portray')}
+						mayPortrait={may('/roster.HolderService/Portrait')} provisioned={v.provisionedThrough} />
+				</div>
+				<div className="account-settings" id="account-details">
+				<SectionLayout maxWidth="var(--account-content-width)">
+				{v.identities.length === 0 && !v.credentials.some((c) => c.kind === 'password') && (
+					<NoWayIn connect={props.of.providers.length > 0} password={props.of.password} />
+				)}
 				<Profile own={own} alias={v.alias} provisioned={v.provisionedThrough} may={may} />
 				<Ways of={props.of} own={own} identities={v.identities} credentials={v.credentials} may={may} />
 				<Addresses own={own} may={may} />
@@ -150,7 +178,7 @@ function Account(props: { of: Providers; onSignOut: () => void; onLeft: (forgott
 				<Factors own={own} alias={v.alias} brand={props.of.tenant.name || props.of.tenant.alias} may={may} />
 				<Sessions own={own} may={may} />
 				{props.of.terminal === true && <Terminal may={may} />}
-				<Keys own={own} keys={v.keys} may={may} />
+				<Keys own={own} tenant={v.tenant} keys={v.keys} may={may} />
 				{/* Not to somebody a directory provisions, whom roster refuses it: the directory says when they leave. */}
 				{props.of.leave === true && v.provisionedThrough === '' && (
 					<Leave
@@ -163,8 +191,32 @@ function Account(props: { of: Providers; onSignOut: () => void; onLeft: (forgott
 						onLeft={props.onLeft}
 					/>
 				)}
+				</SectionLayout>
+				</div>
 			</main>
 		</div>
+	)
+}
+
+/**
+ * NoWayIn is said above the rest whenever the person signed in here has no
+ * account connected and no password: they are in by a link, or by a sign-in
+ * that will not come again, and cannot sign in again until they have one. Read
+ * from the record and not from how they came, so it is said until it is no
+ * longer so, and offers what the tenant offers.
+ */
+function NoWayIn(props: { connect: boolean; password: boolean }): React.ReactNode {
+	return (
+		<Section className="account-section no-way-in" aria-label="no way in yet">
+			<h2>you cannot sign in again yet</h2>
+			<p>
+				You have no way of your own to sign in: when this session ends, you cannot come back until you
+				{props.connect && props.password ? ' connect an account or set a password' : props.connect ? ' connect an account' : props.password ? ' set a password' : ' are given a way in'}.
+			</p>
+			{props.connect && <p><a href="#signs-in-with">connect an account</a></p>}
+			{props.password && <p><a href="#password">set a password</a></p>}
+			{!props.connect && !props.password && <p className="note">This organisation offers neither here; whoever administers it gives you one.</p>}
+		</Section>
 	)
 }
 
@@ -205,17 +257,21 @@ const waiting = ((): string | null => {
 	return v.toUpperCase()
 })()
 
-/** how is what to say about it, in the section the button was in. */
-function how(v: { why: string; at: string }): { ok: boolean; text: string } {
+/** Explain a failed connection in the section where it was started. */
+function linkError(v: { why: string; at: string }): string | null {
 	switch (v.why) {
 		case 'ok':
-			return { ok: true, text: `${v.at} is a way in now` }
+			return null
 		case 'taken':
-			return { ok: false, text: `that ${v.at} account is already a way in for somebody here` }
+			return `that ${v.at} account is already a way in for somebody here`
 		case 'already':
-			return { ok: false, text: `you already sign in with ${v.at}` }
+			return `you already sign in with ${v.at}`
+		case 'routed':
+			// One of a domain's people, whose organisation says they sign in
+			// through their domain's own connection only (`routed_only`).
+			return `${v.at} is not added: people with your organisation's address sign in here through its own connection only`
 		default:
-			return { ok: false, text: `${v.at} could not be added` }
+			return `${v.at} could not be added`
 	}
 }
 
@@ -238,58 +294,134 @@ function Profile(props: {
 	const allowed = props.may('/roster.HolderService/Get') && props.may('/roster.HolderService/Update')
 	const row = useQuery(HolderService.method.get, allowed ? { ref: ref(props.own) } : {})
 	const update = useCall(HolderService.method.update)
-	const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+	const [error, setError] = useState<string | null>(null)
+	const [saveButton, setSaveButton] = useState<HTMLButtonElement | null>(null)
+	const [draft, setDraft] = useState<Partial<Record<'display_name' | 'picture' | 'locale' | 'time_zone', string>>>({})
+	// The two lists, where this form has changed them; else as they are stored.
+	const [lists, setLists] = useState<{ accounts?: Account[]; links?: Link[] }>({})
+	// Untouched fields follow card edits; locally edited fields keep their
+	// unsaved values when another view refreshes the same holder query.
+	const input = (name: keyof typeof draft, value: string | undefined) => ({
+		value: draft[name] ?? value ?? '',
+		disabled: update.state === 'pending',
+		onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+			const next = event.currentTarget.value
+			setDraft(current => ({ ...current, [name]: next }))
+			setError(null)
+		},
+	})
+	const stored = row.state === 'ok' ? elsewhere(row.data?.profile) : { accounts: [], links: [] }
+	const accounts = lists.accounts ?? stored.accounts
+	const links = lists.links ?? stored.links
+	const timeZone = draft.time_zone ?? (row.state === 'ok' ? row.data?.profile?.timeZone : undefined) ?? ''
 
 	return (
-		<section>
+		<Section className="account-section">
 			<h2>you</h2>
 			<p>
 				<code>{props.alias}</code>
 			</p>
 			{!allowed && <Needs method="/roster.HolderService/Update" />}
-			{allowed && row.state === 'ok' && row.data !== undefined && <Picture holder={row.data} may={props.may} />}
+			{allowed && row.state === 'ok' && row.data !== undefined && <Picture Button={Button} holder={row.data} may={props.may} />}
 			{allowed && row.state === 'ok' && row.data !== undefined && (
-				<form
+				<Form columns={2}
 					className="profile"
 					onSubmit={(e) => {
 						e.preventDefault()
 						const f = new FormData(e.currentTarget)
 						const s = (k: string) => String(f.get(k) ?? '').trim()
-						setNote(null)
+						setError(null)
 						void update
 							.call({
 								ref: ref(props.own),
 								dateUpdated: row.data?.dateUpdated,
-								profile: {
+								// What this form draws, over the profile as it was read:
+								// what their organisation says of them, which is not
+								// theirs to change (`server/core/own.go`), and anything
+								// this page does not draw, are sent as they are stored
+								// (`#lib/profile.ts`).
+								profile: reprofiled(row.data?.profile, {
 									displayName: s('display_name'),
 									picture: s('picture'),
-									department: s('department'),
-									employeeNo: s('employee_no'),
 									locale: s('locale'),
-								},
+									timeZone,
+									accounts: written(accounts),
+									links: written(links),
+								}),
 							})
-							.then(() => setNote({ ok: true, text: 'saved' }))
-							.catch((e: unknown) => setNote({ ok: false, text: said(e) }))
+							.then(() => {
+								setDraft({})
+								setLists({})
+							})
+							.catch((e: unknown) => setError(said(e)))
 					}}
 				>
-					<input name="display_name" placeholder="display name" defaultValue={row.data.profile?.displayName ?? ''} />
-					<input name="department" placeholder="department" defaultValue={row.data.profile?.department ?? ''} />
-					<input name="employee_no" placeholder="employee no" defaultValue={row.data.profile?.employeeNo ?? ''} />
-					<input name="locale" placeholder="locale" defaultValue={row.data.profile?.locale ?? ''} />
-					<input name="picture" placeholder="picture url" defaultValue={row.data.profile?.picture ?? ''} />
-					<button type="submit" disabled={update.state === 'pending'}>
+					<Field label="Display name" name="display_name" {...input('display_name', row.data.profile?.displayName)} />
+					<Field label="Language" name="locale" {...input('locale', row.data.profile?.locale)} />
+					<TimeZone value={timeZone} disabled={update.state === 'pending'} onChange={(next) => {
+						setDraft(current => ({ ...current, time_zone: next }))
+						setError(null)
+					}} />
+					<Field label="Picture URL" name="picture" {...input('picture', row.data.profile?.picture)} />
+					<Accounts rows={accounts} disabled={update.state === 'pending'} onChange={(next) => {
+						setLists(current => ({ ...current, accounts: next }))
+						setError(null)
+					}} />
+					<Links rows={links} disabled={update.state === 'pending'} onChange={(next) => {
+						setLists(current => ({ ...current, links: next }))
+						setError(null)
+					}} />
+					{accounts.length > 0 && <p className="note accounts">
+						your accounts elsewhere are what you say they are: nothing here checks them, and they are not a way to sign in
+					</p>}
+					<Button ref={setSaveButton} type="submit" disabled={update.state === 'pending'}>
 						save
-					</button>
-				</form>
+					</Button>
+				</Form>
 			)}
+			{allowed && row.state === 'ok' && row.data !== undefined && <Organisation profile={row.data.profile} />}
 			{allowed && props.provisioned !== '' && (
 				<p className="note directory">
-					your organisation's directory says some of this too. What it says of you — a name, a department,
-					an employee number, a language — is written over what is here the next time it says it
+					your organisation's directory says some of this too. What it says of you — a name, a language — is
+					written over what is here the next time it says it
 				</p>
 			)}
-			{note !== null && <p className={note.ok ? 'note' : 'bad'}>{note.text}</p>}
-		</section>
+			<ErrorPopover anchor={saveButton} message={error} onDismiss={() => setError(null)} />
+		</Section>
+	)
+}
+
+/**
+ * Organisation is what somebody's organisation says of them, shown and not
+ * offered to change: each only where it has a value. They are written by an
+ * administrator of the tenant's people or by its directory, and the server
+ * refuses the person changing them on their own row (#368).
+ */
+function Organisation(props: { profile: { department: string; employeeNo: string; title: string } | undefined }): React.ReactNode {
+	const p = props.profile
+	const said = [
+		{ name: 'title', value: p?.title ?? '' },
+		{ name: 'department', value: p?.department ?? '' },
+		{ name: 'employee no', value: p?.employeeNo ?? '' },
+	].filter((v) => v.value !== '')
+	if (said.length === 0) {
+		return null
+	}
+
+	return (
+		<>
+			<dl className="organisation">
+				{said.map((v) => (
+					<div key={v.name}>
+						<dt>{v.name}</dt>
+						<dd>{v.value}</dd>
+					</div>
+				))}
+			</dl>
+			<p className="note organisation">
+				your organisation writes these: an administrator of its people, or its directory
+			</p>
+		</>
 	)
 }
 
@@ -325,12 +457,20 @@ function Ways(props: {
 	credentials: { kind: string; name: string }[]
 	may: (m: string) => boolean
 }): React.ReactNode {
-	const unlink = useCall(MeService.method.unlink)
+	const unlink = useCall(IdentityService.method.erase)
 	const [gone, setGone] = useState<string[]>([])
 	const [bad, setBad] = useState<string | null>(null)
-	const [note, setNote] = useState(landed === null ? null : how(landed))
+	const [error, setError] = useState(landed === null ? null : linkError(landed))
+	const app = useApp()
 
 	const link = (name: string): void => {
+		if (sandbox !== null) {
+			setError(null)
+			void sandbox.provider(name)
+				.then(() => app.queries.forget(MeService.method.get))
+				.catch((e: unknown) => setError(said(e)))
+			return
+		}
 		const f = document.createElement('form')
 		f.method = 'POST'
 		f.action = `/ways?connection=${encodeURIComponent(name)}`
@@ -338,7 +478,7 @@ function Ways(props: {
 		f.submit()
 	}
 
-	const may = props.may('/roster.IdentityService/Add')
+	const may = props.may('/roster.IdentityService/Attest')
 	const ids = props.identities.filter((i) => !gone.includes(uuid(i.id)))
 	const passwords = props.credentials.filter((c) => c.kind === 'password')
 
@@ -356,60 +496,61 @@ function Ways(props: {
 	const off = (i: { id: Uint8Array }): void => {
 		setBad(null)
 		void unlink
-			.call({ id: i.id })
+			.call({ key: { case: 'id', value: i.id } })
 			.then(() => setGone((was) => [...was, uuid(i.id)]))
 			.catch((e: unknown) => setBad(said(e)))
 	}
 
 	return (
-		<section>
+		<Section className="account-section" id="signs-in-with">
 			<h2>signs in with</h2>
-			<table>
-				<tbody>
+			<Table>
+				<TableBody>
 					{passwords.map((c) => (
-						<tr key="password">
-							<td>password</td>
-							<td className="dim">{c.name === '' ? '' : c.name}</td>
-							<td />
-						</tr>
+						<TableRow key="password">
+							<TableCell>password</TableCell>
+							<TableCell className="dim">{c.name === '' ? '' : c.name}</TableCell>
+							<TableCell />
+						</TableRow>
 					))}
 					{rows.map((r) => {
 						const has = at(r.provider)
 
 						return (
-							<tr key={r.provider}>
-								<td className={r.offered ? undefined : 'dim'}>{r.provider}</td>
-								<td className={has === undefined ? 'dim' : 'mono'}>
+							<TableRow key={r.provider}>
+								<TableCell className={r.offered ? undefined : 'dim'}>{r.provider}</TableCell>
+								<TableCell className={has === undefined ? 'dim' : 'mono'}>
 									{has === undefined ? 'not connected' : has.subject}
-								</td>
-								<td>
+								</TableCell>
+								<TableCell>
 									{has !== undefined ? (
-										/* `Me.Unlink` is waived: taking back a way in needs no
-										   role. roster refuses the last one. */
-										<button onClick={() => off(has)}>unlink</button>
+										/* `Identity.Erase` of their own, which everybody holds
+										   over what is theirs. roster refuses the last one. */
+										<Button
+											disabled={!props.may('/roster.IdentityService/Erase')}
+											onClick={() => off(has)}
+										>
+											unlink
+										</Button>
 									) : (
 										r.offered && (
-											<button disabled={!may} onClick={() => link(r.provider)}>
+											<Button disabled={!may} onClick={() => link(r.provider)}>
 												connect
-											</button>
+											</Button>
 										)
 									)}
-								</td>
-							</tr>
+								</TableCell>
+							</TableRow>
 						)
 					})}
-				</tbody>
-			</table>
+				</TableBody>
+			</Table>
 			{!may && rows.some((r) => r.offered && at(r.provider) === undefined) && (
-				<Needs method="/roster.IdentityService/Add" />
+				<Needs method="/roster.IdentityService/Attest" />
 			)}
-			{note !== null && (
-				<p className={note.ok ? 'note' : 'bad'} onClick={() => setNote(null)}>
-					{note.text}
-				</p>
-			)}
+			{error !== null && <p className="bad" onClick={() => setError(null)}>{error}</p>}
 			{bad !== null && <p className="bad">{bad}</p>}
-		</section>
+		</Section>
 	)
 }
 
@@ -424,35 +565,35 @@ function Addresses(props: { own: Uint8Array; may: (m: string) => boolean }): Rea
 
 	if (!allowed) {
 		return (
-			<section>
+			<Section className="account-section">
 				<h2>addresses</h2>
 				<Needs method="/roster.EmailService/List" />
-			</section>
+			</Section>
 		)
 	}
 
 	const items = (vs.data?.items ?? []).filter((v) => !gone.includes(uuid(v.id)))
 
 	return (
-		<section>
+		<Section className="account-section">
 			<h2>addresses</h2>
 			<p className="note">
 				where a link that recovers or deletes your account goes. An address counts once it is confirmed from your mailbox.
 			</p>
 			{items.length === 0 && <p className="none">none — a link has nowhere to go</p>}
 			{items.length > 0 && (
-				<table>
-					<tbody>
+				<Table>
+					<TableBody>
 						{items.map((v) => (
-							<tr key={uuid(v.id)}>
-								<td className="mono">{v.address}</td>
-								<td>
+							<TableRow key={uuid(v.id)}>
+								<TableCell className="mono">{v.address}</TableCell>
+								<TableCell>
 									{v.dateVerified === undefined ? (
-										<button
+										<Button
 											disabled={!props.may('/roster.EmailService/Get')}
 											onClick={() => {
 												setNote(null)
-												void fetch('/verify', json({ id: b64url(v.id) })).then(async (res) => {
+												void request('/verify', json({ id: b64url(v.id) })).then(async (res) => {
 													if (res.status === 202) {
 														setNote({ ok: true, text: `a link is on its way to ${v.address}` })
 
@@ -470,13 +611,13 @@ function Addresses(props: { own: Uint8Array; may: (m: string) => boolean }): Rea
 											}}
 										>
 											confirm
-										</button>
+										</Button>
 									) : (
 										<span className="dim">confirmed {when(v.dateVerified)}</span>
 									)}
-								</td>
-								<td>
-									<button
+								</TableCell>
+								<TableCell>
+									<Button
 										disabled={!props.may('/roster.EmailService/Erase')}
 										onClick={() => {
 											setNote(null)
@@ -487,14 +628,14 @@ function Addresses(props: { own: Uint8Array; may: (m: string) => boolean }): Rea
 										}}
 									>
 										remove
-									</button>
-								</td>
-							</tr>
+									</Button>
+								</TableCell>
+							</TableRow>
 						))}
-					</tbody>
-				</table>
+					</TableBody>
+				</Table>
 			)}
-			<form
+			<Form
 				onSubmit={(e) => {
 					e.preventDefault()
 					const form = e.currentTarget
@@ -517,7 +658,7 @@ function Addresses(props: { own: Uint8Array; may: (m: string) => boolean }): Rea
 								return
 							}
 
-							void fetch('/claim', json({ address })).then(async (res) => {
+							void request('/claim', json({ address })).then(async (res) => {
 								if (res.status === 202) {
 									form.reset()
 									setNote({
@@ -537,13 +678,13 @@ function Addresses(props: { own: Uint8Array; may: (m: string) => boolean }): Rea
 						})
 				}}
 			>
-				<input name="address" type="email" placeholder="you@example.com" required />
-				<button type="submit" disabled={add.state === 'pending' || !props.may('/roster.EmailService/Add')}>
+				<Field label="Email address" name="address" type="email" placeholder="you@example.com" required />
+				<Button type="submit" disabled={add.state === 'pending' || !props.may('/roster.EmailService/Add')}>
 					add address
-				</button>
-			</form>
+				</Button>
+			</Form>
 			{note !== null && <p className={note.ok ? 'note' : 'bad'}>{note.text}</p>}
-		</section>
+		</Section>
 	)
 }
 
@@ -559,7 +700,7 @@ function Addresses(props: { own: Uint8Array; may: (m: string) => boolean }): Rea
  */
 function Password(props: { own: Uint8Array; has: boolean; offered: boolean; may: (m: string) => boolean }): React.ReactNode {
 	const set = useCall(CredentialService.method.set)
-	const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+	const [error, setError] = useState<string | null>(null)
 	const allowed = props.may('/roster.CredentialService/Set')
 	// The record says which ways in there are, and no write here answers with
 	// it: told to ask again, the sections that read it -- the ways in, and what
@@ -569,37 +710,36 @@ function Password(props: { own: Uint8Array; has: boolean; offered: boolean; may:
 	if (!props.has && !props.offered) return null
 
 	return (
-		<section>
+		<Section className="account-section" id="password">
 			<h2>password</h2>
 			{!allowed && <Needs method="/roster.CredentialService/Set" />}
 			{allowed && (
-				<form
+				<Form
 					onSubmit={(e) => {
 						e.preventDefault()
 						const form = e.currentTarget
 						const f = new FormData(form)
 						const enc = new TextEncoder()
-						setNote(null)
+						setError(null)
 						void set
 							.call({
-								ref: ref(props.own),
+								holder: ref(props.own),
 								current: enc.encode(String(f.get('current') ?? '')),
 								secret: enc.encode(String(f.get('next') ?? '')),
 							})
 							.then(() => {
 								form.reset()
-								setNote({ ok: true, text: props.has ? 'changed' : 'set; you can sign in with it' })
 								if (!props.has) app.queries.forget(MeService.method.get)
 							})
-							.catch((e: unknown) => setNote({ ok: false, text: said(e) }))
+							.catch((e: unknown) => setError(said(e)))
 					}}
 				>
-					{props.has && <input name="current" type="password" placeholder="current" autoComplete="current-password" required />}
-					<input name="next" type="password" placeholder="new" autoComplete="new-password" required />
-					<button type="submit" disabled={set.state === 'pending'}>
+					{props.has && <Field label="Current password" name="current" type="password" autoComplete="current-password" required />}
+					<Field label="New password" name="next" type="password" autoComplete="new-password" required />
+					<Button type="submit" disabled={set.state === 'pending'}>
 						{props.has ? 'change' : 'set'}
-					</button>
-				</form>
+					</Button>
+				</Form>
 			)}
 			{props.has ? (
 				<p className="note">
@@ -613,8 +753,8 @@ function Password(props: { own: Uint8Array; has: boolean; offered: boolean; may:
 					you a link that hands you one.
 				</p>
 			)}
-			{note !== null && <p className={note.ok ? 'note' : 'bad'}>{note.text}</p>}
-		</section>
+			{error !== null && <p className="bad">{error}</p>}
+		</Section>
 	)
 }
 
@@ -642,7 +782,7 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 		bump((n) => n + 1)
 	}
 	const [seed, setSeed] = useState<{ uri: string; seed: string; name: string } | null>(null)
-	const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+	const [error, setError] = useState<string | null>(null)
 
 	const factors = (me.data?.credentials ?? []).filter((c) => c.kind !== 'password' && !gone.includes(`${c.kind}:${c.name}`))
 
@@ -653,14 +793,13 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 		e.preventDefault()
 		if (seed === null) return
 		const code = String(new FormData(e.currentTarget).get('code') ?? '')
-		setNote(null)
-		void fetch('/prove', json({ kind: 'totp', name: seed.name, secret: code })).then((res) => {
+		setError(null)
+		void request('/prove', json({ kind: 'totp', name: seed.name, secret: code })).then((res) => {
 			if (res.status === 204) {
 				setSeed(null)
-				setNote({ ok: true, text: 'proved; it counts from now on' })
 				reread()
 			} else {
-				setNote({ ok: false, text: 'that code did not match; scan again and try once more' })
+				setError('that code did not match; scan again and try once more')
 			}
 		})
 	}
@@ -669,19 +808,19 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 	})
 
 	const totp = (name: string): void => {
-		setNote(null)
+		setError(null)
 		setSeed(null)
 		void enrol
-			.call({ ref: ref(props.own), kind: 'totp', name, issuer: props.brand })
+			.call({ holder: ref(props.own), kind: 'totp', name, issuer: props.brand })
 			.then((r) => setSeed({ uri: r.uri, seed: r.seed, name }))
-			.catch((e: unknown) => setNote({ ok: false, text: said(e) }))
+			.catch((e: unknown) => setError(said(e)))
 	}
 
 	const key = async (name: string): Promise<void> => {
-		setNote(null)
+		setError(null)
 		try {
 			const challenge = crypto.getRandomValues(new Uint8Array(32))
-			const cred = (await navigator.credentials.create({
+			const cred = (await (sandbox?.credentials ?? navigator.credentials).create({
 				publicKey: {
 					challenge,
 					rp: { id: location.hostname, name: props.brand },
@@ -708,54 +847,53 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 			}
 			const envelope = { rp_id: location.hostname, origins: [location.origin], challenge: b64url(challenge), response }
 			await enrol.call({
-				ref: ref(props.own),
+				holder: ref(props.own),
 				kind: 'webauthn',
 				name,
 				attestation: new TextEncoder().encode(JSON.stringify(envelope)),
 			})
-			setNote({ ok: true, text: `${name} is enrolled and counts from now on: the ceremony that enrolled it proved it` })
 			reread()
 		} catch (e) {
-			setNote({ ok: false, text: said(e) })
+			setError(said(e))
 		}
 	}
 
 	return (
-		<section>
+		<Section className="account-section">
 			<h2>second factors</h2>
 			{factors.length === 0 && <p className="none">none — a password alone signs you in</p>}
 			{factors.length > 0 && (
-				<table>
-					<tbody>
+				<Table>
+					<TableBody>
 						{factors.map((c) => (
-							<tr key={`${c.kind}:${c.name}`}>
-								<td>{c.kind === 'totp' ? 'authenticator app' : c.kind === 'webauthn' ? 'security key' : c.kind}</td>
-								<td>{c.name === '' ? <span className="dim">the only one</span> : c.name}</td>
-								<td>
-									<button
+							<TableRow key={`${c.kind}:${c.name}`}>
+								<TableCell>{c.kind === 'totp' ? 'authenticator app' : c.kind === 'webauthn' ? 'security key' : c.kind}</TableCell>
+								<TableCell>{c.name === '' ? <span className="dim">the only one</span> : c.name}</TableCell>
+								<TableCell>
+									<Button
 										disabled={!props.may('/roster.CredentialService/Erase')}
 										onClick={() => {
-											setNote(null)
+											setError(null)
 											void erase
 												.call(byKind(c.kind, c.name))
 												.then(() => {
 													setGone((was) => [...was, `${c.kind}:${c.name}`])
 													reread()
 												})
-												.catch((e: unknown) => setNote({ ok: false, text: said(e) }))
+												.catch((e: unknown) => setError(said(e)))
 										}}
 									>
 										remove
-									</button>
-								</td>
-							</tr>
+									</Button>
+								</TableCell>
+							</TableRow>
 						))}
-					</tbody>
-				</table>
+					</TableBody>
+				</Table>
 			)}
 			{!props.may('/roster.CredentialService/Enrol') && <Needs method="/roster.CredentialService/Enrol" />}
 			{props.may('/roster.CredentialService/Enrol') && (
-				<form
+				<Form
 					onSubmit={(e) => {
 						e.preventDefault()
 						const f = new FormData(e.currentTarget)
@@ -765,15 +903,15 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 						else totp(name)
 					}}
 				>
-					<select name="kind" defaultValue="totp">
+					<ChoiceField label="Factor type" name="kind" defaultValue="totp">
 						<option value="totp">authenticator app</option>
 						<option value="webauthn">security key</option>
-					</select>
-					<input name="name" placeholder="name it, e.g. phone" />
-					<button type="submit" disabled={enrol.state === 'pending'}>
+					</ChoiceField>
+					<Field label="Factor name" name="name" placeholder="e.g. phone" />
+					<Button type="submit" disabled={enrol.state === 'pending'}>
 						enrol
-					</button>
-				</form>
+					</Button>
+				</Form>
 			)}
 			{seed !== null && (
 				<div className="secret">
@@ -785,14 +923,14 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 					<p className="note">
 						or type the seed: <code>{seed.seed}</code>
 					</p>
-					<form onSubmit={prove}>
-						<input name="code" inputMode="numeric" autoComplete="one-time-code" placeholder="the code it shows" required />
-						<button type="submit">prove</button>
-					</form>
+					<Form onSubmit={prove}>
+						<Field label="Verification code" name="code" inputMode="numeric" autoComplete="one-time-code" placeholder="the code it shows" required />
+						<Button type="submit">prove</Button>
+					</Form>
 				</div>
 			)}
-			{note !== null && <p className={note.ok ? 'note' : 'bad'}>{note.text}</p>}
-		</section>
+			{error !== null && <p className="bad">{error}</p>}
+		</Section>
 	)
 }
 
@@ -808,20 +946,20 @@ function Sessions(props: { own: Uint8Array; may: (m: string) => boolean }): Reac
 	const items = (vs.data?.items ?? []).filter((v) => !gone.includes(uuid(v.id)))
 
 	return (
-		<section>
+		<Section className="account-section">
 			<h2>where you are signed in</h2>
 			{!allowed && <Needs method="/roster.DelegationService/List" />}
 			{allowed && items.length === 0 && <p className="none">nowhere but here</p>}
 			{allowed && items.length > 0 && (
-				<table>
-					<tbody>
+				<Table>
+					<TableBody>
 						{items.map((v) => (
-							<tr key={uuid(v.id)}>
-								<td className="dim">since {when(v.dateCreated)}</td>
-								<td className="dim">until {when(v.dateExpires)}</td>
-								<td className="mono">{v.methods.length} method(s)</td>
-								<td>
-									<button
+							<TableRow key={uuid(v.id)}>
+								<TableCell className="dim">since {when(v.dateCreated)}</TableCell>
+								<TableCell className="dim">until {when(v.dateExpired)}</TableCell>
+								<TableCell className="mono">{v.methods.length} method(s)</TableCell>
+								<TableCell>
+									<Button
 										disabled={!props.may('/roster.DelegationService/Erase')}
 										onClick={() => {
 											setNote(null)
@@ -832,18 +970,18 @@ function Sessions(props: { own: Uint8Array; may: (m: string) => boolean }): Reac
 										}}
 									>
 										end
-									</button>
-								</td>
-							</tr>
+									</Button>
+								</TableCell>
+							</TableRow>
 						))}
-					</tbody>
-				</table>
+					</TableBody>
+				</Table>
 			)}
 			<p className="acts">
 				{/* Waived: nobody may be refused this for want of a role. It voids
 				    everything issued before now, including this session's
 				    delegation -- the page reloads into the sign-in form. */}
-				<button
+				<Button
 					onClick={() => {
 						setNote(null)
 						void everywhere
@@ -853,10 +991,10 @@ function Sessions(props: { own: Uint8Array; may: (m: string) => boolean }): Reac
 					}}
 				>
 					sign out everywhere
-				</button>
+				</Button>
 			</p>
 			{note !== null && <p className={note.ok ? 'note' : 'bad'}>{note.text}</p>}
-		</section>
+		</Section>
 	)
 }
 
@@ -882,22 +1020,29 @@ const appPasswordMethods = ['/roster.MeService/Get']
  * a QR code carries).
  *
  * What it shows before the button is what the terminal **asked to be allowed**,
- * because that is the whole of the decision: `account/device.go` refuses to mint
+ * and the app the key is for -- roster, where it named none -- because that is
+ * the whole of the decision: `account/device.go` refuses to mint
  * anything wider than the person approving it, and somebody who cannot see the
- * list cannot be said to have approved it.
+ * list cannot be said to have approved it. So is what the app says of the key,
+ * its scope, as it will be kept -- said to be the app's own word, which roster
+ * does not read -- and when the key ends, or that it does not.
+ *
+ * An app may ask the same way to **act as them** at roster (`delegate`), and
+ * then it is no key at all: what is drawn says the app will act as them, in
+ * words of its own, and the yes mints a delegation issued to it.
  */
 function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
 	const [code, setCode] = useState(waiting ?? '')
-	const [asked, setAsked] = useState<{ name: string; methods: string[] } | null>(null)
+	const [asked, setAsked] = useState<{ name: string; app: string; methods: string[]; scope?: string; date_expired?: string; delegate?: boolean; life?: number } | null>(null)
 	const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
 
 	const look = (v: string): void => {
 		setNote(null)
 		setAsked(null)
-		void fetch(`/device/pending?user_code=${encodeURIComponent(v)}`)
+		void request(`/device/pending?user_code=${encodeURIComponent(v)}`)
 			.then(async (res) =>
 				res.ok
-					? setAsked((await res.json()) as { name: string; methods: string[] })
+					? setAsked((await res.json()) as { name: string; app: string; methods: string[]; scope?: string; date_expired?: string; delegate?: boolean; life?: number })
 					: setNote({ ok: false, text: await why(res) }),
 			)
 			.catch(() => setNote({ ok: false, text: 'that could not be looked up' }))
@@ -905,7 +1050,7 @@ function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
 
 	const answer = (deny: boolean): void => {
 		setNote(null)
-		void fetch('/device/approve', json({ user_code: code, deny }))
+		void request('/device/approve', json({ user_code: code, deny }))
 			.then(async (res) => {
 				if (!res.ok) {
 					setNote({ ok: false, text: await why(res) })
@@ -914,72 +1059,144 @@ function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
 				}
 				setAsked(null)
 				setCode('')
-				setNote({ ok: true, text: deny ? 'refused, and the terminal has been told' : 'signed in; the terminal has its key' })
+				setNote({
+					ok: true,
+					text: deny
+						? 'refused, and it has been told'
+						: asked?.delegate === true
+							? 'done; the app acts as you at roster until it ends'
+							: 'signed in; the terminal has its key',
+				})
 			})
 			.catch(() => setNote({ ok: false, text: 'that could not be answered' }))
 	}
 
 	return (
-		<section>
+		<Section className="account-section">
 			<h2>a terminal</h2>
 			<p className="note">
 				Running <code>roster sign-in</code> somewhere prints a code. Type it here to give that
 				machine a key of its own.
 			</p>
-			<p className="acts">
-				<input
+			<div className="acts">
+				<Field label="Terminal code"
 					name="user_code"
 					value={code}
 					placeholder="XXXX-XXXX"
 					onChange={(e) => setCode(e.target.value.toUpperCase())}
 				/>
-				<button disabled={code.trim() === ''} onClick={() => look(code)}>
+				<Button disabled={code.trim() === ''} onClick={() => look(code)}>
 					look it up
-				</button>
-			</p>
-			{asked !== null && (
+				</Button>
+			</div>
+			{asked !== null && asked.delegate === true && (
 				<>
-					<table>
-						<tbody>
-							<tr>
-								<td>the machine</td>
-								<td className="mono">{asked.name}</td>
-							</tr>
-							<tr>
-								<td>it may call</td>
-								<td className="mono">{asked.methods.join(', ')}</td>
-							</tr>
-						</tbody>
-					</table>
+					<p className="note">
+						<b className="mono">{asked.app}</b> asks to <b>act as you</b> at roster: what it does there is
+						done as you, and the trail names you. No key is made.
+					</p>
+					<Table>
+						<TableBody>
+							<TableRow>
+								<TableCell>as you, it may call</TableCell>
+								<TableCell className="mono">{asked.methods.join(', ')}</TableCell>
+							</TableRow>
+							<TableRow>
+								<TableCell>for</TableCell>
+								<TableCell>
+									{lasting(asked.life ?? 0)}, until{' '}
+									{new Date(Date.now() + (asked.life ?? 0) * 1000).toLocaleString()}, unless you end it sooner
+								</TableCell>
+							</TableRow>
+						</TableBody>
+					</Table>
 					<p className="acts">
-						<button disabled={!props.may('/roster.ApiKeyService/Issue')} onClick={() => answer(false)}>
+						<Button disabled={!props.may('/roster.DelegationService/Issue')} onClick={() => answer(false)}>
+							let it act as me
+						</Button>
+						<Button onClick={() => answer(true)}>no</Button>
+					</p>
+					{!props.may('/roster.DelegationService/Issue') && <Needs method="/roster.DelegationService/Issue" />}
+				</>
+			)}
+			{asked !== null && asked.delegate !== true && (
+				<>
+					<Table>
+						<TableBody>
+							<TableRow>
+								<TableCell>the machine</TableCell>
+								<TableCell className="mono">{asked.name}</TableCell>
+							</TableRow>
+							<TableRow>
+								<TableCell>the app</TableCell>
+								<TableCell className="mono">{asked.app === '' ? 'roster' : asked.app}</TableCell>
+							</TableRow>
+							<TableRow>
+								<TableCell>it may call</TableCell>
+								<TableCell className="mono">{asked.methods.join(', ')}</TableCell>
+							</TableRow>
+							{asked.app !== '' && (
+								<TableRow>
+									<TableCell>its scope at the app</TableCell>
+									<TableCell>
+										{(asked.scope ?? '') === '' ? (
+											<span className="none">none</span>
+										) : (
+											<span className="mono">{asked.scope}</span>
+										)}
+										<span className="hint">
+											{' '}
+											— {asked.app}&apos;s own word about the key, kept as it is written here; roster does not read
+											it, and the key is as wide as what it may call unless {asked.app} narrows it
+										</span>
+									</TableCell>
+								</TableRow>
+							)}
+							<TableRow>
+								<TableCell>it ends</TableCell>
+								<TableCell className={asked.date_expired === undefined ? 'none' : ''}>
+									{asked.date_expired === undefined
+										? 'never: it works until you revoke it'
+										: new Date(asked.date_expired).toLocaleString()}
+								</TableCell>
+							</TableRow>
+						</TableBody>
+					</Table>
+					<p className="acts">
+						<Button disabled={!props.may('/roster.ApiKeyService/Issue')} onClick={() => answer(false)}>
 							sign it in
-						</button>
-						<button onClick={() => answer(true)}>no</button>
+						</Button>
+						<Button onClick={() => answer(true)}>no</Button>
 					</p>
 					{!props.may('/roster.ApiKeyService/Issue') && <Needs method="/roster.ApiKeyService/Issue" />}
 				</>
 			)}
 			{note !== null && <p className={note.ok ? 'note' : 'bad'}>{note.text}</p>}
-		</section>
+		</Section>
 	)
 }
 
+/** lasting is a life in seconds as somebody reads one: `1 day`, `8 hours`, `30 minutes`. */
+function lasting(seconds: number): string {
+	const say = (n: number, unit: string): string => `${n} ${unit}${n === 1 ? '' : 's'}`
+	if (seconds % 86400 === 0 && seconds > 0) return say(seconds / 86400, 'day')
+	if (seconds % 3600 === 0 && seconds > 0) return say(seconds / 3600, 'hour')
+
+	return say(Math.round(seconds / 60), 'minute')
+}
+
+type AccountKey = Pick<SignInKey, 'id' | 'alias' | 'name' | 'appAlias' | 'methods' | 'scope' | 'dateExpired' | 'dateRevoked' | 'dateUsed'>
+
 function Keys(props: {
 	own: Uint8Array
-	keys: {
-		id: Uint8Array
-		alias: string
-		methods: string[]
-		dateExpires?: { seconds: bigint } | undefined
-		dateUsed?: { seconds: bigint } | undefined
-	}[]
+	tenant: Uint8Array
+	keys: AccountKey[]
 	may: (m: string) => boolean
 }): React.ReactNode {
 	const issue = useCall(ApiKeyService.method.issue)
 	const revoke = useCall(ApiKeyService.method.erase)
 	const [gone, setGone] = useState<string[]>([])
-	const [made, setMade] = useState<{ id: Uint8Array; alias: string; methods: string[]; dateExpires?: { seconds: bigint } | undefined }[]>([])
+	const [made, setMade] = useState<AccountKey[]>([])
 	const [token, setToken] = useState<string | null>(null)
 	const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -987,19 +1204,22 @@ function Keys(props: {
 	// the moment after is gone too, which the browser found it was not.
 	const keys = [...props.keys, ...made].filter((k) => !gone.includes(uuid(k.id)))
 
-	const mint = (form: HTMLFormElement, alias: string, methods: string[], expires: string): void => {
-		if (alias === '' || methods.length === 0) return
+	// `of` is the app the key is for, by its alias in their tenant, and empty
+	// for a key of roster's (`ApiKey.app`).
+	const mint = (form: HTMLFormElement, name: string, methods: string[], expires: string, of = ''): void => {
+		if (name === '' || methods.length === 0) return
 		setNote(null)
 		setToken(null)
+		const app = of === '' ? undefined : { key: { case: 'slug' as const, value: { alias: of, tenant: { key: { case: 'id' as const, value: props.tenant } } } } }
 		void issue
-			.call({ holder: ref(props.own), alias, methods, dateExpires: expiresAt(expires) })
+			.call({ whose: { case: 'holder', value: ref(props.own) }, name, methods, dateExpired: expiresAt(expires), app })
 			.then((r) => {
 				form.reset()
 				setToken(r.token)
 				if (r.key !== undefined) {
 					setMade((was) => [
 						...was,
-						{ id: r.key!.id, alias: r.key!.alias, methods: r.key!.methods, dateExpires: r.key!.dateExpires },
+						{ id: r.key!.id, alias: r.key!.alias, name: r.key!.name, appAlias: of, methods: r.key!.methods, scope: r.key!.scope, dateExpired: r.key!.dateExpired },
 					])
 				}
 			})
@@ -1007,19 +1227,26 @@ function Keys(props: {
 	}
 
 	return (
-		<section>
+		<Section className="account-section">
 			<h2>keys</h2>
 			{keys.length === 0 && <p className="none">none — nothing of yours calls this deployment</p>}
 			{keys.length > 0 && (
-				<table>
-					<tbody>
+				<Table>
+					<TableBody>
 						{keys.map((k) => (
-							<tr key={uuid(k.id)}>
-								<td>{k.alias}</td>
-								<td className="mono">{k.methods.join(', ')}</td>
-								<td className={k.dateExpires === undefined ? 'none' : ''}>{until(k.dateExpires)}</td>
-								<td>
-									<button
+							<TableRow key={uuid(k.id)}>
+								<TableCell>{k.name || k.alias}</TableCell>
+								<TableCell>{k.appAlias === '' ? '' : '@' + k.appAlias}</TableCell>
+								<TableCell className="mono">
+									{k.methods.join(', ')}
+									{/* The app's own word about it, which roster keeps and does not read. */}
+									{k.scope !== '' && <span className="none"> · scope at the app: {k.scope}</span>}
+								</TableCell>
+								<TableCell className={k.dateExpired === undefined && k.dateRevoked === undefined ? 'none' : ''}>
+									{k.dateRevoked === undefined ? until(k.dateExpired) : 'revoked'}
+								</TableCell>
+								<TableCell>
+									<Button
 										disabled={!props.may('/roster.ApiKeyService/Erase')}
 										onClick={() => {
 											setNote(null)
@@ -1030,17 +1257,17 @@ function Keys(props: {
 										}}
 									>
 										revoke
-									</button>
-								</td>
-							</tr>
+									</Button>
+								</TableCell>
+							</TableRow>
 						))}
-					</tbody>
-				</table>
+					</TableBody>
+				</Table>
 			)}
 			{!props.may('/roster.ApiKeyService/Issue') && <Needs method="/roster.ApiKeyService/Issue" />}
 			{props.may('/roster.ApiKeyService/Issue') && (
 				<>
-					<form
+					<Form
 						className="app-password"
 						onSubmit={(e) => {
 							e.preventDefault()
@@ -1048,38 +1275,40 @@ function Keys(props: {
 							mint(e.currentTarget, String(f.get('app') ?? '').trim(), appPasswordMethods, String(f.get('expires') ?? 'never'))
 						}}
 					>
-						<input name="app" placeholder="the app's name: nas, jenkins, …" required />
+						<Field label="App name" name="app" placeholder="e.g. nas, jenkins" required />
 						<Expires />
-						<button type="submit" disabled={issue.state === 'pending'}>
+						<Button type="submit" disabled={issue.state === 'pending'}>
 							mint an app password
-						</button>
+						</Button>
 						<p className="hint">
 							for a client with a password field and nothing else (LDAP, IMAP): a key that can only say who it is,
 							revoked here when that app goes
 						</p>
-					</form>
-					<form
+					</Form>
+					<Form
 						onSubmit={(e) => {
 							e.preventDefault()
 							const f = new FormData(e.currentTarget)
 							mint(
 								e.currentTarget,
-								String(f.get('alias') ?? '').trim(),
+								String(f.get('name') ?? '').trim(),
 								String(f.get('methods') ?? '')
 									.split(/[\s,]+/)
 									.map((s) => s.trim())
 									.filter((s) => s !== ''),
 								String(f.get('expires') ?? 'never'),
+								String(f.get('key_app') ?? '').trim(),
 							)
 						}}
 					>
-						<input name="alias" placeholder="what to call it" required />
-						<input name="methods" placeholder="/roster.MeService/Get, …" className="wide" required />
+						<Field label="Key name" name="name" required />
+						<Field label="App" name="key_app" placeholder="leave blank for roster" />
+						<Field label="Allowed methods" name="methods" placeholder="/roster.MeService/Get, …" className="wide" required />
 						<Expires />
-						<button type="submit" disabled={issue.state === 'pending'}>
+						<Button type="submit" disabled={issue.state === 'pending'}>
 							mint a key
-						</button>
-					</form>
+						</Button>
+					</Form>
 				</>
 			)}
 			{token !== null && (
@@ -1088,24 +1317,24 @@ function Keys(props: {
 						The key, shown <strong>once</strong>. It acts as you, and never wider than you. Where a client asks for
 						a password, this is what to paste.
 					</p>
-					<code>{token}</code>
+					<div className="copyable"><code>{token}</code><CopyButton value={token} label="Copy key" /></div>
 				</div>
 			)}
 			{note !== null && <p className={note.ok ? 'note' : 'bad'}>{note.text}</p>}
-		</section>
+		</Section>
 	)
 }
 
 /** Expires is the one choice both key forms share. */
 function Expires(): React.ReactNode {
 	return (
-		<select name="expires" defaultValue="never">
+		<ChoiceField label="Expires" name="expires" defaultValue="never">
 			{expiries.map((v) => (
 				<option key={v.value} value={v.value}>
 					{v.name}
 				</option>
 			))}
-		</select>
+		</ChoiceField>
 	)
 }
 
@@ -1161,7 +1390,7 @@ function Leave(props: {
 	}, [])
 
 	return (
-		<section id="leave">
+		<Section className="account-section" id="leave">
 			<h2>delete your account</h2>
 			<p className="note">
 				You will not be able to sign in to {brand} again, nor to anything that signs you in through
@@ -1170,7 +1399,7 @@ function Leave(props: {
 				is held about you is destroyed. Two things are kept: what you agreed to, as proof that you did,
 				and the record of what was done, which says an identifier where your account was.
 			</p>
-			<form
+			<Form
 				onSubmit={(e) => {
 					e.preventDefault()
 					const f = new FormData(e.currentTarget)
@@ -1188,23 +1417,23 @@ function Leave(props: {
 						})
 				}}
 			>
-				<input name="confirm" placeholder={`type ${props.alias} to confirm`} autoComplete="off" required />
-				<button type="submit" disabled={leave.state === 'pending'}>
+				<Field label="Confirm account alias" name="confirm" placeholder={`type ${props.alias} to confirm`} autoComplete="off" required />
+				<Button type="submit" disabled={leave.state === 'pending'}>
 					delete my account
-				</button>
-			</form>
+				</Button>
+			</Form>
 			{stale && (
 				<>
 					<p className="bad">
 						Deleting an account takes a sign-in made a few minutes ago, at which you were asked who you are.{' '}
-						<button
+						<Button
 							onClick={() => {
 								location.hash = 'leave'
 								props.onSignOut()
 							}}
 						>
 							sign in again
-						</button>
+						</Button>
 					</p>
 					{github && <p className="note">A sign-in through GitHub never is one: GitHub does not say when it asked you.</p>}
 					{google && (
@@ -1230,7 +1459,7 @@ function Leave(props: {
 				</>
 			)}
 			{note !== null && <p className="bad">{note}</p>}
-		</section>
+		</Section>
 	)
 }
 
@@ -1243,7 +1472,7 @@ function Leave(props: {
  */
 function ByMail(props: { alias: string; proved: string[] }): React.ReactNode {
 	const [to, setTo] = useState(props.proved[0] ?? '')
-	const [sent, setSent] = useState<{ address: string; date_expires: string } | null>(null)
+	const [sent, setSent] = useState<{ address: string; date_expired: string } | null>(null)
 	const [bad, setBad] = useState<string | null>(null)
 	const [busy, setBusy] = useState(false)
 
@@ -1253,15 +1482,15 @@ function ByMail(props: { alias: string; proved: string[] }): React.ReactNode {
 				Or have a link mailed to you instead. It deletes your account once you type <strong>{props.alias}</strong>{' '}
 				on the page it opens, and it signs nobody in.
 			</p>
-			<form
+			<Form
 				onSubmit={(e) => {
 					e.preventDefault()
 					setBad(null)
 					setBusy(true)
-					void fetch('/leave/link', json({ address: to }))
+					void request('/leave/link', json({ address: to }))
 						.then(async (res) => {
 							if (res.status === 202) {
-								setSent((await res.json()) as { address: string; date_expires: string })
+								setSent((await res.json()) as { address: string; date_expired: string })
 								return
 							}
 							setBad(await why(res))
@@ -1271,22 +1500,22 @@ function ByMail(props: { alias: string; proved: string[] }): React.ReactNode {
 				}}
 			>
 				{props.proved.length > 1 && (
-					<select value={to} onChange={(e) => setTo(e.currentTarget.value)} aria-label="the address to send it to">
+					<ChoiceField label="Send to" value={to} onChange={(e) => setTo(e.currentTarget.value)} aria-label="the address to send it to">
 						{props.proved.map((a) => (
 							<option key={a} value={a}>
 								{a}
 							</option>
 						))}
-					</select>
+					</ChoiceField>
 				)}
-				<button type="submit" disabled={busy}>
+				<Button type="submit" disabled={busy}>
 					mail a link to {props.proved.length > 1 ? 'this address' : to}
-				</button>
-			</form>
+				</Button>
+			</Form>
 			{sent !== null && (
 				<p className="note">
 					A link is on its way to {sent.address}. Open it before{' '}
-					{new Date(sent.date_expires).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}; after that it is
+					{new Date(sent.date_expired).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}; after that it is
 					nothing, and you can ask for another.
 				</p>
 			)}
@@ -1321,7 +1550,7 @@ function Left(props: { brand: string; forgotten: string; said?: string | undefin
  * for none.
  */
 async function which(): Promise<string | null> {
-	const res = await fetch('/session', { credentials: 'include' })
+	const res = await request('/session', { credentials: 'include' })
 	if (res.status === 401) return null
 	if (!res.ok) throw new Error(`cannot tell who is signed in (${res.status})`)
 
@@ -1333,11 +1562,11 @@ async function which(): Promise<string | null> {
  * call through the proxy says the store's name, and the app hands on only a
  * call whose name is the browser's session's (`frontdoor.Door.Proxy`).
  */
-const calls = caller('account', which)
+const calls = caller(sandbox === null ? 'account' : 'account-sandbox', which)
 
-const transport = createConnectTransport({
+const transport = sandbox?.transport(calls.interceptor) ?? createConnectTransport({
 	baseUrl: location.origin,
-	fetch: (input, init) => fetch(input, { ...init, credentials: 'include' }),
+	fetch: (input, init) => request(input, { ...init, credentials: 'include' }),
 	// What an event's `Any` holds, which Connect's JSON reads only with its type
 	// registered (`ts/gen/events.ts`): empty while roster keeps no past.
 	jsonOptions: { registry: events },
@@ -1359,7 +1588,7 @@ const transport = createConnectTransport({
 async function boot(said?: string): Promise<void> {
 	const of = await providers()
 	if (of === null) {
-		root.render(
+		draw(
 			<StrictMode>
 				<main className="error">no operator here serves this name</main>
 			</StrictMode>,
@@ -1381,9 +1610,15 @@ async function boot(said?: string): Promise<void> {
 		// directory last authenticated them, and a sign-in it remembered is not
 		// a moment ago.
 		const again = location.hash === '#leave' ? '&again=1' : ''
-		root.render(
+		draw(
 			<StrictMode>
 				<SignIn
+					controls={signInControls}
+					request={request}
+					{...(sandbox === null ? {} : {
+						credentials: sandbox.credentials,
+						onProvider: (name: string) => void sandbox.provider(name).then(() => boot()),
+					})}
 					brand={brandOf(of)}
 					password={of.password}
 					providers={of.providers}
@@ -1397,7 +1632,7 @@ async function boot(said?: string): Promise<void> {
 		return
 	}
 
-	const app = await open(transport, { name: 'roster', identity })
+	const app = sandbox?.app(transport) ?? await open(transport, { name: 'roster', identity })
 
 	// What the page does once it has let go of the store: ask again whom to
 	// draw for, unless the account is gone and there is something to say --
@@ -1415,15 +1650,15 @@ async function boot(said?: string): Promise<void> {
 	// roster -- and every other tab is told, and forgets what it held for this
 	// person, as this one does.
 	const out = (): void => {
-		void fetch('/session', { method: 'DELETE' }).finally(() => held.out())
+		void request('/session', { method: 'DELETE' }).finally(() => held.out())
 	}
 
 	// Gone, and the session with it: what this page held for the person is
 	// forgotten here, and in every tab, as it is at roster.
 	const gone = (forgotten: string): void => {
-		void fetch('/session', { method: 'DELETE' }).finally(() => {
+		void request('/session', { method: 'DELETE' }).finally(() => {
 			then = (said) =>
-				root.render(
+				draw(
 					<StrictMode>
 						<Left brand={brandOf(of)} forgotten={forgotten} said={said} />
 					</StrictMode>,
@@ -1432,7 +1667,7 @@ async function boot(said?: string): Promise<void> {
 		})
 	}
 
-	root.render(
+	draw(
 		<StrictMode>
 			<Provider app={app}>
 				<Account of={of} onSignOut={out} onLeft={gone} />
@@ -1441,7 +1676,7 @@ async function boot(said?: string): Promise<void> {
 	)
 }
 
-root.render(
+draw(
 	<StrictMode>
 		<main className="loading">…</main>
 	</StrictMode>,

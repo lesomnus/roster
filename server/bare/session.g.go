@@ -5,24 +5,16 @@ package bare
 
 import (
 	context "context"
-	errors "errors"
-	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
-	session "github.com/lesomnus/roster/internal/ent/session"
 	rstr "github.com/lesomnus/roster/rstr"
-	ent1 "github.com/protobuf-orm/ent"
-	dialect "github.com/protobuf-orm/ent/dialect"
-	sql "github.com/protobuf-orm/ent/dialect/sql"
-	sqlgraph "github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
-	ormpatch "github.com/protobuf-orm/protobuf-orm/ormpatch"
-	entpatch "github.com/protobuf-orm/protoc-gen-orm-ent/runtime/entpatch"
 	entuuid "github.com/protobuf-orm/protoc-gen-orm-ent/runtime/entuuid"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
-	proto "google.golang.org/protobuf/proto"
-	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
-	uuid "uuid"
+)
+
+import (
+	entSession "github.com/lesomnus/roster/internal/ent/session"
 )
 
 type SessionServiceServer struct {
@@ -35,11 +27,14 @@ type SessionServiceServer struct {
 //
 // It takes the options of [Server] so that what is built here can be told
 // where to report its writes and what it may see. Built without them, it
-// reports nowhere and sees everything.
+// reports nowhere and sees everything. An invalid option panics; use NewServer
+// to handle configuration errors before constructing individual services.
 func NewSessionServiceServer(db *ent.Client, opts ...Option) rstr.SessionServiceServer {
 	s := Server{Store: Store{Db: db}}
 	for _, opt := range opts {
-		opt(&s)
+		if err := opt(&s); err != nil {
+			panic(err)
+		}
 	}
 	return SessionServiceServer{Store: s.Store}
 }
@@ -55,7 +50,7 @@ func SessionNarrow(ctx context.Context, scope Scope, p predicate.Session) (predi
 	ps := make([]predicate.Session, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, session.DateErasedIsNil())
+	ps = append(ps, entSession.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -75,7 +70,7 @@ func SessionNarrow(ctx context.Context, scope Scope, p predicate.Session) (predi
 	case 1:
 		return ps[0], nil
 	default:
-		return session.And(ps...), nil
+		return entSession.And(ps...), nil
 	}
 }
 
@@ -84,176 +79,8 @@ func (s SessionServiceServer) narrow(ctx context.Context, p predicate.Session) (
 	return SessionNarrow(ctx, s.Scope, p)
 }
 
-func (s SessionServiceServer) snapshot(ctx context.Context, p predicate.Session, lock bool) (*ent.Session, error) {
-	q := s.Db.Session.Query().Where(p)
-	q.Modify(func(q *sql.Selector) {
-		if lock && s.Db.Dialect() != dialect.SQLite {
-			q.ForUpdate()
-		}
-	})
-	return q.Only(ctx)
-}
-func (s SessionServiceServer) image(v *rstr.Session) *rstr.Session {
-	if v == nil {
-		return nil
-	}
-	out := proto.Clone(v).(*rstr.Session)
-	m := out.ProtoReflect()
-	{
-		f := m.Descriptor().Fields().ByNumber(2)
-		if m.Has(f) {
-			trim := func(r protoreflect.Message) {
-				r.Range(func(f protoreflect.FieldDescriptor, _ protoreflect.Value) bool {
-					if f.Number() != 1 {
-						r.Clear(f)
-					}
-					return true
-				})
-			}
-			trim(m.Get(f).Message())
-		}
-	}
-	return out
-}
-
-// create is the row an Add of `req` writes, as a builder not yet saved,
-// and what the answer says about its edges. Add and AddMany both write
-// with it, so that an item of an AddMany is the row an Add of it would be.
-func (st SessionServiceServer) create(ctx context.Context, req *rstr.SessionAddRequest) (*ent.SessionCreate, []func(v *rstr.Session), error) {
-	ds := make([]func(v *rstr.Session), 0, 1)
-	q := st.Db.Session.Create()
-	var k uuid.UUID
-	if req.HasId() {
-		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
-			return nil, nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
-		} else {
-			k = v
-		}
-	}
-	if v, err := mint(ctx, st.Mint, "roster.Session", k, req.HasId()); err != nil {
-		return nil, nil, err
-	} else {
-		q.SetId(v)
-	}
-	if k, err := HolderGetKey(ctx, st.Db, req.GetHolder()); err != nil {
-		return nil, nil, err
-	} else {
-		q.SetHolderId(k)
-		ds = append(ds, func(v *rstr.Session) {
-			v.SetHolder(rstr.Holder_builder{Id: k[:]}.Build())
-		})
-	}
-	q.SetGrant(req.GetGrant())
-	q.SetSecret(req.GetSecret())
-	if req.HasDateExpires() {
-		q.SetDateExpires(req.GetDateExpires().AsTime())
-	}
-	if req.HasDateIdle() {
-		q.SetDateIdle(req.GetDateIdle().AsTime())
-	}
-	q.SetDateUpdated(st.now())
-	if req.HasDateCreated() {
-		q.SetDateCreated(req.GetDateCreated().AsTime())
-	} else {
-		q.SetDateCreated(st.now())
-	}
-	return q, ds, nil
-}
-
-func (s SessionServiceServer) Add(ctx context.Context, req *rstr.SessionAddRequest) (*rstr.Session, error) {
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Close()
-
-	st := s
-	st.Db = tx.Db
-
-	q, ds, err := st.create(ctx, req)
-	if err != nil {
-		return nil, err
-	}
-
-	var stored *ent.Session
-	if snapshotOptions(s.Rec, rstr.SessionService_Add_FullMethodName).Value {
-		q.Stored(&stored)
-	}
-
-	tx.Writing()
-	u, err := q.Save(ctx)
-	if err != nil {
-		if err, ok := err.(*ent.ConstraintError); ok {
-			if sqlgraph.IsUniqueConstraintError(err) {
-				return nil, status.Error(codes.AlreadyExists, "Session already exists")
-			}
-			if sqlgraph.IsForeignKeyConstraintError(err) {
-				return nil, status.Error(codes.NotFound, "Session: referenced entity not found")
-			}
-		}
-		return nil, err
-	}
-
-	v := u.Proto()
-	for _, d := range ds {
-		d(v)
-	}
-	var value *rstr.Session
-	if stored != nil {
-		value = s.image(stored.Proto())
-	}
-	if err := record(ctx, s.Rec, st.Db, Change{
-		By:    rstr.SessionService_Add_FullMethodName,
-		Key:   u.Id,
-		Value: value,
-	}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-
-	return v, nil
-}
-
-// SessionAddRule is what a layer in front says about one row an Add of Session
-// would write: the request to write it with -- the one it was handed, or a
-// copy it changed -- or a refusal. Nil is the request it was handed.
-type SessionAddRule func(ctx context.Context, req *rstr.SessionAddRequest) (*rstr.SessionAddRequest, error)
-
-// SessionWithAddRule answers with `next` behind `rule` for the RPCs that add.
-// An Add is asked about, and every item of an AddMany in order, and the
-// call is refused for the first one that is -- an AddMany naming the item.
-// What reaches `next` is one call either way: an AddMany stays one AddMany.
-//
-// A layer that overrides Add itself, for something an Add does that a rule
-// cannot say, still has its AddMany asked through this.
-func SessionWithAddRule(next rstr.SessionServiceServer, rule SessionAddRule) rstr.SessionServiceServer {
-	return sessionAddRuled{next, rule}
-}
-
-type sessionAddRuled struct {
-	rstr.SessionServiceServer
-	rule SessionAddRule
-}
-
-func (s sessionAddRuled) Add(ctx context.Context, req *rstr.SessionAddRequest) (*rstr.Session, error) {
-	r, err := s.rule(ctx, req)
-	if err != nil {
-		return nil, err
-	}
-	if r == nil {
-		r = req
-	}
-	return s.SessionServiceServer.Add(ctx, r)
-}
-
 func (s SessionServiceServer) Get(ctx context.Context, req *rstr.SessionGetRequest) (*rstr.Session, error) {
-	p, err := SessionPick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := SessionPickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -274,38 +101,41 @@ func (s SessionServiceServer) Get(ctx context.Context, req *rstr.SessionGetReque
 }
 
 func selectSessionKey(q *ent.SessionQuery) {
-	q.Select(session.FieldId)
+	q.Select(entSession.FieldId)
 }
 
 func SessionSelectedFields(m *rstr.SessionSelect) []string {
 	if m.GetAll() {
-		return session.Columns
+		return entSession.Columns
 	}
 
-	vs := make([]string, 0, len(session.Columns))
+	vs := make([]string, 0, len(entSession.Columns))
 	{
-		vs = append(vs, session.FieldId)
+		vs = append(vs, entSession.FieldId)
 	}
 	if m.GetGrant() {
-		vs = append(vs, session.FieldGrant)
+		vs = append(vs, entSession.FieldGrant)
 	}
 	if m.GetSecret() {
-		vs = append(vs, session.FieldSecret)
+		vs = append(vs, entSession.FieldSecret)
 	}
-	if m.GetDateExpires() {
-		vs = append(vs, session.FieldDateExpires)
+	if m.GetDateAuthenticated() {
+		vs = append(vs, entSession.FieldDateAuthenticated)
+	}
+	if m.GetDateExpired() {
+		vs = append(vs, entSession.FieldDateExpired)
 	}
 	if m.GetDateIdle() {
-		vs = append(vs, session.FieldDateIdle)
+		vs = append(vs, entSession.FieldDateIdle)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, session.FieldDateUpdated)
+		vs = append(vs, entSession.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, session.FieldDateErased)
+		vs = append(vs, entSession.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, session.FieldDateCreated)
+		vs = append(vs, entSession.FieldDateCreated)
 	}
 
 	return vs
@@ -347,259 +177,6 @@ func SessionSelectInit(ctx context.Context, scope Scope, q *ent.SessionQuery, m 
 	return nil
 }
 
-func (s SessionServiceServer) Patch(ctx context.Context, req *rstr.SessionPatchRequest) (*rstr.Session, error) {
-	doc, err := ormpatch.FromPatchRequest(sessionOrmEntity, req.ProtoReflect(), nil)
-	if err != nil {
-		if _, ok := status.FromError(err); ok {
-			return nil, err
-		}
-		if errors.Is(err, ormpatch.ErrRequestLayout) {
-			return nil, status.Errorf(codes.Internal, "%s", err)
-		}
-		if errors.Is(err, ormpatch.ErrUnsupported) {
-			return nil, status.Errorf(codes.Unimplemented, "%s", err)
-		}
-		return nil, status.Errorf(codes.InvalidArgument, "%s", err)
-	}
-
-	return s.apply(ctx, req.GetRef(), doc, rstr.SessionService_Patch_FullMethodName)
-}
-
-func SessionGetKey(ctx context.Context, db *ent.Client, ref *rstr.SessionRef) (uuid.UUID, error) {
-	var z uuid.UUID
-	if ref.HasId() {
-		if v, err := entuuid.FromBytes(ref.GetId()); err != nil {
-			return z, status.Errorf(codes.InvalidArgument, "id: %s", err)
-		} else {
-			return v, nil
-		}
-	}
-
-	p, err := SessionPick(ref)
-	if err != nil {
-		return z, err
-	}
-
-	v, err := db.Session.Query().Where(p).OnlyId(ctx)
-	if err != nil {
-		if ent.IsNotFound(err) {
-			return z, status.Error(codes.NotFound, "Session not found")
-		}
-		return z, err
-	}
-
-	return v, nil
-}
-
-var sessionOrmEntity = ormpatch.MustEntityOf(rstr.File_app_session_proto, "Session")
-
-var sessionPatchColumns = entpatch.Columns{
-	1: session.FieldId, 2: session.HolderColumn, 8: session.FieldGrant, 9: session.FieldSecret, 11: session.FieldDateExpires, 12: session.FieldDateIdle, 13: session.FieldDateUpdated, 14: session.FieldDateErased, 15: session.FieldDateCreated}
-
-func (s SessionServiceServer) Apply(ctx context.Context, req *rstr.SessionApplyRequest) (*rstr.Session, error) {
-	if !req.HasPatch() {
-		return nil, status.Errorf(codes.InvalidArgument, "%s", ormpatch.ErrNoPatch)
-	}
-	return s.apply(ctx, req.GetRef(), req.GetPatch(), rstr.SessionService_Apply_FullMethodName)
-}
-
-func (s SessionServiceServer) apply(ctx context.Context, ref *rstr.SessionRef, doc *patchpb.Patch, by string) (*rstr.Session, error) {
-	plan := &ormpatch.Plan{Entity: sessionOrmEntity}
-	if doc != nil {
-		v, err := ormpatch.Compile(sessionOrmEntity, doc)
-		if err != nil {
-			if errors.Is(err, ormpatch.ErrUnsupported) {
-				return nil, status.Errorf(codes.Unimplemented, "%s", err)
-			}
-			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
-		}
-		plan = v
-	}
-
-	pred, mod, err := entpatch.Build(plan, sessionPatchColumns, s.Db.Dialect())
-	if err != nil {
-		if errors.Is(err, entpatch.ErrValue) {
-			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
-		}
-		return nil, status.Errorf(codes.Internal, "%s", err)
-	}
-
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, true)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Close()
-
-	st := s
-	st.Db = tx.Db
-
-	k, err := SessionGetKey(ctx, st.Db, ref)
-	if err != nil {
-		return nil, err
-	}
-	at := &rstr.SessionRef{}
-	at.SetId(k[:])
-	p, err := s.narrow(ctx, session.IdEQ(k))
-	if err != nil {
-		return nil, err
-	}
-
-	var previous *rstr.Session
-	images := snapshotOptions(s.Rec, by)
-	if images.Previous && mod != nil {
-		u, err := st.snapshot(ctx, p, true)
-		if err != nil {
-			if ent.IsNotFound(err) {
-				return nil, status.Error(codes.NotFound, "resource not found")
-			}
-			return nil, err
-		}
-		previous = s.image(u.Proto())
-	}
-	if mod == nil {
-		q := st.Db.Session.Query().Where(p)
-		if pred != nil {
-			q.Where(predicate.Session(pred))
-		}
-		if ok, err := q.Exist(ctx); err != nil {
-			return nil, err
-		} else if !ok {
-			return nil, func() error {
-				if ok, err := st.Db.Session.Query().Where(p).Exist(ctx); err != nil {
-					return err
-				} else if !ok {
-					return status.Error(codes.NotFound, "Session not found")
-				}
-				return status.Error(codes.FailedPrecondition, "a test in the patch did not hold")
-			}()
-		}
-	} else {
-		q := st.Db.Session.Update().Where(p)
-		if pred != nil {
-			q.Where(predicate.Session(pred))
-		}
-		q.Modify(mod)
-		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
-		}
-		tx.Writing()
-		if n, err := q.Save(ctx); err != nil {
-			if err, ok := err.(*ent.ConstraintError); ok {
-				if sqlgraph.IsUniqueConstraintError(err) {
-					return nil, status.Error(codes.AlreadyExists, "Session already exists")
-				}
-				if sqlgraph.IsForeignKeyConstraintError(err) {
-					return nil, status.Error(codes.NotFound, "Session: referenced entity not found")
-				}
-			}
-			return nil, err
-		} else if n == 0 {
-			return nil, func() error {
-				if ok, err := st.Db.Session.Query().Where(p).Exist(ctx); err != nil {
-					return err
-				} else if !ok {
-					return status.Error(codes.NotFound, "Session not found")
-				}
-				return status.Error(codes.FailedPrecondition, "a test in the patch did not hold")
-			}()
-		}
-	}
-
-	out, err := st.Get(ctx, at.Pick())
-	if err != nil {
-		return nil, err
-	}
-	if mod != nil {
-		var value *rstr.Session
-		if images.Value {
-			value = s.image(out)
-		}
-		if err := record(ctx, s.Rec, st.Db, Change{
-			By:       by,
-			Key:      k,
-			Patch:    doc,
-			Previous: previous, Value: value,
-		}); err != nil {
-			return nil, err
-		}
-	}
-
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (s SessionServiceServer) Erase(ctx context.Context, req *rstr.SessionRef) (*rstr.SessionEraseResponse, error) {
-	p, err := SessionPick(req)
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
-	if err != nil {
-		return nil, err
-	}
-
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Close()
-
-	st := s
-	st.Db = tx.Db
-
-	var k any
-	var previous *rstr.Session
-	if s.Rec != nil {
-		images := snapshotOptions(s.Rec, rstr.SessionService_Erase_FullMethodName)
-		var v *ent.Session
-		var err error
-		if images.Previous {
-			v, err = st.snapshot(ctx, p, true)
-		} else {
-			v, err = st.Db.Session.Query().Where(p).Select(session.FieldId).Only(ctx)
-		}
-		if err != nil {
-			if ent.IsNotFound(err) {
-				return &rstr.SessionEraseResponse{}, nil
-			}
-			return nil, err
-		}
-
-		k = v.Id
-		if images.Previous {
-			previous = s.image(v.Proto())
-		}
-		p = session.And(p, session.IdEQ(v.Id))
-	}
-
-	tx.Writing()
-	u := st.Db.Session.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
-	n, err := u.Save(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if n > 0 {
-		if err := record(ctx, s.Rec, st.Db, Change{
-			By:       rstr.SessionService_Erase_FullMethodName,
-			Key:      k,
-			Previous: previous,
-		}); err != nil {
-			return nil, err
-		}
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	res := &rstr.SessionEraseResponse{}
-	res.SetErased(n > 0)
-
-	return res, nil
-}
-
 // SessionPick answers with the predicate this reference selects on,
 // among the rows that are still here.
 //
@@ -615,7 +192,7 @@ func SessionPick(req *rstr.SessionRef) (predicate.Session, error) {
 		return nil, err
 	}
 
-	return session.And(session.DateErasedIsNil(), p), nil
+	return entSession.And(entSession.DateErasedIsNil(), p), nil
 }
 
 func pickSession(req *rstr.SessionRef) (predicate.Session, error) {
@@ -624,13 +201,25 @@ func pickSession(req *rstr.SessionRef) (predicate.Session, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return session.IdEQ(v), nil
+			return entSession.IdEQ(v), nil
 		}
 	case rstr.SessionRef_Secret_case:
-		return session.SecretEQ(req.GetSecret()), nil
+		return entSession.SecretEQ(req.GetSecret()), nil
 	case rstr.SessionRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Session")
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// SessionPickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a Session is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func SessionPickWithin(ctx context.Context, scope Scope, req *rstr.SessionRef) (predicate.Session, error) {
+	p, err := SessionPick(req)
+	if err != nil {
+		return nil, err
+	}
+	return SessionNarrow(ctx, scope, p)
 }

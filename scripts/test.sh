@@ -98,10 +98,36 @@ go tool pd gen --check --ts .
 # And `standing/`, which no process here is either: it is what an app in
 # another repository imports to keep asking roster after a sign-in, and an app
 # beside roster has the wire and nothing else. `reach/` is its sibling, for
-# what somebody may call, and is held to the same.
+# what somebody may call, and is held to the same. And `terminal/`, the client
+# of the account app's terminal sign-in an app imports, which reaches less
+# than any of them -- the standard library alone, held by its own test -- and
+# is in this list for what the list is: what a client of roster imports.
+#
+# And `frontdoor/`, the sign-in an app mounts: the account app and the Login
+# App import it, so anything it reaches, they reach. It writes the two headers,
+# and takes their names from `rstr` (#710).
+#
+# And `tenancy/`, the layer an app writes to call roster as one tenant or
+# another: the tenants it serves, and the context a call goes out with (#710).
+# It is what an app in another repository imports first, so it reaches roster
+# as one does.
+#
+# And `relying/`, what a relying party of roster's issuer adds to payday's
+# sign-in: it asks roster through `standing` and reaches it as `standing` does
+# (#711).
+#
+# And `person/`, the third thing an app keeps asking beside `standing` and
+# `reach`: who somebody is, for a screen (#715).
+#
+# `rostertest/` is on the other side: roster itself for a test, built from
+# `cmd` and `cli`, so a consumer that imported it would reach roster around
+# the wire as surely as one importing `cmd`. Their tests stand it up, which
+# this reads nothing of: it reads a package's own imports. So is `embedded/`,
+# roster inside an app's own process, which `rostertest` is built on (#713):
+# an app imports it, and a consumer that did would hold roster's own door.
 echo "== the consumers reach roster only over the wire"
-for pkg in ./account/ ./arrives/ ./ldap/ ./login/ ./reach/ ./scim/ ./standing/; do
-	if go list -f '{{join .Imports "\n"}}' "${pkg}" | grep -E '^github.com/lesomnus/roster/(internal|cmd|server/)' | grep -v '^github.com/lesomnus/roster/server/front$'; then
+for pkg in ./account/ ./arrives/ ./frontdoor/ ./ldap/ ./login/ ./person/ ./reach/ ./relying/ ./scim/ ./standing/ ./tenancy/ ./terminal/; do
+	if go list -f '{{join .Imports "\n"}}' "${pkg}" | grep -E '^github.com/lesomnus/roster/(internal|cmd|server/|rostertest$|embedded$)' | grep -v '^github.com/lesomnus/roster/server/front$'; then
 		echo "${pkg} imports a server package; it is a consumer and reaches roster over the wire" >&2
 		exit 1
 	fi
@@ -114,7 +140,10 @@ done
 # says why, with the megabytes). Nothing fails when that slips: the page works,
 # and it works thirty-five megabytes heavier. So it is checked here, over the
 # **Wasm** build, which is the graph that matters -- `go list -deps` under
-# `GOOS=js` is exactly what the linker will follow.
+# `GOOS=js` is exactly what the linker will follow. `rostertest/` and
+# `embedded/` are outside it, and come into it with the engines they are found
+# by: each imports `cli`. A program compiled for a page keeps the embedding out
+# of that build itself, so `embedded/` has no `js` build of its own.
 echo "== the sandbox carries no engine it cannot use"
 if GOOS=js GOARCH=wasm go list -deps ./wasm | grep -E '^(ariga\.io/atlas|github.com/jackc/pgx|github.com/hashicorp/hcl|github.com/zclconf/go-cty|github.com/lesomnus/roster/internal/ent/migrate$)'; then
 	echo "the wasm module links a migration engine or a driver it cannot open; see cli/cli.go" >&2

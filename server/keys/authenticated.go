@@ -30,6 +30,11 @@ import (
 // -- the call was already authenticated with it -- so the verifier is not read
 // back, and `s` may be a server that clears it.
 //
+// The frame names the credential's row now (`frame.Frame.CredentialId`: the
+// key's, or the delegation's through `roster-as`), and this still reads the
+// credential again from the headers. What it needs is the row's stamp, not
+// its name.
+//
 // # Which is only true while the headers are what authenticated the call
 //
 // So they are read here exactly as the chain reads them, and the chain reads

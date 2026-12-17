@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/lesomnus/payday/pdid"
@@ -121,6 +122,9 @@ type over struct{ grpc.ClientStream }
 
 func (over) Recv() (*rstr.SyncEvent, error) { return nil, io.EOF }
 
+// Header is a stream that listened, and then ended.
+func (over) Header() (metadata.MD, error) { return metadata.MD{}, nil }
+
 // TestAStreamRosterEndedIsAskedForAgain: a stream roster closes without an
 // error was read as *nothing more to hear*, and the watcher returned -- for the
 // life of the process, while the listener went on answering. A stream that
@@ -132,7 +136,7 @@ func TestAStreamRosterEndedIsAskedForAgain(t *testing.T) {
 	r := &ended{}
 	a := &App{sync: r, outs: newSignOuts(time.Now())}
 	done := make(chan error, 1)
-	go func() { done <- a.watch(ctx) }()
+	go func() { done <- a.watch(ctx, "") }()
 
 	require.Eventually(t, func() bool { return r.asked.Load() > 1 },
 		10*time.Second, 20*time.Millisecond, "a stream that ended was the last one asked for")

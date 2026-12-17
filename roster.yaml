@@ -43,9 +43,9 @@ control:
     driver: sqlite3
     dsn: "file:roster-control.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_txlock=immediate"
   addr: "127.0.0.1:50052"
-  # What the admin console talks to. A browser cannot speak gRPC, and this is the
-  # port that has the rows a console is for. `ts/console/main.tsx` looks here by
-  # default.
+  # The control plane's RPCs over HTTP, for a caller that cannot speak gRPC.
+  # Not the admin console's: that page is served by `admin.http` below and calls
+  # the same listener, which is where `ts/console/main.tsx` looks by default.
   http:
     addr: "127.0.0.1:8082"
     allow_web: true
@@ -130,10 +130,9 @@ admin:
 #     # Empty with a credential given is `bearer`. A name that is none of the
 #     # three is refused rather than ignored.
 #     scheme: bearer
-#     # `credential_file` is the same thing from a mount and wins over
-#     # `credential`; a file that is named and not there is an error rather than
-#     # a call as nobody.
-#     credential_file: /run/secrets/roster-key
+#     # The key itself, or where it is kept: ${file:} for a mount. A file that
+#     # is named and not there is an error rather than a call as nobody.
+#     credential: ${file:/run/secrets/roster-key}
 
 watch:
   # Named rather than defaulted, and it is the one field this app is refused for
@@ -165,7 +164,9 @@ watch:
   # writing a row in the same transaction, and the drainer then publishes into
   # whatever broker is named here. So with `memory` it is durability and not
   # fan-out; with `postgres` it is both, which is what a deployment that can
-  # lose neither wants.
+  # lose neither wants. Under it a write over the wire is published twice, by
+  # its call and by the drainer: a fact is compared and said once, and that
+  # what somebody may call changed is said twice (`sync.proto`).
   #
   # The drainer runs wherever a broker is named, outbox or not: every command
   # run beside this deployment -- `roster holder disable` at a shell on the box
@@ -246,3 +247,20 @@ spin:
 # gauge `payday.trail.checkpoint` going down, and two log lines of one `k`
 # with two digests. A `store:` on the disk the archive is on is no witness:
 # whoever can take checkpoints out of the one takes them out of the other.
+
+# Where the files rows refer to are kept -- a person's picture, at 128 and 512
+# pixels a side. Left out, the data plane keeps them in its own database,
+# beside the rows that refer to them, so a backup of the database is a backup
+# of the pictures; `dir` keeps them in a directory instead, a namespace per
+# tenant, which is then a second thing to back up from the same moment. The
+# control plane keeps its own in its database whatever this says. payday names
+# the database `database: true`, which here is what is already so; written
+# with `dir`, the start is refused. A picture replaced or taken away is erased
+# by the write that does it, and nothing else takes a file: there is no pass
+# over the files. Nothing is uploaded or served at `path`: a
+# picture is read at `/portraits/{holder}/{size}` on the listener that serves a
+# console (docs/operating.md, "Pictures"). payday's `docs/guide/files.md` is the
+# block.
+#
+# assets:
+#   dir: /var/lib/roster/assets

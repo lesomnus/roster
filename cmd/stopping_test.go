@@ -5,6 +5,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/lesomnus/z"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -16,6 +17,7 @@ import (
 	"github.com/lesomnus/roster/cmd"
 	entsession "github.com/lesomnus/roster/internal/ent/session"
 	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/session"
 )
 
@@ -126,10 +128,9 @@ func TestInvalidateEndsTheConsolesOwnSessions(t *testing.T) {
 				SetHolderId(was.HolderId).
 				SetSecret(session.Sum(key)).
 				SetGrant(was.Grant).
-				SetDateExpires(time.Now().Add(time.Hour)).
+				SetDateExpired(time.Now().Add(time.Hour)).
 				SetDateUpdated(at).
-				SetDateCreated(at).
-				Exec(ctx))
+				SetDateCreated(at).Exec(bare.TrustAdmission(ctx)))
 
 			return with(one.Name, key)
 		}
@@ -158,7 +159,7 @@ func TestAnErasedHolderIsStoppedAtTheWire(t *testing.T) {
 	b := keyFor(t, verify)
 
 	_, err := b.Ungated.Credential().Set(ctx, app.CredentialSetRequest_builder{
-		Ref:    app.HolderRef_builder{Id: b.Who.Bytes()}.Build(),
+		Holder: app.HolderRef_builder{Id: b.Who.Bytes()}.Build(),
 		Secret: []byte("correct horse battery staple"),
 	}.Build())
 	x.NoError(err)
@@ -208,7 +209,7 @@ func TestAnErasedHolderIsStoppedAtTheWire(t *testing.T) {
 // the port a login app actually calls.
 //
 // The shape of the answer is the assertion: `ok:false` with **nothing else on
-// it**. A `date_locked` would say "this account exists and is locked", which
+// it**. A `date_unlocked` set would say "this account exists and is locked", which
 // is more than a suspended person's login form should learn -- the in-process
 // test pins that reasoning, and this pins that the served stack, with its
 // interceptors between, answers the same bytes.
@@ -219,7 +220,7 @@ func TestADisabledHolderIsRefusedBareOverTheWire(t *testing.T) {
 	b := keyFor(t, verify)
 
 	_, err := b.Ungated.Credential().Set(ctx, app.CredentialSetRequest_builder{
-		Ref:    app.HolderRef_builder{Id: b.Who.Bytes()}.Build(),
+		Holder: app.HolderRef_builder{Id: b.Who.Bytes()}.Build(),
 		Secret: []byte("correct horse battery staple"),
 	}.Build())
 	x.NoError(err)
@@ -234,7 +235,7 @@ func TestADisabledHolderIsRefusedBareOverTheWire(t *testing.T) {
 	x.NoError(err)
 	x.False(v.GetOk(), "a suspended person's correct password is still a no")
 	x.Empty(v.GetHolder())
-	x.Nil(v.GetDateLocked(), "a suspension is not a lockout, and must not read as one")
+	x.Nil(v.GetDateUnlocked(), "a suspension is not a lockout, and must not read as one")
 }
 
 // TestEveryNoOverTheWireIsTheSameNo is the indistinguishability rule, read
@@ -253,7 +254,7 @@ func TestEveryNoOverTheWireIsTheSameNo(t *testing.T) {
 	b := keyFor(t, verify)
 
 	_, err := b.Ungated.Credential().Set(ctx, app.CredentialSetRequest_builder{
-		Ref:    app.HolderRef_builder{Id: b.Who.Bytes()}.Build(),
+		Holder: app.HolderRef_builder{Id: b.Who.Bytes()}.Build(),
 		Secret: []byte("correct horse battery staple"),
 	}.Build())
 	x.NoError(err)
@@ -267,7 +268,7 @@ func TestEveryNoOverTheWireIsTheSameNo(t *testing.T) {
 		t.Helper()
 
 		v, err := c.Verify(bearing(ctx, b.Token), app.VouchVerifyRequest_builder{
-			Who:    app.VouchWho_builder{Tenant: tenant, Alias: alias}.Build(),
+			Who:    app.VouchWho_builder{Tenant: app.VouchTenant_builder{Alias: z.Ptr(tenant)}.Build(), Alias: alias}.Build(),
 			Secret: []byte(secret),
 		}.Build())
 		require.NoError(t, err, "each of these is an answer, not an error")

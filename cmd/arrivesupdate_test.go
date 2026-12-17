@@ -44,21 +44,22 @@ func TestAnOperatorEditsHowACustomersPeopleArrive(t *testing.T) {
 	t.Run("where a domain routes", func(t *testing.T) {
 		x := require.New(t)
 		domains := app.NewMailDomainServiceClient(conn)
+		enrolConnection(t, t.Context(), s.Ungated, at, "directory")
 
 		d, err := domains.Add(as, app.MailDomainAddRequest_builder{Tenant: at, Name: "contoso.com"}.Build())
 		x.NoError(err)
 		ref := app.MailDomainRef_builder{Id: d.GetId()}.Build()
 
-		v, err := domains.Update(as, app.MailDomainUpdateRequest_builder{Ref: ref, DateUpdated: d.GetDateUpdated(), Provider: ptr("entra")}.Build())
+		v, err := domains.Update(as, app.MailDomainUpdateRequest_builder{Ref: ref, DateUpdated: d.GetDateUpdated(), Provider: ptr("directory")}.Build())
 		x.NoError(err)
-		x.Equal("entra", v.GetProvider())
+		x.Equal("directory", v.GetProvider())
 		x.Equal("contoso.com", v.GetName())
 
 		// Given empty, it is routed nowhere again -- the same thing empty means
 		// on `Add` -- and a note left out is left alone.
 		w, err := domains.Update(as, app.MailDomainUpdateRequest_builder{Ref: ref, DateUpdated: v.GetDateUpdated(), Desc: ptr("known")}.Build())
 		x.NoError(err)
-		x.Equal("entra", w.GetProvider(), "a provider that was not named was dropped")
+		x.Equal("directory", w.GetProvider(), "a provider that was not named was dropped")
 		z, err := domains.Update(as, app.MailDomainUpdateRequest_builder{Ref: ref, DateUpdated: w.GetDateUpdated(), Provider: ptr("")}.Build())
 		x.NoError(err)
 		x.Equal("", z.GetProvider())

@@ -54,31 +54,51 @@ existed, said "no providers, no MFA", and was already false: `VouchService`
 checks a password. `docs/position.md`, § "The line, in one sentence" and
 § "Second factors".
 
-## Until the first launch, nothing is kept for an earlier roster
+## Until `v0.2.0`, anything may change but what is stored
 
-> **Until the first app launches (Loft), roster keeps nothing for an earlier
-> roster.** The owner's decision, 2026-11-09.
+> **Until `v0.2.0` is tagged, anything may change, with no compatibility path
+> -- but stored data, which is carried forward.** The owner's word,
+> 2026-11-26. Their decision of 2026-11-09 kept nothing for an earlier roster
+> until the first app launched (Loft); the boundary is `v0.2.0` since
+> 2026-11-26, and stored data the one exception to it.
 
-A change that breaks what an earlier build stored, exported, issued or was
-configured with carries no compatibility path: no column kept for the rows
-before it, no rename list of roster's own, no second spelling of a key, a
-token or a command, no paragraph telling an operator how to bring a deployment
-forward. It bumps `.github/compat-epoch` instead. So does a required field an
-entity gains, which the rows written before it lack: the epoch moves rather than
-a default being declared for them. An entity added is a table of its own and
-moves nothing. The `upgrade` job builds no BEFORE or OLDEST of another epoch
-(`.github/workflows/ci.yml`); staging is made again from nothing, and OLDEST
-moves to the first build of the new epoch once staging runs it. The pull
-request says, once, which roster a deployment with data must migrate on first
--- in its description, not in `docs/`.
+**What is not stored data may change.** The wire: a field or an RPC goes,
+whether or not something still uses it, and `buf breaking` is told so for that
+one change -- an `ignore_only` in `buf.yaml`, naming the rule and the file, out
+again with the first change after it reaches `main` (#196 and #197 are the
+shape). A command, a flag, a key of the file: the old one is refused by name at
+start or at the command line, as an unknown one is, with no second spelling, no
+alias and no paragraph telling an operator how to move, and the pull request
+says it. Two applications built on roster are deployed now, and each compiles
+a roster client at a pin, so a pull request that breaks the wire says which of
+them must move with it; Loft and levyan take the change when they move their
+pin. Nothing is refused, rehearsed or required for the wire before `v0.2.0`.
 
-An older caller is no different. Until the launch, a field or an RPC that
-nothing here needs goes, and `buf breaking` is told so for that one change: an
-`ignore_only` in `buf.yaml`, naming the rule and the file, out again with the
-first change after it reaches `main` (#196 and #197 are the shape). Loft and
-levyan take the change when they move their pin.
+**Stored data is the exception: a change to it carries the data.** A deployment
+with real people on it exists since 2026-11-26. From 2026-11-09 a change that
+broke what an earlier build stored carried nothing forward and bumped
+`.github/compat-epoch` instead: twenty-one bumps in two weeks, about ten of them
+for a flag or a key of the file renamed, which touched no row. Then a company's
+deployment at epoch 1 could not be brought to epoch 22 in place, and was moved
+to a second instance by hand; that instance holds real people, and two
+applications run on it, so a bump is that deployment moved by hand again. A
+table or a column renamed goes through payday's rename lists (`formerly`, and
+the `rename` calls `migrate` hands the lists to), so the rows move with the
+name. A required column that comes to a table with rows gets a default
+(`(orm.field).default`), or the migration fills it. A value whose shape changes
+is mapped. An entity added is a table of its own and needs nothing. The
+`upgrade` job rehearses it (`scripts/upgrade.sh`, from the build a change comes
+after and from OLDEST, the oldest build a deployment runs, which
+`.github/workflows/ci.yml` names).
 
-**From that launch on**, the rules that keep earlier builds and older callers
+**The epoch moves only where what an earlier build stored cannot be read by the
+next one**, and not without the owner's word: a change that needs it stops and
+asks first, saying what cannot be carried and why. It is 22. Where the owner
+moves it, the `upgrade` job builds no BEFORE or OLDEST of the other epoch, and
+the pull request says, once, which roster a deployment with data must migrate
+on first -- in its description, not in `docs/`.
+
+**From `v0.2.0` on**, the rules that keep earlier builds and older callers
 working apply again -- the rehearsed upgrade, a break of the wire as a
 migration argued for in a review, a default for a column that comes to a table
 with rows, the `buf.yaml` rules that wait for it -- and the epoch does not move
@@ -146,9 +166,10 @@ cure a registration mismatch, and putting the registration back must cure it
 with no restart. Take `AuthStyle` out and the rig fails on that line.
 
 **Touching `login/` means running `hydra.sh`.** It stands `compose.yaml` up
-from **nothing** and walks the flow seven times. Four are `curl` against the
+from **nothing** and walks the flow eight times. Five are `curl` against the
 protocol -- once per consent mode, once for an API the client is not
-registered for, and once with a second factor: to an
+registered for, once for a command line coming back to a loopback port it was
+not registered with, and once with a second factor: to an
 `id_token` whose `sub` is the `Holder.id` roster holds, a second flow Hydra
 skips the form for -- **and the claims in the token that one hands back** --
 then `Holder.Invalidate`, then the form asked for again, then the person
@@ -282,7 +303,7 @@ reads or writes**:
 
 A new service is justified only when the operation belongs to **no single
 entity**: it reads the caller from the frame and holds only what a role cannot
-be asked for (`MeService`: `Get`, `Unlink`, `SignOutEverywhere`, `Leave` -- waived, so
+be asked for (`MeService`: `Get`, `SignOutEverywhere`, `Leave` -- waived, so
 subject-less by necessity), it answers before
 anybody is resolved to a tenant so it reads the unwalled server and hands back
 one identifier and no row (`FrontService`), or it mints/spends secrets across
@@ -304,7 +325,7 @@ over their own rows alone (`server/core/own.go`); a role naming such a verb
 bound across the tenant is for managing other people, and is not what
 self-service is given by -- it reaches whoever holds no more, which is each
 other. What such a twin was reaching for belongs on the verb as a rule about
-your own row (`Credential.Set` asks for `current` when `ref` is you), not as
+your own row (`Credential.Set` asks for `current` when `holder` is you), not as
 a second name for the same rows.
 
 ## Writing a layer
@@ -418,9 +439,9 @@ go run ./cmd/roster config env    # every variable this can be told through
 cd ts && npm install && npm run dev            # the admin console, cross-origin
 npm --prefix ts run dev:login                  # the sign-in pages, no backend at all
 go run ./cmd/roster account serve --roster … \
-  --connect … --deployment-key file:… --static ts/dist/account   # the front door
-go run ./cmd/roster ldap serve --roster … --deployment-key file:…  # the directory
-go run ./cmd/roster login serve --roster … --hydra … --key file:…   # the sign-in pages, behind Hydra
+  --connect … --deployment-key '${file:…}' --static ts/dist/account   # the front door
+go run ./cmd/roster ldap serve --roster … --deployment-key '${file:…}'  # the directory
+go run ./cmd/roster login serve --roster … --hydra … --deployment-key '${file:…}'  # the sign-in pages, behind Hydra
 go run ./cmd/roster scim serve --roster …                           # where a directory provisions people
 
 docker compose up --build       # Postgres, both planes, a customer, every page, LDAP, SCIM, Hydra
@@ -452,6 +473,72 @@ each dials roster's own listener, so nothing about that is relaxed.
 with `Me.Get` alone), and a password bind cannot pass a second factor because
 `Vouch.Verify` says so.
 
+## Working on the pages in a design tool
+
+A tool that runs the project itself -- it copies the tracked files, runs an
+install step, starts each dev server as a foreground command and shows what
+answers on its port in a frame, while an agent edits the files -- finds here
+all it takes to run roster's pages with no backend. Onlook is the one in hand.
+
+**The four pages** are four Vite dev servers over the one package in `ts/`: the
+admin console (the operator who runs a deployment), the user console (a
+tenant's own administrator), the account app (a person and their own account)
+and the Login App's page (the sign-in screens an issuer sends a browser to).
+
+**The machine** needs Go as `go.mod` names it (`toolchain go1.27.5`, which a Go
+of 1.21 or later fetches itself) and Node 22 or later (payday's floor; CI and
+the image use 26). **The install step**, from the root:
+
+```sh
+cd ts && npm ci && npm run wasm
+```
+
+The packages, then the whole server compiled to WebAssembly into `ts/public/`,
+which the two consoles run in the page. The first run fetches Go's modules and
+toolchain and takes minutes; later ones take seconds.
+
+**The servers**, each started in its own directory, one foreground process
+listening on `PORT`:
+
+| Server | Directory | Command | Port |
+| --- | --- | --- | --- |
+| admin console | `ts/console` | `VITE_SANDBOX=1 VITE_SANDBOX_SIGNED_IN=1 ../node_modules/.bin/vite --config ../vite.console.ts` | 5173 |
+| user console | `ts/user` | `VITE_SANDBOX=1 VITE_SANDBOX_SIGNED_IN=1 ../node_modules/.bin/vite --config ../vite.user.ts` | 5176 |
+| account app | `ts/account` | `VITE_ACCOUNT_SANDBOX=1 ../node_modules/.bin/vite --config ../vite.account.ts` | 5174 |
+| login page | `ts/login` | `../node_modules/.bin/vite --config ../vite.login.ts` | 5175 |
+
+`PORT` is the port, strictly: one in use fails the start rather than moving on,
+and one that is no port is refused. The last column is the port the page's npm
+script gives it, there to keep the four apart; the command with no `PORT` takes
+Vite's 5173, or the next one free. The login page's screens start at
+`/login?login_challenge=sandbox`.
+
+**The sandbox**, to somebody working in it:
+
+- The two consoles run the whole server inside the page (`ts/lib/sandbox.ts`).
+  A reload is a fresh deployment, seeded again. Started as the table says, each
+  opens signed in, by the sign-in its form makes, as the person the sandbox
+  seeds for it: at the admin console the operator, at the user console the
+  administrator of the tenant `contoso` (`wasm/main.go`), each `admin` with the
+  password `admin`, a sandbox's and no secret. Signing out shows the form until
+  the page is loaded again. Leave `VITE_SANDBOX_SIGNED_IN` out and each console
+  opens on its sign-in screen, which is how that screen is worked on;
+  `VITE_SANDBOX_SIGNED_IN` without `VITE_SANDBOX` is refused.
+- Each frame is a deployment of its own: two frames share no data, and nothing
+  one does is seen by another or outlives a reload.
+- The account app keeps its other half in the browser's memory
+  (`ts/account/sandbox.tsx`) and opens signed in as erin; its toolbar picks
+  another state, and the password it asks for is `correct horse battery staple`.
+- The login page runs against nothing: `ts/vite.login.ts` is the Login App made
+  up, with `erin` and `frank` (second factor `123456`), each with the password
+  `correct horse battery staple`.
+
+**What is whose.** A page's code is `ts/console/`, `ts/user/`, `ts/account/` and
+`ts/login/`, and `ts/lib/` is what they share. `ts/gen/` is generated from
+`proto/` and never edited. A designer's change touches neither `proto/` nor Go.
+Before a pull request: `cd ts && npm run check`, and `./scripts/e2e.sh`, which
+drives the four pages in a browser.
+
 ## `auth.Plain` is not for production
 
 It believes what the caller writes. It is right for tests and a sandbox, and it
@@ -469,7 +556,7 @@ a browser holds and `auth` reads credentials rather than making them.
 
 ## Reference
 
-- `docs/entity.md` — the thirty-three entities, how they relate, one paragraph each
+- `docs/entity.md` — the thirty-four entities, how they relate, one paragraph each
 - `docs/glossary.md` — the vocabulary this file uses as given: the wall, the gate,
   a grant, a layer, a plane, a walk, a rig. Four words name two things each and it
   says which

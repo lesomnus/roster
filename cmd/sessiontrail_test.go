@@ -27,6 +27,7 @@ import (
 	"github.com/lesomnus/roster/internal/ent/audit"
 	entsession "github.com/lesomnus/roster/internal/ent/session"
 	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/pd"
 	"github.com/lesomnus/roster/server/session"
 )
@@ -131,7 +132,7 @@ func TestASessionMadeAtRostersOwnDoorIsOnTheTrail(t *testing.T) {
 	}.Build())
 	x.NoError(err)
 	res, err := b.Ungated.Credential().Issue(ctx, app.CredentialIssueRequest_builder{
-		Ref: app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
+		Holder: app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build(),
 	}.Build())
 	x.NoError(err)
 	x.NoError(rows())
@@ -140,7 +141,7 @@ func TestASessionMadeAtRostersOwnDoorIsOnTheTrail(t *testing.T) {
 	at := metadata.NewOutgoingContext(ctx, arrivingAt(t, "contoso.example"))
 
 	var h metadata.MD
-	_, err = auth.SignIn(at, app.AuthSignInRequest_builder{Alias: "someone", Password: res.GetSecret()}.Build(), grpc.Header(&h))
+	_, err = auth.SignIn(at, app.AuthSignInRequest_builder{Alias: "someone", Secret: []byte(res.GetSecret())}.Build(), grpc.Header(&h))
 	x.NoError(err)
 	cookie := cookieIn(t, h)
 	_, value, _ := strings.Cut(cookie, "=")
@@ -239,10 +240,9 @@ func TestASessionMadeAtRostersOwnDoorIsOnTheTrail(t *testing.T) {
 			SetHolderId(b.ContosoUser.Uuid()).
 			SetSecret(session.Sum("a-cookie-from-before")).
 			SetGrant([]byte{}).
-			SetDateExpires(time.Now().Add(-time.Minute)).
+			SetDateExpired(time.Now().Add(-time.Minute)).
 			SetDateUpdated(time.Now()).
-			SetDateCreated(time.Now()).
-			Exec(ctx))
+			SetDateCreated(time.Now()).Exec(bare.TrustAdmission(ctx)))
 
 		found, err := findingsOf(t, &c)
 		x.ErrorContains(err, "1 finding(s)")

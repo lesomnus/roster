@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/lesomnus/roster/internal/ent/predicate"
-	"github.com/lesomnus/roster/internal/ent/team"
+	entteam "github.com/lesomnus/roster/internal/ent/team"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -155,7 +155,7 @@ func (_u *TeamUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(team.Table, team.Columns, sqlgraph.NewFieldSpec(team.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entteam.Table, entteam.Columns, sqlgraph.NewFieldSpec(entteam.FieldId, field.TypeUuid))
 	if ps := _u.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -164,45 +164,45 @@ func (_u *TeamUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 	}
 	if value, ok := _u.mutation.Alias(); ok {
-		_spec.SetField(team.FieldAlias, field.TypeString, value)
+		_spec.SetField(entteam.FieldAlias, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(team.FieldAlias); ok {
-		_spec.SetField(team.FieldAlias, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entteam.FieldAlias); ok {
+		_spec.SetField(entteam.FieldAlias, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Name(); ok {
-		_spec.SetField(team.FieldName, field.TypeString, value)
+		_spec.SetField(entteam.FieldName, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(team.FieldName); ok {
-		_spec.SetField(team.FieldName, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entteam.FieldName); ok {
+		_spec.SetField(entteam.FieldName, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Desc(); ok {
-		_spec.SetField(team.FieldDesc, field.TypeString, value)
+		_spec.SetField(entteam.FieldDesc, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(team.FieldDesc); ok {
-		_spec.SetField(team.FieldDesc, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entteam.FieldDesc); ok {
+		_spec.SetField(entteam.FieldDesc, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(team.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entteam.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(team.FieldDateUpdated); ok {
-		_spec.SetField(team.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entteam.FieldDateUpdated); ok {
+		_spec.SetField(entteam.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(team.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entteam.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(team.FieldDateErased); ok {
-		_spec.SetField(team.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entteam.FieldDateErased); ok {
+		_spec.SetField(entteam.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(team.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entteam.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(team.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entteam.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{team.Label}
+			err = &NotFoundError{entteam.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}
@@ -360,7 +360,7 @@ func (_u *TeamUpdateOne) sqlSave(ctx context.Context) (_node *Team, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(team.Table, team.Columns, sqlgraph.NewFieldSpec(team.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entteam.Table, entteam.Columns, sqlgraph.NewFieldSpec(entteam.FieldId, field.TypeUuid))
 	id, ok := _u.mutation.Id()
 	if !ok {
 		return nil, &ValidationError{Name: "id", err: errors.New(`ent: missing "Team.id" for update`)}
@@ -368,12 +368,12 @@ func (_u *TeamUpdateOne) sqlSave(ctx context.Context) (_node *Team, err error) {
 	_spec.Node.Id.Value = id
 	if fields := _u.fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, team.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entteam.FieldId)
 		for _, f := range fields {
-			if !team.ValidColumn(f) {
+			if !entteam.ValidColumn(f) {
 				return nil, &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 			}
-			if f != team.FieldId {
+			if f != entteam.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, f)
 			}
 		}
@@ -386,40 +386,40 @@ func (_u *TeamUpdateOne) sqlSave(ctx context.Context) (_node *Team, err error) {
 		}
 	}
 	if value, ok := _u.mutation.Alias(); ok {
-		_spec.SetField(team.FieldAlias, field.TypeString, value)
+		_spec.SetField(entteam.FieldAlias, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(team.FieldAlias); ok {
-		_spec.SetField(team.FieldAlias, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entteam.FieldAlias); ok {
+		_spec.SetField(entteam.FieldAlias, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Name(); ok {
-		_spec.SetField(team.FieldName, field.TypeString, value)
+		_spec.SetField(entteam.FieldName, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(team.FieldName); ok {
-		_spec.SetField(team.FieldName, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entteam.FieldName); ok {
+		_spec.SetField(entteam.FieldName, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Desc(); ok {
-		_spec.SetField(team.FieldDesc, field.TypeString, value)
+		_spec.SetField(entteam.FieldDesc, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(team.FieldDesc); ok {
-		_spec.SetField(team.FieldDesc, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entteam.FieldDesc); ok {
+		_spec.SetField(entteam.FieldDesc, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(team.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entteam.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(team.FieldDateUpdated); ok {
-		_spec.SetField(team.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entteam.FieldDateUpdated); ok {
+		_spec.SetField(entteam.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(team.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entteam.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(team.FieldDateErased); ok {
-		_spec.SetField(team.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entteam.FieldDateErased); ok {
+		_spec.SetField(entteam.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(team.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entteam.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(team.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entteam.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &Team{config: _u.config}
@@ -427,7 +427,7 @@ func (_u *TeamUpdateOne) sqlSave(ctx context.Context) (_node *Team, err error) {
 	_spec.ScanValues = _node.scanValues
 	if err = sqlgraph.UpdateNode(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{team.Label}
+			err = &NotFoundError{entteam.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}

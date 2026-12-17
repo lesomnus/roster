@@ -9,9 +9,7 @@ import (
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
-	site "github.com/lesomnus/roster/internal/ent/site"
 	rstr "github.com/lesomnus/roster/rstr"
-	ent1 "github.com/protobuf-orm/ent"
 	dialect "github.com/protobuf-orm/ent/dialect"
 	sql "github.com/protobuf-orm/ent/dialect/sql"
 	sqlgraph "github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -22,7 +20,12 @@ import (
 	status "google.golang.org/grpc/status"
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	time "time"
 	uuid "uuid"
+)
+
+import (
+	entSite "github.com/lesomnus/roster/internal/ent/site"
 )
 
 type SiteServiceServer struct {
@@ -35,11 +38,14 @@ type SiteServiceServer struct {
 //
 // It takes the options of [Server] so that what is built here can be told
 // where to report its writes and what it may see. Built without them, it
-// reports nowhere and sees everything.
+// reports nowhere and sees everything. An invalid option panics; use NewServer
+// to handle configuration errors before constructing individual services.
 func NewSiteServiceServer(db *ent.Client, opts ...Option) rstr.SiteServiceServer {
 	s := Server{Store: Store{Db: db}}
 	for _, opt := range opts {
-		opt(&s)
+		if err := opt(&s); err != nil {
+			panic(err)
+		}
 	}
 	return SiteServiceServer{Store: s.Store}
 }
@@ -55,7 +61,7 @@ func SiteNarrow(ctx context.Context, scope Scope, p predicate.Site) (predicate.S
 	ps := make([]predicate.Site, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, site.DateErasedIsNil())
+	ps = append(ps, entSite.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -75,7 +81,7 @@ func SiteNarrow(ctx context.Context, scope Scope, p predicate.Site) (predicate.S
 	case 1:
 		return ps[0], nil
 	default:
-		return site.And(ps...), nil
+		return entSite.And(ps...), nil
 	}
 }
 
@@ -115,6 +121,26 @@ func (s SiteServiceServer) image(v *rstr.Site) *rstr.Site {
 	}
 	return out
 }
+func (s SiteServiceServer) stamp(ctx context.Context, p predicate.Site) (time.Time, error) {
+	q := s.Db.Site.Query().Where(p).Select(entSite.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
+}
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
 // and what the answer says about its edges. Add and AddMany both write
@@ -151,7 +177,7 @@ func (st SiteServiceServer) create(ctx context.Context, req *rstr.SiteAddRequest
 	}
 	q.SetDateUpdated(st.now())
 	if req.HasDateCreated() {
-		q.SetDateCreated(req.GetDateCreated().AsTime())
+		q.SetDateCreated(written(req.GetDateCreated().AsTime()))
 	} else {
 		q.SetDateCreated(st.now())
 	}
@@ -159,7 +185,10 @@ func (st SiteServiceServer) create(ctx context.Context, req *rstr.SiteAddRequest
 }
 
 func (s SiteServiceServer) Add(ctx context.Context, req *rstr.SiteAddRequest) (*rstr.Site, error) {
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
+	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -174,7 +203,7 @@ func (s SiteServiceServer) Add(ctx context.Context, req *rstr.SiteAddRequest) (*
 	}
 
 	var stored *ent.Site
-	if snapshotOptions(s.Rec, rstr.SiteService_Add_FullMethodName).Value {
+	if s.images(rstr.SiteService_Add_FullMethodName).Value {
 		q.Stored(&stored)
 	}
 
@@ -200,10 +229,11 @@ func (s SiteServiceServer) Add(ctx context.Context, req *rstr.SiteAddRequest) (*
 	if stored != nil {
 		value = s.image(stored.Proto())
 	}
-	if err := record(ctx, s.Rec, st.Db, Change{
-		By:    rstr.SiteService_Add_FullMethodName,
-		Key:   u.Id,
-		Value: value,
+	if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+		Entity: "roster.Site",
+		By:     rstr.SiteService_Add_FullMethodName,
+		Key:    u.Id,
+		Value:  value,
 	}); err != nil {
 		return nil, err
 	}
@@ -247,11 +277,7 @@ func (s siteAddRuled) Add(ctx context.Context, req *rstr.SiteAddRequest) (*rstr.
 }
 
 func (s SiteServiceServer) Get(ctx context.Context, req *rstr.SiteGetRequest) (*rstr.Site, error) {
-	p, err := SitePick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := SitePickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -272,38 +298,38 @@ func (s SiteServiceServer) Get(ctx context.Context, req *rstr.SiteGetRequest) (*
 }
 
 func selectSiteKey(q *ent.SiteQuery) {
-	q.Select(site.FieldId)
+	q.Select(entSite.FieldId)
 }
 
 func SiteSelectedFields(m *rstr.SiteSelect) []string {
 	if m.GetAll() {
-		return site.Columns
+		return entSite.Columns
 	}
 
-	vs := make([]string, 0, len(site.Columns))
+	vs := make([]string, 0, len(entSite.Columns))
 	{
-		vs = append(vs, site.FieldId)
+		vs = append(vs, entSite.FieldId)
 	}
 	if m.GetAlias() {
-		vs = append(vs, site.FieldAlias)
+		vs = append(vs, entSite.FieldAlias)
 	}
 	if m.GetName() {
-		vs = append(vs, site.FieldName)
+		vs = append(vs, entSite.FieldName)
 	}
 	if m.GetDesc() {
-		vs = append(vs, site.FieldDesc)
+		vs = append(vs, entSite.FieldDesc)
 	}
 	if m.GetLabels() {
-		vs = append(vs, site.FieldLabels)
+		vs = append(vs, entSite.FieldLabels)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, site.FieldDateUpdated)
+		vs = append(vs, entSite.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, site.FieldDateErased)
+		vs = append(vs, entSite.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, site.FieldDateCreated)
+		vs = append(vs, entSite.FieldDateCreated)
 	}
 
 	return vs
@@ -346,6 +372,9 @@ func SiteSelectInit(ctx context.Context, scope Scope, q *ent.SiteQuery, m *rstr.
 }
 
 func (s SiteServiceServer) Patch(ctx context.Context, req *rstr.SitePatchRequest) (*rstr.Site, error) {
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
 	doc, err := ormpatch.FromPatchRequest(siteOrmEntity, req.ProtoReflect(), nil)
 	if err != nil {
 		if _, ok := status.FromError(err); ok {
@@ -392,13 +421,25 @@ func SiteGetKey(ctx context.Context, db *ent.Client, ref *rstr.SiteRef) (uuid.UU
 var siteOrmEntity = ormpatch.MustEntityOf(rstr.File_app_site_proto, "Site")
 
 var sitePatchColumns = entpatch.Columns{
-	1: site.FieldId, 2: site.TenantColumn, 4: site.FieldAlias, 5: site.FieldName, 6: site.FieldDesc, 7: site.FieldLabels, 13: site.FieldDateUpdated, 14: site.FieldDateErased, 15: site.FieldDateCreated}
+	1: entSite.FieldId, 2: entSite.TenantColumn, 4: entSite.FieldAlias, 5: entSite.FieldName, 6: entSite.FieldDesc, 7: entSite.FieldLabels, 13: entSite.FieldDateUpdated, 14: entSite.FieldDateErased, 15: entSite.FieldDateCreated}
 
-func (s SiteServiceServer) Apply(ctx context.Context, req *rstr.SiteApplyRequest) (*rstr.Site, error) {
-	if !req.HasPatch() {
-		return nil, status.Errorf(codes.InvalidArgument, "%s", ormpatch.ErrNoPatch)
+func (s SiteServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.SiteRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return SiteGetKey(ctx, db, ref)
 	}
-	return s.apply(ctx, req.GetRef(), req.GetPatch(), rstr.SiteService_Apply_FullMethodName)
+	var z uuid.UUID
+	p, err := SitePickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.Site.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "Site not found")
+		}
+		return z, err
+	}
+	return v, nil
 }
 
 func (s SiteServiceServer) apply(ctx context.Context, ref *rstr.SiteRef, doc *patchpb.Patch, by string) (*rstr.Site, error) {
@@ -412,6 +453,14 @@ func (s SiteServiceServer) apply(ctx context.Context, ref *rstr.SiteRef, doc *pa
 			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
 		}
 		plan = v
+		for i, u := range plan.Writes {
+			switch u.Prop.Number() {
+			case 13, 14, 15:
+				if op, ok := u.Op.(ormpatch.SetColumn); ok {
+					plan.Writes[i].Op = ormpatch.SetColumn{Value: writtenTimestamp(op.Value)}
+				}
+			}
+		}
 	}
 
 	pred, mod, err := entpatch.Build(plan, sitePatchColumns, s.Db.Dialect())
@@ -422,7 +471,7 @@ func (s SiteServiceServer) apply(ctx context.Context, ref *rstr.SiteRef, doc *pa
 		return nil, status.Errorf(codes.Internal, "%s", err)
 	}
 
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, true)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -431,19 +480,19 @@ func (s SiteServiceServer) apply(ctx context.Context, ref *rstr.SiteRef, doc *pa
 	st := s
 	st.Db = tx.Db
 
-	k, err := SiteGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
 	at := &rstr.SiteRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, site.IdEQ(k))
+	p, err := s.narrow(ctx, entSite.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
 
 	var previous *rstr.Site
-	images := snapshotOptions(s.Rec, by)
+	images := s.images(by)
 	if images.Previous && mod != nil {
 		u, err := st.snapshot(ctx, p, true)
 		if err != nil {
@@ -478,7 +527,11 @@ func (s SiteServiceServer) apply(ctx context.Context, ref *rstr.SiteRef, doc *pa
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -512,7 +565,8 @@ func (s SiteServiceServer) apply(ctx context.Context, ref *rstr.SiteRef, doc *pa
 		if images.Value {
 			value = s.image(out)
 		}
-		if err := record(ctx, s.Rec, st.Db, Change{
+		if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+			Entity:   "roster.Site",
 			By:       by,
 			Key:      k,
 			Patch:    doc,
@@ -529,16 +583,15 @@ func (s SiteServiceServer) apply(ctx context.Context, ref *rstr.SiteRef, doc *pa
 }
 
 func (s SiteServiceServer) Erase(ctx context.Context, req *rstr.SiteRef) (*rstr.SiteEraseResponse, error) {
-	p, err := SitePick(req)
-	if err != nil {
-		return nil, err
+	if s.admission != nil {
+		ctx = request(ctx, req)
 	}
-	p, err = s.narrow(ctx, p)
+	p, err := SitePickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -549,14 +602,14 @@ func (s SiteServiceServer) Erase(ctx context.Context, req *rstr.SiteRef) (*rstr.
 
 	var k any
 	var previous *rstr.Site
-	if s.Rec != nil {
-		images := snapshotOptions(s.Rec, rstr.SiteService_Erase_FullMethodName)
+	if s.Rec != nil || s.admission != nil {
+		images := s.images(rstr.SiteService_Erase_FullMethodName)
 		var v *ent.Site
 		var err error
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Site.Query().Where(p).Select(site.FieldId).Only(ctx)
+			v, err = st.Db.Site.Query().Where(p).Select(entSite.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -569,19 +622,24 @@ func (s SiteServiceServer) Erase(ctx context.Context, req *rstr.SiteRef) (*rstr.
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = site.And(p, site.IdEQ(v.Id))
+		p = entSite.And(p, entSite.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.Site.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if n > 0 {
-		if err := record(ctx, s.Rec, st.Db, Change{
+		if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+			Entity:   "roster.Site",
 			By:       rstr.SiteService_Erase_FullMethodName,
 			Key:      k,
 			Previous: previous,
@@ -613,7 +671,7 @@ func SitePick(req *rstr.SiteRef) (predicate.Site, error) {
 		return nil, err
 	}
 
-	return site.And(site.DateErasedIsNil(), p), nil
+	return entSite.And(entSite.DateErasedIsNil(), p), nil
 }
 
 func pickSite(req *rstr.SiteRef) (predicate.Site, error) {
@@ -622,21 +680,45 @@ func pickSite(req *rstr.SiteRef) (predicate.Site, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return site.IdEQ(v), nil
+			return entSite.IdEQ(v), nil
 		}
 	case rstr.SiteRef_Slug_case:
 		k := req.GetSlug()
 		ps := make([]predicate.Site, 0, 2)
-		ps = append(ps, site.AliasEQ(k.GetAlias()))
+		ps = append(ps, entSite.AliasEQ(k.GetAlias()))
 		if p, err := TenantPick(k.GetTenant()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "slug.tenant: %s", err)
 		} else {
-			ps = append(ps, site.HasTenantWith(p))
+			ps = append(ps, entSite.HasTenantWith(p))
 		}
-		return site.And(ps...), nil
+		return entSite.And(ps...), nil
 	case rstr.SiteRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Site")
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// SitePickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a Site is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func SitePickWithin(ctx context.Context, scope Scope, req *rstr.SiteRef) (predicate.Site, error) {
+	p, err := SitePick(req)
+	if err != nil {
+		return nil, err
+	}
+	switch req.WhichKey() {
+	case rstr.SiteRef_Slug_case:
+		k := req.GetSlug()
+		ps := []predicate.Site{}
+		ps = append(ps, entSite.AliasEQ(k.GetAlias()))
+		if p, err := TenantPickWithin(ctx, scope, k.GetTenant()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entSite.HasTenantWith(p))
+		}
+		p = entSite.And(ps...)
+	}
+	return SiteNarrow(ctx, scope, p)
 }

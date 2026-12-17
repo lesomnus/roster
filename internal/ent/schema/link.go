@@ -27,11 +27,15 @@ func (Link) Fields() []ent.Field {
 			Immutable().
 			Optional().
 			Default(false),
+		field.Bool("invite").
+			Immutable().
+			Optional().
+			Default(false),
 		field.Bytes("secret").
 			Immutable(),
-		field.Bytes("issuer").
+		field.Bytes("issued_to").
 			Immutable(),
-		field.Time("date_expires").
+		field.Time("date_expired").
 			Nillable().
 			Immutable().
 			Optional(),
@@ -68,6 +72,8 @@ func (Link) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("date_created", "id").
 			StorageKey("link_page"),
+		index.Fields("holder_id", "date_created", "id").
+			StorageKey("link_holder"),
 		index.Fields("secret").
 			Unique().
 			Annotations(entsql.IndexWhere("date_erased IS NULL")),

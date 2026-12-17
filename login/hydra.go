@@ -663,3 +663,41 @@ func (a admin) do(ctx context.Context, method, path, param, challenge string, in
 
 	return json.NewDecoder(res.Body).Decode(out)
 }
+
+// patchClient sends a JSON patch to a client.
+func (a admin) patchClient(ctx context.Context, id string, ops []patchOp) error {
+	b, err := json.Marshal(ops)
+	if err != nil {
+		return err
+	}
+	u := fmt.Sprintf("%s/admin/clients/%s", a.base, url.PathEscape(id))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPatch, u, bytes.NewReader(b))
+	if err != nil {
+		return err
+	}
+	a.headed(req)
+	req.Header.Set("content-type", "application/json")
+	req.Header.Set("accept", "application/json")
+
+	res, err := a.client.Do(req)
+	if err != nil {
+		return fmt.Errorf("login: hydra: %w", err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode/100 != 2 {
+		b, _ := io.ReadAll(io.LimitReader(res.Body, 4<<10))
+
+		return &refusal{Method: http.MethodPatch, Path: "clients/" + id, Status: res.StatusCode, Says: res.Status, Body: string(bytes.TrimSpace(b))}
+	}
+
+	return nil
+}
+
+// headed puts the deployment's header for the admin port on a request.
+func (a admin) headed(req *http.Request) {
+	for k, vs := range a.header {
+		for _, v := range vs {
+			req.Header.Add(k, v)
+		}
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"github.com/lesomnus/roster/internal/ent"
 	"github.com/lesomnus/roster/internal/ent/delegation"
 	"github.com/lesomnus/roster/internal/ent/holder"
+	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/expire"
 )
 
@@ -87,6 +88,11 @@ func Sweep(db *ent.Client, cs audit.Contents, every time.Duration) spin.Func {
 // deployment with an opinion about when this happens -- a cron, a maintenance
 // window -- has something to call.
 func Collect(ctx context.Context, db *ent.Client, cs audit.Contents) (int, error) {
+	// What has expired, collected by the deployment through ent: its own
+	// write, which no hook is asked about and payday's guard is told so
+	// (`cmd/hook.go`).
+	ctx = bare.TrustAdmission(ctx)
+
 	now := time.Now()
 
 	return expire.Rows(ctx, db, cs, Expired,
@@ -95,7 +101,7 @@ func Collect(ctx context.Context, db *ent.Client, cs audit.Contents) (int, error
 		// for (`expire.Rows`).
 		func(ctx context.Context, db *ent.Client) ([]expire.Row, error) {
 			vs, err := db.Delegation.Query().
-				Where(delegation.DateExpiresLT(now)).
+				Where(delegation.DateExpiredLT(now)).
 				WithHolder(func(q *ent.HolderQuery) { q.Select(holder.FieldTenantId) }).
 				Limit(audit.RowsPage).
 				All(ctx)
@@ -120,4 +126,4 @@ func Collect(ctx context.Context, db *ent.Client, cs audit.Contents) (int, error
 }
 
 // Expired is the act a delegation the sweep collected is on the trail as.
-const Expired = "roster.keys.expire"
+const Expired = "roster.delegation.expire"

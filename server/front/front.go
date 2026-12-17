@@ -1,9 +1,12 @@
-// Package front answers the two questions a front door has before it knows
-// anything.
+// Package front answers the three questions asked before anybody is resolved
+// to a tenant.
 //
 // Which tenant serves the name a browser arrived at, and where the people at an
-// address authenticate. Both are asked at the moment nobody has been resolved
-// to anybody, which is what decides everything about the shape below.
+// address authenticate -- both a front door's, at the moment nobody has been
+// resolved to anybody, which is what decides everything about the shape below.
+// And in which tenants somebody has an address ([Server.WhoseAddress]): a
+// service above many tenants asks it, of every tenant at once, so that only
+// what reads every tenant may.
 //
 // # It reads through no wall
 //
@@ -11,10 +14,11 @@
 // cannot require knowing who they are.* There is no frame to narrow by, because
 // producing one is what the caller is trying to do.
 //
-// What keeps that honest is that neither RPC answers with a **row**. One
-// identifier, or one provider name. There is no `Select` to get wrong, nothing
-// that could be pointed at anything but a name somebody typed into DNS, and no
-// shape for a field to be added to later without somebody noticing.
+// What keeps that honest is that no RPC answers with a **row**. One
+// identifier, one provider name, or a tenant and a holder by identifier.
+// There is no `Select` to get wrong, nothing that could be pointed at anything
+// but a name somebody typed into DNS, and no shape for a field to be added to
+// later without somebody noticing.
 //
 // # Neither half is public
 //
@@ -34,6 +38,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/lesomnus/payday/access"
 	"github.com/lesomnus/payday/frame"
 	"github.com/lesomnus/payday/pdid"
 
@@ -44,51 +49,70 @@ import (
 type Server struct {
 	app.UnimplementedFrontServiceServer
 
-	open app.Server
+	open      app.Server
+	addressed Addressed
 }
 
 // New makes the service from the stack the wall was never installed on.
 //
 // One argument rather than two, unlike `vouch.New`: nothing here writes, so
 // there is no second stack to get right.
-func New(open app.Server) *Server { return &Server{open: open} }
+func New(open app.Server, opts ...Option) *Server {
+	s := &Server{open: open}
+	for _, o := range opts {
+		o(s)
+	}
 
-// HeaderAt is the name a request says it arrived at, and the whole of what a
-// front door fronting many tenants has to send.
-//
-// Here rather than in `server/keys`, where the handler that reads it lives, for
-// one reason that is a rule rather than a preference: a **consumer** has to
-// write this header, and a consumer may import no server package but this one
-// (`scripts/test.sh`, *the consumers reach roster only over the wire*). The
-// Login App is that consumer -- one `rk_`, narrowed per request by the name it
-// declares (#36) -- and a header name written out in two repositories is a
-// header spelled differently in one of them.
-//
-// This package is where it belongs anyway: `FrontService.WhoseHost` answers the
-// same question from the other side, which is *whose is this name*.
-//
-// `keys.HeaderAt` is this constant, and `server/keys` is where what happens when
-// a request carries it is written down.
-//
-// # A name, or a tenant
-//
-// The value is a name a tenant answers at -- a `Host` -- or [AtTenant] of a
-// tenant itself, `@contoso` or `@<its identifier>`. The second is for a caller
-// with no name to give: a directory resolves its tenant from a DN, a job from
-// its own configuration. It loses nothing beside the first, because the name
-// was only ever how the tenant was chosen; what decides whether the key may act
-// there is the tenant's `Nomination` for it, either way (#76).
-const HeaderAt = "roster-at"
+	return s
+}
 
-// AtTenant is the value of [HeaderAt] that names a tenant directly, by alias or
-// identifier, rather than by a name it answers at.
-func AtTenant(ref string) string { return TenantMark + ref }
+// Option is something [New] is told beside the stack.
+type Option func(*Server)
 
-// TenantMark is what a [HeaderAt] value naming a tenant begins with. Not a
-// character a hostname may hold, so the two cannot be mistaken for each other
-// -- and `server/core` holds a `Host` to being a hostname, so no row is named
-// with one.
-const TenantMark = "@"
+// WithAddressed is how [Server.WhoseAddress] reads; without it that method
+// answers `Unimplemented`.
+func WithAddressed(v Addressed) Option { return func(s *Server) { s.addressed = v } }
+
+// Addressed is one page of the rows that have `address`, in the order they
+// were made: of people not erased, not suspended and of a tenant not closed,
+// by rows not erased, and none an app's or a front door's own
+// ([app.Holder.NoPerson]). `size` and `after` are the request's, as a List
+// takes them; `next` is empty after the last page.
+//
+// A function and not a query here, as `rostersync.Erased` is handed to the
+// sync service: it is one statement with its joins, and this package reads no
+// database, since every consumer of roster imports it.
+type Addressed func(ctx context.Context, address string, size int, after string) (items []Addressee, next string, err error)
+
+// Addressee is one row [Addressed] answers.
+type Addressee struct {
+	Tenant pdid.Id
+	Holder pdid.Id
+	Proved bool
+}
+
+// HeaderAt is [app.HeaderAt], the name a request says it arrived at, defined
+// there; what it is and what a caller writes in it is said there.
+//
+// It was here first, for one reason that was a rule rather than a preference:
+// a consumer has to write this header, and a consumer may import no server
+// package but this one (`scripts/test.sh`, *the consumers reach roster only
+// over the wire*). `rstr` is the package every consumer imports anyway, so it
+// is defined there now (#710), and this name stays for the server's own.
+//
+// This package is where the server's half belongs: `FrontService.WhoseHost`
+// answers the same question from the other side, which is *whose is this
+// name*. `keys.HeaderAt` is this constant as well, and `server/keys` is where
+// what happens when a request carries it is written down.
+const HeaderAt = app.HeaderAt
+
+// AtTenant is [app.AtTenant], defined there.
+func AtTenant(ref string) string { return app.AtTenant(ref) }
+
+// TenantMark is [app.TenantMark], defined there: what a [HeaderAt] value
+// naming a tenant begins with. `server/core` holds a `Host` to being a
+// hostname, so no row is named with one.
+const TenantMark = app.TenantMark
 
 // Hostname is a host as this app stores and compares one: lowercased, with any
 // port removed, an address literal unbracketed, and without the dot a fully
@@ -457,17 +481,31 @@ func (s *Server) WhoseHost(ctx context.Context, req *app.FrontWhoseHostRequest) 
 		// one it happened to reach.
 		return nil, err
 	}
+
+	k, err := pdid.From(v.GetTenant().GetId())
+	if err != nil {
+		return nil, err
+	}
+
+	// A caller of a tenant asks about its own names, for the reason
+	// `WhereFrom` below gives: the row is read through no wall, so a caller
+	// inside one tenant whose role named this method was answered which tenant
+	// claims **any** name, and whether that tenant is closed. Answered in the
+	// words of a name nobody claims, and before the closing, which is the
+	// other tenant's fact too. A caller held by no tenant is a deployment's
+	// key calling as itself, whose list is what it may ask, and is answered
+	// about every name as before. The Login App serving the tenants it is told
+	// (`login.tenants`) asks as its nominee in each, and is this caller.
+	if f, ok := frame.From(ctx); ok && f.Tenant != pdid.Nil && f.Tenant != k {
+		return nil, status.Error(codes.NotFound, "Host not found")
+	}
+
 	if v.GetTenant().GetDateClosed() != nil {
 		// Said rather than hidden. Its people arrive at this name with
 		// bookmarks and mail, and *this organisation is closed* is the answer
 		// they need -- not a sign-in form that refuses every password, which
 		// reads as their own mistake. Nothing past this name answers anyway.
 		return nil, status.Error(codes.FailedPrecondition, "this tenant is closed")
-	}
-
-	k, err := pdid.From(v.GetTenant().GetId())
-	if err != nil {
-		return nil, err
 	}
 
 	return app.FrontWhoseHostResponse_builder{Tenant: k.Bytes()}.Build(), nil
@@ -521,6 +559,73 @@ func (s *Server) WhereFrom(ctx context.Context, req *app.FrontWhereFromRequest) 
 	}
 
 	return app.FrontWhereFromResponse_builder{Provider: v.GetProvider()}.Build(), nil
+}
+
+// WhoseAddress is every tenant somebody has this address in, and who they are
+// there; `front.proto` says what it is for and what it is not.
+//
+// # Who may ask
+//
+// Said positively: a deployment's key as itself -- the frame's actor an
+// `ApiKey` and held by no tenant -- or the deployment's own work in process,
+// with no frame at all. Not "anybody held by no tenant", which is a rule a
+// caller of a kind nobody thought of passes. Everybody else is refused: a
+// tenant's key or person, and a deployment key narrowed with `roster-at`,
+// which is answered as a holder of one tenant. `admin.addr` serves no
+// `FrontService`, so an operator's session never reaches this.
+//
+// # And recorded
+//
+// Each holder answered is a row of the access record under their tenant,
+// naming whoever asked: an address asked about and answered is a read of
+// somebody's, and nothing the schema declares personal is in the answer for
+// the record to find by itself. The row keeps no address (`cmd`'s `wordless`
+// takes every string out of a request it keeps).
+func (s *Server) WhoseAddress(ctx context.Context, req *app.FrontWhoseAddressRequest) (*app.FrontWhoseAddressResponse, error) {
+	if f, ok := frame.From(ctx); ok && !deploymentKey(f) {
+		return nil, status.Error(codes.PermissionDenied,
+			"FrontService/WhoseAddress spans every tenant, so it is answered to a deployment's key as itself and to "+
+				"nobody held by a tenant: not a tenant's key or person, and not a deployment key narrowed to one")
+	}
+	if s.addressed == nil {
+		return nil, status.Error(codes.Unimplemented, "this server reads no address across tenants")
+	}
+
+	address := Address(req.GetAddress())
+	if address == "" {
+		return nil, status.Error(codes.InvalidArgument, "address: which address")
+	}
+
+	vs, next, err := s.addressed(ctx, address, int(req.GetSize()), req.GetAfter())
+	if err != nil {
+		return nil, err
+	}
+
+	res := app.FrontWhoseAddressResponse_builder{
+		Items: make([]*app.FrontAddressee, 0, len(vs)),
+		Next:  next,
+	}
+	for _, v := range vs {
+		access.Saw(ctx, access.Subject{Id: v.Holder, Tenant: v.Tenant})
+		res.Items = append(res.Items, app.FrontAddressee_builder{
+			Tenant: v.Tenant.Bytes(),
+			Holder: v.Holder.Bytes(),
+			Proved: v.Proved,
+		}.Build())
+	}
+
+	return res.Build(), nil
+}
+
+// deploymentKey is whether a frame is a deployment's key calling as itself:
+// its actor is an `ApiKey`'s row and it is held by no tenant. The domain is
+// read from the registry by the message's name, since the constant is in a
+// generated package this one may not import; where nothing registered it,
+// nobody is one.
+func deploymentKey(f *frame.Frame) bool {
+	d, ok := pdid.Lookup(string((&app.ApiKey{}).ProtoReflect().Descriptor().FullName()))
+
+	return ok && f.Tenant.IsZero() && !f.Actor.IsZero() && f.Actor.Domain() == d
 }
 
 func ptr[T any](v T) *T { return &v }

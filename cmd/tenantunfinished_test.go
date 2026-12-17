@@ -22,6 +22,7 @@ import (
 	enthost "github.com/lesomnus/roster/internal/ent/host"
 	entrole "github.com/lesomnus/roster/internal/ent/role"
 	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/forget"
 	"github.com/lesomnus/roster/server/front"
 )
@@ -32,7 +33,7 @@ func (b *built) swept(t *testing.T, ctx context.Context, within, hold time.Durat
 	t.Helper()
 
 	ctx, stop := context.WithCancel(ctx)
-	f := forget.SweepTenants(b.Ent, b.Ungated, within, hold, trail.Policy{}, audit.Contents{}, nil, time.Hour)
+	f := forget.SweepTenants(b.Ent, b.Assets, b.Ungated, within, hold, trail.Policy{}, audit.Contents{}, nil, time.Hour)
 	over := make(chan struct{})
 	go func() { defer close(over); _ = f(ctx) }()
 	require.Eventually(t, done, 30*time.Second, 10*time.Millisecond, why)
@@ -82,7 +83,7 @@ func TestADestructionThatStoppedAfterItsLastPersonIsFinished(t *testing.T) {
 			return next.Mutate(ctx, m)
 		})
 	})
-	_, err = forget.DestroyTenant(ctx, b.Ent, b.Contoso, trail.Policy{}, audit.Contents{}, nil)
+	_, err = forget.DestroyTenant(ctx, b.Ent, b.Assets, b.Contoso, trail.Policy{}, audit.Contents{}, nil)
 	x.ErrorIs(err, busy)
 	fails = false
 
@@ -136,8 +137,7 @@ func TestADestructionThatStoppedAfterItsLastPersonIsFinished(t *testing.T) {
 		SetName("late." + name).
 		SetDesc("").
 		SetDateUpdated(time.Now()).
-		SetDateCreated(time.Now()).
-		Exec(ctx))
+		SetDateCreated(time.Now()).Exec(bare.TrustAdmission(ctx)))
 	vs, err = forget.Unfinished(ctx, b.Ent)
 	x.NoError(err)
 	x.Equal([]pdid.Id{b.Contoso}, vs, "a row written into a destroyed tenant is found by nothing")
@@ -162,7 +162,7 @@ func TestAnAliasThatBeginsGoneIsFreedOnTheClock(t *testing.T) {
 	fishing := b.tenant(t, ctx, "gone-fishing")
 	for _, v := range []pdid.Id{fishing, b.Contoso} {
 		closes(t, ctx, b.Ungated, v)
-		_, err := forget.DestroyTenant(ctx, b.Ent, v, trail.Policy{}, audit.Contents{}, nil)
+		_, err := forget.DestroyTenant(ctx, b.Ent, b.Assets, v, trail.Policy{}, audit.Contents{}, nil)
 		x.NoError(err)
 	}
 	aliasOf := func(v pdid.Id) string {

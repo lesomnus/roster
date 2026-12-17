@@ -19,15 +19,16 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	TenantService_Add_FullMethodName     = "/roster.TenantService/Add"
-	TenantService_Get_FullMethodName     = "/roster.TenantService/Get"
-	TenantService_Patch_FullMethodName   = "/roster.TenantService/Patch"
-	TenantService_Apply_FullMethodName   = "/roster.TenantService/Apply"
-	TenantService_Erase_FullMethodName   = "/roster.TenantService/Erase"
-	TenantService_List_FullMethodName    = "/roster.TenantService/List"
-	TenantService_Update_FullMethodName  = "/roster.TenantService/Update"
-	TenantService_Close_FullMethodName   = "/roster.TenantService/Close"
-	TenantService_Restore_FullMethodName = "/roster.TenantService/Restore"
+	TenantService_Add_FullMethodName       = "/roster.TenantService/Add"
+	TenantService_Get_FullMethodName       = "/roster.TenantService/Get"
+	TenantService_Patch_FullMethodName     = "/roster.TenantService/Patch"
+	TenantService_Apply_FullMethodName     = "/roster.TenantService/Apply"
+	TenantService_List_FullMethodName      = "/roster.TenantService/List"
+	TenantService_Update_FullMethodName    = "/roster.TenantService/Update"
+	TenantService_Close_FullMethodName     = "/roster.TenantService/Close"
+	TenantService_Restore_FullMethodName   = "/roster.TenantService/Restore"
+	TenantService_Provision_FullMethodName = "/roster.TenantService/Provision"
+	TenantService_Install_FullMethodName   = "/roster.TenantService/Install"
 )
 
 // TenantServiceClient is the client API for TenantService service.
@@ -42,8 +43,6 @@ type TenantServiceClient interface {
 	Patch(ctx context.Context, in *TenantPatchRequest, opts ...grpc.CallOption) (*Tenant, error)
 	// Apply applies a patch document to an existing Tenant
 	Apply(ctx context.Context, in *TenantApplyRequest, opts ...grpc.CallOption) (*Tenant, error)
-	// Erase deletes a Tenant
-	Erase(ctx context.Context, in *TenantRef, opts ...grpc.CallOption) (*TenantEraseResponse, error)
 	// List reads Tenants a page at a time.
 	List(ctx context.Context, in *TenantListRequest, opts ...grpc.CallOption) (*TenantListResponse, error)
 	// Update replaces what a tenant says about itself, under the version read.
@@ -66,6 +65,80 @@ type TenantServiceClient interface {
 	// The same verb as a person's (`roster restore`), for the same reason: a
 	// grace with no undo is only a delay.
 	Restore(ctx context.Context, in *TenantRestoreRequest, opts ...grpc.CallOption) (*Tenant, error)
+	// Provision makes a tenant from a template this deployment's configuration
+	// declares (`tenant.templates`): the tenant as `Add` makes it with the
+	// template's settings, the template's connections, its hosts with
+	// `{alias}` the tenant's alias, its apps installed, and the `owner`'s
+	// account at those connections on `admin` -- in one write, or none of it.
+	//
+	// # Why a verb of its own and not more of `Add`
+	//
+	// A key may hold this and not `Add`: a portal that makes workspaces on
+	// request holds the one verb that makes them whole, and nothing that makes
+	// a bare one or reaches into one made. And what its caller sends names no
+	// method, no secret, no host and no connection -- all four are the
+	// template's -- so a key that leaks makes tenants of the shapes the
+	// deployment declared, and nothing else.
+	//
+	// # Who may
+	//
+	// The deployment and nobody else: a deployment key as itself whose list
+	// names it, an operator at `admin.addr`, a command at the box. A tenant's
+	// administrator, whose role names every verb of roster's, is refused, and
+	// so is a key narrowed to a tenant. Refused on the control plane, whose one
+	// tenant is the deployment itself.
+	//
+	// # The owner
+	//
+	// Somebody who is already a holder of another tenant, who is made its first
+	// administrator: `admin` is given their name, one proved address, and their
+	// accounts at the providers the template's connections are. An owner with
+	// no account at any of them -- a tenant whose people have passwords, or a
+	// provider they have not used -- is answered an invitation for `admin`
+	// instead (`HolderService/Invite`, #709), minted in the same write as the
+	// deployment's own work: nothing else would let them in, since a recovery
+	// mail gives no password to somebody who holds a role of roster's, and an
+	// address links nobody who does. Delivering it is the caller's, as it is of
+	// every invitation; it is good until `admin` has a way in of their own.
+	// With no `owner` there is none, and `admin` has no way in until somebody
+	// writes one, as after `Add`.
+	//
+	// What it writes is the tenant's from then on: none of it is labelled
+	// declared, and a template changed later changes no tenant made before.
+	Provision(ctx context.Context, in *TenantProvisionRequest, opts ...grpc.CallOption) (*TenantProvisionResponse, error)
+	// Install puts an app this deployment declares (`apps` in its configuration)
+	// into a tenant, or brings it up there to the newest release of its document.
+	//
+	// `roster app install --file` over the wire, from the document the
+	// deployment names and no other: an app whose release calls one more method
+	// asks it for each tenant at its own start, rather than an operator running
+	// the command for every one, and a portal puts a second app into a workspace
+	// that is already there. The caller names the app and never a method: what
+	// is written is what the deployment's own document declares.
+	//
+	// # Who may
+	//
+	// The deployment and nobody else, as `Provision`: a deployment key as itself
+	// whose list names it, an operator at `admin.addr`, a command at the box.
+	// Refused on the control plane. Every row is the deployment's own work,
+	// with the caller kept for the trail; no hook is asked about any of it.
+	//
+	// # What a tenant took away
+	//
+	// Is not put back by a key. The command puts back a nomination, a binding
+	// and a role of the app's that are gone, which is how an operator puts an
+	// app back after a tenant ended it; an app that brought itself up at its own
+	// start would do that to every tenant that ended it. So of an app installed
+	// there -- its holder records a release of 1 or more -- a nomination that is
+	// gone refuses a key, and a binding or a role of the app's that is gone is
+	// left as the tenant has it, and said. An operator and the box put them
+	// back, as the command does.
+	//
+	// `--adopt` and `--from` are not here: each is an operator's judgement about
+	// a tenant, and a tenant that needs one is refused, to every caller, with
+	// the command that says it. Run again at the newest release, it writes
+	// nothing.
+	Install(ctx context.Context, in *TenantInstallRequest, opts ...grpc.CallOption) (*TenantInstallResponse, error)
 }
 
 type tenantServiceClient struct {
@@ -116,16 +189,6 @@ func (c *tenantServiceClient) Apply(ctx context.Context, in *TenantApplyRequest,
 	return out, nil
 }
 
-func (c *tenantServiceClient) Erase(ctx context.Context, in *TenantRef, opts ...grpc.CallOption) (*TenantEraseResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(TenantEraseResponse)
-	err := c.cc.Invoke(ctx, TenantService_Erase_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (c *tenantServiceClient) List(ctx context.Context, in *TenantListRequest, opts ...grpc.CallOption) (*TenantListResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(TenantListResponse)
@@ -166,6 +229,26 @@ func (c *tenantServiceClient) Restore(ctx context.Context, in *TenantRestoreRequ
 	return out, nil
 }
 
+func (c *tenantServiceClient) Provision(ctx context.Context, in *TenantProvisionRequest, opts ...grpc.CallOption) (*TenantProvisionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TenantProvisionResponse)
+	err := c.cc.Invoke(ctx, TenantService_Provision_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *tenantServiceClient) Install(ctx context.Context, in *TenantInstallRequest, opts ...grpc.CallOption) (*TenantInstallResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TenantInstallResponse)
+	err := c.cc.Invoke(ctx, TenantService_Install_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // TenantServiceServer is the server API for TenantService service.
 // All implementations must embed UnimplementedTenantServiceServer
 // for forward compatibility.
@@ -178,8 +261,6 @@ type TenantServiceServer interface {
 	Patch(context.Context, *TenantPatchRequest) (*Tenant, error)
 	// Apply applies a patch document to an existing Tenant
 	Apply(context.Context, *TenantApplyRequest) (*Tenant, error)
-	// Erase deletes a Tenant
-	Erase(context.Context, *TenantRef) (*TenantEraseResponse, error)
 	// List reads Tenants a page at a time.
 	List(context.Context, *TenantListRequest) (*TenantListResponse, error)
 	// Update replaces what a tenant says about itself, under the version read.
@@ -202,6 +283,80 @@ type TenantServiceServer interface {
 	// The same verb as a person's (`roster restore`), for the same reason: a
 	// grace with no undo is only a delay.
 	Restore(context.Context, *TenantRestoreRequest) (*Tenant, error)
+	// Provision makes a tenant from a template this deployment's configuration
+	// declares (`tenant.templates`): the tenant as `Add` makes it with the
+	// template's settings, the template's connections, its hosts with
+	// `{alias}` the tenant's alias, its apps installed, and the `owner`'s
+	// account at those connections on `admin` -- in one write, or none of it.
+	//
+	// # Why a verb of its own and not more of `Add`
+	//
+	// A key may hold this and not `Add`: a portal that makes workspaces on
+	// request holds the one verb that makes them whole, and nothing that makes
+	// a bare one or reaches into one made. And what its caller sends names no
+	// method, no secret, no host and no connection -- all four are the
+	// template's -- so a key that leaks makes tenants of the shapes the
+	// deployment declared, and nothing else.
+	//
+	// # Who may
+	//
+	// The deployment and nobody else: a deployment key as itself whose list
+	// names it, an operator at `admin.addr`, a command at the box. A tenant's
+	// administrator, whose role names every verb of roster's, is refused, and
+	// so is a key narrowed to a tenant. Refused on the control plane, whose one
+	// tenant is the deployment itself.
+	//
+	// # The owner
+	//
+	// Somebody who is already a holder of another tenant, who is made its first
+	// administrator: `admin` is given their name, one proved address, and their
+	// accounts at the providers the template's connections are. An owner with
+	// no account at any of them -- a tenant whose people have passwords, or a
+	// provider they have not used -- is answered an invitation for `admin`
+	// instead (`HolderService/Invite`, #709), minted in the same write as the
+	// deployment's own work: nothing else would let them in, since a recovery
+	// mail gives no password to somebody who holds a role of roster's, and an
+	// address links nobody who does. Delivering it is the caller's, as it is of
+	// every invitation; it is good until `admin` has a way in of their own.
+	// With no `owner` there is none, and `admin` has no way in until somebody
+	// writes one, as after `Add`.
+	//
+	// What it writes is the tenant's from then on: none of it is labelled
+	// declared, and a template changed later changes no tenant made before.
+	Provision(context.Context, *TenantProvisionRequest) (*TenantProvisionResponse, error)
+	// Install puts an app this deployment declares (`apps` in its configuration)
+	// into a tenant, or brings it up there to the newest release of its document.
+	//
+	// `roster app install --file` over the wire, from the document the
+	// deployment names and no other: an app whose release calls one more method
+	// asks it for each tenant at its own start, rather than an operator running
+	// the command for every one, and a portal puts a second app into a workspace
+	// that is already there. The caller names the app and never a method: what
+	// is written is what the deployment's own document declares.
+	//
+	// # Who may
+	//
+	// The deployment and nobody else, as `Provision`: a deployment key as itself
+	// whose list names it, an operator at `admin.addr`, a command at the box.
+	// Refused on the control plane. Every row is the deployment's own work,
+	// with the caller kept for the trail; no hook is asked about any of it.
+	//
+	// # What a tenant took away
+	//
+	// Is not put back by a key. The command puts back a nomination, a binding
+	// and a role of the app's that are gone, which is how an operator puts an
+	// app back after a tenant ended it; an app that brought itself up at its own
+	// start would do that to every tenant that ended it. So of an app installed
+	// there -- its holder records a release of 1 or more -- a nomination that is
+	// gone refuses a key, and a binding or a role of the app's that is gone is
+	// left as the tenant has it, and said. An operator and the box put them
+	// back, as the command does.
+	//
+	// `--adopt` and `--from` are not here: each is an operator's judgement about
+	// a tenant, and a tenant that needs one is refused, to every caller, with
+	// the command that says it. Run again at the newest release, it writes
+	// nothing.
+	Install(context.Context, *TenantInstallRequest) (*TenantInstallResponse, error)
 	mustEmbedUnimplementedTenantServiceServer()
 }
 
@@ -224,9 +379,6 @@ func (UnimplementedTenantServiceServer) Patch(context.Context, *TenantPatchReque
 func (UnimplementedTenantServiceServer) Apply(context.Context, *TenantApplyRequest) (*Tenant, error) {
 	return nil, status.Error(codes.Unimplemented, "method Apply not implemented")
 }
-func (UnimplementedTenantServiceServer) Erase(context.Context, *TenantRef) (*TenantEraseResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method Erase not implemented")
-}
 func (UnimplementedTenantServiceServer) List(context.Context, *TenantListRequest) (*TenantListResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method List not implemented")
 }
@@ -238,6 +390,12 @@ func (UnimplementedTenantServiceServer) Close(context.Context, *TenantCloseReque
 }
 func (UnimplementedTenantServiceServer) Restore(context.Context, *TenantRestoreRequest) (*Tenant, error) {
 	return nil, status.Error(codes.Unimplemented, "method Restore not implemented")
+}
+func (UnimplementedTenantServiceServer) Provision(context.Context, *TenantProvisionRequest) (*TenantProvisionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Provision not implemented")
+}
+func (UnimplementedTenantServiceServer) Install(context.Context, *TenantInstallRequest) (*TenantInstallResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Install not implemented")
 }
 func (UnimplementedTenantServiceServer) mustEmbedUnimplementedTenantServiceServer() {}
 func (UnimplementedTenantServiceServer) testEmbeddedByValue()                       {}
@@ -332,24 +490,6 @@ func _TenantService_Apply_Handler(srv interface{}, ctx context.Context, dec func
 	return interceptor(ctx, in, info, handler)
 }
 
-func _TenantService_Erase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(TenantRef)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(TenantServiceServer).Erase(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: TenantService_Erase_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(TenantServiceServer).Erase(ctx, req.(*TenantRef))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _TenantService_List_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(TenantListRequest)
 	if err := dec(in); err != nil {
@@ -422,6 +562,42 @@ func _TenantService_Restore_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TenantService_Provision_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TenantProvisionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TenantServiceServer).Provision(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TenantService_Provision_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TenantServiceServer).Provision(ctx, req.(*TenantProvisionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TenantService_Install_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TenantInstallRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TenantServiceServer).Install(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TenantService_Install_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TenantServiceServer).Install(ctx, req.(*TenantInstallRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // TenantService_ServiceDesc is the grpc.ServiceDesc for TenantService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -446,10 +622,6 @@ var TenantService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _TenantService_Apply_Handler,
 		},
 		{
-			MethodName: "Erase",
-			Handler:    _TenantService_Erase_Handler,
-		},
-		{
 			MethodName: "List",
 			Handler:    _TenantService_List_Handler,
 		},
@@ -464,6 +636,14 @@ var TenantService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Restore",
 			Handler:    _TenantService_Restore_Handler,
+		},
+		{
+			MethodName: "Provision",
+			Handler:    _TenantService_Provision_Handler,
+		},
+		{
+			MethodName: "Install",
+			Handler:    _TenantService_Install_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

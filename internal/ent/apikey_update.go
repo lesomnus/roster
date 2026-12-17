@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/lesomnus/roster/internal/ent/apikey"
+	entapikey "github.com/lesomnus/roster/internal/ent/apikey"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -41,6 +41,26 @@ func (_u *ApiKeyUpdate) SetNillableAlias(v *string) *ApiKeyUpdate {
 	if v != nil {
 		_u.SetAlias(*v)
 	}
+	return _u
+}
+
+// SetName sets the "name" field.
+func (_u *ApiKeyUpdate) SetName(v string) *ApiKeyUpdate {
+	_u.mutation.SetName(v)
+	return _u
+}
+
+// SetNillableName sets the "name" field if the given value is not nil.
+func (_u *ApiKeyUpdate) SetNillableName(v *string) *ApiKeyUpdate {
+	if v != nil {
+		_u.SetName(*v)
+	}
+	return _u
+}
+
+// ClearName clears the value of the "name" field.
+func (_u *ApiKeyUpdate) ClearName() *ApiKeyUpdate {
+	_u.mutation.ClearName()
 	return _u
 }
 
@@ -102,23 +122,43 @@ func (_u *ApiKeyUpdate) ClearDateUsed() *ApiKeyUpdate {
 	return _u
 }
 
-// SetDateExpires sets the "date_expires" field.
-func (_u *ApiKeyUpdate) SetDateExpires(v time.Time) *ApiKeyUpdate {
-	_u.mutation.SetDateExpires(v)
+// SetDateExpired sets the "date_expired" field.
+func (_u *ApiKeyUpdate) SetDateExpired(v time.Time) *ApiKeyUpdate {
+	_u.mutation.SetDateExpired(v)
 	return _u
 }
 
-// SetNillableDateExpires sets the "date_expires" field if the given value is not nil.
-func (_u *ApiKeyUpdate) SetNillableDateExpires(v *time.Time) *ApiKeyUpdate {
+// SetNillableDateExpired sets the "date_expired" field if the given value is not nil.
+func (_u *ApiKeyUpdate) SetNillableDateExpired(v *time.Time) *ApiKeyUpdate {
 	if v != nil {
-		_u.SetDateExpires(*v)
+		_u.SetDateExpired(*v)
 	}
 	return _u
 }
 
-// ClearDateExpires clears the value of the "date_expires" field.
-func (_u *ApiKeyUpdate) ClearDateExpires() *ApiKeyUpdate {
-	_u.mutation.ClearDateExpires()
+// ClearDateExpired clears the value of the "date_expired" field.
+func (_u *ApiKeyUpdate) ClearDateExpired() *ApiKeyUpdate {
+	_u.mutation.ClearDateExpired()
+	return _u
+}
+
+// SetDateRevoked sets the "date_revoked" field.
+func (_u *ApiKeyUpdate) SetDateRevoked(v time.Time) *ApiKeyUpdate {
+	_u.mutation.SetDateRevoked(v)
+	return _u
+}
+
+// SetNillableDateRevoked sets the "date_revoked" field if the given value is not nil.
+func (_u *ApiKeyUpdate) SetNillableDateRevoked(v *time.Time) *ApiKeyUpdate {
+	if v != nil {
+		_u.SetDateRevoked(*v)
+	}
+	return _u
+}
+
+// ClearDateRevoked clears the value of the "date_revoked" field.
+func (_u *ApiKeyUpdate) ClearDateRevoked() *ApiKeyUpdate {
+	_u.mutation.ClearDateRevoked()
 	return _u
 }
 
@@ -206,7 +246,7 @@ func (_u *ApiKeyUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(apikey.Table, apikey.Columns, sqlgraph.NewFieldSpec(apikey.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entapikey.Table, entapikey.Columns, sqlgraph.NewFieldSpec(entapikey.FieldId, field.TypeUuid))
 	if ps := _u.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -215,80 +255,101 @@ func (_u *ApiKeyUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 	}
 	if value, ok := _u.mutation.Alias(); ok {
-		_spec.SetField(apikey.FieldAlias, field.TypeString, value)
+		_spec.SetField(entapikey.FieldAlias, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(apikey.FieldAlias); ok {
-		_spec.SetField(apikey.FieldAlias, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldAlias); ok {
+		_spec.SetField(entapikey.FieldAlias, field.TypeString, e)
+	}
+	if value, ok := _u.mutation.Name(); ok {
+		_spec.SetField(entapikey.FieldName, field.TypeString, value)
+	}
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldName); ok {
+		_spec.SetField(entapikey.FieldName, field.TypeString, e)
+	}
+	if _u.mutation.NameCleared() {
+		_spec.ClearField(entapikey.FieldName, field.TypeString)
 	}
 	if value, ok := _u.mutation.Desc(); ok {
-		_spec.SetField(apikey.FieldDesc, field.TypeString, value)
+		_spec.SetField(entapikey.FieldDesc, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(apikey.FieldDesc); ok {
-		_spec.SetField(apikey.FieldDesc, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldDesc); ok {
+		_spec.SetField(entapikey.FieldDesc, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Methods(); ok {
-		_spec.SetField(apikey.FieldMethods, field.TypeJson, value)
+		_spec.SetField(entapikey.FieldMethods, field.TypeJson, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(apikey.FieldMethods); ok {
-		_spec.SetField(apikey.FieldMethods, field.TypeJson, e)
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldMethods); ok {
+		_spec.SetField(entapikey.FieldMethods, field.TypeJson, e)
 	}
 	if value, ok := _u.mutation.AppendedMethods(); ok {
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
-			sqljson.Append(u, apikey.FieldMethods, value)
+			sqljson.Append(u, entapikey.FieldMethods, value)
 		})
 	}
 	if _u.mutation.MethodsCleared() {
-		_spec.ClearField(apikey.FieldMethods, field.TypeJson)
+		_spec.ClearField(entapikey.FieldMethods, field.TypeJson)
 	}
 	if value, ok := _u.mutation.Secret(); ok {
-		_spec.SetField(apikey.FieldSecret, field.TypeBytes, value)
+		_spec.SetField(entapikey.FieldSecret, field.TypeBytes, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(apikey.FieldSecret); ok {
-		_spec.SetField(apikey.FieldSecret, field.TypeBytes, e)
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldSecret); ok {
+		_spec.SetField(entapikey.FieldSecret, field.TypeBytes, e)
 	}
 	if value, ok := _u.mutation.DateUsed(); ok {
-		_spec.SetField(apikey.FieldDateUsed, field.TypeTime, value)
+		_spec.SetField(entapikey.FieldDateUsed, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(apikey.FieldDateUsed); ok {
-		_spec.SetField(apikey.FieldDateUsed, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldDateUsed); ok {
+		_spec.SetField(entapikey.FieldDateUsed, field.TypeTime, e)
 	}
 	if _u.mutation.DateUsedCleared() {
-		_spec.ClearField(apikey.FieldDateUsed, field.TypeTime)
+		_spec.ClearField(entapikey.FieldDateUsed, field.TypeTime)
 	}
-	if value, ok := _u.mutation.DateExpires(); ok {
-		_spec.SetField(apikey.FieldDateExpires, field.TypeTime, value)
+	if value, ok := _u.mutation.DateExpired(); ok {
+		_spec.SetField(entapikey.FieldDateExpired, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(apikey.FieldDateExpires); ok {
-		_spec.SetField(apikey.FieldDateExpires, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldDateExpired); ok {
+		_spec.SetField(entapikey.FieldDateExpired, field.TypeTime, e)
 	}
-	if _u.mutation.DateExpiresCleared() {
-		_spec.ClearField(apikey.FieldDateExpires, field.TypeTime)
+	if _u.mutation.DateExpiredCleared() {
+		_spec.ClearField(entapikey.FieldDateExpired, field.TypeTime)
+	}
+	if value, ok := _u.mutation.DateRevoked(); ok {
+		_spec.SetField(entapikey.FieldDateRevoked, field.TypeTime, value)
+	}
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldDateRevoked); ok {
+		_spec.SetField(entapikey.FieldDateRevoked, field.TypeTime, e)
+	}
+	if _u.mutation.DateRevokedCleared() {
+		_spec.ClearField(entapikey.FieldDateRevoked, field.TypeTime)
 	}
 	if _u.mutation.DateAuthenticatedCleared() {
-		_spec.ClearField(apikey.FieldDateAuthenticated, field.TypeTime)
+		_spec.ClearField(entapikey.FieldDateAuthenticated, field.TypeTime)
+	}
+	if _u.mutation.ScopeCleared() {
+		_spec.ClearField(entapikey.FieldScope, field.TypeString)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(apikey.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entapikey.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(apikey.FieldDateUpdated); ok {
-		_spec.SetField(apikey.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldDateUpdated); ok {
+		_spec.SetField(entapikey.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(apikey.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entapikey.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(apikey.FieldDateErased); ok {
-		_spec.SetField(apikey.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldDateErased); ok {
+		_spec.SetField(entapikey.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(apikey.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entapikey.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(apikey.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entapikey.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{apikey.Label}
+			err = &NotFoundError{entapikey.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}
@@ -318,6 +379,26 @@ func (_u *ApiKeyUpdateOne) SetNillableAlias(v *string) *ApiKeyUpdateOne {
 	if v != nil {
 		_u.SetAlias(*v)
 	}
+	return _u
+}
+
+// SetName sets the "name" field.
+func (_u *ApiKeyUpdateOne) SetName(v string) *ApiKeyUpdateOne {
+	_u.mutation.SetName(v)
+	return _u
+}
+
+// SetNillableName sets the "name" field if the given value is not nil.
+func (_u *ApiKeyUpdateOne) SetNillableName(v *string) *ApiKeyUpdateOne {
+	if v != nil {
+		_u.SetName(*v)
+	}
+	return _u
+}
+
+// ClearName clears the value of the "name" field.
+func (_u *ApiKeyUpdateOne) ClearName() *ApiKeyUpdateOne {
+	_u.mutation.ClearName()
 	return _u
 }
 
@@ -379,23 +460,43 @@ func (_u *ApiKeyUpdateOne) ClearDateUsed() *ApiKeyUpdateOne {
 	return _u
 }
 
-// SetDateExpires sets the "date_expires" field.
-func (_u *ApiKeyUpdateOne) SetDateExpires(v time.Time) *ApiKeyUpdateOne {
-	_u.mutation.SetDateExpires(v)
+// SetDateExpired sets the "date_expired" field.
+func (_u *ApiKeyUpdateOne) SetDateExpired(v time.Time) *ApiKeyUpdateOne {
+	_u.mutation.SetDateExpired(v)
 	return _u
 }
 
-// SetNillableDateExpires sets the "date_expires" field if the given value is not nil.
-func (_u *ApiKeyUpdateOne) SetNillableDateExpires(v *time.Time) *ApiKeyUpdateOne {
+// SetNillableDateExpired sets the "date_expired" field if the given value is not nil.
+func (_u *ApiKeyUpdateOne) SetNillableDateExpired(v *time.Time) *ApiKeyUpdateOne {
 	if v != nil {
-		_u.SetDateExpires(*v)
+		_u.SetDateExpired(*v)
 	}
 	return _u
 }
 
-// ClearDateExpires clears the value of the "date_expires" field.
-func (_u *ApiKeyUpdateOne) ClearDateExpires() *ApiKeyUpdateOne {
-	_u.mutation.ClearDateExpires()
+// ClearDateExpired clears the value of the "date_expired" field.
+func (_u *ApiKeyUpdateOne) ClearDateExpired() *ApiKeyUpdateOne {
+	_u.mutation.ClearDateExpired()
+	return _u
+}
+
+// SetDateRevoked sets the "date_revoked" field.
+func (_u *ApiKeyUpdateOne) SetDateRevoked(v time.Time) *ApiKeyUpdateOne {
+	_u.mutation.SetDateRevoked(v)
+	return _u
+}
+
+// SetNillableDateRevoked sets the "date_revoked" field if the given value is not nil.
+func (_u *ApiKeyUpdateOne) SetNillableDateRevoked(v *time.Time) *ApiKeyUpdateOne {
+	if v != nil {
+		_u.SetDateRevoked(*v)
+	}
+	return _u
+}
+
+// ClearDateRevoked clears the value of the "date_revoked" field.
+func (_u *ApiKeyUpdateOne) ClearDateRevoked() *ApiKeyUpdateOne {
+	_u.mutation.ClearDateRevoked()
 	return _u
 }
 
@@ -496,7 +597,7 @@ func (_u *ApiKeyUpdateOne) sqlSave(ctx context.Context) (_node *ApiKey, err erro
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(apikey.Table, apikey.Columns, sqlgraph.NewFieldSpec(apikey.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entapikey.Table, entapikey.Columns, sqlgraph.NewFieldSpec(entapikey.FieldId, field.TypeUuid))
 	id, ok := _u.mutation.Id()
 	if !ok {
 		return nil, &ValidationError{Name: "id", err: errors.New(`ent: missing "ApiKey.id" for update`)}
@@ -504,12 +605,12 @@ func (_u *ApiKeyUpdateOne) sqlSave(ctx context.Context) (_node *ApiKey, err erro
 	_spec.Node.Id.Value = id
 	if fields := _u.fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, apikey.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entapikey.FieldId)
 		for _, f := range fields {
-			if !apikey.ValidColumn(f) {
+			if !entapikey.ValidColumn(f) {
 				return nil, &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 			}
-			if f != apikey.FieldId {
+			if f != entapikey.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, f)
 			}
 		}
@@ -522,75 +623,96 @@ func (_u *ApiKeyUpdateOne) sqlSave(ctx context.Context) (_node *ApiKey, err erro
 		}
 	}
 	if value, ok := _u.mutation.Alias(); ok {
-		_spec.SetField(apikey.FieldAlias, field.TypeString, value)
+		_spec.SetField(entapikey.FieldAlias, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(apikey.FieldAlias); ok {
-		_spec.SetField(apikey.FieldAlias, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldAlias); ok {
+		_spec.SetField(entapikey.FieldAlias, field.TypeString, e)
+	}
+	if value, ok := _u.mutation.Name(); ok {
+		_spec.SetField(entapikey.FieldName, field.TypeString, value)
+	}
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldName); ok {
+		_spec.SetField(entapikey.FieldName, field.TypeString, e)
+	}
+	if _u.mutation.NameCleared() {
+		_spec.ClearField(entapikey.FieldName, field.TypeString)
 	}
 	if value, ok := _u.mutation.Desc(); ok {
-		_spec.SetField(apikey.FieldDesc, field.TypeString, value)
+		_spec.SetField(entapikey.FieldDesc, field.TypeString, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(apikey.FieldDesc); ok {
-		_spec.SetField(apikey.FieldDesc, field.TypeString, e)
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldDesc); ok {
+		_spec.SetField(entapikey.FieldDesc, field.TypeString, e)
 	}
 	if value, ok := _u.mutation.Methods(); ok {
-		_spec.SetField(apikey.FieldMethods, field.TypeJson, value)
+		_spec.SetField(entapikey.FieldMethods, field.TypeJson, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(apikey.FieldMethods); ok {
-		_spec.SetField(apikey.FieldMethods, field.TypeJson, e)
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldMethods); ok {
+		_spec.SetField(entapikey.FieldMethods, field.TypeJson, e)
 	}
 	if value, ok := _u.mutation.AppendedMethods(); ok {
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
-			sqljson.Append(u, apikey.FieldMethods, value)
+			sqljson.Append(u, entapikey.FieldMethods, value)
 		})
 	}
 	if _u.mutation.MethodsCleared() {
-		_spec.ClearField(apikey.FieldMethods, field.TypeJson)
+		_spec.ClearField(entapikey.FieldMethods, field.TypeJson)
 	}
 	if value, ok := _u.mutation.Secret(); ok {
-		_spec.SetField(apikey.FieldSecret, field.TypeBytes, value)
+		_spec.SetField(entapikey.FieldSecret, field.TypeBytes, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(apikey.FieldSecret); ok {
-		_spec.SetField(apikey.FieldSecret, field.TypeBytes, e)
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldSecret); ok {
+		_spec.SetField(entapikey.FieldSecret, field.TypeBytes, e)
 	}
 	if value, ok := _u.mutation.DateUsed(); ok {
-		_spec.SetField(apikey.FieldDateUsed, field.TypeTime, value)
+		_spec.SetField(entapikey.FieldDateUsed, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(apikey.FieldDateUsed); ok {
-		_spec.SetField(apikey.FieldDateUsed, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldDateUsed); ok {
+		_spec.SetField(entapikey.FieldDateUsed, field.TypeTime, e)
 	}
 	if _u.mutation.DateUsedCleared() {
-		_spec.ClearField(apikey.FieldDateUsed, field.TypeTime)
+		_spec.ClearField(entapikey.FieldDateUsed, field.TypeTime)
 	}
-	if value, ok := _u.mutation.DateExpires(); ok {
-		_spec.SetField(apikey.FieldDateExpires, field.TypeTime, value)
+	if value, ok := _u.mutation.DateExpired(); ok {
+		_spec.SetField(entapikey.FieldDateExpired, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(apikey.FieldDateExpires); ok {
-		_spec.SetField(apikey.FieldDateExpires, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldDateExpired); ok {
+		_spec.SetField(entapikey.FieldDateExpired, field.TypeTime, e)
 	}
-	if _u.mutation.DateExpiresCleared() {
-		_spec.ClearField(apikey.FieldDateExpires, field.TypeTime)
+	if _u.mutation.DateExpiredCleared() {
+		_spec.ClearField(entapikey.FieldDateExpired, field.TypeTime)
+	}
+	if value, ok := _u.mutation.DateRevoked(); ok {
+		_spec.SetField(entapikey.FieldDateRevoked, field.TypeTime, value)
+	}
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldDateRevoked); ok {
+		_spec.SetField(entapikey.FieldDateRevoked, field.TypeTime, e)
+	}
+	if _u.mutation.DateRevokedCleared() {
+		_spec.ClearField(entapikey.FieldDateRevoked, field.TypeTime)
 	}
 	if _u.mutation.DateAuthenticatedCleared() {
-		_spec.ClearField(apikey.FieldDateAuthenticated, field.TypeTime)
+		_spec.ClearField(entapikey.FieldDateAuthenticated, field.TypeTime)
+	}
+	if _u.mutation.ScopeCleared() {
+		_spec.ClearField(entapikey.FieldScope, field.TypeString)
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(apikey.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entapikey.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(apikey.FieldDateUpdated); ok {
-		_spec.SetField(apikey.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldDateUpdated); ok {
+		_spec.SetField(entapikey.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(apikey.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entapikey.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(apikey.FieldDateErased); ok {
-		_spec.SetField(apikey.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entapikey.FieldDateErased); ok {
+		_spec.SetField(entapikey.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(apikey.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entapikey.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(apikey.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entapikey.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &ApiKey{config: _u.config}
@@ -598,7 +720,7 @@ func (_u *ApiKeyUpdateOne) sqlSave(ctx context.Context) (_node *ApiKey, err erro
 	_spec.ScanValues = _node.scanValues
 	if err = sqlgraph.UpdateNode(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{apikey.Label}
+			err = &NotFoundError{entapikey.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}

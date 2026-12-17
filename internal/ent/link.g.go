@@ -28,10 +28,11 @@ func (e *Link) Proto() *rstr.Link {
 	}
 	x.SetAt(e.At)
 	x.SetLeave(e.Leave)
+	x.SetInvite(e.Invite)
 	x.SetSecret(e.Secret)
-	x.SetIssuer(e.Issuer)
-	if e.DateExpires != nil {
-		x.SetDateExpires(timestamppb.New(*e.DateExpires))
+	x.SetIssuedTo(e.IssuedTo)
+	if e.DateExpired != nil {
+		x.SetDateExpired(timestamppb.New(*e.DateExpired))
 	}
 	x.SetDateUpdated(timestamppb.New(e.DateUpdated))
 	if e.DateErased != nil {

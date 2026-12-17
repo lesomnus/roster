@@ -8,10 +8,8 @@ import (
 	errors "errors"
 	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
 	ent "github.com/lesomnus/roster/internal/ent"
-	connection "github.com/lesomnus/roster/internal/ent/connection"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
 	rstr "github.com/lesomnus/roster/rstr"
-	ent1 "github.com/protobuf-orm/ent"
 	dialect "github.com/protobuf-orm/ent/dialect"
 	sql "github.com/protobuf-orm/ent/dialect/sql"
 	sqlgraph "github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
@@ -22,7 +20,12 @@ import (
 	status "google.golang.org/grpc/status"
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	time "time"
 	uuid "uuid"
+)
+
+import (
+	entConnection "github.com/lesomnus/roster/internal/ent/connection"
 )
 
 type ConnectionServiceServer struct {
@@ -35,11 +38,14 @@ type ConnectionServiceServer struct {
 //
 // It takes the options of [Server] so that what is built here can be told
 // where to report its writes and what it may see. Built without them, it
-// reports nowhere and sees everything.
+// reports nowhere and sees everything. An invalid option panics; use NewServer
+// to handle configuration errors before constructing individual services.
 func NewConnectionServiceServer(db *ent.Client, opts ...Option) rstr.ConnectionServiceServer {
 	s := Server{Store: Store{Db: db}}
 	for _, opt := range opts {
-		opt(&s)
+		if err := opt(&s); err != nil {
+			panic(err)
+		}
 	}
 	return ConnectionServiceServer{Store: s.Store}
 }
@@ -55,7 +61,7 @@ func ConnectionNarrow(ctx context.Context, scope Scope, p predicate.Connection) 
 	ps := make([]predicate.Connection, 0, 3)
 
 	// A row that was erased is not a row a read answers with.
-	ps = append(ps, connection.DateErasedIsNil())
+	ps = append(ps, entConnection.DateErasedIsNil())
 	if p != nil {
 		ps = append(ps, p)
 	}
@@ -75,7 +81,7 @@ func ConnectionNarrow(ctx context.Context, scope Scope, p predicate.Connection) 
 	case 1:
 		return ps[0], nil
 	default:
-		return connection.And(ps...), nil
+		return entConnection.And(ps...), nil
 	}
 }
 
@@ -114,6 +120,26 @@ func (s ConnectionServiceServer) image(v *rstr.Connection) *rstr.Connection {
 		}
 	}
 	return out
+}
+func (s ConnectionServiceServer) stamp(ctx context.Context, p predicate.Connection) (time.Time, error) {
+	q := s.Db.Connection.Query().Where(p).Select(entConnection.FieldDateUpdated)
+	q.Modify(func(q *sql.Selector) {
+		switch s.Db.Dialect() {
+		case dialect.SQLite:
+		case dialect.Postgres:
+			q.For(sql.LockNoKeyUpdate)
+		default:
+			q.ForUpdate()
+		}
+	})
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return s.now(), nil
+		}
+		return time.Time{}, err
+	}
+	return stampAfter(s.now(), v.DateUpdated), nil
 }
 
 // create is the row an Add of `req` writes, as a builder not yet saved,
@@ -154,11 +180,16 @@ func (st ConnectionServiceServer) create(ctx context.Context, req *rstr.Connecti
 		q.SetScopes(u)
 	}
 	q.SetSecretRef(req.GetSecretRef())
+	if req.HasSecret() {
+		q.SetSecret(req.GetSecret())
+	} else {
+		q.SetSecret([]byte{})
+	}
 	q.SetSubjectClaim(req.GetSubjectClaim())
 	q.SetProvisions(req.GetProvisions())
 	q.SetDateUpdated(st.now())
 	if req.HasDateCreated() {
-		q.SetDateCreated(req.GetDateCreated().AsTime())
+		q.SetDateCreated(written(req.GetDateCreated().AsTime()))
 	} else {
 		q.SetDateCreated(st.now())
 	}
@@ -166,7 +197,10 @@ func (st ConnectionServiceServer) create(ctx context.Context, req *rstr.Connecti
 }
 
 func (s ConnectionServiceServer) Add(ctx context.Context, req *rstr.ConnectionAddRequest) (*rstr.Connection, error) {
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
+	tx, err := join(ctx, s.Db, s.Rec != nil || s.admission != nil, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -181,7 +215,7 @@ func (s ConnectionServiceServer) Add(ctx context.Context, req *rstr.ConnectionAd
 	}
 
 	var stored *ent.Connection
-	if snapshotOptions(s.Rec, rstr.ConnectionService_Add_FullMethodName).Value {
+	if s.images(rstr.ConnectionService_Add_FullMethodName).Value {
 		q.Stored(&stored)
 	}
 
@@ -207,10 +241,11 @@ func (s ConnectionServiceServer) Add(ctx context.Context, req *rstr.ConnectionAd
 	if stored != nil {
 		value = s.image(stored.Proto())
 	}
-	if err := record(ctx, s.Rec, st.Db, Change{
-		By:    rstr.ConnectionService_Add_FullMethodName,
-		Key:   u.Id,
-		Value: value,
+	if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+		Entity: "roster.Connection",
+		By:     rstr.ConnectionService_Add_FullMethodName,
+		Key:    u.Id,
+		Value:  value,
 	}); err != nil {
 		return nil, err
 	}
@@ -254,11 +289,7 @@ func (s connectionAddRuled) Add(ctx context.Context, req *rstr.ConnectionAddRequ
 }
 
 func (s ConnectionServiceServer) Get(ctx context.Context, req *rstr.ConnectionGetRequest) (*rstr.Connection, error) {
-	p, err := ConnectionPick(req.GetRef())
-	if err != nil {
-		return nil, err
-	}
-	p, err = s.narrow(ctx, p)
+	p, err := ConnectionPickWithin(ctx, s.Scope, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -279,53 +310,56 @@ func (s ConnectionServiceServer) Get(ctx context.Context, req *rstr.ConnectionGe
 }
 
 func selectConnectionKey(q *ent.ConnectionQuery) {
-	q.Select(connection.FieldId)
+	q.Select(entConnection.FieldId)
 }
 
 func ConnectionSelectedFields(m *rstr.ConnectionSelect) []string {
 	if m.GetAll() {
-		return connection.Columns
+		return entConnection.Columns
 	}
 
-	vs := make([]string, 0, len(connection.Columns))
+	vs := make([]string, 0, len(entConnection.Columns))
 	{
-		vs = append(vs, connection.FieldId)
+		vs = append(vs, entConnection.FieldId)
 	}
 	if m.GetName() {
-		vs = append(vs, connection.FieldName)
+		vs = append(vs, entConnection.FieldName)
 	}
 	if m.GetDesc() {
-		vs = append(vs, connection.FieldDesc)
+		vs = append(vs, entConnection.FieldDesc)
 	}
 	if m.GetLabels() {
-		vs = append(vs, connection.FieldLabels)
+		vs = append(vs, entConnection.FieldLabels)
 	}
 	if m.GetIssuer() {
-		vs = append(vs, connection.FieldIssuer)
+		vs = append(vs, entConnection.FieldIssuer)
 	}
 	if m.GetClientId() {
-		vs = append(vs, connection.FieldClientId)
+		vs = append(vs, entConnection.FieldClientId)
 	}
 	if m.GetScopes() {
-		vs = append(vs, connection.FieldScopes)
+		vs = append(vs, entConnection.FieldScopes)
 	}
 	if m.GetSecretRef() {
-		vs = append(vs, connection.FieldSecretRef)
+		vs = append(vs, entConnection.FieldSecretRef)
+	}
+	if m.GetSecret() {
+		vs = append(vs, entConnection.FieldSecret)
 	}
 	if m.GetSubjectClaim() {
-		vs = append(vs, connection.FieldSubjectClaim)
+		vs = append(vs, entConnection.FieldSubjectClaim)
 	}
 	if m.GetProvisions() {
-		vs = append(vs, connection.FieldProvisions)
+		vs = append(vs, entConnection.FieldProvisions)
 	}
 	if m.GetDateUpdated() {
-		vs = append(vs, connection.FieldDateUpdated)
+		vs = append(vs, entConnection.FieldDateUpdated)
 	}
 	if m.GetDateErased() {
-		vs = append(vs, connection.FieldDateErased)
+		vs = append(vs, entConnection.FieldDateErased)
 	}
 	if m.GetDateCreated() {
-		vs = append(vs, connection.FieldDateCreated)
+		vs = append(vs, entConnection.FieldDateCreated)
 	}
 
 	return vs
@@ -368,6 +402,9 @@ func ConnectionSelectInit(ctx context.Context, scope Scope, q *ent.ConnectionQue
 }
 
 func (s ConnectionServiceServer) Patch(ctx context.Context, req *rstr.ConnectionPatchRequest) (*rstr.Connection, error) {
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
 	doc, err := ormpatch.FromPatchRequest(connectionOrmEntity, req.ProtoReflect(), nil)
 	if err != nil {
 		if _, ok := status.FromError(err); ok {
@@ -414,13 +451,35 @@ func ConnectionGetKey(ctx context.Context, db *ent.Client, ref *rstr.ConnectionR
 var connectionOrmEntity = ormpatch.MustEntityOf(rstr.File_app_connection_proto, "Connection")
 
 var connectionPatchColumns = entpatch.Columns{
-	1: connection.FieldId, 2: connection.TenantColumn, 5: connection.FieldName, 6: connection.FieldDesc, 7: connection.FieldLabels, 8: connection.FieldIssuer, 9: connection.FieldClientId, 10: connection.FieldScopes, 11: connection.FieldSecretRef, 12: connection.FieldSubjectClaim, 16: connection.FieldProvisions, 13: connection.FieldDateUpdated, 14: connection.FieldDateErased, 15: connection.FieldDateCreated}
+	1: entConnection.FieldId, 2: entConnection.TenantColumn, 5: entConnection.FieldName, 6: entConnection.FieldDesc, 7: entConnection.FieldLabels, 8: entConnection.FieldIssuer, 9: entConnection.FieldClientId, 10: entConnection.FieldScopes, 11: entConnection.FieldSecretRef, 17: entConnection.FieldSecret, 12: entConnection.FieldSubjectClaim, 16: entConnection.FieldProvisions, 13: entConnection.FieldDateUpdated, 14: entConnection.FieldDateErased, 15: entConnection.FieldDateCreated}
 
 func (s ConnectionServiceServer) Apply(ctx context.Context, req *rstr.ConnectionApplyRequest) (*rstr.Connection, error) {
+	if s.admission != nil {
+		ctx = request(ctx, req)
+	}
 	if !req.HasPatch() {
 		return nil, status.Errorf(codes.InvalidArgument, "%s", ormpatch.ErrNoPatch)
 	}
 	return s.apply(ctx, req.GetRef(), req.GetPatch(), rstr.ConnectionService_Apply_FullMethodName)
+}
+
+func (s ConnectionServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.ConnectionRef) (uuid.UUID, error) {
+	if ref.HasId() {
+		return ConnectionGetKey(ctx, db, ref)
+	}
+	var z uuid.UUID
+	p, err := ConnectionPickWithin(ctx, s.Scope, ref)
+	if err != nil {
+		return z, err
+	}
+	v, err := db.Connection.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "Connection not found")
+		}
+		return z, err
+	}
+	return v, nil
 }
 
 func (s ConnectionServiceServer) apply(ctx context.Context, ref *rstr.ConnectionRef, doc *patchpb.Patch, by string) (*rstr.Connection, error) {
@@ -434,6 +493,14 @@ func (s ConnectionServiceServer) apply(ctx context.Context, ref *rstr.Connection
 			return nil, status.Errorf(codes.InvalidArgument, "%s", err)
 		}
 		plan = v
+		for i, u := range plan.Writes {
+			switch u.Prop.Number() {
+			case 13, 14, 15:
+				if op, ok := u.Op.(ormpatch.SetColumn); ok {
+					plan.Writes[i].Op = ormpatch.SetColumn{Value: writtenTimestamp(op.Value)}
+				}
+			}
+		}
 	}
 
 	pred, mod, err := entpatch.Build(plan, connectionPatchColumns, s.Db.Dialect())
@@ -444,7 +511,7 @@ func (s ConnectionServiceServer) apply(ctx context.Context, ref *rstr.Connection
 		return nil, status.Errorf(codes.Internal, "%s", err)
 	}
 
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, true)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -453,19 +520,19 @@ func (s ConnectionServiceServer) apply(ctx context.Context, ref *rstr.Connection
 	st := s
 	st.Db = tx.Db
 
-	k, err := ConnectionGetKey(ctx, st.Db, ref)
+	k, err := s.key(ctx, st.Db, ref)
 	if err != nil {
 		return nil, err
 	}
 	at := &rstr.ConnectionRef{}
 	at.SetId(k[:])
-	p, err := s.narrow(ctx, connection.IdEQ(k))
+	p, err := s.narrow(ctx, entConnection.IdEQ(k))
 	if err != nil {
 		return nil, err
 	}
 
 	var previous *rstr.Connection
-	images := snapshotOptions(s.Rec, by)
+	images := s.images(by)
 	if images.Previous && mod != nil {
 		u, err := st.snapshot(ctx, p, true)
 		if err != nil {
@@ -500,7 +567,11 @@ func (s ConnectionServiceServer) apply(ctx context.Context, ref *rstr.Connection
 		}
 		q.Modify(mod)
 		if !plan.WritesTo(13) {
-			q.SetDateUpdated(st.now())
+			next, err := st.stamp(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			q.SetDateUpdated(next)
 		}
 		tx.Writing()
 		if n, err := q.Save(ctx); err != nil {
@@ -534,7 +605,8 @@ func (s ConnectionServiceServer) apply(ctx context.Context, ref *rstr.Connection
 		if images.Value {
 			value = s.image(out)
 		}
-		if err := record(ctx, s.Rec, st.Db, Change{
+		if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+			Entity:   "roster.Connection",
 			By:       by,
 			Key:      k,
 			Patch:    doc,
@@ -551,16 +623,15 @@ func (s ConnectionServiceServer) apply(ctx context.Context, ref *rstr.Connection
 }
 
 func (s ConnectionServiceServer) Erase(ctx context.Context, req *rstr.ConnectionRef) (*rstr.ConnectionEraseResponse, error) {
-	p, err := ConnectionPick(req)
-	if err != nil {
-		return nil, err
+	if s.admission != nil {
+		ctx = request(ctx, req)
 	}
-	p, err = s.narrow(ctx, p)
+	p, err := ConnectionPickWithin(ctx, s.Scope, req)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := ent1.JoinTx[*ent.Client, *ent.Tx](ctx, s.Db, s.Rec != nil)
+	tx, err := join(ctx, s.Db, true, s.admission != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -571,14 +642,14 @@ func (s ConnectionServiceServer) Erase(ctx context.Context, req *rstr.Connection
 
 	var k any
 	var previous *rstr.Connection
-	if s.Rec != nil {
-		images := snapshotOptions(s.Rec, rstr.ConnectionService_Erase_FullMethodName)
+	if s.Rec != nil || s.admission != nil {
+		images := s.images(rstr.ConnectionService_Erase_FullMethodName)
 		var v *ent.Connection
 		var err error
 		if images.Previous {
 			v, err = st.snapshot(ctx, p, true)
 		} else {
-			v, err = st.Db.Connection.Query().Where(p).Select(connection.FieldId).Only(ctx)
+			v, err = st.Db.Connection.Query().Where(p).Select(entConnection.FieldId).Only(ctx)
 		}
 		if err != nil {
 			if ent.IsNotFound(err) {
@@ -591,19 +662,24 @@ func (s ConnectionServiceServer) Erase(ctx context.Context, req *rstr.Connection
 		if images.Previous {
 			previous = s.image(v.Proto())
 		}
-		p = connection.And(p, connection.IdEQ(v.Id))
+		p = entConnection.And(p, entConnection.IdEQ(v.Id))
 	}
 
+	at, err := st.stamp(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	tx.Writing()
 	u := st.Db.Connection.Update().Where(p)
-	u.SetDateErased(st.now())
-	u.SetDateUpdated(st.now())
+	u.SetDateErased(at)
+	u.SetDateUpdated(at)
 	n, err := u.Save(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if n > 0 {
-		if err := record(ctx, s.Rec, st.Db, Change{
+		if err := record(ctx, s.Rec, s.admission, st.Db, Change{
+			Entity:   "roster.Connection",
 			By:       rstr.ConnectionService_Erase_FullMethodName,
 			Key:      k,
 			Previous: previous,
@@ -635,7 +711,7 @@ func ConnectionPick(req *rstr.ConnectionRef) (predicate.Connection, error) {
 		return nil, err
 	}
 
-	return connection.And(connection.DateErasedIsNil(), p), nil
+	return entConnection.And(entConnection.DateErasedIsNil(), p), nil
 }
 
 func pickConnection(req *rstr.ConnectionRef) (predicate.Connection, error) {
@@ -644,7 +720,7 @@ func pickConnection(req *rstr.ConnectionRef) (predicate.Connection, error) {
 		if v, err := entuuid.FromBytes(req.GetId()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
 		} else {
-			return connection.IdEQ(v), nil
+			return entConnection.IdEQ(v), nil
 		}
 	case rstr.ConnectionRef_At_case:
 		k := req.GetAt()
@@ -652,13 +728,37 @@ func pickConnection(req *rstr.ConnectionRef) (predicate.Connection, error) {
 		if p, err := TenantPick(k.GetTenant()); err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "at.tenant: %s", err)
 		} else {
-			ps = append(ps, connection.HasTenantWith(p))
+			ps = append(ps, entConnection.HasTenantWith(p))
 		}
-		ps = append(ps, connection.NameEQ(k.GetName()))
-		return connection.And(ps...), nil
+		ps = append(ps, entConnection.NameEQ(k.GetName()))
+		return entConnection.And(ps...), nil
 	case rstr.ConnectionRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Connection")
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}
+}
+
+// ConnectionPickWithin answers with the predicate `req` selects on, narrowed
+// by `scope` as a read of a Connection is, and with every row `req` names
+// it through narrowed by `scope` as a read of that row's entity is. A name
+// through a row `scope` keeps from the caller selects no row.
+func ConnectionPickWithin(ctx context.Context, scope Scope, req *rstr.ConnectionRef) (predicate.Connection, error) {
+	p, err := ConnectionPick(req)
+	if err != nil {
+		return nil, err
+	}
+	switch req.WhichKey() {
+	case rstr.ConnectionRef_At_case:
+		k := req.GetAt()
+		ps := []predicate.Connection{}
+		if p, err := TenantPickWithin(ctx, scope, k.GetTenant()); err != nil {
+			return nil, err
+		} else {
+			ps = append(ps, entConnection.HasTenantWith(p))
+		}
+		ps = append(ps, entConnection.NameEQ(k.GetName()))
+		p = entConnection.And(ps...)
+	}
+	return ConnectionNarrow(ctx, scope, p)
 }

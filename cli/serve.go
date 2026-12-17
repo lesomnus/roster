@@ -21,6 +21,7 @@ import (
 
 	"github.com/lesomnus/roster/cmd"
 	entmigrate "github.com/lesomnus/roster/internal/ent/migrate"
+	"github.com/lesomnus/roster/server/carry"
 	"github.com/lesomnus/roster/server/pd"
 )
 
@@ -55,7 +56,7 @@ import (
 // Both planes generate from the same `internal/ent`, so there is one set of
 // tables to check against and no second answer to keep in step.
 func Ready(ctx context.Context, s *cmd.Server, c cmd.Config) error {
-	if err := ready(ctx, s, c.Db); err != nil {
+	if err := ready(ctx, s, c.Db, "data"); err != nil {
 		return err
 	}
 	if s.Control == nil {
@@ -65,7 +66,7 @@ func Ready(ctx context.Context, s *cmd.Server, c cmd.Config) error {
 	// Named, because the two databases are configured in two blocks and an
 	// error saying a table is missing says nothing about which of them to go
 	// and look at -- and what it logs, for the same reason.
-	if err := ready(log.Into(ctx, log.From(ctx).With(slog.String("plane", "control"))), s.Control, c.Control.Db); err != nil {
+	if err := ready(ctx, s.Control, c.Control.Db, "control"); err != nil {
 		return fmt.Errorf("control: %w", err)
 	}
 
@@ -74,13 +75,16 @@ func Ready(ctx context.Context, s *cmd.Server, c cmd.Config) error {
 }
 
 // ready is [Server.Ready] for one plane, told what that plane's `db` block
-// says.
+// says and which plane it is.
 //
 // A method on the server rather than a function taking one, because what it
 // needs is the three things `Build` worked out and kept -- the connection, the
 // dialect it speaks and the client -- and re-deriving any of them from the
 // configuration would be a second answer to a question already answered.
-func ready(ctx context.Context, s *cmd.Server, c config.DbConfig) error {
+func ready(ctx context.Context, s *cmd.Server, c config.DbConfig, plane string) error {
+	// Every line it says names the plane, whichever command asks: the two
+	// are two databases.
+	ctx = onPlane(ctx, plane)
 	if c.Migrate {
 		return migrate(ctx, s)
 	}
@@ -96,6 +100,18 @@ func ready(ctx context.Context, s *cmd.Server, c config.DbConfig) error {
 	// one (payday#228).
 	if err := valid.Columns(ctx, s.Db, s.Dialect, entmigrate.Tables); err != nil {
 		return err
+	}
+
+	// And the tables the plane's files are kept in, where it keeps them in its
+	// database (`cmd/files.go`): made by the migration and by nothing else, so
+	// a start that does not migrate on a database whose migration never made
+	// them -- one an earlier build made, brought up without `db.migrate` --
+	// would serve, and refuse every picture as somebody chose one. Refused
+	// here instead, after the plane's own shape so that its refusal comes
+	// first, naming the plane: the two are two databases. A directory is asked
+	// nothing (`asset.Store.Check`).
+	if err := s.Assets.Check(ctx); err != nil {
+		return fmt.Errorf("the %s plane's %w", plane, err)
 	}
 
 	// An index PostgreSQL left invalid is said, and served over: it is found by
@@ -135,11 +151,23 @@ func NewCmdServe(c *cmd.Config) *xli.Command {
 				return err
 			}
 
+			// The documents of the apps a template installs, before anything
+			// is opened: one that does not read stops the start, as the rest
+			// of the file does.
+			apps, err := declaredApps(*c)
+			if err != nil {
+				return err
+			}
+
 			s, err := cmd.Build(ctx, *c)
 			if err != nil {
 				return err
 			}
 			defer s.Close()
+
+			// What completes a tenant given a name, before anything can
+			// give one: the resources below, or a caller (`cli/complete.go`).
+			completesWith(s, *c, func() (map[string]*AppDocument, error) { return apps, nil })
 
 			if err := Ready(ctx, s, *c); err != nil {
 				return err
@@ -186,63 +214,68 @@ func NewCmdServe(c *cmd.Config) *xli.Command {
 			// In the same errgroup as the server, which is the whole of what
 			// "one process" costs and buys: whichever stops first stops the
 			// others, so a front door that cannot come up is a start-up failure
-			// rather than a deployment that is half there.
+			// rather than a deployment that is half there. And each that
+			// answers over HTTP is counted (`Front`), so that the data plane
+			// it calls is not stopped under a request it is still answering.
 			if c.Account.Serves() {
-				ac, err := frontDoor(ctx, c, l, s)
+				ac, keys, err := frontDoor(ctx, c, l, s)
 				if err != nil {
 					return err
 				}
 
-				// **Nobody to front, so it stays off and the rest serves**, for
-				// the reason the Login App below gives: with `account.keys`
-				// unsaid the keys are made here, one per tenant with a name,
-				// and a fresh deployment has no names yet. The next start
-				// finds them. `roster account serve` still refuses with none.
-				if len(ac.Keys) == 0 && ac.Key == "" {
-					slog.Warn("account: no tenant has a `Host` row yet, so there is nobody to front and the app is not serving; " +
-						"a tenant registers a name and the next start fronts it")
+				// **No key, so it stays off and the rest serves**, for the
+				// reason the Login App below gives. With none named a key is
+				// made here, on the control plane, and a deployment with no
+				// control plane has nowhere to make one (`frontDoor`); no start
+				// will. `roster account serve` still refuses with none.
+				if keys.none() {
+					slog.Warn("account: no key is named -- account.deployment_key, account.tenant_keys or " + AccountKeyPrefix + "<ALIAS> -- and there is " +
+						"no control plane to make one on, so the app is not serving; name a tenant key, or a control plane")
 				} else {
-					g.Go(func() error { return serveAccount(ctx, ac) })
+					g.Go(s.Front(func() error { return serveAccount(ctx, ac, c.Delegation.Lives(), keys) }))
 				}
 			}
 			if c.Ldap.Serves() {
-				lc, err := directory(c, l)
+				lc, keys, err := directory(c, l)
 				if err != nil {
 					return err
 				}
-				g.Go(func() error { return serveLdap(ctx, lc) })
+				g.Go(func() error { return serveLdap(ctx, lc, keys) })
 			}
 			if c.Scim.Serves() {
 				sc := scimOf(c, l)
-				g.Go(func() error { return serveScim(ctx, sc) })
+				g.Go(s.Front(func() error { return serveScim(ctx, sc) }))
 			}
 			if c.Login.Serves() {
-				gc, err := loginApp(ctx, c, l, s)
+				gc, key, err := loginApp(ctx, c, l, s)
 				if err != nil {
 					return err
 				}
 
-				// **Nothing to front, so it stays off and the rest serves.**
+				// **No key, so it stays off and the rest serves.**
 				//
-				// `minted` drops an operator whose key has not been written
-				// yet, which on a first start is all of them: `roster login
-				// provision` skips a tenant that does not exist, and the
-				// tenant is made by `resources:` a moment from now, by this
-				// process. Refusing here would be the deployment that cannot
-				// come up because it has not come up -- which is what it was,
-				// and what `deploy/` found on an empty cluster.
+				// `login.deployment_key` names a file that is not there: this
+				// process started before `roster login provision` wrote it,
+				// which `deploy/` runs first, as an init container, so that
+				// the first start serves. Refusing here would be a deployment
+				// that cannot come up until something ran beside it, which is
+				// what `deploy/` found on an empty cluster when the key needed
+				// a tenant.
 				//
-				// The next start finds the key and fronts them. Until then
-				// this says so, once, rather than a browser saying it.
+				// Only the key waits: a tenant's first name nominates in the
+				// write that gives it (#706), and `provision` nominates in
+				// every tenant with a name where it runs after. The next start
+				// reads the key. Until then this says so, once, rather than a
+				// browser saying it.
 				//
 				// `roster login serve` still refuses: somebody typed that, and
 				// a process whose only job is the Login App has nothing to do
 				// without one.
-				if gc.Key == "" {
+				if key == "" {
 					slog.Warn("login: this deployment has no Login App key yet, so the app is not serving; " +
 						"`roster login provision` writes one and a restart picks it up")
 				} else {
-					g.Go(func() error { return serveLogin(ctx, gc) })
+					g.Go(s.Front(func() error { return serveLogin(ctx, gc, key) }))
 				}
 			}
 
@@ -260,7 +293,7 @@ func NewCmdServe(c *cmd.Config) *xli.Command {
 // the page, so what it wants is `wasm/schema`, which is the same tables as a
 // script.
 func Migrate(ctx context.Context, s *cmd.Server) error {
-	if err := migrate(ctx, s); err != nil {
+	if err := migrate(onPlane(ctx, "data"), s); err != nil {
 		return err
 	}
 	if s.Control == nil {
@@ -270,7 +303,7 @@ func Migrate(ctx context.Context, s *cmd.Server) error {
 	// Both planes, named, because they are two databases configured in two
 	// blocks and an error about a table says nothing about which of them to go
 	// and look at.
-	if err := migrate(ctx, s.Control); err != nil {
+	if err := migrate(onPlane(ctx, "control"), s.Control); err != nil {
 		return fmt.Errorf("control: %w", err)
 	}
 
@@ -312,9 +345,21 @@ func Migrate(ctx context.Context, s *cmd.Server) error {
 // (payday#176). The refusal says what to run to make it again.
 //
 // And a column the schema does not declare that is NOT NULL with no default:
-// the migration drops no column, so one an earlier build declared stays, and
-// every row written to its table after it would be refused (payday#228). The
-// refusal names it and the statement that drops it.
+// on PostgreSQL the migration drops no column, so one an earlier build declared
+// stays -- and on SQLite it stays until a change to another column of its table
+// makes the table again without it -- and every row written to its table after
+// it would be refused (payday#228). The refusal names it and the statement that
+// drops it.
+//
+// Then what the schema declares made, the tables of this plane's files, and
+// what an earlier build stored that this one keeps elsewhere carried there:
+// a person's picture, from `holder.portrait` -- a column this build does not
+// declare -- into the store (`server/carry`). That column is nullable, so it
+// is no refusal above; the migration leaves it where it is, on PostgreSQL for
+// good, all NULL once carried, and on SQLite until something makes `holder`
+// again, which adding the two columns that replace it does not. By then
+// every picture is carried, since the carry runs on every migration and the
+// column is only ever emptied in the statement that writes what replaces it.
 func migrate(ctx context.Context, s *cmd.Server) error {
 	if err := rename.Tables(ctx, s.Db, s.Dialect, pd.TableRenames); err != nil {
 		return err
@@ -331,8 +376,37 @@ func migrate(ctx context.Context, s *cmd.Server) error {
 	if err := valid.Columns(ctx, s.Db, s.Dialect, entmigrate.Tables); err != nil {
 		return err
 	}
+	if err := entmigrate.NewSchema(s.Drv).Create(ctx); err != nil {
+		return err
+	}
 
-	return entmigrate.NewSchema(s.Drv).Create(ctx)
+	// The tables this plane's files are kept in, where they are kept in its
+	// database: made where its own are, and nowhere else (`cmd/files.go`).
+	if err := s.MakeFileTables(ctx); err != nil {
+		return err
+	}
+
+	// And what an earlier build stored that this one reads otherwise
+	// (`server/carry`): a person's picture, out of a column this build no
+	// longer declares and into this plane's store; the roles that showed it,
+	// given the method that reads it now; and somebody an earlier build forgot
+	// meanwhile, whose row still refers to files. After the schema is made,
+	// because what it writes is rows of this build's shape, written and
+	// recorded on the trail as any write is. Where the old column is not there
+	// -- a database this build made, or one whose carry finished and dropped
+	// it -- it does nothing.
+	did, err := carry.Carry(ctx, carry.Plane{Db: s.Db, Dialect: s.Dialect, Ent: s.Ent, Files: s.Assets, Contents: s.Contents()})
+	if err != nil {
+		return err
+	}
+	if did != (carry.Carried{}) {
+		log.From(ctx).InfoContext(ctx, "migrate: what an earlier build stored is carried",
+			slog.Int("pictures", did.Pictures), slog.Int("emptied", did.Emptied), slog.Int("left", did.Left),
+			slog.Int("roles", did.Roles), slog.Int("forgotten", did.Forgotten), slog.Int("files", did.Files),
+			slog.Bool("finished", did.Dropped))
+	}
+
+	return nil
 }
 
 // frontDoor is `account:` with what only this process knows filled in.
@@ -352,14 +426,14 @@ func migrate(ctx context.Context, s *cmd.Server) error {
 //
 // `l` rather than `c.Server.ListenAddr()` because a configuration may name port
 // 0 and a listener knows what it got.
-func frontDoor(ctx context.Context, c *cmd.Config, l net.Listener, s *cmd.Server) (cmd.AccountConfig, error) {
+func frontDoor(ctx context.Context, c *cmd.Config, l net.Listener, s *cmd.Server) (cmd.AccountConfig, appKeys, error) {
 	ac := c.Account
 	if ac.Roster == "" {
 		ac.Roster = l.Addr().String()
 	}
 	if ac.Connect == "" {
 		if c.Server.Http.Addr == "" {
-			return ac, errors.New("account.connect: the page's calls go out over HTTP and this deployment serves none; name server.http.addr, or account.connect")
+			return ac, appKeys{}, errors.New("account.connect: the page's calls go out over HTTP and this deployment serves none; name server.http.addr, or account.connect")
 		}
 
 		// http rather than https: this is a dial to a listener of this same
@@ -368,37 +442,38 @@ func frontDoor(ctx context.Context, c *cmd.Config, l net.Listener, s *cmd.Server
 		ac.Connect = "http://" + c.Server.Http.Addr
 	}
 
-	if c.Account.Key != "" {
-		key, err := tokenOrRef(c.Account.Key)
+	if err := oneWay("account", c.Account.DeploymentKey, c.Account.TenantKeys, AccountKeyPrefix, nil); err != nil {
+		return ac, appKeys{}, err
+	}
+	if !c.Account.DeploymentKey.IsZero() {
+		key, err := c.Account.DeploymentKey.Value()
 		if err != nil {
-			return ac, fmt.Errorf("account.key: %w", err)
+			return ac, appKeys{}, fmt.Errorf("account.deployment_key: %w", err)
 		}
-		ac.Key = key
 
-		return ac, nil
+		return ac, appKeys{key: key}, nil
 	}
 
-	keys, err := keysOf(c.Account.Keys, AccountKeyPrefix, nil)
+	keys, err := keysOf(c.Account.TenantKeys, AccountKeyPrefix, nil)
 	switch {
 	case err == nil:
-		ac.Keys = keys
+		return ac, appKeys{keys: keys}, nil
 
 	case errors.Is(err, errNoKeys):
 		if s == nil || s.Control == nil {
-			return ac, nil
+			return ac, appKeys{}, nil
 		}
 		token, n, err := provisionAccount(ctx, s, ac.Enrol, "")
 		if err != nil {
-			return ac, fmt.Errorf("account.key: none named, and making one here: %w", err)
+			return ac, appKeys{}, fmt.Errorf("account.deployment_key: none named, and making one here: %w", err)
 		}
-		ac.Key = token
-		slog.Warn(fmt.Sprintf("account: key made at start, fronting %d tenant(s), which is one replica; account.key names one to share", n))
+		slog.Warn(fmt.Sprintf("account: key made at start, fronting %d tenant(s), which is one replica; account.deployment_key names one to share", n))
+
+		return ac, appKeys{key: token}, nil
 
 	default:
-		return ac, err
+		return ac, appKeys{}, err
 	}
-
-	return ac, nil
 }
 
 // loginApp is `login:` with the same default, for the same reason.
@@ -411,73 +486,75 @@ func frontDoor(ctx context.Context, c *cmd.Config, l net.Listener, s *cmd.Server
 //
 // Nothing named is a key made here at start, with the nominations that go with
 // it -- what `roster login provision` writes, without the file -- which is one
-// replica, and needs the control plane an `rk_` lives in. A `file:` that is not
+// replica, and needs the control plane an `rk_` lives in. A `${file:}` that is not
 // there yet is still **not** a refusal, for the reason the caller gives: this is
 // `roster serve`, where the Login App is one of four things in the process, and
 // the one that refuses is `roster login serve`.
-func loginApp(ctx context.Context, c *cmd.Config, l net.Listener, s *cmd.Server) (cmd.LoginConfig, error) {
+func loginApp(ctx context.Context, c *cmd.Config, l net.Listener, s *cmd.Server) (cmd.LoginConfig, string, error) {
 	gc := c.Login
 	if gc.Roster == "" {
 		gc.Roster = l.Addr().String()
 	}
-	if gc.Key == "" {
+	if gc.DeploymentKey.IsZero() {
 		if s == nil || s.Control == nil {
-			return gc, nil
+			return gc, "", nil
 		}
 
-		token, borrower, err := provisionKey(ctx, s, "")
+		token, borrower, err := provisionKey(ctx, s, loginResolvingFor(gc), "")
 		if err != nil {
-			return gc, fmt.Errorf("login.key: none named, and making one here: %w", err)
+			return gc, "", fmt.Errorf("login.deployment_key: none named, and making one here: %w", err)
 		}
 		if _, err := nominate(ctx, s, loginMethodsFor(gc.Enrol), borrower); err != nil {
-			return gc, fmt.Errorf("login.key: none named, and making one here: %w", err)
+			return gc, "", fmt.Errorf("login.deployment_key: none named, and making one here: %w", err)
 		}
-		gc.Key = token
-		slog.Warn("login: key made at start, which is one replica; login.key names one to share")
+		slog.Warn("login: key made at start, which is one replica; login.deployment_key names one to share")
 
-		return gc, nil
+		return gc, token, nil
 	}
 
-	key, err := tokenOrRef(gc.Key)
+	key, err := gc.DeploymentKey.Value()
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			// `file:` naming a path that is not there, which is a first start:
-			// the init container writes it and this process is what makes the
-			// tenant it is for. Left empty so the caller says so and carries on.
-			gc.Key = ""
-
-			return gc, nil
+			// `${file:}` naming a path that is not there: `roster login
+			// provision` has not run before this process. No key, so the
+			// caller says so and carries on.
+			return gc, "", nil
 		}
 
-		return gc, fmt.Errorf("login.key: %w", err)
+		return gc, "", fmt.Errorf("login.deployment_key: %w", err)
 	}
-	gc.Key = key
 
-	return gc, nil
+	return gc, key, nil
 }
 
 // directory is `ldap:` with the same default, for the same reason.
-func directory(c *cmd.Config, l net.Listener) (cmd.LdapConfig, error) {
+func directory(c *cmd.Config, l net.Listener) (cmd.LdapConfig, appKeys, error) {
 	lc := c.Ldap
 	if lc.Roster == "" {
 		lc.Roster = l.Addr().String()
 	}
 
-	if c.Ldap.Key != "" {
-		key, err := tokenOrRef(c.Ldap.Key)
+	if err := oneWay("ldap", c.Ldap.DeploymentKey, c.Ldap.TenantKeys, LdapKeyPrefix, nil); err != nil {
+		return lc, appKeys{}, err
+	}
+	if !c.Ldap.DeploymentKey.IsZero() {
+		key, err := c.Ldap.DeploymentKey.Value()
 		if err != nil {
-			return lc, fmt.Errorf("ldap.key: %w", err)
+			return lc, appKeys{}, fmt.Errorf("ldap.deployment_key: %w", err)
 		}
-		lc.Key = key
 
-		return lc, nil
+		return lc, appKeys{key: key}, nil
 	}
 
-	keys, err := keysOf(c.Ldap.Keys, LdapKeyPrefix, nil)
+	keys, err := keysOf(c.Ldap.TenantKeys, LdapKeyPrefix, nil)
 	if err != nil {
-		return lc, err
+		return lc, appKeys{}, err
 	}
-	lc.Keys = keys
 
-	return lc, nil
+	return lc, appKeys{keys: keys}, nil
+}
+
+// onPlane is `ctx` with a logger that names `plane` on every line.
+func onPlane(ctx context.Context, plane string) context.Context {
+	return log.Into(ctx, log.From(ctx).With(slog.String("plane", plane)))
 }

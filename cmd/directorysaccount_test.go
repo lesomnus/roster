@@ -11,9 +11,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/lesomnus/roster/cmd"
 	app "github.com/lesomnus/roster/rstr"
-	"github.com/lesomnus/roster/server/me"
 )
 
 // TestAnAccountAtTheDirectorysConnectionIsTakenAwayAcrossTheTenant: at the
@@ -83,8 +81,7 @@ func TestAnAccountAtTheDirectorysConnectionIsTakenAwayAcrossTheTenant(t *testing
 
 	unlink := func(who pdid.Id, v *app.Identity) error {
 		t.Helper()
-		s := me.New(b.Ent, cmd.Everything(b.Ent), me.WithWrites(b.Walled))
-		_, err := s.Unlink(b.asNobody(ctx, who, b.Contoso), app.MeUnlinkRequest_builder{Id: v.GetId()}.Build())
+		_, err := b.Walled.Identity().Erase(b.asNobody(ctx, who, b.Contoso), app.IdentityRef_builder{Id: v.GetId()}.Build())
 
 		return err
 	}
@@ -116,7 +113,7 @@ func TestAnAccountAtTheDirectorysConnectionIsTakenAwayAcrossTheTenant(t *testing
 	t.Run("nor moved on one", func(t *testing.T) {
 		x := require.New(t)
 		_, err := b.Walled.Identity().Resubject(b.calling(ctx, kim, resubject), app.IdentityResubjectRequest_builder{
-			Ref: app.IdentityRef_builder{Id: lee.theirs.GetId()}.Build(), Subject: z.Ptr(fredOid),
+			Ref: app.IdentityRef_builder{Id: lee.theirs.GetId()}.Build(), Subject: fredOid,
 		}.Build())
 		x.Equal(codes.PermissionDenied, status.Code(err), "%v", err)
 		stillThere(lee.theirs)
@@ -132,7 +129,7 @@ func TestAnAccountAtTheDirectorysConnectionIsTakenAwayAcrossTheTenant(t *testing
 	t.Run("and across the tenant it is moved, and taken away", func(t *testing.T) {
 		x := require.New(t)
 		v, err := b.Walled.Identity().Resubject(admin, app.IdentityResubjectRequest_builder{
-			Ref: app.IdentityRef_builder{Id: han.theirs.GetId()}.Build(), Subject: z.Ptr(erinOid),
+			Ref: app.IdentityRef_builder{Id: han.theirs.GetId()}.Build(), Subject: erinOid,
 		}.Build())
 		x.NoError(err)
 		x.Equal(erinOid, v.GetSubject())

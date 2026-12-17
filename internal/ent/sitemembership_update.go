@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/lesomnus/roster/internal/ent/predicate"
-	"github.com/lesomnus/roster/internal/ent/sitemembership"
+	entsitemembership "github.com/lesomnus/roster/internal/ent/sitemembership"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -116,7 +116,7 @@ func (_u *SiteMembershipUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(sitemembership.Table, sitemembership.Columns, sqlgraph.NewFieldSpec(sitemembership.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entsitemembership.Table, entsitemembership.Columns, sqlgraph.NewFieldSpec(entsitemembership.FieldId, field.TypeUuid))
 	if ps := _u.mutation.Predicates(); len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -125,27 +125,27 @@ func (_u *SiteMembershipUpdate) sqlSave(ctx context.Context) (_node int, err err
 		}
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(sitemembership.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entsitemembership.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(sitemembership.FieldDateUpdated); ok {
-		_spec.SetField(sitemembership.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entsitemembership.FieldDateUpdated); ok {
+		_spec.SetField(entsitemembership.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(sitemembership.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entsitemembership.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(sitemembership.FieldDateErased); ok {
-		_spec.SetField(sitemembership.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entsitemembership.FieldDateErased); ok {
+		_spec.SetField(entsitemembership.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(sitemembership.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entsitemembership.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(sitemembership.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entsitemembership.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{sitemembership.Label}
+			err = &NotFoundError{entsitemembership.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}
@@ -264,7 +264,7 @@ func (_u *SiteMembershipUpdateOne) sqlSave(ctx context.Context) (_node *SiteMemb
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(sitemembership.Table, sitemembership.Columns, sqlgraph.NewFieldSpec(sitemembership.FieldId, field.TypeUuid))
+	_spec := sqlgraph.NewUpdateSpec(entsitemembership.Table, entsitemembership.Columns, sqlgraph.NewFieldSpec(entsitemembership.FieldId, field.TypeUuid))
 	id, ok := _u.mutation.Id()
 	if !ok {
 		return nil, &ValidationError{Name: "id", err: errors.New(`ent: missing "SiteMembership.id" for update`)}
@@ -272,12 +272,12 @@ func (_u *SiteMembershipUpdateOne) sqlSave(ctx context.Context) (_node *SiteMemb
 	_spec.Node.Id.Value = id
 	if fields := _u.fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, sitemembership.FieldId)
+		_spec.Node.Columns = append(_spec.Node.Columns, entsitemembership.FieldId)
 		for _, f := range fields {
-			if !sitemembership.ValidColumn(f) {
+			if !entsitemembership.ValidColumn(f) {
 				return nil, &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 			}
-			if f != sitemembership.FieldId {
+			if f != entsitemembership.FieldId {
 				_spec.Node.Columns = append(_spec.Node.Columns, f)
 			}
 		}
@@ -290,22 +290,22 @@ func (_u *SiteMembershipUpdateOne) sqlSave(ctx context.Context) (_node *SiteMemb
 		}
 	}
 	if value, ok := _u.mutation.DateUpdated(); ok {
-		_spec.SetField(sitemembership.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entsitemembership.FieldDateUpdated, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(sitemembership.FieldDateUpdated); ok {
-		_spec.SetField(sitemembership.FieldDateUpdated, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entsitemembership.FieldDateUpdated); ok {
+		_spec.SetField(entsitemembership.FieldDateUpdated, field.TypeTime, e)
 	}
 	if value, ok := _u.mutation.DateErased(); ok {
-		_spec.SetField(sitemembership.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entsitemembership.FieldDateErased, field.TypeTime, value)
 	}
-	if e, ok := _u.mutation.FieldExpr(sitemembership.FieldDateErased); ok {
-		_spec.SetField(sitemembership.FieldDateErased, field.TypeTime, e)
+	if e, ok := _u.mutation.FieldExpr(entsitemembership.FieldDateErased); ok {
+		_spec.SetField(entsitemembership.FieldDateErased, field.TypeTime, e)
 	}
 	if _u.mutation.DateErasedCleared() {
-		_spec.ClearField(sitemembership.FieldDateErased, field.TypeTime)
+		_spec.ClearField(entsitemembership.FieldDateErased, field.TypeTime)
 	}
 	if _u.mutation.DateCreatedCleared() {
-		_spec.ClearField(sitemembership.FieldDateCreated, field.TypeTime)
+		_spec.ClearField(entsitemembership.FieldDateCreated, field.TypeTime)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &SiteMembership{config: _u.config}
@@ -313,7 +313,7 @@ func (_u *SiteMembershipUpdateOne) sqlSave(ctx context.Context) (_node *SiteMemb
 	_spec.ScanValues = _node.scanValues
 	if err = sqlgraph.UpdateNode(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
-			err = &NotFoundError{sitemembership.Label}
+			err = &NotFoundError{entsitemembership.Label}
 		} else if sqlgraph.IsConstraintError(err) {
 			err = &ConstraintError{msg: err.Error(), wrap: err}
 		}

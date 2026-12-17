@@ -7,7 +7,7 @@
 package rstr
 
 import (
-	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
+	_ "github.com/protobuf-orm/protobuf-orm/ormpb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -23,22 +23,22 @@ const (
 )
 
 type CredentialAddRequest struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Id          []byte                 `protobuf:"bytes,1,opt,name=id"`
-	xxx_hidden_Holder      *HolderRef             `protobuf:"bytes,2,opt,name=holder"`
-	xxx_hidden_Name        string                 `protobuf:"bytes,5,opt,name=name"`
-	xxx_hidden_Kind        string                 `protobuf:"bytes,8,opt,name=kind"`
-	xxx_hidden_Secret      []byte                 `protobuf:"bytes,9,opt,name=secret"`
-	xxx_hidden_Failures    int32                  `protobuf:"varint,10,opt,name=failures"`
-	xxx_hidden_DateLocked  *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_locked,json=dateLocked"`
-	xxx_hidden_DateRotated *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=date_rotated,json=dateRotated"`
-	xxx_hidden_LastStep    int64                  `protobuf:"varint,16,opt,name=last_step,json=lastStep"`
-	xxx_hidden_Previous    [][]byte               `protobuf:"bytes,17,rep,name=previous"`
-	xxx_hidden_DateCreated *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state                   protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Id           []byte                 `protobuf:"bytes,1,opt,name=id"`
+	xxx_hidden_Holder       *HolderRef             `protobuf:"bytes,2,opt,name=holder"`
+	xxx_hidden_Name         string                 `protobuf:"bytes,5,opt,name=name"`
+	xxx_hidden_Kind         string                 `protobuf:"bytes,8,opt,name=kind"`
+	xxx_hidden_Secret       []byte                 `protobuf:"bytes,9,opt,name=secret"`
+	xxx_hidden_Failures     int32                  `protobuf:"varint,10,opt,name=failures"`
+	xxx_hidden_DateUnlocked *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_unlocked,json=dateUnlocked"`
+	xxx_hidden_DateRotated  *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=date_rotated,json=dateRotated"`
+	xxx_hidden_LastStep     int64                  `protobuf:"varint,16,opt,name=last_step,json=lastStep"`
+	xxx_hidden_Previous     [][]byte               `protobuf:"bytes,17,rep,name=previous"`
+	xxx_hidden_DateCreated  *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
+	XXX_raceDetectHookData  protoimpl.RaceDetectHookData
+	XXX_presence            [1]uint32
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *CredentialAddRequest) Reset() {
@@ -108,9 +108,9 @@ func (x *CredentialAddRequest) GetFailures() int32 {
 	return 0
 }
 
-func (x *CredentialAddRequest) GetDateLocked() *timestamppb.Timestamp {
+func (x *CredentialAddRequest) GetDateUnlocked() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateLocked
+		return x.xxx_hidden_DateUnlocked
 	}
 	return nil
 }
@@ -174,8 +174,8 @@ func (x *CredentialAddRequest) SetFailures(v int32) {
 	x.xxx_hidden_Failures = v
 }
 
-func (x *CredentialAddRequest) SetDateLocked(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateLocked = v
+func (x *CredentialAddRequest) SetDateUnlocked(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateUnlocked = v
 }
 
 func (x *CredentialAddRequest) SetDateRotated(v *timestamppb.Timestamp) {
@@ -208,11 +208,11 @@ func (x *CredentialAddRequest) HasHolder() bool {
 	return x.xxx_hidden_Holder != nil
 }
 
-func (x *CredentialAddRequest) HasDateLocked() bool {
+func (x *CredentialAddRequest) HasDateUnlocked() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateLocked != nil
+	return x.xxx_hidden_DateUnlocked != nil
 }
 
 func (x *CredentialAddRequest) HasDateRotated() bool {
@@ -238,8 +238,8 @@ func (x *CredentialAddRequest) ClearHolder() {
 	x.xxx_hidden_Holder = nil
 }
 
-func (x *CredentialAddRequest) ClearDateLocked() {
-	x.xxx_hidden_DateLocked = nil
+func (x *CredentialAddRequest) ClearDateUnlocked() {
+	x.xxx_hidden_DateUnlocked = nil
 }
 
 func (x *CredentialAddRequest) ClearDateRotated() {
@@ -253,17 +253,17 @@ func (x *CredentialAddRequest) ClearDateCreated() {
 type CredentialAddRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	Id          []byte
-	Holder      *HolderRef
-	Name        string
-	Kind        string
-	Secret      []byte
-	Failures    int32
-	DateLocked  *timestamppb.Timestamp
-	DateRotated *timestamppb.Timestamp
-	LastStep    int64
-	Previous    [][]byte
-	DateCreated *timestamppb.Timestamp
+	Id           []byte
+	Holder       *HolderRef
+	Name         string
+	Kind         string
+	Secret       []byte
+	Failures     int32
+	DateUnlocked *timestamppb.Timestamp
+	DateRotated  *timestamppb.Timestamp
+	LastStep     int64
+	Previous     [][]byte
+	DateCreated  *timestamppb.Timestamp
 }
 
 func (b0 CredentialAddRequest_builder) Build() *CredentialAddRequest {
@@ -279,7 +279,7 @@ func (b0 CredentialAddRequest_builder) Build() *CredentialAddRequest {
 	x.xxx_hidden_Kind = b.Kind
 	x.xxx_hidden_Secret = b.Secret
 	x.xxx_hidden_Failures = b.Failures
-	x.xxx_hidden_DateLocked = b.DateLocked
+	x.xxx_hidden_DateUnlocked = b.DateUnlocked
 	x.xxx_hidden_DateRotated = b.DateRotated
 	x.xxx_hidden_LastStep = b.LastStep
 	x.xxx_hidden_Previous = b.Previous
@@ -687,24 +687,24 @@ func (b0 CredentialRefByKind_builder) Build() *CredentialRefByKind {
 }
 
 type CredentialSelect struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_All         bool                   `protobuf:"varint,1,opt,name=all"`
-	xxx_hidden_Holder      *HolderSelect          `protobuf:"bytes,2,opt,name=holder"`
-	xxx_hidden_Name        bool                   `protobuf:"varint,5,opt,name=name"`
-	xxx_hidden_Kind        bool                   `protobuf:"varint,8,opt,name=kind"`
-	xxx_hidden_Secret      bool                   `protobuf:"varint,9,opt,name=secret"`
-	xxx_hidden_Failures    bool                   `protobuf:"varint,10,opt,name=failures"`
-	xxx_hidden_DateLocked  bool                   `protobuf:"varint,11,opt,name=date_locked,json=dateLocked"`
-	xxx_hidden_DateRotated bool                   `protobuf:"varint,12,opt,name=date_rotated,json=dateRotated"`
-	xxx_hidden_LastStep    bool                   `protobuf:"varint,16,opt,name=last_step,json=lastStep"`
-	xxx_hidden_Previous    bool                   `protobuf:"varint,17,opt,name=previous"`
-	xxx_hidden_DateUpdated bool                   `protobuf:"varint,13,opt,name=date_updated,json=dateUpdated"`
-	xxx_hidden_DateErased  bool                   `protobuf:"varint,14,opt,name=date_erased,json=dateErased"`
-	xxx_hidden_DateCreated bool                   `protobuf:"varint,15,opt,name=date_created,json=dateCreated"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state                   protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_All          bool                   `protobuf:"varint,1,opt,name=all"`
+	xxx_hidden_Holder       *HolderSelect          `protobuf:"bytes,2,opt,name=holder"`
+	xxx_hidden_Name         bool                   `protobuf:"varint,5,opt,name=name"`
+	xxx_hidden_Kind         bool                   `protobuf:"varint,8,opt,name=kind"`
+	xxx_hidden_Secret       bool                   `protobuf:"varint,9,opt,name=secret"`
+	xxx_hidden_Failures     bool                   `protobuf:"varint,10,opt,name=failures"`
+	xxx_hidden_DateUnlocked bool                   `protobuf:"varint,11,opt,name=date_unlocked,json=dateUnlocked"`
+	xxx_hidden_DateRotated  bool                   `protobuf:"varint,12,opt,name=date_rotated,json=dateRotated"`
+	xxx_hidden_LastStep     bool                   `protobuf:"varint,16,opt,name=last_step,json=lastStep"`
+	xxx_hidden_Previous     bool                   `protobuf:"varint,17,opt,name=previous"`
+	xxx_hidden_DateUpdated  bool                   `protobuf:"varint,13,opt,name=date_updated,json=dateUpdated"`
+	xxx_hidden_DateErased   bool                   `protobuf:"varint,14,opt,name=date_erased,json=dateErased"`
+	xxx_hidden_DateCreated  bool                   `protobuf:"varint,15,opt,name=date_created,json=dateCreated"`
+	XXX_raceDetectHookData  protoimpl.RaceDetectHookData
+	XXX_presence            [1]uint32
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *CredentialSelect) Reset() {
@@ -774,9 +774,9 @@ func (x *CredentialSelect) GetFailures() bool {
 	return false
 }
 
-func (x *CredentialSelect) GetDateLocked() bool {
+func (x *CredentialSelect) GetDateUnlocked() bool {
 	if x != nil {
-		return x.xxx_hidden_DateLocked
+		return x.xxx_hidden_DateUnlocked
 	}
 	return false
 }
@@ -852,8 +852,8 @@ func (x *CredentialSelect) SetFailures(v bool) {
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 13)
 }
 
-func (x *CredentialSelect) SetDateLocked(v bool) {
-	x.xxx_hidden_DateLocked = v
+func (x *CredentialSelect) SetDateUnlocked(v bool) {
+	x.xxx_hidden_DateUnlocked = v
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 13)
 }
 
@@ -929,7 +929,7 @@ func (x *CredentialSelect) HasFailures() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
 }
 
-func (x *CredentialSelect) HasDateLocked() bool {
+func (x *CredentialSelect) HasDateUnlocked() bool {
 	if x == nil {
 		return false
 	}
@@ -1007,9 +1007,9 @@ func (x *CredentialSelect) ClearFailures() {
 	x.xxx_hidden_Failures = false
 }
 
-func (x *CredentialSelect) ClearDateLocked() {
+func (x *CredentialSelect) ClearDateUnlocked() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
-	x.xxx_hidden_DateLocked = false
+	x.xxx_hidden_DateUnlocked = false
 }
 
 func (x *CredentialSelect) ClearDateRotated() {
@@ -1045,19 +1045,19 @@ func (x *CredentialSelect) ClearDateCreated() {
 type CredentialSelect_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	All         *bool
-	Holder      *HolderSelect
-	Name        *bool
-	Kind        *bool
-	Secret      *bool
-	Failures    *bool
-	DateLocked  *bool
-	DateRotated *bool
-	LastStep    *bool
-	Previous    *bool
-	DateUpdated *bool
-	DateErased  *bool
-	DateCreated *bool
+	All          *bool
+	Holder       *HolderSelect
+	Name         *bool
+	Kind         *bool
+	Secret       *bool
+	Failures     *bool
+	DateUnlocked *bool
+	DateRotated  *bool
+	LastStep     *bool
+	Previous     *bool
+	DateUpdated  *bool
+	DateErased   *bool
+	DateCreated  *bool
 }
 
 func (b0 CredentialSelect_builder) Build() *CredentialSelect {
@@ -1085,9 +1085,9 @@ func (b0 CredentialSelect_builder) Build() *CredentialSelect {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 13)
 		x.xxx_hidden_Failures = *b.Failures
 	}
-	if b.DateLocked != nil {
+	if b.DateUnlocked != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 13)
-		x.xxx_hidden_DateLocked = *b.DateLocked
+		x.xxx_hidden_DateUnlocked = *b.DateUnlocked
 	}
 	if b.DateRotated != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 13)
@@ -1123,8 +1123,8 @@ type CredentialPatchRequest struct {
 	xxx_hidden_Kind             *string                `protobuf:"bytes,16,opt,name=kind"`
 	xxx_hidden_Secret           []byte                 `protobuf:"bytes,18,opt,name=secret"`
 	xxx_hidden_Failures         int32                  `protobuf:"varint,20,opt,name=failures"`
-	xxx_hidden_DateLocked       *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=date_locked,json=dateLocked"`
-	xxx_hidden_DateLockedNull   bool                   `protobuf:"varint,23,opt,name=date_locked_null,json=dateLockedNull"`
+	xxx_hidden_DateUnlocked     *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=date_unlocked,json=dateUnlocked"`
+	xxx_hidden_DateUnlockedNull bool                   `protobuf:"varint,23,opt,name=date_unlocked_null,json=dateUnlockedNull"`
 	xxx_hidden_DateRotated      *timestamppb.Timestamp `protobuf:"bytes,24,opt,name=date_rotated,json=dateRotated"`
 	xxx_hidden_DateRotatedNull  bool                   `protobuf:"varint,25,opt,name=date_rotated_null,json=dateRotatedNull"`
 	xxx_hidden_LastStep         int64                  `protobuf:"varint,32,opt,name=last_step,json=lastStep"`
@@ -1203,16 +1203,16 @@ func (x *CredentialPatchRequest) GetFailures() int32 {
 	return 0
 }
 
-func (x *CredentialPatchRequest) GetDateLocked() *timestamppb.Timestamp {
+func (x *CredentialPatchRequest) GetDateUnlocked() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateLocked
+		return x.xxx_hidden_DateUnlocked
 	}
 	return nil
 }
 
-func (x *CredentialPatchRequest) GetDateLockedNull() bool {
+func (x *CredentialPatchRequest) GetDateUnlockedNull() bool {
 	if x != nil {
-		return x.xxx_hidden_DateLockedNull
+		return x.xxx_hidden_DateUnlockedNull
 	}
 	return false
 }
@@ -1286,12 +1286,12 @@ func (x *CredentialPatchRequest) SetFailures(v int32) {
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 13)
 }
 
-func (x *CredentialPatchRequest) SetDateLocked(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateLocked = v
+func (x *CredentialPatchRequest) SetDateUnlocked(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateUnlocked = v
 }
 
-func (x *CredentialPatchRequest) SetDateLockedNull(v bool) {
-	x.xxx_hidden_DateLockedNull = v
+func (x *CredentialPatchRequest) SetDateUnlockedNull(v bool) {
+	x.xxx_hidden_DateUnlockedNull = v
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 13)
 }
 
@@ -1357,14 +1357,14 @@ func (x *CredentialPatchRequest) HasFailures() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
 }
 
-func (x *CredentialPatchRequest) HasDateLocked() bool {
+func (x *CredentialPatchRequest) HasDateUnlocked() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateLocked != nil
+	return x.xxx_hidden_DateUnlocked != nil
 }
 
-func (x *CredentialPatchRequest) HasDateLockedNull() bool {
+func (x *CredentialPatchRequest) HasDateUnlockedNull() bool {
 	if x == nil {
 		return false
 	}
@@ -1430,13 +1430,13 @@ func (x *CredentialPatchRequest) ClearFailures() {
 	x.xxx_hidden_Failures = 0
 }
 
-func (x *CredentialPatchRequest) ClearDateLocked() {
-	x.xxx_hidden_DateLocked = nil
+func (x *CredentialPatchRequest) ClearDateUnlocked() {
+	x.xxx_hidden_DateUnlocked = nil
 }
 
-func (x *CredentialPatchRequest) ClearDateLockedNull() {
+func (x *CredentialPatchRequest) ClearDateUnlockedNull() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
-	x.xxx_hidden_DateLockedNull = false
+	x.xxx_hidden_DateUnlockedNull = false
 }
 
 func (x *CredentialPatchRequest) ClearDateRotated() {
@@ -1465,18 +1465,18 @@ func (x *CredentialPatchRequest) ClearDateUpdatedForce() {
 type CredentialPatchRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	Ref        *CredentialRef
-	Name       *string
-	Kind       *string
-	Secret     []byte
-	Failures   *int32
-	DateLocked *timestamppb.Timestamp
-	// Clear date_locked instead of writing it.
+	Ref          *CredentialRef
+	Name         *string
+	Kind         *string
+	Secret       []byte
+	Failures     *int32
+	DateUnlocked *timestamppb.Timestamp
+	// Clear date_unlocked instead of writing it.
 	// It takes a field of its own because an unset value already means
 	// "leave it alone", so no value could have meant NULL. It wins
-	// outright: setting both this and date_locked clears.
-	DateLockedNull *bool
-	DateRotated    *timestamppb.Timestamp
+	// outright: setting both this and date_unlocked clears.
+	DateUnlockedNull *bool
+	DateRotated      *timestamppb.Timestamp
 	// Clear date_rotated instead of writing it.
 	// It takes a field of its own because an unset value already means
 	// "leave it alone", so no value could have meant NULL. It wins
@@ -1521,10 +1521,10 @@ func (b0 CredentialPatchRequest_builder) Build() *CredentialPatchRequest {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 13)
 		x.xxx_hidden_Failures = *b.Failures
 	}
-	x.xxx_hidden_DateLocked = b.DateLocked
-	if b.DateLockedNull != nil {
+	x.xxx_hidden_DateUnlocked = b.DateUnlocked
+	if b.DateUnlockedNull != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 13)
-		x.xxx_hidden_DateLockedNull = *b.DateLockedNull
+		x.xxx_hidden_DateUnlockedNull = *b.DateUnlockedNull
 	}
 	x.xxx_hidden_DateRotated = b.DateRotated
 	if b.DateRotatedNull != nil {
@@ -1544,99 +1544,6 @@ func (b0 CredentialPatchRequest_builder) Build() *CredentialPatchRequest {
 	return m0
 }
 
-type CredentialApplyRequest struct {
-	state            protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref   *CredentialRef         `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_Patch *patchpb.Patch         `protobuf:"bytes,2,opt,name=patch"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *CredentialApplyRequest) Reset() {
-	*x = CredentialApplyRequest{}
-	mi := &file_app_credential_svc_g_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CredentialApplyRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CredentialApplyRequest) ProtoMessage() {}
-
-func (x *CredentialApplyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_credential_svc_g_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *CredentialApplyRequest) GetRef() *CredentialRef {
-	if x != nil {
-		return x.xxx_hidden_Ref
-	}
-	return nil
-}
-
-func (x *CredentialApplyRequest) GetPatch() *patchpb.Patch {
-	if x != nil {
-		return x.xxx_hidden_Patch
-	}
-	return nil
-}
-
-func (x *CredentialApplyRequest) SetRef(v *CredentialRef) {
-	x.xxx_hidden_Ref = v
-}
-
-func (x *CredentialApplyRequest) SetPatch(v *patchpb.Patch) {
-	x.xxx_hidden_Patch = v
-}
-
-func (x *CredentialApplyRequest) HasRef() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Ref != nil
-}
-
-func (x *CredentialApplyRequest) HasPatch() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Patch != nil
-}
-
-func (x *CredentialApplyRequest) ClearRef() {
-	x.xxx_hidden_Ref = nil
-}
-
-func (x *CredentialApplyRequest) ClearPatch() {
-	x.xxx_hidden_Patch = nil
-}
-
-type CredentialApplyRequest_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	Ref   *CredentialRef
-	Patch *patchpb.Patch
-}
-
-func (b0 CredentialApplyRequest_builder) Build() *CredentialApplyRequest {
-	m0 := &CredentialApplyRequest{}
-	b, x := &b0, m0
-	_, _ = b, x
-	x.xxx_hidden_Ref = b.Ref
-	x.xxx_hidden_Patch = b.Patch
-	return m0
-}
-
 type CredentialEraseResponse struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Erased      bool                   `protobuf:"varint,1,opt,name=erased"`
@@ -1648,7 +1555,7 @@ type CredentialEraseResponse struct {
 
 func (x *CredentialEraseResponse) Reset() {
 	*x = CredentialEraseResponse{}
-	mi := &file_app_credential_svc_g_proto_msgTypes[7]
+	mi := &file_app_credential_svc_g_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1660,7 +1567,7 @@ func (x *CredentialEraseResponse) String() string {
 func (*CredentialEraseResponse) ProtoMessage() {}
 
 func (x *CredentialEraseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_credential_svc_g_proto_msgTypes[7]
+	mi := &file_app_credential_svc_g_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1723,13 +1630,14 @@ type CredentialListRequest struct {
 	xxx_hidden_Size    int32                  `protobuf:"varint,2,opt,name=size"`
 	xxx_hidden_After   string                 `protobuf:"bytes,3,opt,name=after"`
 	xxx_hidden_Reverse bool                   `protobuf:"varint,4,opt,name=reverse"`
+	xxx_hidden_Select  *CredentialSelect      `protobuf:"bytes,6,opt,name=select"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *CredentialListRequest) Reset() {
 	*x = CredentialListRequest{}
-	mi := &file_app_credential_svc_g_proto_msgTypes[8]
+	mi := &file_app_credential_svc_g_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1741,7 +1649,7 @@ func (x *CredentialListRequest) String() string {
 func (*CredentialListRequest) ProtoMessage() {}
 
 func (x *CredentialListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_credential_svc_g_proto_msgTypes[8]
+	mi := &file_app_credential_svc_g_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1782,6 +1690,13 @@ func (x *CredentialListRequest) GetReverse() bool {
 	return false
 }
 
+func (x *CredentialListRequest) GetSelect() *CredentialSelect {
+	if x != nil {
+		return x.xxx_hidden_Select
+	}
+	return nil
+}
+
 func (x *CredentialListRequest) SetFilters(v []*CredentialFilter) {
 	x.xxx_hidden_Filters = &v
 }
@@ -1796,6 +1711,21 @@ func (x *CredentialListRequest) SetAfter(v string) {
 
 func (x *CredentialListRequest) SetReverse(v bool) {
 	x.xxx_hidden_Reverse = v
+}
+
+func (x *CredentialListRequest) SetSelect(v *CredentialSelect) {
+	x.xxx_hidden_Select = v
+}
+
+func (x *CredentialListRequest) HasSelect() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Select != nil
+}
+
+func (x *CredentialListRequest) ClearSelect() {
+	x.xxx_hidden_Select = nil
 }
 
 type CredentialListRequest_builder struct {
@@ -1818,6 +1748,15 @@ type CredentialListRequest_builder struct {
 	// from the other end. A cursor is of the way it was read, so the next page
 	// carries on that way, and one of the other way is refused.
 	Reverse bool
+	// Which fields of each row to answer with, and which edges filled and how
+	// deep, as a Get's select says it. Unset is what a list answers without
+	// one. Each row is read as a Get of it with this select would read it, each
+	// edge through what the caller may see of its entity; a list costs one
+	// read for the rows and one for each edge selected, at any depth, however
+	// many rows the page holds.
+	//
+	// Field 6 in every entity: 5 is the order's, declared or not.
+	Select *CredentialSelect
 }
 
 func (b0 CredentialListRequest_builder) Build() *CredentialListRequest {
@@ -1828,6 +1767,7 @@ func (b0 CredentialListRequest_builder) Build() *CredentialListRequest {
 	x.xxx_hidden_Size = b.Size
 	x.xxx_hidden_After = b.After
 	x.xxx_hidden_Reverse = b.Reverse
+	x.xxx_hidden_Select = b.Select
 	return m0
 }
 
@@ -1841,7 +1781,7 @@ type CredentialListResponse struct {
 
 func (x *CredentialListResponse) Reset() {
 	*x = CredentialListResponse{}
-	mi := &file_app_credential_svc_g_proto_msgTypes[9]
+	mi := &file_app_credential_svc_g_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1853,7 +1793,7 @@ func (x *CredentialListResponse) String() string {
 func (*CredentialListResponse) ProtoMessage() {}
 
 func (x *CredentialListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_credential_svc_g_proto_msgTypes[9]
+	mi := &file_app_credential_svc_g_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1921,7 +1861,7 @@ type CredentialFilter struct {
 
 func (x *CredentialFilter) Reset() {
 	*x = CredentialFilter{}
-	mi := &file_app_credential_svc_g_proto_msgTypes[10]
+	mi := &file_app_credential_svc_g_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1933,7 +1873,7 @@ func (x *CredentialFilter) String() string {
 func (*CredentialFilter) ProtoMessage() {}
 
 func (x *CredentialFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_app_credential_svc_g_proto_msgTypes[10]
+	mi := &file_app_credential_svc_g_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2014,7 +1954,7 @@ type CredentialWatchRequest struct {
 
 func (x *CredentialWatchRequest) Reset() {
 	*x = CredentialWatchRequest{}
-	mi := &file_app_credential_svc_g_proto_msgTypes[11]
+	mi := &file_app_credential_svc_g_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2026,7 +1966,7 @@ func (x *CredentialWatchRequest) String() string {
 func (*CredentialWatchRequest) ProtoMessage() {}
 
 func (x *CredentialWatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_credential_svc_g_proto_msgTypes[11]
+	mi := &file_app_credential_svc_g_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2064,13 +2004,15 @@ func (x *CredentialWatchRequest) SetSkipSnapshot(v bool) {
 type CredentialWatchRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// Which rows to watch, in the same words List takes them: what is watched is
-	// what that list would answer with, now and afterwards.
+	// Which rows to watch, each named by its filter's ref. A filter that names
+	// no row is refused, though List takes it: what a stream is about is the
+	// rows its filters name, resolved once when it opens, and not what a List
+	// of the same filters would answer later. The first message is that List's
+	// answer now.
 	//
-	// Required, and bounded the way a List is -- for a heavier reason. A list
-	// runs its filters once; a watch runs them again for every write that touches
-	// the entity, for as long as the stream is open. A watch with no filters is
-	// the whole table, forever, which is the one shape that has no cap at all.
+	// Required, and bounded as a List's filters are. A watch with no filters
+	// would be the whole table, forever, which is the one shape that has no cap
+	// at all.
 	Filters []*CredentialFilter
 	// Skip what is there now and send only what changes from here.
 	//
@@ -2098,7 +2040,7 @@ type CredentialWatchResponse struct {
 
 func (x *CredentialWatchResponse) Reset() {
 	*x = CredentialWatchResponse{}
-	mi := &file_app_credential_svc_g_proto_msgTypes[12]
+	mi := &file_app_credential_svc_g_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2110,7 +2052,7 @@ func (x *CredentialWatchResponse) String() string {
 func (*CredentialWatchResponse) ProtoMessage() {}
 
 func (x *CredentialWatchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_credential_svc_g_proto_msgTypes[12]
+	mi := &file_app_credential_svc_g_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2162,7 +2104,7 @@ type CredentialWatchItem struct {
 
 func (x *CredentialWatchItem) Reset() {
 	*x = CredentialWatchItem{}
-	mi := &file_app_credential_svc_g_proto_msgTypes[13]
+	mi := &file_app_credential_svc_g_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2174,7 +2116,7 @@ func (x *CredentialWatchItem) String() string {
 func (*CredentialWatchItem) ProtoMessage() {}
 
 func (x *CredentialWatchItem) ProtoReflect() protoreflect.Message {
-	mi := &file_app_credential_svc_g_proto_msgTypes[13]
+	mi := &file_app_credential_svc_g_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2251,7 +2193,7 @@ type CredentialWatchItem_builder struct {
 	// Which row. Always said, since one that is gone still has to be named.
 	Id []byte
 	// The row as it is now, and **absent when it is no longer one this caller may
-	// see**: erased, or moved out of the filters this stream named.
+	// see** as a write to it left it: erased, or out of this caller's sight.
 	//
 	// Absence is the whole of how a removal is said. There is no flag for it, and
 	// there is deliberately no way to tell those two apart -- a stream that
@@ -2259,7 +2201,8 @@ type CredentialWatchItem_builder struct {
 	// about rows that stopped being theirs, which is the thing the wall is for.
 	//
 	// It is only ever said about a row this stream has already carried. One that
-	// never matched is not news.
+	// never matched is not news. And only of a row a write touched: a row that
+	// left this caller's sight because what they may see changed is not said.
 	Value *Credential
 	// The RPC that changed it, by the name gRPC knows it by. It is what the
 	// caller of *that* RPC asked for and not the write it became, so an RPC
@@ -2284,16 +2227,16 @@ func (b0 CredentialWatchItem_builder) Build() *CredentialWatchItem {
 }
 
 type CredentialUnlockRequest struct {
-	state           protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref  *HolderRef             `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_Kind string                 `protobuf:"bytes,2,opt,name=kind"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Holder *HolderRef             `protobuf:"bytes,1,opt,name=holder"`
+	xxx_hidden_Kind   string                 `protobuf:"bytes,2,opt,name=kind"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *CredentialUnlockRequest) Reset() {
 	*x = CredentialUnlockRequest{}
-	mi := &file_app_credential_svc_g_proto_msgTypes[14]
+	mi := &file_app_credential_svc_g_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2305,7 +2248,7 @@ func (x *CredentialUnlockRequest) String() string {
 func (*CredentialUnlockRequest) ProtoMessage() {}
 
 func (x *CredentialUnlockRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_credential_svc_g_proto_msgTypes[14]
+	mi := &file_app_credential_svc_g_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2316,9 +2259,9 @@ func (x *CredentialUnlockRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-func (x *CredentialUnlockRequest) GetRef() *HolderRef {
+func (x *CredentialUnlockRequest) GetHolder() *HolderRef {
 	if x != nil {
-		return x.xxx_hidden_Ref
+		return x.xxx_hidden_Holder
 	}
 	return nil
 }
@@ -2330,23 +2273,23 @@ func (x *CredentialUnlockRequest) GetKind() string {
 	return ""
 }
 
-func (x *CredentialUnlockRequest) SetRef(v *HolderRef) {
-	x.xxx_hidden_Ref = v
+func (x *CredentialUnlockRequest) SetHolder(v *HolderRef) {
+	x.xxx_hidden_Holder = v
 }
 
 func (x *CredentialUnlockRequest) SetKind(v string) {
 	x.xxx_hidden_Kind = v
 }
 
-func (x *CredentialUnlockRequest) HasRef() bool {
+func (x *CredentialUnlockRequest) HasHolder() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_Ref != nil
+	return x.xxx_hidden_Holder != nil
 }
 
-func (x *CredentialUnlockRequest) ClearRef() {
-	x.xxx_hidden_Ref = nil
+func (x *CredentialUnlockRequest) ClearHolder() {
+	x.xxx_hidden_Holder = nil
 }
 
 type CredentialUnlockRequest_builder struct {
@@ -2354,7 +2297,7 @@ type CredentialUnlockRequest_builder struct {
 
 	// Whose credential, by reference -- an id or `@tenant/alias`. Not a sign-in
 	// form: this is an operator naming somebody they know.
-	Ref *HolderRef
+	Holder *HolderRef
 	// Which credential; empty is the password.
 	Kind string
 }
@@ -2363,21 +2306,21 @@ func (b0 CredentialUnlockRequest_builder) Build() *CredentialUnlockRequest {
 	m0 := &CredentialUnlockRequest{}
 	b, x := &b0, m0
 	_, _ = b, x
-	x.xxx_hidden_Ref = b.Ref
+	x.xxx_hidden_Holder = b.Holder
 	x.xxx_hidden_Kind = b.Kind
 	return m0
 }
 
 type CredentialUnlockResponse struct {
-	state                 protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_DateLocked *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=date_locked,json=dateLocked"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	state                   protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_DateUnlocked *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=date_unlocked,json=dateUnlocked"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *CredentialUnlockResponse) Reset() {
 	*x = CredentialUnlockResponse{}
-	mi := &file_app_credential_svc_g_proto_msgTypes[15]
+	mi := &file_app_credential_svc_g_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2389,7 +2332,7 @@ func (x *CredentialUnlockResponse) String() string {
 func (*CredentialUnlockResponse) ProtoMessage() {}
 
 func (x *CredentialUnlockResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_credential_svc_g_proto_msgTypes[15]
+	mi := &file_app_credential_svc_g_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2400,26 +2343,26 @@ func (x *CredentialUnlockResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-func (x *CredentialUnlockResponse) GetDateLocked() *timestamppb.Timestamp {
+func (x *CredentialUnlockResponse) GetDateUnlocked() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateLocked
+		return x.xxx_hidden_DateUnlocked
 	}
 	return nil
 }
 
-func (x *CredentialUnlockResponse) SetDateLocked(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateLocked = v
+func (x *CredentialUnlockResponse) SetDateUnlocked(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateUnlocked = v
 }
 
-func (x *CredentialUnlockResponse) HasDateLocked() bool {
+func (x *CredentialUnlockResponse) HasDateUnlocked() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateLocked != nil
+	return x.xxx_hidden_DateUnlocked != nil
 }
 
-func (x *CredentialUnlockResponse) ClearDateLocked() {
-	x.xxx_hidden_DateLocked = nil
+func (x *CredentialUnlockResponse) ClearDateUnlocked() {
+	x.xxx_hidden_DateUnlocked = nil
 }
 
 type CredentialUnlockResponse_builder struct {
@@ -2427,32 +2370,30 @@ type CredentialUnlockResponse_builder struct {
 
 	// What it was locked until, or unset if it was not locked -- so an operator
 	// can tell "I opened it" from "it was not closed".
-	DateLocked *timestamppb.Timestamp
+	DateUnlocked *timestamppb.Timestamp
 }
 
 func (b0 CredentialUnlockResponse_builder) Build() *CredentialUnlockResponse {
 	m0 := &CredentialUnlockResponse{}
 	b, x := &b0, m0
 	_, _ = b, x
-	x.xxx_hidden_DateLocked = b.DateLocked
+	x.xxx_hidden_DateUnlocked = b.DateUnlocked
 	return m0
 }
 
 type CredentialSetRequest struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref         *HolderRef             `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_Kind        string                 `protobuf:"bytes,2,opt,name=kind"`
-	xxx_hidden_Secret      []byte                 `protobuf:"bytes,3,opt,name=secret"`
-	xxx_hidden_Current     []byte                 `protobuf:"bytes,4,opt,name=current"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Holder  *HolderRef             `protobuf:"bytes,1,opt,name=holder"`
+	xxx_hidden_Kind    string                 `protobuf:"bytes,2,opt,name=kind"`
+	xxx_hidden_Secret  []byte                 `protobuf:"bytes,3,opt,name=secret"`
+	xxx_hidden_Current []byte                 `protobuf:"bytes,4,opt,name=current"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *CredentialSetRequest) Reset() {
 	*x = CredentialSetRequest{}
-	mi := &file_app_credential_svc_g_proto_msgTypes[16]
+	mi := &file_app_credential_svc_g_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2464,7 +2405,7 @@ func (x *CredentialSetRequest) String() string {
 func (*CredentialSetRequest) ProtoMessage() {}
 
 func (x *CredentialSetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_credential_svc_g_proto_msgTypes[16]
+	mi := &file_app_credential_svc_g_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2475,9 +2416,9 @@ func (x *CredentialSetRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-func (x *CredentialSetRequest) GetRef() *HolderRef {
+func (x *CredentialSetRequest) GetHolder() *HolderRef {
 	if x != nil {
-		return x.xxx_hidden_Ref
+		return x.xxx_hidden_Holder
 	}
 	return nil
 }
@@ -2503,8 +2444,8 @@ func (x *CredentialSetRequest) GetCurrent() []byte {
 	return nil
 }
 
-func (x *CredentialSetRequest) SetRef(v *HolderRef) {
-	x.xxx_hidden_Ref = v
+func (x *CredentialSetRequest) SetHolder(v *HolderRef) {
+	x.xxx_hidden_Holder = v
 }
 
 func (x *CredentialSetRequest) SetKind(v string) {
@@ -2516,7 +2457,6 @@ func (x *CredentialSetRequest) SetSecret(v []byte) {
 		v = []byte{}
 	}
 	x.xxx_hidden_Secret = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
 }
 
 func (x *CredentialSetRequest) SetCurrent(v []byte) {
@@ -2524,50 +2464,26 @@ func (x *CredentialSetRequest) SetCurrent(v []byte) {
 		v = []byte{}
 	}
 	x.xxx_hidden_Current = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
 }
 
-func (x *CredentialSetRequest) HasRef() bool {
+func (x *CredentialSetRequest) HasHolder() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_Ref != nil
+	return x.xxx_hidden_Holder != nil
 }
 
-func (x *CredentialSetRequest) HasSecret() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
-}
-
-func (x *CredentialSetRequest) HasCurrent() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
-}
-
-func (x *CredentialSetRequest) ClearRef() {
-	x.xxx_hidden_Ref = nil
-}
-
-func (x *CredentialSetRequest) ClearSecret() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
-	x.xxx_hidden_Secret = nil
-}
-
-func (x *CredentialSetRequest) ClearCurrent() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
-	x.xxx_hidden_Current = nil
+func (x *CredentialSetRequest) ClearHolder() {
+	x.xxx_hidden_Holder = nil
 }
 
 type CredentialSetRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	// Whose credential, by reference -- an id or `@tenant/alias`. Not a sign-in
-	// form: an operator names somebody they already know.
-	Ref *HolderRef
+	// form. The caller's own: a caller with a frame writes nobody else's, and
+	// only the deployment itself, unframed, names somebody else here.
+	Holder *HolderRef
 	// Which credential; empty is the password. A second factor is Enrol.
 	Kind string
 	// The secret as typed. Hashed here, never stored as given.
@@ -2582,16 +2498,10 @@ func (b0 CredentialSetRequest_builder) Build() *CredentialSetRequest {
 	m0 := &CredentialSetRequest{}
 	b, x := &b0, m0
 	_, _ = b, x
-	x.xxx_hidden_Ref = b.Ref
+	x.xxx_hidden_Holder = b.Holder
 	x.xxx_hidden_Kind = b.Kind
-	if b.Secret != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
-		x.xxx_hidden_Secret = b.Secret
-	}
-	if b.Current != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
-		x.xxx_hidden_Current = b.Current
-	}
+	x.xxx_hidden_Secret = b.Secret
+	x.xxx_hidden_Current = b.Current
 	return m0
 }
 
@@ -2603,7 +2513,7 @@ type CredentialSetResponse struct {
 
 func (x *CredentialSetResponse) Reset() {
 	*x = CredentialSetResponse{}
-	mi := &file_app_credential_svc_g_proto_msgTypes[17]
+	mi := &file_app_credential_svc_g_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2615,7 +2525,7 @@ func (x *CredentialSetResponse) String() string {
 func (*CredentialSetResponse) ProtoMessage() {}
 
 func (x *CredentialSetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_credential_svc_g_proto_msgTypes[17]
+	mi := &file_app_credential_svc_g_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2640,20 +2550,18 @@ func (b0 CredentialSetResponse_builder) Build() *CredentialSetResponse {
 
 type CredentialEnrolRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref         *HolderRef             `protobuf:"bytes,1,opt,name=ref"`
+	xxx_hidden_Holder      *HolderRef             `protobuf:"bytes,1,opt,name=holder"`
 	xxx_hidden_Kind        string                 `protobuf:"bytes,2,opt,name=kind"`
 	xxx_hidden_Name        string                 `protobuf:"bytes,3,opt,name=name"`
 	xxx_hidden_Issuer      string                 `protobuf:"bytes,4,opt,name=issuer"`
 	xxx_hidden_Attestation []byte                 `protobuf:"bytes,5,opt,name=attestation"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
 
 func (x *CredentialEnrolRequest) Reset() {
 	*x = CredentialEnrolRequest{}
-	mi := &file_app_credential_svc_g_proto_msgTypes[18]
+	mi := &file_app_credential_svc_g_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2665,7 +2573,7 @@ func (x *CredentialEnrolRequest) String() string {
 func (*CredentialEnrolRequest) ProtoMessage() {}
 
 func (x *CredentialEnrolRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_credential_svc_g_proto_msgTypes[18]
+	mi := &file_app_credential_svc_g_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2676,9 +2584,9 @@ func (x *CredentialEnrolRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-func (x *CredentialEnrolRequest) GetRef() *HolderRef {
+func (x *CredentialEnrolRequest) GetHolder() *HolderRef {
 	if x != nil {
-		return x.xxx_hidden_Ref
+		return x.xxx_hidden_Holder
 	}
 	return nil
 }
@@ -2711,8 +2619,8 @@ func (x *CredentialEnrolRequest) GetAttestation() []byte {
 	return nil
 }
 
-func (x *CredentialEnrolRequest) SetRef(v *HolderRef) {
-	x.xxx_hidden_Ref = v
+func (x *CredentialEnrolRequest) SetHolder(v *HolderRef) {
+	x.xxx_hidden_Holder = v
 }
 
 func (x *CredentialEnrolRequest) SetKind(v string) {
@@ -2732,38 +2640,25 @@ func (x *CredentialEnrolRequest) SetAttestation(v []byte) {
 		v = []byte{}
 	}
 	x.xxx_hidden_Attestation = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 5)
 }
 
-func (x *CredentialEnrolRequest) HasRef() bool {
+func (x *CredentialEnrolRequest) HasHolder() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_Ref != nil
+	return x.xxx_hidden_Holder != nil
 }
 
-func (x *CredentialEnrolRequest) HasAttestation() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
-}
-
-func (x *CredentialEnrolRequest) ClearRef() {
-	x.xxx_hidden_Ref = nil
-}
-
-func (x *CredentialEnrolRequest) ClearAttestation() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
-	x.xxx_hidden_Attestation = nil
+func (x *CredentialEnrolRequest) ClearHolder() {
+	x.xxx_hidden_Holder = nil
 }
 
 type CredentialEnrolRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	// Whose account the factor is for, by reference -- an id or `@tenant/alias`.
-	Ref *HolderRef
-	// "totp" or "webauthn". A password is `Set` or `Reset`; refused here.
+	Holder *HolderRef
+	// "totp" or "webauthn". A password is `Set` or `Issue`; refused here.
 	Kind string
 	// What they call it, when there is more than one to tell apart. Empty is the
 	// only one of its kind.
@@ -2783,14 +2678,11 @@ func (b0 CredentialEnrolRequest_builder) Build() *CredentialEnrolRequest {
 	m0 := &CredentialEnrolRequest{}
 	b, x := &b0, m0
 	_, _ = b, x
-	x.xxx_hidden_Ref = b.Ref
+	x.xxx_hidden_Holder = b.Holder
 	x.xxx_hidden_Kind = b.Kind
 	x.xxx_hidden_Name = b.Name
 	x.xxx_hidden_Issuer = b.Issuer
-	if b.Attestation != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 5)
-		x.xxx_hidden_Attestation = b.Attestation
-	}
+	x.xxx_hidden_Attestation = b.Attestation
 	return m0
 }
 
@@ -2804,7 +2696,7 @@ type CredentialEnrolResponse struct {
 
 func (x *CredentialEnrolResponse) Reset() {
 	*x = CredentialEnrolResponse{}
-	mi := &file_app_credential_svc_g_proto_msgTypes[19]
+	mi := &file_app_credential_svc_g_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2816,7 +2708,7 @@ func (x *CredentialEnrolResponse) String() string {
 func (*CredentialEnrolResponse) ProtoMessage() {}
 
 func (x *CredentialEnrolResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_credential_svc_g_proto_msgTypes[19]
+	mi := &file_app_credential_svc_g_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2870,18 +2762,16 @@ func (b0 CredentialEnrolResponse_builder) Build() *CredentialEnrolResponse {
 }
 
 type CredentialIssueRequest struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref         *HolderRef             `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_Kind        string                 `protobuf:"bytes,2,opt,name=kind"`
-	xxx_hidden_Email       *EmailRef              `protobuf:"bytes,3,opt,name=email"`
-	xxx_hidden_HolderAlias string                 `protobuf:"bytes,4,opt,name=holder_alias,json=holderAlias"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state            protoimpl.MessageState         `protogen:"opaque.v1"`
+	xxx_hidden_Whose isCredentialIssueRequest_Whose `protobuf_oneof:"whose"`
+	xxx_hidden_Kind  string                         `protobuf:"bytes,2,opt,name=kind"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *CredentialIssueRequest) Reset() {
 	*x = CredentialIssueRequest{}
-	mi := &file_app_credential_svc_g_proto_msgTypes[20]
+	mi := &file_app_credential_svc_g_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2893,7 +2783,7 @@ func (x *CredentialIssueRequest) String() string {
 func (*CredentialIssueRequest) ProtoMessage() {}
 
 func (x *CredentialIssueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_credential_svc_g_proto_msgTypes[20]
+	mi := &file_app_credential_svc_g_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2904,11 +2794,31 @@ func (x *CredentialIssueRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-func (x *CredentialIssueRequest) GetRef() *HolderRef {
+func (x *CredentialIssueRequest) GetHolder() *HolderRef {
 	if x != nil {
-		return x.xxx_hidden_Ref
+		if x, ok := x.xxx_hidden_Whose.(*credentialIssueRequest_Holder); ok {
+			return x.Holder
+		}
 	}
 	return nil
+}
+
+func (x *CredentialIssueRequest) GetEmail() *EmailRef {
+	if x != nil {
+		if x, ok := x.xxx_hidden_Whose.(*credentialIssueRequest_Email); ok {
+			return x.Email
+		}
+	}
+	return nil
+}
+
+func (x *CredentialIssueRequest) GetHolderAlias() string {
+	if x != nil {
+		if x, ok := x.xxx_hidden_Whose.(*credentialIssueRequest_HolderAlias); ok {
+			return x.HolderAlias
+		}
+	}
+	return ""
 }
 
 func (x *CredentialIssueRequest) GetKind() string {
@@ -2918,90 +2828,186 @@ func (x *CredentialIssueRequest) GetKind() string {
 	return ""
 }
 
-func (x *CredentialIssueRequest) GetEmail() *EmailRef {
-	if x != nil {
-		return x.xxx_hidden_Email
+func (x *CredentialIssueRequest) SetHolder(v *HolderRef) {
+	if v == nil {
+		x.xxx_hidden_Whose = nil
+		return
 	}
-	return nil
+	x.xxx_hidden_Whose = &credentialIssueRequest_Holder{v}
 }
 
-func (x *CredentialIssueRequest) GetHolderAlias() string {
-	if x != nil {
-		return x.xxx_hidden_HolderAlias
+func (x *CredentialIssueRequest) SetEmail(v *EmailRef) {
+	if v == nil {
+		x.xxx_hidden_Whose = nil
+		return
 	}
-	return ""
+	x.xxx_hidden_Whose = &credentialIssueRequest_Email{v}
 }
 
-func (x *CredentialIssueRequest) SetRef(v *HolderRef) {
-	x.xxx_hidden_Ref = v
+func (x *CredentialIssueRequest) SetHolderAlias(v string) {
+	x.xxx_hidden_Whose = &credentialIssueRequest_HolderAlias{v}
 }
 
 func (x *CredentialIssueRequest) SetKind(v string) {
 	x.xxx_hidden_Kind = v
 }
 
-func (x *CredentialIssueRequest) SetEmail(v *EmailRef) {
-	x.xxx_hidden_Email = v
-}
-
-func (x *CredentialIssueRequest) SetHolderAlias(v string) {
-	x.xxx_hidden_HolderAlias = v
-}
-
-func (x *CredentialIssueRequest) HasRef() bool {
+func (x *CredentialIssueRequest) HasWhose() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_Ref != nil
+	return x.xxx_hidden_Whose != nil
+}
+
+func (x *CredentialIssueRequest) HasHolder() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.xxx_hidden_Whose.(*credentialIssueRequest_Holder)
+	return ok
 }
 
 func (x *CredentialIssueRequest) HasEmail() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_Email != nil
+	_, ok := x.xxx_hidden_Whose.(*credentialIssueRequest_Email)
+	return ok
 }
 
-func (x *CredentialIssueRequest) ClearRef() {
-	x.xxx_hidden_Ref = nil
+func (x *CredentialIssueRequest) HasHolderAlias() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.xxx_hidden_Whose.(*credentialIssueRequest_HolderAlias)
+	return ok
+}
+
+func (x *CredentialIssueRequest) ClearWhose() {
+	x.xxx_hidden_Whose = nil
+}
+
+func (x *CredentialIssueRequest) ClearHolder() {
+	if _, ok := x.xxx_hidden_Whose.(*credentialIssueRequest_Holder); ok {
+		x.xxx_hidden_Whose = nil
+	}
 }
 
 func (x *CredentialIssueRequest) ClearEmail() {
-	x.xxx_hidden_Email = nil
+	if _, ok := x.xxx_hidden_Whose.(*credentialIssueRequest_Email); ok {
+		x.xxx_hidden_Whose = nil
+	}
+}
+
+func (x *CredentialIssueRequest) ClearHolderAlias() {
+	if _, ok := x.xxx_hidden_Whose.(*credentialIssueRequest_HolderAlias); ok {
+		x.xxx_hidden_Whose = nil
+	}
+}
+
+const CredentialIssueRequest_Whose_not_set_case case_CredentialIssueRequest_Whose = 0
+const CredentialIssueRequest_Holder_case case_CredentialIssueRequest_Whose = 1
+const CredentialIssueRequest_Email_case case_CredentialIssueRequest_Whose = 3
+const CredentialIssueRequest_HolderAlias_case case_CredentialIssueRequest_Whose = 4
+
+func (x *CredentialIssueRequest) WhichWhose() case_CredentialIssueRequest_Whose {
+	if x == nil {
+		return CredentialIssueRequest_Whose_not_set_case
+	}
+	switch x.xxx_hidden_Whose.(type) {
+	case *credentialIssueRequest_Holder:
+		return CredentialIssueRequest_Holder_case
+	case *credentialIssueRequest_Email:
+		return CredentialIssueRequest_Email_case
+	case *credentialIssueRequest_HolderAlias:
+		return CredentialIssueRequest_HolderAlias_case
+	default:
+		return CredentialIssueRequest_Whose_not_set_case
+	}
 }
 
 type CredentialIssueRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// Whose, in full. **Data plane only**, and a reference rather than an alias
-	// because the wall has many tenants and a name alone is a question with more
-	// than one answer. Naming somebody who is not there is a refusal, not a
-	// creation: a customer's people are the customer's.
-	Ref *HolderRef
+	// Whose, one of three ways; see the method. None is refused.
+
+	// Fields of oneof xxx_hidden_Whose:
+	// Whose, in full. **Data plane only**, and a reference rather than an
+	// alias because the wall has many tenants and a name alone is a question
+	// with more than one answer. Naming somebody who is not there is a
+	// refusal, not a creation: a customer's people are the customer's.
+	Holder *HolderRef
+	// Whose, by an address of theirs. **Data plane only.** The form an
+	// operator has when somebody writes in about an account they cannot
+	// reach, and the one `Vouch.Reset` took as `who.address`.
+	Email *EmailRef
+	// Whose, by alias within this plane's one tenant, created if they are not
+	// there. **Control plane only.**
+	HolderAlias *string
+	// -- end of xxx_hidden_Whose
 	// Which credential; empty is the password. There is nothing sensible to
 	// generate for a second factor that somebody could then read out -- that is
 	// `Enrol`, which answers with a seed to scan -- so anything else is refused.
 	Kind string
-	// Whose, by an address of theirs. **Data plane only.** The form an operator
-	// has when somebody writes in about an account they cannot reach, and the one
-	// `Vouch.Reset` took as `who.address`.
-	Email *EmailRef
-	// Whose, by alias within this plane's one tenant, created if they are not
-	// there. **Control plane only.** Giving this with either of the two above is
-	// refused.
-	HolderAlias string
 }
 
 func (b0 CredentialIssueRequest_builder) Build() *CredentialIssueRequest {
 	m0 := &CredentialIssueRequest{}
 	b, x := &b0, m0
 	_, _ = b, x
-	x.xxx_hidden_Ref = b.Ref
+	if b.Holder != nil {
+		x.xxx_hidden_Whose = &credentialIssueRequest_Holder{b.Holder}
+	}
+	if b.Email != nil {
+		x.xxx_hidden_Whose = &credentialIssueRequest_Email{b.Email}
+	}
+	if b.HolderAlias != nil {
+		x.xxx_hidden_Whose = &credentialIssueRequest_HolderAlias{*b.HolderAlias}
+	}
 	x.xxx_hidden_Kind = b.Kind
-	x.xxx_hidden_Email = b.Email
-	x.xxx_hidden_HolderAlias = b.HolderAlias
 	return m0
 }
+
+type case_CredentialIssueRequest_Whose protoreflect.FieldNumber
+
+func (x case_CredentialIssueRequest_Whose) String() string {
+	md := file_app_credential_svc_g_proto_msgTypes[19].Descriptor()
+	if x == 0 {
+		return "not set"
+	}
+	return protoimpl.X.MessageFieldStringOf(md, protoreflect.FieldNumber(x))
+}
+
+type isCredentialIssueRequest_Whose interface {
+	isCredentialIssueRequest_Whose()
+}
+
+type credentialIssueRequest_Holder struct {
+	// Whose, in full. **Data plane only**, and a reference rather than an
+	// alias because the wall has many tenants and a name alone is a question
+	// with more than one answer. Naming somebody who is not there is a
+	// refusal, not a creation: a customer's people are the customer's.
+	Holder *HolderRef `protobuf:"bytes,1,opt,name=holder,oneof"`
+}
+
+type credentialIssueRequest_Email struct {
+	// Whose, by an address of theirs. **Data plane only.** The form an
+	// operator has when somebody writes in about an account they cannot
+	// reach, and the one `Vouch.Reset` took as `who.address`.
+	Email *EmailRef `protobuf:"bytes,3,opt,name=email,oneof"`
+}
+
+type credentialIssueRequest_HolderAlias struct {
+	// Whose, by alias within this plane's one tenant, created if they are not
+	// there. **Control plane only.**
+	HolderAlias string `protobuf:"bytes,4,opt,name=holder_alias,json=holderAlias,oneof"`
+}
+
+func (*credentialIssueRequest_Holder) isCredentialIssueRequest_Whose() {}
+
+func (*credentialIssueRequest_Email) isCredentialIssueRequest_Whose() {}
+
+func (*credentialIssueRequest_HolderAlias) isCredentialIssueRequest_Whose() {}
 
 type CredentialIssueResponse struct {
 	state             protoimpl.MessageState `protogen:"opaque.v1"`
@@ -3012,7 +3018,7 @@ type CredentialIssueResponse struct {
 
 func (x *CredentialIssueResponse) Reset() {
 	*x = CredentialIssueResponse{}
-	mi := &file_app_credential_svc_g_proto_msgTypes[21]
+	mi := &file_app_credential_svc_g_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3024,7 +3030,7 @@ func (x *CredentialIssueResponse) String() string {
 func (*CredentialIssueResponse) ProtoMessage() {}
 
 func (x *CredentialIssueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_credential_svc_g_proto_msgTypes[21]
+	mi := &file_app_credential_svc_g_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3067,32 +3073,31 @@ var File_app_credential_svc_g_proto protoreflect.FileDescriptor
 
 const file_app_credential_svc_g_proto_rawDesc = "" +
 	"\n" +
-	"\x1aapp/credential_svc.g.proto\x12\x06roster\x1a\x14app/credential.proto\x1a\x15app/email_svc.g.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x11patch/patch.proto\x1a roster/payday/holder_svc.g.proto\"\xc4\x03\n" +
-	"\x14CredentialAddRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\fR\x02id\x12)\n" +
+	"\x1aapp/credential_svc.g.proto\x12\x06roster\x1a\x14app/credential.proto\x1a\x15app/email_svc.g.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a roster/payday/holder_svc.g.proto\"\xd0\x03\n" +
+	"\x14CredentialAddRequest\x12\x16\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@R\x02id\x12)\n" +
 	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\x12\x19\n" +
 	"\x04name\x18\x05 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04name\x12\x19\n" +
 	"\x04kind\x18\b \x01(\tB\x05\xaa\x01\x02\b\x02R\x04kind\x12\x1d\n" +
 	"\x06secret\x18\t \x01(\fB\x05\xaa\x01\x02\b\x02R\x06secret\x12!\n" +
 	"\bfailures\x18\n" +
-	" \x01(\x05B\x05\xaa\x01\x02\b\x02R\bfailures\x12;\n" +
-	"\vdate_locked\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"dateLocked\x12=\n" +
+	" \x01(\x05B\x05\xaa\x01\x02\b\x02R\bfailures\x12?\n" +
+	"\rdate_unlocked\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\fdateUnlocked\x12=\n" +
 	"\fdate_rotated\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\vdateRotated\x12\"\n" +
 	"\tlast_step\x18\x10 \x01(\x03B\x05\xaa\x01\x02\b\x02R\blastStep\x12\x1a\n" +
 	"\bprevious\x18\x11 \x03(\fR\bprevious\x12=\n" +
 	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vdateCreated\"q\n" +
 	"\x14CredentialGetRequest\x12'\n" +
 	"\x03ref\x18\x01 \x01(\v2\x15.roster.CredentialRefR\x03ref\x120\n" +
-	"\x06select\x18\x02 \x01(\v2\x18.roster.CredentialSelectR\x06select\"[\n" +
-	"\rCredentialRef\x12\x10\n" +
-	"\x02id\x18\x01 \x01(\fH\x00R\x02id\x121\n" +
+	"\x06select\x18\x02 \x01(\v2\x18.roster.CredentialSelectR\x06select\"c\n" +
+	"\rCredentialRef\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@H\x00R\x02id\x121\n" +
 	"\x04kind\x18\x02 \x01(\v2\x1b.roster.CredentialRefByKindH\x00R\x04kindB\x05\n" +
 	"\x03key\"h\n" +
 	"\x13CredentialRefByKind\x12)\n" +
 	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\x12\x12\n" +
 	"\x04kind\x18\b \x01(\tR\x04kind\x12\x12\n" +
-	"\x04name\x18\x05 \x01(\tR\x04name\"\x92\x03\n" +
+	"\x04name\x18\x05 \x01(\tR\x04name\"\x96\x03\n" +
 	"\x10CredentialSelect\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\x12,\n" +
 	"\x06holder\x18\x02 \x01(\v2\x14.roster.HolderSelectR\x06holder\x12\x12\n" +
@@ -3100,42 +3105,38 @@ const file_app_credential_svc_g_proto_rawDesc = "" +
 	"\x04kind\x18\b \x01(\bR\x04kind\x12\x16\n" +
 	"\x06secret\x18\t \x01(\bR\x06secret\x12\x1a\n" +
 	"\bfailures\x18\n" +
-	" \x01(\bR\bfailures\x12\x1f\n" +
-	"\vdate_locked\x18\v \x01(\bR\n" +
-	"dateLocked\x12!\n" +
+	" \x01(\bR\bfailures\x12#\n" +
+	"\rdate_unlocked\x18\v \x01(\bR\fdateUnlocked\x12!\n" +
 	"\fdate_rotated\x18\f \x01(\bR\vdateRotated\x12\x1b\n" +
 	"\tlast_step\x18\x10 \x01(\bR\blastStep\x12\x1a\n" +
 	"\bprevious\x18\x11 \x01(\bR\bprevious\x12!\n" +
 	"\fdate_updated\x18\r \x01(\bR\vdateUpdated\x12\x1f\n" +
 	"\vdate_erased\x18\x0e \x01(\bR\n" +
 	"dateErased\x12!\n" +
-	"\fdate_created\x18\x0f \x01(\bR\vdateCreated\"\x95\x04\n" +
+	"\fdate_created\x18\x0f \x01(\bR\vdateCreated\"\x9d\x04\n" +
 	"\x16CredentialPatchRequest\x12'\n" +
 	"\x03ref\x18\x01 \x01(\v2\x15.roster.CredentialRefR\x03ref\x12\x12\n" +
 	"\x04name\x18\n" +
 	" \x01(\tR\x04name\x12\x12\n" +
 	"\x04kind\x18\x10 \x01(\tR\x04kind\x12\x16\n" +
 	"\x06secret\x18\x12 \x01(\fR\x06secret\x12\x1a\n" +
-	"\bfailures\x18\x14 \x01(\x05R\bfailures\x12;\n" +
-	"\vdate_locked\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"dateLocked\x12(\n" +
-	"\x10date_locked_null\x18\x17 \x01(\bR\x0edateLockedNull\x12=\n" +
+	"\bfailures\x18\x14 \x01(\x05R\bfailures\x12?\n" +
+	"\rdate_unlocked\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\fdateUnlocked\x12,\n" +
+	"\x12date_unlocked_null\x18\x17 \x01(\bR\x10dateUnlockedNull\x12=\n" +
 	"\fdate_rotated\x18\x18 \x01(\v2\x1a.google.protobuf.TimestampR\vdateRotated\x12*\n" +
 	"\x11date_rotated_null\x18\x19 \x01(\bR\x0fdateRotatedNull\x12\x1b\n" +
 	"\tlast_step\x18  \x01(\x03R\blastStep\x12\x1a\n" +
 	"\bprevious\x18\" \x03(\fR\bprevious\x12=\n" +
 	"\fdate_updated\x18\x1a \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12,\n" +
-	"\x12date_updated_force\x18\x1b \x01(\bR\x10dateUpdatedForce\"e\n" +
-	"\x16CredentialApplyRequest\x12'\n" +
-	"\x03ref\x18\x01 \x01(\v2\x15.roster.CredentialRefR\x03ref\x12\"\n" +
-	"\x05patch\x18\x02 \x01(\v2\f.patch.PatchR\x05patch\"1\n" +
+	"\x12date_updated_force\x18\x1b \x01(\bR\x10dateUpdatedForce\"1\n" +
 	"\x17CredentialEraseResponse\x12\x16\n" +
-	"\x06erased\x18\x01 \x01(\bR\x06erased\"\xa4\x01\n" +
+	"\x06erased\x18\x01 \x01(\bR\x06erased\"\xd6\x01\n" +
 	"\x15CredentialListRequest\x122\n" +
 	"\afilters\x18\x01 \x03(\v2\x18.roster.CredentialFilterR\afilters\x12\x19\n" +
 	"\x04size\x18\x02 \x01(\x05B\x05\xaa\x01\x02\b\x02R\x04size\x12\x1b\n" +
 	"\x05after\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05after\x12\x1f\n" +
-	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\"]\n" +
+	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\x120\n" +
+	"\x06select\x18\x06 \x01(\v2\x18.roster.CredentialSelectR\x06select\"]\n" +
 	"\x16CredentialListResponse\x12(\n" +
 	"\x05items\x18\x01 \x03(\v2\x12.roster.CredentialR\x05items\x12\x19\n" +
 	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"f\n" +
@@ -3150,40 +3151,39 @@ const file_app_credential_svc_g_proto_rawDesc = "" +
 	"\x13CredentialWatchItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12(\n" +
 	"\x05value\x18\x02 \x01(\v2\x12.roster.CredentialR\x05value\x12\x1d\n" +
-	"\x06action\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x06action\"Y\n" +
-	"\x17CredentialUnlockRequest\x12#\n" +
-	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12\x19\n" +
-	"\x04kind\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04kind\"W\n" +
-	"\x18CredentialUnlockResponse\x12;\n" +
-	"\vdate_locked\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"dateLocked\"\x88\x01\n" +
-	"\x14CredentialSetRequest\x12#\n" +
-	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12\x19\n" +
-	"\x04kind\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04kind\x12\x16\n" +
-	"\x06secret\x18\x03 \x01(\fR\x06secret\x12\x18\n" +
-	"\acurrent\x18\x04 \x01(\fR\acurrent\"\x17\n" +
-	"\x15CredentialSetResponse\"\xb4\x01\n" +
-	"\x16CredentialEnrolRequest\x12#\n" +
-	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12\x19\n" +
+	"\x06action\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x06action\"_\n" +
+	"\x17CredentialUnlockRequest\x12)\n" +
+	"\x06holder\x18\x01 \x01(\v2\x11.roster.HolderRefR\x06holder\x12\x19\n" +
+	"\x04kind\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04kind\"[\n" +
+	"\x18CredentialUnlockResponse\x12?\n" +
+	"\rdate_unlocked\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\fdateUnlocked\"\x9c\x01\n" +
+	"\x14CredentialSetRequest\x12)\n" +
+	"\x06holder\x18\x01 \x01(\v2\x11.roster.HolderRefR\x06holder\x12\x19\n" +
+	"\x04kind\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04kind\x12\x1d\n" +
+	"\x06secret\x18\x03 \x01(\fB\x05\xaa\x01\x02\b\x02R\x06secret\x12\x1f\n" +
+	"\acurrent\x18\x04 \x01(\fB\x05\xaa\x01\x02\b\x02R\acurrent\"\x17\n" +
+	"\x15CredentialSetResponse\"\xc1\x01\n" +
+	"\x16CredentialEnrolRequest\x12)\n" +
+	"\x06holder\x18\x01 \x01(\v2\x11.roster.HolderRefR\x06holder\x12\x19\n" +
 	"\x04kind\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04kind\x12\x19\n" +
 	"\x04name\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04name\x12\x1d\n" +
-	"\x06issuer\x18\x04 \x01(\tB\x05\xaa\x01\x02\b\x02R\x06issuer\x12 \n" +
-	"\vattestation\x18\x05 \x01(\fR\vattestation\"M\n" +
+	"\x06issuer\x18\x04 \x01(\tB\x05\xaa\x01\x02\b\x02R\x06issuer\x12'\n" +
+	"\vattestation\x18\x05 \x01(\fB\x05\xaa\x01\x02\b\x02R\vattestation\"M\n" +
 	"\x17CredentialEnrolResponse\x12\x19\n" +
 	"\x04seed\x18\x01 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04seed\x12\x17\n" +
-	"\x03uri\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x03uri\"\xaa\x01\n" +
-	"\x16CredentialIssueRequest\x12#\n" +
-	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12\x19\n" +
-	"\x04kind\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04kind\x12&\n" +
-	"\x05email\x18\x03 \x01(\v2\x10.roster.EmailRefR\x05email\x12(\n" +
-	"\fholder_alias\x18\x04 \x01(\tB\x05\xaa\x01\x02\b\x02R\vholderAlias\"8\n" +
+	"\x03uri\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x03uri\"\xb8\x01\n" +
+	"\x16CredentialIssueRequest\x12+\n" +
+	"\x06holder\x18\x01 \x01(\v2\x11.roster.HolderRefH\x00R\x06holder\x12(\n" +
+	"\x05email\x18\x03 \x01(\v2\x10.roster.EmailRefH\x00R\x05email\x12#\n" +
+	"\fholder_alias\x18\x04 \x01(\tH\x00R\vholderAlias\x12\x19\n" +
+	"\x04kind\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04kindB\a\n" +
+	"\x05whose\"8\n" +
 	"\x17CredentialIssueResponse\x12\x1d\n" +
-	"\x06secret\x18\x01 \x01(\tB\x05\xaa\x01\x02\b\x02R\x06secret2\xf8\x05\n" +
+	"\x06secret\x18\x01 \x01(\tB\x05\xaa\x01\x02\b\x02R\x06secret2\xbb\x05\n" +
 	"\x11CredentialService\x127\n" +
 	"\x03Add\x12\x1c.roster.CredentialAddRequest\x1a\x12.roster.Credential\x127\n" +
 	"\x03Get\x12\x1c.roster.CredentialGetRequest\x1a\x12.roster.Credential\x12;\n" +
-	"\x05Patch\x12\x1e.roster.CredentialPatchRequest\x1a\x12.roster.Credential\x12;\n" +
-	"\x05Apply\x12\x1e.roster.CredentialApplyRequest\x1a\x12.roster.Credential\x12?\n" +
+	"\x05Patch\x12\x1e.roster.CredentialPatchRequest\x1a\x12.roster.Credential\x12?\n" +
 	"\x05Erase\x12\x15.roster.CredentialRef\x1a\x1f.roster.CredentialEraseResponse\x12E\n" +
 	"\x04List\x12\x1d.roster.CredentialListRequest\x1a\x1e.roster.CredentialListResponse\x12J\n" +
 	"\x05Watch\x12\x1e.roster.CredentialWatchRequest\x1a\x1f.roster.CredentialWatchResponse0\x01\x12K\n" +
@@ -3192,7 +3192,7 @@ const file_app_credential_svc_g_proto_rawDesc = "" +
 	"\x05Enrol\x12\x1e.roster.CredentialEnrolRequest\x1a\x1f.roster.CredentialEnrolResponse\x12H\n" +
 	"\x05Issue\x12\x1e.roster.CredentialIssueRequest\x1a\x1f.roster.CredentialIssueResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
-var file_app_credential_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_app_credential_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_app_credential_svc_g_proto_goTypes = []any{
 	(*CredentialAddRequest)(nil),     // 0: roster.CredentialAddRequest
 	(*CredentialGetRequest)(nil),     // 1: roster.CredentialGetRequest
@@ -3200,85 +3200,80 @@ var file_app_credential_svc_g_proto_goTypes = []any{
 	(*CredentialRefByKind)(nil),      // 3: roster.CredentialRefByKind
 	(*CredentialSelect)(nil),         // 4: roster.CredentialSelect
 	(*CredentialPatchRequest)(nil),   // 5: roster.CredentialPatchRequest
-	(*CredentialApplyRequest)(nil),   // 6: roster.CredentialApplyRequest
-	(*CredentialEraseResponse)(nil),  // 7: roster.CredentialEraseResponse
-	(*CredentialListRequest)(nil),    // 8: roster.CredentialListRequest
-	(*CredentialListResponse)(nil),   // 9: roster.CredentialListResponse
-	(*CredentialFilter)(nil),         // 10: roster.CredentialFilter
-	(*CredentialWatchRequest)(nil),   // 11: roster.CredentialWatchRequest
-	(*CredentialWatchResponse)(nil),  // 12: roster.CredentialWatchResponse
-	(*CredentialWatchItem)(nil),      // 13: roster.CredentialWatchItem
-	(*CredentialUnlockRequest)(nil),  // 14: roster.CredentialUnlockRequest
-	(*CredentialUnlockResponse)(nil), // 15: roster.CredentialUnlockResponse
-	(*CredentialSetRequest)(nil),     // 16: roster.CredentialSetRequest
-	(*CredentialSetResponse)(nil),    // 17: roster.CredentialSetResponse
-	(*CredentialEnrolRequest)(nil),   // 18: roster.CredentialEnrolRequest
-	(*CredentialEnrolResponse)(nil),  // 19: roster.CredentialEnrolResponse
-	(*CredentialIssueRequest)(nil),   // 20: roster.CredentialIssueRequest
-	(*CredentialIssueResponse)(nil),  // 21: roster.CredentialIssueResponse
-	(*HolderRef)(nil),                // 22: roster.HolderRef
-	(*timestamppb.Timestamp)(nil),    // 23: google.protobuf.Timestamp
-	(*HolderSelect)(nil),             // 24: roster.HolderSelect
-	(*patchpb.Patch)(nil),            // 25: patch.Patch
-	(*Credential)(nil),               // 26: roster.Credential
-	(*EmailRef)(nil),                 // 27: roster.EmailRef
+	(*CredentialEraseResponse)(nil),  // 6: roster.CredentialEraseResponse
+	(*CredentialListRequest)(nil),    // 7: roster.CredentialListRequest
+	(*CredentialListResponse)(nil),   // 8: roster.CredentialListResponse
+	(*CredentialFilter)(nil),         // 9: roster.CredentialFilter
+	(*CredentialWatchRequest)(nil),   // 10: roster.CredentialWatchRequest
+	(*CredentialWatchResponse)(nil),  // 11: roster.CredentialWatchResponse
+	(*CredentialWatchItem)(nil),      // 12: roster.CredentialWatchItem
+	(*CredentialUnlockRequest)(nil),  // 13: roster.CredentialUnlockRequest
+	(*CredentialUnlockResponse)(nil), // 14: roster.CredentialUnlockResponse
+	(*CredentialSetRequest)(nil),     // 15: roster.CredentialSetRequest
+	(*CredentialSetResponse)(nil),    // 16: roster.CredentialSetResponse
+	(*CredentialEnrolRequest)(nil),   // 17: roster.CredentialEnrolRequest
+	(*CredentialEnrolResponse)(nil),  // 18: roster.CredentialEnrolResponse
+	(*CredentialIssueRequest)(nil),   // 19: roster.CredentialIssueRequest
+	(*CredentialIssueResponse)(nil),  // 20: roster.CredentialIssueResponse
+	(*HolderRef)(nil),                // 21: roster.HolderRef
+	(*timestamppb.Timestamp)(nil),    // 22: google.protobuf.Timestamp
+	(*HolderSelect)(nil),             // 23: roster.HolderSelect
+	(*Credential)(nil),               // 24: roster.Credential
+	(*EmailRef)(nil),                 // 25: roster.EmailRef
 }
 var file_app_credential_svc_g_proto_depIdxs = []int32{
-	22, // 0: roster.CredentialAddRequest.holder:type_name -> roster.HolderRef
-	23, // 1: roster.CredentialAddRequest.date_locked:type_name -> google.protobuf.Timestamp
-	23, // 2: roster.CredentialAddRequest.date_rotated:type_name -> google.protobuf.Timestamp
-	23, // 3: roster.CredentialAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	21, // 0: roster.CredentialAddRequest.holder:type_name -> roster.HolderRef
+	22, // 1: roster.CredentialAddRequest.date_unlocked:type_name -> google.protobuf.Timestamp
+	22, // 2: roster.CredentialAddRequest.date_rotated:type_name -> google.protobuf.Timestamp
+	22, // 3: roster.CredentialAddRequest.date_created:type_name -> google.protobuf.Timestamp
 	2,  // 4: roster.CredentialGetRequest.ref:type_name -> roster.CredentialRef
 	4,  // 5: roster.CredentialGetRequest.select:type_name -> roster.CredentialSelect
 	3,  // 6: roster.CredentialRef.kind:type_name -> roster.CredentialRefByKind
-	22, // 7: roster.CredentialRefByKind.holder:type_name -> roster.HolderRef
-	24, // 8: roster.CredentialSelect.holder:type_name -> roster.HolderSelect
+	21, // 7: roster.CredentialRefByKind.holder:type_name -> roster.HolderRef
+	23, // 8: roster.CredentialSelect.holder:type_name -> roster.HolderSelect
 	2,  // 9: roster.CredentialPatchRequest.ref:type_name -> roster.CredentialRef
-	23, // 10: roster.CredentialPatchRequest.date_locked:type_name -> google.protobuf.Timestamp
-	23, // 11: roster.CredentialPatchRequest.date_rotated:type_name -> google.protobuf.Timestamp
-	23, // 12: roster.CredentialPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
-	2,  // 13: roster.CredentialApplyRequest.ref:type_name -> roster.CredentialRef
-	25, // 14: roster.CredentialApplyRequest.patch:type_name -> patch.Patch
-	10, // 15: roster.CredentialListRequest.filters:type_name -> roster.CredentialFilter
-	26, // 16: roster.CredentialListResponse.items:type_name -> roster.Credential
-	2,  // 17: roster.CredentialFilter.ref:type_name -> roster.CredentialRef
-	22, // 18: roster.CredentialFilter.holder:type_name -> roster.HolderRef
-	10, // 19: roster.CredentialWatchRequest.filters:type_name -> roster.CredentialFilter
-	13, // 20: roster.CredentialWatchResponse.items:type_name -> roster.CredentialWatchItem
-	26, // 21: roster.CredentialWatchItem.value:type_name -> roster.Credential
-	22, // 22: roster.CredentialUnlockRequest.ref:type_name -> roster.HolderRef
-	23, // 23: roster.CredentialUnlockResponse.date_locked:type_name -> google.protobuf.Timestamp
-	22, // 24: roster.CredentialSetRequest.ref:type_name -> roster.HolderRef
-	22, // 25: roster.CredentialEnrolRequest.ref:type_name -> roster.HolderRef
-	22, // 26: roster.CredentialIssueRequest.ref:type_name -> roster.HolderRef
-	27, // 27: roster.CredentialIssueRequest.email:type_name -> roster.EmailRef
-	0,  // 28: roster.CredentialService.Add:input_type -> roster.CredentialAddRequest
-	1,  // 29: roster.CredentialService.Get:input_type -> roster.CredentialGetRequest
-	5,  // 30: roster.CredentialService.Patch:input_type -> roster.CredentialPatchRequest
-	6,  // 31: roster.CredentialService.Apply:input_type -> roster.CredentialApplyRequest
-	2,  // 32: roster.CredentialService.Erase:input_type -> roster.CredentialRef
-	8,  // 33: roster.CredentialService.List:input_type -> roster.CredentialListRequest
-	11, // 34: roster.CredentialService.Watch:input_type -> roster.CredentialWatchRequest
-	14, // 35: roster.CredentialService.Unlock:input_type -> roster.CredentialUnlockRequest
-	16, // 36: roster.CredentialService.Set:input_type -> roster.CredentialSetRequest
-	18, // 37: roster.CredentialService.Enrol:input_type -> roster.CredentialEnrolRequest
-	20, // 38: roster.CredentialService.Issue:input_type -> roster.CredentialIssueRequest
-	26, // 39: roster.CredentialService.Add:output_type -> roster.Credential
-	26, // 40: roster.CredentialService.Get:output_type -> roster.Credential
-	26, // 41: roster.CredentialService.Patch:output_type -> roster.Credential
-	26, // 42: roster.CredentialService.Apply:output_type -> roster.Credential
-	7,  // 43: roster.CredentialService.Erase:output_type -> roster.CredentialEraseResponse
-	9,  // 44: roster.CredentialService.List:output_type -> roster.CredentialListResponse
-	12, // 45: roster.CredentialService.Watch:output_type -> roster.CredentialWatchResponse
-	15, // 46: roster.CredentialService.Unlock:output_type -> roster.CredentialUnlockResponse
-	17, // 47: roster.CredentialService.Set:output_type -> roster.CredentialSetResponse
-	19, // 48: roster.CredentialService.Enrol:output_type -> roster.CredentialEnrolResponse
-	21, // 49: roster.CredentialService.Issue:output_type -> roster.CredentialIssueResponse
-	39, // [39:50] is the sub-list for method output_type
-	28, // [28:39] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	22, // 10: roster.CredentialPatchRequest.date_unlocked:type_name -> google.protobuf.Timestamp
+	22, // 11: roster.CredentialPatchRequest.date_rotated:type_name -> google.protobuf.Timestamp
+	22, // 12: roster.CredentialPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	9,  // 13: roster.CredentialListRequest.filters:type_name -> roster.CredentialFilter
+	4,  // 14: roster.CredentialListRequest.select:type_name -> roster.CredentialSelect
+	24, // 15: roster.CredentialListResponse.items:type_name -> roster.Credential
+	2,  // 16: roster.CredentialFilter.ref:type_name -> roster.CredentialRef
+	21, // 17: roster.CredentialFilter.holder:type_name -> roster.HolderRef
+	9,  // 18: roster.CredentialWatchRequest.filters:type_name -> roster.CredentialFilter
+	12, // 19: roster.CredentialWatchResponse.items:type_name -> roster.CredentialWatchItem
+	24, // 20: roster.CredentialWatchItem.value:type_name -> roster.Credential
+	21, // 21: roster.CredentialUnlockRequest.holder:type_name -> roster.HolderRef
+	22, // 22: roster.CredentialUnlockResponse.date_unlocked:type_name -> google.protobuf.Timestamp
+	21, // 23: roster.CredentialSetRequest.holder:type_name -> roster.HolderRef
+	21, // 24: roster.CredentialEnrolRequest.holder:type_name -> roster.HolderRef
+	21, // 25: roster.CredentialIssueRequest.holder:type_name -> roster.HolderRef
+	25, // 26: roster.CredentialIssueRequest.email:type_name -> roster.EmailRef
+	0,  // 27: roster.CredentialService.Add:input_type -> roster.CredentialAddRequest
+	1,  // 28: roster.CredentialService.Get:input_type -> roster.CredentialGetRequest
+	5,  // 29: roster.CredentialService.Patch:input_type -> roster.CredentialPatchRequest
+	2,  // 30: roster.CredentialService.Erase:input_type -> roster.CredentialRef
+	7,  // 31: roster.CredentialService.List:input_type -> roster.CredentialListRequest
+	10, // 32: roster.CredentialService.Watch:input_type -> roster.CredentialWatchRequest
+	13, // 33: roster.CredentialService.Unlock:input_type -> roster.CredentialUnlockRequest
+	15, // 34: roster.CredentialService.Set:input_type -> roster.CredentialSetRequest
+	17, // 35: roster.CredentialService.Enrol:input_type -> roster.CredentialEnrolRequest
+	19, // 36: roster.CredentialService.Issue:input_type -> roster.CredentialIssueRequest
+	24, // 37: roster.CredentialService.Add:output_type -> roster.Credential
+	24, // 38: roster.CredentialService.Get:output_type -> roster.Credential
+	24, // 39: roster.CredentialService.Patch:output_type -> roster.Credential
+	6,  // 40: roster.CredentialService.Erase:output_type -> roster.CredentialEraseResponse
+	8,  // 41: roster.CredentialService.List:output_type -> roster.CredentialListResponse
+	11, // 42: roster.CredentialService.Watch:output_type -> roster.CredentialWatchResponse
+	14, // 43: roster.CredentialService.Unlock:output_type -> roster.CredentialUnlockResponse
+	16, // 44: roster.CredentialService.Set:output_type -> roster.CredentialSetResponse
+	18, // 45: roster.CredentialService.Enrol:output_type -> roster.CredentialEnrolResponse
+	20, // 46: roster.CredentialService.Issue:output_type -> roster.CredentialIssueResponse
+	37, // [37:47] is the sub-list for method output_type
+	27, // [27:37] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_app_credential_svc_g_proto_init() }
@@ -3293,13 +3288,18 @@ func file_app_credential_svc_g_proto_init() {
 		(*credentialRef_Id)(nil),
 		(*credentialRef_Kind)(nil),
 	}
+	file_app_credential_svc_g_proto_msgTypes[19].OneofWrappers = []any{
+		(*credentialIssueRequest_Holder)(nil),
+		(*credentialIssueRequest_Email)(nil),
+		(*credentialIssueRequest_HolderAlias)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_credential_svc_g_proto_rawDesc), len(file_app_credential_svc_g_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   22,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

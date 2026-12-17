@@ -10,8 +10,7 @@ import type { EmailRef } from "./email_svc_pb.js";
 import { file_app_email_svc_g } from "./email_svc_pb.js";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import type { Patch } from "../patch/patch_pb.js";
-import { file_patch_patch } from "../patch/patch_pb.js";
+import { file_orm } from "../orm_pb.js";
 import type { HolderRef, HolderSelect } from "../roster/payday/holder_svc_pb.js";
 import { file_roster_payday_holder_svc_g } from "../roster/payday/holder_svc_pb.js";
 import type { Message } from "@bufbuild/protobuf";
@@ -20,7 +19,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/credential_svc.g.proto.
  */
 export const file_app_credential_svc_g: GenFile = /*@__PURE__*/
-  fileDesc("ChphcHAvY3JlZGVudGlhbF9zdmMuZy5wcm90bxIGcm9zdGVyIuACChRDcmVkZW50aWFsQWRkUmVxdWVzdBIKCgJpZBgBIAEoDBIhCgZob2xkZXIYAiABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEhMKBG5hbWUYBSABKAlCBaoBAggCEhMKBGtpbmQYCCABKAlCBaoBAggCEhUKBnNlY3JldBgJIAEoDEIFqgECCAISFwoIZmFpbHVyZXMYCiABKAVCBaoBAggCEi8KC2RhdGVfbG9ja2VkGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxkYXRlX3JvdGF0ZWQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhgKCWxhc3Rfc3RlcBgQIAEoA0IFqgECCAISEAoIcHJldmlvdXMYESADKAwSMAoMZGF0ZV9jcmVhdGVkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJkChRDcmVkZW50aWFsR2V0UmVxdWVzdBIiCgNyZWYYASABKAsyFS5yb3N0ZXIuQ3JlZGVudGlhbFJlZhIoCgZzZWxlY3QYAiABKAsyGC5yb3N0ZXIuQ3JlZGVudGlhbFNlbGVjdCJRCg1DcmVkZW50aWFsUmVmEgwKAmlkGAEgASgMSAASKwoEa2luZBgCIAEoCzIbLnJvc3Rlci5DcmVkZW50aWFsUmVmQnlLaW5kSABCBQoDa2V5IlQKE0NyZWRlbnRpYWxSZWZCeUtpbmQSIQoGaG9sZGVyGAIgASgLMhEucm9zdGVyLkhvbGRlclJlZhIMCgRraW5kGAggASgJEgwKBG5hbWUYBSABKAkilAIKEENyZWRlbnRpYWxTZWxlY3QSCwoDYWxsGAEgASgIEiQKBmhvbGRlchgCIAEoCzIULnJvc3Rlci5Ib2xkZXJTZWxlY3QSDAoEbmFtZRgFIAEoCBIMCgRraW5kGAggASgIEg4KBnNlY3JldBgJIAEoCBIQCghmYWlsdXJlcxgKIAEoCBITCgtkYXRlX2xvY2tlZBgLIAEoCBIUCgxkYXRlX3JvdGF0ZWQYDCABKAgSEQoJbGFzdF9zdGVwGBAgASgIEhAKCHByZXZpb3VzGBEgASgIEhQKDGRhdGVfdXBkYXRlZBgNIAEoCBITCgtkYXRlX2VyYXNlZBgOIAEoCBIUCgxkYXRlX2NyZWF0ZWQYDyABKAgihQMKFkNyZWRlbnRpYWxQYXRjaFJlcXVlc3QSIgoDcmVmGAEgASgLMhUucm9zdGVyLkNyZWRlbnRpYWxSZWYSDAoEbmFtZRgKIAEoCRIMCgRraW5kGBAgASgJEg4KBnNlY3JldBgSIAEoDBIQCghmYWlsdXJlcxgUIAEoBRIvCgtkYXRlX2xvY2tlZBgWIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGAoQZGF0ZV9sb2NrZWRfbnVsbBgXIAEoCBIwCgxkYXRlX3JvdGF0ZWQYGCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhkKEWRhdGVfcm90YXRlZF9udWxsGBkgASgIEhEKCWxhc3Rfc3RlcBggIAEoAxIQCghwcmV2aW91cxgiIAMoDBIwCgxkYXRlX3VwZGF0ZWQYGiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmRhdGVfdXBkYXRlZF9mb3JjZRgbIAEoCCJZChZDcmVkZW50aWFsQXBwbHlSZXF1ZXN0EiIKA3JlZhgBIAEoCzIVLnJvc3Rlci5DcmVkZW50aWFsUmVmEhsKBXBhdGNoGAIgASgLMgwucGF0Y2guUGF0Y2giKQoXQ3JlZGVudGlhbEVyYXNlUmVzcG9uc2USDgoGZXJhc2VkGAEgASgIIoUBChVDcmVkZW50aWFsTGlzdFJlcXVlc3QSKQoHZmlsdGVycxgBIAMoCzIYLnJvc3Rlci5DcmVkZW50aWFsRmlsdGVyEhMKBHNpemUYAiABKAVCBaoBAggCEhQKBWFmdGVyGAMgASgJQgWqAQIIAhIWCgdyZXZlcnNlGAQgASgIQgWqAQIIAiJQChZDcmVkZW50aWFsTGlzdFJlc3BvbnNlEiEKBWl0ZW1zGAEgAygLMhIucm9zdGVyLkNyZWRlbnRpYWwSEwoEbmV4dBgCIAEoCUIFqgECCAIiWQoQQ3JlZGVudGlhbEZpbHRlchIiCgNyZWYYASABKAsyFS5yb3N0ZXIuQ3JlZGVudGlhbFJlZhIhCgZob2xkZXIYAiABKAsyES5yb3N0ZXIuSG9sZGVyUmVmImEKFkNyZWRlbnRpYWxXYXRjaFJlcXVlc3QSKQoHZmlsdGVycxgBIAMoCzIYLnJvc3Rlci5DcmVkZW50aWFsRmlsdGVyEhwKDXNraXBfc25hcHNob3QYAiABKAhCBaoBAggCIkUKF0NyZWRlbnRpYWxXYXRjaFJlc3BvbnNlEioKBWl0ZW1zGAEgAygLMhsucm9zdGVyLkNyZWRlbnRpYWxXYXRjaEl0ZW0iWwoTQ3JlZGVudGlhbFdhdGNoSXRlbRIKCgJpZBgBIAEoDBIhCgV2YWx1ZRgCIAEoCzISLnJvc3Rlci5DcmVkZW50aWFsEhUKBmFjdGlvbhgDIAEoCUIFqgECCAIiTgoXQ3JlZGVudGlhbFVubG9ja1JlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLkhvbGRlclJlZhITCgRraW5kGAIgASgJQgWqAQIIAiJLChhDcmVkZW50aWFsVW5sb2NrUmVzcG9uc2USLwoLZGF0ZV9sb2NrZWQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wImwKFENyZWRlbnRpYWxTZXRSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSEwoEa2luZBgCIAEoCUIFqgECCAISDgoGc2VjcmV0GAMgASgMEg8KB2N1cnJlbnQYBCABKAwiFwoVQ3JlZGVudGlhbFNldFJlc3BvbnNlIo4BChZDcmVkZW50aWFsRW5yb2xSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSEwoEa2luZBgCIAEoCUIFqgECCAISEwoEbmFtZRgDIAEoCUIFqgECCAISFQoGaXNzdWVyGAQgASgJQgWqAQIIAhITCgthdHRlc3RhdGlvbhgFIAEoDCJCChdDcmVkZW50aWFsRW5yb2xSZXNwb25zZRITCgRzZWVkGAEgASgJQgWqAQIIAhISCgN1cmkYAiABKAlCBaoBAggCIosBChZDcmVkZW50aWFsSXNzdWVSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSEwoEa2luZBgCIAEoCUIFqgECCAISHwoFZW1haWwYAyABKAsyEC5yb3N0ZXIuRW1haWxSZWYSGwoMaG9sZGVyX2FsaWFzGAQgASgJQgWqAQIIAiIwChdDcmVkZW50aWFsSXNzdWVSZXNwb25zZRIVCgZzZWNyZXQYASABKAlCBaoBAggCMvgFChFDcmVkZW50aWFsU2VydmljZRI3CgNBZGQSHC5yb3N0ZXIuQ3JlZGVudGlhbEFkZFJlcXVlc3QaEi5yb3N0ZXIuQ3JlZGVudGlhbBI3CgNHZXQSHC5yb3N0ZXIuQ3JlZGVudGlhbEdldFJlcXVlc3QaEi5yb3N0ZXIuQ3JlZGVudGlhbBI7CgVQYXRjaBIeLnJvc3Rlci5DcmVkZW50aWFsUGF0Y2hSZXF1ZXN0GhIucm9zdGVyLkNyZWRlbnRpYWwSOwoFQXBwbHkSHi5yb3N0ZXIuQ3JlZGVudGlhbEFwcGx5UmVxdWVzdBoSLnJvc3Rlci5DcmVkZW50aWFsEj8KBUVyYXNlEhUucm9zdGVyLkNyZWRlbnRpYWxSZWYaHy5yb3N0ZXIuQ3JlZGVudGlhbEVyYXNlUmVzcG9uc2USRQoETGlzdBIdLnJvc3Rlci5DcmVkZW50aWFsTGlzdFJlcXVlc3QaHi5yb3N0ZXIuQ3JlZGVudGlhbExpc3RSZXNwb25zZRJKCgVXYXRjaBIeLnJvc3Rlci5DcmVkZW50aWFsV2F0Y2hSZXF1ZXN0Gh8ucm9zdGVyLkNyZWRlbnRpYWxXYXRjaFJlc3BvbnNlMAESSwoGVW5sb2NrEh8ucm9zdGVyLkNyZWRlbnRpYWxVbmxvY2tSZXF1ZXN0GiAucm9zdGVyLkNyZWRlbnRpYWxVbmxvY2tSZXNwb25zZRJCCgNTZXQSHC5yb3N0ZXIuQ3JlZGVudGlhbFNldFJlcXVlc3QaHS5yb3N0ZXIuQ3JlZGVudGlhbFNldFJlc3BvbnNlEkgKBUVucm9sEh4ucm9zdGVyLkNyZWRlbnRpYWxFbnJvbFJlcXVlc3QaHy5yb3N0ZXIuQ3JlZGVudGlhbEVucm9sUmVzcG9uc2USSAoFSXNzdWUSHi5yb3N0ZXIuQ3JlZGVudGlhbElzc3VlUmVxdWVzdBofLnJvc3Rlci5DcmVkZW50aWFsSXNzdWVSZXNwb25zZUIhWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RyYghlZGl0aW9uc3DoBw", [file_app_credential, file_app_email_svc_g, file_google_protobuf_timestamp, file_patch_patch, file_roster_payday_holder_svc_g]);
+  fileDesc("ChphcHAvY3JlZGVudGlhbF9zdmMuZy5wcm90bxIGcm9zdGVyIuoCChRDcmVkZW50aWFsQWRkUmVxdWVzdBISCgJpZBgBIAEoDEIG6oIWAhBAEiEKBmhvbGRlchgCIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSEwoEbmFtZRgFIAEoCUIFqgECCAISEwoEa2luZBgIIAEoCUIFqgECCAISFQoGc2VjcmV0GAkgASgMQgWqAQIIAhIXCghmYWlsdXJlcxgKIAEoBUIFqgECCAISMQoNZGF0ZV91bmxvY2tlZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMZGF0ZV9yb3RhdGVkGAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIYCglsYXN0X3N0ZXAYECABKANCBaoBAggCEhAKCHByZXZpb3VzGBEgAygMEjAKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiZAoUQ3JlZGVudGlhbEdldFJlcXVlc3QSIgoDcmVmGAEgASgLMhUucm9zdGVyLkNyZWRlbnRpYWxSZWYSKAoGc2VsZWN0GAIgASgLMhgucm9zdGVyLkNyZWRlbnRpYWxTZWxlY3QiWQoNQ3JlZGVudGlhbFJlZhIUCgJpZBgBIAEoDEIG6oIWAhBASAASKwoEa2luZBgCIAEoCzIbLnJvc3Rlci5DcmVkZW50aWFsUmVmQnlLaW5kSABCBQoDa2V5IlQKE0NyZWRlbnRpYWxSZWZCeUtpbmQSIQoGaG9sZGVyGAIgASgLMhEucm9zdGVyLkhvbGRlclJlZhIMCgRraW5kGAggASgJEgwKBG5hbWUYBSABKAkilgIKEENyZWRlbnRpYWxTZWxlY3QSCwoDYWxsGAEgASgIEiQKBmhvbGRlchgCIAEoCzIULnJvc3Rlci5Ib2xkZXJTZWxlY3QSDAoEbmFtZRgFIAEoCBIMCgRraW5kGAggASgIEg4KBnNlY3JldBgJIAEoCBIQCghmYWlsdXJlcxgKIAEoCBIVCg1kYXRlX3VubG9ja2VkGAsgASgIEhQKDGRhdGVfcm90YXRlZBgMIAEoCBIRCglsYXN0X3N0ZXAYECABKAgSEAoIcHJldmlvdXMYESABKAgSFAoMZGF0ZV91cGRhdGVkGA0gASgIEhMKC2RhdGVfZXJhc2VkGA4gASgIEhQKDGRhdGVfY3JlYXRlZBgPIAEoCCKJAwoWQ3JlZGVudGlhbFBhdGNoUmVxdWVzdBIiCgNyZWYYASABKAsyFS5yb3N0ZXIuQ3JlZGVudGlhbFJlZhIMCgRuYW1lGAogASgJEgwKBGtpbmQYECABKAkSDgoGc2VjcmV0GBIgASgMEhAKCGZhaWx1cmVzGBQgASgFEjEKDWRhdGVfdW5sb2NrZWQYFiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmRhdGVfdW5sb2NrZWRfbnVsbBgXIAEoCBIwCgxkYXRlX3JvdGF0ZWQYGCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhkKEWRhdGVfcm90YXRlZF9udWxsGBkgASgIEhEKCWxhc3Rfc3RlcBggIAEoAxIQCghwcmV2aW91cxgiIAMoDBIwCgxkYXRlX3VwZGF0ZWQYGiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmRhdGVfdXBkYXRlZF9mb3JjZRgbIAEoCCIpChdDcmVkZW50aWFsRXJhc2VSZXNwb25zZRIOCgZlcmFzZWQYASABKAgirwEKFUNyZWRlbnRpYWxMaXN0UmVxdWVzdBIpCgdmaWx0ZXJzGAEgAygLMhgucm9zdGVyLkNyZWRlbnRpYWxGaWx0ZXISEwoEc2l6ZRgCIAEoBUIFqgECCAISFAoFYWZ0ZXIYAyABKAlCBaoBAggCEhYKB3JldmVyc2UYBCABKAhCBaoBAggCEigKBnNlbGVjdBgGIAEoCzIYLnJvc3Rlci5DcmVkZW50aWFsU2VsZWN0IlAKFkNyZWRlbnRpYWxMaXN0UmVzcG9uc2USIQoFaXRlbXMYASADKAsyEi5yb3N0ZXIuQ3JlZGVudGlhbBITCgRuZXh0GAIgASgJQgWqAQIIAiJZChBDcmVkZW50aWFsRmlsdGVyEiIKA3JlZhgBIAEoCzIVLnJvc3Rlci5DcmVkZW50aWFsUmVmEiEKBmhvbGRlchgCIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYiYQoWQ3JlZGVudGlhbFdhdGNoUmVxdWVzdBIpCgdmaWx0ZXJzGAEgAygLMhgucm9zdGVyLkNyZWRlbnRpYWxGaWx0ZXISHAoNc2tpcF9zbmFwc2hvdBgCIAEoCEIFqgECCAIiRQoXQ3JlZGVudGlhbFdhdGNoUmVzcG9uc2USKgoFaXRlbXMYASADKAsyGy5yb3N0ZXIuQ3JlZGVudGlhbFdhdGNoSXRlbSJbChNDcmVkZW50aWFsV2F0Y2hJdGVtEgoKAmlkGAEgASgMEiEKBXZhbHVlGAIgASgLMhIucm9zdGVyLkNyZWRlbnRpYWwSFQoGYWN0aW9uGAMgASgJQgWqAQIIAiJRChdDcmVkZW50aWFsVW5sb2NrUmVxdWVzdBIhCgZob2xkZXIYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEhMKBGtpbmQYAiABKAlCBaoBAggCIk0KGENyZWRlbnRpYWxVbmxvY2tSZXNwb25zZRIxCg1kYXRlX3VubG9ja2VkGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJ9ChRDcmVkZW50aWFsU2V0UmVxdWVzdBIhCgZob2xkZXIYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmEhMKBGtpbmQYAiABKAlCBaoBAggCEhUKBnNlY3JldBgDIAEoDEIFqgECCAISFgoHY3VycmVudBgEIAEoDEIFqgECCAIiFwoVQ3JlZGVudGlhbFNldFJlc3BvbnNlIpgBChZDcmVkZW50aWFsRW5yb2xSZXF1ZXN0EiEKBmhvbGRlchgBIAEoCzIRLnJvc3Rlci5Ib2xkZXJSZWYSEwoEa2luZBgCIAEoCUIFqgECCAISEwoEbmFtZRgDIAEoCUIFqgECCAISFQoGaXNzdWVyGAQgASgJQgWqAQIIAhIaCgthdHRlc3RhdGlvbhgFIAEoDEIFqgECCAIiQgoXQ3JlZGVudGlhbEVucm9sUmVzcG9uc2USEwoEc2VlZBgBIAEoCUIFqgECCAISEgoDdXJpGAIgASgJQgWqAQIIAiKWAQoWQ3JlZGVudGlhbElzc3VlUmVxdWVzdBIjCgZob2xkZXIYASABKAsyES5yb3N0ZXIuSG9sZGVyUmVmSAASIQoFZW1haWwYAyABKAsyEC5yb3N0ZXIuRW1haWxSZWZIABIWCgxob2xkZXJfYWxpYXMYBCABKAlIABITCgRraW5kGAIgASgJQgWqAQIIAkIHCgV3aG9zZSIwChdDcmVkZW50aWFsSXNzdWVSZXNwb25zZRIVCgZzZWNyZXQYASABKAlCBaoBAggCMrsFChFDcmVkZW50aWFsU2VydmljZRI3CgNBZGQSHC5yb3N0ZXIuQ3JlZGVudGlhbEFkZFJlcXVlc3QaEi5yb3N0ZXIuQ3JlZGVudGlhbBI3CgNHZXQSHC5yb3N0ZXIuQ3JlZGVudGlhbEdldFJlcXVlc3QaEi5yb3N0ZXIuQ3JlZGVudGlhbBI7CgVQYXRjaBIeLnJvc3Rlci5DcmVkZW50aWFsUGF0Y2hSZXF1ZXN0GhIucm9zdGVyLkNyZWRlbnRpYWwSPwoFRXJhc2USFS5yb3N0ZXIuQ3JlZGVudGlhbFJlZhofLnJvc3Rlci5DcmVkZW50aWFsRXJhc2VSZXNwb25zZRJFCgRMaXN0Eh0ucm9zdGVyLkNyZWRlbnRpYWxMaXN0UmVxdWVzdBoeLnJvc3Rlci5DcmVkZW50aWFsTGlzdFJlc3BvbnNlEkoKBVdhdGNoEh4ucm9zdGVyLkNyZWRlbnRpYWxXYXRjaFJlcXVlc3QaHy5yb3N0ZXIuQ3JlZGVudGlhbFdhdGNoUmVzcG9uc2UwARJLCgZVbmxvY2sSHy5yb3N0ZXIuQ3JlZGVudGlhbFVubG9ja1JlcXVlc3QaIC5yb3N0ZXIuQ3JlZGVudGlhbFVubG9ja1Jlc3BvbnNlEkIKA1NldBIcLnJvc3Rlci5DcmVkZW50aWFsU2V0UmVxdWVzdBodLnJvc3Rlci5DcmVkZW50aWFsU2V0UmVzcG9uc2USSAoFRW5yb2wSHi5yb3N0ZXIuQ3JlZGVudGlhbEVucm9sUmVxdWVzdBofLnJvc3Rlci5DcmVkZW50aWFsRW5yb2xSZXNwb25zZRJICgVJc3N1ZRIeLnJvc3Rlci5DcmVkZW50aWFsSXNzdWVSZXF1ZXN0Gh8ucm9zdGVyLkNyZWRlbnRpYWxJc3N1ZVJlc3BvbnNlQiFaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHJiCGVkaXRpb25zcOgH", [file_app_credential, file_app_email_svc_g, file_google_protobuf_timestamp, file_orm, file_roster_payday_holder_svc_g]);
 
 /**
  * @generated from message roster.CredentialAddRequest
@@ -57,9 +56,9 @@ export type CredentialAddRequest = Message<"roster.CredentialAddRequest"> & {
   failures: number;
 
   /**
-   * @generated from field: google.protobuf.Timestamp date_locked = 11;
+   * @generated from field: google.protobuf.Timestamp date_unlocked = 11;
    */
-  dateLocked?: Timestamp | undefined;
+  dateUnlocked?: Timestamp | undefined;
 
   /**
    * @generated from field: google.protobuf.Timestamp date_rotated = 12;
@@ -202,9 +201,9 @@ export type CredentialSelect = Message<"roster.CredentialSelect"> & {
   failures: boolean;
 
   /**
-   * @generated from field: bool date_locked = 11;
+   * @generated from field: bool date_unlocked = 11;
    */
-  dateLocked: boolean;
+  dateUnlocked: boolean;
 
   /**
    * @generated from field: bool date_rotated = 12;
@@ -274,19 +273,19 @@ export type CredentialPatchRequest = Message<"roster.CredentialPatchRequest"> & 
   failures: number;
 
   /**
-   * @generated from field: google.protobuf.Timestamp date_locked = 22;
+   * @generated from field: google.protobuf.Timestamp date_unlocked = 22;
    */
-  dateLocked?: Timestamp | undefined;
+  dateUnlocked?: Timestamp | undefined;
 
   /**
-   * Clear date_locked instead of writing it.
+   * Clear date_unlocked instead of writing it.
    * It takes a field of its own because an unset value already means
    * "leave it alone", so no value could have meant NULL. It wins
-   * outright: setting both this and date_locked clears.
+   * outright: setting both this and date_unlocked clears.
    *
-   * @generated from field: bool date_locked_null = 23;
+   * @generated from field: bool date_unlocked_null = 23;
    */
-  dateLockedNull: boolean;
+  dateUnlockedNull: boolean;
 
   /**
    * @generated from field: google.protobuf.Timestamp date_rotated = 24;
@@ -346,28 +345,6 @@ export const CredentialPatchRequestSchema: GenMessage<CredentialPatchRequest> = 
   messageDesc(file_app_credential_svc_g, 5);
 
 /**
- * @generated from message roster.CredentialApplyRequest
- */
-export type CredentialApplyRequest = Message<"roster.CredentialApplyRequest"> & {
-  /**
-   * @generated from field: roster.CredentialRef ref = 1;
-   */
-  ref?: CredentialRef | undefined;
-
-  /**
-   * @generated from field: patch.Patch patch = 2;
-   */
-  patch?: Patch | undefined;
-};
-
-/**
- * Describes the message roster.CredentialApplyRequest.
- * Use `create(CredentialApplyRequestSchema)` to create a new message.
- */
-export const CredentialApplyRequestSchema: GenMessage<CredentialApplyRequest> = /*@__PURE__*/
-  messageDesc(file_app_credential_svc_g, 6);
-
-/**
  * @generated from message roster.CredentialEraseResponse
  */
 export type CredentialEraseResponse = Message<"roster.CredentialEraseResponse"> & {
@@ -388,7 +365,7 @@ export type CredentialEraseResponse = Message<"roster.CredentialEraseResponse"> 
  * Use `create(CredentialEraseResponseSchema)` to create a new message.
  */
 export const CredentialEraseResponseSchema: GenMessage<CredentialEraseResponse> = /*@__PURE__*/
-  messageDesc(file_app_credential_svc_g, 7);
+  messageDesc(file_app_credential_svc_g, 6);
 
 /**
  * @generated from message roster.CredentialListRequest
@@ -430,6 +407,20 @@ export type CredentialListRequest = Message<"roster.CredentialListRequest"> & {
    * @generated from field: bool reverse = 4 [features.field_presence = IMPLICIT];
    */
   reverse: boolean;
+
+  /**
+   * Which fields of each row to answer with, and which edges filled and how
+   * deep, as a Get's select says it. Unset is what a list answers without
+   * one. Each row is read as a Get of it with this select would read it, each
+   * edge through what the caller may see of its entity; a list costs one
+   * read for the rows and one for each edge selected, at any depth, however
+   * many rows the page holds.
+   *
+   * Field 6 in every entity: 5 is the order's, declared or not.
+   *
+   * @generated from field: roster.CredentialSelect select = 6;
+   */
+  select?: CredentialSelect | undefined;
 };
 
 /**
@@ -437,7 +428,7 @@ export type CredentialListRequest = Message<"roster.CredentialListRequest"> & {
  * Use `create(CredentialListRequestSchema)` to create a new message.
  */
 export const CredentialListRequestSchema: GenMessage<CredentialListRequest> = /*@__PURE__*/
-  messageDesc(file_app_credential_svc_g, 8);
+  messageDesc(file_app_credential_svc_g, 7);
 
 /**
  * @generated from message roster.CredentialListResponse
@@ -467,7 +458,7 @@ export type CredentialListResponse = Message<"roster.CredentialListResponse"> & 
  * Use `create(CredentialListResponseSchema)` to create a new message.
  */
 export const CredentialListResponseSchema: GenMessage<CredentialListResponse> = /*@__PURE__*/
-  messageDesc(file_app_credential_svc_g, 9);
+  messageDesc(file_app_credential_svc_g, 8);
 
 /**
  * @generated from message roster.CredentialFilter
@@ -489,20 +480,22 @@ export type CredentialFilter = Message<"roster.CredentialFilter"> & {
  * Use `create(CredentialFilterSchema)` to create a new message.
  */
 export const CredentialFilterSchema: GenMessage<CredentialFilter> = /*@__PURE__*/
-  messageDesc(file_app_credential_svc_g, 10);
+  messageDesc(file_app_credential_svc_g, 9);
 
 /**
  * @generated from message roster.CredentialWatchRequest
  */
 export type CredentialWatchRequest = Message<"roster.CredentialWatchRequest"> & {
   /**
-   * Which rows to watch, in the same words List takes them: what is watched is
-   * what that list would answer with, now and afterwards.
+   * Which rows to watch, each named by its filter's ref. A filter that names
+   * no row is refused, though List takes it: what a stream is about is the
+   * rows its filters name, resolved once when it opens, and not what a List
+   * of the same filters would answer later. The first message is that List's
+   * answer now.
    *
-   * Required, and bounded the way a List is -- for a heavier reason. A list
-   * runs its filters once; a watch runs them again for every write that touches
-   * the entity, for as long as the stream is open. A watch with no filters is
-   * the whole table, forever, which is the one shape that has no cap at all.
+   * Required, and bounded as a List's filters are. A watch with no filters
+   * would be the whole table, forever, which is the one shape that has no cap
+   * at all.
    *
    * @generated from field: repeated roster.CredentialFilter filters = 1;
    */
@@ -525,7 +518,7 @@ export type CredentialWatchRequest = Message<"roster.CredentialWatchRequest"> & 
  * Use `create(CredentialWatchRequestSchema)` to create a new message.
  */
 export const CredentialWatchRequestSchema: GenMessage<CredentialWatchRequest> = /*@__PURE__*/
-  messageDesc(file_app_credential_svc_g, 11);
+  messageDesc(file_app_credential_svc_g, 10);
 
 /**
  * @generated from message roster.CredentialWatchResponse
@@ -544,7 +537,7 @@ export type CredentialWatchResponse = Message<"roster.CredentialWatchResponse"> 
  * Use `create(CredentialWatchResponseSchema)` to create a new message.
  */
 export const CredentialWatchResponseSchema: GenMessage<CredentialWatchResponse> = /*@__PURE__*/
-  messageDesc(file_app_credential_svc_g, 12);
+  messageDesc(file_app_credential_svc_g, 11);
 
 /**
  * @generated from message roster.CredentialWatchItem
@@ -559,7 +552,7 @@ export type CredentialWatchItem = Message<"roster.CredentialWatchItem"> & {
 
   /**
    * The row as it is now, and **absent when it is no longer one this caller may
-   * see**: erased, or moved out of the filters this stream named.
+   * see** as a write to it left it: erased, or out of this caller's sight.
    *
    * Absence is the whole of how a removal is said. There is no flag for it, and
    * there is deliberately no way to tell those two apart -- a stream that
@@ -567,7 +560,8 @@ export type CredentialWatchItem = Message<"roster.CredentialWatchItem"> & {
    * about rows that stopped being theirs, which is the thing the wall is for.
    *
    * It is only ever said about a row this stream has already carried. One that
-   * never matched is not news.
+   * never matched is not news. And only of a row a write touched: a row that
+   * left this caller's sight because what they may see changed is not said.
    *
    * @generated from field: roster.Credential value = 2;
    */
@@ -591,7 +585,7 @@ export type CredentialWatchItem = Message<"roster.CredentialWatchItem"> & {
  * Use `create(CredentialWatchItemSchema)` to create a new message.
  */
 export const CredentialWatchItemSchema: GenMessage<CredentialWatchItem> = /*@__PURE__*/
-  messageDesc(file_app_credential_svc_g, 13);
+  messageDesc(file_app_credential_svc_g, 12);
 
 /**
  * @generated from message roster.CredentialUnlockRequest
@@ -601,9 +595,9 @@ export type CredentialUnlockRequest = Message<"roster.CredentialUnlockRequest"> 
    * Whose credential, by reference -- an id or `@tenant/alias`. Not a sign-in
    * form: this is an operator naming somebody they know.
    *
-   * @generated from field: roster.HolderRef ref = 1;
+   * @generated from field: roster.HolderRef holder = 1;
    */
-  ref?: HolderRef | undefined;
+  holder?: HolderRef | undefined;
 
   /**
    * Which credential; empty is the password.
@@ -618,7 +612,7 @@ export type CredentialUnlockRequest = Message<"roster.CredentialUnlockRequest"> 
  * Use `create(CredentialUnlockRequestSchema)` to create a new message.
  */
 export const CredentialUnlockRequestSchema: GenMessage<CredentialUnlockRequest> = /*@__PURE__*/
-  messageDesc(file_app_credential_svc_g, 14);
+  messageDesc(file_app_credential_svc_g, 13);
 
 /**
  * @generated from message roster.CredentialUnlockResponse
@@ -628,9 +622,9 @@ export type CredentialUnlockResponse = Message<"roster.CredentialUnlockResponse"
    * What it was locked until, or unset if it was not locked -- so an operator
    * can tell "I opened it" from "it was not closed".
    *
-   * @generated from field: google.protobuf.Timestamp date_locked = 1;
+   * @generated from field: google.protobuf.Timestamp date_unlocked = 1;
    */
-  dateLocked?: Timestamp | undefined;
+  dateUnlocked?: Timestamp | undefined;
 };
 
 /**
@@ -638,7 +632,7 @@ export type CredentialUnlockResponse = Message<"roster.CredentialUnlockResponse"
  * Use `create(CredentialUnlockResponseSchema)` to create a new message.
  */
 export const CredentialUnlockResponseSchema: GenMessage<CredentialUnlockResponse> = /*@__PURE__*/
-  messageDesc(file_app_credential_svc_g, 15);
+  messageDesc(file_app_credential_svc_g, 14);
 
 /**
  * @generated from message roster.CredentialSetRequest
@@ -646,11 +640,12 @@ export const CredentialUnlockResponseSchema: GenMessage<CredentialUnlockResponse
 export type CredentialSetRequest = Message<"roster.CredentialSetRequest"> & {
   /**
    * Whose credential, by reference -- an id or `@tenant/alias`. Not a sign-in
-   * form: an operator names somebody they already know.
+   * form. The caller's own: a caller with a frame writes nobody else's, and
+   * only the deployment itself, unframed, names somebody else here.
    *
-   * @generated from field: roster.HolderRef ref = 1;
+   * @generated from field: roster.HolderRef holder = 1;
    */
-  ref?: HolderRef | undefined;
+  holder?: HolderRef | undefined;
 
   /**
    * Which credential; empty is the password. A second factor is Enrol.
@@ -662,7 +657,7 @@ export type CredentialSetRequest = Message<"roster.CredentialSetRequest"> & {
   /**
    * The secret as typed. Hashed here, never stored as given.
    *
-   * @generated from field: bytes secret = 3;
+   * @generated from field: bytes secret = 3 [features.field_presence = IMPLICIT];
    */
   secret: Uint8Array;
 
@@ -671,7 +666,7 @@ export type CredentialSetRequest = Message<"roster.CredentialSetRequest"> & {
    * `secret` is written. Ignored where there is none, which is the first
    * password of somebody a provider vouched for; see the method.
    *
-   * @generated from field: bytes current = 4;
+   * @generated from field: bytes current = 4 [features.field_presence = IMPLICIT];
    */
   current: Uint8Array;
 };
@@ -681,7 +676,7 @@ export type CredentialSetRequest = Message<"roster.CredentialSetRequest"> & {
  * Use `create(CredentialSetRequestSchema)` to create a new message.
  */
 export const CredentialSetRequestSchema: GenMessage<CredentialSetRequest> = /*@__PURE__*/
-  messageDesc(file_app_credential_svc_g, 16);
+  messageDesc(file_app_credential_svc_g, 15);
 
 /**
  * @generated from message roster.CredentialSetResponse
@@ -694,7 +689,7 @@ export type CredentialSetResponse = Message<"roster.CredentialSetResponse"> & {
  * Use `create(CredentialSetResponseSchema)` to create a new message.
  */
 export const CredentialSetResponseSchema: GenMessage<CredentialSetResponse> = /*@__PURE__*/
-  messageDesc(file_app_credential_svc_g, 17);
+  messageDesc(file_app_credential_svc_g, 16);
 
 /**
  * @generated from message roster.CredentialEnrolRequest
@@ -703,12 +698,12 @@ export type CredentialEnrolRequest = Message<"roster.CredentialEnrolRequest"> & 
   /**
    * Whose account the factor is for, by reference -- an id or `@tenant/alias`.
    *
-   * @generated from field: roster.HolderRef ref = 1;
+   * @generated from field: roster.HolderRef holder = 1;
    */
-  ref?: HolderRef | undefined;
+  holder?: HolderRef | undefined;
 
   /**
-   * "totp" or "webauthn". A password is `Set` or `Reset`; refused here.
+   * "totp" or "webauthn". A password is `Set` or `Issue`; refused here.
    *
    * @generated from field: string kind = 2 [features.field_presence = IMPLICIT];
    */
@@ -737,7 +732,7 @@ export type CredentialEnrolRequest = Message<"roster.CredentialEnrolRequest"> & 
    * alone is not checkable. Nothing for `totp`, which makes its own secret; a
    * request carrying both has not decided which ceremony it is doing.
    *
-   * @generated from field: bytes attestation = 5;
+   * @generated from field: bytes attestation = 5 [features.field_presence = IMPLICIT];
    */
   attestation: Uint8Array;
 };
@@ -747,7 +742,7 @@ export type CredentialEnrolRequest = Message<"roster.CredentialEnrolRequest"> & 
  * Use `create(CredentialEnrolRequestSchema)` to create a new message.
  */
 export const CredentialEnrolRequestSchema: GenMessage<CredentialEnrolRequest> = /*@__PURE__*/
-  messageDesc(file_app_credential_svc_g, 18);
+  messageDesc(file_app_credential_svc_g, 17);
 
 /**
  * @generated from message roster.CredentialEnrolResponse
@@ -775,21 +770,48 @@ export type CredentialEnrolResponse = Message<"roster.CredentialEnrolResponse"> 
  * Use `create(CredentialEnrolResponseSchema)` to create a new message.
  */
 export const CredentialEnrolResponseSchema: GenMessage<CredentialEnrolResponse> = /*@__PURE__*/
-  messageDesc(file_app_credential_svc_g, 19);
+  messageDesc(file_app_credential_svc_g, 18);
 
 /**
  * @generated from message roster.CredentialIssueRequest
  */
 export type CredentialIssueRequest = Message<"roster.CredentialIssueRequest"> & {
   /**
-   * Whose, in full. **Data plane only**, and a reference rather than an alias
-   * because the wall has many tenants and a name alone is a question with more
-   * than one answer. Naming somebody who is not there is a refusal, not a
-   * creation: a customer's people are the customer's.
+   * Whose, one of three ways; see the method. None is refused.
    *
-   * @generated from field: roster.HolderRef ref = 1;
+   * @generated from oneof roster.CredentialIssueRequest.whose
    */
-  ref?: HolderRef | undefined;
+  whose: {
+    /**
+     * Whose, in full. **Data plane only**, and a reference rather than an
+     * alias because the wall has many tenants and a name alone is a question
+     * with more than one answer. Naming somebody who is not there is a
+     * refusal, not a creation: a customer's people are the customer's.
+     *
+     * @generated from field: roster.HolderRef holder = 1;
+     */
+    value: HolderRef;
+    case: "holder";
+  } | {
+    /**
+     * Whose, by an address of theirs. **Data plane only.** The form an
+     * operator has when somebody writes in about an account they cannot
+     * reach, and the one `Vouch.Reset` took as `who.address`.
+     *
+     * @generated from field: roster.EmailRef email = 3;
+     */
+    value: EmailRef;
+    case: "email";
+  } | {
+    /**
+     * Whose, by alias within this plane's one tenant, created if they are not
+     * there. **Control plane only.**
+     *
+     * @generated from field: string holder_alias = 4;
+     */
+    value: string;
+    case: "holderAlias";
+  } | { case: undefined; value?: undefined };
 
   /**
    * Which credential; empty is the password. There is nothing sensible to
@@ -799,24 +821,6 @@ export type CredentialIssueRequest = Message<"roster.CredentialIssueRequest"> & 
    * @generated from field: string kind = 2 [features.field_presence = IMPLICIT];
    */
   kind: string;
-
-  /**
-   * Whose, by an address of theirs. **Data plane only.** The form an operator
-   * has when somebody writes in about an account they cannot reach, and the one
-   * `Vouch.Reset` took as `who.address`.
-   *
-   * @generated from field: roster.EmailRef email = 3;
-   */
-  email?: EmailRef | undefined;
-
-  /**
-   * Whose, by alias within this plane's one tenant, created if they are not
-   * there. **Control plane only.** Giving this with either of the two above is
-   * refused.
-   *
-   * @generated from field: string holder_alias = 4 [features.field_presence = IMPLICIT];
-   */
-  holderAlias: string;
 };
 
 /**
@@ -824,7 +828,7 @@ export type CredentialIssueRequest = Message<"roster.CredentialIssueRequest"> & 
  * Use `create(CredentialIssueRequestSchema)` to create a new message.
  */
 export const CredentialIssueRequestSchema: GenMessage<CredentialIssueRequest> = /*@__PURE__*/
-  messageDesc(file_app_credential_svc_g, 20);
+  messageDesc(file_app_credential_svc_g, 19);
 
 /**
  * @generated from message roster.CredentialIssueResponse
@@ -845,7 +849,7 @@ export type CredentialIssueResponse = Message<"roster.CredentialIssueResponse"> 
  * Use `create(CredentialIssueResponseSchema)` to create a new message.
  */
 export const CredentialIssueResponseSchema: GenMessage<CredentialIssueResponse> = /*@__PURE__*/
-  messageDesc(file_app_credential_svc_g, 21);
+  messageDesc(file_app_credential_svc_g, 20);
 
 /**
  * @generated from service roster.CredentialService
@@ -882,16 +886,6 @@ export const CredentialService: GenService<{
     output: typeof CredentialSchema;
   },
   /**
-   * Apply applies a patch document to an existing Credential
-   *
-   * @generated from rpc roster.CredentialService.Apply
-   */
-  apply: {
-    methodKind: "unary";
-    input: typeof CredentialApplyRequestSchema;
-    output: typeof CredentialSchema;
-  },
-  /**
    * Erase deletes a Credential
    *
    * @generated from rpc roster.CredentialService.Erase
@@ -914,15 +908,23 @@ export const CredentialService: GenService<{
   /**
    * Watch the Credentials this caller may see, as they are now and as they change.
    *
-   * What arrives is **state and never a delta**, so a client converges rather
-   * than replays: it keeps what it was last told about a row and replaces it.
-   * An event it did not receive is one it does not need, since the next one
-   * about that row carries the whole of it.
+   * What arrives is **state and never a delta**: an item is the whole of a row
+   * as this caller's Get reads it when the item is sent, and a client replaces
+   * what it held of that row. An item is sent when a write touches a row the
+   * stream is about, so a row erased, or taken out of this caller's sight by a
+   * write, arrives with no value. A row that leaves this caller's sight with no
+   * write to it -- what they may see changed, not the row -- is not said, and a
+   * client goes on holding it for as long as the stream is open.
+   *
+   * A stream that cannot keep up is ended, and is not let skip: an open stream
+   * has missed nothing. One that ended has, and asking again is how it is put
+   * right, since the first message of the new one is everything that matches
+   * then; a row that stopped matching in between is in no message of either.
    *
    * The first message is everything that matches right now, so a client does
    * not have to List first and race the subscription. A row may arrive twice --
    * once in that first message and once as a change that happened while it was
-   * being read -- and that is harmless for the same reason.
+   * being read -- and that is harmless, since each is the whole row.
    *
    * @generated from rpc roster.CredentialService.Watch
    */
@@ -951,9 +953,9 @@ export const CredentialService: GenService<{
     output: typeof CredentialUnlockResponseSchema;
   },
   /**
-   * Set writes somebody's secret to the one given, hashing it. The operator
-   * write `Vouch.Set` was, now on the entity, named by a reference rather than
-   * a sign-in form -- the email/address addressing stays with the recovery
+   * Set writes the caller's own secret to the one given, hashing it. What
+   * `Vouch.Set` was, now on the entity, named by a reference rather than a
+   * sign-in form -- the email/address addressing stays with the recovery
    * flow, which is where the Email lookup belongs.
    *
    * It hashes because it compares (D14): the caller sends plaintext, the layer
@@ -1062,18 +1064,18 @@ export const CredentialService: GenService<{
    *
    * # Whose, three ways, and never two at once
    *
-   * `ref` is one of a customer's, in full, on a plane with many tenants where a
-   * name alone answers to more than one. `email` is one of their addresses,
+   * `holder` is one of a customer's, in full, on a plane with many tenants
+   * where a name alone answers to more than one. `email` is one of their addresses,
    * which is the form an operator's console has when somebody writes in.
    * `holder_alias` is a bare alias on the control plane's one tenant, **created
    * if it is not there**, because a row a console has just named is not one set
-   * up on purpose beforehand. Giving more than one is refused rather than
-   * resolved in an order this comment would then have to define.
+   * up on purpose beforehand. The three are a `oneof`, so a request carries
+   * one or none, and none is refused.
    *
    * Which plane a caller is on is not a field: it is `WithPrefix`, one per
    * stack, the same fact `ApiKey.Issue` reads. So `holder_alias` off the
-   * control plane and `ref`/`email` on it are each refused by the wiring rather
-   * than by a flag somebody could send.
+   * control plane and `holder`/`email` on it are each refused by the wiring
+   * rather than by a flag somebody could send.
    *
    * @generated from rpc roster.CredentialService.Issue
    */

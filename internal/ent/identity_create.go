@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/holder"
-	"github.com/lesomnus/roster/internal/ent/identity"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entidentity "github.com/lesomnus/roster/internal/ent/identity"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -181,11 +181,11 @@ func (_c *IdentityCreate) sqlSave(ctx context.Context) (*Identity, error) {
 func (_c *IdentityCreate) createSpec() (*Identity, *sqlgraph.CreateSpec) {
 	var (
 		_node = &Identity{config: _c.config}
-		_spec = sqlgraph.NewCreateSpec(identity.Table, sqlgraph.NewFieldSpec(identity.FieldId, field.TypeUuid))
+		_spec = sqlgraph.NewCreateSpec(entidentity.Table, sqlgraph.NewFieldSpec(entidentity.FieldId, field.TypeUuid))
 	)
 	if _c.stored != nil {
 		_stored := &Identity{config: _c.config}
-		_spec.Returning = identity.Columns
+		_spec.Returning = entidentity.Columns
 		_spec.ScanValues = _stored.scanValues
 		_spec.Assign = func(columns []string, values []any) error {
 			if err := _stored.assignValues(columns, values); err != nil {
@@ -200,38 +200,38 @@ func (_c *IdentityCreate) createSpec() (*Identity, *sqlgraph.CreateSpec) {
 		_spec.Id.Value = &id
 	}
 	if value, ok := _c.mutation.Provider(); ok {
-		_spec.SetField(identity.FieldProvider, field.TypeString, value)
+		_spec.SetField(entidentity.FieldProvider, field.TypeString, value)
 		_node.Provider = value
 	}
 	if value, ok := _c.mutation.Subject(); ok {
-		_spec.SetField(identity.FieldSubject, field.TypeString, value)
+		_spec.SetField(entidentity.FieldSubject, field.TypeString, value)
 		_node.Subject = value
 	}
 	if value, ok := _c.mutation.TenantId(); ok {
-		_spec.SetField(identity.FieldTenantId, field.TypeUuid, value)
+		_spec.SetField(entidentity.FieldTenantId, field.TypeUuid, value)
 		_node.TenantId = value
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
-		_spec.SetField(identity.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entidentity.FieldDateUpdated, field.TypeTime, value)
 		_node.DateUpdated = value
 	}
 	if value, ok := _c.mutation.DateErased(); ok {
-		_spec.SetField(identity.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entidentity.FieldDateErased, field.TypeTime, value)
 		_node.DateErased = &value
 	}
 	if value, ok := _c.mutation.DateCreated(); ok {
-		_spec.SetField(identity.FieldDateCreated, field.TypeTime, value)
+		_spec.SetField(entidentity.FieldDateCreated, field.TypeTime, value)
 		_node.DateCreated = value
 	}
 	if nodes := _c.mutation.HolderIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   identity.HolderTable,
-			Columns: []string{identity.HolderColumn},
+			Table:   entidentity.HolderTable,
+			Columns: []string{entidentity.HolderColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(holder.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entholder.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {

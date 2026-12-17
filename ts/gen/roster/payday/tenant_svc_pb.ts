@@ -6,6 +6,7 @@ import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegen
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import { file_orm } from "../../orm_pb.js";
 import type { Patch } from "../../patch/patch_pb.js";
 import { file_patch_patch } from "../../patch/patch_pb.js";
 import type { Tenant, TenantConfig, TenantSchema } from "./tenant_pb.js";
@@ -16,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file roster/payday/tenant_svc.g.proto.
  */
 export const file_roster_payday_tenant_svc_g: GenFile = /*@__PURE__*/
-  fileDesc("CiByb3N0ZXIvcGF5ZGF5L3RlbmFudF9zdmMuZy5wcm90bxIGcm9zdGVyIsQDChBUZW5hbnRBZGRSZXF1ZXN0EgoKAmlkGAEgASgMEhQKBWFsaWFzGAQgASgJQgWqAQIIAhITCgRuYW1lGAUgASgJQgWqAQIIAhITCgRkZXNjGAYgASgJQgWqAQIIAhI0CgZsYWJlbHMYByADKAsyJC5yb3N0ZXIuVGVuYW50QWRkUmVxdWVzdC5MYWJlbHNFbnRyeRIwCgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiQKBmNvbmZpZxgIIAEoCzIULnJvc3Rlci5UZW5hbnRDb25maWcSLwoLZGF0ZV9jbG9zZWQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjIKDmRhdGVfZGVzdHJveWVkGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBItCglkYXRlX2hlbGQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKBGhvbGQYDCABKAlCBaoBAggCGi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiWAoQVGVuYW50R2V0UmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuVGVuYW50UmVmEiQKBnNlbGVjdBgCIAEoCzIULnJvc3Rlci5UZW5hbnRTZWxlY3QiMQoJVGVuYW50UmVmEgwKAmlkGAEgASgMSAASDwoFYWxpYXMYBCABKAlIAEIFCgNrZXki4AEKDFRlbmFudFNlbGVjdBILCgNhbGwYASABKAgSDQoFYWxpYXMYBCABKAgSDAoEbmFtZRgFIAEoCBIMCgRkZXNjGAYgASgIEg4KBmxhYmVscxgHIAEoCBIUCgxkYXRlX3VwZGF0ZWQYDSABKAgSFAoMZGF0ZV9jcmVhdGVkGA8gASgIEg4KBmNvbmZpZxgIIAEoCBITCgtkYXRlX2Nsb3NlZBgJIAEoCBIWCg5kYXRlX2Rlc3Ryb3llZBgKIAEoCBIRCglkYXRlX2hlbGQYCyABKAgSDAoEaG9sZBgMIAEoCCLABAoSVGVuYW50UGF0Y2hSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSDQoFYWxpYXMYCCABKAkSDAoEbmFtZRgKIAEoCRIMCgRkZXNjGAwgASgJEjYKBmxhYmVscxgOIAMoCzImLnJvc3Rlci5UZW5hbnRQYXRjaFJlcXVlc3QuTGFiZWxzRW50cnkSMAoMZGF0ZV91cGRhdGVkGBogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIaChJkYXRlX3VwZGF0ZWRfZm9yY2UYGyABKAgSJAoGY29uZmlnGBAgASgLMhQucm9zdGVyLlRlbmFudENvbmZpZxITCgtjb25maWdfbnVsbBgRIAEoCBIvCgtkYXRlX2Nsb3NlZBgSIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGAoQZGF0ZV9jbG9zZWRfbnVsbBgTIAEoCBIyCg5kYXRlX2Rlc3Ryb3llZBgUIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGwoTZGF0ZV9kZXN0cm95ZWRfbnVsbBgVIAEoCBItCglkYXRlX2hlbGQYFiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDmRhdGVfaGVsZF9udWxsGBcgASgIEgwKBGhvbGQYGCABKAkaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJRChJUZW5hbnRBcHBseVJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLlRlbmFudFJlZhIbCgVwYXRjaBgCIAEoCzIMLnBhdGNoLlBhdGNoIiUKE1RlbmFudEVyYXNlUmVzcG9uc2USDgoGZXJhc2VkGAEgASgIIn0KEVRlbmFudExpc3RSZXF1ZXN0EiUKB2ZpbHRlcnMYASADKAsyFC5yb3N0ZXIuVGVuYW50RmlsdGVyEhMKBHNpemUYAiABKAVCBaoBAggCEhQKBWFmdGVyGAMgASgJQgWqAQIIAhIWCgdyZXZlcnNlGAQgASgIQgWqAQIIAiJIChJUZW5hbnRMaXN0UmVzcG9uc2USHQoFaXRlbXMYASADKAsyDi5yb3N0ZXIuVGVuYW50EhMKBG5leHQYAiABKAlCBaoBAggCIi4KDFRlbmFudEZpbHRlchIeCgNyZWYYASABKAsyES5yb3N0ZXIuVGVuYW50UmVmIpECChNUZW5hbnRVcGRhdGVSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRuYW1lGAUgASgJEgwKBGRlc2MYBiABKAkSNwoGbGFiZWxzGAcgAygLMicucm9zdGVyLlRlbmFudFVwZGF0ZVJlcXVlc3QuTGFiZWxzRW50cnkSJAoGY29uZmlnGAggASgLMhQucm9zdGVyLlRlbmFudENvbmZpZxotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBImYKElRlbmFudENsb3NlUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuVGVuYW50UmVmEjAKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiaAoUVGVuYW50UmVzdG9yZVJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLlRlbmFudFJlZhIwCgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wMvgDCg1UZW5hbnRTZXJ2aWNlEi8KA0FkZBIYLnJvc3Rlci5UZW5hbnRBZGRSZXF1ZXN0Gg4ucm9zdGVyLlRlbmFudBIvCgNHZXQSGC5yb3N0ZXIuVGVuYW50R2V0UmVxdWVzdBoOLnJvc3Rlci5UZW5hbnQSMwoFUGF0Y2gSGi5yb3N0ZXIuVGVuYW50UGF0Y2hSZXF1ZXN0Gg4ucm9zdGVyLlRlbmFudBIzCgVBcHBseRIaLnJvc3Rlci5UZW5hbnRBcHBseVJlcXVlc3QaDi5yb3N0ZXIuVGVuYW50EjcKBUVyYXNlEhEucm9zdGVyLlRlbmFudFJlZhobLnJvc3Rlci5UZW5hbnRFcmFzZVJlc3BvbnNlEj0KBExpc3QSGS5yb3N0ZXIuVGVuYW50TGlzdFJlcXVlc3QaGi5yb3N0ZXIuVGVuYW50TGlzdFJlc3BvbnNlEjUKBlVwZGF0ZRIbLnJvc3Rlci5UZW5hbnRVcGRhdGVSZXF1ZXN0Gg4ucm9zdGVyLlRlbmFudBIzCgVDbG9zZRIaLnJvc3Rlci5UZW5hbnRDbG9zZVJlcXVlc3QaDi5yb3N0ZXIuVGVuYW50EjcKB1Jlc3RvcmUSHC5yb3N0ZXIuVGVuYW50UmVzdG9yZVJlcXVlc3QaDi5yb3N0ZXIuVGVuYW50QiFaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHJiCGVkaXRpb25zcOgH", [file_google_protobuf_timestamp, file_patch_patch, file_roster_payday_tenant]);
+  fileDesc("CiByb3N0ZXIvcGF5ZGF5L3RlbmFudF9zdmMuZy5wcm90bxIGcm9zdGVyIswDChBUZW5hbnRBZGRSZXF1ZXN0EhIKAmlkGAEgASgMQgbqghYCEEASFAoFYWxpYXMYBCABKAlCBaoBAggCEhMKBG5hbWUYBSABKAlCBaoBAggCEhMKBGRlc2MYBiABKAlCBaoBAggCEjQKBmxhYmVscxgHIAMoCzIkLnJvc3Rlci5UZW5hbnRBZGRSZXF1ZXN0LkxhYmVsc0VudHJ5EjAKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJAoGY29uZmlnGAggASgLMhQucm9zdGVyLlRlbmFudENvbmZpZxIvCgtkYXRlX2Nsb3NlZBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMgoOZGF0ZV9kZXN0cm95ZWQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCWRhdGVfaGVsZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoEaG9sZBgMIAEoCUIFqgECCAIaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJYChBUZW5hbnRHZXRSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSJAoGc2VsZWN0GAIgASgLMhQucm9zdGVyLlRlbmFudFNlbGVjdCI5CglUZW5hbnRSZWYSFAoCaWQYASABKAxCBuqCFgIQQEgAEg8KBWFsaWFzGAQgASgJSABCBQoDa2V5IuABCgxUZW5hbnRTZWxlY3QSCwoDYWxsGAEgASgIEg0KBWFsaWFzGAQgASgIEgwKBG5hbWUYBSABKAgSDAoEZGVzYxgGIAEoCBIOCgZsYWJlbHMYByABKAgSFAoMZGF0ZV91cGRhdGVkGA0gASgIEhQKDGRhdGVfY3JlYXRlZBgPIAEoCBIOCgZjb25maWcYCCABKAgSEwoLZGF0ZV9jbG9zZWQYCSABKAgSFgoOZGF0ZV9kZXN0cm95ZWQYCiABKAgSEQoJZGF0ZV9oZWxkGAsgASgIEgwKBGhvbGQYDCABKAgiwAQKElRlbmFudFBhdGNoUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuVGVuYW50UmVmEg0KBWFsaWFzGAggASgJEgwKBG5hbWUYCiABKAkSDAoEZGVzYxgMIAEoCRI2CgZsYWJlbHMYDiADKAsyJi5yb3N0ZXIuVGVuYW50UGF0Y2hSZXF1ZXN0LkxhYmVsc0VudHJ5EjAKDGRhdGVfdXBkYXRlZBgaIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZGF0ZV91cGRhdGVkX2ZvcmNlGBsgASgIEiQKBmNvbmZpZxgQIAEoCzIULnJvc3Rlci5UZW5hbnRDb25maWcSEwoLY29uZmlnX251bGwYESABKAgSLwoLZGF0ZV9jbG9zZWQYEiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhgKEGRhdGVfY2xvc2VkX251bGwYEyABKAgSMgoOZGF0ZV9kZXN0cm95ZWQYFCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhsKE2RhdGVfZGVzdHJveWVkX251bGwYFSABKAgSLQoJZGF0ZV9oZWxkGBYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5kYXRlX2hlbGRfbnVsbBgXIAEoCBIMCgRob2xkGBggASgJGi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiUQoSVGVuYW50QXBwbHlSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSGwoFcGF0Y2gYAiABKAsyDC5wYXRjaC5QYXRjaCKjAQoRVGVuYW50TGlzdFJlcXVlc3QSJQoHZmlsdGVycxgBIAMoCzIULnJvc3Rlci5UZW5hbnRGaWx0ZXISEwoEc2l6ZRgCIAEoBUIFqgECCAISFAoFYWZ0ZXIYAyABKAlCBaoBAggCEhYKB3JldmVyc2UYBCABKAhCBaoBAggCEiQKBnNlbGVjdBgGIAEoCzIULnJvc3Rlci5UZW5hbnRTZWxlY3QiSAoSVGVuYW50TGlzdFJlc3BvbnNlEh0KBWl0ZW1zGAEgAygLMg4ucm9zdGVyLlRlbmFudBITCgRuZXh0GAIgASgJQgWqAQIIAiIuCgxUZW5hbnRGaWx0ZXISHgoDcmVmGAEgASgLMhEucm9zdGVyLlRlbmFudFJlZiKRAgoTVGVuYW50VXBkYXRlUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuVGVuYW50UmVmEjAKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEbmFtZRgFIAEoCRIMCgRkZXNjGAYgASgJEjcKBmxhYmVscxgHIAMoCzInLnJvc3Rlci5UZW5hbnRVcGRhdGVSZXF1ZXN0LkxhYmVsc0VudHJ5EiQKBmNvbmZpZxgIIAEoCzIULnJvc3Rlci5UZW5hbnRDb25maWcaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJmChJUZW5hbnRDbG9zZVJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLlRlbmFudFJlZhIwCgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wImgKFFRlbmFudFJlc3RvcmVSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKdAQoWVGVuYW50UHJvdmlzaW9uUmVxdWVzdBIXCgh0ZW1wbGF0ZRgBIAEoCUIFqgECCAISEQoCaWQYAiABKAxCBaoBAggCEhQKBWFsaWFzGAMgASgJQgWqAQIIAhITCgRuYW1lGAQgASgJQgWqAQIIAhIUCgVvd25lchgFIAEoDEIFqgECCAISFgoHYWRkcmVzcxgGIAEoCUIFqgECCAIijAEKF1RlbmFudFByb3Zpc2lvblJlc3BvbnNlEh4KBnRlbmFudBgBIAEoCzIOLnJvc3Rlci5UZW5hbnQSGQoKaW52aXRhdGlvbhgCIAEoCUIFqgECCAISNgoSaW52aXRhdGlvbl9leHBpcmVkGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJeChRUZW5hbnRJbnN0YWxsUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuVGVuYW50UmVmEhIKA2FwcBgCIAEoCUIFqgECCAISEgoKYWRtaW5pc3RlchgDIAMoDCI9ChVUZW5hbnRJbnN0YWxsUmVzcG9uc2USFgoHcmVsZWFzZRgBIAEoBUIFqgECCAISDAoEc2FpZBgCIAMoCTLVBAoNVGVuYW50U2VydmljZRIvCgNBZGQSGC5yb3N0ZXIuVGVuYW50QWRkUmVxdWVzdBoOLnJvc3Rlci5UZW5hbnQSLwoDR2V0Ehgucm9zdGVyLlRlbmFudEdldFJlcXVlc3QaDi5yb3N0ZXIuVGVuYW50EjMKBVBhdGNoEhoucm9zdGVyLlRlbmFudFBhdGNoUmVxdWVzdBoOLnJvc3Rlci5UZW5hbnQSMwoFQXBwbHkSGi5yb3N0ZXIuVGVuYW50QXBwbHlSZXF1ZXN0Gg4ucm9zdGVyLlRlbmFudBI9CgRMaXN0Ehkucm9zdGVyLlRlbmFudExpc3RSZXF1ZXN0Ghoucm9zdGVyLlRlbmFudExpc3RSZXNwb25zZRI1CgZVcGRhdGUSGy5yb3N0ZXIuVGVuYW50VXBkYXRlUmVxdWVzdBoOLnJvc3Rlci5UZW5hbnQSMwoFQ2xvc2USGi5yb3N0ZXIuVGVuYW50Q2xvc2VSZXF1ZXN0Gg4ucm9zdGVyLlRlbmFudBI3CgdSZXN0b3JlEhwucm9zdGVyLlRlbmFudFJlc3RvcmVSZXF1ZXN0Gg4ucm9zdGVyLlRlbmFudBJMCglQcm92aXNpb24SHi5yb3N0ZXIuVGVuYW50UHJvdmlzaW9uUmVxdWVzdBofLnJvc3Rlci5UZW5hbnRQcm92aXNpb25SZXNwb25zZRJGCgdJbnN0YWxsEhwucm9zdGVyLlRlbmFudEluc3RhbGxSZXF1ZXN0Gh0ucm9zdGVyLlRlbmFudEluc3RhbGxSZXNwb25zZUIhWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RyYghlZGl0aW9uc3DoBw", [file_google_protobuf_timestamp, file_orm, file_patch_patch, file_roster_payday_tenant]);
 
 /**
  * @generated from message roster.TenantAddRequest
@@ -357,29 +358,6 @@ export const TenantApplyRequestSchema: GenMessage<TenantApplyRequest> = /*@__PUR
   messageDesc(file_roster_payday_tenant_svc_g, 5);
 
 /**
- * @generated from message roster.TenantEraseResponse
- */
-export type TenantEraseResponse = Message<"roster.TenantEraseResponse"> & {
-  /**
-   * Erased is whether this call is the one that erased the row.
-   *
-   * False for a row that was already gone, was never there, or is out
-   * of this caller's reach -- which are one answer on purpose, and the
-   * reason the RPC does not fail instead.
-   *
-   * @generated from field: bool erased = 1;
-   */
-  erased: boolean;
-};
-
-/**
- * Describes the message roster.TenantEraseResponse.
- * Use `create(TenantEraseResponseSchema)` to create a new message.
- */
-export const TenantEraseResponseSchema: GenMessage<TenantEraseResponse> = /*@__PURE__*/
-  messageDesc(file_roster_payday_tenant_svc_g, 6);
-
-/**
  * @generated from message roster.TenantListRequest
  */
 export type TenantListRequest = Message<"roster.TenantListRequest"> & {
@@ -419,6 +397,20 @@ export type TenantListRequest = Message<"roster.TenantListRequest"> & {
    * @generated from field: bool reverse = 4 [features.field_presence = IMPLICIT];
    */
   reverse: boolean;
+
+  /**
+   * Which fields of each row to answer with, and which edges filled and how
+   * deep, as a Get's select says it. Unset is what a list answers without
+   * one. Each row is read as a Get of it with this select would read it, each
+   * edge through what the caller may see of its entity; a list costs one
+   * read for the rows and one for each edge selected, at any depth, however
+   * many rows the page holds.
+   *
+   * Field 6 in every entity: 5 is the order's, declared or not.
+   *
+   * @generated from field: roster.TenantSelect select = 6;
+   */
+  select?: TenantSelect | undefined;
 };
 
 /**
@@ -426,7 +418,7 @@ export type TenantListRequest = Message<"roster.TenantListRequest"> & {
  * Use `create(TenantListRequestSchema)` to create a new message.
  */
 export const TenantListRequestSchema: GenMessage<TenantListRequest> = /*@__PURE__*/
-  messageDesc(file_roster_payday_tenant_svc_g, 7);
+  messageDesc(file_roster_payday_tenant_svc_g, 6);
 
 /**
  * @generated from message roster.TenantListResponse
@@ -456,7 +448,7 @@ export type TenantListResponse = Message<"roster.TenantListResponse"> & {
  * Use `create(TenantListResponseSchema)` to create a new message.
  */
 export const TenantListResponseSchema: GenMessage<TenantListResponse> = /*@__PURE__*/
-  messageDesc(file_roster_payday_tenant_svc_g, 8);
+  messageDesc(file_roster_payday_tenant_svc_g, 7);
 
 /**
  * @generated from message roster.TenantFilter
@@ -473,7 +465,7 @@ export type TenantFilter = Message<"roster.TenantFilter"> & {
  * Use `create(TenantFilterSchema)` to create a new message.
  */
 export const TenantFilterSchema: GenMessage<TenantFilter> = /*@__PURE__*/
-  messageDesc(file_roster_payday_tenant_svc_g, 9);
+  messageDesc(file_roster_payday_tenant_svc_g, 8);
 
 /**
  * @generated from message roster.TenantUpdateRequest
@@ -485,7 +477,9 @@ export type TenantUpdateRequest = Message<"roster.TenantUpdateRequest"> & {
   ref?: TenantRef | undefined;
 
   /**
-   * Optimistic locking, as `Patch` takes it: the version this caller read.
+   * The version this caller read, and required: this replaces what they read,
+   * so one left out is refused. One that has moved since is answered `Aborted`,
+   * and the caller reads again.
    *
    * @generated from field: google.protobuf.Timestamp date_updated = 13;
    */
@@ -528,7 +522,7 @@ export type TenantUpdateRequest = Message<"roster.TenantUpdateRequest"> & {
  * Use `create(TenantUpdateRequestSchema)` to create a new message.
  */
 export const TenantUpdateRequestSchema: GenMessage<TenantUpdateRequest> = /*@__PURE__*/
-  messageDesc(file_roster_payday_tenant_svc_g, 10);
+  messageDesc(file_roster_payday_tenant_svc_g, 9);
 
 /**
  * @generated from message roster.TenantCloseRequest
@@ -554,7 +548,7 @@ export type TenantCloseRequest = Message<"roster.TenantCloseRequest"> & {
  * Use `create(TenantCloseRequestSchema)` to create a new message.
  */
 export const TenantCloseRequestSchema: GenMessage<TenantCloseRequest> = /*@__PURE__*/
-  messageDesc(file_roster_payday_tenant_svc_g, 11);
+  messageDesc(file_roster_payday_tenant_svc_g, 10);
 
 /**
  * @generated from message roster.TenantRestoreRequest
@@ -576,7 +570,169 @@ export type TenantRestoreRequest = Message<"roster.TenantRestoreRequest"> & {
  * Use `create(TenantRestoreRequestSchema)` to create a new message.
  */
 export const TenantRestoreRequestSchema: GenMessage<TenantRestoreRequest> = /*@__PURE__*/
+  messageDesc(file_roster_payday_tenant_svc_g, 11);
+
+/**
+ * @generated from message roster.TenantProvisionRequest
+ */
+export type TenantProvisionRequest = Message<"roster.TenantProvisionRequest"> & {
+  /**
+   * Which of `tenant.templates`.
+   *
+   * @generated from field: string template = 1 [features.field_presence = IMPLICIT];
+   */
+  template: string;
+
+  /**
+   * As on `Add`: empty is one roster mints. A caller that keeps a record of
+   * its own sends one, so that asked again after an answer it never got is
+   * `AlreadyExists` and not a second tenant.
+   *
+   * @generated from field: bytes id = 2 [features.field_presence = IMPLICIT];
+   */
+  id: Uint8Array;
+
+  /**
+   * @generated from field: string alias = 3 [features.field_presence = IMPLICIT];
+   */
+  alias: string;
+
+  /**
+   * @generated from field: string name = 4 [features.field_presence = IMPLICIT];
+   */
+  name: string;
+
+  /**
+   * Somebody who is already a holder, in another tenant: who the tenant's
+   * first administrator is. Absent leaves the administrator as `Add` does,
+   * with no way in until somebody writes one.
+   *
+   * Their `Holder.id`, and not a `HolderRef`: a caller that makes a tenant
+   * for somebody signed in to it knows them by `sub`, which is that
+   * identifier, and a `HolderRef` here would have this file and the holder's
+   * import each other. One that is no identifier of a holder is refused.
+   *
+   * @generated from field: bytes owner = 5 [features.field_presence = IMPLICIT];
+   */
+  owner: Uint8Array;
+
+  /**
+   * Which of the owner's proved addresses goes with them. Empty is the one
+   * proved first.
+   *
+   * @generated from field: string address = 6 [features.field_presence = IMPLICIT];
+   */
+  address: string;
+};
+
+/**
+ * Describes the message roster.TenantProvisionRequest.
+ * Use `create(TenantProvisionRequestSchema)` to create a new message.
+ */
+export const TenantProvisionRequestSchema: GenMessage<TenantProvisionRequest> = /*@__PURE__*/
   messageDesc(file_roster_payday_tenant_svc_g, 12);
+
+/**
+ * A message of its own and not the bare `Tenant`, because there is one more
+ * thing to answer: the invitation of an owner who has no account to bring.
+ *
+ * @generated from message roster.TenantProvisionResponse
+ */
+export type TenantProvisionResponse = Message<"roster.TenantProvisionResponse"> & {
+  /**
+   * @generated from field: roster.Tenant tenant = 1;
+   */
+  tenant?: Tenant | undefined;
+
+  /**
+   * The token of an invitation for the tenant's `admin`, where `owner` had no
+   * account at any connection of the template: printed once, and kept
+   * nowhere it can be read again. The account app's front door spends it at
+   * `<front_door>/invited?at=<tenant id>&token=<token>`; whoever made the
+   * tenant delivers it. Empty where the owner's accounts went with them, and
+   * where there is no owner.
+   *
+   * Two fields of its own and not `HolderInviteResponse`, which is of the
+   * holder's service file, and that file and this would import each other.
+   *
+   * @generated from field: string invitation = 2 [features.field_presence = IMPLICIT];
+   */
+  invitation: string;
+
+  /**
+   * When `invitation` ends, whether or not it has been spent: seven days from
+   * the provision, as an invitation asked for with no date is.
+   *
+   * @generated from field: google.protobuf.Timestamp invitation_expired = 3;
+   */
+  invitationExpired?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message roster.TenantProvisionResponse.
+ * Use `create(TenantProvisionResponseSchema)` to create a new message.
+ */
+export const TenantProvisionResponseSchema: GenMessage<TenantProvisionResponse> = /*@__PURE__*/
+  messageDesc(file_roster_payday_tenant_svc_g, 13);
+
+/**
+ * @generated from message roster.TenantInstallRequest
+ */
+export type TenantInstallRequest = Message<"roster.TenantInstallRequest"> & {
+  /**
+   * @generated from field: roster.TenantRef ref = 1;
+   */
+  ref?: TenantRef | undefined;
+
+  /**
+   * The app, by its document's name.
+   *
+   * @generated from field: string app = 2 [features.field_presence = IMPLICIT];
+   */
+  app: string;
+
+  /**
+   * People of the tenant who administer the app there, as `--administer`:
+   * their `Holder.id`s. Not `HolderRef`s, for `Provision.owner`'s reason (the
+   * two service files would import each other).
+   *
+   * @generated from field: repeated bytes administer = 3;
+   */
+  administer: Uint8Array[];
+};
+
+/**
+ * Describes the message roster.TenantInstallRequest.
+ * Use `create(TenantInstallRequestSchema)` to create a new message.
+ */
+export const TenantInstallRequestSchema: GenMessage<TenantInstallRequest> = /*@__PURE__*/
+  messageDesc(file_roster_payday_tenant_svc_g, 14);
+
+/**
+ * @generated from message roster.TenantInstallResponse
+ */
+export type TenantInstallResponse = Message<"roster.TenantInstallResponse"> & {
+  /**
+   * The release the tenant is recorded at now.
+   *
+   * @generated from field: int32 release = 1 [features.field_presence = IMPLICIT];
+   */
+  release: number;
+
+  /**
+   * What was written, a sentence each, as the command prints.
+   *
+   * @generated from field: repeated string said = 2;
+   */
+  said: string[];
+};
+
+/**
+ * Describes the message roster.TenantInstallResponse.
+ * Use `create(TenantInstallResponseSchema)` to create a new message.
+ */
+export const TenantInstallResponseSchema: GenMessage<TenantInstallResponse> = /*@__PURE__*/
+  messageDesc(file_roster_payday_tenant_svc_g, 15);
 
 /**
  * @generated from service roster.TenantService
@@ -621,16 +777,6 @@ export const TenantService: GenService<{
     methodKind: "unary";
     input: typeof TenantApplyRequestSchema;
     output: typeof TenantSchema;
-  },
-  /**
-   * Erase deletes a Tenant
-   *
-   * @generated from rpc roster.TenantService.Erase
-   */
-  erase: {
-    methodKind: "unary";
-    input: typeof TenantRefSchema;
-    output: typeof TenantEraseResponseSchema;
   },
   /**
    * List reads Tenants a page at a time.
@@ -685,6 +831,96 @@ export const TenantService: GenService<{
     methodKind: "unary";
     input: typeof TenantRestoreRequestSchema;
     output: typeof TenantSchema;
+  },
+  /**
+   * Provision makes a tenant from a template this deployment's configuration
+   * declares (`tenant.templates`): the tenant as `Add` makes it with the
+   * template's settings, the template's connections, its hosts with
+   * `{alias}` the tenant's alias, its apps installed, and the `owner`'s
+   * account at those connections on `admin` -- in one write, or none of it.
+   *
+   * # Why a verb of its own and not more of `Add`
+   *
+   * A key may hold this and not `Add`: a portal that makes workspaces on
+   * request holds the one verb that makes them whole, and nothing that makes
+   * a bare one or reaches into one made. And what its caller sends names no
+   * method, no secret, no host and no connection -- all four are the
+   * template's -- so a key that leaks makes tenants of the shapes the
+   * deployment declared, and nothing else.
+   *
+   * # Who may
+   *
+   * The deployment and nobody else: a deployment key as itself whose list
+   * names it, an operator at `admin.addr`, a command at the box. A tenant's
+   * administrator, whose role names every verb of roster's, is refused, and
+   * so is a key narrowed to a tenant. Refused on the control plane, whose one
+   * tenant is the deployment itself.
+   *
+   * # The owner
+   *
+   * Somebody who is already a holder of another tenant, who is made its first
+   * administrator: `admin` is given their name, one proved address, and their
+   * accounts at the providers the template's connections are. An owner with
+   * no account at any of them -- a tenant whose people have passwords, or a
+   * provider they have not used -- is answered an invitation for `admin`
+   * instead (`HolderService/Invite`, #709), minted in the same write as the
+   * deployment's own work: nothing else would let them in, since a recovery
+   * mail gives no password to somebody who holds a role of roster's, and an
+   * address links nobody who does. Delivering it is the caller's, as it is of
+   * every invitation; it is good until `admin` has a way in of their own.
+   * With no `owner` there is none, and `admin` has no way in until somebody
+   * writes one, as after `Add`.
+   *
+   * What it writes is the tenant's from then on: none of it is labelled
+   * declared, and a template changed later changes no tenant made before.
+   *
+   * @generated from rpc roster.TenantService.Provision
+   */
+  provision: {
+    methodKind: "unary";
+    input: typeof TenantProvisionRequestSchema;
+    output: typeof TenantProvisionResponseSchema;
+  },
+  /**
+   * Install puts an app this deployment declares (`apps` in its configuration)
+   * into a tenant, or brings it up there to the newest release of its document.
+   *
+   * `roster app install --file` over the wire, from the document the
+   * deployment names and no other: an app whose release calls one more method
+   * asks it for each tenant at its own start, rather than an operator running
+   * the command for every one, and a portal puts a second app into a workspace
+   * that is already there. The caller names the app and never a method: what
+   * is written is what the deployment's own document declares.
+   *
+   * # Who may
+   *
+   * The deployment and nobody else, as `Provision`: a deployment key as itself
+   * whose list names it, an operator at `admin.addr`, a command at the box.
+   * Refused on the control plane. Every row is the deployment's own work,
+   * with the caller kept for the trail; no hook is asked about any of it.
+   *
+   * # What a tenant took away
+   *
+   * Is not put back by a key. The command puts back a nomination, a binding
+   * and a role of the app's that are gone, which is how an operator puts an
+   * app back after a tenant ended it; an app that brought itself up at its own
+   * start would do that to every tenant that ended it. So of an app installed
+   * there -- its holder records a release of 1 or more -- a nomination that is
+   * gone refuses a key, and a binding or a role of the app's that is gone is
+   * left as the tenant has it, and said. An operator and the box put them
+   * back, as the command does.
+   *
+   * `--adopt` and `--from` are not here: each is an operator's judgement about
+   * a tenant, and a tenant that needs one is refused, to every caller, with
+   * the command that says it. Run again at the newest release, it writes
+   * nothing.
+   *
+   * @generated from rpc roster.TenantService.Install
+   */
+  install: {
+    methodKind: "unary";
+    input: typeof TenantInstallRequestSchema;
+    output: typeof TenantInstallResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_roster_payday_tenant_svc_g, 0);

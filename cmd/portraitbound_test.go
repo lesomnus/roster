@@ -71,7 +71,7 @@ func TestAPictureIsNoLargerThanTheWireSays(t *testing.T) {
 		}.Build())
 		x.NoError(err, "the most a picture may be is refused")
 		_, sizes = b.pictured(t, ctx, dana)
-		x.Equal([]uint32{8}, sizes)
+		x.Equal([]int{8, 8}, sizes)
 	})
 
 	t.Run("and from a front door filling a blank", func(t *testing.T) {

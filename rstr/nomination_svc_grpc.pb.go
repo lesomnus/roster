@@ -22,7 +22,6 @@ const (
 	NominationService_Add_FullMethodName   = "/roster.NominationService/Add"
 	NominationService_Get_FullMethodName   = "/roster.NominationService/Get"
 	NominationService_Patch_FullMethodName = "/roster.NominationService/Patch"
-	NominationService_Apply_FullMethodName = "/roster.NominationService/Apply"
 	NominationService_Erase_FullMethodName = "/roster.NominationService/Erase"
 	NominationService_List_FullMethodName  = "/roster.NominationService/List"
 	NominationService_Watch_FullMethodName = "/roster.NominationService/Watch"
@@ -38,23 +37,29 @@ type NominationServiceClient interface {
 	Get(ctx context.Context, in *NominationGetRequest, opts ...grpc.CallOption) (*Nomination, error)
 	// Patch updates an existing Nomination
 	Patch(ctx context.Context, in *NominationPatchRequest, opts ...grpc.CallOption) (*Nomination, error)
-	// Apply applies a patch document to an existing Nomination
-	Apply(ctx context.Context, in *NominationApplyRequest, opts ...grpc.CallOption) (*Nomination, error)
 	// Erase deletes a Nomination
 	Erase(ctx context.Context, in *NominationRef, opts ...grpc.CallOption) (*NominationEraseResponse, error)
 	// List reads Nominations a page at a time.
 	List(ctx context.Context, in *NominationListRequest, opts ...grpc.CallOption) (*NominationListResponse, error)
 	// Watch the Nominations this caller may see, as they are now and as they change.
 	//
-	// What arrives is **state and never a delta**, so a client converges rather
-	// than replays: it keeps what it was last told about a row and replaces it.
-	// An event it did not receive is one it does not need, since the next one
-	// about that row carries the whole of it.
+	// What arrives is **state and never a delta**: an item is the whole of a row
+	// as this caller's Get reads it when the item is sent, and a client replaces
+	// what it held of that row. An item is sent when a write touches a row the
+	// stream is about, so a row erased, or taken out of this caller's sight by a
+	// write, arrives with no value. A row that leaves this caller's sight with no
+	// write to it -- what they may see changed, not the row -- is not said, and a
+	// client goes on holding it for as long as the stream is open.
+	//
+	// A stream that cannot keep up is ended, and is not let skip: an open stream
+	// has missed nothing. One that ended has, and asking again is how it is put
+	// right, since the first message of the new one is everything that matches
+	// then; a row that stopped matching in between is in no message of either.
 	//
 	// The first message is everything that matches right now, so a client does
 	// not have to List first and race the subscription. A row may arrive twice --
 	// once in that first message and once as a change that happened while it was
-	// being read -- and that is harmless for the same reason.
+	// being read -- and that is harmless, since each is the whole row.
 	Watch(ctx context.Context, in *NominationWatchRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[NominationWatchResponse], error)
 }
 
@@ -90,16 +95,6 @@ func (c *nominationServiceClient) Patch(ctx context.Context, in *NominationPatch
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Nomination)
 	err := c.cc.Invoke(ctx, NominationService_Patch_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *nominationServiceClient) Apply(ctx context.Context, in *NominationApplyRequest, opts ...grpc.CallOption) (*Nomination, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(Nomination)
-	err := c.cc.Invoke(ctx, NominationService_Apply_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -155,23 +150,29 @@ type NominationServiceServer interface {
 	Get(context.Context, *NominationGetRequest) (*Nomination, error)
 	// Patch updates an existing Nomination
 	Patch(context.Context, *NominationPatchRequest) (*Nomination, error)
-	// Apply applies a patch document to an existing Nomination
-	Apply(context.Context, *NominationApplyRequest) (*Nomination, error)
 	// Erase deletes a Nomination
 	Erase(context.Context, *NominationRef) (*NominationEraseResponse, error)
 	// List reads Nominations a page at a time.
 	List(context.Context, *NominationListRequest) (*NominationListResponse, error)
 	// Watch the Nominations this caller may see, as they are now and as they change.
 	//
-	// What arrives is **state and never a delta**, so a client converges rather
-	// than replays: it keeps what it was last told about a row and replaces it.
-	// An event it did not receive is one it does not need, since the next one
-	// about that row carries the whole of it.
+	// What arrives is **state and never a delta**: an item is the whole of a row
+	// as this caller's Get reads it when the item is sent, and a client replaces
+	// what it held of that row. An item is sent when a write touches a row the
+	// stream is about, so a row erased, or taken out of this caller's sight by a
+	// write, arrives with no value. A row that leaves this caller's sight with no
+	// write to it -- what they may see changed, not the row -- is not said, and a
+	// client goes on holding it for as long as the stream is open.
+	//
+	// A stream that cannot keep up is ended, and is not let skip: an open stream
+	// has missed nothing. One that ended has, and asking again is how it is put
+	// right, since the first message of the new one is everything that matches
+	// then; a row that stopped matching in between is in no message of either.
 	//
 	// The first message is everything that matches right now, so a client does
 	// not have to List first and race the subscription. A row may arrive twice --
 	// once in that first message and once as a change that happened while it was
-	// being read -- and that is harmless for the same reason.
+	// being read -- and that is harmless, since each is the whole row.
 	Watch(*NominationWatchRequest, grpc.ServerStreamingServer[NominationWatchResponse]) error
 	mustEmbedUnimplementedNominationServiceServer()
 }
@@ -191,9 +192,6 @@ func (UnimplementedNominationServiceServer) Get(context.Context, *NominationGetR
 }
 func (UnimplementedNominationServiceServer) Patch(context.Context, *NominationPatchRequest) (*Nomination, error) {
 	return nil, status.Error(codes.Unimplemented, "method Patch not implemented")
-}
-func (UnimplementedNominationServiceServer) Apply(context.Context, *NominationApplyRequest) (*Nomination, error) {
-	return nil, status.Error(codes.Unimplemented, "method Apply not implemented")
 }
 func (UnimplementedNominationServiceServer) Erase(context.Context, *NominationRef) (*NominationEraseResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Erase not implemented")
@@ -279,24 +277,6 @@ func _NominationService_Patch_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
-func _NominationService_Apply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(NominationApplyRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(NominationServiceServer).Apply(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: NominationService_Apply_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(NominationServiceServer).Apply(ctx, req.(*NominationApplyRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _NominationService_Erase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(NominationRef)
 	if err := dec(in); err != nil {
@@ -362,10 +342,6 @@ var NominationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Patch",
 			Handler:    _NominationService_Patch_Handler,
-		},
-		{
-			MethodName: "Apply",
-			Handler:    _NominationService_Apply_Handler,
 		},
 		{
 			MethodName: "Erase",

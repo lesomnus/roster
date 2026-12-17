@@ -2,6 +2,7 @@ package forget
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -10,12 +11,14 @@ import (
 	"github.com/protobuf-orm/ent/dialect/sql"
 
 	"github.com/lesomnus/roster/internal/ent/apikey"
+	"github.com/lesomnus/roster/internal/ent/badge"
 	"github.com/lesomnus/roster/internal/ent/binding"
 	"github.com/lesomnus/roster/internal/ent/consent"
 	"github.com/lesomnus/roster/internal/ent/continuation"
 	"github.com/lesomnus/roster/internal/ent/credential"
 	"github.com/lesomnus/roster/internal/ent/delegation"
 	"github.com/lesomnus/roster/internal/ent/email"
+	"github.com/lesomnus/roster/internal/ent/group"
 	"github.com/lesomnus/roster/internal/ent/groupmembership"
 	"github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/lesomnus/roster/internal/ent/identity"
@@ -24,7 +27,7 @@ import (
 	"github.com/lesomnus/roster/internal/ent/phone"
 	"github.com/lesomnus/roster/internal/ent/predicate"
 	"github.com/lesomnus/roster/internal/ent/relation"
-	"github.com/lesomnus/roster/internal/ent/session"
+	"github.com/lesomnus/roster/internal/ent/role"
 	"github.com/lesomnus/roster/internal/ent/sitemembership"
 	"github.com/lesomnus/roster/internal/ent/teammembership"
 	app "github.com/lesomnus/roster/rstr"
@@ -85,13 +88,21 @@ import (
 // the transaction, and where a caller did, by the caller, whom it reaches as
 // the write's own error ([bare.Recorder]).
 //
-// It reaches them as `Internal`, with these words in it. That is the
-// generated server's: whatever a recorder answers is reported so
-// (`bare.record`), on the reasoning that a recorder keeps the trail and a
-// trail not kept is the server's fault. `NotFound` is what the same write is
+// It reaches them as `Internal`, in the generated server's words and not
+// these: *record the write by <the RPC>*. Whatever a recorder answers is
+// reported so (`bare.record`), on the reasoning that a recorder keeps the
+// trail, a trail not kept is the server's fault, and what the recorder said
+// is the store's and not the caller's to read. These words are on the
+// server's log, at `ERROR`, under `answered Internal over a cause its words
+// do not say`; in the process, the error the write answers is
+// [ErrForgottenMeanwhile] to `errors.Is`. `NotFound` is what the same write is
 // answered a moment later, when its own read finds nobody, and would be the
 // better word here; a recorder cannot say it.
 func Nobody() bare.Recorder { return nobody{} }
+
+// ErrForgottenMeanwhile is what [Nobody] refuses a write for: whoever its row
+// names was forgotten while it was being written.
+var ErrForgottenMeanwhile = errors.New("whoever this names was forgotten while it was being written, and nothing is written for somebody forgotten")
 
 type nobody struct{}
 
@@ -112,8 +123,7 @@ func (nobody) Record(ctx context.Context, s bare.Server, c bare.Change) error {
 		return err
 	}
 	if gone {
-		return fmt.Errorf("%s: whoever this names was forgotten while it was being written, and nothing is written for somebody forgotten",
-			strings.Join(of.fields(), ", "))
+		return fmt.Errorf("%s: %w", strings.Join(of.fields(), ", "), ErrForgottenMeanwhile)
 	}
 
 	return nil
@@ -156,31 +166,34 @@ func namedBy(of names, row uuid.UUID) predicate.Holder {
 }
 
 // naming is every write that names a person, by the method that makes it
-// ([bare.Change.By]): an `Add` of each kind keyed to a holder, and the two
-// writes that move a nomination's `acts_as`, which is the only such edge
-// that is not fixed when its row is made.
+// ([bare.Change.By]): an `Add` of each kind keyed to a holder that a server
+// adds, and the `Patch` that moves a nomination's `acts_as`, which is the
+// only such edge that is not fixed when its row is made. A session is keyed
+// to a holder and has no `Add`: its store writes it through ent, past every
+// recorder (`server/session`).
 //
 // Written out, for [subjects]' reason, and held to the schema by a test; see
 // [Nobody]. A consent is here though a forget leaves it: one that is there is
 // kept past its account, and one is not begun for somebody who is nobody.
 var naming = map[string]names{
-	app.ApiKeyService_Add_FullMethodName:          {apikey.Table, []string{apikey.HolderColumn}},
-	app.BindingService_Add_FullMethodName:         {binding.Table, []string{binding.HolderColumn}},
+	app.ApiKeyService_Add_FullMethodName:          {apikey.Table, []string{apikey.HolderColumn, apikey.AppColumn}},
+	app.BadgeService_Add_FullMethodName:           {badge.Table, []string{badge.HolderColumn}},
+	app.BindingService_Add_FullMethodName:         {binding.Table, []string{binding.HolderColumn, binding.AppColumn}},
 	app.ConsentService_Add_FullMethodName:         {consent.Table, []string{consent.HolderColumn}},
 	app.ContinuationService_Add_FullMethodName:    {continuation.Table, []string{continuation.HolderColumn}},
 	app.CredentialService_Add_FullMethodName:      {credential.Table, []string{credential.HolderColumn}},
 	app.DelegationService_Add_FullMethodName:      {delegation.Table, []string{delegation.HolderColumn}},
 	app.EmailService_Add_FullMethodName:           {email.Table, []string{email.HolderColumn}},
+	app.GroupService_Add_FullMethodName:           {group.Table, []string{group.AppColumn}},
 	app.GroupMembershipService_Add_FullMethodName: {groupmembership.Table, []string{groupmembership.HolderColumn}},
 	app.IdentityService_Add_FullMethodName:        {identity.Table, []string{identity.HolderColumn}},
 	app.LinkService_Add_FullMethodName:            {link.Table, []string{link.HolderColumn}},
 	app.PhoneService_Add_FullMethodName:           {phone.Table, []string{phone.HolderColumn}},
 	app.RelationService_Add_FullMethodName:        {relation.Table, []string{relation.HolderColumn, relation.OtherColumn}},
-	app.SessionService_Add_FullMethodName:         {session.Table, []string{session.HolderColumn}},
+	app.RoleService_Add_FullMethodName:            {role.Table, []string{role.AppColumn}},
 	app.SiteMembershipService_Add_FullMethodName:  {sitemembership.Table, []string{sitemembership.HolderColumn}},
 	app.TeamMembershipService_Add_FullMethodName:  {teammembership.Table, []string{teammembership.HolderColumn}},
 
 	app.NominationService_Add_FullMethodName:   {nomination.Table, []string{nomination.ActsAsColumn}},
 	app.NominationService_Patch_FullMethodName: {nomination.Table, []string{nomination.ActsAsColumn}},
-	app.NominationService_Apply_FullMethodName: {nomination.Table, []string{nomination.ActsAsColumn}},
 }

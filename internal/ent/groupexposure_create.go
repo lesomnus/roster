@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/group"
-	"github.com/lesomnus/roster/internal/ent/groupexposure"
+	entgroup "github.com/lesomnus/roster/internal/ent/group"
+	entgroupexposure "github.com/lesomnus/roster/internal/ent/groupexposure"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -163,11 +163,11 @@ func (_c *GroupExposureCreate) sqlSave(ctx context.Context) (*GroupExposure, err
 func (_c *GroupExposureCreate) createSpec() (*GroupExposure, *sqlgraph.CreateSpec) {
 	var (
 		_node = &GroupExposure{config: _c.config}
-		_spec = sqlgraph.NewCreateSpec(groupexposure.Table, sqlgraph.NewFieldSpec(groupexposure.FieldId, field.TypeUuid))
+		_spec = sqlgraph.NewCreateSpec(entgroupexposure.Table, sqlgraph.NewFieldSpec(entgroupexposure.FieldId, field.TypeUuid))
 	)
 	if _c.stored != nil {
 		_stored := &GroupExposure{config: _c.config}
-		_spec.Returning = groupexposure.Columns
+		_spec.Returning = entgroupexposure.Columns
 		_spec.ScanValues = _stored.scanValues
 		_spec.Assign = func(columns []string, values []any) error {
 			if err := _stored.assignValues(columns, values); err != nil {
@@ -182,30 +182,30 @@ func (_c *GroupExposureCreate) createSpec() (*GroupExposure, *sqlgraph.CreateSpe
 		_spec.Id.Value = &id
 	}
 	if value, ok := _c.mutation.GetClient(); ok {
-		_spec.SetField(groupexposure.FieldClient, field.TypeString, value)
+		_spec.SetField(entgroupexposure.FieldClient, field.TypeString, value)
 		_node.Client = value
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
-		_spec.SetField(groupexposure.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entgroupexposure.FieldDateUpdated, field.TypeTime, value)
 		_node.DateUpdated = value
 	}
 	if value, ok := _c.mutation.DateErased(); ok {
-		_spec.SetField(groupexposure.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entgroupexposure.FieldDateErased, field.TypeTime, value)
 		_node.DateErased = &value
 	}
 	if value, ok := _c.mutation.DateCreated(); ok {
-		_spec.SetField(groupexposure.FieldDateCreated, field.TypeTime, value)
+		_spec.SetField(entgroupexposure.FieldDateCreated, field.TypeTime, value)
 		_node.DateCreated = value
 	}
 	if nodes := _c.mutation.GroupIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   groupexposure.GroupTable,
-			Columns: []string{groupexposure.GroupColumn},
+			Table:   entgroupexposure.GroupTable,
+			Columns: []string{entgroupexposure.GroupColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(group.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entgroup.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {

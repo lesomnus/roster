@@ -9,9 +9,10 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/role"
-	"github.com/lesomnus/roster/internal/ent/site"
-	"github.com/lesomnus/roster/internal/ent/tenant"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
+	entrole "github.com/lesomnus/roster/internal/ent/role"
+	entsite "github.com/lesomnus/roster/internal/ent/site"
+	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/protobuf-orm/ent"
 	"github.com/protobuf-orm/ent/dialect/sql"
 )
@@ -41,6 +42,8 @@ type Role struct {
 	TenantId uuid.UUID `json:"tenant_id,omitempty"`
 	// SiteId holds the value of the "site_id" field.
 	SiteId uuid.UUID `json:"site_id,omitempty"`
+	// AppId holds the value of the "app_id" field.
+	AppId uuid.UUID `json:"app_id,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the RoleQuery when eager-loading is set.
 	Edges        RoleEdges `json:"edges"`
@@ -53,9 +56,11 @@ type RoleEdges struct {
 	Tenant *Tenant `json:"tenant,omitempty"`
 	// Site holds the value of the site edge.
 	Site *Site `json:"site,omitempty"`
+	// App holds the value of the app edge.
+	App *Holder `json:"app,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [2]bool
+	loadedTypes [3]bool
 }
 
 // TenantOrErr returns the Tenant value or an error if the edge
@@ -64,7 +69,7 @@ func (e RoleEdges) TenantOrErr() (*Tenant, error) {
 	if e.Tenant != nil {
 		return e.Tenant, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: tenant.Label}
+		return nil, &NotFoundError{label: enttenant.Label}
 	}
 	return nil, &NotLoadedError{edge: "tenant"}
 }
@@ -75,9 +80,20 @@ func (e RoleEdges) SiteOrErr() (*Site, error) {
 	if e.Site != nil {
 		return e.Site, nil
 	} else if e.loadedTypes[1] {
-		return nil, &NotFoundError{label: site.Label}
+		return nil, &NotFoundError{label: entsite.Label}
 	}
 	return nil, &NotLoadedError{edge: "site"}
+}
+
+// AppOrErr returns the App value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e RoleEdges) AppOrErr() (*Holder, error) {
+	if e.App != nil {
+		return e.App, nil
+	} else if e.loadedTypes[2] {
+		return nil, &NotFoundError{label: entholder.Label}
+	}
+	return nil, &NotLoadedError{edge: "app"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -85,15 +101,15 @@ func (*Role) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case role.FieldLabels, role.FieldMethods:
+		case entrole.FieldLabels, entrole.FieldMethods:
 			values[i] = new([]byte)
-		case role.FieldAlias, role.FieldName, role.FieldDesc:
+		case entrole.FieldAlias, entrole.FieldName, entrole.FieldDesc:
 			values[i] = new(sql.NullString)
-		case role.FieldDateUpdated, role.FieldDateErased, role.FieldDateCreated:
+		case entrole.FieldDateUpdated, entrole.FieldDateErased, entrole.FieldDateCreated:
 			values[i] = new(sql.NullTime)
-		case role.FieldSiteId:
+		case entrole.FieldSiteId, entrole.FieldAppId:
 			values[i] = new(sql.Null[uuid.UUID])
-		case role.FieldId, role.FieldTenantId:
+		case entrole.FieldId, entrole.FieldTenantId:
 			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -110,31 +126,31 @@ func (_m *Role) assignValues(columns []string, values []any) error {
 	}
 	for i := range columns {
 		switch columns[i] {
-		case role.FieldId:
+		case entrole.FieldId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value != nil {
 				_m.Id = *value
 			}
-		case role.FieldAlias:
+		case entrole.FieldAlias:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field alias", values[i])
 			} else if value.Valid {
 				_m.Alias = value.String
 			}
-		case role.FieldName:
+		case entrole.FieldName:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field name", values[i])
 			} else if value.Valid {
 				_m.Name = value.String
 			}
-		case role.FieldDesc:
+		case entrole.FieldDesc:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field desc", values[i])
 			} else if value.Valid {
 				_m.Desc = value.String
 			}
-		case role.FieldLabels:
+		case entrole.FieldLabels:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field labels", values[i])
 			} else if value != nil && len(*value) > 0 {
@@ -142,7 +158,7 @@ func (_m *Role) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field labels: %w", err)
 				}
 			}
-		case role.FieldMethods:
+		case entrole.FieldMethods:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field methods", values[i])
 			} else if value != nil && len(*value) > 0 {
@@ -150,36 +166,42 @@ func (_m *Role) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field methods: %w", err)
 				}
 			}
-		case role.FieldDateUpdated:
+		case entrole.FieldDateUpdated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_updated", values[i])
 			} else if value.Valid {
 				_m.DateUpdated = value.Time
 			}
-		case role.FieldDateErased:
+		case entrole.FieldDateErased:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_erased", values[i])
 			} else if value.Valid {
 				_m.DateErased = new(time.Time)
 				*_m.DateErased = value.Time
 			}
-		case role.FieldDateCreated:
+		case entrole.FieldDateCreated:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field date_created", values[i])
 			} else if value.Valid {
 				_m.DateCreated = value.Time
 			}
-		case role.FieldTenantId:
+		case entrole.FieldTenantId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field tenant_id", values[i])
 			} else if value != nil {
 				_m.TenantId = *value
 			}
-		case role.FieldSiteId:
+		case entrole.FieldSiteId:
 			if value, ok := values[i].(*sql.Null[uuid.UUID]); !ok {
 				return fmt.Errorf("unexpected type %T for field site_id", values[i])
 			} else if value.Valid {
 				_m.SiteId = value.V
+			}
+		case entrole.FieldAppId:
+			if value, ok := values[i].(*sql.Null[uuid.UUID]); !ok {
+				return fmt.Errorf("unexpected type %T for field app_id", values[i])
+			} else if value.Valid {
+				_m.AppId = value.V
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -202,6 +224,11 @@ func (_m *Role) QueryTenant() *TenantQuery {
 // QuerySite queries the "site" edge of the Role entity.
 func (_m *Role) QuerySite() *SiteQuery {
 	return NewRoleClient(_m.config).QuerySite(_m)
+}
+
+// QueryApp queries the "app" edge of the Role entity.
+func (_m *Role) QueryApp() *HolderQuery {
+	return NewRoleClient(_m.config).QueryApp(_m)
 }
 
 // Update returns a builder for updating this Role.
@@ -258,6 +285,9 @@ func (_m *Role) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("site_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.SiteId))
+	builder.WriteString(", ")
+	builder.WriteString("app_id=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AppId))
 	builder.WriteByte(')')
 	return builder.String()
 }

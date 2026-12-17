@@ -19,11 +19,11 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/link.proto.
  */
 export const file_app_link: GenFile = /*@__PURE__*/
-  fileDesc("Cg5hcHAvbGluay5wcm90bxIGcm9zdGVyIr4ECgRMaW5rEhcKAmlkGAEgASgMQgvqghYHEEAoAYIBABImCgZob2xkZXIYAiABKAsyDi5yb3N0ZXIuSG9sZGVyQgbyghYCQAESJgoFZW1haWwYDCABKAsyDS5yb3N0ZXIuRW1haWxCCPKCFgQ4AUABEhgKAmF0GAggASgJQgzqghYCQAGqwRYCGAASHQoFbGVhdmUYECABKAhCDuqCFgpAAYIBBWZhbHNlEh4KBnNlY3JldBgJIAEoDEIO6oIWBDABQAGqwRYCCAESHAoGaXNzdWVyGAogASgMQgzqghYCQAGqwRYCGAASOgoMZGF0ZV9leHBpcmVzGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEII6oIWBDgBQAESOQoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA4oBABI4CgtkYXRlX2VyYXNlZBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOSAQASOwoMZGF0ZV9jcmVhdGVkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIJ6oIWBUABggEAOmjK/BUmEgIQARogEgRwYWdlGhAKDGRhdGVfY3JlYXRlZBAPGgYKAmlkEAGKuxY6CBcyJQoQCg4KDGRhdGVfY3JlYXRlZAoGCgQKAmlkGgUKA3JlZiAUKGQiDwoNaG9sZGVyLnRlbmFudEImWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RykgMCCAJiCGVkaXRpb25zcOgH", [file_roster_payday_holder, file_app_email, file_google_protobuf_timestamp, file_orm, file_payday]);
+  fileDesc("Cg5hcHAvbGluay5wcm90bxIGcm9zdGVyIqMFCgRMaW5rEhcKAmlkGAEgASgMQgvqghYHEEAoAYIBABImCgZob2xkZXIYAiABKAsyDi5yb3N0ZXIuSG9sZGVyQgbyghYCQAESJgoFZW1haWwYDCABKAsyDS5yb3N0ZXIuRW1haWxCCPKCFgQ4AUABEhgKAmF0GAggASgJQgzqghYCQAGqwRYCGAASHQoFbGVhdmUYECABKAhCDuqCFgpAAYIBBWZhbHNlEh4KBmludml0ZRgRIAEoCEIO6oIWCkABggEFZmFsc2USHgoGc2VjcmV0GAkgASgMQg7qghYEMAFAAarBFgIIARIfCglpc3N1ZWRfdG8YCiABKAxCDOqCFgJAAarBFgIYABI6CgxkYXRlX2V4cGlyZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgjqghYEOAFAARI5CgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDigEAEjgKC2RhdGVfZXJhc2VkGA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA5IBABI7CgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgnqghYFQAGCAQA6qQHK/BVdEgmCAQCKAQCaAQAaIBIEcGFnZRoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABGi4SBmhvbGRlchoKCgZob2xkZXIQAhoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABirsWRAgXMi8KEAoOCgxkYXRlX2NyZWF0ZWQKBgoECgJpZBoFCgNyZWYaCAoGaG9sZGVyIBQoZCIPCg1ob2xkZXIudGVuYW50QiZaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHKSAwIIAmIIZWRpdGlvbnNw6Ac", [file_roster_payday_holder, file_app_email, file_google_protobuf_timestamp, file_orm, file_payday]);
 
 /**
  * Link is a way in that roster mints and somebody else delivers -- or, for two
- * of its four kinds, a proof of a mailbox that lets nobody in: an address
+ * of its five kinds, a proof of a mailbox that lets nobody in: an address
  * confirmed (`email`), and an account deleted (`leave`).
  *
  * A magic link, and the machine behind a recovery: *a single-use opaque nonce
@@ -72,7 +72,7 @@ export type Link = Message<"roster.Link"> & {
 
   /**
    * The address this link is about, when it is a **verification** and not a
-   * way in: `Email.Verify` mints one for a row, `Email.Confirm` spends it and
+   * way in: `Email.Claim` mints one for a row, `Email.Confirm` spends it and
    * stamps that row's `date_verified`, and mints no delegation -- a link that
    * proves an address is worth strictly less than one that signs somebody in.
    * Unset for the recovery links `Vouch.Link` mints, which are about the
@@ -90,12 +90,13 @@ export type Link = Message<"roster.Link"> & {
    *
    * # The third kind, and what tells it from the other two
    *
-   * A recovery link is bound to its **issuer** -- the app that asked for it
-   * spends it (`issuer`, below) -- and ends in a delegation for that app. This
-   * one is the opposite on both counts, deliberately: it is minted by one
-   * caller and spent by a browser at roster's own console, where there is no
-   * key to bind to, so what it is bound to instead is **where** -- the tenant's
-   * own name, resolved the way every sign-in at that console is (`cmd.Hosted`).
+   * A recovery link is bound to the caller it was **issued to** -- the app that
+   * asked for it spends it (`issued_to`, below) -- and ends in a delegation for
+   * that app. This one is the opposite on both counts, deliberately: it is
+   * minted by one caller and spent by a browser at roster's own console, where
+   * there is no key to bind to, so what it is bound to instead is **where** --
+   * the tenant's own name, resolved the way every sign-in at that console is
+   * (`cmd.Hosted`).
    * And it ends in roster's own session, which is why a tenant with no
    * passwords may have one minted: nothing about it hands over a password.
    *
@@ -143,6 +144,40 @@ export type Link = Message<"roster.Link"> & {
   leave: boolean;
 
   /**
+   * Whether this link is an **invitation**: the fifth kind,
+   * `HolderService.Invite`'s, minted for somebody with no way in yet and
+   * spent by `Vouch.Redeem`.
+   *
+   * # Bound to the tenant, and not to who asked
+   *
+   * `issued_to` is whoever asked, as on every link, for the trail; and it is
+   * not what binds it. Who mints one is an administrator or a product, and who
+   * spends it is the front door the person opens it at, so it is spent by any
+   * caller of the person's own tenant that holds `Redeem`, and a caller of
+   * another tenant -- the deployment's own bare key among them, which is of
+   * none -- is answered as for a token that is none.
+   *
+   * # Not single use
+   *
+   * Spending it erases nothing. It is good until they have a way in -- an
+   * account connected, a password, a key: asked again at each spend, and one
+   * who has is a dead link -- or until it runs out, so that somebody who opened
+   * it on a telephone and closed it can open it again at a desk. What that
+   * means is said plainly: until then whoever holds the link is that person,
+   * which is so of it before its first use too. A second invitation of the
+   * same person erases the first.
+   *
+   * Every other door refuses it -- `Vouch.Redeem` for any other kind, the
+   * user console's `SpendAt`, `Vouch.Leave` and `Email.Confirm` -- and
+   * `Vouch.Redeem` reads it before it reads `issued_to`.
+   *
+   * False by default, which is every link minted before the kind existed.
+   *
+   * @generated from field: bool invite = 17;
+   */
+  invite: boolean;
+
+  /**
    * The verifier, never the link -- the shape `ApiKey` argued and every
    * short-lived thing here has repeated: 256 bits from `crypto/rand` have no
    * dictionary, so the hash is fast and unsalted, and it is also how the row is
@@ -165,9 +200,14 @@ export type Link = Message<"roster.Link"> & {
    *
    * Not personal: a key's identifier, as bytes.
    *
-   * @generated from field: bytes issuer = 10;
+   * Empty on an invitation the deployment made itself -- a command at the
+   * box, or a `TenantService/Provision` -- which no caller asked for: it is
+   * then nobody's to spend by this column, and an invitation is spent by its
+   * tenant and not by this column anyway (`invite`, above).
+   *
+   * @generated from field: bytes issued_to = 10;
    */
-  issuer: Uint8Array;
+  issuedTo: Uint8Array;
 
   /**
    * When it stops working, and there is no such thing as one that does not.
@@ -175,9 +215,9 @@ export type Link = Message<"roster.Link"> & {
    * Nullable because the generator has no way to say required -- D6, and F3 is
    * open -- so an absent one is refused on read rather than read as forever.
    *
-   * @generated from field: google.protobuf.Timestamp date_expires = 11;
+   * @generated from field: google.protobuf.Timestamp date_expired = 11;
    */
-  dateExpires?: Timestamp | undefined;
+  dateExpired?: Timestamp | undefined;
 
   /**
    * @generated from field: google.protobuf.Timestamp date_updated = 13;
@@ -203,8 +243,9 @@ export type Link = Message<"roster.Link"> & {
    * was read, the first of two recovery links asked for outlived the second
    * being followed, and replaced the password it had handed over.
    *
-   * It ends the three kinds that act for the person: a recovery, a hand into
-   * the user console (`at`) and a departure (`leave`). Not a verification
+   * It ends the four kinds that act for the person: a recovery, a hand into
+   * the user console (`at`), a departure (`leave`) and an invitation
+   * (`invite`). Not a verification
    * (`email`), which signs nobody in and hands nothing over: somebody who
    * changed their password a minute ago still reads their mailbox. What ends
    * that one is what ends every kind -- whoever it is for erased or

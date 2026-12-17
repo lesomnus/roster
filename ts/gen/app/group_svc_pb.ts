@@ -10,8 +10,9 @@ import type { SiteRef, SiteSelect } from "./site_svc_pb.js";
 import { file_app_site_svc_g } from "./site_svc_pb.js";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import type { Patch } from "../patch/patch_pb.js";
-import { file_patch_patch } from "../patch/patch_pb.js";
+import { file_orm } from "../orm_pb.js";
+import type { HolderRef, HolderSelect } from "../roster/payday/holder_svc_pb.js";
+import { file_roster_payday_holder_svc_g } from "../roster/payday/holder_svc_pb.js";
 import type { TenantRef, TenantSelect } from "../roster/payday/tenant_svc_pb.js";
 import { file_roster_payday_tenant_svc_g } from "../roster/payday/tenant_svc_pb.js";
 import type { Message } from "@bufbuild/protobuf";
@@ -20,7 +21,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/group_svc.g.proto.
  */
 export const file_app_group_svc_g: GenFile = /*@__PURE__*/
-  fileDesc("ChVhcHAvZ3JvdXBfc3ZjLmcucHJvdG8SBnJvc3RlciK1AgoPR3JvdXBBZGRSZXF1ZXN0EgoKAmlkGAEgASgMEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSHQoEc2l0ZRgDIAEoCzIPLnJvc3Rlci5TaXRlUmVmEhQKBWFsaWFzGAQgASgJQgWqAQIIAhITCgRuYW1lGAUgASgJQgWqAQIIAhITCgRkZXNjGAYgASgJQgWqAQIIAhIzCgZsYWJlbHMYByADKAsyIy5yb3N0ZXIuR3JvdXBBZGRSZXF1ZXN0LkxhYmVsc0VudHJ5EjAKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJVCg9Hcm91cEdldFJlcXVlc3QSHQoDcmVmGAEgASgLMhAucm9zdGVyLkdyb3VwUmVmEiMKBnNlbGVjdBgCIAEoCzITLnJvc3Rlci5Hcm91cFNlbGVjdCJHCghHcm91cFJlZhIMCgJpZBgBIAEoDEgAEiYKBHNsdWcYBCABKAsyFi5yb3N0ZXIuR3JvdXBSZWZCeVNsdWdIAEIFCgNrZXkiQgoOR3JvdXBSZWZCeVNsdWcSDQoFYWxpYXMYBCABKAkSIQoGdGVuYW50GAIgASgLMhEucm9zdGVyLlRlbmFudFJlZiLeAQoLR3JvdXBTZWxlY3QSCwoDYWxsGAEgASgIEiQKBnRlbmFudBgCIAEoCzIULnJvc3Rlci5UZW5hbnRTZWxlY3QSIAoEc2l0ZRgDIAEoCzISLnJvc3Rlci5TaXRlU2VsZWN0Eg0KBWFsaWFzGAQgASgIEgwKBG5hbWUYBSABKAgSDAoEZGVzYxgGIAEoCBIOCgZsYWJlbHMYByABKAgSFAoMZGF0ZV91cGRhdGVkGA0gASgIEhMKC2RhdGVfZXJhc2VkGA4gASgIEhQKDGRhdGVfY3JlYXRlZBgPIAEoCCKRAgoRR3JvdXBQYXRjaFJlcXVlc3QSHQoDcmVmGAEgASgLMhAucm9zdGVyLkdyb3VwUmVmEg0KBWFsaWFzGAggASgJEgwKBG5hbWUYCiABKAkSDAoEZGVzYxgMIAEoCRI1CgZsYWJlbHMYDiADKAsyJS5yb3N0ZXIuR3JvdXBQYXRjaFJlcXVlc3QuTGFiZWxzRW50cnkSMAoMZGF0ZV91cGRhdGVkGBogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIaChJkYXRlX3VwZGF0ZWRfZm9yY2UYGyABKAgaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJPChFHcm91cEFwcGx5UmVxdWVzdBIdCgNyZWYYASABKAsyEC5yb3N0ZXIuR3JvdXBSZWYSGwoFcGF0Y2gYAiABKAsyDC5wYXRjaC5QYXRjaCIkChJHcm91cEVyYXNlUmVzcG9uc2USDgoGZXJhc2VkGAEgASgIInsKEEdyb3VwTGlzdFJlcXVlc3QSJAoHZmlsdGVycxgBIAMoCzITLnJvc3Rlci5Hcm91cEZpbHRlchITCgRzaXplGAIgASgFQgWqAQIIAhIUCgVhZnRlchgDIAEoCUIFqgECCAISFgoHcmV2ZXJzZRgEIAEoCEIFqgECCAIiRgoRR3JvdXBMaXN0UmVzcG9uc2USHAoFaXRlbXMYASADKAsyDS5yb3N0ZXIuR3JvdXASEwoEbmV4dBgCIAEoCUIFqgECCAIibgoLR3JvdXBGaWx0ZXISHQoDcmVmGAEgASgLMhAucm9zdGVyLkdyb3VwUmVmEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSHQoEc2l0ZRgDIAEoCzIPLnJvc3Rlci5TaXRlUmVmIoEBChJHcm91cFVwZGF0ZVJlcXVlc3QSHQoDcmVmGAEgASgLMhAucm9zdGVyLkdyb3VwUmVmEjAKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEbmFtZRgFIAEoCRIMCgRkZXNjGAYgASgJIo8BChdHcm91cEV4cG9zdXJlQWRkUmVxdWVzdBIKCgJpZBgBIAEoDBIfCgVncm91cBgCIAEoCzIQLnJvc3Rlci5Hcm91cFJlZhIVCgZjbGllbnQYCCABKAlCBaoBAggCEjAKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAibQoXR3JvdXBFeHBvc3VyZUdldFJlcXVlc3QSJQoDcmVmGAEgASgLMhgucm9zdGVyLkdyb3VwRXhwb3N1cmVSZWYSKwoGc2VsZWN0GAIgASgLMhsucm9zdGVyLkdyb3VwRXhwb3N1cmVTZWxlY3QiXQoQR3JvdXBFeHBvc3VyZVJlZhIMCgJpZBgBIAEoDEgAEjQKB2NhcnJpZWQYAiABKAsyIS5yb3N0ZXIuR3JvdXBFeHBvc3VyZVJlZkJ5Q2FycmllZEgAQgUKA2tleSJMChlHcm91cEV4cG9zdXJlUmVmQnlDYXJyaWVkEh8KBWdyb3VwGAIgASgLMhAucm9zdGVyLkdyb3VwUmVmEg4KBmNsaWVudBgIIAEoCSKXAQoTR3JvdXBFeHBvc3VyZVNlbGVjdBILCgNhbGwYASABKAgSIgoFZ3JvdXAYAiABKAsyEy5yb3N0ZXIuR3JvdXBTZWxlY3QSDgoGY2xpZW50GAggASgIEhQKDGRhdGVfdXBkYXRlZBgNIAEoCBITCgtkYXRlX2VyYXNlZBgOIAEoCBIUCgxkYXRlX2NyZWF0ZWQYDyABKAgikAEKGUdyb3VwRXhwb3N1cmVQYXRjaFJlcXVlc3QSJQoDcmVmGAEgASgLMhgucm9zdGVyLkdyb3VwRXhwb3N1cmVSZWYSMAoMZGF0ZV91cGRhdGVkGBogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIaChJkYXRlX3VwZGF0ZWRfZm9yY2UYGyABKAgiXwoZR3JvdXBFeHBvc3VyZUFwcGx5UmVxdWVzdBIlCgNyZWYYASABKAsyGC5yb3N0ZXIuR3JvdXBFeHBvc3VyZVJlZhIbCgVwYXRjaBgCIAEoCzIMLnBhdGNoLlBhdGNoIiwKGkdyb3VwRXhwb3N1cmVFcmFzZVJlc3BvbnNlEg4KBmVyYXNlZBgBIAEoCCKLAQoYR3JvdXBFeHBvc3VyZUxpc3RSZXF1ZXN0EiwKB2ZpbHRlcnMYASADKAsyGy5yb3N0ZXIuR3JvdXBFeHBvc3VyZUZpbHRlchITCgRzaXplGAIgASgFQgWqAQIIAhIUCgVhZnRlchgDIAEoCUIFqgECCAISFgoHcmV2ZXJzZRgEIAEoCEIFqgECCAIiVgoZR3JvdXBFeHBvc3VyZUxpc3RSZXNwb25zZRIkCgVpdGVtcxgBIAMoCzIVLnJvc3Rlci5Hcm91cEV4cG9zdXJlEhMKBG5leHQYAiABKAlCBaoBAggCIl0KE0dyb3VwRXhwb3N1cmVGaWx0ZXISJQoDcmVmGAEgASgLMhgucm9zdGVyLkdyb3VwRXhwb3N1cmVSZWYSHwoFZ3JvdXAYAiABKAsyEC5yb3N0ZXIuR3JvdXBSZWYy+wIKDEdyb3VwU2VydmljZRItCgNBZGQSFy5yb3N0ZXIuR3JvdXBBZGRSZXF1ZXN0Gg0ucm9zdGVyLkdyb3VwEi0KA0dldBIXLnJvc3Rlci5Hcm91cEdldFJlcXVlc3QaDS5yb3N0ZXIuR3JvdXASMQoFUGF0Y2gSGS5yb3N0ZXIuR3JvdXBQYXRjaFJlcXVlc3QaDS5yb3N0ZXIuR3JvdXASMQoFQXBwbHkSGS5yb3N0ZXIuR3JvdXBBcHBseVJlcXVlc3QaDS5yb3N0ZXIuR3JvdXASNQoFRXJhc2USEC5yb3N0ZXIuR3JvdXBSZWYaGi5yb3N0ZXIuR3JvdXBFcmFzZVJlc3BvbnNlEjsKBExpc3QSGC5yb3N0ZXIuR3JvdXBMaXN0UmVxdWVzdBoZLnJvc3Rlci5Hcm91cExpc3RSZXNwb25zZRIzCgZVcGRhdGUSGi5yb3N0ZXIuR3JvdXBVcGRhdGVSZXF1ZXN0Gg0ucm9zdGVyLkdyb3VwMq4DChRHcm91cEV4cG9zdXJlU2VydmljZRI9CgNBZGQSHy5yb3N0ZXIuR3JvdXBFeHBvc3VyZUFkZFJlcXVlc3QaFS5yb3N0ZXIuR3JvdXBFeHBvc3VyZRI9CgNHZXQSHy5yb3N0ZXIuR3JvdXBFeHBvc3VyZUdldFJlcXVlc3QaFS5yb3N0ZXIuR3JvdXBFeHBvc3VyZRJBCgVQYXRjaBIhLnJvc3Rlci5Hcm91cEV4cG9zdXJlUGF0Y2hSZXF1ZXN0GhUucm9zdGVyLkdyb3VwRXhwb3N1cmUSQQoFQXBwbHkSIS5yb3N0ZXIuR3JvdXBFeHBvc3VyZUFwcGx5UmVxdWVzdBoVLnJvc3Rlci5Hcm91cEV4cG9zdXJlEkUKBUVyYXNlEhgucm9zdGVyLkdyb3VwRXhwb3N1cmVSZWYaIi5yb3N0ZXIuR3JvdXBFeHBvc3VyZUVyYXNlUmVzcG9uc2USSwoETGlzdBIgLnJvc3Rlci5Hcm91cEV4cG9zdXJlTGlzdFJlcXVlc3QaIS5yb3N0ZXIuR3JvdXBFeHBvc3VyZUxpc3RSZXNwb25zZUIhWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RyYghlZGl0aW9uc3DoBw", [file_app_group, file_app_site_svc_g, file_google_protobuf_timestamp, file_patch_patch, file_roster_payday_tenant_svc_g]);
+  fileDesc("ChVhcHAvZ3JvdXBfc3ZjLmcucHJvdG8SBnJvc3RlciLdAgoPR3JvdXBBZGRSZXF1ZXN0EhIKAmlkGAEgASgMQgbqghYCEEASIQoGdGVuYW50GAIgASgLMhEucm9zdGVyLlRlbmFudFJlZhIdCgRzaXRlGAMgASgLMg8ucm9zdGVyLlNpdGVSZWYSFAoFYWxpYXMYBCABKAlCBaoBAggCEhMKBG5hbWUYBSABKAlCBaoBAggCEhMKBGRlc2MYBiABKAlCBaoBAggCEjMKBmxhYmVscxgHIAMoCzIjLnJvc3Rlci5Hcm91cEFkZFJlcXVlc3QuTGFiZWxzRW50cnkSHgoDYXBwGAggASgLMhEucm9zdGVyLkhvbGRlclJlZhIwCgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wGi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiVQoPR3JvdXBHZXRSZXF1ZXN0Eh0KA3JlZhgBIAEoCzIQLnJvc3Rlci5Hcm91cFJlZhIjCgZzZWxlY3QYAiABKAsyEy5yb3N0ZXIuR3JvdXBTZWxlY3QiTwoIR3JvdXBSZWYSFAoCaWQYASABKAxCBuqCFgIQQEgAEiYKBHNsdWcYBCABKAsyFi5yb3N0ZXIuR3JvdXBSZWZCeVNsdWdIAEIFCgNrZXkiQgoOR3JvdXBSZWZCeVNsdWcSDQoFYWxpYXMYBCABKAkSIQoGdGVuYW50GAIgASgLMhEucm9zdGVyLlRlbmFudFJlZiKBAgoLR3JvdXBTZWxlY3QSCwoDYWxsGAEgASgIEiQKBnRlbmFudBgCIAEoCzIULnJvc3Rlci5UZW5hbnRTZWxlY3QSIAoEc2l0ZRgDIAEoCzISLnJvc3Rlci5TaXRlU2VsZWN0Eg0KBWFsaWFzGAQgASgIEgwKBG5hbWUYBSABKAgSDAoEZGVzYxgGIAEoCBIOCgZsYWJlbHMYByABKAgSIQoDYXBwGAggASgLMhQucm9zdGVyLkhvbGRlclNlbGVjdBIUCgxkYXRlX3VwZGF0ZWQYDSABKAgSEwoLZGF0ZV9lcmFzZWQYDiABKAgSFAoMZGF0ZV9jcmVhdGVkGA8gASgIIpECChFHcm91cFBhdGNoUmVxdWVzdBIdCgNyZWYYASABKAsyEC5yb3N0ZXIuR3JvdXBSZWYSDQoFYWxpYXMYCCABKAkSDAoEbmFtZRgKIAEoCRIMCgRkZXNjGAwgASgJEjUKBmxhYmVscxgOIAMoCzIlLnJvc3Rlci5Hcm91cFBhdGNoUmVxdWVzdC5MYWJlbHNFbnRyeRIwCgxkYXRlX3VwZGF0ZWQYGiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmRhdGVfdXBkYXRlZF9mb3JjZRgbIAEoCBotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIiQKEkdyb3VwRXJhc2VSZXNwb25zZRIOCgZlcmFzZWQYASABKAgioAEKEEdyb3VwTGlzdFJlcXVlc3QSJAoHZmlsdGVycxgBIAMoCzITLnJvc3Rlci5Hcm91cEZpbHRlchITCgRzaXplGAIgASgFQgWqAQIIAhIUCgVhZnRlchgDIAEoCUIFqgECCAISFgoHcmV2ZXJzZRgEIAEoCEIFqgECCAISIwoGc2VsZWN0GAYgASgLMhMucm9zdGVyLkdyb3VwU2VsZWN0IkYKEUdyb3VwTGlzdFJlc3BvbnNlEhwKBWl0ZW1zGAEgAygLMg0ucm9zdGVyLkdyb3VwEhMKBG5leHQYAiABKAlCBaoBAggCIo4BCgtHcm91cEZpbHRlchIdCgNyZWYYASABKAsyEC5yb3N0ZXIuR3JvdXBSZWYSIQoGdGVuYW50GAIgASgLMhEucm9zdGVyLlRlbmFudFJlZhIdCgRzaXRlGAMgASgLMg8ucm9zdGVyLlNpdGVSZWYSHgoDYXBwGAQgASgLMhEucm9zdGVyLkhvbGRlclJlZiKBAQoSR3JvdXBVcGRhdGVSZXF1ZXN0Eh0KA3JlZhgBIAEoCzIQLnJvc3Rlci5Hcm91cFJlZhIwCgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBG5hbWUYBSABKAkSDAoEZGVzYxgGIAEoCSKXAQoXR3JvdXBFeHBvc3VyZUFkZFJlcXVlc3QSEgoCaWQYASABKAxCBuqCFgIQQBIfCgVncm91cBgCIAEoCzIQLnJvc3Rlci5Hcm91cFJlZhIVCgZjbGllbnQYCCABKAlCBaoBAggCEjAKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAibQoXR3JvdXBFeHBvc3VyZUdldFJlcXVlc3QSJQoDcmVmGAEgASgLMhgucm9zdGVyLkdyb3VwRXhwb3N1cmVSZWYSKwoGc2VsZWN0GAIgASgLMhsucm9zdGVyLkdyb3VwRXhwb3N1cmVTZWxlY3QiZQoQR3JvdXBFeHBvc3VyZVJlZhIUCgJpZBgBIAEoDEIG6oIWAhBASAASNAoHY2FycmllZBgCIAEoCzIhLnJvc3Rlci5Hcm91cEV4cG9zdXJlUmVmQnlDYXJyaWVkSABCBQoDa2V5IkwKGUdyb3VwRXhwb3N1cmVSZWZCeUNhcnJpZWQSHwoFZ3JvdXAYAiABKAsyEC5yb3N0ZXIuR3JvdXBSZWYSDgoGY2xpZW50GAggASgJIpcBChNHcm91cEV4cG9zdXJlU2VsZWN0EgsKA2FsbBgBIAEoCBIiCgVncm91cBgCIAEoCzITLnJvc3Rlci5Hcm91cFNlbGVjdBIOCgZjbGllbnQYCCABKAgSFAoMZGF0ZV91cGRhdGVkGA0gASgIEhMKC2RhdGVfZXJhc2VkGA4gASgIEhQKDGRhdGVfY3JlYXRlZBgPIAEoCCKQAQoZR3JvdXBFeHBvc3VyZVBhdGNoUmVxdWVzdBIlCgNyZWYYASABKAsyGC5yb3N0ZXIuR3JvdXBFeHBvc3VyZVJlZhIwCgxkYXRlX3VwZGF0ZWQYGiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmRhdGVfdXBkYXRlZF9mb3JjZRgbIAEoCCIsChpHcm91cEV4cG9zdXJlRXJhc2VSZXNwb25zZRIOCgZlcmFzZWQYASABKAgiuAEKGEdyb3VwRXhwb3N1cmVMaXN0UmVxdWVzdBIsCgdmaWx0ZXJzGAEgAygLMhsucm9zdGVyLkdyb3VwRXhwb3N1cmVGaWx0ZXISEwoEc2l6ZRgCIAEoBUIFqgECCAISFAoFYWZ0ZXIYAyABKAlCBaoBAggCEhYKB3JldmVyc2UYBCABKAhCBaoBAggCEisKBnNlbGVjdBgGIAEoCzIbLnJvc3Rlci5Hcm91cEV4cG9zdXJlU2VsZWN0IlYKGUdyb3VwRXhwb3N1cmVMaXN0UmVzcG9uc2USJAoFaXRlbXMYASADKAsyFS5yb3N0ZXIuR3JvdXBFeHBvc3VyZRITCgRuZXh0GAIgASgJQgWqAQIIAiJdChNHcm91cEV4cG9zdXJlRmlsdGVyEiUKA3JlZhgBIAEoCzIYLnJvc3Rlci5Hcm91cEV4cG9zdXJlUmVmEh8KBWdyb3VwGAIgASgLMhAucm9zdGVyLkdyb3VwUmVmMsgCCgxHcm91cFNlcnZpY2USLQoDQWRkEhcucm9zdGVyLkdyb3VwQWRkUmVxdWVzdBoNLnJvc3Rlci5Hcm91cBItCgNHZXQSFy5yb3N0ZXIuR3JvdXBHZXRSZXF1ZXN0Gg0ucm9zdGVyLkdyb3VwEjEKBVBhdGNoEhkucm9zdGVyLkdyb3VwUGF0Y2hSZXF1ZXN0Gg0ucm9zdGVyLkdyb3VwEjUKBUVyYXNlEhAucm9zdGVyLkdyb3VwUmVmGhoucm9zdGVyLkdyb3VwRXJhc2VSZXNwb25zZRI7CgRMaXN0Ehgucm9zdGVyLkdyb3VwTGlzdFJlcXVlc3QaGS5yb3N0ZXIuR3JvdXBMaXN0UmVzcG9uc2USMwoGVXBkYXRlEhoucm9zdGVyLkdyb3VwVXBkYXRlUmVxdWVzdBoNLnJvc3Rlci5Hcm91cDLrAgoUR3JvdXBFeHBvc3VyZVNlcnZpY2USPQoDQWRkEh8ucm9zdGVyLkdyb3VwRXhwb3N1cmVBZGRSZXF1ZXN0GhUucm9zdGVyLkdyb3VwRXhwb3N1cmUSPQoDR2V0Eh8ucm9zdGVyLkdyb3VwRXhwb3N1cmVHZXRSZXF1ZXN0GhUucm9zdGVyLkdyb3VwRXhwb3N1cmUSQQoFUGF0Y2gSIS5yb3N0ZXIuR3JvdXBFeHBvc3VyZVBhdGNoUmVxdWVzdBoVLnJvc3Rlci5Hcm91cEV4cG9zdXJlEkUKBUVyYXNlEhgucm9zdGVyLkdyb3VwRXhwb3N1cmVSZWYaIi5yb3N0ZXIuR3JvdXBFeHBvc3VyZUVyYXNlUmVzcG9uc2USSwoETGlzdBIgLnJvc3Rlci5Hcm91cEV4cG9zdXJlTGlzdFJlcXVlc3QaIS5yb3N0ZXIuR3JvdXBFeHBvc3VyZUxpc3RSZXNwb25zZUIhWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RyYghlZGl0aW9uc3DoBw", [file_app_group, file_app_site_svc_g, file_google_protobuf_timestamp, file_orm, file_roster_payday_holder_svc_g, file_roster_payday_tenant_svc_g]);
 
 /**
  * @generated from message roster.GroupAddRequest
@@ -60,6 +61,11 @@ export type GroupAddRequest = Message<"roster.GroupAddRequest"> & {
    * @generated from field: map<string, string> labels = 7;
    */
   labels: { [key: string]: string };
+
+  /**
+   * @generated from field: roster.HolderRef app = 8;
+   */
+  app?: HolderRef | undefined;
 
   /**
    * @generated from field: google.protobuf.Timestamp date_created = 15;
@@ -187,6 +193,11 @@ export type GroupSelect = Message<"roster.GroupSelect"> & {
   labels: boolean;
 
   /**
+   * @generated from field: roster.HolderSelect app = 8;
+   */
+  app?: HolderSelect | undefined;
+
+  /**
    * @generated from field: bool date_updated = 13;
    */
   dateUpdated: boolean;
@@ -271,28 +282,6 @@ export const GroupPatchRequestSchema: GenMessage<GroupPatchRequest> = /*@__PURE_
   messageDesc(file_app_group_svc_g, 5);
 
 /**
- * @generated from message roster.GroupApplyRequest
- */
-export type GroupApplyRequest = Message<"roster.GroupApplyRequest"> & {
-  /**
-   * @generated from field: roster.GroupRef ref = 1;
-   */
-  ref?: GroupRef | undefined;
-
-  /**
-   * @generated from field: patch.Patch patch = 2;
-   */
-  patch?: Patch | undefined;
-};
-
-/**
- * Describes the message roster.GroupApplyRequest.
- * Use `create(GroupApplyRequestSchema)` to create a new message.
- */
-export const GroupApplyRequestSchema: GenMessage<GroupApplyRequest> = /*@__PURE__*/
-  messageDesc(file_app_group_svc_g, 6);
-
-/**
  * @generated from message roster.GroupEraseResponse
  */
 export type GroupEraseResponse = Message<"roster.GroupEraseResponse"> & {
@@ -313,7 +302,7 @@ export type GroupEraseResponse = Message<"roster.GroupEraseResponse"> & {
  * Use `create(GroupEraseResponseSchema)` to create a new message.
  */
 export const GroupEraseResponseSchema: GenMessage<GroupEraseResponse> = /*@__PURE__*/
-  messageDesc(file_app_group_svc_g, 7);
+  messageDesc(file_app_group_svc_g, 6);
 
 /**
  * @generated from message roster.GroupListRequest
@@ -355,6 +344,20 @@ export type GroupListRequest = Message<"roster.GroupListRequest"> & {
    * @generated from field: bool reverse = 4 [features.field_presence = IMPLICIT];
    */
   reverse: boolean;
+
+  /**
+   * Which fields of each row to answer with, and which edges filled and how
+   * deep, as a Get's select says it. Unset is what a list answers without
+   * one. Each row is read as a Get of it with this select would read it, each
+   * edge through what the caller may see of its entity; a list costs one
+   * read for the rows and one for each edge selected, at any depth, however
+   * many rows the page holds.
+   *
+   * Field 6 in every entity: 5 is the order's, declared or not.
+   *
+   * @generated from field: roster.GroupSelect select = 6;
+   */
+  select?: GroupSelect | undefined;
 };
 
 /**
@@ -362,7 +365,7 @@ export type GroupListRequest = Message<"roster.GroupListRequest"> & {
  * Use `create(GroupListRequestSchema)` to create a new message.
  */
 export const GroupListRequestSchema: GenMessage<GroupListRequest> = /*@__PURE__*/
-  messageDesc(file_app_group_svc_g, 8);
+  messageDesc(file_app_group_svc_g, 7);
 
 /**
  * @generated from message roster.GroupListResponse
@@ -392,7 +395,7 @@ export type GroupListResponse = Message<"roster.GroupListResponse"> & {
  * Use `create(GroupListResponseSchema)` to create a new message.
  */
 export const GroupListResponseSchema: GenMessage<GroupListResponse> = /*@__PURE__*/
-  messageDesc(file_app_group_svc_g, 9);
+  messageDesc(file_app_group_svc_g, 8);
 
 /**
  * @generated from message roster.GroupFilter
@@ -412,6 +415,11 @@ export type GroupFilter = Message<"roster.GroupFilter"> & {
    * @generated from field: roster.SiteRef site = 3;
    */
   site?: SiteRef | undefined;
+
+  /**
+   * @generated from field: roster.HolderRef app = 4;
+   */
+  app?: HolderRef | undefined;
 };
 
 /**
@@ -419,7 +427,7 @@ export type GroupFilter = Message<"roster.GroupFilter"> & {
  * Use `create(GroupFilterSchema)` to create a new message.
  */
 export const GroupFilterSchema: GenMessage<GroupFilter> = /*@__PURE__*/
-  messageDesc(file_app_group_svc_g, 10);
+  messageDesc(file_app_group_svc_g, 9);
 
 /**
  * @generated from message roster.GroupUpdateRequest
@@ -431,7 +439,9 @@ export type GroupUpdateRequest = Message<"roster.GroupUpdateRequest"> & {
   ref?: GroupRef | undefined;
 
   /**
-   * Optimistic locking, as `Patch` takes it: the version this caller read.
+   * The version this caller read, and required: this replaces what they read,
+   * so one left out is refused. One that has moved since is answered `Aborted`,
+   * and the caller reads again.
    *
    * @generated from field: google.protobuf.Timestamp date_updated = 13;
    */
@@ -455,7 +465,7 @@ export type GroupUpdateRequest = Message<"roster.GroupUpdateRequest"> & {
  * Use `create(GroupUpdateRequestSchema)` to create a new message.
  */
 export const GroupUpdateRequestSchema: GenMessage<GroupUpdateRequest> = /*@__PURE__*/
-  messageDesc(file_app_group_svc_g, 11);
+  messageDesc(file_app_group_svc_g, 10);
 
 /**
  * @generated from message roster.GroupExposureAddRequest
@@ -487,7 +497,7 @@ export type GroupExposureAddRequest = Message<"roster.GroupExposureAddRequest"> 
  * Use `create(GroupExposureAddRequestSchema)` to create a new message.
  */
 export const GroupExposureAddRequestSchema: GenMessage<GroupExposureAddRequest> = /*@__PURE__*/
-  messageDesc(file_app_group_svc_g, 12);
+  messageDesc(file_app_group_svc_g, 11);
 
 /**
  * @generated from message roster.GroupExposureGetRequest
@@ -509,7 +519,7 @@ export type GroupExposureGetRequest = Message<"roster.GroupExposureGetRequest"> 
  * Use `create(GroupExposureGetRequestSchema)` to create a new message.
  */
 export const GroupExposureGetRequestSchema: GenMessage<GroupExposureGetRequest> = /*@__PURE__*/
-  messageDesc(file_app_group_svc_g, 13);
+  messageDesc(file_app_group_svc_g, 12);
 
 /**
  * @generated from message roster.GroupExposureRef
@@ -538,7 +548,7 @@ export type GroupExposureRef = Message<"roster.GroupExposureRef"> & {
  * Use `create(GroupExposureRefSchema)` to create a new message.
  */
 export const GroupExposureRefSchema: GenMessage<GroupExposureRef> = /*@__PURE__*/
-  messageDesc(file_app_group_svc_g, 14);
+  messageDesc(file_app_group_svc_g, 13);
 
 /**
  * @generated from message roster.GroupExposureRefByCarried
@@ -560,7 +570,7 @@ export type GroupExposureRefByCarried = Message<"roster.GroupExposureRefByCarrie
  * Use `create(GroupExposureRefByCarriedSchema)` to create a new message.
  */
 export const GroupExposureRefByCarriedSchema: GenMessage<GroupExposureRefByCarried> = /*@__PURE__*/
-  messageDesc(file_app_group_svc_g, 15);
+  messageDesc(file_app_group_svc_g, 14);
 
 /**
  * @generated from message roster.GroupExposureSelect
@@ -602,7 +612,7 @@ export type GroupExposureSelect = Message<"roster.GroupExposureSelect"> & {
  * Use `create(GroupExposureSelectSchema)` to create a new message.
  */
 export const GroupExposureSelectSchema: GenMessage<GroupExposureSelect> = /*@__PURE__*/
-  messageDesc(file_app_group_svc_g, 16);
+  messageDesc(file_app_group_svc_g, 15);
 
 /**
  * @generated from message roster.GroupExposurePatchRequest
@@ -643,29 +653,7 @@ export type GroupExposurePatchRequest = Message<"roster.GroupExposurePatchReques
  * Use `create(GroupExposurePatchRequestSchema)` to create a new message.
  */
 export const GroupExposurePatchRequestSchema: GenMessage<GroupExposurePatchRequest> = /*@__PURE__*/
-  messageDesc(file_app_group_svc_g, 17);
-
-/**
- * @generated from message roster.GroupExposureApplyRequest
- */
-export type GroupExposureApplyRequest = Message<"roster.GroupExposureApplyRequest"> & {
-  /**
-   * @generated from field: roster.GroupExposureRef ref = 1;
-   */
-  ref?: GroupExposureRef | undefined;
-
-  /**
-   * @generated from field: patch.Patch patch = 2;
-   */
-  patch?: Patch | undefined;
-};
-
-/**
- * Describes the message roster.GroupExposureApplyRequest.
- * Use `create(GroupExposureApplyRequestSchema)` to create a new message.
- */
-export const GroupExposureApplyRequestSchema: GenMessage<GroupExposureApplyRequest> = /*@__PURE__*/
-  messageDesc(file_app_group_svc_g, 18);
+  messageDesc(file_app_group_svc_g, 16);
 
 /**
  * @generated from message roster.GroupExposureEraseResponse
@@ -688,7 +676,7 @@ export type GroupExposureEraseResponse = Message<"roster.GroupExposureEraseRespo
  * Use `create(GroupExposureEraseResponseSchema)` to create a new message.
  */
 export const GroupExposureEraseResponseSchema: GenMessage<GroupExposureEraseResponse> = /*@__PURE__*/
-  messageDesc(file_app_group_svc_g, 19);
+  messageDesc(file_app_group_svc_g, 17);
 
 /**
  * @generated from message roster.GroupExposureListRequest
@@ -730,6 +718,20 @@ export type GroupExposureListRequest = Message<"roster.GroupExposureListRequest"
    * @generated from field: bool reverse = 4 [features.field_presence = IMPLICIT];
    */
   reverse: boolean;
+
+  /**
+   * Which fields of each row to answer with, and which edges filled and how
+   * deep, as a Get's select says it. Unset is what a list answers without
+   * one. Each row is read as a Get of it with this select would read it, each
+   * edge through what the caller may see of its entity; a list costs one
+   * read for the rows and one for each edge selected, at any depth, however
+   * many rows the page holds.
+   *
+   * Field 6 in every entity: 5 is the order's, declared or not.
+   *
+   * @generated from field: roster.GroupExposureSelect select = 6;
+   */
+  select?: GroupExposureSelect | undefined;
 };
 
 /**
@@ -737,7 +739,7 @@ export type GroupExposureListRequest = Message<"roster.GroupExposureListRequest"
  * Use `create(GroupExposureListRequestSchema)` to create a new message.
  */
 export const GroupExposureListRequestSchema: GenMessage<GroupExposureListRequest> = /*@__PURE__*/
-  messageDesc(file_app_group_svc_g, 20);
+  messageDesc(file_app_group_svc_g, 18);
 
 /**
  * @generated from message roster.GroupExposureListResponse
@@ -767,7 +769,7 @@ export type GroupExposureListResponse = Message<"roster.GroupExposureListRespons
  * Use `create(GroupExposureListResponseSchema)` to create a new message.
  */
 export const GroupExposureListResponseSchema: GenMessage<GroupExposureListResponse> = /*@__PURE__*/
-  messageDesc(file_app_group_svc_g, 21);
+  messageDesc(file_app_group_svc_g, 19);
 
 /**
  * @generated from message roster.GroupExposureFilter
@@ -789,7 +791,7 @@ export type GroupExposureFilter = Message<"roster.GroupExposureFilter"> & {
  * Use `create(GroupExposureFilterSchema)` to create a new message.
  */
 export const GroupExposureFilterSchema: GenMessage<GroupExposureFilter> = /*@__PURE__*/
-  messageDesc(file_app_group_svc_g, 22);
+  messageDesc(file_app_group_svc_g, 20);
 
 /**
  * @generated from service roster.GroupService
@@ -823,16 +825,6 @@ export const GroupService: GenService<{
   patch: {
     methodKind: "unary";
     input: typeof GroupPatchRequestSchema;
-    output: typeof GroupSchema;
-  },
-  /**
-   * Apply applies a patch document to an existing Group
-   *
-   * @generated from rpc roster.GroupService.Apply
-   */
-  apply: {
-    methodKind: "unary";
-    input: typeof GroupApplyRequestSchema;
     output: typeof GroupSchema;
   },
   /**
@@ -900,16 +892,6 @@ export const GroupExposureService: GenService<{
   patch: {
     methodKind: "unary";
     input: typeof GroupExposurePatchRequestSchema;
-    output: typeof GroupExposureSchema;
-  },
-  /**
-   * Apply applies a patch document to an existing GroupExposure
-   *
-   * @generated from rpc roster.GroupExposureService.Apply
-   */
-  apply: {
-    methodKind: "unary";
-    input: typeof GroupExposureApplyRequestSchema;
     output: typeof GroupExposureSchema;
   },
   /**

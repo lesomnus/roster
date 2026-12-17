@@ -61,7 +61,7 @@ const (
 // way here than it did for `Credential`: a delegation and a key are the same
 // **cost** and the same **cardinality**, and differ in who names the row.
 //
-// # The issuer is a column and cannot be an edge
+// # Who it was issued to is a column and cannot be an edge
 //
 // D21 and D23 both require the same condition -- *bound to the caller it was
 // issued to*, so that one product app cannot pick up what another was given.
@@ -86,8 +86,8 @@ type Delegation struct {
 	xxx_hidden_Holder            *Holder                `protobuf:"bytes,2,opt,name=holder"`
 	xxx_hidden_Methods           []string               `protobuf:"bytes,8,rep,name=methods"`
 	xxx_hidden_Secret            []byte                 `protobuf:"bytes,9,opt,name=secret"`
-	xxx_hidden_Issuer            []byte                 `protobuf:"bytes,10,opt,name=issuer"`
-	xxx_hidden_DateExpires       *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_IssuedTo          []byte                 `protobuf:"bytes,10,opt,name=issued_to,json=issuedTo"`
+	xxx_hidden_DateExpired       *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expired,json=dateExpired"`
 	xxx_hidden_DateAuthenticated *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=date_authenticated,json=dateAuthenticated"`
 	xxx_hidden_DateUpdated       *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=date_updated,json=dateUpdated"`
 	xxx_hidden_DateErased        *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=date_erased,json=dateErased"`
@@ -149,16 +149,16 @@ func (x *Delegation) GetSecret() []byte {
 	return nil
 }
 
-func (x *Delegation) GetIssuer() []byte {
+func (x *Delegation) GetIssuedTo() []byte {
 	if x != nil {
-		return x.xxx_hidden_Issuer
+		return x.xxx_hidden_IssuedTo
 	}
 	return nil
 }
 
-func (x *Delegation) GetDateExpires() *timestamppb.Timestamp {
+func (x *Delegation) GetDateExpired() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return nil
 }
@@ -213,15 +213,15 @@ func (x *Delegation) SetSecret(v []byte) {
 	x.xxx_hidden_Secret = v
 }
 
-func (x *Delegation) SetIssuer(v []byte) {
+func (x *Delegation) SetIssuedTo(v []byte) {
 	if v == nil {
 		v = []byte{}
 	}
-	x.xxx_hidden_Issuer = v
+	x.xxx_hidden_IssuedTo = v
 }
 
-func (x *Delegation) SetDateExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateExpires = v
+func (x *Delegation) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
 }
 
 func (x *Delegation) SetDateAuthenticated(v *timestamppb.Timestamp) {
@@ -247,11 +247,11 @@ func (x *Delegation) HasHolder() bool {
 	return x.xxx_hidden_Holder != nil
 }
 
-func (x *Delegation) HasDateExpires() bool {
+func (x *Delegation) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateExpires != nil
+	return x.xxx_hidden_DateExpired != nil
 }
 
 func (x *Delegation) HasDateAuthenticated() bool {
@@ -286,8 +286,8 @@ func (x *Delegation) ClearHolder() {
 	x.xxx_hidden_Holder = nil
 }
 
-func (x *Delegation) ClearDateExpires() {
-	x.xxx_hidden_DateExpires = nil
+func (x *Delegation) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
 }
 
 func (x *Delegation) ClearDateAuthenticated() {
@@ -337,8 +337,9 @@ type Delegation_builder struct {
 	//
 	// Usually the caller that minted it, about somebody it just signed in. A
 	// `DelegationService/Exchange` turns that round: the row is about the caller,
-	// and this names the **audience** -- the holder another app is in the same
-	// tenant -- so that only that app, introspecting, is told who it names (#74).
+	// and this names the **app** it was asked for -- the holder another app is in
+	// the same tenant -- so that only that app, introspecting, is told who it
+	// names (#74).
 	// Either way it is a data-plane holder or a control-plane key, compared and
 	// never followed.
 	//
@@ -348,15 +349,15 @@ type Delegation_builder struct {
 	// Empty is not a state this can hold. A zero-length value compares equal to
 	// an unresolved caller -- `subtle.ConstantTimeCompare` answers 1 for two
 	// empty slices -- so "bound to nobody" and "bound to whoever forgot to say"
-	// would be one thing. Whatever mints one refuses an empty issuer instead.
+	// would be one thing. Whatever mints one refuses an empty `issued_to` instead.
 	//
 	// Not personal: a key's identifier, as bytes.
-	Issuer []byte
+	IssuedTo []byte
 	// When it stops working, and there is no such thing as one that does not.
 	//
 	// Nullable because the generator has no way to say required -- a singular
 	// message field with neither `nullable` nor a default generates a NOT NULL
-	// column while the API still answers `HasDateExpires`, which is the thing D6
+	// column while the API still answers `HasDateExpired`, which is the thing D6
 	// is about and F3 has open. So "always set" is the minting path's rule, and
 	// the read refuses an absent one rather than treating it as forever.
 	//
@@ -367,7 +368,7 @@ type Delegation_builder struct {
 	// -- and that is the declaration. This row is minted once and erased; a
 	// delegation is never extended, because extending one is how a credential
 	// that was meant to live for minutes comes to live for a day.
-	DateExpires *timestamppb.Timestamp
+	DateExpired *timestamppb.Timestamp
 	// When the person it is for proved who they are, by the sign-in that minted
 	// it: a password and whatever second factor was asked, a recovery link
 	// spent, a provider's word about when it authenticated them (its
@@ -402,8 +403,8 @@ func (b0 Delegation_builder) Build() *Delegation {
 	x.xxx_hidden_Holder = b.Holder
 	x.xxx_hidden_Methods = b.Methods
 	x.xxx_hidden_Secret = b.Secret
-	x.xxx_hidden_Issuer = b.Issuer
-	x.xxx_hidden_DateExpires = b.DateExpires
+	x.xxx_hidden_IssuedTo = b.IssuedTo
+	x.xxx_hidden_DateExpired = b.DateExpired
 	x.xxx_hidden_DateAuthenticated = b.DateAuthenticated
 	x.xxx_hidden_DateUpdated = b.DateUpdated
 	x.xxx_hidden_DateErased = b.DateErased
@@ -415,21 +416,21 @@ var File_app_delegation_proto protoreflect.FileDescriptor
 
 const file_app_delegation_proto_rawDesc = "" +
 	"\n" +
-	"\x14app/delegation.proto\x12\x06roster\x1a\x1aroster/payday/holder.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\"\xbf\x05\n" +
+	"\x14app/delegation.proto\x12\x06roster\x1a\x1aroster/payday/holder.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\"\xce\x05\n" +
 	"\n" +
 	"Delegation\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\fB\v\xea\x82\x16\a\x10@(\x01\x82\x01\x00R\x02id\x12.\n" +
 	"\x06holder\x18\x02 \x01(\v2\x0e.roster.HolderB\x06\xf2\x82\x16\x02@\x01R\x06holder\x12&\n" +
 	"\amethods\x18\b \x03(\tB\f\xea\x82\x16\x02@\x01\xaa\xc1\x16\x02\x18\x00R\amethods\x12&\n" +
-	"\x06secret\x18\t \x01(\fB\x0e\xea\x82\x16\x040\x01@\x01\xaa\xc1\x16\x02\b\x01R\x06secret\x12$\n" +
-	"\x06issuer\x18\n" +
-	" \x01(\fB\f\xea\x82\x16\x02@\x01\xaa\xc1\x16\x02\x18\x00R\x06issuer\x12G\n" +
-	"\fdate_expires\x18\v \x01(\v2\x1a.google.protobuf.TimestampB\b\xea\x82\x16\x048\x01@\x01R\vdateExpires\x12Y\n" +
+	"\x06secret\x18\t \x01(\fB\x0e\xea\x82\x16\x040\x01@\x01\xaa\xc1\x16\x02\b\x01R\x06secret\x12)\n" +
+	"\tissued_to\x18\n" +
+	" \x01(\fB\f\xea\x82\x16\x02@\x01\xaa\xc1\x16\x02\x18\x00R\bissuedTo\x12G\n" +
+	"\fdate_expired\x18\v \x01(\v2\x1a.google.protobuf.TimestampB\b\xea\x82\x16\x048\x01@\x01R\vdateExpired\x12Y\n" +
 	"\x12date_authenticated\x18\f \x01(\v2\x1a.google.protobuf.TimestampB\x0e\xea\x82\x16\x048\x01@\x01\xaa\xc1\x16\x02\x10\x01R\x11dateAuthenticated\x12F\n" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x8a\x01\x00R\vdateUpdated\x12D\n" +
 	"\vdate_erased\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x92\x01\x00R\n" +
 	"dateErased\x12H\n" +
-	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated:r\xca\xfc\x15&\x12\x02\x10\x01\x1a \x12\x04page\x1a\x10\n" +
+	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated:|\xca\xfc\x150\x12\f\x82\x01\x00\x8a\x01\x00\x92\x01\x00\x9a\x01\x00\x1a \x12\x04page\x1a\x10\n" +
 	"\fdate_created\x10\x0f\x1a\x06\n" +
 	"\x02id\x10\x01\x8a\xbb\x16D\b\x132/\n" +
 	"\x10\n" +
@@ -450,7 +451,7 @@ var file_app_delegation_proto_goTypes = []any{
 }
 var file_app_delegation_proto_depIdxs = []int32{
 	1, // 0: roster.Delegation.holder:type_name -> roster.Holder
-	2, // 1: roster.Delegation.date_expires:type_name -> google.protobuf.Timestamp
+	2, // 1: roster.Delegation.date_expired:type_name -> google.protobuf.Timestamp
 	2, // 2: roster.Delegation.date_authenticated:type_name -> google.protobuf.Timestamp
 	2, // 3: roster.Delegation.date_updated:type_name -> google.protobuf.Timestamp
 	2, // 4: roster.Delegation.date_erased:type_name -> google.protobuf.Timestamp

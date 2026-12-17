@@ -88,7 +88,7 @@ func TestTheQuickStartRunsAsWritten(t *testing.T) {
 
 			g, err := s.Grpc(ctx, cmd.Config{})
 			x.NoError(err)
-			h, err := web.New(config.HttpConfig{AllowWeb: true}, g)
+			h, err := web.New(config.ServerConfig{Http: config.HttpConfig{AllowWeb: true}}, g)
 			x.NoError(err)
 
 			srv = httptest.NewServer(h)

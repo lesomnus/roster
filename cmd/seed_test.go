@@ -5,6 +5,7 @@ import (
 	"github.com/lesomnus/roster/cli"
 	"testing"
 
+	"github.com/lesomnus/z"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -41,16 +42,20 @@ func seedbed(t *testing.T) cmd.Config {
 //
 // A fresh command each time rather than one reused, because that is what a
 // second `docker run` is: a process that parsed its flags from nothing.
+//
+// What it answers is what was said on standard error and then what was printed
+// on standard output, which is a password it made and nothing else: so
+// [passwordFrom] finds it last.
 func initRun(t *testing.T, c cmd.Config, args ...string) (string, error) {
 	t.Helper()
 
-	out := &bytes.Buffer{}
+	out, said := &bytes.Buffer{}, &bytes.Buffer{}
 	k := cli.NewCmdInit(&c)
-	k.Writer = out
+	k.Writer, k.ErrWriter = out, said
 
 	err := k.Run(t.Context(), args)
 
-	return out.String(), err
+	return said.String() + out.String(), err
 }
 
 // TestInitRefusesToRunTwice is an operational contract with a shell script
@@ -160,7 +165,7 @@ func TestInitRefusesToRunTwice(t *testing.T) {
 // TestASecondSeedStopsBeforeTheOperator is [cmd.Seed] interrupted where it
 // actually can be, which is not where the test above stops it.
 //
-// `Seed` is a sequence of Rpcs and not a transaction: a tenant, a holder, a
+// `Seed` is a sequence of RPCs and not a transaction: a tenant, a holder, a
 // role, a binding, and then the control plane's operator in a second database
 // that no transaction could have spanned anyway. The run above never gets past
 // the first call, so it says nothing about what a partial one leaves.
@@ -407,13 +412,14 @@ func TestInitDoesNotPrintAPasswordItWasGiven(t *testing.T) {
 	const given = "a password somebody chose"
 
 	c := seedbed(t)
-	out := &bytes.Buffer{}
+	out, said := &bytes.Buffer{}, &bytes.Buffer{}
 	k := cli.NewCmdInit(&c)
-	k.Writer = out
+	k.Writer, k.ErrWriter = out, said
 
 	x.NoError(piped(t, given, k, "--password-stdin"))
-	x.NotContains(out.String(), given, "a password given on stdin was printed back")
-	x.Contains(out.String(), "the one given on stdin")
+	x.Empty(out.String(), "a password given on stdin was printed back")
+	x.NotContains(said.String(), given, "a password given on stdin was printed back")
+	x.Contains(said.String(), "the one given on stdin")
 
 	// And it is the one that signs them in.
 	s, err := cmd.Build(t.Context(), c)
@@ -468,7 +474,7 @@ func TestAConsoleIssuesAPasswordForAnOperator(t *testing.T) {
 	// Naming somebody who is not there creates them, which is the flow: an
 	// operator is added by being given a way in, the same decision `roster
 	// control key add` already made about a caller.
-	v, err := issue.Issue(as, app.CredentialIssueRequest_builder{HolderAlias: "second"}.Build())
+	v, err := issue.Issue(as, app.CredentialIssueRequest_builder{HolderAlias: z.Ptr("second")}.Build())
 	x.NoError(err)
 	x.NotEmpty(v.GetSecret())
 	x.GreaterOrEqual(len(v.GetSecret()), 32)
@@ -484,7 +490,7 @@ func TestAConsoleIssuesAPasswordForAnOperator(t *testing.T) {
 	t.Run("and issuing again replaces what was there", func(t *testing.T) {
 		x := require.New(t)
 
-		w, err := issue.Issue(as, app.CredentialIssueRequest_builder{HolderAlias: "second"}.Build())
+		w, err := issue.Issue(as, app.CredentialIssueRequest_builder{HolderAlias: z.Ptr("second")}.Build())
 		x.NoError(err)
 		x.NotEqual(v.GetSecret(), w.GetSecret())
 
@@ -507,7 +513,7 @@ func TestAConsoleIssuesAPasswordForAnOperator(t *testing.T) {
 		// password, so the plaintext it looked for was one no row was holding
 		// any more and the loop was guaranteed to pass. What has to be absent
 		// is the secret that was just handed out.
-		u, err := issue.Issue(as, app.CredentialIssueRequest_builder{HolderAlias: "kept"}.Build())
+		u, err := issue.Issue(as, app.CredentialIssueRequest_builder{HolderAlias: z.Ptr("kept")}.Build())
 		x.NoError(err)
 		x.NotEmpty(u.GetSecret())
 
@@ -528,7 +534,7 @@ func TestAConsoleIssuesAPasswordForAnOperator(t *testing.T) {
 	t.Run("and nobody without a session asks for one", func(t *testing.T) {
 		x := require.New(t)
 
-		_, err := issue.Issue(ctx, app.CredentialIssueRequest_builder{HolderAlias: "third"}.Build())
+		_, err := issue.Issue(ctx, app.CredentialIssueRequest_builder{HolderAlias: z.Ptr("third")}.Build())
 		x.Error(err)
 		x.Equal(codes.Unauthenticated, status.Code(err))
 	})

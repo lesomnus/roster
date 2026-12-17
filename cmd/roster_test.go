@@ -61,6 +61,7 @@ func build(t *testing.T, with ...func(*cmd.Config)) (*built, context.Context) {
 	x.NoError(err)
 	t.Cleanup(func() { s.Close() })
 	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
+	x.NoError(s.MakeFileTables(ctx))
 
 	b := &built{Server: s}
 

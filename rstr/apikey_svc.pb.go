@@ -7,7 +7,7 @@
 package rstr
 
 import (
-	patchpb "github.com/lesomnus/protobuf-patch/patchpb"
+	_ "github.com/protobuf-orm/protobuf-orm/ormpb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -27,12 +27,16 @@ type ApiKeyAddRequest struct {
 	xxx_hidden_Id                []byte                 `protobuf:"bytes,1,opt,name=id"`
 	xxx_hidden_Holder            *HolderRef             `protobuf:"bytes,2,opt,name=holder"`
 	xxx_hidden_Alias             string                 `protobuf:"bytes,4,opt,name=alias"`
+	xxx_hidden_Name              *string                `protobuf:"bytes,5,opt,name=name"`
 	xxx_hidden_Desc              string                 `protobuf:"bytes,6,opt,name=desc"`
 	xxx_hidden_Methods           []string               `protobuf:"bytes,8,rep,name=methods"`
 	xxx_hidden_Secret            []byte                 `protobuf:"bytes,9,opt,name=secret"`
 	xxx_hidden_DateUsed          *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=date_used,json=dateUsed"`
-	xxx_hidden_DateExpires       *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_DateExpired       *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expired,json=dateExpired"`
+	xxx_hidden_DateRevoked       *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=date_revoked,json=dateRevoked"`
 	xxx_hidden_DateAuthenticated *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=date_authenticated,json=dateAuthenticated"`
+	xxx_hidden_App               *HolderRef             `protobuf:"bytes,16,opt,name=app"`
+	xxx_hidden_Scope             *string                `protobuf:"bytes,17,opt,name=scope"`
 	xxx_hidden_DateCreated       *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
 	XXX_raceDetectHookData       protoimpl.RaceDetectHookData
 	XXX_presence                 [1]uint32
@@ -86,6 +90,16 @@ func (x *ApiKeyAddRequest) GetAlias() string {
 	return ""
 }
 
+func (x *ApiKeyAddRequest) GetName() string {
+	if x != nil {
+		if x.xxx_hidden_Name != nil {
+			return *x.xxx_hidden_Name
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *ApiKeyAddRequest) GetDesc() string {
 	if x != nil {
 		return x.xxx_hidden_Desc
@@ -114,9 +128,16 @@ func (x *ApiKeyAddRequest) GetDateUsed() *timestamppb.Timestamp {
 	return nil
 }
 
-func (x *ApiKeyAddRequest) GetDateExpires() *timestamppb.Timestamp {
+func (x *ApiKeyAddRequest) GetDateExpired() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
+	}
+	return nil
+}
+
+func (x *ApiKeyAddRequest) GetDateRevoked() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateRevoked
 	}
 	return nil
 }
@@ -126,6 +147,23 @@ func (x *ApiKeyAddRequest) GetDateAuthenticated() *timestamppb.Timestamp {
 		return x.xxx_hidden_DateAuthenticated
 	}
 	return nil
+}
+
+func (x *ApiKeyAddRequest) GetApp() *HolderRef {
+	if x != nil {
+		return x.xxx_hidden_App
+	}
+	return nil
+}
+
+func (x *ApiKeyAddRequest) GetScope() string {
+	if x != nil {
+		if x.xxx_hidden_Scope != nil {
+			return *x.xxx_hidden_Scope
+		}
+		return ""
+	}
+	return ""
 }
 
 func (x *ApiKeyAddRequest) GetDateCreated() *timestamppb.Timestamp {
@@ -140,7 +178,7 @@ func (x *ApiKeyAddRequest) SetId(v []byte) {
 		v = []byte{}
 	}
 	x.xxx_hidden_Id = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 14)
 }
 
 func (x *ApiKeyAddRequest) SetHolder(v *HolderRef) {
@@ -149,6 +187,11 @@ func (x *ApiKeyAddRequest) SetHolder(v *HolderRef) {
 
 func (x *ApiKeyAddRequest) SetAlias(v string) {
 	x.xxx_hidden_Alias = v
+}
+
+func (x *ApiKeyAddRequest) SetName(v string) {
+	x.xxx_hidden_Name = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 14)
 }
 
 func (x *ApiKeyAddRequest) SetDesc(v string) {
@@ -170,12 +213,25 @@ func (x *ApiKeyAddRequest) SetDateUsed(v *timestamppb.Timestamp) {
 	x.xxx_hidden_DateUsed = v
 }
 
-func (x *ApiKeyAddRequest) SetDateExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateExpires = v
+func (x *ApiKeyAddRequest) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
+}
+
+func (x *ApiKeyAddRequest) SetDateRevoked(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateRevoked = v
 }
 
 func (x *ApiKeyAddRequest) SetDateAuthenticated(v *timestamppb.Timestamp) {
 	x.xxx_hidden_DateAuthenticated = v
+}
+
+func (x *ApiKeyAddRequest) SetApp(v *HolderRef) {
+	x.xxx_hidden_App = v
+}
+
+func (x *ApiKeyAddRequest) SetScope(v string) {
+	x.xxx_hidden_Scope = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 14)
 }
 
 func (x *ApiKeyAddRequest) SetDateCreated(v *timestamppb.Timestamp) {
@@ -196,6 +252,13 @@ func (x *ApiKeyAddRequest) HasHolder() bool {
 	return x.xxx_hidden_Holder != nil
 }
 
+func (x *ApiKeyAddRequest) HasName() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
 func (x *ApiKeyAddRequest) HasDateUsed() bool {
 	if x == nil {
 		return false
@@ -203,11 +266,18 @@ func (x *ApiKeyAddRequest) HasDateUsed() bool {
 	return x.xxx_hidden_DateUsed != nil
 }
 
-func (x *ApiKeyAddRequest) HasDateExpires() bool {
+func (x *ApiKeyAddRequest) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateExpires != nil
+	return x.xxx_hidden_DateExpired != nil
+}
+
+func (x *ApiKeyAddRequest) HasDateRevoked() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateRevoked != nil
 }
 
 func (x *ApiKeyAddRequest) HasDateAuthenticated() bool {
@@ -215,6 +285,20 @@ func (x *ApiKeyAddRequest) HasDateAuthenticated() bool {
 		return false
 	}
 	return x.xxx_hidden_DateAuthenticated != nil
+}
+
+func (x *ApiKeyAddRequest) HasApp() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_App != nil
+}
+
+func (x *ApiKeyAddRequest) HasScope() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 12)
 }
 
 func (x *ApiKeyAddRequest) HasDateCreated() bool {
@@ -233,16 +317,34 @@ func (x *ApiKeyAddRequest) ClearHolder() {
 	x.xxx_hidden_Holder = nil
 }
 
+func (x *ApiKeyAddRequest) ClearName() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Name = nil
+}
+
 func (x *ApiKeyAddRequest) ClearDateUsed() {
 	x.xxx_hidden_DateUsed = nil
 }
 
-func (x *ApiKeyAddRequest) ClearDateExpires() {
-	x.xxx_hidden_DateExpires = nil
+func (x *ApiKeyAddRequest) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
+}
+
+func (x *ApiKeyAddRequest) ClearDateRevoked() {
+	x.xxx_hidden_DateRevoked = nil
 }
 
 func (x *ApiKeyAddRequest) ClearDateAuthenticated() {
 	x.xxx_hidden_DateAuthenticated = nil
+}
+
+func (x *ApiKeyAddRequest) ClearApp() {
+	x.xxx_hidden_App = nil
+}
+
+func (x *ApiKeyAddRequest) ClearScope() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 12)
+	x.xxx_hidden_Scope = nil
 }
 
 func (x *ApiKeyAddRequest) ClearDateCreated() {
@@ -255,12 +357,16 @@ type ApiKeyAddRequest_builder struct {
 	Id                []byte
 	Holder            *HolderRef
 	Alias             string
+	Name              *string
 	Desc              string
 	Methods           []string
 	Secret            []byte
 	DateUsed          *timestamppb.Timestamp
-	DateExpires       *timestamppb.Timestamp
+	DateExpired       *timestamppb.Timestamp
+	DateRevoked       *timestamppb.Timestamp
 	DateAuthenticated *timestamppb.Timestamp
+	App               *HolderRef
+	Scope             *string
 	DateCreated       *timestamppb.Timestamp
 }
 
@@ -269,17 +375,27 @@ func (b0 ApiKeyAddRequest_builder) Build() *ApiKeyAddRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 14)
 		x.xxx_hidden_Id = b.Id
 	}
 	x.xxx_hidden_Holder = b.Holder
 	x.xxx_hidden_Alias = b.Alias
+	if b.Name != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 14)
+		x.xxx_hidden_Name = b.Name
+	}
 	x.xxx_hidden_Desc = b.Desc
 	x.xxx_hidden_Methods = b.Methods
 	x.xxx_hidden_Secret = b.Secret
 	x.xxx_hidden_DateUsed = b.DateUsed
-	x.xxx_hidden_DateExpires = b.DateExpires
+	x.xxx_hidden_DateExpired = b.DateExpired
+	x.xxx_hidden_DateRevoked = b.DateRevoked
 	x.xxx_hidden_DateAuthenticated = b.DateAuthenticated
+	x.xxx_hidden_App = b.App
+	if b.Scope != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 14)
+		x.xxx_hidden_Scope = b.Scope
+	}
 	x.xxx_hidden_DateCreated = b.DateCreated
 	return m0
 }
@@ -698,12 +814,16 @@ type ApiKeySelect struct {
 	xxx_hidden_All               bool                   `protobuf:"varint,1,opt,name=all"`
 	xxx_hidden_Holder            *HolderSelect          `protobuf:"bytes,2,opt,name=holder"`
 	xxx_hidden_Alias             bool                   `protobuf:"varint,4,opt,name=alias"`
+	xxx_hidden_Name              bool                   `protobuf:"varint,5,opt,name=name"`
 	xxx_hidden_Desc              bool                   `protobuf:"varint,6,opt,name=desc"`
 	xxx_hidden_Methods           bool                   `protobuf:"varint,8,opt,name=methods"`
 	xxx_hidden_Secret            bool                   `protobuf:"varint,9,opt,name=secret"`
 	xxx_hidden_DateUsed          bool                   `protobuf:"varint,10,opt,name=date_used,json=dateUsed"`
-	xxx_hidden_DateExpires       bool                   `protobuf:"varint,11,opt,name=date_expires,json=dateExpires"`
+	xxx_hidden_DateExpired       bool                   `protobuf:"varint,11,opt,name=date_expired,json=dateExpired"`
+	xxx_hidden_DateRevoked       bool                   `protobuf:"varint,18,opt,name=date_revoked,json=dateRevoked"`
 	xxx_hidden_DateAuthenticated bool                   `protobuf:"varint,12,opt,name=date_authenticated,json=dateAuthenticated"`
+	xxx_hidden_App               *HolderSelect          `protobuf:"bytes,16,opt,name=app"`
+	xxx_hidden_Scope             bool                   `protobuf:"varint,17,opt,name=scope"`
 	xxx_hidden_DateUpdated       bool                   `protobuf:"varint,13,opt,name=date_updated,json=dateUpdated"`
 	xxx_hidden_DateErased        bool                   `protobuf:"varint,14,opt,name=date_erased,json=dateErased"`
 	xxx_hidden_DateCreated       bool                   `protobuf:"varint,15,opt,name=date_created,json=dateCreated"`
@@ -759,6 +879,13 @@ func (x *ApiKeySelect) GetAlias() bool {
 	return false
 }
 
+func (x *ApiKeySelect) GetName() bool {
+	if x != nil {
+		return x.xxx_hidden_Name
+	}
+	return false
+}
+
 func (x *ApiKeySelect) GetDesc() bool {
 	if x != nil {
 		return x.xxx_hidden_Desc
@@ -787,9 +914,16 @@ func (x *ApiKeySelect) GetDateUsed() bool {
 	return false
 }
 
-func (x *ApiKeySelect) GetDateExpires() bool {
+func (x *ApiKeySelect) GetDateExpired() bool {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
+	}
+	return false
+}
+
+func (x *ApiKeySelect) GetDateRevoked() bool {
+	if x != nil {
+		return x.xxx_hidden_DateRevoked
 	}
 	return false
 }
@@ -797,6 +931,20 @@ func (x *ApiKeySelect) GetDateExpires() bool {
 func (x *ApiKeySelect) GetDateAuthenticated() bool {
 	if x != nil {
 		return x.xxx_hidden_DateAuthenticated
+	}
+	return false
+}
+
+func (x *ApiKeySelect) GetApp() *HolderSelect {
+	if x != nil {
+		return x.xxx_hidden_App
+	}
+	return nil
+}
+
+func (x *ApiKeySelect) GetScope() bool {
+	if x != nil {
+		return x.xxx_hidden_Scope
 	}
 	return false
 }
@@ -824,7 +972,7 @@ func (x *ApiKeySelect) GetDateCreated() bool {
 
 func (x *ApiKeySelect) SetAll(v bool) {
 	x.xxx_hidden_All = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 16)
 }
 
 func (x *ApiKeySelect) SetHolder(v *HolderSelect) {
@@ -833,52 +981,71 @@ func (x *ApiKeySelect) SetHolder(v *HolderSelect) {
 
 func (x *ApiKeySelect) SetAlias(v bool) {
 	x.xxx_hidden_Alias = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 16)
+}
+
+func (x *ApiKeySelect) SetName(v bool) {
+	x.xxx_hidden_Name = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 16)
 }
 
 func (x *ApiKeySelect) SetDesc(v bool) {
 	x.xxx_hidden_Desc = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 16)
 }
 
 func (x *ApiKeySelect) SetMethods(v bool) {
 	x.xxx_hidden_Methods = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 16)
 }
 
 func (x *ApiKeySelect) SetSecret(v bool) {
 	x.xxx_hidden_Secret = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 16)
 }
 
 func (x *ApiKeySelect) SetDateUsed(v bool) {
 	x.xxx_hidden_DateUsed = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 16)
 }
 
-func (x *ApiKeySelect) SetDateExpires(v bool) {
-	x.xxx_hidden_DateExpires = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 12)
+func (x *ApiKeySelect) SetDateExpired(v bool) {
+	x.xxx_hidden_DateExpired = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 16)
+}
+
+func (x *ApiKeySelect) SetDateRevoked(v bool) {
+	x.xxx_hidden_DateRevoked = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 16)
 }
 
 func (x *ApiKeySelect) SetDateAuthenticated(v bool) {
 	x.xxx_hidden_DateAuthenticated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 16)
+}
+
+func (x *ApiKeySelect) SetApp(v *HolderSelect) {
+	x.xxx_hidden_App = v
+}
+
+func (x *ApiKeySelect) SetScope(v bool) {
+	x.xxx_hidden_Scope = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 16)
 }
 
 func (x *ApiKeySelect) SetDateUpdated(v bool) {
 	x.xxx_hidden_DateUpdated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 16)
 }
 
 func (x *ApiKeySelect) SetDateErased(v bool) {
 	x.xxx_hidden_DateErased = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 16)
 }
 
 func (x *ApiKeySelect) SetDateCreated(v bool) {
 	x.xxx_hidden_DateCreated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 16)
 }
 
 func (x *ApiKeySelect) HasAll() bool {
@@ -902,67 +1069,95 @@ func (x *ApiKeySelect) HasAlias() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
 }
 
-func (x *ApiKeySelect) HasDesc() bool {
+func (x *ApiKeySelect) HasName() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
 }
 
-func (x *ApiKeySelect) HasMethods() bool {
+func (x *ApiKeySelect) HasDesc() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
 }
 
-func (x *ApiKeySelect) HasSecret() bool {
+func (x *ApiKeySelect) HasMethods() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
 }
 
-func (x *ApiKeySelect) HasDateUsed() bool {
+func (x *ApiKeySelect) HasSecret() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
 }
 
-func (x *ApiKeySelect) HasDateExpires() bool {
+func (x *ApiKeySelect) HasDateUsed() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
 }
 
-func (x *ApiKeySelect) HasDateAuthenticated() bool {
+func (x *ApiKeySelect) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 8)
 }
 
-func (x *ApiKeySelect) HasDateUpdated() bool {
+func (x *ApiKeySelect) HasDateRevoked() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 9)
 }
 
-func (x *ApiKeySelect) HasDateErased() bool {
+func (x *ApiKeySelect) HasDateAuthenticated() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 10)
 }
 
+func (x *ApiKeySelect) HasApp() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_App != nil
+}
+
+func (x *ApiKeySelect) HasScope() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 12)
+}
+
+func (x *ApiKeySelect) HasDateUpdated() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 13)
+}
+
+func (x *ApiKeySelect) HasDateErased() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 14)
+}
+
 func (x *ApiKeySelect) HasDateCreated() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 11)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 15)
 }
 
 func (x *ApiKeySelect) ClearAll() {
@@ -979,48 +1174,67 @@ func (x *ApiKeySelect) ClearAlias() {
 	x.xxx_hidden_Alias = false
 }
 
-func (x *ApiKeySelect) ClearDesc() {
+func (x *ApiKeySelect) ClearName() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Name = false
+}
+
+func (x *ApiKeySelect) ClearDesc() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
 	x.xxx_hidden_Desc = false
 }
 
 func (x *ApiKeySelect) ClearMethods() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
 	x.xxx_hidden_Methods = false
 }
 
 func (x *ApiKeySelect) ClearSecret() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
 	x.xxx_hidden_Secret = false
 }
 
 func (x *ApiKeySelect) ClearDateUsed() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
 	x.xxx_hidden_DateUsed = false
 }
 
-func (x *ApiKeySelect) ClearDateExpires() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
-	x.xxx_hidden_DateExpires = false
+func (x *ApiKeySelect) ClearDateExpired() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 8)
+	x.xxx_hidden_DateExpired = false
+}
+
+func (x *ApiKeySelect) ClearDateRevoked() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
+	x.xxx_hidden_DateRevoked = false
 }
 
 func (x *ApiKeySelect) ClearDateAuthenticated() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 8)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 10)
 	x.xxx_hidden_DateAuthenticated = false
 }
 
+func (x *ApiKeySelect) ClearApp() {
+	x.xxx_hidden_App = nil
+}
+
+func (x *ApiKeySelect) ClearScope() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 12)
+	x.xxx_hidden_Scope = false
+}
+
 func (x *ApiKeySelect) ClearDateUpdated() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 13)
 	x.xxx_hidden_DateUpdated = false
 }
 
 func (x *ApiKeySelect) ClearDateErased() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 10)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 14)
 	x.xxx_hidden_DateErased = false
 }
 
 func (x *ApiKeySelect) ClearDateCreated() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 11)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 15)
 	x.xxx_hidden_DateCreated = false
 }
 
@@ -1030,12 +1244,16 @@ type ApiKeySelect_builder struct {
 	All               *bool
 	Holder            *HolderSelect
 	Alias             *bool
+	Name              *bool
 	Desc              *bool
 	Methods           *bool
 	Secret            *bool
 	DateUsed          *bool
-	DateExpires       *bool
+	DateExpired       *bool
+	DateRevoked       *bool
 	DateAuthenticated *bool
+	App               *HolderSelect
+	Scope             *bool
 	DateUpdated       *bool
 	DateErased        *bool
 	DateCreated       *bool
@@ -1046,48 +1264,61 @@ func (b0 ApiKeySelect_builder) Build() *ApiKeySelect {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.All != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 16)
 		x.xxx_hidden_All = *b.All
 	}
 	x.xxx_hidden_Holder = b.Holder
 	if b.Alias != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 16)
 		x.xxx_hidden_Alias = *b.Alias
 	}
+	if b.Name != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 16)
+		x.xxx_hidden_Name = *b.Name
+	}
 	if b.Desc != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 16)
 		x.xxx_hidden_Desc = *b.Desc
 	}
 	if b.Methods != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 16)
 		x.xxx_hidden_Methods = *b.Methods
 	}
 	if b.Secret != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 16)
 		x.xxx_hidden_Secret = *b.Secret
 	}
 	if b.DateUsed != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 16)
 		x.xxx_hidden_DateUsed = *b.DateUsed
 	}
-	if b.DateExpires != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 12)
-		x.xxx_hidden_DateExpires = *b.DateExpires
+	if b.DateExpired != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 16)
+		x.xxx_hidden_DateExpired = *b.DateExpired
+	}
+	if b.DateRevoked != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 16)
+		x.xxx_hidden_DateRevoked = *b.DateRevoked
 	}
 	if b.DateAuthenticated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 16)
 		x.xxx_hidden_DateAuthenticated = *b.DateAuthenticated
 	}
+	x.xxx_hidden_App = b.App
+	if b.Scope != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 16)
+		x.xxx_hidden_Scope = *b.Scope
+	}
 	if b.DateUpdated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 16)
 		x.xxx_hidden_DateUpdated = *b.DateUpdated
 	}
 	if b.DateErased != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 16)
 		x.xxx_hidden_DateErased = *b.DateErased
 	}
 	if b.DateCreated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 16)
 		x.xxx_hidden_DateCreated = *b.DateCreated
 	}
 	return m0
@@ -1097,13 +1328,16 @@ type ApiKeyPatchRequest struct {
 	state                       protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref              *ApiKeyRef             `protobuf:"bytes,1,opt,name=ref"`
 	xxx_hidden_Alias            *string                `protobuf:"bytes,8,opt,name=alias"`
+	xxx_hidden_Name             *string                `protobuf:"bytes,10,opt,name=name"`
 	xxx_hidden_Desc             *string                `protobuf:"bytes,12,opt,name=desc"`
 	xxx_hidden_Methods          []string               `protobuf:"bytes,16,rep,name=methods"`
 	xxx_hidden_Secret           []byte                 `protobuf:"bytes,18,opt,name=secret"`
 	xxx_hidden_DateUsed         *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=date_used,json=dateUsed"`
 	xxx_hidden_DateUsedNull     bool                   `protobuf:"varint,21,opt,name=date_used_null,json=dateUsedNull"`
-	xxx_hidden_DateExpires      *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=date_expires,json=dateExpires"`
-	xxx_hidden_DateExpiresNull  bool                   `protobuf:"varint,23,opt,name=date_expires_null,json=dateExpiresNull"`
+	xxx_hidden_DateExpired      *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=date_expired,json=dateExpired"`
+	xxx_hidden_DateExpiredNull  bool                   `protobuf:"varint,23,opt,name=date_expired_null,json=dateExpiredNull"`
+	xxx_hidden_DateRevoked      *timestamppb.Timestamp `protobuf:"bytes,36,opt,name=date_revoked,json=dateRevoked"`
+	xxx_hidden_DateRevokedNull  bool                   `protobuf:"varint,37,opt,name=date_revoked_null,json=dateRevokedNull"`
 	xxx_hidden_DateUpdated      *timestamppb.Timestamp `protobuf:"bytes,26,opt,name=date_updated,json=dateUpdated"`
 	xxx_hidden_DateUpdatedForce bool                   `protobuf:"varint,27,opt,name=date_updated_force,json=dateUpdatedForce"`
 	XXX_raceDetectHookData      protoimpl.RaceDetectHookData
@@ -1154,6 +1388,16 @@ func (x *ApiKeyPatchRequest) GetAlias() string {
 	return ""
 }
 
+func (x *ApiKeyPatchRequest) GetName() string {
+	if x != nil {
+		if x.xxx_hidden_Name != nil {
+			return *x.xxx_hidden_Name
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *ApiKeyPatchRequest) GetDesc() string {
 	if x != nil {
 		if x.xxx_hidden_Desc != nil {
@@ -1192,16 +1436,30 @@ func (x *ApiKeyPatchRequest) GetDateUsedNull() bool {
 	return false
 }
 
-func (x *ApiKeyPatchRequest) GetDateExpires() *timestamppb.Timestamp {
+func (x *ApiKeyPatchRequest) GetDateExpired() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return nil
 }
 
-func (x *ApiKeyPatchRequest) GetDateExpiresNull() bool {
+func (x *ApiKeyPatchRequest) GetDateExpiredNull() bool {
 	if x != nil {
-		return x.xxx_hidden_DateExpiresNull
+		return x.xxx_hidden_DateExpiredNull
+	}
+	return false
+}
+
+func (x *ApiKeyPatchRequest) GetDateRevoked() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateRevoked
+	}
+	return nil
+}
+
+func (x *ApiKeyPatchRequest) GetDateRevokedNull() bool {
+	if x != nil {
+		return x.xxx_hidden_DateRevokedNull
 	}
 	return false
 }
@@ -1226,12 +1484,17 @@ func (x *ApiKeyPatchRequest) SetRef(v *ApiKeyRef) {
 
 func (x *ApiKeyPatchRequest) SetAlias(v string) {
 	x.xxx_hidden_Alias = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 14)
+}
+
+func (x *ApiKeyPatchRequest) SetName(v string) {
+	x.xxx_hidden_Name = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 14)
 }
 
 func (x *ApiKeyPatchRequest) SetDesc(v string) {
 	x.xxx_hidden_Desc = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 14)
 }
 
 func (x *ApiKeyPatchRequest) SetMethods(v []string) {
@@ -1243,7 +1506,7 @@ func (x *ApiKeyPatchRequest) SetSecret(v []byte) {
 		v = []byte{}
 	}
 	x.xxx_hidden_Secret = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 14)
 }
 
 func (x *ApiKeyPatchRequest) SetDateUsed(v *timestamppb.Timestamp) {
@@ -1252,16 +1515,25 @@ func (x *ApiKeyPatchRequest) SetDateUsed(v *timestamppb.Timestamp) {
 
 func (x *ApiKeyPatchRequest) SetDateUsedNull(v bool) {
 	x.xxx_hidden_DateUsedNull = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 14)
 }
 
-func (x *ApiKeyPatchRequest) SetDateExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateExpires = v
+func (x *ApiKeyPatchRequest) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
 }
 
-func (x *ApiKeyPatchRequest) SetDateExpiresNull(v bool) {
-	x.xxx_hidden_DateExpiresNull = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 11)
+func (x *ApiKeyPatchRequest) SetDateExpiredNull(v bool) {
+	x.xxx_hidden_DateExpiredNull = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 14)
+}
+
+func (x *ApiKeyPatchRequest) SetDateRevoked(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateRevoked = v
+}
+
+func (x *ApiKeyPatchRequest) SetDateRevokedNull(v bool) {
+	x.xxx_hidden_DateRevokedNull = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 14)
 }
 
 func (x *ApiKeyPatchRequest) SetDateUpdated(v *timestamppb.Timestamp) {
@@ -1270,7 +1542,7 @@ func (x *ApiKeyPatchRequest) SetDateUpdated(v *timestamppb.Timestamp) {
 
 func (x *ApiKeyPatchRequest) SetDateUpdatedForce(v bool) {
 	x.xxx_hidden_DateUpdatedForce = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 14)
 }
 
 func (x *ApiKeyPatchRequest) HasRef() bool {
@@ -1287,18 +1559,25 @@ func (x *ApiKeyPatchRequest) HasAlias() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
 }
 
-func (x *ApiKeyPatchRequest) HasDesc() bool {
+func (x *ApiKeyPatchRequest) HasName() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
 }
 
+func (x *ApiKeyPatchRequest) HasDesc() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
 func (x *ApiKeyPatchRequest) HasSecret() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
 }
 
 func (x *ApiKeyPatchRequest) HasDateUsed() bool {
@@ -1312,21 +1591,35 @@ func (x *ApiKeyPatchRequest) HasDateUsedNull() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
 }
 
-func (x *ApiKeyPatchRequest) HasDateExpires() bool {
+func (x *ApiKeyPatchRequest) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateExpires != nil
+	return x.xxx_hidden_DateExpired != nil
 }
 
-func (x *ApiKeyPatchRequest) HasDateExpiresNull() bool {
+func (x *ApiKeyPatchRequest) HasDateExpiredNull() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 8)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 9)
+}
+
+func (x *ApiKeyPatchRequest) HasDateRevoked() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateRevoked != nil
+}
+
+func (x *ApiKeyPatchRequest) HasDateRevokedNull() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 11)
 }
 
 func (x *ApiKeyPatchRequest) HasDateUpdated() bool {
@@ -1340,7 +1633,7 @@ func (x *ApiKeyPatchRequest) HasDateUpdatedForce() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 10)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 13)
 }
 
 func (x *ApiKeyPatchRequest) ClearRef() {
@@ -1352,13 +1645,18 @@ func (x *ApiKeyPatchRequest) ClearAlias() {
 	x.xxx_hidden_Alias = nil
 }
 
-func (x *ApiKeyPatchRequest) ClearDesc() {
+func (x *ApiKeyPatchRequest) ClearName() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Name = nil
+}
+
+func (x *ApiKeyPatchRequest) ClearDesc() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
 	x.xxx_hidden_Desc = nil
 }
 
 func (x *ApiKeyPatchRequest) ClearSecret() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
 	x.xxx_hidden_Secret = nil
 }
 
@@ -1367,17 +1665,26 @@ func (x *ApiKeyPatchRequest) ClearDateUsed() {
 }
 
 func (x *ApiKeyPatchRequest) ClearDateUsedNull() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
 	x.xxx_hidden_DateUsedNull = false
 }
 
-func (x *ApiKeyPatchRequest) ClearDateExpires() {
-	x.xxx_hidden_DateExpires = nil
+func (x *ApiKeyPatchRequest) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
 }
 
-func (x *ApiKeyPatchRequest) ClearDateExpiresNull() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 8)
-	x.xxx_hidden_DateExpiresNull = false
+func (x *ApiKeyPatchRequest) ClearDateExpiredNull() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
+	x.xxx_hidden_DateExpiredNull = false
+}
+
+func (x *ApiKeyPatchRequest) ClearDateRevoked() {
+	x.xxx_hidden_DateRevoked = nil
+}
+
+func (x *ApiKeyPatchRequest) ClearDateRevokedNull() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 11)
+	x.xxx_hidden_DateRevokedNull = false
 }
 
 func (x *ApiKeyPatchRequest) ClearDateUpdated() {
@@ -1385,7 +1692,7 @@ func (x *ApiKeyPatchRequest) ClearDateUpdated() {
 }
 
 func (x *ApiKeyPatchRequest) ClearDateUpdatedForce() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 10)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 13)
 	x.xxx_hidden_DateUpdatedForce = false
 }
 
@@ -1394,6 +1701,7 @@ type ApiKeyPatchRequest_builder struct {
 
 	Ref      *ApiKeyRef
 	Alias    *string
+	Name     *string
 	Desc     *string
 	Methods  []string
 	Secret   []byte
@@ -1403,12 +1711,18 @@ type ApiKeyPatchRequest_builder struct {
 	// "leave it alone", so no value could have meant NULL. It wins
 	// outright: setting both this and date_used clears.
 	DateUsedNull *bool
-	DateExpires  *timestamppb.Timestamp
-	// Clear date_expires instead of writing it.
+	DateExpired  *timestamppb.Timestamp
+	// Clear date_expired instead of writing it.
 	// It takes a field of its own because an unset value already means
 	// "leave it alone", so no value could have meant NULL. It wins
-	// outright: setting both this and date_expires clears.
-	DateExpiresNull *bool
+	// outright: setting both this and date_expired clears.
+	DateExpiredNull *bool
+	DateRevoked     *timestamppb.Timestamp
+	// Clear date_revoked instead of writing it.
+	// It takes a field of its own because an unset value already means
+	// "leave it alone", so no value could have meant NULL. It wins
+	// outright: setting both this and date_revoked clears.
+	DateRevokedNull *bool
 	// The version this update requires the stored date_updated to be.
 	// It is a precondition, not a write: the update applies only if the row
 	// still holds this value, and the server stamps the new version itself.
@@ -1431,126 +1745,42 @@ func (b0 ApiKeyPatchRequest_builder) Build() *ApiKeyPatchRequest {
 	_, _ = b, x
 	x.xxx_hidden_Ref = b.Ref
 	if b.Alias != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 14)
 		x.xxx_hidden_Alias = b.Alias
 	}
+	if b.Name != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 14)
+		x.xxx_hidden_Name = b.Name
+	}
 	if b.Desc != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 14)
 		x.xxx_hidden_Desc = b.Desc
 	}
 	x.xxx_hidden_Methods = b.Methods
 	if b.Secret != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 14)
 		x.xxx_hidden_Secret = b.Secret
 	}
 	x.xxx_hidden_DateUsed = b.DateUsed
 	if b.DateUsedNull != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 14)
 		x.xxx_hidden_DateUsedNull = *b.DateUsedNull
 	}
-	x.xxx_hidden_DateExpires = b.DateExpires
-	if b.DateExpiresNull != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 11)
-		x.xxx_hidden_DateExpiresNull = *b.DateExpiresNull
+	x.xxx_hidden_DateExpired = b.DateExpired
+	if b.DateExpiredNull != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 14)
+		x.xxx_hidden_DateExpiredNull = *b.DateExpiredNull
+	}
+	x.xxx_hidden_DateRevoked = b.DateRevoked
+	if b.DateRevokedNull != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 14)
+		x.xxx_hidden_DateRevokedNull = *b.DateRevokedNull
 	}
 	x.xxx_hidden_DateUpdated = b.DateUpdated
 	if b.DateUpdatedForce != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 14)
 		x.xxx_hidden_DateUpdatedForce = *b.DateUpdatedForce
 	}
-	return m0
-}
-
-type ApiKeyApplyRequest struct {
-	state            protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref   *ApiKeyRef             `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_Patch *patchpb.Patch         `protobuf:"bytes,2,opt,name=patch"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *ApiKeyApplyRequest) Reset() {
-	*x = ApiKeyApplyRequest{}
-	mi := &file_app_apikey_svc_g_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ApiKeyApplyRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ApiKeyApplyRequest) ProtoMessage() {}
-
-func (x *ApiKeyApplyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_apikey_svc_g_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *ApiKeyApplyRequest) GetRef() *ApiKeyRef {
-	if x != nil {
-		return x.xxx_hidden_Ref
-	}
-	return nil
-}
-
-func (x *ApiKeyApplyRequest) GetPatch() *patchpb.Patch {
-	if x != nil {
-		return x.xxx_hidden_Patch
-	}
-	return nil
-}
-
-func (x *ApiKeyApplyRequest) SetRef(v *ApiKeyRef) {
-	x.xxx_hidden_Ref = v
-}
-
-func (x *ApiKeyApplyRequest) SetPatch(v *patchpb.Patch) {
-	x.xxx_hidden_Patch = v
-}
-
-func (x *ApiKeyApplyRequest) HasRef() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Ref != nil
-}
-
-func (x *ApiKeyApplyRequest) HasPatch() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Patch != nil
-}
-
-func (x *ApiKeyApplyRequest) ClearRef() {
-	x.xxx_hidden_Ref = nil
-}
-
-func (x *ApiKeyApplyRequest) ClearPatch() {
-	x.xxx_hidden_Patch = nil
-}
-
-type ApiKeyApplyRequest_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	Ref   *ApiKeyRef
-	Patch *patchpb.Patch
-}
-
-func (b0 ApiKeyApplyRequest_builder) Build() *ApiKeyApplyRequest {
-	m0 := &ApiKeyApplyRequest{}
-	b, x := &b0, m0
-	_, _ = b, x
-	x.xxx_hidden_Ref = b.Ref
-	x.xxx_hidden_Patch = b.Patch
 	return m0
 }
 
@@ -1565,7 +1795,7 @@ type ApiKeyEraseResponse struct {
 
 func (x *ApiKeyEraseResponse) Reset() {
 	*x = ApiKeyEraseResponse{}
-	mi := &file_app_apikey_svc_g_proto_msgTypes[7]
+	mi := &file_app_apikey_svc_g_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1577,7 +1807,7 @@ func (x *ApiKeyEraseResponse) String() string {
 func (*ApiKeyEraseResponse) ProtoMessage() {}
 
 func (x *ApiKeyEraseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_apikey_svc_g_proto_msgTypes[7]
+	mi := &file_app_apikey_svc_g_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1640,13 +1870,14 @@ type ApiKeyListRequest struct {
 	xxx_hidden_Size    int32                  `protobuf:"varint,2,opt,name=size"`
 	xxx_hidden_After   string                 `protobuf:"bytes,3,opt,name=after"`
 	xxx_hidden_Reverse bool                   `protobuf:"varint,4,opt,name=reverse"`
+	xxx_hidden_Select  *ApiKeySelect          `protobuf:"bytes,6,opt,name=select"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ApiKeyListRequest) Reset() {
 	*x = ApiKeyListRequest{}
-	mi := &file_app_apikey_svc_g_proto_msgTypes[8]
+	mi := &file_app_apikey_svc_g_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1658,7 +1889,7 @@ func (x *ApiKeyListRequest) String() string {
 func (*ApiKeyListRequest) ProtoMessage() {}
 
 func (x *ApiKeyListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_apikey_svc_g_proto_msgTypes[8]
+	mi := &file_app_apikey_svc_g_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1699,6 +1930,13 @@ func (x *ApiKeyListRequest) GetReverse() bool {
 	return false
 }
 
+func (x *ApiKeyListRequest) GetSelect() *ApiKeySelect {
+	if x != nil {
+		return x.xxx_hidden_Select
+	}
+	return nil
+}
+
 func (x *ApiKeyListRequest) SetFilters(v []*ApiKeyFilter) {
 	x.xxx_hidden_Filters = &v
 }
@@ -1713,6 +1951,21 @@ func (x *ApiKeyListRequest) SetAfter(v string) {
 
 func (x *ApiKeyListRequest) SetReverse(v bool) {
 	x.xxx_hidden_Reverse = v
+}
+
+func (x *ApiKeyListRequest) SetSelect(v *ApiKeySelect) {
+	x.xxx_hidden_Select = v
+}
+
+func (x *ApiKeyListRequest) HasSelect() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Select != nil
+}
+
+func (x *ApiKeyListRequest) ClearSelect() {
+	x.xxx_hidden_Select = nil
 }
 
 type ApiKeyListRequest_builder struct {
@@ -1735,6 +1988,15 @@ type ApiKeyListRequest_builder struct {
 	// from the other end. A cursor is of the way it was read, so the next page
 	// carries on that way, and one of the other way is refused.
 	Reverse bool
+	// Which fields of each row to answer with, and which edges filled and how
+	// deep, as a Get's select says it. Unset is what a list answers without
+	// one. Each row is read as a Get of it with this select would read it, each
+	// edge through what the caller may see of its entity; a list costs one
+	// read for the rows and one for each edge selected, at any depth, however
+	// many rows the page holds.
+	//
+	// Field 6 in every entity: 5 is the order's, declared or not.
+	Select *ApiKeySelect
 }
 
 func (b0 ApiKeyListRequest_builder) Build() *ApiKeyListRequest {
@@ -1745,6 +2007,7 @@ func (b0 ApiKeyListRequest_builder) Build() *ApiKeyListRequest {
 	x.xxx_hidden_Size = b.Size
 	x.xxx_hidden_After = b.After
 	x.xxx_hidden_Reverse = b.Reverse
+	x.xxx_hidden_Select = b.Select
 	return m0
 }
 
@@ -1758,7 +2021,7 @@ type ApiKeyListResponse struct {
 
 func (x *ApiKeyListResponse) Reset() {
 	*x = ApiKeyListResponse{}
-	mi := &file_app_apikey_svc_g_proto_msgTypes[9]
+	mi := &file_app_apikey_svc_g_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1770,7 +2033,7 @@ func (x *ApiKeyListResponse) String() string {
 func (*ApiKeyListResponse) ProtoMessage() {}
 
 func (x *ApiKeyListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_apikey_svc_g_proto_msgTypes[9]
+	mi := &file_app_apikey_svc_g_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1832,13 +2095,14 @@ type ApiKeyFilter struct {
 	state             protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref    *ApiKeyRef             `protobuf:"bytes,1,opt,name=ref"`
 	xxx_hidden_Holder *HolderRef             `protobuf:"bytes,2,opt,name=holder"`
+	xxx_hidden_App    *HolderRef             `protobuf:"bytes,3,opt,name=app"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ApiKeyFilter) Reset() {
 	*x = ApiKeyFilter{}
-	mi := &file_app_apikey_svc_g_proto_msgTypes[10]
+	mi := &file_app_apikey_svc_g_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1850,7 +2114,7 @@ func (x *ApiKeyFilter) String() string {
 func (*ApiKeyFilter) ProtoMessage() {}
 
 func (x *ApiKeyFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_app_apikey_svc_g_proto_msgTypes[10]
+	mi := &file_app_apikey_svc_g_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1875,12 +2139,23 @@ func (x *ApiKeyFilter) GetHolder() *HolderRef {
 	return nil
 }
 
+func (x *ApiKeyFilter) GetApp() *HolderRef {
+	if x != nil {
+		return x.xxx_hidden_App
+	}
+	return nil
+}
+
 func (x *ApiKeyFilter) SetRef(v *ApiKeyRef) {
 	x.xxx_hidden_Ref = v
 }
 
 func (x *ApiKeyFilter) SetHolder(v *HolderRef) {
 	x.xxx_hidden_Holder = v
+}
+
+func (x *ApiKeyFilter) SetApp(v *HolderRef) {
+	x.xxx_hidden_App = v
 }
 
 func (x *ApiKeyFilter) HasRef() bool {
@@ -1897,6 +2172,13 @@ func (x *ApiKeyFilter) HasHolder() bool {
 	return x.xxx_hidden_Holder != nil
 }
 
+func (x *ApiKeyFilter) HasApp() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_App != nil
+}
+
 func (x *ApiKeyFilter) ClearRef() {
 	x.xxx_hidden_Ref = nil
 }
@@ -1905,11 +2187,16 @@ func (x *ApiKeyFilter) ClearHolder() {
 	x.xxx_hidden_Holder = nil
 }
 
+func (x *ApiKeyFilter) ClearApp() {
+	x.xxx_hidden_App = nil
+}
+
 type ApiKeyFilter_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Ref    *ApiKeyRef
 	Holder *HolderRef
+	App    *HolderRef
 }
 
 func (b0 ApiKeyFilter_builder) Build() *ApiKeyFilter {
@@ -1918,23 +2205,26 @@ func (b0 ApiKeyFilter_builder) Build() *ApiKeyFilter {
 	_, _ = b, x
 	x.xxx_hidden_Ref = b.Ref
 	x.xxx_hidden_Holder = b.Holder
+	x.xxx_hidden_App = b.App
 	return m0
 }
 
 type ApiKeyIssueRequest struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_HolderAlias string                 `protobuf:"bytes,1,opt,name=holder_alias,json=holderAlias"`
-	xxx_hidden_Alias       string                 `protobuf:"bytes,2,opt,name=alias"`
-	xxx_hidden_Methods     []string               `protobuf:"bytes,3,rep,name=methods"`
-	xxx_hidden_DateExpires *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=date_expires,json=dateExpires"`
-	xxx_hidden_Holder      *HolderRef             `protobuf:"bytes,5,opt,name=holder"`
+	state                  protoimpl.MessageState     `protogen:"opaque.v1"`
+	xxx_hidden_Whose       isApiKeyIssueRequest_Whose `protobuf_oneof:"whose"`
+	xxx_hidden_Alias       string                     `protobuf:"bytes,2,opt,name=alias"`
+	xxx_hidden_Methods     []string                   `protobuf:"bytes,3,rep,name=methods"`
+	xxx_hidden_DateExpired *timestamppb.Timestamp     `protobuf:"bytes,4,opt,name=date_expired,json=dateExpired"`
+	xxx_hidden_App         *HolderRef                 `protobuf:"bytes,6,opt,name=app"`
+	xxx_hidden_Scope       string                     `protobuf:"bytes,7,opt,name=scope"`
+	xxx_hidden_Name        string                     `protobuf:"bytes,8,opt,name=name"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
 
 func (x *ApiKeyIssueRequest) Reset() {
 	*x = ApiKeyIssueRequest{}
-	mi := &file_app_apikey_svc_g_proto_msgTypes[11]
+	mi := &file_app_apikey_svc_g_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1946,7 +2236,7 @@ func (x *ApiKeyIssueRequest) String() string {
 func (*ApiKeyIssueRequest) ProtoMessage() {}
 
 func (x *ApiKeyIssueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_apikey_svc_g_proto_msgTypes[11]
+	mi := &file_app_apikey_svc_g_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1959,9 +2249,20 @@ func (x *ApiKeyIssueRequest) ProtoReflect() protoreflect.Message {
 
 func (x *ApiKeyIssueRequest) GetHolderAlias() string {
 	if x != nil {
-		return x.xxx_hidden_HolderAlias
+		if x, ok := x.xxx_hidden_Whose.(*apiKeyIssueRequest_HolderAlias); ok {
+			return x.HolderAlias
+		}
 	}
 	return ""
+}
+
+func (x *ApiKeyIssueRequest) GetHolder() *HolderRef {
+	if x != nil {
+		if x, ok := x.xxx_hidden_Whose.(*apiKeyIssueRequest_Holder); ok {
+			return x.Holder
+		}
+	}
+	return nil
 }
 
 func (x *ApiKeyIssueRequest) GetAlias() string {
@@ -1978,22 +2279,44 @@ func (x *ApiKeyIssueRequest) GetMethods() []string {
 	return nil
 }
 
-func (x *ApiKeyIssueRequest) GetDateExpires() *timestamppb.Timestamp {
+func (x *ApiKeyIssueRequest) GetDateExpired() *timestamppb.Timestamp {
 	if x != nil {
-		return x.xxx_hidden_DateExpires
+		return x.xxx_hidden_DateExpired
 	}
 	return nil
 }
 
-func (x *ApiKeyIssueRequest) GetHolder() *HolderRef {
+func (x *ApiKeyIssueRequest) GetApp() *HolderRef {
 	if x != nil {
-		return x.xxx_hidden_Holder
+		return x.xxx_hidden_App
 	}
 	return nil
+}
+
+func (x *ApiKeyIssueRequest) GetScope() string {
+	if x != nil {
+		return x.xxx_hidden_Scope
+	}
+	return ""
+}
+
+func (x *ApiKeyIssueRequest) GetName() string {
+	if x != nil {
+		return x.xxx_hidden_Name
+	}
+	return ""
 }
 
 func (x *ApiKeyIssueRequest) SetHolderAlias(v string) {
-	x.xxx_hidden_HolderAlias = v
+	x.xxx_hidden_Whose = &apiKeyIssueRequest_HolderAlias{v}
+}
+
+func (x *ApiKeyIssueRequest) SetHolder(v *HolderRef) {
+	if v == nil {
+		x.xxx_hidden_Whose = nil
+		return
+	}
+	x.xxx_hidden_Whose = &apiKeyIssueRequest_Holder{v}
 }
 
 func (x *ApiKeyIssueRequest) SetAlias(v string) {
@@ -2004,69 +2327,192 @@ func (x *ApiKeyIssueRequest) SetMethods(v []string) {
 	x.xxx_hidden_Methods = v
 }
 
-func (x *ApiKeyIssueRequest) SetDateExpires(v *timestamppb.Timestamp) {
-	x.xxx_hidden_DateExpires = v
+func (x *ApiKeyIssueRequest) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
 }
 
-func (x *ApiKeyIssueRequest) SetHolder(v *HolderRef) {
-	x.xxx_hidden_Holder = v
+func (x *ApiKeyIssueRequest) SetApp(v *HolderRef) {
+	x.xxx_hidden_App = v
 }
 
-func (x *ApiKeyIssueRequest) HasDateExpires() bool {
+func (x *ApiKeyIssueRequest) SetScope(v string) {
+	x.xxx_hidden_Scope = v
+}
+
+func (x *ApiKeyIssueRequest) SetName(v string) {
+	x.xxx_hidden_Name = v
+}
+
+func (x *ApiKeyIssueRequest) HasWhose() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_DateExpires != nil
+	return x.xxx_hidden_Whose != nil
+}
+
+func (x *ApiKeyIssueRequest) HasHolderAlias() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.xxx_hidden_Whose.(*apiKeyIssueRequest_HolderAlias)
+	return ok
 }
 
 func (x *ApiKeyIssueRequest) HasHolder() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_Holder != nil
+	_, ok := x.xxx_hidden_Whose.(*apiKeyIssueRequest_Holder)
+	return ok
 }
 
-func (x *ApiKeyIssueRequest) ClearDateExpires() {
-	x.xxx_hidden_DateExpires = nil
+func (x *ApiKeyIssueRequest) HasDateExpired() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateExpired != nil
+}
+
+func (x *ApiKeyIssueRequest) HasApp() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_App != nil
+}
+
+func (x *ApiKeyIssueRequest) ClearWhose() {
+	x.xxx_hidden_Whose = nil
+}
+
+func (x *ApiKeyIssueRequest) ClearHolderAlias() {
+	if _, ok := x.xxx_hidden_Whose.(*apiKeyIssueRequest_HolderAlias); ok {
+		x.xxx_hidden_Whose = nil
+	}
 }
 
 func (x *ApiKeyIssueRequest) ClearHolder() {
-	x.xxx_hidden_Holder = nil
+	if _, ok := x.xxx_hidden_Whose.(*apiKeyIssueRequest_Holder); ok {
+		x.xxx_hidden_Whose = nil
+	}
+}
+
+func (x *ApiKeyIssueRequest) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
+}
+
+func (x *ApiKeyIssueRequest) ClearApp() {
+	x.xxx_hidden_App = nil
+}
+
+const ApiKeyIssueRequest_Whose_not_set_case case_ApiKeyIssueRequest_Whose = 0
+const ApiKeyIssueRequest_HolderAlias_case case_ApiKeyIssueRequest_Whose = 1
+const ApiKeyIssueRequest_Holder_case case_ApiKeyIssueRequest_Whose = 5
+
+func (x *ApiKeyIssueRequest) WhichWhose() case_ApiKeyIssueRequest_Whose {
+	if x == nil {
+		return ApiKeyIssueRequest_Whose_not_set_case
+	}
+	switch x.xxx_hidden_Whose.(type) {
+	case *apiKeyIssueRequest_HolderAlias:
+		return ApiKeyIssueRequest_HolderAlias_case
+	case *apiKeyIssueRequest_Holder:
+		return ApiKeyIssueRequest_Holder_case
+	default:
+		return ApiKeyIssueRequest_Whose_not_set_case
+	}
 }
 
 type ApiKeyIssueRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// The holder it is for, by alias within this plane's one tenant, created if
-	// it is not there. **Control plane only.** Giving both this and `holder` is
-	// refused.
-	HolderAlias string
-	// What somebody calls this key when deciding whether to revoke it.
+	// Whose it is, one of two ways; see the method. None is refused.
+
+	// Fields of oneof xxx_hidden_Whose:
+	// The holder it is for, by alias within this plane's one tenant, created
+	// if it is not there. **Control plane only.**
+	HolderAlias *string
+	// Whose it is, in full. **Data plane only**, and a reference rather than
+	// an alias because the wall has many tenants and a name alone is a
+	// question with more than one answer. Naming one that is not there is a
+	// refusal, not a creation: a customer's people are the customer's.
+	Holder *HolderRef
+	// -- end of xxx_hidden_Whose
+	// An explicit lookup alias. Omit to let the server generate one.
 	Alias string
 	// What it may be used for, in full. Empty is refused rather than defaulted:
 	// everything hands out more than was asked for, and nothing mints a key that
 	// silently does not work.
+	//
+	// They are the methods of `app`, and roster's where it is unset: each is
+	// held to what the caller holds at that app (`ApiKey.app`).
 	Methods []string
 	// When it stops working, unset for one that does not.
-	DateExpires *timestamppb.Timestamp
-	// Whose it is, in full. **Data plane only**, and a reference rather than an
-	// alias because the wall has many tenants and a name alone is a question with
-	// more than one answer. Naming one that is not there is a refusal, not a
-	// creation: a customer's people are the customer's.
-	Holder *HolderRef
+	DateExpired *timestamppb.Timestamp
+	// The app the key is for, as the holder that app is answered as in the
+	// tenant of whose key it is; unset is roster's own, a key presented to
+	// roster. **Data plane only**: a key of the control plane's is the
+	// deployment's, and is for no app. See `ApiKey.app`.
+	App *HolderRef
+	// The app's own word about the key: an identifier of a row of the app's
+	// that lists what the key reaches there, answered to the app by
+	// `Introspect` as it is given here. roster keeps it and does not narrow by
+	// it; an app that does not narrow by it has a key as wide as its methods.
+	// Only with `app`, at most 256 bytes, and never changed. See `ApiKey.scope`.
+	Scope string
+	// The key's display name.
+	Name string
 }
 
 func (b0 ApiKeyIssueRequest_builder) Build() *ApiKeyIssueRequest {
 	m0 := &ApiKeyIssueRequest{}
 	b, x := &b0, m0
 	_, _ = b, x
-	x.xxx_hidden_HolderAlias = b.HolderAlias
+	if b.HolderAlias != nil {
+		x.xxx_hidden_Whose = &apiKeyIssueRequest_HolderAlias{*b.HolderAlias}
+	}
+	if b.Holder != nil {
+		x.xxx_hidden_Whose = &apiKeyIssueRequest_Holder{b.Holder}
+	}
 	x.xxx_hidden_Alias = b.Alias
 	x.xxx_hidden_Methods = b.Methods
-	x.xxx_hidden_DateExpires = b.DateExpires
-	x.xxx_hidden_Holder = b.Holder
+	x.xxx_hidden_DateExpired = b.DateExpired
+	x.xxx_hidden_App = b.App
+	x.xxx_hidden_Scope = b.Scope
+	x.xxx_hidden_Name = b.Name
 	return m0
 }
+
+type case_ApiKeyIssueRequest_Whose protoreflect.FieldNumber
+
+func (x case_ApiKeyIssueRequest_Whose) String() string {
+	md := file_app_apikey_svc_g_proto_msgTypes[10].Descriptor()
+	if x == 0 {
+		return "not set"
+	}
+	return protoimpl.X.MessageFieldStringOf(md, protoreflect.FieldNumber(x))
+}
+
+type isApiKeyIssueRequest_Whose interface {
+	isApiKeyIssueRequest_Whose()
+}
+
+type apiKeyIssueRequest_HolderAlias struct {
+	// The holder it is for, by alias within this plane's one tenant, created
+	// if it is not there. **Control plane only.**
+	HolderAlias string `protobuf:"bytes,1,opt,name=holder_alias,json=holderAlias,oneof"`
+}
+
+type apiKeyIssueRequest_Holder struct {
+	// Whose it is, in full. **Data plane only**, and a reference rather than
+	// an alias because the wall has many tenants and a name alone is a
+	// question with more than one answer. Naming one that is not there is a
+	// refusal, not a creation: a customer's people are the customer's.
+	Holder *HolderRef `protobuf:"bytes,5,opt,name=holder,oneof"`
+}
+
+func (*apiKeyIssueRequest_HolderAlias) isApiKeyIssueRequest_Whose() {}
+
+func (*apiKeyIssueRequest_Holder) isApiKeyIssueRequest_Whose() {}
 
 type ApiKeyIssueResponse struct {
 	state            protoimpl.MessageState `protogen:"opaque.v1"`
@@ -2078,7 +2524,7 @@ type ApiKeyIssueResponse struct {
 
 func (x *ApiKeyIssueResponse) Reset() {
 	*x = ApiKeyIssueResponse{}
-	mi := &file_app_apikey_svc_g_proto_msgTypes[12]
+	mi := &file_app_apikey_svc_g_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2090,7 +2536,7 @@ func (x *ApiKeyIssueResponse) String() string {
 func (*ApiKeyIssueResponse) ProtoMessage() {}
 
 func (x *ApiKeyIssueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_apikey_svc_g_proto_msgTypes[12]
+	mi := &file_app_apikey_svc_g_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2153,159 +2599,443 @@ func (b0 ApiKeyIssueResponse_builder) Build() *ApiKeyIssueResponse {
 	return m0
 }
 
+type ApiKeyRevokeRequest struct {
+	state          protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Ref *ApiKeyRef             `protobuf:"bytes,1,opt,name=ref"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ApiKeyRevokeRequest) Reset() {
+	*x = ApiKeyRevokeRequest{}
+	mi := &file_app_apikey_svc_g_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApiKeyRevokeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApiKeyRevokeRequest) ProtoMessage() {}
+
+func (x *ApiKeyRevokeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_apikey_svc_g_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ApiKeyRevokeRequest) GetRef() *ApiKeyRef {
+	if x != nil {
+		return x.xxx_hidden_Ref
+	}
+	return nil
+}
+
+func (x *ApiKeyRevokeRequest) SetRef(v *ApiKeyRef) {
+	x.xxx_hidden_Ref = v
+}
+
+func (x *ApiKeyRevokeRequest) HasRef() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Ref != nil
+}
+
+func (x *ApiKeyRevokeRequest) ClearRef() {
+	x.xxx_hidden_Ref = nil
+}
+
+type ApiKeyRevokeRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Ref *ApiKeyRef
+}
+
+func (b0 ApiKeyRevokeRequest_builder) Build() *ApiKeyRevokeRequest {
+	m0 := &ApiKeyRevokeRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Ref = b.Ref
+	return m0
+}
+
+type ApiKeyRevokeResponse struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_DateRevoked *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=date_revoked,json=dateRevoked"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *ApiKeyRevokeResponse) Reset() {
+	*x = ApiKeyRevokeResponse{}
+	mi := &file_app_apikey_svc_g_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApiKeyRevokeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApiKeyRevokeResponse) ProtoMessage() {}
+
+func (x *ApiKeyRevokeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_apikey_svc_g_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ApiKeyRevokeResponse) GetDateRevoked() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateRevoked
+	}
+	return nil
+}
+
+func (x *ApiKeyRevokeResponse) SetDateRevoked(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateRevoked = v
+}
+
+func (x *ApiKeyRevokeResponse) HasDateRevoked() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateRevoked != nil
+}
+
+func (x *ApiKeyRevokeResponse) ClearDateRevoked() {
+	x.xxx_hidden_DateRevoked = nil
+}
+
+type ApiKeyRevokeResponse_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	DateRevoked *timestamppb.Timestamp
+}
+
+func (b0 ApiKeyRevokeResponse_builder) Build() *ApiKeyRevokeResponse {
+	m0 := &ApiKeyRevokeResponse{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_DateRevoked = b.DateRevoked
+	return m0
+}
+
+type ApiKeyRenounceRequest struct {
+	state         protoimpl.MessageState `protogen:"opaque.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApiKeyRenounceRequest) Reset() {
+	*x = ApiKeyRenounceRequest{}
+	mi := &file_app_apikey_svc_g_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApiKeyRenounceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApiKeyRenounceRequest) ProtoMessage() {}
+
+func (x *ApiKeyRenounceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_apikey_svc_g_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+type ApiKeyRenounceRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+}
+
+func (b0 ApiKeyRenounceRequest_builder) Build() *ApiKeyRenounceRequest {
+	m0 := &ApiKeyRenounceRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	return m0
+}
+
+type ApiKeyRenounceResponse struct {
+	state                 protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_DateErased *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=date_erased,json=dateErased"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *ApiKeyRenounceResponse) Reset() {
+	*x = ApiKeyRenounceResponse{}
+	mi := &file_app_apikey_svc_g_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApiKeyRenounceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApiKeyRenounceResponse) ProtoMessage() {}
+
+func (x *ApiKeyRenounceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_apikey_svc_g_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ApiKeyRenounceResponse) GetDateErased() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateErased
+	}
+	return nil
+}
+
+func (x *ApiKeyRenounceResponse) SetDateErased(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateErased = v
+}
+
+func (x *ApiKeyRenounceResponse) HasDateErased() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateErased != nil
+}
+
+func (x *ApiKeyRenounceResponse) ClearDateErased() {
+	x.xxx_hidden_DateErased = nil
+}
+
+type ApiKeyRenounceResponse_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// The moment the key was ended.
+	DateErased *timestamppb.Timestamp
+}
+
+func (b0 ApiKeyRenounceResponse_builder) Build() *ApiKeyRenounceResponse {
+	m0 := &ApiKeyRenounceResponse{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_DateErased = b.DateErased
+	return m0
+}
+
 var File_app_apikey_svc_g_proto protoreflect.FileDescriptor
 
 const file_app_apikey_svc_g_proto_rawDesc = "" +
 	"\n" +
-	"\x16app/apikey_svc.g.proto\x12\x06roster\x1a\x10app/apikey.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x11patch/patch.proto\x1a roster/payday/holder_svc.g.proto\"\xc0\x03\n" +
-	"\x10ApiKeyAddRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\fR\x02id\x12)\n" +
+	"\x16app/apikey_svc.g.proto\x12\x06roster\x1a\x10app/apikey.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a roster/payday/holder_svc.g.proto\"\xd6\x04\n" +
+	"\x10ApiKeyAddRequest\x12\x16\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@R\x02id\x12)\n" +
 	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\x12\x1b\n" +
-	"\x05alias\x18\x04 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05alias\x12\x19\n" +
+	"\x05alias\x18\x04 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05alias\x12\x12\n" +
+	"\x04name\x18\x05 \x01(\tR\x04name\x12\x19\n" +
 	"\x04desc\x18\x06 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04desc\x12\x18\n" +
 	"\amethods\x18\b \x03(\tR\amethods\x12\x1d\n" +
 	"\x06secret\x18\t \x01(\fB\x05\xaa\x01\x02\b\x02R\x06secret\x127\n" +
 	"\tdate_used\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\bdateUsed\x12=\n" +
-	"\fdate_expires\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpires\x12I\n" +
-	"\x12date_authenticated\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\x11dateAuthenticated\x12=\n" +
+	"\fdate_expired\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\x12=\n" +
+	"\fdate_revoked\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\vdateRevoked\x12I\n" +
+	"\x12date_authenticated\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\x11dateAuthenticated\x12#\n" +
+	"\x03app\x18\x10 \x01(\v2\x11.roster.HolderRefR\x03app\x12\x14\n" +
+	"\x05scope\x18\x11 \x01(\tR\x05scope\x12=\n" +
 	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vdateCreated\"e\n" +
 	"\x10ApiKeyGetRequest\x12#\n" +
 	"\x03ref\x18\x01 \x01(\v2\x11.roster.ApiKeyRefR\x03ref\x12,\n" +
-	"\x06select\x18\x02 \x01(\v2\x14.roster.ApiKeySelectR\x06select\"m\n" +
-	"\tApiKeyRef\x12\x10\n" +
-	"\x02id\x18\x01 \x01(\fH\x00R\x02id\x12-\n" +
+	"\x06select\x18\x02 \x01(\v2\x14.roster.ApiKeySelectR\x06select\"u\n" +
+	"\tApiKeyRef\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@H\x00R\x02id\x12-\n" +
 	"\x04slug\x18\x04 \x01(\v2\x17.roster.ApiKeyRefBySlugH\x00R\x04slug\x12\x18\n" +
 	"\x06secret\x18\t \x01(\fH\x00R\x06secretB\x05\n" +
 	"\x03key\"R\n" +
 	"\x0fApiKeyRefBySlug\x12\x14\n" +
 	"\x05alias\x18\x04 \x01(\tR\x05alias\x12)\n" +
-	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\"\x80\x03\n" +
+	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\"\xf5\x03\n" +
 	"\fApiKeySelect\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\x12,\n" +
 	"\x06holder\x18\x02 \x01(\v2\x14.roster.HolderSelectR\x06holder\x12\x14\n" +
 	"\x05alias\x18\x04 \x01(\bR\x05alias\x12\x12\n" +
+	"\x04name\x18\x05 \x01(\bR\x04name\x12\x12\n" +
 	"\x04desc\x18\x06 \x01(\bR\x04desc\x12\x18\n" +
 	"\amethods\x18\b \x01(\bR\amethods\x12\x16\n" +
 	"\x06secret\x18\t \x01(\bR\x06secret\x12\x1b\n" +
 	"\tdate_used\x18\n" +
 	" \x01(\bR\bdateUsed\x12!\n" +
-	"\fdate_expires\x18\v \x01(\bR\vdateExpires\x12-\n" +
-	"\x12date_authenticated\x18\f \x01(\bR\x11dateAuthenticated\x12!\n" +
+	"\fdate_expired\x18\v \x01(\bR\vdateExpired\x12!\n" +
+	"\fdate_revoked\x18\x12 \x01(\bR\vdateRevoked\x12-\n" +
+	"\x12date_authenticated\x18\f \x01(\bR\x11dateAuthenticated\x12&\n" +
+	"\x03app\x18\x10 \x01(\v2\x14.roster.HolderSelectR\x03app\x12\x14\n" +
+	"\x05scope\x18\x11 \x01(\bR\x05scope\x12!\n" +
 	"\fdate_updated\x18\r \x01(\bR\vdateUpdated\x12\x1f\n" +
 	"\vdate_erased\x18\x0e \x01(\bR\n" +
 	"dateErased\x12!\n" +
-	"\fdate_created\x18\x0f \x01(\bR\vdateCreated\"\xcc\x03\n" +
+	"\fdate_created\x18\x0f \x01(\bR\vdateCreated\"\xcb\x04\n" +
 	"\x12ApiKeyPatchRequest\x12#\n" +
 	"\x03ref\x18\x01 \x01(\v2\x11.roster.ApiKeyRefR\x03ref\x12\x14\n" +
 	"\x05alias\x18\b \x01(\tR\x05alias\x12\x12\n" +
+	"\x04name\x18\n" +
+	" \x01(\tR\x04name\x12\x12\n" +
 	"\x04desc\x18\f \x01(\tR\x04desc\x12\x18\n" +
 	"\amethods\x18\x10 \x03(\tR\amethods\x12\x16\n" +
 	"\x06secret\x18\x12 \x01(\fR\x06secret\x127\n" +
 	"\tdate_used\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\bdateUsed\x12$\n" +
 	"\x0edate_used_null\x18\x15 \x01(\bR\fdateUsedNull\x12=\n" +
-	"\fdate_expires\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpires\x12*\n" +
-	"\x11date_expires_null\x18\x17 \x01(\bR\x0fdateExpiresNull\x12=\n" +
+	"\fdate_expired\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\x12*\n" +
+	"\x11date_expired_null\x18\x17 \x01(\bR\x0fdateExpiredNull\x12=\n" +
+	"\fdate_revoked\x18$ \x01(\v2\x1a.google.protobuf.TimestampR\vdateRevoked\x12*\n" +
+	"\x11date_revoked_null\x18% \x01(\bR\x0fdateRevokedNull\x12=\n" +
 	"\fdate_updated\x18\x1a \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12,\n" +
-	"\x12date_updated_force\x18\x1b \x01(\bR\x10dateUpdatedForce\"]\n" +
-	"\x12ApiKeyApplyRequest\x12#\n" +
-	"\x03ref\x18\x01 \x01(\v2\x11.roster.ApiKeyRefR\x03ref\x12\"\n" +
-	"\x05patch\x18\x02 \x01(\v2\f.patch.PatchR\x05patch\"-\n" +
+	"\x12date_updated_force\x18\x1b \x01(\bR\x10dateUpdatedForce\"-\n" +
 	"\x13ApiKeyEraseResponse\x12\x16\n" +
-	"\x06erased\x18\x01 \x01(\bR\x06erased\"\x9c\x01\n" +
+	"\x06erased\x18\x01 \x01(\bR\x06erased\"\xca\x01\n" +
 	"\x11ApiKeyListRequest\x12.\n" +
 	"\afilters\x18\x01 \x03(\v2\x14.roster.ApiKeyFilterR\afilters\x12\x19\n" +
 	"\x04size\x18\x02 \x01(\x05B\x05\xaa\x01\x02\b\x02R\x04size\x12\x1b\n" +
 	"\x05after\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05after\x12\x1f\n" +
-	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\"U\n" +
+	"\areverse\x18\x04 \x01(\bB\x05\xaa\x01\x02\b\x02R\areverse\x12,\n" +
+	"\x06select\x18\x06 \x01(\v2\x14.roster.ApiKeySelectR\x06select\"U\n" +
 	"\x12ApiKeyListResponse\x12$\n" +
 	"\x05items\x18\x01 \x03(\v2\x0e.roster.ApiKeyR\x05items\x12\x19\n" +
-	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"^\n" +
+	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"\x83\x01\n" +
 	"\fApiKeyFilter\x12#\n" +
 	"\x03ref\x18\x01 \x01(\v2\x11.roster.ApiKeyRefR\x03ref\x12)\n" +
-	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\"\xdf\x01\n" +
-	"\x12ApiKeyIssueRequest\x12(\n" +
-	"\fholder_alias\x18\x01 \x01(\tB\x05\xaa\x01\x02\b\x02R\vholderAlias\x12\x1b\n" +
+	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\x12#\n" +
+	"\x03app\x18\x03 \x01(\v2\x11.roster.HolderRefR\x03app\"\xc2\x02\n" +
+	"\x12ApiKeyIssueRequest\x12#\n" +
+	"\fholder_alias\x18\x01 \x01(\tH\x00R\vholderAlias\x12+\n" +
+	"\x06holder\x18\x05 \x01(\v2\x11.roster.HolderRefH\x00R\x06holder\x12\x1b\n" +
 	"\x05alias\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05alias\x12\x18\n" +
 	"\amethods\x18\x03 \x03(\tR\amethods\x12=\n" +
-	"\fdate_expires\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpires\x12)\n" +
-	"\x06holder\x18\x05 \x01(\v2\x11.roster.HolderRefR\x06holder\"T\n" +
+	"\fdate_expired\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\x12#\n" +
+	"\x03app\x18\x06 \x01(\v2\x11.roster.HolderRefR\x03app\x12\x1b\n" +
+	"\x05scope\x18\a \x01(\tB\x05\xaa\x01\x02\b\x02R\x05scope\x12\x19\n" +
+	"\x04name\x18\b \x01(\tB\x05\xaa\x01\x02\b\x02R\x04nameB\a\n" +
+	"\x05whose\"T\n" +
 	"\x13ApiKeyIssueResponse\x12\x1b\n" +
 	"\x05token\x18\x01 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05token\x12 \n" +
-	"\x03key\x18\x02 \x01(\v2\x0e.roster.ApiKeyR\x03key2\x95\x03\n" +
+	"\x03key\x18\x02 \x01(\v2\x0e.roster.ApiKeyR\x03key\":\n" +
+	"\x13ApiKeyRevokeRequest\x12#\n" +
+	"\x03ref\x18\x01 \x01(\v2\x11.roster.ApiKeyRefR\x03ref\"U\n" +
+	"\x14ApiKeyRevokeResponse\x12=\n" +
+	"\fdate_revoked\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\vdateRevoked\"\x17\n" +
+	"\x15ApiKeyRenounceRequest\"U\n" +
+	"\x16ApiKeyRenounceResponse\x12;\n" +
+	"\vdate_erased\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"dateErased2\xf0\x03\n" +
 	"\rApiKeyService\x12/\n" +
 	"\x03Add\x12\x18.roster.ApiKeyAddRequest\x1a\x0e.roster.ApiKey\x12/\n" +
 	"\x03Get\x12\x18.roster.ApiKeyGetRequest\x1a\x0e.roster.ApiKey\x123\n" +
-	"\x05Patch\x12\x1a.roster.ApiKeyPatchRequest\x1a\x0e.roster.ApiKey\x123\n" +
-	"\x05Apply\x12\x1a.roster.ApiKeyApplyRequest\x1a\x0e.roster.ApiKey\x127\n" +
+	"\x05Patch\x12\x1a.roster.ApiKeyPatchRequest\x1a\x0e.roster.ApiKey\x127\n" +
 	"\x05Erase\x12\x11.roster.ApiKeyRef\x1a\x1b.roster.ApiKeyEraseResponse\x12=\n" +
 	"\x04List\x12\x19.roster.ApiKeyListRequest\x1a\x1a.roster.ApiKeyListResponse\x12@\n" +
-	"\x05Issue\x12\x1a.roster.ApiKeyIssueRequest\x1a\x1b.roster.ApiKeyIssueResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
+	"\x05Issue\x12\x1a.roster.ApiKeyIssueRequest\x1a\x1b.roster.ApiKeyIssueResponse\x12C\n" +
+	"\x06Revoke\x12\x1b.roster.ApiKeyRevokeRequest\x1a\x1c.roster.ApiKeyRevokeResponse\x12I\n" +
+	"\bRenounce\x12\x1d.roster.ApiKeyRenounceRequest\x1a\x1e.roster.ApiKeyRenounceResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
-var file_app_apikey_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_app_apikey_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_app_apikey_svc_g_proto_goTypes = []any{
-	(*ApiKeyAddRequest)(nil),      // 0: roster.ApiKeyAddRequest
-	(*ApiKeyGetRequest)(nil),      // 1: roster.ApiKeyGetRequest
-	(*ApiKeyRef)(nil),             // 2: roster.ApiKeyRef
-	(*ApiKeyRefBySlug)(nil),       // 3: roster.ApiKeyRefBySlug
-	(*ApiKeySelect)(nil),          // 4: roster.ApiKeySelect
-	(*ApiKeyPatchRequest)(nil),    // 5: roster.ApiKeyPatchRequest
-	(*ApiKeyApplyRequest)(nil),    // 6: roster.ApiKeyApplyRequest
-	(*ApiKeyEraseResponse)(nil),   // 7: roster.ApiKeyEraseResponse
-	(*ApiKeyListRequest)(nil),     // 8: roster.ApiKeyListRequest
-	(*ApiKeyListResponse)(nil),    // 9: roster.ApiKeyListResponse
-	(*ApiKeyFilter)(nil),          // 10: roster.ApiKeyFilter
-	(*ApiKeyIssueRequest)(nil),    // 11: roster.ApiKeyIssueRequest
-	(*ApiKeyIssueResponse)(nil),   // 12: roster.ApiKeyIssueResponse
-	(*HolderRef)(nil),             // 13: roster.HolderRef
-	(*timestamppb.Timestamp)(nil), // 14: google.protobuf.Timestamp
-	(*HolderSelect)(nil),          // 15: roster.HolderSelect
-	(*patchpb.Patch)(nil),         // 16: patch.Patch
-	(*ApiKey)(nil),                // 17: roster.ApiKey
+	(*ApiKeyAddRequest)(nil),       // 0: roster.ApiKeyAddRequest
+	(*ApiKeyGetRequest)(nil),       // 1: roster.ApiKeyGetRequest
+	(*ApiKeyRef)(nil),              // 2: roster.ApiKeyRef
+	(*ApiKeyRefBySlug)(nil),        // 3: roster.ApiKeyRefBySlug
+	(*ApiKeySelect)(nil),           // 4: roster.ApiKeySelect
+	(*ApiKeyPatchRequest)(nil),     // 5: roster.ApiKeyPatchRequest
+	(*ApiKeyEraseResponse)(nil),    // 6: roster.ApiKeyEraseResponse
+	(*ApiKeyListRequest)(nil),      // 7: roster.ApiKeyListRequest
+	(*ApiKeyListResponse)(nil),     // 8: roster.ApiKeyListResponse
+	(*ApiKeyFilter)(nil),           // 9: roster.ApiKeyFilter
+	(*ApiKeyIssueRequest)(nil),     // 10: roster.ApiKeyIssueRequest
+	(*ApiKeyIssueResponse)(nil),    // 11: roster.ApiKeyIssueResponse
+	(*ApiKeyRevokeRequest)(nil),    // 12: roster.ApiKeyRevokeRequest
+	(*ApiKeyRevokeResponse)(nil),   // 13: roster.ApiKeyRevokeResponse
+	(*ApiKeyRenounceRequest)(nil),  // 14: roster.ApiKeyRenounceRequest
+	(*ApiKeyRenounceResponse)(nil), // 15: roster.ApiKeyRenounceResponse
+	(*HolderRef)(nil),              // 16: roster.HolderRef
+	(*timestamppb.Timestamp)(nil),  // 17: google.protobuf.Timestamp
+	(*HolderSelect)(nil),           // 18: roster.HolderSelect
+	(*ApiKey)(nil),                 // 19: roster.ApiKey
 }
 var file_app_apikey_svc_g_proto_depIdxs = []int32{
-	13, // 0: roster.ApiKeyAddRequest.holder:type_name -> roster.HolderRef
-	14, // 1: roster.ApiKeyAddRequest.date_used:type_name -> google.protobuf.Timestamp
-	14, // 2: roster.ApiKeyAddRequest.date_expires:type_name -> google.protobuf.Timestamp
-	14, // 3: roster.ApiKeyAddRequest.date_authenticated:type_name -> google.protobuf.Timestamp
-	14, // 4: roster.ApiKeyAddRequest.date_created:type_name -> google.protobuf.Timestamp
-	2,  // 5: roster.ApiKeyGetRequest.ref:type_name -> roster.ApiKeyRef
-	4,  // 6: roster.ApiKeyGetRequest.select:type_name -> roster.ApiKeySelect
-	3,  // 7: roster.ApiKeyRef.slug:type_name -> roster.ApiKeyRefBySlug
-	13, // 8: roster.ApiKeyRefBySlug.holder:type_name -> roster.HolderRef
-	15, // 9: roster.ApiKeySelect.holder:type_name -> roster.HolderSelect
-	2,  // 10: roster.ApiKeyPatchRequest.ref:type_name -> roster.ApiKeyRef
-	14, // 11: roster.ApiKeyPatchRequest.date_used:type_name -> google.protobuf.Timestamp
-	14, // 12: roster.ApiKeyPatchRequest.date_expires:type_name -> google.protobuf.Timestamp
-	14, // 13: roster.ApiKeyPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
-	2,  // 14: roster.ApiKeyApplyRequest.ref:type_name -> roster.ApiKeyRef
-	16, // 15: roster.ApiKeyApplyRequest.patch:type_name -> patch.Patch
-	10, // 16: roster.ApiKeyListRequest.filters:type_name -> roster.ApiKeyFilter
-	17, // 17: roster.ApiKeyListResponse.items:type_name -> roster.ApiKey
-	2,  // 18: roster.ApiKeyFilter.ref:type_name -> roster.ApiKeyRef
-	13, // 19: roster.ApiKeyFilter.holder:type_name -> roster.HolderRef
-	14, // 20: roster.ApiKeyIssueRequest.date_expires:type_name -> google.protobuf.Timestamp
-	13, // 21: roster.ApiKeyIssueRequest.holder:type_name -> roster.HolderRef
-	17, // 22: roster.ApiKeyIssueResponse.key:type_name -> roster.ApiKey
-	0,  // 23: roster.ApiKeyService.Add:input_type -> roster.ApiKeyAddRequest
-	1,  // 24: roster.ApiKeyService.Get:input_type -> roster.ApiKeyGetRequest
-	5,  // 25: roster.ApiKeyService.Patch:input_type -> roster.ApiKeyPatchRequest
-	6,  // 26: roster.ApiKeyService.Apply:input_type -> roster.ApiKeyApplyRequest
-	2,  // 27: roster.ApiKeyService.Erase:input_type -> roster.ApiKeyRef
-	8,  // 28: roster.ApiKeyService.List:input_type -> roster.ApiKeyListRequest
-	11, // 29: roster.ApiKeyService.Issue:input_type -> roster.ApiKeyIssueRequest
-	17, // 30: roster.ApiKeyService.Add:output_type -> roster.ApiKey
-	17, // 31: roster.ApiKeyService.Get:output_type -> roster.ApiKey
-	17, // 32: roster.ApiKeyService.Patch:output_type -> roster.ApiKey
-	17, // 33: roster.ApiKeyService.Apply:output_type -> roster.ApiKey
-	7,  // 34: roster.ApiKeyService.Erase:output_type -> roster.ApiKeyEraseResponse
-	9,  // 35: roster.ApiKeyService.List:output_type -> roster.ApiKeyListResponse
-	12, // 36: roster.ApiKeyService.Issue:output_type -> roster.ApiKeyIssueResponse
-	30, // [30:37] is the sub-list for method output_type
-	23, // [23:30] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	16, // 0: roster.ApiKeyAddRequest.holder:type_name -> roster.HolderRef
+	17, // 1: roster.ApiKeyAddRequest.date_used:type_name -> google.protobuf.Timestamp
+	17, // 2: roster.ApiKeyAddRequest.date_expired:type_name -> google.protobuf.Timestamp
+	17, // 3: roster.ApiKeyAddRequest.date_revoked:type_name -> google.protobuf.Timestamp
+	17, // 4: roster.ApiKeyAddRequest.date_authenticated:type_name -> google.protobuf.Timestamp
+	16, // 5: roster.ApiKeyAddRequest.app:type_name -> roster.HolderRef
+	17, // 6: roster.ApiKeyAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	2,  // 7: roster.ApiKeyGetRequest.ref:type_name -> roster.ApiKeyRef
+	4,  // 8: roster.ApiKeyGetRequest.select:type_name -> roster.ApiKeySelect
+	3,  // 9: roster.ApiKeyRef.slug:type_name -> roster.ApiKeyRefBySlug
+	16, // 10: roster.ApiKeyRefBySlug.holder:type_name -> roster.HolderRef
+	18, // 11: roster.ApiKeySelect.holder:type_name -> roster.HolderSelect
+	18, // 12: roster.ApiKeySelect.app:type_name -> roster.HolderSelect
+	2,  // 13: roster.ApiKeyPatchRequest.ref:type_name -> roster.ApiKeyRef
+	17, // 14: roster.ApiKeyPatchRequest.date_used:type_name -> google.protobuf.Timestamp
+	17, // 15: roster.ApiKeyPatchRequest.date_expired:type_name -> google.protobuf.Timestamp
+	17, // 16: roster.ApiKeyPatchRequest.date_revoked:type_name -> google.protobuf.Timestamp
+	17, // 17: roster.ApiKeyPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	9,  // 18: roster.ApiKeyListRequest.filters:type_name -> roster.ApiKeyFilter
+	4,  // 19: roster.ApiKeyListRequest.select:type_name -> roster.ApiKeySelect
+	19, // 20: roster.ApiKeyListResponse.items:type_name -> roster.ApiKey
+	2,  // 21: roster.ApiKeyFilter.ref:type_name -> roster.ApiKeyRef
+	16, // 22: roster.ApiKeyFilter.holder:type_name -> roster.HolderRef
+	16, // 23: roster.ApiKeyFilter.app:type_name -> roster.HolderRef
+	16, // 24: roster.ApiKeyIssueRequest.holder:type_name -> roster.HolderRef
+	17, // 25: roster.ApiKeyIssueRequest.date_expired:type_name -> google.protobuf.Timestamp
+	16, // 26: roster.ApiKeyIssueRequest.app:type_name -> roster.HolderRef
+	19, // 27: roster.ApiKeyIssueResponse.key:type_name -> roster.ApiKey
+	2,  // 28: roster.ApiKeyRevokeRequest.ref:type_name -> roster.ApiKeyRef
+	17, // 29: roster.ApiKeyRevokeResponse.date_revoked:type_name -> google.protobuf.Timestamp
+	17, // 30: roster.ApiKeyRenounceResponse.date_erased:type_name -> google.protobuf.Timestamp
+	0,  // 31: roster.ApiKeyService.Add:input_type -> roster.ApiKeyAddRequest
+	1,  // 32: roster.ApiKeyService.Get:input_type -> roster.ApiKeyGetRequest
+	5,  // 33: roster.ApiKeyService.Patch:input_type -> roster.ApiKeyPatchRequest
+	2,  // 34: roster.ApiKeyService.Erase:input_type -> roster.ApiKeyRef
+	7,  // 35: roster.ApiKeyService.List:input_type -> roster.ApiKeyListRequest
+	10, // 36: roster.ApiKeyService.Issue:input_type -> roster.ApiKeyIssueRequest
+	12, // 37: roster.ApiKeyService.Revoke:input_type -> roster.ApiKeyRevokeRequest
+	14, // 38: roster.ApiKeyService.Renounce:input_type -> roster.ApiKeyRenounceRequest
+	19, // 39: roster.ApiKeyService.Add:output_type -> roster.ApiKey
+	19, // 40: roster.ApiKeyService.Get:output_type -> roster.ApiKey
+	19, // 41: roster.ApiKeyService.Patch:output_type -> roster.ApiKey
+	6,  // 42: roster.ApiKeyService.Erase:output_type -> roster.ApiKeyEraseResponse
+	8,  // 43: roster.ApiKeyService.List:output_type -> roster.ApiKeyListResponse
+	11, // 44: roster.ApiKeyService.Issue:output_type -> roster.ApiKeyIssueResponse
+	13, // 45: roster.ApiKeyService.Revoke:output_type -> roster.ApiKeyRevokeResponse
+	15, // 46: roster.ApiKeyService.Renounce:output_type -> roster.ApiKeyRenounceResponse
+	39, // [39:47] is the sub-list for method output_type
+	31, // [31:39] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_app_apikey_svc_g_proto_init() }
@@ -2320,13 +3050,17 @@ func file_app_apikey_svc_g_proto_init() {
 		(*apiKeyRef_Slug)(nil),
 		(*apiKeyRef_Secret)(nil),
 	}
+	file_app_apikey_svc_g_proto_msgTypes[10].OneofWrappers = []any{
+		(*apiKeyIssueRequest_HolderAlias)(nil),
+		(*apiKeyIssueRequest_Holder)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_apikey_svc_g_proto_rawDesc), len(file_app_apikey_svc_g_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

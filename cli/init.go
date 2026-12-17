@@ -16,6 +16,7 @@ import (
 	"github.com/lesomnus/payday/trail"
 
 	"github.com/lesomnus/roster/cmd"
+	app "github.com/lesomnus/roster/rstr"
 )
 
 // NewCmdInit is `roster init`: the person who runs this deployment, and the
@@ -104,18 +105,26 @@ import (
 // Not a second run. A deployment that declares resources has `serve` write
 // rows on the control plane before anybody ran this -- the provisioner, and
 // the role it holds -- and `deploy/` is that deployment. The operator is bound
-// to the role that is there (#268).
+// to the role that is there (#268). Such a file may declare tenants as well,
+// so what this says last is the customers that are there, not that there are
+// none.
 func NewCmdInit(c *cmd.Config) *xli.Command {
 	return &xli.Command{
 		Name:  "init",
 		Brief: "put up the operator who runs this deployment, and what they may do",
 
 		Flags: flg.Flags{
-			&flg.String{Name: "operator", Brief: "the alias of the control plane holder who runs the console"},
+			&flg.String{Name: "operator", Brief: "the alias of the control plane holder who signs in to the admin console"},
 			&flg.Switch{Name: "password-stdin", Brief: "read the operator's password from stdin instead of generating one"},
 		},
 
 		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
+			// Everything this says on standard error, and a password it made
+			// alone on standard output: the shape every command that mints
+			// answers in, so that `$(roster init)` is the password. It was
+			// line four of ten, all on standard output (#284).
+			say := func(format string, vs ...any) { fmt.Fprintf(cl.ErrWriter, format, vs...) }
+
 			operator, ok := flg.Find[string](cl, "operator")
 			if !ok || operator == "" {
 				operator = "admin"
@@ -142,12 +151,7 @@ func NewCmdInit(c *cmd.Config) *xli.Command {
 			// Go call, which is exactly where `Plain` belongs -- and this is
 			// the only command anybody types to create one.
 			if !c.Control.Serves() {
-				return errors.New(
-					"control.db.driver: init needs a control plane and this names no database for one. " +
-						"a deployment that adds one later serves auth.Plain until it does -- every caller is " +
-						"whoever they type, and an rt_ key minted by any of them sits inert in the data plane " +
-						"until the day a control plane reads it, when all of them work at once. " +
-						"name control.db, then run this again")
+				return needsControl("init")
 			}
 
 			// The archive's key, before anything is built that reads it: this
@@ -160,11 +164,19 @@ func NewCmdInit(c *cmd.Config) *xli.Command {
 				}
 
 				c.Audit.Checkpoints.Key = path
-				cl.Printf("the trail's archive is signed with a key of this deployment's own, written to %s\n", path)
-				cl.Printf("name it as audit.checkpoints.key, or ROSTER_AUDIT_CHECKPOINTS_KEY, before serving\n\n")
+				say("the trail's archive is signed with a key of this deployment's own, written to %s\n", path)
+				say("name it as audit.checkpoints.key, or ROSTER_AUDIT_CHECKPOINTS_KEY, before serving\n\n")
 			}
 
-			s, err := built(ctx, *c)
+			// Built with nobody named, since the tables a name is looked up in
+			// may not be there yet; a name given is looked up once they are,
+			// below, and kept nowhere (#284). What this writes is the first
+			// operator's way in, made by the deployment: a name given beside it
+			// is somebody already on the control plane -- the provisioner, a
+			// service -- and not who the first operator was made by.
+			unnamed := *c
+			unnamed.Client.As = ""
+			s, err := built(ctx, unnamed)
 			if err != nil {
 				return err
 			}
@@ -199,7 +211,10 @@ func NewCmdInit(c *cmd.Config) *xli.Command {
 			// against. `cmd.Seed` used to do this and cannot any more: it is
 			// called by the Wasm sandbox, and the call that migrates is the
 			// call that links Atlas. See this package's doc comment.
-			if err := Migrate(ctx, s); err != nil {
+			if err := Migrate(told(ctx, cl), s); err != nil {
+				return err
+			}
+			if _, err := namedAt(ctx, c, s); err != nil {
 				return err
 			}
 
@@ -208,9 +223,16 @@ func NewCmdInit(c *cmd.Config) *xli.Command {
 				return err
 			}
 
-			cl.Printf("control plane\n")
-			cl.Printf("  holder %s is %s\n", operator, v.Operator)
-			cl.Printf("  bound to role %q = %s -- every Rpc roster serves, now and after an upgrade\n", cmd.Everyverb, cmd.EveryRosterMethod)
+			say("control plane\n")
+			if v.Found {
+				// Somebody of that name was there before this bound them
+				// anything: a service a key was minted for, or the
+				// provisioner. Said, since `holder … is` reads as made now.
+				say("  holder %s is %s, and was there before init: what follows is bound to them now\n", operator, v.Operator)
+			} else {
+				say("  holder %s is %s\n", operator, v.Operator)
+			}
+			say("  bound to role %q = %s -- every RPC roster serves, now and after an upgrade\n", cmd.Everyverb, cmd.EveryRosterMethod)
 			// A password this made is printed, once, since here is the only
 			// place it is. One that was **given** is not: `--password-stdin`
 			// exists so that a secret is in no argument and no process list,
@@ -218,27 +240,94 @@ func NewCmdInit(c *cmd.Config) *xli.Command {
 			// generated -- into the log of the container whose entrypoint had
 			// piped it in (#275).
 			if given != "" {
-				cl.Printf("  password  the one given on stdin\n")
-				cl.Printf("\nsign in to the console as %s, with the password you gave.\n", operator)
+				say("  password  the one given on stdin\n")
+				say("\nsign in to the admin console as %s, with the password you gave.\n", operator)
 			} else {
-				cl.Printf("  password  %s\n", v.Password)
-				cl.Printf("\nsign in to the console as %s. that password is shown once and is not stored -- write it down now.\n", operator)
+				say("  password  on standard output, alone\n")
+				say("\nsign in to the admin console as %s. that password is shown once and is not stored -- write it down now.\n", operator)
+				cl.Printf("%s\n", v.Password)
 			}
 
-			// And the next thing to do, because there is one and it is no
-			// longer this command's.
+			// And the customers, as they are.
 			//
 			// A deployment with no customers is the correct state to be left
 			// in: a tenant is a customer, and one written by `init` was a
 			// customer nobody asked for. What replaces it is the admin console, where
 			// the first one is made the same way the hundredth is.
-			cl.Printf("\nthere are no customers yet, which is the right state to start in.\n")
-			cl.Printf("the console makes the first one -- a tenant, somebody in it, and the role\n")
-			cl.Printf("that lets them administer it. see docs/operating.md.\n")
+			//
+			// It is not the only state `init` meets. A deployment whose file
+			// declares a tenant has it from `serve`'s first start, before
+			// anybody ran this, and `deploy/` is that deployment: this said
+			// there were none, and that the admin console makes the first, to an
+			// operator who had one. So it looks, and says what is there.
+			declared, made, err := customers(ctx, s)
+			if err != nil {
+				return err
+			}
+			switch n := declared + made; {
+			case n == 0:
+				say("\nthere are no customers yet, which is the right state to start in.\n")
+				say("the admin console makes the first one -- a tenant, somebody in it, and the\n")
+				say("role that lets them administer it. see docs/operating.md.\n")
+			case made == 0:
+				say("\n%s already, declared by the resources serve applies.\n", thereAre(n))
+			case declared == 0:
+				say("\n%s already, made before init.\n", thereAre(n))
+			default:
+				say("\n%s already: %d declared by the resources serve applies, and %d made before init.\n", thereAre(n), declared, made)
+			}
 
 			return nil
 		}),
 	}
+}
+
+// customers is how many tenants the data plane holds: those a file declared,
+// which carry [cmd.Declared], and the rest, made before `init` ran.
+func customers(ctx context.Context, s *cmd.Server) (declared, made int, err error) {
+	after := ""
+	for {
+		vs, err := s.Ungated.Tenant().List(ctx, app.TenantListRequest_builder{
+			Size:  100,
+			After: after,
+		}.Build())
+		if err != nil {
+			return 0, 0, fmt.Errorf("the customers there are: %w", err)
+		}
+
+		for _, v := range vs.GetItems() {
+			if _, ok := v.GetLabels()[cmd.Declared]; ok {
+				declared++
+			} else {
+				made++
+			}
+		}
+
+		if after = vs.GetNext(); after == "" {
+			return declared, made, nil
+		}
+	}
+}
+
+// thereAre is `there is 1 customer` or `there are n customers`.
+func thereAre(n int) string {
+	if n == 1 {
+		return "there is 1 customer"
+	}
+
+	return fmt.Sprintf("there are %d customers", n)
+}
+
+// needsControl is the refusal of a command that would leave a deployment with
+// no control plane holding a key nothing reads: `init`, which would make one
+// serve `auth.Plain`, and `key add`, which would mint the key (#284).
+func needsControl(what string) error {
+	return fmt.Errorf(
+		"control.db.driver: %s needs a control plane and this names no database for one. "+
+			"a deployment that adds one later serves auth.Plain until it does -- every caller is "+
+			"whoever they type, and an rt_ key minted by any of them sits inert in the data plane "+
+			"until the day a control plane reads it, when all of them work at once. "+
+			"name control.db, then run this again", what)
 }
 
 // keyFor writes a key for the trail's archive to sign its account with, made

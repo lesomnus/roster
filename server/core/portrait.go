@@ -1,15 +1,24 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
+	"log/slog"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/lesomnus/otx/log"
 	"github.com/lesomnus/z"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
+
+	"github.com/lesomnus/payday/access"
+	"github.com/lesomnus/payday/pdid"
+	"github.com/lesomnus/payday/pdpb"
 
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/portrait"
@@ -17,23 +26,61 @@ import (
 
 // A picture of somebody, in both of its forms.
 //
-// `profile.picture` says where a picture is, and `portrait` is roster's copy of
-// one, at the sizes a screen draws (`server/portrait`). What is here keeps the
+// `profile.picture` says where a picture is, and the portrait is roster's copy
+// of one, at the two sizes a screen draws (`server/portrait`), each a file in
+// this plane's store that the row refers to by digest. What is here keeps the
 // two describing **one** picture, and keeps the copy roster's own: nothing a
-// caller sends is stored as a portrait, so what a row carries is bounded by
-// what roster renders and not by what somebody chose to send.
+// caller sends is stored as a portrait, so what a row refers to is what
+// roster rendered and not what somebody chose to send.
+//
+// # Where the files go
+//
+// Into the store of the plane the row is in, under the row's tenant: each is
+// uploaded and then claimed for that tenant (payday's `docs/guide/files.md`
+// § 5, a write that does not pass the gate), and the row is written with what
+// the claims answered.
+//
+// # Where they go from
+//
+// Here as well. Nothing in payday removes a file nothing refers to (payday#447
+// took its files' pass out), so the write that replaces a picture or takes it
+// away is what erases the files the row referred to before it and does not
+// after: [coreHolder.letGo], once the write is done, through the call
+// forgetting somebody makes (`pd.AssetErase`), which passes over a digest any
+// row of the tenant still refers to -- two people given one image refer to
+// one file, and one of them choosing another leaves the other's. After the
+// write and never before or instead: a write refused erases nothing, and an
+// erase that fails does not fail the write, since the row is what the person
+// chose either way. And a write that fails after it claimed its files lets
+// those go the same way ([coreHolder.unwritten]): a picture nobody chose,
+// which nothing else would take; a digest a row refers to stays, so a refused
+// write of the picture the row already has erases nothing. What either
+// leaves is said at ERROR with the tenant and the digests, because nothing
+// else will take them. Forgetting somebody erases theirs (`server/forget`).
 
 // maxDisplayName is the longest name [coreHolder.Fill] writes. A directory's
 // display name is a person's name, and one longer than this is not one -- it is
 // left out rather than cut, because a name cut short is a wrong name.
 const maxDisplayName = 256
 
-// Add refuses a portrait and a picture URL roster would not hand a page.
+// What a portrait's file is called, and what it is, on the row.
+const (
+	portraitName = "portrait.jpg"
+	portraitType = "image/jpeg"
+)
+
+// MaxPortraitFile is the largest file [coreHolder.Portrait] answers. Nothing
+// roster renders is near it -- the 512 of a photograph is tens of kilobytes
+// -- so a file larger than this is not one roster wrote, and is not handed to
+// anybody.
+const MaxPortraitFile = 1 << 20
+
+// Add refuses a picture URL roster would not hand a page.
 //
-// A portrait is made from an image, by `Portray`; one handed over with the row
-// would be whatever its caller chose to carry, which is the one thing a
-// portrait is built not to be. The URL is held to the rule `Update` holds a
-// changed one to, since a new row's is new.
+// The URL is held to the rule `Update` holds a changed one to, since a new
+// row's is new. A portrait is not taken from an `Add`: its two fields are
+// stamped, so the generated gate refuses a request that sets them, and the
+// one way to give somebody a picture is an image, by `Portray`.
 func (s coreHolder) Add(ctx context.Context, req *app.HolderAddRequest) (*app.Holder, error) {
 	// A person is no site's, so making one is the tenant's as a whole
 	// ([Core.acrossTheTenant]): a grant made in a site reaches the people who
@@ -49,10 +96,6 @@ func (s coreHolder) Add(ctx context.Context, req *app.HolderAddRequest) (*app.Ho
 // -- a directory's `Provision` -- which is asked about itself where it
 // arrives, and not about `Add`.
 func (s coreHolder) add(ctx context.Context, req *app.HolderAddRequest) (*app.Holder, error) {
-	if req.HasPortrait() {
-		return nil, status.Error(codes.InvalidArgument,
-			"portrait: roster makes one from an image, and Portray is what takes it")
-	}
 	if err := portrait.CheckURL(req.GetProfile().GetPicture()); err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "profile.picture: %s", err)
 	}
@@ -79,10 +122,12 @@ func (s coreHolder) Fill(ctx context.Context, req *app.HolderFillRequest) (*app.
 	v, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{
 		Ref: req.GetRef(),
 		Select: app.HolderSelect_builder{
-			Labels:      z.Ptr(true),
-			Profile:     z.Ptr(true),
-			Portrait:    z.Ptr(true),
-			DateUpdated: z.Ptr(true),
+			Tenant:        app.TenantSelect_builder{}.Build(),
+			Labels:        z.Ptr(true),
+			Profile:       z.Ptr(true),
+			PortraitSmall: z.Ptr(true),
+			PortraitLarge: z.Ptr(true),
+			DateUpdated:   z.Ptr(true),
 		}.Build(),
 	}.Build())
 	if err != nil {
@@ -105,7 +150,7 @@ func (s coreHolder) Fill(ctx context.Context, req *app.HolderFillRequest) (*app.
 		wrote = true
 	}
 
-	pictureless := p.GetPicture() == "" && len(v.GetPortrait().GetRenditions()) == 0
+	pictureless := p.GetPicture() == "" && !portrayed(v)
 	if pictureless {
 		// Checked before anything is written, so a refusal writes no half: a
 		// name filled and a picture refused would be a call that did
@@ -115,11 +160,15 @@ func (s coreHolder) Fill(ctx context.Context, req *app.HolderFillRequest) (*app.
 			return nil, status.Errorf(codes.InvalidArgument, "picture: %s", err)
 		}
 		if len(req.GetImage()) > 0 {
-			kept, err := portrait.Render(ctx, req.GetImage())
+			rendered, err := portrait.Render(ctx, req.GetImage())
 			if err != nil {
 				return nil, unrendered(err)
 			}
-			patch.Portrait = kept
+			small, large, err := s.keep(ctx, v, rendered)
+			if err != nil {
+				return nil, err
+			}
+			patch.PortraitSmall, patch.PortraitLarge = small, large
 			pictureless = false
 			wrote = true
 		}
@@ -133,7 +182,15 @@ func (s coreHolder) Fill(ctx context.Context, req *app.HolderFillRequest) (*app.
 	if wrote {
 		patch.Profile = p
 		if _, err := s.HolderServiceServer.Patch(ctx, patch.Build()); err != nil {
+			if patch.PortraitSmall != nil {
+				s.unwritten(ctx, v, patch.PortraitSmall, patch.PortraitLarge)
+			}
 			return nil, err
+		}
+		// Written only for somebody with no picture, so nothing is let go
+		// today; asked all the same, as every write of a portrait is.
+		if patch.PortraitSmall != nil {
+			s.letGo(ctx, v, patch.PortraitSmall, patch.PortraitLarge)
 		}
 	}
 
@@ -149,8 +206,14 @@ func (s coreHolder) Fill(ctx context.Context, req *app.HolderFillRequest) (*app.
 // since.
 func (s coreHolder) Portray(ctx context.Context, req *app.HolderPortrayRequest) (*app.Holder, error) {
 	v, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{
-		Ref:    req.GetRef(),
-		Select: app.HolderSelect_builder{Labels: z.Ptr(true), Profile: z.Ptr(true)}.Build(),
+		Ref: req.GetRef(),
+		Select: app.HolderSelect_builder{
+			Tenant:        app.TenantSelect_builder{}.Build(),
+			Labels:        z.Ptr(true),
+			Profile:       z.Ptr(true),
+			PortraitSmall: z.Ptr(true),
+			PortraitLarge: z.Ptr(true),
+		}.Build(),
 	}.Build())
 	if err != nil {
 		return nil, err
@@ -159,15 +222,21 @@ func (s coreHolder) Portray(ctx context.Context, req *app.HolderPortrayRequest) 
 		return nil, err
 	}
 
+	// Written under the caller's version, so a write that lands is one on
+	// the row as `v` read it, and what it referred to is what `v` says.
 	patch := app.HolderPatchRequest_builder{Ref: req.GetRef(), DateUpdated: req.GetDateUpdated()}
 	if len(req.GetImage()) == 0 {
-		patch.Portrait = none()
+		patch.PortraitSmall, patch.PortraitLarge = none(), none()
 	} else {
-		kept, err := portrait.Render(ctx, req.GetImage())
+		rendered, err := portrait.Render(ctx, req.GetImage())
 		if err != nil {
 			return nil, unrendered(err)
 		}
-		patch.Portrait = kept
+		small, large, err := s.keep(ctx, v, rendered)
+		if err != nil {
+			return nil, err
+		}
+		patch.PortraitSmall, patch.PortraitLarge = small, large
 	}
 	if v.GetProfile().GetPicture() != "" {
 		p := proto.Clone(v.GetProfile()).(*app.Profile)
@@ -175,7 +244,139 @@ func (s coreHolder) Portray(ctx context.Context, req *app.HolderPortrayRequest) 
 		patch.Profile = p
 	}
 
-	return s.HolderServiceServer.Patch(ctx, patch.Build())
+	out, err := versioned(s.HolderServiceServer.Patch(ctx, patch.Build()))
+	if err != nil {
+		s.unwritten(ctx, v, patch.PortraitSmall, patch.PortraitLarge)
+		return nil, err
+	}
+	s.letGo(ctx, v, patch.PortraitSmall, patch.PortraitLarge)
+
+	return out, nil
+}
+
+// letGo erases the files `was` referred to that the row, written with `small`
+// and `large`, refers to no more: once the write is done, and only then. A
+// digest another row of the tenant refers to is passed over (`pd.AssetErase`).
+//
+// Nothing it meets fails the write that came before it, which stands: the
+// person's picture is what they chose whether or not the old files went.
+func (s coreHolder) letGo(ctx context.Context, was *app.Holder, small, large *pdpb.Asset) {
+	now := digests(small, large)
+	gone := []string{}
+	for _, d := range digests(was.GetPortraitSmall(), was.GetPortraitLarge()) {
+		if !slices.Contains(now, d) {
+			gone = append(gone, d)
+		}
+	}
+
+	s.drop(ctx, was, gone, "the files of a picture replaced or taken away")
+}
+
+// unwritten erases the files a write claimed, `small` and `large`, and then
+// did not write onto the row of `v`: a picture nobody has, which nothing else
+// would take. A digest a row refers to is passed over, so a refused write of
+// the picture the row already has erases nothing, and the picture the row has
+// is untouched whatever the write was.
+func (s coreHolder) unwritten(ctx context.Context, v *app.Holder, small, large *pdpb.Asset) {
+	s.drop(ctx, v, digests(small, large), "the files of a picture a write claimed and did not write")
+}
+
+// drop is [coreHolder.letGo] and [coreHolder.unwritten]'s erase of `gone` in
+// the tenant of `v`. It is not cut short by the caller hanging up once the
+// call is answered, and a failure is said, with the tenant and the digests
+// left, at ERROR -- `what` names them -- since nothing takes them later.
+func (s coreHolder) drop(ctx context.Context, v *app.Holder, gone []string, what string) {
+	if len(gone) == 0 {
+		return
+	}
+
+	tenant, err := pdid.From(v.GetTenant().GetId())
+	switch {
+	case err != nil:
+	case s.erase == nil:
+		err = errNoFiles
+	case s.tx != nil:
+		// Inside a transaction somebody else opened, the write is not done
+		// until they commit, and a rollback would bring back a row whose
+		// files were gone. No verb that writes a portrait is called in one.
+		err = errors.New("the write is inside a transaction this layer did not open, and is not done until it commits")
+	}
+	var erased []string
+	if err == nil {
+		erased, err = s.erase(context.WithoutCancel(ctx), tenant, gone)
+	}
+	if err != nil {
+		left := slices.DeleteFunc(slices.Clone(gone), func(d string) bool { return slices.Contains(erased, d) })
+		log.From(ctx).ErrorContext(ctx, "portrait: "+what+" are left in the store, and nothing takes them",
+			slog.String("tenant", tenant.String()), slog.Any("digests", left), slog.Any("err", err))
+	}
+}
+
+// digests is the files `as` refer to, each once.
+func digests(as ...*pdpb.Asset) []string {
+	out := []string{}
+	for _, a := range as {
+		if d := a.GetRef().GetDigest(); d != "" && !slices.Contains(out, d) {
+			out = append(out, d)
+		}
+	}
+
+	return out
+}
+
+// keep puts a rendered portrait into the store, for the tenant of `v` -- the
+// row's, which is not always the caller's -- and answers what the row is to
+// refer to: each file uploaded and claimed, as payday's guide says a write the
+// gate does not see claims its own (`docs/guide/files.md` § 5).
+//
+// Uploaded and then claimed, and not `embedded`: a 512 may pass what a call
+// is let carry inline (`assets.max_embedded_size`), and the upload's limit is
+// the one that is the store's. Where the two sizes are one image they are one
+// file, both fields one digest.
+func (s coreHolder) keep(ctx context.Context, v *app.Holder, p portrait.Portrait) (*pdpb.Asset, *pdpb.Asset, error) {
+	if s.assets == nil {
+		return nil, nil, errNoFiles
+	}
+	tenant, err := pdid.From(v.GetTenant().GetId())
+	if err != nil {
+		return nil, nil, err
+	}
+
+	small, err := s.file(ctx, tenant, p.Small.JPEG)
+	if err != nil {
+		return nil, nil, err
+	}
+	if bytes.Equal(p.Small.JPEG, p.Large.JPEG) {
+		return small, small, nil
+	}
+	large, err := s.file(ctx, tenant, p.Large.JPEG)
+	if err != nil {
+		// The 128 is claimed and the write will not be made.
+		s.unwritten(ctx, v, small, nil)
+		return nil, nil, err
+	}
+
+	return small, large, nil
+}
+
+// file is one rendering of a portrait uploaded and claimed for `tenant`.
+func (s coreHolder) file(ctx context.Context, tenant pdid.Id, b []byte) (*pdpb.Asset, error) {
+	up, _, err := s.assets.Upload(ctx, tenant, bytes.NewReader(b))
+	if err != nil {
+		return nil, err
+	}
+	up.SetName(portraitName)
+	up.SetMediaType(portraitType)
+
+	return s.assets.Claim(ctx, tenant, up)
+}
+
+// errNoFiles is a stack built with no store, which no plane `cmd` builds is.
+var errNoFiles = status.Error(codes.FailedPrecondition, "this server keeps no files, so it keeps no pictures")
+
+// portrayed is whether the row refers to a picture of roster's.
+func portrayed(v *app.Holder) bool {
+	return v.GetPortraitSmall().HasRef() || v.GetPortraitLarge().HasRef()
 }
 
 // unrendered is the answer for an image no portrait was made of.
@@ -194,78 +395,95 @@ func unrendered(err error) error {
 	return status.Errorf(codes.InvalidArgument, "image: %s", err)
 }
 
-// none is a portrait taken away: one with no renditions, written as that rather
-// than as nothing.
+// none is a portrait taken away: an asset that names no file, written as that
+// rather than as nothing.
 //
 // Nothing would be right for the row and wrong for every page showing it. A
 // page's store reads a field that is absent from an answer as a field that
 // was not selected, and keeps what it had -- so a portrait cleared to nothing
 // goes on being drawn by the page that cleared it. An empty one is a value, and
 // replaces the old.
-func none() *app.Portrait { return &app.Portrait{} }
+func none() *pdpb.Asset { return &pdpb.Asset{} }
 
-// List answers each person's portrait at the one size a page carries; see
-// [portrait.Page] for why that is safe, and `Get` for every size.
-func (s coreHolder) List(ctx context.Context, req *app.HolderListRequest) (*app.HolderListResponse, error) {
-	res, err := s.HolderServiceServer.List(ctx, req)
+// Portrait answers somebody's picture at one of its two sizes.
+//
+// The person is read through the layer below as the caller, as `Get` reads
+// them, so the wall decides who is there to be asked about exactly as it does
+// for `Get`; and the policy asked of this method, before this runs, decides
+// whether the caller sees faces at all (`holder_svc.ext.proto`). Then the
+// file is read out of the person's tenant in this plane's store.
+func (s coreHolder) Portrait(ctx context.Context, req *app.HolderPortraitRequest) (*app.HolderPortraitResponse, error) {
+	large := req.GetSize() == app.PortraitSize_PORTRAIT_SIZE_LARGE
+	sel := app.HolderSelect_builder{Tenant: app.TenantSelect_builder{}.Build()}
+	if large {
+		sel.PortraitLarge = z.Ptr(true)
+	} else {
+		sel.PortraitSmall = z.Ptr(true)
+	}
+	v, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{Ref: req.GetRef(), Select: sel.Build()}.Build())
 	if err != nil {
 		return nil, err
 	}
 
-	items := res.GetItems()
-	for i, v := range items {
-		items[i] = paged(v)
+	held := v.GetPortraitSmall()
+	if large {
+		held = v.GetPortraitLarge()
+	}
+	if !held.HasRef() {
+		return nil, status.Error(codes.NotFound, "they have no picture")
+	}
+	if s.assets == nil {
+		return nil, errNoFiles
+	}
+	tenant, err := pdid.From(v.GetTenant().GetId())
+	if err != nil {
+		return nil, err
+	}
+	who, err := pdid.From(v.GetId())
+	if err != nil {
+		return nil, err
+	}
+	digest := held.GetRef().GetDigest()
+	said := []any{slog.String("holder", who.String()), slog.String("digest", digest)}
+
+	f, size, _, err := s.assets.Open(ctx, tenant, digest)
+	if status.Code(err) == codes.NotFound {
+		// The row refers to a file the store does not have: a database
+		// restored without its files, or an erase that took what it should
+		// not have. Nothing the caller can mend, and something an operator should
+		// hear of.
+		log.From(ctx).WarnContext(ctx, "portrait: the row refers to a file the store does not have", said...)
+
+		return nil, status.Error(codes.NotFound, "they have no picture")
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+
+	if size > MaxPortraitFile {
+		log.From(ctx).ErrorContext(ctx, "portrait: the file is larger than any picture roster renders, and is not answered",
+			append(said, slog.Int64("size", size))...)
+
+		return nil, status.Error(codes.Internal, "the picture could not be read")
 	}
 
-	return res, nil
-}
-
-// Watch is a page sent again whenever it changes, and carries what a page does.
-func (s coreHolder) Watch(req *app.HolderWatchRequest, stream app.HolderService_WatchServer) error {
-	return s.HolderServiceServer.Watch(req, pagedStream{stream})
-}
-
-type pagedStream struct {
-	app.HolderService_WatchServer
-}
-
-// Send cuts each row down in a message of its own. What a stream is handed may
-// be what every other stream watching the same rows is handed, so the message
-// and its items are left as they came.
-func (s pagedStream) Send(v *app.HolderWatchResponse) error {
-	var out []*app.HolderWatchItem
-	for i, w := range v.GetItems() {
-		if len(w.GetValue().GetPortrait().GetRenditions()) < 2 {
-			if out != nil {
-				out = append(out, w)
-			}
-			continue
-		}
-		if out == nil {
-			out = append(make([]*app.HolderWatchItem, 0, len(v.GetItems())), v.GetItems()[:i]...)
-		}
-
-		w = proto.Clone(w).(*app.HolderWatchItem)
-		portrait.Page(w.GetValue().GetPortrait())
-		out = append(out, w)
+	b, err := io.ReadAll(io.LimitReader(f, MaxPortraitFile+1))
+	if err == nil && int64(len(b)) != size {
+		err = io.ErrUnexpectedEOF
 	}
-	if out == nil {
-		return s.HolderService_WatchServer.Send(v)
+	if err != nil {
+		log.From(ctx).ErrorContext(ctx, "portrait: the file could not be read", append(said, slog.Any("err", err))...)
+
+		return nil, status.Error(codes.Internal, "the picture could not be read")
 	}
 
-	return s.HolderService_WatchServer.Send(app.HolderWatchResponse_builder{Items: out}.Build())
-}
+	// On the access record, said here because nothing else can see it: the
+	// record reads whose data an answer carried off the fields the schema
+	// declares personal, and a picture comes back as bytes in a message that
+	// declares none. It is the person's face, answered to whoever asked, so
+	// it is a read of them, as `Get`'s answer of the same row would be.
+	access.Saw(ctx, access.Subject{Id: who, Tenant: tenant})
 
-// paged is a row as a page carries it: itself when there is nothing to cut,
-// and a copy cut down otherwise, so that whatever handed the row over keeps
-// what it had.
-func paged(v *app.Holder) *app.Holder {
-	if len(v.GetPortrait().GetRenditions()) < 2 {
-		return v
-	}
-
-	v = proto.Clone(v).(*app.Holder)
-	portrait.Page(v.GetPortrait())
-
-	return v
+	return app.HolderPortraitResponse_builder{Image: b, MediaType: portraitType, Digest: digest}.Build(), nil
 }

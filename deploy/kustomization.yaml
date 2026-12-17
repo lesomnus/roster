@@ -3,7 +3,9 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 # No namespace: an overlay chooses one, the way the deployment that uses this
-# already does.
+# already does. The addresses inside are written for `roster`, and one in
+# another restates them: `README.md` § *Before this is safe* lists them, with
+# everything else an overlay must not forget.
 resources:
   - ./roster.yaml
   - ./hydra.yaml
@@ -25,10 +27,18 @@ configMapGenerator:
       - resources.yaml
   # One file per client, named for its id. `clients.yaml` reads the name from
   # the file rather than the document, so `x.json` is the client `x` and its
-  # secret is the one mounted at `/secrets/x`.
+  # secret is the one mounted at `/secrets/x` -- or none, for a public client,
+  # which says `token_endpoint_auth_method: none`.
   - name: roster-hydra-clients
     files:
       - clients/product.json
+      # A terminal's: public, so no secret and no mount; the code grant back to
+      # a loopback port, the device grant and a refresh, and a redirect at the
+      # tenant's own host beside the loopback addresses, which is what says
+      # whose its flows are (`docs/login.md`, *A command line*). That host is
+      # first because it is the redirect `roster login doctor` probes the
+      # issuer with, for the client it samples. `docker/terminal.sh` walks it.
+      - clients/cli.json
 
 images:
   # An overlay pins a digest. A rig follows the branch it is testing.

@@ -29,6 +29,8 @@ package cli
 
 import (
 	"context"
+	"errors"
+	"strings"
 
 	"github.com/lesomnus/xli"
 	"github.com/lesomnus/xli/cfg"
@@ -66,18 +68,28 @@ import (
 // already holds it, and `--help` prints the variable beside it. `Bind` takes a
 // field of this `c` and no other, which is why both are handed over.
 func Cmd(c *cmd.Config) *xli.Command {
+	directoryDefaults(&c.Ldap)
 	l := cfg.New(cmd.Name, c,
-		// `ROSTER_ACCOUNT_KEY_<ALIAS>` and the one beside it are read by the
-		// consumers themselves (`keysOf`), not by the loader, and are not
+		// `ROSTER_ACCOUNT_TENANT_KEY_<ALIAS>` and the one beside it are read by
+		// the consumers themselves (`keysOf`), not by the loader, and are not
 		// typos. Anything else beginning `ROSTER_` that no field answers to is
 		// reported, which is what a typo looks like. The Login App holds one
-		// key, an ordinary field the loader reads (`ROSTER_LOGIN_KEY`).
-		cfg.Reads("ACCOUNT_KEY_", "LDAP_KEY_"),
+		// key, an ordinary field the loader reads
+		// (`ROSTER_LOGIN_DEPLOYMENT_KEY`).
+		cfg.Reads("ACCOUNT_TENANT_KEY_", "LDAP_TENANT_KEY_"),
 	)
 
 	// `version` needs no configuration, and is what somebody runs to ask a
 	// deployment whose configuration is wrong what build it is.
 	version := pdcmd.NewCmdVersion()
+
+	// payday's words for `--short` are *the version and nothing else*, and
+	// what it prints is the commit the binary was built from (#284). Said
+	// here, where roster mounts it, until payday says it.
+	if v, ok := version.Flags.Get("short").(*flg.Switch); ok {
+		v.Brief = "the commit it was built from and nothing else: twelve characters, a + for uncommitted changes, empty where the build has none"
+	}
+	stamped(version)
 
 	return &xli.Command{
 		Name:  cmd.Name,
@@ -100,7 +112,12 @@ func Cmd(c *cmd.Config) *xli.Command {
 			// command that reads the database directly needs it said once.
 			// And a flag only, never the file or the environment, which are
 			// everybody's who opens a shell here; see `cmd.ClientConfig.As`.
-			&flg.String{Name: "as", Brief: "who is at this shell: an operator of the control plane, by alias; what a command here shows or writes of anybody names them"},
+			//
+			// Looked up wherever it is given ([built]), and required and kept
+			// by the commands that show somebody's rows or write somebody's
+			// way in ([saidWho]); the help says which, since a name a command
+			// only checks is not one the record says (#284).
+			&flg.String{Name: "as", Brief: "who is at this shell: a holder of the control plane that is not stopped, by alias; looked up by every command here; required, where there is a control plane, and named on the access record by the entity commands, key list|add|revoke, control key add, vouch reset|set|unlock and their control forms, control vouch enrol|prove, restore, and scim adopt"},
 		},
 
 		Commands: append([]*xli.Command{
@@ -139,8 +156,82 @@ func Cmd(c *cmd.Config) *xli.Command {
 // when it next asked. Every command but `serve` builds through this, and
 // `TestEveryCommandBuildsWhatItWritesQueued` holds them to it: one that called
 // `cmd.Build` itself would be back to writing rows the stream never carries.
+//
+// A configuration that names no database is refused here in roster's words: a
+// file with only `client:` in it is what a customer's person is shown, and
+// payday's sentence for it is about a driver nobody wrote.
+//
+// # And a name given with `--as` is looked up here, whatever the command
+//
+// `--as` was read by the entity commands, `key list`, `scim adopt` and `trail
+// rows --accept`, and by nothing else: `roster --as nobody vouch reset …`
+// printed a password, and the name was never looked up (#284). Somebody who
+// gave it believes the record says it, which is the reason the wire refuses
+// it ([connector]). So wherever it is given to a command that opens the
+// deployment, it is looked up as the entity commands look it up -- nobody,
+// somebody stopped and somebody erased are refused -- before anything is
+// read or written. Which commands go on to keep the name is theirs to say
+// ([keptBy]); the others check it and keep nothing.
 func built(ctx context.Context, c cmd.Config) (*cmd.Server, error) {
-	return cmd.Build(ctx, c.Queued())
+	s, err := unnamed(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := namedAt(ctx, &c, s); err != nil {
+		s.Close()
+
+		return nil, err
+	}
+
+	return s, nil
+}
+
+// unnamed is [built] before it asks who `--as` named: for a command that
+// migrates, or asks both planes' shape, before it reads anything of either --
+// the operator `--as` names among it, a row of the control plane read in
+// this build's shape. Asked first, a plane of an earlier build answered the
+// driver's words, `no such column`, where a start says which plane is not
+// this build's shape and what to run. Such a command asks [namedAt] itself
+// once it has asked [Ready].
+func unnamed(ctx context.Context, c cmd.Config) (*cmd.Server, error) {
+	if c.Db.Driver == "" {
+		return nil, errors.New("db.driver: this command reads the deployment's database, and this configuration " +
+			"names none. Run it where the deployment's file is; the commands that ask a running roster instead " +
+			"are me, front, sync, issue and the entity commands, with client.addr")
+	}
+
+	// At the box, which is where the line falls between a write a hook is
+	// asked about and one that is the deployment's own: a command here has no
+	// caller (`cmd/hook.go`).
+	s, err := cmd.Build(ctx, c.Queued().AtTheBox())
+	if err != nil {
+		return nil, err
+	}
+
+	// And a tenant a command gives a name completed as one a running
+	// `serve` does (`cli/complete.go`).
+	completes(s, c)
+
+	return s, nil
+}
+
+// namedTooEarly refuses a name `--as` gives where the control plane has no
+// tables at all, in the words naming refuses it, for a command that asks
+// [Ready] before [namedAt]: nobody can be named before `roster init`, and
+// asked after, the command would have made the tables it then refuses on
+// (#284). Nothing where no name is given, or there is no control plane.
+func namedTooEarly(ctx context.Context, c *cmd.Config, s *cmd.Server) error {
+	if s.Control == nil || strings.TrimSpace(c.Client.As) == "" {
+		return nil
+	}
+	if made, err := cmd.HasTables(ctx, s.Control); err != nil {
+		return err
+	} else if made {
+		return nil
+	}
+	_, err := cmd.OperatorNamed(ctx, s, c.Client.As)
+
+	return err
 }
 
 // hal is `--HAL` and `--as`, read on the way down.

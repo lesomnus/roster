@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/lesomnus/roster/internal/ent/consent"
-	"github.com/lesomnus/roster/internal/ent/holder"
+	entconsent "github.com/lesomnus/roster/internal/ent/consent"
+	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/protobuf-orm/ent/dialect/sql"
 	"github.com/protobuf-orm/ent/dialect/sql/sqlgraph"
 	"github.com/protobuf-orm/ent/schema/field"
@@ -235,11 +235,11 @@ func (_c *ConsentCreate) sqlSave(ctx context.Context) (*Consent, error) {
 func (_c *ConsentCreate) createSpec() (*Consent, *sqlgraph.CreateSpec) {
 	var (
 		_node = &Consent{config: _c.config}
-		_spec = sqlgraph.NewCreateSpec(consent.Table, sqlgraph.NewFieldSpec(consent.FieldId, field.TypeUuid))
+		_spec = sqlgraph.NewCreateSpec(entconsent.Table, sqlgraph.NewFieldSpec(entconsent.FieldId, field.TypeUuid))
 	)
 	if _c.stored != nil {
 		_stored := &Consent{config: _c.config}
-		_spec.Returning = consent.Columns
+		_spec.Returning = entconsent.Columns
 		_spec.ScanValues = _stored.scanValues
 		_spec.Assign = func(columns []string, values []any) error {
 			if err := _stored.assignValues(columns, values); err != nil {
@@ -254,62 +254,62 @@ func (_c *ConsentCreate) createSpec() (*Consent, *sqlgraph.CreateSpec) {
 		_spec.Id.Value = &id
 	}
 	if value, ok := _c.mutation.App(); ok {
-		_spec.SetField(consent.FieldApp, field.TypeUuid, value)
+		_spec.SetField(entconsent.FieldApp, field.TypeUuid, value)
 		_node.App = value
 	}
 	if value, ok := _c.mutation.Scope(); ok {
-		_spec.SetField(consent.FieldScope, field.TypeString, value)
+		_spec.SetField(entconsent.FieldScope, field.TypeString, value)
 		_node.Scope = value
 	}
 	if value, ok := _c.mutation.Document(); ok {
-		_spec.SetField(consent.FieldDocument, field.TypeString, value)
+		_spec.SetField(entconsent.FieldDocument, field.TypeString, value)
 		_node.Document = value
 	}
 	if value, ok := _c.mutation.TenantId(); ok {
-		_spec.SetField(consent.FieldTenantId, field.TypeUuid, value)
+		_spec.SetField(entconsent.FieldTenantId, field.TypeUuid, value)
 		_node.TenantId = value
 	}
 	if value, ok := _c.mutation.Version(); ok {
-		_spec.SetField(consent.FieldVersion, field.TypeString, value)
+		_spec.SetField(entconsent.FieldVersion, field.TypeString, value)
 		_node.Version = value
 	}
 	if value, ok := _c.mutation.Act(); ok {
-		_spec.SetField(consent.FieldAct, field.TypeInt32, value)
+		_spec.SetField(entconsent.FieldAct, field.TypeInt32, value)
 		_node.Act = value
 	}
 	if value, ok := _c.mutation.Optional(); ok {
-		_spec.SetField(consent.FieldOptional, field.TypeBool, value)
+		_spec.SetField(entconsent.FieldOptional, field.TypeBool, value)
 		_node.Optional = value
 	}
 	if value, ok := _c.mutation.GetClient(); ok {
-		_spec.SetField(consent.FieldClient, field.TypeString, value)
+		_spec.SetField(entconsent.FieldClient, field.TypeString, value)
 		_node.Client = value
 	}
 	if value, ok := _c.mutation.Seq(); ok {
-		_spec.SetField(consent.FieldSeq, field.TypeInt64, value)
+		_spec.SetField(entconsent.FieldSeq, field.TypeInt64, value)
 		_node.Seq = value
 	}
 	if value, ok := _c.mutation.DateUpdated(); ok {
-		_spec.SetField(consent.FieldDateUpdated, field.TypeTime, value)
+		_spec.SetField(entconsent.FieldDateUpdated, field.TypeTime, value)
 		_node.DateUpdated = value
 	}
 	if value, ok := _c.mutation.DateErased(); ok {
-		_spec.SetField(consent.FieldDateErased, field.TypeTime, value)
+		_spec.SetField(entconsent.FieldDateErased, field.TypeTime, value)
 		_node.DateErased = &value
 	}
 	if value, ok := _c.mutation.DateCreated(); ok {
-		_spec.SetField(consent.FieldDateCreated, field.TypeTime, value)
+		_spec.SetField(entconsent.FieldDateCreated, field.TypeTime, value)
 		_node.DateCreated = value
 	}
 	if nodes := _c.mutation.HolderIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   consent.HolderTable,
-			Columns: []string{consent.HolderColumn},
+			Table:   entconsent.HolderTable,
+			Columns: []string{entconsent.HolderColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IdSpec: sqlgraph.NewFieldSpec(holder.FieldId, field.TypeUuid),
+				IdSpec: sqlgraph.NewFieldSpec(entholder.FieldId, field.TypeUuid),
 			},
 		}
 		for _, k := range nodes {

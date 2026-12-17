@@ -2,6 +2,7 @@ edition = "2023";
 package roster;
 
 import "google/protobuf/timestamp.proto";
+import "orm.proto";
 import "patch/patch.proto";
 import "roster/payday/tenant.proto";
 
@@ -16,8 +17,6 @@ service TenantService {
   rpc Patch(TenantPatchRequest) returns (Tenant);
   // Apply applies a patch document to an existing Tenant
   rpc Apply(TenantApplyRequest) returns (Tenant);
-  // Erase deletes a Tenant
-  rpc Erase(TenantRef) returns (TenantEraseResponse);
   // List reads Tenants a page at a time.
   rpc List(TenantListRequest) returns (TenantListResponse);
   // Update replaces what a tenant says about itself, under the version read.
@@ -40,10 +39,84 @@ service TenantService {
   // The same verb as a person's (`roster restore`), for the same reason: a
   // grace with no undo is only a delay.
   rpc Restore(TenantRestoreRequest) returns (Tenant);
+  // Provision makes a tenant from a template this deployment's configuration
+  // declares (`tenant.templates`): the tenant as `Add` makes it with the
+  // template's settings, the template's connections, its hosts with
+  // `{alias}` the tenant's alias, its apps installed, and the `owner`'s
+  // account at those connections on `admin` -- in one write, or none of it.
+  //
+  // # Why a verb of its own and not more of `Add`
+  //
+  // A key may hold this and not `Add`: a portal that makes workspaces on
+  // request holds the one verb that makes them whole, and nothing that makes
+  // a bare one or reaches into one made. And what its caller sends names no
+  // method, no secret, no host and no connection -- all four are the
+  // template's -- so a key that leaks makes tenants of the shapes the
+  // deployment declared, and nothing else.
+  //
+  // # Who may
+  //
+  // The deployment and nobody else: a deployment key as itself whose list
+  // names it, an operator at `admin.addr`, a command at the box. A tenant's
+  // administrator, whose role names every verb of roster's, is refused, and
+  // so is a key narrowed to a tenant. Refused on the control plane, whose one
+  // tenant is the deployment itself.
+  //
+  // # The owner
+  //
+  // Somebody who is already a holder of another tenant, who is made its first
+  // administrator: `admin` is given their name, one proved address, and their
+  // accounts at the providers the template's connections are. An owner with
+  // no account at any of them -- a tenant whose people have passwords, or a
+  // provider they have not used -- is answered an invitation for `admin`
+  // instead (`HolderService/Invite`, #709), minted in the same write as the
+  // deployment's own work: nothing else would let them in, since a recovery
+  // mail gives no password to somebody who holds a role of roster's, and an
+  // address links nobody who does. Delivering it is the caller's, as it is of
+  // every invitation; it is good until `admin` has a way in of their own.
+  // With no `owner` there is none, and `admin` has no way in until somebody
+  // writes one, as after `Add`.
+  //
+  // What it writes is the tenant's from then on: none of it is labelled
+  // declared, and a template changed later changes no tenant made before.
+  rpc Provision(TenantProvisionRequest) returns (TenantProvisionResponse);
+  // Install puts an app this deployment declares (`apps` in its configuration)
+  // into a tenant, or brings it up there to the newest release of its document.
+  //
+  // `roster app install --file` over the wire, from the document the
+  // deployment names and no other: an app whose release calls one more method
+  // asks it for each tenant at its own start, rather than an operator running
+  // the command for every one, and a portal puts a second app into a workspace
+  // that is already there. The caller names the app and never a method: what
+  // is written is what the deployment's own document declares.
+  //
+  // # Who may
+  //
+  // The deployment and nobody else, as `Provision`: a deployment key as itself
+  // whose list names it, an operator at `admin.addr`, a command at the box.
+  // Refused on the control plane. Every row is the deployment's own work,
+  // with the caller kept for the trail; no hook is asked about any of it.
+  //
+  // # What a tenant took away
+  //
+  // Is not put back by a key. The command puts back a nomination, a binding
+  // and a role of the app's that are gone, which is how an operator puts an
+  // app back after a tenant ended it; an app that brought itself up at its own
+  // start would do that to every tenant that ended it. So of an app installed
+  // there -- its holder records a release of 1 or more -- a nomination that is
+  // gone refuses a key, and a binding or a role of the app's that is gone is
+  // left as the tenant has it, and said. An operator and the box put them
+  // back, as the command does.
+  //
+  // `--adopt` and `--from` are not here: each is an operator's judgement about
+  // a tenant, and a tenant that needs one is refused, to every caller, with
+  // the command that says it. Run again at the newest release, it writes
+  // nothing.
+  rpc Install(TenantInstallRequest) returns (TenantInstallResponse);
 }
 
 message TenantAddRequest {
-  bytes id = 1;
+  bytes id = 1 [(orm.field) = {type: TYPE_UUID}];
   string alias = 4 [features.field_presence = IMPLICIT];
   string name = 5 [features.field_presence = IMPLICIT];
   string desc = 6 [features.field_presence = IMPLICIT];
@@ -63,7 +136,7 @@ message TenantGetRequest {
 
 message TenantRef {
   oneof key {
-    bytes id = 1;
+    bytes id = 1 [(orm.field) = {type: TYPE_UUID}];
     string alias = 4;
   }
 }
@@ -135,15 +208,6 @@ message TenantApplyRequest {
   patch.Patch patch = 2;
 }
 
-message TenantEraseResponse {
-  // Erased is whether this call is the one that erased the row.
-  //
-  // False for a row that was already gone, was never there, or is out
-  // of this caller's reach -- which are one answer on purpose, and the
-  // reason the RPC does not fail instead.
-  bool erased = 1;
-}
-
 message TenantListRequest {
   // Bounded because the work is: each filter is a predicate in the same query,
   // so this is what says how much of the database one request may read.
@@ -165,6 +229,16 @@ message TenantListRequest {
   // from the other end. A cursor is of the way it was read, so the next page
   // carries on that way, and one of the other way is refused.
   bool reverse = 4 [features.field_presence = IMPLICIT];
+
+  // Which fields of each row to answer with, and which edges filled and how
+  // deep, as a Get's select says it. Unset is what a list answers without
+  // one. Each row is read as a Get of it with this select would read it, each
+  // edge through what the caller may see of its entity; a list costs one
+  // read for the rows and one for each edge selected, at any depth, however
+  // many rows the page holds.
+  //
+  // Field 6 in every entity: 5 is the order's, declared or not.
+  TenantSelect select = 6;
 }
 
 message TenantListResponse {
@@ -187,7 +261,9 @@ message TenantFilter {
 message TenantUpdateRequest {
   TenantRef ref = 1;
 
-  // Optimistic locking, as `Patch` takes it: the version this caller read.
+  // The version this caller read, and required: this replaces what they read,
+  // so one left out is refused. One that has moved since is answered `Aborted`,
+  // and the caller reads again.
   google.protobuf.Timestamp date_updated = 13;
 
   // Each replaced whole when present, and left as it is when absent.
@@ -218,4 +294,71 @@ message TenantCloseRequest {
 message TenantRestoreRequest {
   TenantRef ref = 1;
   google.protobuf.Timestamp date_updated = 13;
+}
+
+message TenantProvisionRequest {
+  // Which of `tenant.templates`.
+  string template = 1 [features.field_presence = IMPLICIT];
+
+  // As on `Add`: empty is one roster mints. A caller that keeps a record of
+  // its own sends one, so that asked again after an answer it never got is
+  // `AlreadyExists` and not a second tenant.
+  bytes id = 2 [features.field_presence = IMPLICIT];
+  string alias = 3 [features.field_presence = IMPLICIT];
+  string name = 4 [features.field_presence = IMPLICIT];
+
+  // Somebody who is already a holder, in another tenant: who the tenant's
+  // first administrator is. Absent leaves the administrator as `Add` does,
+  // with no way in until somebody writes one.
+  //
+  // Their `Holder.id`, and not a `HolderRef`: a caller that makes a tenant
+  // for somebody signed in to it knows them by `sub`, which is that
+  // identifier, and a `HolderRef` here would have this file and the holder's
+  // import each other. One that is no identifier of a holder is refused.
+  bytes owner = 5 [features.field_presence = IMPLICIT];
+
+  // Which of the owner's proved addresses goes with them. Empty is the one
+  // proved first.
+  string address = 6 [features.field_presence = IMPLICIT];
+}
+
+// A message of its own and not the bare `Tenant`, because there is one more
+// thing to answer: the invitation of an owner who has no account to bring.
+message TenantProvisionResponse {
+  Tenant tenant = 1;
+
+  // The token of an invitation for the tenant's `admin`, where `owner` had no
+  // account at any connection of the template: printed once, and kept
+  // nowhere it can be read again. The account app's front door spends it at
+  // `<front_door>/invited?at=<tenant id>&token=<token>`; whoever made the
+  // tenant delivers it. Empty where the owner's accounts went with them, and
+  // where there is no owner.
+  //
+  // Two fields of its own and not `HolderInviteResponse`, which is of the
+  // holder's service file, and that file and this would import each other.
+  string invitation = 2 [features.field_presence = IMPLICIT];
+
+  // When `invitation` ends, whether or not it has been spent: seven days from
+  // the provision, as an invitation asked for with no date is.
+  google.protobuf.Timestamp invitation_expired = 3;
+}
+
+message TenantInstallRequest {
+  TenantRef ref = 1;
+
+  // The app, by its document's name.
+  string app = 2 [features.field_presence = IMPLICIT];
+
+  // People of the tenant who administer the app there, as `--administer`:
+  // their `Holder.id`s. Not `HolderRef`s, for `Provision.owner`'s reason (the
+  // two service files would import each other).
+  repeated bytes administer = 3;
+}
+
+message TenantInstallResponse {
+  // The release the tenant is recorded at now.
+  int32 release = 1 [features.field_presence = IMPLICIT];
+
+  // What was written, a sentence each, as the command prints.
+  repeated string said = 2;
 }

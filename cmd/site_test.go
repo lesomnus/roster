@@ -88,3 +88,33 @@ func TestAnErasedSiteFreesItsAlias(t *testing.T) {
 	}.Build())
 	x.NoError(err)
 }
+
+func TestSiteRenameChangesOnlyTheDisplayName(t *testing.T) {
+	x := require.New(t)
+	b, ctx := build(t)
+	before, err := b.Ungated.Site().Add(ctx, app.SiteAddRequest_builder{
+		Tenant: app.TenantRef_builder{Id: b.Contoso.Bytes()}.Build(),
+		Alias:  "seoul", Name: "Seoul Office", Desc: "Main site", Labels: map[string]string{"region": "kr"},
+	}.Build())
+	x.NoError(err)
+
+	req := app.SiteRenameRequest_builder{
+		Ref: app.SiteRef_builder{Id: before.GetId()}.Build(), Name: "  Seoul HQ  ", DateUpdated: before.GetDateUpdated(),
+	}.Build()
+	onlyHere := b.role(t, ctx, "rename-in-site", app.SiteService_Rename_FullMethodName)
+	site := mustId(t, before.GetId())
+	b.binds(t, b.ContosoUser, onlyHere, &site)
+	actor := b.asNobody(ctx, b.ContosoUser, b.Contoso)
+	_, err = b.Walled.Site().Rename(actor, req)
+	x.Equal(codes.PermissionDenied, status.Code(err))
+
+	b.binds(t, b.ContosoUser, onlyHere, nil)
+	changed, err := b.Walled.Site().Rename(actor, req)
+	x.NoError(err)
+	x.Equal("Seoul HQ", changed.GetName())
+	x.Equal(before.GetAlias(), changed.GetAlias())
+	x.Equal(before.GetDesc(), changed.GetDesc())
+	x.Equal(before.GetLabels(), changed.GetLabels())
+	_, err = b.Walled.Site().Rename(actor, req)
+	x.Equal(codes.Aborted, status.Code(err))
+}

@@ -1,6 +1,7 @@
 package cli_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -52,6 +53,7 @@ import (
 var elsewhere = map[string]string{
 	"docs/guide/server.md":        "payday's guide, cited as payday's",
 	"docs/guide/signing-in.md":    "payday's guide",
+	"docs/guide/files.md":         "payday's guide, cited as payday's",
 	"docs/migrating.md":           "payday's migration notes, cited as payday's",
 	"ts/src/session.tsx":          "the page payday's `pd new` writes into an app, cited as payday's",
 	"consent/strategy_default.go": "Hydra's source, cited with its version",
@@ -329,7 +331,7 @@ func TestTheDocumentationNamesVariablesThatAreRead(t *testing.T) {
 	}
 	x.Greater(len(have), 50, "the loader named nothing")
 
-	perAlias := []string{"ROSTER_ACCOUNT_KEY_", "ROSTER_LDAP_KEY_"}
+	perAlias := []string{"ROSTER_ACCOUNT_TENANT_KEY_", "ROSTER_LDAP_TENANT_KEY_"}
 
 	// And what something in this tree reads for itself. `ROSTER_ROOT_PASSWORD` is
 	// the image's entrypoint, not a field, and a deployment copies it out of the
@@ -559,6 +561,83 @@ func repoRoot(t *testing.T) string {
 	return ""
 }
 
+// TestTheDesignToolsServersAreTheFiles holds the table of servers in
+// `CLAUDE.md`, *Working on the pages in a design tool*, to the files it names.
+//
+// A tool's agent is handed that file as it is and writes down a directory, a
+// command and a port for each server from it, and nothing else; a row that
+// drifted from the tree is a page that does not start, in front of somebody who
+// cannot read why. So every row's directory is there, the configuration its
+// command names is there and serves that directory, its port is the one the
+// page's npm scripts give it, and every `ts/vite.*.ts` has a row.
+func TestTheDesignToolsServersAreTheFiles(t *testing.T) {
+	x := require.New(t)
+	root := repoRoot(t)
+
+	src, err := os.ReadFile(filepath.Join(root, "CLAUDE.md"))
+	x.NoError(err)
+	_, section, ok := strings.Cut(string(src), "\n## Working on the pages in a design tool\n")
+	x.True(ok, "CLAUDE.md has no section *Working on the pages in a design tool*")
+	section, _, _ = strings.Cut(section, "\n## ")
+
+	b, err := os.ReadFile(filepath.Join(root, "ts", "package.json"))
+	x.NoError(err)
+	var pkg struct{ Scripts map[string]string }
+	x.NoError(json.Unmarshal(b, &pkg))
+
+	// The port each configuration is served on by the npm scripts that start
+	// it, and Vite's own 5173 for one that gives none.
+	serve := regexp.MustCompile(`\bvite --config (vite\.\w+\.ts)((?: --[\w-]+(?: \d+)?)*)`)
+	given := regexp.MustCompile(`--port (\d+)`)
+	scripted := map[string][]string{}
+	for name, s := range pkg.Scripts {
+		for _, m := range serve.FindAllStringSubmatch(s, -1) {
+			p := "5173"
+			if g := given.FindStringSubmatch(m[2]); g != nil {
+				p = g[1]
+			}
+			scripted[m[1]] = append(scripted[m[1]], name+": "+p)
+		}
+	}
+
+	row := regexp.MustCompile("^\\| [^|]+ \\| `([^`]+)` \\| `([^`]+)` \\| (\\d+) \\|$")
+	config := regexp.MustCompile(`--config (\S+)`)
+	rowed := map[string]bool{}
+	for _, line := range strings.Split(section, "\n") {
+		m := row.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		dir, command, port := m[1], m[2], m[3]
+
+		info, err := os.Stat(filepath.Join(root, dir))
+		x.True(err == nil && info.IsDir(), "CLAUDE.md starts a server in %s, and there is no such directory", dir)
+
+		c := config.FindStringSubmatch(command)
+		x.NotNil(c, "CLAUDE.md starts a server in %s with %q, which names no configuration", dir, command)
+		file := filepath.Join(root, dir, c[1])
+		conf, err := os.ReadFile(file)
+		x.NoError(err, "CLAUDE.md starts a server in %s with %s, and there is no such file there", dir, c[1])
+		x.Contains(string(conf), "root: here('"+filepath.Base(dir)+"')",
+			"%s does not serve %s, which CLAUDE.md starts it in", c[1], dir)
+
+		name := filepath.Base(file)
+		rowed[name] = true
+		ports := scripted[name]
+		x.NotEmpty(ports, "no npm script serves %s, so nothing says its port", name)
+		for _, p := range ports {
+			x.True(strings.HasSuffix(p, ": "+port), "CLAUDE.md gives %s the port %s, and the npm script %s", name, port, p)
+		}
+	}
+
+	pages, err := filepath.Glob(filepath.Join(root, "ts", "vite.*.ts"))
+	x.NoError(err)
+	x.NotEmpty(pages, "no ts/vite.*.ts, which is this test reading nothing")
+	for _, p := range pages {
+		x.True(rowed[filepath.Base(p)], "%s is a page CLAUDE.md's table of servers has no row for", filepath.Base(p))
+	}
+}
+
 // TestTheHydraPinIsOneVersion holds every place that names a Hydra against every
 // other, because this repository ran an ancient one for four days without
 // noticing.
@@ -634,6 +713,10 @@ func TestTheHydraPinIsOneVersion(t *testing.T) {
 // manifest of its own -- went on running the version before, beside a page that
 // said so of both. What moves a pin moves the file it knows of, so it is the
 // tree that is asked whether the others followed.
+//
+// It read less of the tree than it said: the walk it shared passed over any
+// path with `.git` in it, which is `.github/` too, and read no `Dockerfile` --
+// so no workflow and no image's base was held. It reads [pinSources].
 func TestAnImageIsOneVersionWhereverItIsNamed(t *testing.T) {
 	x := require.New(t)
 	root := repoRoot(t)
@@ -641,7 +724,7 @@ func TestAnImageIsOneVersionWhereverItIsNamed(t *testing.T) {
 	named := regexp.MustCompile(`\b([a-z0-9.-]+(?:/[a-z0-9._-]+)+):(v\d+\.\d+\.\d+)\b`)
 
 	pinned := map[string]map[string][]string{}
-	for _, f := range sources(t, root) {
+	for _, f := range pinSources(t, root) {
 		// Where an image is run, or quoted from where it is: not a comment in
 		// Go, which names an old tag to say why it was wrong.
 		if strings.HasSuffix(f, ".go") {
@@ -663,6 +746,119 @@ func TestAnImageIsOneVersionWhereverItIsNamed(t *testing.T) {
 	for image, versions := range pinned {
 		x.Len(versions, 1, "%s is named at more than one version: %v", image, versions)
 	}
+	x.Contains(pinned, "moby/buildkit", "the workflows were not read: BuildKit is named by a version there and nowhere else")
+}
+
+// pinSources is every file of the checkout that may name what it runs on: the
+// pages, the manifests, the scripts, the sources, the bake file, every
+// `Dockerfile` and the workflows. It passes over the directory `.git`, and
+// over the two that are no file of the checkout's but what a build or `npm
+// ci` leaves, `node_modules` and `dist`; and over `docs/roadmap.md`, the
+// record, which names what was pinned then.
+func pinSources(t *testing.T, root string) []string {
+	t.Helper()
+
+	var out []string
+	require.NoError(t, filepath.Walk(root, func(p string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if info.IsDir() {
+			switch info.Name() {
+			case ".git", "node_modules", "dist":
+				return filepath.SkipDir
+			}
+
+			return nil
+		}
+
+		rel, err := filepath.Rel(root, p)
+		if err != nil {
+			return err
+		}
+		if rel == filepath.Join("docs", "roadmap.md") {
+			return nil
+		}
+		switch filepath.Ext(p) {
+		case ".go", ".proto", ".sh", ".ts", ".tsx", ".yaml", ".yml", ".md", ".hcl":
+			out = append(out, rel)
+		default:
+			if strings.HasPrefix(info.Name(), "Dockerfile") {
+				out = append(out, rel)
+			}
+		}
+
+		return nil
+	}))
+
+	return out
+}
+
+// TestGoIsOneVersionWhereverItIsNamed: the tests run on the Go `go.mod` names,
+// to the patch (`toolchain`), and the image is compiled by the Go a
+// `Dockerfile` names. `golang:1.27` is the newest 1.27 of the day it is
+// built, so the binary pushed could be compiled by a Go no test ran on. Every
+// `golang:` image a `Dockerfile` names is `go.mod`'s toolchain, to the patch.
+func TestGoIsOneVersionWhereverItIsNamed(t *testing.T) {
+	x := require.New(t)
+	root := repoRoot(t)
+
+	mod, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	x.NoError(err)
+	m := regexp.MustCompile(`(?m)^toolchain go(\d+\.\d+\.\d+)\s*$`).FindSubmatch(mod)
+	x.NotNil(m, "go.mod names no toolchain to the patch")
+	toolchain := string(m[1])
+
+	images := regexp.MustCompile(`(?m)^FROM\s+(?:--\S+\s+)*golang:([^\s@]+)`)
+	found := 0
+	for _, f := range pinSources(t, root) {
+		if !strings.HasPrefix(filepath.Base(f), "Dockerfile") {
+			continue
+		}
+		src, err := os.ReadFile(filepath.Join(root, f))
+		x.NoError(err)
+
+		for _, m := range images.FindAllSubmatch(src, -1) {
+			found++
+			tag, _, _ := strings.Cut(string(m[1]), "-")
+			x.Equal(toolchain, tag, "%s compiles with golang:%s and go.mod's toolchain is go%s", f, m[1], toolchain)
+		}
+	}
+	x.NotZero(found, "no Dockerfile names a golang image, which is this test reading nothing")
+}
+
+// TestNodeIsOneVersionWhereverItIsNamed: the pages are built by the Node the
+// `Dockerfile` names and checked by the Node each workflow sets up, and it was
+// written four times with nothing to hold them alike. Every one is the same.
+func TestNodeIsOneVersionWhereverItIsNamed(t *testing.T) {
+	x := require.New(t)
+	root := repoRoot(t)
+
+	images := regexp.MustCompile(`(?m)^FROM\s+(?:--\S+\s+)*node:([^\s@]+)`)
+	setup := regexp.MustCompile(`(?m)^\s*node-version:\s*["']?([^\s"']+)`)
+	workflows := filepath.Join(".github", "workflows") + string(filepath.Separator)
+
+	named := map[string][]string{}
+	for _, f := range pinSources(t, root) {
+		var re *regexp.Regexp
+		switch {
+		case strings.HasPrefix(filepath.Base(f), "Dockerfile"):
+			re = images
+		case strings.HasPrefix(f, workflows):
+			re = setup
+		default:
+			continue
+		}
+		src, err := os.ReadFile(filepath.Join(root, f))
+		x.NoError(err)
+
+		for _, m := range re.FindAllSubmatch(src, -1) {
+			v, _, _ := strings.Cut(string(m[1]), "-")
+			named[v] = append(named[v], f)
+		}
+	}
+	x.NotEmpty(named, "Node is named nowhere, which is this test reading nothing")
+	x.Len(named, 1, "Node is named at more than one version: %v", named)
 }
 
 // banned is a phrase the glossary settled against, and what to write instead.

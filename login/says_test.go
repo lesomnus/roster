@@ -82,7 +82,7 @@ func TestATokenNamesSomebodyAsTheyAreCalledNow(t *testing.T) {
 	// And somebody added by their alias alone, who is called something since.
 	dana := addPerson(t, ctx, d, "dana")
 	_, err := d.s.Ungated.Credential().Set(ctx, rstr.CredentialSetRequest_builder{
-		Ref: rstr.HolderRef_builder{Id: dana.Bytes()}.Build(), Secret: []byte(password),
+		Holder: rstr.HolderRef_builder{Id: dana.Bytes()}.Build(), Secret: []byte(password),
 	}.Build())
 	x.NoError(err)
 	x.NotContains(d.saidOf(t, "c3", "contoso", "dana", scope...), "name", "nobody has said what they are called")
@@ -221,7 +221,7 @@ func TestAnAddressProvedAgainIsStillTheOneProvedFirst(t *testing.T) {
 	// A link for the first, minted and spent as a front door does both: over
 	// the wire, by one caller.
 	emails := rstr.NewEmailServiceClient(d.conn)
-	link, err := emails.Verify(d.ops, rstr.EmailVerifyRequest_builder{Ref: zed}.Build())
+	link, err := emails.Claim(d.ops, rstr.EmailClaimRequest_builder{Ref: zed}.Build())
 	x.NoError(err)
 	res, err := emails.Confirm(d.ops, rstr.EmailConfirmRequest_builder{Token: link.GetToken()}.Build())
 	x.NoError(err)
@@ -238,9 +238,9 @@ func TestAnAddressProvedAgainIsStillTheOneProvedFirst(t *testing.T) {
 	x.NoError(err)
 	_, err = emails.Attest(d.ops, rstr.EmailAttestRequest_builder{
 		Holder:    erin,
-		Address:   proto.String(first),
+		Address:   first,
 		VouchedBy: rstr.IdentityRef_builder{Id: id.GetId()}.Build(),
-		Verified:  proto.Bool(true),
+		Verified:  true,
 	}.Build())
 	x.NoError(err)
 

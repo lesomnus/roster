@@ -16,7 +16,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	rstr "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/portrait"
 )
 
@@ -40,18 +39,15 @@ func encoded(t *testing.T, m image.Image) []byte {
 	return b.Bytes()
 }
 
-// decoded is a rendition read back the way a browser reads it: the URI, then
-// the JPEG inside.
-func decoded(t *testing.T, v *rstr.Rendition) image.Image {
+// decoded is a rendition read back the way a browser reads it: a JPEG, of
+// the size it says.
+func decoded(t *testing.T, v portrait.Rendition) image.Image {
 	t.Helper()
 	x := require.New(t)
 
-	data, ok := strings.CutPrefix(v.GetUri(), "data:image/jpeg;base64,")
-	x.True(ok, "not a JPEG data URI: %.40s", v.GetUri())
-	b, err := base64.StdEncoding.DecodeString(data)
-	x.NoError(err)
-	m, err := jpeg.Decode(bytes.NewReader(b))
-	x.NoError(err)
+	m, err := jpeg.Decode(bytes.NewReader(v.JPEG))
+	x.NoError(err, "not a JPEG")
+	x.Equal(image.Rect(0, 0, v.Side, v.Side), m.Bounds())
 
 	return m
 }
@@ -65,50 +61,50 @@ func near(t *testing.T, want, got color.Color) {
 	}
 }
 
-func sizes(p *rstr.Portrait) []uint32 {
-	vs := []uint32{}
-	for _, v := range p.GetRenditions() {
-		vs = append(vs, v.GetSize())
-	}
+// sizes is the sides of a portrait's two renditions, small first.
+func sizes(p portrait.Portrait) []int { return []int{p.Small.Side, p.Large.Side} }
 
-	return vs
-}
-
-// An image is kept at three sizes, smallest first, each one a JPEG of exactly
-// the size it says -- which is what a page puts in `src` without looking.
-func TestAnImageIsKeptAtEverySize(t *testing.T) {
+// An image is kept at two sizes, each one a JPEG of exactly the size it says
+// -- which is what a page puts in `src` without looking.
+func TestAnImageIsKeptAtBothSizes(t *testing.T) {
 	x := require.New(t)
 
-	p, err := portrait.Render(t.Context(), encoded(t, paint(300, 300, func(int, int) color.Color { return color.NRGBA{200, 40, 40, 255} })))
+	p, err := portrait.Render(t.Context(), encoded(t, paint(600, 600, func(int, int) color.Color { return color.NRGBA{200, 40, 40, 255} })))
 	x.NoError(err)
-	x.Equal([]uint32{32, 64, 128}, sizes(p))
+	x.Equal([]int{128, 512}, sizes(p))
 
-	for _, v := range p.GetRenditions() {
+	for _, v := range []portrait.Rendition{p.Small, p.Large} {
 		m := decoded(t, v)
-		x.Equal(image.Rect(0, 0, int(v.GetSize()), int(v.GetSize())), m.Bounds())
-		near(t, color.NRGBA{200, 40, 40, 255}, m.At(int(v.GetSize())/2, int(v.GetSize())/2))
+		near(t, color.NRGBA{200, 40, 40, 255}, m.At(v.Side/2, v.Side/2))
 	}
 }
 
-// Smaller than the largest size is not enlarged: its own size is the largest
-// rendition, and nothing is made that would only be the same pixels bigger.
+// Smaller than a size is not enlarged: its own size is that rendition, and
+// nothing is made that would only be the same pixels bigger. And no larger
+// than the small one, it is one rendition, the same bytes at both sizes, so
+// that a person with a picture always has both and the two are one file.
 func TestASmallImageIsNotEnlarged(t *testing.T) {
 	for _, c := range []struct {
 		side int
-		want []uint32
+		want []int
 	}{
-		{20, []uint32{20}},
-		{32, []uint32{32}},
-		{40, []uint32{32, 40}},
-		{64, []uint32{32, 64}},
-		{96, []uint32{32, 64, 96}},
-		{128, []uint32{32, 64, 128}},
-		{129, []uint32{32, 64, 128}},
+		{20, []int{20, 20}},
+		{64, []int{64, 64}},
+		{128, []int{128, 128}},
+		{129, []int{128, 129}},
+		{300, []int{128, 300}},
+		{512, []int{128, 512}},
+		{513, []int{128, 512}},
 	} {
 		x := require.New(t)
 		p, err := portrait.Render(t.Context(), encoded(t, paint(c.side, c.side, func(int, int) color.Color { return color.White })))
 		x.NoError(err)
 		x.Equal(c.want, sizes(p), "%d pixels a side", c.side)
+		decoded(t, p.Small)
+		decoded(t, p.Large)
+		if c.side <= portrait.Small {
+			x.Equal(p.Small.JPEG, p.Large.JPEG, "%d pixels a side is one rendition, and was two", c.side)
+		}
 	}
 }
 
@@ -130,10 +126,10 @@ func TestTheMiddleIsKept(t *testing.T) {
 	})
 	p, err := portrait.Render(t.Context(), encoded(t, m))
 	x.NoError(err)
-	x.Equal([]uint32{32, 64, 100}, sizes(p))
+	x.Equal([]int{100, 100}, sizes(p))
 
-	got := decoded(t, p.GetRenditions()[1])
-	for _, at := range []image.Point{{4, 4}, {32, 32}, {59, 59}} {
+	got := decoded(t, p.Small)
+	for _, at := range []image.Point{{4, 4}, {50, 50}, {95, 95}} {
 		near(t, color.NRGBA{0, 255, 0, 255}, got.At(at.X, at.Y))
 	}
 }
@@ -145,7 +141,7 @@ func TestWhatIsTransparentIsWhite(t *testing.T) {
 
 	p, err := portrait.Render(t.Context(), encoded(t, paint(64, 64, func(int, int) color.Color { return color.NRGBA{} })))
 	x.NoError(err)
-	near(t, color.White, decoded(t, p.GetRenditions()[0]).At(16, 16))
+	near(t, color.White, decoded(t, p.Small).At(16, 16))
 }
 
 // Every format a directory or a person hands over is read, and what is kept is
@@ -167,8 +163,8 @@ func TestEachFormatIsRead(t *testing.T) {
 			x := require.New(t)
 			p, err := portrait.Render(t.Context(), b)
 			x.NoError(err)
-			x.NotEmpty(p.GetRenditions())
-			decoded(t, p.GetRenditions()[0])
+			decoded(t, p.Small)
+			decoded(t, p.Large)
 		})
 	}
 }
@@ -278,7 +274,7 @@ func progressive(w, h int) []byte {
 // everybody's to call about their own row.
 //
 // The largest it takes now is held to under 96 MiB, whichever format it comes
-// in: measured, 46 and 74 for the two costliest. A change to how an image is
+// in: measured, 57 and 85 for the two costliest. A change to how an image is
 // decoded or scaled that costs more than that for one image fails here, before
 // it is a process's memory.
 func TestTheLargestPictureIsRenderedWithinABound(t *testing.T) {
@@ -307,37 +303,11 @@ func TestTheLargestPictureIsRenderedWithinABound(t *testing.T) {
 			runtime.ReadMemStats(&after)
 
 			x.NoError(err)
-			x.Equal([]uint32{32, 64, 128}, sizes(p))
+			x.Equal([]int{128, 512}, sizes(p))
 			x.Less(after.TotalAlloc-before.TotalAlloc, uint64(most),
 				"%d MiB to render one image of %d bytes", (after.TotalAlloc-before.TotalAlloc)>>20, len(c.b))
 		})
 	}
-}
-
-// A page carries one rendition, the largest no larger than the page's size.
-func TestAPageCarriesOne(t *testing.T) {
-	of := func(sizes ...uint32) *rstr.Portrait {
-		vs := []*rstr.Rendition{}
-		for _, s := range sizes {
-			vs = append(vs, rstr.Rendition_builder{Size: s, Uri: "data:"}.Build())
-		}
-
-		return rstr.Portrait_builder{Renditions: vs}.Build()
-	}
-
-	for _, c := range []struct{ have, want []uint32 }{
-		{[]uint32{32, 64, 128}, []uint32{64}},
-		{[]uint32{32, 64, 96}, []uint32{64}},
-		{[]uint32{32, 40}, []uint32{40}},
-		{[]uint32{20}, []uint32{20}},
-		{[]uint32{}, []uint32{}},
-	} {
-		p := of(c.have...)
-		portrait.Page(p)
-		require.Equal(t, c.want, sizes(p), "from %v", c.have)
-	}
-
-	portrait.Page(nil)
 }
 
 // A picture URL is https, or nothing.

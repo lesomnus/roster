@@ -74,6 +74,7 @@ func TestEveryAnswerThatNamesSomebodyIsOnTheRecordOrSaysWhy(t *testing.T) {
 	want := map[string]answers{
 		"SignInIdentity.subject": {signsIn, said + "; and in MeService/Get, " + own},
 		"SignInKey.alias":        {signsIn, "what a key is called, which no declaration calls personal; in SignsIn it is on the row that names the person, and in MeService/Get it is " + own},
+		"SignInKey.name":         {signsIn, "the key's display name. In SignsIn, " + said + ". In MeService/Get, " + own},
 		"SignInCredential.name":  {signsIn, "what a factor is called, as a key is; the same two answers"},
 
 		"MeGetResponse.alias": {me, own},

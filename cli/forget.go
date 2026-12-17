@@ -13,6 +13,7 @@ import (
 	"github.com/lesomnus/xli/arg"
 	"github.com/lesomnus/xli/flg"
 
+	"github.com/lesomnus/payday/access"
 	"github.com/lesomnus/payday/audit"
 	"github.com/lesomnus/payday/grpcx"
 	"github.com/lesomnus/payday/pdcmd"
@@ -82,19 +83,6 @@ func NewCmdForget(c *cmd.Config) *xli.Command {
 				}
 			}()
 
-			p, err := c.Holder.Trail(ctx, *c)
-			if err != nil {
-				return err
-			}
-			// What a hold keeps, it keeps from this as well. See `forget.Hold`.
-			p = forget.Held(p, s.Ent)
-
-			// What a destruction leaves is on the trail as the act it is.
-			cs, err := c.Audit.Contents()
-			if err != nil {
-				return fmt.Errorf("audit: %w", err)
-			}
-
 			dry, _ := flg.Find[bool](cl, "dry-run")
 			reuse, _ := flg.Find[bool](cl, "reuse")
 
@@ -109,6 +97,11 @@ func NewCmdForget(c *cmd.Config) *xli.Command {
 						fmt.Fprintf(os.Stdout, "%s\n", t)
 
 						return nil
+					}
+
+					p, cs, err := forgetting(ctx, s, *c)
+					if err != nil {
+						return err
 					}
 
 					return destroyed(ctx, s, t, p, cs, reuse)
@@ -127,10 +120,21 @@ func NewCmdForget(c *cmd.Config) *xli.Command {
 				// No grace. They asked, and the clock a regulator counts is
 				// already running -- a window inside it would be risk bought
 				// with nothing.
-				return forgotten(ctx, s, who, p, cs)
+				res, err := Forget(ctx, s, *c, who)
+				if err != nil {
+					return err
+				}
+				reported(who, res)
+
+				return nil
 			}
 			if reuse {
-				return errors.New("--reuse frees one tenant's alias, so name the tenant")
+				return invocation(errors.New("--reuse frees one tenant's alias, so name the tenant"))
+			}
+
+			p, _, err := forgetting(ctx, s, *c)
+			if err != nil {
+				return err
 			}
 
 			// Nobody named, so everything a clock is done waiting for. Which is
@@ -193,7 +197,7 @@ func due(ctx context.Context, s *cmd.Server, c *cmd.Config, p trail.Policy, dry 
 				fmt.Fprintf(os.Stdout, "%s\n", who)
 				vs = append(vs, forget.Lapsed{Who: who})
 			}
-		} else if vs, err = forget.Pass(ctx, s.Ent, before, p, cs, s.Queue); err != nil {
+		} else if vs, err = forget.Pass(ctx, s.Ent, s.Assets, before, p, cs, s.Queue); err != nil {
 			// The pass the loop makes (`forget.Pass`): each person asked
 			// again, in the transaction that destroys them, whether they are
 			// still due.
@@ -340,7 +344,7 @@ func owed(ctx context.Context, s *cmd.Server, p trail.Policy, dry bool) error {
 // elsewhere kept, and its alias -- freed now with `reuse`, which the trail
 // records, and otherwise held.
 func destroyed(ctx context.Context, s *cmd.Server, t pdid.Id, p trail.Policy, cs audit.Contents, reuse bool) error {
-	res, err := forget.DestroyTenant(ctx, s.Ent, t, p, cs, s.Queue)
+	res, err := forget.DestroyTenant(ctx, s.Ent, s.Assets, t, p, cs, s.Queue)
 	if err != nil {
 		return fmt.Errorf("%s: %w", t, err)
 	}
@@ -371,10 +375,35 @@ func destroyed(ctx context.Context, s *cmd.Server, t pdid.Id, p trail.Policy, cs
 // written here, and is now also how the tenant acme is. When both exist this
 // refuses rather than choose: destroying the wrong one of those is not a
 // mistake anybody can take back.
+//
+// An identifier is looked up too, erased or not, and one that names nothing
+// here is refused in a sentence: `forget --dry-run` printed it back and ended
+// with status 0 whoever had it, and `forget` and `restore` said `ent: holder
+// not found` -- which is all they said of an operator's identifier, whose row
+// is the control plane's and not this database's (#284).
 func tenantOrHolder(ctx context.Context, db *ent.Client, ref pdcmd.Ref) (pdid.Id, bool, error) {
 	switch {
 	case !ref.Id.IsZero():
-		return ref.Id, ref.Id.Domain() == pd.TenantDomain, nil
+		isTenant := ref.Id.Domain() == pd.TenantDomain
+
+		var there bool
+		var err error
+		if isTenant {
+			there, err = db.Tenant.Query().Where(enttenant.IdEQ(ref.Id.Uuid())).Exist(ctx)
+		} else {
+			there, err = db.Holder.Query().Where(entholder.IdEQ(ref.Id.Uuid())).Exist(ctx)
+		}
+		switch {
+		case err != nil:
+			return pdid.Nil, false, err
+		case !there && isTenant:
+			return pdid.Nil, false, fmt.Errorf("%s: no tenant of the customers' database has that identifier", ref.Id)
+		case !there:
+			return pdid.Nil, false, fmt.Errorf("%s: nobody of the customers' database has that identifier; "+
+				"an operator is the control plane's, which this does not read", ref.Id)
+		}
+
+		return ref.Id, isTenant, nil
 
 	case ref.Tenant != "" || ref.Domain == pd.HolderDomain:
 		who, err := whoIs(ctx, db, ref)
@@ -441,7 +470,14 @@ func NewCmdRestore(c *cmd.Config) *xli.Command {
 		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
 			ref, ok := arg.Get[pdcmd.Ref](cl, "REF")
 			if !ok {
-				return errors.New("REF: who to bring back")
+				return invocation(errors.New("REF: who to bring back"))
+			}
+			// Somebody's way in, given back: named, as `key add` is (#284).
+			// Asked of a tenant too, before anything is opened, so that one
+			// command has one rule and nothing is read on the way to
+			// deciding whether a name was needed.
+			if err := saidWho(c); err != nil {
+				return err
 			}
 
 			s, err := built(ctx, *c)
@@ -480,7 +516,17 @@ func NewCmdRestore(c *cmd.Config) *xli.Command {
 			if err != nil {
 				return fmt.Errorf("audit: %w", err)
 			}
-			if err := forget.Restore(ctx, s.Ent, who, cs, s.Queue); err != nil {
+			// Their standing written back, which is a call at the shell by
+			// whoever `--as` named, on the access record ([keptBy], #284),
+			// as `holder erase` of them was. It has no RPC, and is filed
+			// under the name the trail gives it.
+			by, err := namedAt(ctx, c, s)
+			if err != nil {
+				return err
+			}
+			if err := keptBy(ctx, s, by, forget.RestoredHolder, func(ctx context.Context) error {
+				return restoredOne(ctx, s, who, cs)
+			}); err != nil {
 				return err
 			}
 
@@ -491,15 +537,77 @@ func NewCmdRestore(c *cmd.Config) *xli.Command {
 	}
 }
 
-func forgotten(ctx context.Context, s *cmd.Server, who pdid.Id, p trail.Policy, cs audit.Contents) error {
-	res, err := forget.Forget(ctx, s.Ent, who, p, cs, s.Queue)
+// restoredOne brings back one person erased, and says the call wrote their
+// row: `forget.Restore` writes past every server, so the recorder a server's
+// write tells is not told, and a call at the shell that made it would be no
+// row of the access record at all. Filed under their tenant, as a write of
+// their row through a server is.
+func restoredOne(ctx context.Context, s *cmd.Server, who pdid.Id, cs audit.Contents) error {
+	v, err := s.Ent.Holder.Query().Where(entholder.IdEQ(who.Uuid())).Select(entholder.FieldTenantId).Only(ctx)
 	if err != nil {
-		return fmt.Errorf("%s: %w", who, err)
+		return err
+	}
+	if err := forget.Restore(ctx, s.Ent, who, cs, s.Queue); err != nil {
+		return err
+	}
+	if call, ok := access.Of(ctx); ok {
+		call.Wrote(access.Subject{Id: who, Tenant: pdid.Id(v.TenantId)})
 	}
 
-	reported(who, res)
-
 	return nil
+}
+
+// Forget is what `roster forget @tenant/alias` does for one person, without
+// the printing: the trail's policy read as the command reads it, with
+// roster's holds on it (`forget.Held`), what the trail keeps of each kind, and
+// `forget.Forget` with what this deployment queues for the stream. The
+// command calls it and says what it answers ([reported]); so does a program
+// that carries roster in itself (`embedded.Roster.Forget`), so that the two
+// keep the same holds.
+//
+// `who` is an identifier, and nothing is asked of it first: somebody
+// forgotten already is forgotten again, which destroys nothing more and
+// answers no error, and an identifier nobody has is refused with the
+// database's words for a holder it has not got, after the identifier. The
+// command finds who a REF names before it calls this ([tenantOrHolder]), and
+// refuses an identifier nobody has in a sentence of its own.
+func Forget(ctx context.Context, s *cmd.Server, c cmd.Config, who pdid.Id) (forget.Result, error) {
+	p, cs, err := forgetting(ctx, s, c)
+	if err != nil {
+		return forget.Result{}, err
+	}
+
+	res, err := forget.Forget(ctx, s.Ent, s.Assets, who, p, cs, s.Queue)
+	if err != nil {
+		// Once: a forget that lost a race to a restore says who already.
+		if strings.HasPrefix(err.Error(), who.String()) {
+			return res, err
+		}
+
+		return res, fmt.Errorf("%s: %w", who, err)
+	}
+
+	return res, nil
+}
+
+// forgetting is what a destruction answers to, read as `roster forget` reads
+// it: the trail's policy with roster's holds on it, and what the trail keeps
+// of each kind.
+func forgetting(ctx context.Context, s *cmd.Server, c cmd.Config) (trail.Policy, audit.Contents, error) {
+	p, err := c.Holder.Trail(ctx, c)
+	if err != nil {
+		return trail.Policy{}, audit.Contents{}, err
+	}
+	// What a hold keeps, it keeps from this as well. See `forget.Hold`.
+	p = forget.Held(p, s.Ent)
+
+	// What a destruction leaves is on the trail as the act it is.
+	cs, err := c.Audit.Contents()
+	if err != nil {
+		return trail.Policy{}, audit.Contents{}, fmt.Errorf("audit: %w", err)
+	}
+
+	return p, cs, nil
 }
 
 // reported is one person forgotten, as the command says it.
@@ -546,7 +654,7 @@ func whoIs(ctx context.Context, db *ent.Client, ref pdcmd.Ref) (pdid.Id, error) 
 		return ref.Id, nil
 	}
 	if ref.Alias == "" {
-		return pdid.Nil, errors.New("REF: an alias or an identifier")
+		return pdid.Nil, invocation(errors.New("REF: an alias or an identifier"))
 	}
 
 	q := db.Holder.Query().Where(entholder.AliasEQ(ref.Alias))
@@ -554,7 +662,11 @@ func whoIs(ctx context.Context, db *ent.Client, ref pdcmd.Ref) (pdid.Id, error) 
 		q = q.Where(entholder.HasTenantWith(enttenant.AliasEQ(ref.Tenant)))
 	}
 
-	vs, err := q.WithTenant().Limit(many + 1).All(ctx)
+	vs, err := q.
+		Select(entholder.FieldDateErased).
+		WithTenant(func(q *ent.TenantQuery) { q.Select(enttenant.FieldAlias) }).
+		Limit(many + 1).
+		All(ctx)
 	if err != nil {
 		return pdid.Nil, err
 	}

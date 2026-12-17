@@ -35,13 +35,9 @@ const (
 // It is a row rather than a label because things point at it and because it has
 // a name people say.
 //
-// # What is said of one is said when it is made
-//
-// A site has `Add` and `Erase` and no write between them, and no port serves
-// a general one (`cmd/serve.go`). So over the wire its alias, its name, its
-// description and its labels are what `Add` was told. Changing one is the
-// deployment's, at the box (`roster site patch`); or the site is erased and
-// made again, which takes what is in it out first.
+// Rename updates the display name while keeping the site's alias. No port
+// serves a general write (`cmd/serve.go`); the deployment can change the
+// remaining fields with `roster site patch`.
 type Site struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Id          []byte                 `protobuf:"bytes,1,opt,name=id"`
@@ -274,7 +270,7 @@ var File_app_site_proto protoreflect.FileDescriptor
 
 const file_app_site_proto_rawDesc = "" +
 	"\n" +
-	"\x0eapp/site.proto\x12\x06roster\x1a\x1aroster/payday/tenant.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\"\x8d\x05\n" +
+	"\x0eapp/site.proto\x12\x06roster\x1a\x1aroster/payday/tenant.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\"\x97\x05\n" +
 	"\x04Site\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\fB\v\xea\x82\x16\a\x10@(\x01\x82\x01\x00R\x02id\x12.\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x0e.roster.TenantB\x06\xf2\x82\x16\x02@\x01R\x06tenant\x12\x1c\n" +
@@ -288,7 +284,7 @@ const file_app_site_proto_rawDesc = "" +
 	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01:\x94\x01\xca\xfc\x15S\x12\x02\x10\x01\x1a,\x12\x04page\x1a\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01:\x9e\x01\xca\xfc\x15]\x12\f\x82\x01\x00\x8a\x01\x00\x92\x01\x00\x9a\x01\x00\x1a,\x12\x04page\x1a\n" +
 	"\n" +
 	"\x06tenant\x10\x02\x1a\x10\n" +
 	"\fdate_created\x10\x0f\x1a\x06\n" +

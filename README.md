@@ -46,6 +46,12 @@ That is five processes of roster's, Hydra, a mailbox, and two demo products
 ([docs/relying-party.md](docs/relying-party.md)). `docker compose down -v` takes
 it all away.
 
+Every port is published on `127.0.0.1` alone, because the passwords above, and
+the database's, Hydra's and the clients' secrets in `compose.yaml`, are the same
+in every checkout. To be reached from another machine say so, beside the name it
+is reached by -- `BIND=0.0.0.0 PUBLIC_HOST=<that name> docker compose up
+--build` -- and whoever can reach this machine can then sign in as the operator.
+
 ### Or from a checkout, in five commands
 
 ```sh
@@ -54,7 +60,7 @@ go run ./cmd/roster serve &                   # the listeners roster.yaml names
 
 roster --as admin tenant add @newco           # your first customer, and who administers it
 
-KEY=$(roster key add --tenant newco --holder admin --allow '/roster.*/*')
+KEY=$(roster --as admin key add --tenant newco --holder admin --allow '/roster.*/*')
 ```
 
 `init` writes the operator and **no customer** -- a tenant is a customer, and one
@@ -75,7 +81,7 @@ curl -sS -X POST http://127.0.0.1:8080/roster.MeService/Get \
 A password instead of a key, for somebody at a browser:
 
 ```sh
-roster vouch reset @newco/admin               # generated here, printed once
+roster --as admin vouch reset @newco/admin               # generated here, printed once
 ```
 
 [docs/usage/tutorial.md](docs/usage/tutorial.md) is this walked slowly, from an
@@ -120,6 +126,28 @@ every commit so the page cannot drift from the binary.
 
 ## What the image is made of
 
+**roster's images are builds of `main`, named by run.** A push to `main` whose
+gates all pass is pushed once, as `:edge`, `:r<run>`, `:YYMMDD` and
+`:YYMMDD-r<run>`, and nothing else is pushed: a commit whose run went red has no
+image until that run is run again and passes. The image of a commit is found from
+its `ci` run on `main`, as
+[deploy/README.md](deploy/README.md#using-it-as-a-base) says, and names its
+commit as the label `org.opencontainers.image.revision`, and inside it as
+`roster version --short`; one pushed before that was compiled in prints an empty
+line there.
+
+**A release is a name for one of those builds.** A `v*` tag pushed names the
+image `main` pushed for the tagged commit, under the tag's own name and no other
+-- `ghcr.io/lesomnus/roster:v0.2.0`, and no `latest` -- by the same digest, so
+its SBOM and its attestation below are the release's as well
+(`.github/workflows/release.yml`). Nothing is built for a tag. A tag of a commit
+with no image -- not of `main`, or whose run never passed -- fails, and names
+nothing. A release's name does not move: a tag whose name the registry already
+has at another digest fails, and writes nothing. Inside a release,
+`roster version` says the build's own name, `YYMMDD-r<run>`, since nothing was
+compiled for the tag, and `roster version --short` the commit. `v0.1.0` and
+`v0.1.1` were tagged before this, and name no image.
+
 Every image `main` pushes to
 [ghcr.io/lesomnus/roster](https://github.com/lesomnus/roster/pkgs/container/roster)
 carries its SBOM beside it: a CycloneDX document attached to the digest as an OCI
@@ -130,7 +158,7 @@ the npm packages the pages are bundled from -- which the image cannot show, so t
 come from `ts/package-lock.json`, without the dev dependencies. An image pushed
 before this was added has none.
 
-Read it without pulling the image -- by digest, since a tag moves:
+Read it without pulling the image -- by digest, since all but a release's tags move:
 
 ```sh
 oras discover --artifact-type application/vnd.cyclonedx+json ghcr.io/lesomnus/roster@sha256:…

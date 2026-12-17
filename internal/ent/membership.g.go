@@ -57,6 +57,9 @@ func (e *TeamMembership) Proto() *rstr.TeamMembership {
 		r.SetId(v[:])
 		x.SetRole(r)
 	}
+	if e.DateAppointed != nil {
+		x.SetDateAppointed(timestamppb.New(*e.DateAppointed))
+	}
 	x.SetDateUpdated(timestamppb.New(e.DateUpdated))
 	if e.DateErased != nil {
 		x.SetDateErased(timestamppb.New(*e.DateErased))

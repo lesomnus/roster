@@ -58,6 +58,8 @@ func (SiteMembership) Indexes() []ent.Index {
 			StorageKey("sitemembership_member").
 			Unique().
 			Annotations(entsql.IndexWhere("date_erased IS NULL")),
+		index.Fields("site_id").
+			StorageKey("sitemembership_by_site"),
 	}
 }
 
@@ -76,6 +78,9 @@ func (TeamMembership) Fields() []ent.Field {
 		field.Uuid("id").
 			Unique().
 			Immutable(),
+		field.Time("date_appointed").
+			Nillable().
+			Optional(),
 		field.Time("date_updated"),
 		field.Time("date_erased").
 			Nillable().
@@ -118,6 +123,8 @@ func (TeamMembership) Indexes() []ent.Index {
 			StorageKey("teammembership_member").
 			Unique().
 			Annotations(entsql.IndexWhere("date_erased IS NULL")),
+		index.Fields("team_id").
+			StorageKey("teammembership_by_team"),
 	}
 }
 
@@ -178,6 +185,8 @@ func (GroupMembership) Indexes() []ent.Index {
 			StorageKey("groupmembership_member").
 			Unique().
 			Annotations(entsql.IndexWhere("date_erased IS NULL")),
+		index.Fields("group_id").
+			StorageKey("groupmembership_by_group"),
 	}
 }
 

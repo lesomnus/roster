@@ -25,8 +25,8 @@ import (
 // written for, where five kinds were.
 //
 // Held twice, since the list is spelled in both: to the messages, for which
-// writes name a person -- an `Add` of every kind with an edge to a holder,
-// and a `Patch` and an `Apply` of each whose edge is not fixed when its row
+// writes name a person -- an `Add` of every kind with an edge to a holder
+// whose service declares one, and a `Patch` and an `Apply` of each whose edge is not fixed when its row
 // is made -- and to the tables, for the columns such an edge is kept in.
 func TestEveryRowThatNamesAPersonIsAskedAboutThem(t *testing.T) {
 	x := require.New(t)
@@ -55,7 +55,7 @@ func TestEveryRowThatNamesAPersonIsAskedAboutThem(t *testing.T) {
 	for _, columns := range keyed {
 		keys += len(columns)
 	}
-	x.Equal(17, keys, "the comments in this package and docs/operating.md say seventeen foreign keys point at a holder")
+	x.Equal(22, keys, "the comments in this package and docs/operating.md say twenty-two foreign keys point at a holder")
 
 	// What the messages say: every kind with an edge to a holder, and whether
 	// a write can point one of its edges at somebody else.
@@ -89,11 +89,25 @@ func TestEveryRowThatNamesAPersonIsAskedAboutThem(t *testing.T) {
 			table := strings.ToLower(string(m.Name()))
 			x.ElementsMatch(columns, keyed[table], "%s names a holder in %v, and its table is keyed to one by %v", m.Name(), columns, keyed[table])
 
+			// A kind no server adds, a session, is written by its own store
+			// and comes past no recorder.
+			declared := func(verb string) bool {
+				d, err := protoregistry.GlobalFiles.FindDescriptorByName(m.FullName() + "Service")
+				x.NoError(err, "%s has no service", m.Name())
+
+				return d.(protoreflect.ServiceDescriptor).Methods().ByName(protoreflect.Name(verb)) != nil
+			}
+
 			service := "/" + string(m.FullName()) + "Service/"
-			want[service+"Add"] = columns
+			if declared("Add") {
+				want[service+"Add"] = columns
+			}
 			if moves {
-				want[service+"Patch"] = columns
-				want[service+"Apply"] = columns
+				for _, verb := range []string{"Patch", "Apply"} {
+					if declared(verb) {
+						want[service+verb] = columns
+					}
+				}
 			}
 		}
 
@@ -112,8 +126,8 @@ func TestEveryRowThatNamesAPersonIsAskedAboutThem(t *testing.T) {
 		x.Contains(want, by, "%s is asked about and writes no row that names a person", by)
 	}
 
-	// And a nomination is the one kind whose edge moves, which is why two of
-	// its writes besides `Add` are here. If that stops being so, or another
+	// And a nomination is the one kind whose edge moves, which is why its
+	// `Patch` is here besides its `Add`. If that stops being so, or another
 	// kind's edge is freed, the comment on [naming] is what to read again.
 	moved := []string{}
 	for by := range want {
@@ -122,5 +136,5 @@ func TestEveryRowThatNamesAPersonIsAskedAboutThem(t *testing.T) {
 		}
 	}
 	slices.Sort(moved)
-	x.Equal([]string{app.NominationService_Apply_FullMethodName, app.NominationService_Patch_FullMethodName}, moved)
+	x.Equal([]string{app.NominationService_Patch_FullMethodName}, moved)
 }

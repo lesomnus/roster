@@ -57,16 +57,20 @@ var (
 	ApikeyColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUuid, Unique: true},
 		{Name: "alias", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString, Nullable: true, Default: ""},
 		{Name: "desc", Type: field.TypeString},
 		{Name: "methods", Type: field.TypeJson, Nullable: true},
 		{Name: "secret", Type: field.TypeBytes},
 		{Name: "date_used", Type: field.TypeTime, Nullable: true},
-		{Name: "date_expires", Type: field.TypeTime, Nullable: true},
+		{Name: "date_expired", Type: field.TypeTime, Nullable: true},
+		{Name: "date_revoked", Type: field.TypeTime, Nullable: true},
 		{Name: "date_authenticated", Type: field.TypeTime, Nullable: true},
+		{Name: "scope", Type: field.TypeString, Nullable: true, Default: ""},
 		{Name: "date_updated", Type: field.TypeTime},
 		{Name: "date_erased", Type: field.TypeTime, Nullable: true},
 		{Name: "date_created", Type: field.TypeTime, Nullable: true},
 		{Name: "holder_id", Type: field.TypeUuid},
+		{Name: "app_id", Type: field.TypeUuid, Nullable: true},
 	}
 	// ApikeyTable holds the schema information for the "apikey" table.
 	ApikeyTable = &schema.Table{
@@ -76,29 +80,40 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "apikey_holder_holder",
-				Columns:    []*schema.Column{ApikeyColumns[11]},
+				Columns:    []*schema.Column{ApikeyColumns[14]},
 				RefColumns: []*schema.Column{HolderColumns[0]},
 				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "apikey_holder_app",
+				Columns:    []*schema.Column{ApikeyColumns[15]},
+				RefColumns: []*schema.Column{HolderColumns[0]},
+				OnDelete:   schema.Restrict,
 			},
 		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "apikey_page",
 				Unique:  false,
-				Columns: []*schema.Column{ApikeyColumns[10], ApikeyColumns[0]},
+				Columns: []*schema.Column{ApikeyColumns[13], ApikeyColumns[0]},
 			},
 			{
 				Name:    "apikey_slug",
 				Unique:  true,
-				Columns: []*schema.Column{ApikeyColumns[1], ApikeyColumns[11]},
+				Columns: []*schema.Column{ApikeyColumns[1], ApikeyColumns[14]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},
 			},
 			{
+				Name:    "apikey_by_app",
+				Unique:  false,
+				Columns: []*schema.Column{ApikeyColumns[15]},
+			},
+			{
 				Name:    "apikey_secret",
 				Unique:  true,
-				Columns: []*schema.Column{ApikeyColumns[4]},
+				Columns: []*schema.Column{ApikeyColumns[5]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},
@@ -143,6 +158,10 @@ var (
 		{Name: "id", Type: field.TypeUuid, Unique: true},
 		{Name: "tenant_id", Type: field.TypeUuid},
 		{Name: "actor_id", Type: field.TypeUuid},
+		{Name: "caller_id", Type: field.TypeUuid, Nullable: true},
+		{Name: "caller_tenant_id", Type: field.TypeUuid, Nullable: true},
+		{Name: "presence", Type: field.TypeString, Nullable: true},
+		{Name: "reason", Type: field.TypeString, Nullable: true},
 		{Name: "trace_id", Type: field.TypeBytes},
 		{Name: "action", Type: field.TypeString},
 		{Name: "object_id", Type: field.TypeUuid},
@@ -165,42 +184,93 @@ var (
 			{
 				Name:    "audit_object",
 				Unique:  false,
-				Columns: []*schema.Column{AuditColumns[5]},
+				Columns: []*schema.Column{AuditColumns[9]},
 			},
 			{
 				Name:    "audit_trail",
 				Unique:  false,
-				Columns: []*schema.Column{AuditColumns[1], AuditColumns[7]},
+				Columns: []*schema.Column{AuditColumns[1], AuditColumns[11]},
 			},
 			{
 				Name:    "audit_by_actor_tenant",
 				Unique:  false,
-				Columns: []*schema.Column{AuditColumns[8], AuditColumns[7]},
+				Columns: []*schema.Column{AuditColumns[12], AuditColumns[11]},
 			},
 			{
 				Name:    "audit_by_counterpart",
 				Unique:  false,
-				Columns: []*schema.Column{AuditColumns[10], AuditColumns[7]},
+				Columns: []*schema.Column{AuditColumns[14], AuditColumns[11]},
 			},
 			{
 				Name:    "audit_by_domain",
 				Unique:  false,
-				Columns: []*schema.Column{AuditColumns[11], AuditColumns[7]},
+				Columns: []*schema.Column{AuditColumns[15], AuditColumns[11]},
 			},
 			{
 				Name:    "audit_by_tenant_domain",
 				Unique:  false,
-				Columns: []*schema.Column{AuditColumns[1], AuditColumns[11], AuditColumns[7]},
+				Columns: []*schema.Column{AuditColumns[1], AuditColumns[15], AuditColumns[11]},
 			},
 			{
 				Name:    "audit_by_actor",
 				Unique:  false,
-				Columns: []*schema.Column{AuditColumns[2], AuditColumns[7]},
+				Columns: []*schema.Column{AuditColumns[2], AuditColumns[11]},
 			},
 			{
 				Name:    "audit_by_time",
 				Unique:  false,
-				Columns: []*schema.Column{AuditColumns[7], AuditColumns[0]},
+				Columns: []*schema.Column{AuditColumns[11], AuditColumns[0]},
+			},
+		},
+	}
+	// BadgeColumns holds the columns for the "badge" table.
+	BadgeColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUuid, Unique: true},
+		{Name: "code", Type: field.TypeString},
+		{Name: "secret", Type: field.TypeBytes},
+		{Name: "failures", Type: field.TypeInt32},
+		{Name: "date_locked", Type: field.TypeTime, Nullable: true},
+		{Name: "date_rotated", Type: field.TypeTime, Nullable: true},
+		{Name: "tenant_id", Type: field.TypeUuid},
+		{Name: "date_updated", Type: field.TypeTime},
+		{Name: "date_erased", Type: field.TypeTime, Nullable: true},
+		{Name: "date_created", Type: field.TypeTime, Nullable: true},
+		{Name: "holder_id", Type: field.TypeUuid},
+	}
+	// BadgeTable holds the schema information for the "badge" table.
+	BadgeTable = &schema.Table{
+		Name:       "badge",
+		Columns:    BadgeColumns,
+		PrimaryKey: []*schema.Column{BadgeColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "badge_holder_holder",
+				Columns:    []*schema.Column{BadgeColumns[10]},
+				RefColumns: []*schema.Column{HolderColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "badge_page",
+				Unique:  false,
+				Columns: []*schema.Column{BadgeColumns[6], BadgeColumns[9], BadgeColumns[0]},
+			},
+			{
+				Name:    "badge_code",
+				Unique:  true,
+				Columns: []*schema.Column{BadgeColumns[6], BadgeColumns[1]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "date_erased IS NULL",
+				},
+			},
+			{
+				Name:    "badge_holder",
+				Unique:  true,
+				Columns: []*schema.Column{BadgeColumns[10]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "date_erased IS NULL",
+				},
 			},
 		},
 	}
@@ -215,6 +285,7 @@ var (
 		{Name: "site_id", Type: field.TypeUuid, Nullable: true},
 		{Name: "holder_id", Type: field.TypeUuid, Nullable: true},
 		{Name: "group_id", Type: field.TypeUuid, Nullable: true},
+		{Name: "app_id", Type: field.TypeUuid, Nullable: true},
 	}
 	// BindingTable holds the schema information for the "binding" table.
 	BindingTable = &schema.Table{
@@ -246,12 +317,33 @@ var (
 				RefColumns: []*schema.Column{GroupColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
+			{
+				Symbol:     "binding_holder_app",
+				Columns:    []*schema.Column{BindingColumns[9]},
+				RefColumns: []*schema.Column{HolderColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
 		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "binding_page",
 				Unique:  false,
 				Columns: []*schema.Column{BindingColumns[4], BindingColumns[0]},
+			},
+			{
+				Name:    "binding_by_holder",
+				Unique:  false,
+				Columns: []*schema.Column{BindingColumns[7]},
+			},
+			{
+				Name:    "binding_by_group",
+				Unique:  false,
+				Columns: []*schema.Column{BindingColumns[8]},
+			},
+			{
+				Name:    "binding_by_app",
+				Unique:  false,
+				Columns: []*schema.Column{BindingColumns[9]},
 			},
 		},
 	}
@@ -265,6 +357,7 @@ var (
 		{Name: "client_id", Type: field.TypeString},
 		{Name: "scopes", Type: field.TypeJson, Nullable: true},
 		{Name: "secret_ref", Type: field.TypeString},
+		{Name: "secret", Type: field.TypeBytes, Nullable: true},
 		{Name: "subject_claim", Type: field.TypeString},
 		{Name: "provisions", Type: field.TypeBool},
 		{Name: "date_updated", Type: field.TypeTime},
@@ -280,7 +373,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "connection_tenant_tenant",
-				Columns:    []*schema.Column{ConnectionColumns[13]},
+				Columns:    []*schema.Column{ConnectionColumns[14]},
 				RefColumns: []*schema.Column{TenantColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -289,12 +382,12 @@ var (
 			{
 				Name:    "connection_page",
 				Unique:  false,
-				Columns: []*schema.Column{ConnectionColumns[13], ConnectionColumns[12], ConnectionColumns[0]},
+				Columns: []*schema.Column{ConnectionColumns[14], ConnectionColumns[13], ConnectionColumns[0]},
 			},
 			{
 				Name:    "connection_at",
 				Unique:  true,
-				Columns: []*schema.Column{ConnectionColumns[13], ConnectionColumns[1]},
+				Columns: []*schema.Column{ConnectionColumns[14], ConnectionColumns[1]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},
@@ -352,9 +445,9 @@ var (
 		{Name: "id", Type: field.TypeUuid, Unique: true},
 		{Name: "satisfied", Type: field.TypeJson, Nullable: true},
 		{Name: "secret", Type: field.TypeBytes},
-		{Name: "issuer", Type: field.TypeBytes},
+		{Name: "issued_to", Type: field.TypeBytes},
 		{Name: "metered_by", Type: field.TypeUuid, Nullable: true},
-		{Name: "date_expires", Type: field.TypeTime, Nullable: true},
+		{Name: "date_expired", Type: field.TypeTime, Nullable: true},
 		{Name: "date_updated", Type: field.TypeTime},
 		{Name: "date_erased", Type: field.TypeTime, Nullable: true},
 		{Name: "date_created", Type: field.TypeTime, Nullable: true},
@@ -396,7 +489,7 @@ var (
 		{Name: "kind", Type: field.TypeString},
 		{Name: "secret", Type: field.TypeBytes},
 		{Name: "failures", Type: field.TypeInt32},
-		{Name: "date_locked", Type: field.TypeTime, Nullable: true},
+		{Name: "date_unlocked", Type: field.TypeTime, Nullable: true},
 		{Name: "date_rotated", Type: field.TypeTime, Nullable: true},
 		{Name: "last_step", Type: field.TypeInt64},
 		{Name: "previous", Type: field.TypeJson, Nullable: true},
@@ -439,8 +532,8 @@ var (
 		{Name: "id", Type: field.TypeUuid, Unique: true},
 		{Name: "methods", Type: field.TypeJson, Nullable: true},
 		{Name: "secret", Type: field.TypeBytes},
-		{Name: "issuer", Type: field.TypeBytes},
-		{Name: "date_expires", Type: field.TypeTime, Nullable: true},
+		{Name: "issued_to", Type: field.TypeBytes},
+		{Name: "date_expired", Type: field.TypeTime, Nullable: true},
 		{Name: "date_authenticated", Type: field.TypeTime, Nullable: true},
 		{Name: "date_updated", Type: field.TypeTime},
 		{Name: "date_erased", Type: field.TypeTime, Nullable: true},
@@ -530,6 +623,11 @@ var (
 					Where: "date_erased IS NULL",
 				},
 			},
+			{
+				Name:    "email_by_address",
+				Unique:  false,
+				Columns: []*schema.Column{EmailColumns[1], EmailColumns[7], EmailColumns[0]},
+			},
 		},
 	}
 	// GroupColumns holds the columns for the "group" table.
@@ -544,6 +642,7 @@ var (
 		{Name: "date_created", Type: field.TypeTime, Nullable: true},
 		{Name: "tenant_id", Type: field.TypeUuid},
 		{Name: "site_id", Type: field.TypeUuid, Nullable: true},
+		{Name: "app_id", Type: field.TypeUuid, Nullable: true},
 	}
 	// GroupTable holds the schema information for the "group" table.
 	GroupTable = &schema.Table{
@@ -563,6 +662,12 @@ var (
 				RefColumns: []*schema.Column{SiteColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
+			{
+				Symbol:     "group_holder_app",
+				Columns:    []*schema.Column{GroupColumns[10]},
+				RefColumns: []*schema.Column{HolderColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
 		},
 		Indexes: []*schema.Index{
 			{
@@ -577,6 +682,11 @@ var (
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},
+			},
+			{
+				Name:    "group_by_app",
+				Unique:  false,
+				Columns: []*schema.Column{GroupColumns[10]},
 			},
 		},
 	}
@@ -667,6 +777,11 @@ var (
 					Where: "date_erased IS NULL",
 				},
 			},
+			{
+				Name:    "groupmembership_by_group",
+				Unique:  false,
+				Columns: []*schema.Column{GroupmembershipColumns[5]},
+			},
 		},
 	}
 	// HolderColumns holds the columns for the "holder" table.
@@ -683,11 +798,12 @@ var (
 		{Name: "data", Type: field.TypeJson, Nullable: true},
 		{Name: "date_invalidated", Type: field.TypeTime, Nullable: true},
 		{Name: "date_disabled", Type: field.TypeTime, Nullable: true},
-		{Name: "directory", Type: field.TypeString},
-		{Name: "portrait", Type: field.TypeJson, Nullable: true},
+		{Name: "directory_standing", Type: field.TypeInt32},
 		{Name: "directory_subject", Type: field.TypeString, Nullable: true},
 		{Name: "directory_address", Type: field.TypeString, Nullable: true},
 		{Name: "directory_name", Type: field.TypeString, Nullable: true},
+		{Name: "portrait_small", Type: field.TypeJson, Nullable: true},
+		{Name: "portrait_large", Type: field.TypeJson, Nullable: true},
 		{Name: "tenant_id", Type: field.TypeUuid},
 	}
 	// HolderTable holds the schema information for the "holder" table.
@@ -698,7 +814,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "holder_tenant_tenant",
-				Columns:    []*schema.Column{HolderColumns[17]},
+				Columns:    []*schema.Column{HolderColumns[18]},
 				RefColumns: []*schema.Column{TenantColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -707,7 +823,7 @@ var (
 			{
 				Name:    "holder_slug",
 				Unique:  true,
-				Columns: []*schema.Column{HolderColumns[1], HolderColumns[17]},
+				Columns: []*schema.Column{HolderColumns[1], HolderColumns[18]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},
@@ -715,12 +831,12 @@ var (
 			{
 				Name:    "holder_page",
 				Unique:  false,
-				Columns: []*schema.Column{HolderColumns[17], HolderColumns[7], HolderColumns[0]},
+				Columns: []*schema.Column{HolderColumns[18], HolderColumns[7], HolderColumns[0]},
 			},
 			{
 				Name:    "holder_named",
 				Unique:  true,
-				Columns: []*schema.Column{HolderColumns[16], HolderColumns[17]},
+				Columns: []*schema.Column{HolderColumns[15], HolderColumns[18]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},
@@ -728,7 +844,7 @@ var (
 			{
 				Name:    "holder_known",
 				Unique:  true,
-				Columns: []*schema.Column{HolderColumns[14], HolderColumns[17]},
+				Columns: []*schema.Column{HolderColumns[13], HolderColumns[18]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},
@@ -736,7 +852,7 @@ var (
 			{
 				Name:    "holder_said",
 				Unique:  true,
-				Columns: []*schema.Column{HolderColumns[15], HolderColumns[17]},
+				Columns: []*schema.Column{HolderColumns[14], HolderColumns[18]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},
@@ -789,7 +905,7 @@ var (
 		{Name: "id", Type: field.TypeUuid, Unique: true},
 		{Name: "name", Type: field.TypeString},
 		{Name: "token", Type: field.TypeString},
-		{Name: "date_expires", Type: field.TypeTime, Nullable: true},
+		{Name: "date_expired", Type: field.TypeTime, Nullable: true},
 		{Name: "desc", Type: field.TypeString},
 		{Name: "date_updated", Type: field.TypeTime},
 		{Name: "date_erased", Type: field.TypeTime, Nullable: true},
@@ -870,9 +986,10 @@ var (
 		{Name: "id", Type: field.TypeUuid, Unique: true},
 		{Name: "at", Type: field.TypeString},
 		{Name: "leave", Type: field.TypeBool, Nullable: true, Default: false},
+		{Name: "invite", Type: field.TypeBool, Nullable: true, Default: false},
 		{Name: "secret", Type: field.TypeBytes},
-		{Name: "issuer", Type: field.TypeBytes},
-		{Name: "date_expires", Type: field.TypeTime, Nullable: true},
+		{Name: "issued_to", Type: field.TypeBytes},
+		{Name: "date_expired", Type: field.TypeTime, Nullable: true},
 		{Name: "date_updated", Type: field.TypeTime},
 		{Name: "date_erased", Type: field.TypeTime, Nullable: true},
 		{Name: "date_created", Type: field.TypeTime, Nullable: true},
@@ -887,13 +1004,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "link_holder_holder",
-				Columns:    []*schema.Column{LinkColumns[9]},
+				Columns:    []*schema.Column{LinkColumns[10]},
 				RefColumns: []*schema.Column{HolderColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "link_email_email",
-				Columns:    []*schema.Column{LinkColumns[10]},
+				Columns:    []*schema.Column{LinkColumns[11]},
 				RefColumns: []*schema.Column{EmailColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -902,12 +1019,17 @@ var (
 			{
 				Name:    "link_page",
 				Unique:  false,
-				Columns: []*schema.Column{LinkColumns[8], LinkColumns[0]},
+				Columns: []*schema.Column{LinkColumns[9], LinkColumns[0]},
+			},
+			{
+				Name:    "link_holder",
+				Unique:  false,
+				Columns: []*schema.Column{LinkColumns[10], LinkColumns[9], LinkColumns[0]},
 			},
 			{
 				Name:    "link_secret",
 				Unique:  true,
-				Columns: []*schema.Column{LinkColumns[3]},
+				Columns: []*schema.Column{LinkColumns[4]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},
@@ -1013,6 +1135,8 @@ var (
 		{Name: "patch", Type: field.TypeBytes},
 		{Name: "date_created", Type: field.TypeTime, Nullable: true},
 		{Name: "event", Type: field.TypeBytes, Nullable: true},
+		{Name: "routes", Type: field.TypeBytes, Nullable: true},
+		{Name: "signal", Type: field.TypeBytes, Nullable: true},
 	}
 	// OutboxTable holds the schema information for the "outbox" table.
 	OutboxTable = &schema.Table{
@@ -1146,6 +1270,7 @@ var (
 		{Name: "date_created", Type: field.TypeTime, Nullable: true},
 		{Name: "tenant_id", Type: field.TypeUuid},
 		{Name: "site_id", Type: field.TypeUuid, Nullable: true},
+		{Name: "app_id", Type: field.TypeUuid, Nullable: true},
 	}
 	// RoleTable holds the schema information for the "role" table.
 	RoleTable = &schema.Table{
@@ -1165,6 +1290,12 @@ var (
 				RefColumns: []*schema.Column{SiteColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
+			{
+				Symbol:     "role_holder_app",
+				Columns:    []*schema.Column{RoleColumns[11]},
+				RefColumns: []*schema.Column{HolderColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
 		},
 		Indexes: []*schema.Index{
 			{
@@ -1179,6 +1310,11 @@ var (
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},
+			},
+			{
+				Name:    "role_by_app",
+				Unique:  false,
+				Columns: []*schema.Column{RoleColumns[11]},
 			},
 		},
 	}
@@ -1200,7 +1336,8 @@ var (
 		{Name: "id", Type: field.TypeUuid, Unique: true},
 		{Name: "grant", Type: field.TypeBytes},
 		{Name: "secret", Type: field.TypeBytes},
-		{Name: "date_expires", Type: field.TypeTime, Nullable: true},
+		{Name: "date_authenticated", Type: field.TypeTime, Nullable: true},
+		{Name: "date_expired", Type: field.TypeTime, Nullable: true},
 		{Name: "date_idle", Type: field.TypeTime, Nullable: true},
 		{Name: "date_updated", Type: field.TypeTime},
 		{Name: "date_erased", Type: field.TypeTime, Nullable: true},
@@ -1215,7 +1352,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "session_holder_holder",
-				Columns:    []*schema.Column{SessionColumns[8]},
+				Columns:    []*schema.Column{SessionColumns[9]},
 				RefColumns: []*schema.Column{HolderColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -1224,7 +1361,7 @@ var (
 			{
 				Name:    "session_page",
 				Unique:  false,
-				Columns: []*schema.Column{SessionColumns[7], SessionColumns[0]},
+				Columns: []*schema.Column{SessionColumns[8], SessionColumns[0]},
 			},
 			{
 				Name:    "session_secret",
@@ -1319,6 +1456,11 @@ var (
 					Where: "date_erased IS NULL",
 				},
 			},
+			{
+				Name:    "sitemembership_by_site",
+				Unique:  false,
+				Columns: []*schema.Column{SitemembershipColumns[5]},
+			},
 		},
 	}
 	// TeamColumns holds the columns for the "team" table.
@@ -1371,6 +1513,7 @@ var (
 	// TeammembershipColumns holds the columns for the "teammembership" table.
 	TeammembershipColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUuid, Unique: true},
+		{Name: "date_appointed", Type: field.TypeTime, Nullable: true},
 		{Name: "date_updated", Type: field.TypeTime},
 		{Name: "date_erased", Type: field.TypeTime, Nullable: true},
 		{Name: "date_created", Type: field.TypeTime, Nullable: true},
@@ -1386,19 +1529,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "teammembership_holder_holder",
-				Columns:    []*schema.Column{TeammembershipColumns[4]},
+				Columns:    []*schema.Column{TeammembershipColumns[5]},
 				RefColumns: []*schema.Column{HolderColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "teammembership_team_team",
-				Columns:    []*schema.Column{TeammembershipColumns[5]},
+				Columns:    []*schema.Column{TeammembershipColumns[6]},
 				RefColumns: []*schema.Column{TeamColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "teammembership_role_role",
-				Columns:    []*schema.Column{TeammembershipColumns[6]},
+				Columns:    []*schema.Column{TeammembershipColumns[7]},
 				RefColumns: []*schema.Column{RoleColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -1407,15 +1550,20 @@ var (
 			{
 				Name:    "teammembership_page",
 				Unique:  false,
-				Columns: []*schema.Column{TeammembershipColumns[3], TeammembershipColumns[0]},
+				Columns: []*schema.Column{TeammembershipColumns[4], TeammembershipColumns[0]},
 			},
 			{
 				Name:    "teammembership_member",
 				Unique:  true,
-				Columns: []*schema.Column{TeammembershipColumns[4], TeammembershipColumns[5]},
+				Columns: []*schema.Column{TeammembershipColumns[5], TeammembershipColumns[6]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},
+			},
+			{
+				Name:    "teammembership_by_team",
+				Unique:  false,
+				Columns: []*schema.Column{TeammembershipColumns[6]},
 			},
 		},
 	}
@@ -1453,6 +1601,7 @@ var (
 		ApikeyTable,
 		ArchivedTable,
 		AuditTable,
+		BadgeTable,
 		BindingTable,
 		ConnectionTable,
 		ConsentTable,
@@ -1490,6 +1639,7 @@ func init() {
 		Table: "access",
 	}
 	ApikeyTable.ForeignKeys[0].RefTable = HolderTable
+	ApikeyTable.ForeignKeys[1].RefTable = HolderTable
 	ApikeyTable.Annotation = &entsql.Annotation{
 		Table: "apikey",
 	}
@@ -1499,10 +1649,15 @@ func init() {
 	AuditTable.Annotation = &entsql.Annotation{
 		Table: "audit",
 	}
+	BadgeTable.ForeignKeys[0].RefTable = HolderTable
+	BadgeTable.Annotation = &entsql.Annotation{
+		Table: "badge",
+	}
 	BindingTable.ForeignKeys[0].RefTable = RoleTable
 	BindingTable.ForeignKeys[1].RefTable = SiteTable
 	BindingTable.ForeignKeys[2].RefTable = HolderTable
 	BindingTable.ForeignKeys[3].RefTable = GroupTable
+	BindingTable.ForeignKeys[4].RefTable = HolderTable
 	BindingTable.Annotation = &entsql.Annotation{
 		Table: "binding",
 	}
@@ -1533,6 +1688,7 @@ func init() {
 	}
 	GroupTable.ForeignKeys[0].RefTable = TenantTable
 	GroupTable.ForeignKeys[1].RefTable = SiteTable
+	GroupTable.ForeignKeys[2].RefTable = HolderTable
 	GroupTable.Annotation = &entsql.Annotation{
 		Table: "group",
 	}
@@ -1593,6 +1749,7 @@ func init() {
 	}
 	RoleTable.ForeignKeys[0].RefTable = TenantTable
 	RoleTable.ForeignKeys[1].RefTable = SiteTable
+	RoleTable.ForeignKeys[2].RefTable = HolderTable
 	RoleTable.Annotation = &entsql.Annotation{
 		Table: "role",
 	}

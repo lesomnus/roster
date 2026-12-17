@@ -1,9 +1,11 @@
 package core
 
 import (
+	"bytes"
 	"context"
 
 	"github.com/lesomnus/z"
+	"github.com/protobuf-orm/ent/dialect"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -31,8 +33,8 @@ import (
 // at the binding's site; a group's bindings, each at its own, for whoever is
 // taken out of it or loses it -- `mayJoin`'s question the other way round -- and
 // the manager's role a place in it carried, which `mayAppoint` asked across the
-// tenant; a role's methods where it may be bound; a team's role at the team's
-// site. A tenant's administrator holds what their tenant was given, so it asks
+// tenant; a role's methods where it may be bound; a team's role, and what an
+// appointment on a team gives ([Appointing]), at the team's site. A tenant's administrator holds what their tenant was given, so it asks
 // nothing of them; a group's manager holds what their group is bound to by
 // being in it, so it asks nothing of them about their own group's members.
 //
@@ -110,6 +112,43 @@ func (s Core) given(ctx context.Context, row []byte) ([]Grant, error) {
 	return s.rules.Giving(ctx, k)
 }
 
+// Appointing is what a place on a team hands whoever it names by carrying an
+// appointment (`TeamMembership.date_appointed`): [TeamManaging], at the team's
+// site, where appointing them asked about it ([coreTeamMembership.Promote]),
+// and at roster's own. Nothing when the place carries none, or it or its team
+// was erased.
+//
+// # Why it is not [Giving]
+//
+// A place gives what its role names and what its appointment does, and they
+// are taken away apart: `ChangeRole` replaces the role and leaves the
+// appointment, `Demote` ends the appointment and leaves the role, and only
+// the erase of the place takes both. Answered as one list, `ChangeRole` would
+// be held to what it does not take, and `Demote` to a role it leaves where it
+// was. So [Giving] stays what the role a row names gives, and this is asked
+// beside it, by the writes that take this.
+type Appointing func(ctx context.Context, row pdid.Id) ([]Grant, error)
+
+// appointed is [Rules.Appointing] for the place of an identifier: what
+// standing its holder down takes from them. Not read for the deployment's own
+// work, as [Core.given] is not, and refused by a stack that cannot say.
+func (s Core) appointed(ctx context.Context, row []byte) ([]Grant, error) {
+	if _, ok := frame.From(ctx); !ok {
+		return nil, nil
+	}
+	if s.rules.Appointing == nil {
+		return nil, status.Error(codes.PermissionDenied,
+			"this server cannot say what an appointment gives, so it will not take one away")
+	}
+
+	k, err := pdid.From(row)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.rules.Appointing(ctx, k)
+}
+
 func (s coreBinding) Erase(ctx context.Context, req *app.BindingRef) (*app.BindingEraseResponse, error) {
 	v, err := s.BindingServiceServer.Get(ctx, app.BindingGetRequest_builder{
 		Ref: req,
@@ -118,13 +157,40 @@ func (s coreBinding) Erase(ctx context.Context, req *app.BindingRef) (*app.Bindi
 			Role: app.RoleSelect_builder{
 				Alias:  z.Ptr(true),
 				Tenant: app.TenantSelect_builder{}.Build(),
+				App:    app.HolderSelect_builder{}.Build(),
 			}.Build(),
+			Site: app.SiteSelect_builder{}.Build(),
+			App:  app.HolderSelect_builder{}.Build(),
 		}.Build(),
 	}.Build())
+	if status.Code(err) == codes.NotFound {
+		// Not there to this caller, which the generated `Erase` answers:
+		// nothing erased (`declared.go`, above the erases there).
+		return s.BindingServiceServer.Erase(ctx, req)
+	}
 	if err != nil {
 		return nil, err
 	}
 	if err := s.mayWriteDeclared(ctx, "ref", v.GetLabels()); err != nil {
+		return nil, err
+	}
+
+	// Somebody who holds this for an app erases that app's bindings: of a
+	// role of its own, or of roster's for it ([Core.mayWriteOfApp]).
+	row, err := idOr(v.GetRole().GetApp().GetId())
+	if err != nil {
+		return nil, err
+	}
+	if row == pdid.Nil {
+		if row, err = idOr(v.GetApp().GetId()); err != nil {
+			return nil, err
+		}
+	}
+	site, err := idOr(v.GetSite().GetId())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.mayWriteOfApp(ctx, "ref", app.BindingService_Erase_FullMethodName, "binding", row, site); err != nil {
 		return nil, err
 	}
 
@@ -167,8 +233,12 @@ func (s coreRole) Erase(ctx context.Context, req *app.RoleRef) (*app.RoleEraseRe
 			All:    z.Ptr(true),
 			Tenant: app.TenantSelect_builder{}.Build(),
 			Site:   app.SiteSelect_builder{}.Build(),
+			App:    app.HolderSelect_builder{}.Build(),
 		}.Build(),
 	}.Build())
+	if status.Code(err) == codes.NotFound {
+		return s.RoleServiceServer.Erase(ctx, req)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -180,7 +250,14 @@ func (s coreRole) Erase(ctx context.Context, req *app.RoleRef) (*app.RoleEraseRe
 	if err != nil {
 		return nil, err
 	}
-	if err := s.mayTakeAway(ctx, "ref", got.GetMethods(), at); err != nil {
+	of, err := idOr(got.GetApp().GetId())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.mayWriteOfApp(ctx, "ref", app.RoleService_Erase_FullMethodName, "role", of, at); err != nil {
+		return nil, err
+	}
+	if err := s.mayTakeAway(ctx, "ref", got.GetMethods(), at, of, pdid.Nil); err != nil {
 		return nil, err
 	}
 	tenant, err := pdid.From(got.GetTenant().GetId())
@@ -189,7 +266,7 @@ func (s coreRole) Erase(ctx context.Context, req *app.RoleRef) (*app.RoleEraseRe
 	}
 
 	var out *app.RoleEraseResponse
-	could := at == pdid.Nil && administers(got.GetMethods())
+	could := at == pdid.Nil && of == pdid.Nil && administers(got.GetMethods())
 	err = s.keepsAdministered(ctx, tenant, could, "erasing role "+got.GetAlias(), func(next app.Server) error {
 		var err error
 		out, err = next.Role().Erase(ctx, req)
@@ -265,19 +342,170 @@ func (s coreHolder) Erase(ctx context.Context, req *app.HolderRef) (*app.HolderE
 	if err := s.erasesAcrossTheTenant(ctx, req); err != nil {
 		return nil, err
 	}
-	if err := s.declaredHolder(ctx, req); err != nil {
+	switch err := s.declaredHolder(ctx, req); {
+	case status.Code(err) == codes.NotFound:
+		return s.HolderServiceServer.Erase(ctx, req)
+	case err != nil:
 		return nil, err
 	}
 
-	var out *app.HolderEraseResponse
-	err := s.keepsTheirs(ctx, req, "erasing them", func(next app.Server) error {
-		var err error
-		out, err = next.Holder().Erase(ctx, req)
+	who, err := s.holderOf(ctx, req)
+	if err != nil {
+		return nil, err
+	}
 
-		return err
+	// And the roles, the groups, the bindings and the keys that are theirs as
+	// an app (`Role.app`, `Group.app`, `Binding.app`, `ApiKey.app`), in the
+	// same act: a role of an app that has ended names the methods of nobody, a
+	// group of one is the users of nothing, a binding for one reaches the rows
+	// of nothing, a key for one is spent nowhere -- whoever's key it is -- and
+	// what any of them handed out is gone as an erased row's is. One
+	// transaction, on the person's row, so the erase and theirs are all made
+	// or none; a restore of the person brings the row back and none of these.
+	var out *app.HolderEraseResponse
+	err = s.only(ctx, who.Bytes(), func(next app.Server, tx dialect.Driver) error {
+		in := coreHolder{s.over(next, tx), next.Holder()}
+
+		return in.keepsTheirs(ctx, req, "erasing them", func(next app.Server) error {
+			v, err := next.Holder().Get(ctx, app.HolderGetRequest_builder{
+				Ref:    app.HolderRef_builder{Id: who.Bytes()}.Build(),
+				Select: app.HolderSelect_builder{Tenant: app.TenantSelect_builder{}.Build()}.Build(),
+			}.Build())
+			if status.Code(err) == codes.NotFound {
+				// Nobody this caller sees, which the erase answers.
+				out, err = next.Holder().Erase(ctx, req)
+
+				return err
+			}
+			if err != nil {
+				return err
+			}
+			if out, err = next.Holder().Erase(ctx, req); err != nil || !out.GetErased() {
+				return err
+			}
+
+			return erasedWithTheir(ctx, next, v.GetTenant().GetId(), who)
+		})
 	})
 
 	return out, err
+}
+
+// erasedWithTheir erases every role and every group of the app `who` is, of
+// its tenant and still there, every binding of a role of roster's that is for
+// it, and every key that is for it, whoever's: what [coreHolder.Erase] ends
+// with them. Through
+// `next`, the server under this layer, so each is the erase a role's or a
+// group's is, on the trail and on the stream; and asked nothing of what they
+// gave, which the person's erase already was.
+func erasedWithTheir(ctx context.Context, next app.Server, tenant []byte, who pdid.Id) error {
+	var roles, rosters [][]byte
+	for after := ""; ; {
+		page, err := next.Role().List(ctx, app.RoleListRequest_builder{
+			Filters: []*app.RoleFilter{app.RoleFilter_builder{Tenant: app.TenantRef_builder{Id: tenant}.Build()}.Build()},
+			Size:    100,
+			After:   after,
+		}.Build())
+		if err != nil {
+			return err
+		}
+		for _, r := range page.GetItems() {
+			switch {
+			case bytes.Equal(r.GetApp().GetId(), who.Bytes()):
+				roles = append(roles, r.GetId())
+			case len(r.GetApp().GetId()) == 0:
+				rosters = append(rosters, r.GetId())
+			}
+		}
+		if after = page.GetNext(); after == "" {
+			break
+		}
+	}
+
+	var groups [][]byte
+	for after := ""; ; {
+		page, err := next.Group().List(ctx, app.GroupListRequest_builder{
+			Filters: []*app.GroupFilter{app.GroupFilter_builder{Tenant: app.TenantRef_builder{Id: tenant}.Build()}.Build()},
+			Size:    100,
+			After:   after,
+		}.Build())
+		if err != nil {
+			return err
+		}
+		for _, g := range page.GetItems() {
+			if bytes.Equal(g.GetApp().GetId(), who.Bytes()) {
+				groups = append(groups, g.GetId())
+			}
+		}
+		if after = page.GetNext(); after == "" {
+			break
+		}
+	}
+
+	// A binding for an app is of a role of roster's (`Binding.app`), so
+	// those are what is looked through.
+	var bindings [][]byte
+	for _, r := range rosters {
+		for after := ""; ; {
+			page, err := next.Binding().List(ctx, app.BindingListRequest_builder{
+				Filters: []*app.BindingFilter{app.BindingFilter_builder{Role: app.RoleRef_builder{Id: r}.Build()}.Build()},
+				Size:    100,
+				After:   after,
+			}.Build())
+			if err != nil {
+				return err
+			}
+			for _, b := range page.GetItems() {
+				if bytes.Equal(b.GetApp().GetId(), who.Bytes()) {
+					bindings = append(bindings, b.GetId())
+				}
+			}
+			if after = page.GetNext(); after == "" {
+				break
+			}
+		}
+	}
+
+	// And the keys for it (`ApiKey.app`), whoever's they are: a list says no
+	// app, so the tenant's are looked through, as its roles are.
+	var keys [][]byte
+	for after := ""; ; {
+		page, err := next.ApiKey().List(ctx, app.ApiKeyListRequest_builder{Size: 100, After: after}.Build())
+		if err != nil {
+			return err
+		}
+		for _, k := range page.GetItems() {
+			if bytes.Equal(k.GetApp().GetId(), who.Bytes()) {
+				keys = append(keys, k.GetId())
+			}
+		}
+		if after = page.GetNext(); after == "" {
+			break
+		}
+	}
+
+	for _, id := range bindings {
+		if _, err := next.Binding().Erase(ctx, app.BindingRef_builder{Id: id}.Build()); err != nil {
+			return err
+		}
+	}
+	for _, id := range keys {
+		if _, err := next.ApiKey().Erase(ctx, app.ApiKeyRef_builder{Id: id}.Build()); err != nil {
+			return err
+		}
+	}
+	for _, id := range roles {
+		if _, err := next.Role().Erase(ctx, app.RoleRef_builder{Id: id}.Build()); err != nil {
+			return err
+		}
+	}
+	for _, id := range groups {
+		if _, err := next.Group().Erase(ctx, app.GroupRef_builder{Id: id}.Build()); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // erasesAcrossTheTenant is [Core.acrossTheTenant] for erasing a person, which
@@ -305,7 +533,8 @@ func (s coreHolder) erasesAcrossTheTenant(ctx context.Context, ref *app.HolderRe
 // suspends or erases them -- which may leave the tenant with nobody
 // administering it when they are somebody who does, through a binding across
 // the whole tenant. A person nobody can see is refused by the write itself,
-// which is asked as it always was.
+// which is asked as it always was. Where it locks, it locks the person's row
+// and then the tenant's, whichever write it is.
 func (s coreHolder) keepsTheirs(ctx context.Context, ref *app.HolderRef, what string, write func(next app.Server) error) error {
 	v, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{
 		Ref:    ref,
@@ -338,8 +567,20 @@ func (s coreHolder) keepsTheirs(ctx context.Context, ref *app.HolderRef, what st
 		}
 		could = grantsAdministration(held)
 	}
+	if !could || s.operators || inProcess(ctx) {
+		// [Core.keepsAdministered]'s own early road, taken before the
+		// person's row as well: what takes no lock there takes none here.
+		return s.keepsAdministered(ctx, tenant, could, what, write)
+	}
 
-	return s.keepsAdministered(ctx, tenant, could, what, write)
+	// The person's row, and the tenant's inside it: the order [Core.only]
+	// says, and the one an erase is in already when it arrives here.
+	// Suspending took the tenant's and then wrote the person's, so a
+	// suspension and an erase of one administrator at once each held what the
+	// other waited for (#705).
+	return s.only(ctx, who.Bytes(), func(next app.Server, tx dialect.Driver) error {
+		return s.over(next, tx).keepsAdministered(ctx, tenant, could, what, write)
+	})
 }
 
 // grantsOfGroup is what a group's bindings grant everybody in it, each at its

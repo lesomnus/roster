@@ -46,6 +46,16 @@ Neither is written for you, deliberately. A command that created a person with a
 password would put a secret on the screen before there was anybody to give it to,
 and one that created them with permissions would decide something only you know.
 
+What there is instead, where nobody has a password to hand over and nobody knows
+what a provider will call them, is an **invitation**: a link roster mints for
+somebody with no way in yet and answers to you, for you to deliver. It signs
+them in, and they connect an account or set a password of their own from there
+([ways-in.md](ways-in.md) § *An invitation*):
+
+```sh
+roster --as admin holder invite '{"ref":{"slug":{"alias":"alice","tenant":{"alias":"newco"}}}}'
+```
+
 ### How much is written of anybody
 
 Everything a caller writes onto a row has a length. A write past it is refused
@@ -60,10 +70,13 @@ organisation's list of people unreadable by what they write about themselves.
 | a `name`, of anything -- a person, a team, a site, a group, a role, a tenant | 256 | characters |
 | a `desc`, of anything | 1,024 | characters |
 | `labels` | 32 on one row; a key 128, a value 256 | bytes |
-| a profile's `display_name` and `department` | 256 each | characters |
+| a profile's `display_name`, `department` and `title` | 256 each | characters |
 | a profile's `employee_no` | 64 | characters |
 | a profile's `locale` | 35 | characters |
 | a profile's `picture` | 2,048 | bytes; an `https` address |
+| a profile's `time_zone` | a name the time zone database knows (`Asia/Seoul`, `UTC`), or none | |
+| a profile's `accounts` | 5 of them; a `service` 32 and a `handle` 64, a `url` 512 | characters; the `url` in bytes, an `https` address |
+| a profile's `links` | 5 of them; a `name` 64, a `url` 512 | characters; the `url` in bytes, an `https` address |
 | `data` | 4,096 | bytes, its type's name and its value together |
 | an address | 254, and 64 before the `@` | bytes |
 | a number | 64 | characters |
@@ -72,6 +85,7 @@ organisation's list of people unreadable by what they write about themselves.
 | a list of `methods`, on a role, a key or a delegation | 1,024 entries; an entry 255; 16,384 in all | bytes |
 | a connection's `issuer` | 2,048 | bytes |
 | a connection's `scopes` | 32 of them; each 255 | bytes |
+| a connection's `secret`, a client secret it keeps | 4,096, of printable ASCII, no space at either end | bytes |
 | an identifier: a connection's `client_id` and `secret_ref`, the `provider` a mail domain names, the `client` a group is shown to, each of the words a consent is said in | 255 | bytes |
 
 A name and a note are counted in characters, so a name is as long in Hangul as
@@ -102,7 +116,7 @@ One write, and then a way in:
 
 ```sh
 roster --as admin tenant add @newco '{"name":"Newco Ltd"}'
-roster vouch reset @newco/admin          # a password, printed once
+roster --as admin vouch reset @newco/admin          # a password, printed once
 ```
 
 The first command writes five rows: the tenant, `admin` in it, a role called
@@ -146,9 +160,94 @@ extra there: its one tenant is the deployment itself, and its first holder is
 same act.
 
 A roster operator with no shell does the same from the admin console's customers
-screen, over `admin.addr`, as a session and through every rule. Nothing is only
+screen, over `admin.http`, as a session and through every rule. Nothing is only
 in one path: [operating.md](../operating.md) § "The admin console" is why that
 works, and what it costs.
+
+## One made by a portal
+
+A portal -- a service where a customer makes a workspace for themselves -- has
+no use for `add`: after it, somebody still writes the connection people sign in
+through, with the deployment's secret, the name the tenant is served at, each
+app's installation, and a way in for the first person. **A template** is all
+of that but the alias, written once in the deployment's configuration
+([operating.md](../operating.md) § *A tenant from a template*):
+
+```yaml
+apps: [/etc/roster/apps/loft.yaml]
+tenant:
+  templates:
+    loft:
+      hosts: ["{alias}.loft.example"]
+      connections:
+        - { name: google, issuer: https://accounts.google.com, client_id: …, secret_ref: env:GOOGLE_CLIENT_SECRET }
+      config: { password: false, enrol: invited }
+      apps: [loft]
+```
+
+The template's `google` is one client the operator registered once, which
+every tenant made from it shares, and its callback names each tenant's alias:
+Google's console takes no wildcard there, so each tenant's callback is added to
+that client by hand. A template's shared connection suits a provider whose
+registration the deployment can add to; a customer's own Google is their own
+client, connected as below (§ *A customer's directory*).
+
+`TenantService/Provision` makes a tenant of the template, in one write or none of it.
+The portal's key lists that method and nothing else:
+
+```sh
+roster control key add --allow /roster.TenantService/Provision portal
+```
+
+A whole portal -- one that also looks somebody's workspaces up, sets how
+people sign in to each and installs a second app -- lists two methods more,
+and is [portal.md](../portal.md), step by step.
+
+**What it sends** is the template's name, the alias, the tenant's name, an
+identifier where it keeps a record of its own (asked again after an answer it
+never got, that is `AlreadyExists` and not a second tenant), the **owner**, and
+which of the owner's addresses goes with them. **What it gets** is the tenant.
+What it does not send is a method, a secret, a host or a connection: all four
+are the template's, so a key that leaks makes tenants of the shapes the
+deployment declared and nothing else. What was made is the tenant's from then
+on -- nothing of it is declared, and a template changed later changes no
+tenant made before.
+
+**The owner is somebody already here**, by their `Holder.id`, of any tenant --
+usually whoever signed in to the portal, through roster. They
+become `@<alias>/admin` -- their name, one proved address (the one named, or
+the one they proved first), and their accounts at the template's connections:
+an account of theirs is taken where its connection has the same issuer and
+the same claim as one of the template's, and the same client id unless the
+claim is Entra's `oid`, since a `sub` may be one a provider mints for each
+client. **An owner left with no account is invited**, because nothing else
+lets an administrator in -- a recovery mail gives no password to somebody who
+holds a role of roster's, and an address links nobody who does: the answer
+carries, beside the tenant, an `invitation` for `@<alias>/admin` and when it
+ends (`invitation_expired`, seven days on), minted in the same write. The
+portal delivers it, as the line
+`<front_door>/invited?at=<tenant id>&token=<invitation>`, and the owner who
+opens it connects an account or sets a password of their own there
+([ways-in.md](ways-in.md) § *An invitation*;
+`TestAnOwnerWithNoAccountToBringIsInvitedAsTheAdministrator`). An owner whose
+account went with them is answered none, and so is a tenant made with no
+owner. Somebody suspended or erased, of a tenant that is closed, or an app's
+holder is refused as the owner.
+
+**What is the portal's to keep**, since roster does not: which aliases a
+customer may not have -- a template's host is `{alias}` under the deployment's
+own domain, so an alias of `login` or `www` there is the deployment's own name,
+and `Provision` writes it as any other; how many tenants one person makes; and
+who may make one at all. The deployment's hook is asked about a `Provision`
+once, about the tenant, with the portal's key as the caller and its request
+([operating.md](../operating.md) § *A hook a deployment refuses a write by*),
+which is where a limit the portal cannot be trusted with is kept.
+
+**Who may** is the deployment: a deployment key as itself whose list names the
+method, an operator at `admin.addr`, and a command at the box
+(`roster tenant provision`). A tenant's administrator is refused it whatever
+they hold, and so is a key narrowed to one ([wide-grants.md](wide-grants.md) §
+*`TenantService/Provision`*).
 
 ## Where a customer's requests come from
 
@@ -190,15 +289,77 @@ belongs to, and where the people at it authenticate. It claims nothing and is
 unique only *within* a tenant, so two operators saying something about
 `@gmail.com` are two facts and this one is safe to hand out.
 
+Where it routes is a `Connection` of the tenant, by name, or nowhere -- a name
+that is none of the tenant's is refused -- so the connection comes first:
+
 ```sh
+roster --as admin connection add '{"tenant":{"alias":"newco"},"name":"entra",
+  "issuer":"https://login.microsoftonline.com/<tenant>/v2.0","client_id":"<the app registration>",
+  "secret_ref":"env:NEWCO_ENTRA_SECRET"}'
 roster --as admin mail-domain add '{"tenant":{"alias":"newco"},"name":"newco.com","provider":"entra"}'
 ```
+
+## A customer's directory
+
+A `Connection` is where a tenant's people are asked who they are: an issuer,
+roster's client there, and the client secret where the provider gives one
+([entity.md](../entity.md) § *Connection*). What the customer registers at
+their provider first is the callback, for each front door that offers the
+connection: `<login.base>/callback/<tenant alias>/<connection name>`, and
+`<account.base>/…` with the same two names
+([operating.md](../operating.md) § *Where a provider sends people back*).
+
+**By the customer.** Their administrator -- or a portal narrowed to their
+tenant -- adds it with the secret their provider issued, and the connection
+keeps it, sealed under the deployment's `vouch.keys`:
+
+```sh
+# okta.json, written in an editor and readable by you alone:
+#   {"tenant":{"alias":"newco"},"name":"okta","issuer":"https://newco.okta.com",
+#    "client_id":"<the client's id>","secret":"<the secret, base64>"}
+roster connection add - < okta.json && rm okta.json
+```
+
+`secret` is bytes on the wire, so base64 in JSON. The request is read from
+standard input (`-`), and from a file, because what is typed on the command
+line -- an argument, or a here-document -- is in the shell's history. Nothing reads it back: the row says `secret_ref: roster:kept`, and
+only the front doors are answered the secret, at a sign-in
+(`ConnectionService/Reveal`). Another is sent the same way, by `update`, and
+replaces it; `secret_ref` sent empty takes it away. Moving the issuer sends the
+secret again with it, or takes it away first: a secret is sealed for the
+issuer it came with, and is not sent to another
+(`TestAConnectionKeepsItsSecretSealedForTheIssuerItWasGivenFor`). A deployment
+with no `vouch.keys` keeps none, and says so.
+
+At the user console it is the connections screen: a *client secret* field,
+a password field filled from nothing, which on a row that keeps one says so
+and that typing another replaces it; left empty it sends nothing. The column
+says `kept`, the row's menu takes it away, and once the write lands the page
+holds nothing of what was typed (`ts/lib/tenant/secret.tsx`). A reference of
+the deployment's is drawn there as text, and the admin console is where one
+is written.
+
+**By the operator.** Where the secret is the deployment's to hold -- one client
+it registered for several tenants, or a customer who hands it over -- it is in
+the front doors' environment, and the connection names it, `env:NAME`; roster
+stores the name and never reads it. A connection that names one is the
+deployment's to write, and a tenant's administrator is refused it
+(`TestAConnectionsSecretGoesWhereTheDeploymentSays`):
+
+```sh
+roster --as admin connection add '{"tenant":{"alias":"newco"},"name":"entra",
+  "issuer":"https://login.microsoftonline.com/<tenant>/v2.0","client_id":"<the app registration>",
+  "secret_ref":"env:NEWCO_ENTRA_SECRET"}'
+```
+
+A file and a template name a reference and never a kept secret: neither holds
+the secret itself, and a file that wrote one would put it on the box's disk.
 
 ## Removing somebody
 
 ```sh
 roster --as admin holder erase @newco/alice  # unreachable, and destroys nothing
-roster restore @newco/alice          # while the grace lasts
+roster --as admin restore @newco/alice          # while the grace lasts
 roster forget @newco/alice           # destroys, including the trail's copy
 ```
 
@@ -207,7 +368,10 @@ identities and the whole trail still there. `forget` is *destroy what you hold
 about them*, which is a different request with a legal clock on it, and
 `holder.forget_after` is the window between them. `restore` gives back the
 account and not how they were signed in: everything issued to them before it is
-void, and they sign in again. Their keys are the exception, and their alias may
+void, and they sign in again. Nor the roles, the groups, the bindings and the
+keys that were of them as an app (`Role.app`, `Group.app`, `Binding.app`,
+`ApiKey.app` -- a key for them, whoever's it is): those are erased with the
+holder, and stay erased. Their own keys are the exception, and their alias may
 have been taken meanwhile; [operating.md](../operating.md) § "Destroying
 somebody, which an erase does not" says what to do about each.
 
@@ -261,7 +425,7 @@ The same three steps one level up, and a fourth for the name:
 
 ```sh
 roster --as admin tenant close @newco  # nobody of it gets in, and nothing is destroyed
-roster restore @newco           # while tenant.restore_within lasts
+roster --as admin restore @newco   # while tenant.restore_within lasts
 roster forget @newco            # every person forgotten, every other row of it gone
 ```
 

@@ -95,6 +95,10 @@ spec:
       # would hide the line it exists for -- a real `ROSTER_LOGIN_ADDRR` as entry
       # fifty-eight. Nothing here reads them and nothing should.
       enableServiceLinks: false
+      # No token for the cluster's API: nothing in this pod calls it, and a
+      # token mounted where nothing reads it is one more thing a process that
+      # was broken into holds.
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
@@ -106,10 +110,13 @@ spec:
       # **It replaces rather than adds**: a key cannot be read back, so a second
       # run cannot reuse the first one's and must not leave it behind. A restart
       # is a rotation and nothing accumulates. It is an init container because
-      # the server needs the file to exist before it serves, and it is allowed
-      # to find no tenant at all -- a fresh volume has none, and refusing there
-      # is a deployment that cannot come up until somebody has run something
-      # inside a pod that is not running.
+      # the server needs the file to exist before it serves, and because the
+      # holder the key is answered as has then to be there when `serve` applies
+      # `resources:`: the write that gives a tenant its first name nominates
+      # that holder in it (#706), so a tenant the file declares is signed in to
+      # from the first start. It is allowed to find no tenant at all -- a fresh
+      # volume has none, and refusing there is a deployment that cannot come up
+      # until somebody has run something inside a pod that is not running.
       initContainers:
         - name: provision
           image: ghcr.io/lesomnus/roster
@@ -145,10 +152,11 @@ spec:
             - { name: data-grpc, containerPort: 8080 }
             - { name: data-http, containerPort: 8081 }
             - { name: control-grpc, containerPort: 8060 }
-            - { name: control-http, containerPort: 8061 }
             # The data plane with **no wall**, for the admin console's customers
-            # screen. Up, and offered to nobody until a deployment routes a
-            # host to it -- see `config.yaml`.
+            # screen. Routed out of the cluster by nobody until a deployment
+            # routes a host to it -- see `config.yaml` -- and the HTTP one is
+            # offered to every pod of the cluster by the Service `roster` above,
+            # which is the admin console's (`README.md` § *Before this is safe*).
             - { name: admin-grpc, containerPort: 8070 }
             - { name: admin-http, containerPort: 8071 }
             - { name: login-http, containerPort: 8091 }
@@ -192,12 +200,9 @@ spec:
       volumes:
         - name: config
           configMap: { name: roster }
-        # **Claims, not `emptyDir`**, and not only because a deployment wants
-        # its data. Written as `emptyDir` first, this could never front
-        # anybody: the tenant is made by `resources:` when the server starts,
-        # `login provision` reads it on the *next* start to mint the key, and a
-        # volume that goes with the pod means the next start has no tenant
-        # again. It came up every time and the Login App was off every time.
+        # **Claims, not `emptyDir`**: they are the deployment's data, its
+        # people and the control plane's keys, and a volume that goes with the
+        # pod would take them along at every restart.
         - name: data
           persistentVolumeClaim: { claimName: roster-data }
         - name: control
@@ -209,7 +214,9 @@ spec:
           # and one that outlived the process would be one nobody remembers to
           # revoke.
           emptyDir: { medium: Memory }
-        # Somewhere writable, because `readOnlyRootFilesystem` is right and a Go
-        # toolchain and TLS both want a temporary directory anyway.
+        # Somewhere writable beside a read-only root. `serve` starts and serves
+        # with no `/tmp` at all; this is here so that whatever one day wants a
+        # temporary directory finds one, rather than failing on the day it
+        # does.
         - name: tmp
           emptyDir: {}

@@ -61,14 +61,14 @@ func Secret(v []byte) predicate.Delegation {
 	return predicate.Delegation(sql.FieldEQ(FieldSecret, v))
 }
 
-// Issuer applies equality check predicate on the "issuer" field. It's identical to IssuerEQ.
-func Issuer(v []byte) predicate.Delegation {
-	return predicate.Delegation(sql.FieldEQ(FieldIssuer, v))
+// IssuedTo applies equality check predicate on the "issued_to" field. It's identical to IssuedToEQ.
+func IssuedTo(v []byte) predicate.Delegation {
+	return predicate.Delegation(sql.FieldEQ(FieldIssuedTo, v))
 }
 
-// DateExpires applies equality check predicate on the "date_expires" field. It's identical to DateExpiresEQ.
-func DateExpires(v time.Time) predicate.Delegation {
-	return predicate.Delegation(sql.FieldEQ(FieldDateExpires, v))
+// DateExpired applies equality check predicate on the "date_expired" field. It's identical to DateExpiredEQ.
+func DateExpired(v time.Time) predicate.Delegation {
+	return predicate.Delegation(sql.FieldEQ(FieldDateExpired, v))
 }
 
 // DateAuthenticated applies equality check predicate on the "date_authenticated" field. It's identical to DateAuthenticatedEQ.
@@ -146,94 +146,94 @@ func SecretLTE(v []byte) predicate.Delegation {
 	return predicate.Delegation(sql.FieldLTE(FieldSecret, v))
 }
 
-// IssuerEQ applies the EQ predicate on the "issuer" field.
-func IssuerEQ(v []byte) predicate.Delegation {
-	return predicate.Delegation(sql.FieldEQ(FieldIssuer, v))
+// IssuedToEQ applies the EQ predicate on the "issued_to" field.
+func IssuedToEQ(v []byte) predicate.Delegation {
+	return predicate.Delegation(sql.FieldEQ(FieldIssuedTo, v))
 }
 
-// IssuerNEQ applies the NEQ predicate on the "issuer" field.
-func IssuerNEQ(v []byte) predicate.Delegation {
-	return predicate.Delegation(sql.FieldNEQ(FieldIssuer, v))
+// IssuedToNEQ applies the NEQ predicate on the "issued_to" field.
+func IssuedToNEQ(v []byte) predicate.Delegation {
+	return predicate.Delegation(sql.FieldNEQ(FieldIssuedTo, v))
 }
 
-// IssuerIn applies the In predicate on the "issuer" field.
-func IssuerIn(vs ...[]byte) predicate.Delegation {
-	return predicate.Delegation(sql.FieldIn(FieldIssuer, vs...))
+// IssuedToIn applies the In predicate on the "issued_to" field.
+func IssuedToIn(vs ...[]byte) predicate.Delegation {
+	return predicate.Delegation(sql.FieldIn(FieldIssuedTo, vs...))
 }
 
-// IssuerNotIn applies the NotIn predicate on the "issuer" field.
-func IssuerNotIn(vs ...[]byte) predicate.Delegation {
-	return predicate.Delegation(sql.FieldNotIn(FieldIssuer, vs...))
+// IssuedToNotIn applies the NotIn predicate on the "issued_to" field.
+func IssuedToNotIn(vs ...[]byte) predicate.Delegation {
+	return predicate.Delegation(sql.FieldNotIn(FieldIssuedTo, vs...))
 }
 
-// IssuerGT applies the GT predicate on the "issuer" field.
-func IssuerGT(v []byte) predicate.Delegation {
-	return predicate.Delegation(sql.FieldGT(FieldIssuer, v))
+// IssuedToGT applies the GT predicate on the "issued_to" field.
+func IssuedToGT(v []byte) predicate.Delegation {
+	return predicate.Delegation(sql.FieldGT(FieldIssuedTo, v))
 }
 
-// IssuerGTE applies the GTE predicate on the "issuer" field.
-func IssuerGTE(v []byte) predicate.Delegation {
-	return predicate.Delegation(sql.FieldGTE(FieldIssuer, v))
+// IssuedToGTE applies the GTE predicate on the "issued_to" field.
+func IssuedToGTE(v []byte) predicate.Delegation {
+	return predicate.Delegation(sql.FieldGTE(FieldIssuedTo, v))
 }
 
-// IssuerLT applies the LT predicate on the "issuer" field.
-func IssuerLT(v []byte) predicate.Delegation {
-	return predicate.Delegation(sql.FieldLT(FieldIssuer, v))
+// IssuedToLT applies the LT predicate on the "issued_to" field.
+func IssuedToLT(v []byte) predicate.Delegation {
+	return predicate.Delegation(sql.FieldLT(FieldIssuedTo, v))
 }
 
-// IssuerLTE applies the LTE predicate on the "issuer" field.
-func IssuerLTE(v []byte) predicate.Delegation {
-	return predicate.Delegation(sql.FieldLTE(FieldIssuer, v))
+// IssuedToLTE applies the LTE predicate on the "issued_to" field.
+func IssuedToLTE(v []byte) predicate.Delegation {
+	return predicate.Delegation(sql.FieldLTE(FieldIssuedTo, v))
 }
 
-// DateExpiresEQ applies the EQ predicate on the "date_expires" field.
-func DateExpiresEQ(v time.Time) predicate.Delegation {
-	return predicate.Delegation(sql.FieldEQ(FieldDateExpires, v))
+// DateExpiredEQ applies the EQ predicate on the "date_expired" field.
+func DateExpiredEQ(v time.Time) predicate.Delegation {
+	return predicate.Delegation(sql.FieldEQ(FieldDateExpired, v))
 }
 
-// DateExpiresNEQ applies the NEQ predicate on the "date_expires" field.
-func DateExpiresNEQ(v time.Time) predicate.Delegation {
-	return predicate.Delegation(sql.FieldNEQ(FieldDateExpires, v))
+// DateExpiredNEQ applies the NEQ predicate on the "date_expired" field.
+func DateExpiredNEQ(v time.Time) predicate.Delegation {
+	return predicate.Delegation(sql.FieldNEQ(FieldDateExpired, v))
 }
 
-// DateExpiresIn applies the In predicate on the "date_expires" field.
-func DateExpiresIn(vs ...time.Time) predicate.Delegation {
-	return predicate.Delegation(sql.FieldIn(FieldDateExpires, vs...))
+// DateExpiredIn applies the In predicate on the "date_expired" field.
+func DateExpiredIn(vs ...time.Time) predicate.Delegation {
+	return predicate.Delegation(sql.FieldIn(FieldDateExpired, vs...))
 }
 
-// DateExpiresNotIn applies the NotIn predicate on the "date_expires" field.
-func DateExpiresNotIn(vs ...time.Time) predicate.Delegation {
-	return predicate.Delegation(sql.FieldNotIn(FieldDateExpires, vs...))
+// DateExpiredNotIn applies the NotIn predicate on the "date_expired" field.
+func DateExpiredNotIn(vs ...time.Time) predicate.Delegation {
+	return predicate.Delegation(sql.FieldNotIn(FieldDateExpired, vs...))
 }
 
-// DateExpiresGT applies the GT predicate on the "date_expires" field.
-func DateExpiresGT(v time.Time) predicate.Delegation {
-	return predicate.Delegation(sql.FieldGT(FieldDateExpires, v))
+// DateExpiredGT applies the GT predicate on the "date_expired" field.
+func DateExpiredGT(v time.Time) predicate.Delegation {
+	return predicate.Delegation(sql.FieldGT(FieldDateExpired, v))
 }
 
-// DateExpiresGTE applies the GTE predicate on the "date_expires" field.
-func DateExpiresGTE(v time.Time) predicate.Delegation {
-	return predicate.Delegation(sql.FieldGTE(FieldDateExpires, v))
+// DateExpiredGTE applies the GTE predicate on the "date_expired" field.
+func DateExpiredGTE(v time.Time) predicate.Delegation {
+	return predicate.Delegation(sql.FieldGTE(FieldDateExpired, v))
 }
 
-// DateExpiresLT applies the LT predicate on the "date_expires" field.
-func DateExpiresLT(v time.Time) predicate.Delegation {
-	return predicate.Delegation(sql.FieldLT(FieldDateExpires, v))
+// DateExpiredLT applies the LT predicate on the "date_expired" field.
+func DateExpiredLT(v time.Time) predicate.Delegation {
+	return predicate.Delegation(sql.FieldLT(FieldDateExpired, v))
 }
 
-// DateExpiresLTE applies the LTE predicate on the "date_expires" field.
-func DateExpiresLTE(v time.Time) predicate.Delegation {
-	return predicate.Delegation(sql.FieldLTE(FieldDateExpires, v))
+// DateExpiredLTE applies the LTE predicate on the "date_expired" field.
+func DateExpiredLTE(v time.Time) predicate.Delegation {
+	return predicate.Delegation(sql.FieldLTE(FieldDateExpired, v))
 }
 
-// DateExpiresIsNil applies the IsNil predicate on the "date_expires" field.
-func DateExpiresIsNil() predicate.Delegation {
-	return predicate.Delegation(sql.FieldIsNull(FieldDateExpires))
+// DateExpiredIsNil applies the IsNil predicate on the "date_expired" field.
+func DateExpiredIsNil() predicate.Delegation {
+	return predicate.Delegation(sql.FieldIsNull(FieldDateExpired))
 }
 
-// DateExpiresNotNil applies the NotNil predicate on the "date_expires" field.
-func DateExpiresNotNil() predicate.Delegation {
-	return predicate.Delegation(sql.FieldNotNull(FieldDateExpires))
+// DateExpiredNotNil applies the NotNil predicate on the "date_expired" field.
+func DateExpiredNotNil() predicate.Delegation {
+	return predicate.Delegation(sql.FieldNotNull(FieldDateExpired))
 }
 
 // DateAuthenticatedEQ applies the EQ predicate on the "date_authenticated" field.
