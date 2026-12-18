@@ -308,7 +308,9 @@ func (s *Server) settle(ctx context.Context, metered, last []byte) error {
 // `ok` and a continuation are mutually exclusive, and that is the whole of what
 // keeps an app that has not heard of second factors failing **closed**: it goes
 // on gating on `ok`, and `ok` is set only when there is nothing left. Both say
-// `satisfied`; only a continuation says `available`.
+// `satisfied`; only a continuation says `available`. And an answer may carry
+// neither: `satisfied` alone is a second factor proved with nothing left and
+// nothing proved that could have begun a sign-in, which is no sign-in.
 //
 // `issuer` is who an attempt is minted for, and [pdid.Nil] is nobody: the
 // answer is the same less the handle.
@@ -339,20 +341,30 @@ func (s *Server) answer(ctx context.Context, h *app.Holder, satisfied []string, 
 		// second factors fail closed -- so the emptier somebody's account, the
 		// more finished their sign-in looked.
 		if !begun(satisfied) {
-			if issuer == pdid.Nil {
-				// Asked by nobody, which is a seed being confirmed at the box
-				// or by a test: what was proved, and no `ok`, since it is no
-				// more a sign-in here than anywhere. Said rather than refused,
-				// so that the step is recorded and the factor counts as
-				// confirmed -- which is what the asking was for.
-				return app.VouchVerifyResponse_builder{
-					Holder:    holder.Bytes(),
-					Tenant:    tenant.Bytes(),
-					Satisfied: satisfied,
-				}.Build(), nil
-			}
-
-			return nil, errAlone
+			// What was proved, and no `ok`, no continuation and nothing
+			// `available`, to whoever asked: the true answer is that the code
+			// was right and that nobody is signed in, and `satisfied` with no
+			// `ok` says both.
+			//
+			// It was said so only to a caller that is nobody, the box
+			// confirming a seed, and refused to every other one
+			// (`FailedPrecondition`, *nothing for it to be second to*). The
+			// refusal said the second half and hid the first from the one
+			// caller that needed it: a door that already knows who the person
+			// is and asked only whether the code is theirs -- the account page
+			// confirming an authenticator app for somebody with no password,
+			// told *cannot check* of a seed that was confirmed all the same
+			// (#757). The step is spent and the seed confirmed either way.
+			//
+			// `ok` unset is what keeps every door shut, as it does half way: a
+			// caller gating on it reads a no, [Server.Delegate] is handed no
+			// credential to mint from, and with no continuation there is
+			// nothing to go on with.
+			return app.VouchVerifyResponse_builder{
+				Holder:    holder.Bytes(),
+				Tenant:    tenant.Bytes(),
+				Satisfied: satisfied,
+			}.Build(), nil
 		}
 
 		// And what was proved, in the order it was: a front door says it on

@@ -15,6 +15,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -871,6 +872,86 @@ func TestSomebodyEnrolsAnAuthenticatorAppAndSignsInWithIt(t *testing.T) {
 	code, body = fresh.rpc(t, "/roster.MeService/Get", `{}`)
 	x.Equal(http.StatusOK, code, body)
 	x.Contains(body, `"erin"`)
+}
+
+// TestSomebodyWithNoPasswordProvesAnAuthenticatorApp is the same enrolment for
+// somebody who arrived through a provider and has no password: a wrong code is
+// a no and leaves the app unconfirmed, and a right one is a yes and confirms it.
+//
+// The right one was answered *cannot check*, of a seed that was confirmed all
+// the same (#757). `/prove` read a continuation as proved, and a continuation
+// is minted only where something is left to prove -- for a code, a password.
+// With none, roster refused the answer; it says now what was proved, with no
+// `ok`, and the page reads that.
+func TestSomebodyWithNoPasswordProvesAnAuthenticatorApp(t *testing.T) {
+	x := require.New(t)
+	d := serve(t, account.Invited())
+	d.idp.Subject = "3001"
+	d.idp.Claims = map[string]any{"email": "erin@contoso.com"}
+
+	b := d.browser(t, "contoso.test")
+	code, _ := b.do(t, http.MethodGet, "/login?connection=example", "", nil)
+	x.Equal(http.StatusOK, code)
+
+	code, body := b.rpc(t, "/roster.CredentialService/Enrol", `{"holder":{"id":"`+std(d.erin)+`"},"kind":"totp","name":"phone"}`)
+	x.Equal(http.StatusOK, code, body)
+	var enrolled struct{ Seed string }
+	x.NoError(json.Unmarshal([]byte(body), &enrolled))
+	seed, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(enrolled.Seed)
+	x.NoError(err)
+
+	// What `MeService/Get` says she has, and whether the app is unconfirmed.
+	phone := func() (kinds []string, unconfirmed bool) {
+		t.Helper()
+
+		code, body := b.rpc(t, "/roster.MeService/Get", `{}`)
+		x.Equal(http.StatusOK, code, body)
+		var me struct {
+			Credentials []struct {
+				Kind, Name  string
+				Unconfirmed bool
+			}
+		}
+		x.NoError(json.Unmarshal([]byte(body), &me))
+		for _, c := range me.Credentials {
+			kinds = append(kinds, c.Kind)
+			if c.Kind == vouch.KindTotp && c.Name == "phone" {
+				unconfirmed = c.Unconfirmed
+			}
+		}
+
+		return kinds, unconfirmed
+	}
+	prove := func(secret string) (int, string) {
+		t.Helper()
+
+		return b.do(t, http.MethodPost, "/prove", `{"kind":"totp","name":"phone","secret":"`+secret+`"}`,
+			func(r *http.Request) { r.Header.Set("Content-Type", "application/json") })
+	}
+
+	kinds, unconfirmed := phone()
+	x.Equal([]string{vouch.KindTotp}, kinds, "she has a password, or no authenticator app")
+	x.True(unconfirmed)
+
+	// A code no step the verifier's window admits makes: the right one with
+	// its first digit moved until it is none of them.
+	now := time.Now().Unix() / 30
+	right := vouch.CodeAt(seed, now)
+	window := []string{vouch.CodeAt(seed, now-1), right, vouch.CodeAt(seed, now+1)}
+	wrong := right
+	for n := byte(1); slices.Contains(window, wrong); n++ {
+		wrong = string('0'+(right[0]-'0'+n)%10) + right[1:]
+	}
+
+	code, body = prove(wrong)
+	x.Equal(http.StatusUnauthorized, code, body)
+	_, unconfirmed = phone()
+	x.True(unconfirmed, "a wrong code confirmed an authenticator app")
+
+	code, body = prove(right)
+	x.Equal(http.StatusNoContent, code, "a right code was not taken: %s", body)
+	_, unconfirmed = phone()
+	x.False(unconfirmed, "a right code left the authenticator app unconfirmed")
 }
 
 // TestASecondReplicaOpensTheCookie is what sealing the session buys: a

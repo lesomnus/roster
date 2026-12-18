@@ -2544,6 +2544,17 @@ func bytesEqual(a, b []byte) bool {
 // unproved authenticator app off the second form so that a mis-scanned QR is
 // found here and not when somebody is already half in and cannot finish. A
 // security key needs no proving: the ceremony that enrolled it was one.
+//
+// # What says it was proved
+//
+// The kind asked, in what roster answers was `satisfied`, whatever else the
+// answer carries. A second factor alone signs nobody in, so `ok` is false
+// either way; and a continuation is there only for somebody who has something
+// left to prove, which for a code is a password. This read the continuation,
+// and somebody with no password -- who arrived through a directory -- was told
+// *cannot check* of a code that was right and a seed that was confirmed
+// (#757): roster had refused the answer, where it now says what was proved
+// with no `ok` and no continuation.
 func (a *App) prove(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	t, ok := tenantFrom(ctx)
@@ -2585,9 +2596,7 @@ func (a *App) prove(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "cannot check", http.StatusBadGateway)
 		return
 	}
-	// A second factor alone does not sign anybody in, so `ok` is false either
-	// way; what says it was proved is the continuation roster minted for it.
-	if !res.GetOk() && res.GetContinuation() == "" {
+	if !slices.Contains(res.GetSatisfied(), body.Kind) {
 		http.Error(w, "no", http.StatusUnauthorized)
 		return
 	}

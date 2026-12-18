@@ -301,6 +301,35 @@ func TestASecondFactorEndToEndAtAShell(t *testing.T) {
 	x.NoError(actingAs(t, b, rd, b.Alice.GetId()))
 }
 
+// TestAShellSaysASecondFactorAloneWasProvedAndIsNoSignIn is `vouch verify`
+// confirming the authenticator app of somebody with no password: roster
+// answers what was proved, with no `ok` and no continuation (#757), and the
+// command says so in the sentence the refusal had -- not the one no every
+// wrong secret gets, which would call a right code wrong. It is still not a
+// yes, and exits as `verify`'s other answers that are not one do.
+func TestAShellSaysASecondFactorAloneWasProvedAndIsNoSignIn(t *testing.T) {
+	const (
+		verify = "/roster.VouchService/Verify"
+		enrol  = "/roster.CredentialService/Enrol"
+	)
+
+	x := require.New(t)
+	b := cliUp(t, verify, enrol)
+
+	uri := stdoutOf(t, cli.Cmd(&b.Hers), "vouch", "enrol", "--name", "phone", "@newco/alice")
+	u, err := url.Parse(uri)
+	x.NoError(err)
+	seed, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(u.Query().Get("secret"))
+	x.NoError(err)
+
+	out, err := pipedOut(t, vouch.CodeAt(seed, time.Now().Unix()/30)+"\n", cli.Cmd(&b.Hers),
+		"vouch", "verify", "--kind", "totp", "--name", "phone", "--secret-stdin", "@newco/alice")
+	x.Empty(out, "nothing was minted, so there is nothing for stdout")
+	x.EqualError(err, "totp proved, and that is no sign-in: a second factor is not a way in on its own; "+
+		"this account has nothing for it to be second to")
+	x.Equal(3, cli.Status(err), "a check that ran to its end and did not say yes")
+}
+
 // TestContinueProvesAndDelegateMints holds the CLI to the split the service
 // draws: `Continue` ends a sign-in proven, with nothing to show for it, and
 // the command says so instead of leaving an empty success on the screen.
