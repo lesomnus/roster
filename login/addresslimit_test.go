@@ -146,9 +146,9 @@ func TestOneAddressTriesNoMoreThanItsAllowance(t *testing.T) {
 }
 
 // TestEachRoadAtTheLoginAppIsCounted: the first form, its continuation, a
-// provider's round trip begun and a device's code typed, each from an
-// address past its allowance, are `429` and nothing else -- roster is asked
-// nothing, and Hydra is handed no code.
+// code typed by itself, a provider's round trip begun and a device's code
+// typed, each from an address past its allowance, are `429` and nothing else
+// -- roster is asked nothing, and Hydra is handed no code.
 func TestEachRoadAtTheLoginAppIsCounted(t *testing.T) {
 	x := require.New(t)
 	clock := &limitClock{at: time.Unix(1_800_000_000, 0)}
@@ -163,6 +163,7 @@ func TestEachRoadAtTheLoginAppIsCounted(t *testing.T) {
 	for _, road := range []struct{ method, path, contentType, body string }{
 		{http.MethodPost, "/session?login_challenge=c1", "application/json", `{"alias":"erin","password":"` + password + `"}`},
 		{http.MethodPost, "/session/continue?login_challenge=c1", "application/json", `{"kind":"totp","secret":"123456"}`},
+		{http.MethodPost, "/again?login_challenge=c1", "application/json", `{"kind":"totp","secret":"123456"}`},
 		{http.MethodGet, "/provider?login_challenge=c1&connection=entra", "", ""},
 		{http.MethodPost, "/device", "application/x-www-form-urlencoded", "device_challenge=d1&user_code=BCDF-GHJK"},
 	} {

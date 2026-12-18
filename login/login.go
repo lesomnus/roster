@@ -195,8 +195,8 @@ type Config struct {
 	// Limit is how many tries one address may make here, and where the
 	// address is read (`login.limit.address`). Unset, nothing is counted.
 	//
-	// What is counted is [limited]'s routes: the tries of somebody not signed
-	// in at a secret, and at a provider's round trip. `frontdoor/limit.go`
+	// What is counted is [limited]'s routes: the tries at a secret, and at a
+	// provider's round trip. `frontdoor/limit.go`
 	// says why by address, and why the address is the deployment's to say.
 	Limit frontdoor.AddressLimit
 
@@ -336,6 +336,10 @@ type App struct {
 	roster rstr.Client
 	me     rstr.MeServiceClient
 	sync   rstr.SyncServiceClient
+
+	// vouch is the door's own client, and asked by this app itself for one
+	// thing: a code of somebody already signed in, asked again (`amr.go`).
+	vouch rstr.VouchServiceClient
 
 	// front is the one read that happens before anybody is narrowed: which
 	// tenant claims a name. It is the unwalled server's, which is the whole
@@ -481,6 +485,7 @@ func New(ctx context.Context, c Config) (*App, error) {
 		roster: rstr.NewClient(conn),
 		me:     rstr.NewMeServiceClient(conn),
 		sync:   rstr.NewSyncServiceClient(conn),
+		vouch:  rstr.NewVouchServiceClient(conn),
 		front:  rstr.NewFrontServiceClient(conn),
 		admin:  hydraAt(c.Hydra, c.HydraHeader),
 		flows:  arrives.Held[flow](),
@@ -511,7 +516,7 @@ func New(ctx context.Context, c Config) (*App, error) {
 
 	a.door, err = frontdoor.New(frontdoor.Config{
 		Sessions:   c.Sessions,
-		Vouch:      rstr.NewVouchServiceClient(conn),
+		Vouch:      a.vouch,
 		Delegation: rstr.NewDelegationServiceClient(conn),
 		Methods:    Methods,
 		Lifetime:   lifetime(c.Remember),
@@ -655,6 +660,10 @@ func (a *App) Handler() http.Handler {
 	// What turns a finished sign-in into Hydra's answer.
 	m.Handle("POST /accept", a.inFlow(http.HandlerFunc(a.accept)))
 
+	// And what turns a code into one, for somebody already signed in here whom
+	// a client asked to prove who they are again (`amr.go`).
+	m.Handle("POST /again", a.inFlow(http.HandlerFunc(a.again)))
+
 	// The other way in. `/provider` is in a flow and `/callback` is not: a
 	// provider sends the browser back to the one URL registered for that
 	// connection, and which flow that is comes from the state.
@@ -725,8 +734,8 @@ func (a *App) signsOut(next http.Handler) http.Handler {
 	})
 }
 
-// limited is what [Config.Limit] counts here: every request by somebody not
-// signed in that tries a secret or starts a provider's round trip.
+// limited is what [Config.Limit] counts here: every request that tries a
+// secret, and every provider's round trip begun.
 //
 //   - the first form and its continuation, which roster checks a secret at
 //     and counts the lockout by (`frontdoor.Door.Handler`);
@@ -735,7 +744,10 @@ func (a *App) signsOut(next http.Handler) http.Handler {
 //     fill otherwise;
 //   - a device's code typed, which Hydra checks and this app hands on: the
 //     check and its window are Hydra's, and how often one address may type
-//     at it is this.
+//     at it is this;
+//   - a code typed by itself, asked again of somebody signed in here: roster
+//     checks it and counts the wrong ones on the authenticator app's row, and
+//     how often one address may try is this.
 //
 // Not what a provider sends a browser back with (`/callback`), which carries
 // a state only the round trip's own browser holds; not the last hop, the
@@ -745,6 +757,7 @@ var limited = []string{
 	"POST /session/continue",
 	"GET /provider",
 	"POST /device",
+	"POST /again",
 }
 
 // begin is the redirect from Hydra: the start of one browser's flow.
@@ -1403,13 +1416,29 @@ func (a *App) flow(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	writeJson(w, map[string]any{
+	answer := map[string]any{
 		"brand":     o.name,
 		"client":    client,
 		"scope":     scope,
 		"providers": ways,
 		"password":  password,
-	})
+	}
+
+	// And, for a login screen, the person who may be asked their authenticator
+	// app by itself, where everything that takes holds (`amr.go`).
+	if v != nil {
+		again, err := a.againOf(ctx, r, v, o)
+		if err != nil {
+			a.broken(w, r, err)
+
+			return
+		}
+		if again != nil {
+			answer["again"] = again
+		}
+	}
+
+	writeJson(w, answer)
 }
 
 // answerSize is as much of a screen's answer as is read.

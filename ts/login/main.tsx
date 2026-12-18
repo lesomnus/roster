@@ -28,7 +28,7 @@ import { Field, Form } from '#lib/presentation.js'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import { SignIn, type Provider } from '#lib/signin.js'
+import { SignIn, tooMany, type Provider } from '#lib/signin.js'
 import { AppUI, signInControls } from '#lib/presentation.js'
 import '@lesomnus/nox/styles.css'
 import '#lib/style.css'
@@ -43,11 +43,28 @@ interface Flow {
 	providers: Provider[]
 	password: boolean
 
+	/** Set where a client asked somebody to prove who they are again and this
+	 * browser is signed in here as somebody with an authenticator app: who they
+	 * are, and the apps they confirmed, in roster's order. The page draws the
+	 * code first, and the ordinary sign-in is a press away.
+	 */
+	again?: Again
+
 	/** Set on the one flow that asks nothing and offers no way in: a sign-out
 	 * nobody proved an app started. There is no `client` on it, because a
 	 * logout that named one is one Hydra answers without drawing anything.
 	 */
 	logout?: boolean
+}
+
+/** Again is who is asked their authenticator app by itself. */
+interface Again {
+	alias: string
+
+	/** What they are called, where they are called anything. */
+	name?: string
+
+	factors: { kind: string; name: string }[]
 }
 
 /** The challenge, from the address the browser arrived at.
@@ -360,6 +377,95 @@ function Device(): React.ReactNode {
 	)
 }
 
+/** AgainScreen is a client asking somebody already signed in here to prove who
+ * they are again: their authenticator app, by itself, and not the password.
+ *
+ * The code is posted with the first app's kind and name, as the second form of
+ * a sign-in posts it, and a right one is answered `{redirect_to}`, which the
+ * page goes to as it does after `/accept`. A wrong one says so and leaves the
+ * field for another: unlike the second form there is no half-session to spend,
+ * so another try is as good as the first, and roster counts the wrong ones.
+ *
+ * *another way* is the page as it is without this screen -- the password where
+ * the tenant takes one, followed by the code as ever, and the buttons.
+ *
+ * And 403 is that page too, with a line above it: this door does not take a
+ * code by itself -- installed in a tenant with a role a release before this
+ * one listed, and not yet widened (`docs/login.md`, *A door for some tenants
+ * only*). Nothing is wrong with what was typed, so it is not *this login is
+ * not working*.
+ */
+function AgainScreen(props: { of: Flow; again: Again; onAnother: () => void; onRefused: () => void; onBroken: () => void }): React.ReactNode {
+	const [sent, setSent] = useState(false)
+	const [bad, setBad] = useState(false)
+	const [limited, setLimited] = useState<string | null>(null)
+	const who = props.again.name ?? props.again.alias
+	const factor = props.again.factors[0]
+
+	const answer = (e: React.FormEvent<HTMLFormElement>): void => {
+		e.preventDefault()
+		if (factor === undefined) return
+		const form = e.currentTarget
+		const secret = String(new FormData(form).get('code') ?? '').trim()
+		if (secret === '') return
+
+		setSent(true)
+		setBad(false)
+		setLimited(null)
+		void fetch(at('/again'), {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ kind: factor.kind, name: factor.name, secret }),
+		})
+			.then(async (res) => {
+				if (res.ok) return location.assign(((await res.json()) as { redirect_to: string }).redirect_to)
+				setSent(false)
+				if (res.status === 429) return setLimited(tooMany(res))
+				if (res.status === 403) return props.onRefused()
+				if (res.status !== 401) return props.onBroken()
+				form.reset()
+				setBad(true)
+			})
+			.catch(props.onBroken)
+	}
+
+	return (
+		<main className="sign-in">
+			<p className="at">{props.of.brand}</p>
+
+			<h1>prove it is you</h1>
+
+			<p className="note">
+				<strong>{props.of.client}</strong> asks you to prove who you are again before it goes on. You
+				are signed in as <strong>{who}</strong>: a code from your authenticator app is enough.
+			</p>
+
+			<Form onSubmit={answer}>
+				<Field label="code" name="code" inputMode="numeric" autoComplete="one-time-code"
+						// eslint-disable-next-line jsx-a11y/no-autofocus
+						autoFocus
+						required />
+
+				{bad && <p className="bad">that code did not work; type the one your app shows now</p>}
+				{limited !== null && (
+					<p className="bad" role="alert">
+						{limited}
+					</p>
+				)}
+
+				<div className="acts">
+					<Button type="submit" className="go" disabled={sent}>
+						continue
+					</Button>
+					<Button type="button" className="link" onClick={props.onAnother}>
+						another way
+					</Button>
+				</div>
+			</Form>
+		</main>
+	)
+}
+
 /** Gone is where a sign-out ends when it asked to come back nowhere -- which is
  * every sign-out that arrived without an `id_token_hint`, because Hydra refuses
  * a `post_logout_redirect_uri` without one.
@@ -384,6 +490,8 @@ function Gone(): React.ReactNode {
 function Root(): React.ReactNode {
 	const [of, setOf] = useState<Flow | null>(null)
 	const [bad, setBad] = useState(false)
+	const [another, setAnother] = useState(false)
+	const [said, setSaid] = useState<string | undefined>(undefined)
 
 	// Before anything is fetched, the two screens that ask the app nothing.
 	//
@@ -420,6 +528,17 @@ function Root(): React.ReactNode {
 			.catch(() => setBad(true))
 	}
 
+	// Asked to prove who they are again, somebody already signed in here is
+	// asked their authenticator app by itself, until they ask for another way.
+	if (of.again !== undefined && of.again.factors.length > 0 && !another) {
+		const refused = (): void => {
+			setSaid('a code by itself is not taken here; sign in another way')
+			setAnother(true)
+		}
+
+		return <AgainScreen of={of} again={of.again} onAnother={() => setAnother(true)} onRefused={refused} onBroken={() => setBad(true)} />
+	}
+
 	// A provider button leaves this page for the operator's directory and comes
 	// back to that connection's `/callback`, which finishes the flow without ever
 	// returning here.
@@ -432,6 +551,7 @@ function Root(): React.ReactNode {
 			providers={of.providers}
 			providerHref={(name) => `${at('/provider')}&connection=${encodeURIComponent(name)}`}
 			at={at}
+			{...(said === undefined ? {} : { said })}
 			onDone={done}
 		/>
 	)

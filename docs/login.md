@@ -452,7 +452,7 @@ sequenceDiagram
 | --- | --- | --- |
 | the challenge | `GET /admin/oauth2/auth/requests/login` | which **client**, and the redirect it named -- whose host is the tenant (§ *What a front door needs*). Asked before a form is drawn, so a challenge this app fronts nobody for fails here rather than after somebody has typed a password |
 | `skip` | `MeService.Get`, as the person | Hydra already knows this browser, within `remember`. `acceptLogin(v.Subject)` straight away **if this app can still read that person** -- its session is there, its delegation is alive, and it is the subject's. The subject is Hydra's and this app does not second-guess it; what it checks is that the consent hop will be able to fill the claims. Otherwise the form, as if Hydra remembered nothing, and `login_required` for a client that asked for `prompt=none` |
-| the page | `GET /flow` | `{brand, client, scope}`. The page may not ask Hydra and this app may, so this is the one endpoint it has |
+| the page | `GET /flow` | `{brand, client, scope}`, and `again` where somebody signed in here is asked their authenticator app by itself (§ *Asked again*). The page may not ask Hydra and this app may, so this is the one endpoint it has |
 | the first form | `VouchService.Delegate` | 204 signed in · 200 one factor proved, another to prove · 401 everything else. `Delegate` and not `Verify` because a yes has to come back with the `rd_` the consent hop reads `Me.Get` with. Where the tenant says `config.routed_only` and what was typed is an address at a mail domain that names a connection (`FrontService.WhereFrom`), roster is not asked: 403 with where that domain's people sign in (§ *A domain's people, through their domain's connection only*) |
 | the second form | `VouchService.Delegate` with the continuation | the app holds no half-signed-in state: the continuation is roster's, short-lived and single-use |
 | the accept | `MeService.Get`, as the person; `PUT …/login/accept` | **`subject` is the `Holder.id`.** Nobody is named until every form is answered -- accepting after the first would hand a product a token for somebody who proved half of what the deployment asked for. And nobody is named but **the sign-in made at this challenge, still standing**: the session answers the challenge its form was posted at and no other, in that challenge's tenant, and roster is asked who is there before Hydra is told -- signed out of, signed out everywhere or suspended is a 401 and Hydra hears nothing (§ *The last hop answers the sign-in made for it*) |
@@ -664,12 +664,13 @@ functions stop agreeing, in either direction.
 | mounted as | what it promises a page | pinned by |
 | --- | --- | --- |
 | `GET /login` | the first screen, as a document. Hydra's own `skip` is answered here instead, with a 303 and no page drawn, when this app can still read the person Hydra remembers -- and with the page when it cannot, or a 303 carrying `login_required` for `prompt=none`; so is an authorization request that named one of the tenant's connections (`connection=`), with a 303 to `/provider` for it; and then a browser that came in last through one of the tenant's connections, with the same 303, unless the client asked with `prompt=login` or `select_account`, a round trip of the browser's is under way, or its session here is one roster ended (§ *The way they came last*) | `TestALoginAppTellsHydraWhoSignedIn` · `TestASecondFlowCarriesTheClaimsToo` · `TestABrowserThisAppForgotIsAskedAgain` · `TestAFlowThatNamesAConnectionGoesStraightThere` · `TestABrowserIsSentBackTheWayItCameOnceHydraHasForgottenIt` · `TestAClientThatAsksForSomebodyToBeAskedGetsThePage` · `TestASessionRosterEndedDrawsThePage` |
-| `GET /flow` | `{brand, client, scope, providers, password}` for a login challenge, `{brand, client, scope}` for a consent one, with `providers` empty and `password` false beside them, `{brand, logout}` for a logout one. **403 for a consent this app will not grant** -- an audience its client is not registered for -- with the sentence the client is refused with, whether or not `GET /consent` was asked first; it tells the issuer nothing, being a `GET` a page may ask twice. **The only thing a page may ask**, because what a flow is about is Hydra's to say and only this app may ask Hydra | `TestATenantWithNoPasswordDrawsNoForm` · `TestADeviceIsGrantedOnAScreen` · `TestAnAudienceIsRefusedBeforeAnybodyIsAskedToAllowIt` · `ts/e2e/login.spec.ts` |
+| `GET /flow` | `{brand, client, scope, providers, password}` for a login challenge, and `again` beside them where the person this browser is signed in as here is to be asked their authenticator app by itself: `{alias, name, factors: [{kind, name}]}`, `name` left out where they have none, `factors` every authenticator app of theirs somebody confirmed (§ *Asked again*); `{brand, client, scope}` for a consent one, with `providers` empty and `password` false beside them, `{brand, logout}` for a logout one. **403 for a consent this app will not grant** -- an audience its client is not registered for -- with the sentence the client is refused with, whether or not `GET /consent` was asked first; it tells the issuer nothing, being a `GET` a page may ask twice. **The only thing a page may ask**, because what a flow is about is Hydra's to say and only this app may ask Hydra | `TestATenantWithNoPasswordDrawsNoForm` · `TestADeviceIsGrantedOnAScreen` · `TestAnAudienceIsRefusedBeforeAnybodyIsAskedToAllowIt` · `TestSomebodySignedInHereIsAskedTheirAuthenticatorAppByItself` · `TestNobodyIsAskedACodeByItselfWhereItDoesNotHold` · `ts/e2e/login.spec.ts` |
 | `/session`, `/session/` | mounted so `frontdoor`'s three below see the whole path. One handler, three methods | `TestALoginAppTellsHydraWhoSignedIn` |
 | `POST /session` | *frontdoor.* `{alias\|address, password}` → **204** signed in · **200** `{satisfied, available}` one factor proved and more to prove · **403** `{said, connection}` an address whose people sign in through their domain's connection only, where the tenant says so: no password was checked, `said` is the sentence to show and `connection` the provider to offer · **401** everything else. What was typed is an address where it was sent as `address`, or as `alias` with an `@` in it | `TestALoginAppTellsHydraWhoSignedIn` · `TestASecondFactorIsAskedForAndTheFlowWaitsForIt` · `TestARosterThatIsDownIsNotAWrongPassword` · `TestATypedAddressOfARoutedDomainIsToldWhereItsPeopleSignIn` |
 | `POST /session/continue` | *frontdoor.* `{kind, name, secret}` → **204** · **401**. One attempt per first form: the half-session is spent whether the answer was right or not | `TestAWrongSecondFactorFinishesNothing` · `TestAHalfSessionIsOverWhenTheAppSaidItWas` · `TestASignedInBrowserSurvivesAStraySecondForm` |
 | `DELETE /session` | *frontdoor.* Drops this app's session and revokes the delegation, in the tenant the session is of, and forgets the way the browser came in at every tenant. Not part of the flow -- the flow's own ending is `POST /accept` -- and mounted because it is the same handler | `TestSigningOutRevokesEvenAWindowThatHasPassed` · `TestASessionIsEndedInItsOwnTenant` · `TestEveryEndingRevokesTheDelegation` · `TestASignOutForgetsTheWayItCame` |
 | `POST /accept` | `{redirect_to}`, and **the hop no other front door has**: it turns a finished sign-in into `acceptLoginRequest{subject}`. A page that leaves this out signs somebody in and never ends the flow. 401 when nobody is signed in, or is half way; when the sign-in was not made at **this** `login_challenge`; and when roster no longer answers for whoever it was. Once Hydra is told, the way the browser came in at this tenant is forgotten: it is now the form | `TestALoginAppTellsHydraWhoSignedIn` · `TestAFlowReachesOnlyItsOwnOperator` · `TestASignInAnswersOnlyTheChallengeItWasMadeFor` · `TestASessionOfOneTenantDoesNotAnswerAnothersChallenge` · `TestAnAcceptAsksRosterWhoIsThere` · `TestASignInByTheFormForgetsTheWay` |
+| `POST /again` | `{kind, name, secret}` → `{redirect_to}`, and the other hop that ends a flow: a code by itself, of somebody this browser is signed in as here, whom the client asked with `prompt=login` -- what `/flow` says as `again`. Hydra is told that person, with `amr` `["totp"]`; nothing is minted, and this app's session is as it was. **400** for a kind that is not `totp`; **401** where `/flow` would not say `again`, for an app that is not one `/flow` offered, and for a code roster does not say was proved, one answer for every reason; **403** where this door's role in the tenant does not hold `VouchService/Verify` (§ *A door for some tenants only*), which a page reads as *a code by itself is not taken here* and answers with the ordinary sign-in. Hydra hears nothing from any of them, so the challenge is still there for the form (§ *Asked again*) | `TestSomebodySignedInHereIsAskedTheirAuthenticatorAppByItself` · `TestSomebodyWhoCameThroughAProviderIsAskedTheirAppByItself` · `TestAWrongCodeByItselfTellsHydraNobody` · `TestNobodyIsAskedACodeByItselfWhereItDoesNotHold` · `TestAnAppNobodyConfirmedIsNotAskedByItself` · `TestOnlyACodeIsAskedByItself` · `TestADoorWhoseRoleDoesNotHoldVerifyTakesNoCodeByItself` · `ts/e2e/login.spec.ts` · `docker/flow.sh` |
 | `GET /provider` | 302 to the directory this operator's `Connection` names, with the state in a cookie of the trip's own that is this host's alone (`__Host-login_state_<the state's first characters>`; bare under `--insecure-cookie`), at most eight a browser. Every other answer forgets the way the browser came in at this tenant | `TestSomebodyArrivesThroughAProvider` · `TestAProviderFlowReachesOnlyItsOwnOperator` · `TestTheRoundTripsCookieIsThisHostsAlone` · `TestTwoTripsBegunTogetherBothFinish` · `TestARoundTripThatDidNotEndInASignInForgetsTheWay` · `TestANinthCookieOfAKindDropsTheRest` |
 | `GET /callback/{tenant}/{connection}` | where a directory sends the browser back: one URL per connection, which is what is registered at that provider. **Not** in a flow: which flow it belongs to comes from the state, and the connection the path names has to be the one that flow went to. A sign-in keeps the way the browser came in at this tenant (`__Host-login_last_<tenant id>`, thirty days), and every other answer, once the flow is known, forgets it; the trip's own cookie is cleared, and no other trip's | `TestACallbackWithoutItsOwnStateIsRefused` · `TestAnAnswerIsHeldToTheRoundTripThatAskedForIt` · `TestAStrangerIsRefusedUnlessTheDeploymentEnrols` · `TestTheWaysCookieIsThisHostsAlone` · `TestARoundTripThatDidNotEndInASignInForgetsTheWay` · `TestNoAnswerSetsOneCookieTwice` |
 | `GET /consent` | a screen when `login.consent` is `ask`, a 303 when it is `skip` or Hydra remembered -- to Hydra with the claims, or carrying `login_required` when there is nobody here to read the subject as. **Always a screen for a consent that belongs to a device's flow**, which nothing before it could name the client of. **First, an audience its client is not registered for is refused**, before anything decides whether a screen is drawn: Hydra is told `invalid_target` (`consent/reject`), and a flow its client sent is a 303 to where Hydra says, the client's callback with the error, under `ask` as under `skip`; a device's flow is served the page, not sent to the issuer, and its `/flow` is 403 | `TestTheConsentScreenIsDrawnWhenTheDeploymentAsksForOne` · `TestATokenIsNotHandedOutWithoutTheClaimsItAskedFor` · `TestAConsentWhoseSubjectCannotBeReadIsRefused` · `TestADeviceIsGrantedOnAScreen` · `TestAnAudienceIsRefusedBeforeAnybodyIsAskedToAllowIt` · `docker/device.sh` |
@@ -707,7 +708,7 @@ And the rules, which are the part that is easy to get wrong and the reason
   two, and answer 413 to more (`TestAScreensAnswerIsReadToASize`).
 - **Too many tries from one address is 429.** Where the deployment counts by
   address (`login.limit.address`), `POST /session`, `POST /session/continue`,
-  `GET /provider` and `POST /device` answer **429** with `Retry-After` to an
+  `POST /again`, `GET /provider` and `POST /device` answer **429** with `Retry-After` to an
   address past its allowance, before anything is checked
   (`TestEachRoadAtTheLoginAppIsCounted`). It says nothing about anybody: it is
   not a wrong password and nothing typed needs typing again. `frontdoor.js`
@@ -748,7 +749,7 @@ because it is told `strategies.jwt.scope_claim: both` (`compose.yaml`,
 | `groups` | `groups` | the aliases of their groups that are shown to this client, in order; present and empty when none is (§ *A relying party that grants on groups*) |
 | `identities` | `identities` | every account at a provider linked to them, each `<provider>:<subject>` (`github:10667035`), in order and each once; present and empty when they have none (§ *A relying party that grants on an account*) |
 | `credentials` | `credentials` | the kinds of credential they have here that roster would ask them for -- `password`, `totp`, `webauthn` -- in order and each once; a code nobody ever verified is not among them; present and empty when there is none (§ *A relying party that asks what somebody has*) |
-| `amr` | none | what was proved **at this request**, in roster's words for it: `password`, `totp`, `webauthn`, `link`, or `connection:<name>` for a provider that said it authenticated them during this round trip; absent where nothing was. Hydra writes it from what the login was accepted with, so no scope asks for it and none withholds it (§ *Asked again*) |
+| `amr` | none | what was proved **at this request**, in roster's words for it: `password`, `totp`, `webauthn`, `link`, or `connection:<name>` for a provider that said it authenticated them during this round trip -- and `totp` alone for a code typed by itself, by somebody already signed in, at a request that asked with `prompt=login`; absent where nothing was. Hydra writes it from what the login was accepted with, so no scope asks for it and none withholds it (§ *Asked again*) |
 
 **Every claim is a copy, made when consent is answered.** The person is read
 once, at the consent hop -- of every authorization flow, the ones Hydra answers
@@ -1149,7 +1150,7 @@ trip asks as it did. `select_account` is not a request to ask again, and nor is
 `TestMaxAgeAloneOrSelectAccountAsksNobodyAgain`,
 `TestARequestThatNamesAConnectionAndAsksForASignInNowGoesStraightThereAskingAgain`).
 
-**What the login is accepted with**, at each of the three places one is:
+**What the login is accepted with**, at each of the four places one is:
 
 - **the form** (`POST /accept`): what roster said the sign-in the session is of
   proved, in its order -- `["password"]`, `["password","totp"]` -- which is
@@ -1166,7 +1167,76 @@ trip asks as it did. `select_account` is not a request to ask again, and nor is
   the provider's writes `auth_time` and this app's the moment, and one whose
   clock is further behind says nothing, which is the refusing side. One that
   says an earlier time, or none, is not said
-  (`TestAProviderIsSaidOnlyWhereItAuthenticatedThemDuringTheTrip`).
+  (`TestAProviderIsSaidOnlyWhereItAuthenticatedThemDuringTheTrip`);
+- **a code by itself** (`POST /again`, below): `["totp"]`, alone
+  (`TestSomebodySignedInHereIsAskedTheirAuthenticatorAppByItself`).
+
+**A code by itself, of somebody already signed in.** Asked to prove who they
+are again, somebody this browser is signed in as here is asked their
+authenticator app, and not the password: the owner's word of 2026-12-18, since
+people with a password and a code both required of them are expected, and the
+password typed at every sensitive act is the worse half. It is so where all of
+these hold, and only then (`login/amr.go`):
+
+- the authorization request says `prompt=login`; `max_age` alone is not it;
+- this browser holds a **finished** session of this app's, of the tenant the
+  challenge resolves to -- of an earlier challenge, which is the point;
+- roster still answers for it as that person (`MeService/Get` as them, as the
+  last hop asks);
+- they have an authenticator app somebody confirmed: a `totp` row of
+  `MeService/Get`'s `credentials` that is not `unconfirmed`.
+
+Then `/flow` says `again` -- their alias, their name where they have one, and
+each such app -- and the page draws the code first, naming them, with
+*another way* under it, which is the page as it is without `again`: the
+password where the tenant takes one, followed by the code as ever, and the
+buttons. Everywhere else is the page as it was: no session here, a half one,
+another tenant's, one roster no longer answers for, no confirmed app, no
+`prompt=login`. A request that names a connection still goes straight to it,
+and the way the browser came in last is still not followed for `prompt=login`
+(`TestNobodyIsAskedACodeByItselfWhereItDoesNotHold`,
+`TestAnAppNobodyConfirmedIsNotAskedByItself`).
+
+`POST /again` takes the code, `{kind, name, secret}`, with the challenge in
+the query as `/accept` has it, **and only for an app `/flow` offered**. A kind
+that is not `totp` is 400. Where any of the four does not hold -- the posted
+name is not one of the apps `/flow` would say, by the same answer of
+`MeService/Get` and the same rule -- it is 401, roster is asked nothing, and
+Hydra is told nothing, so the challenge is still there for the form. Roster's
+`Verify` would take a right code of an app nobody confirmed, and confirm it, as
+the account page's `/prove` asks it to; so one rule decides what is offered and
+what is taken, and confirming an app stays the account page's
+(`TestAnAppNobodyConfirmedIsNotAskedByItself`). Otherwise the app asks
+`VouchService/Verify` about the session's person, with its own key in the
+flow's tenant, and the code is proved where `totp` is in what roster answers
+was `satisfied`, whatever else the answer carries: a continuation that came
+with it, for somebody with a password left, is dropped unused and expires. Not
+proved is 401, a locked app among the reasons, as at every door; roster
+refusing the call itself is 403 (§ *A door for some tenants only*); any other
+error of roster's is this app's *not working*, 502. Proved, Hydra is told that
+person with `amr` `["totp"]`, and the page is answered `{redirect_to}`, as
+after `/accept` (`TestSomebodyWhoCameThroughAProviderIsAskedTheirAppByItself`,
+`TestAWrongCodeByItselfTellsHydraNobody`, `TestOnlyACodeIsAskedByItself`).
+`auth_time` is the moment of the accept, as Hydra stamps every one.
+
+It mints nothing: no session, no delegation, and roster's
+`date_authenticated` does not move. This app's session is as it was, what its
+sign-in proved and the challenge it was made at included, and the way the
+browser came in is not forgotten, since nobody signed in another way here.
+Wrong codes are counted by roster on the authenticator app's own row, the
+first thing presented, and enough of them lock that row for a while; a right
+code presented by itself does not clear the count, which a whole sign-in does.
+`POST /again` is counted where `login.limit.address` counts, and refused from
+another origin, as every `POST` here is.
+
+**Not built.** A security key by itself: a key signs a challenge derived from
+an attempt, and an attempt is begun by proving what begins a sign-in, so it
+takes an attempt begun for somebody a door already knows, and a decision on
+what its wrong answers are counted against. Somebody whose only factor is a key
+is drawn the page and proves the password and the key. Nor is a factor asked
+after a directory's word at an ordinary sign-in (`Vouch.Accept` answers at
+once, as before); nor `acr`, `acr_values` or `max_age` as a way to ask; nor
+that everybody have a factor, which is another issue.
 
 **The words** are roster's kinds as `VouchFactor.kind` has them --
 `password`, `totp`, `webauthn`, `link` -- and not RFC 8176's: what roster
@@ -1799,7 +1869,7 @@ Three things it deliberately does not reach:
 | | |
 | --- | --- |
 | `Credential.Set` | a tenant that turns it back on should find its people's passwords where they left them |
-| a second factor | not a way in, so a tenant's answer about ways in does not touch it: the row stays as it was. It is asked for where a password is taken; somebody who arrives through a directory is signed in on the directory's word and is asked no factor of roster's today (`Vouch.Accept`; [usage/ways-in.md](usage/ways-in.md) § *A second factor*), which is what the doors do and no rule that one is asked nowhere else (`#757`) |
+| a second factor | not a way in, so a tenant's answer about ways in does not touch it: the row stays as it was. It is asked for where a password is taken, and at a sign-in somebody who arrives through a directory is signed in on the directory's word and asked no factor of roster's (`Vouch.Accept`; [usage/ways-in.md](usage/ways-in.md) § *A second factor*). Asked to prove who they are again, somebody already signed in here is asked their authenticator app by itself, whichever way they came in -- in a tenant with no passwords as in any other (§ *Asked again*, `#757`) |
 | another tenant | it is one row's setting, read through the wall on a call that was reading that row anyway |
 
 **Unset is yes.** The field carries presence where everything around it does not,
@@ -2157,8 +2227,9 @@ role of the holder each tenant nominated. `cli.LoginResolving` and
 `cli.LoginMethods` are the Login App's two lists exactly, and each is what it
 calls there and no more: what the tenant a name resolved to is called
 (`TenantService/Get`) is read as that tenant's nominee and is the role's, so the
-key reads no tenant's row as itself; and the role holds neither `Verify`, since
-the app checks a password with `Delegate`, nor `Watch`, which is the key's
+key reads no tenant's row as itself; the role holds `Verify` for one call, a
+code of somebody already signed in asked by itself, since every sign-in checks
+its secret with `Delegate`; and not `Watch`, which is the key's
 (`TestTheProvisionedKeyIsNarrowerThanTheRole`,
 `TestTheLoginAppsKeyReadsATenantAsWhoThatTenantNominated`). A Login App told
 which tenants it serves is the exception, and the next section is it: its key
@@ -2166,7 +2237,7 @@ holds nothing, and the role holds `WhoseHost` and `Watch` as well.
 
 | | |
 | --- | --- |
-| `/roster.VouchService/Verify` | checking a password |
+| `/roster.VouchService/Verify` | checking a password, or a code, with nothing handed back to act with: the Login App's role holds it for a code asked by itself of somebody already signed in |
 | `/roster.VouchService/Delegate` | checking one **and** getting a credential to act for that person. A separate grant on purpose: an app that only signs people in never needs it |
 | `/roster.VouchService/Accept` | a front door that verified a provider's token, exchanging the claim for a delegation |
 | `/roster.DelegationService/Revoke` | ending one when somebody signs out |
@@ -2243,6 +2314,24 @@ above). A tenant added to the list is heard from the next start.
 so under `enrolling` or `domains` the list carries `HolderService/Add` --
 `ROSTER_LOGIN_ENROL=domains roster login methods --tenants` where the box's own
 file says otherwise.
+
+**Such a door holds the role it was installed with.** `roster login provision`
+rewrites the inside door's role at every start; `roster app install` leaves a
+role that is there as the tenant has it. So where a release's `roster login
+methods --tenants` lists more than the one the door was installed with did, the
+role is widened by hand -- for the release that added `VouchService/Verify`, a
+code asked by itself of somebody already signed in (§ *Asked again*;
+`TestADoorForOneTenantIsInstalledAsTheManualSays` installs a door with the
+list before it and runs this):
+
+```sh
+roster --as admin role widen @guests/outside-app '{"methods":["/roster.VouchService/Verify"]}'
+```
+
+Until it is, nobody is stuck: `POST /again` is refused there as not allowed,
+answers 403 and says so in the log, and the page draws the ordinary sign-in
+under *a code by itself is not taken here*
+(`TestADoorWhoseRoleDoesNotHoldVerifyTakesNoCodeByItself`).
 
 **What it must not do.** Run `roster login provision`: that mints the key named
 `login-app` on the holder `login-app` again -- the inside door's, rotated away --

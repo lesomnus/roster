@@ -29,7 +29,9 @@ const port = (): { port?: number; strictPort?: boolean } => {
 // for a change to a label.
 //
 // So the middleware below is the app, made up: a password in a map, two people,
-// one of them with a second factor, two providers. It answers the same three
+// one of them with a second factor, two providers -- and one flow,
+// `login_challenge=again`, in which a client asked the one with a second factor,
+// already signed in, to prove who they are again. It answers the same three
 // status codes `frontdoor` does, because that is the part a page can get wrong.
 //
 // The one hop it cannot have is the trip to a directory, which leaves this
@@ -195,6 +197,14 @@ const sandbox = (): Connect.NextHandleFunction => async (req, res, next) => {
 				scope: ['openid', 'profile', 'email'],
 				providers: url.searchParams.has('consent_challenge') ? [] : providers,
 				password: !url.searchParams.has('consent_challenge'),
+
+				// The one made-up flow that asks a code by itself: a client sent
+				// `prompt=login`, and this browser is signed in already as frank,
+				// whose authenticator app is confirmed. `login_challenge=again`
+				// draws that screen with nothing behind it.
+				...(url.searchParams.get('login_challenge') === 'again'
+					? { again: { alias: 'frank', name: 'Frank Example', factors: [{ kind: 'totp', name: 'phone' }] } }
+					: {}),
 			})
 
 		case 'GET /provider': {
@@ -260,6 +270,35 @@ const sandbox = (): Connect.NextHandleFunction => async (req, res, next) => {
 			res.statusCode = 204
 
 			return res.end()
+		}
+
+		case 'POST /again': {
+			// A code by itself, of somebody already signed in: frank's, the
+			// only one `/flow` says is asked so. A kind that is not a code is
+			// 400 and a wrong code 401, as the real one answers; a right one is
+			// told where to go, as `/accept` is. And `999999` is the 403 of a
+			// door whose role does not hold `VouchService/Verify`, so the page
+			// that answers it can be drawn as well.
+			const v = JSON.parse((await body(req)) || '{}') as { kind?: string; secret?: string }
+			if (v.kind !== 'totp') {
+				res.statusCode = 400
+
+				return res.end('no')
+			}
+			if ((v.secret ?? '').trim() === '999999') {
+				res.statusCode = 403
+
+				return res.end('a code by itself is not taken here')
+			}
+			if ((v.secret ?? '').trim() !== people[1]?.factor) {
+				res.statusCode = 401
+
+				return res.end('no')
+			}
+			at.who = 'frank'
+			at.proved = ['totp']
+
+			return json(res, 200, { redirect_to: '/consent?consent_challenge=sandbox' })
 		}
 
 		case 'POST /accept': {

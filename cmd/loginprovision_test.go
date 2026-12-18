@@ -244,10 +244,10 @@ func TestTheProvisionedRoleAllowsWhatThePolicyAsksFor(t *testing.T) {
 // had just resolved to -- and held unnarrowed, that read any tenant's whole row,
 // by identifier or by alias, fronted or not: its name, its labels, its
 // configuration, whether it is held or closing. The app reads that row narrowed
-// to the tenant now, so it is the role's. And the role held two the app never
-// calls in a tenant: `VouchService/Verify`, where a front door checks a
-// password with `Delegate`, and `SyncService/Watch`, which is one stream opened
-// by the key as itself.
+// to the tenant now, so it is the role's. And the role held `SyncService/Watch`,
+// which is one stream opened by the key as itself and in no tenant. It holds
+// `VouchService/Verify`, in a tenant and not as the key: the code of somebody
+// already signed in, asked by itself (#757).
 func TestTheProvisionedKeyIsNarrowerThanTheRole(t *testing.T) {
 	x := require.New(t)
 
@@ -267,7 +267,7 @@ func TestTheProvisionedKeyIsNarrowerThanTheRole(t *testing.T) {
 	x.Greater(len(role), len(key))
 	x.Contains(role, "/roster.TenantService/Get", "what a tenant is called is read as the holder it nominated")
 	x.Contains(role, "/roster.VouchService/Delegate")
-	x.NotContains(role, "/roster.VouchService/Verify", "nothing in a flow calls it: a password is checked with `Delegate`")
+	x.Contains(role, "/roster.VouchService/Verify", "a code asked by itself, of somebody already signed in, is checked in the flow's tenant")
 	x.NotContains(role, "/roster.SyncService/Watch", "the stream is the key's as itself, and is opened in no tenant")
 }
 

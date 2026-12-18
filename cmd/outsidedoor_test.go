@@ -2,6 +2,7 @@ package cmd_test
 
 import (
 	"context"
+	"slices"
 
 	"strings"
 	"testing"
@@ -30,6 +31,11 @@ import (
 // key that holds nothing as itself and a nominee in that one tenant who may
 // ask whose a name is and hear its sign-outs, about that tenant alone.
 //
+// And the role such a door was installed with is widened by hand, with the
+// command the manual gives, when a release's list holds more: installed here
+// with the list of the release before `VouchService/Verify` was on it, it
+// holds this release's list once widened.
+//
 // What a door like that asks as the nominee, `FrontService/WhoseHost` and
 // `SyncService/Watch`, is what its key asked as itself before; that a role a
 // tenant holds can name both, and that a stream opened as the nominee carries
@@ -45,7 +51,12 @@ func TestADoorForOneTenantIsInstalledAsTheManualSays(t *testing.T) {
 	x.Contains(methods, app.FrontService_WhoseHost_FullMethodName)
 	x.Contains(methods, app.SyncService_Watch_FullMethodName)
 
-	_, said, err := boxRun(t, at(b.c, "admin"), "", "app", "install", "--tenant", "newco", "--allow", strings.Join(methods, ","), "outside")
+	x.Contains(methods, app.VouchService_Verify_FullMethodName)
+	before := slices.DeleteFunc(slices.Clone(methods), func(m string) bool { return m == app.VouchService_Verify_FullMethodName })
+
+	_, said, err := boxRun(t, at(b.c, "admin"), "", "app", "install", "--tenant", "newco", "--allow", strings.Join(before, ","), "outside")
+	x.NoError(err, said)
+	_, said, err = boxRun(t, at(b.c, "admin"), "", "role", "widen", "@newco/outside-app", `{"methods":["/roster.VouchService/Verify"]}`)
 	x.NoError(err, said)
 	token, said, err := boxRun(t, at(b.c, "admin"), "", "control", "key", "add", "--narrowed", "outside")
 	x.NoError(err, said)

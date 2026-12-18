@@ -405,6 +405,63 @@ printf '%s' "${again}" | grep -q '"amr"' \
 	&& die "a flow Hydra skipped says something was proved: ${again}"
 step "  and says nothing was proved" "no amr"
 
+# Asked to prove who she is again, by a client that sends `prompt=login`: the
+# same browser, signed in at the Login App with the password and the code a
+# moment ago, is asked the code by itself (`login/amr.go`, #757). `/flow` says
+# `again`, a code at `/again` tells Hydra her, and the ID token that comes back
+# says `["totp"]` and a later `auth_time` than the first one's.
+if [ "${FACTOR:-}" = "totp" ]; then
+	# A second apart at least, so that a later `auth_time` is one: Hydra
+	# stamps it in seconds.
+	sleep 1
+
+	plain="${authorize}"
+	authorize="${plain}&prompt=login"
+	begin
+	authorize="${plain}"
+	[ "${began}" = "200" ] || die "a client that asked her to prove it again was not drawn the page (${began})"
+
+	asked=$(c "${LOGIN}/flow?login_challenge=${challenge}")
+	printf '%s' "${asked}" | grep -q '"again":{' || die "/flow did not say she is asked her code by itself: ${asked}"
+	printf '%s' "${asked}" | grep -q '"alias":"'"${SEED_USER}"'"' || die "/flow's again is not about ${SEED_USER}: ${asked}"
+	app=$(printf '%s' "${asked}" | sed -n 's/.*"factors":\[{"kind":"totp","name":"\([^"]*\)"}.*/\1/p')
+	step "asked again, /flow says" "again, ${SEED_USER}"
+
+	# The step after the one the sign-in spent, which roster takes inside its
+	# window: a step that has been spent does not work twice.
+	to=$(c -X POST "${LOGIN}/again?login_challenge=${challenge}" \
+		-H 'content-type: application/json' \
+		-d "$(printf '{"kind":"totp","name":"%s","secret":"%s"}' "${app}" "$(oathtool --totp -b -N '+30 seconds' "${seed}")")" \
+		| sed 's/.*"redirect_to":"//; s/".*//; s|\\u0026|\&|g' | fix)
+	case "${to}" in http*) ;; *) die "a code by itself was not taken: ${to}";; esac
+	step "  a code by itself" "taken"
+
+	l="${to}"
+	for _ in 1 2 3 4 5; do
+		case "${l}" in "${CALLBACK}"*) break ;; esac
+		l=$(c -o /dev/null -D - "${l}" | loc | fix)
+	done
+	case "${l}" in
+	"${CALLBACK}"*) ;;
+	*) die "asking again did not reach the callback: ${l}" ;;
+	esac
+	grant=$(printf '%s' "${l}" | sed 's/.*[?&]code=//; s/&.*//')
+	[ -n "${grant}" ] || die "asking again handed back no code: ${l}"
+	proved_again=$(c -X POST "${ISSUER}/oauth2/token" \
+		-d grant_type=authorization_code -d "code=${grant}" \
+		-d "redirect_uri=${CALLBACK}" -u "${OAUTH_CLIENT}:${CLIENT_SECRET}" \
+		| sed 's/.*"id_token":"//; s/".*//' | payload)
+	printf '%s' "${proved_again}" | grep -qF '"amr":["totp"]' \
+		|| die "the id_token of a code by itself does not say [\"totp\"]: ${proved_again}"
+	printf '%s' "${proved_again}" | grep -q '"sub":"'"${sub}"'"' \
+		|| die "the id_token of a code by itself names somebody else: ${proved_again}"
+	first_at=$(printf '%s' "${claims}" | sed -n 's/.*"auth_time":\([0-9]*\).*/\1/p')
+	again_at=$(printf '%s' "${proved_again}" | sed -n 's/.*"auth_time":\([0-9]*\).*/\1/p')
+	[ -n "${first_at}" ] && [ -n "${again_at}" ] && [ "${again_at}" -gt "${first_at}" ] \
+		|| die "the auth_time of a code by itself (${again_at}) is not later than the sign-in's (${first_at})"
+	step "  and what it proved" '["totp"], a later auth_time'
+fi
+
 # And a browser Hydra remembers that **this app** does not: its own cookie gone,
 # which is what a restart under a seal key made at start does to every browser
 # at once, and what a cleared cookie does to one. Hydra still skips the form, and

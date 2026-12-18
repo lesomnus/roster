@@ -684,9 +684,20 @@ a round trip to a provider asks the provider to authenticate them again where
 that provider takes such a request.
 
 **What it reads**: `amr` in the ID token that comes back, and whether it holds
-what the product wanted -- `password`, `password` and `totp`, or
-`connection:<name>` for a provider that said it asked them during the round
-trip. The product holds the act to it, for the person whose `sub` it is.
+what the product wanted. Each answer says what was proved at that request:
+
+- `["totp"]` -- a code from their authenticator app, typed now by somebody
+  whose session at the issuer stood. Somebody already signed in there who has
+  an app is asked for it by itself, and not for the password again;
+- `["password","totp"]` -- or `["password"]` for somebody with no app: the
+  whole sign-in again, at the form;
+- `["connection:<name>"]` -- a directory that says it asked them during the
+  round trip.
+
+The product holds the act to it, **for the person whose `sub` it is**: it
+compares `sub` with whoever it has signed in, as it would for any of these, so
+that a browser that came back as somebody else does not act for the one who
+asked.
 
 **No `amr` means nothing was proved at that request.** Somebody whose only way
 in is a provider that takes no request to ask again -- Google's, GitHub's --
