@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 
 import { asked, SetUp } from '#lib/setup.js'
+import * as recovery from '#lib/recovery.js'
 
 /**
  * The sign-in, for every page of roster's that draws one.
@@ -47,6 +48,11 @@ import { asked, SetUp } from '#lib/setup.js'
  * authenticator app may be set up to finish the attempt. The page sets it up in
  * place of the second form, with a QR code it makes itself (`#lib/setup.tsx`): the seed
  * is in the address, and goes nowhere but here.
+ *
+ * And where the factors offered end in `recovery` -- the tenant lets its people
+ * keep recovery codes and this person has a set -- one quiet control under the
+ * code's form swaps its field for one that takes a recovery code, sent with
+ * that kind and answered as a code is (`#lib/recovery.tsx`).
  */
 
 const json = (body: unknown): RequestInit => ({
@@ -305,6 +311,7 @@ export function SignIn(props: SignInProps): React.ReactNode {
 	const [note, setNote] = useState<string | null>(null)
 	const [routed, setRouted] = useState<{ said: string; connection: string } | null>(null)
 	const [limited, setLimited] = useState<string | null>(null)
+	const [byCode, setByCode] = useState(false)
 	const brand = props.brand
 	const at = props.at ?? ((p: string) => p)
 	const request = props.request ?? fetch
@@ -316,6 +323,7 @@ export function SignIn(props: SignInProps): React.ReactNode {
 		setRouted(null)
 		setLimited(null)
 		setSetup(null)
+		setByCode(false)
 		// An address where what was typed has an `@`, which no alias does, and
 		// an alias where it has none: the manual tells a person they may sign in
 		// by a proved address (`docs/usage/ways-in.md`), and sent as an alias one
@@ -368,6 +376,7 @@ export function SignIn(props: SignInProps): React.ReactNode {
 			setBad(true)
 			setStep(null)
 			setSetup(null)
+			setByCode(false)
 		})
 	}
 
@@ -408,6 +417,16 @@ export function SignIn(props: SignInProps): React.ReactNode {
 		const totp = step?.factors.find((v) => v.kind === 'totp')
 		if (totp === undefined) return
 		proceed(totp, String(f.get('code') ?? ''))
+	}
+
+	// A recovery code, in place of the app's: the kind `recovery`, whose one
+	// row has no name.
+	const withCode = (e: React.FormEvent<HTMLFormElement>): void => {
+		e.preventDefault()
+		const f = new FormData(e.currentTarget)
+		const kept = step?.factors.find((v) => v.kind === 'recovery')
+		if (kept === undefined) return
+		proceed(kept, String(f.get(recovery.input.name) ?? ''))
 	}
 
 	const withKey = (f: Factor): void => {
@@ -527,7 +546,18 @@ export function SignIn(props: SignInProps): React.ReactNode {
 				</>
 			)}
 
-			{mode === 'in' && step !== null && (
+			{mode === 'in' && step !== null && byCode && (
+				<Form onSubmit={withCode}>
+					<p className="note">{recovery.asked}</p>
+					<Field label="recovery code" {...recovery.input} autoFocus />
+					<Button type="submit">continue</Button>
+					<Button type="button" className="link" onClick={() => setByCode(false)}>
+						{step.factors.some((f) => f.kind === 'totp') ? recovery.back : recovery.backToKey}
+					</Button>
+				</Form>
+			)}
+
+			{mode === 'in' && step !== null && !byCode && (
 				<>
 					{step.factors.some((f) => f.kind === 'webauthn') && (
 						<section className="providers">
@@ -546,6 +576,11 @@ export function SignIn(props: SignInProps): React.ReactNode {
 							<Field label="code" name="code" inputMode="numeric" autoComplete="one-time-code" autoFocus />
 							<Button type="submit">continue</Button>
 						</Form>
+					)}
+					{step.factors.some((f) => f.kind === 'recovery') && (
+						<Button type="button" className="link" onClick={() => setByCode(true)}>
+							{recovery.use}
+						</Button>
 					)}
 					{step.factors.length === 0 && (step.enrol ?? []).includes('totp') && setup === null && (
 						<section className="set-up">

@@ -1204,6 +1204,7 @@ const credentialLabels: Readonly<Record<string, string>> = {
 	password: 'Password',
 	totp: 'TOTP',
 	webauthn: 'Security key',
+	recovery: 'Recovery codes',
 }
 
 const signInMethodIcons: Readonly<Record<string, string>> = {

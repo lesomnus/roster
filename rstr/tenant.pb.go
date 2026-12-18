@@ -491,18 +491,19 @@ func (b0 Tenant_builder) Build() *Tenant {
 // So a setting only goes here if roster **acts on it**. A page reading one is
 // drawing what is true, not being told what to draw.
 type TenantConfig struct {
-	state                   protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Password     bool                   `protobuf:"varint,1,opt,name=password"`
-	xxx_hidden_FrontDoor    string                 `protobuf:"bytes,2,opt,name=front_door,json=frontDoor"`
-	xxx_hidden_Profile      *TenantProfile         `protobuf:"bytes,3,opt,name=profile"`
-	xxx_hidden_Leave        bool                   `protobuf:"varint,4,opt,name=leave"`
-	xxx_hidden_Enrol        TenantEnrol            `protobuf:"varint,5,opt,name=enrol,enum=roster.TenantEnrol"`
-	xxx_hidden_RoutedOnly   bool                   `protobuf:"varint,6,opt,name=routed_only,json=routedOnly"`
-	xxx_hidden_SecondFactor bool                   `protobuf:"varint,7,opt,name=second_factor,json=secondFactor"`
-	XXX_raceDetectHookData  protoimpl.RaceDetectHookData
-	XXX_presence            [1]uint32
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	state                    protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Password      bool                   `protobuf:"varint,1,opt,name=password"`
+	xxx_hidden_FrontDoor     string                 `protobuf:"bytes,2,opt,name=front_door,json=frontDoor"`
+	xxx_hidden_Profile       *TenantProfile         `protobuf:"bytes,3,opt,name=profile"`
+	xxx_hidden_Leave         bool                   `protobuf:"varint,4,opt,name=leave"`
+	xxx_hidden_Enrol         TenantEnrol            `protobuf:"varint,5,opt,name=enrol,enum=roster.TenantEnrol"`
+	xxx_hidden_RoutedOnly    bool                   `protobuf:"varint,6,opt,name=routed_only,json=routedOnly"`
+	xxx_hidden_SecondFactor  bool                   `protobuf:"varint,7,opt,name=second_factor,json=secondFactor"`
+	xxx_hidden_RecoveryCodes bool                   `protobuf:"varint,8,opt,name=recovery_codes,json=recoveryCodes"`
+	XXX_raceDetectHookData   protoimpl.RaceDetectHookData
+	XXX_presence             [1]uint32
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *TenantConfig) Reset() {
@@ -579,9 +580,16 @@ func (x *TenantConfig) GetSecondFactor() bool {
 	return false
 }
 
+func (x *TenantConfig) GetRecoveryCodes() bool {
+	if x != nil {
+		return x.xxx_hidden_RecoveryCodes
+	}
+	return false
+}
+
 func (x *TenantConfig) SetPassword(v bool) {
 	x.xxx_hidden_Password = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 8)
 }
 
 func (x *TenantConfig) SetFrontDoor(v string) {
@@ -606,6 +614,10 @@ func (x *TenantConfig) SetRoutedOnly(v bool) {
 
 func (x *TenantConfig) SetSecondFactor(v bool) {
 	x.xxx_hidden_SecondFactor = v
+}
+
+func (x *TenantConfig) SetRecoveryCodes(v bool) {
+	x.xxx_hidden_RecoveryCodes = v
 }
 
 func (x *TenantConfig) HasPassword() bool {
@@ -810,6 +822,42 @@ type TenantConfig_builder struct {
 	// work: turned on in a deployment that holds no `vouch.keys`, nobody could
 	// set an app up and everybody with a password would be shut out.
 	SecondFactor bool
+	// Whether this tenant's people may keep recovery codes: a set of ten, each
+	// good once in place of a second factor.
+	//
+	// **Unset is no.** Apart from `second_factor` and beside it: a tenant may
+	// ask for a factor and offer no codes, or offer codes where a factor is each
+	// person's own choice.
+	//
+	// # What it lets a person do
+	//
+	// Make a set for themselves (`CredentialService.Enrol`, kind `recovery`),
+	// from a sign-in a few minutes old and only beside a second factor of their
+	// own; and, at the second form of a sign-in, give one code where that
+	// factor is asked. A code stands where every second factor of theirs would,
+	// so a password and a code finish a sign-in, here and under
+	// `second_factor`. It is spent by being used, and a wrong one is counted as
+	// a wrong code is.
+	//
+	// # What it does not do
+	//
+	// Begin a sign-in, or finish one by itself: a code is offered only beside a
+	// second factor still to prove, after what began the attempt, and is no
+	// answer where somebody is asked to prove who they are again. Take anything
+	// off: the lost app stays until its person, or whoever administers them,
+	// takes it off. And turning it off ends nothing stored: the codes somebody
+	// made stay on their row, and are neither offered nor taken while the
+	// tenant does not say it.
+	//
+	// # Why roster holds it
+	//
+	// A person whose phone is lost has no way in but an administrator taking
+	// the factor off, which whoever runs an app for the public cannot do for
+	// each of its people. It is read at each step, never taken from a caller,
+	// as `second_factor` is: a fact roster acts on. And refused where it could
+	// not work, as that one is and for its reason: a deployment that holds no
+	// `vouch.keys` has nothing to keep a set under.
+	RecoveryCodes bool
 }
 
 func (b0 TenantConfig_builder) Build() *TenantConfig {
@@ -817,7 +865,7 @@ func (b0 TenantConfig_builder) Build() *TenantConfig {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Password != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 8)
 		x.xxx_hidden_Password = *b.Password
 	}
 	x.xxx_hidden_FrontDoor = b.FrontDoor
@@ -826,6 +874,7 @@ func (b0 TenantConfig_builder) Build() *TenantConfig {
 	x.xxx_hidden_Enrol = b.Enrol
 	x.xxx_hidden_RoutedOnly = b.RoutedOnly
 	x.xxx_hidden_SecondFactor = b.SecondFactor
+	x.xxx_hidden_RecoveryCodes = b.RecoveryCodes
 	return m0
 }
 
@@ -955,7 +1004,7 @@ const file_roster_payday_tenant_proto_rawDesc = "" +
 	"\x04\n" +
 	"\x02id\x1a\x05\n" +
 	"\x03ref \x14(dB\x02\n" +
-	"\x00H\x01\x1a\x00\"\x88\x02\n" +
+	"\x00H\x01\x1a\x00\"\xaf\x02\n" +
 	"\fTenantConfig\x12!\n" +
 	"\bpassword\x18\x01 \x01(\bB\x05\xaa\x01\x02\b\x01R\bpassword\x12\x1d\n" +
 	"\n" +
@@ -965,7 +1014,8 @@ const file_roster_payday_tenant_proto_rawDesc = "" +
 	"\x05enrol\x18\x05 \x01(\x0e2\x13.roster.TenantEnrolR\x05enrol\x12\x1f\n" +
 	"\vrouted_only\x18\x06 \x01(\bR\n" +
 	"routedOnly\x12#\n" +
-	"\rsecond_factor\x18\a \x01(\bR\fsecondFactor\"M\n" +
+	"\rsecond_factor\x18\a \x01(\bR\fsecondFactor\x12%\n" +
+	"\x0erecovery_codes\x18\b \x01(\bR\rrecoveryCodes\"M\n" +
 	"\rTenantProfile\x12\x12\n" +
 	"\x04fill\x18\x01 \x01(\bR\x04fill\x12(\n" +
 	"\x10slack_secret_ref\x18\x02 \x01(\tR\x0eslackSecretRef*\x96\x01\n" +

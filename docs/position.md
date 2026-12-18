@@ -321,8 +321,10 @@ reason: every door gates on `ok`, and a rule a door kept would be kept by that
 door alone. Held in a Login App, it left the account page -- where a password
 is changed and an account at a provider linked -- a door a password opens. So
 where a tenant says it, an attempt a password or a recovery link began is not
-`ok` until a second factor is proved beside it, and somebody who has none sets
-an authenticator app up as a step of that attempt
+`ok` until a second factor is proved beside it -- or a recovery code, where the
+tenant lets its people keep them, which stands where theirs would
+([login.md](login.md#recovery-codes)) -- and somebody who has none sets an
+authenticator app up as a step of that attempt
 ([login.md](login.md#a-tenant-that-asks-for-a-second-factor)).
 
 roster answers **what factors somebody has**, which is a fact about a person and

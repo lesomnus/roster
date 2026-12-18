@@ -52,7 +52,7 @@ const port = (): { port?: number; strictPort?: boolean } => {
 // `scripts/hydra.sh` against both.
 
 /** Somebody to sign in as, and what it takes. */
-const people = [
+const people: { alias: string; password: string; factor: string; setUp: boolean; codes?: string[] }[] = [
 	{ alias: 'erin', password: 'correct horse battery staple', factor: '', setUp: false },
 	{ alias: 'frank', password: 'correct horse battery staple', factor: '123456', setUp: false },
 
@@ -60,6 +60,13 @@ const people = [
 	// `enrol`, `/session/enrol` answers a made-up seed, and `123456` is its
 	// first code.
 	{ alias: 'grace', password: 'correct horse battery staple', factor: '123456', setUp: true },
+
+	// An authenticator app and recovery codes kept beside it: the second form
+	// is offered both, the codes last, and each code here is good once.
+	{
+		alias: 'heidi', password: 'correct horse battery staple', factor: '123456', setUp: false,
+		codes: ['abcde-fghij', 'klmno-pqrst'],
+	},
 ]
 
 /**
@@ -171,7 +178,7 @@ const sandbox = (): Connect.NextHandleFunction => async (req, res, next) => {
 	const whole = (): boolean => {
 		const p = people.find((v) => v.alias === at.who)
 
-		return p !== undefined && (p.factor === '' || at.proved.includes('totp'))
+		return p !== undefined && (p.factor === '' || at.proved.includes('totp') || at.proved.includes('recovery'))
 	}
 
 	// Every screen is the same page: vite serves `index.html` at the root, and
@@ -267,7 +274,10 @@ const sandbox = (): Connect.NextHandleFunction => async (req, res, next) => {
 				return json(res, 200, { satisfied: ['password'], available: [], factors: [], enrol: ['totp'] })
 			}
 
-			return json(res, 200, { satisfied: ['password'], factors: [{ kind: 'totp', name: '' }] })
+			const factors = [{ kind: 'totp', name: '' }]
+			if ((p.codes ?? []).length > 0) factors.push({ kind: 'recovery', name: '' })
+
+			return json(res, 200, { satisfied: ['password'], factors })
 		}
 
 		case 'POST /session/enrol': {
@@ -288,8 +298,24 @@ const sandbox = (): Connect.NextHandleFunction => async (req, res, next) => {
 		}
 
 		case 'POST /session/continue': {
-			const v = JSON.parse((await body(req)) || '{}') as { secret?: string }
+			const v = JSON.parse((await body(req)) || '{}') as { kind?: string; secret?: string }
 			const p = people.find((x) => x.alias === at.who)
+			if (v.kind === 'recovery') {
+				// Case, hyphens and spaces are not part of a code, and one
+				// taken is struck: the rule the real one keeps.
+				const typed = (v.secret ?? '').toLowerCase().replace(/[\s-]/g, '')
+				const i = (p?.codes ?? []).findIndex((c) => c.replace('-', '') === typed)
+				if (p === undefined || !at.proved.includes('password') || i < 0) {
+					res.statusCode = 401
+
+					return res.end('no')
+				}
+				p.codes?.splice(i, 1)
+				at.proved.push('recovery')
+				res.statusCode = 204
+
+				return res.end()
+			}
 			if (p === undefined || (p.setUp && at.enrolled !== true) || p.factor !== (v.secret ?? '').trim()) {
 				res.statusCode = 401
 

@@ -1022,7 +1022,7 @@ the portal that asked delivers it as any other
 ## A second factor
 
 ```
-CredentialService.Enrol { ref: …, kind: "totp" | "webauthn", name: "phone" }
+CredentialService.Enrol { ref: …, kind: "totp" | "webauthn" | "recovery", name: "phone" }
 VouchService.Verify     { who: …, kind: "totp", secret: "123456" }
 ```
 
@@ -1121,6 +1121,39 @@ Not held: an invitation (§ *An invitation*), a directory's word, a key.
 Turning it on in a deployment with no `vouch.keys` is refused, naming both.
 [login.md](../login.md) § *A tenant that asks for a second factor* is the
 whole of it, with the two habits it asks of whoever runs the tenant.
+
+**A tenant may let its people keep recovery codes.** Where
+`config.recovery_codes` is set, somebody with a second factor of their own --
+an authenticator app they confirmed, or a security key -- may make **a set** of
+ten **recovery codes**, each good once in place of that factor, for the day
+the phone is lost. They make it themselves, at the account page a moment after
+signing in there; nobody else can make anybody's, and nobody can read one
+back.
+
+```
+CredentialService.Enrol { ref: <yourself>, kind: "recovery" } -> { codes: ["abcde-fghij", … ten] }
+```
+
+The ten are shown **once**: keep them somewhere apart from the phone, on paper
+or in a password manager. At the second form of any sign-in -- the Login App's
+page, the account page, either console -- *use a recovery code* swaps the
+code's field for one that takes a recovery code; case, hyphens and spaces do
+not matter. A right one signs you in in place of the app, and is spent; a
+wrong one is a wrong code.
+
+```
+VouchService.Continue { continuation: "vc_…", kind: "recovery", secret: "abcde-fghij" } -> ok, satisfied: ["password", "recovery"]
+```
+
+A code is offered only beside a factor still to prove, after the password, and
+never by itself: it is not a way in, and an app that asks you to prove who you
+are again asks the app, not a code. A token says `recovery` in `amr`, so an app
+can tell. **Make a new set** whenever you have used some or think they are
+seen: it ends the old one. Using one takes nothing off: take the lost app off
+at the account page and set up another. And where the app was lost **with**
+the codes, take the codes away too -- yourself from a fresh sign-in, or
+whoever administers you -- since taking a factor off leaves them standing.
+[login.md](../login.md) § *Recovery codes* is the whole of it.
 
 **At a sign-in, a directory's word is followed by no factor of roster's.**
 Somebody who arrives through a provider is signed in on the directory's word,

@@ -12,8 +12,8 @@ import { expect, test, type Page } from '@playwright/test'
 // its first run.
 //
 // And it needs nothing stood up, because `ts/vite.login.ts` is the app made up:
-// three people, one of them with a second factor and one asked to set one up,
-// two providers, and the same
+// four people, one of them with a second factor, one asked to set one up and
+// one with recovery codes beside an app, two providers, and the same
 // three status codes `frontdoor` answers. What that fake cannot check is anything about roster or
 // Hydra, and nothing here tries to -- `login/login_test.go` and
 // `scripts/hydra.sh` are where that lives. This checks the **page**: that the
@@ -113,6 +113,30 @@ test('somebody with no second factor where one is asked for sets an app up in th
 
 	// The QR code was made here: the seed went to no other origin.
 	expect(away).toEqual([])
+})
+
+// Recovery codes kept beside an app (#760): heidi's second form offers the
+// codes last, under the code's form, as one quiet control that swaps the field
+// for one that takes a code; a right one finishes the sign-in.
+test('a recovery code is taken in place of the app where the answer offers one', async ({ page }) => {
+	await begin(page)
+	await first(page, 'heidi')
+
+	await expect(page.locator('input[name=code]')).toBeVisible()
+	const use = page.getByRole('button', { name: 'use a recovery code' })
+	await expect(use).toBeVisible()
+	await use.click()
+
+	const kept = page.locator('input[name=recovery]')
+	await expect(kept).toBeVisible()
+	await expect(kept).toHaveAttribute('autocomplete', 'off')
+	await expect(kept).toHaveAttribute('autocapitalize', 'none')
+	await expect(kept).toHaveAttribute('spellcheck', 'false')
+	await expect(page.locator('input[name=code]')).toHaveCount(0)
+
+	await kept.fill('ABCDE FGHIJ')
+	await page.locator('form button[type=submit]', { hasText: 'continue' }).click()
+	await expect(page.getByRole('button', { name: 'allow' })).toBeVisible()
 })
 
 // Asked to prove who they are again, somebody already signed in is asked their

@@ -413,6 +413,43 @@ message TenantConfig {
   // work: turned on in a deployment that holds no `vouch.keys`, nobody could
   // set an app up and everybody with a password would be shut out.
   bool second_factor = 7;
+
+  // Whether this tenant's people may keep recovery codes: a set of ten, each
+  // good once in place of a second factor.
+  //
+  // **Unset is no.** Apart from `second_factor` and beside it: a tenant may
+  // ask for a factor and offer no codes, or offer codes where a factor is each
+  // person's own choice.
+  //
+  // # What it lets a person do
+  //
+  // Make a set for themselves (`CredentialService.Enrol`, kind `recovery`),
+  // from a sign-in a few minutes old and only beside a second factor of their
+  // own; and, at the second form of a sign-in, give one code where that
+  // factor is asked. A code stands where every second factor of theirs would,
+  // so a password and a code finish a sign-in, here and under
+  // `second_factor`. It is spent by being used, and a wrong one is counted as
+  // a wrong code is.
+  //
+  // # What it does not do
+  //
+  // Begin a sign-in, or finish one by itself: a code is offered only beside a
+  // second factor still to prove, after what began the attempt, and is no
+  // answer where somebody is asked to prove who they are again. Take anything
+  // off: the lost app stays until its person, or whoever administers them,
+  // takes it off. And turning it off ends nothing stored: the codes somebody
+  // made stay on their row, and are neither offered nor taken while the
+  // tenant does not say it.
+  //
+  // # Why roster holds it
+  //
+  // A person whose phone is lost has no way in but an administrator taking
+  // the factor off, which whoever runs an app for the public cannot do for
+  // each of its people. It is read at each step, never taken from a caller,
+  // as `second_factor` is: a fact roster acts on. And refused where it could
+  // not work, as that one is and for its reason: a deployment that holds no
+  // `vouch.keys` has nothing to keep a set under.
+  bool recovery_codes = 8;
 }
 
 // TenantProfile is how a tenant's profiles are filled at a sign-in.

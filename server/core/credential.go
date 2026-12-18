@@ -756,13 +756,149 @@ func (s coreCredential) enrol(ctx context.Context, ref *app.HolderRef, kind, nam
 
 // Enrol makes a second factor and answers with it once -- the write `Vouch.Enrol`
 // was, on the entity it writes a row to, named by a reference. See [coreCredential.enrol].
+// A set of recovery codes is [coreCredential.recovery].
 func (s coreCredential) Enrol(ctx context.Context, req *app.CredentialEnrolRequest) (*app.CredentialEnrolResponse, error) {
+	if req.GetKind() == vouch.KindRecovery {
+		return s.recovery(ctx, req)
+	}
+
 	seed, uri, err := s.enrol(ctx, req.GetHolder(), req.GetKind(), req.GetName(), req.GetIssuer(), req.GetAttestation())
 	if err != nil {
 		return nil, err
 	}
 
 	return app.CredentialEnrolResponse_builder{Seed: seed, Uri: uri}.Build(), nil
+}
+
+// recovery makes a set of recovery codes for somebody, replacing the one they
+// had, and answers the ten once (`server/vouch/recovery.go`).
+//
+// # Who, and from what
+//
+// **The person's own, and nobody else's.** A framed caller who is not them
+// -- no actor, or another -- is refused whatever they hold: an administrator
+// who could make somebody's codes would be handed them, and nobody reads
+// anybody's codes. A call with no frame is the deployment's own and is not
+// asked, as [coreCredential.ownFactor] does not ask it. `mayReach` runs as it
+// does for every kind.
+//
+// For oneself it takes a sign-in a few minutes old ([coreCredential.freshlySignedIn]),
+// which is what taking one's own factor off takes: a new set ends the old
+// one, so it is a removal too, and what it hands out stands for the second
+// factor. A page open since the morning must not be able to mint that.
+//
+// # And only where it could stand for something
+//
+// The tenant says `recovery_codes`, and the person has a second factor of
+// their own ([vouch.OwnFactor]): an authenticator app somebody confirmed, or
+// a security key. A set of codes is not one.
+//
+// # One row
+//
+// A new set replaces the old: where there is a row, its `secret` is patched
+// under the `date_updated` just read, and a patch that lost -- a code struck
+// that instant -- is the store's refusal, passed on; where there is none, the
+// row is added.
+func (s coreCredential) recovery(ctx context.Context, req *app.CredentialEnrolRequest) (*app.CredentialEnrolResponse, error) {
+	if req.GetName() != "" {
+		return nil, pderr.Invalidf("name", "recovery codes are one set a person, and have no name")
+	}
+	if len(req.GetAttestation()) > 0 {
+		return nil, pderr.Invalidf("attestation",
+			"recovery codes are made here; a request carrying an attestation has not decided which ceremony it is doing")
+	}
+	if s.keyring.Current == "" {
+		return nil, status.Error(codes.Unimplemented,
+			"this deployment holds no key to keep recovery codes under, so it cannot make a set")
+	}
+
+	who, err := s.Next().Holder().Get(ctx, app.HolderGetRequest_builder{
+		Ref: req.GetHolder(),
+		Select: app.HolderSelect_builder{
+			Tenant: app.TenantSelect_builder{Config: z.Ptr(true)}.Build(),
+		}.Build(),
+	}.Build())
+	if err != nil {
+		return nil, err
+	}
+
+	holder, err := pdid.From(who.GetId())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.mayReach(ctx, "holder", holder); err != nil {
+		return nil, err
+	}
+	f, framed := frame.From(ctx)
+	if framed && (f.Actor.IsZero() || f.Actor != holder) {
+		return nil, status.Error(codes.PermissionDenied,
+			"recovery codes are made by their own person and by nobody else: whoever made them would be handed them")
+	}
+
+	if !vouch.RecoveryCodesOn(who.GetTenant()) {
+		return nil, status.Error(codes.FailedPrecondition,
+			"this tenant does not let its people keep recovery codes (config.recovery_codes)")
+	}
+
+	on := app.HolderRef_builder{Id: who.GetId()}.Build()
+	var was *app.Credential
+	own := false
+	after := ""
+	for {
+		vs, err := s.Next().Credential().List(ctx, app.CredentialListRequest_builder{
+			Filters: []*app.CredentialFilter{app.CredentialFilter_builder{Holder: on}.Build()},
+			After:   after,
+		}.Build())
+		if err != nil {
+			return nil, err
+		}
+		for _, v := range vs.GetItems() {
+			own = own || vouch.OwnFactor(v.GetKind(), v.GetLastStep())
+			if v.GetKind() == vouch.KindRecovery && v.GetName() == "" {
+				was = v
+			}
+		}
+
+		after = vs.GetNext()
+		if after == "" {
+			break
+		}
+	}
+	if !own {
+		return nil, status.Error(codes.FailedPrecondition,
+			"recovery codes stand where a second factor would, and there is none here: "+
+				"set an authenticator app up, or register a security key, first")
+	}
+
+	if framed {
+		if err := s.freshlySignedIn(ctx, holder, "making recovery codes",
+			"sign in at your account page and make them there"); err != nil {
+			return nil, err
+		}
+	}
+
+	shown, stored, err := vouch.NewRecoveryCodes(s.keyring)
+	if err != nil {
+		return nil, status.Error(codes.Internal, "recovery codes cannot be made just now")
+	}
+
+	if was == nil {
+		if _, err := s.Next().Credential().Add(ctx, app.CredentialAddRequest_builder{
+			Holder: on,
+			Kind:   vouch.KindRecovery,
+			Secret: stored,
+		}.Build()); err != nil {
+			return nil, err
+		}
+	} else if _, err := s.Next().Credential().Patch(ctx, app.CredentialPatchRequest_builder{
+		Ref:         app.CredentialRef_builder{Id: was.GetId()}.Build(),
+		Secret:      stored,
+		DateUpdated: was.GetDateUpdated(),
+	}.Build()); err != nil {
+		return nil, err
+	}
+
+	return app.CredentialEnrolResponse_builder{Codes: shown}.Build(), nil
 }
 
 // Erase takes away a second factor. The admin port also lets an operator

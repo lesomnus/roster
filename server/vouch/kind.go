@@ -68,6 +68,17 @@ func (s *Server) verifierOf(kind string) (verifier, error) {
 
 		return Totp{Keys: s.keys}, nil
 
+	case KindRecovery:
+		// A set is kept under the keyring a seed is (`recovery.go`), so a
+		// deployment with none holds no codes, and says so as it does of a
+		// seed.
+		if s.keys.Current == "" {
+			return nil, status.Error(codes.Unimplemented,
+				"this deployment holds no key to read recovery codes with, so it cannot check one")
+		}
+
+		return Recovery{Keys: s.keys}, nil
+
 	case KindWebAuthn:
 		// No keyring, and that is the difference worth noticing beside the
 		// line above. A TOTP seed has to be read back, so a deployment that
@@ -182,7 +193,8 @@ func Unconfirmed(kind string, lastStep int64) bool {
 // the one that decides what may be stored. What may be written is exactly what
 // something here can later check, so that is the question this asks.
 //
-// `totp` and `webauthn` are the kinds that are known and still not this call's.
+// `totp`, `webauthn` and `recovery` are the kinds that are known and still not
+// this call's.
 // `Set` argon2-hashes what it is handed: a seed has to be read back and a
 // credential public key has to be parsed, so either row would be a second
 // factor that can never answer, and `Enrol` is the act that makes one.
@@ -194,14 +206,21 @@ func Unconfirmed(kind string, lastStep int64) bool {
 // keyring is exactly what the answer does not turn on: the two kinds this
 // refuses are refused before anything that would need one, and what is left is
 // checked with a plaintext compare. `verifierOf` is the method form's authority
-// on which kinds are known; the ones it recognises are `password`, `totp` and
-// `webauthn`, and with the last two struck out here `password` is what remains
+// on which kinds are known; the ones it recognises are `password`, `totp`,
+// `webauthn` and `recovery`, and with the last three struck out here
+// `password` is what remains
 // -- a new plaintext-checkable kind is a change in both places, and the note is
 // here so the second place is not forgotten.
 func Settable(kind string) error {
 	if k := kindOf(kind); k == KindTotp || k == KindWebAuthn {
 		return status.Errorf(codes.InvalidArgument,
 			"kind: %s is not something to set; a second factor is Enrol", quote.Sent(k))
+	}
+	if k := kindOf(kind); k == KindRecovery {
+		// Made, not set: a set is ten codes roster makes and answers once,
+		// and what `Set` would hash is one somebody chose.
+		return status.Errorf(codes.InvalidArgument,
+			"kind: %s is not something to set; recovery codes are made by Enrol", quote.Sent(k))
 	}
 	if kindOf(kind) != KindPassword {
 		return status.Errorf(codes.InvalidArgument, "kind: %s is not something this checks", quote.Sent(kind))

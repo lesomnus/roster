@@ -65,8 +65,8 @@ func TestAKindNothingChecksIsRefusedBeforeAnybodyIsLookedFor(t *testing.T) {
 		x := require.New(t)
 		v := b.vouched()
 
-		here := ask(v, "recovery", "someone@contoso.example")
-		gone := ask(v, "recovery", "nobody@contoso.example")
+		here := ask(v, "pigeon", "someone@contoso.example")
+		gone := ask(v, "pigeon", "nobody@contoso.example")
 
 		x.Equal(codes.InvalidArgument, status.Code(here))
 		x.Equal(status.Code(here), status.Code(gone),
@@ -173,7 +173,7 @@ func TestSetWritesOnlyAKindThisCanCheck(t *testing.T) {
 	t.Run("a kind nothing checks is refused", func(t *testing.T) {
 		x := require.New(t)
 
-		err := set("recovery")
+		err := set("pigeon")
 		x.Equal(codes.InvalidArgument, status.Code(err))
 
 		n, err := b.Ent.Credential.Query().Count(ctx)

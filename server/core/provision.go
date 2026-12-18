@@ -213,7 +213,7 @@ func (s coreTenant) Provision(ctx context.Context, req *app.TenantProvisionReque
 	}
 	// Asked here, as `Add` asks it: the row below is written past this
 	// layer's `Add`.
-	if err := s.maySecondFactor(add.GetConfig()); err != nil {
+	if err := s.mayHoldFactors(add.GetConfig()); err != nil {
 		return nil, err
 	}
 

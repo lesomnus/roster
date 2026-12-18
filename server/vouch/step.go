@@ -115,6 +115,30 @@ func (s *Server) step(ctx context.Context, handle, kind, name string, secret []b
 		return no(), nil, nil
 	}
 
+	if kindOf(kind) == KindRecovery {
+		// A recovery code is taken only where it is offered: beside a second
+		// factor of their own still to prove, where the tenant says
+		// `recovery_codes` ([Server.factors], asked of this attempt). Anywhere
+		// else it is a kind they do not have -- the attempt spent and the
+		// comparison's cost burned -- so the codes somebody kept from before
+		// the tenant stopped saying it, or beside an app they have since taken
+		// off, open nothing.
+		holder, err := pdid.From(c.GetHolder().GetId())
+		if err != nil {
+			return nil, nil, err
+		}
+		offered, err := s.offers(ctx, holder, c.GetSatisfied(), KindRecovery)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !offered {
+			by.Burn(secret)
+			_, _ = s.spend(ctx, c)
+
+			return no(), nil, nil
+		}
+	}
+
 	if until := v.GetDateUnlocked(); until != nil && until.AsTime().After(time.Now()) {
 		_, _ = s.spend(ctx, c)
 
@@ -199,7 +223,17 @@ func (s *Server) step(ctx context.Context, handle, kind, name string, secret []b
 
 	// And the step, by the same rule one row over: many attempts may hold the
 	// same right code, and only the one that spends it goes on.
-	v, mine, err := s.claim(ctx, v, at)
+	//
+	// A recovery code is **struck** instead, by that rule and beside it
+	// ([Server.strike]): it is spent from a list in `secret`, which nothing
+	// else here writes, and codes are used in no order, which a step cannot
+	// say. It is the one thing special about the kind at a step.
+	mine := false
+	if kindOf(kind) == KindRecovery {
+		v, mine, err = s.strike(ctx, v, secret)
+	} else {
+		v, mine, err = s.claim(ctx, v, at)
+	}
 	if err != nil {
 		return nil, nil, err
 	}
@@ -491,6 +525,8 @@ func (s *Server) factors(ctx context.Context, who pdid.Id, satisfied []string) (
 	}
 
 	out := []*app.VouchFactor{}
+	var kept *app.VouchFactor
+	own := false
 	for _, v := range vs.GetItems() {
 		if slices.Contains(satisfied, v.GetKind()) || stoodFor(satisfied, v.GetKind()) {
 			continue
@@ -498,6 +534,16 @@ func (s *Server) factors(ctx context.Context, who pdid.Id, satisfied []string) (
 		if Unconfirmed(v.GetKind(), v.GetLastStep()) {
 			continue
 		}
+		if v.GetKind() == KindRecovery {
+			// Set aside, for the end: see below.
+			f := app.VouchFactor_builder{Kind: v.GetKind(), Name: v.GetName()}
+			if u := v.GetDateUnlocked(); u != nil && u.AsTime().After(time.Now()) {
+				f.DateUnlocked = u
+			}
+			kept = f.Build()
+			continue
+		}
+		own = own || OwnFactor(v.GetKind(), v.GetLastStep())
 
 		f := app.VouchFactor_builder{Kind: v.GetKind(), Name: v.GetName()}
 		if u := v.GetDateUnlocked(); u != nil && u.AsTime().After(time.Now()) {
@@ -513,6 +559,23 @@ func (s *Server) factors(ctx context.Context, who pdid.Id, satisfied []string) (
 		}
 
 		out = append(out, f.Build())
+	}
+
+	// Recovery codes stand where a second factor of their own would, so they
+	// are offered **only beside one still to prove**, and never as the only
+	// thing left: somebody whose only other credential is a set of codes has
+	// nothing for a code to stand for. Only where the tenant says
+	// `recovery_codes`, read here, as [Server.answer] reads `second_factor`.
+	// And **always last**, so a page that submits the first kind it is given
+	// goes on submitting the app's.
+	if kept != nil && own {
+		on, err := s.recoveryCodes(ctx, who)
+		if err != nil {
+			return nil, err
+		}
+		if on {
+			out = append(out, kept)
+		}
 	}
 
 	return out, nil
@@ -748,6 +811,23 @@ func (s *Server) credentialNamed(ctx context.Context, from app.Server, ref *app.
 // `password` and `routed_only` are -- every door gates on `ok`, and a rule a
 // door kept would be kept by that door alone. When to ask again, the order,
 // whether a browser is remembered and what is reported stay the caller's.
+//
+// # And recovery codes
+//
+// A recovery code stands where **every** second factor of somebody's own would
+// ([OwnFactor]), as a link stands where a password would and for its reason:
+// it is what somebody gives in place of the factor they cannot, and asking
+// the factor as well would make it a third thing rather than a way round the
+// second. So a password and a code leave nothing to prove. It is still not
+// sufficiency: a code is offered only beside a factor still to prove
+// ([Server.factors]), so it never finishes anything by itself.
 func stoodFor(satisfied []string, kind string) bool {
-	return kind == KindPassword && slices.Contains(satisfied, KindLink)
+	switch {
+	case kind == KindPassword:
+		return slices.Contains(satisfied, KindLink)
+	case ownKind(kind):
+		return slices.Contains(satisfied, KindRecovery)
+	}
+
+	return false
 }

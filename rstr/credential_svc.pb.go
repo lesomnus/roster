@@ -2658,10 +2658,11 @@ type CredentialEnrolRequest_builder struct {
 
 	// Whose account the factor is for, by reference -- an id or `@tenant/alias`.
 	Holder *HolderRef
-	// "totp" or "webauthn". A password is `Set` or `Issue`; refused here.
+	// "totp", "webauthn" or "recovery". A password is `Set` or `Issue`; refused
+	// here.
 	Kind string
 	// What they call it, when there is more than one to tell apart. Empty is the
-	// only one of its kind.
+	// only one of its kind. Empty for `recovery`, which is one set a person.
 	Name string
 	// What the authenticator app shows in its list -- the deployment's name, so a
 	// person with accounts at two operators can tell the entries apart. `totp`
@@ -2687,11 +2688,12 @@ func (b0 CredentialEnrolRequest_builder) Build() *CredentialEnrolRequest {
 }
 
 type CredentialEnrolResponse struct {
-	state           protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Seed string                 `protobuf:"bytes,1,opt,name=seed"`
-	xxx_hidden_Uri  string                 `protobuf:"bytes,2,opt,name=uri"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Seed  string                 `protobuf:"bytes,1,opt,name=seed"`
+	xxx_hidden_Uri   string                 `protobuf:"bytes,2,opt,name=uri"`
+	xxx_hidden_Codes []string               `protobuf:"bytes,3,rep,name=codes"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *CredentialEnrolResponse) Reset() {
@@ -2733,12 +2735,23 @@ func (x *CredentialEnrolResponse) GetUri() string {
 	return ""
 }
 
+func (x *CredentialEnrolResponse) GetCodes() []string {
+	if x != nil {
+		return x.xxx_hidden_Codes
+	}
+	return nil
+}
+
 func (x *CredentialEnrolResponse) SetSeed(v string) {
 	x.xxx_hidden_Seed = v
 }
 
 func (x *CredentialEnrolResponse) SetUri(v string) {
 	x.xxx_hidden_Uri = v
+}
+
+func (x *CredentialEnrolResponse) SetCodes(v []string) {
+	x.xxx_hidden_Codes = v
 }
 
 type CredentialEnrolResponse_builder struct {
@@ -2750,6 +2763,12 @@ type CredentialEnrolResponse_builder struct {
 	Seed string
 	// The same seed as an `otpauth://` URI, for a QR code. Empty for `webauthn`.
 	Uri string
+	// For `recovery`, the ten codes of the set just made, lower-case with one
+	// hyphen in the middle (`abcde-fghij`) -- **the only time they are
+	// readable**. What roster keeps is a digest of each, under the
+	// deployment's key, so nothing reads one back. Empty for every other kind,
+	// and `seed` and `uri` are empty for this one.
+	Codes []string
 }
 
 func (b0 CredentialEnrolResponse_builder) Build() *CredentialEnrolResponse {
@@ -2758,6 +2777,7 @@ func (b0 CredentialEnrolResponse_builder) Build() *CredentialEnrolResponse {
 	_, _ = b, x
 	x.xxx_hidden_Seed = b.Seed
 	x.xxx_hidden_Uri = b.Uri
+	x.xxx_hidden_Codes = b.Codes
 	return m0
 }
 
@@ -3168,10 +3188,11 @@ const file_app_credential_svc_g_proto_rawDesc = "" +
 	"\x04kind\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04kind\x12\x19\n" +
 	"\x04name\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04name\x12\x1d\n" +
 	"\x06issuer\x18\x04 \x01(\tB\x05\xaa\x01\x02\b\x02R\x06issuer\x12'\n" +
-	"\vattestation\x18\x05 \x01(\fB\x05\xaa\x01\x02\b\x02R\vattestation\"M\n" +
+	"\vattestation\x18\x05 \x01(\fB\x05\xaa\x01\x02\b\x02R\vattestation\"c\n" +
 	"\x17CredentialEnrolResponse\x12\x19\n" +
 	"\x04seed\x18\x01 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04seed\x12\x17\n" +
-	"\x03uri\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x03uri\"\xb8\x01\n" +
+	"\x03uri\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x03uri\x12\x14\n" +
+	"\x05codes\x18\x03 \x03(\tR\x05codes\"\xb8\x01\n" +
 	"\x16CredentialIssueRequest\x12+\n" +
 	"\x06holder\x18\x01 \x01(\v2\x11.roster.HolderRefH\x00R\x06holder\x12(\n" +
 	"\x05email\x18\x03 \x01(\v2\x10.roster.EmailRefH\x00R\x05email\x12#\n" +

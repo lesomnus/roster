@@ -114,6 +114,36 @@ test('account sandbox previews a second factor set up in the sign-in, where the 
 	await expect(page.getByText('this organisation asks for an authenticator app')).toHaveCount(0)
 })
 
+// Recovery codes, where the tenant lets its people keep them (#760): frank,
+// with an authenticator app, makes a set at the page, which shows the ten once
+// in a list that can be copied; the second form offers one under the code's
+// form, and it signs him in.
+test('account sandbox previews recovery codes made beside an app and one used to sign in', async ({ page }) => {
+	await page.goto(`${base}/?sandbox=mfa`)
+	await signIn(page, 'frank')
+	await page.locator('input[name=code]').fill('123456')
+	await page.getByRole('button', { name: 'continue', exact: true }).click()
+	await expect(page.getByRole('heading', { name: 'you', exact: true })).toBeVisible()
+
+	const factors = section(page, 'second factors')
+	await expect(factors.getByText('Recovery codes can be kept for a lost phone')).toBeVisible()
+	await factors.getByRole('button', { name: 'make recovery codes', exact: true }).click()
+	const list = factors.getByLabel('your recovery codes')
+	await expect(list).toBeVisible()
+	await expect(list).toContainText('sand0-box00')
+	await expect(factors.getByText('they are not shown again')).toBeVisible()
+	await expect(factors.getByRole('button', { name: 'Copy codes' })).toBeVisible()
+	await expect(factors.getByRole('row', { name: /recovery codes/ })).toContainText('make a new set')
+	await expect(factors.getByText('a new set stops these working')).toBeVisible()
+
+	await page.getByRole('button', { name: 'sign out', exact: true }).click()
+	await signIn(page, 'frank')
+	await page.getByRole('button', { name: 'use a recovery code', exact: true }).click()
+	await page.locator('input[name=recovery]').fill('SAND0-BOX00')
+	await page.getByRole('button', { name: 'continue', exact: true }).click()
+	await expect(page.getByRole('heading', { name: 'you', exact: true })).toBeVisible()
+})
+
 test('somebody with no way in is told above the rest until they have one', async ({ page }) => {
 	const banner = section(page, 'you cannot sign in again yet')
 	await page.goto(`${base}/?sandbox=account`)

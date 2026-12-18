@@ -41,7 +41,9 @@ import (
 //     asked anything at this request;
 //   - the form (`accept`): what roster said the sign-in the session is of
 //     proved (`frontdoor.SignIn.Proved`), in the order it said it -- `password`,
-//     or `password` and `totp`;
+//     or `password` and `totp`, or `password` and `recovery` where a recovery
+//     code stood for the factor, so an app that wants the phone for a
+//     sensitive act can tell;
 //   - a provider's round trip (`callback`): `connection:<name>`, alone, only
 //     where the provider says it authenticated them during this round trip
 //     ([provedBy]); otherwise none;
@@ -51,7 +53,7 @@ import (
 // # The words
 //
 // roster's own kinds, as `VouchFactor.kind` has them -- `password`, `totp`,
-// `webauthn`, `link` -- unchanged and not mapped to RFC 8176's: what roster
+// `webauthn`, `recovery`, `link` -- unchanged and not mapped to RFC 8176's: what roster
 // checked is said in the words it checked it by. A provider's sign-in is
 // `connection:` and the connection's name. A connection's name has an alias's
 // grammar and could be `totp`, and the prefix is what keeps the two apart, as
@@ -130,6 +132,11 @@ func provedBy(f flow, authenticated time.Time) []string {
 // totp is roster's word for an authenticator app, as `VouchFactor.kind` has
 // it: written here because this app imports no package of the server's.
 const totp = "totp"
+
+// recovery is roster's word for a set of recovery codes, which the
+// `credentials` claim leaves out (`claims.go`): written here for [totp]'s
+// reason.
+const recovery = "recovery"
 
 // errNotAgain is a request that asks nobody's code by itself: no
 // `prompt=login`, or no finished session here of the flow's tenant. It is

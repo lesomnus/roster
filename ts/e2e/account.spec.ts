@@ -410,3 +410,52 @@ test('where the tenant asks for a second factor, somebody with none sets one up 
 	// The seed went to no other origin.
 	expect(away).toEqual([])
 })
+
+// lena, of wingtip, which also lets its people keep recovery codes (#760): she
+// sets an app up in her first sign-in, makes a set at the account page from
+// that sign-in, signs out, and signs in with her password and one code in
+// place of the app's. That code does not work a second time.
+test('where the tenant lets its people keep recovery codes, one stands for the app once', async ({ page }) => {
+	const wingtip = process.env['E2E_WINGTIP'] ?? ''
+	test.skip(wingtip === '', 'the script stands up no tenant that lets its people keep recovery codes')
+	const first = async (): Promise<void> => {
+		await page.goto(wingtip)
+		await page.locator('input[name=alias]').fill('lena')
+		await page.locator('input[name=password]').fill(process.env['E2E_LENA_PASSWORD'] ?? '')
+		await page.locator('form button[type=submit]', { hasText: 'sign in' }).click()
+	}
+
+	await first()
+	await expect(page.locator('svg[data-qr]')).toBeVisible()
+	const seed = ((await page.locator('.sign-in code').textContent()) ?? '').trim()
+	await page.locator('input[name=code]').fill(totp(`otpauth://totp/lena?secret=${seed}`))
+	await page.locator('button', { hasText: 'continue' }).click()
+	await expect(page.getByRole('heading', { name: 'you', exact: true })).toBeVisible()
+
+	await page.getByRole('button', { name: 'make recovery codes', exact: true }).click()
+	const list = page.getByLabel('your recovery codes')
+	await expect(list).toBeVisible()
+	const codes = ((await list.textContent()) ?? '').split('\n').map((c) => c.trim()).filter((c) => c !== '')
+	expect(codes).toHaveLength(10)
+	for (const c of codes) expect(c).toMatch(/^[a-z2-7]{5}-[a-z2-7]{5}$/)
+	await expect(page.locator('td', { hasText: 'recovery codes' })).toBeVisible()
+
+	const withCode = async (code: string): Promise<void> => {
+		await page.getByRole('button', { name: 'sign out', exact: true }).click()
+		await first()
+		await expect(page.locator('input[name=code]')).toBeVisible()
+		await page.getByRole('button', { name: 'use a recovery code', exact: true }).click()
+		await page.locator('input[name=recovery]').fill(code)
+		await page.locator('button', { hasText: 'continue' }).click()
+	}
+
+	await withCode(codes[0] ?? '')
+	await expect(page.getByRole('heading', { name: 'you', exact: true })).toBeVisible()
+
+	// Spent, it is a wrong answer: the attempt ends, and the page is back at
+	// the first form.
+	await withCode(codes[0] ?? '')
+	await expect(page.getByText('no', { exact: true })).toBeVisible()
+	await expect(page.locator('input[name=password]')).toBeVisible()
+	await expect(page.getByRole('heading', { name: 'you', exact: true })).toHaveCount(0)
+})

@@ -1,7 +1,8 @@
 import { Button, Section } from '@lesomnus/nox'
 import { Field, Form } from '#lib/presentation.js'
+import * as recovery from '#lib/recovery.js'
 import { SetUp } from '#lib/setup.js'
-import React from 'react'
+import React, { useState } from 'react'
 
 /**
  * The second form of roster's own sign-in, for the two consoles.
@@ -24,6 +25,14 @@ import React from 'react'
  * and the app's first code, which goes to `SignIn` as any code does and is
  * answered the same. In the words `#lib/signin.tsx` says it with
  * (`#lib/setup.tsx`), since one person meets both.
+ *
+ * # A recovery code
+ *
+ * Where what is left ends in `recovery`, one quiet control under the code's
+ * form swaps its field for one that takes a recovery code, sent to `SignIn`
+ * with that kind (`#lib/recovery.tsx`, the words the front doors use). Where
+ * the app is not among what is left -- a security key, which this page cannot
+ * ask -- the code's field is what is drawn.
  */
 
 /** Left is what a first answer said is still to prove. */
@@ -100,6 +109,30 @@ export function Second(props: {
 	back: () => void
 }): React.ReactNode {
 	const totp = props.left.available.find((f) => f.kind === 'totp')
+	const kept = props.left.available.find((f) => f.kind === 'recovery')
+	const [byCode, setByCode] = useState(totp === undefined)
+
+	if (kept !== undefined && byCode && props.left.setUp === undefined) {
+		const withCode = (e: React.FormEvent<HTMLFormElement>): void => {
+			e.preventDefault()
+
+			const f = new FormData(e.currentTarget)
+			props.proceed(kept.kind, kept.name, new TextEncoder().encode(String(f.get(recovery.input.name) ?? '')))
+		}
+
+		return (
+			<Form onSubmit={withCode}>
+				<p className="note">{recovery.asked}</p>
+				<Field label="recovery code" {...recovery.input} autoFocus />
+				<Button type="submit">sign in</Button>
+				{totp !== undefined && (
+					<Button type="button" className="link" onClick={() => setByCode(false)}>
+						{recovery.back}
+					</Button>
+				)}
+			</Form>
+		)
+	}
 
 	// A security key is asked for by the page it was registered at, which is
 	// the front door's and not this one: a key answers for one name.
@@ -141,6 +174,11 @@ export function Second(props: {
 			<p className="note">one more: a code from your authenticator app</p>
 			<Field label="code" name="code" inputMode="numeric" autoComplete="one-time-code" autoFocus />
 			<Button type="submit">sign in</Button>
+			{kept !== undefined && (
+				<Button type="button" className="link" onClick={() => setByCode(true)}>
+					{recovery.use}
+				</Button>
+			)}
 		</Form>
 	)
 }

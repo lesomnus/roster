@@ -296,6 +296,22 @@ function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React
 					/>
 					a password signs nobody in without a second factor
 				</label>
+				{/*
+					Whether people may keep recovery codes
+					(`TenantConfig.recovery_codes`): a set of ten, each good once
+					where a second factor is asked. Apart from the one above. Off
+					unless somebody turns it on, and refused where the deployment
+					holds no key.
+				*/}
+				<label className="check" title={ofFile('recovery_codes')}>
+					<input
+						type="checkbox"
+						name="recovery_codes"
+						defaultChecked={t.config?.recoveryCodes ?? false}
+						disabled={files('recovery_codes')}
+					/>
+					people may keep recovery codes, each good once in place of a second factor
+				</label>
 				<Button ref={save} type="submit" disabled={update.state === 'pending' || !mayWrite}>
 					save
 				</Button>
@@ -339,6 +355,7 @@ function settled(was: TenantConfig | undefined, f: FormData, files: (key: string
 	if (!files('enrol')) out.enrol = enrolOf(f.get('enrol'), out.enrol)
 	if (!files('routed_only')) out.routedOnly = f.get('routed_only') !== null
 	if (!files('second_factor')) out.secondFactor = f.get('second_factor') !== null
+	if (!files('recovery_codes')) out.recoveryCodes = f.get('recovery_codes') !== null
 
 	return out
 }
