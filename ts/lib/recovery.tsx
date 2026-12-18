@@ -22,6 +22,27 @@ export const asked = 'one more: one of the recovery codes you kept, which works 
 export const back = 'use your authenticator app'
 
 /**
+ * backToKey is that control for somebody whose factor still to prove is a
+ * security key and no app: the same way back, said of what is there.
+ */
+export const backToKey = 'use your security key'
+
+/**
+ * kept is what the account page says of a set somebody has, which is not
+ * always that it works: a code is taken only where it is offered
+ * (`docs/login.md` § *Recovery codes*), so a set kept from before the tenant
+ * stopped saying `recovery_codes`, or beside a factor since taken off, opens
+ * nothing, and a page that said otherwise would be believed on the day the
+ * phone is lost.
+ */
+export function kept(offered: boolean, own: boolean): string {
+	if (!offered) return 'kept, and not taken while this organisation does not offer recovery codes'
+	if (!own) return 'kept, and not taken until an authenticator app or a security key is here for them to stand for'
+
+	return 'each works once in place of a code; a new set stops these working'
+}
+
+/**
  * input is what the field that takes a code is: nothing a browser fills, nothing
  * it capitalises or corrects. A code is what was printed, and case, hyphens and
  * spaces are not part of it (roster ignores them).

@@ -923,7 +923,7 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 								<TableCell>{c.kind === 'totp' ? 'authenticator app' : c.kind === 'webauthn' ? 'security key' : c.kind === 'recovery' ? 'recovery codes' : c.kind}</TableCell>
 								<TableCell>
 									{c.kind === 'recovery' ? (
-										<span className="dim">each works once in place of a code; a new set stops these working</span>
+										<span className="dim">{recovery.kept(props.codes, ownConfirmed)}</span>
 									) : c.name === '' ? (
 										<span className="dim">the only one</span>
 									) : (
@@ -931,7 +931,8 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 									)}
 								</TableCell>
 								<TableCell>
-									{c.kind === 'recovery' && (
+									{/* Only where roster would make one: the tenant says it, and a factor of their own is here. */}
+									{c.kind === 'recovery' && props.codes && ownConfirmed && (
 										<Button
 											disabled={!props.may('/roster.CredentialService/Enrol') || enrol.state === 'pending'}
 											onClick={codes}
@@ -947,6 +948,8 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 												.call(byKind(c.kind, c.name))
 												.then(() => {
 													setGone((was) => [...was, `${c.kind}:${c.name}`])
+													// A set taken away is ten codes that open nothing: not left on the page.
+													if (c.kind === 'recovery') setShown(null)
 													reread()
 												})
 												.catch((e: unknown) => setError(said(e)))

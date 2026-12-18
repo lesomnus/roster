@@ -552,7 +552,7 @@ export function SignIn(props: SignInProps): React.ReactNode {
 					<Field label="recovery code" {...recovery.input} autoFocus />
 					<Button type="submit">continue</Button>
 					<Button type="button" className="link" onClick={() => setByCode(false)}>
-						{recovery.back}
+						{step.factors.some((f) => f.kind === 'totp') ? recovery.back : recovery.backToKey}
 					</Button>
 				</Form>
 			)}
