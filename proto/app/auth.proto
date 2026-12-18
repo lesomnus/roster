@@ -98,11 +98,11 @@ option go_package = "github.com/lesomnus/roster/rstr";
 // asks for an authenticator app they have not set up, which takes an attempt
 // this door answered to whoever proved a password at it and is spent at that
 // door alone; and `Offers`, which a page asks one step earlier to know what to
-// draw. Both are served to a browser whose cookie names a
-// session this server has forgotten, too: a caller with a dead credential is
-// exactly who asks how to sign in, and refusing them there was a page that
-// could not learn what to draw and drew a form that could not work (#70; the
-// rule is payday's, `auth.Public`). What being public costs is the same thing
+// draw. All three are served to a browser whose cookie names a session this
+// server has forgotten, too: a caller with a dead credential is exactly who
+// asks how to sign in, and who sets up what signing in asks of them; and
+// refusing them there was a page that could not learn what to draw and drew a
+// form that could not work (#70; the rule is payday's, `auth.Public`). What being public costs is the same thing
 // an HTTP `/session` cost: anybody who reaches the port may guess passwords,
 // and the rate limit counts per tenant off a frame a public call has none of.
 // The answers are the lockout in `server/vouch`, the control listener being
