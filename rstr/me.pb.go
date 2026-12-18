@@ -1114,6 +1114,7 @@ type SignInCredential struct {
 	xxx_hidden_Name         string                 `protobuf:"bytes,5,opt,name=name"`
 	xxx_hidden_DateRotated  *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=date_rotated,json=dateRotated"`
 	xxx_hidden_DateUnlocked *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_unlocked,json=dateUnlocked"`
+	xxx_hidden_Unconfirmed  bool                   `protobuf:"varint,9,opt,name=unconfirmed"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
@@ -1171,6 +1172,13 @@ func (x *SignInCredential) GetDateUnlocked() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *SignInCredential) GetUnconfirmed() bool {
+	if x != nil {
+		return x.xxx_hidden_Unconfirmed
+	}
+	return false
+}
+
 func (x *SignInCredential) SetKind(v string) {
 	x.xxx_hidden_Kind = v
 }
@@ -1185,6 +1193,10 @@ func (x *SignInCredential) SetDateRotated(v *timestamppb.Timestamp) {
 
 func (x *SignInCredential) SetDateUnlocked(v *timestamppb.Timestamp) {
 	x.xxx_hidden_DateUnlocked = v
+}
+
+func (x *SignInCredential) SetUnconfirmed(v bool) {
+	x.xxx_hidden_Unconfirmed = v
 }
 
 func (x *SignInCredential) HasDateRotated() bool {
@@ -1224,6 +1236,13 @@ type SignInCredential_builder struct {
 	// Shown because somebody locked out being told nothing is somebody who tries
 	// forever -- the trade `VouchVerifyResponse` already took.
 	DateUnlocked *timestamppb.Timestamp
+	// Set for a second factor nobody would be asked for because it was never
+	// confirmed: today a `totp` no code was verified against, which is a QR
+	// somebody may have mis-scanned. The rule is `server/vouch`'s
+	// (`vouch.Unconfirmed`), the one a sign-in leaves such a row out of what it
+	// asks for by, so the two cannot say different things. It still verifies,
+	// which is how it is confirmed.
+	Unconfirmed bool
 }
 
 func (b0 SignInCredential_builder) Build() *SignInCredential {
@@ -1234,6 +1253,7 @@ func (b0 SignInCredential_builder) Build() *SignInCredential {
 	x.xxx_hidden_Name = b.Name
 	x.xxx_hidden_DateRotated = b.DateRotated
 	x.xxx_hidden_DateUnlocked = b.DateUnlocked
+	x.xxx_hidden_Unconfirmed = b.Unconfirmed
 	return m0
 }
 
@@ -1651,12 +1671,13 @@ const file_app_me_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12\x1a\n" +
 	"\bprovider\x18\b \x01(\tR\bprovider\x12\x18\n" +
 	"\asubject\x18\t \x01(\tR\asubject\x12=\n" +
-	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vdateCreated\"\xba\x01\n" +
+	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vdateCreated\"\xdc\x01\n" +
 	"\x10SignInCredential\x12\x12\n" +
 	"\x04kind\x18\b \x01(\tR\x04kind\x12\x12\n" +
 	"\x04name\x18\x05 \x01(\tR\x04name\x12=\n" +
 	"\fdate_rotated\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\vdateRotated\x12?\n" +
-	"\rdate_unlocked\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\fdateUnlocked\"d\n" +
+	"\rdate_unlocked\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\fdateUnlocked\x12 \n" +
+	"\vunconfirmed\x18\t \x01(\bR\vunconfirmed\"d\n" +
 	"\aMeEmail\x12\x18\n" +
 	"\aaddress\x18\b \x01(\tR\aaddress\x12?\n" +
 	"\rdate_verified\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\fdateVerified\"q\n" +

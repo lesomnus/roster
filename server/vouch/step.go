@@ -307,7 +307,8 @@ func (s *Server) settle(ctx context.Context, metered, last []byte) error {
 //
 // `ok` and a continuation are mutually exclusive, and that is the whole of what
 // keeps an app that has not heard of second factors failing **closed**: it goes
-// on gating on `ok`, and `ok` is set only when there is nothing left.
+// on gating on `ok`, and `ok` is set only when there is nothing left. Both say
+// `satisfied`; only a continuation says `available`.
 //
 // `issuer` is who an attempt is minted for, and [pdid.Nil] is nobody: the
 // answer is the same less the handle.
@@ -354,10 +355,16 @@ func (s *Server) answer(ctx context.Context, h *app.Holder, satisfied []string, 
 			return nil, errAlone
 		}
 
+		// And what was proved, in the order it was: a front door says it on
+		// (the Login App to the issuer, as `amr`). Nothing of what is left,
+		// since nothing is, and nothing of what they have -- `available`
+		// stays beside a continuation, where the caller proved what it
+		// answers to.
 		return app.VouchVerifyResponse_builder{
-			Ok:     true,
-			Holder: holder.Bytes(),
-			Tenant: tenant.Bytes(),
+			Ok:        true,
+			Holder:    holder.Bytes(),
+			Tenant:    tenant.Bytes(),
+			Satisfied: satisfied,
 		}.Build(), nil
 	}
 
@@ -397,10 +404,10 @@ func (s *Server) answer(ctx context.Context, h *app.Holder, satisfied []string, 
 
 // factors is what this person could still prove.
 //
-// Unconfirmed rows are left out: a TOTP seed that has never had a code verified
-// against it is a QR somebody may have mis-scanned, and offering it is offering
-// a form that cannot be filled. It still **verifies**, which is how it gets
-// confirmed; the two are different questions.
+// Unconfirmed rows are left out ([Unconfirmed]): a TOTP seed that has never had
+// a code verified against it is a QR somebody may have mis-scanned, and
+// offering it is offering a form that cannot be filled. It still **verifies**,
+// which is how it gets confirmed; the two are different questions.
 func (s *Server) factors(ctx context.Context, who pdid.Id, satisfied []string) ([]*app.VouchFactor, error) {
 	vs, err := s.open.Credential().List(ctx, app.CredentialListRequest_builder{
 		Filters: []*app.CredentialFilter{
@@ -418,7 +425,7 @@ func (s *Server) factors(ctx context.Context, who pdid.Id, satisfied []string) (
 		if slices.Contains(satisfied, v.GetKind()) || stoodFor(satisfied, v.GetKind()) {
 			continue
 		}
-		if v.GetKind() == KindTotp && v.GetLastStep() == 0 {
+		if Unconfirmed(v.GetKind(), v.GetLastStep()) {
 			continue
 		}
 

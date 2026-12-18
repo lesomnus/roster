@@ -2,7 +2,9 @@ package login_test
 
 import (
 	"net/http"
+	"net/url"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
@@ -237,4 +239,51 @@ func (d *deployment) entered(t *testing.T, alias, address string) pdid.Id {
 	x.NoError(err)
 
 	return id
+}
+
+// TestATripForPromptLoginAsksMicrosoftByItsOwnWord: at Microsoft's sign-in a
+// round trip for a request with `prompt=login` asks again by Microsoft's
+// documented `prompt=login`, with `auth_time` asked for by name, and not by
+// `max_age=0`, which some of its directories answer with a token already
+// expired (`arrives.asking`); one for a request without asks neither. And
+// what Microsoft says it authenticated them at, during the trip, is said.
+func TestATripForPromptLoginAsksMicrosoftByItsOwnWord(t *testing.T) {
+	for _, again := range []bool{true, false} {
+		t.Run(map[bool]string{true: "prompt=login", false: "nothing"}[again], func(t *testing.T) {
+			x := require.New(t)
+			p := idptest.New(t, "login-app")
+			d := serveAs(t, login.Skip, func(c *login.Config) { c.Microsoft = p.URL })
+			d.connect(t, p, "microsoft")
+			d.identity(t, "microsoft", "erin-at-microsoft")
+			p.Subject = "erin-at-microsoft"
+			p.Answer = func(asked url.Values) map[string]any {
+				if !asked.Has("claims") {
+					return nil
+				}
+
+				return map[string]any{"auth_time": time.Now().Unix()}
+			}
+
+			var asking url.Values
+			if again {
+				asking = url.Values{"prompt": {"login"}}
+			}
+			res := d.askedFor(t, d.browser(t), "c1", "microsoft", asking)
+			x.Equal(http.StatusSeeOther, res.StatusCode)
+
+			asked := p.Asked()
+			x.False(asked.Has("max_age"), "Microsoft was asked by max_age")
+			amr, said := d.hydra.proved("c1")
+			if again {
+				x.Equal("login", asked.Get("prompt"))
+				x.JSONEq(`{"id_token":{"auth_time":{"essential":true}}}`, asked.Get("claims"))
+				x.True(said)
+				x.Equal([]string{"connection:microsoft"}, amr)
+			} else {
+				x.False(asked.Has("prompt"))
+				x.False(asked.Has("claims"))
+				x.False(said, "a provider that said no time was said: %v", amr)
+			}
+		})
+	}
 }

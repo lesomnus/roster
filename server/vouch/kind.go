@@ -143,6 +143,21 @@ func begun(satisfied []string) bool {
 	return slices.ContainsFunc(satisfied, Begins)
 }
 
+// Unconfirmed answers whether a credential of `kind`, whose last accepted step
+// is `lastStep`, is a second factor nobody would be asked for because it was
+// never confirmed: today a `totp` no code was verified against, a QR somebody
+// may have mis-scanned.
+//
+// One sentence for the two that ask it. A sign-in leaves such a row out of
+// what it asks for ([Server.factors]), and `MeService.Get` and
+// `HolderService.SignsIn` say it of the row (`SignInCredential.unconfirmed`),
+// which the Login App's `credentials` claim leaves out by. Written twice, a
+// change to one would have an app told somebody has a factor that nobody asks
+// them for, or the other way round.
+func Unconfirmed(kind string, lastStep int64) bool {
+	return kindOf(kind) == KindTotp && lastStep == 0
+}
+
 // errAlone is what somebody is told when the only thing they have proved is a
 // second factor and there is nothing else left to prove.
 //

@@ -20,6 +20,7 @@ import (
 
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/portrait"
+	"github.com/lesomnus/roster/server/vouch"
 )
 
 // The narrow write, and the one a caller is given.
@@ -474,7 +475,9 @@ func (s coreHolder) SignsIn(ctx context.Context, req *app.HolderSignsInRequest) 
 			// than deselected -- there is no `Select` here to get wrong, and
 			// the shape itself is the statement D13 makes by not registering
 			// the service.
-			f := app.SignInCredential_builder{Kind: c.GetKind(), Name: c.GetName()}
+			// And whether it is a factor nobody would be asked for, by the
+			// rule a sign-in asks by (`vouch.Unconfirmed`), as `Me.Get` says it.
+			f := app.SignInCredential_builder{Kind: c.GetKind(), Name: c.GetName(), Unconfirmed: vouch.Unconfirmed(c.GetKind(), c.GetLastStep())}
 			if u := c.GetDateRotated(); u != nil {
 				f.DateRotated = u
 			}

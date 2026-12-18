@@ -418,7 +418,7 @@ sequenceDiagram
 
   B->>L: POST /session {alias, password}
   L->>R: VouchService.Delegate
-  R-->>L: {ok, holder, token: rd_…} · {satisfied, available} · {date_unlocked}
+  R-->>L: {ok, holder, satisfied, token: rd_…} · {satisfied, available} · {date_unlocked}
   L-->>B: 204 · 200 {factors} · 401
 
   opt a second factor
@@ -747,6 +747,8 @@ because it is told `strategies.jwt.scope_claim: both` (`compose.yaml`,
 | `email`, `email_verified` | `email` | the address they **proved first**, of the ones they still have: the earliest `Email.date_verified`, and of two stamped at one instant the row written first. Proving another address does not change it, and nor does proving it again -- a link confirmed a second time, a directory vouching for it at each sign-in -- since a proof of an address already proved leaves the moment it was first proved; erasing it makes the next one proved the answer, and an address erased and written again is proved anew. An address nobody proved is never said, so `email_verified` is never false, and somebody with none proved has neither claim |
 | `groups` | `groups` | the aliases of their groups that are shown to this client, in order; present and empty when none is (§ *A relying party that grants on groups*) |
 | `identities` | `identities` | every account at a provider linked to them, each `<provider>:<subject>` (`github:10667035`), in order and each once; present and empty when they have none (§ *A relying party that grants on an account*) |
+| `credentials` | `credentials` | the kinds of credential they have here that roster would ask them for -- `password`, `totp`, `webauthn` -- in order and each once; a code nobody ever verified is not among them; present and empty when there is none (§ *A relying party that asks what somebody has*) |
+| `amr` | none | what was proved **at this request**, in roster's words for it: `password`, `totp`, `webauthn`, `link`, or `connection:<name>` for a provider that said it authenticated them during this round trip; absent where nothing was. Hydra writes it from what the login was accepted with, so no scope asks for it and none withholds it (§ *Asked again*) |
 
 **Every claim is a copy, made when consent is answered.** The person is read
 once, at the consent hop -- of every authorization flow, the ones Hydra answers
@@ -760,6 +762,15 @@ authorization endpoint, and what it does to a refresh token already issued is:
 | they were suspended or erased, signed out everywhere, or their tenant closed | **ended**. The Login App hears it and has Hydra revoke every client's grant for them -- *signing somebody out in roster reaches Hydra*, above |
 | a group or a team was taken from them, or given; a group of theirs was erased | mints on, with the `groups` and `teams` of the last consent. roster says only that what they may call may have changed (`SYNC_REASON_REACH`), which is no sign-out and tells Hydra nothing |
 | a group stopped being shown to the client; an address was proved, erased or moved; an account at a provider was linked to them or taken away; their alias or their name changed | mints on, with the old claims. Nothing tells the Login App |
+
+`amr` is not read from roster and is not in that table. It is what the login
+of the flow a token began at was accepted with, and a refresh says it again as
+it was: Hydra v26.2.0, refreshing a token whose flow was accepted with
+`["password"]`, answers an ID token that says `["password"]` and the same
+`auth_time`, however long after (measured against the image, #757). So a
+refreshed token's `amr` is what was proved when the grant was made, not since,
+and an app that wants something proved now sends the browser through the
+authorization endpoint with `prompt=login` (§ *Asked again*).
 
 An access token already issued verifies until it expires, in every row. And no
 registration this repository ships sets a refresh lifetime
@@ -876,6 +887,30 @@ matched to an `Identity`, and nothing grants on it ([entity.md](entity.md)
 It is a copy read at consent, as every claim is: an account linked or taken
 away reaches the relying party at the next flow through the authorization
 endpoint, and a refresh mints on with the old list.
+
+### A relying party that asks what somebody has
+
+An app that is about to ask somebody to prove who they are again (§ *Asked
+again*) may want to know beforehand whether roster would ask them for anything:
+somebody whose only way in is a provider that takes no such request leaves the
+token without `amr`, and the app would rather say so before it sends them. For
+it the token carries `credentials`:
+
+- **Only for a client registered for the `credentials` scope**, as `groups`
+  and `identities` are.
+- **The kinds of credential they have here that roster would ask them for**,
+  in order and each once: `password`, `totp`, `webauthn`. Kinds only -- not a
+  credential's name, not when it was changed, not whether it is locked.
+- **Not a second factor nobody would be asked for**: a `totp` no code was ever
+  verified against, which a sign-in does not offer either. What says so is one
+  rule of `server/vouch`'s (`vouch.Unconfirmed`), which `MeService.Get` and
+  `HolderService.SignsIn` answer as `SignInCredential.unconfirmed`, so the claim
+  and the sign-in cannot say different things.
+- **Present whenever the scope is**, and empty when there is none, for
+  `identities`' reason: a client can tell *has none* from *was not told*.
+  Their accounts at providers are `identities`', and not here.
+
+It is a copy read at consent, as every claim is.
 
 ### The app's own session, and why it is not shorter
 
@@ -1068,7 +1103,8 @@ issuer then stamps as `auth_time` is what it stamps today when the button is
 pressed: the moment this app answered the challenge, after a round trip to a
 provider that, still knowing them, may have asked nothing. `max_age` is not a
 promise that somebody typed something; a client that wants somebody asked
-sends `prompt=login`.
+sends `prompt=login`, which draws the page and asks the provider again (§
+*Asked again*, below).
 
 A browser holds at most eight of either kind, the round trips' or the ways':
 setting a ninth drops the others, because a request's headers are what the
@@ -1088,6 +1124,69 @@ issuer*, below). Nor does a sign-out whose `id_token_hint` is of a session Hydra
 has already ended: Hydra v26.2.0 raises no challenge for one and sends the
 browser back to the app, having ended nothing. And a provider that knows the browser by more than one account
 asks which: that is its page, and the one place left where somebody chooses.
+
+### Asked again
+
+An app before a sensitive act wants somebody to prove who they are once more,
+and to be told what they proved. Its interface is OpenID Connect's own and
+names no provider: it sends the browser through the authorization endpoint
+with `prompt=login`, and reads `amr` in the ID token that comes back
+(`login/amr.go`, #757). **`amr` is what was proved at this request, in roster's
+words for it; a request answered from memory, or on the word of a provider that
+did not say it asked them now, proved nothing and says none.**
+
+**`prompt=login` reaches the provider.** Hydra raises the challenge with no
+`skip` and the page is drawn (§ *The way they came last*); a request that names
+a connection the tenant has (`connection=`) still goes straight to it. A round
+trip begun for such a challenge asks the provider to authenticate them again,
+as `arrives` words it for that provider: `max_age=0` to an OpenID provider,
+`prompt=login` with `auth_time` asked for by name to Microsoft's. Google's and
+GitHub's take no such request and are sent nothing for it. Every other round
+trip asks as it did. `select_account` is not a request to ask again, and nor is
+`max_age`, whatever its value
+(`TestATripForAClientThatAskedForASignInNowAsksTheProviderAgain`,
+`TestATripForPromptLoginAsksMicrosoftByItsOwnWord`,
+`TestMaxAgeAloneOrSelectAccountAsksNobodyAgain`,
+`TestARequestThatNamesAConnectionAndAsksForASignInNowGoesStraightThereAskingAgain`).
+
+**What the login is accepted with**, at each of the three places one is:
+
+- **the form** (`POST /accept`): what roster said the sign-in the session is of
+  proved, in its order -- `["password"]`, `["password","totp"]` -- which is
+  `VouchVerifyResponse.satisfied` on the `ok` the form's last step was answered
+  with, kept beside the session (`frontdoor.SignIn.Proved`)
+  (`TestAFormsSignInTellsHydraWhatWasProved`);
+- **a browser Hydra remembers** (`GET /login` on `skip`): none. Hydra v26.2.0
+  answers such a flow with an ID token that has no `amr` at all -- not an empty
+  one, and not the earlier flow's -- and the `auth_time` of the sign-in it
+  remembered (`TestABrowserHydraRemembersTellsItNothingWasProved`);
+- **a provider's round trip** (`/callback`): `connection:<name>`, alone, only
+  where the provider says it authenticated them (`auth_time`) no earlier than
+  the moment this round trip began less a minute. The minute is two clocks:
+  the provider's writes `auth_time` and this app's the moment, and one whose
+  clock is further behind says nothing, which is the refusing side. One that
+  says an earlier time, or none, is not said
+  (`TestAProviderIsSaidOnlyWhereItAuthenticatedThemDuringTheTrip`).
+
+**The words** are roster's kinds as `VouchFactor.kind` has them --
+`password`, `totp`, `webauthn`, `link` -- and not RFC 8176's: what roster
+checked is said in the words it checked it by. A connection's name has an
+alias's grammar and could be `totp`, so a provider's sign-in is
+`connection:` and the name, as `identities` joins `<provider>:<subject>`; a
+name has no colon in it.
+
+**So an app's check is one: `amr` is there, and holds what it wanted.** Without
+it nobody could be asked -- somebody whose only way in is a provider that takes
+no request to ask again, Google's or GitHub's, whose token then carries no
+`amr` unless the provider happened to ask them during the trip -- and what to
+do then is the app's: say so and go on, or refuse. `auth_time` alone is not the
+check: it is the moment the issuer was answered, which a provider that still
+knew somebody answers without asking them anything. The `credentials` scope
+says beforehand who has nothing roster would ask for (§ *A relying party that
+asks what somebody has*). How much is enough is the app's to say of what `amr`
+lists: there is no `acr`, and nothing says beforehand which connection can be
+made to ask again. And a refresh says the `amr` of the flow its grant began at
+(§ *What a token says of somebody*).
 
 ### Signing out reaches the issuer
 
@@ -1887,7 +1986,9 @@ the two forms are the app's and the fact that both were the same person is
 roster's. Beside it come the two things needed to draw the second form: what is
 `satisfied` so far, by kind, and what is `available` to this person, each a kind, a
 name and a lockout. What does not come is how many steps there are, which method to offer, or
-what to call them.
+what to call them. The answer that finishes it, `ok`, says what was `satisfied`
+too, and nothing of what is available: the Login App tells the issuer, as `amr`
+(§ *Asked again*).
 
 ## Signing in by address, and where the tenant comes from
 

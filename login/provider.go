@@ -86,11 +86,15 @@ func tripOf(state string) (string, bool) {
 }
 
 // A flow is one round trip to a provider, started and not yet finished.
+//
+// `begun` is when it was, which is what a provider's word that it authenticated
+// somebody is held against at the callback ([provedBy]).
 type flow struct {
 	tenant     *tenant
 	trip       *arrives.Trip
 	challenge  string
 	connection string
+	begun      time.Time
 }
 
 // provider starts a sign-in through one of the tenant's providers.
@@ -129,8 +133,17 @@ func (a *App) provider(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
+	// The provider is asked to authenticate them again where the client asked
+	// for somebody to be asked (`amr.go`), as `arrives` words it for that
+	// provider. Read off the login request `inFlow` read, so Hydra is asked
+	// once a request.
+	again := false
+	if v, ok := loginOf(ctx); ok {
+		again = prompted(v.Url, "login")
+	}
+
 	key, _ := tripOf(state)
-	trip, err := a.arrives.Begin(ctx, o.id, o.alias, name, a.origin(r), state, false)
+	trip, err := a.arrives.Begin(ctx, o.id, o.alias, name, a.origin(r), state, again)
 	if err != nil {
 		a.forget(w, o.id)
 		if status.Code(err) == codes.NotFound {
@@ -142,7 +155,7 @@ func (a *App) provider(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
-	if !a.flows.Put(state, flow{tenant: o, trip: trip, challenge: r.URL.Query().Get(Challenge), connection: name}, 10*time.Minute) {
+	if !a.flows.Put(state, flow{tenant: o, trip: trip, challenge: r.URL.Query().Get(Challenge), connection: name, begun: time.Now()}, 10*time.Minute) {
 		// As many round trips are under way as this holds (`arrives.StatesHeld`).
 		a.forget(w, o.id)
 		w.Header().Set("retry-after", "30")
@@ -300,7 +313,9 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	to, err := a.admin.acceptLogin(ctx, f.challenge, holder.String(), a.c.Remember)
+	// What the provider proved at this request, where it said it asked them
+	// during this round trip, and nothing otherwise (`amr.go`).
+	to, err := a.admin.acceptLogin(ctx, f.challenge, holder.String(), a.c.Remember, provedBy(f, who.Authenticated))
 	if err != nil {
 		a.broken(w, r, err)
 

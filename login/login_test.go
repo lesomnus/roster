@@ -98,6 +98,15 @@ type hydra struct {
 	// the consent request as its `subject`.
 	subjectOf map[string]string
 
+	// What a challenge's login was accepted as having proved, its `amr`, for
+	// the challenges accepted with one. A real Hydra v26.2.0 takes it as sent
+	// and writes it into that flow's ID token as it was given; a flow accepted
+	// with none has no `amr`, a skipped one included, and a refresh says the
+	// `amr` of the flow it began at -- measured against the image (#757). So
+	// what this holds is what the token would say, and a challenge missing
+	// from it is a token with no `amr`.
+	amr map[string][]string
+
 	// The browsers Hydra remembers: a login challenge raised with `skip` and
 	// the subject it already knows -- and the error a login was refused with
 	// instead of accepted.
@@ -145,6 +154,7 @@ func newHydra(t *testing.T) *hydra {
 		scope:      map[string][]string{},
 
 		subjectOf:  map[string]string{},
+		amr:        map[string][]string{},
 		remembered: map[string]string{},
 		loginNo:    map[string]string{},
 		consented:  map[string]bool{},
@@ -163,7 +173,8 @@ func newHydra(t *testing.T) *hydra {
 	})
 	m.HandleFunc("PUT /admin/oauth2/auth/requests/login/accept", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
-			Subject string `json:"subject"`
+			Subject string    `json:"subject"`
+			Amr     *[]string `json:"amr"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
 
@@ -172,6 +183,10 @@ func newHydra(t *testing.T) *hydra {
 		h.mu.Lock()
 		h.subject, h.accepted = body.Subject, h.accepted+1
 		h.subjectOf[c] = body.Subject
+		delete(h.amr, c)
+		if body.Amr != nil {
+			h.amr[c] = *body.Amr
+		}
 		h.mu.Unlock()
 
 		writeJson(w, map[string]string{"redirect_to": "/consent?consent_challenge=" + c})
@@ -532,6 +547,16 @@ func (h *hydra) remembers(challenge, client, subject string) {
 	defer h.mu.Unlock()
 	h.client[challenge] = client
 	h.remembered[challenge] = subject
+}
+
+// proved is the `amr` a challenge's login was accepted with, and whether it
+// was accepted with one at all: what that flow's ID token would say.
+func (h *hydra) proved(challenge string) ([]string, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	v, ok := h.amr[challenge]
+
+	return v, ok
 }
 
 // refusedLogin is the error a login challenge was refused with, or nothing.

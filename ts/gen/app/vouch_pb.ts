@@ -396,11 +396,19 @@ export type VouchVerifyResponse = Message<"roster.VouchVerifyResponse"> & {
   /**
    * What has been proved so far, and what else this person has.
    *
-   * Set only on an answer that carries a continuation, which is D21's first
+   * `satisfied` is on an answer that carries a continuation and on the one
+   * that is `ok`: the kinds this attempt proved, in the order they were
+   * proved, which a front door reports onward as what a sign-in proved (the
+   * Login App tells the issuer, as `amr`). An `ok` that roster proved no
+   * secret for -- a provider's word taken (`Accept`), a link handed on from
+   * one (`SpendAt`) -- says none.
+   *
+   * `available` is set only beside a continuation, which is D21's first
    * condition made structural rather than written as a rule: *available is
    * answered only once something is satisfied*, or anybody could ask which
    * factors a stranger has registered. A continuation exists only after a
-   * factor has passed, so there is nowhere to ask it early.
+   * factor has passed, so there is nowhere to ask it early; and at `ok` the
+   * caller proved all of it, so there is nothing left to offer.
    *
    * What is deliberately absent: how many are needed, which one to offer, and
    * what to call them. `len(satisfied)` and whether a continuation is set draw
