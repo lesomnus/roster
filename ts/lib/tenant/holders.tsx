@@ -1715,7 +1715,6 @@ function Profile(props: { holder: Holder; may: (method: string) => boolean; summ
 			) : (
 				<>
 					<h5>profile</h5>
-					{/* The list carries the 64px rendition, enough for a sharp 32px image. */}
 					<Picture Button={Button} holder={props.holder} may={props.may} px={32} />
 				</>
 			)}
