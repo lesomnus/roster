@@ -204,13 +204,13 @@ export function start() {
 				const next = new TextDecoder().decode(req.secret)
 				if (next.length < 8) refuse('use at least 8 characters')
 				currentPassword = next
-				if (first) me.credentials.push({ $typeName: 'roster.SignInCredential', kind: 'password', name: '' })
+				if (first) me.credentials.push({ $typeName: 'roster.SignInCredential', kind: 'password', name: '', unconfirmed: false })
 				return {}
 			},
 			enrol(req) {
 				if (me.credentials.some((c) => c.kind === req.kind && c.name === req.name)) refuse('that factor is already here', Code.AlreadyExists)
 				if (req.kind === 'webauthn') {
-					me.credentials.push({ $typeName: 'roster.SignInCredential', kind: req.kind, name: req.name })
+					me.credentials.push({ $typeName: 'roster.SignInCredential', kind: req.kind, name: req.name, unconfirmed: false })
 					return {}
 				}
 				enrolment = req.name
@@ -297,7 +297,7 @@ export function start() {
 		if (path === '/prove' && req.method === 'POST') {
 			const body = await req.json() as { name: string; secret: string }
 			if (enrolment === null || body.name !== enrolment || body.secret !== '123456') return response(401)
-			me.credentials.push({ $typeName: 'roster.SignInCredential', kind: 'totp', name: enrolment })
+			me.credentials.push({ $typeName: 'roster.SignInCredential', kind: 'totp', name: enrolment, unconfirmed: false })
 			enrolment = null
 			return response(204)
 		}

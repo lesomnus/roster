@@ -139,10 +139,18 @@ type session struct {
 }
 
 // acceptLogin is the body of `PUT .../login/accept`.
+//
+// `amr` is what was proved at this request, and is left out where nothing was
+// ([admin.acceptLogin]). Hydra v26.2.0 takes it as sent and writes it into the
+// ID token as it was given, and only the flow it was given at: a flow it skips
+// and is accepted with none carries no `amr` at all, and a refresh of a token
+// says the `amr` of the flow that token began at -- measured against the image
+// (#757), and walked by `docker/flow.sh`.
 type acceptLogin struct {
-	Subject     string `json:"subject"`
-	Remember    bool   `json:"remember"`
-	RememberFor int64  `json:"remember_for"`
+	Subject     string   `json:"subject"`
+	Remember    bool     `json:"remember"`
+	RememberFor int64    `json:"remember_for"`
+	Amr         []string `json:"amr,omitempty"`
 }
 
 // acceptConsent is the body of `PUT .../consent/accept`.
@@ -165,7 +173,11 @@ func (a admin) login(ctx context.Context, challenge string) (*loginRequest, erro
 	return v, a.do(ctx, http.MethodGet, "login", "login_challenge", challenge, nil, v)
 }
 
-func (a admin) acceptLogin(ctx context.Context, challenge, subject string, remember time.Duration) (string, error) {
+// acceptLogin tells Hydra who signed in at a login challenge, and what was
+// proved at this request (`proved`, Hydra's `amr`), which is nothing -- and is
+// not sent -- for a request answered from memory or on the word of a provider
+// that did not say it asked them now (`login/amr.go`).
+func (a admin) acceptLogin(ctx context.Context, challenge, subject string, remember time.Duration, proved []string) (string, error) {
 	// After the forgetting it follows, where there is one on its way.
 	if a.settle != nil {
 		a.settle(ctx, subject)
@@ -176,6 +188,7 @@ func (a admin) acceptLogin(ctx context.Context, challenge, subject string, remem
 		Subject:     subject,
 		Remember:    remember > 0,
 		RememberFor: int64(remember.Seconds()),
+		Amr:         proved,
 	}
 	if err := a.do(ctx, http.MethodPut, "login/accept", "login_challenge", challenge, body, v); err != nil {
 		return "", err

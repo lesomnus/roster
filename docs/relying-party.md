@@ -670,6 +670,38 @@ With a sign-out that stops at the product (above), the mark keeps the product's
 own page from going straight back, and the first press of its button does it all
 the same. So the two go together: the mark removed, and the issuer told.
 
+### Before a sensitive act, asking somebody to prove who they are again
+
+A session says somebody signed in, once. Before an act that should not ride on
+a session hours old -- a payment, a key handed out, an account deleted -- a
+product asks them to prove who they are again, and is told what they proved
+([login.md](login.md) § *Asked again*).
+
+**What it sends**: the browser through the authorization endpoint, as for any
+sign-in, with `prompt=login`, and `connection=<name>` where it wants one way
+and not the page. The issuer draws the sign-in again whatever it remembers, and
+a round trip to a provider asks the provider to authenticate them again where
+that provider takes such a request.
+
+**What it reads**: `amr` in the ID token that comes back, and whether it holds
+what the product wanted -- `password`, `password` and `totp`, or
+`connection:<name>` for a provider that said it asked them during the round
+trip. The product holds the act to it, for the person whose `sub` it is.
+
+**No `amr` means nothing was proved at that request.** Somebody whose only way
+in is a provider that takes no request to ask again -- Google's, GitHub's --
+comes back with no `amr` unless the provider happened to ask them during the
+trip. What to do then is the product's: say so and go on, or refuse. The
+`credentials` scope tells it beforehand whether roster would ask them for
+anything ([login.md](login.md) § *A relying party that asks what somebody
+has*).
+
+**`auth_time` alone is not the check.** It is the moment this issuer was
+answered, which a provider that still knew the browser answers without asking
+anybody anything; `max_age` is the same, and is not a promise that somebody
+typed something. And a refreshed token says the `amr` of the flow its grant
+began at, not of the refresh.
+
 ### What the walk asserts that no test can
 
 `docker/itself.sh` exists because nothing ran this app. Its own tests use a fake

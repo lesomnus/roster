@@ -787,7 +787,9 @@ func (a *App) begin(w http.ResponseWriter, r *http.Request) {
 		_, err := a.reads(r.Context(), r, o, v.Subject)
 		switch {
 		case err == nil:
-			to, err := a.admin.acceptLogin(r.Context(), challenge, v.Subject, a.c.Remember)
+			// Answered from memory, so nothing was proved at this request and
+			// Hydra is told none (`amr.go`).
+			to, err := a.admin.acceptLogin(r.Context(), challenge, v.Subject, a.c.Remember, nil)
 			if err != nil {
 				a.broken(w, r, err)
 
@@ -994,7 +996,9 @@ func (a *App) accept(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	to, err := a.admin.acceptLogin(ctx, challenge, s.Who.String(), a.c.Remember)
+	// What the sign-in the session is of proved, as roster said it and in its
+	// order: a password, or a password and a code (`amr.go`).
+	to, err := a.admin.acceptLogin(ctx, challenge, s.Who.String(), a.c.Remember, s.Proved)
 	if err != nil {
 		a.broken(w, r, err)
 
@@ -1731,7 +1735,8 @@ func (a *App) whose(ctx context.Context, challenge string) (*loginRequest, *tena
 	return v, o, nil
 }
 
-// inFlow puts the tenant a request's challenge names into its context.
+// inFlow puts the tenant a request's challenge names into its context, and the
+// login request Hydra answered about it beside the tenant ([withLogin]).
 func (a *App) inFlow(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		challenge := r.URL.Query().Get(Challenge)
@@ -1741,14 +1746,14 @@ func (a *App) inFlow(next http.Handler) http.Handler {
 			return
 		}
 
-		_, o, err := a.whose(r.Context(), challenge)
+		v, o, err := a.whose(r.Context(), challenge)
 		if err != nil {
 			a.broken(w, r, err)
 
 			return
 		}
 
-		next.ServeHTTP(w, r.WithContext(withTenant(withAt(r.Context(), o.at), o)))
+		next.ServeHTTP(w, r.WithContext(withLogin(withTenant(withAt(r.Context(), o.at), o), v)))
 	})
 }
 

@@ -48,6 +48,11 @@ import (
 // identifier, which means nothing outside roster, and not when it was linked.
 // Nor is it folded into `profile` or `email`: account numbers are for a
 // relying party registered to be told them.
+//
+// **Anything of a credential but its kind.** `credentials` says which kinds
+// somebody has that roster would ask them for, and never a name, a date or
+// whether one is locked: what a client weighs before a sensitive act is what
+// could be asked, and the rest is the person's own page's.
 func claimsOf(v *rstr.MeGetResponse, scope []string, client string) map[string]any {
 	claims := map[string]any{}
 
@@ -133,6 +138,27 @@ func claimsOf(v *rstr.MeGetResponse, scope []string, client string) map[string]a
 		}
 		slices.Sort(identities)
 		claims["identities"] = slices.Compact(identities)
+	}
+
+	// The kinds of credential they have here that roster would ask them for,
+	// sorted and each once: `password`, `totp`, `webauthn`. A second factor
+	// nobody would be asked for, because it was never confirmed, is not among
+	// them (`SignInCredential.unconfirmed`, by `server/vouch`'s rule). Present
+	// whenever the scope is, and empty when there is none, for `identities`'
+	// reason: a client can tell *has none* from *was not told*. Kinds only --
+	// no name, no date, no lockout: what an app asks before a sensitive act is
+	// whether roster would ask them for something, and their accounts at
+	// providers are `identities`'.
+	if slices.Contains(scope, "credentials") {
+		kinds := []string{}
+		for _, c := range v.GetCredentials() {
+			if c.GetUnconfirmed() {
+				continue
+			}
+			kinds = append(kinds, c.GetKind())
+		}
+		slices.Sort(kinds)
+		claims["credentials"] = slices.Compact(kinds)
 	}
 
 	return claims

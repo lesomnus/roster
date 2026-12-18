@@ -324,6 +324,17 @@ fi
 printf '%s' "${claims}" | grep -q '"preferred_username":"'"${SEED_USER}"'"' \
 	|| die "the id_token carries no preferred_username for ${SEED_USER}: ${claims}"
 
+# And what was proved at this request, which Hydra writes from what the login
+# was accepted with (`login/amr.go`, #757): the password, and the code after it
+# where this is the walk with a second factor, in the order roster said them.
+proved='"amr":["password"]'
+if [ "${FACTOR:-}" = "totp" ]; then
+	proved='"amr":["password","totp"]'
+fi
+printf '%s' "${claims}" | grep -qF "${proved}" \
+	|| die "the id_token does not say ${proved}: ${claims}"
+step "  and what it proved" "${proved#*:}"
+
 # And what must never be in one: roster's answer about roster, which a product
 # holding a copy of would hold a stale one. `login/claims.go` says why.
 printf '%s' "${claims}" | grep -q '"methods"' \
@@ -386,6 +397,13 @@ again=$(c -X POST "${ISSUER}/oauth2/token" \
 printf '%s' "${again}" | grep -q '"preferred_username":"'"${SEED_USER}"'"' \
 	|| die "a token from a remembered browser carries no claims: ${again}"
 step "  and it carries the claims too" "preferred_username"
+
+# And nothing proved: nobody was asked anything at this request, so the login
+# was accepted with no `amr`, and Hydra v26.2.0 writes none -- not an empty one,
+# and not the first flow's.
+printf '%s' "${again}" | grep -q '"amr"' \
+	&& die "a flow Hydra skipped says something was proved: ${again}"
+step "  and says nothing was proved" "no amr"
 
 # And a browser Hydra remembers that **this app** does not: its own cookie gone,
 # which is what a restart under a seal key made at start does to every browser

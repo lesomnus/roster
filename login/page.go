@@ -79,6 +79,7 @@ func writeJson(w http.ResponseWriter, v any) {
 type (
 	atKey     struct{}
 	tenantKey struct{}
+	loginKey  struct{}
 )
 
 func withAt(ctx context.Context, at string) context.Context {
@@ -99,4 +100,18 @@ func tenantOf(ctx context.Context) (*tenant, bool) {
 	o, ok := ctx.Value(tenantKey{}).(*tenant)
 
 	return o, ok && o != nil
+}
+
+// withLogin carries the login request `inFlow` read beside the tenant, so that
+// what is under it reads what the authorization request asked -- `prompt`, for
+// a provider's round trip (`provider.go`) -- from the one read of Hydra a
+// request makes, and asks it nothing again.
+func withLogin(ctx context.Context, v *loginRequest) context.Context {
+	return context.WithValue(ctx, loginKey{}, v)
+}
+
+func loginOf(ctx context.Context) (*loginRequest, bool) {
+	v, ok := ctx.Value(loginKey{}).(*loginRequest)
+
+	return v, ok && v != nil
 }

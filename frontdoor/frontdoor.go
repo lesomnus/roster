@@ -351,6 +351,13 @@ type SignIn struct {
 	Who    pdid.Id
 	Tenant pdid.Id
 	For    string
+
+	// Proved is what roster said this sign-in proved, in roster's words for it
+	// and in the order it said them (`VouchVerifyResponse.satisfied`): a
+	// password; a password and a code; a link. None for a session [Door.Accept]
+	// minted, since roster verified nothing there -- the app checked the
+	// provider, and says so itself where it reports what was proved.
+	Proved []string
 }
 
 // SignedIn is [Door.Who] with the rest of what the session says of itself, for
@@ -372,7 +379,7 @@ func (d *Door) SignedIn(ctx context.Context, r *http.Request) (SignIn, bool) {
 		return SignIn{}, false
 	}
 
-	return SignIn{Who: who, Tenant: tenant, For: v.Held[heldFor]}, true
+	return SignIn{Who: who, Tenant: tenant, For: v.Held[heldFor], Proved: strings.Fields(v.Held[heldProved])}, true
 }
 
 // whole is the signed-in session this request carries -- who, and the
@@ -778,7 +785,7 @@ func (d *Door) answer(w http.ResponseWriter, r *http.Request, res *rstr.VouchDel
 		// outlived its delegation would be somebody signed in to a page that
 		// cannot be drawn.
 		Expires: res.GetDateExpired().AsTime(),
-		Held:    d.holds(r, res.GetToken()),
+		Held:    d.holds(r, res.GetToken(), v.GetSatisfied()),
 	})
 	if err != nil {
 		http.Error(w, "cannot sign in", http.StatusInternalServerError)
@@ -790,17 +797,31 @@ func (d *Door) answer(w http.ResponseWriter, r *http.Request, res *rstr.VouchDel
 }
 
 // holds is what a session a form finished keeps beside who it is: the
-// delegation, and what the sign-in was for where the app says ([Config.For]).
+// delegation, what roster said the sign-in proved ([proving]), and what the
+// sign-in was for where the app says ([Config.For]).
 //
 // Asked of the request that finished the sign-in, so of the second form where
 // there is one: that is the request the delegation came back on, and the
 // half-session before it names nobody yet.
-func (d *Door) holds(r *http.Request, token string) map[string]string {
-	held := map[string]string{heldToken: token}
+func (d *Door) holds(r *http.Request, token string, proved []string) map[string]string {
+	held := proving(token, proved)
 	if d.c.For != nil {
 		if v := d.c.For(r); v != "" {
 			held[heldFor] = v
 		}
+	}
+
+	return held
+}
+
+// proving is what a session minted on roster's `ok` keeps: the delegation, and
+// what that answer says was satisfied, the kinds joined by a space -- a kind is
+// a word of roster's, with no space in it. Kept where there is something to
+// keep, so a session roster proved nothing for keeps no key for it.
+func proving(token string, proved []string) map[string]string {
+	held := map[string]string{heldToken: token}
+	if len(proved) > 0 {
+		held[heldProved] = strings.Join(proved, " ")
 	}
 
 	return held
@@ -959,11 +980,14 @@ func (d *Door) accept(ctx context.Context, w http.ResponseWriter, c Claim, at st
 //
 // And beside a delegation, where the app said ([Config.For]): what the sign-in
 // that earned it was for. Not about the person either -- it is about the
-// sign-in, and is the app's own word handed back to it.
+// sign-in, and is the app's own word handed back to it. And what roster said
+// that sign-in proved, where it proved anything ([proving]): about the sign-in
+// too, and roster's word handed back as it was said.
 const (
 	heldToken        = "token"
 	heldContinuation = "continuation"
 	heldFor          = "for"
+	heldProved       = "proved"
 )
 
 func ids(holder, tenant []byte) (pdid.Id, pdid.Id, error) {
@@ -1053,7 +1077,7 @@ func (d *Door) Redeem(ctx context.Context, w http.ResponseWriter, token string) 
 		TenantId: tenant.String(),
 		Grant:    frame.Whole(),
 		Expires:  res.GetDateExpired().AsTime(),
-		Held:     map[string]string{heldToken: res.GetToken()},
+		Held:     proving(res.GetToken(), v.GetSatisfied()),
 	})
 	if err != nil {
 		return err

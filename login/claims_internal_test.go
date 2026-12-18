@@ -132,3 +132,87 @@ func TestTheOtherClaimsAreTheSameBesideIdentities(t *testing.T) {
 		"email_verified":     true,
 	}, without)
 }
+
+// A token's `credentials` is the kinds of credential the person has here that
+// roster would ask them for, sorted and each once -- for a client that wants
+// to know beforehand whether a sign-in it asks for could ask them for
+// something (#757). A code nobody verified is not one roster asks for, and is
+// not among them. Present and empty for somebody with none, as `identities`
+// is; absent where the scope was not asked; and kinds only.
+func TestATokensCredentialsAreTheKindsRosterWouldAskFor(t *testing.T) {
+	cred := func(kind, name string, unconfirmed bool) *rstr.SignInCredential {
+		return rstr.SignInCredential_builder{
+			Kind: kind, Name: name, Unconfirmed: unconfirmed,
+			DateRotated: timestamppb.Now(), DateUnlocked: timestamppb.Now(),
+		}.Build()
+	}
+	scope := []string{"openid", "credentials"}
+
+	t.Run("the kinds, sorted, each once", func(t *testing.T) {
+		v := rstr.MeGetResponse_builder{
+			Alias: "erin",
+			Credentials: []*rstr.SignInCredential{
+				cred("webauthn", "desk", false),
+				cred("password", "", false),
+				cred("totp", "phone", false),
+				cred("webauthn", "pocket", false),
+				cred("totp", "tablet", false),
+			},
+		}.Build()
+		require.Equal(t, []string{"password", "totp", "webauthn"}, claimsOf(v, scope, "site")["credentials"])
+	})
+
+	t.Run("and an unconfirmed code is not among them", func(t *testing.T) {
+		v := rstr.MeGetResponse_builder{
+			Alias:       "erin",
+			Credentials: []*rstr.SignInCredential{cred("password", "", false), cred("totp", "", true)},
+		}.Build()
+		require.Equal(t, []string{"password"}, claimsOf(v, scope, "site")["credentials"])
+	})
+
+	t.Run("somebody with none is told an empty list", func(t *testing.T) {
+		v := rstr.MeGetResponse_builder{
+			Alias:       "erin",
+			Credentials: []*rstr.SignInCredential{cred("totp", "", true)},
+		}.Build()
+		got := claimsOf(v, scope, "site")
+		require.Contains(t, got, "credentials")
+		require.Equal(t, []string{}, got["credentials"])
+
+		got = claimsOf(rstr.MeGetResponse_builder{Alias: "erin"}.Build(), scope, "site")
+		require.Equal(t, []string{}, got["credentials"])
+	})
+
+	t.Run("and a client that did not ask is told nothing", func(t *testing.T) {
+		v := rstr.MeGetResponse_builder{
+			Alias:       "erin",
+			Credentials: []*rstr.SignInCredential{cred("password", "", false)},
+		}.Build()
+		require.NotContains(t, claimsOf(v, []string{"openid", "profile", "email", "identities"}, "site"), "credentials")
+	})
+}
+
+// The other scopes' claims are what they were, with `credentials` asked for
+// and without it.
+func TestTheOtherClaimsAreTheSameBesideCredentials(t *testing.T) {
+	v := rstr.MeGetResponse_builder{
+		Alias: "erin",
+		Name:  "Erin",
+		Teams: []*rstr.MeTeam{rstr.MeTeam_builder{Alias: "ops"}.Build()},
+		Emails: []*rstr.MeEmail{
+			rstr.MeEmail_builder{Address: "erin@contoso.example", DateVerified: timestamppb.Now()}.Build(),
+		},
+		Identities: []*rstr.SignInIdentity{
+			rstr.SignInIdentity_builder{Provider: "github", Subject: "10667035"}.Build(),
+		},
+		Credentials: []*rstr.SignInCredential{rstr.SignInCredential_builder{Kind: "password"}.Build()},
+	}.Build()
+
+	without := claimsOf(v, []string{"openid", "profile", "email", "identities"}, "site")
+	with := claimsOf(v, []string{"openid", "profile", "email", "identities", "credentials"}, "site")
+
+	x := require.New(t)
+	x.Equal([]string{"password"}, with["credentials"])
+	delete(with, "credentials")
+	x.Equal(without, with)
+}

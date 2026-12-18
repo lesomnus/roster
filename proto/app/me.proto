@@ -395,6 +395,14 @@ message SignInCredential {
   // Shown because somebody locked out being told nothing is somebody who tries
   // forever -- the trade `VouchVerifyResponse` already took.
   google.protobuf.Timestamp date_unlocked = 11;
+
+  // Set for a second factor nobody would be asked for because it was never
+  // confirmed: today a `totp` no code was verified against, which is a QR
+  // somebody may have mis-scanned. The rule is `server/vouch`'s
+  // (`vouch.Unconfirmed`), the one a sign-in leaves such a row out of what it
+  // asks for by, so the two cannot say different things. It still verifies,
+  // which is how it is confirmed.
+  bool unconfirmed = 9;
 }
 
 message MeEmail {

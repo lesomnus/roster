@@ -60,6 +60,7 @@ import (
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/keys"
 	"github.com/lesomnus/roster/server/pd"
+	"github.com/lesomnus/roster/server/vouch"
 )
 
 // Held is the union `gate.Policy` enforces, asked here so that what a page
@@ -514,7 +515,10 @@ func (s *Server) credentials(ctx context.Context, who pdid.Id) ([]*app.SignInCre
 
 	out := make([]*app.SignInCredential, 0, len(vs))
 	for _, v := range vs {
-		c := app.SignInCredential_builder{Kind: v.Kind, Name: v.Name}
+		// Unconfirmed by the rule a sign-in asks by, and not by one of this
+		// read's own: what somebody is told they have is what they are asked
+		// for (`vouch.Unconfirmed`).
+		c := app.SignInCredential_builder{Kind: v.Kind, Name: v.Name, Unconfirmed: vouch.Unconfirmed(v.Kind, v.LastStep)}
 		if v.DateRotated != nil {
 			c.DateRotated = timestamppb.New(*v.DateRotated)
 		}
