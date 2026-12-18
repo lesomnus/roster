@@ -114,8 +114,8 @@ export E2E_JUDY_PASSWORD="wingtip-$(head -c 12 /dev/urandom | base64 | tr -d '/+
 export E2E_WINGTIP_USER="http://wingtip.localhost:18052/"
 export E2E_KAI_PASSWORD="wingtip-$(head -c 12 /dev/urandom | base64 | tr -d '/+=')"
 # And lena, of wingtip too, which lets its people keep recovery codes
-# (`config.recovery_codes`, #760): she sets an app up, makes a set at the
-# account page, and signs in with one. A person of her own, since a set spent
+# (`config.recovery_codes`, #760): she sets an app up, is handed a set in that
+# sign-in, and signs in with one. A person of her own, since a set spent
 # or replaced would disturb another spec's.
 export E2E_LENA_PASSWORD="wingtip-$(head -c 12 /dev/urandom | base64 | tr -d '/+=')"
 

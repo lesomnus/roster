@@ -10,6 +10,11 @@ import type React from 'react'
  * -- and one person meets all three, so the sentences are here once, as
  * `#lib/setup.tsx` holds the set-up's. The forms around them are each page's
  * own controls.
+ *
+ * A set is also handed in a sign-in that sets an authenticator app up, where
+ * the tenant lets its people keep one: the front doors' and the consoles'
+ * sign-ins show it, with [replaced] and [keptThem], once the app's first code
+ * is right and before the page goes on.
  */
 
 /** use is the quiet control under the code's form that swaps it for a recovery code's. */
@@ -71,3 +76,16 @@ export function Shown({ codes }: { codes: string[] }): React.ReactNode {
 		</>
 	)
 }
+
+/**
+ * replaced is what a sign-in that set an app up says under the set it was
+ * handed: the set-up makes a fresh set, and any set from before stops working.
+ */
+export const replaced = 'These replace any recovery codes you had before.'
+
+/**
+ * keptThem is the one button under that set, which goes on as the sign-in
+ * would have. Somebody who closes the page instead is signed in and has kept
+ * nothing; they make a new set at the account page.
+ */
+export const keptThem = 'I have kept them'

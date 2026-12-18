@@ -76,7 +76,9 @@ func (s *Server) secondFactor(ctx context.Context, id pdid.Id) (bool, error) {
 // refuses a kind it cannot check, before any attempt is looked for. Then the
 // attempt, resolved as [Server.step] resolves one and **spent**, whatever is
 // answered next: single use, as every step of an attempt is. Then the one
-// check that matters ([Server.enrolling]), and only then the write.
+// check that matters ([Server.enrolling]), and only then the write: the app,
+// and where the tenant says `recovery_codes` a set of codes beside it
+// ([Server.recoveryAtSetUp]), each answered once.
 func (s *Server) Enrol(ctx context.Context, req *app.VouchEnrolRequest) (*app.VouchEnrolResponse, error) {
 	if req.GetKind() != KindTotp {
 		// A security key's registration is a ceremony of its own, at the
@@ -140,6 +142,18 @@ func (s *Server) Enrol(ctx context.Context, req *app.VouchEnrolRequest) (*app.Vo
 		return nil, err
 	}
 
+	// Where the tenant lets its people keep recovery codes, a set beside the
+	// app, after its row and in this step: somebody who signs in on their way
+	// to an app never sees the account page. One that cannot be made is this
+	// step's error, the attempt spent as it always is.
+	var kept []string
+	if RecoveryCodesOn(who.GetTenant()) {
+		kept, err = s.recoveryAtSetUp(ctx, holder)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	// The same attempt one step on, its one factor left the app just set up:
 	// `Continue` with its first code confirms it ([Server.claim] moves its
 	// step) and finishes the sign-in, and nothing there is special for it. A
@@ -167,6 +181,7 @@ func (s *Server) Enrol(ctx context.Context, req *app.VouchEnrolRequest) (*app.Vo
 			},
 			Continuation: handle,
 		}.Build(),
+		Codes: kept,
 	}.Build(), nil
 }
 

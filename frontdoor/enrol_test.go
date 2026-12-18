@@ -188,3 +188,54 @@ func TestADoorWhoseRoleDoesNotHoldEnrolSaysSo(t *testing.T) {
 	x.Equal(http.StatusForbidden, w.Code)
 	x.Equal(1, strings.Count(logged.String(), rstr.VouchService_Enrol_FullMethodName), logged.String())
 }
+
+// TestASetUpAnswersTheRecoveryCodesRosterMade: `/session/enrol` answers
+// `codes` beside the seed, the URI and the factor -- the set roster made
+// where the tenant lets its people keep one, and an empty array where roster
+// made none -- and keeps them nowhere: the half-session it mints holds the
+// continuation alone.
+func TestASetUpAnswersTheRecoveryCodesRosterMade(t *testing.T) {
+	made := []string{"abcde-fghij", "klmno-pqrst"}
+
+	for _, tc := range []struct {
+		name  string
+		codes []string
+	}{
+		{"where the tenant says recovery_codes", made},
+		{"where it does not", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			x := require.New(t)
+
+			f := &vouch{
+				delegate: func(*rstr.VouchDelegateRequest) (*rstr.VouchDelegateResponse, error) { return asksForAnApp(), nil },
+				enrol: func(*rstr.VouchEnrolRequest) (*rstr.VouchEnrolResponse, error) {
+					v := setUp()
+					v.SetCodes(tc.codes)
+
+					return v, nil
+				},
+			}
+			d := doorFor(t, f, nil)
+
+			w := post(d, "/session/enrol", `{"kind":"totp"}`, firstForm(t, d, http.StatusOK))
+			x.Equal(http.StatusOK, w.Code, w.Body.String())
+
+			var set map[string]json.RawMessage
+			x.NoError(json.Unmarshal(w.Body.Bytes(), &set))
+			x.Contains(set, "codes", "an answer with no codes said nothing of them")
+			var got []string
+			x.NoError(json.Unmarshal(set["codes"], &got))
+			x.NotNil(got, "codes was null and not an array")
+			x.Equal(append([]string{}, tc.codes...), got)
+
+			cs := w.Result().Cookies()
+			x.Len(cs, 1)
+			r := httptest.NewRequest(http.MethodPost, "http://contoso.example.com/session/continue", nil)
+			r.Header.Set("Cookie", cs[0].Name+"="+cs[0].Value)
+			v, err := d.c.Sessions.Read(r.Context(), d.keyOf(r))
+			x.NoError(err)
+			x.Equal(map[string]string{heldContinuation: "vc_code"}, v.Held, "the half-session holds more than the attempt")
+		})
+	}
+}

@@ -1151,6 +1151,7 @@ type VouchEnrolResponse struct {
 	xxx_hidden_Seed     string                 `protobuf:"bytes,1,opt,name=seed"`
 	xxx_hidden_Uri      string                 `protobuf:"bytes,2,opt,name=uri"`
 	xxx_hidden_Verified *VouchVerifyResponse   `protobuf:"bytes,3,opt,name=verified"`
+	xxx_hidden_Codes    []string               `protobuf:"bytes,4,rep,name=codes"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -1201,6 +1202,13 @@ func (x *VouchEnrolResponse) GetVerified() *VouchVerifyResponse {
 	return nil
 }
 
+func (x *VouchEnrolResponse) GetCodes() []string {
+	if x != nil {
+		return x.xxx_hidden_Codes
+	}
+	return nil
+}
+
 func (x *VouchEnrolResponse) SetSeed(v string) {
 	x.xxx_hidden_Seed = v
 }
@@ -1211,6 +1219,10 @@ func (x *VouchEnrolResponse) SetUri(v string) {
 
 func (x *VouchEnrolResponse) SetVerified(v *VouchVerifyResponse) {
 	x.xxx_hidden_Verified = v
+}
+
+func (x *VouchEnrolResponse) SetCodes(v []string) {
+	x.xxx_hidden_Codes = v
 }
 
 func (x *VouchEnrolResponse) HasVerified() bool {
@@ -1237,6 +1249,13 @@ type VouchEnrolResponse_builder struct {
 	// `enrol` is not set on it. Where the attempt was refused, the `no` every
 	// dead continuation gets.
 	Verified *VouchVerifyResponse
+	// Where the person's tenant says `recovery_codes`, the ten codes of the set
+	// this set-up made, as `CredentialEnrolResponse.codes` answers them -- the
+	// only time they are readable, beside the seed and for its reason. The set
+	// replaces any they had, and opens nothing until the app's first code is
+	// right; a page shows it once that code is, and not before. Empty where the
+	// tenant does not say it, and where the attempt was refused.
+	Codes []string
 }
 
 func (b0 VouchEnrolResponse_builder) Build() *VouchEnrolResponse {
@@ -1246,6 +1265,7 @@ func (b0 VouchEnrolResponse_builder) Build() *VouchEnrolResponse {
 	x.xxx_hidden_Seed = b.Seed
 	x.xxx_hidden_Uri = b.Uri
 	x.xxx_hidden_Verified = b.Verified
+	x.xxx_hidden_Codes = b.Codes
 	return m0
 }
 
@@ -2563,11 +2583,12 @@ const file_app_vouch_proto_rawDesc = "" +
 	"\fcontinuation\x18\x01 \x01(\tR\fcontinuation\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x16\n" +
-	"\x06issuer\x18\x04 \x01(\tR\x06issuer\"s\n" +
+	"\x06issuer\x18\x04 \x01(\tR\x06issuer\"\x89\x01\n" +
 	"\x12VouchEnrolResponse\x12\x12\n" +
 	"\x04seed\x18\x01 \x01(\tR\x04seed\x12\x10\n" +
 	"\x03uri\x18\x02 \x01(\tR\x03uri\x127\n" +
-	"\bverified\x18\x03 \x01(\v2\x1b.roster.VouchVerifyResponseR\bverified\"z\n" +
+	"\bverified\x18\x03 \x01(\v2\x1b.roster.VouchVerifyResponseR\bverified\x12\x14\n" +
+	"\x05codes\x18\x04 \x03(\tR\x05codes\"z\n" +
 	"\x14VouchContinueRequest\x12\"\n" +
 	"\fcontinuation\x18\x01 \x01(\tR\fcontinuation\x12\x12\n" +
 	"\x04kind\x18\b \x01(\tR\x04kind\x12\x16\n" +

@@ -57,8 +57,9 @@ const people: { alias: string; password: string; factor: string; setUp: boolean;
 	{ alias: 'frank', password: 'correct horse battery staple', factor: '123456', setUp: false },
 
 	// Asked for a second factor and holding none: the first form is answered
-	// `enrol`, `/session/enrol` answers a made-up seed, and `123456` is its
-	// first code.
+	// `enrol`, `/session/enrol` answers a made-up seed and a set of recovery
+	// codes beside it, as a tenant that lets its people keep them does, and
+	// `123456` is its first code.
 	{ alias: 'grace', password: 'correct horse battery staple', factor: '123456', setUp: true },
 
 	// An authenticator app and recovery codes kept beside it: the second form
@@ -88,7 +89,7 @@ const providers = [
 ]
 
 /** One browser's place in the walk, by the cookie this hands out. */
-const flows = new Map<string, { who: string; proved: string[]; enrolled?: boolean }>()
+const flows = new Map<string, { who: string; proved: string[]; enrolled?: boolean; codes?: string[] }>()
 
 function key(req: Connect.IncomingMessage, res: import('node:http').ServerResponse): string {
 	const had = /(?:^|;\s*)sandbox=([^;]+)/.exec(req.headers.cookie ?? '')?.[1]
@@ -289,11 +290,15 @@ const sandbox = (): Connect.NextHandleFunction => async (req, res, next) => {
 			}
 			at.enrolled = true
 			const seed = 'JBSWY3DPEHPK3PXP'
+			// A fresh set, replacing any before it, kept once the first code
+			// is right: the rule the real one keeps.
+			at.codes = Array.from({ length: 10 }, (_, i) => `sand${i}-gr${i}ce`)
 
 			return json(res, 200, {
 				seed,
 				uri: `otpauth://totp/Sandbox:${p.alias}?secret=${seed}&issuer=Sandbox&algorithm=SHA1&digits=6&period=30`,
 				factors: [{ kind: 'totp', name: '' }],
+				codes: at.codes,
 			})
 		}
 
@@ -322,6 +327,7 @@ const sandbox = (): Connect.NextHandleFunction => async (req, res, next) => {
 				return res.end('no')
 			}
 			at.proved.push('totp')
+			if (p.setUp && at.codes !== undefined) p.codes = at.codes
 			res.statusCode = 204
 
 			return res.end()

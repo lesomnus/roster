@@ -369,7 +369,9 @@ test('an invitation signs somebody in once, until they set a way of their own', 
 // judy, of wingtip, which says a password signs nobody in without a second
 // factor (#760), and who has a password and nothing else: her first sign-in
 // sets an authenticator app up, with a QR code the page draws itself, and its
-// first code signs her in. The next sign-in is her password and then its code.
+// first code signs her in, past the recovery codes the set-up handed (wingtip
+// lets its people keep a set). The next sign-in is her password and then its
+// code.
 test('where the tenant asks for a second factor, somebody with none sets one up in the sign-in', async ({ page }) => {
 	const wingtip = process.env['E2E_WINGTIP'] ?? ''
 	test.skip(wingtip === '', 'the script stands up no tenant that asks for a second factor')
@@ -394,6 +396,8 @@ test('where the tenant asks for a second factor, somebody with none sets one up 
 	// This step's code: nothing has spent it.
 	await page.locator('input[name=code]').fill(totp(uri))
 	await page.locator('button', { hasText: 'continue' }).click()
+	await expect(page.getByLabel('your recovery codes')).toBeVisible()
+	await page.getByRole('button', { name: 'I have kept them', exact: true }).click()
 	await expect(page.getByRole('heading', { name: 'you', exact: true })).toBeVisible()
 	await expect(page.locator('td', { hasText: 'authenticator app' })).toBeVisible()
 	await expect(page.getByText('this organisation asks for an authenticator app')).toHaveCount(0)
@@ -411,11 +415,13 @@ test('where the tenant asks for a second factor, somebody with none sets one up 
 	expect(away).toEqual([])
 })
 
-// lena, of wingtip, which also lets its people keep recovery codes (#760): she
-// sets an app up in her first sign-in, makes a set at the account page from
-// that sign-in, signs out, and signs in with her password and one code in
-// place of the app's. That code does not work a second time.
-test('where the tenant lets its people keep recovery codes, one stands for the app once', async ({ page }) => {
+// lena, of wingtip, which also lets its people keep recovery codes (#760): her
+// first sign-in sets an app up, and once its first code is right -- not
+// before -- shows her ten codes, said to replace any set she had, before it
+// goes on. The account page then lists the set and offers no other. She signs
+// out, and signs in with her password and one code in place of the app's.
+// That code does not work a second time.
+test('where the tenant lets its people keep recovery codes, the sign-in that sets an app up hands a set', async ({ page }) => {
 	const wingtip = process.env['E2E_WINGTIP'] ?? ''
 	test.skip(wingtip === '', 'the script stands up no tenant that lets its people keep recovery codes')
 	const first = async (): Promise<void> => {
@@ -427,18 +433,23 @@ test('where the tenant lets its people keep recovery codes, one stands for the a
 
 	await first()
 	await expect(page.locator('svg[data-qr]')).toBeVisible()
+	const list = page.getByLabel('your recovery codes')
+	await expect(list).toHaveCount(0)
 	const seed = ((await page.locator('.sign-in code').textContent()) ?? '').trim()
 	await page.locator('input[name=code]').fill(totp(`otpauth://totp/lena?secret=${seed}`))
 	await page.locator('button', { hasText: 'continue' }).click()
-	await expect(page.getByRole('heading', { name: 'you', exact: true })).toBeVisible()
 
-	await page.getByRole('button', { name: 'make recovery codes', exact: true }).click()
-	const list = page.getByLabel('your recovery codes')
 	await expect(list).toBeVisible()
 	const codes = ((await list.textContent()) ?? '').split('\n').map((c) => c.trim()).filter((c) => c !== '')
 	expect(codes).toHaveLength(10)
 	for (const c of codes) expect(c).toMatch(/^[a-z2-7]{5}-[a-z2-7]{5}$/)
+	await expect(page.getByText('These replace any recovery codes you had before.')).toBeVisible()
+	await expect(page.getByRole('heading', { name: 'you', exact: true })).toHaveCount(0)
+	await page.getByRole('button', { name: 'I have kept them', exact: true }).click()
+
+	await expect(page.getByRole('heading', { name: 'you', exact: true })).toBeVisible()
 	await expect(page.locator('td', { hasText: 'recovery codes' })).toBeVisible()
+	await expect(page.getByRole('button', { name: 'make recovery codes', exact: true })).toHaveCount(0)
 
 	const withCode = async (code: string): Promise<void> => {
 		await page.getByRole('button', { name: 'sign out', exact: true }).click()

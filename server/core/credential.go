@@ -798,7 +798,8 @@ func (s coreCredential) Enrol(ctx context.Context, req *app.CredentialEnrolReque
 // A new set replaces the old: where there is a row, its `secret` is patched
 // under the `date_updated` just read, and a patch that lost -- a code struck
 // that instant -- is the store's refusal, passed on; where there is none, the
-// row is added.
+// row is added. [vouch.KeepRecoveryCodes] writes it, as it writes the set a
+// sign-in that sets an app up hands its person (`VouchService.Enrol`).
 func (s coreCredential) recovery(ctx context.Context, req *app.CredentialEnrolRequest) (*app.CredentialEnrolResponse, error) {
 	if req.GetName() != "" {
 		return nil, pderr.Invalidf("name", "recovery codes are one set a person, and have no name")
@@ -877,24 +878,8 @@ func (s coreCredential) recovery(ctx context.Context, req *app.CredentialEnrolRe
 		}
 	}
 
-	shown, stored, err := vouch.NewRecoveryCodes(s.keyring)
+	shown, err := vouch.KeepRecoveryCodes(ctx, s.Next().Credential(), s.keyring, on, was)
 	if err != nil {
-		return nil, status.Error(codes.Internal, "recovery codes cannot be made just now")
-	}
-
-	if was == nil {
-		if _, err := s.Next().Credential().Add(ctx, app.CredentialAddRequest_builder{
-			Holder: on,
-			Kind:   vouch.KindRecovery,
-			Secret: stored,
-		}.Build()); err != nil {
-			return nil, err
-		}
-	} else if _, err := s.Next().Credential().Patch(ctx, app.CredentialPatchRequest_builder{
-		Ref:         app.CredentialRef_builder{Id: was.GetId()}.Build(),
-		Secret:      stored,
-		DateUpdated: was.GetDateUpdated(),
-	}.Build()); err != nil {
 		return nil, err
 	}
 

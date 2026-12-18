@@ -30,7 +30,7 @@ import { Devtools } from '#lib/devtools.js'
 import { go } from '#lib/route.js'
 import type { Progress, Sandbox } from '#lib/sandbox.js'
 import { letGo, nobody, open, stillHere } from '#lib/store.js'
-import { left, onward, Second, type Left } from '#lib/second.js'
+import { CodesKept, kept, left, onward, Second, type Left } from '#lib/second.js'
 import { Page } from './page.js'
 import { AppUI } from '#lib/presentation.js'
 import '@lesomnus/nox/styles.css'
@@ -262,9 +262,18 @@ function SignIn(props: { onDone: () => void; said?: string | undefined; refused?
 		setBad(r.bad)
 		setRouted(r.routed)
 	}
+	// The recovery codes the set-up handed, shown once its first code was
+	// right and the cookie set, before the page goes on (`CodesKept`).
+	const [codes, setCodes] = useState<string[] | null>(null)
+
 	const answered = (v: Parameters<typeof left>[0]): void => {
 		const m = left(v)
-		if (m === null) return props.onDone()
+		if (m === null) {
+			const handed = kept(more)
+			if (handed.length > 0) return setCodes(handed)
+
+			return props.onDone()
+		}
 
 		setBad(false)
 		setRouted(null)
@@ -301,6 +310,15 @@ function SignIn(props: { onDone: () => void; said?: string | undefined; refused?
 	}, [])
 
 	if (offers === undefined) return <main className="loading">…</main>
+
+	if (codes !== null) {
+		return (
+			<main className="sign-in">
+				<h1>roster</h1>
+				<CodesKept codes={codes} onKept={props.onDone} />
+			</main>
+		)
+	}
 
 	if (more !== null) {
 		return (
