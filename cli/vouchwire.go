@@ -246,15 +246,6 @@ func expiresOf(cl *xli.Command) (*timestamppb.Timestamp, error) {
 	return timestamppb.New(time.Now().Add(d)), nil
 }
 
-// answered renders a sign-in-shaped answer at a shell.
-//
-// Four answers, four renderings. Finished with a token: the token to
-// stdout, once. A continuation: the continuation to stdout -- it is the thing
-// the next command needs, and refusing the exit code would break the
-// `$(roster vouch delegate …)` capture the two-step flow is typed as -- with
-// the factors still open on stderr, which also says it is not a credential.
-// A second factor proved on its own: what was proved, as an error, since it
-// is no sign-in. No: an error, and deliberately one sentence for every reason.
 // setUpAtAPage is what a shell says where nothing is open and something may
 // be set up: the tenant says a password is no way in on its own and this
 // account has no second factor. A shell cannot show a QR code, so it is a
@@ -266,6 +257,17 @@ func setUpAtAPage(v *app.VouchVerifyResponse) error {
 		strings.Join(v.GetSatisfied(), ", "))
 }
 
+// answered renders a sign-in-shaped answer at a shell.
+//
+// Five answers, five renderings. Finished with a token: the token to
+// stdout, once. A continuation: the continuation to stdout -- it is the thing
+// the next command needs, and refusing the exit code would break the
+// `$(roster vouch delegate …)` capture the two-step flow is typed as -- with
+// the factors still open on stderr, which also says it is not a credential.
+// Nothing open and a second factor to set up: that it is set up at a page
+// ([setUpAtAPage]), with the continuation on stdout where there is one.
+// A second factor proved on its own: what was proved, as an error, since it
+// is no sign-in. No: an error, and deliberately one sentence for every reason.
 func answered(v *app.VouchVerifyResponse, token string, expires *timestamppb.Timestamp) error {
 	if w := v.GetDateUnlocked(); w != nil {
 		return fmt.Errorf("locked until %s. Attempts do not extend it, and `roster vouch unlock` is the operator's answer",
