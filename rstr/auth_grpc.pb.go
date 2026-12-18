@@ -20,6 +20,7 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	AuthService_SignIn_FullMethodName  = "/roster.AuthService/SignIn"
+	AuthService_Enrol_FullMethodName   = "/roster.AuthService/Enrol"
 	AuthService_SignOut_FullMethodName = "/roster.AuthService/SignOut"
 	AuthService_Offers_FullMethodName  = "/roster.AuthService/Offers"
 	AuthService_Which_FullMethodName   = "/roster.AuthService/Which"
@@ -116,8 +117,11 @@ const (
 // deployment that keeps names apart by network puts in front.
 //
 // And `SignIn` is served without a credential, which it has to be -- that is
-// what is being asked for -- as is `Offers`, which a page asks one step earlier
-// to know what to draw. Both are served to a browser whose cookie names a
+// what is being asked for -- as is `Enrol`, its step for somebody whose tenant
+// asks for an authenticator app they have not set up, which takes an attempt
+// this door answered to whoever proved a password at it and is spent at that
+// door alone; and `Offers`, which a page asks one step earlier to know what to
+// draw. Both are served to a browser whose cookie names a
 // session this server has forgotten, too: a caller with a dead credential is
 // exactly who asks how to sign in, and refusing them there was a page that
 // could not learn what to draw and drew a form that could not work (#70; the
@@ -147,7 +151,47 @@ type AuthServiceClient interface {
 	// to the first factor. Every other door asked for the second -- the Login
 	// App, the account app, an LDAP bind -- and roster's own let somebody with
 	// an authenticator app in on the password alone (#275).
+	//
+	// # Somebody with none, where the tenant asks for one
+	//
+	// A tenant that says a password signs nobody in on its own
+	// (`TenantConfig.second_factor`, #760) has `Vouch.Verify` answer somebody
+	// with no second factor half way, with nothing available and `enrol`
+	// `["totp"]`. No cookie: `Enrol` sets the app up as a step of that attempt,
+	// and its first code, here with the continuation `Enrol` answered, is what
+	// ends in the session.
 	SignIn(ctx context.Context, in *AuthSignInRequest, opts ...grpc.CallOption) (*AuthSignInResponse, error)
+	// Enrol sets an authenticator app up as a step of a sign-in this door
+	// began, where the person's tenant says a password is no way in on its own
+	// (`TenantConfig.second_factor`) and they have no second factor to prove.
+	//
+	// `SignIn` is to `Vouch.Verify` and `Continue` what this is to
+	// `Vouch.Enrol`: the same step, at roster's own door. It takes the
+	// continuation a first answer carried beside `enrol`, and answers the app's
+	// seed and `otpauth://` address once, beside a new continuation whose one
+	// factor is that app. Its first code goes to `SignIn` with that
+	// continuation, as any second proof does, and is answered the session.
+	//
+	// # Why a method and not a field
+	//
+	// `link` and `continuation` are fields of `SignIn` because each is one more
+	// proof spent by the verb that spends proofs, and every way of asking ends
+	// in what `SignIn` answers: a cookie, or what is left. This ends in neither.
+	// It answers a seed, which `SignIn` never does, and sets no cookie, so a
+	// field would make one method answer two kinds of thing.
+	//
+	// # Who may call it
+	//
+	// Nobody needs a credential, as for `SignIn`, and for its reason: whoever
+	// calls has not signed in yet. What it takes is an attempt this door
+	// answered to whoever proved a password at it, and it is spent at the door
+	// it was begun at and by nothing else -- not a key, and not this method at
+	// another tenant's name. It is refused, with the `no` a wrong password
+	// gets, for anything but an attempt `Vouch.Enrol` would take: the tenant
+	// says it, a password is proved and nothing else, and the person has **no
+	// confirmed factor**, so a password alone cannot set an app up beside
+	// somebody's own and walk past it.
+	Enrol(ctx context.Context, in *AuthEnrolRequest, opts ...grpc.CallOption) (*AuthEnrolResponse, error)
 	// SignOut deletes the session and clears the cookie.
 	//
 	// Deleting the row is the part that matters: the key is dead in every browser
@@ -236,6 +280,16 @@ func (c *authServiceClient) SignIn(ctx context.Context, in *AuthSignInRequest, o
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AuthSignInResponse)
 	err := c.cc.Invoke(ctx, AuthService_SignIn_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *authServiceClient) Enrol(ctx context.Context, in *AuthEnrolRequest, opts ...grpc.CallOption) (*AuthEnrolResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AuthEnrolResponse)
+	err := c.cc.Invoke(ctx, AuthService_Enrol_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -363,8 +417,11 @@ func (c *authServiceClient) Which(ctx context.Context, in *AuthWhichRequest, opt
 // deployment that keeps names apart by network puts in front.
 //
 // And `SignIn` is served without a credential, which it has to be -- that is
-// what is being asked for -- as is `Offers`, which a page asks one step earlier
-// to know what to draw. Both are served to a browser whose cookie names a
+// what is being asked for -- as is `Enrol`, its step for somebody whose tenant
+// asks for an authenticator app they have not set up, which takes an attempt
+// this door answered to whoever proved a password at it and is spent at that
+// door alone; and `Offers`, which a page asks one step earlier to know what to
+// draw. Both are served to a browser whose cookie names a
 // session this server has forgotten, too: a caller with a dead credential is
 // exactly who asks how to sign in, and refusing them there was a page that
 // could not learn what to draw and drew a form that could not work (#70; the
@@ -394,7 +451,47 @@ type AuthServiceServer interface {
 	// to the first factor. Every other door asked for the second -- the Login
 	// App, the account app, an LDAP bind -- and roster's own let somebody with
 	// an authenticator app in on the password alone (#275).
+	//
+	// # Somebody with none, where the tenant asks for one
+	//
+	// A tenant that says a password signs nobody in on its own
+	// (`TenantConfig.second_factor`, #760) has `Vouch.Verify` answer somebody
+	// with no second factor half way, with nothing available and `enrol`
+	// `["totp"]`. No cookie: `Enrol` sets the app up as a step of that attempt,
+	// and its first code, here with the continuation `Enrol` answered, is what
+	// ends in the session.
 	SignIn(context.Context, *AuthSignInRequest) (*AuthSignInResponse, error)
+	// Enrol sets an authenticator app up as a step of a sign-in this door
+	// began, where the person's tenant says a password is no way in on its own
+	// (`TenantConfig.second_factor`) and they have no second factor to prove.
+	//
+	// `SignIn` is to `Vouch.Verify` and `Continue` what this is to
+	// `Vouch.Enrol`: the same step, at roster's own door. It takes the
+	// continuation a first answer carried beside `enrol`, and answers the app's
+	// seed and `otpauth://` address once, beside a new continuation whose one
+	// factor is that app. Its first code goes to `SignIn` with that
+	// continuation, as any second proof does, and is answered the session.
+	//
+	// # Why a method and not a field
+	//
+	// `link` and `continuation` are fields of `SignIn` because each is one more
+	// proof spent by the verb that spends proofs, and every way of asking ends
+	// in what `SignIn` answers: a cookie, or what is left. This ends in neither.
+	// It answers a seed, which `SignIn` never does, and sets no cookie, so a
+	// field would make one method answer two kinds of thing.
+	//
+	// # Who may call it
+	//
+	// Nobody needs a credential, as for `SignIn`, and for its reason: whoever
+	// calls has not signed in yet. What it takes is an attempt this door
+	// answered to whoever proved a password at it, and it is spent at the door
+	// it was begun at and by nothing else -- not a key, and not this method at
+	// another tenant's name. It is refused, with the `no` a wrong password
+	// gets, for anything but an attempt `Vouch.Enrol` would take: the tenant
+	// says it, a password is proved and nothing else, and the person has **no
+	// confirmed factor**, so a password alone cannot set an app up beside
+	// somebody's own and walk past it.
+	Enrol(context.Context, *AuthEnrolRequest) (*AuthEnrolResponse, error)
 	// SignOut deletes the session and clears the cookie.
 	//
 	// Deleting the row is the part that matters: the key is dead in every browser
@@ -482,6 +579,9 @@ type UnimplementedAuthServiceServer struct{}
 func (UnimplementedAuthServiceServer) SignIn(context.Context, *AuthSignInRequest) (*AuthSignInResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SignIn not implemented")
 }
+func (UnimplementedAuthServiceServer) Enrol(context.Context, *AuthEnrolRequest) (*AuthEnrolResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Enrol not implemented")
+}
 func (UnimplementedAuthServiceServer) SignOut(context.Context, *AuthSignOutRequest) (*AuthSignOutResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SignOut not implemented")
 }
@@ -526,6 +626,24 @@ func _AuthService_SignIn_Handler(srv interface{}, ctx context.Context, dec func(
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AuthServiceServer).SignIn(ctx, req.(*AuthSignInRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AuthService_Enrol_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AuthEnrolRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AuthServiceServer).Enrol(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AuthService_Enrol_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AuthServiceServer).Enrol(ctx, req.(*AuthEnrolRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -594,6 +712,10 @@ var AuthService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SignIn",
 			Handler:    _AuthService_SignIn_Handler,
+		},
+		{
+			MethodName: "Enrol",
+			Handler:    _AuthService_Enrol_Handler,
 		},
 		{
 			MethodName: "SignOut",

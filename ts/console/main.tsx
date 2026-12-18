@@ -27,7 +27,7 @@ import { caller, type Caller } from '#lib/caller.js'
 import { writes, type Writes } from '#lib/client.js'
 import { PicturesFrom, type Pictures } from '#lib/picture.js'
 import { letGo, nobody, open, stillHere } from '#lib/store.js'
-import { left, Second, type Left } from '#lib/second.js'
+import { left, onward, Second, type Left } from '#lib/second.js'
 import { Page } from './page.js'
 import { AdminRouting, resetAdminRoute, useAdminRoute } from './routes.js'
 import type { Progress, Sandbox } from '#lib/sandbox.js'
@@ -253,7 +253,9 @@ function SignIn(props: { onDone: () => void; said?: string | undefined; refused?
 		if (m === null) return props.onDone()
 
 		setBad(false)
-		setMore(m)
+		// Where nothing is offered and an app may be set up, it is set up from
+		// here, from the answer (`onward`).
+		void onward(m, (req) => auth.enrol(req)).then(setMore)
 	}
 
 	if (more !== null) {

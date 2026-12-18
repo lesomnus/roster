@@ -249,8 +249,8 @@ func (s *Server) mayDelegate(ctx context.Context, methods []string) error {
 	return nil
 }
 
-// doorKey is where [Server.VerifyAt] and [Server.ContinueAt] say which door of
-// roster's own is asking, for [issuerOf] to read.
+// doorKey is where [Server.VerifyAt], [Server.ContinueAt] and [Server.EnrolAt]
+// say which door of roster's own is asking, for [issuerOf] to read.
 type doorKey struct{}
 
 // VerifyAt is [Server.Verify] asked by a door of roster's own rather than by a
@@ -289,6 +289,17 @@ func (s *Server) ContinueAt(ctx context.Context, door pdid.Id, req *app.VouchCon
 	}
 
 	return res.GetVerified(), nil
+}
+
+// EnrolAt is [Server.Enrol] for an attempt [Server.VerifyAt] began, at the
+// same door: `AuthService/Enrol`, which is public as `AuthService/SignIn` is,
+// so the door names itself by the rule [Server.VerifyAt] gives.
+func (s *Server) EnrolAt(ctx context.Context, door pdid.Id, req *app.VouchEnrolRequest) (*app.VouchEnrolResponse, error) {
+	if door == pdid.Nil {
+		return nil, status.Error(codes.Internal, "a door that asks says which door it is")
+	}
+
+	return s.Enrol(context.WithValue(ctx, doorKey{}, door), req)
 }
 
 // issuerOf is who the delegation is being minted for, or revoked by.
