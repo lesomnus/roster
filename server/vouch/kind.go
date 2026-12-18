@@ -158,16 +158,6 @@ func Unconfirmed(kind string, lastStep int64) bool {
 	return kindOf(kind) == KindTotp && lastStep == 0
 }
 
-// errAlone is what somebody is told when the only thing they have proved is a
-// second factor and there is nothing else left to prove.
-//
-// It costs nothing to say plainly. Reaching it means the secret was **right**,
-// so whoever is told already holds the seed, and what they are told is the true
-// thing -- there is nothing here for it to be second to -- rather than that
-// their own code is wrong, which is an answer nobody can act on.
-var errAlone = status.Error(codes.FailedPrecondition,
-	"a second factor is not a way in on its own; this account has nothing for it to be second to")
-
 // Settable refuses a kind `Credential.Set` must not write down.
 //
 // # What was wrong with writing whatever arrived

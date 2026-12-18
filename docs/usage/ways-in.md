@@ -1030,7 +1030,12 @@ rather than storing a seed in the clear.
 
 **A second factor is not a way in.** Six digits and a thirty-second window is
 not a sign-in on its own, and somebody whose only credential is a seed cannot
-sign in with it.
+sign in with it. Proved on its own it is **said**: `Verify` answers what was
+proved, `satisfied: ["totp"]`, with no `ok`, no continuation and nothing
+`available`, so whoever asked knows the code was right and that nobody is
+signed in; `Delegate` mints nothing from it. That is how the account page
+confirms an authenticator app for somebody with no password, who arrived
+through a directory.
 
 **Taking your own off takes having just signed in.** Within five minutes of
 proving who you are, by the credential the call came with -- so at your account
@@ -1066,10 +1071,14 @@ where a wrong password is. A link a front door hands a browser is the one
 sign-in there that asks no second factor, since the directory that checked the
 person is what the link stands for.
 
-**And nowhere else.** Somebody who arrives through a provider is signed in on
-the directory's word, at the account app and at the Login App alike:
-`VouchService.Accept` answers at once, whatever factor of roster's they have
-proved. What stood between them and that sign-in was the directory's to ask.
+**A directory's word is followed by no factor of roster's, today.** Somebody
+who arrives through a provider is signed in on the directory's word, at the
+account app and at the Login App alike: `VouchService.Accept` answers at once,
+whatever factor of roster's they have proved. What stood between them and that
+sign-in was the directory's to ask. That is what the two doors do, and not a
+rule about where a factor may be asked: one asked by itself, of somebody
+already signed in whom an app wants to prove who they are again, is the fourth
+part of `#757` ([roadmap](../roadmap.md)).
 
 **Whoever runs the deployment has one too**, enrolled from a shell on the box,
 since that is where an operator is managed and the admin console's work is

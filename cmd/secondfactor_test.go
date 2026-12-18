@@ -5,8 +5,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/vouch"
@@ -97,6 +95,12 @@ func TestASeedIsNotAWayIn(t *testing.T) {
 // What makes it easy to miss is that the shape is the one that keeps everything
 // else failing closed: `ok` is set from the **absence** of work outstanding, so
 // the emptier an account is the more finished its sign-in looks.
+//
+// What it is answered now is said, and not refused: the code was right, so
+// what was proved, and nothing else -- no `ok`, no continuation, nothing
+// `available`. It was a refusal to every caller but nobody, and the account
+// page, which asks only whether a code is the person's, told somebody with no
+// password that it could not check one that was right (#757).
 func TestASeedAloneSignsNobodyIn(t *testing.T) {
 	x := require.New(t)
 	b, ctx := build(t)
@@ -122,15 +126,16 @@ func TestASeedAloneSignsNobodyIn(t *testing.T) {
 		Kind:   vouch.KindTotp,
 		Secret: []byte(vouch.CodeAt(seed, time.Now().Unix()/30)),
 	}.Build())
-	x.Equal(codes.FailedPrecondition, status.Code(err),
-		"a second factor finished a sign-in it could not have started")
-	x.ErrorContains(err, "nothing for it to be second to")
-	x.False(got.GetOk())
+	x.NoError(err, "a right code was refused rather than said")
+	x.False(got.GetOk(), "a second factor finished a sign-in it could not have started")
+	x.Empty(got.GetContinuation(), "an attempt was begun that nothing could finish")
+	x.Equal([]string{vouch.KindTotp}, got.GetSatisfied())
+	x.Empty(got.GetAvailable())
 
 	t.Run("and with a first one it is the second step", func(t *testing.T) {
 		x := require.New(t)
 
-		// The control. The refusal above is about there being nothing to be
+		// The control. The answer above is about there being nothing to be
 		// second to, and not about the order the two are proved in -- so the
 		// same call against the same seed answers with an attempt the moment
 		// the person has something that could have begun one.
@@ -155,4 +160,44 @@ func TestASeedAloneSignsNobodyIn(t *testing.T) {
 		x.Len(got.GetAvailable(), 1)
 		x.Equal(vouch.KindPassword, got.GetAvailable()[0].GetKind())
 	})
+}
+
+// TestASeedAloneIsHandedNoDelegation is the same answer where it could have
+// been a credential: `Delegate`, with a right code for somebody whose only
+// credential is a seed, mints nothing.
+//
+// The answer above says what was proved, which a refusal did not; what keeps
+// it from being a way in is `ok` unset, and this is where that is held. A
+// person and a seed of its own, so that no code is presented twice.
+func TestASeedAloneIsHandedNoDelegation(t *testing.T) {
+	x := require.New(t)
+	b, ctx := build(t)
+
+	who := b.holder(t, ctx, b.Contoso, "frank")
+
+	// With the gate, which is what says whether a caller may hand out what
+	// it asks for, so that a refusal here is not that.
+	v := b.keyedLocal(t)
+
+	res, err := b.Ungated.Credential().Enrol(ctx, app.CredentialEnrolRequest_builder{
+		Holder: app.HolderRef_builder{Id: who.Bytes()}.Build(),
+		Kind:   vouch.KindTotp,
+	}.Build())
+	x.NoError(err)
+
+	seed := seedOf(t, res.GetSeed())
+
+	as := b.as(ctx, who, b.Contoso)
+
+	got, err := v.Delegate(as, app.VouchDelegateRequest_builder{
+		Who:     app.VouchWho_builder{Id: who.Bytes()}.Build(),
+		Kind:    vouch.KindTotp,
+		Secret:  []byte(vouch.CodeAt(seed, time.Now().Unix()/30)),
+		Methods: []string{app.MeService_Get_FullMethodName},
+	}.Build())
+	x.NoError(err)
+	x.Empty(got.GetToken(), "a second factor on its own was handed a delegation")
+	x.False(got.GetVerified().GetOk())
+	x.Empty(got.GetVerified().GetContinuation())
+	x.Equal([]string{vouch.KindTotp}, got.GetVerified().GetSatisfied())
 }

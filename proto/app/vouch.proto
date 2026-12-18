@@ -525,6 +525,14 @@ message VouchVerifyResponse {
   // secret for -- a provider's word taken (`Accept`), a link handed on from
   // one (`SpendAt`) -- says none.
   //
+  // And it is on a third answer, with neither `ok` nor a continuation: a
+  // second factor proved on its own, where what was proved begins no sign-in
+  // and nothing is left to ask. The code was right and **nobody is signed
+  // in**; a caller gating on `ok` reads a no, as it should. It is how a front
+  // door that already knows who somebody is -- the account page confirming an
+  // authenticator app for somebody with no password -- learns that the code
+  // was theirs (#757).
+  //
   // `available` is set only beside a continuation, which is D21's first
   // condition made structural rather than written as a rule: *available is
   // answered only once something is satisfied*, or anybody could ask which

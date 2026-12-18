@@ -248,12 +248,13 @@ func expiresOf(cl *xli.Command) (*timestamppb.Timestamp, error) {
 
 // answered renders a sign-in-shaped answer at a shell.
 //
-// Three answers, three renderings. Finished with a token: the token to
+// Four answers, four renderings. Finished with a token: the token to
 // stdout, once. A continuation: the continuation to stdout -- it is the thing
 // the next command needs, and refusing the exit code would break the
 // `$(roster vouch delegate …)` capture the two-step flow is typed as -- with
 // the factors still open on stderr, which also says it is not a credential.
-// No: an error, and deliberately one sentence for every reason.
+// A second factor proved on its own: what was proved, as an error, since it
+// is no sign-in. No: an error, and deliberately one sentence for every reason.
 func answered(v *app.VouchVerifyResponse, token string, expires *timestamppb.Timestamp) error {
 	if w := v.GetDateUnlocked(); w != nil {
 		return fmt.Errorf("locked until %s. Attempts do not extend it, and `roster vouch unlock` is the operator's answer",
@@ -294,6 +295,15 @@ func answered(v *app.VouchVerifyResponse, token string, expires *timestamppb.Tim
 	}
 
 	if !v.GetOk() {
+		if s := v.GetSatisfied(); len(s) != 0 {
+			// Right, and no sign-in: a second factor proved with nothing it
+			// could be second to (`vouch.proto`, `satisfied`). Said, since the
+			// one who typed the code holds it, and not the no below, which
+			// would call a right code wrong.
+			return fmt.Errorf("%s proved, and that is no sign-in: a second factor is not a way in on its own; "+
+				"this account has nothing for it to be second to", strings.Join(s, ", "))
+		}
+
 		return errors.New("no -- and one no for every reason: a wrong secret, an unknown name and a stopped account answer alike")
 	}
 

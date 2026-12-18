@@ -1799,7 +1799,7 @@ Three things it deliberately does not reach:
 | | |
 | --- | --- |
 | `Credential.Set` | a tenant that turns it back on should find its people's passwords where they left them |
-| a second factor | not a way in, so a tenant's answer about ways in does not touch it: the row stays as it was. It is asked for where a password is taken and nowhere else -- somebody who arrives through a directory is signed in on the directory's word, and is asked no factor of roster's (`Vouch.Accept`; [usage/ways-in.md](usage/ways-in.md) § *A second factor*) |
+| a second factor | not a way in, so a tenant's answer about ways in does not touch it: the row stays as it was. It is asked for where a password is taken; somebody who arrives through a directory is signed in on the directory's word and is asked no factor of roster's today (`Vouch.Accept`; [usage/ways-in.md](usage/ways-in.md) § *A second factor*), which is what the doors do and no rule that one is asked nowhere else (`#757`) |
 | another tenant | it is one row's setting, read through the wall on a call that was reading that row anyway |
 
 **Unset is yes.** The field carries presence where everything around it does not,
