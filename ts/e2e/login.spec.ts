@@ -81,6 +81,66 @@ test('and the second form is asked for somebody who has one', async ({ page }) =
 	await expect(page.getByRole('button', { name: 'allow' })).toBeVisible()
 })
 
+// Asked to prove who they are again, somebody already signed in is asked their
+// authenticator app by itself (`login/amr.go`, #757). `ts/vite.login.ts` says
+// so for `login_challenge=again`, as frank, whose code is `123456`.
+test('asked again, somebody signed in is asked a code by itself, and a wrong one says so', async ({ page }) => {
+	await page.goto(`${base}/login?login_challenge=again`)
+
+	// Named, and asked the code and nothing else: no password field.
+	await expect(page.getByRole('heading', { name: 'prove it is you' })).toBeVisible()
+	await expect(page.getByText('Frank Example')).toBeVisible()
+	await expect(page.locator('input[name=password]')).toHaveCount(0)
+
+	const code = page.locator('input[name=code]')
+	await expect(code).toBeFocused()
+	await expect(code).toHaveAttribute('inputmode', 'numeric')
+	await expect(code).toHaveAttribute('autocomplete', 'one-time-code')
+
+	// A wrong code is said, and the field is still there for another.
+	await code.fill('000000')
+	await page.locator('form button[type=submit]', { hasText: 'continue' }).click()
+	await expect(page.locator('.bad')).toBeVisible()
+	await expect(code).toBeVisible()
+
+	// And a right one goes where the app says, which is the consent screen.
+	const answered = page.waitForRequest((req) => req.method() === 'POST' && new URL(req.url()).pathname === '/again')
+	await code.fill('123456')
+	await page.locator('form button[type=submit]', { hasText: 'continue' }).click()
+	expect((await answered).postDataJSON()).toEqual({ kind: 'totp', name: 'phone', secret: '123456' })
+	await expect(page.getByRole('button', { name: 'allow' })).toBeVisible()
+})
+
+test('and another way is the ordinary sign-in', async ({ page }) => {
+	await page.goto(`${base}/login?login_challenge=again`)
+	await expect(page.locator('input[name=code]')).toBeVisible()
+
+	await page.getByRole('button', { name: 'another way' }).click()
+	await expect(page.locator('input[name=password]')).toBeVisible()
+	await expect(page.getByRole('link', { name: 'sign in with entra' })).toBeVisible()
+	await expect(page.locator('input[name=code]')).toHaveCount(0)
+
+	// Nothing about that road changes: the password, then the code.
+	await first(page, 'frank')
+	await page.locator('input[name=code]').fill('123456')
+	await page.locator('form button[type=submit]', { hasText: 'continue' }).click()
+	await expect(page.getByRole('button', { name: 'allow' })).toBeVisible()
+})
+
+// A door whose role in its tenant does not hold `VouchService/Verify` answers
+// `/again` 403, which `ts/vite.login.ts` answers to `999999`: the ordinary
+// sign-in, with a line saying a code by itself is not taken here, and not the
+// screen that says the login is not working.
+test('and a door that takes no code by itself draws the ordinary sign-in and says so', async ({ page }) => {
+	await page.goto(`${base}/login?login_challenge=again`)
+	await page.locator('input[name=code]').fill('999999')
+	await page.locator('form button[type=submit]', { hasText: 'continue' }).click()
+
+	await expect(page.getByText('a code by itself is not taken here; sign in another way')).toBeVisible()
+	await expect(page.locator('input[name=password]')).toBeVisible()
+	await expect(page.getByRole('heading', { name: 'this login is not working' })).toHaveCount(0)
+})
+
 test('the operator\'s providers are drawn, and one leaves for it', async ({ page }) => {
 	await begin(page)
 

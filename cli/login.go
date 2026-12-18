@@ -425,11 +425,11 @@ func newCmdLoginDoctor(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 //
 // **In a tenant**, because this is the role of the holder a tenant nominated:
 // it lists what the app calls narrowed to that tenant, and nothing it calls
-// otherwise. Two were here that it never calls so. `VouchService/Verify` checks
-// a password and hands nothing back to act with, and a front door needs the
-// delegation, so it calls `Delegate` and never this. `SyncService/Watch` is one
-// stream that hears every tenant, opened by the key as itself, and is
-// [LoginResolving]'s.
+// otherwise. `SyncService/Watch` was here and is not: it is one stream that
+// hears every tenant, opened by the key as itself, and is [LoginResolving]'s.
+// `VouchService/Verify` was here too, and out while the app never called it --
+// a sign-in needs the delegation, so the forms call `Delegate` -- and is here
+// again, for the one call that wants nothing handed back (below).
 //
 // `Email.Get` is the invitation: an tenant who entered somebody in advance
 // knows their address and not the subject a directory will assert, so the first
@@ -459,6 +459,13 @@ var LoginMethods = append([]string{
 	// and fills profiles. Its own row, as the holder it nominated.
 	rstr.TenantService_Get_FullMethodName,
 	rstr.VouchService_Delegate_FullMethodName,
+
+	// Checking a code of somebody already signed in here, whom a client asked
+	// to prove who they are again, with nothing handed back to act with
+	// (`login/amr.go`, #757). It widens nothing: `Delegate`, held above,
+	// checks the same secret and mints as well.
+	rstr.VouchService_Verify_FullMethodName,
+
 	rstr.VouchService_Accept_FullMethodName,
 	rstr.DelegationService_Revoke_FullMethodName,
 	rstr.ConnectionService_Get_FullMethodName,

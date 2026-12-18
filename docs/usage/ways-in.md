@@ -1071,14 +1071,20 @@ where a wrong password is. A link a front door hands a browser is the one
 sign-in there that asks no second factor, since the directory that checked the
 person is what the link stands for.
 
-**A directory's word is followed by no factor of roster's, today.** Somebody
-who arrives through a provider is signed in on the directory's word, at the
-account app and at the Login App alike: `VouchService.Accept` answers at once,
-whatever factor of roster's they have proved. What stood between them and that
-sign-in was the directory's to ask. That is what the two doors do, and not a
-rule about where a factor may be asked: one asked by itself, of somebody
-already signed in whom an app wants to prove who they are again, is the fourth
-part of `#757` ([roadmap](../roadmap.md)).
+**At a sign-in, a directory's word is followed by no factor of roster's.**
+Somebody who arrives through a provider is signed in on the directory's word,
+at the account app and at the Login App alike: `VouchService.Accept` answers at
+once, whatever factor of roster's they have proved. What stood between them and
+that sign-in was the directory's to ask.
+
+**Asked to prove who they are again, somebody already signed in is asked their
+authenticator app by itself**, whichever way they came in. An app before a
+sensitive act sends them through the issuer with `prompt=login`; the Login App,
+where this browser is signed in there as somebody with an authenticator app
+they confirmed, draws the code first and checks it with `VouchService.Verify`,
+and the token says `amr` `["totp"]`. The password is not asked again; the
+ordinary sign-in is one press away. [login.md](../login.md) § *Asked again* is
+when, and what is not built: a security key by itself.
 
 **Whoever runs the deployment has one too**, enrolled from a shell on the box,
 since that is where an operator is managed and the admin console's work is
