@@ -50,6 +50,7 @@ import { covers } from '#lib/covers.js'
 import { expiries, expiresAt, until } from '#lib/expiry.js'
 import { b64url, SignIn, vendor, type Vendor } from '#lib/signin.js'
 import { Picture } from '#lib/picture.js'
+import { Qr } from '#lib/qr.js'
 import { reprofiled } from '#lib/profile.js'
 import { Accounts, elsewhere, Links, TimeZone, written, type Account, type Link } from '#lib/profile-fields.js'
 import { ErrorPopover } from '#lib/presentation.js'
@@ -82,6 +83,8 @@ interface Providers {
 	recover?: boolean
 	/** Whether a link that deletes an account can be had here: leaving offered, and mail to send it by. */
 	leaveLink?: boolean
+	/** Whether this operator says a password signs nobody in without a second factor (`TenantConfig.second_factor`). */
+	secondFactor?: boolean
 }
 
 async function providers(): Promise<Providers | null> {
@@ -175,7 +178,16 @@ function Account(props: { of: Providers; onSignOut: () => void; onLeft: (forgott
 				<Ways of={props.of} own={own} identities={v.identities} credentials={v.credentials} may={may} />
 				<Addresses own={own} may={may} />
 				<Password own={own} has={v.credentials.some((c) => c.kind === 'password')} offered={props.of.password} may={may} />
-				<Factors own={own} alias={v.alias} brand={props.of.tenant.name || props.of.tenant.alias} may={may} />
+				<Factors
+					own={own}
+					alias={v.alias}
+					brand={props.of.tenant.name || props.of.tenant.alias}
+					may={may}
+					// The tenant asks for a second factor, and this person signs in, or
+					// will, with a password: one they have, or the one somebody with no
+					// account at a provider is to choose.
+					asked={props.of.secondFactor === true && (v.credentials.some((c) => c.kind === 'password') || v.identities.length === 0)}
+				/>
 				<Sessions own={own} may={may} />
 				{props.of.terminal === true && <Terminal may={may} />}
 				<Keys own={own} tenant={v.tenant} keys={v.keys} may={may} />
@@ -767,7 +779,7 @@ function Password(props: { own: Uint8Array; has: boolean; offered: boolean; may:
  * the relying party, the origin, the challenge, and what the authenticator
  * answered (`server/vouch/webauthn.go`).
  */
-function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m: string) => boolean }): React.ReactNode {
+function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m: string) => boolean; asked: boolean }): React.ReactNode {
 	const me = useQuery(MeService.method.get, {})
 	const enrol = useCall(CredentialService.method.enrol)
 	const erase = useCall(CredentialService.method.erase)
@@ -860,8 +872,19 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 
 	return (
 		<Section className="account-section">
+			{/*
+				Where the tenant asks for a second factor and nothing here is
+				confirmed, what the next sign-in will do: a password alone signs
+				nobody in there, so that line below would not be so.
+			*/}
+			{props.asked && !factors.some((c) => !c.unconfirmed) && (
+				<p className="note" data-asked="">
+					this organisation asks for an authenticator app beside your password: set one up here, or your next sign-in with
+					your password will ask you to
+				</p>
+			)}
 			<h2>second factors</h2>
-			{factors.length === 0 && <p className="none">none — a password alone signs you in</p>}
+			{factors.length === 0 && !props.asked && <p className="none">none — a password alone signs you in</p>}
 			{factors.length > 0 && (
 				<Table>
 					<TableBody>
@@ -919,6 +942,7 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 						Scan this, then prove it with one code: the factor does not count until it is proved.
 						Shown <strong>once</strong>.
 					</p>
+					<Qr value={seed.uri} label="the code to scan with your authenticator app" />
 					<code>{seed.uri}</code>
 					<p className="note">
 						or type the seed: <code>{seed.seed}</code>

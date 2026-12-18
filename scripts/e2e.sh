@@ -99,6 +99,14 @@ admin_http="http://127.0.0.1:18072"
 # which `console.spec.ts` stands up itself.
 export E2E_TAILSPIN="http://127.0.0.1:18090"
 export E2E_FRANK_PASSWORD="tailspin-$(head -c 12 /dev/urandom | base64 | tr -d '/+=')"
+# wingtip, which says a password signs nobody in without a second factor
+# (`config.second_factor`, #760): judy, with a password and nothing else, sets
+# an authenticator app up in her first sign-in at the account page. A tenant of
+# its own, since the setting changes what signs every person of it in, at a
+# name of its own: a browser takes any name under `localhost` to be this
+# machine.
+export E2E_WINGTIP="http://wingtip.localhost:18090"
+export E2E_JUDY_PASSWORD="wingtip-$(head -c 12 /dev/urandom | base64 | tr -d '/+=')"
 
 # A mailbox for what the account app sends: Mailpit, which takes any message
 # on its SMTP port and answers what it holds on its API, as a person reads
@@ -221,6 +229,13 @@ op holder add @tailspin/frank >/dev/null
 echo "${E2E_FRANK_PASSWORD}" | op vouch set --password-stdin @tailspin/frank >/dev/null 2>&1
 op email add '{"holder":{"slug":{"alias":"frank","tenant":{"alias":"tailspin"}}},"address":"frank@tailspin.example"}' >/dev/null
 op host add '{"tenant":{"alias":"tailspin"},"name":"127.0.0.1"}' >/dev/null
+
+# wingtip: judy, with a password and no second factor, in a tenant that asks
+# for one. Before the account app is provisioned, as tailspin is.
+op tenant add @wingtip '{"name":"Wingtip","config":{"second_factor":true}}' >/dev/null
+op holder add @wingtip/judy >/dev/null
+echo "${E2E_JUDY_PASSWORD}" | op vouch set --password-stdin @wingtip/judy >/dev/null 2>&1
+op host add '{"tenant":{"alias":"wingtip"},"name":"wingtip.localhost"}' >/dev/null
 
 # Two directories, and erin arrived through one of them.
 #

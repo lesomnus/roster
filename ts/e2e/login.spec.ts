@@ -12,7 +12,8 @@ import { expect, test, type Page } from '@playwright/test'
 // its first run.
 //
 // And it needs nothing stood up, because `ts/vite.login.ts` is the app made up:
-// two people, one of them with a second factor, two providers, and the same
+// three people, one of them with a second factor and one asked to set one up,
+// two providers, and the same
 // three status codes `frontdoor` answers. What that fake cannot check is anything about roster or
 // Hydra, and nothing here tries to -- `login/login_test.go` and
 // `scripts/hydra.sh` are where that lives. This checks the **page**: that the
@@ -79,6 +80,39 @@ test('and the second form is asked for somebody who has one', async ({ page }) =
 	await page.locator('form button[type=submit]', { hasText: 'continue' }).click()
 
 	await expect(page.getByRole('button', { name: 'allow' })).toBeVisible()
+})
+
+// Where the tenant asks for a second factor and somebody has none (#760):
+// grace, whose first form is answered `enrol`. The page sets an authenticator
+// app up in place of the second form, with a QR code it draws itself, and the
+// app's first code finishes the sign-in; a wrong one is the first form again.
+test('somebody with no second factor where one is asked for sets an app up in the sign-in', async ({ page }) => {
+	const away: string[] = []
+	page.on('request', (r) => {
+		const u = new URL(r.url())
+		if (u.protocol.startsWith('http') && u.origin !== new URL(base).origin) away.push(r.url())
+	})
+	await begin(page)
+	await first(page, 'grace')
+
+	const code = page.locator('input[name=code]')
+	await expect(code).toBeVisible()
+	await expect(page.locator('svg[data-qr]')).toBeVisible()
+	await expect(page.getByText('JBSWY3DPEHPK3PXP')).toBeVisible()
+	await expect(page.getByText('none can be offered here')).toHaveCount(0)
+
+	await code.fill('000000')
+	await page.locator('form button[type=submit]', { hasText: 'continue' }).click()
+	await expect(page.locator('input[name=password]')).toBeVisible()
+	await expect(page.locator('.bad')).toBeVisible()
+
+	await first(page, 'grace')
+	await page.locator('input[name=code]').fill('123456')
+	await page.locator('form button[type=submit]', { hasText: 'continue' }).click()
+	await expect(page.getByRole('button', { name: 'allow' })).toBeVisible()
+
+	// The QR code was made here: the seed went to no other origin.
+	expect(away).toEqual([])
 })
 
 // Asked to prove who they are again, somebody already signed in is asked their

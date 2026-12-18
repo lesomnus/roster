@@ -99,6 +99,21 @@ test('account sandbox previews MFA, empty, directory and limited states', async 
 	await expect(section(page, 'you').getByText('this needs a role naming /roster.HolderService/Update')).toBeVisible()
 })
 
+test('account sandbox previews a second factor set up in the sign-in, where the tenant asks for one', async ({ page }) => {
+	await page.goto(`${base}/?sandbox=set-up`)
+	await signIn(page)
+	await expect(page.locator('svg[data-qr]')).toBeVisible()
+	await page.locator('input[name=code]').fill('000000')
+	await page.getByRole('button', { name: 'continue', exact: true }).click()
+	await expect(page.locator('input[name=password]')).toBeVisible()
+
+	await signIn(page)
+	await page.locator('input[name=code]').fill('123456')
+	await page.getByRole('button', { name: 'continue', exact: true }).click()
+	await expect(page.getByRole('heading', { name: 'you', exact: true })).toBeVisible()
+	await expect(page.getByText('this organisation asks for an authenticator app')).toHaveCount(0)
+})
+
 test('somebody with no way in is told above the rest until they have one', async ({ page }) => {
 	const banner = section(page, 'you cannot sign in again yet')
 	await page.goto(`${base}/?sandbox=account`)

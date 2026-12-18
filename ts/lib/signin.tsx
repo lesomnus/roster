@@ -1,5 +1,7 @@
 import React, { useState } from 'react'
 
+import { Qr } from '#lib/qr.js'
+
 /**
  * The sign-in, for every page of roster's that draws one.
  *
@@ -21,7 +23,8 @@ import React, { useState } from 'react'
  *
  * # It is a page and not a client
  *
- * Every call here is to **this** origin -- `/session`, `/session/continue` --
+ * Every call here is to **this** origin -- `/session`, `/session/continue`,
+ * `/session/enrol` --
  * which is the app's own protocol and not roster's. The three status codes are
  * `frontdoor`'s: 204 signed in, 200 one factor proved and another to prove, 401
  * everything else. One answer for a wrong password, an unknown person and a
@@ -38,6 +41,12 @@ import React, { useState } from 'react'
  * (`limit.address`). Nothing was checked, so it is not a wrong password: it
  * is said as what it is, with when to try again from `Retry-After`, and what
  * was typed is left where it was.
+ *
+ * And beside the 200, `enrol`: where the tenant says a password signs nobody in
+ * without a second factor and this person has none, nothing is offered and an
+ * authenticator app may be set up to finish the attempt. The page sets it up in
+ * place of the second form, with a QR code it makes itself (`#lib/qr.tsx`): the seed
+ * is in the address, and goes nowhere but here.
  */
 
 const json = (body: unknown): RequestInit => ({
@@ -289,7 +298,8 @@ export function SignIn(props: SignInProps): React.ReactNode {
 	const Anchor = props.controls?.Anchor ?? 'a'
 	const Form = props.controls?.Form ?? 'form'
 	const Field = props.controls?.Field ?? NativeField
-	const [step, setStep] = useState<{ factors: Factor[] } | null>(null)
+	const [step, setStep] = useState<{ factors: Factor[]; enrol?: string[] } | null>(null)
+	const [setup, setSetup] = useState<{ seed: string; uri: string; factor: Factor } | null>(null)
 	const [mode, setMode] = useState<'in' | 'recover'>('in')
 	const [bad, setBad] = useState(false)
 	const [note, setNote] = useState<string | null>(null)
@@ -305,6 +315,7 @@ export function SignIn(props: SignInProps): React.ReactNode {
 		setBad(false)
 		setRouted(null)
 		setLimited(null)
+		setSetup(null)
 		// An address where what was typed has an `@`, which no alias does, and
 		// an alias where it has none: the manual tells a person they may sign in
 		// by a proved address (`docs/usage/ways-in.md`), and sent as an alias one
@@ -315,8 +326,16 @@ export function SignIn(props: SignInProps): React.ReactNode {
 			async (res) => {
 				if (res.status === 204) return props.onDone()
 				if (res.status === 200) {
-					const v = (await res.json()) as { factors?: Factor[] }
-					return setStep({ factors: v.factors ?? [] })
+					const v = (await res.json()) as { factors?: Factor[]; enrol?: string[] }
+					const factors = v.factors ?? []
+					const enrol = v.enrol ?? []
+					setStep({ factors, enrol })
+					// Nothing to ask, and an authenticator app that may be set up
+					// to finish it: the tenant asks for a second factor and this
+					// person has none. Asked here, from the answer, and not from an
+					// effect, which a page may run twice and so spend the attempt.
+					if (factors.length === 0 && enrol.includes('totp')) setUp()
+					return
 				}
 				if (res.status === 403) {
 					const v = (await res.json()) as { said?: string; connection?: string }
@@ -348,7 +367,39 @@ export function SignIn(props: SignInProps): React.ReactNode {
 			if (res.status === 429) return setLimited(tooMany(res))
 			setBad(true)
 			setStep(null)
+			setSetup(null)
 		})
+	}
+
+	// The set-up, where the tenant asks for a second factor and this person has
+	// none (`frontdoor.Door.enrol`): an authenticator app written for them as a
+	// step of this attempt, and its address and seed answered once. Its first
+	// code goes where the second form's does, and is answered as it is.
+	//
+	// 403 is a door that may not set one up; so is an answer with nothing to
+	// draw. Either is the sentence a second form with nothing to offer shows.
+	const setUp = (): void => {
+		setBad(false)
+		setLimited(null)
+		void request(at('/session/enrol'), json({ kind: 'totp' })).then(async (res) => {
+			if (res.status === 200) {
+				const v = (await res.json()) as { seed?: string; uri?: string; factors?: Factor[] }
+				const f = (v.factors ?? []).find((v) => v.kind === 'totp')
+				if (f !== undefined && v.uri !== undefined && v.uri !== '') return setSetup({ seed: v.seed ?? '', uri: v.uri, factor: f })
+				return setStep({ factors: [] })
+			}
+			if (res.status === 429) return setLimited(tooMany(res))
+			if (res.status === 403) return setStep({ factors: [] })
+			setBad(true)
+			setStep(null)
+		})
+	}
+
+	const confirm = (e: React.FormEvent<HTMLFormElement>): void => {
+		e.preventDefault()
+		if (setup === null) return
+		const f = new FormData(e.currentTarget)
+		proceed(setup.factor, String(f.get('code') ?? ''))
 	}
 
 	const second = (e: React.FormEvent<HTMLFormElement>): void => {
@@ -496,7 +547,30 @@ export function SignIn(props: SignInProps): React.ReactNode {
 							<Button type="submit">continue</Button>
 						</Form>
 					)}
-					{step.factors.length === 0 && <p className="bad">a second factor is required and none can be offered here</p>}
+					{step.factors.length === 0 && (step.enrol ?? []).includes('totp') && setup === null && (
+						<section className="set-up">
+							<p className="note">one more, and only this once: an authenticator app beside your password, which this organisation asks for</p>
+							{limited !== null && (
+								<Button type="button" onClick={setUp}>
+									try again
+								</Button>
+							)}
+						</section>
+					)}
+					{setup !== null && (
+						<Form onSubmit={confirm}>
+							<p className="note">one more, and only this once: an authenticator app beside your password, which this organisation asks for. Scan this with the app, then type the code it shows.</p>
+							<Qr value={setup.uri} label="the code to scan with your authenticator app" />
+							<p className="note">
+								or type this key into the app: <code>{setup.seed}</code>
+							</p>
+							<Field label="code" name="code" inputMode="numeric" autoComplete="one-time-code" autoFocus />
+							<Button type="submit">continue</Button>
+						</Form>
+					)}
+					{step.factors.length === 0 && !(step.enrol ?? []).includes('totp') && (
+						<p className="bad">a second factor is required and none can be offered here</p>
+					)}
 				</>
 			)}
 

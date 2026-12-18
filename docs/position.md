@@ -311,13 +311,23 @@ and spent, and the continuation is already all three. So what a key signs at a
 second step is derived from the attempt it answers, and roster says it with
 the attempt.
 
-**Not roster's.** Whether this deployment requires a second factor, who is
-exempt, whether to remember a browser, what order to prompt in, and what
-`amr`/`acr` gets reported to Hydra. All flow, and flow is where the browser is.
+**Not roster's.** When to ask again, whether to remember a browser, what order
+to prompt in, and what `amr`/`acr` gets reported to Hydra. All flow, and flow is
+where the browser is.
+
+**But a tenant's word that a password is no way in on its own is roster's**
+(`config.second_factor`), as `password` and `routed_only` are, and for their
+reason: every door gates on `ok`, and a rule a door kept would be kept by that
+door alone. Held in a Login App, it left the account page -- where a password
+is changed and an account at a provider linked -- a door a password opens. So
+where a tenant says it, an attempt a password or a recovery link began is not
+`ok` until a second factor is proved beside it, and somebody who has none sets
+an authenticator app up as a step of that attempt
+([login.md](login.md#a-tenant-that-asks-for-a-second-factor)).
 
 roster answers **what factors somebody has**, which is a fact about a person and
-therefore the kind of thing this app is for. It does not answer whether one was
-enough.
+therefore the kind of thing this app is for. Beyond that tenant's word, it does
+not answer whether one was enough.
 
 **And one thing in between.** *Which browser* is mid-sign-in is the app's — it
 is a cookie, and cookies are the app's. But *what has been proven so far about
@@ -334,7 +344,8 @@ Where that stops, in one line:
 > offer, or what to call them.**
 
 So "step 2 of 2" is not something roster says — how many are enough is
-sufficiency, and sufficiency was left to the caller. Kratos' flows carry the UI as
+sufficiency, and sufficiency was left to the caller, but for the one answer a
+tenant's `second_factor` gives above. Kratos' flows carry the UI as
 well, and that is why the shape of a Kratos login form belongs to Kratos.
 
 ## Authorization: what roster does

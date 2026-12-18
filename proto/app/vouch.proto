@@ -242,6 +242,40 @@ service VouchService {
   // everywhere*, is not proved after it (`Continuation.date_created`).
   rpc Continue(VouchContinueRequest) returns (VouchContinueResponse);
 
+  // Enrol sets an authenticator app up as a step of an attempt, where the
+  // person's tenant says a password is no way in on its own
+  // (`TenantConfig.second_factor`) and they have no second factor to prove.
+  //
+  // # What it takes, and who for
+  //
+  // A continuation, and no holder: the attempt is the person, as it is at
+  // `Continue`. It is resolved as `Continue` resolves one -- its caller, its
+  // lifetime -- and **spent**, whatever is answered. And it is taken only
+  // where the attempt, asked again now, would be answered `enrol`: the tenant
+  // says it, something that begins a sign-in is proved, no second factor is,
+  // and the person has **no confirmed factor**. Anything else is the `no` a
+  // dead continuation gets. Without that last condition a password alone could
+  // set up an app beside somebody's own and walk past it.
+  //
+  // # What it writes and answers
+  //
+  // The person's `totp`, unconfirmed, as `CredentialService.Enrol` writes one;
+  // an app of theirs of the same name nobody confirmed is replaced, so a set-up
+  // somebody left half way is not a second row. The seed and its `otpauth://`
+  // URI, once, and in `verified` a new continuation for the same attempt whose
+  // `available` is that one app: `Continue` with its first code confirms it and
+  // finishes the sign-in, and a wrong code spends the attempt and is counted
+  // where a wrong code always is.
+  //
+  // # Why it is a method of this service
+  //
+  // It is a step of an attempt, granted as `Continue` is granted, to whoever
+  // may call that: a front door. `CredentialService.Enrol` is the account page's
+  // and an administrator's, named by a reference and held to `mayReach`; this
+  // one names nobody and could not be. `kind` is `totp` alone: a security
+  // key's registration is a ceremony of its own, at the account page.
+  rpc Enrol(VouchEnrolRequest) returns (VouchEnrolResponse);
+
   // Accept mints for somebody a front door has **already** checked, and it is
   // the one method here that verifies nothing.
   //
@@ -542,7 +576,11 @@ message VouchVerifyResponse {
   //
   // What is deliberately absent: how many are needed, which one to offer, and
   // what to call them. `len(satisfied)` and whether a continuation is set draw
-  // "step two of two" without roster claiming a total it does not own.
+  // "step two of two" without roster claiming a total it does not own. The one
+  // answer roster gives about how many is a tenant's word, held as `password`
+  // is: where it says a password is no way in on its own
+  // (`TenantConfig.second_factor`), an attempt a password began is not `ok`
+  // until a second factor is proved beside it -- see `enrol`.
   repeated string satisfied = 10;
   repeated VouchFactor available = 11;
 
@@ -552,6 +590,49 @@ message VouchVerifyResponse {
   // so a deployment with one factor gets byte for byte the answer it got
   // before, and pays no row for a continuation nobody would spend.
   string continuation = 12;
+
+  // What may be set up in this attempt to finish it: `totp`, an authenticator
+  // app, by [VouchService.Enrol] with the continuation beside this.
+  //
+  // Set only beside a continuation, and only where its person's tenant says a
+  // password is no way in on its own (`TenantConfig.second_factor`), a
+  // password or a recovery link began the attempt, and they have no second
+  // factor to prove: so `available` is empty. A door that does not know this
+  // field has nothing to offer, and says so; it fails closed, as it does for
+  // any attempt it cannot finish.
+  repeated string enrol = 13;
+}
+
+message VouchEnrolRequest {
+  // What the last call answered with, beside `enrol`.
+  string continuation = 1;
+
+  // "totp", and nothing else is taken.
+  string kind = 2;
+
+  // What they call it. Empty is the only one of its kind, which is what the
+  // pages send.
+  string name = 3;
+
+  // What the authenticator app shows in its list, as
+  // `CredentialEnrolRequest.issuer`: the deployment's name. Empty is
+  // "roster".
+  string issuer = 4;
+}
+
+message VouchEnrolResponse {
+  // The seed, base32, uppercase and unpadded -- the only time it is readable.
+  // Empty where the attempt was refused.
+  string seed = 1;
+
+  // The same seed as an `otpauth://` URI, for a QR code.
+  string uri = 2;
+
+  // The attempt one step on: a new continuation whose `available` is the app
+  // just set up, so that `Continue` with its first code finishes the sign-in.
+  // `enrol` is not set on it. Where the attempt was refused, the `no` every
+  // dead continuation gets.
+  VouchVerifyResponse verified = 3;
 }
 
 message VouchContinueRequest {

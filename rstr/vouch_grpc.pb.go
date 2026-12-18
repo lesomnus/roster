@@ -26,6 +26,7 @@ const (
 	VouchService_LeaveLink_FullMethodName = "/roster.VouchService/LeaveLink"
 	VouchService_Leave_FullMethodName     = "/roster.VouchService/Leave"
 	VouchService_Continue_FullMethodName  = "/roster.VouchService/Continue"
+	VouchService_Enrol_FullMethodName     = "/roster.VouchService/Enrol"
 	VouchService_Accept_FullMethodName    = "/roster.VouchService/Accept"
 )
 
@@ -260,6 +261,39 @@ type VouchServiceClient interface {
 	// first factor proved before a password was replaced, or before *sign out
 	// everywhere*, is not proved after it (`Continuation.date_created`).
 	Continue(ctx context.Context, in *VouchContinueRequest, opts ...grpc.CallOption) (*VouchContinueResponse, error)
+	// Enrol sets an authenticator app up as a step of an attempt, where the
+	// person's tenant says a password is no way in on its own
+	// (`TenantConfig.second_factor`) and they have no second factor to prove.
+	//
+	// # What it takes, and who for
+	//
+	// A continuation, and no holder: the attempt is the person, as it is at
+	// `Continue`. It is resolved as `Continue` resolves one -- its caller, its
+	// lifetime -- and **spent**, whatever is answered. And it is taken only
+	// where the attempt, asked again now, would be answered `enrol`: the tenant
+	// says it, something that begins a sign-in is proved, no second factor is,
+	// and the person has **no confirmed factor**. Anything else is the `no` a
+	// dead continuation gets. Without that last condition a password alone could
+	// set up an app beside somebody's own and walk past it.
+	//
+	// # What it writes and answers
+	//
+	// The person's `totp`, unconfirmed, as `CredentialService.Enrol` writes one;
+	// an app of theirs of the same name nobody confirmed is replaced, so a set-up
+	// somebody left half way is not a second row. The seed and its `otpauth://`
+	// URI, once, and in `verified` a new continuation for the same attempt whose
+	// `available` is that one app: `Continue` with its first code confirms it and
+	// finishes the sign-in, and a wrong code spends the attempt and is counted
+	// where a wrong code always is.
+	//
+	// # Why it is a method of this service
+	//
+	// It is a step of an attempt, granted as `Continue` is granted, to whoever
+	// may call that: a front door. `CredentialService.Enrol` is the account page's
+	// and an administrator's, named by a reference and held to `mayReach`; this
+	// one names nobody and could not be. `kind` is `totp` alone: a security
+	// key's registration is a ceremony of its own, at the account page.
+	Enrol(ctx context.Context, in *VouchEnrolRequest, opts ...grpc.CallOption) (*VouchEnrolResponse, error)
 	// Accept mints for somebody a front door has **already** checked, and it is
 	// the one method here that verifies nothing.
 	//
@@ -379,6 +413,16 @@ func (c *vouchServiceClient) Continue(ctx context.Context, in *VouchContinueRequ
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(VouchContinueResponse)
 	err := c.cc.Invoke(ctx, VouchService_Continue_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *vouchServiceClient) Enrol(ctx context.Context, in *VouchEnrolRequest, opts ...grpc.CallOption) (*VouchEnrolResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(VouchEnrolResponse)
+	err := c.cc.Invoke(ctx, VouchService_Enrol_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -626,6 +670,39 @@ type VouchServiceServer interface {
 	// first factor proved before a password was replaced, or before *sign out
 	// everywhere*, is not proved after it (`Continuation.date_created`).
 	Continue(context.Context, *VouchContinueRequest) (*VouchContinueResponse, error)
+	// Enrol sets an authenticator app up as a step of an attempt, where the
+	// person's tenant says a password is no way in on its own
+	// (`TenantConfig.second_factor`) and they have no second factor to prove.
+	//
+	// # What it takes, and who for
+	//
+	// A continuation, and no holder: the attempt is the person, as it is at
+	// `Continue`. It is resolved as `Continue` resolves one -- its caller, its
+	// lifetime -- and **spent**, whatever is answered. And it is taken only
+	// where the attempt, asked again now, would be answered `enrol`: the tenant
+	// says it, something that begins a sign-in is proved, no second factor is,
+	// and the person has **no confirmed factor**. Anything else is the `no` a
+	// dead continuation gets. Without that last condition a password alone could
+	// set up an app beside somebody's own and walk past it.
+	//
+	// # What it writes and answers
+	//
+	// The person's `totp`, unconfirmed, as `CredentialService.Enrol` writes one;
+	// an app of theirs of the same name nobody confirmed is replaced, so a set-up
+	// somebody left half way is not a second row. The seed and its `otpauth://`
+	// URI, once, and in `verified` a new continuation for the same attempt whose
+	// `available` is that one app: `Continue` with its first code confirms it and
+	// finishes the sign-in, and a wrong code spends the attempt and is counted
+	// where a wrong code always is.
+	//
+	// # Why it is a method of this service
+	//
+	// It is a step of an attempt, granted as `Continue` is granted, to whoever
+	// may call that: a front door. `CredentialService.Enrol` is the account page's
+	// and an administrator's, named by a reference and held to `mayReach`; this
+	// one names nobody and could not be. `kind` is `totp` alone: a security
+	// key's registration is a ceremony of its own, at the account page.
+	Enrol(context.Context, *VouchEnrolRequest) (*VouchEnrolResponse, error)
 	// Accept mints for somebody a front door has **already** checked, and it is
 	// the one method here that verifies nothing.
 	//
@@ -701,6 +778,9 @@ func (UnimplementedVouchServiceServer) Leave(context.Context, *VouchLeaveRequest
 }
 func (UnimplementedVouchServiceServer) Continue(context.Context, *VouchContinueRequest) (*VouchContinueResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Continue not implemented")
+}
+func (UnimplementedVouchServiceServer) Enrol(context.Context, *VouchEnrolRequest) (*VouchEnrolResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Enrol not implemented")
 }
 func (UnimplementedVouchServiceServer) Accept(context.Context, *VouchAcceptRequest) (*VouchDelegateResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Accept not implemented")
@@ -852,6 +932,24 @@ func _VouchService_Continue_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _VouchService_Enrol_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(VouchEnrolRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(VouchServiceServer).Enrol(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: VouchService_Enrol_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(VouchServiceServer).Enrol(ctx, req.(*VouchEnrolRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _VouchService_Accept_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(VouchAcceptRequest)
 	if err := dec(in); err != nil {
@@ -904,6 +1002,10 @@ var VouchService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Continue",
 			Handler:    _VouchService_Continue_Handler,
+		},
+		{
+			MethodName: "Enrol",
+			Handler:    _VouchService_Enrol_Handler,
 		},
 		{
 			MethodName: "Accept",

@@ -280,6 +280,16 @@ func answered(v *app.VouchVerifyResponse, token string, expires *timestamppb.Tim
 			open = append(open, w)
 		}
 
+		if len(open) == 0 && len(v.GetEnrol()) > 0 {
+			// Nothing to prove, and something to set up: the tenant says a
+			// password is no way in on its own and this account has no second
+			// factor. A shell cannot show a QR code, so it is a page's to do.
+			return fmt.Errorf(
+				"not signed in: %s proved, and this tenant asks for a second factor beside it, which this account has none of; "+
+					"an authenticator app is set up at a sign-in page (the account page, or the Login App's), and then this asks for its code",
+				strings.Join(v.GetSatisfied(), ", "))
+		}
+
 		// But the exit is non-zero, and that is the fix for the one hazard a
 		// continuation carries: it is a `vc_` on the same stdout a finished
 		// `delegate` prints an `rd_` on, so `rd=$(roster vouch delegate …)`

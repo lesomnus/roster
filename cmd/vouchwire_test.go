@@ -449,3 +449,23 @@ func argsWithStdin(t *testing.T, args []string, in string) []string {
 
 	return args
 }
+
+// TestAShellSaysASecondFactorIsToBeSetUpAtAPage: where the tenant says a
+// password is no way in on its own and the account has no second factor,
+// `vouch verify` says the factor is set up at a sign-in page, in one sentence,
+// and not an empty list of what is still open; and it exits as a half-way
+// answer does.
+func TestAShellSaysASecondFactorIsToBeSetUpAtAPage(t *testing.T) {
+	const verify = "/roster.VouchService/Verify"
+
+	x := require.New(t)
+	b := cliUp(t, verify)
+	const pw = "correct horse battery staple"
+	sets(t, b, b.Alice.GetId(), pw)
+	x.NoError(decides(t, b.Server, mustId(t, b.Tenant.GetId()), app.TenantConfig_builder{SecondFactor: true}.Build()))
+
+	out, err := pipedOut(t, pw+"\n", cli.Cmd(&b.Hers), "vouch", "verify", "--secret-stdin", "@newco/alice")
+	x.True(strings.HasPrefix(out, "vc_"), "%q", out)
+	x.ErrorContains(err, "an authenticator app is set up at a sign-in page")
+	x.NotContains(err.Error(), "still open")
+}

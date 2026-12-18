@@ -976,6 +976,13 @@ whichever the tenant offers. Both are theirs to do then: the sign-in the link
 made is a fresh one, which a first password takes
 (§ *Changing your own password*).
 
+**A tenant that asks for a second factor** (`config.second_factor`, § *A
+second factor*) does not hold the invitation to it: the link signs them in,
+and so does the first password they choose there, as anywhere else. The rule
+is held at that password's first use as a way in -- their next sign-in with
+it sets an authenticator app up -- since a set-up left half way at the link
+would leave them with neither (`TestARecoveryLinkIsHeldAndAnInvitationIsNot`).
+
 **How long.** Seven days, unless the request asks for less
 (`date_expired`); more than thirty days is refused.
 
@@ -1070,6 +1077,32 @@ One attempt per password: a wrong code spends the continuation, and is counted
 where a wrong password is. A link a front door hands a browser is the one
 sign-in there that asks no second factor, since the directory that checked the
 person is what the link stands for.
+
+**A tenant may say a password is no way in on its own.** Where
+`config.second_factor` is set, a password -- or a recovery link, which stands
+where one would -- signs nobody in without a second factor beside it, at any
+door: somebody with one is asked it, as above; somebody with none is answered
+half way with nothing `available` and `enrol: ["totp"]`, the kinds that may be
+set up to finish it.
+
+```
+VouchService.Enrol { continuation: "vc_…", kind: "totp" } -> { seed, uri: "otpauth://…", verified: { available: [{kind: "totp"}], continuation: "vc_…" } }
+VouchService.Continue { continuation: "vc_…", kind: "totp", secret: <the first code> } -> ok, satisfied: ["password", "totp"]
+```
+
+`Enrol` is a step of that attempt, not a way to add a factor: it is answered
+only where the attempt would be answered `enrol` -- the tenant says so, a
+password or a link was proved and no second factor, and the person has **none
+confirmed** -- and is the same refusal as a dead continuation everywhere else,
+so a password cannot set up an app beside somebody's own. The continuation is
+spent; the app is written unconfirmed, replacing one of the same name nobody
+confirmed; the first code confirms it and signs them in. The two front doors'
+pages draw it, with a QR code; the user console lets nobody in on a password
+alone there and does not set one up yet, and a bind or a shell fails closed.
+Not held: an invitation (§ *An invitation*), a directory's word, a key.
+Turning it on in a deployment with no `vouch.keys` is refused, naming both.
+[login.md](../login.md) § *A tenant that asks for a second factor* is the
+whole of it, with the two habits it asks of whoever runs the tenant.
 
 **At a sign-in, a directory's word is followed by no factor of roster's.**
 Somebody who arrives through a provider is signed in on the directory's word,

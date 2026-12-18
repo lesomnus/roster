@@ -466,7 +466,9 @@ func (s *Server) verify(ctx context.Context, who *app.VouchWho, kind, name strin
 		issuer = pdid.Nil
 	}
 
-	res, err := s.answer(ctx, v.GetHolder(), []string{kindOf(kind)}, v.GetId(), issuer)
+	// Held where a tenant says a password is no way in on its own, which a
+	// password is the one kind here that begins an attempt by ([Begins]).
+	res, err := s.answer(ctx, v.GetHolder(), []string{kindOf(kind)}, v.GetId(), issuer, kindOf(kind) == KindPassword)
 	if err != nil {
 		return nil, nil, err
 	}

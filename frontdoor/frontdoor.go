@@ -57,7 +57,9 @@ import (
 	"strings"
 	"time"
 
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/lesomnus/payday/auth/authsession"
@@ -206,6 +208,13 @@ type Config struct {
 	// already holds (or does not) where its form arrives; a tenant that has
 	// not said it must cost nothing here. Left nil, nothing is asked.
 	Routed func(ctx context.Context, address string) (*Routed, error)
+
+	// Issuer is what an authenticator app set up in a sign-in here shows in
+	// its list (`VouchEnrolRequest.issuer`), for the request's context: the
+	// name the person knows the place by, as the account page's own set-up
+	// says it, so that somebody with accounts at two can tell the entries
+	// apart. Nil, or empty, is roster's own default.
+	Issuer func(ctx context.Context) string
 }
 
 // Routed is where the people at a typed address sign in instead of by a
@@ -302,7 +311,8 @@ func Guard(next http.Handler) http.Handler {
 	}))
 }
 
-// Handler is `POST /session`, `POST /session/continue` and `DELETE /session`.
+// Handler is `POST /session`, `POST /session/continue`, `POST /session/enrol`
+// and `DELETE /session`.
 //
 // Mounted on the app's mux, beside the app's own pages. It is a handler and not
 // a server, which is D22's whole shape: this runs where the browser already is.
@@ -310,6 +320,7 @@ func (d *Door) Handler() http.Handler {
 	m := http.NewServeMux()
 	m.HandleFunc("POST /session", d.signIn)
 	m.HandleFunc("POST /session/continue", d.finish)
+	m.HandleFunc("POST /session/enrol", d.enrol)
 	m.HandleFunc("DELETE /session", d.SignOut)
 
 	return m
@@ -652,6 +663,102 @@ func (d *Door) finish(w http.ResponseWriter, r *http.Request) {
 	d.answer(w, r, res)
 }
 
+// enrol sets an authenticator app up as a step of the sign-in this browser is
+// half way through, where roster answered `enrol`: the tenant says a password
+// is no way in on its own, and the person has no second factor to prove.
+//
+// Only a half-session will do, as at the second form, and for its reason: a
+// signed-in browser's delegation rides under the same cookie. roster spends
+// the attempt and answers a new one whose one factor is the app just set up;
+// that one is kept in a half-session minted now, so the browser has
+// [Config.Half] from here to type the first code at `/session/continue`, as
+// it had after the first form. The answer is the seed and its URI, shown once,
+// and the factor the code is sent with.
+//
+// roster's no is **401**, and ends the half-session: the attempt is spent, and
+// what is left is the first form again. A **403** is roster refusing the call
+// itself -- an app whose role does not hold `VouchService/Enrol`, installed
+// with an earlier release's list -- said to the log once, and to the page as
+// what it says of an attempt it cannot finish.
+func (d *Door) enrol(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var body struct {
+		Kind string `json:"kind"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
+		http.Error(w, "no", http.StatusBadRequest)
+		return
+	}
+
+	key := d.keyOf(r)
+	v, err := d.c.Sessions.Read(ctx, key)
+	if err != nil || v.Held[heldContinuation] == "" {
+		http.Error(w, "no", http.StatusUnauthorized)
+		return
+	}
+
+	issuer := ""
+	if d.c.Issuer != nil {
+		issuer = d.c.Issuer(ctx)
+	}
+
+	res, err := d.c.Vouch.Enrol(ctx, rstr.VouchEnrolRequest_builder{
+		Continuation: v.Held[heldContinuation],
+		Kind:         body.Kind,
+		Issuer:       issuer,
+	}.Build())
+	switch status.Code(err) {
+	case codes.OK:
+	case codes.PermissionDenied:
+		slog.WarnContext(ctx, "frontdoor: an authenticator app is not set up in a sign-in here: this app's role does not hold "+
+			rstr.VouchService_Enrol_FullMethodName, "tenant", v.TenantId, "err", err)
+		http.Error(w, "a second factor is not set up here", http.StatusForbidden)
+		return
+	case codes.InvalidArgument:
+		http.Error(w, "no", http.StatusBadRequest)
+		return
+	default:
+		http.Error(w, "cannot sign in", http.StatusInternalServerError)
+		return
+	}
+
+	next := res.GetVerified().GetContinuation()
+	if next == "" {
+		// A dead attempt, a spent one, one that is not this rule's: one
+		// answer, and the first form again.
+		http.SetCookie(w, d.c.Sessions.End(ctx, key))
+		http.Error(w, "no", http.StatusUnauthorized)
+		return
+	}
+
+	_ = d.c.Sessions.End(ctx, key)
+	_, cookie, err := d.c.Sessions.Mint(ctx, authsession.Session{
+		Id:       v.Id,
+		TenantId: v.TenantId,
+		Grant:    frame.Grant{},
+		Expires:  time.Now().Add(d.c.Half),
+		Held:     map[string]string{heldContinuation: next},
+	})
+	if err != nil {
+		http.Error(w, "cannot sign in", http.StatusInternalServerError)
+		return
+	}
+
+	http.SetCookie(w, cookie)
+	w.Header().Set("content-type", "application/json")
+	w.Header().Set("cache-control", "no-store")
+	_ = json.NewEncoder(w).Encode(struct {
+		Seed    string   `json:"seed"`
+		Uri     string   `json:"uri"`
+		Factors []factor `json:"factors"`
+	}{
+		Seed:    res.GetSeed(),
+		Uri:     res.GetUri(),
+		Factors: factorsOf(res.GetVerified().GetAvailable()),
+	})
+}
+
 // SignOut ends both halves.
 //
 // Exported as well as routed, because an app has its own reasons to end a
@@ -752,15 +859,19 @@ func (d *Door) answer(w http.ResponseWriter, r *http.Request, res *rstr.VouchDel
 		// What the second form needs to draw itself, and nothing else. Not how
 		// many steps there are, not which to offer, not what to call them --
 		// D21's three refusals, and D22 says to refuse the field that describes
-		// what to render however small it looks.
+		// what to render however small it looks. `enrol` is roster's word that
+		// nothing is offered and what may be set up instead (`/session/enrol`),
+		// set only then: a fact about the attempt, not a screen.
 		_ = json.NewEncoder(w).Encode(struct {
 			Satisfied []string `json:"satisfied"`
 			Available []string `json:"available"`
 			Factors   []factor `json:"factors"`
+			Enrol     []string `json:"enrol,omitempty"`
 		}{
 			Satisfied: v.GetSatisfied(),
 			Available: kindsOf(v.GetAvailable()),
 			Factors:   factorsOf(v.GetAvailable()),
+			Enrol:     v.GetEnrol(),
 		})
 
 		return

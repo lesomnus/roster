@@ -209,7 +209,15 @@ func (s *Server) step(ctx context.Context, handle, kind, name string, secret []b
 
 	done := append(slices.Clone(c.GetSatisfied()), kindOf(kind))
 
-	res, err := s.answer(ctx, v.GetHolder(), done, c.GetMeteredBy(), issuer)
+	// Held, as every attempt a continuation carries on is, and derived rather
+	// than remembered: nothing on the row says how the attempt began, and
+	// nothing has to. A password is proved only by `verify`, which holds it. A
+	// link is proved by a recovery, which holds it, or by an invitation, which
+	// does not and mints no continuation: it is spent only for somebody with
+	// no way in at all, who has nothing left to prove. So an attempt that goes
+	// on began where the rule holds, and [Server.answer] asks the rest -- the
+	// tenant, and whether a second factor is among what was proved.
+	res, err := s.answer(ctx, v.GetHolder(), done, c.GetMeteredBy(), issuer, true)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -314,7 +322,13 @@ func (s *Server) settle(ctx context.Context, metered, last []byte) error {
 //
 // `issuer` is who an attempt is minted for, and [pdid.Nil] is nobody: the
 // answer is the same less the handle.
-func (s *Server) answer(ctx context.Context, h *app.Holder, satisfied []string, metered []byte, issuer pdid.Id) (*app.VouchVerifyResponse, error) {
+//
+// `held` is whether the attempt began where a tenant's `second_factor` holds
+// it ([Server.secondFactor]): a password, or a recovery link standing where
+// one would. Its callers say, because only they know how it began; an
+// invitation is not held. The tenant's word is read here, never taken from a
+// caller.
+func (s *Server) answer(ctx context.Context, h *app.Holder, satisfied []string, metered []byte, issuer pdid.Id, held bool) (*app.VouchVerifyResponse, error) {
 	holder, err := pdid.From(h.GetId())
 	if err != nil {
 		return nil, err
@@ -365,6 +379,38 @@ func (s *Server) answer(ctx context.Context, h *app.Holder, satisfied []string, 
 				Tenant:    tenant.Bytes(),
 				Satisfied: satisfied,
 			}.Build(), nil
+		}
+
+		// Begun, and nothing left -- and where the tenant says a password is
+		// no way in on its own, not yet `ok` for somebody who proved no second
+		// factor: they have none, or `factors` would have offered it. So they
+		// are answered a continuation as half way is, with nothing to offer
+		// and what they may set up in this attempt to finish it
+		// ([Server.Enrol]). A door that does not know `enrol` sees an attempt
+		// it cannot finish, and fails closed.
+		//
+		// Nobody asking (`issuer` nil: the box, a test) is answered as before,
+		// since nobody could be handed the attempt to set one up in.
+		if held && issuer != pdid.Nil && !slices.ContainsFunc(satisfied, second) {
+			asks, err := s.secondFactor(ctx, tenant)
+			if err != nil {
+				return nil, err
+			}
+			if asks {
+				handle, err := s.begin(ctx, holder, satisfied, metered, issuer)
+				if err != nil {
+					return nil, err
+				}
+
+				return app.VouchVerifyResponse_builder{
+					Holder:       holder.Bytes(),
+					Tenant:       tenant.Bytes(),
+					Satisfied:    satisfied,
+					Available:    []*app.VouchFactor{},
+					Continuation: handle,
+					Enrol:        []string{KindTotp},
+				}.Build(), nil
+			}
 		}
 
 		// And what was proved, in the order it was: a front door says it on
@@ -679,6 +725,17 @@ func (s *Server) credentialNamed(ctx context.Context, from app.Server, ref *app.
 // caller's. This answers *what is left to prove*, which D21 puts on roster's
 // side in as many words: `available` is *the credentials this person has*, and
 // one they have already come in through is not one of them any more.
+//
+// # And the one answer roster does give about how many
+//
+// Where a tenant says a password is no way in on its own
+// (`TenantConfig.second_factor`), an attempt a password or a recovery link
+// began is not `ok` until a second factor is proved beside it ([Server.answer],
+// `enrol.go`). That is not sufficiency decided for a caller: it is the
+// tenant's word about its own ways in, held by roster for the reason
+// `password` and `routed_only` are -- every door gates on `ok`, and a rule a
+// door kept would be kept by that door alone. When to ask again, the order,
+// whether a browser is remembered and what is reported stay the caller's.
 func stoodFor(satisfied []string, kind string) bool {
 	return kind == KindPassword && slices.Contains(satisfied, KindLink)
 }

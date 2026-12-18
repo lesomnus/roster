@@ -218,6 +218,13 @@ type Settings struct {
 	// only (`TenantConfig.routed_only`). Off unless a file says so, and a
 	// file that does not mention it leaves it as it is.
 	RoutedOnly *bool `yaml:"routed_only"`
+
+	// SecondFactor is whether a password signs nobody of the tenant in without
+	// a second factor beside it (`TenantConfig.second_factor`). Off unless a
+	// file says so, and a file that does not mention it leaves it as it is.
+	// Said `true` in a deployment that holds no `vouch.keys`, the start is
+	// refused, as every write that turns it on there is.
+	SecondFactor *bool `yaml:"second_factor"`
 }
 
 // ProfileSettings is `config.profile`: whether a sign-in fills what a profile
@@ -318,7 +325,7 @@ var kindsRead = map[string]keysRead{
 	"Tenant": {
 		"kind": nil, "alias": nil, "id": nil, "name": nil, "desc": nil,
 		"config": {
-			"password": nil, "front_door": nil, "leave": nil, "enrol": nil, "routed_only": nil,
+			"password": nil, "front_door": nil, "leave": nil, "enrol": nil, "routed_only": nil, "second_factor": nil,
 			"profile": {"fill": nil, "slack": nil},
 		},
 	},
@@ -1066,6 +1073,7 @@ func (c *Settings) said() []string {
 		{"leave", c.Leave != nil},
 		{"enrol", c.Enrol != nil},
 		{"routed_only", c.RoutedOnly != nil},
+		{"second_factor", c.SecondFactor != nil},
 	} {
 		if v.said {
 			out = append(out, v.key)
@@ -1221,6 +1229,9 @@ func settle(cur *app.TenantConfig, said *Settings) *app.TenantConfig {
 	}
 	if said.RoutedOnly != nil {
 		out.SetRoutedOnly(*said.RoutedOnly)
+	}
+	if said.SecondFactor != nil {
+		out.SetSecondFactor(*said.SecondFactor)
 	}
 	if said.Enrol != nil {
 		// Held to the four words before anything was written ([Settings.check]).
@@ -1463,6 +1474,7 @@ func configDiffers(was, next *app.TenantConfig) []string {
 		"config.leave", was.GetLeave() != next.GetLeave(),
 		"config.enrol", was.GetEnrol() != next.GetEnrol(),
 		"config.routed_only", was.GetRoutedOnly() != next.GetRoutedOnly(),
+		"config.second_factor", was.GetSecondFactor() != next.GetSecondFactor(),
 	)
 }
 

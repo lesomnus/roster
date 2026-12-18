@@ -567,6 +567,20 @@ func New(ctx context.Context, c Config) (*App, error) {
 
 			return &frontdoor.Routed{Connection: r.Connection, Said: r.Sentence()}, nil
 		},
+
+		// What an authenticator app set up in a sign-in here is listed as: the
+		// tenant's name, which the page is branded with, or its alias.
+		Issuer: func(ctx context.Context) string {
+			o, ok := tenantOf(ctx)
+			if !ok {
+				return ""
+			}
+			if o.name != "" {
+				return o.name
+			}
+
+			return o.alias
+		},
 	})
 	if err != nil {
 		conn.Close()
@@ -738,7 +752,8 @@ func (a *App) signsOut(next http.Handler) http.Handler {
 // secret, and every provider's round trip begun.
 //
 //   - the first form and its continuation, which roster checks a secret at
-//     and counts the lockout by (`frontdoor.Door.Handler`);
+//     and counts the lockout by (`frontdoor.Door.Handler`), and an
+//     authenticator app set up between the two, which writes a seed;
 //   - a provider's round trip begun, which this app holds one of open for ten
 //     minutes, as many as `arrives.StatesHeld`, all of them one sender's to
 //     fill otherwise;
@@ -755,6 +770,7 @@ func (a *App) signsOut(next http.Handler) http.Handler {
 var limited = []string{
 	"POST /session",
 	"POST /session/continue",
+	"POST /session/enrol",
 	"GET /provider",
 	"POST /device",
 	"POST /again",

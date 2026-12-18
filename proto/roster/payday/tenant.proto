@@ -376,6 +376,43 @@ message TenantConfig {
   // account. The directory is the company's word about its own people, and
   // this is the tenant saying so.
   bool routed_only = 6;
+
+  // Whether a password signs nobody in without a second factor beside it.
+  //
+  // **Unset is no**, which is every tenant before this was written: a
+  // password alone is a way in where nothing here says otherwise.
+  //
+  // # What it does
+  //
+  // An attempt a password began -- `Vouch.Verify`, `Delegate`, and so every
+  // form and `AuthService.SignIn` -- or a recovery link, which stands where
+  // the password would, is not answered `ok` until a second factor has been
+  // proved beside it. Somebody who has one is asked for it, as anybody with
+  // one always was. Somebody who has none is answered a continuation with
+  // nothing to offer and `enrol` saying what may be set up in that attempt
+  // (`VouchVerifyResponse.enrol`): an authenticator app, by `Vouch.Enrol`,
+  // confirmed by its first code, which finishes the sign-in. Every door
+  // gates on `ok`, so one that has not heard of this fails closed.
+  //
+  // # What it does not do
+  //
+  // Hold a sign-in that began elsewhere: an account at a provider, the link a
+  // front door hands a browser on a directory's word -- what stands between
+  // somebody and a directory's sign-in is the directory's to ask; a key; an
+  // invitation, which is good until its person has a way in and is how they
+  // choose the password the rule then holds at its first use. Nor end
+  // anything begun: a session or a delegation already out runs to its end.
+  // Nor the deployment's operator, whose tenant is the control plane's.
+  //
+  // # Why roster holds it
+  //
+  // Because every door gates on `ok`, and a rule a door kept would be kept by
+  // that door alone: the account page, where a password is changed, would
+  // stay a door a password opens. So it is a fact roster acts on, as
+  // `password` and `routed_only` are, and it is refused where it could not
+  // work: turned on in a deployment that holds no `vouch.keys`, nobody could
+  // set an app up and everybody with a password would be shut out.
+  bool second_factor = 7;
 }
 
 // TenantProfile is how a tenant's profiles are filled at a sign-in.

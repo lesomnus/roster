@@ -90,6 +90,7 @@ func TestEveryAnswerThatNamesSomebodyIsOnTheRecordOrSaysWhy(t *testing.T) {
 			app.VouchService_Accept_FullMethodName,
 			app.VouchService_Continue_FullMethodName,
 			app.VouchService_Delegate_FullMethodName,
+			app.VouchService_Enrol_FullMethodName,
 			app.VouchService_Redeem_FullMethodName,
 			app.VouchService_Verify_FullMethodName,
 		}, "what somebody calls the second factor they are being asked for, told to the front door they are signing in at, after their first: " + own},
