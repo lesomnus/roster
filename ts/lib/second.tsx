@@ -26,6 +26,16 @@ import React, { useState } from 'react'
  * answered the same. In the words `#lib/signin.tsx` says it with
  * (`#lib/setup.tsx`), since one person meets both.
  *
+ * # And the recovery codes the set-up handed
+ *
+ * Where the tenant lets its people keep recovery codes, `AuthService.Enrol`
+ * answers a set beside the seed. It is held here, in memory and nowhere else,
+ * while the app's first code is typed, and not shown before that code is
+ * right: codes for an app that does not work yet are codes for nothing, and
+ * a wrong code drops them with the attempt. Once it is right, and the cookie
+ * set, [kept] says what to show, and each console draws [CodesKept] before it
+ * draws itself; its one button goes on as the sign-in would have.
+ *
  * # A recovery code
  *
  * Where what is left ends in `recovery`, one quiet control under the code's
@@ -45,10 +55,11 @@ export interface Left {
 
 	/**
 	 * setUp is the authenticator app `AuthService.Enrol` set up for this
-	 * attempt, whose first code finishes it: answered once, and kept nowhere
-	 * but here.
+	 * attempt, whose first code finishes it, and the recovery codes made
+	 * beside it where the tenant lets its people keep a set: answered once,
+	 * and kept nowhere but here.
 	 */
-	setUp?: { seed: string; uri: string }
+	setUp?: { seed: string; uri: string; codes: string[] }
 }
 
 /** left is `AuthSignInResponse` as a page reads it: more to prove, or null for signed in. */
@@ -68,6 +79,7 @@ export type Enrol = (req: { continuation: string; kind: string }) => Promise<{
 	uri: string
 	available: { kind: string; name: string }[]
 	continuation: string
+	codes: string[]
 }>
 
 /**
@@ -89,7 +101,7 @@ export async function onward(m: Left, enrol: Enrol): Promise<Left> {
 			continuation: v.continuation,
 			available: v.available.map((f) => ({ kind: f.kind, name: f.name })),
 			enrol: [],
-			setUp: { seed: v.seed, uri: v.uri },
+			setUp: { seed: v.seed, uri: v.uri, codes: [...v.codes] },
 		}
 	} catch (e: unknown) {
 		// The page says only that it cannot ask; the reason goes where
@@ -97,6 +109,33 @@ export async function onward(m: Left, enrol: Enrol): Promise<Left> {
 		console.error('the set-up was refused:', e)
 		return { continuation: '', available: [], enrol: [] }
 	}
+}
+
+/**
+ * kept is the set to show once a sign-in is finished: the codes the set-up of
+ * the attempt that just finished was answered, or none. Asked with the second
+ * form's [Left] as it was when its code was sent, so a set from an attempt a
+ * wrong code ended is never shown.
+ */
+export function kept(m: Left | null): string[] {
+	return m?.setUp?.codes ?? []
+}
+
+/**
+ * CodesKept is the set a sign-in that set an app up was handed, shown once
+ * the app's first code was right: the ten, that they replace any set from
+ * before, and one button that goes on.
+ */
+export function CodesKept(props: { codes: string[]; onKept: () => void }): React.ReactNode {
+	return (
+		<Section>
+			<recovery.Shown codes={props.codes} />
+			<p className="note">{recovery.replaced}</p>
+			<Button type="button" onClick={props.onKept} autoFocus>
+				{recovery.keptThem}
+			</Button>
+		</Section>
+	)
 }
 
 export function Second(props: {

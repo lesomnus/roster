@@ -383,6 +383,12 @@ message AuthEnrolResponse {
   // and numbers.
   repeated VouchFactor available = 11;
   string continuation = 12;
+
+  // Where the tenant says `recovery_codes`, the ten codes of the set this
+  // set-up made, the only time they are readable; empty where it does not.
+  // `Vouch.Enrol`'s field by its own name and number. The page holds them in
+  // memory and shows them once the first code is right, before it goes on.
+  repeated string codes = 4;
 }
 
 message AuthSignOutRequest {}

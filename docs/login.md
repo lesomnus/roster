@@ -668,7 +668,7 @@ functions stop agreeing, in either direction.
 | `/session`, `/session/` | mounted so `frontdoor`'s four below see the whole path. One handler, four routes | `TestALoginAppTellsHydraWhoSignedIn` |
 | `POST /session` | *frontdoor.* `{alias\|address, password}` → **204** signed in · **200** `{satisfied, available}` one factor proved and more to prove, with `enrol: ["totp"]` beside an empty `available` where the tenant asks for a second factor and the person has none (§ *A tenant that asks for a second factor*) · **403** `{said, connection}` an address whose people sign in through their domain's connection only, where the tenant says so: no password was checked, `said` is the sentence to show and `connection` the provider to offer · **401** everything else. What was typed is an address where it was sent as `address`, or as `alias` with an `@` in it | `TestALoginAppTellsHydraWhoSignedIn` · `TestASecondFactorIsAskedForAndTheFlowWaitsForIt` · `TestARosterThatIsDownIsNotAWrongPassword` · `TestATypedAddressOfARoutedDomainIsToldWhereItsPeopleSignIn` |
 | `POST /session/continue` | *frontdoor.* `{kind, name, secret}` → **204** · **401**. One attempt per first form: the half-session is spent whether the answer was right or not | `TestAWrongSecondFactorFinishesNothing` · `TestAHalfSessionIsOverWhenTheAppSaidItWas` · `TestASignedInBrowserSurvivesAStraySecondForm` |
-| `POST /session/enrol` | *frontdoor.* `{kind}` → **200** `{seed, uri, factors}`: an authenticator app set up, unconfirmed, as a step of the attempt the first form began, which `POST /session/continue` then finishes with its first code. Only half way, and only after a `POST /session` that said `enrol`. **400** for a kind that is not `totp`; **401** with no half session, a signed-in one, or an attempt roster would not set one up in -- spent, not this rule's, somebody who has a second factor -- and the first form again; **403** where this door's role in the tenant does not hold `VouchService/Enrol`, which a page draws as a second factor that cannot be offered here, and which leaves the attempt as it was | `TestHydraIsToldNobodyUntilTheSetUpsCodeIsAnswered` · `TestASetUpIsAskedOnlyInAnAttemptThatOffersOne` · `TestADoorWhoseRoleDoesNotHoldEnrolSetsNothingUp` · `TestAnAuthenticatorAppIsSetUpBetweenTheTwoForms` |
+| `POST /session/enrol` | *frontdoor.* `{kind}` → **200** `{seed, uri, factors, codes}`: an authenticator app set up, unconfirmed, as a step of the attempt the first form began, which `POST /session/continue` then finishes with its first code; `codes` the recovery codes made beside it where the tenant says `recovery_codes`, and `[]` where it does not (§ *Recovery codes*). Only half way, and only after a `POST /session` that said `enrol`. **400** for a kind that is not `totp`; **401** with no half session, a signed-in one, or an attempt roster would not set one up in -- spent, not this rule's, somebody who has a second factor -- and the first form again; **403** where this door's role in the tenant does not hold `VouchService/Enrol`, which a page draws as a second factor that cannot be offered here, and which leaves the attempt as it was | `TestHydraIsToldNobodyUntilTheSetUpsCodeIsAnswered` · `TestASetUpIsAskedOnlyInAnAttemptThatOffersOne` · `TestADoorWhoseRoleDoesNotHoldEnrolSetsNothingUp` · `TestAnAuthenticatorAppIsSetUpBetweenTheTwoForms` · `TestASetUpAnswersTheRecoveryCodesRosterMade` |
 | `DELETE /session` | *frontdoor.* Drops this app's session and revokes the delegation, in the tenant the session is of, and forgets the way the browser came in at every tenant. Not part of the flow -- the flow's own ending is `POST /accept` -- and mounted because it is the same handler | `TestSigningOutRevokesEvenAWindowThatHasPassed` · `TestASessionIsEndedInItsOwnTenant` · `TestEveryEndingRevokesTheDelegation` · `TestASignOutForgetsTheWayItCame` |
 | `POST /accept` | `{redirect_to}`, and **the hop no other front door has**: it turns a finished sign-in into `acceptLoginRequest{subject}`. A page that leaves this out signs somebody in and never ends the flow. 401 when nobody is signed in, or is half way; when the sign-in was not made at **this** `login_challenge`; and when roster no longer answers for whoever it was. Once Hydra is told, the way the browser came in at this tenant is forgotten: it is now the form | `TestALoginAppTellsHydraWhoSignedIn` · `TestAFlowReachesOnlyItsOwnOperator` · `TestASignInAnswersOnlyTheChallengeItWasMadeFor` · `TestASessionOfOneTenantDoesNotAnswerAnothersChallenge` · `TestAnAcceptAsksRosterWhoIsThere` · `TestASignInByTheFormForgetsTheWay` |
 | `POST /again` | `{kind, name, secret}` → `{redirect_to}`, and the other hop that ends a flow: a code by itself, of somebody this browser is signed in as here, whom the client asked with `prompt=login` -- what `/flow` says as `again`. Hydra is told that person, with `amr` `["totp"]`; nothing is minted, and this app's session is as it was. **400** for a kind that is not `totp`; **401** where `/flow` would not say `again`, for an app that is not one `/flow` offered, and for a code roster does not say was proved, one answer for every reason; **403** where this door's role in the tenant does not hold `VouchService/Verify` (§ *A door for some tenants only*), which a page reads as *a code by itself is not taken here* and answers with the ordinary sign-in. Hydra hears nothing from any of them, so the challenge is still there for the form (§ *Asked again*) | `TestSomebodySignedInHereIsAskedTheirAuthenticatorAppByItself` · `TestSomebodyWhoCameThroughAProviderIsAskedTheirAppByItself` · `TestAWrongCodeByItselfTellsHydraNobody` · `TestNobodyIsAskedACodeByItselfWhereItDoesNotHold` · `TestAnAppNobodyConfirmedIsNotAskedByItself` · `TestOnlyACodeIsAskedByItself` · `TestADoorWhoseRoleDoesNotHoldVerifyTakesNoCodeByItself` · `ts/e2e/login.spec.ts` · `docker/flow.sh` |
@@ -1928,7 +1928,10 @@ person has **no confirmed factor** -- so a password alone cannot set an app up
 beside somebody's own and walk past it. A wrong first code spends the attempt,
 counted where a wrong code at the second form is, and the next attempt's
 set-up replaces the app nobody confirmed. The page draws the address as a QR
-code it makes itself: the seed goes nowhere but the page.
+code it makes itself: the seed goes nowhere but the page. Where the tenant
+also says `recovery_codes`, the set-up hands its person a set of recovery codes
+beside the app, which the page shows once the first code is right
+(§ *Recovery codes*).
 
 **The first to arrive with the password sets the app up**, and from then on it
 is that app's code that is asked. Two habits follow:
@@ -2016,14 +2019,50 @@ at the second form is, and the attempt spent
 nothing off: the person takes the lost app off and sets up another at the
 account page. Taking a factor off does not take the codes, and somebody whose
 only other credential is a set of codes has nothing for a code to stand for:
-under `second_factor` a password sets an app up again, and the old codes stand
-beside the new app once it is confirmed. So **whoever takes a factor off
-because it was lost with its codes takes the codes too** -- the person from a
-fresh sign-in, or whoever administers them, as any credential
+under `second_factor` a password sets an app up again, and that set-up hands a
+fresh set that replaces the old (below). An app set up at the account page
+hands none, so there the old codes stand beside the new app once it is
+confirmed. So **whoever takes a factor off because it was lost with its codes
+takes the codes too** -- the person from a fresh sign-in, or whoever
+administers them, as any credential
 (`TestRecoveryCodesAreTakenAwayAsAnyCredentialIs`).
 
-Still to come: a set handed to somebody inside the sign-in that sets their app
-up, at any door.
+**Handed in the sign-in that sets an app up.** Somebody who signs in at the
+Login App on their way to some app never sees the account page, and would set
+an app up and keep no codes. So where the tenant says `recovery_codes`, the
+set-up in a sign-in (§ *A tenant that asks for a second factor*) makes a set as
+well, in the same step and after the app's row, and `Vouch.Enrol` answers it
+once in `codes` beside the seed -- `AuthService/Enrol` at the consoles, and
+`POST /session/enrol` at a front door, pass it on and keep it nowhere
+(`TestASetUpHandsTenRecoveryCodesWhereTheTenantSaysBoth`,
+`TestASetUpHandsNoRecoveryCodesWhereTheTenantSaysSecondFactorAlone`,
+`TestTheUserConsolesSetUpAnswersRecoveryCodes`,
+`TestASetUpAnswersTheRecoveryCodesRosterMade`). Where the tenant does not say
+it, `codes` is empty and nothing else changes.
+
+- **A fresh set, replacing any they had.** Every set-up in a sign-in hands its
+  person a set, and what is handed is shown. Somebody with a set and no factor
+  is somebody whose factor was taken off, and setting up anew takes the old
+  codes for them; a set from a set-up nobody finished was never shown, and
+  replacing always is what makes that not matter
+  (`TestASetUpReplacesTheRecoveryCodesTheyHad`).
+- **It opens nothing until the app is confirmed.** A code is offered only
+  beside a second factor of their own, which an app nobody confirmed is not,
+  and taken only where it is offered: a wrong first code, or a set-up left
+  half way, leaves a set that opens nothing and that the next set-up replaces
+  (`TestAWrongFirstCodeLeavesASetThatOpensNothing`).
+- **The page shows it once the first code is right.** Held in the page's
+  memory while the app is scanned and its first code typed, and not shown
+  before: codes for an app that does not work yet are codes for nothing, and
+  a wrong first code drops them with the attempt. Once the sign-in is
+  finished the page does not go on yet: it shows the ten, says they replace
+  any set from before, and goes on from one button, *I have kept them*.
+  Somebody who closes the page there is signed in and has kept nothing, and
+  makes a new set at the account page.
+
+A set is not asked for in a sign-in on its own: `Vouch.Enrol` with kind
+`recovery` is `InvalidArgument`, as every kind but `totp` is, and `enrol`
+goes on saying `["totp"]` (`TestRecoveryCodesAreNotAskedForInASignInOnTheirOwn`).
 
 ### A domain's people, through their domain's connection only
 

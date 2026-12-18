@@ -99,18 +99,28 @@ test('account sandbox previews MFA, empty, directory and limited states', async 
 	await expect(section(page, 'you').getByText('this needs a role naming /roster.HolderService/Update')).toBeVisible()
 })
 
+// The set-up hands recovery codes too, since the sandbox's tenant lets its
+// people keep them: shown once the first code is right, and not before, with
+// one button that goes on.
 test('account sandbox previews a second factor set up in the sign-in, where the tenant asks for one', async ({ page }) => {
 	await page.goto(`${base}/?sandbox=set-up`)
 	await signIn(page)
 	await expect(page.locator('svg[data-qr]')).toBeVisible()
+	const list = page.getByLabel('your recovery codes')
+	await expect(list).toHaveCount(0)
 	await page.locator('input[name=code]').fill('000000')
 	await page.getByRole('button', { name: 'continue', exact: true }).click()
 	await expect(page.locator('input[name=password]')).toBeVisible()
+	await expect(list).toHaveCount(0)
 
 	await signIn(page)
 	await page.locator('input[name=code]').fill('123456')
 	await page.getByRole('button', { name: 'continue', exact: true }).click()
+	await expect(list).toContainText('sand0-set00')
+	await expect(page.getByText('These replace any recovery codes you had before.')).toBeVisible()
+	await page.getByRole('button', { name: 'I have kept them', exact: true }).click()
 	await expect(page.getByRole('heading', { name: 'you', exact: true })).toBeVisible()
+	await expect(section(page, 'second factors').getByRole('row', { name: /recovery codes/ })).toBeVisible()
 	await expect(page.getByText('this organisation asks for an authenticator app')).toHaveCount(0)
 })
 

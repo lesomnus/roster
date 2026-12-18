@@ -1134,6 +1134,17 @@ back.
 CredentialService.Enrol { ref: <yourself>, kind: "recovery" } -> { codes: ["abcde-fghij", … ten] }
 ```
 
+Somebody whose tenant also asks for a second factor, and who sets their
+authenticator app up in a sign-in, is handed a set there: once the app's first
+code is right, the page shows the ten before it goes on, and *I have kept
+them* goes on. That set replaces any you had before, and is the only time it
+is shown; close the page there and you are signed in with nothing kept, and
+make a new set at the account page.
+
+```
+VouchService.Enrol { continuation: "vc_…", kind: "totp" } -> { seed, uri, codes: ["abcde-fghij", … ten], verified: { continuation: "vc_…" } }
+```
+
 The ten are shown **once**: keep them somewhere apart from the phone, on paper
 or in a password manager. At the second form of any sign-in -- the Login App's
 page, the account page, either console -- *use a recovery code* swaps the

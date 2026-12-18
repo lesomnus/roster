@@ -106,11 +106,19 @@ func (b *recoveryBed) code(t *testing.T, handle, code string) *app.VouchVerifyRe
 func (b *recoveryBed) left(t *testing.T, who pdid.Id) int {
 	t.Helper()
 
+	return codesLeft(t, b.ctx, b.keyedBuilt, who)
+}
+
+// codesLeft is how many codes `who`'s row holds, and -1 where they have none;
+// more than one row is a failure.
+func codesLeft(t *testing.T, ctx context.Context, b *keyedBuilt, who pdid.Id) int {
+	t.Helper()
+
 	vs, err := b.Ent.Credential.Query().Where(
 		entcredential.Kind(vouch.KindRecovery),
 		entcredential.DateErasedIsNil(),
 		entcredential.HasHolderWith(entholder.Id(who.Uuid())),
-	).All(b.ctx)
+	).All(ctx)
 	require.NoError(t, err)
 	require.LessOrEqual(t, len(vs), 1, "more than one set for one person")
 	if len(vs) == 0 {
@@ -819,4 +827,191 @@ func TestRecoveryCodesAreTakenAwayAsAnyCredentialIs(t *testing.T) {
 		x.True(v.GetErased())
 		x.Equal(-1, b.left(t, b.Who))
 	})
+}
+
+// Recovery codes handed in the sign-in that sets an app up (#760, the third
+// part's second half): where the tenant says `recovery_codes`,
+// `VouchService/Enrol` makes a fresh set beside the app and answers it once.
+
+// bothBed is an [askingBed] whose tenant also lets its people keep recovery
+// codes: `b.Who` has a password and nothing else.
+func bothBed(t *testing.T) *askingBed {
+	t.Helper()
+
+	b := newAskingBed(t)
+	require.NoError(t, decides(t, b.Server, b.Contoso, app.TenantConfig_builder{SecondFactor: true, RecoveryCodes: true}.Build()))
+
+	return b
+}
+
+// continues is `Continue` with `kind` and `secret` at the attempt `handle`
+// names.
+func (b *askingBed) continues(t *testing.T, handle, kind, secret string) *app.VouchVerifyResponse {
+	t.Helper()
+
+	v, err := b.vouches.Continue(b.as, app.VouchContinueRequest_builder{
+		Continuation: handle, Kind: kind, Secret: []byte(secret),
+	}.Build())
+	require.NoError(t, err)
+
+	return v.GetVerified()
+}
+
+// TestASetUpHandsTenRecoveryCodesWhereTheTenantSaysBoth: in a tenant that
+// says `second_factor` and `recovery_codes`, the set-up answers ten codes and
+// writes one row of them; with the app's first code still to give, a code
+// opens nothing -- not at the set-up's attempt, which it spends, and not at a
+// password's, which asks for the app again; and with the first code given,
+// the next sign-in offers the codes last, and one finishes it.
+func TestASetUpHandsTenRecoveryCodesWhereTheTenantSaysBoth(t *testing.T) {
+	x := require.New(t)
+	b := bothBed(t)
+
+	set, err := b.enrols(t, b.as, b.password(t).GetVerified().GetContinuation())
+	x.NoError(err)
+	x.Len(set.GetCodes(), vouch.RecoveryCodes)
+	x.Equal(vouch.RecoveryCodes, codesLeft(t, b.ctx, b.keyedBuilt, b.Who))
+	x.Equal([]string{vouch.KindTotp}, kindsOf(set.GetVerified().GetAvailable()), "codes were offered beside an app nobody confirmed")
+
+	t.Run("with the first code still to give, a code opens nothing", func(t *testing.T) {
+		x := require.New(t)
+
+		handle := set.GetVerified().GetContinuation()
+		x.False(b.continues(t, handle, vouch.KindRecovery, set.GetCodes()[0]).GetOk(), "a code stood for an app nobody confirmed")
+		x.False(b.continues(t, handle, vouch.KindTotp, vouch.CodeAt(seedOf(t, set.GetSeed()), time.Now().Unix()/30)).GetOk(),
+			"the attempt a code was refused at was not spent")
+
+		first := b.password(t).GetVerified()
+		asksForAnApp(t, first, vouch.KindPassword)
+		x.False(b.continues(t, first.GetContinuation(), vouch.KindRecovery, set.GetCodes()[0]).GetOk(), "a code stood for an app nobody confirmed")
+		x.Equal(vouch.RecoveryCodes, codesLeft(t, b.ctx, b.keyedBuilt, b.Who), "a code was struck where it opened nothing")
+	})
+
+	t.Run("the first code given, a code finishes the next sign-in", func(t *testing.T) {
+		x := require.New(t)
+
+		again, err := b.enrols(t, b.as, b.password(t).GetVerified().GetContinuation())
+		x.NoError(err)
+		x.Len(again.GetCodes(), vouch.RecoveryCodes)
+		done := b.continues(t, again.GetVerified().GetContinuation(), vouch.KindTotp, vouchtest.CodeBefore(seedOf(t, again.GetSeed())))
+		x.True(done.GetOk(), "the first code did not finish the sign-in")
+
+		next := b.password(t).GetVerified()
+		x.Equal([]string{vouch.KindTotp, vouch.KindRecovery}, kindsOf(next.GetAvailable()))
+		in := b.continues(t, next.GetContinuation(), vouch.KindRecovery, again.GetCodes()[0])
+		x.True(in.GetOk(), "a code handed at the set-up did not finish a sign-in")
+		x.Equal([]string{vouch.KindPassword, vouch.KindRecovery}, in.GetSatisfied())
+		x.Equal(vouch.RecoveryCodes-1, codesLeft(t, b.ctx, b.keyedBuilt, b.Who))
+	})
+}
+
+// TestASetUpHandsNoRecoveryCodesWhereTheTenantSaysSecondFactorAlone: where the
+// tenant says `second_factor` and not `recovery_codes`, the set-up answers no
+// codes and writes no such row.
+func TestASetUpHandsNoRecoveryCodesWhereTheTenantSaysSecondFactorAlone(t *testing.T) {
+	x := require.New(t)
+	b := newAskingBed(t)
+
+	set, err := b.enrols(t, b.as, b.password(t).GetVerified().GetContinuation())
+	x.NoError(err)
+	x.NotEmpty(set.GetSeed())
+	x.Empty(set.GetCodes(), "codes were handed where the tenant does not let its people keep them")
+	x.Equal(-1, codesLeft(t, b.ctx, b.keyedBuilt, b.Who), "a set was written where the tenant does not let its people keep one")
+}
+
+// TestASetUpReplacesTheRecoveryCodesTheyHad: somebody with a password and a
+// set and no factor -- their app taken off -- sets an app up in their
+// sign-in: a code of the old set is `no`, one of the new set is good, and
+// there is one row.
+func TestASetUpReplacesTheRecoveryCodesTheyHad(t *testing.T) {
+	x := require.New(t)
+	b := bothBed(t)
+	enrolled(t, b.ctx, b.Ungated.Credential(), b.keyed(t), b.Who)
+
+	had, err := b.Ungated.Credential().Enrol(b.ctx, app.CredentialEnrolRequest_builder{
+		Holder: app.HolderRef_builder{Id: b.Who.Bytes()}.Build(), Kind: vouch.KindRecovery,
+	}.Build())
+	x.NoError(err)
+	_, err = b.Ungated.Credential().Erase(b.ctx, app.CredentialRef_builder{
+		Kind: app.CredentialRefByKind_builder{
+			Holder: app.HolderRef_builder{Id: b.Who.Bytes()}.Build(), Kind: z.Ptr(vouch.KindTotp), Name: z.Ptr(""),
+		}.Build(),
+	}.Build())
+	x.NoError(err)
+
+	first := b.password(t).GetVerified()
+	asksForAnApp(t, first, vouch.KindPassword)
+	set, err := b.enrols(t, b.as, first.GetContinuation())
+	x.NoError(err)
+	x.Len(set.GetCodes(), vouch.RecoveryCodes)
+	x.NotEqual(had.GetCodes(), set.GetCodes())
+	x.Equal(vouch.RecoveryCodes, codesLeft(t, b.ctx, b.keyedBuilt, b.Who))
+	x.True(b.continues(t, set.GetVerified().GetContinuation(), vouch.KindTotp, vouchtest.CodeBefore(seedOf(t, set.GetSeed()))).GetOk())
+
+	x.False(b.continues(t, b.password(t).GetVerified().GetContinuation(), vouch.KindRecovery, had.GetCodes()[0]).GetOk(),
+		"a code of the set the set-up replaced was taken")
+	x.True(b.continues(t, b.password(t).GetVerified().GetContinuation(), vouch.KindRecovery, set.GetCodes()[0]).GetOk(),
+		"a code of the set the set-up made was not taken")
+	x.Equal(vouch.RecoveryCodes-1, codesLeft(t, b.ctx, b.keyedBuilt, b.Who))
+}
+
+// TestAWrongFirstCodeLeavesASetThatOpensNothing: a wrong first code spends the
+// attempt and leaves the set its set-up made; the next set-up answers
+// another, and once its app is confirmed a code of the first set is `no`.
+func TestAWrongFirstCodeLeavesASetThatOpensNothing(t *testing.T) {
+	x := require.New(t)
+	b := bothBed(t)
+
+	lost, err := b.enrols(t, b.as, b.password(t).GetVerified().GetContinuation())
+	x.NoError(err)
+	x.False(b.continues(t, lost.GetVerified().GetContinuation(), vouch.KindTotp, wrongCode(seedOf(t, lost.GetSeed()))).GetOk())
+
+	set, err := b.enrols(t, b.as, b.password(t).GetVerified().GetContinuation())
+	x.NoError(err)
+	x.Len(set.GetCodes(), vouch.RecoveryCodes)
+	x.NotEqual(lost.GetCodes(), set.GetCodes())
+	x.Equal(vouch.RecoveryCodes, codesLeft(t, b.ctx, b.keyedBuilt, b.Who))
+	x.True(b.continues(t, set.GetVerified().GetContinuation(), vouch.KindTotp, vouchtest.CodeBefore(seedOf(t, set.GetSeed()))).GetOk())
+
+	x.False(b.continues(t, b.password(t).GetVerified().GetContinuation(), vouch.KindRecovery, lost.GetCodes()[0]).GetOk(),
+		"a code of a set-up nobody finished was taken")
+	x.Equal(vouch.RecoveryCodes, codesLeft(t, b.ctx, b.keyedBuilt, b.Who))
+}
+
+// TestTheUserConsolesSetUpAnswersRecoveryCodes: where the tenant says both,
+// `AuthService/Enrol` answers the ten codes beside the seed, and its sign-in
+// with the app's first code sets the cookie as it did.
+func TestTheUserConsolesSetUpAnswersRecoveryCodes(t *testing.T) {
+	x := require.New(t)
+	b := newConsoleBed(t, nil)
+	x.NoError(decides(t, b.Server, b.Contoso, app.TenantConfig_builder{SecondFactor: true, RecoveryCodes: true}.Build()))
+
+	set, err := b.enrols(b.at, b.password(t).GetContinuation())
+	x.NoError(err)
+	x.NotEmpty(set.GetSeed())
+	x.Len(set.GetCodes(), vouch.RecoveryCodes)
+
+	done, cookie, err := b.signIn(b.at, app.AuthSignInRequest_builder{
+		Continuation: set.GetContinuation(),
+		Kind:         vouch.KindTotp,
+		Secret:       []byte(vouchtest.CodeBefore(seedOf(t, set.GetSeed()))),
+	}.Build())
+	x.NoError(err)
+	x.NotEmpty(cookie, "the first code did not finish the sign-in")
+	x.Empty(done.GetContinuation())
+}
+
+// TestRecoveryCodesAreNotAskedForInASignInOnTheirOwn: `VouchService/Enrol`
+// with kind `recovery` is `InvalidArgument`, as it was, and writes nothing:
+// a set comes with the app.
+func TestRecoveryCodesAreNotAskedForInASignInOnTheirOwn(t *testing.T) {
+	x := require.New(t)
+	b := bothBed(t)
+
+	_, err := b.vouches.Enrol(b.as, app.VouchEnrolRequest_builder{
+		Continuation: b.password(t).GetVerified().GetContinuation(), Kind: vouch.KindRecovery,
+	}.Build())
+	x.Equal(codes.InvalidArgument, status.Code(err), "%v", err)
+	x.Equal(-1, codesLeft(t, b.ctx, b.keyedBuilt, b.Who))
+	x.Zero(b.totps(t, b.Who))
 }

@@ -267,6 +267,16 @@ service VouchService {
   // finishes the sign-in, and a wrong code spends the attempt and is counted
   // where a wrong code always is.
   //
+  // # And a set of recovery codes, where the tenant lets them keep one
+  //
+  // Where the person's tenant says `recovery_codes`, a fresh set of ten as
+  // well, written after the app and replacing any set they had, and answered
+  // once in `codes`: somebody who signs in on their way to an app never sees
+  // the account page, and would otherwise have no codes the day the phone is
+  // lost. The set opens nothing until the app is confirmed, since a code is
+  // offered only beside a second factor of their own. A set is never asked
+  // for here on its own (`kind` `recovery` is refused): it comes with the app.
+  //
   // # Why it is a method of this service
   //
   // It is a step of an attempt, granted as `Continue` is granted, to whoever
@@ -636,6 +646,14 @@ message VouchEnrolResponse {
   // `enrol` is not set on it. Where the attempt was refused, the `no` every
   // dead continuation gets.
   VouchVerifyResponse verified = 3;
+
+  // Where the person's tenant says `recovery_codes`, the ten codes of the set
+  // this set-up made, as `CredentialEnrolResponse.codes` answers them -- the
+  // only time they are readable, beside the seed and for its reason. The set
+  // replaces any they had, and opens nothing until the app's first code is
+  // right; a page shows it once that code is, and not before. Empty where the
+  // tenant does not say it, and where the attempt was refused.
+  repeated string codes = 4;
 }
 
 message VouchContinueRequest {

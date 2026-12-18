@@ -113,6 +113,73 @@ func NewRecoveryCodes(keys Keyring) ([]string, []byte, error) {
 	return shown, stored, nil
 }
 
+// KeepRecoveryCodes makes a set for `holder` and writes it, answering the ten
+// once: the one function a set is written by, asked by
+// `CredentialService.Enrol` at the account page and by [Server.Enrol] in the
+// sign-in that sets an app up. Who may ask, and when, is each caller's, and
+// stays where it is.
+//
+// One row a person. Where `was` is their row, its `secret` is patched under
+// the `date_updated` it was read with, so a new set ends the old one, and a
+// patch that lost -- a code struck that instant -- is the store's refusal,
+// passed on. Where `was` is nil, the row is added.
+func KeepRecoveryCodes(ctx context.Context, creds app.CredentialServiceServer, keys Keyring, holder *app.HolderRef, was *app.Credential) ([]string, error) {
+	shown, stored, err := NewRecoveryCodes(keys)
+	if err != nil {
+		return nil, status.Error(codes.Internal, "recovery codes cannot be made just now")
+	}
+
+	if was == nil {
+		if _, err := creds.Add(ctx, app.CredentialAddRequest_builder{
+			Holder: holder,
+			Kind:   KindRecovery,
+			Secret: stored,
+		}.Build()); err != nil {
+			return nil, err
+		}
+
+		return shown, nil
+	}
+
+	if _, err := creds.Patch(ctx, app.CredentialPatchRequest_builder{
+		Ref:         app.CredentialRef_builder{Id: was.GetId()}.Build(),
+		Secret:      stored,
+		DateUpdated: was.GetDateUpdated(),
+	}.Build()); err != nil {
+		return nil, err
+	}
+
+	return shown, nil
+}
+
+// recoveryAtSetUp is the set [Server.Enrol] hands somebody beside the app it
+// just set up, where their tenant says `recovery_codes`: a fresh one,
+// replacing whatever they had ([KeepRecoveryCodes]).
+//
+// Replacing always is one rule for every set-up. Somebody with a set and no
+// factor is somebody whose factor was taken off, and whoever takes a factor
+// off because it was lost with its codes takes the codes too: setting up
+// anew does that for them. And a set made by a set-up nobody finished was
+// never shown, which nothing stored tells apart from one that was.
+//
+// It opens nothing until the app is confirmed, and nothing here makes that
+// so: a code is offered only beside a second factor of their own
+// ([Server.factors]), which an app nobody confirmed is not, and taken only
+// where it is offered.
+func (s *Server) recoveryAtSetUp(ctx context.Context, holder pdid.Id) ([]string, error) {
+	who := app.HolderRef_builder{Id: holder.Bytes()}.Build()
+
+	was, err := s.credentialNamed(ctx, s.open, who, KindRecovery, "")
+	switch {
+	case status.Code(err) == codes.NotFound:
+		was = nil
+	case err != nil:
+		return nil, err
+	}
+
+	return KeepRecoveryCodes(ctx, s.open.Credential(), s.keys, who, was)
+}
+
 // recoveryDigest is what is kept of what somebody typed: case, hyphens and
 // spaces are not part of a code.
 func recoveryDigest(typed []byte) [sha256.Size]byte {

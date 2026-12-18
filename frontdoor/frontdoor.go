@@ -673,7 +673,8 @@ func (d *Door) finish(w http.ResponseWriter, r *http.Request) {
 // that one is kept in a half-session minted now, so the browser has
 // [Config.Half] from here to type the first code at `/session/continue`, as
 // it had after the first form. The answer is the seed and its URI, shown once,
-// and the factor the code is sent with.
+// the factor the code is sent with, and the recovery codes roster made beside
+// the app where the tenant lets its people keep a set.
 //
 // roster's no is **401**, and ends the half-session: the attempt is spent, and
 // what is left is the first form again. A **403** is roster refusing the call
@@ -748,14 +749,21 @@ func (d *Door) enrol(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, cookie)
 	w.Header().Set("content-type", "application/json")
 	w.Header().Set("cache-control", "no-store")
+	// `codes` is the set of recovery codes roster made beside the app, where
+	// the tenant lets its people keep one, and none where it does not: handed
+	// on once, as the seed is, and kept nowhere here -- not in the
+	// half-session, not in a cookie, not in a log line. The page shows them
+	// once the first code is right.
 	_ = json.NewEncoder(w).Encode(struct {
 		Seed    string   `json:"seed"`
 		Uri     string   `json:"uri"`
 		Factors []factor `json:"factors"`
+		Codes   []string `json:"codes"`
 	}{
 		Seed:    res.GetSeed(),
 		Uri:     res.GetUri(),
 		Factors: factorsOf(res.GetVerified().GetAvailable()),
+		Codes:   append([]string{}, res.GetCodes()...),
 	})
 }
 

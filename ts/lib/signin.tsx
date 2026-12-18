@@ -49,6 +49,13 @@ import * as recovery from '#lib/recovery.js'
  * place of the second form, with a QR code it makes itself (`#lib/setup.tsx`): the seed
  * is in the address, and goes nowhere but here.
  *
+ * Where the tenant also lets its people keep recovery codes, the set-up's
+ * answer carries a set, `codes`. The page holds it in memory while the app's
+ * first code is typed and shows it only once that code is right and the
+ * sign-in finished -- the ten, that they replace any set from before, and
+ * one button, *I have kept them*, that goes on as the page would have. A
+ * wrong first code drops it with the attempt.
+ *
  * And where the factors offered end in `recovery` -- the tenant lets its people
  * keep recovery codes and this person has a set -- one quiet control under the
  * code's form swaps its field for one that takes a recovery code, sent with
@@ -305,7 +312,8 @@ export function SignIn(props: SignInProps): React.ReactNode {
 	const Form = props.controls?.Form ?? 'form'
 	const Field = props.controls?.Field ?? NativeField
 	const [step, setStep] = useState<{ factors: Factor[]; enrol?: string[] } | null>(null)
-	const [setup, setSetup] = useState<{ seed: string; uri: string; factor: Factor } | null>(null)
+	const [setup, setSetup] = useState<{ seed: string; uri: string; factor: Factor; codes: string[] } | null>(null)
+	const [shown, setShown] = useState<string[] | null>(null)
 	const [mode, setMode] = useState<'in' | 'recover'>('in')
 	const [bad, setBad] = useState(false)
 	const [note, setNote] = useState<string | null>(null)
@@ -367,11 +375,16 @@ export function SignIn(props: SignInProps): React.ReactNode {
 	//
 	// Past the address's allowance nothing reached the half-session, so the
 	// second form stays, with the code as it was typed.
+	//
+	// Finished, where this attempt set an app up and was handed recovery
+	// codes beside it, the page does not go on yet: it shows them, and goes on
+	// from their button.
 	const proceed = (f: Factor, secret: string): void => {
 		setBad(false)
 		setLimited(null)
+		const handed = setup?.codes ?? []
 		void request(at('/session/continue'), json({ kind: f.kind, name: f.name, secret })).then((res) => {
-			if (res.status === 204) return props.onDone()
+			if (res.status === 204) return handed.length > 0 ? setShown(handed) : props.onDone()
 			if (res.status === 429) return setLimited(tooMany(res))
 			setBad(true)
 			setStep(null)
@@ -392,9 +405,11 @@ export function SignIn(props: SignInProps): React.ReactNode {
 		setLimited(null)
 		void request(at('/session/enrol'), json({ kind: 'totp' })).then(async (res) => {
 			if (res.status === 200) {
-				const v = (await res.json()) as { seed?: string; uri?: string; factors?: Factor[] }
+				const v = (await res.json()) as { seed?: string; uri?: string; factors?: Factor[]; codes?: string[] }
 				const f = (v.factors ?? []).find((v) => v.kind === 'totp')
-				if (f !== undefined && v.uri !== undefined && v.uri !== '') return setSetup({ seed: v.seed ?? '', uri: v.uri, factor: f })
+				if (f !== undefined && v.uri !== undefined && v.uri !== '') {
+					return setSetup({ seed: v.seed ?? '', uri: v.uri, factor: f, codes: v.codes ?? [] })
+				}
 				return setStep({ factors: [] })
 			}
 			if (res.status === 429) return setLimited(tooMany(res))
@@ -456,6 +471,23 @@ export function SignIn(props: SignInProps): React.ReactNode {
 							: 'no',
 			)
 		})
+	}
+
+	// Signed in, with the recovery codes the set-up handed: shown once, and
+	// the page goes on from here.
+	if (shown !== null) {
+		return (
+			<main className="sign-in">
+				<h1>{brand}</h1>
+				<section className="set-up">
+					<recovery.Shown codes={shown} />
+					<p className="note">{recovery.replaced}</p>
+					<Button type="button" onClick={props.onDone} autoFocus>
+						{recovery.keptThem}
+					</Button>
+				</section>
+			</main>
+		)
 	}
 
 	return (

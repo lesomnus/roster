@@ -417,6 +417,7 @@ type AuthEnrolResponse struct {
 	xxx_hidden_Uri          string                 `protobuf:"bytes,2,opt,name=uri"`
 	xxx_hidden_Available    *[]*VouchFactor        `protobuf:"bytes,11,rep,name=available"`
 	xxx_hidden_Continuation string                 `protobuf:"bytes,12,opt,name=continuation"`
+	xxx_hidden_Codes        []string               `protobuf:"bytes,4,rep,name=codes"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
@@ -476,6 +477,13 @@ func (x *AuthEnrolResponse) GetContinuation() string {
 	return ""
 }
 
+func (x *AuthEnrolResponse) GetCodes() []string {
+	if x != nil {
+		return x.xxx_hidden_Codes
+	}
+	return nil
+}
+
 func (x *AuthEnrolResponse) SetSeed(v string) {
 	x.xxx_hidden_Seed = v
 }
@@ -492,6 +500,10 @@ func (x *AuthEnrolResponse) SetContinuation(v string) {
 	x.xxx_hidden_Continuation = v
 }
 
+func (x *AuthEnrolResponse) SetCodes(v []string) {
+	x.xxx_hidden_Codes = v
+}
+
 type AuthEnrolResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -505,6 +517,11 @@ type AuthEnrolResponse_builder struct {
 	// and numbers.
 	Available    []*VouchFactor
 	Continuation string
+	// Where the tenant says `recovery_codes`, the ten codes of the set this
+	// set-up made, the only time they are readable; empty where it does not.
+	// `Vouch.Enrol`'s field by its own name and number. The page holds them in
+	// memory and shows them once the first code is right, before it goes on.
+	Codes []string
 }
 
 func (b0 AuthEnrolResponse_builder) Build() *AuthEnrolResponse {
@@ -515,6 +532,7 @@ func (b0 AuthEnrolResponse_builder) Build() *AuthEnrolResponse {
 	x.xxx_hidden_Uri = b.Uri
 	x.xxx_hidden_Available = &b.Available
 	x.xxx_hidden_Continuation = b.Continuation
+	x.xxx_hidden_Codes = b.Codes
 	return m0
 }
 
@@ -957,12 +975,13 @@ const file_app_auth_proto_rawDesc = "" +
 	"\x05enrol\x18\r \x03(\tR\x05enrol\"J\n" +
 	"\x10AuthEnrolRequest\x12\"\n" +
 	"\fcontinuation\x18\f \x01(\tR\fcontinuation\x12\x12\n" +
-	"\x04kind\x18\b \x01(\tR\x04kind\"\x90\x01\n" +
+	"\x04kind\x18\b \x01(\tR\x04kind\"\xa6\x01\n" +
 	"\x11AuthEnrolResponse\x12\x12\n" +
 	"\x04seed\x18\x01 \x01(\tR\x04seed\x12\x10\n" +
 	"\x03uri\x18\x02 \x01(\tR\x03uri\x121\n" +
 	"\tavailable\x18\v \x03(\v2\x13.roster.VouchFactorR\tavailable\x12\"\n" +
-	"\fcontinuation\x18\f \x01(\tR\fcontinuation\"\x14\n" +
+	"\fcontinuation\x18\f \x01(\tR\fcontinuation\x12\x14\n" +
+	"\x05codes\x18\x04 \x03(\tR\x05codes\"\x14\n" +
 	"\x12AuthSignOutRequest\"\x15\n" +
 	"\x13AuthSignOutResponse\"\x12\n" +
 	"\x10AuthWhichRequest\"/\n" +

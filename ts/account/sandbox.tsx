@@ -99,7 +99,8 @@ export function start() {
 	let pending = false
 	// The tenant asks for a second factor (`secondFactor`): erin, with a
 	// password and nothing else, is answered `enrol` at the first form, and
-	// `/session/enrol` sets an app up whose first code is 123456.
+	// `/session/enrol` sets an app up whose first code is 123456, with a set
+	// of recovery codes beside it, since the tenant lets its people keep one.
 	const asked = scenario === 'set-up'
 	let settingUp: 'no' | 'asked' | 'answered' = 'no'
 	let erased = false
@@ -108,6 +109,8 @@ export function start() {
 	// The tenant lets its people keep recovery codes (`recoveryCodes`): a set
 	// made here is ten made-up codes, each good once at the second form.
 	let kept: string[] = []
+	// The set `/session/enrol` answered beside the app, until its first code.
+	let handed: string[] = []
 	let device = true
 	const identity = `account-sandbox:${crypto.randomUUID()}`
 	const check = (): void => {
@@ -316,13 +319,19 @@ export function start() {
 			if (settingUp !== 'asked') { settingUp = 'no'; return response(401) }
 			settingUp = 'answered'
 			const seed = 'JBSWY3DPEHPK3PXP'
-			return response(200, { seed, uri: `otpauth://totp/Contoso:${holder.alias}?secret=${seed}&issuer=Contoso`, factors: [{ kind: 'totp', name: '' }] })
+			handed = Array.from({ length: 10 }, (_, i) => `sand${i}-set${i}${i}`)
+			return response(200, { seed, uri: `otpauth://totp/Contoso:${holder.alias}?secret=${seed}&issuer=Contoso`, factors: [{ kind: 'totp', name: '' }], codes: handed })
 		}
 		if (path === '/session/continue' && req.method === 'POST' && settingUp === 'answered') {
 			const body = await req.json() as { secret: string }
 			settingUp = 'no'
 			if (body.secret !== '123456') return response(401)
 			me.credentials.push({ $typeName: 'roster.SignInCredential', kind: 'totp', name: '', unconfirmed: false })
+			// The set the set-up made, replacing any before it.
+			kept = handed
+			if (!me.credentials.some((c) => c.kind === 'recovery')) {
+				me.credentials.push({ $typeName: 'roster.SignInCredential', kind: 'recovery', name: '', unconfirmed: false })
+			}
 			signedIn = true; fresh = true
 			return response(204)
 		}

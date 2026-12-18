@@ -86,6 +86,8 @@ test('and the second form is asked for somebody who has one', async ({ page }) =
 // grace, whose first form is answered `enrol`. The page sets an authenticator
 // app up in place of the second form, with a QR code it draws itself, and the
 // app's first code finishes the sign-in; a wrong one is the first form again.
+// The set-up's answer carries recovery codes, which the page shows once the
+// first code is right, and not before, and goes on from their button.
 test('somebody with no second factor where one is asked for sets an app up in the sign-in', async ({ page }) => {
 	const away: string[] = []
 	page.on('request', (r) => {
@@ -101,14 +103,21 @@ test('somebody with no second factor where one is asked for sets an app up in th
 	await expect(page.getByText('JBSWY3DPEHPK3PXP')).toBeVisible()
 	await expect(page.getByText('none can be offered here')).toHaveCount(0)
 
+	const list = page.getByLabel('your recovery codes')
+	await expect(list).toHaveCount(0)
 	await code.fill('000000')
 	await page.locator('form button[type=submit]', { hasText: 'continue' }).click()
 	await expect(page.locator('input[name=password]')).toBeVisible()
 	await expect(page.locator('.bad')).toBeVisible()
+	await expect(list).toHaveCount(0)
 
 	await first(page, 'grace')
 	await page.locator('input[name=code]').fill('123456')
 	await page.locator('form button[type=submit]', { hasText: 'continue' }).click()
+	await expect(list).toContainText('sand0-gr0ce')
+	await expect(page.getByText('These replace any recovery codes you had before.')).toBeVisible()
+	await expect(page.getByRole('button', { name: 'allow' })).toHaveCount(0)
+	await page.getByRole('button', { name: 'I have kept them', exact: true }).click()
 	await expect(page.getByRole('button', { name: 'allow' })).toBeVisible()
 
 	// The QR code was made here: the seed went to no other origin.

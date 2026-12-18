@@ -364,8 +364,9 @@ test('somebody with an authenticator app is asked for its code', async ({ page }
 // kai, of wingtip, which says a password signs nobody in without a second
 // factor (#760), and who has a password and nothing else: the user console's
 // sign-in sets an authenticator app up, with a QR code the page draws itself,
-// and its first code signs him in. The next sign-in is his password and then
-// its code.
+// and its first code signs him in, past the ten recovery codes the set-up
+// handed (wingtip lets its people keep a set), shown once that code is right.
+// The next sign-in is his password and then its code.
 test('where the tenant asks for a second factor, somebody with none sets one up at the sign-in', async ({ page }) => {
 	const wingtip = process.env['E2E_WINGTIP_USER'] ?? ''
 	test.skip(wingtip === '', 'the script stands up no tenant that asks for a second factor')
@@ -390,8 +391,17 @@ test('where the tenant asks for a second factor, somebody with none sets one up 
 	const uri = `otpauth://totp/kai?secret=${seed}`
 
 	// This step's code: nothing has spent it.
+	const list = page.getByLabel('your recovery codes')
+	await expect(list).toHaveCount(0)
 	await page.locator('input[name=code]').fill(totp(uri))
 	await page.locator('button[type=submit]', { hasText: 'continue' }).click()
+	await expect(list).toBeVisible()
+	const codes = ((await list.textContent()) ?? '').split('\n').map((c) => c.trim()).filter((c) => c !== '')
+	expect(codes).toHaveLength(10)
+	for (const c of codes) expect(c).toMatch(/^[a-z2-7]{5}-[a-z2-7]{5}$/)
+	await expect(page.getByText('These replace any recovery codes you had before.')).toBeVisible()
+	await expect(page.locator('nav .who')).toHaveCount(0)
+	await page.getByRole('button', { name: 'I have kept them', exact: true }).click()
 	await expect(page.locator('nav .who')).toHaveText('kai')
 
 	await page.getByRole('button', { name: 'sign out' }).click()

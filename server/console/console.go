@@ -282,7 +282,9 @@ func (a authed) answered(ctx context.Context, res *app.VouchVerifyResponse) (*ap
 // with no key to wrap a seed with, passes as it is.
 //
 // What the app shows in its list is the tenant's name, or its alias where it
-// has none: the row the door was read from.
+// has none: the row the door was read from. The recovery codes `Vouch.Enrol`
+// made beside the app, where the tenant lets its people keep a set, are
+// passed on as they were answered, and kept nowhere here.
 func (a authed) Enrol(ctx context.Context, req *app.AuthEnrolRequest) (*app.AuthEnrolResponse, error) {
 	door, t, err := a.doorOf(ctx)
 	if err != nil {
@@ -313,6 +315,7 @@ func (a authed) Enrol(ctx context.Context, req *app.AuthEnrolRequest) (*app.Auth
 		Uri:          res.GetUri(),
 		Available:    res.GetVerified().GetAvailable(),
 		Continuation: res.GetVerified().GetContinuation(),
+		Codes:        res.GetCodes(),
 	}.Build(), nil
 }
 

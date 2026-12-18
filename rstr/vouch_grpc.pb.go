@@ -286,6 +286,16 @@ type VouchServiceClient interface {
 	// finishes the sign-in, and a wrong code spends the attempt and is counted
 	// where a wrong code always is.
 	//
+	// # And a set of recovery codes, where the tenant lets them keep one
+	//
+	// Where the person's tenant says `recovery_codes`, a fresh set of ten as
+	// well, written after the app and replacing any set they had, and answered
+	// once in `codes`: somebody who signs in on their way to an app never sees
+	// the account page, and would otherwise have no codes the day the phone is
+	// lost. The set opens nothing until the app is confirmed, since a code is
+	// offered only beside a second factor of their own. A set is never asked
+	// for here on its own (`kind` `recovery` is refused): it comes with the app.
+	//
 	// # Why it is a method of this service
 	//
 	// It is a step of an attempt, granted as `Continue` is granted, to whoever
@@ -694,6 +704,16 @@ type VouchServiceServer interface {
 	// `available` is that one app: `Continue` with its first code confirms it and
 	// finishes the sign-in, and a wrong code spends the attempt and is counted
 	// where a wrong code always is.
+	//
+	// # And a set of recovery codes, where the tenant lets them keep one
+	//
+	// Where the person's tenant says `recovery_codes`, a fresh set of ten as
+	// well, written after the app and replacing any set they had, and answered
+	// once in `codes`: somebody who signs in on their way to an app never sees
+	// the account page, and would otherwise have no codes the day the phone is
+	// lost. The set opens nothing until the app is confirmed, since a code is
+	// offered only beside a second factor of their own. A set is never asked
+	// for here on its own (`kind` `recovery` is refused): it comes with the app.
 	//
 	// # Why it is a method of this service
 	//
