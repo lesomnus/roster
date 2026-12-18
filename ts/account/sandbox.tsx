@@ -105,6 +105,9 @@ export function start() {
 	let erased = false
 	let fresh = true
 	let enrolment: string | null = null
+	// The tenant lets its people keep recovery codes (`recoveryCodes`): a set
+	// made here is ten made-up codes, each good once at the second form.
+	let kept: string[] = []
 	let device = true
 	const identity = `account-sandbox:${crypto.randomUUID()}`
 	const check = (): void => {
@@ -214,6 +217,20 @@ export function start() {
 				return {}
 			},
 			enrol(req) {
+				if (req.kind === 'recovery') {
+					// Beside a second factor of their own, from a sign-in a few
+					// minutes old, and replacing the set before it: the rules
+					// roster's own keeps.
+					if (!me.credentials.some((c) => c.kind === 'totp' || c.kind === 'webauthn')) {
+						refuse('recovery codes stand where a second factor would, and there is none here', Code.FailedPrecondition)
+					}
+					if (!fresh) refuse('sign in again to make recovery codes', Code.FailedPrecondition)
+					kept = Array.from({ length: 10 }, (_, i) => `sand${i}-box${i}${i}`)
+					if (!me.credentials.some((c) => c.kind === 'recovery')) {
+						me.credentials.push({ $typeName: 'roster.SignInCredential', kind: 'recovery', name: '', unconfirmed: false })
+					}
+					return { codes: kept }
+				}
 				if (me.credentials.some((c) => c.kind === req.kind && c.name === req.name)) refuse('that factor is already here', Code.AlreadyExists)
 				if (req.kind === 'webauthn') {
 					me.credentials.push({ $typeName: 'roster.SignInCredential', kind: req.kind, name: req.name, unconfirmed: false })
@@ -227,6 +244,7 @@ export function start() {
 				if (req.key.case === 'kind') {
 					const { kind, name } = req.key.value
 					me.credentials = me.credentials.filter((c) => c.kind !== kind || c.name !== name)
+					if (kind === 'recovery') kept = []
 				}
 				return { erased: true }
 			},
@@ -274,7 +292,7 @@ export function start() {
 		if (path === '/providers') return response(200, {
 			tenant: { alias: 'contoso', name: 'Contoso', labels: {} },
 			providers: [{ name: 'entra', issuer: 'https://login.microsoftonline.com/common/v2.0' }, { name: 'github', issuer: 'https://github.com' }],
-			password: true, terminal: true, leave: true, recover: true, leaveLink: true, secondFactor: asked,
+			password: true, terminal: true, leave: true, recover: true, leaveLink: true, secondFactor: asked, recoveryCodes: true,
 		})
 		if (path === '/session') {
 			if (req.method === 'GET') return response(signedIn && !erased ? 200 : 401, { identity })
@@ -284,7 +302,10 @@ export function start() {
 				pending = false
 				settingUp = 'no'
 				if (erased || body.alias !== holder.alias || body.password !== currentPassword) return response(401)
-				const factors = me.credentials.filter((c) => c.kind !== 'password').map((c) => ({ kind: c.kind, name: c.name, id: b64url(holder.id), challenge: b64url(crypto.getRandomValues(new Uint8Array(32))) }))
+				// The codes last, and only beside a factor of their own.
+				const own = me.credentials.filter((c) => c.kind !== 'password' && c.kind !== 'recovery')
+				const left = own.length > 0 ? [...own, ...me.credentials.filter((c) => c.kind === 'recovery')] : own
+				const factors = left.map((c) => ({ kind: c.kind, name: c.name, id: b64url(holder.id), challenge: b64url(crypto.getRandomValues(new Uint8Array(32))) }))
 				if (factors.length > 0) { pending = true; return response(200, { factors }) }
 				if (asked) { settingUp = 'asked'; return response(200, { satisfied: ['password'], available: [], factors: [], enrol: ['totp'] }) }
 				signedIn = true; fresh = true
@@ -307,6 +328,18 @@ export function start() {
 		}
 		if (path === '/session/continue' && req.method === 'POST') {
 			const body = await req.json() as { kind: string; name: string; secret: string }
+			if (body.kind === 'recovery') {
+				// Case, hyphens and spaces are not part of a code; one taken is struck.
+				const typed = body.secret.toLowerCase().replace(/[\s-]/g, '')
+				const at = kept.findIndex((c) => c.replace('-', '') === typed)
+				const accepted = pending && at >= 0
+				pending = false
+				if (!accepted) return response(401)
+				kept.splice(at, 1)
+				if (kept.length === 0) me.credentials = me.credentials.filter((c) => c.kind !== 'recovery')
+				signedIn = true; fresh = true
+				return response(204)
+			}
 			const accepted = pending && me.credentials.some((c) => c.kind === body.kind && c.name === body.name) &&
 				(body.kind === 'webauthn' || body.secret === '123456')
 			pending = false

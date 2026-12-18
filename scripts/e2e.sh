@@ -113,6 +113,11 @@ export E2E_JUDY_PASSWORD="wingtip-$(head -c 12 /dev/urandom | base64 | tr -d '/+
 # other having run first.
 export E2E_WINGTIP_USER="http://wingtip.localhost:18052/"
 export E2E_KAI_PASSWORD="wingtip-$(head -c 12 /dev/urandom | base64 | tr -d '/+=')"
+# And lena, of wingtip too, which lets its people keep recovery codes
+# (`config.recovery_codes`, #760): she sets an app up, makes a set at the
+# account page, and signs in with one. A person of her own, since a set spent
+# or replaced would disturb another spec's.
+export E2E_LENA_PASSWORD="wingtip-$(head -c 12 /dev/urandom | base64 | tr -d '/+=')"
 
 # A mailbox for what the account app sends: Mailpit, which takes any message
 # on its SMTP port and answers what it holds on its API, as a person reads
@@ -237,12 +242,15 @@ op email add '{"holder":{"slug":{"alias":"frank","tenant":{"alias":"tailspin"}}}
 op host add '{"tenant":{"alias":"tailspin"},"name":"127.0.0.1"}' >/dev/null
 
 # wingtip: judy, with a password and no second factor, in a tenant that asks
-# for one. Before the account app is provisioned, as tailspin is.
-op tenant add @wingtip '{"name":"Wingtip","config":{"second_factor":true}}' >/dev/null
+# for one and lets its people keep recovery codes. Before the account app is
+# provisioned, as tailspin is.
+op tenant add @wingtip '{"name":"Wingtip","config":{"second_factor":true,"recovery_codes":true}}' >/dev/null
 op holder add @wingtip/judy >/dev/null
 echo "${E2E_JUDY_PASSWORD}" | op vouch set --password-stdin @wingtip/judy >/dev/null 2>&1
 op holder add @wingtip/kai >/dev/null
 echo "${E2E_KAI_PASSWORD}" | op vouch set --password-stdin @wingtip/kai >/dev/null 2>&1
+op holder add @wingtip/lena >/dev/null
+echo "${E2E_LENA_PASSWORD}" | op vouch set --password-stdin @wingtip/lena >/dev/null 2>&1
 op host add '{"tenant":{"alias":"wingtip"},"name":"wingtip.localhost"}' >/dev/null
 
 # Two directories, and erin arrived through one of them.

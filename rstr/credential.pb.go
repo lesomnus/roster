@@ -349,11 +349,20 @@ type Credential_builder struct {
 	// else. A row of a kind nothing checks is offered to every sign-in from then
 	// on, refused when it is answered, and removable by no call on any plane.
 	//
+	// Three kinds of row and not two. A `password` begins a sign-in. A `totp`
+	// or a `webauthn` is a second factor somebody **has**, asked after it. A
+	// `recovery` is neither: it is not a way in (`vouch.Begins` is false of it)
+	// and not a factor anybody has, but a set of codes that **stands where**
+	// every second factor of theirs would, offered beside one still to prove and
+	// never by itself. One row a person, its name empty.
+	//
 	// Not personal: it is which kind of secret, and says nothing of whose.
 	Kind string
 	// The verifier, never the secret: an argon2id encoded hash for a password, an
-	// encrypted seed for TOTP. Bytes rather than a string because neither is
-	// text this app should be tempted to print.
+	// encrypted seed for TOTP, and for `recovery` the SHA-256 of each code not
+	// yet used, one after another, the whole encrypted as a seed is
+	// (`server/vouch/recovery.go` says why both). Bytes rather than a string
+	// because none is text this app should be tempted to print.
 	//
 	// Declared `secret`, which is what keeps it out of the **trail**. The layer
 	// that clears it on the way out is only on the walled stack -- `vouch` reads

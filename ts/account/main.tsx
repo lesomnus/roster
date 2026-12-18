@@ -51,6 +51,7 @@ import { expiries, expiresAt, until } from '#lib/expiry.js'
 import { b64url, SignIn, vendor, type Vendor } from '#lib/signin.js'
 import { Picture } from '#lib/picture.js'
 import { Qr } from '#lib/qr.js'
+import * as recovery from '#lib/recovery.js'
 import { reprofiled } from '#lib/profile.js'
 import { Accounts, elsewhere, Links, TimeZone, written, type Account, type Link } from '#lib/profile-fields.js'
 import { ErrorPopover } from '#lib/presentation.js'
@@ -85,6 +86,8 @@ interface Providers {
 	leaveLink?: boolean
 	/** Whether this operator says a password signs nobody in without a second factor (`TenantConfig.second_factor`). */
 	secondFactor?: boolean
+	/** Whether this operator lets its people keep recovery codes (`TenantConfig.recovery_codes`). */
+	recoveryCodes?: boolean
 }
 
 async function providers(): Promise<Providers | null> {
@@ -187,6 +190,7 @@ function Account(props: { of: Providers; onSignOut: () => void; onLeft: (forgott
 					// will, with a password: one they have, or the one somebody with no
 					// account at a provider is to choose.
 					asked={props.of.secondFactor === true && (v.credentials.some((c) => c.kind === 'password') || v.identities.length === 0)}
+					codes={props.of.recoveryCodes === true}
 				/>
 				<Sessions own={own} may={may} />
 				{props.of.terminal === true && <Terminal may={may} />}
@@ -774,12 +778,18 @@ function Password(props: { own: Uint8Array; has: boolean; offered: boolean; may:
  * Factors is the second factors: an authenticator app (`totp`), a security key
  * (`webauthn`), each enrolled on your own row and removed from it.
  *
+ * And recovery codes (`recovery`), where the tenant lets its people keep them
+ * (`codes`): a set made beside a second factor of your own, its ten shown
+ * once, a new set ending the old, and the set taken away as a factor is. A
+ * set is not a factor of its own, so it is not what makes the lines about
+ * having none true or false.
+ *
  * The WebAuthn ceremony is the browser's: this page makes the challenge, asks
  * `navigator.credentials.create`, and hands roster the envelope it checks --
  * the relying party, the origin, the challenge, and what the authenticator
  * answered (`server/vouch/webauthn.go`).
  */
-function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m: string) => boolean; asked: boolean }): React.ReactNode {
+function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m: string) => boolean; asked: boolean; codes: boolean }): React.ReactNode {
 	const me = useQuery(MeService.method.get, {})
 	const enrol = useCall(CredentialService.method.enrol)
 	const erase = useCall(CredentialService.method.erase)
@@ -797,6 +807,26 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 	const [error, setError] = useState<string | null>(null)
 
 	const factors = (me.data?.credentials ?? []).filter((c) => c.kind !== 'password' && !gone.includes(`${c.kind}:${c.name}`))
+	// A second factor of your own: an app somebody confirmed, or a key. A set
+	// of recovery codes stands where one would and is not one.
+	const ownConfirmed = factors.some((c) => c.kind !== 'recovery' && !c.unconfirmed)
+	const kept = factors.find((c) => c.kind === 'recovery')
+	const [shown, setShown] = useState<string[] | null>(null)
+
+	// A set, made from a sign-in a few minutes old: its ten are answered once,
+	// and a set made where there was one ends the old one.
+	const codes = (): void => {
+		setError(null)
+		setShown(null)
+		void enrol
+			.call({ holder: ref(props.own), kind: 'recovery' })
+			.then((r) => {
+				setShown([...r.codes])
+				setGone((was) => was.filter((g) => g !== 'recovery:'))
+				reread()
+			})
+			.catch((e: unknown) => setError(said(e)))
+	}
 
 	// `/prove` is `Vouch.Verify` about you, made by the app: one code from the
 	// app you just scanned, so the factor counts now rather than at your next
@@ -877,22 +907,38 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 				confirmed, what the next sign-in will do: a password alone signs
 				nobody in there, so that line below would not be so.
 			*/}
-			{props.asked && !factors.some((c) => !c.unconfirmed) && (
+			{props.asked && !ownConfirmed && (
 				<p className="note" data-asked="">
 					this organisation asks for an authenticator app beside your password: set one up here, or your next sign-in with
 					your password will ask you to
 				</p>
 			)}
 			<h2>second factors</h2>
-			{factors.length === 0 && !props.asked && <p className="none">none — a password alone signs you in</p>}
+			{!factors.some((c) => c.kind !== 'recovery') && !props.asked && <p className="none">none — a password alone signs you in</p>}
 			{factors.length > 0 && (
 				<Table>
 					<TableBody>
 						{factors.map((c) => (
 							<TableRow key={`${c.kind}:${c.name}`}>
-								<TableCell>{c.kind === 'totp' ? 'authenticator app' : c.kind === 'webauthn' ? 'security key' : c.kind}</TableCell>
-								<TableCell>{c.name === '' ? <span className="dim">the only one</span> : c.name}</TableCell>
+								<TableCell>{c.kind === 'totp' ? 'authenticator app' : c.kind === 'webauthn' ? 'security key' : c.kind === 'recovery' ? 'recovery codes' : c.kind}</TableCell>
 								<TableCell>
+									{c.kind === 'recovery' ? (
+										<span className="dim">each works once in place of a code; a new set stops these working</span>
+									) : c.name === '' ? (
+										<span className="dim">the only one</span>
+									) : (
+										c.name
+									)}
+								</TableCell>
+								<TableCell>
+									{c.kind === 'recovery' && (
+										<Button
+											disabled={!props.may('/roster.CredentialService/Enrol') || enrol.state === 'pending'}
+											onClick={codes}
+										>
+											make a new set
+										</Button>
+									)}
 									<Button
 										disabled={!props.may('/roster.CredentialService/Erase')}
 										onClick={() => {
@@ -913,6 +959,23 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 						))}
 					</TableBody>
 				</Table>
+			)}
+			{props.codes && ownConfirmed && kept === undefined && props.may('/roster.CredentialService/Enrol') && (
+				<div className="recovery-offer">
+					<p className="note">
+						Recovery codes can be kept for a lost phone: each works once in place of a code from your
+						authenticator app.
+					</p>
+					<Button type="button" disabled={enrol.state === 'pending'} onClick={codes}>
+						make recovery codes
+					</Button>
+				</div>
+			)}
+			{shown !== null && (
+				<div className="secret">
+					<recovery.Shown codes={shown} />
+					<CopyButton value={shown.join('\n')} label="Copy codes" />
+				</div>
 			)}
 			{!props.may('/roster.CredentialService/Enrol') && <Needs method="/roster.CredentialService/Enrol" />}
 			{props.may('/roster.CredentialService/Enrol') && (

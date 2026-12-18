@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file roster/payday/tenant.proto.
  */
 export const file_roster_payday_tenant: GenFile = /*@__PURE__*/
-  fileDesc("Chpyb3N0ZXIvcGF5ZGF5L3RlbmFudC5wcm90bxIGcm9zdGVyIqUFCgZUZW5hbnQSFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEhsKBWFsaWFzGAQgASgJQgzqghYCMAGqwRYCGAASFAoEbmFtZRgFIAEoCUIGqsEWAhgAEhQKBGRlc2MYBiABKAlCBqrBFgIYABIyCgZsYWJlbHMYByADKAsyGi5yb3N0ZXIuVGVuYW50LkxhYmVsc0VudHJ5QgaqwRYCGAASOQoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA4oBABI7CgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgnqghYFQAGCAQASLAoGY29uZmlnGAggASgLMhQucm9zdGVyLlRlbmFudENvbmZpZ0IGqsEWAhgAEjcKC2RhdGVfY2xvc2VkGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjoKDmRhdGVfZGVzdHJveWVkGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjUKCWRhdGVfaGVsZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARIUCgRob2xkGAwgASgJQgaqwRYCGAAaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ATpuyvwVNRIRggEAigEAkgEAmgECCAGiAQAaIBIEcGFnZRoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABirsWMQgBMiUKEAoOCgxkYXRlX2NyZWF0ZWQKBgoECgJpZBoFCgNyZWYgFChkQgIKAEgBGgAiwgEKDFRlbmFudENvbmZpZxIXCghwYXNzd29yZBgBIAEoCEIFqgECCAESEgoKZnJvbnRfZG9vchgCIAEoCRImCgdwcm9maWxlGAMgASgLMhUucm9zdGVyLlRlbmFudFByb2ZpbGUSDQoFbGVhdmUYBCABKAgSIgoFZW5yb2wYBSABKA4yEy5yb3N0ZXIuVGVuYW50RW5yb2wSEwoLcm91dGVkX29ubHkYBiABKAgSFQoNc2Vjb25kX2ZhY3RvchgHIAEoCCI3Cg1UZW5hbnRQcm9maWxlEgwKBGZpbGwYASABKAgSGAoQc2xhY2tfc2VjcmV0X3JlZhgCIAEoCSqWAQoLVGVuYW50RW5yb2wSHAoYVEVOQU5UX0VOUk9MX1VOU1BFQ0lGSUVEEAASGAoUVEVOQU5UX0VOUk9MX0lOVklURUQQARIZChVURU5BTlRfRU5ST0xfRVhQRUNURUQQAhIYChRURU5BTlRfRU5ST0xfRE9NQUlOUxADEhoKFlRFTkFOVF9FTlJPTF9FTlJPTExJTkcQBEImWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RykgMCCAJiCGVkaXRpb25zcOgH", [file_google_protobuf_timestamp, file_orm, file_payday]);
+  fileDesc("Chpyb3N0ZXIvcGF5ZGF5L3RlbmFudC5wcm90bxIGcm9zdGVyIqUFCgZUZW5hbnQSFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEhsKBWFsaWFzGAQgASgJQgzqghYCMAGqwRYCGAASFAoEbmFtZRgFIAEoCUIGqsEWAhgAEhQKBGRlc2MYBiABKAlCBqrBFgIYABIyCgZsYWJlbHMYByADKAsyGi5yb3N0ZXIuVGVuYW50LkxhYmVsc0VudHJ5QgaqwRYCGAASOQoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA4oBABI7CgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgnqghYFQAGCAQASLAoGY29uZmlnGAggASgLMhQucm9zdGVyLlRlbmFudENvbmZpZ0IGqsEWAhgAEjcKC2RhdGVfY2xvc2VkGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjoKDmRhdGVfZGVzdHJveWVkGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjUKCWRhdGVfaGVsZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARIUCgRob2xkGAwgASgJQgaqwRYCGAAaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ATpuyvwVNRIRggEAigEAkgEAmgECCAGiAQAaIBIEcGFnZRoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABirsWMQgBMiUKEAoOCgxkYXRlX2NyZWF0ZWQKBgoECgJpZBoFCgNyZWYgFChkQgIKAEgBGgAi2gEKDFRlbmFudENvbmZpZxIXCghwYXNzd29yZBgBIAEoCEIFqgECCAESEgoKZnJvbnRfZG9vchgCIAEoCRImCgdwcm9maWxlGAMgASgLMhUucm9zdGVyLlRlbmFudFByb2ZpbGUSDQoFbGVhdmUYBCABKAgSIgoFZW5yb2wYBSABKA4yEy5yb3N0ZXIuVGVuYW50RW5yb2wSEwoLcm91dGVkX29ubHkYBiABKAgSFQoNc2Vjb25kX2ZhY3RvchgHIAEoCBIWCg5yZWNvdmVyeV9jb2RlcxgIIAEoCCI3Cg1UZW5hbnRQcm9maWxlEgwKBGZpbGwYASABKAgSGAoQc2xhY2tfc2VjcmV0X3JlZhgCIAEoCSqWAQoLVGVuYW50RW5yb2wSHAoYVEVOQU5UX0VOUk9MX1VOU1BFQ0lGSUVEEAASGAoUVEVOQU5UX0VOUk9MX0lOVklURUQQARIZChVURU5BTlRfRU5ST0xfRVhQRUNURUQQAhIYChRURU5BTlRfRU5ST0xfRE9NQUlOUxADEhoKFlRFTkFOVF9FTlJPTF9FTlJPTExJTkcQBEImWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RykgMCCAJiCGVkaXRpb25zcOgH", [file_google_protobuf_timestamp, file_orm, file_payday]);
 
 /**
  * Tenant is the wall an app is divided by.
@@ -429,6 +429,47 @@ export type TenantConfig = Message<"roster.TenantConfig"> & {
    * @generated from field: bool second_factor = 7;
    */
   secondFactor: boolean;
+
+  /**
+   * Whether this tenant's people may keep recovery codes: a set of ten, each
+   * good once in place of a second factor.
+   *
+   * **Unset is no.** Apart from `second_factor` and beside it: a tenant may
+   * ask for a factor and offer no codes, or offer codes where a factor is each
+   * person's own choice.
+   *
+   * # What it lets a person do
+   *
+   * Make a set for themselves (`CredentialService.Enrol`, kind `recovery`),
+   * from a sign-in a few minutes old and only beside a second factor of their
+   * own; and, at the second form of a sign-in, give one code where that
+   * factor is asked. A code stands where every second factor of theirs would,
+   * so a password and a code finish a sign-in, here and under
+   * `second_factor`. It is spent by being used, and a wrong one is counted as
+   * a wrong code is.
+   *
+   * # What it does not do
+   *
+   * Begin a sign-in, or finish one by itself: a code is offered only beside a
+   * second factor still to prove, after what began the attempt, and is no
+   * answer where somebody is asked to prove who they are again. Take anything
+   * off: the lost app stays until its person, or whoever administers them,
+   * takes it off. And turning it off ends nothing stored: the codes somebody
+   * made stay on their row, and are neither offered nor taken while the
+   * tenant does not say it.
+   *
+   * # Why roster holds it
+   *
+   * A person whose phone is lost has no way in but an administrator taking
+   * the factor off, which whoever runs an app for the public cannot do for
+   * each of its people. It is read at each step, never taken from a caller,
+   * as `second_factor` is: a fact roster acts on. And refused where it could
+   * not work, as that one is and for its reason: a deployment that holds no
+   * `vouch.keys` has nothing to keep a set under.
+   *
+   * @generated from field: bool recovery_codes = 8;
+   */
+  recoveryCodes: boolean;
 };
 
 /**

@@ -225,6 +225,14 @@ type Settings struct {
 	// Said `true` in a deployment that holds no `vouch.keys`, the start is
 	// refused, as every write that turns it on there is.
 	SecondFactor *bool `yaml:"second_factor"`
+
+	// RecoveryCodes is whether the tenant's people may keep recovery codes,
+	// each good once in place of a second factor
+	// (`TenantConfig.recovery_codes`). Off unless a file says so, and a file
+	// that does not mention it leaves it as it is. Said `true` in a deployment
+	// that holds no `vouch.keys`, the start is refused, as every write that
+	// turns it on there is.
+	RecoveryCodes *bool `yaml:"recovery_codes"`
 }
 
 // ProfileSettings is `config.profile`: whether a sign-in fills what a profile
@@ -325,7 +333,7 @@ var kindsRead = map[string]keysRead{
 	"Tenant": {
 		"kind": nil, "alias": nil, "id": nil, "name": nil, "desc": nil,
 		"config": {
-			"password": nil, "front_door": nil, "leave": nil, "enrol": nil, "routed_only": nil, "second_factor": nil,
+			"password": nil, "front_door": nil, "leave": nil, "enrol": nil, "routed_only": nil, "second_factor": nil, "recovery_codes": nil,
 			"profile": {"fill": nil, "slack": nil},
 		},
 	},
@@ -1074,6 +1082,7 @@ func (c *Settings) said() []string {
 		{"enrol", c.Enrol != nil},
 		{"routed_only", c.RoutedOnly != nil},
 		{"second_factor", c.SecondFactor != nil},
+		{"recovery_codes", c.RecoveryCodes != nil},
 	} {
 		if v.said {
 			out = append(out, v.key)
@@ -1232,6 +1241,9 @@ func settle(cur *app.TenantConfig, said *Settings) *app.TenantConfig {
 	}
 	if said.SecondFactor != nil {
 		out.SetSecondFactor(*said.SecondFactor)
+	}
+	if said.RecoveryCodes != nil {
+		out.SetRecoveryCodes(*said.RecoveryCodes)
 	}
 	if said.Enrol != nil {
 		// Held to the four words before anything was written ([Settings.check]).
@@ -1475,6 +1487,7 @@ func configDiffers(was, next *app.TenantConfig) []string {
 		"config.enrol", was.GetEnrol() != next.GetEnrol(),
 		"config.routed_only", was.GetRoutedOnly() != next.GetRoutedOnly(),
 		"config.second_factor", was.GetSecondFactor() != next.GetSecondFactor(),
+		"config.recovery_codes", was.GetRecoveryCodes() != next.GetRecoveryCodes(),
 	)
 }
 

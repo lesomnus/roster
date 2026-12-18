@@ -141,6 +141,25 @@ type CredentialServiceClient interface {
 	// and one `Verify` has to pass before the factor is offered at a sign-in. So a
 	// mis-scanned QR is a thing somebody discovers now rather than when they are
 	// already half in and cannot finish.
+	//
+	// # Recovery codes
+	//
+	// Kind `recovery` makes a set of ten, answered in `codes` once, where the
+	// person's tenant says `config.recovery_codes`. A set replaces the one
+	// before it: one row a person, and its old codes stop working. It is
+	// refused (`FailedPrecondition`) where the tenant does not say it, and for
+	// somebody with no second factor of their own -- an authenticator app
+	// somebody confirmed, or a security key -- since a code stands where one
+	// would and there is none for it to stand for.
+	//
+	// **The person's own to make, and nobody else's.** A caller who is not
+	// them is `PermissionDenied`, whatever they hold: whoever made somebody's
+	// codes would be handed them, and nobody reads anybody's codes. The
+	// deployment itself, calling with no frame, is not asked. For oneself it
+	// takes a sign-in a few minutes old, as taking one's own factor off does:
+	// a new set ends the old one, and what it hands out stands for the second
+	// factor, which a page open since the morning must not be able to mint.
+	// Taking them away is `Erase`, under the rules any credential's removal is.
 	Enrol(ctx context.Context, in *CredentialEnrolRequest, opts ...grpc.CallOption) (*CredentialEnrolResponse, error)
 	// Issue makes a password nobody chose and answers with it once.
 	//
@@ -413,6 +432,25 @@ type CredentialServiceServer interface {
 	// and one `Verify` has to pass before the factor is offered at a sign-in. So a
 	// mis-scanned QR is a thing somebody discovers now rather than when they are
 	// already half in and cannot finish.
+	//
+	// # Recovery codes
+	//
+	// Kind `recovery` makes a set of ten, answered in `codes` once, where the
+	// person's tenant says `config.recovery_codes`. A set replaces the one
+	// before it: one row a person, and its old codes stop working. It is
+	// refused (`FailedPrecondition`) where the tenant does not say it, and for
+	// somebody with no second factor of their own -- an authenticator app
+	// somebody confirmed, or a security key -- since a code stands where one
+	// would and there is none for it to stand for.
+	//
+	// **The person's own to make, and nobody else's.** A caller who is not
+	// them is `PermissionDenied`, whatever they hold: whoever made somebody's
+	// codes would be handed them, and nobody reads anybody's codes. The
+	// deployment itself, calling with no frame, is not asked. For oneself it
+	// takes a sign-in a few minutes old, as taking one's own factor off does:
+	// a new set ends the old one, and what it hands out stands for the second
+	// factor, which a page open since the morning must not be able to mint.
+	// Taking them away is `Erase`, under the rules any credential's removal is.
 	Enrol(context.Context, *CredentialEnrolRequest) (*CredentialEnrolResponse, error)
 	// Issue makes a password nobody chose and answers with it once.
 	//

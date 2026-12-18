@@ -200,6 +200,17 @@ func (s *Server) verify(ctx context.Context, who *app.VouchWho, kind, name strin
 				"have the key sign the challenge that answer carries")
 	}
 
+	if kindOf(kind) == KindRecovery {
+		// A recovery code answers an attempt and nothing else: it stands where
+		// a second factor would, after what begins a sign-in, and is not asked
+		// by itself -- so the account page's `/prove` and the Login App's
+		// `/again` take none. Refused before anybody is looked for, as a
+		// security key presented first is, and in that sentence's shape.
+		return nil, nil, status.Error(codes.FailedPrecondition,
+			"kind: a recovery code answers an attempt -- prove what begins a sign-in first, and "+
+				"give the code where the second factor is asked")
+	}
+
 	by, err := s.verifierOf(kind)
 	if err != nil {
 		// A kind this deployment cannot check at all, refused before anybody is

@@ -1944,6 +1944,87 @@ and `vouch.keys`) in a deployment that holds no key to wrap a seed with: nobody
 could set an app up, and everybody with a password would be shut out
 (`TestTurningTheSecondFactorOnNeedsAKey`). Turning it off is never refused.
 
+### Recovery codes
+
+A person who loses the phone their authenticator app is on has no way in but
+somebody taking the factor off them. A small tenant's administrator does that
+by hand; whoever runs an app for the public cannot. So a tenant may say that
+its people keep **recovery codes**, `TenantConfig.recovery_codes` (`#760`):
+**a set** of ten, each good once in place of a second factor. Off unless said,
+and apart from `second_factor`: a tenant may ask for a factor and offer no
+codes, or offer codes where a factor is each person's own choice. Like that
+one it is a fact roster acts on, read at each step and never taken from a
+caller, and turning it on is refused in a deployment that holds no
+`vouch.keys`, naming `config.recovery_codes` and the key, since a set is kept
+under the key a seed is (`TestTurningRecoveryCodesOnNeedsAKey`). Turning it
+off is never refused, and ends nothing stored: the codes somebody made stay on
+their row, and are neither offered nor taken while the tenant does not say it.
+
+**Who makes a set, and when.** The person, for themselves, at
+`CredentialService/Enrol` with kind `recovery`, and nobody else: an
+administrator who could make somebody's codes would be handed them, so a
+caller who is not the person is `PermissionDenied` whatever they hold. From a
+sign-in a few minutes old, as taking one's own factor off is, since a new set
+ends the old one and what it hands out stands for the second factor. Only
+where the tenant says it, and only beside **a second factor of their own** --
+an authenticator app somebody confirmed, or a security key -- since a code
+stands where one would (`TestAPersonMakesRecoveryCodesFromAFreshSignIn`,
+`TestMakingRecoveryCodesIsRefusedWhereItCouldNotStandForAnything`). The ten
+are answered once, lower-case with a hyphen in the middle, and are not
+readable again: roster keeps the SHA-256 of each, the whole sealed under the
+deployment's key (`server/vouch/recovery.go`). A new set replaces the old one
+on the one row a person has (`TestANewSetOfRecoveryCodesEndsTheOld`).
+
+**Where one is taken.** At the second form, in place of the factor, at every
+door that has one: the Login App's page and the account page
+(`TestARecoveryCodeAtTheSecondFormIsSaidInAmrAndNotInCredentials`,
+`TestSomebodyMakesRecoveryCodesAndSignsInWithOne`), either console's
+`AuthService/SignIn` (`TestTheUserConsolesSignInTakesARecoveryCode`), and
+`Vouch.Continue` and `Delegate` with a continuation
+(`TestAFinishedDelegateOnTheLastRecoveryCodeMints`). The codes are offered,
+kind `recovery`, **only beside a second factor of their own still to prove,
+and always last**, so they are never the only thing left and a page that
+submits the first kind it is given goes on submitting the app's. Somebody with
+an app and a key whose key is lost proves the app, and is left the key and the
+codes (`TestRecoveryCodesAreOfferedLastAndOnlyBesideAFactorOfTheirOwn`). A code
+is taken only where it is offered; anywhere else it is a kind they do not
+have, the attempt spent (`TestARecoveryCodeIsNotTakenWhereItIsNotOffered`).
+
+**What it stands for, and what it does not.** A code stands where **every**
+second factor of theirs would, so a password and a code leave nothing to
+prove: `ok`, `satisfied` `["password","recovery"]`, and in a tenant that says
+`second_factor` that is the factor it asks for
+(`TestARecoveryCodeStandsWhereTheAppWouldAndIsGoodOnce`,
+`TestAPasswordAndARecoveryCodeMeetTheSecondFactor`). A token says `recovery`
+in `amr`, so an app that wants the phone for a sensitive act can tell; the
+`credentials` claim leaves it out, since a code is asked of nobody. It is not
+a way in: presented first, at `Verify` or at `Delegate` with no continuation,
+it is refused before anybody is looked for
+(`TestARecoveryCodePresentedFirstIsRefusedBeforeAnybodyIsLookedFor`). **It is
+not asked by itself**: the account page's `/prove` and the Login App's
+`/again` take none (`TestSomebodyMakesRecoveryCodesAndSignsInWithOne`,
+`TestARecoveryCodeIsNotAskedByItself`).
+
+**Spent by being used.** A code is struck from the set by the write that takes
+it, so one code on two attempts at once finishes one of them, and two codes at
+once finish both (`TestTwoAttemptsSpendingRecoveryCodesAtOnce`). The last one
+struck ends the row. A wrong code is a wrong code: counted where a wrong code
+at the second form is, and the attempt spent
+(`TestAWrongRecoveryCodeSpendsTheAttemptAndIsCounted`).
+
+**How long they last.** Until used, replaced or taken away. Using one takes
+nothing off: the person takes the lost app off and sets up another at the
+account page. Taking a factor off does not take the codes, and somebody whose
+only other credential is a set of codes has nothing for a code to stand for:
+under `second_factor` a password sets an app up again, and the old codes stand
+beside the new app once it is confirmed. So **whoever takes a factor off
+because it was lost with its codes takes the codes too** -- the person from a
+fresh sign-in, or whoever administers them, as any credential
+(`TestRecoveryCodesAreTakenAwayAsAnyCredentialIs`).
+
+Still to come: a set handed to somebody inside the sign-in that sets their app
+up, at any door.
+
 ### A domain's people, through their domain's connection only
 
 A person of the company who arrives through its directory and has also

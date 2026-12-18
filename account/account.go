@@ -957,12 +957,19 @@ func (a *App) providers(w http.ResponseWriter, r *http.Request) {
 		// roster's word, read with the rest; what the page does with it is the
 		// page's.
 		SecondFactor bool `json:"secondFactor"`
+
+		// Whether the tenant lets its people keep recovery codes
+		// (`TenantConfig.recovery_codes`), so the page offers to make a set
+		// beside a second factor of somebody's own. roster's word, as the one
+		// above is; roster refuses a set where it does not hold.
+		RecoveryCodes bool `json:"recoveryCodes"`
 	}{
 		Password: tn.OffersPassword(), Providers: []provider{}, Terminal: a.c.Terminal, Leave: tn.GetConfig().GetLeave(),
 		Recover:   tn.OffersPassword() && a.c.Mail != nil,
 		LeaveLink: tn.GetConfig().GetLeave() && a.c.Mail != nil,
 
-		SecondFactor: tn.GetConfig().GetSecondFactor(),
+		SecondFactor:  tn.GetConfig().GetSecondFactor(),
+		RecoveryCodes: tn.GetConfig().GetRecoveryCodes(),
 	}
 	out.Tenant.Alias = tn.GetAlias()
 	out.Tenant.Name = tn.GetName()

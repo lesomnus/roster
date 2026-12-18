@@ -1456,6 +1456,7 @@ resources:
       enrol: domains                     # who a sign-in makes a person of, under the front door's enrol
       routed_only: false                 # whether a domain's people sign in through its connection only
       second_factor: false               # whether a password signs nobody in without a second factor beside it
+      recovery_codes: false              # whether people may keep recovery codes, each good once in place of a second factor
   - kind: Connection
     tenant: contoso
     name: entra
@@ -1614,7 +1615,13 @@ second factor*). It needs `vouch.keys`: turned on in a deployment that holds
 none, by a file, a port or the box, it is refused naming both, since nobody
 could set an app up and everybody with a password would be shut out. Turn it on
 before passwords are handed out, since whoever first signs in with a password
-chooses the app. And a setting the file does not say is carried as the row has
+chooses the app. `config.recovery_codes` is whether the tenant's people may keep
+recovery codes -- a set of ten each makes for themselves, each good once in
+place of a second factor -- under the same three rules: off unless said, left
+as it is by a file that does not mention it, and refused naming `vouch.keys`
+where the deployment holds none, since a set is kept under that key. Turned
+off, the codes people made stay and are neither offered nor taken
+([login.md](login.md) § *Recovery codes*). And a setting the file does not say is carried as the row has
 it, whatever the setting: applying a file writes the tenant's settings as they
 are stored with what the file says written over them, so a setting added to
 roster after the file was written is not erased by it.

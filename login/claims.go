@@ -143,7 +143,9 @@ func claimsOf(v *rstr.MeGetResponse, scope []string, client string) map[string]a
 	// The kinds of credential they have here that roster would ask them for,
 	// sorted and each once: `password`, `totp`, `webauthn`. A second factor
 	// nobody would be asked for, because it was never confirmed, is not among
-	// them (`SignInCredential.unconfirmed`, by `server/vouch`'s rule). Present
+	// them (`SignInCredential.unconfirmed`, by `server/vouch`'s rule), and nor
+	// are recovery codes: a code is asked of nobody, and stands where a second
+	// factor would only when that factor is what is asked. Present
 	// whenever the scope is, and empty when there is none, for `identities`'
 	// reason: a client can tell *has none* from *was not told*. Kinds only --
 	// no name, no date, no lockout: what an app asks before a sensitive act is
@@ -152,7 +154,7 @@ func claimsOf(v *rstr.MeGetResponse, scope []string, client string) map[string]a
 	if slices.Contains(scope, "credentials") {
 		kinds := []string{}
 		for _, c := range v.GetCredentials() {
-			if c.GetUnconfirmed() {
+			if c.GetUnconfirmed() || c.GetKind() == recovery {
 				continue
 			}
 			kinds = append(kinds, c.GetKind())
