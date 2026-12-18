@@ -33,8 +33,8 @@ import (
 //
 // And the role such a door was installed with is widened by hand, with the
 // command the manual gives, when a release's list holds more: installed here
-// with the list of the release before `VouchService/Verify` was on it, it
-// holds this release's list once widened.
+// with the list of the release before `VouchService/Verify` and
+// `VouchService/Enrol` were on it, it holds this release's list once widened.
 //
 // What a door like that asks as the nominee, `FrontService/WhoseHost` and
 // `SyncService/Watch`, is what its key asked as itself before; that a role a
@@ -52,11 +52,14 @@ func TestADoorForOneTenantIsInstalledAsTheManualSays(t *testing.T) {
 	x.Contains(methods, app.SyncService_Watch_FullMethodName)
 
 	x.Contains(methods, app.VouchService_Verify_FullMethodName)
-	before := slices.DeleteFunc(slices.Clone(methods), func(m string) bool { return m == app.VouchService_Verify_FullMethodName })
+	x.Contains(methods, app.VouchService_Enrol_FullMethodName)
+	before := slices.DeleteFunc(slices.Clone(methods), func(m string) bool {
+		return m == app.VouchService_Verify_FullMethodName || m == app.VouchService_Enrol_FullMethodName
+	})
 
 	_, said, err := boxRun(t, at(b.c, "admin"), "", "app", "install", "--tenant", "newco", "--allow", strings.Join(before, ","), "outside")
 	x.NoError(err, said)
-	_, said, err = boxRun(t, at(b.c, "admin"), "", "role", "widen", "@newco/outside-app", `{"methods":["/roster.VouchService/Verify"]}`)
+	_, said, err = boxRun(t, at(b.c, "admin"), "", "role", "widen", "@newco/outside-app", `{"methods":["/roster.VouchService/Verify","/roster.VouchService/Enrol"]}`)
 	x.NoError(err, said)
 	token, said, err := boxRun(t, at(b.c, "admin"), "", "control", "key", "add", "--narrowed", "outside")
 	x.NoError(err, said)

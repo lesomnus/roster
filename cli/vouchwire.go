@@ -246,13 +246,26 @@ func expiresOf(cl *xli.Command) (*timestamppb.Timestamp, error) {
 	return timestamppb.New(time.Now().Add(d)), nil
 }
 
+// setUpAtAPage is what a shell says where nothing is open and something may
+// be set up: the tenant says a password is no way in on its own and this
+// account has no second factor. A shell cannot show a QR code, so it is a
+// page's to do.
+func setUpAtAPage(v *app.VouchVerifyResponse) error {
+	return fmt.Errorf(
+		"not signed in: %s proved, and this tenant asks for a second factor beside it, which this account has none of; "+
+			"an authenticator app is set up at a sign-in page (the account page, or the Login App's), and then this asks for its code",
+		strings.Join(v.GetSatisfied(), ", "))
+}
+
 // answered renders a sign-in-shaped answer at a shell.
 //
-// Four answers, four renderings. Finished with a token: the token to
+// Five answers, five renderings. Finished with a token: the token to
 // stdout, once. A continuation: the continuation to stdout -- it is the thing
 // the next command needs, and refusing the exit code would break the
 // `$(roster vouch delegate …)` capture the two-step flow is typed as -- with
 // the factors still open on stderr, which also says it is not a credential.
+// Nothing open and a second factor to set up: that it is set up at a page
+// ([setUpAtAPage]), with the continuation on stdout where there is one.
 // A second factor proved on its own: what was proved, as an error, since it
 // is no sign-in. No: an error, and deliberately one sentence for every reason.
 func answered(v *app.VouchVerifyResponse, token string, expires *timestamppb.Timestamp) error {
@@ -280,6 +293,10 @@ func answered(v *app.VouchVerifyResponse, token string, expires *timestamppb.Tim
 			open = append(open, w)
 		}
 
+		if len(open) == 0 && len(v.GetEnrol()) > 0 {
+			return setUpAtAPage(v)
+		}
+
 		// But the exit is non-zero, and that is the fix for the one hazard a
 		// continuation carries: it is a `vc_` on the same stdout a finished
 		// `delegate` prints an `rd_` on, so `rd=$(roster vouch delegate …)`
@@ -295,6 +312,13 @@ func answered(v *app.VouchVerifyResponse, token string, expires *timestamppb.Tim
 	}
 
 	if !v.GetOk() {
+		// The same, asked with no frame -- the box reading the database --
+		// where there is no attempt and so no continuation: nothing goes to
+		// stdout, and the sentence is the one above, since what was proved is
+		// a password and not a second factor with nothing to be second to.
+		if len(v.GetEnrol()) > 0 && len(v.GetAvailable()) == 0 {
+			return setUpAtAPage(v)
+		}
 		if s := v.GetSatisfied(); len(s) != 0 {
 			// Right, and no sign-in: a second factor proved with nothing it
 			// could be second to (`vouch.proto`, `satisfied`). Said, since the

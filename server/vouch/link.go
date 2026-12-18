@@ -267,7 +267,11 @@ func (s *Server) Redeem(ctx context.Context, req *app.VouchRedeemRequest) (*app.
 	// bits. `step` falls back to the row being tried, and the note there says
 	// why that is enough here -- restarting costs a fresh link, which costs the
 	// channel.
-	res, err := s.answer(ctx, v.GetHolder(), []string{KindLink}, nil, issuer)
+	//
+	// And held, where the tenant says a password is no way in on its own: a
+	// recovery link stands where the password would, so somebody with no
+	// second factor sets one up in this attempt as they would after it.
+	res, err := s.answer(ctx, v.GetHolder(), []string{KindLink}, nil, issuer, true)
 	if err != nil {
 		return nil, err
 	}
@@ -319,7 +323,15 @@ func (s *Server) redeemInvite(ctx context.Context, v *app.Link, methods []string
 
 	// A first factor like any other, as a recovery's is -- and with no way in,
 	// there is no second one to ask for.
-	res, err := s.answer(ctx, h, []string{KindLink}, nil, issuer)
+	//
+	// Not held where the tenant says a password is no way in on its own
+	// (`second_factor`). An invitation is good until its person has a way in,
+	// and any credential is one, an app nobody confirmed too ([NoWayIn]): a
+	// set-up begun here and left half way would end it, and the administrator
+	// could send no other until somebody took the row off by hand. What it is
+	// for is choosing a password, and that password's first use is where the
+	// rule is held.
+	res, err := s.answer(ctx, h, []string{KindLink}, nil, issuer, false)
 	if err != nil {
 		return nil, err
 	}

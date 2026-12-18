@@ -809,6 +809,7 @@ type VouchVerifyResponse struct {
 	xxx_hidden_Satisfied    []string               `protobuf:"bytes,10,rep,name=satisfied"`
 	xxx_hidden_Available    *[]*VouchFactor        `protobuf:"bytes,11,rep,name=available"`
 	xxx_hidden_Continuation string                 `protobuf:"bytes,12,opt,name=continuation"`
+	xxx_hidden_Enrol        []string               `protobuf:"bytes,13,rep,name=enrol"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
@@ -889,6 +890,13 @@ func (x *VouchVerifyResponse) GetContinuation() string {
 	return ""
 }
 
+func (x *VouchVerifyResponse) GetEnrol() []string {
+	if x != nil {
+		return x.xxx_hidden_Enrol
+	}
+	return nil
+}
+
 func (x *VouchVerifyResponse) SetOk(v bool) {
 	x.xxx_hidden_Ok = v
 }
@@ -923,6 +931,10 @@ func (x *VouchVerifyResponse) SetContinuation(v string) {
 	x.xxx_hidden_Continuation = v
 }
 
+func (x *VouchVerifyResponse) SetEnrol(v []string) {
+	x.xxx_hidden_Enrol = v
+}
+
 func (x *VouchVerifyResponse) HasDateUnlocked() bool {
 	if x == nil {
 		return false
@@ -946,8 +958,9 @@ type VouchVerifyResponse_builder struct {
 	// direction -- the one shape a sign-in path must not have. An app that has
 	// not heard of second factors goes on gating on `ok` and fails **closed**.
 	Ok bool
-	// Who it was, set only when `ok`. This is what the Login App puts in the
-	// subject of whatever it goes on to issue.
+	// Who it was, set wherever the secret matched: beside `ok`, half way, and
+	// with `satisfied` alone. Only beside `ok` is it who signed in; it is what
+	// the Login App puts in the subject of whatever it goes on to issue.
 	Holder []byte
 	Tenant []byte
 	// When they may try again, set only when too many failures have closed the
@@ -985,7 +998,11 @@ type VouchVerifyResponse_builder struct {
 	//
 	// What is deliberately absent: how many are needed, which one to offer, and
 	// what to call them. `len(satisfied)` and whether a continuation is set draw
-	// "step two of two" without roster claiming a total it does not own.
+	// "step two of two" without roster claiming a total it does not own. The one
+	// answer roster gives about how many is a tenant's word, held as `password`
+	// is: where it says a password is no way in on its own
+	// (`TenantConfig.second_factor`), an attempt a password began is not `ok`
+	// until a second factor is proved beside it -- see `enrol`.
 	Satisfied []string
 	Available []*VouchFactor
 	// The handle that carries all of it to the next call.
@@ -994,6 +1011,18 @@ type VouchVerifyResponse_builder struct {
 	// so a deployment with one factor gets byte for byte the answer it got
 	// before, and pays no row for a continuation nobody would spend.
 	Continuation string
+	// What may be set up in this attempt to finish it: `totp`, an authenticator
+	// app, by [VouchService.Enrol] with the continuation beside this.
+	//
+	// Set only where its person's tenant says a password is no way in on its
+	// own (`TenantConfig.second_factor`), a password or a recovery link began
+	// the attempt, and they have no second factor to prove: so `available` is
+	// empty. Beside a continuation to a caller that asks as somebody; and with
+	// none to a caller that is nobody, as `satisfied` alone is said to one --
+	// there is no attempt to set one up in, and no `ok`. A door that does not
+	// know this field has nothing to offer, and says so; it fails closed, as it
+	// does for any attempt it cannot finish.
+	Enrol []string
 }
 
 func (b0 VouchVerifyResponse_builder) Build() *VouchVerifyResponse {
@@ -1007,6 +1036,216 @@ func (b0 VouchVerifyResponse_builder) Build() *VouchVerifyResponse {
 	x.xxx_hidden_Satisfied = b.Satisfied
 	x.xxx_hidden_Available = &b.Available
 	x.xxx_hidden_Continuation = b.Continuation
+	x.xxx_hidden_Enrol = b.Enrol
+	return m0
+}
+
+type VouchEnrolRequest struct {
+	state                   protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Continuation string                 `protobuf:"bytes,1,opt,name=continuation"`
+	xxx_hidden_Kind         string                 `protobuf:"bytes,2,opt,name=kind"`
+	xxx_hidden_Name         string                 `protobuf:"bytes,3,opt,name=name"`
+	xxx_hidden_Issuer       string                 `protobuf:"bytes,4,opt,name=issuer"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
+}
+
+func (x *VouchEnrolRequest) Reset() {
+	*x = VouchEnrolRequest{}
+	mi := &file_app_vouch_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VouchEnrolRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VouchEnrolRequest) ProtoMessage() {}
+
+func (x *VouchEnrolRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_vouch_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *VouchEnrolRequest) GetContinuation() string {
+	if x != nil {
+		return x.xxx_hidden_Continuation
+	}
+	return ""
+}
+
+func (x *VouchEnrolRequest) GetKind() string {
+	if x != nil {
+		return x.xxx_hidden_Kind
+	}
+	return ""
+}
+
+func (x *VouchEnrolRequest) GetName() string {
+	if x != nil {
+		return x.xxx_hidden_Name
+	}
+	return ""
+}
+
+func (x *VouchEnrolRequest) GetIssuer() string {
+	if x != nil {
+		return x.xxx_hidden_Issuer
+	}
+	return ""
+}
+
+func (x *VouchEnrolRequest) SetContinuation(v string) {
+	x.xxx_hidden_Continuation = v
+}
+
+func (x *VouchEnrolRequest) SetKind(v string) {
+	x.xxx_hidden_Kind = v
+}
+
+func (x *VouchEnrolRequest) SetName(v string) {
+	x.xxx_hidden_Name = v
+}
+
+func (x *VouchEnrolRequest) SetIssuer(v string) {
+	x.xxx_hidden_Issuer = v
+}
+
+type VouchEnrolRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// What the last call answered with, beside `enrol`.
+	Continuation string
+	// "totp", and nothing else is taken.
+	Kind string
+	// What they call it. Empty is the only one of its kind, which is what the
+	// pages send.
+	Name string
+	// What the authenticator app shows in its list, as
+	// `CredentialEnrolRequest.issuer`: the deployment's name. Empty is
+	// "roster".
+	Issuer string
+}
+
+func (b0 VouchEnrolRequest_builder) Build() *VouchEnrolRequest {
+	m0 := &VouchEnrolRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Continuation = b.Continuation
+	x.xxx_hidden_Kind = b.Kind
+	x.xxx_hidden_Name = b.Name
+	x.xxx_hidden_Issuer = b.Issuer
+	return m0
+}
+
+type VouchEnrolResponse struct {
+	state               protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Seed     string                 `protobuf:"bytes,1,opt,name=seed"`
+	xxx_hidden_Uri      string                 `protobuf:"bytes,2,opt,name=uri"`
+	xxx_hidden_Verified *VouchVerifyResponse   `protobuf:"bytes,3,opt,name=verified"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *VouchEnrolResponse) Reset() {
+	*x = VouchEnrolResponse{}
+	mi := &file_app_vouch_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VouchEnrolResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VouchEnrolResponse) ProtoMessage() {}
+
+func (x *VouchEnrolResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_vouch_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *VouchEnrolResponse) GetSeed() string {
+	if x != nil {
+		return x.xxx_hidden_Seed
+	}
+	return ""
+}
+
+func (x *VouchEnrolResponse) GetUri() string {
+	if x != nil {
+		return x.xxx_hidden_Uri
+	}
+	return ""
+}
+
+func (x *VouchEnrolResponse) GetVerified() *VouchVerifyResponse {
+	if x != nil {
+		return x.xxx_hidden_Verified
+	}
+	return nil
+}
+
+func (x *VouchEnrolResponse) SetSeed(v string) {
+	x.xxx_hidden_Seed = v
+}
+
+func (x *VouchEnrolResponse) SetUri(v string) {
+	x.xxx_hidden_Uri = v
+}
+
+func (x *VouchEnrolResponse) SetVerified(v *VouchVerifyResponse) {
+	x.xxx_hidden_Verified = v
+}
+
+func (x *VouchEnrolResponse) HasVerified() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Verified != nil
+}
+
+func (x *VouchEnrolResponse) ClearVerified() {
+	x.xxx_hidden_Verified = nil
+}
+
+type VouchEnrolResponse_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// The seed, base32, uppercase and unpadded -- the only time it is readable.
+	// Empty where the attempt was refused.
+	Seed string
+	// The same seed as an `otpauth://` URI, for a QR code.
+	Uri string
+	// The attempt one step on: a new continuation whose `available` is the app
+	// just set up, so that `Continue` with its first code finishes the sign-in.
+	// `enrol` is not set on it. Where the attempt was refused, the `no` every
+	// dead continuation gets.
+	Verified *VouchVerifyResponse
+}
+
+func (b0 VouchEnrolResponse_builder) Build() *VouchEnrolResponse {
+	m0 := &VouchEnrolResponse{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Seed = b.Seed
+	x.xxx_hidden_Uri = b.Uri
+	x.xxx_hidden_Verified = b.Verified
 	return m0
 }
 
@@ -1022,7 +1261,7 @@ type VouchContinueRequest struct {
 
 func (x *VouchContinueRequest) Reset() {
 	*x = VouchContinueRequest{}
-	mi := &file_app_vouch_proto_msgTypes[6]
+	mi := &file_app_vouch_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1034,7 +1273,7 @@ func (x *VouchContinueRequest) String() string {
 func (*VouchContinueRequest) ProtoMessage() {}
 
 func (x *VouchContinueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[6]
+	mi := &file_app_vouch_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1123,7 +1362,7 @@ type VouchContinueResponse struct {
 
 func (x *VouchContinueResponse) Reset() {
 	*x = VouchContinueResponse{}
-	mi := &file_app_vouch_proto_msgTypes[7]
+	mi := &file_app_vouch_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1135,7 +1374,7 @@ func (x *VouchContinueResponse) String() string {
 func (*VouchContinueResponse) ProtoMessage() {}
 
 func (x *VouchContinueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[7]
+	mi := &file_app_vouch_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1199,7 +1438,7 @@ type VouchDelegateRequest struct {
 
 func (x *VouchDelegateRequest) Reset() {
 	*x = VouchDelegateRequest{}
-	mi := &file_app_vouch_proto_msgTypes[8]
+	mi := &file_app_vouch_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1211,7 +1450,7 @@ func (x *VouchDelegateRequest) String() string {
 func (*VouchDelegateRequest) ProtoMessage() {}
 
 func (x *VouchDelegateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[8]
+	mi := &file_app_vouch_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1414,7 +1653,7 @@ type VouchAcceptRequest struct {
 
 func (x *VouchAcceptRequest) Reset() {
 	*x = VouchAcceptRequest{}
-	mi := &file_app_vouch_proto_msgTypes[9]
+	mi := &file_app_vouch_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1426,7 +1665,7 @@ func (x *VouchAcceptRequest) String() string {
 func (*VouchAcceptRequest) ProtoMessage() {}
 
 func (x *VouchAcceptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[9]
+	mi := &file_app_vouch_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1578,7 +1817,7 @@ type VouchDelegateResponse struct {
 
 func (x *VouchDelegateResponse) Reset() {
 	*x = VouchDelegateResponse{}
-	mi := &file_app_vouch_proto_msgTypes[10]
+	mi := &file_app_vouch_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1590,7 +1829,7 @@ func (x *VouchDelegateResponse) String() string {
 func (*VouchDelegateResponse) ProtoMessage() {}
 
 func (x *VouchDelegateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[10]
+	mi := &file_app_vouch_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1743,7 +1982,7 @@ type VouchLinkRequest struct {
 
 func (x *VouchLinkRequest) Reset() {
 	*x = VouchLinkRequest{}
-	mi := &file_app_vouch_proto_msgTypes[11]
+	mi := &file_app_vouch_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1755,7 +1994,7 @@ func (x *VouchLinkRequest) String() string {
 func (*VouchLinkRequest) ProtoMessage() {}
 
 func (x *VouchLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[11]
+	mi := &file_app_vouch_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1842,7 +2081,7 @@ type VouchLinkResponse struct {
 
 func (x *VouchLinkResponse) Reset() {
 	*x = VouchLinkResponse{}
-	mi := &file_app_vouch_proto_msgTypes[12]
+	mi := &file_app_vouch_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1854,7 +2093,7 @@ func (x *VouchLinkResponse) String() string {
 func (*VouchLinkResponse) ProtoMessage() {}
 
 func (x *VouchLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[12]
+	mi := &file_app_vouch_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1929,7 +2168,7 @@ type VouchLeaveLinkRequest struct {
 
 func (x *VouchLeaveLinkRequest) Reset() {
 	*x = VouchLeaveLinkRequest{}
-	mi := &file_app_vouch_proto_msgTypes[13]
+	mi := &file_app_vouch_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1941,7 +2180,7 @@ func (x *VouchLeaveLinkRequest) String() string {
 func (*VouchLeaveLinkRequest) ProtoMessage() {}
 
 func (x *VouchLeaveLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[13]
+	mi := &file_app_vouch_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2015,7 +2254,7 @@ type VouchLeaveLinkResponse struct {
 
 func (x *VouchLeaveLinkResponse) Reset() {
 	*x = VouchLeaveLinkResponse{}
-	mi := &file_app_vouch_proto_msgTypes[14]
+	mi := &file_app_vouch_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2027,7 +2266,7 @@ func (x *VouchLeaveLinkResponse) String() string {
 func (*VouchLeaveLinkResponse) ProtoMessage() {}
 
 func (x *VouchLeaveLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[14]
+	mi := &file_app_vouch_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2113,7 +2352,7 @@ type VouchLeaveRequest struct {
 
 func (x *VouchLeaveRequest) Reset() {
 	*x = VouchLeaveRequest{}
-	mi := &file_app_vouch_proto_msgTypes[15]
+	mi := &file_app_vouch_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2125,7 +2364,7 @@ func (x *VouchLeaveRequest) String() string {
 func (*VouchLeaveRequest) ProtoMessage() {}
 
 func (x *VouchLeaveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[15]
+	mi := &file_app_vouch_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2188,7 +2427,7 @@ type VouchRedeemRequest struct {
 
 func (x *VouchRedeemRequest) Reset() {
 	*x = VouchRedeemRequest{}
-	mi := &file_app_vouch_proto_msgTypes[16]
+	mi := &file_app_vouch_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2200,7 +2439,7 @@ func (x *VouchRedeemRequest) String() string {
 func (*VouchRedeemRequest) ProtoMessage() {}
 
 func (x *VouchRedeemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_vouch_proto_msgTypes[16]
+	mi := &file_app_vouch_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2309,7 +2548,7 @@ const file_app_vouch_proto_rawDesc = "" +
 	"\rdate_unlocked\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\fdateUnlocked\x12#\n" +
 	"\rcredential_id\x18\t \x01(\tR\fcredentialId\x12\x1c\n" +
 	"\tchallenge\x18\n" +
-	" \x01(\tR\tchallenge\"\x8b\x02\n" +
+	" \x01(\tR\tchallenge\"\xa1\x02\n" +
 	"\x13VouchVerifyResponse\x12\x0e\n" +
 	"\x02ok\x18\x01 \x01(\bR\x02ok\x12\x16\n" +
 	"\x06holder\x18\x02 \x01(\fR\x06holder\x12\x16\n" +
@@ -2318,7 +2557,17 @@ const file_app_vouch_proto_rawDesc = "" +
 	"\tsatisfied\x18\n" +
 	" \x03(\tR\tsatisfied\x121\n" +
 	"\tavailable\x18\v \x03(\v2\x13.roster.VouchFactorR\tavailable\x12\"\n" +
-	"\fcontinuation\x18\f \x01(\tR\fcontinuation\"z\n" +
+	"\fcontinuation\x18\f \x01(\tR\fcontinuation\x12\x14\n" +
+	"\x05enrol\x18\r \x03(\tR\x05enrol\"w\n" +
+	"\x11VouchEnrolRequest\x12\"\n" +
+	"\fcontinuation\x18\x01 \x01(\tR\fcontinuation\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x16\n" +
+	"\x06issuer\x18\x04 \x01(\tR\x06issuer\"s\n" +
+	"\x12VouchEnrolResponse\x12\x12\n" +
+	"\x04seed\x18\x01 \x01(\tR\x04seed\x12\x10\n" +
+	"\x03uri\x18\x02 \x01(\tR\x03uri\x127\n" +
+	"\bverified\x18\x03 \x01(\v2\x1b.roster.VouchVerifyResponseR\bverified\"z\n" +
 	"\x14VouchContinueRequest\x12\"\n" +
 	"\fcontinuation\x18\x01 \x01(\tR\fcontinuation\x12\x12\n" +
 	"\x04kind\x18\b \x01(\tR\x04kind\x12\x16\n" +
@@ -2367,7 +2616,7 @@ const file_app_vouch_proto_rawDesc = "" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x18\n" +
 	"\amethods\x18\n" +
 	" \x03(\tR\amethods\x12=\n" +
-	"\fdate_expired\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired2\xb3\x04\n" +
+	"\fdate_expired\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired2\xf3\x04\n" +
 	"\fVouchService\x12A\n" +
 	"\x06Verify\x12\x1a.roster.VouchVerifyRequest\x1a\x1b.roster.VouchVerifyResponse\x12G\n" +
 	"\bDelegate\x12\x1c.roster.VouchDelegateRequest\x1a\x1d.roster.VouchDelegateResponse\x12;\n" +
@@ -2375,10 +2624,11 @@ const file_app_vouch_proto_rawDesc = "" +
 	"\x06Redeem\x12\x1a.roster.VouchRedeemRequest\x1a\x1d.roster.VouchDelegateResponse\x12J\n" +
 	"\tLeaveLink\x12\x1d.roster.VouchLeaveLinkRequest\x1a\x1e.roster.VouchLeaveLinkResponse\x12;\n" +
 	"\x05Leave\x12\x19.roster.VouchLeaveRequest\x1a\x17.roster.MeLeaveResponse\x12G\n" +
-	"\bContinue\x12\x1c.roster.VouchContinueRequest\x1a\x1d.roster.VouchContinueResponse\x12C\n" +
+	"\bContinue\x12\x1c.roster.VouchContinueRequest\x1a\x1d.roster.VouchContinueResponse\x12>\n" +
+	"\x05Enrol\x12\x19.roster.VouchEnrolRequest\x1a\x1a.roster.VouchEnrolResponse\x12C\n" +
 	"\x06Accept\x12\x1a.roster.VouchAcceptRequest\x1a\x1d.roster.VouchDelegateResponseB&Z\x1fgithub.com/lesomnus/roster/rstr\x92\x03\x02\b\x02b\beditionsp\xe8\a"
 
-var file_app_vouch_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_app_vouch_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_app_vouch_proto_goTypes = []any{
 	(*VouchWho)(nil),               // 0: roster.VouchWho
 	(*VouchTenant)(nil),            // 1: roster.VouchTenant
@@ -2386,62 +2636,67 @@ var file_app_vouch_proto_goTypes = []any{
 	(*VouchVerifyRequest)(nil),     // 3: roster.VouchVerifyRequest
 	(*VouchFactor)(nil),            // 4: roster.VouchFactor
 	(*VouchVerifyResponse)(nil),    // 5: roster.VouchVerifyResponse
-	(*VouchContinueRequest)(nil),   // 6: roster.VouchContinueRequest
-	(*VouchContinueResponse)(nil),  // 7: roster.VouchContinueResponse
-	(*VouchDelegateRequest)(nil),   // 8: roster.VouchDelegateRequest
-	(*VouchAcceptRequest)(nil),     // 9: roster.VouchAcceptRequest
-	(*VouchDelegateResponse)(nil),  // 10: roster.VouchDelegateResponse
-	(*VouchLinkRequest)(nil),       // 11: roster.VouchLinkRequest
-	(*VouchLinkResponse)(nil),      // 12: roster.VouchLinkResponse
-	(*VouchLeaveLinkRequest)(nil),  // 13: roster.VouchLeaveLinkRequest
-	(*VouchLeaveLinkResponse)(nil), // 14: roster.VouchLeaveLinkResponse
-	(*VouchLeaveRequest)(nil),      // 15: roster.VouchLeaveRequest
-	(*VouchRedeemRequest)(nil),     // 16: roster.VouchRedeemRequest
-	(*timestamppb.Timestamp)(nil),  // 17: google.protobuf.Timestamp
-	(*MeLeaveResponse)(nil),        // 18: roster.MeLeaveResponse
+	(*VouchEnrolRequest)(nil),      // 6: roster.VouchEnrolRequest
+	(*VouchEnrolResponse)(nil),     // 7: roster.VouchEnrolResponse
+	(*VouchContinueRequest)(nil),   // 8: roster.VouchContinueRequest
+	(*VouchContinueResponse)(nil),  // 9: roster.VouchContinueResponse
+	(*VouchDelegateRequest)(nil),   // 10: roster.VouchDelegateRequest
+	(*VouchAcceptRequest)(nil),     // 11: roster.VouchAcceptRequest
+	(*VouchDelegateResponse)(nil),  // 12: roster.VouchDelegateResponse
+	(*VouchLinkRequest)(nil),       // 13: roster.VouchLinkRequest
+	(*VouchLinkResponse)(nil),      // 14: roster.VouchLinkResponse
+	(*VouchLeaveLinkRequest)(nil),  // 15: roster.VouchLeaveLinkRequest
+	(*VouchLeaveLinkResponse)(nil), // 16: roster.VouchLeaveLinkResponse
+	(*VouchLeaveRequest)(nil),      // 17: roster.VouchLeaveRequest
+	(*VouchRedeemRequest)(nil),     // 18: roster.VouchRedeemRequest
+	(*timestamppb.Timestamp)(nil),  // 19: google.protobuf.Timestamp
+	(*MeLeaveResponse)(nil),        // 20: roster.MeLeaveResponse
 }
 var file_app_vouch_proto_depIdxs = []int32{
 	1,  // 0: roster.VouchWho.tenant:type_name -> roster.VouchTenant
-	17, // 1: roster.VouchClaim.date_authenticated:type_name -> google.protobuf.Timestamp
+	19, // 1: roster.VouchClaim.date_authenticated:type_name -> google.protobuf.Timestamp
 	0,  // 2: roster.VouchVerifyRequest.who:type_name -> roster.VouchWho
-	17, // 3: roster.VouchFactor.date_unlocked:type_name -> google.protobuf.Timestamp
-	17, // 4: roster.VouchVerifyResponse.date_unlocked:type_name -> google.protobuf.Timestamp
+	19, // 3: roster.VouchFactor.date_unlocked:type_name -> google.protobuf.Timestamp
+	19, // 4: roster.VouchVerifyResponse.date_unlocked:type_name -> google.protobuf.Timestamp
 	4,  // 5: roster.VouchVerifyResponse.available:type_name -> roster.VouchFactor
-	5,  // 6: roster.VouchContinueResponse.verified:type_name -> roster.VouchVerifyResponse
-	0,  // 7: roster.VouchDelegateRequest.who:type_name -> roster.VouchWho
-	17, // 8: roster.VouchDelegateRequest.date_expired:type_name -> google.protobuf.Timestamp
-	2,  // 9: roster.VouchAcceptRequest.claim:type_name -> roster.VouchClaim
-	17, // 10: roster.VouchAcceptRequest.date_expired:type_name -> google.protobuf.Timestamp
-	5,  // 11: roster.VouchDelegateResponse.verified:type_name -> roster.VouchVerifyResponse
-	17, // 12: roster.VouchDelegateResponse.date_expired:type_name -> google.protobuf.Timestamp
-	17, // 13: roster.VouchDelegateResponse.date_link_expired:type_name -> google.protobuf.Timestamp
-	0,  // 14: roster.VouchLinkRequest.who:type_name -> roster.VouchWho
-	17, // 15: roster.VouchLinkRequest.date_expired:type_name -> google.protobuf.Timestamp
-	17, // 16: roster.VouchLinkResponse.date_expired:type_name -> google.protobuf.Timestamp
-	0,  // 17: roster.VouchLeaveLinkRequest.who:type_name -> roster.VouchWho
-	17, // 18: roster.VouchLeaveLinkResponse.date_expired:type_name -> google.protobuf.Timestamp
-	17, // 19: roster.VouchRedeemRequest.date_expired:type_name -> google.protobuf.Timestamp
-	3,  // 20: roster.VouchService.Verify:input_type -> roster.VouchVerifyRequest
-	8,  // 21: roster.VouchService.Delegate:input_type -> roster.VouchDelegateRequest
-	11, // 22: roster.VouchService.Link:input_type -> roster.VouchLinkRequest
-	16, // 23: roster.VouchService.Redeem:input_type -> roster.VouchRedeemRequest
-	13, // 24: roster.VouchService.LeaveLink:input_type -> roster.VouchLeaveLinkRequest
-	15, // 25: roster.VouchService.Leave:input_type -> roster.VouchLeaveRequest
-	6,  // 26: roster.VouchService.Continue:input_type -> roster.VouchContinueRequest
-	9,  // 27: roster.VouchService.Accept:input_type -> roster.VouchAcceptRequest
-	5,  // 28: roster.VouchService.Verify:output_type -> roster.VouchVerifyResponse
-	10, // 29: roster.VouchService.Delegate:output_type -> roster.VouchDelegateResponse
-	12, // 30: roster.VouchService.Link:output_type -> roster.VouchLinkResponse
-	10, // 31: roster.VouchService.Redeem:output_type -> roster.VouchDelegateResponse
-	14, // 32: roster.VouchService.LeaveLink:output_type -> roster.VouchLeaveLinkResponse
-	18, // 33: roster.VouchService.Leave:output_type -> roster.MeLeaveResponse
-	7,  // 34: roster.VouchService.Continue:output_type -> roster.VouchContinueResponse
-	10, // 35: roster.VouchService.Accept:output_type -> roster.VouchDelegateResponse
-	28, // [28:36] is the sub-list for method output_type
-	20, // [20:28] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	5,  // 6: roster.VouchEnrolResponse.verified:type_name -> roster.VouchVerifyResponse
+	5,  // 7: roster.VouchContinueResponse.verified:type_name -> roster.VouchVerifyResponse
+	0,  // 8: roster.VouchDelegateRequest.who:type_name -> roster.VouchWho
+	19, // 9: roster.VouchDelegateRequest.date_expired:type_name -> google.protobuf.Timestamp
+	2,  // 10: roster.VouchAcceptRequest.claim:type_name -> roster.VouchClaim
+	19, // 11: roster.VouchAcceptRequest.date_expired:type_name -> google.protobuf.Timestamp
+	5,  // 12: roster.VouchDelegateResponse.verified:type_name -> roster.VouchVerifyResponse
+	19, // 13: roster.VouchDelegateResponse.date_expired:type_name -> google.protobuf.Timestamp
+	19, // 14: roster.VouchDelegateResponse.date_link_expired:type_name -> google.protobuf.Timestamp
+	0,  // 15: roster.VouchLinkRequest.who:type_name -> roster.VouchWho
+	19, // 16: roster.VouchLinkRequest.date_expired:type_name -> google.protobuf.Timestamp
+	19, // 17: roster.VouchLinkResponse.date_expired:type_name -> google.protobuf.Timestamp
+	0,  // 18: roster.VouchLeaveLinkRequest.who:type_name -> roster.VouchWho
+	19, // 19: roster.VouchLeaveLinkResponse.date_expired:type_name -> google.protobuf.Timestamp
+	19, // 20: roster.VouchRedeemRequest.date_expired:type_name -> google.protobuf.Timestamp
+	3,  // 21: roster.VouchService.Verify:input_type -> roster.VouchVerifyRequest
+	10, // 22: roster.VouchService.Delegate:input_type -> roster.VouchDelegateRequest
+	13, // 23: roster.VouchService.Link:input_type -> roster.VouchLinkRequest
+	18, // 24: roster.VouchService.Redeem:input_type -> roster.VouchRedeemRequest
+	15, // 25: roster.VouchService.LeaveLink:input_type -> roster.VouchLeaveLinkRequest
+	17, // 26: roster.VouchService.Leave:input_type -> roster.VouchLeaveRequest
+	8,  // 27: roster.VouchService.Continue:input_type -> roster.VouchContinueRequest
+	6,  // 28: roster.VouchService.Enrol:input_type -> roster.VouchEnrolRequest
+	11, // 29: roster.VouchService.Accept:input_type -> roster.VouchAcceptRequest
+	5,  // 30: roster.VouchService.Verify:output_type -> roster.VouchVerifyResponse
+	12, // 31: roster.VouchService.Delegate:output_type -> roster.VouchDelegateResponse
+	14, // 32: roster.VouchService.Link:output_type -> roster.VouchLinkResponse
+	12, // 33: roster.VouchService.Redeem:output_type -> roster.VouchDelegateResponse
+	16, // 34: roster.VouchService.LeaveLink:output_type -> roster.VouchLeaveLinkResponse
+	20, // 35: roster.VouchService.Leave:output_type -> roster.MeLeaveResponse
+	9,  // 36: roster.VouchService.Continue:output_type -> roster.VouchContinueResponse
+	7,  // 37: roster.VouchService.Enrol:output_type -> roster.VouchEnrolResponse
+	12, // 38: roster.VouchService.Accept:output_type -> roster.VouchDelegateResponse
+	30, // [30:39] is the sub-list for method output_type
+	21, // [21:30] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_app_vouch_proto_init() }
@@ -2460,7 +2715,7 @@ func file_app_vouch_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_vouch_proto_rawDesc), len(file_app_vouch_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   17,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

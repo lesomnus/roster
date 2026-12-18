@@ -257,6 +257,9 @@ func (s coreTenant) Update(ctx context.Context, req *app.TenantUpdateRequest) (*
 		if err := s.maySlack(ctx, got.GetConfig(), cfg); err != nil {
 			return nil, err
 		}
+		if err := s.maySecondFactor(cfg); err != nil {
+			return nil, err
+		}
 		patch.Config = cfg
 	}
 
@@ -339,7 +342,7 @@ func (s coreTenant) mayUpdateDeclared(ctx context.Context, got *app.Tenant, req 
 // [app.LabelDeclaredConfig] lists, and how a change of one is told.
 // `password` has presence, so unset is not `true` (`tenant.ext.proto`).
 var (
-	configKeys = []string{"password", "front_door", "profile.fill", "profile.slack", "leave", "enrol", "routed_only"}
+	configKeys = []string{"password", "front_door", "profile.fill", "profile.slack", "leave", "enrol", "routed_only", "second_factor"}
 	configKey  = map[string]func(*app.TenantConfig) string{
 		"password": func(c *app.TenantConfig) string {
 			if !c.HasPassword() {
@@ -353,6 +356,7 @@ var (
 		"leave":         func(c *app.TenantConfig) string { return strconv.FormatBool(c.GetLeave()) },
 		"enrol":         func(c *app.TenantConfig) string { return c.GetEnrol().String() },
 		"routed_only":   func(c *app.TenantConfig) string { return strconv.FormatBool(c.GetRoutedOnly()) },
+		"second_factor": func(c *app.TenantConfig) string { return strconv.FormatBool(c.GetSecondFactor()) },
 	}
 )
 
@@ -405,6 +409,14 @@ func (s coreTenant) Patch(ctx context.Context, req *app.TenantPatchRequest) (*ap
 		}
 
 		return s.TenantServiceServer.Patch(ctx, req)
+	}
+
+	// Settings patched whole, held as `Update` holds them: turning
+	// `second_factor` on needs a key.
+	if req.HasConfig() {
+		if err := s.maySecondFactor(req.GetConfig()); err != nil {
+			return nil, err
+		}
 	}
 
 	// Folded as the write below folds it, so that the alias it has, spelled
@@ -669,6 +681,9 @@ func (s coreTenant) Add(ctx context.Context, req *app.TenantAddRequest) (*app.Te
 		return nil, bad
 	}
 	if err := s.maySlack(ctx, nil, req.GetConfig()); err != nil {
+		return nil, err
+	}
+	if err := s.maySecondFactor(req.GetConfig()); err != nil {
 		return nil, err
 	}
 	if s.prefix != keys.PrefixTenant {

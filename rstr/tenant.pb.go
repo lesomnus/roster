@@ -491,17 +491,18 @@ func (b0 Tenant_builder) Build() *Tenant {
 // So a setting only goes here if roster **acts on it**. A page reading one is
 // drawing what is true, not being told what to draw.
 type TenantConfig struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Password    bool                   `protobuf:"varint,1,opt,name=password"`
-	xxx_hidden_FrontDoor   string                 `protobuf:"bytes,2,opt,name=front_door,json=frontDoor"`
-	xxx_hidden_Profile     *TenantProfile         `protobuf:"bytes,3,opt,name=profile"`
-	xxx_hidden_Leave       bool                   `protobuf:"varint,4,opt,name=leave"`
-	xxx_hidden_Enrol       TenantEnrol            `protobuf:"varint,5,opt,name=enrol,enum=roster.TenantEnrol"`
-	xxx_hidden_RoutedOnly  bool                   `protobuf:"varint,6,opt,name=routed_only,json=routedOnly"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state                   protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Password     bool                   `protobuf:"varint,1,opt,name=password"`
+	xxx_hidden_FrontDoor    string                 `protobuf:"bytes,2,opt,name=front_door,json=frontDoor"`
+	xxx_hidden_Profile      *TenantProfile         `protobuf:"bytes,3,opt,name=profile"`
+	xxx_hidden_Leave        bool                   `protobuf:"varint,4,opt,name=leave"`
+	xxx_hidden_Enrol        TenantEnrol            `protobuf:"varint,5,opt,name=enrol,enum=roster.TenantEnrol"`
+	xxx_hidden_RoutedOnly   bool                   `protobuf:"varint,6,opt,name=routed_only,json=routedOnly"`
+	xxx_hidden_SecondFactor bool                   `protobuf:"varint,7,opt,name=second_factor,json=secondFactor"`
+	XXX_raceDetectHookData  protoimpl.RaceDetectHookData
+	XXX_presence            [1]uint32
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *TenantConfig) Reset() {
@@ -571,9 +572,16 @@ func (x *TenantConfig) GetRoutedOnly() bool {
 	return false
 }
 
+func (x *TenantConfig) GetSecondFactor() bool {
+	if x != nil {
+		return x.xxx_hidden_SecondFactor
+	}
+	return false
+}
+
 func (x *TenantConfig) SetPassword(v bool) {
 	x.xxx_hidden_Password = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
 }
 
 func (x *TenantConfig) SetFrontDoor(v string) {
@@ -594,6 +602,10 @@ func (x *TenantConfig) SetEnrol(v TenantEnrol) {
 
 func (x *TenantConfig) SetRoutedOnly(v bool) {
 	x.xxx_hidden_RoutedOnly = v
+}
+
+func (x *TenantConfig) SetSecondFactor(v bool) {
+	x.xxx_hidden_SecondFactor = v
 }
 
 func (x *TenantConfig) HasPassword() bool {
@@ -762,6 +774,42 @@ type TenantConfig_builder struct {
 	// account. The directory is the company's word about its own people, and
 	// this is the tenant saying so.
 	RoutedOnly bool
+	// Whether a password signs nobody in without a second factor beside it.
+	//
+	// **Unset is no**, which is every tenant before this was written: a
+	// password alone is a way in where nothing here says otherwise.
+	//
+	// # What it does
+	//
+	// An attempt a password began -- `Vouch.Verify`, `Delegate`, and so every
+	// form and `AuthService.SignIn` -- or a recovery link, which stands where
+	// the password would, is not answered `ok` until a second factor has been
+	// proved beside it. Somebody who has one is asked for it, as anybody with
+	// one always was. Somebody who has none is answered a continuation with
+	// nothing to offer and `enrol` saying what may be set up in that attempt
+	// (`VouchVerifyResponse.enrol`): an authenticator app, by `Vouch.Enrol`,
+	// confirmed by its first code, which finishes the sign-in. Every door
+	// gates on `ok`, so one that has not heard of this fails closed.
+	//
+	// # What it does not do
+	//
+	// Hold a sign-in that began elsewhere: an account at a provider, the link a
+	// front door hands a browser on a directory's word -- what stands between
+	// somebody and a directory's sign-in is the directory's to ask; a key; an
+	// invitation, which is good until its person has a way in and is how they
+	// choose the password the rule then holds at its first use. Nor end
+	// anything begun: a session or a delegation already out runs to its end.
+	// Nor the deployment's operator, whose tenant is the control plane's.
+	//
+	// # Why roster holds it
+	//
+	// Because every door gates on `ok`, and a rule a door kept would be kept by
+	// that door alone: the account page, where a password is changed, would
+	// stay a door a password opens. So it is a fact roster acts on, as
+	// `password` and `routed_only` are, and it is refused where it could not
+	// work: turned on in a deployment that holds no `vouch.keys`, nobody could
+	// set an app up and everybody with a password would be shut out.
+	SecondFactor bool
 }
 
 func (b0 TenantConfig_builder) Build() *TenantConfig {
@@ -769,7 +817,7 @@ func (b0 TenantConfig_builder) Build() *TenantConfig {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Password != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
 		x.xxx_hidden_Password = *b.Password
 	}
 	x.xxx_hidden_FrontDoor = b.FrontDoor
@@ -777,6 +825,7 @@ func (b0 TenantConfig_builder) Build() *TenantConfig {
 	x.xxx_hidden_Leave = b.Leave
 	x.xxx_hidden_Enrol = b.Enrol
 	x.xxx_hidden_RoutedOnly = b.RoutedOnly
+	x.xxx_hidden_SecondFactor = b.SecondFactor
 	return m0
 }
 
@@ -906,7 +955,7 @@ const file_roster_payday_tenant_proto_rawDesc = "" +
 	"\x04\n" +
 	"\x02id\x1a\x05\n" +
 	"\x03ref \x14(dB\x02\n" +
-	"\x00H\x01\x1a\x00\"\xe3\x01\n" +
+	"\x00H\x01\x1a\x00\"\x88\x02\n" +
 	"\fTenantConfig\x12!\n" +
 	"\bpassword\x18\x01 \x01(\bB\x05\xaa\x01\x02\b\x01R\bpassword\x12\x1d\n" +
 	"\n" +
@@ -915,7 +964,8 @@ const file_roster_payday_tenant_proto_rawDesc = "" +
 	"\x05leave\x18\x04 \x01(\bR\x05leave\x12)\n" +
 	"\x05enrol\x18\x05 \x01(\x0e2\x13.roster.TenantEnrolR\x05enrol\x12\x1f\n" +
 	"\vrouted_only\x18\x06 \x01(\bR\n" +
-	"routedOnly\"M\n" +
+	"routedOnly\x12#\n" +
+	"\rsecond_factor\x18\a \x01(\bR\fsecondFactor\"M\n" +
 	"\rTenantProfile\x12\x12\n" +
 	"\x04fill\x18\x01 \x01(\bR\x04fill\x12(\n" +
 	"\x10slack_secret_ref\x18\x02 \x01(\tR\x0eslackSecretRef*\x96\x01\n" +

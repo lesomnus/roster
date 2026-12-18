@@ -37,6 +37,7 @@ const scenarios = [
 	['signed-out', 'signed out'],
 	['empty', 'empty account'],
 	['mfa', 'second factor sign-in'],
+	['set-up', 'second factor asked for, none set up'],
 	['directory', 'directory-managed account'],
 	['limited', 'limited permissions'],
 	['invited', 'invited, with no way in yet'],
@@ -94,8 +95,13 @@ export function start() {
 	})]
 	let currentPassword = password
 	let picture: { digest: string; image: Uint8Array } | undefined
-	let signedIn = !['signed-out', 'mfa'].includes(scenario)
+	let signedIn = !['signed-out', 'mfa', 'set-up'].includes(scenario)
 	let pending = false
+	// The tenant asks for a second factor (`secondFactor`): erin, with a
+	// password and nothing else, is answered `enrol` at the first form, and
+	// `/session/enrol` sets an app up whose first code is 123456.
+	const asked = scenario === 'set-up'
+	let settingUp: 'no' | 'asked' | 'answered' = 'no'
 	let erased = false
 	let fresh = true
 	let enrolment: string | null = null
@@ -268,7 +274,7 @@ export function start() {
 		if (path === '/providers') return response(200, {
 			tenant: { alias: 'contoso', name: 'Contoso', labels: {} },
 			providers: [{ name: 'entra', issuer: 'https://login.microsoftonline.com/common/v2.0' }, { name: 'github', issuer: 'https://github.com' }],
-			password: true, terminal: true, leave: true, recover: true, leaveLink: true,
+			password: true, terminal: true, leave: true, recover: true, leaveLink: true, secondFactor: asked,
 		})
 		if (path === '/session') {
 			if (req.method === 'GET') return response(signedIn && !erased ? 200 : 401, { identity })
@@ -276,12 +282,28 @@ export function start() {
 			if (req.method === 'POST') {
 				const body = await req.json() as { alias: string; password: string }
 				pending = false
+				settingUp = 'no'
 				if (erased || body.alias !== holder.alias || body.password !== currentPassword) return response(401)
 				const factors = me.credentials.filter((c) => c.kind !== 'password').map((c) => ({ kind: c.kind, name: c.name, id: b64url(holder.id), challenge: b64url(crypto.getRandomValues(new Uint8Array(32))) }))
 				if (factors.length > 0) { pending = true; return response(200, { factors }) }
+				if (asked) { settingUp = 'asked'; return response(200, { satisfied: ['password'], available: [], factors: [], enrol: ['totp'] }) }
 				signedIn = true; fresh = true
 				return response(204)
 			}
+		}
+		if (path === '/session/enrol' && req.method === 'POST') {
+			if (settingUp !== 'asked') { settingUp = 'no'; return response(401) }
+			settingUp = 'answered'
+			const seed = 'JBSWY3DPEHPK3PXP'
+			return response(200, { seed, uri: `otpauth://totp/Contoso:${holder.alias}?secret=${seed}&issuer=Contoso`, factors: [{ kind: 'totp', name: '' }] })
+		}
+		if (path === '/session/continue' && req.method === 'POST' && settingUp === 'answered') {
+			const body = await req.json() as { secret: string }
+			settingUp = 'no'
+			if (body.secret !== '123456') return response(401)
+			me.credentials.push({ $typeName: 'roster.SignInCredential', kind: 'totp', name: '', unconfirmed: false })
+			signedIn = true; fresh = true
+			return response(204)
 		}
 		if (path === '/session/continue' && req.method === 'POST') {
 			const body = await req.json() as { kind: string; name: string; secret: string }

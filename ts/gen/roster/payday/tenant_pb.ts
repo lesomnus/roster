@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file roster/payday/tenant.proto.
  */
 export const file_roster_payday_tenant: GenFile = /*@__PURE__*/
-  fileDesc("Chpyb3N0ZXIvcGF5ZGF5L3RlbmFudC5wcm90bxIGcm9zdGVyIqUFCgZUZW5hbnQSFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEhsKBWFsaWFzGAQgASgJQgzqghYCMAGqwRYCGAASFAoEbmFtZRgFIAEoCUIGqsEWAhgAEhQKBGRlc2MYBiABKAlCBqrBFgIYABIyCgZsYWJlbHMYByADKAsyGi5yb3N0ZXIuVGVuYW50LkxhYmVsc0VudHJ5QgaqwRYCGAASOQoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA4oBABI7CgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgnqghYFQAGCAQASLAoGY29uZmlnGAggASgLMhQucm9zdGVyLlRlbmFudENvbmZpZ0IGqsEWAhgAEjcKC2RhdGVfY2xvc2VkGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjoKDmRhdGVfZGVzdHJveWVkGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjUKCWRhdGVfaGVsZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARIUCgRob2xkGAwgASgJQgaqwRYCGAAaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ATpuyvwVNRIRggEAigEAkgEAmgECCAGiAQAaIBIEcGFnZRoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABirsWMQgBMiUKEAoOCgxkYXRlX2NyZWF0ZWQKBgoECgJpZBoFCgNyZWYgFChkQgIKAEgBGgAiqwEKDFRlbmFudENvbmZpZxIXCghwYXNzd29yZBgBIAEoCEIFqgECCAESEgoKZnJvbnRfZG9vchgCIAEoCRImCgdwcm9maWxlGAMgASgLMhUucm9zdGVyLlRlbmFudFByb2ZpbGUSDQoFbGVhdmUYBCABKAgSIgoFZW5yb2wYBSABKA4yEy5yb3N0ZXIuVGVuYW50RW5yb2wSEwoLcm91dGVkX29ubHkYBiABKAgiNwoNVGVuYW50UHJvZmlsZRIMCgRmaWxsGAEgASgIEhgKEHNsYWNrX3NlY3JldF9yZWYYAiABKAkqlgEKC1RlbmFudEVucm9sEhwKGFRFTkFOVF9FTlJPTF9VTlNQRUNJRklFRBAAEhgKFFRFTkFOVF9FTlJPTF9JTlZJVEVEEAESGQoVVEVOQU5UX0VOUk9MX0VYUEVDVEVEEAISGAoUVEVOQU5UX0VOUk9MX0RPTUFJTlMQAxIaChZURU5BTlRfRU5ST0xfRU5ST0xMSU5HEARCJlofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cpIDAggCYghlZGl0aW9uc3DoBw", [file_google_protobuf_timestamp, file_orm, file_payday]);
+  fileDesc("Chpyb3N0ZXIvcGF5ZGF5L3RlbmFudC5wcm90bxIGcm9zdGVyIqUFCgZUZW5hbnQSFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEhsKBWFsaWFzGAQgASgJQgzqghYCMAGqwRYCGAASFAoEbmFtZRgFIAEoCUIGqsEWAhgAEhQKBGRlc2MYBiABKAlCBqrBFgIYABIyCgZsYWJlbHMYByADKAsyGi5yb3N0ZXIuVGVuYW50LkxhYmVsc0VudHJ5QgaqwRYCGAASOQoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA4oBABI7CgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgnqghYFQAGCAQASLAoGY29uZmlnGAggASgLMhQucm9zdGVyLlRlbmFudENvbmZpZ0IGqsEWAhgAEjcKC2RhdGVfY2xvc2VkGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjoKDmRhdGVfZGVzdHJveWVkGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjUKCWRhdGVfaGVsZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARIUCgRob2xkGAwgASgJQgaqwRYCGAAaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ATpuyvwVNRIRggEAigEAkgEAmgECCAGiAQAaIBIEcGFnZRoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABirsWMQgBMiUKEAoOCgxkYXRlX2NyZWF0ZWQKBgoECgJpZBoFCgNyZWYgFChkQgIKAEgBGgAiwgEKDFRlbmFudENvbmZpZxIXCghwYXNzd29yZBgBIAEoCEIFqgECCAESEgoKZnJvbnRfZG9vchgCIAEoCRImCgdwcm9maWxlGAMgASgLMhUucm9zdGVyLlRlbmFudFByb2ZpbGUSDQoFbGVhdmUYBCABKAgSIgoFZW5yb2wYBSABKA4yEy5yb3N0ZXIuVGVuYW50RW5yb2wSEwoLcm91dGVkX29ubHkYBiABKAgSFQoNc2Vjb25kX2ZhY3RvchgHIAEoCCI3Cg1UZW5hbnRQcm9maWxlEgwKBGZpbGwYASABKAgSGAoQc2xhY2tfc2VjcmV0X3JlZhgCIAEoCSqWAQoLVGVuYW50RW5yb2wSHAoYVEVOQU5UX0VOUk9MX1VOU1BFQ0lGSUVEEAASGAoUVEVOQU5UX0VOUk9MX0lOVklURUQQARIZChVURU5BTlRfRU5ST0xfRVhQRUNURUQQAhIYChRURU5BTlRfRU5ST0xfRE9NQUlOUxADEhoKFlRFTkFOVF9FTlJPTF9FTlJPTExJTkcQBEImWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RykgMCCAJiCGVkaXRpb25zcOgH", [file_google_protobuf_timestamp, file_orm, file_payday]);
 
 /**
  * Tenant is the wall an app is divided by.
@@ -388,6 +388,47 @@ export type TenantConfig = Message<"roster.TenantConfig"> & {
    * @generated from field: bool routed_only = 6;
    */
   routedOnly: boolean;
+
+  /**
+   * Whether a password signs nobody in without a second factor beside it.
+   *
+   * **Unset is no**, which is every tenant before this was written: a
+   * password alone is a way in where nothing here says otherwise.
+   *
+   * # What it does
+   *
+   * An attempt a password began -- `Vouch.Verify`, `Delegate`, and so every
+   * form and `AuthService.SignIn` -- or a recovery link, which stands where
+   * the password would, is not answered `ok` until a second factor has been
+   * proved beside it. Somebody who has one is asked for it, as anybody with
+   * one always was. Somebody who has none is answered a continuation with
+   * nothing to offer and `enrol` saying what may be set up in that attempt
+   * (`VouchVerifyResponse.enrol`): an authenticator app, by `Vouch.Enrol`,
+   * confirmed by its first code, which finishes the sign-in. Every door
+   * gates on `ok`, so one that has not heard of this fails closed.
+   *
+   * # What it does not do
+   *
+   * Hold a sign-in that began elsewhere: an account at a provider, the link a
+   * front door hands a browser on a directory's word -- what stands between
+   * somebody and a directory's sign-in is the directory's to ask; a key; an
+   * invitation, which is good until its person has a way in and is how they
+   * choose the password the rule then holds at its first use. Nor end
+   * anything begun: a session or a delegation already out runs to its end.
+   * Nor the deployment's operator, whose tenant is the control plane's.
+   *
+   * # Why roster holds it
+   *
+   * Because every door gates on `ok`, and a rule a door kept would be kept by
+   * that door alone: the account page, where a password is changed, would
+   * stay a door a password opens. So it is a fact roster acts on, as
+   * `password` and `routed_only` are, and it is refused where it could not
+   * work: turned on in a deployment that holds no `vouch.keys`, nobody could
+   * set an app up and everybody with a password would be shut out.
+   *
+   * @generated from field: bool second_factor = 7;
+   */
+  secondFactor: boolean;
 };
 
 /**

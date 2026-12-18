@@ -28,8 +28,10 @@ const port = (): { port?: number; strictPort?: boolean } => {
 // standing Hydra and roster and a customer up to see a form is four containers
 // for a change to a label.
 //
-// So the middleware below is the app, made up: a password in a map, two people,
-// one of them with a second factor, two providers -- and one flow,
+// So the middleware below is the app, made up: a password in a map, three people,
+// one of them with a second factor and one of a tenant that asks for one and
+// with none, who sets an authenticator app up in the sign-in, two providers --
+// and one flow,
 // `login_challenge=again`, in which a client asked the one with a second factor,
 // already signed in, to prove who they are again. It answers the same three
 // status codes `frontdoor` does, because that is the part a page can get wrong.
@@ -51,8 +53,13 @@ const port = (): { port?: number; strictPort?: boolean } => {
 
 /** Somebody to sign in as, and what it takes. */
 const people = [
-	{ alias: 'erin', password: 'correct horse battery staple', factor: '' },
-	{ alias: 'frank', password: 'correct horse battery staple', factor: '123456' },
+	{ alias: 'erin', password: 'correct horse battery staple', factor: '', setUp: false },
+	{ alias: 'frank', password: 'correct horse battery staple', factor: '123456', setUp: false },
+
+	// Asked for a second factor and holding none: the first form is answered
+	// `enrol`, `/session/enrol` answers a made-up seed, and `123456` is its
+	// first code.
+	{ alias: 'grace', password: 'correct horse battery staple', factor: '123456', setUp: true },
 ]
 
 /**
@@ -74,7 +81,7 @@ const providers = [
 ]
 
 /** One browser's place in the walk, by the cookie this hands out. */
-const flows = new Map<string, { who: string; proved: string[] }>()
+const flows = new Map<string, { who: string; proved: string[]; enrolled?: boolean }>()
 
 function key(req: Connect.IncomingMessage, res: import('node:http').ServerResponse): string {
 	const had = /(?:^|;\s*)sandbox=([^;]+)/.exec(req.headers.cookie ?? '')?.[1]
@@ -254,14 +261,36 @@ const sandbox = (): Connect.NextHandleFunction => async (req, res, next) => {
 
 				return res.end()
 			}
+			if (p.setUp) {
+				at.enrolled = false
+
+				return json(res, 200, { satisfied: ['password'], available: [], factors: [], enrol: ['totp'] })
+			}
 
 			return json(res, 200, { satisfied: ['password'], factors: [{ kind: 'totp', name: '' }] })
+		}
+
+		case 'POST /session/enrol': {
+			const p = people.find((x) => x.alias === at.who)
+			if (p === undefined || !p.setUp || at.enrolled !== false || at.proved.includes('totp')) {
+				res.statusCode = 401
+
+				return res.end('no')
+			}
+			at.enrolled = true
+			const seed = 'JBSWY3DPEHPK3PXP'
+
+			return json(res, 200, {
+				seed,
+				uri: `otpauth://totp/Sandbox:${p.alias}?secret=${seed}&issuer=Sandbox&algorithm=SHA1&digits=6&period=30`,
+				factors: [{ kind: 'totp', name: '' }],
+			})
 		}
 
 		case 'POST /session/continue': {
 			const v = JSON.parse((await body(req)) || '{}') as { secret?: string }
 			const p = people.find((x) => x.alias === at.who)
-			if (p === undefined || p.factor !== (v.secret ?? '').trim()) {
+			if (p === undefined || (p.setUp && at.enrolled !== true) || p.factor !== (v.secret ?? '').trim()) {
 				res.statusCode = 401
 
 				return res.end('no')

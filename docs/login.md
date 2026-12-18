@@ -657,7 +657,7 @@ and the made-up server in `ts/vite.login.ts` on one side, `ts/lib/signin.tsx` an
 all implementing. To write one against nothing, `npm --prefix ts run dev:login`.
 
 Every pattern below is mounted by `App.Handler()` (`login/login.go`), except the
-three marked `frontdoor`, which are `Door.Handler()`'s and are the same three the
+four marked `frontdoor`, which are `Door.Handler()`'s and are the same four the
 account app serves. `login/contract_test.go` fails when this table and those two
 functions stop agreeing, in either direction.
 
@@ -665,9 +665,10 @@ functions stop agreeing, in either direction.
 | --- | --- | --- |
 | `GET /login` | the first screen, as a document. Hydra's own `skip` is answered here instead, with a 303 and no page drawn, when this app can still read the person Hydra remembers -- and with the page when it cannot, or a 303 carrying `login_required` for `prompt=none`; so is an authorization request that named one of the tenant's connections (`connection=`), with a 303 to `/provider` for it; and then a browser that came in last through one of the tenant's connections, with the same 303, unless the client asked with `prompt=login` or `select_account`, a round trip of the browser's is under way, or its session here is one roster ended (§ *The way they came last*) | `TestALoginAppTellsHydraWhoSignedIn` · `TestASecondFlowCarriesTheClaimsToo` · `TestABrowserThisAppForgotIsAskedAgain` · `TestAFlowThatNamesAConnectionGoesStraightThere` · `TestABrowserIsSentBackTheWayItCameOnceHydraHasForgottenIt` · `TestAClientThatAsksForSomebodyToBeAskedGetsThePage` · `TestASessionRosterEndedDrawsThePage` |
 | `GET /flow` | `{brand, client, scope, providers, password}` for a login challenge, and `again` beside them where the person this browser is signed in as here is to be asked their authenticator app by itself: `{alias, name, factors: [{kind, name}]}`, `name` left out where they have none, `factors` every authenticator app of theirs somebody confirmed (§ *Asked again*); `{brand, client, scope}` for a consent one, with `providers` empty and `password` false beside them, `{brand, logout}` for a logout one. **403 for a consent this app will not grant** -- an audience its client is not registered for -- with the sentence the client is refused with, whether or not `GET /consent` was asked first; it tells the issuer nothing, being a `GET` a page may ask twice. **The only thing a page may ask**, because what a flow is about is Hydra's to say and only this app may ask Hydra | `TestATenantWithNoPasswordDrawsNoForm` · `TestADeviceIsGrantedOnAScreen` · `TestAnAudienceIsRefusedBeforeAnybodyIsAskedToAllowIt` · `TestSomebodySignedInHereIsAskedTheirAuthenticatorAppByItself` · `TestNobodyIsAskedACodeByItselfWhereItDoesNotHold` · `ts/e2e/login.spec.ts` |
-| `/session`, `/session/` | mounted so `frontdoor`'s three below see the whole path. One handler, three methods | `TestALoginAppTellsHydraWhoSignedIn` |
-| `POST /session` | *frontdoor.* `{alias\|address, password}` → **204** signed in · **200** `{satisfied, available}` one factor proved and more to prove · **403** `{said, connection}` an address whose people sign in through their domain's connection only, where the tenant says so: no password was checked, `said` is the sentence to show and `connection` the provider to offer · **401** everything else. What was typed is an address where it was sent as `address`, or as `alias` with an `@` in it | `TestALoginAppTellsHydraWhoSignedIn` · `TestASecondFactorIsAskedForAndTheFlowWaitsForIt` · `TestARosterThatIsDownIsNotAWrongPassword` · `TestATypedAddressOfARoutedDomainIsToldWhereItsPeopleSignIn` |
+| `/session`, `/session/` | mounted so `frontdoor`'s four below see the whole path. One handler, four routes | `TestALoginAppTellsHydraWhoSignedIn` |
+| `POST /session` | *frontdoor.* `{alias\|address, password}` → **204** signed in · **200** `{satisfied, available}` one factor proved and more to prove, with `enrol: ["totp"]` beside an empty `available` where the tenant asks for a second factor and the person has none (§ *A tenant that asks for a second factor*) · **403** `{said, connection}` an address whose people sign in through their domain's connection only, where the tenant says so: no password was checked, `said` is the sentence to show and `connection` the provider to offer · **401** everything else. What was typed is an address where it was sent as `address`, or as `alias` with an `@` in it | `TestALoginAppTellsHydraWhoSignedIn` · `TestASecondFactorIsAskedForAndTheFlowWaitsForIt` · `TestARosterThatIsDownIsNotAWrongPassword` · `TestATypedAddressOfARoutedDomainIsToldWhereItsPeopleSignIn` |
 | `POST /session/continue` | *frontdoor.* `{kind, name, secret}` → **204** · **401**. One attempt per first form: the half-session is spent whether the answer was right or not | `TestAWrongSecondFactorFinishesNothing` · `TestAHalfSessionIsOverWhenTheAppSaidItWas` · `TestASignedInBrowserSurvivesAStraySecondForm` |
+| `POST /session/enrol` | *frontdoor.* `{kind}` → **200** `{seed, uri, factors}`: an authenticator app set up, unconfirmed, as a step of the attempt the first form began, which `POST /session/continue` then finishes with its first code. Only half way, and only after a `POST /session` that said `enrol`. **400** for a kind that is not `totp`; **401** with no half session, a signed-in one, or an attempt roster would not set one up in -- spent, not this rule's, somebody who has a second factor -- and the first form again; **403** where this door's role in the tenant does not hold `VouchService/Enrol`, which a page draws as a second factor that cannot be offered here, and which leaves the attempt as it was | `TestHydraIsToldNobodyUntilTheSetUpsCodeIsAnswered` · `TestASetUpIsAskedOnlyInAnAttemptThatOffersOne` · `TestADoorWhoseRoleDoesNotHoldEnrolSetsNothingUp` · `TestAnAuthenticatorAppIsSetUpBetweenTheTwoForms` |
 | `DELETE /session` | *frontdoor.* Drops this app's session and revokes the delegation, in the tenant the session is of, and forgets the way the browser came in at every tenant. Not part of the flow -- the flow's own ending is `POST /accept` -- and mounted because it is the same handler | `TestSigningOutRevokesEvenAWindowThatHasPassed` · `TestASessionIsEndedInItsOwnTenant` · `TestEveryEndingRevokesTheDelegation` · `TestASignOutForgetsTheWayItCame` |
 | `POST /accept` | `{redirect_to}`, and **the hop no other front door has**: it turns a finished sign-in into `acceptLoginRequest{subject}`. A page that leaves this out signs somebody in and never ends the flow. 401 when nobody is signed in, or is half way; when the sign-in was not made at **this** `login_challenge`; and when roster no longer answers for whoever it was. Once Hydra is told, the way the browser came in at this tenant is forgotten: it is now the form | `TestALoginAppTellsHydraWhoSignedIn` · `TestAFlowReachesOnlyItsOwnOperator` · `TestASignInAnswersOnlyTheChallengeItWasMadeFor` · `TestASessionOfOneTenantDoesNotAnswerAnothersChallenge` · `TestAnAcceptAsksRosterWhoIsThere` · `TestASignInByTheFormForgetsTheWay` |
 | `POST /again` | `{kind, name, secret}` → `{redirect_to}`, and the other hop that ends a flow: a code by itself, of somebody this browser is signed in as here, whom the client asked with `prompt=login` -- what `/flow` says as `again`. Hydra is told that person, with `amr` `["totp"]`; nothing is minted, and this app's session is as it was. **400** for a kind that is not `totp`; **401** where `/flow` would not say `again`, for an app that is not one `/flow` offered, and for a code roster does not say was proved, one answer for every reason; **403** where this door's role in the tenant does not hold `VouchService/Verify` (§ *A door for some tenants only*), which a page reads as *a code by itself is not taken here* and answers with the ordinary sign-in. Hydra hears nothing from any of them, so the challenge is still there for the form (§ *Asked again*) | `TestSomebodySignedInHereIsAskedTheirAuthenticatorAppByItself` · `TestSomebodyWhoCameThroughAProviderIsAskedTheirAppByItself` · `TestAWrongCodeByItselfTellsHydraNobody` · `TestNobodyIsAskedACodeByItselfWhereItDoesNotHold` · `TestAnAppNobodyConfirmedIsNotAskedByItself` · `TestOnlyACodeIsAskedByItself` · `TestADoorWhoseRoleDoesNotHoldVerifyTakesNoCodeByItself` · `ts/e2e/login.spec.ts` · `docker/flow.sh` |
@@ -708,7 +709,7 @@ And the rules, which are the part that is easy to get wrong and the reason
   two, and answer 413 to more (`TestAScreensAnswerIsReadToASize`).
 - **Too many tries from one address is 429.** Where the deployment counts by
   address (`login.limit.address`), `POST /session`, `POST /session/continue`,
-  `POST /again`, `GET /provider` and `POST /device` answer **429** with `Retry-After` to an
+  `POST /session/enrol`, `POST /again`, `GET /provider` and `POST /device` answer **429** with `Retry-After` to an
   address past its allowance, before anything is checked
   (`TestEachRoadAtTheLoginAppIsCounted`). It says nothing about anybody: it is
   not a wrong password and nothing typed needs typing again. `frontdoor.js`
@@ -725,7 +726,7 @@ And the rules, which are the part that is easy to get wrong and the reason
   flow hanging with nothing on screen to say so.
 - **And it is called with the challenge the forms were posted with.** A sign-in
   answers the `login_challenge` it was made at and no other, so `/session`,
-  `/session/continue` and `/accept` carry the same one: the one in the page's own
+  `/session/continue`, `/session/enrol` and `/accept` carry the same one: the one in the page's own
   URL.
 
 ### What a token says of somebody
@@ -1876,6 +1877,73 @@ Three things it deliberately does not reach:
 for exactly that: a tenant that has never said would read *false* for an implicit
 bool, and lose the one credential roster holds itself.
 
+### A tenant that asks for a second factor
+
+A tenant whose people are not to be signed in on a password alone says so,
+`TenantConfig.second_factor` (`#760`), and like the password's own switch it is
+a fact roster acts on rather than a screen a door draws. Every door signs
+somebody in on `ok`, so the rule is held where `ok` is answered: a password
+proved, and no second factor beside it, is **not `ok`** in such a tenant,
+whichever door took it. A rule a door kept would be kept by that door alone.
+
+What each door does with it:
+
+| | |
+| --- | --- |
+| the Login App, the account app | the first form is half of a sign-in, as for somebody with an authenticator app. Somebody who has one is asked it, exactly as before. Somebody who has none is answered half way with nothing to offer and `enrol: ["totp"]`, and the page sets an authenticator app up in that sign-in (below). Hydra is told nobody until its first code is answered, and then that person with `amr` `["password","totp"]` (`TestHydraIsToldNobodyUntilTheSetUpsCodeIsAnswered`, `TestSomebodyWithAPasswordAloneSetsUpAnAppInTheirSignIn`) |
+| the user console | `AuthService/SignIn` answers half way with nothing to offer, which it cannot finish yet, and sets no cookie: it lets nobody in on a password alone, and does not set one up (`TestTheUserConsolesSignInLetsNobodyInOnAPasswordAloneWhereTheTenantSaysSo`). Teaching it the set-up is the second part of `#760` |
+| LDAP's bind, `roster vouch` at a shell | half way is no for them, as it was; the shell says an authenticator app is set up at a sign-in page (`TestAShellSaysASecondFactorIsToBeSetUpAtAPage`, `TestAShellSaysASecondFactorIsToBeSetUpWithNoContinuation`) |
+| the account page's recovery by mail | gives nobody of such a tenant a new password, with a second factor or without: a recovery link is held as a password is, and that page has no second form. The link is spent, the password they had is the one roster still takes, and the page says that whoever administers them gives a new one (`TestARecoveryLinkGivesNobodyANewPasswordWhereTheTenantAsksForASecondFactor`) |
+
+**Held** is an attempt begun by a password -- every form, `Vouch.Verify`,
+`Vouch.Delegate`, `AuthService/SignIn` -- or by a recovery link, which stands
+where the password would. **Not held**, each for its own reason:
+
+- **an invitation.** It is good until its person has a way in, a second factor
+  counts as one, and a set-up left half way would end it; what it is for is
+  choosing a password, and that password's first use is where the rule is held
+  (`TestARecoveryLinkIsHeldAndAnInvitationIsNot`);
+- **a directory's word** -- `Vouch.Accept`, and the link a front door hands a
+  browser on it: the directory's to ask (`TestADirectorysWordIsNotHeld`);
+- **a key**, which is not a sign-in.
+
+A caller that is nobody -- no frame: an app that embeds roster and asks in its
+own process, the box, a test -- is answered the same less the handle: what was
+proved and `enrol`, with no `ok`, no continuation and nothing available. It
+fails closed, and nothing can be set up from it, since there is no attempt
+(`TestAVerifierWithNobodyToMintForHoldsATenantsSecondFactor`).
+
+**What it does not end.** A session or delegation already out runs to its end.
+Taking one's own factor off is not refused, and an administrator may take one
+off somebody; the next sign-in with a password sets one up again.
+
+**The set-up is a step of the attempt.** `Vouch.Enrol`, with the continuation
+the first form was answered, writes an authenticator app nobody has confirmed
+yet and answers its seed and its `otpauth://` address once, beside a new
+continuation whose one factor is that app; the first code at `Vouch.Continue`
+confirms it and finishes the sign-in. It is refused as a dead continuation is
+for anything but an attempt that would be answered `enrol` -- the tenant says
+so, something that begins a sign-in was proved, no second factor was, and the
+person has **no confirmed factor** -- so a password alone cannot set an app up
+beside somebody's own and walk past it. A wrong first code spends the attempt,
+counted where a wrong code at the second form is, and the next attempt's
+set-up replaces the app nobody confirmed. The page draws the address as a QR
+code it makes itself: the seed goes nowhere but the page.
+
+**The first to arrive with the password sets the app up**, and from then on it
+is that app's code that is asked. Two habits follow:
+
+- **turn it on before passwords are handed out**, so that the first sign-in
+  with one is its owner's;
+- **follow a factor taken off somebody with a new password for them**: until
+  then, whoever knows the old password arrives with nothing to stop them and
+  sets up an app of their own.
+
+Turning it on is refused (`FailedPrecondition`, naming `config.second_factor`
+and `vouch.keys`) in a deployment that holds no key to wrap a seed with: nobody
+could set an app up, and everybody with a password would be shut out
+(`TestTurningTheSecondFactorOnNeedsAKey`). Turning it off is never refused.
+
 ### A domain's people, through their domain's connection only
 
 A person of the company who arrives through its directory and has also
@@ -2319,19 +2387,25 @@ file says otherwise.
 rewrites the inside door's role at every start; `roster app install` leaves a
 role that is there as the tenant has it. So where a release's `roster login
 methods --tenants` lists more than the one the door was installed with did, the
-role is widened by hand -- for the release that added `VouchService/Verify`, a
-code asked by itself of somebody already signed in (§ *Asked again*;
+role is widened by hand -- for the releases that added `VouchService/Verify`, a
+code asked by itself of somebody already signed in (§ *Asked again*), and
+`VouchService/Enrol`, an authenticator app set up in a sign-in where the tenant
+asks for a second factor (§ *A tenant that asks for a second factor*;
 `TestADoorForOneTenantIsInstalledAsTheManualSays` installs a door with the
-list before it and runs this):
+list before them and runs this):
 
 ```sh
-roster --as admin role widen @guests/outside-app '{"methods":["/roster.VouchService/Verify"]}'
+roster --as admin role widen @guests/outside-app '{"methods":["/roster.VouchService/Verify","/roster.VouchService/Enrol"]}'
 ```
 
-Until it is, nobody is stuck: `POST /again` is refused there as not allowed,
-answers 403 and says so in the log, and the page draws the ordinary sign-in
-under *a code by itself is not taken here*
-(`TestADoorWhoseRoleDoesNotHoldVerifyTakesNoCodeByItself`).
+Until it is, nobody is stuck on `Verify`: `POST /again` is refused there as not
+allowed, answers 403 and says so in the log, and the page draws the ordinary
+sign-in under *a code by itself is not taken here*
+(`TestADoorWhoseRoleDoesNotHoldVerifyTakesNoCodeByItself`). Without `Enrol`,
+`POST /session/enrol` is refused the same way and says so in the log, and the
+page says a second factor is required and none can be offered here: somebody
+of a tenant that asks for one, and who has none, does not sign in at that door
+until the role is widened (`TestADoorWhoseRoleDoesNotHoldEnrolSetsNothingUp`).
 
 **What it must not do.** Run `roster login provision`: that mints the key named
 `login-app` on the holder `login-app` again -- the inside door's, rotated away --

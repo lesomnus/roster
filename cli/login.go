@@ -466,6 +466,13 @@ var LoginMethods = append([]string{
 	// checks the same secret and mints as well.
 	rstr.VouchService_Verify_FullMethodName,
 
+	// Setting an authenticator app up as a step of a sign-in, where the
+	// tenant says a password is no way in on its own and the person has no
+	// second factor (`config.second_factor`, #760). It takes the attempt
+	// `Delegate` answered and names nobody, so it widens nothing: what
+	// finishes the sign-in is `Delegate` with the app's first code.
+	rstr.VouchService_Enrol_FullMethodName,
+
 	rstr.VouchService_Accept_FullMethodName,
 	rstr.DelegationService_Revoke_FullMethodName,
 	rstr.ConnectionService_Get_FullMethodName,

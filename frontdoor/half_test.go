@@ -43,6 +43,11 @@ type vouch struct {
 	// are about every way in. Nil everywhere else, which panics if reached.
 	accept func(*rstr.VouchAcceptRequest) (*rstr.VouchDelegateResponse, error)
 	redeem func(*rstr.VouchRedeemRequest) (*rstr.VouchDelegateResponse, error)
+
+	// An authenticator app set up in a sign-in, for the tests about it. Nil
+	// everywhere else, which panics if reached.
+	enrol  func(*rstr.VouchEnrolRequest) (*rstr.VouchEnrolResponse, error)
+	enrols int
 }
 
 func (f *vouch) Delegate(ctx context.Context, in *rstr.VouchDelegateRequest, _ ...grpc.CallOption) (*rstr.VouchDelegateResponse, error) {
@@ -56,6 +61,11 @@ func (f *vouch) Accept(ctx context.Context, in *rstr.VouchAcceptRequest, _ ...gr
 
 func (f *vouch) Redeem(ctx context.Context, in *rstr.VouchRedeemRequest, _ ...grpc.CallOption) (*rstr.VouchDelegateResponse, error) {
 	return f.redeem(in)
+}
+
+func (f *vouch) Enrol(ctx context.Context, in *rstr.VouchEnrolRequest, _ ...grpc.CallOption) (*rstr.VouchEnrolResponse, error) {
+	f.enrols++
+	return f.enrol(in)
 }
 
 func (f *vouch) Revoke(ctx context.Context, in *rstr.DelegationRevokeRequest, _ ...grpc.CallOption) (*rstr.DelegationRevokeResponse, error) {

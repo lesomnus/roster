@@ -157,6 +157,7 @@ func TestTheMountedRoutesAreTheOnesThatAnswer(t *testing.T) {
 	inner := http.NewServeMux()
 	inner.HandleFunc("POST /session", ok)
 	inner.HandleFunc("POST /session/continue", ok)
+	inner.HandleFunc("POST /session/enrol", ok)
 	inner.HandleFunc("DELETE /session", ok)
 
 	outer := http.NewServeMux()
@@ -169,6 +170,7 @@ func TestTheMountedRoutesAreTheOnesThatAnswer(t *testing.T) {
 	}{
 		{http.MethodPost, "/session"},
 		{http.MethodPost, "/session/continue"},
+		{http.MethodPost, "/session/enrol"},
 		{http.MethodDelete, "/session"},
 	} {
 		res := httptest.NewRecorder()

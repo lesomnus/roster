@@ -1455,6 +1455,7 @@ resources:
       leave: false                       # whether people may delete their own account
       enrol: domains                     # who a sign-in makes a person of, under the front door's enrol
       routed_only: false                 # whether a domain's people sign in through its connection only
+      second_factor: false               # whether a password signs nobody in without a second factor beside it
   - kind: Connection
     tenant: contoso
     name: entra
@@ -1603,7 +1604,17 @@ there was proved another way and who has no account at its connection signs in
 nowhere until an administrator erases the address or links them. Where the
 directory is down, the way back is the box: `roster --as admin tenant update`
 asks no rule and turns it off; a password reset does not help, since the
-password is what it refuses them. And a setting the file does not say is carried as the row has
+password is what it refuses them. `config.second_factor` is whether a password
+signs nobody of the tenant in without a second factor beside it: off unless said,
+left as it is by a file that does not mention it, and `"second_factor":true` in
+the `config` that `roster tenant update` sends whole. Said, somebody with no
+second factor sets an authenticator app up at their next sign-in with a
+password, as a step of it ([login.md](login.md) § *A tenant that asks for a
+second factor*). It needs `vouch.keys`: turned on in a deployment that holds
+none, by a file, a port or the box, it is refused naming both, since nobody
+could set an app up and everybody with a password would be shut out. Turn it on
+before passwords are handed out, since whoever first signs in with a password
+chooses the app. And a setting the file does not say is carried as the row has
 it, whatever the setting: applying a file writes the tenant's settings as they
 are stored with what the file says written over them, so a setting added to
 roster after the file was written is not erased by it.

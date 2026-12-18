@@ -307,6 +307,11 @@ var Calls = append([]string{
 	rstr.FrontService_WhereFrom_FullMethodName,
 	rstr.VouchService_Verify_FullMethodName,
 	rstr.VouchService_Delegate_FullMethodName,
+	// Setting an authenticator app up as a step of a sign-in, where the
+	// tenant says a password is no way in on its own and the person has no
+	// second factor (`config.second_factor`, #760): the attempt `Delegate` or
+	// `Redeem` answered, and nobody named, so it widens nothing.
+	rstr.VouchService_Enrol_FullMethodName,
 	rstr.VouchService_Accept_FullMethodName,
 	rstr.VouchService_Link_FullMethodName,
 	rstr.VouchService_Redeem_FullMethodName,
@@ -392,6 +397,11 @@ type tenant struct {
 	// believed as long, so the form asks it before anybody is looked for at
 	// no read of its own.
 	routedOnly bool
+
+	// name is what the tenant is called, read beside `routedOnly` and kept as
+	// long: what an authenticator app set up in a sign-in here is listed as
+	// (`frontdoor.Config.Issuer`).
+	name string
 }
 
 // on is a context whose calls go out as this tenant's: its key, and the tenant
@@ -584,6 +594,19 @@ func New(ctx context.Context, c Config) (*App, error) {
 
 			return &frontdoor.Routed{Connection: r.Connection, Said: r.Sentence()}, nil
 		},
+		// What an authenticator app set up in a sign-in here is listed as:
+		// the tenant's name, or its alias, as the page's own set-up says it.
+		Issuer: func(ctx context.Context) string {
+			t, ok := tenantFrom(ctx)
+			if !ok {
+				return ""
+			}
+			if t.name != "" {
+				return t.name
+			}
+
+			return t.alias
+		},
 	})
 	if err != nil {
 		conn.Close()
@@ -676,7 +699,8 @@ func (a *App) Handler() http.Handler {
 // sent.
 //
 //   - the first form and its continuation, which roster checks a secret at
-//     and counts the lockout by (`frontdoor.Door.Handler`);
+//     and counts the lockout by (`frontdoor.Door.Handler`), and an
+//     authenticator app set up between the two, which writes a seed;
 //   - a provider's round trip begun to sign in, held open here for ten
 //     minutes, as many as `arrives.StatesHeld`;
 //   - a recovery asked for, which mails a link;
@@ -697,6 +721,7 @@ func (a *App) Handler() http.Handler {
 var limited = []string{
 	"POST /session",
 	"POST /session/continue",
+	"POST /session/enrol",
 	"GET /login",
 	"POST /recover",
 	"POST /redeem",
@@ -832,13 +857,14 @@ func (a *App) tenantOf(ctx context.Context, host string) (*tenant, error) {
 	// none at a sign-in. On a copy, since the tenant is every name's.
 	tn, err := a.roster.Tenant().Get(t.on(ctx), rstr.TenantGetRequest_builder{
 		Ref:    rstr.TenantRef_builder{Id: t.id.Bytes()}.Build(),
-		Select: rstr.TenantSelect_builder{Config: proto.Bool(true)}.Build(),
+		Select: rstr.TenantSelect_builder{Name: proto.Bool(true), Config: proto.Bool(true)}.Build(),
 	}.Build())
 	if err != nil {
 		return nil, fmt.Errorf("what %s says of where its people sign in: %w", t.alias, err)
 	}
 	held := *t
 	held.routedOnly = tn.GetConfig().GetRoutedOnly()
+	held.name = tn.GetName()
 	a.hosts.Store(name, hostAnswer{t: &held, until: time.Now().Add(time.Minute)})
 
 	return &held, nil
@@ -924,10 +950,19 @@ func (a *App) providers(w http.ResponseWriter, r *http.Request) {
 		// when it asked them, so the page offers it only where it would arrive
 		// -- and where it would not, says whoever runs the tenant deletes it.
 		LeaveLink bool `json:"leaveLink"`
+
+		// Whether the tenant says a password signs nobody in without a second
+		// factor beside it (`TenantConfig.second_factor`), so the page says so
+		// above the second factors of somebody with a password and none.
+		// roster's word, read with the rest; what the page does with it is the
+		// page's.
+		SecondFactor bool `json:"secondFactor"`
 	}{
 		Password: tn.OffersPassword(), Providers: []provider{}, Terminal: a.c.Terminal, Leave: tn.GetConfig().GetLeave(),
 		Recover:   tn.OffersPassword() && a.c.Mail != nil,
 		LeaveLink: tn.GetConfig().GetLeave() && a.c.Mail != nil,
+
+		SecondFactor: tn.GetConfig().GetSecondFactor(),
 	}
 	out.Tenant.Alias = tn.GetAlias()
 	out.Tenant.Name = tn.GetName()
@@ -1822,10 +1857,13 @@ func (a *App) redeem(w http.ResponseWriter, r *http.Request) {
 		}.Build())
 		if err == nil && !res.GetVerified().GetOk() && res.GetVerified().GetContinuation() != "" {
 			// The link was one, and proved the mailbox; roster asks for a
-			// second proof, which somebody who holds one is always asked, and
-			// this page has no form for it. Said, where it was *this link is
-			// not one*: the link is spent, and the road is whoever administers
-			// them.
+			// second proof -- of somebody who holds one, as always, and of
+			// everybody where their tenant says a password is no way in on
+			// its own (`TenantConfig.second_factor`), a recovery link standing
+			// where a password would -- and this page has no form for it.
+			// Said, where it was *this link is not one*: the link is spent, no
+			// password is given, and the road is whoever administers them.
+			// `noSecond`'s words are true of both.
 			page(w, http.StatusForbidden, noSecond)
 			return
 		}
@@ -2466,7 +2504,8 @@ const notInvited = `<!doctype html><meta charset="utf-8"><title>not invited</tit
 <h1>This invitation is not one, or is no longer</h1>
 <p>It ends once you have a way to sign in of your own, and after the days it was good for. If you have one, <a href="/">sign in</a>; if not, ask whoever invited you for another.</p></main>`
 
-// What a recovery link ends at for somebody who holds a second factor.
+// What a recovery link ends at for somebody who holds a second factor, or
+// whose tenant asks one of everybody.
 const noSecond = `<!doctype html><meta charset="utf-8"><title>not recovered</title>
 <main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem">
 <h1>This account is not recovered by mail</h1>

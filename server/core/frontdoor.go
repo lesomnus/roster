@@ -73,6 +73,21 @@ func (s Core) maySlack(ctx context.Context, was, now *app.TenantConfig) error {
 		"config.profile.slack_secret_ref: names one of the deployment's secrets, which the deployment writes; a tenant may keep it or take it away")
 }
 
+// maySecondFactor refuses a tenant's `second_factor` turned on where it could
+// not work: a deployment that holds no key to wrap a seed with
+// (`vouch.keys`, [WithKeyring]) can set nobody's authenticator app up, so
+// everybody of the tenant with a password would be shut out by the switch
+// itself. Turning it off, and writing it false, is never refused.
+func (s Core) maySecondFactor(now *app.TenantConfig) error {
+	if !now.GetSecondFactor() || s.keyring.Current != "" {
+		return nil
+	}
+
+	return status.Error(codes.FailedPrecondition,
+		"config.second_factor: this deployment holds no key to wrap a seed with (vouch.keys), so nobody could set an authenticator app up "+
+			"and everybody with a password would be shut out; give it a key first")
+}
+
 // addWithConfig is [configOf] over the other write that carries settings.
 func addWithConfig(req *app.TenantAddRequest) (*app.TenantAddRequest, error) {
 	if !req.HasConfig() {

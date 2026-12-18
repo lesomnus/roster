@@ -127,6 +127,9 @@ func TestTheLoginAppsOwnRoutesTakeNoRequestFromAnotherOrigin(t *testing.T) {
 			res = d.ask(t, b, http.MethodPost, "/session/continue?login_challenge=c1", "text/plain", `{}`, with)
 			x.Equal(http.StatusForbidden, res.StatusCode, "POST /session/continue, %s", name)
 
+			res = d.ask(t, b, http.MethodPost, "/session/enrol?login_challenge=c1", "text/plain", `{"kind":"totp"}`, with)
+			x.Equal(http.StatusForbidden, res.StatusCode, "POST /session/enrol, %s", name)
+
 			res = d.ask(t, b, http.MethodPost, "/again?login_challenge=c1", "text/plain", `{"kind":"totp","secret":"123456"}`, with)
 			x.Equal(http.StatusForbidden, res.StatusCode, "POST /again, %s", name)
 

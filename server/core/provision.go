@@ -211,6 +211,11 @@ func (s coreTenant) Provision(ctx context.Context, req *app.TenantProvisionReque
 	if err != nil {
 		return nil, err
 	}
+	// Asked here, as `Add` asks it: the row below is written past this
+	// layer's `Add`.
+	if err := s.maySecondFactor(add.GetConfig()); err != nil {
+		return nil, err
+	}
 
 	owner, err := s.owner(ctx, req, t)
 	if err != nil {

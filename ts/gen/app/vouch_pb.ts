@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/vouch.proto.
  */
 export const file_app_vouch: GenFile = /*@__PURE__*/
-  fileDesc("Cg9hcHAvdm91Y2gucHJvdG8SBnJvc3RlciJhCghWb3VjaFdobxIKCgJpZBgBIAEoDBIjCgZ0ZW5hbnQYBSABKAsyEy5yb3N0ZXIuVm91Y2hUZW5hbnQSDQoFYWxpYXMYAyABKAkSDwoHYWRkcmVzcxgEIAEoCUoECAIQAyIzCgtWb3VjaFRlbmFudBIMCgJpZBgBIAEoDEgAEg8KBWFsaWFzGAQgASgJSABCBQoDa2V5IncKClZvdWNoQ2xhaW0SDgoGdGVuYW50GAEgASgMEhAKCHByb3ZpZGVyGAIgASgJEg8KB3N1YmplY3QYAyABKAkSNgoSZGF0ZV9hdXRoZW50aWNhdGVkGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJfChJWb3VjaFZlcmlmeVJlcXVlc3QSHQoDd2hvGAEgASgLMhAucm9zdGVyLlZvdWNoV2hvEgwKBGtpbmQYCCABKAkSDgoGc2VjcmV0GAkgASgMEgwKBG5hbWUYBSABKAkihgEKC1ZvdWNoRmFjdG9yEgwKBGtpbmQYCCABKAkSDAoEbmFtZRgFIAEoCRIxCg1kYXRlX3VubG9ja2VkGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIVCg1jcmVkZW50aWFsX2lkGAkgASgJEhEKCWNoYWxsZW5nZRgKIAEoCSLFAQoTVm91Y2hWZXJpZnlSZXNwb25zZRIKCgJvaxgBIAEoCBIOCgZob2xkZXIYAiABKAwSDgoGdGVuYW50GAMgASgMEjEKDWRhdGVfdW5sb2NrZWQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCXNhdGlzZmllZBgKIAMoCRImCglhdmFpbGFibGUYCyADKAsyEy5yb3N0ZXIuVm91Y2hGYWN0b3ISFAoMY29udGludWF0aW9uGAwgASgJIlgKFFZvdWNoQ29udGludWVSZXF1ZXN0EhQKDGNvbnRpbnVhdGlvbhgBIAEoCRIMCgRraW5kGAggASgJEg4KBnNlY3JldBgJIAEoDBIMCgRuYW1lGAUgASgJIkYKFVZvdWNoQ29udGludWVSZXNwb25zZRItCgh2ZXJpZmllZBgBIAEoCzIbLnJvc3Rlci5Wb3VjaFZlcmlmeVJlc3BvbnNlIroBChRWb3VjaERlbGVnYXRlUmVxdWVzdBIdCgN3aG8YASABKAsyEC5yb3N0ZXIuVm91Y2hXaG8SDAoEa2luZBgIIAEoCRIOCgZzZWNyZXQYCSABKAwSFAoMY29udGludWF0aW9uGAwgASgJEgwKBG5hbWUYBSABKAkSDwoHbWV0aG9kcxgKIAMoCRIwCgxkYXRlX2V4cGlyZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIoYBChJWb3VjaEFjY2VwdFJlcXVlc3QSIQoFY2xhaW0YASABKAsyEi5yb3N0ZXIuVm91Y2hDbGFpbRIPCgdtZXRob2RzGAIgAygJEjAKDGRhdGVfZXhwaXJlZBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASCgoCYXQYBCABKAkizAEKFVZvdWNoRGVsZWdhdGVSZXNwb25zZRItCgh2ZXJpZmllZBgBIAEoCzIbLnJvc3Rlci5Wb3VjaFZlcmlmeVJlc3BvbnNlEg0KBXRva2VuGAogASgJEjAKDGRhdGVfZXhwaXJlZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEbGluaxgMIAEoCRI1ChFkYXRlX2xpbmtfZXhwaXJlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiYwoQVm91Y2hMaW5rUmVxdWVzdBIdCgN3aG8YASABKAsyEC5yb3N0ZXIuVm91Y2hXaG8SMAoMZGF0ZV9leHBpcmVkGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJUChFWb3VjaExpbmtSZXNwb25zZRINCgV0b2tlbhgBIAEoCRIwCgxkYXRlX2V4cGlyZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkcKFVZvdWNoTGVhdmVMaW5rUmVxdWVzdBIdCgN3aG8YASABKAsyEC5yb3N0ZXIuVm91Y2hXaG8SDwoHYWRkcmVzcxgCIAEoCSJqChZWb3VjaExlYXZlTGlua1Jlc3BvbnNlEg0KBXRva2VuGAEgASgJEg8KB2FkZHJlc3MYAiABKAkSMAoMZGF0ZV9leHBpcmVkGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIzChFWb3VjaExlYXZlUmVxdWVzdBINCgV0b2tlbhgBIAEoCRIPCgdjb25maXJtGAIgASgJImYKElZvdWNoUmVkZWVtUmVxdWVzdBINCgV0b2tlbhgBIAEoCRIPCgdtZXRob2RzGAogAygJEjAKDGRhdGVfZXhwaXJlZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAyswQKDFZvdWNoU2VydmljZRJBCgZWZXJpZnkSGi5yb3N0ZXIuVm91Y2hWZXJpZnlSZXF1ZXN0Ghsucm9zdGVyLlZvdWNoVmVyaWZ5UmVzcG9uc2USRwoIRGVsZWdhdGUSHC5yb3N0ZXIuVm91Y2hEZWxlZ2F0ZVJlcXVlc3QaHS5yb3N0ZXIuVm91Y2hEZWxlZ2F0ZVJlc3BvbnNlEjsKBExpbmsSGC5yb3N0ZXIuVm91Y2hMaW5rUmVxdWVzdBoZLnJvc3Rlci5Wb3VjaExpbmtSZXNwb25zZRJDCgZSZWRlZW0SGi5yb3N0ZXIuVm91Y2hSZWRlZW1SZXF1ZXN0Gh0ucm9zdGVyLlZvdWNoRGVsZWdhdGVSZXNwb25zZRJKCglMZWF2ZUxpbmsSHS5yb3N0ZXIuVm91Y2hMZWF2ZUxpbmtSZXF1ZXN0Gh4ucm9zdGVyLlZvdWNoTGVhdmVMaW5rUmVzcG9uc2USOwoFTGVhdmUSGS5yb3N0ZXIuVm91Y2hMZWF2ZVJlcXVlc3QaFy5yb3N0ZXIuTWVMZWF2ZVJlc3BvbnNlEkcKCENvbnRpbnVlEhwucm9zdGVyLlZvdWNoQ29udGludWVSZXF1ZXN0Gh0ucm9zdGVyLlZvdWNoQ29udGludWVSZXNwb25zZRJDCgZBY2NlcHQSGi5yb3N0ZXIuVm91Y2hBY2NlcHRSZXF1ZXN0Gh0ucm9zdGVyLlZvdWNoRGVsZWdhdGVSZXNwb25zZUImWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RykgMCCAJiCGVkaXRpb25zcOgH", [file_app_me, file_google_protobuf_timestamp]);
+  fileDesc("Cg9hcHAvdm91Y2gucHJvdG8SBnJvc3RlciJhCghWb3VjaFdobxIKCgJpZBgBIAEoDBIjCgZ0ZW5hbnQYBSABKAsyEy5yb3N0ZXIuVm91Y2hUZW5hbnQSDQoFYWxpYXMYAyABKAkSDwoHYWRkcmVzcxgEIAEoCUoECAIQAyIzCgtWb3VjaFRlbmFudBIMCgJpZBgBIAEoDEgAEg8KBWFsaWFzGAQgASgJSABCBQoDa2V5IncKClZvdWNoQ2xhaW0SDgoGdGVuYW50GAEgASgMEhAKCHByb3ZpZGVyGAIgASgJEg8KB3N1YmplY3QYAyABKAkSNgoSZGF0ZV9hdXRoZW50aWNhdGVkGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJfChJWb3VjaFZlcmlmeVJlcXVlc3QSHQoDd2hvGAEgASgLMhAucm9zdGVyLlZvdWNoV2hvEgwKBGtpbmQYCCABKAkSDgoGc2VjcmV0GAkgASgMEgwKBG5hbWUYBSABKAkihgEKC1ZvdWNoRmFjdG9yEgwKBGtpbmQYCCABKAkSDAoEbmFtZRgFIAEoCRIxCg1kYXRlX3VubG9ja2VkGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIVCg1jcmVkZW50aWFsX2lkGAkgASgJEhEKCWNoYWxsZW5nZRgKIAEoCSLUAQoTVm91Y2hWZXJpZnlSZXNwb25zZRIKCgJvaxgBIAEoCBIOCgZob2xkZXIYAiABKAwSDgoGdGVuYW50GAMgASgMEjEKDWRhdGVfdW5sb2NrZWQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCXNhdGlzZmllZBgKIAMoCRImCglhdmFpbGFibGUYCyADKAsyEy5yb3N0ZXIuVm91Y2hGYWN0b3ISFAoMY29udGludWF0aW9uGAwgASgJEg0KBWVucm9sGA0gAygJIlUKEVZvdWNoRW5yb2xSZXF1ZXN0EhQKDGNvbnRpbnVhdGlvbhgBIAEoCRIMCgRraW5kGAIgASgJEgwKBG5hbWUYAyABKAkSDgoGaXNzdWVyGAQgASgJIl4KElZvdWNoRW5yb2xSZXNwb25zZRIMCgRzZWVkGAEgASgJEgsKA3VyaRgCIAEoCRItCgh2ZXJpZmllZBgDIAEoCzIbLnJvc3Rlci5Wb3VjaFZlcmlmeVJlc3BvbnNlIlgKFFZvdWNoQ29udGludWVSZXF1ZXN0EhQKDGNvbnRpbnVhdGlvbhgBIAEoCRIMCgRraW5kGAggASgJEg4KBnNlY3JldBgJIAEoDBIMCgRuYW1lGAUgASgJIkYKFVZvdWNoQ29udGludWVSZXNwb25zZRItCgh2ZXJpZmllZBgBIAEoCzIbLnJvc3Rlci5Wb3VjaFZlcmlmeVJlc3BvbnNlIroBChRWb3VjaERlbGVnYXRlUmVxdWVzdBIdCgN3aG8YASABKAsyEC5yb3N0ZXIuVm91Y2hXaG8SDAoEa2luZBgIIAEoCRIOCgZzZWNyZXQYCSABKAwSFAoMY29udGludWF0aW9uGAwgASgJEgwKBG5hbWUYBSABKAkSDwoHbWV0aG9kcxgKIAMoCRIwCgxkYXRlX2V4cGlyZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIoYBChJWb3VjaEFjY2VwdFJlcXVlc3QSIQoFY2xhaW0YASABKAsyEi5yb3N0ZXIuVm91Y2hDbGFpbRIPCgdtZXRob2RzGAIgAygJEjAKDGRhdGVfZXhwaXJlZBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASCgoCYXQYBCABKAkizAEKFVZvdWNoRGVsZWdhdGVSZXNwb25zZRItCgh2ZXJpZmllZBgBIAEoCzIbLnJvc3Rlci5Wb3VjaFZlcmlmeVJlc3BvbnNlEg0KBXRva2VuGAogASgJEjAKDGRhdGVfZXhwaXJlZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEbGluaxgMIAEoCRI1ChFkYXRlX2xpbmtfZXhwaXJlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiYwoQVm91Y2hMaW5rUmVxdWVzdBIdCgN3aG8YASABKAsyEC5yb3N0ZXIuVm91Y2hXaG8SMAoMZGF0ZV9leHBpcmVkGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJUChFWb3VjaExpbmtSZXNwb25zZRINCgV0b2tlbhgBIAEoCRIwCgxkYXRlX2V4cGlyZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkcKFVZvdWNoTGVhdmVMaW5rUmVxdWVzdBIdCgN3aG8YASABKAsyEC5yb3N0ZXIuVm91Y2hXaG8SDwoHYWRkcmVzcxgCIAEoCSJqChZWb3VjaExlYXZlTGlua1Jlc3BvbnNlEg0KBXRva2VuGAEgASgJEg8KB2FkZHJlc3MYAiABKAkSMAoMZGF0ZV9leHBpcmVkGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIzChFWb3VjaExlYXZlUmVxdWVzdBINCgV0b2tlbhgBIAEoCRIPCgdjb25maXJtGAIgASgJImYKElZvdWNoUmVkZWVtUmVxdWVzdBINCgV0b2tlbhgBIAEoCRIPCgdtZXRob2RzGAogAygJEjAKDGRhdGVfZXhwaXJlZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAy8wQKDFZvdWNoU2VydmljZRJBCgZWZXJpZnkSGi5yb3N0ZXIuVm91Y2hWZXJpZnlSZXF1ZXN0Ghsucm9zdGVyLlZvdWNoVmVyaWZ5UmVzcG9uc2USRwoIRGVsZWdhdGUSHC5yb3N0ZXIuVm91Y2hEZWxlZ2F0ZVJlcXVlc3QaHS5yb3N0ZXIuVm91Y2hEZWxlZ2F0ZVJlc3BvbnNlEjsKBExpbmsSGC5yb3N0ZXIuVm91Y2hMaW5rUmVxdWVzdBoZLnJvc3Rlci5Wb3VjaExpbmtSZXNwb25zZRJDCgZSZWRlZW0SGi5yb3N0ZXIuVm91Y2hSZWRlZW1SZXF1ZXN0Gh0ucm9zdGVyLlZvdWNoRGVsZWdhdGVSZXNwb25zZRJKCglMZWF2ZUxpbmsSHS5yb3N0ZXIuVm91Y2hMZWF2ZUxpbmtSZXF1ZXN0Gh4ucm9zdGVyLlZvdWNoTGVhdmVMaW5rUmVzcG9uc2USOwoFTGVhdmUSGS5yb3N0ZXIuVm91Y2hMZWF2ZVJlcXVlc3QaFy5yb3N0ZXIuTWVMZWF2ZVJlc3BvbnNlEkcKCENvbnRpbnVlEhwucm9zdGVyLlZvdWNoQ29udGludWVSZXF1ZXN0Gh0ucm9zdGVyLlZvdWNoQ29udGludWVSZXNwb25zZRI+CgVFbnJvbBIZLnJvc3Rlci5Wb3VjaEVucm9sUmVxdWVzdBoaLnJvc3Rlci5Wb3VjaEVucm9sUmVzcG9uc2USQwoGQWNjZXB0Ehoucm9zdGVyLlZvdWNoQWNjZXB0UmVxdWVzdBodLnJvc3Rlci5Wb3VjaERlbGVnYXRlUmVzcG9uc2VCJlofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cpIDAggCYghlZGl0aW9uc3DoBw", [file_app_me, file_google_protobuf_timestamp]);
 
 /**
  * VouchWho names somebody in the words a sign-in form collects.
@@ -367,8 +367,9 @@ export type VouchVerifyResponse = Message<"roster.VouchVerifyResponse"> & {
   ok: boolean;
 
   /**
-   * Who it was, set only when `ok`. This is what the Login App puts in the
-   * subject of whatever it goes on to issue.
+   * Who it was, set wherever the secret matched: beside `ok`, half way, and
+   * with `satisfied` alone. Only beside `ok` is it who signed in; it is what
+   * the Login App puts in the subject of whatever it goes on to issue.
    *
    * @generated from field: bytes holder = 2;
    */
@@ -420,7 +421,11 @@ export type VouchVerifyResponse = Message<"roster.VouchVerifyResponse"> & {
    *
    * What is deliberately absent: how many are needed, which one to offer, and
    * what to call them. `len(satisfied)` and whether a continuation is set draw
-   * "step two of two" without roster claiming a total it does not own.
+   * "step two of two" without roster claiming a total it does not own. The one
+   * answer roster gives about how many is a tenant's word, held as `password`
+   * is: where it says a password is no way in on its own
+   * (`TenantConfig.second_factor`), an attempt a password began is not `ok`
+   * until a second factor is proved beside it -- see `enrol`.
    *
    * @generated from field: repeated string satisfied = 10;
    */
@@ -441,6 +446,23 @@ export type VouchVerifyResponse = Message<"roster.VouchVerifyResponse"> & {
    * @generated from field: string continuation = 12;
    */
   continuation: string;
+
+  /**
+   * What may be set up in this attempt to finish it: `totp`, an authenticator
+   * app, by [VouchService.Enrol] with the continuation beside this.
+   *
+   * Set only where its person's tenant says a password is no way in on its
+   * own (`TenantConfig.second_factor`), a password or a recovery link began
+   * the attempt, and they have no second factor to prove: so `available` is
+   * empty. Beside a continuation to a caller that asks as somebody; and with
+   * none to a caller that is nobody, as `satisfied` alone is said to one --
+   * there is no attempt to set one up in, and no `ok`. A door that does not
+   * know this field has nothing to offer, and says so; it fails closed, as it
+   * does for any attempt it cannot finish.
+   *
+   * @generated from field: repeated string enrol = 13;
+   */
+  enrol: string[];
 };
 
 /**
@@ -449,6 +471,86 @@ export type VouchVerifyResponse = Message<"roster.VouchVerifyResponse"> & {
  */
 export const VouchVerifyResponseSchema: GenMessage<VouchVerifyResponse> = /*@__PURE__*/
   messageDesc(file_app_vouch, 5);
+
+/**
+ * @generated from message roster.VouchEnrolRequest
+ */
+export type VouchEnrolRequest = Message<"roster.VouchEnrolRequest"> & {
+  /**
+   * What the last call answered with, beside `enrol`.
+   *
+   * @generated from field: string continuation = 1;
+   */
+  continuation: string;
+
+  /**
+   * "totp", and nothing else is taken.
+   *
+   * @generated from field: string kind = 2;
+   */
+  kind: string;
+
+  /**
+   * What they call it. Empty is the only one of its kind, which is what the
+   * pages send.
+   *
+   * @generated from field: string name = 3;
+   */
+  name: string;
+
+  /**
+   * What the authenticator app shows in its list, as
+   * `CredentialEnrolRequest.issuer`: the deployment's name. Empty is
+   * "roster".
+   *
+   * @generated from field: string issuer = 4;
+   */
+  issuer: string;
+};
+
+/**
+ * Describes the message roster.VouchEnrolRequest.
+ * Use `create(VouchEnrolRequestSchema)` to create a new message.
+ */
+export const VouchEnrolRequestSchema: GenMessage<VouchEnrolRequest> = /*@__PURE__*/
+  messageDesc(file_app_vouch, 6);
+
+/**
+ * @generated from message roster.VouchEnrolResponse
+ */
+export type VouchEnrolResponse = Message<"roster.VouchEnrolResponse"> & {
+  /**
+   * The seed, base32, uppercase and unpadded -- the only time it is readable.
+   * Empty where the attempt was refused.
+   *
+   * @generated from field: string seed = 1;
+   */
+  seed: string;
+
+  /**
+   * The same seed as an `otpauth://` URI, for a QR code.
+   *
+   * @generated from field: string uri = 2;
+   */
+  uri: string;
+
+  /**
+   * The attempt one step on: a new continuation whose `available` is the app
+   * just set up, so that `Continue` with its first code finishes the sign-in.
+   * `enrol` is not set on it. Where the attempt was refused, the `no` every
+   * dead continuation gets.
+   *
+   * @generated from field: roster.VouchVerifyResponse verified = 3;
+   */
+  verified?: VouchVerifyResponse | undefined;
+};
+
+/**
+ * Describes the message roster.VouchEnrolResponse.
+ * Use `create(VouchEnrolResponseSchema)` to create a new message.
+ */
+export const VouchEnrolResponseSchema: GenMessage<VouchEnrolResponse> = /*@__PURE__*/
+  messageDesc(file_app_vouch, 7);
 
 /**
  * @generated from message roster.VouchContinueRequest
@@ -484,7 +586,7 @@ export type VouchContinueRequest = Message<"roster.VouchContinueRequest"> & {
  * Use `create(VouchContinueRequestSchema)` to create a new message.
  */
 export const VouchContinueRequestSchema: GenMessage<VouchContinueRequest> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 6);
+  messageDesc(file_app_vouch, 8);
 
 /**
  * @generated from message roster.VouchContinueResponse
@@ -504,7 +606,7 @@ export type VouchContinueResponse = Message<"roster.VouchContinueResponse"> & {
  * Use `create(VouchContinueResponseSchema)` to create a new message.
  */
 export const VouchContinueResponseSchema: GenMessage<VouchContinueResponse> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 7);
+  messageDesc(file_app_vouch, 9);
 
 /**
  * @generated from message roster.VouchDelegateRequest
@@ -607,7 +709,7 @@ export type VouchDelegateRequest = Message<"roster.VouchDelegateRequest"> & {
  * Use `create(VouchDelegateRequestSchema)` to create a new message.
  */
 export const VouchDelegateRequestSchema: GenMessage<VouchDelegateRequest> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 8);
+  messageDesc(file_app_vouch, 10);
 
 /**
  * @generated from message roster.VouchAcceptRequest
@@ -685,7 +787,7 @@ export type VouchAcceptRequest = Message<"roster.VouchAcceptRequest"> & {
  * Use `create(VouchAcceptRequestSchema)` to create a new message.
  */
 export const VouchAcceptRequestSchema: GenMessage<VouchAcceptRequest> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 9);
+  messageDesc(file_app_vouch, 11);
 
 /**
  * @generated from message roster.VouchDelegateResponse
@@ -749,7 +851,7 @@ export type VouchDelegateResponse = Message<"roster.VouchDelegateResponse"> & {
  * Use `create(VouchDelegateResponseSchema)` to create a new message.
  */
 export const VouchDelegateResponseSchema: GenMessage<VouchDelegateResponse> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 10);
+  messageDesc(file_app_vouch, 12);
 
 /**
  * @generated from message roster.VouchLinkRequest
@@ -778,7 +880,7 @@ export type VouchLinkRequest = Message<"roster.VouchLinkRequest"> & {
  * Use `create(VouchLinkRequestSchema)` to create a new message.
  */
 export const VouchLinkRequestSchema: GenMessage<VouchLinkRequest> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 11);
+  messageDesc(file_app_vouch, 13);
 
 /**
  * @generated from message roster.VouchLinkResponse
@@ -806,7 +908,7 @@ export type VouchLinkResponse = Message<"roster.VouchLinkResponse"> & {
  * Use `create(VouchLinkResponseSchema)` to create a new message.
  */
 export const VouchLinkResponseSchema: GenMessage<VouchLinkResponse> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 12);
+  messageDesc(file_app_vouch, 14);
 
 /**
  * @generated from message roster.VouchLeaveLinkRequest
@@ -833,7 +935,7 @@ export type VouchLeaveLinkRequest = Message<"roster.VouchLeaveLinkRequest"> & {
  * Use `create(VouchLeaveLinkRequestSchema)` to create a new message.
  */
 export const VouchLeaveLinkRequestSchema: GenMessage<VouchLeaveLinkRequest> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 13);
+  messageDesc(file_app_vouch, 15);
 
 /**
  * @generated from message roster.VouchLeaveLinkResponse
@@ -865,7 +967,7 @@ export type VouchLeaveLinkResponse = Message<"roster.VouchLeaveLinkResponse"> & 
  * Use `create(VouchLeaveLinkResponseSchema)` to create a new message.
  */
 export const VouchLeaveLinkResponseSchema: GenMessage<VouchLeaveLinkResponse> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 14);
+  messageDesc(file_app_vouch, 16);
 
 /**
  * @generated from message roster.VouchLeaveRequest
@@ -892,7 +994,7 @@ export type VouchLeaveRequest = Message<"roster.VouchLeaveRequest"> & {
  * Use `create(VouchLeaveRequestSchema)` to create a new message.
  */
 export const VouchLeaveRequestSchema: GenMessage<VouchLeaveRequest> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 15);
+  messageDesc(file_app_vouch, 17);
 
 /**
  * @generated from message roster.VouchRedeemRequest
@@ -927,7 +1029,7 @@ export type VouchRedeemRequest = Message<"roster.VouchRedeemRequest"> & {
  * Use `create(VouchRedeemRequestSchema)` to create a new message.
  */
 export const VouchRedeemRequestSchema: GenMessage<VouchRedeemRequest> = /*@__PURE__*/
-  messageDesc(file_app_vouch, 16);
+  messageDesc(file_app_vouch, 18);
 
 /**
  * VouchService is how a secret is used without ever leaving the store.
@@ -1215,6 +1317,47 @@ export const VouchService: GenService<{
     methodKind: "unary";
     input: typeof VouchContinueRequestSchema;
     output: typeof VouchContinueResponseSchema;
+  },
+  /**
+   * Enrol sets an authenticator app up as a step of an attempt, where the
+   * person's tenant says a password is no way in on its own
+   * (`TenantConfig.second_factor`) and they have no second factor to prove.
+   *
+   * # What it takes, and who for
+   *
+   * A continuation, and no holder: the attempt is the person, as it is at
+   * `Continue`. It is resolved as `Continue` resolves one -- its caller, its
+   * lifetime -- and **spent**, whatever is answered. And it is taken only
+   * where the attempt, asked again now, would be answered `enrol`: the tenant
+   * says it, something that begins a sign-in is proved, no second factor is,
+   * and the person has **no confirmed factor**. Anything else is the `no` a
+   * dead continuation gets. Without that last condition a password alone could
+   * set up an app beside somebody's own and walk past it.
+   *
+   * # What it writes and answers
+   *
+   * The person's `totp`, unconfirmed, as `CredentialService.Enrol` writes one;
+   * an app of theirs of the same name nobody confirmed is replaced, so a set-up
+   * somebody left half way is not a second row. The seed and its `otpauth://`
+   * URI, once, and in `verified` a new continuation for the same attempt whose
+   * `available` is that one app: `Continue` with its first code confirms it and
+   * finishes the sign-in, and a wrong code spends the attempt and is counted
+   * where a wrong code always is.
+   *
+   * # Why it is a method of this service
+   *
+   * It is a step of an attempt, granted as `Continue` is granted, to whoever
+   * may call that: a front door. `CredentialService.Enrol` is the account page's
+   * and an administrator's, named by a reference and held to `mayReach`; this
+   * one names nobody and could not be. `kind` is `totp` alone: a security
+   * key's registration is a ceremony of its own, at the account page.
+   *
+   * @generated from rpc roster.VouchService.Enrol
+   */
+  enrol: {
+    methodKind: "unary";
+    input: typeof VouchEnrolRequestSchema;
+    output: typeof VouchEnrolResponseSchema;
   },
   /**
    * Accept mints for somebody a front door has **already** checked, and it is

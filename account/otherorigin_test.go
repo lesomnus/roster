@@ -92,7 +92,7 @@ func TestTheAppsOwnRoutesTakeNoRequestFromAnotherOrigin(t *testing.T) {
 	t.Run("nor is anything else that changes something", func(t *testing.T) {
 		x := require.New(t)
 
-		for _, path := range []string{"/verify", "/claim", "/prove", "/leave/link", "/ways?connection=example", "/recover", "/session", "/session/continue", "/leave", "/redeem", "/confirm"} {
+		for _, path := range []string{"/verify", "/claim", "/prove", "/leave/link", "/ways?connection=example", "/recover", "/session", "/session/continue", "/session/enrol", "/leave", "/redeem", "/confirm"} {
 			code, body := b.do(t, http.MethodPost, path, `{}`, from("same-site", "https://blog.contoso.test"))
 			x.Equal(http.StatusForbidden, code, "%s: %s", path, body)
 		}

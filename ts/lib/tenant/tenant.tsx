@@ -281,6 +281,21 @@ function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React
 					people with an address at one of this tenant&apos;s mail domains that names a connection sign in through
 					that connection only
 				</label>
+				{/*
+					Whether a password signs nobody in without a second factor
+					beside it (`TenantConfig.second_factor`): somebody with none sets
+					an authenticator app up in their sign-in. Off unless somebody
+					turns it on, and refused where the deployment holds no key.
+				*/}
+				<label className="check" title={ofFile('second_factor')}>
+					<input
+						type="checkbox"
+						name="second_factor"
+						defaultChecked={t.config?.secondFactor ?? false}
+						disabled={files('second_factor')}
+					/>
+					a password signs nobody in without a second factor
+				</label>
 				<Button ref={save} type="submit" disabled={update.state === 'pending' || !mayWrite}>
 					save
 				</Button>
@@ -323,6 +338,7 @@ function settled(was: TenantConfig | undefined, f: FormData, files: (key: string
 	if (!files('leave')) out.leave = f.get('leave') !== null
 	if (!files('enrol')) out.enrol = enrolOf(f.get('enrol'), out.enrol)
 	if (!files('routed_only')) out.routedOnly = f.get('routed_only') !== null
+	if (!files('second_factor')) out.secondFactor = f.get('second_factor') !== null
 
 	return out
 }
