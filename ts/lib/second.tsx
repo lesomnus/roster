@@ -1,5 +1,6 @@
 import { Button, Section } from '@lesomnus/nox'
 import { Field, Form } from '#lib/presentation.js'
+import { SetUp } from '#lib/setup.js'
 import React from 'react'
 
 /**
@@ -13,19 +14,80 @@ import React from 'react'
  *
  * One attempt per first form: a wrong code spends the continuation, so what
  * follows it is the first form again, where the lockout counts.
+ *
+ * # Somebody with nothing to prove yet
+ *
+ * Where the tenant says a password signs nobody in without a second factor
+ * and this person has none, the first answer offers nothing and says
+ * `enrol`. [onward] then asks `AuthService.Enrol` with it, and the form sets
+ * an authenticator app up in place of asking one: the code to scan, the seed,
+ * and the app's first code, which goes to `SignIn` as any code does and is
+ * answered the same. In the words `#lib/signin.tsx` says it with
+ * (`#lib/setup.tsx`), since one person meets both.
  */
 
 /** Left is what a first answer said is still to prove. */
 export interface Left {
 	continuation: string
 	available: { kind: string; name: string }[]
+
+	/** enrol is what may be set up to finish the attempt, beside nothing available. */
+	enrol: string[]
+
+	/**
+	 * setUp is the authenticator app `AuthService.Enrol` set up for this
+	 * attempt, whose first code finishes it: answered once, and kept nowhere
+	 * but here.
+	 */
+	setUp?: { seed: string; uri: string }
 }
 
 /** left is `AuthSignInResponse` as a page reads it: more to prove, or null for signed in. */
-export function left(v: { continuation: string; available: { kind: string; name: string }[] }): Left | null {
+export function left(v: { continuation: string; available: { kind: string; name: string }[]; enrol: string[] }): Left | null {
 	if (v.continuation === '') return null
 
-	return { continuation: v.continuation, available: v.available.map((f) => ({ kind: f.kind, name: f.name })) }
+	return {
+		continuation: v.continuation,
+		available: v.available.map((f) => ({ kind: f.kind, name: f.name })),
+		enrol: [...v.enrol],
+	}
+}
+
+/** Enrol is `AuthService.Enrol` as a console's client makes it. */
+export type Enrol = (req: { continuation: string; kind: string }) => Promise<{
+	seed: string
+	uri: string
+	available: { kind: string; name: string }[]
+	continuation: string
+}>
+
+/**
+ * onward is what the second form is drawn from, given what a first answer
+ * left: that, or where it offers nothing and an authenticator app may be set
+ * up, the app `enrol` sets up for it.
+ *
+ * Asked here, from the answer, and not from an effect: an effect may run
+ * twice, and the second would spend the attempt the first set up. A set-up
+ * refused, for whatever reason, is nothing to offer -- the sentence for a
+ * proof this page cannot ask for, and back.
+ */
+export async function onward(m: Left, enrol: Enrol): Promise<Left> {
+	if (m.available.length > 0 || !m.enrol.includes('totp')) return m
+
+	try {
+		const v = await enrol({ continuation: m.continuation, kind: 'totp' })
+		return {
+			continuation: v.continuation,
+			available: v.available.map((f) => ({ kind: f.kind, name: f.name })),
+			enrol: [],
+			setUp: { seed: v.seed, uri: v.uri },
+		}
+	} catch (e: unknown) {
+		// The page says only that it cannot ask; the reason goes where
+		// somebody developing this looks.
+		console.error('the set-up was refused:', e)
+		return { continuation: '', available: [], enrol: [] }
+	}
 }
 
 export function Second(props: {
@@ -55,15 +117,27 @@ export function Second(props: {
 		)
 	}
 
-	return (
-		<Form
-			onSubmit={(e) => {
-				e.preventDefault()
+	const submit = (e: React.FormEvent<HTMLFormElement>): void => {
+		e.preventDefault()
 
-				const f = new FormData(e.currentTarget)
-				props.proceed(totp.kind, totp.name, new TextEncoder().encode(String(f.get('code') ?? '').trim()))
-			}}
-		>
+		const f = new FormData(e.currentTarget)
+		props.proceed(totp.kind, totp.name, new TextEncoder().encode(String(f.get('code') ?? '').trim()))
+	}
+
+	// The app just set up: its code to scan and its seed, and its first code.
+	const setUp = props.left.setUp
+	if (setUp !== undefined) {
+		return (
+			<Form onSubmit={submit}>
+				<SetUp seed={setUp.seed} uri={setUp.uri} />
+				<Field label="code" name="code" inputMode="numeric" autoComplete="one-time-code" autoFocus />
+				<Button type="submit">continue</Button>
+			</Form>
+		)
+	}
+
+	return (
+		<Form onSubmit={submit}>
 			<p className="note">one more: a code from your authenticator app</p>
 			<Field label="code" name="code" inputMode="numeric" autoComplete="one-time-code" autoFocus />
 			<Button type="submit">sign in</Button>

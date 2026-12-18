@@ -2,6 +2,8 @@ package cmd_test
 
 import (
 	"context"
+	"encoding/base64"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -14,6 +16,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/lesomnus/payday/pdid"
+	"github.com/lesomnus/payday/pdtest"
 
 	"github.com/lesomnus/roster/cmd"
 	entcredential "github.com/lesomnus/roster/internal/ent/credential"
@@ -509,27 +512,357 @@ func TestADirectorysWordIsNotHeld(t *testing.T) {
 	x.NotEmpty(cookieIn(t, h))
 }
 
-// TestTheUserConsolesSignInLetsNobodyInOnAPasswordAloneWhereTheTenantSaysSo:
-// `AuthService/SignIn` answers the attempt it cannot finish as it answers
-// half way -- a continuation and nothing to offer -- and mints no session.
-func TestTheUserConsolesSignInLetsNobodyInOnAPasswordAloneWhereTheTenantSaysSo(t *testing.T) {
+// consoleBed is the user console's door at contoso, which says
+// `second_factor`, and `b.Who` with a password and nothing else.
+type consoleBed struct {
+	*keyedBuilt
+	ctx context.Context
+
+	// at is a call arriving at contoso's name, as a browser's does.
+	at    context.Context
+	auths app.AuthServiceClient
+}
+
+func newConsoleBed(t *testing.T, with func(*cmd.Config), methods ...string) *consoleBed {
+	t.Helper()
 	x := require.New(t)
-	b := keyedFor(t, func(c *cmd.Config) { c.SignIn.Enabled = true })
+
+	b := keyedFor(t, func(c *cmd.Config) {
+		c.SignIn.Enabled = true
+		if with != nil {
+			with(c)
+		}
+	}, methods...)
 	ctx := t.Context()
 
 	answersAt(t, b.Server, b.Contoso, "contoso.example")
 	x.NoError(setFor(ctx, b.Server, b.Who.Bytes(), heldPassword))
 	x.NoError(decides(t, b.Server, b.Contoso, app.TenantConfig_builder{SecondFactor: true}.Build()))
 
+	return &consoleBed{
+		keyedBuilt: b, ctx: ctx,
+		at:    metadata.NewOutgoingContext(ctx, arrivingAt(t, "contoso.example")),
+		auths: app.NewAuthServiceClient(b.Conn),
+	}
+}
+
+// signIn is a call to `AuthService/SignIn` at `at`, and the cookie it set,
+// empty where it set none.
+func (b *consoleBed) signIn(at context.Context, req *app.AuthSignInRequest) (*app.AuthSignInResponse, string, error) {
 	var h metadata.MD
-	at := metadata.NewOutgoingContext(ctx, arrivingAt(t, "contoso.example"))
-	res, err := app.NewAuthServiceClient(b.Conn).SignIn(at, app.AuthSignInRequest_builder{
-		Alias: "someone", Secret: []byte(heldPassword),
-	}.Build(), grpc.Header(&h))
+	res, err := b.auths.SignIn(at, req, grpc.Header(&h))
+
+	return res, cookieOf(h), err
+}
+
+// password is the first form: `b.Who`'s right password, at contoso's name.
+func (b *consoleBed) password(t *testing.T) *app.AuthSignInResponse {
+	t.Helper()
+	x := require.New(t)
+
+	res, cookie, err := b.signIn(b.at, app.AuthSignInRequest_builder{Alias: "someone", Secret: []byte(heldPassword)}.Build())
 	x.NoError(err)
+	x.Empty(cookie, "a session was minted on a password alone")
+
+	return res
+}
+
+// enrols is `AuthService/Enrol` at `at` with the attempt `handle` names.
+func (b *consoleBed) enrols(at context.Context, handle string) (*app.AuthEnrolResponse, error) {
+	return b.auths.Enrol(at, app.AuthEnrolRequest_builder{Continuation: handle, Kind: vouch.KindTotp}.Build())
+}
+
+// TestTheUserConsolesSignInLetsNobodyInOnAPasswordAloneWhereTheTenantSaysSo:
+// `AuthService/SignIn` answers the attempt it cannot finish as it answers
+// half way -- a continuation and nothing to offer -- with `enrol` `["totp"]`,
+// and mints no session. `AuthService/Enrol` with it answers a seed, an
+// address named by the tenant, and a new continuation whose one factor is
+// the app; the app's first code at `SignIn` sets the cookie and confirms it;
+// and the next sign-in is a password and then a code, with nothing to set
+// up.
+func TestTheUserConsolesSignInLetsNobodyInOnAPasswordAloneWhereTheTenantSaysSo(t *testing.T) {
+	x := require.New(t)
+	b := newConsoleBed(t, nil)
+
+	res := b.password(t)
 	x.NotEmpty(res.GetContinuation())
 	x.Empty(res.GetAvailable())
-	x.Empty(h.Get("set-cookie"), "a session was minted on a password alone")
+	x.Equal([]string{vouch.KindTotp}, res.GetEnrol())
+
+	set, err := b.enrols(b.at, res.GetContinuation())
+	x.NoError(err)
+	x.NotEmpty(set.GetSeed())
+	x.Contains(set.GetUri(), "otpauth://totp/")
+	// contoso has no name here, so it is its alias that the app shows.
+	x.Contains(set.GetUri(), "issuer=contoso")
+	x.NotEmpty(set.GetContinuation())
+	x.NotEqual(res.GetContinuation(), set.GetContinuation(), "the attempt was not spent")
+	x.Len(set.GetAvailable(), 1)
+	x.Equal(vouch.KindTotp, set.GetAvailable()[0].GetKind())
+
+	// The code before this one, which the drift window takes, so that the
+	// next sign-in's is not a replay of it.
+	seed := seedOf(t, set.GetSeed())
+	done, cookie, err := b.signIn(b.at, app.AuthSignInRequest_builder{
+		Continuation: set.GetContinuation(),
+		Kind:         vouch.KindTotp,
+		Name:         set.GetAvailable()[0].GetName(),
+		Secret:       []byte(vouchtest.CodeBefore(seed)),
+	}.Build())
+	x.NoError(err)
+	x.NotEmpty(cookie, "the first code did not finish the sign-in")
+	x.Empty(done.GetContinuation())
+
+	v, err := b.Ungated.Holder().SignsIn(b.ctx, app.HolderSignsInRequest_builder{
+		Ref: app.HolderRef_builder{Id: b.Who.Bytes()}.Build(),
+	}.Build())
+	x.NoError(err)
+	apps := 0
+	for _, c := range v.GetCredentials() {
+		if c.GetKind() == vouch.KindTotp {
+			apps++
+			x.False(c.GetUnconfirmed(), "the app set up at the user console is not confirmed")
+		}
+	}
+	x.Equal(1, apps)
+
+	t.Run("and the next sign-in is a password and then a code", func(t *testing.T) {
+		x := require.New(t)
+
+		next := b.password(t)
+		x.NotEmpty(next.GetContinuation())
+		x.Empty(next.GetEnrol(), "somebody with an app was asked to set one up again")
+		x.Len(next.GetAvailable(), 1)
+		x.Equal(vouch.KindTotp, next.GetAvailable()[0].GetKind())
+
+		_, cookie, err := b.signIn(b.at, app.AuthSignInRequest_builder{
+			Continuation: next.GetContinuation(),
+			Kind:         vouch.KindTotp,
+			Secret:       []byte(vouch.CodeAt(seed, time.Now().Unix()/30)),
+		}.Build())
+		x.NoError(err)
+		x.NotEmpty(cookie)
+	})
+}
+
+// TestAWrongFirstCodeAtTheUserConsoleSetsNoCookieAndSpendsTheAttempt: a wrong
+// first code after `AuthService/Enrol` is the `no` a wrong code gets, sets no
+// cookie, spends the attempt, and is counted on the password, where a wrong
+// code at the user console's second form is.
+func TestAWrongFirstCodeAtTheUserConsoleSetsNoCookieAndSpendsTheAttempt(t *testing.T) {
+	x := require.New(t)
+	b := newConsoleBed(t, nil)
+
+	set, err := b.enrols(b.at, b.password(t).GetContinuation())
+	x.NoError(err)
+	seed := seedOf(t, set.GetSeed())
+
+	_, cookie, err := b.signIn(b.at, app.AuthSignInRequest_builder{
+		Continuation: set.GetContinuation(), Kind: vouch.KindTotp, Secret: []byte(wrongCode(seed)),
+	}.Build())
+	x.Equal(codes.Unauthenticated, status.Code(err), "%v", err)
+	x.Empty(cookie, "a wrong first code set a cookie")
+
+	failures, err := b.Ent.Credential.Query().Where(
+		entcredential.Kind(vouch.KindPassword),
+		entcredential.DateErasedIsNil(),
+		entcredential.HasHolderWith(entholder.Id(b.Who.Uuid())),
+	).Only(b.ctx)
+	x.NoError(err)
+	x.EqualValues(1, failures.Failures, "a wrong first code was not counted where a wrong code is")
+
+	_, cookie, err = b.signIn(b.at, app.AuthSignInRequest_builder{
+		Continuation: set.GetContinuation(), Kind: vouch.KindTotp,
+		Secret: []byte(vouch.CodeAt(seed, time.Now().Unix()/30)),
+	}.Build())
+	x.Equal(codes.Unauthenticated, status.Code(err), "an attempt a wrong code spent was finished: %v", err)
+	x.Empty(cookie)
+}
+
+// TestTheUserConsolesSetUpIsRefusedAsADeadAttemptIs: `AuthService/Enrol` is
+// the `no` a wrong password gets, and sets nothing up, for somebody whose own
+// app is outstanding, for an attempt begun at another tenant's name, for one
+// a key was issued, and for one already spent; and a kind that is not `totp`
+// is `InvalidArgument`, as `Vouch.Enrol` answers it.
+func TestTheUserConsolesSetUpIsRefusedAsADeadAttemptIs(t *testing.T) {
+	refused := func(t *testing.T, res *app.AuthEnrolResponse, err error) {
+		t.Helper()
+		x := require.New(t)
+
+		x.Equal(codes.Unauthenticated, status.Code(err), "%v", err)
+		x.Empty(res.GetSeed(), "a seed was answered for an attempt that is not this rule's")
+	}
+	totps := func(t *testing.T, b *consoleBed) int {
+		t.Helper()
+
+		n, err := b.Ent.Credential.Query().Where(
+			entcredential.Kind(vouch.KindTotp),
+			entcredential.DateErasedIsNil(),
+			entcredential.HasHolderWith(entholder.Id(b.Who.Uuid())),
+		).Count(b.ctx)
+		require.NoError(t, err)
+
+		return n
+	}
+
+	t.Run("for somebody whose own app is outstanding", func(t *testing.T) {
+		x := require.New(t)
+		b := newConsoleBed(t, nil)
+		seed := enrolled(t, b.ctx, b.Ungated.Credential(), b.keyed(t), b.Who)
+
+		first := b.password(t)
+		x.Empty(first.GetEnrol())
+		x.Len(first.GetAvailable(), 1)
+
+		res, err := b.enrols(b.at, first.GetContinuation())
+		refused(t, res, err)
+		x.Equal(1, totps(t, b), "a password alone set up an app beside somebody's own")
+
+		// And the attempt is spent: the app they have does not finish it.
+		_, cookie, err := b.signIn(b.at, app.AuthSignInRequest_builder{
+			Continuation: first.GetContinuation(), Kind: vouch.KindTotp,
+			Secret: []byte(vouch.CodeAt(seed, time.Now().Unix()/30)),
+		}.Build())
+		x.Equal(codes.Unauthenticated, status.Code(err), "%v", err)
+		x.Empty(cookie)
+	})
+
+	t.Run("for an attempt begun at another tenant's name", func(t *testing.T) {
+		b := newConsoleBed(t, nil)
+		fabrikam := add(t, b.ctx, b.Server, "fabrikam")
+		answersAt(t, b.Server, fabrikam, "fabrikam.example")
+
+		res, err := b.enrols(metadata.NewOutgoingContext(b.ctx, arrivingAt(t, "fabrikam.example")), b.password(t).GetContinuation())
+		refused(t, res, err)
+		require.Zero(t, totps(t, b))
+	})
+
+	t.Run("for an attempt a key was issued", func(t *testing.T) {
+		x := require.New(t)
+		b := newConsoleBed(t, nil, delegate)
+
+		// A front door's first form: `Delegate`'s continuation, issued to the
+		// key that asked, which is not this door.
+		theirs, err := app.NewVouchServiceClient(b.Conn).Delegate(bearing(b.ctx, b.Token), app.VouchDelegateRequest_builder{
+			Who:     app.VouchWho_builder{Id: b.Who.Bytes()}.Build(),
+			Secret:  []byte(heldPassword),
+			Methods: []string{delegate},
+		}.Build())
+		x.NoError(err)
+		asksForAnApp(t, theirs.GetVerified(), vouch.KindPassword)
+
+		res, err := b.enrols(b.at, theirs.GetVerified().GetContinuation())
+		refused(t, res, err)
+		x.Zero(totps(t, b))
+	})
+
+	t.Run("for an attempt already spent", func(t *testing.T) {
+		x := require.New(t)
+		b := newConsoleBed(t, nil)
+		handle := b.password(t).GetContinuation()
+
+		_, err := b.enrols(b.at, handle)
+		x.NoError(err)
+
+		res, err := b.enrols(b.at, handle)
+		refused(t, res, err)
+		x.Equal(1, totps(t, b))
+	})
+
+	t.Run("for a kind that is not an authenticator app", func(t *testing.T) {
+		x := require.New(t)
+		b := newConsoleBed(t, nil)
+		handle := b.password(t).GetContinuation()
+
+		for _, kind := range []string{vouch.KindWebAuthn, vouch.KindPassword, ""} {
+			_, err := b.auths.Enrol(b.at, app.AuthEnrolRequest_builder{Continuation: handle, Kind: kind}.Build())
+			x.Equal(codes.InvalidArgument, status.Code(err), "%q: %v", kind, err)
+		}
+		x.Zero(totps(t, b))
+	})
+}
+
+// TestTheConsolesSetUpIsServedAndCountedAsItsSignInIs: `AuthService/Enrol`
+// needs no credential, as `AuthService/SignIn` does not, and what it begins
+// is counted by the deployment's own lockout, as `SignIn` is: where the
+// deployment closes an account at the first wrong answer, a wrong first code
+// after a set-up closes it, and the right password is refused after it.
+func TestTheConsolesSetUpIsServedAndCountedAsItsSignInIs(t *testing.T) {
+	x := require.New(t)
+
+	x.True(cmd.Public(app.AuthService_SignIn_FullMethodName))
+	x.Equal(cmd.Public(app.AuthService_SignIn_FullMethodName), cmd.Public(app.AuthService_Enrol_FullMethodName),
+		"the set-up is served to somebody signing in otherwise than the sign-in is")
+
+	b := newConsoleBed(t, func(c *cmd.Config) {
+		c.Vouch.Lockout = cmd.LockoutConfig{Failures: 1, For: time.Hour}
+	})
+
+	// A call with no credential at all, as a browser's first is.
+	set, err := b.enrols(b.at, b.password(t).GetContinuation())
+	x.NoError(err)
+
+	_, _, err = b.signIn(b.at, app.AuthSignInRequest_builder{
+		Continuation: set.GetContinuation(), Kind: vouch.KindTotp, Secret: []byte(wrongCode(seedOf(t, set.GetSeed()))),
+	}.Build())
+	x.Equal(codes.Unauthenticated, status.Code(err), "%v", err)
+
+	_, cookie, err := b.signIn(b.at, app.AuthSignInRequest_builder{Alias: "someone", Secret: []byte(heldPassword)}.Build())
+	x.Equal(codes.Unauthenticated, status.Code(err),
+		"a wrong first code did not close the account at the deployment's number: %v", err)
+	x.Empty(cookie)
+}
+
+// TestAnOperatorIsHeldWhereTheirOwnPlaneSaysSo: `roster control tenant
+// update` writes `config.second_factor` on the control plane's own tenant,
+// and from then on the operator, with a password and nothing else, is not
+// signed in at the admin console on it alone: `AuthService/SignIn` answers
+// `enrol`, `AuthService/Enrol` sets an authenticator app up, and its first
+// code sets the cookie, as at any tenant's console.
+func TestAnOperatorIsHeldWhereTheirOwnPlaneSaysSo(t *testing.T) {
+	x := require.New(t)
+
+	s, c, out := adminDeployment(t, func(c *cmd.Config) {
+		c.Vouch.Keys = []string{"one:" + base64.StdEncoding.EncodeToString(freshKey(t))}
+	})
+	password := passwordFrom(t, out)
+	c.Client.As = "admin" // who `init` made, named at the box (#284)
+
+	own, err := s.Control.Ent.Tenant.Query().Only(t.Context())
+	x.NoError(err)
+	said, err := entities(t, &c, "control", "tenant", "update", "@"+own.Alias, fmt.Sprintf(
+		`{"date_updated":%q,"config":{"second_factor":true}}`, own.DateUpdated.UTC().Format(time.RFC3339Nano)))
+	x.NoError(err, said)
+
+	g, err := s.GrpcAdmin(t.Context(), c)
+	x.NoError(err)
+	auth := app.NewAuthServiceClient(pdtest.Serve(t, g))
+	signIn := func(req *app.AuthSignInRequest) (*app.AuthSignInResponse, string, error) {
+		var h metadata.MD
+		res, err := auth.SignIn(t.Context(), req, grpc.Header(&h))
+
+		return res, cookieOf(h), err
+	}
+
+	first, cookie, err := signIn(app.AuthSignInRequest_builder{Alias: "admin", Secret: []byte(password)}.Build())
+	x.NoError(err)
+	x.Empty(cookie, "an operator was signed in on a password alone where their plane says it is not enough")
+	x.Empty(first.GetAvailable())
+	x.Equal([]string{vouch.KindTotp}, first.GetEnrol())
+
+	set, err := auth.Enrol(t.Context(), app.AuthEnrolRequest_builder{Continuation: first.GetContinuation(), Kind: vouch.KindTotp}.Build())
+	x.NoError(err)
+	x.Contains(set.GetUri(), "otpauth://totp/")
+	x.Len(set.GetAvailable(), 1)
+
+	done, cookie, err := signIn(app.AuthSignInRequest_builder{
+		Continuation: set.GetContinuation(),
+		Kind:         vouch.KindTotp,
+		Secret:       []byte(vouch.CodeAt(seedOf(t, set.GetSeed()), time.Now().Unix()/30)),
+	}.Build())
+	x.NoError(err)
+	x.Empty(done.GetContinuation())
+	x.NotEmpty(cookie, "the first code did not sign the operator in")
 }
 
 // TestTurningTheSecondFactorOnNeedsAKey: with no `vouch.keys`, every write

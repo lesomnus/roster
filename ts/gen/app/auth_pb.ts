@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/auth.proto.
  */
 export const file_app_auth: GenFile = /*@__PURE__*/
-  fileDesc("Cg5hcHAvYXV0aC5wcm90bxIGcm9zdGVyIpMBChFBdXRoU2lnbkluUmVxdWVzdBINCgVhbGlhcxgBIAEoCRIPCgdhZGRyZXNzGBAgASgJEgwKBGxpbmsYAyABKAkSFAoMY29udGludWF0aW9uGAwgASgJEgwKBGtpbmQYCCABKAkSDAoEbmFtZRgFIAEoCRIOCgZzZWNyZXQYCSABKAxKBAgCEANSCHBhc3N3b3JkIlIKEkF1dGhTaWduSW5SZXNwb25zZRImCglhdmFpbGFibGUYCyADKAsyEy5yb3N0ZXIuVm91Y2hGYWN0b3ISFAoMY29udGludWF0aW9uGAwgASgJIhQKEkF1dGhTaWduT3V0UmVxdWVzdCIVChNBdXRoU2lnbk91dFJlc3BvbnNlIhIKEEF1dGhXaGljaFJlcXVlc3QiJQoRQXV0aFdoaWNoUmVzcG9uc2USEAoIaWRlbnRpdHkYASABKAkiEwoRQXV0aE9mZmVyc1JlcXVlc3QiaQoSQXV0aE9mZmVyc1Jlc3BvbnNlEhAKCHBhc3N3b3JkGAEgASgIEi0KCXByb3ZpZGVycxgCIAMoCzIaLnJvc3Rlci5BdXRoT2ZmZXJzUHJvdmlkZXISEgoKZnJvbnRfZG9vchgDIAEoCSIyChJBdXRoT2ZmZXJzUHJvdmlkZXISDAoEbmFtZRgBIAEoCRIOCgZpc3N1ZXIYAiABKAkykQIKC0F1dGhTZXJ2aWNlEj8KBlNpZ25JbhIZLnJvc3Rlci5BdXRoU2lnbkluUmVxdWVzdBoaLnJvc3Rlci5BdXRoU2lnbkluUmVzcG9uc2USQgoHU2lnbk91dBIaLnJvc3Rlci5BdXRoU2lnbk91dFJlcXVlc3QaGy5yb3N0ZXIuQXV0aFNpZ25PdXRSZXNwb25zZRI/CgZPZmZlcnMSGS5yb3N0ZXIuQXV0aE9mZmVyc1JlcXVlc3QaGi5yb3N0ZXIuQXV0aE9mZmVyc1Jlc3BvbnNlEjwKBVdoaWNoEhgucm9zdGVyLkF1dGhXaGljaFJlcXVlc3QaGS5yb3N0ZXIuQXV0aFdoaWNoUmVzcG9uc2VCJlofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cpIDAggCYghlZGl0aW9uc3DoBw", [file_app_vouch]);
+  fileDesc("Cg5hcHAvYXV0aC5wcm90bxIGcm9zdGVyIpMBChFBdXRoU2lnbkluUmVxdWVzdBINCgVhbGlhcxgBIAEoCRIPCgdhZGRyZXNzGBAgASgJEgwKBGxpbmsYAyABKAkSFAoMY29udGludWF0aW9uGAwgASgJEgwKBGtpbmQYCCABKAkSDAoEbmFtZRgFIAEoCRIOCgZzZWNyZXQYCSABKAxKBAgCEANSCHBhc3N3b3JkImEKEkF1dGhTaWduSW5SZXNwb25zZRImCglhdmFpbGFibGUYCyADKAsyEy5yb3N0ZXIuVm91Y2hGYWN0b3ISFAoMY29udGludWF0aW9uGAwgASgJEg0KBWVucm9sGA0gAygJIjYKEEF1dGhFbnJvbFJlcXVlc3QSFAoMY29udGludWF0aW9uGAwgASgJEgwKBGtpbmQYCCABKAkibAoRQXV0aEVucm9sUmVzcG9uc2USDAoEc2VlZBgBIAEoCRILCgN1cmkYAiABKAkSJgoJYXZhaWxhYmxlGAsgAygLMhMucm9zdGVyLlZvdWNoRmFjdG9yEhQKDGNvbnRpbnVhdGlvbhgMIAEoCSIUChJBdXRoU2lnbk91dFJlcXVlc3QiFQoTQXV0aFNpZ25PdXRSZXNwb25zZSISChBBdXRoV2hpY2hSZXF1ZXN0IiUKEUF1dGhXaGljaFJlc3BvbnNlEhAKCGlkZW50aXR5GAEgASgJIhMKEUF1dGhPZmZlcnNSZXF1ZXN0ImkKEkF1dGhPZmZlcnNSZXNwb25zZRIQCghwYXNzd29yZBgBIAEoCBItCglwcm92aWRlcnMYAiADKAsyGi5yb3N0ZXIuQXV0aE9mZmVyc1Byb3ZpZGVyEhIKCmZyb250X2Rvb3IYAyABKAkiMgoSQXV0aE9mZmVyc1Byb3ZpZGVyEgwKBG5hbWUYASABKAkSDgoGaXNzdWVyGAIgASgJMs8CCgtBdXRoU2VydmljZRI/CgZTaWduSW4SGS5yb3N0ZXIuQXV0aFNpZ25JblJlcXVlc3QaGi5yb3N0ZXIuQXV0aFNpZ25JblJlc3BvbnNlEjwKBUVucm9sEhgucm9zdGVyLkF1dGhFbnJvbFJlcXVlc3QaGS5yb3N0ZXIuQXV0aEVucm9sUmVzcG9uc2USQgoHU2lnbk91dBIaLnJvc3Rlci5BdXRoU2lnbk91dFJlcXVlc3QaGy5yb3N0ZXIuQXV0aFNpZ25PdXRSZXNwb25zZRI/CgZPZmZlcnMSGS5yb3N0ZXIuQXV0aE9mZmVyc1JlcXVlc3QaGi5yb3N0ZXIuQXV0aE9mZmVyc1Jlc3BvbnNlEjwKBVdoaWNoEhgucm9zdGVyLkF1dGhXaGljaFJlcXVlc3QaGS5yb3N0ZXIuQXV0aFdoaWNoUmVzcG9uc2VCJlofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cpIDAggCYghlZGl0aW9uc3DoBw", [file_app_vouch]);
 
 /**
  * @generated from message roster.AuthSignInRequest
@@ -159,6 +159,18 @@ export type AuthSignInResponse = Message<"roster.AuthSignInResponse"> & {
    * @generated from field: string continuation = 12;
    */
   continuation: string;
+
+  /**
+   * What may be set up to finish the attempt, beside an empty `available`:
+   * `["totp"]` where the tenant says a password signs nobody in without a
+   * second factor and this person has none. `Enrol` with the continuation
+   * sets it up.
+   *
+   * `Vouch.Verify`'s field by its own name and number, as the two above are.
+   *
+   * @generated from field: repeated string enrol = 13;
+   */
+  enrol: string[];
 };
 
 /**
@@ -167,6 +179,77 @@ export type AuthSignInResponse = Message<"roster.AuthSignInResponse"> & {
  */
 export const AuthSignInResponseSchema: GenMessage<AuthSignInResponse> = /*@__PURE__*/
   messageDesc(file_app_auth, 1);
+
+/**
+ * @generated from message roster.AuthEnrolRequest
+ */
+export type AuthEnrolRequest = Message<"roster.AuthEnrolRequest"> & {
+  /**
+   * What `SignIn` answered, beside `enrol`.
+   *
+   * @generated from field: string continuation = 12;
+   */
+  continuation: string;
+
+  /**
+   * "totp", and nothing else is taken.
+   *
+   * No `name`: this is the person's only authenticator app. And no `issuer`:
+   * what the app shows in its list is the tenant's name, or its alias where
+   * it has none, read where the door is.
+   *
+   * @generated from field: string kind = 8;
+   */
+  kind: string;
+};
+
+/**
+ * Describes the message roster.AuthEnrolRequest.
+ * Use `create(AuthEnrolRequestSchema)` to create a new message.
+ */
+export const AuthEnrolRequestSchema: GenMessage<AuthEnrolRequest> = /*@__PURE__*/
+  messageDesc(file_app_auth, 2);
+
+/**
+ * @generated from message roster.AuthEnrolResponse
+ */
+export type AuthEnrolResponse = Message<"roster.AuthEnrolResponse"> & {
+  /**
+   * The seed, base32, uppercase and unpadded -- the only time it is readable.
+   *
+   * @generated from field: string seed = 1;
+   */
+  seed: string;
+
+  /**
+   * The same seed as an `otpauth://` URI, for a QR code the page makes
+   * itself.
+   *
+   * @generated from field: string uri = 2;
+   */
+  uri: string;
+
+  /**
+   * The attempt one step on: its one factor the app just set up, and the
+   * continuation its first code goes to `SignIn` with. By `SignIn`'s names
+   * and numbers.
+   *
+   * @generated from field: repeated roster.VouchFactor available = 11;
+   */
+  available: VouchFactor[];
+
+  /**
+   * @generated from field: string continuation = 12;
+   */
+  continuation: string;
+};
+
+/**
+ * Describes the message roster.AuthEnrolResponse.
+ * Use `create(AuthEnrolResponseSchema)` to create a new message.
+ */
+export const AuthEnrolResponseSchema: GenMessage<AuthEnrolResponse> = /*@__PURE__*/
+  messageDesc(file_app_auth, 3);
 
 /**
  * @generated from message roster.AuthSignOutRequest
@@ -179,7 +262,7 @@ export type AuthSignOutRequest = Message<"roster.AuthSignOutRequest"> & {
  * Use `create(AuthSignOutRequestSchema)` to create a new message.
  */
 export const AuthSignOutRequestSchema: GenMessage<AuthSignOutRequest> = /*@__PURE__*/
-  messageDesc(file_app_auth, 2);
+  messageDesc(file_app_auth, 4);
 
 /**
  * @generated from message roster.AuthSignOutResponse
@@ -192,7 +275,7 @@ export type AuthSignOutResponse = Message<"roster.AuthSignOutResponse"> & {
  * Use `create(AuthSignOutResponseSchema)` to create a new message.
  */
 export const AuthSignOutResponseSchema: GenMessage<AuthSignOutResponse> = /*@__PURE__*/
-  messageDesc(file_app_auth, 3);
+  messageDesc(file_app_auth, 5);
 
 /**
  * @generated from message roster.AuthWhichRequest
@@ -205,7 +288,7 @@ export type AuthWhichRequest = Message<"roster.AuthWhichRequest"> & {
  * Use `create(AuthWhichRequestSchema)` to create a new message.
  */
 export const AuthWhichRequestSchema: GenMessage<AuthWhichRequest> = /*@__PURE__*/
-  messageDesc(file_app_auth, 4);
+  messageDesc(file_app_auth, 6);
 
 /**
  * @generated from message roster.AuthWhichResponse
@@ -225,7 +308,7 @@ export type AuthWhichResponse = Message<"roster.AuthWhichResponse"> & {
  * Use `create(AuthWhichResponseSchema)` to create a new message.
  */
 export const AuthWhichResponseSchema: GenMessage<AuthWhichResponse> = /*@__PURE__*/
-  messageDesc(file_app_auth, 5);
+  messageDesc(file_app_auth, 7);
 
 /**
  * AuthOffersRequest is empty for the reason [AuthSignInRequest] has no tenant
@@ -242,7 +325,7 @@ export type AuthOffersRequest = Message<"roster.AuthOffersRequest"> & {
  * Use `create(AuthOffersRequestSchema)` to create a new message.
  */
 export const AuthOffersRequestSchema: GenMessage<AuthOffersRequest> = /*@__PURE__*/
-  messageDesc(file_app_auth, 6);
+  messageDesc(file_app_auth, 8);
 
 /**
  * @generated from message roster.AuthOffersResponse
@@ -295,7 +378,7 @@ export type AuthOffersResponse = Message<"roster.AuthOffersResponse"> & {
  * Use `create(AuthOffersResponseSchema)` to create a new message.
  */
 export const AuthOffersResponseSchema: GenMessage<AuthOffersResponse> = /*@__PURE__*/
-  messageDesc(file_app_auth, 7);
+  messageDesc(file_app_auth, 9);
 
 /**
  * AuthOffersProvider is one directory a tenant's people arrive through, as a
@@ -325,7 +408,7 @@ export type AuthOffersProvider = Message<"roster.AuthOffersProvider"> & {
  * Use `create(AuthOffersProviderSchema)` to create a new message.
  */
 export const AuthOffersProviderSchema: GenMessage<AuthOffersProvider> = /*@__PURE__*/
-  messageDesc(file_app_auth, 8);
+  messageDesc(file_app_auth, 10);
 
 /**
  * AuthService is how an operator gets a credential, and gives it up.
@@ -415,12 +498,15 @@ export const AuthOffersProviderSchema: GenMessage<AuthOffersProvider> = /*@__PUR
  * deployment that keeps names apart by network puts in front.
  *
  * And `SignIn` is served without a credential, which it has to be -- that is
- * what is being asked for -- as is `Offers`, which a page asks one step earlier
- * to know what to draw. Both are served to a browser whose cookie names a
- * session this server has forgotten, too: a caller with a dead credential is
- * exactly who asks how to sign in, and refusing them there was a page that
- * could not learn what to draw and drew a form that could not work (#70; the
- * rule is payday's, `auth.Public`). What being public costs is the same thing
+ * what is being asked for -- as is `Enrol`, its step for somebody whose tenant
+ * asks for an authenticator app they have not set up, which takes an attempt
+ * this door answered to whoever proved a password at it and is spent at that
+ * door alone; and `Offers`, which a page asks one step earlier to know what to
+ * draw. All three are served to a browser whose cookie names a session this
+ * server has forgotten, too: a caller with a dead credential is exactly who
+ * asks how to sign in, and who sets up what signing in asks of them; and
+ * refusing them there was a page that could not learn what to draw and drew a
+ * form that could not work (#70; the rule is payday's, `auth.Public`). What being public costs is the same thing
  * an HTTP `/session` cost: anybody who reaches the port may guess passwords,
  * and the rate limit counts per tenant off a frame a public call has none of.
  * The answers are the lockout in `server/vouch`, the control listener being
@@ -451,12 +537,60 @@ export const AuthService: GenService<{
    * App, the account app, an LDAP bind -- and roster's own let somebody with
    * an authenticator app in on the password alone (#275).
    *
+   * # Somebody with none, where the tenant asks for one
+   *
+   * A tenant that says a password signs nobody in on its own
+   * (`TenantConfig.second_factor`, #760) has `Vouch.Verify` answer somebody
+   * with no second factor half way, with nothing available and `enrol`
+   * `["totp"]`. No cookie: `Enrol` sets the app up as a step of that attempt,
+   * and its first code, here with the continuation `Enrol` answered, is what
+   * ends in the session.
+   *
    * @generated from rpc roster.AuthService.SignIn
    */
   signIn: {
     methodKind: "unary";
     input: typeof AuthSignInRequestSchema;
     output: typeof AuthSignInResponseSchema;
+  },
+  /**
+   * Enrol sets an authenticator app up as a step of a sign-in this door
+   * began, where the person's tenant says a password is no way in on its own
+   * (`TenantConfig.second_factor`) and they have no second factor to prove.
+   *
+   * `SignIn` is to `Vouch.Verify` and `Continue` what this is to
+   * `Vouch.Enrol`: the same step, at roster's own door. It takes the
+   * continuation a first answer carried beside `enrol`, and answers the app's
+   * seed and `otpauth://` address once, beside a new continuation whose one
+   * factor is that app. Its first code goes to `SignIn` with that
+   * continuation, as any second proof does, and is answered the session.
+   *
+   * # Why a method and not a field
+   *
+   * `link` and `continuation` are fields of `SignIn` because each is one more
+   * proof spent by the verb that spends proofs, and every way of asking ends
+   * in what `SignIn` answers: a cookie, or what is left. This ends in neither.
+   * It answers a seed, which `SignIn` never does, and sets no cookie, so a
+   * field would make one method answer two kinds of thing.
+   *
+   * # Who may call it
+   *
+   * Nobody needs a credential, as for `SignIn`, and for its reason: whoever
+   * calls has not signed in yet. What it takes is an attempt this door
+   * answered to whoever proved a password at it, and it is spent at the door
+   * it was begun at and by nothing else -- not a key, and not this method at
+   * another tenant's name. It is refused, with the `no` a wrong password
+   * gets, for anything but an attempt `Vouch.Enrol` would take: the tenant
+   * says it, a password is proved and nothing else, and the person has **no
+   * confirmed factor**, so a password alone cannot set an app up beside
+   * somebody's own and walk past it.
+   *
+   * @generated from rpc roster.AuthService.Enrol
+   */
+  enrol: {
+    methodKind: "unary";
+    input: typeof AuthEnrolRequestSchema;
+    output: typeof AuthEnrolResponseSchema;
   },
   /**
    * SignOut deletes the session and clears the cookie.

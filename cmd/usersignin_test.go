@@ -325,9 +325,10 @@ func TestThePageIsToldWhetherThereIsAFormToDraw(t *testing.T) {
 //
 // The rule is payday's (`auth.Public`): a credential that is no good is nobody
 // on a method that asks nothing of the caller, and every answer to it clears
-// the cookie. What is pinned here is that roster's two doors are those methods,
-// that `Me` still is not, and that the sign-in the page then makes wins over
-// the cookie it was made with.
+// the cookie. What is pinned here is that roster's three doors are those
+// methods -- `Offers`, `SignIn`, and `Enrol` where the tenant asks for a
+// second factor -- that `Me` still is not, and that the sign-in the page then
+// makes wins over the cookie it was made with.
 func TestASessionTheServerHasForgottenIsNobodyAtTheDoor(t *testing.T) {
 	x := require.New(t)
 
@@ -379,6 +380,26 @@ func TestASessionTheServerHasForgottenIsNobodyAtTheDoor(t *testing.T) {
 		metadata.NewOutgoingContext(ctx, metadata.Pairs("cookie", live)),
 		app.MeGetRequest_builder{}.Build())
 	x.NoError(err, "the session the page got names nobody")
+
+	// And where the tenant asks for a second factor this person has not set
+	// up, the set-up is a door of the same kind: the dead cookie still in the
+	// browser, the app is set up and its first code signs them in.
+	x.NoError(decides(t, b.Server, b.Contoso, app.TenantConfig_builder{SecondFactor: true}.Build()))
+	half, err := auth.SignIn(carrying, app.AuthSignInRequest_builder{Alias: "someone", Secret: []byte(secret)}.Build())
+	x.NoError(err)
+	x.Equal([]string{vouch.KindTotp}, half.GetEnrol())
+
+	set, err := auth.Enrol(carrying, app.AuthEnrolRequest_builder{Continuation: half.GetContinuation(), Kind: vouch.KindTotp}.Build())
+	x.NoError(err, "a dead cookie shut the set-up")
+
+	h = metadata.MD{}
+	_, err = auth.SignIn(carrying, app.AuthSignInRequest_builder{
+		Continuation: set.GetContinuation(),
+		Kind:         vouch.KindTotp,
+		Secret:       []byte(vouch.CodeAt(seedOf(t, set.GetSeed()), time.Now().Unix()/30)),
+	}.Build(), grpc.Header(&h))
+	x.NoError(err, "the set-up's first code could not sign in past a dead cookie")
+	x.NotEqual(dead, cookieIn(t, h))
 }
 
 // answersAt is a name a tenant answers at, which is a `Host` row.

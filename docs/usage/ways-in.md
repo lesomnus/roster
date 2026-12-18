@@ -1100,8 +1100,19 @@ confirmed** -- and is the same refusal as a dead continuation everywhere else,
 so a password cannot set up an app beside somebody's own. The continuation is
 spent; the app is written unconfirmed, replacing one of the same name nobody
 confirmed; the first code confirms it and signs them in. The two front doors'
-pages draw it, with a QR code; the user console lets nobody in on a password
-alone there and does not set one up yet, and a bind or a shell fails closed.
+pages draw it, with a QR code, and so do both consoles, whose sign-in is the
+same step at roster's own door:
+
+```
+AuthService.SignIn { alias: "…", secret: <the password> } -> { continuation: "vc_…", enrol: ["totp"] }, and no cookie
+AuthService.Enrol { continuation: "vc_…", kind: "totp" } -> { seed, uri: "otpauth://…", available: [{kind: "totp"}], continuation: "vc_…" }
+AuthService.SignIn { continuation: "vc_…", kind: "totp", secret: <the first code> } -> the cookie
+```
+
+`AuthService.Enrol` needs no credential, as `SignIn` does not, and takes only
+an attempt that door began; the app is named by the tenant's name. An operator
+is held where the control plane's own tenant says so (`roster control tenant
+update`), at the admin console. A bind or a shell fails closed.
 The account page's recovery by mail gives such a tenant's people no new
 password: the link is spent, and whoever administers them gives one. A caller
 that is nobody -- no frame -- is answered the same less the handle, with no

@@ -107,6 +107,12 @@ export E2E_FRANK_PASSWORD="tailspin-$(head -c 12 /dev/urandom | base64 | tr -d '
 # machine.
 export E2E_WINGTIP="http://wingtip.localhost:18090"
 export E2E_JUDY_PASSWORD="wingtip-$(head -c 12 /dev/urandom | base64 | tr -d '/+=')"
+# And kai, of wingtip too, who sets one up at the user console's sign-in: the
+# console's page at wingtip's name, which is the data plane's listener at a name
+# the `Host` row below claims. Not judy, so that neither spec depends on the
+# other having run first.
+export E2E_WINGTIP_USER="http://wingtip.localhost:18052/"
+export E2E_KAI_PASSWORD="wingtip-$(head -c 12 /dev/urandom | base64 | tr -d '/+=')"
 
 # A mailbox for what the account app sends: Mailpit, which takes any message
 # on its SMTP port and answers what it holds on its API, as a person reads
@@ -235,6 +241,8 @@ op host add '{"tenant":{"alias":"tailspin"},"name":"127.0.0.1"}' >/dev/null
 op tenant add @wingtip '{"name":"Wingtip","config":{"second_factor":true}}' >/dev/null
 op holder add @wingtip/judy >/dev/null
 echo "${E2E_JUDY_PASSWORD}" | op vouch set --password-stdin @wingtip/judy >/dev/null 2>&1
+op holder add @wingtip/kai >/dev/null
+echo "${E2E_KAI_PASSWORD}" | op vouch set --password-stdin @wingtip/kai >/dev/null 2>&1
 op host add '{"tenant":{"alias":"wingtip"},"name":"wingtip.localhost"}' >/dev/null
 
 # Two directories, and erin arrived through one of them.

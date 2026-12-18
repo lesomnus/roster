@@ -30,7 +30,7 @@ import { Devtools } from '#lib/devtools.js'
 import { go } from '#lib/route.js'
 import type { Progress, Sandbox } from '#lib/sandbox.js'
 import { letGo, nobody, open, stillHere } from '#lib/store.js'
-import { left, Second, type Left } from '#lib/second.js'
+import { left, onward, Second, type Left } from '#lib/second.js'
 import { Page } from './page.js'
 import { AppUI } from '#lib/presentation.js'
 import '@lesomnus/nox/styles.css'
@@ -268,7 +268,9 @@ function SignIn(props: { onDone: () => void; said?: string | undefined; refused?
 
 		setBad(false)
 		setRouted(null)
-		setMore(m)
+		// Where nothing is offered and an app may be set up, it is set up from
+		// here, from the answer (`onward`).
+		void onward(m, (req) => auth.enrol(req)).then(setMore)
 	}
 
 	// What this name lets somebody in with, asked before the form is drawn.

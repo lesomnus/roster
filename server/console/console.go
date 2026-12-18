@@ -253,9 +253,13 @@ func (a authed) answered(ctx context.Context, res *app.VouchVerifyResponse) (*ap
 	case res.GetContinuation() != "":
 		// Right so far, and not the whole of it. No cookie: what the page
 		// draws the second form from, and what the second call carries.
+		// And what may be set up to finish it, where the tenant asks for a
+		// second factor and nothing is available: [authed.Enrol] takes the
+		// continuation beside it.
 		return app.AuthSignInResponse_builder{
 			Available:    res.GetAvailable(),
 			Continuation: res.GetContinuation(),
+			Enrol:        res.GetEnrol(),
 		}.Build(), nil
 	}
 
@@ -264,6 +268,52 @@ func (a authed) answered(ctx context.Context, res *app.VouchVerifyResponse) (*ap
 	// lockout in `server/vouch` is what makes guessing expensive rather than
 	// this.
 	return nil, status.Error(codes.Unauthenticated, "no")
+}
+
+// Enrol sets an authenticator app up as a step of an attempt [authed.SignIn]
+// answered `enrol`: `Vouch.Enrol`, at this door. `proto/app/auth.proto` says
+// why it is a method and why it is public.
+//
+// The attempt is spent at the door it was begun at, and by nothing else: the
+// door is this name's tenant, read here ([authed.doorOf]), and an attempt
+// issued to another -- another tenant's name, a key -- is the `no` every dead
+// one gets. What `Vouch.Enrol` refuses is refused by the same answers: its
+// `no` is [authed.answered]'s, and a kind it does not take, or a deployment
+// with no key to wrap a seed with, passes as it is.
+//
+// What the app shows in its list is the tenant's name, or its alias where it
+// has none: the row the door was read from.
+func (a authed) Enrol(ctx context.Context, req *app.AuthEnrolRequest) (*app.AuthEnrolResponse, error) {
+	door, t, err := a.doorOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	issuer := t.GetName()
+	if issuer == "" {
+		issuer = t.GetAlias()
+	}
+
+	res, err := a.v.EnrolAt(ctx, door, app.VouchEnrolRequest_builder{
+		Continuation: req.GetContinuation(),
+		Kind:         req.GetKind(),
+		Issuer:       issuer,
+	}.Build())
+	if err != nil {
+		return nil, err
+	}
+	if res.GetSeed() == "" || res.GetVerified().GetContinuation() == "" {
+		// Spent, issued elsewhere, not this rule's, somebody with a factor of
+		// their own: one answer, for [authed.answered]'s reason.
+		return nil, status.Error(codes.Unauthenticated, "no")
+	}
+
+	return app.AuthEnrolResponse_builder{
+		Seed:         res.GetSeed(),
+		Uri:          res.GetUri(),
+		Available:    res.GetVerified().GetAvailable(),
+		Continuation: res.GetVerified().GetContinuation(),
+	}.Build(), nil
 }
 
 // door is the tenant this sign-in is about, as what an attempt begun here is
@@ -279,7 +329,8 @@ func (a authed) door(ctx context.Context) (pdid.Id, error) {
 }
 
 // doorOf is [authed.door] with the tenant's row it was read from, config and
-// all, for the first form, which asks one setting of it.
+// all, for the first form, which asks one setting of it, and for
+// [authed.Enrol], which names the app by its name.
 func (a authed) doorOf(ctx context.Context) (pdid.Id, *app.Tenant, error) {
 	tenant, err := a.whose(ctx)
 	if err != nil {

@@ -238,6 +238,7 @@ type AuthSignInResponse struct {
 	state                   protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Available    *[]*VouchFactor        `protobuf:"bytes,11,rep,name=available"`
 	xxx_hidden_Continuation string                 `protobuf:"bytes,12,opt,name=continuation"`
+	xxx_hidden_Enrol        []string               `protobuf:"bytes,13,rep,name=enrol"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
@@ -283,12 +284,23 @@ func (x *AuthSignInResponse) GetContinuation() string {
 	return ""
 }
 
+func (x *AuthSignInResponse) GetEnrol() []string {
+	if x != nil {
+		return x.xxx_hidden_Enrol
+	}
+	return nil
+}
+
 func (x *AuthSignInResponse) SetAvailable(v []*VouchFactor) {
 	x.xxx_hidden_Available = &v
 }
 
 func (x *AuthSignInResponse) SetContinuation(v string) {
 	x.xxx_hidden_Continuation = v
+}
+
+func (x *AuthSignInResponse) SetEnrol(v []string) {
+	x.xxx_hidden_Enrol = v
 }
 
 type AuthSignInResponse_builder struct {
@@ -303,12 +315,204 @@ type AuthSignInResponse_builder struct {
 	Available []*VouchFactor
 	// What the second call carries. Empty is signed in.
 	Continuation string
+	// What may be set up to finish the attempt, beside an empty `available`:
+	// `["totp"]` where the tenant says a password signs nobody in without a
+	// second factor and this person has none. `Enrol` with the continuation
+	// sets it up.
+	//
+	// `Vouch.Verify`'s field by its own name and number, as the two above are.
+	Enrol []string
 }
 
 func (b0 AuthSignInResponse_builder) Build() *AuthSignInResponse {
 	m0 := &AuthSignInResponse{}
 	b, x := &b0, m0
 	_, _ = b, x
+	x.xxx_hidden_Available = &b.Available
+	x.xxx_hidden_Continuation = b.Continuation
+	x.xxx_hidden_Enrol = b.Enrol
+	return m0
+}
+
+type AuthEnrolRequest struct {
+	state                   protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Continuation string                 `protobuf:"bytes,12,opt,name=continuation"`
+	xxx_hidden_Kind         string                 `protobuf:"bytes,8,opt,name=kind"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
+}
+
+func (x *AuthEnrolRequest) Reset() {
+	*x = AuthEnrolRequest{}
+	mi := &file_app_auth_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthEnrolRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthEnrolRequest) ProtoMessage() {}
+
+func (x *AuthEnrolRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_auth_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *AuthEnrolRequest) GetContinuation() string {
+	if x != nil {
+		return x.xxx_hidden_Continuation
+	}
+	return ""
+}
+
+func (x *AuthEnrolRequest) GetKind() string {
+	if x != nil {
+		return x.xxx_hidden_Kind
+	}
+	return ""
+}
+
+func (x *AuthEnrolRequest) SetContinuation(v string) {
+	x.xxx_hidden_Continuation = v
+}
+
+func (x *AuthEnrolRequest) SetKind(v string) {
+	x.xxx_hidden_Kind = v
+}
+
+type AuthEnrolRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// What `SignIn` answered, beside `enrol`.
+	Continuation string
+	// "totp", and nothing else is taken.
+	//
+	// No `name`: this is the person's only authenticator app. And no `issuer`:
+	// what the app shows in its list is the tenant's name, or its alias where
+	// it has none, read where the door is.
+	Kind string
+}
+
+func (b0 AuthEnrolRequest_builder) Build() *AuthEnrolRequest {
+	m0 := &AuthEnrolRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Continuation = b.Continuation
+	x.xxx_hidden_Kind = b.Kind
+	return m0
+}
+
+type AuthEnrolResponse struct {
+	state                   protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Seed         string                 `protobuf:"bytes,1,opt,name=seed"`
+	xxx_hidden_Uri          string                 `protobuf:"bytes,2,opt,name=uri"`
+	xxx_hidden_Available    *[]*VouchFactor        `protobuf:"bytes,11,rep,name=available"`
+	xxx_hidden_Continuation string                 `protobuf:"bytes,12,opt,name=continuation"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
+}
+
+func (x *AuthEnrolResponse) Reset() {
+	*x = AuthEnrolResponse{}
+	mi := &file_app_auth_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthEnrolResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthEnrolResponse) ProtoMessage() {}
+
+func (x *AuthEnrolResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_auth_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *AuthEnrolResponse) GetSeed() string {
+	if x != nil {
+		return x.xxx_hidden_Seed
+	}
+	return ""
+}
+
+func (x *AuthEnrolResponse) GetUri() string {
+	if x != nil {
+		return x.xxx_hidden_Uri
+	}
+	return ""
+}
+
+func (x *AuthEnrolResponse) GetAvailable() []*VouchFactor {
+	if x != nil {
+		if x.xxx_hidden_Available != nil {
+			return *x.xxx_hidden_Available
+		}
+	}
+	return nil
+}
+
+func (x *AuthEnrolResponse) GetContinuation() string {
+	if x != nil {
+		return x.xxx_hidden_Continuation
+	}
+	return ""
+}
+
+func (x *AuthEnrolResponse) SetSeed(v string) {
+	x.xxx_hidden_Seed = v
+}
+
+func (x *AuthEnrolResponse) SetUri(v string) {
+	x.xxx_hidden_Uri = v
+}
+
+func (x *AuthEnrolResponse) SetAvailable(v []*VouchFactor) {
+	x.xxx_hidden_Available = &v
+}
+
+func (x *AuthEnrolResponse) SetContinuation(v string) {
+	x.xxx_hidden_Continuation = v
+}
+
+type AuthEnrolResponse_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// The seed, base32, uppercase and unpadded -- the only time it is readable.
+	Seed string
+	// The same seed as an `otpauth://` URI, for a QR code the page makes
+	// itself.
+	Uri string
+	// The attempt one step on: its one factor the app just set up, and the
+	// continuation its first code goes to `SignIn` with. By `SignIn`'s names
+	// and numbers.
+	Available    []*VouchFactor
+	Continuation string
+}
+
+func (b0 AuthEnrolResponse_builder) Build() *AuthEnrolResponse {
+	m0 := &AuthEnrolResponse{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Seed = b.Seed
+	x.xxx_hidden_Uri = b.Uri
 	x.xxx_hidden_Available = &b.Available
 	x.xxx_hidden_Continuation = b.Continuation
 	return m0
@@ -322,7 +526,7 @@ type AuthSignOutRequest struct {
 
 func (x *AuthSignOutRequest) Reset() {
 	*x = AuthSignOutRequest{}
-	mi := &file_app_auth_proto_msgTypes[2]
+	mi := &file_app_auth_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -334,7 +538,7 @@ func (x *AuthSignOutRequest) String() string {
 func (*AuthSignOutRequest) ProtoMessage() {}
 
 func (x *AuthSignOutRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_auth_proto_msgTypes[2]
+	mi := &file_app_auth_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -365,7 +569,7 @@ type AuthSignOutResponse struct {
 
 func (x *AuthSignOutResponse) Reset() {
 	*x = AuthSignOutResponse{}
-	mi := &file_app_auth_proto_msgTypes[3]
+	mi := &file_app_auth_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -377,7 +581,7 @@ func (x *AuthSignOutResponse) String() string {
 func (*AuthSignOutResponse) ProtoMessage() {}
 
 func (x *AuthSignOutResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_auth_proto_msgTypes[3]
+	mi := &file_app_auth_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -408,7 +612,7 @@ type AuthWhichRequest struct {
 
 func (x *AuthWhichRequest) Reset() {
 	*x = AuthWhichRequest{}
-	mi := &file_app_auth_proto_msgTypes[4]
+	mi := &file_app_auth_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -420,7 +624,7 @@ func (x *AuthWhichRequest) String() string {
 func (*AuthWhichRequest) ProtoMessage() {}
 
 func (x *AuthWhichRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_auth_proto_msgTypes[4]
+	mi := &file_app_auth_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -452,7 +656,7 @@ type AuthWhichResponse struct {
 
 func (x *AuthWhichResponse) Reset() {
 	*x = AuthWhichResponse{}
-	mi := &file_app_auth_proto_msgTypes[5]
+	mi := &file_app_auth_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -464,7 +668,7 @@ func (x *AuthWhichResponse) String() string {
 func (*AuthWhichResponse) ProtoMessage() {}
 
 func (x *AuthWhichResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_auth_proto_msgTypes[5]
+	mi := &file_app_auth_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -513,7 +717,7 @@ type AuthOffersRequest struct {
 
 func (x *AuthOffersRequest) Reset() {
 	*x = AuthOffersRequest{}
-	mi := &file_app_auth_proto_msgTypes[6]
+	mi := &file_app_auth_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -525,7 +729,7 @@ func (x *AuthOffersRequest) String() string {
 func (*AuthOffersRequest) ProtoMessage() {}
 
 func (x *AuthOffersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_auth_proto_msgTypes[6]
+	mi := &file_app_auth_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -559,7 +763,7 @@ type AuthOffersResponse struct {
 
 func (x *AuthOffersResponse) Reset() {
 	*x = AuthOffersResponse{}
-	mi := &file_app_auth_proto_msgTypes[7]
+	mi := &file_app_auth_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -571,7 +775,7 @@ func (x *AuthOffersResponse) String() string {
 func (*AuthOffersResponse) ProtoMessage() {}
 
 func (x *AuthOffersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_auth_proto_msgTypes[7]
+	mi := &file_app_auth_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -670,7 +874,7 @@ type AuthOffersProvider struct {
 
 func (x *AuthOffersProvider) Reset() {
 	*x = AuthOffersProvider{}
-	mi := &file_app_auth_proto_msgTypes[8]
+	mi := &file_app_auth_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -682,7 +886,7 @@ func (x *AuthOffersProvider) String() string {
 func (*AuthOffersProvider) ProtoMessage() {}
 
 func (x *AuthOffersProvider) ProtoReflect() protoreflect.Message {
-	mi := &file_app_auth_proto_msgTypes[8]
+	mi := &file_app_auth_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -746,8 +950,17 @@ const file_app_auth_proto_rawDesc = "" +
 	"\fcontinuation\x18\f \x01(\tR\fcontinuation\x12\x12\n" +
 	"\x04kind\x18\b \x01(\tR\x04kind\x12\x12\n" +
 	"\x04name\x18\x05 \x01(\tR\x04name\x12\x16\n" +
-	"\x06secret\x18\t \x01(\fR\x06secretJ\x04\b\x02\x10\x03R\bpassword\"k\n" +
+	"\x06secret\x18\t \x01(\fR\x06secretJ\x04\b\x02\x10\x03R\bpassword\"\x81\x01\n" +
 	"\x12AuthSignInResponse\x121\n" +
+	"\tavailable\x18\v \x03(\v2\x13.roster.VouchFactorR\tavailable\x12\"\n" +
+	"\fcontinuation\x18\f \x01(\tR\fcontinuation\x12\x14\n" +
+	"\x05enrol\x18\r \x03(\tR\x05enrol\"J\n" +
+	"\x10AuthEnrolRequest\x12\"\n" +
+	"\fcontinuation\x18\f \x01(\tR\fcontinuation\x12\x12\n" +
+	"\x04kind\x18\b \x01(\tR\x04kind\"\x90\x01\n" +
+	"\x11AuthEnrolResponse\x12\x12\n" +
+	"\x04seed\x18\x01 \x01(\tR\x04seed\x12\x10\n" +
+	"\x03uri\x18\x02 \x01(\tR\x03uri\x121\n" +
 	"\tavailable\x18\v \x03(\v2\x13.roster.VouchFactorR\tavailable\x12\"\n" +
 	"\fcontinuation\x18\f \x01(\tR\fcontinuation\"\x14\n" +
 	"\x12AuthSignOutRequest\"\x15\n" +
@@ -763,42 +976,48 @@ const file_app_auth_proto_rawDesc = "" +
 	"front_door\x18\x03 \x01(\tR\tfrontDoor\"@\n" +
 	"\x12AuthOffersProvider\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
-	"\x06issuer\x18\x02 \x01(\tR\x06issuer2\x91\x02\n" +
+	"\x06issuer\x18\x02 \x01(\tR\x06issuer2\xcf\x02\n" +
 	"\vAuthService\x12?\n" +
-	"\x06SignIn\x12\x19.roster.AuthSignInRequest\x1a\x1a.roster.AuthSignInResponse\x12B\n" +
+	"\x06SignIn\x12\x19.roster.AuthSignInRequest\x1a\x1a.roster.AuthSignInResponse\x12<\n" +
+	"\x05Enrol\x12\x18.roster.AuthEnrolRequest\x1a\x19.roster.AuthEnrolResponse\x12B\n" +
 	"\aSignOut\x12\x1a.roster.AuthSignOutRequest\x1a\x1b.roster.AuthSignOutResponse\x12?\n" +
 	"\x06Offers\x12\x19.roster.AuthOffersRequest\x1a\x1a.roster.AuthOffersResponse\x12<\n" +
 	"\x05Which\x12\x18.roster.AuthWhichRequest\x1a\x19.roster.AuthWhichResponseB&Z\x1fgithub.com/lesomnus/roster/rstr\x92\x03\x02\b\x02b\beditionsp\xe8\a"
 
-var file_app_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_app_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_app_auth_proto_goTypes = []any{
 	(*AuthSignInRequest)(nil),   // 0: roster.AuthSignInRequest
 	(*AuthSignInResponse)(nil),  // 1: roster.AuthSignInResponse
-	(*AuthSignOutRequest)(nil),  // 2: roster.AuthSignOutRequest
-	(*AuthSignOutResponse)(nil), // 3: roster.AuthSignOutResponse
-	(*AuthWhichRequest)(nil),    // 4: roster.AuthWhichRequest
-	(*AuthWhichResponse)(nil),   // 5: roster.AuthWhichResponse
-	(*AuthOffersRequest)(nil),   // 6: roster.AuthOffersRequest
-	(*AuthOffersResponse)(nil),  // 7: roster.AuthOffersResponse
-	(*AuthOffersProvider)(nil),  // 8: roster.AuthOffersProvider
-	(*VouchFactor)(nil),         // 9: roster.VouchFactor
+	(*AuthEnrolRequest)(nil),    // 2: roster.AuthEnrolRequest
+	(*AuthEnrolResponse)(nil),   // 3: roster.AuthEnrolResponse
+	(*AuthSignOutRequest)(nil),  // 4: roster.AuthSignOutRequest
+	(*AuthSignOutResponse)(nil), // 5: roster.AuthSignOutResponse
+	(*AuthWhichRequest)(nil),    // 6: roster.AuthWhichRequest
+	(*AuthWhichResponse)(nil),   // 7: roster.AuthWhichResponse
+	(*AuthOffersRequest)(nil),   // 8: roster.AuthOffersRequest
+	(*AuthOffersResponse)(nil),  // 9: roster.AuthOffersResponse
+	(*AuthOffersProvider)(nil),  // 10: roster.AuthOffersProvider
+	(*VouchFactor)(nil),         // 11: roster.VouchFactor
 }
 var file_app_auth_proto_depIdxs = []int32{
-	9, // 0: roster.AuthSignInResponse.available:type_name -> roster.VouchFactor
-	8, // 1: roster.AuthOffersResponse.providers:type_name -> roster.AuthOffersProvider
-	0, // 2: roster.AuthService.SignIn:input_type -> roster.AuthSignInRequest
-	2, // 3: roster.AuthService.SignOut:input_type -> roster.AuthSignOutRequest
-	6, // 4: roster.AuthService.Offers:input_type -> roster.AuthOffersRequest
-	4, // 5: roster.AuthService.Which:input_type -> roster.AuthWhichRequest
-	1, // 6: roster.AuthService.SignIn:output_type -> roster.AuthSignInResponse
-	3, // 7: roster.AuthService.SignOut:output_type -> roster.AuthSignOutResponse
-	7, // 8: roster.AuthService.Offers:output_type -> roster.AuthOffersResponse
-	5, // 9: roster.AuthService.Which:output_type -> roster.AuthWhichResponse
-	6, // [6:10] is the sub-list for method output_type
-	2, // [2:6] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	11, // 0: roster.AuthSignInResponse.available:type_name -> roster.VouchFactor
+	11, // 1: roster.AuthEnrolResponse.available:type_name -> roster.VouchFactor
+	10, // 2: roster.AuthOffersResponse.providers:type_name -> roster.AuthOffersProvider
+	0,  // 3: roster.AuthService.SignIn:input_type -> roster.AuthSignInRequest
+	2,  // 4: roster.AuthService.Enrol:input_type -> roster.AuthEnrolRequest
+	4,  // 5: roster.AuthService.SignOut:input_type -> roster.AuthSignOutRequest
+	8,  // 6: roster.AuthService.Offers:input_type -> roster.AuthOffersRequest
+	6,  // 7: roster.AuthService.Which:input_type -> roster.AuthWhichRequest
+	1,  // 8: roster.AuthService.SignIn:output_type -> roster.AuthSignInResponse
+	3,  // 9: roster.AuthService.Enrol:output_type -> roster.AuthEnrolResponse
+	5,  // 10: roster.AuthService.SignOut:output_type -> roster.AuthSignOutResponse
+	9,  // 11: roster.AuthService.Offers:output_type -> roster.AuthOffersResponse
+	7,  // 12: roster.AuthService.Which:output_type -> roster.AuthWhichResponse
+	8,  // [8:13] is the sub-list for method output_type
+	3,  // [3:8] is the sub-list for method input_type
+	3,  // [3:3] is the sub-list for extension type_name
+	3,  // [3:3] is the sub-list for extension extendee
+	0,  // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_app_auth_proto_init() }
@@ -813,7 +1032,7 @@ func file_app_auth_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_auth_proto_rawDesc), len(file_app_auth_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

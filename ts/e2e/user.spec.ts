@@ -360,3 +360,49 @@ test('somebody with an authenticator app is asked for its code', async ({ page }
 	await page.locator('button[type=submit]', { hasText: 'sign in' }).click()
 	await expect(page.locator('nav .who')).toHaveText('heidi')
 })
+
+// kai, of wingtip, which says a password signs nobody in without a second
+// factor (#760), and who has a password and nothing else: the user console's
+// sign-in sets an authenticator app up, with a QR code the page draws itself,
+// and its first code signs him in. The next sign-in is his password and then
+// its code.
+test('where the tenant asks for a second factor, somebody with none sets one up at the sign-in', async ({ page }) => {
+	const wingtip = process.env['E2E_WINGTIP_USER'] ?? ''
+	test.skip(wingtip === '', 'the script stands up no tenant that asks for a second factor')
+	const away: string[] = []
+	page.on('request', (r) => {
+		const u = new URL(r.url())
+		if (u.protocol.startsWith('http') && u.origin !== new URL(wingtip).origin) away.push(r.url())
+	})
+	const first = async (): Promise<void> => {
+		await page.goto(wingtip)
+		await page.locator('input[name=alias]').fill('kai')
+		await page.locator('input[name=password]').fill(process.env['E2E_KAI_PASSWORD'] ?? '')
+		await page.locator('button[type=submit]', { hasText: 'sign in' }).click()
+	}
+
+	await first()
+	await expect(page.locator('svg[data-qr]')).toBeVisible()
+	await expect(page.getByText('one more, and only this once: an authenticator app beside your password')).toBeVisible()
+	await expect(page.locator('nav .who')).toHaveCount(0)
+	const seed = ((await page.locator('.sign-in code').textContent()) ?? '').trim()
+	expect(seed).toMatch(/^[A-Z2-7]+$/)
+	const uri = `otpauth://totp/kai?secret=${seed}`
+
+	// This step's code: nothing has spent it.
+	await page.locator('input[name=code]').fill(totp(uri))
+	await page.locator('button[type=submit]', { hasText: 'continue' }).click()
+	await expect(page.locator('nav .who')).toHaveText('kai')
+
+	await page.getByRole('button', { name: 'sign out' }).click()
+	await first()
+	await expect(page.locator('input[name=code]')).toBeVisible()
+	await expect(page.locator('svg[data-qr]')).toHaveCount(0)
+	// The next step's code, since this one was spent by the set-up.
+	await page.locator('input[name=code]').fill(totp(uri, new Date(), 1))
+	await page.locator('button[type=submit]', { hasText: 'sign in' }).click()
+	await expect(page.locator('nav .who')).toHaveText('kai')
+
+	// The seed went to no other origin.
+	expect(away).toEqual([])
+})

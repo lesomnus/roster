@@ -94,12 +94,15 @@ option go_package = "github.com/lesomnus/roster/rstr";
 // deployment that keeps names apart by network puts in front.
 //
 // And `SignIn` is served without a credential, which it has to be -- that is
-// what is being asked for -- as is `Offers`, which a page asks one step earlier
-// to know what to draw. Both are served to a browser whose cookie names a
-// session this server has forgotten, too: a caller with a dead credential is
-// exactly who asks how to sign in, and refusing them there was a page that
-// could not learn what to draw and drew a form that could not work (#70; the
-// rule is payday's, `auth.Public`). What being public costs is the same thing
+// what is being asked for -- as is `Enrol`, its step for somebody whose tenant
+// asks for an authenticator app they have not set up, which takes an attempt
+// this door answered to whoever proved a password at it and is spent at that
+// door alone; and `Offers`, which a page asks one step earlier to know what to
+// draw. All three are served to a browser whose cookie names a session this
+// server has forgotten, too: a caller with a dead credential is exactly who
+// asks how to sign in, and who sets up what signing in asks of them; and
+// refusing them there was a page that could not learn what to draw and drew a
+// form that could not work (#70; the rule is payday's, `auth.Public`). What being public costs is the same thing
 // an HTTP `/session` cost: anybody who reaches the port may guess passwords,
 // and the rate limit counts per tenant off a frame a public call has none of.
 // The answers are the lockout in `server/vouch`, the control listener being
@@ -125,7 +128,48 @@ service AuthService {
   // to the first factor. Every other door asked for the second -- the Login
   // App, the account app, an LDAP bind -- and roster's own let somebody with
   // an authenticator app in on the password alone (#275).
+  //
+  // # Somebody with none, where the tenant asks for one
+  //
+  // A tenant that says a password signs nobody in on its own
+  // (`TenantConfig.second_factor`, #760) has `Vouch.Verify` answer somebody
+  // with no second factor half way, with nothing available and `enrol`
+  // `["totp"]`. No cookie: `Enrol` sets the app up as a step of that attempt,
+  // and its first code, here with the continuation `Enrol` answered, is what
+  // ends in the session.
   rpc SignIn(AuthSignInRequest) returns (AuthSignInResponse);
+
+  // Enrol sets an authenticator app up as a step of a sign-in this door
+  // began, where the person's tenant says a password is no way in on its own
+  // (`TenantConfig.second_factor`) and they have no second factor to prove.
+  //
+  // `SignIn` is to `Vouch.Verify` and `Continue` what this is to
+  // `Vouch.Enrol`: the same step, at roster's own door. It takes the
+  // continuation a first answer carried beside `enrol`, and answers the app's
+  // seed and `otpauth://` address once, beside a new continuation whose one
+  // factor is that app. Its first code goes to `SignIn` with that
+  // continuation, as any second proof does, and is answered the session.
+  //
+  // # Why a method and not a field
+  //
+  // `link` and `continuation` are fields of `SignIn` because each is one more
+  // proof spent by the verb that spends proofs, and every way of asking ends
+  // in what `SignIn` answers: a cookie, or what is left. This ends in neither.
+  // It answers a seed, which `SignIn` never does, and sets no cookie, so a
+  // field would make one method answer two kinds of thing.
+  //
+  // # Who may call it
+  //
+  // Nobody needs a credential, as for `SignIn`, and for its reason: whoever
+  // calls has not signed in yet. What it takes is an attempt this door
+  // answered to whoever proved a password at it, and it is spent at the door
+  // it was begun at and by nothing else -- not a key, and not this method at
+  // another tenant's name. It is refused, with the `no` a wrong password
+  // gets, for anything but an attempt `Vouch.Enrol` would take: the tenant
+  // says it, a password is proved and nothing else, and the person has **no
+  // confirmed factor**, so a password alone cannot set an app up beside
+  // somebody's own and walk past it.
+  rpc Enrol(AuthEnrolRequest) returns (AuthEnrolResponse);
 
   // SignOut deletes the session and clears the cookie.
   //
@@ -303,6 +347,41 @@ message AuthSignInResponse {
   repeated VouchFactor available = 11;
 
   // What the second call carries. Empty is signed in.
+  string continuation = 12;
+
+  // What may be set up to finish the attempt, beside an empty `available`:
+  // `["totp"]` where the tenant says a password signs nobody in without a
+  // second factor and this person has none. `Enrol` with the continuation
+  // sets it up.
+  //
+  // `Vouch.Verify`'s field by its own name and number, as the two above are.
+  repeated string enrol = 13;
+}
+
+message AuthEnrolRequest {
+  // What `SignIn` answered, beside `enrol`.
+  string continuation = 12;
+
+  // "totp", and nothing else is taken.
+  //
+  // No `name`: this is the person's only authenticator app. And no `issuer`:
+  // what the app shows in its list is the tenant's name, or its alias where
+  // it has none, read where the door is.
+  string kind = 8;
+}
+
+message AuthEnrolResponse {
+  // The seed, base32, uppercase and unpadded -- the only time it is readable.
+  string seed = 1;
+
+  // The same seed as an `otpauth://` URI, for a QR code the page makes
+  // itself.
+  string uri = 2;
+
+  // The attempt one step on: its one factor the app just set up, and the
+  // continuation its first code goes to `SignIn` with. By `SignIn`'s names
+  // and numbers.
+  repeated VouchFactor available = 11;
   string continuation = 12;
 }
 

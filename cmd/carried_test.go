@@ -86,6 +86,7 @@ func TestEveryAnswerThatNamesSomebodyIsOnTheRecordOrSaysWhy(t *testing.T) {
 		"MeGroup.name":        {me, "a group's, as a team's is"},
 
 		"VouchFactor.name": {[]string{
+			app.AuthService_Enrol_FullMethodName,
 			app.AuthService_SignIn_FullMethodName,
 			app.VouchService_Accept_FullMethodName,
 			app.VouchService_Continue_FullMethodName,

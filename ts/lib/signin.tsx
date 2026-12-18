@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 
-import { Qr } from '#lib/qr.js'
+import { asked, SetUp } from '#lib/setup.js'
 
 /**
  * The sign-in, for every page of roster's that draws one.
@@ -45,7 +45,7 @@ import { Qr } from '#lib/qr.js'
  * And beside the 200, `enrol`: where the tenant says a password signs nobody in
  * without a second factor and this person has none, nothing is offered and an
  * authenticator app may be set up to finish the attempt. The page sets it up in
- * place of the second form, with a QR code it makes itself (`#lib/qr.tsx`): the seed
+ * place of the second form, with a QR code it makes itself (`#lib/setup.tsx`): the seed
  * is in the address, and goes nowhere but here.
  */
 
@@ -549,7 +549,7 @@ export function SignIn(props: SignInProps): React.ReactNode {
 					)}
 					{step.factors.length === 0 && (step.enrol ?? []).includes('totp') && setup === null && (
 						<section className="set-up">
-							<p className="note">one more, and only this once: an authenticator app beside your password, which this organisation asks for</p>
+							<p className="note">{asked}</p>
 							{limited !== null && (
 								<Button type="button" onClick={setUp}>
 									try again
@@ -559,11 +559,7 @@ export function SignIn(props: SignInProps): React.ReactNode {
 					)}
 					{setup !== null && (
 						<Form onSubmit={confirm}>
-							<p className="note">one more, and only this once: an authenticator app beside your password, which this organisation asks for. Scan this with the app, then type the code it shows.</p>
-							<Qr value={setup.uri} label="the code to scan with your authenticator app" />
-							<p className="note">
-								or type this key into the app: <code>{setup.seed}</code>
-							</p>
+							<SetUp seed={setup.seed} uri={setup.uri} />
 							<Field label="code" name="code" inputMode="numeric" autoComplete="one-time-code" autoFocus />
 							<Button type="submit">continue</Button>
 						</Form>

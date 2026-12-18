@@ -1927,6 +1927,17 @@ func Public(method string) bool {
 		return true
 	}
 
+	// And the step of a sign-in that sets an authenticator app up, where the
+	// tenant asks for a second factor and the person has none: whoever calls
+	// it has not signed in yet either, which is `SignIn`'s argument exactly.
+	// What it takes is an attempt this door answered to whoever proved a
+	// password at it, spent at the door it was begun at and by nothing else,
+	// and it costs what `SignIn` costs and is counted where it is: the same
+	// chain, and a wrong first code is a wrong code at `SignIn`, on the lockout.
+	if method == app.AuthService_Enrol_FullMethodName {
+		return true
+	}
+
 	// And what the form is, which a page has to know before it draws one. A
 	// caller asking how to sign in has not signed in, which is `SignIn`'s
 	// argument exactly.
