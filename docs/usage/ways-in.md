@@ -761,7 +761,10 @@ door's key, they are `roster vouch leave-link` and `roster vouch leave`.
 A **recovery link**, where the tenant offers passwords, is the longer way round:
 it hands them a password, and a sign-in with it is a moment ago. It is a way in,
 to somebody who wants to leave, which is why the page offers the other link
-instead.
+instead. And where the tenant asks for a second factor (`config.second_factor`,
+§ *A second factor*), the account page's recovery by mail hands nobody a
+password, with a factor or without: the link is held as a password is, the page
+has no second form, and whoever administers them gives a new one.
 
 And that is where the cost lands. A link can be had only where the deployment
 can send mail -- `account.mail`, the SMTP server the front door delivers through
@@ -1099,6 +1102,10 @@ spent; the app is written unconfirmed, replacing one of the same name nobody
 confirmed; the first code confirms it and signs them in. The two front doors'
 pages draw it, with a QR code; the user console lets nobody in on a password
 alone there and does not set one up yet, and a bind or a shell fails closed.
+The account page's recovery by mail gives such a tenant's people no new
+password: the link is spent, and whoever administers them gives one. A caller
+that is nobody -- no frame -- is answered the same less the handle, with no
+`ok`.
 Not held: an invitation (§ *An invitation*), a directory's word, a key.
 Turning it on in a deployment with no `vouch.keys` is refused, naming both.
 [login.md](../login.md) § *A tenant that asks for a second factor* is the

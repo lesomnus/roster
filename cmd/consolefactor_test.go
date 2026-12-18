@@ -249,3 +249,34 @@ func TestAVerifierWithNobodyToMintForSaysWhatIsLeft(t *testing.T) {
 	x.NoError(err)
 	x.True(res.GetOk())
 }
+
+// TestAVerifierWithNobodyToMintForHoldsATenantsSecondFactor: where the tenant
+// says a password is no way in on its own (#760), a right password asked by
+// nobody -- no frame, as an app that embeds roster asks in its own process --
+// for somebody with no second factor is not `ok`: what was proved and what may
+// be set up, with no continuation and nothing available, the answer half way
+// gets there less the handle. Where the tenant does not say it, `ok` as
+// before.
+func TestAVerifierWithNobodyToMintForHoldsATenantsSecondFactor(t *testing.T) {
+	x := require.New(t)
+	b, ctx := build(t)
+
+	v := b.keyedLocal(t)
+	lee := b.holder(t, ctx, b.Contoso, "lee")
+	x.NoError(setFor(ctx, b.Server, lee.Bytes(), "correct horse battery staple"))
+	who := app.VouchWho_builder{Id: lee.Bytes()}.Build()
+
+	res, err := v.Verify(ctx, app.VouchVerifyRequest_builder{Who: who, Secret: []byte("correct horse battery staple")}.Build())
+	x.NoError(err)
+	x.True(res.GetOk(), "a tenant that does not say it")
+
+	x.NoError(decides(t, b.Server, b.Contoso, app.TenantConfig_builder{SecondFactor: true}.Build()))
+	res, err = v.Verify(ctx, app.VouchVerifyRequest_builder{Who: who, Secret: []byte("correct horse battery staple")}.Build())
+	x.NoError(err)
+	x.False(res.GetOk(), "a password alone answered ok to a caller with no frame")
+	x.Equal([]string{vouch.KindPassword}, res.GetSatisfied())
+	x.Equal([]string{vouch.KindTotp}, res.GetEnrol())
+	x.Empty(res.GetContinuation(), "an attempt was minted for nobody")
+	x.Empty(res.GetAvailable())
+	x.Equal(lee.Bytes(), res.GetHolder())
+}

@@ -305,16 +305,21 @@ func TestEnrolIsRefusedAsADeadAttemptIs(t *testing.T) {
 	})
 
 	t.Run("in a tenant that does not say it", func(t *testing.T) {
+		// The tenant's check alone: nobody's app, an attempt answered `enrol`
+		// while the tenant said it, and then the tenant stops saying it.
 		x := require.New(t)
 		b := newAskingBed(t)
-		enrolled(t, b.ctx, b.Ungated.Credential(), b.keyed(t), b.Who)
-		x.NoError(decides(t, b.Server, b.Contoso, app.TenantConfig_builder{}.Build()))
 
 		first := b.password(t).GetVerified()
-		x.Empty(first.GetEnrol())
+		asksForAnApp(t, first, vouch.KindPassword)
+		x.NoError(decides(t, b.Server, b.Contoso, app.TenantConfig_builder{}.Build()))
 
 		res, err := b.enrols(t, b.as, first.GetContinuation())
 		refused(t, res, err)
+		x.Zero(b.totps(t, b.Who), "an app was set up in a tenant that no longer asks for one")
+
+		// And a password alone is a sign-in there again.
+		x.True(b.password(t).GetVerified().GetOk())
 	})
 
 	t.Run("for an attempt another caller was issued", func(t *testing.T) {

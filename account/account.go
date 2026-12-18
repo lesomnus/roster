@@ -1857,10 +1857,13 @@ func (a *App) redeem(w http.ResponseWriter, r *http.Request) {
 		}.Build())
 		if err == nil && !res.GetVerified().GetOk() && res.GetVerified().GetContinuation() != "" {
 			// The link was one, and proved the mailbox; roster asks for a
-			// second proof, which somebody who holds one is always asked, and
-			// this page has no form for it. Said, where it was *this link is
-			// not one*: the link is spent, and the road is whoever administers
-			// them.
+			// second proof -- of somebody who holds one, as always, and of
+			// everybody where their tenant says a password is no way in on
+			// its own (`TenantConfig.second_factor`), a recovery link standing
+			// where a password would -- and this page has no form for it.
+			// Said, where it was *this link is not one*: the link is spent, no
+			// password is given, and the road is whoever administers them.
+			// `noSecond`'s words are true of both.
 			page(w, http.StatusForbidden, noSecond)
 			return
 		}
@@ -2501,7 +2504,8 @@ const notInvited = `<!doctype html><meta charset="utf-8"><title>not invited</tit
 <h1>This invitation is not one, or is no longer</h1>
 <p>It ends once you have a way to sign in of your own, and after the days it was good for. If you have one, <a href="/">sign in</a>; if not, ask whoever invited you for another.</p></main>`
 
-// What a recovery link ends at for somebody who holds a second factor.
+// What a recovery link ends at for somebody who holds a second factor, or
+// whose tenant asks one of everybody.
 const noSecond = `<!doctype html><meta charset="utf-8"><title>not recovered</title>
 <main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem">
 <h1>This account is not recovered by mail</h1>

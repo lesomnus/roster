@@ -389,12 +389,24 @@ func (s *Server) answer(ctx context.Context, h *app.Holder, satisfied []string, 
 		// ([Server.Enrol]). A door that does not know `enrol` sees an attempt
 		// it cannot finish, and fails closed.
 		//
-		// Nobody asking (`issuer` nil: the box, a test) is answered as before,
-		// since nobody could be handed the attempt to set one up in.
-		if held && issuer != pdid.Nil && !slices.ContainsFunc(satisfied, second) {
+		// Whoever asks. A caller that is nobody (`issuer` nil: an app that
+		// embeds roster and asks in its own process, the box, a test) is
+		// answered the same less the handle -- what was proved and what may be
+		// set up, with no `ok`, no continuation and nothing `available` --
+		// since nobody could be handed the attempt to set one up in. Whatever
+		// arrives with no frame fails closed, as [Server.verify] says.
+		if held && !slices.ContainsFunc(satisfied, second) {
 			asks, err := s.secondFactor(ctx, tenant)
 			if err != nil {
 				return nil, err
+			}
+			if asks && issuer == pdid.Nil {
+				return app.VouchVerifyResponse_builder{
+					Holder:    holder.Bytes(),
+					Tenant:    tenant.Bytes(),
+					Satisfied: satisfied,
+					Enrol:     []string{KindTotp},
+				}.Build(), nil
 			}
 			if asks {
 				handle, err := s.begin(ctx, holder, satisfied, metered, issuer)

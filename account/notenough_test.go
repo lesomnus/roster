@@ -93,3 +93,42 @@ func TestSomebodyWithAPasswordAloneSetsUpAnAppInTheirSignIn(t *testing.T) {
 		x.Contains(body, `"erin"`)
 	})
 }
+
+// TestARecoveryLinkGivesNobodyANewPasswordWhereTheTenantAsksForASecondFactor:
+// in a tenant that says a password is no way in on its own (#760), a recovery
+// link is held as a password is, and for somebody with no second factor
+// roster answers an attempt this page has no second form for. So the link is
+// spent and no password is given: 403 and the page that says so, and the
+// password they had is still the one roster takes -- and is held as before.
+func TestARecoveryLinkGivesNobodyANewPasswordWhereTheTenantAsksForASecondFactor(t *testing.T) {
+	x := require.New(t)
+	d := serve(t, account.Invited())
+	ctx := t.Context()
+	_, err := d.ungated.Tenant().Patch(ctx, rstr.TenantPatchRequest_builder{
+		Ref:              rstr.TenantRef_builder{Id: d.fabrikam.Bytes()}.Build(),
+		Config:           rstr.TenantConfig_builder{SecondFactor: true}.Build(),
+		DateUpdatedForce: proto.Bool(true),
+	}.Build())
+	x.NoError(err)
+
+	asJson := func(r *http.Request) { r.Header.Set("Content-Type", "application/json") }
+	b := d.browser(t, "fabrikam.test")
+	code, _ := b.do(t, http.MethodPost, "/recover", `{"address":"bob@fabrikam.com"}`, asJson)
+	x.Equal(http.StatusAccepted, code)
+	var link string
+	x.Eventually(func() bool { link = d.sent("bob@fabrikam.com"); return link != "" }, 2*time.Second, 20*time.Millisecond,
+		"no link was mailed to bob")
+
+	code, page := b.spend(t, link)
+	x.Equal(http.StatusForbidden, code, page)
+	x.Contains(page, "This account is not recovered by mail")
+	x.NotContains(page, "Your new password")
+
+	code, _ = b.spend(t, link)
+	x.Equal(http.StatusNotFound, code, "the link was not spent")
+
+	code, body := d.browser(t, "fabrikam.test").do(t, http.MethodPost, "/session",
+		`{"alias":"bob","password":"correct horse battery staple"}`, asJson)
+	x.Equal(http.StatusOK, code, "the password bob had is not the one roster takes: %s", body)
+	x.Contains(body, `"enrol":["totp"]`, body)
+}

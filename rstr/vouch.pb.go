@@ -958,8 +958,9 @@ type VouchVerifyResponse_builder struct {
 	// direction -- the one shape a sign-in path must not have. An app that has
 	// not heard of second factors goes on gating on `ok` and fails **closed**.
 	Ok bool
-	// Who it was, set only when `ok`. This is what the Login App puts in the
-	// subject of whatever it goes on to issue.
+	// Who it was, set wherever the secret matched: beside `ok`, half way, and
+	// with `satisfied` alone. Only beside `ok` is it who signed in; it is what
+	// the Login App puts in the subject of whatever it goes on to issue.
 	Holder []byte
 	Tenant []byte
 	// When they may try again, set only when too many failures have closed the
@@ -1013,12 +1014,14 @@ type VouchVerifyResponse_builder struct {
 	// What may be set up in this attempt to finish it: `totp`, an authenticator
 	// app, by [VouchService.Enrol] with the continuation beside this.
 	//
-	// Set only beside a continuation, and only where its person's tenant says a
-	// password is no way in on its own (`TenantConfig.second_factor`), a
-	// password or a recovery link began the attempt, and they have no second
-	// factor to prove: so `available` is empty. A door that does not know this
-	// field has nothing to offer, and says so; it fails closed, as it does for
-	// any attempt it cannot finish.
+	// Set only where its person's tenant says a password is no way in on its
+	// own (`TenantConfig.second_factor`), a password or a recovery link began
+	// the attempt, and they have no second factor to prove: so `available` is
+	// empty. Beside a continuation to a caller that asks as somebody; and with
+	// none to a caller that is nobody, as `satisfied` alone is said to one --
+	// there is no attempt to set one up in, and no `ok`. A door that does not
+	// know this field has nothing to offer, and says so; it fails closed, as it
+	// does for any attempt it cannot finish.
 	Enrol []string
 }
 

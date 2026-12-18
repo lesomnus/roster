@@ -1892,7 +1892,8 @@ What each door does with it:
 | --- | --- |
 | the Login App, the account app | the first form is half of a sign-in, as for somebody with an authenticator app. Somebody who has one is asked it, exactly as before. Somebody who has none is answered half way with nothing to offer and `enrol: ["totp"]`, and the page sets an authenticator app up in that sign-in (below). Hydra is told nobody until its first code is answered, and then that person with `amr` `["password","totp"]` (`TestHydraIsToldNobodyUntilTheSetUpsCodeIsAnswered`, `TestSomebodyWithAPasswordAloneSetsUpAnAppInTheirSignIn`) |
 | the user console | `AuthService/SignIn` answers half way with nothing to offer, which it cannot finish yet, and sets no cookie: it lets nobody in on a password alone, and does not set one up (`TestTheUserConsolesSignInLetsNobodyInOnAPasswordAloneWhereTheTenantSaysSo`). Teaching it the set-up is the second part of `#760` |
-| LDAP's bind, `roster vouch` at a shell | half way is no for them, as it was; the shell says an authenticator app is set up at a sign-in page (`TestAShellSaysASecondFactorIsToBeSetUpAtAPage`) |
+| LDAP's bind, `roster vouch` at a shell | half way is no for them, as it was; the shell says an authenticator app is set up at a sign-in page (`TestAShellSaysASecondFactorIsToBeSetUpAtAPage`, `TestAShellSaysASecondFactorIsToBeSetUpWithNoContinuation`) |
+| the account page's recovery by mail | gives nobody of such a tenant a new password, with a second factor or without: a recovery link is held as a password is, and that page has no second form. The link is spent, the password they had is the one roster still takes, and the page says that whoever administers them gives a new one (`TestARecoveryLinkGivesNobodyANewPasswordWhereTheTenantAsksForASecondFactor`) |
 
 **Held** is an attempt begun by a password -- every form, `Vouch.Verify`,
 `Vouch.Delegate`, `AuthService/SignIn` -- or by a recovery link, which stands
@@ -1904,9 +1905,13 @@ where the password would. **Not held**, each for its own reason:
   (`TestARecoveryLinkIsHeldAndAnInvitationIsNot`);
 - **a directory's word** -- `Vouch.Accept`, and the link a front door hands a
   browser on it: the directory's to ask (`TestADirectorysWordIsNotHeld`);
-- **a key**, which is not a sign-in;
-- **a caller that is nobody** -- the box, a test -- proving a password: nobody
-  could be handed an attempt, and every door of roster's names itself.
+- **a key**, which is not a sign-in.
+
+A caller that is nobody -- no frame: an app that embeds roster and asks in its
+own process, the box, a test -- is answered the same less the handle: what was
+proved and `enrol`, with no `ok`, no continuation and nothing available. It
+fails closed, and nothing can be set up from it, since there is no attempt
+(`TestAVerifierWithNobodyToMintForHoldsATenantsSecondFactor`).
 
 **What it does not end.** A session or delegation already out runs to its end.
 Taking one's own factor off is not refused, and an administrator may take one
