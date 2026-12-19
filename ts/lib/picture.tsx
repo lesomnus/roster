@@ -334,34 +334,39 @@ export function Banner(props: {
 			.catch((e: unknown) => setBad(e instanceof Error ? e.message : 'no'))
 	}
 	const pick = has ? 'another' : 'add a banner'
+	const upload = (
+		<input
+			ref={file}
+			hidden={props.Button !== undefined}
+			type="file"
+			accept="image/jpeg,image/png,image/gif,image/webp"
+			disabled={busy}
+			onChange={(e) => {
+				const f = e.currentTarget.files?.[0]
+				e.currentTarget.value = ''
+				if (f === undefined) return
+				setBad(null)
+				void bannerBytes(f)
+					.then(keep)
+					.catch((e: unknown) => setBad(e instanceof Error ? e.message : 'no'))
+			}}
+		/>
+	)
 
 	return (
 		<div className="banner" data-drawn={props.whole ? 'whole' : 'filled'} ref={setAnchor}>
 			{src !== undefined && <img src={src} alt="" />}
 			{may && (
 				<span className="actions">
-					<label>
-						{props.Button === undefined ? pick : <Button type="button" disabled={busy} onClick={(e) => {
-							e.preventDefault()
-							file.current?.click()
-						}}>{pick}</Button>}
-						<input
-							ref={file}
-							hidden={props.Button !== undefined}
-							type="file"
-							accept="image/jpeg,image/png,image/gif,image/webp"
-							disabled={busy}
-							onChange={(e) => {
-								const f = e.currentTarget.files?.[0]
-								e.currentTarget.value = ''
-								if (f === undefined) return
-								setBad(null)
-								void bannerBytes(f)
-									.then(keep)
-									.catch((e: unknown) => setBad(e instanceof Error ? e.message : 'no'))
-							}}
-						/>
-					</label>
+					{/* A page's own button stands beside the input it opens and not
+					    in a label around the two: a button is a label's control, so
+					    one inside a label is named by the label and not by its words. */}
+					{props.Button === undefined ? <label>{pick}{upload}</label> : (
+						<>
+							<Button type="button" disabled={busy} onClick={() => file.current?.click()}>{pick}</Button>
+							{upload}
+						</>
+					)}
 					{has && (
 						<Button type="button" disabled={busy} onClick={() => keep(new Uint8Array())}>
 							take it away
