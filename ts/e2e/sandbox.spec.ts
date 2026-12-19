@@ -1104,7 +1104,7 @@ test('a banner kept in the sandbox is drawn', async ({ page }) => {
 	await expect(page.locator('nav .who')).toHaveText('admin', { timeout: 90_000 })
 	const navigation = page.locator('nav')
 	await navigation.getByRole('button', { name: 'tenants', exact: true }).click()
-	await page.getByRole('link', { name: 'contoso', exact: true }).click()
+	await page.getByRole('link', { name: /\bcontoso$/ }).click()
 	await navigation.getByRole('button', { name: 'holders', exact: true }).click()
 	await page.getByRole('link', { name: /\badmin$/ }).first().click()
 
