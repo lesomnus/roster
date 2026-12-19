@@ -57,6 +57,9 @@ func init() {
 	// holderDescPortraitLarge is the schema descriptor for portrait_large field.
 	holderDescPortraitLarge := holderFields[17].Descriptor()
 	entholder.ValueScanner.PortraitLarge = holderDescPortraitLarge.ValueScanner.(field.TypeValueScanner[*pdpb.Asset])
+	// holderDescBanner is the schema descriptor for banner field.
+	holderDescBanner := holderFields[18].Descriptor()
+	entholder.ValueScanner.Banner = holderDescBanner.ValueScanner.(field.TypeValueScanner[*pdpb.Asset])
 	linkFields := schema.Link{}.Fields()
 	_ = linkFields
 	// linkDescLeave is the schema descriptor for leave field.

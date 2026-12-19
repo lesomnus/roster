@@ -183,14 +183,14 @@ func (s coreHolder) Fill(ctx context.Context, req *app.HolderFillRequest) (*app.
 		patch.Profile = p
 		if _, err := s.HolderServiceServer.Patch(ctx, patch.Build()); err != nil {
 			if patch.PortraitSmall != nil {
-				s.unwritten(ctx, v, patch.PortraitSmall, patch.PortraitLarge)
+				s.unwritten(ctx, v, ofPortrait, patch.PortraitSmall, patch.PortraitLarge)
 			}
 			return nil, err
 		}
 		// Written only for somebody with no picture, so nothing is let go
 		// today; asked all the same, as every write of a portrait is.
 		if patch.PortraitSmall != nil {
-			s.letGo(ctx, v, patch.PortraitSmall, patch.PortraitLarge)
+			s.letGo(ctx, v, ofPortrait, portraitOf(v), patch.PortraitSmall, patch.PortraitLarge)
 		}
 	}
 
@@ -246,46 +246,62 @@ func (s coreHolder) Portray(ctx context.Context, req *app.HolderPortrayRequest) 
 
 	out, err := versioned(s.HolderServiceServer.Patch(ctx, patch.Build()))
 	if err != nil {
-		s.unwritten(ctx, v, patch.PortraitSmall, patch.PortraitLarge)
+		s.unwritten(ctx, v, ofPortrait, patch.PortraitSmall, patch.PortraitLarge)
 		return nil, err
 	}
-	s.letGo(ctx, v, patch.PortraitSmall, patch.PortraitLarge)
+	s.letGo(ctx, v, ofPortrait, portraitOf(v), patch.PortraitSmall, patch.PortraitLarge)
 
 	return out, nil
 }
 
-// letGo erases the files `was` referred to that the row, written with `small`
-// and `large`, refers to no more: once the write is done, and only then. A
-// digest another row of the tenant refers to is passed over (`pd.AssetErase`).
+// picture is which of a holder's two pictures a file is of: what a log line
+// about it begins with.
+type picture string
+
+const (
+	ofPortrait picture = "portrait"
+	ofBanner   picture = "banner"
+)
+
+// portraitOf is the files of the portrait `v` refers to.
+func portraitOf(v *app.Holder) []*pdpb.Asset {
+	return []*pdpb.Asset{v.GetPortraitSmall(), v.GetPortraitLarge()}
+}
+
+// letGo erases the files `was` referred to, `had`, that the row, written with
+// `now`, refers to no more: once the write is done, and only then. A digest
+// another row of the tenant refers to, or another field of this one, is passed
+// over (`pd.AssetErase`).
 //
 // Nothing it meets fails the write that came before it, which stands: the
 // person's picture is what they chose whether or not the old files went.
-func (s coreHolder) letGo(ctx context.Context, was *app.Holder, small, large *pdpb.Asset) {
-	now := digests(small, large)
+func (s coreHolder) letGo(ctx context.Context, was *app.Holder, of picture, had []*pdpb.Asset, now ...*pdpb.Asset) {
+	kept := digests(now...)
 	gone := []string{}
-	for _, d := range digests(was.GetPortraitSmall(), was.GetPortraitLarge()) {
-		if !slices.Contains(now, d) {
+	for _, d := range digests(had...) {
+		if !slices.Contains(kept, d) {
 			gone = append(gone, d)
 		}
 	}
 
-	s.drop(ctx, was, gone, "the files of a picture replaced or taken away")
+	s.drop(ctx, was, of, gone, "the files of a picture replaced or taken away")
 }
 
-// unwritten erases the files a write claimed, `small` and `large`, and then
-// did not write onto the row of `v`: a picture nobody has, which nothing else
-// would take. A digest a row refers to is passed over, so a refused write of
-// the picture the row already has erases nothing, and the picture the row has
-// is untouched whatever the write was.
-func (s coreHolder) unwritten(ctx context.Context, v *app.Holder, small, large *pdpb.Asset) {
-	s.drop(ctx, v, digests(small, large), "the files of a picture a write claimed and did not write")
+// unwritten erases the files a write claimed, `claimed`, and then did not
+// write onto the row of `v`: a picture nobody has, which nothing else would
+// take. A digest a row refers to is passed over, so a refused write of the
+// picture the row already has erases nothing, and the picture the row has is
+// untouched whatever the write was.
+func (s coreHolder) unwritten(ctx context.Context, v *app.Holder, of picture, claimed ...*pdpb.Asset) {
+	s.drop(ctx, v, of, digests(claimed...), "the files of a picture a write claimed and did not write")
 }
 
 // drop is [coreHolder.letGo] and [coreHolder.unwritten]'s erase of `gone` in
 // the tenant of `v`. It is not cut short by the caller hanging up once the
 // call is answered, and a failure is said, with the tenant and the digests
-// left, at ERROR -- `what` names them -- since nothing takes them later.
-func (s coreHolder) drop(ctx context.Context, v *app.Holder, gone []string, what string) {
+// left, at ERROR -- `of` and `what` name them -- since nothing takes them
+// later.
+func (s coreHolder) drop(ctx context.Context, v *app.Holder, of picture, gone []string, what string) {
 	if len(gone) == 0 {
 		return
 	}
@@ -298,7 +314,7 @@ func (s coreHolder) drop(ctx context.Context, v *app.Holder, gone []string, what
 	case s.tx != nil:
 		// Inside a transaction somebody else opened, the write is not done
 		// until they commit, and a rollback would bring back a row whose
-		// files were gone. No verb that writes a portrait is called in one.
+		// files were gone. No verb that writes a picture is called in one.
 		err = errors.New("the write is inside a transaction this layer did not open, and is not done until it commits")
 	}
 	var erased []string
@@ -307,7 +323,7 @@ func (s coreHolder) drop(ctx context.Context, v *app.Holder, gone []string, what
 	}
 	if err != nil {
 		left := slices.DeleteFunc(slices.Clone(gone), func(d string) bool { return slices.Contains(erased, d) })
-		log.From(ctx).ErrorContext(ctx, "portrait: "+what+" are left in the store, and nothing takes them",
+		log.From(ctx).ErrorContext(ctx, string(of)+": "+what+" are left in the store, and nothing takes them",
 			slog.String("tenant", tenant.String()), slog.Any("digests", left), slog.Any("err", err))
 	}
 }
@@ -342,31 +358,32 @@ func (s coreHolder) keep(ctx context.Context, v *app.Holder, p portrait.Portrait
 		return nil, nil, err
 	}
 
-	small, err := s.file(ctx, tenant, p.Small.JPEG)
+	small, err := s.file(ctx, tenant, p.Small.JPEG, portraitName, portraitType)
 	if err != nil {
 		return nil, nil, err
 	}
 	if bytes.Equal(p.Small.JPEG, p.Large.JPEG) {
 		return small, small, nil
 	}
-	large, err := s.file(ctx, tenant, p.Large.JPEG)
+	large, err := s.file(ctx, tenant, p.Large.JPEG, portraitName, portraitType)
 	if err != nil {
 		// The 128 is claimed and the write will not be made.
-		s.unwritten(ctx, v, small, nil)
+		s.unwritten(ctx, v, ofPortrait, small)
 		return nil, nil, err
 	}
 
 	return small, large, nil
 }
 
-// file is one rendering of a portrait uploaded and claimed for `tenant`.
-func (s coreHolder) file(ctx context.Context, tenant pdid.Id, b []byte) (*pdpb.Asset, error) {
+// file is one rendering of a picture uploaded and claimed for `tenant`, named
+// `name` and of the type `kind` on the row.
+func (s coreHolder) file(ctx context.Context, tenant pdid.Id, b []byte, name, kind string) (*pdpb.Asset, error) {
 	up, _, err := s.assets.Upload(ctx, tenant, bytes.NewReader(b))
 	if err != nil {
 		return nil, err
 	}
-	up.SetName(portraitName)
-	up.SetMediaType(portraitType)
+	up.SetName(name)
+	up.SetMediaType(kind)
 
 	return s.assets.Claim(ctx, tenant, up)
 }

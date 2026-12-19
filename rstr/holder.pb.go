@@ -108,6 +108,7 @@ type Holder struct {
 	xxx_hidden_DirectoryName     string                 `protobuf:"bytes,19,opt,name=directory_name,json=directoryName"`
 	xxx_hidden_PortraitSmall     *pdpb.Asset            `protobuf:"bytes,21,opt,name=portrait_small,json=portraitSmall"`
 	xxx_hidden_PortraitLarge     *pdpb.Asset            `protobuf:"bytes,22,opt,name=portrait_large,json=portraitLarge"`
+	xxx_hidden_Banner            *pdpb.Asset            `protobuf:"bytes,23,opt,name=banner"`
 	unknownFields                protoimpl.UnknownFields
 	sizeCache                    protoimpl.SizeCache
 }
@@ -270,6 +271,13 @@ func (x *Holder) GetPortraitLarge() *pdpb.Asset {
 	return nil
 }
 
+func (x *Holder) GetBanner() *pdpb.Asset {
+	if x != nil {
+		return x.xxx_hidden_Banner
+	}
+	return nil
+}
+
 func (x *Holder) SetId(v []byte) {
 	if v == nil {
 		v = []byte{}
@@ -349,6 +357,10 @@ func (x *Holder) SetPortraitLarge(v *pdpb.Asset) {
 	x.xxx_hidden_PortraitLarge = v
 }
 
+func (x *Holder) SetBanner(v *pdpb.Asset) {
+	x.xxx_hidden_Banner = v
+}
+
 func (x *Holder) HasTenant() bool {
 	if x == nil {
 		return false
@@ -419,6 +431,13 @@ func (x *Holder) HasPortraitLarge() bool {
 	return x.xxx_hidden_PortraitLarge != nil
 }
 
+func (x *Holder) HasBanner() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Banner != nil
+}
+
 func (x *Holder) ClearTenant() {
 	x.xxx_hidden_Tenant = nil
 }
@@ -457,6 +476,10 @@ func (x *Holder) ClearPortraitSmall() {
 
 func (x *Holder) ClearPortraitLarge() {
 	x.xxx_hidden_PortraitLarge = nil
+}
+
+func (x *Holder) ClearBanner() {
+	x.xxx_hidden_Banner = nil
 }
 
 type Holder_builder struct {
@@ -715,6 +738,58 @@ type Holder_builder struct {
 	// picture it had (`server/core/portrait.go`).
 	PortraitSmall *pdpb.Asset
 	PortraitLarge *pdpb.Asset
+	// A second picture roster keeps, a wide one: what a person's page draws
+	// across its head, and what an app is drawn as where its name is lettered
+	// with its mark. One image, rendered once, kept as one file in roster's
+	// file store, which the row refers to by digest.
+	//
+	// # One field, whoever the holder is
+	//
+	// A person and an app are both holders, and each has this one field. A
+	// page, not the row, says how it is drawn: a person's is drawn to fill the
+	// head of their page, an app's is drawn whole. Nothing stored says which,
+	// and nothing of the holder is asked to decide it.
+	//
+	// # Why roster renders it
+	//
+	// For the portrait's reason: so that what is kept is bounded by roster and
+	// not by whoever called. It is made to fit within 1536 pixels across and
+	// 512 down, its shape kept, and one that already fits is kept at its own
+	// size (`server/portrait`, `banner.go`).
+	//
+	// # Why it is not cropped
+	//
+	// A banner that is somebody's lettering loses its ends to a crop, and a
+	// photograph does not mind one. So cropping is the drawing page's, which
+	// knows the shape it draws into; what is kept is the whole image.
+	//
+	// # Why transparency is kept
+	//
+	// A mark and its lettering are drawn over whatever the page's ground is,
+	// and a white box around them on a dark page is not the app's logo. So an
+	// image with any transparency is kept as a PNG, as it was; one with none is
+	// kept as a PNG where that is small, and as a JPEG where it is not.
+	//
+	// # What it costs
+	//
+	// One digest on the row, and nothing of the image: no read of somebody
+	// carries their banner. The file is at most 1 MiB, in the plane's database
+	// or in `assets.dir`, and a page fetches it by `GET /banners/{holder}` or by
+	// `HolderService.Banner`. Stamped, so no request sets it and what a row
+	// refers to is only ever what roster rendered (`ChangeBanner` writes it);
+	// personal, and so not on the trail, as the portrait is not.
+	//
+	// Taken away it is written as an empty `payday.Asset` rather than as
+	// nothing, for the portrait's reason: a page's store reads a field absent
+	// from an answer as one that was not selected, and would go on drawing the
+	// banner it had.
+	//
+	// # Why a banner and not a cover
+	//
+	// `covers` is already what a pattern does to a method here (*a role that
+	// covers `Portrait`*), and a method named `Cover` would be read as that in
+	// every sentence about roles.
+	Banner *pdpb.Asset
 }
 
 func (b0 Holder_builder) Build() *Holder {
@@ -740,6 +815,7 @@ func (b0 Holder_builder) Build() *Holder {
 	x.xxx_hidden_DirectoryName = b.DirectoryName
 	x.xxx_hidden_PortraitSmall = b.PortraitSmall
 	x.xxx_hidden_PortraitLarge = b.PortraitLarge
+	x.xxx_hidden_Banner = b.Banner
 	return m0
 }
 
@@ -1125,7 +1201,7 @@ var File_roster_payday_holder_proto protoreflect.FileDescriptor
 
 const file_roster_payday_holder_proto_rawDesc = "" +
 	"\n" +
-	"\x1aroster/payday/holder.proto\x12\x06roster\x1a\x19google/protobuf/any.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\x1a\x12payday/asset.proto\x1a\x1aroster/payday/tenant.proto\"\xce\v\n" +
+	"\x1aroster/payday/holder.proto\x12\x06roster\x1a\x19google/protobuf/any.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\x1a\x12payday/asset.proto\x1a\x1aroster/payday/tenant.proto\"\x85\f\n" +
 	"\x06Holder\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\fB\v\xea\x82\x16\a\x10@(\x01\x82\x01\x00R\x02id\x12.\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x0e.roster.TenantB\x06\xf2\x82\x16\x02@\x01R\x06tenant\x12\x1c\n" +
@@ -1147,7 +1223,8 @@ const file_roster_payday_holder_proto_rawDesc = "" +
 	"\x11directory_address\x18\x12 \x01(\tB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\x10directoryAddress\x125\n" +
 	"\x0edirectory_name\x18\x13 \x01(\tB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\rdirectoryName\x12D\n" +
 	"\x0eportrait_small\x18\x15 \x01(\v2\r.payday.AssetB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\rportraitSmall\x12D\n" +
-	"\x0eportrait_large\x18\x16 \x01(\v2\r.payday.AssetB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\rportraitLarge\x1a9\n" +
+	"\x0eportrait_large\x18\x16 \x01(\v2\r.payday.AssetB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\rportraitLarge\x125\n" +
+	"\x06banner\x18\x17 \x01(\v2\r.payday.AssetB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\x06banner\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01:\xad\x02\xca\xfc\x15\xe3\x01\x12\f\x82\x01\x00\x8a\x01\x00\x92\x01\x00\x9a\x01\x00\x1a\x1f\x12\x04slug\x1a\t\n" +
@@ -1228,13 +1305,14 @@ var file_roster_payday_holder_proto_depIdxs = []int32{
 	0,  // 9: roster.Holder.directory_standing:type_name -> roster.DirectoryStanding
 	9,  // 10: roster.Holder.portrait_small:type_name -> payday.Asset
 	9,  // 11: roster.Holder.portrait_large:type_name -> payday.Asset
-	3,  // 12: roster.Profile.accounts:type_name -> roster.ProfileAccount
-	4,  // 13: roster.Profile.links:type_name -> roster.ProfileLink
-	14, // [14:14] is the sub-list for method output_type
-	14, // [14:14] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	9,  // 12: roster.Holder.banner:type_name -> payday.Asset
+	3,  // 13: roster.Profile.accounts:type_name -> roster.ProfileAccount
+	4,  // 14: roster.Profile.links:type_name -> roster.ProfileLink
+	15, // [15:15] is the sub-list for method output_type
+	15, // [15:15] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_roster_payday_holder_proto_init() }

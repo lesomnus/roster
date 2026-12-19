@@ -86,7 +86,9 @@ const (
 	MaxSide = 2048
 
 	// AtOnce is how many images a process renders at once. The rest wait
-	// their turn for as long as their call lasts.
+	// their turn for as long as their call lasts. A portrait and a banner
+	// take the same turns (`banner.go`): a process renders two images at
+	// once, whichever kind each is, and each is held to the one bound.
 	//
 	// Two, which is the most memory rendering holds: twice what [MaxSide]
 	// says one costs. A render is a fraction of a second for a photograph
@@ -171,29 +173,14 @@ type Rendition struct {
 // why `ctx` ended -- its deadline, or its caller gone -- which is nothing about
 // the image.
 func Render(ctx context.Context, b []byte) (_ Portrait, err error) {
-	if len(b) > MaxBytes {
-		return Portrait{}, fmt.Errorf("%w: %d bytes, and the most is %d", ErrTooLarge, len(b), MaxBytes)
+	if _, err := admit(b); err != nil {
+		return Portrait{}, err
 	}
-
-	c, _, err := image.DecodeConfig(bytes.NewReader(b))
-	if err != nil || c.Width < 1 || c.Height < 1 {
-		return Portrait{}, ErrNotAnImage
+	done, err := take(ctx)
+	if err != nil {
+		return Portrait{}, err
 	}
-	if c.Width > MaxSide || c.Height > MaxSide {
-		return Portrait{}, fmt.Errorf("%w: %dx%d pixels, and the most is %d a side", ErrTooLarge, c.Width, c.Height, MaxSide)
-	}
-
-	// Asked first, so that a call already over takes no turn it would have
-	// had by chance.
-	if err := ctx.Err(); err != nil {
-		return Portrait{}, fmt.Errorf("waiting for a turn to render a picture: %w", err)
-	}
-	select {
-	case turns <- struct{}{}:
-		defer func() { <-turns }()
-	case <-ctx.Done():
-		return Portrait{}, fmt.Errorf("waiting for a turn to render a picture: %w", ctx.Err())
-	}
+	defer done()
 
 	// A decoder that panics on what it was handed has still been handed
 	// something that is not a picture, and the answer to that is a refusal
@@ -265,6 +252,41 @@ func Render(ctx context.Context, b []byte) (_ Portrait, err error) {
 	}
 
 	return Portrait{Small: small, Large: large}, nil
+}
+
+// admit is the first of the two steps, which [Render] and [RenderBanner]
+// share: what is handed over, read from its weight and its header alone, and
+// refused there if it is too large or no image.
+func admit(b []byte) (image.Config, error) {
+	if len(b) > MaxBytes {
+		return image.Config{}, fmt.Errorf("%w: %d bytes, and the most is %d", ErrTooLarge, len(b), MaxBytes)
+	}
+
+	c, _, err := image.DecodeConfig(bytes.NewReader(b))
+	if err != nil || c.Width < 1 || c.Height < 1 {
+		return image.Config{}, ErrNotAnImage
+	}
+	if c.Width > MaxSide || c.Height > MaxSide {
+		return image.Config{}, fmt.Errorf("%w: %dx%d pixels, and the most is %d a side", ErrTooLarge, c.Width, c.Height, MaxSide)
+	}
+
+	return c, nil
+}
+
+// take is the second: a turn ([AtOnce]), waited for while `ctx` lasts, and
+// what gives it back.
+func take(ctx context.Context) (func(), error) {
+	// Asked first, so that a call already over takes no turn it would have
+	// had by chance.
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("waiting for a turn to render a picture: %w", err)
+	}
+	select {
+	case turns <- struct{}{}:
+		return func() { <-turns }, nil
+	case <-ctx.Done():
+		return nil, fmt.Errorf("waiting for a turn to render a picture: %w", ctx.Err())
+	}
 }
 
 // CheckURL refuses a `profile.picture` roster will not hand a page. Empty is no

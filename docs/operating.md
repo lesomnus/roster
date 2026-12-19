@@ -2020,6 +2020,45 @@ store lets those go the same way, but for a file a row refers to -- the
 picture the person already had stays whatever the write was -- and says at
 ERROR what it could not erase.
 
+**A banner, beside the portrait.** A holder -- a person or an app -- has a
+second picture, a wide one (`Holder.banner`, #769): what a person's page draws
+across its head, and what an app is drawn as where its name is lettered with
+its mark. A page, not the row, says how it is drawn. It is handed over as a
+portrait is, by `HolderService.ChangeBanner` (an empty image takes it away),
+and held to what a portrait is held to: JPEG, PNG, GIF (its first frame) or
+WebP, at most 2 MiB and 2048 pixels a side, read from its header before
+anything is decoded, and rendered in the same turns, so a process renders two
+images at once of either kind. What is kept is one file:
+
+- **Not cropped.** It is made to fit within 1536 pixels across and 512 down,
+  its shape kept -- scaled by the smaller of the two that would fit each side,
+  as it is seen once its orientation tag is honoured -- and one that already
+  fits is kept at its own size. Cropping is the drawing page's.
+- **A PNG or a JPEG**, decided on the image at the size it is kept. With any
+  transparency, a PNG, its transparency kept as it was; over 1 MiB that way,
+  it is refused, `InvalidArgument`, saying what it weighs and to send it
+  smaller or without transparency. With none, a PNG where that is no more than
+  256 KiB -- a drawing, a logo and its lettering -- and a JPEG at 80
+  otherwise -- a photograph. Nothing kept is over 1 MiB.
+
+It is `banner.png` or `banner.jpg` in the same store, under the row's tenant,
+and read by a method of its own, `HolderService/Banner`, asked by its own name:
+**a role that names `HolderService/Portrait` shows no banner until it names
+`HolderService/Banner` too**; `HolderService/*` has both, and everybody may
+read and change their own. Over HTTP, on the same three listeners, at
+
+```
+GET /banners/{holder}?v={digest}
+```
+
+answered as a portrait is -- the chain, the access record, the `ETag`, `v` and
+the cache, `HEAD` and 304 -- as `image/png` or `image/jpeg`, as the method
+said. A console's build may not have a `banners` of its own either. A banner
+replaced or taken away is erased where it is written, as a picture is, and a
+write refused lets go what it claimed; `ChangeBanner` touches neither the
+portrait nor `profile.picture`, and neither `Portray` nor `Update` touches the
+banner. Forgetting somebody clears it and erases its file with the portrait's.
+
 **From a build that kept the picture on the row**, what a deployment's
 migration does, on each plane, once (`server/carry`), whichever command runs
 it -- `serve` with `db.migrate`, `init`, `login provision` in an init
@@ -2041,8 +2080,9 @@ container -- and says it on that process's stderr, each line naming the plane:
   app's delegation is given the method at its next sign-in, from the list in
   code.
 - **Somebody forgotten keeps no file**: a row forgotten -- erased, with no
-  alias, as `server/forget` leaves it -- that still refers to a picture has
-  both fields cleared, and the files are erased once that is written.
+  alias, as `server/forget` leaves it -- that still refers to a picture or a
+  banner has the fields cleared, and the files are erased once that is
+  written.
 
 Each row it changes is written and recorded on the trail in one transaction,
 as an act of the migration's own (`roster.migrate.portrait`,

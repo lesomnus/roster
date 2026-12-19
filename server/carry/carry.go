@@ -40,9 +40,9 @@
 //
 // A person an earlier build forgot on this database -- after a rollback to it
 // over a migrated one -- had the columns that build knew blanked, and not the
-// two fields it did not know. Each such row whose fields still refer to a file
-// has both cleared, and the files erased once that is written, as
-// `server/forget` erases them.
+// fields it did not know: the portrait's two, and the banner. Each such row
+// whose fields still refer to a file has them cleared, and the files erased
+// once that is written, as `server/forget` erases them.
 //
 // # On the trail, as every write is
 //
@@ -480,7 +480,7 @@ func forgotten(ctx context.Context, p Plane, out *Carried) error {
 		Where(
 			entholder.DateErasedNotNil(),
 			entholder.AliasEQ(""),
-			entholder.Or(entholder.PortraitSmallNotNil(), entholder.PortraitLargeNotNil()),
+			entholder.Or(entholder.PortraitSmallNotNil(), entholder.PortraitLargeNotNil(), entholder.BannerNotNil()),
 		).
 		All(ctx)
 	if err != nil {
@@ -488,7 +488,7 @@ func forgotten(ctx context.Context, p Plane, out *Carried) error {
 	}
 	for _, v := range vs {
 		var digests []string
-		for _, a := range []*pdpb.Asset{v.PortraitSmall, v.PortraitLarge} {
+		for _, a := range []*pdpb.Asset{v.PortraitSmall, v.PortraitLarge, v.Banner} {
 			if d := a.GetRef().GetDigest(); d != "" && !slices.Contains(digests, d) {
 				digests = append(digests, d)
 			}
@@ -499,7 +499,7 @@ func forgotten(ctx context.Context, p Plane, out *Carried) error {
 
 		who := pdid.Id(v.Id)
 		if err := write(ctx, p, who, ForgottenFiles, whyForgotten, func(u *ent.HolderUpdateOne) *ent.HolderUpdateOne {
-			return u.ClearPortraitSmall().ClearPortraitLarge()
+			return u.ClearPortraitSmall().ClearPortraitLarge().ClearBanner()
 		}); err != nil {
 			return err
 		}

@@ -275,6 +275,65 @@ message Holder {
     }
   ];
 
+  // A second picture roster keeps, a wide one: what a person's page draws
+  // across its head, and what an app is drawn as where its name is lettered
+  // with its mark. One image, rendered once, kept as one file in roster's
+  // file store, which the row refers to by digest.
+  //
+  // # One field, whoever the holder is
+  //
+  // A person and an app are both holders, and each has this one field. A
+  // page, not the row, says how it is drawn: a person's is drawn to fill the
+  // head of their page, an app's is drawn whole. Nothing stored says which,
+  // and nothing of the holder is asked to decide it.
+  //
+  // # Why roster renders it
+  //
+  // For the portrait's reason: so that what is kept is bounded by roster and
+  // not by whoever called. It is made to fit within 1536 pixels across and
+  // 512 down, its shape kept, and one that already fits is kept at its own
+  // size (`server/portrait`, `banner.go`).
+  //
+  // # Why it is not cropped
+  //
+  // A banner that is somebody's lettering loses its ends to a crop, and a
+  // photograph does not mind one. So cropping is the drawing page's, which
+  // knows the shape it draws into; what is kept is the whole image.
+  //
+  // # Why transparency is kept
+  //
+  // A mark and its lettering are drawn over whatever the page's ground is,
+  // and a white box around them on a dark page is not the app's logo. So an
+  // image with any transparency is kept as a PNG, as it was; one with none is
+  // kept as a PNG where that is small, and as a JPEG where it is not.
+  //
+  // # What it costs
+  //
+  // One digest on the row, and nothing of the image: no read of somebody
+  // carries their banner. The file is at most 1 MiB, in the plane's database
+  // or in `assets.dir`, and a page fetches it by `GET /banners/{holder}` or by
+  // `HolderService.Banner`. Stamped, so no request sets it and what a row
+  // refers to is only ever what roster rendered (`ChangeBanner` writes it);
+  // personal, and so not on the trail, as the portrait is not.
+  //
+  // Taken away it is written as an empty `payday.Asset` rather than as
+  // nothing, for the portrait's reason: a page's store reads a field absent
+  // from an answer as one that was not selected, and would go on drawing the
+  // banner it had.
+  //
+  // # Why a banner and not a cover
+  //
+  // `covers` is already what a pattern does to a method here (*a role that
+  // covers `Portrait`*), and a method named `Cover` would be read as that in
+  // every sentence about roles.
+  payday.Asset banner = 23 [
+    (orm.field) = {nullable: true},
+    (payday.field) = {
+      stamped: true
+      personal: true
+    }
+  ];
+
   // A JSON column of three inline images once, at 16; its pictures are
   // carried into the two above by the migration (`cli.Migrate`,
   // `server/carry`).

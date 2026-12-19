@@ -28,7 +28,9 @@ import (
 // turn swaps the two sides, so it cannot carry an image past the bound in
 // either direction. And it is not the image that is turned: the square in its
 // middle is the same square either way up, so it is cropped and scaled as
-// stored and each rendition, at most 512 pixels a side, is turned. Nothing is
+// stored and each rendition, at most 512 pixels a side, is turned. A banner is
+// not square, and is scaled as stored to the stored shape of what it keeps,
+// at most 1536 by 512, which is what is turned (`banner.go`). Nothing is
 // allocated for the turn that [MaxSide] has not already paid for.
 
 // orientation is the EXIF orientation `b` says it is seen at, 1 to 8, or 1
@@ -172,38 +174,42 @@ func tiffOrientation(t []byte) int {
 	return 0
 }
 
-// turned is the square `m` as orientation `o` says it is seen: `m` itself for
-// 1, and otherwise a new image of the same size.
+// turned is `m` as orientation `o` says it is seen: `m` itself for 1, and
+// otherwise a new image, of the same size for 2 to 4 and with its two sides
+// swapped for 5 to 8. A square is the same size whichever it is.
 func turned(m *image.RGBA, o int) *image.RGBA {
 	if o <= 1 || o > 8 {
 		return m
 	}
 
 	r := m.Bounds()
-	side := r.Dx()
-	last := side - 1
-	out := image.NewRGBA(r)
-	for y := range side {
-		for x := range side {
+	lastX, lastY := r.Dx()-1, r.Dy()-1
+	w, h := r.Dx(), r.Dy()
+	if o >= 5 {
+		w, h = h, w
+	}
+	out := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
 			// Where in what is stored the pixel seen at (x, y) is.
 			var sx, sy int
 			switch o {
 			case 2: // mirrored left to right
-				sx, sy = last-x, y
+				sx, sy = lastX-x, y
 			case 3: // turned half round
-				sx, sy = last-x, last-y
+				sx, sy = lastX-x, lastY-y
 			case 4: // mirrored top to bottom
-				sx, sy = x, last-y
+				sx, sy = x, lastY-y
 			case 5: // mirrored on the diagonal from the top left
 				sx, sy = y, x
 			case 6: // to be turned a quarter clockwise
-				sx, sy = y, last-x
+				sx, sy = y, lastY-x
 			case 7: // mirrored on the other diagonal
-				sx, sy = last-y, last-x
+				sx, sy = lastX-y, lastY-x
 			case 8: // to be turned a quarter anticlockwise
-				sx, sy = last-y, x
+				sx, sy = lastX-y, x
 			}
-			i, j := out.PixOffset(r.Min.X+x, r.Min.Y+y), m.PixOffset(r.Min.X+sx, r.Min.Y+sy)
+			i, j := out.PixOffset(x, y), m.PixOffset(r.Min.X+sx, r.Min.Y+sy)
 			copy(out.Pix[i:i+4], m.Pix[j:j+4])
 		}
 	}

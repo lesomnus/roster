@@ -19,28 +19,30 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	HolderService_Add_FullMethodName        = "/roster.HolderService/Add"
-	HolderService_Get_FullMethodName        = "/roster.HolderService/Get"
-	HolderService_Patch_FullMethodName      = "/roster.HolderService/Patch"
-	HolderService_Erase_FullMethodName      = "/roster.HolderService/Erase"
-	HolderService_List_FullMethodName       = "/roster.HolderService/List"
-	HolderService_Watch_FullMethodName      = "/roster.HolderService/Watch"
-	HolderService_Update_FullMethodName     = "/roster.HolderService/Update"
-	HolderService_Realias_FullMethodName    = "/roster.HolderService/Realias"
-	HolderService_Disable_FullMethodName    = "/roster.HolderService/Disable"
-	HolderService_Enable_FullMethodName     = "/roster.HolderService/Enable"
-	HolderService_Invalidate_FullMethodName = "/roster.HolderService/Invalidate"
-	HolderService_SignsIn_FullMethodName    = "/roster.HolderService/SignsIn"
-	HolderService_Reaches_FullMethodName    = "/roster.HolderService/Reaches"
-	HolderService_Search_FullMethodName     = "/roster.HolderService/Search"
-	HolderService_Fill_FullMethodName       = "/roster.HolderService/Fill"
-	HolderService_Portray_FullMethodName    = "/roster.HolderService/Portray"
-	HolderService_Portrait_FullMethodName   = "/roster.HolderService/Portrait"
-	HolderService_Provision_FullMethodName  = "/roster.HolderService/Provision"
-	HolderService_Deactivate_FullMethodName = "/roster.HolderService/Deactivate"
-	HolderService_Activate_FullMethodName   = "/roster.HolderService/Activate"
-	HolderService_Tell_FullMethodName       = "/roster.HolderService/Tell"
-	HolderService_Invite_FullMethodName     = "/roster.HolderService/Invite"
+	HolderService_Add_FullMethodName          = "/roster.HolderService/Add"
+	HolderService_Get_FullMethodName          = "/roster.HolderService/Get"
+	HolderService_Patch_FullMethodName        = "/roster.HolderService/Patch"
+	HolderService_Erase_FullMethodName        = "/roster.HolderService/Erase"
+	HolderService_List_FullMethodName         = "/roster.HolderService/List"
+	HolderService_Watch_FullMethodName        = "/roster.HolderService/Watch"
+	HolderService_Update_FullMethodName       = "/roster.HolderService/Update"
+	HolderService_Realias_FullMethodName      = "/roster.HolderService/Realias"
+	HolderService_Disable_FullMethodName      = "/roster.HolderService/Disable"
+	HolderService_Enable_FullMethodName       = "/roster.HolderService/Enable"
+	HolderService_Invalidate_FullMethodName   = "/roster.HolderService/Invalidate"
+	HolderService_SignsIn_FullMethodName      = "/roster.HolderService/SignsIn"
+	HolderService_Reaches_FullMethodName      = "/roster.HolderService/Reaches"
+	HolderService_Search_FullMethodName       = "/roster.HolderService/Search"
+	HolderService_Fill_FullMethodName         = "/roster.HolderService/Fill"
+	HolderService_Portray_FullMethodName      = "/roster.HolderService/Portray"
+	HolderService_Portrait_FullMethodName     = "/roster.HolderService/Portrait"
+	HolderService_ChangeBanner_FullMethodName = "/roster.HolderService/ChangeBanner"
+	HolderService_Banner_FullMethodName       = "/roster.HolderService/Banner"
+	HolderService_Provision_FullMethodName    = "/roster.HolderService/Provision"
+	HolderService_Deactivate_FullMethodName   = "/roster.HolderService/Deactivate"
+	HolderService_Activate_FullMethodName     = "/roster.HolderService/Activate"
+	HolderService_Tell_FullMethodName         = "/roster.HolderService/Tell"
+	HolderService_Invite_FullMethodName       = "/roster.HolderService/Invite"
 )
 
 // HolderServiceClient is the client API for HolderService service.
@@ -317,6 +319,48 @@ type HolderServiceClient interface {
 	// `<img src>`; a page that cannot -- the sandbox, the account page -- calls
 	// this and draws a `blob:` URL of the answer.
 	Portrait(ctx context.Context, in *HolderPortraitRequest, opts ...grpc.CallOption) (*HolderPortraitResponse, error)
+	// ChangeBanner keeps an image as somebody's banner, or takes their banner
+	// away (`Holder.banner`).
+	//
+	// # Why it is not a field on Update
+	//
+	// `Portray`'s reason: it is handed an image, and roster makes what it
+	// keeps, so what is written is roster's work and its size is roster's to
+	// bound. And why it is not `Portray`: the two are two pictures, and a write
+	// of one is not a write of the other. This touches neither the portrait
+	// nor `profile.picture`, and `Portray` and `Update` leave the banner as it
+	// was.
+	//
+	// # What it keeps
+	//
+	// The image is held to what `Portray` holds one to, and rendered in the
+	// same turns. What is kept is not cropped: it is made to fit within 1536
+	// pixels across and 512 down, its shape kept, and one that already fits is
+	// kept at its own size. An image with any transparency is kept as a PNG; one
+	// with none as a PNG where that is no more than 256 KiB, and as a JPEG
+	// otherwise. Nothing kept is over 1 MiB, and an image whose transparency
+	// would make it more is refused, saying so. An empty image takes the banner
+	// away. Written under the version the caller read, as `Portray` is.
+	ChangeBanner(ctx context.Context, in *HolderChangeBannerRequest, opts ...grpc.CallOption) (*Holder, error)
+	// Banner answers somebody's banner: the image roster kept, and what it is.
+	//
+	// # Why it is not `Get`, nor `Portrait`
+	//
+	// `Portrait`'s reason, and each is asked by its own name: a role that names
+	// `HolderService/Portrait` and is to show banners names
+	// `HolderService/Banner` too, and `HolderService/*` has both. Everybody sees
+	// their own (`self-service`).
+	//
+	// Whose it answers is `Get`'s answer, through the wall, as `Portrait`'s is.
+	// Somebody with no banner is `NotFound`, and so is a banner whose file the
+	// store has lost, which the log says at WARN.
+	//
+	// # And over HTTP, as an image
+	//
+	// `GET /banners/{holder}`, on `server.http`, `admin.http` and
+	// `control.http`, is this call's second transport, as `/portraits/` is
+	// `Portrait`'s.
+	Banner(ctx context.Context, in *HolderBannerRequest, opts ...grpc.CallOption) (*HolderBannerResponse, error)
 	// Provision makes somebody a directory says exists: the person, their
 	// identity at the connection that directory provisions through, and their
 	// address -- in one write, or none of it.
@@ -621,6 +665,26 @@ func (c *holderServiceClient) Portrait(ctx context.Context, in *HolderPortraitRe
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(HolderPortraitResponse)
 	err := c.cc.Invoke(ctx, HolderService_Portrait_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *holderServiceClient) ChangeBanner(ctx context.Context, in *HolderChangeBannerRequest, opts ...grpc.CallOption) (*Holder, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Holder)
+	err := c.cc.Invoke(ctx, HolderService_ChangeBanner_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *holderServiceClient) Banner(ctx context.Context, in *HolderBannerRequest, opts ...grpc.CallOption) (*HolderBannerResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HolderBannerResponse)
+	err := c.cc.Invoke(ctx, HolderService_Banner_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -951,6 +1015,48 @@ type HolderServiceServer interface {
 	// `<img src>`; a page that cannot -- the sandbox, the account page -- calls
 	// this and draws a `blob:` URL of the answer.
 	Portrait(context.Context, *HolderPortraitRequest) (*HolderPortraitResponse, error)
+	// ChangeBanner keeps an image as somebody's banner, or takes their banner
+	// away (`Holder.banner`).
+	//
+	// # Why it is not a field on Update
+	//
+	// `Portray`'s reason: it is handed an image, and roster makes what it
+	// keeps, so what is written is roster's work and its size is roster's to
+	// bound. And why it is not `Portray`: the two are two pictures, and a write
+	// of one is not a write of the other. This touches neither the portrait
+	// nor `profile.picture`, and `Portray` and `Update` leave the banner as it
+	// was.
+	//
+	// # What it keeps
+	//
+	// The image is held to what `Portray` holds one to, and rendered in the
+	// same turns. What is kept is not cropped: it is made to fit within 1536
+	// pixels across and 512 down, its shape kept, and one that already fits is
+	// kept at its own size. An image with any transparency is kept as a PNG; one
+	// with none as a PNG where that is no more than 256 KiB, and as a JPEG
+	// otherwise. Nothing kept is over 1 MiB, and an image whose transparency
+	// would make it more is refused, saying so. An empty image takes the banner
+	// away. Written under the version the caller read, as `Portray` is.
+	ChangeBanner(context.Context, *HolderChangeBannerRequest) (*Holder, error)
+	// Banner answers somebody's banner: the image roster kept, and what it is.
+	//
+	// # Why it is not `Get`, nor `Portrait`
+	//
+	// `Portrait`'s reason, and each is asked by its own name: a role that names
+	// `HolderService/Portrait` and is to show banners names
+	// `HolderService/Banner` too, and `HolderService/*` has both. Everybody sees
+	// their own (`self-service`).
+	//
+	// Whose it answers is `Get`'s answer, through the wall, as `Portrait`'s is.
+	// Somebody with no banner is `NotFound`, and so is a banner whose file the
+	// store has lost, which the log says at WARN.
+	//
+	// # And over HTTP, as an image
+	//
+	// `GET /banners/{holder}`, on `server.http`, `admin.http` and
+	// `control.http`, is this call's second transport, as `/portraits/` is
+	// `Portrait`'s.
+	Banner(context.Context, *HolderBannerRequest) (*HolderBannerResponse, error)
 	// Provision makes somebody a directory says exists: the person, their
 	// identity at the connection that directory provisions through, and their
 	// address -- in one write, or none of it.
@@ -1132,6 +1238,12 @@ func (UnimplementedHolderServiceServer) Portray(context.Context, *HolderPortrayR
 }
 func (UnimplementedHolderServiceServer) Portrait(context.Context, *HolderPortraitRequest) (*HolderPortraitResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Portrait not implemented")
+}
+func (UnimplementedHolderServiceServer) ChangeBanner(context.Context, *HolderChangeBannerRequest) (*Holder, error) {
+	return nil, status.Error(codes.Unimplemented, "method ChangeBanner not implemented")
+}
+func (UnimplementedHolderServiceServer) Banner(context.Context, *HolderBannerRequest) (*HolderBannerResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Banner not implemented")
 }
 func (UnimplementedHolderServiceServer) Provision(context.Context, *HolderProvisionRequest) (*Holder, error) {
 	return nil, status.Error(codes.Unimplemented, "method Provision not implemented")
@@ -1468,6 +1580,42 @@ func _HolderService_Portrait_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _HolderService_ChangeBanner_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HolderChangeBannerRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HolderServiceServer).ChangeBanner(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HolderService_ChangeBanner_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HolderServiceServer).ChangeBanner(ctx, req.(*HolderChangeBannerRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _HolderService_Banner_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HolderBannerRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HolderServiceServer).Banner(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HolderService_Banner_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HolderServiceServer).Banner(ctx, req.(*HolderBannerRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _HolderService_Provision_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(HolderProvisionRequest)
 	if err := dec(in); err != nil {
@@ -1628,6 +1776,14 @@ var HolderService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Portrait",
 			Handler:    _HolderService_Portrait_Handler,
+		},
+		{
+			MethodName: "ChangeBanner",
+			Handler:    _HolderService_ChangeBanner_Handler,
+		},
+		{
+			MethodName: "Banner",
+			Handler:    _HolderService_Banner_Handler,
 		},
 		{
 			MethodName: "Provision",

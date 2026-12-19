@@ -122,7 +122,7 @@ func (s coreHolder) Update(ctx context.Context, req *app.HolderUpdateRequest) (*
 		return nil, err
 	}
 	if patch.PortraitSmall != nil {
-		s.letGo(ctx, got, patch.PortraitSmall, patch.PortraitLarge)
+		s.letGo(ctx, got, ofPortrait, portraitOf(got), patch.PortraitSmall, patch.PortraitLarge)
 	}
 
 	return out, nil

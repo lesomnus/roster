@@ -249,17 +249,18 @@ spin:
 # whoever can take checkpoints out of the one takes them out of the other.
 
 # Where the files rows refer to are kept -- a person's picture, at 128 and 512
-# pixels a side. Left out, the data plane keeps them in its own database,
+# pixels a side, and a holder's banner, at most 1536 by 512. Left out, the data plane keeps them in its own database,
 # beside the rows that refer to them, so a backup of the database is a backup
 # of the pictures; `dir` keeps them in a directory instead, a namespace per
 # tenant, which is then a second thing to back up from the same moment. The
 # control plane keeps its own in its database whatever this says. payday names
 # the database `database: true`, which here is what is already so; written
-# with `dir`, the start is refused. A picture replaced or taken away is erased
-# by the write that does it, and nothing else takes a file: there is no pass
-# over the files. Nothing is uploaded or served at `path`: a
-# picture is read at `/portraits/{holder}/{size}` on the listener that serves a
-# console (docs/operating.md, "Pictures"). payday's `docs/guide/files.md` is the
+# with `dir`, the start is refused. A picture or a banner replaced or taken
+# away is erased by the write that does it, and nothing else takes a file:
+# there is no pass over the files. Nothing is uploaded or served at `path`: a
+# picture is read at `/portraits/{holder}/{size}` and a banner at
+# `/banners/{holder}` on the listener that serves a console
+# (docs/operating.md, "Pictures"). payday's `docs/guide/files.md` is the
 # block.
 #
 # assets:

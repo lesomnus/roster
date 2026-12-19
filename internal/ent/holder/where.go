@@ -871,6 +871,16 @@ func PortraitLargeNotNil() predicate.Holder {
 	return predicate.Holder(sql.FieldNotNull(FieldPortraitLarge))
 }
 
+// BannerIsNil applies the IsNil predicate on the "banner" field.
+func BannerIsNil() predicate.Holder {
+	return predicate.Holder(sql.FieldIsNull(FieldBanner))
+}
+
+// BannerNotNil applies the NotNil predicate on the "banner" field.
+func BannerNotNil() predicate.Holder {
+	return predicate.Holder(sql.FieldNotNull(FieldBanner))
+}
+
 // TenantIdEQ applies the EQ predicate on the "tenant_id" field.
 func TenantIdEQ(v uuid.UUID) predicate.Holder {
 	return predicate.Holder(sql.FieldEQ(FieldTenantId, v))

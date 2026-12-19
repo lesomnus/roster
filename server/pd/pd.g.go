@@ -24474,6 +24474,10 @@ func (s gateHolder) admit(ctx context.Context, req *rstr.HolderAddRequest) (*rst
 		return nil, pderr.Invalidf("portrait_large", "is established by this deployment and not asserted by a request")
 	}
 
+	if req.HasBanner() {
+		return nil, pderr.Invalidf("banner", "is established by this deployment and not asserted by a request")
+	}
+
 	if err := seen.Visible(ctx, s.Gate.drv, "Tenant", req.GetTenant(), func() error {
 		_, err := s.Gate.Next().Tenant().Get(ctx, rstr.TenantGetRequest_builder{
 			Ref: req.GetTenant(),
@@ -26237,6 +26241,22 @@ func (s guardedHolder) Portrait(ctx context.Context, req *rstr.HolderPortraitReq
 	return s.HolderServiceServer.Portrait(ctx, req)
 }
 
+func (s guardedHolder) ChangeBanner(ctx context.Context, req *rstr.HolderChangeBannerRequest) (*rstr.Holder, error) {
+	if err := gate.Direct(ctx, rstr.HolderService_ChangeBanner_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.HolderServiceServer.ChangeBanner(ctx, req)
+}
+
+func (s guardedHolder) Banner(ctx context.Context, req *rstr.HolderBannerRequest) (*rstr.HolderBannerResponse, error) {
+	if err := gate.Direct(ctx, rstr.HolderService_Banner_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.HolderServiceServer.Banner(ctx, req)
+}
+
 func (s guardedHolder) Provision(ctx context.Context, req *rstr.HolderProvisionRequest) (*rstr.Holder, error) {
 	if err := gate.Direct(ctx, rstr.HolderService_Provision_FullMethodName); err != nil {
 		return nil, err
@@ -27783,6 +27803,7 @@ type assetColumn struct {
 var assetColumns = []assetColumn{
 	{Table: entHolder.Table, Column: entHolder.FieldPortraitSmall, read: assetRefsHolderPortraitSmall},
 	{Table: entHolder.Table, Column: entHolder.FieldPortraitLarge, read: assetRefsHolderPortraitLarge},
+	{Table: entHolder.Table, Column: entHolder.FieldBanner, read: assetRefsHolderBanner},
 }
 
 // assetRefsHolderPortraitSmall yields the file each row of holder refers to
@@ -27831,6 +27852,34 @@ func assetRefsHolderPortraitLarge(ctx context.Context, db *ent.Client, yield fun
 		}
 		for _, v := range vs {
 			if !assetRefOf(v.PortraitLarge, yield) {
+				return false
+			}
+		}
+		if len(vs) < assetPage {
+			return true
+		}
+		after = vs[len(vs)-1].Id
+	}
+}
+
+// assetRefsHolderBanner yields the file each row of holder refers to
+// by `banner`: every row, erased by a stamp or not, and nobody's wall
+// around them.
+func assetRefsHolderBanner(ctx context.Context, db *ent.Client, yield func(asset.Ref, error) bool) bool {
+	var after uuid.UUID
+	for {
+		vs, err := db.Holder.Query().
+			Where(entHolder.IdGT(after)).
+			Order(entHolder.ById()).
+			Limit(assetPage).
+			Select(entHolder.FieldId, entHolder.FieldBanner).
+			All(ctx)
+		if err != nil {
+			yield(asset.Ref{}, fmt.Errorf("%s.%s: %w", entHolder.Table, entHolder.FieldBanner, err))
+			return false
+		}
+		for _, v := range vs {
+			if !assetRefOf(v.Banner, yield) {
 				return false
 			}
 		}
@@ -28313,7 +28362,7 @@ var (
 		[]protoreflect.FieldNumber{})
 	describedHolder = describe((*rstr.Holder)(nil),
 		[]protoreflect.FieldNumber{},
-		[]protoreflect.FieldNumber{4, 5, 6, 7, 9, 10, 17, 18, 19, 21, 22})
+		[]protoreflect.FieldNumber{4, 5, 6, 7, 9, 10, 17, 18, 19, 21, 22, 23})
 	describedHost = describe((*rstr.Host)(nil),
 		[]protoreflect.FieldNumber{},
 		[]protoreflect.FieldNumber{})
@@ -33494,6 +33543,16 @@ func (s interceptHolder) Portrait(ctx context.Context, req *rstr.HolderPortraitR
 		rstr.HolderService_Portrait_FullMethodName, req, s.HolderServiceServer.Portrait)
 }
 
+func (s interceptHolder) ChangeBanner(ctx context.Context, req *rstr.HolderChangeBannerRequest) (*rstr.Holder, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.HolderServiceServer,
+		rstr.HolderService_ChangeBanner_FullMethodName, req, s.HolderServiceServer.ChangeBanner)
+}
+
+func (s interceptHolder) Banner(ctx context.Context, req *rstr.HolderBannerRequest) (*rstr.HolderBannerResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.HolderServiceServer,
+		rstr.HolderService_Banner_FullMethodName, req, s.HolderServiceServer.Banner)
+}
+
 func (s interceptHolder) Provision(ctx context.Context, req *rstr.HolderProvisionRequest) (*rstr.Holder, error) {
 	return grpcx.RunUnary(ctx, s.unary, s.HolderServiceServer,
 		rstr.HolderService_Provision_FullMethodName, req, s.HolderServiceServer.Provision)
@@ -35894,6 +35953,7 @@ func init() {
 				fs.ByNumber(19),
 				fs.ByNumber(21),
 				fs.ByNumber(22),
+				fs.ByNumber(23),
 			},
 			tenant: func(m protoreflect.Message) pdid.Id {
 				return accessKeyOf(m.Get(fs.ByName("tenant")).Message())

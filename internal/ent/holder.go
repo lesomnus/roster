@@ -57,6 +57,8 @@ type Holder struct {
 	PortraitSmall *pdpb.Asset `json:"portrait_small,omitempty"`
 	// PortraitLarge holds the value of the "portrait_large" field.
 	PortraitLarge *pdpb.Asset `json:"portrait_large,omitempty"`
+	// Banner holds the value of the "banner" field.
+	Banner *pdpb.Asset `json:"banner,omitempty"`
 	// TenantId holds the value of the "tenant_id" field.
 	TenantId uuid.UUID `json:"tenant_id,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -108,6 +110,8 @@ func (*Holder) scanValues(columns []string) ([]any, error) {
 			values[i] = entholder.ValueScanner.PortraitSmall.ScanValue()
 		case entholder.FieldPortraitLarge:
 			values[i] = entholder.ValueScanner.PortraitLarge.ScanValue()
+		case entholder.FieldBanner:
+			values[i] = entholder.ValueScanner.Banner.ScanValue()
 		default:
 			values[i] = new(sql.UnknownType)
 		}
@@ -239,6 +243,12 @@ func (_m *Holder) assignValues(columns []string, values []any) error {
 			} else {
 				_m.PortraitLarge = value
 			}
+		case entholder.FieldBanner:
+			if value, err := entholder.ValueScanner.Banner.FromValue(values[i]); err != nil {
+				return err
+			} else {
+				_m.Banner = value
+			}
 		case entholder.FieldTenantId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field tenant_id", values[i])
@@ -348,6 +358,9 @@ func (_m *Holder) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("portrait_large=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PortraitLarge))
+	builder.WriteString(", ")
+	builder.WriteString("banner=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Banner))
 	builder.WriteString(", ")
 	builder.WriteString("tenant_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TenantId))

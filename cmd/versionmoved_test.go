@@ -81,7 +81,7 @@ func (at versionedAt) ask(t *testing.T, method string, req proto.Message) versio
 	return a
 }
 
-// TestAVersionThatMovedIsAbortedInOneSentence: each of the seventeen verbs on
+// TestAVersionThatMovedIsAbortedInOneSentence: each of the eighteen verbs on
 // the wire that take a version (`date_updated`) answers one that has moved
 // `Aborted`, over HTTP 409, in one sentence that names `date_updated` and says
 // to read again and send again.
@@ -157,6 +157,7 @@ func TestAVersionThatMovedIsAbortedInOneSentence(t *testing.T) {
 		{app.HolderService_Enable_FullMethodName, app.HolderEnableRequest_builder{Ref: someone, DateUpdated: stale}.Build()},
 		{app.HolderService_Invalidate_FullMethodName, app.HolderInvalidateRequest_builder{Ref: someone, DateUpdated: stale}.Build()},
 		{app.HolderService_Portray_FullMethodName, app.HolderPortrayRequest_builder{Ref: someone, DateUpdated: stale}.Build()},
+		{app.HolderService_ChangeBanner_FullMethodName, app.HolderChangeBannerRequest_builder{Ref: someone, DateUpdated: stale}.Build()},
 		{app.HolderService_Deactivate_FullMethodName, app.HolderDeactivateRequest_builder{Ref: spoken, DateUpdated: stale}.Build()},
 		{app.HolderService_Activate_FullMethodName, app.HolderActivateRequest_builder{Ref: spoken, DateUpdated: stale}.Build()},
 		{app.HolderService_Tell_FullMethodName, app.HolderTellRequest_builder{Ref: spoken, DateUpdated: stale, Entry: app.DirectoryEntry_builder{Address: z.Ptr("told@contoso.example")}.Build()}.Build()},
@@ -215,7 +216,7 @@ func TestAVersionThatMovedIsAbortedInOneSentence(t *testing.T) {
 
 	x.Len(sentences, 1, "one refusal, in one sentence: %v", sentences)
 	for said, methods := range sentences {
-		x.Len(methods, 17)
+		x.Len(methods, 18)
 		x.Contains(said, "date_updated", "the sentence names the field")
 		x.Contains(said, "read it again", "and says what mends it")
 	}

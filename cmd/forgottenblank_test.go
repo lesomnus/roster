@@ -61,7 +61,7 @@ func saysOf(v *ent.Holder) map[string]bool {
 
 // known is somebody of `in` with every personal field of their row said: the
 // names an operator gave them, a profile, what an app keeps of them, a
-// picture, and what their directory calls them.
+// picture, a banner, and what their directory calls them.
 func (b *built) known(t *testing.T, ctx context.Context, in pdid.Id, alias string) pdid.Id {
 	t.Helper()
 	x := require.New(t)
@@ -105,6 +105,7 @@ func (b *built) known(t *testing.T, ctx context.Context, in pdid.Id, alias strin
 		Ref: ref, DateUpdated: v.GetDateUpdated(), Image: face(t, 64, color.NRGBA{20, 120, 60, 255}),
 	}.Build())
 	x.NoError(err)
+	b.bannered(t, ctx, who, 300, 100)
 
 	row, err := b.Ent.Holder.Get(ctx, who.Uuid())
 	x.NoError(err)
@@ -148,6 +149,7 @@ func TestSomebodyForgottenIsABlankRow(t *testing.T) {
 
 		x.Nil(row.PortraitSmall, "their picture stayed")
 		x.Nil(row.PortraitLarge, "their picture stayed")
+		x.Nil(row.Banner, "their banner stayed")
 		x.Nil(row.DirectorySubject, "what their directory knows them by stayed")
 		x.Nil(row.DirectoryAddress, "the address their directory said stayed")
 		x.Nil(row.DirectoryName, "the name their directory looks them up by stayed")
@@ -162,22 +164,26 @@ func TestSomebodyForgottenIsABlankRow(t *testing.T) {
 		x.NotEqual(pdid.Nil.Uuid(), row.TenantId)
 	}
 
-	// And their picture's files are erased, after the transaction that
-	// blanked the row: the row refers to none of them by then.
-	pictured := func(t *testing.T, who pdid.Id) (pdid.Id, string) {
+	// And their pictures' files are erased, after the transaction that
+	// blanked the row: the row refers to none of them by then. Two: the
+	// portrait's, and the banner's.
+	pictured := func(t *testing.T, who pdid.Id) (pdid.Id, []string) {
 		t.Helper()
 		row, err := b.Ent.Holder.Get(ctx, who.Uuid())
 		require.NoError(t, err)
 		require.NotNil(t, row.PortraitSmall)
 		require.Equal(t, row.PortraitSmall.GetRef().GetDigest(), row.PortraitLarge.GetRef().GetDigest(),
 			"a picture of 64 pixels is one file at both sizes")
+		require.NotNil(t, row.Banner)
 
-		return pdid.Id(row.TenantId), row.PortraitSmall.GetRef().GetDigest()
+		return pdid.Id(row.TenantId), []string{row.PortraitSmall.GetRef().GetDigest(), row.Banner.GetRef().GetDigest()}
 	}
-	gone := func(t *testing.T, in pdid.Id, digest string) {
+	gone := func(t *testing.T, in pdid.Id, digests []string) {
 		t.Helper()
-		_, _, _, err := b.Assets.Open(ctx, in, digest)
-		require.Equal(t, codes.NotFound, status.Code(err), "their picture's file is still kept")
+		for _, digest := range digests {
+			_, _, _, err := b.Assets.Open(ctx, in, digest)
+			require.Equal(t, codes.NotFound, status.Code(err), "their picture's or banner's file is still kept")
+		}
 	}
 
 	t.Run("forgotten by name", func(t *testing.T) {
@@ -187,7 +193,7 @@ func TestSomebodyForgottenIsABlankRow(t *testing.T) {
 		res, err := forget.Forget(ctx, b.Ent, b.Assets, who, trail.Policy{}, audit.Contents{}, nil)
 		require.NoError(t, err)
 		blank(t, who)
-		require.Equal(t, 1, res.Files)
+		require.Equal(t, 2, res.Files)
 		gone(t, in, digest)
 	})
 
@@ -199,7 +205,7 @@ func TestSomebodyForgottenIsABlankRow(t *testing.T) {
 		res, err := forget.DestroyTenant(ctx, b.Ent, b.Assets, b.Fabrikam, trail.Policy{}, audit.Contents{}, nil)
 		require.NoError(t, err)
 		blank(t, who)
-		require.GreaterOrEqual(t, res.Files, 1)
+		require.GreaterOrEqual(t, res.Files, 2)
 		gone(t, in, digest)
 
 		// And nobody of the tenant is left saying anything.

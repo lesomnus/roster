@@ -19,7 +19,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file roster/payday/holder.proto.
  */
 export const file_roster_payday_holder: GenFile = /*@__PURE__*/
-  fileDesc("Chpyb3N0ZXIvcGF5ZGF5L2hvbGRlci5wcm90bxIGcm9zdGVyIuMJCgZIb2xkZXISFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEiYKBnRlbmFudBgCIAEoCzIOLnJvc3Rlci5UZW5hbnRCBvKCFgJAARIVCgVhbGlhcxgEIAEoCUIGqsEWAhgBEhQKBG5hbWUYBSABKAlCBqrBFgIYARIUCgRkZXNjGAYgASgJQgaqwRYCGAESMgoGbGFiZWxzGAcgAygLMhoucm9zdGVyLkhvbGRlci5MYWJlbHNFbnRyeUIGqsEWAhgBEjkKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOKAQASOAoLZGF0ZV9lcmFzZWQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDkgEAEjsKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCCeqCFgVAAYIBABIoCgdwcm9maWxlGAkgASgLMg8ucm9zdGVyLlByb2ZpbGVCBqrBFgIYARIqCgRkYXRhGAogASgLMhQuZ29vZ2xlLnByb3RvYnVmLkFueUIGqsEWAhgBEjwKEGRhdGVfaW52YWxpZGF0ZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgbqghYCOAESOQoNZGF0ZV9kaXNhYmxlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARI/ChJkaXJlY3Rvcnlfc3RhbmRpbmcYFCABKA4yGS5yb3N0ZXIuRGlyZWN0b3J5U3RhbmRpbmdCCKrBFgQQARgAEikKEWRpcmVjdG9yeV9zdWJqZWN0GBEgASgJQg7qghYCOAGqwRYEEAEYARIpChFkaXJlY3RvcnlfYWRkcmVzcxgSIAEoCUIO6oIWAjgBqsEWBBABGAESJgoOZGlyZWN0b3J5X25hbWUYEyABKAlCDuqCFgI4AarBFgQQARgBEjUKDnBvcnRyYWl0X3NtYWxsGBUgASgLMg0ucGF5ZGF5LkFzc2V0Qg7qghYCOAGqwRYEEAEYARI1Cg5wb3J0cmFpdF9sYXJnZRgWIAEoCzINLnBheWRheS5Bc3NldEIO6oIWAjgBqsEWBBABGAEaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ATqtAsr8FeMBEgyCAQCKAQCSAQCaAQAaHxIEc2x1ZxoJCgVhbGlhcxAEGgoKBnRlbmFudBACMAEaLBIEcGFnZRoKCgZ0ZW5hbnQQAhoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABGikSBW5hbWVkGhIKDmRpcmVjdG9yeV9uYW1lEBMaCgoGdGVuYW50EAIwARosEgVrbm93bhoVChFkaXJlY3Rvcnlfc3ViamVjdBARGgoKBnRlbmFudBACMAEaKxIEc2FpZBoVChFkaXJlY3RvcnlfYWRkcmVzcxASGgoKBnRlbmFudBACMAGKuxZBCAIyOQoQCg4KDGRhdGVfY3JlYXRlZAoGCgQKAmlkGgUKA3JlZhoICgZ0ZW5hbnQaCAoGbGFiZWxzIBQoZDoASAJKBAgIEAlKBAgQEBFSCHBvcnRyYWl0ItkBCgdQcm9maWxlEhQKDGRpc3BsYXlfbmFtZRgBIAEoCRIPCgdwaWN0dXJlGAIgASgJEhIKCmRlcGFydG1lbnQYAyABKAkSEwoLZW1wbG95ZWVfbm8YBCABKAkSDgoGbG9jYWxlGAUgASgJEg0KBXRpdGxlGAYgASgJEhEKCXRpbWVfem9uZRgHIAEoCRIoCghhY2NvdW50cxgIIAMoCzIWLnJvc3Rlci5Qcm9maWxlQWNjb3VudBIiCgVsaW5rcxgJIAMoCzITLnJvc3Rlci5Qcm9maWxlTGluayI+Cg5Qcm9maWxlQWNjb3VudBIPCgdzZXJ2aWNlGAEgASgJEg4KBmhhbmRsZRgCIAEoCRILCgN1cmwYAyABKAkiKAoLUHJvZmlsZUxpbmsSDAoEbmFtZRgBIAEoCRILCgN1cmwYAiABKAkqeAoRRGlyZWN0b3J5U3RhbmRpbmcSIgoeRElSRUNUT1JZX1NUQU5ESU5HX1VOU1BFQ0lGSUVEEAASHwobRElSRUNUT1JZX1NUQU5ESU5HX0lOQUNUSVZFEAESHgoaRElSRUNUT1JZX1NUQU5ESU5HX0RFTEVURUQQAkImWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RykgMCCAJiCGVkaXRpb25zcOgH", [file_google_protobuf_any, file_google_protobuf_timestamp, file_orm, file_payday, file_payday_asset, file_roster_payday_tenant]);
+  fileDesc("Chpyb3N0ZXIvcGF5ZGF5L2hvbGRlci5wcm90bxIGcm9zdGVyIpIKCgZIb2xkZXISFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEiYKBnRlbmFudBgCIAEoCzIOLnJvc3Rlci5UZW5hbnRCBvKCFgJAARIVCgVhbGlhcxgEIAEoCUIGqsEWAhgBEhQKBG5hbWUYBSABKAlCBqrBFgIYARIUCgRkZXNjGAYgASgJQgaqwRYCGAESMgoGbGFiZWxzGAcgAygLMhoucm9zdGVyLkhvbGRlci5MYWJlbHNFbnRyeUIGqsEWAhgBEjkKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOKAQASOAoLZGF0ZV9lcmFzZWQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDkgEAEjsKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCCeqCFgVAAYIBABIoCgdwcm9maWxlGAkgASgLMg8ucm9zdGVyLlByb2ZpbGVCBqrBFgIYARIqCgRkYXRhGAogASgLMhQuZ29vZ2xlLnByb3RvYnVmLkFueUIGqsEWAhgBEjwKEGRhdGVfaW52YWxpZGF0ZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgbqghYCOAESOQoNZGF0ZV9kaXNhYmxlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARI/ChJkaXJlY3Rvcnlfc3RhbmRpbmcYFCABKA4yGS5yb3N0ZXIuRGlyZWN0b3J5U3RhbmRpbmdCCKrBFgQQARgAEikKEWRpcmVjdG9yeV9zdWJqZWN0GBEgASgJQg7qghYCOAGqwRYEEAEYARIpChFkaXJlY3RvcnlfYWRkcmVzcxgSIAEoCUIO6oIWAjgBqsEWBBABGAESJgoOZGlyZWN0b3J5X25hbWUYEyABKAlCDuqCFgI4AarBFgQQARgBEjUKDnBvcnRyYWl0X3NtYWxsGBUgASgLMg0ucGF5ZGF5LkFzc2V0Qg7qghYCOAGqwRYEEAEYARI1Cg5wb3J0cmFpdF9sYXJnZRgWIAEoCzINLnBheWRheS5Bc3NldEIO6oIWAjgBqsEWBBABGAESLQoGYmFubmVyGBcgASgLMg0ucGF5ZGF5LkFzc2V0Qg7qghYCOAGqwRYEEAEYARotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBOq0CyvwV4wESDIIBAIoBAJIBAJoBABofEgRzbHVnGgkKBWFsaWFzEAQaCgoGdGVuYW50EAIwARosEgRwYWdlGgoKBnRlbmFudBACGhAKDGRhdGVfY3JlYXRlZBAPGgYKAmlkEAEaKRIFbmFtZWQaEgoOZGlyZWN0b3J5X25hbWUQExoKCgZ0ZW5hbnQQAjABGiwSBWtub3duGhUKEWRpcmVjdG9yeV9zdWJqZWN0EBEaCgoGdGVuYW50EAIwARorEgRzYWlkGhUKEWRpcmVjdG9yeV9hZGRyZXNzEBIaCgoGdGVuYW50EAIwAYq7FkEIAjI5ChAKDgoMZGF0ZV9jcmVhdGVkCgYKBAoCaWQaBQoDcmVmGggKBnRlbmFudBoICgZsYWJlbHMgFChkOgBIAkoECAgQCUoECBAQEVIIcG9ydHJhaXQi2QEKB1Byb2ZpbGUSFAoMZGlzcGxheV9uYW1lGAEgASgJEg8KB3BpY3R1cmUYAiABKAkSEgoKZGVwYXJ0bWVudBgDIAEoCRITCgtlbXBsb3llZV9ubxgEIAEoCRIOCgZsb2NhbGUYBSABKAkSDQoFdGl0bGUYBiABKAkSEQoJdGltZV96b25lGAcgASgJEigKCGFjY291bnRzGAggAygLMhYucm9zdGVyLlByb2ZpbGVBY2NvdW50EiIKBWxpbmtzGAkgAygLMhMucm9zdGVyLlByb2ZpbGVMaW5rIj4KDlByb2ZpbGVBY2NvdW50Eg8KB3NlcnZpY2UYASABKAkSDgoGaGFuZGxlGAIgASgJEgsKA3VybBgDIAEoCSIoCgtQcm9maWxlTGluaxIMCgRuYW1lGAEgASgJEgsKA3VybBgCIAEoCSp4ChFEaXJlY3RvcnlTdGFuZGluZxIiCh5ESVJFQ1RPUllfU1RBTkRJTkdfVU5TUEVDSUZJRUQQABIfChtESVJFQ1RPUllfU1RBTkRJTkdfSU5BQ1RJVkUQARIeChpESVJFQ1RPUllfU1RBTkRJTkdfREVMRVRFRBACQiZaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHKSAwIIAmIIZWRpdGlvbnNw6Ac", [file_google_protobuf_any, file_google_protobuf_timestamp, file_orm, file_payday, file_payday_asset, file_roster_payday_tenant]);
 
 /**
  * Holder is who a request is from.
@@ -377,6 +377,63 @@ export type Holder = Message<"roster.Holder"> & {
    * @generated from field: payday.Asset portrait_large = 22;
    */
   portraitLarge?: Asset | undefined;
+
+  /**
+   * A second picture roster keeps, a wide one: what a person's page draws
+   * across its head, and what an app is drawn as where its name is lettered
+   * with its mark. One image, rendered once, kept as one file in roster's
+   * file store, which the row refers to by digest.
+   *
+   * # One field, whoever the holder is
+   *
+   * A person and an app are both holders, and each has this one field. A
+   * page, not the row, says how it is drawn: a person's is drawn to fill the
+   * head of their page, an app's is drawn whole. Nothing stored says which,
+   * and nothing of the holder is asked to decide it.
+   *
+   * # Why roster renders it
+   *
+   * For the portrait's reason: so that what is kept is bounded by roster and
+   * not by whoever called. It is made to fit within 1536 pixels across and
+   * 512 down, its shape kept, and one that already fits is kept at its own
+   * size (`server/portrait`, `banner.go`).
+   *
+   * # Why it is not cropped
+   *
+   * A banner that is somebody's lettering loses its ends to a crop, and a
+   * photograph does not mind one. So cropping is the drawing page's, which
+   * knows the shape it draws into; what is kept is the whole image.
+   *
+   * # Why transparency is kept
+   *
+   * A mark and its lettering are drawn over whatever the page's ground is,
+   * and a white box around them on a dark page is not the app's logo. So an
+   * image with any transparency is kept as a PNG, as it was; one with none is
+   * kept as a PNG where that is small, and as a JPEG where it is not.
+   *
+   * # What it costs
+   *
+   * One digest on the row, and nothing of the image: no read of somebody
+   * carries their banner. The file is at most 1 MiB, in the plane's database
+   * or in `assets.dir`, and a page fetches it by `GET /banners/{holder}` or by
+   * `HolderService.Banner`. Stamped, so no request sets it and what a row
+   * refers to is only ever what roster rendered (`ChangeBanner` writes it);
+   * personal, and so not on the trail, as the portrait is not.
+   *
+   * Taken away it is written as an empty `payday.Asset` rather than as
+   * nothing, for the portrait's reason: a page's store reads a field absent
+   * from an answer as one that was not selected, and would go on drawing the
+   * banner it had.
+   *
+   * # Why a banner and not a cover
+   *
+   * `covers` is already what a pattern does to a method here (*a role that
+   * covers `Portrait`*), and a method named `Cover` would be read as that in
+   * every sentence about roles.
+   *
+   * @generated from field: payday.Asset banner = 23;
+   */
+  banner?: Asset | undefined;
 };
 
 /**

@@ -48,6 +48,13 @@ are not carried. Whom it answers about
 is whom `Get` does, and everybody may see their own
 ([What somebody does to their own account](#what-somebody-does-to-their-own-account)).
 
+**A banner is a method of its own too.** A holder's banner, the wide picture
+beside the portrait, is `HolderService/Banner`, and a role that names
+`HolderService/Portrait` shows no banner until it names `HolderService/Banner`
+as well; `HolderService/*` covers both. Nothing a role held was taken away for
+it, so no role was widened for it either
+([operating.md](../operating.md#pictures)).
+
 A role is given more with `role widen`, which adds methods and takes none away
 -- one it already holds, or a pattern of it covers, is not added twice:
 
@@ -806,11 +813,13 @@ roster --as admin role get @newco/self-service
 
 ```
 …
-methods      (23)
+methods      (25)
   /roster.HolderService/Get
   /roster.HolderService/Update
   /roster.HolderService/Portray
   /roster.HolderService/Portrait
+  /roster.HolderService/ChangeBanner
+  /roster.HolderService/Banner
   /roster.EmailService/Get
   /roster.EmailService/List
   /roster.EmailService/Add

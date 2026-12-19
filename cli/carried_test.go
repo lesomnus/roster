@@ -95,7 +95,8 @@ func methodsOf(t *testing.T, s *cmd.Server, id []byte) []string {
 // earlier build kept pictures on the row in, on a deployment that keeps
 // digests, carries each picture into the store, takes away one taken away,
 // gives `Portrait` to the roles that showed pictures and to no other, clears
-// somebody forgotten whose row still referred to files and erases those, and
+// somebody forgotten whose row still referred to files -- a picture, a banner
+// -- and erases those, and
 // drops the old column -- and `roster trail rows` then finds nothing: each
 // row it changed is on the trail as the migration's, one line a row. Run
 // again, it does nothing, and a role narrowed after stays narrowed. On
@@ -140,7 +141,8 @@ func TestAMigrationCarriesWhatAnEarlierBuildStored(t *testing.T) {
 	x.NoError(err)
 	_, err = forget.Forget(ctx, s.Ent, s.Assets, pdid.Id(people["dave"]), policy, cs, s.Queue)
 	x.NoError(err)
-	// The earlier build knew no fields to clear, nor files to erase.
+	// The earlier build knew no fields to clear, nor files to erase: his
+	// picture's, and a banner a later build had kept of him.
 	for _, b := range [][]byte{renditionOf(t, 220)} {
 		up, _, err := s.Assets.Upload(ctx, pdid.Id(tn.GetId()), bytes.NewReader(b))
 		x.NoError(err)
@@ -149,8 +151,15 @@ func TestAMigrationCarriesWhatAnEarlierBuildStored(t *testing.T) {
 		_, err = s.Assets.Claim(ctx, pdid.Id(tn.GetId()), up)
 		x.NoError(err)
 	}
+	up, _, err := s.Assets.Upload(ctx, pdid.Id(tn.GetId()), bytes.NewReader(renditionOf(t, 90)))
+	x.NoError(err)
+	up.SetName("banner.jpg")
+	up.SetMediaType("image/jpeg")
+	davesBanner, err := s.Assets.Claim(ctx, pdid.Id(tn.GetId()), up)
+	x.NoError(err)
 	err = s.Ent.Holder.UpdateOneId(pdid.Id(people["dave"]).Uuid()).
-		SetPortraitSmall(daves.GetPortraitSmall()).SetPortraitLarge(daves.GetPortraitLarge()).Exec(bare.TrustAdmission(ctx))
+		SetPortraitSmall(daves.GetPortraitSmall()).SetPortraitLarge(daves.GetPortraitLarge()).
+		SetBanner(davesBanner).Exec(bare.TrustAdmission(ctx))
 	x.NoError(err)
 
 	// The roles: the self-service role every tenant has, as an earlier
@@ -215,6 +224,9 @@ func TestAMigrationCarriesWhatAnEarlierBuildStored(t *testing.T) {
 	x.Nil(dave.PortraitLarge)
 	_, _, _, err = s.Assets.Open(ctx, pdid.Id(tn.GetId()), daves.GetPortraitSmall().GetRef().GetDigest())
 	x.Error(err, "a forgotten person's file is still there")
+	x.Nil(dave.Banner, "somebody forgotten still refers to a banner")
+	_, _, _, err = s.Assets.Open(ctx, pdid.Id(tn.GetId()), davesBanner.GetRef().GetDigest())
+	x.Error(err, "a forgotten person's banner is still there")
 
 	x.Contains(methodsOf(t, s, self.GetId()), app.HolderService_Portrait_FullMethodName, "the self-service role")
 	x.Equal([]string{app.HolderService_Get_FullMethodName, app.HolderService_Portrait_FullMethodName}, methodsOf(t, s, gets))

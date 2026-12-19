@@ -289,6 +289,18 @@ func (_u *HolderUpdate) ClearPortraitLarge() *HolderUpdate {
 	return _u
 }
 
+// SetBanner sets the "banner" field.
+func (_u *HolderUpdate) SetBanner(v *pdpb.Asset) *HolderUpdate {
+	_u.mutation.SetBanner(v)
+	return _u
+}
+
+// ClearBanner clears the value of the "banner" field.
+func (_u *HolderUpdate) ClearBanner() *HolderUpdate {
+	_u.mutation.ClearBanner()
+	return _u
+}
+
 // Mutation returns the HolderMutation object of the builder.
 func (_u *HolderUpdate) Mutation() *HolderMutation {
 	return _u.mutation
@@ -509,6 +521,22 @@ func (_u *HolderUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.PortraitLargeCleared() {
 		_spec.ClearField(entholder.FieldPortraitLarge, field.TypeJson)
+	}
+	if value, ok := _u.mutation.Banner(); ok {
+		vv, err := entholder.ValueScanner.Banner.Value(value)
+		if err != nil {
+			return 0, err
+		}
+		if vv, err = field.JsonValue(vv); err != nil {
+			return 0, err
+		}
+		_spec.SetField(entholder.FieldBanner, field.TypeJson, vv)
+	}
+	if e, ok := _u.mutation.FieldExpr(entholder.FieldBanner); ok {
+		_spec.SetField(entholder.FieldBanner, field.TypeJson, e)
+	}
+	if _u.mutation.BannerCleared() {
+		_spec.ClearField(entholder.FieldBanner, field.TypeJson)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
@@ -789,6 +817,18 @@ func (_u *HolderUpdateOne) ClearPortraitLarge() *HolderUpdateOne {
 	return _u
 }
 
+// SetBanner sets the "banner" field.
+func (_u *HolderUpdateOne) SetBanner(v *pdpb.Asset) *HolderUpdateOne {
+	_u.mutation.SetBanner(v)
+	return _u
+}
+
+// ClearBanner clears the value of the "banner" field.
+func (_u *HolderUpdateOne) ClearBanner() *HolderUpdateOne {
+	_u.mutation.ClearBanner()
+	return _u
+}
+
 // Mutation returns the HolderMutation object of the builder.
 func (_u *HolderUpdateOne) Mutation() *HolderMutation {
 	return _u.mutation
@@ -1039,6 +1079,22 @@ func (_u *HolderUpdateOne) sqlSave(ctx context.Context) (_node *Holder, err erro
 	}
 	if _u.mutation.PortraitLargeCleared() {
 		_spec.ClearField(entholder.FieldPortraitLarge, field.TypeJson)
+	}
+	if value, ok := _u.mutation.Banner(); ok {
+		vv, err := entholder.ValueScanner.Banner.Value(value)
+		if err != nil {
+			return nil, err
+		}
+		if vv, err = field.JsonValue(vv); err != nil {
+			return nil, err
+		}
+		_spec.SetField(entholder.FieldBanner, field.TypeJson, vv)
+	}
+	if e, ok := _u.mutation.FieldExpr(entholder.FieldBanner); ok {
+		_spec.SetField(entholder.FieldBanner, field.TypeJson, e)
+	}
+	if _u.mutation.BannerCleared() {
+		_spec.ClearField(entholder.FieldBanner, field.TypeJson)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &Holder{config: _u.config}
