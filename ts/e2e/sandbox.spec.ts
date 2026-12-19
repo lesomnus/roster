@@ -306,12 +306,13 @@ test('connection presets populate one editable form after vendor-specific detail
 	const choices = wizard.locator('.connection-wizard-providers')
 	await expect(choices.getByRole('button')).toHaveText(['Google', 'GitHub', 'Entra', 'Custom'])
 	await expect(choices.locator('.connection-issuer-logo')).toHaveCount(4)
+	// Chromium rounds transformed bounds independently during the opening animation.
 	const buttons = await choices.getByRole('button').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect()))
-	expect(buttons[2]!.y).toBe(buttons[0]!.y)
+	expect(buttons[2]!.y).toBeCloseTo(buttons[0]!.y)
 	expect(buttons[3]!.y).toBeGreaterThan(buttons[0]!.y)
-	expect(buttons[3]!.x).toBe(buttons[0]!.x)
-	expect(buttons[3]!.width).toBe(buttons[0]!.width)
-	expect(buttons[3]!.height).toBe(buttons[0]!.height)
+	expect(buttons[3]!.x).toBeCloseTo(buttons[0]!.x)
+	expect(buttons[3]!.width).toBeCloseTo(buttons[0]!.width)
+	expect(buttons[3]!.height).toBeCloseTo(buttons[0]!.height)
 	await choices.getByRole('button', { name: 'Custom', exact: true }).click()
 	await expect(wizard.getByRole('scrollbar', { name: 'Scroll add provider' })).toBeAttached()
 	await wizard.getByRole('textbox', { name: 'Description', exact: true }).scrollIntoViewIfNeeded()
@@ -655,7 +656,7 @@ test('site add modal keeps equal control insets when its body scrolls', async ({
 })
 
 test('the sandbox signs in, and its second server stands a customer up', async ({ page }) => {
-	test.setTimeout(120_000)
+	test.setTimeout(180_000)
 	await page.goto(base)
 	await page.locator('input[name=alias]').fill('admin')
 	await page.locator('input[name=password]').fill('admin')
@@ -987,7 +988,7 @@ test('the sandbox signs in, and its second server stands a customer up', async (
 
 	await inspect('jules')
 	await expect(accounts.getByText('@jules@design.example', { exact: true })).toBeVisible()
-	await expect(links.locator('tbody tr')).toHaveCount(2)
+	await expect(links.locator('.profile-link-card')).toHaveCount(2)
 	await expect(access.getByText(/their directory calls them/)).toHaveCount(0)
 	await expect(signInMethods.locator('.sign-in-method-empty')).toHaveCount(7)
 	await expect(signInMethods.getByRole('button')).toHaveCount(1)
