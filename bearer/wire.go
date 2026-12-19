@@ -16,9 +16,10 @@ import (
 )
 
 // The messages, as protojson writes them, with the fields this package reads
-// and no others. A test holds each name and kind to the descriptor named beside
-// it, so a field renamed at roster fails there and not here at run time, where
-// it would read as empty.
+// and no others. `rostertest/bearer_test.go` reads this file, and holds each
+// field's name and kind to the message its type's comment begins with, so a
+// field renamed at roster fails there and not here at run time, where it would
+// read as empty.
 type (
 	// payday.TokenIntrospectRequest
 	introspectRequest struct {

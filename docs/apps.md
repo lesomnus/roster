@@ -1042,7 +1042,7 @@ case !who.May("/loft.AssetService/Get"):    // 403
   and neither lets anybody in. A wrong address, the app's own key refused and a
   role that lacks a method are the second, so a mistake in the app's
   configuration is never told to a person as a bad token, which sends them to
-  make another (`TestARosterThatCannotBeAskedIsNoWordAboutTheToken`).
+  make another (`TestARosterThatRefusesTheAppIsNoWordAboutTheToken`).
 - **Kept for `standing.HeldTtl`**, half a minute, a refusal as much as an
   answer, and a key no later than its own end; a roster that could not be asked,
   for five seconds. There is no stream, so a key ended and a suspension land
@@ -1056,7 +1056,7 @@ case !who.May("/loft.AssetService/Get"):    // 403
 
 Nothing in it is generated, so its tests are what a compiler would have been:
 each field it reads is held to the field of that name in roster's descriptors
-(`TestEachFieldReadIsAFieldOfRosters`). An app's tests run it against roster
+(`TestEachFieldATokenCheckReadsIsAFieldOfRosters`). An app's tests run it against roster
 itself: `rostertest.External.Connect` is the address.
 
 ### A key that reaches some of the app's rows
