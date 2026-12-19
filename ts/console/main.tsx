@@ -29,7 +29,7 @@ import { PicturesFrom, type Pictures } from '#lib/picture.js'
 import { letGo, nobody, open, stillHere } from '#lib/store.js'
 import { CodesKept, kept, left, onward, Second, type Left } from '#lib/second.js'
 import { Page } from './page.js'
-import { AdminRouting, resetAdminRoute, useAdminRoute } from './routes.js'
+import { AdminRouting, resetAdminRoute } from './routes.js'
 import type { Progress, Sandbox } from '#lib/sandbox.js'
 // payday's panel, where this build has one; see `devtools.tsx`.
 import { Devtools } from '#lib/devtools.js'
@@ -377,9 +377,6 @@ function Shell(props: {
 	said?: string | undefined
 	refused?: { e: unknown } | undefined
 }): React.ReactNode {
-	const route = useAdminRoute()
-	const here = !props.signedIn || route.at === 'you'
-
 	return (
 		<>
 			{props.signedIn ? (
@@ -392,7 +389,7 @@ function Shell(props: {
 			) : (
 				<SignIn onDone={props.onSignIn} said={props.said} refused={props.refused} />
 			)}
-			{here && <Devtools {...(props.ungated.control !== undefined ? { ungated: props.ungated.control } : {})} />}
+			{!props.signedIn && <Devtools {...(props.ungated.control !== undefined ? { ungated: props.ungated.control } : {})} />}
 		</>
 	)
 }

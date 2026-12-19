@@ -19,6 +19,8 @@ service RelationService {
   rpc Erase(RelationRef) returns (RelationEraseResponse);
   // List reads Relations a page at a time.
   rpc List(RelationListRequest) returns (RelationListResponse);
+  // Update labels without changing either endpoint.
+  rpc Update(RelationUpdateRequest) returns (Relation);
 }
 
 message RelationAddRequest {
@@ -139,4 +141,10 @@ message RelationFilter {
   RelationRef ref = 1;
   HolderRef holder = 2;
   HolderRef other = 3;
+}
+
+message RelationUpdateRequest {
+  RelationRef ref = 1;
+  map<string, string> labels = 7;
+  google.protobuf.Timestamp date_updated = 13;
 }

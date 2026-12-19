@@ -63,6 +63,8 @@ import (
 	"log"
 	"log/slog"
 
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	drpc "github.com/lesomnus/grpc-dgram"
 	"github.com/lesomnus/grpc-dgram/transport/jsport"
 
@@ -314,6 +316,7 @@ func main() {
 		drpc.WithStatsHandler(otxgrpc.NewServerLogger(o)),
 		drpc.ChainUnaryInterceptor(
 			pdauth.InterceptorUnary(pd.App, who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
+			s.SandboxAccess(),
 			gate.Unary(cmd.Policy(s.Control.Ent)),
 			cmd.Intent(s.Control.Ent),
 		),
@@ -323,6 +326,7 @@ func main() {
 		),
 	)
 	cmd.Register(asrv, admin)
+	app.RegisterAccessServiceServer(asrv, admin.Access())
 	app.RegisterVouchServiceServer(asrv, vouch.New(admin, admin, vouch.WithKeys(s.Keyring), vouch.WithLockout(s.Lockout),
 		vouch.WithGate(cmd.Policy(s.Control.Ent))))
 
@@ -425,10 +429,12 @@ func seed(ctx context.Context, s *cmd.Server) error {
 	// and finds the tenant whose `Host` row claims it. `sandbox.ArrivedAt`
 	// writes the name; **this** is what turns it into a tenant, and it is a row
 	// rather than a constant so that the sandbox exercises the lookup a
-	// deployment does.
+	// deployment does. Give this default sandbox host a proof stamp too, so
+	// the verified state is shown on the first Hosts card.
 	if _, err := s.Ungated.Host().Add(ctx, app.HostAddRequest_builder{
-		Tenant: app.TenantRef_builder{Id: v.Tenant.Bytes()}.Build(),
-		Name:   hostAt,
+		Tenant:     app.TenantRef_builder{Id: v.Tenant.Bytes()}.Build(),
+		Name:       hostAt,
+		DateProved: timestamppb.Now(),
 	}.Build()); err != nil {
 		return err
 	}

@@ -40,6 +40,7 @@
  * @module
  */
 
+import { Section, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@lesomnus/nox'
 import { useQuery } from '@lesomnus/payday/react'
 
 import { covers } from '#lib/covers.js'
@@ -47,7 +48,7 @@ import { go, useRoute } from '#lib/route.js'
 import { Broken, Console, Loading, You, type Tab } from '#lib/console.js'
 import type { Writes } from '#lib/client.js'
 
-import { MeService } from '#gen/app/me_pb.js'
+import { MeService, type MeTeam } from '#gen/app/me_pb.js'
 import { TenantService } from '#gen/roster/payday/tenant_svc_pb.js'
 
 import { Holders } from '#lib/tenant/holders.js'
@@ -57,6 +58,7 @@ import { MailDomains } from '#lib/tenant/maildomains.js'
 import { Apps } from '#lib/tenant/apps.js'
 import { Sites } from '#lib/tenant/sites.js'
 import { Groups } from '#lib/tenant/groups.js'
+import { TeamManagerMarker, uuid } from '#lib/tenant/parts.js'
 import { Roles } from '#lib/tenant/roles.js'
 import { Trail } from '#lib/tenant/trail.js'
 import { Tenant } from '#lib/tenant/tenant.js'
@@ -120,6 +122,7 @@ export function Page(props: { onSignOut: () => void; writes: Writes }): React.Re
 			at={at}
 			who={me.data?.alias ?? ''}
 			methods={held}
+			teams={me.data?.teams ?? []}
 			writes={props.writes}
 			onSignOut={props.onSignOut}
 			holders={route[1] ?? null}
@@ -145,6 +148,7 @@ function Screens(props: {
 	at: Screen
 	who: string
 	methods: string[]
+	teams: readonly MeTeam[]
 	writes: Writes
 	onSignOut: () => void
 	holders: string | null
@@ -213,7 +217,31 @@ function Screens(props: {
 			{props.at === 'groups' && <Groups tenant={tenant} may={props.may} />}
 			{props.at === 'roles' && <Roles tenant={tenant} may={props.may} />}
 			{props.at === 'trail' && <Trail tenant={tenant} />}
-			{props.at === 'you' && <You methods={props.methods} />}
+			{props.at === 'you' && <>
+				{props.teams.length > 0 && <MyTeams teams={props.teams} />}
+				<You methods={props.methods} />
+			</>}
 		</Console>
 	)
+}
+
+function MyTeams({ teams }: { teams: readonly MeTeam[] }): React.ReactNode {
+	return <Section>
+		<h2>Your teams</h2>
+		<Table aria-label="Your teams" className="user-teams-table">
+			<TableHeader><TableRow><TableHead>Team</TableHead><TableHead>Site</TableHead><TableHead>Role</TableHead></TableRow></TableHeader>
+			<TableBody>
+				{teams.map((team) => <TableRow key={uuid(team.id)}>
+					<TableCell>
+						<span className="team-member-name">
+							{team.dateAppointed !== undefined && <TeamManagerMarker />}
+							{team.name || team.alias}
+						</span>
+					</TableCell>
+					<TableCell>{team.site.length === 0 ? 'Tenant-wide' : team.siteAlias || '—'}</TableCell>
+					<TableCell>{team.role || '—'}</TableCell>
+				</TableRow>)}
+			</TableBody>
+		</Table>
+	</Section>
 }

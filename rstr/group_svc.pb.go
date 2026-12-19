@@ -3112,6 +3112,88 @@ func (b0 GroupExposureFilter_builder) Build() *GroupExposureFilter {
 	return m0
 }
 
+type GroupExposureReplaceRequest struct {
+	state             protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Ref    *GroupExposureRef      `protobuf:"bytes,1,opt,name=ref"`
+	xxx_hidden_Client string                 `protobuf:"bytes,8,opt,name=client"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *GroupExposureReplaceRequest) Reset() {
+	*x = GroupExposureReplaceRequest{}
+	mi := &file_app_group_svc_g_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GroupExposureReplaceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GroupExposureReplaceRequest) ProtoMessage() {}
+
+func (x *GroupExposureReplaceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_group_svc_g_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *GroupExposureReplaceRequest) GetRef() *GroupExposureRef {
+	if x != nil {
+		return x.xxx_hidden_Ref
+	}
+	return nil
+}
+
+func (x *GroupExposureReplaceRequest) GetClient() string {
+	if x != nil {
+		return x.xxx_hidden_Client
+	}
+	return ""
+}
+
+func (x *GroupExposureReplaceRequest) SetRef(v *GroupExposureRef) {
+	x.xxx_hidden_Ref = v
+}
+
+func (x *GroupExposureReplaceRequest) SetClient(v string) {
+	x.xxx_hidden_Client = v
+}
+
+func (x *GroupExposureReplaceRequest) HasRef() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Ref != nil
+}
+
+func (x *GroupExposureReplaceRequest) ClearRef() {
+	x.xxx_hidden_Ref = nil
+}
+
+type GroupExposureReplaceRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Ref    *GroupExposureRef
+	Client string
+}
+
+func (b0 GroupExposureReplaceRequest_builder) Build() *GroupExposureReplaceRequest {
+	m0 := &GroupExposureReplaceRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Ref = b.Ref
+	x.xxx_hidden_Client = b.Client
+	return m0
+}
+
 var File_app_group_svc_g_proto protoreflect.FileDescriptor
 
 const file_app_group_svc_g_proto_rawDesc = "" +
@@ -3226,122 +3308,130 @@ const file_app_group_svc_g_proto_rawDesc = "" +
 	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"i\n" +
 	"\x13GroupExposureFilter\x12*\n" +
 	"\x03ref\x18\x01 \x01(\v2\x18.roster.GroupExposureRefR\x03ref\x12&\n" +
-	"\x05group\x18\x02 \x01(\v2\x10.roster.GroupRefR\x05group2\xc8\x02\n" +
+	"\x05group\x18\x02 \x01(\v2\x10.roster.GroupRefR\x05group\"h\n" +
+	"\x1bGroupExposureReplaceRequest\x12*\n" +
+	"\x03ref\x18\x01 \x01(\v2\x18.roster.GroupExposureRefR\x03ref\x12\x1d\n" +
+	"\x06client\x18\b \x01(\tB\x05\xaa\x01\x02\b\x02R\x06client2\xc8\x02\n" +
 	"\fGroupService\x12-\n" +
 	"\x03Add\x12\x17.roster.GroupAddRequest\x1a\r.roster.Group\x12-\n" +
 	"\x03Get\x12\x17.roster.GroupGetRequest\x1a\r.roster.Group\x121\n" +
 	"\x05Patch\x12\x19.roster.GroupPatchRequest\x1a\r.roster.Group\x125\n" +
 	"\x05Erase\x12\x10.roster.GroupRef\x1a\x1a.roster.GroupEraseResponse\x12;\n" +
 	"\x04List\x12\x18.roster.GroupListRequest\x1a\x19.roster.GroupListResponse\x123\n" +
-	"\x06Update\x12\x1a.roster.GroupUpdateRequest\x1a\r.roster.Group2\xeb\x02\n" +
+	"\x06Update\x12\x1a.roster.GroupUpdateRequest\x1a\r.roster.Group2\xb2\x03\n" +
 	"\x14GroupExposureService\x12=\n" +
 	"\x03Add\x12\x1f.roster.GroupExposureAddRequest\x1a\x15.roster.GroupExposure\x12=\n" +
 	"\x03Get\x12\x1f.roster.GroupExposureGetRequest\x1a\x15.roster.GroupExposure\x12A\n" +
 	"\x05Patch\x12!.roster.GroupExposurePatchRequest\x1a\x15.roster.GroupExposure\x12E\n" +
 	"\x05Erase\x12\x18.roster.GroupExposureRef\x1a\".roster.GroupExposureEraseResponse\x12K\n" +
-	"\x04List\x12 .roster.GroupExposureListRequest\x1a!.roster.GroupExposureListResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
+	"\x04List\x12 .roster.GroupExposureListRequest\x1a!.roster.GroupExposureListResponse\x12E\n" +
+	"\aReplace\x12#.roster.GroupExposureReplaceRequest\x1a\x15.roster.GroupExposureB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
-var file_app_group_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_app_group_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_app_group_svc_g_proto_goTypes = []any{
-	(*GroupAddRequest)(nil),            // 0: roster.GroupAddRequest
-	(*GroupGetRequest)(nil),            // 1: roster.GroupGetRequest
-	(*GroupRef)(nil),                   // 2: roster.GroupRef
-	(*GroupRefBySlug)(nil),             // 3: roster.GroupRefBySlug
-	(*GroupSelect)(nil),                // 4: roster.GroupSelect
-	(*GroupPatchRequest)(nil),          // 5: roster.GroupPatchRequest
-	(*GroupEraseResponse)(nil),         // 6: roster.GroupEraseResponse
-	(*GroupListRequest)(nil),           // 7: roster.GroupListRequest
-	(*GroupListResponse)(nil),          // 8: roster.GroupListResponse
-	(*GroupFilter)(nil),                // 9: roster.GroupFilter
-	(*GroupUpdateRequest)(nil),         // 10: roster.GroupUpdateRequest
-	(*GroupExposureAddRequest)(nil),    // 11: roster.GroupExposureAddRequest
-	(*GroupExposureGetRequest)(nil),    // 12: roster.GroupExposureGetRequest
-	(*GroupExposureRef)(nil),           // 13: roster.GroupExposureRef
-	(*GroupExposureRefByCarried)(nil),  // 14: roster.GroupExposureRefByCarried
-	(*GroupExposureSelect)(nil),        // 15: roster.GroupExposureSelect
-	(*GroupExposurePatchRequest)(nil),  // 16: roster.GroupExposurePatchRequest
-	(*GroupExposureEraseResponse)(nil), // 17: roster.GroupExposureEraseResponse
-	(*GroupExposureListRequest)(nil),   // 18: roster.GroupExposureListRequest
-	(*GroupExposureListResponse)(nil),  // 19: roster.GroupExposureListResponse
-	(*GroupExposureFilter)(nil),        // 20: roster.GroupExposureFilter
-	nil,                                // 21: roster.GroupAddRequest.LabelsEntry
-	nil,                                // 22: roster.GroupPatchRequest.LabelsEntry
-	(*TenantRef)(nil),                  // 23: roster.TenantRef
-	(*SiteRef)(nil),                    // 24: roster.SiteRef
-	(*HolderRef)(nil),                  // 25: roster.HolderRef
-	(*timestamppb.Timestamp)(nil),      // 26: google.protobuf.Timestamp
-	(*TenantSelect)(nil),               // 27: roster.TenantSelect
-	(*SiteSelect)(nil),                 // 28: roster.SiteSelect
-	(*HolderSelect)(nil),               // 29: roster.HolderSelect
-	(*Group)(nil),                      // 30: roster.Group
-	(*GroupExposure)(nil),              // 31: roster.GroupExposure
+	(*GroupAddRequest)(nil),             // 0: roster.GroupAddRequest
+	(*GroupGetRequest)(nil),             // 1: roster.GroupGetRequest
+	(*GroupRef)(nil),                    // 2: roster.GroupRef
+	(*GroupRefBySlug)(nil),              // 3: roster.GroupRefBySlug
+	(*GroupSelect)(nil),                 // 4: roster.GroupSelect
+	(*GroupPatchRequest)(nil),           // 5: roster.GroupPatchRequest
+	(*GroupEraseResponse)(nil),          // 6: roster.GroupEraseResponse
+	(*GroupListRequest)(nil),            // 7: roster.GroupListRequest
+	(*GroupListResponse)(nil),           // 8: roster.GroupListResponse
+	(*GroupFilter)(nil),                 // 9: roster.GroupFilter
+	(*GroupUpdateRequest)(nil),          // 10: roster.GroupUpdateRequest
+	(*GroupExposureAddRequest)(nil),     // 11: roster.GroupExposureAddRequest
+	(*GroupExposureGetRequest)(nil),     // 12: roster.GroupExposureGetRequest
+	(*GroupExposureRef)(nil),            // 13: roster.GroupExposureRef
+	(*GroupExposureRefByCarried)(nil),   // 14: roster.GroupExposureRefByCarried
+	(*GroupExposureSelect)(nil),         // 15: roster.GroupExposureSelect
+	(*GroupExposurePatchRequest)(nil),   // 16: roster.GroupExposurePatchRequest
+	(*GroupExposureEraseResponse)(nil),  // 17: roster.GroupExposureEraseResponse
+	(*GroupExposureListRequest)(nil),    // 18: roster.GroupExposureListRequest
+	(*GroupExposureListResponse)(nil),   // 19: roster.GroupExposureListResponse
+	(*GroupExposureFilter)(nil),         // 20: roster.GroupExposureFilter
+	(*GroupExposureReplaceRequest)(nil), // 21: roster.GroupExposureReplaceRequest
+	nil,                                 // 22: roster.GroupAddRequest.LabelsEntry
+	nil,                                 // 23: roster.GroupPatchRequest.LabelsEntry
+	(*TenantRef)(nil),                   // 24: roster.TenantRef
+	(*SiteRef)(nil),                     // 25: roster.SiteRef
+	(*HolderRef)(nil),                   // 26: roster.HolderRef
+	(*timestamppb.Timestamp)(nil),       // 27: google.protobuf.Timestamp
+	(*TenantSelect)(nil),                // 28: roster.TenantSelect
+	(*SiteSelect)(nil),                  // 29: roster.SiteSelect
+	(*HolderSelect)(nil),                // 30: roster.HolderSelect
+	(*Group)(nil),                       // 31: roster.Group
+	(*GroupExposure)(nil),               // 32: roster.GroupExposure
 }
 var file_app_group_svc_g_proto_depIdxs = []int32{
-	23, // 0: roster.GroupAddRequest.tenant:type_name -> roster.TenantRef
-	24, // 1: roster.GroupAddRequest.site:type_name -> roster.SiteRef
-	21, // 2: roster.GroupAddRequest.labels:type_name -> roster.GroupAddRequest.LabelsEntry
-	25, // 3: roster.GroupAddRequest.app:type_name -> roster.HolderRef
-	26, // 4: roster.GroupAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	24, // 0: roster.GroupAddRequest.tenant:type_name -> roster.TenantRef
+	25, // 1: roster.GroupAddRequest.site:type_name -> roster.SiteRef
+	22, // 2: roster.GroupAddRequest.labels:type_name -> roster.GroupAddRequest.LabelsEntry
+	26, // 3: roster.GroupAddRequest.app:type_name -> roster.HolderRef
+	27, // 4: roster.GroupAddRequest.date_created:type_name -> google.protobuf.Timestamp
 	2,  // 5: roster.GroupGetRequest.ref:type_name -> roster.GroupRef
 	4,  // 6: roster.GroupGetRequest.select:type_name -> roster.GroupSelect
 	3,  // 7: roster.GroupRef.slug:type_name -> roster.GroupRefBySlug
-	23, // 8: roster.GroupRefBySlug.tenant:type_name -> roster.TenantRef
-	27, // 9: roster.GroupSelect.tenant:type_name -> roster.TenantSelect
-	28, // 10: roster.GroupSelect.site:type_name -> roster.SiteSelect
-	29, // 11: roster.GroupSelect.app:type_name -> roster.HolderSelect
+	24, // 8: roster.GroupRefBySlug.tenant:type_name -> roster.TenantRef
+	28, // 9: roster.GroupSelect.tenant:type_name -> roster.TenantSelect
+	29, // 10: roster.GroupSelect.site:type_name -> roster.SiteSelect
+	30, // 11: roster.GroupSelect.app:type_name -> roster.HolderSelect
 	2,  // 12: roster.GroupPatchRequest.ref:type_name -> roster.GroupRef
-	22, // 13: roster.GroupPatchRequest.labels:type_name -> roster.GroupPatchRequest.LabelsEntry
-	26, // 14: roster.GroupPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	23, // 13: roster.GroupPatchRequest.labels:type_name -> roster.GroupPatchRequest.LabelsEntry
+	27, // 14: roster.GroupPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
 	9,  // 15: roster.GroupListRequest.filters:type_name -> roster.GroupFilter
 	4,  // 16: roster.GroupListRequest.select:type_name -> roster.GroupSelect
-	30, // 17: roster.GroupListResponse.items:type_name -> roster.Group
+	31, // 17: roster.GroupListResponse.items:type_name -> roster.Group
 	2,  // 18: roster.GroupFilter.ref:type_name -> roster.GroupRef
-	23, // 19: roster.GroupFilter.tenant:type_name -> roster.TenantRef
-	24, // 20: roster.GroupFilter.site:type_name -> roster.SiteRef
-	25, // 21: roster.GroupFilter.app:type_name -> roster.HolderRef
+	24, // 19: roster.GroupFilter.tenant:type_name -> roster.TenantRef
+	25, // 20: roster.GroupFilter.site:type_name -> roster.SiteRef
+	26, // 21: roster.GroupFilter.app:type_name -> roster.HolderRef
 	2,  // 22: roster.GroupUpdateRequest.ref:type_name -> roster.GroupRef
-	26, // 23: roster.GroupUpdateRequest.date_updated:type_name -> google.protobuf.Timestamp
+	27, // 23: roster.GroupUpdateRequest.date_updated:type_name -> google.protobuf.Timestamp
 	2,  // 24: roster.GroupExposureAddRequest.group:type_name -> roster.GroupRef
-	26, // 25: roster.GroupExposureAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	27, // 25: roster.GroupExposureAddRequest.date_created:type_name -> google.protobuf.Timestamp
 	13, // 26: roster.GroupExposureGetRequest.ref:type_name -> roster.GroupExposureRef
 	15, // 27: roster.GroupExposureGetRequest.select:type_name -> roster.GroupExposureSelect
 	14, // 28: roster.GroupExposureRef.carried:type_name -> roster.GroupExposureRefByCarried
 	2,  // 29: roster.GroupExposureRefByCarried.group:type_name -> roster.GroupRef
 	4,  // 30: roster.GroupExposureSelect.group:type_name -> roster.GroupSelect
 	13, // 31: roster.GroupExposurePatchRequest.ref:type_name -> roster.GroupExposureRef
-	26, // 32: roster.GroupExposurePatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	27, // 32: roster.GroupExposurePatchRequest.date_updated:type_name -> google.protobuf.Timestamp
 	20, // 33: roster.GroupExposureListRequest.filters:type_name -> roster.GroupExposureFilter
 	15, // 34: roster.GroupExposureListRequest.select:type_name -> roster.GroupExposureSelect
-	31, // 35: roster.GroupExposureListResponse.items:type_name -> roster.GroupExposure
+	32, // 35: roster.GroupExposureListResponse.items:type_name -> roster.GroupExposure
 	13, // 36: roster.GroupExposureFilter.ref:type_name -> roster.GroupExposureRef
 	2,  // 37: roster.GroupExposureFilter.group:type_name -> roster.GroupRef
-	0,  // 38: roster.GroupService.Add:input_type -> roster.GroupAddRequest
-	1,  // 39: roster.GroupService.Get:input_type -> roster.GroupGetRequest
-	5,  // 40: roster.GroupService.Patch:input_type -> roster.GroupPatchRequest
-	2,  // 41: roster.GroupService.Erase:input_type -> roster.GroupRef
-	7,  // 42: roster.GroupService.List:input_type -> roster.GroupListRequest
-	10, // 43: roster.GroupService.Update:input_type -> roster.GroupUpdateRequest
-	11, // 44: roster.GroupExposureService.Add:input_type -> roster.GroupExposureAddRequest
-	12, // 45: roster.GroupExposureService.Get:input_type -> roster.GroupExposureGetRequest
-	16, // 46: roster.GroupExposureService.Patch:input_type -> roster.GroupExposurePatchRequest
-	13, // 47: roster.GroupExposureService.Erase:input_type -> roster.GroupExposureRef
-	18, // 48: roster.GroupExposureService.List:input_type -> roster.GroupExposureListRequest
-	30, // 49: roster.GroupService.Add:output_type -> roster.Group
-	30, // 50: roster.GroupService.Get:output_type -> roster.Group
-	30, // 51: roster.GroupService.Patch:output_type -> roster.Group
-	6,  // 52: roster.GroupService.Erase:output_type -> roster.GroupEraseResponse
-	8,  // 53: roster.GroupService.List:output_type -> roster.GroupListResponse
-	30, // 54: roster.GroupService.Update:output_type -> roster.Group
-	31, // 55: roster.GroupExposureService.Add:output_type -> roster.GroupExposure
-	31, // 56: roster.GroupExposureService.Get:output_type -> roster.GroupExposure
-	31, // 57: roster.GroupExposureService.Patch:output_type -> roster.GroupExposure
-	17, // 58: roster.GroupExposureService.Erase:output_type -> roster.GroupExposureEraseResponse
-	19, // 59: roster.GroupExposureService.List:output_type -> roster.GroupExposureListResponse
-	49, // [49:60] is the sub-list for method output_type
-	38, // [38:49] is the sub-list for method input_type
-	38, // [38:38] is the sub-list for extension type_name
-	38, // [38:38] is the sub-list for extension extendee
-	0,  // [0:38] is the sub-list for field type_name
+	13, // 38: roster.GroupExposureReplaceRequest.ref:type_name -> roster.GroupExposureRef
+	0,  // 39: roster.GroupService.Add:input_type -> roster.GroupAddRequest
+	1,  // 40: roster.GroupService.Get:input_type -> roster.GroupGetRequest
+	5,  // 41: roster.GroupService.Patch:input_type -> roster.GroupPatchRequest
+	2,  // 42: roster.GroupService.Erase:input_type -> roster.GroupRef
+	7,  // 43: roster.GroupService.List:input_type -> roster.GroupListRequest
+	10, // 44: roster.GroupService.Update:input_type -> roster.GroupUpdateRequest
+	11, // 45: roster.GroupExposureService.Add:input_type -> roster.GroupExposureAddRequest
+	12, // 46: roster.GroupExposureService.Get:input_type -> roster.GroupExposureGetRequest
+	16, // 47: roster.GroupExposureService.Patch:input_type -> roster.GroupExposurePatchRequest
+	13, // 48: roster.GroupExposureService.Erase:input_type -> roster.GroupExposureRef
+	18, // 49: roster.GroupExposureService.List:input_type -> roster.GroupExposureListRequest
+	21, // 50: roster.GroupExposureService.Replace:input_type -> roster.GroupExposureReplaceRequest
+	31, // 51: roster.GroupService.Add:output_type -> roster.Group
+	31, // 52: roster.GroupService.Get:output_type -> roster.Group
+	31, // 53: roster.GroupService.Patch:output_type -> roster.Group
+	6,  // 54: roster.GroupService.Erase:output_type -> roster.GroupEraseResponse
+	8,  // 55: roster.GroupService.List:output_type -> roster.GroupListResponse
+	31, // 56: roster.GroupService.Update:output_type -> roster.Group
+	32, // 57: roster.GroupExposureService.Add:output_type -> roster.GroupExposure
+	32, // 58: roster.GroupExposureService.Get:output_type -> roster.GroupExposure
+	32, // 59: roster.GroupExposureService.Patch:output_type -> roster.GroupExposure
+	17, // 60: roster.GroupExposureService.Erase:output_type -> roster.GroupExposureEraseResponse
+	19, // 61: roster.GroupExposureService.List:output_type -> roster.GroupExposureListResponse
+	32, // 62: roster.GroupExposureService.Replace:output_type -> roster.GroupExposure
+	51, // [51:63] is the sub-list for method output_type
+	39, // [39:51] is the sub-list for method input_type
+	39, // [39:39] is the sub-list for extension type_name
+	39, // [39:39] is the sub-list for extension extendee
+	0,  // [0:39] is the sub-list for field type_name
 }
 
 func init() { file_app_group_svc_g_proto_init() }
@@ -3367,7 +3457,7 @@ func file_app_group_svc_g_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_group_svc_g_proto_rawDesc), len(file_app_group_svc_g_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   23,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

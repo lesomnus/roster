@@ -31,6 +31,9 @@ const (
 	HolderService_Enable_FullMethodName       = "/roster.HolderService/Enable"
 	HolderService_Invalidate_FullMethodName   = "/roster.HolderService/Invalidate"
 	HolderService_SignsIn_FullMethodName      = "/roster.HolderService/SignsIn"
+	HolderService_Sessions_FullMethodName     = "/roster.HolderService/Sessions"
+	HolderService_EndSession_FullMethodName   = "/roster.HolderService/EndSession"
+	HolderService_Consents_FullMethodName     = "/roster.HolderService/Consents"
 	HolderService_Reaches_FullMethodName      = "/roster.HolderService/Reaches"
 	HolderService_Search_FullMethodName       = "/roster.HolderService/Search"
 	HolderService_Fill_FullMethodName         = "/roster.HolderService/Fill"
@@ -194,6 +197,12 @@ type HolderServiceClient interface {
 	// `DelegationService`): the same fact about the same person, so one
 	// permission.
 	SignsIn(ctx context.Context, in *HolderSignsInRequest, opts ...grpc.CallOption) (*HolderSignsInResponse, error)
+	// Read the times of one holder's console sessions. SessionService stays private.
+	Sessions(ctx context.Context, in *HolderSessionsRequest, opts ...grpc.CallOption) (*HolderSessionsResponse, error)
+	// End one session owned by this holder on the operator console.
+	EndSession(ctx context.Context, in *HolderEndSessionRequest, opts ...grpc.CallOption) (*HolderEndSessionResponse, error)
+	// Operators can review one account across apps without changing app-scoped Consent.List.
+	Consents(ctx context.Context, in *HolderConsentsRequest, opts ...grpc.CallOption) (*HolderConsentsResponse, error)
 	// Reaches is what somebody may call at an app, as the gate would decide it
 	// there -- at roster, the same answer `MeService.Get` gives about the
 	// caller, about somebody else.
@@ -621,6 +630,36 @@ func (c *holderServiceClient) SignsIn(ctx context.Context, in *HolderSignsInRequ
 	return out, nil
 }
 
+func (c *holderServiceClient) Sessions(ctx context.Context, in *HolderSessionsRequest, opts ...grpc.CallOption) (*HolderSessionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HolderSessionsResponse)
+	err := c.cc.Invoke(ctx, HolderService_Sessions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *holderServiceClient) EndSession(ctx context.Context, in *HolderEndSessionRequest, opts ...grpc.CallOption) (*HolderEndSessionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HolderEndSessionResponse)
+	err := c.cc.Invoke(ctx, HolderService_EndSession_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *holderServiceClient) Consents(ctx context.Context, in *HolderConsentsRequest, opts ...grpc.CallOption) (*HolderConsentsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HolderConsentsResponse)
+	err := c.cc.Invoke(ctx, HolderService_Consents_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *holderServiceClient) Reaches(ctx context.Context, in *HolderReachesRequest, opts ...grpc.CallOption) (*HolderReachesResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(HolderReachesResponse)
@@ -890,6 +929,12 @@ type HolderServiceServer interface {
 	// `DelegationService`): the same fact about the same person, so one
 	// permission.
 	SignsIn(context.Context, *HolderSignsInRequest) (*HolderSignsInResponse, error)
+	// Read the times of one holder's console sessions. SessionService stays private.
+	Sessions(context.Context, *HolderSessionsRequest) (*HolderSessionsResponse, error)
+	// End one session owned by this holder on the operator console.
+	EndSession(context.Context, *HolderEndSessionRequest) (*HolderEndSessionResponse, error)
+	// Operators can review one account across apps without changing app-scoped Consent.List.
+	Consents(context.Context, *HolderConsentsRequest) (*HolderConsentsResponse, error)
 	// Reaches is what somebody may call at an app, as the gate would decide it
 	// there -- at roster, the same answer `MeService.Get` gives about the
 	// caller, about somebody else.
@@ -1224,6 +1269,15 @@ func (UnimplementedHolderServiceServer) Invalidate(context.Context, *HolderInval
 func (UnimplementedHolderServiceServer) SignsIn(context.Context, *HolderSignsInRequest) (*HolderSignsInResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SignsIn not implemented")
 }
+func (UnimplementedHolderServiceServer) Sessions(context.Context, *HolderSessionsRequest) (*HolderSessionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Sessions not implemented")
+}
+func (UnimplementedHolderServiceServer) EndSession(context.Context, *HolderEndSessionRequest) (*HolderEndSessionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method EndSession not implemented")
+}
+func (UnimplementedHolderServiceServer) Consents(context.Context, *HolderConsentsRequest) (*HolderConsentsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Consents not implemented")
+}
 func (UnimplementedHolderServiceServer) Reaches(context.Context, *HolderReachesRequest) (*HolderReachesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Reaches not implemented")
 }
@@ -1486,6 +1540,60 @@ func _HolderService_SignsIn_Handler(srv interface{}, ctx context.Context, dec fu
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(HolderServiceServer).SignsIn(ctx, req.(*HolderSignsInRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _HolderService_Sessions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HolderSessionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HolderServiceServer).Sessions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HolderService_Sessions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HolderServiceServer).Sessions(ctx, req.(*HolderSessionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _HolderService_EndSession_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HolderEndSessionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HolderServiceServer).EndSession(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HolderService_EndSession_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HolderServiceServer).EndSession(ctx, req.(*HolderEndSessionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _HolderService_Consents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HolderConsentsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HolderServiceServer).Consents(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HolderService_Consents_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HolderServiceServer).Consents(ctx, req.(*HolderConsentsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1756,6 +1864,18 @@ var HolderService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SignsIn",
 			Handler:    _HolderService_SignsIn_Handler,
+		},
+		{
+			MethodName: "Sessions",
+			Handler:    _HolderService_Sessions_Handler,
+		},
+		{
+			MethodName: "EndSession",
+			Handler:    _HolderService_EndSession_Handler,
+		},
+		{
+			MethodName: "Consents",
+			Handler:    _HolderService_Consents_Handler,
 		},
 		{
 			MethodName: "Reaches",

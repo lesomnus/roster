@@ -19,11 +19,12 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	RelationService_Add_FullMethodName   = "/roster.RelationService/Add"
-	RelationService_Get_FullMethodName   = "/roster.RelationService/Get"
-	RelationService_Patch_FullMethodName = "/roster.RelationService/Patch"
-	RelationService_Erase_FullMethodName = "/roster.RelationService/Erase"
-	RelationService_List_FullMethodName  = "/roster.RelationService/List"
+	RelationService_Add_FullMethodName    = "/roster.RelationService/Add"
+	RelationService_Get_FullMethodName    = "/roster.RelationService/Get"
+	RelationService_Patch_FullMethodName  = "/roster.RelationService/Patch"
+	RelationService_Erase_FullMethodName  = "/roster.RelationService/Erase"
+	RelationService_List_FullMethodName   = "/roster.RelationService/List"
+	RelationService_Update_FullMethodName = "/roster.RelationService/Update"
 )
 
 // RelationServiceClient is the client API for RelationService service.
@@ -40,6 +41,8 @@ type RelationServiceClient interface {
 	Erase(ctx context.Context, in *RelationRef, opts ...grpc.CallOption) (*RelationEraseResponse, error)
 	// List reads Relations a page at a time.
 	List(ctx context.Context, in *RelationListRequest, opts ...grpc.CallOption) (*RelationListResponse, error)
+	// Update labels without changing either endpoint.
+	Update(ctx context.Context, in *RelationUpdateRequest, opts ...grpc.CallOption) (*Relation, error)
 }
 
 type relationServiceClient struct {
@@ -100,6 +103,16 @@ func (c *relationServiceClient) List(ctx context.Context, in *RelationListReques
 	return out, nil
 }
 
+func (c *relationServiceClient) Update(ctx context.Context, in *RelationUpdateRequest, opts ...grpc.CallOption) (*Relation, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Relation)
+	err := c.cc.Invoke(ctx, RelationService_Update_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // RelationServiceServer is the server API for RelationService service.
 // All implementations must embed UnimplementedRelationServiceServer
 // for forward compatibility.
@@ -114,6 +127,8 @@ type RelationServiceServer interface {
 	Erase(context.Context, *RelationRef) (*RelationEraseResponse, error)
 	// List reads Relations a page at a time.
 	List(context.Context, *RelationListRequest) (*RelationListResponse, error)
+	// Update labels without changing either endpoint.
+	Update(context.Context, *RelationUpdateRequest) (*Relation, error)
 	mustEmbedUnimplementedRelationServiceServer()
 }
 
@@ -138,6 +153,9 @@ func (UnimplementedRelationServiceServer) Erase(context.Context, *RelationRef) (
 }
 func (UnimplementedRelationServiceServer) List(context.Context, *RelationListRequest) (*RelationListResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method List not implemented")
+}
+func (UnimplementedRelationServiceServer) Update(context.Context, *RelationUpdateRequest) (*Relation, error) {
+	return nil, status.Error(codes.Unimplemented, "method Update not implemented")
 }
 func (UnimplementedRelationServiceServer) mustEmbedUnimplementedRelationServiceServer() {}
 func (UnimplementedRelationServiceServer) testEmbeddedByValue()                         {}
@@ -250,6 +268,24 @@ func _RelationService_List_Handler(srv interface{}, ctx context.Context, dec fun
 	return interceptor(ctx, in, info, handler)
 }
 
+func _RelationService_Update_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RelationUpdateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RelationServiceServer).Update(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RelationService_Update_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RelationServiceServer).Update(ctx, req.(*RelationUpdateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // RelationService_ServiceDesc is the grpc.ServiceDesc for RelationService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -276,6 +312,10 @@ var RelationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "List",
 			Handler:    _RelationService_List_Handler,
+		},
+		{
+			MethodName: "Update",
+			Handler:    _RelationService_Update_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

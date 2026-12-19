@@ -60,3 +60,12 @@ func (s coreRelation) Add(ctx context.Context, req *app.RelationAddRequest) (*ap
 
 	return s.RelationServiceServer.Add(ctx, req)
 }
+
+func (s coreRelation) Update(ctx context.Context, req *app.RelationUpdateRequest) (*app.Relation, error) {
+	if len(req.GetLabels()) == 0 {
+		return nil, pderr.Invalidf("labels", "provide at least one relationship label")
+	}
+	return versioned(s.RelationServiceServer.Patch(ctx, app.RelationPatchRequest_builder{
+		Ref: req.GetRef(), Labels: req.GetLabels(), DateUpdated: req.GetDateUpdated(),
+	}.Build()))
+}

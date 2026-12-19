@@ -1,4 +1,4 @@
-import { Button, Section, SectionGroup, Table as NoxTable, TableBody, TableCell, TableHead, TableRow } from '@lesomnus/nox'
+import { Avatar, Button, FormField, ValueMenu, Section, SectionColumn, SectionGroup, SectionHeading, Skeleton, Switch, Table as NoxTable, TableBody, TableCell, TableHead, TableRow } from '@lesomnus/nox'
 import { ErrorPopover, Form, Input, Textarea } from '#lib/presentation.js'
 /**
  * The tenant itself: what it is, and what it says about itself.
@@ -59,6 +59,7 @@ import {
 	TenantEnrol,
 	TenantProfileSchema,
 	type TenantConfig,
+	type Tenant as TenantRow,
 } from '#gen/roster/payday/tenant_pb.js'
 import { TenantService } from '#gen/roster/payday/tenant_svc_pb.js'
 
@@ -77,7 +78,7 @@ export function Tenant(props: {
 }): React.ReactNode {
 	const id = props.tenant?.id
 	if (id === undefined) return null
-	if (props.overview) return <Row tenant={id} may={props.may} overview />
+	if (props.overview) return <Row key={uuid(id)} tenant={id} may={props.may} overview />
 
 	return (
 		<Section className="within">
@@ -87,13 +88,36 @@ export function Tenant(props: {
 	)
 }
 
+export function TenantSettingsSkeleton() {
+	const field = (label: string, height?: number) => <FormField label={label}>
+		<Skeleton variant="rect" className="holder-profile-input-placeholder" height={height} />
+	</FormField>
+	return <SectionColumn aria-busy="true">
+		<Section className="holder-profile-placeholder">
+			<header className="holder-profile-header"><Skeleton variant="circle" width={48} /><Skeleton width="30%" /></header>
+			<div className="tenant-detail-fields">{field('name')}{field('note')}{field('labels', 120)}</div>
+		</Section>
+		<Section className="holder-profile-placeholder">
+			<SectionHeading title="Directory" />
+			<div className="tenant-policy-fields">{field('Front door URL')}{field('Enrolment', 57)}</div>
+			<DirectoryActions disabled />
+		</Section>
+		<SectionGroup columns={3} collapseAt={400} className="tenant-policy-cards">
+			{Object.keys(policyIcons).map(key => <Section key={key} className="tenant-policy-card holder-detail-placeholder">
+				<Skeleton variant="rect" />
+			</Section>)}
+		</SectionGroup>
+	</SectionColumn>
+}
+
 function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React.ReactNode {
 	const v = useQuery(TenantService.method.get, { ref: ref(props.tenant) })
 	const update = useCall(TenantService.method.update)
 	const [bad, setBad] = useState<string | null>(null)
-	const save = useRef<HTMLButtonElement>(null)
+	const queue = useRef<Promise<TenantRow> | null>(null)
+	const [errorAnchor, setErrorAnchor] = useState<HTMLElement | null>(null)
 
-	if (v.state === 'pending') return <p className="loading">…</p>
+	if (v.state === 'pending') return props.overview ? <TenantSettingsSkeleton /> : <p className="loading">…</p>
 	if (v.state === 'error') return <p className="error">{said(v.error)}</p>
 
 	const t = v.data
@@ -112,6 +136,49 @@ function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React
 		from !== undefined && (keys === undefined || keys.split(',').includes(key))
 	const fileSays = from === undefined ? undefined : `declared in ${from}, and changed there`
 	const ofFile = (key: string): string | undefined => (files(key) ? fileSays : undefined)
+
+	// Update replaces config and checks dateUpdated. Apply each change to the
+	// preceding response, including when a text field blurs on a card click.
+	const saveChange = async (anchor: HTMLElement, apply: (row: TenantRow) => Promise<TenantRow>) => {
+		if (!mayWrite) return false
+		setBad(null)
+		const previous = queue.current ?? Promise.resolve(t)
+		const write = previous.then(apply)
+		const tail = write.catch(() => previous)
+		queue.current = tail
+		try {
+			await write
+			return true
+		} catch (error) {
+			setErrorAnchor(anchor)
+			setBad(said(error))
+			return false
+		} finally {
+			if (queue.current === tail) queue.current = null
+		}
+	}
+	const saveField: SaveField = async (name, value, anchor) => {
+		const saved = await saveChange(anchor, async (row) => {
+			const request = { ref: ref(row.id), dateUpdated: row.dateUpdated }
+			if (name === 'name' || name === 'desc') return update.call({ ...request, [name]: value.trim() })
+			if (name === 'labels') {
+				if (value.split('\n').some(line => line.trim() && !/^[^=\s][^=]*=/.test(line.trim()))) {
+					throw new Error('Enter one key=value pair per line.')
+				}
+				if (!value.trim()) throw new Error('The last label cannot be removed here.')
+				return update.call({ ...request, labels: parseLabels(value) })
+			}
+			const field = new FormData()
+			field.set(name, value)
+			const key = name === 'fill' ? 'profile.fill' : name
+			const config = settled(row.config, field, (k) => k !== key || files(k))
+			return update.call({ ...request, config })
+		})
+		if (!saved && (anchor instanceof HTMLInputElement || anchor instanceof HTMLTextAreaElement) && anchor.value === value) {
+			anchor.value = anchor.defaultValue
+		}
+	}
+	const savePolicy = props.overview ? saveField : undefined
 
 	const identity = (
 		<>
@@ -144,186 +211,252 @@ function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React
 			</NoxTable>
 		</>
 	)
-	const settings = (
-		<>
-			{!props.overview && <h4>what it says about itself</h4>}
-			{!mayWrite && <p className="none">this needs /roster.TenantService/Update</p>}
-			{from !== undefined && (
-				<p className="note">
-					declared in <code>{from}</code>: what it says is shown here and changed there, and the
-					rest is this tenant&apos;s
-				</p>
-			)}
-			<Form
-				className="profile"
-				onSubmit={(e) => {
-					e.preventDefault()
-					const f = new FormData(e.currentTarget)
-					const parsed: Record<string, string> = {}
-					for (const line of String(f.get('labels') ?? '').split('\n')) {
-						const i = line.indexOf('=')
-						if (i > 0) parsed[line.slice(0, i).trim()] = line.slice(i + 1).trim()
-					}
-					setBad(null)
-					void update
-						.call({
-							ref: ref(t.id),
-							dateUpdated: t.dateUpdated,
-							name: from !== undefined ? t.name : String(f.get('name') ?? '').trim(),
-							desc: from !== undefined ? t.desc : String(f.get('desc') ?? '').trim(),
-							// Empty is left as it is, which a declared
-							// tenant's are.
-							labels: from !== undefined ? {} : parsed,
-							config: settled(t.config, f, files),
-						})
-						.catch((e: unknown) => setBad(said(e)))
-				}}
-			>
-				<Input name="name" defaultValue={t.name} readOnly={from !== undefined} title={fileSays} />
-				<Input name="desc" label="note" defaultValue={t.desc} readOnly={from !== undefined} title={fileSays} />
-				<Textarea
-					name="labels"
-					placeholder="one per line, e.g. brand=Contoso"
-					defaultValue={labels}
-					rows={3}
-					readOnly={from !== undefined}
-					title={fileSays}
-				/>
-				{/*
-					A way in, and not a screen setting: roster refuses a password
-					for a tenant with this off, so what the sign-in pages draw is
-					what is already true. For an operator whose people all arrive
-					through a directory -- a form nobody uses is a form that says
-					somebody here has a password.
-				*/}
-				<label className="check" title={ofFile('password')}>
-					<input
-						type="checkbox"
-						name="password"
-						defaultChecked={t.config?.password ?? true}
-						disabled={files('password')}
-					/>
-					a password is a way in here
-				</label>
-				{/*
-					Where this tenant's people sign in through a directory, as an
-					origin. The user console sends a browser there for a provider,
-					and roster refuses to hand anybody into this tenant's console
-					until one is named -- so this too is a fact roster acts on and
-					not a screen setting (`tenant.ext.proto`). Empty is no front
-					door, which is what a tenant whose people all have passwords is.
-				*/}
-				<Input
-					name="front_door"
-					placeholder="https://account.contoso.example"
-					defaultValue={t.config?.frontDoor ?? ''}
-					readOnly={files('front_door')}
-					title={ofFile('front_door')}
-				/>
-				{/*
-					What a sign-in through a directory fills a profile with, where
-					it has nothing: the directory's name and picture, or the
-					tenant's Slack workspace's when the deployment named one. The
-					front doors read it at every sign-in.
-				*/}
-				<label className="check" title={ofFile('profile.fill')}>
-					<input
-						type="checkbox"
-						name="fill"
-						defaultChecked={t.config?.profile?.fill ?? false}
-						disabled={files('profile.fill')}
-					/>
-					a sign-in fills a blank name and picture
-					{(t.config?.profile?.slackSecretRef ?? '') !== '' ? ', from Slack' : ', from the directory'}
-				</label>
-				{/*
-					Whether people here may delete their own account
-					(`Me.Leave`). Off unless somebody turns it on: a directory a
-					company provisions is the company's to empty, and roster
-					refuses the call while this is off.
-				*/}
-				<label className="check" title={ofFile('leave')}>
-					<input type="checkbox" name="leave" defaultChecked={t.config?.leave ?? false} disabled={files('leave')} />
-					people here may delete their own account
-				</label>
-				{/*
-					Who a sign-in through a directory may make a person of here
-					(`TenantConfig.enrol`). The front door's own policy is the
-					ceiling and this narrows it; the page cannot read the front
-					door's, which is its deployment's file, so it says that much.
-				*/}
-				<label title={ofFile('enrol')}>
-					who a sign-in through a directory lets in{' '}
-					<select name="enrol" defaultValue={String(t.config?.enrol ?? TenantEnrol.UNSPECIFIED)} disabled={files('enrol')}>
-						<option value={TenantEnrol.UNSPECIFIED}>whoever the front door lets in</option>
-						<option value={TenantEnrol.INVITED}>only somebody already linked</option>
-						<option value={TenantEnrol.EXPECTED}>and somebody entered here, by address</option>
-						<option value={TenantEnrol.DOMAINS}>
-							and anybody at a mail domain here, through the connection it names
-						</option>
-						<option value={TenantEnrol.ENROLLING}>and anybody a directory vouches for</option>
-					</select>
-				</label>
-				<p className="note">this narrows the front door&apos;s own policy and never widens it</p>
-				{/*
-					Whether a domain's people sign in through their domain's
-					connection only (`TenantConfig.routed_only`): roster refuses
-					them every other connection, and a password. Off unless
-					somebody turns it on.
-				*/}
-				<label className="check" title={ofFile('routed_only')}>
-					<input
-						type="checkbox"
-						name="routed_only"
-						defaultChecked={t.config?.routedOnly ?? false}
-						disabled={files('routed_only')}
-					/>
-					people with an address at one of this tenant&apos;s mail domains that names a connection sign in through
-					that connection only
-				</label>
-				{/*
-					Whether a password signs nobody in without a second factor
-					beside it (`TenantConfig.second_factor`): somebody with none sets
-					an authenticator app up in their sign-in. Off unless somebody
-					turns it on, and refused where the deployment holds no key.
-				*/}
-				<label className="check" title={ofFile('second_factor')}>
-					<input
-						type="checkbox"
-						name="second_factor"
-						defaultChecked={t.config?.secondFactor ?? false}
-						disabled={files('second_factor')}
-					/>
-					a password signs nobody in without a second factor
-				</label>
-				{/*
-					Whether people may keep recovery codes
-					(`TenantConfig.recovery_codes`): a set of ten, each good once
-					where a second factor is asked. Apart from the one above. Off
-					unless somebody turns it on, and refused where the deployment
-					holds no key.
-				*/}
-				<label className="check" title={ofFile('recovery_codes')}>
-					<input
-						type="checkbox"
-						name="recovery_codes"
-						defaultChecked={t.config?.recoveryCodes ?? false}
-						disabled={files('recovery_codes')}
-					/>
-					people may keep recovery codes, each good once in place of a second factor
-				</label>
-				<Button ref={save} type="submit" disabled={update.state === 'pending' || !mayWrite}>
-					save
-				</Button>
-			</Form>
-			{props.overview ? <ErrorPopover anchor={save.current} message={bad} onDismiss={() => setBad(null)} />
-				: bad !== null && <p className="bad">{bad}</p>}
-		</>
-	)
-	return props.overview ? <SectionGroup className="console-tenant-overview" role="group" aria-label="Tenant settings">
-		<Section aria-label="Tenant identity"><h2>Tenant</h2>{identity}</Section>
-		<Section aria-label="Configuration"><h2>Configuration</h2>{settings}</Section>
-	</SectionGroup> : <>{identity}{settings}</>
+	const fileNote = from !== undefined && <p className="note">
+		Declared in <code>{from}</code>. Settings managed by that file are read-only here.
+	</p>
+	const profile = <>
+		<Input name="name" defaultValue={t.name} readOnly={from !== undefined || (props.overview && !mayWrite)} title={fileSays} />
+		<Input name="desc" label="note" defaultValue={t.desc} readOnly={from !== undefined || (props.overview && !mayWrite)} title={fileSays} />
+		<Textarea
+			name="labels"
+			placeholder="one per line, e.g. brand=Contoso"
+			defaultValue={labels}
+			rows={3}
+			readOnly={from !== undefined || (props.overview && !mayWrite)}
+			title={fileSays}
+		/>
+	</>
+	const password = <PolicyToggle name="password" label="a password is a way in here" defaultChecked={t.config?.password ?? true}
+		title={ofFile('password')} disabled={files('password') || (props.overview && !mayWrite)}
+		icon="password" caption="Password" description="Allow password sign-in." save={savePolicy} />
+	const secondFactor = <PolicyToggle name="second_factor" label="a password signs nobody in without a second factor"
+		defaultChecked={t.config?.secondFactor ?? false} title={ofFile('second_factor')}
+		disabled={files('second_factor') || (props.overview && !mayWrite)}
+		icon="factor" caption="Second factor" description="Require a second factor with passwords." save={savePolicy} />
+	const recoveryCodes = <PolicyToggle name="recovery_codes" label="people may keep recovery codes, each good once in place of a second factor"
+		defaultChecked={t.config?.recoveryCodes ?? false} title={ofFile('recovery_codes')}
+		disabled={files('recovery_codes') || (props.overview && !mayWrite)}
+		icon="codes" caption="Recovery codes" description="Allow one-time backup codes." save={savePolicy} />
+	const routedOnly = <PolicyToggle name="routed_only" defaultChecked={t.config?.routedOnly ?? false}
+		label="people with an address at one of this tenant's mail domains that names a connection sign in through that connection only"
+		title={ofFile('routed_only')} disabled={files('routed_only') || (props.overview && !mayWrite)}
+		icon="domain" caption="Enforce domain SSO" description="Require SSO via the provider assigned to each mail domain." save={savePolicy} />
+	const fill = <PolicyToggle name="fill" defaultChecked={t.config?.profile?.fill ?? false}
+		label={`a sign-in fills a blank name and picture, from ${t.config?.profile?.slackSecretRef ? 'Slack' : 'the directory'}`}
+		title={ofFile('profile.fill')} disabled={files('profile.fill') || (props.overview && !mayWrite)}
+		icon="profile" caption="Profile autofill" description={`Fill missing names and pictures from ${t.config?.profile?.slackSecretRef ? 'Slack' : 'the directory'} at sign-in.`} save={savePolicy} />
+	const leave = <PolicyToggle name="leave" label="people here may delete their own account" defaultChecked={t.config?.leave ?? false}
+		title={ofFile('leave')} disabled={files('leave') || (props.overview && !mayWrite)}
+		icon="delete" caption="Account deletion" description="Allow holders to delete their own accounts." save={savePolicy} />
+	const frontDoor = <Input
+		name="front_door"
+		label="Front door URL"
+		placeholder="https://account.contoso.example"
+		defaultValue={t.config?.frontDoor ?? ''}
+		readOnly={files('front_door') || (props.overview && !mayWrite)}
+		title={ofFile('front_door')}
+	/>
+	const policy = <>
+		{password}{frontDoor}{fill}{leave}
+		<label title={ofFile('enrol')}>
+			who a sign-in through a directory lets in{' '}
+			<select name="enrol" defaultValue={String(t.config?.enrol ?? TenantEnrol.UNSPECIFIED)} disabled={files('enrol') || (props.overview && !mayWrite)}>
+				<option value={TenantEnrol.UNSPECIFIED}>whoever the front door lets in</option>
+				<option value={TenantEnrol.INVITED}>only somebody already linked</option>
+				<option value={TenantEnrol.EXPECTED}>and somebody entered here, by address</option>
+				<option value={TenantEnrol.DOMAINS}>
+					and anybody at a mail domain here, through the connection it names
+				</option>
+				<option value={TenantEnrol.ENROLLING}>and anybody a directory vouches for</option>
+			</select>
+		</label>
+		<p className="note">this narrows the front door&apos;s own policy and never widens it</p>
+		{routedOnly}{secondFactor}{recoveryCodes}
+	</>
+
+	function submit(event: React.FormEvent<HTMLFormElement>) {
+		event.preventDefault()
+		if (!mayWrite || update.state === 'pending' || t === undefined) return
+		const f = new FormData(event.currentTarget)
+		setBad(null)
+		void update.call({
+			ref: ref(t.id),
+			dateUpdated: t.dateUpdated,
+			name: from !== undefined ? t.name : String(f.get('name') ?? '').trim(),
+			desc: from !== undefined ? t.desc : String(f.get('desc') ?? '').trim(),
+			labels: from !== undefined ? {} : parseLabels(String(f.get('labels') ?? '')),
+			config: settled(t.config, f, files),
+		}).catch((e: unknown) => setBad(said(e)))
+	}
+
+	const busy = update.state === 'pending'
+	if (!props.overview) return <>
+		{identity}
+		<h4>what it says about itself</h4>
+		{!mayWrite && <p className="none">this needs /roster.TenantService/Update</p>}
+		{fileNote}
+		<Form className="profile" onSubmit={submit}>
+			{profile}{policy}
+			<Button type="submit" disabled={busy || !mayWrite}>save</Button>
+		</Form>
+		{bad !== null && <p className="bad">{bad}</p>}
+	</>
+
+	const name = t.name || t.alias
+	const date = when(t.dateCreated)
+	return <SectionColumn role="form" aria-label="Tenant settings">
+		<Section aria-label="Tenant identity"
+			onKeyDown={(event) => {
+				if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.target instanceof HTMLInputElement) {
+					event.preventDefault()
+					event.target.blur()
+				}
+			}}
+			onBlur={({ target }) => {
+				if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return
+				if (target.readOnly || !target.name || target.value === target.defaultValue) return
+				void saveField(target.name, target.value, target)
+			}}>
+			<header className="holder-profile-header">
+				<Avatar name={name} size={48} className="tenant-detail-monogram" aria-hidden="true" />
+				<div className="holder-profile-identity"><h4>{name}</h4><small>{t.alias}</small></div>
+				{date !== '' && <div className="holder-profile-joined"><small>Created</small><time className="mono" dateTime={date}>{date}</time></div>}
+			</header>
+			{fileNote}
+			<div className="tenant-detail-fields">{profile}</div>
+		</Section>
+		<DirectorySettings config={t.config} mayWrite={mayWrite} ofFile={ofFile}
+			onCancel={() => setBad(null)}
+			onSave={(fields, anchor) => saveChange(anchor, (row) => update.call({
+				ref: ref(row.id), dateUpdated: row.dateUpdated,
+				config: settled(row.config, fields, key => !fields.has(key) || files(key)),
+			}))} />
+		{!mayWrite && <p className="none">This requires /roster.TenantService/Update.</p>}
+		<SectionGroup columns={3} collapseAt={400} role="region" aria-label="Configuration" className="tenant-policy-cards">
+			{password}{secondFactor}{recoveryCodes}{fill}{leave}{routedOnly}
+		</SectionGroup>
+		<ErrorPopover anchor={errorAnchor} message={bad} onDismiss={() => setBad(null)} />
+	</SectionColumn>
+}
+
+type SaveField = (name: string, value: string, anchor: HTMLElement) => Promise<void>
+
+function parseLabels(text: string) {
+	const labels: Record<string, string> = {}
+	for (const line of text.split('\n')) {
+		const i = line.indexOf('=')
+		if (i > 0) labels[line.slice(0, i).trim()] = line.slice(i + 1).trim()
+	}
+	return labels
+}
+
+const enrolmentOptions = [
+	{ value: String(TenantEnrol.UNSPECIFIED), label: 'Front door default', description: 'Use the front door’s enrolment policy.' },
+	{ value: String(TenantEnrol.INVITED), label: 'Linked identities only', description: 'Require an existing directory link.' },
+	{ value: String(TenantEnrol.EXPECTED), label: 'Existing holders', description: 'Also match holders by verified email.' },
+	{ value: String(TenantEnrol.DOMAINS), label: 'Matching mail domains', description: 'Also allow verified email via the assigned connection.' },
+	{ value: String(TenantEnrol.ENROLLING), label: 'All directory users', description: 'Allow anyone authenticated by the directory.' },
+]
+
+function DirectoryActions({ disabled, onCancel, onSave }: {
+	disabled: boolean
+	onCancel?: () => void
+	onSave?: (anchor: HTMLButtonElement) => void
+}) {
+	return <div role="group" aria-label="Directory changes" className="holder-profile-actions">
+		<Button type="button" disabled={disabled} onClick={onCancel}>Cancel</Button>
+		<Button type="button" disabled={disabled} onClick={event => onSave?.(event.currentTarget)}>Save</Button>
+	</div>
+}
+
+function DirectorySettings({ config, mayWrite, ofFile, onCancel, onSave }: {
+	config: TenantConfig | undefined
+	mayWrite: boolean
+	ofFile: (key: string) => string | undefined
+	onCancel: () => void
+	onSave: (fields: FormData, anchor: HTMLElement) => Promise<boolean>
+}) {
+	const [url, setUrl] = useState<string>()
+	const [enrol, setEnrol] = useState<string>()
+	const [saving, setSaving] = useState(false)
+	const savedUrl = config?.frontDoor ?? ''
+	const savedEnrol = String(config?.enrol ?? TenantEnrol.UNSPECIFIED)
+	const urlLocked = !mayWrite || ofFile('front_door') !== undefined
+	const enrolLocked = !mayWrite || ofFile('enrol') !== undefined
+	const fields = new FormData()
+	if (!urlLocked && url !== undefined && url.trim() !== savedUrl) fields.set('front_door', url)
+	if (!enrolLocked && enrol !== undefined && enrol !== savedEnrol) fields.set('enrol', enrol)
+	const reset = () => {
+		setUrl(undefined)
+		setEnrol(undefined)
+	}
+	return <Section aria-label="Directory">
+		<SectionHeading title="Directory" />
+		<div className="tenant-policy-fields">
+			<Input name="front_door" label="Front door URL" placeholder="https://account.contoso.example"
+				value={url ?? savedUrl} readOnly={saving || urlLocked} title={ofFile('front_door')}
+				onChange={event => setUrl(event.currentTarget.value)} />
+			<div title={ofFile('enrol')}>
+				<FormField label="Enrolment">
+					<ValueMenu label="Enrolment" options={enrolmentOptions} value={enrol ?? savedEnrol}
+						disabled={saving || enrolLocked} choose={setEnrol}
+						footer={<small className="tenant-policy-limit">Enrolment cannot exceed the front door’s policy.</small>} />
+				</FormField>
+			</div>
+		</div>
+		<DirectoryActions disabled={saving || (!fields.has('front_door') && !fields.has('enrol'))}
+			onCancel={() => { reset(); onCancel() }}
+			onSave={async anchor => {
+				setSaving(true)
+				if (await onSave(fields, anchor)) reset()
+				setSaving(false)
+			}} />
+	</Section>
+}
+
+const policyIcons = {
+	domain: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M3 12h18 M12 3q-8 9 0 18 8-9 0-18',
+	password: 'M10 10a5.5 5.5 0 1 1 4 4l-3 3H8v3H3v-3z M17 7h.01',
+	factor: 'M12 3 4 6v5q0 6 8 10 8-4 8-10V6z M9 12l2 2 4-4',
+	codes: 'M4 5h16v5a2 2 0 0 0 0 4v5H4v-5a2 2 0 0 0 0-4z M14 8v1m0 3v1m0 3v.1',
+	profile: 'M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M3 20a8 6 0 0 1 11-5.6 M18 14v6m-3-3h6',
+	delete: 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+}
+
+function PolicyToggle({ name, label, icon, caption, description, title, defaultChecked, disabled, save }: {
+	name: string
+	label: string
+	icon: keyof typeof policyIcons
+	caption: string
+	description: string
+	title: string | undefined
+	defaultChecked: boolean
+	disabled: boolean | undefined
+	save: SaveField | undefined
+}): React.ReactNode {
+	const [pending, setPending] = useState<boolean>()
+	const card = useRef<HTMLLabelElement>(null)
+	if (save === undefined) return <label className="check" title={title}>
+		<input type="checkbox" name={name} defaultChecked={defaultChecked} disabled={disabled} />
+		{label}
+	</label>
+
+	return <Section className="tenant-policy-card">
+		<label ref={card} className="tenant-policy-switch" title={title}>
+			<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
+				stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+				<path d={policyIcons[icon]} />
+			</svg>
+			<span>{caption}<small>{description}</small></span>
+			<Switch variant="compact" label={caption} checked={pending ?? defaultChecked} disabled={disabled ?? false}
+				pending={pending !== undefined} onChange={async (next) => {
+					if (!card.current) return
+					setPending(next)
+					await save(name, next ? 'on' : '', card.current)
+					setPending(undefined)
+				}} />
+		</label>
+	</Section>
 }
 
 /**
@@ -345,17 +478,17 @@ function settled(was: TenantConfig | undefined, f: FormData, files: (key: string
 	// `password: true` and not "unset" once somebody has touched the box:
 	// unset means the default and this is now a decision. Where the file says
 	// it, the row's goes back, unset included: unset is a value of its own.
-	if (!files('password')) out.password = f.get('password') !== null
+	if (!files('password')) out.password = f.get('password') === 'on'
 	if (!files('front_door')) out.frontDoor = String(f.get('front_door') ?? '').trim()
 	if (!files('profile.fill')) {
 		out.profile = out.profile ?? create(TenantProfileSchema)
-		out.profile.fill = f.get('fill') !== null
+		out.profile.fill = f.get('fill') === 'on'
 	}
-	if (!files('leave')) out.leave = f.get('leave') !== null
+	if (!files('leave')) out.leave = f.get('leave') === 'on'
 	if (!files('enrol')) out.enrol = enrolOf(f.get('enrol'), out.enrol)
-	if (!files('routed_only')) out.routedOnly = f.get('routed_only') !== null
-	if (!files('second_factor')) out.secondFactor = f.get('second_factor') !== null
-	if (!files('recovery_codes')) out.recoveryCodes = f.get('recovery_codes') !== null
+	if (!files('routed_only')) out.routedOnly = f.get('routed_only') === 'on'
+	if (!files('second_factor')) out.secondFactor = f.get('second_factor') === 'on'
+	if (!files('recovery_codes')) out.recoveryCodes = f.get('recovery_codes') === 'on'
 
 	return out
 }

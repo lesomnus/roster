@@ -1,4 +1,7 @@
-import { ActionMenu, Button, Card, CardActions, Checkbox, Dialog, ScrollArea, Section, Skeleton, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, useRangeSelection, useRecentChoices } from '@lesomnus/nox'
+import { AddIcon, EraseIcon } from '@lesomnus/nox/icons/semantic'
+import { SkeletonRows } from '#lib/table-section.js'
+import { HolderAvatar } from '#lib/holder-avatar.js'
+import { ActionMenu, Button, Card, CardActions, Checkbox, Dialog, ScrollArea, Section, SectionHeading, Skeleton, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, useRangeSelection, useRecentChoices } from '@lesomnus/nox'
 import { Choice, ErrorPopover, Form, Input, SearchDialogChoices, Textarea } from '#lib/presentation.js'
 /**
  * A tenant's sites, the teams in them, and who is in each.
@@ -36,7 +39,7 @@ import { TeamService } from '#gen/app/team_svc_pb.js'
 import type { Holder } from '#gen/roster/payday/holder_pb.js'
 import { HolderService } from '#gen/roster/payday/holder_svc_pb.js'
 
-import { Alias, PickHolder, RoleName, by, bytesOf, ref, said, uuid, when, type May } from './parts.js'
+import { Alias, PickHolder, RoleName, TeamManagerMarker, by, bytesOf, ref, said, uuid, when, type May } from './parts.js'
 import { Bar, Fill, Menu, Sheet } from '#lib/ui.js'
 import { AliasNameLink, type RowLink } from '#lib/alias-table.js'
 import { ListPage, useListPages } from '#lib/list-pages.js'
@@ -206,8 +209,10 @@ function Site(props: {
 	)
 }
 
-type SiteSectionProps = { tenant: Uint8Array; site: Uint8Array; may: May; detail?: boolean }
-type SiteDirectoryKind = 'Teams' | 'Members' | 'Groups' | 'Roles'
+type SiteSectionProps = { tenant: Uint8Array; site: Uint8Array; may: May }
+type SiteRowLink = (id: Uint8Array) => RowLink
+export const siteDetailColumns = '7fr 13fr'
+export type SiteDirectoryKind = 'Teams' | 'Members' | 'Groups' | 'Roles'
 
 function useSiteDirectory<I extends DescMessage, Page extends Message & { next: string; items: { id: Uint8Array }[] }>(
 	method: DescMethodUnary<I, GenMessage<Page>>,
@@ -231,7 +236,7 @@ function useSiteDirectory<I extends DescMessage, Page extends Message & { next: 
 	}
 }
 
-function SiteDirectorySection({ kind, action, children, overlays, onMore }: {
+export function SiteDirectorySection({ kind, action, children, overlays, onMore }: {
 	kind: SiteDirectoryKind
 	action: ReactNode
 	children: ReactNode
@@ -252,7 +257,7 @@ function SiteDirectorySection({ kind, action, children, overlays, onMore }: {
 	}, [onMore])
 
 	return <TableSection className={`site-directory site-${kind.toLowerCase()}`} aria-label={kind} fillHeight>
-		<header className="site-directory-toolbar"><h5>{kind}</h5>{action}</header>
+		<SectionHeading title={kind} titleAs="h5" actions={<div className="site-directory-actions">{action}</div>} />
 		<TableScrollArea className="site-directory-scroll" viewportClassName="site-directory-viewport"
 			viewportRef={viewport} horizontalScrollbar={false} scrollbarLabel={`Scroll site ${kind.toLowerCase()}`}>
 			{children}
@@ -270,7 +275,7 @@ function SiteDirectoryStatus({ pending, error, retry, empty }: {
 	return <p className="none site-directory-status">{empty}</p>
 }
 
-function SiteDirectory<Row extends { id: Uint8Array }>({ kind, list, add, erase, canErase, columns, name, empty, overlays }: {
+function SiteDirectory<Row extends { id: Uint8Array }>({ kind, list, add, erase, canErase, columns, name, empty }: {
 	kind: SiteDirectoryKind
 	list: {
 		items: readonly Row[]
@@ -286,7 +291,6 @@ function SiteDirectory<Row extends { id: Uint8Array }>({ kind, list, add, erase,
 	columns: readonly { title: string; columnClassName?: string; cell: (row: Row) => ReactNode }[]
 	name?: (row: Row) => string
 	empty?: string
-	overlays?: ReactNode
 }): ReactNode {
 	const [selected, setSelected] = useState(() => new Set<string>())
 	const [erased, setErased] = useState(() => new Set<string>())
@@ -300,8 +304,8 @@ function SiteDirectory<Row extends { id: Uint8Array }>({ kind, list, add, erase,
 	const plural = kind.toLowerCase()
 	const singular = plural.slice(0, -1)
 	const membership = kind === 'Members'
-	const actionLabel = membership ? 'Remove from site' : 'Erase'
-	const dialogTitle = membership ? 'Remove site members' : `Erase ${plural}`
+	const actionLabel = 'Erase'
+	const dialogTitle = membership ? 'Erase site memberships' : `Erase ${plural}`
 	const items = list.items.filter(({ id }) => !erased.has(uuid(id)))
 	const checked = items.filter(({ id }) => selected.has(uuid(id)))
 	const selection = useRangeSelection({ items: items.map(({ id }) => uuid(id)), selected, onSelectionChange: setSelected })
@@ -334,8 +338,7 @@ function SiteDirectory<Row extends { id: Uint8Array }>({ kind, list, add, erase,
 	}
 
 	const close = () => { if (!busy.current) setConfirming(false) }
-	return <SiteDirectorySection kind={kind} onMore={list.onMore} overlays={<>
-		{overlays}
+	return <SiteDirectorySection kind={kind} onMore={list.onMore} overlays={
 		<Dialog open={confirming} onClose={close} onClosed={() => setError(null)} initialFocus={cancel}
 			dismissible={!pending} frame={false} aria-label={dialogTitle}>
 			<Card title={dialogTitle} close={close} closeLabel="Close" closeDisabled={pending} footer={
@@ -345,24 +348,22 @@ function SiteDirectory<Row extends { id: Uint8Array }>({ kind, list, add, erase,
 						disabled={!canErase || checked.length === 0 || pending} onClick={() => void eraseSelected()}>{actionLabel}</Button>
 				</CardActions>
 			}>
-				<p>{membership ? 'Remove the selected members from this site. Their holder accounts stay in the tenant.'
+				<p>{membership ? 'Erase the selected site memberships. Holder accounts will remain in the tenant.'
 					: `Erase the selected ${plural} and end access granted through them.`}</p>
 				<ErrorPopover anchor={confirm.current} message={error} onDismiss={() => setError(null)} />
 			</Card>
 		</Dialog>
-	</>} action={<div className="site-directory-actions">
+	} action={<>
 		{add}
 		<ActionMenu label={`${singular[0]!.toUpperCase()}${singular.slice(1)} actions`} triggerClassName="site-directory-button" items={[{
 			label: actionLabel, danger: true, disabled: !canErase || checked.length === 0,
-			icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
+			icon: membership ? <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
 				strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-				<path d={membership
-					? 'M8 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM2.5 13v-1A3.5 3.5 0 0 1 6 8.5h2m1.5 3h4'
-					: 'M3 4.5h10m-8.5 0 .7 8.1a1 1 0 0 0 1 .9h3.6a1 1 0 0 0 1-.9l.7-8.1M6 4.5V3h4v1.5M7 7v4m2-4v4'} />
-			</svg>,
+				<path d="M8 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM2.5 13v-1A3.5 3.5 0 0 1 6 8.5h2m1.5 3h4" />
+			</svg> : <EraseIcon />,
 			run: () => { setError(null); setConfirming(true) },
 		}]} />
-	</div>}>
+	</>}>
 		{list.subscriptions}
 		<span hidden id={`${tableId}-select`}>Select</span>
 		<NoxTable {...selection.getContainerProps()} aria-label={`Site ${plural}`} aria-busy={list.pending}>
@@ -386,9 +387,12 @@ function SiteDirectory<Row extends { id: Uint8Array }>({ kind, list, add, erase,
 						<TableCell key={title} className={columnClassName} id={index === 0 ? cellId : undefined}>{cell(item)}</TableCell>
 					))}
 				</TableRow>
-			})}</TableBody>
+			})}
+				{list.pending && <SkeletonRows selectable columns={columns.length} classes={columns.map(c => c.columnClassName)}
+					rows={items.length ? 1 : membership ? 8 : 2} />}
+			</TableBody>
 		</NoxTable>
-		{(items.length === 0 || list.retry !== undefined) && <SiteDirectoryStatus
+		{!list.pending && (items.length === 0 || list.retry !== undefined) && <SiteDirectoryStatus
 			pending={list.pending} error={list.error} retry={list.retry} empty={empty ?? `No ${plural}`} />}
 	</SiteDirectorySection>
 }
@@ -398,8 +402,7 @@ function SiteAddButton({ title, disabled, onClick, className = 'site-directory-b
 }): ReactNode {
 	return <Button type="button" variant="toolbar" className={className} aria-label={title} aria-haspopup="dialog"
 		disabled={disabled} onClick={onClick}>
-		<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
-			strokeLinecap="round" aria-hidden="true"><path d="M8 3.5v9m-4.5-4.5h9" /></svg>
+		<AddIcon />
 	</Button>
 }
 
@@ -473,10 +476,10 @@ function siteNameFields(data: FormData) {
 
 type HolderLink = (alias: string) => RowLink
 
-function SiteMemberName({ id, holderLink }: { id: Uint8Array | undefined; holderLink: HolderLink }): ReactNode {
+function SiteMemberName({ id, holderLink, may }: { may: May; id: Uint8Array | undefined; holderLink: HolderLink }): ReactNode {
 	const holder = useRow<Holder>('roster.Holder', id)
 	if (!holder?.alias) return <Alias id={id} />
-	return <AliasNameLink {...holderLink(holder.alias)} name={holder.name} alias={holder.alias} arrow="up-right" />
+	return <AliasNameLink {...holderLink(holder.alias)} icon={<HolderAvatar holder={holder} may={may} />} name={holder.name} alias={holder.alias} arrow="up-right" />
 }
 
 function SiteMemberProfileField({ id, field }: { id: Uint8Array | undefined; field: 'department' | 'title' }): ReactNode {
@@ -484,11 +487,11 @@ function SiteMemberProfileField({ id, field }: { id: Uint8Array | undefined; fie
 	return <span className="site-member-profile-value" title={value || undefined}>{value || '—'}</span>
 }
 
-export function SiteMembers(props: Omit<SiteSectionProps, 'detail'> & { holderLink?: HolderLink }): React.ReactNode {
+export function SiteMembers(props: SiteSectionProps & { holderLink?: HolderLink }): React.ReactNode {
 	const { holderLink } = props
 	const detail = holderLink !== undefined
 	const list = useSiteDirectory(SiteMembershipService.method.list, (after) => ({
-		filters: [{ site: ref(props.site) }], select: { holder: { alias: true, name: detail, profile: detail }, dateCreated: detail }, after,
+		filters: [{ site: ref(props.site) }], select: { holder: { alias: true, name: detail, profile: detail, portraitSmall: detail, labels: detail }, dateCreated: detail }, after,
 	}), { eager: !detail })
 	const add = useCall(SiteMembershipService.method.add)
 	const erase = useCall(SiteMembershipService.method.erase)
@@ -503,7 +506,7 @@ export function SiteMembers(props: Omit<SiteSectionProps, 'detail'> & { holderLi
 	const action = detail ? <>
 		<SiteAddButton title="Add member" disabled={!canAdd} onClick={() => setAdding(true)} />
 		<Dialog open={adding} onClose={() => setAdding(false)} dismissible={!saving} initialFocus={holderSearch}
-			frame={false} className="search-choice-dialog" aria-label="Add member">
+			frame={false} aria-label="Add member">
 			<SiteHolderChoices tenant={props.tenant} site={props.site} may={props.may} busy={saving} search={holderSearch}
 				submit={async (holder) => {
 					await add.call({ holder: ref(holder), site: ref(props.site) })
@@ -522,7 +525,7 @@ export function SiteMembers(props: Omit<SiteSectionProps, 'detail'> & { holderLi
 	if (holderLink !== undefined) return <SiteDirectory kind="Members" list={list} add={action}
 		erase={(id) => erase.call(ref(id))} canErase={props.may('/roster.SiteMembershipService/Erase')}
 		columns={[
-			{ title: 'name', columnClassName: 'site-member-name-column', cell: (v) => <SiteMemberName id={v.holder?.id} holderLink={holderLink} /> },
+			{ title: 'name', columnClassName: 'site-member-name-column', cell: (v) => <SiteMemberName id={v.holder?.id} holderLink={holderLink} may={props.may} /> },
 			{ title: 'department', columnClassName: 'site-member-profile-column', cell: (v) => <SiteMemberProfileField id={v.holder?.id} field="department" /> },
 			{ title: 'title', columnClassName: 'site-member-profile-column', cell: (v) => <SiteMemberProfileField id={v.holder?.id} field="title" /> },
 			{ title: 'joined', columnClassName: 'site-member-joined-column', cell: (v) => {
@@ -572,38 +575,29 @@ export function SiteMembers(props: Omit<SiteSectionProps, 'detail'> & { holderLi
 	</Section>
 }
 
-export function Teams(props: SiteSectionProps): React.ReactNode {
-	const list = useSiteDirectory(TeamService.method.list, (after) => ({ filters: [{ site: ref(props.site) }], after }), { eager: !props.detail })
+export function Teams(props: SiteSectionProps & { teamLink?: SiteRowLink }): React.ReactNode {
+	const { teamLink } = props
+	const detail = teamLink !== undefined
+	const list = useSiteDirectory(TeamService.method.list, (after) => ({ filters: [{ site: ref(props.site) }], after }), { eager: !detail })
 	const add = useCall(TeamService.method.add)
 	const erase = useCall(TeamService.method.erase)
 	const [gone, setGone] = useState<string[]>([])
 	const [at, go] = useState<string | null>(null)
 	const [bad, setBad] = useState<string | null>(null)
 
-	const [showTeam, setShowTeam] = useState(false)
 	const items = list.items.filter((v) => !gone.includes(uuid(v.id)))
 	const selected = items.find((v) => uuid(v.id) === at)
 	const action = <SiteAdd title="Add team" disabled={!props.may('/roster.TeamService/Add')}
-		legacy={props.detail ? undefined : { title: 'add a team', button: 'add team', confirm: 'add team' }}
+		legacy={detail ? undefined : { title: 'add a team', button: 'add team', confirm: 'add team' }}
 		submit={async (data) => add.call({ tenant: ref(props.tenant), site: ref(props.site), ...siteNameFields(data) })}>
-		<Input name="alias" label={props.detail ? 'Alias' : 'team alias'} required />
-		<Input name="name" label={props.detail ? 'Name' : 'name'} />
+		<Input name="alias" label={detail ? 'Alias' : 'team alias'} required />
+		<Input name="name" label={detail ? 'Name' : 'name'} />
 	</SiteAdd>
-	if (props.detail) return <SiteDirectory kind="Teams" list={list} add={action}
+	if (teamLink !== undefined) return <SiteDirectory kind="Teams" list={list} add={action}
 		erase={(id) => erase.call(ref(id))} canErase={props.may('/roster.TeamService/Erase')} name={(v) => v.name || v.alias}
 		columns={[
-			{ title: 'Team', cell: (v) => <>{v.alias}<span className="under">{v.name}</span></> },
-			{ title: 'Members', cell: (v) => <Button onClick={() => { go(uuid(v.id)); setShowTeam(true) }}>members</Button> },
-		]} overlays={
-			<Dialog open={showTeam && selected !== undefined} frame={false} aria-label="Team members"
-				onClose={() => setShowTeam(false)} onClosed={() => go(null)}>
-				<Card title={selected?.name || selected?.alias || 'Team members'} close={() => setShowTeam(false)} closeLabel="Close">
-					<ScrollArea className="site-team-members-scroll" scrollbarLabel="Scroll team members">
-						{selected !== undefined && <TeamMembers tenant={props.tenant} team={selected} may={props.may} />}
-					</ScrollArea>
-				</Card>
-			</Dialog>
-		} />
+			{ title: 'Team', cell: (v) => <AliasNameLink {...teamLink(v.id)} name={v.name} alias={v.alias} arrow="up-right" /> },
+		]} />
 
 	const table = items.length === 0 ? <SiteDirectoryStatus pending={list.pending} error={list.error} retry={list.retry} empty="No teams" />
 		: (
@@ -656,7 +650,7 @@ export function Teams(props: SiteSectionProps): React.ReactNode {
 }
 
 function SiteAccessList<I extends DescMessage, Page extends Message & { next: string; items: { id: Uint8Array; name: string; alias: string }[] }>({
-	kind, method, input, enabled, action, erase, canErase,
+	kind, method, input, enabled, action, erase, canErase, link,
 }: {
 	kind: 'Groups' | 'Roles'
 	method: DescMethodUnary<I, GenMessage<Page>>
@@ -665,14 +659,14 @@ function SiteAccessList<I extends DescMessage, Page extends Message & { next: st
 	action: ReactNode
 	erase: (id: Uint8Array) => Promise<unknown>
 	canErase: boolean
+	link: SiteRowLink
 }): ReactNode {
 	const list = useSiteDirectory(method, input, { enabled })
 	return <SiteDirectory kind={kind} list={{ ...list, pending: enabled && list.pending }} add={action}
 		erase={erase} canErase={canErase} name={(item) => item.name || item.alias}
 		{...(!enabled ? { empty: `You don’t have permission to list ${kind.toLowerCase()}.` } : {})}
 		columns={[
-			{ title: 'Name', cell: (item) => item.name || '—' },
-			{ title: 'Alias', cell: (item) => <span className="mono">{item.alias}</span> },
+			{ title: 'Name', cell: (item) => <AliasNameLink {...link(item.id)} name={item.name} alias={item.alias} arrow="up-right" /> },
 		]} />
 }
 
@@ -788,17 +782,18 @@ function SiteHolderChoices({ tenant, site, may, busy, search, submit }: {
 	return <>
 		{subscriptions}
 		{membershipQueries}
-		<SearchDialogChoices label="Holder" placeholder="Search holders" search={search} query={query} onQueryChange={setQuery}
-			choices={canReadMemberships ? checkedChoices : choices} recent={query.trim() === '' && choices.length > 0} busy={busy} disabled={!enabled}
-			loading={loading || checkingMemberships} unavailable={unavailable ? 'Could not load holders' : undefined}
-			onChoose={async ({ id, value }) => {
-				await submit(id)
-				history.remember(value)
-			}} />
+		<SearchDialogChoices label="Holder" placeholder="Search holders" inputRef={search} history={history}
+			options={canReadMemberships ? checkedChoices : choices}
+			search={{ query, onQueryChange: setQuery, results: canReadMemberships ? checkedChoices : choices }}
+			busy={busy} disabled={!enabled} loading={loading || checkingMemberships} unavailable={unavailable ? 'Could not load holders' : undefined}
+			onChoose={({ id }) => submit(id)} />
 	</>
 }
 
-export function SiteAccessLists({ tenant, site, may }: SiteSectionProps): ReactNode {
+export function SiteAccessLists({ tenant, site, may, groupLink, roleLink }: SiteSectionProps & {
+	groupLink: SiteRowLink
+	roleLink: SiteRowLink
+}): ReactNode {
 	const addGroup = useCall(GroupService.method.add)
 	const addRole = useCall(RoleService.method.add)
 	const eraseGroup = useCall(GroupService.method.erase)
@@ -806,7 +801,7 @@ export function SiteAccessLists({ tenant, site, may }: SiteSectionProps): ReactN
 	const filters = [{ site: ref(site) }]
 	const scope = { tenant: ref(tenant), site: ref(site) }
 	return <>
-		<SiteAccessList kind="Groups" method={GroupService.method.list}
+		<SiteAccessList kind="Groups" method={GroupService.method.list} link={groupLink}
 			input={(after) => ({ filters, after })} enabled={may('/roster.GroupService/List')}
 			erase={(id) => eraseGroup.call(ref(id))} canErase={may('/roster.GroupService/Erase')}
 			action={<SiteAdd title="Add group" disabled={!may('/roster.GroupService/Add')}
@@ -814,7 +809,7 @@ export function SiteAccessLists({ tenant, site, may }: SiteSectionProps): ReactN
 				<Input name="alias" label="Alias" required />
 				<Input name="name" label="Name" />
 			</SiteAdd>} />
-		<SiteAccessList kind="Roles" method={RoleService.method.list}
+		<SiteAccessList kind="Roles" method={RoleService.method.list} link={roleLink}
 			input={(after) => ({ filters, after })} enabled={may('/roster.RoleService/List')}
 			erase={(id) => eraseRole.call(ref(id))} canErase={may('/roster.RoleService/Erase')}
 			action={<SiteAdd title="Add role" disabled={!may('/roster.RoleService/Add')} submit={async (data) => {
@@ -878,7 +873,10 @@ function TeamMembers(props: {
 						{items.map((v) => (
 							<TableRow key={uuid(v.id)}>
 								<TableCell>
+									<span className="team-member-name">
+									{v.dateAppointed !== undefined && <TeamManagerMarker />}
 									<Alias id={v.holder?.id} />
+								</span>
 								</TableCell>
 								<TableCell className="mono">
 									<RoleName id={v.role?.id} />

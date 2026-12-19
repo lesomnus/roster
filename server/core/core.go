@@ -95,7 +95,8 @@ type Core struct {
 	// which name its secrets. Not `mayWriteDeclared`, which holds a declared
 	// row against an operator at the admin console as well -- the file owns
 	// the row, whoever is at a screen.
-	operators bool
+	operators  bool
+	endSession func(context.Context, pdid.Id, pdid.Id) error
 
 	// lockout is the deployment's numbers for `Credential.Set`'s own-row
 	// re-authentication, which counts a wrong current password the way a

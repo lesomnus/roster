@@ -115,6 +115,42 @@ test('a tenant administrator signs in and sees their own tenant', async ({ page 
 	await expect(page.getByRole('cell', { name: /^proved\.example\.com/ })).toHaveCount(0)
 })
 
+test('you shows team appointments independently of membership roles', async ({ page }) => {
+	await page.goto(base)
+	await page.locator('input[name=alias]').fill(who)
+	await page.locator('input[name=password]').fill(password)
+	await page.getByRole('button', { name: 'sign in', exact: true }).click()
+	await expect(page.locator('nav .who')).toHaveText(who)
+
+	const post = async (method: string, data: unknown) => {
+		const response = await page.request.post(new URL(`/roster.${method}`, base).href, {
+			data, headers: { 'Connect-Protocol-Version': '1' },
+		})
+		expect(response.ok(), await response.text()).toBe(true)
+		return await response.json() as { id: string }
+	}
+	const tenant = { alias: 'contoso' }
+	const holder = { slug: { tenant, alias: who } }
+	const site = await post('SiteService/Add', { tenant, alias: 'team-overview-site' })
+	const scoped = await post('TeamService/Add', { tenant, site: { id: site.id }, alias: 'team-overview-scoped' })
+	const wide = await post('TeamService/Add', { tenant, alias: 'team-overview-wide' })
+	const role = await post('RoleService/Add', {
+		tenant, alias: 'team-overview-reader', methods: ['/roster.HolderService/Get'],
+	})
+	const appointment = await post('TeamMembershipService/Add', { team: { id: scoped.id }, holder })
+	await post('TeamMembershipService/Add', { team: { id: wide.id }, holder, role: { id: role.id } })
+	await post('TeamMembershipService/Promote', { id: appointment.id })
+
+	await page.goto(new URL('/you', base).href)
+	const teams = page.getByRole('table', { name: 'Your teams' })
+	const managed = teams.getByRole('row').filter({ hasText: 'team-overview-scoped' })
+	const other = teams.getByRole('row').filter({ hasText: 'team-overview-wide' })
+	await expect(managed.getByRole('img', { name: 'Team manager' })).toBeVisible()
+	await expect(managed.getByRole('cell')).toHaveText(['team-overview-scoped', 'team-overview-site', '—'])
+	await expect(other.getByRole('img', { name: 'Team manager' })).toHaveCount(0)
+	await expect(other.getByRole('cell')).toHaveText(['team-overview-wide', 'Tenant-wide', 'team-overview-reader'])
+})
+
 // What a role holds is the tenant's to change in place (loft#338): more added
 // from the role's menu (`Role.Widen`), one taken out beside it (`Role.Narrow`)
 // -- and the tenant's own administration is not taken from the people who

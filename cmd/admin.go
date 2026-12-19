@@ -23,6 +23,7 @@ import (
 	"github.com/lesomnus/roster/server/keys"
 	"github.com/lesomnus/roster/server/me"
 	"github.com/lesomnus/roster/server/pd"
+	"github.com/lesomnus/roster/server/session"
 	"github.com/lesomnus/roster/server/vouch"
 )
 
@@ -126,6 +127,7 @@ func Admin(s *Server) (app.Server, error) {
 			// Everybody here is an operator, so the writes only the
 			// deployment makes -- a connection's secret, a tenant's Slack --
 			// are theirs to make here.
+			core.WithSessionEnd(session.New(s.Ent, s.contents).EndForHolder),
 			core.Operated()),
 		pd.AuditBuild())
 }
@@ -281,12 +283,8 @@ func writes(method string) bool {
 	}
 
 	switch method[i+1:] {
-	// The three generation emits, and `SignsIn` -- the one hand-written read
-	// this port serves, which answers how somebody signs in without the
-	// verifier. `Watch` is a stream and never reaches a unary interceptor; it
-	// is named anyway, because a list of reads that is missing a read is the
-	// half of this that is worth being careful about.
-	case "Get", "List", "Watch", "SignsIn":
+	// Generated reads and read-only holder overlays.
+	case "Get", "List", "Watch", "SignsIn", "Sessions", "Consents":
 		return false
 	}
 
@@ -413,6 +411,7 @@ func (s *Server) GrpcAdmin(ctx context.Context, c Config, opts ...grpc.ServerOpt
 	// `admin.http` to be served through both ([Server.AdminHttp]).
 	served := answered(admin)
 	Register(g, served)
+	app.RegisterAccessServiceServer(g, served.Access())
 	s.adminUnary, s.adminServed = grpcx.ChainUnary(chain.Unary), served
 
 	// Signing in, and who the caller is -- both over the **control plane's**

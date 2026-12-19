@@ -1,7 +1,7 @@
-import type { DescMessage, DescMethodUnary, Message, MessageInitShape } from '@bufbuild/protobuf'
-import type { GenMessage } from '@bufbuild/protobuf/codegenv2'
+import { AddIcon, EditIcon, EraseIcon } from '@lesomnus/nox/icons/semantic'
+import type { Message } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { ActionMenu, Button, Card, CardActions, Checkbox, Dialog, Popover, ScrollArea, SearchChoice, Section, SectionGroup, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, useRangeSelection, useRecentChoices } from '@lesomnus/nox'
+import { ActionMenu, Button, Card, CardActions, Checkbox, Dialog, Popover, ScrollArea, SearchChoice, Section, SectionColumn, SectionGroup, SectionHeading, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, useRangeSelection } from '@lesomnus/nox'
 import { useApp, useCall, useQuery } from '@lesomnus/payday/react'
 import { key as rowId, type Row } from '@lesomnus/payday/store'
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react'
@@ -14,28 +14,30 @@ import { BindingService, RoleService } from '#gen/app/role_svc_pb.js'
 import type { Site } from '#gen/app/site_pb.js'
 import type { Team } from '#gen/app/team_pb.js'
 import { TeamService } from '#gen/app/team_svc_pb.js'
+import { HolderAvatar, holderLinkSelect } from '#lib/holder-avatar.js'
 import type { Holder } from '#gen/roster/payday/holder_pb.js'
 import { HolderService } from '#gen/roster/payday/holder_svc_pb.js'
+import { AliasNameLink, type RowLink } from '#lib/alias-table.js'
 import { covers } from '#lib/covers.js'
-import { ListPage, useListPages } from '#lib/list-pages.js'
+import { useAccessList } from '#lib/list-pages.js'
+export { useAccessList } from '#lib/list-pages.js'
 import { ErrorPopover, Form, SearchDialogChoices } from '#lib/presentation.js'
 
-import { ref, said, uuid, type May } from './parts.js'
+import { ref, said, TeamManagerMarker, uuid, type May } from './parts.js'
 
 const nameFields = { name: true, alias: true }
-const groupFields = { ...nameFields, app: nameFields }
-const bindingFields = { role: { ...nameFields, methods: true, app: nameFields }, site: nameFields, app: nameFields }
+const groupFields = { ...nameFields, app: holderLinkSelect }
+const bindingFields = { role: { ...nameFields, methods: true, app: holderLinkSelect }, site: nameFields, app: nameFields }
 const teamFields = { ...nameFields, site: nameFields }
 
 const sectionHelp = {
-	Identities: 'Email addresses registered for this holder and their verification status.',
+	Contacts: 'Email addresses and phone numbers for this holder. The check mark indicates a verified email address. Phone numbers are not verified.',
 	'Direct roles': 'Roles granted directly to this holder in the selected app or Roster, with the scope of each grant.',
 	'May call': 'RPC methods this holder can call in the selected app or Roster, based on their effective permissions.',
 }
 
-export function HolderSectionHeading({ title }: { title: keyof typeof sectionHelp }): ReactNode {
-	return <div className="holder-section-heading">
-		<h5>{title}</h5>
+export function HolderSectionHeading({ title, actions }: { title: keyof typeof sectionHelp; actions?: ReactNode }): ReactNode {
+	return <SectionHeading titleAs="h5" actions={actions} title={<span className="holder-section-heading">{title}
 		<Popover content={<span className="holder-section-help">{sectionHelp[title]}</span>}>
 			<span className="holder-section-info" role="img" aria-label={`About ${title}`}>
 				<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true">
@@ -43,7 +45,7 @@ export function HolderSectionHeading({ title }: { title: keyof typeof sectionHel
 				</svg>
 			</span>
 		</Popover>
-	</div>
+	</span>} />
 }
 
 type AccessRow = {
@@ -92,30 +94,6 @@ function useBindingDetails(bindings: Binding[]): Binding[] {
 		site: site(binding.site) ?? binding.site,
 		app: app(binding.app) ?? binding.app,
 	}))
-}
-
-export function useAccessList<I extends DescMessage, Page extends Message & { next: string; items: Message[] }>(
-	method: DescMethodUnary<I, GenMessage<Page>>,
-	input: MessageInitShape<I>,
-	enabled: boolean,
-) {
-	const { cursors, pages, received, onMore, pending, failure } = useListPages<Page>()
-	useEffect(() => {
-		if (enabled) onMore?.()
-	}, [enabled, onMore])
-
-	const items: Page['items'][number][] = []
-	if (enabled) {
-		for (const after of cursors) items.push(...(pages.get(after)?.data?.items ?? []))
-	}
-	return {
-		items,
-		pending: enabled && (pending || onMore !== undefined),
-		unavailable: !enabled || failure !== undefined,
-		subscriptions: enabled && cursors.map((after) => (
-			<ListPage key={after} method={method} after={after} input={{ ...input, after, size: 100 }} onRead={received} />
-		)),
-	}
 }
 
 export function HolderAccess({ holder, may }: { holder: Uint8Array; may: May }): ReactNode {
@@ -185,7 +163,7 @@ export function HolderAccess({ holder, may }: { holder: Uint8Array; may: May }):
 	}
 
 	return (
-		<SectionGroup role="group" aria-label="Access" className="holder-access">
+		<div role="group" aria-label="Access" className="holder-access">
 			{groups.subscriptions}
 			{direct.subscriptions}
 			<ScrollArea className="holder-access-app-scroll" horizontalScrollbar horizontalScrollbarLabel="Scroll apps" scrollbarOffset={0}>
@@ -196,18 +174,20 @@ export function HolderAccess({ holder, may }: { holder: Uint8Array; may: May }):
 						return <Section as="button" key={key} id={`${tabsId}-${index}`} role="tab" className="holder-access-app"
 							aria-controls={panelId} aria-selected={key === activeKey} tabIndex={key === activeKey ? 0 : -1}
 							onClick={() => setSelected(key)}>
-							<span className="holder-access-app-logo" aria-hidden="true">{Array.from(name)[0]?.toLocaleUpperCase()}</span>
+							<span className="holder-access-app-logo" aria-hidden="true">{
+								app ? <HolderAvatar holder={app} may={may} size={32} /> : 'R'
+							}</span>
 							<span className="holder-access-app-label">{name}</span>
 						</Section>
 					})}
 				</div>
 			</ScrollArea>
-			<div id={panelId} role="tabpanel" tabIndex={0} className="holder-access-panel"
+			<SectionGroup columns={2} collapseAt={560} id={panelId} role="tabpanel" tabIndex={0} className="holder-access-panel"
 				aria-labelledby={`${tabsId}-${activeIndex}`}>
 				<AccessDetails key={activeKey} holder={holder} may={may} row={active}
 					groupStatus={groupStatus} directStatus={directStatus} />
-			</div>
-		</SectionGroup>
+			</SectionGroup>
+		</div>
 	)
 }
 
@@ -227,7 +207,7 @@ function AccessDetails(props: {
 		<>
 			<AccessSources>
 				<TableSection className="holder-access-table" aria-label="Groups">
-					<h5>Groups</h5>
+					<SectionHeading title="Groups" titleAs="h5" />
 					<Table aria-label="Groups">
 						<TableHeader><TableRow><TableHead>Group</TableHead><TableHead>Role</TableHead><TableHead>Scope</TableHead></TableRow></TableHeader>
 						<TableBody>
@@ -283,7 +263,7 @@ function AccessSources({ children }: { children: ReactNode }): ReactNode {
 
 	return (
 		<div className="holder-access-sources-frame">
-			<SectionGroup className="holder-access-sources" ref={content}>{children}</SectionGroup>
+			<SectionColumn className="holder-access-sources" ref={content}>{children}</SectionColumn>
 			{overflowing && <Button variant="toolbar" className="holder-access-more" aria-haspopup="dialog"
 				aria-label="View all groups and roles" onClick={() => setOpen(true)}>View all</Button>}
 			<Dialog open={open} onClose={() => setOpen(false)} frame={false} aria-label="Groups and roles">
@@ -346,7 +326,11 @@ function BindingCells({ binding, app }: { binding: Binding; app: Holder | undefi
 	</>
 }
 
-export function HolderTeams({ holder, tenant, may }: { holder: Uint8Array; tenant: Uint8Array; may: May }): ReactNode {
+export type TeamResourceLink = (screen: 'teams' | 'sites' | 'roles', key: string) => RowLink
+
+export function HolderTeams({ holder, tenant, may, link }: {
+	holder: Uint8Array; tenant: Uint8Array; may: May; link?: TeamResourceLink | undefined
+}): ReactNode {
 	const teams = useAccessList(TeamMembershipService.method.list, {
 		filters: [{ holder: ref(holder) }], select: { team: teamFields, role: nameFields, dateAppointed: true, dateUpdated: true },
 	}, may('/roster.TeamMembershipService/List'))
@@ -377,6 +361,15 @@ export function HolderTeams({ holder, tenant, may }: { holder: Uint8Array; tenan
 	const close = () => setAdding(false)
 	const closeAction = () => { setAction(null); setError(null) }
 
+	function resource(screen: 'teams' | 'sites' | 'roles', row: Team | Site | Role | undefined, manager = false) {
+		if (!row) return screen === 'teams' ? 'Unavailable' : '—'
+		const key = screen === 'sites' ? row.alias : uuid(row.id)
+		const method = { teams: '/roster.TeamService/List', sites: '/roster.SiteService/List', roles: '/roster.RoleService/List' }[screen]
+		const marker = manager && <TeamManagerMarker />
+		if (!link || !key || !may(method)) return <span className="team-member-name">{marker}{label(row)}</span>
+		return <AliasNameLink {...link(screen, key)} name={row.name} alias={row.alias} arrow="up-right" leading={marker} />
+	}
+
 	async function changeSelected(role: Role | undefined, remove: boolean) {
 		if (busy || (remove ? !canErase : !canChange)) return
 		setBusy(true)
@@ -405,21 +398,16 @@ export function HolderTeams({ holder, tenant, may }: { holder: Uint8Array; tenan
 	return (
 		<TableSection className="holder-teams" aria-label="Teams" fillHeight>
 			{teams.subscriptions}
-			<header className="holder-teams-toolbar">
-				<h5>Teams</h5>
-				<div className="keys-toolbar-actions">
+			<SectionHeading title="Teams" titleAs="h5" actions={<div className="keys-toolbar-actions">
 					<Button type="button" variant="toolbar" aria-label="Add to team" aria-haspopup="dialog"
 						disabled={!canAdd} onClick={() => setAdding(true)}>
-						<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
-							strokeLinecap="round" aria-hidden="true"><path d="M8 3.5v9m-4.5-4.5h9" /></svg>
+						<AddIcon />
 					</Button>
 					<ActionMenu label="Team membership actions" triggerClassName="keys-more" items={[
-						{ label: 'Change Role', path: 'M3 11.5 10.5 4l1.5 1.5L4.5 13H3zM9.5 5l1.5 1.5', disabled: !canChange || checked.length === 0, run: () => setAction('role') },
-						{ label: 'Erase', path: 'M3 4.5h10m-8.5 0 .7 8.1a1 1 0 0 0 1 .9h3.6a1 1 0 0 0 1-.9l.7-8.1M6 4.5V3h4v1.5M7 7v4m2-4v4', danger: true, disabled: !canErase || checked.length === 0, run: () => setAction('erase') },
-					].map(({ path, ...item }) => ({ ...item, icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-						strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg> }))} />
-				</div>
-			</header>
+						{ label: 'Change Role', icon: <EditIcon />, disabled: !canChange || checked.length === 0, run: () => setAction('role') },
+						{ label: 'Erase', icon: <EraseIcon />, danger: true, disabled: !canErase || checked.length === 0, run: () => setAction('erase') },
+					]} />
+				</div>} />
 			<TableScrollArea viewportClassName="holder-teams-viewport" horizontalScrollbar={false} scrollbarLabel="Scroll teams">
 				<Table {...selection.getContainerProps()} aria-label="Team memberships" aria-busy={teams.pending}>
 					<colgroup><col className="key-select-column" /><col /><col /><col /></colgroup>
@@ -431,12 +419,9 @@ export function HolderTeams({ holder, tenant, may }: { holder: Uint8Array; tenan
 						{memberships.map(({ id, team, role, dateAppointed }) => (
 							<TableRow key={uuid(id)} selected={selected.has(uuid(id))}>
 								<TableCell><Checkbox aria-label={`Select ${team === undefined ? uuid(id) : label(team)}`} {...selection.getCheckboxProps(uuid(id))} /></TableCell>
-								<TableCell><span className="team-member-name">
-									{dateAppointed !== undefined && <span role="img" className="team-member-manager" aria-label="Team manager" title="Team manager" />}
-									{team === undefined ? 'Unavailable' : label(team)}
-								</span></TableCell>
-								<TableCell>{team?.site === undefined ? '—' : label(site(team.site) ?? team.site)}</TableCell>
-								<TableCell>{role === undefined ? '—' : label(role)}</TableCell>
+								<TableCell>{resource('teams', team, dateAppointed !== undefined)}</TableCell>
+								<TableCell>{resource('sites', site(team?.site) ?? team?.site)}</TableCell>
+								<TableCell>{resource('roles', role)}</TableCell>
 							</TableRow>
 						))}
 						{memberships.length === 0 && <TableRow><TableCell colSpan={4}><AccessEmpty status={teams}>No teams</AccessEmpty></TableCell></TableRow>}
@@ -448,7 +433,7 @@ export function HolderTeams({ holder, tenant, may }: { holder: Uint8Array; tenan
 					submit={(team, role) => add.call({ holder: ref(holder), team: ref(team.id), role: role === undefined ? undefined : ref(role.id) })} />
 			</Dialog>
 			<Dialog open={action === 'role'} onClose={closeAction} dismissible={!busy} frame={false} initialFocus={roleSearch}
-				className="search-choice-dialog" aria-label="Change team role">
+				aria-label="Change team role">
 				<ChangeTeamRole tenant={tenant} enabled={canChange} busy={busy} search={roleSearch} change={(role) => changeSelected(role, false)} />
 			</Dialog>
 			<Dialog open={action === 'erase'} onClose={closeAction} dismissible={!busy} frame={false} initialFocus={cancelErase}
@@ -460,7 +445,7 @@ export function HolderTeams({ holder, tenant, may }: { holder: Uint8Array; tenan
 							onClick={() => { void changeSelected(undefined, true).catch((error: unknown) => setError(said(error))) }}>Erase</Button>
 					</CardActions>
 				}>
-					<p>Remove the holder from the selected {checked.length === 1 ? 'team' : 'teams'} and end any access granted through {checked.length === 1 ? 'that membership' : 'those memberships'}.</p>
+					<p>Erase the selected {checked.length === 1 ? 'team membership' : 'team memberships'} and end any access granted through {checked.length === 1 ? 'it' : 'them'}.</p>
 					<ErrorPopover anchor={confirmErase.current} message={error} onDismiss={() => setError(null)} />
 				</Card>
 			</Dialog>
@@ -484,24 +469,12 @@ export function ChangeTeamRole({ tenant, enabled, busy, search, change }: {
 	const options = roles.items.filter((role) => role.app === undefined)
 		.map((role) => ({ ...teamRoleOption(role), role }))
 	const choices = [...options, { value: '', label: 'No role', searchText: 'No role clear role', role: undefined }]
-	const { recent, remember } = useRecentChoices(`roster.add-to-team.${uuid(tenant)}.roles`)
-	const [query, setQuery] = useState('')
-	const terms = query.normalize('NFKC').trim().toLowerCase().split(/\s+/).filter(Boolean)
-	const byValue = new Map(choices.map((choice) => [choice.value, choice]))
-	const results = terms.length === 0
-		? [...recent, ''].map((value) => byValue.get(value)).filter((choice) => choice !== undefined)
-		: choices.filter(({ searchText }) => terms.every((term) => searchText.normalize('NFKC').toLowerCase().includes(term)))
-	const unavailable = roles.unavailable ? 'Could not load roles' : undefined
 	return <>
 		{roles.subscriptions}
-		<SearchDialogChoices label="Role" placeholder="Search roles"
-			search={search} query={query} onQueryChange={setQuery}
-			choices={results} recent={terms.length === 0 && results.length > 1} busy={busy} disabled={!enabled}
-			loading={roles.pending} unavailable={unavailable}
-			onChoose={async ({ role, value }) => {
-				await change(role)
-				if (value !== '') remember(value)
-			}} />
+		<SearchDialogChoices label="Role" placeholder="Search roles" inputRef={search}
+			historyKey={`roster.add-to-team.${uuid(tenant)}.roles`} options={choices} busy={busy} disabled={!enabled}
+			loading={roles.pending} unavailable={roles.unavailable ? 'Could not load roles' : undefined}
+			onChoose={({ role }) => change(role)} />
 	</>
 }
 

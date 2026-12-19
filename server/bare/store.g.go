@@ -545,12 +545,12 @@ func WithAdmission(check Admission, entities ...string) Option {
 		a.methods["/roster.HolderService"] = "roster.Holder"
 		a.types["ApiKey"] = "roster.ApiKey"
 		a.methods["/roster.ApiKeyService"] = "roster.ApiKey"
+		a.types["Consent"] = "roster.Consent"
+		a.methods["/roster.ConsentService"] = "roster.Consent"
 		a.types["Badge"] = "roster.Badge"
 		a.methods["/roster.BadgeService"] = "roster.Badge"
 		a.types["Connection"] = "roster.Connection"
 		a.methods["/roster.ConnectionService"] = "roster.Connection"
-		a.types["Consent"] = "roster.Consent"
-		a.methods["/roster.ConsentService"] = "roster.Consent"
 		a.types["Continuation"] = "roster.Continuation"
 		a.methods["/roster.ContinuationService"] = "roster.Continuation"
 		a.types["Credential"] = "roster.Credential"
@@ -754,9 +754,9 @@ type Scope interface {
 	TenantScope(ctx context.Context) (predicate.Tenant, error)
 	HolderScope(ctx context.Context) (predicate.Holder, error)
 	ApiKeyScope(ctx context.Context) (predicate.ApiKey, error)
+	ConsentScope(ctx context.Context) (predicate.Consent, error)
 	BadgeScope(ctx context.Context) (predicate.Badge, error)
 	ConnectionScope(ctx context.Context) (predicate.Connection, error)
-	ConsentScope(ctx context.Context) (predicate.Consent, error)
 	ContinuationScope(ctx context.Context) (predicate.Continuation, error)
 	CredentialScope(ctx context.Context) (predicate.Credential, error)
 	IdentityScope(ctx context.Context) (predicate.Identity, error)
@@ -808,13 +808,13 @@ func (Unscoped) HolderScope(_ context.Context) (predicate.Holder, error) {
 func (Unscoped) ApiKeyScope(_ context.Context) (predicate.ApiKey, error) {
 	return nil, nil
 }
+func (Unscoped) ConsentScope(_ context.Context) (predicate.Consent, error) {
+	return nil, nil
+}
 func (Unscoped) BadgeScope(_ context.Context) (predicate.Badge, error) {
 	return nil, nil
 }
 func (Unscoped) ConnectionScope(_ context.Context) (predicate.Connection, error) {
-	return nil, nil
-}
-func (Unscoped) ConsentScope(_ context.Context) (predicate.Consent, error) {
 	return nil, nil
 }
 func (Unscoped) ContinuationScope(_ context.Context) (predicate.Continuation, error) {
@@ -981,6 +981,26 @@ func (ss Scopes) ApiKeyScope(ctx context.Context) (predicate.ApiKey, error) {
 	return entApiKey.And(ps...), nil
 }
 
+func (ss Scopes) ConsentScope(ctx context.Context) (predicate.Consent, error) {
+	ps := make([]predicate.Consent, 0, len(ss))
+	for _, s := range ss {
+		p, err := s.ConsentScope(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if p == nil {
+			continue
+		}
+
+		ps = append(ps, p)
+	}
+	if len(ps) == 0 {
+		return nil, nil
+	}
+
+	return entConsent.And(ps...), nil
+}
+
 func (ss Scopes) BadgeScope(ctx context.Context) (predicate.Badge, error) {
 	ps := make([]predicate.Badge, 0, len(ss))
 	for _, s := range ss {
@@ -1019,26 +1039,6 @@ func (ss Scopes) ConnectionScope(ctx context.Context) (predicate.Connection, err
 	}
 
 	return entConnection.And(ps...), nil
-}
-
-func (ss Scopes) ConsentScope(ctx context.Context) (predicate.Consent, error) {
-	ps := make([]predicate.Consent, 0, len(ss))
-	for _, s := range ss {
-		p, err := s.ConsentScope(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if p == nil {
-			continue
-		}
-
-		ps = append(ps, p)
-	}
-	if len(ps) == 0 {
-		return nil, nil
-	}
-
-	return entConsent.And(ps...), nil
 }
 
 func (ss Scopes) ContinuationScope(ctx context.Context) (predicate.Continuation, error) {
@@ -1842,14 +1842,14 @@ func (s Server) WithDriver(drv dialect.Driver) (rstr.Server, error) {
 	return s, nil
 }
 
-func (s Server) Tenant() rstr.TenantServiceServer { return TenantServiceServer{Store: s.Store} }
-func (s Server) Holder() rstr.HolderServiceServer { return HolderServiceServer{Store: s.Store} }
-func (s Server) ApiKey() rstr.ApiKeyServiceServer { return ApiKeyServiceServer{Store: s.Store} }
-func (s Server) Badge() rstr.BadgeServiceServer   { return BadgeServiceServer{Store: s.Store} }
+func (s Server) Tenant() rstr.TenantServiceServer   { return TenantServiceServer{Store: s.Store} }
+func (s Server) Holder() rstr.HolderServiceServer   { return HolderServiceServer{Store: s.Store} }
+func (s Server) ApiKey() rstr.ApiKeyServiceServer   { return ApiKeyServiceServer{Store: s.Store} }
+func (s Server) Consent() rstr.ConsentServiceServer { return ConsentServiceServer{Store: s.Store} }
+func (s Server) Badge() rstr.BadgeServiceServer     { return BadgeServiceServer{Store: s.Store} }
 func (s Server) Connection() rstr.ConnectionServiceServer {
 	return ConnectionServiceServer{Store: s.Store}
 }
-func (s Server) Consent() rstr.ConsentServiceServer { return ConsentServiceServer{Store: s.Store} }
 func (s Server) Continuation() rstr.ContinuationServiceServer {
 	return ContinuationServiceServer{Store: s.Store}
 }

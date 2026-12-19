@@ -3197,6 +3197,7 @@ name is. These are all of them, and the row each line is about is the one its
 | `roster.session.end` | a sign-out at roster's own door | the session |
 | `roster.session.expire` | the sessions' sweep | the session |
 | `roster.session.mint` | a sign-in at roster's own door | the session |
+| `roster.session.revoke` | an administrator ends one holder session | the session |
 | `roster.session.use` | a call that moved a session's idle clock, at most once in half an idle window | the session |
 | `roster.tenant.destroy` | `roster forget @tenant`, and the sweep once `tenant.restore_within` is past: a closed tenant destroyed | the tenant, and a line for each row that went with it |
 | `roster.trail.rows.accept` | `roster trail rows --accept` | each row accepted, of whatever kind |

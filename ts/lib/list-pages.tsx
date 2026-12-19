@@ -1,3 +1,4 @@
+import type { GenMessage } from '@bufbuild/protobuf/codegenv2'
 import { create, type DescMessage, type DescMethodUnary, type Message, type MessageInitShape, type MessageShape } from '@bufbuild/protobuf'
 import type { Entry } from '@lesomnus/payday/query'
 import { useApp, useQuery } from '@lesomnus/payday/react'
@@ -57,4 +58,30 @@ export function useListPages<Page extends Message & { next: string }>() {
 	}
 
 	return { cursors, pages, received, pending, failure, retry, onMore: hasMore ? loadMore : undefined }
+}
+
+export function useAccessList<I extends DescMessage, Page extends Message & { next: string; items: Message[] }>(
+	method: DescMethodUnary<I, GenMessage<Page>>,
+	input: MessageInitShape<I>,
+	enabled: boolean,
+) {
+	const { cursors, pages, received, onMore, pending, failure, retry } = useListPages<Page>()
+	const pageInput = (after: string) => ({ ...input, after, size: 100 })
+	useEffect(() => {
+		if (enabled) onMore?.()
+	}, [enabled, onMore])
+
+	const items: Page['items'][number][] = []
+	if (enabled) {
+		for (const after of cursors) items.push(...(pages.get(after)?.data?.items ?? []))
+	}
+	return {
+		items,
+		pending: enabled && (pending || onMore !== undefined),
+		unavailable: !enabled || failure !== undefined,
+		onRetry: enabled ? retry(method, pageInput) : undefined,
+		subscriptions: enabled && cursors.map((after) => (
+			<ListPage key={after} method={method} after={after} input={pageInput(after)} onRead={received} />
+		)),
+	}
 }

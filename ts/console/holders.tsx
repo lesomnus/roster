@@ -1,4 +1,8 @@
-import { ActionMenu, Button, Card, CardActions, Dialog, ScrollArea } from '@lesomnus/nox'
+import { AddIcon } from '@lesomnus/nox/icons/semantic'
+import { column } from '#lib/list-columns.js'
+import { HolderAvatar } from '#lib/holder-avatar.js'
+import { ListTime } from '#lib/list-time.js'
+import { ActionMenu, Button, Card, CardActions, Dialog, ScrollArea, Skeleton } from '@lesomnus/nox'
 import { useApp, useQuery } from '@lesomnus/payday/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -11,8 +15,9 @@ import { AliasNameLink, AliasTable, useTableSelection } from '#lib/alias-table.j
 import type { Writes } from '#lib/client.js'
 import { Failed } from '#lib/console.js'
 import { ListPage, useListPages } from '#lib/list-pages.js'
+import { HolderRecords } from './records.js'
 import { HolderDetailSkeleton, NewHolder, Person, useChangeHolderStanding } from '#lib/tenant/holders.js'
-import { by, ref, uuid, when } from '#lib/tenant/parts.js'
+import { by, ref, uuid } from '#lib/tenant/parts.js'
 import { adminPath, adminRowLink, goAdmin, type AdminDestination } from './routes.js'
 
 export interface HolderListControls {
@@ -27,6 +32,7 @@ type TenantScope = {
 	may: (method: string) => boolean
 }
 
+type HolderEmail = readonly Email[] | 'unavailable'
 type EmailBatch = ReadonlyMap<string, readonly Email[]> | 'unavailable'
 
 /** An Email.List request can carry up to 32 holder filters. */
@@ -69,19 +75,19 @@ function HolderEmails(props: {
 		method={EmailService.method.list} input={{ filters, size: 100, after }} onRead={received} />)
 }
 
-function EmailAddress({ id, result }: { id: string; result: EmailBatch | undefined }): React.ReactNode {
-	if (result === undefined) return <span className="dim" aria-label="Loading email addresses">…</span>
-	if (result === 'unavailable') return <span className="dim">Unavailable</span>
+function EmailAddress({ result }: { result: HolderEmail | undefined }): React.ReactNode {
+	if (result === undefined) return <Skeleton width="65%" />
+	if (result === 'unavailable') return <span className="holder-email-value dim">Unavailable</span>
 
-	const addresses = result.get(id) ?? []
+	const addresses = result
 	const first = addresses.find((email) => email.dateVerified !== undefined) ?? addresses[0]
-	if (first === undefined) return '—'
+	if (first === undefined) return <span className="holder-email-value">—</span>
 
 	return (
 		<>
-			<span title={first.dateVerified === undefined ? 'Unverified email address' : 'Verified email address'}>{first.address}</span>
+			<span className="holder-email-value" title={first.dateVerified === undefined ? 'Unverified email address' : 'Verified email address'}>{first.address}</span>
 			{addresses.length > 1 && (
-				<span className="dim" title={`${addresses.length - 1} more email addresses in holder details`}> +{addresses.length - 1}</span>
+				<span className="holder-email-value dim" title={`${addresses.length - 1} more email addresses in holder details`}> +{addresses.length - 1}</span>
 			)}
 		</>
 	)
@@ -120,8 +126,7 @@ function HolderListActions(props: Pick<TenantScope, 'may'> & {
 		<>
 			<Button type="button" variant="toolbar" className="console-topbar-add" aria-label="Add holder" aria-haspopup="dialog" title="Add holder"
 				disabled={!props.may('/roster.HolderService/Add')} onClick={props.onAdd}>
-				<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
-					strokeLinecap="round" aria-hidden="true"><path d="M8 3.5v9m-4.5-4.5h9" /></svg>
+				<AddIcon />
 			</Button>
 			<div className="console-topbar-menu" onKeyDown={(event) => {
 				// Focus stays on the trigger when every action is disabled.
@@ -160,19 +165,31 @@ export function HolderList(props: TenantScope & HolderListControls): React.React
 	const [adding, setAdding] = useState(false)
 	const nameInput = useRef<HTMLInputElement>(null)
 	const addDialog = useRef<HTMLDialogElement>(null)
-	const pendingInsertion = useRef<string | undefined>(undefined)
+	// Keep the visible order through the closing motion, even if List refreshes before Add returns.
+	const [dialogRows, setDialogRows] = useState<Holder[]>()
+	const pendingInsertion = useRef<Holder | undefined>(undefined)
 	const closeAdd = () => setAdding(false)
 	const [made, setMade] = useState<Holder[]>([])
-	const [inserted, setInserted] = useState<string>()
-	const [emailPages, setEmailPages] = useState(() => new Map<string, EmailBatch>())
+	const inserted = made.at(-1)
+	const [emails, setEmails] = useState(() => new Map<string, HolderEmail>())
 	const receivedEmails = useCallback((batch: string, result: EmailBatch) => {
-		setEmailPages((current) => current.get(batch) === result ? current : new Map(current).set(batch, result))
+		// Page boundaries change on prepend. Keep resolved cells, including empty
+		// ones, until the replacement batch has finished reading all its pages.
+		setEmails(current => {
+			const next = new Map(current)
+			for (const id of batch.split(',')) next.set(id, result === 'unavailable' ? result : result.get(id) ?? [])
+			return next
+		})
 	}, [])
+	function insert(holder: Holder) {
+		setMade(current => [...current, holder])
+		// NewHolder only creates the holder. No address is attached yet.
+		setEmails(current => new Map(current).set(uuid(holder.id), []))
+	}
 	const input = (after: string) => ({ ...by(props.tenant), size: holderPageSize, after, reverse: true })
 	const mayReadEmail = props.may('/roster.EmailService/List')
 	const rows = new Map<string, Holder>()
 	const emailBatches: { key: string; holders: Holder[] }[] = []
-	const emailBatchByHolder = new Map<string, string>()
 	for (const cursor of list.cursors) {
 		const holders = list.pages.get(cursor)?.data?.items ?? []
 		for (const holder of holders) rows.set(uuid(holder.id), holder)
@@ -180,7 +197,6 @@ export function HolderList(props: TenantScope & HolderListControls): React.React
 			const ids = holders.map(({ id }) => uuid(id))
 			const key = ids.join(',')
 			emailBatches.push({ key, holders })
-			for (const id of ids) emailBatchByHolder.set(id, key)
 		}
 	}
 	let addedBeforeRefresh = false
@@ -207,7 +223,7 @@ export function HolderList(props: TenantScope & HolderListControls): React.React
 	return (
 		<>
 			{props.actionTarget !== null && createPortal(
-				<HolderListActions selected={selected} destination={destination} may={props.may} onAdd={() => setAdding(true)} />,
+				<HolderListActions selected={selected} destination={destination} may={props.may} onAdd={() => { setDialogRows(items); setAdding(true) }} />,
 				props.actionTarget,
 			)}
 			{list.cursors.map((after) => <ListPage key={after} after={after}
@@ -216,26 +232,20 @@ export function HolderList(props: TenantScope & HolderListControls): React.React
 			<AliasTable
 				label="holders"
 				tableLabel="Holder list"
-				tableClassName="named-list-table"
-				inserted={inserted}
-				items={items}
+				prepend={inserted && uuid(inserted.id)}
+				items={dialogRows ?? items}
 				selection={selection}
 				columns={[
 					{
-						field: 'name',
-						width: 208,
-						cell: (holder, link) => <AliasNameLink {...link} name={holder.name} alias={holder.alias} />,
+						...column.name,
+						grow: !mayReadEmail,
+						cell: (holder, link) => <AliasNameLink {...link} icon={<HolderAvatar holder={holder} may={props.may} />} name={holder.name} alias={holder.alias} />,
 					},
 					...(mayReadEmail ? [{
-						field: 'email.address',
-						width: 320,
-						cell: (holder: Holder) => {
-							const id = uuid(holder.id)
-							const batch = emailBatchByHolder.get(id)
-							return batch === undefined ? '—' : <EmailAddress id={id} result={emailPages.get(batch)} />
-						},
+						...column.email,
+						cell: (holder: Holder) => <EmailAddress result={emails.get(uuid(holder.id))} />,
 					}] : []),
-					{ field: 'date_created', width: 184, cell: (holder) => <span className="mono">{when(holder.dateCreated) || '—'}</span> },
+					{ ...column.created, cell: (holder) => <ListTime value={holder.dateCreated} /> },
 				]}
 				link={(holder) => adminRowLink(destination(holder.alias))}
 				empty={rows.size === 0 ? 'nobody in it' : 'none of these match'}
@@ -245,9 +255,10 @@ export function HolderList(props: TenantScope & HolderListControls): React.React
 				onMore={list.onMore}
 			/>
 			<Dialog ref={addDialog} open={adding} onClose={closeAdd} onClosed={() => {
-				const id = pendingInsertion.current
+				const holder = pendingInsertion.current
 				pendingInsertion.current = undefined
-				if (id !== undefined) setInserted(id)
+				setDialogRows(undefined)
+				if (holder) insert(holder)
 			}} initialFocus={nameInput} frame={false} className="add-dialog" aria-label="Add holder">
 				<NewHolder
 					tenant={props.tenant}
@@ -263,11 +274,8 @@ export function HolderList(props: TenantScope & HolderListControls): React.React
 						</Card>
 					)}
 					onMade={(holder) => {
-						setMade((current) => [...current, holder])
-						const id = uuid(holder.id)
-						// Wait until the native dialog releases the list before scrolling it.
-						if (addDialog.current?.open) pendingInsertion.current = id
-						else setInserted(id)
+						if (addDialog.current?.open) pendingInsertion.current = holder
+						else insert(holder)
 						closeAdd()
 					}}
 				/>
@@ -296,6 +304,8 @@ export function HolderDetails(props: TenantScope & { who: string; listFilter: st
 			{result.state === 'ok' && holder === undefined && <p className="none">Holder not found</p>}
 			{result.state !== 'error' && holder !== undefined && (
 				<Person holder={holder} writes={props.writes} may={props.may} detailTenant={props.tenant} allowPasswordErase
+					teamResourceLink={(screen, key) => adminRowLink(adminPath(screen, props.alias, key))}
+					records={badge => <HolderRecords tenant={props.tenant} holder={holder.id} alias={props.alias} may={props.may} badge={badge} />}
 					onDetailsReady={setDetailsReady} onErased={() => {
 					store.apply('roster.Holder', [{ id: holder.id }])
 					goAdmin(holders, { replace: true, search: props.listFilter })

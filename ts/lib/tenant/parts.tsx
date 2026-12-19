@@ -15,7 +15,8 @@ import { Choice } from '#lib/presentation.js'
  * @module
  */
 
-import { useQuery, useRow } from '@lesomnus/payday/react'
+import { useAccessList } from '#lib/list-pages.js'
+import { useRow } from '@lesomnus/payday/react'
 
 import type { Role } from '#gen/app/role_pb.js'
 import type { Holder } from '#gen/roster/payday/holder_pb.js'
@@ -91,17 +92,21 @@ export function RoleName(props: { id: Uint8Array | undefined }): React.ReactNode
 	)
 }
 
+export function TeamManagerMarker(): React.ReactNode {
+	return <span role="img" className="team-member-manager" aria-label="Team manager" title="Team manager" />
+}
+
 /**
  * PickHolder is a choice among the tenant's people, by alias, answering the
  * identifier -- so a form never takes a name the server would have to resolve.
  */
 export function PickHolder(props: { tenant: Uint8Array; name: string }): React.ReactNode {
-	const vs = useQuery(HolderService.method.list, {
-		filters: [{ tenant: ref(props.tenant) }],
-	})
-	const items = vs.data?.items ?? []
+	const { items, subscriptions } = useAccessList(HolderService.method.list, {
+		filters: [{ tenant: ref(props.tenant) }], select: { alias: true },
+	}, true)
 
-	return (
+	return <>
+		{subscriptions}
 		<Choice name={props.name} defaultValue="" required>
 			<option value="" disabled>
 				who
@@ -112,7 +117,7 @@ export function PickHolder(props: { tenant: Uint8Array; name: string }): React.R
 				</option>
 			))}
 		</Choice>
-	)
+	</>
 }
 
 /** bytesOf is a uuid string back to the sixteen bytes the wire carries. */

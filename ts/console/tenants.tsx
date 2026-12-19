@@ -1,4 +1,7 @@
-import { Button } from '@lesomnus/nox'
+import { column } from '#lib/list-columns.js'
+import { ListTime } from '#lib/list-time.js'
+import { PageSkeleton } from './page-skeleton.js'
+import { Button, SectionGroup } from '@lesomnus/nox'
 import { Form, Input } from '#lib/presentation.js'
 /**
  * The tenants screen -- the ones this deployment serves, and one of them
@@ -56,6 +59,7 @@ import { Form, Input } from '#lib/presentation.js'
 
 import { useState } from 'react'
 import type { Transport } from '@connectrpc/connect'
+import { ScrollArea } from '@lesomnus/nox'
 
 import { Provider, useCall, useQuery } from '@lesomnus/payday/react'
 import type { App } from '@lesomnus/payday/react'
@@ -67,34 +71,29 @@ import type { Writes } from '#lib/client.js'
 // payday's panel, where this build has one; see `devtools.tsx`.
 import { Devtools } from '#lib/devtools.js'
 import { entities } from '#gen/entities.js'
-import { TrailDirectory } from '#lib/tenant/trail.js'
+import { AccessDirectory } from './records.js'
+import { TrailDirectory } from './trail.js'
+import { GroupDetails } from './groups.js'
+import { SiteFilteredList } from './site-filter.js'
 import { SiteDetails, SiteList } from './sites.js'
 import { TeamDetails, TeamList } from './teams.js'
-import { AppsDirectory, ConnectionsDirectory, GroupsDirectory, HostsDirectory, MailDomainsDirectory, RolesDirectory } from './resources.js'
+import { AppsDirectory, GroupsDirectory, RoleDetailPage, RolesDirectory, TenantDomains } from './resources.js'
 // Renamed here and nowhere else: this file needs the generated `Tenant` message as
 // well as the screen named for it, and the message is the one of the two that is
 // this file's own business.
 import { Tenant as TenantScreen } from '#lib/tenant/tenant.js'
 import { Sheet } from '#lib/ui.js'
-import { AliasTable, useTableSelection } from '#lib/alias-table.js'
+import { AliasNameLink, AliasTable, useTableSelection } from '#lib/alias-table.js'
 import { ListPage, useListPages } from '#lib/list-pages.js'
 import { bytesOf, uuid } from '#lib/tenant/parts.js'
 import { HolderDetails, HolderList, type HolderListControls } from './holders.js'
 import { adminPath, adminRowLink, type TenantScreen as Screen } from './routes.js'
 
-function when(v: { seconds: bigint } | undefined): string {
-	if (v === undefined) return ''
-
-	return new Date(Number(v.seconds) * 1000).toISOString().slice(0, 10)
-}
-
 /**
  * Tenants is the picker: which tenants this deployment serves, and standing one
  * up.
  *
- * `app` is null while the store is opening, which is one render rather than a
- * state machine: the disk mirror is read before the first query runs, so a
- * spinner here is the only honest thing to draw.
+ * Show the pending table while the store opens its disk mirror.
  */
 export function Tenants(props: {
 	app: App | null
@@ -108,7 +107,7 @@ export function Tenants(props: {
 	// The data plane with no wall, for the panel; the sandbox's alone.
 	ungated?: Transport | undefined
 }): React.ReactNode {
-	if (props.app === null || props.writes === null) return <p className="loading">…</p>
+	if (props.app === null || props.writes === null) return <PageSkeleton at="tenants" />
 
 	return (
 		<Provider app={props.app}>
@@ -127,9 +126,7 @@ export function Tenants(props: {
  * `roster.Holder` means an operator on the control plane and a customer's person
  * on the data plane, so one store would have them overwrite each other by
  * identifier. `Provider` is React context, so everything under this reads the
- * data plane without knowing there is another -- which is the paragraph at the
- * top of this file, and the reason the screens could not simply be mounted beside
- * `you`.
+ * data plane without knowing there is another.
  *
  * It resolves the alias to a row rather than taking one, because the address bar
  * carries the alias and a page reached by reload has no row yet.
@@ -145,7 +142,8 @@ export function Chosen(props: {
 	detailTitleTarget: HTMLElement | null
 	ungated?: Transport | undefined
 }): React.ReactNode {
-	if (props.app === null || props.writes === null) return <p className="loading">…</p>
+	if (props.app === null || props.writes === null) return <PageSkeleton at={props.at} detail={props.who !== null} may={props.may}
+		titleTarget={props.detailTitleTarget} actionTarget={props.listControls.actionTarget} />
 
 	return (
 		<Provider app={props.app}>
@@ -181,7 +179,8 @@ function Screens(props: {
 		ref: { key: { case: 'alias', value: props.alias } },
 	})
 
-	if (v.state === 'pending') return <p className="loading">…</p>
+	if (v.state === 'pending') return <PageSkeleton at={props.at} detail={props.who !== null} may={props.may}
+		titleTarget={props.detailTitleTarget} actionTarget={props.listControls.actionTarget} />
 	if (v.state === 'error') return <Failed at={v.error} />
 
 	// A row rather than an identifier, because that is what `ts/lib/tenant/`
@@ -191,26 +190,43 @@ function Screens(props: {
 
 	return (
 		<>
-			{props.at === 'tenant' && <TenantScreen tenant={tenant} may={props.may} overview />}
+			{props.at === 'tenant' && tenant !== undefined && <ScrollArea key={props.alias} className="tenant-detail-scroll"
+				contentClassName="tenant-detail-content" scrollbarLabel="Scroll tenant settings" scrollbarOffset={3}>
+				<SectionGroup className="tenant-detail-columns" columns="2fr 3fr" collapseAt={1030}>
+					<TenantScreen tenant={tenant} may={props.may} overview />
+					<TenantDomains tenant={tenant.id} may={props.may} />
+				</SectionGroup>
+			</ScrollArea>}
 			{props.at === 'holders' && tenant !== undefined && (props.who === null
 				? <HolderList key={props.alias} tenant={tenant.id} alias={props.alias} writes={props.writes}
 					may={props.may} {...props.listControls} />
 				: <HolderDetails key={`${props.alias}/${props.who}`} tenant={tenant.id} alias={props.alias} writes={props.writes}
 					may={props.may} who={props.who} listFilter={props.listControls.filter} />)}
-			{props.at === 'hosts' && tenant !== undefined && <HostsDirectory key={props.alias} tenant={tenant.id} may={props.may} {...props.listControls} />}
-			{props.at === 'connections' && tenant !== undefined && <ConnectionsDirectory key={props.alias} tenant={tenant.id} may={props.may} {...props.listControls} />}
-			{props.at === 'maildomains' && tenant !== undefined && <MailDomainsDirectory key={props.alias} tenant={tenant.id} may={props.may} {...props.listControls} />}
 			{props.at === 'apps' && tenant !== undefined && <AppsDirectory key={props.alias} tenant={tenant.id} tenantAlias={props.alias} may={props.may} {...props.listControls} />}
 			{props.at === 'sites' && tenant !== undefined && (props.who === null
 				? <SiteList key={props.alias} tenant={tenant.id} alias={props.alias} may={props.may} {...props.listControls} />
 				: <SiteDetails key={`${props.alias}/${props.who}`} tenant={tenant.id} alias={props.alias} site={props.who} may={props.may} titleTarget={props.detailTitleTarget} />)}
 			{props.at === 'teams' && tenant !== undefined && (props.who === null
-				? <TeamList key={props.alias} tenant={tenant.id} alias={props.alias} may={props.may} {...props.listControls} />
+				? <SiteFilteredList key={props.alias} tenant={tenant.id} may={props.may}>
+					{siteFilter => <TeamList siteFilter={siteFilter} tenant={tenant.id} alias={props.alias} may={props.may} {...props.listControls} />}
+				</SiteFilteredList>
 				: <TeamDetails key={`${props.alias}/${props.who}`} tenant={tenant.id} tenantAlias={props.alias} id={props.who} may={props.may}
 					titleTarget={props.detailTitleTarget} actionTarget={props.listControls.actionTarget} />)}
-			{props.at === 'groups' && tenant !== undefined && <GroupsDirectory key={props.alias} tenant={tenant.id} may={props.may} {...props.listControls} />}
-			{props.at === 'roles' && tenant !== undefined && <RolesDirectory key={props.alias} tenant={tenant.id} may={props.may} {...props.listControls} />}
-			{props.at === 'trail' && tenant !== undefined && <TrailDirectory key={props.alias} tenant={tenant.id} filter={props.listControls.filter} />}
+			{props.at === 'groups' && tenant !== undefined && (props.who === null
+				? <SiteFilteredList key={props.alias} tenant={tenant.id} may={props.may}>
+					{siteFilter => <GroupsDirectory siteFilter={siteFilter} tenant={tenant.id} tenantAlias={props.alias} may={props.may} {...props.listControls} />}
+				</SiteFilteredList>
+				: <GroupDetails key={`${props.alias}/${props.who}`} tenant={tenant.id} tenantAlias={props.alias} id={props.who} may={props.may}
+					titleTarget={props.detailTitleTarget} actionTarget={props.listControls.actionTarget} />)}
+			{props.at === 'roles' && tenant !== undefined && (props.who === null
+				? <SiteFilteredList key={props.alias} tenant={tenant.id} may={props.may}>
+					{siteFilter => <RolesDirectory siteFilter={siteFilter} tenant={tenant.id} tenantAlias={props.alias} may={props.may} {...props.listControls} />}
+				</SiteFilteredList>
+				: <RoleDetailPage key={`${props.alias}/${props.who}`} tenant={tenant.id} tenantAlias={props.alias} id={props.who}
+					may={props.may} titleTarget={props.detailTitleTarget} />)}
+			{props.at === 'access' && tenant !== undefined && props.may('/roster.AccessService/List') &&
+				<AccessDirectory tenantAlias={props.alias} may={props.may} key={props.alias} tenant={tenant.id} filter={props.listControls.filter} />}
+			{props.at === 'trail' && tenant !== undefined && <TrailDirectory tenantAlias={props.alias} may={props.may} key={props.alias} tenant={tenant.id} filter={props.listControls.filter} />}
 		</>
 	)
 }
@@ -252,9 +268,12 @@ function Table(props: {
 				items={items}
 				selection={selection}
 				columns={[
-					{ field: 'alias', cell: (row, link) => <a className="table-alias" {...link}>{row.alias}</a> },
-					{ field: 'name', cell: (row) => row.name || '—' },
-					{ field: 'date_created', cell: (row) => when(row.dateCreated) || '—' },
+					{ ...column.name, grow: true, cell: (row, link) => (
+						<div style={{ maxWidth: column.name.width }}>
+							<AliasNameLink {...link} name={row.name} alias={row.alias} />
+						</div>
+					) },
+					{ ...column.created, cell: (row) => <ListTime value={row.dateCreated} /> },
 				]}
 				link={(tenant) => adminRowLink(adminPath('tenant', tenant.alias))}
 				empty={rows.size === 0 ? 'none yet' : 'none of these match'}

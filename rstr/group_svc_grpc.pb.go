@@ -323,11 +323,12 @@ var GroupService_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
-	GroupExposureService_Add_FullMethodName   = "/roster.GroupExposureService/Add"
-	GroupExposureService_Get_FullMethodName   = "/roster.GroupExposureService/Get"
-	GroupExposureService_Patch_FullMethodName = "/roster.GroupExposureService/Patch"
-	GroupExposureService_Erase_FullMethodName = "/roster.GroupExposureService/Erase"
-	GroupExposureService_List_FullMethodName  = "/roster.GroupExposureService/List"
+	GroupExposureService_Add_FullMethodName     = "/roster.GroupExposureService/Add"
+	GroupExposureService_Get_FullMethodName     = "/roster.GroupExposureService/Get"
+	GroupExposureService_Patch_FullMethodName   = "/roster.GroupExposureService/Patch"
+	GroupExposureService_Erase_FullMethodName   = "/roster.GroupExposureService/Erase"
+	GroupExposureService_List_FullMethodName    = "/roster.GroupExposureService/List"
+	GroupExposureService_Replace_FullMethodName = "/roster.GroupExposureService/Replace"
 )
 
 // GroupExposureServiceClient is the client API for GroupExposureService service.
@@ -344,6 +345,8 @@ type GroupExposureServiceClient interface {
 	Erase(ctx context.Context, in *GroupExposureRef, opts ...grpc.CallOption) (*GroupExposureEraseResponse, error)
 	// List reads GroupExposures a page at a time.
 	List(ctx context.Context, in *GroupExposureListRequest, opts ...grpc.CallOption) (*GroupExposureListResponse, error)
+	// Atomically replace a grant. Client IDs on individual grants are immutable.
+	Replace(ctx context.Context, in *GroupExposureReplaceRequest, opts ...grpc.CallOption) (*GroupExposure, error)
 }
 
 type groupExposureServiceClient struct {
@@ -404,6 +407,16 @@ func (c *groupExposureServiceClient) List(ctx context.Context, in *GroupExposure
 	return out, nil
 }
 
+func (c *groupExposureServiceClient) Replace(ctx context.Context, in *GroupExposureReplaceRequest, opts ...grpc.CallOption) (*GroupExposure, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GroupExposure)
+	err := c.cc.Invoke(ctx, GroupExposureService_Replace_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // GroupExposureServiceServer is the server API for GroupExposureService service.
 // All implementations must embed UnimplementedGroupExposureServiceServer
 // for forward compatibility.
@@ -418,6 +431,8 @@ type GroupExposureServiceServer interface {
 	Erase(context.Context, *GroupExposureRef) (*GroupExposureEraseResponse, error)
 	// List reads GroupExposures a page at a time.
 	List(context.Context, *GroupExposureListRequest) (*GroupExposureListResponse, error)
+	// Atomically replace a grant. Client IDs on individual grants are immutable.
+	Replace(context.Context, *GroupExposureReplaceRequest) (*GroupExposure, error)
 	mustEmbedUnimplementedGroupExposureServiceServer()
 }
 
@@ -442,6 +457,9 @@ func (UnimplementedGroupExposureServiceServer) Erase(context.Context, *GroupExpo
 }
 func (UnimplementedGroupExposureServiceServer) List(context.Context, *GroupExposureListRequest) (*GroupExposureListResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method List not implemented")
+}
+func (UnimplementedGroupExposureServiceServer) Replace(context.Context, *GroupExposureReplaceRequest) (*GroupExposure, error) {
+	return nil, status.Error(codes.Unimplemented, "method Replace not implemented")
 }
 func (UnimplementedGroupExposureServiceServer) mustEmbedUnimplementedGroupExposureServiceServer() {}
 func (UnimplementedGroupExposureServiceServer) testEmbeddedByValue()                              {}
@@ -554,6 +572,24 @@ func _GroupExposureService_List_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _GroupExposureService_Replace_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GroupExposureReplaceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GroupExposureServiceServer).Replace(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: GroupExposureService_Replace_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GroupExposureServiceServer).Replace(ctx, req.(*GroupExposureReplaceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // GroupExposureService_ServiceDesc is the grpc.ServiceDesc for GroupExposureService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -580,6 +616,10 @@ var GroupExposureService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "List",
 			Handler:    _GroupExposureService_List_Handler,
+		},
+		{
+			MethodName: "Replace",
+			Handler:    _GroupExposureService_Replace_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

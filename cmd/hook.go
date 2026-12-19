@@ -252,18 +252,23 @@ var hookReads = []string{
 	app.HolderService_Reaches_FullMethodName,
 	app.HolderService_Search_FullMethodName,
 	app.HolderService_SignsIn_FullMethodName,
+	app.HolderService_Sessions_FullMethodName,
+	app.HolderService_Consents_FullMethodName,
 	app.MeService_Get_FullMethodName,
 	"/payday.TokenService/Introspect",
 }
 
 // hookDeployments is every write a port serves of which no row is the
-// caller's: each is the deployment's own work, done for the caller with the
-// frame set aside (`core.AsTheDeployment`), so no hook is asked about it --
+// caller's: each is the deployment's own work, done for the caller by the
+// deployment or its session store, so no hook is asked about it --
 // what a pattern naming one alone is refused for, and what a wide pattern
 // leaves out, as a read. `TenantService/Install` writes what the deployment's
 // own document declares, and the holder's record of a release, a label no
 // port may write. `Provision` is not one: the tenant's row is the caller's.
+// EndSession goes through the session store like sign-out, keeping the
+// operator as the actor on the trail.
 var hookDeployments = []string{
+	app.HolderService_EndSession_FullMethodName,
 	app.TenantService_Install_FullMethodName,
 }
 

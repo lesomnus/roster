@@ -19,11 +19,12 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	PhoneService_Add_FullMethodName   = "/roster.PhoneService/Add"
-	PhoneService_Get_FullMethodName   = "/roster.PhoneService/Get"
-	PhoneService_Patch_FullMethodName = "/roster.PhoneService/Patch"
-	PhoneService_Erase_FullMethodName = "/roster.PhoneService/Erase"
-	PhoneService_List_FullMethodName  = "/roster.PhoneService/List"
+	PhoneService_Add_FullMethodName    = "/roster.PhoneService/Add"
+	PhoneService_Get_FullMethodName    = "/roster.PhoneService/Get"
+	PhoneService_Patch_FullMethodName  = "/roster.PhoneService/Patch"
+	PhoneService_Erase_FullMethodName  = "/roster.PhoneService/Erase"
+	PhoneService_List_FullMethodName   = "/roster.PhoneService/List"
+	PhoneService_Update_FullMethodName = "/roster.PhoneService/Update"
 )
 
 // PhoneServiceClient is the client API for PhoneService service.
@@ -40,6 +41,8 @@ type PhoneServiceClient interface {
 	Erase(ctx context.Context, in *PhoneRef, opts ...grpc.CallOption) (*PhoneEraseResponse, error)
 	// List reads Phones a page at a time.
 	List(ctx context.Context, in *PhoneListRequest, opts ...grpc.CallOption) (*PhoneListResponse, error)
+	// Replace the number and kind without changing the owner.
+	Update(ctx context.Context, in *PhoneUpdateRequest, opts ...grpc.CallOption) (*Phone, error)
 }
 
 type phoneServiceClient struct {
@@ -100,6 +103,16 @@ func (c *phoneServiceClient) List(ctx context.Context, in *PhoneListRequest, opt
 	return out, nil
 }
 
+func (c *phoneServiceClient) Update(ctx context.Context, in *PhoneUpdateRequest, opts ...grpc.CallOption) (*Phone, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Phone)
+	err := c.cc.Invoke(ctx, PhoneService_Update_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PhoneServiceServer is the server API for PhoneService service.
 // All implementations must embed UnimplementedPhoneServiceServer
 // for forward compatibility.
@@ -114,6 +127,8 @@ type PhoneServiceServer interface {
 	Erase(context.Context, *PhoneRef) (*PhoneEraseResponse, error)
 	// List reads Phones a page at a time.
 	List(context.Context, *PhoneListRequest) (*PhoneListResponse, error)
+	// Replace the number and kind without changing the owner.
+	Update(context.Context, *PhoneUpdateRequest) (*Phone, error)
 	mustEmbedUnimplementedPhoneServiceServer()
 }
 
@@ -138,6 +153,9 @@ func (UnimplementedPhoneServiceServer) Erase(context.Context, *PhoneRef) (*Phone
 }
 func (UnimplementedPhoneServiceServer) List(context.Context, *PhoneListRequest) (*PhoneListResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method List not implemented")
+}
+func (UnimplementedPhoneServiceServer) Update(context.Context, *PhoneUpdateRequest) (*Phone, error) {
+	return nil, status.Error(codes.Unimplemented, "method Update not implemented")
 }
 func (UnimplementedPhoneServiceServer) mustEmbedUnimplementedPhoneServiceServer() {}
 func (UnimplementedPhoneServiceServer) testEmbeddedByValue()                      {}
@@ -250,6 +268,24 @@ func _PhoneService_List_Handler(srv interface{}, ctx context.Context, dec func(i
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PhoneService_Update_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PhoneUpdateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PhoneServiceServer).Update(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PhoneService_Update_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PhoneServiceServer).Update(ctx, req.(*PhoneUpdateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // PhoneService_ServiceDesc is the grpc.ServiceDesc for PhoneService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -276,6 +312,10 @@ var PhoneService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "List",
 			Handler:    _PhoneService_List_Handler,
+		},
+		{
+			MethodName: "Update",
+			Handler:    _PhoneService_Update_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

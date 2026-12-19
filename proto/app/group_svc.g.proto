@@ -36,6 +36,8 @@ service GroupExposureService {
   rpc Erase(GroupExposureRef) returns (GroupExposureEraseResponse);
   // List reads GroupExposures a page at a time.
   rpc List(GroupExposureListRequest) returns (GroupExposureListResponse);
+  // Atomically replace a grant. Client IDs on individual grants are immutable.
+  rpc Replace(GroupExposureReplaceRequest) returns (GroupExposure);
 }
 
 message GroupAddRequest {
@@ -287,4 +289,9 @@ message GroupExposureListResponse {
 message GroupExposureFilter {
   GroupExposureRef ref = 1;
   GroupRef group = 2;
+}
+
+message GroupExposureReplaceRequest {
+  GroupExposureRef ref = 1;
+  string client = 8 [features.field_presence = IMPLICIT];
 }
