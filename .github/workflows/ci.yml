@@ -474,13 +474,13 @@ jobs:
   #
   # The Account sandbox exercises the badge animation in a software-rendered
   # browser. On a slow runner those cases and the other consoles can take
-  # more than nine minutes, so give the script fifteen.
+  # over fifteen minutes, so allow thirty for the full suite.
   #
   # The checkout, toolchains, packages and browser installation each have a
   # separate limit. The job's limit is the sum of its step limits.
   e2e:
     runs-on: ubuntu-26.04
-    timeout-minutes: 65
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
@@ -501,7 +501,7 @@ jobs:
         timeout-minutes: 20
         working-directory: ts
       - run: ./scripts/e2e.sh
-        timeout-minutes: 15
+        timeout-minutes: 30
 
   # One OAuth flow through a real Hydra, which is the half the Login App's own
   # tests cannot have: they run against a fake, because what they are about is
