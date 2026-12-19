@@ -1,5 +1,7 @@
 package rstr
 
+import "github.com/lesomnus/roster/rstr/wire"
+
 // Hand-written, beside the generated, for the reason `tenant.go` gives, and
 // one of its own: these are the words a caller of roster writes on a request
 // -- a header's name, a key's prefix, a name roster gives a row -- and this is
@@ -27,7 +29,7 @@ package rstr
 // its own configuration. It loses nothing beside the first, because the name
 // was only ever how the tenant was chosen; what decides whether the key may act
 // there is the tenant's `Nomination` for it, either way (#76).
-const HeaderAt = "roster-at"
+const HeaderAt = wire.HeaderAt
 
 // AtTenant is the value of [HeaderAt] that names a tenant directly, by alias or
 // identifier, rather than by a name it answers at.
@@ -47,7 +49,7 @@ const SecretKept = "roster:kept"
 
 // TenantMark is what a [HeaderAt] value naming a tenant begins with. Not a
 // character a hostname may hold, so the two cannot be mistaken for each other.
-const TenantMark = "@"
+const TenantMark = wire.TenantMark
 
 // HeaderActing is where a delegation travels, a [PrefixDelegation]
 // credential, and it is deliberately not `authorization`.
@@ -57,7 +59,7 @@ const TenantMark = "@"
 // here, to say **who it is acting for**: an attenuation of its own call down
 // to one person, not a second identity. Why the pair, and what roster checks
 // of it, is `keys.Acting`'s.
-const HeaderActing = "roster-as"
+const HeaderActing = wire.HeaderActing
 
 // The three prefixes a credential roster mints begins with, which are three
 // **kinds** of credential: two of them keys and one a delegation. A caller
@@ -69,16 +71,16 @@ const (
 	// PrefixDeployment is a key of the control plane: a service of the
 	// deployment's operator, minted by `roster control key add`. It holds no
 	// tenant, and is narrowed to one by [HeaderAt].
-	PrefixDeployment = "rk_"
+	PrefixDeployment = wire.PrefixDeployment
 
 	// PrefixTenant is a key of somebody inside a tenant, a person or their
 	// service, answered as that holder.
-	PrefixTenant = "rt_"
+	PrefixTenant = wire.PrefixTenant
 
 	// PrefixDelegation is a delegation: an app calling as somebody it has just
 	// signed in, minted per sign-in, short-lived, and spent only by the caller
 	// it was given to, in [HeaderActing].
-	PrefixDelegation = "rd_"
+	PrefixDelegation = wire.PrefixDelegation
 )
 
 // HolderAdministers is the alias of the holder `TenantService/Add` makes a

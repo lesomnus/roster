@@ -101,7 +101,9 @@ go tool pd gen --check --ts .
 # what somebody may call, and is held to the same. And `terminal/`, the client
 # of the account app's terminal sign-in an app imports, which reaches less
 # than any of them -- the standard library alone, held by its own test -- and
-# is in this list for what the list is: what a client of roster imports.
+# is in this list for what the list is: what a client of roster imports. So is
+# `bearer/`, which checks a token an app was handed, over HTTP, and is held to
+# the standard library the same way.
 #
 # And `frontdoor/`, the sign-in an app mounts: the account app and the Login
 # App import it, so anything it reaches, they reach. It writes the two headers,
@@ -126,7 +128,7 @@ go tool pd gen --check --ts .
 # roster inside an app's own process, which `rostertest` is built on (#713):
 # an app imports it, and a consumer that did would hold roster's own door.
 echo "== the consumers reach roster only over the wire"
-for pkg in ./account/ ./arrives/ ./frontdoor/ ./ldap/ ./login/ ./person/ ./reach/ ./relying/ ./scim/ ./standing/ ./tenancy/ ./terminal/; do
+for pkg in ./account/ ./arrives/ ./bearer/ ./frontdoor/ ./ldap/ ./login/ ./person/ ./reach/ ./relying/ ./scim/ ./standing/ ./tenancy/ ./terminal/; do
 	if go list -f '{{join .Imports "\n"}}' "${pkg}" | grep -E '^github.com/lesomnus/roster/(internal|cmd|server/|rostertest$|embedded$)' | grep -v '^github.com/lesomnus/roster/server/front$'; then
 		echo "${pkg} imports a server package; it is a consumer and reaches roster over the wire" >&2
 		exit 1

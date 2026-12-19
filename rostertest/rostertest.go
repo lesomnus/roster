@@ -49,6 +49,7 @@ import (
 	"context"
 	"io"
 	"net"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -63,6 +64,7 @@ import (
 	"github.com/lesomnus/payday/config"
 	"github.com/lesomnus/payday/pdid"
 	"github.com/lesomnus/payday/pdtest"
+	"github.com/lesomnus/payday/web"
 
 	"github.com/lesomnus/roster/cli"
 	"github.com/lesomnus/roster/cmd"
@@ -148,8 +150,8 @@ type External struct {
 
 	app string
 
-	// grpc is the data plane's server, which [External.Account] serves over
-	// Connect as well.
+	// grpc is the data plane's server, which [External.Connect] serves over
+	// HTTP as well.
 	grpc *grpc.Server
 
 	// streams says when a stream on a connection [External.Dial] made
@@ -250,6 +252,20 @@ func (e *External) Dial(t testing.TB, opts ...grpc.DialOption) *grpc.ClientConn 
 	t.Cleanup(func() { conn.Close() })
 
 	return conn
+}
+
+// Connect serves the data plane over HTTP as well -- `server.http` with
+// `allow_web`, the same server behind it -- until the test ends, and answers
+// its address: what an app that does not speak gRPC is told of roster
+// (`bearer.Config.At`).
+func (e *External) Connect(t testing.TB) string {
+	t.Helper()
+	h, err := web.New(config.ServerConfig{Http: config.HttpConfig{AllowWeb: true}}, e.grpc)
+	require.NoError(t, err)
+	s := httptest.NewServer(h)
+	t.Cleanup(s.Close)
+
+	return s.URL
 }
 
 // Listening returns once a stream on a connection [External.Dial] made is

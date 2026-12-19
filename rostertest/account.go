@@ -15,9 +15,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/lesomnus/payday/auth/authsession"
-	"github.com/lesomnus/payday/config"
 	"github.com/lesomnus/payday/pdid"
-	"github.com/lesomnus/payday/web"
 
 	"github.com/lesomnus/roster/account"
 	"github.com/lesomnus/roster/cmd"
@@ -92,11 +90,7 @@ func (e *External) Account(t testing.TB) *Account {
 	x.NoError(err)
 
 	// The same server over Connect, which the page's calls are handed on to.
-	h, err := web.New(config.ServerConfig{Http: config.HttpConfig{AllowWeb: true}}, e.grpc)
-	x.NoError(err)
-	up := httptest.NewServer(h)
-	t.Cleanup(up.Close)
-	connect, err := url.Parse(up.URL)
+	connect, err := url.Parse(e.Connect(t))
 	x.NoError(err)
 
 	app := httptest.NewUnstartedServer(nil)

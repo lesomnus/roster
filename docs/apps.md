@@ -1003,6 +1003,62 @@ the tenant, so the client registers its loopback address beside a redirect at
 the tenant's own host ([login.md](login.md) § *What changes when Hydra is in
 front*).
 
+### Checking one over HTTP: `bearer`
+
+`reach` and `standing` are an app's that dials roster, and cost one that does
+not: `rstr` registers every message roster has when a program starts, so an app
+that makes three calls links all of them, and gRPC beside. `bearer` is the two
+questions above for an app that speaks HTTP, on the standard library alone -- it
+asks roster's HTTP listener (`server.http`, with `allow_web`), which answers the
+same methods behind the same gate:
+
+```go
+callers, err := bearer.New(bearer.Config{
+	At:     "http://roster:8080",  // server.http.addr, and not the gRPC one
+	Key:    key,                   // the app's own, rk_ or rt_
+	Tenant: "acme",                // whose people call it; none beside an rt_
+})
+
+// `authorization: Bearer rt_…`, a person's key for the app.
+who, err := callers.Key(ctx, token)
+// Or an access token of the issuer's, once its signature, issuer, end and
+// audience are checked: its `sub` and its `iat`.
+who, err := callers.Subject(ctx, sub, issued)
+
+switch {
+case errors.Is(err, bearer.ErrRefused):     // 401: the token is none, or no more
+case errors.Is(err, bearer.ErrUnreachable): // 503: roster could not be asked
+case !who.May("/loft.AssetService/Get"):    // 403
+}
+```
+
+- **`Caller.May` is both halves**: one pattern of the key's covers the method,
+  and one of what its person holds at the app does. A key alone says neither --
+  a role taken away leaves the key naming its methods, and a key made at
+  roster's shell names whatever whoever made it said
+  (`TestAKeyMayDoWhatBothItAndItsPersonMay`). It reads `everywhere`, so a role
+  held at one site is not handed across the tenant.
+- **A token that is none and a roster that cannot be asked are two answers**,
+  and neither lets anybody in. A wrong address, the app's own key refused and a
+  role that lacks a method are the second, so a mistake in the app's
+  configuration is never told to a person as a bad token, which sends them to
+  make another (`TestARosterThatCannotBeAskedIsNoWordAboutTheToken`).
+- **Kept for `standing.HeldTtl`**, half a minute, a refusal as much as an
+  answer, and a key no later than its own end; a roster that could not be asked,
+  for five seconds. There is no stream, so a key ended and a suspension land
+  within that; `Callers.Recheck` drops one person and every key of theirs, for
+  a key the app ended from its own page.
+- **`Caller.Scope` is the app's to narrow by**, as it is on payday's frame
+  (below): `May` does not read it.
+- **What its role holds** is `bearer.Methods`: `TokenService/Introspect`, which
+  is payday's and which `/roster.*/*` does not name, `HolderService/Reaches` and
+  `HolderService/Get`.
+
+Nothing in it is generated, so its tests are what a compiler would have been:
+each field it reads is held to the field of that name in roster's descriptors
+(`TestEachFieldReadIsAFieldOfRosters`). An app's tests run it against roster
+itself: `rostertest.External.Connect` is the address.
+
 ### A key that reaches some of the app's rows
 
 A method says *which calls*; what a hosting service's access token also says
