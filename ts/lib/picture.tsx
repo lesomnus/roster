@@ -45,6 +45,23 @@
  * white and as JPEG, as roster renders it. Either is weighed before it is sent,
  * so a drawing still over `MAX_BYTES` is refused here as a file is.
  *
+ * # A banner
+ *
+ * A holder's second picture, a wide one (`Holder.banner`, [Banner]), read as
+ * the portrait is -- by the route, `/banners/{holder}?v={digest}`, or by the
+ * call -- and by a method of its own, `HolderService/Banner`, so a caller who
+ * may see somebody's face is not shown their banner until a role says so too.
+ * roster keeps it whole and does not crop it, so how it is drawn is the
+ * page's: a person's fills the width it is given, from its middle, and an
+ * app's (a holder labelled `roster.app`, `docs/apps.md`) is drawn whole, since
+ * it is the app's name lettered with its mark and a crop takes its ends off.
+ * The page says which; one that has not read the labels draws it filled.
+ *
+ * What is sent is the file as it was picked when it is within `MAX_SIDE`, so
+ * an image with transparency keeps it, as roster keeps it. One that is larger
+ * is drawn smaller with nothing under it and sent as a PNG, and as a JPEG over
+ * white only where that PNG weighs more than roster takes.
+ *
  * @module
  */
 import { useCall } from '@lesomnus/payday/react'
@@ -54,10 +71,13 @@ import type { Asset } from '#gen/payday/asset_pb.js'
 import type { Holder } from '#gen/roster/payday/holder_pb.js'
 import { HolderService, PortraitSize } from '#gen/roster/payday/holder_svc_pb.js'
 import { ErrorPopover } from '#lib/presentation.js'
-import { portraitBytes } from '#lib/portrait-upload.js'
+import { bannerBytes, portraitBytes } from '#lib/portrait-upload.js'
 
 /** The method a picture is read by, which a caller holds or does not. */
 export const PORTRAIT = '/roster.HolderService/Portrait'
+
+/** The method a banner is read by, asked apart from [PORTRAIT]. */
+export const BANNER = '/roster.HolderService/Banner'
 
 /**
  * Pictures is where a page reads pictures from: the route on the listener at
@@ -234,6 +254,122 @@ export function Picture(props: {
 				</span>
 			)}
 			{error}
+		</div>
+	)
+}
+
+/**
+ * useBanner is the address of `h`'s banner, or undefined where there is none
+ * to draw -- none kept, or a caller who may not see one -- read as
+ * [usePortrait] reads a picture.
+ */
+export function useBanner(h: Holder | undefined, may: (method: string) => boolean): string | undefined {
+	const from = useContext(PicturesFrom)
+	const banner = useCall(HolderService.method.banner)
+	const digest = may(BANNER) ? digestOf(h?.banner) : undefined
+	const id = h?.id
+	const [read, setRead] = useState<{ digest: string; url: string } | undefined>(undefined)
+
+	const call = 'call' in from
+	useEffect(() => {
+		if (!call || digest === undefined || id === undefined) return
+		let live = true
+		let at = fetched.get(digest)
+		if (at === undefined) {
+			at = banner
+				.call({ ref: { key: { case: 'id', value: id } } })
+				.then((v) => URL.createObjectURL(new Blob([new Uint8Array(v.image)], { type: v.mediaType })))
+			// A refusal is not kept: the next draw asks again.
+			at.catch(() => fetched.delete(digest))
+			fetched.set(digest, at)
+		}
+		at.then((url) => live && setRead({ digest, url })).catch(() => undefined)
+
+		return () => {
+			live = false
+		}
+		// Not `banner`, which is a new object each render.
+	}, [call, digest, id])
+
+	if (digest === undefined || id === undefined) return undefined
+	if ('route' in from) {
+		return `${from.route}/banners/${hex(id)}?v=${encodeURIComponent(digest)}`
+	}
+
+	return read?.digest === digest ? read.url : undefined
+}
+
+/**
+ * Banner draws somebody's banner across the width it is given, at most 160
+ * CSS pixels high, and the two things that may be done about it: keep
+ * another, or take it away. Filled from its middle unless `whole`, which draws
+ * all of it from the left (`data-drawn` says which). With none to draw and
+ * none to be changed by this caller, it draws nothing at all.
+ */
+export function Banner(props: {
+	holder: Holder
+	may: (method: string) => boolean
+	Button?: React.ComponentType<React.ButtonHTMLAttributes<HTMLButtonElement>>
+	whole?: boolean
+}): React.ReactNode {
+	const Button = props.Button ?? 'button'
+	const file = useRef<HTMLInputElement>(null)
+	const change = useCall(HolderService.method.changeBanner)
+	const [bad, setBad] = useState<string | null>(null)
+	const [anchor, setAnchor] = useState<HTMLDivElement | null>(null)
+	const h = props.holder
+	const src = useBanner(h, props.may)
+	// Whether there is one to take away, which is so whether or not this
+	// caller may see it.
+	const has = digestOf(h.banner) !== undefined
+	const may = props.may('/roster.HolderService/ChangeBanner')
+	const busy = change.state === 'pending'
+
+	if (src === undefined && !may) return null
+
+	const keep = (image: Uint8Array): void => {
+		setBad(null)
+		void change
+			.call({ ref: { key: { case: 'id', value: h.id } }, dateUpdated: h.dateUpdated, image })
+			.catch((e: unknown) => setBad(e instanceof Error ? e.message : 'no'))
+	}
+	const pick = has ? 'another' : 'add a banner'
+
+	return (
+		<div className="banner" data-drawn={props.whole ? 'whole' : 'filled'} ref={setAnchor}>
+			{src !== undefined && <img src={src} alt="" />}
+			{may && (
+				<span className="actions">
+					<label>
+						{props.Button === undefined ? pick : <Button type="button" disabled={busy} onClick={(e) => {
+							e.preventDefault()
+							file.current?.click()
+						}}>{pick}</Button>}
+						<input
+							ref={file}
+							hidden={props.Button !== undefined}
+							type="file"
+							accept="image/jpeg,image/png,image/gif,image/webp"
+							disabled={busy}
+							onChange={(e) => {
+								const f = e.currentTarget.files?.[0]
+								e.currentTarget.value = ''
+								if (f === undefined) return
+								setBad(null)
+								void bannerBytes(f)
+									.then(keep)
+									.catch((e: unknown) => setBad(e instanceof Error ? e.message : 'no'))
+							}}
+						/>
+					</label>
+					{has && (
+						<Button type="button" disabled={busy} onClick={() => keep(new Uint8Array())}>
+							take it away
+						</Button>
+					)}
+				</span>
+			)}
+			<ErrorPopover anchor={anchor} message={bad} onDismiss={() => setBad(null)} />
 		</div>
 	)
 }

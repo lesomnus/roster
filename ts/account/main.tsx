@@ -49,7 +49,7 @@ import { HolderService } from '#gen/roster/payday/holder_svc_pb.js'
 import { covers } from '#lib/covers.js'
 import { expiries, expiresAt, until } from '#lib/expiry.js'
 import { b64url, SignIn, vendor, type Vendor } from '#lib/signin.js'
-import { Picture } from '#lib/picture.js'
+import { Banner, Picture } from '#lib/picture.js'
 import { Qr } from '#lib/qr.js'
 import * as recovery from '#lib/recovery.js'
 import { reprofiled } from '#lib/profile.js'
@@ -339,6 +339,7 @@ function Profile(props: {
 			</p>
 			{!allowed && <Needs method="/roster.HolderService/Update" />}
 			{allowed && row.state === 'ok' && row.data !== undefined && <Picture Button={Button} holder={row.data} may={props.may} />}
+			{allowed && row.state === 'ok' && row.data !== undefined && <Banner Button={Button} holder={row.data} may={props.may} />}
 			{allowed && row.state === 'ok' && row.data !== undefined && (
 				<Form columns={2}
 					className="profile"

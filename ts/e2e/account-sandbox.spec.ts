@@ -4,6 +4,7 @@ import { WovenRibbon } from '#lib/badge-ribbon.ts'
 import { badgeArrival, BADGE_ARRIVAL_SECONDS } from '#lib/badge-arrival.ts'
 import { drawn } from './drawn.js'
 import { mirrors } from './mirror.js'
+import { png } from './png.js'
 
 // Only the evaluated callback reads the browser DOM; this spec also compiles
 // under the Node-only configuration used by scripts/e2e.sh.
@@ -269,6 +270,21 @@ test('the HTML employee ID edits basic information and its photo without clearin
 	await badge.getByLabel('Employee ID photo', { exact: true }).setInputFiles({ name: 'large.png', mimeType: 'image/png', buffer: Buffer.alloc(2 * 1024 * 1024 + 1) })
 	await expect(badge.getByRole('alert')).toContainText('larger than 2 MiB')
 	await expect(page.locator('.profile input[name=locale]')).toHaveValue('ko')
+})
+
+// The sandbox answers `ChangeBanner` and `Banner` from the browser's memory,
+// and the page draws what the call answered: there is no route here either.
+test('account sandbox keeps a banner, draws it by the call, and takes it away', async ({ page }) => {
+	await page.goto(`${base}/`)
+	await expect(page.getByRole('heading', { name: 'you', exact: true })).toBeVisible()
+	const banner = section(page, 'you').locator('.banner')
+	await expect(banner).toHaveAttribute('data-drawn', 'filled')
+	await banner.locator('input[type=file]').setInputFiles({ name: 'wide.png', mimeType: 'image/png', buffer: png(48, 16, [200, 40, 40]) })
+	await expect(banner.locator('img')).toHaveAttribute('src', /^blob:/)
+	await expect.poll(() => drawn(banner.locator('img'))).toBeGreaterThan(0)
+	await banner.getByRole('button', { name: 'take it away', exact: true }).click()
+	await expect(banner.locator('img')).toHaveCount(0)
+	await expect(banner.getByRole('button', { name: 'add a banner', exact: true })).toBeVisible()
 })
 
 test('the employee ID respects read-only access and explains directory-managed edits', async ({ page }) => {

@@ -118,6 +118,10 @@ export E2E_KAI_PASSWORD="wingtip-$(head -c 12 /dev/urandom | base64 | tr -d '/+=
 # sign-in, and signs in with one. A person of her own, since a set spent
 # or replaced would disturb another spec's.
 export E2E_LENA_PASSWORD="wingtip-$(head -c 12 /dev/urandom | base64 | tr -d '/+=')"
+# olga, of contoso, whose role shows faces and not banners: it names
+# `HolderService/Get` and `/Portrait` and not `/Banner`, and she is drawn
+# nothing of pia's banner at the user console (`banner.spec.ts`).
+export E2E_OLGA_PASSWORD="contoso-$(head -c 12 /dev/urandom | base64 | tr -d '/+=')"
 
 # A mailbox for what the account app sends: Mailpit, which takes any message
 # on its SMTP port and answers what it holds on its API, as a person reads
@@ -222,6 +226,17 @@ if [ -z "${contoso}" ] || [ -z "${invitation}" ]; then
 	exit 1
 fi
 export E2E_INVITATION="${E2E_ACCOUNT}/invited?at=${contoso}&token=${invitation}"
+# olga, bound across contoso to a role that shows people's faces and not their
+# banners, and pia, whose banner `banner.spec.ts` keeps and olga is drawn
+# nothing of. `SignsIn` and `List` are what the user console's page of a
+# person reads before it draws the profile.
+op role add @contoso/faces '{"methods":["/roster.HolderService/Get","/roster.HolderService/List",
+	"/roster.HolderService/Portrait","/roster.HolderService/SignsIn"]}' >/dev/null
+op holder add @contoso/olga >/dev/null
+echo '{"role":{"slug":{"alias":"faces","tenant":{"alias":"contoso"}}},"holder":{"slug":{"alias":"olga","tenant":{"alias":"contoso"}}}}' \
+	| op binding add - >/dev/null
+echo "${E2E_OLGA_PASSWORD}" | op vouch set --password-stdin @contoso/olga >/dev/null
+op holder add @contoso/pia >/dev/null
 
 # tailspin: frank, with a password and an address nobody has confirmed yet --
 # and a tenant that lets its people leave, which is what a link that deletes an

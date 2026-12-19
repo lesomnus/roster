@@ -53,6 +53,12 @@ ul.methods li { padding: 8px 12px; background: var(--ui-shade-28); border-radius
 .picture img { object-fit: cover; border-radius: 12px; }
 .picture .actions { max-width: 100%; }
 .picture input { max-width: 220px; }
+/* A holder's banner: across the width it is given, at most 160px high; a person's filled from its middle, an app's whole from the left. */
+.banner { display: grid; gap: 8px; margin-block: 12px; }
+.banner img { display: block; width: 100%; max-height: 160px; object-fit: cover; object-position: center; }
+.banner[data-drawn=filled] img { height: 160px; }
+.banner[data-drawn=whole] img { width: auto; max-width: 100%; height: auto; object-fit: contain; object-position: left center; }
+.banner input { max-width: 220px; }
 
 /* A quiet, bounded sign-in surface is shared by the two consoles and Login App. */
 .sign-in { width: min(420px, calc(100% - 40px)); margin: clamp(40px, 12vh, 120px) auto 48px; padding: 32px; border-radius: 24px; background: var(--ui-shade-24); border: 1px solid var(--ui-shade-36); box-shadow: 0 24px 80px #0000000c; display: grid; gap: 24px; }
