@@ -1,6 +1,5 @@
 import { AddIcon, EditIcon, EraseIcon } from '@lesomnus/nox/icons/semantic'
-import type { DescMessage, DescMethodUnary, Message, MessageInitShape } from '@bufbuild/protobuf'
-import type { GenMessage } from '@bufbuild/protobuf/codegenv2'
+import type { Message } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { ActionMenu, Button, Card, CardActions, Checkbox, Dialog, Popover, ScrollArea, SearchChoice, Section, SectionColumn, SectionGroup, SectionHeading, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, useRangeSelection } from '@lesomnus/nox'
 import { useApp, useCall, useQuery } from '@lesomnus/payday/react'
@@ -20,7 +19,8 @@ import type { Holder } from '#gen/roster/payday/holder_pb.js'
 import { HolderService } from '#gen/roster/payday/holder_svc_pb.js'
 import { AliasNameLink, type RowLink } from '#lib/alias-table.js'
 import { covers } from '#lib/covers.js'
-import { ListPage, useListPages } from '#lib/list-pages.js'
+import { useAccessList } from '#lib/list-pages.js'
+export { useAccessList } from '#lib/list-pages.js'
 import { ErrorPopover, Form, SearchDialogChoices } from '#lib/presentation.js'
 
 import { ref, said, TeamManagerMarker, uuid, type May } from './parts.js'
@@ -94,32 +94,6 @@ function useBindingDetails(bindings: Binding[]): Binding[] {
 		site: site(binding.site) ?? binding.site,
 		app: app(binding.app) ?? binding.app,
 	}))
-}
-
-export function useAccessList<I extends DescMessage, Page extends Message & { next: string; items: Message[] }>(
-	method: DescMethodUnary<I, GenMessage<Page>>,
-	input: MessageInitShape<I>,
-	enabled: boolean,
-) {
-	const { cursors, pages, received, onMore, pending, failure, retry } = useListPages<Page>()
-	const pageInput = (after: string) => ({ ...input, after, size: 100 })
-	useEffect(() => {
-		if (enabled) onMore?.()
-	}, [enabled, onMore])
-
-	const items: Page['items'][number][] = []
-	if (enabled) {
-		for (const after of cursors) items.push(...(pages.get(after)?.data?.items ?? []))
-	}
-	return {
-		items,
-		pending: enabled && (pending || onMore !== undefined),
-		unavailable: !enabled || failure !== undefined,
-		onRetry: enabled ? retry(method, pageInput) : undefined,
-		subscriptions: enabled && cursors.map((after) => (
-			<ListPage key={after} method={method} after={after} input={pageInput(after)} onRead={received} />
-		)),
-	}
 }
 
 export function HolderAccess({ holder, may }: { holder: Uint8Array; may: May }): ReactNode {
