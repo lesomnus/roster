@@ -821,6 +821,11 @@ test('the sandbox signs in, and its second server stands a customer up', async (
 		const { top, left } = text.getBoundingClientRect()
 		return { top, left }
 	})
+	// Measure the text only after the dialog has finished scaling into place.
+	await entraDetails.evaluate(async dialog => {
+		const animations = dialog.getAnimations({ subtree: true }) as { finished: Promise<unknown> }[]
+		await Promise.allSettled(animations.map(animation => animation.finished))
+	})
 	const compactOrigin = await textOrigin()
 	const compactBox = (await idText.boundingBox())!
 	await compactId.hover()
