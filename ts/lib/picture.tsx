@@ -239,13 +239,13 @@ export function Picture(props: {
 			{image ?? <span className="none">no picture</span>}
 			{may && (
 				<span className="actions">
-					<label>
-						{props.Button === undefined ? 'another' : <Button type="button" onClick={(e) => {
-							e.preventDefault()
-							choose()
-						}}>another</Button>}
-						{upload}
-					</label>
+					{/* As in [Banner]: a page's own button beside its input, not in a label. */}
+					{props.Button === undefined ? <label>another{upload}</label> : (
+						<>
+							<Button type="button" onClick={choose}>another</Button>
+							{upload}
+						</>
+					)}
 					{has && (
 						<Button disabled={portray.state === 'pending'} onClick={() => keep(new Uint8Array())}>
 							take it away

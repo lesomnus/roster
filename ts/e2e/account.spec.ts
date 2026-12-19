@@ -95,6 +95,8 @@ test('a picture she picks is kept, and taken away again', async ({ page }) => {
 	await signedIn(page)
 	const picture = page.locator('.picture').first()
 	await expect(picture.locator('.none')).toHaveText('no picture')
+	// The button is named by its words, which one inside a label is not.
+	await expect(picture.getByRole('button', { name: 'another', exact: true })).toBeVisible()
 	await picture.scrollIntoViewIfNeeded()
 	await expect(picture).toBeInViewport()
 	const box = await picture.boundingBox()
