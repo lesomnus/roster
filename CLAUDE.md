@@ -569,7 +569,9 @@ a browser holds and `auth` reads credentials rather than making them.
   `standing/`, the package that asks: an account's standing, the sync stream,
   and what the stream cannot carry
 - `docs/apps.md` — the shapes an app takes beside roster, `reach/`, the package
-  that asks what somebody may call, and the roles an app ships and widens
+  that asks what somebody may call, `bearer/`, which checks a token an app is
+  handed over HTTP on the standard library alone, and the roles an app ships and
+  widens
 - `docs/README.md` — the map of all of it, by the question each page answers
 - `docs/development.md` — the mechanics above at length: generation, upgrading
   payday, the four pages, the sandbox, and what the generator refuses

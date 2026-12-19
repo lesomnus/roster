@@ -14,7 +14,8 @@ import (
 )
 
 // TestAWordOfTheWireIsWrittenOutOnlyWhereItIsDefined holds the words a caller
-// of roster writes on a request to their one definition, in `rstr/wire.go`.
+// of roster writes on a request to their one definition, in `rstr/wire`, which
+// `rstr/wire.go` gives an app its names and their meaning of.
 //
 // A header's name or a key's prefix written out a second time is a word
 // spelled differently in one of the places once one of them moves, and nothing

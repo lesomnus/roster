@@ -636,6 +636,11 @@ it is, the tenant, the key's methods, its dates, and its `scope` as it was
 given, empty for a key that carries none; two keys of one person for one app
 are answered each its own.
 
+What was answered is half of what the key may do: the other is what its person
+holds at the app now, `HolderService/Reaches`, and the call is served where both
+cover it. `bearer` is a package that asks both, for an app that speaks HTTP
+([../apps.md](../apps.md) § *Checking one over HTTP: `bearer`*).
+
 The app asks with **its own** key, which is the whole of the trust decision and is
 per app. Two things about the answer: it is about the **holder** rather than the
 key, so an app resolves it against its own rows; and it sees only **this plane's**
