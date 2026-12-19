@@ -4430,13 +4430,11 @@ func (b0 SignInBadge_builder) Build() *SignInBadge {
 }
 
 type HolderSessionsRequest struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref         *HolderRef             `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_After       *string                `protobuf:"bytes,2,opt,name=after"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Ref   *HolderRef             `protobuf:"bytes,1,opt,name=ref"`
+	xxx_hidden_After string                 `protobuf:"bytes,2,opt,name=after"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *HolderSessionsRequest) Reset() {
@@ -4473,10 +4471,7 @@ func (x *HolderSessionsRequest) GetRef() *HolderRef {
 
 func (x *HolderSessionsRequest) GetAfter() string {
 	if x != nil {
-		if x.xxx_hidden_After != nil {
-			return *x.xxx_hidden_After
-		}
-		return ""
+		return x.xxx_hidden_After
 	}
 	return ""
 }
@@ -4486,8 +4481,7 @@ func (x *HolderSessionsRequest) SetRef(v *HolderRef) {
 }
 
 func (x *HolderSessionsRequest) SetAfter(v string) {
-	x.xxx_hidden_After = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+	x.xxx_hidden_After = v
 }
 
 func (x *HolderSessionsRequest) HasRef() bool {
@@ -4497,27 +4491,15 @@ func (x *HolderSessionsRequest) HasRef() bool {
 	return x.xxx_hidden_Ref != nil
 }
 
-func (x *HolderSessionsRequest) HasAfter() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
-}
-
 func (x *HolderSessionsRequest) ClearRef() {
 	x.xxx_hidden_Ref = nil
-}
-
-func (x *HolderSessionsRequest) ClearAfter() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
-	x.xxx_hidden_After = nil
 }
 
 type HolderSessionsRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Ref   *HolderRef
-	After *string
+	After string
 }
 
 func (b0 HolderSessionsRequest_builder) Build() *HolderSessionsRequest {
@@ -4525,21 +4507,16 @@ func (b0 HolderSessionsRequest_builder) Build() *HolderSessionsRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Ref = b.Ref
-	if b.After != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
-		x.xxx_hidden_After = b.After
-	}
+	x.xxx_hidden_After = b.After
 	return m0
 }
 
 type HolderSessionsResponse struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Items       *[]*HolderSession      `protobuf:"bytes,1,rep,name=items"`
-	xxx_hidden_Next        *string                `protobuf:"bytes,2,opt,name=next"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Items *[]*HolderSession      `protobuf:"bytes,1,rep,name=items"`
+	xxx_hidden_Next  string                 `protobuf:"bytes,2,opt,name=next"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *HolderSessionsResponse) Reset() {
@@ -4578,10 +4555,7 @@ func (x *HolderSessionsResponse) GetItems() []*HolderSession {
 
 func (x *HolderSessionsResponse) GetNext() string {
 	if x != nil {
-		if x.xxx_hidden_Next != nil {
-			return *x.xxx_hidden_Next
-		}
-		return ""
+		return x.xxx_hidden_Next
 	}
 	return ""
 }
@@ -4591,27 +4565,14 @@ func (x *HolderSessionsResponse) SetItems(v []*HolderSession) {
 }
 
 func (x *HolderSessionsResponse) SetNext(v string) {
-	x.xxx_hidden_Next = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
-}
-
-func (x *HolderSessionsResponse) HasNext() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
-}
-
-func (x *HolderSessionsResponse) ClearNext() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
-	x.xxx_hidden_Next = nil
+	x.xxx_hidden_Next = v
 }
 
 type HolderSessionsResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Items []*HolderSession
-	Next  *string
+	Next  string
 }
 
 func (b0 HolderSessionsResponse_builder) Build() *HolderSessionsResponse {
@@ -4619,10 +4580,7 @@ func (b0 HolderSessionsResponse_builder) Build() *HolderSessionsResponse {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Items = &b.Items
-	if b.Next != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
-		x.xxx_hidden_Next = b.Next
-	}
+	x.xxx_hidden_Next = b.Next
 	return m0
 }
 
@@ -4635,8 +4593,6 @@ type HolderSession struct {
 	xxx_hidden_DateExpired       *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expired,json=dateExpired"`
 	xxx_hidden_DateIdle          *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=date_idle,json=dateIdle"`
 	xxx_hidden_DateCreated       *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
-	XXX_raceDetectHookData       protoimpl.RaceDetectHookData
-	XXX_presence                 [1]uint32
 	unknownFields                protoimpl.UnknownFields
 	sizeCache                    protoimpl.SizeCache
 }
@@ -4706,7 +4662,6 @@ func (x *HolderSession) SetId(v []byte) {
 		v = []byte{}
 	}
 	x.xxx_hidden_Id = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
 }
 
 func (x *HolderSession) SetDateAuthenticated(v *timestamppb.Timestamp) {
@@ -4723,13 +4678,6 @@ func (x *HolderSession) SetDateIdle(v *timestamppb.Timestamp) {
 
 func (x *HolderSession) SetDateCreated(v *timestamppb.Timestamp) {
 	x.xxx_hidden_DateCreated = v
-}
-
-func (x *HolderSession) HasId() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
 }
 
 func (x *HolderSession) HasDateAuthenticated() bool {
@@ -4758,11 +4706,6 @@ func (x *HolderSession) HasDateCreated() bool {
 		return false
 	}
 	return x.xxx_hidden_DateCreated != nil
-}
-
-func (x *HolderSession) ClearId() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
-	x.xxx_hidden_Id = nil
 }
 
 func (x *HolderSession) ClearDateAuthenticated() {
@@ -4795,10 +4738,7 @@ func (b0 HolderSession_builder) Build() *HolderSession {
 	m0 := &HolderSession{}
 	b, x := &b0, m0
 	_, _ = b, x
-	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
-		x.xxx_hidden_Id = b.Id
-	}
+	x.xxx_hidden_Id = b.Id
 	x.xxx_hidden_DateAuthenticated = b.DateAuthenticated
 	x.xxx_hidden_DateExpired = b.DateExpired
 	x.xxx_hidden_DateIdle = b.DateIdle
@@ -4807,13 +4747,11 @@ func (b0 HolderSession_builder) Build() *HolderSession {
 }
 
 type HolderEndSessionRequest struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref         *HolderRef             `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_SessionId   []byte                 `protobuf:"bytes,2,opt,name=session_id,json=sessionId"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state                protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Ref       *HolderRef             `protobuf:"bytes,1,opt,name=ref"`
+	xxx_hidden_SessionId []byte                 `protobuf:"bytes,2,opt,name=session_id,json=sessionId"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *HolderEndSessionRequest) Reset() {
@@ -4864,7 +4802,6 @@ func (x *HolderEndSessionRequest) SetSessionId(v []byte) {
 		v = []byte{}
 	}
 	x.xxx_hidden_SessionId = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
 }
 
 func (x *HolderEndSessionRequest) HasRef() bool {
@@ -4874,20 +4811,8 @@ func (x *HolderEndSessionRequest) HasRef() bool {
 	return x.xxx_hidden_Ref != nil
 }
 
-func (x *HolderEndSessionRequest) HasSessionId() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
-}
-
 func (x *HolderEndSessionRequest) ClearRef() {
 	x.xxx_hidden_Ref = nil
-}
-
-func (x *HolderEndSessionRequest) ClearSessionId() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
-	x.xxx_hidden_SessionId = nil
 }
 
 type HolderEndSessionRequest_builder struct {
@@ -4902,10 +4827,7 @@ func (b0 HolderEndSessionRequest_builder) Build() *HolderEndSessionRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Ref = b.Ref
-	if b.SessionId != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
-		x.xxx_hidden_SessionId = b.SessionId
-	}
+	x.xxx_hidden_SessionId = b.SessionId
 	return m0
 }
 
@@ -4953,13 +4875,11 @@ func (b0 HolderEndSessionResponse_builder) Build() *HolderEndSessionResponse {
 }
 
 type HolderConsentsRequest struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref         *HolderRef             `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_After       *string                `protobuf:"bytes,2,opt,name=after"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Ref   *HolderRef             `protobuf:"bytes,1,opt,name=ref"`
+	xxx_hidden_After string                 `protobuf:"bytes,2,opt,name=after"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *HolderConsentsRequest) Reset() {
@@ -4996,10 +4916,7 @@ func (x *HolderConsentsRequest) GetRef() *HolderRef {
 
 func (x *HolderConsentsRequest) GetAfter() string {
 	if x != nil {
-		if x.xxx_hidden_After != nil {
-			return *x.xxx_hidden_After
-		}
-		return ""
+		return x.xxx_hidden_After
 	}
 	return ""
 }
@@ -5009,8 +4926,7 @@ func (x *HolderConsentsRequest) SetRef(v *HolderRef) {
 }
 
 func (x *HolderConsentsRequest) SetAfter(v string) {
-	x.xxx_hidden_After = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+	x.xxx_hidden_After = v
 }
 
 func (x *HolderConsentsRequest) HasRef() bool {
@@ -5020,27 +4936,15 @@ func (x *HolderConsentsRequest) HasRef() bool {
 	return x.xxx_hidden_Ref != nil
 }
 
-func (x *HolderConsentsRequest) HasAfter() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
-}
-
 func (x *HolderConsentsRequest) ClearRef() {
 	x.xxx_hidden_Ref = nil
-}
-
-func (x *HolderConsentsRequest) ClearAfter() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
-	x.xxx_hidden_After = nil
 }
 
 type HolderConsentsRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Ref   *HolderRef
-	After *string
+	After string
 }
 
 func (b0 HolderConsentsRequest_builder) Build() *HolderConsentsRequest {
@@ -5048,21 +4952,16 @@ func (b0 HolderConsentsRequest_builder) Build() *HolderConsentsRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Ref = b.Ref
-	if b.After != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
-		x.xxx_hidden_After = b.After
-	}
+	x.xxx_hidden_After = b.After
 	return m0
 }
 
 type HolderConsentsResponse struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Items       *[]*Consent            `protobuf:"bytes,1,rep,name=items"`
-	xxx_hidden_Next        *string                `protobuf:"bytes,2,opt,name=next"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Items *[]*Consent            `protobuf:"bytes,1,rep,name=items"`
+	xxx_hidden_Next  string                 `protobuf:"bytes,2,opt,name=next"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *HolderConsentsResponse) Reset() {
@@ -5101,10 +5000,7 @@ func (x *HolderConsentsResponse) GetItems() []*Consent {
 
 func (x *HolderConsentsResponse) GetNext() string {
 	if x != nil {
-		if x.xxx_hidden_Next != nil {
-			return *x.xxx_hidden_Next
-		}
-		return ""
+		return x.xxx_hidden_Next
 	}
 	return ""
 }
@@ -5114,27 +5010,14 @@ func (x *HolderConsentsResponse) SetItems(v []*Consent) {
 }
 
 func (x *HolderConsentsResponse) SetNext(v string) {
-	x.xxx_hidden_Next = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
-}
-
-func (x *HolderConsentsResponse) HasNext() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
-}
-
-func (x *HolderConsentsResponse) ClearNext() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
-	x.xxx_hidden_Next = nil
+	x.xxx_hidden_Next = v
 }
 
 type HolderConsentsResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Items []*Consent
-	Next  *string
+	Next  string
 }
 
 func (b0 HolderConsentsResponse_builder) Build() *HolderConsentsResponse {
@@ -5142,10 +5025,7 @@ func (b0 HolderConsentsResponse_builder) Build() *HolderConsentsResponse {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Items = &b.Items
-	if b.Next != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
-		x.xxx_hidden_Next = b.Next
-	}
+	x.xxx_hidden_Next = b.Next
 	return m0
 }
 
@@ -7537,31 +7417,31 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"\vSignInBadge\x12=\n" +
 	"\fdate_rotated\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\vdateRotated\x12;\n" +
 	"\vdate_locked\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"dateLocked\"R\n" +
+	"dateLocked\"Y\n" +
 	"\x15HolderSessionsRequest\x12#\n" +
-	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12\x14\n" +
-	"\x05after\x18\x02 \x01(\tR\x05after\"Y\n" +
+	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12\x1b\n" +
+	"\x05after\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05after\"`\n" +
 	"\x16HolderSessionsResponse\x12+\n" +
-	"\x05items\x18\x01 \x03(\v2\x15.roster.HolderSessionR\x05items\x12\x12\n" +
-	"\x04next\x18\x02 \x01(\tR\x04next\"\xa1\x02\n" +
-	"\rHolderSession\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\fR\x02id\x12I\n" +
+	"\x05items\x18\x01 \x03(\v2\x15.roster.HolderSessionR\x05items\x12\x19\n" +
+	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"\xa8\x02\n" +
+	"\rHolderSession\x12\x15\n" +
+	"\x02id\x18\x01 \x01(\fB\x05\xaa\x01\x02\b\x02R\x02id\x12I\n" +
 	"\x12date_authenticated\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\x11dateAuthenticated\x12=\n" +
 	"\fdate_expired\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\x127\n" +
 	"\tdate_idle\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\bdateIdle\x12=\n" +
-	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vdateCreated\"]\n" +
+	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vdateCreated\"d\n" +
 	"\x17HolderEndSessionRequest\x12#\n" +
-	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12\x1d\n" +
+	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12$\n" +
 	"\n" +
-	"session_id\x18\x02 \x01(\fR\tsessionId\"\x1a\n" +
-	"\x18HolderEndSessionResponse\"R\n" +
+	"session_id\x18\x02 \x01(\fB\x05\xaa\x01\x02\b\x02R\tsessionId\"\x1a\n" +
+	"\x18HolderEndSessionResponse\"Y\n" +
 	"\x15HolderConsentsRequest\x12#\n" +
-	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12\x14\n" +
-	"\x05after\x18\x02 \x01(\tR\x05after\"S\n" +
+	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12\x1b\n" +
+	"\x05after\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05after\"Z\n" +
 	"\x16HolderConsentsResponse\x12%\n" +
-	"\x05items\x18\x01 \x03(\v2\x0f.roster.ConsentR\x05items\x12\x12\n" +
-	"\x04next\x18\x02 \x01(\tR\x04next\"\x82\x01\n" +
+	"\x05items\x18\x01 \x03(\v2\x0f.roster.ConsentR\x05items\x12\x19\n" +
+	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"\x82\x01\n" +
 	"\x14HolderReachesRequest\x12#\n" +
 	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12%\n" +
 	"\x03app\x18\x02 \x01(\v2\x11.roster.HolderRefH\x00R\x03app\x12\x18\n" +

@@ -1293,7 +1293,7 @@ test('adding a holder pushes existing rows down once and keeps their email cells
 	await dialog.getByRole('button', { name: 'Confirm' }).click()
 	await expect(body.locator('tr').first()).toContainText('Inserted holder')
 	await expect(body).toHaveAttribute('data-pushed', '')
-	await body.evaluate(async el => { await Promise.allSettled(el.getAnimations().map(animation => animation.finished)) })
+	await body.evaluate(async el => { await Promise.allSettled(el.getAnimations().map((animation: { finished: Promise<unknown> }) => animation.finished)) })
 	await expect(body.locator('tr').nth(1).locator('.holder-email-value')).toBeVisible()
 	await body.evaluate(el => el.setAttribute('data-stop', ''))
 	await expect(body).not.toHaveAttribute('data-early', '')

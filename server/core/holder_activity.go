@@ -53,7 +53,7 @@ func (s coreHolder) Sessions(ctx context.Context, req *app.HolderSessionsRequest
 	if err != nil {
 		return nil, err
 	}
-	out := app.HolderSessionsResponse_builder{Next: z.Ptr(page.GetNext())}
+	out := app.HolderSessionsResponse_builder{Next: page.GetNext()}
 	for _, v := range page.GetItems() {
 		out.Items = append(out.Items, app.HolderSession_builder{Id: v.GetId(), DateCreated: v.GetDateCreated(), DateAuthenticated: v.GetDateAuthenticated(), DateExpired: v.GetDateExpired(), DateIdle: v.GetDateIdle()}.Build())
 	}
@@ -72,7 +72,7 @@ func (s coreHolder) Consents(ctx context.Context, req *app.HolderConsentsRequest
 	if err != nil {
 		return nil, err
 	}
-	return app.HolderConsentsResponse_builder{Items: page.GetItems(), Next: z.Ptr(page.GetNext())}.Build(), nil
+	return app.HolderConsentsResponse_builder{Items: page.GetItems(), Next: page.GetNext()}.Build(), nil
 }
 
 // WithSessionEnd binds the operator stack to the data plane's session store.

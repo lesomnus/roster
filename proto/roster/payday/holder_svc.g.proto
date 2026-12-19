@@ -822,18 +822,18 @@ message SignInBadge {
 
 message HolderSessionsRequest {
   HolderRef ref = 1;
-  string after = 2;
+  string after = 2 [features.field_presence = IMPLICIT];
 }
 
 message HolderSessionsResponse {
   repeated HolderSession items = 1;
-  string next = 2;
+  string next = 2 [features.field_presence = IMPLICIT];
 }
 
 // Only the identifier and clocks are public. Neither the cookie digest nor
 // the encoded grant belongs on a holder detail screen.
 message HolderSession {
-  bytes id = 1;
+  bytes id = 1 [features.field_presence = IMPLICIT];
   google.protobuf.Timestamp date_authenticated = 10;
   google.protobuf.Timestamp date_expired = 11;
   google.protobuf.Timestamp date_idle = 12;
@@ -842,19 +842,19 @@ message HolderSession {
 
 message HolderEndSessionRequest {
   HolderRef ref = 1;
-  bytes session_id = 2;
+  bytes session_id = 2 [features.field_presence = IMPLICIT];
 }
 
 message HolderEndSessionResponse {}
 
 message HolderConsentsRequest {
   HolderRef ref = 1;
-  string after = 2;
+  string after = 2 [features.field_presence = IMPLICIT];
 }
 
 message HolderConsentsResponse {
   repeated Consent items = 1;
-  string next = 2;
+  string next = 2 [features.field_presence = IMPLICIT];
 }
 
 message HolderReachesRequest {

@@ -293,5 +293,5 @@ message GroupExposureFilter {
 
 message GroupExposureReplaceRequest {
   GroupExposureRef ref = 1;
-  string client = 8;
+  string client = 8 [features.field_presence = IMPLICIT];
 }

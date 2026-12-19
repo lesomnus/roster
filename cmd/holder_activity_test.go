@@ -107,7 +107,7 @@ func TestHolderActivityUpdates(t *testing.T) {
 	phone, err := phones.Add(as, app.PhoneAddRequest_builder{Holder: who, Number: "123", Kind: "work"}.Build())
 	x.NoError(err)
 	number, kind := "456", "mobile"
-	edit := app.PhoneUpdateRequest_builder{Ref: app.PhoneRef_builder{Id: phone.GetId()}.Build(), Number: &number, Kind: &kind, DateUpdated: phone.GetDateUpdated()}.Build()
+	edit := app.PhoneUpdateRequest_builder{Ref: app.PhoneRef_builder{Id: phone.GetId()}.Build(), Number: number, Kind: kind, DateUpdated: phone.GetDateUpdated()}.Build()
 	updated, err := phones.Update(as, edit)
 	x.NoError(err)
 	x.Equal(number, updated.GetNumber())
@@ -134,7 +134,7 @@ func TestHolderActivityUpdates(t *testing.T) {
 	_, err = exposures.Add(as, app.GroupExposureAddRequest_builder{Group: gr, Client: "second"}.Build())
 	x.NoError(err)
 	client := "second"
-	replace := app.GroupExposureReplaceRequest_builder{Ref: app.GroupExposureRef_builder{Id: first.GetId()}.Build(), Client: &client}.Build()
+	replace := app.GroupExposureReplaceRequest_builder{Ref: app.GroupExposureRef_builder{Id: first.GetId()}.Build(), Client: client}.Build()
 	_, err = exposures.Replace(as, replace)
 	x.Error(err)
 	replace.SetClient("third")

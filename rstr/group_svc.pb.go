@@ -3113,13 +3113,11 @@ func (b0 GroupExposureFilter_builder) Build() *GroupExposureFilter {
 }
 
 type GroupExposureReplaceRequest struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref         *GroupExposureRef      `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_Client      *string                `protobuf:"bytes,8,opt,name=client"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Ref    *GroupExposureRef      `protobuf:"bytes,1,opt,name=ref"`
+	xxx_hidden_Client string                 `protobuf:"bytes,8,opt,name=client"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *GroupExposureReplaceRequest) Reset() {
@@ -3156,10 +3154,7 @@ func (x *GroupExposureReplaceRequest) GetRef() *GroupExposureRef {
 
 func (x *GroupExposureReplaceRequest) GetClient() string {
 	if x != nil {
-		if x.xxx_hidden_Client != nil {
-			return *x.xxx_hidden_Client
-		}
-		return ""
+		return x.xxx_hidden_Client
 	}
 	return ""
 }
@@ -3169,8 +3164,7 @@ func (x *GroupExposureReplaceRequest) SetRef(v *GroupExposureRef) {
 }
 
 func (x *GroupExposureReplaceRequest) SetClient(v string) {
-	x.xxx_hidden_Client = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+	x.xxx_hidden_Client = v
 }
 
 func (x *GroupExposureReplaceRequest) HasRef() bool {
@@ -3180,27 +3174,15 @@ func (x *GroupExposureReplaceRequest) HasRef() bool {
 	return x.xxx_hidden_Ref != nil
 }
 
-func (x *GroupExposureReplaceRequest) HasClient() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
-}
-
 func (x *GroupExposureReplaceRequest) ClearRef() {
 	x.xxx_hidden_Ref = nil
-}
-
-func (x *GroupExposureReplaceRequest) ClearClient() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
-	x.xxx_hidden_Client = nil
 }
 
 type GroupExposureReplaceRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Ref    *GroupExposureRef
-	Client *string
+	Client string
 }
 
 func (b0 GroupExposureReplaceRequest_builder) Build() *GroupExposureReplaceRequest {
@@ -3208,10 +3190,7 @@ func (b0 GroupExposureReplaceRequest_builder) Build() *GroupExposureReplaceReque
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Ref = b.Ref
-	if b.Client != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
-		x.xxx_hidden_Client = b.Client
-	}
+	x.xxx_hidden_Client = b.Client
 	return m0
 }
 
@@ -3329,10 +3308,10 @@ const file_app_group_svc_g_proto_rawDesc = "" +
 	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"i\n" +
 	"\x13GroupExposureFilter\x12*\n" +
 	"\x03ref\x18\x01 \x01(\v2\x18.roster.GroupExposureRefR\x03ref\x12&\n" +
-	"\x05group\x18\x02 \x01(\v2\x10.roster.GroupRefR\x05group\"a\n" +
+	"\x05group\x18\x02 \x01(\v2\x10.roster.GroupRefR\x05group\"h\n" +
 	"\x1bGroupExposureReplaceRequest\x12*\n" +
-	"\x03ref\x18\x01 \x01(\v2\x18.roster.GroupExposureRefR\x03ref\x12\x16\n" +
-	"\x06client\x18\b \x01(\tR\x06client2\xc8\x02\n" +
+	"\x03ref\x18\x01 \x01(\v2\x18.roster.GroupExposureRefR\x03ref\x12\x1d\n" +
+	"\x06client\x18\b \x01(\tB\x05\xaa\x01\x02\b\x02R\x06client2\xc8\x02\n" +
 	"\fGroupService\x12-\n" +
 	"\x03Add\x12\x17.roster.GroupAddRequest\x1a\r.roster.Group\x12-\n" +
 	"\x03Get\x12\x17.roster.GroupGetRequest\x1a\r.roster.Group\x121\n" +

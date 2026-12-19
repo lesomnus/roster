@@ -1480,11 +1480,9 @@ func (b0 PhoneFilter_builder) Build() *PhoneFilter {
 type PhoneUpdateRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref         *PhoneRef              `protobuf:"bytes,1,opt,name=ref"`
-	xxx_hidden_Number      *string                `protobuf:"bytes,8,opt,name=number"`
-	xxx_hidden_Kind        *string                `protobuf:"bytes,9,opt,name=kind"`
+	xxx_hidden_Number      string                 `protobuf:"bytes,8,opt,name=number"`
+	xxx_hidden_Kind        string                 `protobuf:"bytes,9,opt,name=kind"`
 	xxx_hidden_DateUpdated *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=date_updated,json=dateUpdated"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -1523,20 +1521,14 @@ func (x *PhoneUpdateRequest) GetRef() *PhoneRef {
 
 func (x *PhoneUpdateRequest) GetNumber() string {
 	if x != nil {
-		if x.xxx_hidden_Number != nil {
-			return *x.xxx_hidden_Number
-		}
-		return ""
+		return x.xxx_hidden_Number
 	}
 	return ""
 }
 
 func (x *PhoneUpdateRequest) GetKind() string {
 	if x != nil {
-		if x.xxx_hidden_Kind != nil {
-			return *x.xxx_hidden_Kind
-		}
-		return ""
+		return x.xxx_hidden_Kind
 	}
 	return ""
 }
@@ -1553,13 +1545,11 @@ func (x *PhoneUpdateRequest) SetRef(v *PhoneRef) {
 }
 
 func (x *PhoneUpdateRequest) SetNumber(v string) {
-	x.xxx_hidden_Number = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
+	x.xxx_hidden_Number = v
 }
 
 func (x *PhoneUpdateRequest) SetKind(v string) {
-	x.xxx_hidden_Kind = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+	x.xxx_hidden_Kind = v
 }
 
 func (x *PhoneUpdateRequest) SetDateUpdated(v *timestamppb.Timestamp) {
@@ -1573,20 +1563,6 @@ func (x *PhoneUpdateRequest) HasRef() bool {
 	return x.xxx_hidden_Ref != nil
 }
 
-func (x *PhoneUpdateRequest) HasNumber() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
-}
-
-func (x *PhoneUpdateRequest) HasKind() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
-}
-
 func (x *PhoneUpdateRequest) HasDateUpdated() bool {
 	if x == nil {
 		return false
@@ -1598,16 +1574,6 @@ func (x *PhoneUpdateRequest) ClearRef() {
 	x.xxx_hidden_Ref = nil
 }
 
-func (x *PhoneUpdateRequest) ClearNumber() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
-	x.xxx_hidden_Number = nil
-}
-
-func (x *PhoneUpdateRequest) ClearKind() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
-	x.xxx_hidden_Kind = nil
-}
-
 func (x *PhoneUpdateRequest) ClearDateUpdated() {
 	x.xxx_hidden_DateUpdated = nil
 }
@@ -1616,8 +1582,8 @@ type PhoneUpdateRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Ref         *PhoneRef
-	Number      *string
-	Kind        *string
+	Number      string
+	Kind        string
 	DateUpdated *timestamppb.Timestamp
 }
 
@@ -1626,14 +1592,8 @@ func (b0 PhoneUpdateRequest_builder) Build() *PhoneUpdateRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Ref = b.Ref
-	if b.Number != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
-		x.xxx_hidden_Number = b.Number
-	}
-	if b.Kind != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
-		x.xxx_hidden_Kind = b.Kind
-	}
+	x.xxx_hidden_Number = b.Number
+	x.xxx_hidden_Kind = b.Kind
 	x.xxx_hidden_DateUpdated = b.DateUpdated
 	return m0
 }
@@ -1690,11 +1650,11 @@ const file_app_phone_svc_g_proto_rawDesc = "" +
 	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"\\\n" +
 	"\vPhoneFilter\x12\"\n" +
 	"\x03ref\x18\x01 \x01(\v2\x10.roster.PhoneRefR\x03ref\x12)\n" +
-	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\"\xa3\x01\n" +
+	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\"\xb1\x01\n" +
 	"\x12PhoneUpdateRequest\x12\"\n" +
-	"\x03ref\x18\x01 \x01(\v2\x10.roster.PhoneRefR\x03ref\x12\x16\n" +
-	"\x06number\x18\b \x01(\tR\x06number\x12\x12\n" +
-	"\x04kind\x18\t \x01(\tR\x04kind\x12=\n" +
+	"\x03ref\x18\x01 \x01(\v2\x10.roster.PhoneRefR\x03ref\x12\x1d\n" +
+	"\x06number\x18\b \x01(\tB\x05\xaa\x01\x02\b\x02R\x06number\x12\x19\n" +
+	"\x04kind\x18\t \x01(\tB\x05\xaa\x01\x02\b\x02R\x04kind\x12=\n" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated2\xc8\x02\n" +
 	"\fPhoneService\x12-\n" +
 	"\x03Add\x12\x17.roster.PhoneAddRequest\x1a\r.roster.Phone\x12-\n" +
