@@ -1,5 +1,5 @@
-import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react'
-import { AnchoredMenu, Button, ButtonAnchor, FindBar, FindBarControls, FindBarIcon, FindBarInput, FindBarMessage, Form as NoxForm, FormField, MenuGroupLabel, MenuItem, MenuScrollArea, ThemeProvider, UIProvider, ValueMenu, useTheme, type ThemePreference } from '@lesomnus/nox'
+import { useId, useLayoutEffect, useState, type ComponentProps, type ReactNode } from 'react'
+import { AnchoredMenu, Button, ButtonAnchor, SearchChoiceList, type SearchChoiceListProps, type ValueOption, Form as NoxForm, FormField, MenuScrollArea, SegmentedControl, ThemeProvider, UIProvider, ValueMenu, useTheme, type ThemePreference } from '@lesomnus/nox'
 import type { SignInControls } from '#lib/signin.js'
 import './typography.css'
 import styles from './presentation.module.css'
@@ -27,13 +27,17 @@ export function AppUI({ children }: { children: ReactNode }): ReactNode {
 	return <UIProvider><ThemeProvider defaultPreference="system">{children}</ThemeProvider></UIProvider>
 }
 
-export function ThemeChoice(): ReactNode {
+export function ThemeChoice({ segmented = false }: { segmented?: boolean }): ReactNode {
 	const { preference, setPreference } = useTheme()
-	return <ValueMenu label="Appearance" value={preference} variant="compact" options={[
+	const options = [
 		{ value: 'system', label: 'System' },
 		{ value: 'light', label: 'Light' },
 		{ value: 'dark', label: 'Dark' },
-	]} choose={(value) => setPreference(value as ThemePreference)} />
+	]
+	const choose = (value: string) => setPreference(value as ThemePreference)
+	return segmented
+		? <SegmentedControl label="Appearance" value={preference} options={options} size="compact" onChange={choose} />
+		: <ValueMenu label="Appearance" value={preference} variant="compact" options={options} choose={choose} />
 }
 
 /** Native form behaviour with Nox layout; rows keep their existing submit handlers. */
@@ -88,76 +92,14 @@ export function ErrorPopover({ anchor, message, onDismiss }: {
 	)
 }
 
-export function SearchDialogChoices<Choice extends { value: string; label: string; disabled?: boolean }>({
-	label, placeholder, search, query, onQueryChange, choices, recent, busy, disabled, loading, unavailable, onChoose,
-}: {
-	label: string
-	placeholder: string
-	search: RefObject<HTMLInputElement | null>
-	query: string
-	onQueryChange: (query: string) => void
-	choices: readonly Choice[]
-	recent: boolean
-	busy: boolean
-	disabled: boolean
-	loading: boolean
-	unavailable: string | undefined
-	onChoose: (choice: Choice) => Promise<unknown>
-}): ReactNode {
-	const listId = useId()
-	const saving = useRef(false)
-	const [active, setActive] = useState<string>()
+export function SearchDialogChoices<T extends ValueOption>(props: SearchChoiceListProps<T>): ReactNode {
 	const [failure, setFailure] = useState<{ anchor: HTMLElement; message: string } | null>(null)
-	const selectable = choices.filter((choice) => !choice.disabled)
-	const activeIndex = selectable.findIndex(({ value }) => value === active)
-	const optionId = (value: string) => `${listId}-${value || 'none'}`
-
-	async function choose(choice: Choice, anchor: HTMLElement) {
-		if (busy || disabled || choice.disabled || saving.current) return
-		saving.current = true
-		setFailure(null)
-		try {
-			await onChoose(choice)
-		} catch (error) {
-			setFailure({ anchor, message: error instanceof Error ? error.message : 'Could not apply the selection.' })
-		} finally {
-			saving.current = false
-		}
-	}
-
-	return <FindBar className="search-choice-dialog-picker" aria-label={`${label} choices`} aria-busy={busy}>
-		<FindBarControls>
-			<FindBarIcon />
-			<FindBarInput ref={search} type="text" inputMode="search" role="combobox" aria-label={`Search ${label}`} placeholder={placeholder}
-				aria-controls={listId} aria-expanded="true" aria-autocomplete="list" readOnly={busy}
-				aria-activedescendant={activeIndex < 0 ? undefined : optionId(selectable[activeIndex]!.value)} value={query}
-				onChange={(event) => { onQueryChange(event.currentTarget.value); setActive(undefined) }}
-				onKeyDown={(event) => {
-					if (busy || disabled || event.nativeEvent.isComposing || selectable.length === 0) return
-					if (event.key === 'Enter') {
-						event.preventDefault()
-						void choose(selectable[Math.max(0, activeIndex)]!, event.currentTarget)
-					}
-					if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-					event.preventDefault()
-					const next = event.key === 'ArrowDown' ? (activeIndex + 1) % selectable.length
-						: (activeIndex < 0 ? selectable.length - 1 : (activeIndex - 1 + selectable.length) % selectable.length)
-					const value = selectable[next]!.value
-					setActive(value)
-					event.currentTarget.ownerDocument.getElementById(optionId(value))?.scrollIntoView({ block: 'nearest' })
-				}} />
-		</FindBarControls>
-		<MenuScrollArea id={listId} role="listbox" aria-label={`${label} results`} viewportClassName="search-choice-dialog-results" scrollbarOffset={-5}>
-			{recent && <MenuGroupLabel>Recently selected</MenuGroupLabel>}
-			{choices.map((choice) => <MenuItem key={choice.value} id={optionId(choice.value)} type="button" role="option" tabIndex={-1}
-				aria-selected={!choice.disabled && choice.value === active} disabled={busy || disabled || choice.disabled}
-				onClick={(event) => void choose(choice, event.currentTarget)}>{choice.label}</MenuItem>)}
-			{loading ? <FindBarMessage role="status">Loading…</FindBarMessage>
-				: unavailable !== undefined ? <FindBarMessage role="status">{unavailable}</FindBarMessage>
-					: choices.length === 0 && <FindBarMessage role="status">No matches</FindBarMessage>}
-		</MenuScrollArea>
+	return <>
+		<SearchChoiceList {...props} onError={(error, anchor) => setFailure({
+			anchor, message: error instanceof Error ? error.message : 'Could not apply the selection.',
+		})} />
 		<ErrorPopover anchor={failure?.anchor ?? null} message={failure?.message ?? null} onDismiss={() => setFailure(null)} />
-	</FindBar>
+	</>
 }
 
 export function Input({ label, ...props }: ComponentProps<'input'> & { label?: string }): ReactNode {

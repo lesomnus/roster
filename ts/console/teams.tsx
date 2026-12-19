@@ -1,3 +1,8 @@
+import { AddIcon } from '@lesomnus/nox/icons/semantic'
+import type { SiteFilter } from './site-filter.js'
+import { column } from '#lib/list-columns.js'
+import { ListTime } from '#lib/list-time.js'
+import { PageSkeleton } from './page-skeleton.js'
 import { ActionMenu, Button, Card, CardActions, Dialog, ScrollArea, SearchChoice } from '@lesomnus/nox'
 import { useCall, useQuery, useRow } from '@lesomnus/payday/react'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -11,7 +16,7 @@ import { AliasNameLink, AliasTable, useTableSelection } from '#lib/alias-table.j
 import { Failed } from '#lib/console.js'
 import { ListPage, useListPages } from '#lib/list-pages.js'
 import { ErrorPopover, Form, Input, Textarea } from '#lib/presentation.js'
-import { by, bytesOf, ref, said, uuid, when, type May } from '#lib/tenant/parts.js'
+import { by, bytesOf, ref, said, uuid, type May } from '#lib/tenant/parts.js'
 import { adminPath, adminRowLink } from './routes.js'
 import { TeamMembers } from './team-members.js'
 
@@ -19,7 +24,8 @@ const tenantWide = 'Tenant-wide'
 
 type TeamScope = { tenant: Uint8Array; may: May }
 
-export function TeamList({ tenant, alias, filter, may, actionTarget }: TeamScope & {
+export function TeamList({ tenant, alias, filter, may, actionTarget, siteFilter }: TeamScope & {
+	siteFilter: SiteFilter
 	alias: string
 	filter: string
 	actionTarget: HTMLElement | null
@@ -31,7 +37,7 @@ export function TeamList({ tenant, alias, filter, may, actionTarget }: TeamScope
 	const [adding, setAdding] = useState(false)
 	const [inserted, setInserted] = useState<string>()
 	const input = (after: string) => ({
-		...by(tenant), after, reverse: true, select: { alias: true, name: true, desc: true, dateCreated: true, site: { alias: true, name: true } },
+		filters: siteFilter.filters, after, reverse: true, select: { alias: true, name: true, desc: true, dateCreated: true, site: { alias: true, name: true } },
 	})
 	const rows = new Map<string, Team>()
 	for (const after of list.cursors) {
@@ -39,6 +45,7 @@ export function TeamList({ tenant, alias, filter, may, actionTarget }: TeamScope
 	}
 	const needle = filter.trim().toLowerCase()
 	const items = [...rows.values()].filter((team) => {
+		if (!siteFilter.includes(team)) return false
 		const scope = team.site === undefined ? tenantWide : ''
 		return `${team.name} ${team.alias} ${scope}`.toLowerCase().includes(needle)
 	})
@@ -69,8 +76,7 @@ export function TeamList({ tenant, alias, filter, may, actionTarget }: TeamScope
 		{actionTarget !== null && createPortal(<>
 			<Button type="button" variant="toolbar" className="console-topbar-add" aria-label="Add team" aria-haspopup="dialog"
 				title="Add team" disabled={!canAdd} onClick={() => setAdding(true)}>
-				<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
-					strokeLinecap="round" aria-hidden="true"><path d="M8 3.5v9m-4.5-4.5h9" /></svg>
+				<AddIcon />
 			</Button>
 			<div className="console-topbar-menu">
 				<ActionMenu label="Team actions" triggerClassName="console-topbar-more" awaitAction items={[
@@ -82,10 +88,10 @@ export function TeamList({ tenant, alias, filter, may, actionTarget }: TeamScope
 		<AliasTable label="teams" tableLabel="Team list"
 			inserted={items.some((team) => uuid(team.id) === inserted) ? inserted : undefined}
 			items={items} selection={selection} link={(team) => adminRowLink(adminPath('teams', alias, uuid(team.id)))} columns={[
-				{ field: 'name', width: 208, cell: (team, link) => <AliasNameLink {...link} name={team.name} alias={team.alias} /> },
-				{ field: 'site', width: 188, cell: (team) => <TeamSite id={team.site?.id} tenantAlias={alias} canOpen={canReadSites} /> },
-				{ field: 'desc', width: 320, cell: (team) => team.desc || '—' },
-				{ field: 'date_created', width: 184, cell: (team) => <span className="mono">{when(team.dateCreated) || '—'}</span> },
+				{ ...column.name, cell: (team, link) => <AliasNameLink {...link} name={team.name} alias={team.alias} /> },
+				{ ...column.site, header: siteFilter.header, onFilter: siteFilter.onFilter, cell: (team) => <TeamSite id={team.site?.id} tenantAlias={alias} canOpen={canReadSites} /> },
+				{ ...column.description, cell: (team) => team.desc || '—' },
+				{ ...column.created, cell: (team) => <ListTime value={team.dateCreated} /> },
 			]} empty={rows.size === 0 ? 'No teams' : 'No matching teams'} pending={list.pending}
 			error={list.failure?.error} onRetry={list.retry(method, input)} onMore={list.onMore} />
 		<AddTeam tenant={tenant} enabled={canAdd} canReadSites={canReadSites} open={adding} close={() => setAdding(false)} onAdded={setInserted} />
@@ -198,7 +204,7 @@ function TeamDetailContent({ tenant, tenantAlias, team, may, titleTarget, action
 	const result = useQuery(TeamService.method.list, {
 		filters: [{ tenant: ref(tenant), ref: ref(team) }], size: 1, select: { name: true, alias: true },
 	})
-	if (result.state === 'pending') return <p className="loading" role="status">Loading team…</p>
+	if (result.state === 'pending') return <PageSkeleton at="teams" detail titleTarget={titleTarget} actionTarget={actionTarget} />
 	if (result.state === 'error') return <Failed at={result.error} />
 	const info = result.data?.items[0]
 	if (info === undefined) return <p className="none">Team not found</p>

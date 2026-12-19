@@ -39,7 +39,21 @@ for (const at of consoles) {
 		if (at.name === 'user console') await expect(page.locator('nav button.head')).toHaveText('contoso')
 		expect(await formSeen(page)).toBe(false)
 
-		await page.getByRole('button', { name: 'sign out', exact: true }).click()
+		if (at.name === 'admin console') {
+			await page.getByRole('navigation').getByRole('button', { name: /^Profile/ }).click()
+			const summary = page.locator('.console-profile-summary')
+			await expect(summary).toContainText('@admin')
+			await expect(summary.locator('a, button')).toHaveCount(0)
+			const appearance = page.getByRole('radiogroup', { name: 'Appearance' })
+			for (const theme of ['Dark', 'Light', 'System']) {
+				await appearance.getByRole('radio', { name: theme }).check()
+				await expect(appearance.getByRole('radio', { name: theme })).toBeChecked()
+				if (theme !== 'System') await expect(page.locator('html')).toHaveAttribute('data-ui-theme', theme.toLowerCase())
+			}
+			await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click()
+		} else {
+			await page.getByRole('button', { name: 'sign out', exact: true }).click()
+		}
 		await expect(form).toBeVisible()
 		await expect(who).toHaveCount(0)
 

@@ -1,3 +1,6 @@
+import { AddIcon, BackIcon } from '@lesomnus/nox/icons/semantic'
+import { ListClock } from '#lib/list-time.js'
+import { PageSkeleton } from './page-skeleton.js'
 /**
  * The admin console: what an operator runs a deployment with.
  *
@@ -46,14 +49,13 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { Transport } from '@connectrpc/connect'
-import { Button, FindBar, FindBarControls, FindBarIcon, FindBarInput, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@lesomnus/nox'
+import { Button, FindBar, FindBarControls, FindBarIcon, FindBarInput } from '@lesomnus/nox'
 
 import { useQuery } from '@lesomnus/payday/react'
 import type { App } from '@lesomnus/payday/react'
 
 import { covers } from '#lib/covers.js'
-import { Broken, Console, Loading, type Tab } from '#lib/console.js'
-import { TableSection } from '#lib/table-section.js'
+import { Broken, Console, type Tab } from '#lib/console.js'
 
 import { MeService } from '#gen/app/me_pb.js'
 
@@ -68,12 +70,12 @@ const directories: Partial<Record<Screen, { label: string; method?: string; read
 	teams: { label: 'teams', method: '/roster.TeamService/List' },
 	groups: { label: 'groups', method: '/roster.GroupService/List' },
 	roles: { label: 'roles', method: '/roster.RoleService/List' },
+	access: { label: 'access', method: '/roster.AccessService/List', readOnly: true },
 	trail: { label: 'trail', method: '/roster.AuditService/List', readOnly: true },
-	you: { label: 'methods', readOnly: true },
 }
 
 function filterKey(screen: Screen, tenant: string | null): string {
-	return screen === 'tenants' || screen === 'you' ? screen : `${screen}/${tenant ?? ''}`
+	return screen === 'tenants' ? screen : `${screen}/${tenant ?? ''}`
 }
 
 export function Page(props: {
@@ -95,13 +97,7 @@ export function Page(props: {
 	const at = useAdminRoute()
 	const search = useAdminSearch()
 
-	// The tenant last selected, so its screens stay reachable from `you` and from
-	// the picker.
-	//
-	// A cache and not state, in `login/at.go`'s sense: every value in it can be
-	// recomputed from the address bar, and dropping it costs a click. What it
-	// buys is that clicking `you` and coming back does not lose the tenant, which
-	// is the one thing a sidebar has to get right.
+	// Keep the last tenant's screens reachable from the tenant picker.
 	const [last, setLast] = useState<string | null>(null)
 	const remembered = useRef(new Map<string, string>())
 	const [adding, setAdding] = useState(false)
@@ -117,7 +113,6 @@ export function Page(props: {
 		setAdding(false)
 	}, [at.at, at.alias, at.who])
 
-	if (me.state === 'pending') return <Loading />
 	if (me.state === 'error') return <Broken at={me.error} onSignOut={props.onSignOut} />
 
 	const held = me.data?.methods ?? []
@@ -172,9 +167,8 @@ export function Page(props: {
 		{ at: 'teams', name: 'teams', ok: picked && mayListTeams },
 		{ at: 'groups', name: 'groups', ok: picked && may('/roster.GroupService/List') },
 		{ at: 'roles', name: 'roles', ok: picked && may('/roster.RoleService/List') },
+		{ at: 'access', name: 'access', ok: picked && may('/roster.AccessService/List') },
 		{ at: 'trail', name: 'trail', ok: picked && may('/roster.AuditService/List') },
-
-		{ at: 'you', name: 'you', ok: true, lead: 'group' },
 	]
 
 	return (
@@ -186,6 +180,7 @@ export function Page(props: {
 			tabs={tabs}
 			at={at.at}
 			onGo={openScreen}
+			profileMenu={{ name: me.data?.name ?? '' }}
 			who={me.data?.alias ?? ''}
 			onSignOut={props.onSignOut}
 			fillContent={at.at === 'tenants' || at.at === 'tenant' || directory !== undefined}
@@ -194,13 +189,10 @@ export function Page(props: {
 					{detail ? (
 						<Button variant="toolbar" className="console-topbar-back" aria-label={backLabel} title={backLabel}
 							onClick={() => openScreen(at.at)}>
-							<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6"
-								strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-								<path d="M19 12H5m6-6-6 6 6 6" />
-							</svg>
+							<BackIcon size={18} />
 						</Button>
 					) : at.at === 'tenant' ? <h1 className="console-overview-title">Tenant settings</h1> : (
-						<FindBar className="console-search">
+						<FindBar className="console-search" data-nox-focus-ring="">
 							<form onSubmit={(event) => event.preventDefault()}>
 								<FindBarControls className="console-search-controls">
 									<FindBarIcon />
@@ -221,53 +213,40 @@ export function Page(props: {
 					{hasActions && <div className="console-topbar-actions" ref={setActionTarget}>
 						{at.at === 'tenants' && <Button type="button" variant="toolbar" className="console-topbar-add" aria-label="Add tenant"
 							aria-haspopup="dialog" title="Add tenant" disabled={!may('/roster.TenantService/Add')} onClick={() => setAdding(true)}>
-							<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5"
-								strokeLinecap="round" aria-hidden="true"><path d="M8 3.5v9m-4.5-4.5h9" /></svg>
+							<AddIcon />
 						</Button>}
 					</div>}
 				</div>
 			}
 		>
-			{at.at === 'tenants' && (
-				<Tenants
-					app={props.tenants}
-					writes={props.writes}
-					may={may}
-					filter={search}
-					adding={adding}
-					onCloseAdd={() => setAdding(false)}
-					{...(props.ungated !== undefined ? { ungated: props.ungated } : {})}
-				/>
-			)}
+			{me.state === 'pending' ? <PageSkeleton at={at.at} detail={detail} titleTarget={detailTitle} actionTarget={actionTarget} /> : <ListClock>
+				{at.at === 'tenants' && (
+					<Tenants
+						app={props.tenants}
+						writes={props.writes}
+						may={may}
+						filter={search}
+						adding={adding}
+						onCloseAdd={() => setAdding(false)}
+						{...(props.ungated !== undefined ? { ungated: props.ungated } : {})}
+					/>
+				)}
 
-			{at.at !== 'tenants' && at.at !== 'you' && alias !== null && (
-				<Chosen
-					app={props.tenants}
-					writes={props.writes}
-					may={may}
-					alias={alias}
-					at={at.at}
-					who={at.who}
-					listControls={{ filter: detail ? remembered.current.get(currentFilter) ?? search : search, actionTarget }}
-					detailTitleTarget={detailTitle}
-					{...(props.ungated !== undefined ? { ungated: props.ungated } : {})}
-				/>
-			)}
+				{at.at !== 'tenants' && alias !== null && (
+					<Chosen
+						app={props.tenants}
+						writes={props.writes}
+						may={may}
+						alias={alias}
+						at={at.at}
+						who={at.who}
+						listControls={{ filter: detail ? remembered.current.get(currentFilter) ?? search : search, actionTarget }}
+						detailTitleTarget={detailTitle}
+						{...(props.ungated !== undefined ? { ungated: props.ungated } : {})}
+					/>
+				)}
 
-			{at.at === 'you' && <AllowedMethods methods={held} filter={search} />}
+			</ListClock>}
 		</Console>
 	)
-}
-
-function AllowedMethods({ methods, filter }: { methods: readonly string[]; filter: string }): React.ReactNode {
-	const term = filter.trim().toLowerCase()
-	const matches = [...new Set(methods)].filter((method) => method.toLowerCase().includes(term))
-	return <TableSection label="Allowed methods">
-		<Table aria-label="Allowed methods">
-			<TableHeader><TableRow><TableHead title="Method patterns available to this credential">method</TableHead></TableRow></TableHeader>
-			<TableBody>{matches.map((method) => <TableRow key={method}><TableCell className="mono">{method}</TableCell></TableRow>)}
-				{matches.length === 0 && <TableRow><TableCell><p className="none">{methods.length === 0 ? 'No allowed methods' : 'No matching methods'}</p></TableCell></TableRow>}
-			</TableBody>
-		</Table>
-	</TableSection>
 }

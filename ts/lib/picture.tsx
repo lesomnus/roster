@@ -159,6 +159,22 @@ export function usePortrait(h: Holder | undefined, px: number, may: (method: str
 	return read?.digest === digest ? read.url : undefined
 }
 
+export function isAppHolder(holder: Holder) {
+	return holder.labels['roster.app'] !== undefined
+}
+
+// Seeded HTTPS addresses resolve to local artwork only in the sandbox.
+const portraits = import.meta.env?.['VITE_SANDBOX'] === undefined ? {} :
+	import.meta.glob<string>('./sandbox-portraits/*.svg', { eager: true, query: '?url', import: 'default' })
+
+export function usePictureSource(holder: Holder, px: number, may: (method: string) => boolean) {
+	const kept = usePortrait(holder, px, may)
+	const url = holder.profile?.picture
+	const prefix = 'https://portraits.contoso.example/'
+	const sample = url?.startsWith(prefix) ? portraits[`./sandbox-portraits/${url.slice(prefix.length)}`] : undefined
+	return kept ?? sample ?? (url || undefined)
+}
+
 /** Picture draws somebody's picture `px` CSS pixels square; 64 unless said. */
 export function Picture(props: {
 	holder: Holder
@@ -174,8 +190,7 @@ export function Picture(props: {
 	const [anchor, setAnchor] = useState<HTMLDivElement | null>(null)
 	const h = props.holder
 	const px = props.px ?? 64
-	const kept = usePortrait(h, px, props.may)
-	const src = kept ?? (h.profile?.picture || undefined)
+	const src = usePictureSource(h, px, props.may)
 	// Whether there is one to take away, which is so whether or not this
 	// caller may see it.
 	const has = src !== undefined || digestOf(h.portraitSmall) !== undefined
@@ -213,7 +228,7 @@ export function Picture(props: {
 	if (props.circle) {
 		const size = { width: px, height: px }
 		return (
-			<div className="profile-picture" ref={setAnchor}>
+			<div className="profile-picture" data-app={isAppHolder(h) || undefined} ref={setAnchor}>
 				{may ? (
 					<Button className="profile-picture-circle" style={size} type="button"
 						aria-label="Change profile photo" disabled={portray.state === 'pending'} onClick={choose}>

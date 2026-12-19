@@ -1,4 +1,7 @@
+import { EraseIcon } from '@lesomnus/nox/icons/semantic'
 import { ActionMenu, Button, Card, CardActions, Checkbox, Dialog, Section, SectionHeading, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, useRangeSelection } from '@lesomnus/nox'
+import { SkeletonRows } from '#lib/table-section.js'
+import { holderLinkSelect } from '#lib/holder-avatar.js'
 import { Choice, ErrorPopover, Form, Input } from '#lib/presentation.js'
 /**
  * One customer's access: the roles, and who each is bound to.
@@ -343,7 +346,7 @@ export function RoleBindings(props: {
 		filters: [{ role: ref(role) }],
 		after,
 		...(props.heading === undefined ? {} : { select: {
-			holder: { alias: true, name: true }, group: { alias: true, name: true }, site: { alias: true }, app: { alias: true },
+			holder: holderLinkSelect, group: { alias: true, name: true }, site: { alias: true }, app: { alias: true },
 		} }),
 	})
 	const groups = useQuery(GroupService.method.list, { filters: [{ tenant: ref(props.tenant) }] })
@@ -425,7 +428,7 @@ export function RoleBindings(props: {
 				{props.entityCell ? props.entityCell(v) : v.group !== undefined ? <GroupName id={v.group.id} /> : <Alias id={v.holder?.id} />}
 			</TableCell>
 			<TableCell>{props.heading !== undefined && v.app !== undefined ? <>App · <Alias id={v.app.id} /></> : <SiteName id={v.site?.id} />}</TableCell>
-			<TableCell className="acts">
+			{!detail && <TableCell className="acts">
 				<Menu label="more for this binding" items={[{
 					label: 'take the role away', danger: true, disabled: !canErase,
 					run: () => {
@@ -433,7 +436,7 @@ export function RoleBindings(props: {
 						void eraseBinding(v.id).catch((error: unknown) => setBad(said(error)))
 					},
 				}]} />
-			</TableCell>
+			</TableCell>}
 		</TableRow>
 	})
 	const fields = <>
@@ -452,8 +455,7 @@ export function RoleBindings(props: {
 	</>
 	if (props.heading !== undefined) {
 		let status: React.ReactNode
-		if (list.pending) status = <p className="loading" role="status">Loading bindings…</p>
-		else if (retry !== undefined) status = <><p className="bad">{said(list.failure?.error)}</p><Button onClick={retry}>Retry</Button></>
+		if (retry !== undefined) status = <><p className="bad">{said(list.failure?.error)}</p><Button onClick={retry}>Retry</Button></>
 		else if (list.onMore !== undefined) status = <Button onClick={list.onMore}>Load more</Button>
 		else if (items.length === 0) status = <p className="none">No bindings</p>
 		return <TableSection fillHeight aria-label={props.heading}>
@@ -462,22 +464,20 @@ export function RoleBindings(props: {
 				<SiteAdd title="Add binding" disabled={!canAdd} submit={grant}>{fields}</SiteAdd>
 				<ActionMenu label="Binding actions" triggerClassName="site-directory-button" items={[{
 					label: 'Erase', danger: true, disabled: !canErase || checked.length === 0,
-					icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
-						strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-						<path d="M3 4.5h10m-8.5 0 .7 8.1a1 1 0 0 0 1 .9h3.6a1 1 0 0 0 1-.9l.7-8.1M6 4.5V3h4v1.5M7 7v4m2-4v4" />
-					</svg>,
+					icon: <EraseIcon />,
 					run: () => setConfirming(true),
 				}]} />
 			</>} />
 			<span hidden id={`${tableId}-select`}>Select binding for</span>
 			<TableScrollArea horizontalScrollbar={false} scrollbarLabel="Scroll bindings">
 				<NoxTable {...selection.getContainerProps()} aria-label="Role bindings" aria-busy={list.pending}>
-					<colgroup><col className="site-directory-select-column" /><col /><col /><col /></colgroup>
+					<colgroup><col className="site-directory-select-column" /><col /><col /></colgroup>
 					<TableHeader><TableRow>
 						<TableHead className="table-select-cell"><Checkbox aria-label="Select all listed bindings" {...selection.getSelectAllProps()} /></TableHead>
-						<TableHead>Entity</TableHead><TableHead>Scope</TableHead><TableHead>Actions</TableHead>
+						<TableHead>Entity</TableHead><TableHead>Scope</TableHead>
 					</TableRow></TableHeader>
-					<TableBody>{rows}{status !== undefined && <TableRow><TableCell colSpan={4}>{status}</TableCell></TableRow>}</TableBody>
+					<TableBody>{rows}{list.pending ? <SkeletonRows columns={2} selectable rows={items.length ? 1 : 6} />
+						: status !== undefined && <TableRow><TableCell colSpan={3}>{status}</TableCell></TableRow>}</TableBody>
 				</NoxTable>
 			</TableScrollArea>
 			<Dialog open={confirming} onClose={closeErase} onClosed={() => setEraseError(null)} dismissible={!erasing}

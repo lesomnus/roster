@@ -23,7 +23,7 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 
 	await page.locator('nav button', { hasText: 'tenants' }).click()
 	await expect(page.getByRole('table', { name: 'Tenant list' })).toBeVisible()
-	await expect(page.getByRole('table', { name: 'Tenant list' }).getByRole('columnheader')).toHaveText(['', 'name', 'date_created'])
+	await expect(page.getByRole('table', { name: 'Tenant list' }).getByRole('columnheader')).toHaveText(['', 'Name', 'Created'])
 	await expect(page.getByRole('link', { name: /\bcontoso$/ })).toBeVisible()
 
 	const topbar = page.locator('.console-topbar')
@@ -76,21 +76,22 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	const domainSettings = page.getByRole('group', { name: 'Tenant domains' })
 	await expect(profile.getByRole('heading', { name: 'Fabrikam', exact: true })).toBeVisible()
 	expect((await domainSettings.boundingBox())!.x).toBeGreaterThan((await profile.boundingBox())!.x)
+	expect((await domainSettings.boundingBox())!.y).toBe((await profile.boundingBox())!.y)
 	const desktop = page.viewportSize()!
 	await page.setViewportSize({ width: 480, height: 800 })
 	expect((await domainSettings.boundingBox())!.y).toBeGreaterThan((await profile.boundingBox())!.y)
 	await page.setViewportSize(desktop)
 	const tenantName = profile.getByRole('textbox', { name: 'name', exact: true })
-	const edits = page.getByRole('group', { name: 'Tenant changes' })
-	const saveTenant = edits.getByRole('button', { name: 'Save', exact: true })
-	await expect(saveTenant).toBeDisabled()
-	await tenantName.fill('Discard this name')
-	await edits.getByRole('button', { name: 'Cancel', exact: true }).click()
-	await expect(tenantName).toHaveValue('Fabrikam')
+	const allowAccountDeletion = page.getByRole('switch', { name: 'Account deletion' })
+	await expect(page.getByRole('checkbox')).toHaveCount(0)
+	await expect(page.getByRole('searchbox')).toHaveCount(0)
+	await expect(page.getByRole('form', { name: 'Tenant settings' }).getByRole('button', { name: /^(Cancel|Save)$/ })).toHaveCount(0)
+	await expect(allowAccountDeletion).not.toBeChecked()
 	await tenantName.fill('Fabrikam Studio')
-	await saveTenant.click()
+	await allowAccountDeletion.click()
+	await expect(allowAccountDeletion).toBeChecked()
+	await expect(allowAccountDeletion).not.toHaveAttribute('aria-busy', 'true')
 	await expect(profile.getByRole('heading', { name: 'Fabrikam Studio', exact: true })).toBeVisible()
-	await expect(saveTenant).toBeDisabled()
 
 	// The place is in the address bar: back leaves the screen and stays in the app,
 	// forward returns, and a reload keeps it.
@@ -100,11 +101,11 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	await expect(page).toHaveURL(/\/tenant\/@fabrikam$/)
 	await page.reload()
 	await expect(head).toHaveText('fabrikam')
+	await expect(allowAccountDeletion).toBeChecked()
 
-	// And the selection survives a screen that is not a tenant's at all, which
-	// is the one thing a sidebar has to get right: `you` is the control plane's,
-	// and coming back must not have lost fabrikam.
-	await page.locator('nav button', { hasText: 'you' }).click()
+	// Returning to the tenant picker keeps the last tenant's screens reachable.
+	await expect(page.getByRole('navigation').getByRole('button', { name: 'you', exact: true })).toHaveCount(0)
+	await page.locator('nav button', { hasText: 'tenants' }).click()
 	await expect(page.locator('.console-brand h1')).toHaveText('roster')
 	await page.locator('nav button', { hasText: 'holders' }).click()
 	await expect(page).toHaveURL(/\/tenant\/@fabrikam\/holder$/)
@@ -116,10 +117,12 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	await expect(page).toHaveURL(/\/tenant\/@fabrikam#hosts$/)
 	await page.goto(new URL('/tenant/@fabrikam/tenant?q=fabrikam#hosts', base).href)
 	await expect(page).toHaveURL(/\/tenant\/@fabrikam\?q=fabrikam#hosts$/)
-	await page.getByRole('searchbox', { name: 'Search hosts' }).fill('')
+	await expect(page.getByRole('searchbox')).toHaveCount(0)
 	await expect(page.getByRole('region', { name: 'Configuration' })).toBeAttached()
 	const hosts = page.getByRole('region', { name: 'Hosts', exact: true })
-	const names = hosts.getByRole('table', { name: 'Host list' })
+	await expect(hosts.getByRole('table')).toHaveCount(0)
+	const hostColumns = await hosts.locator('.card-grid').evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length)
+	await expect(hosts.locator('.card-grid-empty')).toHaveCount(2 * hostColumns)
 	await hosts.getByRole('button', { name: 'Add host', exact: true }).click()
 	const addHost = page.getByRole('dialog', { name: 'Add host', exact: true })
 	await addHost.getByRole('textbox', { name: 'Name', exact: true }).fill('fabrikam.test')
@@ -127,44 +130,46 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	await addHost.getByRole('button', { name: 'Confirm', exact: true }).click()
 	await expect(addHost).toHaveCount(0)
 
-	const row = names.getByRole('row', { name: /fabrikam\.test/ })
-	await expect(row).toContainText('staging')
-	await row.getByRole('button', { name: 'fabrikam.test', exact: true }).click()
+	const host = hosts.getByRole('button', { name: 'fabrikam.test', exact: true })
+	await expect(host.locator('strong')).toHaveText('fabrikam')
+	await expect(host.locator('small')).toHaveText('.test')
+	expect(await host.evaluate((el) => el.clientHeight / el.clientWidth)).toBeGreaterThan(1)
+	await expect(hosts.locator('.card-grid-empty')).toHaveCount(2 * hostColumns - 1)
+	await host.click()
 	const editHost = page.getByRole('dialog', { name: 'Edit fabrikam.test', exact: true })
 	await expect(editHost.getByRole('textbox', { name: 'Name', exact: true })).toHaveCount(0)
+	await expect(editHost.getByRole('textbox', { name: 'Description' })).toHaveValue('staging')
 	await editHost.getByRole('textbox', { name: 'Description' }).fill('production')
 	await editHost.getByRole('button', { name: 'Save', exact: true }).click()
 	await expect(page.locator('dialog[open]')).toHaveCount(0)
-	await expect(row).toContainText('production')
-	const hostSearch = hosts.getByRole('searchbox', { name: 'Search hosts' })
-	await hostSearch.fill('missing-host')
-	await expect(row).toHaveCount(0)
-	await hostSearch.fill('')
-	await expect(row).toBeVisible()
-	await hosts.getByRole('button', { name: 'Host actions' }).click()
-	await page.getByRole('menuitem', { name: 'Host proofs' }).click()
-	await expect(page.getByRole('dialog', { name: 'Host proofs' })).toBeVisible()
+	await expect(hosts.getByRole('checkbox')).toHaveCount(0)
+	await expect(hosts.getByRole('button', { name: 'Host actions' })).toHaveCount(0)
 
 	await page.goto(new URL('/tenant/@fabrikam/connection?q=example', base).href)
-	await expect(page).toHaveURL(/\/tenant\/@fabrikam\?connectionQ=example#connections$/)
+	await expect(page).toHaveURL(/\/tenant\/@fabrikam#connections$/)
 	await expect(page.locator('nav').getByRole('button', { name: 'connections', exact: true })).toHaveCount(0)
-	await expect(hostSearch).toHaveValue('')
 	const connections = page.getByRole('region', { name: 'Connections', exact: true })
-	await expect(connections.getByRole('searchbox', { name: 'Search connections' })).toHaveValue('example')
+	await expect(connections.getByRole('table')).toHaveCount(0)
 	await connections.getByRole('button', { name: 'Add provider', exact: true }).click()
 	const provider = page.getByRole('dialog', { name: 'Add provider', exact: true })
+	await provider.getByRole('button', { name: 'Custom', exact: true }).click()
 	await provider.getByRole('textbox', { name: 'Name', exact: true }).fill('example-oidc')
 	await provider.getByRole('textbox', { name: 'Issuer', exact: true }).fill('https://login.example.test')
 	await provider.getByRole('textbox', { name: 'Client ID', exact: true }).fill('example-client')
 	await provider.getByRole('button', { name: 'Confirm', exact: true }).click()
-	await expect(connections.getByRole('row', { name: /example-oidc/ })).toBeVisible()
+	const connection = connections.getByRole('button', { name: 'example-oidc', exact: true })
+	await expect(connection.locator('.card-grid-label')).toHaveText('example-oidc')
+	expect(await connection.evaluate((el) => el.clientHeight / el.clientWidth)).toBeCloseTo(1)
+	await connection.click()
+	const editConnection = page.getByRole('dialog', { name: 'Edit example-oidc', exact: true })
+	await expect(editConnection.getByRole('textbox', { name: 'Issuer', exact: true })).toHaveValue('https://login.example.test')
+	await expect(editConnection.getByRole('textbox', { name: 'Client ID', exact: true })).toHaveValue('example-client')
+	await editConnection.getByRole('button', { name: 'Cancel', exact: true }).click()
 
 	await page.goto(new URL('/tenant/@fabrikam/maildomain?q=other', base).href)
-	await expect(page).toHaveURL(/\/tenant\/@fabrikam\?mailDomainQ=other#mail-domains$/)
+	await expect(page).toHaveURL(/\/tenant\/@fabrikam#mail-domains$/)
 	await expect(page.locator('nav').getByRole('button', { name: 'mail domains', exact: true })).toHaveCount(0)
 	const domains = page.getByRole('region', { name: 'Mail domains', exact: true })
-	await expect(domains.getByRole('searchbox', { name: 'Search mail domains' })).toHaveValue('other')
-	await expect(connections.getByRole('searchbox', { name: 'Search connections' })).toHaveValue('')
 	await domains.getByRole('button', { name: 'Add mail domain', exact: true }).click()
 	const addDomain = page.getByRole('dialog', { name: 'Add mail domain', exact: true })
 	await addDomain.getByRole('textbox', { name: 'Domain', exact: true }).fill('other.example.test')
@@ -172,7 +177,26 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	await page.getByRole('option', { name: 'example-oidc', exact: true }).click()
 	await addDomain.getByRole('button', { name: 'Confirm', exact: true }).click()
 	await expect(domains.getByRole('row', { name: /other\.example\.test/ })).toContainText('example-oidc')
-	await expect(names.getByRole('row', { name: /other\.example\.test/ })).toHaveCount(0)
+	await expect(hosts.getByRole('button', { name: /other\.example\.test/ })).toHaveCount(0)
+	await expect(page.getByRole('checkbox')).toHaveCount(0)
+	await expect(page.getByRole('searchbox')).toHaveCount(0)
+
+	await host.click()
+	await expect(editHost.getByRole('textbox', { name: 'Description' })).toHaveValue('production')
+	const editFooter = editHost.locator('.card-footer')
+	const eraseHost = editFooter.getByRole('button', { name: 'Erase', exact: true })
+	const saveHost = editFooter.getByRole('button', { name: 'Save', exact: true })
+	expect((await eraseHost.boundingBox())!.x).toBeLessThan((await saveHost.boundingBox())!.x)
+	await editHost.getByRole('textbox', { name: 'Description' }).fill('unsaved description')
+	await eraseHost.click()
+	const eraseConfirm = page.getByRole('dialog', { name: 'Erase fabrikam.test', exact: true })
+	await eraseConfirm.getByRole('button', { name: 'Cancel', exact: true }).click()
+	await expect(eraseConfirm).toHaveCount(0)
+	await expect(editHost.getByRole('textbox', { name: 'Description' })).toHaveValue('unsaved description')
+	await eraseHost.click()
+	await eraseConfirm.getByRole('button', { name: 'Erase', exact: true }).click()
+	await expect(host).toHaveCount(0)
+	await expect(editHost).toHaveCount(0)
 })
 
 // A sign-out that could not clear this browser's copy of what the operator saw
@@ -190,7 +214,14 @@ test('a sign-out that leaves what was seen on this browser says so', async ({ pa
 	await expect.poll(() => kept(page, theirs)).toBeGreaterThan(0)
 
 	await movedOn(page, theirs)
-	await page.getByRole('button', { name: 'sign out' }).click()
+	const profile = page.getByRole('navigation').getByRole('button', { name: /^Profile/ })
+	await profile.click()
+	const signOut = page.getByRole('menuitem', { name: 'Sign out', exact: true })
+	await expect(signOut).toBeVisible()
+	await page.keyboard.press('Escape')
+	await expect(signOut).toBeHidden()
+	await profile.click()
+	await signOut.click()
 
 	await expect(page.getByRole('alert')).toContainText('this browser still holds what you saw here')
 	await expect(page.locator('input[name=password]')).toBeVisible()
@@ -319,13 +350,18 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 	const rows = table.locator('tbody tr').filter({ has: page.getByRole('checkbox', { name: /^Select / }) })
 	await expect(rows).toHaveCount(20)
 	const columns = table.getByRole('columnheader')
-	expect(await columns.allTextContents()).toEqual(['', 'name', 'email.address', 'date_created'])
+	expect(await columns.allTextContents()).toEqual(['', 'Name', 'Email address', 'Created'])
 	const widths = () => columns.evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().width))
-	expect(await widths()).toEqual([44, 208, 320, 184])
+	const available = await scroll.evaluate((el) => el.clientWidth)
+	expect(await widths()).toEqual([44, 208, available - 44 - 208 - 184, 184])
 	const gaps = await columns.evaluateAll((cells) =>
 		cells.slice(1).map((cell, i) => cell.getBoundingClientRect().left - cells[i]!.getBoundingClientRect().right))
 	expect(gaps).toEqual([0, 0, 0])
 	const firstDataRow = rows.first()
+	const created = firstDataRow.locator('time')
+	await expect(created).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}T.*Z$/)
+	await expect(created).toHaveAttribute('title', / UTC$/)
+	await expect(created).not.toHaveText(/^\d{4}-\d{2}-\d{2}$/)
 	const firstCell = firstDataRow.getByRole('cell').first()
 	await expect(firstCell).toHaveCSS('padding-inline-start', '8px')
 	await expect(firstCell).toHaveCSS('padding-inline-end', '4px')
@@ -425,38 +461,31 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 	await expect(back.locator('svg')).toBeVisible()
 	const contact = page.getByRole('group', { name: 'Profile and contact' })
 	const access = page.getByRole('group', { name: 'Sign-in and access' })
-	const emailSection = contact.getByRole('region', { name: 'Identities' })
-	await expect(contact.locator('section.holder-identities + section')).toHaveAttribute('aria-label', 'Teams')
-	const identityCards = emailSection.locator('.holder-identity-card')
-	const addAddress = emailSection.getByRole('button', { name: 'Add identity' })
-	const addIdentity = page.getByRole('dialog', { name: 'Add identity' })
+	const emailSection = contact.getByRole('region', { name: 'Contacts' })
+	const teamsSection = access.getByRole('region', { name: 'Teams', exact: true })
+	await expect(access.locator('.keys + .holder-teams')).toBeVisible()
+	const identityCards = emailSection.locator('.card-grid-card')
+	const addAddress = emailSection.getByRole('button', { name: 'Add email' })
+	const addIdentity = page.getByRole('dialog', { name: 'Add email' })
 	const addressInput = addIdentity.getByRole('textbox', { name: 'Email address' })
 	const addressViewport = emailSection.locator('[data-scroll-area="viewport"]')
 	const expectIdentityGrid = async () => {
-		const { viewportHeight, rowHeight, gap, columns, scrollWidth, width } = await addressViewport.evaluate((viewport) => {
-			const grid = viewport.querySelector('.holder-identities-grid')!
-			const style = getComputedStyle(grid)
-			return {
-				viewportHeight: viewport.getBoundingClientRect().height,
-				rowHeight: grid.firstElementChild!.getBoundingClientRect().height,
-				gap: parseFloat(style.rowGap),
-				columns: style.gridTemplateColumns.split(' ').length,
-				scrollWidth: viewport.scrollWidth,
-				width: viewport.clientWidth,
-			}
+		const visibleRows = await addressViewport.evaluate(viewport => {
+			const grid = viewport.querySelector('.card-grid')!
+			const gap = parseFloat(getComputedStyle(grid).rowGap)
+			return (viewport.clientHeight - 2 * gap) / grid.firstElementChild!.getBoundingClientRect().height
 		})
-		expect((viewportHeight - gap) / rowHeight).toBeCloseTo(1.75)
-		expect(columns).toBe(3)
-		expect(scrollWidth).toBe(width)
+		expect(visibleRows).toBeCloseTo(2.35, 1)
+		expect(await addressViewport.evaluate(el => getComputedStyle(el.querySelector('.card-grid')!).gridTemplateColumns.split(' ').length)).toBe(3)
 	}
-	await expect(emailSection.getByRole('heading', { name: 'Identities' })).toBeVisible()
+	await expect(emailSection.getByRole('heading', { name: 'Contacts' })).toBeVisible()
 	await expect(identityCards).toHaveCount(20)
 	await expect(addAddress).toHaveText('')
 	await expect(addAddress.locator('svg')).toBeVisible()
-	await expect(emailSection.getByRole('scrollbar', { name: 'Scroll identities' })).toBeAttached()
+	await expect(emailSection.getByRole('scrollbar', { name: 'Scroll contacts' })).toBeAttached()
 	await expectIdentityGrid()
 	await identityCards.first().click()
-	const identityDetails = page.getByRole('dialog', { name: 'Identity details' })
+	const identityDetails = page.getByRole('dialog', { name: 'Contact details' })
 	await expect(identityDetails.getByText('Email', { exact: true })).toBeVisible()
 	await identityDetails.getByRole('button', { name: 'Close', exact: true }).click()
 	await expect(identityDetails).toHaveCount(0)
@@ -573,8 +602,8 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 	const accessBox = (await access.boundingBox())!
 	expect(accessBox.x - contactBox.x - contactBox.width).toBeCloseTo(4)
 	expect(accessBox.y).toBe(contactBox.y)
-	const keysBox = (await keys.boundingBox())!
-	expect(keysBox.y + keysBox.height).toBeCloseTo(contactBox.y + contactBox.height)
+	const teamsBox = (await teamsSection.boundingBox())!
+	expect(teamsBox.y + teamsBox.height).toBeCloseTo(contactBox.y + contactBox.height)
 	const detailViewport = page.locator('.holder-detail-viewport')
 	const detailLayout = page.locator('.holder-detail-scroll').locator('..')
 	const layoutBox = (await detailLayout.boundingBox())!
@@ -974,9 +1003,9 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 	await scroll.evaluate((area) => { area.scrollTop = 200 })
 	expect(await scroll.evaluate((area) => area.scrollTop)).toBeGreaterThan(0)
 	await Promise.all([
-		expect.poll(() => rows.first().evaluate((row) => {
-			const animations = row.getAnimations() as { effect: { getKeyframes(): { transform?: string }[] } | null }[]
-			return animations.some(({ effect }) => effect?.getKeyframes()[0]?.transform === 'translateY(-100%)')
+		expect.poll(() => table.locator('tbody').evaluate((body) => {
+			const animations = body.getAnimations() as { effect: { getKeyframes(): { transform?: string }[] } | null }[]
+			return animations.some(({ effect }) => effect?.getKeyframes()[0]?.transform?.startsWith('translateY(-'))
 		}), { intervals: [16], timeout: 5000 }).toBe(true),
 		confirm.click(),
 	])
@@ -1023,7 +1052,7 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 	await expect(methodCells).toHaveCount(9)
 	await expect(methodCells.first()).toHaveAccessibleName('PW Last changed Never')
 	await expect(emptyCells).toHaveCount(3)
-	await expect(emptyCells.first()).toHaveCSS('border-radius', '10px')
+	await expect(emptyCells.first()).toHaveCSS('border-radius', '2px')
 	const [emptyShade, cardShade] = await signInMethods.evaluate((element) => {
 		const view = element.ownerDocument.defaultView!
 		const canvas = element.ownerDocument.createElement('canvas').getContext('2d')!
@@ -1069,9 +1098,9 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 	expect((await methodsViewport.boundingBox())!.y).toBeCloseTo(methodsBounds.y)
 	const keysViewport = keys.locator('.keys-table-viewport')
 	const keyScrollbar = keys.getByRole('scrollbar', { name: 'Scroll API keys', exact: true })
-	const populatedKeysBox = (await keys.boundingBox())!
+	const populatedTeamsBox = (await teamsSection.boundingBox())!
 	const populatedContactBox = (await contact.boundingBox())!
-	expect(populatedKeysBox.y + populatedKeysBox.height).toBeCloseTo(populatedContactBox.y + populatedContactBox.height)
+	expect(populatedTeamsBox.y + populatedTeamsBox.height).toBeCloseTo(populatedContactBox.y + populatedContactBox.height)
 	await expect(keyScrollbar).toHaveCount(1)
 	await expect(keysTable.getByRole('checkbox', { name: 'Select all API keys' })).toBeEnabled()
 	const firstKey = keysTable.getByRole('checkbox', { name: 'Select API key key-1', exact: true })
@@ -1125,17 +1154,15 @@ test('profile tables preserve existing entries and save new entries with the pro
 		await route.continue()
 	})
 	const loading = page.getByRole('region', { name: 'Holder details' })
-	const tableNames = ['Accounts elsewhere', 'Links'] as const
-	const loadingHeights = new Map<string, number>()
+	const accountCards = page.getByRole('region', { name: 'Accounts elsewhere', exact: true })
+	const linkCards = page.getByRole('region', { name: 'Links', exact: true })
+	const loadingHeights = new Map<typeof accountCards, number>()
 	try {
 		await page.goto(new URL('/tenant/@contoso/holder/zoned-person', base).href)
 		await expect(loading).toHaveAttribute('aria-busy', 'true')
-		for (const title of tableNames) {
-			const table = loading.getByRole('table', { name: title, exact: true })
-			await expect(table.getByRole('columnheader', { name: 'URL', exact: true })).toBeVisible()
-			await expect(table.locator('tbody [data-skeleton="placeholder"]')).toBeVisible()
-			const frame = loading.locator('.holder-profile-list-scroll').filter({ has: page.getByRole('table', { name: title, exact: true }) })
-			loadingHeights.set(title, (await frame.boundingBox())!.height)
+		for (const section of [accountCards, linkCards]) {
+			await expect(section.locator('.card-grid [data-skeleton="placeholder"]').first()).toBeVisible()
+			loadingHeights.set(section, (await section.boundingBox())!.height)
 		}
 		await expect(loading.getByRole('button', { name: 'Add account', exact: true })).toBeDisabled()
 		await expect(loading.getByRole('button', { name: 'Add link', exact: true })).toBeDisabled()
@@ -1147,45 +1174,16 @@ test('profile tables preserve existing entries and save new entries with the pro
 	const displayName = profile.getByRole('textbox', { name: 'display name' })
 	await expect(displayName).toHaveValue('Zoned person')
 	await expect(profile.getByRole('combobox', { name: 'Time zone', exact: true })).toHaveText(/Asia\/Seoul/)
-	const accountsTable = page.getByRole('table', { name: 'Accounts elsewhere', exact: true })
-	const linksTable = page.getByRole('table', { name: 'Links', exact: true })
-	const profileLabel = profile.locator('label').filter({ hasText: 'display name' })
-	const profileSectionBox = (await page.locator('section.profile').boundingBox())!
-	for (const [table, title] of [[accountsTable, 'Accounts elsewhere'], [linksTable, 'Links']] as const) {
-		const heading = page.getByRole('heading', { name: title }).getByText(title, { exact: true })
-		expect((await heading.boundingBox())!.x).toBeCloseTo((await profileLabel.boundingBox())!.x)
-		for (const property of ['font-family', 'font-size', 'font-weight', 'color']) {
-			await expect(heading).toHaveCSS(property, await profileLabel.evaluate((label, key) => getComputedStyle(label).getPropertyValue(key), property))
-		}
-		const tableBox = (await table.boundingBox())!
-		expect(tableBox.x).toBeCloseTo(profileSectionBox.x)
-		expect(tableBox.width).toBeCloseTo(profileSectionBox.width)
-		const frame = page.locator('.holder-profile-list-scroll').filter({ has: table })
-		expect((await frame.boundingBox())!.height).toBeCloseTo(loadingHeights.get(title)!)
-		const row = table.getByRole('row').nth(1)
-		const rowBox = (await row.boundingBox())!
-		expect(rowBox.x).toBeCloseTo(tableBox.x)
-		expect(rowBox.width).toBeCloseTo(tableBox.width)
-		const cells = row.getByRole('cell')
-		const firstCell = (await cells.first().boundingBox())!
-		const lastCell = (await cells.last().boundingBox())!
-		expect(firstCell.x).toBeCloseTo(tableBox.x)
-		expect(lastCell.x + lastCell.width).toBeCloseTo(tableBox.x + tableBox.width)
-		const contentWidth = lastCell.x + lastCell.width - firstCell.x
-		if (title === 'Accounts elsewhere') expect(lastCell.width / contentWidth).toBeCloseTo(0.5)
-		else expect(firstCell.width / contentWidth).toBeCloseTo(0.35)
-		await expect(cells.first()).toHaveCSS('padding-inline-start', '8px')
-		await expect(cells.last()).toHaveCSS('padding-inline-end', '8px')
-		const idleBackground = await row.evaluate((element) => getComputedStyle(element).getPropertyValue('background-color'))
-		for (const x of [1, rowBox.width - 1]) {
-			await row.hover({ position: { x, y: rowBox.height / 2 } })
-			await expect(row).toHaveCSS('--nox-table-row-hovered', '1')
-			await expect(row).not.toHaveCSS('background-color', idleBackground)
-		}
+	for (const section of [accountCards, linkCards]) {
+		expect((await section.boundingBox())!.height).toBeCloseTo(loadingHeights.get(section)!)
+		await expect(section.getByRole('heading')).toBeVisible()
+		await expect(section.getByRole('table')).toHaveCount(0)
 	}
-	await expect(linksTable.getByRole('button', { name: 'Edit link Blog', exact: true })).toBeVisible()
-	await expect(accountsTable.getByRole('cell', { name: '@zoned:example.org' })).toBeVisible()
-	const out = linksTable.getByRole('link', { name: 'https://zoned.example/blog' })
+	await expect(accountCards.getByRole('link')).toHaveCount(0)
+	await expect(accountCards).not.toContainText('https://')
+	await expect(linkCards.getByRole('button', { name: 'Edit link Blog', exact: true })).toBeVisible()
+	await expect(accountCards.getByText('@zoned:example.org')).toBeVisible()
+	const out = linkCards.getByRole('link', { name: 'https://zoned.example/blog' })
 	await expect(out).toHaveAttribute('href', 'https://zoned.example/blog')
 	await expect(out).toHaveAttribute('rel', 'noopener noreferrer nofollow')
 	await expect(out).toHaveAttribute('target', '_blank')
@@ -1200,19 +1198,15 @@ test('profile tables preserve existing entries and save new entries with the pro
 	const addAccount = page.getByRole('button', { name: 'Add account', exact: true })
 	await addAccount.click()
 	const account = page.getByRole('dialog', { name: 'Add account', includeHidden: true })
+	await account.getByRole('button', { name: 'Custom' }).click()
 	await expect(account.getByRole('textbox', { name: 'Service' })).toBeFocused()
 	await account.getByRole('textbox', { name: 'Service' }).fill('Mastodon')
 	await expect(account.getByRole('button', { name: 'Confirm' })).toBeDisabled()
 	await account.getByRole('textbox', { name: 'Handle' }).fill('@zoned@social.example')
 	await account.getByRole('button', { name: 'Confirm' }).click()
 	await expect(account).toHaveCount(0)
-	await expect(accountsTable.getByRole('cell', { name: '@zoned@social.example' })).toBeVisible()
-	const viewport = page.locator('.holder-profile-list-scroll').filter({ has: accountsTable }).locator('[data-scroll-area="viewport"]')
-	const viewportHeight = (await viewport.boundingBox())!.height
-	const headerHeight = (await accountsTable.locator('thead').boundingBox())!.height
-	const rowHeight = (await accountsTable.locator('tbody tr').first().boundingBox())!.height
-	expect(viewportHeight).toBeGreaterThan(headerHeight + 2 * rowHeight)
-	expect(viewportHeight).toBeLessThan(headerHeight + 3 * rowHeight)
+	await expect(accountCards.getByText('@zoned@social.example')).toBeVisible()
+	await expect(accountCards.locator('.card-grid-card')).toHaveCount(3)
 	await expect(save).toBeEnabled()
 
 	const addLink = page.getByRole('button', { name: 'Add link', exact: true })
@@ -1227,12 +1221,12 @@ test('profile tables preserve existing entries and save new entries with the pro
 	await link.getByRole('textbox', { name: 'URL' }).fill('https://zoned.example/work')
 	await link.getByRole('button', { name: 'Confirm' }).click()
 	await expect(link).toHaveCount(0)
-	await linksTable.getByRole('button', { name: 'Edit link Portfolio' }).click()
+	await linkCards.getByRole('button', { name: 'Edit link Portfolio' }).click()
 	const edit = page.getByRole('dialog', { name: 'Edit link', includeHidden: true })
 	await edit.getByRole('textbox', { name: 'Name' }).fill('Work samples')
 	await edit.getByRole('button', { name: 'Confirm' }).click()
 	await expect(edit).toHaveCount(0)
-	await expect(linksTable.getByRole('button', { name: 'Edit link Work samples', exact: true })).toBeVisible()
+	await expect(linkCards.getByRole('button', { name: 'Edit link Work samples', exact: true })).toBeVisible()
 
 	await displayName.fill('Zoned again')
 	await expect(displayName).toHaveValue('Zoned again')
@@ -1279,8 +1273,8 @@ test.describe('holder regional preferences', () => {
 		const profile = page.locator('form.profile')
 		const locale = profile.getByRole('combobox', { name: 'Locale', exact: true })
 		const zone = profile.getByRole('combobox', { name: 'Time zone', exact: true })
-		await expect(locale).toHaveText('fr-FR')
-		await expect(zone).toHaveText('Asia/Seoul')
+		await expect(locale).toHaveText('🇫🇷fr-FR')
+		await expect(zone).toHaveText('🇰🇷Asia/Seoul')
 		expect((await locale.boundingBox())!.y).toBe((await zone.boundingBox())!.y)
 
 		const detailViewport = page.locator('.holder-detail-viewport')
@@ -1335,7 +1329,7 @@ test.describe('holder regional preferences', () => {
 		await expect(menu.getByRole('scrollbar')).toHaveCount(0)
 		await expectMatchingInsets(menu)
 		await menu.getByRole('option', { name: /^ja-JP/ }).click()
-		await expect(locale).toHaveText('ja-JP')
+		await expect(locale).toHaveText('🇯🇵ja-JP')
 
 		await zone.click()
 		const zones = page.getByRole('group', { name: 'Time zone choices', exact: true })
@@ -1349,13 +1343,13 @@ test.describe('holder regional preferences', () => {
 		await suggestedZones.getByRole('button', { name: /Asia\/Tokyo.*From locale/ }).click()
 		await expect(zones).toHaveCount(0)
 		await expect(zone).toBeFocused()
-		await expect(zone).toHaveText('Asia/Tokyo')
+		await expect(zone).toHaveText('🇯🇵Asia/Tokyo')
 
 		await locale.click()
 		await expect(results).toBeHidden()
 		await search.fill('en-GB-x-roster')
 		await menu.getByRole('option', { name: 'Use “en-GB-x-roster”', exact: true }).click()
-		await expect(locale).toHaveText('en-GB-x-roster')
+		await expect(locale).toHaveText('🇬🇧en-GB-x-roster')
 		await zone.click()
 		await expect(zones.locator('.setting-options')).toBeHidden()
 		await zoneSearch.fill('Etc/GMT+9')
@@ -1366,12 +1360,12 @@ test.describe('holder regional preferences', () => {
 		await page.getByRole('group', { name: 'Profile changes' }).getByRole('button', { name: 'Save' }).click()
 		await expect(page.getByRole('group', { name: 'Profile changes' }).getByRole('button', { name: 'Save' })).toBeDisabled()
 		await page.reload()
-		await expect(locale).toHaveText('en-GB-x-roster')
+		await expect(locale).toHaveText('🇬🇧en-GB-x-roster')
 		await expect(zone).toHaveText('Etc/GMT+9')
 	})
 })
 
-test('group and team details slide with their top bar and keep the list filter', async ({ page }) => {
+test('group and team details transition below a fixed top bar and keep the list filter', async ({ page }) => {
 	test.setTimeout(60_000)
 	await page.emulateMedia({ reducedMotion: 'no-preference' })
 	await page.goto(base)
@@ -1399,15 +1393,15 @@ test('group and team details slide with their top bar and keep the list filter',
 	await root.evaluate((element) => {
 		element.addEventListener('animationstart', (event: unknown) => {
 			const { animationName, pseudoElement } = event as { animationName: string; pseudoElement: string }
-			if (animationName !== 'console-detail-enter') return
-			const part = pseudoElement === '::view-transition-new(console-detail-topbar)' ? 'topbar' : 'screen'
-			const direction = element.matches(':active-view-transition-type(detail-back)') ? 'back' : 'forward'
+			if (animationName !== 'nox-page-enter') return
+			const part = pseudoElement === '::view-transition-new(nox-page-console)' ? 'screen' : 'other'
+			const direction = element.matches(':active-view-transition-type(nox-back)') ? 'back' : 'forward'
 			element.setAttribute(`data-detail-slide-${part}`, direction)
 		})
 	})
 	const expectSlide = async (direction: 'forward' | 'back') => {
 		await expect(root).toHaveAttribute('data-detail-slide-screen', direction)
-		await expect(root).toHaveAttribute('data-detail-slide-topbar', direction)
+		await expect(root).not.toHaveAttribute('data-detail-slide-other')
 	}
 	const topbar = page.locator('.console-topbar')
 	const groupSearch = topbar.getByRole('searchbox', { name: 'Search groups' })
@@ -1428,8 +1422,8 @@ test('group and team details slide with their top bar and keep the list filter',
 			headers.map((header) => ({ field: header.textContent, width: header.getBoundingClientRect().width })))
 		return {
 			...gaps,
-			descriptionWidth: columns.find(({ field }) => field === 'desc')!.width,
-			fixedWidths: columns.filter(({ field }) => field !== 'desc').map(({ width }) => width),
+			descriptionWidth: columns.find(({ field }) => field === 'Description')!.width,
+			fixedWidths: columns.filter(({ field }) => field !== 'Description').map(({ width }) => width),
 		}
 	}
 	const viewport = page.viewportSize()!
@@ -1449,7 +1443,7 @@ test('group and team details slide with their top bar and keep the list filter',
 	await expect(topbar.getByRole('heading', { name: 'Slide Group' })).toBeVisible()
 	const members = page.getByRole('table', { name: 'Group member list' })
 	await expect(members.getByRole('link', { name: 'Slide Member slide-member' })).toHaveAttribute('href', /\/holder\/slide-member$/)
-	await expect(members.getByRole('columnheader', { name: 'joined' })).toBeVisible()
+	await expect(members.getByRole('columnheader', { name: 'Joined' })).toBeVisible()
 
 	await topbar.getByRole('button', { name: 'Add member', exact: true }).click()
 	const add = page.getByRole('dialog', { name: 'Add member' })
@@ -1462,8 +1456,8 @@ test('group and team details slide with their top bar and keep the list filter',
 	await expect(candidate).toBeVisible()
 	await members.getByRole('checkbox', { name: 'Select slide-candidate' }).check()
 	await topbar.getByRole('button', { name: 'Group member actions' }).click()
-	await page.getByRole('menuitem', { name: 'Remove from group' }).click()
-	await page.getByRole('dialog', { name: 'Remove from group Slide Candidate' }).getByRole('button', { name: 'Remove from group' }).click()
+	await page.getByRole('menuitem', { name: 'Erase' }).click()
+	await page.getByRole('dialog', { name: 'Erase Slide Candidate' }).getByRole('button', { name: 'Erase' }).click()
 	await expect(candidate).toHaveCount(0)
 
 	await topbar.getByRole('button', { name: 'Back to groups' }).click()
@@ -1513,7 +1507,31 @@ test('site resource names open their team, group and role details', async ({ pag
 	await post('BindingService/Add', { role: { id: role.id }, site: scope.site, holder: { id: holder.id } })
 	await post('BindingService/Add', { role: { id: role.id }, site: scope.site, group: { id: group.id } })
 	const sitePage = new URL('/tenant/@contoso/site/resource-links', base)
-	await page.goto(sitePage.href)
+	let releaseSite!: () => void
+	const pendingSite = new Promise<void>(resolve => { releaseSite = resolve })
+	await page.route('**/roster.SiteService/List', async route => {
+		await pendingSite
+		await route.continue()
+	}, { times: 1 })
+	const loading = page.locator('.site-detail-columns[aria-busy=true]')
+	const tableOffsets = () => page.locator('.site-detail-columns .site-directory').evaluateAll(sections =>
+		sections.map(section => section.querySelector('thead')!.getBoundingClientRect().top - section.getBoundingClientRect().top))
+	let pendingOffsets: number[]
+	try {
+		await page.goto(sitePage.href)
+		await expect(loading.getByRole('heading')).toHaveText(['Teams', 'Groups', 'Roles', 'Members'])
+		await expect(loading.locator('table[aria-busy=true]')).toHaveCount(4)
+		await expect(loading.locator('[data-skeleton="placeholder"]').first()).toBeVisible()
+		await expect(loading.getByRole('button', { name: 'Add', exact: true }).first()).toBeDisabled()
+		await expect(loading.locator('.site-teams th')).toHaveText(['', 'Team'])
+		pendingOffsets = await tableOffsets()
+	} finally {
+		releaseSite()
+	}
+	await expect(loading).toHaveCount(0)
+	await expect(page.locator('.site-directory table[aria-busy=false]')).toHaveCount(4)
+	expect(await tableOffsets()).toEqual(pendingOffsets)
+	await expect(page.getByRole('table', { name: 'Site teams' }).getByRole('columnheader')).toHaveText(['', 'Team'])
 
 	const heading = page.locator('.console-topbar').getByRole('heading')
 	for (const [table, name, resource] of [
@@ -1542,7 +1560,7 @@ test('site resource names open their team, group and role details', async ({ pag
 			await expect(methods).not.toHaveCSS('background-color', pageBackground)
 			await expect(bindings).not.toHaveCSS('background-color', pageBackground)
 			const methodTable = methods.getByRole('table', { name: 'Role methods' })
-			await expect(methodTable.getByRole('columnheader')).toHaveText(['', 'Method', 'Actions'])
+			await expect(methodTable.getByRole('columnheader')).toHaveText(['', 'Method'])
 			const selectAllMethods = methodTable.getByRole('columnheader').first().getByRole('checkbox', { name: 'Select all listed methods' })
 			await expect(selectAllMethods).toBeVisible()
 			await expect(methodTable.getByRole('cell', { name: '/roster.HolderService/Get', exact: true })).toBeVisible()
@@ -1559,7 +1577,7 @@ test('site resource names open their team, group and role details', async ({ pag
 			await expect(page).toHaveURL(/\/tenant\/@contoso\/group\/[\da-f-]+$/)
 			await expect(heading).toHaveText('Linked Group')
 			await page.goBack()
-			await expect(bindingTable.getByRole('columnheader')).toHaveText(['', 'Entity', 'Scope', 'Actions'])
+			await expect(bindingTable.getByRole('columnheader')).toHaveText(['', 'Entity', 'Scope'])
 			const selectAllBindings = bindingTable.getByRole('columnheader').first().getByRole('checkbox', { name: 'Select all listed bindings' })
 			await expect(selectAllBindings).toBeVisible()
 			const addBinding = bindings.getByRole('button', { name: 'Add binding', exact: true })
@@ -1591,9 +1609,9 @@ test('site resource names open their team, group and role details', async ({ pag
 			for (const method of addedMethods) await methodTable.getByRole('checkbox', { name: `Select ${method}`, exact: true }).check()
 			await expect(selectAllMethods).toBeChecked({ indeterminate: true })
 			await methodActions.click()
-			await page.getByRole('menuitem', { name: 'Remove', exact: true }).click()
-			const removeMethods = page.getByRole('dialog', { name: 'Remove methods', exact: true })
-			await removeMethods.getByRole('button', { name: 'Remove', exact: true }).click()
+			await page.getByRole('menuitem', { name: 'Erase', exact: true }).click()
+			const removeMethods = page.getByRole('dialog', { name: 'Erase methods', exact: true })
+			await removeMethods.getByRole('button', { name: 'Erase', exact: true }).click()
 			await expect(removeMethods).toHaveCount(0)
 			for (const method of addedMethods) await expect(methodTable.getByRole('cell', { name: method, exact: true })).toHaveCount(0)
 			await expect(methodTable.getByRole('cell', { name: '/roster.HolderService/Get', exact: true })).toBeVisible()

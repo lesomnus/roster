@@ -4,16 +4,21 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"time"
 
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/lesomnus/payday/audit"
+	"github.com/lesomnus/payday/auth/authsession"
+	"github.com/lesomnus/payday/pdid"
 	"github.com/lesomnus/roster/cmd"
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/core"
 	"github.com/lesomnus/roster/server/keys"
+	"github.com/lesomnus/roster/server/session"
 	"github.com/lesomnus/roster/server/vouch"
 )
 
@@ -117,6 +122,9 @@ func seedExamples(ctx context.Context, s *cmd.Server, v cmd.Seeded) error {
 		},
 	} {
 		row.Tenant = tenant
+		if row.Profile != nil {
+			row.Profile.SetPicture("https://portraits.contoso.example/" + row.Alias + ".svg")
+		}
 		holder, err := s.Ungated.Holder().Add(ctx, row.Build())
 		if err != nil {
 			return fmt.Errorf("seed example holder %q: %w", row.Alias, err)
@@ -129,6 +137,7 @@ func seedExamples(ctx context.Context, s *cmd.Server, v cmd.Seeded) error {
 		{Holder: admin, Address: "ops@contoso.example"},
 		{Holder: holders["erin"], Address: "erin@contoso.example", DateVerified: daysAgo(65)},
 		{Holder: holders["erin"], Address: "erin.backup@contoso.example"},
+		{Holder: holders["erin"], Address: "erin.cho@ops.contoso.example", DateVerified: daysAgo(12)},
 		{Holder: holders["mira"], Address: "mira@contoso.example", DateVerified: daysAgo(60)},
 		{Holder: holders["nora"], Address: "nora@contoso.example", DateVerified: daysAgo(40)},
 		{Holder: holders["owen"], Address: "owen@contoso.example", DateVerified: daysAgo(150)},
@@ -136,6 +145,20 @@ func seedExamples(ctx context.Context, s *cmd.Server, v cmd.Seeded) error {
 	} {
 		if _, err := s.Ungated.Email().Add(ctx, row.Build()); err != nil {
 			return fmt.Errorf("seed example address %q: %w", row.Address, err)
+		}
+	}
+
+	// Seed both DNS proof states for the Hosts cards.
+	for _, row := range []app.HostAddRequest_builder{
+		{Name: "login.contoso.example", Desc: "Employee sign-in", DateCreated: daysAgo(3), DateProved: daysAgo(3)},
+		{Name: "ops.seoul.contoso.example", Desc: "Seoul operations", DateCreated: daysAgo(8), DateProved: daysAgo(8)},
+		{Name: "preview.contoso.example", Desc: "Preview environment", DateCreated: daysAgo(10)},
+		{Name: "docs.contoso.example", Desc: "Staff documentation", DateCreated: daysAgo(20), DateProved: daysAgo(20)},
+		{Name: "partners.contoso.example", Desc: "Partner workspace", DateCreated: daysAgo(35)},
+	} {
+		row.Tenant = tenant
+		if _, err := s.Ungated.Host().Add(ctx, row.Build()); err != nil {
+			return fmt.Errorf("seed example host %q: %w", row.Name, err)
 		}
 	}
 
@@ -157,6 +180,11 @@ func seedExamples(ctx context.Context, s *cmd.Server, v cmd.Seeded) error {
 			Name: "google", Desc: "Contractor sign-in",
 			Issuer: "https://accounts.google.com", ClientId: "contoso-sandbox-google", Scopes: []string{"email"},
 			SecretRef: "env:SANDBOX_GOOGLE_SECRET", DateCreated: daysAgo(30),
+		},
+		{
+			Name: "partner-sso", Desc: "Partner directory",
+			Issuer: "https://northwind.example", ClientId: "contoso-sandbox-partners", Scopes: []string{"email"},
+			DateCreated: daysAgo(12),
 		},
 	} {
 		row.Tenant = tenant
@@ -202,10 +230,99 @@ func seedExamples(ctx context.Context, s *cmd.Server, v cmd.Seeded) error {
 	if err := seedExampleCredentials(ctx, s, holders["erin"], holders["nora"], now); err != nil {
 		return err
 	}
-	if err := seedExampleKeys(ctx, s.Ungated, tenant, admin, holders["inventory-bot"], now); err != nil {
+	if err := seedExampleKeys(ctx, s.Ungated, tenant, admin, holders, now); err != nil {
+		return err
+	}
+	holders["admin"] = admin
+	if err := seedExamplePeople(ctx, s, v.Tenant.String(), holders, now); err != nil {
 		return err
 	}
 	return seedExampleApps(ctx, s, tenant, admin, holders)
+}
+
+func seedExamplePeople(ctx context.Context, s *cmd.Server, tenant string, people map[string]*app.HolderRef, now time.Time) error {
+	for _, row := range []struct{ person, kind, number string }{
+		{"admin", "work", "+1 202 555 0100"},
+		{"erin", "work", "+1 202 555 0142"},
+		{"erin", "mobile", "+1 202 555 0143"},
+		{"erin", "home", "+1 202 555 0144"},
+		{"erin", "fax", "+1 202 555 0100"},
+		{"mira", "mobile", "+1 202 555 0185"},
+		{"mira", "work", "+1 202 555 0100 ext. 18"},
+		{"nora", "work", "+1 202 555 0130"},
+		{"jules", "mobile", "+1 202 555 0159"},
+		{"noah", "work", "Extension 241"},
+	} {
+		if _, err := s.Ungated.Phone().Add(ctx, app.PhoneAddRequest_builder{
+			Holder: people[row.person], Kind: row.kind, Number: row.number,
+		}.Build()); err != nil {
+			return fmt.Errorf("seed %s phone for %s: %w", row.kind, row.person, err)
+		}
+	}
+	for _, row := range []struct{ from, to, relationship string }{
+		{"erin", "mira", "reports to"},
+		{"nora", "erin", "reports to"},
+		{"jules", "erin", "works with"},
+		{"erin", "noah", "mentors"},
+		{"erin", "admin", "escalates to"},
+		{"mira", "admin", "reports to"},
+		{"nora", "jules", "works with"},
+	} {
+		if _, err := s.Ungated.Relation().Add(ctx, app.RelationAddRequest_builder{
+			Holder: people[row.from], Other: people[row.to], Labels: map[string]string{"relationship": row.relationship},
+		}.Build()); err != nil {
+			return fmt.Errorf("seed relation from %s to %s: %w", row.from, row.to, err)
+		}
+	}
+	for _, row := range []struct{ person, code, pin string }{
+		{"erin", "EXAMPLE-024", "584293"},
+		{"mira", "EXAMPLE-018", "812745"},
+		{"admin", "EXAMPLE-001", "395286"},
+	} {
+		badge, err := s.Ungated.Badge().Enrol(ctx, app.BadgeEnrolRequest_builder{
+			Holder: people[row.person], Code: row.code, Pin: row.pin,
+		}.Build())
+		if err != nil {
+			return fmt.Errorf("seed badge for %s: %w", row.person, err)
+		}
+		if row.person == "mira" {
+			if _, err := s.Ungated.Badge().Patch(ctx, app.BadgePatchRequest_builder{
+				Ref: app.BadgeRef_builder{Id: badge.GetId()}.Build(), DateUpdated: badge.GetDateUpdated(),
+				Failures: proto.Int32(core.BadgeFailures), DateLocked: timestamppb.Now(),
+			}.Build()); err != nil {
+				return fmt.Errorf("seed locked badge: %w", err)
+			}
+		}
+	}
+
+	store := session.New(s.Ent, audit.Contents{})
+	for _, row := range []struct {
+		person             string
+		age, idle, expires time.Duration
+	}{
+		{"admin", 20 * time.Minute, time.Hour, 8 * time.Hour},
+		{"erin", 0, time.Hour, 8 * time.Hour},
+		{"erin", 45 * time.Minute, 15 * time.Minute, 2 * time.Hour},
+		{"erin", 6 * time.Hour, 0, 48 * time.Hour},
+		{"mira", 2 * time.Hour, 30 * time.Minute, 6 * time.Hour},
+		{"mira", 5 * time.Minute, 2 * time.Hour, 24 * time.Hour},
+		{"nora", 12 * time.Minute, 45 * time.Minute, 4 * time.Hour},
+	} {
+		who, err := pdid.From(people[row.person].GetId())
+		if err != nil {
+			return err
+		}
+		// Discard the cookie. Only the session clocks are used by the examples.
+		v := authsession.Session{Id: who.String(), TenantId: tenant, Key: rand.Text(),
+			DateAuthenticated: now.Add(-row.age), Expires: now.Add(row.expires)}
+		if row.idle > 0 {
+			v.Idle = now.Add(row.idle)
+		}
+		if err := store.Put(ctx, v); err != nil {
+			return fmt.Errorf("seed session for %s: %w", row.person, err)
+		}
+	}
+	return nil
 }
 
 func seedExampleTeams(ctx context.Context, s app.Server, tenant *app.TenantRef, site *app.SiteRef, holders map[string]*app.HolderRef) error {
@@ -366,7 +483,8 @@ func seedExampleApps(ctx context.Context, s *cmd.Server, at *app.TenantRef, admi
 	} {
 		holder, err := s.Ungated.Holder().Add(ctx, app.HolderAddRequest_builder{
 			Tenant: at, Alias: example.alias, Name: example.name,
-			Labels: map[string]string{app.LabelApp: example.alias},
+			Labels:  map[string]string{app.LabelApp: example.alias},
+			Profile: app.Profile_builder{Picture: "https://portraits.contoso.example/" + example.alias + ".svg"}.Build(),
 		}.Build())
 		if err != nil {
 			return fmt.Errorf("seed %s app holder: %w", example.name, err)
@@ -380,6 +498,9 @@ func seedExampleApps(ctx context.Context, s *cmd.Server, at *app.TenantRef, admi
 			return fmt.Errorf("seed access for %s example app: %w", example.name, err)
 		}
 
+		if err := seedExampleAppHistory(ctx, s.Ungated, at, people, example.alias, holder.GetId()); err != nil {
+			return err
+		}
 		groups := make(map[string]*app.GroupRef, len(example.groups))
 		for _, row := range example.groups {
 			group, err := s.Ungated.Group().Add(ctx, app.GroupAddRequest_builder{
@@ -390,6 +511,12 @@ func seedExampleApps(ctx context.Context, s *cmd.Server, at *app.TenantRef, admi
 			}
 			groupRef := app.GroupRef_builder{Id: group.GetId()}.Build()
 			groups[row.alias] = groupRef
+			if row.alias == "loft-operations" {
+				if _, err := s.Ungated.GroupExposure().Add(ctx, app.GroupExposureAddRequest_builder{Group: groupRef, Client: "loft-console"}.Build()); err != nil {
+					return fmt.Errorf("seed group exposure: %w", err)
+				}
+
+			}
 			for _, member := range row.members {
 				var role *app.RoleRef
 				if member == row.manager {
@@ -429,6 +556,67 @@ func seedExampleApps(ctx context.Context, s *cmd.Server, at *app.TenantRef, admi
 					return fmt.Errorf("bind role %s to holder %s: %w", row.alias, alias, err)
 				}
 			}
+		}
+	}
+	return nil
+}
+
+func seedExampleAppHistory(ctx context.Context, s app.Server, tenant *app.TenantRef, people map[string]*app.HolderRef, alias string, id []byte) error {
+	now := time.Now().UTC()
+	for _, row := range []struct {
+		app, person, document, version string
+		days                           int
+		optional, withdraw             bool
+	}{
+		{"loft", "admin", "Booking terms", "v2", 10, false, false},
+		{"loft", "mira", "Booking terms", "v2", 14, false, false},
+		{"loft", "erin", "Booking terms", "v1", 55, false, false},
+		{"loft", "erin", "Booking terms", "v2", 14, false, false},
+		{"loft", "erin", "Booking reminders", "v1", 13, true, false},
+		{"loft", "erin", "Booking reminders", "v1", 2, true, true},
+		{"atlas", "mira", "Inventory policy", "v3", 8, false, false},
+		{"atlas", "erin", "Inventory policy", "v3", 7, false, false},
+		{"relay", "nora", "Delivery terms", "v1", 21, false, false},
+		{"relay", "erin", "Delivery terms", "v1", 5, false, false},
+	} {
+		if alias != row.app {
+			continue
+		}
+		act, seq := app.ConsentAct_CONSENT_ACT_AGREE, int64(1)
+		if row.withdraw {
+			act, seq = app.ConsentAct_CONSENT_ACT_WITHDRAW, 2
+		}
+		if _, err := s.Consent().Add(ctx, app.ConsentAddRequest_builder{
+			Holder: people[row.person], App: id, TenantId: tenant.GetId(), Document: row.document,
+			Version: row.version, Optional: row.optional, Act: act, Seq: seq,
+			DateCreated: timestamppb.New(now.AddDate(0, 0, -row.days)),
+		}.Build()); err != nil {
+			return fmt.Errorf("seed %s consent for %s: %w", alias, row.person, err)
+		}
+	}
+	for _, row := range []struct {
+		app, person string
+		hours       int
+		methods     []string
+	}{
+		{"loft", "admin", 5, []string{app.MeService_Get_FullMethodName}},
+		{"loft", "erin", 1, []string{app.MeService_Get_FullMethodName}},
+		{"loft", "mira", 3, []string{app.MeService_Get_FullMethodName}},
+		{"atlas", "erin", -1, []string{app.HolderService_Get_FullMethodName}},
+		{"atlas", "mira", 8, []string{app.HolderService_List_FullMethodName}},
+		{"relay", "nora", 2, []string{app.MeService_Get_FullMethodName}},
+		{"relay", "erin", 6, []string{app.HolderService_Get_FullMethodName, app.HolderService_List_FullMethodName}},
+	} {
+		if alias != row.app {
+			continue
+		}
+		// No corresponding token is issued for these display-only rows.
+		if _, err := s.Delegation().Add(ctx, app.DelegationAddRequest_builder{
+			Holder: people[row.person], IssuedTo: id, Methods: row.methods, Secret: []byte(rand.Text()),
+			DateCreated: timestamppb.New(now.Add(-2 * time.Hour)),
+			DateExpired: timestamppb.New(now.Add(time.Duration(row.hours) * time.Hour)),
+		}.Build()); err != nil {
+			return fmt.Errorf("seed %s delegation for %s: %w", alias, row.person, err)
 		}
 	}
 	return nil
@@ -511,7 +699,8 @@ func seedExampleCredentials(ctx context.Context, s *cmd.Server, erin, nora *app.
 	return nil
 }
 
-func seedExampleKeys(ctx context.Context, s app.Server, tenant *app.TenantRef, admin, inventory *app.HolderRef, now time.Time) error {
+func seedExampleKeys(ctx context.Context, s app.Server, tenant *app.TenantRef, admin *app.HolderRef, holders map[string]*app.HolderRef, now time.Time) error {
+	inventory := holders["inventory-bot"]
 	inventoryMethods := []string{app.HolderService_List_FullMethodName, app.SiteService_List_FullMethodName}
 	role, err := s.Role().Add(ctx, app.RoleAddRequest_builder{
 		Tenant: tenant, Alias: "inventory-reader", Name: "Inventory reader", Methods: inventoryMethods,
@@ -554,20 +743,50 @@ func seedExampleKeys(ctx context.Context, s app.Server, tenant *app.TenantRef, a
 		}
 	}
 
-	// A historical key already past its expiry when this sandbox starts.
-	_, hash, err := keys.Mint(keys.PrefixTenant)
-	if err != nil {
-		return fmt.Errorf("mint historical example key: %w", err)
+	// Discard the tokens. Only the usage history and lifecycle are on display.
+	day := 24 * time.Hour
+	stamp := func(offset time.Duration) *timestamppb.Timestamp {
+		if offset == 0 {
+			return nil
+		}
+		return timestamppb.New(now.Add(offset))
 	}
-	if _, err := s.ApiKey().Add(ctx, app.ApiKeyAddRequest_builder{
-		Holder: inventory, Alias: "retired-import", Name: proto.String("Retired import"),
-		Methods:     []string{app.HolderService_List_FullMethodName},
-		Secret:      hash,
-		DateCreated: timestamppb.New(now.AddDate(0, 0, -80)),
-		DateUsed:    timestamppb.New(now.AddDate(0, 0, -34)),
-		DateExpired: timestamppb.New(now.AddDate(0, 0, -30)),
-	}.Build()); err != nil {
-		return fmt.Errorf("seed historical inventory key: %w", err)
+	profile := []string{app.MeService_Get_FullMethodName}
+	for _, row := range []struct {
+		holder, alias, name    string
+		methods                []string
+		created, used, expires time.Duration
+		revoked                bool
+	}{
+		{"inventory-bot", "retired-import", "Retired import", []string{app.HolderService_List_FullMethodName}, -80 * day, -34 * day, -30 * day, false},
+		{"erin", "ops-sync", "Ops sync", []string{"/roster.HolderService/*", app.SiteService_List_FullMethodName, app.TeamService_List_FullMethodName}, -21 * day, -8 * time.Minute, 14 * day, false},
+		{"erin", "profile-cli", "Profile CLI", profile, -12 * day, -3 * time.Hour, 0, false},
+		{"erin", "trial-export", "Trial export", inventoryMethods, -day, 0, 6 * time.Hour, false},
+		{"erin", "old-laptop", "Old laptop", profile, -48 * day, -5 * day, 0, true},
+		{"erin", "weekly-report", "Weekly report", inventoryMethods, -55 * day, -10 * day, -7 * day, false},
+		{"mira", "team-viewer", "Team viewer", []string{app.TeamService_List_FullMethodName}, -20 * day, -day, 30 * day, false},
+		{"mira", "local-cli", "Local CLI", profile, -2 * day, 0, 0, false},
+		{"nora", "support-cli", "Support CLI", profile, -25 * day, -4 * day, -day, false},
+	} {
+		_, hash, err := keys.Mint(keys.PrefixTenant)
+		if err != nil {
+			return fmt.Errorf("mint example key %s: %w", row.alias, err)
+		}
+		key, err := s.ApiKey().Add(ctx, app.ApiKeyAddRequest_builder{
+			Holder: holders[row.holder], Alias: row.alias, Name: proto.String(row.name),
+			Methods: row.methods, Secret: hash,
+			DateCreated: stamp(row.created), DateUsed: stamp(row.used), DateExpired: stamp(row.expires),
+		}.Build())
+		if err != nil {
+			return fmt.Errorf("seed example key %s: %w", row.alias, err)
+		}
+		if row.revoked {
+			if _, err := s.ApiKey().Revoke(ctx, app.ApiKeyRevokeRequest_builder{
+				Ref: app.ApiKeyRef_builder{Id: key.GetId()}.Build(),
+			}.Build()); err != nil {
+				return fmt.Errorf("revoke example key %s: %w", row.alias, err)
+			}
+		}
 	}
 	return nil
 }

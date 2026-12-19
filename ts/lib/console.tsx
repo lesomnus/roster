@@ -30,7 +30,7 @@
  * @module
  */
 
-import { Button, PageToolbar, Popover, Section, SectionLayout, Skeleton } from '@lesomnus/nox'
+import { ActionMenu, Avatar, Button, PageToolbar, PageTransition, Popover, Section, SectionLayout, Skeleton, SkeletonGroup } from '@lesomnus/nox'
 import { useState, type FocusEvent, type PointerEvent } from 'react'
 import { RosterMark, ThemeChoice } from './presentation.js'
 
@@ -86,10 +86,12 @@ export function Console<T extends string>(props: {
 	onGo: (at: T) => void
 	who: string
 	onSignOut: () => void
+	profileMenu?: { name: string }
 	topbar?: React.ReactNode
 	fillContent?: boolean
 	children?: React.ReactNode
 }): React.ReactNode {
+	const Content = props.topbar === undefined ? 'div' : SkeletonGroup
 	const selected = props.tabs.find(tab => tab.at === props.at)
 	const tenant = props.tabs.find(tab => tab.lead === 'head')?.name
 	return (
@@ -105,10 +107,10 @@ export function Console<T extends string>(props: {
 						<NavIcon name={tab.at} />
 					</NavigationButton>
 				))}
-				<NavigationAvatar label={props.who} />
-				<NavigationButton label="sign out" onClick={props.onSignOut}>
-					<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M10 5H5v14h5m5-12 5 5-5 5M9 12h11" /></svg>
-				</NavigationButton>
+				{props.profileMenu ? <NavigationAvatar label={props.who} name={props.profileMenu.name} onSignOut={props.onSignOut} /> : <>
+					<NavigationAvatar label={props.who} />
+					<NavigationButton label="sign out" onClick={props.onSignOut}><SignOutIcon size={20} /></NavigationButton>
+				</>}
 			</nav>
 			<main className={props.topbar === undefined ? 'console-workspace' : 'console-workspace has-topbar'}>
 				{props.topbar === undefined ? (
@@ -120,7 +122,9 @@ export function Console<T extends string>(props: {
 						<SectionLayout maxWidth={contentWidth}>{props.topbar}</SectionLayout>
 					</header>
 				)}
-				<div className="console-content"><SectionLayout maxWidth={contentWidth}>{props.children}</SectionLayout></div>
+				<PageTransition as={Content} name="console" className="console-content">
+					<SectionLayout maxWidth={contentWidth}>{props.children}</SectionLayout>
+				</PageTransition>
 			</main>
 		</div>
 	)
@@ -160,17 +164,36 @@ function NavigationButton({ label, className = '', children, onClick, ...props }
 	)
 }
 
-function NavigationAvatar({ label }: { label: string }): React.ReactNode {
-	const hint = useNavigationHint<HTMLSpanElement>(label)
-	return (
-		<>
-			<span {...hint.trigger} className="console-avatar console-nav-footer-start">
-				<span aria-hidden="true">{label.slice(0, 1).toUpperCase()}</span>
-				<span className="who console-nav-text">{label}</span>
-			</span>
-			{hint.popover}
-		</>
-	)
+function SignOutIcon({ size }: { size: number }) {
+	return <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.5"
+		aria-hidden="true"><path d="M10 5H5v14h5m5-12 5 5-5 5M9 12h11" /></svg>
+}
+
+function NavigationAvatar({ label, name = '', onSignOut }: { label: string; name?: string; onSignOut?: () => void }): React.ReactNode {
+	const hint = useNavigationHint<HTMLDivElement>(label)
+	const [open, setOpen] = useState(false)
+	const avatar = <span className="console-avatar">
+		<span aria-hidden="true">{label.slice(0, 1).toUpperCase()}</span>
+		<span className="who console-nav-text">{label}</span>
+	</span>
+	return <div {...hint.trigger} className="console-nav-footer-start">
+		{onSignOut ? <ActionMenu label={label ? `Profile · ${label}` : 'Profile'}
+			triggerClassName="console-nav-button" triggerContent={avatar}
+			header={<div className="console-profile-header">
+				{label && <div className="console-profile-summary">
+					<Avatar name={name || label} aria-hidden="true" />
+					<div>
+						<strong title={name || `@${label}`}>{name || `@${label}`}</strong>
+						{name && <small title={`@${label}`}>@{label}</small>}
+					</div>
+				</div>}
+				<ThemeChoice segmented />
+			</div>}
+			placement={window.matchMedia('(max-width: 720px)').matches ? 'below' : 'right'}
+			open={open} onOpenChange={next => { hint.close(); setOpen(next) }}
+			items={[{ label: 'Sign out', icon: <SignOutIcon size={16} />, run: onSignOut }]} /> : avatar}
+		{!open && hint.popover}
+	</div>
 }
 
 /** Loading is what a page shows while it is finding out who is asking. */
@@ -232,7 +255,7 @@ export function Failed(props: { at: unknown }): React.ReactNode {
 	return <p className="error">{props.at instanceof Error ? props.at.message : 'no'}</p>
 }
 
-function NavIcon({ name }: { name: string }): React.ReactNode {
+export function NavIcon({ name }: { name: string }): React.ReactNode {
 	const paths: Record<string, string> = {
 		tenants: 'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z',
 		tenant: 'M4 21V7l8-4 8 4v14M9 21v-5h6v5M8 8h1m6 0h1M8 12h1m6 0h1',
@@ -245,6 +268,7 @@ function NavIcon({ name }: { name: string }): React.ReactNode {
 		teams: 'M12 11v4m-7 0h14M5 15v2m7-2v2m7-2v2M10 5h4v6h-4zM3 17h4v4H3zm7 0h4v4h-4zm7 0h4v4h-4z',
 		groups: 'M3 8h7l2 3h9v10H3zM3 8V4h7l2 3h9v4',
 		roles: 'M12 3 3 7v6c0 5 9 9 9 9s9-4 9-9V7zM8 12l3 3 5-6',
+		access: 'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
 		trail: 'M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5',
 		you: 'M19 21a7 7 0 0 0-14 0M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8',
 	}

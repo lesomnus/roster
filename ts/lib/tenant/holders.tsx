@@ -1,4 +1,6 @@
-import { ActionMenu, Button, Card, CardActions, Checkbox, DatePicker, Dialog, FormField, IdentifierValue, Popover, RelativeTime, ScrollArea, Section, SectionGroup, SectionHeading, Skeleton, SkeletonGroup, SlidingPage, SlidingPages, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, useRangeSelection } from '@lesomnus/nox'
+import { AddIcon, EnableIcon, EraseIcon, RevokeIcon, SuspendIcon } from '@lesomnus/nox/icons/semantic'
+import { ActionMenu, Button, Card, CardActions, Checkbox, DatePicker, Dialog, FormField, IdentifierValue, Popover, RelativeTime, ScrollArea, Section, SectionColumn, SectionGroup, SectionHeading, Skeleton, SkeletonGroup, SlidingPage, SlidingPages, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, ValueMenu, useRangeSelection } from '@lesomnus/nox'
+import { eraseAction, useRecordDialog } from '#lib/record-dialog.js'
 import { ErrorPopover, Form, Input } from '#lib/presentation.js'
 /**
  * One person, and what somebody administering them may do about them.
@@ -56,19 +58,21 @@ import type { ApiKey } from '#gen/app/apikey_pb.js'
 import { SignInKeySchema } from '#gen/app/me_pb.js'
 import type { SignInCredential, SignInIdentity, SignInKey } from '#gen/app/me_pb.js'
 import type { Holder } from '#gen/roster/payday/holder_pb.js'
-import { HolderService } from '#gen/roster/payday/holder_svc_pb.js'
+import { HolderService, type SignInBadge } from '#gen/roster/payday/holder_svc_pb.js'
 import { EmailService } from '#gen/app/email_svc_pb.js'
-import type { EmailListResponse } from '#gen/app/email_svc_pb.js'
+import type { Email } from '#gen/app/email_pb.js'
+import type { Phone } from '#gen/app/phone_pb.js'
+import { PhoneService } from '#gen/app/phone_svc_pb.js'
 import { IdentityService } from '#gen/app/identity_svc_pb.js'
 import type { Writes } from '#lib/client.js'
-import { ListPage, useListPages } from '#lib/list-pages.js'
+import { CardGrid, GridCard } from '#lib/card-grid.js'
 import { Banner, Picture } from '#lib/picture.js'
 import { reprofiled } from '#lib/profile.js'
 import { Accounts, Elsewhere, elsewhere, Links, TimeZone, written } from '#lib/profile-fields.js'
 import { ProfileRegionFields } from '#lib/profile-region.js'
 import { Bar, Fill, Sheet } from '#lib/ui.js'
 
-import { HolderAccess, HolderSectionHeading, HolderTeams } from './holder-access.js'
+import { HolderAccess, HolderSectionHeading, HolderTeams, type TeamResourceLink, useAccessList } from './holder-access.js'
 import { HolderProfileTables, HolderProfileTablesSkeleton } from './holder-profile-tables.js'
 import { ref, uuid } from './parts.js'
 
@@ -549,18 +553,12 @@ function HolderAccountControls({ holder, may, writes, onCredentialsChanged, onEr
 }
 
 function HolderControlIcon({ kind }: { kind: 'erase' | 'suspend' | 'enable' | 'sign-out' | 'add' }): React.ReactNode {
-	if (kind === 'suspend' || kind === 'enable') {
-		return <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
-			{kind === 'suspend' ? <rect x="3.5" y="3.5" width="9" height="9" rx="1.25" /> : <path d="M5 3v10l8-5z" />}
-		</svg>
-	}
-	const path = {
-		erase: 'M3 4.5h10m-8.5 0 .7 8.1a1 1 0 0 0 1 .9h3.6a1 1 0 0 0 1-.9l.7-8.1M6 4.5V3h4v1.5M7 7v4m2-4v4',
-		'sign-out': 'M7 3H3v10h4m2-8 3 3-3 3m-4-3h7',
-		add: 'M8 3.5v9m-4.5-4.5h9',
-	}[kind]
+	if (kind === 'suspend') return <SuspendIcon />
+	if (kind === 'enable') return <EnableIcon />
+	if (kind === 'erase') return <EraseIcon />
+	if (kind === 'add') return <AddIcon />
 	return <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5"
-		strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>
+		strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 3H3v10h4m2-8 3 3-3 3m-4-3h7" /></svg>
 }
 
 function PlaceholderTable({ fields }: { fields: string[] }): React.ReactNode {
@@ -584,8 +582,8 @@ export function HolderDetailSkeleton({ holder }: { holder: Holder | undefined })
 	)
 	const add = <Button type="button" variant="toolbar" disabled><HolderControlIcon kind="add" /></Button>
 	return <SkeletonGroup className="holder-detail holder-detail-loading" aria-busy="true" role="region" aria-label="Holder details">
-		<div className="holder-detail-columns">
-			<SectionGroup>
+		<SectionGroup columns={2} collapseAt={720} className="holder-detail-columns">
+			<SectionColumn>
 				<Section className="profile holder-profile-placeholder">
 					<header className="holder-profile-header">
 						<span className="holder-profile-placeholder-avatar" />
@@ -601,34 +599,17 @@ export function HolderDetailSkeleton({ holder }: { holder: Holder | undefined })
 							</FormField>
 						))}
 					</Form>
-					<HolderProfileTablesSkeleton />
 					<div className="holder-profile-actions">
 						<Button type="button" disabled>Cancel</Button><Button type="button" disabled>Save</Button>
 					</div>
 				</Section>
-				<Section className="holder-identities">
-					<HolderSectionHeading title="Identities" actions={add} />
-					<div className="holder-identities-body">
-						<div className="holder-identities-scroll holder-loading-grid">
-							<div className="holder-identities-grid">
-								{Array.from({ length: 6 }, (_, index) => (
-									<div key={index} className="holder-identity-card holder-detail-placeholder">
-										<Skeleton variant="rect" />
-									</div>
-								))}
-							</div>
-						</div>
-						<div className="holder-identities-edges" aria-hidden="true"><span /><span /><span /></div>
-					</div>
+				<HolderProfileTablesSkeleton />
+				<Section className="holder-contacts card-grid-section">
+					<HolderSectionHeading title="Contacts" actions={add} />
+					<CardGrid visibleRows={2.35} label="Contacts" scrollbarOffset={0} count={0} busy>{null}</CardGrid>
 				</Section>
-				<TableSection fillHeight className="holder-teams">
-					<SectionHeading title="Teams" titleAs="h5" actions={<div className="keys-toolbar-actions">
-						{add}<ActionMenu disabled label="Team membership actions" triggerClassName="keys-more" items={[]} />
-					</div>} />
-					<PlaceholderTable fields={['', 'Team', 'Site', 'Role']} />
-				</TableSection>
-			</SectionGroup>
-			<SectionGroup>
+			</SectionColumn>
+			<SectionColumn>
 				<SectionGroup className="holder-account-controls">
 					{action('erase')}
 					<section className="holder-standing-section">
@@ -638,14 +619,14 @@ export function HolderDetailSkeleton({ holder }: { holder: Holder | undefined })
 				</SectionGroup>
 				<SectionGroup className="holder-sign-in">
 					<div className="sign-in-methods-scroll holder-loading-grid">
-						<div className="sign-in-methods" style={signInMethodGridStyle}>
+						<SectionGroup className="sign-in-methods" columns={signInMethodColumns}>
 							{Array.from({ length: 2 * signInMethodColumns }, (_, index) => (
 								<Section key={index} className="sign-in-method-card holder-detail-placeholder">
 									<Skeleton variant="rect" />
 									{index === 0 && <span className="sign-in-method-type"><SignInMethodIcon kind="password" /><strong>PW</strong></span>}
 								</Section>
 							))}
-						</div>
+						</SectionGroup>
 					</div>
 					<div className="sign-in-methods-edges" style={signInMethodGridStyle} aria-hidden="true">
 						{Array.from({ length: signInMethodColumns }, (_, index) => <span key={index} />)}
@@ -657,22 +638,28 @@ export function HolderDetailSkeleton({ holder }: { holder: Holder | undefined })
 					</div>} />
 					<PlaceholderTable fields={['', 'name', 'methods', 'used']} />
 				</TableSection>
-			</SectionGroup>
-		</div>
-		<SectionGroup className="holder-access">
+				<TableSection fillHeight className="holder-teams">
+					<SectionHeading title="Teams" titleAs="h5" actions={<div className="keys-toolbar-actions">
+						{add}<ActionMenu disabled label="Team membership actions" triggerClassName="keys-more" items={[]} />
+					</div>} />
+					<PlaceholderTable fields={['', 'Team', 'Site', 'Role']} />
+				</TableSection>
+			</SectionColumn>
+		</SectionGroup>
+		<div className="holder-access">
 			<div className="holder-access-apps"><Section as="button" disabled className="holder-access-app">
 				<span className="holder-access-app-logo" aria-hidden="true">R</span><span className="holder-access-app-label">Roster</span>
 			</Section></div>
-			<div className="holder-access-panel">
+			<SectionGroup columns={2} collapseAt={560} className="holder-access-panel">
 				<div className="holder-access-sources-frame">
-					<SectionGroup className="holder-access-sources">
+					<SectionColumn className="holder-access-sources">
 						<TableSection className="holder-access-table"><SectionHeading title="Groups" titleAs="h5" /><PlaceholderTable fields={['Group', 'Role', 'Scope']} /></TableSection>
 						<TableSection className="holder-access-table"><HolderSectionHeading title="Direct roles" /><PlaceholderTable fields={['Role', 'Scope']} /></TableSection>
-					</SectionGroup>
+					</SectionColumn>
 				</div>
 				<Section className="holder-access-rpcs"><HolderSectionHeading title="May call" /><Skeleton width="75%" /></Section>
-			</div>
-		</SectionGroup>
+			</SectionGroup>
+		</div>
 	</SkeletonGroup>
 }
 
@@ -690,6 +677,8 @@ export function Person(props: {
 	writes: Writes
 	may: (method: string) => boolean
 	detailTenant?: Uint8Array
+	teamResourceLink?: TeamResourceLink
+	records?: (badge: SignInBadge | undefined) => React.ReactNode
 	allowPasswordErase?: boolean
 	onDetailsReady?: (ready: boolean) => void
 
@@ -712,7 +701,7 @@ export function Person(props: {
 	if (vs.state === 'error' && vs.data === undefined) return <Failed at={vs.error} />
 
 	const refresh = () => queries.forget(method, create(method.input, input))
-	const identities = <HolderIdentities key={`identities-${uuid(id)}`} holder={id} may={props.may} />
+	const contacts = <HolderContacts key={`contacts-${uuid(id)}`} holder={id} may={props.may} />
 	const profile = <Profile holder={props.holder} may={props.may} summary={props.detailTenant !== undefined} />
 	const keys = <Keys keys={vs.data?.keys ?? []} holder={id} writes={props.writes} may={props.may} />
 	const signInMethods = <SignInMethods ids={vs.data?.identities ?? []} creds={vs.data?.credentials ?? []} may={props.may}
@@ -732,19 +721,20 @@ export function Person(props: {
 	if (props.detailTenant !== undefined) {
 		return (
 			<article className="holder-detail">
-				<div className="holder-detail-columns">
-					<SectionGroup role="group" aria-label="Profile and contact">
+				<SectionGroup columns={2} collapseAt={720} className="holder-detail-columns">
+					<SectionColumn role="group" aria-label="Profile and contact">
 						{profile}
-						{identities}
-						<HolderTeams key={uuid(id)} holder={id} tenant={props.detailTenant} may={props.may} />
-					</SectionGroup>
-					<SectionGroup role="group" aria-label="Sign-in and access">
+						{contacts}
+					</SectionColumn>
+					<SectionColumn role="group" aria-label="Sign-in and access">
 						{controls}
 						{signInMethods}
 						{keys}
-					</SectionGroup>
-				</div>
+						<HolderTeams key={uuid(id)} holder={id} tenant={props.detailTenant} may={props.may} link={props.teamResourceLink} />
+					</SectionColumn>
+				</SectionGroup>
 				<HolderAccess key={uuid(id)} holder={id} may={props.may} />
+				{props.records?.(vs.data?.badge)}
 			</article>
 		)
 	}
@@ -754,7 +744,7 @@ export function Person(props: {
 			<h4>{props.holder.alias}</h4>
 			{controls}
 			{signInMethods}
-			{identities}
+			{contacts}
 			<Reaches holder={id} may={props.may} />
 			{profile}
 			{keys}
@@ -1027,17 +1017,14 @@ function Keys(props: {
 				<SectionHeading title="keys" titleAs="h5" actions={<div className="keys-toolbar-actions">
 						<Button type="button" variant="toolbar" aria-label="Add API key" aria-haspopup="dialog"
 							disabled={!mayIssue} onClick={() => setAdding(true)}>
-							<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
-								strokeLinecap="round" aria-hidden="true"><path d="M8 3.5v9m-4.5-4.5h9" /></svg>
+							<AddIcon />
 						</Button>
 						<ActionMenu label="API key actions" triggerClassName="keys-more" awaitAction
 							items={[
-							{ label: 'Revoke' as const, path: 'M13.5 8a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0ZM4.1 4.1l7.8 7.8', disabled: !mayRevoke || revocable.length === 0 },
-							{ label: 'Erase' as const, path: 'M3 4.5h10m-8.5 0 .7 8.1a1 1 0 0 0 1 .9h3.6a1 1 0 0 0 1-.9l.7-8.1M6 4.5V3h4v1.5M7 7v4m2-4v4', disabled: !mayErase || checked.length === 0 },
-							].map(({ label, path, disabled }) => ({
-								label,
-								icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
-									strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>,
+								{ label: 'Revoke' as const, icon: <RevokeIcon />, disabled: !mayRevoke || revocable.length === 0 },
+								{ label: 'Erase' as const, icon: <EraseIcon />, disabled: !mayErase || checked.length === 0 },
+							].map(({ label, icon, disabled }) => ({
+								label, icon,
 								danger: true,
 								disabled,
 								run: () => changeChecked(label),
@@ -1422,7 +1409,7 @@ function SignInMethods(props: {
 	return (
 		<SectionGroup ref={region} className="holder-sign-in" role="region" aria-label="Sign-In Methods" tabIndex={-1}>
 			<ScrollArea className="sign-in-methods-scroll" scrollbarOffset={-5} scrollbarLabel="Scroll sign-in methods">
-				<div className="sign-in-methods" style={signInMethodGridStyle}>
+				<SectionGroup className="sign-in-methods" columns={signInMethodColumns}>
 					{methods.map((method) => (
 						<Section as="button" key={method.key} type="button" effect="none" className="sign-in-method-card" aria-haspopup="dialog"
 							onClick={() => {
@@ -1441,9 +1428,9 @@ function SignInMethods(props: {
 						</Section>
 					))}
 					{Array.from({ length: emptySlots }, (_, index) => (
-						<div key={index} className="sign-in-method-empty" aria-hidden="true" />
+						<Section key={index} className="sign-in-method-empty" aria-hidden="true" />
 					))}
-				</div>
+				</SectionGroup>
 			</ScrollArea>
 			<div className="sign-in-methods-edges" style={signInMethodGridStyle} aria-hidden="true">
 				{Array.from({ length: signInMethodColumns }, (_, column) => <span key={column} />)}
@@ -1485,18 +1472,35 @@ function SignInMethods(props: {
 	)
 }
 
-function HolderIdentities({ holder, may }: { holder: Uint8Array; may: (method: string) => boolean }): React.ReactNode {
-	const method = EmailService.method.list
-	const input = (after: string) => ({ filters: [{ holder: ref(holder) }], after })
-	const list = useListPages<EmailListResponse>()
-	const { onMore } = list
+function PhoneFields({ phone }: { phone: Phone | undefined }) {
+	const [kind, setKind] = useState(phone?.kind ?? '')
+	const options = ['', 'work', 'mobile', 'home', 'fax', 'pager', 'other'].map(value => ({ value, label: value || 'Unspecified' }))
+	return <>
+		<Input name="number" label="Number" type="tel" required maxLength={64} defaultValue={phone?.number ?? ''} />
+		<FormField label="Kind">
+			<ValueMenu label="Kind" value={kind} options={options} choose={setKind} />
+			<input type="hidden" name="kind" value={kind} />
+		</FormField>
+	</>
+}
+
+type Contact = Email | Phone
+
+function HolderContacts({ holder, may }: { holder: Uint8Array; may: (method: string) => boolean }): React.ReactNode {
+	const filters = [{ holder: ref(holder) }]
+	const readEmails = may('/roster.EmailService/List')
+	const readPhones = may('/roster.PhoneService/List')
+	const emails = useAccessList(EmailService.method.list, { filters }, readEmails)
+	const phones = useAccessList(PhoneService.method.list, {
+		filters, select: { number: true, kind: true, dateCreated: true, dateUpdated: true },
+	}, readPhones)
 	const add = useCall(EmailService.method.add)
 	const erase = useCall(EmailService.method.erase)
 	const [gone, setGone] = useState<string[]>([])
 	const [bad, setBad] = useState<ActionFailure | null>(null)
 	const [adding, setAdding] = useState(false)
 	const [detailsOpen, setDetailsOpen] = useState(false)
-	const [selected, setSelected] = useState<EmailListResponse['items'][number] | null>(null)
+	const [selected, setSelected] = useState<Email | null>(null)
 	const [inserted, setInserted] = useState<string>()
 	const pendingInsertion = useRef<string | undefined>(undefined)
 	const viewport = useRef<HTMLDivElement>(null)
@@ -1507,23 +1511,58 @@ function HolderIdentities({ holder, may }: { holder: Uint8Array; may: (method: s
 	const confirm = useRef<HTMLButtonElement>(null)
 	const formId = useId()
 
-	useEffect(() => { onMore?.() }, [onMore])
+	const { queries } = useApp()
+	const phoneDialog = useRecordDialog()
+	const addPhone = useCall(PhoneService.method.add)
+	const updatePhone = useCall(PhoneService.method.update)
+	const erasePhone = useCall(PhoneService.method.erase)
+	const canAddPhone = readPhones && may('/roster.PhoneService/Add')
 
-	const rows = new Map<string, EmailListResponse['items'][number]>()
-	for (const cursor of list.cursors) {
-		for (const item of list.pages.get(cursor)?.data?.items ?? []) {
-			const id = uuid(item.id)
-			if (!gone.includes(id)) rows.set(id, item)
+	function showPhone(phone?: Phone) {
+		const title = phone ? 'Contact details' : 'Add phone'
+		const actions = phone && may('/roster.PhoneService/Erase') ? [
+			eraseAction('Erase phone', `Erase ${phone.number} from this holder’s contacts?`, async () => {
+				await erasePhone.call(ref(phone.id))
+				queries.forget(PhoneService.method.list)
+			}),
+		] : []
+		if (phone && !may('/roster.PhoneService/Update')) {
+			phoneDialog.show({ title, actions, body: <dl className="sign-in-method-details">
+				<dt>Type</dt><dd>Phone</dd><dt>Number</dt><dd>{phone.number}</dd>
+				<dt>Kind</dt><dd>{phone.kind || '—'}</dd><dt>Added</dt><dd>{when(phone.dateCreated)}</dd>
+			</dl> })
+			return
 		}
+		phoneDialog.show({ title, actions, confirm: phone ? 'Save' : 'Confirm',
+			fields: <>{phone && <small className="dim">Phone · Added {when(phone.dateCreated)}</small>}
+				<PhoneFields phone={phone} /></>,
+			submit: async data => {
+				const number = String(data.get('number')).trim()
+				const kind = String(data.get('kind') ?? '')
+				if (phone) await updatePhone.call({ ref: ref(phone.id), dateUpdated: phone.dateUpdated, number, kind })
+				else {
+					const added = await addPhone.call({ holder: ref(holder), number, kind })
+					setInserted(uuid(added.id))
+				}
+				queries.forget(PhoneService.method.list)
+			},
+		})
 	}
-	const ready = !list.pending && onMore === undefined
+
+	const rows = new Map<string, Contact>()
+	for (const contact of [...emails.items, ...phones.items]) {
+		const id = uuid(contact.id)
+		if (!gone.includes(id)) rows.set(id, contact)
+	}
+	const ready = !emails.pending && !phones.pending
 	const showInserted = inserted !== undefined && ready && rows.has(inserted)
 	useLayoutEffect(() => {
 		const area = viewport.current
 		const card = insertedCard.current
 		if (!showInserted || revealed.current === inserted || area === null || card === null) return
 		revealed.current = inserted
-		area.scrollTop = area.scrollHeight
+		// Phone cards may follow this address. Keep scrolling inside the contact grid.
+		area.scrollTop += card.getBoundingClientRect().top - area.getBoundingClientRect().top
 		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 		const animation = card.animate([
 			{ transform: 'translateY(12px)', opacity: 0 },
@@ -1532,66 +1571,56 @@ function HolderIdentities({ holder, may }: { holder: Uint8Array; may: (method: s
 		return () => animation.cancel()
 	}, [inserted, showInserted])
 
-	const retry = list.retry(method, input)
-	const occupiedSlots = rows.size + Number(retry !== undefined || rows.size === 0)
-	const emptySlots = Math.max(6, Math.ceil(occupiedSlots / 3) * 3) - occupiedSlots
+	const retry = emails.onRetry ?? phones.onRetry
 	const canAdd = may('/roster.EmailService/Add')
 	const saving = add.state === 'pending'
 	const removing = erase.state === 'pending'
 
 	return (
-		<Section className="holder-identities" aria-label="Identities">
-			{list.cursors.map((after) => <ListPage key={after} after={after} method={method} input={input(after)} onRead={list.received} />)}
-			<HolderSectionHeading title="Identities" actions={
-				<Button ref={addButton} variant="toolbar" type="button" aria-label="Add identity" aria-haspopup="dialog"
+		<Section className="holder-contacts card-grid-section" aria-label="Contacts">
+			{emails.subscriptions}
+			{phones.subscriptions}
+			{phoneDialog.dialogs}
+			<HolderSectionHeading title="Contacts" actions={<div className="keys-toolbar-actions">
+				{canAddPhone && <Button variant="toolbar" type="button" aria-label="Add phone" title="Add phone" aria-haspopup="dialog"
+					onClick={() => showPhone()}>
+					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+						<path d="M16 6h6m-3-3v6M6 3H3a1 1 0 0 0-1 1c0 10 8 18 18 18a1 1 0 0 0 1-1v-4l-5-2-2 2a17 17 0 0 1-7-7l2-2-2-5Z" />
+					</svg>
+				</Button>}
+				<Button ref={addButton} title="Add email" variant="toolbar" type="button" aria-label="Add email" aria-haspopup="dialog"
 					disabled={!canAdd} onClick={() => setAdding(true)}>
-					<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
-						strokeLinecap="round" aria-hidden="true"><path d="M8 3.5v9m-4.5-4.5h9" /></svg>
+					<AddIcon />
 				</Button>
-			} />
-			<div className="holder-identities-body">
-				<ScrollArea className="holder-identities-scroll" viewportRef={viewport} viewportClassName="holder-identities-viewport"
-					contentClassName="holder-identities-content" scrollbarLabel="Scroll identities" scrollbarOffset={0}>
-					<div className="holder-identities-grid" aria-busy={!ready}>
-						{[...rows].map(([id, email]) => {
-							const separator = email.address.lastIndexOf('@')
-							const verified = email.dateVerified !== undefined
-							return (
-								<Section as="button" key={id} ref={id === inserted ? insertedCard : null} type="button" effect="none"
-									className="holder-identity-card" aria-haspopup="dialog"
-									aria-label={verified ? `${email.address} Verified` : email.address} title={email.address} onClick={() => {
-										setSelected(email)
-										setDetailsOpen(true)
-									}}>
-									<span className="holder-identity-address">
-										<strong>{separator < 0 ? email.address : email.address.slice(0, separator)}</strong>
-										{separator >= 0 && <small>{email.address.slice(separator)}</small>}
-									</span>
-									{verified && <svg className="holder-identity-verified" width="16" height="16" viewBox="0 0 16 16"
-										fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-										<title>Verified</title><circle cx="8" cy="8" r="6" /><path d="m5.5 8 1.5 1.5 3.5-3.5" />
-									</svg>}
-								</Section>
-							)
-						})}
-						{retry !== undefined ? <div className="holder-identity-empty holder-identities-status">
-							<Failed at={list.failure?.error} />
-							<Button type="button" onClick={retry}>Retry</Button>
-						</div> : rows.size === 0 && (ready
-							? <p className="holder-identity-empty holder-identities-status">No identities</p>
-							: <div className="holder-identity-empty holder-detail-placeholder"><Skeleton variant="rect" /></div>)}
-						{Array.from({ length: emptySlots }, (_, index) => <div key={index} className="holder-identity-empty" aria-hidden="true" />)}
-					</div>
-				</ScrollArea>
-				<div className="holder-identities-edges" aria-hidden="true"><span /><span /><span /></div>
-			</div>
+			</div>} />
+			<CardGrid visibleRows={2.35} label="Contacts" scrollbarOffset={0} count={rows.size} busy={!ready} viewportRef={viewport} status={retry ? <>
+				<span>{emails.onRetry ? 'Email addresses' : 'Phone numbers'} unavailable</span>
+				<Button type="button" onClick={retry}>Retry</Button>
+			</> : !readEmails && !readPhones ? 'Contacts unavailable' : rows.size === 0 && ready ? 'No contacts' : undefined}>
+				{[...rows].map(([id, contact]) => {
+					const open = () => {
+						if ('number' in contact) showPhone(contact)
+						else { setSelected(contact); setDetailsOpen(true) }
+					}
+					if ('number' in contact) {
+						const kind = contact.kind || 'Phone'
+						return <GridCard key={id} ref={id === inserted ? insertedCard : null} title={contact.number} subtitle={kind}
+							label={contact.number + ' ' + kind} onOpen={open} />
+					}
+					const separator = contact.address.lastIndexOf('@')
+					return <GridCard key={id} ref={id === inserted ? insertedCard : null} label={contact.address}
+						title={separator < 0 ? contact.address : contact.address.slice(0, separator)}
+						subtitle={separator < 0 ? undefined : contact.address.slice(separator)}
+						verified={contact.dateVerified === undefined ? undefined : 'Verified'} onOpen={open} />
+				})}
+			</CardGrid>
 			<Dialog open={adding} onClose={() => setAdding(false)} frame={false} initialFocus={addressInput}
-				aria-label="Add identity" dismissible={!saving} onClosed={() => {
+				aria-label="Add email" dismissible={!saving} onClosed={() => {
 					setBad(null)
 					setInserted(pendingInsertion.current)
 					pendingInsertion.current = undefined
 				}}>
-				<Card title="Add identity" close={() => setAdding(false)} closeLabel="Close" closeDisabled={saving} footer={
+				<Card title="Add email" close={() => setAdding(false)} closeLabel="Close" closeDisabled={saving} footer={
 					<CardActions>
 						<Button type="button" disabled={saving} onClick={() => setAdding(false)}>Cancel</Button>
 						<Button ref={confirm} type="submit" form={formId} disabled={!canAdd} loading={saving}>Confirm</Button>
@@ -1616,14 +1645,14 @@ function HolderIdentities({ holder, may }: { holder: Uint8Array; may: (method: s
 				</Card>
 			</Dialog>
 			{selected !== null && <Dialog open={detailsOpen} onClose={() => setDetailsOpen(false)} frame={false}
-				aria-label="Identity details" dismissible={!removing} onClosed={() => {
+				aria-label="Contact details" dismissible={!removing} onClosed={() => {
 					if (gone.includes(uuid(selected.id))) addButton.current?.focus({ preventScroll: true })
 					setSelected(null)
 					setBad(null)
 				}}>
-				<Card title="Identity details" close={() => setDetailsOpen(false)} closeLabel="Close" closeDisabled={removing} footer={
+				<Card title="Contact details" close={() => setDetailsOpen(false)} closeLabel="Close" closeDisabled={removing} footer={
 					<CardActions>
-						<Button type="button" className="danger" loading={removing} disabled={!may('/roster.EmailService/Erase')}
+						<Button type="button" className="danger modal-erase-action" loading={removing} disabled={!may('/roster.EmailService/Erase')}
 							onClick={(event) => {
 								const anchor = event.currentTarget
 								setBad(null)
@@ -1631,15 +1660,15 @@ function HolderIdentities({ holder, may }: { holder: Uint8Array; may: (method: s
 									setGone((was) => [...was, uuid(selected.id)])
 									setDetailsOpen(false)
 								}).catch((error: unknown) => setBad(actionFailure(anchor, error)))
-							}}>Remove</Button>
+							}}>Erase</Button>
 					</CardActions>
 				}>
 					<dl className="sign-in-method-details">
 						<dt>Type</dt><dd>Email</dd>
 						<dt>Address</dt><dd className="mono">{selected.address}</dd>
 						<dt>Status</dt><dd>{selected.dateVerified === undefined ? 'Unverified' : 'Verified'}</dd>
-						<dt>Added</dt><dd>{when(selected.dateCreated) || '—'}</dd>
 						{selected.dateVerified !== undefined && <><dt>Verified on</dt><dd>{when(selected.dateVerified)}</dd></>}
+						<dt>Added</dt><dd>{when(selected.dateCreated) || '—'}</dd>
 					</dl>
 					<ErrorPopover anchor={bad?.anchor ?? null} message={bad?.text ?? null} onDismiss={() => setBad(null)} />
 				</Card>
@@ -1699,7 +1728,7 @@ function Profile(props: { holder: Holder; may: (method: string) => boolean; summ
 	const employeeNo = <Input name="employee_no" maxLength={64} {...input('employeeNo')} />
 	const localeId = `${formId}-locale`
 
-	return (
+	const profile = (
 		<Section className="profile">
 			{/* An app's is its name as it is drawn, so all of it (`docs/apps.md`). */}
 			<Banner Button={Button} holder={props.holder} may={props.may} whole={props.holder.labels['roster.app'] !== undefined} />
@@ -1776,17 +1805,21 @@ function Profile(props: { holder: Holder; may: (method: string) => boolean; summ
 					<Button ref={setSaveButton} type="submit" disabled={busy || !allowed}>save profile</Button>
 				</>}
 			</Form>
-			{props.summary && <>
-				<HolderProfileTables key={uuid(props.holder.id)} accounts={values.accounts} links={values.links} editable={allowed} busy={busy}
-					onAccounts={(v) => change('accounts', v)} onLinks={(v) => change('links', v)} />
+			{props.summary && (
 				<div role="group" aria-label="Profile changes" className="holder-profile-actions">
 					<Button type="button" disabled={busy || draft === undefined} onClick={() => { setDraft(undefined); setError(null) }}>Cancel</Button>
 					<Button ref={setSaveButton} type="submit" form={formId} disabled={busy || !allowed || draft === undefined}>Save</Button>
 				</div>
-			</>}
+			)}
 			<ErrorPopover anchor={saveButton} message={error} onDismiss={() => setError(null)} />
 		</Section>
 	)
+	if (!props.summary) return profile
+	return <>
+		{profile}
+		<HolderProfileTables key={uuid(props.holder.id)} accounts={values.accounts} links={values.links} editable={allowed} busy={busy}
+			onAccounts={(v) => change('accounts', v)} onLinks={(v) => change('links', v)} />
+	</>
 }
 
 function Failed(props: { at: unknown }): React.ReactNode {

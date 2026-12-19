@@ -1,3 +1,6 @@
+import { column } from '#lib/list-columns.js'
+import { HolderAvatar, holderLinkSelect } from '#lib/holder-avatar.js'
+import { ListTime } from '#lib/list-time.js'
 import { ActionMenu, Button, Card, CardActions, Dialog, SearchChoice } from '@lesomnus/nox'
 import { useCall } from '@lesomnus/payday/react'
 import { useRef, useState } from 'react'
@@ -11,7 +14,7 @@ import { AliasNameLink, AliasTable, useTableSelection } from '#lib/alias-table.j
 import { ListPage, useListPages } from '#lib/list-pages.js'
 import { ErrorPopover } from '#lib/presentation.js'
 import { ChangeTeamRole, useAccessEdges, useAccessList, useChangeTeamRole } from '#lib/tenant/holder-access.js'
-import { by, bytesOf, ref, said, TeamManagerMarker, uuid, when, type May } from '#lib/tenant/parts.js'
+import { by, bytesOf, ref, said, TeamManagerMarker, uuid, type May } from '#lib/tenant/parts.js'
 import { SiteAdd, useHolderChoices } from '#lib/tenant/sites.js'
 import { adminPath, adminRowLink } from './routes.js'
 
@@ -28,7 +31,7 @@ export function TeamMembers({ tenant, tenantAlias, team, may, actionTarget }: {
 	const list = useListPages<TeamMembershipListResponse>()
 	const input = (after: string) => ({
 		filters: [{ team: ref(team) }], after,
-		select: { holder: { name: true, alias: true }, role: { name: true, alias: true }, dateAppointed: true, dateCreated: true, dateUpdated: true },
+		select: { holder: holderLinkSelect, role: { name: true, alias: true }, dateAppointed: true, dateCreated: true, dateUpdated: true },
 	})
 	const rows = new Map(list.cursors.flatMap((after) => (list.pages.get(after)?.data?.items ?? []).map((member) => [uuid(member.id), member] as const)))
 	const memberships = [...rows.values()]
@@ -115,7 +118,7 @@ export function TeamMembers({ tenant, tenantAlias, team, may, actionTarget }: {
 					{ label: 'Change Role', path: 'M3 11.5 10.5 4l1.5 1.5L4.5 13H3zM9.5 5l1.5 1.5', disabled: !canChange || checked.length === 0, run: () => setAction('role') },
 					{ label: 'Make manager', path: 'M3 9.5l5-5 5 5M8 4.5v8', disabled: !canMakeManager, run: () => setAction('manager') },
 					{ label: 'Make member', path: 'M3 6.5l5 5 5-5M8 11.5v-8', disabled: !canMakeMember, run: () => setAction('member') },
-					{ label: 'Remove from team', path: 'M8 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM2.5 13v-1A3.5 3.5 0 0 1 6 8.5h2m1.5 3h4',
+					{ label: 'Erase', path: 'M8 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM2.5 13v-1A3.5 3.5 0 0 1 6 8.5h2m1.5 3h4',
 						danger: true, disabled: !canRemove || checked.length === 0, run: () => setAction('remove') },
 				].map(({ path, ...item }) => ({ ...item, icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
 					strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg> }))} />
@@ -123,20 +126,17 @@ export function TeamMembers({ tenant, tenantAlias, team, may, actionTarget }: {
 		</>, actionTarget)}
 		<AliasTable label="Members" tableLabel="Team members" items={items} selection={selection}
 			link={(member) => adminRowLink(adminPath('holders', tenantAlias, member.alias))} columns={[
-				{ field: 'name', width: 208, cell: ({ alias, holder, dateAppointed }, link) => {
+				{ ...column.name, cell: ({ alias, holder, dateAppointed }, link) => {
 					const marker = dateAppointed !== undefined && <TeamManagerMarker />
 					return canReadHolders && holder?.alias
-						? <AliasNameLink {...link} name={holder.name} alias={alias} arrow="up-right" leading={marker} />
+						? <AliasNameLink {...link} name={holder.name} alias={alias} arrow="up-right" leading={marker} icon={<HolderAvatar holder={holder} may={may} />} />
 						: <div className="team-member-name">{marker}{holder?.name || alias}</div>
 				} },
-				{ field: 'role', width: 240, cell: ({ role }) => role?.name || role?.alias || '—' },
-				{ field: 'joined', width: 144, cell: ({ dateCreated }) => {
-					const date = when(dateCreated)
-					return date ? <time className="mono" dateTime={date}>{date}</time> : '—'
-				} },
+				{ ...column.role, cell: ({ role }) => role?.name || role?.alias || '—' },
+				{ ...column.joined, cell: ({ dateCreated }) => <ListTime value={dateCreated} /> },
 			]} empty="No members" pending={list.pending} error={list.failure?.error} onRetry={list.retry(service.list, input)} onMore={list.onMore} />
 		<Dialog open={action === 'role'} onClose={close} dismissible={!pending} frame={false} initialFocus={search}
-			className="search-choice-dialog" aria-label="Change team role">
+			aria-label="Change team role">
 			<ChangeTeamRole tenant={tenant} enabled={canChange} busy={pending} search={search} change={(role) => apply('role', role)} />
 		</Dialog>
 		{([
@@ -144,8 +144,8 @@ export function TeamMembers({ tenant, tenantAlias, team, may, actionTarget }: {
 				description: 'The selected members will be able to add and remove this team\'s members. Their team role does not change.' },
 			{ operation: 'member', title: 'Make team member', label: 'Make member', enabled: canMakeMember,
 				description: 'The selected managers go back to being members. They stay in the team and keep their team role.' },
-			{ operation: 'remove', title: 'Remove team members', label: 'Remove from team', enabled: canRemove && checked.length > 0,
-				description: 'Remove the selected members from this team and end the access they receive through it.' },
+			{ operation: 'remove', title: 'Erase team memberships', label: 'Erase', enabled: canRemove && checked.length > 0,
+				description: 'Erase the selected team memberships and end the access they grant. Holder accounts will remain intact.' },
 		] as const).map(({ operation, title, label, enabled, description }) => (
 			<Dialog key={operation} open={action === operation} onClose={close} dismissible={!pending} frame={false} initialFocus={cancel} aria-label={title}>
 				<Card title={title} close={close} closeLabel="Close" closeDisabled={pending} footer={

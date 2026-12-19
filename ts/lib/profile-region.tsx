@@ -4,6 +4,7 @@ import availableLocales from 'cldr-core/availableLocales.json'
 import defaultContent from 'cldr-core/defaultContent.json'
 import primaryZones from 'cldr-core/supplemental/primaryZones.json'
 import territoryInfo from 'cldr-core/supplemental/territoryInfo.json'
+import windowsZones from 'cldr-core/supplemental/windowsZones.json'
 import { useMemo, useRef, useState } from 'react'
 
 const localeTags = [...new Set([...availableLocales.availableLocales.full, ...defaultContent.defaultContent])].sort()
@@ -29,10 +30,30 @@ function parseLocale(tag: string): Intl.Locale | undefined {
 	try { return new Intl.Locale(tag.replaceAll('_', '-')) } catch { return undefined }
 }
 
+// A zone can share clock rules across borders. Prefer the territory of its named location.
+const zoneRegions = new Map<string, string>()
+for (const { mapZone } of windowsZones.supplemental.windowsZones.mapTimezones) {
+	if (mapZone._territory === '001' || mapZone._territory === 'ZZ') continue
+	for (const zone of mapZone._type.split(' ')) zoneRegions.set(zone, mapZone._territory)
+}
+
+function flag(region: string | undefined) {
+	if (!region || !/^[A-Z]{2}$/.test(region) || !getCountry(region)) return null
+	const points = [...region].map(letter => 0x1f1e6 + letter.charCodeAt(0) - 65)
+	return <span aria-hidden="true">{String.fromCodePoint(...points)}</span>
+}
+
+function zoneFlag(zone: string) {
+	const region = zoneRegions.get(zone)
+	if (region) return flag(region)
+	const countries = getTimezone(zone)?.countries
+	return flag(countries?.length === 1 ? countries[0] : undefined)
+}
+
 function localeOption(value: string): ValueOption {
 	const locale = parseLocale(value)
 	const name = locale === undefined ? undefined : languageNames.of(locale.baseName)
-	return { value, label: name === undefined ? value : `${value} · ${name}` }
+	return { value, icon: flag(locale?.region), label: name === undefined ? value : `${value} · ${name}` }
 }
 
 function localesForZone(zone: string): string[] {
@@ -75,12 +96,13 @@ function RegionalPicker({ label, value, options, suggested, disabled, onChange }
 	const field = useRef<HTMLDivElement>(null)
 	const [query, setQuery] = useState('')
 	const term = query.trim()
+	const icon = (v: string) => label === 'Locale' ? flag(parseLocale(v)?.region) : zoneFlag(v)
 	const listed = useMemo(() => {
 		if (term === '') return []
 		const byValue = new Map(options.map((option) => [option.value, option]))
 		const entered = label === 'Locale' ? parseLocale(term)?.toString() ?? term : term
 		for (const extra of [value, ...suggested.map((option) => option.value)]) {
-			if (extra && !byValue.has(extra)) byValue.set(extra, label === 'Locale' ? localeOption(extra) : { value: extra, label: extra })
+			if (extra && !byValue.has(extra)) byValue.set(extra, label === 'Locale' ? localeOption(extra) : { value: extra, label: extra, icon: zoneFlag(extra) })
 		}
 		const folded = entered.toLowerCase()
 		const exact = [...byValue.values()].find((option) => option.value.toLowerCase() === folded)
@@ -90,7 +112,7 @@ function RegionalPicker({ label, value, options, suggested, disabled, onChange }
 		}
 		if (label === 'Locale' && [...entered].length > maxLocaleLength) return [...byValue.values()]
 		// The browser's list can omit values the server accepts, such as IANA aliases.
-		return [...byValue.values(), { value: entered, label: `Use “${entered}”`, searchText: term }]
+		return [...byValue.values(), { value: entered, icon: icon(entered), label: `Use “${entered}”`, searchText: term }]
 	}, [label, options, suggested, term, value])
 
 	function chooseFixed(next: string) {
@@ -101,12 +123,12 @@ function RegionalPicker({ label, value, options, suggested, disabled, onChange }
 	}
 
 	return <FormField label={label} ref={field}>
-		<ValueMenu label={label} value={value} display={value || 'Not set'} disabled={disabled} searchable
+		<ValueMenu label={label} value={value} display={value || 'Not set'} valueIcon={icon(value)} disabled={disabled} searchable
 			menuClassName={term === '' ? 'profile-region-menu' : 'profile-region-menu has-query'}
 			options={listed} onQueryChange={setQuery} choose={onChange} minMenuWidth={248}
 			header={suggested.length > 0 && <>
 				<MenuGroupLabel>Recommended</MenuGroupLabel>
-				{suggested.map(({ value, source }) => <MenuItem key={value} type="button"
+				{suggested.map(({ value, source }) => <MenuItem key={value} type="button" icon={icon(value)}
 					trailing={<small className="dim">{source}</small>} onClick={() => chooseFixed(value)}>{value}</MenuItem>)}
 			</>}
 			footer={value !== '' && <MenuItem type="button" onClick={() => chooseFixed('')}>Clear {label.toLowerCase()}</MenuItem>}
@@ -125,7 +147,7 @@ export function ProfileRegionFields({ locale, timeZone, disabled, onLocale, onTi
 	const browserZone = new Intl.DateTimeFormat().resolvedOptions().timeZone
 	const locales = useMemo(() => localeTags.map(localeOption), [])
 	const zones = useMemo(() => [...new Set([...Intl.supportedValuesOf('timeZone'), 'UTC'])].sort()
-		.map((value) => ({ value, label: value.replaceAll('_', ' '), searchText: value })), [])
+		.map((value) => ({ value, icon: zoneFlag(value), label: value.replaceAll('_', ' '), searchText: value })), [])
 
 	return <>
 		<RegionalPicker label="Locale" value={locale} options={locales} disabled={disabled} onChange={onLocale}

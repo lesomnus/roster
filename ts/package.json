@@ -28,7 +28,7 @@
 		"@connectrpc/connect": "^2.1.2",
 		"@connectrpc/connect-web": "^2.1.2",
 		"@lesomnus/grpc-dgram": "^0.1.1",
-		"@lesomnus/nox": "file:vendor/lesomnus-nox-0.1.0-75e05d4d3d98.tgz",
+		"@lesomnus/nox": "file:vendor/lesomnus-nox-0.1.0-23d6a90e4e9f.tgz",
 		"@lesomnus/payday": "^0.1.13",
 		"@tanstack/react-router": "^1.170.46",
 		"cldr-core": "^49.0.0",
