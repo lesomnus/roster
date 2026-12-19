@@ -48,6 +48,7 @@ const scenario = scenarios.some(([s]) => s === selected) ? selected : 'account'
 const password = 'correct horse battery staple'
 const methods = [
 	'/roster.HolderService/Get', '/roster.HolderService/Update', '/roster.HolderService/Portray', '/roster.HolderService/Portrait',
+	'/roster.HolderService/ChangeBanner', '/roster.HolderService/Banner',
 	'/roster.IdentityService/Attest', '/roster.IdentityService/Erase', '/roster.EmailService/List', '/roster.EmailService/Get',
 	'/roster.EmailService/Add', '/roster.EmailService/Erase', '/roster.EmailService/Verify',
 	'/roster.CredentialService/Set', '/roster.CredentialService/Enrol', '/roster.CredentialService/Erase',
@@ -95,6 +96,7 @@ export function start() {
 	})]
 	let currentPassword = password
 	let picture: { digest: string; image: Uint8Array } | undefined
+	let banner: { digest: string; image: Uint8Array; mediaType: string } | undefined
 	let signedIn = !['signed-out', 'mfa', 'set-up'].includes(scenario)
 	let pending = false
 	// The tenant asks for a second factor (`secondFactor`): erin, with a
@@ -191,6 +193,25 @@ export function start() {
 			portrait() {
 				const kept = picture ?? refuse('they have no picture', Code.NotFound)
 				return { image: kept.image, mediaType: 'image/jpeg', digest: kept.digest }
+			},
+			changeBanner(req) {
+				// Kept as the bytes picked, under a made-up digest, as a picture is
+				// here; what roster makes of one is roster's.
+				if (req.image.length === 0) {
+					banner = undefined
+					holder.banner = create(AssetSchema)
+				} else {
+					const digest = `sha256:${[...id(), ...id()].map((b) => b.toString(16).padStart(2, '0')).join('')}`
+					const png = req.image[0] === 0x89 && req.image[1] === 0x50 && req.image[2] === 0x4e && req.image[3] === 0x47
+					banner = { digest, image: new Uint8Array(req.image), mediaType: png ? 'image/png' : 'image/jpeg' }
+					holder.banner = create(AssetSchema, { body: { case: 'ref', value: { digest, size: BigInt(req.image.length) } } })
+				}
+				holder.dateUpdated = now()
+				return holder
+			},
+			banner() {
+				const kept = banner ?? refuse('they have no banner', Code.NotFound)
+				return { image: kept.image, mediaType: kept.mediaType, digest: kept.digest }
 			},
 		})
 		router.service(EmailService, {

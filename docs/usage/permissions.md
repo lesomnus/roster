@@ -14,6 +14,7 @@ A **role** is a list of methods. A **binding** attaches one to somebody.
 ```sh
 roster --as admin role add @newco/support '{"methods":["/roster.HolderService/Get",
                                             "/roster.HolderService/Portrait",
+                                            "/roster.HolderService/Banner",
                                             "/roster.HolderService/List"]}'
 
 echo '{"role":  {"slug":{"alias":"support","tenant":{"alias":"newco"}}},
@@ -245,7 +246,7 @@ roster --as admin site add @newco/eu
 
 roster --as admin role add @newco/eu-support \
   '{"site":{"slug":{"alias":"eu","tenant":{"alias":"newco"}}},
-    "methods":["/roster.HolderService/Get","/roster.HolderService/Portrait"]}'
+    "methods":["/roster.HolderService/Get","/roster.HolderService/Portrait","/roster.HolderService/Banner"]}'
 
 echo '{"role":  {"slug":{"alias":"eu-support","tenant":{"alias":"newco"}}},
        "holder":{"slug": {"alias":"alice",     "tenant":{"alias":"newco"}}},

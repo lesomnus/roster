@@ -241,6 +241,8 @@ var Methods = []string{
 	rstr.HolderService_Update_FullMethodName,
 	rstr.HolderService_Portray_FullMethodName,
 	rstr.HolderService_Portrait_FullMethodName,
+	rstr.HolderService_ChangeBanner_FullMethodName,
+	rstr.HolderService_Banner_FullMethodName,
 	rstr.ApiKeyService_List_FullMethodName,
 	rstr.ApiKeyService_Erase_FullMethodName,
 	// *Connect*: the account the round trip to a provider proved, written

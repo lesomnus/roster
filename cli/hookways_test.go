@@ -24,6 +24,7 @@ func TestEveryWayInIsOneNoHookIsAskedAbout(t *testing.T) {
 		rstr.MeService_Leave_FullMethodName:             "leaving erases somebody's account",
 		rstr.HolderService_Update_FullMethodName:        "a person's own name and profile",
 		rstr.HolderService_Portray_FullMethodName:       "a person's own picture",
+		rstr.HolderService_ChangeBanner_FullMethodName:  "a person's own banner",
 		rstr.ApiKeyService_Erase_FullMethodName:         "ending a key takes a way in away",
 		rstr.IdentityService_Erase_FullMethodName:       "taking an account at a provider away",
 		rstr.EmailService_Add_FullMethodName:            "an address, which is no way in until it is proved (Claim, Confirm)",

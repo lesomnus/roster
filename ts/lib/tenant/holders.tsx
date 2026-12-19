@@ -62,7 +62,7 @@ import type { EmailListResponse } from '#gen/app/email_svc_pb.js'
 import { IdentityService } from '#gen/app/identity_svc_pb.js'
 import type { Writes } from '#lib/client.js'
 import { ListPage, useListPages } from '#lib/list-pages.js'
-import { Picture } from '#lib/picture.js'
+import { Banner, Picture } from '#lib/picture.js'
 import { reprofiled } from '#lib/profile.js'
 import { Accounts, Elsewhere, elsewhere, Links, TimeZone, written } from '#lib/profile-fields.js'
 import { Bar, Fill, Sheet } from '#lib/ui.js'
@@ -1702,6 +1702,8 @@ function Profile(props: { holder: Holder; may: (method: string) => boolean; summ
 
 	return (
 		<Section className="profile">
+			{/* An app's is its name as it is drawn, so all of it (`docs/apps.md`). */}
+			<Banner Button={Button} holder={props.holder} may={props.may} whole={props.holder.labels['roster.app'] !== undefined} />
 			{props.summary ? (
 				<header className="holder-profile-header">
 					<Picture Button={Button} holder={props.holder} may={props.may} px={48} circle />

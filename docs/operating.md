@@ -2065,6 +2065,24 @@ write refused lets go what it claimed; `ChangeBanner` touches neither the
 portrait nor `profile.picture`, and neither `Portray` nor `Update` touches the
 banner. Forgetting somebody clears it and erases its file with the portrait's.
 
+**Where a page draws it.** The admin console and the user console draw a
+holder's banner on their page, in the profile above its header, and the
+account page draws a person's own in *you*, beside their picture; nothing else
+does -- not a row of a list, not the badge, not the sign-in pages. It is read
+as a picture is: by the route above at the row's digest on the consoles'
+listeners, and by `HolderService/Banner` on a page with no listener of
+roster's behind it (the sandbox, the account page). A caller who may not call
+`Banner` is drawn none and asks for none. **A person's is drawn filled**:
+across the width it is given, at most 160 CSS pixels high, cropped from its
+middle. **An app's is drawn whole**, from the left, since it is the app's name
+lettered with its mark: the consoles' page says so of a holder labelled
+`roster.app` ([apps.md](apps.md)), and a page that has not read the labels
+draws it filled. Whoever may call `ChangeBanner` is offered *add a banner*,
+or *another* and *take it away*; the page sends the file as it was picked
+where it is within 2048 pixels a side, so its transparency is kept, and one
+larger drawn smaller with nothing under it, as a PNG, or over white as a JPEG
+where that PNG is over 2 MiB.
+
 **From a build that kept the picture on the row**, what a deployment's
 migration does, on each plane, once (`server/carry`), whichever command runs
 it -- `serve` with `db.migrate`, `init`, `login provision` in an init

@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 import { drawn } from './drawn.js'
 import { kept, mirrors, movedOn } from './mirror.js'
+import { png } from './png.js'
 import { totp } from './totp.js'
 
 // The account app, as erin uses it: what `account/account_test.go` walks
@@ -112,6 +113,28 @@ test('a picture she picks is kept, and taken away again', async ({ page }) => {
 	await picture.locator('button', { hasText: 'take it away' }).click()
 	await expect(picture.locator('.none')).toHaveText('no picture')
 	await expect(picture.locator('img')).toHaveCount(0)
+	await signOut(page)
+})
+
+// Her banner, beside her picture in *you*: kept by `HolderService/ChangeBanner`
+// and read back by `HolderService/Banner`, both through her delegation, and
+// drawn from a `blob:` URL of what that answered -- filled, as a person's is.
+test('a banner she adds is drawn, and taken away again', async ({ page }) => {
+	await signIn(page)
+	await signedIn(page)
+	const banner = page.locator('.banner')
+	await expect(banner).toHaveAttribute('data-drawn', 'filled')
+	await expect(banner.getByRole('button', { name: 'take it away', exact: true })).toHaveCount(0)
+	await expect(banner.locator('img')).toHaveCount(0)
+
+	await banner.locator('input[type=file]').setInputFiles({ name: 'wide.png', mimeType: 'image/png', buffer: png(48, 16, [200, 40, 40]) })
+	await expect(banner.locator('img')).toHaveAttribute('src', /^blob:/)
+	await expect.poll(() => drawn(banner.locator('img'))).toBeGreaterThan(0)
+	await expect(banner.getByRole('button', { name: 'another', exact: true })).toBeVisible()
+
+	await banner.getByRole('button', { name: 'take it away', exact: true }).click()
+	await expect(banner.locator('img')).toHaveCount(0)
+	await expect(banner.getByRole('button', { name: 'add a banner', exact: true })).toBeVisible()
 	await signOut(page)
 })
 

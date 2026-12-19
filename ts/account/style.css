@@ -59,6 +59,12 @@ form > :is(.hint, .note, .bad) { grid-column: 1 / -1; }
 .picture .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .picture label { display: grid; gap: 4px; color: var(--ui-muted); font-size: 12px; }
 .picture input { max-width: 220px; }
+/* As `#lib/style.css` draws a banner; this page does not take that sheet. */
+.banner { display: grid; gap: 8px; margin-bottom: 20px; }
+.banner img { display: block; width: 100%; max-height: 160px; object-fit: cover; object-position: center; }
+.banner[data-drawn=filled] img { height: 160px; }
+.banner[data-drawn=whole] img { width: auto; max-width: 100%; height: auto; object-fit: contain; object-position: left center; }
+.banner .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #leave h2 { color: var(--ui-action-error-color); }
 
 .sign-in { width: min(100% - 40px, 380px); margin: 10vh auto 48px; }
