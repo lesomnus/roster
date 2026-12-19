@@ -1477,6 +1477,167 @@ func (b0 PhoneFilter_builder) Build() *PhoneFilter {
 	return m0
 }
 
+type PhoneUpdateRequest struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Ref         *PhoneRef              `protobuf:"bytes,1,opt,name=ref"`
+	xxx_hidden_Number      *string                `protobuf:"bytes,8,opt,name=number"`
+	xxx_hidden_Kind        *string                `protobuf:"bytes,9,opt,name=kind"`
+	xxx_hidden_DateUpdated *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=date_updated,json=dateUpdated"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *PhoneUpdateRequest) Reset() {
+	*x = PhoneUpdateRequest{}
+	mi := &file_app_phone_svc_g_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PhoneUpdateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PhoneUpdateRequest) ProtoMessage() {}
+
+func (x *PhoneUpdateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_phone_svc_g_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *PhoneUpdateRequest) GetRef() *PhoneRef {
+	if x != nil {
+		return x.xxx_hidden_Ref
+	}
+	return nil
+}
+
+func (x *PhoneUpdateRequest) GetNumber() string {
+	if x != nil {
+		if x.xxx_hidden_Number != nil {
+			return *x.xxx_hidden_Number
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *PhoneUpdateRequest) GetKind() string {
+	if x != nil {
+		if x.xxx_hidden_Kind != nil {
+			return *x.xxx_hidden_Kind
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *PhoneUpdateRequest) GetDateUpdated() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateUpdated
+	}
+	return nil
+}
+
+func (x *PhoneUpdateRequest) SetRef(v *PhoneRef) {
+	x.xxx_hidden_Ref = v
+}
+
+func (x *PhoneUpdateRequest) SetNumber(v string) {
+	x.xxx_hidden_Number = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
+}
+
+func (x *PhoneUpdateRequest) SetKind(v string) {
+	x.xxx_hidden_Kind = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+}
+
+func (x *PhoneUpdateRequest) SetDateUpdated(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateUpdated = v
+}
+
+func (x *PhoneUpdateRequest) HasRef() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Ref != nil
+}
+
+func (x *PhoneUpdateRequest) HasNumber() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *PhoneUpdateRequest) HasKind() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *PhoneUpdateRequest) HasDateUpdated() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateUpdated != nil
+}
+
+func (x *PhoneUpdateRequest) ClearRef() {
+	x.xxx_hidden_Ref = nil
+}
+
+func (x *PhoneUpdateRequest) ClearNumber() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Number = nil
+}
+
+func (x *PhoneUpdateRequest) ClearKind() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Kind = nil
+}
+
+func (x *PhoneUpdateRequest) ClearDateUpdated() {
+	x.xxx_hidden_DateUpdated = nil
+}
+
+type PhoneUpdateRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Ref         *PhoneRef
+	Number      *string
+	Kind        *string
+	DateUpdated *timestamppb.Timestamp
+}
+
+func (b0 PhoneUpdateRequest_builder) Build() *PhoneUpdateRequest {
+	m0 := &PhoneUpdateRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Ref = b.Ref
+	if b.Number != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
+		x.xxx_hidden_Number = b.Number
+	}
+	if b.Kind != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
+		x.xxx_hidden_Kind = b.Kind
+	}
+	x.xxx_hidden_DateUpdated = b.DateUpdated
+	return m0
+}
+
 var File_app_phone_svc_g_proto protoreflect.FileDescriptor
 
 const file_app_phone_svc_g_proto_rawDesc = "" +
@@ -1529,15 +1690,21 @@ const file_app_phone_svc_g_proto_rawDesc = "" +
 	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"\\\n" +
 	"\vPhoneFilter\x12\"\n" +
 	"\x03ref\x18\x01 \x01(\v2\x10.roster.PhoneRefR\x03ref\x12)\n" +
-	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder2\x93\x02\n" +
+	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\"\xa3\x01\n" +
+	"\x12PhoneUpdateRequest\x12\"\n" +
+	"\x03ref\x18\x01 \x01(\v2\x10.roster.PhoneRefR\x03ref\x12\x16\n" +
+	"\x06number\x18\b \x01(\tR\x06number\x12\x12\n" +
+	"\x04kind\x18\t \x01(\tR\x04kind\x12=\n" +
+	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated2\xc8\x02\n" +
 	"\fPhoneService\x12-\n" +
 	"\x03Add\x12\x17.roster.PhoneAddRequest\x1a\r.roster.Phone\x12-\n" +
 	"\x03Get\x12\x17.roster.PhoneGetRequest\x1a\r.roster.Phone\x121\n" +
 	"\x05Patch\x12\x19.roster.PhonePatchRequest\x1a\r.roster.Phone\x125\n" +
 	"\x05Erase\x12\x10.roster.PhoneRef\x1a\x1a.roster.PhoneEraseResponse\x12;\n" +
-	"\x04List\x12\x18.roster.PhoneListRequest\x1a\x19.roster.PhoneListResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
+	"\x04List\x12\x18.roster.PhoneListRequest\x1a\x19.roster.PhoneListResponse\x123\n" +
+	"\x06Update\x12\x1a.roster.PhoneUpdateRequest\x1a\r.roster.PhoneB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
-var file_app_phone_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_app_phone_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_app_phone_svc_g_proto_goTypes = []any{
 	(*PhoneAddRequest)(nil),       // 0: roster.PhoneAddRequest
 	(*PhoneGetRequest)(nil),       // 1: roster.PhoneGetRequest
@@ -1549,41 +1716,46 @@ var file_app_phone_svc_g_proto_goTypes = []any{
 	(*PhoneListRequest)(nil),      // 7: roster.PhoneListRequest
 	(*PhoneListResponse)(nil),     // 8: roster.PhoneListResponse
 	(*PhoneFilter)(nil),           // 9: roster.PhoneFilter
-	(*HolderRef)(nil),             // 10: roster.HolderRef
-	(*timestamppb.Timestamp)(nil), // 11: google.protobuf.Timestamp
-	(*HolderSelect)(nil),          // 12: roster.HolderSelect
-	(*Phone)(nil),                 // 13: roster.Phone
+	(*PhoneUpdateRequest)(nil),    // 10: roster.PhoneUpdateRequest
+	(*HolderRef)(nil),             // 11: roster.HolderRef
+	(*timestamppb.Timestamp)(nil), // 12: google.protobuf.Timestamp
+	(*HolderSelect)(nil),          // 13: roster.HolderSelect
+	(*Phone)(nil),                 // 14: roster.Phone
 }
 var file_app_phone_svc_g_proto_depIdxs = []int32{
-	10, // 0: roster.PhoneAddRequest.holder:type_name -> roster.HolderRef
-	11, // 1: roster.PhoneAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	11, // 0: roster.PhoneAddRequest.holder:type_name -> roster.HolderRef
+	12, // 1: roster.PhoneAddRequest.date_created:type_name -> google.protobuf.Timestamp
 	2,  // 2: roster.PhoneGetRequest.ref:type_name -> roster.PhoneRef
 	4,  // 3: roster.PhoneGetRequest.select:type_name -> roster.PhoneSelect
 	3,  // 4: roster.PhoneRef.number:type_name -> roster.PhoneRefByNumber
-	10, // 5: roster.PhoneRefByNumber.holder:type_name -> roster.HolderRef
-	12, // 6: roster.PhoneSelect.holder:type_name -> roster.HolderSelect
+	11, // 5: roster.PhoneRefByNumber.holder:type_name -> roster.HolderRef
+	13, // 6: roster.PhoneSelect.holder:type_name -> roster.HolderSelect
 	2,  // 7: roster.PhonePatchRequest.ref:type_name -> roster.PhoneRef
-	11, // 8: roster.PhonePatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	12, // 8: roster.PhonePatchRequest.date_updated:type_name -> google.protobuf.Timestamp
 	9,  // 9: roster.PhoneListRequest.filters:type_name -> roster.PhoneFilter
 	4,  // 10: roster.PhoneListRequest.select:type_name -> roster.PhoneSelect
-	13, // 11: roster.PhoneListResponse.items:type_name -> roster.Phone
+	14, // 11: roster.PhoneListResponse.items:type_name -> roster.Phone
 	2,  // 12: roster.PhoneFilter.ref:type_name -> roster.PhoneRef
-	10, // 13: roster.PhoneFilter.holder:type_name -> roster.HolderRef
-	0,  // 14: roster.PhoneService.Add:input_type -> roster.PhoneAddRequest
-	1,  // 15: roster.PhoneService.Get:input_type -> roster.PhoneGetRequest
-	5,  // 16: roster.PhoneService.Patch:input_type -> roster.PhonePatchRequest
-	2,  // 17: roster.PhoneService.Erase:input_type -> roster.PhoneRef
-	7,  // 18: roster.PhoneService.List:input_type -> roster.PhoneListRequest
-	13, // 19: roster.PhoneService.Add:output_type -> roster.Phone
-	13, // 20: roster.PhoneService.Get:output_type -> roster.Phone
-	13, // 21: roster.PhoneService.Patch:output_type -> roster.Phone
-	6,  // 22: roster.PhoneService.Erase:output_type -> roster.PhoneEraseResponse
-	8,  // 23: roster.PhoneService.List:output_type -> roster.PhoneListResponse
-	19, // [19:24] is the sub-list for method output_type
-	14, // [14:19] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	11, // 13: roster.PhoneFilter.holder:type_name -> roster.HolderRef
+	2,  // 14: roster.PhoneUpdateRequest.ref:type_name -> roster.PhoneRef
+	12, // 15: roster.PhoneUpdateRequest.date_updated:type_name -> google.protobuf.Timestamp
+	0,  // 16: roster.PhoneService.Add:input_type -> roster.PhoneAddRequest
+	1,  // 17: roster.PhoneService.Get:input_type -> roster.PhoneGetRequest
+	5,  // 18: roster.PhoneService.Patch:input_type -> roster.PhonePatchRequest
+	2,  // 19: roster.PhoneService.Erase:input_type -> roster.PhoneRef
+	7,  // 20: roster.PhoneService.List:input_type -> roster.PhoneListRequest
+	10, // 21: roster.PhoneService.Update:input_type -> roster.PhoneUpdateRequest
+	14, // 22: roster.PhoneService.Add:output_type -> roster.Phone
+	14, // 23: roster.PhoneService.Get:output_type -> roster.Phone
+	14, // 24: roster.PhoneService.Patch:output_type -> roster.Phone
+	6,  // 25: roster.PhoneService.Erase:output_type -> roster.PhoneEraseResponse
+	8,  // 26: roster.PhoneService.List:output_type -> roster.PhoneListResponse
+	14, // 27: roster.PhoneService.Update:output_type -> roster.Phone
+	22, // [22:28] is the sub-list for method output_type
+	16, // [16:22] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_app_phone_svc_g_proto_init() }
@@ -1603,7 +1775,7 @@ func file_app_phone_svc_g_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_phone_svc_g_proto_rawDesc), len(file_app_phone_svc_g_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

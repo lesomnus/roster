@@ -1,0 +1,17 @@
+edition = "2023";
+
+package roster;
+
+import "google/protobuf/timestamp.proto";
+import "app/relation.proto";
+
+service RelationService {
+  // Update labels without changing either endpoint.
+  rpc Update(RelationUpdateRequest) returns (Relation);
+}
+
+message RelationUpdateRequest {
+  RelationRef ref = 1;
+  map<string, string> labels = 7;
+  google.protobuf.Timestamp date_updated = 13;
+}

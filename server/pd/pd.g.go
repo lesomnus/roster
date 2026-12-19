@@ -17043,6 +17043,31 @@ func filterSession(f *rstr.SessionFilter) (predicate.Session, error) {
 
 		ps = append(ps, p)
 	}
+	if f.HasHolder() {
+		w := f.GetHolder()
+		if b := w.GetId(); len(b) > 0 {
+			// The **foreign key column** on this row, which is what an
+			// edge is. A subquery for a comparison against an indexed
+			// column is work nobody asked for.
+			k, err := entuuid.FromBytes(b)
+			if err != nil {
+				return nil, status.Errorf(codes.InvalidArgument, "holder: %s", err)
+			}
+
+			ps = append(ps, entSession.HolderIdEQ(k))
+		} else {
+			// Named some other way -- an alias, a slug. Resolving it
+			// would be a read, and a predicate is built without one, so
+			// it becomes a condition on the target instead. One hop,
+			// against whatever index that column has.
+			q, err := bare.HolderPick(w)
+			if err != nil {
+				return nil, err
+			}
+
+			ps = append(ps, entSession.HasHolderWith(q))
+		}
+	}
 	if len(ps) == 0 {
 		return nil, status.Error(codes.InvalidArgument, "a filter that names nothing")
 	}
@@ -26201,6 +26226,30 @@ func (s guardedHolder) SignsIn(ctx context.Context, req *rstr.HolderSignsInReque
 	return s.HolderServiceServer.SignsIn(ctx, req)
 }
 
+func (s guardedHolder) Sessions(ctx context.Context, req *rstr.HolderSessionsRequest) (*rstr.HolderSessionsResponse, error) {
+	if err := gate.Direct(ctx, rstr.HolderService_Sessions_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.HolderServiceServer.Sessions(ctx, req)
+}
+
+func (s guardedHolder) EndSession(ctx context.Context, req *rstr.HolderEndSessionRequest) (*rstr.HolderEndSessionResponse, error) {
+	if err := gate.Direct(ctx, rstr.HolderService_EndSession_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.HolderServiceServer.EndSession(ctx, req)
+}
+
+func (s guardedHolder) Consents(ctx context.Context, req *rstr.HolderConsentsRequest) (*rstr.HolderConsentsResponse, error) {
+	if err := gate.Direct(ctx, rstr.HolderService_Consents_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.HolderServiceServer.Consents(ctx, req)
+}
+
 func (s guardedHolder) Reaches(ctx context.Context, req *rstr.HolderReachesRequest) (*rstr.HolderReachesResponse, error) {
 	if err := gate.Direct(ctx, rstr.HolderService_Reaches_FullMethodName); err != nil {
 		return nil, err
@@ -27047,6 +27096,14 @@ func (s guardedGroupExposure) List(ctx context.Context, req *rstr.GroupExposureL
 	return s.GroupExposureServiceServer.List(ctx, req)
 }
 
+func (s guardedGroupExposure) Replace(ctx context.Context, req *rstr.GroupExposureReplaceRequest) (*rstr.GroupExposure, error) {
+	if err := gate.Direct(ctx, rstr.GroupExposureService_Replace_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.GroupExposureServiceServer.Replace(ctx, req)
+}
+
 // guardedHost enforces method declarations on in-process calls too.
 type guardedHost struct{ rstr.HostServiceServer }
 
@@ -27665,6 +27722,14 @@ func (s guardedPhone) List(ctx context.Context, req *rstr.PhoneListRequest) (*rs
 	return s.PhoneServiceServer.List(ctx, req)
 }
 
+func (s guardedPhone) Update(ctx context.Context, req *rstr.PhoneUpdateRequest) (*rstr.Phone, error) {
+	if err := gate.Direct(ctx, rstr.PhoneService_Update_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.PhoneServiceServer.Update(ctx, req)
+}
+
 // guardedRelation enforces method declarations on in-process calls too.
 type guardedRelation struct{ rstr.RelationServiceServer }
 
@@ -27706,6 +27771,14 @@ func (s guardedRelation) List(ctx context.Context, req *rstr.RelationListRequest
 	}
 
 	return s.RelationServiceServer.List(ctx, req)
+}
+
+func (s guardedRelation) Update(ctx context.Context, req *rstr.RelationUpdateRequest) (*rstr.Relation, error) {
+	if err := gate.Direct(ctx, rstr.RelationService_Update_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.RelationServiceServer.Update(ctx, req)
 }
 
 func (s Gate) Session() rstr.SessionServiceServer {
@@ -33518,6 +33591,21 @@ func (s interceptHolder) SignsIn(ctx context.Context, req *rstr.HolderSignsInReq
 		rstr.HolderService_SignsIn_FullMethodName, req, s.HolderServiceServer.SignsIn)
 }
 
+func (s interceptHolder) Sessions(ctx context.Context, req *rstr.HolderSessionsRequest) (*rstr.HolderSessionsResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.HolderServiceServer,
+		rstr.HolderService_Sessions_FullMethodName, req, s.HolderServiceServer.Sessions)
+}
+
+func (s interceptHolder) EndSession(ctx context.Context, req *rstr.HolderEndSessionRequest) (*rstr.HolderEndSessionResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.HolderServiceServer,
+		rstr.HolderService_EndSession_FullMethodName, req, s.HolderServiceServer.EndSession)
+}
+
+func (s interceptHolder) Consents(ctx context.Context, req *rstr.HolderConsentsRequest) (*rstr.HolderConsentsResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.HolderServiceServer,
+		rstr.HolderService_Consents_FullMethodName, req, s.HolderServiceServer.Consents)
+}
+
 func (s interceptHolder) Reaches(ctx context.Context, req *rstr.HolderReachesRequest) (*rstr.HolderReachesResponse, error) {
 	return grpcx.RunUnary(ctx, s.unary, s.HolderServiceServer,
 		rstr.HolderService_Reaches_FullMethodName, req, s.HolderServiceServer.Reaches)
@@ -34131,6 +34219,11 @@ func (s interceptGroupExposure) List(ctx context.Context, req *rstr.GroupExposur
 		rstr.GroupExposureService_List_FullMethodName, req, s.GroupExposureServiceServer.List)
 }
 
+func (s interceptGroupExposure) Replace(ctx context.Context, req *rstr.GroupExposureReplaceRequest) (*rstr.GroupExposure, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.GroupExposureServiceServer,
+		rstr.GroupExposureService_Replace_FullMethodName, req, s.GroupExposureServiceServer.Replace)
+}
+
 func (s Intercept) Host() rstr.HostServiceServer {
 	return interceptHost{s, s.Next().Host()}
 }
@@ -34599,6 +34692,11 @@ func (s interceptPhone) List(ctx context.Context, req *rstr.PhoneListRequest) (*
 		rstr.PhoneService_List_FullMethodName, req, s.PhoneServiceServer.List)
 }
 
+func (s interceptPhone) Update(ctx context.Context, req *rstr.PhoneUpdateRequest) (*rstr.Phone, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.PhoneServiceServer,
+		rstr.PhoneService_Update_FullMethodName, req, s.PhoneServiceServer.Update)
+}
+
 func (s Intercept) Relation() rstr.RelationServiceServer {
 	return interceptRelation{s, s.Next().Relation()}
 }
@@ -34631,6 +34729,11 @@ func (s interceptRelation) Erase(ctx context.Context, req *rstr.RelationRef) (*r
 func (s interceptRelation) List(ctx context.Context, req *rstr.RelationListRequest) (*rstr.RelationListResponse, error) {
 	return grpcx.RunUnary(ctx, s.unary, s.RelationServiceServer,
 		rstr.RelationService_List_FullMethodName, req, s.RelationServiceServer.List)
+}
+
+func (s interceptRelation) Update(ctx context.Context, req *rstr.RelationUpdateRequest) (*rstr.Relation, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.RelationServiceServer,
+		rstr.RelationService_Update_FullMethodName, req, s.RelationServiceServer.Update)
 }
 
 func (s Intercept) Session() rstr.SessionServiceServer {

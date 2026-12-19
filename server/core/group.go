@@ -487,3 +487,48 @@ func isClient(v string) error {
 
 	return nil
 }
+
+// Replace keeps the group fixed and swaps the two immutable grants in one transaction.
+func (s coreGroupExposure) Replace(ctx context.Context, req *app.GroupExposureReplaceRequest) (*app.GroupExposure, error) {
+	if err := isClient(req.GetClient()); err != nil {
+		return nil, err
+	}
+	if err := s.acrossTheTenant(ctx, app.GroupExposureService_Replace_FullMethodName); err != nil {
+		return nil, err
+	}
+	if s.drv != nil {
+		drv, tx, err := dialect.BeginTx(ctx, s.drv)
+		if err != nil {
+			return nil, err
+		}
+		defer tx.Rollback()
+		next, err := enttx.Rebind(s.Next(), drv)
+		if err != nil {
+			return nil, err
+		}
+		out, err := s.over(next, drv).GroupExposure().Replace(ctx, req)
+		if err != nil {
+			return nil, err
+		}
+		if err := tx.Commit(); err != nil {
+			return nil, err
+		}
+		return out, nil
+	}
+	if s.tx == nil {
+		return nil, status.Error(codes.FailedPrecondition, "replacing a group exposure requires a transaction")
+	}
+	old, err := s.GroupExposureServiceServer.Get(ctx, app.GroupExposureGetRequest_builder{
+		Ref: req.GetRef(), Select: app.GroupExposureSelect_builder{Group: app.GroupSelect_builder{}.Build(), Client: z.Ptr(true)}.Build(),
+	}.Build())
+	if err != nil {
+		return nil, err
+	}
+	if old.GetClient() == req.GetClient() {
+		return old, nil
+	}
+	if _, err = s.Erase(ctx, app.GroupExposureRef_builder{Id: old.GetId()}.Build()); err != nil {
+		return nil, err
+	}
+	return s.Add(ctx, app.GroupExposureAddRequest_builder{Group: app.GroupRef_builder{Id: old.GetGroup().GetId()}.Build(), Client: req.GetClient()}.Build())
+}

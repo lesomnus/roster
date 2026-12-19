@@ -116,3 +116,20 @@ func isPhone(v string) error {
 
 	return nil
 }
+
+// Update uses the original owner's reach check even when the number changes.
+func (s corePhone) Update(ctx context.Context, req *app.PhoneUpdateRequest) (*app.Phone, error) {
+	v, err := s.PhoneServiceServer.Get(ctx, app.PhoneGetRequest_builder{
+		Ref: req.GetRef(), Select: app.PhoneSelect_builder{Holder: app.HolderSelect_builder{}.Build()}.Build(),
+	}.Build())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.mayTakeAWayIn(ctx, "ref", v.GetHolder().GetId()); err != nil {
+		return nil, err
+	}
+	number, kind := req.GetNumber(), req.GetKind()
+	return versioned(s.Patch(ctx, app.PhonePatchRequest_builder{
+		Ref: app.PhoneRef_builder{Id: v.GetId()}.Build(), Number: &number, Kind: &kind, DateUpdated: req.GetDateUpdated(),
+	}.Build()))
+}

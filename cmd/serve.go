@@ -1751,6 +1751,7 @@ func Served(s app.Server) []string {
 	var r registered
 	Register(&r, s)
 	for _, d := range []*grpc.ServiceDesc{
+		&app.AccessService_ServiceDesc,
 		&app.SyncService_ServiceDesc,
 		&app.VouchService_ServiceDesc,
 		&app.FrontService_ServiceDesc,

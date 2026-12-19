@@ -42,3 +42,13 @@ message GroupUpdateRequest {
   string name = 5;
   string desc = 6;
 }
+
+service GroupExposureService {
+  // Atomically replace a grant. Client IDs on individual grants are immutable.
+  rpc Replace(GroupExposureReplaceRequest) returns (GroupExposure);
+}
+
+message GroupExposureReplaceRequest {
+  GroupExposureRef ref = 1;
+  string client = 8;
+}

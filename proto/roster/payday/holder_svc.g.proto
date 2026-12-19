@@ -1,6 +1,7 @@
 edition = "2023";
 package roster;
 
+import "app/consent.proto";
 import "app/me.proto";
 import "google/protobuf/any.proto";
 import "google/protobuf/timestamp.proto";
@@ -157,6 +158,12 @@ service HolderService {
   // `DelegationService`): the same fact about the same person, so one
   // permission.
   rpc SignsIn(HolderSignsInRequest) returns (HolderSignsInResponse);
+  // Read the times of one holder's console sessions. SessionService stays private.
+  rpc Sessions(HolderSessionsRequest) returns (HolderSessionsResponse);
+  // End one session owned by this holder on the operator console.
+  rpc EndSession(HolderEndSessionRequest) returns (HolderEndSessionResponse);
+  // Operators can review one account across apps without changing app-scoped Consent.List.
+  rpc Consents(HolderConsentsRequest) returns (HolderConsentsResponse);
   // Reaches is what somebody may call at an app, as the gate would decide it
   // there -- at roster, the same answer `MeService.Get` gives about the
   // caller, about somebody else.
@@ -811,6 +818,43 @@ message SignInBadge {
   // When it locked, while it is locked; unset while it is not, and once a
   // lock the deployment gave a time to has lifted.
   google.protobuf.Timestamp date_locked = 11;
+}
+
+message HolderSessionsRequest {
+  HolderRef ref = 1;
+  string after = 2;
+}
+
+message HolderSessionsResponse {
+  repeated HolderSession items = 1;
+  string next = 2;
+}
+
+// Only the identifier and clocks are public. Neither the cookie digest nor
+// the encoded grant belongs on a holder detail screen.
+message HolderSession {
+  bytes id = 1;
+  google.protobuf.Timestamp date_authenticated = 10;
+  google.protobuf.Timestamp date_expired = 11;
+  google.protobuf.Timestamp date_idle = 12;
+  google.protobuf.Timestamp date_created = 15;
+}
+
+message HolderEndSessionRequest {
+  HolderRef ref = 1;
+  bytes session_id = 2;
+}
+
+message HolderEndSessionResponse {}
+
+message HolderConsentsRequest {
+  HolderRef ref = 1;
+  string after = 2;
+}
+
+message HolderConsentsResponse {
+  repeated Consent items = 1;
+  string next = 2;
 }
 
 message HolderReachesRequest {

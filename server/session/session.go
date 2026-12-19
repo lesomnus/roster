@@ -27,7 +27,8 @@
 // Each write and its line in one transaction (`pd.Record`): a session made is
 // [Minted], its idle clock moved is [Used], and its ending is [Ended]; the
 // sweep's collection is [Expired]. The first three are by whoever the session
-// is of, and each is filed under their tenant. A line says which row and when,
+// is of, except when an operator ends it ([Revoked]). Each is filed under the
+// session tenant. A line says which row and when,
 // and nothing of what the row holds: no grant, and nothing of the cookie.
 //
 // The idle clock's is the one that repeats, and it is there because the row
@@ -40,6 +41,8 @@ import (
 	"context"
 	"crypto/sha256"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 	"uuid"
 
@@ -74,9 +77,10 @@ func New(db *ent.Client, cs audit.Contents) *Store { return &Store{db: db, cs: c
 // sweep's: made by a sign-in, its idle clock moved by a call that used it, and
 // ended by a sign-out.
 const (
-	Minted = "roster.session.mint"
-	Used   = "roster.session.use"
-	Ended  = "roster.session.end"
+	Minted  = "roster.session.mint"
+	Used    = "roster.session.use"
+	Ended   = "roster.session.end"
+	Revoked = "roster.session.revoke"
 )
 
 var _ authsession.Store = (*Store)(nil)
@@ -416,4 +420,30 @@ func tenantOf(k uuid.UUID) string {
 	}
 
 	return pdid.Id(k).String()
+}
+
+// EndForHolder ends only the selected session. Preserve the operator's frame
+// for the audit record, unlike a cookie owner signing themselves out.
+func (s *Store) EndForHolder(ctx context.Context, who, id pdid.Id) error {
+	if id.Domain() != pd.SessionDomain {
+		return status.Error(codes.InvalidArgument, "invalid session ID")
+	}
+	ctx = bare.TrustAdmission(ctx)
+	tx, err := s.db.Tx(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	now := moment.Now()
+	n, err := tx.Session.Update().Where(session.IdEQ(id.Uuid()), session.HolderIdEQ(who.Uuid()), session.DateErasedIsNil()).SetDateErased(now).SetDateUpdated(now).Save(ctx)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return status.Error(codes.NotFound, "session not found for this holder")
+	}
+	if _, err := pd.Record(ctx, tx.Client(), s.cs, Revoked, []pdid.Id{id}); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

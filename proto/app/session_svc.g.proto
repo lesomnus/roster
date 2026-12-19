@@ -87,4 +87,5 @@ message SessionListResponse {
 
 message SessionFilter {
   SessionRef ref = 1;
+  HolderRef holder = 2;
 }

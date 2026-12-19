@@ -29,9 +29,9 @@ type Server interface {
 	Tenant() TenantServiceServer
 	Holder() HolderServiceServer
 	ApiKey() ApiKeyServiceServer
+	Consent() ConsentServiceServer
 	Badge() BadgeServiceServer
 	Connection() ConnectionServiceServer
-	Consent() ConsentServiceServer
 	Continuation() ContinuationServiceServer
 	Credential() CredentialServiceServer
 	Identity() IdentityServiceServer
@@ -70,9 +70,9 @@ func RegisterServer(g grpc.ServiceRegistrar, s Server) {
 	RegisterTenantServiceServer(g, s.Tenant())
 	RegisterHolderServiceServer(g, s.Holder())
 	RegisterApiKeyServiceServer(g, s.ApiKey())
+	RegisterConsentServiceServer(g, s.Consent())
 	RegisterBadgeServiceServer(g, s.Badge())
 	RegisterConnectionServiceServer(g, s.Connection())
-	RegisterConsentServiceServer(g, s.Consent())
 	RegisterContinuationServiceServer(g, s.Continuation())
 	RegisterCredentialServiceServer(g, s.Credential())
 	RegisterIdentityServiceServer(g, s.Identity())
@@ -107,9 +107,9 @@ type UnimplementedServer struct {
 	TenantServer          TenantServiceServer
 	HolderServer          HolderServiceServer
 	ApiKeyServer          ApiKeyServiceServer
+	ConsentServer         ConsentServiceServer
 	BadgeServer           BadgeServiceServer
 	ConnectionServer      ConnectionServiceServer
-	ConsentServer         ConsentServiceServer
 	ContinuationServer    ContinuationServiceServer
 	CredentialServer      CredentialServiceServer
 	IdentityServer        IdentityServiceServer
@@ -140,14 +140,14 @@ type UnimplementedServer struct {
 	RowSealServer         RowSealServiceServer
 }
 
-func (UnimplementedServer) Tenant() TenantServiceServer { return UnimplementedTenantServiceServer{} }
-func (UnimplementedServer) Holder() HolderServiceServer { return UnimplementedHolderServiceServer{} }
-func (UnimplementedServer) ApiKey() ApiKeyServiceServer { return UnimplementedApiKeyServiceServer{} }
-func (UnimplementedServer) Badge() BadgeServiceServer   { return UnimplementedBadgeServiceServer{} }
+func (UnimplementedServer) Tenant() TenantServiceServer   { return UnimplementedTenantServiceServer{} }
+func (UnimplementedServer) Holder() HolderServiceServer   { return UnimplementedHolderServiceServer{} }
+func (UnimplementedServer) ApiKey() ApiKeyServiceServer   { return UnimplementedApiKeyServiceServer{} }
+func (UnimplementedServer) Consent() ConsentServiceServer { return UnimplementedConsentServiceServer{} }
+func (UnimplementedServer) Badge() BadgeServiceServer     { return UnimplementedBadgeServiceServer{} }
 func (UnimplementedServer) Connection() ConnectionServiceServer {
 	return UnimplementedConnectionServiceServer{}
 }
-func (UnimplementedServer) Consent() ConsentServiceServer { return UnimplementedConsentServiceServer{} }
 func (UnimplementedServer) Continuation() ContinuationServiceServer {
 	return UnimplementedContinuationServiceServer{}
 }
@@ -207,9 +207,9 @@ type StaticServer struct {
 	TenantServer          TenantServiceServer
 	HolderServer          HolderServiceServer
 	ApiKeyServer          ApiKeyServiceServer
+	ConsentServer         ConsentServiceServer
 	BadgeServer           BadgeServiceServer
 	ConnectionServer      ConnectionServiceServer
-	ConsentServer         ConsentServiceServer
 	ContinuationServer    ContinuationServiceServer
 	CredentialServer      CredentialServiceServer
 	IdentityServer        IdentityServiceServer
@@ -243,9 +243,9 @@ type StaticServer struct {
 func (s StaticServer) Tenant() TenantServiceServer                   { return s.TenantServer }
 func (s StaticServer) Holder() HolderServiceServer                   { return s.HolderServer }
 func (s StaticServer) ApiKey() ApiKeyServiceServer                   { return s.ApiKeyServer }
+func (s StaticServer) Consent() ConsentServiceServer                 { return s.ConsentServer }
 func (s StaticServer) Badge() BadgeServiceServer                     { return s.BadgeServer }
 func (s StaticServer) Connection() ConnectionServiceServer           { return s.ConnectionServer }
-func (s StaticServer) Consent() ConsentServiceServer                 { return s.ConsentServer }
 func (s StaticServer) Continuation() ContinuationServiceServer       { return s.ContinuationServer }
 func (s StaticServer) Credential() CredentialServiceServer           { return s.CredentialServer }
 func (s StaticServer) Identity() IdentityServiceServer               { return s.IdentityServer }
@@ -279,9 +279,9 @@ type Client interface {
 	Tenant() TenantServiceClient
 	Holder() HolderServiceClient
 	ApiKey() ApiKeyServiceClient
+	Consent() ConsentServiceClient
 	Badge() BadgeServiceClient
 	Connection() ConnectionServiceClient
-	Consent() ConsentServiceClient
 	Continuation() ContinuationServiceClient
 	Credential() CredentialServiceClient
 	Identity() IdentityServiceClient
@@ -317,9 +317,9 @@ func NewClient(c *grpc.ClientConn) Client {
 		_Tenant:          NewTenantServiceClient(c),
 		_Holder:          NewHolderServiceClient(c),
 		_ApiKey:          NewApiKeyServiceClient(c),
+		_Consent:         NewConsentServiceClient(c),
 		_Badge:           NewBadgeServiceClient(c),
 		_Connection:      NewConnectionServiceClient(c),
-		_Consent:         NewConsentServiceClient(c),
 		_Continuation:    NewContinuationServiceClient(c),
 		_Credential:      NewCredentialServiceClient(c),
 		_Identity:        NewIdentityServiceClient(c),
@@ -355,9 +355,9 @@ type client struct {
 	_Tenant          TenantServiceClient
 	_Holder          HolderServiceClient
 	_ApiKey          ApiKeyServiceClient
+	_Consent         ConsentServiceClient
 	_Badge           BadgeServiceClient
 	_Connection      ConnectionServiceClient
-	_Consent         ConsentServiceClient
 	_Continuation    ContinuationServiceClient
 	_Credential      CredentialServiceClient
 	_Identity        IdentityServiceClient
@@ -391,9 +391,9 @@ type client struct {
 func (c *client) Tenant() TenantServiceClient                   { return c._Tenant }
 func (c *client) Holder() HolderServiceClient                   { return c._Holder }
 func (c *client) ApiKey() ApiKeyServiceClient                   { return c._ApiKey }
+func (c *client) Consent() ConsentServiceClient                 { return c._Consent }
 func (c *client) Badge() BadgeServiceClient                     { return c._Badge }
 func (c *client) Connection() ConnectionServiceClient           { return c._Connection }
-func (c *client) Consent() ConsentServiceClient                 { return c._Consent }
 func (c *client) Continuation() ContinuationServiceClient       { return c._Continuation }
 func (c *client) Credential() CredentialServiceClient           { return c._Credential }
 func (c *client) Identity() IdentityServiceClient               { return c._Identity }

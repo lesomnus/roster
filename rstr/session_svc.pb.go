@@ -851,10 +851,11 @@ func (b0 SessionListResponse_builder) Build() *SessionListResponse {
 }
 
 type SessionFilter struct {
-	state          protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Ref *SessionRef            `protobuf:"bytes,1,opt,name=ref"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Ref    *SessionRef            `protobuf:"bytes,1,opt,name=ref"`
+	xxx_hidden_Holder *HolderRef             `protobuf:"bytes,2,opt,name=holder"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *SessionFilter) Reset() {
@@ -889,8 +890,19 @@ func (x *SessionFilter) GetRef() *SessionRef {
 	return nil
 }
 
+func (x *SessionFilter) GetHolder() *HolderRef {
+	if x != nil {
+		return x.xxx_hidden_Holder
+	}
+	return nil
+}
+
 func (x *SessionFilter) SetRef(v *SessionRef) {
 	x.xxx_hidden_Ref = v
+}
+
+func (x *SessionFilter) SetHolder(v *HolderRef) {
+	x.xxx_hidden_Holder = v
 }
 
 func (x *SessionFilter) HasRef() bool {
@@ -900,14 +912,26 @@ func (x *SessionFilter) HasRef() bool {
 	return x.xxx_hidden_Ref != nil
 }
 
+func (x *SessionFilter) HasHolder() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Holder != nil
+}
+
 func (x *SessionFilter) ClearRef() {
 	x.xxx_hidden_Ref = nil
+}
+
+func (x *SessionFilter) ClearHolder() {
+	x.xxx_hidden_Holder = nil
 }
 
 type SessionFilter_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	Ref *SessionRef
+	Ref    *SessionRef
+	Holder *HolderRef
 }
 
 func (b0 SessionFilter_builder) Build() *SessionFilter {
@@ -915,6 +939,7 @@ func (b0 SessionFilter_builder) Build() *SessionFilter {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Ref = b.Ref
+	x.xxx_hidden_Holder = b.Holder
 	return m0
 }
 
@@ -952,9 +977,10 @@ const file_app_session_svc_g_proto_rawDesc = "" +
 	"\x06select\x18\x06 \x01(\v2\x15.roster.SessionSelectR\x06select\"W\n" +
 	"\x13SessionListResponse\x12%\n" +
 	"\x05items\x18\x01 \x03(\v2\x0f.roster.SessionR\x05items\x12\x19\n" +
-	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"5\n" +
+	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"`\n" +
 	"\rSessionFilter\x12$\n" +
-	"\x03ref\x18\x01 \x01(\v2\x12.roster.SessionRefR\x03ref2\x84\x01\n" +
+	"\x03ref\x18\x01 \x01(\v2\x12.roster.SessionRefR\x03ref\x12)\n" +
+	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder2\x84\x01\n" +
 	"\x0eSessionService\x121\n" +
 	"\x03Get\x12\x19.roster.SessionGetRequest\x1a\x0f.roster.Session\x12?\n" +
 	"\x04List\x12\x1a.roster.SessionListRequest\x1a\x1b.roster.SessionListResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
@@ -969,24 +995,26 @@ var file_app_session_svc_g_proto_goTypes = []any{
 	(*SessionFilter)(nil),       // 5: roster.SessionFilter
 	(*HolderSelect)(nil),        // 6: roster.HolderSelect
 	(*Session)(nil),             // 7: roster.Session
+	(*HolderRef)(nil),           // 8: roster.HolderRef
 }
 var file_app_session_svc_g_proto_depIdxs = []int32{
-	1, // 0: roster.SessionGetRequest.ref:type_name -> roster.SessionRef
-	2, // 1: roster.SessionGetRequest.select:type_name -> roster.SessionSelect
-	6, // 2: roster.SessionSelect.holder:type_name -> roster.HolderSelect
-	5, // 3: roster.SessionListRequest.filters:type_name -> roster.SessionFilter
-	2, // 4: roster.SessionListRequest.select:type_name -> roster.SessionSelect
-	7, // 5: roster.SessionListResponse.items:type_name -> roster.Session
-	1, // 6: roster.SessionFilter.ref:type_name -> roster.SessionRef
-	0, // 7: roster.SessionService.Get:input_type -> roster.SessionGetRequest
-	3, // 8: roster.SessionService.List:input_type -> roster.SessionListRequest
-	7, // 9: roster.SessionService.Get:output_type -> roster.Session
-	4, // 10: roster.SessionService.List:output_type -> roster.SessionListResponse
-	9, // [9:11] is the sub-list for method output_type
-	7, // [7:9] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	1,  // 0: roster.SessionGetRequest.ref:type_name -> roster.SessionRef
+	2,  // 1: roster.SessionGetRequest.select:type_name -> roster.SessionSelect
+	6,  // 2: roster.SessionSelect.holder:type_name -> roster.HolderSelect
+	5,  // 3: roster.SessionListRequest.filters:type_name -> roster.SessionFilter
+	2,  // 4: roster.SessionListRequest.select:type_name -> roster.SessionSelect
+	7,  // 5: roster.SessionListResponse.items:type_name -> roster.Session
+	1,  // 6: roster.SessionFilter.ref:type_name -> roster.SessionRef
+	8,  // 7: roster.SessionFilter.holder:type_name -> roster.HolderRef
+	0,  // 8: roster.SessionService.Get:input_type -> roster.SessionGetRequest
+	3,  // 9: roster.SessionService.List:input_type -> roster.SessionListRequest
+	7,  // 10: roster.SessionService.Get:output_type -> roster.Session
+	4,  // 11: roster.SessionService.List:output_type -> roster.SessionListResponse
+	10, // [10:12] is the sub-list for method output_type
+	8,  // [8:10] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_app_session_svc_g_proto_init() }

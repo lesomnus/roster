@@ -1413,6 +1413,113 @@ func (b0 RelationFilter_builder) Build() *RelationFilter {
 	return m0
 }
 
+type RelationUpdateRequest struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Ref         *RelationRef           `protobuf:"bytes,1,opt,name=ref"`
+	xxx_hidden_Labels      map[string]string      `protobuf:"bytes,7,rep,name=labels" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	xxx_hidden_DateUpdated *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=date_updated,json=dateUpdated"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *RelationUpdateRequest) Reset() {
+	*x = RelationUpdateRequest{}
+	mi := &file_app_relation_svc_g_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RelationUpdateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RelationUpdateRequest) ProtoMessage() {}
+
+func (x *RelationUpdateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_relation_svc_g_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *RelationUpdateRequest) GetRef() *RelationRef {
+	if x != nil {
+		return x.xxx_hidden_Ref
+	}
+	return nil
+}
+
+func (x *RelationUpdateRequest) GetLabels() map[string]string {
+	if x != nil {
+		return x.xxx_hidden_Labels
+	}
+	return nil
+}
+
+func (x *RelationUpdateRequest) GetDateUpdated() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateUpdated
+	}
+	return nil
+}
+
+func (x *RelationUpdateRequest) SetRef(v *RelationRef) {
+	x.xxx_hidden_Ref = v
+}
+
+func (x *RelationUpdateRequest) SetLabels(v map[string]string) {
+	x.xxx_hidden_Labels = v
+}
+
+func (x *RelationUpdateRequest) SetDateUpdated(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateUpdated = v
+}
+
+func (x *RelationUpdateRequest) HasRef() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Ref != nil
+}
+
+func (x *RelationUpdateRequest) HasDateUpdated() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateUpdated != nil
+}
+
+func (x *RelationUpdateRequest) ClearRef() {
+	x.xxx_hidden_Ref = nil
+}
+
+func (x *RelationUpdateRequest) ClearDateUpdated() {
+	x.xxx_hidden_DateUpdated = nil
+}
+
+type RelationUpdateRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Ref         *RelationRef
+	Labels      map[string]string
+	DateUpdated *timestamppb.Timestamp
+}
+
+func (b0 RelationUpdateRequest_builder) Build() *RelationUpdateRequest {
+	m0 := &RelationUpdateRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Ref = b.Ref
+	x.xxx_hidden_Labels = b.Labels
+	x.xxx_hidden_DateUpdated = b.DateUpdated
+	return m0
+}
+
 var File_app_relation_svc_g_proto protoreflect.FileDescriptor
 
 const file_app_relation_svc_g_proto_rawDesc = "" +
@@ -1470,15 +1577,23 @@ const file_app_relation_svc_g_proto_rawDesc = "" +
 	"\x0eRelationFilter\x12%\n" +
 	"\x03ref\x18\x01 \x01(\v2\x13.roster.RelationRefR\x03ref\x12)\n" +
 	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\x12'\n" +
-	"\x05other\x18\x03 \x01(\v2\x11.roster.HolderRefR\x05other2\xb4\x02\n" +
+	"\x05other\x18\x03 \x01(\v2\x11.roster.HolderRefR\x05other\"\xfb\x01\n" +
+	"\x15RelationUpdateRequest\x12%\n" +
+	"\x03ref\x18\x01 \x01(\v2\x13.roster.RelationRefR\x03ref\x12A\n" +
+	"\x06labels\x18\a \x03(\v2).roster.RelationUpdateRequest.LabelsEntryR\x06labels\x12=\n" +
+	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x1a9\n" +
+	"\vLabelsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x012\xef\x02\n" +
 	"\x0fRelationService\x123\n" +
 	"\x03Add\x12\x1a.roster.RelationAddRequest\x1a\x10.roster.Relation\x123\n" +
 	"\x03Get\x12\x1a.roster.RelationGetRequest\x1a\x10.roster.Relation\x127\n" +
 	"\x05Patch\x12\x1c.roster.RelationPatchRequest\x1a\x10.roster.Relation\x12;\n" +
 	"\x05Erase\x12\x13.roster.RelationRef\x1a\x1d.roster.RelationEraseResponse\x12A\n" +
-	"\x04List\x12\x1b.roster.RelationListRequest\x1a\x1c.roster.RelationListResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
+	"\x04List\x12\x1b.roster.RelationListRequest\x1a\x1c.roster.RelationListResponse\x129\n" +
+	"\x06Update\x12\x1d.roster.RelationUpdateRequest\x1a\x10.roster.RelationB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
-var file_app_relation_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_app_relation_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_app_relation_svc_g_proto_goTypes = []any{
 	(*RelationAddRequest)(nil),    // 0: roster.RelationAddRequest
 	(*RelationGetRequest)(nil),    // 1: roster.RelationGetRequest
@@ -1490,49 +1605,56 @@ var file_app_relation_svc_g_proto_goTypes = []any{
 	(*RelationListRequest)(nil),   // 7: roster.RelationListRequest
 	(*RelationListResponse)(nil),  // 8: roster.RelationListResponse
 	(*RelationFilter)(nil),        // 9: roster.RelationFilter
-	nil,                           // 10: roster.RelationAddRequest.LabelsEntry
-	nil,                           // 11: roster.RelationPatchRequest.LabelsEntry
-	(*HolderRef)(nil),             // 12: roster.HolderRef
-	(*timestamppb.Timestamp)(nil), // 13: google.protobuf.Timestamp
-	(*HolderSelect)(nil),          // 14: roster.HolderSelect
-	(*Relation)(nil),              // 15: roster.Relation
+	(*RelationUpdateRequest)(nil), // 10: roster.RelationUpdateRequest
+	nil,                           // 11: roster.RelationAddRequest.LabelsEntry
+	nil,                           // 12: roster.RelationPatchRequest.LabelsEntry
+	nil,                           // 13: roster.RelationUpdateRequest.LabelsEntry
+	(*HolderRef)(nil),             // 14: roster.HolderRef
+	(*timestamppb.Timestamp)(nil), // 15: google.protobuf.Timestamp
+	(*HolderSelect)(nil),          // 16: roster.HolderSelect
+	(*Relation)(nil),              // 17: roster.Relation
 }
 var file_app_relation_svc_g_proto_depIdxs = []int32{
-	12, // 0: roster.RelationAddRequest.holder:type_name -> roster.HolderRef
-	10, // 1: roster.RelationAddRequest.labels:type_name -> roster.RelationAddRequest.LabelsEntry
-	12, // 2: roster.RelationAddRequest.other:type_name -> roster.HolderRef
-	13, // 3: roster.RelationAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	14, // 0: roster.RelationAddRequest.holder:type_name -> roster.HolderRef
+	11, // 1: roster.RelationAddRequest.labels:type_name -> roster.RelationAddRequest.LabelsEntry
+	14, // 2: roster.RelationAddRequest.other:type_name -> roster.HolderRef
+	15, // 3: roster.RelationAddRequest.date_created:type_name -> google.protobuf.Timestamp
 	2,  // 4: roster.RelationGetRequest.ref:type_name -> roster.RelationRef
 	4,  // 5: roster.RelationGetRequest.select:type_name -> roster.RelationSelect
 	3,  // 6: roster.RelationRef.pair:type_name -> roster.RelationRefByPair
-	12, // 7: roster.RelationRefByPair.holder:type_name -> roster.HolderRef
-	12, // 8: roster.RelationRefByPair.other:type_name -> roster.HolderRef
-	14, // 9: roster.RelationSelect.holder:type_name -> roster.HolderSelect
-	14, // 10: roster.RelationSelect.other:type_name -> roster.HolderSelect
+	14, // 7: roster.RelationRefByPair.holder:type_name -> roster.HolderRef
+	14, // 8: roster.RelationRefByPair.other:type_name -> roster.HolderRef
+	16, // 9: roster.RelationSelect.holder:type_name -> roster.HolderSelect
+	16, // 10: roster.RelationSelect.other:type_name -> roster.HolderSelect
 	2,  // 11: roster.RelationPatchRequest.ref:type_name -> roster.RelationRef
-	11, // 12: roster.RelationPatchRequest.labels:type_name -> roster.RelationPatchRequest.LabelsEntry
-	13, // 13: roster.RelationPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	12, // 12: roster.RelationPatchRequest.labels:type_name -> roster.RelationPatchRequest.LabelsEntry
+	15, // 13: roster.RelationPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
 	9,  // 14: roster.RelationListRequest.filters:type_name -> roster.RelationFilter
 	4,  // 15: roster.RelationListRequest.select:type_name -> roster.RelationSelect
-	15, // 16: roster.RelationListResponse.items:type_name -> roster.Relation
+	17, // 16: roster.RelationListResponse.items:type_name -> roster.Relation
 	2,  // 17: roster.RelationFilter.ref:type_name -> roster.RelationRef
-	12, // 18: roster.RelationFilter.holder:type_name -> roster.HolderRef
-	12, // 19: roster.RelationFilter.other:type_name -> roster.HolderRef
-	0,  // 20: roster.RelationService.Add:input_type -> roster.RelationAddRequest
-	1,  // 21: roster.RelationService.Get:input_type -> roster.RelationGetRequest
-	5,  // 22: roster.RelationService.Patch:input_type -> roster.RelationPatchRequest
-	2,  // 23: roster.RelationService.Erase:input_type -> roster.RelationRef
-	7,  // 24: roster.RelationService.List:input_type -> roster.RelationListRequest
-	15, // 25: roster.RelationService.Add:output_type -> roster.Relation
-	15, // 26: roster.RelationService.Get:output_type -> roster.Relation
-	15, // 27: roster.RelationService.Patch:output_type -> roster.Relation
-	6,  // 28: roster.RelationService.Erase:output_type -> roster.RelationEraseResponse
-	8,  // 29: roster.RelationService.List:output_type -> roster.RelationListResponse
-	25, // [25:30] is the sub-list for method output_type
-	20, // [20:25] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	14, // 18: roster.RelationFilter.holder:type_name -> roster.HolderRef
+	14, // 19: roster.RelationFilter.other:type_name -> roster.HolderRef
+	2,  // 20: roster.RelationUpdateRequest.ref:type_name -> roster.RelationRef
+	13, // 21: roster.RelationUpdateRequest.labels:type_name -> roster.RelationUpdateRequest.LabelsEntry
+	15, // 22: roster.RelationUpdateRequest.date_updated:type_name -> google.protobuf.Timestamp
+	0,  // 23: roster.RelationService.Add:input_type -> roster.RelationAddRequest
+	1,  // 24: roster.RelationService.Get:input_type -> roster.RelationGetRequest
+	5,  // 25: roster.RelationService.Patch:input_type -> roster.RelationPatchRequest
+	2,  // 26: roster.RelationService.Erase:input_type -> roster.RelationRef
+	7,  // 27: roster.RelationService.List:input_type -> roster.RelationListRequest
+	10, // 28: roster.RelationService.Update:input_type -> roster.RelationUpdateRequest
+	17, // 29: roster.RelationService.Add:output_type -> roster.Relation
+	17, // 30: roster.RelationService.Get:output_type -> roster.Relation
+	17, // 31: roster.RelationService.Patch:output_type -> roster.Relation
+	6,  // 32: roster.RelationService.Erase:output_type -> roster.RelationEraseResponse
+	8,  // 33: roster.RelationService.List:output_type -> roster.RelationListResponse
+	17, // 34: roster.RelationService.Update:output_type -> roster.Relation
+	29, // [29:35] is the sub-list for method output_type
+	23, // [23:29] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_app_relation_svc_g_proto_init() }
@@ -1552,7 +1674,7 @@ func file_app_relation_svc_g_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_relation_svc_g_proto_rawDesc), len(file_app_relation_svc_g_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
