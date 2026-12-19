@@ -2633,7 +2633,9 @@ func (s *Server) serveHttp(ctx context.Context, c Config, g *grpc.Server) (func(
 // [Server.Grpc] made `g`.
 //
 // And a person's picture, at [PortraitsPath], as the walled plane's
-// `HolderService/Portrait` through this listener's chain (`portrait.go`).
+// `HolderService/Portrait` through this listener's chain (`portrait.go`),
+// and their banner at [BannersPath], as its `HolderService/Banner`
+// (`banner.go`).
 // No file handler of payday's: nothing uploads a file to roster, and every
 // file roster keeps is a picture, served by the route of the person it is
 // of -- a door that handed bytes to whoever sees a tenant and knows a digest
@@ -2644,6 +2646,9 @@ func (s *Server) Http(ctx context.Context, c Config, g *grpc.Server) (*web.Mux, 
 		return nil, err
 	}
 	if err := mountPortraits(h, portraits(ctx, s.unary, s.Walled.Holder()), "server.console.dir", c.Server.Console.Dir); err != nil {
+		return nil, err
+	}
+	if err := mountBanners(h, banners(ctx, s.unary, s.Walled.Holder()), "server.console.dir", c.Server.Console.Dir); err != nil {
 		return nil, err
 	}
 
@@ -2667,7 +2672,8 @@ func (s *Server) serveControlHttp(ctx context.Context, c Config, g *grpc.Server)
 
 // ControlHttp is what `control.http` serves: the control plane's `g` to a
 // browser, and an operator's picture at [PortraitsPath], as that plane's
-// `HolderService/Portrait` through that plane's chain. Called after
+// `HolderService/Portrait` through that plane's chain, and their banner at
+// [BannersPath]. Called after
 // [Server.GrpcControl] made `g`. It serves no page, so there is no console
 // for the route to shadow.
 func (s *Server) ControlHttp(ctx context.Context, c Config, g *grpc.Server) (*web.Mux, error) {
@@ -2676,6 +2682,9 @@ func (s *Server) ControlHttp(ctx context.Context, c Config, g *grpc.Server) (*we
 		return nil, err
 	}
 	if err := mountPortraits(h, portraits(ctx, s.Control.unary, s.Control.Walled.Holder()), "control", ""); err != nil {
+		return nil, err
+	}
+	if err := mountBanners(h, banners(ctx, s.Control.unary, s.Control.Walled.Holder()), "control", ""); err != nil {
 		return nil, err
 	}
 
@@ -2749,7 +2758,8 @@ func (s *Server) serveAdminHttp(ctx context.Context, c Config, g *grpc.Server) (
 }
 
 // AdminHttp is what `admin.http` serves: the admin port's `g` to a browser,
-// a customer's person's picture at [PortraitsPath] -- the data plane's,
+// a customer's person's picture at [PortraitsPath] and banner at
+// [BannersPath] -- the data plane's,
 // behind the operator's session, through the admin port's own chain and the
 // stack its `g` was handed -- and the admin console at `/`. Called after
 // [Server.GrpcAdmin] made `g`.
@@ -2759,6 +2769,9 @@ func (s *Server) AdminHttp(ctx context.Context, c Config, g *grpc.Server) (*web.
 		return nil, err
 	}
 	if err := mountPortraits(h, portraits(ctx, s.adminUnary, s.adminServed.Holder()), "admin.console.dir", c.Admin.Console.Dir); err != nil {
+		return nil, err
+	}
+	if err := mountBanners(h, banners(ctx, s.adminUnary, s.adminServed.Holder()), "admin.console.dir", c.Admin.Console.Dir); err != nil {
 		return nil, err
 	}
 	ConsoleMount(c.Admin.Console)(h)

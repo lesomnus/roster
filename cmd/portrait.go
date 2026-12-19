@@ -72,11 +72,8 @@ func portraits(ctx context.Context, chain grpc.UnaryServerInterceptor, next app.
 		rw := &webcall.Response{ResponseWriter: w}
 		defer webcall.Recover(ctx, rw, method)
 
-		// One spelling of each, so that one picture is one address and a
-		// page's cache holds it once.
-		id, err := pdid.Parse(r.PathValue("holder"))
-		if err != nil || id.String() != r.PathValue("holder") {
-			webcall.Refuse(ctx, rw, method, status.Error(codes.InvalidArgument, "holder: a person is named by their identifier"))
+		id, ok := holderIn(ctx, rw, r, method)
+		if !ok {
 			return
 		}
 		var size app.PortraitSize
@@ -99,28 +96,49 @@ func portraits(ctx context.Context, chain grpc.UnaryServerInterceptor, next app.
 			webcall.Refuse(ctx, rw, method, err)
 			return
 		}
-
-		tag := `"` + v.GetDigest() + `"`
-		h := rw.Header()
-		h.Set("ETag", tag)
-		h.Set("X-Content-Type-Options", "nosniff")
-		if q := r.URL.Query().Get("v"); q != "" && q == v.GetDigest() {
-			h.Set("Cache-Control", "private, max-age=31536000, immutable")
-		} else {
-			h.Set("Cache-Control", "private, no-cache")
-		}
-		if matches(r.Header.Get("If-None-Match"), tag) {
-			rw.WriteHeader(http.StatusNotModified)
-			return
-		}
-
-		h.Set("Content-Type", v.GetMediaType())
-		h.Set("Content-Length", strconv.Itoa(len(v.GetImage())))
-		rw.WriteHeader(http.StatusOK)
-		if r.Method != http.MethodHead {
-			_, _ = rw.Write(v.GetImage())
-		}
+		pictured(rw, r, v.GetDigest(), v.GetMediaType(), v.GetImage())
 	})
+}
+
+// holderIn is the holder a picture's route names, in the one spelling of
+// their identifier, so that one picture is one address and a page's cache
+// holds it once; or nothing, and the request refused as `method` refuses a
+// bad argument.
+func holderIn(ctx context.Context, rw *webcall.Response, r *http.Request, method string) (pdid.Id, bool) {
+	id, err := pdid.Parse(r.PathValue("holder"))
+	if err != nil || id.String() != r.PathValue("holder") {
+		webcall.Refuse(ctx, rw, method, status.Error(codes.InvalidArgument, "holder: a person is named by their identifier"))
+		return pdid.Id{}, false
+	}
+
+	return id, true
+}
+
+// pictured answers a picture a method answered: the digest as the `ETag`,
+// kept a year where `v` names it, 304 where the page has it, and the bytes as
+// the type the method said, but to a `HEAD`. Every route to a picture
+// answers so; [portraits] says why.
+func pictured(rw *webcall.Response, r *http.Request, digest, kind string, image []byte) {
+	tag := `"` + digest + `"`
+	h := rw.Header()
+	h.Set("ETag", tag)
+	h.Set("X-Content-Type-Options", "nosniff")
+	if q := r.URL.Query().Get("v"); q != "" && q == digest {
+		h.Set("Cache-Control", "private, max-age=31536000, immutable")
+	} else {
+		h.Set("Cache-Control", "private, no-cache")
+	}
+	if matches(r.Header.Get("If-None-Match"), tag) {
+		rw.WriteHeader(http.StatusNotModified)
+		return
+	}
+
+	h.Set("Content-Type", kind)
+	h.Set("Content-Length", strconv.Itoa(len(image)))
+	rw.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = rw.Write(image)
+	}
 }
 
 // matches is whether an `If-None-Match` names `tag`, weakly compared as a
@@ -142,15 +160,23 @@ func matches(header, tag string) bool {
 // reload -- would be answered with a picture, or a refusal, in its place.
 // `dir` is the page's directory and `key` the setting that names it.
 func mountPortraits(m *web.Mux, h http.Handler, key, dir string) error {
+	return mountPicture(m, PortraitsPath, "{holder}/{size}", "a person's picture", h, key, dir)
+}
+
+// mountPicture puts a picture's route, `path` and then `rest`, on `m`,
+// refusing a page whose build has a directory of that name, as
+// [mountPortraits] says; `what` is what the route serves, said in the
+// refusal.
+func mountPicture(m *web.Mux, path, rest, what string, h http.Handler, key, dir string) error {
 	if dir != "" {
-		at := filepath.Join(dir, strings.Trim(PortraitsPath, "/"))
+		at := filepath.Join(dir, strings.Trim(path, "/"))
 		if _, err := os.Stat(at); err == nil {
-			return fmt.Errorf("%s: the page has its own %s (%s), which is where roster serves a person's picture; the two cannot share it", key, PortraitsPath, at)
+			return fmt.Errorf("%s: the page has its own %s (%s), which is where roster serves %s; the two cannot share it", key, path, at, what)
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("%s: %w", key, err)
 		}
 	}
-	m.Handle("GET "+PortraitsPath+"{holder}/{size}", h)
+	m.Handle("GET "+path+rest, h)
 
 	return nil
 }

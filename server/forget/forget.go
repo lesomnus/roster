@@ -101,7 +101,7 @@ type Result struct {
 	Rows int
 
 	// Files is how many of their files were erased: their picture, at one
-	// size or two.
+	// size or two, and their banner.
 	Files int
 
 	// Trail is how many trail rows lost their contents.
@@ -330,9 +330,9 @@ func forget(ctx context.Context, db *ent.Client, files *asset.Store, who pdid.Id
 	// being destroyed.
 	//
 	// Every column the schema declares personal, in the one update: the six a
-	// holder had when this was written, and their picture and what their
-	// directory called them, which came later and stayed on the row until
-	// somebody read one (#279). The picture's files are erased once this
+	// holder had when this was written, and their picture, their banner and
+	// what their directory called them, which came later and stayed on the row
+	// until somebody read one (#279). The pictures' files are erased once this
 	// commits, below. `TestSomebodyForgottenIsABlankRow` holds the
 	// list to the schema, so the next column declared personal is cleared here
 	// or fails there. Its moments as the database keeps them
@@ -347,6 +347,7 @@ func forget(ctx context.Context, db *ent.Client, files *asset.Store, who pdid.Id
 		ClearData().
 		ClearPortraitSmall().
 		ClearPortraitLarge().
+		ClearBanner().
 		ClearDirectorySubject().
 		ClearDirectoryAddress().
 		ClearDirectoryName().
@@ -388,13 +389,14 @@ func forget(ctx context.Context, db *ent.Client, files *asset.Store, who pdid.Id
 	}
 	out.Trail = got.Rows
 
-	// Their picture's files, erased now and not a pass's three holds from now
+	// Their pictures' files -- the portrait's and the banner's -- erased now
+	// and not a pass's three holds from now
 	// (payday's `docs/guide/files.md` § 9, *Erasing now*): after the commit,
 	// because a rollback brings rows back and no file. One a row still refers
 	// to -- the same image as somebody else's, in their tenant -- is kept.
 	// What fails here is left to the pass, which takes a file no row refers
 	// to; the person is forgotten either way.
-	out.Files = erase(ctx, db, files, pdid.Id(v.TenantId), v.Portraits)
+	out.Files = erase(ctx, db, files, pdid.Id(v.TenantId), v.Pictures)
 	out.Held = got.Held
 	out.Owed = got.Owed
 
@@ -641,7 +643,7 @@ func mine(ctx context.Context, tx *ent.Client, who pdid.Id) (person, *ent.Tenant
 // person is what a forget and a restore decide on of somebody's row: the
 // columns [read] fetches, and no others. The rest of a row -- the profile, the
 // app's `data` -- is cleared by a forget and asked by neither; of the
-// portrait, a forget asks which files to erase.
+// portrait and the banner, a forget asks which files to erase.
 type person struct {
 	Id       uuid.UUID
 	TenantId uuid.UUID
@@ -655,9 +657,9 @@ type person struct {
 	DirectoryAddress *string
 	DirectoryName    *string
 
-	// The digests their picture's two fields refer to, which a forget erases
-	// once it has committed.
-	Portraits []string
+	// The digests their pictures refer to -- the portrait's two fields and
+	// the banner -- which a forget erases once it has committed.
+	Pictures []string
 }
 
 // read is the one row `q` finds, as a [person].
@@ -671,13 +673,14 @@ func read(ctx context.Context, q *ent.HolderQuery) (person, error) {
 		holder.FieldDirectoryName,
 		holder.FieldPortraitSmall,
 		holder.FieldPortraitLarge,
+		holder.FieldBanner,
 	).Only(ctx)
 	if err != nil {
 		return person{}, err
 	}
 
 	var portraits []string
-	for _, a := range []*pdpb.Asset{v.PortraitSmall, v.PortraitLarge} {
+	for _, a := range []*pdpb.Asset{v.PortraitSmall, v.PortraitLarge, v.Banner} {
 		if d := a.GetRef().GetDigest(); d != "" && !slices.Contains(portraits, d) {
 			portraits = append(portraits, d)
 		}
@@ -691,7 +694,7 @@ func read(ctx context.Context, q *ent.HolderQuery) (person, error) {
 		DirectorySubject: v.DirectorySubject,
 		DirectoryAddress: v.DirectoryAddress,
 		DirectoryName:    v.DirectoryName,
-		Portraits:        portraits,
+		Pictures:         portraits,
 	}, nil
 }
 

@@ -81,7 +81,7 @@ roster itself failing, and is not mended by changing the request.
 `TestTheManualsTableOfFailuresIsWhatIsAnswered` sends each failure a test can
 make to a verb of five or six services, over gRPC and through the transcoder,
 and holds the code and the status to this table's, reading the rows from this
-page. `TestAVersionThatMovedIsAbortedInOneSentence` asks each of the seventeen
+page. `TestAVersionThatMovedIsAbortedInOneSentence` asks each of the eighteen
 verbs that take a version with one that has moved, and holds each to the same
 code, status and sentence. `TestADeploymentNotSetUpForSomethingIsUnimplemented`
 asks the verbs that answered a deployment not set up `FailedPrecondition`.
@@ -340,6 +340,8 @@ is roster's to say and not a caller's (`server/portrait/portrait.go`).
 | A photograph is rendered the way up its EXIF orientation tag says it is seen, all eight of them, from a JPEG, a PNG or a WebP; no tag, or one of no meaning, is the image as stored. The bound is on the stored sides, before anything is turned, and what is turned is each rendition | `server/portrait/orient.go` | `TestAPhotographIsRenderedTheWayUpItWasTaken` · `TestTheBoundIsOnTheStoredPixels` · `TestTheOrientationOfAWebPIsRead` · `TestWhatSaysItIsATagAndIsNotIsReadAsNone` |
 | The largest image there is costs a process under 96 MiB to render | `server/portrait/portrait.go` | `TestTheLargestPictureIsRenderedWithinABound` |
 | A process renders two images at once. A call beyond those waits its turn for as long as it lasts, and one that ends waiting is answered as out of time, not as an image refused | `server/portrait/portrait.go`, `server/core/portrait.go` | `TestAFewPicturesAreRenderedAtOnceAndTheRestWait` · `TestACallThatEndedWaitingToBeRenderedIsNotAnImageRefused` |
+| A banner is held to what a portrait is -- too many bytes, too large a side, no image, each refused as `Render` refuses it and before a turn is taken -- and rendered in the same turns, a call that ends waiting answered as a portrait's is | `server/portrait/banner.go` | `TestWhatRenderRefusesRenderBannerRefusesBeforeATurn` |
+| The largest image there is costs a process no more to render as a banner than as a portrait, at the shapes that cost most -- 2048 by 2048, by 1024 and by 683 -- each as a sixteen-bit PNG and as a progressive JPEG | `server/portrait/banner.go` | `TestTheLargestBannerIsRenderedWithinThePortraitsBound` |
 
 ### A picture is two files, read by a method of its own
 
@@ -368,6 +370,28 @@ and `control.http`, which is the same call ([operating.md](../operating.md) § *
 | A command that opens both planes asks both, in a start's order, before it reads or writes anything -- `--as` among it -- and is refused as a start is, naming the plane, never in the driver's words | `cli/cli.go`, `cli/resources.go`, `cli/control.go` | `TestACommandThatOpensBothPlanesAsksBothFirst` |
 | A start that does not migrate is refused where a plane keeps its files in its database and their tables are not there or not this build's, naming the plane and the tables, after the plane's own schema is checked; with `assets.dir` the data plane is asked nothing | `cli/serve.go`, `cmd/files.go` | `TestAStartThatDoesNotMigrateIsRefusedWithoutTheFilesTables` |
 | A page draws the 128 at 64 CSS pixels or less and the 512 above, from the route in the admin console and the user console, and from the call in the sandbox and the account page, and draws the placeholder without asking where the caller may not call `Portrait` | `ts/lib/picture.tsx` | `scripts/e2e.sh` — `ts/e2e/console.spec.ts`, `ts/e2e/account.spec.ts`, `ts/e2e/sandbox.spec.ts`, `ts/e2e/account-sandbox.spec.ts` |
+
+### A banner is a second picture, kept whole
+
+A holder's banner (#769) is one wide image, a person's or an app's, kept as one
+file the row refers to by digest, written by `HolderService/ChangeBanner` and
+read by `HolderService/Banner` -- over gRPC, or at `/banners/{holder}` on the
+three listeners `/portraits/` is on ([operating.md](../operating.md) § *Pictures*).
+
+| | written in | held to it by |
+| --- | --- | --- |
+| An image that fits within 1536 by 512 is kept at its own size, pixel for pixel; a larger one is made to fit, its shape kept, and none is cropped: the four corners kept are the four corners sent | `server/portrait/banner.go` | `TestABannerThatFitsIsKeptAtItsOwnSize` · `TestABannerFitsTheBoxWithItsShapeKept` |
+| It is turned the way up it is seen, all eight orientations of an image that is not square, and fitted to the box as it is seen | `server/portrait/banner.go`, `server/portrait/orient.go` | `TestABannerIsTurnedTheWayUpItIsSeen` |
+| An image with any transparency is a PNG, its transparency kept as it was; one over 1 MiB that way is refused, saying what it weighs, what the most is, and to send it smaller or without transparency | `server/portrait/banner.go` | `TestATransparentBannerIsAPNGAndKeepsItsTransparency` · `TestATransparentBannerTooHeavyToKeepIsRefused` |
+| With none, a PNG where that is no more than 256 KiB and a JPEG at 80 otherwise; a GIF is its first frame | `server/portrait/banner.go` | `TestADrawingIsKeptWithoutLossAndAPhotographIsNot` · `TestABannerOfAGIFIsItsFirstFrame` |
+| `ChangeBanner` keeps one file in the row's tenant, `banner.png` or `banner.jpg` and typed for which, and an empty image takes it away as an empty asset; `Banner` answers it, its type and its digest, whom `Get` answers; none, or a file the store does not have, is `NotFound` | `server/core/banner.go` | `TestABannerIsKeptAndReadByCallsOfItsOwn` · `TestABannerWhoseFileIsGoneIsNoBanner` |
+| `Banner` is asked by its own name: `Get` alone, or `Get` and `Portrait`, are refused it, and a caller holding it or `HolderService/*` is answered | `server/core/banner.go` | `TestABannerIsGrantedByItsOwnName` |
+| Everybody changes and reads their own with no role, and nobody's reaches another's | `server/core/own.go` | `TestEverybodyChangesAndReadsTheirOwnBanner` · `TestWhatIsSomebodysOwnReachesNobodyElse` |
+| It is written under the version the caller read, and a version that moved is `Aborted`; a holder a file declares is refused it from a port | `server/core/banner.go` | `TestABannerIsWrittenUnderTheVersionItWasReadAt` · `TestADeclaredHoldersBannerIsTheFiles` |
+| `ChangeBanner` leaves the portrait and `profile.picture` as they were, and `Portray` and `Update` leave the banner | `server/core/banner.go`, `server/core/portrait.go` | `TestABannerAndAPortraitAreTwoPictures` |
+| A banner replaced or taken away has its file erased once the write is done, and a file another row refers to stays; a write refused erases nothing the row has and lets go of the file it claimed | `server/core/banner.go`, `server/core/portrait.go` | `TestABannerReplacedOrTakenAwayIsErasedWhereItIsWritten` · `TestAWriteOfABannerThatIsRefusedErasesNothingItHas` |
+| The route is that call through the listener's own chain, on `server.http`, `admin.http` and `control.http`, answered as a portrait's is but for its type -- `image/png` or `image/jpeg` -- and on the access record; a console with a `banners` of its own in its build is refused at start | `cmd/banner.go` | `TestABannerIsServedToABrowserAsThatCall` · `TestABannerIsServedOnTheAdminAndControlListeners` · `TestBannersAreNotServedWhereThePageKeepsItsOwn` |
+| Forgetting somebody clears their banner and erases its file; a migration clears the banner of somebody an earlier build forgot, and erases the file | `server/forget/forget.go`, `server/carry/carry.go` | `TestSomebodyForgottenIsABlankRow` · `TestAMigrationCarriesWhatAnEarlierBuildStored` |
 
 ### What a connection to the directory may cost
 

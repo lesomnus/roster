@@ -253,6 +253,21 @@ func TestWhatIsSomebodysOwnReachesNobodyElse(t *testing.T) {
 			_, err := holders.Portrait(as, app.HolderPortraitRequest_builder{Ref: theirs}.Build())
 			x.Equal(codes.NotFound, status.Code(err), "%v", err)
 		},
+		app.HolderService_ChangeBanner_FullMethodName: func(x *require.Assertions) {
+			// The victim has a banner, so that a refusal is one of theirs kept.
+			had := b.bannered(t, ctx, victim, 300, 100).GetBanner().GetRef().GetDigest()
+			_, err := holders.ChangeBanner(as, app.HolderChangeBannerRequest_builder{Ref: theirs}.Build())
+			refused(x, err)
+			v, err := b.Ungated.Holder().Get(ctx, app.HolderGetRequest_builder{Ref: theirs}.Build())
+			x.NoError(err)
+			x.Equal(had, v.GetBanner().GetRef().GetDigest(), "the victim's banner was taken away")
+		},
+		app.HolderService_Banner_FullMethodName: func(x *require.Assertions) {
+			// The victim has a banner, so that `NotFound` is about who asked.
+			b.bannered(t, ctx, victim, 300, 100)
+			_, err := holders.Banner(as, app.HolderBannerRequest_builder{Ref: theirs}.Build())
+			x.Equal(codes.NotFound, status.Code(err), "%v", err)
+		},
 
 		app.EmailService_Get_FullMethodName: func(x *require.Assertions) {
 			_, err := emails.Get(as, app.EmailGetRequest_builder{Ref: app.EmailRef_builder{Id: e.GetId()}.Build()}.Build())

@@ -61,6 +61,8 @@ func (Holder) Fields() []ent.Field {
 			Optional(),
 		field.Json("portrait_large", &pdpb.Asset{}).ValueScanner(entpb.ValueScanner[*pdpb.Asset]{}).
 			Optional(),
+		field.Json("banner", &pdpb.Asset{}).ValueScanner(entpb.ValueScanner[*pdpb.Asset]{}).
+			Optional(),
 		field.Uuid("tenant_id").
 			Immutable(),
 	}

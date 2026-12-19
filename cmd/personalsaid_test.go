@@ -141,6 +141,7 @@ func TestWhatIsDeclaredPersonalOrSecretIsThisList(t *testing.T) {
 		"Credential.name",
 		"Email.address",
 		"Holder.alias",
+		"Holder.banner",
 		"Holder.data",
 		"Holder.desc",
 		"Holder.directory_address",

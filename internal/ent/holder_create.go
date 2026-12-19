@@ -185,6 +185,12 @@ func (_c *HolderCreate) SetPortraitLarge(v *pdpb.Asset) *HolderCreate {
 	return _c
 }
 
+// SetBanner sets the "banner" field.
+func (_c *HolderCreate) SetBanner(v *pdpb.Asset) *HolderCreate {
+	_c.mutation.SetBanner(v)
+	return _c
+}
+
 // SetTenantId sets the "tenant_id" field.
 func (_c *HolderCreate) SetTenantId(v uuid.UUID) *HolderCreate {
 	_c.mutation.SetTenantId(v)
@@ -409,6 +415,17 @@ func (_c *HolderCreate) createSpec() (*Holder, *sqlgraph.CreateSpec, error) {
 		}
 		_spec.SetField(entholder.FieldPortraitLarge, field.TypeJson, vv)
 		_node.PortraitLarge = value
+	}
+	if value, ok := _c.mutation.Banner(); ok {
+		vv, err := entholder.ValueScanner.Banner.Value(value)
+		if err != nil {
+			return nil, nil, err
+		}
+		if vv, err = field.JsonValue(vv); err != nil {
+			return nil, nil, err
+		}
+		_spec.SetField(entholder.FieldBanner, field.TypeJson, vv)
+		_node.Banner = value
 	}
 	if nodes := _c.mutation.TenantIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

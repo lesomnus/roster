@@ -197,7 +197,8 @@ type Config struct {
 	Audit config.AuditConfig `yaml:"audit"`
 
 	// Assets is where the files rows refer to are kept -- a person's
-	// picture, at two sizes -- and how much of one is taken.
+	// picture, at two sizes, and a holder's banner -- and how much of one is
+	// taken.
 	//
 	// `dir` names a directory for the data plane's; left out, which is the
 	// default, they are kept in the data plane's own database, beside the
@@ -208,10 +209,10 @@ type Config struct {
 	//
 	// payday's, as `audit` is: the store is payday's, and nothing of it
 	// takes a file away unasked -- a picture replaced is erased by the write
-	// that replaces it (`server/core/portrait.go`). Nothing of payday's serves a file here, so `path` serves
+	// that replaces it (`server/core/portrait.go`, `banner.go`). Nothing of payday's serves a file here, so `path` serves
 	// nothing: it is the start of the `ref.url` a row keeps, which says where
 	// the store keeps a file and is not a link roster answers. A picture is
-	// read by `HolderService/Portrait`. See
+	// read by `HolderService/Portrait`, and a banner by `HolderService/Banner`. See
 	// `docs/guide/files.md` in payday.
 	Assets config.AssetsConfig `yaml:"assets"`
 

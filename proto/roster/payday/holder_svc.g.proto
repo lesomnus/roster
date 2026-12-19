@@ -282,6 +282,48 @@ service HolderService {
   // `<img src>`; a page that cannot -- the sandbox, the account page -- calls
   // this and draws a `blob:` URL of the answer.
   rpc Portrait(HolderPortraitRequest) returns (HolderPortraitResponse);
+  // ChangeBanner keeps an image as somebody's banner, or takes their banner
+  // away (`Holder.banner`).
+  //
+  // # Why it is not a field on Update
+  //
+  // `Portray`'s reason: it is handed an image, and roster makes what it
+  // keeps, so what is written is roster's work and its size is roster's to
+  // bound. And why it is not `Portray`: the two are two pictures, and a write
+  // of one is not a write of the other. This touches neither the portrait
+  // nor `profile.picture`, and `Portray` and `Update` leave the banner as it
+  // was.
+  //
+  // # What it keeps
+  //
+  // The image is held to what `Portray` holds one to, and rendered in the
+  // same turns. What is kept is not cropped: it is made to fit within 1536
+  // pixels across and 512 down, its shape kept, and one that already fits is
+  // kept at its own size. An image with any transparency is kept as a PNG; one
+  // with none as a PNG where that is no more than 256 KiB, and as a JPEG
+  // otherwise. Nothing kept is over 1 MiB, and an image whose transparency
+  // would make it more is refused, saying so. An empty image takes the banner
+  // away. Written under the version the caller read, as `Portray` is.
+  rpc ChangeBanner(HolderChangeBannerRequest) returns (Holder);
+  // Banner answers somebody's banner: the image roster kept, and what it is.
+  //
+  // # Why it is not `Get`, nor `Portrait`
+  //
+  // `Portrait`'s reason, and each is asked by its own name: a role that names
+  // `HolderService/Portrait` and is to show banners names
+  // `HolderService/Banner` too, and `HolderService/*` has both. Everybody sees
+  // their own (`self-service`).
+  //
+  // Whose it answers is `Get`'s answer, through the wall, as `Portrait`'s is.
+  // Somebody with no banner is `NotFound`, and so is a banner whose file the
+  // store has lost, which the log says at WARN.
+  //
+  // # And over HTTP, as an image
+  //
+  // `GET /banners/{holder}`, on `server.http`, `admin.http` and
+  // `control.http`, is this call's second transport, as `/portraits/` is
+  // `Portrait`'s.
+  rpc Banner(HolderBannerRequest) returns (HolderBannerResponse);
   // Provision makes somebody a directory says exists: the person, their
   // identity at the connection that directory provisions through, and their
   // address -- in one write, or none of it.
@@ -423,6 +465,7 @@ message HolderAddRequest {
   string directory_name = 19;
   payday.Asset portrait_small = 21;
   payday.Asset portrait_large = 22;
+  payday.Asset banner = 23;
 }
 
 message HolderGetRequest {
@@ -480,6 +523,7 @@ message HolderSelect {
   bool directory_name = 19;
   bool portrait_small = 21;
   bool portrait_large = 22;
+  bool banner = 23;
 }
 
 message HolderPatchRequest {
@@ -557,6 +601,12 @@ message HolderPatchRequest {
   // "leave it alone", so no value could have meant NULL. It wins
   // outright: setting both this and portrait_large clears.
   bool portrait_large_null = 45;
+  payday.Asset banner = 46;
+  // Clear banner instead of writing it.
+  // It takes a field of its own because an unset value already means
+  // "leave it alone", so no value could have meant NULL. It wins
+  // outright: setting both this and banner clears.
+  bool banner_null = 47;
 }
 
 message HolderEraseResponse {
@@ -930,6 +980,37 @@ enum PortraitSize {
   // 512 pixels a side, or the image's own side where that is smaller: for a
   // person drawn larger.
   PORTRAIT_SIZE_LARGE = 2;
+}
+
+message HolderChangeBannerRequest {
+  HolderRef ref = 1;
+
+  // Optimistic locking, as `Portray` takes it: this replaces their banner, so
+  // it is a write against what the caller read. One that has moved since is
+  // answered `Aborted`, and the caller reads again.
+  google.protobuf.Timestamp date_updated = 13;
+
+  // JPEG, PNG, GIF or WebP, held to what `HolderPortrayRequest.image` is: at
+  // most 2 MiB and 2048 pixels a side, read from its header before any of it
+  // is decoded, and rendered in the turns a portrait is. Empty takes their
+  // banner away.
+  bytes image = 8 [features.field_presence = IMPLICIT];
+}
+
+message HolderBannerRequest {
+  HolderRef ref = 1;
+}
+
+message HolderBannerResponse {
+  // The image.
+  bytes image = 1 [features.field_presence = IMPLICIT];
+
+  // What `image` is: `image/png` or `image/jpeg`.
+  string media_type = 2 [features.field_presence = IMPLICIT];
+
+  // The digest the row holds, which names these bytes: a page keeps what it
+  // drew by it, and a row whose digest has moved is a banner to fetch again.
+  string digest = 3 [features.field_presence = IMPLICIT];
 }
 
 message HolderProvisionRequest {

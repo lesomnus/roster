@@ -56,5 +56,8 @@ func (e *Holder) Proto() *rstr.Holder {
 	if e.PortraitLarge != nil {
 		x.SetPortraitLarge(e.PortraitLarge)
 	}
+	if e.Banner != nil {
+		x.SetBanner(e.Banner)
+	}
 	return x
 }
