@@ -2045,7 +2045,13 @@ It is `banner.png` or `banner.jpg` in the same store, under the row's tenant,
 and read by a method of its own, `HolderService/Banner`, asked by its own name:
 **a role that names `HolderService/Portrait` shows no banner until it names
 `HolderService/Banner` too**; `HolderService/*` has both, and everybody may
-read and change their own. Over HTTP, on the same three listeners, at
+read and change their own, by the `self-service` role a tenant is made with.
+**A tenant an earlier build made has that role as it was written then**,
+without `ChangeBanner` and `Banner`: no migration adds them, since the role is
+the tenant's own to narrow and nothing stored says whether one that has it so
+meant it so. Until somebody widens it (`roster role widen`,
+[permissions.md](usage/permissions.md)), nobody of that tenant changes or sees
+their own banner. Over HTTP, on the same three listeners, at
 
 ```
 GET /banners/{holder}?v={digest}
