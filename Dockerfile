@@ -30,10 +30,12 @@ COPY ts/vendor/ ./vendor/
 RUN npm ci --no-audit --no-fund
 
 COPY ts/ ./
-# `tsc` and the four vite builds. The sandbox module is not here --
+# The four vite builds. The sandbox module is not here --
 # `ts/public/` is in `.dockerignore` -- and nothing in a served console asks for
 # it.
-RUN npm run build
+# CI has a required ts job. Keep type-checking a standalone image build.
+ARG PAGE_BUILD=build
+RUN npm run "${PAGE_BUILD}"
 
 # Also on the builder's, cross-compiling to the target: a Go toolchain does that
 # natively, and emulating one to avoid it is the slow way to the same binary.

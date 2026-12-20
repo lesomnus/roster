@@ -117,7 +117,12 @@ fi
 
 echo "== build"
 go build -o "${work}/roster" ./cmd/roster
-npm --prefix ts run build >/dev/null
+# The server needs its own static files. CI checks types in the ts job.
+if [ "${ROSTER_CI_TS_JOB:-0}" = 1 ]; then
+	npm --prefix ts run bundle >/dev/null
+else
+	npm --prefix ts run build >/dev/null
+fi
 if [ "${E2E_SANDBOX:-1}" != "0" ]; then
 	npm --prefix ts run wasm >/dev/null
 fi
