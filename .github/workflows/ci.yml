@@ -31,6 +31,12 @@ on:
     branches: [main]
   pull_request:
 
+# A new head supersedes a PR run. Every build of main keeps its own run
+# through the registry push and signing steps.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 # To read the checkout, and nothing else, unless a job says otherwise -- and
 # one does, `push`. Said here rather than left to the repository's default,
 # which is a setting nobody reviews.
@@ -213,7 +219,14 @@ jobs:
   # PostgreSQL, ten tests failed on two NOT NULL columns the trail and the outbox
   # had been writing nil into since they were written. roster generates the same
   # SQL from the same generator and has never been run against PostgreSQL at all.
-  postgres:
+  # Each cmd half and the remaining packages have separate databases.
+  # Keep the three required checks (postgres, race, e2e) under their
+  # existing names. A failed or skipped matrix must fail its check too.
+  postgres-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, other]
     runs-on: ubuntu-26.04
     services:
       postgres:
@@ -236,40 +249,16 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-
-      # The tests alone rather than the whole gate: `scripts/test.sh` is the
-      # same command with the variable set, but the parts of it that are not
-      # tests -- gofmt, the generation check, two builds -- do not become a
-      # different question on PostgreSQL, and this job has no node on it.
-      #
-      # Thirty minutes, as `race` has: `cmd` took 408 s here of go's 600, and
-      # running out of time on a slower runner is not a finding about roster.
-      #
-      # As `-json` into a file, which the last step reads. What is printed is
-      # what a run without it prints: each package's line, and everything a
-      # test that failed said.
-      - run: |
-          status=0
-          go test ./... -count=1 -timeout 30m -json >"${RUNNER_TEMP}/go-test.json" || status=$?
-          jq -rj -s '
-            (map(select(.Action == "fail" and .Test != null) | [.Package, .Test])) as $failed
-            | .[]
-            | select(.Action == "output" or .Action == "build-output")
-            | select(.Test == null or ([.Package, .Test] as $k | any($failed[]; . == $k)))
-            | .Output' "${RUNNER_TEMP}/go-test.json"
-          exit "${status}"
+      - run: ./scripts/test-postgres.sh postgres ${{ matrix.part }}
         env:
           PDTEST_POSTGRES: postgres://app:app@127.0.0.1:5432/app?sslmode=disable
 
-      # That the tests above were run on PostgreSQL. With the variable misspelt
-      # every test runs on SQLite, those that need PostgreSQL skip, and the job
-      # is green; so one of those is named, and it has to have passed.
-      - name: a test that runs only on PostgreSQL ran, and passed
-        run: |
-          jq -e -s 'any(.[]; .Package == "github.com/lesomnus/roster/cmd" and .Test == "TestTwoProcessesOnOneDatabase" and .Action == "pass")' \
-            "${RUNNER_TEMP}/go-test.json" >/dev/null && exit 0
-          echo "::error title=postgres::TestTwoProcessesOnOneDatabase did not pass here: it was skipped or not run, so these tests ran without PostgreSQL. PDTEST_POSTGRES names the database"
-          exit 1
+  postgres:
+    needs: postgres-tests
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    steps:
+      - run: test "${{ needs.postgres-tests.result }}" = success
 
   # The tests that race callers against each other, under the race detector, on
   # the database where two transactions really do run at once.
@@ -287,7 +276,11 @@ jobs:
   # `cmd` alone because the race detector costs what it costs, and the other
   # packages' goroutines are servers standing up for a test rather than callers
   # meeting. A package that grows tests of the second kind joins the list.
-  race:
+  race-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     runs-on: ubuntu-26.04
     services:
       postgres:
@@ -308,32 +301,16 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-
-      # A longer timeout than go's ten minutes for one package: the detector
-      # makes the same tests several times slower, and running out of time is
-      # not the finding this job is for.
-      #
-      # As `-json` into a file, and printed, as `postgres` does.
-      - run: |
-          status=0
-          go test -race -count=1 -timeout 30m -json ./cmd/ >"${RUNNER_TEMP}/go-test.json" || status=$?
-          jq -rj -s '
-            (map(select(.Action == "fail" and .Test != null) | [.Package, .Test])) as $failed
-            | .[]
-            | select(.Action == "output" or .Action == "build-output")
-            | select(.Test == null or ([.Package, .Test] as $k | any($failed[]; . == $k)))
-            | .Output' "${RUNNER_TEMP}/go-test.json"
-          exit "${status}"
+      - run: ./scripts/test-postgres.sh race ${{ matrix.part }}
         env:
           PDTEST_POSTGRES: postgres://app:app@127.0.0.1:5432/app?sslmode=disable
 
-      # That they ran on PostgreSQL, for the reason `postgres` asks.
-      - name: a test that runs only on PostgreSQL ran, and passed
-        run: |
-          jq -e -s 'any(.[]; .Package == "github.com/lesomnus/roster/cmd" and .Test == "TestTwoProcessesOnOneDatabase" and .Action == "pass")' \
-            "${RUNNER_TEMP}/go-test.json" >/dev/null && exit 0
-          echo "::error title=race::TestTwoProcessesOnOneDatabase did not pass here: it was skipped or not run, so these tests ran without PostgreSQL. PDTEST_POSTGRES names the database"
-          exit 1
+  race:
+    needs: race-tests
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    steps:
+      - run: test "${{ needs.race-tests.result }}" = success
 
   # An upgrade, rehearsed (`scripts/upgrade.sh`): a build makes a deployment's
   # databases, a row goes into every table, this one starts on them twice, and
@@ -467,24 +444,20 @@ jobs:
       - run: npm run build
         working-directory: ts
 
-  # The pages, driven: a browser against a deployment stood up the way the
-  # operating guide says to. Its own job because it needs both toolchains and
-  # a browser, and because what it checks -- that the page posts what the
-  # server reads -- is what every job above has no way to see.
-  #
-  # The Account sandbox exercises the badge animation in a software-rendered
-  # browser. On a slow runner those cases and the other consoles can take
-  # over fifteen minutes, so allow thirty for the full suite.
-  #
-  # The checkout, toolchains, packages and browser installation each have a
-  # separate limit. The job's limit is the sum of its step limits.
-  e2e:
+  # Keep one browser worker per suite. The live server has ordered sign-ins
+  # and changes of password. The two previews each own all their state.
+  e2e-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [server, wasm, account]
     runs-on: ubuntu-26.04
     timeout-minutes: 80
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: matrix.suite != 'account'
         timeout-minutes: 10
         with:
           go-version-file: go.mod
@@ -500,8 +473,22 @@ jobs:
       - run: npx playwright install --with-deps chromium
         timeout-minutes: 20
         working-directory: ts
-      - run: ./scripts/e2e.sh
+      - name: Drive the pages
         timeout-minutes: 30
+        run: |
+          case "${{ matrix.suite }}" in
+            account) npm --prefix ts run test:account:sandbox ;;
+            wasm) E2E_SANDBOX=wasm ./scripts/e2e.sh ;;
+            server) E2E_SANDBOX=0 ./scripts/e2e.sh ;;
+            *) exit 2 ;;
+          esac
+
+  e2e:
+    needs: e2e-tests
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    steps:
+      - run: test "${{ needs.e2e-tests.result }}" = success
 
   # One OAuth flow through a real Hydra, which is the half the Login App's own
   # tests cannot have: they run against a fake, because what they are about is

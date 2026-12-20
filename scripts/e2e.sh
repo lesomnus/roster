@@ -19,6 +19,9 @@
 # Whatever it is handed goes to Playwright:
 #
 #     ./scripts/e2e.sh                    # everything
+#     E2E_SANDBOX=0 ./scripts/e2e.sh      # deployment and login
+#     E2E_SANDBOX=wasm ./scripts/e2e.sh   # console previews
+#     npm --prefix ts run test:account:sandbox
 #     ./scripts/e2e.sh account            # one spec
 #     ./scripts/e2e.sh --headed -g totp   # one test, watching
 #
@@ -26,6 +29,8 @@
 # a gate nobody runs is a gate. CI runs it as a job of its own.
 set -o errexit
 set -o pipefail
+
+unset E2E_SUITE
 
 __root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${__root}"
@@ -41,26 +46,81 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "== build"
-go build -o "${work}/roster" ./cmd/roster
-npm --prefix ts run build >/dev/null
-# The sandbox too, unless told not to: two wasm builds, which is most of what
-# this step costs. `E2E_SANDBOX=0` skips it and its spec.
-if [ "${E2E_SANDBOX:-1}" != "0" ]; then
-	npm --prefix ts run wasm >/dev/null
-fi
-
 # Ports nothing else on a desk is likely to be on -- and nothing may be on
 # them now, or `up` below answers from whatever that is. It happened: a dev
 # server left over from a `--hold` the day before answered for the sandbox,
 # serving the modules it had cached, and a change to the library it served
 # was invisible for an afternoon.
-for port in 18025 18026 18051 18052 18061 18062 18071 18072 18090 18100 18101 18102 18103 18104 18105; do
+server_ports=(18025 18026 18051 18052 18061 18062 18071 18072 18090 18101)
+wasm_ports=(18100 18102 18104 18105)
+case "${E2E_SANDBOX:-1}" in
+0) ports=("${server_ports[@]}") ;;
+wasm) ports=("${wasm_ports[@]}") ;;
+*) ports=("${server_ports[@]}" "${wasm_ports[@]}" 18103) ;;
+esac
+for port in "${ports[@]}"; do
 	if (exec 3<>"/dev/tcp/127.0.0.1/${port}") 2>/dev/null; then
 		echo "something is already listening on 127.0.0.1:${port}; stop it first (a --hold left running?)" >&2
 		exit 1
 	fi
 done
+
+up() {
+	for _ in $(seq 1 50); do
+		if curl -fsS -o /dev/null "$1" 2>/dev/null; then return 0; fi
+		sleep 0.2
+	done
+	echo "$1 never answered" >&2
+	cat "${work}"/*.log >&2
+	return 1
+}
+
+wasm_sandboxes() {
+	export E2E_SANDBOX="http://localhost:18100/"
+	# `exec`, so the pid recorded is vite's own and not a subshell's: killing a
+	# subshell orphans `npx`'s child, which is how a dev server on 18100 was
+	# left behind by every run and refused the next one as a `--hold` would.
+	(cd ts && exec env VITE_SANDBOX=1 ./node_modules/.bin/vite --config vite.console.ts --port 18100 --strictPort >"${work}/sandbox.log" 2>&1) &
+	pids+=($!)
+	up "${E2E_SANDBOX}"
+
+	# And the user console's, over the **same** `app.wasm`: one module publishes
+	# an entry point per listener a deployment would open, so this costs a
+	# second dev server and no second build.
+	export E2E_USER_SANDBOX="http://localhost:18102/"
+	(cd ts && exec env VITE_SANDBOX=1 ./node_modules/.bin/vite --config vite.user.ts --port 18102 --strictPort >"${work}/usersandbox.log" 2>&1) &
+	pids+=($!)
+	up "${E2E_USER_SANDBOX}"
+
+	# And the two again with `VITE_SANDBOX_SIGNED_IN`, which opens each signed
+	# in as the person the sandbox seeds for it: two more dev servers over the
+	# same build, because the specs above drive the form and these drive a
+	# page that never draws it.
+	export E2E_SANDBOX_SIGNED_IN="http://localhost:18104/"
+	(cd ts && exec env VITE_SANDBOX=1 VITE_SANDBOX_SIGNED_IN=1 ./node_modules/.bin/vite --config vite.console.ts --port 18104 --strictPort >"${work}/sandboxsignedin.log" 2>&1) &
+	pids+=($!)
+	up "${E2E_SANDBOX_SIGNED_IN}"
+	export E2E_USER_SANDBOX_SIGNED_IN="http://localhost:18105/"
+	(cd ts && exec env VITE_SANDBOX=1 VITE_SANDBOX_SIGNED_IN=1 ./node_modules/.bin/vite --config vite.user.ts --port 18105 --strictPort >"${work}/usersandboxsignedin.log" 2>&1) &
+	pids+=($!)
+	up "${E2E_USER_SANDBOX_SIGNED_IN}"
+}
+
+# CI drives the two consoles on their own. All four Vite servers read the
+# same wasm build and need neither a native server nor a mailbox.
+if [ "${E2E_SANDBOX:-1}" = wasm ]; then
+	npm --prefix ts run wasm
+	wasm_sandboxes
+	(cd ts && E2E_SUITE=wasm npx playwright test "$@")
+	exit
+fi
+
+echo "== build"
+go build -o "${work}/roster" ./cmd/roster
+npm --prefix ts run build >/dev/null
+if [ "${E2E_SANDBOX:-1}" != "0" ]; then
+	npm --prefix ts run wasm >/dev/null
+fi
 
 # Ports nothing else on a desk is likely to be on. `localhost` rather than
 # `127.0.0.1` for the account app because a security key's relying party is a
@@ -299,15 +359,6 @@ r app install --tenant contoso --allow '/roster.HolderService/Reaches' loft >/de
 echo "== serve"
 "${work}/roster" --config "${work}/roster.yaml" serve >"${work}/serve.log" 2>&1 &
 pids+=($!)
-up() {
-	for _ in $(seq 1 50); do
-		if curl -fsS -o /dev/null "$1" 2>/dev/null; then return 0; fi
-		sleep 0.2
-	done
-	echo "$1 never answered" >&2
-	cat "${work}"/*.log >&2
-	return 1
-}
 up "${E2E_CONSOLE}"
 up "${E2E_USER}"
 
@@ -322,34 +373,7 @@ pids+=($!)
 up "${E2E_ACCOUNT}/providers"
 
 if [ "${E2E_SANDBOX:-1}" != "0" ]; then
-	export E2E_SANDBOX="http://localhost:18100/"
-	# `exec`, so the pid recorded is vite's own and not a subshell's: killing a
-	# subshell orphans `npx`'s child, which is how a dev server on 18100 was
-	# left behind by every run and refused the next one as a `--hold` would.
-	(cd ts && exec env VITE_SANDBOX=1 ./node_modules/.bin/vite --config vite.console.ts --port 18100 --strictPort >"${work}/sandbox.log" 2>&1) &
-	pids+=($!)
-	up "${E2E_SANDBOX}"
-
-	# And the user console's, over the **same** `app.wasm`: one module publishes
-	# an entry point per listener a deployment would open, so this costs a
-	# second dev server and no second build.
-	export E2E_USER_SANDBOX="http://localhost:18102/"
-	(cd ts && exec env VITE_SANDBOX=1 ./node_modules/.bin/vite --config vite.user.ts --port 18102 --strictPort >"${work}/usersandbox.log" 2>&1) &
-	pids+=($!)
-	up "${E2E_USER_SANDBOX}"
-
-	# And the two again with `VITE_SANDBOX_SIGNED_IN`, which opens each signed
-	# in as the person the sandbox seeds for it: two more dev servers over the
-	# same build, because the specs above drive the form and these drive a
-	# page that never draws it.
-	export E2E_SANDBOX_SIGNED_IN="http://localhost:18104/"
-	(cd ts && exec env VITE_SANDBOX=1 VITE_SANDBOX_SIGNED_IN=1 ./node_modules/.bin/vite --config vite.console.ts --port 18104 --strictPort >"${work}/sandboxsignedin.log" 2>&1) &
-	pids+=($!)
-	up "${E2E_SANDBOX_SIGNED_IN}"
-	export E2E_USER_SANDBOX_SIGNED_IN="http://localhost:18105/"
-	(cd ts && exec env VITE_SANDBOX=1 VITE_SANDBOX_SIGNED_IN=1 ./node_modules/.bin/vite --config vite.user.ts --port 18105 --strictPort >"${work}/usersandboxsignedin.log" 2>&1) &
-	pids+=($!)
-	up "${E2E_USER_SANDBOX_SIGNED_IN}"
+	wasm_sandboxes
 
 	# The account UI's preview keeps both API surfaces in browser memory.
 	# It needs neither this rig's backend nor the consoles' Wasm build.
@@ -358,6 +382,7 @@ if [ "${E2E_SANDBOX:-1}" != "0" ]; then
 	pids+=($!)
 	up "${E2E_ACCOUNT_SANDBOX}"
 else
+	export E2E_SUITE=server
 	unset E2E_SANDBOX
 	unset E2E_ACCOUNT_SANDBOX
 fi
@@ -404,11 +429,7 @@ if [ "${1:-}" = "--hold" ]; then
 fi
 
 echo "== playwright"
-specs=()
-if [ -z "${E2E_SANDBOX:-}" ]; then
-	specs+=(--grep-invert sandbox)
-fi
-(cd ts && npx tsc -p e2e/tsconfig.json && npx playwright test "${specs[@]}" "$@") || {
+(cd ts && npx tsc -p e2e/tsconfig.json && npx playwright test "$@") || {
 	echo >&2; echo "-- serve.log" >&2; tail -40 "${work}/serve.log" >&2
 	echo "-- account.log" >&2; tail -40 "${work}/account.log" >&2
 	exit 1
