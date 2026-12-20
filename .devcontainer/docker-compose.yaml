@@ -4,6 +4,11 @@ services:
       context: .
       dockerfile: Dockerfile
     command: sleep infinity
+    # Docker's init is the first process and `sleep` its child: `sleep` waits
+    # for nothing, so as the first process it left every orphan in the
+    # container defunct, and each one counts against `pids` below. A gate died
+    # of that with nothing failing, at 3854 of them.
+    init: true
 
     user: "1000"
     privileged: true
