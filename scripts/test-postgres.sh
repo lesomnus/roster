@@ -10,28 +10,30 @@ trap 'rm -rf "$work"' EXIT
 flags=(-count=1 -timeout 30m)
 case "${1:-}/${2:-}" in
 postgres/other)
-	# Keep the full suite outside cmd, including any packages added later.
-	cmd=$(go list ./cmd)
-	go list ./... | grep -vxF "$cmd" >"$work/packages"
+	# .test includes external tests and their helpers. A new package that
+	# reaches pdtest (including via rostertest) or pgx joins automatically.
+	# wasm/schema imports pdtest for its update flag and checks SQLite SQL.
+	go list -test -json=ImportPath,Deps ./... | jq -r '
+		select(.ImportPath | endswith(".test"))
+		| select(.Deps | index("github.com/lesomnus/payday/pdtest") or index("github.com/jackc/pgx/v5"))
+		| .ImportPath | rtrimstr(".test")
+		| select(. != "github.com/lesomnus/roster/cmd" and . != "github.com/lesomnus/roster/wasm/schema")
+	' >"$work/packages"
 	mapfile -t packages <"$work/packages"
+	if [ "${#packages[@]}" = 0 ]; then
+		echo "no PostgreSQL test packages found" >&2
+		exit 1
+	fi
+	# The go job already inspects the Wasm linker's dump.
+	flags+=(-skip '^TestTheSandboxLetsTheLinkerPruneMethods$')
 	;;
 postgres/[12]|race/[12])
 	if [ "$1" = race ]; then flags+=(-race); fi
 	packages=(./cmd)
 
-	# Ask the same build we test. Alternate in Go's order, except for two
-	# PostgreSQL-only tests: each half must have one and see it pass.
-	first=TestTwoProcessesOnOneDatabase
-	second=TestAConsoleWatchingOneReplicaHearsTheOther
-	probe=$first
-	if [ "$2" = 2 ]; then probe=$second; fi
 	go test "${flags[@]}" -list '^(Test|Fuzz|Example)' ./cmd |
-		awk -v part="$2" -v first="$first" -v second="$second" '
-			$0 == first  { if (part == 1) print; next }
-			$0 == second { if (part == 2) print; next }
-			/^(Test|Fuzz|Example)/ { if (n++ % 2 + 1 == part) print }
-		' >"$work/tests"
-	grep -qxF "$probe" "$work/tests" || { echo "missing $probe" >&2; exit 1; }
+		python3 scripts/cmd-parts.py "$1" "$2" >"$work/tests"
+	read -r probe <"$work/tests"
 	flags+=(-run "^($(paste -sd '|' "$work/tests"))$")
 	;;
 *)
@@ -58,7 +60,7 @@ if [ "$2" != other ]; then
 	diff -u <(sort "$work/tests") <(sort "$work/ran")
 	echo "$(wc -l <"$work/ran") top-level tests ran in cmd"
 	jq -rs '[.[] | select(.Action == "pass" and .Test != null and (.Test | contains("/") | not))]
-		| sort_by(.Elapsed) | reverse | .[:5][] | "\(.Elapsed)s \(.Test)"' "$work/results"
+		| sort_by(.Elapsed) | reverse | .[] | select(.Elapsed >= 5) | "\(.Elapsed | round) \(.Test)"' "$work/results"
 	jq -es --arg probe "$probe" 'any(.[]; .Test == $probe and .Action == "pass")' "$work/results" >/dev/null || {
 		echo "::error::$probe did not pass on PostgreSQL"
 		exit 1

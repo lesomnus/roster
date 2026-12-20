@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"github.com/lesomnus/roster/cli"
 	"io"
 	"net"
 	"os"
@@ -26,6 +25,7 @@ import (
 	"github.com/lesomnus/payday/pdtest"
 	"github.com/lesomnus/payday/spin"
 
+	"github.com/lesomnus/roster/cli"
 	"github.com/lesomnus/roster/cmd"
 	"github.com/lesomnus/roster/internal/ent"
 	entmigrate "github.com/lesomnus/roster/internal/ent/migrate"
@@ -267,6 +267,43 @@ func TestAnAdminPortWithNobodyToBeIsRefused(t *testing.T) {
 		"the refusal does not say which block has to be filled in")
 }
 
+// Both process tests need the same executable. Build lazily so a filtered
+// run (including go test -list) pays nothing unless it starts a server.
+var buildServeBinary func() (string, error)
+
+func TestMain(m *testing.M) {
+	var dir string
+	buildServeBinary = sync.OnceValues(func() (string, error) {
+		var err error
+		dir, err = os.MkdirTemp("", "roster-serve-*")
+		if err != nil {
+			return "", err
+		}
+		bin := filepath.Join(dir, "roster")
+		build := exec.Command("go", "build", "-o", bin, "./cmd/roster")
+		build.Dir = ".."
+		build.Stderr = os.Stderr
+		return bin, build.Run()
+	})
+	m.Run()
+	if dir != "" {
+		os.RemoveAll(dir)
+	}
+}
+
+func serveProcess(t *testing.T) *exec.Cmd {
+	t.Helper()
+	if testing.Short() {
+		t.Skip("builds the binary")
+	}
+	bin, err := buildServeBinary()
+	require.NoError(t, err)
+	proc := exec.Command(bin, "serve")
+	// Each server gets its own database and no roster.yaml from the checkout.
+	proc.Dir = t.TempDir()
+	return proc
+}
+
 // TestServeStopsOnSigterm is how this process is actually asked to stop.
 //
 // `docker stop` and every orchestrator send SIGTERM. Only `os.Interrupt` was
@@ -285,27 +322,6 @@ func TestAnAdminPortWithNobodyToBeIsRefused(t *testing.T) {
 func TestServeStopsOnSigterm(t *testing.T) {
 	x := require.New(t)
 
-	if testing.Short() {
-		t.Skip("builds the binary")
-	}
-
-	dir := t.TempDir()
-	bin := filepath.Join(dir, "roster")
-
-	// The whole binary, because `main` is the subject. `..` is the module root
-	// from this package's directory, and the build cache makes this the cost of
-	// linking rather than of compiling.
-	build := exec.Command("go", "build", "-o", bin, "./cmd/roster")
-	build.Dir = ".."
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("go build: %v\n%s", err, out)
-	}
-
-	// A run directory of its own: the loader reads `roster.yaml` from the
-	// working directory, and the repository has one.
-	run := filepath.Join(dir, "run")
-	x.NoError(os.Mkdir(run, 0o755))
-
 	// Port 0, so the process binds whatever is free and nothing else can be
 	// given its port first, and the address it got is read off the line it
 	// says it on (`grpc`, in `cli/serve.go`). A port picked here and let go of
@@ -313,8 +329,7 @@ func TestServeStopsOnSigterm(t *testing.T) {
 	// first, and this one dialed that test's listener, called it ready, and
 	// signalled a process that had already died of `address already in use`.
 	out := &said{}
-	proc := exec.Command(bin, "serve")
-	proc.Dir = run
+	proc := serveProcess(t)
 	proc.Stdout = io.MultiWriter(os.Stderr, out)
 	proc.Stderr = io.MultiWriter(os.Stderr, out)
 	proc.Env = []string{
@@ -411,24 +426,7 @@ func (s *said) grpc() string {
 func TestServeRefusesAControlPlaneItWasNotAllowedToMigrate(t *testing.T) {
 	x := require.New(t)
 
-	if testing.Short() {
-		t.Skip("builds the binary")
-	}
-
-	dir := t.TempDir()
-	bin := filepath.Join(dir, "roster")
-
-	build := exec.Command("go", "build", "-o", bin, "./cmd/roster")
-	build.Dir = ".."
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("go build: %v\n%s", err, out)
-	}
-
-	run := filepath.Join(dir, "run")
-	x.NoError(os.Mkdir(run, 0o755))
-
-	proc := exec.Command(bin, "serve")
-	proc.Dir = run
+	proc := serveProcess(t)
 
 	out := &bytes.Buffer{}
 	proc.Stdout = out

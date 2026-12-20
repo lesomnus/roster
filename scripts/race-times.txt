@@ -1,0 +1,13 @@
+# Long cmd tests in CI runs 50598256828 and 50599751679, in rounded
+# seconds on PostgreSQL with -race. Ordinary tests cost one.
+# To refresh, combine the slow-test lines from both race-tests jobs
+# on a successful run. Only the relative weights affect placement.
+# The test list always comes from go test -list, including new tests.
+35 TestAListOfPeopleAtTheirLongestIsAnswered
+10 TestASiteIsErasedWithNothingInItByTwoCallersAtOnce
+7 TestADirectorysWordAndAnOperatorsSuspensionAtOnce
+6 TestADeploymentWithEveryPortOpenStops
+6 TestAHookThatNeverAnswersHoldsUpOnlyWhatItIsAskedAbout
+6 TestStoppingIsOneGraceForEveryListener
+6 TestTheProvisionedRoleAllowsWhatThePolicyAsksFor
+6 TestTwoProcessesOnOneDatabase
