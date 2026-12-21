@@ -34,13 +34,13 @@ require (
 	github.com/go-ldap/ldap/v3 v3.4.15
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/goccy/go-yaml v1.19.2
-	github.com/lesomnus/flob v0.0.0-20261212203925-69abd1e40043
+	github.com/lesomnus/flob v0.0.0-20261221062533-e4ec7d97c68b
 	github.com/lesomnus/grpc-dgram v0.0.0-20260912133542-a7366077bf6f
 	github.com/lesomnus/mkot v0.0.0-20261123040533-bc00e93169b7
 	github.com/lesomnus/mkot/otlp v0.0.0-20261130071542-6644580dec1f
 	github.com/lesomnus/otx v0.0.0-20261017184159-4cba7a26b155
 	github.com/lesomnus/otx/otxgrpc v0.0.0-20261017184159-4cba7a26b155
-	github.com/lesomnus/payday v0.0.0-20261221050119-f77f301ff1e1
+	github.com/lesomnus/payday v0.0.0-20261221080701-c7a0147c523e
 	github.com/lesomnus/protobuf-patch v0.0.0-20260907061053-07bbf2b842da
 	github.com/lesomnus/xli v0.0.0-20261009121920-4ce270c7448c
 	github.com/lesomnus/xli/cfg v0.1.4-0.20261123042429-3e6291b33598
