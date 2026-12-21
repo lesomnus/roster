@@ -1963,9 +1963,10 @@ other:
 A person's picture is kept twice, at 128 and at 512 pixels a side (or the
 image's own side where it is smaller), as JPEGs roster renders from what it is
 handed -- by the person (`HolderService.Portray`), an administrator, or a front
-door filling a blank (below). The row carries no image: `portrait_small` and
-`portrait_large` refer to two files in the plane's file store by digest
-([entity.md](entity.md)). The data plane's store is `assets.dir` where it is
+door filling a blank (below) -- beside the image it was made from. The row
+carries no image: `portrait` is an edit whose variants refer to the two files
+in the plane's file store by digest, the 128 first, or one where the picture
+is smaller ([entity.md](entity.md)). The data plane's store is `assets.dir` where it is
 written and the data plane's own database otherwise, in tables a migration
 (`roster init`, or a start with `db.migrate: true`) makes beside roster's
 (`flob_*`); the control plane's, an operator's picture, is
@@ -1990,7 +1991,7 @@ GET /portraits/{holder}/{size}?v={digest}
 
 `{holder}` the person's identifier as roster writes one, `{size}` `small` or
 `large`, and `v`, which may be left out, the digest the row holds for that
-size. It is `HolderService/Portrait` over HTTP, served through that listener's
+size -- the first variant's, or the last's. It is `HolderService/Portrait` over HTTP, served through that listener's
 own chain: its limiter counts it, the access record has it, and the policy is
 asked it. A browser sends no `payday-identity` with an
 image, and a session with none is served as its cookie's: the picture is
@@ -2028,7 +2029,8 @@ portrait is, by `HolderService.ChangeBanner` (an empty image takes it away),
 and held to what a portrait is held to: JPEG, PNG, GIF (its first frame) or
 WebP, at most 2 MiB and 2048 pixels a side, read from its header before
 anything is decoded, and rendered in the same turns, so a process renders two
-images at once of either kind. What is kept is one file:
+images at once of either kind. What is kept is one file, the variant of an
+edit as the portrait is (below):
 
 - **Not cropped unless asked.** It is made to fit within 1536 pixels across
   and 512 down, its shape kept -- scaled by the smaller of the two that would
@@ -2045,7 +2047,7 @@ images at once of either kind. What is kept is one file:
   otherwise -- a photograph. Nothing kept is over 1 MiB.
 
 It is `banner.png` or `banner.jpg` in the same store, under the row's tenant,
-and read by a method of its own, `HolderService/Banner`, asked by its own name:
+the first of `banner`'s variants, and read by a method of its own, `HolderService/Banner`, asked by its own name:
 **a role that names `HolderService/Portrait` shows no banner until it names
 `HolderService/Banner` too**; `HolderService/*` has both, and everybody may
 read and change their own, by the `self-service` role a tenant is made with.
@@ -2068,9 +2070,8 @@ write refused lets go what it claimed; `ChangeBanner` touches neither the
 portrait nor `profile.picture`, and neither `Portray` nor `Update` touches the
 banner. Forgetting somebody clears it and erases its file with the portrait's.
 
-**Each is kept so it can be cropped again** (#780). Beside the fields above,
-the row has `portrait_image` and `banner_image`, each a `payday.EditableImage`
-([entity.md](entity.md)): the **original** roster was handed, the **crop** it
+**Each is kept so it can be cropped again** (#780). `portrait` and `banner`
+are each a `payday.EditableImage` ([entity.md](entity.md)): the **original** roster was handed, the **crop** it
 rendered of it, and the **variants** it rendered -- the portrait's two sizes,
 the banner's one -- each a file and its width and height. The crop is what
 roster rendered, so a page that offers to crop again starts where the
@@ -2080,11 +2081,8 @@ pixels and none of the file's metadata kept -- no EXIF, no place it was taken
 256 KiB, a JPEG at 80 otherwise) and **at most 1 MiB**: one heavier is made
 smaller, three quarters a side at a time, until it is within it. It is
 `original.png` or `original.jpg` in the same store; a variant that is the same
-bytes is the same file. The fields a picture was before are written in the
-same write and refer to the same files as the variants: `portrait_small` the
-128 (or the one), `portrait_large` the 512 (or the one), `banner` the banner's.
-They are what `Portrait`, `Banner` and the pages read until the second part of
-#780.
+bytes is the same file. `Portrait` answers the portrait's first variant at the
+small size and its last at the large; `Banner` the banner's one.
 
 `Portray` and `ChangeBanner` each take a `crop` (a `payday.ImageCrop`: the
 fraction cut from each edge, and a turn in degrees clockwise about what the
@@ -2096,12 +2094,12 @@ write goes one of four ways:
 | sent | none, or all zero | the image, as above, and its original; a portrait's crop the centred square, or none where it is square, a banner's none |
 | sent | sent | the same, of that crop; a portrait is the largest centred square of it, and the crop written is that square's |
 | none | sent, even all zero | a new crop of the original the row has: read from the store and rendered again, the original written back as it was, the variants replaced |
-| none | none | the picture taken away: an empty edit, and the old fields as no picture |
+| none | none | the picture taken away: an empty edit |
 
 A crop that keeps no rectangle -- an edge cut by less than nothing, two that
 meet, less than a pixel left -- is refused, `InvalidArgument`, at its field
 (`crop.left`, `crop.right`, …), before anything is read. A new crop of a
-picture with no original -- none, or one kept before originals were -- is
+picture with no original -- none, or an edit kept without one -- is
 `FailedPrecondition`, `image: there is no original of it to crop: send the
 image`; so is one whose original the store does not have, which is said at
 WARN. Files go as they went: what the row referred to before the write and
@@ -2146,106 +2144,32 @@ where it is within 2048 pixels a side, so its transparency is kept, and one
 larger drawn smaller with nothing under it, as a PNG, or over white as a JPEG
 where that PNG is over 2 MiB.
 
-**From a build that kept the picture on the row**, what a deployment's
-migration does, on each plane, once (`server/carry`), whichever command runs
-it -- `serve` with `db.migrate`, `init`, `login provision` in an init
-container -- and says it on that process's stderr, each line naming the plane:
+**What a build before #780 kept is not carried.** A deployment's migration
+writes no picture, erases no file and drops no column for it; on the owner's
+word, no deployment had a picture:
 
-- **Every picture is carried into the store**: the largest the row kept, the
-  128, written into both fields, so a carried picture's 512 is its 128 until
-  the person picks one again. A portrait kept with no image in it -- a picture
-  taken away -- writes both fields as no picture, and is recorded like any
-  other, whether the fields had referred to a file or the row never had them.
-- **The roles that showed pictures still do.** A picture was on the rows
-  `HolderService/Get` and `/List` answered, so every role of roster's, erased
-  ones too, that names either of them exactly and covers no
-  `HolderService/Portrait` is given `Portrait` -- the `self-service` role every
-  tenant was given from the list in code as it was then among them, so
-  nobody needs an operator to run anything to see their own picture. Each is
-  said at INFO: the plane, the tenant, the alias, the identifier. An API key's
-  list and a delegation's are a machine's and are not carried; the account
-  app's delegation is given the method at its next sign-in, from the list in
-  code.
-- **Somebody forgotten keeps no file**: a row forgotten -- erased, with no
-  alias, as `server/forget` leaves it -- that still refers to a picture or a
-  banner has the fields cleared, and the files are erased once that is
-  written.
+- a `holder.portrait` an earlier build kept inline, before #692, reads as no
+  picture;
+- the two files of a portrait after it, `portrait_small` and
+  `portrait_large`, are columns this build does not read, left in place, and
+  the files stay in the store, referred to by nothing;
+- a banner's one file, as `holder.banner` kept it before it was an edit,
+  reads as no picture, and its file stays in the store, referred to by
+  nothing.
 
-**From a build that kept no originals**, at every migration, after the carry
-above where it runs (so one migration from a build that kept the picture on
-the row carries it twice, to files and then to edits):
+Somebody whose picture an earlier build kept has none, and may choose one
+again.
 
-- **Every picture is carried into an edit.** A row with no
-  `portrait_image` whose `portrait_small` or `portrait_large` refers to a file
-  gets one: its variants the files those refer to, each once, by width, each
-  at the size its file's header says; no original and no crop -- so a new crop
-  of it asks for the image again. Where they refer to nothing, an empty edit,
-  not none, so the row is not met again. The same for `banner_image` from
-  `banner`. No file is written, moved or erased. A file the store does not
-  have, or has and whose bytes begin with no picture's header, is carried at
-  width and height zero, not known, and said at WARN with the person, the
-  digest and which of the two it was; it does not stop the migration. An
-  error of the store's own does, and the next migration tries again.
-- **An edit an earlier build left stale is carried again.** While the three
-  old fields are there they are what a build that knows no edits writes, so
-  where a row's edit and its old fields disagree the old fields are right: a
-  deployment rolled back, whose earlier build gave somebody another picture
-  or took theirs away, comes forward with the edit still the picture before.
-  Every row with an edit is read, in pages, and one whose variants are not
-  the files its old fields refer to is written again from them as above --
-  no original, no crop; empty where they refer to nothing -- and the files
-  the stale edit referred to, its original among them, are erased once that
-  is written, but for any a row still refers to. An erase that fails is said
-  at ERROR and does not fail the migration. A row in agreement, which is
-  every row this build wrote, is not written.
-- **Somebody forgotten keeps no edit**: a forgotten row whose edits refer to
-  any file has them cleared, and the files erased once that is written.
-
-The old fields are read as columns, not as this build's fields, so the build
-that drops them (#780's second part) changes nothing here but to drop them,
-and the read of every row with a picture at every migration ends with them;
-a migration run again finds nothing. The log line of a migration says the
-pictures carried (`images`), the stale edits carried again (`recarried`) and
-how many files were not measured (`unmeasured`).
-
-Each row it changes is written and recorded on the trail in one transaction,
-as an act of the migration's own (`roster.migrate.portrait`,
-`roster.migrate.role`, `roster.migrate.forgotten`, `roster.migrate.image`) with the reason it was
-made: one line of the trail a row, and the row's seal with it, so `roster
-trail rows` finds nothing it changed that differs. The old column is no field
-of this build's: it is emptied after the row's new fields are written, and a
-run stopped between the two writes nothing again for that row the next time,
-only empties it.
-
-**When no row holds a value in the old column, it is dropped**, and that is
-what carried is: a later migration finds no column and does nothing, so a role
-a tenant narrows afterwards stays narrowed. A value it cannot read as a
-picture is left in the column and said at WARN with the person's identifier,
-at every migration, and keeps the column: the carry is unfinished, and runs
-again at each migration -- the roles with it, so one narrowed meanwhile is
-widened again -- until somebody resolves the value: writes `{}` (no picture)
-or a picture into it, and the next migration writes the row as that, records
-it, and drops the column. Not NULL: on a deployment that keeps digests, the
-earlier build's last line of the row sealed it with the old field set, and a
-row set NULL by hand is written and recorded by nobody, so `roster trail rows`
-finds it differs until it is accepted (`--accept`) -- as it finds the value
-left unreadable meanwhile.
-
-**Going back, and forward again.** A deployment rolled back by pinning the
-earlier image over the migrated databases gets the column back: the earlier
-build's own migration makes it, with `db.migrate: true`, and without it the
-earlier build refuses to start on a database that lacks it. What that build
-writes meanwhile is on the row as it keeps it, and the next promotion carries
-it again: a picture chosen replaces the carried one, a picture taken away is
-taken away, somebody forgotten keeps no file -- and a role narrowed before the
-rollback is widened again. The copies of both databases taken before the
-upgrade are still the way back to the earlier build as it was.
+**Going back.** A build before this one, started on a database this one
+migrated, takes `holder.portrait` for the column an earlier build kept pictures
+in and empties it, so every picture chosen since is taken away and the column
+dropped. Going back is the copy of both databases taken before the upgrade.
 
 ### A picture from the directory
 
 A tenant may have a sign-in fill what its people's profiles lack: a display
 name, and a picture, which roster keeps at the two sizes a screen draws
-(`portrait_small` and `portrait_large`, [entity.md](entity.md); § *Pictures*). It is the **tenant's** setting,
+(`portrait`, [entity.md](entity.md); § *Pictures*). It is the **tenant's** setting,
 `config.profile`, because tenants differ on it -- one wants nothing copied out of
 its directory, one keeps its pictures in Entra, where Teams puts them, one
 keeps them in Slack:
@@ -3291,10 +3215,6 @@ name is. These are all of them, and the row each line is about is the one its
 | `roster.host.release` | a proof of a name another tenant holds (`HostService/Add`), which takes it from them | the host that held it, on its own tenant's trail |
 | `roster.hostproof.expire` | the claims' sweep, of a claim to a name past `date_expired` | the host proof (`HostProof`) |
 | `roster.link.expire` | the sweep of links, of one past `date_expired` | the link |
-| `roster.migrate.forgotten` | the migration from a build that kept pictures on the row ([Pictures](#pictures)): somebody forgotten whose row still referred to a picture, both fields cleared; and, at every migration, somebody forgotten whose edits still referred to a file, the edits cleared | the person |
-| `roster.migrate.image` | every migration ([Pictures](#pictures)): a picture an earlier build kept with no original carried into an edit of its variants; or an edit an earlier build left stale beside a picture it changed, made again of the picture's files | the person |
-| `roster.migrate.portrait` | the same migration: a picture carried into the store, or one taken away written as none | the person |
-| `roster.migrate.role` | the same migration: a role that named `HolderService/Get` or `/List` given `HolderService/Portrait` | the role |
 | `roster.session.end` | a sign-out at roster's own door | the session |
 | `roster.session.expire` | the sessions' sweep | the session |
 | `roster.session.mint` | a sign-in at roster's own door | the session |
@@ -3302,6 +3222,14 @@ name is. These are all of them, and the row each line is about is the one its
 | `roster.session.use` | a call that moved a session's idle clock, at most once in half an idle window | the session |
 | `roster.tenant.destroy` | `roster forget @tenant`, and the sweep once `tenant.restore_within` is past: a closed tenant destroyed | the tenant, and a line for each row that went with it |
 | `roster.trail.rows.accept` | `roster trail rows --accept` | each row accepted, of whatever kind |
+
+Lines a build before #780 wrote at a migration, which no build writes now:
+`roster.migrate.portrait`, a picture carried from the row into the store,
+or one taken away written as none, about the person;
+`roster.migrate.role`, a role that named `HolderService/Get` or `/List`
+given `HolderService/Portrait`, about the role; and
+`roster.migrate.forgotten`, somebody forgotten whose row still referred to
+a picture, its fields cleared, about the person.
 
 `TestTheTrailsOwnNamesAreTheManualsTable` holds the table to the names the code
 declares, both ways.

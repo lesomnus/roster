@@ -245,12 +245,13 @@ at "${before}/roster" key add --tenant acme --holder admin --name kept \
 	|| { cat "${work}/old-key.log" >&2; die "${before} could not mint a key"; }
 [ -s "${work}/run/kept.key" ] || { cat "${work}/old-key.log" >&2; die "${before} printed no key"; }
 
-# And a picture, which BEFORE keeps where it keeps one. A build of either kind
-# is BEFORE: one that keeps the picture on the row (OLDEST, and every build
-# before #692), whose picture NOW's migration carries into the plane's store,
-# and one that keeps it as files already (a pull request's base from #692 on),
-# whose files NOW reads as they are. A square PNG of 300 pixels, made here, so
-# that nothing about it is a guess.
+# And a picture, which BEFORE keeps where it keeps one. A build of any of three
+# kinds is BEFORE: one that keeps the picture on the row (OLDEST, and every
+# build before #692), one that keeps it as files (from #692), and one that
+# keeps it as an edit (from #780). NOW carries nothing the first two kept: on
+# the owner's word, no deployment had a picture (CLAUDE.md), so each reads as
+# none. What the third kept NOW reads as it is. A square PNG of 300 pixels,
+# made here, so that nothing about it is a guess.
 face() {
 	python3 - "$1" "$2" <<'PY'
 import struct, sys, zlib
@@ -278,27 +279,30 @@ portray() {
 }
 
 # Which kind BEFORE is, from what it did with the picture it was just given:
-# `row` where its holder answers the renditions it keeps on the row, `files`
-# where it answers the files it refers to.
+# `row` where its holder answers the renditions it keeps on the row, `edit`
+# where it answers an edit's variants, `files` where it answers the files it
+# refers to.
 portray "${before}/roster" @acme/kim "${work}/run/face.png"
 at "${before}/roster" holder get -o json @acme/kim >"${work}/run/kim-before.json" 2>>"${work}/portray.log" \
 	|| { cat "${work}/portray.log" >&2; die "${before} cannot read the person it pictured"; }
 if jq -e '[.portrait.renditions[]?] | length > 0' "${work}/run/kim-before.json" >/dev/null; then
 	kind=row
+elif jq -e '[.portrait.variants[]?] | length > 0' "${work}/run/kim-before.json" >/dev/null; then
+	kind=edit
 elif jq -e '.portraitSmall.ref // empty' "${work}/run/kim-before.json" >/dev/null; then
 	kind=files
 else
-	die "${before} kept no picture of @acme/kim, neither on the row nor as files"
+	die "${before} kept no picture of @acme/kim, on the row, as files or as an edit"
 fi
-echo "   ${before} keeps a picture: $([ "${kind}" = row ] && echo "on the row" || echo "as files")"
+echo "   ${before} keeps a picture: $(case "${kind}" in row) echo "on the row" ;; files) echo "as files" ;; edit) echo "as an edit" ;; esac)"
 
-# kept writes what BEFORE keeps of somebody, as NOW is to answer it at each
-# size, into PREFIX-SMALL.jpg and PREFIX-LARGE.jpg: on the row, the largest
-# rendition it kept -- its 128 -- at both; as files, what its own `holder
-# portrait` answers at each.
+# kept writes what a build keeps of somebody into PREFIX-SMALL.jpg and
+# PREFIX-LARGE.jpg: a BEFORE that keeps it on the row, the largest rendition it
+# kept -- its 128 -- at both; otherwise what the build's own `holder portrait`
+# answers at each.
 kept() {
 	local bin="$1" who="$2" prefix="$3" size
-	if [ "${kind}" = row ]; then
+	if [ "${kind}" = row ] && [ "${bin}" = "${before}/roster" ]; then
 		at "${bin}" holder get -o json "${who}" 2>>"${work}/portray.log" \
 			| jq -r '[.portrait.renditions[]] | max_by(.size) | .uri | sub("^data:image/jpeg;base64,"; "")' \
 			| base64 -d >"${prefix}-SMALL.jpg" \
@@ -316,6 +320,24 @@ kept() {
 
 # answers is NOW's picture of somebody at each size, byte for byte what
 # `kept` wrote of them.
+#
+# none is NOW answering no picture of somebody: no variant of a portrait or a
+# banner on the row, and `Portrait` at each size `NotFound`.
+none() {
+	local who="$1" size
+	at "${now}/roster" holder get -o json "${who}" >"${work}/run/none.json" 2>"${work}/new-none.log" \
+		|| { cat "${work}/new-none.log" >&2; die "${now} cannot read ${who}"; }
+	jq -e '([.portrait.variants[]?] | length) == 0 and ([.banner.variants[]?] | length) == 0' "${work}/run/none.json" >/dev/null \
+		|| { cat "${work}/run/none.json" >&2; die "${now} keeps a picture of ${who}"; }
+	for size in SMALL LARGE; do
+		if at "${now}/roster" holder portrait -o json "${who}" "{\"size\":\"PORTRAIT_SIZE_${size}\"}" >"${work}/new-none.log" 2>&1; then
+			cat "${work}/new-none.log" >&2
+			die "${now} answers a picture of ${who} at ${size}"
+		fi
+		grep -qi 'not.\?found' "${work}/new-none.log" \
+			|| { cat "${work}/new-none.log" >&2; die "${now} answers ${who}'s picture at ${size} with something other than NotFound"; }
+	done
+}
 answers() {
 	local who="$1" prefix="$2" size
 	for size in SMALL LARGE; do
@@ -330,8 +352,7 @@ answers() {
 kept "${before}/roster" @acme/kim "${work}/run/kim"
 
 # And a banner beside it, where BEFORE keeps one (#769 on; OLDEST does not): a
-# PNG 600 by 200, which a build keeps at its own size. NOW carries both into
-# the edits it keeps of a picture (#780), below.
+# PNG 600 by 200, which a build keeps at its own size.
 banner=no
 if at "${before}/roster" holder --help 2>/dev/null | grep -q 'change-banner'; then
 	python3 - "${work}/run/banner.png" <<'PY'
@@ -353,10 +374,7 @@ PY
 fi
 
 # And somebody whose picture BEFORE gave and took away before the upgrade,
-# whom NOW never saw with one: where BEFORE keeps it on the row, the row's
-# last line of the trail sealed it with that field set and empty, so NOW's
-# migration writes and records the row as no picture, or `trail rows` finds
-# it differs.
+# whom NOW never saw with one.
 : >"${work}/run/none.png"
 at "${before}/roster" holder add @acme/nan '{}' >>"${work}/old-kim.log" 2>&1 \
 	|| { cat "${work}/old-kim.log" >&2; die "${before} could not add a person"; }
@@ -481,44 +499,80 @@ kept="$(at "${now}/roster" holder get -o json @acme/kim 2>"${work}/new-kim.log" 
 [ "${kept}" = "${name}" ] || die "the person's name was \"${name}\" and reads back \"${kept}\""
 echo "   the person's name: as it was written"
 
-# The picture: what NOW answers at each size is what BEFORE kept, byte for
-# byte -- carried from the row, or the files as they were.
-answers @acme/kim "${work}/run/kim"
-echo "   the person's picture: the same bytes at both sizes"
-at "${now}/roster" holder get -o json @acme/nan 2>"${work}/new-nan.log" | jq -e '(.portraitSmall.ref // .portraitLarge.ref) == null' >/dev/null \
-	|| { cat "${work}/new-nan.log" >&2; die "a picture ${before} took away before the upgrade is back at ${now}"; }
+# The picture. Where BEFORE keeps it as an edit, what NOW answers at each size
+# is what BEFORE kept, byte for byte. Where it kept it otherwise, NOW carries
+# none of it (#780): the person has no picture and no banner.
+if [ "${kind}" = edit ]; then
+	answers @acme/kim "${work}/run/kim"
+	echo "   the person's picture: the same bytes at both sizes"
+else
+	none @acme/kim
+	echo "   the person's picture and banner ${before} kept: not carried, none"
+fi
+none @acme/nan
 echo "   a picture taken away before the upgrade: none"
 
-# And what NOW keeps of each picture as an edit (#780): where the row had
-# none, its variants the files the old fields refer to, at the sizes they
-# are, with no original and no crop; a picture taken away an empty edit. The
-# 300-pixel face is the 128 and the 300; the banner, 600 by 200, its own size.
+# What the migration left is what the trail says of it. NOW's migration writes
+# no row: where BEFORE kept a picture NOW does not read, the rows it gave one
+# -- kim, and nan, whose picture it took away -- are found to differ, since
+# what the trail sealed of each is a field NOW reads as nothing, and are
+# accepted, as docs/operating.md § Pictures says; then nothing differs. The
+# rows made up above are no row of the trail's, and are said as that, which
+# is not this.
+differs() {
+	local bin="$1" log="$2"
+	at "${bin}" trail rows >"${log}" 2>&1 || true
+	if grep -q '^differs ' "${log}"; then
+		cat "${log}" >&2
+		die "a row ${bin}'s migration wrote is not what the trail says of it"
+	fi
+}
+# accepted is `trail rows` finding exactly the rows of the people named to
+# differ, and nothing else that differs, and accepting what it found.
+accepted() {
+	local log="$1" found pictured digest
+	shift
+	at "${now}/roster" trail rows >"${log}" 2>"${log}.err" || true
+	found="$(grep '^differs ' "${log}" | awk '{print $3}' | sort | tr '\n' ' ')"
+	pictured="$(for who in "$@"; do at "${now}/roster" holder get -o json "@acme/${who}" 2>>"${log}.err" | jq -r .id; done | sort | tr '\n' ' ')"
+	[ "${found}" = "${pictured}" ] \
+		|| { cat "${log}" "${log}.err" >&2; die "the rows that differ are not the ones of $*: ${found:-none}"; }
+	digest="$(grep -o '^digest sha256:[0-9a-f]*' "${log}.err" | cut -d' ' -f2)"
+	at "${now}/roster" trail rows --accept --of "${digest}" --why "pictures a build before #780 kept, which no later build carries" \
+		>"${log}.accept" 2>&1 \
+		|| { cat "${log}.accept" >&2; die "${now} would not accept the rows of $*"; }
+}
+if [ "${kind}" != edit ]; then
+	accepted "${work}/new-rows.log" kim nan
+	echo "   the rows ${before} gave a picture: differ, as what it kept is read as none, and are accepted"
+fi
+differs "${now}/roster" "${work}/new-rows.log"
+echo "   the rows: as the trail says"
+
+# Chosen again at NOW, it is kept with its original, and read back.
+portray "${now}/roster" @acme/kim "${work}/run/face.png"
 at "${now}/roster" holder get -o json @acme/kim >"${work}/run/kim-now.json" 2>"${work}/new-kim.log" \
 	|| { cat "${work}/new-kim.log" >&2; die "${now} cannot read the person ${before} made"; }
-jq -e '
-	(.portraitImage.original == null) and (.portraitImage.crop == null)
-	and ([.portraitImage.variants[] | .file.ref.digest] == ([.portraitSmall.ref.digest, .portraitLarge.ref.digest] | unique))
-	and ([.portraitImage.variants[] | .width] == (if .portraitSmall.ref.digest == .portraitLarge.ref.digest then [128] else [128, 300] end))
-	and ([.portraitImage.variants[] | .width == .height] | all)' "${work}/run/kim-now.json" >/dev/null \
-	|| { cat "${work}/run/kim-now.json" >&2; die "the picture ${before} kept is not carried into an edit of its files"; }
-echo "   the person's picture: carried into an edit of the files it was"
-if [ "${banner}" = yes ]; then
-	jq -e '
-		(.bannerImage.original == null) and (.bannerImage.crop == null)
-		and ([.bannerImage.variants[] | [.file.ref.digest, .width, .height]] == [[.banner.ref.digest, 600, 200]])' \
-		"${work}/run/kim-now.json" >/dev/null \
-		|| { cat "${work}/run/kim-now.json" >&2; die "the banner ${before} kept is not carried into an edit of its file"; }
-	echo "   the person's banner: carried into an edit of the file it was"
-fi
-at "${now}/roster" holder get -o json @acme/nan 2>"${work}/new-nan.log" | jq -e '.portraitImage == {}' >/dev/null \
-	|| { cat "${work}/new-nan.log" >&2; die "a picture ${before} took away is not carried as an empty edit"; }
-echo "   a picture taken away before the upgrade: an empty edit"
+jq -e '(.portrait.original.file.ref.digest != null) and ([.portrait.variants[] | .width] == [128, 300])' \
+	"${work}/run/kim-now.json" >/dev/null \
+	|| { cat "${work}/run/kim-now.json" >&2; die "the picture ${now} was given is not kept with its original and its two variants"; }
+at "${now}/roster" holder original -o json @acme/kim '{"picture":"HOLDER_PICTURE_PORTRAIT"}' >"${work}/run/kim-original.json" 2>"${work}/new-kim.log" \
+	|| { cat "${work}/new-kim.log" >&2; die "${now} answers no original of the picture it was given"; }
+jq -e --slurpfile row "${work}/run/kim-now.json" '.digest == $row[0].portrait.original.file.ref.digest' "${work}/run/kim-original.json" >/dev/null \
+	|| { cat "${work}/run/kim-original.json" >&2; die "the original ${now} answers is not the one the row says"; }
+kept "${now}/roster" @acme/kim "${work}/run/kim"
+echo "   a picture chosen at ${now}: kept with its original, and read back"
 
 # And she reads it herself, as everybody may read their own: a key of hers
 # that allows that one method, over the wire. The role every tenant gives
 # everybody was written by BEFORE from the list it had: where BEFORE kept the
-# picture on the row, that named `HolderService/Get` and no `Portrait`, the
-# migration gives it `Portrait`, and without that she is refused her own face.
+# picture on the row, that named `HolderService/Get` and no `Portrait`, and
+# nothing gives it `Portrait` now, so an operator widens it as
+# docs/usage/permissions.md says.
+if [ "${kind}" = row ]; then
+	at "${now}/roster" role widen @acme/self-service '{"methods":["/roster.HolderService/Portrait"]}' >"${work}/new-own.log" 2>&1 \
+		|| { cat "${work}/new-own.log" >&2; die "${now} would not widen the role everybody holds over their own"; }
+fi
 at "${now}/roster" key add --tenant acme --holder kim --name own --allow /roster.HolderService/Portrait \
 	2>"${work}/new-own.log" | tr -d '\n' >"${work}/run/kim.key" \
 	|| { cat "${work}/new-own.log" >&2; die "${now} would not mint her a key for her own picture"; }
@@ -530,84 +584,36 @@ stop
 cmp -s "${work}/run/kim-SMALL.jpg" "${work}/run/own.jpg" || die "what she reads of herself is not her picture"
 echo "   her own picture: hers to read, as herself"
 
-# What the migration wrote is on the trail, as the migration's: no row it
-# changed differs from what the trail says of it. The rows made up above are
-# no row of the trail's, and are said as that, which is not this.
-differs() {
-	local bin="$1" log="$2"
-	at "${bin}" trail rows >"${log}" 2>&1 || true
-	if grep -q '^differs ' "${log}"; then
-		cat "${log}" >&2
-		die "a row ${bin}'s migration wrote is not what the trail says of it"
-	fi
-}
-differs "${now}/roster" "${work}/new-rows.log"
-echo "   the rows it changed: on the trail as it changed them"
-
 echo "== back to ${before} over what ${now} migrated, and forward again"
-# Two more people with pictures NOW keeps.
-for who in lee mo; do
-	at "${now}/roster" holder add "@acme/${who}" '{}' >>"${work}/back.log" 2>&1 \
-		|| { cat "${work}/back.log" >&2; die "${now} could not add ${who}"; }
-	portray "${now}/roster" "@acme/${who}" "${work}/run/face.png"
-done
-mo="$(at "${now}/roster" holder get -o json @acme/mo 2>>"${work}/back.log" | jq -r .id)"
+# Somebody with a picture NOW keeps.
+at "${now}/roster" holder add @acme/lee '{}' >>"${work}/back.log" 2>&1 \
+	|| { cat "${work}/back.log" >&2; die "${now} could not add lee"; }
+portray "${now}/roster" @acme/lee "${work}/run/face.png"
+kept "${now}/roster" @acme/lee "${work}/run/lee"
 
-# Where BEFORE keeps the picture on the row: without the migration it does
-# not start on a database that has lost its column, and with it it makes the
-# column again. A BEFORE that keeps files has no column to make again.
-if [ "${kind}" = row ]; then
-	if ROSTER_DB_MIGRATE=false ROSTER_CONTROL_DB_MIGRATE=false timeout 30 "${before}/roster" --config "${work}/config.yaml" serve >"${work}/back-0.log" 2>&1; then
-		cat "${work}/back-0.log" >&2
-		die "${before} served a database without the column it keeps pictures in"
-	fi
-	grep -q 'grpc - addr' "${work}/back-0.log" && { cat "${work}/back-0.log" >&2; die "${before} started on a database without its column"; }
-	start "${before}/roster" "${work}/back-1.log"
-	python3 - "${work}/data/roster.db" <<'PY' || die "${before} did not make its column again"
-import sqlite3, sys
-db = sqlite3.connect(sys.argv[1])
-sys.exit(0 if any(r[1] == "portrait" for r in db.execute("PRAGMA table_info(holder)")) else 1)
-PY
-	echo "   ${before} refuses the migrated database without db.migrate, and with it makes its column again"
-else
-	start "${before}/roster" "${work}/back-1.log"
-	echo "   ${before} keeps files: there is no column to make again"
-fi
-
-# Meanwhile, at BEFORE: her picture taken away, his another, and mo forgotten.
-portray "${before}/roster" @acme/kim "${work}/run/none.png"
-portray "${before}/roster" @acme/lee "${work}/run/other.png"
-kept "${before}/roster" @acme/lee "${work}/run/lee"
-at "${before}/roster" forget @acme/mo >>"${work}/back.log" 2>&1 \
-	|| { cat "${work}/back.log" >&2; die "${before} could not forget mo"; }
-
-# And NOW again.
+# A BEFORE that keeps edits (#780 on) reads them as they are. One before it
+# takes `holder.portrait` for the column an earlier build kept pictures in, and
+# empties it: every picture chosen at NOW is taken away, which is what
+# docs/operating.md § Pictures says, and going back is the copy taken before
+# the upgrade.
+start "${before}/roster" "${work}/back-1.log"
 provision "${now}/roster" "${work}/forth-provision.log"
 start "${now}/roster" "${work}/forth-serve.log"
-at "${now}/roster" holder get -o json @acme/kim 2>>"${work}/back.log" | jq -e '(.portraitSmall.ref // .portraitLarge.ref) == null' >/dev/null \
-	|| die "a picture taken away at ${before} is back at ${now}"
-answers @acme/lee "${work}/run/lee"
-python3 - "${work}/data/roster.db" "${mo}" <<'PY' || die "somebody forgotten at ${before} still refers to a picture at ${now}"
-import sqlite3, sys
-db = sqlite3.connect(sys.argv[1])
-row = db.execute("SELECT portrait_small, portrait_large FROM holder WHERE id = ?", (sys.argv[2],)).fetchone()
-sys.exit(0 if row is not None and row == (None, None) else 1)
-PY
-# And the edits NOW kept of kim's and lee's pictures, which BEFORE did not
-# know and left as the pictures before: the old fields are right, so each
-# edit is now of the files they refer to -- none, for kim -- with no original
-# to crop again (#780).
-for who in kim lee; do
-	at "${now}/roster" holder get -o json "@acme/${who}" 2>>"${work}/back.log" | jq -e '
-		([.portraitImage.variants[]? | .file.ref.digest] | unique)
-			== ([.portraitSmall.ref.digest, .portraitLarge.ref.digest] | map(select(. != null)) | unique)
-		and (.portraitImage.original == null)' >/dev/null \
-		|| die "the edit of ${who}'s picture is not the picture ${before} left"
-done
-echo "   the edits of the pictures ${before} changed: carried again, of the files it left, with no original"
+if at "${before}/roster" holder --help 2>/dev/null | grep -q 'original'; then
+	answers @acme/lee "${work}/run/lee"
+	answers @acme/kim "${work}/run/kim"
+	echo "   the pictures chosen at ${now}: as they were left"
+else
+	none @acme/lee
+	none @acme/kim
+	echo "   the pictures chosen at ${now}: gone, as ${before} keeps no edit"
+	# And the rows whose picture it took away are its writes, sealed of fields
+	# NOW reads as nothing: found to differ, and accepted, as above.
+	accepted "${work}/forth-rows.log" kim lee
+	echo "   the rows ${before} took a picture from: differ, and are accepted"
+fi
 differs "${now}/roster" "${work}/forth-rows.log"
-echo "   taken away, chosen again, forgotten: as ${before} left them, and on the trail"
-
+echo "   the rows: as the trail says"
 at "${now}/roster" trail verify --full >"${work}/new-trail.log" 2>&1 \
 	|| { cat "${work}/new-trail.log" >&2; die "the archive ${before} wrote is not what its account says"; }
 echo "   the trail's archive: as its account says"

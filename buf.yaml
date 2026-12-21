@@ -82,3 +82,21 @@ breaking:
     # their pin (CLAUDE.md). From `v0.2.0` on, put it back: then it is a
     # compile error somebody else has to fix.
     - FIELD_SAME_CARDINALITY
+  # One change, on purpose and before the first app's launch (CLAUDE.md): a
+  # holder's three file fields go -- `portrait_small` (21), `portrait_large`
+  # (22) and `banner` (23), each reserved -- and the reserved name `portrait`
+  # is released, for the two edits that replace them, `portrait` (24) and
+  # `banner` (25), each a `payday.EditableImage` (#780). The field each
+  # generated request had for the three goes with them. An app that selects
+  # `portrait_small`, `portrait_large` or `banner` to key a picture selects
+  # `portrait` or `banner` when it moves its pin.
+  #
+  # Out with the first change after this reaches `main`, which is the only
+  # baseline here, as #234 took #233's out: left in, it is a hole in the check
+  # for the next change to those files.
+  ignore_only:
+    FIELD_NO_DELETE:
+      - proto/roster/payday/holder.proto
+      - proto/roster/payday/holder_svc.g.proto
+    RESERVED_MESSAGE_NO_DELETE:
+      - proto/roster/payday/holder.proto
