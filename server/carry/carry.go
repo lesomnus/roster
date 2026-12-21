@@ -185,9 +185,15 @@ type Carried struct {
 
 	// Images is the rows whose old picture fields were carried into the
 	// edits beside them (`edits.go`), and Unmeasured the files among them
-	// the store does not have, carried at a size not known.
+	// whose size is not known -- the store does not have them, or what it has
+	// is no picture's header -- carried at size zero.
 	Images     int
 	Unmeasured int
+
+	// Recarried is the rows whose edit an earlier build left stale -- it
+	// changed the old fields and knew no edit beside them -- carried again
+	// from the old fields (`edits.go`).
+	Recarried int
 }
 
 // Carry does on `p` what the package comment says: what the old column holds
@@ -211,6 +217,9 @@ func Carry(ctx context.Context, p Plane) (Carried, error) {
 	// After the old column's carry, whatever it found: what it wrote into the
 	// old fields is carried on from them here, in the same migration.
 	if err := edits(ctx, p, &out); err != nil {
+		return out, err
+	}
+	if err := staleEdits(ctx, p, &out); err != nil {
 		return out, err
 	}
 	if err := forgottenEdits(ctx, p, &out); err != nil {

@@ -2182,15 +2182,31 @@ the row carries it twice, to files and then to edits):
   of it asks for the image again. Where they refer to nothing, an empty edit,
   not none, so the row is not met again. The same for `banner_image` from
   `banner`. No file is written, moved or erased. A file the store does not
-  have is carried at width and height zero, not known, and said at WARN with
-  the person and the digest.
+  have, or has and whose bytes begin with no picture's header, is carried at
+  width and height zero, not known, and said at WARN with the person, the
+  digest and which of the two it was; it does not stop the migration. An
+  error of the store's own does, and the next migration tries again.
+- **An edit an earlier build left stale is carried again.** While the three
+  old fields are there they are what a build that knows no edits writes, so
+  where a row's edit and its old fields disagree the old fields are right: a
+  deployment rolled back, whose earlier build gave somebody another picture
+  or took theirs away, comes forward with the edit still the picture before.
+  Every row with an edit is read, in pages, and one whose variants are not
+  the files its old fields refer to is written again from them as above --
+  no original, no crop; empty where they refer to nothing -- and the files
+  the stale edit referred to, its original among them, are erased once that
+  is written, but for any a row still refers to. An erase that fails is said
+  at ERROR and does not fail the migration. A row in agreement, which is
+  every row this build wrote, is not written.
 - **Somebody forgotten keeps no edit**: a forgotten row whose edits refer to
   any file has them cleared, and the files erased once that is written.
 
 The old fields are read as columns, not as this build's fields, so the build
-that drops them changes nothing here; a migration run again finds nothing.
-The log line of a migration says the pictures carried (`images`) and how many
-files were not measured (`unmeasured`).
+that drops them (#780's second part) changes nothing here but to drop them,
+and the read of every row with a picture at every migration ends with them;
+a migration run again finds nothing. The log line of a migration says the
+pictures carried (`images`), the stale edits carried again (`recarried`) and
+how many files were not measured (`unmeasured`).
 
 Each row it changes is written and recorded on the trail in one transaction,
 as an act of the migration's own (`roster.migrate.portrait`,
@@ -3276,7 +3292,7 @@ name is. These are all of them, and the row each line is about is the one its
 | `roster.hostproof.expire` | the claims' sweep, of a claim to a name past `date_expired` | the host proof (`HostProof`) |
 | `roster.link.expire` | the sweep of links, of one past `date_expired` | the link |
 | `roster.migrate.forgotten` | the migration from a build that kept pictures on the row ([Pictures](#pictures)): somebody forgotten whose row still referred to a picture, both fields cleared; and, at every migration, somebody forgotten whose edits still referred to a file, the edits cleared | the person |
-| `roster.migrate.image` | every migration ([Pictures](#pictures)): a picture an earlier build kept with no original carried into an edit of its variants | the person |
+| `roster.migrate.image` | every migration ([Pictures](#pictures)): a picture an earlier build kept with no original carried into an edit of its variants; or an edit an earlier build left stale beside a picture it changed, made again of the picture's files | the person |
 | `roster.migrate.portrait` | the same migration: a picture carried into the store, or one taken away written as none | the person |
 | `roster.migrate.role` | the same migration: a role that named `HolderService/Get` or `/List` given `HolderService/Portrait` | the role |
 | `roster.session.end` | a sign-out at roster's own door | the session |

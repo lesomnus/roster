@@ -593,6 +593,18 @@ db = sqlite3.connect(sys.argv[1])
 row = db.execute("SELECT portrait_small, portrait_large FROM holder WHERE id = ?", (sys.argv[2],)).fetchone()
 sys.exit(0 if row is not None and row == (None, None) else 1)
 PY
+# And the edits NOW kept of kim's and lee's pictures, which BEFORE did not
+# know and left as the pictures before: the old fields are right, so each
+# edit is now of the files they refer to -- none, for kim -- with no original
+# to crop again (#780).
+for who in kim lee; do
+	at "${now}/roster" holder get -o json "@acme/${who}" 2>>"${work}/back.log" | jq -e '
+		([.portraitImage.variants[]? | .file.ref.digest] | unique)
+			== ([.portraitSmall.ref.digest, .portraitLarge.ref.digest] | map(select(. != null)) | unique)
+		and (.portraitImage.original == null)' >/dev/null \
+		|| die "the edit of ${who}'s picture is not the picture ${before} left"
+done
+echo "   the edits of the pictures ${before} changed: carried again, of the files it left, with no original"
 differs "${now}/roster" "${work}/forth-rows.log"
 echo "   taken away, chosen again, forgotten: as ${before} left them, and on the trail"
 

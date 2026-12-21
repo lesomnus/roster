@@ -44,8 +44,32 @@ import (
 // away, are carried as an empty edit, not as nothing, so the row is not met
 // again. No file is written, moved or erased.
 //
-// A file the store does not have is carried at a size of zero -- payday's
-// word for not known -- and said at WARN with the holder and the digest.
+// A file the store does not have, or has and whose bytes begin with no
+// picture's header, is carried at a size of zero -- payday's word for not
+// known -- and said at WARN with the holder, the digest and which of the two
+// it was; it does not stop the migration. An error of the store's own does:
+// that is the store, and the next migration is the retry.
+//
+// # An edit an earlier build left stale
+//
+// While the three old fields are there, they are what a build that does not
+// know the edits writes, so where a row's edit and its old fields disagree
+// the old fields are right. A deployment rolled back to such a build and
+// brought forward again has rows whose picture that build replaced or took
+// away, with the edit beside it still the picture before -- its original
+// among it, which a new crop would bring back. So, after the NULL edits are
+// filled, [staleEdits] reads every row with an edit that is not forgotten
+// and compares the digests its variants refer to with those its old fields
+// do; where they differ the edit is written again from the old fields as a
+// NULL one is, recorded under the same act with a reason of its own, and
+// then the files the edit referred to and the row no longer does -- its
+// original, its variants -- are erased ([pd.AssetErase] passes over any a
+// row still refers to). An erase that fails is said at ERROR and does not
+// fail the migration. Where they agree nothing is written, so a row a build
+// that knows the edits wrote is never touched, and a second run writes
+// nothing. It is a read of every row with a picture at every migration, in
+// pages of [page], and it ends with the three old fields (#780's second
+// part).
 //
 // At every migration, and not only while the old column above is there: a
 // build that knew only the old fields, run again over this one's database,
@@ -71,6 +95,8 @@ const (
 	CarriedImage = "roster.migrate.image"
 
 	whyImage = "the migration carried the picture's files into the edit beside them, which keeps what a picture was made from"
+
+	whyStale = "an earlier build changed the picture and left the edit beside it as the picture before; the migration made the edit again of the picture's files"
 )
 
 // edit is one row still to carry into its edits: its identifier and tenant as
@@ -195,12 +221,12 @@ func editOf(ctx context.Context, p Plane, who, tenant pdid.Id, out *Carried, old
 		}
 		seen = append(seen, d)
 
-		w, h, err := sizeOf(ctx, p, tenant, d)
+		w, h, unknown, err := sizeOf(ctx, p, tenant, d)
 		if err != nil {
 			return nil, fmt.Errorf("carry: %s: %s: %w", who, d, err)
 		}
-		if w == 0 {
-			log.From(ctx).WarnContext(ctx, "carry: the row refers to a file the store does not have; it is carried at a size not known",
+		if unknown != "" {
+			log.From(ctx).WarnContext(ctx, "carry: "+unknown+"; it is carried at a size not known",
 				slog.String("holder", who.String()), slog.String("digest", d))
 			out.Unmeasured++
 		}
@@ -215,15 +241,16 @@ func editOf(ctx context.Context, p Plane, who, tenant pdid.Id, out *Carried, old
 // it: its canonical protobuf JSON, names it does not know passed over.
 var unmarshal = protojson.UnmarshalOptions{DiscardUnknown: true}
 
-// sizeOf is the size the file `digest` of `tenant` is, from its header, and
-// zero where the store does not have it.
-func sizeOf(ctx context.Context, p Plane, tenant pdid.Id, digest string) (int, int, error) {
+// sizeOf is the size the file `digest` of `tenant` is, from its header; or
+// zero, and why it is not known, where the store does not have it or its
+// bytes begin with no picture's header. An error is the store's own.
+func sizeOf(ctx context.Context, p Plane, tenant pdid.Id, digest string) (int, int, string, error) {
 	f, _, _, err := p.Files.Open(ctx, tenant, digest)
 	if status.Code(err) == codes.NotFound {
-		return 0, 0, nil
+		return 0, 0, "the row refers to a file the store does not have", nil
 	}
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, "", err
 	}
 	defer f.Close()
 
@@ -231,10 +258,189 @@ func sizeOf(ctx context.Context, p Plane, tenant pdid.Id, digest string) (int, i
 	// is at most a mebibyte.
 	c, _, err := image.DecodeConfig(io.LimitReader(f, 1<<20))
 	if err != nil {
-		return 0, 0, fmt.Errorf("not a picture roster keeps: %w", err)
+		return 0, 0, "the row refers to a file whose header is no picture's", nil
 	}
 
-	return c.Width, c.Height, nil
+	return c.Width, c.Height, "", nil
+}
+
+// stale is one row with an edit: as [edit], with the two edits as they are
+// stored, NULL or not.
+type stale struct {
+	edit
+	portraitImage, bannerImage sql.NullString
+}
+
+// staleEdits carries again each edit an earlier build left stale beside old
+// fields it changed, as the package comment says.
+func staleEdits(ctx context.Context, p Plane, out *Carried) error {
+	var after any
+	for {
+		rows, err := nextStale(ctx, p, after)
+		if err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			return nil
+		}
+		after = rows[len(rows)-1].id
+
+		for _, r := range rows {
+			if err := recarry(ctx, p, r, out); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+// nextStale is the next rows with an edit, of somebody not forgotten.
+func nextStale(ctx context.Context, p Plane, after any) ([]stale, error) {
+	q := `SELECT id, tenant_id, portrait_small, portrait_large, banner, portrait_image, banner_image FROM holder
+WHERE (portrait_image IS NOT NULL OR banner_image IS NOT NULL)
+AND NOT (date_erased IS NOT NULL AND alias = '')`
+	args := []any{}
+	if after != nil {
+		q += ` AND id > ` + bind(p.Dialect, 1)
+		args = append(args, after)
+	}
+	q += fmt.Sprintf(` ORDER BY id LIMIT %d`, page)
+
+	rs, err := p.Db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("carry: the edits to compare with their pictures: %w", err)
+	}
+	defer rs.Close()
+
+	var out []stale
+	for rs.Next() {
+		var r stale
+		if err := rs.Scan(&r.id, &r.tenant, &r.small, &r.large, &r.banner, &r.portraitImage, &r.bannerImage); err != nil {
+			return nil, fmt.Errorf("carry: the edits to compare with their pictures: %w", err)
+		}
+		out = append(out, r)
+	}
+
+	return out, rs.Err()
+}
+
+// recarry is one row: each edit whose variants are not the files its old
+// fields refer to, written again from them, and the files it referred to and
+// the row does not now erased once that is written.
+func recarry(ctx context.Context, p Plane, r stale, out *Carried) error {
+	who, err := idOf(r.id)
+	if err != nil {
+		return fmt.Errorf("carry: a holder's identifier: %w", err)
+	}
+	tenant, err := idOf(r.tenant)
+	if err != nil {
+		return fmt.Errorf("carry: %s: its tenant: %w", who, err)
+	}
+
+	was := []*pdpb.EditableImage{}
+	var portrait, wide *pdpb.EditableImage
+	for _, k := range []struct {
+		held sql.NullString
+		olds []sql.NullString
+		into **pdpb.EditableImage
+	}{
+		{r.portraitImage, []sql.NullString{r.small, r.large}, &portrait},
+		{r.bannerImage, []sql.NullString{r.banner}, &wide},
+	} {
+		if !k.held.Valid {
+			continue
+		}
+		e := &pdpb.EditableImage{}
+		if err := unmarshal.Unmarshal([]byte(k.held.String), e); err != nil {
+			return fmt.Errorf("carry: %s: a picture's edit as it is stored: %w", who, err)
+		}
+		old, err := digestsOf(who, k.olds...)
+		if err != nil {
+			return err
+		}
+		if slices.Equal(old, variantDigests(e)) {
+			continue
+		}
+		if *k.into, err = editOf(ctx, p, who, tenant, out, k.olds...); err != nil {
+			return err
+		}
+		was = append(was, e)
+	}
+	if portrait == nil && wide == nil {
+		return nil
+	}
+
+	if err := write(ctx, p, who, CarriedImage, whyStale, func(u *ent.HolderUpdateOne) *ent.HolderUpdateOne {
+		if portrait != nil {
+			u = u.SetPortraitImage(portrait)
+		}
+		if wide != nil {
+			u = u.SetBannerImage(wide)
+		}
+		return u
+	}); err != nil {
+		return err
+	}
+	out.Recarried++
+
+	// What the stale edits referred to: [pd.AssetErase] passes over any of it
+	// a row still refers to, this one among them -- a variant the old fields
+	// still name, now in the new edit.
+	var gone []string
+	for _, e := range was {
+		for _, a := range filesOf(e) {
+			if d := a.GetRef().GetDigest(); d != "" && !slices.Contains(gone, d) {
+				gone = append(gone, d)
+			}
+		}
+	}
+	if len(gone) == 0 {
+		return nil
+	}
+	erased, _, err := pd.AssetErase(ctx, p.Ent, p.Files, tenant, gone)
+	if err != nil {
+		left := slices.DeleteFunc(slices.Clone(gone), func(d string) bool { return slices.Contains(erased, d) })
+		log.From(ctx).ErrorContext(ctx, "carry: the files of an edit carried again are left in the store, and nothing takes them",
+			slog.String("tenant", tenant.String()), slog.String("holder", who.String()),
+			slog.Any("digests", left), slog.Any("err", err))
+	}
+	out.Files += len(erased)
+
+	return nil
+}
+
+// digestsOf is the digests the old fields `olds` of `who` refer to, each
+// once, sorted.
+func digestsOf(who pdid.Id, olds ...sql.NullString) ([]string, error) {
+	out := []string{}
+	for _, v := range olds {
+		if !v.Valid {
+			continue
+		}
+		a := &pdpb.Asset{}
+		if err := unmarshal.Unmarshal([]byte(v.String), a); err != nil {
+			return nil, fmt.Errorf("carry: %s: a picture's file as it is stored: %w", who, err)
+		}
+		if d := a.GetRef().GetDigest(); d != "" && !slices.Contains(out, d) {
+			out = append(out, d)
+		}
+	}
+	slices.Sort(out)
+
+	return out, nil
+}
+
+// variantDigests is the digests an edit's variants refer to, each once,
+// sorted.
+func variantDigests(e *pdpb.EditableImage) []string {
+	out := []string{}
+	for _, v := range e.GetVariants() {
+		if d := v.GetFile().GetRef().GetDigest(); d != "" && !slices.Contains(out, d) {
+			out = append(out, d)
+		}
+	}
+	slices.Sort(out)
+
+	return out
 }
 
 // forgottenEdits clears the edits of each person forgotten whose row still
