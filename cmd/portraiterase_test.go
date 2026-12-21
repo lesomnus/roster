@@ -164,6 +164,42 @@ func TestOnePictureOfTwoPeopleStaysWithTheOneWhoKeepsIt(t *testing.T) {
 	x.Equal(300, sideOf(t, res.GetImage()))
 }
 
+// TestOnePictureOfPeopleOfTwoTenantsIsKeptByEach: a file is a row's only
+// when its bytes were sent for the row's tenant (payday's files, since
+// payday#514), and roster sends a picture's bytes for the tenant of the person
+// it is of. So a person of one tenant and a person of another given the same
+// image each keep it in their own tenant's namespace, each read it back, and
+// one of them choosing another picture erases nothing of the other's.
+func TestOnePictureOfPeopleOfTwoTenantsIsKeptByEach(t *testing.T) {
+	x := require.New(t)
+	b, ctx := build(t)
+	other := b.holder(t, ctx, b.Fabrikam, "twin")
+	read := func(who pdid.Id) *app.HolderPortraitResponse {
+		res, err := b.Ungated.Holder().Portrait(ctx, app.HolderPortraitRequest_builder{
+			Ref: app.HolderRef_builder{Id: who.Bytes()}.Build(), Size: app.PortraitSize_PORTRAIT_SIZE_LARGE,
+		}.Build())
+		x.NoError(err)
+
+		return res
+	}
+
+	shared := filesOf(b.portrayed(t, ctx, b.ContosoUser, 300))
+	x.Equal(shared, filesOf(b.portrayed(t, ctx, other, 300)), "one image is not one pair of files")
+	for _, d := range shared {
+		x.True(b.kept(t, ctx, b.Contoso, d), "a file of the picture is not in the first tenant's namespace")
+		x.True(b.kept(t, ctx, b.Fabrikam, d), "a file of the picture is not in the second tenant's namespace")
+	}
+	x.Equal(300, sideOf(t, read(b.ContosoUser).GetImage()))
+	x.Equal(300, sideOf(t, read(other).GetImage()))
+
+	b.painted(t, ctx, b.ContosoUser, 200, color.White)
+	for _, d := range shared {
+		x.False(b.kept(t, ctx, b.Contoso, d), "a file of the picture replaced is still in its tenant's namespace")
+		x.True(b.kept(t, ctx, b.Fabrikam, d), "a file of another tenant's person's picture was erased")
+	}
+	x.Equal(300, sideOf(t, read(other).GetImage()), "the other tenant's person's picture cannot be read")
+}
+
 // TestAWriteOfAPictureThatIsRefusedErasesNothing: the erase is after the
 // write, never before it and never instead of it, so a write that does not
 // happen leaves the picture the person has where it is.
