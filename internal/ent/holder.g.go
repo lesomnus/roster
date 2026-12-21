@@ -50,20 +50,11 @@ func (e *Holder) Proto() *rstr.Holder {
 	if e.DirectoryName != nil {
 		x.SetDirectoryName(*e.DirectoryName)
 	}
-	if e.PortraitSmall != nil {
-		x.SetPortraitSmall(e.PortraitSmall)
-	}
-	if e.PortraitLarge != nil {
-		x.SetPortraitLarge(e.PortraitLarge)
+	if e.Portrait != nil {
+		x.SetPortrait(e.Portrait)
 	}
 	if e.Banner != nil {
 		x.SetBanner(e.Banner)
-	}
-	if e.PortraitImage != nil {
-		x.SetPortraitImage(e.PortraitImage)
-	}
-	if e.BannerImage != nil {
-		x.SetBannerImage(e.BannerImage)
 	}
 	return x
 }

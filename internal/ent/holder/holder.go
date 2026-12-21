@@ -46,16 +46,10 @@ const (
 	FieldDirectoryAddress = "directory_address"
 	// FieldDirectoryName holds the string denoting the directory_name field in the database.
 	FieldDirectoryName = "directory_name"
-	// FieldPortraitSmall holds the string denoting the portrait_small field in the database.
-	FieldPortraitSmall = "portrait_small"
-	// FieldPortraitLarge holds the string denoting the portrait_large field in the database.
-	FieldPortraitLarge = "portrait_large"
+	// FieldPortrait holds the string denoting the portrait field in the database.
+	FieldPortrait = "portrait"
 	// FieldBanner holds the string denoting the banner field in the database.
 	FieldBanner = "banner"
-	// FieldPortraitImage holds the string denoting the portrait_image field in the database.
-	FieldPortraitImage = "portrait_image"
-	// FieldBannerImage holds the string denoting the banner_image field in the database.
-	FieldBannerImage = "banner_image"
 	// FieldTenantId holds the string denoting the tenant_id field in the database.
 	FieldTenantId = "tenant_id"
 	// EdgeTenant holds the string denoting the tenant edge name in mutations.
@@ -89,11 +83,8 @@ var Columns = []string{
 	FieldDirectorySubject,
 	FieldDirectoryAddress,
 	FieldDirectoryName,
-	FieldPortraitSmall,
-	FieldPortraitLarge,
+	FieldPortrait,
 	FieldBanner,
-	FieldPortraitImage,
-	FieldBannerImage,
 	FieldTenantId,
 }
 
@@ -110,13 +101,10 @@ func ValidColumn(column string) bool {
 var (
 	// ValueScanner of all Holder fields.
 	ValueScanner struct {
-		Profile       field.TypeValueScanner[*rstr.Profile]
-		Data          field.TypeValueScanner[*anypb.Any]
-		PortraitSmall field.TypeValueScanner[*pdpb.Asset]
-		PortraitLarge field.TypeValueScanner[*pdpb.Asset]
-		Banner        field.TypeValueScanner[*pdpb.Asset]
-		PortraitImage field.TypeValueScanner[*pdpb.EditableImage]
-		BannerImage   field.TypeValueScanner[*pdpb.EditableImage]
+		Profile  field.TypeValueScanner[*rstr.Profile]
+		Data     field.TypeValueScanner[*anypb.Any]
+		Portrait field.TypeValueScanner[*pdpb.EditableImage]
+		Banner   field.TypeValueScanner[*pdpb.EditableImage]
 	}
 )
 

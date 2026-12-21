@@ -4,9 +4,10 @@
  *
  * # Which picture, and how large
  *
- * roster keeps a picture at two sizes, 128 and 512 pixels a side, as two
- * files its row refers to by digest (`portraitSmall`, `portraitLarge`); the
- * row carries no image. A page drawing somebody at 64 CSS pixels or less draws
+ * roster keeps a picture at two sizes, 128 and 512 pixels a side, as the
+ * files of its portrait's variants, which its row refers to by digest
+ * (`portrait.variants`, the 128 first, or one where the picture is smaller);
+ * the row carries no image. A page drawing somebody at 64 CSS pixels or less draws
  * the 128, which is sharp there at two device pixels to one, and anything
  * larger draws the 512.
  *
@@ -68,6 +69,7 @@ import { useCall } from '@lesomnus/payday/react'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 
 import type { Asset } from '#gen/payday/asset_pb.js'
+import type { EditableImage } from '#gen/payday/image_pb.js'
 import type { Holder } from '#gen/roster/payday/holder_pb.js'
 import { HolderService, PortraitSize } from '#gen/roster/payday/holder_svc_pb.js'
 import { ErrorPopover } from '#lib/presentation.js'
@@ -98,6 +100,16 @@ function digestOf(a: Asset | undefined): string | undefined {
 	return a?.body.case === 'ref' && a.body.value.digest !== '' ? a.body.value.digest : undefined
 }
 
+/**
+ * variantOf is the file of the first of a picture's variants, or of the last
+ * where `last`: the small portrait and the large, which are one where there
+ * is one variant, and a banner's one.
+ */
+function variantOf(e: EditableImage | undefined, last = false): string | undefined {
+	const vs = e?.variants ?? []
+	return digestOf(vs[last ? vs.length - 1 : 0]?.file)
+}
+
 /** hex is an identifier as roster writes one in text. */
 function hex(v: Uint8Array): string {
 	const h = [...v].map((b) => b.toString(16).padStart(2, '0')).join('')
@@ -122,7 +134,7 @@ export function usePortrait(h: Holder | undefined, px: number, may: (method: str
 	const from = useContext(PicturesFrom)
 	const portrait = useCall(HolderService.method.portrait)
 	const size = sizeOf(px)
-	const digest = may(PORTRAIT) ? digestOf(size === 'small' ? h?.portraitSmall : h?.portraitLarge) : undefined
+	const digest = may(PORTRAIT) ? variantOf(h?.portrait, size === 'large') : undefined
 	const id = h?.id
 	const [read, setRead] = useState<{ digest: string; url: string } | undefined>(undefined)
 
@@ -193,7 +205,7 @@ export function Picture(props: {
 	const src = usePictureSource(h, px, props.may)
 	// Whether there is one to take away, which is so whether or not this
 	// caller may see it.
-	const has = src !== undefined || digestOf(h.portraitSmall) !== undefined
+	const has = src !== undefined || variantOf(h.portrait) !== undefined
 	const may = props.may('/roster.HolderService/Portray')
 
 	const keep = (image: Uint8Array): void => {
@@ -281,7 +293,7 @@ export function Picture(props: {
 export function useBanner(h: Holder | undefined, may: (method: string) => boolean): string | undefined {
 	const from = useContext(PicturesFrom)
 	const banner = useCall(HolderService.method.banner)
-	const digest = may(BANNER) ? digestOf(h?.banner) : undefined
+	const digest = may(BANNER) ? variantOf(h?.banner) : undefined
 	const id = h?.id
 	const [read, setRead] = useState<{ digest: string; url: string } | undefined>(undefined)
 
@@ -336,7 +348,7 @@ export function Banner(props: {
 	const src = useBanner(h, props.may)
 	// Whether there is one to take away, which is so whether or not this
 	// caller may see it.
-	const has = digestOf(h.banner) !== undefined
+	const has = variantOf(h.banner) !== undefined
 	const may = props.may('/roster.HolderService/ChangeBanner')
 	const busy = change.state === 'pending'
 

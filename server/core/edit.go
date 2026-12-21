@@ -24,12 +24,10 @@ import (
 )
 
 // A holder's two pictures as edits that can be made again (#780):
-// `Holder.portrait_image` and `banner_image`, each a `payday.EditableImage`
-// -- the original roster was handed, the crop it rendered of it, and the
-// files it rendered -- beside the three fields that were all a picture was
-// before (`portrait_small`, `portrait_large`, `banner`), which are written in
-// the same write with the same files as the variants, and still what
-// `Portrait`, `Banner` and the pages read until #780's second part.
+// `Holder.portrait` and `banner`, each a `payday.EditableImage` -- the
+// original roster was handed, the crop it rendered of it, and the files it
+// rendered. `Portrait` and `Banner` answer the variants; `Original` the
+// original.
 //
 // # The four ways a write goes
 //
@@ -43,19 +41,18 @@ import (
 //     the row already has, read from the store and rendered again
 //     ([portrait.RenderKept]); the original is written back as it was, the
 //     same `payday.Asset`, and nothing is uploaded for it. Refused where the
-//     row has no original -- no picture, or one kept before originals were --
-//     saying to send the image;
-//   - neither: the picture is taken away, the new field written as an empty
-//     `payday.EditableImage`, for the reason an empty `payday.Asset` is
-//     written ([none]).
+//     row has no original, saying to send the image;
+//   - neither: the picture is taken away, the field written as an empty
+//     `payday.EditableImage` rather than as nothing: a page's store reads a
+//     field absent from an answer as one that was not selected, and would
+//     go on drawing the picture it had.
 //
 // Every file is uploaded and claimed by this layer for the row's tenant
 // ([coreHolder.file]), as a picture's always were: payday claims the files of
 // a field that holds them on a write that passes its gate, and these fields
 // are stamped, so no write of them does. What the row referred to and no
-// longer does is erased once the write is done ([coreHolder.letGo]), across
-// the new field and the old ones -- an original a new crop keeps is still
-// referred to, and stays -- and what a write that failed claimed is erased
+// longer does is erased once the write is done ([coreHolder.letGo]) -- an
+// original a new crop keeps is still referred to, and stays -- and what a write that failed claimed is erased
 // ([coreHolder.unwritten]), which is never an original the row already had.
 
 // What an original's file is called on the row, by what it is.
@@ -64,8 +61,7 @@ var originalNames = map[string]string{
 	portrait.OriginalJPEG: "original.jpg",
 }
 
-// errNoOriginal is a new crop asked of a picture with no original to crop:
-// none, or one kept before originals were, whose variants are all there is.
+// errNoOriginal is a new crop asked of a picture with no original to crop.
 var errNoOriginal = status.Error(codes.FailedPrecondition, "image: there is no original of it to crop: send the image")
 
 // cropOf is the crop a write of a picture was sent, checked: nil where none
@@ -84,12 +80,8 @@ func cropOf(has bool, c *pdpb.ImageCrop) (*pdpb.ImageCrop, error) {
 
 // edited is what a write of a picture writes, and what it uploaded to do so.
 type edited struct {
-	// image is the new field's value.
+	// image is the field's value.
 	image *pdpb.EditableImage
-
-	// variants is its variants' files, ascending by width, which the old
-	// fields refer to.
-	variants []*pdpb.Asset
 
 	// claimed is every file this write uploaded and claimed: what a write
 	// that fails lets go of. Never the original a new crop keeps.
@@ -175,8 +167,7 @@ func (u *uploads) kept(ctx context.Context, o portrait.Original, had *pdpb.Image
 // rendered of, kept as it is; nil uploads `p.Original`.
 //
 // Each uploaded and claimed by [coreHolder.file]. Where the two
-// sizes are one image they are one file, both old fields one digest, and one
-// variant.
+// sizes are one image they are one file, and one variant.
 func (s coreHolder) portraitEdit(ctx context.Context, v *app.Holder, p portrait.Portrait, had *pdpb.Image) (*edited, error) {
 	u, err := s.begin(v, ofPortrait)
 	if err != nil {
@@ -198,7 +189,6 @@ func (s coreHolder) portraitEdit(ctx context.Context, v *app.Holder, p portrait.
 			return nil, err
 		}
 		variants = append(variants, imageOf(a, r.Side, r.Side))
-		u.out.variants = append(u.out.variants, a)
 	}
 	u.out.image = pdpb.EditableImage_builder{Original: original, Crop: p.Crop, Variants: variants}.Build()
 
@@ -219,14 +209,13 @@ func (s coreHolder) bannerEdit(ctx context.Context, v *app.Holder, b portrait.Ba
 	if err != nil {
 		return nil, err
 	}
-	u.out.variants = []*pdpb.Asset{a}
 	u.out.image = pdpb.EditableImage_builder{Original: original, Crop: b.Crop, Variants: []*pdpb.Image{imageOf(a, b.Width, b.Height)}}.Build()
 
 	return u.out, nil
 }
 
 // takenAway is a picture taken away: an empty `payday.EditableImage`, not
-// nothing, for [none]'s reason.
+// nothing (the comment at the head of this file says why).
 func takenAway() *edited {
 	return &edited{image: &pdpb.EditableImage{}}
 }
@@ -343,9 +332,9 @@ func (s coreHolder) Original(ctx context.Context, req *app.HolderOriginalRequest
 	of := ofPortrait
 	switch req.GetPicture() {
 	case app.HolderPicture_HOLDER_PICTURE_PORTRAIT:
-		sel.PortraitImage = z.Ptr(true)
+		sel.Portrait = z.Ptr(true)
 	case app.HolderPicture_HOLDER_PICTURE_BANNER:
-		sel.BannerImage = z.Ptr(true)
+		sel.Banner = z.Ptr(true)
 		of = ofBanner
 	default:
 		return nil, pderr.Invalidf("picture", "which picture: %s or %s",
@@ -356,9 +345,9 @@ func (s coreHolder) Original(ctx context.Context, req *app.HolderOriginalRequest
 		return nil, err
 	}
 
-	held := v.GetPortraitImage()
+	held := v.GetPortrait()
 	if of == ofBanner {
-		held = v.GetBannerImage()
+		held = v.GetBanner()
 	}
 	o := held.GetOriginal()
 	if !o.GetFile().HasRef() {

@@ -28,15 +28,15 @@ async function signIn(page: Page): Promise<void> {
 	await expect(page.locator('nav .who')).toHaveText(operator)
 }
 
-/** digestOf is the banner's digest on `alias`'s row of contoso, as roster holds it. */
+/** digestOf is the digest of the banner's variant on `alias`'s row of contoso, as roster holds it. */
 async function digestOf(page: Page, alias: string): Promise<string | undefined> {
 	const got = await page.request.post(new URL('/roster.HolderService/Get', base).href, {
 		data: { ref: { slug: { tenant: { alias: 'contoso' }, alias } } }, headers,
 	})
 	expect(got.ok(), await got.text()).toBe(true)
-	const v = await got.json() as { banner?: { ref?: { digest?: string } } }
+	const v = await got.json() as { banner?: { variants?: { file?: { ref?: { digest?: string } } }[] } }
 
-	return v.banner?.ref?.digest || undefined
+	return v.banner?.variants?.[0]?.file?.ref?.digest || undefined
 }
 
 test('at a console, a banner is added to somebody\'s page, replaced, and taken away', async ({ page }) => {

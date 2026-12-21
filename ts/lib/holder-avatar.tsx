@@ -3,7 +3,7 @@ import { Avatar } from '@lesomnus/nox'
 import type { Holder } from '#gen/roster/payday/holder_pb.js'
 import { isAppHolder, usePictureSource } from '#lib/picture.js'
 
-export const holderLinkSelect = { name: true, alias: true, labels: true, portraitSmall: true, profile: true }
+export const holderLinkSelect = { name: true, alias: true, labels: true, portrait: true, profile: true }
 
 export function HolderAvatar({ holder, may, label, size = 24 }: {
 	holder: Holder

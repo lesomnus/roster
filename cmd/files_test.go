@@ -61,7 +61,7 @@ func TestWithNoAssetsBlockFilesAreKeptInThePlanesDatabase(t *testing.T) {
 	v := b.portrayed(t, ctx, b.ContosoUser, 300)
 	_, sizes := b.pictured(t, ctx, b.ContosoUser)
 	x.Equal([]int{128, 300}, sizes)
-	x.NotEqual(v.GetPortraitSmall().GetRef().GetDigest(), v.GetPortraitLarge().GetRef().GetDigest())
+	x.NotEqual(smallFile(v).GetRef().GetDigest(), largeFile(v).GetRef().GetDigest())
 
 	// In the database, which is where the store answered them from.
 	var n int

@@ -106,8 +106,8 @@ type HolderServiceClient interface {
 	// is, and roster's copy. A profile naming a **different** picture leaves the
 	// copy depicting the old one, and a screen that prefers the copy -- because
 	// it is roster's own -- would go on drawing the picture somebody just
-	// replaced. So a write that changes `profile.picture` takes away both
-	// `portrait_small` and `portrait_large`, and the URL is checked when it
+	// replaced. So a write that changes `profile.picture` takes the portrait
+	// away, original and all, and the URL is checked when it
 	// changes: https, which a page fetches as it is and which no page can run.
 	// A value written before that rule is left alone until somebody changes it.
 	Update(ctx context.Context, in *HolderUpdateRequest, opts ...grpc.CallOption) (*Holder, error)
@@ -306,9 +306,9 @@ type HolderServiceClient interface {
 	// # What it keeps
 	//
 	// The image it is handed as the original, and the square it renders of it
-	// with the crop that square is (`Holder.portrait_image`); and the same
-	// files in `portrait_small` and `portrait_large`. Sent a `crop` and no
-	// image, it renders that crop of the original the row has.
+	// with the crop that square is, at its two sizes (`Holder.portrait`). Sent
+	// a `crop` and no image, it renders that crop of the original the row
+	// has.
 	Portray(ctx context.Context, in *HolderPortrayRequest, opts ...grpc.CallOption) (*Holder, error)
 	// Portrait answers somebody's picture: the JPEG of the size asked for,
 	// roster's own rendering of it.
@@ -361,9 +361,8 @@ type HolderServiceClient interface {
 	// away. Written under the version the caller read, as `Portray` is.
 	//
 	// The image handed over is kept as the original, and what is rendered is
-	// of the crop sent, or of the whole image (`Holder.banner_image`); the
-	// same file is `banner`. Sent a `crop` and no image, it renders that crop
-	// of the original the row has.
+	// of the crop sent, or of the whole image (`Holder.banner`). Sent a `crop`
+	// and no image, it renders that crop of the original the row has.
 	ChangeBanner(ctx context.Context, in *HolderChangeBannerRequest, opts ...grpc.CallOption) (*Holder, error)
 	// Banner answers somebody's banner: the image roster kept, and what it is.
 	//
@@ -385,8 +384,8 @@ type HolderServiceClient interface {
 	// `Portrait`'s.
 	Banner(ctx context.Context, in *HolderBannerRequest, opts ...grpc.CallOption) (*HolderBannerResponse, error)
 	// Original answers the image one of somebody's pictures was made from: the
-	// original `Portray` or `ChangeBanner` kept (`Holder.portrait_image`,
-	// `banner_image`), so that an editor opens it where the last edit left it.
+	// original `Portray` or `ChangeBanner` kept (`Holder.portrait`,
+	// `banner`), so that an editor opens it where the last edit left it.
 	//
 	// # Why it is not `Portrait` nor `Banner`
 	//
@@ -883,8 +882,8 @@ type HolderServiceServer interface {
 	// is, and roster's copy. A profile naming a **different** picture leaves the
 	// copy depicting the old one, and a screen that prefers the copy -- because
 	// it is roster's own -- would go on drawing the picture somebody just
-	// replaced. So a write that changes `profile.picture` takes away both
-	// `portrait_small` and `portrait_large`, and the URL is checked when it
+	// replaced. So a write that changes `profile.picture` takes the portrait
+	// away, original and all, and the URL is checked when it
 	// changes: https, which a page fetches as it is and which no page can run.
 	// A value written before that rule is left alone until somebody changes it.
 	Update(context.Context, *HolderUpdateRequest) (*Holder, error)
@@ -1083,9 +1082,9 @@ type HolderServiceServer interface {
 	// # What it keeps
 	//
 	// The image it is handed as the original, and the square it renders of it
-	// with the crop that square is (`Holder.portrait_image`); and the same
-	// files in `portrait_small` and `portrait_large`. Sent a `crop` and no
-	// image, it renders that crop of the original the row has.
+	// with the crop that square is, at its two sizes (`Holder.portrait`). Sent
+	// a `crop` and no image, it renders that crop of the original the row
+	// has.
 	Portray(context.Context, *HolderPortrayRequest) (*Holder, error)
 	// Portrait answers somebody's picture: the JPEG of the size asked for,
 	// roster's own rendering of it.
@@ -1138,9 +1137,8 @@ type HolderServiceServer interface {
 	// away. Written under the version the caller read, as `Portray` is.
 	//
 	// The image handed over is kept as the original, and what is rendered is
-	// of the crop sent, or of the whole image (`Holder.banner_image`); the
-	// same file is `banner`. Sent a `crop` and no image, it renders that crop
-	// of the original the row has.
+	// of the crop sent, or of the whole image (`Holder.banner`). Sent a `crop`
+	// and no image, it renders that crop of the original the row has.
 	ChangeBanner(context.Context, *HolderChangeBannerRequest) (*Holder, error)
 	// Banner answers somebody's banner: the image roster kept, and what it is.
 	//
@@ -1162,8 +1160,8 @@ type HolderServiceServer interface {
 	// `Portrait`'s.
 	Banner(context.Context, *HolderBannerRequest) (*HolderBannerResponse, error)
 	// Original answers the image one of somebody's pictures was made from: the
-	// original `Portray` or `ChangeBanner` kept (`Holder.portrait_image`,
-	// `banner_image`), so that an editor opens it where the last edit left it.
+	// original `Portray` or `ChangeBanner` kept (`Holder.portrait`,
+	// `banner`), so that an editor opens it where the last edit left it.
 	//
 	// # Why it is not `Portrait` nor `Banner`
 	//

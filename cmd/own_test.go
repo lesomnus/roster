@@ -255,12 +255,12 @@ func TestWhatIsSomebodysOwnReachesNobodyElse(t *testing.T) {
 		},
 		app.HolderService_ChangeBanner_FullMethodName: func(x *require.Assertions) {
 			// The victim has a banner, so that a refusal is one of theirs kept.
-			had := b.bannered(t, ctx, victim, 300, 100).GetBanner().GetRef().GetDigest()
+			had := bannerFile(b.bannered(t, ctx, victim, 300, 100)).GetRef().GetDigest()
 			_, err := holders.ChangeBanner(as, app.HolderChangeBannerRequest_builder{Ref: theirs}.Build())
 			refused(x, err)
 			v, err := b.Ungated.Holder().Get(ctx, app.HolderGetRequest_builder{Ref: theirs}.Build())
 			x.NoError(err)
-			x.Equal(had, v.GetBanner().GetRef().GetDigest(), "the victim's banner was taken away")
+			x.Equal(had, bannerFile(v).GetRef().GetDigest(), "the victim's banner was taken away")
 		},
 		app.HolderService_Banner_FullMethodName: func(x *require.Assertions) {
 			// The victim has a banner, so that `NotFound` is about who asked.

@@ -54,7 +54,7 @@ func TestAPictureIsServedToABrowserAsThatCall(t *testing.T) {
 	b, ctx := build(t)
 	dana := b.holder(t, ctx, b.Contoso, "dana")
 	v := b.portrayed(t, ctx, dana, 300)
-	small := v.GetPortraitSmall().GetRef().GetDigest()
+	small := smallFile(v).GetRef().GetDigest()
 	viewer := b.grantee(t, ctx, "faces", getHolder, portraitMethod)
 
 	h, err := b.Http(ctx, browser(""), b.grpc(t))
@@ -86,7 +86,7 @@ func TestAPictureIsServedToABrowserAsThatCall(t *testing.T) {
 		res, _ := fetch(t, h, http.MethodGet, at+"/small?v="+small, plainly(viewer))
 		x.Equal("private, max-age=31536000, immutable", res.Header.Get("Cache-Control"))
 
-		res, _ = fetch(t, h, http.MethodGet, at+"/small?v="+v.GetPortraitLarge().GetRef().GetDigest(), plainly(viewer))
+		res, _ = fetch(t, h, http.MethodGet, at+"/small?v="+largeFile(v).GetRef().GetDigest(), plainly(viewer))
 		x.Equal("private, no-cache", res.Header.Get("Cache-Control"), "a digest that is not this file's was kept for good")
 	})
 
@@ -183,7 +183,7 @@ func TestAPictureIsServedOnTheAdminAndControlListeners(t *testing.T) {
 		at := cmd.PortraitsPath + pdid.Id(who.GetId()).String() + "/large"
 		res, body := fetch(t, h, http.MethodGet, at, cookie)
 		x.Equal(http.StatusOK, res.StatusCode, "%s", body)
-		x.Equal(`"`+v.GetPortraitLarge().GetRef().GetDigest()+`"`, res.Header.Get("ETag"))
+		x.Equal(`"`+largeFile(v).GetRef().GetDigest()+`"`, res.Header.Get("ETag"))
 		x.Equal(200, sideOf(t, body))
 
 		res, _ = fetch(t, h, http.MethodGet, at, nil)

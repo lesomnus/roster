@@ -28,8 +28,9 @@ import (
 // A picture of somebody, in both of its forms.
 //
 // `profile.picture` says where a picture is, and the portrait is roster's copy
-// of one, at the two sizes a screen draws (`server/portrait`), each a file in
-// this plane's store that the row refers to by digest. What is here keeps the
+// of one (`Holder.portrait`, an edit: `edit.go`), at the two sizes a screen
+// draws (`server/portrait`), each a file in this plane's store that the row
+// refers to by digest. What is here keeps the
 // two describing **one** picture, and keeps the copy roster's own: nothing a
 // caller sends is stored as a portrait, so what a row refers to is what
 // roster rendered and not what somebody chose to send.
@@ -79,7 +80,7 @@ const MaxPortraitFile = 1 << 20
 // Add refuses a picture URL roster would not hand a page.
 //
 // The URL is held to the rule `Update` holds a changed one to, since a new
-// row's is new. A portrait is not taken from an `Add`: its two fields are
+// row's is new. A portrait is not taken from an `Add`: its field is
 // stamped, so the generated gate refuses a request that sets them, and the
 // one way to give somebody a picture is an image, by `Portray`.
 func (s coreHolder) Add(ctx context.Context, req *app.HolderAddRequest) (*app.Holder, error) {
@@ -123,13 +124,11 @@ func (s coreHolder) Fill(ctx context.Context, req *app.HolderFillRequest) (*app.
 	v, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{
 		Ref: req.GetRef(),
 		Select: app.HolderSelect_builder{
-			Tenant:        app.TenantSelect_builder{}.Build(),
-			Labels:        z.Ptr(true),
-			Profile:       z.Ptr(true),
-			PortraitSmall: z.Ptr(true),
-			PortraitLarge: z.Ptr(true),
-			PortraitImage: z.Ptr(true),
-			DateUpdated:   z.Ptr(true),
+			Tenant:      app.TenantSelect_builder{}.Build(),
+			Labels:      z.Ptr(true),
+			Profile:     z.Ptr(true),
+			Portrait:    z.Ptr(true),
+			DateUpdated: z.Ptr(true),
 		}.Build(),
 	}.Build())
 	if err != nil {
@@ -174,8 +173,7 @@ func (s coreHolder) Fill(ctx context.Context, req *app.HolderFillRequest) (*app.
 				return nil, err
 			}
 			edit = e
-			patch.PortraitImage = e.image
-			patch.PortraitSmall, patch.PortraitLarge = e.variants[0], e.variants[len(e.variants)-1]
+			patch.Portrait = e.image
 			pictureless = false
 			wrote = true
 		}
@@ -220,12 +218,10 @@ func (s coreHolder) Portray(ctx context.Context, req *app.HolderPortrayRequest) 
 	v, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{
 		Ref: req.GetRef(),
 		Select: app.HolderSelect_builder{
-			Tenant:        app.TenantSelect_builder{}.Build(),
-			Labels:        z.Ptr(true),
-			Profile:       z.Ptr(true),
-			PortraitSmall: z.Ptr(true),
-			PortraitLarge: z.Ptr(true),
-			PortraitImage: z.Ptr(true),
+			Tenant:   app.TenantSelect_builder{}.Build(),
+			Labels:   z.Ptr(true),
+			Profile:  z.Ptr(true),
+			Portrait: z.Ptr(true),
 		}.Build(),
 	}.Build())
 	if err != nil {
@@ -249,7 +245,7 @@ func (s coreHolder) Portray(ctx context.Context, req *app.HolderPortrayRequest) 
 			return nil, err
 		}
 	case req.HasCrop():
-		b, had, err := s.originalOf(ctx, v, ofPortrait, v.GetPortraitImage())
+		b, had, err := s.originalOf(ctx, v, ofPortrait, v.GetPortrait())
 		if err != nil {
 			return nil, err
 		}
@@ -263,14 +259,7 @@ func (s coreHolder) Portray(ctx context.Context, req *app.HolderPortrayRequest) 
 	default:
 		e = takenAway()
 	}
-	patch.PortraitImage = e.image
-	if len(e.variants) == 0 {
-		patch.PortraitSmall, patch.PortraitLarge = none(), none()
-	} else {
-		// The old two are the variants' files again: the 128, or the one
-		// variant, and the 512, or the one.
-		patch.PortraitSmall, patch.PortraitLarge = e.variants[0], e.variants[len(e.variants)-1]
-	}
+	patch.Portrait = e.image
 	if v.GetProfile().GetPicture() != "" {
 		p := proto.Clone(v.GetProfile()).(*app.Profile)
 		p.SetPicture("")
@@ -282,7 +271,7 @@ func (s coreHolder) Portray(ctx context.Context, req *app.HolderPortrayRequest) 
 		s.unwritten(ctx, v, ofPortrait, e.claimed...)
 		return nil, err
 	}
-	s.letGo(ctx, v, ofPortrait, portraitOf(v), filesOf(patch.PortraitSmall, patch.PortraitLarge, patch.PortraitImage)...)
+	s.letGo(ctx, v, ofPortrait, portraitOf(v), filesOf(patch.Portrait)...)
 
 	return out, nil
 }
@@ -296,10 +285,10 @@ const (
 	ofBanner   picture = "banner"
 )
 
-// portraitOf is the files of the portrait `v` refers to: the two old fields
-// and every file of the new one.
+// portraitOf is the files of the portrait `v` refers to: its original and
+// its variants.
 func portraitOf(v *app.Holder) []*pdpb.Asset {
-	return filesOf(v.GetPortraitSmall(), v.GetPortraitLarge(), v.GetPortraitImage())
+	return filesOf(v.GetPortrait())
 }
 
 // letGo erases the files `was` referred to, `had`, that the row, written with
@@ -396,9 +385,9 @@ func (s coreHolder) file(ctx context.Context, tenant pdid.Id, b []byte, name, ki
 // errNoFiles is a stack built with no store, which no plane `cmd` builds is.
 var errNoFiles = status.Error(codes.FailedPrecondition, "this server keeps no files, so it keeps no pictures")
 
-// portrayed is whether the row refers to a picture of roster's.
+// portrayed is whether the row refers to a picture of roster's: a variant.
 func portrayed(v *app.Holder) bool {
-	return v.GetPortraitSmall().HasRef() || v.GetPortraitLarge().HasRef()
+	return len(v.GetPortrait().GetVariants()) > 0
 }
 
 // unrendered is the answer for an image no portrait was made of.
@@ -423,17 +412,9 @@ func unrendered(err error) error {
 	return status.Errorf(codes.InvalidArgument, "image: %s", err)
 }
 
-// none is a portrait taken away: an asset that names no file, written as that
-// rather than as nothing.
-//
-// Nothing would be right for the row and wrong for every page showing it. A
-// page's store reads a field that is absent from an answer as a field that
-// was not selected, and keeps what it had -- so a portrait cleared to nothing
-// goes on being drawn by the page that cleared it. An empty one is a value, and
-// replaces the old.
-func none() *pdpb.Asset { return &pdpb.Asset{} }
-
-// Portrait answers somebody's picture at one of its two sizes.
+// Portrait answers somebody's picture at one of its two sizes: the last
+// variant for `PORTRAIT_SIZE_LARGE`, the first for anything else, which is
+// the one variant of a picture smaller than the small size.
 //
 // The person is read through the layer below as the caller, as `Get` reads
 // them, so the wall decides who is there to be asked about exactly as it does
@@ -441,21 +422,24 @@ func none() *pdpb.Asset { return &pdpb.Asset{} }
 // whether the caller sees faces at all (`holder_svc.ext.proto`). Then the
 // file is read out of the person's tenant in this plane's store.
 func (s coreHolder) Portrait(ctx context.Context, req *app.HolderPortraitRequest) (*app.HolderPortraitResponse, error) {
-	large := req.GetSize() == app.PortraitSize_PORTRAIT_SIZE_LARGE
-	sel := app.HolderSelect_builder{Tenant: app.TenantSelect_builder{}.Build()}
-	if large {
-		sel.PortraitLarge = z.Ptr(true)
-	} else {
-		sel.PortraitSmall = z.Ptr(true)
-	}
-	v, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{Ref: req.GetRef(), Select: sel.Build()}.Build())
+	v, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{
+		Ref: req.GetRef(),
+		Select: app.HolderSelect_builder{
+			Tenant:   app.TenantSelect_builder{}.Build(),
+			Portrait: z.Ptr(true),
+		}.Build(),
+	}.Build())
 	if err != nil {
 		return nil, err
 	}
 
-	held := v.GetPortraitSmall()
-	if large {
-		held = v.GetPortraitLarge()
+	vs := v.GetPortrait().GetVariants()
+	var held *pdpb.Asset
+	if len(vs) > 0 {
+		held = vs[0].GetFile()
+		if req.GetSize() == app.PortraitSize_PORTRAIT_SIZE_LARGE {
+			held = vs[len(vs)-1].GetFile()
+		}
 	}
 	if !held.HasRef() {
 		return nil, status.Error(codes.NotFound, "they have no picture")

@@ -65,7 +65,7 @@ func (s coreHolder) Update(ctx context.Context, req *app.HolderUpdateRequest) (*
 	got, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{
 		Ref: req.GetRef(), Select: app.HolderSelect_builder{
 			Tenant: app.TenantSelect_builder{}.Build(), Labels: z.Ptr(true), Profile: z.Ptr(true),
-			PortraitSmall: z.Ptr(true), PortraitLarge: z.Ptr(true), PortraitImage: z.Ptr(true),
+			Portrait: z.Ptr(true),
 		}.Build(),
 	}.Build())
 	if err != nil {
@@ -101,8 +101,8 @@ func (s coreHolder) Update(ctx context.Context, req *app.HolderUpdateRequest) (*
 		patch.Profile = req.GetProfile()
 
 		// One picture in two forms (`holder_svc.ext.proto`): a profile naming
-		// a different one leaves the portrait a copy of the old, so both its
-		// sizes go, and its original and its variants with them, as
+		// a different one leaves the portrait a copy of the old, so it goes,
+		// its original and its variants, as
 		// `Portray` takes a picture away (`edit.go`), and their files once
 		// this is written ([coreHolder.letGo]).
 		// The URL is checked only when it changes: a save that does not touch
@@ -111,8 +111,7 @@ func (s coreHolder) Update(ctx context.Context, req *app.HolderUpdateRequest) (*
 			if err := portrait.CheckURL(now); err != nil {
 				return nil, status.Errorf(codes.InvalidArgument, "profile.picture: %s", err)
 			}
-			patch.PortraitSmall, patch.PortraitLarge = none(), none()
-			patch.PortraitImage = takenAway().image
+			patch.Portrait = takenAway().image
 		}
 	}
 	if req.HasData() {
@@ -123,7 +122,7 @@ func (s coreHolder) Update(ctx context.Context, req *app.HolderUpdateRequest) (*
 	if err != nil {
 		return nil, err
 	}
-	if patch.PortraitSmall != nil {
+	if patch.Portrait != nil {
 		s.letGo(ctx, got, ofPortrait, portraitOf(got))
 	}
 

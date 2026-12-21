@@ -45,8 +45,8 @@ service HolderService {
   // is, and roster's copy. A profile naming a **different** picture leaves the
   // copy depicting the old one, and a screen that prefers the copy -- because
   // it is roster's own -- would go on drawing the picture somebody just
-  // replaced. So a write that changes `profile.picture` takes away both
-  // `portrait_small` and `portrait_large`, and the URL is checked when it
+  // replaced. So a write that changes `profile.picture` takes the portrait
+  // away, original and all, and the URL is checked when it
   // changes: https, which a page fetches as it is and which no page can run.
   // A value written before that rule is left alone until somebody changes it.
   rpc Update(HolderUpdateRequest) returns (Holder);
@@ -257,9 +257,9 @@ service HolderService {
   // # What it keeps
   //
   // The image it is handed as the original, and the square it renders of it
-  // with the crop that square is (`Holder.portrait_image`); and the same
-  // files in `portrait_small` and `portrait_large`. Sent a `crop` and no
-  // image, it renders that crop of the original the row has.
+  // with the crop that square is, at its two sizes (`Holder.portrait`). Sent
+  // a `crop` and no image, it renders that crop of the original the row
+  // has.
   rpc Portray(HolderPortrayRequest) returns (Holder);
 
   // Portrait answers somebody's picture: the JPEG of the size asked for,
@@ -314,9 +314,8 @@ service HolderService {
   // away. Written under the version the caller read, as `Portray` is.
   //
   // The image handed over is kept as the original, and what is rendered is
-  // of the crop sent, or of the whole image (`Holder.banner_image`); the
-  // same file is `banner`. Sent a `crop` and no image, it renders that crop
-  // of the original the row has.
+  // of the crop sent, or of the whole image (`Holder.banner`). Sent a `crop`
+  // and no image, it renders that crop of the original the row has.
   rpc ChangeBanner(HolderChangeBannerRequest) returns (Holder);
 
   // Banner answers somebody's banner: the image roster kept, and what it is.
@@ -340,8 +339,8 @@ service HolderService {
   rpc Banner(HolderBannerRequest) returns (HolderBannerResponse);
 
   // Original answers the image one of somebody's pictures was made from: the
-  // original `Portray` or `ChangeBanner` kept (`Holder.portrait_image`,
-  // `banner_image`), so that an editor opens it where the last edit left it.
+  // original `Portray` or `ChangeBanner` kept (`Holder.portrait`,
+  // `banner`), so that an editor opens it where the last edit left it.
   //
   // # Why it is not `Portrait` nor `Banner`
   //
@@ -635,7 +634,7 @@ message HolderPortrayRequest {
   //
   // A portrait is square, so what is kept is the largest centred square of
   // the rectangle this names, and the row says that square
-  // (`Holder.portrait_image.crop`); absent, or all zero, it is the largest
+  // (`Holder.portrait.crop`); absent, or all zero, it is the largest
   // centred square of the whole image. Refused, at the field that is wrong,
   // where it makes no rectangle: an inset below zero, two opposite insets
   // that leave nothing, any of the five not a number or infinite, or less
@@ -655,8 +654,8 @@ message HolderPortraitRequest {
   PortraitSize size = 2 [features.field_presence = IMPLICIT];
 }
 
-// PortraitSize is which rendering of somebody's picture: what
-// `Holder.portrait_small` and `portrait_large` refer to.
+// PortraitSize is which rendering of somebody's picture: the first of
+// `Holder.portrait.variants` or the last.
 enum PortraitSize {
   PORTRAIT_SIZE_UNSPECIFIED = 0;
 
@@ -699,7 +698,7 @@ message HolderChangeBannerRequest {
   // What to keep of the image, as `HolderPortrayRequest.crop` says and held
   // to what it is held to; a banner keeps the rectangle it names, at its own
   // proportions, and the row says the crop as it was sent
-  // (`Holder.banner_image.crop`). Absent, or all zero, the image is kept
+  // (`Holder.banner.crop`). Absent, or all zero, the image is kept
   // whole. Where the turned frame reaches past the image there is nothing,
   // which a banner keeps as transparency. Sent with no `image`, it is a new
   // crop of the original the row already has, as a portrait's is.
@@ -729,8 +728,8 @@ message HolderOriginalRequest {
   HolderPicture picture = 2 [features.field_presence = IMPLICIT];
 }
 
-// HolderPicture is which of a holder's two pictures: `Holder.portrait_image`
-// or `banner_image`.
+// HolderPicture is which of a holder's two pictures: `Holder.portrait` or
+// `banner`.
 enum HolderPicture {
   HOLDER_PICTURE_UNSPECIFIED = 0;
   HOLDER_PICTURE_PORTRAIT = 1;

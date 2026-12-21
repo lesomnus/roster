@@ -57,15 +57,9 @@ func (Holder) Fields() []ent.Field {
 		field.String("directory_name").
 			Nillable().
 			Optional(),
-		field.Json("portrait_small", &pdpb.Asset{}).ValueScanner(entpb.ValueScanner[*pdpb.Asset]{}).
+		field.Json("portrait", &pdpb.EditableImage{}).ValueScanner(entpb.ValueScanner[*pdpb.EditableImage]{}).
 			Optional(),
-		field.Json("portrait_large", &pdpb.Asset{}).ValueScanner(entpb.ValueScanner[*pdpb.Asset]{}).
-			Optional(),
-		field.Json("banner", &pdpb.Asset{}).ValueScanner(entpb.ValueScanner[*pdpb.Asset]{}).
-			Optional(),
-		field.Json("portrait_image", &pdpb.EditableImage{}).ValueScanner(entpb.ValueScanner[*pdpb.EditableImage]{}).
-			Optional(),
-		field.Json("banner_image", &pdpb.EditableImage{}).ValueScanner(entpb.ValueScanner[*pdpb.EditableImage]{}).
+		field.Json("banner", &pdpb.EditableImage{}).ValueScanner(entpb.ValueScanner[*pdpb.EditableImage]{}).
 			Optional(),
 		field.Uuid("tenant_id").
 			Immutable(),

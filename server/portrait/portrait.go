@@ -1,8 +1,7 @@
 // Package portrait is a picture of somebody as roster keeps one: an image
 // handed over once, kept as its original and rendered at the two sizes a
 // screen draws a person, each a file in roster's file store, which the row
-// refers to by digest (`Holder.portrait_image`, and `portrait_small` and
-// `portrait_large` beside it). How the original and the crop are kept is
+// refers to by digest (`Holder.portrait`). How the original and the crop are kept is
 // `edit.go`'s.
 //
 // # Why roster renders rather than keeping what it was handed

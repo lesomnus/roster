@@ -6,7 +6,6 @@ import "app/me.proto";
 import "google/protobuf/any.proto";
 import "google/protobuf/timestamp.proto";
 import "orm.proto";
-import "payday/asset.proto";
 import "payday/image.proto";
 import "roster/payday/holder.proto";
 import "roster/payday/tenant_svc.g.proto";
@@ -67,8 +66,8 @@ service HolderService {
   // is, and roster's copy. A profile naming a **different** picture leaves the
   // copy depicting the old one, and a screen that prefers the copy -- because
   // it is roster's own -- would go on drawing the picture somebody just
-  // replaced. So a write that changes `profile.picture` takes away both
-  // `portrait_small` and `portrait_large`, and the URL is checked when it
+  // replaced. So a write that changes `profile.picture` takes the portrait
+  // away, original and all, and the URL is checked when it
   // changes: https, which a page fetches as it is and which no page can run.
   // A value written before that rule is left alone until somebody changes it.
   rpc Update(HolderUpdateRequest) returns (Holder);
@@ -267,9 +266,9 @@ service HolderService {
   // # What it keeps
   //
   // The image it is handed as the original, and the square it renders of it
-  // with the crop that square is (`Holder.portrait_image`); and the same
-  // files in `portrait_small` and `portrait_large`. Sent a `crop` and no
-  // image, it renders that crop of the original the row has.
+  // with the crop that square is, at its two sizes (`Holder.portrait`). Sent
+  // a `crop` and no image, it renders that crop of the original the row
+  // has.
   rpc Portray(HolderPortrayRequest) returns (Holder);
   // Portrait answers somebody's picture: the JPEG of the size asked for,
   // roster's own rendering of it.
@@ -322,9 +321,8 @@ service HolderService {
   // away. Written under the version the caller read, as `Portray` is.
   //
   // The image handed over is kept as the original, and what is rendered is
-  // of the crop sent, or of the whole image (`Holder.banner_image`); the
-  // same file is `banner`. Sent a `crop` and no image, it renders that crop
-  // of the original the row has.
+  // of the crop sent, or of the whole image (`Holder.banner`). Sent a `crop`
+  // and no image, it renders that crop of the original the row has.
   rpc ChangeBanner(HolderChangeBannerRequest) returns (Holder);
   // Banner answers somebody's banner: the image roster kept, and what it is.
   //
@@ -346,8 +344,8 @@ service HolderService {
   // `Portrait`'s.
   rpc Banner(HolderBannerRequest) returns (HolderBannerResponse);
   // Original answers the image one of somebody's pictures was made from: the
-  // original `Portray` or `ChangeBanner` kept (`Holder.portrait_image`,
-  // `banner_image`), so that an editor opens it where the last edit left it.
+  // original `Portray` or `ChangeBanner` kept (`Holder.portrait`,
+  // `banner`), so that an editor opens it where the last edit left it.
   //
   // # Why it is not `Portrait` nor `Banner`
   //
@@ -506,11 +504,8 @@ message HolderAddRequest {
   string directory_subject = 17;
   string directory_address = 18;
   string directory_name = 19;
-  payday.Asset portrait_small = 21;
-  payday.Asset portrait_large = 22;
-  payday.Asset banner = 23;
-  payday.EditableImage portrait_image = 24;
-  payday.EditableImage banner_image = 25;
+  payday.EditableImage portrait = 24;
+  payday.EditableImage banner = 25;
 }
 
 message HolderGetRequest {
@@ -566,11 +561,8 @@ message HolderSelect {
   bool directory_subject = 17;
   bool directory_address = 18;
   bool directory_name = 19;
-  bool portrait_small = 21;
-  bool portrait_large = 22;
-  bool banner = 23;
-  bool portrait_image = 24;
-  bool banner_image = 25;
+  bool portrait = 24;
+  bool banner = 25;
 }
 
 message HolderPatchRequest {
@@ -636,36 +628,18 @@ message HolderPatchRequest {
   // "leave it alone", so no value could have meant NULL. It wins
   // outright: setting both this and directory_name clears.
   bool directory_name_null = 39;
-  payday.Asset portrait_small = 42;
-  // Clear portrait_small instead of writing it.
+  payday.EditableImage portrait = 48;
+  // Clear portrait instead of writing it.
   // It takes a field of its own because an unset value already means
   // "leave it alone", so no value could have meant NULL. It wins
-  // outright: setting both this and portrait_small clears.
-  bool portrait_small_null = 43;
-  payday.Asset portrait_large = 44;
-  // Clear portrait_large instead of writing it.
-  // It takes a field of its own because an unset value already means
-  // "leave it alone", so no value could have meant NULL. It wins
-  // outright: setting both this and portrait_large clears.
-  bool portrait_large_null = 45;
-  payday.Asset banner = 46;
+  // outright: setting both this and portrait clears.
+  bool portrait_null = 49;
+  payday.EditableImage banner = 50;
   // Clear banner instead of writing it.
   // It takes a field of its own because an unset value already means
   // "leave it alone", so no value could have meant NULL. It wins
   // outright: setting both this and banner clears.
-  bool banner_null = 47;
-  payday.EditableImage portrait_image = 48;
-  // Clear portrait_image instead of writing it.
-  // It takes a field of its own because an unset value already means
-  // "leave it alone", so no value could have meant NULL. It wins
-  // outright: setting both this and portrait_image clears.
-  bool portrait_image_null = 49;
-  payday.EditableImage banner_image = 50;
-  // Clear banner_image instead of writing it.
-  // It takes a field of its own because an unset value already means
-  // "leave it alone", so no value could have meant NULL. It wins
-  // outright: setting both this and banner_image clears.
-  bool banner_image_null = 51;
+  bool banner_null = 51;
 }
 
 message HolderEraseResponse {
@@ -1051,7 +1025,7 @@ message HolderPortrayRequest {
   //
   // A portrait is square, so what is kept is the largest centred square of
   // the rectangle this names, and the row says that square
-  // (`Holder.portrait_image.crop`); absent, or all zero, it is the largest
+  // (`Holder.portrait.crop`); absent, or all zero, it is the largest
   // centred square of the whole image. Refused, at the field that is wrong,
   // where it makes no rectangle: an inset below zero, two opposite insets
   // that leave nothing, any of the five not a number or infinite, or less
@@ -1084,8 +1058,8 @@ message HolderPortraitResponse {
   string digest = 3 [features.field_presence = IMPLICIT];
 }
 
-// PortraitSize is which rendering of somebody's picture: what
-// `Holder.portrait_small` and `portrait_large` refer to.
+// PortraitSize is which rendering of somebody's picture: the first of
+// `Holder.portrait.variants` or the last.
 enum PortraitSize {
   PORTRAIT_SIZE_UNSPECIFIED = 0;
 
@@ -1115,7 +1089,7 @@ message HolderChangeBannerRequest {
   // What to keep of the image, as `HolderPortrayRequest.crop` says and held
   // to what it is held to; a banner keeps the rectangle it names, at its own
   // proportions, and the row says the crop as it was sent
-  // (`Holder.banner_image.crop`). Absent, or all zero, the image is kept
+  // (`Holder.banner.crop`). Absent, or all zero, the image is kept
   // whole. Where the turned frame reaches past the image there is nothing,
   // which a banner keeps as transparency. Sent with no `image`, it is a new
   // crop of the original the row already has, as a portrait's is.
@@ -1161,8 +1135,8 @@ message HolderOriginalResponse {
   uint32 height = 5 [features.field_presence = IMPLICIT];
 }
 
-// HolderPicture is which of a holder's two pictures: `Holder.portrait_image`
-// or `banner_image`.
+// HolderPicture is which of a holder's two pictures: `Holder.portrait` or
+// `banner`.
 enum HolderPicture {
   HOLDER_PICTURE_UNSPECIFIED = 0;
   HOLDER_PICTURE_PORTRAIT = 1;

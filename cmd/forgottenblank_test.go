@@ -147,11 +147,8 @@ func TestSomebodyForgottenIsABlankRow(t *testing.T) {
 		x.NoError(err)
 		x.NotNil(row.DateErased, "they were not forgotten, so this proves nothing")
 
-		x.Nil(row.PortraitSmall, "their picture stayed")
-		x.Nil(row.PortraitLarge, "their picture stayed")
+		x.Nil(row.Portrait, "their picture stayed")
 		x.Nil(row.Banner, "their banner stayed")
-		x.Nil(row.PortraitImage, "their picture's edit stayed")
-		x.Nil(row.BannerImage, "their banner's edit stayed")
 		x.Nil(row.DirectorySubject, "what their directory knows them by stayed")
 		x.Nil(row.DirectoryAddress, "the address their directory said stayed")
 		x.Nil(row.DirectoryName, "the name their directory looks them up by stayed")
@@ -174,18 +171,16 @@ func TestSomebodyForgottenIsABlankRow(t *testing.T) {
 		t.Helper()
 		row, err := b.Ent.Holder.Get(ctx, who.Uuid())
 		require.NoError(t, err)
-		require.NotNil(t, row.PortraitSmall)
-		require.Equal(t, row.PortraitSmall.GetRef().GetDigest(), row.PortraitLarge.GetRef().GetDigest(),
-			"a picture of 64 pixels is one file at both sizes")
-		require.NotNil(t, row.Banner)
-		require.True(t, row.PortraitImage.GetOriginal().GetFile().HasRef())
-		require.Equal(t, row.Banner.GetRef().GetDigest(), row.BannerImage.GetOriginal().GetFile().GetRef().GetDigest(),
+		require.Len(t, row.Portrait.GetVariants(), 1, "a picture of 64 pixels is one file at both sizes")
+		require.Len(t, row.Banner.GetVariants(), 1)
+		require.True(t, row.Portrait.GetOriginal().GetFile().HasRef())
+		require.Equal(t, row.Banner.GetVariants()[0].GetFile().GetRef().GetDigest(), row.Banner.GetOriginal().GetFile().GetRef().GetDigest(),
 			"a banner kept at its own size is not its original's file")
 
 		return pdid.Id(row.TenantId), []string{
-			row.PortraitSmall.GetRef().GetDigest(),
-			row.PortraitImage.GetOriginal().GetFile().GetRef().GetDigest(),
-			row.Banner.GetRef().GetDigest(),
+			row.Portrait.GetVariants()[0].GetFile().GetRef().GetDigest(),
+			row.Portrait.GetOriginal().GetFile().GetRef().GetDigest(),
+			row.Banner.GetVariants()[0].GetFile().GetRef().GetDigest(),
 		}
 	}
 	gone := func(t *testing.T, in pdid.Id, digests []string) {

@@ -491,7 +491,7 @@ export function SiteMembers(props: SiteSectionProps & { holderLink?: HolderLink 
 	const { holderLink } = props
 	const detail = holderLink !== undefined
 	const list = useSiteDirectory(SiteMembershipService.method.list, (after) => ({
-		filters: [{ site: ref(props.site) }], select: { holder: { alias: true, name: detail, profile: detail, portraitSmall: detail, labels: detail }, dateCreated: detail }, after,
+		filters: [{ site: ref(props.site) }], select: { holder: { alias: true, name: detail, profile: detail, portrait: detail, labels: detail }, dateCreated: detail }, after,
 	}), { eager: !detail })
 	const add = useCall(SiteMembershipService.method.add)
 	const erase = useCall(SiteMembershipService.method.erase)

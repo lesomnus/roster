@@ -41,8 +41,9 @@ func face(t *testing.T, side int, c color.Color) []byte {
 }
 
 // pictured is somebody's picture as it is kept, read past every layer that
-// would cut it down: their profile, and the sides of the two files their row
-// refers to, read out of the plane's store -- small first -- or none.
+// would cut it down: their profile, and the sides of the files `Portrait`
+// answers at each size -- the first variant and the last -- read out of the
+// plane's store, small first, or none.
 func (b *built) pictured(t *testing.T, ctx context.Context, who pdid.Id) (*app.Profile, []int) {
 	t.Helper()
 	x := require.New(t)
@@ -52,7 +53,7 @@ func (b *built) pictured(t *testing.T, ctx context.Context, who pdid.Id) (*app.P
 	x.NoError(err)
 
 	sizes := []int{}
-	for _, a := range []*pdpb.Asset{v.GetPortraitSmall(), v.GetPortraitLarge()} {
+	for _, a := range []*pdpb.Asset{smallFile(v), largeFile(v)} {
 		if !a.HasRef() {
 			continue
 		}
@@ -68,6 +69,45 @@ func (b *built) pictured(t *testing.T, ctx context.Context, who pdid.Id) (*app.P
 	}
 
 	return v.GetProfile(), sizes
+}
+
+// smallFile is the file of the first of `v`'s portrait's variants -- what
+// `Portrait` answers at the small size -- and largeFile the last's: nil where
+// there is none.
+func smallFile(v *app.Holder) *pdpb.Asset {
+	if vs := v.GetPortrait().GetVariants(); len(vs) > 0 {
+		return vs[0].GetFile()
+	}
+	return nil
+}
+
+func largeFile(v *app.Holder) *pdpb.Asset {
+	if vs := v.GetPortrait().GetVariants(); len(vs) > 0 {
+		return vs[len(vs)-1].GetFile()
+	}
+	return nil
+}
+
+// bannerFile is the file of `v`'s banner's variant, which `Banner` answers:
+// nil where there is none.
+func bannerFile(v *app.Holder) *pdpb.Asset {
+	if vs := v.GetBanner().GetVariants(); len(vs) > 0 {
+		return vs[0].GetFile()
+	}
+	return nil
+}
+
+// filesOfPicture is every file an edit refers to: its original, then its
+// variants.
+func filesOfPicture(e *pdpb.EditableImage) []*pdpb.Asset {
+	out := []*pdpb.Asset{}
+	if e.GetOriginal().GetFile().HasRef() {
+		out = append(out, e.GetOriginal().GetFile())
+	}
+	for _, v := range e.GetVariants() {
+		out = append(out, v.GetFile())
+	}
+	return out
 }
 
 // grantee is somebody in contoso holding exactly these methods.
@@ -354,7 +394,9 @@ func TestAPortraitIsNotHandedOver(t *testing.T) {
 
 	_, err := c.Add(as, app.HolderAddRequest_builder{
 		Tenant: at, Alias: "jo",
-		PortraitSmall: pdpb.Asset_builder{Ref: pdpb.Asset_Ref_builder{Digest: "sha256:" + strings.Repeat("0", 64)}.Build()}.Build(),
+		Portrait: pdpb.EditableImage_builder{Variants: []*pdpb.Image{pdpb.Image_builder{
+			File: pdpb.Asset_builder{Ref: pdpb.Asset_Ref_builder{Digest: "sha256:" + strings.Repeat("0", 64)}.Build()}.Build(),
+		}.Build()}}.Build(),
 	}.Build())
 	x.Equal(codes.InvalidArgument, status.Code(err))
 
@@ -370,13 +412,13 @@ func TestAPortraitIsNotHandedOver(t *testing.T) {
 // tenant -- somebody else's picture -- so that nothing but the way in stands
 // between the caller and the row. `HolderService` serves no `AddMany`.
 //
-//   - `Patch` naming either field is `Unimplemented`: it is not served to a
+//   - `Patch` naming either picture is `Unimplemented`: it is not served to a
 //     caller at all (it is how the servers write). The day it is served, this
 //     fails here, and the stamp on the two fields is what must refuse it.
 //   - `Update` has no field for either: its message is `ref`, `date_updated`,
 //     `profile` and `data`. The two sent anyway, by the row's field numbers
-//     (21, 22) as fields it does not know, are dropped, the call is answered,
-//     and the row still refers to its own two files. The day `Update` grows a
+//     (24, 25) as fields it does not know, are dropped, the call is answered,
+//     and the row still refers to its own files. The day `Update` grows a
 //     field at either number, this is where it is noticed.
 //
 // The stamp itself, asked in process, is payday's, and tested there.
@@ -395,18 +437,35 @@ func TestACallerHasNoWayToNameAPortrait(t *testing.T) {
 	ref := app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build()
 
 	// The files named are there, in this tenant.
-	for _, a := range []*pdpb.Asset{theirs.GetPortraitSmall(), theirs.GetPortraitLarge()} {
+	for _, a := range filesOfPicture(theirs.GetPortrait()) {
 		f, _, _, err := b.Assets.Open(ctx, b.Contoso, a.GetRef().GetDigest())
 		require.NoError(t, err)
 		f.Close()
 	}
-	named := func(a *pdpb.Asset) *pdpb.Asset {
-		return pdpb.Asset_builder{Ref: pdpb.Asset_Ref_builder{Digest: a.GetRef().GetDigest()}.Build()}.Build()
+	// Their portrait, every file named by its digest alone.
+	named := func(e *pdpb.EditableImage) *pdpb.EditableImage {
+		vs := []*pdpb.Image{}
+		for _, a := range filesOfPicture(e) {
+			vs = append(vs, pdpb.Image_builder{File: pdpb.Asset_builder{Ref: pdpb.Asset_Ref_builder{Digest: a.GetRef().GetDigest()}.Build()}.Build()}.Build())
+		}
+		return pdpb.EditableImage_builder{Variants: vs}.Build()
 	}
-	unknown := func(n protowire.Number, a *pdpb.Asset) []byte {
-		m, err := proto.Marshal(named(a))
+	unknown := func(n protowire.Number, e *pdpb.EditableImage) []byte {
+		m, err := proto.Marshal(named(e))
 		require.NoError(t, err)
 		return protowire.AppendBytes(protowire.AppendTag(nil, n, protowire.BytesType), m)
+	}
+	update := func(n protowire.Number) func() error {
+		return func() error {
+			v, err := b.Ungated.Holder().Get(ctx, app.HolderGetRequest_builder{Ref: ref}.Build())
+			if err != nil {
+				return err
+			}
+			req := app.HolderUpdateRequest_builder{Ref: ref, DateUpdated: v.GetDateUpdated()}.Build()
+			req.ProtoReflect().SetUnknown(unknown(n, theirs.GetPortrait()))
+			_, err = c.Update(as, req)
+			return err
+		}
 	}
 
 	for _, w := range []struct {
@@ -414,34 +473,16 @@ func TestACallerHasNoWayToNameAPortrait(t *testing.T) {
 		want codes.Code
 		do   func() error
 	}{
-		{"Patch portrait_small is not served", codes.Unimplemented, func() error {
-			_, err := c.Patch(as, app.HolderPatchRequest_builder{Ref: ref, PortraitSmall: named(theirs.GetPortraitSmall())}.Build())
+		{"Patch portrait is not served", codes.Unimplemented, func() error {
+			_, err := c.Patch(as, app.HolderPatchRequest_builder{Ref: ref, Portrait: named(theirs.GetPortrait())}.Build())
 			return err
 		}},
-		{"Patch portrait_large is not served", codes.Unimplemented, func() error {
-			_, err := c.Patch(as, app.HolderPatchRequest_builder{Ref: ref, PortraitLarge: named(theirs.GetPortraitLarge())}.Build())
+		{"Patch banner is not served", codes.Unimplemented, func() error {
+			_, err := c.Patch(as, app.HolderPatchRequest_builder{Ref: ref, Banner: named(theirs.GetPortrait())}.Build())
 			return err
 		}},
-		{"Update carries portrait_small as a field it does not know", codes.OK, func() error {
-			v, err := b.Ungated.Holder().Get(ctx, app.HolderGetRequest_builder{Ref: ref}.Build())
-			if err != nil {
-				return err
-			}
-			req := app.HolderUpdateRequest_builder{Ref: ref, DateUpdated: v.GetDateUpdated()}.Build()
-			req.ProtoReflect().SetUnknown(unknown(21, theirs.GetPortraitSmall()))
-			_, err = c.Update(as, req)
-			return err
-		}},
-		{"Update carries portrait_large as a field it does not know", codes.OK, func() error {
-			v, err := b.Ungated.Holder().Get(ctx, app.HolderGetRequest_builder{Ref: ref}.Build())
-			if err != nil {
-				return err
-			}
-			req := app.HolderUpdateRequest_builder{Ref: ref, DateUpdated: v.GetDateUpdated()}.Build()
-			req.ProtoReflect().SetUnknown(unknown(22, theirs.GetPortraitLarge()))
-			_, err = c.Update(as, req)
-			return err
-		}},
+		{"Update carries portrait as a field it does not know", codes.OK, update(24)},
+		{"Update carries banner as a field it does not know", codes.OK, update(25)},
 	} {
 		t.Run(w.name, func(t *testing.T) {
 			x := require.New(t)
@@ -449,8 +490,8 @@ func TestACallerHasNoWayToNameAPortrait(t *testing.T) {
 
 			v, err := b.Ungated.Holder().Get(ctx, app.HolderGetRequest_builder{Ref: ref}.Build())
 			x.NoError(err)
-			x.Equal(mine.GetPortraitSmall().GetRef().GetDigest(), v.GetPortraitSmall().GetRef().GetDigest(), "the row refers to another file")
-			x.Equal(mine.GetPortraitLarge().GetRef().GetDigest(), v.GetPortraitLarge().GetRef().GetDigest(), "the row refers to another file")
+			x.True(proto.Equal(mine.GetPortrait(), v.GetPortrait()), "the row refers to another file")
+			x.False(v.HasBanner(), "the row refers to a file as its banner")
 		})
 	}
 }

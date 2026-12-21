@@ -18,7 +18,6 @@ import (
 
 	"github.com/lesomnus/payday/frame"
 	"github.com/lesomnus/payday/pdid"
-	"github.com/lesomnus/payday/pdpb"
 
 	"github.com/lesomnus/roster/arrives"
 	"github.com/lesomnus/roster/internal/idptest"
@@ -979,10 +978,10 @@ func TestAProfileIsFilledFromTheProviderWhereItHasNothing(t *testing.T) {
 			Ref: rstr.HolderRef_builder{Id: d.who["contoso"].Bytes()}.Build(),
 		}.Build())
 		require.NoError(t, err)
-		// The files its row refers to, by digest: a picture is both.
+		// The files its row refers to, by digest: a picture's variants.
 		sizes := []string{}
-		for _, a := range []*pdpb.Asset{v.GetPortraitSmall(), v.GetPortraitLarge()} {
-			if a.HasRef() {
+		for _, i := range v.GetPortrait().GetVariants() {
+			if a := i.GetFile(); a.HasRef() {
 				sizes = append(sizes, a.GetRef().GetDigest())
 			}
 		}
@@ -1138,7 +1137,7 @@ func TestATenantsSlackFillsWhatTheProfileLacks(t *testing.T) {
 
 		v := signIn(t, d, "c1")
 		x.Equal("Erin Hart", v.GetProfile().GetDisplayName())
-		x.True(v.GetPortraitSmall().HasRef() && v.GetPortraitLarge().HasRef(), "a picture is kept at both sizes")
+		x.NotEmpty(v.GetPortrait().GetVariants(), "no picture is kept")
 		x.Zero(p.Photos.Load(), "the directory was asked for a picture Slack was to give")
 		x.EqualValues(1, asked.Load())
 
@@ -1154,7 +1153,7 @@ func TestATenantsSlackFillsWhatTheProfileLacks(t *testing.T) {
 
 		v := signIn(t, d, "c1")
 		x.Empty(v.GetProfile().GetDisplayName(), "the directory's name was used for a tenant on Slack")
-		x.False(v.GetPortraitSmall().HasRef() || v.GetPortraitLarge().HasRef())
+		x.Empty(v.GetPortrait().GetVariants())
 		x.Zero(p.Photos.Load())
 	})
 }

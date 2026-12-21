@@ -24622,24 +24622,12 @@ func (s gateHolder) admit(ctx context.Context, req *rstr.HolderAddRequest) (*rst
 		return nil, pderr.Invalidf("directory_name", "is established by this deployment and not asserted by a request")
 	}
 
-	if req.HasPortraitSmall() {
-		return nil, pderr.Invalidf("portrait_small", "is established by this deployment and not asserted by a request")
-	}
-
-	if req.HasPortraitLarge() {
-		return nil, pderr.Invalidf("portrait_large", "is established by this deployment and not asserted by a request")
+	if req.HasPortrait() {
+		return nil, pderr.Invalidf("portrait", "is established by this deployment and not asserted by a request")
 	}
 
 	if req.HasBanner() {
 		return nil, pderr.Invalidf("banner", "is established by this deployment and not asserted by a request")
-	}
-
-	if req.HasPortraitImage() {
-		return nil, pderr.Invalidf("portrait_image", "is established by this deployment and not asserted by a request")
-	}
-
-	if req.HasBannerImage() {
-		return nil, pderr.Invalidf("banner_image", "is established by this deployment and not asserted by a request")
 	}
 
 	if err := seen.Visible(ctx, s.Gate.drv, "Tenant", req.GetTenant(), func() error {
@@ -28021,59 +28009,28 @@ type assetColumn struct {
 // assetColumns is every column of this app's that holds a file: what is
 // read to know what the rows refer to ([AssetRefs]).
 var assetColumns = []assetColumn{
-	{Table: entHolder.Table, Column: entHolder.FieldPortraitSmall, read: assetRefsHolderPortraitSmall},
-	{Table: entHolder.Table, Column: entHolder.FieldPortraitLarge, read: assetRefsHolderPortraitLarge},
+	{Table: entHolder.Table, Column: entHolder.FieldPortrait, read: assetRefsHolderPortrait},
 	{Table: entHolder.Table, Column: entHolder.FieldBanner, read: assetRefsHolderBanner},
-	{Table: entHolder.Table, Column: entHolder.FieldPortraitImage, read: assetRefsHolderPortraitImage},
-	{Table: entHolder.Table, Column: entHolder.FieldBannerImage, read: assetRefsHolderBannerImage},
 }
 
-// assetRefsHolderPortraitSmall yields the file each row of holder refers to
-// by `portrait_small`: every row, erased by a stamp or not, and nobody's wall
+// assetRefsHolderPortrait yields the file each row of holder refers to
+// by `portrait`: every row, erased by a stamp or not, and nobody's wall
 // around them.
-func assetRefsHolderPortraitSmall(ctx context.Context, db *ent.Client, yield func(asset.Ref, error) bool) bool {
+func assetRefsHolderPortrait(ctx context.Context, db *ent.Client, yield func(asset.Ref, error) bool) bool {
 	var after uuid.UUID
 	for {
 		vs, err := db.Holder.Query().
 			Where(entHolder.IdGT(after)).
 			Order(entHolder.ById()).
 			Limit(assetPage).
-			Select(entHolder.FieldId, entHolder.FieldPortraitSmall).
+			Select(entHolder.FieldId, entHolder.FieldPortrait).
 			All(ctx)
 		if err != nil {
-			yield(asset.Ref{}, fmt.Errorf("%s.%s: %w", entHolder.Table, entHolder.FieldPortraitSmall, err))
+			yield(asset.Ref{}, fmt.Errorf("%s.%s: %w", entHolder.Table, entHolder.FieldPortrait, err))
 			return false
 		}
 		for _, v := range vs {
-			if !assetRefOf(v.PortraitSmall, yield) {
-				return false
-			}
-		}
-		if len(vs) < assetPage {
-			return true
-		}
-		after = vs[len(vs)-1].Id
-	}
-}
-
-// assetRefsHolderPortraitLarge yields the file each row of holder refers to
-// by `portrait_large`: every row, erased by a stamp or not, and nobody's wall
-// around them.
-func assetRefsHolderPortraitLarge(ctx context.Context, db *ent.Client, yield func(asset.Ref, error) bool) bool {
-	var after uuid.UUID
-	for {
-		vs, err := db.Holder.Query().
-			Where(entHolder.IdGT(after)).
-			Order(entHolder.ById()).
-			Limit(assetPage).
-			Select(entHolder.FieldId, entHolder.FieldPortraitLarge).
-			All(ctx)
-		if err != nil {
-			yield(asset.Ref{}, fmt.Errorf("%s.%s: %w", entHolder.Table, entHolder.FieldPortraitLarge, err))
-			return false
-		}
-		for _, v := range vs {
-			if !assetRefOf(v.PortraitLarge, yield) {
+			if !assetRefsIn(v.Portrait, yield) {
 				return false
 			}
 		}
@@ -28101,63 +28058,7 @@ func assetRefsHolderBanner(ctx context.Context, db *ent.Client, yield func(asset
 			return false
 		}
 		for _, v := range vs {
-			if !assetRefOf(v.Banner, yield) {
-				return false
-			}
-		}
-		if len(vs) < assetPage {
-			return true
-		}
-		after = vs[len(vs)-1].Id
-	}
-}
-
-// assetRefsHolderPortraitImage yields the file each row of holder refers to
-// by `portrait_image`: every row, erased by a stamp or not, and nobody's wall
-// around them.
-func assetRefsHolderPortraitImage(ctx context.Context, db *ent.Client, yield func(asset.Ref, error) bool) bool {
-	var after uuid.UUID
-	for {
-		vs, err := db.Holder.Query().
-			Where(entHolder.IdGT(after)).
-			Order(entHolder.ById()).
-			Limit(assetPage).
-			Select(entHolder.FieldId, entHolder.FieldPortraitImage).
-			All(ctx)
-		if err != nil {
-			yield(asset.Ref{}, fmt.Errorf("%s.%s: %w", entHolder.Table, entHolder.FieldPortraitImage, err))
-			return false
-		}
-		for _, v := range vs {
-			if !assetRefsIn(v.PortraitImage, yield) {
-				return false
-			}
-		}
-		if len(vs) < assetPage {
-			return true
-		}
-		after = vs[len(vs)-1].Id
-	}
-}
-
-// assetRefsHolderBannerImage yields the file each row of holder refers to
-// by `banner_image`: every row, erased by a stamp or not, and nobody's wall
-// around them.
-func assetRefsHolderBannerImage(ctx context.Context, db *ent.Client, yield func(asset.Ref, error) bool) bool {
-	var after uuid.UUID
-	for {
-		vs, err := db.Holder.Query().
-			Where(entHolder.IdGT(after)).
-			Order(entHolder.ById()).
-			Limit(assetPage).
-			Select(entHolder.FieldId, entHolder.FieldBannerImage).
-			All(ctx)
-		if err != nil {
-			yield(asset.Ref{}, fmt.Errorf("%s.%s: %w", entHolder.Table, entHolder.FieldBannerImage, err))
-			return false
-		}
-		for _, v := range vs {
-			if !assetRefsIn(v.BannerImage, yield) {
+			if !assetRefsIn(v.Banner, yield) {
 				return false
 			}
 		}
@@ -28653,7 +28554,7 @@ var (
 		[]protoreflect.FieldNumber{})
 	describedHolder = describe((*rstr.Holder)(nil),
 		[]protoreflect.FieldNumber{},
-		[]protoreflect.FieldNumber{4, 5, 6, 7, 9, 10, 17, 18, 19, 21, 22, 23, 24, 25})
+		[]protoreflect.FieldNumber{4, 5, 6, 7, 9, 10, 17, 18, 19, 24, 25})
 	describedHost = describe((*rstr.Host)(nil),
 		[]protoreflect.FieldNumber{},
 		[]protoreflect.FieldNumber{})
@@ -36277,9 +36178,6 @@ func init() {
 				fs.ByNumber(17),
 				fs.ByNumber(18),
 				fs.ByNumber(19),
-				fs.ByNumber(21),
-				fs.ByNumber(22),
-				fs.ByNumber(23),
 				fs.ByNumber(24),
 				fs.ByNumber(25),
 			},

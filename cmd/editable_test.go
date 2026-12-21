@@ -3,8 +3,10 @@ package cmd_test
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"image/color"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -13,6 +15,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/lesomnus/payday/audit"
+	"github.com/lesomnus/payday/config"
 	"github.com/lesomnus/payday/pderr"
 	"github.com/lesomnus/payday/pdpb"
 	"github.com/lesomnus/payday/trail"
@@ -25,9 +28,8 @@ import (
 const originalMethod = "/roster.HolderService/Original"
 
 // A holder's two pictures as edits (#780): `Portray` and `ChangeBanner` keep
-// the original they were sent and the crop rendered of it in
-// `portrait_image` and `banner_image`, beside the three fields a picture was
-// before, which refer to the same files as the variants.
+// the original they were sent, the crop rendered of it and the files
+// rendered, in `portrait` and `banner`.
 
 // writer is what writes a picture: the layer below (`b.Ungated.Holder()`),
 // or a client over the wire ([overWire]).
@@ -55,9 +57,8 @@ type pictureWay struct {
 	// write is the picture's write, sent `image` and `crop` (nil sends none).
 	write func(ctx context.Context, c writer, ref *app.HolderRef, at *app.Holder, image []byte, crop *pdpb.ImageCrop) (*app.Holder, error)
 
-	// edit is the new field; old the old fields, each as the row has it.
+	// edit is the picture's field, as the row has it.
 	edit func(*app.Holder) *pdpb.EditableImage
-	old  func(*app.Holder) []*pdpb.Asset
 }
 
 var pictureWays = []pictureWay{
@@ -67,10 +68,7 @@ var pictureWays = []pictureWay{
 		write: func(ctx context.Context, c writer, ref *app.HolderRef, at *app.Holder, image []byte, crop *pdpb.ImageCrop) (*app.Holder, error) {
 			return c.Portray(ctx, app.HolderPortrayRequest_builder{Ref: ref, DateUpdated: at.GetDateUpdated(), Image: image, Crop: crop}.Build())
 		},
-		edit: (*app.Holder).GetPortraitImage,
-		old: func(v *app.Holder) []*pdpb.Asset {
-			return []*pdpb.Asset{v.GetPortraitSmall(), v.GetPortraitLarge()}
-		},
+		edit: (*app.Holder).GetPortrait,
 	},
 	{
 		name:    "banner",
@@ -78,10 +76,7 @@ var pictureWays = []pictureWay{
 		write: func(ctx context.Context, c writer, ref *app.HolderRef, at *app.Holder, image []byte, crop *pdpb.ImageCrop) (*app.Holder, error) {
 			return c.ChangeBanner(ctx, app.HolderChangeBannerRequest_builder{Ref: ref, DateUpdated: at.GetDateUpdated(), Image: image, Crop: crop}.Build())
 		},
-		edit: (*app.Holder).GetBannerImage,
-		old: func(v *app.Holder) []*pdpb.Asset {
-			return []*pdpb.Asset{v.GetBanner()}
-		},
+		edit: (*app.Holder).GetBanner,
 	},
 }
 
@@ -100,16 +95,6 @@ func cropOf(l, t, r, b, rotation float64) *pdpb.ImageCrop {
 // leftHalf is the crop that keeps the left half.
 func leftHalf() *pdpb.ImageCrop { return cropOf(0, 0, 0.5, 0, 0) }
 
-// digests is the digest of each file `as` refers to, in order, "" for none.
-func digests(as ...*pdpb.Asset) []string {
-	out := make([]string, len(as))
-	for i, a := range as {
-		out[i] = a.GetRef().GetDigest()
-	}
-
-	return out
-}
-
 // variantsOf is the digests of an edit's variants, each once, ascending.
 func variantsOf(e *pdpb.EditableImage) []string {
 	out := []string{}
@@ -125,22 +110,45 @@ func originalOf(e *pdpb.EditableImage) string {
 	return e.GetOriginal().GetFile().GetRef().GetDigest()
 }
 
-// oldAreVariants is that the old fields of `v`'s picture refer to the files
-// of its variants: the portrait's small the first and large the last, the
-// banner the one; and nothing where there are none.
-func (w pictureWay) oldAreVariants(t *testing.T, v *app.Holder) {
+// answers is that `Portrait` -- at each size -- or `Banner` answers the file
+// of the variant it is to, `NotFound` where there is none: the portrait's
+// small the first, its large the last, the banner the one.
+func (w pictureWay) answers(t *testing.T, ctx context.Context, c app.HolderServiceServer, v *app.Holder) {
 	t.Helper()
 	x := require.New(t)
+	ref := app.HolderRef_builder{Id: v.GetId()}.Build()
 	vs := w.edit(v).GetVariants()
-	old := w.old(v)
-	if len(vs) == 0 {
-		for _, a := range old {
-			x.False(a.HasRef(), "an old field refers to a file the edit has no variant of")
+	want := func(last bool) string {
+		if len(vs) == 0 {
+			return ""
 		}
+		if last {
+			return vs[len(vs)-1].GetFile().GetRef().GetDigest()
+		}
+		return vs[0].GetFile().GetRef().GetDigest()
+	}
+	check := func(digest string, err error, want string) {
+		t.Helper()
+		if want == "" {
+			x.Equal(codes.NotFound, status.Code(err), "%v", err)
+			return
+		}
+		x.NoError(err)
+		x.Equal(want, digest)
+	}
+	if w.name == "banner" {
+		res, err := c.Banner(ctx, app.HolderBannerRequest_builder{Ref: ref}.Build())
+		check(res.GetDigest(), err, want(false))
 		return
 	}
-	x.True(proto.Equal(vs[0].GetFile(), old[0]), "the old field is not the first variant's file")
-	x.True(proto.Equal(vs[len(vs)-1].GetFile(), old[len(old)-1]), "the old field is not the last variant's file")
+	for size, last := range map[app.PortraitSize]bool{
+		app.PortraitSize_PORTRAIT_SIZE_UNSPECIFIED: false,
+		app.PortraitSize_PORTRAIT_SIZE_SMALL:       false,
+		app.PortraitSize_PORTRAIT_SIZE_LARGE:       true,
+	} {
+		res, err := c.Portrait(ctx, app.HolderPortraitRequest_builder{Ref: ref, Size: size}.Build())
+		check(res.GetDigest(), err, want(last))
+	}
 }
 
 // TestEachOfTheFourWaysAPictureIsWrittenGoesAsItSays: an image with no crop,
@@ -173,7 +181,7 @@ func TestEachOfTheFourWaysAPictureIsWrittenGoesAsItSays(t *testing.T) {
 					} else {
 						x.False(e.HasCrop(), "a banner kept whole says a crop: %v", e.GetCrop())
 					}
-					w.oldAreVariants(t, v)
+					w.answers(t, ctx, c, v)
 				}
 			})
 
@@ -188,7 +196,7 @@ func TestEachOfTheFourWaysAPictureIsWrittenGoesAsItSays(t *testing.T) {
 					x.Equal(uint32(300), e.GetVariants()[0].GetWidth(), "a banner of the left half is not its size")
 					x.Equal(uint32(300), e.GetVariants()[0].GetHeight())
 				}
-				w.oldAreVariants(t, v)
+				w.answers(t, ctx, c, v)
 			})
 
 			t.Run("a crop and no image is a new crop of the original the row has", func(t *testing.T) {
@@ -200,14 +208,14 @@ func TestEachOfTheFourWaysAPictureIsWrittenGoesAsItSays(t *testing.T) {
 				x.True(proto.Equal(was.GetOriginal(), e.GetOriginal()), "the original is not written back as it was")
 				x.True(proto.Equal(cropOf(0.5, 0, 0, 0, 0), e.GetCrop()), "%v", e.GetCrop())
 				x.NotEqual(variantsOf(was), variantsOf(e), "a new crop rendered the same files")
-				w.oldAreVariants(t, v)
+				w.answers(t, ctx, c, v)
 
 				// Even a crop of zeros is a new crop, not the picture taken away.
 				v, err = w.write(ctx, c, ref, at(), nil, cropOf(0, 0, 0, 0, 0))
 				x.NoError(err)
 				x.Equal(originalOf(was), originalOf(w.edit(v)))
 				x.NotEmpty(w.edit(v).GetVariants())
-				w.oldAreVariants(t, v)
+				w.answers(t, ctx, c, v)
 			})
 
 			t.Run("neither takes the picture away, and leaves an empty edit", func(t *testing.T) {
@@ -216,7 +224,7 @@ func TestEachOfTheFourWaysAPictureIsWrittenGoesAsItSays(t *testing.T) {
 				x.NoError(err)
 				x.NotNil(w.edit(v), "taken away is written null")
 				x.True(proto.Equal(&pdpb.EditableImage{}, w.edit(v)), "%v", w.edit(v))
-				w.oldAreVariants(t, v)
+				w.answers(t, ctx, c, v)
 			})
 		})
 	}
@@ -285,23 +293,23 @@ func TestANewCropOfAPictureWithNoOriginalIsRefusedSayingToSendTheImage(t *testin
 
 			t.Run("no picture", refused)
 
-			t.Run("a picture kept before originals were", func(t *testing.T) {
+			t.Run("a picture kept with no original", func(t *testing.T) {
 				x := require.New(t)
 				v, err := c.Get(ctx, app.HolderGetRequest_builder{Ref: ref}.Build())
 				x.NoError(err)
 				v, err = w.write(ctx, c, ref, v, drawn(t, color.Black), nil)
 				x.NoError(err)
 
-				// As the carry writes an earlier build's picture: its variants,
-				// and no original.
+				// Its variants, and no original: no write of roster's makes
+				// one, and the refusal does not lean on that.
 				e := proto.Clone(w.edit(v)).(*pdpb.EditableImage)
 				e.ClearOriginal()
 				e.ClearCrop()
 				u := b.Ent.Holder.UpdateOneId(b.ContosoUser.Uuid())
 				if w.name == "portrait" {
-					u.SetPortraitImage(e)
+					u.SetPortrait(e)
 				} else {
-					u.SetBannerImage(e)
+					u.SetBanner(e)
 				}
 				x.NoError(u.Exec(ctx))
 
@@ -400,10 +408,11 @@ func TestAWriteOfAPictureRefusedForItsVersionErasesWhatItClaimedAndLeavesTheRow(
 	}
 }
 
-// TestTheOldFieldsReferToTheFilesOfTheVariantsAfterEveryWrite: until #780's
-// second part what `Portrait`, `Banner` and the pages read is the three old
-// fields, written in the same write from the variants.
-func TestTheOldFieldsReferToTheFilesOfTheVariantsAfterEveryWrite(t *testing.T) {
+// TestPortraitAndBannerAnswerTheVariantsAfterEveryWrite: what `Portrait`
+// and `Banner` answer, and the routes with them, is the edit's variants --
+// the portrait's first at the small size and its last at the large, the
+// banner's one -- whichever way it was written.
+func TestPortraitAndBannerAnswerTheVariantsAfterEveryWrite(t *testing.T) {
 	for _, w := range pictureWays {
 		t.Run(w.name, func(t *testing.T) {
 			x := require.New(t)
@@ -426,28 +435,7 @@ func TestTheOldFieldsReferToTheFilesOfTheVariantsAfterEveryWrite(t *testing.T) {
 			} {
 				v, err = w.write(ctx, c, ref, v, k.image, k.crop)
 				x.NoError(err)
-				w.oldAreVariants(t, v)
-
-				// And `Portrait` or `Banner` answers the variant's file.
-				d := digests(w.old(v)...)[0]
-				switch w.name {
-				case "portrait":
-					res, err := c.Portrait(ctx, app.HolderPortraitRequest_builder{Ref: ref, Size: app.PortraitSize_PORTRAIT_SIZE_SMALL}.Build())
-					if d == "" {
-						x.Equal(codes.NotFound, status.Code(err))
-						continue
-					}
-					x.NoError(err)
-					x.Equal(d, res.GetDigest())
-				case "banner":
-					res, err := c.Banner(ctx, app.HolderBannerRequest_builder{Ref: ref}.Build())
-					if d == "" {
-						x.Equal(codes.NotFound, status.Code(err))
-						continue
-					}
-					x.NoError(err)
-					x.Equal(d, res.GetDigest())
-				}
+				w.answers(t, ctx, c, v)
 			}
 		})
 	}
@@ -579,7 +567,7 @@ func TestForgettingSomebodyErasesTheirOriginals(t *testing.T) {
 	erin := b.holder(t, ctx, b.Contoso, "erin")
 	b.portrayed(t, ctx, erin, 300)
 	v := b.bannered(t, ctx, erin, 600, 200)
-	originals := []string{originalOf(v.GetPortraitImage()), originalOf(v.GetBannerImage())}
+	originals := []string{originalOf(v.GetPortrait()), originalOf(v.GetBanner())}
 	for _, d := range originals {
 		x.NotEmpty(d)
 		x.True(b.kept(t, ctx, b.Contoso, d))
@@ -589,5 +577,58 @@ func TestForgettingSomebodyErasesTheirOriginals(t *testing.T) {
 	x.NoError(err)
 	for _, d := range originals {
 		x.False(b.kept(t, ctx, b.Contoso, d), "an original of somebody forgotten is still in the store")
+	}
+}
+
+// TestPicturesAnEarlierBuildKeptReadAsNoPicture: nothing an earlier build
+// kept of a picture is carried (#780). A row whose `portrait` holds the
+// inline renditions a build before #692 kept, and whose `banner` holds the
+// bare file a build before #780 kept, is read without an error and as no
+// picture -- the stored message's scan passes over names it does not have --
+// and the two writes then keep new pictures that read back.
+func TestPicturesAnEarlierBuildKeptReadAsNoPicture(t *testing.T) {
+	x := require.New(t)
+	b, ctx := build(t)
+	c := b.Ungated.Holder()
+	who := b.holder(t, ctx, b.Contoso, "ola")
+	ref := app.HolderRef_builder{Id: who.Bytes()}.Build()
+
+	inline := `{"renditions":[{"size":128,"uri":"data:image/jpeg;base64,` +
+		base64.StdEncoding.EncodeToString(face(t, 8, color.Black)) + `"}]}`
+	file := `{"ref":{"digest":"sha256:` + strings.Repeat("ab", 32) + `","size":"1234"},"name":"banner.png","mediaType":"image/png"}`
+	query := `UPDATE holder SET portrait = ?, banner = ? WHERE id = ?`
+	if b.Dialect == config.DialectPostgres {
+		query = `UPDATE holder SET portrait = $1, banner = $2 WHERE id = $3`
+	}
+	_, err := b.Db.ExecContext(ctx, query, inline, file, who.Uuid())
+	x.NoError(err)
+
+	v, err := c.Get(ctx, app.HolderGetRequest_builder{Ref: ref}.Build())
+	x.NoError(err, "a row with an earlier build's picture is not read")
+	x.Empty(v.GetPortrait().GetVariants())
+	x.False(v.GetPortrait().HasOriginal())
+	x.Empty(v.GetBanner().GetVariants())
+	x.False(v.GetBanner().HasOriginal())
+
+	_, err = c.Portrait(ctx, app.HolderPortraitRequest_builder{Ref: ref}.Build())
+	x.Equal(codes.NotFound, status.Code(err), "%v", err)
+	_, err = c.Banner(ctx, app.HolderBannerRequest_builder{Ref: ref}.Build())
+	x.Equal(codes.NotFound, status.Code(err), "%v", err)
+	for _, w := range pictureWays {
+		_, err = c.Original(ctx, app.HolderOriginalRequest_builder{Ref: ref, Picture: w.picture}.Build())
+		x.Equal(codes.NotFound, status.Code(err), "%s: %v", w.name, err)
+	}
+
+	// And a picture chosen now is kept, and read back with its original.
+	for _, w := range pictureWays {
+		v, err = c.Get(ctx, app.HolderGetRequest_builder{Ref: ref}.Build())
+		x.NoError(err)
+		v, err = w.write(ctx, c, ref, v, drawn(t, color.NRGBA{40, 160, 40, 255}), nil)
+		x.NoError(err, w.name)
+		x.NotEmpty(w.edit(v).GetVariants(), w.name)
+		w.answers(t, ctx, c, v)
+		res, err := c.Original(ctx, app.HolderOriginalRequest_builder{Ref: ref, Picture: w.picture}.Build())
+		x.NoError(err, w.name)
+		x.Equal(originalOf(w.edit(v)), res.GetDigest())
 	}
 }

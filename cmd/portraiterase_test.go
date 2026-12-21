@@ -61,7 +61,7 @@ func (b *built) painted(t *testing.T, ctx context.Context, who pdid.Id, side int
 // filesOf is the digests a row's picture refers to, each once.
 func filesOf(v *app.Holder) []string {
 	out := []string{}
-	for _, a := range []string{v.GetPortraitSmall().GetRef().GetDigest(), v.GetPortraitLarge().GetRef().GetDigest()} {
+	for _, a := range []string{smallFile(v).GetRef().GetDigest(), largeFile(v).GetRef().GetDigest()} {
 		if a != "" && !slices.Contains(out, a) {
 			out = append(out, a)
 		}

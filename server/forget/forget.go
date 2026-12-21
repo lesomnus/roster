@@ -100,8 +100,8 @@ type Result struct {
 	// Rows is how many rows of the person's own were removed.
 	Rows int
 
-	// Files is how many of their files were erased: their picture, at one
-	// size or two, and their banner.
+	// Files is how many of their files were erased: their picture's and their
+	// banner's, the originals among them.
 	Files int
 
 	// Trail is how many trail rows lost their contents.
@@ -331,8 +331,7 @@ func forget(ctx context.Context, db *ent.Client, files *asset.Store, who pdid.Id
 	//
 	// Every column the schema declares personal, in the one update: the six a
 	// holder had when this was written, and their picture, their banner --
-	// the old fields and the edits beside them, originals and all (#780) --
-	// and what their directory called them, which came later and stayed on
+	// each an edit, its original and all (#780) -- and what their directory called them, which came later and stayed on
 	// the row until somebody read one (#279). The pictures' files are erased
 	// once this commits, below. `TestSomebodyForgottenIsABlankRow` holds the
 	// list to the schema, so the next column declared personal is cleared here
@@ -346,11 +345,8 @@ func forget(ctx context.Context, db *ent.Client, files *asset.Store, who pdid.Id
 		SetLabels(map[string]string{}).
 		ClearProfile().
 		ClearData().
-		ClearPortraitSmall().
-		ClearPortraitLarge().
+		ClearPortrait().
 		ClearBanner().
-		ClearPortraitImage().
-		ClearBannerImage().
 		ClearDirectorySubject().
 		ClearDirectoryAddress().
 		ClearDirectoryName().
@@ -660,9 +656,8 @@ type person struct {
 	DirectoryAddress *string
 	DirectoryName    *string
 
-	// The digests their pictures refer to -- the portrait's two fields, the
-	// banner, and every file of the two edits beside them, the originals
-	// among them -- which a forget erases once it has committed.
+	// The digests their pictures refer to -- every file of the portrait and
+	// the banner, the originals among them -- which a forget erases once it has committed.
 	Pictures []string
 }
 
@@ -675,18 +670,15 @@ func read(ctx context.Context, q *ent.HolderQuery) (person, error) {
 		holder.FieldDirectorySubject,
 		holder.FieldDirectoryAddress,
 		holder.FieldDirectoryName,
-		holder.FieldPortraitSmall,
-		holder.FieldPortraitLarge,
+		holder.FieldPortrait,
 		holder.FieldBanner,
-		holder.FieldPortraitImage,
-		holder.FieldBannerImage,
 	).Only(ctx)
 	if err != nil {
 		return person{}, err
 	}
 
 	var portraits []string
-	for _, m := range []proto.Message{v.PortraitSmall, v.PortraitLarge, v.Banner, v.PortraitImage, v.BannerImage} {
+	for _, m := range []proto.Message{v.Portrait, v.Banner} {
 		for a := range asset.Within(m) {
 			if d := a.GetRef().GetDigest(); d != "" && !slices.Contains(portraits, d) {
 				portraits = append(portraits, d)

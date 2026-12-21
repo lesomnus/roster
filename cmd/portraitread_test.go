@@ -47,7 +47,7 @@ func TestAPictureIsReadByACallOfItsOwn(t *testing.T) {
 
 	t.Run("the row carries two digests and the store has the files in their tenant", func(t *testing.T) {
 		x := require.New(t)
-		for _, a := range []string{v.GetPortraitSmall().GetRef().GetDigest(), v.GetPortraitLarge().GetRef().GetDigest()} {
+		for _, a := range []string{smallFile(v).GetRef().GetDigest(), largeFile(v).GetRef().GetDigest()} {
 			x.NotEmpty(a)
 			f, _, _, err := b.Assets.Open(ctx, b.Contoso, a)
 			x.NoError(err, "the file is not in the person's tenant")
@@ -55,7 +55,7 @@ func TestAPictureIsReadByACallOfItsOwn(t *testing.T) {
 			_, _, _, err = b.Assets.Open(ctx, b.Fabrikam, a)
 			x.Equal(codes.NotFound, status.Code(err), "the file is in another tenant too")
 		}
-		x.NotEqual(v.GetPortraitSmall().GetRef().GetDigest(), v.GetPortraitLarge().GetRef().GetDigest())
+		x.NotEqual(smallFile(v).GetRef().GetDigest(), largeFile(v).GetRef().GetDigest())
 	})
 
 	t.Run("each size, to somebody who holds it", func(t *testing.T) {
@@ -66,9 +66,9 @@ func TestAPictureIsReadByACallOfItsOwn(t *testing.T) {
 			side   int
 			digest string
 		}{
-			app.PortraitSize_PORTRAIT_SIZE_UNSPECIFIED: {portrait.Small, v.GetPortraitSmall().GetRef().GetDigest()},
-			app.PortraitSize_PORTRAIT_SIZE_SMALL:       {portrait.Small, v.GetPortraitSmall().GetRef().GetDigest()},
-			app.PortraitSize_PORTRAIT_SIZE_LARGE:       {300, v.GetPortraitLarge().GetRef().GetDigest()},
+			app.PortraitSize_PORTRAIT_SIZE_UNSPECIFIED: {portrait.Small, smallFile(v).GetRef().GetDigest()},
+			app.PortraitSize_PORTRAIT_SIZE_SMALL:       {portrait.Small, smallFile(v).GetRef().GetDigest()},
+			app.PortraitSize_PORTRAIT_SIZE_LARGE:       {300, largeFile(v).GetRef().GetDigest()},
 		} {
 			res, err := ask(as, dana, size)
 			x.NoError(err, "%v", size)

@@ -173,33 +173,15 @@ func (_c *HolderCreate) SetNillableDirectoryName(v *string) *HolderCreate {
 	return _c
 }
 
-// SetPortraitSmall sets the "portrait_small" field.
-func (_c *HolderCreate) SetPortraitSmall(v *pdpb.Asset) *HolderCreate {
-	_c.mutation.SetPortraitSmall(v)
-	return _c
-}
-
-// SetPortraitLarge sets the "portrait_large" field.
-func (_c *HolderCreate) SetPortraitLarge(v *pdpb.Asset) *HolderCreate {
-	_c.mutation.SetPortraitLarge(v)
+// SetPortrait sets the "portrait" field.
+func (_c *HolderCreate) SetPortrait(v *pdpb.EditableImage) *HolderCreate {
+	_c.mutation.SetPortrait(v)
 	return _c
 }
 
 // SetBanner sets the "banner" field.
-func (_c *HolderCreate) SetBanner(v *pdpb.Asset) *HolderCreate {
+func (_c *HolderCreate) SetBanner(v *pdpb.EditableImage) *HolderCreate {
 	_c.mutation.SetBanner(v)
-	return _c
-}
-
-// SetPortraitImage sets the "portrait_image" field.
-func (_c *HolderCreate) SetPortraitImage(v *pdpb.EditableImage) *HolderCreate {
-	_c.mutation.SetPortraitImage(v)
-	return _c
-}
-
-// SetBannerImage sets the "banner_image" field.
-func (_c *HolderCreate) SetBannerImage(v *pdpb.EditableImage) *HolderCreate {
-	_c.mutation.SetBannerImage(v)
 	return _c
 }
 
@@ -406,27 +388,16 @@ func (_c *HolderCreate) createSpec() (*Holder, *sqlgraph.CreateSpec, error) {
 		_spec.SetField(entholder.FieldDirectoryName, field.TypeString, value)
 		_node.DirectoryName = &value
 	}
-	if value, ok := _c.mutation.PortraitSmall(); ok {
-		vv, err := entholder.ValueScanner.PortraitSmall.Value(value)
+	if value, ok := _c.mutation.Portrait(); ok {
+		vv, err := entholder.ValueScanner.Portrait.Value(value)
 		if err != nil {
 			return nil, nil, err
 		}
 		if vv, err = field.JsonValue(vv); err != nil {
 			return nil, nil, err
 		}
-		_spec.SetField(entholder.FieldPortraitSmall, field.TypeJson, vv)
-		_node.PortraitSmall = value
-	}
-	if value, ok := _c.mutation.PortraitLarge(); ok {
-		vv, err := entholder.ValueScanner.PortraitLarge.Value(value)
-		if err != nil {
-			return nil, nil, err
-		}
-		if vv, err = field.JsonValue(vv); err != nil {
-			return nil, nil, err
-		}
-		_spec.SetField(entholder.FieldPortraitLarge, field.TypeJson, vv)
-		_node.PortraitLarge = value
+		_spec.SetField(entholder.FieldPortrait, field.TypeJson, vv)
+		_node.Portrait = value
 	}
 	if value, ok := _c.mutation.Banner(); ok {
 		vv, err := entholder.ValueScanner.Banner.Value(value)
@@ -438,28 +409,6 @@ func (_c *HolderCreate) createSpec() (*Holder, *sqlgraph.CreateSpec, error) {
 		}
 		_spec.SetField(entholder.FieldBanner, field.TypeJson, vv)
 		_node.Banner = value
-	}
-	if value, ok := _c.mutation.PortraitImage(); ok {
-		vv, err := entholder.ValueScanner.PortraitImage.Value(value)
-		if err != nil {
-			return nil, nil, err
-		}
-		if vv, err = field.JsonValue(vv); err != nil {
-			return nil, nil, err
-		}
-		_spec.SetField(entholder.FieldPortraitImage, field.TypeJson, vv)
-		_node.PortraitImage = value
-	}
-	if value, ok := _c.mutation.BannerImage(); ok {
-		vv, err := entholder.ValueScanner.BannerImage.Value(value)
-		if err != nil {
-			return nil, nil, err
-		}
-		if vv, err = field.JsonValue(vv); err != nil {
-			return nil, nil, err
-		}
-		_spec.SetField(entholder.FieldBannerImage, field.TypeJson, vv)
-		_node.BannerImage = value
 	}
 	if nodes := _c.mutation.TenantIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

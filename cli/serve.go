@@ -21,7 +21,6 @@ import (
 
 	"github.com/lesomnus/roster/cmd"
 	entmigrate "github.com/lesomnus/roster/internal/ent/migrate"
-	"github.com/lesomnus/roster/server/carry"
 	"github.com/lesomnus/roster/server/pd"
 )
 
@@ -351,15 +350,7 @@ func Migrate(ctx context.Context, s *cmd.Server) error {
 // it would be refused (payday#228). The refusal names it and the statement that
 // drops it.
 //
-// Then what the schema declares made, the tables of this plane's files, and
-// what an earlier build stored that this one keeps elsewhere carried there:
-// a person's picture, from `holder.portrait` -- a column this build does not
-// declare -- into the store (`server/carry`). That column is nullable, so it
-// is no refusal above; the migration leaves it where it is, on PostgreSQL for
-// good, all NULL once carried, and on SQLite until something makes `holder`
-// again, which adding the two columns that replace it does not. By then
-// every picture is carried, since the carry runs on every migration and the
-// column is only ever emptied in the statement that writes what replaces it.
+// Then what the schema declares made, and the tables of this plane's files.
 func migrate(ctx context.Context, s *cmd.Server) error {
 	if err := rename.Tables(ctx, s.Db, s.Dialect, pd.TableRenames); err != nil {
 		return err
@@ -384,32 +375,6 @@ func migrate(ctx context.Context, s *cmd.Server) error {
 	// database: made where its own are, and nowhere else (`cmd/files.go`).
 	if err := s.MakeFileTables(ctx); err != nil {
 		return err
-	}
-
-	// And what an earlier build stored that this one reads otherwise
-	// (`server/carry`): a person's picture, out of a column this build no
-	// longer declares and into this plane's store; the roles that showed it,
-	// given the method that reads it now; and somebody an earlier build forgot
-	// meanwhile, whose row still refers to files. After the schema is made,
-	// because what it writes is rows of this build's shape, written and
-	// recorded on the trail as any write is. Where the old column is not there
-	// -- a database this build made, or one whose carry finished and dropped
-	// it -- it does none of that. And at every migration, a picture whose
-	// files an earlier build kept and nothing else, into the edit beside them
-	// that keeps what a picture was made from, and an edit an earlier build
-	// left stale beside old fields it changed, again from them
-	// (`server/carry/edits.go`); which reads every row with a picture, in
-	// pages, until #780's second part drops the old fields.
-	did, err := carry.Carry(ctx, carry.Plane{Db: s.Db, Dialect: s.Dialect, Ent: s.Ent, Files: s.Assets, Contents: s.Contents()})
-	if err != nil {
-		return err
-	}
-	if did != (carry.Carried{}) {
-		log.From(ctx).InfoContext(ctx, "migrate: what an earlier build stored is carried",
-			slog.Int("pictures", did.Pictures), slog.Int("emptied", did.Emptied), slog.Int("left", did.Left),
-			slog.Int("roles", did.Roles), slog.Int("forgotten", did.Forgotten), slog.Int("files", did.Files),
-			slog.Bool("finished", did.Dropped), slog.Int("images", did.Images), slog.Int("recarried", did.Recarried),
-			slog.Int("unmeasured", did.Unmeasured))
 	}
 
 	return nil

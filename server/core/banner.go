@@ -12,13 +12,15 @@ import (
 
 	"github.com/lesomnus/payday/access"
 	"github.com/lesomnus/payday/pdid"
+	"github.com/lesomnus/payday/pdpb"
 
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/portrait"
 )
 
 // A holder's banner (`Holder.banner`): a second picture, a wide one, kept as
-// one file in this plane's store, which the row refers to by digest.
+// an edit (`edit.go`) whose one variant is a file in this plane's store, which
+// the row refers to by digest.
 //
 // Built as the portrait is (`portrait.go`), and sharing what the portrait's
 // two methods share: the file uploaded and claimed for the row's tenant
@@ -48,10 +50,9 @@ func (s coreHolder) ChangeBanner(ctx context.Context, req *app.HolderChangeBanne
 	v, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{
 		Ref: req.GetRef(),
 		Select: app.HolderSelect_builder{
-			Tenant:      app.TenantSelect_builder{}.Build(),
-			Labels:      z.Ptr(true),
-			Banner:      z.Ptr(true),
-			BannerImage: z.Ptr(true),
+			Tenant: app.TenantSelect_builder{}.Build(),
+			Labels: z.Ptr(true),
+			Banner: z.Ptr(true),
 		}.Build(),
 	}.Build())
 	if err != nil {
@@ -75,7 +76,7 @@ func (s coreHolder) ChangeBanner(ctx context.Context, req *app.HolderChangeBanne
 			return nil, err
 		}
 	case req.HasCrop():
-		b, had, err := s.originalOf(ctx, v, ofBanner, v.GetBannerImage())
+		b, had, err := s.originalOf(ctx, v, ofBanner, v.GetBanner())
 		if err != nil {
 			return nil, err
 		}
@@ -89,25 +90,20 @@ func (s coreHolder) ChangeBanner(ctx context.Context, req *app.HolderChangeBanne
 	default:
 		e = takenAway()
 	}
-	patch.BannerImage = e.image
-	patch.Banner = none()
-	if len(e.variants) > 0 {
-		// The old field is the variant's file again.
-		patch.Banner = e.variants[0]
-	}
+	patch.Banner = e.image
 
 	out, err := versioned(s.HolderServiceServer.Patch(ctx, patch.Build()))
 	if err != nil {
 		s.unwritten(ctx, v, ofBanner, e.claimed...)
 		return nil, err
 	}
-	s.letGo(ctx, v, ofBanner, filesOf(v.GetBanner(), v.GetBannerImage()), filesOf(patch.Banner, patch.BannerImage)...)
+	s.letGo(ctx, v, ofBanner, filesOf(v.GetBanner()), filesOf(patch.Banner)...)
 
 	return out, nil
 }
 
-// Banner answers somebody's banner, as [coreHolder.Portrait] answers their
-// picture: the person read through the layer below as the caller, as `Get`
+// Banner answers somebody's banner, its first variant, as
+// [coreHolder.Portrait] answers their picture: the person read through the layer below as the caller, as `Get`
 // reads them, and the file read out of their tenant in this plane's store.
 func (s coreHolder) Banner(ctx context.Context, req *app.HolderBannerRequest) (*app.HolderBannerResponse, error) {
 	v, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{
@@ -121,7 +117,10 @@ func (s coreHolder) Banner(ctx context.Context, req *app.HolderBannerRequest) (*
 		return nil, err
 	}
 
-	held := v.GetBanner()
+	var held *pdpb.Asset
+	if vs := v.GetBanner().GetVariants(); len(vs) > 0 {
+		held = vs[0].GetFile()
+	}
 	if !held.HasRef() {
 		return nil, status.Error(codes.NotFound, "they have no banner")
 	}

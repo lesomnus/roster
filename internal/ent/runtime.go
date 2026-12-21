@@ -51,21 +51,12 @@ func init() {
 	// holderDescData is the schema descriptor for data field.
 	holderDescData := holderFields[9].Descriptor()
 	entholder.ValueScanner.Data = holderDescData.ValueScanner.(field.TypeValueScanner[*anypb.Any])
-	// holderDescPortraitSmall is the schema descriptor for portrait_small field.
-	holderDescPortraitSmall := holderFields[16].Descriptor()
-	entholder.ValueScanner.PortraitSmall = holderDescPortraitSmall.ValueScanner.(field.TypeValueScanner[*pdpb.Asset])
-	// holderDescPortraitLarge is the schema descriptor for portrait_large field.
-	holderDescPortraitLarge := holderFields[17].Descriptor()
-	entholder.ValueScanner.PortraitLarge = holderDescPortraitLarge.ValueScanner.(field.TypeValueScanner[*pdpb.Asset])
+	// holderDescPortrait is the schema descriptor for portrait field.
+	holderDescPortrait := holderFields[16].Descriptor()
+	entholder.ValueScanner.Portrait = holderDescPortrait.ValueScanner.(field.TypeValueScanner[*pdpb.EditableImage])
 	// holderDescBanner is the schema descriptor for banner field.
-	holderDescBanner := holderFields[18].Descriptor()
-	entholder.ValueScanner.Banner = holderDescBanner.ValueScanner.(field.TypeValueScanner[*pdpb.Asset])
-	// holderDescPortraitImage is the schema descriptor for portrait_image field.
-	holderDescPortraitImage := holderFields[19].Descriptor()
-	entholder.ValueScanner.PortraitImage = holderDescPortraitImage.ValueScanner.(field.TypeValueScanner[*pdpb.EditableImage])
-	// holderDescBannerImage is the schema descriptor for banner_image field.
-	holderDescBannerImage := holderFields[20].Descriptor()
-	entholder.ValueScanner.BannerImage = holderDescBannerImage.ValueScanner.(field.TypeValueScanner[*pdpb.EditableImage])
+	holderDescBanner := holderFields[17].Descriptor()
+	entholder.ValueScanner.Banner = holderDescBanner.ValueScanner.(field.TypeValueScanner[*pdpb.EditableImage])
 	linkFields := schema.Link{}.Fields()
 	_ = linkFields
 	// linkDescLeave is the schema descriptor for leave field.
