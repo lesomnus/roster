@@ -15,6 +15,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/lesomnus/payday/pdpb"
+
 	"github.com/lesomnus/roster/server/portrait"
 )
 
@@ -197,9 +199,48 @@ func TestADrawingIsKeptWithoutLossAndAPhotographIsNot(t *testing.T) {
 // transparency, a banner is a PNG whatever it weighs, and one over
 // [portrait.MaxBannerFile] is refused, saying what it weighs, what the most
 // is, and what to send instead.
+//
+// What is sent is kept smaller where it is heavier than an original may be
+// (`edit.go`), and a banner is made of that, so it is a crop that makes one
+// heavier than it was sent: a pattern a PNG keeps in a few bytes, turned, is
+// every pixel a blend no compression can find.
 func TestATransparentBannerTooHeavyToKeepIsRefused(t *testing.T) {
 	x := require.New(t)
 	x.Equal(1<<20, portrait.MaxBannerFile)
+
+	// A tile of colours at random, each a little transparent, repeated
+	// across the box: light as it is sent and as its original is kept.
+	r := rand.New(rand.NewPCG(9, 9))
+	const tile = 32
+	var px [tile][tile]color.NRGBA
+	for y := range tile {
+		for x := range tile {
+			px[y][x] = color.NRGBA{uint8(r.IntN(256)), uint8(r.IntN(256)), uint8(r.IntN(256)), uint8(100 + r.IntN(150))}
+		}
+	}
+	m := image.NewNRGBA(image.Rect(0, 0, portrait.BannerWide, portrait.BannerHigh))
+	for y := range portrait.BannerHigh {
+		for x := range portrait.BannerWide {
+			m.SetNRGBA(x, y, px[y%tile][x%tile])
+		}
+	}
+	b := encoded(t, m)
+	x.LessOrEqual(len(b), portrait.MaxBytes, "the wire would not take this, so it proves nothing")
+	bannerOf(t, b)
+
+	_, err := portrait.RenderBannerCrop(t.Context(), b, pdpb.ImageCrop_builder{Rotation: 30}.Build())
+	x.ErrorIs(err, portrait.ErrTooLarge)
+	x.ErrorContains(err, "transparency")
+	x.ErrorContains(err, fmt.Sprint(portrait.MaxBannerFile))
+	x.ErrorContains(err, "smaller")
+}
+
+// TestATransparentBannerTooHeavyAsSentIsKeptSmaller: an image whose
+// transparency is heavier than a banner may be, as it is sent, is kept
+// smaller as its original is (`edit.go`), and its banner is made of that.
+// It was refused before originals were kept.
+func TestATransparentBannerTooHeavyAsSentIsKeptSmaller(t *testing.T) {
+	x := require.New(t)
 
 	// Two hundred and fifty-six colours, each a little transparent, one to a
 	// pixel at random: a byte a pixel as it is sent, four as it is kept, and
@@ -216,11 +257,13 @@ func TestATransparentBannerTooHeavyToKeepIsRefused(t *testing.T) {
 	b := encoded(t, m)
 	x.LessOrEqual(len(b), portrait.MaxBytes, "the wire would not take this, so it proves nothing")
 
-	_, err := portrait.RenderBanner(t.Context(), b)
-	x.ErrorIs(err, portrait.ErrTooLarge)
-	x.ErrorContains(err, "transparency")
-	x.ErrorContains(err, fmt.Sprint(portrait.MaxBannerFile))
-	x.ErrorContains(err, "smaller")
+	v := bannerOf(t, b)
+	x.Equal(portrait.BannerPNG, v.MediaType)
+	x.LessOrEqual(len(v.Image), portrait.MaxBannerFile)
+	x.LessOrEqual(len(v.Original.Image), portrait.MaxOriginalFile)
+	x.Less(v.Width, portrait.BannerWide)
+	x.Equal([]int{v.Original.Width, v.Original.Height}, []int{v.Width, v.Height}, "a banner within the box is its original's size")
+	bannerRead(t, v)
 }
 
 // TestABannerIsTurnedTheWayUpItIsSeen: each of the eight orientations of an

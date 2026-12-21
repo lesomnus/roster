@@ -63,6 +63,21 @@ there changes or sees their own banner until somebody gives the role the two:
 roster --as admin role widen @newco/self-service '{"methods":["/roster.HolderService/ChangeBanner","/roster.HolderService/Banner"]}'
 ```
 
+**The original a picture is cropped from is a method of its own, the third.**
+A portrait and a banner each keep the image they were made from, so a page can
+crop it again (#780), and `HolderService/Original` answers it: the image as
+it was handed over, larger than anything a page draws, and kept for its owner
+and whoever edits their pictures. A role that names `HolderService/Portrait`
+and `HolderService/Banner` is not answered it until it names
+`HolderService/Original` too; `HolderService/*` covers it. A tenant is made
+with it in `self-service`, and a tenant an earlier build made has the role as
+that build wrote it, so nobody there reads their own original until somebody
+gives the role it -- a new crop sent without it is still written:
+
+```sh
+roster --as admin role widen @newco/self-service '{"methods":["/roster.HolderService/Original"]}'
+```
+
 A role is given more with `role widen`, which adds methods and takes none away
 -- one it already holds, or a pattern of it covers, is not added twice:
 
@@ -821,13 +836,14 @@ roster --as admin role get @newco/self-service
 
 ```
 …
-methods      (25)
+methods      (26)
   /roster.HolderService/Get
   /roster.HolderService/Update
   /roster.HolderService/Portray
   /roster.HolderService/Portrait
   /roster.HolderService/ChangeBanner
   /roster.HolderService/Banner
+  /roster.HolderService/Original
   /roster.EmailService/Get
   /roster.EmailService/List
   /roster.EmailService/Add

@@ -5390,6 +5390,40 @@ func (m *HolderMutation) OldBanner(ctx context.Context) (v *pdpb.Asset, err erro
 	return oldValue.Banner, nil
 }
 
+// OldPortraitImage returns the old "portrait_image" field's value of the Holder entity.
+// If the Holder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HolderMutation) OldPortraitImage(ctx context.Context) (v *pdpb.EditableImage, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldPortraitImage is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldPortraitImage requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPortraitImage: %w", err)
+	}
+	return oldValue.PortraitImage, nil
+}
+
+// OldBannerImage returns the old "banner_image" field's value of the Holder entity.
+// If the Holder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HolderMutation) OldBannerImage(ctx context.Context) (v *pdpb.EditableImage, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldBannerImage is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldBannerImage requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBannerImage: %w", err)
+	}
+	return oldValue.BannerImage, nil
+}
+
 // OldTenantId returns the old "tenant_id" field's value of the Holder entity.
 // If the Holder object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
@@ -5448,6 +5482,10 @@ func (m *HolderMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldPortraitLarge(ctx)
 	case entholder.FieldBanner:
 		return m.OldBanner(ctx)
+	case entholder.FieldPortraitImage:
+		return m.OldPortraitImage(ctx)
+	case entholder.FieldBannerImage:
+		return m.OldBannerImage(ctx)
 	case entholder.FieldTenantId:
 		return m.OldTenantId(ctx)
 	}

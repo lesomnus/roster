@@ -268,6 +268,16 @@ func TestWhatIsSomebodysOwnReachesNobodyElse(t *testing.T) {
 			_, err := holders.Banner(as, app.HolderBannerRequest_builder{Ref: theirs}.Build())
 			x.Equal(codes.NotFound, status.Code(err), "%v", err)
 		},
+		app.HolderService_Original_FullMethodName: func(x *require.Assertions) {
+			// The victim has an original of each, so that `NotFound` is about
+			// who asked.
+			b.portrayed(t, ctx, victim, 300)
+			b.bannered(t, ctx, victim, 300, 100)
+			for _, p := range []app.HolderPicture{app.HolderPicture_HOLDER_PICTURE_PORTRAIT, app.HolderPicture_HOLDER_PICTURE_BANNER} {
+				_, err := holders.Original(as, app.HolderOriginalRequest_builder{Ref: theirs, Picture: p}.Build())
+				x.Equal(codes.NotFound, status.Code(err), "%v", err)
+			}
+		},
 
 		app.EmailService_Get_FullMethodName: func(x *require.Assertions) {
 			_, err := emails.Get(as, app.EmailGetRequest_builder{Ref: app.EmailRef_builder{Id: e.GetId()}.Build()}.Build())

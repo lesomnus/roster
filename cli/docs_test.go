@@ -77,6 +77,7 @@ var elsewhere = map[string]string{
 	"x.json":        "a stand-in for a client's own name, in a comment about how they are named",
 	"customers.tsx": "renamed; named in the comment that explains this rule, as the example of one that was",
 	"wasm_exec.js":  "Go's own, from GOROOT; `npm run wasm` copies it in and a committed copy would pin the wrong compiler",
+	"image.proto":   "payday's, where `payday.EditableImage` and `payday.ImageCrop` are declared",
 }
 
 // TestTheDocumentationNamesFilesThatExist reads every backticked path in the

@@ -17,6 +17,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/lesomnus/payday/access"
+	"github.com/lesomnus/payday/pderr"
 	"github.com/lesomnus/payday/pdid"
 	"github.com/lesomnus/payday/pdpb"
 
@@ -127,6 +128,7 @@ func (s coreHolder) Fill(ctx context.Context, req *app.HolderFillRequest) (*app.
 			Profile:       z.Ptr(true),
 			PortraitSmall: z.Ptr(true),
 			PortraitLarge: z.Ptr(true),
+			PortraitImage: z.Ptr(true),
 			DateUpdated:   z.Ptr(true),
 		}.Build(),
 	}.Build())
@@ -143,6 +145,7 @@ func (s coreHolder) Fill(ctx context.Context, req *app.HolderFillRequest) (*app.
 	}
 	patch := app.HolderPatchRequest_builder{Ref: req.GetRef(), DateUpdated: v.GetDateUpdated()}
 	wrote := false
+	var edit *edited
 
 	if name := strings.TrimSpace(req.GetDisplayName()); name != "" && p.GetDisplayName() == "" &&
 		utf8.RuneCountInString(name) <= maxDisplayName {
@@ -160,15 +163,19 @@ func (s coreHolder) Fill(ctx context.Context, req *app.HolderFillRequest) (*app.
 			return nil, status.Errorf(codes.InvalidArgument, "picture: %s", err)
 		}
 		if len(req.GetImage()) > 0 {
+			// Kept as `Portray` keeps an image with no crop: its original
+			// with it.
 			rendered, err := portrait.Render(ctx, req.GetImage())
 			if err != nil {
 				return nil, unrendered(err)
 			}
-			small, large, err := s.keep(ctx, v, rendered)
+			e, err := s.portraitEdit(ctx, v, rendered, nil)
 			if err != nil {
 				return nil, err
 			}
-			patch.PortraitSmall, patch.PortraitLarge = small, large
+			edit = e
+			patch.PortraitImage = e.image
+			patch.PortraitSmall, patch.PortraitLarge = e.variants[0], e.variants[len(e.variants)-1]
 			pictureless = false
 			wrote = true
 		}
@@ -182,29 +189,34 @@ func (s coreHolder) Fill(ctx context.Context, req *app.HolderFillRequest) (*app.
 	if wrote {
 		patch.Profile = p
 		if _, err := s.HolderServiceServer.Patch(ctx, patch.Build()); err != nil {
-			if patch.PortraitSmall != nil {
-				s.unwritten(ctx, v, ofPortrait, patch.PortraitSmall, patch.PortraitLarge)
+			if edit != nil {
+				s.unwritten(ctx, v, ofPortrait, edit.claimed...)
 			}
 			return nil, err
 		}
 		// Written only for somebody with no picture, so nothing is let go
 		// today; asked all the same, as every write of a portrait is.
-		if patch.PortraitSmall != nil {
-			s.letGo(ctx, v, ofPortrait, portraitOf(v), patch.PortraitSmall, patch.PortraitLarge)
+		if edit != nil {
+			s.letGo(ctx, v, ofPortrait, portraitOf(v), filesOf(edit.image)...)
 		}
 	}
 
 	return app.HolderFillResponse_builder{Pictureless: pictureless, Nameless: p.GetDisplayName() == ""}.Build(), nil
 }
 
-// Portray keeps an image as somebody's picture, rendered, or takes their
-// picture away; either way the profile's URL goes, for the reason
+// Portray keeps an image as somebody's picture, rendered, renders a new crop
+// of the original they have, or takes their picture away (`edit.go` says
+// which, by what is sent); either way the profile's URL goes, for the reason
 // `holder_svc.ext.proto` gives.
 //
 // The caller's version is the one written under, as `Update` takes it: this
 // replaces a value the caller saw, and the profile it rewrites may have moved
 // since.
 func (s coreHolder) Portray(ctx context.Context, req *app.HolderPortrayRequest) (*app.Holder, error) {
+	crop, err := cropOf(req.HasCrop(), req.GetCrop())
+	if err != nil {
+		return nil, err
+	}
 	v, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{
 		Ref: req.GetRef(),
 		Select: app.HolderSelect_builder{
@@ -213,6 +225,7 @@ func (s coreHolder) Portray(ctx context.Context, req *app.HolderPortrayRequest) 
 			Profile:       z.Ptr(true),
 			PortraitSmall: z.Ptr(true),
 			PortraitLarge: z.Ptr(true),
+			PortraitImage: z.Ptr(true),
 		}.Build(),
 	}.Build())
 	if err != nil {
@@ -225,18 +238,38 @@ func (s coreHolder) Portray(ctx context.Context, req *app.HolderPortrayRequest) 
 	// Written under the caller's version, so a write that lands is one on
 	// the row as `v` read it, and what it referred to is what `v` says.
 	patch := app.HolderPatchRequest_builder{Ref: req.GetRef(), DateUpdated: req.GetDateUpdated()}
-	if len(req.GetImage()) == 0 {
-		patch.PortraitSmall, patch.PortraitLarge = none(), none()
-	} else {
-		rendered, err := portrait.Render(ctx, req.GetImage())
+	var e *edited
+	switch {
+	case len(req.GetImage()) > 0:
+		rendered, err := portrait.RenderCrop(ctx, req.GetImage(), crop)
 		if err != nil {
 			return nil, unrendered(err)
 		}
-		small, large, err := s.keep(ctx, v, rendered)
+		if e, err = s.portraitEdit(ctx, v, rendered, nil); err != nil {
+			return nil, err
+		}
+	case req.HasCrop():
+		b, had, err := s.originalOf(ctx, v, ofPortrait, v.GetPortraitImage())
 		if err != nil {
 			return nil, err
 		}
-		patch.PortraitSmall, patch.PortraitLarge = small, large
+		rendered, err := portrait.RenderKept(ctx, b, crop)
+		if err != nil {
+			return nil, rerendered(ctx, v, ofPortrait, err)
+		}
+		if e, err = s.portraitEdit(ctx, v, rendered, had); err != nil {
+			return nil, err
+		}
+	default:
+		e = takenAway()
+	}
+	patch.PortraitImage = e.image
+	if len(e.variants) == 0 {
+		patch.PortraitSmall, patch.PortraitLarge = none(), none()
+	} else {
+		// The old two are the variants' files again: the 128, or the one
+		// variant, and the 512, or the one.
+		patch.PortraitSmall, patch.PortraitLarge = e.variants[0], e.variants[len(e.variants)-1]
 	}
 	if v.GetProfile().GetPicture() != "" {
 		p := proto.Clone(v.GetProfile()).(*app.Profile)
@@ -246,10 +279,10 @@ func (s coreHolder) Portray(ctx context.Context, req *app.HolderPortrayRequest) 
 
 	out, err := versioned(s.HolderServiceServer.Patch(ctx, patch.Build()))
 	if err != nil {
-		s.unwritten(ctx, v, ofPortrait, patch.PortraitSmall, patch.PortraitLarge)
+		s.unwritten(ctx, v, ofPortrait, e.claimed...)
 		return nil, err
 	}
-	s.letGo(ctx, v, ofPortrait, portraitOf(v), patch.PortraitSmall, patch.PortraitLarge)
+	s.letGo(ctx, v, ofPortrait, portraitOf(v), filesOf(patch.PortraitSmall, patch.PortraitLarge, patch.PortraitImage)...)
 
 	return out, nil
 }
@@ -263,9 +296,10 @@ const (
 	ofBanner   picture = "banner"
 )
 
-// portraitOf is the files of the portrait `v` refers to.
+// portraitOf is the files of the portrait `v` refers to: the two old fields
+// and every file of the new one.
 func portraitOf(v *app.Holder) []*pdpb.Asset {
-	return []*pdpb.Asset{v.GetPortraitSmall(), v.GetPortraitLarge()}
+	return filesOf(v.GetPortraitSmall(), v.GetPortraitLarge(), v.GetPortraitImage())
 }
 
 // letGo erases the files `was` referred to, `had`, that the row, written with
@@ -340,43 +374,14 @@ func digests(as ...*pdpb.Asset) []string {
 	return out
 }
 
-// keep puts a rendered portrait into the store, for the tenant of `v` -- the
-// row's, which is not always the caller's -- and answers what the row is to
-// refer to: each file uploaded and claimed, as payday's guide says a write the
-// gate does not see claims its own (`docs/guide/files.md` § 5).
+// file is one rendering of a picture uploaded and claimed for `tenant` -- the
+// row's, which is not always the caller's -- named `name` and of the type
+// `kind` on the row: as payday's guide says a write the gate does not see
+// claims its own (`docs/guide/files.md` § 5).
 //
 // Uploaded and then claimed, and not `embedded`: a 512 may pass what a call
 // is let carry inline (`assets.max_embedded_size`), and the upload's limit is
-// the one that is the store's. Where the two sizes are one image they are one
-// file, both fields one digest.
-func (s coreHolder) keep(ctx context.Context, v *app.Holder, p portrait.Portrait) (*pdpb.Asset, *pdpb.Asset, error) {
-	if s.assets == nil {
-		return nil, nil, errNoFiles
-	}
-	tenant, err := pdid.From(v.GetTenant().GetId())
-	if err != nil {
-		return nil, nil, err
-	}
-
-	small, err := s.file(ctx, tenant, p.Small.JPEG, portraitName, portraitType)
-	if err != nil {
-		return nil, nil, err
-	}
-	if bytes.Equal(p.Small.JPEG, p.Large.JPEG) {
-		return small, small, nil
-	}
-	large, err := s.file(ctx, tenant, p.Large.JPEG, portraitName, portraitType)
-	if err != nil {
-		// The 128 is claimed and the write will not be made.
-		s.unwritten(ctx, v, ofPortrait, small)
-		return nil, nil, err
-	}
-
-	return small, large, nil
-}
-
-// file is one rendering of a picture uploaded and claimed for `tenant`, named
-// `name` and of the type `kind` on the row.
+// the one that is the store's.
 func (s coreHolder) file(ctx context.Context, tenant pdid.Id, b []byte, name, kind string) (*pdpb.Asset, error) {
 	up, _, err := s.assets.Upload(ctx, tenant, bytes.NewReader(b))
 	if err != nil {
@@ -404,7 +409,13 @@ func portrayed(v *app.Holder) bool {
 // that ended while it waited its turn to be rendered ([portrait.AtOnce]) said
 // nothing wrong: it is answered as any call that ran out of time is, and the
 // same image is taken the next time it is sent.
+//
+// And a crop that makes no rectangle is the request's fault too, at the field
+// of it that is wrong (`crop.left`, ...).
 func unrendered(err error) error {
+	if ce := (*portrait.CropError)(nil); errors.As(err, &ce) {
+		return pderr.Invalidf(ce.Field, "%s", ce.Why)
+	}
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 		return status.Errorf(status.FromContextError(err).Code(), "image: %s", err)
 	}

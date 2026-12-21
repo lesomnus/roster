@@ -174,54 +174,81 @@ type Carried struct {
 	// Roles is the roles `Portrait` was added to.
 	Roles int
 
-	// Forgotten is the people forgotten whose fields were cleared. Files is
-	// the files erased: theirs, and those of a picture the carry replaced or
-	// took away on a row that referred to one.
+	// Forgotten is the people forgotten whose fields were cleared -- the old
+	// ones, or the edits. Files is the files erased: theirs, and those of a
+	// picture the carry replaced or took away on a row that referred to one.
 	Forgotten int
 	Files     int
 
 	// Dropped is whether the old column was dropped: everything carried.
 	Dropped bool
+
+	// Images is the rows whose old picture fields were carried into the
+	// edits beside them (`edits.go`), and Unmeasured the files among them
+	// the store does not have, carried at a size not known.
+	Images     int
+	Unmeasured int
 }
 
-// Carry does on `p` what the package comment says, where the old column is
-// there, and nothing where it is not.
+// Carry does on `p` what the package comment says: what the old column holds
+// where it is there, and at every migration the old picture fields into the
+// edits beside them.
 func Carry(ctx context.Context, p Plane) (Carried, error) {
 	var out Carried
 
 	there, err := hasColumn(ctx, p.Db, p.Dialect)
-	if err != nil || !there {
+	if err != nil {
 		return out, err
 	}
 	ctx = bare.TrustAdmission(ctx)
 
-	if err := portraits(ctx, p, &out); err != nil {
+	if there {
+		if err := inline(ctx, p, &out); err != nil {
+			return out, err
+		}
+	}
+
+	// After the old column's carry, whatever it found: what it wrote into the
+	// old fields is carried on from them here, in the same migration.
+	if err := edits(ctx, p, &out); err != nil {
 		return out, err
 	}
-	if err := roles(ctx, p, &out); err != nil {
+	if err := forgottenEdits(ctx, p, &out); err != nil {
 		return out, err
 	}
-	if err := forgotten(ctx, p, &out); err != nil {
-		return out, err
+
+	return out, nil
+}
+
+// inline is the carry of the old column, which is there.
+func inline(ctx context.Context, p Plane, out *Carried) error {
+	if err := portraits(ctx, p, out); err != nil {
+		return err
+	}
+	if err := roles(ctx, p, out); err != nil {
+		return err
+	}
+	if err := forgotten(ctx, p, out); err != nil {
+		return err
 	}
 
 	// Everything carried is no value left in the column.
 	var n int
 	if err := p.Db.QueryRowContext(ctx, fmt.Sprintf(`SELECT count(*) FROM %s WHERE %s IS NOT NULL`, Table, Column)).Scan(&n); err != nil {
-		return out, fmt.Errorf("carry: what is left: %w", err)
+		return fmt.Errorf("carry: what is left: %w", err)
 	}
 	if n > 0 {
 		log.From(ctx).WarnContext(ctx, "carry: unfinished: a value that is not a picture keeps the old column, and the carry runs again at every migration, roles with it, until it is resolved",
 			slog.Int("left", n))
 
-		return out, nil
+		return nil
 	}
 	if _, err := p.Db.ExecContext(ctx, fmt.Sprintf(`ALTER TABLE %s DROP COLUMN %s`, Table, Column)); err != nil {
-		return out, fmt.Errorf("carry: the old column, all carried: %w", err)
+		return fmt.Errorf("carry: the old column, all carried: %w", err)
 	}
 	out.Dropped = true
 
-	return out, nil
+	return nil
 }
 
 // row is one row still to carry: its identifier as the driver handed it, and
@@ -314,7 +341,7 @@ func carry(ctx context.Context, p Plane, r row, out *Carried) error {
 		// column was emptied.
 		if !noPicture(v.PortraitSmall) || !noPicture(v.PortraitLarge) {
 			if err := write(ctx, p, who, CarriedPortrait, whyTaken, func(u *ent.HolderUpdateOne) *ent.HolderUpdateOne {
-				return u.SetPortraitSmall(&pdpb.Asset{}).SetPortraitLarge(&pdpb.Asset{})
+				return u.SetPortraitSmall(&pdpb.Asset{}).SetPortraitLarge(&pdpb.Asset{}).ClearPortraitImage()
 			}); err != nil {
 				return err
 			}
@@ -345,7 +372,7 @@ func carry(ctx context.Context, p Plane, r row, out *Carried) error {
 			return fmt.Errorf("carry: %s: %w", who, err)
 		}
 		if err := write(ctx, p, who, CarriedPortrait, whyPortrait, func(u *ent.HolderUpdateOne) *ent.HolderUpdateOne {
-			return u.SetPortraitSmall(kept).SetPortraitLarge(kept)
+			return u.SetPortraitSmall(kept).SetPortraitLarge(kept).ClearPortraitImage()
 		}); err != nil {
 			return err
 		}
@@ -361,13 +388,14 @@ func carry(ctx context.Context, p Plane, r row, out *Carried) error {
 	return nil
 }
 
-// letGo erases the files `v`'s fields referred to before it was written, but
+// letGo erases the files `v`'s portrait referred to before it was written --
+// the old fields, and the edit beside them, which the write cleared -- but
 // for `now`, which it refers to after: once the write is done, passing over a
 // digest another row still refers to. A failure fails nothing, and is said at
 // ERROR with the digests left, since nothing else takes them.
 func letGo(ctx context.Context, p Plane, v *ent.Holder, now string, out *Carried) {
 	var gone []string
-	for _, a := range []*pdpb.Asset{v.PortraitSmall, v.PortraitLarge} {
+	for _, a := range filesOf(v.PortraitSmall, v.PortraitLarge, v.PortraitImage) {
 		if d := a.GetRef().GetDigest(); d != "" && d != now && !slices.Contains(gone, d) {
 			gone = append(gone, d)
 		}

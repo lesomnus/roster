@@ -187,12 +187,22 @@ of its own, so seeing somebody's face is granted apart from reading their row
 that call over HTTP ([operating.md](operating.md) § *Pictures*).
 
 And a second picture, a wide one: `banner`, one file roster renders from
-whatever image `ChangeBanner` is handed, not cropped but made to fit within
-1536 by 512, a PNG where it has transparency or is a drawing and a JPEG where
+whatever image `ChangeBanner` is handed, not cropped unless a crop is sent,
+made to fit within 1536 by 512, a PNG where it has transparency or is a drawing and a JPEG where
 it is a photograph. What a person's page draws across its head, and what an
 app is drawn as where its name is lettered with its mark; the same field
 whoever the holder is. Read by `HolderService/Banner`, and at
 `/banners/{holder}` (#769).
+
+And each of the two kept so it can be cropped again (#780): `portrait_image`
+and `banner_image`, each a `payday.EditableImage` -- the **original** roster
+was handed, upright and within 1 MiB, the **crop** it rendered of it, and the
+**variants** it rendered, each a file with its width and height. `Portray`
+and `ChangeBanner` take a `crop` beside the image, or a crop alone to crop
+the original again; the row says the original's digest and size, and
+`HolderService/Original` answers its bytes. The fields above are written
+from the variants in the same write, the same files, and are what is read
+until the second part of #780 ([operating.md](operating.md) § *Pictures*).
 
 And what a person says of themselves beside their name: `profile.time_zone`,
 where they are in the day, as the time zone database names it (`Asia/Seoul`);

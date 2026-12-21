@@ -2030,14 +2030,17 @@ WebP, at most 2 MiB and 2048 pixels a side, read from its header before
 anything is decoded, and rendered in the same turns, so a process renders two
 images at once of either kind. What is kept is one file:
 
-- **Not cropped.** It is made to fit within 1536 pixels across and 512 down,
-  its shape kept -- scaled by the smaller of the two that would fit each side,
-  as it is seen once its orientation tag is honoured -- and one that already
-  fits is kept at its own size. Cropping is the drawing page's.
+- **Not cropped unless asked.** It is made to fit within 1536 pixels across
+  and 512 down, its shape kept -- scaled by the smaller of the two that would
+  fit each side, as it is seen once its orientation tag is honoured -- and one
+  that already fits is kept at its own size. Sent with a crop (below), it is
+  the rectangle the crop keeps, made to fit the same way.
 - **A PNG or a JPEG**, decided on the image at the size it is kept. With any
   transparency, a PNG, its transparency kept as it was; over 1 MiB that way,
   it is refused, `InvalidArgument`, saying what it weighs and to send it
-  smaller or without transparency. With none, a PNG where that is no more than
+  smaller or without transparency. It is made from the original roster keeps
+  (below), which is within 1 MiB, so it is a crop -- a turn's transparent
+  corners -- that comes to that. With none, a PNG where that is no more than
   256 KiB -- a drawing, a logo and its lettering -- and a JPEG at 80
   otherwise -- a photograph. Nothing kept is over 1 MiB.
 
@@ -2064,6 +2067,66 @@ replaced or taken away is erased where it is written, as a picture is, and a
 write refused lets go what it claimed; `ChangeBanner` touches neither the
 portrait nor `profile.picture`, and neither `Portray` nor `Update` touches the
 banner. Forgetting somebody clears it and erases its file with the portrait's.
+
+**Each is kept so it can be cropped again** (#780). Beside the fields above,
+the row has `portrait_image` and `banner_image`, each a `payday.EditableImage`
+([entity.md](entity.md)): the **original** roster was handed, the **crop** it
+rendered of it, and the **variants** it rendered -- the portrait's two sizes,
+the banner's one -- each a file and its width and height. The crop is what
+roster rendered, so a page that offers to crop again starts where the
+picture is. The original is the image upright, its orientation drawn into its
+pixels and none of the file's metadata kept -- no EXIF, no place it was taken
+-- re-encoded as a banner is (a PNG with any transparency, a PNG within
+256 KiB, a JPEG at 80 otherwise) and **at most 1 MiB**: one heavier is made
+smaller, three quarters a side at a time, until it is within it. It is
+`original.png` or `original.jpg` in the same store; a variant that is the same
+bytes is the same file. The fields a picture was before are written in the
+same write and refer to the same files as the variants: `portrait_small` the
+128 (or the one), `portrait_large` the 512 (or the one), `banner` the banner's.
+They are what `Portrait`, `Banner` and the pages read until the second part of
+#780.
+
+`Portray` and `ChangeBanner` each take a `crop` (a `payday.ImageCrop`: the
+fraction cut from each edge, and a turn in degrees clockwise about what the
+four keep; outside the image is transparent, white in a portrait), and a
+write goes one of four ways:
+
+| `image` | `crop` | what is written |
+| --- | --- | --- |
+| sent | none, or all zero | the image, as above, and its original; a portrait's crop the centred square, or none where it is square, a banner's none |
+| sent | sent | the same, of that crop; a portrait is the largest centred square of it, and the crop written is that square's |
+| none | sent, even all zero | a new crop of the original the row has: read from the store and rendered again, the original written back as it was, the variants replaced |
+| none | none | the picture taken away: an empty edit, and the old fields as no picture |
+
+A crop that keeps no rectangle -- an edge cut by less than nothing, two that
+meet, less than a pixel left -- is refused, `InvalidArgument`, at its field
+(`crop.left`, `crop.right`, …), before anything is read. A new crop of a
+picture with no original -- none, or one kept before originals were -- is
+`FailedPrecondition`, `image: there is no original of it to crop: send the
+image`; so is one whose original the store does not have, which is said at
+WARN. Files go as they went: what the row referred to before the write and
+does not after is erased once it is written -- an original a new crop keeps
+is still referred to -- and a write refused lets go of what it claimed, which
+is never the original the row had. `Fill` keeps a picture a directory gave
+with its original, as `Portray` with no crop.
+
+**Who reads the original.** The row says the original's digest, width and
+height, and not its pixels; `HolderService/Original` answers them, naming
+`picture` -- `HOLDER_PICTURE_PORTRAIT` or `HOLDER_PICTURE_BANNER`. It is asked
+by its own name, as `Banner` is: a role that names `Portrait` and `Banner` is
+not answered it, `HolderService/*` is, and everybody may read their own by
+`self-service` -- a tenant made from this build on. **A tenant an earlier build
+made has `self-service` without it**, as it had it without the banner's two,
+and for the same reason no migration adds it:
+
+```sh
+roster --as admin role widen @newco/self-service '{"methods":["/roster.HolderService/Original"]}'
+```
+
+It is `NotFound`, `they have no original of it`, for somebody whose picture
+has none, on the access record as any read of a person, and has no address
+over HTTP. `roster holder original` asks it; `holder portray` and `holder
+change-banner` take the crop as a field of their request.
 
 **Where a page draws it.** The admin console and the user console draw a
 holder's banner on their page, in the profile above its header, and the
@@ -2108,9 +2171,30 @@ container -- and says it on that process's stderr, each line naming the plane:
   banner has the fields cleared, and the files are erased once that is
   written.
 
+**From a build that kept no originals**, at every migration, after the carry
+above where it runs (so one migration from a build that kept the picture on
+the row carries it twice, to files and then to edits):
+
+- **Every picture is carried into an edit.** A row with no
+  `portrait_image` whose `portrait_small` or `portrait_large` refers to a file
+  gets one: its variants the files those refer to, each once, by width, each
+  at the size its file's header says; no original and no crop -- so a new crop
+  of it asks for the image again. Where they refer to nothing, an empty edit,
+  not none, so the row is not met again. The same for `banner_image` from
+  `banner`. No file is written, moved or erased. A file the store does not
+  have is carried at width and height zero, not known, and said at WARN with
+  the person and the digest.
+- **Somebody forgotten keeps no edit**: a forgotten row whose edits refer to
+  any file has them cleared, and the files erased once that is written.
+
+The old fields are read as columns, not as this build's fields, so the build
+that drops them changes nothing here; a migration run again finds nothing.
+The log line of a migration says the pictures carried (`images`) and how many
+files were not measured (`unmeasured`).
+
 Each row it changes is written and recorded on the trail in one transaction,
 as an act of the migration's own (`roster.migrate.portrait`,
-`roster.migrate.role`, `roster.migrate.forgotten`) with the reason it was
+`roster.migrate.role`, `roster.migrate.forgotten`, `roster.migrate.image`) with the reason it was
 made: one line of the trail a row, and the row's seal with it, so `roster
 trail rows` finds nothing it changed that differs. The old column is no field
 of this build's: it is emptied after the row's new fields are written, and a
@@ -2189,7 +2273,7 @@ account app draw a larger image to 2048 pixels on its longer side, the way up th
 person sees it, and send that. Rendering is the serving process's memory for as long as it
 takes -- the image decoded whole -- and what a file weighs says little of that:
 the largest image there is costs up to 85 MiB for a second or two, as twenty-five
-kibibytes of progressive JPEG. So a process renders **two at once**, and a call
+kibibytes of progressive JPEG, turned and cropped, its original kept. So a process renders **two at once**, and a call
 beyond those waits its turn for as long as the call lasts; one that ends waiting
 is answered as a call that ran out of time is, and the next sign-in, or the next
 try, sends the image again. About 170 MiB is the most pictures take of a process,
@@ -3191,7 +3275,8 @@ name is. These are all of them, and the row each line is about is the one its
 | `roster.host.release` | a proof of a name another tenant holds (`HostService/Add`), which takes it from them | the host that held it, on its own tenant's trail |
 | `roster.hostproof.expire` | the claims' sweep, of a claim to a name past `date_expired` | the host proof (`HostProof`) |
 | `roster.link.expire` | the sweep of links, of one past `date_expired` | the link |
-| `roster.migrate.forgotten` | the migration from a build that kept pictures on the row ([Pictures](#pictures)): somebody forgotten whose row still referred to a picture, both fields cleared | the person |
+| `roster.migrate.forgotten` | the migration from a build that kept pictures on the row ([Pictures](#pictures)): somebody forgotten whose row still referred to a picture, both fields cleared; and, at every migration, somebody forgotten whose edits still referred to a file, the edits cleared | the person |
+| `roster.migrate.image` | every migration ([Pictures](#pictures)): a picture an earlier build kept with no original carried into an edit of its variants | the person |
 | `roster.migrate.portrait` | the same migration: a picture carried into the store, or one taken away written as none | the person |
 | `roster.migrate.role` | the same migration: a role that named `HolderService/Get` or `/List` given `HolderService/Portrait` | the role |
 | `roster.session.end` | a sign-out at roster's own door | the session |

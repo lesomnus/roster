@@ -59,6 +59,10 @@ type Holder struct {
 	PortraitLarge *pdpb.Asset `json:"portrait_large,omitempty"`
 	// Banner holds the value of the "banner" field.
 	Banner *pdpb.Asset `json:"banner,omitempty"`
+	// PortraitImage holds the value of the "portrait_image" field.
+	PortraitImage *pdpb.EditableImage `json:"portrait_image,omitempty"`
+	// BannerImage holds the value of the "banner_image" field.
+	BannerImage *pdpb.EditableImage `json:"banner_image,omitempty"`
 	// TenantId holds the value of the "tenant_id" field.
 	TenantId uuid.UUID `json:"tenant_id,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -112,6 +116,10 @@ func (*Holder) scanValues(columns []string) ([]any, error) {
 			values[i] = entholder.ValueScanner.PortraitLarge.ScanValue()
 		case entholder.FieldBanner:
 			values[i] = entholder.ValueScanner.Banner.ScanValue()
+		case entholder.FieldPortraitImage:
+			values[i] = entholder.ValueScanner.PortraitImage.ScanValue()
+		case entholder.FieldBannerImage:
+			values[i] = entholder.ValueScanner.BannerImage.ScanValue()
 		default:
 			values[i] = new(sql.UnknownType)
 		}
@@ -249,6 +257,18 @@ func (_m *Holder) assignValues(columns []string, values []any) error {
 			} else {
 				_m.Banner = value
 			}
+		case entholder.FieldPortraitImage:
+			if value, err := entholder.ValueScanner.PortraitImage.FromValue(values[i]); err != nil {
+				return err
+			} else {
+				_m.PortraitImage = value
+			}
+		case entholder.FieldBannerImage:
+			if value, err := entholder.ValueScanner.BannerImage.FromValue(values[i]); err != nil {
+				return err
+			} else {
+				_m.BannerImage = value
+			}
 		case entholder.FieldTenantId:
 			if value, ok := values[i].(*uuid.UUID); !ok {
 				return fmt.Errorf("unexpected type %T for field tenant_id", values[i])
@@ -361,6 +381,12 @@ func (_m *Holder) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("banner=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Banner))
+	builder.WriteString(", ")
+	builder.WriteString("portrait_image=")
+	builder.WriteString(fmt.Sprintf("%v", _m.PortraitImage))
+	builder.WriteString(", ")
+	builder.WriteString("banner_image=")
+	builder.WriteString(fmt.Sprintf("%v", _m.BannerImage))
 	builder.WriteString(", ")
 	builder.WriteString("tenant_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TenantId))

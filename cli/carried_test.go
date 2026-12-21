@@ -201,6 +201,14 @@ func TestAMigrationCarriesWhatAnEarlierBuildStored(t *testing.T) {
 	small, large := pictureOf(t, s, people["alice"])
 	x.Equal(alice, small, "the 128 is not what the old column held")
 	x.Equal(alice, large, "a carried picture's 512 is its 128 until they choose again")
+	// And carried on, in the same migration, into the edit beside the two:
+	// its one file, at the size it is, and no original (`edits.go`).
+	edit := get("alice").GetPortraitImage()
+	x.Len(edit.GetVariants(), 1, "the picture carried out of the old column is not carried into its edit")
+	x.Equal(get("alice").GetPortraitSmall().GetRef().GetDigest(), edit.GetVariants()[0].GetFile().GetRef().GetDigest())
+	x.Equal([]uint32{128, 128}, []uint32{edit.GetVariants()[0].GetWidth(), edit.GetVariants()[0].GetHeight()})
+	x.False(edit.HasOriginal())
+	x.True(get("bob").HasPortraitImage() && len(get("bob").GetPortraitImage().GetVariants()) == 0, "bob's picture taken away is not an empty edit")
 	small, large = pictureOf(t, s, people["erin"])
 	x.Equal(erin, small, "the largest rendition is not the one carried")
 	x.Equal(erin, large)

@@ -12,7 +12,6 @@ import (
 
 	"github.com/lesomnus/payday/access"
 	"github.com/lesomnus/payday/pdid"
-	"github.com/lesomnus/payday/pdpb"
 
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/portrait"
@@ -35,17 +34,24 @@ var bannerNames = map[string]string{
 	portrait.BannerJPEG: "banner.jpg",
 }
 
-// ChangeBanner keeps an image as somebody's banner, rendered, or takes their
-// banner away; `holder_svc.ext.proto` says why it is a method of its own.
+// ChangeBanner keeps an image as somebody's banner, rendered, renders a new
+// crop of the original they have, or takes their banner away (`edit.go` says
+// which, by what is sent); `holder_svc.ext.proto` says why it is a method of
+// its own.
 //
 // The caller's version is the one written under, as `Portray` takes it.
 func (s coreHolder) ChangeBanner(ctx context.Context, req *app.HolderChangeBannerRequest) (*app.Holder, error) {
+	crop, err := cropOf(req.HasCrop(), req.GetCrop())
+	if err != nil {
+		return nil, err
+	}
 	v, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{
 		Ref: req.GetRef(),
 		Select: app.HolderSelect_builder{
-			Tenant: app.TenantSelect_builder{}.Build(),
-			Labels: z.Ptr(true),
-			Banner: z.Ptr(true),
+			Tenant:      app.TenantSelect_builder{}.Build(),
+			Labels:      z.Ptr(true),
+			Banner:      z.Ptr(true),
+			BannerImage: z.Ptr(true),
 		}.Build(),
 	}.Build())
 	if err != nil {
@@ -58,33 +64,44 @@ func (s coreHolder) ChangeBanner(ctx context.Context, req *app.HolderChangeBanne
 	// Written under the caller's version, so a write that lands is one on
 	// the row as `v` read it, and what it referred to is what `v` says.
 	patch := app.HolderPatchRequest_builder{Ref: req.GetRef(), DateUpdated: req.GetDateUpdated()}
-	if len(req.GetImage()) == 0 {
-		patch.Banner = none()
-	} else {
-		rendered, err := portrait.RenderBanner(ctx, req.GetImage())
+	var e *edited
+	switch {
+	case len(req.GetImage()) > 0:
+		rendered, err := portrait.RenderBannerCrop(ctx, req.GetImage(), crop)
 		if err != nil {
 			return nil, unrendered(err)
 		}
-		if s.assets == nil {
-			return nil, errNoFiles
+		if e, err = s.bannerEdit(ctx, v, rendered, nil); err != nil {
+			return nil, err
 		}
-		tenant, err := pdid.From(v.GetTenant().GetId())
+	case req.HasCrop():
+		b, had, err := s.originalOf(ctx, v, ofBanner, v.GetBannerImage())
 		if err != nil {
 			return nil, err
 		}
-		kept, err := s.file(ctx, tenant, rendered.Image, bannerNames[rendered.MediaType], rendered.MediaType)
+		rendered, err := portrait.RenderBannerKept(ctx, b, crop)
 		if err != nil {
+			return nil, rerendered(ctx, v, ofBanner, err)
+		}
+		if e, err = s.bannerEdit(ctx, v, rendered, had); err != nil {
 			return nil, err
 		}
-		patch.Banner = kept
+	default:
+		e = takenAway()
+	}
+	patch.BannerImage = e.image
+	patch.Banner = none()
+	if len(e.variants) > 0 {
+		// The old field is the variant's file again.
+		patch.Banner = e.variants[0]
 	}
 
 	out, err := versioned(s.HolderServiceServer.Patch(ctx, patch.Build()))
 	if err != nil {
-		s.unwritten(ctx, v, ofBanner, patch.Banner)
+		s.unwritten(ctx, v, ofBanner, e.claimed...)
 		return nil, err
 	}
-	s.letGo(ctx, v, ofBanner, []*pdpb.Asset{v.GetBanner()}, patch.Banner)
+	s.letGo(ctx, v, ofBanner, filesOf(v.GetBanner(), v.GetBannerImage()), filesOf(patch.Banner, patch.BannerImage)...)
 
 	return out, nil
 }

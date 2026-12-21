@@ -212,6 +212,12 @@ func (st HolderServiceServer) create(ctx context.Context, req *rstr.HolderAddReq
 	if req.HasBanner() {
 		q.SetBanner(req.GetBanner())
 	}
+	if req.HasPortraitImage() {
+		q.SetPortraitImage(req.GetPortraitImage())
+	}
+	if req.HasBannerImage() {
+		q.SetBannerImage(req.GetBannerImage())
+	}
 	return q, ds, nil
 }
 
@@ -395,6 +401,12 @@ func HolderSelectedFields(m *rstr.HolderSelect) []string {
 	if m.GetBanner() {
 		vs = append(vs, entHolder.FieldBanner)
 	}
+	if m.GetPortraitImage() {
+		vs = append(vs, entHolder.FieldPortraitImage)
+	}
+	if m.GetBannerImage() {
+		vs = append(vs, entHolder.FieldBannerImage)
+	}
 
 	return vs
 }
@@ -485,7 +497,7 @@ func HolderGetKey(ctx context.Context, db *ent.Client, ref *rstr.HolderRef) (uui
 var holderOrmEntity = ormpatch.MustEntityOf(rstr.File_roster_payday_holder_proto, "Holder")
 
 var holderPatchColumns = entpatch.Columns{
-	1: entHolder.FieldId, 2: entHolder.TenantColumn, 4: entHolder.FieldAlias, 5: entHolder.FieldName, 6: entHolder.FieldDesc, 7: entHolder.FieldLabels, 13: entHolder.FieldDateUpdated, 14: entHolder.FieldDateErased, 15: entHolder.FieldDateCreated, 9: entHolder.FieldProfile, 10: entHolder.FieldData, 11: entHolder.FieldDateInvalidated, 12: entHolder.FieldDateDisabled, 20: entHolder.FieldDirectoryStanding, 17: entHolder.FieldDirectorySubject, 18: entHolder.FieldDirectoryAddress, 19: entHolder.FieldDirectoryName, 21: entHolder.FieldPortraitSmall, 22: entHolder.FieldPortraitLarge, 23: entHolder.FieldBanner}
+	1: entHolder.FieldId, 2: entHolder.TenantColumn, 4: entHolder.FieldAlias, 5: entHolder.FieldName, 6: entHolder.FieldDesc, 7: entHolder.FieldLabels, 13: entHolder.FieldDateUpdated, 14: entHolder.FieldDateErased, 15: entHolder.FieldDateCreated, 9: entHolder.FieldProfile, 10: entHolder.FieldData, 11: entHolder.FieldDateInvalidated, 12: entHolder.FieldDateDisabled, 20: entHolder.FieldDirectoryStanding, 17: entHolder.FieldDirectorySubject, 18: entHolder.FieldDirectoryAddress, 19: entHolder.FieldDirectoryName, 21: entHolder.FieldPortraitSmall, 22: entHolder.FieldPortraitLarge, 23: entHolder.FieldBanner, 24: entHolder.FieldPortraitImage, 25: entHolder.FieldBannerImage}
 
 func (s HolderServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.HolderRef) (uuid.UUID, error) {
 	if ref.HasId() {

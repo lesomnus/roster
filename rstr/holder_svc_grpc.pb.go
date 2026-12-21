@@ -41,6 +41,7 @@ const (
 	HolderService_Portrait_FullMethodName     = "/roster.HolderService/Portrait"
 	HolderService_ChangeBanner_FullMethodName = "/roster.HolderService/ChangeBanner"
 	HolderService_Banner_FullMethodName       = "/roster.HolderService/Banner"
+	HolderService_Original_FullMethodName     = "/roster.HolderService/Original"
 	HolderService_Provision_FullMethodName    = "/roster.HolderService/Provision"
 	HolderService_Deactivate_FullMethodName   = "/roster.HolderService/Deactivate"
 	HolderService_Activate_FullMethodName     = "/roster.HolderService/Activate"
@@ -301,6 +302,13 @@ type HolderServiceClient interface {
 	// it is this image a URL saying where some other picture is describes
 	// somebody else's. So this writes the profile's `picture` empty, and takes
 	// the version it was read under, as `Update` does.
+	//
+	// # What it keeps
+	//
+	// The image it is handed as the original, and the square it renders of it
+	// with the crop that square is (`Holder.portrait_image`); and the same
+	// files in `portrait_small` and `portrait_large`. Sent a `crop` and no
+	// image, it renders that crop of the original the row has.
 	Portray(ctx context.Context, in *HolderPortrayRequest, opts ...grpc.CallOption) (*Holder, error)
 	// Portrait answers somebody's picture: the JPEG of the size asked for,
 	// roster's own rendering of it.
@@ -343,13 +351,19 @@ type HolderServiceClient interface {
 	// # What it keeps
 	//
 	// The image is held to what `Portray` holds one to, and rendered in the
-	// same turns. What is kept is not cropped: it is made to fit within 1536
+	// same turns. What is kept is not cropped unless a `crop` is sent: it, or
+	// the rectangle the crop names, is made to fit within 1536
 	// pixels across and 512 down, its shape kept, and one that already fits is
 	// kept at its own size. An image with any transparency is kept as a PNG; one
 	// with none as a PNG where that is no more than 256 KiB, and as a JPEG
 	// otherwise. Nothing kept is over 1 MiB, and an image whose transparency
 	// would make it more is refused, saying so. An empty image takes the banner
 	// away. Written under the version the caller read, as `Portray` is.
+	//
+	// The image handed over is kept as the original, and what is rendered is
+	// of the crop sent, or of the whole image (`Holder.banner_image`); the
+	// same file is `banner`. Sent a `crop` and no image, it renders that crop
+	// of the original the row has.
 	ChangeBanner(ctx context.Context, in *HolderChangeBannerRequest, opts ...grpc.CallOption) (*Holder, error)
 	// Banner answers somebody's banner: the image roster kept, and what it is.
 	//
@@ -370,6 +384,28 @@ type HolderServiceClient interface {
 	// `control.http`, is this call's second transport, as `/portraits/` is
 	// `Portrait`'s.
 	Banner(ctx context.Context, in *HolderBannerRequest, opts ...grpc.CallOption) (*HolderBannerResponse, error)
+	// Original answers the image one of somebody's pictures was made from: the
+	// original `Portray` or `ChangeBanner` kept (`Holder.portrait_image`,
+	// `banner_image`), so that an editor opens it where the last edit left it.
+	//
+	// # Why it is not `Portrait` nor `Banner`
+	//
+	// The original has what the crop cut away, so seeing somebody's picture is
+	// not seeing it, and it is asked by its own name. A role that lets
+	// somebody edit pictures names `HolderService/Original`; `HolderService/*`
+	// has it; and it is among what a person may do about themselves
+	// (`self-service`). A role that names `Portrait` and `Banner` and not this
+	// shows the pictures and not what they were cut from. The row says the
+	// original's digest, its size and the crop to whoever reads the row, which
+	// is that something was cut and not what: roster serves no file by its
+	// digest, only by its methods.
+	//
+	// Whose it answers is `Get`'s answer, through the wall, as `Portrait`'s
+	// is. A picture with no original -- none kept, or kept before originals
+	// were -- is `NotFound`, and so is one whose file the store has lost,
+	// which the log says at WARN. No route serves it: no page draws it in a
+	// list, and an editor asks for it by this call.
+	Original(ctx context.Context, in *HolderOriginalRequest, opts ...grpc.CallOption) (*HolderOriginalResponse, error)
 	// Provision makes somebody a directory says exists: the person, their
 	// identity at the connection that directory provisions through, and their
 	// address -- in one write, or none of it.
@@ -730,6 +766,16 @@ func (c *holderServiceClient) Banner(ctx context.Context, in *HolderBannerReques
 	return out, nil
 }
 
+func (c *holderServiceClient) Original(ctx context.Context, in *HolderOriginalRequest, opts ...grpc.CallOption) (*HolderOriginalResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HolderOriginalResponse)
+	err := c.cc.Invoke(ctx, HolderService_Original_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *holderServiceClient) Provision(ctx context.Context, in *HolderProvisionRequest, opts ...grpc.CallOption) (*Holder, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Holder)
@@ -1033,6 +1079,13 @@ type HolderServiceServer interface {
 	// it is this image a URL saying where some other picture is describes
 	// somebody else's. So this writes the profile's `picture` empty, and takes
 	// the version it was read under, as `Update` does.
+	//
+	// # What it keeps
+	//
+	// The image it is handed as the original, and the square it renders of it
+	// with the crop that square is (`Holder.portrait_image`); and the same
+	// files in `portrait_small` and `portrait_large`. Sent a `crop` and no
+	// image, it renders that crop of the original the row has.
 	Portray(context.Context, *HolderPortrayRequest) (*Holder, error)
 	// Portrait answers somebody's picture: the JPEG of the size asked for,
 	// roster's own rendering of it.
@@ -1075,13 +1128,19 @@ type HolderServiceServer interface {
 	// # What it keeps
 	//
 	// The image is held to what `Portray` holds one to, and rendered in the
-	// same turns. What is kept is not cropped: it is made to fit within 1536
+	// same turns. What is kept is not cropped unless a `crop` is sent: it, or
+	// the rectangle the crop names, is made to fit within 1536
 	// pixels across and 512 down, its shape kept, and one that already fits is
 	// kept at its own size. An image with any transparency is kept as a PNG; one
 	// with none as a PNG where that is no more than 256 KiB, and as a JPEG
 	// otherwise. Nothing kept is over 1 MiB, and an image whose transparency
 	// would make it more is refused, saying so. An empty image takes the banner
 	// away. Written under the version the caller read, as `Portray` is.
+	//
+	// The image handed over is kept as the original, and what is rendered is
+	// of the crop sent, or of the whole image (`Holder.banner_image`); the
+	// same file is `banner`. Sent a `crop` and no image, it renders that crop
+	// of the original the row has.
 	ChangeBanner(context.Context, *HolderChangeBannerRequest) (*Holder, error)
 	// Banner answers somebody's banner: the image roster kept, and what it is.
 	//
@@ -1102,6 +1161,28 @@ type HolderServiceServer interface {
 	// `control.http`, is this call's second transport, as `/portraits/` is
 	// `Portrait`'s.
 	Banner(context.Context, *HolderBannerRequest) (*HolderBannerResponse, error)
+	// Original answers the image one of somebody's pictures was made from: the
+	// original `Portray` or `ChangeBanner` kept (`Holder.portrait_image`,
+	// `banner_image`), so that an editor opens it where the last edit left it.
+	//
+	// # Why it is not `Portrait` nor `Banner`
+	//
+	// The original has what the crop cut away, so seeing somebody's picture is
+	// not seeing it, and it is asked by its own name. A role that lets
+	// somebody edit pictures names `HolderService/Original`; `HolderService/*`
+	// has it; and it is among what a person may do about themselves
+	// (`self-service`). A role that names `Portrait` and `Banner` and not this
+	// shows the pictures and not what they were cut from. The row says the
+	// original's digest, its size and the crop to whoever reads the row, which
+	// is that something was cut and not what: roster serves no file by its
+	// digest, only by its methods.
+	//
+	// Whose it answers is `Get`'s answer, through the wall, as `Portrait`'s
+	// is. A picture with no original -- none kept, or kept before originals
+	// were -- is `NotFound`, and so is one whose file the store has lost,
+	// which the log says at WARN. No route serves it: no page draws it in a
+	// list, and an editor asks for it by this call.
+	Original(context.Context, *HolderOriginalRequest) (*HolderOriginalResponse, error)
 	// Provision makes somebody a directory says exists: the person, their
 	// identity at the connection that directory provisions through, and their
 	// address -- in one write, or none of it.
@@ -1298,6 +1379,9 @@ func (UnimplementedHolderServiceServer) ChangeBanner(context.Context, *HolderCha
 }
 func (UnimplementedHolderServiceServer) Banner(context.Context, *HolderBannerRequest) (*HolderBannerResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Banner not implemented")
+}
+func (UnimplementedHolderServiceServer) Original(context.Context, *HolderOriginalRequest) (*HolderOriginalResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Original not implemented")
 }
 func (UnimplementedHolderServiceServer) Provision(context.Context, *HolderProvisionRequest) (*Holder, error) {
 	return nil, status.Error(codes.Unimplemented, "method Provision not implemented")
@@ -1724,6 +1808,24 @@ func _HolderService_Banner_Handler(srv interface{}, ctx context.Context, dec fun
 	return interceptor(ctx, in, info, handler)
 }
 
+func _HolderService_Original_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HolderOriginalRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HolderServiceServer).Original(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HolderService_Original_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HolderServiceServer).Original(ctx, req.(*HolderOriginalRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _HolderService_Provision_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(HolderProvisionRequest)
 	if err := dec(in); err != nil {
@@ -1904,6 +2006,10 @@ var HolderService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Banner",
 			Handler:    _HolderService_Banner_Handler,
+		},
+		{
+			MethodName: "Original",
+			Handler:    _HolderService_Original_Handler,
 		},
 		{
 			MethodName: "Provision",

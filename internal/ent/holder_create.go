@@ -191,6 +191,18 @@ func (_c *HolderCreate) SetBanner(v *pdpb.Asset) *HolderCreate {
 	return _c
 }
 
+// SetPortraitImage sets the "portrait_image" field.
+func (_c *HolderCreate) SetPortraitImage(v *pdpb.EditableImage) *HolderCreate {
+	_c.mutation.SetPortraitImage(v)
+	return _c
+}
+
+// SetBannerImage sets the "banner_image" field.
+func (_c *HolderCreate) SetBannerImage(v *pdpb.EditableImage) *HolderCreate {
+	_c.mutation.SetBannerImage(v)
+	return _c
+}
+
 // SetTenantId sets the "tenant_id" field.
 func (_c *HolderCreate) SetTenantId(v uuid.UUID) *HolderCreate {
 	_c.mutation.SetTenantId(v)
@@ -426,6 +438,28 @@ func (_c *HolderCreate) createSpec() (*Holder, *sqlgraph.CreateSpec, error) {
 		}
 		_spec.SetField(entholder.FieldBanner, field.TypeJson, vv)
 		_node.Banner = value
+	}
+	if value, ok := _c.mutation.PortraitImage(); ok {
+		vv, err := entholder.ValueScanner.PortraitImage.Value(value)
+		if err != nil {
+			return nil, nil, err
+		}
+		if vv, err = field.JsonValue(vv); err != nil {
+			return nil, nil, err
+		}
+		_spec.SetField(entholder.FieldPortraitImage, field.TypeJson, vv)
+		_node.PortraitImage = value
+	}
+	if value, ok := _c.mutation.BannerImage(); ok {
+		vv, err := entholder.ValueScanner.BannerImage.Value(value)
+		if err != nil {
+			return nil, nil, err
+		}
+		if vv, err = field.JsonValue(vv); err != nil {
+			return nil, nil, err
+		}
+		_spec.SetField(entholder.FieldBannerImage, field.TypeJson, vv)
+		_node.BannerImage = value
 	}
 	if nodes := _c.mutation.TenantIds(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

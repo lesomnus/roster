@@ -60,11 +60,11 @@ import (
 	"github.com/lesomnus/otx/log"
 	"github.com/protobuf-orm/ent/dialect"
 	"github.com/protobuf-orm/ent/dialect/sql"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/lesomnus/payday/asset"
 	"github.com/lesomnus/payday/audit"
 	"github.com/lesomnus/payday/pdid"
-	"github.com/lesomnus/payday/pdpb"
 	"github.com/lesomnus/payday/spin"
 	"github.com/lesomnus/payday/trail"
 
@@ -330,10 +330,11 @@ func forget(ctx context.Context, db *ent.Client, files *asset.Store, who pdid.Id
 	// being destroyed.
 	//
 	// Every column the schema declares personal, in the one update: the six a
-	// holder had when this was written, and their picture, their banner and
-	// what their directory called them, which came later and stayed on the row
-	// until somebody read one (#279). The pictures' files are erased once this
-	// commits, below. `TestSomebodyForgottenIsABlankRow` holds the
+	// holder had when this was written, and their picture, their banner --
+	// the old fields and the edits beside them, originals and all (#780) --
+	// and what their directory called them, which came later and stayed on
+	// the row until somebody read one (#279). The pictures' files are erased
+	// once this commits, below. `TestSomebodyForgottenIsABlankRow` holds the
 	// list to the schema, so the next column declared personal is cleared here
 	// or fails there. Its moments as the database keeps them
 	// (`internal/moment`), as the generated store writes its own.
@@ -348,6 +349,8 @@ func forget(ctx context.Context, db *ent.Client, files *asset.Store, who pdid.Id
 		ClearPortraitSmall().
 		ClearPortraitLarge().
 		ClearBanner().
+		ClearPortraitImage().
+		ClearBannerImage().
 		ClearDirectorySubject().
 		ClearDirectoryAddress().
 		ClearDirectoryName().
@@ -657,8 +660,9 @@ type person struct {
 	DirectoryAddress *string
 	DirectoryName    *string
 
-	// The digests their pictures refer to -- the portrait's two fields and
-	// the banner -- which a forget erases once it has committed.
+	// The digests their pictures refer to -- the portrait's two fields, the
+	// banner, and every file of the two edits beside them, the originals
+	// among them -- which a forget erases once it has committed.
 	Pictures []string
 }
 
@@ -674,15 +678,19 @@ func read(ctx context.Context, q *ent.HolderQuery) (person, error) {
 		holder.FieldPortraitSmall,
 		holder.FieldPortraitLarge,
 		holder.FieldBanner,
+		holder.FieldPortraitImage,
+		holder.FieldBannerImage,
 	).Only(ctx)
 	if err != nil {
 		return person{}, err
 	}
 
 	var portraits []string
-	for _, a := range []*pdpb.Asset{v.PortraitSmall, v.PortraitLarge, v.Banner} {
-		if d := a.GetRef().GetDigest(); d != "" && !slices.Contains(portraits, d) {
-			portraits = append(portraits, d)
+	for _, m := range []proto.Message{v.PortraitSmall, v.PortraitLarge, v.Banner, v.PortraitImage, v.BannerImage} {
+		for a := range asset.Within(m) {
+			if d := a.GetRef().GetDigest(); d != "" && !slices.Contains(portraits, d) {
+				portraits = append(portraits, d)
+			}
 		}
 	}
 

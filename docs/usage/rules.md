@@ -380,9 +380,9 @@ three listeners `/portraits/` is on ([operating.md](../operating.md) § *Picture
 
 | | written in | held to it by |
 | --- | --- | --- |
-| An image that fits within 1536 by 512 is kept at its own size, pixel for pixel; a larger one is made to fit, its shape kept, and none is cropped: the four corners kept are the four corners sent | `server/portrait/banner.go` | `TestABannerThatFitsIsKeptAtItsOwnSize` · `TestABannerFitsTheBoxWithItsShapeKept` |
+| An image that fits within 1536 by 512 is kept at its own size, pixel for pixel; a larger one is made to fit, its shape kept, and none sent without a crop is cropped: the four corners kept are the four corners sent | `server/portrait/banner.go` | `TestABannerThatFitsIsKeptAtItsOwnSize` · `TestABannerFitsTheBoxWithItsShapeKept` |
 | It is turned the way up it is seen, all eight orientations of an image that is not square, and fitted to the box as it is seen | `server/portrait/banner.go`, `server/portrait/orient.go` | `TestABannerIsTurnedTheWayUpItIsSeen` |
-| An image with any transparency is a PNG, its transparency kept as it was; one over 1 MiB that way is refused, saying what it weighs, what the most is, and to send it smaller or without transparency | `server/portrait/banner.go` | `TestATransparentBannerIsAPNGAndKeepsItsTransparency` · `TestATransparentBannerTooHeavyToKeepIsRefused` |
+| An image with any transparency is a PNG, its transparency kept as it was; one over 1 MiB that way is refused, saying what it weighs, what the most is, and to send it smaller or without transparency -- which, made from an original kept within 1 MiB, is a crop's doing; one too heavy as it was sent is kept smaller with its original | `server/portrait/banner.go` | `TestATransparentBannerIsAPNGAndKeepsItsTransparency` · `TestATransparentBannerTooHeavyToKeepIsRefused` · `TestATransparentBannerTooHeavyAsSentIsKeptSmaller` |
 | With none, a PNG where that is no more than 256 KiB and a JPEG at 80 otherwise; a GIF is its first frame | `server/portrait/banner.go` | `TestADrawingIsKeptWithoutLossAndAPhotographIsNot` · `TestABannerOfAGIFIsItsFirstFrame` |
 | `ChangeBanner` keeps one file in the row's tenant, `banner.png` or `banner.jpg` and typed for which, and an empty image takes it away as an empty asset; `Banner` answers it, its type and its digest, whom `Get` answers; none, or a file the store does not have, is `NotFound` | `server/core/banner.go` | `TestABannerIsKeptAndReadByCallsOfItsOwn` · `TestABannerWhoseFileIsGoneIsNoBanner` |
 | `Banner` is asked by its own name: `Get` alone, or `Get` and `Portrait`, are refused it, and a caller holding it or `HolderService/*` is answered | `server/core/banner.go` | `TestABannerIsGrantedByItsOwnName` |
@@ -392,6 +392,30 @@ three listeners `/portraits/` is on ([operating.md](../operating.md) § *Picture
 | A banner replaced or taken away has its file erased once the write is done, and a file another row refers to stays; a write refused erases nothing the row has and lets go of the file it claimed | `server/core/banner.go`, `server/core/portrait.go` | `TestABannerReplacedOrTakenAwayIsErasedWhereItIsWritten` · `TestAWriteOfABannerThatIsRefusedErasesNothingItHas` |
 | The route is that call through the listener's own chain, on `server.http`, `admin.http` and `control.http`, answered as a portrait's is but for its type -- `image/png` or `image/jpeg` -- and on the access record; a console with a `banners` of its own in its build is refused at start | `cmd/banner.go` | `TestABannerIsServedToABrowserAsThatCall` · `TestABannerIsServedOnTheAdminAndControlListeners` · `TestBannersAreNotServedWhereThePageKeepsItsOwn` |
 | Forgetting somebody clears their banner and erases its file; a migration clears the banner of somebody an earlier build forgot, and erases the file | `server/forget/forget.go`, `server/carry/carry.go` | `TestSomebodyForgottenIsABlankRow` · `TestAMigrationCarriesWhatAnEarlierBuildStored` |
+
+### A picture is kept so it can be cropped again
+
+A portrait and a banner each keep, beside the files a page reads, the original
+roster was handed, the crop it rendered of it and the files it rendered
+(`Holder.portrait_image`, `banner_image`, #780), so a page can crop either
+again without the image being sent twice ([operating.md](../operating.md) §
+*Pictures*). The fields a picture was before are written from the variants
+until the second part of #780.
+
+| | written in | held to it by |
+| --- | --- | --- |
+| A crop keeps the rectangle it names, turned clockwise about its centre; outside the image is transparent in a banner and white in a portrait; an all-zero crop is none | `server/portrait/edit.go` | `TestACropKeepsTheRectangleItNames` · `TestATurnIsClockwiseAsImageProtoWritesIt` |
+| A portrait is the largest centred square of its crop, and the crop it answers is that square's; with none, of a wide image the centred square's, of a square one none | `server/portrait/portrait.go`, `server/portrait/edit.go` | `TestAPortraitOfACropThatIsNotSquareIsTheLargestCentredSquareOfIt` · `TestAPortraitWithNoCropIsTheCentredSquareAndSaysSo` |
+| A crop that keeps no rectangle is refused at its field, `crop.left` to `crop.rotation`, before anything is read | `server/portrait/edit.go`, `server/core/edit.go` | `TestACropThatMakesNoRectangleIsRefusedAtItsField` · `TestACropThatMakesNoRectangleIsRefusedAtItsFieldOverTheWire` |
+| The original is upright, with none of the file's metadata, a PNG or a JPEG as a banner is, and at most 1 MiB, made smaller until it is; a crop of it is still the crop sent | `server/portrait/edit.go` | `TestAnOriginalOverAMebibyteIsKeptSmallerWithinIt` · `TestAnOriginalHasItsOrientationInItsPixelsAndNoneOfTheFilesMetadata` |
+| Turned, cropped and its original kept, the costliest image is rendered within the bound a portrait is | `server/portrait/edit.go` | `TestTheCostliestOriginalIsRenderedWithinTheBound` |
+| A picture is rendered again from its original, the same as from the image sent | `server/portrait/edit.go` | `TestAPictureIsRenderedAgainFromItsOriginal` |
+| `Portray` and `ChangeBanner` go four ways -- an image, an image and a crop, a crop alone (a new crop of the original kept, even all zero), neither (taken away, an empty edit) -- and the old fields refer to the variants' files after each | `server/core/portrait.go`, `server/core/banner.go`, `server/core/edit.go` | `TestEachOfTheFourWaysAPictureIsWrittenGoesAsItSays` · `TestTheOldFieldsReferToTheFilesOfTheVariantsAfterEveryWrite` |
+| A new crop keeps the original's file as it was and erases the variants it replaced; with no original, or one the store lacks, it is refused `FailedPrecondition`, saying to send the image, and nothing is written | `server/core/edit.go` | `TestANewCropKeepsTheOriginalsFileAndReplacesTheVariants` · `TestANewCropOfAPictureWithNoOriginalIsRefusedSayingToSendTheImage` |
+| A picture taken away erases its original and its variants; a write refused for its version lets go of what it claimed and leaves the row and its files, the original a new crop would keep included | `server/core/edit.go` | `TestAPictureTakenAwayErasesItsOriginalAndItsVariants` · `TestAWriteOfAPictureRefusedForItsVersionErasesWhatItClaimedAndLeavesTheRow` |
+| `Original` answers the original, its type, digest and size, to somebody about themselves and to a role that names it, and not to one that names `Portrait` and `Banner` alone; `NotFound` with none; on the access record | `server/core/edit.go`, `server/core/own.go` | `TestAnOriginalIsReadByACallOfItsOwn` |
+| Forgetting somebody clears both edits and erases every file they refer to, the originals too | `server/forget/forget.go` | `TestForgettingSomebodyErasesTheirOriginals` · `TestSomebodyForgottenIsABlankRow` |
+| At every migration a picture an earlier build kept is carried into an edit of its variants, at the sizes their files say, with no original and no file written; a file the store lacks is carried at size zero and said; somebody forgotten keeps no edit; run again, it writes nothing | `server/carry/edits.go` | `TestPicturesAnEarlierBuildKeptAreCarriedIntoEditsWithTheirSizes` · `TestAPictureWhoseFileTheStoreLacksIsCarriedAtSizeZero` · `TestSomebodyForgottenByAnEarlierBuildKeepsNoEdit` · `scripts/upgrade.sh` |
 
 ### What a connection to the directory may cost
 

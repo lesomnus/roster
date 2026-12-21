@@ -329,6 +329,29 @@ answers() {
 
 kept "${before}/roster" @acme/kim "${work}/run/kim"
 
+# And a banner beside it, where BEFORE keeps one (#769 on; OLDEST does not): a
+# PNG 600 by 200, which a build keeps at its own size. NOW carries both into
+# the edits it keeps of a picture (#780), below.
+banner=no
+if at "${before}/roster" holder --help 2>/dev/null | grep -q 'change-banner'; then
+	python3 - "${work}/run/banner.png" <<'PY'
+import struct, sys, zlib
+w, h = 600, 200
+raw = b"".join(b"\x00" + b"".join(bytes((x % 256, 60, y % 256)) for x in range(w)) for y in range(h))
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
+png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+open(sys.argv[1], "wb").write(png)
+PY
+	updated="$(at "${before}/roster" holder get -o json @acme/kim 2>>"${work}/portray.log" | jq -c .dateUpdated)"
+	jq -n --argjson at "${updated}" --rawfile b <(base64 -w0 "${work}/run/banner.png") \
+		'{dateUpdated: $at, image: $b}' >"${work}/run/banner.json"
+	at "${before}/roster" holder change-banner @acme/kim - <"${work}/run/banner.json" >>"${work}/portray.log" 2>&1 \
+		|| { cat "${work}/portray.log" >&2; die "${before} could not give @acme/kim a banner"; }
+	banner=yes
+	echo "   ${before} keeps a banner"
+fi
+
 # And somebody whose picture BEFORE gave and took away before the upgrade,
 # whom NOW never saw with one: where BEFORE keeps it on the row, the row's
 # last line of the trail sealed it with that field set and empty, so NOW's
@@ -465,6 +488,31 @@ echo "   the person's picture: the same bytes at both sizes"
 at "${now}/roster" holder get -o json @acme/nan 2>"${work}/new-nan.log" | jq -e '(.portraitSmall.ref // .portraitLarge.ref) == null' >/dev/null \
 	|| { cat "${work}/new-nan.log" >&2; die "a picture ${before} took away before the upgrade is back at ${now}"; }
 echo "   a picture taken away before the upgrade: none"
+
+# And what NOW keeps of each picture as an edit (#780): where the row had
+# none, its variants the files the old fields refer to, at the sizes they
+# are, with no original and no crop; a picture taken away an empty edit. The
+# 300-pixel face is the 128 and the 300; the banner, 600 by 200, its own size.
+at "${now}/roster" holder get -o json @acme/kim >"${work}/run/kim-now.json" 2>"${work}/new-kim.log" \
+	|| { cat "${work}/new-kim.log" >&2; die "${now} cannot read the person ${before} made"; }
+jq -e '
+	(.portraitImage.original == null) and (.portraitImage.crop == null)
+	and ([.portraitImage.variants[] | .file.ref.digest] == ([.portraitSmall.ref.digest, .portraitLarge.ref.digest] | unique))
+	and ([.portraitImage.variants[] | .width] == (if .portraitSmall.ref.digest == .portraitLarge.ref.digest then [128] else [128, 300] end))
+	and ([.portraitImage.variants[] | .width == .height] | all)' "${work}/run/kim-now.json" >/dev/null \
+	|| { cat "${work}/run/kim-now.json" >&2; die "the picture ${before} kept is not carried into an edit of its files"; }
+echo "   the person's picture: carried into an edit of the files it was"
+if [ "${banner}" = yes ]; then
+	jq -e '
+		(.bannerImage.original == null) and (.bannerImage.crop == null)
+		and ([.bannerImage.variants[] | [.file.ref.digest, .width, .height]] == [[.banner.ref.digest, 600, 200]])' \
+		"${work}/run/kim-now.json" >/dev/null \
+		|| { cat "${work}/run/kim-now.json" >&2; die "the banner ${before} kept is not carried into an edit of its file"; }
+	echo "   the person's banner: carried into an edit of the file it was"
+fi
+at "${now}/roster" holder get -o json @acme/nan 2>"${work}/new-nan.log" | jq -e '.portraitImage == {}' >/dev/null \
+	|| { cat "${work}/new-nan.log" >&2; die "a picture ${before} took away is not carried as an empty edit"; }
+echo "   a picture taken away before the upgrade: an empty edit"
 
 # And she reads it herself, as everybody may read their own: a key of hers
 # that allows that one method, over the wire. The role every tenant gives

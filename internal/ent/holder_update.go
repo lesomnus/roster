@@ -301,6 +301,30 @@ func (_u *HolderUpdate) ClearBanner() *HolderUpdate {
 	return _u
 }
 
+// SetPortraitImage sets the "portrait_image" field.
+func (_u *HolderUpdate) SetPortraitImage(v *pdpb.EditableImage) *HolderUpdate {
+	_u.mutation.SetPortraitImage(v)
+	return _u
+}
+
+// ClearPortraitImage clears the value of the "portrait_image" field.
+func (_u *HolderUpdate) ClearPortraitImage() *HolderUpdate {
+	_u.mutation.ClearPortraitImage()
+	return _u
+}
+
+// SetBannerImage sets the "banner_image" field.
+func (_u *HolderUpdate) SetBannerImage(v *pdpb.EditableImage) *HolderUpdate {
+	_u.mutation.SetBannerImage(v)
+	return _u
+}
+
+// ClearBannerImage clears the value of the "banner_image" field.
+func (_u *HolderUpdate) ClearBannerImage() *HolderUpdate {
+	_u.mutation.ClearBannerImage()
+	return _u
+}
+
 // Mutation returns the HolderMutation object of the builder.
 func (_u *HolderUpdate) Mutation() *HolderMutation {
 	return _u.mutation
@@ -537,6 +561,38 @@ func (_u *HolderUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.BannerCleared() {
 		_spec.ClearField(entholder.FieldBanner, field.TypeJson)
+	}
+	if value, ok := _u.mutation.PortraitImage(); ok {
+		vv, err := entholder.ValueScanner.PortraitImage.Value(value)
+		if err != nil {
+			return 0, err
+		}
+		if vv, err = field.JsonValue(vv); err != nil {
+			return 0, err
+		}
+		_spec.SetField(entholder.FieldPortraitImage, field.TypeJson, vv)
+	}
+	if e, ok := _u.mutation.FieldExpr(entholder.FieldPortraitImage); ok {
+		_spec.SetField(entholder.FieldPortraitImage, field.TypeJson, e)
+	}
+	if _u.mutation.PortraitImageCleared() {
+		_spec.ClearField(entholder.FieldPortraitImage, field.TypeJson)
+	}
+	if value, ok := _u.mutation.BannerImage(); ok {
+		vv, err := entholder.ValueScanner.BannerImage.Value(value)
+		if err != nil {
+			return 0, err
+		}
+		if vv, err = field.JsonValue(vv); err != nil {
+			return 0, err
+		}
+		_spec.SetField(entholder.FieldBannerImage, field.TypeJson, vv)
+	}
+	if e, ok := _u.mutation.FieldExpr(entholder.FieldBannerImage); ok {
+		_spec.SetField(entholder.FieldBannerImage, field.TypeJson, e)
+	}
+	if _u.mutation.BannerImageCleared() {
+		_spec.ClearField(entholder.FieldBannerImage, field.TypeJson)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
@@ -829,6 +885,30 @@ func (_u *HolderUpdateOne) ClearBanner() *HolderUpdateOne {
 	return _u
 }
 
+// SetPortraitImage sets the "portrait_image" field.
+func (_u *HolderUpdateOne) SetPortraitImage(v *pdpb.EditableImage) *HolderUpdateOne {
+	_u.mutation.SetPortraitImage(v)
+	return _u
+}
+
+// ClearPortraitImage clears the value of the "portrait_image" field.
+func (_u *HolderUpdateOne) ClearPortraitImage() *HolderUpdateOne {
+	_u.mutation.ClearPortraitImage()
+	return _u
+}
+
+// SetBannerImage sets the "banner_image" field.
+func (_u *HolderUpdateOne) SetBannerImage(v *pdpb.EditableImage) *HolderUpdateOne {
+	_u.mutation.SetBannerImage(v)
+	return _u
+}
+
+// ClearBannerImage clears the value of the "banner_image" field.
+func (_u *HolderUpdateOne) ClearBannerImage() *HolderUpdateOne {
+	_u.mutation.ClearBannerImage()
+	return _u
+}
+
 // Mutation returns the HolderMutation object of the builder.
 func (_u *HolderUpdateOne) Mutation() *HolderMutation {
 	return _u.mutation
@@ -1095,6 +1175,38 @@ func (_u *HolderUpdateOne) sqlSave(ctx context.Context) (_node *Holder, err erro
 	}
 	if _u.mutation.BannerCleared() {
 		_spec.ClearField(entholder.FieldBanner, field.TypeJson)
+	}
+	if value, ok := _u.mutation.PortraitImage(); ok {
+		vv, err := entholder.ValueScanner.PortraitImage.Value(value)
+		if err != nil {
+			return nil, err
+		}
+		if vv, err = field.JsonValue(vv); err != nil {
+			return nil, err
+		}
+		_spec.SetField(entholder.FieldPortraitImage, field.TypeJson, vv)
+	}
+	if e, ok := _u.mutation.FieldExpr(entholder.FieldPortraitImage); ok {
+		_spec.SetField(entholder.FieldPortraitImage, field.TypeJson, e)
+	}
+	if _u.mutation.PortraitImageCleared() {
+		_spec.ClearField(entholder.FieldPortraitImage, field.TypeJson)
+	}
+	if value, ok := _u.mutation.BannerImage(); ok {
+		vv, err := entholder.ValueScanner.BannerImage.Value(value)
+		if err != nil {
+			return nil, err
+		}
+		if vv, err = field.JsonValue(vv); err != nil {
+			return nil, err
+		}
+		_spec.SetField(entholder.FieldBannerImage, field.TypeJson, vv)
+	}
+	if e, ok := _u.mutation.FieldExpr(entholder.FieldBannerImage); ok {
+		_spec.SetField(entholder.FieldBannerImage, field.TypeJson, e)
+	}
+	if _u.mutation.BannerImageCleared() {
+		_spec.ClearField(entholder.FieldBannerImage, field.TypeJson)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &Holder{config: _u.config}

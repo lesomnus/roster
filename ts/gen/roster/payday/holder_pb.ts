@@ -11,6 +11,8 @@ import { file_orm } from "../../orm_pb.js";
 import { file_payday } from "../../payday_pb.js";
 import type { Asset } from "../../payday/asset_pb.js";
 import { file_payday_asset } from "../../payday/asset_pb.js";
+import type { EditableImage } from "../../payday/image_pb.js";
+import { file_payday_image } from "../../payday/image_pb.js";
 import type { Tenant } from "./tenant_pb.js";
 import { file_roster_payday_tenant } from "./tenant_pb.js";
 import type { Message } from "@bufbuild/protobuf";
@@ -19,7 +21,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file roster/payday/holder.proto.
  */
 export const file_roster_payday_holder: GenFile = /*@__PURE__*/
-  fileDesc("Chpyb3N0ZXIvcGF5ZGF5L2hvbGRlci5wcm90bxIGcm9zdGVyIpIKCgZIb2xkZXISFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEiYKBnRlbmFudBgCIAEoCzIOLnJvc3Rlci5UZW5hbnRCBvKCFgJAARIVCgVhbGlhcxgEIAEoCUIGqsEWAhgBEhQKBG5hbWUYBSABKAlCBqrBFgIYARIUCgRkZXNjGAYgASgJQgaqwRYCGAESMgoGbGFiZWxzGAcgAygLMhoucm9zdGVyLkhvbGRlci5MYWJlbHNFbnRyeUIGqsEWAhgBEjkKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOKAQASOAoLZGF0ZV9lcmFzZWQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDkgEAEjsKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCCeqCFgVAAYIBABIoCgdwcm9maWxlGAkgASgLMg8ucm9zdGVyLlByb2ZpbGVCBqrBFgIYARIqCgRkYXRhGAogASgLMhQuZ29vZ2xlLnByb3RvYnVmLkFueUIGqsEWAhgBEjwKEGRhdGVfaW52YWxpZGF0ZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgbqghYCOAESOQoNZGF0ZV9kaXNhYmxlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARI/ChJkaXJlY3Rvcnlfc3RhbmRpbmcYFCABKA4yGS5yb3N0ZXIuRGlyZWN0b3J5U3RhbmRpbmdCCKrBFgQQARgAEikKEWRpcmVjdG9yeV9zdWJqZWN0GBEgASgJQg7qghYCOAGqwRYEEAEYARIpChFkaXJlY3RvcnlfYWRkcmVzcxgSIAEoCUIO6oIWAjgBqsEWBBABGAESJgoOZGlyZWN0b3J5X25hbWUYEyABKAlCDuqCFgI4AarBFgQQARgBEjUKDnBvcnRyYWl0X3NtYWxsGBUgASgLMg0ucGF5ZGF5LkFzc2V0Qg7qghYCOAGqwRYEEAEYARI1Cg5wb3J0cmFpdF9sYXJnZRgWIAEoCzINLnBheWRheS5Bc3NldEIO6oIWAjgBqsEWBBABGAESLQoGYmFubmVyGBcgASgLMg0ucGF5ZGF5LkFzc2V0Qg7qghYCOAGqwRYEEAEYARotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBOq0CyvwV4wESDIIBAIoBAJIBAJoBABofEgRzbHVnGgkKBWFsaWFzEAQaCgoGdGVuYW50EAIwARosEgRwYWdlGgoKBnRlbmFudBACGhAKDGRhdGVfY3JlYXRlZBAPGgYKAmlkEAEaKRIFbmFtZWQaEgoOZGlyZWN0b3J5X25hbWUQExoKCgZ0ZW5hbnQQAjABGiwSBWtub3duGhUKEWRpcmVjdG9yeV9zdWJqZWN0EBEaCgoGdGVuYW50EAIwARorEgRzYWlkGhUKEWRpcmVjdG9yeV9hZGRyZXNzEBIaCgoGdGVuYW50EAIwAYq7FkEIAjI5ChAKDgoMZGF0ZV9jcmVhdGVkCgYKBAoCaWQaBQoDcmVmGggKBnRlbmFudBoICgZsYWJlbHMgFChkOgBIAkoECAgQCUoECBAQEVIIcG9ydHJhaXQi2QEKB1Byb2ZpbGUSFAoMZGlzcGxheV9uYW1lGAEgASgJEg8KB3BpY3R1cmUYAiABKAkSEgoKZGVwYXJ0bWVudBgDIAEoCRITCgtlbXBsb3llZV9ubxgEIAEoCRIOCgZsb2NhbGUYBSABKAkSDQoFdGl0bGUYBiABKAkSEQoJdGltZV96b25lGAcgASgJEigKCGFjY291bnRzGAggAygLMhYucm9zdGVyLlByb2ZpbGVBY2NvdW50EiIKBWxpbmtzGAkgAygLMhMucm9zdGVyLlByb2ZpbGVMaW5rIj4KDlByb2ZpbGVBY2NvdW50Eg8KB3NlcnZpY2UYASABKAkSDgoGaGFuZGxlGAIgASgJEgsKA3VybBgDIAEoCSIoCgtQcm9maWxlTGluaxIMCgRuYW1lGAEgASgJEgsKA3VybBgCIAEoCSp4ChFEaXJlY3RvcnlTdGFuZGluZxIiCh5ESVJFQ1RPUllfU1RBTkRJTkdfVU5TUEVDSUZJRUQQABIfChtESVJFQ1RPUllfU1RBTkRJTkdfSU5BQ1RJVkUQARIeChpESVJFQ1RPUllfU1RBTkRJTkdfREVMRVRFRBACQiZaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHKSAwIIAmIIZWRpdGlvbnNw6Ac", [file_google_protobuf_any, file_google_protobuf_timestamp, file_orm, file_payday, file_payday_asset, file_roster_payday_tenant]);
+  fileDesc("Chpyb3N0ZXIvcGF5ZGF5L2hvbGRlci5wcm90bxIGcm9zdGVyIo4LCgZIb2xkZXISFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEiYKBnRlbmFudBgCIAEoCzIOLnJvc3Rlci5UZW5hbnRCBvKCFgJAARIVCgVhbGlhcxgEIAEoCUIGqsEWAhgBEhQKBG5hbWUYBSABKAlCBqrBFgIYARIUCgRkZXNjGAYgASgJQgaqwRYCGAESMgoGbGFiZWxzGAcgAygLMhoucm9zdGVyLkhvbGRlci5MYWJlbHNFbnRyeUIGqsEWAhgBEjkKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOKAQASOAoLZGF0ZV9lcmFzZWQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDkgEAEjsKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCCeqCFgVAAYIBABIoCgdwcm9maWxlGAkgASgLMg8ucm9zdGVyLlByb2ZpbGVCBqrBFgIYARIqCgRkYXRhGAogASgLMhQuZ29vZ2xlLnByb3RvYnVmLkFueUIGqsEWAhgBEjwKEGRhdGVfaW52YWxpZGF0ZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgbqghYCOAESOQoNZGF0ZV9kaXNhYmxlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARI/ChJkaXJlY3Rvcnlfc3RhbmRpbmcYFCABKA4yGS5yb3N0ZXIuRGlyZWN0b3J5U3RhbmRpbmdCCKrBFgQQARgAEikKEWRpcmVjdG9yeV9zdWJqZWN0GBEgASgJQg7qghYCOAGqwRYEEAEYARIpChFkaXJlY3RvcnlfYWRkcmVzcxgSIAEoCUIO6oIWAjgBqsEWBBABGAESJgoOZGlyZWN0b3J5X25hbWUYEyABKAlCDuqCFgI4AarBFgQQARgBEjUKDnBvcnRyYWl0X3NtYWxsGBUgASgLMg0ucGF5ZGF5LkFzc2V0Qg7qghYCOAGqwRYEEAEYARI1Cg5wb3J0cmFpdF9sYXJnZRgWIAEoCzINLnBheWRheS5Bc3NldEIO6oIWAjgBqsEWBBABGAESLQoGYmFubmVyGBcgASgLMg0ucGF5ZGF5LkFzc2V0Qg7qghYCOAGqwRYEEAEYARI9Cg5wb3J0cmFpdF9pbWFnZRgYIAEoCzIVLnBheWRheS5FZGl0YWJsZUltYWdlQg7qghYCOAGqwRYEEAEYARI7CgxiYW5uZXJfaW1hZ2UYGSABKAsyFS5wYXlkYXkuRWRpdGFibGVJbWFnZUIO6oIWAjgBqsEWBBABGAEaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ATqtAsr8FeMBEgyCAQCKAQCSAQCaAQAaHxIEc2x1ZxoJCgVhbGlhcxAEGgoKBnRlbmFudBACMAEaLBIEcGFnZRoKCgZ0ZW5hbnQQAhoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABGikSBW5hbWVkGhIKDmRpcmVjdG9yeV9uYW1lEBMaCgoGdGVuYW50EAIwARosEgVrbm93bhoVChFkaXJlY3Rvcnlfc3ViamVjdBARGgoKBnRlbmFudBACMAEaKxIEc2FpZBoVChFkaXJlY3RvcnlfYWRkcmVzcxASGgoKBnRlbmFudBACMAGKuxZBCAIyOQoQCg4KDGRhdGVfY3JlYXRlZAoGCgQKAmlkGgUKA3JlZhoICgZ0ZW5hbnQaCAoGbGFiZWxzIBQoZDoASAJKBAgIEAlKBAgQEBFSCHBvcnRyYWl0ItkBCgdQcm9maWxlEhQKDGRpc3BsYXlfbmFtZRgBIAEoCRIPCgdwaWN0dXJlGAIgASgJEhIKCmRlcGFydG1lbnQYAyABKAkSEwoLZW1wbG95ZWVfbm8YBCABKAkSDgoGbG9jYWxlGAUgASgJEg0KBXRpdGxlGAYgASgJEhEKCXRpbWVfem9uZRgHIAEoCRIoCghhY2NvdW50cxgIIAMoCzIWLnJvc3Rlci5Qcm9maWxlQWNjb3VudBIiCgVsaW5rcxgJIAMoCzITLnJvc3Rlci5Qcm9maWxlTGluayI+Cg5Qcm9maWxlQWNjb3VudBIPCgdzZXJ2aWNlGAEgASgJEg4KBmhhbmRsZRgCIAEoCRILCgN1cmwYAyABKAkiKAoLUHJvZmlsZUxpbmsSDAoEbmFtZRgBIAEoCRILCgN1cmwYAiABKAkqeAoRRGlyZWN0b3J5U3RhbmRpbmcSIgoeRElSRUNUT1JZX1NUQU5ESU5HX1VOU1BFQ0lGSUVEEAASHwobRElSRUNUT1JZX1NUQU5ESU5HX0lOQUNUSVZFEAESHgoaRElSRUNUT1JZX1NUQU5ESU5HX0RFTEVURUQQAkImWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RykgMCCAJiCGVkaXRpb25zcOgH", [file_google_protobuf_any, file_google_protobuf_timestamp, file_orm, file_payday, file_payday_asset, file_payday_image, file_roster_payday_tenant]);
 
 /**
  * Holder is who a request is from.
@@ -369,6 +371,10 @@ export type Holder = Message<"roster.Holder"> & {
    * answer as one that was not selected, and would go on drawing the
    * picture it had (`server/core/portrait.go`).
    *
+   * The two are the files of `portrait_image`'s variants again, written in
+   * the same write, and kept until the pages read the variants (#780's
+   * second part).
+   *
    * @generated from field: payday.Asset portrait_small = 21;
    */
   portraitSmall?: Asset | undefined;
@@ -398,11 +404,12 @@ export type Holder = Message<"roster.Holder"> & {
    * 512 down, its shape kept, and one that already fits is kept at its own
    * size (`server/portrait`, `banner.go`).
    *
-   * # Why it is not cropped
+   * # Why it is not cropped unless asked
    *
    * A banner that is somebody's lettering loses its ends to a crop, and a
-   * photograph does not mind one. So cropping is the drawing page's, which
-   * knows the shape it draws into; what is kept is the whole image.
+   * photograph does not mind one. So roster crops nothing of its own accord:
+   * what is kept is the whole image, or the rectangle a caller's crop names
+   * (`banner_image`), and drawing it into a shape is the drawing page's.
    *
    * # Why transparency is kept
    *
@@ -431,9 +438,71 @@ export type Holder = Message<"roster.Holder"> & {
    * covers `Portrait`*), and a method named `Cover` would be read as that in
    * every sentence about roles.
    *
+   * It is the file of `banner_image`'s variant again, written in the same
+   * write, and kept until the pages read the variant (#780's second part).
+   *
    * @generated from field: payday.Asset banner = 23;
    */
   banner?: Asset | undefined;
+
+  /**
+   * The portrait as an edit that can be made again (#780): the image it was
+   * made from, what was kept of it, and the files made of that.
+   *
+   * - `original` is the image roster was handed, as it is shown: its
+   *   orientation in its pixels, encoded again, so nothing of the file's
+   *   metadata is kept. A PNG where it has any transparency or is small, a
+   *   JPEG otherwise, by the banner's rule. It is as large as it can be
+   *   within 2048 a side, which is what roster admits, and 1 MiB: where its
+   *   file would be more, it is made smaller until it is not. A crop is
+   *   fractions of the original, so a smaller original has the same crop.
+   * - `crop` is what the variants show of the original, and it is **what
+   *   roster rendered**, not what it was sent: a square, the largest centred
+   *   one of what was asked for, or of the whole image where nothing was.
+   *   Absent where that is the whole of a square image. A row never holds
+   *   variants of a crop it does not say.
+   * - `variants` are the squares, 128 and 512 a side, or one where the two
+   *   would be the same image, JPEG over white: the files `portrait_small`
+   *   and `portrait_large` refer to.
+   *
+   * A picture kept before originals were has its variants and nothing else
+   * (`server/carry`), and none can be made of it: an editor starts from the
+   * largest variant, and the next image sent is kept with its original.
+   *
+   * # Who sees the original
+   *
+   * The original has what the crop cut away, so seeing somebody's picture is
+   * not seeing it. Its bytes are answered by `HolderService/Original`, asked
+   * by its own name; the row says its digest, its size and the crop, which
+   * is that something was cut and not what. roster serves no file by its
+   * digest.
+   *
+   * # Why these names
+   *
+   * `portrait` is the column an earlier build kept inline images in, which
+   * the migration still looks for by that name, and `banner` is the field
+   * this one replaces; so each is the picture's name and `_image`.
+   *
+   * Stamped and personal, as the fields it replaces are, and written as an
+   * empty `payday.EditableImage` when the picture is taken away, for their
+   * reason. Every file in it is uploaded and claimed by roster itself
+   * (`server/core/portrait.go`).
+   *
+   * @generated from field: payday.EditableImage portrait_image = 24;
+   */
+  portraitImage?: EditableImage | undefined;
+
+  /**
+   * The banner as an edit that can be made again (#780), as
+   * `portrait_image` is the portrait: `original` as it is there, `crop` the
+   * crop it was sent -- any rectangle, a banner having a shape of its own --
+   * and absent where none was, the image whole; `variants` one file, within
+   * 1536 by 512 at its own proportions, a PNG or a JPEG by the banner's rule:
+   * the file `banner` refers to.
+   *
+   * @generated from field: payday.EditableImage banner_image = 25;
+   */
+  bannerImage?: EditableImage | undefined;
 };
 
 /**

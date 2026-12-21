@@ -394,7 +394,10 @@ func migrate(ctx context.Context, s *cmd.Server) error {
 	// because what it writes is rows of this build's shape, written and
 	// recorded on the trail as any write is. Where the old column is not there
 	// -- a database this build made, or one whose carry finished and dropped
-	// it -- it does nothing.
+	// it -- it does none of that. And at every migration, a picture whose
+	// files an earlier build kept and nothing else, into the edit beside them
+	// that keeps what a picture was made from (`server/carry/edits.go`); which
+	// on a database that has none to carry is one query.
 	did, err := carry.Carry(ctx, carry.Plane{Db: s.Db, Dialect: s.Dialect, Ent: s.Ent, Files: s.Assets, Contents: s.Contents()})
 	if err != nil {
 		return err
@@ -403,7 +406,7 @@ func migrate(ctx context.Context, s *cmd.Server) error {
 		log.From(ctx).InfoContext(ctx, "migrate: what an earlier build stored is carried",
 			slog.Int("pictures", did.Pictures), slog.Int("emptied", did.Emptied), slog.Int("left", did.Left),
 			slog.Int("roles", did.Roles), slog.Int("forgotten", did.Forgotten), slog.Int("files", did.Files),
-			slog.Bool("finished", did.Dropped))
+			slog.Bool("finished", did.Dropped), slog.Int("images", did.Images), slog.Int("unmeasured", did.Unmeasured))
 	}
 
 	return nil

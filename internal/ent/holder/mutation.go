@@ -39,6 +39,8 @@ type Mutation struct {
 	portrait_small        **pdpb.Asset
 	portrait_large        **pdpb.Asset
 	banner                **pdpb.Asset
+	portrait_image        **pdpb.EditableImage
+	banner_image          **pdpb.EditableImage
 	clearedFields         map[string]struct{}
 	exprs                 map[string]sql.Querier
 	tenant                *uuid.UUID
@@ -650,6 +652,78 @@ func (m *Mutation) ResetBanner() {
 	delete(m.exprs, FieldBanner)
 }
 
+// SetPortraitImage sets the "portrait_image" field.
+func (m *Mutation) SetPortraitImage(pi *pdpb.EditableImage) {
+	m.portrait_image = &pi
+	delete(m.clearedFields, FieldPortraitImage)
+	delete(m.exprs, FieldPortraitImage)
+}
+
+// PortraitImage returns the value of the "portrait_image" field in the mutation.
+func (m *Mutation) PortraitImage() (r *pdpb.EditableImage, exists bool) {
+	v := m.portrait_image
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearPortraitImage clears the value of the "portrait_image" field.
+func (m *Mutation) ClearPortraitImage() {
+	m.portrait_image = nil
+	delete(m.exprs, FieldPortraitImage)
+	m.clearedFields[FieldPortraitImage] = struct{}{}
+}
+
+// PortraitImageCleared returns if the "portrait_image" field was cleared in this mutation.
+func (m *Mutation) PortraitImageCleared() bool {
+	_, ok := m.clearedFields[FieldPortraitImage]
+	return ok
+}
+
+// ResetPortraitImage resets all changes to the "portrait_image" field.
+func (m *Mutation) ResetPortraitImage() {
+	m.portrait_image = nil
+	delete(m.clearedFields, FieldPortraitImage)
+	delete(m.exprs, FieldPortraitImage)
+}
+
+// SetBannerImage sets the "banner_image" field.
+func (m *Mutation) SetBannerImage(pi *pdpb.EditableImage) {
+	m.banner_image = &pi
+	delete(m.clearedFields, FieldBannerImage)
+	delete(m.exprs, FieldBannerImage)
+}
+
+// BannerImage returns the value of the "banner_image" field in the mutation.
+func (m *Mutation) BannerImage() (r *pdpb.EditableImage, exists bool) {
+	v := m.banner_image
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearBannerImage clears the value of the "banner_image" field.
+func (m *Mutation) ClearBannerImage() {
+	m.banner_image = nil
+	delete(m.exprs, FieldBannerImage)
+	m.clearedFields[FieldBannerImage] = struct{}{}
+}
+
+// BannerImageCleared returns if the "banner_image" field was cleared in this mutation.
+func (m *Mutation) BannerImageCleared() bool {
+	_, ok := m.clearedFields[FieldBannerImage]
+	return ok
+}
+
+// ResetBannerImage resets all changes to the "banner_image" field.
+func (m *Mutation) ResetBannerImage() {
+	m.banner_image = nil
+	delete(m.clearedFields, FieldBannerImage)
+	delete(m.exprs, FieldBannerImage)
+}
+
 // SetTenantId sets the "tenant_id" field.
 func (m *Mutation) SetTenantId(u uuid.UUID) {
 	m.tenant = &u
@@ -730,7 +804,7 @@ func (m *Mutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *Mutation) Fields() []string {
-	fields := make([]string, 0, 19)
+	fields := make([]string, 0, 21)
 	if m.alias != nil || m.exprs[FieldAlias] != nil {
 		fields = append(fields, FieldAlias)
 	}
@@ -785,6 +859,12 @@ func (m *Mutation) Fields() []string {
 	if m.banner != nil || m.exprs[FieldBanner] != nil {
 		fields = append(fields, FieldBanner)
 	}
+	if m.portrait_image != nil || m.exprs[FieldPortraitImage] != nil {
+		fields = append(fields, FieldPortraitImage)
+	}
+	if m.banner_image != nil || m.exprs[FieldBannerImage] != nil {
+		fields = append(fields, FieldBannerImage)
+	}
 	if m.tenant != nil {
 		fields = append(fields, FieldTenantId)
 	}
@@ -838,6 +918,10 @@ func (m *Mutation) Field(name string) (ent.Value, bool) {
 		return m.PortraitLarge()
 	case FieldBanner:
 		return m.Banner()
+	case FieldPortraitImage:
+		return m.PortraitImage()
+	case FieldBannerImage:
+		return m.BannerImage()
 	case FieldTenantId:
 		return m.TenantId()
 	}
@@ -1039,6 +1123,26 @@ func (m *Mutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetBanner(v)
 		return nil
+	case FieldPortraitImage:
+		v, ok := value.(*pdpb.EditableImage)
+		if !ok {
+			if e, ok := value.(sql.Querier); ok {
+				return m.SetFieldExpr(name, e)
+			}
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPortraitImage(v)
+		return nil
+	case FieldBannerImage:
+		v, ok := value.(*pdpb.EditableImage)
+		if !ok {
+			if e, ok := value.(sql.Querier); ok {
+				return m.SetFieldExpr(name, e)
+			}
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBannerImage(v)
+		return nil
 	case FieldTenantId:
 		v, ok := value.(uuid.UUID)
 		if !ok {
@@ -1107,6 +1211,10 @@ func (m *Mutation) SetFieldExpr(name string, expr sql.Querier) error {
 		m.ResetPortraitLarge()
 	case FieldBanner:
 		m.ResetBanner()
+	case FieldPortraitImage:
+		m.ResetPortraitImage()
+	case FieldBannerImage:
+		m.ResetBannerImage()
 	case FieldTenantId:
 		return fmt.Errorf("field %s cannot be assigned an expression: it holds an edge, which is set through the edge", name)
 	default:
@@ -1180,6 +1288,12 @@ func (m *Mutation) ExprFields() []string {
 	}
 	if _, ok := m.exprs[FieldBanner]; ok {
 		fields = append(fields, FieldBanner)
+	}
+	if _, ok := m.exprs[FieldPortraitImage]; ok {
+		fields = append(fields, FieldPortraitImage)
+	}
+	if _, ok := m.exprs[FieldBannerImage]; ok {
+		fields = append(fields, FieldBannerImage)
 	}
 	return fields
 }
@@ -1264,6 +1378,12 @@ func (m *Mutation) ClearedFields() []string {
 	if m.FieldCleared(FieldBanner) {
 		fields = append(fields, FieldBanner)
 	}
+	if m.FieldCleared(FieldPortraitImage) {
+		fields = append(fields, FieldPortraitImage)
+	}
+	if m.FieldCleared(FieldBannerImage) {
+		fields = append(fields, FieldBannerImage)
+	}
 	return fields
 }
 
@@ -1316,6 +1436,12 @@ func (m *Mutation) ClearField(name string) error {
 		return nil
 	case FieldBanner:
 		m.ClearBanner()
+		return nil
+	case FieldPortraitImage:
+		m.ClearPortraitImage()
+		return nil
+	case FieldBannerImage:
+		m.ClearBannerImage()
 		return nil
 	}
 	return fmt.Errorf("unknown Holder nullable field %s", name)
@@ -1378,6 +1504,12 @@ func (m *Mutation) ResetField(name string) error {
 		return nil
 	case FieldBanner:
 		m.ResetBanner()
+		return nil
+	case FieldPortraitImage:
+		m.ResetPortraitImage()
+		return nil
+	case FieldBannerImage:
+		m.ResetBannerImage()
 		return nil
 	case FieldTenantId:
 		m.ResetTenantId()

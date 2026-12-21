@@ -52,6 +52,10 @@ const (
 	FieldPortraitLarge = "portrait_large"
 	// FieldBanner holds the string denoting the banner field in the database.
 	FieldBanner = "banner"
+	// FieldPortraitImage holds the string denoting the portrait_image field in the database.
+	FieldPortraitImage = "portrait_image"
+	// FieldBannerImage holds the string denoting the banner_image field in the database.
+	FieldBannerImage = "banner_image"
 	// FieldTenantId holds the string denoting the tenant_id field in the database.
 	FieldTenantId = "tenant_id"
 	// EdgeTenant holds the string denoting the tenant edge name in mutations.
@@ -88,6 +92,8 @@ var Columns = []string{
 	FieldPortraitSmall,
 	FieldPortraitLarge,
 	FieldBanner,
+	FieldPortraitImage,
+	FieldBannerImage,
 	FieldTenantId,
 }
 
@@ -109,6 +115,8 @@ var (
 		PortraitSmall field.TypeValueScanner[*pdpb.Asset]
 		PortraitLarge field.TypeValueScanner[*pdpb.Asset]
 		Banner        field.TypeValueScanner[*pdpb.Asset]
+		PortraitImage field.TypeValueScanner[*pdpb.EditableImage]
+		BannerImage   field.TypeValueScanner[*pdpb.EditableImage]
 	}
 )
 

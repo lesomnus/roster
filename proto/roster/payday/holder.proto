@@ -6,6 +6,7 @@ import "google/protobuf/timestamp.proto";
 import "orm.proto";
 import "payday.proto";
 import "payday/asset.proto";
+import "payday/image.proto";
 import "roster/payday/tenant.proto";
 
 option features.field_presence = IMPLICIT;
@@ -457,6 +458,10 @@ message Holder {
   // rather than as nothing: a page's store reads a field absent from an
   // answer as one that was not selected, and would go on drawing the
   // picture it had (`server/core/portrait.go`).
+  //
+  // The two are the files of `portrait_image`'s variants again, written in
+  // the same write, and kept until the pages read the variants (#780's
+  // second part).
   payday.Asset portrait_small = 21 [
     (orm.field) = {nullable: true},
     (payday.field) = {
@@ -490,11 +495,12 @@ message Holder {
   // 512 down, its shape kept, and one that already fits is kept at its own
   // size (`server/portrait`, `banner.go`).
   //
-  // # Why it is not cropped
+  // # Why it is not cropped unless asked
   //
   // A banner that is somebody's lettering loses its ends to a crop, and a
-  // photograph does not mind one. So cropping is the drawing page's, which
-  // knows the shape it draws into; what is kept is the whole image.
+  // photograph does not mind one. So roster crops nothing of its own accord:
+  // what is kept is the whole image, or the rectangle a caller's crop names
+  // (`banner_image`), and drawing it into a shape is the drawing page's.
   //
   // # Why transparency is kept
   //
@@ -522,7 +528,71 @@ message Holder {
   // `covers` is already what a pattern does to a method here (*a role that
   // covers `Portrait`*), and a method named `Cover` would be read as that in
   // every sentence about roles.
+  //
+  // It is the file of `banner_image`'s variant again, written in the same
+  // write, and kept until the pages read the variant (#780's second part).
   payday.Asset banner = 23 [
+    (orm.field) = {nullable: true},
+    (payday.field) = {
+      stamped: true
+      personal: true
+    }
+  ];
+  // The portrait as an edit that can be made again (#780): the image it was
+  // made from, what was kept of it, and the files made of that.
+  //
+  // - `original` is the image roster was handed, as it is shown: its
+  //   orientation in its pixels, encoded again, so nothing of the file's
+  //   metadata is kept. A PNG where it has any transparency or is small, a
+  //   JPEG otherwise, by the banner's rule. It is as large as it can be
+  //   within 2048 a side, which is what roster admits, and 1 MiB: where its
+  //   file would be more, it is made smaller until it is not. A crop is
+  //   fractions of the original, so a smaller original has the same crop.
+  // - `crop` is what the variants show of the original, and it is **what
+  //   roster rendered**, not what it was sent: a square, the largest centred
+  //   one of what was asked for, or of the whole image where nothing was.
+  //   Absent where that is the whole of a square image. A row never holds
+  //   variants of a crop it does not say.
+  // - `variants` are the squares, 128 and 512 a side, or one where the two
+  //   would be the same image, JPEG over white: the files `portrait_small`
+  //   and `portrait_large` refer to.
+  //
+  // A picture kept before originals were has its variants and nothing else
+  // (`server/carry`), and none can be made of it: an editor starts from the
+  // largest variant, and the next image sent is kept with its original.
+  //
+  // # Who sees the original
+  //
+  // The original has what the crop cut away, so seeing somebody's picture is
+  // not seeing it. Its bytes are answered by `HolderService/Original`, asked
+  // by its own name; the row says its digest, its size and the crop, which
+  // is that something was cut and not what. roster serves no file by its
+  // digest.
+  //
+  // # Why these names
+  //
+  // `portrait` is the column an earlier build kept inline images in, which
+  // the migration still looks for by that name, and `banner` is the field
+  // this one replaces; so each is the picture's name and `_image`.
+  //
+  // Stamped and personal, as the fields it replaces are, and written as an
+  // empty `payday.EditableImage` when the picture is taken away, for their
+  // reason. Every file in it is uploaded and claimed by roster itself
+  // (`server/core/portrait.go`).
+  payday.EditableImage portrait_image = 24 [
+    (orm.field) = {nullable: true},
+    (payday.field) = {
+      stamped: true
+      personal: true
+    }
+  ];
+  // The banner as an edit that can be made again (#780), as
+  // `portrait_image` is the portrait: `original` as it is there, `crop` the
+  // crop it was sent -- any rectangle, a banner having a shape of its own --
+  // and absent where none was, the image whole; `variants` one file, within
+  // 1536 by 512 at its own proportions, a PNG or a JPEG by the banner's rule:
+  // the file `banner` refers to.
+  payday.EditableImage banner_image = 25 [
     (orm.field) = {nullable: true},
     (payday.field) = {
       stamped: true
