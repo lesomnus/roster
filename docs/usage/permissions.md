@@ -39,10 +39,11 @@ versions agree about what somebody holds.
 answers the picture's bytes, and which a page asks before it draws one -- with
 nothing to ask about, it draws the placeholder. So a role, key or delegation
 that names `HolderService/Get` and is to show pictures names
-`HolderService/Portrait` too; `HolderService/*` has it. A role kept from
-when a picture was on the rows `Get` and `List` answered was given `Portrait`
-by the migration of a build before #780; no build does now, so one that such a
-build never migrated names it by hand ([operating.md](../operating.md#pictures)).
+`HolderService/Portrait` too; `HolderService/*` has it. A role a build
+before #692 wrote, when a picture was on the rows `Get` and `List` answered,
+names no `Portrait`, and nothing widens it at a migration now: it is widened
+by hand, as the banner's methods and `Original` are below
+([operating.md](../operating.md#pictures)).
 Whom it answers about
 is whom `Get` does, and everybody may see their own
 ([What somebody does to their own account](#what-somebody-does-to-their-own-account)).

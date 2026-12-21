@@ -591,22 +591,24 @@ at "${now}/roster" holder add @acme/lee '{}' >>"${work}/back.log" 2>&1 \
 portray "${now}/roster" @acme/lee "${work}/run/face.png"
 kept "${now}/roster" @acme/lee "${work}/run/lee"
 
-# A BEFORE that keeps edits (#780 on) reads them as they are. One before it
-# takes `holder.portrait` for the column an earlier build kept pictures in, and
-# empties it: every picture chosen at NOW is taken away, which is what
-# docs/operating.md § Pictures says, and going back is the copy taken before
-# the upgrade.
+# A BEFORE that keeps edits (#780 on) reads them as they are. One that keeps
+# files (#692 on) takes `holder.portrait` for the column an earlier build kept
+# pictures in, empties it and drops it: every picture chosen at NOW is taken
+# away. One that keeps pictures on the row (before #692) keeps its own in that
+# column and leaves what it finds there, so they are as they were left. That
+# is what docs/operating.md § Pictures says; going back is the copy taken
+# before the upgrade.
 start "${before}/roster" "${work}/back-1.log"
 provision "${now}/roster" "${work}/forth-provision.log"
 start "${now}/roster" "${work}/forth-serve.log"
-if at "${before}/roster" holder --help 2>/dev/null | grep -q 'original'; then
+if [ "${kind}" != files ]; then
 	answers @acme/lee "${work}/run/lee"
 	answers @acme/kim "${work}/run/kim"
 	echo "   the pictures chosen at ${now}: as they were left"
 else
 	none @acme/lee
 	none @acme/kim
-	echo "   the pictures chosen at ${now}: gone, as ${before} keeps no edit"
+	echo "   the pictures chosen at ${now}: gone, as ${before} emptied the column they were in"
 	# And the rows whose picture it took away are its writes, sealed of fields
 	# NOW reads as nothing: found to differ, and accepted, as above.
 	accepted "${work}/forth-rows.log" kim lee

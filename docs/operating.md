@@ -2158,12 +2158,17 @@ word, no deployment had a picture:
   nothing.
 
 Somebody whose picture an earlier build kept has none, and may choose one
-again.
+again. A row a build before this one wrote a picture on, one since taken away
+included, differs from its last line under `roster trail rows` until it is
+accepted (`--accept`), and so does a row a build gone back to wrote.
 
-**Going back.** A build before this one, started on a database this one
-migrated, takes `holder.portrait` for the column an earlier build kept pictures
-in and empties it, so every picture chosen since is taken away and the column
-dropped. Going back is the copy of both databases taken before the upgrade.
+**Going back.** A build from #692 up to this one, started on a database this
+one migrated, takes `holder.portrait` for the column an earlier build kept
+pictures in, empties it and drops it, so every picture chosen since is taken
+away. A build before #692 keeps its own pictures in that column and leaves
+what it finds there, and one it writes itself is its inline document, which
+this build reads as no picture (the first bullet above). Either way, the way
+back is the copy of both databases taken before the upgrade.
 
 ### A picture from the directory
 
