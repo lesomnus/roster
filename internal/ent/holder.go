@@ -53,12 +53,10 @@ type Holder struct {
 	DirectoryAddress *string `json:"directory_address,omitempty"`
 	// DirectoryName holds the value of the "directory_name" field.
 	DirectoryName *string `json:"directory_name,omitempty"`
-	// PortraitSmall holds the value of the "portrait_small" field.
-	PortraitSmall *pdpb.Asset `json:"portrait_small,omitempty"`
-	// PortraitLarge holds the value of the "portrait_large" field.
-	PortraitLarge *pdpb.Asset `json:"portrait_large,omitempty"`
+	// Portrait holds the value of the "portrait" field.
+	Portrait *pdpb.EditableImage `json:"portrait,omitempty"`
 	// Banner holds the value of the "banner" field.
-	Banner *pdpb.Asset `json:"banner,omitempty"`
+	Banner *pdpb.EditableImage `json:"banner,omitempty"`
 	// TenantId holds the value of the "tenant_id" field.
 	TenantId uuid.UUID `json:"tenant_id,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -106,10 +104,8 @@ func (*Holder) scanValues(columns []string) ([]any, error) {
 			values[i] = entholder.ValueScanner.Profile.ScanValue()
 		case entholder.FieldData:
 			values[i] = entholder.ValueScanner.Data.ScanValue()
-		case entholder.FieldPortraitSmall:
-			values[i] = entholder.ValueScanner.PortraitSmall.ScanValue()
-		case entholder.FieldPortraitLarge:
-			values[i] = entholder.ValueScanner.PortraitLarge.ScanValue()
+		case entholder.FieldPortrait:
+			values[i] = entholder.ValueScanner.Portrait.ScanValue()
 		case entholder.FieldBanner:
 			values[i] = entholder.ValueScanner.Banner.ScanValue()
 		default:
@@ -231,17 +227,11 @@ func (_m *Holder) assignValues(columns []string, values []any) error {
 				_m.DirectoryName = new(string)
 				*_m.DirectoryName = value.String
 			}
-		case entholder.FieldPortraitSmall:
-			if value, err := entholder.ValueScanner.PortraitSmall.FromValue(values[i]); err != nil {
+		case entholder.FieldPortrait:
+			if value, err := entholder.ValueScanner.Portrait.FromValue(values[i]); err != nil {
 				return err
 			} else {
-				_m.PortraitSmall = value
-			}
-		case entholder.FieldPortraitLarge:
-			if value, err := entholder.ValueScanner.PortraitLarge.FromValue(values[i]); err != nil {
-				return err
-			} else {
-				_m.PortraitLarge = value
+				_m.Portrait = value
 			}
 		case entholder.FieldBanner:
 			if value, err := entholder.ValueScanner.Banner.FromValue(values[i]); err != nil {
@@ -353,11 +343,8 @@ func (_m *Holder) String() string {
 		builder.WriteString(*v)
 	}
 	builder.WriteString(", ")
-	builder.WriteString("portrait_small=")
-	builder.WriteString(fmt.Sprintf("%v", _m.PortraitSmall))
-	builder.WriteString(", ")
-	builder.WriteString("portrait_large=")
-	builder.WriteString(fmt.Sprintf("%v", _m.PortraitLarge))
+	builder.WriteString("portrait=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Portrait))
 	builder.WriteString(", ")
 	builder.WriteString("banner=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Banner))

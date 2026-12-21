@@ -91,6 +91,12 @@ is mapped. An entity added is a table of its own and needs nothing. The
 after and from OLDEST, the oldest build a deployment runs, which
 `.github/workflows/ci.yml` names).
 
+**One thing stored was let go, with the epoch where it was: pictures.** #780
+keeps a portrait and a banner as an edit under the names `portrait` and
+`banner`, and carries nothing a build before it kept of either: the inline
+column of before #692, the two files after it, a banner's file. The owner's
+word, 2026-12-21: no deployment had a picture. It is the shape of nothing else.
+
 **The epoch moves only where what an earlier build stored cannot be read by the
 next one**, and not without the owner's word: a change that needs it stops and
 asks first, saying what cannot be carried and why. It is 22. Where the owner

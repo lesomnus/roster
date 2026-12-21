@@ -60,11 +60,11 @@ import (
 	"github.com/lesomnus/otx/log"
 	"github.com/protobuf-orm/ent/dialect"
 	"github.com/protobuf-orm/ent/dialect/sql"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/lesomnus/payday/asset"
 	"github.com/lesomnus/payday/audit"
 	"github.com/lesomnus/payday/pdid"
-	"github.com/lesomnus/payday/pdpb"
 	"github.com/lesomnus/payday/spin"
 	"github.com/lesomnus/payday/trail"
 
@@ -100,8 +100,8 @@ type Result struct {
 	// Rows is how many rows of the person's own were removed.
 	Rows int
 
-	// Files is how many of their files were erased: their picture, at one
-	// size or two, and their banner.
+	// Files is how many of their files were erased: their picture's and their
+	// banner's, the originals among them.
 	Files int
 
 	// Trail is how many trail rows lost their contents.
@@ -330,10 +330,10 @@ func forget(ctx context.Context, db *ent.Client, files *asset.Store, who pdid.Id
 	// being destroyed.
 	//
 	// Every column the schema declares personal, in the one update: the six a
-	// holder had when this was written, and their picture, their banner and
-	// what their directory called them, which came later and stayed on the row
-	// until somebody read one (#279). The pictures' files are erased once this
-	// commits, below. `TestSomebodyForgottenIsABlankRow` holds the
+	// holder had when this was written, and their picture, their banner --
+	// each an edit, its original and all (#780) -- and what their directory called them, which came later and stayed on
+	// the row until somebody read one (#279). The pictures' files are erased
+	// once this commits, below. `TestSomebodyForgottenIsABlankRow` holds the
 	// list to the schema, so the next column declared personal is cleared here
 	// or fails there. Its moments as the database keeps them
 	// (`internal/moment`), as the generated store writes its own.
@@ -345,8 +345,7 @@ func forget(ctx context.Context, db *ent.Client, files *asset.Store, who pdid.Id
 		SetLabels(map[string]string{}).
 		ClearProfile().
 		ClearData().
-		ClearPortraitSmall().
-		ClearPortraitLarge().
+		ClearPortrait().
 		ClearBanner().
 		ClearDirectorySubject().
 		ClearDirectoryAddress().
@@ -657,8 +656,8 @@ type person struct {
 	DirectoryAddress *string
 	DirectoryName    *string
 
-	// The digests their pictures refer to -- the portrait's two fields and
-	// the banner -- which a forget erases once it has committed.
+	// The digests their pictures refer to -- every file of the portrait and
+	// the banner, the originals among them -- which a forget erases once it has committed.
 	Pictures []string
 }
 
@@ -671,8 +670,7 @@ func read(ctx context.Context, q *ent.HolderQuery) (person, error) {
 		holder.FieldDirectorySubject,
 		holder.FieldDirectoryAddress,
 		holder.FieldDirectoryName,
-		holder.FieldPortraitSmall,
-		holder.FieldPortraitLarge,
+		holder.FieldPortrait,
 		holder.FieldBanner,
 	).Only(ctx)
 	if err != nil {
@@ -680,9 +678,11 @@ func read(ctx context.Context, q *ent.HolderQuery) (person, error) {
 	}
 
 	var portraits []string
-	for _, a := range []*pdpb.Asset{v.PortraitSmall, v.PortraitLarge, v.Banner} {
-		if d := a.GetRef().GetDigest(); d != "" && !slices.Contains(portraits, d) {
-			portraits = append(portraits, d)
+	for _, m := range []proto.Message{v.Portrait, v.Banner} {
+		for a := range asset.Within(m) {
+			if d := a.GetRef().GetDigest(); d != "" && !slices.Contains(portraits, d) {
+				portraits = append(portraits, d)
+			}
 		}
 	}
 

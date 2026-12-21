@@ -24622,12 +24622,8 @@ func (s gateHolder) admit(ctx context.Context, req *rstr.HolderAddRequest) (*rst
 		return nil, pderr.Invalidf("directory_name", "is established by this deployment and not asserted by a request")
 	}
 
-	if req.HasPortraitSmall() {
-		return nil, pderr.Invalidf("portrait_small", "is established by this deployment and not asserted by a request")
-	}
-
-	if req.HasPortraitLarge() {
-		return nil, pderr.Invalidf("portrait_large", "is established by this deployment and not asserted by a request")
+	if req.HasPortrait() {
+		return nil, pderr.Invalidf("portrait", "is established by this deployment and not asserted by a request")
 	}
 
 	if req.HasBanner() {
@@ -26437,6 +26433,14 @@ func (s guardedHolder) Banner(ctx context.Context, req *rstr.HolderBannerRequest
 	return s.HolderServiceServer.Banner(ctx, req)
 }
 
+func (s guardedHolder) Original(ctx context.Context, req *rstr.HolderOriginalRequest) (*rstr.HolderOriginalResponse, error) {
+	if err := gate.Direct(ctx, rstr.HolderService_Original_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.HolderServiceServer.Original(ctx, req)
+}
+
 func (s guardedHolder) Provision(ctx context.Context, req *rstr.HolderProvisionRequest) (*rstr.Holder, error) {
 	if err := gate.Direct(ctx, rstr.HolderService_Provision_FullMethodName); err != nil {
 		return nil, err
@@ -28005,57 +28009,28 @@ type assetColumn struct {
 // assetColumns is every column of this app's that holds a file: what is
 // read to know what the rows refer to ([AssetRefs]).
 var assetColumns = []assetColumn{
-	{Table: entHolder.Table, Column: entHolder.FieldPortraitSmall, read: assetRefsHolderPortraitSmall},
-	{Table: entHolder.Table, Column: entHolder.FieldPortraitLarge, read: assetRefsHolderPortraitLarge},
+	{Table: entHolder.Table, Column: entHolder.FieldPortrait, read: assetRefsHolderPortrait},
 	{Table: entHolder.Table, Column: entHolder.FieldBanner, read: assetRefsHolderBanner},
 }
 
-// assetRefsHolderPortraitSmall yields the file each row of holder refers to
-// by `portrait_small`: every row, erased by a stamp or not, and nobody's wall
+// assetRefsHolderPortrait yields the file each row of holder refers to
+// by `portrait`: every row, erased by a stamp or not, and nobody's wall
 // around them.
-func assetRefsHolderPortraitSmall(ctx context.Context, db *ent.Client, yield func(asset.Ref, error) bool) bool {
+func assetRefsHolderPortrait(ctx context.Context, db *ent.Client, yield func(asset.Ref, error) bool) bool {
 	var after uuid.UUID
 	for {
 		vs, err := db.Holder.Query().
 			Where(entHolder.IdGT(after)).
 			Order(entHolder.ById()).
 			Limit(assetPage).
-			Select(entHolder.FieldId, entHolder.FieldPortraitSmall).
+			Select(entHolder.FieldId, entHolder.FieldPortrait).
 			All(ctx)
 		if err != nil {
-			yield(asset.Ref{}, fmt.Errorf("%s.%s: %w", entHolder.Table, entHolder.FieldPortraitSmall, err))
+			yield(asset.Ref{}, fmt.Errorf("%s.%s: %w", entHolder.Table, entHolder.FieldPortrait, err))
 			return false
 		}
 		for _, v := range vs {
-			if !assetRefOf(v.PortraitSmall, yield) {
-				return false
-			}
-		}
-		if len(vs) < assetPage {
-			return true
-		}
-		after = vs[len(vs)-1].Id
-	}
-}
-
-// assetRefsHolderPortraitLarge yields the file each row of holder refers to
-// by `portrait_large`: every row, erased by a stamp or not, and nobody's wall
-// around them.
-func assetRefsHolderPortraitLarge(ctx context.Context, db *ent.Client, yield func(asset.Ref, error) bool) bool {
-	var after uuid.UUID
-	for {
-		vs, err := db.Holder.Query().
-			Where(entHolder.IdGT(after)).
-			Order(entHolder.ById()).
-			Limit(assetPage).
-			Select(entHolder.FieldId, entHolder.FieldPortraitLarge).
-			All(ctx)
-		if err != nil {
-			yield(asset.Ref{}, fmt.Errorf("%s.%s: %w", entHolder.Table, entHolder.FieldPortraitLarge, err))
-			return false
-		}
-		for _, v := range vs {
-			if !assetRefOf(v.PortraitLarge, yield) {
+			if !assetRefsIn(v.Portrait, yield) {
 				return false
 			}
 		}
@@ -28083,7 +28058,7 @@ func assetRefsHolderBanner(ctx context.Context, db *ent.Client, yield func(asset
 			return false
 		}
 		for _, v := range vs {
-			if !assetRefOf(v.Banner, yield) {
+			if !assetRefsIn(v.Banner, yield) {
 				return false
 			}
 		}
@@ -28106,9 +28081,22 @@ func assetRefOf(a *pdpb.Asset, yield func(asset.Ref, error) bool) bool {
 	return yield(r, nil)
 }
 
+// assetRefsIn yields what each file the stored `m` holds refers to, `m`
+// itself if it is one ([asset.Within]): every place of a column that holds
+// files is a reference, the same file twice among them.
+func assetRefsIn(m proto.Message, yield func(asset.Ref, error) bool) bool {
+	for a := range asset.Within(m) {
+		if !assetRefOf(a, yield) {
+			return false
+		}
+	}
+
+	return true
+}
+
 // AssetRefs is every file a row of this app refers to, by the columns that
-// are a `payday.Asset` ([assetColumns]): a tenant and a digest for each row
-// that holds one, as often as rows hold it. Read on `db` below the wall --
+// are a `payday.Asset` or hold them ([assetColumns]): a tenant and a digest
+// for each place that holds one, as often as rows hold it. Read on `db` below the wall --
 // every tenant's rows, and a row erased by a stamp with them -- a column at a
 // time, a page at a time. A read that fails is yielded, and is the end.
 //
@@ -28566,7 +28554,7 @@ var (
 		[]protoreflect.FieldNumber{})
 	describedHolder = describe((*rstr.Holder)(nil),
 		[]protoreflect.FieldNumber{},
-		[]protoreflect.FieldNumber{4, 5, 6, 7, 9, 10, 17, 18, 19, 21, 22, 23})
+		[]protoreflect.FieldNumber{4, 5, 6, 7, 9, 10, 17, 18, 19, 24, 25})
 	describedHost = describe((*rstr.Host)(nil),
 		[]protoreflect.FieldNumber{},
 		[]protoreflect.FieldNumber{})
@@ -33772,6 +33760,11 @@ func (s interceptHolder) Banner(ctx context.Context, req *rstr.HolderBannerReque
 		rstr.HolderService_Banner_FullMethodName, req, s.HolderServiceServer.Banner)
 }
 
+func (s interceptHolder) Original(ctx context.Context, req *rstr.HolderOriginalRequest) (*rstr.HolderOriginalResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.HolderServiceServer,
+		rstr.HolderService_Original_FullMethodName, req, s.HolderServiceServer.Original)
+}
+
 func (s interceptHolder) Provision(ctx context.Context, req *rstr.HolderProvisionRequest) (*rstr.Holder, error) {
 	return grpcx.RunUnary(ctx, s.unary, s.HolderServiceServer,
 		rstr.HolderService_Provision_FullMethodName, req, s.HolderServiceServer.Provision)
@@ -36185,9 +36178,8 @@ func init() {
 				fs.ByNumber(17),
 				fs.ByNumber(18),
 				fs.ByNumber(19),
-				fs.ByNumber(21),
-				fs.ByNumber(22),
-				fs.ByNumber(23),
+				fs.ByNumber(24),
+				fs.ByNumber(25),
 			},
 			tenant: func(m protoreflect.Message) pdid.Id {
 				return accessKeyOf(m.Get(fs.ByName("tenant")).Message())

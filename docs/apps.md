@@ -1154,8 +1154,8 @@ to tell:
            {"id": "…", "holder": {"id": "…", "alias": "fred"}}]}
 ```
 
-**A person's picture is not on their row.** A row carries two references to
-files, `portrait_small` (128 pixels a side) and `portrait_large` (512), and the
+**A person's picture is not on their row.** A row's `portrait` carries
+references to files, its variants (128 pixels a side, then 512), and the
 bytes are `HolderService/Portrait`, a method of its own, which the app's role
 names beside `HolderService/Get` where the app draws faces (`standing.Methods`
 has both). A page of the app draws one from what `Portrait` answers -- the JPEG

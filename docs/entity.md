@@ -174,25 +174,31 @@ and each one person's within a tenant, which is what lets the directory be
 answered with what it said.
 
 And a picture, in two forms. `profile.picture` says where one is, and
-`portrait_small` and `portrait_large` are roster's own copy, at 128 and 512
-pixels a side (or the image's own side where it is smaller), JPEG, rendered by
-roster from whatever image `Portray` or `Fill` is handed, the way up its
-orientation tag says a photograph is seen. The row carries no image: each field
-is a file in the plane's file store, which the row refers to by digest, and
-somebody with a picture has both (one file in both, where the two renderings
-are the same bytes). The bytes are read by `HolderService/Portrait`, a method
+`portrait` is roster's own copy, a `payday.EditableImage`: the **original**
+roster was handed, upright and within 1 MiB, the **crop** it rendered of it,
+and the **variants** it rendered, squares at 128 and 512 pixels a side,
+ascending (or one, where the image's own side is 128 or less), JPEG, the way up
+its orientation tag says a photograph is seen -- from whatever image `Portray`
+or `Fill` is handed. The row carries no image: each is a file in the plane's
+file store, which the row refers to by digest, with its width and height. The bytes are read by `HolderService/Portrait`, a method
 of its own, so seeing somebody's face is granted apart from reading their row
 -- [permissions.md](usage/permissions.md) -- and a browser reads them at
 `/portraits/{holder}/{size}` on the listener that serves its console, which is
 that call over HTTP ([operating.md](operating.md) § *Pictures*).
 
-And a second picture, a wide one: `banner`, one file roster renders from
-whatever image `ChangeBanner` is handed, not cropped but made to fit within
-1536 by 512, a PNG where it has transparency or is a drawing and a JPEG where
+And a second picture, a wide one: `banner`, an edit as the portrait is, whose
+one variant roster renders from whatever image `ChangeBanner` is handed, not cropped unless a crop is sent,
+made to fit within 1536 by 512, a PNG where it has transparency or is a drawing and a JPEG where
 it is a photograph. What a person's page draws across its head, and what an
 app is drawn as where its name is lettered with its mark; the same field
 whoever the holder is. Read by `HolderService/Banner`, and at
 `/banners/{holder}` (#769).
+
+Each of the two is kept so it can be cropped again (#780): `Portray` and
+`ChangeBanner` take a `crop` beside the image, or a crop alone to crop the
+original again; the row says the original's digest and size, and
+`HolderService/Original` answers its bytes ([operating.md](operating.md)
+§ *Pictures*).
 
 And what a person says of themselves beside their name: `profile.time_zone`,
 where they are in the day, as the time zone database names it (`Asia/Seoul`);

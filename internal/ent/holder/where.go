@@ -851,24 +851,14 @@ func DirectoryNameContainsFold(v string) predicate.Holder {
 	return predicate.Holder(sql.FieldContainsFold(FieldDirectoryName, v))
 }
 
-// PortraitSmallIsNil applies the IsNil predicate on the "portrait_small" field.
-func PortraitSmallIsNil() predicate.Holder {
-	return predicate.Holder(sql.FieldIsNull(FieldPortraitSmall))
+// PortraitIsNil applies the IsNil predicate on the "portrait" field.
+func PortraitIsNil() predicate.Holder {
+	return predicate.Holder(sql.FieldIsNull(FieldPortrait))
 }
 
-// PortraitSmallNotNil applies the NotNil predicate on the "portrait_small" field.
-func PortraitSmallNotNil() predicate.Holder {
-	return predicate.Holder(sql.FieldNotNull(FieldPortraitSmall))
-}
-
-// PortraitLargeIsNil applies the IsNil predicate on the "portrait_large" field.
-func PortraitLargeIsNil() predicate.Holder {
-	return predicate.Holder(sql.FieldIsNull(FieldPortraitLarge))
-}
-
-// PortraitLargeNotNil applies the NotNil predicate on the "portrait_large" field.
-func PortraitLargeNotNil() predicate.Holder {
-	return predicate.Holder(sql.FieldNotNull(FieldPortraitLarge))
+// PortraitNotNil applies the NotNil predicate on the "portrait" field.
+func PortraitNotNil() predicate.Holder {
+	return predicate.Holder(sql.FieldNotNull(FieldPortrait))
 }
 
 // BannerIsNil applies the IsNil predicate on the "banner" field.

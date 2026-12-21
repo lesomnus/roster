@@ -39,13 +39,12 @@ versions agree about what somebody holds.
 answers the picture's bytes, and which a page asks before it draws one -- with
 nothing to ask about, it draws the placeholder. So a role, key or delegation
 that names `HolderService/Get` and is to show pictures names
-`HolderService/Portrait` too; `HolderService/*` has it. That is so of a role
-written from this build on: a role an earlier build kept, when a picture was
-on the rows `Get` and `List` answered, is given `Portrait` by the migration if
-it names either of them exactly and covers no `Portrait` -- the `self-service`
-role of every tenant among them -- and the trail says so, as the migration's
-([operating.md](../operating.md#pictures)). A key's list and a delegation's
-are not carried. Whom it answers about
+`HolderService/Portrait` too; `HolderService/*` has it. A role a build
+before #692 wrote, when a picture was on the rows `Get` and `List` answered,
+names no `Portrait`, and nothing widens it at a migration now: it is widened
+by hand, as the banner's methods and `Original` are below
+([operating.md](../operating.md#pictures)).
+Whom it answers about
 is whom `Get` does, and everybody may see their own
 ([What somebody does to their own account](#what-somebody-does-to-their-own-account)).
 
@@ -61,6 +60,21 @@ there changes or sees their own banner until somebody gives the role the two:
 
 ```sh
 roster --as admin role widen @newco/self-service '{"methods":["/roster.HolderService/ChangeBanner","/roster.HolderService/Banner"]}'
+```
+
+**The original a picture is cropped from is a method of its own, the third.**
+A portrait and a banner each keep the image they were made from, so a page can
+crop it again (#780), and `HolderService/Original` answers it: the image as
+it was handed over, larger than anything a page draws, and kept for its owner
+and whoever edits their pictures. A role that names `HolderService/Portrait`
+and `HolderService/Banner` is not answered it until it names
+`HolderService/Original` too; `HolderService/*` covers it. A tenant is made
+with it in `self-service`, and a tenant an earlier build made has the role as
+that build wrote it, so nobody there reads their own original until somebody
+gives the role it -- a new crop sent without it is still written:
+
+```sh
+roster --as admin role widen @newco/self-service '{"methods":["/roster.HolderService/Original"]}'
 ```
 
 A role is given more with `role widen`, which adds methods and takes none away
@@ -821,13 +835,14 @@ roster --as admin role get @newco/self-service
 
 ```
 …
-methods      (25)
+methods      (26)
   /roster.HolderService/Get
   /roster.HolderService/Update
   /roster.HolderService/Portray
   /roster.HolderService/Portrait
   /roster.HolderService/ChangeBanner
   /roster.HolderService/Banner
+  /roster.HolderService/Original
   /roster.EmailService/Get
   /roster.EmailService/List
   /roster.EmailService/Add

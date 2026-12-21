@@ -114,7 +114,7 @@ func TestABannerIsKeptAndReadByCallsOfItsOwn(t *testing.T) {
 		t.Run(k.name, func(t *testing.T) {
 			x := require.New(t)
 			v := b.bannerOf(t, ctx, dana, k.image)
-			held := v.GetBanner()
+			held := bannerFile(v)
 			x.True(held.HasRef())
 			x.Equal(k.kind, held.GetMediaType())
 			x.Equal(k.file, held.GetName())
@@ -154,7 +154,7 @@ func TestABannerIsKeptAndReadByCallsOfItsOwn(t *testing.T) {
 		}.Build())
 		x.NoError(err)
 		x.True(v.HasBanner(), "taken away is an empty asset, which a page's store reads as a value")
-		x.False(v.GetBanner().HasRef())
+		x.False(bannerFile(v).HasRef())
 		_, err = ask(viewer, dana)
 		x.Equal(codes.NotFound, status.Code(err), "%v", err)
 	})
@@ -168,7 +168,7 @@ func TestABannerIsKeptAndReadByCallsOfItsOwn(t *testing.T) {
 		x.Equal(codes.InvalidArgument, status.Code(err))
 		res, err := ask(viewer, dana)
 		x.NoError(err)
-		x.Equal(v.GetBanner().GetRef().GetDigest(), res.GetDigest())
+		x.Equal(bannerFile(v).GetRef().GetDigest(), res.GetDigest())
 	})
 }
 
@@ -223,7 +223,7 @@ func TestEverybodyChangesAndReadsTheirOwnBanner(t *testing.T) {
 
 	res, err := c.Banner(as, app.HolderBannerRequest_builder{Ref: own}.Build())
 	x.NoError(err)
-	x.Equal(v.GetBanner().GetRef().GetDigest(), res.GetDigest())
+	x.Equal(bannerFile(v).GetRef().GetDigest(), res.GetDigest())
 	x.Equal([]int{600, 200}, bannerSize(t, res.GetImage()))
 }
 
@@ -272,7 +272,7 @@ func TestADeclaredHoldersBannerIsTheFiles(t *testing.T) {
 	x.Equal(codes.FailedPrecondition, status.Code(err), "%v", err)
 	got, err := b.Ungated.Holder().Get(ctx, app.HolderGetRequest_builder{Ref: app.HolderRef_builder{Id: v.GetId()}.Build()}.Build())
 	x.NoError(err)
-	x.False(got.GetBanner().HasRef())
+	x.False(bannerFile(got).HasRef())
 }
 
 // TestABannerAndAPortraitAreTwoPictures: `ChangeBanner` leaves the portrait
@@ -296,12 +296,12 @@ func TestABannerAndAPortraitAreTwoPictures(t *testing.T) {
 		Profile: app.Profile_builder{DisplayName: "Ines"}.Build(),
 	}.Build())
 	x.NoError(err)
-	x.True(v.GetPortraitSmall().HasRef())
+	x.True(smallFile(v).HasRef())
 
-	banner := b.bannered(t, ctx, who, 300, 100).GetBanner().GetRef().GetDigest()
+	banner := bannerFile(b.bannered(t, ctx, who, 300, 100)).GetRef().GetDigest()
 	now := read()
-	x.Equal(pictured.GetPortraitSmall().GetRef().GetDigest(), now.GetPortraitSmall().GetRef().GetDigest(), "a banner changed the portrait")
-	x.Equal(pictured.GetPortraitLarge().GetRef().GetDigest(), now.GetPortraitLarge().GetRef().GetDigest(), "a banner changed the portrait")
+	x.Equal(smallFile(pictured).GetRef().GetDigest(), smallFile(now).GetRef().GetDigest(), "a banner changed the portrait")
+	x.Equal(largeFile(pictured).GetRef().GetDigest(), largeFile(now).GetRef().GetDigest(), "a banner changed the portrait")
 	x.Equal("Ines", now.GetProfile().GetDisplayName())
 
 	// A profile URL stays too: a banner is not the picture it names.
@@ -310,16 +310,16 @@ func TestABannerAndAPortraitAreTwoPictures(t *testing.T) {
 		Profile: app.Profile_builder{DisplayName: "Ines", Picture: "https://example.com/ines.jpg"}.Build(),
 	}.Build())
 	x.NoError(err)
-	x.Equal(banner, read().GetBanner().GetRef().GetDigest(), "a profile naming another picture took the banner")
+	x.Equal(banner, bannerFile(read()).GetRef().GetDigest(), "a profile naming another picture took the banner")
 	b.bannered(t, ctx, who, 200, 100)
 	x.Equal("https://example.com/ines.jpg", read().GetProfile().GetPicture(), "a banner cleared the profile's picture")
-	banner = read().GetBanner().GetRef().GetDigest()
+	banner = bannerFile(read()).GetRef().GetDigest()
 
 	b.portrayed(t, ctx, who, 200)
-	x.Equal(banner, read().GetBanner().GetRef().GetDigest(), "a portrait changed the banner")
+	x.Equal(banner, bannerFile(read()).GetRef().GetDigest(), "a portrait changed the banner")
 	_, err = b.Ungated.Holder().Portray(ctx, app.HolderPortrayRequest_builder{Ref: ref, DateUpdated: read().GetDateUpdated()}.Build())
 	x.NoError(err)
-	x.Equal(banner, read().GetBanner().GetRef().GetDigest(), "a portrait taken away took the banner")
+	x.Equal(banner, bannerFile(read()).GetRef().GetDigest(), "a portrait taken away took the banner")
 	x.True(b.kept(t, ctx, b.Contoso, banner), "a portrait's write erased the banner's file")
 }
 
@@ -332,8 +332,8 @@ func TestABannerReplacedOrTakenAwayIsErasedWhereItIsWritten(t *testing.T) {
 
 	t.Run("replaced", func(t *testing.T) {
 		x := require.New(t)
-		was := b.bannered(t, ctx, b.ContosoUser, 300, 100).GetBanner().GetRef().GetDigest()
-		now := b.bannered(t, ctx, b.ContosoUser, 200, 100).GetBanner().GetRef().GetDigest()
+		was := bannerFile(b.bannered(t, ctx, b.ContosoUser, 300, 100)).GetRef().GetDigest()
+		now := bannerFile(b.bannered(t, ctx, b.ContosoUser, 200, 100)).GetRef().GetDigest()
 		x.NotEqual(was, now)
 		x.False(b.kept(t, ctx, b.Contoso, was), "the file of the banner replaced is still in the store")
 		x.True(b.kept(t, ctx, b.Contoso, now))
@@ -344,14 +344,14 @@ func TestABannerReplacedOrTakenAwayIsErasedWhereItIsWritten(t *testing.T) {
 		v := b.bannered(t, ctx, b.ContosoUser, 400, 100)
 		_, err := b.Ungated.Holder().ChangeBanner(ctx, app.HolderChangeBannerRequest_builder{Ref: ref, DateUpdated: v.GetDateUpdated()}.Build())
 		x.NoError(err)
-		x.False(b.kept(t, ctx, b.Contoso, v.GetBanner().GetRef().GetDigest()), "the file of the banner taken away is still in the store")
+		x.False(b.kept(t, ctx, b.Contoso, bannerFile(v).GetRef().GetDigest()), "the file of the banner taken away is still in the store")
 	})
 
 	t.Run("and one another row refers to stays", func(t *testing.T) {
 		x := require.New(t)
 		twin := b.holder(t, ctx, b.Contoso, "twin")
-		shared := b.bannered(t, ctx, b.ContosoUser, 500, 100).GetBanner().GetRef().GetDigest()
-		x.Equal(shared, b.bannered(t, ctx, twin, 500, 100).GetBanner().GetRef().GetDigest(), "one image is not one file")
+		shared := bannerFile(b.bannered(t, ctx, b.ContosoUser, 500, 100)).GetRef().GetDigest()
+		x.Equal(shared, bannerFile(b.bannered(t, ctx, twin, 500, 100)).GetRef().GetDigest(), "one image is not one file")
 
 		b.bannered(t, ctx, b.ContosoUser, 200, 50)
 		x.True(b.kept(t, ctx, b.Contoso, shared), "a file another person's banner refers to was erased")
@@ -370,7 +370,7 @@ func TestAWriteOfABannerThatIsRefusedErasesNothingItHas(t *testing.T) {
 	ref := app.HolderRef_builder{Id: b.ContosoUser.Bytes()}.Build()
 
 	stale := b.bannered(t, ctx, b.ContosoUser, 300, 100).GetDateUpdated()
-	has := b.bannered(t, ctx, b.ContosoUser, 200, 100).GetBanner().GetRef().GetDigest()
+	has := bannerFile(b.bannered(t, ctx, b.ContosoUser, 200, 100)).GetRef().GetDigest()
 
 	image := banner(t, 120, 40, color.Black)
 	r, err := portrait.RenderBanner(ctx, image)
@@ -431,7 +431,7 @@ func TestABannerIsServedToABrowserAsThatCall(t *testing.T) {
 	} {
 		t.Run(k.name, func(t *testing.T) {
 			x := require.New(t)
-			digest := b.bannerOf(t, ctx, dana, k.image).GetBanner().GetRef().GetDigest()
+			digest := bannerFile(b.bannerOf(t, ctx, dana, k.image)).GetRef().GetDigest()
 
 			res, body := fetch(t, h, http.MethodGet, at, plainly(viewer))
 			x.Equal(http.StatusOK, res.StatusCode, "%s", body)

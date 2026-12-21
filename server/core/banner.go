@@ -19,7 +19,8 @@ import (
 )
 
 // A holder's banner (`Holder.banner`): a second picture, a wide one, kept as
-// one file in this plane's store, which the row refers to by digest.
+// an edit (`edit.go`) whose one variant is a file in this plane's store, which
+// the row refers to by digest.
 //
 // Built as the portrait is (`portrait.go`), and sharing what the portrait's
 // two methods share: the file uploaded and claimed for the row's tenant
@@ -35,11 +36,17 @@ var bannerNames = map[string]string{
 	portrait.BannerJPEG: "banner.jpg",
 }
 
-// ChangeBanner keeps an image as somebody's banner, rendered, or takes their
-// banner away; `holder_svc.ext.proto` says why it is a method of its own.
+// ChangeBanner keeps an image as somebody's banner, rendered, renders a new
+// crop of the original they have, or takes their banner away (`edit.go` says
+// which, by what is sent); `holder_svc.ext.proto` says why it is a method of
+// its own.
 //
 // The caller's version is the one written under, as `Portray` takes it.
 func (s coreHolder) ChangeBanner(ctx context.Context, req *app.HolderChangeBannerRequest) (*app.Holder, error) {
+	crop, err := cropOf(req.HasCrop(), req.GetCrop())
+	if err != nil {
+		return nil, err
+	}
 	v, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{
 		Ref: req.GetRef(),
 		Select: app.HolderSelect_builder{
@@ -58,39 +65,45 @@ func (s coreHolder) ChangeBanner(ctx context.Context, req *app.HolderChangeBanne
 	// Written under the caller's version, so a write that lands is one on
 	// the row as `v` read it, and what it referred to is what `v` says.
 	patch := app.HolderPatchRequest_builder{Ref: req.GetRef(), DateUpdated: req.GetDateUpdated()}
-	if len(req.GetImage()) == 0 {
-		patch.Banner = none()
-	} else {
-		rendered, err := portrait.RenderBanner(ctx, req.GetImage())
+	var e *edited
+	switch {
+	case len(req.GetImage()) > 0:
+		rendered, err := portrait.RenderBannerCrop(ctx, req.GetImage(), crop)
 		if err != nil {
 			return nil, unrendered(err)
 		}
-		if s.assets == nil {
-			return nil, errNoFiles
+		if e, err = s.bannerEdit(ctx, v, rendered, nil); err != nil {
+			return nil, err
 		}
-		tenant, err := pdid.From(v.GetTenant().GetId())
+	case req.HasCrop():
+		b, had, err := s.originalOf(ctx, v, ofBanner, v.GetBanner())
 		if err != nil {
 			return nil, err
 		}
-		kept, err := s.file(ctx, tenant, rendered.Image, bannerNames[rendered.MediaType], rendered.MediaType)
+		rendered, err := portrait.RenderBannerKept(ctx, b, crop)
 		if err != nil {
+			return nil, rerendered(ctx, v, ofBanner, err)
+		}
+		if e, err = s.bannerEdit(ctx, v, rendered, had); err != nil {
 			return nil, err
 		}
-		patch.Banner = kept
+	default:
+		e = takenAway()
 	}
+	patch.Banner = e.image
 
 	out, err := versioned(s.HolderServiceServer.Patch(ctx, patch.Build()))
 	if err != nil {
-		s.unwritten(ctx, v, ofBanner, patch.Banner)
+		s.unwritten(ctx, v, ofBanner, e.claimed...)
 		return nil, err
 	}
-	s.letGo(ctx, v, ofBanner, []*pdpb.Asset{v.GetBanner()}, patch.Banner)
+	s.letGo(ctx, v, ofBanner, filesOf(v.GetBanner()), filesOf(patch.Banner)...)
 
 	return out, nil
 }
 
-// Banner answers somebody's banner, as [coreHolder.Portrait] answers their
-// picture: the person read through the layer below as the caller, as `Get`
+// Banner answers somebody's banner, its first variant, as
+// [coreHolder.Portrait] answers their picture: the person read through the layer below as the caller, as `Get`
 // reads them, and the file read out of their tenant in this plane's store.
 func (s coreHolder) Banner(ctx context.Context, req *app.HolderBannerRequest) (*app.HolderBannerResponse, error) {
 	v, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{
@@ -104,7 +117,10 @@ func (s coreHolder) Banner(ctx context.Context, req *app.HolderBannerRequest) (*
 		return nil, err
 	}
 
-	held := v.GetBanner()
+	var held *pdpb.Asset
+	if vs := v.GetBanner().GetVariants(); len(vs) > 0 {
+		held = vs[0].GetFile()
+	}
 	if !held.HasRef() {
 		return nil, status.Error(codes.NotFound, "they have no banner")
 	}

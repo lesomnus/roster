@@ -173,8 +173,9 @@ func TestAPhotographIsRenderedTheWayUpItWasTaken(t *testing.T) {
 // the sides its header says, before it is decoded and before it is turned, as
 // before the tag was read. A quarter turn swaps the two sides and changes
 // neither, so the tag cannot make an image larger than the bound smaller, nor
-// a smaller one larger; and it is the renditions that are turned, at most 512
-// pixels a side, so the turn costs nothing the bound has not paid for.
+// a smaller one larger; and the image is turned as it is drawn into the one
+// a render holds anyway, so the turn costs nothing the bound has not paid
+// for (`TestTheCostliestOriginalIsRenderedWithinTheBound`).
 func TestTheBoundIsOnTheStoredPixels(t *testing.T) {
 	x := require.New(t)
 	m := paint(portrait.MaxSide, 600, func(x, y int) color.Color { return orientRed })

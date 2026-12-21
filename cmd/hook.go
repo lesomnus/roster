@@ -248,6 +248,7 @@ var hookReads = []string{
 	app.FrontService_WhoseHost_FullMethodName,
 	app.FrontService_WhoseAddress_FullMethodName,
 	app.HolderService_Banner_FullMethodName,
+	app.HolderService_Original_FullMethodName,
 	app.HolderService_Portrait_FullMethodName,
 	app.HolderService_Reaches_FullMethodName,
 	app.HolderService_Search_FullMethodName,

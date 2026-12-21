@@ -8,26 +8,16 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/lesomnus/payday/config"
-
 	"github.com/lesomnus/roster/cmd"
 )
 
-// aged gives a plane's database what an earlier build's has: the old column
-// a picture was kept in, and no `portrait_large`.
-func aged(t *testing.T, db *sql.DB, dialect string, withoutLarge bool) {
+// aged gives a plane's database what an earlier build's has: a column this
+// one declares not there yet -- `holder.banner`, which a build before #769
+// had not.
+func aged(t *testing.T, db *sql.DB) {
 	t.Helper()
-	ctx := context.Background()
-	kind := "json"
-	if dialect == config.DialectPostgres {
-		kind = "jsonb"
-	}
-	_, err := db.ExecContext(ctx, "ALTER TABLE holder ADD COLUMN portrait "+kind+" NULL")
+	_, err := db.ExecContext(context.Background(), "ALTER TABLE holder DROP COLUMN banner")
 	require.NoError(t, err)
-	if withoutLarge {
-		_, err = db.ExecContext(ctx, "ALTER TABLE holder DROP COLUMN portrait_large")
-		require.NoError(t, err)
-	}
 }
 
 // migrators is every command that migrates, as `roster` is run with it: what
@@ -64,9 +54,9 @@ func TestACommandThatOpensBothPlanesAsksBothFirst(t *testing.T) {
 				s, err := cmd.Build(t.Context(), c)
 				x.NoError(err)
 				if old == "data" {
-					aged(t, s.Db, s.Dialect, true)
+					aged(t, s.Db)
 				} else {
-					aged(t, s.Control.Db, s.Control.Dialect, true)
+					aged(t, s.Control.Db)
 				}
 				s.Close()
 
@@ -74,7 +64,7 @@ func TestACommandThatOpensBothPlanesAsksBothFirst(t *testing.T) {
 				asked.Db.Migrate, asked.Control.Db.Migrate = false, false
 				_, said, err := boxRun(t, at(asked, "admin"), "", migrators(t)[name]...)
 				x.Error(err)
-				x.Contains(err.Error(), "portrait_large", "%s", said)
+				x.Contains(err.Error(), "banner", "%s", said)
 				x.NotContains(err.Error(), "no such column")
 				x.NotContains(err.Error(), "does not exist")
 				if old == "control" {

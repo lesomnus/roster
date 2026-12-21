@@ -6,6 +6,7 @@ import "google/protobuf/any.proto";
 import "google/protobuf/timestamp.proto";
 import "app/me.proto";
 import "app/consent.proto";
+import "payday/image.proto";
 import "roster/payday/holder.proto";
 
 
@@ -44,8 +45,8 @@ service HolderService {
   // is, and roster's copy. A profile naming a **different** picture leaves the
   // copy depicting the old one, and a screen that prefers the copy -- because
   // it is roster's own -- would go on drawing the picture somebody just
-  // replaced. So a write that changes `profile.picture` takes away both
-  // `portrait_small` and `portrait_large`, and the URL is checked when it
+  // replaced. So a write that changes `profile.picture` takes the portrait
+  // away, original and all, and the URL is checked when it
   // changes: https, which a page fetches as it is and which no page can run.
   // A value written before that rule is left alone until somebody changes it.
   rpc Update(HolderUpdateRequest) returns (Holder);
@@ -252,6 +253,13 @@ service HolderService {
   // it is this image a URL saying where some other picture is describes
   // somebody else's. So this writes the profile's `picture` empty, and takes
   // the version it was read under, as `Update` does.
+  //
+  // # What it keeps
+  //
+  // The image it is handed as the original, and the square it renders of it
+  // with the crop that square is, at its two sizes (`Holder.portrait`). Sent
+  // a `crop` and no image, it renders that crop of the original the row
+  // has.
   rpc Portray(HolderPortrayRequest) returns (Holder);
 
   // Portrait answers somebody's picture: the JPEG of the size asked for,
@@ -296,13 +304,18 @@ service HolderService {
   // # What it keeps
   //
   // The image is held to what `Portray` holds one to, and rendered in the
-  // same turns. What is kept is not cropped: it is made to fit within 1536
+  // same turns. What is kept is not cropped unless a `crop` is sent: it, or
+  // the rectangle the crop names, is made to fit within 1536
   // pixels across and 512 down, its shape kept, and one that already fits is
   // kept at its own size. An image with any transparency is kept as a PNG; one
   // with none as a PNG where that is no more than 256 KiB, and as a JPEG
   // otherwise. Nothing kept is over 1 MiB, and an image whose transparency
   // would make it more is refused, saying so. An empty image takes the banner
   // away. Written under the version the caller read, as `Portray` is.
+  //
+  // The image handed over is kept as the original, and what is rendered is
+  // of the crop sent, or of the whole image (`Holder.banner`). Sent a `crop`
+  // and no image, it renders that crop of the original the row has.
   rpc ChangeBanner(HolderChangeBannerRequest) returns (Holder);
 
   // Banner answers somebody's banner: the image roster kept, and what it is.
@@ -324,6 +337,29 @@ service HolderService {
   // `control.http`, is this call's second transport, as `/portraits/` is
   // `Portrait`'s.
   rpc Banner(HolderBannerRequest) returns (HolderBannerResponse);
+
+  // Original answers the image one of somebody's pictures was made from: the
+  // original `Portray` or `ChangeBanner` kept (`Holder.portrait`,
+  // `banner`), so that an editor opens it where the last edit left it.
+  //
+  // # Why it is not `Portrait` nor `Banner`
+  //
+  // The original has what the crop cut away, so seeing somebody's picture is
+  // not seeing it, and it is asked by its own name. A role that lets
+  // somebody edit pictures names `HolderService/Original`; `HolderService/*`
+  // has it; and it is among what a person may do about themselves
+  // (`self-service`). A role that names `Portrait` and `Banner` and not this
+  // shows the pictures and not what they were cut from. The row says the
+  // original's digest, its size and the crop to whoever reads the row, which
+  // is that something was cut and not what: roster serves no file by its
+  // digest, only by its methods.
+  //
+  // Whose it answers is `Get`'s answer, through the wall, as `Portrait`'s
+  // is. A picture with no original -- none kept, or kept before originals
+  // were -- is `NotFound`, and so is one whose file the store has lost,
+  // which the log says at WARN. No route serves it: no page draws it in a
+  // list, and an editor asks for it by this call.
+  rpc Original(HolderOriginalRequest) returns (HolderOriginalResponse);
 
   // Provision makes somebody a directory says exists: the person, their
   // identity at the connection that directory provisions through, and their
@@ -586,9 +622,29 @@ message HolderPortrayRequest {
   // it is decoded; a photograph from a camera is made smaller by whoever sends
   // it. A process renders two images at once: a call beyond those waits its
   // turn for as long as it lasts, and one that ends waiting is answered as a
-  // call that ran out of time is, not as an image refused. Empty takes their
-  // picture away.
+  // call that ran out of time is, not as an image refused. Empty, with no
+  // `crop`, takes their picture away.
   bytes image = 8 [features.field_presence = IMPLICIT];
+
+  // What to keep of the image, as payday's `image.proto` writes a crop:
+  // insets from each edge as fractions of the image as it is shown, and a
+  // turn in degrees clockwise about the middle of what they leave. Where the
+  // turned frame reaches past the image there is nothing, which a portrait
+  // draws over white.
+  //
+  // A portrait is square, so what is kept is the largest centred square of
+  // the rectangle this names, and the row says that square
+  // (`Holder.portrait.crop`); absent, or all zero, it is the largest
+  // centred square of the whole image. Refused, at the field that is wrong,
+  // where it makes no rectangle: an inset below zero, two opposite insets
+  // that leave nothing, any of the five not a number or infinite, or less
+  // than a pixel kept.
+  //
+  // Sent with no `image`, even all zero, it is a new crop of the original
+  // the row already has: read from the store, the variants made again, the
+  // original's file kept. Refused where the row has no original, saying to
+  // send the image.
+  payday.ImageCrop crop = 9;
 }
 
 message HolderPortraitRequest {
@@ -598,8 +654,8 @@ message HolderPortraitRequest {
   PortraitSize size = 2 [features.field_presence = IMPLICIT];
 }
 
-// PortraitSize is which rendering of somebody's picture: what
-// `Holder.portrait_small` and `portrait_large` refer to.
+// PortraitSize is which rendering of somebody's picture: the first of
+// `Holder.portrait.variants` or the last.
 enum PortraitSize {
   PORTRAIT_SIZE_UNSPECIFIED = 0;
 
@@ -635,9 +691,18 @@ message HolderChangeBannerRequest {
 
   // JPEG, PNG, GIF or WebP, held to what `HolderPortrayRequest.image` is: at
   // most 2 MiB and 2048 pixels a side, read from its header before any of it
-  // is decoded, and rendered in the turns a portrait is. Empty takes their
-  // banner away.
+  // is decoded, and rendered in the turns a portrait is. Empty, with no
+  // `crop`, takes their banner away.
   bytes image = 8 [features.field_presence = IMPLICIT];
+
+  // What to keep of the image, as `HolderPortrayRequest.crop` says and held
+  // to what it is held to; a banner keeps the rectangle it names, at its own
+  // proportions, and the row says the crop as it was sent
+  // (`Holder.banner.crop`). Absent, or all zero, the image is kept
+  // whole. Where the turned frame reaches past the image there is nothing,
+  // which a banner keeps as transparency. Sent with no `image`, it is a new
+  // crop of the original the row already has, as a portrait's is.
+  payday.ImageCrop crop = 9;
 }
 
 message HolderBannerRequest {
@@ -654,6 +719,37 @@ message HolderBannerResponse {
   // The digest the row holds, which names these bytes: a page keeps what it
   // drew by it, and a row whose digest has moved is a banner to fetch again.
   string digest = 3 [features.field_presence = IMPLICIT];
+}
+
+message HolderOriginalRequest {
+  HolderRef ref = 1;
+
+  // Which of the two pictures. Unspecified is refused.
+  HolderPicture picture = 2 [features.field_presence = IMPLICIT];
+}
+
+// HolderPicture is which of a holder's two pictures: `Holder.portrait` or
+// `banner`.
+enum HolderPicture {
+  HOLDER_PICTURE_UNSPECIFIED = 0;
+  HOLDER_PICTURE_PORTRAIT = 1;
+  HOLDER_PICTURE_BANNER = 2;
+}
+
+message HolderOriginalResponse {
+  // The image.
+  bytes image = 1 [features.field_presence = IMPLICIT];
+
+  // What `image` is: `image/png` or `image/jpeg`.
+  string media_type = 2 [features.field_presence = IMPLICIT];
+
+  // The digest the row holds for the original, which names these bytes.
+  string digest = 3 [features.field_presence = IMPLICIT];
+
+  // Its size in pixels, as the row says it: the size a crop's fractions are
+  // of.
+  uint32 width = 4 [features.field_presence = IMPLICIT];
+  uint32 height = 5 [features.field_presence = IMPLICIT];
 }
 
 message HolderSearchRequest {

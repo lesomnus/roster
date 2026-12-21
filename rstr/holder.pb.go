@@ -106,9 +106,8 @@ type Holder struct {
 	xxx_hidden_DirectorySubject  string                 `protobuf:"bytes,17,opt,name=directory_subject,json=directorySubject"`
 	xxx_hidden_DirectoryAddress  string                 `protobuf:"bytes,18,opt,name=directory_address,json=directoryAddress"`
 	xxx_hidden_DirectoryName     string                 `protobuf:"bytes,19,opt,name=directory_name,json=directoryName"`
-	xxx_hidden_PortraitSmall     *pdpb.Asset            `protobuf:"bytes,21,opt,name=portrait_small,json=portraitSmall"`
-	xxx_hidden_PortraitLarge     *pdpb.Asset            `protobuf:"bytes,22,opt,name=portrait_large,json=portraitLarge"`
-	xxx_hidden_Banner            *pdpb.Asset            `protobuf:"bytes,23,opt,name=banner"`
+	xxx_hidden_Portrait          *pdpb.EditableImage    `protobuf:"bytes,24,opt,name=portrait"`
+	xxx_hidden_Banner            *pdpb.EditableImage    `protobuf:"bytes,25,opt,name=banner"`
 	unknownFields                protoimpl.UnknownFields
 	sizeCache                    protoimpl.SizeCache
 }
@@ -257,21 +256,14 @@ func (x *Holder) GetDirectoryName() string {
 	return ""
 }
 
-func (x *Holder) GetPortraitSmall() *pdpb.Asset {
+func (x *Holder) GetPortrait() *pdpb.EditableImage {
 	if x != nil {
-		return x.xxx_hidden_PortraitSmall
+		return x.xxx_hidden_Portrait
 	}
 	return nil
 }
 
-func (x *Holder) GetPortraitLarge() *pdpb.Asset {
-	if x != nil {
-		return x.xxx_hidden_PortraitLarge
-	}
-	return nil
-}
-
-func (x *Holder) GetBanner() *pdpb.Asset {
+func (x *Holder) GetBanner() *pdpb.EditableImage {
 	if x != nil {
 		return x.xxx_hidden_Banner
 	}
@@ -349,15 +341,11 @@ func (x *Holder) SetDirectoryName(v string) {
 	x.xxx_hidden_DirectoryName = v
 }
 
-func (x *Holder) SetPortraitSmall(v *pdpb.Asset) {
-	x.xxx_hidden_PortraitSmall = v
+func (x *Holder) SetPortrait(v *pdpb.EditableImage) {
+	x.xxx_hidden_Portrait = v
 }
 
-func (x *Holder) SetPortraitLarge(v *pdpb.Asset) {
-	x.xxx_hidden_PortraitLarge = v
-}
-
-func (x *Holder) SetBanner(v *pdpb.Asset) {
+func (x *Holder) SetBanner(v *pdpb.EditableImage) {
 	x.xxx_hidden_Banner = v
 }
 
@@ -417,18 +405,11 @@ func (x *Holder) HasDateDisabled() bool {
 	return x.xxx_hidden_DateDisabled != nil
 }
 
-func (x *Holder) HasPortraitSmall() bool {
+func (x *Holder) HasPortrait() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_PortraitSmall != nil
-}
-
-func (x *Holder) HasPortraitLarge() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_PortraitLarge != nil
+	return x.xxx_hidden_Portrait != nil
 }
 
 func (x *Holder) HasBanner() bool {
@@ -470,12 +451,8 @@ func (x *Holder) ClearDateDisabled() {
 	x.xxx_hidden_DateDisabled = nil
 }
 
-func (x *Holder) ClearPortraitSmall() {
-	x.xxx_hidden_PortraitSmall = nil
-}
-
-func (x *Holder) ClearPortraitLarge() {
-	x.xxx_hidden_PortraitLarge = nil
+func (x *Holder) ClearPortrait() {
+	x.xxx_hidden_Portrait = nil
 }
 
 func (x *Holder) ClearBanner() {
@@ -695,12 +672,28 @@ type Holder_builder struct {
 	// Written and guarded as the two above. Lowered and trimmed, as an address
 	// is, since a `userName` is compared without regard to case.
 	DirectoryName string
-	// A picture of this person, kept by roster: one square image, rendered
-	// twice, each a file in roster's file store, which the row refers to by
-	// digest. `portrait_small` is 128 pixels a side, for a person drawn in a
-	// row or a list; `portrait_large` 512, for one drawn large. An image
-	// smaller than a size is that size at its own: a person with a picture has
-	// both, and where the two are the same image they are the same file.
+	// A picture of this person, kept by roster as an edit that can be made
+	// again (#780): the image it was made from, what was kept of it, and the
+	// files made of that, each a file in roster's file store, which the row
+	// refers to by digest.
+	//
+	// - `original` is the image roster was handed, as it is shown: its
+	//   orientation in its pixels, encoded again, so nothing of the file's
+	//   metadata is kept. A PNG where it has any transparency or is small, a
+	//   JPEG otherwise, by the banner's rule. It is as large as it can be
+	//   within 2048 a side, which is what roster admits, and 1 MiB: where its
+	//   file would be more, it is made smaller until it is not. A crop is
+	//   fractions of the original, so a smaller original has the same crop.
+	// - `crop` is what the variants show of the original, and it is **what
+	//   roster rendered**, not what it was sent: a square, the largest centred
+	//   one of what was asked for, or of the whole image where nothing was.
+	//   Absent where that is the whole of a square image. A row never holds
+	//   variants of a crop it does not say.
+	// - `variants` are two squares, ascending: 128 pixels a side, for a person
+	//   drawn in a row or a list, and 512, for one drawn large; JPEG over
+	//   white. A picture smaller than a size is that size at its own, so one
+	//   smaller than the small one is one variant. `HolderService/Portrait`
+	//   answers the last for `PORTRAIT_SIZE_LARGE` and the first otherwise.
 	//
 	// # Why roster keeps the image and not only where it is
 	//
@@ -715,33 +708,45 @@ type Holder_builder struct {
 	// whether this caller sees faces at all, rather than whoever learns a
 	// digest.
 	//
+	// # Who sees the original
+	//
+	// The original has what the crop cut away, so seeing somebody's picture is
+	// not seeing it. Its bytes are answered by `HolderService/Original`, asked
+	// by its own name; the row says its digest, its size and the crop, which
+	// is that something was cut and not what. roster serves no file by its
+	// digest.
+	//
 	// # Why it is not in `Profile`
 	//
 	// `Profile` is replaced whole, and roster's own pages write it from a form,
 	// from a row they read in a list. A picture is not a thing a form sends
-	// back: `Portray` and `Fill` write these two, each from an image they
-	// render themselves, and a profile write cannot reach them. **Stamped**, so
-	// no request sets them -- the generated gate refuses an `Add` that does --
-	// and what a row refers to is only ever what roster rendered.
+	// back: `Portray` and `Fill` write this, each from an image they render
+	// themselves, and a profile write cannot reach it. **Stamped**, so no
+	// request sets it -- the generated gate refuses an `Add` that does -- and
+	// what a row refers to is only ever what roster rendered; every file in it
+	// is uploaded and claimed by roster itself (`server/core/edit.go`).
 	//
 	// # What it costs
 	//
-	// Two digests on the row, and nothing of the image: no read of somebody
-	// carries their picture. The files are tens of kilobytes, in the plane's
-	// database or in `assets.dir`, and a page fetches the one it draws by
-	// `GET /portraits/{holder}/{size}` or by `Portrait`. Not on the trail: a
-	// picture of a person is personal (payday#92), digest and all.
+	// Digests and sizes on the row, and nothing of the image: no read of
+	// somebody carries their picture. The files are tens of kilobytes, the
+	// original at most a mebibyte, in the plane's database or in `assets.dir`,
+	// and a page fetches the one it draws by `GET /portraits/{holder}/{size}`
+	// or by `Portrait`. Not on the trail: a picture of a person is personal
+	// (payday#92), digest and all.
 	//
-	// A picture taken away is written as an empty `payday.Asset` in both,
+	// A picture taken away is written as an empty `payday.EditableImage`,
 	// rather than as nothing: a page's store reads a field absent from an
 	// answer as one that was not selected, and would go on drawing the
 	// picture it had (`server/core/portrait.go`).
-	PortraitSmall *pdpb.Asset
-	PortraitLarge *pdpb.Asset
+	Portrait *pdpb.EditableImage
 	// A second picture roster keeps, a wide one: what a person's page draws
 	// across its head, and what an app is drawn as where its name is lettered
-	// with its mark. One image, rendered once, kept as one file in roster's
-	// file store, which the row refers to by digest.
+	// with its mark. An edit, as `portrait` is: `original` as it is there,
+	// `crop` the crop it was sent -- any rectangle, a banner having a shape of
+	// its own -- and absent where none was, the image whole; `variants` one
+	// file, within 1536 by 512 at its own proportions, a PNG or a JPEG by the
+	// rule below.
 	//
 	// # One field, whoever the holder is
 	//
@@ -757,11 +762,12 @@ type Holder_builder struct {
 	// 512 down, its shape kept, and one that already fits is kept at its own
 	// size (`server/portrait`, `banner.go`).
 	//
-	// # Why it is not cropped
+	// # Why it is not cropped unless asked
 	//
 	// A banner that is somebody's lettering loses its ends to a crop, and a
-	// photograph does not mind one. So cropping is the drawing page's, which
-	// knows the shape it draws into; what is kept is the whole image.
+	// photograph does not mind one. So roster crops nothing of its own accord:
+	// what is kept is the whole image, or the rectangle a caller's crop names,
+	// and drawing it into a shape is the drawing page's.
 	//
 	// # Why transparency is kept
 	//
@@ -772,24 +778,23 @@ type Holder_builder struct {
 	//
 	// # What it costs
 	//
-	// One digest on the row, and nothing of the image: no read of somebody
-	// carries their banner. The file is at most 1 MiB, in the plane's database
-	// or in `assets.dir`, and a page fetches it by `GET /banners/{holder}` or by
-	// `HolderService.Banner`. Stamped, so no request sets it and what a row
+	// Digests and sizes on the row, and nothing of the image: no read of
+	// somebody carries their banner. The variant is at most 1 MiB, and so is
+	// the original, in the plane's database or in `assets.dir`, and a page
+	// fetches it by `GET /banners/{holder}` or by `HolderService.Banner`, which
+	// answer the first variant. Stamped, so no request sets it and what a row
 	// refers to is only ever what roster rendered (`ChangeBanner` writes it);
 	// personal, and so not on the trail, as the portrait is not.
 	//
-	// Taken away it is written as an empty `payday.Asset` rather than as
-	// nothing, for the portrait's reason: a page's store reads a field absent
-	// from an answer as one that was not selected, and would go on drawing the
-	// banner it had.
+	// Taken away it is written as an empty `payday.EditableImage` rather than
+	// as nothing, for the portrait's reason.
 	//
 	// # Why a banner and not a cover
 	//
 	// `covers` is already what a pattern does to a method here (*a role that
 	// covers `Portrait`*), and a method named `Cover` would be read as that in
 	// every sentence about roles.
-	Banner *pdpb.Asset
+	Banner *pdpb.EditableImage
 }
 
 func (b0 Holder_builder) Build() *Holder {
@@ -813,8 +818,7 @@ func (b0 Holder_builder) Build() *Holder {
 	x.xxx_hidden_DirectorySubject = b.DirectorySubject
 	x.xxx_hidden_DirectoryAddress = b.DirectoryAddress
 	x.xxx_hidden_DirectoryName = b.DirectoryName
-	x.xxx_hidden_PortraitSmall = b.PortraitSmall
-	x.xxx_hidden_PortraitLarge = b.PortraitLarge
+	x.xxx_hidden_Portrait = b.Portrait
 	x.xxx_hidden_Banner = b.Banner
 	return m0
 }
@@ -1201,7 +1205,7 @@ var File_roster_payday_holder_proto protoreflect.FileDescriptor
 
 const file_roster_payday_holder_proto_rawDesc = "" +
 	"\n" +
-	"\x1aroster/payday/holder.proto\x12\x06roster\x1a\x19google/protobuf/any.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\x1a\x12payday/asset.proto\x1a\x1aroster/payday/tenant.proto\"\x85\f\n" +
+	"\x1aroster/payday/holder.proto\x12\x06roster\x1a\x19google/protobuf/any.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\x1a\x12payday/asset.proto\x1a\x12payday/image.proto\x1a\x1aroster/payday/tenant.proto\"\xec\v\n" +
 	"\x06Holder\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\fB\v\xea\x82\x16\a\x10@(\x01\x82\x01\x00R\x02id\x12.\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x0e.roster.TenantB\x06\xf2\x82\x16\x02@\x01R\x06tenant\x12\x1c\n" +
@@ -1221,10 +1225,9 @@ const file_roster_payday_holder_proto_rawDesc = "" +
 	"\x12directory_standing\x18\x14 \x01(\x0e2\x19.roster.DirectoryStandingB\b\xaa\xc1\x16\x04\x10\x01\x18\x00R\x11directoryStanding\x12;\n" +
 	"\x11directory_subject\x18\x11 \x01(\tB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\x10directorySubject\x12;\n" +
 	"\x11directory_address\x18\x12 \x01(\tB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\x10directoryAddress\x125\n" +
-	"\x0edirectory_name\x18\x13 \x01(\tB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\rdirectoryName\x12D\n" +
-	"\x0eportrait_small\x18\x15 \x01(\v2\r.payday.AssetB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\rportraitSmall\x12D\n" +
-	"\x0eportrait_large\x18\x16 \x01(\v2\r.payday.AssetB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\rportraitLarge\x125\n" +
-	"\x06banner\x18\x17 \x01(\v2\r.payday.AssetB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\x06banner\x1a9\n" +
+	"\x0edirectory_name\x18\x13 \x01(\tB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\rdirectoryName\x12A\n" +
+	"\bportrait\x18\x18 \x01(\v2\x15.payday.EditableImageB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\bportrait\x12=\n" +
+	"\x06banner\x18\x19 \x01(\v2\x15.payday.EditableImageB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\x06banner\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01:\xad\x02\xca\xfc\x15\xe3\x01\x12\f\x82\x01\x00\x8a\x01\x00\x92\x01\x00\x9a\x01\x00\x1a\x1f\x12\x04slug\x1a\t\n" +
@@ -1252,7 +1255,7 @@ const file_roster_payday_holder_proto_rawDesc = "" +
 	"\x02id\x1a\x05\n" +
 	"\x03ref\x1a\b\n" +
 	"\x06tenant\x1a\b\n" +
-	"\x06labels \x14(d:\x00H\x02J\x04\b\b\x10\tJ\x04\b\x10\x10\x11R\bportrait\"\xb1\x02\n" +
+	"\x06labels \x14(d:\x00H\x02J\x04\b\b\x10\tJ\x04\b\x10\x10\x11J\x04\b\x15\x10\x16J\x04\b\x16\x10\x17J\x04\b\x17\x10\x18R\x0eportrait_smallR\x0eportrait_large\"\xb1\x02\n" +
 	"\aProfile\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12\x18\n" +
 	"\apicture\x18\x02 \x01(\tR\apicture\x12\x1e\n" +
@@ -1290,7 +1293,7 @@ var file_roster_payday_holder_proto_goTypes = []any{
 	(*Tenant)(nil),                // 6: roster.Tenant
 	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
 	(*anypb.Any)(nil),             // 8: google.protobuf.Any
-	(*pdpb.Asset)(nil),            // 9: payday.Asset
+	(*pdpb.EditableImage)(nil),    // 9: payday.EditableImage
 }
 var file_roster_payday_holder_proto_depIdxs = []int32{
 	6,  // 0: roster.Holder.tenant:type_name -> roster.Tenant
@@ -1303,16 +1306,15 @@ var file_roster_payday_holder_proto_depIdxs = []int32{
 	7,  // 7: roster.Holder.date_invalidated:type_name -> google.protobuf.Timestamp
 	7,  // 8: roster.Holder.date_disabled:type_name -> google.protobuf.Timestamp
 	0,  // 9: roster.Holder.directory_standing:type_name -> roster.DirectoryStanding
-	9,  // 10: roster.Holder.portrait_small:type_name -> payday.Asset
-	9,  // 11: roster.Holder.portrait_large:type_name -> payday.Asset
-	9,  // 12: roster.Holder.banner:type_name -> payday.Asset
-	3,  // 13: roster.Profile.accounts:type_name -> roster.ProfileAccount
-	4,  // 14: roster.Profile.links:type_name -> roster.ProfileLink
-	15, // [15:15] is the sub-list for method output_type
-	15, // [15:15] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	9,  // 10: roster.Holder.portrait:type_name -> payday.EditableImage
+	9,  // 11: roster.Holder.banner:type_name -> payday.EditableImage
+	3,  // 12: roster.Profile.accounts:type_name -> roster.ProfileAccount
+	4,  // 13: roster.Profile.links:type_name -> roster.ProfileLink
+	14, // [14:14] is the sub-list for method output_type
+	14, // [14:14] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_roster_payday_holder_proto_init() }

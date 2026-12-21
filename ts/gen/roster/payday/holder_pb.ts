@@ -9,8 +9,9 @@ import type { Any, Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_any, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_orm } from "../../orm_pb.js";
 import { file_payday } from "../../payday_pb.js";
-import type { Asset } from "../../payday/asset_pb.js";
 import { file_payday_asset } from "../../payday/asset_pb.js";
+import type { EditableImage } from "../../payday/image_pb.js";
+import { file_payday_image } from "../../payday/image_pb.js";
 import type { Tenant } from "./tenant_pb.js";
 import { file_roster_payday_tenant } from "./tenant_pb.js";
 import type { Message } from "@bufbuild/protobuf";
@@ -19,7 +20,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file roster/payday/holder.proto.
  */
 export const file_roster_payday_holder: GenFile = /*@__PURE__*/
-  fileDesc("Chpyb3N0ZXIvcGF5ZGF5L2hvbGRlci5wcm90bxIGcm9zdGVyIpIKCgZIb2xkZXISFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEiYKBnRlbmFudBgCIAEoCzIOLnJvc3Rlci5UZW5hbnRCBvKCFgJAARIVCgVhbGlhcxgEIAEoCUIGqsEWAhgBEhQKBG5hbWUYBSABKAlCBqrBFgIYARIUCgRkZXNjGAYgASgJQgaqwRYCGAESMgoGbGFiZWxzGAcgAygLMhoucm9zdGVyLkhvbGRlci5MYWJlbHNFbnRyeUIGqsEWAhgBEjkKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOKAQASOAoLZGF0ZV9lcmFzZWQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDkgEAEjsKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCCeqCFgVAAYIBABIoCgdwcm9maWxlGAkgASgLMg8ucm9zdGVyLlByb2ZpbGVCBqrBFgIYARIqCgRkYXRhGAogASgLMhQuZ29vZ2xlLnByb3RvYnVmLkFueUIGqsEWAhgBEjwKEGRhdGVfaW52YWxpZGF0ZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgbqghYCOAESOQoNZGF0ZV9kaXNhYmxlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARI/ChJkaXJlY3Rvcnlfc3RhbmRpbmcYFCABKA4yGS5yb3N0ZXIuRGlyZWN0b3J5U3RhbmRpbmdCCKrBFgQQARgAEikKEWRpcmVjdG9yeV9zdWJqZWN0GBEgASgJQg7qghYCOAGqwRYEEAEYARIpChFkaXJlY3RvcnlfYWRkcmVzcxgSIAEoCUIO6oIWAjgBqsEWBBABGAESJgoOZGlyZWN0b3J5X25hbWUYEyABKAlCDuqCFgI4AarBFgQQARgBEjUKDnBvcnRyYWl0X3NtYWxsGBUgASgLMg0ucGF5ZGF5LkFzc2V0Qg7qghYCOAGqwRYEEAEYARI1Cg5wb3J0cmFpdF9sYXJnZRgWIAEoCzINLnBheWRheS5Bc3NldEIO6oIWAjgBqsEWBBABGAESLQoGYmFubmVyGBcgASgLMg0ucGF5ZGF5LkFzc2V0Qg7qghYCOAGqwRYEEAEYARotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBOq0CyvwV4wESDIIBAIoBAJIBAJoBABofEgRzbHVnGgkKBWFsaWFzEAQaCgoGdGVuYW50EAIwARosEgRwYWdlGgoKBnRlbmFudBACGhAKDGRhdGVfY3JlYXRlZBAPGgYKAmlkEAEaKRIFbmFtZWQaEgoOZGlyZWN0b3J5X25hbWUQExoKCgZ0ZW5hbnQQAjABGiwSBWtub3duGhUKEWRpcmVjdG9yeV9zdWJqZWN0EBEaCgoGdGVuYW50EAIwARorEgRzYWlkGhUKEWRpcmVjdG9yeV9hZGRyZXNzEBIaCgoGdGVuYW50EAIwAYq7FkEIAjI5ChAKDgoMZGF0ZV9jcmVhdGVkCgYKBAoCaWQaBQoDcmVmGggKBnRlbmFudBoICgZsYWJlbHMgFChkOgBIAkoECAgQCUoECBAQEVIIcG9ydHJhaXQi2QEKB1Byb2ZpbGUSFAoMZGlzcGxheV9uYW1lGAEgASgJEg8KB3BpY3R1cmUYAiABKAkSEgoKZGVwYXJ0bWVudBgDIAEoCRITCgtlbXBsb3llZV9ubxgEIAEoCRIOCgZsb2NhbGUYBSABKAkSDQoFdGl0bGUYBiABKAkSEQoJdGltZV96b25lGAcgASgJEigKCGFjY291bnRzGAggAygLMhYucm9zdGVyLlByb2ZpbGVBY2NvdW50EiIKBWxpbmtzGAkgAygLMhMucm9zdGVyLlByb2ZpbGVMaW5rIj4KDlByb2ZpbGVBY2NvdW50Eg8KB3NlcnZpY2UYASABKAkSDgoGaGFuZGxlGAIgASgJEgsKA3VybBgDIAEoCSIoCgtQcm9maWxlTGluaxIMCgRuYW1lGAEgASgJEgsKA3VybBgCIAEoCSp4ChFEaXJlY3RvcnlTdGFuZGluZxIiCh5ESVJFQ1RPUllfU1RBTkRJTkdfVU5TUEVDSUZJRUQQABIfChtESVJFQ1RPUllfU1RBTkRJTkdfSU5BQ1RJVkUQARIeChpESVJFQ1RPUllfU1RBTkRJTkdfREVMRVRFRBACQiZaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHKSAwIIAmIIZWRpdGlvbnNw6Ac", [file_google_protobuf_any, file_google_protobuf_timestamp, file_orm, file_payday, file_payday_asset, file_roster_payday_tenant]);
+  fileDesc("Chpyb3N0ZXIvcGF5ZGF5L2hvbGRlci5wcm90bxIGcm9zdGVyIo0KCgZIb2xkZXISFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEiYKBnRlbmFudBgCIAEoCzIOLnJvc3Rlci5UZW5hbnRCBvKCFgJAARIVCgVhbGlhcxgEIAEoCUIGqsEWAhgBEhQKBG5hbWUYBSABKAlCBqrBFgIYARIUCgRkZXNjGAYgASgJQgaqwRYCGAESMgoGbGFiZWxzGAcgAygLMhoucm9zdGVyLkhvbGRlci5MYWJlbHNFbnRyeUIGqsEWAhgBEjkKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOKAQASOAoLZGF0ZV9lcmFzZWQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDkgEAEjsKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCCeqCFgVAAYIBABIoCgdwcm9maWxlGAkgASgLMg8ucm9zdGVyLlByb2ZpbGVCBqrBFgIYARIqCgRkYXRhGAogASgLMhQuZ29vZ2xlLnByb3RvYnVmLkFueUIGqsEWAhgBEjwKEGRhdGVfaW52YWxpZGF0ZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgbqghYCOAESOQoNZGF0ZV9kaXNhYmxlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARI/ChJkaXJlY3Rvcnlfc3RhbmRpbmcYFCABKA4yGS5yb3N0ZXIuRGlyZWN0b3J5U3RhbmRpbmdCCKrBFgQQARgAEikKEWRpcmVjdG9yeV9zdWJqZWN0GBEgASgJQg7qghYCOAGqwRYEEAEYARIpChFkaXJlY3RvcnlfYWRkcmVzcxgSIAEoCUIO6oIWAjgBqsEWBBABGAESJgoOZGlyZWN0b3J5X25hbWUYEyABKAlCDuqCFgI4AarBFgQQARgBEjcKCHBvcnRyYWl0GBggASgLMhUucGF5ZGF5LkVkaXRhYmxlSW1hZ2VCDuqCFgI4AarBFgQQARgBEjUKBmJhbm5lchgZIAEoCzIVLnBheWRheS5FZGl0YWJsZUltYWdlQg7qghYCOAGqwRYEEAEYARotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBOq0CyvwV4wESDIIBAIoBAJIBAJoBABofEgRzbHVnGgkKBWFsaWFzEAQaCgoGdGVuYW50EAIwARosEgRwYWdlGgoKBnRlbmFudBACGhAKDGRhdGVfY3JlYXRlZBAPGgYKAmlkEAEaKRIFbmFtZWQaEgoOZGlyZWN0b3J5X25hbWUQExoKCgZ0ZW5hbnQQAjABGiwSBWtub3duGhUKEWRpcmVjdG9yeV9zdWJqZWN0EBEaCgoGdGVuYW50EAIwARorEgRzYWlkGhUKEWRpcmVjdG9yeV9hZGRyZXNzEBIaCgoGdGVuYW50EAIwAYq7FkEIAjI5ChAKDgoMZGF0ZV9jcmVhdGVkCgYKBAoCaWQaBQoDcmVmGggKBnRlbmFudBoICgZsYWJlbHMgFChkOgBIAkoECAgQCUoECBAQEUoECBUQFkoECBYQF0oECBcQGFIOcG9ydHJhaXRfc21hbGxSDnBvcnRyYWl0X2xhcmdlItkBCgdQcm9maWxlEhQKDGRpc3BsYXlfbmFtZRgBIAEoCRIPCgdwaWN0dXJlGAIgASgJEhIKCmRlcGFydG1lbnQYAyABKAkSEwoLZW1wbG95ZWVfbm8YBCABKAkSDgoGbG9jYWxlGAUgASgJEg0KBXRpdGxlGAYgASgJEhEKCXRpbWVfem9uZRgHIAEoCRIoCghhY2NvdW50cxgIIAMoCzIWLnJvc3Rlci5Qcm9maWxlQWNjb3VudBIiCgVsaW5rcxgJIAMoCzITLnJvc3Rlci5Qcm9maWxlTGluayI+Cg5Qcm9maWxlQWNjb3VudBIPCgdzZXJ2aWNlGAEgASgJEg4KBmhhbmRsZRgCIAEoCRILCgN1cmwYAyABKAkiKAoLUHJvZmlsZUxpbmsSDAoEbmFtZRgBIAEoCRILCgN1cmwYAiABKAkqeAoRRGlyZWN0b3J5U3RhbmRpbmcSIgoeRElSRUNUT1JZX1NUQU5ESU5HX1VOU1BFQ0lGSUVEEAASHwobRElSRUNUT1JZX1NUQU5ESU5HX0lOQUNUSVZFEAESHgoaRElSRUNUT1JZX1NUQU5ESU5HX0RFTEVURUQQAkImWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RykgMCCAJiCGVkaXRpb25zcOgH", [file_google_protobuf_any, file_google_protobuf_timestamp, file_orm, file_payday, file_payday_asset, file_payday_image, file_roster_payday_tenant]);
 
 /**
  * Holder is who a request is from.
@@ -327,12 +328,28 @@ export type Holder = Message<"roster.Holder"> & {
   directoryName: string;
 
   /**
-   * A picture of this person, kept by roster: one square image, rendered
-   * twice, each a file in roster's file store, which the row refers to by
-   * digest. `portrait_small` is 128 pixels a side, for a person drawn in a
-   * row or a list; `portrait_large` 512, for one drawn large. An image
-   * smaller than a size is that size at its own: a person with a picture has
-   * both, and where the two are the same image they are the same file.
+   * A picture of this person, kept by roster as an edit that can be made
+   * again (#780): the image it was made from, what was kept of it, and the
+   * files made of that, each a file in roster's file store, which the row
+   * refers to by digest.
+   *
+   * - `original` is the image roster was handed, as it is shown: its
+   *   orientation in its pixels, encoded again, so nothing of the file's
+   *   metadata is kept. A PNG where it has any transparency or is small, a
+   *   JPEG otherwise, by the banner's rule. It is as large as it can be
+   *   within 2048 a side, which is what roster admits, and 1 MiB: where its
+   *   file would be more, it is made smaller until it is not. A crop is
+   *   fractions of the original, so a smaller original has the same crop.
+   * - `crop` is what the variants show of the original, and it is **what
+   *   roster rendered**, not what it was sent: a square, the largest centred
+   *   one of what was asked for, or of the whole image where nothing was.
+   *   Absent where that is the whole of a square image. A row never holds
+   *   variants of a crop it does not say.
+   * - `variants` are two squares, ascending: 128 pixels a side, for a person
+   *   drawn in a row or a list, and 512, for one drawn large; JPEG over
+   *   white. A picture smaller than a size is that size at its own, so one
+   *   smaller than the small one is one variant. `HolderService/Portrait`
+   *   answers the last for `PORTRAIT_SIZE_LARGE` and the first otherwise.
    *
    * # Why roster keeps the image and not only where it is
    *
@@ -347,42 +364,50 @@ export type Holder = Message<"roster.Holder"> & {
    * whether this caller sees faces at all, rather than whoever learns a
    * digest.
    *
+   * # Who sees the original
+   *
+   * The original has what the crop cut away, so seeing somebody's picture is
+   * not seeing it. Its bytes are answered by `HolderService/Original`, asked
+   * by its own name; the row says its digest, its size and the crop, which
+   * is that something was cut and not what. roster serves no file by its
+   * digest.
+   *
    * # Why it is not in `Profile`
    *
    * `Profile` is replaced whole, and roster's own pages write it from a form,
    * from a row they read in a list. A picture is not a thing a form sends
-   * back: `Portray` and `Fill` write these two, each from an image they
-   * render themselves, and a profile write cannot reach them. **Stamped**, so
-   * no request sets them -- the generated gate refuses an `Add` that does --
-   * and what a row refers to is only ever what roster rendered.
+   * back: `Portray` and `Fill` write this, each from an image they render
+   * themselves, and a profile write cannot reach it. **Stamped**, so no
+   * request sets it -- the generated gate refuses an `Add` that does -- and
+   * what a row refers to is only ever what roster rendered; every file in it
+   * is uploaded and claimed by roster itself (`server/core/edit.go`).
    *
    * # What it costs
    *
-   * Two digests on the row, and nothing of the image: no read of somebody
-   * carries their picture. The files are tens of kilobytes, in the plane's
-   * database or in `assets.dir`, and a page fetches the one it draws by
-   * `GET /portraits/{holder}/{size}` or by `Portrait`. Not on the trail: a
-   * picture of a person is personal (payday#92), digest and all.
+   * Digests and sizes on the row, and nothing of the image: no read of
+   * somebody carries their picture. The files are tens of kilobytes, the
+   * original at most a mebibyte, in the plane's database or in `assets.dir`,
+   * and a page fetches the one it draws by `GET /portraits/{holder}/{size}`
+   * or by `Portrait`. Not on the trail: a picture of a person is personal
+   * (payday#92), digest and all.
    *
-   * A picture taken away is written as an empty `payday.Asset` in both,
+   * A picture taken away is written as an empty `payday.EditableImage`,
    * rather than as nothing: a page's store reads a field absent from an
    * answer as one that was not selected, and would go on drawing the
    * picture it had (`server/core/portrait.go`).
    *
-   * @generated from field: payday.Asset portrait_small = 21;
+   * @generated from field: payday.EditableImage portrait = 24;
    */
-  portraitSmall?: Asset | undefined;
-
-  /**
-   * @generated from field: payday.Asset portrait_large = 22;
-   */
-  portraitLarge?: Asset | undefined;
+  portrait?: EditableImage | undefined;
 
   /**
    * A second picture roster keeps, a wide one: what a person's page draws
    * across its head, and what an app is drawn as where its name is lettered
-   * with its mark. One image, rendered once, kept as one file in roster's
-   * file store, which the row refers to by digest.
+   * with its mark. An edit, as `portrait` is: `original` as it is there,
+   * `crop` the crop it was sent -- any rectangle, a banner having a shape of
+   * its own -- and absent where none was, the image whole; `variants` one
+   * file, within 1536 by 512 at its own proportions, a PNG or a JPEG by the
+   * rule below.
    *
    * # One field, whoever the holder is
    *
@@ -398,11 +423,12 @@ export type Holder = Message<"roster.Holder"> & {
    * 512 down, its shape kept, and one that already fits is kept at its own
    * size (`server/portrait`, `banner.go`).
    *
-   * # Why it is not cropped
+   * # Why it is not cropped unless asked
    *
    * A banner that is somebody's lettering loses its ends to a crop, and a
-   * photograph does not mind one. So cropping is the drawing page's, which
-   * knows the shape it draws into; what is kept is the whole image.
+   * photograph does not mind one. So roster crops nothing of its own accord:
+   * what is kept is the whole image, or the rectangle a caller's crop names,
+   * and drawing it into a shape is the drawing page's.
    *
    * # Why transparency is kept
    *
@@ -413,17 +439,16 @@ export type Holder = Message<"roster.Holder"> & {
    *
    * # What it costs
    *
-   * One digest on the row, and nothing of the image: no read of somebody
-   * carries their banner. The file is at most 1 MiB, in the plane's database
-   * or in `assets.dir`, and a page fetches it by `GET /banners/{holder}` or by
-   * `HolderService.Banner`. Stamped, so no request sets it and what a row
+   * Digests and sizes on the row, and nothing of the image: no read of
+   * somebody carries their banner. The variant is at most 1 MiB, and so is
+   * the original, in the plane's database or in `assets.dir`, and a page
+   * fetches it by `GET /banners/{holder}` or by `HolderService.Banner`, which
+   * answer the first variant. Stamped, so no request sets it and what a row
    * refers to is only ever what roster rendered (`ChangeBanner` writes it);
    * personal, and so not on the trail, as the portrait is not.
    *
-   * Taken away it is written as an empty `payday.Asset` rather than as
-   * nothing, for the portrait's reason: a page's store reads a field absent
-   * from an answer as one that was not selected, and would go on drawing the
-   * banner it had.
+   * Taken away it is written as an empty `payday.EditableImage` rather than
+   * as nothing, for the portrait's reason.
    *
    * # Why a banner and not a cover
    *
@@ -431,9 +456,9 @@ export type Holder = Message<"roster.Holder"> & {
    * covers `Portrait`*), and a method named `Cover` would be read as that in
    * every sentence about roles.
    *
-   * @generated from field: payday.Asset banner = 23;
+   * @generated from field: payday.EditableImage banner = 25;
    */
-  banner?: Asset | undefined;
+  banner?: EditableImage | undefined;
 };
 
 /**

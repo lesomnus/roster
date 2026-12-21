@@ -61,12 +61,12 @@ func TestWithNoAssetsBlockFilesAreKeptInThePlanesDatabase(t *testing.T) {
 	v := b.portrayed(t, ctx, b.ContosoUser, 300)
 	_, sizes := b.pictured(t, ctx, b.ContosoUser)
 	x.Equal([]int{128, 300}, sizes)
-	x.NotEqual(v.GetPortraitSmall().GetRef().GetDigest(), v.GetPortraitLarge().GetRef().GetDigest())
+	x.NotEqual(smallFile(v).GetRef().GetDigest(), largeFile(v).GetRef().GetDigest())
 
 	// In the database, which is where the store answered them from.
 	var n int
 	x.NoError(b.Db.QueryRowContext(ctx, "SELECT count(*) FROM flob_blob").Scan(&n))
-	x.Equal(2, n, "the two files are not in the plane's database")
+	x.Equal(3, n, "the three files -- the original and two sizes -- are not in the plane's database")
 
 	h, err := b.Http(ctx, browser(""), b.grpc(t))
 	x.NoError(err)
@@ -104,7 +104,7 @@ func TestFilesAreKeptInADirectoryThatIsNamed(t *testing.T) {
 		}
 		return err
 	}))
-	x.GreaterOrEqual(found, 2, "the two files are not in the directory named")
+	x.GreaterOrEqual(found, 3, "the three files -- the original and two sizes -- are not in the directory named")
 }
 
 // TestDatabaseWrittenIsWhatIsAlreadySo: `assets.database: true`, payday's
@@ -119,7 +119,7 @@ func TestDatabaseWrittenIsWhatIsAlreadySo(t *testing.T) {
 	b.portrayed(t, ctx, b.ContosoUser, 300)
 	var n int
 	x.NoError(b.Db.QueryRowContext(ctx, "SELECT count(*) FROM flob_blob").Scan(&n))
-	x.Equal(2, n, "the two files are not in the plane's database")
+	x.Equal(3, n, "the three files -- the original and two sizes -- are not in the plane's database")
 
 	drv, dsn := pdtest.DB(t)
 	_, err := cmd.Build(ctx, cmd.Config{

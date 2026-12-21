@@ -26,7 +26,7 @@ import { EmailService } from '#gen/app/email_svc_pb.js'
 import { IdentityService } from '#gen/app/identity_svc_pb.js'
 import { MeGetResponseSchema, MeService } from '#gen/app/me_pb.js'
 import { entities } from '#gen/entities.js'
-import { AssetSchema } from '#gen/payday/asset_pb.js'
+import { EditableImageSchema } from '#gen/payday/image_pb.js'
 import { HolderSchema, ProfileSchema } from '#gen/roster/payday/holder_pb.js'
 import { HolderService } from '#gen/roster/payday/holder_svc_pb.js'
 import { b64url } from '#lib/signin.js'
@@ -174,18 +174,18 @@ export function start() {
 				return holder
 			},
 			portray(req) {
-				// Kept as the bytes picked, at both sizes, under a made-up digest.
-				// Rendering the two sizes belongs to roster.
+				// Kept as the bytes picked, one variant at both sizes, under a
+				// made-up digest. Rendering the two sizes belongs to roster.
 				if (req.image.length === 0) {
 					picture = undefined
-					holder.portraitSmall = create(AssetSchema)
-					holder.portraitLarge = create(AssetSchema)
+					holder.portrait = create(EditableImageSchema)
 					if (holder.profile !== undefined) holder.profile.picture = ''
 				} else {
 					const digest = `sha256:${[...id(), ...id()].map((b) => b.toString(16).padStart(2, '0')).join('')}`
 					picture = { digest, image: new Uint8Array(req.image) }
-					holder.portraitSmall = create(AssetSchema, { body: { case: 'ref', value: { digest, size: BigInt(req.image.length) } } })
-					holder.portraitLarge = holder.portraitSmall
+					holder.portrait = create(EditableImageSchema, {
+						variants: [{ file: { body: { case: 'ref', value: { digest, size: BigInt(req.image.length) } } } }],
+					})
 				}
 				holder.dateUpdated = now()
 				return holder
@@ -199,12 +199,14 @@ export function start() {
 				// here; what roster makes of one is roster's.
 				if (req.image.length === 0) {
 					banner = undefined
-					holder.banner = create(AssetSchema)
+					holder.banner = create(EditableImageSchema)
 				} else {
 					const digest = `sha256:${[...id(), ...id()].map((b) => b.toString(16).padStart(2, '0')).join('')}`
 					const png = req.image[0] === 0x89 && req.image[1] === 0x50 && req.image[2] === 0x4e && req.image[3] === 0x47
 					banner = { digest, image: new Uint8Array(req.image), mediaType: png ? 'image/png' : 'image/jpeg' }
-					holder.banner = create(AssetSchema, { body: { case: 'ref', value: { digest, size: BigInt(req.image.length) } } })
+					holder.banner = create(EditableImageSchema, {
+						variants: [{ file: { body: { case: 'ref', value: { digest, size: BigInt(req.image.length) } } } }],
+					})
 				}
 				holder.dateUpdated = now()
 				return holder

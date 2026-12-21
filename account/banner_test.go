@@ -36,14 +36,19 @@ func TestSomebodyChangesTheirOwnBannerAtTheirAccountPage(t *testing.T) {
 		var v struct {
 			DateUpdated string `json:"dateUpdated"`
 			Banner      *struct {
-				Ref *struct {
-					Digest string `json:"digest"`
-				} `json:"ref"`
+				Variants []struct {
+					File struct {
+						Ref *struct {
+							Digest string `json:"digest"`
+						} `json:"ref"`
+					} `json:"file"`
+				} `json:"variants"`
 			} `json:"banner"`
 		}
 		x.NoError(json.Unmarshal([]byte(body), &v))
 
-		return v.DateUpdated, v.Banner != nil && v.Banner.Ref != nil && v.Banner.Ref.Digest != ""
+		return v.DateUpdated, v.Banner != nil && len(v.Banner.Variants) > 0 &&
+			v.Banner.Variants[0].File.Ref != nil && v.Banner.Variants[0].File.Ref.Digest != ""
 	}
 	change := func(image []byte) {
 		version, _ := read()

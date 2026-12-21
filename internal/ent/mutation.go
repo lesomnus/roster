@@ -5339,44 +5339,27 @@ func (m *HolderMutation) OldDirectoryName(ctx context.Context) (v *string, err e
 	return oldValue.DirectoryName, nil
 }
 
-// OldPortraitSmall returns the old "portrait_small" field's value of the Holder entity.
+// OldPortrait returns the old "portrait" field's value of the Holder entity.
 // If the Holder object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *HolderMutation) OldPortraitSmall(ctx context.Context) (v *pdpb.Asset, err error) {
+func (m *HolderMutation) OldPortrait(ctx context.Context) (v *pdpb.EditableImage, err error) {
 	if !m.Op().Is(OpUpdateOne) {
-		return v, errors.New("OldPortraitSmall is only allowed on UpdateOne operations")
+		return v, errors.New("OldPortrait is only allowed on UpdateOne operations")
 	}
 	if _, exists := m.Id(); !exists || m.oldValue == nil {
-		return v, errors.New("OldPortraitSmall requires an Id field in the mutation")
+		return v, errors.New("OldPortrait requires an Id field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldPortraitSmall: %w", err)
+		return v, fmt.Errorf("querying old value for OldPortrait: %w", err)
 	}
-	return oldValue.PortraitSmall, nil
-}
-
-// OldPortraitLarge returns the old "portrait_large" field's value of the Holder entity.
-// If the Holder object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *HolderMutation) OldPortraitLarge(ctx context.Context) (v *pdpb.Asset, err error) {
-	if !m.Op().Is(OpUpdateOne) {
-		return v, errors.New("OldPortraitLarge is only allowed on UpdateOne operations")
-	}
-	if _, exists := m.Id(); !exists || m.oldValue == nil {
-		return v, errors.New("OldPortraitLarge requires an Id field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldPortraitLarge: %w", err)
-	}
-	return oldValue.PortraitLarge, nil
+	return oldValue.Portrait, nil
 }
 
 // OldBanner returns the old "banner" field's value of the Holder entity.
 // If the Holder object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *HolderMutation) OldBanner(ctx context.Context) (v *pdpb.Asset, err error) {
+func (m *HolderMutation) OldBanner(ctx context.Context) (v *pdpb.EditableImage, err error) {
 	if !m.Op().Is(OpUpdateOne) {
 		return v, errors.New("OldBanner is only allowed on UpdateOne operations")
 	}
@@ -5442,10 +5425,8 @@ func (m *HolderMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldDirectoryAddress(ctx)
 	case entholder.FieldDirectoryName:
 		return m.OldDirectoryName(ctx)
-	case entholder.FieldPortraitSmall:
-		return m.OldPortraitSmall(ctx)
-	case entholder.FieldPortraitLarge:
-		return m.OldPortraitLarge(ctx)
+	case entholder.FieldPortrait:
+		return m.OldPortrait(ctx)
 	case entholder.FieldBanner:
 		return m.OldBanner(ctx)
 	case entholder.FieldTenantId:

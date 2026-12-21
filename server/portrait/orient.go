@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"encoding/binary"
 	"image"
+
+	"golang.org/x/image/draw"
+	"golang.org/x/image/math/f64"
 )
 
 // # The way up a photograph is seen
@@ -26,12 +29,10 @@ import (
 // [MaxSide] is held on the sides the header says, which are the stored
 // pixels, before anything is decoded and before anything is turned. A quarter
 // turn swaps the two sides, so it cannot carry an image past the bound in
-// either direction. And it is not the image that is turned: the square in its
-// middle is the same square either way up, so it is cropped and scaled as
-// stored and each rendition, at most 512 pixels a side, is turned. A banner is
-// not square, and is scaled as stored to the stored shape of what it keeps,
-// at most 1536 by 512, which is what is turned (`banner.go`). Nothing is
-// allocated for the turn that [MaxSide] has not already paid for.
+// either direction. The image is turned whole, since its original is kept
+// upright (`edit.go`): drawn once, from what was decoded into the image a
+// render holds anyway, turned as it is drawn ([upright]), so the turn costs
+// nothing [MaxSide] has not already paid for.
 
 // orientation is the EXIF orientation `b` says it is seen at, 1 to 8, or 1
 // when it says none.
@@ -174,45 +175,46 @@ func tiffOrientation(t []byte) int {
 	return 0
 }
 
-// turned is `m` as orientation `o` says it is seen: `m` itself for 1, and
-// otherwise a new image, of the same size for 2 to 4 and with its two sides
-// swapped for 5 to 8. A square is the same size whichever it is.
-func turned(m *image.RGBA, o int) *image.RGBA {
-	if o <= 1 || o > 8 {
-		return m
-	}
-
-	r := m.Bounds()
-	lastX, lastY := r.Dx()-1, r.Dy()-1
+// upright is what was decoded, `src`, as orientation `o` says it is seen,
+// drawn into an image of its own -- the decoder's, a JPEG's planes or a
+// palette, is not what is kept -- of the same size for 1 to 4 and with its
+// two sides swapped for 5 to 8. One image, drawn once: each pixel of it is
+// the one pixel of `src` it is, wherever the turn puts it.
+func upright(src image.Image, o int) *image.RGBA {
+	r := src.Bounds()
+	sw, sh := float64(r.Dx()), float64(r.Dy())
 	w, h := r.Dx(), r.Dy()
-	if o >= 5 {
+	if o >= 5 && o <= 8 {
 		w, h = h, w
 	}
-	out := image.NewRGBA(image.Rect(0, 0, w, h))
-	for y := range h {
-		for x := range w {
-			// Where in what is stored the pixel seen at (x, y) is.
-			var sx, sy int
-			switch o {
-			case 2: // mirrored left to right
-				sx, sy = lastX-x, y
-			case 3: // turned half round
-				sx, sy = lastX-x, lastY-y
-			case 4: // mirrored top to bottom
-				sx, sy = x, lastY-y
-			case 5: // mirrored on the diagonal from the top left
-				sx, sy = y, x
-			case 6: // to be turned a quarter clockwise
-				sx, sy = y, lastY-x
-			case 7: // mirrored on the other diagonal
-				sx, sy = lastX-y, lastY-x
-			case 8: // to be turned a quarter anticlockwise
-				sx, sy = lastX-y, x
-			}
-			i, j := out.PixOffset(x, y), m.PixOffset(r.Min.X+sx, r.Min.Y+sy)
-			copy(out.Pix[i:i+4], m.Pix[j:j+4])
-		}
-	}
+	m := image.NewRGBA(image.Rect(0, 0, w, h))
 
-	return out
+	// Where in what is stored the point seen at (x, y) is, from the stored
+	// image's corner: a pixel's middle to a pixel's middle, so each is the
+	// one it is and nothing between.
+	var d2s f64.Aff3
+	switch o {
+	case 2: // mirrored left to right
+		d2s = f64.Aff3{-1, 0, sw, 0, 1, 0}
+	case 3: // turned half round
+		d2s = f64.Aff3{-1, 0, sw, 0, -1, sh}
+	case 4: // mirrored top to bottom
+		d2s = f64.Aff3{1, 0, 0, 0, -1, sh}
+	case 5: // mirrored on the diagonal from the top left
+		d2s = f64.Aff3{0, 1, 0, 1, 0, 0}
+	case 6: // to be turned a quarter clockwise
+		d2s = f64.Aff3{0, 1, 0, -1, 0, sh}
+	case 7: // mirrored on the other diagonal
+		d2s = f64.Aff3{0, -1, sw, -1, 0, sh}
+	case 8: // to be turned a quarter anticlockwise
+		d2s = f64.Aff3{0, -1, sw, 1, 0, 0}
+	default:
+		draw.Draw(m, m.Bounds(), src, r.Min, draw.Src)
+		return m
+	}
+	d2s[2] += float64(r.Min.X)
+	d2s[5] += float64(r.Min.Y)
+	draw.NearestNeighbor.Transform(m, inverse(d2s), src, r, draw.Src, nil)
+
+	return m
 }

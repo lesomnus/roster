@@ -668,13 +668,13 @@ func TestTheProfileIsFilledWhereTheTenantSaysSo(t *testing.T) {
 		x := require.New(t)
 		v := signIn(t, serve(t, account.Invited()), true)
 		x.Equal("Erin Hart", v.GetProfile().GetDisplayName())
-		x.True(v.GetPortraitSmall().HasRef() && v.GetPortraitLarge().HasRef(), "a picture is kept at both sizes")
+		x.NotEmpty(v.GetPortrait().GetVariants(), "no picture is kept")
 	})
 	t.Run("and not, where it does not", func(t *testing.T) {
 		x := require.New(t)
 		v := signIn(t, serve(t, account.Invited()), false)
 		x.Empty(v.GetProfile().GetDisplayName())
-		x.False(v.GetPortraitSmall().HasRef() || v.GetPortraitLarge().HasRef())
+		x.Empty(v.GetPortrait().GetVariants())
 	})
 }
 

@@ -128,7 +128,7 @@ func TestSomebodyArrivesThroughGitHub(t *testing.T) {
 	x.NotNil(addr.GetDateVerified())
 
 	// And the picture, from GitHub's own host here and so with the token.
-	x.True(v.GetPortraitSmall().HasRef() && v.GetPortraitLarge().HasRef(), "a picture is kept at both sizes")
+	x.NotEmpty(v.GetPortrait().GetVariants(), "no picture is kept")
 
 	// A username somebody changes is the same person.
 	g.User["login"] = "octocat-renamed"
