@@ -766,10 +766,11 @@ door's key, they are `roster vouch leave-link` and `roster vouch leave`.
 A **recovery link**, where the tenant offers passwords, is the longer way round:
 it hands them a password, and a sign-in with it is a moment ago. It is a way in,
 to somebody who wants to leave, which is why the page offers the other link
-instead. And where the tenant asks for a second factor (`config.second_factor`,
-§ *A second factor*), the account page's recovery by mail hands nobody a
-password, with a factor or without: the link is held as a password is, the page
-has no second form, and whoever administers them gives a new one.
+instead. And for somebody who owes a second proof -- who has a second factor
+of their own, or whose tenant asks one of everybody (`config.second_factor`) --
+what finishes the link is the tenant's list (`config.recovery_link`, § *A
+second factor*): with nothing listed, the account page's recovery by mail hands
+them no password, and whoever administers them gives a new one.
 
 And that is where the cost lands. A link can be had only where the deployment
 can send mail -- `account.mail`, the SMTP server the front door delivers through
@@ -1087,11 +1088,12 @@ sign-in there that asks no second factor, since the directory that checked the
 person is what the link stands for.
 
 **A tenant may say a password is no way in on its own.** Where
-`config.second_factor` is set, a password -- or a recovery link, which stands
-where one would -- signs nobody in without a second factor beside it, at any
-door: somebody with one is asked it, as above; somebody with none is answered
-half way with nothing `available` and `enrol: ["totp"]`, the kinds that may be
-set up to finish it.
+`config.second_factor` is set, a password signs nobody in without a second
+factor beside it, at any door: somebody with one is asked it, as above;
+somebody with none is answered half way with nothing `available` and
+`enrol: ["totp"]`, the kinds that may be set up to finish it. A recovery link
+stands where the password would, and what finishes it is the tenant's list
+(*What finishes a recovery link*, below).
 
 ```
 VouchService.Enrol { continuation: "vc_…", kind: "totp" } -> { seed, uri: "otpauth://…", verified: { available: [{kind: "totp"}], continuation: "vc_…" } }
@@ -1100,8 +1102,9 @@ VouchService.Continue { continuation: "vc_…", kind: "totp", secret: <the first
 
 `Enrol` is a step of that attempt, not a way to add a factor: it is answered
 only where the attempt would be answered `enrol` -- the tenant says so, a
-password or a link was proved and no second factor, and the person has **none
-confirmed** -- and is the same refusal as a dead continuation everywhere else,
+password or a link was proved and no second factor, the person has **none
+confirmed**, and where a link began it the tenant lists `totp` among what
+finishes one -- and is the same refusal as a dead continuation everywhere else,
 so a password cannot set up an app beside somebody's own. The continuation is
 spent; the app is written unconfirmed, replacing one of the same name nobody
 confirmed; the first code confirms it and signs them in. The two front doors'
@@ -1118,10 +1121,8 @@ AuthService.SignIn { continuation: "vc_…", kind: "totp", secret: <the first co
 an attempt that door began; the app is named by the tenant's name. An operator
 is held where the control plane's own tenant says so (`roster control tenant
 update`), at the admin console. A bind or a shell fails closed.
-The account page's recovery by mail gives such a tenant's people no new
-password: the link is spent, and whoever administers them gives one. A caller
-that is nobody -- no frame -- is answered the same less the handle, with no
-`ok`.
+A caller that is nobody -- no frame -- is answered the same less the handle,
+with no `ok`.
 Not held: an invitation (§ *An invitation*), a directory's word, a key.
 Turning it on in a deployment with no `vouch.keys` is refused, naming both.
 [login.md](../login.md) § *A tenant that asks for a second factor* is the
@@ -1170,6 +1171,65 @@ at the account page and set up another. And where the app was lost **with**
 the codes, take the codes away too -- yourself from a fresh sign-in, or
 whoever administers you -- since taking a factor off leaves them standing.
 [login.md](../login.md) § *Recovery codes* is the whole of it.
+
+**What finishes a recovery link is the tenant's to say.** A recovery link
+stands where the password would, and for somebody who **owes a second proof**
+-- who has a second factor of their own (an authenticator app they confirmed,
+a security key), in any tenant, or whose tenant says `second_factor` -- it is
+finished by what `config.recovery_link` lists, in the words `available` uses:
+
+```yaml
+config:
+  second_factor: true
+  recovery_codes: true
+  recovery_link: [totp, recovery]
+```
+
+| `recovery_link` | a link mailed to somebody who owes a second proof is finished by |
+|---|---|
+| unset, or `[]` | nothing: it hands no password, and whoever administers them gives one |
+| `[totp, webauthn, recovery]` | any one of them |
+| `[totp]` | a code of their authenticator app, and nothing else |
+| `[recovery]` | one of their recovery codes, and nothing else |
+
+Somebody who owes none -- no factor of their own, in a tenant that does not
+say `second_factor` -- is in on the link alone, as before, and the list is not
+read for them. For anybody else, what is offered after the link is what they
+have of the kinds listed: each factor of their own whose kind is listed, and a
+recovery code last where `recovery` is listed, the tenant says
+`recovery_codes`, they keep a set and a factor of theirs is still unproved,
+listed or not. **One proof of a listed kind finishes it**: somebody with an
+app and a key is asked both at a sign-in and one of them here. A kind that is
+not listed is neither offered nor taken; sent anyway, it is answered as a kind
+they do not have, and the attempt is spent. Somebody with no factor yet, in a
+tenant that says `second_factor`, may set an authenticator app up in the
+link's attempt where `totp` is listed, as after a password. Where nothing
+listed is theirs, roster answers what was proved and nothing else --
+`satisfied: ["link"]`, no `ok`, no continuation, nothing `available`, no
+`enrol` -- so a door tells *the link held, and nothing here finishes it* from
+*not a link*. The link is spent either way. An attempt a password began is not
+touched by the list, and neither is an invitation. `recovery` listed where the
+tenant does not say `recovery_codes` is refused, and so is `recovery_codes`
+turned off under a list that names it.
+
+The account page takes what it can draw in plain HTML: after the link, where
+roster offers an authenticator app's code or a recovery code, it asks for one
+(a form each, a locked one said to be locked and until when), and a right one
+shows the new password, once. A wrong one, or an attempt run out, uses the link
+up, and another is asked for at the sign-in page. **A security key is not
+taken there**, since it is asked for by a script; where a key is all that is
+offered, the page says the account is not recovered by mail. Somebody with no
+factor yet, where `totp` is listed, is handed the password and told the sign-in
+it begins sets the app up: that password is no way in on its own there, and its
+first use is where the rule is held. Nor is a set-up done at that page, and the
+Login App offers no recovery at all.
+
+The choice between `[totp]` and `[recovery]` is the one the list is for. A
+mailbox and an authenticator app are often one telephone: `[totp]` lets
+whoever holds that telephone replace a password, and `[recovery]` asks for
+something kept elsewhere, at the cost of a word with their administrator for
+whoever kept no codes. A password's second factor is not chosen by this list:
+`second_factor` and `recovery_codes` say that, as they did.
 
 **At a sign-in, a directory's word is followed by no factor of roster's.**
 Somebody who arrives through a provider is signed in on the directory's word,

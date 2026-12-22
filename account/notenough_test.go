@@ -95,11 +95,12 @@ func TestSomebodyWithAPasswordAloneSetsUpAnAppInTheirSignIn(t *testing.T) {
 }
 
 // TestARecoveryLinkGivesNobodyANewPasswordWhereTheTenantAsksForASecondFactor:
-// in a tenant that says a password is no way in on its own (#760), a recovery
-// link is held as a password is, and for somebody with no second factor
-// roster answers an attempt this page has no second form for. So the link is
-// spent and no password is given: 403 and the page that says so, and the
-// password they had is still the one roster takes -- and is held as before.
+// in a tenant that says a password is no way in on its own (#760) and lists
+// nothing as finishing a recovery link (`config.recovery_link`), a recovery
+// link for somebody with no second factor is held and finished by nothing.
+// So the link is spent and no password is given: 403 and the page that says
+// so, and the password they had is still the one roster takes -- and is held
+// as before.
 func TestARecoveryLinkGivesNobodyANewPasswordWhereTheTenantAsksForASecondFactor(t *testing.T) {
 	x := require.New(t)
 	d := serve(t, account.Invited())

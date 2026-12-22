@@ -8,6 +8,7 @@ import (
 	"github.com/lesomnus/roster/cmd"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -318,6 +319,15 @@ func answered(v *app.VouchVerifyResponse, token string, expires *timestamppb.Tim
 		// a password and not a second factor with nothing to be second to.
 		if len(v.GetEnrol()) > 0 && len(v.GetAvailable()) == 0 {
 			return setUpAtAPage(v)
+		}
+		if s := v.GetSatisfied(); slices.Contains(s, "link") && len(v.GetAvailable()) == 0 {
+			// A recovery link that held, for somebody who owes a second
+			// proof, where their tenant lists nothing of theirs as finishing
+			// one (`config.recovery_link`): spent, and no sign-in. Said, and
+			// not the sentence below, which is about a second factor.
+			return errors.New("the link held, and nothing finishes it: this person owes a second proof and their tenant " +
+				"lists nothing of theirs as finishing a recovery link (config.recovery_link); the link is spent, " +
+				"and whoever administers them gives them a password")
 		}
 		if s := v.GetSatisfied(); len(s) != 0 {
 			// Right, and no sign-in: a second factor proved with nothing it

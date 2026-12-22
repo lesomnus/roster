@@ -44,6 +44,7 @@ func TestEachRoadAtTheAccountAppIsCounted(t *testing.T) {
 		{http.MethodGet, "/login", "", from},
 		{http.MethodPost, "/recover", `{"address":"bob@fabrikam.com"}`, asJson},
 		{http.MethodPost, "/redeem?at=" + d.fabrikam.String(), "token=rl_x", asForm},
+		{http.MethodPost, "/redeem/second?at=" + d.fabrikam.String(), "continuation=vc_x&kind=totp&secret=123456", asForm},
 		{http.MethodPost, "/confirm?at=" + d.fabrikam.String(), "token=x", asForm},
 		{http.MethodPost, "/leave?at=" + d.fabrikam.String(), "token=x&confirm=bob", asForm},
 		{http.MethodPost, "/device/begin", `{"name":"laptop","allow":["/roster.MeService/Get"]}`, asJson},

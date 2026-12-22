@@ -320,16 +320,21 @@ where the browser is.
 reason: every door gates on `ok`, and a rule a door kept would be kept by that
 door alone. Held in a Login App, it left the account page -- where a password
 is changed and an account at a provider linked -- a door a password opens. So
-where a tenant says it, an attempt a password or a recovery link began is not
-`ok` until a second factor is proved beside it -- or a recovery code, where the
-tenant lets its people keep them, which stands where theirs would
+where a tenant says it, an attempt a password began is not `ok` until a second
+factor is proved beside it -- or a recovery code, where the tenant lets its
+people keep them, which stands where theirs would
 ([login.md](login.md#recovery-codes)) -- and somebody who has none sets an
 authenticator app up as a step of that attempt
 ([login.md](login.md#a-tenant-that-asks-for-a-second-factor)).
 
 roster answers **what factors somebody has**, which is a fact about a person and
 therefore the kind of thing this app is for. Beyond that tenant's word, it does
-not answer whether one was enough.
+not answer whether one was enough -- but for one more word of the tenant's:
+**what finishes a recovery link** (`config.recovery_link`), for somebody who
+owes a second proof. A link stands where the password would, and one proof of
+a kind the tenant lists finishes it, with nothing listed nothing; for that road
+roster answers how many, because the list is the tenant's word on it and every
+door gates on `ok` ([usage/ways-in.md](usage/ways-in.md) § *A second factor*).
 
 **And one thing in between.** *Which browser* is mid-sign-in is the app's — it
 is a cookie, and cookies are the app's. But *what has been proven so far about

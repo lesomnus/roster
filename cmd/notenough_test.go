@@ -405,14 +405,18 @@ func TestAPasswordAloneSignsInWhereTheTenantDoesNotSaySo(t *testing.T) {
 }
 
 // TestARecoveryLinkIsHeldAndAnInvitationIsNot: a recovery link stands where
-// the password would, so somebody with no factor is asked to set one up and
-// somebody with one is half way as today; an invitation signs somebody in as
-// it does today, and so does choosing a first password after it, whose first
-// use is held.
+// the password would, so where the tenant lists an authenticator app among
+// what finishes one (`config.recovery_link`), somebody with no factor is asked
+// to set one up and somebody with one is half way; an invitation signs
+// somebody in as it does today, and so does choosing a first password after
+// it, whose first use is held.
 func TestARecoveryLinkIsHeldAndAnInvitationIsNot(t *testing.T) {
+	byApp := app.TenantConfig_builder{SecondFactor: true, RecoveryLink: []string{vouch.KindTotp}}.Build()
+
 	t.Run("a recovery link, for somebody with no factor", func(t *testing.T) {
 		x := require.New(t)
 		b := newAskingBed(t, link, redeem)
+		x.NoError(decides(t, b.Server, b.Contoso, byApp))
 
 		made, err := b.vouches.Link(b.as, app.VouchLinkRequest_builder{Who: app.VouchWho_builder{Id: b.Who.Bytes()}.Build()}.Build())
 		x.NoError(err)
@@ -435,6 +439,7 @@ func TestARecoveryLinkIsHeldAndAnInvitationIsNot(t *testing.T) {
 	t.Run("a recovery link, for somebody with one", func(t *testing.T) {
 		x := require.New(t)
 		b := newAskingBed(t, link, redeem)
+		x.NoError(decides(t, b.Server, b.Contoso, byApp))
 		enrolled(t, b.ctx, b.Ungated.Credential(), b.keyed(t), b.Who)
 
 		made, err := b.vouches.Link(b.as, app.VouchLinkRequest_builder{Who: app.VouchWho_builder{Id: b.Who.Bytes()}.Build()}.Build())

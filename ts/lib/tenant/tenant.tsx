@@ -237,6 +237,8 @@ function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React
 		defaultChecked={t.config?.recoveryCodes ?? false} title={ofFile('recovery_codes')}
 		disabled={files('recovery_codes') || (props.overview && !mayWrite)}
 		icon="codes" caption="Recovery codes" description="Allow one-time backup codes." save={savePolicy} />
+	const recoveryLink = <RecoveryLinkKinds kinds={t.config?.recoveryLink ?? []} title={ofFile('recovery_link')}
+		disabled={files('recovery_link') || (props.overview && !mayWrite)} save={savePolicy} />
 	const routedOnly = <PolicyToggle name="routed_only" defaultChecked={t.config?.routedOnly ?? false}
 		label="people with an address at one of this tenant's mail domains that names a connection sign in through that connection only"
 		title={ofFile('routed_only')} disabled={files('routed_only') || (props.overview && !mayWrite)}
@@ -271,7 +273,7 @@ function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React
 			</select>
 		</label>
 		<p className="note">this narrows the front door&apos;s own policy and never widens it</p>
-		{routedOnly}{secondFactor}{recoveryCodes}
+		{routedOnly}{secondFactor}{recoveryCodes}{recoveryLink}
 	</>
 
 	function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -333,7 +335,7 @@ function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React
 			}))} />
 		{!mayWrite && <p className="none">This requires /roster.TenantService/Update.</p>}
 		<SectionGroup columns={3} collapseAt={400} role="region" aria-label="Configuration" className="tenant-policy-cards">
-			{password}{secondFactor}{recoveryCodes}{fill}{leave}{routedOnly}
+			{password}{secondFactor}{recoveryCodes}{recoveryLink}{fill}{leave}{routedOnly}
 		</SectionGroup>
 		<ErrorPopover anchor={errorAnchor} message={bad} onDismiss={() => setBad(null)} />
 	</SectionColumn>
@@ -419,6 +421,7 @@ const policyIcons = {
 	password: 'M10 10a5.5 5.5 0 1 1 4 4l-3 3H8v3H3v-3z M17 7h.01',
 	factor: 'M12 3 4 6v5q0 6 8 10 8-4 8-10V6z M9 12l2 2 4-4',
 	codes: 'M4 5h16v5a2 2 0 0 0 0 4v5H4v-5a2 2 0 0 0 0-4z M14 8v1m0 3v1m0 3v.1',
+	link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1 M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
 	profile: 'M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M3 20a8 6 0 0 1 11-5.6 M18 14v6m-3-3h6',
 	delete: 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
 }
@@ -460,6 +463,63 @@ function PolicyToggle({ name, label, icon, caption, description, title, defaultC
 }
 
 /**
+ * The kinds that finish a recovery link (`TenantConfig.recovery_link`), in
+ * the order a list is written from the boxes, and what each box says.
+ */
+const recoveryLinkKinds = [
+	['totp', 'a code of an authenticator app'],
+	['webauthn', 'a security key'],
+	['recovery', 'a recovery code'],
+] as const
+
+/**
+ * What finishes a recovery link: in the form, one box a kind under one legend,
+ * sent with it; on the overview, a card of one switch a kind, where a change
+ * saves the whole list at once, written in the order the kinds are drawn.
+ */
+function RecoveryLinkKinds({ kinds, title, disabled, save }: {
+	kinds: string[]
+	title: string | undefined
+	disabled: boolean | undefined
+	save: SaveField | undefined
+}): React.ReactNode {
+	const [pending, setPending] = useState<string[]>()
+	const card = useRef<HTMLDivElement>(null)
+	if (save === undefined) return <fieldset className="check" title={title} disabled={disabled}>
+		<legend>a recovery link is finished by</legend>
+		{recoveryLinkKinds.map(([kind, label]) => <label key={kind} className="check">
+			<input type="checkbox" name="recovery_link" value={kind} defaultChecked={kinds.includes(kind)} />
+			{label}
+		</label>)}
+	</fieldset>
+
+	const shown = pending ?? kinds
+	return <Section className="tenant-policy-card">
+		<div ref={card} className="tenant-policy-switch tenant-policy-kinds" title={title}>
+			<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
+				stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+				<path d={policyIcons.link} />
+			</svg>
+			<span>Recovery link<small>Finished by what is on, where a second factor is owed.</small></span>
+			<ul>
+				{recoveryLinkKinds.map(([kind, label]) => <li key={kind}>
+					<Switch variant="compact" label={`Recovery link: ${label}`} checked={shown.includes(kind)}
+						disabled={disabled ?? false} pending={pending !== undefined} onChange={async (on) => {
+							if (!card.current) return
+							const next = recoveryLinkKinds.map(([k]) => k)
+								.filter(k => k === kind ? on : shown.includes(k))
+							setPending(next)
+							await save('recovery_link', next.join(','), card.current)
+							setPending(undefined)
+						}} />
+					<span aria-hidden="true">{label}</span>
+				</li>)}
+			</ul>
+		</div>
+	</Section>
+}
+
+/**
  * The settings the form sends: the row's, as read, with what the form draws
  * written over them.
  *
@@ -489,6 +549,12 @@ function settled(was: TenantConfig | undefined, f: FormData, files: (key: string
 	if (!files('routed_only')) out.routedOnly = f.get('routed_only') === 'on'
 	if (!files('second_factor')) out.secondFactor = f.get('second_factor') === 'on'
 	if (!files('recovery_codes')) out.recoveryCodes = f.get('recovery_codes') === 'on'
+	// Each box checked, or one value with the list comma-joined, as a card
+	// saves it; written in the order the boxes are drawn.
+	if (!files('recovery_link')) {
+		const said = f.getAll('recovery_link').flatMap(v => String(v).split(','))
+		out.recoveryLink = recoveryLinkKinds.map(([k]) => k).filter(k => said.includes(k))
+	}
 
 	return out
 }

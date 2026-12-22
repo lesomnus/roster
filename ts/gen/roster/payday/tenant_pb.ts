@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file roster/payday/tenant.proto.
  */
 export const file_roster_payday_tenant: GenFile = /*@__PURE__*/
-  fileDesc("Chpyb3N0ZXIvcGF5ZGF5L3RlbmFudC5wcm90bxIGcm9zdGVyIqUFCgZUZW5hbnQSFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEhsKBWFsaWFzGAQgASgJQgzqghYCMAGqwRYCGAASFAoEbmFtZRgFIAEoCUIGqsEWAhgAEhQKBGRlc2MYBiABKAlCBqrBFgIYABIyCgZsYWJlbHMYByADKAsyGi5yb3N0ZXIuVGVuYW50LkxhYmVsc0VudHJ5QgaqwRYCGAASOQoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA4oBABI7CgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgnqghYFQAGCAQASLAoGY29uZmlnGAggASgLMhQucm9zdGVyLlRlbmFudENvbmZpZ0IGqsEWAhgAEjcKC2RhdGVfY2xvc2VkGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjoKDmRhdGVfZGVzdHJveWVkGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjUKCWRhdGVfaGVsZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARIUCgRob2xkGAwgASgJQgaqwRYCGAAaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ATpuyvwVNRIRggEAigEAkgEAmgECCAGiAQAaIBIEcGFnZRoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABirsWMQgBMiUKEAoOCgxkYXRlX2NyZWF0ZWQKBgoECgJpZBoFCgNyZWYgFChkQgIKAEgBGgAi2gEKDFRlbmFudENvbmZpZxIXCghwYXNzd29yZBgBIAEoCEIFqgECCAESEgoKZnJvbnRfZG9vchgCIAEoCRImCgdwcm9maWxlGAMgASgLMhUucm9zdGVyLlRlbmFudFByb2ZpbGUSDQoFbGVhdmUYBCABKAgSIgoFZW5yb2wYBSABKA4yEy5yb3N0ZXIuVGVuYW50RW5yb2wSEwoLcm91dGVkX29ubHkYBiABKAgSFQoNc2Vjb25kX2ZhY3RvchgHIAEoCBIWCg5yZWNvdmVyeV9jb2RlcxgIIAEoCCI3Cg1UZW5hbnRQcm9maWxlEgwKBGZpbGwYASABKAgSGAoQc2xhY2tfc2VjcmV0X3JlZhgCIAEoCSqWAQoLVGVuYW50RW5yb2wSHAoYVEVOQU5UX0VOUk9MX1VOU1BFQ0lGSUVEEAASGAoUVEVOQU5UX0VOUk9MX0lOVklURUQQARIZChVURU5BTlRfRU5ST0xfRVhQRUNURUQQAhIYChRURU5BTlRfRU5ST0xfRE9NQUlOUxADEhoKFlRFTkFOVF9FTlJPTF9FTlJPTExJTkcQBEImWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RykgMCCAJiCGVkaXRpb25zcOgH", [file_google_protobuf_timestamp, file_orm, file_payday]);
+  fileDesc("Chpyb3N0ZXIvcGF5ZGF5L3RlbmFudC5wcm90bxIGcm9zdGVyIqUFCgZUZW5hbnQSFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEhsKBWFsaWFzGAQgASgJQgzqghYCMAGqwRYCGAASFAoEbmFtZRgFIAEoCUIGqsEWAhgAEhQKBGRlc2MYBiABKAlCBqrBFgIYABIyCgZsYWJlbHMYByADKAsyGi5yb3N0ZXIuVGVuYW50LkxhYmVsc0VudHJ5QgaqwRYCGAASOQoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA4oBABI7CgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgnqghYFQAGCAQASLAoGY29uZmlnGAggASgLMhQucm9zdGVyLlRlbmFudENvbmZpZ0IGqsEWAhgAEjcKC2RhdGVfY2xvc2VkGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjoKDmRhdGVfZGVzdHJveWVkGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjUKCWRhdGVfaGVsZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARIUCgRob2xkGAwgASgJQgaqwRYCGAAaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ATpuyvwVNRIRggEAigEAkgEAmgECCAGiAQAaIBIEcGFnZRoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABirsWMQgBMiUKEAoOCgxkYXRlX2NyZWF0ZWQKBgoECgJpZBoFCgNyZWYgFChkQgIKAEgBGgAi8QEKDFRlbmFudENvbmZpZxIXCghwYXNzd29yZBgBIAEoCEIFqgECCAESEgoKZnJvbnRfZG9vchgCIAEoCRImCgdwcm9maWxlGAMgASgLMhUucm9zdGVyLlRlbmFudFByb2ZpbGUSDQoFbGVhdmUYBCABKAgSIgoFZW5yb2wYBSABKA4yEy5yb3N0ZXIuVGVuYW50RW5yb2wSEwoLcm91dGVkX29ubHkYBiABKAgSFQoNc2Vjb25kX2ZhY3RvchgHIAEoCBIWCg5yZWNvdmVyeV9jb2RlcxgIIAEoCBIVCg1yZWNvdmVyeV9saW5rGAkgAygJIjcKDVRlbmFudFByb2ZpbGUSDAoEZmlsbBgBIAEoCBIYChBzbGFja19zZWNyZXRfcmVmGAIgASgJKpYBCgtUZW5hbnRFbnJvbBIcChhURU5BTlRfRU5ST0xfVU5TUEVDSUZJRUQQABIYChRURU5BTlRfRU5ST0xfSU5WSVRFRBABEhkKFVRFTkFOVF9FTlJPTF9FWFBFQ1RFRBACEhgKFFRFTkFOVF9FTlJPTF9ET01BSU5TEAMSGgoWVEVOQU5UX0VOUk9MX0VOUk9MTElORxAEQiZaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHKSAwIIAmIIZWRpdGlvbnNw6Ac", [file_google_protobuf_timestamp, file_orm, file_payday]);
 
 /**
  * Tenant is the wall an app is divided by.
@@ -470,6 +470,57 @@ export type TenantConfig = Message<"roster.TenantConfig"> & {
    * @generated from field: bool recovery_codes = 8;
    */
   recoveryCodes: boolean;
+
+  /**
+   * The kinds that finish a recovery link for somebody who owes a second
+   * proof, in the words `satisfied`, `available` and `enrol` use: `totp`,
+   * `webauthn`, `recovery`, each at most once, in any order. Kept as written.
+   *
+   * **Unset is nothing**, and so is empty: a link mailed to somebody who owes
+   * one hands no password, and whoever administers them gives one. Every
+   * setting here that widens a way in is no until it is said.
+   *
+   * # What it does
+   *
+   * Somebody owes a second proof where they have a second factor of their
+   * own, in any tenant, and everybody of a tenant that says `second_factor`;
+   * for anybody else a link is a way in by itself and this is not read. In an
+   * attempt a recovery link began (`Vouch.Redeem`), what is offered to such a
+   * person is what they have of the kinds listed: each second factor of their
+   * own whose kind is listed, and a recovery code where `recovery` is listed,
+   * the tenant says `recovery_codes`, they keep a set and a second factor of
+   * theirs is still unproved, of whatever kind. **One proof of a listed kind
+   * finishes it**, whatever else they hold. A kind that is not listed is
+   * neither offered nor taken: sent anyway, it is answered as a kind they do
+   * not have is. Somebody with no second factor yet, in a tenant that says
+   * `second_factor`, may set an authenticator app up in that attempt where
+   * `totp` is listed. Where nothing listed is theirs, the answer says the link
+   * held and nothing else: `satisfied`, and no `ok`, no continuation, nothing
+   * `available` and no `enrol`. The link is spent either way.
+   *
+   * # What it does not do
+   *
+   * Touch an attempt a password began: a sign-in asks what it always asked,
+   * under `second_factor` and `recovery_codes`. Nor an invitation, which is
+   * good until its person has a way in. Nor make anybody a factor or a set of
+   * codes: it says which of what somebody already has is enough on this road.
+   *
+   * # Why roster holds it
+   *
+   * A recovery link stands where the password would, and a link that skipped
+   * the second proof would turn a mailbox into an account; one that asked for
+   * it would let whoever holds the mailbox and the factor -- often one
+   * telephone -- replace a password. Which of those a tenant wants is its own
+   * to say, and every door gates on `ok`, so roster reads the list at each
+   * step and never takes it from a caller, as `second_factor` and
+   * `recovery_codes` are read. `recovery` is refused in the list of a tenant
+   * that does not say `recovery_codes`, and `recovery_codes` is not turned off
+   * under a list that names it: a list naming what nobody there may keep
+   * would say something roster does not do.
+   *
+   * @generated from field: repeated string recovery_link = 9;
+   */
+  recoveryLink: string[];
 };
 
 /**

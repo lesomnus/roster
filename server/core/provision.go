@@ -216,6 +216,9 @@ func (s coreTenant) Provision(ctx context.Context, req *app.TenantProvisionReque
 	if err := s.mayHoldFactors(add.GetConfig()); err != nil {
 		return nil, err
 	}
+	if err := mayLinkRecovery(nil, add.GetConfig()); err != nil {
+		return nil, err
+	}
 
 	owner, err := s.owner(ctx, req, t)
 	if err != nil {
@@ -666,6 +669,9 @@ func (t Template) meant(at string) error {
 
 	if t.Config != nil {
 		if _, err := configOf(t.Config); err != nil {
+			return keyed(at, err)
+		}
+		if err := mayLinkRecovery(nil, t.Config); err != nil {
 			return keyed(at, err)
 		}
 	}

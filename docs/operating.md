@@ -1024,7 +1024,8 @@ A try is a request by somebody not signed in at a secret, at a provider's round
 trip or at having mail sent: the first form and its continuation, a provider's
 round trip begun, and at the Login App a device's code typed, and at the account
 app a recovery asked for, a mailed link spent (one that recovers an account,
-confirms an address or deletes one) and a terminal's code asked for. One past
+and the second proof that recovery may ask; one that confirms an address or
+deletes one) and a terminal's code asked for. One past
 the allowance is answered `429` with `Retry-After` and a sentence, and nothing
 else happens: roster is not asked, no secret is checked, nothing counts against
 anybody's lockout, no round trip is begun and no mail is sent. A page and its
@@ -1457,6 +1458,7 @@ resources:
       routed_only: false                 # whether a domain's people sign in through its connection only
       second_factor: false               # whether a password signs nobody in without a second factor beside it
       recovery_codes: false              # whether people may keep recovery codes, each good once in place of a second factor
+      recovery_link: []                  # what finishes a recovery link for somebody who owes a second proof: totp, webauthn, recovery
   - kind: Connection
     tenant: contoso
     name: entra
@@ -1621,7 +1623,18 @@ place of a second factor -- under the same three rules: off unless said, left
 as it is by a file that does not mention it, and refused naming `vouch.keys`
 where the deployment holds none, since a set is kept under that key. Turned
 off, the codes people made stay and are neither offered nor taken
-([login.md](login.md) § *Recovery codes*). And a setting the file does not say is carried as the row has
+([login.md](login.md) § *Recovery codes*). `config.recovery_link` is what
+finishes a recovery link for somebody who owes a second proof -- a factor of
+their own, or a tenant that says `second_factor` -- as a list of `totp`,
+`webauthn` and `recovery`, kept as written: left as it is by a file that does
+not mention it, `[]` written is the empty list, and a word it does not read, a
+word twice, or `recovery` where the tenant does not say `recovery_codes` is
+refused, as is `recovery_codes` turned off under a list that names it. Unset is
+nothing, and that is what a caller of `Vouch.Redeem` sees changed: where a link
+was followed by the second factor it asked of somebody with one, it is now the
+dead end -- `satisfied: ["link"]` and no `ok`, no continuation, nothing
+`available`, no `enrol` -- until the tenant lists what finishes it
+([usage/ways-in.md](usage/ways-in.md) § *A second factor*). And a setting the file does not say is carried as the row has
 it, whatever the setting: applying a file writes the tenant's settings as they
 are stored with what the file says written over them, so a setting added to
 roster after the file was written is not erased by it.

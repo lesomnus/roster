@@ -233,6 +233,15 @@ type Settings struct {
 	// that holds no `vouch.keys`, the start is refused, as every write that
 	// turns it on there is.
 	RecoveryCodes *bool `yaml:"recovery_codes"`
+
+	// RecoveryLink is the kinds that finish a recovery link for somebody who
+	// owes a second proof (`TenantConfig.recovery_link`): `totp`, `webauthn`,
+	// `recovery`, as `recovery_link: [totp, recovery]`. A file that does not
+	// mention it leaves it as it is, and `[]` written is the empty list, which
+	// is nothing. A word roster does not read there, a word twice, and
+	// `recovery` where the tenant does not say `recovery_codes` are refused at
+	// the start, as every write of them is.
+	RecoveryLink *[]string `yaml:"recovery_link"`
 }
 
 // ProfileSettings is `config.profile`: whether a sign-in fills what a profile
@@ -333,7 +342,7 @@ var kindsRead = map[string]keysRead{
 	"Tenant": {
 		"kind": nil, "alias": nil, "id": nil, "name": nil, "desc": nil,
 		"config": {
-			"password": nil, "front_door": nil, "leave": nil, "enrol": nil, "routed_only": nil, "second_factor": nil, "recovery_codes": nil,
+			"password": nil, "front_door": nil, "leave": nil, "enrol": nil, "routed_only": nil, "second_factor": nil, "recovery_codes": nil, "recovery_link": nil,
 			"profile": {"fill": nil, "slack": nil},
 		},
 	},
@@ -1083,6 +1092,7 @@ func (c *Settings) said() []string {
 		{"routed_only", c.RoutedOnly != nil},
 		{"second_factor", c.SecondFactor != nil},
 		{"recovery_codes", c.RecoveryCodes != nil},
+		{"recovery_link", c.RecoveryLink != nil},
 	} {
 		if v.said {
 			out = append(out, v.key)
@@ -1244,6 +1254,9 @@ func settle(cur *app.TenantConfig, said *Settings) *app.TenantConfig {
 	}
 	if said.RecoveryCodes != nil {
 		out.SetRecoveryCodes(*said.RecoveryCodes)
+	}
+	if said.RecoveryLink != nil {
+		out.SetRecoveryLink(slices.Clone(*said.RecoveryLink))
 	}
 	if said.Enrol != nil {
 		// Held to the four words before anything was written ([Settings.check]).
@@ -1488,6 +1501,7 @@ func configDiffers(was, next *app.TenantConfig) []string {
 		"config.routed_only", was.GetRoutedOnly() != next.GetRoutedOnly(),
 		"config.second_factor", was.GetSecondFactor() != next.GetSecondFactor(),
 		"config.recovery_codes", was.GetRecoveryCodes() != next.GetRecoveryCodes(),
+		"config.recovery_link", !slices.Equal(was.GetRecoveryLink(), next.GetRecoveryLink()),
 	)
 }
 

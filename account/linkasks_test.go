@@ -143,7 +143,7 @@ func TestAMailedLinkAsksBeforeItIsSpent(t *testing.T) {
 		x := require.New(t)
 		d := serve(t, account.Invited())
 
-		for _, path := range []string{"/redeem", "/confirm", "/leave"} {
+		for _, path := range []string{"/redeem", "/redeem/second", "/confirm", "/leave"} {
 			res, err := http.DefaultClient.Do(mustRequest(t, d, path+"?at="+d.fabrikam.String(),
 				"token="+strings.Repeat("a", 64<<10)))
 			x.NoError(err)

@@ -482,6 +482,9 @@ func TestASignInBegunBeforeEverythingWasEndedDoesNotFinish(t *testing.T) {
 	t.Run("begun by a link, and everything signed out since", func(t *testing.T) {
 		x := require.New(t)
 		who, code := person(t, "bea")
+		// Where the tenant lists an authenticator app among what finishes a
+		// recovery link: with nothing listed, a link leaves no attempt.
+		x.NoError(decides(t, b.Server, b.Contoso, app.TenantConfig_builder{RecoveryLink: []string{vouch.KindTotp}}.Build()))
 
 		spends := func() string {
 			made, err := vouches.Link(as, app.VouchLinkRequest_builder{

@@ -659,6 +659,9 @@ func (a *App) Handler() http.Handler {
 	// [App.asking].
 	m.HandleFunc("GET /redeem", a.asking(redeemAsk))
 	m.HandleFunc("POST /redeem", a.redeem)
+	// The second proof a recovery asks where the tenant lists one this page
+	// takes ([App.redeemSecond]): the second half of `POST /redeem`.
+	m.HandleFunc("POST /redeem/second", a.redeemSecond)
 	m.HandleFunc("GET /invited", a.asking(invitedAsk))
 	m.HandleFunc("POST /invited", a.invited)
 	m.HandleFunc("POST /verify", a.verify)
@@ -707,10 +710,12 @@ func (a *App) Handler() http.Handler {
 //   - a provider's round trip begun to sign in, held open here for ten
 //     minutes, as many as `arrives.StatesHeld`;
 //   - a recovery asked for, which mails a link;
-//   - a mailed link spent: one that recovers an account, one that confirms
-//     an address, one that deletes an account, and an invitation, which
-//     whoever asked delivered. Each is a secret, and its page
-//     (the `GET`) spends nothing and asks roster nothing;
+//   - a mailed link spent: one that recovers an account, and the second
+//     proof that recovery may ask, which roster checks a secret at and counts
+//     as it counts the second form; one that confirms an address, one that
+//     deletes an account, and an invitation, which whoever asked delivered.
+//     Each is a secret, and its page (the `GET`) spends nothing and asks
+//     roster nothing;
 //   - a terminal asking for a code, which is held here for a quarter of an
 //     hour, as many as [TerminalsWaiting], as a provider's round trip is.
 //
@@ -728,6 +733,7 @@ var limited = []string{
 	"GET /login",
 	"POST /recover",
 	"POST /redeem",
+	"POST /redeem/second",
 	"POST /invited",
 	"POST /confirm",
 	"POST /leave",
@@ -1854,62 +1860,205 @@ func redeemable(row *rstr.Email) bool {
 //
 // It is the answer to the page the link opens ([App.asking]), and not the link
 // itself: the link fetched changes nothing.
+//
+// # What roster answered, and the page
+//
+// For somebody who owes a second proof, what finishes a recovery link is
+// their tenant's to say (`TenantConfig.recovery_link`), and roster answers
+// by it:
+//
+//   - `ok`: the password ([App.handOver]).
+//   - A continuation offering an authenticator app's code or a recovery code:
+//     the second page ([secondPage]), whose answer is [App.redeemSecond].
+//   - A continuation offering only security keys: `noSecond`. A key is not
+//     taken here; this page is plain HTML and runs no script.
+//   - A continuation offering nothing, whose `enrol` says an authenticator app
+//     may be set up: the password, and a sentence saying the sign-in it
+//     begins sets the app up. The continuation is left to run out.
+//   - The link held and nothing finishes it (`satisfied` names it, with no
+//     `ok` and no continuation): `noSecond`.
+//   - Anything else: the link is not one.
+//
+// The fourth is not this page deciding for roster. roster answered that the
+// link held, that nothing of theirs is left to prove, and that a set-up is
+// what is left. What this page hands is a password, which is no way in on its
+// own in that tenant, and its first use is where the app is set up: the
+// reason roster gives for not holding an invitation (`vouch.redeemInvite`).
+// The set-up is not done here, since a password is what this road is for.
 func (a *App) redeem(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	// The tenant the link names, whose key minted it and is the one that
 	// redeems it; see [App.finish].
-	if token, t, ok := a.answered(w, r); ok {
-		as := t.on(ctx)
-		res, err := a.vouch.Redeem(as, rstr.VouchRedeemRequest_builder{
-			Token:   token,
-			Methods: []string{rstr.MeService_Get_FullMethodName},
-		}.Build())
-		if err == nil && !res.GetVerified().GetOk() && res.GetVerified().GetContinuation() != "" {
-			// The link was one, and proved the mailbox; roster asks for a
-			// second proof -- of somebody who holds one, as always, and of
-			// everybody where their tenant says a password is no way in on
-			// its own (`TenantConfig.second_factor`), a recovery link standing
-			// where a password would -- and this page has no form for it.
-			// Said, where it was *this link is not one*: the link is spent, no
-			// password is given, and the road is whoever administers them.
-			// `noSecond`'s words are true of both.
-			page(w, http.StatusForbidden, noSecond)
-			return
-		}
-		if err != nil || !res.GetVerified().GetOk() {
-			http.Error(w, "this link is not one, or is no longer", http.StatusNotFound)
-			return
-		}
-
-		reset, err := a.roster.Credential().Issue(as, rstr.CredentialIssueRequest_builder{
-			Holder: rstr.HolderRef_builder{Id: res.GetVerified().GetHolder()}.Build(),
-		}.Build())
-		if status.Code(err) == codes.PermissionDenied {
-			// Refused, and not failed. Most often it is the rule about a way
-			// in: they hold a role of roster's this front door does not, and
-			// a front door writes no credential of somebody who holds more
-			// than it (`server/core/escalate.go`, `mayReach`), so a mailbox
-			// does not become such an account's password. But roster says no
-			// more than the code, and the same code is this app's own key not
-			// allowed `CredentialService/Issue`, or a roster that cannot say
-			// what anybody holds; so the page says what is true of all three,
-			// and why is the log's, in the server's sentence
-			// (`docs/operating.md`). The link is spent by now: `Vouch.Redeem`
-			// cannot know a password is what it is spent for, and this app
-			// cannot ask before it is.
-			fmt.Fprintf(os.Stderr, "account: no password after redeem at %s: %v\n", t.alias, err)
-			page(w, http.StatusForbidden, notByMail)
-			return
-		}
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "account: reset after redeem at %s: %v\n", t.alias, err)
-			http.Error(w, "the link is good and the password could not be made; ask an operator", http.StatusInternalServerError)
-			return
-		}
-
-		page(w, http.StatusOK, fmt.Sprintf(recovered, htmlEscape(reset.GetSecret())))
+	token, t, ok := a.answered(w, r)
+	if !ok {
+		return
 	}
+	as := t.on(ctx)
+	res, err := a.vouch.Redeem(as, rstr.VouchRedeemRequest_builder{
+		Token:   token,
+		Methods: []string{rstr.MeService_Get_FullMethodName},
+	}.Build())
+	if err != nil {
+		http.Error(w, "this link is not one, or is no longer", http.StatusNotFound)
+		return
+	}
+	v := res.GetVerified()
+
+	switch {
+	case v.GetOk():
+		a.handOver(w, as, t, v.GetHolder(), "")
+
+	case v.GetContinuation() != "" && slices.ContainsFunc(v.GetAvailable(), takenHere):
+		page(w, http.StatusOK, secondPage(t, v.GetContinuation(), v.GetAvailable()))
+
+	case v.GetContinuation() != "" && len(v.GetAvailable()) > 0:
+		// Security keys, and nothing this page takes.
+		page(w, http.StatusForbidden, noSecond)
+
+	case v.GetContinuation() != "" && slices.Contains(v.GetEnrol(), vouchTotp):
+		a.handOver(w, as, t, v.GetHolder(), setUpNext)
+
+	case v.GetContinuation() == "" && slices.Contains(v.GetSatisfied(), vouchLink):
+		// The link held, it is spent, and roster says nothing here finishes
+		// it: said, where it would be *this link is not one*.
+		page(w, http.StatusForbidden, noSecond)
+
+	default:
+		http.Error(w, "this link is not one, or is no longer", http.StatusNotFound)
+	}
+}
+
+// The words roster answers in, as `server/vouch` names them; this app reaches
+// roster over the wire alone, so they are written here.
+const (
+	vouchTotp     = "totp"
+	vouchRecovery = "recovery"
+	vouchLink     = "link"
+)
+
+// takenHere is whether this page takes a factor roster offers: an
+// authenticator app's code, or a recovery code. A security key is not, since
+// it is asked for by a script.
+func takenHere(f *rstr.VouchFactor) bool {
+	return f.GetKind() == vouchTotp || f.GetKind() == vouchRecovery
+}
+
+// redeemSecond is the second page's answer: the second proof, in the attempt
+// the link began, and the password where roster finishes it.
+//
+// The continuation rides in the form, as the link's token does on the page
+// before it: it is spendable only by this front door's key, once, for a few
+// minutes. No session and no cookie. Every way of not finishing -- a wrong
+// code, an attempt run out or spent, a kind this page does not take, an
+// answer asking for more -- is one page: the attempt is single use, so it is
+// over, and the link is used up with it.
+func (a *App) redeemSecond(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	t, ok := a.linkTenant(r)
+	if !ok {
+		http.Error(w, "this link is not one, or is no longer", http.StatusNotFound)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "no", http.StatusBadRequest)
+		return
+	}
+	cont, kind := r.PostForm.Get("continuation"), r.PostForm.Get("kind")
+	if cont == "" || (kind != vouchTotp && kind != vouchRecovery) {
+		page(w, http.StatusUnauthorized, notSecond)
+		return
+	}
+
+	as := t.on(ctx)
+	res, err := a.vouch.Delegate(as, rstr.VouchDelegateRequest_builder{
+		Continuation: cont,
+		Kind:         kind,
+		Name:         r.PostForm.Get("name"),
+		Secret:       []byte(r.PostForm.Get("secret")),
+		Methods:      []string{rstr.MeService_Get_FullMethodName},
+	}.Build())
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "account: second proof after redeem at %s: %v\n", t.alias, err)
+		page(w, http.StatusUnauthorized, notSecond)
+		return
+	}
+	if !res.GetVerified().GetOk() {
+		page(w, http.StatusUnauthorized, notSecond)
+		return
+	}
+
+	a.handOver(w, as, t, res.GetVerified().GetHolder(), "")
+}
+
+// handOver gives `holder` a new password and shows it once, with `note`
+// beneath it: the end of a recovery, wherever roster finished it.
+func (a *App) handOver(w http.ResponseWriter, as context.Context, t *tenant, holder []byte, note string) {
+	reset, err := a.roster.Credential().Issue(as, rstr.CredentialIssueRequest_builder{
+		Holder: rstr.HolderRef_builder{Id: holder}.Build(),
+	}.Build())
+	if status.Code(err) == codes.PermissionDenied {
+		// Refused, and not failed. Most often it is the rule about a way
+		// in: they hold a role of roster's this front door does not, and
+		// a front door writes no credential of somebody who holds more
+		// than it (`server/core/escalate.go`, `mayReach`), so a mailbox
+		// does not become such an account's password. But roster says no
+		// more than the code, and the same code is this app's own key not
+		// allowed `CredentialService/Issue`, or a roster that cannot say
+		// what anybody holds; so the page says what is true of all three,
+		// and why is the log's, in the server's sentence
+		// (`docs/operating.md`). The link is spent by now: `Vouch.Redeem`
+		// cannot know a password is what it is spent for, and this app
+		// cannot ask before it is.
+		fmt.Fprintf(os.Stderr, "account: no password after redeem at %s: %v\n", t.alias, err)
+		page(w, http.StatusForbidden, notByMail)
+		return
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "account: reset after redeem at %s: %v\n", t.alias, err)
+		http.Error(w, "the link is good and the password could not be made; ask an operator", http.StatusInternalServerError)
+		return
+	}
+
+	page(w, http.StatusOK, fmt.Sprintf(recovered, htmlEscape(reset.GetSecret()), note))
+}
+
+// secondPage is the page that asks the second proof of a recovery: one form
+// for each factor roster offered that this page takes, in roster's order. A
+// security key among them is passed over; one that is locked gets no form
+// and is said to be locked, and until when.
+func secondPage(t *tenant, cont string, available []*rstr.VouchFactor) string {
+	at := htmlEscape(url.Values{"at": {t.id.String()}}.Encode())
+
+	var b strings.Builder
+	for _, f := range available {
+		if !takenHere(f) {
+			continue
+		}
+
+		what := "One of your recovery codes"
+		if f.GetKind() == vouchTotp {
+			what = "The code your authenticator app shows"
+			if n := f.GetName(); n != "" {
+				what = "The code your authenticator app <strong>" + htmlEscape(n) + "</strong> shows"
+			}
+		}
+		if u := f.GetDateUnlocked(); u != nil && u.AsTime().After(time.Now()) {
+			fmt.Fprintf(&b, "<p>%s: too many wrong tries; it is locked until %s.</p>\n",
+				what, htmlEscape(u.AsTime().UTC().Format("2 January 2006, 15:04 UTC")))
+			continue
+		}
+
+		mode := ""
+		if f.GetKind() == vouchTotp {
+			mode = ` inputmode="numeric"`
+		}
+		fmt.Fprintf(&b, secondForm, at, htmlEscape(cont), htmlEscape(f.GetKind()), htmlEscape(f.GetName()), what, mode)
+	}
+
+	return fmt.Sprintf(secondAsk, b.String())
 }
 
 // invited spends an invitation (`HolderService.Invite`) and signs the browser
@@ -2514,13 +2663,51 @@ const notInvited = `<!doctype html><meta charset="utf-8"><title>not invited</tit
 <h1>This invitation is not one, or is no longer</h1>
 <p>It ends once you have a way to sign in of your own, and after the days it was good for. If you have one, <a href="/">sign in</a>; if not, ask whoever invited you for another.</p></main>`
 
-// What a recovery link ends at for somebody who holds a second factor, or
-// whose tenant asks one of everybody.
+// What a recovery link ends at for somebody who owes a second proof where
+// nothing this page takes finishes it: their tenant lists nothing of theirs
+// (`config.recovery_link`), or only a security key, which is not taken here.
+// True of both: the link is spent, and no password is given.
+//
+// Who asks is not said, here or on the second page: it is the tenant, where
+// it says `second_factor`, and the person themselves where the factor is one
+// they chose to have, and the page is told neither.
 const noSecond = `<!doctype html><meta charset="utf-8"><title>not recovered</title>
 <main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem">
 <h1>This account is not recovered by mail</h1>
-<p>It asks for a second proof when somebody signs in, and a link in a message is not one. Nothing has changed: your password is the one you had.</p>
+<p>A second proof is asked before a recovery link gives a new password here, and this page has nothing it can take for one. Nothing has changed: your password is the one you had, and this link is used up.</p>
 <p>Whoever administers your organisation can give you a new password.</p></main>`
+
+// What a recovery asks where roster offers a second proof this page takes:
+// a form each ([secondPage]), `%s`.
+const secondAsk = `<!doctype html><meta charset="utf-8"><title>one more proof</title>
+<main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem">
+<h1>One more proof</h1>
+<p>A second proof is asked before a new password is shown. Give one of these.</p>
+%s<p>A wrong one uses this link up, and nothing changes: ask for another at the sign-in page.</p></main>`
+
+// One of [secondAsk]'s forms: the tenant in the action as `/redeem` has it,
+// then the continuation, the kind, the name, what is asked and the input's
+// mode.
+const secondForm = `<form method="post" action="/redeem/second?%s">
+<input type="hidden" name="continuation" value="%s">
+<input type="hidden" name="kind" value="%s">
+<input type="hidden" name="name" value="%s">
+<p><label>%s <input name="secret" autocomplete="one-time-code"%s required></label></p>
+<p><button type="submit">make me a new password</button></p>
+</form>
+`
+
+// What the second proof ends at where it did not finish the recovery: a
+// wrong code, an attempt run out or spent, or more asked. One page for all.
+const notSecond = `<!doctype html><meta charset="utf-8"><title>not recovered</title>
+<main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem">
+<h1>Not recovered</h1>
+<p>That proof was not right, or this recovery has run out. Nothing has changed: your password is the one you had.</p>
+<p>The link is used up. Ask for another at the sign-in page.</p></main>`
+
+// What a recovery adds beneath the password where the tenant asks for an
+// authenticator app and the person has none yet.
+const setUpNext = `<p>Your organisation asks for an authenticator app as well. You set one up when you sign in with this password.</p>`
 
 // What a recovery link ends at where roster refused this app the password:
 // for somebody who holds a role of roster's that this front door does not,
@@ -2539,7 +2726,7 @@ const recovered = `<!doctype html><meta charset="utf-8"><title>recovered</title>
 <h1>Your new password</h1>
 <p>Sign in with it now, then change it. It is shown <strong>once</strong>; everything you were signed in to before has been signed out.</p>
 <p><code style="font-size:1.2rem;user-select:all">%s</code></p>
-<p><a href="/">Sign in</a></p></main>`
+%s<p><a href="/">Sign in</a></p></main>`
 
 const confirmed = `<!doctype html><meta charset="utf-8"><title>confirmed</title>
 <main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem">

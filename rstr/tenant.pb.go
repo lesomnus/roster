@@ -500,6 +500,7 @@ type TenantConfig struct {
 	xxx_hidden_RoutedOnly    bool                   `protobuf:"varint,6,opt,name=routed_only,json=routedOnly"`
 	xxx_hidden_SecondFactor  bool                   `protobuf:"varint,7,opt,name=second_factor,json=secondFactor"`
 	xxx_hidden_RecoveryCodes bool                   `protobuf:"varint,8,opt,name=recovery_codes,json=recoveryCodes"`
+	xxx_hidden_RecoveryLink  []string               `protobuf:"bytes,9,rep,name=recovery_link,json=recoveryLink"`
 	XXX_raceDetectHookData   protoimpl.RaceDetectHookData
 	XXX_presence             [1]uint32
 	unknownFields            protoimpl.UnknownFields
@@ -587,9 +588,16 @@ func (x *TenantConfig) GetRecoveryCodes() bool {
 	return false
 }
 
+func (x *TenantConfig) GetRecoveryLink() []string {
+	if x != nil {
+		return x.xxx_hidden_RecoveryLink
+	}
+	return nil
+}
+
 func (x *TenantConfig) SetPassword(v bool) {
 	x.xxx_hidden_Password = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 9)
 }
 
 func (x *TenantConfig) SetFrontDoor(v string) {
@@ -618,6 +626,10 @@ func (x *TenantConfig) SetSecondFactor(v bool) {
 
 func (x *TenantConfig) SetRecoveryCodes(v bool) {
 	x.xxx_hidden_RecoveryCodes = v
+}
+
+func (x *TenantConfig) SetRecoveryLink(v []string) {
+	x.xxx_hidden_RecoveryLink = v
 }
 
 func (x *TenantConfig) HasPassword() bool {
@@ -858,6 +870,52 @@ type TenantConfig_builder struct {
 	// not work, as that one is and for its reason: a deployment that holds no
 	// `vouch.keys` has nothing to keep a set under.
 	RecoveryCodes bool
+	// The kinds that finish a recovery link for somebody who owes a second
+	// proof, in the words `satisfied`, `available` and `enrol` use: `totp`,
+	// `webauthn`, `recovery`, each at most once, in any order. Kept as written.
+	//
+	// **Unset is nothing**, and so is empty: a link mailed to somebody who owes
+	// one hands no password, and whoever administers them gives one. Every
+	// setting here that widens a way in is no until it is said.
+	//
+	// # What it does
+	//
+	// Somebody owes a second proof where they have a second factor of their
+	// own, in any tenant, and everybody of a tenant that says `second_factor`;
+	// for anybody else a link is a way in by itself and this is not read. In an
+	// attempt a recovery link began (`Vouch.Redeem`), what is offered to such a
+	// person is what they have of the kinds listed: each second factor of their
+	// own whose kind is listed, and a recovery code where `recovery` is listed,
+	// the tenant says `recovery_codes`, they keep a set and a second factor of
+	// theirs is still unproved, of whatever kind. **One proof of a listed kind
+	// finishes it**, whatever else they hold. A kind that is not listed is
+	// neither offered nor taken: sent anyway, it is answered as a kind they do
+	// not have is. Somebody with no second factor yet, in a tenant that says
+	// `second_factor`, may set an authenticator app up in that attempt where
+	// `totp` is listed. Where nothing listed is theirs, the answer says the link
+	// held and nothing else: `satisfied`, and no `ok`, no continuation, nothing
+	// `available` and no `enrol`. The link is spent either way.
+	//
+	// # What it does not do
+	//
+	// Touch an attempt a password began: a sign-in asks what it always asked,
+	// under `second_factor` and `recovery_codes`. Nor an invitation, which is
+	// good until its person has a way in. Nor make anybody a factor or a set of
+	// codes: it says which of what somebody already has is enough on this road.
+	//
+	// # Why roster holds it
+	//
+	// A recovery link stands where the password would, and a link that skipped
+	// the second proof would turn a mailbox into an account; one that asked for
+	// it would let whoever holds the mailbox and the factor -- often one
+	// telephone -- replace a password. Which of those a tenant wants is its own
+	// to say, and every door gates on `ok`, so roster reads the list at each
+	// step and never takes it from a caller, as `second_factor` and
+	// `recovery_codes` are read. `recovery` is refused in the list of a tenant
+	// that does not say `recovery_codes`, and `recovery_codes` is not turned off
+	// under a list that names it: a list naming what nobody there may keep
+	// would say something roster does not do.
+	RecoveryLink []string
 }
 
 func (b0 TenantConfig_builder) Build() *TenantConfig {
@@ -865,7 +923,7 @@ func (b0 TenantConfig_builder) Build() *TenantConfig {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Password != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 9)
 		x.xxx_hidden_Password = *b.Password
 	}
 	x.xxx_hidden_FrontDoor = b.FrontDoor
@@ -875,6 +933,7 @@ func (b0 TenantConfig_builder) Build() *TenantConfig {
 	x.xxx_hidden_RoutedOnly = b.RoutedOnly
 	x.xxx_hidden_SecondFactor = b.SecondFactor
 	x.xxx_hidden_RecoveryCodes = b.RecoveryCodes
+	x.xxx_hidden_RecoveryLink = b.RecoveryLink
 	return m0
 }
 
@@ -1004,7 +1063,7 @@ const file_roster_payday_tenant_proto_rawDesc = "" +
 	"\x04\n" +
 	"\x02id\x1a\x05\n" +
 	"\x03ref \x14(dB\x02\n" +
-	"\x00H\x01\x1a\x00\"\xaf\x02\n" +
+	"\x00H\x01\x1a\x00\"\xd4\x02\n" +
 	"\fTenantConfig\x12!\n" +
 	"\bpassword\x18\x01 \x01(\bB\x05\xaa\x01\x02\b\x01R\bpassword\x12\x1d\n" +
 	"\n" +
@@ -1015,7 +1074,8 @@ const file_roster_payday_tenant_proto_rawDesc = "" +
 	"\vrouted_only\x18\x06 \x01(\bR\n" +
 	"routedOnly\x12#\n" +
 	"\rsecond_factor\x18\a \x01(\bR\fsecondFactor\x12%\n" +
-	"\x0erecovery_codes\x18\b \x01(\bR\rrecoveryCodes\"M\n" +
+	"\x0erecovery_codes\x18\b \x01(\bR\rrecoveryCodes\x12#\n" +
+	"\rrecovery_link\x18\t \x03(\tR\frecoveryLink\"M\n" +
 	"\rTenantProfile\x12\x12\n" +
 	"\x04fill\x18\x01 \x01(\bR\x04fill\x12(\n" +
 	"\x10slack_secret_ref\x18\x02 \x01(\tR\x0eslackSecretRef*\x96\x01\n" +

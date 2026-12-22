@@ -260,6 +260,9 @@ func (s coreTenant) Update(ctx context.Context, req *app.TenantUpdateRequest) (*
 		if err := s.mayHoldFactors(cfg); err != nil {
 			return nil, err
 		}
+		if err := mayLinkRecovery(got.GetConfig(), cfg); err != nil {
+			return nil, err
+		}
 		patch.Config = cfg
 	}
 
@@ -342,7 +345,7 @@ func (s coreTenant) mayUpdateDeclared(ctx context.Context, got *app.Tenant, req 
 // [app.LabelDeclaredConfig] lists, and how a change of one is told.
 // `password` has presence, so unset is not `true` (`tenant.ext.proto`).
 var (
-	configKeys = []string{"password", "front_door", "profile.fill", "profile.slack", "leave", "enrol", "routed_only", "second_factor", "recovery_codes"}
+	configKeys = []string{"password", "front_door", "profile.fill", "profile.slack", "leave", "enrol", "routed_only", "second_factor", "recovery_codes", "recovery_link"}
 	configKey  = map[string]func(*app.TenantConfig) string{
 		"password": func(c *app.TenantConfig) string {
 			if !c.HasPassword() {
@@ -358,6 +361,7 @@ var (
 		"routed_only":    func(c *app.TenantConfig) string { return strconv.FormatBool(c.GetRoutedOnly()) },
 		"second_factor":  func(c *app.TenantConfig) string { return strconv.FormatBool(c.GetSecondFactor()) },
 		"recovery_codes": func(c *app.TenantConfig) string { return strconv.FormatBool(c.GetRecoveryCodes()) },
+		"recovery_link":  func(c *app.TenantConfig) string { return strings.Join(c.GetRecoveryLink(), ",") },
 	}
 )
 
@@ -388,7 +392,7 @@ var (
 func (s coreTenant) Patch(ctx context.Context, req *app.TenantPatchRequest) (*app.Tenant, error) {
 	got, err := s.TenantServiceServer.Get(ctx, app.TenantGetRequest_builder{
 		Ref:    req.GetRef(),
-		Select: app.TenantSelect_builder{Alias: z.Ptr(true), Labels: z.Ptr(true), DateDestroyed: z.Ptr(true)}.Build(),
+		Select: app.TenantSelect_builder{Alias: z.Ptr(true), Labels: z.Ptr(true), Config: z.Ptr(true), DateDestroyed: z.Ptr(true)}.Build(),
 	}.Build())
 	if err != nil {
 		return nil, err
@@ -413,9 +417,17 @@ func (s coreTenant) Patch(ctx context.Context, req *app.TenantPatchRequest) (*ap
 	}
 
 	// Settings patched whole, held as `Update` holds them: turning
-	// `second_factor` or `recovery_codes` on needs a key.
+	// `second_factor` or `recovery_codes` on needs a key, and what finishes a
+	// recovery link is a list of kinds that names a code only where the
+	// tenant lets its people keep them.
 	if req.HasConfig() {
 		if err := s.mayHoldFactors(req.GetConfig()); err != nil {
+			return nil, err
+		}
+		if err := recoveryLinkOf(req.GetConfig()); err != nil {
+			return nil, err
+		}
+		if err := mayLinkRecovery(got.GetConfig(), req.GetConfig()); err != nil {
 			return nil, err
 		}
 	}
@@ -685,6 +697,9 @@ func (s coreTenant) Add(ctx context.Context, req *app.TenantAddRequest) (*app.Te
 		return nil, err
 	}
 	if err := s.mayHoldFactors(req.GetConfig()); err != nil {
+		return nil, err
+	}
+	if err := mayLinkRecovery(nil, req.GetConfig()); err != nil {
 		return nil, err
 	}
 	if s.prefix != keys.PrefixTenant {
