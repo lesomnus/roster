@@ -14,6 +14,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/lesomnus/payday/pdpb"
+
 	"github.com/lesomnus/roster/server/portrait"
 )
 
@@ -652,4 +654,93 @@ func TestEverySVGInTheRepositoryIsTaken(t *testing.T) {
 			svgTaken(t, string(b))
 		})
 	}
+}
+
+// TestAnSVGIsRenderedAsAPictureOfItsOwnKind: an SVG handed over as a
+// portrait or a banner is kept as roster wrote it again, its sides the box's
+// rounded; a portrait is one variant answered as both sizes, the centred
+// square; a banner the variant as it is, fitted to no box in pixels; and a new
+// crop of the original kept renders from it.
+func TestAnSVGIsRenderedAsAPictureOfItsOwnKind(t *testing.T) {
+	src := []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4000.4 100.6"><!-- c --><rect width="4000" height="100"/></svg>`)
+	s, err := portrait.ReadSVG(src)
+	require.NoError(t, err)
+
+	t.Run("a portrait", func(t *testing.T) {
+		x := require.New(t)
+		p, err := portrait.RenderCrop(t.Context(), src, nil)
+		x.NoError(err)
+		x.Equal(portrait.SVGType, p.MediaType)
+		x.Equal(portrait.Original{Image: s.Bytes(), MediaType: portrait.SVGType, Width: 4000, Height: 101}, p.Original)
+		x.Equal(p.Small, p.Large)
+		v, side, _, c, err := s.Variant(nil, true)
+		x.NoError(err)
+		x.Equal(portrait.Rendition{Side: 101, Image: v}, p.Small)
+		x.Equal(int(math.Round(side)), p.Small.Side)
+		x.Equal(c, p.Crop)
+
+		k, err := portrait.RenderKept(t.Context(), p.Original.Image, crop(0, 0, 0.5, 0, 90))
+		x.NoError(err)
+		x.Equal(portrait.SVGType, k.MediaType)
+		x.Equal(portrait.Original{}, k.Original)
+		x.Equal(90.0, k.Crop.GetRotation())
+	})
+
+	t.Run("a banner", func(t *testing.T) {
+		x := require.New(t)
+		v, err := portrait.RenderBannerCrop(t.Context(), src, nil)
+		x.NoError(err)
+		x.Equal(portrait.SVGType, v.MediaType)
+		x.Equal(s.Bytes(), v.Image, "the whole box unturned is the original itself")
+		x.Equal(v.Original.Image, v.Image)
+		x.Equal([2]int{4000, 101}, [2]int{v.Width, v.Height}, "fitted to a box in pixels")
+		x.Nil(v.Crop)
+
+		k, err := portrait.RenderBannerKept(t.Context(), v.Original.Image, crop(0.75, 0, 0, 0, 0))
+		x.NoError(err)
+		x.Equal(portrait.SVGType, k.MediaType)
+		x.Equal([2]int{1000, 101}, [2]int{k.Width, k.Height})
+		x.Equal(0.75, k.Crop.GetLeft())
+	})
+}
+
+// TestAnSVGIsRefusedInARastersOrderAndHeldToItsOwnBounds: too many bytes
+// first, saying an SVG's own number and not a raster's; then what it is,
+// every finding; then the crop, held to [portrait.CheckCrop] alone -- a crop
+// that keeps less than one unit of the box is a vector's to keep.
+func TestAnSVGIsRefusedInARastersOrderAndHeldToItsOwnBounds(t *testing.T) {
+	bad := crop(0.5, 0, 0.5, 0, 0)
+	big := []byte(svgDoc(`<text>` + strings.Repeat("a", portrait.MaxSVGBytes) + `</text><script/>`))
+	for name, f := range map[string]func(b []byte, c *pdpb.ImageCrop) error{
+		"a portrait": func(b []byte, c *pdpb.ImageCrop) error { _, err := portrait.RenderCrop(t.Context(), b, c); return err },
+		"a banner": func(b []byte, c *pdpb.ImageCrop) error {
+			_, err := portrait.RenderBannerCrop(t.Context(), b, c)
+			return err
+		},
+		"a portrait kept": func(b []byte, c *pdpb.ImageCrop) error {
+			_, err := portrait.RenderKept(t.Context(), b, c)
+			return err
+		},
+		"a banner kept": func(b []byte, c *pdpb.ImageCrop) error {
+			_, err := portrait.RenderBannerKept(t.Context(), b, c)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := require.New(t)
+			err := f(big, bad)
+			x.ErrorIs(err, portrait.ErrTooLarge)
+			x.Contains(err.Error(), fmt.Sprint(portrait.MaxSVGBytes))
+			x.Less(len(big), portrait.MaxBytes)
+
+			err = f([]byte(svgDoc(`<script/>`)), bad)
+			x.ErrorIs(err, portrait.ErrSVG)
+
+			err = f([]byte(svgDoc(``)), bad)
+			x.ErrorIs(err, portrait.ErrCrop)
+
+			x.NoError(f([]byte(svgDoc(``)), crop(0.99, 0, 0, 0.99, 0)), "a tenth of a unit of the box is refused as less than a pixel")
+		})
+	}
+	require.Contains(t, portrait.ErrNotAnImage.Error(), "SVG")
 }

@@ -180,7 +180,9 @@ roster was handed, the file as it came less what says nothing of the image
 the **variants** it rendered, squares at 128 and 512 pixels a side, ascending
 (or one, where the image's own side is 128 or less), WebP with its
 transparency, the way up its orientation tag says a photograph is seen -- from
-whatever image `Portray` or `Fill` is handed. The row carries no image: each is a file in the plane's
+whatever image `Portray` or `Fill` is handed. Or, of an SVG, the drawing as
+roster understood it and wrote it again, and one variant, an SVG of the
+square, with no size in pixels (#783). The row carries no image: each is a file in the plane's
 file store, which the row refers to by digest, with its width and height. The bytes are read by `HolderService/Portrait`, a method
 of its own, so seeing somebody's face is granted apart from reading their row
 -- [permissions.md](usage/permissions.md) -- and a browser reads them at
@@ -190,7 +192,7 @@ that call over HTTP ([operating.md](operating.md) § *Pictures*).
 And a second picture, a wide one: `banner`, an edit as the portrait is, whose
 one variant roster renders from whatever image `ChangeBanner` is handed, not cropped unless a crop is sent,
 made to fit within 1536 by 512, one WebP with its transparency, whatever it
-is of. What a person's page draws across its head, and what an
+is of; of an SVG, an SVG of the crop, fitted to no box. What a person's page draws across its head, and what an
 app is drawn as where its name is lettered with its mark; the same field
 whoever the holder is. Read by `HolderService/Banner`, and at
 `/banners/{holder}` (#769).
@@ -214,7 +216,9 @@ and no rule reads it.
 
 What an image may be is bounded the same way, since rendering one is the serving
 process's memory: JPEG, PNG, GIF or WebP, at most 2 MiB and 2048 pixels a side,
-which is read from its header before any of it is decoded. A process renders two
+which is read from its header before any of it is decoded; or an SVG, at most
+256 KiB and 20,000 elements drawn, held to roster's lists of what a picture is
+made of ([operating.md](operating.md) § *Pictures*). A process renders two
 at once, and a call beyond those waits its turn for as long as it lasts
 ([operating.md](operating.md) § *A picture from the directory*).
 

@@ -308,12 +308,13 @@ type HolderServiceClient interface {
 	// The image it is handed as the original -- the file as it came, less what
 	// says nothing of the image, its orientation tag kept alone -- and the
 	// square it renders of what was kept, with the crop that square is, at its
-	// two sizes, each a WebP with its transparency (`Holder.portrait`). Sent a
+	// two sizes, each a WebP with its transparency (`Holder.portrait`); of an
+	// SVG, one variant, an SVG of the square, answered as both. Sent a
 	// `crop` and no image, it renders that crop of the original the row has.
 	Portray(ctx context.Context, in *HolderPortrayRequest, opts ...grpc.CallOption) (*Holder, error)
 	// Portrait answers somebody's picture at the size asked for, roster's own
-	// rendering of it: a WebP, or the JPEG a build before #783 kept, as the
-	// row says it is.
+	// rendering of it: a WebP, an SVG's one variant, or the JPEG a build
+	// before #783 kept, as the row says it is.
 	//
 	// # Why it is not `Get`
 	//
@@ -357,8 +358,10 @@ type HolderServiceClient interface {
 	// the rectangle the crop names, is made to fit within 1536
 	// pixels across and 512 down, its shape kept, and one that already fits is
 	// kept at its own size, as one WebP with its transparency, whatever it is
-	// of; nothing kept is refused for its weight. An empty image takes the
-	// banner away. Written under the version the caller read, as `Portray` is.
+	// of; nothing kept is refused for its weight. An SVG's is an SVG of the
+	// crop, fitted to no box, which a size in pixels means nothing to. An
+	// empty image takes the banner away. Written under the version the
+	// caller read, as `Portray` is.
 	//
 	// The image handed over is kept as the original, as `Portray` keeps one,
 	// and what is rendered is of what was kept, of the crop sent or of the
@@ -366,8 +369,8 @@ type HolderServiceClient interface {
 	// that crop of the original the row has.
 	ChangeBanner(ctx context.Context, in *HolderChangeBannerRequest, opts ...grpc.CallOption) (*Holder, error)
 	// Banner answers somebody's banner: the image roster kept, and what it is
-	// -- a WebP, or the PNG or the JPEG a build before #783 kept, as the row
-	// says.
+	// -- a WebP, an SVG, or the PNG or the JPEG a build before #783 kept, as
+	// the row says.
 	//
 	// # Why it is not `Get`, nor `Portrait`
 	//
@@ -1089,12 +1092,13 @@ type HolderServiceServer interface {
 	// The image it is handed as the original -- the file as it came, less what
 	// says nothing of the image, its orientation tag kept alone -- and the
 	// square it renders of what was kept, with the crop that square is, at its
-	// two sizes, each a WebP with its transparency (`Holder.portrait`). Sent a
+	// two sizes, each a WebP with its transparency (`Holder.portrait`); of an
+	// SVG, one variant, an SVG of the square, answered as both. Sent a
 	// `crop` and no image, it renders that crop of the original the row has.
 	Portray(context.Context, *HolderPortrayRequest) (*Holder, error)
 	// Portrait answers somebody's picture at the size asked for, roster's own
-	// rendering of it: a WebP, or the JPEG a build before #783 kept, as the
-	// row says it is.
+	// rendering of it: a WebP, an SVG's one variant, or the JPEG a build
+	// before #783 kept, as the row says it is.
 	//
 	// # Why it is not `Get`
 	//
@@ -1138,8 +1142,10 @@ type HolderServiceServer interface {
 	// the rectangle the crop names, is made to fit within 1536
 	// pixels across and 512 down, its shape kept, and one that already fits is
 	// kept at its own size, as one WebP with its transparency, whatever it is
-	// of; nothing kept is refused for its weight. An empty image takes the
-	// banner away. Written under the version the caller read, as `Portray` is.
+	// of; nothing kept is refused for its weight. An SVG's is an SVG of the
+	// crop, fitted to no box, which a size in pixels means nothing to. An
+	// empty image takes the banner away. Written under the version the
+	// caller read, as `Portray` is.
 	//
 	// The image handed over is kept as the original, as `Portray` keeps one,
 	// and what is rendered is of what was kept, of the crop sent or of the
@@ -1147,8 +1153,8 @@ type HolderServiceServer interface {
 	// that crop of the original the row has.
 	ChangeBanner(context.Context, *HolderChangeBannerRequest) (*Holder, error)
 	// Banner answers somebody's banner: the image roster kept, and what it is
-	// -- a WebP, or the PNG or the JPEG a build before #783 kept, as the row
-	// says.
+	// -- a WebP, an SVG, or the PNG or the JPEG a build before #783 kept, as
+	// the row says.
 	//
 	// # Why it is not `Get`, nor `Portrait`
 	//

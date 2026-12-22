@@ -216,14 +216,15 @@ func TestEachFormatIsRead(t *testing.T) {
 	}
 }
 
-// What is not a picture is refused as one, whatever it claims to be.
+// What is not a picture is refused as one, whatever it claims to be; and
+// what begins with `<` is read as an SVG, and refused as one.
 func TestWhatIsNotAnImageIsRefused(t *testing.T) {
 	var j bytes.Buffer
 	require.NoError(t, jpeg.Encode(&j, paint(64, 64, func(int, int) color.Color { return color.Black }), nil))
 
 	for name, b := range map[string][]byte{
 		"nothing":   nil,
-		"text":      []byte("<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>"),
+		"text":      []byte("a picture, or so it says"),
 		"truncated": j.Bytes()[:j.Len()/2],
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -231,6 +232,10 @@ func TestWhatIsNotAnImageIsRefused(t *testing.T) {
 			require.ErrorIs(t, err, portrait.ErrNotAnImage)
 		})
 	}
+
+	// What begins with `<` is read as an SVG, and refused as one.
+	_, err := portrait.Render(t.Context(), []byte("<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>"))
+	require.ErrorIs(t, err, portrait.ErrSVG)
 }
 
 // Too large is refused before it is decoded: a few hundred bytes of PNG can say

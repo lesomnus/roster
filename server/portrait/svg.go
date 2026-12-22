@@ -992,3 +992,70 @@ func svgNumber(s string) (float64, int, bool) {
 
 	return f, i, true
 }
+
+// # As a picture
+//
+// An SVG is the fifth kind of image a picture is made of, told from the four
+// rasters by [IsSVG], and none of a raster's rendering is asked of it: it is
+// held to [MaxSVGBytes] and not to [MaxBytes] or [MaxSide], nothing is
+// decoded to pixels, so it takes no turn ([AtOnce]) -- reading 256 KiB is
+// milliseconds -- and its crop is held to [CheckCrop] alone, since a vector
+// has no pixel for a crop to keep less than one of. Otherwise what is refused
+// is in a raster's order: too many bytes, what it is ([SVGError]), the crop.
+//
+// Its original is [SVG.Bytes], and its one variant is [SVG.Variant] of the
+// crop: a portrait's the square, answered as both sizes as a small raster's
+// is, and a banner's as it is, fitted to no box -- [BannerWide] by
+// [BannerHigh] is a size in pixels, which means nothing to what a browser
+// draws at whatever size it is given. Its sides, where a size is said in
+// whole numbers, are each rounded to the nearest and at least 1.
+//
+// A new crop of one kept reads the original again by [ReadSVG], which reads
+// what roster wrote back as the same bytes.
+
+// SVGType is what an SVG, its original and its variant, is.
+const SVGType = "image/svg+xml"
+
+// svgRead is `b` read, and the original it keeps where `handed`.
+func svgRead(b []byte, handed bool) (*SVG, Original, error) {
+	s, err := ReadSVG(b)
+	if err != nil {
+		return nil, Original{}, err
+	}
+	var o Original
+	if handed {
+		_, _, w, h := s.Box()
+		o = Original{Image: s.Bytes(), MediaType: SVGType, Width: pixels(w), Height: pixels(h)}
+	}
+
+	return s, o, nil
+}
+
+// svgPortrait is [RenderCrop] and [RenderKept] of an SVG.
+func svgPortrait(b []byte, crop *pdpb.ImageCrop, handed bool) (Portrait, error) {
+	s, o, err := svgRead(b, handed)
+	if err != nil {
+		return Portrait{}, err
+	}
+	v, w, _, c, err := s.Variant(crop, true)
+	if err != nil {
+		return Portrait{}, err
+	}
+	r := Rendition{Side: pixels(w), Image: v}
+
+	return Portrait{Small: r, Large: r, Original: o, Crop: c, MediaType: SVGType}, nil
+}
+
+// svgBanner is [RenderBannerCrop] and [RenderBannerKept] of an SVG.
+func svgBanner(b []byte, crop *pdpb.ImageCrop, handed bool) (Banner, error) {
+	s, o, err := svgRead(b, handed)
+	if err != nil {
+		return Banner{}, err
+	}
+	v, w, h, c, err := s.Variant(crop, false)
+	if err != nil {
+		return Banner{}, err
+	}
+
+	return Banner{Image: v, MediaType: SVGType, Width: pixels(w), Height: pixels(h), Original: o, Crop: c}, nil
+}

@@ -414,7 +414,8 @@ func TestABannerWhoseFileIsGoneIsNoBanner(t *testing.T) {
 
 // TestABannerIsServedToABrowserAsThatCall: `GET /banners/{holder}` on
 // `server.http` is `HolderService/Banner`, through the listener's chain, and
-// answered as a portrait is, as the type the call answers.
+// answered as a portrait is, as the type the call answers -- an SVG's as
+// `image/svg+xml` -- with the pictures' policy on every answer.
 func TestABannerIsServedToABrowserAsThatCall(t *testing.T) {
 	b, ctx := build(t)
 	dana := b.holder(t, ctx, b.Contoso, "dana")
@@ -430,6 +431,7 @@ func TestABannerIsServedToABrowserAsThatCall(t *testing.T) {
 	}{
 		{"a drawing", portrait.WebP, banner(t, 300, 100, color.NRGBA{200, 40, 40, 255})},
 		{"a photograph", portrait.WebP, banner(t, 900, 300, nil)},
+		{"an SVG", portrait.SVGType, []byte(drawing)},
 	} {
 		t.Run(k.name, func(t *testing.T) {
 			x := require.New(t)
@@ -440,9 +442,12 @@ func TestABannerIsServedToABrowserAsThatCall(t *testing.T) {
 			x.Equal(k.kind, res.Header.Get("Content-Type"))
 			x.Equal(`"`+digest+`"`, res.Header.Get("ETag"))
 			x.Equal("nosniff", res.Header.Get("X-Content-Type-Options"))
+			x.Equal(cmd.PictureSecurityPolicy, res.Header.Get("Content-Security-Policy"))
 			x.Equal("private, no-cache", res.Header.Get("Cache-Control"))
 			x.EqualValues(len(body), res.ContentLength)
-			bannerSize(t, body)
+			if k.kind != portrait.SVGType {
+				bannerSize(t, body)
+			}
 
 			res, _ = fetch(t, h, http.MethodGet, at+"?v="+digest, plainly(viewer))
 			x.Equal("private, max-age=31536000, immutable", res.Header.Get("Cache-Control"))
@@ -453,10 +458,12 @@ func TestABannerIsServedToABrowserAsThatCall(t *testing.T) {
 			hd.Set("If-None-Match", `"`+digest+`"`)
 			res, body = fetch(t, h, http.MethodGet, at, hd)
 			x.Equal(http.StatusNotModified, res.StatusCode)
+			x.Equal(cmd.PictureSecurityPolicy, res.Header.Get("Content-Security-Policy"))
 			x.Empty(body)
 
 			res, body = fetch(t, h, http.MethodHead, at, plainly(viewer))
 			x.Equal(http.StatusOK, res.StatusCode)
+			x.Equal(cmd.PictureSecurityPolicy, res.Header.Get("Content-Security-Policy"))
 			x.Empty(body)
 		})
 	}

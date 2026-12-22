@@ -1996,9 +1996,15 @@ own chain: its limiter counts it, the access record has it, and the policy is
 asked it. A browser sends no `payday-identity` with an
 image, and a session with none is served as its cookie's: the picture is
 answered to whoever's cookie the browser holds, which, for a picture of
-somebody else, is right -- it is who is looking. A picture is `image/webp`
-(or `image/jpeg`, one a build before #783 kept), as the row says, inline,
-`X-Content-Type-Options: nosniff`, with the digest as its `ETag`; one
+somebody else, is right -- it is who is looking. A picture is `image/webp`,
+`image/svg+xml` (below), or `image/jpeg` (one a build before #783 kept), as
+the row says, inline, `X-Content-Type-Options: nosniff` and
+
+```
+Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox
+```
+
+on every answer, 200, 304 and `HEAD` alike, with the digest as its `ETag`; one
 asked for at the digest the row holds is `Cache-Control: private,
 max-age=31536000, immutable`, so a page of a hundred people is fetched once a
 browser, and one asked for otherwise is `private, no-cache`. The admin console's
@@ -2027,8 +2033,8 @@ second picture, a wide one (`Holder.banner`, #769): what a person's page draws
 across its head, and what an app is drawn as where its name is lettered with
 its mark. A page, not the row, says how it is drawn. It is handed over as a
 portrait is, by `HolderService.ChangeBanner` (an empty image takes it away),
-and held to what a portrait is held to: JPEG, PNG, GIF (its first frame) or
-WebP, at most 2 MiB and 2048 pixels a side, read from its header before
+and held to what a portrait is held to: JPEG, PNG, GIF (its first frame),
+WebP or SVG (below), a raster at most 2 MiB and 2048 pixels a side, read from its header before
 anything is decoded, and rendered in the same turns, so a process renders two
 images at once of either kind. What is kept is one file, the variant of an
 edit as the portrait is (below):
@@ -2059,7 +2065,7 @@ GET /banners/{holder}?v={digest}
 ```
 
 answered as a portrait is -- the chain, the access record, the `ETag`, `v` and
-the cache, `HEAD` and 304 -- as `image/webp`, or the `image/png` or
+the cache, `HEAD` and 304, the policy -- as `image/webp`, `image/svg+xml`, or the `image/png` or
 `image/jpeg` a build before #783 kept, as the method said. A console's build
 may not have a `banners` of its own either. A banner
 replaced or taken away is erased where it is written, as a picture is, and a
@@ -2104,6 +2110,75 @@ one image. An animated GIF is kept whole and drawn as its first frame; an
 animated WebP is not read, as it was not. `Portrait` answers the portrait's
 first variant at the small size and its last at the large; `Banner` the
 banner's one.
+
+**An SVG is a picture** (#783): a drawing, kept as one and never made into
+pixels, since a browser draws it at whatever size it is given. What begins
+with `<` (after a byte-order mark and space) and is none of the four rasters
+by its first bytes is read as one, as a portrait, a banner, or a picture a
+directory gave (`Fill`). An SVG is a document, and one opened by its address
+runs what it holds in the origin that served it, so **what is kept is not the
+file: it is what roster understood of it, written again** from fixed lists of
+elements and attributes, every value escaped by roster. It is read as XML,
+UTF-8, with XML's five entities and no others, and:
+
+- **taken** where every element is a shape, text, paint, a clip, a mask, a
+  marker or a filter, and every attribute one a picture is made of: the lists
+  are `server/portrait/svglists.go`'s;
+- **refused**, saying what and on which line, where it holds what runs
+  (`script`, an `on…` attribute, CSS `expression(` or `javascript:`), what
+  holds a page (`foreignObject`, anything of XHTML), a picture inside the
+  picture (`image`, `feImage`), a link (`a`), what moves (`animate`, `set`,
+  …), any other element or attribute off the lists, a reference to anything
+  but something in the same file (an `href` that is not `#name`, a `url()` to
+  anything but `#…`, `xml:base`, an `image-set()`), CSS that imports or
+  escapes, an escape in any attribute (a browser reads one as CSS, where
+  `u\72l(` is `url(`), a `DOCTYPE` that declares entities or any other
+  declaration, a processing instruction, or what is not well-formed XML. The
+  answer is `InvalidArgument`, one violation at `image` for each finding --
+  `line 3: a <script> element, which runs`, or the finding alone where it is
+  of the whole file -- up to eight, and a last one, `and 4 more`, where there
+  were more; its message is those joined;
+- **left out without a word**, as a photograph's metadata is: comments,
+  `metadata`, `title` and `desc` with what is in them, every element and
+  attribute of an editor's own namespace (Inkscape's, Sodipodi's, RDF,
+  Adobe's), `data-*`, `aria-*`, `role`, `tabindex`, a `DOCTYPE` with no
+  declarations, the XML declaration, and the space between elements.
+
+**It must say how large it is**: a `viewBox` of four numbers, or a `width` and
+a `height` as plain numbers or in `px`. One that says neither -- a `width` of
+`100%`, say -- is refused, `it does not say how large it is`. What is kept
+says the box one way, a `viewBox` and a `width` and a `height` that are its
+sides, so an `img` draws it at that size by default and a crop is fractions of
+it. It is `original.svg`, `image/svg+xml`, its width and height on the row the
+box's sides, each rounded to a whole number.
+
+**Its crop is an outer `svg`.** A portrait's one variant, `portrait.svg`, and a
+banner's, `banner.svg`, are SVGs too: the kept drawing inside an `svg` of
+roster's whose box is what the crop keeps, turned as the crop says, with a
+clip of roster's own around the drawing, so nothing the drawing's own style
+says undoes the crop. Where the crop is the whole box unturned the variant is
+the original, one file. A portrait's is the largest centred square, answered
+at both sizes; a banner's is fitted to no box, since 1536 by 512 is a size in
+pixels and an SVG has none. A crop of an SVG is refused only where it keeps
+no rectangle -- not for less than a pixel, which a vector does not have -- and
+a new crop of one kept reads the original again.
+
+**What it costs.** At most 256 KiB handed over, 64 elements deep at most, and
+at most 20,000 elements drawn once each `use` is followed to what it repeats;
+more is refused, `it draws N shapes once its use elements are followed`, and
+so is a `use` of itself or of nothing. It takes no turn to render: nothing is
+decoded to pixels, and reading it is milliseconds. What a `url(#…)` repeats
+-- a marker, a pattern, a filter -- is not counted, and is bounded by the
+256 KiB and by being drawn over the pixels shown. Every answer of a picture's
+route carries the policy above, the second lock on the same door: nothing a
+picture holds runs, fetches or reaches the origin's cookies even so, and
+`style-src 'unsafe-inline'` is there because a drawing's own sheet is how it is
+coloured.
+
+**What it does not give.** A raster of it, to an app that cannot draw an SVG:
+an app that needs pixels reads a picture's type first ([apps.md](apps.md)).
+And the same letters on every machine: text is drawn in the font the reader's
+machine has, and one it lacks is drawn in another.
 
 **What a build before #783 kept is answered as it is.** Its variants are JPEGs
 over white (`portrait.jpg`) and a banner's PNG or JPEG (`banner.png`,
@@ -2175,7 +2250,10 @@ draws it filled. Whoever may call `ChangeBanner` is offered *add a banner*,
 or *another* and *take it away*; the page sends the file as it was picked
 where it is within 2048 pixels a side, so its transparency is kept, and one
 larger drawn smaller with nothing under it, as a PNG, or over white as a JPEG
-where that PNG is over 2 MiB -- as it sends a portrait.
+where that PNG is over 2 MiB -- as it sends a portrait. An SVG is sent as it
+was picked, never drawn, and refused in the page where it is over 256 KiB.
+Every page draws a picture, SVG or not, as an `img`, and none puts one into
+its markup or opens one as a page.
 
 **What a build before #780 kept is not carried.** A deployment's migration
 writes no picture, erases no file and drops no column for it; on the owner's

@@ -234,7 +234,10 @@ message Holder {
   //   height are the way up it is seen. It is never heavier than what was
   //   handed over, which is at most 2 MiB and 2048 a side. An original an
   //   earlier build kept is a PNG or a JPEG encoded again, upright in its
-  //   pixels, and is kept as it is.
+  //   pixels, and is kept as it is. An SVG is the one other kind: its
+  //   original is what roster understood of the file, written again
+  //   (`docs/operating.md` § *Pictures*), at most 256 KiB, and its width and
+  //   height are its box's, each rounded to a whole number.
   // - `crop` is what the variants show of the original, and it is **what
   //   roster rendered**, not what it was sent: a square, the largest centred
   //   one of what was asked for, or of the whole image where nothing was.
@@ -244,8 +247,11 @@ message Holder {
   //   drawn in a row or a list, and 512, for one drawn large; WebP, its
   //   transparency kept. A picture smaller than a size is that size at its
   //   own, so one
-  //   smaller than the small one is one variant. `HolderService/Portrait`
-  //   answers the last for `PORTRAIT_SIZE_LARGE` and the first otherwise.
+  //   smaller than the small one is one variant. An SVG has one variant, an
+  //   SVG of the square, and no size in pixels: its width and height are the
+  //   square's side in the drawing's own units, rounded, and a browser draws
+  //   it at whatever size it is given. `HolderService/Portrait` answers the
+  //   last for `PORTRAIT_SIZE_LARGE` and the first otherwise.
   //
   // # Why roster keeps the image and not only where it is
   //
@@ -305,7 +311,8 @@ message Holder {
   // `crop` the crop it was sent -- any rectangle, a banner having a shape of
   // its own -- and absent where none was, the image whole; `variants` one
   // file, within 1536 by 512 at its own proportions, a WebP with its
-  // transparency.
+  // transparency; or, of an SVG, an SVG of the crop, fitted to no box, since
+  // it has no size in pixels to fit.
   //
   // # One field, whoever the holder is
   //

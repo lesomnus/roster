@@ -1,10 +1,12 @@
 package portrait
 
 import (
+	"context"
 	"math"
 	"regexp"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"golang.org/x/image/math/f64"
@@ -100,4 +102,24 @@ func TestAnSVGIsTurnedWhereFrameTurnsARaster(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestAnSVGTakesNoTurn: with every turn taken, an SVG is rendered all the
+// same, as a portrait and a banner: nothing of it is decoded to pixels.
+func TestAnSVGTakesNoTurn(t *testing.T) {
+	for range AtOnce {
+		turns <- struct{}{}
+	}
+	defer func() {
+		for range AtOnce {
+			<-turns
+		}
+	}()
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	b := []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>`)
+	_, err := RenderCrop(ctx, b, nil)
+	require.NoError(t, err)
+	_, err = RenderBannerCrop(ctx, b, nil)
+	require.NoError(t, err)
 }

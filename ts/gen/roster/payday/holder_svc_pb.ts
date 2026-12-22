@@ -1467,10 +1467,10 @@ export type HolderFillRequest = Message<"roster.HolderFillRequest"> & {
   picture: string;
 
   /**
-   * The picture itself, as the provider handed it over: JPEG, PNG, GIF or
-   * WebP, kept and rendered as `Portray` keeps and renders one and held to
+   * The picture itself, as the provider handed it over: JPEG, PNG, GIF, WebP
+   * or SVG, kept and rendered as `Portray` keeps and renders one and held to
    * what `Portray` holds one to -- 2 MiB, 2048 pixels a side, a turn to be
-   * rendered in.
+   * rendered in; an SVG 256 KiB and its lists.
    *
    * @generated from field: bytes image = 10 [features.field_presence = IMPLICIT];
    */
@@ -1531,7 +1531,8 @@ export type HolderPortrayRequest = Message<"roster.HolderPortrayRequest"> & {
   dateUpdated?: Timestamp | undefined;
 
   /**
-   * JPEG, PNG, GIF or WebP, at most 2 MiB and 2048 pixels a side; of an
+   * JPEG, PNG, GIF, WebP or SVG. A raster is at most 2 MiB and 2048 pixels a
+   * side; of an
    * animation, a GIF's first frame is drawn, and an animated WebP is not
    * read. How large one is, is read from its header, and one larger is
    * refused before any of it is decoded; a photograph from a camera is made
@@ -1539,6 +1540,14 @@ export type HolderPortrayRequest = Message<"roster.HolderPortrayRequest"> & {
    * no image. A process renders two images at once: a call beyond those
    * waits its turn for as long as it lasts, and one that ends waiting is
    * answered as a call that ran out of time is, not as an image refused.
+   *
+   * An SVG -- what begins with `<` -- is at most 256 KiB, takes no turn, and
+   * is read and written again by roster: what runs, reaches outside the file
+   * or is not on roster's lists is refused, each finding at `image` with its
+   * line, up to eight and a count of the rest; an editor's own data is left
+   * out. It must say its size: a `viewBox`, or a `width` and a `height` as
+   * plain numbers (`docs/operating.md` § *Pictures*).
+   *
    * Empty, with no `crop`, takes their picture away.
    *
    * @generated from field: bytes image = 8 [features.field_presence = IMPLICIT];
@@ -1558,7 +1567,7 @@ export type HolderPortrayRequest = Message<"roster.HolderPortrayRequest"> & {
    * centred square of the whole image. Refused, at the field that is wrong,
    * where it makes no rectangle: an inset below zero, two opposite insets
    * that leave nothing, any of the five not a number or infinite, or less
-   * than a pixel kept.
+   * than a pixel kept -- of a raster; an SVG has no pixel to keep less than.
    *
    * Sent with no `image`, even all zero, it is a new crop of the original
    * the row already has: read from the store, the variants made again, the
@@ -1613,8 +1622,8 @@ export type HolderPortraitResponse = Message<"roster.HolderPortraitResponse"> & 
   image: Uint8Array;
 
   /**
-   * What `image` is, as the row says: `image/webp`, or `image/jpeg` where a
-   * build before #783 kept it.
+   * What `image` is, as the row says: `image/webp`, `image/svg+xml`, or
+   * `image/jpeg` where a build before #783 kept it.
    *
    * @generated from field: string media_type = 2 [features.field_presence = IMPLICIT];
    */
@@ -1656,9 +1665,10 @@ export type HolderChangeBannerRequest = Message<"roster.HolderChangeBannerReques
   dateUpdated?: Timestamp | undefined;
 
   /**
-   * JPEG, PNG, GIF or WebP, held to what `HolderPortrayRequest.image` is: at
-   * most 2 MiB and 2048 pixels a side, read from its header before any of it
-   * is decoded, and rendered in the turns a portrait is. Empty, with no
+   * JPEG, PNG, GIF, WebP or SVG, held to what `HolderPortrayRequest.image`
+   * is: a raster at most 2 MiB and 2048 pixels a side, read from its header
+   * before any of it is decoded, and rendered in the turns a portrait is; an
+   * SVG at most 256 KiB, read and written again by roster. Empty, with no
    * `crop`, takes their banner away.
    *
    * @generated from field: bytes image = 8 [features.field_presence = IMPLICIT];
@@ -1775,8 +1785,9 @@ export type HolderOriginalResponse = Message<"roster.HolderOriginalResponse"> & 
 
   /**
    * What `image` is, as it was handed over: `image/jpeg`, `image/png`,
-   * `image/gif` or `image/webp`. One a build before #783 kept is a PNG or a
-   * JPEG.
+   * `image/gif`, `image/webp`, or `image/svg+xml` -- of an SVG, what roster
+   * understood of it, written again. One a build before #783 kept is a PNG
+   * or a JPEG.
    *
    * @generated from field: string media_type = 2 [features.field_presence = IMPLICIT];
    */
@@ -1793,6 +1804,8 @@ export type HolderOriginalResponse = Message<"roster.HolderOriginalResponse"> & 
    * Its size in pixels, as the row says it: the size it is seen at, upright,
    * which a crop's fractions are of. A file that carries an orientation tag
    * is stored at the other two sides where the tag turns it a quarter.
+   * An SVG's is its box, in its own units, each side rounded to a whole
+   * number.
    *
    * @generated from field: uint32 width = 4 [features.field_presence = IMPLICIT];
    */
@@ -2521,7 +2534,8 @@ export const HolderService: GenService<{
    * The image it is handed as the original -- the file as it came, less what
    * says nothing of the image, its orientation tag kept alone -- and the
    * square it renders of what was kept, with the crop that square is, at its
-   * two sizes, each a WebP with its transparency (`Holder.portrait`). Sent a
+   * two sizes, each a WebP with its transparency (`Holder.portrait`); of an
+   * SVG, one variant, an SVG of the square, answered as both. Sent a
    * `crop` and no image, it renders that crop of the original the row has.
    *
    * @generated from rpc roster.HolderService.Portray
@@ -2533,8 +2547,8 @@ export const HolderService: GenService<{
   },
   /**
    * Portrait answers somebody's picture at the size asked for, roster's own
-   * rendering of it: a WebP, or the JPEG a build before #783 kept, as the
-   * row says it is.
+   * rendering of it: a WebP, an SVG's one variant, or the JPEG a build
+   * before #783 kept, as the row says it is.
    *
    * # Why it is not `Get`
    *
@@ -2586,8 +2600,10 @@ export const HolderService: GenService<{
    * the rectangle the crop names, is made to fit within 1536
    * pixels across and 512 down, its shape kept, and one that already fits is
    * kept at its own size, as one WebP with its transparency, whatever it is
-   * of; nothing kept is refused for its weight. An empty image takes the
-   * banner away. Written under the version the caller read, as `Portray` is.
+   * of; nothing kept is refused for its weight. An SVG's is an SVG of the
+   * crop, fitted to no box, which a size in pixels means nothing to. An
+   * empty image takes the banner away. Written under the version the
+   * caller read, as `Portray` is.
    *
    * The image handed over is kept as the original, as `Portray` keeps one,
    * and what is rendered is of what was kept, of the crop sent or of the
@@ -2603,8 +2619,8 @@ export const HolderService: GenService<{
   },
   /**
    * Banner answers somebody's banner: the image roster kept, and what it is
-   * -- a WebP, or the PNG or the JPEG a build before #783 kept, as the row
-   * says.
+   * -- a WebP, an SVG, or the PNG or the JPEG a build before #783 kept, as
+   * the row says.
    *
    * # Why it is not `Get`, nor `Portrait`
    *

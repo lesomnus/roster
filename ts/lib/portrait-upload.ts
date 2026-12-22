@@ -1,4 +1,4 @@
-import { MAX_BYTES, smaller } from '#lib/portrait.js'
+import { MAX_BYTES, MAX_SVG_BYTES, SVG, smaller } from '#lib/portrait.js'
 
 /**
  * pictureBlob is what is sent for the file `f` somebody picked as a picture,
@@ -51,8 +51,21 @@ async function pictureBlob(f: File): Promise<Blob> {
 	}
 }
 
-/** pictureBytes is [pictureBlob] of `file`, held to what roster takes. */
+/** isSVG is whether `f` is an SVG, by its type or, where it has none, its name. */
+function isSVG(f: File): boolean {
+	return f.type === SVG || (f.type === '' && /\.svg$/i.test(f.name))
+}
+
+/**
+ * pictureBytes is [pictureBlob] of `file`, held to what roster takes. An SVG
+ * is sent as it was picked: never drawn to a canvas, and held to
+ * `MAX_SVG_BYTES` alone, as roster holds it.
+ */
 async function pictureBytes(file: File): Promise<Uint8Array> {
+	if (isSVG(file)) {
+		if (file.size > MAX_SVG_BYTES) throw new Error(`${file.name} is larger than 256 KiB`)
+		return new Uint8Array(await file.arrayBuffer())
+	}
 	const blob = await pictureBlob(file)
 	if (blob.size > MAX_BYTES) throw new Error(`${file.name} is larger than 2 MiB`)
 	return new Uint8Array(await blob.arrayBuffer())

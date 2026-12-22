@@ -31,13 +31,17 @@ import (
 // it touches neither the portrait nor `profile.picture`, and what writes those
 // leaves it as it was.
 
-// What a banner's variant is called on the row: a [portrait.WebP].
-const bannerName = "banner.webp"
+// What a banner's variant is called on the row: a [portrait.WebP], or the
+// one variant of an SVG.
+const (
+	bannerName    = "banner.webp"
+	bannerSVGName = "banner.svg"
+)
 
 // bannerTypes is what a banner's variant may be, by the type the row says:
 // what roster writes, and the PNG or the JPEG an earlier build wrote
 // (`edit.go`). [coreHolder.Banner] answers nothing else.
-var bannerTypes = []string{portrait.WebP, "image/png", "image/jpeg"}
+var bannerTypes = []string{portrait.WebP, portrait.SVGType, "image/png", "image/jpeg"}
 
 // ChangeBanner keeps an image as somebody's banner, rendered, renders a new
 // crop of the original they have, or takes their banner away (`edit.go` says

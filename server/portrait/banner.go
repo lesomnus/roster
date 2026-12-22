@@ -40,7 +40,8 @@ type Banner struct {
 	// Image is the file.
 	Image []byte
 
-	// MediaType is what it is: [WebP].
+	// MediaType is what it is: [WebP], or [SVGType] where the image is an
+	// SVG (`svg.go`).
 	MediaType string
 
 	// Width and Height are its sides, in pixels, the way up it is seen.
@@ -81,6 +82,10 @@ func RenderBannerCrop(ctx context.Context, b []byte, crop *pdpb.ImageCrop) (_ Ba
 		}
 	}()
 
+	if IsSVG(b) {
+		return svgBanner(b, crop, true)
+	}
+
 	m, orig, done, err := begin(ctx, b, crop, true)
 	if err != nil {
 		return Banner{}, err
@@ -105,6 +110,10 @@ func RenderBannerKept(ctx context.Context, original []byte, crop *pdpb.ImageCrop
 			err = ErrNotAnImage
 		}
 	}()
+
+	if IsSVG(original) {
+		return svgBanner(original, crop, false)
+	}
 
 	m, _, done, err := begin(ctx, original, crop, false)
 	if err != nil {
