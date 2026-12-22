@@ -360,7 +360,7 @@ func said(t *testing.T, r *embedded.Roster, who pdid.Id) int {
 // destroys and leaves what it leaves -- under a hold, the trail's lines about
 // the person, as they were -- since both call one function. Of somebody
 // forgotten already it is made again and answers nothing wrong; of an
-// identifier nobody had, it is refused.
+// identifier nobody had, it answers `NotFound`.
 func TestForgetIsWhatRosterForgetDoes(t *testing.T) {
 	x := require.New(t)
 	ctx := t.Context()
@@ -403,8 +403,98 @@ func TestForgetIsWhatRosterForgetDoes(t *testing.T) {
 		nobody := pdid.New(bob.Domain())
 		err := r.Forget(ctx, nobody)
 		require.Error(t, err)
-		require.True(t, strings.HasPrefix(err.Error(), nobody.String()), "it does not say whom: %v", err)
-		require.Contains(t, err.Error(), "not found")
+		require.Equal(t, codes.NotFound, status.Code(err), "%v", err)
+		require.True(t, strings.HasPrefix(status.Convert(err).Message(), nobody.String()), "it does not say whom: %v", err)
+	})
+}
+
+// TestForgetTellsSomebodyFromSomebodyForgottenAndFromNobodyEver: the three
+// cases an app forgetting somebody has to tell apart, by what `Forget`
+// answers. Somebody who is there, erased or not, is forgotten, and it answers
+// nil. Somebody forgotten already answers nil again, and nothing more of
+// them is destroyed. An identifier nobody ever had answers `NotFound`, after
+// the identifier, and nothing is written for it: no line of the trail, no
+// subject of the access record, nothing queued.
+//
+// It answered `<id>: ent: holder not found`, a string, so an app asked
+// `HolderService/Get` and then the trail before it called `Forget` (#787).
+func TestForgetTellsSomebodyFromSomebodyForgottenAndFromNobodyEver(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	db := database(t)
+	// `memory` with no loops running, so what is queued stays to be counted;
+	// closed by the test, since the access record is written at `Close`.
+	r, err := embedded.Open(ctx, embedded.Config{Db: db, Watch: config.WatchConfig{Broker: config.BrokerMemory}})
+	x.NoError(err)
+	closed := false
+	t.Cleanup(func() {
+		if !closed {
+			r.Close()
+		}
+	})
+	tenant, _ := seeded(t, r, standing.Methods...)
+	own := r.Own()
+
+	addresses := func(who pdid.Id) int {
+		es, err := own.Email().List(ctx, rstr.EmailListRequest_builder{
+			Filters: []*rstr.EmailFilter{rstr.EmailFilter_builder{Holder: holderRef(who)}.Build()},
+		}.Build())
+		x.NoError(err)
+		return len(es.GetItems())
+	}
+	lines := func(who pdid.Id) int {
+		vs, err := own.Audit().List(ctx, rstr.AuditListRequest_builder{
+			Filters: []*rstr.AuditFilter{rstr.AuditFilter_builder{ObjectId: who.Bytes()}.Build()},
+		}.Build())
+		x.NoError(err)
+		return len(vs.GetItems())
+	}
+
+	there, erased := person(t, own, tenant, "lee"), person(t, own, tenant, "ann")
+	for _, who := range []pdid.Id{there, erased} {
+		_, err := own.Email().Add(ctx, rstr.EmailAddRequest_builder{Holder: holderRef(who), Address: who.String() + "@home.example"}.Build())
+		x.NoError(err)
+	}
+	_, err = own.Holder().Erase(ctx, holderRef(erased))
+	x.NoError(err)
+
+	t.Run("somebody who is there, erased or not", func(t *testing.T) {
+		for name, who := range map[string]pdid.Id{"there": there, "erased": erased} {
+			require.NoError(t, r.Forget(ctx, who), name)
+			require.Zero(t, addresses(who), "%s: their address was left", name)
+		}
+	})
+
+	t.Run("somebody forgotten already", func(t *testing.T) {
+		for name, who := range map[string]pdid.Id{"there": there, "erased": erased} {
+			was := lines(who)
+			require.NoError(t, r.Forget(ctx, who), name)
+			require.Zero(t, addresses(who), name)
+			require.GreaterOrEqual(t, lines(who), was, "%s: a line of the trail about them went", name)
+			require.Zero(t, said(t, r, who), "%s: the trail says what was written of them", name)
+		}
+	})
+
+	t.Run("an identifier nobody ever had", func(t *testing.T) {
+		nobody := pdid.New(there.Domain())
+		was := queued(t, db)
+
+		err := r.Forget(ctx, nobody)
+		require.Equal(t, codes.NotFound, status.Code(err), "%v", err)
+		require.Equal(t, nobody.String()+": nobody of the customers' database has that identifier", status.Convert(err).Message())
+
+		require.Zero(t, lines(nobody), "the trail has a line of nobody")
+		require.Equal(t, was, queued(t, db), "something was queued of nobody")
+
+		closed = true
+		require.NoError(t, r.Close())
+		vs, err := opened(t, db, config.BrokerNone).Own().Access().List(ctx, rstr.AccessListRequest_builder{}.Build())
+		require.NoError(t, err)
+		for _, v := range vs.GetItems() {
+			for _, s := range v.GetSubjects() {
+				require.NotEqual(t, nobody.Bytes(), s, "the access record has nobody as a subject")
+			}
+		}
 	})
 }
 

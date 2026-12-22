@@ -209,6 +209,10 @@ func (r Result) String() string {
 // forgotten ([Restore]), and this that they are back. It is not made on what
 // was true a moment ago, because it is the one of the two that cannot be
 // taken back; asked again, of the person as they are, it is made.
+//
+// Of somebody forgotten already it is made again, and destroys nothing more.
+// Of an identifier nobody ever had it answers [ErrNobody] after the
+// identifier, and writes nothing.
 func Forget(ctx context.Context, db *ent.Client, files *asset.Store, who pdid.Id, p trail.Policy, cs audit.Contents, q bare.Recorder) (Result, error) {
 	// Through ent, past the servers, on purpose, and the deployment's own
 	// whoever runs it -- a person's window running out, an operator at the
@@ -217,6 +221,11 @@ func Forget(ctx context.Context, db *ent.Client, files *asset.Store, who pdid.Id
 	ctx = bare.TrustAdmission(ctx)
 
 	was, err := read(ctx, db.Holder.Query().Where(holder.IdEQ(who.Uuid())))
+	if ent.IsNotFound(err) {
+		// A holder's row is never deleted -- somebody erased, and somebody
+		// forgotten, each still has one -- so no row is nobody ever.
+		return Result{}, fmt.Errorf("%s: %w", who, ErrNobody)
+	}
 	if err != nil {
 		return Result{}, err
 	}
@@ -230,6 +239,13 @@ func Forget(ctx context.Context, db *ent.Client, files *asset.Store, who pdid.Id
 		return nil
 	})
 }
+
+// ErrNobody is an identifier nobody ever had: there is no row of it, erased,
+// forgotten or neither. [Forget] answers it after the identifier where its
+// first read finds no row, and nowhere else, having written nothing: no line
+// of the trail, nothing queued. Somebody forgotten already is not it -- their
+// row stays, blank, and forgetting them again answers nil.
+var ErrNobody = errors.New("nobody of the customers' database has that identifier")
 
 // ErrNotDue is somebody a pass came to who is no longer due: restored, or of
 // a tenant an operator holds, since the pass read who was. They are left as
