@@ -2137,7 +2137,8 @@ UTF-8, with XML's five entities and no others, and:
   answer is `InvalidArgument`, one violation at `image` for each finding --
   `line 3: a <script> element, which runs`, or the finding alone where it is
   of the whole file -- up to eight, and a last one, `and 4 more`, where there
-  were more; its message is those joined;
+  were more; its message is those joined, and a finding says at most 200
+  bytes, however long a name the file gave it;
 - **left out without a word**, as a photograph's metadata is: comments,
   `metadata`, `title` and `desc` with what is in them, every element and
   attribute of an editor's own namespace (Inkscape's, Sodipodi's, RDF,

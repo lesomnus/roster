@@ -271,6 +271,27 @@ func TestEachThingThatRunsReachesOutOrIsOffTheListIsAFindingWithItsLine(t *testi
 // TestMoreThanEightFindingsAreEightAndACount: everything wrong is collected
 // in one reading, the first eight said in the order met, and the rest
 // counted.
+func TestAFindingSaysNoMoreOfAFileThanToSayWhereToLook(t *testing.T) {
+	// A name as long as a file may make it, eight times over.
+	long := strings.Repeat("n", 20<<10)
+	var b strings.Builder
+	b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1">`)
+	for range 8 {
+		b.WriteString("<" + long + "/>")
+	}
+	b.WriteString(`</svg>`)
+
+	_, err := portrait.ReadSVG([]byte(b.String()))
+	var se *portrait.SVGError
+	require.ErrorAs(t, err, &se)
+	require.Len(t, se.Findings, 8)
+	for _, f := range se.Findings {
+		require.LessOrEqual(t, len(f.What), 200)
+		require.True(t, strings.HasPrefix(f.What, "a <nnnn"), f.What)
+	}
+	require.Less(t, len(err.Error()), 2<<10)
+}
+
 func TestMoreThanEightFindingsAreEightAndACount(t *testing.T) {
 	x := require.New(t)
 	var inner strings.Builder

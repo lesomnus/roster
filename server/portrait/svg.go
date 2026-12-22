@@ -317,9 +317,16 @@ type svgReader struct {
 	xlink  bool
 }
 
+// svgSaidMost is the most bytes one finding says.
+const svgSaidMost = 200
+
 func (r *svgReader) find(line int, what string) {
 	if len(r.findings) < svgSaid {
-		r.findings = append(r.findings, SVGFinding{Line: line, What: what})
+		// A finding names what it found in the file's own words -- an
+		// element's name, a decoder's complaint -- and a name is as long as
+		// whoever wrote the file made it. A refusal says where to look, and
+		// does not carry the file back.
+		r.findings = append(r.findings, SVGFinding{Line: line, What: svgFirst(what, svgSaidMost)})
 	} else {
 		r.more++
 	}
