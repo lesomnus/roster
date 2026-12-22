@@ -79,7 +79,9 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	expect((await domainSettings.boundingBox())!.y).toBe((await profile.boundingBox())!.y)
 	const desktop = page.viewportSize()!
 	await page.setViewportSize({ width: 480, height: 800 })
-	expect((await domainSettings.boundingBox())!.y).toBeGreaterThan((await profile.boundingBox())!.y)
+	// The narrow layout comes a moment after the viewport does, so it is waited
+	// for: read once, the two were sometimes still side by side.
+	await expect.poll(async () => (await domainSettings.boundingBox())!.y - (await profile.boundingBox())!.y).toBeGreaterThan(0)
 	await page.setViewportSize(desktop)
 	const tenantName = profile.getByRole('textbox', { name: 'name', exact: true })
 	const allowAccountDeletion = page.getByRole('switch', { name: 'Account deletion' })
