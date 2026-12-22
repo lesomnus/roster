@@ -567,10 +567,12 @@ func restoredOne(ctx context.Context, s *cmd.Server, who pdid.Id, cs audit.Conte
 //
 // `who` is an identifier, and nothing is asked of it first: somebody
 // forgotten already is forgotten again, which destroys nothing more and
-// answers no error, and an identifier nobody has is refused with the
-// database's words for a holder it has not got, after the identifier. The
-// command finds who a REF names before it calls this ([tenantOrHolder]), and
-// refuses an identifier nobody has in a sentence of its own.
+// answers no error, and an identifier nobody has is refused with
+// `forget.ErrNobody`, as `forget.Forget` answers it -- after the identifier,
+// once: `<id>: nobody of the customers' database has that identifier` -- and
+// nothing is written for it. The command finds who a REF names before it
+// calls this ([tenantOrHolder]), and refuses an identifier nobody has in a
+// sentence of its own.
 func Forget(ctx context.Context, s *cmd.Server, c cmd.Config, who pdid.Id) (forget.Result, error) {
 	p, cs, err := forgetting(ctx, s, c)
 	if err != nil {
@@ -579,7 +581,8 @@ func Forget(ctx context.Context, s *cmd.Server, c cmd.Config, who pdid.Id) (forg
 
 	res, err := forget.Forget(ctx, s.Ent, s.Assets, who, p, cs, s.Queue)
 	if err != nil {
-		// Once: a forget that lost a race to a restore says who already.
+		// Once: a forget that lost a race to a restore says who already, and
+		// so does one of an identifier nobody has (`forget.ErrNobody`).
 		if strings.HasPrefix(err.Error(), who.String()) {
 			return res, err
 		}

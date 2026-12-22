@@ -9,12 +9,14 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/lesomnus/payday/audit"
+	"github.com/lesomnus/payday/config"
 	"github.com/lesomnus/payday/pdid"
 	"github.com/lesomnus/payday/pdtest"
 	"github.com/lesomnus/payday/trail"
 
 	"github.com/lesomnus/flob"
 
+	"github.com/lesomnus/roster/cmd"
 	"github.com/lesomnus/roster/internal/ent"
 	entaudit "github.com/lesomnus/roster/internal/ent/audit"
 	app "github.com/lesomnus/roster/rstr"
@@ -429,4 +431,46 @@ func TestAnArchiveNotPaidIsOwedToTheNextPass(t *testing.T) {
 	owed, err = b.Ent.Owed.Query().Count(ctx)
 	x.NoError(err)
 	x.Zero(owed, "a debt paid is still owed")
+}
+
+// TestForgettingAnIdentifierNobodyHadIsErrNobody: `forget.Forget` of an
+// identifier no row has -- erased, forgotten or neither -- answers
+// `forget.ErrNobody` after the identifier, and writes nothing; a database
+// that fails that read answers what it failed with, which is not
+// `ErrNobody`.
+//
+// It answered ent's not-found as it was, so a caller told nobody ever from a
+// failure by reading the string (#787).
+func TestForgettingAnIdentifierNobodyHadIsErrNobody(t *testing.T) {
+	x := require.New(t)
+	b, ctx := build(t)
+
+	trailed, err := b.Ent.Audit.Query().Count(ctx)
+	x.NoError(err)
+	queued, err := b.Ent.Outbox.Query().Count(ctx)
+	x.NoError(err)
+
+	nobody := pdid.New(pd.HolderDomain)
+	_, err = forget.Forget(ctx, b.Ent, b.Assets, nobody, trail.Policy{}, audit.Contents{}, b.Queue)
+	x.ErrorIs(err, forget.ErrNobody)
+	x.Equal(nobody.String()+": nobody of the customers' database has that identifier", err.Error())
+
+	n, err := b.Ent.Audit.Query().Count(ctx)
+	x.NoError(err)
+	x.Equal(trailed, n, "the trail has a line of nobody")
+	n, err = b.Ent.Outbox.Query().Count(ctx)
+	x.NoError(err)
+	x.Equal(queued, n, "something was queued of nobody")
+
+	t.Run("a database that fails the read", func(t *testing.T) {
+		x := require.New(t)
+		drv, dsn := pdtest.DB(t)
+		gone, err := cmd.Build(ctx, cmd.Config{Db: config.DbConfig{Driver: drv, Dsn: dsn}, Watch: config.WatchConfig{Broker: config.BrokerNone}})
+		x.NoError(err)
+		x.NoError(gone.Close())
+
+		_, err = forget.Forget(ctx, gone.Ent, gone.Assets, nobody, trail.Policy{}, audit.Contents{}, nil)
+		x.Error(err)
+		x.NotErrorIs(err, forget.ErrNobody)
+	})
 }

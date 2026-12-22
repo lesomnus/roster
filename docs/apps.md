@@ -303,6 +303,16 @@ deployment has no control plane, so nothing nominates shale in acme and no key
 is answered as @acme/shale.* Everything else is written, read first and
 refused as above.
 
+`Forget` is `roster forget`, and answers the three cases an app that forgets
+somebody has to tell apart (#787). Nil is somebody forgotten: now, whoever
+was there, erased or not, or already, which is made again and destroys
+nothing more. `codes.NotFound` -- `status.Code(err) == codes.NotFound` -- is
+an identifier nobody ever had, and nothing is written for it; its message
+begins with the identifier, and the app's own row of them is the stale one.
+Anything else is a failure, and is no status. So the app asks nothing before
+it: not `HolderService/Get`, which says `NotFound` of somebody erased too,
+who still has everything a forgetting takes, and not the trail.
+
 **`Own` is for what no caller of the wire may do in this shape** -- a tenant
 made, a password set for somebody else, an address stamped proved on the
 deployment's word, every tenant listed -- and never for something a caller of

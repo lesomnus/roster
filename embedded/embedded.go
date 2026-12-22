@@ -96,7 +96,9 @@ import (
 
 	"github.com/lesomnus/otx/log"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
 
 	"github.com/lesomnus/payday/auth"
@@ -107,6 +109,7 @@ import (
 	"github.com/lesomnus/roster/cli"
 	"github.com/lesomnus/roster/cmd"
 	"github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/forget"
 )
 
 // Config is what an app says of the roster it carries, in payday's words, as
@@ -305,12 +308,19 @@ func (r *Roster) Install(ctx context.Context, in App) ([]string, error) {
 // lifts -- and the rest is destroyed whatever holds their tenant. Made as the
 // deployment whoever's request `ctx` is.
 //
-// Of somebody forgotten already it is made again and answers nil, destroying
-// nothing more. Of an identifier nobody ever had it answers an error that
-// begins with the identifier and says the database has no such holder
-// (`<id>: ent: holder not found`).
+// An app tells three cases apart by what it answers. Nil is somebody
+// forgotten: now -- whoever was there, erased or not -- or already, which is
+// made again and destroys nothing more. `codes.NotFound`, read as
+// `status.Code(err) == codes.NotFound`, is an identifier nobody ever had,
+// for which nothing is written; its message begins with the identifier
+// (`<id>: nobody of the customers' database has that identifier`), and the
+// app's own row of them is the stale one. Anything else is a failure, and
+// is no status: the restore that won a race, a database that failed.
 func (r *Roster) Forget(ctx context.Context, holder pdid.Id) error {
 	_, err := cli.Forget(frame.Without(ctx), r.s, r.c, holder)
+	if errors.Is(err, forget.ErrNobody) {
+		return status.Error(codes.NotFound, err.Error())
+	}
 
 	return err
 }
