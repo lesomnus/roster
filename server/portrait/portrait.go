@@ -144,9 +144,10 @@ var (
 	// ErrNotAnImage is bytes that are not one of the formats roster reads,
 	// or cannot be walked or decoded as the one they say they are. An
 	// animated WebP is one: `golang.org/x/image/webp` does not read it.
-	ErrNotAnImage = errors.New("not an image this reads: JPEG, PNG, GIF or WebP")
+	ErrNotAnImage = errors.New("not an image this reads: JPEG, PNG, GIF, WebP or SVG")
 
-	// ErrTooLarge is an image over [MaxBytes] or [MaxSide].
+	// ErrTooLarge is an image over [MaxBytes] or [MaxSide], or an SVG over
+	// [MaxSVGBytes].
 	ErrTooLarge = errors.New("too large")
 
 	// ErrURL is a picture URL that is not one roster hands a page.
@@ -178,6 +179,10 @@ type Portrait struct {
 	// kept, turned as it was asked. Nil where that is the whole of a square
 	// image, unturned.
 	Crop *pdpb.ImageCrop
+
+	// MediaType is what the two are: [WebP], or [SVGType] where the image
+	// is an SVG (`svg.go`), whose one variant is answered as both.
+	MediaType string
 }
 
 // Rendition is one size of a portrait.
@@ -225,6 +230,9 @@ func RenderCrop(ctx context.Context, b []byte, crop *pdpb.ImageCrop) (_ Portrait
 			err = ErrNotAnImage
 		}
 	}()
+	if IsSVG(b) {
+		return svgPortrait(b, crop, true)
+	}
 
 	m, orig, done, err := begin(ctx, b, crop, true)
 	if err != nil {
@@ -256,6 +264,10 @@ func RenderKept(ctx context.Context, original []byte, crop *pdpb.ImageCrop) (_ P
 			err = ErrNotAnImage
 		}
 	}()
+
+	if IsSVG(original) {
+		return svgPortrait(original, crop, false)
+	}
 
 	m, _, done, err := begin(ctx, original, crop, false)
 	if err != nil {
@@ -363,14 +375,14 @@ func square(m *image.RGBA, crop *pdpb.ImageCrop) (Portrait, error) {
 		return Portrait{}, err
 	}
 	if side <= Small {
-		return Portrait{Small: small, Large: small, Crop: sq}, nil
+		return Portrait{Small: small, Large: small, Crop: sq, MediaType: WebP}, nil
 	}
 	large, err := render(min(Large, side))
 	if err != nil {
 		return Portrait{}, err
 	}
 
-	return Portrait{Small: small, Large: large, Crop: sq}, nil
+	return Portrait{Small: small, Large: large, Crop: sq, MediaType: WebP}, nil
 }
 
 // header is the first of the two steps, which [Render] and [RenderBanner]

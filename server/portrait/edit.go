@@ -60,8 +60,8 @@ type Original struct {
 	// Image is the file, as it was handed over less what is not the image.
 	Image []byte
 
-	// MediaType is what it is: `image/jpeg`, `image/png`, `image/gif` or
-	// `image/webp`.
+	// MediaType is what it is: `image/jpeg`, `image/png`, `image/gif`,
+	// `image/webp`, or [SVGType].
 	MediaType string
 
 	// Width and Height are its sides, in pixels, upright.

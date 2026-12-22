@@ -79,8 +79,10 @@ func TestAFewPicturesAreRenderedAtOnceAndTheRestWait(t *testing.T) {
 
 		_, err := Render(ctx, vast)
 		x.ErrorIs(err, ErrTooLarge)
-		_, err = Render(ctx, []byte("<svg/>"))
+		_, err = Render(ctx, []byte("GIF89a, or so it says"))
 		x.ErrorIs(err, ErrNotAnImage)
+		_, err = Render(ctx, []byte("<svg/>"))
+		x.ErrorIs(err, ErrSVG)
 	})
 
 	t.Run("a turn given back is taken by whoever waits", func(t *testing.T) {

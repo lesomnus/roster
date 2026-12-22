@@ -5683,10 +5683,10 @@ type HolderFillRequest_builder struct {
 	// or alone when there is no image roster would keep -- and only for somebody
 	// with no picture, as the image is.
 	Picture string
-	// The picture itself, as the provider handed it over: JPEG, PNG, GIF or
-	// WebP, kept and rendered as `Portray` keeps and renders one and held to
+	// The picture itself, as the provider handed it over: JPEG, PNG, GIF, WebP
+	// or SVG, kept and rendered as `Portray` keeps and renders one and held to
 	// what `Portray` holds one to -- 2 MiB, 2048 pixels a side, a turn to be
-	// rendered in.
+	// rendered in; an SVG 256 KiB and its lists.
 	Image []byte
 }
 
@@ -5899,7 +5899,8 @@ type HolderPortrayRequest_builder struct {
 	// clears the profile's URL, so it is a write against what the caller read.
 	// One that has moved since is answered `Aborted`, and the caller reads again.
 	DateUpdated *timestamppb.Timestamp
-	// JPEG, PNG, GIF or WebP, at most 2 MiB and 2048 pixels a side; of an
+	// JPEG, PNG, GIF, WebP or SVG. A raster is at most 2 MiB and 2048 pixels a
+	// side; of an
 	// animation, a GIF's first frame is drawn, and an animated WebP is not
 	// read. How large one is, is read from its header, and one larger is
 	// refused before any of it is decoded; a photograph from a camera is made
@@ -5907,6 +5908,14 @@ type HolderPortrayRequest_builder struct {
 	// no image. A process renders two images at once: a call beyond those
 	// waits its turn for as long as it lasts, and one that ends waiting is
 	// answered as a call that ran out of time is, not as an image refused.
+	//
+	// An SVG -- what begins with `<` -- is at most 256 KiB, takes no turn, and
+	// is read and written again by roster: what runs, reaches outside the file
+	// or is not on roster's lists is refused, each finding at `image` with its
+	// line, up to eight and a count of the rest; an editor's own data is left
+	// out. It must say its size: a `viewBox`, or a `width` and a `height` as
+	// plain numbers (`docs/operating.md` § *Pictures*).
+	//
 	// Empty, with no `crop`, takes their picture away.
 	Image []byte
 	// What to keep of the image, as payday's `image.proto` writes a crop:
@@ -5921,7 +5930,7 @@ type HolderPortrayRequest_builder struct {
 	// centred square of the whole image. Refused, at the field that is wrong,
 	// where it makes no rectangle: an inset below zero, two opposite insets
 	// that leave nothing, any of the five not a number or infinite, or less
-	// than a pixel kept.
+	// than a pixel kept -- of a raster; an SVG has no pixel to keep less than.
 	//
 	// Sent with no `image`, even all zero, it is a new crop of the original
 	// the row already has: read from the store, the variants made again, the
@@ -6099,8 +6108,8 @@ type HolderPortraitResponse_builder struct {
 
 	// The image.
 	Image []byte
-	// What `image` is, as the row says: `image/webp`, or `image/jpeg` where a
-	// build before #783 kept it.
+	// What `image` is, as the row says: `image/webp`, `image/svg+xml`, or
+	// `image/jpeg` where a build before #783 kept it.
 	MediaType string
 	// The digest the row holds for this size, which names these bytes: a page
 	// keeps what it drew by it, and a row whose digest has moved is a picture
@@ -6241,9 +6250,10 @@ type HolderChangeBannerRequest_builder struct {
 	// it is a write against what the caller read. One that has moved since is
 	// answered `Aborted`, and the caller reads again.
 	DateUpdated *timestamppb.Timestamp
-	// JPEG, PNG, GIF or WebP, held to what `HolderPortrayRequest.image` is: at
-	// most 2 MiB and 2048 pixels a side, read from its header before any of it
-	// is decoded, and rendered in the turns a portrait is. Empty, with no
+	// JPEG, PNG, GIF, WebP or SVG, held to what `HolderPortrayRequest.image`
+	// is: a raster at most 2 MiB and 2048 pixels a side, read from its header
+	// before any of it is decoded, and rendered in the turns a portrait is; an
+	// SVG at most 256 KiB, read and written again by roster. Empty, with no
 	// `crop`, takes their banner away.
 	Image []byte
 	// What to keep of the image, as `HolderPortrayRequest.crop` says and held
@@ -6611,14 +6621,17 @@ type HolderOriginalResponse_builder struct {
 	// The image.
 	Image []byte
 	// What `image` is, as it was handed over: `image/jpeg`, `image/png`,
-	// `image/gif` or `image/webp`. One a build before #783 kept is a PNG or a
-	// JPEG.
+	// `image/gif`, `image/webp`, or `image/svg+xml` -- of an SVG, what roster
+	// understood of it, written again. One a build before #783 kept is a PNG
+	// or a JPEG.
 	MediaType string
 	// The digest the row holds for the original, which names these bytes.
 	Digest string
 	// Its size in pixels, as the row says it: the size it is seen at, upright,
 	// which a crop's fractions are of. A file that carries an orientation tag
 	// is stored at the other two sides where the tag turns it a quarter.
+	// An SVG's is its box, in its own units, each side rounded to a whole
+	// number.
 	Width  uint32
 	Height uint32
 }

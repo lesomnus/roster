@@ -5,8 +5,8 @@
  * # Which picture, and how large
  *
  * roster keeps a picture at two sizes, 128 and 512 pixels a side, as the
- * files of its portrait's variants -- WebP, or a JPEG an earlier build kept,
- * as the answer's `mediaType` says -- which its row refers to by digest
+ * files of its portrait's variants -- WebP, an SVG's one variant, or a JPEG an
+ * earlier build kept, as the answer's `mediaType` says -- which its row refers to by digest
  * (`portrait.variants`, the 128 first, or one where the picture is smaller);
  * the row carries no image. A page drawing somebody at 64 CSS pixels or less draws
  * the 128, which is sharp there at two device pixels to one, and anything
@@ -50,6 +50,11 @@
  * (`portrait-upload.ts`). Either is weighed before it is sent, so a drawing
  * still over `MAX_BYTES` is refused here as a file is.
  *
+ * An SVG is sent as it was picked: never drawn to a canvas, and refused here
+ * where it is over `MAX_SVG_BYTES`, as roster refuses it. It is drawn as an
+ * `img`, as every picture is, from the route or a `blob:` URL; nothing here
+ * puts a picture into the page's markup or opens one as a page.
+ *
  * # A banner
  *
  * A holder's second picture, a wide one (`Holder.banner`, [Banner]), read as
@@ -75,6 +80,7 @@ import type { EditableImage } from '#gen/payday/image_pb.js'
 import type { Holder } from '#gen/roster/payday/holder_pb.js'
 import { HolderService, PortraitSize } from '#gen/roster/payday/holder_svc_pb.js'
 import { ErrorPopover } from '#lib/presentation.js'
+import { PICTURE_TYPES } from '#lib/portrait.js'
 import { bannerBytes, portraitBytes } from '#lib/portrait-upload.js'
 
 /** The method a picture is read by, which a caller holds or does not. */
@@ -224,7 +230,7 @@ export function Picture(props: {
 			ref={file}
 			hidden={props.Button !== undefined || props.circle}
 			type="file"
-			accept="image/jpeg,image/png,image/gif,image/webp"
+			accept={PICTURE_TYPES}
 			disabled={portray.state === 'pending'}
 			onChange={(e) => {
 				const f = e.currentTarget.files?.[0]
@@ -368,7 +374,7 @@ export function Banner(props: {
 			ref={file}
 			hidden={props.Button !== undefined}
 			type="file"
-			accept="image/jpeg,image/png,image/gif,image/webp"
+			accept={PICTURE_TYPES}
 			disabled={busy}
 			onChange={(e) => {
 				const f = e.currentTarget.files?.[0]

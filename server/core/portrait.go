@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"slices"
@@ -65,13 +66,17 @@ import (
 // left out rather than cut, because a name cut short is a wrong name.
 const maxDisplayName = 256
 
-// What a portrait's variant is called on the row: a [portrait.WebP].
-const portraitName = "portrait.webp"
+// What a portrait's variant is called on the row: a [portrait.WebP], or the
+// one variant of an SVG.
+const (
+	portraitName    = "portrait.webp"
+	portraitSVGName = "portrait.svg"
+)
 
 // portraitTypes is what a portrait's variant may be, by the type the row
 // says: what roster writes, and the JPEG an earlier build wrote (`edit.go`).
 // [coreHolder.Portrait] answers nothing else.
-var portraitTypes = []string{portrait.WebP, "image/jpeg"}
+var portraitTypes = []string{portrait.WebP, portrait.SVGType, "image/jpeg"}
 
 // Add refuses a picture URL roster would not hand a page.
 //
@@ -397,9 +402,29 @@ func portrayed(v *app.Holder) bool {
 //
 // And a crop that makes no rectangle is the request's fault too, at the field
 // of it that is wrong (`crop.left`, ...).
+//
+// An SVG refused says everything it found, each at `image`: one violation a
+// finding, reading as the finding does in [portrait.SVGError] (`line 3: a
+// <script> element, which runs`), and where there were more than were said,
+// a last one counting them.
 func unrendered(err error) error {
 	if ce := (*portrait.CropError)(nil); errors.As(err, &ce) {
 		return pderr.Invalidf(ce.Field, "%s", ce.Why)
+	}
+	if se := (*portrait.SVGError)(nil); errors.As(err, &se) {
+		vs := make([]pderr.Violation, 0, len(se.Findings)+1)
+		for _, f := range se.Findings {
+			why := f.What
+			if f.Line > 0 {
+				why = fmt.Sprintf("line %d: %s", f.Line, f.What)
+			}
+			vs = append(vs, pderr.Violation{Field: "image", Why: why})
+		}
+		if se.More > 0 {
+			vs = append(vs, pderr.Violation{Field: "image", Why: fmt.Sprintf("and %d more", se.More)})
+		}
+
+		return pderr.Invalid(vs...)
 	}
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 		return status.Errorf(status.FromContextError(err).Code(), "image: %s", err)

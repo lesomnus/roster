@@ -59,7 +59,11 @@ import (
 //
 // The original is the file handed over less what is not the image
 // (`server/portrait`'s `strip.go`), of the type it came as, and every
-// variant is a WebP (#783). A row an earlier build wrote -- JPEG variants, a
+// variant is a WebP (#783). An SVG is the one other kind: its original is
+// what roster understood of it, written again, and its one variant an SVG
+// too, of the crop (`server/portrait`'s `svg.go`); where the variant is the
+// original's own bytes the two are one file, as any two equal files a write
+// uploads are. A row an earlier build wrote -- JPEG variants, a
 // banner's PNG, an original encoded again as a PNG or a JPEG -- is answered
 // as what it is, by the type the row says, and nothing of it is rewritten; a
 // new crop of such an original renders WebP from it and writes the original
@@ -73,10 +77,11 @@ import (
 // What an original's file is called on the row, by what it is: every type
 // `Original` answers.
 var originalNames = map[string]string{
-	"image/jpeg":  "original.jpg",
-	"image/png":   "original.png",
-	"image/gif":   "original.gif",
-	portrait.WebP: "original.webp",
+	"image/jpeg":     "original.jpg",
+	"image/png":      "original.png",
+	"image/gif":      "original.gif",
+	portrait.WebP:    "original.webp",
+	portrait.SVGType: "original.svg",
 }
 
 // errNoOriginal is a new crop asked of a picture with no original to crop.
@@ -201,8 +206,12 @@ func (s coreHolder) portraitEdit(ctx context.Context, v *app.Holder, p portrait.
 		sizes = append(sizes, p.Large)
 	}
 	var variants []*pdpb.Image
+	name := portraitName
+	if p.MediaType == portrait.SVGType {
+		name = portraitSVGName
+	}
 	for _, r := range sizes {
-		a, err := u.put(ctx, r.Image, portraitName, portrait.WebP)
+		a, err := u.put(ctx, r.Image, name, p.MediaType)
 		if err != nil {
 			return nil, err
 		}
@@ -223,7 +232,11 @@ func (s coreHolder) bannerEdit(ctx context.Context, v *app.Holder, b portrait.Ba
 	if err != nil {
 		return nil, err
 	}
-	a, err := u.put(ctx, b.Image, bannerName, b.MediaType)
+	name := bannerName
+	if b.MediaType == portrait.SVGType {
+		name = bannerSVGName
+	}
+	a, err := u.put(ctx, b.Image, name, b.MediaType)
 	if err != nil {
 		return nil, err
 	}

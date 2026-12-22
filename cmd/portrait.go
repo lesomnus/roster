@@ -51,11 +51,21 @@ const PortraitsPath = "/portraits/"
 //
 // # Served as what it is
 //
-// As the type `Portrait` said it is -- `image/webp`, or `image/jpeg` for a
-// variant an earlier build wrote -- inline, where payday's file handler
-// answers every file as an attachment of no type it trusts: these bytes are roster's own rendering
-// (`server/portrait`), never what a caller sent, so there is nothing in them
-// for a browser to run. `X-Content-Type-Options: nosniff` all the same.
+// As the type `Portrait` said it is -- `image/webp`, `image/svg+xml`, or
+// `image/jpeg` for a variant an earlier build wrote -- inline, where payday's
+// file handler answers every file as an attachment of no type it trusts:
+// these bytes are roster's own rendering (`server/portrait`), never what a
+// caller sent, so there is nothing in them for a browser to run.
+// `X-Content-Type-Options: nosniff` all the same.
+//
+// And `Content-Security-Policy: default-src 'none'; style-src
+// 'unsafe-inline'; sandbox` on every answer, of every kind. An SVG opened by
+// its address is a document, in this origin. What roster keeps of one cannot
+// run, by how it is written: it is what roster understood of the file,
+// written again from fixed lists (`server/portrait`'s `svg.go`). The policy
+// is the second lock on the same door: nothing it holds may run, fetch, or
+// reach this origin's cookies even so. `style-src 'unsafe-inline'` because a
+// drawing's own sheet and `style` attributes are how it is coloured.
 //
 // The digest is the `ETag`, so a page that has the bytes is answered 304. A
 // request that names the digest the row holds as `v` is that file for good,
@@ -115,15 +125,20 @@ func holderIn(ctx context.Context, rw *webcall.Response, r *http.Request, method
 	return id, true
 }
 
+// PictureSecurityPolicy is the `Content-Security-Policy` every answer of a
+// picture's route carries; [portraits] says why.
+const PictureSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+
 // pictured answers a picture a method answered: the digest as the `ETag`,
 // kept a year where `v` names it, 304 where the page has it, and the bytes as
-// the type the method said, but to a `HEAD`. Every route to a picture
+// the type the method said, but to a `HEAD`; the policy on each. Every route to a picture
 // answers so; [portraits] says why.
 func pictured(rw *webcall.Response, r *http.Request, digest, kind string, image []byte) {
 	tag := `"` + digest + `"`
 	h := rw.Header()
 	h.Set("ETag", tag)
 	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Content-Security-Policy", PictureSecurityPolicy)
 	if q := r.URL.Query().Get("v"); q != "" && q == digest {
 		h.Set("Cache-Control", "private, max-age=31536000, immutable")
 	} else {

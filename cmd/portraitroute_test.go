@@ -49,7 +49,8 @@ func plainly(who pdid.Id) http.Header {
 }
 
 // TestAPictureIsServedToABrowserAsThatCall: `GET /portraits/{holder}/{size}`
-// on `server.http` is `HolderService/Portrait`, through the listener's chain.
+// on `server.http` is `HolderService/Portrait`, through the listener's chain,
+// with the pictures' policy on every answer, 200, 304 and `HEAD` alike.
 func TestAPictureIsServedToABrowserAsThatCall(t *testing.T) {
 	b, ctx := build(t)
 	dana := b.holder(t, ctx, b.Contoso, "dana")
@@ -68,6 +69,7 @@ func TestAPictureIsServedToABrowserAsThatCall(t *testing.T) {
 		x.Equal(portrait.WebP, res.Header.Get("Content-Type"))
 		x.Equal(`"`+small+`"`, res.Header.Get("ETag"))
 		x.Equal("nosniff", res.Header.Get("X-Content-Type-Options"))
+		x.Equal(cmd.PictureSecurityPolicy, res.Header.Get("Content-Security-Policy"))
 		x.Equal("private, no-cache", res.Header.Get("Cache-Control"))
 		x.EqualValues(len(body), res.ContentLength)
 		x.Equal(portrait.Small, sideOf(t, body))
@@ -78,6 +80,7 @@ func TestAPictureIsServedToABrowserAsThatCall(t *testing.T) {
 
 		res, body = fetch(t, h, http.MethodHead, at+"/small", plainly(viewer))
 		x.Equal(http.StatusOK, res.StatusCode)
+		x.Equal(cmd.PictureSecurityPolicy, res.Header.Get("Content-Security-Policy"))
 		x.Empty(body)
 	})
 
@@ -96,6 +99,7 @@ func TestAPictureIsServedToABrowserAsThatCall(t *testing.T) {
 		hd.Set("If-None-Match", `"`+small+`"`)
 		res, body := fetch(t, h, http.MethodGet, at+"/small", hd)
 		x.Equal(http.StatusNotModified, res.StatusCode)
+		x.Equal(cmd.PictureSecurityPolicy, res.Header.Get("Content-Security-Policy"))
 		x.Empty(body)
 	})
 

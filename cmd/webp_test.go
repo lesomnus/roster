@@ -297,7 +297,7 @@ func TestAPictureAnEarlierBuildWroteIsAnsweredAsItIsAndCroppedAgainIntoWebP(t *t
 		}
 		p.GetOriginal().GetFile().SetMediaType("text/html")
 		bn := proto.Clone(v.GetBanner()).(*pdpb.EditableImage)
-		bn.GetVariants()[0].GetFile().SetMediaType("image/svg+xml")
+		bn.GetVariants()[0].GetFile().SetMediaType("image/avif")
 		x.NoError(b.Ent.Holder.UpdateOneId(who.Uuid()).SetPortrait(p).SetBanner(bn).Exec(ctx))
 
 		_, err = c.Portrait(ctx, app.HolderPortraitRequest_builder{Ref: ref}.Build())

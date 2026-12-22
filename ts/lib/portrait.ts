@@ -13,6 +13,20 @@
 export const MAX_BYTES = 2 << 20
 
 /**
+ * The most `Portray` takes of an SVG in bytes: roster's
+ * `portrait.MaxSVGBytes`, said here for the reason [MAX_SIDE] is. An SVG is
+ * held to this and not to the two that bound a raster: it is never decoded to
+ * pixels.
+ */
+export const MAX_SVG_BYTES = 256 << 10
+
+/** SVG is what an SVG is, as a file a page picks and as roster answers it. */
+export const SVG = 'image/svg+xml'
+
+/** PICTURE_TYPES is what a page's input for a picture offers to pick. */
+export const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', SVG].join(',')
+
+/**
  * The most pixels `Portray` takes on a side: roster's `portrait.MaxSide`,
  * which a larger image is refused at, from its header and before anything is
  * decoded. Said here as a number, because roster tells a page none of its

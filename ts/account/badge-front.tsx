@@ -4,6 +4,7 @@ import { useCall } from '@lesomnus/payday/react'
 import { CompactNumber, Form } from '@lesomnus/nox'
 import { ProfileSchema, type Holder } from '#gen/roster/payday/holder_pb.js'
 import { HolderService } from '#gen/roster/payday/holder_svc_pb.js'
+import { PICTURE_TYPES } from '#lib/portrait.js'
 import { portraitBytes } from '#lib/portrait-upload.js'
 import type { BadgeIdentity } from './badge-model.js'
 
@@ -87,7 +88,7 @@ export function BadgeFront({ identity, holder, mayUpdate, mayPortray, provisione
 				</button>
 				{photoEditable && identity.portrait !== undefined && <button type="button" className="badge-photo-remove" aria-label="Remove employee ID photo" disabled={pending || editing} onClick={() => keep(new Uint8Array())}>Remove</button>}
 			</div>
-			<input ref={file} type="file" hidden aria-label="Employee ID photo" accept="image/jpeg,image/png,image/gif,image/webp" disabled={!photoEditable || pending || editing} onChange={e => {
+			<input ref={file} type="file" hidden aria-label="Employee ID photo" accept={PICTURE_TYPES} disabled={!photoEditable || pending || editing} onChange={e => {
 				const picked = e.currentTarget.files?.[0]
 				e.currentTarget.value = ''
 				if (picked === undefined) return
