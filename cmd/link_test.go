@@ -200,7 +200,7 @@ func TestAskingForALinkSaysNothingAboutWhoIsHere(t *testing.T) {
 // mailbox into an account, which is most of what a second factor is for. Where
 // the tenant lists the app among what finishes a recovery link
 // (`config.recovery_link`), it is asked after the link; where it lists
-// nothing, nothing finishes it (`TestARecoveryLinkIsFinishedByWhatTheTenantLists`).
+// nothing, nothing finishes it (`TestUnsetIsTheDeadEndForSomebodyWithAnApp`).
 func TestALinkDoesNotSkipASecondFactor(t *testing.T) {
 	x := require.New(t)
 	b := keyFor(t, link, redeem, delegate)

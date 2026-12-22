@@ -2667,10 +2667,14 @@ const notInvited = `<!doctype html><meta charset="utf-8"><title>not invited</tit
 // nothing this page takes finishes it: their tenant lists nothing of theirs
 // (`config.recovery_link`), or only a security key, which is not taken here.
 // True of both: the link is spent, and no password is given.
+//
+// Who asks is not said, here or on the second page: it is the tenant, where
+// it says `second_factor`, and the person themselves where the factor is one
+// they chose to have, and the page is told neither.
 const noSecond = `<!doctype html><meta charset="utf-8"><title>not recovered</title>
 <main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem">
 <h1>This account is not recovered by mail</h1>
-<p>Your organisation asks for a second proof before a recovery link gives a new password, and this page has nothing it can take for one. Nothing has changed: your password is the one you had, and this link is used up.</p>
+<p>A second proof is asked before a recovery link gives a new password here, and this page has nothing it can take for one. Nothing has changed: your password is the one you had, and this link is used up.</p>
 <p>Whoever administers your organisation can give you a new password.</p></main>`
 
 // What a recovery asks where roster offers a second proof this page takes:
@@ -2678,7 +2682,7 @@ const noSecond = `<!doctype html><meta charset="utf-8"><title>not recovered</tit
 const secondAsk = `<!doctype html><meta charset="utf-8"><title>one more proof</title>
 <main style="font-family:system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem">
 <h1>One more proof</h1>
-<p>Your organisation asks for a second proof before a new password is shown. Give one of these.</p>
+<p>A second proof is asked before a new password is shown. Give one of these.</p>
 %s<p>A wrong one uses this link up, and nothing changes: ask for another at the sign-in page.</p></main>`
 
 // One of [secondAsk]'s forms: the tenant in the action as `/redeem` has it,
