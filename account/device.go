@@ -396,6 +396,45 @@ func userCode() (string, error) {
 	return string(out), nil
 }
 
+// shapedCode is `v` trimmed and in capitals where it is shaped like a code
+// [userCode] writes -- [deviceCodeLen] letters of [deviceAlphabet] with the
+// dash in the middle -- and empty where it is not.
+//
+// The shape and nothing more: it is not looked up. It is what a sign-in
+// through a directory carries to the page it ends at ([flow]'s `code`), and
+// nobody is signed in yet to count a wrong one against, as a wrong one is
+// counted when it is looked up.
+func shapedCode(v string) string {
+	v = strings.ToUpper(strings.TrimSpace(v))
+	if len(v) != deviceCodeLen+1 {
+		return ""
+	}
+	for i := range len(v) {
+		if i == deviceCodeLen/2 {
+			if v[i] != '-' {
+				return ""
+			}
+			continue
+		}
+		if strings.IndexByte(deviceAlphabet, v[i]) < 0 {
+			return ""
+		}
+	}
+
+	return v
+}
+
+// codeAt is the account page, with a terminal's code in the query for the
+// page to fill in, and the page alone where there is none. `/device` sends a
+// browser there, and so does a sign-in through a directory that carried one.
+func codeAt(code string) string {
+	if code == "" {
+		return "/"
+	}
+
+	return "/?" + url.Values{"user_code": {code}}.Encode()
+}
+
 // offered is whether this deployment signs terminals in at all.
 //
 // A 501 and not a 404, which is the difference between *this deployment does not
@@ -760,13 +799,13 @@ func (a *App) devicePending(w http.ResponseWriter, r *http.Request) {
 // `?user_code=` wherever it is drawn. `/device` itself was served by nothing --
 // a build is a document and its bundles, and a path that is neither is not
 // found -- so the address a terminal printed opened a 404 (#277).
+//
+// Somebody not signed in yet signs in there first. A password answers in
+// place and the page keeps the code; a directory takes the browser away, so
+// the page hands the code to the provider's link and the round trip carries
+// it back to the same address ([App.start], [App.callback]; #767).
 func (a *App) devicePage(w http.ResponseWriter, r *http.Request) {
-	to := "/"
-	if v := r.URL.Query().Get("user_code"); v != "" {
-		to += "?" + url.Values{"user_code": {v}}.Encode()
-	}
-
-	http.Redirect(w, r, to, http.StatusFound)
+	http.Redirect(w, r, codeAt(r.URL.Query().Get("user_code")), http.StatusFound)
 }
 
 // deviceApprove is the person saying yes, and it is where the key is minted.

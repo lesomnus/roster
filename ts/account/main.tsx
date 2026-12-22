@@ -1702,6 +1702,12 @@ async function boot(said?: string): Promise<void> {
 		// directory last authenticated them, and a sign-in it remembered is not
 		// a moment ago.
 		const again = location.hash === '#leave' ? '&again=1' : ''
+		// A terminal's code this page holds is handed to a sign-in through a
+		// directory, which leaves the page: the account app keeps it for the
+		// round trip and brings the browser back with it, so the page it comes
+		// back to has it filled in as a password's would (#767). It is in no
+		// address the directory sees.
+		const code = waiting === null ? '' : `&user_code=${encodeURIComponent(waiting)}`
 		draw(
 			<StrictMode>
 				<SignIn
@@ -1714,7 +1720,7 @@ async function boot(said?: string): Promise<void> {
 					brand={brandOf(of)}
 					password={of.password}
 					providers={of.providers}
-					providerHref={(n: string) => `/login?connection=${encodeURIComponent(n)}${again}`}
+					providerHref={(n: string) => `/login?connection=${encodeURIComponent(n)}${again}${code}`}
 					recover="/recover"
 					onDone={() => void boot()}
 					{...(said !== undefined ? { said } : {})}

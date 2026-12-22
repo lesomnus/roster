@@ -217,6 +217,23 @@ test('a second directory is one button, and the one she arrived through is not o
 	await signOut(page)
 })
 
+test('a terminal\'s code is handed to a sign-in through a directory, for the page it comes back to', async ({ page }) => {
+	// Somebody not signed in follows a terminal's complete address. A password
+	// answers in place and the page keeps the code; a directory leaves the page,
+	// so each provider's link hands the code to the account app, which keeps it
+	// for the round trip and brings the browser back with it (#767); the
+	// directory is sent none of it. The rig's directories answer nobody, so
+	// this is the page's half: the link. `account/terminalcode_test.go` walks
+	// the round trip.
+	await page.goto(`${base}/device?user_code=wdjb-mjht`)
+	await expect(page.locator('input[name=password]')).toBeVisible()
+	await expect(page).toHaveURL(`${base}/`)
+
+	const providers = page.locator('section.providers')
+	await expect(providers.getByRole('link', { name: /entra/ })).toHaveAttribute('href', '/login?connection=entra&user_code=WDJB-MJHT')
+	await expect(providers.getByRole('link', { name: /github/ })).toHaveAttribute('href', '/login?connection=github&user_code=WDJB-MJHT')
+})
+
 test('she changes her password, which asks for the current one', async ({ page }) => {
 	await signIn(page)
 	await signedIn(page)
