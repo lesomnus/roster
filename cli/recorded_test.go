@@ -460,7 +460,7 @@ func TestEveryCommandAtTheBoxSaysWhetherItKeepsWhoIsNamed(t *testing.T) {
 	}
 
 	// What opens the deployment: `built`, and what calls it for a command.
-	openers := []string{"built", "unnamed", "controlled", "vouching", "archived"}
+	openers := []string{"built", "unnamed", "Controlled", "vouching", "archived"}
 	got := map[string]string{}
 	for _, f := range files(t, ".") {
 		for _, d := range f.Decls {

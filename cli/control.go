@@ -352,7 +352,7 @@ func (v controlConnector) Connect(ctx context.Context) (pdcmd.Conn, func(), erro
 	// Said out loud, for [local]'s reason.
 	fmt.Fprintln(os.Stderr, "roster: reading this deployment's control database directly")
 
-	s, err := controlled(ctx, v.c)
+	s, err := Controlled(ctx, v.c)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -366,8 +366,13 @@ func (v controlConnector) Connect(ctx context.Context) (pdcmd.Conn, func(), erro
 	return piped(s, s.Control, by)
 }
 
-// controlled is the deployment, refused if it has no control plane to write to.
-func controlled(ctx context.Context, c *cmd.Config) (*cmd.Server, error) {
+// Controlled is the deployment as a command at its box opens it to write to
+// both planes ([built]: every write queued for the process that serves, made at
+// the box, and a name `--as` gives looked up), refused if it has no control
+// plane to write to. Exported for `rostertest`, which installs an app's
+// document through it as `roster app install --file` does, so that what a
+// test's install writes is what an operator's writes.
+func Controlled(ctx context.Context, c *cmd.Config) (*cmd.Server, error) {
 	s, err := built(ctx, *c)
 	if err != nil {
 		return nil, err

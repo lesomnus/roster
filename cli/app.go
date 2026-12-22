@@ -139,7 +139,7 @@ func newCmdAppInstall(c *cmd.Config) *xli.Command {
 				}
 			}
 
-			s, err := controlled(ctx, c)
+			s, err := Controlled(ctx, c)
 			if err != nil {
 				return err
 			}
@@ -775,7 +775,7 @@ func newCmdAppUninstall(c *cmd.Config) *xli.Command {
 				return invocation(errors.New("--tenant: which tenant to take it out of"))
 			}
 
-			s, err := controlled(ctx, c)
+			s, err := Controlled(ctx, c)
 			if err != nil {
 				return err
 			}
