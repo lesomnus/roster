@@ -78,7 +78,7 @@ func TestSomebodyChangesTheirOwnBannerAtTheirAccountPage(t *testing.T) {
 		Digest    string `json:"digest"`
 	}
 	x.NoError(json.Unmarshal([]byte(body), &got))
-	x.Equal("image/png", got.MediaType, "a banner with transparency is kept with it")
+	x.Equal("image/webp", got.MediaType, "a banner is kept as a WebP")
 	x.NotEmpty(got.Digest)
 
 	change([]byte{})

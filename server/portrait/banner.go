@@ -1,12 +1,8 @@
 package portrait
 
 import (
-	"bytes"
 	"context"
-	"fmt"
 	"image"
-	"image/jpeg"
-	"image/png"
 	"math"
 
 	"golang.org/x/image/draw"
@@ -25,9 +21,12 @@ import (
 // It is not cropped unless a crop is sent (#780): a banner that is
 // somebody's lettering loses its ends to a crop nobody asked for, and the
 // crop sent is the person's own choice of what to keep. It keeps its
-// transparency: a
-// mark drawn over a dark page in a white box is not the mark. And it is one
-// file, of one of two kinds, decided on the image at the size it is kept.
+// transparency, as a portrait does: a mark drawn over a dark page in a white
+// box is not the mark. And it is one file, a [WebP], whatever it is of: a
+// drawing and a photograph are each smaller so than as the PNG or the JPEG
+// a banner was before by its weight (the package comment has the numbers),
+// so nothing tells the two apart any more, and nothing is refused for its
+// weight.
 
 // The box a banner is made to fit within, in pixels.
 const (
@@ -35,52 +34,13 @@ const (
 	BannerHigh = 512
 )
 
-const (
-	// MaxBannerFile is the most a kept banner may weigh, and the most
-	// `HolderService/Banner` answers.
-	MaxBannerFile = 1 << 20
-
-	// LosslessUnder is the most an opaque banner may weigh as a PNG and be
-	// kept as one; heavier, it is a JPEG.
-	LosslessUnder = 256 << 10
-)
-
-// What a banner is kept as.
-//
-// A drawing is kept without loss, and a photograph is not. Flat colour and
-// letters are small as a PNG and are what a JPEG smears: edges ring and a
-// flat ground goes blotchy. A photograph is the other way about, several
-// times the weight as a PNG of what it is as a JPEG at the large portrait's
-// quality, with nothing to see for the difference. The weight of the PNG
-// tells the two apart without guessing at what the picture is of. Measured
-// at 1536 by 512: a lettered logo -- a ring and two words, bold, over a flat
-// ground -- is 33 KiB as a PNG and 33 KiB as a JPEG at 80, so the JPEG saves
-// nothing and smears every letter; a photograph -- a ridge of rock under a
-// sky, taken at 1200 pixels across and scaled to the box -- is 901 KiB as a
-// PNG and 84 KiB as a JPEG (513 and 59 at its own 1200 by 400). The large
-// portrait's quality, for its reason. [LosslessUnder] is between the two,
-// with room for a drawing busier than a logo.
-//
-// An image with any transparency is a PNG whatever it weighs, up to
-// [MaxBannerFile]: JPEG has none to keep. One over it is refused, and says
-// so; it is sent smaller, or without its transparency. A banner is made from
-// the original kept ([MaxOriginalFile]), which is within that much already,
-// so it is a crop -- the transparent corners a turn leaves -- that comes to
-// it.
-const (
-	BannerPNG  = "image/png"
-	BannerJPEG = "image/jpeg"
-
-	bannerQuality = largeQuality
-)
-
 // Banner is a banner as roster keeps it: one image, the image it was made
 // from, and the crop of it that it is.
 type Banner struct {
-	// Image is the file: a PNG or a JPEG, as MediaType says.
+	// Image is the file.
 	Image []byte
 
-	// MediaType is [BannerPNG] or [BannerJPEG].
+	// MediaType is what it is: [WebP].
 	MediaType string
 
 	// Width and Height are its sides, in pixels, the way up it is seen.
@@ -105,9 +65,9 @@ func RenderBanner(ctx context.Context, b []byte) (Banner, error) {
 // original (`edit.go`), and of it what `crop` keeps -- the image whole where
 // `crop` is nil or all zero -- as it is seen (its orientation tag honoured,
 // `orient.go`), made to fit within [BannerWide] by [BannerHigh] with its
-// shape kept, or at its own size where it already fits, and encoded as the
-// rule above says. Where a turn leaves a corner showing nothing of the
-// image, it is transparent.
+// shape kept, or at its own size where it already fits, as [WebP] with its
+// transparency. Where a turn leaves a corner showing nothing of the image,
+// it is transparent.
 //
 // What it is handed is checked as [RenderCrop] checks it, in the same order
 // and with the same answers: too many bytes, then the header (no image, or a
@@ -121,16 +81,12 @@ func RenderBannerCrop(ctx context.Context, b []byte, crop *pdpb.ImageCrop) (_ Ba
 		}
 	}()
 
-	m, done, err := begin(ctx, b, crop, true)
+	m, orig, done, err := begin(ctx, b, crop, true)
 	if err != nil {
 		return Banner{}, err
 	}
 	defer done()
 
-	orig, m, err := keepOriginal(m)
-	if err != nil {
-		return Banner{}, err
-	}
 	v, err := banner(m, crop)
 	if err != nil {
 		return Banner{}, err
@@ -142,7 +98,7 @@ func RenderBannerCrop(ctx context.Context, b []byte, crop *pdpb.ImageCrop) (_ Ba
 
 // RenderBannerKept is the banner [RenderBannerCrop] makes of an original it
 // kept before, `original`, with another crop, and no [Banner.Original]: the
-// original is the one kept, as it is.
+// original is the one kept, read as it is, as [RenderKept] reads it.
 func RenderBannerKept(ctx context.Context, original []byte, crop *pdpb.ImageCrop) (_ Banner, err error) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -150,7 +106,7 @@ func RenderBannerKept(ctx context.Context, original []byte, crop *pdpb.ImageCrop
 		}
 	}()
 
-	m, done, err := begin(ctx, original, crop, false)
+	m, _, done, err := begin(ctx, original, crop, false)
 	if err != nil {
 		return Banner{}, err
 	}
@@ -198,39 +154,19 @@ func banner(src *image.RGBA, crop *pdpb.ImageCrop) (Banner, error) {
 		kw, kh := pixels(k.w), pixels(k.h)
 		w, h := bannerFit(kw, kh)
 		mid := image.NewRGBA(image.Rect(0, 0, min(kw, 2*w), min(kh, 2*h)))
-		frame(mid, src, k, draw.Src)
+		frame(mid, src, k)
 		m = mid
 		if mid.Bounds().Dx() != w || mid.Bounds().Dy() != h {
 			m = image.NewRGBA(image.Rect(0, 0, w, h))
 			scaled(m, mid)
 		}
 	}
-	w, h := m.Bounds().Dx(), m.Bounds().Dy()
-
-	var out bytes.Buffer
-	if err := png.Encode(&out, m); err != nil {
+	b, err := encode(m)
+	if err != nil {
 		return Banner{}, err
 	}
-	if !m.Opaque() {
-		if out.Len() > MaxBannerFile {
-			return Banner{}, fmt.Errorf("%w: %d bytes kept with its transparency, and the most is %d; send it smaller, or without transparency", ErrTooLarge, out.Len(), MaxBannerFile)
-		}
 
-		return Banner{Image: out.Bytes(), MediaType: BannerPNG, Width: w, Height: h, Crop: crop}, nil
-	}
-	if out.Len() <= LosslessUnder {
-		return Banner{Image: out.Bytes(), MediaType: BannerPNG, Width: w, Height: h, Crop: crop}, nil
-	}
-
-	out.Reset()
-	if err := jpeg.Encode(&out, m, &jpeg.Options{Quality: bannerQuality}); err != nil {
-		return Banner{}, err
-	}
-	if out.Len() > MaxBannerFile {
-		return Banner{}, fmt.Errorf("%w: %d bytes kept as a JPEG, and the most is %d; send it smaller", ErrTooLarge, out.Len(), MaxBannerFile)
-	}
-
-	return Banner{Image: out.Bytes(), MediaType: BannerJPEG, Width: w, Height: h, Crop: crop}, nil
+	return Banner{Image: b, MediaType: WebP, Width: m.Bounds().Dx(), Height: m.Bounds().Dy(), Crop: crop}, nil
 }
 
 // bannerFit is the size an image of `w` by `h` is kept at: within the box,

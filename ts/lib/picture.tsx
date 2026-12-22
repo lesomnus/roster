@@ -5,7 +5,8 @@
  * # Which picture, and how large
  *
  * roster keeps a picture at two sizes, 128 and 512 pixels a side, as the
- * files of its portrait's variants, which its row refers to by digest
+ * files of its portrait's variants -- WebP, or a JPEG an earlier build kept,
+ * as the answer's `mediaType` says -- which its row refers to by digest
  * (`portrait.variants`, the 128 first, or one where the picture is smaller);
  * the row carries no image. A page drawing somebody at 64 CSS pixels or less draws
  * the 128, which is sharp there at two device pixels to one, and anything
@@ -42,9 +43,12 @@
  * longer side and in the same proportions, and the drawing is sent: roster
  * refuses it otherwise, from its header, because what one image costs to
  * render is what its sides say (`server/portrait/portrait.go`, `MaxSide`). It
- * is drawn the way up the person sees it, its orientation tag honoured, over
- * white and as JPEG, as roster renders it. Either is weighed before it is sent,
- * so a drawing still over `MAX_BYTES` is refused here as a file is.
+ * is drawn the way up the person sees it, its orientation tag honoured, with
+ * nothing under it and as a PNG, so what is transparent stays so, as roster
+ * keeps it; and over white as a JPEG only where that PNG weighs more than
+ * roster takes. A banner is drawn so too, by the same function
+ * (`portrait-upload.ts`). Either is weighed before it is sent, so a drawing
+ * still over `MAX_BYTES` is refused here as a file is.
  *
  * # A banner
  *
@@ -58,10 +62,8 @@
  * it is the app's name lettered with its mark and a crop takes its ends off.
  * The page says which; one that has not read the labels draws it filled.
  *
- * What is sent is the file as it was picked when it is within `MAX_SIDE`, so
- * an image with transparency keeps it, as roster keeps it. One that is larger
- * is drawn smaller with nothing under it and sent as a PNG, and as a JPEG over
- * white only where that PNG weighs more than roster takes.
+ * What is sent is what a portrait's is: the file as it was picked when it is
+ * within `MAX_SIDE`, and one that is larger drawn smaller as a portrait's is.
  *
  * @module
  */

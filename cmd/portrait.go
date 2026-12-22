@@ -51,8 +51,9 @@ const PortraitsPath = "/portraits/"
 //
 // # Served as what it is
 //
-// `image/jpeg`, inline, where payday's file handler answers every file as an
-// attachment of no type it trusts: these bytes are roster's own rendering
+// As the type `Portrait` said it is -- `image/webp`, or `image/jpeg` for a
+// variant an earlier build wrote -- inline, where payday's file handler
+// answers every file as an attachment of no type it trusts: these bytes are roster's own rendering
 // (`server/portrait`), never what a caller sent, so there is nothing in them
 // for a browser to run. `X-Content-Type-Options: nosniff` all the same.
 //

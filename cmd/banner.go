@@ -25,7 +25,8 @@ const BannersPath = "/banners/"
 // -- a role, a key's list, a delegation, a method closed -- is said of this,
 // and whose banner it answers is the wall's. One banner, so no size. Answered
 // as a portrait is, `ETag`, `v`, the cache and all, as the type `Banner`
-// said it is: a PNG or a JPEG, roster's own rendering (`server/portrait`),
+// said it is: a WebP, or a PNG or a JPEG an earlier build wrote, roster's own
+// rendering (`server/portrait`),
 // never what a caller sent.
 func banners(ctx context.Context, chain grpc.UnaryServerInterceptor, next app.HolderServiceServer) http.Handler {
 	door := webcall.New(ctx, chain)

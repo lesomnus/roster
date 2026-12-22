@@ -1,27 +1,58 @@
 // Package portrait is a picture of somebody as roster keeps one: an image
 // handed over once, kept as its original and rendered at the two sizes a
 // screen draws a person, each a file in roster's file store, which the row
-// refers to by digest (`Holder.portrait`). How the original and the crop are kept is
-// `edit.go`'s.
+// refers to by digest (`Holder.portrait`). How the original and the crop are
+// kept is `edit.go`'s, and what is kept of the file handed over `strip.go`'s.
 //
 // # Why roster renders rather than keeping what it was handed
 //
-// Because then what is kept is bounded by this file and not by whoever
-// called. A caller handing over a portrait could hand over a megabyte of one,
-// or two sizes that are two different people, and every page drawing people
-// would fetch what they chose. Rendered here, a portrait is the same few tens
-// of kilobytes whoever wrote it, and a caller sends the one thing it has,
+// Because then what is drawn is bounded by this file and not by whoever
+// called. A caller handing over a portrait could hand over two megabytes of
+// one, or two sizes that are two different people, and every page drawing
+// people would fetch what they chose. Rendered here, a portrait is the same
+// few kilobytes whoever wrote it, and a caller sends the one thing it has,
 // which is an image. It is also why the route that serves one, at
-// `/portraits/`, may serve it as the image it is: the bytes are this file's,
-// never a caller's.
+// `/portraits/`, may serve it as the image it is: the bytes are this
+// package's, never a caller's. The original is the file handed over less
+// what is not the image (`strip.go`), and nothing a page draws.
 //
 // # Why the image is decoded at all
 //
 // Measuring is not enough: a JPEG says how large it is in its header, and a
 // header is something anybody can write. Decoding is the check that it is a
-// picture, the crop and the scaling need the pixels anyway, and re-encoding
-// drops whatever else the file carried -- a camera's metadata, which can be
-// where a photograph was taken.
+// picture, and the crop and the scaling need the pixels anyway.
+//
+// # What is drawn is WebP
+//
+// Every variant is one format: lossy WebP at [Quality], its transparency
+// kept (#783). Measured on the images roster renders, against the JPEG at
+// 80 over white each was before:
+//
+//	                                      JPEG q80, over white  WebP q90           with transparency
+//	a photograph, 512 by 512              12.2 KB, 47.8 dB      6.8 KB, 47.1 dB    9.4 KB, 48.2 dB
+//	a photograph, 128 by 128              1.3 KB                0.5 KB
+//	a photograph, 1536 by 512             35.5 KB, 47.8 dB      19.7 KB, 47.1 dB
+//	a lettered mark on nothing, 1536x512  36.1 KB (PNG 32.3)                       9.9 KB, 51.6 dB
+//
+// So the same distance from the source in about half the bytes, and a mark
+// with its transparency in a third of what its PNG was. A browser draws each
+// within 47 to 52 dB of the source, its transparency exact.
+//
+// The encoder is `github.com/deepteams/webp`, and why that one: Go's
+// standard library and `golang.org/x/image` read WebP and do not write it,
+// roster is built without cgo and is built for a browser as well (the
+// sandbox), and this is the module that encodes lossy WebP under both. It
+// is young (February 2026), so it is handed one thing: pixels roster drew
+// ([encode]). Nothing else of it is used. It registers a decoder of its own
+// for `image.Decode` as it is imported, and `image.Decode` takes the first
+// it finds; so what somebody hands over is decoded by the standard library
+// and `golang.org/x/image`, each named for the kind [strip] read
+// (`decode.go`), and nothing here calls `image.Decode`
+// (`TestNothingDecodesAnImageByWhicheverDecoderIsRegistered`).
+//
+// Encoding costs 20 to 60 ms a photograph and half a second the transparent
+// mark (0.1 to 0.4 s built for a browser); the binary grows 1.4 MB, the
+// browser's build 1.5 MB. The same pixels encode to the same bytes.
 //
 // # What rendering one costs, and who pays
 //
@@ -33,25 +64,25 @@
 // twice, by this file and not by a caller: an image is at most [MaxSide] a
 // side, decided from its header before a pixel is decoded, and at most
 // [AtOnce] are rendered at once in a process. [MaxSide] says what the two
-// come to, and keeping the original and turning a crop are within it
-// (`edit.go`).
+// come to, and turning a crop is within it (`edit.go`).
+//
+// What is handed over is held to [MaxBytes] and [MaxSide], and nothing after
+// it is held to a limit of its own: the original is never heavier than what
+// was handed over (`strip.go`), and the heaviest variant there is -- noise,
+// with noise for its transparency, at a banner's size -- is 1.44 MB
+// (`TestTheHeaviestVariantIsWithinWhatIsHandedOver`). So [MaxBytes] is what
+// a read of any of them answers at most, and a file heavier than that is
+// not one roster wrote.
 package portrait
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"image"
-	"image/jpeg"
 	"net/url"
 
-	// The formats an image may arrive in, registered for `image.Decode`.
-	_ "image/gif"
-	_ "image/png"
-
 	"golang.org/x/image/draw"
-	_ "golang.org/x/image/webp"
 
 	"github.com/lesomnus/payday/pdpb"
 )
@@ -71,6 +102,10 @@ const (
 const (
 	// MaxBytes is the most an image may weigh. Below gRPC's default of four
 	// mebibytes for a whole message, with room for the rest of the request.
+	//
+	// And the most a read of any picture's file answers: an original is
+	// never heavier than what was handed over, and the heaviest variant is
+	// within it (the package comment says by how much).
 	MaxBytes = 2 << 20
 
 	// MaxSide is the most pixels an image may have on a side. Read from the
@@ -105,26 +140,10 @@ const (
 	MaxURL = 2048
 )
 
-// What each size is encoded at.
-//
-// The small one high, because at 128 pixels the difference between this and
-// the encoder's default is a few hundred bytes and the difference on a face
-// is visible.
-//
-// The large one at 80, so that a photograph stays under about 64 KiB, which
-// is what a page fetching one for a badge should have to wait for. Measured
-// on photographs cropped and scaled to 512 as [Render] does: one taken at 661
-// pixels a side is 31 KiB at 80 and 35 at 85, a detailed one 32 and 38, and
-// what costs most at this size -- foliage, a patterned shirt -- grows by
-// about a fifth from 80 to 85, which is the margin under 64 KiB. Below 80 the
-// saving is a few kilobytes and the blocks begin to show on skin.
-const (
-	smallQuality = 85
-	largeQuality = 80
-)
-
 var (
-	// ErrNotAnImage is bytes that do not decode as one of the formats above.
+	// ErrNotAnImage is bytes that are not one of the formats roster reads,
+	// or cannot be walked or decoded as the one they say they are. An
+	// animated WebP is one: `golang.org/x/image/webp` does not read it.
 	ErrNotAnImage = errors.New("not an image this reads: JPEG, PNG, GIF or WebP")
 
 	// ErrTooLarge is an image over [MaxBytes] or [MaxSide].
@@ -138,7 +157,7 @@ var (
 // and given back when its portrait is made. See [AtOnce].
 var turns = make(chan struct{}, AtOnce)
 
-// Portrait is a picture as roster keeps it: two square JPEGs of the same
+// Portrait is a picture as roster keeps it: two square WebPs of the same
 // image, the image they were made from, and the square of it they are.
 type Portrait struct {
 	// Small is [Small] pixels a side, or the square's own side when it is
@@ -166,8 +185,8 @@ type Rendition struct {
 	// Side is its width and its height, in pixels.
 	Side int
 
-	// JPEG is the image.
-	JPEG []byte
+	// Image is the file, a [WebP].
+	Image []byte
 }
 
 // Render is [RenderCrop] with no crop: the square in the middle of the
@@ -177,10 +196,10 @@ func Render(ctx context.Context, b []byte) (Portrait, error) {
 }
 
 // RenderCrop is the portrait an image makes: the image kept as its original
-// (`edit.go`), and of it the largest centred square of what `crop` keeps --
+// (`strip.go`), and of it the largest centred square of what `crop` keeps --
 // of the whole image where `crop` is nil or all zero -- turned as `crop`
 // says, at [Small] and at [Large] or the square's own side where that is
-// smaller, as JPEG over white.
+// smaller, as [WebP] with its transparency.
 //
 // The square is of the original as it is seen, upright: its orientation tag
 // is honoured (`orient.go`), and its fractions are of that.
@@ -207,16 +226,12 @@ func RenderCrop(ctx context.Context, b []byte, crop *pdpb.ImageCrop) (_ Portrait
 		}
 	}()
 
-	m, done, err := begin(ctx, b, crop, true)
+	m, orig, done, err := begin(ctx, b, crop, true)
 	if err != nil {
 		return Portrait{}, err
 	}
 	defer done()
 
-	orig, m, err := keepOriginal(m)
-	if err != nil {
-		return Portrait{}, err
-	}
 	p, err := square(m, crop)
 	if err != nil {
 		return Portrait{}, err
@@ -231,7 +246,10 @@ func RenderCrop(ctx context.Context, b []byte, crop *pdpb.ImageCrop) (_ Portrait
 // [Portrait.Original] -- the original is the one kept, as it is.
 //
 // Held to what [RenderCrop] holds an image to, in the same order and in the
-// same turns; an original roster kept is within all of it.
+// same turns; an original roster kept is within all of it. It is read as it
+// is, with nothing taken out, and its orientation tag honoured: an original
+// kept from #783 on carries its tag (`strip.go`), and one an earlier build
+// kept is upright in its pixels and has none.
 func RenderKept(ctx context.Context, original []byte, crop *pdpb.ImageCrop) (_ Portrait, err error) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -239,7 +257,7 @@ func RenderKept(ctx context.Context, original []byte, crop *pdpb.ImageCrop) (_ P
 		}
 	}()
 
-	m, done, err := begin(ctx, original, crop, false)
+	m, _, done, err := begin(ctx, original, crop, false)
 	if err != nil {
 		return Portrait{}, err
 	}
@@ -248,39 +266,53 @@ func RenderKept(ctx context.Context, original []byte, crop *pdpb.ImageCrop) (_ P
 	return square(m, crop)
 }
 
-// begin is what every render starts with: what is handed over admitted
-// ([admit]), the crop checked against it as it is seen, a turn taken, and
-// the image decoded and drawn upright -- turned as its orientation tag says
-// where `oriented`, which an original roster kept has none of. `done` gives
-// the turn back.
-func begin(ctx context.Context, b []byte, crop *pdpb.ImageCrop, oriented bool) (_ *image.RGBA, done func(), err error) {
-	c, err := admit(b)
+// begin is what every render starts with, in this order: too many bytes;
+// what is not the image taken out, where `handed` -- what somebody handed
+// over, and not an original kept, which is read as it is ([strip]); the
+// header read from what is kept (no image, or a side over [MaxSide]); its
+// orientation read from what is kept; the crop checked against it as it is
+// seen; a turn taken; and what is kept decoded and drawn upright. It
+// answers that, and the original, which is what is kept where `handed` and
+// nothing otherwise. `done` gives the turn back.
+func begin(ctx context.Context, b []byte, crop *pdpb.ImageCrop, handed bool) (_ *image.RGBA, _ Original, done func(), err error) {
+	if len(b) > MaxBytes {
+		return nil, Original{}, nil, fmt.Errorf("%w: %d bytes, and the most is %d", ErrTooLarge, len(b), MaxBytes)
+	}
+	kept, kind := b, kindOf(b)
+	if handed {
+		if kept, kind, err = strip(b); err != nil {
+			return nil, Original{}, nil, err
+		}
+	}
+	c, err := header(kept, kind)
 	if err != nil {
-		return nil, nil, err
+		return nil, Original{}, nil, err
 	}
-	o := 1
-	if oriented {
-		o = orientation(b)
-	}
+	o := orientation(kept)
 	w, h := c.Width, c.Height
 	if o >= 5 {
 		w, h = h, w
 	}
 	if err := checkKept(crop, w, h); err != nil {
-		return nil, nil, err
+		return nil, Original{}, nil, err
 	}
 
 	done, err = take(ctx)
 	if err != nil {
-		return nil, nil, err
+		return nil, Original{}, nil, err
 	}
-	src, _, err := image.Decode(bytes.NewReader(b))
+	src, err := decode(kept, kind)
 	if err != nil {
 		done()
-		return nil, nil, ErrNotAnImage
+		return nil, Original{}, nil, ErrNotAnImage
 	}
 
-	return upright(src, o), done, nil
+	var orig Original
+	if handed {
+		orig = Original{Image: kept, MediaType: kind, Width: w, Height: h}
+	}
+
+	return upright(src, o), orig, done, nil
 }
 
 // square is the portrait `m` makes, upright, of the crop `crop`.
@@ -290,10 +322,9 @@ func square(m *image.RGBA, crop *pdpb.ImageCrop) (Portrait, error) {
 	r := regionOf(sq, W, H)
 	side := pixels(min(r.w, r.h))
 
-	// The square, once, over white -- JPEG has no transparency, and a
-	// transparent pixel left as it is encodes as black, as does a corner a
-	// turn leaves showing nothing -- and at no more than twice the large
-	// size.
+	// The square, once, with nothing under it -- what is transparent stays
+	// so, and a corner a turn leaves showing nothing is transparent -- and
+	// at no more than twice the large size.
 	//
 	// Twice and not as it is, for what making it smaller costs: each pixel
 	// of the 512 is sampled from the square by a filter that reaches four
@@ -304,39 +335,37 @@ func square(m *image.RGBA, crop *pdpb.ImageCrop) (Portrait, error) {
 	// have kept -- it is not.
 	mid := min(side, 2*Large)
 	at := image.NewRGBA(image.Rect(0, 0, mid, mid))
-	draw.Draw(at, at.Bounds(), image.White, image.Point{}, draw.Src)
 	switch {
 	case sq == nil && mid == side:
-		draw.Draw(at, at.Bounds(), m, image.Point{}, draw.Over)
+		draw.Draw(at, at.Bounds(), m, image.Point{}, draw.Src)
 	case sq == nil:
-		draw.ApproxBiLinear.Scale(at, at.Bounds(), m, m.Bounds(), draw.Over, nil)
+		draw.ApproxBiLinear.Scale(at, at.Bounds(), m, m.Bounds(), draw.Src, nil)
 	default:
-		frame(at, m, r, draw.Over)
+		frame(at, m, r)
 	}
 
-	render := func(size, quality int) (Rendition, error) {
+	render := func(size int) (Rendition, error) {
 		out := at
 		if size != mid {
 			out = image.NewRGBA(image.Rect(0, 0, size, size))
 			scaled(out, at)
 		}
-
-		var w bytes.Buffer
-		if err := jpeg.Encode(&w, out, &jpeg.Options{Quality: quality}); err != nil {
+		b, err := encode(out)
+		if err != nil {
 			return Rendition{}, err
 		}
 
-		return Rendition{Side: size, JPEG: w.Bytes()}, nil
+		return Rendition{Side: size, Image: b}, nil
 	}
 
-	small, err := render(min(Small, side), smallQuality)
+	small, err := render(min(Small, side))
 	if err != nil {
 		return Portrait{}, err
 	}
 	if side <= Small {
 		return Portrait{Small: small, Large: small, Crop: sq}, nil
 	}
-	large, err := render(min(Large, side), largeQuality)
+	large, err := render(min(Large, side))
 	if err != nil {
 		return Portrait{}, err
 	}
@@ -344,15 +373,12 @@ func square(m *image.RGBA, crop *pdpb.ImageCrop) (Portrait, error) {
 	return Portrait{Small: small, Large: large, Crop: sq}, nil
 }
 
-// admit is the first of the two steps, which [Render] and [RenderBanner]
-// share: what is handed over, read from its weight and its header alone, and
-// refused there if it is too large or no image.
-func admit(b []byte) (image.Config, error) {
-	if len(b) > MaxBytes {
-		return image.Config{}, fmt.Errorf("%w: %d bytes, and the most is %d", ErrTooLarge, len(b), MaxBytes)
-	}
-
-	c, _, err := image.DecodeConfig(bytes.NewReader(b))
+// header is the first of the two steps, which [Render] and [RenderBanner]
+// share: what is kept of what was handed over, a file of the kind `kind`,
+// read from its header alone ([config]), and refused there if it is no
+// image or too large a side.
+func header(b []byte, kind string) (image.Config, error) {
+	c, err := config(b, kind)
 	if err != nil || c.Width < 1 || c.Height < 1 {
 		return image.Config{}, ErrNotAnImage
 	}

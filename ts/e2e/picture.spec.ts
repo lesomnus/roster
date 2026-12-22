@@ -15,7 +15,7 @@ import { MAX_SIDE, smaller } from '#lib/portrait.js'
 // not drawn at all: it is sent as it was picked.
 //
 // What only a browser shows is not here: that the canvas is drawn the way up a
-// person sees the photograph (its orientation tag honoured), and what the JPEG
+// person sees the photograph (its orientation tag honoured), and what the PNG
 // drawn from it weighs.
 
 test('a picture larger than roster takes is drawn as large as it takes, in the same proportions', () => {

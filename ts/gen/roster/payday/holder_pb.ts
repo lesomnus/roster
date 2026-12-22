@@ -333,21 +333,25 @@ export type Holder = Message<"roster.Holder"> & {
    * files made of that, each a file in roster's file store, which the row
    * refers to by digest.
    *
-   * - `original` is the image roster was handed, as it is shown: its
-   *   orientation in its pixels, encoded again, so nothing of the file's
-   *   metadata is kept. A PNG where it has any transparency or is small, a
-   *   JPEG otherwise, by the banner's rule. It is as large as it can be
-   *   within 2048 a side, which is what roster admits, and 1 MiB: where its
-   *   file would be more, it is made smaller until it is not. A crop is
-   *   fractions of the original, so a smaller original has the same crop.
+   * - `original` is the file roster was handed, less what says nothing of
+   *   the image (#783): a JPEG, a PNG, a GIF or a WebP as it came, with
+   *   nothing decoded and encoded again, so no detail goes and no file
+   *   grows. Its metadata is taken out -- where it was taken, its
+   *   thumbnail, an editor's notes -- but for its orientation tag, kept
+   *   alone, since its pixels are as the camera stored them; its width and
+   *   height are the way up it is seen. It is never heavier than what was
+   *   handed over, which is at most 2 MiB and 2048 a side. An original an
+   *   earlier build kept is a PNG or a JPEG encoded again, upright in its
+   *   pixels, and is kept as it is.
    * - `crop` is what the variants show of the original, and it is **what
    *   roster rendered**, not what it was sent: a square, the largest centred
    *   one of what was asked for, or of the whole image where nothing was.
    *   Absent where that is the whole of a square image. A row never holds
    *   variants of a crop it does not say.
    * - `variants` are two squares, ascending: 128 pixels a side, for a person
-   *   drawn in a row or a list, and 512, for one drawn large; JPEG over
-   *   white. A picture smaller than a size is that size at its own, so one
+   *   drawn in a row or a list, and 512, for one drawn large; WebP, its
+   *   transparency kept. A picture smaller than a size is that size at its
+   *   own, so one
    *   smaller than the small one is one variant. `HolderService/Portrait`
    *   answers the last for `PORTRAIT_SIZE_LARGE` and the first otherwise.
    *
@@ -385,8 +389,8 @@ export type Holder = Message<"roster.Holder"> & {
    * # What it costs
    *
    * Digests and sizes on the row, and nothing of the image: no read of
-   * somebody carries their picture. The files are tens of kilobytes, the
-   * original at most a mebibyte, in the plane's database or in `assets.dir`,
+   * somebody carries their picture. The variants are a few kilobytes, the
+   * original what was handed over, in the plane's database or in `assets.dir`,
    * and a page fetches the one it draws by `GET /portraits/{holder}/{size}`
    * or by `Portrait`. Not on the trail: a picture of a person is personal
    * (payday#92), digest and all.
@@ -406,8 +410,8 @@ export type Holder = Message<"roster.Holder"> & {
    * with its mark. An edit, as `portrait` is: `original` as it is there,
    * `crop` the crop it was sent -- any rectangle, a banner having a shape of
    * its own -- and absent where none was, the image whole; `variants` one
-   * file, within 1536 by 512 at its own proportions, a PNG or a JPEG by the
-   * rule below.
+   * file, within 1536 by 512 at its own proportions, a WebP with its
+   * transparency.
    *
    * # One field, whoever the holder is
    *
@@ -433,15 +437,16 @@ export type Holder = Message<"roster.Holder"> & {
    * # Why transparency is kept
    *
    * A mark and its lettering are drawn over whatever the page's ground is,
-   * and a white box around them on a dark page is not the app's logo. So an
-   * image with any transparency is kept as a PNG, as it was; one with none is
-   * kept as a PNG where that is small, and as a JPEG where it is not.
+   * and a white box around them on a dark page is not the app's logo. So it
+   * is kept, as it is in a portrait: the variant is a lossy WebP, which keeps
+   * it, a drawing and a photograph alike.
    *
    * # What it costs
    *
    * Digests and sizes on the row, and nothing of the image: no read of
-   * somebody carries their banner. The variant is at most 1 MiB, and so is
-   * the original, in the plane's database or in `assets.dir`, and a page
+   * somebody carries their banner. The variant is tens of kilobytes, the
+   * original what was handed over, in the plane's database or in
+   * `assets.dir`, and a page
    * fetches it by `GET /banners/{holder}` or by `HolderService.Banner`, which
    * answer the first variant. Stamped, so no request sets it and what a row
    * refers to is only ever what roster rendered (`ChangeBanner` writes it);

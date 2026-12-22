@@ -305,13 +305,15 @@ type HolderServiceClient interface {
 	//
 	// # What it keeps
 	//
-	// The image it is handed as the original, and the square it renders of it
-	// with the crop that square is, at its two sizes (`Holder.portrait`). Sent
-	// a `crop` and no image, it renders that crop of the original the row
-	// has.
+	// The image it is handed as the original -- the file as it came, less what
+	// says nothing of the image, its orientation tag kept alone -- and the
+	// square it renders of what was kept, with the crop that square is, at its
+	// two sizes, each a WebP with its transparency (`Holder.portrait`). Sent a
+	// `crop` and no image, it renders that crop of the original the row has.
 	Portray(ctx context.Context, in *HolderPortrayRequest, opts ...grpc.CallOption) (*Holder, error)
-	// Portrait answers somebody's picture: the JPEG of the size asked for,
-	// roster's own rendering of it.
+	// Portrait answers somebody's picture at the size asked for, roster's own
+	// rendering of it: a WebP, or the JPEG a build before #783 kept, as the
+	// row says it is.
 	//
 	// # Why it is not `Get`
 	//
@@ -354,17 +356,18 @@ type HolderServiceClient interface {
 	// same turns. What is kept is not cropped unless a `crop` is sent: it, or
 	// the rectangle the crop names, is made to fit within 1536
 	// pixels across and 512 down, its shape kept, and one that already fits is
-	// kept at its own size. An image with any transparency is kept as a PNG; one
-	// with none as a PNG where that is no more than 256 KiB, and as a JPEG
-	// otherwise. Nothing kept is over 1 MiB, and an image whose transparency
-	// would make it more is refused, saying so. An empty image takes the banner
-	// away. Written under the version the caller read, as `Portray` is.
+	// kept at its own size, as one WebP with its transparency, whatever it is
+	// of; nothing kept is refused for its weight. An empty image takes the
+	// banner away. Written under the version the caller read, as `Portray` is.
 	//
-	// The image handed over is kept as the original, and what is rendered is
-	// of the crop sent, or of the whole image (`Holder.banner`). Sent a `crop`
-	// and no image, it renders that crop of the original the row has.
+	// The image handed over is kept as the original, as `Portray` keeps one,
+	// and what is rendered is of what was kept, of the crop sent or of the
+	// whole image (`Holder.banner`). Sent a `crop` and no image, it renders
+	// that crop of the original the row has.
 	ChangeBanner(ctx context.Context, in *HolderChangeBannerRequest, opts ...grpc.CallOption) (*Holder, error)
-	// Banner answers somebody's banner: the image roster kept, and what it is.
+	// Banner answers somebody's banner: the image roster kept, and what it is
+	// -- a WebP, or the PNG or the JPEG a build before #783 kept, as the row
+	// says.
 	//
 	// # Why it is not `Get`, nor `Portrait`
 	//
@@ -385,7 +388,9 @@ type HolderServiceClient interface {
 	Banner(ctx context.Context, in *HolderBannerRequest, opts ...grpc.CallOption) (*HolderBannerResponse, error)
 	// Original answers the image one of somebody's pictures was made from: the
 	// original `Portray` or `ChangeBanner` kept (`Holder.portrait`,
-	// `banner`), so that an editor opens it where the last edit left it.
+	// `banner`), so that an editor opens it where the last edit left it: the
+	// file as it was handed over, less what says nothing of the image, of the
+	// type it came as.
 	//
 	// # Why it is not `Portrait` nor `Banner`
 	//
@@ -1081,13 +1086,15 @@ type HolderServiceServer interface {
 	//
 	// # What it keeps
 	//
-	// The image it is handed as the original, and the square it renders of it
-	// with the crop that square is, at its two sizes (`Holder.portrait`). Sent
-	// a `crop` and no image, it renders that crop of the original the row
-	// has.
+	// The image it is handed as the original -- the file as it came, less what
+	// says nothing of the image, its orientation tag kept alone -- and the
+	// square it renders of what was kept, with the crop that square is, at its
+	// two sizes, each a WebP with its transparency (`Holder.portrait`). Sent a
+	// `crop` and no image, it renders that crop of the original the row has.
 	Portray(context.Context, *HolderPortrayRequest) (*Holder, error)
-	// Portrait answers somebody's picture: the JPEG of the size asked for,
-	// roster's own rendering of it.
+	// Portrait answers somebody's picture at the size asked for, roster's own
+	// rendering of it: a WebP, or the JPEG a build before #783 kept, as the
+	// row says it is.
 	//
 	// # Why it is not `Get`
 	//
@@ -1130,17 +1137,18 @@ type HolderServiceServer interface {
 	// same turns. What is kept is not cropped unless a `crop` is sent: it, or
 	// the rectangle the crop names, is made to fit within 1536
 	// pixels across and 512 down, its shape kept, and one that already fits is
-	// kept at its own size. An image with any transparency is kept as a PNG; one
-	// with none as a PNG where that is no more than 256 KiB, and as a JPEG
-	// otherwise. Nothing kept is over 1 MiB, and an image whose transparency
-	// would make it more is refused, saying so. An empty image takes the banner
-	// away. Written under the version the caller read, as `Portray` is.
+	// kept at its own size, as one WebP with its transparency, whatever it is
+	// of; nothing kept is refused for its weight. An empty image takes the
+	// banner away. Written under the version the caller read, as `Portray` is.
 	//
-	// The image handed over is kept as the original, and what is rendered is
-	// of the crop sent, or of the whole image (`Holder.banner`). Sent a `crop`
-	// and no image, it renders that crop of the original the row has.
+	// The image handed over is kept as the original, as `Portray` keeps one,
+	// and what is rendered is of what was kept, of the crop sent or of the
+	// whole image (`Holder.banner`). Sent a `crop` and no image, it renders
+	// that crop of the original the row has.
 	ChangeBanner(context.Context, *HolderChangeBannerRequest) (*Holder, error)
-	// Banner answers somebody's banner: the image roster kept, and what it is.
+	// Banner answers somebody's banner: the image roster kept, and what it is
+	// -- a WebP, or the PNG or the JPEG a build before #783 kept, as the row
+	// says.
 	//
 	// # Why it is not `Get`, nor `Portrait`
 	//
@@ -1161,7 +1169,9 @@ type HolderServiceServer interface {
 	Banner(context.Context, *HolderBannerRequest) (*HolderBannerResponse, error)
 	// Original answers the image one of somebody's pictures was made from: the
 	// original `Portray` or `ChangeBanner` kept (`Holder.portrait`,
-	// `banner`), so that an editor opens it where the last edit left it.
+	// `banner`), so that an editor opens it where the last edit left it: the
+	// file as it was handed over, less what says nothing of the image, of the
+	// type it came as.
 	//
 	// # Why it is not `Portrait` nor `Banner`
 	//

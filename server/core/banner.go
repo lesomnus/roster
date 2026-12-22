@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"slices"
 
 	"github.com/lesomnus/otx/log"
 	"github.com/lesomnus/z"
@@ -30,11 +31,13 @@ import (
 // it touches neither the portrait nor `profile.picture`, and what writes those
 // leaves it as it was.
 
-// What a banner's file is called on the row, by what it is.
-var bannerNames = map[string]string{
-	portrait.BannerPNG:  "banner.png",
-	portrait.BannerJPEG: "banner.jpg",
-}
+// What a banner's variant is called on the row: a [portrait.WebP].
+const bannerName = "banner.webp"
+
+// bannerTypes is what a banner's variant may be, by the type the row says:
+// what roster writes, and the PNG or the JPEG an earlier build wrote
+// (`edit.go`). [coreHolder.Banner] answers nothing else.
+var bannerTypes = []string{portrait.WebP, "image/png", "image/jpeg"}
 
 // ChangeBanner keeps an image as somebody's banner, rendered, renders a new
 // crop of the original they have, or takes their banner away (`edit.go` says
@@ -138,10 +141,10 @@ func (s coreHolder) Banner(ctx context.Context, req *app.HolderBannerRequest) (*
 	digest := held.GetRef().GetDigest()
 	said := []any{slog.String("holder", who.String()), slog.String("digest", digest)}
 
-	// What the row says the file is, which is one of the two roster writes;
-	// anything else is not a file roster wrote, and is not answered.
+	// What the row says the file is, which is one of those roster writes or
+	// wrote; anything else is not a file roster wrote, and is not answered.
 	kind := held.GetMediaType()
-	if _, ok := bannerNames[kind]; !ok {
+	if !slices.Contains(bannerTypes, kind) {
 		log.From(ctx).ErrorContext(ctx, "banner: the row says the file is of a type roster does not write, and it is not answered",
 			append(said, slog.String("media_type", kind))...)
 
@@ -161,14 +164,14 @@ func (s coreHolder) Banner(ctx context.Context, req *app.HolderBannerRequest) (*
 	}
 	defer f.Close()
 
-	if size > portrait.MaxBannerFile {
+	if size > portrait.MaxBytes {
 		log.From(ctx).ErrorContext(ctx, "banner: the file is larger than any banner roster renders, and is not answered",
 			append(said, slog.Int64("size", size))...)
 
 		return nil, status.Error(codes.Internal, "the banner could not be read")
 	}
 
-	b, err := io.ReadAll(io.LimitReader(f, portrait.MaxBannerFile+1))
+	b, err := io.ReadAll(io.LimitReader(f, portrait.MaxBytes+1))
 	if err == nil && int64(len(b)) != size {
 		err = io.ErrUnexpectedEOF
 	}

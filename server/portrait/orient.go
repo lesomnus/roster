@@ -17,7 +17,9 @@ import (
 // honours the tag, and `ts/lib/picture.tsx` draws an image larger than
 // [MaxSide] to a canvas the way up it is seen before sending it; one within
 // the bound arrives as it was taken, tag and all. So it is honoured here, and
-// a photograph is the same portrait whichever way it arrived.
+// a photograph is the same portrait whichever way it arrived. Its original
+// keeps the tag, and nothing else of the EXIF block (`strip.go`), so it is
+// honoured again when a crop of the original is rendered later.
 //
 // Read where the formats roster takes keep it: a JPEG's APP1 segment, a PNG's
 // eXIf chunk and a WebP's EXIF chunk. GIF has none. Of the TIFF inside, one
@@ -29,21 +31,20 @@ import (
 // [MaxSide] is held on the sides the header says, which are the stored
 // pixels, before anything is decoded and before anything is turned. A quarter
 // turn swaps the two sides, so it cannot carry an image past the bound in
-// either direction. The image is turned whole, since its original is kept
-// upright (`edit.go`): drawn once, from what was decoded into the image a
-// render holds anyway, turned as it is drawn ([upright]), so the turn costs
-// nothing [MaxSide] has not already paid for.
+// either direction. The image is turned whole: drawn once, from what was
+// decoded into the image a render holds anyway, turned as it is drawn
+// ([upright]), so the turn costs nothing [MaxSide] has not already paid for.
 
 // orientation is the EXIF orientation `b` says it is seen at, 1 to 8, or 1
 // when it says none.
 func orientation(b []byte) int {
 	var tiff []byte
-	switch {
-	case bytes.HasPrefix(b, []byte{0xff, 0xd8}):
+	switch kindOf(b) {
+	case kindJPEG:
 		tiff = jpegExif(b)
-	case bytes.HasPrefix(b, []byte("\x89PNG\r\n\x1a\n")):
+	case kindPNG:
 		tiff = pngExif(b)
-	case len(b) >= 12 && bytes.Equal(b[0:4], []byte("RIFF")) && bytes.Equal(b[8:12], []byte("WEBP")):
+	case kindWebP:
 		tiff = webpExif(b)
 	}
 	if o := tiffOrientation(tiff); o >= 1 && o <= 8 {

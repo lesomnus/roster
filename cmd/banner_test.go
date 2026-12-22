@@ -33,7 +33,7 @@ const bannerMethod = "/roster.HolderService/Banner"
 
 // banner is an image somebody might hand over as a banner: a PNG `w` by `h`,
 // a drawing in `c` with a ground of white, or, with `c` nil, a photograph's
-// weight of colour that changes everywhere -- which roster keeps as a JPEG.
+// weight of colour that changes everywhere.
 func banner(t *testing.T, w, h int, c color.Color) []byte {
 	t.Helper()
 	r := rand.New(rand.NewPCG(uint64(w), uint64(h)))
@@ -81,7 +81,8 @@ func (b *built) bannerOf(t *testing.T, ctx context.Context, who pdid.Id, image [
 	return v
 }
 
-// bannerSize is the width and height of the PNG or JPEG `b` is.
+// bannerSize is the width and height of the image `b` is, of whichever
+// format.
 func bannerSize(t *testing.T, b []byte) []int {
 	t.Helper()
 	c, _, err := image.DecodeConfig(bytes.NewReader(b))
@@ -91,9 +92,10 @@ func bannerSize(t *testing.T, b []byte) []int {
 }
 
 // TestABannerIsKeptAndReadByCallsOfItsOwn: `ChangeBanner` keeps the banner
-// roster renders as one file of the row's tenant, a PNG or a JPEG, named and
-// typed for which; `Banner` answers it, its type and its digest, to whoever
-// sees the person and holds the method; and an empty image takes it away.
+// roster renders as one file of the row's tenant, a WebP, named and typed so,
+// whether it is of a drawing or a photograph; `Banner` answers it, its type
+// and its digest, to whoever sees the person and holds the method; and an
+// empty image takes it away.
 func TestABannerIsKeptAndReadByCallsOfItsOwn(t *testing.T) {
 	b, ctx := build(t)
 	c := app.NewHolderServiceClient(served(t, b.Server))
@@ -108,8 +110,8 @@ func TestABannerIsKeptAndReadByCallsOfItsOwn(t *testing.T) {
 		image            []byte
 		want             []int
 	}{
-		{"a drawing, as a PNG", portrait.BannerPNG, "banner.png", banner(t, 1800, 300, color.NRGBA{200, 40, 40, 255}), []int{1536, 256}},
-		{"a photograph, as a JPEG", portrait.BannerJPEG, "banner.jpg", banner(t, 900, 300, nil), []int{900, 300}},
+		{"a drawing", portrait.WebP, "banner.webp", banner(t, 1800, 300, color.NRGBA{200, 40, 40, 255}), []int{1536, 256}},
+		{"a photograph", portrait.WebP, "banner.webp", banner(t, 900, 300, nil), []int{900, 300}},
 	} {
 		t.Run(k.name, func(t *testing.T) {
 			x := require.New(t)
@@ -412,7 +414,7 @@ func TestABannerWhoseFileIsGoneIsNoBanner(t *testing.T) {
 
 // TestABannerIsServedToABrowserAsThatCall: `GET /banners/{holder}` on
 // `server.http` is `HolderService/Banner`, through the listener's chain, and
-// answered as a portrait is but for its type.
+// answered as a portrait is, as the type the call answers.
 func TestABannerIsServedToABrowserAsThatCall(t *testing.T) {
 	b, ctx := build(t)
 	dana := b.holder(t, ctx, b.Contoso, "dana")
@@ -426,8 +428,8 @@ func TestABannerIsServedToABrowserAsThatCall(t *testing.T) {
 		name, kind string
 		image      []byte
 	}{
-		{"a PNG", "image/png", banner(t, 300, 100, color.NRGBA{200, 40, 40, 255})},
-		{"a JPEG", "image/jpeg", banner(t, 900, 300, nil)},
+		{"a drawing", portrait.WebP, banner(t, 300, 100, color.NRGBA{200, 40, 40, 255})},
+		{"a photograph", portrait.WebP, banner(t, 900, 300, nil)},
 	} {
 		t.Run(k.name, func(t *testing.T) {
 			x := require.New(t)

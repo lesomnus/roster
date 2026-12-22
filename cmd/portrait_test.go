@@ -5,13 +5,13 @@ import (
 	"context"
 	"image"
 	"image/color"
-	"image/jpeg"
 	"image/png"
 	"strings"
 	"testing"
 
 	"github.com/lesomnus/z"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/image/webp"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protowire"
@@ -61,11 +61,11 @@ func (b *built) pictured(t *testing.T, ctx context.Context, who pdid.Id) (*app.P
 		x.NoError(err)
 		f, _, _, err := b.Assets.Open(ctx, tenant, a.GetRef().GetDigest())
 		x.NoError(err, "the row refers to a file the store does not have")
-		m, err := jpeg.Decode(f)
+		c, err := webp.DecodeConfig(f)
 		f.Close()
 		x.NoError(err)
-		x.Equal(m.Bounds().Dx(), m.Bounds().Dy(), "a picture is square")
-		sizes = append(sizes, m.Bounds().Dx())
+		x.Equal(c.Width, c.Height, "a picture is square")
+		sizes = append(sizes, c.Width)
 	}
 
 	return v.GetProfile(), sizes

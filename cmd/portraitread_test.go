@@ -3,11 +3,11 @@ package cmd_test
 import (
 	"bytes"
 	"context"
-	"image/jpeg"
 	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"golang.org/x/image/webp"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -20,11 +20,11 @@ import (
 
 const portraitMethod = "/roster.HolderService/Portrait"
 
-// sideOf is the side of the square JPEG `b` is.
+// sideOf is the side of the square WebP `b` is.
 func sideOf(t *testing.T, b []byte) int {
 	t.Helper()
-	m, err := jpeg.Decode(bytes.NewReader(b))
-	require.NoError(t, err)
+	m, err := webp.Decode(bytes.NewReader(b))
+	require.NoError(t, err, "not a WebP")
 	require.Equal(t, m.Bounds().Dx(), m.Bounds().Dy())
 
 	return m.Bounds().Dx()
@@ -72,7 +72,7 @@ func TestAPictureIsReadByACallOfItsOwn(t *testing.T) {
 		} {
 			res, err := ask(as, dana, size)
 			x.NoError(err, "%v", size)
-			x.Equal("image/jpeg", res.GetMediaType())
+			x.Equal(portrait.WebP, res.GetMediaType())
 			x.Equal(want.digest, res.GetDigest())
 			x.Equal(want.side, sideOf(t, res.GetImage()), "%v", size)
 		}

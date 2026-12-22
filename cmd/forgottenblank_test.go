@@ -164,9 +164,10 @@ func TestSomebodyForgottenIsABlankRow(t *testing.T) {
 	}
 
 	// And their pictures' files are erased, after the transaction that
-	// blanked the row: the row refers to none of them by then. Three: the
-	// portrait's, the original it was made from, and the banner's, which at
-	// its size is its original too.
+	// blanked the row: the row refers to none of them by then. Four: the
+	// portrait's, the original it was made from, the banner's, and the
+	// banner's original, which is the file sent and never the WebP drawn of
+	// it.
 	pictured := func(t *testing.T, who pdid.Id) (pdid.Id, []string) {
 		t.Helper()
 		row, err := b.Ent.Holder.Get(ctx, who.Uuid())
@@ -174,13 +175,13 @@ func TestSomebodyForgottenIsABlankRow(t *testing.T) {
 		require.Len(t, row.Portrait.GetVariants(), 1, "a picture of 64 pixels is one file at both sizes")
 		require.Len(t, row.Banner.GetVariants(), 1)
 		require.True(t, row.Portrait.GetOriginal().GetFile().HasRef())
-		require.Equal(t, row.Banner.GetVariants()[0].GetFile().GetRef().GetDigest(), row.Banner.GetOriginal().GetFile().GetRef().GetDigest(),
-			"a banner kept at its own size is not its original's file")
+		require.True(t, row.Banner.GetOriginal().GetFile().HasRef())
 
 		return pdid.Id(row.TenantId), []string{
 			row.Portrait.GetVariants()[0].GetFile().GetRef().GetDigest(),
 			row.Portrait.GetOriginal().GetFile().GetRef().GetDigest(),
 			row.Banner.GetVariants()[0].GetFile().GetRef().GetDigest(),
+			row.Banner.GetOriginal().GetFile().GetRef().GetDigest(),
 		}
 	}
 	gone := func(t *testing.T, in pdid.Id, digests []string) {
@@ -198,7 +199,7 @@ func TestSomebodyForgottenIsABlankRow(t *testing.T) {
 		res, err := forget.Forget(ctx, b.Ent, b.Assets, who, trail.Policy{}, audit.Contents{}, nil)
 		require.NoError(t, err)
 		blank(t, who)
-		require.Equal(t, 3, res.Files)
+		require.Equal(t, 4, res.Files)
 		gone(t, in, digest)
 	})
 
@@ -210,7 +211,7 @@ func TestSomebodyForgottenIsABlankRow(t *testing.T) {
 		res, err := forget.DestroyTenant(ctx, b.Ent, b.Assets, b.Fabrikam, trail.Policy{}, audit.Contents{}, nil)
 		require.NoError(t, err)
 		blank(t, who)
-		require.GreaterOrEqual(t, res.Files, 3)
+		require.GreaterOrEqual(t, res.Files, 4)
 		gone(t, in, digest)
 
 		// And nobody of the tenant is left saying anything.

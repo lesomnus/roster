@@ -59,8 +59,8 @@ test('at a console, a banner is added to somebody\'s page, replaced, and taken a
 	await expect(away).toHaveCount(0)
 	await expect(img).toHaveCount(0)
 
-	// A PNG with transparency, kept with it, and drawn from the route at the
-	// digest the row holds.
+	// A PNG with transparency, kept with it as a WebP, and drawn from the
+	// route at the digest the row holds.
 	let chooser = page.waitForEvent('filechooser')
 	await add.click()
 	await (await chooser).setFiles({ name: 'wide.png', mimeType: 'image/png', buffer: png(48, 16, [200, 40, 40]) })
@@ -72,7 +72,7 @@ test('at a console, a banner is added to somebody\'s page, replaced, and taken a
 	expect(first.endsWith(`?v=${encodeURIComponent(digest!)}`)).toBe(true)
 	const res = await page.request.get(new URL(first, page.url()).href)
 	expect(res.status()).toBe(200)
-	expect(res.headers()['content-type']).toBe('image/png')
+	expect(res.headers()['content-type']).toBe('image/webp')
 	await expect(add).toHaveCount(0)
 	await expect(another).toBeVisible()
 	await expect(away).toBeVisible()
