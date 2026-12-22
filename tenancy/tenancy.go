@@ -49,6 +49,16 @@
 // needs no interceptor, and [Dial] injects no credential. [Tenancy.As] is the
 // same in the shape `standing.Config.As` and `reach.Config.As` take.
 //
+// # An app of one tenant
+//
+// An app whose accounts are in one tenant asks for that tenant, not for a
+// list of one: [Tenancy.One] is what [Tenancy.Serves] answers where that is
+// exactly one, and [ErrNotServed] saying how many where it is not, and
+// [Tenancy.AsOne] is [Tenancy.As] for it, the tenant asked at each call. Two
+// apps built on roster each wrote that step around [Tenancy.Serves] (#789).
+// It takes no name and compares none: an app whose configuration names its
+// tenant compares it with [Tenant.Alias] itself.
+//
 // # What it does not do
 //
 // No token for another app. `docs/apps.md` drew one over
@@ -427,6 +437,60 @@ func (t *Tenancy) serving(ctx context.Context, tenant pdid.Id) (served, error) {
 // and `reach.Config.As` take.
 func (t *Tenancy) As(tenant pdid.Id) func(ctx context.Context) (context.Context, error) {
 	return func(ctx context.Context) (context.Context, error) { return t.Roster(ctx, tenant) }
+}
+
+// One is the one tenant this instance serves: what [Tenancy.Serves] answers,
+// where that is exactly one, for an app whose accounts are in one tenant. It
+// is that reading, with its ages: in a shape of one tenant read once, and in a
+// shape of many asked again after [ServedTtl], so an instance a second tenant
+// comes to nominate stops being answered one.
+//
+// Where it serves none or several, it is an error that wraps [ErrNotServed]
+// and says how many; where the last reading left some out, it says how many
+// of those as well, and [Tenancy.LeftOut] says why, so an instance whose one
+// tenant could not be read as the app is told apart from one given none. A
+// tenant left out is not counted as served and is not refused on: one served
+// and one left out is the one served, as [Tenancy.Serves] answers it. A
+// reading that failed is that failure, as [Tenancy.Serves] returns it.
+//
+// # No name is taken and none is compared
+//
+// An app whose configuration names its tenant compares that name with
+// [Tenant.Alias] itself, in a line of its own. [New] already refuses
+// [Config.Tenant] beside a tenant's own key, which is its tenant's already;
+// a second name held here would be a rule for one caller.
+func (t *Tenancy) One(ctx context.Context) (Tenant, error) {
+	served, err := t.Serves(ctx)
+	if err != nil {
+		return Tenant{}, err
+	}
+	if len(served) == 1 {
+		return served[0], nil
+	}
+
+	if left := t.LeftOut(); len(left) > 0 {
+		return Tenant{}, fmt.Errorf("tenancy: an app of one tenant, and this instance serves %d, its last reading leaving %d out (LeftOut says why): %w",
+			len(served), len(left), ErrNotServed)
+	}
+
+	return Tenant{}, fmt.Errorf("tenancy: an app of one tenant, and this instance serves %d: %w", len(served), ErrNotServed)
+}
+
+// AsOne is [Tenancy.As] for the one tenant, in the shape `standing.Config.As`
+// and `reach.Config.As` take. Which tenant that is is asked at each call --
+// [Tenancy.One], then [Tenancy.Roster] of it -- and not when AsOne is called,
+// so an app hands it to its clients before roster has been reached, and a
+// call made while the instance serves none or several is refused as
+// [Tenancy.One] refuses.
+func (t *Tenancy) AsOne() func(ctx context.Context) (context.Context, error) {
+	return func(ctx context.Context) (context.Context, error) {
+		v, err := t.One(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		return t.Roster(ctx, v.Id)
+	}
 }
 
 // stale is whether [Tenancy.Serves] reads again at `now`.

@@ -1478,6 +1478,28 @@ works on any connection. A tenant this instance does not serve is
 `ErrNotServed`. `As` is the same in the shape `standing`, `reach` and `person`
 take.
 
+**An app whose accounts are in one tenant asks for that tenant**, not for a
+list of one. `One` is what `Serves` answers where that is exactly one -- read
+with the same ages, so in A an instance a second tenant comes to nominate stops
+being answered one after a minute -- and where it is none or several it is
+`ErrNotServed` saying how many, and where the last reading left some out, how
+many of those too, `LeftOut` saying why: an instance whose one tenant could not
+be read as the app is told apart from one given none. A tenant left out is not
+counted, so one served and one left out is the one served. A reading that
+failed is that failure, not `ErrNotServed`. `AsOne` is `As` for it, asking
+`One` and then `Roster` at each call rather than once, so an app hands it to
+its clients before roster has been reached:
+
+```go
+tenant, err := t.One(ctx)              // the one tenant, or ErrNotServed and how many
+accounts, err := standing.New(standing.Config{Conn: conn, As: t.AsOne()})
+```
+
+**It takes no name and compares none.** An app whose configuration names its
+tenant compares that name with `Tenant.Alias` itself, in a line of its own;
+`New` refuses `Tenant` beside an `rt_` already, and a second name held here
+would be a rule for one caller.
+
 **What is known is kept, and asked again by need.** A key cannot **watch** its
 nominations (a watch names rows by reference), so it lists them again: `Serves`
 answers what was read within the last minute (`ServedTtl`), and `Roster` for a

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
+	"net"
 	"slices"
 	"strings"
 	"sync"
@@ -13,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
@@ -937,4 +939,229 @@ func TestStandingAnswersForSomebodyThroughTheTenancy(t *testing.T) {
 	x.NoError(err)
 	x.Equal(e.Kim, v.Holder)
 	x.True(v.Good(time.Now()))
+}
+
+func TestOneIsTheTenantInEachShapeThatServesOne(t *testing.T) {
+	ctx := t.Context()
+	e := newExternal(t, slices.Concat(tenancy.MethodsOf(manyShape), tenancy.MethodsOf(ownShape)))
+	conn := e.Dial(t)
+
+	for name, v := range map[string]struct {
+		c      tenancy.Config
+		holder pdid.Id
+	}{
+		"a tenant's own key":                    {tenancy.Config{Key: e.TenantKey}, e.App},
+		"a deployment key with Tenant":          {tenancy.Config{Key: e.Key, Tenant: "acme"}, pdid.Nil},
+		"Keys of one":                           {tenancy.Config{Keys: map[string]string{"acme": e.TenantKey}}, pdid.Nil},
+		"a deployment key one tenant nominated": {tenancy.Config{Key: deploymentKey(t, e, "many", tenancy.MethodsOf(manyShape))}, e.App},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := require.New(t)
+			v.c.Conn = conn
+			ten, err := tenancy.New(v.c)
+			x.NoError(err)
+
+			one, err := ten.One(ctx)
+			x.NoError(err)
+			x.Equal(tenancy.Tenant{Id: e.Acme, Alias: "acme", Holder: v.holder}, one)
+
+			served, err := ten.Serves(ctx)
+			x.NoError(err)
+			x.Equal([]tenancy.Tenant{one}, served, "what Serves answers")
+		})
+	}
+}
+
+func TestNoneAndSeveralAreNotServedAndSayHowMany(t *testing.T) {
+	ctx := t.Context()
+
+	t.Run("none", func(t *testing.T) {
+		x := require.New(t)
+		e := newExternal(t, exactly(manyShape))
+
+		// A deployment key no tenant nominated.
+		key, _, err := cli.ControlKey(ctx, box(e), "unnominated", "tenancy", tenancy.MethodsOf(manyShape), nil)
+		x.NoError(err)
+		ten, err := tenancy.New(tenancy.Config{Conn: e.Dial(t), Key: key})
+		x.NoError(err)
+
+		_, err = ten.One(ctx)
+		x.ErrorIs(err, tenancy.ErrNotServed)
+		x.ErrorContains(err, "serves 0")
+		x.NotContains(err.Error(), "out")
+	})
+	t.Run("several", func(t *testing.T) {
+		x := require.New(t)
+		e := newExternal(t, exactly(manyShape))
+		install(t, e, "beta", exactly(manyShape))
+
+		ten, err := tenancy.New(tenancy.Config{Conn: e.Dial(t), Key: deploymentKey(t, e, "tenancy", exactly(manyShape))})
+		x.NoError(err)
+
+		_, err = ten.One(ctx)
+		x.ErrorIs(err, tenancy.ErrNotServed)
+		x.ErrorContains(err, "serves 2")
+		x.NotContains(err.Error(), "out")
+	})
+	t.Run("none, with a tenant left out", func(t *testing.T) {
+		x := require.New(t)
+		e := newExternal(t, exactly(keysShape))
+
+		// acme's key cannot see a tenant that is not its own.
+		ten, err := tenancy.New(tenancy.Config{Conn: e.Dial(t), Keys: map[string]string{"beta": e.TenantKey}, Log: slog.New(slog.DiscardHandler)})
+		x.NoError(err)
+
+		_, err = ten.One(ctx)
+		x.ErrorIs(err, tenancy.ErrNotServed)
+		x.ErrorContains(err, "serves 0")
+		x.ErrorContains(err, "leaving 1 out")
+		x.ErrorContains(err, "LeftOut")
+		x.Len(ten.LeftOut(), 1)
+	})
+	t.Run("several, with a tenant left out", func(t *testing.T) {
+		x := require.New(t)
+		e := newExternal(t, exactly(keysShape))
+		install(t, e, "beta", exactly(keysShape))
+
+		ten, err := tenancy.New(tenancy.Config{Conn: e.Dial(t), Keys: map[string]string{
+			"acme":  e.TenantKey,
+			"beta":  tenantKey(t, e, holderOf(t, e, e.Beta, app), "tenancy", exactly(keysShape)),
+			"gamma": e.TenantKey,
+		}, Log: slog.New(slog.DiscardHandler)})
+		x.NoError(err)
+
+		_, err = ten.One(ctx)
+		x.ErrorIs(err, tenancy.ErrNotServed)
+		x.ErrorContains(err, "serves 2")
+		x.ErrorContains(err, "leaving 1 out")
+	})
+}
+
+func TestOneServedAndOneLeftOutIsTheOneServed(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	e := newExternal(t, exactly(manyShape))
+	install(t, e, "beta", exactly(manyShape))
+
+	// The holder beta nominated is suspended, which is beta's own to do.
+	e.Suspend(t, holderOf(t, e, e.Beta, app))
+	ten, err := tenancy.New(tenancy.Config{
+		Conn: e.Dial(t), Key: deploymentKey(t, e, "tenancy", exactly(manyShape)),
+		Log: slog.New(slog.DiscardHandler),
+	})
+	x.NoError(err)
+
+	one, err := ten.One(ctx)
+	x.NoError(err)
+	x.Equal(tenancy.Tenant{Id: e.Acme, Alias: "acme", Holder: e.App}, one)
+	x.Len(ten.LeftOut(), 1)
+}
+
+func TestARosterThatCannotBeReachedIsThatFailureAndNotNotServed(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+
+	// Nothing listens on a port the test opened and closed.
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	x.NoError(err)
+	addr := l.Addr().String()
+	x.NoError(l.Close())
+	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	x.NoError(err)
+	t.Cleanup(func() { conn.Close() })
+
+	ten, err := tenancy.New(tenancy.Config{Conn: conn, Key: rstr.PrefixDeployment + "x", Tenant: "acme"})
+	x.NoError(err)
+
+	_, failed := ten.Serves(ctx)
+	x.Equal(codes.Unavailable, status.Code(failed))
+
+	_, err = ten.One(ctx)
+	x.Equal(failed, err, "the failure as Serves returns it")
+	x.NotErrorIs(err, tenancy.ErrNotServed)
+
+	_, err = ten.AsOne()(ctx)
+	x.Equal(failed, err)
+}
+
+func TestAsOnesContextCarriesWhatRosterOfTheOneCarries(t *testing.T) {
+	ctx := t.Context()
+	e := newExternal(t, slices.Concat(tenancy.MethodsOf(manyShape), tenancy.MethodsOf(ownShape), asks))
+	conn := e.Dial(t)
+	many := deploymentKey(t, e, "many", slices.Concat(tenancy.MethodsOf(manyShape), asks))
+
+	for name, v := range map[string]struct {
+		c       tenancy.Config
+		key, at string
+	}{
+		"many": {tenancy.Config{Key: many}, many, rstr.AtTenant(e.Acme.String())},
+		"one":  {tenancy.Config{Key: e.Key, Tenant: "acme"}, e.Key, rstr.AtTenant(e.Acme.String())},
+		"own":  {tenancy.Config{Key: e.TenantKey}, e.TenantKey, ""},
+		"keys": {tenancy.Config{Keys: map[string]string{"acme": e.TenantKey}}, e.TenantKey, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := require.New(t)
+			v.c.Conn = conn
+			ten, err := tenancy.New(v.c)
+			x.NoError(err)
+
+			// A context that carried a bearer and a `roster-at` of its own.
+			carried := metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+e.Admin, rstr.HeaderAt, rstr.AtTenant(e.Beta.String()))
+			as, err := ten.AsOne()(carried)
+			x.NoError(err)
+
+			md, _ := metadata.FromOutgoingContext(as)
+			x.Equal([]string{"Bearer " + v.key}, md.Get("authorization"), "exactly one")
+			if v.at == "" {
+				x.Empty(md.Get(rstr.HeaderAt))
+			} else {
+				x.Equal([]string{v.at}, md.Get(rstr.HeaderAt), "exactly one")
+			}
+
+			byRoster, err := ten.Roster(carried, e.Acme)
+			x.NoError(err)
+			want, _ := metadata.FromOutgoingContext(byRoster)
+			x.Equal(want, md, "what Roster of acme carries")
+
+			holder, tenant := whoAsks(t, conn, as)
+			x.Equal(e.App, holder)
+			x.Equal(e.Acme, tenant)
+		})
+	}
+}
+
+func TestAsOneIsUsableBeforeTheFirstReadingAndRefusesOnceASecondTenantIsServed(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	e := newExternal(t, exactly(manyShape))
+	calls := &calls{}
+	conn := e.Dial(t, calls.option())
+	now := newClock()
+
+	ten, err := tenancy.New(tenancy.Config{Conn: conn, Key: deploymentKey(t, e, "tenancy", exactly(manyShape)), Now: now.Now})
+	x.NoError(err)
+
+	// Taken before roster has been reached, as an app hands it to its
+	// clients: nothing is asked.
+	as := ten.AsOne()
+	x.Empty(calls.of(rstr.NominationService_List_FullMethodName))
+	x.Empty(calls.of(rstr.TenantService_Get_FullMethodName))
+
+	inAcme, err := as(ctx)
+	x.NoError(err)
+	holder, tenant := whoAsks(t, conn, inAcme)
+	x.Equal(e.App, holder)
+	x.Equal(e.Acme, tenant)
+
+	// Beta nominates the app: within the minute, what was read is answered.
+	install(t, e, "beta", exactly(manyShape))
+	now.Turn(tenancy.ServedTtl - time.Second)
+	_, err = as(ctx)
+	x.NoError(err)
+
+	// A minute on, it is read again, and serves two.
+	now.Turn(time.Second)
+	_, err = as(ctx)
+	x.ErrorIs(err, tenancy.ErrNotServed)
+	x.ErrorContains(err, "serves 2")
 }
