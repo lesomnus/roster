@@ -264,6 +264,22 @@ the tenant's own.
 `roster app uninstall` leaves the record on the holder, as it leaves the label
 beside it.
 
+**Two at once are each answered** (#793). Two processes of one deployment
+started together, each installing the app in the same tenant as it starts --
+`embedded.Roster.Install`, the command, `cli.InstallApp` -- both answer, and
+leave what one install alone leaves. **An install is made on what it read.**
+What it finds written as it was about to write it, it takes as written: a
+binding the other made, a record already at the release it writes. Where it
+finds what it read is no longer so, it does not go on with that plan and
+starts again from its reading: a holder, a role or a nomination it read as
+not there and finds there when it adds it, and a record that is neither what
+it read nor what it writes. **The record is never lowered**: it is written
+from what the install knows it to be, and by nothing else. A version another
+writer moved under a patch is read again, and the patch decided again. What an
+install answers is what its last reading says is so; after eight attempts it
+is refused `Aborted`, which only a mistake reaches, and run again it is made
+on what is there then. Over the wire (below) it is one attempt.
+
 **A template installs the same way.** A deployment that names the app's
 document under `apps:` and the app in a template of `tenant.templates`
 ([operating.md](operating.md) § *A tenant from a template*) has each tenant
@@ -291,7 +307,11 @@ there (a release of 1 or more recorded), a nomination that is gone refuses the
 key -- the tenant ended it, and an operator puts it back, since the tenant
 usually cannot (above) -- and a binding or a role of the app's that is gone is left as the tenant has
 it, and said. An operator and the box put each back, as the command does.
-Asked again at the newest release, it writes nothing.
+Asked again at the newest release, it writes nothing. Two at once: the
+verb's writes are one transaction, which on PostgreSQL a refused `Add` ends,
+so it is one attempt, and one that finds the other's row where it read none
+is refused `Aborted` with nothing of it kept in the tenant: sent again, it is
+made on what is there then.
 
 **An app brings its tenants up at its own start** with it: its deployment key,
 listing `NominationService/List` and `TenantService/Install`, asks as itself
