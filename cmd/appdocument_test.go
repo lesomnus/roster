@@ -455,6 +455,90 @@ func TestAnInstallSaysWhichKeysFallShort(t *testing.T) {
 	x.Equal([]string{"/roster.HolderService/Reaches", "/roster.SyncService/Watch"}, v.GetMethods(), "an install changed a key")
 }
 
+// TestWithNoKeyYetADocumentsInstallEndsOnBothKeys: an app with no key of
+// either kind is told of each (#792) -- the narrowed deployment key, and a key
+// of the tenant's own listing every method the document calls, in the order
+// the *does not cover* sentences list them -- dry or not; and the second
+// command, run as printed, mints a key the next install says covers it all,
+// and neither sentence is said again.
+func TestWithNoKeyYetADocumentsInstallEndsOnBothKeys(t *testing.T) {
+	x := require.New(t)
+	c, s, _ := docBed(t)
+
+	all := "/roster.HolderService/Reaches,/roster.SyncService/Watch,/roster.HolderService/Portrait,/roster.RoleService/Add,/roster.RoleService/Widen"
+	first := "loft has no key yet: roster control key add --narrowed loft."
+	second := "a key of acme's own that covers every method loft's document calls: roster key add --tenant acme --holder loft --allow '" + all + "'."
+
+	var said []string
+	for _, dry := range []bool{true, false} {
+		said = installed(t, s, cli.AppInstall{Tenant: "acme", Document: loftAt(2), DryRun: dry})
+		x.GreaterOrEqual(len(said), 2)
+		x.Equal([]string{first, second}, said[len(said)-2:], "dry run %v", dry)
+	}
+
+	// As printed: the words after `roster`, the one quoted list unquoted.
+	_, line, ok := strings.Cut(strings.TrimSuffix(said[len(said)-1], "."), ": roster ")
+	x.True(ok)
+	args := strings.Fields(line)
+	for i, v := range args {
+		args[i] = strings.Trim(v, "'")
+	}
+	x.Equal("key", args[0])
+	stdoutOf(t, cli.NewCmdKey(&c), args[1:]...)
+
+	again := strings.Join(installed(t, s, cli.AppInstall{Tenant: "acme", Document: loftAt(2)}), "\n")
+	x.Contains(again, " on @acme/loft covers every method loft's document calls.")
+	x.NotContains(again, "no key yet")
+	x.NotContains(again, "a key of acme's own")
+}
+
+// TestWithAKeyOfEitherKindNeitherNoKeySentenceIsSaid: a deployment key on the
+// app's control-plane holder, or a key of the tenant's own on its holder
+// there, is said as it is, and neither of the two sentences an app with no
+// key is told.
+func TestWithAKeyOfEitherKindNeitherNoKeySentenceIsSaid(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		says string
+		mint func(t *testing.T, c *cmd.Config, s *cmd.Server, at *app.TenantRef)
+	}{
+		{"a deployment key", " on loft is narrowed: ", func(t *testing.T, c *cmd.Config, s *cmd.Server, at *app.TenantRef) {
+			_, _, err := cli.ControlKey(t.Context(), c, "loft", "narrow", nil, nil)
+			require.NoError(t, err)
+		}},
+		{"a key of the tenant's own", " on @acme/loft does not cover 4 method(s) ", func(t *testing.T, c *cmd.Config, s *cmd.Server, at *app.TenantRef) {
+			loft := mustId(t, holderIn(t, s, at, "loft").GetId())
+			keyForApp(t, t.Context(), s, loft, pdid.Nil, "short", "/roster.HolderService/Reaches")
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			x := require.New(t)
+			c, s, at := docBed(t)
+			installed(t, s, cli.AppInstall{Tenant: "acme", Document: loftAt(1)})
+			tc.mint(t, &c, s, at)
+
+			for _, dry := range []bool{true, false} {
+				said := strings.Join(installed(t, s, cli.AppInstall{Tenant: "acme", Document: loftAt(2), DryRun: dry}), "\n")
+				x.Contains(said, tc.says)
+				x.NotContains(said, "no key yet")
+				x.NotContains(said, "a key of acme's own")
+			}
+		})
+	}
+}
+
+// TestTheListsWayEndsAsItDid: installed with `--allow` and `--serves`, an app
+// with no key is told of the narrowed deployment key alone (#792 is the
+// document's): the lists' way reads no key of the tenant's own.
+func TestTheListsWayEndsAsItDid(t *testing.T) {
+	x := require.New(t)
+	_, s, _ := docBed(t)
+
+	said := installed(t, s, cli.AppInstall{Name: "loft", Tenant: "acme", Allow: []string{"/roster.HolderService/Reaches"}, Serves: []string{"/loft.*/*"}})
+	x.Equal("loft has no key yet: roster control key add --narrowed loft.", said[len(said)-1])
+	x.NotContains(strings.Join(said, "\n"), "a key of acme's own")
+}
+
 // strictRefusals are the documents [TestAnAppsDocumentIsReadStrictly]
 // refuses, each with what its refusal says.
 var strictRefusals = func() []struct {
