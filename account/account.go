@@ -1042,6 +1042,17 @@ type flow struct {
 	// origin, checked to be the tenant's before the round trip, and nil for a
 	// sign-in that ends here.
 	next *url.URL
+
+	// code is a terminal's code the page held when the sign-in was started
+	// from it, for the page the browser comes back to to fill in (#767):
+	// trimmed, in capitals, kept only where it is shaped like one
+	// ([shapedCode]) and never looked up. Only a sign-in that ends here
+	// carries one -- not a link, nor one started from the user console, which
+	// has nowhere to put it -- and only to the end that leaves somebody signed
+	// in at this page; a refusal drops it, and the code is good until it
+	// lapses. Held here, under the state cookie, and in no address the
+	// directory sees.
+	code string
 }
 
 // stateCookie is the round trip's cookie, by the name [App.stateName] gives it.
@@ -1078,6 +1089,10 @@ func (a *App) stateName() string {
 // before somebody deletes their account (`MeService.Leave`). What the provider
 // answers is what is believed, and one that takes no such request -- GitHub,
 // Google -- is asked nothing more ([arrives.Providers.Begin]).
+//
+// `&user_code=WDJB-MJHT` is the page saying it holds a terminal's code, from
+// the complete address somebody followed before signing in: the round trip
+// ends at the page with it again, for the page to fill in ([flow]'s `code`).
 func (a *App) login(w http.ResponseWriter, r *http.Request) {
 	a.start(w, r, false, pdid.Nil)
 }
@@ -1182,6 +1197,15 @@ func (a *App) start(w http.ResponseWriter, r *http.Request, link bool, who pdid.
 		return
 	}
 
+	// A terminal's code the page held, carried back to it -- by a sign-in that
+	// ends at this page, and in the shape of one or not at all: one that is not
+	// is dropped and nothing is said, and none is looked up here, where nobody
+	// is signed in to count a wrong one against.
+	code := ""
+	if !link && next == nil {
+		code = shapedCode(r.URL.Query().Get("user_code"))
+	}
+
 	state, err := arrives.Nonce()
 	if err != nil {
 		http.Error(w, "cannot start", http.StatusInternalServerError)
@@ -1197,7 +1221,7 @@ func (a *App) start(w http.ResponseWriter, r *http.Request, link bool, who pdid.
 		http.Error(w, "cannot start", http.StatusInternalServerError)
 		return
 	}
-	if !a.flows.Put(state, flow{tenant: t, trip: trip, link: link, who: who, next: next}, 10*time.Minute) {
+	if !a.flows.Put(state, flow{tenant: t, trip: trip, link: link, who: who, next: next, code: code}, 10*time.Minute) {
 		// As many round trips are under way as this holds (`arrives.StatesHeld`).
 		w.Header().Set("retry-after", "30")
 		http.Error(w, "too many sign-ins are under way here; try again in a moment", http.StatusServiceUnavailable)
@@ -1218,6 +1242,11 @@ func (a *App) start(w http.ResponseWriter, r *http.Request, link bool, who pdid.
 
 // callback finishes the round trip: at the URL registered for the connection
 // the flow went to, which is the one it has to come back to (`arrives.Trip`).
+//
+// A sign-in that ends here ends at the page, and at the page with the
+// terminal's code where the flow carries one ([codeAt]): after `Accept` has
+// made the session, and nowhere else. Every other end -- each refusal, a
+// link's `/?link=…`, the user console's `next` -- carries none.
 func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	http.SetCookie(w, &http.Cookie{Name: a.stateName(), Path: "/", MaxAge: -1, HttpOnly: true, Secure: !a.c.InsecureCookie})
@@ -1404,7 +1433,7 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "cannot sign in", http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/", http.StatusFound)
+	http.Redirect(w, r, codeAt(f.code), http.StatusFound)
 }
 
 // claimOf is what this app checked at a provider, as roster is handed it.

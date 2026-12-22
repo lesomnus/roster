@@ -362,6 +362,20 @@ any code of theirs being answered for a quarter of an hour; one code is one key,
 whoever says yes how many times; and a front door holds a thousand and
 twenty-four terminals waiting and tells the next to come back.
 
+**The complete address fills the code in**: `verification_uri_complete`,
+`/device?user_code=…`, sends the browser to the account page with the code in
+its query, and the page puts it in the field. Somebody not signed in yet signs
+in first, and still finds it there: a password answers in place, and a
+directory's round trip carries it back (#767). The page hands it to each
+provider's link, the front door keeps it with the round trip -- trimmed, in
+capitals, and only where it is shaped like a code, never looked up -- and ends
+a sign-in that leaves somebody signed in at the page at `/?user_code=…`. Only
+that end carries it: a sign-in that is refused drops it, and so do connecting
+an account and a sign-in from the user console. The code is good until it
+lapses, and the address opens the page with it again. It is in no address the
+directory sees, and being filled in is all it is: nothing is approved by
+arriving.
+
 What it says to you is on standard error; without `--out`, the key is the one
 line on standard output, so `roster sign-in … > key` keeps the key and the
 terminal still shows what to type.
