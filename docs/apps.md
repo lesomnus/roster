@@ -272,13 +272,15 @@ What it finds written as it was about to write it, it takes as written: a
 binding the other made, a record already at the release it writes. Where it
 finds what it read is no longer so, it does not go on with that plan and
 starts again from its reading: a holder, a role or a nomination it read as
-not there and finds there when it adds it, and a record that is neither what
-it read nor what it writes. **The record is never lowered**: it is written
-from what the install knows it to be, and by nothing else. A version another
-writer moved under a patch is read again, and the patch decided again. What an
-install answers is what its last reading says is so; after eight attempts it
-is refused `Aborted`, which only a mistake reaches, and run again it is made
-on what is there then. Over the wire (below) it is one attempt.
+not there and finds there when it adds it, a record that is neither what it
+read nor what it writes, and a role it ships found not of the holder it read,
+where the holder of the app's name is not as it read it either. **The record
+is never lowered**: it is written from what the install knows it to be, and by
+nothing else. A version another writer moved under a patch is read again, and
+the patch decided again. What an install answers is what its last reading
+says is so; after eight attempts it is refused `Aborted`, which only a mistake
+reaches, and run again it is made on what is there then. Over the wire
+(below) it is one attempt.
 
 **A template installs the same way.** A deployment that names the app's
 document under `apps:` and the app in a template of `tenant.templates`

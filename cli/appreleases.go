@@ -100,19 +100,23 @@ import (
 // holder, a role or a nomination the reading did not find and the `Add`
 // finds there -- the next reading holds it to the rules a row found is held
 // to, whose it is and what it is widened by -- and a record that is neither
-// what the install knows nor what it writes ([recordWritten]). The record is
-// written by that function alone, but in the holder's `Add`, so **no install
-// lowers it**. The holder and its record are read before the roles: the
-// record is an install's last write, so every role it says was made is there
-// to be read after it. A version lost under a patch is read again, and the
-// patch decided again ([readAgainWhereLost]).
+// what the install knows nor what it writes ([recordWritten]). And one in the
+// reading itself: a shipped role found that is not of the holder the reading
+// found, where the holder of the app's name, read again, is not as read --
+// another install made that holder and the role between the two reads. The
+// record is written by that function alone, but in the holder's `Add`, so
+// **no install lowers it**. The holder and its record are read before the
+// roles: the record is an install's last write, so every role it says was
+// made is there to be read after it. A version lost under a patch is read
+// again, and the patch decided again ([readAgainWhereLost]).
 //
 // What an install answers is its last attempt's sentences and release; one
 // given up said nothing. At most [installAttempts], then `Aborted`. Over the
 // wire there is one attempt, and a sign is `Aborted` at once
 // ([installedBeside]): the verb's writes are one transaction, which on
 // PostgreSQL a refused `Add` has ended. `--dry-run` writes nothing, so it
-// meets no sign.
+// meets no sign in a write; it meets the reading's, and starts again as any
+// attempt does.
 
 // installStep is one sentence an install says, and the write it stands for;
 // either may be empty.
@@ -307,6 +311,18 @@ func installAttempt(ctx context.Context, s *cmd.Server, in AppInstall, wire *ove
 			return nil, 0, err
 		}
 		if who == nil || !bytes.Equal(v.GetApp().GetId(), who) {
+			// The holder was read before the role: another install may have
+			// made the app's holder and this role since, and the role is then
+			// the app's own, of a holder this reading did not find. So the
+			// holder is read again before the refusal is said, and one that
+			// is not as read is a sign (#793).
+			now, err := holderFound(ctx, s, at, name)
+			if err != nil {
+				return nil, 0, err
+			}
+			if !bytes.Equal(now, who) {
+				return nil, 0, errMoved
+			}
 			return nil, 0, fmt.Errorf("%s already has a role %s, and it is not @%s/%s's", tenant, alias, tenant, name)
 		}
 		shipped[alias] = id

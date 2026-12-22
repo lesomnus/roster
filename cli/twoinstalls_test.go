@@ -199,7 +199,8 @@ type trace struct {
 	// stood, or took it off.
 	lowered []string
 	// hook, where it is set, is called before each call of the tenant's
-	// plane, with the method.
+	// plane, with the method; and before each `RoleService/Get`, which is
+	// told to it alone (`tracedRoles.Get`).
 	hook func(method string)
 }
 
@@ -365,6 +366,16 @@ type tracedRoles struct {
 
 func (s tracedRoles) Add(ctx context.Context, r *rstr.RoleAddRequest) (*rstr.Role, error) {
 	return traced(s.tr, "RoleService/Add", true, func() (*rstr.Role, error) { return s.RoleServiceServer.Add(ctx, r) })
+}
+
+// Get is told to the hook, as "RoleService/Get", and passed through: not
+// through [trace.call], so a role's read is counted nowhere, meets nobody, and
+// is no call that failed.
+func (s tracedRoles) Get(ctx context.Context, r *rstr.RoleGetRequest) (*rstr.Role, error) {
+	if s.tr.hook != nil {
+		s.tr.hook("RoleService/Get")
+	}
+	return s.RoleServiceServer.Get(ctx, r)
 }
 
 func (s tracedRoles) Patch(ctx context.Context, r *rstr.RolePatchRequest) (*rstr.Role, error) {
@@ -963,6 +974,73 @@ func TestAPersonOfTheAppsNameWhoAppearsBeforeTheHoldersAddRefusesTheInstallAndIs
 	x.NoError(err)
 	x.NotContains(got.GetLabels(), rstr.LabelApp)
 	x.NotContains(got.GetLabels(), rstr.LabelAppRelease)
+}
+
+// TestAnInstallMadeWholeBetweenAnothersReadingOfTheHolderAndOfItsRolesDoesNotRefuseItTheAppsOwnRole:
+// an install reads that nobody is called as the app, and before it reads the
+// roles another install of the same document is made whole. The roles it then
+// finds are the app's, of a holder it read as not there: what it read has
+// moved, and it starts again, rather than refusing the app its own role as
+// one that is not the app's. Both answer, what is left is what one leaves, and
+// the record was never written lower than it stood.
+func TestAnInstallMadeWholeBetweenAnothersReadingOfTheHolderAndOfItsRolesDoesNotRefuseItTheAppsOwnRole(t *testing.T) {
+	x := require.New(t)
+
+	ref, _ := soleInstall(t)
+	ref.alone(t, twoDocument(2))
+	want := leftOf(t, ref.own)
+
+	p, tr := soleInstall(t)
+	ran := false
+	var beside error
+	tr.hook = func(method string) {
+		// The first role read is the reading's first after the holder's;
+		// the install run here hears its own calls, and is let through.
+		if method != "RoleService/Get" || ran {
+			return
+		}
+		ran = true
+		_, beside = p.install[0](context.WithoutCancel(t.Context()), twoDocument(2))
+	}
+	_, err := p.once(t.Context(), twoDocument(2))
+	x.True(ran, "no install was made beside it")
+	x.NoError(beside, "the install made whole beside it")
+	x.NoError(err, "the install whose reading it moved")
+	x.Equal("as one leaves", diffLeft(want, leftOf(t, p.own)))
+	x.Empty(tr.lowered, "the record was written lower than it stood")
+}
+
+// TestARoleOfAShippedNameThatIsNotTheAppsIsRefusedAtTheFirstAttempt: a role
+// of roster's own called as the document's first shipped role, in a tenant the
+// app was never in. The holder is as the install read it -- nobody -- so the
+// role is somebody else's, and the install is refused in the words it always
+// was, at its first attempt: the holder read again on the way to the refusal
+// is no sign, and it does not start again.
+func TestARoleOfAShippedNameThatIsNotTheAppsIsRefusedAtTheFirstAttempt(t *testing.T) {
+	x := require.New(t)
+
+	p, tr := soleInstall(t)
+	in := twoDocument(2)
+	first := slices.Sorted(maps.Keys(twoReleases[0].Roles))[0]
+	_, err := p.own.Role().Add(t.Context(), rstr.RoleAddRequest_builder{
+		Tenant:  rstr.TenantRef_builder{Alias: proto.String(twoTenant)}.Build(),
+		Alias:   first,
+		Methods: []string{rstr.MeService_Get_FullMethodName},
+	}.Build())
+	x.NoError(err)
+
+	// One attempt reads three roles by their names -- the app's, roster's for
+	// an app, the app's own -- none there, then the shipped role by its name
+	// and whole: five. A second attempt would read them again.
+	reads := 0
+	tr.hook = func(method string) {
+		if method == "RoleService/Get" {
+			reads++
+		}
+	}
+	_, err = p.once(t.Context(), in)
+	x.EqualError(err, fmt.Sprintf("%s already has a role %s, and it is not @%s/%s's", twoTenant, first, twoTenant, twoApp))
+	x.Equal(5, reads, "one attempt reads a role five times here: ten is a second attempt, and another number is a reading that changed")
 }
 
 // TestAnInstallWhoseRecordIsMovedUnderItAtEveryAttemptIsAbortedAfterEightHavingLoweredNothing:
