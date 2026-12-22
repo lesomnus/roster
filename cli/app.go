@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"slices"
 	"strings"
@@ -82,7 +83,9 @@ func NewCmdApp(c *cmd.Config) *xli.Command {
 // # Or from the app's document, release by release
 //
 // `--file` is the app's document ([AppDocument]) in place of `--allow` and
-// `--serves`, and it is the one way a role is ever widened by this command:
+// `--serves` -- a path, or `-` for standard input, which a roster in a
+// container is handed through `docker compose exec -T` or `kubectl exec -i`
+// -- and it is the one way a role is ever widened by this command:
 // the tenant records the last release of the document applied, and a second
 // run gives each role what the releases after that one added, and nothing
 // else (`appreleases.go`). The flags' way records nothing, and is as it was.
@@ -101,7 +104,7 @@ func newCmdAppInstall(c *cmd.Config) *xli.Command {
 			&flg.Strings{Name: "serves", Brief: "the app's own methods, as patterns: a role of the app's, held by it and by whoever --administer names"},
 			&flg.Strings{Name: "administer", Brief: "people of the tenant, by alias, who administer the app: what --serves names, and roster's verbs for the app; repeat it, or comma separate"},
 			&flg.Switch{Name: "adopt", Brief: "use a holder of the app's name that already holds roles, keys or a way to sign in, with all of it"},
-			&flg.String{Name: "file", Brief: "the app's document -- kind: App, its name, and what each release added -- in place of --allow and --serves"},
+			&flg.String{Name: "file", Brief: "the app's document -- kind: App, its name, and what each release added -- in place of --allow and --serves; - is standard input"},
 			&flg.Int{Name: "from", Brief: "with --file, for a tenant the app was installed in before a release was recorded: the release it has had"},
 			&flg.Switch{Name: "dry-run", Brief: "with --file, say everything it would write, and write nothing"},
 		},
@@ -119,7 +122,7 @@ func newCmdAppInstall(c *cmd.Config) *xli.Command {
 			if p, _ := flg.Find[string](cl, "file"); p != "" {
 				// Read whole, and refused with the file, the line and the
 				// column, before anything is opened.
-				d, err := ReadAppDocument(p)
+				d, err := readFileFlag(cl, p)
 				if err != nil {
 					return invocation(err)
 				}
@@ -157,6 +160,35 @@ func newCmdAppInstall(c *cmd.Config) *xli.Command {
 			return nil
 		}),
 	}
+}
+
+// documentMost is the most of standard input `--file -` reads.
+const documentMost = 1 << 20
+
+// readFileFlag is `--file`'s document: the file at `p`, or standard input
+// where `p` is `-` (#791), each refused as `--file: stdin:LINE:COLUMN: ...`
+// where a file's refusal names its path. Nothing after this reads standard
+// input, so what is read is not handed back to the command's reader as
+// `tenantNamed` hands it back for the handler after it.
+//
+// More than [documentMost] is refused, not cut: YAML cut at a line can read
+// as a shorter document -- fewer releases, a role with fewer methods -- and
+// an install of part of a document records a release the tenant did not have.
+// One byte past the bound is read to know.
+func readFileFlag(cl *xli.Command, p string) (*AppDocument, error) {
+	if p != "-" {
+		return ReadAppDocument(p)
+	}
+
+	b, err := io.ReadAll(io.LimitReader(cl, documentMost+1))
+	if err != nil {
+		return nil, fmt.Errorf("--file: stdin: %w", err)
+	}
+	if len(b) > documentMost {
+		return nil, errors.New("--file: stdin: more than 1 MiB, and an app's document is read whole or not at all")
+	}
+
+	return parseAppDocument("--file", "stdin", b)
 }
 
 // AppInstall is what `roster app install` is told, by the names of its

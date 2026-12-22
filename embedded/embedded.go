@@ -80,6 +80,14 @@
 // generated with payday <the app's>`. So the app moves its payday with its
 // roster, and [Open] answers that sentence otherwise.
 //
+// # An app's document, once
+//
+// An app embeds its one document (`go:embed`) and hands the same bytes to the
+// roster in its process -- [ParseDocument], then [Roster.Install] -- and to its
+// guide for an operator, who gives it to `roster app install --file` (#790).
+// The process does not have the file where it runs; it has the bytes, read as
+// strictly as the file is.
+//
 // # What is not here
 //
 // An adoption of people an app kept before (`Own` and `Forget` are what one is
@@ -283,6 +291,14 @@ type Release = cli.AppRelease
 // `roster app install --file` reads it (`cli.ReadAppDocument`).
 func ReadDocument(path string) (*Document, error) {
 	return cli.ReadAppDocument(path)
+}
+
+// ParseDocument reads a [Document] from the bytes `b`, as [ReadDocument]
+// reads a file's (`cli.ParseAppDocument`), each refusal naming `name` where
+// [ReadDocument]'s names the path: `NAME:LINE:COLUMN: key: why`. With `name`
+// empty a refusal begins at the line and the column.
+func ParseDocument(name string, b []byte) (*Document, error) {
+	return cli.ParseAppDocument(name, b)
 }
 
 // Install is `roster app install` (`cli.InstallApp`): the app's holder in a
