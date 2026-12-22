@@ -1158,8 +1158,9 @@ to tell:
 references to files, its variants (128 pixels a side, then 512), and the
 bytes are `HolderService/Portrait`, a method of its own, which the app's role
 names beside `HolderService/Get` where the app draws faces (`standing.Methods`
-has both). A page of the app draws one from what `Portrait` answers -- the JPEG
-and its digest, which is the row's, so an app keeps a picture by digest and asks
+has both). A page of the app draws one from what `Portrait` answers -- the
+image, of the type its `media_type` says (a WebP, or a JPEG an earlier build
+kept), and its digest, which is the row's, so an app keeps a picture by digest and asks
 again only when the row's digest moves. `/portraits/{holder}/{size}` on a
 listener of roster's is the same call for a browser, and answers to the cookie
 of somebody signed in at roster, which an app's own page does not hold

@@ -40,12 +40,38 @@ func seen(m image.Image) [4]color.Color {
 	return [4]color.Color{m.At(w/4, h/4), m.At(3*w/4, h/4), m.At(w/4, 3*h/4), m.At(3*w/4, 3*h/4)}
 }
 
-// originalRead is an original read back the way a browser reads it: an
-// image of the type it says, of the size it says.
+// originalRead is an original read back as its pixels are stored: an image
+// of the type it says, of the size it says -- which is the size it is seen
+// at, and the size stored where it carries no turn.
 func originalRead(t *testing.T, o portrait.Original) image.Image {
 	t.Helper()
+	x := require.New(t)
 
-	return bannerRead(t, portrait.Banner{Image: o.Image, MediaType: o.MediaType, Width: o.Width, Height: o.Height})
+	m, err := portrait.Read(o.Image, o.MediaType)
+	x.NoError(err, "not the %s it says it is", o.MediaType)
+	w, h := o.Width, o.Height
+	if portrait.Orientation(o.Image) >= 5 {
+		w, h = h, w
+	}
+	x.Equal(image.Rect(0, 0, w, h), m.Bounds())
+
+	return m
+}
+
+// samePixels is that `got` is `want`, pixel for pixel.
+func samePixels(t *testing.T, want, got image.Image) {
+	t.Helper()
+	require.Equal(t, want.Bounds(), got.Bounds())
+	r := want.Bounds()
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			w := color.NRGBA64Model.Convert(want.At(x, y))
+			g := color.NRGBA64Model.Convert(got.At(x, y))
+			if w != g {
+				require.Failf(t, "the pixels kept are not the pixels sent", "at (%d, %d): %v, and %v was sent", x, y, g, w)
+			}
+		}
+	}
 }
 
 // near4 is `near` for each of four.
@@ -137,8 +163,8 @@ func TestAPortraitWithNoCropIsTheCentredSquareAndSaysSo(t *testing.T) {
 // turned θ clockwise. An image in four colours turned a quarter, a half and
 // three quarters is each of those turns of it, as a banner and as a
 // portrait; turned 45 degrees, the corners of the frame show nothing of it,
-// which a banner keeps transparent and a portrait draws white. A rotation is
-// taken modulo 360.
+// which a banner and a portrait keep transparent. A rotation is taken modulo
+// 360.
 func TestATurnIsClockwiseAsImageProtoWritesIt(t *testing.T) {
 	r, g, b, y := orientRed, orientGreen, orientBlue, orientYellow
 	img := encoded(t, quarters(200, 200))
@@ -172,7 +198,7 @@ func TestATurnIsClockwiseAsImageProtoWritesIt(t *testing.T) {
 		x := require.New(t)
 		v, err := portrait.RenderBannerCrop(t.Context(), img, crop(0, 0, 0, 0, 45))
 		x.NoError(err)
-		x.Equal(portrait.BannerPNG, v.MediaType)
+		x.Equal(portrait.WebP, v.MediaType)
 		got := bannerRead(t, v)
 		for _, at := range []image.Point{{0, 0}, {199, 0}, {0, 199}, {199, 199}} {
 			x.Equal(uint8(0), color.NRGBAModel.Convert(got.At(at.X, at.Y)).(color.NRGBA).A, "the corner at %v of a banner turned 45 shows something", at)
@@ -185,8 +211,8 @@ func TestATurnIsClockwiseAsImageProtoWritesIt(t *testing.T) {
 		p, err := portrait.RenderCrop(t.Context(), img, crop(0, 0, 0, 0, 45))
 		x.NoError(err)
 		m := decoded(t, p.Large)
-		for _, at := range []image.Point{{1, 1}, {198, 1}, {1, 198}, {198, 198}} {
-			near(t, color.White, m.At(at.X, at.Y))
+		for _, at := range []image.Point{{0, 0}, {199, 0}, {0, 199}, {199, 199}} {
+			x.Equal(uint8(0), alphaAt(m, at.X, at.Y), "the corner at %v of a portrait turned 45 shows something", at)
 		}
 		near(t, r, m.At(100, 40))
 	})
@@ -280,22 +306,19 @@ func noise(t *testing.T, side int, clear bool) []byte {
 	return encoded(t, m)
 }
 
-// TestAnOriginalOverAMebibyteIsKeptSmallerWithinIt: an original is never
-// refused for its weight. One that would be over [portrait.MaxOriginalFile]
-// as first encoded is made 3/4 as large a side, and again, until it is
-// within, transparent or not; and a crop of its left half is still its left
-// half, of the smaller original.
-func TestAnOriginalOverAMebibyteIsKeptSmallerWithinIt(t *testing.T) {
-	x := require.New(t)
-	x.Equal(1<<20, portrait.MaxOriginalFile)
-
+// TestAnOriginalIsKeptAsItWasHandedOverWhateverItWeighs: an original is
+// the file handed over less what is not the image, at its own size and
+// never refused for its weight, transparent or not -- a PNG of noise at the
+// largest size there is, which was made smaller again and again before it
+// was kept, is kept byte for byte, since nothing in what Go's encoder writes
+// is metadata. And a crop of its left half is its left half.
+func TestAnOriginalIsKeptAsItWasHandedOverWhateverItWeighs(t *testing.T) {
 	for _, c := range []struct {
 		name  string
 		clear bool
-		kind  string
 	}{
-		{"transparent, a PNG", true, portrait.OriginalPNG},
-		{"opaque, a JPEG", false, portrait.OriginalJPEG},
+		{"transparent", true},
+		{"opaque", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			x := require.New(t)
@@ -305,15 +328,14 @@ func TestAnOriginalOverAMebibyteIsKeptSmallerWithinIt(t *testing.T) {
 			v, err := portrait.RenderBannerCrop(t.Context(), b, crop(0, 0, 0.5, 0, 0))
 			x.NoError(err)
 			o := v.Original
-			x.Equal(c.kind, o.MediaType)
-			x.LessOrEqual(len(o.Image), portrait.MaxOriginalFile)
-			x.Less(o.Width, portrait.MaxSide, "kept at the size it was sent, over a mebibyte")
-			x.Equal(o.Width, o.Height, "its shape changed")
-			x.Equal([]int{o.Width, o.Height}, []int{originalRead(t, o).Bounds().Dx(), originalRead(t, o).Bounds().Dy()})
+			x.Equal("image/png", o.MediaType)
+			x.Equal(b, o.Image, "the original is not the file handed over")
+			x.Equal([]int{portrait.MaxSide, portrait.MaxSide}, []int{o.Width, o.Height})
+			x.LessOrEqual(len(v.Image), portrait.MaxBytes)
 
 			// The left half: red, and none of the blue.
 			got := bannerRead(t, v)
-			x.InDelta(float64(o.Width)/2/float64(o.Height), float64(v.Width)/float64(v.Height), 0.01, "the banner is not the shape of the left half of the original kept")
+			x.Equal([]int{256, 512}, []int{v.Width, v.Height}, "the banner is not the left half of the original")
 			for _, at := range []image.Point{{2, 2}, {v.Width - 3, v.Height / 2}, {v.Width / 2, v.Height - 3}} {
 				c := color.NRGBAModel.Convert(got.At(at.X, at.Y)).(color.NRGBA)
 				x.Greater(int(c.R), 0x80, "at %v, %v", at, c)
@@ -322,17 +344,18 @@ func TestAnOriginalOverAMebibyteIsKeptSmallerWithinIt(t *testing.T) {
 
 			p, err := portrait.RenderCrop(t.Context(), b, nil)
 			x.NoError(err)
-			x.Equal(o.Width, p.Original.Width, "a portrait and a banner of one image keep one original")
+			x.Equal(o.Image, p.Original.Image, "a portrait and a banner of one image keep one original")
 		})
 	}
 }
 
-// TestAnOriginalHasItsOrientationInItsPixelsAndNoneOfTheFilesMetadata: a
+// TestAnOriginalKeepsItsOrientationAndNoneOfTheFilesOtherMetadata: a
 // photograph from a phone held upright is stored on its side, with the tag
-// that says so and where it was taken. Its original is upright in its
-// pixels, its sides the way up it is seen, and holds neither: it is encoded
-// again from the pixels, and nothing of the file is carried over.
-func TestAnOriginalHasItsOrientationInItsPixelsAndNoneOfTheFilesMetadata(t *testing.T) {
+// that says so and where it was taken. Its original is the pixels as they
+// were stored, exactly, and the tag, alone: where it was taken is gone. Its
+// sides are the way up it is seen, and what is rendered of it, then and
+// again later from the original alone, is upright.
+func TestAnOriginalKeepsItsOrientationAndNoneOfTheFilesOtherMetadata(t *testing.T) {
 	x := require.New(t)
 	r, g, b, y := orientRed, orientGreen, orientBlue, orientYellow
 
@@ -342,30 +365,32 @@ func TestAnOriginalHasItsOrientationInItsPixelsAndNoneOfTheFilesMetadata(t *test
 	f := exifJPEG(t, m)
 	x.Contains(string(f), "Exif\x00\x00")
 	x.Contains(string(f), gpsMark, "the file to be sent has no location in it")
+	sent, err := jpeg.Decode(bytes.NewReader(f))
+	x.NoError(err)
 
-	for name, o := range map[string]portrait.Original{
-		"a portrait's": func() portrait.Original {
-			p, err := portrait.Render(t.Context(), f)
-			x.NoError(err)
-			return p.Original
-		}(),
-		"a banner's": func() portrait.Original {
-			v, err := portrait.RenderBanner(t.Context(), f)
-			x.NoError(err)
-			return v.Original
-		}(),
-	} {
+	p, err := portrait.Render(t.Context(), f)
+	x.NoError(err)
+	near4(t, [4]color.Color{r, g, b, y}, seen(decoded(t, p.Small)))
+	bv, err := portrait.RenderBanner(t.Context(), f)
+	x.NoError(err)
+	near4(t, [4]color.Color{r, g, b, y}, seen(bannerRead(t, bv)))
+
+	for name, o := range map[string]portrait.Original{"a portrait's": p.Original, "a banner's": bv.Original} {
 		t.Run(name, func(t *testing.T) {
 			x := require.New(t)
+			x.Equal("image/jpeg", o.MediaType)
 			x.Equal([]int{80, 40}, []int{o.Width, o.Height}, "kept at the sides it is stored at, not the ones it is seen at")
-			got := originalRead(t, o)
-			near4(t, [4]color.Color{r, g, b, y}, seen(got))
-
-			x.NotContains(string(o.Image), "Exif", "the original keeps the file's EXIF")
+			x.Equal(6, portrait.Orientation(o.Image), "the original lost the way up it is seen")
 			x.NotContains(string(o.Image), gpsMark, "the original keeps where the photograph was taken")
-			if o.MediaType == portrait.OriginalPNG {
-				x.NotContains(string(o.Image), "eXIf")
-			}
+			samePixels(t, sent, originalRead(t, o))
+
+			again, err := portrait.RenderKept(t.Context(), o.Image, nil)
+			x.NoError(err)
+			near4(t, [4]color.Color{r, g, b, y}, seen(decoded(t, again.Small)))
+			bagain, err := portrait.RenderBannerKept(t.Context(), o.Image, nil)
+			x.NoError(err)
+			x.Equal([]int{80, 40}, []int{bagain.Width, bagain.Height})
+			near4(t, [4]color.Color{r, g, b, y}, seen(bannerRead(t, bagain)))
 		})
 	}
 }
@@ -418,15 +443,15 @@ func exifJPEG(t *testing.T, m image.Image) []byte {
 }
 
 // TestTheCostliestOriginalIsRenderedWithinTheBound: keeping the original
-// costs a render the image drawn upright at its own size, each encoding of
-// it, and each making smaller where an encoding is too heavy; turning it
-// costs the frame it is turned into. None of it takes a render past what
+// costs a render the walk of its file and a copy of what is kept; drawing it
+// upright costs the image at its own size, and turning it the frame it is
+// turned into. None of it takes a render past what
 // [TestTheLargestPictureIsRenderedWithinABound] holds one to, measured as it
-// measures, at 2048 a side and turned 45 degrees: a transparent noise that
-// is kept smaller again and again before it is within a mebibyte; a
-// transparent PNG at sixteen bits a channel; and the costliest image to
-// decode there is, a progressive JPEG, with a tag that has it drawn upright
-// -- each as a portrait and as a banner.
+// measures, at 2048 a side and turned 45 degrees: a transparent noise, the
+// heaviest file there is to keep and to encode; a transparent PNG at sixteen
+// bits a channel; and the costliest image to decode there is, a progressive
+// JPEG, with a tag that has it drawn upright -- each as a portrait and as a
+// banner.
 func TestTheCostliestOriginalIsRenderedWithinTheBound(t *testing.T) {
 	const most = 96 << 20
 
@@ -438,13 +463,10 @@ func TestTheCostliestOriginalIsRenderedWithinTheBound(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		b    []byte
-
-		// The most the original may be a side: kept smaller at least twice.
-		side int
 	}{
-		{"noise, kept smaller again and again", noise(t, portrait.MaxSide, true), portrait.MaxSide * 9 / 16},
-		{"a PNG at sixteen bits a channel", encoded(t, deep), portrait.MaxSide},
-		{"a progressive JPEG on its side", sideways(progressive(portrait.MaxSide, portrait.MaxSide)), portrait.MaxSide},
+		{"noise", noise(t, portrait.MaxSide, true)},
+		{"a PNG at sixteen bits a channel", encoded(t, deep)},
+		{"a progressive JPEG on its side", sideways(progressive(portrait.MaxSide, portrait.MaxSide))},
 	} {
 		for _, kind := range []string{"a portrait", "a banner"} {
 			t.Run(c.name+", "+kind, func(t *testing.T) {
@@ -468,8 +490,8 @@ func TestTheCostliestOriginalIsRenderedWithinTheBound(t *testing.T) {
 				runtime.ReadMemStats(&after)
 
 				x.NoError(err)
-				x.LessOrEqual(o.Width, c.side, "kept smaller fewer times than it proves")
-				x.LessOrEqual(len(o.Image), portrait.MaxOriginalFile)
+				x.Equal(portrait.MaxSide, o.Width)
+				x.LessOrEqual(len(o.Image), len(c.b))
 				spent := after.TotalAlloc - before.TotalAlloc
 				t.Logf("%d MiB to render one image of %d bytes, its original %d a side in %d bytes", spent>>20, len(c.b), o.Width, len(o.Image))
 				x.Less(spent, uint64(most), "%d MiB to render one image of %d bytes", spent>>20, len(c.b))

@@ -5684,8 +5684,9 @@ type HolderFillRequest_builder struct {
 	// with no picture, as the image is.
 	Picture string
 	// The picture itself, as the provider handed it over: JPEG, PNG, GIF or
-	// WebP, rendered as `Portray` renders one and held to what `Portray` holds
-	// one to -- 2 MiB, 2048 pixels a side, a turn to be rendered in.
+	// WebP, kept and rendered as `Portray` keeps and renders one and held to
+	// what `Portray` holds one to -- 2 MiB, 2048 pixels a side, a turn to be
+	// rendered in.
 	Image []byte
 }
 
@@ -5898,19 +5899,21 @@ type HolderPortrayRequest_builder struct {
 	// clears the profile's URL, so it is a write against what the caller read.
 	// One that has moved since is answered `Aborted`, and the caller reads again.
 	DateUpdated *timestamppb.Timestamp
-	// JPEG, PNG, GIF or WebP, at most 2 MiB and 2048 pixels a side. How large
-	// one is, is read from its header, and one larger is refused before any of
-	// it is decoded; a photograph from a camera is made smaller by whoever sends
-	// it. A process renders two images at once: a call beyond those waits its
-	// turn for as long as it lasts, and one that ends waiting is answered as a
-	// call that ran out of time is, not as an image refused. Empty, with no
-	// `crop`, takes their picture away.
+	// JPEG, PNG, GIF or WebP, at most 2 MiB and 2048 pixels a side; of an
+	// animation, a GIF's first frame is drawn, and an animated WebP is not
+	// read. How large one is, is read from its header, and one larger is
+	// refused before any of it is decoded; a photograph from a camera is made
+	// smaller by whoever sends it. A file that cannot be walked to its end is
+	// no image. A process renders two images at once: a call beyond those
+	// waits its turn for as long as it lasts, and one that ends waiting is
+	// answered as a call that ran out of time is, not as an image refused.
+	// Empty, with no `crop`, takes their picture away.
 	Image []byte
 	// What to keep of the image, as payday's `image.proto` writes a crop:
 	// insets from each edge as fractions of the image as it is shown, and a
 	// turn in degrees clockwise about the middle of what they leave. Where the
 	// turned frame reaches past the image there is nothing, which a portrait
-	// draws over white.
+	// keeps as transparency.
 	//
 	// A portrait is square, so what is kept is the largest centred square of
 	// the rectangle this names, and the row says that square
@@ -6094,9 +6097,10 @@ func (x *HolderPortraitResponse) SetDigest(v string) {
 type HolderPortraitResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// The JPEG.
+	// The image.
 	Image []byte
-	// What `image` is: `image/jpeg`.
+	// What `image` is, as the row says: `image/webp`, or `image/jpeg` where a
+	// build before #783 kept it.
 	MediaType string
 	// The digest the row holds for this size, which names these bytes: a page
 	// keeps what it drew by it, and a row whose digest has moved is a picture
@@ -6406,7 +6410,8 @@ type HolderBannerResponse_builder struct {
 
 	// The image.
 	Image []byte
-	// What `image` is: `image/png` or `image/jpeg`.
+	// What `image` is, as the row says: `image/webp`, or `image/png` or
+	// `image/jpeg` where a build before #783 kept it.
 	MediaType string
 	// The digest the row holds, which names these bytes: a page keeps what it
 	// drew by it, and a row whose digest has moved is a banner to fetch again.
@@ -6605,12 +6610,15 @@ type HolderOriginalResponse_builder struct {
 
 	// The image.
 	Image []byte
-	// What `image` is: `image/png` or `image/jpeg`.
+	// What `image` is, as it was handed over: `image/jpeg`, `image/png`,
+	// `image/gif` or `image/webp`. One a build before #783 kept is a PNG or a
+	// JPEG.
 	MediaType string
 	// The digest the row holds for the original, which names these bytes.
 	Digest string
-	// Its size in pixels, as the row says it: the size a crop's fractions are
-	// of.
+	// Its size in pixels, as the row says it: the size it is seen at, upright,
+	// which a crop's fractions are of. A file that carries an orientation tag
+	// is stored at the other two sides where the tag turns it a quarter.
 	Width  uint32
 	Height uint32
 }

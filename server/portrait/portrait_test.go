@@ -39,17 +39,31 @@ func encoded(t *testing.T, m image.Image) []byte {
 	return b.Bytes()
 }
 
-// decoded is a rendition read back the way a browser reads it: a JPEG, of
+// decoded is a rendition read back the way a browser reads it: a WebP, of
 // the size it says.
 func decoded(t *testing.T, v portrait.Rendition) image.Image {
 	t.Helper()
+
+	return webpRead(t, v.Image, v.Side, v.Side)
+}
+
+// webpRead is `b` read back as a WebP `w` by `h`: by `x/image`, in its own
+// colours.
+func webpRead(t *testing.T, b []byte, w, h int) image.Image {
+	t.Helper()
 	x := require.New(t)
 
-	m, err := jpeg.Decode(bytes.NewReader(v.JPEG))
-	x.NoError(err, "not a JPEG")
-	x.Equal(image.Rect(0, 0, v.Side, v.Side), m.Bounds())
+	x.True(len(b) >= 12 && string(b[:4]) == "RIFF" && string(b[8:12]) == "WEBP", "not a WebP")
+	m, err := portrait.Read(b, portrait.WebP)
+	x.NoError(err, "a WebP x/image cannot read")
+	x.Equal(image.Rect(0, 0, w, h), m.Bounds())
 
 	return m
+}
+
+// alphaAt is the transparency of `m` at (x, y).
+func alphaAt(m image.Image, x, y int) uint8 {
+	return color.NRGBAModel.Convert(m.At(x, y)).(color.NRGBA).A
 }
 
 func near(t *testing.T, want, got color.Color) {
@@ -61,10 +75,20 @@ func near(t *testing.T, want, got color.Color) {
 	}
 }
 
+// webpOf is `m` as a WebP roster wrote: its banner, at the size it is.
+func webpOf(t *testing.T, m image.Image) []byte {
+	t.Helper()
+	v, err := portrait.RenderBanner(t.Context(), encoded(t, m))
+	require.NoError(t, err)
+	require.Equal(t, portrait.WebP, v.MediaType)
+
+	return v.Image
+}
+
 // sizes is the sides of a portrait's two renditions, small first.
 func sizes(p portrait.Portrait) []int { return []int{p.Small.Side, p.Large.Side} }
 
-// An image is kept at two sizes, each one a JPEG of exactly the size it says
+// An image is kept at two sizes, each one a WebP of exactly the size it says
 // -- which is what a page puts in `src` without looking.
 func TestAnImageIsKeptAtBothSizes(t *testing.T) {
 	x := require.New(t)
@@ -103,7 +127,7 @@ func TestASmallImageIsNotEnlarged(t *testing.T) {
 		decoded(t, p.Small)
 		decoded(t, p.Large)
 		if c.side <= portrait.Small {
-			x.Equal(p.Small.JPEG, p.Large.JPEG, "%d pixels a side is one rendition, and was two", c.side)
+			x.Equal(p.Small.Image, p.Large.Image, "%d pixels a side is one rendition, and was two", c.side)
 		}
 	}
 }
@@ -134,18 +158,41 @@ func TestTheMiddleIsKept(t *testing.T) {
 	}
 }
 
-// JPEG has no transparency, and a transparent pixel encoded as it is comes out
-// black -- so what is under a picture with a clear background is white.
-func TestWhatIsTransparentIsWhite(t *testing.T) {
+// TestAPortraitKeepsItsTransparency: it is drawn over nothing, so what is
+// clear stays clear and what is half transparent stays so, of the colour it
+// was, at both sizes -- a face cut out on a page's own ground. (It was drawn
+// over white, as a JPEG.)
+func TestAPortraitKeepsItsTransparency(t *testing.T) {
 	x := require.New(t)
 
-	p, err := portrait.Render(t.Context(), encoded(t, paint(64, 64, func(int, int) color.Color { return color.NRGBA{} })))
+	m := paint(600, 600, func(x, _ int) color.Color {
+		switch {
+		case x < 200:
+			return color.NRGBA{}
+		case x < 400:
+			return color.NRGBA{200, 40, 40, 128}
+		default:
+			return color.NRGBA{30, 90, 200, 255}
+		}
+	})
+	p, err := portrait.Render(t.Context(), encoded(t, m))
 	x.NoError(err)
-	near(t, color.White, decoded(t, p.Small).At(16, 16))
+	for _, v := range []portrait.Rendition{p.Small, p.Large} {
+		got := decoded(t, v)
+		at := func(f float64) color.NRGBA {
+			return color.NRGBAModel.Convert(got.At(int(f*float64(v.Side)), v.Side/2)).(color.NRGBA)
+		}
+		x.Equal(uint8(0), at(1.0/6).A, "a clear pixel was kept as something at %d", v.Side)
+		half := at(0.5)
+		x.InDelta(128, int(half.A), 2, "a half transparent pixel is %v", half)
+		near(t, color.NRGBA{200, 40, 40, 255}, color.NRGBA{half.R, half.G, half.B, 255})
+		x.Equal(uint8(255), at(5.0/6).A)
+		near(t, color.NRGBA{30, 90, 200, 255}, at(5.0/6))
+	}
 }
 
 // Every format a directory or a person hands over is read, and what is kept is
-// JPEG whichever it was.
+// WebP whichever it was.
 func TestEachFormatIsRead(t *testing.T) {
 	m := paint(80, 80, func(int, int) color.Color { return color.NRGBA{30, 90, 200, 255} })
 
@@ -153,12 +200,12 @@ func TestEachFormatIsRead(t *testing.T) {
 	require.NoError(t, jpeg.Encode(&j, m, nil))
 	require.NoError(t, gif.Encode(&g, m, nil))
 
-	// One pixel of lossy WebP, the probe browsers have been sent for years;
-	// nothing in Go writes WebP, which is why roster does not keep it.
+	// One pixel of lossy WebP, the probe browsers have been sent for years:
+	// a file another writer made.
 	webp, err := base64.StdEncoding.DecodeString("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA")
 	require.NoError(t, err)
 
-	for name, b := range map[string][]byte{"jpeg": j.Bytes(), "png": encoded(t, m), "gif": g.Bytes(), "webp": webp} {
+	for name, b := range map[string][]byte{"jpeg": j.Bytes(), "png": encoded(t, m), "gif": g.Bytes(), "webp": webp, "webp of roster's": webpOf(t, m)} {
 		t.Run(name, func(t *testing.T) {
 			x := require.New(t)
 			p, err := portrait.Render(t.Context(), b)

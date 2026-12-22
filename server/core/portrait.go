@@ -65,17 +65,13 @@ import (
 // left out rather than cut, because a name cut short is a wrong name.
 const maxDisplayName = 256
 
-// What a portrait's file is called, and what it is, on the row.
-const (
-	portraitName = "portrait.jpg"
-	portraitType = "image/jpeg"
-)
+// What a portrait's variant is called on the row: a [portrait.WebP].
+const portraitName = "portrait.webp"
 
-// MaxPortraitFile is the largest file [coreHolder.Portrait] answers. Nothing
-// roster renders is near it -- the 512 of a photograph is tens of kilobytes
-// -- so a file larger than this is not one roster wrote, and is not handed to
-// anybody.
-const MaxPortraitFile = 1 << 20
+// portraitTypes is what a portrait's variant may be, by the type the row
+// says: what roster writes, and the JPEG an earlier build wrote (`edit.go`).
+// [coreHolder.Portrait] answers nothing else.
+var portraitTypes = []string{portrait.WebP, "image/jpeg"}
 
 // Add refuses a picture URL roster would not hand a page.
 //
@@ -458,6 +454,16 @@ func (s coreHolder) Portrait(ctx context.Context, req *app.HolderPortraitRequest
 	digest := held.GetRef().GetDigest()
 	said := []any{slog.String("holder", who.String()), slog.String("digest", digest)}
 
+	// What the row says the file is, which is one of those roster writes or
+	// wrote; anything else is not a file roster wrote, and is not answered.
+	kind := held.GetMediaType()
+	if !slices.Contains(portraitTypes, kind) {
+		log.From(ctx).ErrorContext(ctx, "portrait: the row says the file is of a type roster does not write, and it is not answered",
+			append(said, slog.String("media_type", kind))...)
+
+		return nil, status.Error(codes.Internal, "the picture could not be read")
+	}
+
 	f, size, _, err := s.assets.Open(ctx, tenant, digest)
 	if status.Code(err) == codes.NotFound {
 		// The row refers to a file the store does not have: a database
@@ -473,14 +479,14 @@ func (s coreHolder) Portrait(ctx context.Context, req *app.HolderPortraitRequest
 	}
 	defer f.Close()
 
-	if size > MaxPortraitFile {
+	if size > portrait.MaxBytes {
 		log.From(ctx).ErrorContext(ctx, "portrait: the file is larger than any picture roster renders, and is not answered",
 			append(said, slog.Int64("size", size))...)
 
 		return nil, status.Error(codes.Internal, "the picture could not be read")
 	}
 
-	b, err := io.ReadAll(io.LimitReader(f, MaxPortraitFile+1))
+	b, err := io.ReadAll(io.LimitReader(f, portrait.MaxBytes+1))
 	if err == nil && int64(len(b)) != size {
 		err = io.ErrUnexpectedEOF
 	}
@@ -497,5 +503,5 @@ func (s coreHolder) Portrait(ctx context.Context, req *app.HolderPortraitRequest
 	// it is a read of them, as `Get`'s answer of the same row would be.
 	access.Saw(ctx, access.Subject{Id: who, Tenant: tenant})
 
-	return app.HolderPortraitResponse_builder{Image: b, MediaType: portraitType, Digest: digest}.Build(), nil
+	return app.HolderPortraitResponse_builder{Image: b, MediaType: kind, Digest: digest}.Build(), nil
 }

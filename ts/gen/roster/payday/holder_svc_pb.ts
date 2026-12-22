@@ -1468,8 +1468,9 @@ export type HolderFillRequest = Message<"roster.HolderFillRequest"> & {
 
   /**
    * The picture itself, as the provider handed it over: JPEG, PNG, GIF or
-   * WebP, rendered as `Portray` renders one and held to what `Portray` holds
-   * one to -- 2 MiB, 2048 pixels a side, a turn to be rendered in.
+   * WebP, kept and rendered as `Portray` keeps and renders one and held to
+   * what `Portray` holds one to -- 2 MiB, 2048 pixels a side, a turn to be
+   * rendered in.
    *
    * @generated from field: bytes image = 10 [features.field_presence = IMPLICIT];
    */
@@ -1530,13 +1531,15 @@ export type HolderPortrayRequest = Message<"roster.HolderPortrayRequest"> & {
   dateUpdated?: Timestamp | undefined;
 
   /**
-   * JPEG, PNG, GIF or WebP, at most 2 MiB and 2048 pixels a side. How large
-   * one is, is read from its header, and one larger is refused before any of
-   * it is decoded; a photograph from a camera is made smaller by whoever sends
-   * it. A process renders two images at once: a call beyond those waits its
-   * turn for as long as it lasts, and one that ends waiting is answered as a
-   * call that ran out of time is, not as an image refused. Empty, with no
-   * `crop`, takes their picture away.
+   * JPEG, PNG, GIF or WebP, at most 2 MiB and 2048 pixels a side; of an
+   * animation, a GIF's first frame is drawn, and an animated WebP is not
+   * read. How large one is, is read from its header, and one larger is
+   * refused before any of it is decoded; a photograph from a camera is made
+   * smaller by whoever sends it. A file that cannot be walked to its end is
+   * no image. A process renders two images at once: a call beyond those
+   * waits its turn for as long as it lasts, and one that ends waiting is
+   * answered as a call that ran out of time is, not as an image refused.
+   * Empty, with no `crop`, takes their picture away.
    *
    * @generated from field: bytes image = 8 [features.field_presence = IMPLICIT];
    */
@@ -1547,7 +1550,7 @@ export type HolderPortrayRequest = Message<"roster.HolderPortrayRequest"> & {
    * insets from each edge as fractions of the image as it is shown, and a
    * turn in degrees clockwise about the middle of what they leave. Where the
    * turned frame reaches past the image there is nothing, which a portrait
-   * draws over white.
+   * keeps as transparency.
    *
    * A portrait is square, so what is kept is the largest centred square of
    * the rectangle this names, and the row says that square
@@ -1603,14 +1606,15 @@ export const HolderPortraitRequestSchema: GenMessage<HolderPortraitRequest> = /*
  */
 export type HolderPortraitResponse = Message<"roster.HolderPortraitResponse"> & {
   /**
-   * The JPEG.
+   * The image.
    *
    * @generated from field: bytes image = 1 [features.field_presence = IMPLICIT];
    */
   image: Uint8Array;
 
   /**
-   * What `image` is: `image/jpeg`.
+   * What `image` is, as the row says: `image/webp`, or `image/jpeg` where a
+   * build before #783 kept it.
    *
    * @generated from field: string media_type = 2 [features.field_presence = IMPLICIT];
    */
@@ -1711,7 +1715,8 @@ export type HolderBannerResponse = Message<"roster.HolderBannerResponse"> & {
   image: Uint8Array;
 
   /**
-   * What `image` is: `image/png` or `image/jpeg`.
+   * What `image` is, as the row says: `image/webp`, or `image/png` or
+   * `image/jpeg` where a build before #783 kept it.
    *
    * @generated from field: string media_type = 2 [features.field_presence = IMPLICIT];
    */
@@ -1769,7 +1774,9 @@ export type HolderOriginalResponse = Message<"roster.HolderOriginalResponse"> & 
   image: Uint8Array;
 
   /**
-   * What `image` is: `image/png` or `image/jpeg`.
+   * What `image` is, as it was handed over: `image/jpeg`, `image/png`,
+   * `image/gif` or `image/webp`. One a build before #783 kept is a PNG or a
+   * JPEG.
    *
    * @generated from field: string media_type = 2 [features.field_presence = IMPLICIT];
    */
@@ -1783,8 +1790,9 @@ export type HolderOriginalResponse = Message<"roster.HolderOriginalResponse"> & 
   digest: string;
 
   /**
-   * Its size in pixels, as the row says it: the size a crop's fractions are
-   * of.
+   * Its size in pixels, as the row says it: the size it is seen at, upright,
+   * which a crop's fractions are of. A file that carries an orientation tag
+   * is stored at the other two sides where the tag turns it a quarter.
    *
    * @generated from field: uint32 width = 4 [features.field_presence = IMPLICIT];
    */
@@ -2510,10 +2518,11 @@ export const HolderService: GenService<{
    *
    * # What it keeps
    *
-   * The image it is handed as the original, and the square it renders of it
-   * with the crop that square is, at its two sizes (`Holder.portrait`). Sent
-   * a `crop` and no image, it renders that crop of the original the row
-   * has.
+   * The image it is handed as the original -- the file as it came, less what
+   * says nothing of the image, its orientation tag kept alone -- and the
+   * square it renders of what was kept, with the crop that square is, at its
+   * two sizes, each a WebP with its transparency (`Holder.portrait`). Sent a
+   * `crop` and no image, it renders that crop of the original the row has.
    *
    * @generated from rpc roster.HolderService.Portray
    */
@@ -2523,8 +2532,9 @@ export const HolderService: GenService<{
     output: typeof HolderSchema;
   },
   /**
-   * Portrait answers somebody's picture: the JPEG of the size asked for,
-   * roster's own rendering of it.
+   * Portrait answers somebody's picture at the size asked for, roster's own
+   * rendering of it: a WebP, or the JPEG a build before #783 kept, as the
+   * row says it is.
    *
    * # Why it is not `Get`
    *
@@ -2575,15 +2585,14 @@ export const HolderService: GenService<{
    * same turns. What is kept is not cropped unless a `crop` is sent: it, or
    * the rectangle the crop names, is made to fit within 1536
    * pixels across and 512 down, its shape kept, and one that already fits is
-   * kept at its own size. An image with any transparency is kept as a PNG; one
-   * with none as a PNG where that is no more than 256 KiB, and as a JPEG
-   * otherwise. Nothing kept is over 1 MiB, and an image whose transparency
-   * would make it more is refused, saying so. An empty image takes the banner
-   * away. Written under the version the caller read, as `Portray` is.
+   * kept at its own size, as one WebP with its transparency, whatever it is
+   * of; nothing kept is refused for its weight. An empty image takes the
+   * banner away. Written under the version the caller read, as `Portray` is.
    *
-   * The image handed over is kept as the original, and what is rendered is
-   * of the crop sent, or of the whole image (`Holder.banner`). Sent a `crop`
-   * and no image, it renders that crop of the original the row has.
+   * The image handed over is kept as the original, as `Portray` keeps one,
+   * and what is rendered is of what was kept, of the crop sent or of the
+   * whole image (`Holder.banner`). Sent a `crop` and no image, it renders
+   * that crop of the original the row has.
    *
    * @generated from rpc roster.HolderService.ChangeBanner
    */
@@ -2593,7 +2602,9 @@ export const HolderService: GenService<{
     output: typeof HolderSchema;
   },
   /**
-   * Banner answers somebody's banner: the image roster kept, and what it is.
+   * Banner answers somebody's banner: the image roster kept, and what it is
+   * -- a WebP, or the PNG or the JPEG a build before #783 kept, as the row
+   * says.
    *
    * # Why it is not `Get`, nor `Portrait`
    *
@@ -2622,7 +2633,9 @@ export const HolderService: GenService<{
   /**
    * Original answers the image one of somebody's pictures was made from: the
    * original `Portray` or `ChangeBanner` kept (`Holder.portrait`,
-   * `banner`), so that an editor opens it where the last edit left it.
+   * `banner`), so that an editor opens it where the last edit left it: the
+   * file as it was handed over, less what says nothing of the image, of the
+   * type it came as.
    *
    * # Why it is not `Portrait` nor `Banner`
    *

@@ -54,11 +54,29 @@ import (
 // longer does is erased once the write is done ([coreHolder.letGo]) -- an
 // original a new crop keeps is still referred to, and stays -- and what a write that failed claimed is erased
 // ([coreHolder.unwritten]), which is never an original the row already had.
+//
+// # What each file is
+//
+// The original is the file handed over less what is not the image
+// (`server/portrait`'s `strip.go`), of the type it came as, and every
+// variant is a WebP (#783). A row an earlier build wrote -- JPEG variants, a
+// banner's PNG, an original encoded again as a PNG or a JPEG -- is answered
+// as what it is, by the type the row says, and nothing of it is rewritten; a
+// new crop of such an original renders WebP from it and writes the original
+// back as it was. A type that is on no list below is not a file roster
+// wrote: said at ERROR and answered `Internal`.
+//
+// And whatever it is, a file is answered only within [portrait.MaxBytes],
+// which no file roster writes passes: an original is never heavier than the
+// image it was made from, and the heaviest variant is well within it.
 
-// What an original's file is called on the row, by what it is.
+// What an original's file is called on the row, by what it is: every type
+// `Original` answers.
 var originalNames = map[string]string{
-	portrait.OriginalPNG:  "original.png",
-	portrait.OriginalJPEG: "original.jpg",
+	"image/jpeg":  "original.jpg",
+	"image/png":   "original.png",
+	"image/gif":   "original.gif",
+	portrait.WebP: "original.webp",
 }
 
 // errNoOriginal is a new crop asked of a picture with no original to crop.
@@ -179,12 +197,12 @@ func (s coreHolder) portraitEdit(ctx context.Context, v *app.Holder, p portrait.
 	}
 
 	sizes := []portrait.Rendition{p.Small}
-	if !bytes.Equal(p.Small.JPEG, p.Large.JPEG) {
+	if !bytes.Equal(p.Small.Image, p.Large.Image) {
 		sizes = append(sizes, p.Large)
 	}
 	var variants []*pdpb.Image
 	for _, r := range sizes {
-		a, err := u.put(ctx, r.JPEG, portraitName, portraitType)
+		a, err := u.put(ctx, r.Image, portraitName, portrait.WebP)
 		if err != nil {
 			return nil, err
 		}
@@ -205,7 +223,7 @@ func (s coreHolder) bannerEdit(ctx context.Context, v *app.Holder, b portrait.Ba
 	if err != nil {
 		return nil, err
 	}
-	a, err := u.put(ctx, b.Image, bannerNames[b.MediaType], b.MediaType)
+	a, err := u.put(ctx, b.Image, bannerName, b.MediaType)
 	if err != nil {
 		return nil, err
 	}
@@ -256,11 +274,11 @@ func (s coreHolder) originalOf(ctx context.Context, v *app.Holder, of picture, h
 var errGone = errors.New("the store does not have the file")
 
 // read is the original `held` of `v`, whose picture `of` it is, read whole
-// out of their tenant in this plane's store, within
-// [portrait.MaxOriginalFile]: [errGone], said at WARN, where the store does
-// not have it -- a database restored without its files, or an erase that
-// took what it should not have -- and `Internal`, said at ERROR, where it is
-// larger than any original roster keeps or cannot be read.
+// out of their tenant in this plane's store, within [portrait.MaxBytes]:
+// [errGone], said at WARN, where the store does not have it -- a database
+// restored without its files, or an erase that took what it should not have
+// -- and `Internal`, said at ERROR, where it is larger than any original
+// roster keeps or cannot be read.
 func (s coreHolder) read(ctx context.Context, v *app.Holder, of picture, held *pdpb.Asset) ([]byte, error) {
 	if s.assets == nil {
 		return nil, errNoFiles
@@ -287,14 +305,14 @@ func (s coreHolder) read(ctx context.Context, v *app.Holder, of picture, held *p
 	}
 	defer f.Close()
 
-	if size > portrait.MaxOriginalFile {
+	if size > portrait.MaxBytes {
 		log.From(ctx).ErrorContext(ctx, string(of)+": the original is larger than any roster keeps, and is not read",
 			append(said, slog.Int64("size", size))...)
 
 		return nil, status.Error(codes.Internal, "the original could not be read")
 	}
 
-	b, err := io.ReadAll(io.LimitReader(f, portrait.MaxOriginalFile+1))
+	b, err := io.ReadAll(io.LimitReader(f, portrait.MaxBytes+1))
 	if err == nil && int64(len(b)) != size {
 		err = io.ErrUnexpectedEOF
 	}
@@ -354,8 +372,9 @@ func (s coreHolder) Original(ctx context.Context, req *app.HolderOriginalRequest
 		return nil, status.Error(codes.NotFound, "they have no original of it")
 	}
 
-	// What the row says the file is, which is one of the two roster writes;
-	// anything else is not a file roster wrote, and is not answered.
+	// What the row says the file is, which is one of the four roster keeps
+	// (`originalNames`); anything else is not a file roster wrote, and is not
+	// answered.
 	kind := o.GetFile().GetMediaType()
 	if _, ok := originalNames[kind]; !ok {
 		log.From(ctx).ErrorContext(ctx, string(of)+": the row says the original is of a type roster does not write, and it is not answered",

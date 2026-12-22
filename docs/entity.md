@@ -175,11 +175,12 @@ answered with what it said.
 
 And a picture, in two forms. `profile.picture` says where one is, and
 `portrait` is roster's own copy, a `payday.EditableImage`: the **original**
-roster was handed, upright and within 1 MiB, the **crop** it rendered of it,
-and the **variants** it rendered, squares at 128 and 512 pixels a side,
-ascending (or one, where the image's own side is 128 or less), JPEG, the way up
-its orientation tag says a photograph is seen -- from whatever image `Portray`
-or `Fill` is handed. The row carries no image: each is a file in the plane's
+roster was handed, the file as it came less what says nothing of the image
+(its orientation tag kept alone, #783), the **crop** it rendered of it, and
+the **variants** it rendered, squares at 128 and 512 pixels a side, ascending
+(or one, where the image's own side is 128 or less), WebP with its
+transparency, the way up its orientation tag says a photograph is seen -- from
+whatever image `Portray` or `Fill` is handed. The row carries no image: each is a file in the plane's
 file store, which the row refers to by digest, with its width and height. The bytes are read by `HolderService/Portrait`, a method
 of its own, so seeing somebody's face is granted apart from reading their row
 -- [permissions.md](usage/permissions.md) -- and a browser reads them at
@@ -188,8 +189,8 @@ that call over HTTP ([operating.md](operating.md) § *Pictures*).
 
 And a second picture, a wide one: `banner`, an edit as the portrait is, whose
 one variant roster renders from whatever image `ChangeBanner` is handed, not cropped unless a crop is sent,
-made to fit within 1536 by 512, a PNG where it has transparency or is a drawing and a JPEG where
-it is a photograph. What a person's page draws across its head, and what an
+made to fit within 1536 by 512, one WebP with its transparency, whatever it
+is of. What a person's page draws across its head, and what an
 app is drawn as where its name is lettered with its mark; the same field
 whoever the holder is. Read by `HolderService/Banner`, and at
 `/banners/{holder}` (#769).

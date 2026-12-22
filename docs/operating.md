@@ -1961,7 +1961,7 @@ other:
 ### Pictures
 
 A person's picture is kept twice, at 128 and at 512 pixels a side (or the
-image's own side where it is smaller), as JPEGs roster renders from what it is
+image's own side where it is smaller), as WebPs roster renders from what it is
 handed -- by the person (`HolderService.Portray`), an administrator, or a front
 door filling a blank (below) -- beside the image it was made from. The row
 carries no image: `portrait` is an edit whose variants refer to the two files
@@ -1996,8 +1996,9 @@ own chain: its limiter counts it, the access record has it, and the policy is
 asked it. A browser sends no `payday-identity` with an
 image, and a session with none is served as its cookie's: the picture is
 answered to whoever's cookie the browser holds, which, for a picture of
-somebody else, is right -- it is who is looking. A picture is `image/jpeg`,
-inline, `X-Content-Type-Options: nosniff`, with the digest as its `ETag`; one
+somebody else, is right -- it is who is looking. A picture is `image/webp`
+(or `image/jpeg`, one a build before #783 kept), as the row says, inline,
+`X-Content-Type-Options: nosniff`, with the digest as its `ETag`; one
 asked for at the digest the row holds is `Cache-Control: private,
 max-age=31536000, immutable`, so a page of a hundred people is fetched once a
 browser, and one asked for otherwise is `private, no-cache`. The admin console's
@@ -2037,16 +2038,11 @@ edit as the portrait is (below):
   fit each side, as it is seen once its orientation tag is honoured -- and one
   that already fits is kept at its own size. Sent with a crop (below), it is
   the rectangle the crop keeps, made to fit the same way.
-- **A PNG or a JPEG**, decided on the image at the size it is kept. With any
-  transparency, a PNG, its transparency kept as it was; over 1 MiB that way,
-  it is refused, `InvalidArgument`, saying what it weighs and to send it
-  smaller or without transparency. It is made from the original roster keeps
-  (below), which is within 1 MiB, so it is a crop -- a turn's transparent
-  corners -- that comes to that. With none, a PNG where that is no more than
-  256 KiB -- a drawing, a logo and its lettering -- and a JPEG at 80
-  otherwise -- a photograph. Nothing kept is over 1 MiB.
+- **One WebP**, lossy at 90 with its transparency kept, whatever it is of: a
+  logo and its lettering on nothing, 1536 by 512, is about 10 KB, a
+  photograph about 20 KB. Nothing is refused for its weight.
 
-It is `banner.png` or `banner.jpg` in the same store, under the row's tenant,
+It is `banner.webp` in the same store, under the row's tenant,
 the first of `banner`'s variants, and read by a method of its own, `HolderService/Banner`, asked by its own name:
 **a role that names `HolderService/Portrait` shows no banner until it names
 `HolderService/Banner` too**; `HolderService/*` has both, and everybody may
@@ -2063,8 +2059,9 @@ GET /banners/{holder}?v={digest}
 ```
 
 answered as a portrait is -- the chain, the access record, the `ETag`, `v` and
-the cache, `HEAD` and 304 -- as `image/png` or `image/jpeg`, as the method
-said. A console's build may not have a `banners` of its own either. A banner
+the cache, `HEAD` and 304 -- as `image/webp`, or the `image/png` or
+`image/jpeg` a build before #783 kept, as the method said. A console's build
+may not have a `banners` of its own either. A banner
 replaced or taken away is erased where it is written, as a picture is, and a
 write refused lets go what it claimed; `ChangeBanner` touches neither the
 portrait nor `profile.picture`, and neither `Portray` nor `Update` touches the
@@ -2075,18 +2072,54 @@ are each a `payday.EditableImage` ([entity.md](entity.md)): the **original** ros
 rendered of it, and the **variants** it rendered -- the portrait's two sizes,
 the banner's one -- each a file and its width and height. The crop is what
 roster rendered, so a page that offers to crop again starts where the
-picture is. The original is the image upright, its orientation drawn into its
-pixels and none of the file's metadata kept -- no EXIF, no place it was taken
--- re-encoded as a banner is (a PNG with any transparency, a PNG within
-256 KiB, a JPEG at 80 otherwise) and **at most 1 MiB**: one heavier is made
-smaller, three quarters a side at a time, until it is within it. It is
-`original.png` or `original.jpg` in the same store; a variant that is the same
-bytes is the same file. `Portrait` answers the portrait's first variant at the
-small size and its last at the large; `Banner` the banner's one.
+picture is. **The original is the file as it was handed over, less what is not
+the image** (#783): nothing is decoded and encoded again to keep it, so no
+detail goes and it is never heavier than what was sent. What is taken out is
+what a camera, a phone or an editor writes about the picture:
+
+| | kept | taken out |
+| --- | --- | --- |
+| JPEG | every segment a decoder reads; JFIF; the ICC profile; Adobe's colour marker | EXIF but its orientation, its thumbnail, XMP, IPTC, comments, every other application segment, anything after the end of the image |
+| PNG | the critical chunks; transparency, gamma, chromaticities, sRGB, the ICC profile, colour signalling, significant bits, background, pixel dimensions, palette hints; an animation's frames | text of every kind, the time, EXIF but its orientation, any chunk not on the list, anything after `IEND` |
+| GIF | every frame and its control block; the loop count; an ICC profile | comments, plain text, XMP and every other application block, anything after the trailer |
+| WebP | the image, its alpha, the ICC profile, an animation's chunks | EXIF but its orientation, XMP, any chunk not on the list, anything after the file's own length |
+
+**The orientation is kept, alone.** A phone held upright stores its photograph
+on its side with a tag that says to turn it; where the tag says anything but
+upright, the EXIF block is written again holding that one tag, 26 bytes of it,
+so a crop made again later turns it as the first render did. A file that
+cannot be walked to its end -- a segment past the end, no end of the image --
+is not an image, and is refused as one. What a decoder passes over, this
+passes over and does not keep: in a JPEG, bytes between two segments that
+begin no marker, and `FF 00` outside a scan. A GIF that ends early, or meets
+a block that is none, after at least one whole image is kept as far as its
+last whole block, and nothing is added to it: no trailer, since a decoder and
+a browser read its first frame without one. An animation cut off inside its
+third frame keeps its first two, and a control block with no image after it
+is not kept; one with no whole image is refused. It is `original.jpg`, `original.png`,
+`original.gif` or `original.webp` in the same store, of the type it was sent
+as, and its width and height on the row are the way up it is seen. What is
+drawn is rendered from what is kept, not from what arrived, so the two are of
+one image. An animated GIF is kept whole and drawn as its first frame; an
+animated WebP is not read, as it was not. `Portrait` answers the portrait's
+first variant at the small size and its last at the large; `Banner` the
+banner's one.
+
+**What a build before #783 kept is answered as it is.** Its variants are JPEGs
+over white (`portrait.jpg`) and a banner's PNG or JPEG (`banner.png`,
+`banner.jpg`), and its original a PNG or a JPEG encoded again, upright in its
+pixels; each is answered as the type the row says, and nothing is rewritten or
+migrated. A new crop of such an original renders WebP from it and writes the
+original back as it was. A file the row says is of any other type is not one
+roster wrote: it is said at ERROR and answered `Internal`. Whatever it is, a
+file of a picture is answered only within 2 MiB, which nothing roster writes
+passes: an original is never heavier than what was sent, and the heaviest
+variant there is -- noise, with noise for its transparency, at the banner's
+size -- is 1.44 MB.
 
 `Portray` and `ChangeBanner` each take a `crop` (a `payday.ImageCrop`: the
 fraction cut from each edge, and a turn in degrees clockwise about what the
-four keep; outside the image is transparent, white in a portrait), and a
+four keep; outside the image is transparent), and a
 write goes one of four ways:
 
 | `image` | `crop` | what is written |
@@ -2142,7 +2175,7 @@ draws it filled. Whoever may call `ChangeBanner` is offered *add a banner*,
 or *another* and *take it away*; the page sends the file as it was picked
 where it is within 2048 pixels a side, so its transparency is kept, and one
 larger drawn smaller with nothing under it, as a PNG, or over white as a JPEG
-where that PNG is over 2 MiB.
+where that PNG is over 2 MiB -- as it sends a portrait.
 
 **What a build before #780 kept is not carried.** A deployment's migration
 writes no picture, erases no file and drops no column for it; on the owner's
@@ -2215,13 +2248,14 @@ it is decoded: a front door then keeps the URL alone, where the directory gave o
 a browser can fetch, and a page that takes a camera's photograph makes it smaller
 before it sends it. roster's own do -- the admin console, the user console and the
 account app draw a larger image to 2048 pixels on its longer side, the way up the
-person sees it, and send that. Rendering is the serving process's memory for as long as it
+person sees it, and send that, with nothing under it, as a PNG. Rendering is the serving process's memory for as long as it
 takes -- the image decoded whole -- and what a file weighs says little of that:
-the largest image there is costs up to 85 MiB for a second or two, as twenty-five
-kibibytes of progressive JPEG, turned and cropped, its original kept. So a process renders **two at once**, and a call
+the largest image there is costs up to 94 MiB for half a second or so, as twenty-five
+kibibytes of progressive JPEG, turned and cropped, its original kept and its
+variants encoded as WebP (which is about 5 MiB of that, for the 512). So a process renders **two at once**, and a call
 beyond those waits its turn for as long as the call lasts; one that ends waiting
 is answered as a call that ran out of time is, and the next sign-in, or the next
-try, sends the image again. About 170 MiB is the most pictures take of a process,
+try, sends the image again. About 190 MiB is the most pictures take of a process,
 whoever sends what.
 
 **Entra: the consent before the scope.** A scope added to a connection is asked

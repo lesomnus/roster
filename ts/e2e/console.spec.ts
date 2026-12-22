@@ -555,7 +555,7 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 		await expect.poll(() => drawn(img)).toBeGreaterThan(0)
 		const res = await page.request.get(new URL((await img.getAttribute('src'))!, page.url()).href)
 		expect(res.status()).toBe(200)
-		expect(res.headers()['content-type']).toBe('image/jpeg')
+		expect(res.headers()['content-type']).toBe('image/webp')
 		expect(res.headers()['cache-control']).toBe('private, max-age=31536000, immutable')
 		expect(res.headers()['x-content-type-options']).toBe('nosniff')
 		await profileSection.getByRole('button', { name: 'Remove profile photo' }).click()

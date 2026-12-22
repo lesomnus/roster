@@ -1,14 +1,10 @@
 package portrait
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"image"
-	"image/jpeg"
-	"image/png"
 	"math"
-	"sync"
 
 	"golang.org/x/image/draw"
 	"golang.org/x/image/math/f64"
@@ -26,18 +22,17 @@ import (
 //
 // # The original
 //
-// The image as it is shown: decoded, its orientation applied to its pixels
-// (`orient.go`), and encoded again, so nothing of the file it came in is kept
-// -- a camera's metadata, where a photograph was taken. Encoded by a
-// banner's rule (`banner.go`): a PNG where it has any transparency; with
-// none, a PNG where that is at most [LosslessUnder], and a JPEG otherwise.
+// The file as it was handed over, less what is not the image (`strip.go`):
+// a JPEG, a PNG, a GIF or a WebP, as it came, its orientation tag kept
+// alone. It is never heavier than what was handed over, so it is within
+// [MaxBytes] and needs no bound of its own. What is rendered is rendered
+// from what is kept and not from what arrived, so the original and what is
+// drawn are of one image, and a crop made again later reads the bytes the
+// first render read.
 //
-// It is at most [MaxOriginalFile]. Where its file would be more, it is made
-// 3/4 as large a side and encoded again, and so on until it is within: an
-// original is never refused for its weight, transparent or not, since a
-// smaller original has the same crop -- a crop is fractions of it. What is
-// rendered is rendered from the pixels the original was encoded from, after
-// any making smaller, so the original and what is drawn are of one image.
+// An original an earlier build kept is a PNG or a JPEG, encoded again from
+// the pixels and upright in them, with no tag; it is read as what it is, and
+// a new crop of it renders WebP from it.
 //
 // # The crop
 //
@@ -46,7 +41,7 @@ import (
 // the rectangle they leave. A point (u, v) from the middle of what is kept
 // shows the original at c + R(−θ)·(u, v), and where the turned frame reaches
 // past the original there is nothing: transparent, which a portrait draws
-// over white as it draws any transparency, and a banner keeps.
+// and a banner keep.
 //
 // One that makes no rectangle is refused before anything is decoded, at the
 // field that is wrong ([CropError]). A crop of five zeros is no crop.
@@ -54,30 +49,19 @@ import (
 // # What it costs
 //
 // Inside the bound a render had before (`TestTheLargestPictureIsRendered
-// WithinABound`): the original at its own size once, as the image the
-// decoder gave is drawn into it, and each making smaller a quarter less a
-// side; each encoding stops where its file passes what it may weigh, so a
-// file too heavy is never held whole; and what is drawn is sampled straight
-// from the original, turned and scaled at once, into a frame no more than
-// twice the size kept. `TestTheCostliestOriginalIsRenderedWithinTheBound`
-// measures the worst of it.
-
-// MaxOriginalFile is the most an original may weigh, and the most
-// `HolderService/Original` answers.
-const MaxOriginalFile = 1 << 20
-
-// What an original is kept as, by the banner's rule.
-const (
-	OriginalPNG  = BannerPNG
-	OriginalJPEG = BannerJPEG
-)
+// WithinABound`): keeping the original decodes nothing, the image is drawn
+// upright once at its own size, and what is drawn is sampled straight from
+// that, turned and scaled at once, into a frame no more than twice the size
+// kept. `TestTheCostliestOriginalIsRenderedWithinTheBound` measures the
+// worst of it.
 
 // Original is the image a picture was made from, as roster keeps it.
 type Original struct {
-	// Image is the file: a PNG or a JPEG, as MediaType says.
+	// Image is the file, as it was handed over less what is not the image.
 	Image []byte
 
-	// MediaType is [OriginalPNG] or [OriginalJPEG].
+	// MediaType is what it is: `image/jpeg`, `image/png`, `image/gif` or
+	// `image/webp`.
 	MediaType string
 
 	// Width and Height are its sides, in pixels, upright.
@@ -226,14 +210,13 @@ func pixels(v float64) int { return max(1, int(math.Round(v))) }
 // frame draws what `r` keeps of `src` into the whole of `dst`, turned and
 // scaled at once: each pixel of `dst` is the point of `src` the crop says it
 // shows, by the formula of `image.proto`, sampled bilinearly. A pixel that
-// shows nothing of `src` is left as it was in `dst`, so `dst` white is a
-// portrait's ground and `dst` new is transparency; `op` is how what is
-// sampled meets it.
+// shows nothing of `src` is left as it was in `dst`, which new is
+// transparency: a portrait's and a banner's ground alike.
 //
 // Bilinear, and never asked to make anything smaller than half, which loses
 // nothing a filter that kept rows would have and keeps no rows: what draws a
 // frame is handed one no more than twice the size it keeps.
-func frame(dst *image.RGBA, src *image.RGBA, r region, op draw.Op) {
+func frame(dst *image.RGBA, src *image.RGBA, r region) {
 	fw, fh := float64(dst.Bounds().Dx()), float64(dst.Bounds().Dy())
 	sx, sy := r.w/fw, r.h/fh
 	cos, sin := math.Cos(r.theta), math.Sin(r.theta)
@@ -247,7 +230,7 @@ func frame(dst *image.RGBA, src *image.RGBA, r region, op draw.Op) {
 		d, e, r.cy - d*fw/2 - e*fh/2,
 	}
 
-	draw.ApproxBiLinear.Transform(dst, inverse(d2s), src, src.Bounds(), op, nil)
+	draw.ApproxBiLinear.Transform(dst, inverse(d2s), src, src.Bounds(), draw.Src, nil)
 }
 
 // inverse is the way back of `d2s`, which maps a point of one image to a
@@ -273,107 +256,4 @@ func scaled(dst, src *image.RGBA) {
 	d, s := dst.Bounds(), src.Bounds()
 	sx, sy := float64(d.Dx())/float64(s.Dx()), float64(d.Dy())/float64(s.Dy())
 	draw.CatmullRom.Transform(dst, f64.Aff3{sx, 0, float64(d.Min.X) - sx*float64(s.Min.X), 0, sy, float64(d.Min.Y) - sy*float64(s.Min.Y)}, src, s, draw.Src, nil)
-}
-
-// keepOriginal is the original `m` makes: `m` encoded by the banner's rule,
-// made 3/4 as large a side and encoded again where that is over
-// [MaxOriginalFile], until it is not. It answers the image the original was
-// encoded from, which is what is rendered.
-func keepOriginal(m *image.RGBA) (Original, *image.RGBA, error) {
-	enc := encoder{pool: &pool{}}
-	out := bytes.NewBuffer(make([]byte, 0, MaxOriginalFile+1))
-	for {
-		kind, err := enc.original(out, m)
-		switch {
-		case err == nil:
-			r := m.Bounds()
-			return Original{Image: out.Bytes(), MediaType: kind, Width: r.Dx(), Height: r.Dy()}, m, nil
-		case !errors.Is(err, errOver):
-			return Original{}, nil, err
-		}
-
-		r := m.Bounds()
-		w, h := max(1, r.Dx()*3/4), max(1, r.Dy()*3/4)
-		if w == r.Dx() && h == r.Dy() {
-			// Nothing smaller to make, which a pixel or two cannot weigh
-			// a mebibyte; said rather than looped on.
-			return Original{}, nil, fmt.Errorf("an image of %dx%d pixels encoded over %d bytes", w, h, MaxOriginalFile)
-		}
-		smaller := image.NewRGBA(image.Rect(0, 0, w, h))
-		draw.ApproxBiLinear.Scale(smaller, smaller.Bounds(), m, r, draw.Src, nil)
-		m = smaller
-	}
-}
-
-// errOver is an encoding that passed what it may weigh, and was stopped
-// there.
-var errOver = errors.New("over what it may weigh")
-
-// within is a buffer that takes no more than `most` bytes: a write past
-// that is [errOver], and the encoder writing stops there.
-type within struct {
-	b    *bytes.Buffer
-	most int
-}
-
-func (w within) Write(p []byte) (int, error) {
-	if w.b.Len()+len(p) > w.most {
-		return 0, errOver
-	}
-
-	return w.b.Write(p)
-}
-
-// encoder encodes an original, reusing what a PNG encoder holds between the
-// encodings of one.
-type encoder struct{ pool *pool }
-
-// original is `m` encoded into `out` by the banner's rule, within
-// [MaxOriginalFile], and what it is; [errOver] where it is heavier.
-func (e encoder) original(out *bytes.Buffer, m *image.RGBA) (string, error) {
-	p := png.Encoder{BufferPool: e.pool}
-	if !m.Opaque() {
-		out.Reset()
-		if err := p.Encode(within{out, MaxOriginalFile}, m); err != nil {
-			return "", err
-		}
-
-		return OriginalPNG, nil
-	}
-
-	out.Reset()
-	switch err := p.Encode(within{out, LosslessUnder}, m); {
-	case err == nil:
-		return OriginalPNG, nil
-	case !errors.Is(err, errOver):
-		return "", err
-	}
-
-	out.Reset()
-	if err := jpeg.Encode(within{out, MaxOriginalFile}, m, &jpeg.Options{Quality: bannerQuality}); err != nil {
-		return "", err
-	}
-
-	return OriginalJPEG, nil
-}
-
-// pool is one PNG encoder's buffers, kept for its next encoding.
-type pool struct {
-	mu sync.Mutex
-	b  *png.EncoderBuffer
-}
-
-func (p *pool) Get() *png.EncoderBuffer {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	b := p.b
-	p.b = nil
-
-	return b
-}
-
-func (p *pool) Put(b *png.EncoderBuffer) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.b = b
 }

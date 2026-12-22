@@ -249,7 +249,7 @@ func rendered(t *testing.T, ctx context.Context, image []byte) []string {
 	require.NoError(t, err)
 
 	out := []string{}
-	for _, b := range [][]byte{p.Small.JPEG, p.Large.JPEG} {
+	for _, b := range [][]byte{p.Small.Image, p.Large.Image} {
 		sum := sha256.Sum256(b)
 		if d := "sha256:" + hex.EncodeToString(sum[:]); !slices.Contains(out, d) {
 			out = append(out, d)

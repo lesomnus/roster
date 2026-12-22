@@ -65,7 +65,7 @@ func TestAPictureIsServedToABrowserAsThatCall(t *testing.T) {
 		x := require.New(t)
 		res, body := fetch(t, h, http.MethodGet, at+"/small", plainly(viewer))
 		x.Equal(http.StatusOK, res.StatusCode, "%s", body)
-		x.Equal("image/jpeg", res.Header.Get("Content-Type"))
+		x.Equal(portrait.WebP, res.Header.Get("Content-Type"))
 		x.Equal(`"`+small+`"`, res.Header.Get("ETag"))
 		x.Equal("nosniff", res.Header.Get("X-Content-Type-Options"))
 		x.Equal("private, no-cache", res.Header.Get("Cache-Control"))

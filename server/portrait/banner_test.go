@@ -7,8 +7,6 @@ import (
 	"image"
 	"image/color"
 	"image/gif"
-	"image/jpeg"
-	"image/png"
 	"math/rand/v2"
 	"runtime"
 	"testing"
@@ -20,26 +18,13 @@ import (
 	"github.com/lesomnus/roster/server/portrait"
 )
 
-// bannerRead is a banner read back the way a browser reads it: an image of
-// the type it says, of the size it says.
+// bannerRead is a banner read back the way a browser reads it: a WebP, of
+// the size it says.
 func bannerRead(t *testing.T, v portrait.Banner) image.Image {
 	t.Helper()
-	x := require.New(t)
+	require.Equal(t, portrait.WebP, v.MediaType)
 
-	var m image.Image
-	var err error
-	switch v.MediaType {
-	case portrait.BannerPNG:
-		m, err = png.Decode(bytes.NewReader(v.Image))
-	case portrait.BannerJPEG:
-		m, err = jpeg.Decode(bytes.NewReader(v.Image))
-	default:
-		x.Failf("a banner of no type roster writes", "%q", v.MediaType)
-	}
-	x.NoError(err, "not the %s it says it is", v.MediaType)
-	x.Equal(image.Rect(0, 0, v.Width, v.Height), m.Bounds())
-
-	return m
+	return webpRead(t, v.Image, v.Width, v.Height)
 }
 
 // bannerOf renders `b` as a banner, which is to succeed.
@@ -69,7 +54,7 @@ func bannerCorners(w, h int, tl, tr, bl, br color.Color) *image.NRGBA {
 }
 
 // TestABannerThatFitsIsKeptAtItsOwnSize: nothing is enlarged, and an image
-// within the box is the image, pixel for pixel.
+// within the box is the image, each pixel where it was.
 func TestABannerThatFitsIsKeptAtItsOwnSize(t *testing.T) {
 	for _, s := range []image.Point{{1, 1}, {300, 100}, {portrait.BannerWide, portrait.BannerHigh}, {100, 512}, {1536, 20}} {
 		t.Run(fmt.Sprintf("%dx%d", s.X, s.Y), func(t *testing.T) {
@@ -77,11 +62,11 @@ func TestABannerThatFitsIsKeptAtItsOwnSize(t *testing.T) {
 			m := bannerCorners(s.X, s.Y, orientRed, orientGreen, orientBlue, orientYellow)
 			v := bannerOf(t, encoded(t, m))
 			x.Equal([]int{s.X, s.Y}, []int{v.Width, v.Height})
-			x.Equal(portrait.BannerPNG, v.MediaType)
+			x.Equal(portrait.WebP, v.MediaType)
 
 			got := bannerRead(t, v)
 			for _, at := range []image.Point{{0, 0}, {s.X - 1, 0}, {0, s.Y - 1}, {s.X - 1, s.Y - 1}, {s.X / 2, s.Y / 2}} {
-				x.Equal(color.NRGBAModel.Convert(m.At(at.X, at.Y)), color.NRGBAModel.Convert(got.At(at.X, at.Y)), "at %v", at)
+				near(t, m.At(at.X, at.Y), got.At(at.X, at.Y))
 			}
 		})
 	}
@@ -124,11 +109,11 @@ func TestABannerFitsTheBoxWithItsShapeKept(t *testing.T) {
 	}
 }
 
-// TestATransparentBannerIsAPNGAndKeepsItsTransparency: a mark drawn over a
-// page's own ground is drawn with nothing around it. What is clear stays
-// clear, and a pixel half transparent is still half transparent, of the
-// colour it was -- nothing is drawn over white on the way, as a portrait's is.
-func TestATransparentBannerIsAPNGAndKeepsItsTransparency(t *testing.T) {
+// TestATransparentBannerKeepsItsTransparency: a mark drawn over a page's own
+// ground is drawn with nothing around it. What is clear stays clear, and a
+// pixel half transparent is still half transparent, of the colour it was --
+// nothing is drawn over white on the way.
+func TestATransparentBannerKeepsItsTransparency(t *testing.T) {
 	for _, s := range []image.Point{{400, 200}, {3000 / 2, 1000}} {
 		t.Run(fmt.Sprintf("%dx%d", s.X, s.Y), func(t *testing.T) {
 			x := require.New(t)
@@ -143,7 +128,7 @@ func TestATransparentBannerIsAPNGAndKeepsItsTransparency(t *testing.T) {
 				}
 			})
 			v := bannerOf(t, encoded(t, m))
-			x.Equal(portrait.BannerPNG, v.MediaType)
+			x.Equal(portrait.WebP, v.MediaType)
 
 			got := bannerRead(t, v)
 			at := func(f float64) color.NRGBA {
@@ -153,7 +138,8 @@ func TestATransparentBannerIsAPNGAndKeepsItsTransparency(t *testing.T) {
 			half := at(0.5)
 			x.InDelta(128, int(half.A), 2, "a half transparent pixel is %v", half)
 			near(t, color.NRGBA{200, 40, 40, 255}, color.NRGBA{half.R, half.G, half.B, 255})
-			x.Equal(color.NRGBA{30, 90, 200, 255}, at(5.0/6))
+			x.Equal(uint8(255), at(5.0/6).A)
+			near(t, color.NRGBA{30, 90, 200, 255}, at(5.0/6))
 		})
 	}
 }
@@ -170,46 +156,74 @@ func bannerPhotograph(w, h int) *image.NRGBA {
 	})
 }
 
-// TestADrawingIsKeptWithoutLossAndAPhotographIsNot: with no transparency, a
-// banner is a PNG where that weighs no more than [portrait.LosslessUnder], and
-// a JPEG where it would weigh more.
-func TestADrawingIsKeptWithoutLossAndAPhotographIsNot(t *testing.T) {
-	x := require.New(t)
-	x.Equal(256<<10, portrait.LosslessUnder)
-
-	drawing := bannerCorners(portrait.BannerWide, portrait.BannerHigh, orientRed, color.White, color.White, orientBlue)
-	v := bannerOf(t, encoded(t, drawing))
-	x.Equal(portrait.BannerPNG, v.MediaType, "a drawing of %d bytes was kept as a JPEG", len(v.Image))
-	x.LessOrEqual(len(v.Image), portrait.LosslessUnder)
-
-	photo := bannerPhotograph(portrait.BannerWide, portrait.BannerHigh)
-	var lossless bytes.Buffer
-	x.NoError(png.Encode(&lossless, photo))
-	x.Greater(lossless.Len(), portrait.LosslessUnder, "the photograph is too light as a PNG to prove anything")
-
-	b := encoded(t, photo)
-	x.LessOrEqual(len(b), portrait.MaxBytes)
-	v = bannerOf(t, b)
-	x.Equal(portrait.BannerJPEG, v.MediaType, "a photograph was kept as a PNG of %d bytes", len(v.Image))
-	x.Less(len(v.Image), portrait.LosslessUnder)
-	bannerRead(t, v)
+// TestABannerIsOneWebPWhateverItIsOf: a drawing and a photograph alike are
+// one WebP, each lighter than the PNG it was sent as; neither is told from
+// the other by its weight any more. With no transparency, neither has an
+// alpha plane.
+func TestABannerIsOneWebPWhateverItIsOf(t *testing.T) {
+	for name, m := range map[string]image.Image{
+		"a drawing":    bannerCorners(portrait.BannerWide, portrait.BannerHigh, orientRed, color.White, color.White, orientBlue),
+		"a photograph": bannerPhotograph(portrait.BannerWide, portrait.BannerHigh),
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := require.New(t)
+			b := encoded(t, m)
+			x.LessOrEqual(len(b), portrait.MaxBytes)
+			v := bannerOf(t, b)
+			x.Equal(portrait.WebP, v.MediaType)
+			x.Less(len(v.Image), len(b), "a WebP heavier than the PNG it was sent as")
+			x.False(hasAlphaPlane(t, v.Image), "an opaque banner has an alpha plane")
+			near(t, m.At(10, 10), bannerRead(t, v).At(10, 10))
+		})
+	}
 }
 
-// TestATransparentBannerTooHeavyToKeepIsRefused: kept with its
-// transparency, a banner is a PNG whatever it weighs, and one over
-// [portrait.MaxBannerFile] is refused, saying what it weighs, what the most
-// is, and what to send instead.
-//
-// What is sent is kept smaller where it is heavier than an original may be
-// (`edit.go`), and a banner is made of that, so it is a crop that makes one
-// heavier than it was sent: a pattern a PNG keeps in a few bytes, turned, is
-// every pixel a blend no compression can find.
-func TestATransparentBannerTooHeavyToKeepIsRefused(t *testing.T) {
+// TestAnOpaqueImagesVariantHasNoAlphaPlane, and a transparent one's has.
+func TestAnOpaqueImagesVariantHasNoAlphaPlane(t *testing.T) {
 	x := require.New(t)
-	x.Equal(1<<20, portrait.MaxBannerFile)
+	opaque := encoded(t, quarters(300, 200))
+	clear := encoded(t, paint(300, 200, func(x, _ int) color.Color {
+		if x < 100 {
+			return color.NRGBA{}
+		}
+		return orientRed
+	}))
+
+	p, err := portrait.Render(t.Context(), opaque)
+	x.NoError(err)
+	x.False(hasAlphaPlane(t, p.Small.Image))
+	x.False(hasAlphaPlane(t, p.Large.Image))
+	x.False(hasAlphaPlane(t, bannerOf(t, opaque).Image))
+
+	x.True(hasAlphaPlane(t, bannerOf(t, clear).Image))
+	p, err = portrait.Render(t.Context(), clear)
+	x.NoError(err)
+	x.True(hasAlphaPlane(t, p.Large.Image))
+}
+
+// hasAlphaPlane is whether the WebP `b` has an `ALPH` chunk.
+func hasAlphaPlane(t *testing.T, b []byte) bool {
+	t.Helper()
+	for at := 12; at+8 <= len(b); {
+		n := int(binary.LittleEndian.Uint32(b[at+4:]))
+		if string(b[at:at+4]) == "ALPH" {
+			return true
+		}
+		at += 8 + n + n%2
+	}
+
+	return false
+}
+
+// TestATransparentBannerIsNeverRefusedForItsWeight: a pattern a PNG keeps in
+// a few bytes, turned, is every pixel a blend no compression can find, which
+// as a PNG was over a mebibyte and refused. As a WebP it is kept, and is
+// well within what is handed over.
+func TestATransparentBannerIsNeverRefusedForItsWeight(t *testing.T) {
+	x := require.New(t)
 
 	// A tile of colours at random, each a little transparent, repeated
-	// across the box: light as it is sent and as its original is kept.
+	// across the box: light as it is sent.
 	r := rand.New(rand.NewPCG(9, 9))
 	const tile = 32
 	var px [tile][tile]color.NRGBA
@@ -226,25 +240,24 @@ func TestATransparentBannerTooHeavyToKeepIsRefused(t *testing.T) {
 	}
 	b := encoded(t, m)
 	x.LessOrEqual(len(b), portrait.MaxBytes, "the wire would not take this, so it proves nothing")
-	bannerOf(t, b)
 
-	_, err := portrait.RenderBannerCrop(t.Context(), b, pdpb.ImageCrop_builder{Rotation: 30}.Build())
-	x.ErrorIs(err, portrait.ErrTooLarge)
-	x.ErrorContains(err, "transparency")
-	x.ErrorContains(err, fmt.Sprint(portrait.MaxBannerFile))
-	x.ErrorContains(err, "smaller")
+	v, err := portrait.RenderBannerCrop(t.Context(), b, pdpb.ImageCrop_builder{Rotation: 30}.Build())
+	x.NoError(err)
+	x.Equal(portrait.WebP, v.MediaType)
+	x.LessOrEqual(len(v.Image), portrait.MaxBytes)
+	bannerRead(t, v)
 }
 
-// TestATransparentBannerTooHeavyAsSentIsKeptSmaller: an image whose
-// transparency is heavier than a banner may be, as it is sent, is kept
-// smaller as its original is (`edit.go`), and its banner is made of that.
-// It was refused before originals were kept.
-func TestATransparentBannerTooHeavyAsSentIsKeptSmaller(t *testing.T) {
+// TestATransparentBannerHeavyAsSentIsKeptAtItsSize: an image whose
+// transparency is a byte a pixel of noise as it is sent -- kept smaller
+// before, as its original was -- is kept at its own size, its original the
+// file as it was sent.
+func TestATransparentBannerHeavyAsSentIsKeptAtItsSize(t *testing.T) {
 	x := require.New(t)
 
 	// Two hundred and fifty-six colours, each a little transparent, one to a
-	// pixel at random: a byte a pixel as it is sent, four as it is kept, and
-	// nothing either compression can find.
+	// pixel at random: a byte a pixel as it is sent, and nothing either
+	// compression can find.
 	r := rand.New(rand.NewPCG(9, 9))
 	pal := make(color.Palette, 256)
 	for i := range pal {
@@ -258,11 +271,10 @@ func TestATransparentBannerTooHeavyAsSentIsKeptSmaller(t *testing.T) {
 	x.LessOrEqual(len(b), portrait.MaxBytes, "the wire would not take this, so it proves nothing")
 
 	v := bannerOf(t, b)
-	x.Equal(portrait.BannerPNG, v.MediaType)
-	x.LessOrEqual(len(v.Image), portrait.MaxBannerFile)
-	x.LessOrEqual(len(v.Original.Image), portrait.MaxOriginalFile)
-	x.Less(v.Width, portrait.BannerWide)
-	x.Equal([]int{v.Original.Width, v.Original.Height}, []int{v.Width, v.Height}, "a banner within the box is its original's size")
+	x.Equal(portrait.WebP, v.MediaType)
+	x.Equal([]int{portrait.BannerWide, portrait.BannerHigh}, []int{v.Width, v.Height})
+	x.LessOrEqual(len(v.Image), portrait.MaxBytes)
+	x.Equal(b, v.Original.Image)
 	bannerRead(t, v)
 }
 
@@ -308,11 +320,9 @@ func TestABannerIsTurnedTheWayUpItIsSeen(t *testing.T) {
 				for i := range seen {
 					near(t, upright[i], seen[i])
 				}
-				if name == "a PNG" {
-					// Lossless, so the corners themselves.
-					for i, at := range []image.Point{{0, 0}, {w - 1, 0}, {0, h - 1}, {w - 1, h - 1}} {
-						x.Equal(color.NRGBAModel.Convert(upright[i]), color.NRGBAModel.Convert(got.At(at.X, at.Y)), "the corner at %v", at)
-					}
+				// The corners themselves, each a pixel turned to where it is seen.
+				for i, at := range []image.Point{{0, 0}, {w - 1, 0}, {0, h - 1}, {w - 1, h - 1}} {
+					near(t, upright[i], got.At(at.X, at.Y))
 				}
 			})
 		}
