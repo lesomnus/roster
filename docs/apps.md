@@ -180,13 +180,31 @@ by alias, each with the methods that release gave it, each covered by what the
 document serves as of that release. They are the app's (`Role.app`). A
 program that carries roster builds the same as an `embedded.Document` -- from
 `standing.Methods`, `reach.Methods`, `tenancy.MethodsOf` and its own, or with
-`embedded.ReadDocument` -- and hands it to `embedded.Roster.Install`. The file is read as a `resources` file is: a key nothing
+`embedded.ReadDocument` of a file or `embedded.ParseDocument` of its bytes --
+and hands it to `embedded.Roster.Install`. The file is read as a `resources` file is: a key nothing
 reads, a value of the wrong type, a method that is none, an `itself` that is
 no verb of `app-administrator`, and a role's method the document does not
 serve by then are refused with the file, the line and the column, before
 anything is opened. `--file` beside `--allow` or `--serves` is refused, and so
 is an `APP` that is not the document's `name`; with `--file`, `APP` may be
 left out.
+
+**`--file -` reads the document from standard input** (#791), for a roster
+in a container and a document on the operator's side of `docker compose exec
+-T` or `kubectl exec -i`; a refusal names it `stdin` where it names a path
+(`--file: stdin:3:5: …`). More than 1 MiB of it is refused, not cut: YAML cut
+at a line can read as a shorter document, and an install of part of one
+records a release the tenant did not have. `-` is standard input only there:
+in `apps:` of the configuration, and to `embedded.ReadDocument`, it is a file
+called `-`.
+
+**An app writes its document once** (#790). A program that carries roster
+does not have the file where it runs, so it embeds it (`go:embed`) and hands
+the same bytes to the roster in its process -- `embedded.ParseDocument(name,
+b)`, then `Install` -- and to its guide, for an operator's `--file`. The bytes
+are read as strictly as the file, and a refusal names `name` where it names
+the path, with no flag before it (`relying.yaml:3:5: …`); with `name` empty
+it begins at the line and the column.
 
 **The tenant records the last release applied**, as the label
 `roster.app.release` on the app's holder, beside `roster.app`: roster's to
@@ -295,7 +313,7 @@ surface is the whole of it:
 `embedded.App` holds the argument and the flags by their names, and its
 `Document` is `--file` -- an `embedded.Document`, with its
 `embedded.Release`s, built in the program or read with
-`embedded.ReadDocument` -- so a release of the app that adds a method is the
+`embedded.ReadDocument` or `embedded.ParseDocument` -- so a release of the app that adds a method is the
 document given to `Install` again. Such a
 deployment has no control plane, so the table's last row is not written -- no
 holder there, no nomination, no key listed -- and it says so: *this

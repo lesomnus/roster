@@ -1,6 +1,8 @@
 package cmd_test
 
 import (
+	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -453,16 +455,15 @@ func TestAnInstallSaysWhichKeysFallShort(t *testing.T) {
 	x.Equal([]string{"/roster.HolderService/Reaches", "/roster.SyncService/Watch"}, v.GetMethods(), "an install changed a key")
 }
 
-// TestAnAppsDocumentIsReadStrictly: a key nothing reads, a value of the wrong
-// type, a method that is none, a verb the app calls as itself that is no verb
-// of `app-administrator`, and a role's method the document does not serve by
-// that release, are each refused with the file, the line and the column,
-// before anything is opened -- as a `resources` file is read. That one release
-// was edited after it shipped is not something a document can show, and is
-// not asked.
-func TestAnAppsDocumentIsReadStrictly(t *testing.T) {
+// strictRefusals are the documents [TestAnAppsDocumentIsReadStrictly]
+// refuses, each with what its refusal says.
+var strictRefusals = func() []struct {
+	name string
+	body string
+	says []string
+} {
 	head := "kind: App\nname: loft\nreleases:\n"
-	for _, tc := range []struct {
+	return []struct {
 		name string
 		body string
 		says []string
@@ -544,7 +545,18 @@ func TestAnAppsDocumentIsReadStrictly(t *testing.T) {
 			head + "  - serves: [/loft.*/*]\n",
 			[]string{"releases: ", "allows nothing installs nothing"},
 		},
-	} {
+	}
+}()
+
+// TestAnAppsDocumentIsReadStrictly: a key nothing reads, a value of the wrong
+// type, a method that is none, a verb the app calls as itself that is no verb
+// of `app-administrator`, and a role's method the document does not serve by
+// that release, are each refused with the file, the line and the column,
+// before anything is opened -- as a `resources` file is read. That one release
+// was edited after it shipped is not something a document can show, and is
+// not asked.
+func TestAnAppsDocumentIsReadStrictly(t *testing.T) {
+	for _, tc := range strictRefusals {
 		t.Run(tc.name, func(t *testing.T) {
 			x := require.New(t)
 			p := filepath.Join(t.TempDir(), "loft.yaml")
@@ -581,6 +593,133 @@ func TestAnAppsDocumentIsReadStrictly(t *testing.T) {
 		x.Equal([]string{"/roster.HolderService/Portrait"}, d.Releases[1].Allow)
 		x.Equal([]string{"/loft.AuditService/List"}, d.Releases[1].Roles["loft-auditor"])
 	})
+}
+
+// TestAnAppsDocumentByBytesIsTheDocumentByItsPath: `cli.ParseAppDocument`
+// is the reading `cli.ReadAppDocument` gives a file, over the file's bytes
+// (#790).
+func TestAnAppsDocumentByBytesIsTheDocumentByItsPath(t *testing.T) {
+	x := require.New(t)
+	p := filepath.Join(t.TempDir(), "loft.yaml")
+	x.NoError(os.WriteFile(p, []byte(loftDocument), 0o600))
+
+	byPath, err := cli.ReadAppDocument(p)
+	x.NoError(err)
+	byBytes, err := cli.ParseAppDocument("loft.yaml", []byte(loftDocument))
+	x.NoError(err)
+	x.Equal(byPath, byBytes)
+}
+
+// TestAnAppsDocumentByBytesIsRefusedInTheSameSentence: each document refused
+// by its path is refused by its bytes in the same sentence, less the flag and
+// with the name where the path was: every document
+// [TestAnAppsDocumentIsReadStrictly] refuses, and one that does not parse,
+// one that declares no app and two documents.
+func TestAnAppsDocumentByBytesIsRefusedInTheSameSentence(t *testing.T) {
+	cases := slices.Clone(strictRefusals)
+	for _, tc := range []struct{ name, body string }{
+		{"a document that does not parse", "kind: App\nname: [loft\n"},
+		{"a document that declares no app", "# nothing but a comment\n"},
+		{"two documents", loftDocument + "---\nkind: App\nname: shale\n"},
+	} {
+		cases = append(cases, struct {
+			name string
+			body string
+			says []string
+		}{tc.name, tc.body, nil})
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			x := require.New(t)
+			p := filepath.Join(t.TempDir(), "loft.yaml")
+			x.NoError(os.WriteFile(p, []byte(tc.body), 0o600))
+
+			_, byPath := cli.ReadAppDocument(p)
+			x.Error(byPath)
+			_, byBytes := cli.ParseAppDocument("loft.yaml", []byte(tc.body))
+			x.Error(byBytes)
+
+			want, ok := strings.CutPrefix(byPath.Error(), "--file: "+p)
+			x.True(ok, "the refusal by the path does not begin with the flag and the path: %s", byPath)
+			x.Equal("loft.yaml"+want, byBytes.Error())
+		})
+	}
+}
+
+// TestAnAppsDocumentByBytesWithNoNameIsRefusedAtTheLineAndTheColumn: with an
+// empty name a refusal begins at the line and the column, as `go/token`
+// prints a position with no file, and one with no position at the sentence.
+func TestAnAppsDocumentByBytesWithNoNameIsRefusedAtTheLineAndTheColumn(t *testing.T) {
+	x := require.New(t)
+
+	_, err := cli.ParseAppDocument("", []byte("kind: Tenant\nname: loft\n"))
+	x.EqualError(err, `1:7: kind: "Tenant" is not a kind this reads; an app's document is kind: App`)
+
+	_, err = cli.ParseAppDocument("", nil)
+	x.EqualError(err, "declares no app; write kind: App, its name and its releases")
+}
+
+// installFromStdin is `roster app install --tenant acme --administer admin
+// --file -` with `in` as its standard input, and what it said.
+func installFromStdin(t *testing.T, c cmd.Config, in []byte) (string, error) {
+	t.Helper()
+	k := cli.NewCmdApp(&c)
+	k.ReadCloser = io.NopCloser(bytes.NewReader(in))
+
+	return stderrOf(t, k, "install", "--tenant", "acme", "--administer", "admin", "--file", "-")
+}
+
+// TestAnAppsDocumentFromStdinIsInstalledAsByItsPath: `--file -` reads the
+// document from standard input (#791), and writes and says what the same
+// document by its path does, in a roster of its own.
+func TestAnAppsDocumentFromStdinIsInstalledAsByItsPath(t *testing.T) {
+	x := require.New(t)
+
+	byPathC, byPath, byPathAt := docBed(t)
+	file := filepath.Join(t.TempDir(), "loft.yaml")
+	x.NoError(os.WriteFile(file, []byte(loftDocument), 0o600))
+	saidByPath, err := stderrOf(t, cli.NewCmdApp(&byPathC), "install", "--tenant", "acme", "--administer", "admin", "--file", file)
+	x.NoError(err, saidByPath)
+
+	byStdinC, byStdin, byStdinAt := docBed(t)
+	saidByStdin, err := installFromStdin(t, byStdinC, []byte(loftDocument))
+	x.NoError(err, saidByStdin)
+
+	x.NotEmpty(saidByPath)
+	x.Equal(saidByPath, saidByStdin)
+	x.Equal(rowsOf(t, byPath, byPathAt), rowsOf(t, byStdin, byStdinAt))
+}
+
+// TestAnAppsDocumentFromStdinIsRefusedAsStdin: a refusal of standard input
+// names it `stdin` where it names a path, with the line and the column; empty
+// standard input declares no app; and more than 1 MiB is refused, not cut,
+// though what is within the bound reads as a document. Nothing is written.
+func TestAnAppsDocumentFromStdinIsRefusedAsStdin(t *testing.T) {
+	c, s, at := docBed(t)
+	over := loftDocument + strings.Repeat("# "+strings.Repeat("x", 78)+"\n", (1<<20)/80+1)
+	_, err := cli.ParseAppDocument("", []byte(over[:1<<20]))
+	require.NoError(t, err, "what is within the bound reads as a document, so a cut would have installed it")
+
+	for _, tc := range []struct {
+		name string
+		in   string
+		says string
+	}{
+		{"a refusal at a line and a column", "kind: Tenant\nname: loft\n", `--file: stdin:1:7: kind: "Tenant" is not a kind this reads; an app's document is kind: App`},
+		{"empty", "", "--file: stdin: declares no app; write kind: App, its name and its releases"},
+		{"more than 1 MiB", over, "--file: stdin: more than 1 MiB, and an app's document is read whole or not at all"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := installFromStdin(t, c, []byte(tc.in))
+			require.EqualError(t, err, tc.says)
+		})
+	}
+
+	_, err = s.Ungated.Holder().Get(t.Context(), app.HolderGetRequest_builder{
+		Ref: app.HolderRef_builder{Slug: app.HolderRefBySlug_builder{Alias: proto.String("loft"), Tenant: at}.Build()}.Build(),
+	}.Build())
+	require.Equal(t, codes.NotFound, status.Code(err), "a refused install wrote the app's holder")
 }
 
 // loftDocument is the document `docs/apps.md` shows.

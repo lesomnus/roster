@@ -184,7 +184,15 @@ run again brings the tenant up to the document's newest release: each role
 widened by what the releases since the one the tenant records added, and
 nothing an administrator took out put back. `--dry-run` says what it would
 write and writes nothing; `--from n` is for a tenant the app was installed in
-before a release was recorded. Something a
+before a release was recorded. `--file -` reads the document from standard
+input, which is how it reaches a roster in a container, read whole -- more
+than 1 MiB is refused -- and refused as `--file: stdin:LINE:COLUMN: …`:
+
+```sh
+kubectl exec -i deploy/roster -c roster -- roster --config /config/config.yaml --as admin app install --tenant acme --file - < loft.yaml
+```
+
+Something a
 **customer** runs for themselves is not this. It is a holder in their tenant with
 an `rt_`: `roster key add --tenant … --holder …`.
 

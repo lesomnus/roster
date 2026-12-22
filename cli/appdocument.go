@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -310,12 +311,31 @@ func readAppDocument(key, path string) (*AppDocument, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", key, err)
 	}
+
+	return parseAppDocument(key, path, b)
+}
+
+// ParseAppDocument is [ReadAppDocument]'s reading over the bytes `b` (#790):
+// a program that embeds its one document (`go:embed`) hands roster the same
+// bytes an operator hands `--file`. A refusal says `name` where
+// [ReadAppDocument] says the path, and no flag before it --
+// `NAME:LINE:COLUMN: key: why`, and `NAME: why` where it has no position.
+// With `name` empty a refusal begins at the line and the column, or at the
+// sentence, as `go/token` prints a position with no file.
+func ParseAppDocument(name string, b []byte) (*AppDocument, error) {
+	return parseAppDocument("", name, b)
+}
+
+// parseAppDocument is the one reading of a document, of [ReadAppDocument],
+// [ParseAppDocument] and `--file -` alike, each refusal naming `key` where
+// there is one and then `name`.
+func parseAppDocument(key, name string, b []byte) (*AppDocument, error) {
+	r := docReader{key: key, name: name, nodes: map[string]ast.Node{}}
 	f, err := parser.ParseBytes(b, 0)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %s: %w", key, path, err)
+		return nil, fmt.Errorf("%s%w", r.head(": "), err)
 	}
 
-	r := docReader{key: key, path: path, nodes: map[string]ast.Node{}}
 	var body ast.Node
 	for i, d := range f.Docs {
 		if d.Body == nil || docComment(d.Body) {
@@ -327,7 +347,7 @@ func readAppDocument(key, path string) (*AppDocument, error) {
 		body = d.Body
 	}
 	if body == nil {
-		return nil, fmt.Errorf("%s: %s: declares no app; write kind: App, its name and its releases", key, path)
+		return nil, r.say("declares no app; write kind: App, its name and its releases")
 	}
 
 	out, err := r.document(body)
@@ -345,17 +365,37 @@ func readAppDocument(key, path string) (*AppDocument, error) {
 	return out, nil
 }
 
-// docReader is one file being read, and where in it each thing a refusal may
-// name is.
+// docReader is one document being read, and where in it each thing a refusal
+// may name is. `key` is the flag or the configuration's key that named it, ""
+// for none, and `name` the file, `stdin`, or what a program called its bytes.
 type docReader struct {
 	key   string
-	path  string
+	name  string
 	nodes map[string]ast.Node
+}
+
+// head is what a refusal begins with: the key and the name, each where there
+// is one, and `sep` after the name.
+func (r docReader) head(sep string) string {
+	out := ""
+	if r.key != "" {
+		out = r.key + ": "
+	}
+	if r.name != "" {
+		out += r.name + sep
+	}
+
+	return out
+}
+
+// say is a refusal with no position.
+func (r docReader) say(why string) error {
+	return errors.New(r.head(": ") + why)
 }
 
 func (r docReader) at(n ast.Node, key string, why string, args ...any) error {
 	pos := docPos(n)
-	return fmt.Errorf("%s: %s:%d:%d: %s: %s", r.key, r.path, pos.Line, pos.Column, key, fmt.Sprintf(why, args...))
+	return fmt.Errorf("%s%d:%d: %s: %s", r.head(":"), pos.Line, pos.Column, key, fmt.Sprintf(why, args...))
 }
 
 func (r docReader) document(body ast.Node) (*AppDocument, error) {

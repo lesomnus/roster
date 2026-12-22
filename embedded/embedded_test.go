@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -834,4 +836,54 @@ func TestInstallFromADocumentWidensByWhatTheNextReleaseAdded(t *testing.T) {
 
 	install(2)
 	x.Equal([]string{"/relying.BookingService/Book", "/relying.CatalogService/Get"}, role().GetMethods())
+}
+
+// TestADocumentParsedFromBytesInstallsWhatItsFileDoes: an app that embeds its
+// document hands the bytes to [embedded.ParseDocument], and `Install` leaves
+// what [embedded.ReadDocument] of the same file and `Install` leave, in a
+// roster of its own: the same sentences and the same roles (#790).
+func TestADocumentParsedFromBytesInstallsWhatItsFileDoes(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	doc := []byte("kind: App\nname: " + app + "\nreleases:\n" +
+		"  - allow: [/roster.HolderService/Reaches]\n" +
+		"    serves: [/relying.*/*]\n" +
+		"    roles:\n      relying-member: [/relying.BookingService/Book]\n" +
+		"  - roles:\n      relying-member: [/relying.CatalogService/Get]\n")
+	p := filepath.Join(t.TempDir(), "relying.yaml")
+	x.NoError(os.WriteFile(p, doc, 0o600))
+
+	byPath, err := embedded.ReadDocument(p)
+	x.NoError(err)
+	byBytes, err := embedded.ParseDocument("relying.yaml", doc)
+	x.NoError(err)
+
+	// What one roster is left with by an install of `d`: what it said, and
+	// each role the app is given or ships with its methods.
+	left := func(d *embedded.Document) ([]string, map[string][]string) {
+		r := opened(t, database(t), config.BrokerNone)
+		v, err := r.Seed(ctx, embedded.Seeding{Tenant: home, Holder: rstr.HolderAdministers})
+		x.NoError(err)
+		said, err := r.Install(ctx, embedded.App{Tenant: home, Document: d, Administer: []string{rstr.HolderAdministers}})
+		x.NoError(err)
+
+		roles := map[string][]string{}
+		for _, alias := range []string{app + "-app", app + "-everything", "relying-member"} {
+			role, err := r.Own().Role().Get(ctx, rstr.RoleGetRequest_builder{
+				Ref:    rstr.RoleRef_builder{Slug: rstr.RoleRefBySlug_builder{Alias: proto.String(alias), Tenant: tenantRef(v.Tenant)}.Build()}.Build(),
+				Select: rstr.RoleSelect_builder{Methods: proto.Bool(true)}.Build(),
+			}.Build())
+			x.NoError(err, alias)
+			roles[alias] = role.GetMethods()
+		}
+
+		return said, roles
+	}
+
+	saidByPath, rolesByPath := left(byPath)
+	saidByBytes, rolesByBytes := left(byBytes)
+	x.NotEmpty(saidByPath)
+	x.Equal(saidByPath, saidByBytes)
+	x.Equal(rolesByPath, rolesByBytes)
+	x.Equal([]string{"/relying.BookingService/Book", "/relying.CatalogService/Get"}, rolesByBytes["relying-member"])
 }
