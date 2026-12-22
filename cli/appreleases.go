@@ -681,6 +681,13 @@ func uncovered(have, want []string) []string {
 // So an install changes no key, and says which fall short.
 //
 // By identifier, as the flags' way names them: a key's alias is personal.
+//
+// With no key of either kind it ends on two sentences, one for each kind
+// (#792): the narrowed deployment key, for an app the deployment runs, and a
+// key of the tenant's own listing every method the document calls, for an app
+// handed one, installed in one tenant where the control plane is somebody
+// else's. A document that calls nothing at roster ends on the first
+// alone: a key that allows nothing is refused, so there is no command to give.
 func keysSaid(ctx context.Context, s *cmd.Server, tenant, name string, who []byte, d AppDocument) ([]string, error) {
 	calls := append(d.allow(0), d.itself(0)...)
 	all := strings.Join(calls, ",")
@@ -773,6 +780,9 @@ func keysSaid(ctx context.Context, s *cmd.Server, tenant, name string, who []byt
 
 	if len(deployment) == 0 && len(tenants) == 0 {
 		out = append(out, fmt.Sprintf("%s has no key yet: roster control key add --narrowed %s.", name, name))
+		if len(calls) > 0 {
+			out = append(out, fmt.Sprintf("a key of %s's own that covers every method %s's document calls: roster key add --tenant %s --holder %s --allow '%s'.", tenant, name, tenant, name, all))
+		}
 	}
 
 	return out, nil

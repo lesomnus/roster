@@ -18,3 +18,20 @@ func TestAKeyWrittenWithoutItsNameIsNotSaidBack(t *testing.T) {
 		require.NotContains(t, err.Error(), "FLAGTOKENSECRET")
 	}
 }
+
+// TestADocumentThatCallsNothingEndsOnTheDeploymentKeyAlone: with no key yet,
+// a document that calls nothing at roster is told of the narrowed deployment
+// key and of no key of the tenant's own, since a key that allows nothing is
+// refused and there is no command to give (#792). An install refuses such a
+// document before it reads a key (`refused`, *no release says what the app
+// calls at roster*), so this asks [keysSaid] itself.
+func TestADocumentThatCallsNothingEndsOnTheDeploymentKeyAlone(t *testing.T) {
+	s := deployment(t)
+	tenantCalled(t, s, "acme")
+
+	said, err := keysSaid(t.Context(), s, "acme", "board", nil, AppDocument{
+		Name: "board", Releases: []AppRelease{{Serves: []string{"/board.*/*"}}},
+	})
+	require.NoError(t, err)
+	require.Equal(t, []string{"board has no key yet: roster control key add --narrowed board."}, said)
+}

@@ -250,7 +250,17 @@ none. Each live key of the app's presented to roster -- on the control plane's
 holder, and on the tenant's with no `app` -- is said, at every run, with the
 methods of every release's `allow` and `itself` it does not cover and the
 `roster control key add` or `roster key add` line that mints one that does; a
-narrowed deployment key lists nothing and falls short of nothing.
+narrowed deployment key lists nothing and falls short of nothing. With no key
+of either kind it ends on two sentences, one for each kind (#792): *loft has
+no key yet: roster control key add --narrowed loft.*, for an app the
+deployment runs, and *a key of acme's own that covers every method loft's
+document calls: roster key add --tenant acme --holder loft --allow '…'.*, with
+every method of every release's `allow` and `itself`, for an app the tenant
+runs (C), where the control plane is somebody else's. A document calls
+something at roster always, since one whose releases `allow` nothing is
+refused; were it not to, the second would not be said, as a key that allows
+nothing is refused. The flags' way ends on the first alone: it reads no key of
+the tenant's own.
 `roster app uninstall` leaves the record on the holder, as it leaves the label
 beside it.
 
