@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/lesomnus/z"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/lesomnus/payday/frame"
 	"github.com/lesomnus/payday/pdid"
@@ -80,6 +82,37 @@ import (
 // same sentences, and a dry run is what a run would do and not a second
 // account of it. The newest release is the last write, so a run stopped
 // before it is finished by the next (release 0, above).
+//
+// # Two at once: made on what it read
+//
+// Two processes started together each install the app in the same tenant
+// (#793). Each went on with a plan made on a reading the other had moved:
+// one was refused the record's patch, a lost version, though what it meant
+// to write was what the other wrote; one was refused the nomination the
+// other had added; and one that read no holder, and found the other's at its
+// `Add`, wrote release 0 over the other's 2.
+//
+// **An install is made on what it read.** What it finds written as it was
+// about to write it, it takes as written: a binding of the pair (`core.Bound`
+// refuses a second), a record already at what it writes. **Where it finds
+// what it read is no longer so, it does not go on**: the attempt ends
+// ([errMoved]) and the install makes another from its reading. The signs: a
+// holder, a role or a nomination the reading did not find and the `Add`
+// finds there -- the next reading holds it to the rules a row found is held
+// to, whose it is and what it is widened by -- and a record that is neither
+// what the install knows nor what it writes ([recordWritten]). The record is
+// written by that function alone, but in the holder's `Add`, so **no install
+// lowers it**. The holder and its record are read before the roles: the
+// record is an install's last write, so every role it says was made is there
+// to be read after it. A version lost under a patch is read again, and the
+// patch decided again ([readAgainWhereLost]).
+//
+// What an install answers is its last attempt's sentences and release; one
+// given up said nothing. At most [installAttempts], then `Aborted`. Over the
+// wire there is one attempt, and a sign is `Aborted` at once
+// ([installedBeside]): the verb's writes are one transaction, which on
+// PostgreSQL a refused `Add` has ended. `--dry-run` writes nothing, so it
+// meets no sign.
 
 // installStep is one sentence an install says, and the write it stands for;
 // either may be empty.
@@ -93,6 +126,9 @@ type installStep struct {
 type installed struct {
 	who, appRole, everyRole, administers []byte
 	borrower                             pdid.Id
+	// record is what this install knows the holder records: what its reading
+	// found, or what it wrote since; [noRecord] for none.
+	record int
 }
 
 // readDocument is what `in` says with a document, refused before anything is
@@ -145,8 +181,38 @@ type overTheWire struct {
 }
 
 // installAsked is [installDocument] asked by `wire`, answering also the
-// release the tenant is recorded at once it is done.
+// release the tenant is recorded at once it is done: attempts
+// ([installAttempt]), each made again from its reading where the last met a
+// sign that what it read has moved ([errMoved]), at most [installAttempts].
+//
+// Over the wire there is one: the verb's writes are one transaction, which on
+// PostgreSQL a refused `Add` has ended, so another attempt would fail at its
+// first read. A sign there is refused `Aborted` at once ([installedBeside]),
+// the transaction is rolled back whole, and sending the verb again is the
+// remedy. A lost version is still read again there by the helpers
+// ([readAgainWhereLost]): a refused update ends no transaction.
 func installAsked(ctx context.Context, s *cmd.Server, in AppInstall, wire *overTheWire) ([]string, int, error) {
+	if _, err := in.readDocument(); err != nil {
+		return nil, 0, err
+	}
+	for i := 1; ; i++ {
+		said, release, err := installAttempt(ctx, s, in, wire)
+		if !errors.Is(err, errMoved) {
+			return said, release, err
+		}
+		if wire != nil {
+			return nil, 0, installedBeside(in.Document.Name, in.Tenant)
+		}
+		if i == installAttempts {
+			return nil, 0, movedTooOften(in.Document.Name, in.Tenant)
+		}
+	}
+}
+
+// installAttempt is one attempt of [installAsked]: its reading, its
+// sentences, its writes. A write that finds what the reading found has moved
+// ends it with [errMoved], and nothing it said is answered.
+func installAttempt(ctx context.Context, s *cmd.Server, in AppInstall, wire *overTheWire) ([]string, int, error) {
 	people, err := in.readDocument()
 	if err != nil {
 		return nil, 0, err
@@ -179,6 +245,20 @@ func installAsked(ctx context.Context, s *cmd.Server, in AppInstall, wire *overT
 		admins = append(admins, v)
 	}
 
+	// The holder and the release it records, read before the roles: the
+	// record is the last write of an install, so every role a record says was
+	// made is there to be read after it. Read the other way round, a role
+	// another install made between the two reads was read as not there and
+	// its record as had: a role taken out, and left so (#793).
+	who, err := holderFound(ctx, s, at, name)
+	if err != nil {
+		return nil, 0, err
+	}
+	record, recorded, err := releaseOf(ctx, s, who)
+	if err != nil {
+		return nil, 0, err
+	}
+
 	existing, err := roleNamed(ctx, s, at, AppRole(name))
 	if err != nil {
 		return nil, 0, err
@@ -206,11 +286,6 @@ func installAsked(ctx context.Context, s *cmd.Server, in AppInstall, wire *overT
 			return nil, 0, err
 		}
 	}
-	who, err := holderFound(ctx, s, at, name)
-	if err != nil {
-		return nil, 0, err
-	}
-
 	// The roles it ships, each there or not: one there of that name that is
 	// not the app's is refused, as a `NAME-everything` that is not is --
 	// widened, it would hand whoever holds it the app's methods at another
@@ -240,7 +315,7 @@ func installAsked(ctx context.Context, s *cmd.Server, in AppInstall, wire *overT
 	steps := []installStep{}
 	say := func(f string, args ...any) { steps = append(steps, installStep{said: fmt.Sprintf(f, args...)}) }
 	write := func(w func(context.Context) error) { steps = append(steps, installStep{write: w}) }
-	r := &installed{who: who}
+	r := &installed{who: who, record: noRecord}
 
 	if who != nil {
 		own, err := appsOwn(ctx, s, who, name)
@@ -266,10 +341,6 @@ func installAsked(ctx context.Context, s *cmd.Server, in AppInstall, wire *overT
 	}
 
 	// Which release the tenant has had, and so which of the four it is.
-	record, recorded, err := releaseOf(ctx, s, who)
-	if err != nil {
-		return nil, 0, err
-	}
 	there := existing != nil || everything != nil || len(shipped) > 0
 	const (
 		fresh = iota
@@ -306,6 +377,9 @@ func installAsked(ctx context.Context, s *cmd.Server, in AppInstall, wire *overT
 	// stopped before its nomination, which never was: finished as the
 	// command finishes it.
 	kept := wire != nil && !wire.mends && recorded && record >= 1
+	if recorded {
+		r.record = record
+	}
 
 	if recorded && record > newest {
 		// A later document applied, then this one: nothing of it is this
@@ -322,22 +396,37 @@ func installAsked(ctx context.Context, s *cmd.Server, in AppInstall, wire *overT
 		return append(said, keys...), record, nil
 	}
 
-	// The holder, made where there is none; and labelled the app's.
+	// The holder, made where there is none, carrying release 0 in the write
+	// that makes it; and labelled the app's. One that is there by then was
+	// made by somebody since the reading, and is labelled nothing: the next
+	// reading decides whose it is, by the rules a holder found is held to.
 	if who == nil {
 		write(func(ctx context.Context) error {
-			v, _, err := holderNamed(ctx, s, at, name, map[string]string{rstr.LabelApp: name, rstr.LabelAppRelease: "0"})
-			r.who = v
-			return err
+			v, err := s.Ungated.Holder().Add(ctx, rstr.HolderAddRequest_builder{
+				Tenant: at, Alias: name, Labels: map[string]string{rstr.LabelApp: name, rstr.LabelAppRelease: "0"},
+			}.Build())
+			if status.Code(err) == codes.AlreadyExists {
+				return errMoved
+			}
+			if err != nil {
+				return err
+			}
+			r.who, r.record = v.GetId(), 0
+			return nil
 		})
 	}
 	write(func(ctx context.Context) error {
-		labels := map[string]string{rstr.LabelApp: name}
+		mine := map[string]string{rstr.LabelApp: name}
 		if how == fresh {
 			// Begun: in the same write, so that no run stopped after it
 			// leaves a holder that reads as installed before a record.
-			labels[rstr.LabelAppRelease] = "0"
+			if err := recordWritten(ctx, s, r.who, r.record, 0, mine); err != nil {
+				return err
+			}
+			r.record = 0
+			return nil
 		}
-		_, err := labelled(ctx, s, rstr.HolderRef_builder{Id: r.who}.Build(), labels)
+		_, err := labelled(ctx, s, rstr.HolderRef_builder{Id: r.who}.Build(), mine)
 		return err
 	})
 	if s.Control != nil {
@@ -359,7 +448,7 @@ func installAsked(ctx context.Context, s *cmd.Server, in AppInstall, wire *overT
 			}
 			say("%s", made)
 			write(func(ctx context.Context) error {
-				v, _, err := roleOnce(ctx, s, at, alias, all, of())
+				v, _, err := roleOnce(ctx, s, at, alias, nil, all, of())
 				if into != nil {
 					*into = v
 				}
@@ -475,7 +564,7 @@ func installAsked(ctx context.Context, s *cmd.Server, in AppInstall, wire *overT
 			say("%s has role %s, naming the %d method(s) of roster's that reach an app's rows.", tenant, core.AppAdministrator, len(core.ForAnApp))
 			write(func(ctx context.Context) error {
 				var err error
-				r.administers, _, err = roleOnce(ctx, s, at, core.AppAdministrator, core.ForAnApp, nil)
+				r.administers, _, err = roleOnce(ctx, s, at, core.AppAdministrator, nil, core.ForAnApp, nil)
 				return err
 			})
 		default:
@@ -545,6 +634,10 @@ func installAsked(ctx context.Context, s *cmd.Server, in AppInstall, wire *overT
 					ActsAs:     rstr.HolderRef_builder{Id: r.who}.Build(),
 					Name:       name,
 				}.Build())
+				if status.Code(err) == codes.AlreadyExists {
+					// Made since the reading: the next one says whose.
+					return errMoved
+				}
 				return err
 			})
 		case !bytes.Equal(nominated.GetActsAs().GetId(), who):
@@ -568,8 +661,7 @@ func installAsked(ctx context.Context, s *cmd.Server, in AppInstall, wire *overT
 	}
 	if !recorded || record != newest {
 		write(func(ctx context.Context) error {
-			_, err := labelled(ctx, s, rstr.HolderRef_builder{Id: r.who}.Build(), map[string]string{rstr.LabelAppRelease: strconv.Itoa(newest)})
-			return err
+			return recordWritten(ctx, s, r.who, r.record, newest, nil)
 		})
 	}
 
@@ -623,6 +715,84 @@ func releaseOf(ctx context.Context, s *cmd.Server, who []byte) (int, bool, error
 	}
 
 	return n, true, nil
+}
+
+// noRecord is a holder that records no release.
+const noRecord = -1
+
+// installAttempts is how many attempts an install makes before it is
+// refused ([movedTooOften]). Each sign is another install's write, so two at
+// once run out of them: one for the holder, one or two for roles, one for the
+// nomination. The bound is against a mistake, not against two installs, and
+// running out fails an app's start, so it is not tight.
+const installAttempts = 8
+
+// errMoved is the sign that ends an attempt: what its reading found is no
+// longer so. Never answered; the install makes another attempt.
+var errMoved = errors.New("what the install read has moved since")
+
+// movedTooOften is the refusal of an install whose every attempt found what
+// it read had moved.
+func movedTooOften(name, tenant string) error {
+	return status.Errorf(codes.Aborted, "another install of %s in %s kept changing what this one read, %d times over: run it again, and it is made on what is there then",
+		name, tenant, installAttempts)
+}
+
+// installedBeside is the refusal of an install over the wire that met a sign:
+// another was installing the app in the tenant at the same moment.
+func installedBeside(name, tenant string) error {
+	return status.Errorf(codes.Aborted, "%s was being installed in %s by another at the same moment, and nothing of this one was kept in the tenant: send it again, and it is made on what is there then",
+		name, tenant)
+}
+
+// recordWritten writes the record of the holder `who` ([rstr.LabelAppRelease])
+// as `writes`, from what this install knows it to be (`knows`, [noRecord] for
+// none), with `also` beside it in the same patch. It is the one function that
+// writes a record but the holder's own `Add`, which carries 0.
+//
+// It reads the holder's labels with their version, and:
+//
+//   - the record is already `writes`: nothing of it is written;
+//   - the record is `knows`: it is patched to `writes` under the version, and
+//     where the version is lost, read again and this applied again;
+//   - the record is anything else: [errMoved], and the attempt ends.
+//
+// So no install lowers the record, whatever runs beside it: a lower record is
+// one this install did not know, and it starts again from its reading, which
+// finds the record where the other left it.
+func recordWritten(ctx context.Context, s *cmd.Server, who []byte, knows, writes int, also map[string]string) error {
+	ref := rstr.HolderRef_builder{Id: who}.Build()
+
+	return readAgainWhereLost(func() (*timestamppb.Timestamp, error) {
+		got, err := s.Ungated.Holder().Get(ctx, rstr.HolderGetRequest_builder{
+			Ref:    ref,
+			Select: rstr.HolderSelect_builder{Labels: z.Ptr(true), DateUpdated: z.Ptr(true)}.Build(),
+		}.Build())
+		if err != nil {
+			return nil, err
+		}
+		want := maps.Clone(also)
+		if want == nil {
+			want = map[string]string{}
+		}
+		at, ok := got.GetLabels()[rstr.LabelAppRelease]
+		switch {
+		case ok && at == strconv.Itoa(writes):
+		case !ok && knows == noRecord, ok && at == strconv.Itoa(knows):
+			want[rstr.LabelAppRelease] = strconv.Itoa(writes)
+		default:
+			return nil, errMoved
+		}
+		next, changed := withLabels(got.GetLabels(), want)
+		if !changed {
+			return nil, nil
+		}
+		_, err = s.Ungated.Holder().Patch(ctx, rstr.HolderPatchRequest_builder{
+			Ref: ref, Labels: next, DateUpdated: got.GetDateUpdated(),
+		}.Build())
+
+		return got.GetDateUpdated(), err
+	}, func() (*timestamppb.Timestamp, error) { return holderVersion(ctx, s, ref) })
 }
 
 // boundTo is whether `role` is bound to `who` as an install binds it: across

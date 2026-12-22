@@ -12,6 +12,8 @@ import (
 	"github.com/lesomnus/z"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/lesomnus/roster/account"
 	"github.com/lesomnus/roster/cmd"
@@ -131,23 +133,86 @@ func holderNamed(ctx context.Context, s *cmd.Server, at *rstr.TenantRef, alias s
 // labelled writes `labels` on the holder `ref` where it lacks them or says
 // otherwise, leaving the rest of its labels as they are, and answers with its
 // identifier. Nothing is written where nothing would change.
+//
+// Under the version it read, and read again where that version is lost
+// ([readAgainWhereLost]): a patch of the whole map, sent over a version
+// another writer has moved, would put back what that writer took away.
+// [rstr.LabelAppRelease] is not handed to it: an app's record is written by
+// [recordWritten] alone.
 func labelled(ctx context.Context, s *cmd.Server, ref *rstr.HolderRef, labels map[string]string) ([]byte, error) {
+	var id []byte
+	err := readAgainWhereLost(func() (*timestamppb.Timestamp, error) {
+		got, err := s.Ungated.Holder().Get(ctx, rstr.HolderGetRequest_builder{
+			Ref:    ref,
+			Select: rstr.HolderSelect_builder{Labels: z.Ptr(true), DateUpdated: z.Ptr(true)}.Build(),
+		}.Build())
+		if err != nil {
+			return nil, err
+		}
+		id = got.GetId()
+		next, ok := withLabels(got.GetLabels(), labels)
+		if !ok {
+			return nil, nil
+		}
+		_, err = s.Ungated.Holder().Patch(ctx, rstr.HolderPatchRequest_builder{
+			Ref: rstr.HolderRef_builder{Id: got.GetId()}.Build(), Labels: next, DateUpdated: got.GetDateUpdated(),
+		}.Build())
+
+		return got.GetDateUpdated(), err
+	}, func() (*timestamppb.Timestamp, error) {
+		return holderVersion(ctx, s, rstr.HolderRef_builder{Id: id}.Build())
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return id, nil
+}
+
+// holderVersion is the holder's `date_updated`, as a patch is sent against.
+func holderVersion(ctx context.Context, s *cmd.Server, ref *rstr.HolderRef) (*timestamppb.Timestamp, error) {
 	got, err := s.Ungated.Holder().Get(ctx, rstr.HolderGetRequest_builder{
 		Ref:    ref,
-		Select: rstr.HolderSelect_builder{Labels: z.Ptr(true), DateUpdated: z.Ptr(true)}.Build(),
+		Select: rstr.HolderSelect_builder{DateUpdated: z.Ptr(true)}.Build(),
 	}.Build())
 	if err != nil {
 		return nil, err
 	}
-	if next, ok := withLabels(got.GetLabels(), labels); ok {
-		if _, err := s.Ungated.Holder().Patch(ctx, rstr.HolderPatchRequest_builder{
-			Ref: rstr.HolderRef_builder{Id: got.GetId()}.Build(), Labels: next, DateUpdated: got.GetDateUpdated(),
-		}.Build()); err != nil {
-			return nil, err
+
+	return got.GetDateUpdated(), nil
+}
+
+// lostVersionTries is how many times [readAgainWhereLost] patches before it
+// returns the refusal.
+const lostVersionTries = 5
+
+// readAgainWhereLost runs `once` -- a read, a decision made from it, and the
+// patch it decides on, if any, sent under the `date_updated` it read -- and
+// runs it again where that version was lost: the patch refused
+// `FailedPrecondition`, and the row, read again by `version`, at another
+// `date_updated` than the one sent. So the helper decides again from what is
+// there now, by its own rule: nothing left to write, and it is done.
+//
+// Told by the row, not by the refusal's words: a refusal where `date_updated`
+// did not move is some other test the patch did not pass, and it is returned
+// as it is, and so is the last of [lostVersionTries]. `once` answers the
+// version it sent, nil where it wrote nothing.
+//
+// Two installs at once each patched what they read, and one was refused for
+// writing what the other had written already (#793). Every caller of these
+// helpers meets it the same way: both ways of an install, and what `serve`
+// provisions as it starts.
+func readAgainWhereLost(once func() (*timestamppb.Timestamp, error), version func() (*timestamppb.Timestamp, error)) error {
+	for i := 1; ; i++ {
+		sent, err := once()
+		if sent == nil || status.Code(err) != codes.FailedPrecondition || i == lostVersionTries {
+			return err
+		}
+		now, rerr := version()
+		if rerr != nil || proto.Equal(now, sent) {
+			return err
 		}
 	}
-
-	return got.GetId(), nil
 }
 
 // holderFound is the holder called `alias` in the tenant, or nil where there is
@@ -491,47 +556,69 @@ func ensureRoleNamed(ctx context.Context, s *cmd.Server, at *rstr.TenantRef, ali
 		return nil, err
 	}
 
-	got, err := s.Ungated.Role().Get(ctx, rstr.RoleGetRequest_builder{
-		Ref: rstr.RoleRef_builder{
-			Slug: rstr.RoleRefBySlug_builder{Alias: z.Ptr(alias), Tenant: at}.Build(),
-		}.Build(),
-		// `date_updated` because a patch is refused without the version it is
-		// against -- which is the rule keeping two writers from each thinking
-		// they wrote last.
-		Select: rstr.RoleSelect_builder{DateUpdated: z.Ptr(true), Labels: z.Ptr(true), Methods: z.Ptr(true)}.Build(),
-	}.Build())
+	var id []byte
+	err = readAgainWhereLost(func() (*timestamppb.Timestamp, error) {
+		got, err := s.Ungated.Role().Get(ctx, rstr.RoleGetRequest_builder{
+			Ref: rstr.RoleRef_builder{
+				Slug: rstr.RoleRefBySlug_builder{Alias: z.Ptr(alias), Tenant: at}.Build(),
+			}.Build(),
+			// `date_updated` because a patch is refused without the version it
+			// is against -- which is the rule keeping two writers from each
+			// thinking they wrote last.
+			Select: rstr.RoleSelect_builder{DateUpdated: z.Ptr(true), Labels: z.Ptr(true), Methods: z.Ptr(true)}.Build(),
+		}.Build())
+		if err != nil {
+			return nil, err
+		}
+		id = got.GetId()
+		next, relabel := withLabels(got.GetLabels(), labels)
+		if !relabel && slices.Equal(got.GetMethods(), methods) {
+			return nil, nil
+		}
+		_, err = s.Ungated.Role().Patch(ctx, rstr.RolePatchRequest_builder{
+			Ref:         rstr.RoleRef_builder{Id: got.GetId()}.Build(),
+			Methods:     methods,
+			Labels:      next,
+			DateUpdated: got.GetDateUpdated(),
+		}.Build())
+
+		return got.GetDateUpdated(), err
+	}, func() (*timestamppb.Timestamp, error) {
+		got, err := s.Ungated.Role().Get(ctx, rstr.RoleGetRequest_builder{
+			Ref:    rstr.RoleRef_builder{Id: id}.Build(),
+			Select: rstr.RoleSelect_builder{DateUpdated: z.Ptr(true)}.Build(),
+		}.Build())
+		if err != nil {
+			return nil, err
+		}
+		return got.GetDateUpdated(), nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	next, relabel := withLabels(got.GetLabels(), labels)
-	if !relabel && slices.Equal(got.GetMethods(), methods) {
-		return got.GetId(), nil
-	}
-	if _, err := s.Ungated.Role().Patch(ctx, rstr.RolePatchRequest_builder{
-		Ref:         rstr.RoleRef_builder{Id: got.GetId()}.Build(),
-		Methods:     methods,
-		Labels:      next,
-		DateUpdated: got.GetDateUpdated(),
-	}.Build()); err != nil {
-		return nil, err
-	}
 
-	return got.GetId(), nil
+	return id, nil
 }
 
 // ensureBinding binds the role to the holder across the tenant, once.
 //
-// # Looked for first, because nothing refuses a second
+// # Looked for first, and a second refused
 //
-// This used to `Add` and treat `AlreadyExists` as done -- and `Binding` has no
+// This used to `Add` and treat `AlreadyExists` as done, when `Binding` had no
 // unique index for it to come back with, since the same role may rightly be
 // bound to the same holder at two sites. So every start added one more: a
 // deployment found with sixty-three identical `login-app` bindings on one
 // holder, one per name per restart. They grant nothing extra and are noise in
 // every screen and every audit of who holds what.
 //
+// So it is looked for first. And a second tenant-wide binding of the pair is
+// refused `AlreadyExists` now (`core.Bound`), which is taken as bound: two
+// writers that both looked and found none -- two installs at once (#793) --
+// leave one.
+//
 // The tenant-wide one is what this writes, so a binding of the same pair at a
-// site is not it and does not count.
+// site is not it and does not count. Its labels are written under the version
+// read, and read again where that version is lost ([readAgainWhereLost]).
 func ensureBinding(ctx context.Context, s *cmd.Server, role, who []byte, labels map[string]string) error {
 	vs, err := s.Ungated.Binding().List(ctx, rstr.BindingListRequest_builder{
 		Filters: []*rstr.BindingFilter{rstr.BindingFilter_builder{
@@ -550,20 +637,35 @@ func ensureBinding(ctx context.Context, s *cmd.Server, role, who []byte, labels 
 			return nil
 		}
 
-		got, err := s.Ungated.Binding().Get(ctx, rstr.BindingGetRequest_builder{
-			Ref:    rstr.BindingRef_builder{Id: v.GetId()}.Build(),
-			Select: rstr.BindingSelect_builder{Labels: z.Ptr(true), DateUpdated: z.Ptr(true)}.Build(),
-		}.Build())
-		if err != nil {
-			return err
-		}
-		if next, ok := withLabels(got.GetLabels(), labels); ok {
-			_, err = s.Ungated.Binding().Patch(ctx, rstr.BindingPatchRequest_builder{
-				Ref: rstr.BindingRef_builder{Id: v.GetId()}.Build(), Labels: next, DateUpdated: got.GetDateUpdated(),
+		ref := rstr.BindingRef_builder{Id: v.GetId()}.Build()
+		read := func() (*rstr.Binding, error) {
+			return s.Ungated.Binding().Get(ctx, rstr.BindingGetRequest_builder{
+				Ref:    ref,
+				Select: rstr.BindingSelect_builder{Labels: z.Ptr(true), DateUpdated: z.Ptr(true)}.Build(),
 			}.Build())
 		}
 
-		return err
+		return readAgainWhereLost(func() (*timestamppb.Timestamp, error) {
+			got, err := read()
+			if err != nil {
+				return nil, err
+			}
+			next, ok := withLabels(got.GetLabels(), labels)
+			if !ok {
+				return nil, nil
+			}
+			_, err = s.Ungated.Binding().Patch(ctx, rstr.BindingPatchRequest_builder{
+				Ref: ref, Labels: next, DateUpdated: got.GetDateUpdated(),
+			}.Build())
+
+			return got.GetDateUpdated(), err
+		}, func() (*timestamppb.Timestamp, error) {
+			got, err := read()
+			if err != nil {
+				return nil, err
+			}
+			return got.GetDateUpdated(), nil
+		})
 	}
 
 	_, err = s.Ungated.Binding().Add(ctx, rstr.BindingAddRequest_builder{

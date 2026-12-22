@@ -326,10 +326,36 @@ func (in AppInstall) read() (methods, own, people []string, err error) {
 // `Serves`: the same reads before it, the same rows, and the tenant's record
 // of the release it has had, which a later run widens the app's roles from
 // and `DryRun` says without writing. `appreleases.go` is that half.
+//
+// # Two at once
+//
+// An install is made on what it read (#793). What it finds written as it was
+// about to write it, it takes as written; where it finds what it read is no
+// longer so, it starts again from its reading, as `appreleases.go` says. The
+// flags' way has three such signs: a holder of the app's name, a role or a
+// nomination that the reading did not find and the `Add` finds there. At
+// most [installAttempts], and it is then refused `Aborted`.
 func InstallApp(ctx context.Context, s *cmd.Server, in AppInstall) ([]string, error) {
 	if in.Document != nil {
 		return installDocument(ctx, s, in)
 	}
+	if _, _, _, err := in.read(); err != nil {
+		return nil, err
+	}
+	for i := 1; ; i++ {
+		said, err := installFlags(ctx, s, in)
+		if !errors.Is(err, errMoved) {
+			return said, err
+		}
+		if i == installAttempts {
+			return nil, movedTooOften(in.Name, in.Tenant)
+		}
+	}
+}
+
+// installFlags is one attempt of [InstallApp]'s flags' way: a sign that what
+// it read has moved ends it with [errMoved], and nothing it said is answered.
+func installFlags(ctx context.Context, s *cmd.Server, in AppInstall) ([]string, error) {
 	methods, own, people, err := in.read()
 	if err != nil {
 		return nil, err
@@ -398,11 +424,25 @@ func InstallApp(ctx context.Context, s *cmd.Server, in AppInstall) ([]string, er
 	}
 	said := []string{}
 
-	who, made, err := holderNamed(ctx, s, at, name, nil)
+	// The holder, read before it is made: one another install made since is
+	// a sign, and the next reading decides whose it is. One it makes is the
+	// app's in the write that makes it, so another install that reads it
+	// before anything else is written finds the app's own holder, and not
+	// somebody's holding a role.
+	who, err := holderFound(ctx, s, at, name)
 	if err != nil {
 		return nil, err
 	}
-	if !made {
+	if who == nil {
+		v, err := s.Ungated.Holder().Add(ctx, rstr.HolderAddRequest_builder{Tenant: at, Alias: name, Labels: map[string]string{rstr.LabelApp: name}}.Build())
+		if status.Code(err) == codes.AlreadyExists {
+			return nil, errMoved
+		}
+		if err != nil {
+			return nil, err
+		}
+		who = v.GetId()
+	} else {
 		own, err := appsOwn(ctx, s, who, name)
 		if err != nil {
 			return nil, err
@@ -441,7 +481,7 @@ func InstallApp(ctx context.Context, s *cmd.Server, in AppInstall) ([]string, er
 		}
 	}
 
-	role, made, err := roleOnce(ctx, s, at, AppRole(name), methods, nil)
+	role, made, err := roleOnce(ctx, s, at, AppRole(name), existing, methods, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -455,7 +495,7 @@ func InstallApp(ctx context.Context, s *cmd.Server, in AppInstall) ([]string, er
 	}
 
 	if len(own) > 0 {
-		role, made, err := roleOnce(ctx, s, at, EveryRole(name), own, who)
+		role, made, err := roleOnce(ctx, s, at, EveryRole(name), everything, own, who)
 		if err != nil {
 			return nil, err
 		}
@@ -475,7 +515,7 @@ func InstallApp(ctx context.Context, s *cmd.Server, in AppInstall) ([]string, er
 		}
 
 		// And roster's verbs for the app, to the app and to the same people.
-		administers, made, err := roleOnce(ctx, s, at, core.AppAdministrator, core.ForAnApp, nil)
+		administers, made, err := roleOnce(ctx, s, at, core.AppAdministrator, administers, core.ForAnApp, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -507,7 +547,10 @@ func InstallApp(ctx context.Context, s *cmd.Server, in AppInstall) ([]string, er
 			BorrowerId: borrower.Bytes(),
 			ActsAs:     rstr.HolderRef_builder{Id: who}.Build(),
 			Name:       name,
-		}.Build()); err != nil {
+		}.Build()); status.Code(err) == codes.AlreadyExists {
+			// Made since the reading: the next one says whose.
+			return nil, errMoved
+		} else if err != nil {
 			return nil, err
 		}
 		said = append(said, fmt.Sprintf("%s's key is answered as @%s/%s in %s.", name, tenant, name, tenant))
@@ -703,35 +746,34 @@ func aliasesOf(vs []string) []string {
 	return out
 }
 
-// roleOnce is the role called `alias` in this tenant, made with `methods` if
-// there is none and **left alone** if there is -- the difference from
-// [ensureRoleNamed], which the Login App's provisioning keeps level with what
-// this binary calls. It says whether it made one. `of` is the app whose
-// methods it names (`Role.app`), and nil is roster's.
-func roleOnce(ctx context.Context, s *cmd.Server, at *rstr.TenantRef, alias string, methods []string, of []byte) ([]byte, bool, error) {
+// roleOnce is the role called `alias` in this tenant: `found`, the one the
+// reading found, **left alone** -- the difference from [ensureRoleNamed],
+// which the Login App's provisioning keeps level with what this binary calls
+// -- or, where the reading found none, made with `methods`. It says whether it
+// made one. `of` is the app whose methods it names (`Role.app`), and nil is
+// roster's.
+//
+// One the reading did not find and the `Add` finds there (`AlreadyExists`)
+// is [errMoved], and the attempt ends (#793): it is not what this attempt
+// was about to write, and nothing has asked whose it is. The next reading
+// finds it, and holds it to the rules a role found is held to.
+func roleOnce(ctx context.Context, s *cmd.Server, at *rstr.TenantRef, alias string, found []byte, methods []string, of []byte) ([]byte, bool, error) {
+	if found != nil {
+		return found, false, nil
+	}
 	req := rstr.RoleAddRequest_builder{Tenant: at, Alias: alias, Methods: methods}
 	if of != nil {
 		req.App = rstr.HolderRef_builder{Id: of}.Build()
 	}
 	v, err := s.Ungated.Role().Add(ctx, req.Build())
-	if err == nil {
-		return v.GetId(), true, nil
+	if status.Code(err) == codes.AlreadyExists {
+		return nil, false, errMoved
 	}
-	if status.Code(err) != codes.AlreadyExists {
-		return nil, false, err
-	}
-
-	got, err := s.Ungated.Role().Get(ctx, rstr.RoleGetRequest_builder{
-		Ref: rstr.RoleRef_builder{
-			Slug: rstr.RoleRefBySlug_builder{Alias: z.Ptr(alias), Tenant: at}.Build(),
-		}.Build(),
-		Select: rstr.RoleSelect_builder{}.Build(),
-	}.Build())
 	if err != nil {
 		return nil, false, err
 	}
 
-	return got.GetId(), false, nil
+	return v.GetId(), true, nil
 }
 
 // nominationOf is this tenant's nomination for the key's holder, or `NotFound`.
