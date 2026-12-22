@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"net/url"
+	"slices"
 	"strings"
 
 	"google.golang.org/grpc/codes"
@@ -12,6 +13,8 @@ import (
 	"github.com/lesomnus/payday/pderr"
 
 	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/quote"
+	"github.com/lesomnus/roster/server/vouch"
 )
 
 // What a tenant may write as where its people sign in.
@@ -42,6 +45,10 @@ func configOf(c *app.TenantConfig) (*app.TenantConfig, error) {
 		(len(ref) > 256 || strings.TrimSpace(ref) != ref || !strings.Contains(ref, ":")) {
 		return nil, pderr.Invalidf("config.profile.slack_secret_ref",
 			"a reference to where the deployment keeps the token -- `env:NAME` -- and not the token")
+	}
+
+	if err := recoveryLinkOf(c); err != nil {
+		return nil, err
 	}
 
 	at, err := frontDoor(c.GetFrontDoor())
@@ -96,6 +103,52 @@ func (s Core) mayHoldFactors(now *app.TenantConfig) error {
 	}
 
 	return nil
+}
+
+// recoveryLinkOf refuses a list of what finishes a recovery link
+// (`TenantConfig.recovery_link`) that says a word roster does not read there,
+// or one word twice: a kind nothing checks would be a list that says more
+// than roster does, and a word twice is a list somebody misread. What is kept
+// is the list as written, its order too.
+func recoveryLinkOf(c *app.TenantConfig) error {
+	seen := map[string]bool{}
+	for _, k := range c.GetRecoveryLink() {
+		switch k {
+		case vouch.KindTotp, vouch.KindWebAuthn, vouch.KindRecovery:
+		default:
+			return pderr.Invalidf("config.recovery_link",
+				"%s is not a kind that finishes a recovery link; each is one of totp, webauthn and recovery", quote.Sent(k))
+		}
+		if seen[k] {
+			return pderr.Invalidf("config.recovery_link", "%s is listed twice; each kind is listed once", quote.Sent(k))
+		}
+		seen[k] = true
+	}
+
+	return nil
+}
+
+// mayLinkRecovery refuses settings, as they would stand after a write, whose
+// `recovery_link` names `recovery` where the tenant does not say
+// `recovery_codes`: a code would be listed as finishing a recovery link where
+// nobody may keep one. One check on what the write leaves, so it holds
+// whichever of the two was written last -- the list naming `recovery` in a
+// tenant without codes, or the codes turned off under a list that names it --
+// and the message says which to change, by the write that was made: `was` is
+// the settings before it, nil where there were none.
+func mayLinkRecovery(was, now *app.TenantConfig) error {
+	if now.GetRecoveryCodes() || !slices.Contains(now.GetRecoveryLink(), vouch.KindRecovery) {
+		return nil
+	}
+	if was.GetRecoveryCodes() && slices.Contains(was.GetRecoveryLink(), vouch.KindRecovery) {
+		return status.Error(codes.FailedPrecondition,
+			"config.recovery_codes: config.recovery_link names recovery, a recovery code, as finishing a recovery link; "+
+				"take recovery out of that list first, or leave recovery_codes on")
+	}
+
+	return status.Error(codes.FailedPrecondition,
+		"config.recovery_link: recovery is a recovery code, and this tenant does not let its people keep them (config.recovery_codes); "+
+			"turn recovery_codes on first, or leave recovery out of the list")
 }
 
 // addWithConfig is [configOf] over the other write that carries settings.

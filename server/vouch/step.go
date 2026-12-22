@@ -103,6 +103,28 @@ func (s *Server) step(ctx context.Context, handle, kind, name string, secret []b
 		return no(), nil, nil
 	}
 
+	if recovering(c.GetSatisfied()) {
+		// An attempt a recovery link began takes only the kinds its tenant
+		// lists (`recoverylink.go`), read now: one that is not listed is
+		// answered as a kind they do not have is below -- the attempt spent,
+		// the comparison's cost burned -- so sending it anyway says nothing
+		// about whether they have one.
+		tenant, err := pdid.From(c.GetHolder().GetTenant().GetId())
+		if err != nil {
+			return nil, nil, err
+		}
+		listed, err := s.recoveryLink(ctx, tenant)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !slices.Contains(listed, kindOf(kind)) {
+			by.Burn(secret)
+			_, _ = s.spend(ctx, c)
+
+			return no(), nil, nil
+		}
+	}
+
 	v, err := s.credentialNamed(ctx, s.open, who, kind, name)
 	if err != nil {
 		if status.Code(err) != codes.NotFound {
@@ -118,7 +140,8 @@ func (s *Server) step(ctx context.Context, handle, kind, name string, secret []b
 	if kindOf(kind) == KindRecovery {
 		// A recovery code is taken only where it is offered: beside a second
 		// factor of their own still to prove, where the tenant says
-		// `recovery_codes` ([Server.factors], asked of this attempt). Anywhere
+		// `recovery_codes` ([Server.factors], asked of this attempt), and after
+		// a recovery link only where the tenant lists it too (above). Anywhere
 		// else it is a kind they do not have -- the attempt spent and the
 		// comparison's cost burned -- so the codes somebody kept from before
 		// the tenant stopped saying it, or beside an app they have since taken
@@ -250,7 +273,8 @@ func (s *Server) step(ctx context.Context, handle, kind, name string, secret []b
 	// does not and mints no continuation: it is spent only for somebody with
 	// no way in at all, who has nothing left to prove. So an attempt that goes
 	// on began where the rule holds, and [Server.answer] asks the rest -- the
-	// tenant, and whether a second factor is among what was proved.
+	// tenant, whether a second factor is among what was proved, and where
+	// `link` is, the tenant's list of what finishes one.
 	res, err := s.answer(ctx, v.GetHolder(), done, c.GetMeteredBy(), issuer, true)
 	if err != nil {
 		return nil, nil, err
@@ -357,11 +381,12 @@ func (s *Server) settle(ctx context.Context, metered, last []byte) error {
 // `issuer` is who an attempt is minted for, and [pdid.Nil] is nobody: the
 // answer is the same less the handle.
 //
-// `held` is whether the attempt began where a tenant's `second_factor` holds
-// it ([Server.secondFactor]): a password, or a recovery link standing where
-// one would. Its callers say, because only they know how it began; an
-// invitation is not held. The tenant's word is read here, never taken from a
-// caller.
+// `held` is whether the attempt began where a tenant's word holds it: a
+// password, which `second_factor` holds ([Server.secondFactor]), or a
+// recovery link, which stands where the password would and is finished by
+// what the tenant's `recovery_link` lists ([Server.answerLink]). Its callers
+// say, because only they know how it began; an invitation is not held. The
+// tenant's word is read here, never taken from a caller.
 func (s *Server) answer(ctx context.Context, h *app.Holder, satisfied []string, metered []byte, issuer pdid.Id, held bool) (*app.VouchVerifyResponse, error) {
 	holder, err := pdid.From(h.GetId())
 	if err != nil {
@@ -370,6 +395,14 @@ func (s *Server) answer(ctx context.Context, h *app.Holder, satisfied []string, 
 	tenant, err := pdid.From(h.GetTenant().GetId())
 	if err != nil {
 		return nil, err
+	}
+
+	// A recovery link's attempt is answered by the tenant's list of what
+	// finishes one (`recoverylink.go`), and only it: an invitation is not held,
+	// and an attempt a password began never has `link` in `satisfied`, so
+	// nothing below this line is changed for either.
+	if held && recovering(satisfied) {
+		return s.answerLink(ctx, holder, tenant, satisfied, metered, issuer)
 	}
 
 	left, err := s.factors(ctx, holder, satisfied)
@@ -434,28 +467,8 @@ func (s *Server) answer(ctx context.Context, h *app.Holder, satisfied []string, 
 			if err != nil {
 				return nil, err
 			}
-			if asks && issuer == pdid.Nil {
-				return app.VouchVerifyResponse_builder{
-					Holder:    holder.Bytes(),
-					Tenant:    tenant.Bytes(),
-					Satisfied: satisfied,
-					Enrol:     []string{KindTotp},
-				}.Build(), nil
-			}
 			if asks {
-				handle, err := s.begin(ctx, holder, satisfied, metered, issuer)
-				if err != nil {
-					return nil, err
-				}
-
-				return app.VouchVerifyResponse_builder{
-					Holder:       holder.Bytes(),
-					Tenant:       tenant.Bytes(),
-					Satisfied:    satisfied,
-					Available:    []*app.VouchFactor{},
-					Continuation: handle,
-					Enrol:        []string{KindTotp},
-				}.Build(), nil
+				return s.toSetUp(ctx, holder, tenant, satisfied, metered, issuer)
 			}
 		}
 
@@ -472,6 +485,12 @@ func (s *Server) answer(ctx context.Context, h *app.Holder, satisfied []string, 
 		}.Build(), nil
 	}
 
+	return s.halfWay(ctx, holder, tenant, satisfied, left, metered, issuer)
+}
+
+// halfWay is the answer of an attempt with `left` still to prove: a
+// continuation offering it.
+func (s *Server) halfWay(ctx context.Context, holder, tenant pdid.Id, satisfied []string, left []*app.VouchFactor, metered []byte, issuer pdid.Id) (*app.VouchVerifyResponse, error) {
 	if issuer == pdid.Nil {
 		// Nobody asked, so there is nobody an attempt could be minted for and
 		// spent by: what is proved and what is left, and no handle. `ok` is
@@ -503,6 +522,34 @@ func (s *Server) answer(ctx context.Context, h *app.Holder, satisfied []string, 
 		Satisfied:    satisfied,
 		Available:    left,
 		Continuation: handle,
+	}.Build(), nil
+}
+
+// toSetUp is the answer of an attempt whose person has no second factor and
+// sets one up in it ([Server.Enrol]): a continuation with nothing to offer and
+// `enrol`, and to a caller that is nobody the same less the handle.
+func (s *Server) toSetUp(ctx context.Context, holder, tenant pdid.Id, satisfied []string, metered []byte, issuer pdid.Id) (*app.VouchVerifyResponse, error) {
+	if issuer == pdid.Nil {
+		return app.VouchVerifyResponse_builder{
+			Holder:    holder.Bytes(),
+			Tenant:    tenant.Bytes(),
+			Satisfied: satisfied,
+			Enrol:     []string{KindTotp},
+		}.Build(), nil
+	}
+
+	handle, err := s.begin(ctx, holder, satisfied, metered, issuer)
+	if err != nil {
+		return nil, err
+	}
+
+	return app.VouchVerifyResponse_builder{
+		Holder:       holder.Bytes(),
+		Tenant:       tenant.Bytes(),
+		Satisfied:    satisfied,
+		Available:    []*app.VouchFactor{},
+		Continuation: handle,
+		Enrol:        []string{KindTotp},
 	}.Build(), nil
 }
 
@@ -801,13 +848,16 @@ func (s *Server) credentialNamed(ctx context.Context, from app.Server, ref *app.
 // side in as many words: `available` is *the credentials this person has*, and
 // one they have already come in through is not one of them any more.
 //
-// # And the one answer roster does give about how many
+// # And the answers roster does give about how many
 //
 // Where a tenant says a password is no way in on its own
-// (`TenantConfig.second_factor`), an attempt a password or a recovery link
-// began is not `ok` until a second factor is proved beside it ([Server.answer],
-// `enrol.go`). That is not sufficiency decided for a caller: it is the
-// tenant's word about its own ways in, held by roster for the reason
+// (`TenantConfig.second_factor`), an attempt a password began is not `ok`
+// until a second factor is proved beside it ([Server.answer], `enrol.go`).
+// And a link stands where the password would, but what finishes it is the
+// tenant's list (`TenantConfig.recovery_link`, `recoverylink.go`): for
+// somebody who owes a second proof, one proof of a kind it lists, and with
+// nothing listed, nothing. Neither is sufficiency decided for a caller: each
+// is the tenant's word about its own ways in, held by roster for the reason
 // `password` and `routed_only` are -- every door gates on `ok`, and a rule a
 // door kept would be kept by that door alone. When to ask again, the order,
 // whether a browser is remembered and what is reported stay the caller's.

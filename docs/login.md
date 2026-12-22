@@ -1893,11 +1893,12 @@ What each door does with it:
 | the Login App, the account app | the first form is half of a sign-in, as for somebody with an authenticator app. Somebody who has one is asked it, exactly as before. Somebody who has none is answered half way with nothing to offer and `enrol: ["totp"]`, and the page sets an authenticator app up in that sign-in (below). Hydra is told nobody until its first code is answered, and then that person with `amr` `["password","totp"]` (`TestHydraIsToldNobodyUntilTheSetUpsCodeIsAnswered`, `TestSomebodyWithAPasswordAloneSetsUpAnAppInTheirSignIn`) |
 | the user console, the admin console | `AuthService/SignIn` answers half way with nothing to offer and `enrol: ["totp"]`, and sets no cookie. `AuthService/Enrol` with that continuation sets an authenticator app up in the sign-in, as `Vouch.Enrol` at this door -- public as `SignIn` is, and spent at the tenant it was begun at and by nothing else -- named in the app by the tenant's name, or its alias where it has none; its first code, at `SignIn` with the continuation `Enrol` answered, sets the cookie. A wrong one is the first form again, counted where a wrong code is; a set-up refused is a second proof the page cannot ask for (`TestTheUserConsolesSignInLetsNobodyInOnAPasswordAloneWhereTheTenantSaysSo`, `TestAWrongFirstCodeAtTheUserConsoleSetsNoCookieAndSpendsTheAttempt`, `TestTheUserConsolesSetUpIsRefusedAsADeadAttemptIs`). Whoever runs the deployment is held where their own plane says so: `roster control tenant update` writes `config.second_factor` on the control plane's one tenant, and from then on an operator sets one up at the admin console as anybody does at theirs (`TestAnOperatorIsHeldWhereTheirOwnPlaneSaysSo`) |
 | LDAP's bind, `roster vouch` at a shell | half way is no for them, as it was; the shell says an authenticator app is set up at a sign-in page (`TestAShellSaysASecondFactorIsToBeSetUpAtAPage`, `TestAShellSaysASecondFactorIsToBeSetUpWithNoContinuation`) |
-| the account page's recovery by mail | gives nobody of such a tenant a new password, with a second factor or without: a recovery link is held as a password is, and that page has no second form. The link is spent, the password they had is the one roster still takes, and the page says that whoever administers them gives a new one (`TestARecoveryLinkGivesNobodyANewPasswordWhereTheTenantAsksForASecondFactor`) |
+| the account page's recovery by mail | finished by what the tenant lists (§ *What finishes a recovery link*); where it lists nothing, it gives nobody of such a tenant a new password, with a second factor or without. The link is spent, the password they had is the one roster still takes, and the page says that whoever administers them gives a new one (`TestARecoveryLinkGivesNobodyANewPasswordWhereTheTenantAsksForASecondFactor`) |
 
 **Held** is an attempt begun by a password -- every form, `Vouch.Verify`,
-`Vouch.Delegate`, `AuthService/SignIn` -- or by a recovery link, which stands
-where the password would. **Not held**, each for its own reason:
+`Vouch.Delegate`, `AuthService/SignIn`. A recovery link stands where the
+password would, and what finishes it is the tenant's list (§ *What finishes a
+recovery link*). **Not held**, each for its own reason:
 
 - **an invitation.** It is good until its person has a way in, a second factor
   counts as one, and a set-up left half way would end it; what it is for is
@@ -2063,6 +2064,77 @@ it, `codes` is empty and nothing else changes.
 A set is not asked for in a sign-in on its own: `Vouch.Enrol` with kind
 `recovery` is `InvalidArgument`, as every kind but `totp` is, and `enrol`
 goes on saying `["totp"]` (`TestRecoveryCodesAreNotAskedForInASignInOnTheirOwn`).
+
+### What finishes a recovery link
+
+A recovery link stands where the password would, and a link that skipped the
+second proof would turn a mailbox into an account; one that asked it lets
+whoever holds the mailbox and the factor -- often one telephone -- replace a
+password. Which of those a tenant wants is its own to say,
+`TenantConfig.recovery_link` (`#760`): the kinds that finish a recovery link,
+`totp`, `webauthn` and `recovery`, each once, kept in the order written. Unset
+is nothing, and so is empty. It is read at each step from the person's tenant,
+never taken from a caller (`server/vouch/recoverylink.go`).
+
+**Who it is read for.** Somebody who **owes a second proof**: a second factor
+of their own, in any tenant, or a tenant that says `second_factor`. Anybody
+else is in on the link alone, and the list is not read
+(`TestSomebodyWhoOwesNothingIsInOnTheLinkAloneUnderAnyList`).
+
+**What roster answers them**, in an attempt a recovery link began:
+
+| | |
+| --- | --- |
+| a second proof is already in `satisfied` | `ok`: one proof of a listed kind finishes it, whatever else they hold (`TestSomebodyWithAnAppAndAKeyIsFinishedByEitherWhereBothAreListed`) |
+| factors of their own of kinds listed | a continuation offering each, as after a password -- the name, until when one is locked, a key's credential identifier and challenge -- and a recovery code after them where the next row holds (`TestAListOfTheAppTakesItsCodeAndNotARecoveryCodeNorAKey`) |
+| a recovery code may stand | `recovery` listed, the tenant says `recovery_codes`, they keep a set, and a factor of theirs is still unproved, listed or not: the code is offered, last, even alone (`TestAListOfRecoveryTakesACodeWhereTheAppIsNotListed`, `TestARecoveryCodeIsOfferedLastBesideTheListedFactorsAndOnlyFromASet`, `TestAListOfRecoveryTakesNoCodeFromSomebodyWhoseAppWasTakenOff`) |
+| no factor of their own, `second_factor`, `totp` listed | as after a password: half way, nothing `available`, `enrol: ["totp"]`; `Vouch.Enrol` on a link's attempt is refused once `totp` is not listed (`TestEnrolIsAnsweredOnlyWhereTotpIsListed`) |
+| anything else | **the dead end**: `satisfied: ["link"]` with the holder and the tenant, and no `ok`, no continuation, nothing `available`, no `enrol`; no attempt is written. `Vouch.Redeem` answers it as what it is and not as a dead link, so a door tells the two apart (`TestUnsetIsTheDeadEndForSomebodyWithAnApp`, `TestTheDeadEndWritesNoContinuationRow`) |
+
+A kind that is not listed is not taken at a step: answered as a kind they do
+not have, the attempt spent and the comparison's cost burned, nothing counted
+and nothing struck; and the list is read at that step
+(`TestAKindNotListedSentAnywayCostsTheAttemptAndBurns`). Everything else of a
+step is as it was, a wrong code counted on the factor's own row
+(`TestAWrongCodeAfterARecoveryLinkIsCountedAsItWas`). An attempt a password
+began is not read by the list (`TestAPasswordsAttemptIsAsItWasUnderAnyList`),
+and an invitation is not a recovery
+(`TestAnInvitationIsAsItWasUnderAnyList`). The shell says the dead end as
+what it is (`TestAShellSaysARecoveryLinkHeldAndNothingFinishesIt`).
+
+**Written** where the tenant's other settings are, kept as written
+(`TestATenantsRecoveryLinkIsWrittenAndReadBack`, `TestAFileSaysWhatFinishesARecoveryLink`).
+A word it does not read and a word twice are `InvalidArgument`
+(`TestARecoveryLinkListIsRefusedAWordItDoesNotReadAndAWordTwice`); `recovery`
+listed where the tenant does not say `recovery_codes` is `FailedPrecondition`,
+on the settings as the write leaves them, so `recovery_codes` turned off under
+a list that names it is refused too
+(`TestRecoveryInTheListNeedsRecoveryCodesWhicheverIsWrittenLast`). Not
+refused: a list in a tenant that does not say `second_factor`, nor `totp` or
+`webauthn` where the deployment holds no `vouch.keys`
+(`TestARecoveryLinkListIsNotRefusedForWhatNobodyThereHolds`).
+
+**At the account page**, `POST /redeem` draws what roster answered
+(`TestTheRecoveryPageDrawsWhatRosterAnswered`): `ok` is the new password,
+shown once; an authenticator app's code or a recovery code offered is a second
+page, a form each, in roster's order, posting to `POST /redeem/second` with the
+continuation in the form -- spendable only by that front door's key, once, for
+a few minutes -- and a locked one said to be locked and until when; security
+keys alone, or the dead end, is *not recovered by mail*, since a key is asked
+for by a script and the page runs none. Somebody with no factor yet, where
+`totp` is listed, is handed the password and told the sign-in it begins sets
+the app up: roster answered that a set-up is what is left, and that password
+is no way in on its own there, which is the reason an invitation is not held.
+`POST /redeem/second` is the password where roster answers `ok`, and one page,
+`401`, for everything else: the proof was not right or the attempt ran out,
+nothing changed, the link is used up
+(`TestTheSecondProofOfARecoveryFinishesItOrUsesTheLinkUp`,
+`TestTheSecondPageEscapesWhatItIsGivenAndSaysWhatIsLocked`). It is counted,
+guarded and listed as `POST /redeem` is.
+
+Not built: a security key at the account page's recovery; a set-up inside it;
+the same list for a password, which `second_factor` and `recovery_codes` say
+as they did; and the Login App, which offers no recovery.
 
 ### A domain's people, through their domain's connection only
 

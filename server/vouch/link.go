@@ -258,19 +258,25 @@ func (s *Server) Redeem(ctx context.Context, req *app.VouchRedeemRequest) (*app.
 		return app.VouchDelegateResponse_builder{Verified: no()}.Build(), nil
 	}
 
-	// And then it is a first factor like any other. If they have a second one
-	// it is asked for exactly as it would have been after a password -- a link
-	// that skipped it would be a way to turn a mailbox into an account.
+	// And then it stands where the password would, and what finishes it is the
+	// tenant's list (`TenantConfig.recovery_link`, `recoverylink.go`). For
+	// somebody who owes no second proof the link alone is `ok`. For somebody
+	// who owes one, it is one proof of a kind the tenant lists -- a factor of
+	// their own, a recovery code, or an authenticator app set up in this
+	// attempt -- and where the list names nothing of theirs, nothing: a link
+	// that skipped the second proof would be a way to turn a mailbox into an
+	// account, and one that asked it is the tenant's choice to make.
+	//
+	// That last is answered as what it is, `satisfied` naming the link and
+	// nothing else, and not as `no()`: a door tells *held, and nothing here
+	// finishes it* from *not a link* by it. Nothing is minted for it, and the
+	// link is spent before either, above.
 	//
 	// `metered_by` is empty because there is no first-factor row to meter
 	// against: a link is not a `Credential` and guessing one is guessing 256
 	// bits. `step` falls back to the row being tried, and the note there says
 	// why that is enough here -- restarting costs a fresh link, which costs the
 	// channel.
-	//
-	// And held, where the tenant says a password is no way in on its own: a
-	// recovery link stands where the password would, so somebody with no
-	// second factor sets one up in this attempt as they would after it.
 	res, err := s.answer(ctx, v.GetHolder(), []string{KindLink}, nil, issuer, true)
 	if err != nil {
 		return nil, err

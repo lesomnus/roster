@@ -118,6 +118,9 @@ proved address at such a domain signs in through its connection only, and is
 refused every other connection and a password. And `config.second_factor`, off
 unless said: whether a password signs nobody in without a second factor beside
 it, so that somebody with none sets an authenticator app up in their sign-in.
+And `config.recovery_codes`, off unless said: whether its people may keep
+recovery codes. And `config.recovery_link`, unset nothing: the kinds that
+finish a recovery link for somebody who owes a second proof.
 
 And how far it has got in leaving (#98): `date_closed`, after which nobody of it
 gets in; `date_destroyed`, after which nothing of it is left but this row, which

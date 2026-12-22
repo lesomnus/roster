@@ -32,8 +32,10 @@ import (
 // # Where it is held
 //
 // In [Server.answer], at the one place it would say `ok`. Held there for an
-// attempt a password began, or a recovery link, which stands where the
-// password would and would otherwise turn a mailbox into an account. Not for
+// attempt a password began. A recovery link stands where the password would,
+// and what finishes it is the tenant's `recovery_link` (`recoverylink.go`):
+// somebody with no second factor sets one up in its attempt only where that
+// lists `totp`. Not for
 // an invitation, which is good until its person has a way in -- any
 // credential counts, an app nobody confirmed too ([NoWayIn]) -- so a set-up
 // left half way would end it, and what it is for is choosing the password
@@ -187,9 +189,10 @@ func (s *Server) Enrol(ctx context.Context, req *app.VouchEnrolRequest) (*app.Vo
 
 // enrolling is the attempt's person, where the attempt, asked again now, would
 // be answered `enrol`: their tenant says `second_factor`, something that
-// begins a sign-in is proved, no second factor is, and they have **no
-// confirmed factor** to prove. Anything else is false, which [Server.Enrol]
-// answers as a dead continuation.
+// begins a sign-in is proved, no second factor is, they have **no confirmed
+// factor** to prove, and, where a recovery link began it, the tenant lists
+// `totp` among what finishes one. Anything else is false, which
+// [Server.Enrol] answers as a dead continuation.
 //
 // The last is the check that matters. Without it, a password alone -- an
 // attempt half way, with somebody's own app outstanding -- could set up an
@@ -216,6 +219,11 @@ func (s *Server) enrolling(ctx context.Context, c *app.Continuation) (*app.Holde
 		return nil, false, err
 	}
 	if !SecondFactor(who.GetTenant()) {
+		return nil, false, nil
+	}
+	if recovering(satisfied) && !slices.Contains(RecoveryLink(who.GetTenant()), KindTotp) {
+		// Read now, as everything of the attempt is: a list that stopped
+		// naming `totp` since the link was spent sets nothing up.
 		return nil, false, nil
 	}
 

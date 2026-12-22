@@ -197,7 +197,10 @@ func TestAskingForALinkSaysNothingAboutWhoIsHere(t *testing.T) {
 // TestALinkDoesNotSkipASecondFactor.
 //
 // A link that let somebody past a second factor would be a way to turn a
-// mailbox into an account, which is most of what a second factor is for.
+// mailbox into an account, which is most of what a second factor is for. Where
+// the tenant lists the app among what finishes a recovery link
+// (`config.recovery_link`), it is asked after the link; where it lists
+// nothing, nothing finishes it (`TestARecoveryLinkIsFinishedByWhatTheTenantLists`).
 func TestALinkDoesNotSkipASecondFactor(t *testing.T) {
 	x := require.New(t)
 	b := keyFor(t, link, redeem, delegate)
@@ -205,6 +208,7 @@ func TestALinkDoesNotSkipASecondFactor(t *testing.T) {
 
 	v := b.keyed(t)
 	seed := enrolled(t, ctx, b.Ungated.Credential(), v, b.Who)
+	x.NoError(decides(t, b.Server, b.Contoso, app.TenantConfig_builder{RecoveryLink: []string{vouch.KindTotp}}.Build()))
 
 	c := app.NewVouchServiceClient(b.Conn)
 	as := bearing(ctx, b.Token)
@@ -225,7 +229,7 @@ func TestALinkDoesNotSkipASecondFactor(t *testing.T) {
 	x.Equal([]string{"link"}, res.GetVerified().GetSatisfied())
 	x.NotEmpty(res.GetVerified().GetContinuation())
 
-	// And it finishes exactly as a password would have.
+	// And it finishes with the app's code, as a password would have.
 	done, err := c.Delegate(as, app.VouchDelegateRequest_builder{
 		Continuation: res.GetVerified().GetContinuation(),
 		Kind:         vouch.KindTotp,
