@@ -7,6 +7,13 @@
 // relays a terminal's sign-in: the other end of `terminal`, with somebody
 // there to say yes or no.
 //
+// A test says what it needs of that roster by options, each named for what a
+// deployment has, and none a hook over roster's configuration, which would
+// make a roster no deployment could be (#788). [Document] installs the app
+// from the document it ships, so a test meets what an operator's install of
+// it leaves. [VouchKeys] is the deployment's key ring, for a test of a roster
+// that keeps second factors.
+//
 // # Why it is a package and not a test file
 //
 // Because the tests that need it are not this module's alone. `standing`'s and
@@ -84,34 +91,106 @@ type options struct {
 	app    string
 	allow  []string
 	serves []string
+
+	// listed is which of App, Allow and Serves a test said, for [Document]
+	// to be refused beside.
+	listed []string
+
+	doc     *embedded.Document
+	docSaid bool
+
+	keys     []string
+	keysSaid bool
 }
 
 // App is the app installed: its holder's alias in the tenant, and the
 // control-plane holder its deployment key hangs off. `relying` where it is not
 // said.
-func App(name string) Option { return func(o *options) { o.app = name } }
+func App(name string) Option {
+	return func(o *options) { o.app, o.listed = name, append(o.listed, "App") }
+}
 
 // Allow is what the app may call at roster (`app install --allow`). Where it
 // is not said, what `standing` and `reach` ask: what an app that wires both
 // packages asks for.
-func Allow(methods ...string) Option { return func(o *options) { o.allow = methods } }
+func Allow(methods ...string) Option {
+	return func(o *options) { o.allow, o.listed = methods, append(o.listed, "Allow") }
+}
 
 // Serves is the app's own methods, as patterns (`app install --serves`): where
 // it is said, the app's `NAME-everything` and `app-administrator` are made,
 // held by the app and by the tenant's administrator (`--administer admin`) --
 // acme's on [External], the directory's on [Embedded]. Nothing where it is
 // not.
-func Serves(patterns ...string) Option { return func(o *options) { o.serves = patterns } }
+func Serves(patterns ...string) Option {
+	return func(o *options) { o.serves, o.listed = patterns, append(o.listed, "Serves") }
+}
 
-func optionsOf(opts []Option) options {
+// Document is the app installed from its document, as `roster app install
+// --file` installs it, in place of [Allow] and [Serves], on either roster: so
+// what a test meets is what an operator's install of the same file leaves --
+// the release recorded on the app's holder, the roles the document ships,
+// `NAME-app` and `NAME-everything`. Where a release names `serves`, the
+// tenant's administrator administers the app, as with [Serves]; where none
+// does, nobody is named. [External.TenantKey] allows every method the
+// document calls ([embedded.Document.Calls]).
+//
+// The document says the app's name, what it calls and what it serves, so
+// beside [App], [Allow] or [Serves] it fails the test; so does a nil one.
+func Document(d *embedded.Document) Option {
+	return func(o *options) { o.doc, o.docSaid = d, true }
+}
+
+// VouchKeys is the deployment's `vouch.keys`, as an operator writes them --
+// `name:base64` of thirty-two bytes, the current one first -- on
+// [NewExternal]'s roster, and nothing else of its configuration: a roster that
+// keeps second factors, so that a test can have a tenant ask one of everybody.
+//
+// On [NewEmbedded] it fails the test: roster in the test's process is
+// `embedded`, which takes the database and the stream and no key ring.
+func VouchKeys(keys ...string) Option {
+	return func(o *options) { o.keys, o.keysSaid = keys, true }
+}
+
+func optionsOf(t testing.TB, opts []Option) options {
+	t.Helper()
 	o := options{app: "relying", allow: slices.Concat(standing.Methods, reach.Methods)}
 	// Each once: `SyncService/Watch` is in both.
 	o.allow = slices.Compact(slices.Sorted(slices.Values(o.allow)))
 	for _, f := range opts {
 		f(&o)
 	}
+	if !o.docSaid {
+		return o
+	}
+	if o.doc == nil {
+		t.Fatalf("rostertest.Document: no document; the app is installed from the one it ships")
+	}
+	if len(o.listed) > 0 {
+		t.Fatalf("rostertest.Document beside rostertest.%s: the document says the app's name, what it calls and what it serves; say one or the other",
+			strings.Join(o.listed, ", rostertest."))
+	}
+	o.app = o.doc.Name
 
 	return o
+}
+
+// install is how the app is installed into `tenant`: from the document, or
+// from the lists, with the tenant's administrator administering it where it
+// serves methods of its own. And what [External.TenantKey] allows.
+func (o options) install(tenant string) (cli.AppInstall, []string) {
+	in := cli.AppInstall{Name: o.app, Tenant: tenant, Allow: o.allow, Serves: o.serves}
+	serves, calls := len(o.serves) > 0, o.allow
+	if o.doc != nil {
+		in = cli.AppInstall{Tenant: tenant, Document: o.doc}
+		serves = slices.ContainsFunc(o.doc.Releases, func(r embedded.Release) bool { return len(r.Serves) > 0 })
+		calls = o.doc.Calls()
+	}
+	if serves {
+		in.Administer = []string{"admin"}
+	}
+
+	return in, calls
 }
 
 // External is a roster deployment of its own, served on a TCP listener the way
@@ -179,7 +258,7 @@ func NewExternal(t testing.TB, opts ...Option) *External {
 	t.Helper()
 	x := require.New(t)
 	ctx := t.Context()
-	o := optionsOf(opts)
+	o := optionsOf(t, opts)
 
 	drv, dsn := pdtest.DB(t)
 	cdrv, cdsn := pdtest.DB(t)
@@ -189,6 +268,7 @@ func NewExternal(t testing.TB, opts ...Option) *External {
 		// left in the outbox; a second otherwise.
 		Watch:   config.WatchConfig{Broker: config.BrokerMemory, DrainEvery: 50 * time.Millisecond},
 		Control: cmd.ControlConfig{Db: config.DbConfig{Driver: cdrv, Dsn: cdsn}},
+		Vouch:   cmd.VouchConfig{Keys: o.keys},
 	}
 	k := cli.NewCmdInit(&c)
 	k.Writer = io.Discard
@@ -217,11 +297,22 @@ func NewExternal(t testing.TB, opts ...Option) *External {
 	// are its accounts -- acme, and not beta.
 	e.Key, _, err = cli.ControlKey(ctx, &box, o.app, "", nil, nil)
 	x.NoError(err)
-	install := []string{"install", "--tenant", "acme", "--allow", strings.Join(o.allow, ",")}
-	if len(o.serves) > 0 {
-		install = append(install, "--serves", strings.Join(o.serves, ","), "--administer", "admin")
+	in, calls := o.install("acme")
+	if in.Document == nil {
+		install := []string{"install", "--tenant", "acme", "--allow", strings.Join(in.Allow, ",")}
+		if len(in.Serves) > 0 {
+			install = append(install, "--serves", strings.Join(in.Serves, ","), "--administer", strings.Join(in.Administer, ","))
+		}
+		x.NoError(cli.NewCmdApp(&box).Run(ctx, append(install, o.app)))
+	} else {
+		// As the command does once it has read its file: the deployment as
+		// it opens it at the box, and the install.
+		s, err := cli.Controlled(ctx, &box)
+		x.NoError(err)
+		_, err = cli.InstallApp(ctx, s, in)
+		s.Close()
+		x.NoError(err)
 	}
-	x.NoError(cli.NewCmdApp(&box).Run(ctx, append(install, o.app)))
 	e.Operator, _, err = cli.ControlKey(ctx, &box, "operator", "", operatorMethods, nil)
 	x.NoError(err)
 
@@ -229,7 +320,7 @@ func NewExternal(t testing.TB, opts ...Option) *External {
 	x.NoError(err)
 	t.Cleanup(func() { e.Server.Close() })
 	e.App = holderOf(t, e.Server.Ungated, e.Acme, o.app)
-	e.TenantKey = tenantKey(t, e.Server.Ungated, e.App, o.app, o.allow)
+	e.TenantKey = tenantKey(t, e.Server.Ungated, e.App, o.app, calls)
 	e.Admin = tenantKey(t, e.Server.Ungated, holderOf(t, e.Server.Ungated, e.Acme, "admin"), "admin", []string{"/roster.*/*"})
 
 	g, err := e.Server.Grpc(ctx, cmd.Config{})
@@ -428,7 +519,11 @@ func NewEmbedded(t testing.TB, opts ...Option) *Embedded {
 	t.Helper()
 	x := require.New(t)
 	ctx := t.Context()
-	o := optionsOf(opts)
+	o := optionsOf(t, opts)
+	if o.keysSaid {
+		t.Fatalf("rostertest.VouchKeys on NewEmbedded: roster in the test's process is embedded, which takes the database and the stream and no key ring; " +
+			"a roster that keeps second factors is NewExternal")
+	}
 
 	drv, dsn := pdtest.DB(t)
 	r, err := embedded.Open(ctx, embedded.Config{
@@ -450,11 +545,8 @@ func NewEmbedded(t testing.TB, opts ...Option) *Embedded {
 
 	// The app installed as `roster app install` installs it, as [External]'s
 	// is: its methods in `NAME-app`, and where it serves its own, the
-	// directory's administrator administering it there.
-	in := embedded.App{Name: o.app, Tenant: Directory, Allow: o.allow}
-	if len(o.serves) > 0 {
-		in.Serves, in.Administer = o.serves, []string{"admin"}
-	}
+	// directory's administrator administering it there; or from its document.
+	in, _ := o.install(Directory)
 	_, err = r.Install(ctx, in)
 	x.NoError(err)
 	e.App = holderOf(t, own, e.Dir, o.app)

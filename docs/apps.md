@@ -810,6 +810,19 @@ test then meets the wire the app will meet, and keeps no double of it. The
 issuer for a test of the app's own sign-in is payday's `auth/authoidc/oidctest`,
 which holds a relying party to what a real issuer does.
 
+An app that ships a document installs from it in its tests too:
+`rostertest.Document(d)`, with the document an operator installs from
+(`embedded.ReadDocument`), installs the app on either roster as `roster app
+install --file` does, in place of `Allow` and `Serves` -- so a test meets the
+release recorded on the app's holder and the roles the document ships, and
+the app keeps no list beside the file for its tests. The tenant's own key for
+the app (`External.TenantKey`) allows every method the document calls
+(`Document.Calls`). And a test of a roster that keeps second factors asks for
+the deployment's key ring by `rostertest.VouchKeys`, as an operator writes
+`vouch.keys`; it is `NewExternal`'s alone, since `embedded` takes no key ring
+(#788). Neither is a way to set anything else of roster's configuration: a
+test's roster is one a deployment could be.
+
 ### One request, end to end
 
 Loft in acme, shape C, installed as above with `VouchService/Verify` and

@@ -539,6 +539,24 @@ func TestTheListsWayEndsAsItDid(t *testing.T) {
 	x.NotContains(strings.Join(said, "\n"), "a key of acme's own")
 }
 
+// TestWhatAnAppCallsIsEveryAllowThenEveryItselfEachOnce: `Calls` is every
+// release's `allow`, then every release's `itself`, in the order the releases
+// name them, and a method a later release names again, or names in both, is
+// there once -- the list an install holds each key to (#788).
+func TestWhatAnAppCallsIsEveryAllowThenEveryItselfEachOnce(t *testing.T) {
+	d := loftAt(2)
+	d.Releases = append(d.Releases, cli.AppRelease{
+		Allow:  []string{"/roster.SyncService/Watch", "/roster.RoleService/Add", "/roster.HolderService/Get"},
+		Itself: []string{"/roster.RoleService/Widen", "/roster.BindingService/Add"},
+	})
+
+	require.Equal(t, []string{
+		"/roster.HolderService/Reaches", "/roster.SyncService/Watch", "/roster.HolderService/Portrait",
+		"/roster.RoleService/Add", "/roster.HolderService/Get",
+		"/roster.RoleService/Widen", "/roster.BindingService/Add",
+	}, d.Calls())
+}
+
 // strictRefusals are the documents [TestAnAppsDocumentIsReadStrictly]
 // refuses, each with what its refusal says.
 var strictRefusals = func() []struct {

@@ -672,9 +672,10 @@ func uncovered(have, want []string) []string {
 // keysSaid is a sentence for each key of the app's that is presented to
 // roster -- on its holder in the tenant with no `app`, and on its holder at
 // the control plane -- that is not revoked and has not expired: the methods
-// of every release's `allow` and `itself` it does not cover, and the line
-// that mints one that does. A narrowed deployment key lists nothing and is
-// answered as the app's holder in the tenant, and so falls short of nothing.
+// of every release's `allow` and `itself` it does not cover
+// ([AppDocument.Calls]), and the line that mints one that does. A narrowed
+// deployment key lists nothing and is answered as the app's holder in the
+// tenant, and so falls short of nothing.
 //
 // **A key does not follow a role** (the owner's word on #714): a key is a
 // list, written once, and what it reaches does not move after it was minted.
@@ -689,7 +690,7 @@ func uncovered(have, want []string) []string {
 // else's. A document that calls nothing at roster ends on the first
 // alone: a key that allows nothing is refused, so there is no command to give.
 func keysSaid(ctx context.Context, s *cmd.Server, tenant, name string, who []byte, d AppDocument) ([]string, error) {
-	calls := append(d.allow(0), d.itself(0)...)
+	calls := d.Calls()
 	all := strings.Join(calls, ",")
 	out := []string{}
 	now := time.Now()

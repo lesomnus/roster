@@ -153,7 +153,7 @@ func newCmdScimProvision(c *cmd.Config) *xli.Command {
 				return invocation(errors.New("--connection: which connection its people sign in through"))
 			}
 
-			s, err := controlled(ctx, c)
+			s, err := Controlled(ctx, c)
 			if err != nil {
 				return err
 			}
@@ -289,7 +289,7 @@ func newCmdScimAdopt(c *cmd.Config) *xli.Command {
 				return invocation(fmt.Errorf("--confirm %s: that is not %s; nothing was written", confirm, tenant))
 			}
 
-			s, err := controlled(ctx, c)
+			s, err := Controlled(ctx, c)
 			if err != nil {
 				return err
 			}

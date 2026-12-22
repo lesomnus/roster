@@ -83,6 +83,22 @@ type AppRelease struct {
 // records.
 func (d AppDocument) Newest() int { return len(d.Releases) }
 
+// Calls is every method of roster's the app calls as of its newest release:
+// every release's `allow`, then every release's `itself`, each once, in the
+// order the releases name them. It is what a key of the app's has to cover --
+// the list an install says each key falls short of, and the one
+// `rostertest` mints the tenant's own key for the app with (#788).
+func (d AppDocument) Calls() []string {
+	out := d.allow(0)
+	for _, m := range d.itself(0) {
+		if !slices.Contains(out, m) {
+			out = append(out, m)
+		}
+	}
+
+	return out
+}
+
 // allow is what the releases from `from` on, counted from 0, gave
 // `NAME-app`; serves, `NAME-everything`; itself, the verbs the app calls as
 // itself; role, the role `alias`. Each method once, in the order the releases
