@@ -1759,7 +1759,7 @@ func (c ControlConfig) watch(data config.WatchConfig) config.WatchConfig {
 // command's writes go there, and the process that serves publishes them: its
 // drain runs wherever there is a broker ([Build]). That is how `roster holder
 // disable` at a shell reaches an app following the stream, within
-// `watch.drain_every` of being said.
+// a second of being said.
 //
 // Not on a plane that publishes nowhere: that would be a queue nothing drains,
 // which [Build] refuses, and a plane with no stream has nobody to tell.

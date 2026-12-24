@@ -2492,9 +2492,10 @@ wire does. A command is a process of its own that ends once it has answered, so
 it publishes nothing itself -- the broker it would publish to is its own -- and
 instead leaves every write in the outbox, in that write's own transaction. The
 `serve` process drains the outbox wherever there is a broker, whatever
-`watch.outbox` says, so `roster holder disable` reaches an app within
-`watch.drain_every` (a second) -- and with no `serve` running, when one next
-starts. `forget` and `restore`, which write past the servers, put the person
+`watch.outbox` says, so `roster holder disable` reaches an app within a second
+-- and with no `serve` running, when one next starts. `watch.drain_every` says
+another interval beside `watch.outbox: true` alone: with no outbox it is
+refused at start, so leave it out. `forget` and `restore`, which write past the servers, put the person
 there themselves. With `watch.broker: none` there is no stream, and nothing is
 queued. A row of the queue says which row was written, by what and by whom,
 and nothing of what was written: a name written at the box waits there as an
@@ -2855,8 +2856,8 @@ read, a sign-in where `ways_in` is not said, a wrong password counted -- is let
 through before anything
 waits on the hook, so it is not held up even while thirty-two writes the hook
 is asked about wait on it, each until its deadline. A further write it is
-asked about, with all thirty-two waiting, is refused at once,
-`ResourceExhausted`. That is on PostgreSQL. **SQLite takes one write at a
+asked about, with all thirty-two waiting, is refused at once, `Unavailable`,
+*admission policy is busy*. That is on PostgreSQL. **SQLite takes one write at a
 time**, so there a write waiting on its hook holds every other write, of any
 kind, until the hook answers or the write's deadline passes: a deployment on
 SQLite with a hook that is down signs people in a `hook.timeout` late.

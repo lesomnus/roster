@@ -614,15 +614,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 			ErrOutboxHasNowhereToGo, config.BrokerNone)
 	}
 
-	// How often the queue is drained is not the broker's to refuse. payday
-	// refuses `drain_every` beside no `outbox`, as an app's drain runs on that
-	// setting; roster's runs wherever there is a broker, for what the commands
-	// at the box queue (see the loop below).
-	broker := c.Watch
-	if !broker.Outbox {
-		broker.DrainEvery = 0
-	}
-	b, err := broker.Build(ctx, c.Db)
+	b, err := c.Watch.Build(ctx, c.Db)
 	if err != nil {
 		db.Close()
 		return nil, brokerRefused{err}
@@ -1329,7 +1321,8 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 		// until an app asked again.
 		//
 		// What it costs a deployment that queues nothing is a read of an empty
-		// table every `watch.drain_every`, against an index.
+		// table every second, against an index. How often is `drain_every`'s to
+		// say beside `outbox: true` alone: payday refuses it with no outbox.
 		s.Spin = append(s.Spin, loop(prefix, "outbox", pd.Drain(client, b, c.Watch.Every())))
 	}
 

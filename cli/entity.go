@@ -113,7 +113,7 @@ import (
 // serves, and it ends with the command -- so it builds the deployment with
 // every write queued in the outbox instead ([built]), and the process that
 // serves publishes them. `roster holder disable` at a shell reaches an app
-// following the stream that way, within `watch.drain_every`, where it reached
+// following the stream that way, within a second, where it reached
 // nobody until the app asked again (#214).
 //
 // The pipe carries none of the serving chain's publishing for that reason:
