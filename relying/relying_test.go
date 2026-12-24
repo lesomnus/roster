@@ -237,10 +237,13 @@ func (a *app) token(sub string) string {
 }
 
 // api is a call to an API that reads the issuer's tokens, with
-// [relying.Withdrawn] in front of it in [authoidc.Blocked].
+// [relying.Withdrawn] in front of it in [authoidc.Blocked]. It takes the ID
+// token on purpose: that is the one of roster's issuer's tokens that says an
+// `auth_time`, which is what [relying.Withdrawn] is asked about here. One that
+// says none, as its access tokens do not, is [said].
 func (a *app) api(raw string) (auth.Identity, error) {
 	a.t.Helper()
-	h, err := authoidc.New(a.t.Context(), authoidc.Config{Issuer: a.is.URL, Audience: apiClient})
+	h, err := authoidc.New(a.t.Context(), authoidc.Config{Issuer: a.is.URL, Audience: apiClient, AcceptIdToken: true})
 	require.NoError(a.t, err)
 	ctx := metadata.NewIncomingContext(a.t.Context(), metadata.Pairs(auth.Header, auth.BearerScheme+" "+raw))
 	return authoidc.Blocked(h, relying.Withdrawn(a.accounts)).Handle(ctx)

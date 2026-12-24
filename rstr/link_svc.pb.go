@@ -1272,6 +1272,10 @@ func (b0 LinkListResponse_builder) Build() *LinkListResponse {
 	return m0
 }
 
+// LinkFilter is one thing a list of Links is asked for: the rows
+// that all it says is true of. A field compared for equality has the number
+// of the entity's own field, `ref` that of the key, and the two that bound a
+// field numbered n are 1000 + 2n and 1001 + 2n.
 type LinkFilter struct {
 	state             protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref    *LinkRef               `protobuf:"bytes,1,opt,name=ref"`

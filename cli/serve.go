@@ -85,7 +85,21 @@ func ready(ctx context.Context, s *cmd.Server, c config.DbConfig, plane string) 
 	// are two databases.
 	ctx = onPlane(ctx, plane)
 	if c.Migrate {
-		return migrate(ctx, s)
+		if err := migrate(ctx, s); err != nil {
+			return err
+		}
+		if err := s.Assets.Check(ctx); err != nil {
+			return fmt.Errorf("the %s plane's %w", plane, err)
+		}
+
+		return nil
+	}
+
+	// First, what the store says of itself: which app's it is, and that this
+	// build's payday is one that migrated it. A database of another app's
+	// answers the shape check below with every table of this one's missing.
+	if err := valid.Store(ctx, s.Db, s.Dialect, pd.App); err != nil {
+		return err
 	}
 	if err := entschema.Check(ctx, s.Db, s.Dialect, entmigrate.Tables); err != nil {
 		return err
@@ -163,6 +177,9 @@ func NewCmdServe(c *cmd.Config) *xli.Command {
 				return err
 			}
 			defer s.Close()
+
+			// With no control plane there is nothing to check a caller against.
+			s.Believe()
 
 			// What completes a tenant given a name, before anything can
 			// give one: the resources below, or a caller (`cli/complete.go`).
@@ -351,7 +368,16 @@ func Migrate(ctx context.Context, s *cmd.Server) error {
 // drops it.
 //
 // Then what the schema declares made, and the tables of this plane's files.
+//
+// All of it inside payday's `valid.Migrate`, which refuses a store of another
+// app's or a newer payday's before anything is moved, and writes on the store
+// which payday migrated it: what [ready] asks of one it does not migrate.
 func migrate(ctx context.Context, s *cmd.Server) error {
+	return valid.Migrate(ctx, s.Db, s.Dialect, pd.App, func(ctx context.Context) error { return shape(ctx, s) })
+}
+
+// shape is what [migrate] does to the tables, in its order.
+func shape(ctx context.Context, s *cmd.Server) error {
 	if err := rename.Tables(ctx, s.Db, s.Dialect, pd.TableRenames); err != nil {
 		return err
 	}

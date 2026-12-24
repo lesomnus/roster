@@ -1,6 +1,6 @@
 # The entities
 
-roster is thirty-four tables and the arguments for why each is a table. This
+roster is thirty-five tables and the arguments for why each is a table. This
 file is the map: the shape they make, and a paragraph on each.
 
 It is **not** where the reasoning lives. Every entity is declared in a `.proto`
@@ -11,7 +11,7 @@ is short enough to read in one sitting and points at them.
 `docs/position.md` is what roster is for and where it stops. `docs/roadmap.md`
 is the order it was built in.
 
-## One story, told thirty-four times
+## One story, told thirty-five times
 
 Every entity below ends with a line or two about the same deployment, so that
 what a row is **next to** is visible from its own section. Read them in order
@@ -48,7 +48,7 @@ flowchart TB
   M["what they may do<br/>📜 Role · 🔗 Binding<br/>👥 Group · 🫂 GroupMembership · 📣 GroupExposure<br/>🎽 Team · 🏅 TeamMembership"]
   K["what is kept of them<br/>📞 Phone · 🤝 Relation · ✍️ Consent"]
   F["the front door<br/>🌐 Host · 🔎 HostProof · 🎟️ Nomination<br/>📮 MailDomain · 🔌 Connection"]
-  R["the record<br/>📖 Audit · 👁️ Access · 📤 Outbox<br/>🗄️ Archived · 🧾 Owed · 🔏 RowSeal"]
+  R["the record<br/>📖 Audit · 👁️ Access · 📤 Outbox<br/>🗄️ Archived · 🧾 Owed · 🔏 RowSeal<br/>🏷️ StoreMark"]
   SM["🚩 SiteMembership"]
 
   H --> W
@@ -1122,17 +1122,29 @@ the trail and never in the archive. Only a deployment that digests its trail
 > altered in the table by somebody with the database's password is a row whose
 > seal no longer matches, which `roster trail rows` finds.
 
+### 🏷️ `StoreMark` — what a database says of itself
+
+One row to a database: that it is roster's, which payday last migrated it, and
+the number of what payday stores. The migration writes it, and `serve` reads it
+before anything else where it does not migrate, so that a database of another
+app's, one a newer payday wrote and one nothing has migrated are each refused
+by name.
+
+> contoso's deployment says here which payday made its tables. A build whose
+> payday knows no such number is refused it, rather than serving rows it would
+> misread.
+
 ## Every entity at a glance
 
 **Domain** is the number written into the ninth byte of every identifier of that
 entity, and the key a per-kind retention policy is written against. It is chosen
 once and never reused -- an identifier outlives the row it named, so handing a
 retired number to something else makes old trail rows say the wrong word. 1 to
-6 are payday's, and so are the last two a byte holds, which is why an app's own
+6 are payday's, and so are the last three a byte holds, which is why an app's own
 entities start at 7.
 
 **Declared in** is where the schema is -- `proto/app/` for roster's own, the
-copied-in `proto/roster/payday/` for the eight it inherits, and *+ overlay* for the
+copied-in `proto/roster/payday/` for the nine it inherits, and *+ overlay* for the
 two it adds fields to in `proto/ext/payday/`. The fields are **not** listed here on purpose: a column list
 in prose is wrong on the commit that adds a field, and the declaration is two
 clicks away and carries the argument as well.
@@ -1162,6 +1174,7 @@ one datum has no verb for it short of that.
 | 🗄️ `Archived` | 5 | `global:` — served to nobody | -- | hard | `proto/roster/payday/archived.proto` |
 | 👁️ `Access` | 6 | `tenant_id` OR `actor_tenant_id` | -- | hard | `proto/roster/payday/access.proto` |
 | 🧾 `Owed` | 254 | `global:` — served to nobody | -- | hard | `proto/roster/payday/owed.proto` |
+| 🏷️ `StoreMark` | 253 | `global:` — served to nobody | -- | hard | `proto/roster/payday/storemark.proto` |
 | 🔏 `RowSeal` | 255 | `tenant_id` | -- | hard | `proto/roster/payday/rowseal.proto` |
 | 📍 `Site` | 7 | `tenant` edge | yes | soft | `proto/app/site.proto` |
 | 🪪 `Identity` | 8 | via `holder.tenant`, stamped | yes | soft | `proto/app/identity.proto` |

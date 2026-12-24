@@ -1165,6 +1165,10 @@ func (b0 ContinuationListResponse_builder) Build() *ContinuationListResponse {
 	return m0
 }
 
+// ContinuationFilter is one thing a list of Continuations is asked for: the rows
+// that all it says is true of. A field compared for equality has the number
+// of the entity's own field, `ref` that of the key, and the two that bound a
+// field numbered n are 1000 + 2n and 1001 + 2n.
 type ContinuationFilter struct {
 	state          protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref *ContinuationRef       `protobuf:"bytes,1,opt,name=ref"`

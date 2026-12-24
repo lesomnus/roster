@@ -39,6 +39,7 @@ import { RelationSchema } from './app/relation_pb.js'
 import { RowSealSchema } from './roster/payday/rowseal_pb.js'
 import { SessionSchema } from './app/session_pb.js'
 import { SiteSchema } from './app/site_pb.js'
+import { StoreMarkSchema } from './roster/payday/storemark_pb.js'
 import { TeamSchema } from './app/team_pb.js'
 import { TenantSchema } from './roster/payday/tenant_pb.js'
 import { AccessService } from './roster/payday/access_svc_pb.js'
@@ -67,6 +68,7 @@ import { RelationService } from './app/relation_svc_pb.js'
 import { RowSealService } from './roster/payday/rowseal_svc_pb.js'
 import { SessionService } from './app/session_svc_pb.js'
 import { SiteService } from './app/site_svc_pb.js'
+import { StoreMarkService } from './roster/payday/storemark_svc_pb.js'
 import { TeamService } from './app/team_svc_pb.js'
 import { TenantService } from './roster/payday/tenant_svc_pb.js'
 
@@ -444,6 +446,16 @@ export const SiteMembership = {
 	service: SiteMembershipService,
 } as const satisfies EntityDesc
 
+/** roster.StoreMark, as the store holds it. */
+export const StoreMark = {
+	typeName: "roster.StoreMark",
+	schema: StoreMarkSchema,
+	domain: 253,
+	key: "id",
+	ids: ["id"],
+	service: StoreMarkService,
+} as const satisfies EntityDesc
+
 /** roster.Team, as the store holds it. */
 export const Team = {
 	typeName: "roster.Team",
@@ -482,5 +494,5 @@ export const Tenant = {
 } as const satisfies EntityDesc
 
 /** Every entity of this app, which is what a store is opened over. */
-export const entities = [Access, ApiKey, Archived, Audit, Badge, Binding, Connection, Consent, Continuation, Credential, Delegation, Email, Group, GroupExposure, GroupMembership, Holder, Host, HostProof, Identity, Link, MailDomain, Nomination, Outbox, Owed, Phone, Relation, Role, RowSeal, Session, Site, SiteMembership, Team, TeamMembership, Tenant] as const
+export const entities = [Access, ApiKey, Archived, Audit, Badge, Binding, Connection, Consent, Continuation, Credential, Delegation, Email, Group, GroupExposure, GroupMembership, Holder, Host, HostProof, Identity, Link, MailDomain, Nomination, Outbox, Owed, Phone, Relation, Role, RowSeal, Session, Site, SiteMembership, StoreMark, Team, TeamMembership, Tenant] as const
 

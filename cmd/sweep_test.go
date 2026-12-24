@@ -117,10 +117,10 @@ func TestSigningOutLeavesARowUntilItsOwnClockRuns(t *testing.T) {
 	// And the secret is not a session again. This asserted that it could be --
 	// *the index that would have stopped it does not cover erased rows* --
 	// which is true of the index and was the defect: a cookie's value is
-	// minted once, so a `Put` of one that has ended is the idle clock of a
-	// request that was in flight when it did, and wrote the session back
+	// minted once, so what is written of one that has ended is the idle clock
+	// of a request that was in flight when it did, and wrote the session back
 	// (`TestASessionThatEndedIsNotWrittenAgain`).
-	x.ErrorIs(store.Put(ctx, v), authsession.ErrNoSession)
+	x.ErrorIs(store.Renew(ctx, v.Key, time.Now().Add(time.Hour)), authsession.ErrNoSession)
 	_, err = store.Get(ctx, v.Key)
 	x.ErrorIs(err, authsession.ErrNoSession)
 }

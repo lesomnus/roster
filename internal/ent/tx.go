@@ -74,6 +74,8 @@ type Tx struct {
 	Site *SiteClient
 	// SiteMembership is the client for interacting with the SiteMembership builders.
 	SiteMembership *SiteMembershipClient
+	// StoreMark is the client for interacting with the StoreMark builders.
+	StoreMark *StoreMarkClient
 	// Team is the client for interacting with the Team builders.
 	Team *TeamClient
 	// TeamMembership is the client for interacting with the TeamMembership builders.
@@ -242,6 +244,7 @@ func (tx *Tx) init() {
 	tx.Session = NewSessionClient(tx.config)
 	tx.Site = NewSiteClient(tx.config)
 	tx.SiteMembership = NewSiteMembershipClient(tx.config)
+	tx.StoreMark = NewStoreMarkClient(tx.config)
 	tx.Team = NewTeamClient(tx.config)
 	tx.TeamMembership = NewTeamMembershipClient(tx.config)
 	tx.Tenant = NewTenantClient(tx.config)

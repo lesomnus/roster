@@ -169,8 +169,7 @@ func TestASessionMadeAtRostersOwnDoorIsOnTheTrail(t *testing.T) {
 		// window: the same session, with a later deadline.
 		was, err := store.Get(ctx, value)
 		x.NoError(err)
-		was.Idle = was.Idle.Add(10 * time.Minute)
-		x.NoError(store.Put(ctx, was))
+		x.NoError(store.Renew(ctx, value, was.Idle.Add(10*time.Minute)))
 
 		vs := linesAbout(t, ctx, b.Ent, id)
 		x.Len(vs, 2, "the idle clock moved, and the trail does not say the row was written")

@@ -88,6 +88,7 @@ func servedSaying(t *testing.T, with func(*cmd.Config)) *heard {
 	s, err := cmd.Build(ctx, c)
 	x.NoError(err)
 	t.Cleanup(func() { s.Close() })
+	s.Believe()
 	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
 
 	l, err := net.Listen("tcp", "127.0.0.1:0")

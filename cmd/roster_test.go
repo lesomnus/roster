@@ -60,6 +60,7 @@ func build(t *testing.T, with ...func(*cmd.Config)) (*built, context.Context) {
 	s, err := cmd.Build(ctx, cfg)
 	x.NoError(err)
 	t.Cleanup(func() { s.Close() })
+	s.Believe()
 	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
 	x.NoError(s.MakeFileTables(ctx))
 

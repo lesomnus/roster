@@ -166,7 +166,11 @@ func NewCmdEntities(c *cmd.Config) xli.Commands {
 	// one payday app, and roster links exactly one -- but saying it here means
 	// a second one arriving is a compile-time fact rather than an error at
 	// startup.
-	t := pdcmd.NewIn(connector{c}, "roster")
+	t, err := pdcmd.NewIn(connector{c}, "roster")
+	if err != nil {
+		// It refuses options, and none is given.
+		panic(err)
+	}
 
 	// And this app's own, on the same connection.
 	//

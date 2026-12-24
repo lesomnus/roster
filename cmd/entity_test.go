@@ -288,6 +288,7 @@ func TestPlainReachesADeploymentWithNoControlPlane(t *testing.T) {
 	s, err := cmd.Build(ctx, *c)
 	x.NoError(err)
 	t.Cleanup(func() { s.Close() })
+	s.Believe()
 
 	g, err := s.Grpc(ctx, *c)
 	x.NoError(err)

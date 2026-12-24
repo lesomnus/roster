@@ -82,3 +82,29 @@ breaking:
     # their pin (CLAUDE.md). From `v0.2.0` on, put it back: then it is a
     # compile error somebody else has to fix.
     - FIELD_SAME_CARDINALITY
+  # One change, on purpose and until `v0.2.0` (CLAUDE.md): a filter's field has
+  # the number of the field it compares, as payday generates it now, where it
+  # had its place in the entity's `list: {by: ...}`. Loft and levyan, and
+  # whatever else sends a `List` or a `Watch` a filter, move their pin with the
+  # roster they call: a filter made before is refused, or answered without the
+  # field it says by a number nothing has.
+  #
+  # Out with the first change after this reaches `main`, which is the only
+  # baseline here, as #234 took #233's out: left in, it is a hole in the check
+  # for the next change to those files.
+  ignore_only:
+    FIELD_NO_DELETE:
+      - proto/app/apikey_svc.g.proto
+      - proto/app/badge_svc.g.proto
+      - proto/app/consent_svc.g.proto
+      - proto/app/group_svc.g.proto
+      - proto/app/identity_svc.g.proto
+      - proto/app/membership_svc.g.proto
+      - proto/app/nomination_svc.g.proto
+      - proto/app/relation_svc.g.proto
+      - proto/app/role_svc.g.proto
+      - proto/roster/payday/access_svc.g.proto
+      - proto/roster/payday/audit_svc.g.proto
+      - proto/roster/payday/holder_svc.g.proto
+    FIELD_SAME_TYPE:
+      - proto/app/role_svc.g.proto

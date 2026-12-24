@@ -158,8 +158,9 @@ func run() error {
 
 	// The **audience** is not optional, and `authoidc` refuses to be built
 	// without one. A verifier that skips it accepts a token minted for any
-	// relying party of the same issuer.
-	if _, err := authoidc.New(ctx, authoidc.Config{Issuer: *issuer, Audience: *clientId}); err != nil {
+	// relying party of the same issuer. The token read below is an ID token, so
+	// that is what this is built for.
+	if _, err := authoidc.New(ctx, authoidc.Config{Issuer: *issuer, Audience: *clientId, AcceptIdToken: true}); err != nil {
 		return err
 	}
 

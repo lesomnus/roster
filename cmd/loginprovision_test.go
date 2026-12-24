@@ -21,7 +21,6 @@ import (
 
 	"github.com/lesomnus/roster/cli"
 	"github.com/lesomnus/roster/cmd"
-	entmigrate "github.com/lesomnus/roster/internal/ent/migrate"
 	app "github.com/lesomnus/roster/rstr"
 )
 
@@ -78,10 +77,7 @@ func provisionedAs(t *testing.T, login cmd.LoginConfig) (key, role []string) {
 
 	s, err := cmd.Build(ctx, c)
 	x.NoError(err)
-	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
-	x.NoError(entmigrate.NewSchema(s.Control.Drv).Create(ctx))
-	x.NoError(s.MakeFileTables(ctx))
-	x.NoError(s.Control.MakeFileTables(ctx))
+	x.NoError(cli.Migrate(ctx, s))
 	tn, err := s.Ungated.Tenant().Add(ctx, app.TenantAddRequest_builder{Alias: "contoso"}.Build())
 	x.NoError(err)
 
@@ -294,10 +290,7 @@ func TestTheLoginAppsKeyReadsATenantAsWhoThatTenantNominated(t *testing.T) {
 
 	s, err := cmd.Build(ctx, c)
 	x.NoError(err)
-	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
-	x.NoError(entmigrate.NewSchema(s.Control.Drv).Create(ctx))
-	x.NoError(s.MakeFileTables(ctx))
-	x.NoError(s.Control.MakeFileTables(ctx))
+	x.NoError(cli.Migrate(ctx, s))
 	ids := map[string][]byte{}
 	for _, alias := range []string{"contoso", "fabrikam"} {
 		tn, err := s.Ungated.Tenant().Add(ctx, app.TenantAddRequest_builder{Alias: alias}.Build())
@@ -410,10 +403,7 @@ func TestProvisionAgainBindsNothingTwiceAndLeavesOtherAppsAlone(t *testing.T) {
 
 	s, err := cmd.Build(ctx, c)
 	x.NoError(err)
-	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
-	x.NoError(entmigrate.NewSchema(s.Control.Drv).Create(ctx))
-	x.NoError(s.MakeFileTables(ctx))
-	x.NoError(s.Control.MakeFileTables(ctx))
+	x.NoError(cli.Migrate(ctx, s))
 
 	tn, err := s.Ungated.Tenant().Add(ctx, app.TenantAddRequest_builder{Alias: "contoso"}.Build())
 	x.NoError(err)
@@ -494,10 +484,7 @@ func TestAFrontDoorsOwnRowsAreDeclared(t *testing.T) {
 	}
 	s, err := cmd.Build(ctx, c)
 	x.NoError(err)
-	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
-	x.NoError(entmigrate.NewSchema(s.Control.Drv).Create(ctx))
-	x.NoError(s.MakeFileTables(ctx))
-	x.NoError(s.Control.MakeFileTables(ctx))
+	x.NoError(cli.Migrate(ctx, s))
 	tn, err := s.Ungated.Tenant().Add(ctx, app.TenantAddRequest_builder{Alias: "contoso"}.Build())
 	x.NoError(err)
 	at := app.TenantRef_builder{Id: tn.GetId()}.Build()

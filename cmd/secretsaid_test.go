@@ -32,14 +32,14 @@ func TestAKeyWrittenWithoutItsNameIsNotSaidBack(t *testing.T) {
 // TestWhatRosterConfigPrintsHoldsNoSecret: `roster config` is what somebody
 // pastes into a ticket, and it redacts by a key's name. It printed in clear
 // `login.hydra.header`, whose values exist to carry a proxy's credential. The
-// file is one with twenty-four marked secrets, each written where a key takes
+// file is one with twenty-three marked secrets, each written where a key takes
 // one; none of them is printed but three, which the test says why of.
 func TestWhatRosterConfigPrintsHoldsNoSecret(t *testing.T) {
 	x := require.New(t)
 
 	file := filepath.Join(t.TempDir(), "roster.yaml")
 	x.NoError(os.WriteFile(file, []byte(`
-db: { driver: pgx, dsn: "postgres://roster:DBPASSWORD1@db.internal:5432/roster?sslmode=disable", dev_dsn: "postgres://dev:DEVPASSWORD2@db.internal:5432/dev" }
+db: { driver: pgx, dsn: "postgres://roster:DBPASSWORD1@db.internal:5432/roster?sslmode=disable" }
 watch: { broker: postgres, dsn: "postgres://w:WATCHPASSWORD3@db.internal/roster" }
 spin: { lease: postgres, dsn: "postgres://s:SPINPASSWORD4@db.internal/roster" }
 control:
@@ -77,7 +77,7 @@ login:
 	printed := out.String()
 
 	for _, v := range []string{
-		"DBPASSWORD1", "DEVPASSWORD2", "WATCHPASSWORD3", "SPINPASSWORD4", "CONTROLPASSWORD5", "CWATCHPASSWORD6",
+		"DBPASSWORD1", "WATCHPASSWORD3", "SPINPASSWORD4", "CONTROLPASSWORD5", "CWATCHPASSWORD6",
 		"CLIENTCREDENTIAL7", "VOUCHKEYSECRET8", "DIGESTKEYSECRET9", "CHECKPOINTKEYSECRET11", "IDENTITYSECRET12",
 		"ACCOUNTKEYLITERAL13", "ACCOUNTKEYSLITERAL14", "SEALLITERAL15", "MAILPASSWORDLITERAL17",
 		"LDAPKEYLITERAL18", "LDAPKEYSLITERAL19", "TLSKEYPATH20", "LOGINKEYLITERAL21", "LOGINSEALLITERAL22",

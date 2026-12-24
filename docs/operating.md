@@ -125,7 +125,9 @@ falling back.
 
 **`db.migrate` is off by default**, and `serve` then looks at the database before
 it answers anything and refuses one that is not the shape `internal/ent`
-describes, printing the SQL that is missing -- and, after it, one whose file
+describes, printing the SQL that is missing -- before that, one that does not
+say this build's payday migrated it (`storemark`), which a database an earlier
+build made says once it has been migrated -- and, after it, one whose file
 store's tables (`flob_*`, [Pictures](#pictures)) are not there or not this
 build's, naming the plane and the tables; with `assets.dir` the data plane's
 are not asked after, and the control plane's always are. That is what you want
@@ -3014,10 +3016,10 @@ something other than what its file says, with nothing anywhere to say so:
 | a `store:` witness in a directory inside `archive` | whoever takes the archive takes its witness with it | a directory of its own, or `log:` |
 | `discard: true` with no `retain`, the deployment's or a kind's | no row ever left | `retain`, or no `discard` |
 | a kind's block with nothing in it | the kind was kept for ever while the rest left | the kind's window, floor or content, or no block |
-| `every` with no window anywhere | no pass ran | a window, or no `every` |
+| `every` with no window anywhere, no `archive` and no `digest.key` | no pass ran | a window, or no `every` |
 | `checkpoints.hear_within` with no witness | nothing read it | a witness, or no `hear_within` |
 | a `retain`, `destroy`, `every`, `hear_within` or floor that is less than no time | read as not written: for ever, a day, twice `every`, no floor | how long |
-| a block under `by:` for `audit`, `outbox`, `archived`, `owed` or `row-seal` | nothing: no line of the trail is about a row of the trail's own tables | no block |
+| a block under `by:` for `audit`, `outbox`, `archived`, `owed`, `row-seal` or `store-mark` | nothing: no line of the trail is about a row of the trail's own tables | no block |
 
 The first three are two things that cannot both be meant, and the rest are
 settings nothing reads. `serve` and every command that opens the database
@@ -3037,6 +3039,12 @@ own operations, it grows by the key and by an operator's session rather than by
 the request -- a line when one signs in and when they sign out, and a few an hour
 while their console is in use -- and it is the last thing anybody wants a clock
 deleting from.
+
+**With `archive` or `digest.key` and no window**, the trail's pass runs all the
+same, at start and then every `every`: it moves and destroys nothing for its
+age, pays the erasures owed, and with an archive checks it against its account,
+folds a month's chunks into one and takes a checkpoint. `roster trail prune`
+with no window is that pass there.
 
 **A line names who did it, and through whom.** `actor_id` and `actor_tenant_id`
 are who the call was answered as. Where it came through a delegation (`roster-as`)

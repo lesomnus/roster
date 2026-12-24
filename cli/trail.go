@@ -1123,6 +1123,9 @@ func prune(ctx context.Context, c cmd.Config, dry bool) error {
 	if err != nil {
 		return err
 	}
+	// Off is no window, and neither an archive nor a digest key, which have a
+	// pass of their own with none: it pays the erasures owed and checks the
+	// archive, as the one `serve` runs there does.
 	if !p.On() {
 		return errors.New("this deployment keeps its trail forever, so there is nothing to apply; " +
 			"see `audit:` in the configuration, or name a window with --older-than")
