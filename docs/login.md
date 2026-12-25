@@ -133,9 +133,11 @@ a screen to draw. And an app holding a session keeps **no password** -- the
 plaintext passes through its process on the way to roster and is written nowhere.
 An app that wants a row of its own for the people it has seen makes it on the
 first call *after* signing in rather than at sign-in, so `date_created` there
-means *first seen here* rather than *signed in once*; roster's name for the same
-person is deliberately not copied, because that copy would be wrong the first
-time somebody marries.
+means *first seen here* rather than *signed in once*. roster's name for the same
+person is not copied there unless the app sorts, searches or joins by it, and a
+copy is then written again after every sign-in, because one written once is
+wrong for good the first time somebody marries ([relying-app.md](relying-app.md)
+§ *What an app keeps of somebody, and what it asks*).
 
 ## What changes when Hydra is in front
 

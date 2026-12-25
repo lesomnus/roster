@@ -35,6 +35,60 @@ fields of it (#715).
 | what they may call | `reach` | `HolderService/Reaches` | `standing.HeldTtl`, and dropped by the stream |
 | who they are, for a screen | `person` | `HolderService/Get`, the alias, the name and the profile | `person.Kept`, ten minutes, and dropped by the app (`Recheck`) |
 
+## What an app keeps of somebody, and what it asks
+
+Each fact about somebody has one owner, and for all four kinds below it is
+roster. What differs is whether an app may keep a copy, and what it does so
+that the copy does not go wrong.
+
+| what | an app |
+| --- | --- |
+| **what somebody signs in with and holds**: their keys, a password, a second factor, their addresses, leaving | keeps no copy, and writes no form of its own to change it: it links to roster's account page. A page of the app's own for the person's keys **for that app** is [apps.md](apps.md) § *Giving an app's users API tokens* |
+| **who the person signed in is**: alias, name, address | asks roster: `person`, which keeps its answer ten minutes, and `standing.Addresses`, which keeps nothing and asks each time it is called |
+| **who the others are**, for a list, a picker, a history | keeps a row under roster's identifier for them, the `Holder.id` a token's `sub` is, and draws it through `person`; and, only where the app sorts, searches or joins by them, the alias and the name beside it, **written again after every sign-in** |
+| **whether somebody is still good, and what they may call** | never from a copy: `standing` and `reach` |
+
+**What somebody holds is right only at the time it is asked.** A key ended a
+minute ago is ended, so there is nothing to copy: the app asks roster for the
+list, as itself, for the person its own session names
+([apps.md](apps.md) § *Giving an app's users API tokens*). An app that carries
+roster in its own process (`embedded`) has no account page to link to: it makes
+its people and gives them passwords itself (§ *What stays the app's*, below).
+
+**The default is no copy of a name.** A row that holds roster's identifier and
+the app's own facts is never wrong, since the identifier does not change, and
+who it is about is asked when there is a screen to draw. A page of fifty
+members is fifty `person.Of`, each kept ten minutes; `person` has no read of a
+list.
+
+**A copy of the alias and the name is for what an app sorts, searches or joins
+on**: a list ordered by name, a picker that filters as somebody types, a
+history read without asking. It is what roster said once and never where a name
+comes from. It is wrong after a rename until that person next signs in, because
+roster's stream wakes nobody for one ([baseline.md](baseline.md); § *Who
+somebody is: `person`*, below). Written once, when they first arrived, and
+never again, it is wrong for good (#715).
+
+So it is written again after every sign-in, at the place that makes the row
+where there is none: the first call after signing in ([login.md](login.md)
+§ *The app's session, and what is in it*). It is written from `person`, asked
+then, which holds for every way of signing in -- `People.Recheck` before
+`People.Of`, or what is written may be an answer kept from before the rename.
+An app that signs people in through the issuer, with a client that asks for
+`profile`, has the same two in the ID token it was just handed,
+`preferred_username` and `name`; a refreshed token repeats the old ones and
+brings nothing up to date ([login.md](login.md) § *What a token says of
+somebody*).
+
+**Reading somebody's name or address at roster is a row of the access record**
+([operating.md](operating.md) § *Who read whose data*). That is why `person`
+keeps an answer, and why an app asks `standing.Addresses` when it needs an
+address and not on every draw.
+
+**Standing and reach are the two an app may not copy at all**, past the half
+minute their packages keep an answer: § *Asked: what a session is held to*,
+below, and [apps.md](apps.md) § *Asking it: `reach`*.
+
 ## The three ways an app learns
 
 | | | |

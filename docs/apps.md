@@ -758,7 +758,9 @@ given names who it is about, and what that holder may call at the app is
 `Reaches` of them again.
 
 Every shape asks the same questions in the same order, so this half of an app is
-written once, here: `reach`, below.
+written once, here: `reach`, below. What the app may keep of the person beside
+that, and what it asks roster each time, is [relying-app.md](relying-app.md)
+§ *What an app keeps of somebody, and what it asks*.
 
 ### Asking it: `reach`
 
