@@ -1091,6 +1091,13 @@ rstr.RegisterApiKeyServiceServer(server, r.ApiKeys())
   keys for Loft. A list is given the person and the app in every filter; one
   naming anybody else is refused `PermissionDenied`, and one naming another app
   is this app's (`TestAListNamingAnybodyElseIsRefused`).
+- **What roster answers a list is held to the person, key by key.** A filter
+  holds only where roster read it, and a roster of another wire than the app's
+  build may not. So whose each key is, and for which app, is read off the key,
+  and where one is not the person's or not for this app nothing is answered:
+  `Unavailable`, with why in the app's log
+  (`TestAListRosterDidNotNarrowIsNotAnswered`). An app moves its pin with the
+  roster it calls.
 - **A key is named by its identifier**, and one that is another person's, for
   another app or roster's own is `NotFound`, in the words a key that never was
   gets, whether it is read or ended

@@ -34,7 +34,9 @@ type emails struct {
 // single row is refused `InvalidArgument`.
 //
 // Nothing is kept: each call is the reads `Addresses` makes, one for the list
-// and one for each address, and its errors are the answer as they are.
+// and one for each address, and its errors are the answer as they are. One
+// address that is not the person's is such an error: `Addresses` compares whose
+// each is, and nothing is answered but `Unavailable`, with why in the app's log.
 func (s *emails) List(ctx context.Context, req *rstr.EmailListRequest) (*rstr.EmailListResponse, error) {
 	holder, _, err := s.r.person(ctx)
 	if err != nil {

@@ -372,6 +372,59 @@ func TestTheFirstAddressIsTheOneATokenSays(t *testing.T) {
 	x.Equal(token, got, "as server/me says them")
 }
 
+// unread is a roster that does not read the filter this build sends, as one of
+// another wire does not: a list of addresses is asked with none.
+type unread struct{ grpc.ClientConnInterface }
+
+func (u unread) Invoke(ctx context.Context, method string, req, res any, opts ...grpc.CallOption) error {
+	if v, ok := req.(*rstr.EmailListRequest); ok {
+		v = proto.CloneOf(v)
+		v.SetFilters(nil)
+		req = v
+	}
+
+	return u.ClientConnInterface.Invoke(ctx, method, req, res, opts...)
+}
+
+// TestAddressesRosterDidNotNarrowAreNotAnswered: one address that is somebody
+// else's, and none is returned, not the account's own either. The error says
+// what it means, and no address.
+func TestAddressesRosterDidNotNarrowAreNotAnswered(t *testing.T) {
+	em, e := newEmbedded(t), newExternal(t)
+	for name, r := range map[string]struct {
+		s    rstr.Server
+		conn grpc.ClientConnInterface
+		as   func(context.Context) (context.Context, error)
+		kim  pdid.Id
+		lee  pdid.Id
+	}{
+		"in this process": {em.Roster.Own(), em.Dial(t), em.As, em.Kim, em.Person(t, em.Dir, "lee")},
+		"of its own":      {e.Server.Ungated, e.Dial(t), e.As, e.Kim, e.Person(t, e.Acme, "lee")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := require.New(t)
+			for address, who := range map[string]pdid.Id{"kim@one.example": r.kim, "lee@one.example": r.lee} {
+				v, err := r.s.Email().Add(t.Context(), rstr.EmailAddRequest_builder{
+					Holder: rstr.HolderRef_builder{Id: who.Bytes()}.Build(), Address: address,
+				}.Build())
+				x.NoError(err)
+				_, err = r.s.Email().Patch(t.Context(), rstr.EmailPatchRequest_builder{
+					Ref:          rstr.EmailRef_builder{Id: v.GetId()}.Build(),
+					DateVerified: timestamppb.Now(),
+					DateUpdated:  v.GetDateUpdated(),
+				}.Build())
+				x.NoError(err)
+			}
+
+			got, err := accounts(t, standing.Config{Conn: unread{r.conn}, As: r.as}).Addresses(t.Context(), r.kim)
+			x.Empty(got)
+			x.ErrorIs(err, standing.ErrUnreachable)
+			handedOn(t, err, codes.Unavailable, standing.ErrUnreachable, "not of one wire")
+			x.NotContains(err.Error(), "one.example")
+		})
+	}
+}
+
 // silentRoster is a listener that takes every connection and says nothing on
 // it: a roster frozen, or a path that drops what it carries without closing.
 func silentRoster(t *testing.T) string {

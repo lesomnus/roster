@@ -25,7 +25,8 @@
 // is made to roster **as the app** ([Config.As]) and **about the person the
 // app's session names** ([Config.Who]):
 //
-//   - `List` is asked with the person and the app in every filter.
+//   - `List` is asked with the person and the app in every filter, and answered
+//     only where every key that came back is the person's and for this app.
 //   - `Get` reads the key and answers it only where it is the person's and for
 //     this app. Any other is `NotFound`, in the words a key that never was
 //     gets, so the two read alike.
@@ -174,7 +175,8 @@ var (
 
 	// ErrUnreachable is a roster that could not be asked: it refused the app
 	// (`Unauthenticated` or `PermissionDenied`), it was not there, it did not
-	// answer within [Wait], or the app's own [Config.As] failed, whose error is
+	// answer within [Wait], it answered a list for the person with a row that is
+	// not theirs, or the app's own [Config.As] failed, whose error is
 	// found beside it -- and never where the caller's own context
 	// ended first, which is the caller's doing. A caller is answered
 	// `Unavailable` with this sentence alone, and nothing of roster's or the
@@ -347,7 +349,8 @@ func ask[Req, Res any](ctx context.Context, r *Relay, call func(context.Context,
 	return none, err
 }
 
-// failed is what an asking that roster did not answer, or refused the app, is: the caller's doing
+// failed is what an asking that roster did not answer, refused the app, or
+// answered about somebody else, is: the caller's doing
 // where the caller's own context ended, and a roster that could not be asked
 // otherwise, with `said` and the error in the log, since the caller is told no
 // more than that.
