@@ -3,6 +3,7 @@ package relay
 import (
 	"bytes"
 	"context"
+	"fmt"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -37,6 +38,11 @@ type apiKeys struct {
 // lists keys: an answer about someone who was not asked about reads as theirs.
 // A filter's `app` is set whatever it named, since this answers for one app and
 // nothing else could be meant.
+//
+// Each key roster answers is then compared with the person and the app, as
+// `Get` compares one, since a filter holds only where roster read it. One that
+// is not theirs, or not for this app, and nothing is answered, neither a key nor
+// a cursor: it is [ErrUnreachable], and the app's log says why.
 func (s *apiKeys) List(ctx context.Context, req *rstr.ApiKeyListRequest) (*rstr.ApiKeyListResponse, error) {
 	holder, tenant, err := s.r.person(ctx)
 	if err != nil {
@@ -66,6 +72,10 @@ func (s *apiKeys) List(ctx context.Context, req *rstr.ApiKeyListRequest) (*rstr.
 		return nil, err
 	}
 	for _, v := range res.GetItems() {
+		if !s.theirs(v, holder) {
+			return nil, failed(ctx, "roster answered a list of one person's keys for this app with a key that is not theirs, or not this app's", fmt.Errorf(
+				"app %q: roster did not read the filter this build sent, so this app and the roster it calls are not of one wire (an app moves its pin with the roster it calls); nothing was answered", s.r.app))
+		}
 		v.SetSecret(nil)
 	}
 
@@ -116,12 +126,18 @@ func (s *apiKeys) read(ctx context.Context, holder pdid.Id, ref *rstr.ApiKeyRef,
 	if err != nil {
 		return nil, err
 	}
-	if !bytes.Equal(v.GetHolder().GetId(), holder.Bytes()) || v.GetApp().GetAlias() != s.r.app {
+	if !s.theirs(v, holder) {
 		return nil, noKey()
 	}
 	v.SetSecret(nil)
 
 	return v, nil
+}
+
+// theirs is whether a key read with [narrowed] is `holder`'s and for this app,
+// by what its own row says.
+func (s *apiKeys) theirs(v *rstr.ApiKey, holder pdid.Id) bool {
+	return bytes.Equal(v.GetHolder().GetId(), holder.Bytes()) && v.GetApp().GetAlias() == s.r.app
 }
 
 // narrowed is `sel` with the key's holder and its app read as what an answer

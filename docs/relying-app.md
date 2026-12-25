@@ -305,6 +305,10 @@ rstr.RegisterEmailServiceServer(server, r.Emails())
   or has no key set. Any other, their own alias among it, is `PermissionDenied`, and roster is not
   asked (`TestAReferenceToAnybodyElseIsRefused`). Anybody else on a page is the
   app's own to answer, through `person`.
+- **One address that is not the person's, and none is answered**: whose each is
+  comes off its own row, and a roster that did not read the filter is
+  `Unavailable` to the page, with why in the app's log
+  (`TestAddressesRosterDidNotNarrowAreNotAnsweredToThePage`).
 - **Two pages within `person.Kept` are one read at roster** and one row of the
   access record (`TestTwoPagesWithinKeptAreOneReadAtRoster`), and so is a page
   after the app's own read where `People` is handed over
@@ -648,7 +652,11 @@ may put any address on a person of their own, and a provider passes it on, so an
 invitation found by an unchecked address goes to whoever typed it
 (`TestOnlyAnAddressSomebodyCheckedIsAnAccounts`). Of somebody erased it answers
 the addresses they checked, and no error, since roster lists what outlived
-somebody on purpose; of an identifier nobody has, nothing and no error.
+somebody on purpose; of an identifier nobody has, nothing and no error. Whose
+each address is, is read off its own row, and where roster listed one that is
+somebody else's, as one that did not read the filter would, no address is
+returned and the error is `ErrUnreachable`
+(`TestAddressesRosterDidNotNarrowAreNotAnswered`).
 
 They come in the order a token's `email` is chosen by: the one proved first
 first -- by when it was proved, then by the row's identifier -- so the first is

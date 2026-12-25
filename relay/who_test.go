@@ -339,6 +339,27 @@ func TestAddressesAreThePersonsAndTheOneProvedFirstIsFirst(t *testing.T) {
 	})
 }
 
+// TestAddressesRosterDidNotNarrowAreNotAnsweredToThePage: one address that is
+// another person's, and the page is answered none, with why in the app's log and
+// no address there.
+func TestAddressesRosterDidNotNarrowAreNotAnsweredToThePage(t *testing.T) {
+	onBoth(t, func(t *testing.T, p place) {
+		x := require.New(t)
+		p.address(t, p.kim, "kim@one.example", time.Now())
+		p.address(t, p.lee, "lee@one.example", time.Now())
+
+		r := relays(t, relay.Config{Conn: unread{p.Dial(t)}, As: p.As, Who: p.signedIn(p.kim), App: loft})
+		var said bytes.Buffer
+		vs, err := r.Emails().List(log.Into(t.Context(), slog.New(slog.NewTextHandler(&said, nil))), &rstr.EmailListRequest{})
+		x.Nil(vs)
+		x.Equal(codes.Unavailable, status.Code(err))
+		x.Equal(relay.ErrUnreachable.Error(), status.Convert(err).Message())
+		x.Equal(1, strings.Count(said.String(), "level=WARN"), said.String())
+		x.Contains(said.String(), "not of one wire")
+		x.NotContains(said.String(), "one.example")
+	})
+}
+
 // TestAFilterForOneAddressIsRefused: the person's own row named, and roster is
 // not asked.
 func TestAFilterForOneAddressIsRefused(t *testing.T) {

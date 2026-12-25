@@ -235,6 +235,79 @@ func TestAListNamingAnotherAppIsThisApps(t *testing.T) {
 	})
 }
 
+// unread is a roster that does not read the filter this build sends, as one of
+// another wire does not: each list is asked with none.
+type unread struct{ grpc.ClientConnInterface }
+
+func (u unread) Invoke(ctx context.Context, method string, req, res any, opts ...grpc.CallOption) error {
+	switch v := req.(type) {
+	case *rstr.ApiKeyListRequest:
+		v = proto.CloneOf(v)
+		v.SetFilters(nil)
+		req = v
+	case *rstr.EmailListRequest:
+		v = proto.CloneOf(v)
+		v.SetFilters(nil)
+		req = v
+	}
+
+	return u.ClientConnInterface.Invoke(ctx, method, req, res, opts...)
+}
+
+// TestAListRosterDidNotNarrowIsNotAnswered: one key that is another person's, or
+// for another app, and the page is answered none, not its own person's, and no
+// cursor. Why is in the app's log, with nothing of the key.
+func TestAListRosterDidNotNarrowIsNotAnswered(t *testing.T) {
+	refused := func(t *testing.T, keys rstr.ApiKeyServiceServer, req *rstr.ApiKeyListRequest, hidden ...string) {
+		t.Helper()
+		x := require.New(t)
+		var said bytes.Buffer
+		ctx := log.Into(t.Context(), slog.New(slog.NewTextHandler(&said, nil)))
+		vs, err := keys.List(ctx, req)
+		x.Nil(vs)
+		x.ErrorIs(err, relay.ErrUnreachable)
+		x.Equal(codes.Unavailable, status.Code(err))
+		x.Equal(relay.ErrUnreachable.Error(), status.Convert(err).Message())
+		x.Equal(1, strings.Count(said.String(), "\n"), said.String())
+		x.Contains(said.String(), "level=WARN")
+		x.Contains(said.String(), "not of one wire")
+		x.Contains(said.String(), loft)
+		for _, v := range hidden {
+			x.NotContains(said.String(), v)
+		}
+	}
+	onBoth(t, func(t *testing.T, p place) {
+		x := require.New(t)
+		p.key(t, p.kim)
+		id, _ := p.key(t, p.lee)
+		theirs, err := p.box.ApiKey().Get(t.Context(), rstr.ApiKeyGetRequest_builder{Ref: theKey(id)}.Build())
+		x.NoError(err)
+		x.NotEmpty(theirs.GetName())
+		key, err := pdid.From(id)
+		x.NoError(err)
+		hidden := []string{theirs.GetName(), key.String(), p.lee.String(), p.kim.String()}
+
+		conn := unread{p.Dial(t)}
+		as, err := p.As(t.Context())
+		x.NoError(err)
+		vs, err := rstr.NewApiKeyServiceClient(conn).List(as, list(rstr.ApiKeyFilter_builder{Holder: byId(p.kim)}.Build()))
+		x.NoError(err)
+		x.Contains(ids(vs), id, "roster narrowed the list, so this proves nothing")
+
+		keys := serves(t, relay.Config{Conn: conn, As: p.As, Who: p.signedIn(p.kim), App: loft})
+		refused(t, keys, list(), hidden...)
+
+		// The person's own, and for another app by what its row says.
+		another, a := p.keys(t, p.kim)
+		a.after = func(res any) {
+			for _, v := range res.(*rstr.ApiKeyListResponse).GetItems() {
+				v.GetApp().SetAlias("levyan")
+			}
+		}
+		refused(t, another, list(), "levyan")
+	})
+}
+
 // TestAKeyIsReadByWhoseItIs: the person's own is answered with what was selected
 // of it, and with whose and which app's it is.
 func TestAKeyIsReadByWhoseItIs(t *testing.T) {

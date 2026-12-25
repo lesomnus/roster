@@ -112,8 +112,9 @@ var (
 	ErrRefused = errors.New("refused")
 
 	// ErrUnreachable is a roster that could not be asked: it refused the app,
-	// it was not there, it did not answer within [HeldWait], or the app's own
-	// [Config.As] failed, whose error is found beside it. Every call here that
+	// it was not there, it did not answer within [HeldWait], it answered a list
+	// of one account's addresses with another's ([Accounts.Addresses]), or the
+	// app's own [Config.As] failed, whose error is found beside it. Every call here that
 	// asks roster answers with it then -- [Accounts.StandingOf],
 	// [Accounts.Held], [Accounts.Addresses], [Accounts.Reconcile],
 	// [Accounts.Settle] -- and none does where the caller's own context ended
@@ -486,6 +487,11 @@ func (a *Accounts) Recheck(account pdid.Id) {
 // their own, and a provider passes such an address on (nOAuth); roster keeps
 // it, with nothing claimed, and an invitation found by it would go to whoever
 // typed it.
+//
+// Whose each address is, is read off its own row and compared with the account,
+// since a list's filter holds only where roster read it. One that is somebody
+// else's, and no address is returned: the error is [ErrUnreachable], and says
+// that the app and the roster it calls are not of one wire.
 func (a *Accounts) Addresses(ctx context.Context, account pdid.Id) ([]string, error) {
 	as, err := a.as(ctx)
 	if err != nil {
@@ -529,8 +535,13 @@ func (a *Accounts) Addresses(ctx context.Context, account pdid.Id) ([]string, er
 			// Listed narrow and read whole, as Loft read them: the stamp is
 			// read off the row by itself.
 			e, err := get(rstr.EmailGetRequest_builder{
-				Ref:    rstr.EmailRef_builder{Id: v.GetId()}.Build(),
-				Select: rstr.EmailSelect_builder{Address: proto.Bool(true), DateVerified: proto.Bool(true)}.Build(),
+				Ref: rstr.EmailRef_builder{Id: v.GetId()}.Build(),
+				Select: rstr.EmailSelect_builder{
+					// Their identifier, which comes with any select of a holder.
+					Holder:       rstr.HolderSelect_builder{}.Build(),
+					Address:      proto.Bool(true),
+					DateVerified: proto.Bool(true),
+				}.Build(),
 			}.Build())
 			if status.Code(err) == codes.NotFound {
 				// Gone since it was listed: not one of theirs any more.
@@ -538,6 +549,9 @@ func (a *Accounts) Addresses(ctx context.Context, account pdid.Id) ([]string, er
 			}
 			if err != nil {
 				return nil, failed(ctx, err)
+			}
+			if !bytes.Equal(e.GetHolder().GetId(), account.Bytes()) {
+				return nil, failed(ctx, errNotTheirs)
 			}
 			if e.HasDateVerified() {
 				out = append(out, checked{strings.ToLower(strings.TrimSpace(e.GetAddress())), e.GetDateVerified().AsTime(), v.GetId()})
@@ -563,6 +577,10 @@ func (a *Accounts) Addresses(ctx context.Context, account pdid.Id) ([]string, er
 
 	return addresses, nil
 }
+
+// errNotTheirs is roster's list of one account's addresses holding one that is
+// not theirs. It names no row, so that a log of it holds nobody's address.
+var errNotTheirs = errors.New("roster answered a list of one account's addresses with an address that is not theirs: it did not read the filter this build sent, so this app and the roster it calls are not of one wire (an app moves its pin with the roster it calls); nothing was answered")
 
 // at is a timestamp as a time, and an unset one as zero: an unset `Timestamp`
 // reads back as the zero instant of 1970, which `IsZero` is false for.
