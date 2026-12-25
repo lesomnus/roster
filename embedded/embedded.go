@@ -3,8 +3,8 @@
 // outside the process can dial, with the deployment's own door beside it.
 //
 // An app that carries roster imports this, `rstr` and the packages a consumer
-// imports (`standing`, `reach`, `person`, `tenancy`), and not `cmd`, `cli`,
-// `server/...` or `internal/...`: what it needs of roster's insides is here,
+// imports (`standing`, `reach`, `person`, `relay`, `tenancy`), and not `cmd`,
+// `cli`, `server/...` or `internal/...`: what it needs of roster's insides is here,
 // once, rather than six hundred lines of wiring in each app with its own
 // answer for the frame, for forgetting, for stopping and for the stream.
 //
@@ -184,7 +184,7 @@ func Open(ctx context.Context, c Config) (*Roster, error) {
 }
 
 // Dial is a new connection to the roster in this process, the caller's to
-// close: what `standing`, `reach`, `person`, `tenancy` and the app's own
+// close: what `standing`, `reach`, `person`, `relay`, `tenancy` and the app's own
 // clients take. A call on it fails once [Roster.Close] has been called.
 func (r *Roster) Dial(opts ...grpc.DialOption) (*grpc.ClientConn, error) {
 	return grpc.NewClient("passthrough:///roster", append([]grpc.DialOption{
