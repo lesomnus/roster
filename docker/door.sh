@@ -255,10 +255,16 @@ got=$(c -o /dev/null -w '%{http_code}' -X POST "${ACCOUNT}/session" -H 'content-
 [ "${got}" = "204" ] || die "${SEED_USER} could not sign in at the account front door again (${got})"
 rpc() { c -w '\n%{http_code}' -X POST "${ACCOUNT}/roster.ApiKeyService/$1" -H 'content-type: application/json' -H 'connect-protocol-version: 1' -d "$2"; }
 name=$(printf '%s' "${begin}" | json name)
-keys=$(rpc List '{}')
+# Without its spaces, of which a name and an identifier have none: roster writes
+# this one with `protojson`, which puts one after each comma or not by which
+# build it is, on purpose. Every other answer read here is `encoding/json`'s,
+# which has one spelling.
+keys=$(rpc List '{}' | tr -d ' ')
 # Each key is an object of its own that begins with its identifier.
 id=$(printf '%s' "${keys}" | sed 's/{"id":"\([^"]*\)","holder"/\n\1 /g' | awk -v n="\"alias\":\"${name}\"" 'index($0, n) { print $1 }')
-[ -n "${id}" ] || die "the key is not among ${SEED_USER}'s own: ${keys}"
+case "${id}" in
+"" | *[!A-Za-z0-9+/=]*) die "the key is not among ${SEED_USER}'s own: ${keys}" ;;
+esac
 said=$(rpc Erase "$(printf '{"id":"%s"}' "${id}")")
 [ "$(printf '%s' "${said}" | tail -n 1)" = "200" ] || die "${SEED_USER} could not end the key: ${said}"
 since=$(date +%s)
