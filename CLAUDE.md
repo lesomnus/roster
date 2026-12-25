@@ -172,7 +172,7 @@ cure a registration mismatch, and putting the registration back must cure it
 with no restart. Take `AuthStyle` out and the rig fails on that line.
 
 **Touching `login/` means running `hydra.sh`.** It stands `compose.yaml` up
-from **nothing** and walks the flow eight times. Five are `curl` against the
+from **nothing** and walks the flow nine times. Five are `curl` against the
 protocol -- once per consent mode, once for an API the client is not
 registered for, once for a command line coming back to a loopback port it was
 not registered with, and once with a second factor: to an
@@ -184,8 +184,9 @@ two demo relying parties, which is where every defect a local gate could not
 see has come from: `docker/behind.sh` is `oauth2-proxy` in front of a page,
 `docker/itself.sh` is `examples/product` holding its own token and building
 its own URLs -- `docs/relying-party.md` is what each of the two is and which
-defects only its own shape produces. And one is a device with no browser,
-`docker/device.sh`. `login/`'s own tests use a fake Hydra,
+defects only its own shape produces. One is that proxy shape with a real reverse
+proxy in front asking the door, `docker/door.sh`. And one is a device with no
+browser, `docker/device.sh`. `login/`'s own tests use a fake Hydra,
 deliberately, and every defect this has found was one that fake was green on.
 `--hold` leaves it up.
 
@@ -574,7 +575,8 @@ a browser holds and `auth` reads credentials rather than making them.
   tests. **Touching code under one of them means running its tests, and a
   baseline test is never weakened to let a change pass.**
 - `docs/relying-party.md` — the two shapes an app takes in front of the issuer,
-  the two runnable ones, and the API each uses
+  the two runnable ones, and the API each uses; and the door in front of the
+  first, with what its reverse proxy is told
 - `docs/relying-app.md` — what an app keeps asking roster after a sign-in, and
   `standing/`, the package that asks: an account's standing, the sync stream,
   and what the stream cannot carry

@@ -65,14 +65,20 @@
 //
 // # What the proxy must be told
 //
-// Two things, and none of this holds without them:
+// Three things, and none of this holds without them:
 //
 //   - `X-Forwarded-Host` and `X-Forwarded-Method` are the proxy's own words
 //     about the request, and what a client wrote in them is dropped;
 //   - **every identity header, and `Authorization`, is replaced with the door's
 //     answer**, and removed where the answer has none. So a header a client
 //     wrote is not read as the door's, and a key goes no further than the door:
-//     an app behind cannot present it at the next site.
+//     an app behind cannot present it at the next site;
+//   - a header whose name differs from one of those only by `_`, `.` or the like
+//     is dropped. It is another header to the proxy and the same one to some app
+//     servers, and no list of names has every mix.
+//
+// `docs/relying-party.md`, § *`door`: the same page, and a script with a key*,
+// is how a proxy is told them, and `docker/door.sh` holds a real one to them.
 //
 // An app's own token, one that is not roster's, is answered back in
 // `Authorization` beside a session that is somebody's, so that it reaches the

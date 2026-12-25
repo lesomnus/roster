@@ -31,12 +31,13 @@ the issuer's side; this document is it from the product's.
 | `examples/product/product_test.go` | its flow against `internal/idptest`, a fake issuer |
 | `docker/itself.sh` | the walk: sign in, read the page, sign out, and be asked for a form again |
 | `docker/behind.sh` | the same walk for the proxy shape, plus the two asymmetries only it has |
+| `docker/door.sh` | the proxy shape with a reverse proxy in front that asks the door: a script with a key and a browser with a cookie, at one page (§ *`door`: the same page, and a script with a key*) |
 | `docker/device.sh` | the third shape: a client with **no browser**, RFC 8628 ([`login.md`](login.md) § *A device with no browser*) |
 | `docker/terminal.sh` | a terminal: a **public** client, the code grant back to a loopback port with PKCE and no secret, the device grant, a refresh and its revocation ([`login.md`](login.md) § *What changes when Hydra is in front*, *A command line*) |
-| `compose.yaml` | both services, their clients, and Hydra's six `URLS_*` |
+| `compose.yaml` | the services, their clients, the reverse proxy's two files, and Hydra's six `URLS_*` |
 | `deploy/product.yaml`, `deploy/clients/product.json` | `itself` as a manifest and a declared client |
 | `deploy/clients/cli.json` | a terminal's client, declared and shipped |
-| `scripts/hydra.sh` | stands compose up and runs eight walks |
+| `scripts/hydra.sh` | stands compose up and runs nine walks |
 | `scripts/cluster.sh` | k3d over `deploy/`, and `itself.sh` as a Job inside it |
 | `login/doctor.go` | `roster login doctor`: whether the clients are registered in a way any of this works with |
 
@@ -377,6 +378,236 @@ cache or the back button, draws *signed in* over an empty answer, and the only
 thing that looks broken is the part that is working. That was reported as *signed
 in, but the session shows nothing*. The fix lives in whatever page is in front,
 which is why the rule is written down where a page's author can find it.
+
+## `door`: the same page, and a script with a key
+
+The page above knows a browser's cookie and nothing else. A script, or an agent
+working for somebody, is answered a redirect to a page it cannot use. **The door**
+is what the reverse proxy asks instead: a person's key for it passes, a request
+from a browser is passed on to the sign-in proxy that was asked before, and
+anything else is told how to get a key. What it answers to what, and why, is
+`door/door.go`; running it is [operating.md](operating.md) § *One process, or
+six*.
+
+The rig has it as three services beside `behind`: `gate`, a Traefik that serves
+two sites; `door`, which is `roster door serve`; and `page`, which answers with
+the headers it was sent. `docker/door.sh` walks it.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant S as script
+  participant B as browser
+  participant G as reverse proxy
+  participant D as door
+  participant R as roster
+  participant X as oauth2-proxy
+  participant P as page
+
+  Note over S,P: a key
+  S->>G: GET / , Authorization: Bearer rt_…
+  G->>D: GET / , X-Forwarded-Host, X-Forwarded-Method
+  D->>R: payday.TokenService/Introspect, kept thirty seconds
+  R-->>D: whose key it is, its scope and its end
+  D-->>G: 200, X-Auth-Request-User: the sub
+  G->>P: GET / , that header, and no Authorization
+  P-->>S: 200
+
+  Note over S,P: a cookie
+  B->>G: GET / , Cookie
+  G->>D: GET / , X-Forwarded-Host, X-Forwarded-Method
+  D->>X: GET /oauth2/auth, Cookie
+  X-->>D: 202, X-Auth-Request-User: the sub
+  D-->>G: 202, what it answered
+  G->>P: GET / , that header
+  P-->>B: 200
+```
+
+A key and a cookie of one person are one identity to the page: both headers say
+their `sub`.
+
+### What the proxy is told
+
+The rig's own two files, from `compose.yaml`:
+
+```yaml
+entryPoints:
+  web:
+    address: ":8000"
+    http:
+      aliasHeadersStrategy: delete
+    forwardedHeaders:
+      insecure: true
+```
+
+```yaml
+http:
+  routers:
+    sites:
+      rule: Host(`wiki.behind.test`) || Host(`notes.behind.test`)
+      middlewares: [door]
+      service: page
+  middlewares:
+    door:
+      forwardAuth:
+        address: http://door:4181/
+        trustForwardHeader: false
+        authResponseHeaders:
+          - Authorization
+          - X-Auth-Request-User
+          - X-Auth-Request-Email
+          - X-Auth-Request-Groups
+          - X-Auth-Request-Preferred-Username
+          - X-Auth-Request-Access-Token
+          - X-Forwarded-User
+          - X-Forwarded-Email
+          - X-Forwarded-Groups
+          - X-Forwarded-Preferred-Username
+```
+
+**`authResponseHeaders`** is what the app behind believes. Each name in it is
+replaced with the door's answer and removed where the answer has none, so the
+list has what a sign-in proxy may say and an app may read, whether or not this
+one says it: `X-Auth-Request-Groups` left out, a client that wrote `admins` in it
+was read by the page. `Authorization` is in it so that a key goes no further than
+the door.
+
+**`aliasHeadersStrategy: delete`** is for the names no list has. A client's
+`X-Auth-Request_User`, `X_Auth-Request-Email`, `X_Forwarded_User` and
+`X.Auth.Request.User` are other headers to the proxy, and some app servers read
+`_` as `-`. Without the option all four reached the page, whatever was in the
+list. Traefik has it from v3.7.12, and its default is to keep them.
+
+**`trustForwardHeader: false`** is what the door's two questions rest on: which
+host, and which method. A client's `X-Forwarded-Method: GET` on a `POST` must not
+reach the door. Traefik's entry point has a setting of its own for whether such
+headers are believed, and this is what a `POST` with a key that only reads was
+answered under each:
+
+| the entry point | `trustForwardHeader: false` | `trustForwardHeader: true` |
+| --- | --- | --- |
+| believes nobody (the default) | `403` | `403` |
+| believes what it is sent | `403` | **`200`** |
+
+An entry point that believes nobody holds it too, but behind a load balancer it
+has to believe the balancer, so that is not the one to rely on. The forward-auth
+does not trust them, whatever the entry point does; the rig's entry point
+believes them so that the walk holds this line and not the other.
+
+It holds the scheme too. Behind a balancer that ends TLS the proxy says `http`, as
+the balancer reached it, whatever `X-Forwarded-Proto` said: a browser sent to
+sign in comes back to `http://`, and the balancer has to redirect it to
+`https://`.
+
+**`middlewares: [door]`**, and nothing that turns a `401` or a `403` into a page
+or a redirect. The door sends a browser to sign in itself, and such a middleware
+would rewrite what a script is told.
+
+For a proxy that is not Traefik, the same in words:
+
+- its forward-auth asks the door, at any path, about every request to the site;
+- the host and the method asked about are the proxy's own words, in
+  `X-Forwarded-Host` and `X-Forwarded-Method`, and what a client wrote in them is
+  dropped;
+- every identity header, and `Authorization`, is replaced with the door's answer,
+  and removed where the answer has none;
+- a header whose name differs from one of those only by `_`, `.` or the like
+  never reaches the app;
+- a `401`, a `403` and a `302` of the door's are answered to the caller as they
+  are, and nothing on the route turns one into something else;
+- the door's port is open to the proxy alone, since whoever reaches it directly
+  writes the two headers themselves.
+
+And the sign-in proxy, which is now asked about other hosts than its own, is told
+three things (`behind` in `compose.yaml`): its cookie is for the domain the sites
+are under, the sites are addresses it may send a browser back to, each with its
+port, and it says who somebody is in the headers of its answer
+(`set_xauthrequest`).
+
+### What a script is answered, and does next
+
+`401`, with `WWW-Authenticate: Bearer` and a body that says each request that
+gets a key, whole:
+
+```json
+{
+  "error": "unauthorized",
+  "reason": "no key was sent",
+  "help": "This site is behind a door that takes a person's key. …",
+  "sign_in": {
+    "begin": {
+      "method": "POST",
+      "url": "http://account.test:8090/device/begin",
+      "json": {
+        "name": "wiki-behind-test-cb4444",
+        "app": "door",
+        "allow": ["/door.Door/Pass"],
+        "scope": "wiki.behind.test read-only",
+        "date_expired": "2027-03-25T17:08:18Z"
+      }
+    },
+    "show": "verification_uri_complete",
+    "poll": {
+      "method": "POST",
+      "url": "http://account.test:8090/device/poll",
+      "json": { "device_code": "<device_code, from what begin answered>" }
+    },
+    "send": "Authorization: Bearer <token, from what poll answered>"
+  }
+}
+```
+
+It sends `begin` as it is written, shows its person the address that answers, and
+sends `poll` until it answers a token. The person signs in at the account front
+door, is shown where the key is good and until when, and says yes. The key then
+passes at that host, for reading. A write with it, or another host, is `403` with
+the same steps. The person ends it at the account page, and it is refused within
+thirty seconds (`bearer.Ttl`).
+
+The front door has to offer a terminal's sign-in for this, `account.terminal`,
+which is off unless it is said.
+
+### What a browser sees, and what changes for a site that moves
+
+A browser sees what it saw: with no session it is sent to sign in and comes back
+to the address it asked for, and with one it has the page. The app's own token
+beside a session reaches the app as it did; a credential of roster's sent there
+does not.
+
+A site that moves from the sign-in proxy's forward-auth to the door's loses one
+thing it may have leaned on: **its own `401` and `403` are no longer turned into
+a redirect to sign in.** A route in front of a sign-in proxy often has a
+middleware that does that to every `401` it sees, the app's among them. There is
+none here, so what the app answers is what its caller is told.
+
+### Not here
+
+How the door is installed in a tenant is not settled
+([#819](https://github.com/lesomnus/roster/issues/819)); the rig's seed,
+`docker/customer.sh`, does it by hand, with `roster app install` and a deployment
+key. Who may have a key is not settled either
+([#819](https://github.com/lesomnus/roster/issues/819)); a key cannot allow
+nothing yet, so the seed gives the door one method, `/door.Door/Pass`, and binds
+a role that names it to the person the walk signs in as.
+
+### What the walk asserts that no test can
+
+`door/`'s tests write `X-Forwarded-Host` by hand and read the door's answer
+themselves, so what they hold is the door, given a proxy that does as it is told.
+`docker/door.sh` reads what reached the page instead:
+
+- the refusal a script reads through the proxy is the one the door wrote, whole,
+  and following it to the letter ends in a key that passes;
+- what a client writes in an identity header, in any of its spellings, is not
+  there, and neither is the key;
+- a write is a write and a host is that host, whatever a client's
+  `X-Forwarded-…` says;
+- a browser that signed in is back at the address it asked for, query and all,
+  as the same person the key was.
+
+`Authorization` or a group's header taken out of the list, the option on spellings
+taken out, `trustForwardHeader` turned on, and `door.browser.sign_in` left unsaid
+each stop the walk, at the step that is about it.
 
 ## `itself`: the app is the relying party
 
@@ -809,7 +1040,7 @@ And Hydra, six variables of it (`compose.yaml`, and the same six in
 
 ```sh
 roster login doctor --hydra …
-./scripts/hydra.sh      # compose: doctor, then eight walks
+./scripts/hydra.sh      # compose: doctor, then nine walks
 ./scripts/cluster.sh    # k3d over deploy/, and itself.sh as a Job inside it
 ```
 
@@ -818,6 +1049,7 @@ roster login doctor --hydra …
 | `roster login doctor` | are the clients registered in a way this stack works with, and what was Hydra **told** | a second |
 | `docker/flow.sh` | does a real Hydra's protocol fit the Login App | compose, and a cluster |
 | `docker/behind.sh` | does a **standard third party** accept this issuer, and what does its session say | compose, and a cluster |
+| `docker/door.sh` | does a **real reverse proxy** do what the door needs of it, and does what a refused script is told get it a key | compose |
 | `docker/itself.sh` | do the URLs **our app builds** work | compose, and a cluster |
 | `docker/device.sh` | does a client with **no browser** get a token, and does polling before anybody typed the code get nothing | compose |
 | `docker/terminal.sh` | does a terminal's **public** client sign in with PKCE and no secret, by the browser and by the device grant, refresh by `offline_access`, and sign out by revoking | compose, and a cluster |

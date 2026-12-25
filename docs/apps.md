@@ -1244,7 +1244,9 @@ itself: `door`, the package, is this check as what the proxy's forward-auth asks
 with a key's scope saying at which hosts it is good, and a refusal that says how
 to get one. A deployment runs it from roster's image, as `roster door serve` or
 the `door:` block of `roster serve` ([operating.md](operating.md)
-§ *One process, or six*). `door/door.go` says what the proxy must be told.
+§ *One process, or six*). What the proxy must be
+told is [relying-party.md](relying-party.md) § *`door`: the same page, and a
+script with a key*.
 
 ### A key that reaches some of the app's rows
 
