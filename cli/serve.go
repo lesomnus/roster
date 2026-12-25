@@ -262,6 +262,13 @@ func NewCmdServe(c *cmd.Config) *xli.Command {
 				sc := scimOf(c, l)
 				g.Go(s.Front(func() error { return serveScim(ctx, sc) }))
 			}
+			if c.Door.Serves() {
+				dc, err := c.ServedDoor()
+				if err != nil {
+					return err
+				}
+				g.Go(s.Front(func() error { return serveDoor(ctx, dc) }))
+			}
 			if c.Login.Serves() {
 				gc, key, err := loginApp(ctx, c, l, s)
 				if err != nil {

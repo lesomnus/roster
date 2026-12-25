@@ -45,7 +45,7 @@ import (
 // are -- one thing to build and pin, the same `rstr` clients -- and a separate
 // process for the same reason too: it holds tenant keys and faces the internet,
 // and roster's own listeners must not be in the process that does. See
-// `docs/operating.md`, "One process, or five", which says the same thing about
+// `docs/operating.md`, "One process, or six", which says the same thing about
 // all of them.
 func NewCmdLogin(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 	return &xli.Command{

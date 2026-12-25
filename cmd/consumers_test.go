@@ -173,6 +173,10 @@ func listening(t *testing.T) (net.Listener, string) {
 func until(t *testing.T, url string, done <-chan error) *http.Response {
 	t.Helper()
 
+	// A held listener takes a connection whether or not anybody will answer it,
+	// so a server that refused and left it is asked no longer than this.
+	asking := &http.Client{Timeout: 5 * time.Second}
+
 	var last error
 	for range 100 {
 		select {
@@ -181,7 +185,7 @@ func until(t *testing.T, url string, done <-chan error) *http.Response {
 		default:
 		}
 
-		res, err := http.Get(url) //nolint:noctx // a test, and the deadline is the loop
+		res, err := asking.Get(url) //nolint:noctx // a test, and the deadline is the loop
 		if err == nil {
 			return res
 		}

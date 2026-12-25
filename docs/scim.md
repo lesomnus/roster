@@ -651,7 +651,7 @@ scim: roster did not answer - method=GET path=/scim/v2/Users err=… tls: first 
 
 The directory is answered `503` and tries again on its next cycle, so this is
 the only place the reason is. That one is `scim.insecure` left out in front of
-a listener with no TLS ([operating.md](operating.md) § *One process, or five*).
+a listener with no TLS ([operating.md](operating.md) § *One process, or six*).
 Where roster answered with a failure that says no more -- `Internal`,
 `Unknown` -- the directory is answered `500` and the line is `scim:
 unexpected`, at `ERROR`, with the error.

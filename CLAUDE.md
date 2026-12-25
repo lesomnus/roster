@@ -449,28 +449,32 @@ go run ./cmd/roster account serve --roster … \
 go run ./cmd/roster ldap serve --roster … --deployment-key '${file:…}'  # the directory
 go run ./cmd/roster login serve --roster … --hydra … --deployment-key '${file:…}'  # the sign-in pages, behind Hydra
 go run ./cmd/roster scim serve --roster …                           # where a directory provisions people
+go run ./cmd/roster door serve --connect … --key '${file:…}' --tenant … \
+  --app door --account …                                            # what a reverse proxy asks for an app with no sign-in
 
 docker compose up --build       # Postgres, both planes, a customer, every page, LDAP, SCIM, Hydra
 ```
 
-Four pages, and one to five processes. `roster serve` serves the admin console under
+Four pages, and one to six processes. `roster serve` serves the admin console under
 `/` on `admin.http` when `admin.console.dir` names the build -- the listener it
 calls, because a `__Host-` session cookie is host-only.
 `roster account serve` holds a deployment key and faces the internet;
 `roster ldap serve` is roster as a directory for clients that speak nothing else;
 `roster login serve` is the sign-in pages an issuer sends a browser to;
 `roster scim serve` is where a tenant's directory provisions its people, and
-holds no key.
+holds no key;
+`roster door serve` is what a reverse proxy's forward-auth asks for an app with
+no sign-in of its own, and is for that proxy alone.
 
-Those four are also **blocks** — `account:`, `ldap:`, `login:` and `scim:`,
+Those five are also **blocks** — `account:`, `ldap:`, `login:`, `scim:` and `door:`,
 named is a listener and empty is nowhere — so `roster serve` opens them and a
-deployment need not be five containers to run one binary. Which to want is a
+deployment need not be six containers to run one binary. Which to want is a
 question about blast radius and it is the deployment's: `docs/operating.md`,
-"One process, or five", and `cmd/consumers.go` for why it is not this
+"One process, or six", and `cmd/consumers.go` for why it is not this
 repository's answer.
 
 **Either way they are consumers that reach roster only over the wire**
-(`account/`, `ldap/`, `login/`, `scim/` and the packages they share, checked by
+(`account/`, `ldap/`, `login/`, `scim/`, `door/` and the packages they share, checked by
 `scripts/test.sh` — none may import `internal`, `cmd` or `server`, but for
 `server/front`, where an address is normalised as it is stored). In one process
 each dials roster's own listener, so nothing about that is relaxed.

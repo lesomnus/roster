@@ -134,6 +134,10 @@ type Config struct {
 	// Scim is the fourth: where a directory pushes the people it provisions.
 	Scim ScimConfig `yaml:"scim"`
 
+	// Door is the fifth: what a reverse proxy asks for an app with no sign-in
+	// of its own.
+	Door DoorConfig `yaml:"door"`
+
 	// Stream is how often a stream that is open asks again who opened it. See
 	// [StreamConfig].
 	Stream StreamConfig `yaml:"stream"`
@@ -1093,6 +1097,19 @@ func formed(c Config) error {
 			continue
 		}
 		if err := v.meant(); err != nil {
+			return err
+		}
+	}
+
+	// Not in a command at the box: the block changes nothing one does, and the
+	// door's key is made by one, so a file that already names where the key is
+	// kept must not stop the command that makes it.
+	if c.Door.Serves() && !c.box {
+		d, err := c.ServedDoor()
+		if err != nil {
+			return err
+		}
+		if err := d.Meant(); err != nil {
 			return err
 		}
 	}
