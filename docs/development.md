@@ -366,6 +366,54 @@ far that goes.
 It does not migrate: `wasm/schema` is the same tables as one SQL script, kept
 true by `TestTheScriptIsThisSchema`.
 
+## The page's package
+
+`npm/` is `@lesomnus/roster`, what the **page** of an app built on roster takes
+from npm: the picture of somebody with no photo, and the descriptors of what the
+app's own server answers through `relay`. `npm/README.md` is what it is to an
+app, with the picture's specification. It is no part of `ts/`, whose pages are
+roster's own, and roster's pages do not import it.
+
+```sh
+npm ci --prefix npm
+npm --prefix npm run check
+npm --prefix npm test          # packs it and installs it in an empty project, among the rest
+npm --prefix npm run build
+```
+
+- **What it exports of the wire is `ts/gen/`'s**, copied before each of the three
+  by `npm/scripts/gen.mjs` into a directory git ignores: three services' files
+  and whatever they import, followed to the end. So a change of the schema is in
+  the package with the `pd gen --ts .` that writes it, and there is no second copy
+  to fall behind. The script refuses a file that imports anything but
+  `@bufbuild/protobuf`, since an app would have to install that too.
+- **The picture does not change.** `npm/src/identicon.vectors.json` is fixed
+  identifiers and what each draws; a change that makes one of them draw anything
+  else changes the face of everybody in every app that has the package. A new look
+  is a new function.
+
+**A release is a tag, and then a person.** `version` in `npm/package.json` is
+moved by a pull request; `npm/v<version>` is tagged on `main`;
+`.github/workflows/npm.yaml` checks, builds and **stages** it, which nobody can
+install; and a person makes it real:
+
+```sh
+npm stage list @lesomnus/roster
+npm stage approve <stage-id>
+```
+
+The workflow holds no token. npm trusts it by the repository, the workflow's file
+and the environment it runs in, and that is set up once, by the owner:
+
+1. The repository's environment `npm`, whose deployment policy admits the tags
+   `npm/v*` and nothing else.
+2. The first version, published by a person from `npm/`
+   (`npm publish --access public`): npm registers a trusted publisher only for a
+   package that exists. It carries no provenance, since no workflow built it.
+3. The trusted publisher, at npmjs.com under the package's settings: repository
+   `lesomnus/roster`, workflow `npm.yaml`, environment `npm`. A registration that
+   publishes nothing within two days lapses, and is made again.
+
 ## A browser cannot speak gRPC
 
 Which is why every listener can have an `http` block beside it:

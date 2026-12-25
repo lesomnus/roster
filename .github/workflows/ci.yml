@@ -435,6 +435,19 @@ jobs:
       - run: npm run build
         working-directory: ts
 
+      # The package an app's page takes (`npm/`), which copies what it exports
+      # of the wire from `ts/gen`. Here and not a job of its own, since the
+      # jobs a pull request must pass are named in the repository's settings.
+      # The tests compile and pack it, and the build is what a release packs.
+      - run: npm ci
+        working-directory: npm
+      - run: npm run check
+        working-directory: npm
+      - run: npm test
+        working-directory: npm
+      - run: npm run build
+        working-directory: npm
+
   # Keep one browser worker per suite. The live server has ordered sign-ins
   # and changes of password. The two previews each own all their state.
   e2e-tests:

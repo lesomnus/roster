@@ -94,6 +94,11 @@ an app keeps asking, who somebody is for a screen, kept ten minutes; and
 `relying`, which holds payday's sign-in through roster's issuer -- a page's
 session, an API's token -- to the same word.
 
+[../npm/README.md](../npm/README.md) -- `@lesomnus/roster`, what an app's
+**page** takes from npm: the picture every app draws of somebody with no photo,
+with its specification, and the descriptors of what `relay` answers at the app's
+own server.
+
 ## Reference
 
 | | |
@@ -101,7 +106,7 @@ session, an API's token -- to the same word.
 | [entity.md](entity.md) | the thirty-four tables, drawn, with a paragraph each |
 | [glossary.md](glossary.md) | the words -- the wall, the gate, a grant, a layer, a plane -- and the four that name two things |
 | [baseline.md](baseline.md) | the promises a normal user relies on, each pinned to the tests that hold it |
-| [development.md](development.md) | working on roster: generation, upgrading payday, the pages, the sandbox |
+| [development.md](development.md) | working on roster: generation, upgrading payday, the pages, the sandbox, releasing the package in `npm/` |
 | [roadmap.md](roadmap.md) | how it was built, in order, and what each thing cost to get wrong first |
 
 ## Where a *why* lives

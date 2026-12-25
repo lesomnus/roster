@@ -1,0 +1,22 @@
+{
+	// What is published, and nothing of a test: no `DOM` and no Node in `lib`
+	// or `types`, so that a file which used either would not compile. The
+	// picture is drawn wherever there is a page to write, a server among them.
+	"compilerOptions": {
+		"target": "ES2022",
+		"lib": ["ES2022"],
+		"types": [],
+		"module": "NodeNext",
+		"moduleResolution": "NodeNext",
+		"jsx": "react-jsx",
+		"strict": true,
+		"noUncheckedIndexedAccess": true,
+		"exactOptionalPropertyTypes": true,
+		"verbatimModuleSyntax": true,
+		"isolatedModules": true,
+		"declaration": true,
+		"skipLibCheck": true,
+		"noEmit": true
+	},
+	"include": ["src", "gen"]
+}

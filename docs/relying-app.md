@@ -318,6 +318,17 @@ An app's own `GET /session`, or whatever it calls that answer, goes on saying
 what is the app's own -- the workspace, what the session is narrowed to -- and
 stops answering a name from a copy.
 
+**The page's half is `@lesomnus/roster`**, a package for npm (`npm/README.md`).
+`@lesomnus/roster/rstr` is the descriptors of the three services `relay`
+answers, these two and the keys', for a client the page makes with its own
+transport, at the app's own origin; a version is taken that was released at or
+before the commit of roster the app's server is built on. And `@lesomnus/roster`
+draws somebody who has no photo, from roster's identifier for them and nothing
+else, so that one person is one picture in every app: it is what a page draws
+where `Portrait` is `NotFound`, and for anybody else on it whose photo it does
+not have. `HolderAvatar`, in `@lesomnus/roster/react`, is a photo where there is
+one and that picture where there is none.
+
 ## Asked: what a session is held to
 
 `Accounts.Held(ctx, account, began)` says whether something issued to an account

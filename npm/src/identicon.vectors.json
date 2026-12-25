@@ -1,0 +1,107 @@
+[
+	{
+		"id": "01936f5e-8c2a-7b3d-9e41-5a6b7c8d9e0f",
+		"why": "a time-ordered identifier",
+		"hash": 969444732,
+		"hue": 32,
+		"bits": 3452,
+		"rows": [
+			"..#..",
+			"#####",
+			"#.#.#",
+			".###.",
+			"....."
+		],
+		"path": "M14 4h1q1 0 1 1v1v2h-2h-2v-2v-1q0-1 1-1h1zM6 8h2v2v2h-2h-2v-2v-1q0-1 1-1h1zM10 8h2v2v2h-2h-2v-2v-2h2zM14 8h2v2v2h-2h-2v-2v-2h2zM18 8h2v2v2h-2h-2v-2v-2h2zM22 8h1q1 0 1 1v1v2h-2h-2v-2v-2h2zM6 12h2v2v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-2h2zM14 12h2v2v2h-2h-2v-2v-2h2zM22 12h2v2v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-2h2zM10 16h2v2v2h-2h-1q-1 0-1-1v-1v-1q0-1 1-1h1zM14 16h2v2v2h-2h-2v-2v-2h2zM18 16h1q1 0 1 1v1v1q0 1-1 1h-1h-2v-2v-2h2z"
+	},
+	{
+		"id": "01936f5e-8c2a-7b3d-9e41-5a6b7c8d9e10",
+		"why": "the next one: one bit of the last byte apart",
+		"hash": 818446161,
+		"hue": 248,
+		"bits": 32593,
+		"rows": [
+			"#...#",
+			".#.#.",
+			"#.#.#",
+			"#####",
+			"#####"
+		],
+		"path": "M6 4h1q1 0 1 1v1v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-1q0-1 1-1h1zM22 4h1q1 0 1 1v1v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-1q0-1 1-1h1zM10 8h1q1 0 1 1v1v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-1q0-1 1-1h1zM18 8h1q1 0 1 1v1v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-1q0-1 1-1h1zM6 12h1q1 0 1 1v1v2h-2h-2v-2v-1q0-1 1-1h1zM14 12h1q1 0 1 1v1v2h-2h-2v-2v-1q0-1 1-1h1zM22 12h1q1 0 1 1v1v2h-2h-2v-2v-1q0-1 1-1h1zM6 16h2v2v2h-2h-2v-2v-2h2zM10 16h2v2v2h-2h-2v-2v-2h2zM14 16h2v2v2h-2h-2v-2v-2h2zM18 16h2v2v2h-2h-2v-2v-2h2zM22 16h2v2v2h-2h-2v-2v-2h2zM6 20h2v2v2h-2h-1q-1 0-1-1v-1v-2h2zM10 20h2v2v2h-2h-2v-2v-2h2zM14 20h2v2v2h-2h-2v-2v-2h2zM18 20h2v2v2h-2h-2v-2v-2h2zM22 20h2v2v1q0 1-1 1h-1h-2v-2v-2h2z"
+	},
+	{
+		"id": "0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b",
+		"why": "another",
+		"hash": 1925713626,
+		"hue": 224,
+		"bits": 3802,
+		"rows": [
+			".#.#.",
+			"##.##",
+			"##.##",
+			"#####",
+			"....."
+		],
+		"path": "M10 4h1q1 0 1 1v1v2h-2h-2v-2v-1q0-1 1-1h1zM18 4h1q1 0 1 1v1v2h-2h-2v-2v-1q0-1 1-1h1zM6 8h2v2v2h-2h-2v-2v-1q0-1 1-1h1zM10 8h2v2v2h-2h-2v-2v-2h2zM18 8h2v2v2h-2h-2v-2v-2h2zM22 8h1q1 0 1 1v1v2h-2h-2v-2v-2h2zM6 12h2v2v2h-2h-2v-2v-2h2zM10 12h2v2v2h-2h-2v-2v-2h2zM18 12h2v2v2h-2h-2v-2v-2h2zM22 12h2v2v2h-2h-2v-2v-2h2zM6 16h2v2v2h-2h-1q-1 0-1-1v-1v-2h2zM10 16h2v2v2h-2h-2v-2v-2h2zM14 16h2v2v2h-2h-2v-2v-2h2zM18 16h2v2v2h-2h-2v-2v-2h2zM22 16h2v2v1q0 1-1 1h-1h-2v-2v-2h2z"
+	},
+	{
+		"id": "00000000-0000-0000-0000-000000000000",
+		"why": "all zero",
+		"hash": 1768495365,
+		"hue": 345,
+		"bits": 6405,
+		"rows": [
+			"#.#.#",
+			".....",
+			"..#..",
+			"..#..",
+			"#...#"
+		],
+		"path": "M6 4h1q1 0 1 1v1v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-1q0-1 1-1h1zM14 4h1q1 0 1 1v1v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-1q0-1 1-1h1zM22 4h1q1 0 1 1v1v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-1q0-1 1-1h1zM14 12h1q1 0 1 1v1v2h-2h-2v-2v-1q0-1 1-1h1zM14 16h2v2v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-2h2zM6 20h1q1 0 1 1v1v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-1q0-1 1-1h1zM22 20h1q1 0 1 1v1v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-1q0-1 1-1h1z"
+	},
+	{
+		"id": "ffffffff-ffff-ffff-ffff-ffffffffffff",
+		"why": "all ones",
+		"hash": 906459637,
+		"hue": 151,
+		"bits": 31221,
+		"rows": [
+			"#.#.#",
+			".###.",
+			"#####",
+			"..#..",
+			"#####"
+		],
+		"path": "M6 4h1q1 0 1 1v1v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-1q0-1 1-1h1zM14 4h1q1 0 1 1v1v2h-2h-2v-2v-1q0-1 1-1h1zM22 4h1q1 0 1 1v1v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-1q0-1 1-1h1zM10 8h2v2v2h-2h-2v-2v-1q0-1 1-1h1zM14 8h2v2v2h-2h-2v-2v-2h2zM18 8h1q1 0 1 1v1v2h-2h-2v-2v-2h2zM6 12h2v2v2h-2h-1q-1 0-1-1v-1v-1q0-1 1-1h1zM10 12h2v2v2h-2h-2v-2v-2h2zM14 12h2v2v2h-2h-2v-2v-2h2zM18 12h2v2v2h-2h-2v-2v-2h2zM22 12h1q1 0 1 1v1v1q0 1-1 1h-1h-2v-2v-2h2zM14 16h2v2v2h-2h-2v-2v-2h2zM6 20h2v2v2h-2h-1q-1 0-1-1v-1v-1q0-1 1-1h1zM10 20h2v2v2h-2h-2v-2v-2h2zM14 20h2v2v2h-2h-2v-2v-2h2zM18 20h2v2v2h-2h-2v-2v-2h2zM22 20h1q1 0 1 1v1v1q0 1-1 1h-1h-2v-2v-2h2z"
+	},
+	{
+		"id": "01936f5e-8c2a-7b3d-9e41-000000000421",
+		"why": "low fifteen bits all off: drawn as 0x5295",
+		"hash": 3067084800,
+		"hue": 0,
+		"bits": 21141,
+		"rows": [
+			"#.#.#",
+			".#.#.",
+			".#.#.",
+			"#...#",
+			"#.#.#"
+		],
+		"path": "M6 4h1q1 0 1 1v1v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-1q0-1 1-1h1zM14 4h1q1 0 1 1v1v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-1q0-1 1-1h1zM22 4h1q1 0 1 1v1v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-1q0-1 1-1h1zM10 8h1q1 0 1 1v1v2h-2h-2v-2v-1q0-1 1-1h1zM18 8h1q1 0 1 1v1v2h-2h-2v-2v-1q0-1 1-1h1zM10 12h2v2v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-2h2zM18 12h2v2v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-2h2zM6 16h1q1 0 1 1v1v2h-2h-2v-2v-1q0-1 1-1h1zM22 16h1q1 0 1 1v1v2h-2h-2v-2v-1q0-1 1-1h1zM6 20h2v2v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-2h2zM14 20h1q1 0 1 1v1v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-1q0-1 1-1h1zM22 20h2v2v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-2h2z"
+	},
+	{
+		"id": "01936f5e-8c2a-7b3d-9e41-00000000813f",
+		"why": "low fifteen bits all on: drawn as 0x5295",
+		"hash": 1402634239,
+		"hue": 162,
+		"bits": 21141,
+		"rows": [
+			"#.#.#",
+			".#.#.",
+			".#.#.",
+			"#...#",
+			"#.#.#"
+		],
+		"path": "M6 4h1q1 0 1 1v1v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-1q0-1 1-1h1zM14 4h1q1 0 1 1v1v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-1q0-1 1-1h1zM22 4h1q1 0 1 1v1v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-1q0-1 1-1h1zM10 8h1q1 0 1 1v1v2h-2h-2v-2v-1q0-1 1-1h1zM18 8h1q1 0 1 1v1v2h-2h-2v-2v-1q0-1 1-1h1zM10 12h2v2v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-2h2zM18 12h2v2v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-2h2zM6 16h1q1 0 1 1v1v2h-2h-2v-2v-1q0-1 1-1h1zM22 16h1q1 0 1 1v1v2h-2h-2v-2v-1q0-1 1-1h1zM6 20h2v2v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-2h2zM14 20h1q1 0 1 1v1v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-1q0-1 1-1h1zM22 20h2v2v1q0 1-1 1h-1h-1q-1 0-1-1v-1v-2h2z"
+	}
+]
