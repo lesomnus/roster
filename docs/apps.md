@@ -334,7 +334,7 @@ surface is the whole of it:
 
 | | |
 | --- | --- |
-| `Dial` | a connection to it, for `standing`, `reach`, `person`, `tenancy` and the app's own clients |
+| `Dial` | a connection to it, for `standing`, `reach`, `person`, `relay`, `tenancy` and the app's own clients |
 | `As(tenant, alias)` | a call over that connection as somebody: the app's holder, or a person the app has already authenticated |
 | `Own` | the deployment's own door, `rstr.Server`, with no wall and no gate |
 | `Loops` | roster's named loops, for the app's own `spin.Run` in the process that serves |
@@ -1019,6 +1019,49 @@ host's. Ending one is on the trail as Loft's own write. A tenant installed
 before `ApiKeyService`'s verbs were among these holds an `app-administrator`
 naming fewer, which is used as it stands until somebody widens it.
 
+**`relay` is that list and that ending**, a package an app imports, so that its
+server does not write the narrowing itself. It answers `roster.ApiKeyService` at
+the app: `List`, `Get` and `Revoke`, each made to roster as the app and about
+the person the app's session names, and nothing else of the service. The app's
+page then calls `roster.ApiKeyService` at the app's own origin, with roster's
+own messages:
+
+```go
+r, err := relay.New(relay.Config{
+	Conn: conn,    // roster, as `standing` and `person` are given it
+	As:   as,      // and who the app is there, the same function
+	Who:  who,     // the person this request's session names, and their tenant; relay.ErrNobody
+	App:  "loft",  // the alias it is installed under
+})
+rstr.RegisterApiKeyServiceServer(server, r.ApiKeys())
+```
+
+- **It passes no request on as it came**, since roster answers Loft everybody's
+  keys for Loft. A list is given the person and the app in every filter; one
+  naming anybody else is refused `PermissionDenied`, and one naming another app
+  is this app's (`TestAListNamingAnybodyElseIsRefused`).
+- **A key is named by its identifier**, and one that is another person's, for
+  another app or roster's own is `NotFound`, in the words a key that never was
+  gets, whether it is read or ended
+  (`TestAKeyOfSomebodyElsesReadsAsOneThatNeverWas`).
+- **`Who` is what holds a page to its own session.** It reads the session and
+  never what the page sent. Nobody signed in is `Unauthenticated`, and roster is
+  not asked.
+- **What it needs is `relay.Methods`, held for the app itself**, which `install`
+  gives an app that serves methods, as above. Held across the tenant by
+  `--allow` alone, roster refuses the app.
+- **An answer holds the person's identifier and nothing else of them**, and of
+  the app its identifier and alias, whatever was selected
+  (`TestAnAnswerHoldsNothingElseOfTheHolderOrTheApp`).
+- **What roster refuses of the request passes as it is**, code and words. **What
+  it refuses of the app** -- a key that is no good, or methods it does not hold
+  for itself -- is not the person's to be told, and is `Unavailable` in the
+  package's one sentence (`relay.ErrUnreachable`), as a roster that is not there
+  is, with roster's words in the app's log
+  (`TestWhatRosterRefusesOfTheAppIsNotThePersonsAnswer`).
+
+Minting is not in it: that is the person's own, by the two roads above.
+
 **Checking one it is handed** is two questions: whose key it is, and what they
 may call. `TokenService/Introspect`, asked as the app, answers a key for the
 app with its holder, its tenant, its methods, its scope and its identifier
@@ -1550,8 +1593,8 @@ each:
 tenant: the bearer, and for an `rk_` `roster-at` naming the tenant by
 identifier, written into the outgoing metadata, so it needs no interceptor and
 works on any connection. A tenant this instance does not serve is
-`ErrNotServed`. `As` is the same in the shape `standing`, `reach` and `person`
-take.
+`ErrNotServed`. `As` is the same in the shape `standing`, `reach`, `person` and
+`relay` take.
 
 **An app whose accounts are in one tenant asks for that tenant**, not for a
 list of one. `One` is what `Serves` answers where that is exactly one -- read
@@ -1700,6 +1743,7 @@ no app sweeps a ledger it shares.
 | `cmd/policy.go`, `HeldAt` | what is read to answer it: the bindings of the app's roles that reach somebody |
 | `reach/reach.go`, `reach/follow.go` | what somebody may call, asked, kept and dropped: `Holders.May` |
 | `person/person.go` | who somebody is, for a screen: `People.Of`, kept ten minutes, and the third thing an app keeps asking ([relying-app.md](relying-app.md)) |
+| `relay/relay.go`, `relay/apikey.go` | the keys somebody has for the app, answered at the app to the person its session names |
 | `server/sync/reach.go` | who a write to a role, a binding or a membership reaches, for the stream |
 | `proto/ext/app/role_svc.ext.proto`, `server/core/widen.go` | `Role.Widen`: what an app adds to the roles it ships, and the rule it is held to |
 | `server/core/narrow.go` | `Role.Narrow`: what a tenant takes out of a role, what it may take, and the administrator it may not |

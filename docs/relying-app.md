@@ -43,14 +43,14 @@ that the copy does not go wrong.
 
 | what | an app |
 | --- | --- |
-| **what somebody signs in with and holds**: their keys, a password, a second factor, their addresses, leaving | keeps no copy, and writes no form of its own to change it: it links to roster's account page. A page of the app's own for the person's keys **for that app** is [apps.md](apps.md) § *Giving an app's users API tokens* |
+| **what somebody signs in with and holds**: their keys, a password, a second factor, their addresses, leaving | keeps no copy, and writes no form of its own to change it: it links to roster's account page. A page of the app's own for the person's keys **for that app** is `relay`, [apps.md](apps.md) § *Giving an app's users API tokens* |
 | **who the person signed in is**: alias, name, address | asks roster: `person`, which keeps its answer ten minutes, and `standing.Addresses`, which keeps nothing and asks each time it is called |
 | **who the others are**, for a list, a picker, a history | keeps a row under roster's identifier for them, the `Holder.id` a token's `sub` is, and draws it through `person`; and, only where the app sorts, searches or joins by them, the alias and the name beside it, **written again after every sign-in** |
 | **whether somebody is still good, and what they may call** | never from a copy: `standing` and `reach` |
 
 **What somebody holds is right only at the time it is asked.** A key ended a
 minute ago is ended, so there is nothing to copy: the app asks roster for the
-list, as itself, for the person its own session names
+list, as itself, for the person its own session names, which `relay` does
 ([apps.md](apps.md) § *Giving an app's users API tokens*). An app that carries
 roster in its own process (`embedded`) has no account page to link to: it makes
 its people and gives them passwords itself (§ *What stays the app's*, below).
