@@ -53,9 +53,7 @@ func TestASessionKeepsWhenItsPersonSignedIn(t *testing.T) {
 		x.NoError(err)
 		x.True(signed.Equal(got.DateAuthenticated), "when its person signed in was not kept: %s", got.DateAuthenticated)
 
-		v.Idle = time.Now().Add(30 * time.Minute)
-		v.DateAuthenticated = time.Now()
-		x.NoError(s.Put(ctx, v))
+		x.NoError(s.Renew(ctx, v.Key, time.Now().Add(30*time.Minute)))
 		got, err = s.Get(ctx, "a-cookie-value")
 		x.NoError(err)
 		x.True(signed.Equal(got.DateAuthenticated), "the idle clock moved when its person signed in, to %s", got.DateAuthenticated)

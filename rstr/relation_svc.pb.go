@@ -1295,11 +1295,15 @@ func (b0 RelationListResponse_builder) Build() *RelationListResponse {
 	return m0
 }
 
+// RelationFilter is one thing a list of Relations is asked for: the rows
+// that all it says is true of. A field compared for equality has the number
+// of the entity's own field, `ref` that of the key, and the two that bound a
+// field numbered n are 1000 + 2n and 1001 + 2n.
 type RelationFilter struct {
 	state             protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref    *RelationRef           `protobuf:"bytes,1,opt,name=ref"`
 	xxx_hidden_Holder *HolderRef             `protobuf:"bytes,2,opt,name=holder"`
-	xxx_hidden_Other  *HolderRef             `protobuf:"bytes,3,opt,name=other"`
+	xxx_hidden_Other  *HolderRef             `protobuf:"bytes,8,opt,name=other"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -1577,7 +1581,7 @@ const file_app_relation_svc_g_proto_rawDesc = "" +
 	"\x0eRelationFilter\x12%\n" +
 	"\x03ref\x18\x01 \x01(\v2\x13.roster.RelationRefR\x03ref\x12)\n" +
 	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\x12'\n" +
-	"\x05other\x18\x03 \x01(\v2\x11.roster.HolderRefR\x05other\"\xfb\x01\n" +
+	"\x05other\x18\b \x01(\v2\x11.roster.HolderRefR\x05other\"\xfb\x01\n" +
 	"\x15RelationUpdateRequest\x12%\n" +
 	"\x03ref\x18\x01 \x01(\v2\x13.roster.RelationRefR\x03ref\x12A\n" +
 	"\x06labels\x18\a \x03(\v2).roster.RelationUpdateRequest.LabelsEntryR\x06labels\x12=\n" +

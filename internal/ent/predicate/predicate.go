@@ -110,6 +110,9 @@ type Site func(*sql.Selector)
 // SiteMembership is the predicate function for sitemembership builders.
 type SiteMembership func(*sql.Selector)
 
+// StoreMark is the predicate function for storemark builders.
+type StoreMark func(*sql.Selector)
+
 // Team is the predicate function for team builders.
 type Team func(*sql.Selector)
 

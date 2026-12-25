@@ -57,6 +57,7 @@ import (
 	entSession "github.com/lesomnus/roster/internal/ent/session"
 	entSite "github.com/lesomnus/roster/internal/ent/site"
 	entSiteMembership "github.com/lesomnus/roster/internal/ent/sitemembership"
+	entStoreMark "github.com/lesomnus/roster/internal/ent/storemark"
 	entTeam "github.com/lesomnus/roster/internal/ent/team"
 	entTeamMembership "github.com/lesomnus/roster/internal/ent/teammembership"
 	entTenant "github.com/lesomnus/roster/internal/ent/tenant"
@@ -607,6 +608,8 @@ func WithAdmission(check Admission, entities ...string) Option {
 		a.methods["/roster.OwedService"] = "roster.Owed"
 		a.types["RowSeal"] = "roster.RowSeal"
 		a.methods["/roster.RowSealService"] = "roster.RowSeal"
+		a.types["StoreMark"] = "roster.StoreMark"
+		a.methods["/roster.StoreMarkService"] = "roster.StoreMark"
 		for _, name := range entities {
 			found := false
 			for _, v := range a.types {
@@ -785,6 +788,7 @@ type Scope interface {
 	OutboxScope(ctx context.Context) (predicate.Outbox, error)
 	OwedScope(ctx context.Context) (predicate.Owed, error)
 	RowSealScope(ctx context.Context) (predicate.RowSeal, error)
+	StoreMarkScope(ctx context.Context) (predicate.StoreMark, error)
 }
 
 // Unscoped is a [Scope] that narrows nothing. Embed it and write out the
@@ -899,6 +903,9 @@ func (Unscoped) OwedScope(_ context.Context) (predicate.Owed, error) {
 	return nil, nil
 }
 func (Unscoped) RowSealScope(_ context.Context) (predicate.RowSeal, error) {
+	return nil, nil
+}
+func (Unscoped) StoreMarkScope(_ context.Context) (predicate.StoreMark, error) {
 	return nil, nil
 }
 
@@ -1601,6 +1608,26 @@ func (ss Scopes) RowSealScope(ctx context.Context) (predicate.RowSeal, error) {
 	return entRowSeal.And(ps...), nil
 }
 
+func (ss Scopes) StoreMarkScope(ctx context.Context) (predicate.StoreMark, error) {
+	ps := make([]predicate.StoreMark, 0, len(ss))
+	for _, s := range ss {
+		p, err := s.StoreMarkScope(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if p == nil {
+			continue
+		}
+
+		ps = append(ps, p)
+	}
+	if len(ps) == 0 {
+		return nil, nil
+	}
+
+	return entStoreMark.And(ps...), nil
+}
+
 // Minter decides the key a row is stored under. It is asked once per Add,
 // for an entity whose key is a uuid, and only for those.
 //
@@ -1898,3 +1925,6 @@ func (s Server) Audit() rstr.AuditServiceServer       { return AuditServiceServe
 func (s Server) Outbox() rstr.OutboxServiceServer     { return OutboxServiceServer{Store: s.Store} }
 func (s Server) Owed() rstr.OwedServiceServer         { return OwedServiceServer{Store: s.Store} }
 func (s Server) RowSeal() rstr.RowSealServiceServer   { return RowSealServiceServer{Store: s.Store} }
+func (s Server) StoreMark() rstr.StoreMarkServiceServer {
+	return StoreMarkServiceServer{Store: s.Store}
+}

@@ -342,6 +342,11 @@ export const DelegationListResponseSchema: GenMessage<DelegationListResponse> = 
   messageDesc(file_app_delegation_svc_g, 7);
 
 /**
+ * DelegationFilter is one thing a list of Delegations is asked for: the rows
+ * that all it says is true of. A field compared for equality has the number
+ * of the entity's own field, `ref` that of the key, and the two that bound a
+ * field numbered n are 1000 + 2n and 1001 + 2n.
+ *
  * @generated from message roster.DelegationFilter
  */
 export type DelegationFilter = Message<"roster.DelegationFilter"> & {

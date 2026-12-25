@@ -2091,11 +2091,15 @@ func (b0 ApiKeyListResponse_builder) Build() *ApiKeyListResponse {
 	return m0
 }
 
+// ApiKeyFilter is one thing a list of ApiKeys is asked for: the rows
+// that all it says is true of. A field compared for equality has the number
+// of the entity's own field, `ref` that of the key, and the two that bound a
+// field numbered n are 1000 + 2n and 1001 + 2n.
 type ApiKeyFilter struct {
 	state             protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref    *ApiKeyRef             `protobuf:"bytes,1,opt,name=ref"`
 	xxx_hidden_Holder *HolderRef             `protobuf:"bytes,2,opt,name=holder"`
-	xxx_hidden_App    *HolderRef             `protobuf:"bytes,3,opt,name=app"`
+	xxx_hidden_App    *HolderRef             `protobuf:"bytes,16,opt,name=app"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -2928,7 +2932,7 @@ const file_app_apikey_svc_g_proto_rawDesc = "" +
 	"\fApiKeyFilter\x12#\n" +
 	"\x03ref\x18\x01 \x01(\v2\x11.roster.ApiKeyRefR\x03ref\x12)\n" +
 	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\x12#\n" +
-	"\x03app\x18\x03 \x01(\v2\x11.roster.HolderRefR\x03app\"\xc2\x02\n" +
+	"\x03app\x18\x10 \x01(\v2\x11.roster.HolderRefR\x03app\"\xc2\x02\n" +
 	"\x12ApiKeyIssueRequest\x12#\n" +
 	"\fholder_alias\x18\x01 \x01(\tH\x00R\vholderAlias\x12+\n" +
 	"\x06holder\x18\x05 \x01(\v2\x11.roster.HolderRefH\x00R\x06holder\x12\x1b\n" +

@@ -42,6 +42,7 @@ import (
 	entsession "github.com/lesomnus/roster/internal/ent/session"
 	entsite "github.com/lesomnus/roster/internal/ent/site"
 	entsitemembership "github.com/lesomnus/roster/internal/ent/sitemembership"
+	entstoremark "github.com/lesomnus/roster/internal/ent/storemark"
 	entteam "github.com/lesomnus/roster/internal/ent/team"
 	entteammembership "github.com/lesomnus/roster/internal/ent/teammembership"
 	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
@@ -116,6 +117,8 @@ type Client struct {
 	Site *SiteClient
 	// SiteMembership is the client for interacting with the SiteMembership builders.
 	SiteMembership *SiteMembershipClient
+	// StoreMark is the client for interacting with the StoreMark builders.
+	StoreMark *StoreMarkClient
 	// Team is the client for interacting with the Team builders.
 	Team *TeamClient
 	// TeamMembership is the client for interacting with the TeamMembership builders.
@@ -163,6 +166,7 @@ func (c *Client) init() {
 	c.Session = NewSessionClient(c.config)
 	c.Site = NewSiteClient(c.config)
 	c.SiteMembership = NewSiteMembershipClient(c.config)
+	c.StoreMark = NewStoreMarkClient(c.config)
 	c.Team = NewTeamClient(c.config)
 	c.TeamMembership = NewTeamMembershipClient(c.config)
 	c.Tenant = NewTenantClient(c.config)
@@ -289,6 +293,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Session:         NewSessionClient(cfg),
 		Site:            NewSiteClient(cfg),
 		SiteMembership:  NewSiteMembershipClient(cfg),
+		StoreMark:       NewStoreMarkClient(cfg),
 		Team:            NewTeamClient(cfg),
 		TeamMembership:  NewTeamMembershipClient(cfg),
 		Tenant:          NewTenantClient(cfg),
@@ -342,6 +347,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Session:         NewSessionClient(cfg),
 		Site:            NewSiteClient(cfg),
 		SiteMembership:  NewSiteMembershipClient(cfg),
+		StoreMark:       NewStoreMarkClient(cfg),
 		Team:            NewTeamClient(cfg),
 		TeamMembership:  NewTeamMembershipClient(cfg),
 		Tenant:          NewTenantClient(cfg),
@@ -424,7 +430,7 @@ func (c *Client) Use(hooks ...Hook) {
 		c.Consent, c.Continuation, c.Credential, c.Delegation, c.Email, c.Group,
 		c.GroupExposure, c.GroupMembership, c.Holder, c.Host, c.HostProof, c.Identity,
 		c.Link, c.MailDomain, c.Nomination, c.Outbox, c.Owed, c.Phone, c.Relation,
-		c.Role, c.RowSeal, c.Session, c.Site, c.SiteMembership, c.Team,
+		c.Role, c.RowSeal, c.Session, c.Site, c.SiteMembership, c.StoreMark, c.Team,
 		c.TeamMembership, c.Tenant,
 	} {
 		n.Use(hooks...)
@@ -439,7 +445,7 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.Consent, c.Continuation, c.Credential, c.Delegation, c.Email, c.Group,
 		c.GroupExposure, c.GroupMembership, c.Holder, c.Host, c.HostProof, c.Identity,
 		c.Link, c.MailDomain, c.Nomination, c.Outbox, c.Owed, c.Phone, c.Relation,
-		c.Role, c.RowSeal, c.Session, c.Site, c.SiteMembership, c.Team,
+		c.Role, c.RowSeal, c.Session, c.Site, c.SiteMembership, c.StoreMark, c.Team,
 		c.TeamMembership, c.Tenant,
 	} {
 		n.Intercept(interceptors...)
@@ -511,6 +517,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Site.mutate(ctx, m)
 	case *SiteMembershipMutation:
 		return c.SiteMembership.mutate(ctx, m)
+	case *StoreMarkMutation:
+		return c.StoreMark.mutate(ctx, m)
 	case *TeamMutation:
 		return c.Team.mutate(ctx, m)
 	case *TeamMembershipMutation:
@@ -5301,6 +5309,139 @@ func (c *SiteMembershipClient) mutate(ctx context.Context, m *SiteMembershipMuta
 	}
 }
 
+// StoreMarkClient is a client for the StoreMark schema.
+type StoreMarkClient struct {
+	config
+}
+
+// NewStoreMarkClient returns a client for the StoreMark from the given config.
+func NewStoreMarkClient(c config) *StoreMarkClient {
+	return &StoreMarkClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `storemark.Hooks(f(g(h())))`.
+func (c *StoreMarkClient) Use(hooks ...Hook) {
+	c.hooks.StoreMark = append(c.hooks.StoreMark, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `storemark.Intercept(f(g(h())))`.
+func (c *StoreMarkClient) Intercept(interceptors ...Interceptor) {
+	c.inters.StoreMark = append(c.inters.StoreMark, interceptors...)
+}
+
+// Create returns a builder for creating a StoreMark entity.
+func (c *StoreMarkClient) Create() *StoreMarkCreate {
+	mutation := newStoreMarkMutation(c.config, OpCreate)
+	return &StoreMarkCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of StoreMark entities.
+func (c *StoreMarkClient) CreateBulk(builders ...*StoreMarkCreate) *StoreMarkCreateBulk {
+	return &StoreMarkCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *StoreMarkClient) MapCreateBulk(slice any, setFunc func(*StoreMarkCreate, int)) *StoreMarkCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &StoreMarkCreateBulk{err: fmt.Errorf("calling to StoreMarkClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*StoreMarkCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &StoreMarkCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for StoreMark.
+func (c *StoreMarkClient) Update() *StoreMarkUpdate {
+	mutation := newStoreMarkMutation(c.config, OpUpdate)
+	return &StoreMarkUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *StoreMarkClient) UpdateOne(_m *StoreMark) *StoreMarkUpdateOne {
+	mutation := newStoreMarkMutation(c.config, OpUpdateOne, withStoreMark(_m))
+	return &StoreMarkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneId returns an update builder for the given id.
+func (c *StoreMarkClient) UpdateOneId(id uuid.UUID) *StoreMarkUpdateOne {
+	mutation := newStoreMarkMutation(c.config, OpUpdateOne, withStoreMarkId(id))
+	return &StoreMarkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for StoreMark.
+func (c *StoreMarkClient) Delete() *StoreMarkDelete {
+	mutation := newStoreMarkMutation(c.config, OpDelete)
+	return &StoreMarkDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *StoreMarkClient) DeleteOne(_m *StoreMark) *StoreMarkDeleteOne {
+	return c.DeleteOneId(_m.Id)
+}
+
+// DeleteOneId returns a builder for deleting the given entity by its id.
+func (c *StoreMarkClient) DeleteOneId(id uuid.UUID) *StoreMarkDeleteOne {
+	builder := c.Delete().Where(entstoremark.Id(id))
+	builder.mutation.id = &id
+	builder.mutation.SetOp(OpDeleteOne)
+	return &StoreMarkDeleteOne{builder}
+}
+
+// Query returns a query builder for StoreMark.
+func (c *StoreMarkClient) Query() *StoreMarkQuery {
+	return &StoreMarkQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeStoreMark},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a StoreMark entity by its id.
+func (c *StoreMarkClient) Get(ctx context.Context, id uuid.UUID) (*StoreMark, error) {
+	return c.Query().Where(entstoremark.Id(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *StoreMarkClient) GetX(ctx context.Context, id uuid.UUID) *StoreMark {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *StoreMarkClient) Hooks() []Hook {
+	return c.hooks.StoreMark
+}
+
+// Interceptors returns the client interceptors.
+func (c *StoreMarkClient) Interceptors() []Interceptor {
+	return c.inters.StoreMark
+}
+
+func (c *StoreMarkClient) mutate(ctx context.Context, m *StoreMarkMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&StoreMarkCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&StoreMarkUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&StoreMarkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&StoreMarkDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown StoreMark mutation op: %q", m.Op())
+	}
+}
+
 // TeamClient is a client for the Team schema.
 type TeamClient struct {
 	config
@@ -5787,13 +5928,13 @@ type (
 		Continuation, Credential, Delegation, Email, Group, GroupExposure,
 		GroupMembership, Holder, Host, HostProof, Identity, Link, MailDomain,
 		Nomination, Outbox, Owed, Phone, Relation, Role, RowSeal, Session, Site,
-		SiteMembership, Team, TeamMembership, Tenant []ent.Hook
+		SiteMembership, StoreMark, Team, TeamMembership, Tenant []ent.Hook
 	}
 	inters struct {
 		Access, ApiKey, Archived, Audit, Badge, Binding, Connection, Consent,
 		Continuation, Credential, Delegation, Email, Group, GroupExposure,
 		GroupMembership, Holder, Host, HostProof, Identity, Link, MailDomain,
 		Nomination, Outbox, Owed, Phone, Relation, Role, RowSeal, Session, Site,
-		SiteMembership, Team, TeamMembership, Tenant []ent.Interceptor
+		SiteMembership, StoreMark, Team, TeamMembership, Tenant []ent.Interceptor
 	}
 )

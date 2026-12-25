@@ -574,14 +574,14 @@ func windowed(v config.AuditKeepConfig) bool {
 }
 
 // trailsOwn is the kinds the schema registers for the trail's own tables: the
-// trail, the outbox, the archive's account, the erasures owed and a row's
-// seal. No line of the trail is about a row of one -- nothing records a write
+// trail, the outbox, the archive's account, the erasures owed, a row's seal
+// and what the store says of itself. No line of the trail is about a row of one -- nothing records a write
 // to them -- so a block under `audit.by` for one is read by nothing.
 //
 // Written down, and held to the generated recorder by
 // `TestWhatAKindsBlockMaySayFollowsFromWhatTheTrailHoldsOfIt`, which fails
 // for a kind the schema adds that the trail holds no lines about.
-var trailsOwn = []pdid.Domain{pd.AuditDomain, pd.OutboxDomain, pd.ArchivedDomain, pd.OwedDomain, pd.RowSealDomain}
+var trailsOwn = []pdid.Domain{pd.AuditDomain, pd.OutboxDomain, pd.ArchivedDomain, pd.OwedDomain, pd.RowSealDomain, pd.StoreMarkDomain}
 
 // AuditMeant refuses an `audit:` block that cannot be meant.
 //
@@ -746,10 +746,12 @@ func AuditMeant(a config.AuditConfig) error {
 	}
 
 	heard := len(a.Checkpoints.Witnesses) > 0
-	if a.Every > 0 && !on && !(heard && a.Checkpoints.HearWithin == 0) {
+	// An archive or a digest key has a pass with no window: it pays the
+	// erasures owed, and checks and checkpoints the archive (`trail.Policy.On`).
+	if a.Every > 0 && !on && a.Archive == "" && !digests && !(heard && a.Checkpoints.HearWithin == 0) {
 		return errors.New("audit.every: says how often the policy is applied, and nothing names a window -- no audit.retain, " +
-			"no audit.profile that has one, none under audit.by -- so no pass runs and nothing reads every. " +
-			"write a window, or take every out")
+			"no audit.profile that has one, none under audit.by -- nor an archive or a digest key, so no pass runs and " +
+			"nothing reads every. write a window, or take every out")
 	}
 	if a.Checkpoints.HearWithin > 0 && !heard {
 		return errors.New("audit.checkpoints.hear_within: says how long the newest checkpoint may go unheard, and " +
@@ -1757,7 +1759,7 @@ func (c ControlConfig) watch(data config.WatchConfig) config.WatchConfig {
 // command's writes go there, and the process that serves publishes them: its
 // drain runs wherever there is a broker ([Build]). That is how `roster holder
 // disable` at a shell reaches an app following the stream, within
-// `watch.drain_every` of being said.
+// a second of being said.
 //
 // Not on a plane that publishes nowhere: that would be a queue nothing drains,
 // which [Build] refuses, and a plane with no stream has nobody to tell.

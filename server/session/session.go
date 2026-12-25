@@ -40,6 +40,7 @@ package session
 import (
 	"context"
 	"crypto/sha256"
+	"time"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -85,17 +86,12 @@ const (
 
 var _ authsession.Store = (*Store)(nil)
 
-// Put writes a session, or moves the one clock that moves.
+// Put writes a session that was just minted, and only that: `authsession`
+// moves the clock of one that is here with [Store.Renew].
 //
 // What it keeps is what payday says a store keeps: who, the grant, both
 // clocks, and when its person signed in (`DateAuthenticated`), which is
-// written with the row and never by the update.
-//
-// `authsession` calls this twice for two different reasons: once when a cookie
-// is minted, and again -- rarely -- when the idle clock has passed its halfway
-// point. So a row that is already there is updated rather than refused, and the
-// update touches the one column that can have changed. A session that has
-// ended is neither, and is answered [authsession.ErrNoSession].
+// written with the row and never after.
 func (s *Store) Put(ctx context.Context, v authsession.Session) error {
 	// Nowhere to put it, and said so rather than dropped: the admin console holds
 	// nothing beside a session, and an app that did would find its sign-in
@@ -106,49 +102,6 @@ func (s *Store) Put(ctx context.Context, v authsession.Session) error {
 	}
 
 	sum := Sum(v.Key)
-
-	was, err := s.db.Session.Query().
-		Where(session.SecretEQ(sum), session.DateErasedIsNil()).
-		Only(ctx)
-	switch {
-	case err == nil:
-		return s.written(ctx, Used, pdid.Id(was.Id), was.HolderId, func(ctx context.Context, db *ent.Client) (bool, error) {
-			u := db.Session.UpdateOneId(was.Id).SetDateUpdated(moment.Now())
-			if v.Idle.IsZero() {
-				u = u.ClearDateIdle()
-			} else {
-				u = u.SetDateIdle(moment.Of(v.Idle))
-			}
-
-			return true, u.Exec(ctx)
-		})
-
-	case !ent.IsNotFound(err):
-		return err
-	}
-
-	// No live row. A cookie being minted, or the clock of a session that has
-	// **ended** since the request carrying it read it -- signed out in another
-	// tab, voided, collected.
-	//
-	// This made a row either way, and for the second that was the session
-	// back: the same secret, the expiry it had, and *created now*, which is
-	// also past the stamp `Holder.Invalidate` voids by. The cookie somebody
-	// had just signed out answered again until its expiry (#275).
-	//
-	// They are told apart by the secret. A cookie's value is thirty-two random
-	// bytes and is minted once, so one that has ever been a row here is not
-	// one being minted -- and an ended row is still a row, since ending one is
-	// an erase and not a delete. The caller is `authsession`'s `used`, which
-	// ignores a refusal: the request in flight is served, and nothing is
-	// written.
-	ended, err := s.db.Session.Query().Where(session.SecretEQ(sum)).Exist(ctx)
-	if err != nil {
-		return err
-	}
-	if ended {
-		return authsession.ErrNoSession
-	}
 
 	who, err := pdid.Parse(v.Id)
 	if err != nil {
@@ -184,7 +137,7 @@ func (s *Store) Put(ctx context.Context, v authsession.Session) error {
 			SetDateCreated(now)
 		if !v.DateAuthenticated.IsZero() {
 			// When its person proved who they are, as the sign-in said it, and
-			// never moved after: the update above writes the idle clock alone.
+			// never moved after: [Store.Renew] writes the idle clock alone.
 			c = c.SetDateAuthenticated(moment.Of(v.DateAuthenticated))
 		}
 		if !v.Expires.IsZero() {
@@ -195,6 +148,48 @@ func (s *Store) Put(ctx context.Context, v authsession.Session) error {
 		}
 
 		return true, c.Exec(ctx)
+	})
+}
+
+// Renew moves the idle clock of the session a key names, and nothing else of
+// it: the one column that moves once a session is made.
+//
+// One that has **ended** since the request carrying it read it -- signed out
+// in another tab, voided, collected -- is [authsession.ErrNoSession] and is
+// not made again (#275). The row is read for who the line on the trail is by,
+// and whether it is still there is asked by the update itself: a sign-out
+// between the two leaves it nothing to write.
+func (s *Store) Renew(ctx context.Context, key string, idle time.Time) error {
+	was, err := s.db.Session.Query().
+		Where(session.SecretEQ(Sum(key)), session.DateErasedIsNil()).
+		Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return authsession.ErrNoSession
+		}
+
+		return err
+	}
+
+	return s.written(ctx, Used, pdid.Id(was.Id), was.HolderId, func(ctx context.Context, db *ent.Client) (bool, error) {
+		u := db.Session.Update().
+			Where(session.IdEQ(was.Id), session.DateErasedIsNil()).
+			SetDateUpdated(moment.Now())
+		if idle.IsZero() {
+			u = u.ClearDateIdle()
+		} else {
+			u = u.SetDateIdle(moment.Of(idle))
+		}
+
+		n, err := u.Save(ctx)
+		if err != nil {
+			return false, err
+		}
+		if n == 0 {
+			return false, authsession.ErrNoSession
+		}
+
+		return true, nil
 	})
 }
 

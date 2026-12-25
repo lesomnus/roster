@@ -1143,13 +1143,6 @@ var (
 		Name:       "outbox",
 		Columns:    OutboxColumns,
 		PrimaryKey: []*schema.Column{OutboxColumns[0]},
-		Indexes: []*schema.Index{
-			{
-				Name:    "outbox_queue",
-				Unique:  false,
-				Columns: []*schema.Column{OutboxColumns[0]},
-			},
-		},
 	}
 	// OwedColumns holds the columns for the "owed" table.
 	OwedColumns = []*schema.Column{
@@ -1463,6 +1456,21 @@ var (
 			},
 		},
 	}
+	// StoremarkColumns holds the columns for the "storemark" table.
+	StoremarkColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUuid, Unique: true},
+		{Name: "format", Type: field.TypeUint32},
+		{Name: "app", Type: field.TypeString},
+		{Name: "payday", Type: field.TypeString},
+		{Name: "date_migrated", Type: field.TypeTime, Nullable: true},
+		{Name: "date_created", Type: field.TypeTime, Nullable: true},
+	}
+	// StoremarkTable holds the schema information for the "storemark" table.
+	StoremarkTable = &schema.Table{
+		Name:       "storemark",
+		Columns:    StoremarkColumns,
+		PrimaryKey: []*schema.Column{StoremarkColumns[0]},
+	}
 	// TeamColumns holds the columns for the "team" table.
 	TeamColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUuid, Unique: true},
@@ -1628,6 +1636,7 @@ var (
 		SessionTable,
 		SiteTable,
 		SitemembershipTable,
+		StoremarkTable,
 		TeamTable,
 		TeammembershipTable,
 		TenantTable,
@@ -1768,6 +1777,9 @@ func init() {
 	SitemembershipTable.ForeignKeys[1].RefTable = SiteTable
 	SitemembershipTable.Annotation = &entsql.Annotation{
 		Table: "sitemembership",
+	}
+	StoremarkTable.Annotation = &entsql.Annotation{
+		Table: "storemark",
 	}
 	TeamTable.ForeignKeys[0].RefTable = TenantTable
 	TeamTable.ForeignKeys[1].RefTable = SiteTable

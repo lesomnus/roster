@@ -125,7 +125,9 @@ falling back.
 
 **`db.migrate` is off by default**, and `serve` then looks at the database before
 it answers anything and refuses one that is not the shape `internal/ent`
-describes, printing the SQL that is missing -- and, after it, one whose file
+describes, printing the SQL that is missing -- before that, one that does not
+say this build's payday migrated it (`storemark`), which a database an earlier
+build made says once it has been migrated -- and, after it, one whose file
 store's tables (`flob_*`, [Pictures](#pictures)) are not there or not this
 build's, naming the plane and the tables; with `assets.dir` the data plane's
 are not asked after, and the control plane's always are. That is what you want
@@ -149,12 +151,16 @@ then start with the switch as the file has it. `init` on a deployment that has
 an operator makes the tables, and then answers `this deployment has an operator
 already` and exits 1.
 
-**`migrate: true` is for one process starting at a time.** Nothing takes a turn
-around the migration, or around what `resources` declares: of two processes
-started together on one database, one may exit -- in the database's words, or
-with a refusal about a row that is as the file declares -- and starts clean when
-it is started again, since each plane's migration is whole or not at all and
-nothing was made twice.
+**On PostgreSQL, two processes that migrate one database take turns.** The second
+logs `valid: another process is migrating this database; waiting for it` and
+goes on when the first is done, so a probe has to give a start as long as a
+migration takes. The turn is a session's lock: migrate through an address that
+reaches the database directly, and not through a pooler in transaction mode.
+**On SQLite nothing takes a turn, and on neither is there one around what
+`resources` declares**: of two processes started together, one may exit -- in the
+database's words, or with a refusal about a row that is as the file declares --
+and starts clean when it is started again, since each plane's migration is whole
+or not at all and nothing was made twice.
 
 **A migration is derived at each start, from the schema.** There is no file of
 migrations: the database is compared with the tables this build declares
@@ -2490,9 +2496,10 @@ wire does. A command is a process of its own that ends once it has answered, so
 it publishes nothing itself -- the broker it would publish to is its own -- and
 instead leaves every write in the outbox, in that write's own transaction. The
 `serve` process drains the outbox wherever there is a broker, whatever
-`watch.outbox` says, so `roster holder disable` reaches an app within
-`watch.drain_every` (a second) -- and with no `serve` running, when one next
-starts. `forget` and `restore`, which write past the servers, put the person
+`watch.outbox` says, so `roster holder disable` reaches an app within a second
+-- and with no `serve` running, when one next starts. `watch.drain_every` says
+another interval beside `watch.outbox: true` alone: with no outbox it is
+refused at start, so leave it out. `forget` and `restore`, which write past the servers, put the person
 there themselves. With `watch.broker: none` there is no stream, and nothing is
 queued. A row of the queue says which row was written, by what and by whom,
 and nothing of what was written: a name written at the box waits there as an
@@ -2853,8 +2860,8 @@ read, a sign-in where `ways_in` is not said, a wrong password counted -- is let
 through before anything
 waits on the hook, so it is not held up even while thirty-two writes the hook
 is asked about wait on it, each until its deadline. A further write it is
-asked about, with all thirty-two waiting, is refused at once,
-`ResourceExhausted`. That is on PostgreSQL. **SQLite takes one write at a
+asked about, with all thirty-two waiting, is refused at once, `Unavailable`,
+*admission policy is busy*. That is on PostgreSQL. **SQLite takes one write at a
 time**, so there a write waiting on its hook holds every other write, of any
 kind, until the hook answers or the write's deadline passes: a deployment on
 SQLite with a hook that is down signs people in a `hook.timeout` late.
@@ -3014,10 +3021,10 @@ something other than what its file says, with nothing anywhere to say so:
 | a `store:` witness in a directory inside `archive` | whoever takes the archive takes its witness with it | a directory of its own, or `log:` |
 | `discard: true` with no `retain`, the deployment's or a kind's | no row ever left | `retain`, or no `discard` |
 | a kind's block with nothing in it | the kind was kept for ever while the rest left | the kind's window, floor or content, or no block |
-| `every` with no window anywhere | no pass ran | a window, or no `every` |
+| `every` with no window anywhere, no `archive` and no `digest.key` | no pass ran | a window, or no `every` |
 | `checkpoints.hear_within` with no witness | nothing read it | a witness, or no `hear_within` |
 | a `retain`, `destroy`, `every`, `hear_within` or floor that is less than no time | read as not written: for ever, a day, twice `every`, no floor | how long |
-| a block under `by:` for `audit`, `outbox`, `archived`, `owed` or `row-seal` | nothing: no line of the trail is about a row of the trail's own tables | no block |
+| a block under `by:` for `audit`, `outbox`, `archived`, `owed`, `row-seal` or `store-mark` | nothing: no line of the trail is about a row of the trail's own tables | no block |
 
 The first three are two things that cannot both be meant, and the rest are
 settings nothing reads. `serve` and every command that opens the database
@@ -3037,6 +3044,12 @@ own operations, it grows by the key and by an operator's session rather than by
 the request -- a line when one signs in and when they sign out, and a few an hour
 while their console is in use -- and it is the last thing anybody wants a clock
 deleting from.
+
+**With `archive` or `digest.key` and no window**, the trail's pass runs all the
+same, at start and then every `every`: it moves and destroys nothing for its
+age, pays the erasures owed, and with an archive checks it against its account,
+folds a month's chunks into one and takes a checkpoint. `roster trail prune`
+with no window is that pass there.
 
 **A line names who did it, and through whom.** `actor_id` and `actor_tenant_id`
 are who the call was answered as. Where it came through a delegation (`roster-as`)
@@ -3379,8 +3392,9 @@ or give the key.
 are at -- `roster --as admin trail rows --accept …` -- or the shell alone when
 `--as` is not given; there is no `--by` as `trail accept` has. Each line the
 acceptance writes names that operator as its actor, so the trail says who
-accepted each row. The why is **not** on the trail: a line has nowhere to keep
-one. It is said on stderr with who and the digest, in the command's last two
+accepted each row. A row that is gone is filed under no tenant where `--as`
+names an operator, and otherwise under the tenant of the newest line about it.
+The why is **not** on the trail: a line has nowhere to keep one. It is said on stderr with who and the digest, in the command's last two
 lines, and nowhere else:
 
 ```

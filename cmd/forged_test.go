@@ -80,6 +80,7 @@ func plainHandsOutNoTenant(t *testing.T, h auth.Handler) {
 	if h != nil {
 		s.Auth = h
 	}
+	s.Believe()
 
 	// Two customers who must never see each other.
 	contoso := add(t, ctx, s, "contoso")

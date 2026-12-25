@@ -76,6 +76,8 @@ func TestWithNoAssetsBlockFilesAreKeptInThePlanesDatabase(t *testing.T) {
 	for _, r := range []struct{ method, path string }{
 		{http.MethodPost, "/assets/"},
 		{http.MethodGet, "/assets/" + strings.Repeat("0", 64)},
+		{http.MethodPost, "/files/"},
+		{http.MethodGet, "/files/" + strings.Repeat("0", 64)},
 	} {
 		req, err := http.NewRequestWithContext(ctx, r.method, srv.URL+r.path, strings.NewReader("x"))
 		x.NoError(err)

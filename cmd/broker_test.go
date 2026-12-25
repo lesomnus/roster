@@ -87,6 +87,7 @@ func TestAConsoleWatchingOneReplicaHearsTheOther(t *testing.T) {
 	x.NoError(err)
 
 	// The stream, on the first server.
+	one.Believe()
 	here := served(t, one)
 	as := asOverTheWire(ctx, actor)
 
@@ -100,6 +101,7 @@ func TestAConsoleWatchingOneReplicaHearsTheOther(t *testing.T) {
 	// The write, on the **second** server, over its own connection: what
 	// publishes is the interceptor, so a direct call writes the row and tells
 	// nobody.
+	two.Believe()
 	there := served(t, two)
 
 	_, err = app.NewHolderServiceClient(there).Disable(asOverTheWire(ctx, actor),

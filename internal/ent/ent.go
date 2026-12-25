@@ -75,6 +75,8 @@ import (
 
 	entsitemembership "github.com/lesomnus/roster/internal/ent/sitemembership"
 
+	entstoremark "github.com/lesomnus/roster/internal/ent/storemark"
+
 	entteam "github.com/lesomnus/roster/internal/ent/team"
 
 	entteammembership "github.com/lesomnus/roster/internal/ent/teammembership"
@@ -171,6 +173,7 @@ func checkColumn(t, c string) error {
 			entsession.Table:         entsession.ValidColumn,
 			entsite.Table:            entsite.ValidColumn,
 			entsitemembership.Table:  entsitemembership.ValidColumn,
+			entstoremark.Table:       entstoremark.ValidColumn,
 			entteam.Table:            entteam.ValidColumn,
 			entteammembership.Table:  entteammembership.ValidColumn,
 			enttenant.Table:          enttenant.ValidColumn,

@@ -1539,12 +1539,16 @@ func (b0 GroupListResponse_builder) Build() *GroupListResponse {
 	return m0
 }
 
+// GroupFilter is one thing a list of Groups is asked for: the rows
+// that all it says is true of. A field compared for equality has the number
+// of the entity's own field, `ref` that of the key, and the two that bound a
+// field numbered n are 1000 + 2n and 1001 + 2n.
 type GroupFilter struct {
 	state             protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref    *GroupRef              `protobuf:"bytes,1,opt,name=ref"`
 	xxx_hidden_Tenant *TenantRef             `protobuf:"bytes,2,opt,name=tenant"`
 	xxx_hidden_Site   *SiteRef               `protobuf:"bytes,3,opt,name=site"`
-	xxx_hidden_App    *HolderRef             `protobuf:"bytes,4,opt,name=app"`
+	xxx_hidden_App    *HolderRef             `protobuf:"bytes,8,opt,name=app"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -3019,6 +3023,10 @@ func (b0 GroupExposureListResponse_builder) Build() *GroupExposureListResponse {
 	return m0
 }
 
+// GroupExposureFilter is one thing a list of GroupExposures is asked for: the rows
+// that all it says is true of. A field compared for equality has the number
+// of the entity's own field, `ref` that of the key, and the two that bound a
+// field numbered n are 1000 + 2n and 1001 + 2n.
 type GroupExposureFilter struct {
 	state            protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref   *GroupExposureRef      `protobuf:"bytes,1,opt,name=ref"`
@@ -3262,7 +3270,7 @@ const file_app_group_svc_g_proto_rawDesc = "" +
 	"\x03ref\x18\x01 \x01(\v2\x10.roster.GroupRefR\x03ref\x12)\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\x12#\n" +
 	"\x04site\x18\x03 \x01(\v2\x0f.roster.SiteRefR\x04site\x12#\n" +
-	"\x03app\x18\x04 \x01(\v2\x11.roster.HolderRefR\x03app\"\x9f\x01\n" +
+	"\x03app\x18\b \x01(\v2\x11.roster.HolderRefR\x03app\"\x9f\x01\n" +
 	"\x12GroupUpdateRequest\x12\"\n" +
 	"\x03ref\x18\x01 \x01(\v2\x10.roster.GroupRefR\x03ref\x12=\n" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12\x12\n" +

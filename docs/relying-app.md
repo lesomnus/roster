@@ -548,8 +548,9 @@ What it promises:
   of its own, which ends once it has answered: what it published itself would
   reach nobody, since the broker it would publish to is its own. So it leaves
   each write in the outbox, in that write's transaction, and the roster that
-  serves publishes it -- within `watch.drain_every`, a second unless the
-  deployment says otherwise, where it used to be heard only when the app next
+  serves publishes it -- within a second, or within
+  `watch.drain_every` where the deployment has `watch.outbox: true` and says
+  one, where it used to be heard only when the app next
   asked. Every command does, `restore @tenant` and `forget` among them
   (`TestWhatAShellSaysArrivesAsItIsSaid`,
   `TestADirectoryRestoredAtTheShellIsHeard`).
