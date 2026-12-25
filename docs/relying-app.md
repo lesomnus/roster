@@ -44,7 +44,7 @@ that the copy does not go wrong.
 | what | an app |
 | --- | --- |
 | **what somebody signs in with and holds**: their keys, a password, a second factor, their addresses, leaving | keeps no copy, and writes no form of its own to change it: it links to roster's account page. A page of the app's own for the person's keys **for that app** is `relay`, [apps.md](apps.md) § *Giving an app's users API tokens* |
-| **who the person signed in is**: alias, name, address | asks roster: `person`, which keeps its answer ten minutes, and `standing.Addresses`, which keeps nothing and asks each time it is called |
+| **who the person signed in is**: alias, name, address | asks roster: `person`, which keeps its answer ten minutes, and `standing.Addresses`, which keeps nothing and asks each time it is called. Its page asks at the app's own origin, by `relay` (§ *Who the person signed in is, for the app's own page: `relay`*, below) |
 | **who the others are**, for a list, a picker, a history | keeps a row under roster's identifier for them, the `Holder.id` a token's `sub` is, and draws it through `person`; and, only where the app sorts, searches or joins by them, the alias and the name beside it, **written again after every sign-in** |
 | **whether somebody is still good, and what they may call** | never from a copy: `standing` and `reach` |
 
@@ -269,8 +269,54 @@ s.Spin = append(s.Spin, accounts.Follower("app.roster", func(ctx context.Context
   such holders off a page reads their labels itself (`rstr.Holder.NoPerson`).
 
 Not in it: a picture (`HolderService/Portrait`, which a page asks of its own
-method), a list of people or a search, and the row an app makes of somebody the
+method, and of the person signed in by `relay`, next), a list of people or a search, and the row an app makes of somebody the
 first time it sees them.
+
+### Who the person signed in is, for the app's own page: `relay`
+
+The first thing a page asks is who is signed in, and an app that wrote a message
+of its own for it answered from its copy. `relay` answers it with roster's own
+services, registered on the app's server beside the keys
+([apps.md](apps.md) § *Giving an app's users API tokens*), and the page asks them
+at the app's own origin:
+
+```go
+r, err := relay.New(relay.Config{
+	Conn: conn, As: as, App: "loft",
+	Who:    who,     // the person this request's session names; relay.ErrNobody
+	People: people,  // the app's own, so that one read serves the server and the page
+})
+rstr.RegisterHolderServiceServer(server, r.Holders())
+rstr.RegisterEmailServiceServer(server, r.Emails())
+```
+
+| the page asks | it is answered | kept |
+| --- | --- | --- |
+| `HolderService/Get` | what `person` reads, whatever was selected: `id`, `tenant.id`, `alias`, `name`, `profile.title`, `profile.department` | `person.Kept` |
+| `HolderService/Portrait` | their picture, at the size asked for; `NotFound` where they have none | no |
+| `EmailService/List` | `standing.Addresses`: the addresses somebody checked, the one proved first first, each its `address` alone, and no cursor | no |
+
+- **`name` is what they are called**, and not the name they were added with,
+  which is what roster's own row says there: the display name, and where that is
+  blank the name they were added with, as a token's `name` claim is
+  (`TestANameHereIsWhatThePersonIsCalled`). A page draws `name`; one that reads
+  `profile.display_name` first and `name` where it is blank is right too.
+- **A reference names the person by their identifier, or nobody**: it is left out,
+  or has no key set. Any other, their own alias among it, is `PermissionDenied`, and roster is not
+  asked (`TestAReferenceToAnybodyElseIsRefused`). Anybody else on a page is the
+  app's own to answer, through `person`.
+- **Two pages within `person.Kept` are one read at roster** and one row of the
+  access record (`TestTwoPagesWithinKeptAreOneReadAtRoster`), and so is a page
+  after the app's own read where `People` is handed over
+  (`TestAReadOfTheAppsOwnIsThePagesToo`).
+- **The methods it needs are in `standing.Methods`**, held across the tenant. An
+  app that was not allowed them is not told so by roster: its page is answered
+  that there is no such person, no picture and no address
+  (`TestAnAppThatMayNotReadPeopleIsAnsweredThatThereIsNobody`).
+
+An app's own `GET /session`, or whatever it calls that answer, goes on saying
+what is the app's own -- the workspace, what the session is narrowed to -- and
+stops answering a name from a copy.
 
 ## Asked: what a session is held to
 
@@ -624,6 +670,7 @@ first of them while its issuer's token said the other
 | `standing/follow.go` | the stream, its refusals, and why it runs in every process |
 | `standing/reconcile.go` | the mark, the rule, `Settle` and `Reconcile` |
 | `person/person.go` | `Person`, `Of`, `Kept` and why it is ten minutes, and why there is no stream |
+| `relay/holder.go`, `relay/email.go` | who the person signed in is, answered to the app's own page by roster's own services |
 | `relying/relying.go` | `Session`, `Held` and `Withdrawn`: payday's sign-in held to roster's word, and what it does not do |
 | `proto/app/sync.proto` | what the stream promises, and why it carries state |
 | `server/sync/sync.go` | how roster works out what changed, and an erasure heard on first sight |

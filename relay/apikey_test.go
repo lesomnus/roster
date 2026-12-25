@@ -23,6 +23,7 @@ import (
 	"github.com/lesomnus/roster/relay"
 	"github.com/lesomnus/roster/rostertest"
 	"github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/standing"
 )
 
 const (
@@ -49,12 +50,13 @@ type place struct {
 
 // onBoth runs a test on roster in this process and on one of its own. The app
 // serves methods of its own, and is allowed at roster what checks a key it is
-// handed and nothing else: that it holds [relay.Methods] is its install's doing.
+// handed and what `standing` asks, and nothing else: that it holds the rest of
+// [relay.Methods] is its install's doing.
 func onBoth(t *testing.T, f func(t *testing.T, p place)) {
 	t.Helper()
 	opts := []rostertest.Option{
 		rostertest.App(loft),
-		rostertest.Allow(pdpb.TokenService_Introspect_FullMethodName),
+		rostertest.Allow(append([]string{pdpb.TokenService_Introspect_FullMethodName}, standing.Methods...)...),
 		rostertest.Serves("/loft.*/*"),
 	}
 	t.Run("in this process", func(t *testing.T) {
@@ -172,6 +174,7 @@ func TestAListIsThePersonsKeysForTheApp(t *testing.T) {
 		for name, req := range map[string]*rstr.ApiKeyListRequest{
 			"no filter":                       list(),
 			"a filter of nothing":             list(&rstr.ApiKeyFilter{}),
+			"a reference with no key":         list(rstr.ApiKeyFilter_builder{Holder: &rstr.HolderRef{}}.Build()),
 			"the person, by their identifier": list(rstr.ApiKeyFilter_builder{Holder: byId(p.kim)}.Build()),
 		} {
 			asked := proto.CloneOf(req)
@@ -207,7 +210,7 @@ func TestAListNamingAnybodyElseIsRefused(t *testing.T) {
 			"somebody else":             list(rstr.ApiKeyFilter_builder{Holder: byId(p.lee)}.Build()),
 			"somebody else, second":     list(&rstr.ApiKeyFilter{}, rstr.ApiKeyFilter_builder{Holder: byId(p.lee)}.Build()),
 			"the person by their alias": list(rstr.ApiKeyFilter_builder{Holder: slug}.Build()),
-			"a reference to nobody":     list(rstr.ApiKeyFilter_builder{Holder: &rstr.HolderRef{}}.Build()),
+			"an identifier of nothing":  list(rstr.ApiKeyFilter_builder{Holder: rstr.HolderRef_builder{Id: []byte{}}.Build()}.Build()),
 		} {
 			_, err := keys.List(t.Context(), req)
 			require.Equal(t, codes.PermissionDenied, status.Code(err), name)
@@ -536,8 +539,8 @@ func TestWhatRosterRefusesOfTheAppIsNotThePersonsAnswer(t *testing.T) {
 		require.Equal(t, 3, strings.Count(said.String(), "code = "+code.String()+" desc = "), said.String())
 	}
 
-	// With no methods of its own the app is not its own administrator, and
-	// what it is allowed across the tenant reaches its own keys alone.
+	// With no methods of its own the app is not its own administrator, and what
+	// it is allowed of `ApiKeyService` across the tenant reaches its own keys alone.
 	opts := []rostertest.Option{rostertest.App(loft), rostertest.Allow(relay.Methods...)}
 	key := func(t *testing.T, p place) []byte {
 		return p.issue(t, p.kim, p.app, get)
