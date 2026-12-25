@@ -1,0 +1,10 @@
+{
+	// The tests, which are a page in two files and a Node program in the rest.
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"lib": ["ES2022", "DOM", "DOM.Iterable"],
+		"types": ["node"],
+		"resolveJsonModule": true
+	},
+	"include": ["test"]
+}

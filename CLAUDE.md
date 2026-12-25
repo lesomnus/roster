@@ -136,9 +136,9 @@ one on the branch.
 ```
 
 **Run this rather than the parts of it.** It is gofmt, the build, the vet, the
-tests, `pd doctor`, `pd gen --check --ts`, the wasm build and the admin console, in
-that order -- and the two that have actually caught something are the two no
-compiler complains about. A list of commands to remember is a list somebody
+tests, `pd doctor`, `pd gen --check --ts`, the wasm build, the pages and the
+package in `npm/`, in that order -- and the two that have actually caught
+something are the two no compiler complains about. A list of commands to remember is a list somebody
 forgets one of, which is how this repository learned to want a script.
 
 It takes what it is handed (`./scripts/test.sh -run Wall`), and the other
@@ -582,5 +582,9 @@ a browser holds and `auth` reads credentials rather than making them.
 - `docs/README.md` — the map of all of it, by the question each page answers
 - `docs/development.md` — the mechanics above at length: generation, upgrading
   payday, the four pages, the sandbox, and what the generator refuses
+- `npm/README.md` — `@lesomnus/roster`, what the page of an app built on roster
+  takes from npm: the picture of somebody with no photo, whose specification it
+  is and which does not change, and the descriptors of what `relay` answers,
+  copied from `ts/gen/`; released by a tag and a person's approval
 - <https://github.com/lesomnus/payday/tree/main/docs> — the guides and the
   references behind them
