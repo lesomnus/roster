@@ -1005,6 +1005,55 @@ the server. Its tests have the account app in `rostertest`
 (`External.Account`), the real one in front of roster for a test, with
 somebody there to approve the code or deny it.
 
+**The second road is a handler an app mounts**: `relay`'s `Minting`, the two
+requests a page needs and nothing of a delegation, so that no app writes them
+around `terminal` by hand. It stands behind whatever puts the app's session in
+the request's context, and is told the front door's address:
+
+```go
+r, err := relay.New(relay.Config{
+	// Conn, As, Who and App, as below, and
+	Account: terminal.Account{At: "https://account.acme.example"},
+})
+mux.Handle("/keys/", http.StripPrefix("/keys", r.Minting()))
+```
+
+| The page posts, in JSON | and is answered |
+| --- | --- |
+| `/keys/begin` `{"name", "allow": […], "scope", "date_expired"}`, the last two if it has them | `200` `{"handle", "user_code", "verification_uri", "verification_uri_complete", "expires_in", "interval"}`: where to send the person, and how often to ask |
+| `/keys/poll` `{"handle"}` | `200` `{"token"}`, once; or `400` `{"error"}`, one of `authorization_pending`, `slow_down`, `access_denied`, `expired_token`, and `refused` with `error_description` |
+
+The names and the words are the front door's
+([usage/ways-in.md](usage/ways-in.md) § *For an app*), and so are the status and
+the sentence, in plain text, of what it refuses. `401` is nobody signed in at the app,
+`502` a front door or a roster that could not be asked, and `501` an app that
+named no front door.
+
+- **The page names no app.** The key is for `Config.App`, and `app` or
+  `delegate` in the body is refused, as any field not named above is
+  (`TestTheKeyIsForTheAppWhateverThePageSent`).
+- **The device code stays on the server**, in this process's memory or in the
+  store an app with several replicas hands (`Config.Pending`). The page holds a
+  handle, and another person's, one that lapsed and one that never was are each
+  `expired_token` (`TestAHandleIsNothingToAnybodyButWhoBeganIt`).
+- **A key is handed only to the person it is for.** A begin names nobody, and
+  the key is whoever's said yes at the front door: somebody signed in at Loft
+  could begin one, send erin the address, and be handed a key that acts as her.
+  So the server asks roster whose a key is before it answers it, and one that is
+  anybody's but the person's its session names is ended, its name free again,
+  and the page is told `refused`
+  (`TestAKeySomebodyElseApprovedIsEndedAndNotAnswered`). One that could not be
+  checked, or not ended, is `502` and handed to nobody, with the key's
+  identifier, where it is known, in the app's log.
+- **What it needs** is `TokenService/Introspect`, which `--allow` names, and
+  `ApiKeyService/Erase` for the app itself, which `app-administrator` does.
+  Held across the tenant by `--allow` instead, `Erase` does not end the key of
+  somebody who holds something at roster the app does not
+  (`TestAnAppChecksAKeyByIntrospectAcrossTheTenantAndEndsOneByEraseForItself`).
+- **The front door sees one address, the app's**, for everybody's begin, where
+  a deployment counts tries by address: its `429` and its `Retry-After` pass to
+  the page.
+
 **The app's own list is the keys that are for it.** `app-administrator` names
 `ApiKeyService`'s `Get`, `List`, `Revoke` and `Erase`, and `install` binds it to the app
 for itself -- in C, its key lists them too -- so Loft, as itself, and Loft's
@@ -1047,9 +1096,10 @@ rstr.RegisterApiKeyServiceServer(server, r.ApiKeys())
 - **`Who` is what holds a page to its own session.** It reads the session and
   never what the page sent. Nobody signed in is `Unauthenticated`, and roster is
   not asked.
-- **What it needs is `relay.Methods`, held for the app itself**, which `install`
-  gives an app that serves methods, as above. Held across the tenant by
-  `--allow` alone, roster refuses the app.
+- **What it needs is `ApiKeyService`'s three of `relay.Methods`, held for the app
+  itself**, which `install` gives an app that serves methods, as above. Held
+  across the tenant by `--allow` alone, roster refuses the app. The other two of
+  `relay.Methods` are `Minting`'s.
 - **An answer holds the person's identifier and nothing else of them**, and of
   the app its identifier and alias, whatever was selected
   (`TestAnAnswerHoldsNothingElseOfTheHolderOrTheApp`).
@@ -1060,7 +1110,8 @@ rstr.RegisterApiKeyServiceServer(server, r.ApiKeys())
   is, with roster's words in the app's log
   (`TestWhatRosterRefusesOfTheAppIsNotThePersonsAnswer`).
 
-Minting is not in it: that is the person's own, by the two roads above.
+`ApiKeyService/Issue` is not in it: minting is the person's own, by the two roads
+above, and `relay` has the second as `Minting`.
 
 **Checking one it is handed** is two questions: whose key it is, and what they
 may call. `TokenService/Introspect`, asked as the app, answers a key for the
@@ -1744,6 +1795,7 @@ no app sweeps a ledger it shares.
 | `reach/reach.go`, `reach/follow.go` | what somebody may call, asked, kept and dropped: `Holders.May` |
 | `person/person.go` | who somebody is, for a screen: `People.Of`, kept ten minutes, and the third thing an app keeps asking ([relying-app.md](relying-app.md)) |
 | `relay/relay.go`, `relay/apikey.go` | the keys somebody has for the app, answered at the app to the person its session names |
+| `relay/minting.go`, `relay/pending.go` | a key made from the app's page: the two requests, and where a code waits between them |
 | `server/sync/reach.go` | who a write to a role, a binding or a membership reaches, for the stream |
 | `proto/ext/app/role_svc.ext.proto`, `server/core/widen.go` | `Role.Widen`: what an app adds to the roles it ships, and the rule it is held to |
 | `server/core/narrow.go` | `Role.Narrow`: what a tenant takes out of a role, what it may take, and the administrator it may not |

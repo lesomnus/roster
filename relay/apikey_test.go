@@ -536,8 +536,8 @@ func TestWhatRosterRefusesOfTheAppIsNotThePersonsAnswer(t *testing.T) {
 		require.Equal(t, 3, strings.Count(said.String(), "code = "+code.String()+" desc = "), said.String())
 	}
 
-	// With no methods of its own the app is not its own administrator, and the
-	// three it is allowed across the tenant reach its own keys alone.
+	// With no methods of its own the app is not its own administrator, and
+	// what it is allowed across the tenant reaches its own keys alone.
 	opts := []rostertest.Option{rostertest.App(loft), rostertest.Allow(relay.Methods...)}
 	key := func(t *testing.T, p place) []byte {
 		return p.issue(t, p.kim, p.app, get)
