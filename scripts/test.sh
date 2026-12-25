@@ -121,6 +121,9 @@ go tool pd gen --check --ts .
 # And `person/`, the third thing an app keeps asking beside `standing` and
 # `reach`: who somebody is, for a screen (#715).
 #
+# And `relay/`, roster's own services answered at an app for the person its
+# session names (#808).
+#
 # `rostertest/` is on the other side: roster itself for a test, built from
 # `cmd` and `cli`, so a consumer that imported it would reach roster around
 # the wire as surely as one importing `cmd`. Their tests stand it up, which
@@ -128,7 +131,7 @@ go tool pd gen --check --ts .
 # roster inside an app's own process, which `rostertest` is built on (#713):
 # an app imports it, and a consumer that did would hold roster's own door.
 echo "== the consumers reach roster only over the wire"
-for pkg in ./account/ ./arrives/ ./bearer/ ./frontdoor/ ./ldap/ ./login/ ./person/ ./reach/ ./relying/ ./scim/ ./standing/ ./tenancy/ ./terminal/; do
+for pkg in ./account/ ./arrives/ ./bearer/ ./frontdoor/ ./ldap/ ./login/ ./person/ ./reach/ ./relay/ ./relying/ ./scim/ ./standing/ ./tenancy/ ./terminal/; do
 	if go list -f '{{join .Imports "\n"}}' "${pkg}" | grep -E '^github.com/lesomnus/roster/(internal|cmd|server/|rostertest$|embedded$)' | grep -v '^github.com/lesomnus/roster/server/front$'; then
 		echo "${pkg} imports a server package; it is a consumer and reaches roster over the wire" >&2
 		exit 1
