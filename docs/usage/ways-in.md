@@ -387,7 +387,7 @@ first one:
 
 - **A deployment has to turn this on**: `account.terminal`, off unless said,
   because it is a door into an account. Off, the command is told so rather than
-  waiting (`docs/operating.md` § "One process, or five").
+  waiting (`docs/operating.md` § "One process, or six").
 - **You can only sign a terminal in for methods your own role names.** A key acts
   as you, so `ApiKeyService/Issue` refuses one naming anything you do not hold --
   and a *waived* method is not a held one, so a role that names nothing cannot

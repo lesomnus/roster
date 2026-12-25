@@ -39,7 +39,7 @@ client for exactly the RPC of that name.
 ## 4. Run it
 
 [operating.md](operating.md) -- which database, the two planes, the listeners, the
-admin console and the user console, one process or five, a hook that refuses writes, the audit trail and
+admin console and the user console, one process or six, a hook that refuses writes, the audit trail and
 its retention, destroying somebody, replicas, TLS.
 
 [usage/file-policy.md](usage/file-policy.md) — deployment-owned roles, groups
@@ -70,7 +70,8 @@ roster-hosted for one, self-hosted): which key it holds, how a request says
 which tenant it is about, whose name lands in the trail, and `tenancy`, the
 one client an app calls roster through in any of them, with what it cannot hide
 about the difference. `bearer`, which checks a token an app is handed over HTTP,
-for one that does not dial roster. `relay`, which answers the keys somebody has
+for one that does not dial roster; and `door`, which is that check for an app
+with no sign-in of its own, run as `roster door serve`. `relay`, which answers the keys somebody has
 for the app, and who they are, to the app's own page. And `embedded`, roster inside an app's own process: its
 connection, the deployment's own door and what it is not for, the stream the
 app names, and who runs roster's loops there.

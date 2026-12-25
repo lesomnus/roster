@@ -644,8 +644,8 @@ address alone, `ROSTER_CONTROL_HTTP_ADDR=""` over the shipped `roster.yaml`
 among them.
 
 And one for each consumer `roster serve` is told to run beside them --
-`account.addr`, `ldap.addr` (and `ldap.addr_tls`), `login.addr`, `scim.addr` --
-which are those apps' and not roster's: [One process, or five](#one-process-or-five).
+`account.addr`, `ldap.addr` (and `ldap.addr_tls`), `login.addr`, `scim.addr`,
+`door.addr` -- which are those apps' and not roster's: [One process, or six](#one-process-or-six).
 
 ```yaml
 admin:
@@ -838,11 +838,11 @@ surprised by what it cannot do is worse than one that is documented, and the
 answer to *should an operator be doing this?* is a question about the deployment
 rather than a method table.
 
-## One process, or five
+## One process, or six
 
 `roster serve`, `roster account serve`, `roster ldap serve`, `roster login
-serve` and `roster scim serve` are five commands of one binary. A deployment
-that wants them all can be five containers, or one:
+serve`, `roster scim serve` and `roster door serve` are six commands of one
+binary. A deployment that wants them all can be six containers, or one:
 
 ```yaml
 account:
@@ -893,13 +893,29 @@ login:                                    # only with Hydra in front; see login.
 scim:                                     # where a directory provisions people; see scim.md
   addr: :8092                             # a listener of its own, and /scim/v2 is all it serves
   # concurrency: 4                        # requests of one tenant's directory worked on at once; below nought is refused
+
+door:                                     # what a reverse proxy's forward-auth asks, for an app with no sign-in of its own
+  addr: :4181                             # for that proxy alone, never the internet; every path is the door
+  key: ${file:/run/roster-door/door.key}  # the door's own: an rk_ with tenant, or a tenant's rt_ without
+  tenant: acme
+  app: door                               # its alias at roster, which a person's key is for
+  allow: [/door.Door/Pass]                # what a refusal tells a caller to ask for
+  # connect: http://roster:8080           # server.http with allow_web; this deployment's own if left out
+  # account: https://account.example.com  # where a refusal sends for a key; account.base if left out
+  # life: 2160h                           # how long the key it proposes lasts; ninety days if left out
+  # headers: { X-Auth-Request-User: id, X-Auth-Request-Email: id }   # these two if left out; id is the one word
+  # browser:                              # the forward-auth that was there before; none if left out
+  #   auth: http://oauth2-proxy:4180/oauth2/auth
+  #   sign_in: https://auth.example.com/oauth2/start?rd={url}
 ```
 
-**An address carries no credential.** `login.hydra.admin`, `login.base` and
-`account.base` are printed by `roster config` as the file writes them and logged
-where the app starts, so one written with anything between `://` and `@` is
-refused at start, by its key and without the address. A proxy in front of
-Hydra's admin API that wants a credential is given it in `login.hydra.header`,
+**An address carries no credential.** `login.hydra.admin`, `login.base`,
+`account.base`, and the door's `door.connect`, `door.account`,
+`door.browser.auth` and `door.browser.sign_in` are printed by `roster config` as
+the file writes them and logged where the app starts, so one written with
+anything between `://` and `@` is refused at start, by its key and without the
+address. A proxy in front of Hydra's admin API that wants a credential is given
+it in `login.hydra.header`,
 `Name: value`, whose values `roster config` never prints.
 
 **A tenant's new name is a callback at the issuer** where `login.callbacks`
@@ -1334,9 +1350,19 @@ stream never connects, and the SCIM endpoint answers every call `503`; the
 message is *first record does not look like a TLS handshake*, which reads like
 a certificate problem and is a missing line.
 
+**The door is for the reverse proxy and for nothing else.** It believes
+`X-Forwarded-Host` and `X-Forwarded-Method`, and whoever reaches `door.addr`
+directly writes both themselves, so the port is open to the proxy alone. It is a
+listener of its own for the SCIM endpoint's reason. It asks roster over
+`server.http`, so it has no `insecure`: `door.connect` says `http` or `https`. It answers no liveness path:
+probe the socket. A block that makes no door stops `roster serve` and `roster
+door serve` before anything is opened, a key whose file is not there among them;
+a command at the box is not stopped, since one makes that key. What the proxy
+must be told is `door/door.go`'s to say.
+
 **A flag of their own commands is the setting it says.** `roster account serve`,
-`roster ldap serve`, `roster login serve` and `roster scim serve` read the same
-blocks, and each flag that says one of their settings is bound to it: `--listen`
+`roster ldap serve`, `roster login serve`, `roster scim serve` and `roster
+door serve` read the same blocks, and each flag that says one of their settings is bound to it: `--listen`
 is `ldap.addr` to `roster ldap serve`, and `--help` prints the variable beside it,
 `[$ROSTER_LDAP_ADDR]`. The loader applies a flag over the file and the
 environment, and only when it was given, so an empty value is a value --
@@ -1435,7 +1461,7 @@ Login App face the internet and hold the credentials for every tenant they front
 while the control plane holds every key and the database. In one process a bug in the first
 reaches the second; in five that is a kernel boundary rather than a code one.
 
-One process, when it is not. A deployment that is five containers to run one
+One process, when it is not. A deployment that is six containers to run one
 binary against one database pays for it in configuration, upgrades and things to
 watch, and gets a boundary it may never have needed. `compose.yaml` runs the
 five-process shape; this file's own configuration is the one-process one.

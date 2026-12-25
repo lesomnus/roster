@@ -56,7 +56,7 @@ was once only *whether* the connection was bound, and a person bound in contoso
 searched `o=fabrikam` and read fabrikam's people.
 
 Or as a block in `roster.yaml`, which puts it in the same process as the server
-(`operating.md` § "One process, or five" is the trade -- this process holds tenant
+(`operating.md` § "One process, or six" is the trade -- this process holds tenant
 keys and faces a network of appliances, so a deployment that cares keeps it in a
 container of its own):
 
@@ -661,7 +661,7 @@ minted by the app's name, shown once*).
 | `ldap/wire/` | the protocol: one connection's loop, and the handful of messages this process speaks, decoded from and encoded to BER. Nothing in it knows what a holder is |
 | `cli/ldap.go` | `roster ldap serve`: `--listen` (`:389`), `--listen-tls`, `--roster`, `--insecure`, `--deployment-key` (or `--tenant-key`/`ROSTER_LDAP_TENANT_KEY_<ALIAS>` for a tenant's own copy), `--base`, `--bind`, `--tls`, `--require-tls` |
 | `docker/ldap.sh`, `compose.yaml` | the `ldap` service beside `account`, on `1389`, its key from the same `customer` one-shot; `LDAP_BIND=either` turns password binds on |
-| `docs/operating.md` | § "One process, or five" -- where the `ldap:` block sits |
+| `docs/operating.md` | § "One process, or six" -- where the `ldap:` block sits |
 | `docs/usage/ways-in.md` | a paragraph under the tenant key: an app password is a key |
 | `docs/baseline.md` | § A directory over LDAP, one row per promise below |
 
@@ -794,4 +794,4 @@ comment beside what it decides.
 | L0 | the wire | **done** — `ldap/wire`: the loop, simple bind, search, unbind, abandon, StartTLS (and LDAPS as the listener's), WhoAmI, paging, the refusal table. Proved against `go-ldap` as the client and by hand for what it has no call for (abandon); under the race detector |
 | L1 | people | **done** — `ldap/`: the tree above the people, `ou=people` with every attribute in the table (`mail` verified only, disabled absent), bind in all three modes with roster's `ok` as the second-factor rule, search planned into `Holder.Get`/`Holder.Search`/`Email.Get`/`Holder.List` and evaluated off the BER tree, paging on roster's own cursor, `uid` and `mail` found without regard to case. `roster ldap serve` with `--tenant-key`/`ROSTER_LDAP_TENANT_KEY_`, `--base`, `--bind`, `--tls`, `--listen-tls`, `--require-tls`. The import check learned `ldap/`. Eight tests in `ldap/`, one in `cmd/` |
 | L2 | groups, teams, sites | **done** — `ou=groups` as `groupOfNames` with `member` the DNs of people in the tree (the disabled are not named), `ou=sites/ou=<site>/ou=teams/cn=<team>` and `ou=teams` under the suffix for a team with no site, `memberOf` on a person from the other end, `(memberOf=…)` planned into one membership list. A subtree search from a suffix or the root pages in stages -- people on roster's cursor, then the groups, then the sites -- carried in the cookie, so a client paging from the root sees every entry of the tenant it is bound in once. `TestGroupsTeamsAndSitesAreTheTree` |
-| L3 | shipped | **done** — the `ldap` compose service on `1389` with its key from `customer.sh`, `operating.md` § "One process, or five", `usage/ways-in.md` on app passwords, `baseline.md` § A directory over LDAP, the account page's *mint an app password* form and its spec, and this file as a description |
+| L3 | shipped | **done** — the `ldap` compose service on `1389` with its key from `customer.sh`, `operating.md` § "One process, or six", `usage/ways-in.md` on app passwords, `baseline.md` § A directory over LDAP, the account page's *mint an app password* form and its spec, and this file as a description |

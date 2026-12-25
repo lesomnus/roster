@@ -1,7 +1,9 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"slices"
 	"strings"
@@ -10,13 +12,15 @@ import (
 	"github.com/lesomnus/xli/cfg"
 	"github.com/lesomnus/xli/cfg/ref"
 
+	"github.com/lesomnus/roster/bearer"
+	"github.com/lesomnus/roster/door"
 	"github.com/lesomnus/roster/server/front"
 )
 
 // The consumers, as configuration.
 //
-// `roster account serve`, `roster ldap serve`, `roster login serve` and
-// `roster scim serve` are separate processes that reach roster over the wire,
+// `roster account serve`, `roster ldap serve`, `roster login serve`, `roster
+// scim serve` and `roster door serve` are separate processes that reach roster over the wire,
 // and `scripts/test.sh` holds them to it: none of those packages may import
 // `internal`, `cmd` or `server` (`server/front` excepted, for how an address
 // and a host are written as they are stored).
@@ -497,6 +501,195 @@ func (c ScimConfig) Meant() error {
 	}
 
 	return nil
+}
+
+// DoorConfig is the door: what a reverse proxy's forward-auth asks about each
+// request to an app with no sign-in of its own (`package door`, #819).
+//
+// A listener of its own and not a path on `server.http`, for [ScimConfig]'s
+// reason: that listener answers every RPC over Connect, and a proxy rule that
+// forwarded a little too much would publish all of it.
+//
+// **And not one for the internet.** It is asked by the reverse proxy and by
+// nothing else. It believes `X-Forwarded-Host` and `X-Forwarded-Method`, since
+// they are the proxy's words about the request, and whoever reaches it directly
+// writes both themselves.
+type DoorConfig struct {
+	// Addr speaks HTTP, and every path of it is the door: a forward-auth is
+	// told one address, and which it is asked at is not read. Empty is nowhere.
+	Addr string `yaml:"addr"`
+
+	// Connect is roster's data plane over HTTP, `server.http` with its
+	// `allow_web` on, spelled as [AccountConfig.Connect] is. Inside `roster
+	// serve` it defaults to this deployment's own, for the reason
+	// [AccountConfig.Roster] gives ([Config.ServedDoor]).
+	Connect string `yaml:"connect"`
+
+	// Key is the door's own at roster, a [Token]: a deployment key, narrowed to
+	// Tenant, or a key of the tenant's, which says its tenant itself.
+	Key Token `yaml:"key"`
+
+	// Tenant is whose people the door knows, by alias or identifier: required
+	// with a deployment key, and refused beside a tenant's own.
+	Tenant string `yaml:"tenant"`
+
+	// App is the door's alias at roster, which a person's key is for.
+	App string `yaml:"app"`
+
+	// Account is the account front door as a caller reaches it, where the
+	// refusal says a key is asked for. Written out and never called. Inside
+	// `roster serve` it defaults to [AccountConfig.Base] where that is said.
+	Account string `yaml:"account"`
+
+	// Allow is what the refusal writes as `allow`.
+	Allow []string `yaml:"allow"`
+
+	// Life is how long the key a refusal proposes lasts. Unsaid is ninety days
+	// ([door.Life]).
+	Life time.Duration `yaml:"life"`
+
+	// Headers is what the app behind is told of the person, a word by the
+	// header's name. The one word is `id`, their identifier. Unsaid is the
+	// sign-in proxy's two, `X-Auth-Request-User` and `X-Auth-Request-Email`,
+	// both `id`.
+	Headers map[string]string `yaml:"headers"`
+
+	// Browser is the forward-auth that was there before the door.
+	Browser DoorBrowser `yaml:"browser"`
+}
+
+// DoorBrowser is where a request with no key goes that comes from a browser.
+// Empty is nowhere: it is refused as any other.
+type DoorBrowser struct {
+	// Auth is the sign-in proxy's forward-auth endpoint.
+	Auth string `yaml:"auth"`
+
+	// SignIn is where a browser Auth answered 401 is sent, `{url}` in it being
+	// the address that was asked for. Empty passes the 401 on.
+	SignIn string `yaml:"sign_in"`
+}
+
+// Serves is whether this deployment answers a forward-auth.
+func (c DoorConfig) Serves() bool { return c.Addr != "" }
+
+// Meant refuses a `door:` block that makes no door, by making it: what the
+// block means is `door`'s and `bearer`'s to say, and [DoorConfig.Build] says it
+// in the block's words.
+func (c DoorConfig) Meant() error {
+	_, err := c.Build(nil)
+
+	return err
+}
+
+// Build is the door the block says, which has asked nobody anything.
+func (c DoorConfig) Build(log *slog.Logger) (*door.Door, error) {
+	// `door.New` refuses one in Account itself; asked here as well, so that the
+	// four are refused in the same words.
+	for _, v := range []struct{ key, address string }{
+		{doorKeys["At"], c.Connect},
+		{doorKeys["Account"], c.Account},
+		{doorKeys["Browser.Auth"], c.Browser.Auth},
+		{"door.browser.sign_in", c.Browser.SignIn},
+	} {
+		if err := noCredential(v.key, v.address); err != nil {
+			return nil, err
+		}
+	}
+
+	key, err := c.Key.Value()
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", doorKeys["Key"], err)
+	}
+	keys, err := bearer.New(bearer.Config{At: c.Connect, Key: key, Tenant: c.Tenant})
+	if err != nil {
+		return nil, doorWorded(err)
+	}
+
+	// Nil is the default, so what is unsaid stays nil.
+	var headers map[string]door.Says
+	if c.Headers != nil {
+		headers = map[string]door.Says{}
+	}
+	for name, word := range c.Headers {
+		if word != doorId {
+			return nil, fmt.Errorf("door.headers.%s: %q is no word the door has for the person. there is one: %s, their identifier", name, word, doorId)
+		}
+		headers[name] = door.Identifier
+	}
+
+	d, err := door.New(door.Config{
+		Keys:    keys,
+		App:     c.App,
+		Account: c.Account,
+		Allow:   c.Allow,
+		Life:    c.Life,
+		Headers: headers,
+		Browser: door.Browser{Auth: c.Browser.Auth, SignIn: c.Browser.SignIn},
+		Log:     log,
+	})
+	if err != nil {
+		return nil, doorWorded(err)
+	}
+
+	return d, nil
+}
+
+// doorId is [door.Identifier] as `door.headers` writes it.
+const doorId = "id"
+
+// doorKeys is the block's name for each field `door.New` and `bearer.New`
+// refuse, with the flag beside it where there is one.
+var doorKeys = map[string]string{
+	"At":           "door.connect (--connect)",
+	"Key":          "door.key (--key)",
+	"Tenant":       "door.tenant (--tenant)",
+	"App":          "door.app (--app)",
+	"Account":      "door.account (--account)",
+	"Life":         "door.life",
+	"Headers":      "door.headers",
+	"Browser.Auth": "door.browser.auth",
+}
+
+// doorWorded is a refusal of `door.New` or `bearer.New`, which begins with the
+// package and the field, beginning with the block's key instead.
+func doorWorded(err error) error {
+	_, rest, _ := strings.Cut(err.Error(), ": ")
+	field, why, _ := strings.Cut(rest, ": ")
+	key, ok := doorKeys[field]
+	if !ok {
+		return err
+	}
+
+	return fmt.Errorf("%s: %s", key, strings.ReplaceAll(why, "Browser.SignIn", "door.browser.sign_in"))
+}
+
+// ServedDoor is `door:` as `roster serve` opens it, with what the rest of the
+// file says already: this deployment's own HTTP listener as `connect`, and the
+// front door's own origin as `account`.
+//
+// A default and not a shortcut, as [AccountConfig.Roster] says. Where there is
+// no such listener to default to, the start is refused. So is one with no
+// control plane, where the door's own key would be read: the door started, and
+// every caller's key was answered 503. A `door.connect` that is said may be
+// another roster's, and is left to be asked.
+func (c Config) ServedDoor() (DoorConfig, error) {
+	d := c.Door
+	if d.Connect == "" {
+		if c.Server.Http.Addr == "" || !c.Server.Http.AllowWeb {
+			return d, errors.New("door.connect: the door asks roster over HTTP, and this deployment answers no call there. " +
+				"name server.http.addr and turn server.http.allow_web on, or say door.connect")
+		}
+		if !c.Control.Serves() {
+			return d, errors.New("door: the door asks roster with a key of its own, and control.db.driver names no database, so " +
+				"no key is read and nobody would be let in. name a control plane, or another roster in door.connect, or take the block out")
+		}
+		d.Connect = "http://" + c.Server.Http.Addr
+	}
+	if d.Account == "" {
+		d.Account = c.Account.Base
+	}
+
+	return d, nil
 }
 
 // LoginConfig is the Login App: the box Hydra hands a `login_challenge` to.

@@ -1,8 +1,8 @@
 # roster, as an image: two binaries -- roster, and the example product beside
 # it -- and the four pages roster serves, and nothing else.
 #
-# One image and not five. `serve`, `account serve`, `ldap serve`, `login serve`
-# and `scim serve` are five commands of one binary -- a deployment runs the same
+# One image and not six. `serve`, `account serve`, `ldap serve`, `login serve`,
+# `scim serve` and `door serve` are six commands of one binary -- a deployment runs the same
 # image once per command with its own arguments, which is also why the
 # entrypoint is the binary rather than a script that picks one.
 #

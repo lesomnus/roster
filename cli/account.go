@@ -71,7 +71,7 @@ import (
 // so the load applies it -- over the file and the environment, and only when
 // it is given -- and the block a handler copies already holds it. `--help`
 // prints the variable beside it. The same goes for `roster ldap serve`,
-// `roster login serve` and `roster scim serve`.
+// `roster login serve`, `roster scim serve` and `roster door serve`.
 //
 // They were copied over the block by hand after the load, and two rules differ
 // from that copy, both the loader's for every layer: an empty value is a value,

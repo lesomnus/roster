@@ -131,7 +131,7 @@ func loadedFrom(t *testing.T, over cmd.Config, path string) cmd.Config {
 }
 
 // startableHere is `c` with what it names on the disk of the machine it was
-// written for -- a page's directory, a certificate -- named by something that
+// written for -- a page's directory, a certificate, the door's key -- named by something that
 // is there on this one, so that what is held of it is what the file says.
 func startableHere(t *testing.T, c cmd.Config) cmd.Config {
 	t.Helper()
@@ -141,6 +141,9 @@ func startableHere(t *testing.T, c cmd.Config) cmd.Config {
 		if *d != "" {
 			*d = t.TempDir()
 		}
+	}
+	if !c.Door.Key.IsZero() {
+		c.Door.Key = tokenOf(t, "rk_x")
 	}
 	for _, b := range listenerBlocks(&c) {
 		if b.Tls.Active() {
@@ -219,7 +222,7 @@ func TestTheFilesADeploymentStartsFromAreMeant(t *testing.T) {
 
 			for _, m := range regexp.MustCompile("(?s)```yaml\n(.*?)```").FindAllStringSubmatchIndex(string(src), -1) {
 				body := string(src[m[2]:m[3]])
-				if !regexp.MustCompile(`(?m)^(server|control|admin|db|watch|spin|sign_in|policy|vouch|stream|holder|consent|tenant|host|account|ldap|login|scim):`).MatchString(body) {
+				if !regexp.MustCompile(`(?m)^(server|control|admin|db|watch|spin|sign_in|policy|vouch|stream|holder|consent|tenant|host|account|ldap|login|scim|door):`).MatchString(body) {
 					continue
 				}
 				where := page + ":" + strconv.Itoa(1+strings.Count(string(src[:m[2]]), "\n"))

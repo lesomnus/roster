@@ -379,7 +379,7 @@ client's redirect, and the consent is the first screen that can say whose device
 it is (§ *A device with no browser*).
 
 How a deployment turns it on is [operating.md](operating.md) § "One process, or
-five"; `compose.yaml` runs the whole of it, Hydra included.
+six"; `compose.yaml` runs the whole of it, Hydra included.
 
 ### Every hop, and the call it makes
 

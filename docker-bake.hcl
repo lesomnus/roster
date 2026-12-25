@@ -1,8 +1,8 @@
 # One image, because roster is one binary.
 #
-# `serve`, `account serve`, `ldap serve`, `login serve` and `scim serve` are
-# five commands of it, and a deployment runs the same image once per command
-# with its own arguments. Splitting them would be five images that differ by
+# `serve`, `account serve`, `ldap serve`, `login serve`, `scim serve` and
+# `door serve` are six commands of it, and a deployment runs the same image once per command
+# with its own arguments. Splitting them would be six images that differ by
 # `CMD`, which is a thing a compose file already says better.
 #
 # `docker buildx bake` builds it. `test` is a target and not part of the

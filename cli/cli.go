@@ -137,6 +137,7 @@ func Cmd(c *cmd.Config) *xli.Command {
 			NewCmdAccount(l, c),
 			NewCmdLdap(l, c),
 			NewCmdScim(l, c),
+			NewCmdDoor(l, c),
 			NewCmdLogin(l, c),
 			NewCmdResources(l, c),
 			NewCmdApp(c),
