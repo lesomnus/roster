@@ -49,9 +49,8 @@ func (s *apiKeys) List(ctx context.Context, req *rstr.ApiKeyListRequest) (*rstr.
 		fs = []*rstr.ApiKeyFilter{{}}
 	}
 	for _, f := range fs {
-		if f.HasHolder() && !bytes.Equal(f.GetHolder().GetId(), holder.Bytes()) {
-			return nil, status.Error(codes.PermissionDenied,
-				"holder: these are the keys of whoever is signed in; name nobody")
+		if err := themselves(holder, f.GetHolder(), "holder: these are the keys of whoever is signed in"); err != nil {
+			return nil, err
 		}
 		f.SetHolder(rstr.HolderRef_builder{Id: holder.Bytes()}.Build())
 		f.SetApp(rstr.HolderRef_builder{Slug: rstr.HolderRefBySlug_builder{
