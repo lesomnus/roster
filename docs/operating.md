@@ -151,12 +151,16 @@ then start with the switch as the file has it. `init` on a deployment that has
 an operator makes the tables, and then answers `this deployment has an operator
 already` and exits 1.
 
-**`migrate: true` is for one process starting at a time.** Nothing takes a turn
-around the migration, or around what `resources` declares: of two processes
-started together on one database, one may exit -- in the database's words, or
-with a refusal about a row that is as the file declares -- and starts clean when
-it is started again, since each plane's migration is whole or not at all and
-nothing was made twice.
+**On PostgreSQL, two processes that migrate one database take turns.** The second
+logs `valid: another process is migrating this database; waiting for it` and
+goes on when the first is done, so a probe has to give a start as long as a
+migration takes. The turn is a session's lock: migrate through an address that
+reaches the database directly, and not through a pooler in transaction mode.
+**On SQLite nothing takes a turn, and on neither is there one around what
+`resources` declares**: of two processes started together, one may exit -- in the
+database's words, or with a refusal about a row that is as the file declares --
+and starts clean when it is started again, since each plane's migration is whole
+or not at all and nothing was made twice.
 
 **A migration is derived at each start, from the schema.** There is no file of
 migrations: the database is compared with the tables this build declares
@@ -3388,8 +3392,9 @@ or give the key.
 are at -- `roster --as admin trail rows --accept …` -- or the shell alone when
 `--as` is not given; there is no `--by` as `trail accept` has. Each line the
 acceptance writes names that operator as its actor, so the trail says who
-accepted each row. The why is **not** on the trail: a line has nowhere to keep
-one. It is said on stderr with who and the digest, in the command's last two
+accepted each row. A row that is gone is filed under no tenant where `--as`
+names an operator, and otherwise under the tenant of the newest line about it.
+The why is **not** on the trail: a line has nowhere to keep one. It is said on stderr with who and the digest, in the command's last two
 lines, and nowhere else:
 
 ```
