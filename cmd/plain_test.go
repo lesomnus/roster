@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/lesomnus/otx/log"
+	"github.com/lesomnus/payday/auth"
 	"github.com/lesomnus/payday/config"
 	"github.com/lesomnus/payday/pdtest"
 
@@ -59,9 +60,26 @@ func TestPlainIsSaidOnlyWhereItServes(t *testing.T) {
 	}
 }
 
+// TestAServerNobodySaidWhoCallsOfDoesNotStart: with nothing to read a
+// credential with and nobody saying its callers are to be believed, no gRPC
+// server is built, where one that believed everybody was.
+func TestAServerNobodySaidWhoCallsOfDoesNotStart(t *testing.T) {
+	x := require.New(t)
+	drv, dsn := pdtest.DB(t)
+	s, err := cmd.Build(t.Context(), cmd.Config{
+		Db:    config.DbConfig{Driver: drv, Dsn: dsn},
+		Watch: config.WatchConfig{Broker: config.BrokerMemory},
+	})
+	x.NoError(err)
+	defer s.Close()
+
+	_, err = s.Grpc(t.Context(), cmd.Config{})
+	x.ErrorIs(err, auth.ErrNoHandler)
+}
+
 // servePlainCase builds the server one way and the gRPC server in front of
-// it, which is where a deployment with nothing to read a credential with
-// falls back to Plain, with the log going where the test that ran this reads.
+// it, as `serve` does, which says of one with nothing to read a credential
+// with that its callers are believed ([cmd.Server.Believe]), with the log going where the test that ran this reads.
 func servePlainCase(t *testing.T, name string) {
 	x := require.New(t)
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
@@ -81,6 +99,7 @@ func servePlainCase(t *testing.T, name string) {
 	s, err := cmd.Build(ctx, c)
 	x.NoError(err)
 	defer s.Close()
+	s.Believe()
 	g, err := s.Grpc(ctx, c)
 	x.NoError(err)
 	g.Stop()

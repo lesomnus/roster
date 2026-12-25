@@ -4,7 +4,6 @@ import (
 	"context"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/protobuf-orm/ent/dialect"
 	"github.com/protobuf-orm/protoc-gen-orm-ent/runtime/enttx"
@@ -14,7 +13,6 @@ import (
 	"github.com/lesomnus/payday/pdid"
 	"github.com/lesomnus/payday/spin"
 
-	"github.com/lesomnus/roster/cmd"
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/prove"
 )
@@ -133,7 +131,7 @@ func TestATenantWhoseNamesChangedIsToldAboutNobody(t *testing.T) {
 func TestANameProvedOverAnotherTenantsIsHeardByBoth(t *testing.T) {
 	x := require.New(t)
 	published := map[string][]string{}
-	b, ctx := build(t, zone(published), func(c *cmd.Config) { c.Watch.DrainEvery = 50 * time.Millisecond })
+	b, ctx := build(t, zone(published))
 	ctx, stop := context.WithCancel(ctx)
 	conn := served(t, b.Server)
 	contoso := namesFollowed(t, b, ctx, conn, published, b.Contoso, "admin")

@@ -243,11 +243,15 @@ message RoleListResponse {
   string next = 2 [features.field_presence = IMPLICIT];
 }
 
+// RoleFilter is one thing a list of Roles is asked for: the rows
+// that all it says is true of. A field compared for equality has the number
+// of the entity's own field, `ref` that of the key, and the two that bound a
+// field numbered n are 1000 + 2n and 1001 + 2n.
 message RoleFilter {
   RoleRef ref = 1;
   TenantRef tenant = 2;
   SiteRef site = 3;
-  HolderRef app = 4;
+  HolderRef app = 9;
 }
 
 message RoleWidenRequest {
@@ -433,11 +437,15 @@ message BindingListResponse {
   string next = 2 [features.field_presence = IMPLICIT];
 }
 
+// BindingFilter is one thing a list of Bindings is asked for: the rows
+// that all it says is true of. A field compared for equality has the number
+// of the entity's own field, `ref` that of the key, and the two that bound a
+// field numbered n are 1000 + 2n and 1001 + 2n.
 message BindingFilter {
   BindingRef ref = 1;
   RoleRef role = 2;
-  HolderRef holder = 3;
-  GroupRef group = 4;
-  SiteRef site = 5;
-  HolderRef app = 6;
+  HolderRef holder = 8;
+  GroupRef group = 9;
+  SiteRef site = 3;
+  HolderRef app = 10;
 }

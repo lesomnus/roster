@@ -264,9 +264,9 @@ func NewExternal(t testing.TB, opts ...Option) *External {
 	cdrv, cdsn := pdtest.DB(t)
 	c := cmd.Config{
 		Db: config.DbConfig{Driver: drv, Dsn: dsn},
-		// The drain looked at often, for a test that waits on what a shell
-		// left in the outbox; a second otherwise.
-		Watch:   config.WatchConfig{Broker: config.BrokerMemory, DrainEvery: 50 * time.Millisecond},
+		// No outbox, as a deployment says nothing of one: a call is published
+		// once, and what a shell left in the queue is heard within a second.
+		Watch:   config.WatchConfig{Broker: config.BrokerMemory},
 		Control: cmd.ControlConfig{Db: config.DbConfig{Driver: cdrv, Dsn: cdsn}},
 		Vouch:   cmd.VouchConfig{Keys: o.keys},
 	}

@@ -285,7 +285,7 @@ func TestWhatAKindsBlockMaySayFollowsFromWhatTheTrailHoldsOfIt(t *testing.T) {
 		}
 	}
 
-	x.Equal([]string{"archived", "audit", "outbox", "owed", "row-seal"}, slices.Sorted(slices.Values(refused)),
+	x.Equal([]string{"archived", "audit", "outbox", "owed", "row-seal", "store-mark"}, slices.Sorted(slices.Values(refused)),
 		"the trail's own tables are not the ones this was written against")
 }
 

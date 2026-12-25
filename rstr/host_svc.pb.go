@@ -1369,6 +1369,10 @@ func (b0 HostListResponse_builder) Build() *HostListResponse {
 	return m0
 }
 
+// HostFilter is one thing a list of Hosts is asked for: the rows
+// that all it says is true of. A field compared for equality has the number
+// of the entity's own field, `ref` that of the key, and the two that bound a
+// field numbered n are 1000 + 2n and 1001 + 2n.
 type HostFilter struct {
 	state             protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref    *HostRef               `protobuf:"bytes,1,opt,name=ref"`
@@ -3011,6 +3015,10 @@ func (b0 MailDomainListResponse_builder) Build() *MailDomainListResponse {
 	return m0
 }
 
+// MailDomainFilter is one thing a list of MailDomains is asked for: the rows
+// that all it says is true of. A field compared for equality has the number
+// of the entity's own field, `ref` that of the key, and the two that bound a
+// field numbered n are 1000 + 2n and 1001 + 2n.
 type MailDomainFilter struct {
 	state             protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref    *MailDomainRef         `protobuf:"bytes,1,opt,name=ref"`
@@ -4678,6 +4686,10 @@ func (b0 HostProofListResponse_builder) Build() *HostProofListResponse {
 	return m0
 }
 
+// HostProofFilter is one thing a list of HostProofs is asked for: the rows
+// that all it says is true of. A field compared for equality has the number
+// of the entity's own field, `ref` that of the key, and the two that bound a
+// field numbered n are 1000 + 2n and 1001 + 2n.
 type HostProofFilter struct {
 	state             protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref    *HostProofRef          `protobuf:"bytes,1,opt,name=ref"`

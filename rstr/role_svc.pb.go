@@ -1747,12 +1747,16 @@ func (b0 RoleListResponse_builder) Build() *RoleListResponse {
 	return m0
 }
 
+// RoleFilter is one thing a list of Roles is asked for: the rows
+// that all it says is true of. A field compared for equality has the number
+// of the entity's own field, `ref` that of the key, and the two that bound a
+// field numbered n are 1000 + 2n and 1001 + 2n.
 type RoleFilter struct {
 	state             protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref    *RoleRef               `protobuf:"bytes,1,opt,name=ref"`
 	xxx_hidden_Tenant *TenantRef             `protobuf:"bytes,2,opt,name=tenant"`
 	xxx_hidden_Site   *SiteRef               `protobuf:"bytes,3,opt,name=site"`
-	xxx_hidden_App    *HolderRef             `protobuf:"bytes,4,opt,name=app"`
+	xxx_hidden_App    *HolderRef             `protobuf:"bytes,9,opt,name=app"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -3545,14 +3549,18 @@ func (b0 BindingListResponse_builder) Build() *BindingListResponse {
 	return m0
 }
 
+// BindingFilter is one thing a list of Bindings is asked for: the rows
+// that all it says is true of. A field compared for equality has the number
+// of the entity's own field, `ref` that of the key, and the two that bound a
+// field numbered n are 1000 + 2n and 1001 + 2n.
 type BindingFilter struct {
 	state             protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref    *BindingRef            `protobuf:"bytes,1,opt,name=ref"`
 	xxx_hidden_Role   *RoleRef               `protobuf:"bytes,2,opt,name=role"`
-	xxx_hidden_Holder *HolderRef             `protobuf:"bytes,3,opt,name=holder"`
-	xxx_hidden_Group  *GroupRef              `protobuf:"bytes,4,opt,name=group"`
-	xxx_hidden_Site   *SiteRef               `protobuf:"bytes,5,opt,name=site"`
-	xxx_hidden_App    *HolderRef             `protobuf:"bytes,6,opt,name=app"`
+	xxx_hidden_Holder *HolderRef             `protobuf:"bytes,8,opt,name=holder"`
+	xxx_hidden_Group  *GroupRef              `protobuf:"bytes,9,opt,name=group"`
+	xxx_hidden_Site   *SiteRef               `protobuf:"bytes,3,opt,name=site"`
+	xxx_hidden_App    *HolderRef             `protobuf:"bytes,10,opt,name=app"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -3814,7 +3822,7 @@ const file_app_role_svc_g_proto_rawDesc = "" +
 	"\x03ref\x18\x01 \x01(\v2\x0f.roster.RoleRefR\x03ref\x12)\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\x12#\n" +
 	"\x04site\x18\x03 \x01(\v2\x0f.roster.SiteRefR\x04site\x12#\n" +
-	"\x03app\x18\x04 \x01(\v2\x11.roster.HolderRefR\x03app\"O\n" +
+	"\x03app\x18\t \x01(\v2\x11.roster.HolderRefR\x03app\"O\n" +
 	"\x10RoleWidenRequest\x12!\n" +
 	"\x03ref\x18\x01 \x01(\v2\x0f.roster.RoleRefR\x03ref\x12\x18\n" +
 	"\amethods\x18\b \x03(\tR\amethods\"P\n" +
@@ -3888,10 +3896,11 @@ const file_app_role_svc_g_proto_rawDesc = "" +
 	"\rBindingFilter\x12$\n" +
 	"\x03ref\x18\x01 \x01(\v2\x12.roster.BindingRefR\x03ref\x12#\n" +
 	"\x04role\x18\x02 \x01(\v2\x0f.roster.RoleRefR\x04role\x12)\n" +
-	"\x06holder\x18\x03 \x01(\v2\x11.roster.HolderRefR\x06holder\x12&\n" +
-	"\x05group\x18\x04 \x01(\v2\x10.roster.GroupRefR\x05group\x12#\n" +
-	"\x04site\x18\x05 \x01(\v2\x0f.roster.SiteRefR\x04site\x12#\n" +
-	"\x03app\x18\x06 \x01(\v2\x11.roster.HolderRefR\x03app*v\n" +
+	"\x06holder\x18\b \x01(\v2\x11.roster.HolderRefR\x06holder\x12&\n" +
+	"\x05group\x18\t \x01(\v2\x10.roster.GroupRefR\x05group\x12#\n" +
+	"\x04site\x18\x03 \x01(\v2\x0f.roster.SiteRefR\x04site\x12#\n" +
+	"\x03app\x18\n" +
+	" \x01(\v2\x11.roster.HolderRefR\x03app*v\n" +
 	"\bRoleHeld\x12\x19\n" +
 	"\x15ROLE_HELD_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bROLE_HELD_ACROSS_THE_TENANT\x10\x01\x12\x17\n" +

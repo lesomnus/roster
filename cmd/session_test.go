@@ -121,8 +121,8 @@ func TestAnErasedOperatorHasNoSessions(t *testing.T) {
 // TestTheIdleClockIsTheOneColumnThatMoves.
 //
 // `authsession` writes at most once per half-window, so a busy browser is not a
-// write per request. What that asks of a store is that a second `Put` with the
-// same key is an update rather than a conflict.
+// write per request. What that asks of a store is that `Renew` moves that column
+// and nothing else.
 func TestTheIdleClockIsTheOneColumnThatMoves(t *testing.T) {
 	x := require.New(t)
 	b := keyFor(t)
@@ -141,7 +141,7 @@ func TestTheIdleClockIsTheOneColumnThatMoves(t *testing.T) {
 	x.NoError(s.Put(ctx, v))
 
 	v.Idle = time.Now().Add(30 * time.Minute)
-	x.NoError(s.Put(ctx, v), "moving the idle clock was refused as a conflict")
+	x.NoError(s.Renew(ctx, v.Key, v.Idle), "moving the idle clock was refused")
 
 	got, err := s.Get(ctx, "a-cookie-value")
 	x.NoError(err)
@@ -157,9 +157,9 @@ func TestTheIdleClockIsTheOneColumnThatMoves(t *testing.T) {
 //
 // # What it was
 //
-// `Put` is asked for two things by one name: a cookie being minted, and --
-// rarely -- the idle clock of a live one moving. It told them apart by looking
-// for a live row, and made one when it found none. A request reads its
+// `Put` was asked for two things by one name: a cookie being minted, and --
+// rarely -- the idle clock of a live one moving, which is `Renew` now. It told
+// them apart by looking for a live row, and made one when it found none. A request reads its
 // session, the person signs out in another tab, and the request's clock is
 // written: no live row, so a new one, with the same secret, the expiry it had,
 // and *created now*. The cookie that was signed out answered again until that
@@ -168,9 +168,6 @@ func TestTheIdleClockIsTheOneColumnThatMoves(t *testing.T) {
 //
 // The sweep's own comment said *`Put` resurrects on a miss*, of rows it
 // collects, and arranged itself around it.
-//
-// A cookie's value is thirty-two random bytes and is minted once, so a secret
-// that has ever been a row here is not one being minted.
 func TestASessionThatEndedIsNotWrittenAgain(t *testing.T) {
 	x := require.New(t)
 	b := keyFor(t)
@@ -191,9 +188,7 @@ func TestASessionThatEndedIsNotWrittenAgain(t *testing.T) {
 	// Signed out, between a request reading its session and writing its clock.
 	x.NoError(store.Del(ctx, v.Key))
 
-	later := v
-	later.Idle = time.Now().Add(45 * time.Minute)
-	x.ErrorIs(store.Put(ctx, later), authsession.ErrNoSession,
+	x.ErrorIs(store.Renew(ctx, v.Key, time.Now().Add(45*time.Minute)), authsession.ErrNoSession,
 		"the clock of a session that had ended was written as a session")
 
 	_, err := store.Get(ctx, v.Key)
@@ -208,7 +203,7 @@ func TestASessionThatEndedIsNotWrittenAgain(t *testing.T) {
 	other.Key = "another-cookie-value"
 	x.NoError(store.Put(ctx, other))
 	other.Idle = time.Now().Add(50 * time.Minute)
-	x.NoError(store.Put(ctx, other))
+	x.NoError(store.Renew(ctx, other.Key, other.Idle))
 
 	got, err := store.Get(ctx, other.Key)
 	x.NoError(err)

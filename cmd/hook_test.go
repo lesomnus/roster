@@ -844,10 +844,10 @@ func TestAHookBehindItsOwnAuthorityIsVerifiedByIt(t *testing.T) {
 // password, and a wrong one, whose count is a write -- since payday is told
 // which calls the hook is asked about (`admission.Options.Asked`) and admits
 // every other before it takes a slot. A further write it is asked about is
-// refused at once, `ResourceExhausted`, with no slot to wait in; and those
-// waiting are refused `Unavailable`, the hook not having answered, at the
-// hook's deadline, with nothing written. Before `Asked`, the write no pattern
-// covers and the sign-in's count were refused `ResourceExhausted` with them.
+// refused at once, `Unavailable`, with no slot to wait in and in payday's words
+// for that; and those waiting are refused `Unavailable`, the hook not having
+// answered, at the hook's deadline, with nothing written. Before `Asked`, the write no pattern
+// covers and the sign-in's count were refused with them.
 //
 // On PostgreSQL alone. SQLite takes one write at a time, so there a write
 // waiting on its hook holds every other write until it is answered or its
@@ -933,7 +933,8 @@ func TestAHookThatNeverAnswersHoldsUpOnlyWhatItIsAskedAbout(t *testing.T) {
 
 	// A further write it is asked about has no slot to wait in.
 	_, err = place(limit)
-	x.Equal(codes.ResourceExhausted, status.Code(err), "%v", err)
+	x.Equal(codes.Unavailable, status.Code(err), "%v", err)
+	x.Equal("admission policy is busy", status.Convert(err).Message(), "it was not refused for want of a slot")
 
 	// And those waiting are refused at the hook's deadline, writing nothing.
 	for range limit {

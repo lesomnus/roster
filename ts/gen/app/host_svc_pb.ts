@@ -362,6 +362,11 @@ export const HostListResponseSchema: GenMessage<HostListResponse> = /*@__PURE__*
   messageDesc(file_app_host_svc_g, 7);
 
 /**
+ * HostFilter is one thing a list of Hosts is asked for: the rows
+ * that all it says is true of. A field compared for equality has the number
+ * of the entity's own field, `ref` that of the key, and the two that bound a
+ * field numbered n are 1000 + 2n and 1001 + 2n.
+ *
  * @generated from message roster.HostFilter
  */
 export type HostFilter = Message<"roster.HostFilter"> & {
@@ -771,6 +776,11 @@ export const MailDomainListResponseSchema: GenMessage<MailDomainListResponse> = 
   messageDesc(file_app_host_svc_g, 18);
 
 /**
+ * MailDomainFilter is one thing a list of MailDomains is asked for: the rows
+ * that all it says is true of. A field compared for equality has the number
+ * of the entity's own field, `ref` that of the key, and the two that bound a
+ * field numbered n are 1000 + 2n and 1001 + 2n.
+ *
  * @generated from message roster.MailDomainFilter
  */
 export type MailDomainFilter = Message<"roster.MailDomainFilter"> & {
@@ -1187,6 +1197,11 @@ export const HostProofListResponseSchema: GenMessage<HostProofListResponse> = /*
   messageDesc(file_app_host_svc_g, 29);
 
 /**
+ * HostProofFilter is one thing a list of HostProofs is asked for: the rows
+ * that all it says is true of. A field compared for equality has the number
+ * of the entity's own field, `ref` that of the key, and the two that bound a
+ * field numbered n are 1000 + 2n and 1001 + 2n.
+ *
  * @generated from message roster.HostProofFilter
  */
 export type HostProofFilter = Message<"roster.HostProofFilter"> & {

@@ -267,7 +267,11 @@ func newCmdControlVouch(c *cmd.Config) *xli.Command {
 // itself: it is not closed either, so there is nothing to say a command there
 // would mean instead, as the data plane's says (`newCmdTenantNotErased`).
 func newCmdControlEntities(c *cmd.Config) xli.Commands {
-	t := pdcmd.NewIn(controlConnector{c}, "roster")
+	t, err := pdcmd.NewIn(controlConnector{c}, "roster")
+	if err != nil {
+		// It refuses options, and none is given.
+		panic(err)
+	}
 	overlays(t)
 	handsOverSaid(t)
 	nowhere(t)

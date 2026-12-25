@@ -85,7 +85,7 @@ func TestASessionsTimesAreWhatTheDatabaseKeeps(t *testing.T) {
 		x := require.New(t)
 
 		v.Idle = at.Add(20 * time.Minute)
-		x.NoError(s.Put(ctx, v))
+		x.NoError(s.Renew(ctx, v.Key, v.Idle))
 
 		got, err := s.Get(ctx, v.Key)
 		x.NoError(err)
@@ -156,8 +156,7 @@ func TestASessionStoredBeforeIsReadAsItWas(t *testing.T) {
 	t.Run("and moving its idle clock leaves the rest as it was", func(t *testing.T) {
 		x := require.New(t)
 
-		got.Idle = time.Now().Add(time.Hour)
-		x.NoError(s.Put(ctx, got))
+		x.NoError(s.Renew(ctx, "a-session-from-before", time.Now().Add(time.Hour)))
 
 		moved, err := b.Ent.Session.Get(ctx, kept.Id)
 		x.NoError(err)

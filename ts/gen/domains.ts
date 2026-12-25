@@ -105,6 +105,9 @@ export const SiteDomain = 7
 /** The domain identifiers of roster.SiteMembership carry. */
 export const SiteMembershipDomain = 11
 
+/** The domain identifiers of roster.StoreMark carry. */
+export const StoreMarkDomain = 253
+
 /** The domain identifiers of roster.Team carry. */
 export const TeamDomain = 10
 
@@ -147,6 +150,7 @@ pdid.register("roster.RowSeal", RowSealDomain, "row-seal")
 pdid.register("roster.Session", SessionDomain, "session")
 pdid.register("roster.Site", SiteDomain, "site")
 pdid.register("roster.SiteMembership", SiteMembershipDomain, "site-membership")
+pdid.register("roster.StoreMark", StoreMarkDomain, "store-mark")
 pdid.register("roster.Team", TeamDomain, "team")
 pdid.register("roster.TeamMembership", TeamMembershipDomain, "team-membership")
 pdid.register("roster.Tenant", TenantDomain, "tenant")

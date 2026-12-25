@@ -1681,14 +1681,18 @@ func (b0 ConsentListResponse_builder) Build() *ConsentListResponse {
 	return m0
 }
 
+// ConsentFilter is one thing a list of Consents is asked for: the rows
+// that all it says is true of. A field compared for equality has the number
+// of the entity's own field, `ref` that of the key, and the two that bound a
+// field numbered n are 1000 + 2n and 1001 + 2n.
 type ConsentFilter struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref         *ConsentRef            `protobuf:"bytes,1,opt,name=ref"`
 	xxx_hidden_Holder      *HolderRef             `protobuf:"bytes,2,opt,name=holder"`
-	xxx_hidden_App         []byte                 `protobuf:"bytes,3,opt,name=app"`
-	xxx_hidden_Scope       *string                `protobuf:"bytes,4,opt,name=scope"`
-	xxx_hidden_Document    *string                `protobuf:"bytes,5,opt,name=document"`
-	xxx_hidden_Version     *string                `protobuf:"bytes,6,opt,name=version"`
+	xxx_hidden_App         []byte                 `protobuf:"bytes,8,opt,name=app"`
+	xxx_hidden_Scope       *string                `protobuf:"bytes,9,opt,name=scope"`
+	xxx_hidden_Document    *string                `protobuf:"bytes,10,opt,name=document"`
+	xxx_hidden_Version     *string                `protobuf:"bytes,12,opt,name=version"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -2544,10 +2548,11 @@ const file_app_consent_svc_g_proto_rawDesc = "" +
 	"\rConsentFilter\x12$\n" +
 	"\x03ref\x18\x01 \x01(\v2\x12.roster.ConsentRefR\x03ref\x12)\n" +
 	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\x12\x18\n" +
-	"\x03app\x18\x03 \x01(\fB\x06\xea\x82\x16\x02\x10@R\x03app\x12\x14\n" +
-	"\x05scope\x18\x04 \x01(\tR\x05scope\x12\x1a\n" +
-	"\bdocument\x18\x05 \x01(\tR\bdocument\x12\x18\n" +
-	"\aversion\x18\x06 \x01(\tR\aversion\"\xb3\x01\n" +
+	"\x03app\x18\b \x01(\fB\x06\xea\x82\x16\x02\x10@R\x03app\x12\x14\n" +
+	"\x05scope\x18\t \x01(\tR\x05scope\x12\x1a\n" +
+	"\bdocument\x18\n" +
+	" \x01(\tR\bdocument\x12\x18\n" +
+	"\aversion\x18\f \x01(\tR\aversion\"\xb3\x01\n" +
 	"\x13ConsentAgreeRequest\x12)\n" +
 	"\x06holder\x18\x01 \x01(\v2\x11.roster.HolderRefR\x06holder\x12\x1b\n" +
 	"\x05scope\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05scope\x125\n" +

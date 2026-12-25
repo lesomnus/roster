@@ -1776,11 +1776,15 @@ func (b0 BadgeListResponse_builder) Build() *BadgeListResponse {
 	return m0
 }
 
+// BadgeFilter is one thing a list of Badges is asked for: the rows
+// that all it says is true of. A field compared for equality has the number
+// of the entity's own field, `ref` that of the key, and the two that bound a
+// field numbered n are 1000 + 2n and 1001 + 2n.
 type BadgeFilter struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref         *BadgeRef              `protobuf:"bytes,1,opt,name=ref"`
 	xxx_hidden_Holder      *HolderRef             `protobuf:"bytes,2,opt,name=holder"`
-	xxx_hidden_TenantId    []byte                 `protobuf:"bytes,3,opt,name=tenant_id,json=tenantId"`
+	xxx_hidden_TenantId    []byte                 `protobuf:"bytes,16,opt,name=tenant_id,json=tenantId"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -2399,7 +2403,7 @@ const file_app_badge_svc_g_proto_rawDesc = "" +
 	"\vBadgeFilter\x12\"\n" +
 	"\x03ref\x18\x01 \x01(\v2\x10.roster.BadgeRefR\x03ref\x12)\n" +
 	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\x12#\n" +
-	"\ttenant_id\x18\x03 \x01(\fB\x06\xea\x82\x16\x02\x10@R\btenantId\"r\n" +
+	"\ttenant_id\x18\x10 \x01(\fB\x06\xea\x82\x16\x02\x10@R\btenantId\"r\n" +
 	"\x11BadgeEnrolRequest\x12)\n" +
 	"\x06holder\x18\x01 \x01(\v2\x11.roster.HolderRefR\x06holder\x12\x19\n" +
 	"\x04code\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04code\x12\x17\n" +

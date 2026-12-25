@@ -47,10 +47,12 @@ func database(t *testing.T) config.DbConfig {
 // opened is a [embedded.Roster] on `db`, closed when the test ends.
 func opened(t *testing.T, db config.DbConfig, broker string) *embedded.Roster {
 	t.Helper()
-	r, err := embedded.Open(t.Context(), embedded.Config{
-		Db:    db,
-		Watch: config.WatchConfig{Broker: broker, DrainEvery: 50 * time.Millisecond},
-	})
+	w := config.WatchConfig{Broker: broker}
+	if broker != config.BrokerNone {
+		// With no broker nothing is queued, and payday refuses the setting.
+		w.DrainEvery = 50 * time.Millisecond
+	}
+	r, err := embedded.Open(t.Context(), embedded.Config{Db: db, Watch: w})
 	require.NoError(t, err)
 	t.Cleanup(func() { r.Close() })
 

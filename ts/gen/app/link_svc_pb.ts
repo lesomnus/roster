@@ -323,6 +323,11 @@ export const LinkListResponseSchema: GenMessage<LinkListResponse> = /*@__PURE__*
   messageDesc(file_app_link_svc_g, 6);
 
 /**
+ * LinkFilter is one thing a list of Links is asked for: the rows
+ * that all it says is true of. A field compared for equality has the number
+ * of the entity's own field, `ref` that of the key, and the two that bound a
+ * field numbered n are 1000 + 2n and 1001 + 2n.
+ *
  * @generated from message roster.LinkFilter
  */
 export type LinkFilter = Message<"roster.LinkFilter"> & {

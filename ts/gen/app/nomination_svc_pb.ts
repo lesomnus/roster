@@ -19,7 +19,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/nomination_svc.g.proto.
  */
 export const file_app_nomination_svc_g: GenFile = /*@__PURE__*/
-  fileDesc("ChphcHAvbm9taW5hdGlvbl9zdmMuZy5wcm90bxIGcm9zdGVyIsMCChROb21pbmF0aW9uQWRkUmVxdWVzdBISCgJpZBgBIAEoDEIG6oIWAhBAEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSOAoGbGFiZWxzGAcgAygLMigucm9zdGVyLk5vbWluYXRpb25BZGRSZXF1ZXN0LkxhYmVsc0VudHJ5EhMKBG5hbWUYBSABKAlCBaoBAggCEiAKC2JvcnJvd2VyX2lkGAggASgMQguqAQIIAuqCFgIQQBIiCgdhY3RzX2FzGAkgASgLMhEucm9zdGVyLkhvbGRlclJlZhIwCgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wGi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiZAoUTm9taW5hdGlvbkdldFJlcXVlc3QSIgoDcmVmGAEgASgLMhUucm9zdGVyLk5vbWluYXRpb25SZWYSKAoGc2VsZWN0GAIgASgLMhgucm9zdGVyLk5vbWluYXRpb25TZWxlY3QiYQoNTm9taW5hdGlvblJlZhIUCgJpZBgBIAEoDEIG6oIWAhBASAASMwoIYm9ycm93ZXIYAiABKAsyHy5yb3N0ZXIuTm9taW5hdGlvblJlZkJ5Qm9ycm93ZXJIAEIFCgNrZXkiWQoXTm9taW5hdGlvblJlZkJ5Qm9ycm93ZXISIQoGdGVuYW50GAIgASgLMhEucm9zdGVyLlRlbmFudFJlZhIbCgtib3Jyb3dlcl9pZBgIIAEoDEIG6oIWAhBAIuABChBOb21pbmF0aW9uU2VsZWN0EgsKA2FsbBgBIAEoCBIkCgZ0ZW5hbnQYAiABKAsyFC5yb3N0ZXIuVGVuYW50U2VsZWN0Eg4KBmxhYmVscxgHIAEoCBIMCgRuYW1lGAUgASgIEhMKC2JvcnJvd2VyX2lkGAggASgIEiUKB2FjdHNfYXMYCSABKAsyFC5yb3N0ZXIuSG9sZGVyU2VsZWN0EhQKDGRhdGVfdXBkYXRlZBgNIAEoCBITCgtkYXRlX2VyYXNlZBgOIAEoCBIUCgxkYXRlX2NyZWF0ZWQYDyABKAgipwIKFk5vbWluYXRpb25QYXRjaFJlcXVlc3QSIgoDcmVmGAEgASgLMhUucm9zdGVyLk5vbWluYXRpb25SZWYSOgoGbGFiZWxzGA4gAygLMioucm9zdGVyLk5vbWluYXRpb25QYXRjaFJlcXVlc3QuTGFiZWxzRW50cnkSDAoEbmFtZRgKIAEoCRIiCgdhY3RzX2FzGBIgASgLMhEucm9zdGVyLkhvbGRlclJlZhIwCgxkYXRlX3VwZGF0ZWQYGiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmRhdGVfdXBkYXRlZF9mb3JjZRgbIAEoCBotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIikKF05vbWluYXRpb25FcmFzZVJlc3BvbnNlEg4KBmVyYXNlZBgBIAEoCCKvAQoVTm9taW5hdGlvbkxpc3RSZXF1ZXN0EikKB2ZpbHRlcnMYASADKAsyGC5yb3N0ZXIuTm9taW5hdGlvbkZpbHRlchITCgRzaXplGAIgASgFQgWqAQIIAhIUCgVhZnRlchgDIAEoCUIFqgECCAISFgoHcmV2ZXJzZRgEIAEoCEIFqgECCAISKAoGc2VsZWN0GAYgASgLMhgucm9zdGVyLk5vbWluYXRpb25TZWxlY3QiUAoWTm9taW5hdGlvbkxpc3RSZXNwb25zZRIhCgVpdGVtcxgBIAMoCzISLnJvc3Rlci5Ob21pbmF0aW9uEhMKBG5leHQYAiABKAlCBaoBAggCIpoBChBOb21pbmF0aW9uRmlsdGVyEiIKA3JlZhgBIAEoCzIVLnJvc3Rlci5Ob21pbmF0aW9uUmVmEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSGwoLYm9ycm93ZXJfaWQYAyABKAxCBuqCFgIQQBIiCgdhY3RzX2FzGAQgASgLMhEucm9zdGVyLkhvbGRlclJlZiJhChZOb21pbmF0aW9uV2F0Y2hSZXF1ZXN0EikKB2ZpbHRlcnMYASADKAsyGC5yb3N0ZXIuTm9taW5hdGlvbkZpbHRlchIcCg1za2lwX3NuYXBzaG90GAIgASgIQgWqAQIIAiJFChdOb21pbmF0aW9uV2F0Y2hSZXNwb25zZRIqCgVpdGVtcxgBIAMoCzIbLnJvc3Rlci5Ob21pbmF0aW9uV2F0Y2hJdGVtIlsKE05vbWluYXRpb25XYXRjaEl0ZW0SCgoCaWQYASABKAwSIQoFdmFsdWUYAiABKAsyEi5yb3N0ZXIuTm9taW5hdGlvbhIVCgZhY3Rpb24YAyABKAlCBaoBAggCMpYDChFOb21pbmF0aW9uU2VydmljZRI3CgNBZGQSHC5yb3N0ZXIuTm9taW5hdGlvbkFkZFJlcXVlc3QaEi5yb3N0ZXIuTm9taW5hdGlvbhI3CgNHZXQSHC5yb3N0ZXIuTm9taW5hdGlvbkdldFJlcXVlc3QaEi5yb3N0ZXIuTm9taW5hdGlvbhI7CgVQYXRjaBIeLnJvc3Rlci5Ob21pbmF0aW9uUGF0Y2hSZXF1ZXN0GhIucm9zdGVyLk5vbWluYXRpb24SPwoFRXJhc2USFS5yb3N0ZXIuTm9taW5hdGlvblJlZhofLnJvc3Rlci5Ob21pbmF0aW9uRXJhc2VSZXNwb25zZRJFCgRMaXN0Eh0ucm9zdGVyLk5vbWluYXRpb25MaXN0UmVxdWVzdBoeLnJvc3Rlci5Ob21pbmF0aW9uTGlzdFJlc3BvbnNlEkoKBVdhdGNoEh4ucm9zdGVyLk5vbWluYXRpb25XYXRjaFJlcXVlc3QaHy5yb3N0ZXIuTm9taW5hdGlvbldhdGNoUmVzcG9uc2UwAUIhWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RyYghlZGl0aW9uc3DoBw", [file_app_nomination, file_google_protobuf_timestamp, file_orm, file_roster_payday_holder_svc_g, file_roster_payday_tenant_svc_g]);
+  fileDesc("ChphcHAvbm9taW5hdGlvbl9zdmMuZy5wcm90bxIGcm9zdGVyIsMCChROb21pbmF0aW9uQWRkUmVxdWVzdBISCgJpZBgBIAEoDEIG6oIWAhBAEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSOAoGbGFiZWxzGAcgAygLMigucm9zdGVyLk5vbWluYXRpb25BZGRSZXF1ZXN0LkxhYmVsc0VudHJ5EhMKBG5hbWUYBSABKAlCBaoBAggCEiAKC2JvcnJvd2VyX2lkGAggASgMQguqAQIIAuqCFgIQQBIiCgdhY3RzX2FzGAkgASgLMhEucm9zdGVyLkhvbGRlclJlZhIwCgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wGi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiZAoUTm9taW5hdGlvbkdldFJlcXVlc3QSIgoDcmVmGAEgASgLMhUucm9zdGVyLk5vbWluYXRpb25SZWYSKAoGc2VsZWN0GAIgASgLMhgucm9zdGVyLk5vbWluYXRpb25TZWxlY3QiYQoNTm9taW5hdGlvblJlZhIUCgJpZBgBIAEoDEIG6oIWAhBASAASMwoIYm9ycm93ZXIYAiABKAsyHy5yb3N0ZXIuTm9taW5hdGlvblJlZkJ5Qm9ycm93ZXJIAEIFCgNrZXkiWQoXTm9taW5hdGlvblJlZkJ5Qm9ycm93ZXISIQoGdGVuYW50GAIgASgLMhEucm9zdGVyLlRlbmFudFJlZhIbCgtib3Jyb3dlcl9pZBgIIAEoDEIG6oIWAhBAIuABChBOb21pbmF0aW9uU2VsZWN0EgsKA2FsbBgBIAEoCBIkCgZ0ZW5hbnQYAiABKAsyFC5yb3N0ZXIuVGVuYW50U2VsZWN0Eg4KBmxhYmVscxgHIAEoCBIMCgRuYW1lGAUgASgIEhMKC2JvcnJvd2VyX2lkGAggASgIEiUKB2FjdHNfYXMYCSABKAsyFC5yb3N0ZXIuSG9sZGVyU2VsZWN0EhQKDGRhdGVfdXBkYXRlZBgNIAEoCBITCgtkYXRlX2VyYXNlZBgOIAEoCBIUCgxkYXRlX2NyZWF0ZWQYDyABKAgipwIKFk5vbWluYXRpb25QYXRjaFJlcXVlc3QSIgoDcmVmGAEgASgLMhUucm9zdGVyLk5vbWluYXRpb25SZWYSOgoGbGFiZWxzGA4gAygLMioucm9zdGVyLk5vbWluYXRpb25QYXRjaFJlcXVlc3QuTGFiZWxzRW50cnkSDAoEbmFtZRgKIAEoCRIiCgdhY3RzX2FzGBIgASgLMhEucm9zdGVyLkhvbGRlclJlZhIwCgxkYXRlX3VwZGF0ZWQYGiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmRhdGVfdXBkYXRlZF9mb3JjZRgbIAEoCBotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIikKF05vbWluYXRpb25FcmFzZVJlc3BvbnNlEg4KBmVyYXNlZBgBIAEoCCKvAQoVTm9taW5hdGlvbkxpc3RSZXF1ZXN0EikKB2ZpbHRlcnMYASADKAsyGC5yb3N0ZXIuTm9taW5hdGlvbkZpbHRlchITCgRzaXplGAIgASgFQgWqAQIIAhIUCgVhZnRlchgDIAEoCUIFqgECCAISFgoHcmV2ZXJzZRgEIAEoCEIFqgECCAISKAoGc2VsZWN0GAYgASgLMhgucm9zdGVyLk5vbWluYXRpb25TZWxlY3QiUAoWTm9taW5hdGlvbkxpc3RSZXNwb25zZRIhCgVpdGVtcxgBIAMoCzISLnJvc3Rlci5Ob21pbmF0aW9uEhMKBG5leHQYAiABKAlCBaoBAggCIpoBChBOb21pbmF0aW9uRmlsdGVyEiIKA3JlZhgBIAEoCzIVLnJvc3Rlci5Ob21pbmF0aW9uUmVmEiEKBnRlbmFudBgCIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSGwoLYm9ycm93ZXJfaWQYCCABKAxCBuqCFgIQQBIiCgdhY3RzX2FzGAkgASgLMhEucm9zdGVyLkhvbGRlclJlZiJhChZOb21pbmF0aW9uV2F0Y2hSZXF1ZXN0EikKB2ZpbHRlcnMYASADKAsyGC5yb3N0ZXIuTm9taW5hdGlvbkZpbHRlchIcCg1za2lwX3NuYXBzaG90GAIgASgIQgWqAQIIAiJFChdOb21pbmF0aW9uV2F0Y2hSZXNwb25zZRIqCgVpdGVtcxgBIAMoCzIbLnJvc3Rlci5Ob21pbmF0aW9uV2F0Y2hJdGVtIlsKE05vbWluYXRpb25XYXRjaEl0ZW0SCgoCaWQYASABKAwSIQoFdmFsdWUYAiABKAsyEi5yb3N0ZXIuTm9taW5hdGlvbhIVCgZhY3Rpb24YAyABKAlCBaoBAggCMpYDChFOb21pbmF0aW9uU2VydmljZRI3CgNBZGQSHC5yb3N0ZXIuTm9taW5hdGlvbkFkZFJlcXVlc3QaEi5yb3N0ZXIuTm9taW5hdGlvbhI3CgNHZXQSHC5yb3N0ZXIuTm9taW5hdGlvbkdldFJlcXVlc3QaEi5yb3N0ZXIuTm9taW5hdGlvbhI7CgVQYXRjaBIeLnJvc3Rlci5Ob21pbmF0aW9uUGF0Y2hSZXF1ZXN0GhIucm9zdGVyLk5vbWluYXRpb24SPwoFRXJhc2USFS5yb3N0ZXIuTm9taW5hdGlvblJlZhofLnJvc3Rlci5Ob21pbmF0aW9uRXJhc2VSZXNwb25zZRJFCgRMaXN0Eh0ucm9zdGVyLk5vbWluYXRpb25MaXN0UmVxdWVzdBoeLnJvc3Rlci5Ob21pbmF0aW9uTGlzdFJlc3BvbnNlEkoKBVdhdGNoEh4ucm9zdGVyLk5vbWluYXRpb25XYXRjaFJlcXVlc3QaHy5yb3N0ZXIuTm9taW5hdGlvbldhdGNoUmVzcG9uc2UwAUIhWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RyYghlZGl0aW9uc3DoBw", [file_app_nomination, file_google_protobuf_timestamp, file_orm, file_roster_payday_holder_svc_g, file_roster_payday_tenant_svc_g]);
 
 /**
  * @generated from message roster.NominationAddRequest
@@ -371,6 +371,11 @@ export const NominationListResponseSchema: GenMessage<NominationListResponse> = 
   messageDesc(file_app_nomination_svc_g, 8);
 
 /**
+ * NominationFilter is one thing a list of Nominations is asked for: the rows
+ * that all it says is true of. A field compared for equality has the number
+ * of the entity's own field, `ref` that of the key, and the two that bound a
+ * field numbered n are 1000 + 2n and 1001 + 2n.
+ *
  * @generated from message roster.NominationFilter
  */
 export type NominationFilter = Message<"roster.NominationFilter"> & {
@@ -385,12 +390,12 @@ export type NominationFilter = Message<"roster.NominationFilter"> & {
   tenant?: TenantRef | undefined;
 
   /**
-   * @generated from field: bytes borrower_id = 3;
+   * @generated from field: bytes borrower_id = 8;
    */
   borrowerId: Uint8Array;
 
   /**
-   * @generated from field: roster.HolderRef acts_as = 4;
+   * @generated from field: roster.HolderRef acts_as = 9;
    */
   actsAs?: HolderRef | undefined;
 };
@@ -410,8 +415,8 @@ export type NominationWatchRequest = Message<"roster.NominationWatchRequest"> & 
    * Which rows to watch, each named by its filter's ref. A filter that names
    * no row is refused, though List takes it: what a stream is about is the
    * rows its filters name, resolved once when it opens, and not what a List
-   * of the same filters would answer later. The first message is that List's
-   * answer now.
+   * of the same filters would answer later. It begins with that List's answer
+   * now.
    *
    * Required, and bounded as a List's filters are. A watch with no filters
    * would be the whole table, forever, which is the one shape that has no cap
@@ -422,7 +427,8 @@ export type NominationWatchRequest = Message<"roster.NominationWatchRequest"> & 
   filters: NominationFilter[];
 
   /**
-   * Skip what is there now and send only what changes from here.
+   * Skip what is there now and send only what changes from here. A row erased
+   * before this stream sent it is then not said.
    *
    * Off by default, and the default is the safe one: a client that does not
    * know the current state and did not ask for it holds something wrong until
@@ -445,7 +451,7 @@ export const NominationWatchRequestSchema: GenMessage<NominationWatchRequest> = 
  */
 export type NominationWatchResponse = Message<"roster.NominationWatchResponse"> & {
   /**
-   * What changed, or -- in the first message -- everything that matches.
+   * What changed, or -- as the stream begins -- a page of what matches.
    *
    * @generated from field: repeated roster.NominationWatchItem items = 1;
    */
@@ -492,8 +498,8 @@ export type NominationWatchItem = Message<"roster.NominationWatchItem"> & {
    * caller of *that* RPC asked for and not the write it became, so an RPC
    * written by hand is here under its own name.
    *
-   * Empty in the first message, which is not something anybody asked for -- it
-   * is what is already there.
+   * Empty for what a stream begins with, which is not something anybody asked
+   * for -- it is what is already there.
    *
    * @generated from field: string action = 3 [features.field_presence = IMPLICIT];
    */
@@ -572,15 +578,21 @@ export const NominationService: GenService<{
    * write to it -- what they may see changed, not the row -- is not said, and a
    * client goes on holding it for as long as the stream is open.
    *
-   * A stream that cannot keep up is ended, and is not let skip: an open stream
-   * has missed nothing. One that ended has, and asking again is how it is put
-   * right, since the first message of the new one is everything that matches
-   * then; a row that stopped matching in between is in no message of either.
+   * A stream that cannot keep up is ended, and is not let skip. One that ended
+   * has missed changes, and asking again is how it is put right, since the new
+   * one begins with everything that matches then; a row that stopped matching in
+   * between is in no message of either.
    *
-   * The first message is everything that matches right now, so a client does
-   * not have to List first and race the subscription. A row may arrive twice --
-   * once in that first message and once as a change that happened while it was
-   * being read -- and that is harmless, since each is the whole row.
+   * An open stream can miss one too: a change that was never announced, as when
+   * the server that wrote it stopped first. Whether that can happen is the
+   * deployment's to say (payday's docs/watch-routing.md, "What an open stream is
+   * promised").
+   *
+   * It begins with everything that matches right now, so a client does not have
+   * to List first and race the subscription: a message for each page of the List,
+   * and none where nothing matches. A row may arrive twice -- once there and once
+   * as a change that happened while it was being read -- and that is harmless,
+   * since each is the whole row.
    *
    * @generated from rpc roster.NominationService.Watch
    */

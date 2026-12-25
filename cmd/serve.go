@@ -131,8 +131,10 @@ type Server struct {
 	// which is a deployment that believes its callers.
 	Control *Server
 
-	// Auth is what reads a credential off a request. Nil is `auth.Plain`, and
-	// it says so once in the log -- see [ControlConfig].
+	// Auth is what reads a credential off a request. [Build] sets it where the
+	// configuration says what does; nil is a server that does not start
+	// (`auth.ErrNoHandler`), and [Server.Believe] is how one that has nothing
+	// to check a credential against says so.
 	Auth auth.Handler
 
 	// Keys is whether this instance is the one that holds them, which is the
@@ -443,8 +445,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	}
 	// And payday's keys that nothing of roster's reads, for the same reason:
 	// the manual promises that a key nothing reads is refused by name, and
-	// these were taken and changed nothing. No port registers reflection,
-	// roster has no `migrate plan` for a dev database to be worked with, and
+	// these were taken and changed nothing. No port registers reflection, and
 	// `watch.namespace` is read by payday's NATS broker alone, which roster
 	// does not link: `memory` and `postgres` ignore it.
 	for _, v := range []struct {
@@ -455,8 +456,6 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 		{"server.allow_reflection", c.Server.AllowReflection, "roster serves no reflection on any port"},
 		{"control.allow_reflection", c.Control.AllowReflection, "roster serves no reflection on any port"},
 		{"admin.allow_reflection", c.Admin.AllowReflection, "roster serves no reflection on any port"},
-		{"db.dev_dsn", c.Db.DevDsn != "", "roster plans no migration, and db.migrate is how its tables are made"},
-		{"control.db.dev_dsn", c.Control.Db.DevDsn != "", "roster plans no migration, and control.db.migrate is how its tables are made"},
 		{"watch.namespace", c.Watch.Namespace != "", "no broker roster links reads it; memory and postgres keep a deployment apart without one"},
 		{"control.watch.namespace", c.Control.Watch.Namespace != "", "no broker roster links reads it; memory and postgres keep a deployment apart without one"},
 	} {
@@ -588,12 +587,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	// the servers that do the writing, since every RPC that changes anything
 	// has to report itself from inside the transaction that changes it. The
 	// wall is a predicate and a predicate belongs in the WHERE.
-	b, err := c.Watch.Build(ctx, c.Db)
-	if err != nil {
-		db.Close()
-		return nil, brokerRefused{err}
-	}
-	if c.Watch.Outbox && b == nil {
+	if c.Watch.Outbox && c.Watch.Broker == config.BrokerNone {
 		// A queue with nothing at the other end of it.
 		//
 		// The recorder below is installed on `watch.outbox` alone and the drain
@@ -609,11 +603,21 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 		// contradict each other and the deployment that wrote them meant one of
 		// the two. Skipping the recorder would pick one silently, which is how
 		// this got here.
+		//
+		// Before the broker is built, which refuses the same: this names the
+		// refusal ([ErrOutboxHasNowhereToGo]), and the control plane's build is
+		// told apart by it.
 		db.Close()
 		return nil, fmt.Errorf(
 			"%w: watch.broker is %q, so every write would leave a row behind and the "+
 				"table would grow without end. name a broker, or turn the outbox off",
 			ErrOutboxHasNowhereToGo, config.BrokerNone)
+	}
+
+	b, err := c.Watch.Build(ctx, c.Db)
+	if err != nil {
+		db.Close()
+		return nil, brokerRefused{err}
 	}
 
 	w := watch.New(b)
@@ -1111,10 +1115,9 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 		// And the control plane authenticates with **its own** keys, which is
 		// what makes it servable on a port at all.
 		//
-		// Without this it is `auth.Plain` -- built from a config with no
-		// `control` of its own, which is what stops the recursion -- and
-		// `Plain` believes whatever a caller writes. Right for something only
-		// reachable by a Go call, and not something to put on a listener.
+		// Without this nothing would say how a credential is read -- it is built
+		// from a config with no `control` of its own, which is what stops the
+		// recursion -- and a server nobody said that of is not served.
 		//
 		// Self-referential and it terminates for the same reason the outer one
 		// does: looking a key up is a call into `control.Ungated`, not a
@@ -1318,7 +1321,8 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 		// until an app asked again.
 		//
 		// What it costs a deployment that queues nothing is a read of an empty
-		// table every `watch.drain_every`, against an index.
+		// table every second, against an index. How often is `drain_every`'s to
+		// say beside `outbox: true` alone: payday refuses it with no outbox.
 		s.Spin = append(s.Spin, loop(prefix, "outbox", pd.Drain(client, b, c.Watch.Every())))
 	}
 
@@ -1404,6 +1408,22 @@ func (s *Server) Close() error {
 	return err
 }
 
+// Believe has a deployment with no control plane believe its callers
+// (`auth.Plain`, which says so once in the log): it has nowhere to keep keys,
+// so there is nothing it could check -- see [ControlConfig]. Right for a
+// checkout and a test, and not something to serve where anyone can reach it.
+//
+// It changes nothing where [Server.Auth] is set already, and nothing where
+// there is a control plane, whose keys are what is read.
+//
+// Said by who serves and not by [Build], which cannot know: an app that runs
+// roster inside itself reads names of its own process alone (`embedded`).
+func (s *Server) Believe() {
+	if s.Auth == nil && s.Control == nil && !s.Keys {
+		s.Auth = auth.Plain()
+	}
+}
+
 // policy is what the gate asks at this server's listener: [Policy], and
 // [PolicyOfKeys] on the plane the deployment's keys are rows of.
 func (s *Server) policy() gate.Policy {
@@ -1425,14 +1445,12 @@ func (s *Server) policy() gate.Policy {
 // and answer on a listener that is a channel; see pdtest.
 func (s *Server) Grpc(ctx context.Context, c Config, opts ...grpc.ServerOption) (*grpc.Server, error) {
 	// Who is calling comes first, since everything after it reads the frame.
-	// `Plain` believes what the caller writes, which is right for a sandbox
-	// and for tests and is not something to serve where anyone can reach it.
-	// `Plain` unless a control plane was named, which believes whatever a
-	// caller writes -- right for a checkout and not something to serve where
-	// anyone can reach it. It says so once per process.
+	// A server nobody said that of does not start: believing whatever a caller
+	// writes is a thing to say ([Server.Believe]) and not what is left when
+	// nothing was said.
 	h := s.Auth
 	if h == nil {
-		h = auth.Plain()
+		return nil, auth.ErrNoHandler
 	}
 	again := s.again
 	if again == nil {
