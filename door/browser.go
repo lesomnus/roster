@@ -1,0 +1,110 @@
+package door
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"maps"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+)
+
+// wait is how long [Browser.Auth] has to answer, within the request's own time.
+const wait = 5 * time.Second
+
+// maxBody is the most of an answer of [Browser.Auth]'s that is passed on.
+const maxBody = 1 << 20
+
+// browses says whether a request carries something a sign-in proxy can read, or
+// comes from what can be sent to sign in: a cookie, or what browsers send, which
+// is `Sec-Fetch-Mode` with everything and `text/html` for a page.
+func browses(h http.Header) bool {
+	return len(h.Values("Cookie")) > 0 || len(h.Values("Sec-Fetch-Mode")) > 0 ||
+		slices.ContainsFunc(h.Values("Accept"), func(v string) bool { return strings.Contains(strings.ToLower(v), "text/html") })
+}
+
+// pass asks [Browser.Auth] about a request the door has no key of, and answers
+// what it answered. A credential of roster's is not sent with it, and any other
+// is the app's own and is answered back beside a yes, since the proxy replaces
+// what the client sent with what is answered here.
+func (d *Door) pass(w http.ResponseWriter, r *http.Request, a asked, rosters bool) {
+	ctx, cancel := context.WithTimeout(r.Context(), wait)
+	defer cancel()
+
+	res, body, err := d.ask(ctx, r, rosters)
+	if err != nil {
+		if r.Context().Err() == nil {
+			d.log.WarnContext(r.Context(), "the forward-auth a browser is passed on to did not answer", slog.Any("error", err))
+		}
+		later(w, "the sign-in proxy cannot be asked just now")
+		return
+	}
+
+	if res.StatusCode == http.StatusUnauthorized && d.browser.SignIn != "" {
+		for _, v := range res.Header.Values("Set-Cookie") {
+			w.Header().Add("Set-Cookie", v)
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Location", strings.ReplaceAll(d.browser.SignIn, "{url}", url.QueryEscape(a.address)))
+		w.WriteHeader(http.StatusFound)
+		return
+	}
+
+	maps.Copy(w.Header(), endToEnd(res.Header))
+	if own := r.Header.Values("Authorization"); good(res) && len(own) > 0 && !rosters {
+		w.Header()["Authorization"] = slices.Clone(own)
+	}
+	w.WriteHeader(res.StatusCode)
+	_, _ = w.Write(body)
+}
+
+// ask is the asking, with as much of the body as is passed on: none of a yes's.
+func (d *Door) ask(ctx context.Context, r *http.Request, rosters bool) (*http.Response, []byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, d.browser.Auth, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	req.Header = endToEnd(r.Header)
+	if rosters {
+		req.Header.Del("Authorization")
+	}
+	if _, ok := req.Header["User-Agent"]; !ok {
+		req.Header.Set("User-Agent", "") // else Go's own is sent as the caller's
+	}
+
+	res, err := d.http.Do(req)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer res.Body.Close()
+	if good(res) {
+		return res, nil, nil
+	}
+	body, err := io.ReadAll(io.LimitReader(res.Body, maxBody))
+
+	return res, body, err
+}
+
+func good(res *http.Response) bool { return res.StatusCode/100 == 2 }
+
+// endToEnd is what of `h` is for more than the connection it came on, and
+// without the length of a body that is not the one sent on.
+func endToEnd(h http.Header) http.Header {
+	out := h.Clone()
+	for _, v := range h.Values("Connection") {
+		for name := range strings.SplitSeq(v, ",") {
+			out.Del(strings.TrimSpace(name))
+		}
+	}
+	for _, name := range []string{
+		"Connection", "Proxy-Connection", "Keep-Alive", "Proxy-Authenticate", "Proxy-Authorization",
+		"Te", "Trailer", "Transfer-Encoding", "Upgrade", "Content-Length",
+	} {
+		out.Del(name)
+	}
+
+	return out
+}

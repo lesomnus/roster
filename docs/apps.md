@@ -1239,6 +1239,11 @@ each field it reads is held to the field of that name in roster's descriptors
 (`TestEachFieldATokenCheckReadsIsAFieldOfRosters`). An app's tests run it against roster
 itself: `rostertest.External.Connect` is the address.
 
+**An app with no sign-in of its own, behind a reverse proxy**, checks nothing
+itself: `door`, the package, is this check as what the proxy's forward-auth asks,
+with a key's scope saying at which hosts it is good, and a refusal that says how
+to get one. `door/door.go` says what the proxy must be told.
+
 ### A key that reaches some of the app's rows
 
 A method says *which calls*; what a hosting service's access token also says
