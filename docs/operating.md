@@ -909,11 +909,13 @@ door:                                     # what a reverse proxy's forward-auth 
   #   sign_in: https://auth.example.com/oauth2/start?rd={url}
 ```
 
-**An address carries no credential.** `login.hydra.admin`, `login.base` and
-`account.base` are printed by `roster config` as the file writes them and logged
-where the app starts, so one written with anything between `://` and `@` is
-refused at start, by its key and without the address. A proxy in front of
-Hydra's admin API that wants a credential is given it in `login.hydra.header`,
+**An address carries no credential.** `login.hydra.admin`, `login.base`,
+`account.base`, and the door's `door.connect`, `door.account`,
+`door.browser.auth` and `door.browser.sign_in` are printed by `roster config` as
+the file writes them and logged where the app starts, so one written with
+anything between `://` and `@` is refused at start, by its key and without the
+address. A proxy in front of Hydra's admin API that wants a credential is given
+it in `login.hydra.header`,
 `Name: value`, whose values `roster config` never prints.
 
 **A tenant's new name is a callback at the issuer** where `login.callbacks`

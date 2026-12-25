@@ -583,6 +583,19 @@ func (c DoorConfig) Meant() error {
 
 // Build is the door the block says, which has asked nobody anything.
 func (c DoorConfig) Build(log *slog.Logger) (*door.Door, error) {
+	// `door.New` refuses one in Account itself; asked here as well, so that the
+	// four are refused in the same words.
+	for _, v := range []struct{ key, address string }{
+		{doorKeys["At"], c.Connect},
+		{doorKeys["Account"], c.Account},
+		{doorKeys["Browser.Auth"], c.Browser.Auth},
+		{"door.browser.sign_in", c.Browser.SignIn},
+	} {
+		if err := noCredential(v.key, v.address); err != nil {
+			return nil, err
+		}
+	}
+
 	key, err := c.Key.Value()
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", doorKeys["Key"], err)

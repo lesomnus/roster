@@ -1232,15 +1232,29 @@ func severalOverSqlite(c Config) error {
 // no scheme of the web's or no host: `hydra:4445` was taken, logged, and
 // failed at the first call. Empty is left to whatever reads it.
 //
-// And one that carries a credential between `://` and `@`. An address is
-// printed by `roster config` as the file writes it and logged where an app
-// starts, so it is no place for one; a credential for Hydra's admin API goes
-// in `login.hydra.header`, whose values are never printed. The address is not
-// said back.
+// And one that carries a credential ([noCredential]); a credential for Hydra's
+// admin API goes in `login.hydra.header`, whose values are never printed.
 func webOrigin(key, v string) error {
 	if v == "" {
 		return nil
 	}
+	if err := noCredential(key, v); err != nil {
+		return fmt.Errorf("%w; a credential for Hydra's admin API goes in login.hydra.header, "+
+			"whose values are never printed", err)
+	}
+	u, err := url.Parse(v)
+	if err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" {
+		return nil
+	}
+
+	return fmt.Errorf("%s: %q is no URL with a scheme of http or https and a host, as https://login.example.com", key, v)
+}
+
+// noCredential refuses an address that carries a credential between `://` and
+// `@`, a name alone among them. An address is printed by `roster config` as the
+// file writes it and logged where an app starts, so it is no place for one. The
+// address is not said back.
+func noCredential(key, v string) error {
 	authority := v
 	if _, rest, ok := strings.Cut(v, "://"); ok {
 		authority = rest
@@ -1250,15 +1264,10 @@ func webOrigin(key, v string) error {
 	}
 	if strings.Contains(authority, "@") {
 		return fmt.Errorf("%s: the address carries a credential before its host, and an address is printed and logged "+
-			"as it is written. write it without one; a credential for Hydra's admin API goes in login.hydra.header, "+
-			"whose values are never printed", key)
-	}
-	u, err := url.Parse(v)
-	if err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" {
-		return nil
+			"as it is written. write it without one", key)
 	}
 
-	return fmt.Errorf("%s: %q is no URL with a scheme of http or https and a host, as https://login.example.com", key, v)
+	return nil
 }
 
 // dirThere refuses a page's directory that is not there: it started, and

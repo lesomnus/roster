@@ -141,6 +141,9 @@ func TestADoorsBlockThatMakesNoDoorIsRefusedInItsOwnWords(t *testing.T) {
 	tenants := aDoorBlock(t)
 	tenants.Key, tenants.Tenant = tokenOf(t, "rt_x"), ""
 	require.NoError(t, tenants.Meant(), "a tenant's own key says its tenant")
+	mailed := aDoorBlock(t)
+	mailed.Browser = cmd.DoorBrowser{Auth: "http://oauth2-proxy:4180", SignIn: "https://auth.example.com/start?as=kim@example.com&rd={url}"}
+	require.NoError(t, mailed.Meant(), "an @ after the host is no credential")
 
 	for _, tc := range []struct {
 		name string
@@ -162,6 +165,17 @@ func TestADoorsBlockThatMakesNoDoorIsRefusedInItsOwnWords(t *testing.T) {
 		{"Authorization", func(c *cmd.DoorConfig) { c.Headers = map[string]string{"authorization": "id"} }, []string{"door.headers", "Authorization"}},
 		{"a word there is not", func(c *cmd.DoorConfig) { c.Headers = map[string]string{"X-Who": "alias"} }, []string{"door.headers.X-Who", `"alias"`, "there is one: id"}},
 		{"a sign-in proxy that is no URL", func(c *cmd.DoorConfig) { c.Browser.Auth = "oauth2-proxy" }, []string{"door.browser.auth"}},
+		{"a roster with a password", func(c *cmd.DoorConfig) { c.Connect = "http://kim:hunter2@roster:8080" }, []string{"door.connect", "carries a credential"}},
+		{"a roster with a user", func(c *cmd.DoorConfig) { c.Connect = "http://hunter2@roster:8080" }, []string{"door.connect", "carries a credential"}},
+		{"an account with a password", func(c *cmd.DoorConfig) { c.Account = "https://kim:hunter2@account.example.com" }, []string{"door.account", "carries a credential"}},
+		{"a sign-in proxy with a password", func(c *cmd.DoorConfig) { c.Browser.Auth = "http://kim:hunter2@oauth2-proxy:4180/oauth2/auth" }, []string{"door.browser.auth", "carries a credential"}},
+		{"a sign-in proxy with a user", func(c *cmd.DoorConfig) { c.Browser.Auth = "http://hunter2@oauth2-proxy:4180" }, []string{"door.browser.auth", "carries a credential"}},
+		{"where to sign in with a password", func(c *cmd.DoorConfig) {
+			c.Browser = cmd.DoorBrowser{Auth: "http://oauth2-proxy:4180", SignIn: "https://kim:hunter2@auth.example.com/start?rd={url}"}
+		}, []string{"door.browser.sign_in", "carries a credential"}},
+		{"where to sign in with a user", func(c *cmd.DoorConfig) {
+			c.Browser = cmd.DoorBrowser{Auth: "http://oauth2-proxy:4180", SignIn: "https://hunter2@auth.example.com"}
+		}, []string{"door.browser.sign_in", "carries a credential"}},
 		{"where to sign in and nobody to ask", func(c *cmd.DoorConfig) { c.Browser.SignIn = "https://auth.example.com" }, []string{"door.browser.auth", "door.browser.sign_in"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -174,7 +188,7 @@ func TestADoorsBlockThatMakesNoDoorIsRefusedInItsOwnWords(t *testing.T) {
 			for _, v := range tc.says {
 				x.Contains(err.Error(), v)
 			}
-			x.NotContains(err.Error(), "hunter2", "the key was said back")
+			x.NotContains(err.Error(), "hunter2", "a credential was said back")
 		})
 	}
 
