@@ -576,7 +576,8 @@ a browser holds and `auth` reads credentials rather than making them.
   and what the stream cannot carry
 - `docs/apps.md` — the shapes an app takes beside roster, `reach/`, the package
   that asks what somebody may call, `bearer/`, which checks a token an app is
-  handed over HTTP on the standard library alone, `relay/`, which answers the keys
+  handed over HTTP on the standard library alone, `door/`, which is that check
+  asked by a reverse proxy for an app with no sign-in of its own, `relay/`, which answers the keys
   somebody has for an app, and who they are, to the app's own page, and the roles an app ships and
   widens
 - `docs/README.md` — the map of all of it, by the question each page answers

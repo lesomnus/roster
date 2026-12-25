@@ -1,0 +1,425 @@
+// Package door is what a reverse proxy's forward-auth asks about each request,
+// for an app with no sign-in of its own: whether the request carries a key of
+// somebody's that is good at the host it was made to, and what one is told that
+// carries none.
+//
+// Such an app sits behind a proxy that asks a sign-in proxy whether a browser's
+// cookie is somebody's, and reads who is calling from the headers that are
+// stamped. That knows a cookie and nothing else: a script, or an agent working
+// for somebody, was answered a redirect to a page it cannot use. The door is
+// asked in the sign-in proxy's place. A person's key for it (`ApiKey.app`, the
+// door's holder at roster) is taken from anybody, and a browser is passed on to
+// the forward-auth that was there before.
+//
+//	the request                                  the door answers
+//	a key, at a host its scope names             200, and who the person is ([Config.Headers])
+//	a key that is none, ended, or has no end     401, and how to get one
+//	a key whose scope is not one read here       403, and how to get one
+//	a key at another host                        403, and how to get one
+//	a key that only reads, and a write           403, and how to get one
+//	a key, and roster cannot be asked            503
+//	no key, from a browser                       what [Browser] says
+//	no key, from anything else                   401, and how to get one
+//	a request that says no host or no method,
+//	or a host no scope can name                  500
+//
+// # It is `bearer`, and four things beside
+//
+// Whose a key is, its scope and its end are [bearer.Callers.Key]'s, asked of
+// roster as the door and kept [bearer.Ttl], a refusal as much as an answer, so
+// a key ended at roster is refused here within that. What is added is where a
+// key is good ([Scope]), what the app behind is told, what a caller with no key
+// is told, and the passing on. It imports nothing else, of roster's or of
+// anybody's.
+//
+// # What the person may do is not asked
+//
+// [bearer.Caller.May] is asked of nothing. The door serves no method and
+// declares no permission, and the app behind reads none out of the key: it
+// learns whose the key is, and keeps what that person may do itself, as it does
+// for a browser. A method held to here would say nothing anybody reads.
+//
+// # A host and a method are never fallen back for
+//
+// They are read from `X-Forwarded-Host` and `X-Forwarded-Method` and from
+// nowhere else. A forward-auth request is the proxy's own: a `GET`, to the
+// door's address, whatever was asked of the site. Fallen back to, that `GET`
+// would let a key that only reads through for a write. So a request that does
+// not say both is a proxy set up wrongly, and is answered so.
+//
+// # Nor is a host no key can be for answered about
+//
+// A scope names a host by its labels, of small letters, digits and `-`
+// ([ParseScope]): `localhost` and `a.example.com`, and not an address in
+// brackets nor a name with an underscore; and a scope has a length, which a
+// host too long for it and `read-only` beside does not fit. A site at one of
+// those is the deployment's mistake and not the caller's, so every request there is answered
+// `500`, a browser's too, and nobody is asked anything. Answered the steps, a
+// caller would have a person approve a key that is then refused.
+//
+// # Where a key is good is not said
+//
+// A key at a host it is not for is refused, and the refusal names the host that
+// was asked and not the ones the key is for: whoever holds a key somebody lost
+// is not told where to spend it.
+//
+// # What the proxy must be told
+//
+// Two things, and none of this holds without them:
+//
+//   - `X-Forwarded-Host` and `X-Forwarded-Method` are the proxy's own words
+//     about the request, and what a client wrote in them is dropped;
+//   - **every identity header, and `Authorization`, is replaced with the door's
+//     answer**, and removed where the answer has none. So a header a client
+//     wrote is not read as the door's, and a key goes no further than the door:
+//     an app behind cannot present it at the next site.
+//
+// An app's own token, one that is not roster's, is answered back in
+// `Authorization` beside a session that is somebody's, so that it reaches the
+// app through a proxy told so.
+//
+// # What it is not
+//
+// It holds no session and reads no cookie: whose a browser's is, is said by the
+// forward-auth it passes the request on to. It reads nothing of a request but
+// its host, its method and its credential, so it has no rules by path; a site
+// that lets a key do less than its person may says so itself. It answers no
+// OAuth discovery: what to do next is in the refusal, for somebody who was told
+// nothing beforehand. And it begins no sign-in, since the account front door
+// holds a bounded number of them, and a refusal that began one would let
+// whoever scans a site fill it.
+package door
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"maps"
+	"net"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/lesomnus/roster/bearer"
+	"github.com/lesomnus/roster/rstr/wire"
+)
+
+// Life is how long the key a refusal proposes lasts, where [Config.Life] does
+// not say.
+const Life = 90 * 24 * time.Hour
+
+// Config is what a deployment says of its door.
+type Config struct {
+	// Keys reads a key: the door's callers, made with the door's own key at
+	// roster. Required.
+	Keys *bearer.Callers
+
+	// App is the door's alias at roster: what a key is for, and what the
+	// refusal writes as `app`. Required.
+	App string
+
+	// Account is the account front door as a caller reaches it, scheme and
+	// host, and a path prefix if it has one: where a terminal begins and asks.
+	// It is written out in the refusal and never called. Required.
+	Account string
+
+	// Allow is what the refusal writes as `allow`. Nil is an empty list.
+	Allow []string
+
+	// Life is how long the key the refusal proposes lasts. Zero is [Life], and
+	// less than a minute is refused.
+	Life time.Duration
+
+	// Headers is what the app behind is told of the person, by the header's
+	// name. Nil is `X-Auth-Request-User` and `X-Auth-Request-Email`, the
+	// sign-in proxy's two, both [Identifier].
+	Headers map[string]Says
+
+	// Browser is the forward-auth that was there before the door, for a
+	// request the door has no key of. The zero value is none: such a request is
+	// refused as any other.
+	Browser Browser
+
+	// Http is what asks [Browser.Auth]. Nil is a client of this package's own.
+	// Whichever it is, it follows no redirect, which is the browser's to
+	// follow, and keeps no cookie, which would be one person's sent with
+	// another's request.
+	Http *http.Client
+
+	// Now is the clock a proposed key's end is counted from. Nil is `time.Now`.
+	Now func() time.Time
+
+	// Log is where a proxy set up wrongly, and a roster or a [Browser.Auth]
+	// that cannot be asked, are said. Nil is `slog.Default()`.
+	Log *slog.Logger
+}
+
+// Browser is the forward-auth a request with no key is passed on to, where it
+// carries something a sign-in proxy can read.
+type Browser struct {
+	// Auth is the address asked: the sign-in proxy's forward-auth endpoint.
+	Auth string
+
+	// SignIn is where a request [Browser.Auth] answered 401 is sent, with
+	// `{url}` in it replaced by the address that was asked for, query-escaped.
+	// Empty is nowhere: the 401 is passed on as it is.
+	SignIn string
+}
+
+// Says is one thing a header tells the app behind of the person.
+type Says int
+
+// Identifier is the person's identifier, as the issuer's `sub` spells it.
+const Identifier Says = iota + 1
+
+// Door is the endpoint a proxy's forward-auth is pointed at.
+type Door struct {
+	keys    *bearer.Callers
+	app     string
+	account string
+	allow   []string
+	life    time.Duration
+	headers map[string]Says
+	browser Browser
+	http    *http.Client
+	now     func() time.Time
+	log     *slog.Logger
+}
+
+// New checks what a deployment said and answers with its door. It asks nobody
+// anything, so a door starts while roster is down.
+func New(c Config) (*Door, error) {
+	if c.Keys == nil {
+		return nil, errors.New("door: Keys: what reads a key, made with the door's own key at roster")
+	}
+	if c.App == "" {
+		return nil, errors.New("door: App: the door's alias at roster, which a key is for")
+	}
+	account, ok := address(c.Account)
+	if !ok || account.User != nil || account.RawQuery != "" || account.Fragment != "" {
+		return nil, errors.New("door: Account: where the account front door is reached, as http:// or https:// and a host, and a path at most")
+	}
+	if c.Life != 0 && c.Life < time.Minute {
+		return nil, errors.New("door: Life: how long a proposed key lasts, a minute at least")
+	}
+	for name, says := range c.Headers {
+		if !token(name) {
+			return nil, fmt.Errorf("door: Headers: %q is not a header's name", name)
+		}
+		if http.CanonicalHeaderKey(name) == "Authorization" {
+			return nil, errors.New("door: Headers: Authorization is a credential's, and says nothing of the person")
+		}
+		if says != Identifier {
+			return nil, fmt.Errorf("door: Headers: %s says nothing the door knows (%d)", name, says)
+		}
+	}
+	if c.Browser.Auth == "" && c.Browser.SignIn != "" {
+		return nil, errors.New("door: Browser.Auth: the forward-auth to ask, without which nobody is sent to Browser.SignIn")
+	}
+	if c.Browser.Auth != "" {
+		if _, ok := address(c.Browser.Auth); !ok {
+			return nil, errors.New("door: Browser.Auth: the forward-auth to ask, as http:// or https:// and a host")
+		}
+	}
+
+	d := &Door{
+		keys:    c.Keys,
+		app:     c.App,
+		account: strings.TrimSuffix(account.String(), "/"),
+		allow:   append([]string{}, c.Allow...),
+		life:    c.Life,
+		headers: maps.Clone(c.Headers),
+		browser: c.Browser,
+		http:    &http.Client{},
+		now:     c.Now,
+		log:     c.Log,
+	}
+	if d.life == 0 {
+		d.life = Life
+	}
+	if d.headers == nil {
+		d.headers = map[string]Says{"X-Auth-Request-User": Identifier, "X-Auth-Request-Email": Identifier}
+	}
+	if c.Http != nil {
+		*d.http = *c.Http
+	}
+	d.http.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	d.http.Jar = nil
+	if d.now == nil {
+		d.now = time.Now
+	}
+	if d.log == nil {
+		d.log = slog.Default()
+	}
+
+	return d, nil
+}
+
+func address(v string) (*url.URL, bool) {
+	u, err := url.Parse(v)
+
+	return u, err == nil && u.Host != "" && (u.Scheme == "http" || u.Scheme == "https")
+}
+
+// token says whether `v` is what HTTP calls one, which a header's name is.
+func token(v string) bool {
+	return v != "" && !strings.ContainsFunc(v, func(c rune) bool {
+		return !('a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9' || strings.ContainsRune("!#$%&'*+-.^_`|~", c))
+	})
+}
+
+// asked is the request a forward-auth asks about.
+type asked struct {
+	host    string // as a scope names one
+	method  string
+	address string // whole, as it was asked for
+}
+
+// The two mistakes of whoever set the door up, as whoever meets one is told.
+var (
+	errUnsaid = errors.New("this door is asked by a reverse proxy's forward-auth, which says the one host and the method it asks about in X-Forwarded-Host and X-Forwarded-Method, and this request does not say both")
+
+	errUnnamed = errors.New("this door was asked about a host no key can be for: a host is spelled with the letters a to z, digits and `-`, in labels joined by `.`, and is short enough for a key's scope to hold")
+)
+
+// about reads what the proxy says of the request, or which mistake it is that
+// it cannot. A header said twice is not one answer, and which of the two is the
+// proxy's cannot be told.
+func about(h http.Header) (asked, error) {
+	hosts, methods := h.Values("X-Forwarded-Host"), h.Values("X-Forwarded-Method")
+	if len(hosts) != 1 || len(methods) != 1 || methods[0] == "" {
+		return asked{}, errUnsaid
+	}
+	if strings.ContainsFunc(hosts[0], func(c rune) bool { return c == ',' || unicode.IsSpace(c) }) {
+		return asked{}, errUnsaid
+	}
+	host := hostname(hosts[0])
+	if host == "" {
+		return asked{}, errUnsaid
+	}
+	// `read-only` is in a scope the other word, and no host.
+	if !isHost(host) || host == readOnly || len(proposed(host)) > maxScope {
+		return asked{}, errUnnamed
+	}
+
+	proto, uri := h.Get("X-Forwarded-Proto"), h.Get("X-Forwarded-Uri")
+	if proto == "" {
+		proto = "https"
+	}
+	if !strings.HasPrefix(uri, "/") {
+		uri = "/" + uri
+	}
+
+	return asked{host: host, method: methods[0], address: proto + "://" + hosts[0] + uri}, nil
+}
+
+// hostname is a host as one is compared: lowered, with no port and without the
+// dot a whole name may end in.
+func hostname(v string) string {
+	v = strings.ToLower(v)
+	if h, _, err := net.SplitHostPort(v); err == nil {
+		v = h
+	}
+
+	return strings.TrimSuffix(v, ".")
+}
+
+// credential is the person's key a request carries, or none, and whether it
+// carries a credential of roster's at all, which is handed on to nobody.
+//
+// A key is read as `Bearer` and the token, and in no other way. One written
+// under another scheme or under none is not taken, and is roster's all the
+// same: whoever wrote it so meant it for the door, and not for the app behind.
+func credential(h http.Header) (key string, rosters bool) {
+	for _, v := range h.Values("Authorization") {
+		words := strings.FieldsFunc(v, func(c rune) bool { return c == ' ' || c == '\t' })
+		if !slices.ContainsFunc(words, ofRosters) {
+			continue
+		}
+		rosters = true
+		if key == "" && len(words) == 2 && strings.EqualFold(words[0], "Bearer") && strings.HasPrefix(words[1], wire.PrefixTenant) {
+			key = words[1]
+		}
+	}
+
+	return key, rosters
+}
+
+func ofRosters(v string) bool {
+	return strings.HasPrefix(v, wire.PrefixTenant) || strings.HasPrefix(v, wire.PrefixDeployment) || strings.HasPrefix(v, wire.PrefixDelegation)
+}
+
+// ServeHTTP answers one asking of the proxy's. The path and the method it was
+// asked with are the proxy's own and are not read.
+func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	a, err := about(r.Header)
+	if err != nil {
+		d.log.WarnContext(r.Context(), "the door cannot answer about a request", slog.Any("error", err), slog.Any("host", r.Header.Values("X-Forwarded-Host")))
+		say(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	key, rosters := credential(r.Header)
+	switch {
+	case key != "":
+		d.key(w, r, a, key)
+	case d.browser.Auth != "" && browses(r.Header):
+		d.pass(w, r, a, rosters)
+	default:
+		d.refuse(w, http.StatusUnauthorized, a, "no key was sent")
+	}
+}
+
+// key answers a request that carries a person's key.
+func (d *Door) key(w http.ResponseWriter, r *http.Request, a asked, key string) {
+	who, err := d.keys.Key(r.Context(), key)
+	if errors.Is(err, bearer.ErrRefused) {
+		d.refuse(w, http.StatusUnauthorized, a, "the key is refused: it was never one, has ended, or is for something else")
+		return
+	}
+	if err != nil {
+		if errors.Is(err, bearer.ErrUnreachable) {
+			d.log.WarnContext(r.Context(), "roster could not be asked about a key", slog.Any("error", err))
+		}
+		later(w, "roster cannot be asked just now")
+		return
+	}
+	if who.Expires.IsZero() {
+		d.refuse(w, http.StatusUnauthorized, a, "a key with no end is not taken here")
+		return
+	}
+
+	scope, err := ParseScope(who.Scope)
+	switch {
+	case err != nil:
+		d.refuse(w, http.StatusForbidden, a, "the key's scope is not one this door reads")
+	case !scope.Covers(a.host):
+		d.refuse(w, http.StatusForbidden, a, "this key is not for "+a.host)
+	case scope.ReadOnly() && !slices.Contains([]string{http.MethodGet, http.MethodHead, http.MethodOptions}, a.method):
+		d.refuse(w, http.StatusForbidden, a, "this key only reads, and this was a "+a.method)
+	default:
+		for name := range d.headers {
+			w.Header().Set(name, who.Holder) // [Identifier], the one thing a header says
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusOK)
+	}
+}
+
+// say is an answer of the door's own that is one sentence.
+func say(w http.ResponseWriter, status int, words string) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_, _ = fmt.Fprintln(w, words)
+}
+
+// later is somebody who has to be asked and cannot be: nobody is let in, and
+// nothing is said of the credential, which may be good.
+func later(w http.ResponseWriter, words string) {
+	w.Header().Set("Retry-After", "5")
+	say(w, http.StatusServiceUnavailable, words)
+}
