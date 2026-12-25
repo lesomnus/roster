@@ -1,0 +1,274 @@
+#!/bin/sh
+# The page behind a proxy again, and a **script** in front of it with a key: the
+# door asked by a real reverse proxy.
+#
+# `door/`'s own tests play the proxy: they write `X-Forwarded-Host` by hand and
+# read the door's answer themselves. None of the door holds unless the proxy
+# does five things no test of ours can see it do -- says those headers itself
+# whatever a client wrote in them, replaces every identity header and
+# `Authorization` with the door's answer, removes the ones the answer has none
+# of, drops the headers an app server may read as one of those, and hands a
+# refusal to the caller as it was written. So here is Traefik,
+# asking the door about each request to a page that answers with the headers it
+# was sent, which is how the walk reads what reached the app behind.
+#
+# Run through `scripts/hydra.sh`, from inside the compose network.
+# `docs/relying-party.md`, § *`door`: the same page, and a script with a key*,
+# is what each step is for.
+set -eu
+
+# What every call here is willing to wait for, in one place; see `docker/dial.sh`.
+. "$(dirname "$0")/dial.sh"
+
+: "${ISSUER:=http://hydra.test:4444}"
+: "${LOGIN:=http://login.test:8091}"
+: "${ACCOUNT:=http://account.test:8090}"
+: "${PROXY:=http://behind.test:4180}"
+# The two sites, both one page behind one proxy: two names, so that a key for
+# one is seen refused at the other.
+: "${WIKI:=http://wiki.behind.test:8000}"
+: "${NOTES:=http://notes.behind.test:8000}"
+# The door itself, asked once, to hold what the proxy hands on against it. In a
+# deployment nothing but the proxy reaches it.
+: "${DOOR:=http://door:4181}"
+: "${SEED_USER:=erin}"
+: "${SEED_PASSWORD:=correct horse battery staple}"
+# How long the door keeps an answer (`bearer.Ttl`), in seconds, and a few more.
+: "${KEPT:=35}"
+
+jar=$(mktemp)
+page=$(mktemp)
+head=$(mktemp)
+own=$(mktemp)
+trap 'rm -f "${jar}" "${page}" "${head}" "${own}"' EXIT
+
+wiki=${WIKI#*://}
+wiki=${wiki%:*}
+notes=${NOTES#*://}
+notes=${notes%:*}
+
+# A browser, which has a jar, and a script, which has none.
+c() { curl -sS ${DIAL} -c "${jar}" -b "${jar}" "$@"; }
+# ask URL [curl's options]: as a script does. The status in `got`, the answer's
+# headers in `head`, its body in `page`.
+ask() { got=$(curl -sS ${DIAL} -o "${page}" -D "${head}" -w '%{http_code}' "$@"); }
+loc() { tr -d '\r' | awk '/^[Ll]ocation:/{print $2}'; }
+code() { tr -d '\r' | awk '/^HTTP/{print $2; exit}'; }
+# Only the hosts move, as in `docker/behind.sh`: the account front door writes
+# the address a person is shown under the name a browser on the host uses.
+fix() { sed "s|http://localhost:8091|${LOGIN}|; s|http://localhost:4444|${ISSUER}|; s|http://localhost:8090|${ACCOUNT}|"; }
+json() { sed -n "s/.*\"$1\": *\"\([^\"]*\)\".*/\1/p" | head -n 1; }
+die() { echo "door: $*" >&2; exit 1; }
+step() { printf '%-38s %s\n' "$1" "$2"; }
+# answered NAME: what the answer's header NAME says. saw NAME: what the app
+# behind was sent in it; the page writes one header a line.
+answered() { tr -d '\r' <"${head}" | awk -v n="$1" 'BEGIN { n = tolower(n) ":" } tolower($1) == n { sub(/^[^ ]* /, ""); print }'; }
+saw() { tr -d '\r' <"${page}" | awk -v n="$1" 'BEGIN { n = tolower(n) ":" } tolower($1) == n { sub(/^[^ ]* /, ""); print }'; }
+# told STATUS: the answer is that refusal, and the door's own JSON.
+told() {
+	[ "${got}" = "$1" ] || die "$2: answered ${got} where $1 was asked for: $(cat "${page}")"
+	[ "$(answered content-type)" = "application/json" ] || die "$2: the refusal is $(answered content-type) and not the door's JSON"
+	grep -q '"sign_in": {' "${page}" || die "$2: the refusal does not say how to get a key: $(cat "${page}")"
+}
+
+i=0
+until why=$(curl -sS ${PROBE} -o /dev/null "${ACCOUNT}/providers" 2>&1); do
+	i=$((i + 1))
+	[ "${i}" -lt 60 ] || die "the account front door never answered: ${why}"
+	sleep 1
+done
+# The proxy answers before its routes are read (404) and before the door is up
+# (500), so what is waited for is the door's own refusal.
+i=0
+until got=$(curl -sS ${PROBE} -o /dev/null -w '%{http_code}' "${WIKI}/" 2>/dev/null) && [ "${got}" = "401" ]; do
+	i=$((i + 1))
+	[ "${i}" -lt 60 ] || die "the proxy never handed on a refusal of the door's: ${got:-nothing}"
+	sleep 1
+done
+
+# 1. A script with no key, through the proxy: curl sends `Accept: */*`, no
+#    cookie and no `Sec-Fetch-Mode`.
+ask "${WIKI}/"
+told 401 "a script with no key"
+[ "$(answered www-authenticate)" = "Bearer" ] || die "a script with no key was not asked for a Bearer: $(cat "${head}")"
+# Whole: the door asked beside the proxy says the same, but for the six digits a
+# key's name ends in and the moment its end is counted from, which are new in
+# every refusal.
+fresh() { sed 's/\("name": "[^"]*-\)[0-9a-f]\{6\}"/\1"/; s/\("date_expired": "\)[^"]*"/\1"/'; }
+curl -sS ${DIAL} -o "${own}" -H "X-Forwarded-Host: ${wiki}" -H 'X-Forwarded-Method: GET' "${DOOR}/"
+[ "$(fresh <"${page}")" = "$(fresh <"${own}")" ] || die "what the proxy hands on is not what the door said: $(cat "${page}") -- and the door: $(cat "${own}")"
+
+# part NAME: the request the refusal writes under `sign_in`, its lines alone.
+part() { awk -v n="    \"$1\": {" '$0 == n { on = 1; next } on && /^    }/ { exit } on' "${page}"; }
+# body: of that, the JSON to send, as it was written.
+body() { awk '/^      "json": \{/ { print "{"; on = 1; next } on && /^      \}/ { print "}"; exit } on'; }
+begin_at=$(part begin | json url)
+begin=$(part begin | body)
+poll_at=$(part poll | json url)
+poll=$(part poll | body)
+[ "${begin_at}" = "${ACCOUNT}/device/begin" ] || die "the refusal begins at ${begin_at:-nowhere}, which is not the account front door's"
+scope=$(printf '%s' "${begin}" | json scope)
+[ "${scope}" = "${wiki} read-only" ] || die "the refusal proposes the scope '${scope}'"
+step "a script with no key" "${got}, and how to get one"
+
+# 2. What it says to do, sent as it is written.
+begun=$(curl -sS ${DIAL} -X "$(part begin | json method)" -H 'content-type: application/json' -d "${begin}" "${begin_at}")
+device_code=$(printf '%s' "${begun}" | json device_code)
+user_code=$(printf '%s' "${begun}" | json user_code)
+show=$(printf '%s' "${begun}" | json verification_uri_complete | fix)
+interval=$(printf '%s' "${begun}" | sed -n 's/.*"interval":\([0-9]*\).*/\1/p')
+[ -n "${device_code}" ] && [ -n "${user_code}" ] && [ -n "${interval}" ] || die "the account front door did not begin: ${begun}"
+poll_by=$(part poll | json method)
+poll=$(printf '%s' "${poll}" | sed "s|<device_code, from what begin answered>|${device_code}|")
+polled() { curl -sS ${DIAL} -X "${poll_by}" -H 'content-type: application/json' -d "${poll}" "${poll_at}"; }
+said=$(polled)
+[ "$(printf '%s' "${said}" | json error)" = "authorization_pending" ] || die "a poll before anybody said yes answered: ${said}"
+step "it begins, as it was told to" "${user_code}, authorization_pending"
+
+# The person, in a browser: the address they are shown, the password, and the
+# yes. What the page asks and answers is the account app's own two endpoints.
+l=$(c -o /dev/null -D - "${show}" | loc)
+case "${l}" in
+*"user_code=${user_code}"*) ;;
+*) die "the address a person is shown does not lead to the code: ${l:-(no Location)}" ;;
+esac
+got=$(c -o /dev/null -w '%{http_code}' -X POST "${ACCOUNT}/session" -H 'content-type: application/json' \
+	-d "$(printf '{"alias":"%s","password":"%s"}' "${SEED_USER}" "${SEED_PASSWORD}")")
+[ "${got}" = "204" ] || die "${SEED_USER} could not sign in at the account front door (${got})"
+said=$(c "${ACCOUNT}/device/pending?user_code=${user_code}")
+[ "$(printf '%s' "${said}" | json scope)" = "${scope}" ] || die "the person is not shown where the key is good: ${said}"
+said=$(c -w '\n%{http_code}' -X POST "${ACCOUNT}/device/approve" -H 'content-type: application/json' \
+	-d "$(printf '{"user_code":"%s"}' "${user_code}")")
+[ "$(printf '%s' "${said}" | tail -n 1)" = "200" ] || die "the yes was not taken: ${said}"
+step "${SEED_USER} says yes at the front door" "to ${scope}"
+
+i=0
+key=
+until [ -n "${key}" ]; do
+	said=$(polled)
+	key=$(printf '%s' "${said}" | json token)
+	[ -n "${key}" ] && break
+	i=$((i + 1))
+	[ "${i}" -lt 6 ] || die "the poll never answered a key: ${said}"
+	sleep "${interval}"
+done
+case "${key}" in rt_*) ;; *) die "what the poll answered is no key of a person's" ;; esac
+step "  and the poll answers a key" "rt_…"
+
+# 3. The key passes, as its person, and goes no further than the door.
+bearer="Authorization: Bearer ${key}"
+ask "${WIKI}/" -H "${bearer}"
+[ "${got}" = "200" ] || die "the key did not pass (${got}): $(cat "${page}")"
+sub=$(saw x-auth-request-user)
+[ -n "${sub}" ] || die "the app behind is not told who it is: $(cat "${page}")"
+[ "$(saw x-auth-request-email)" = "${sub}" ] || die "the app behind is told two things of one person: $(cat "${page}")"
+if [ -n "${EXPECT_SUB:-}" ] && [ "${sub}" != "${EXPECT_SUB}" ]; then
+	die "the app behind is told ${sub}, and ${SEED_USER} is ${EXPECT_SUB}"
+fi
+[ -z "$(saw authorization)" ] || die "the key reached the app behind"
+step "the key, at ${wiki}" "${got}, as ${sub}"
+
+# 4. What a client writes in an identity header is not read as the door's. The
+#    last four are other headers to the proxy, and to some app servers they are
+#    the identity headers: they are not in the proxy's list, and never arrive.
+ask "${WIKI}/" -H "${bearer}" \
+	-H 'X-Auth-Request-User: somebody-else' -H 'X-Auth-Request-Groups: admins' \
+	-H 'X-Forwarded-User: somebody-else' \
+	-H 'X_Auth_Request_Email: somebody-else' -H 'X-Auth-Request_User: somebody-else' \
+	-H 'X_Forwarded_User: somebody-else' -H 'X.Auth.Request.User: somebody-else'
+[ "${got}" = "200" ] || die "the key with a client's own identity headers did not pass (${got})"
+[ "$(saw x-auth-request-user)" = "${sub}" ] || die "a client said who it is, and the app behind was told so: $(saw x-auth-request-user)"
+for name in X-Auth-Request-Groups X-Forwarded-User X_Auth_Request_Email X-Auth-Request_User X_Forwarded_User X.Auth.Request.User; do
+	[ -z "$(saw "${name}")" ] || die "a client's ${name} reached the app behind: $(saw "${name}")"
+done
+grep -q 'somebody-else\|admins' "${page}" && die "what a client wrote reached the app behind: $(cat "${page}")"
+step "  with headers a client wrote" "none of them reached it"
+
+# 5. A key that only reads, and a write. The second is a client saying that it
+#    reads, in the header the proxy says it in; the proxy's entry point believes
+#    such headers, so it is the forward-auth not trusting them that is held here.
+ask "${WIKI}/" -X POST -H "${bearer}"
+told 403 "a write by a key that only reads"
+ask "${WIKI}/" -X POST -H "${bearer}" -H 'X-Forwarded-Method: GET' -H "X-Forwarded-Host: ${wiki}"
+told 403 "a write that says it is a GET"
+step "  and a write" "${got}, whatever it says it is"
+
+# 6. A key at the other host, and a client saying that it is at the first.
+ask "${NOTES}/" -H "${bearer}"
+told 403 "a key at another host"
+grep -qF "${wiki}" "${page}" && die "whoever holds a key is told where it is good: $(cat "${page}")"
+ask "${NOTES}/" -H "${bearer}" -H "X-Forwarded-Host: ${wiki}"
+told 403 "a key at another host that says it is at its own"
+step "  and at ${notes}" "${got}, whatever it says it is at"
+
+# 7. A browser with no session, which the door sends to sign in: the redirect is
+#    the door's, since nothing on the route makes one. From the sign-in proxy on
+#    it is `docker/behind.sh`'s walk, in a browser of its own.
+: >"${jar}"
+at="${WIKI}/a/page?of=two&parts=1"
+answer=$(c -o /dev/null -D - -H 'Accept: text/html' "${at}")
+[ "$(printf '%s' "${answer}" | code)" = "302" ] || die "a browser with no session was answered $(printf '%s' "${answer}" | code)"
+l=$(printf '%s' "${answer}" | loc)
+want="${PROXY}/oauth2/start?rd=$(printf '%s' "${at}" | sed 's|:|%3A|g; s|/|%2F|g; s|?|%3F|g; s|=|%3D|g; s|&|%26|g')"
+[ "${l}" = "${want}" ] || die "a browser with no session was sent to ${l:-(nowhere)} and not to ${want}"
+step "a browser with no session" "302 -> the sign-in proxy"
+
+l=$(c -o /dev/null -D - "${l}" | loc | fix)
+l=$(c -o /dev/null -D - "${l}" | loc | fix)
+challenge=$(printf '%s' "${l}" | sed -n 's/.*login_challenge=//p')
+[ -n "${challenge}" ] || die "hydra raised no login challenge: ${l}"
+got=$(c -o /dev/null -w '%{http_code}' -X POST "${LOGIN}/session?login_challenge=${challenge}" \
+	-H 'content-type: application/json' \
+	-d "$(printf '{"alias":"%s","password":"%s"}' "${SEED_USER}" "${SEED_PASSWORD}")")
+[ "${got}" = "204" ] || die "${SEED_USER} could not sign in at the issuer (${got})"
+to=$(c -X POST "${LOGIN}/accept?login_challenge=${challenge}" | json redirect_to | sed 's|\\u0026|\&|g' | fix)
+l=$(c -o /dev/null -D - "${to}" | loc | fix)
+l=$(c -o /dev/null -D - "${l}" | loc | fix)
+l=$(c -o /dev/null -D - "${l}" | loc)
+case "${l}" in
+"${PROXY}/oauth2/callback"*) ;;
+*) die "the issuer did not send the browser back to the sign-in proxy: ${l:-(nowhere)}" ;;
+esac
+l=$(c -o /dev/null -D - "${l}" | loc)
+[ "${l}" = "${at}" ] || die "a browser that signed in was sent to ${l:-(nowhere)}, and asked for ${at}"
+got=$(c -o "${page}" -w '%{http_code}' -H 'Accept: text/html' "${l}")
+[ "${got}" = "200" ] || die "the page did not open for a browser that signed in (${got})"
+[ "$(saw x-auth-request-user)" = "${sub}" ] || die "a key and a cookie of ${SEED_USER}'s are two people to the app behind: ${sub}, and $(saw x-auth-request-user)"
+step "  signs in, and is back where it was" "${got}, as the key was"
+
+# 8. A token of the app's own beside the session, and one of roster's, which is
+#    for nobody behind the door: a deployment's key, and it need not be a real one.
+c -o "${page}" -H 'Authorization: Bearer something-of-the-apps-own' "${WIKI}/"
+[ "$(saw authorization)" = "Bearer something-of-the-apps-own" ] || die "the app's own token did not reach it: $(cat "${page}")"
+[ "$(saw x-auth-request-user)" = "${sub}" ] || die "the app's own token changed who the session is: $(cat "${page}")"
+got=$(c -o "${page}" -w '%{http_code}' -H 'Authorization: Bearer rk_somebody-pasted-this' "${WIKI}/")
+[ "${got}" = "200" ] || die "a deployment's key beside a session was answered ${got}"
+[ -z "$(saw authorization)" ] || die "a deployment's key reached the app behind"
+[ "$(saw x-auth-request-user)" = "${sub}" ] || die "a deployment's key changed who the session is: $(cat "${page}")"
+step "a session, and the app's own token" "it reaches the app; a key of roster's does not"
+
+# 9. The key ended by its person, by the account page's own calls, and refused
+#    within what the door keeps of it.
+: >"${jar}"
+got=$(c -o /dev/null -w '%{http_code}' -X POST "${ACCOUNT}/session" -H 'content-type: application/json' \
+	-d "$(printf '{"alias":"%s","password":"%s"}' "${SEED_USER}" "${SEED_PASSWORD}")")
+[ "${got}" = "204" ] || die "${SEED_USER} could not sign in at the account front door again (${got})"
+rpc() { c -w '\n%{http_code}' -X POST "${ACCOUNT}/roster.ApiKeyService/$1" -H 'content-type: application/json' -H 'connect-protocol-version: 1' -d "$2"; }
+name=$(printf '%s' "${begin}" | json name)
+keys=$(rpc List '{}')
+# Each key is an object of its own that begins with its identifier.
+id=$(printf '%s' "${keys}" | sed 's/{"id":"\([^"]*\)","holder"/\n\1 /g' | awk -v n="\"alias\":\"${name}\"" 'index($0, n) { print $1 }')
+[ -n "${id}" ] || die "the key is not among ${SEED_USER}'s own: ${keys}"
+said=$(rpc Erase "$(printf '{"id":"%s"}' "${id}")")
+[ "$(printf '%s' "${said}" | tail -n 1)" = "200" ] || die "${SEED_USER} could not end the key: ${said}"
+since=$(date +%s)
+ask "${WIKI}/" -H "${bearer}"
+until [ "${got}" = "401" ]; do
+	[ "$(($(date +%s) - since))" -le "${KEPT}" ] || die "a key ended ${KEPT}s ago still passes (${got})"
+	sleep 1
+	ask "${WIKI}/" -H "${bearer}"
+done
+told 401 "a key that was ended"
+step "${SEED_USER} ends the key" "${got}, $(($(date +%s) - since))s later"
+
+echo "door: ok"

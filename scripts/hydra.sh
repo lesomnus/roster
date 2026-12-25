@@ -257,6 +257,16 @@ echo "== and the same issuer, seen by somebody else's relying party"
 docker compose up -d --no-deps --wait behind >/dev/null
 docker compose run --rm --no-deps --entrypoint /usr/local/bin/behind.sh login "$@"
 
+# And the same proxy asked by another: a reverse proxy whose forward-auth is the
+# door, in front of a page, for a script with a key and a browser with a cookie
+# (`docker/door.sh`). The account app is what a script is sent to for its key,
+# and nothing before this needed it.
+echo
+echo "== and a script with a key, through a reverse proxy that asks the door"
+docker compose up -d --no-deps account door page gate >/dev/null
+docker compose run --rm --no-deps --entrypoint /usr/local/bin/door.sh \
+	-e "EXPECT_SUB=${sub}" login "$@"
+
 # And the other one, which fails differently: an app that holds the token and
 # builds its own URLs. What `flow.sh` cannot check is exactly those, because it
 # builds them itself out of what it registered the client with.

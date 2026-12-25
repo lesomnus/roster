@@ -59,7 +59,8 @@ printf '%s' "${SEED_PASSWORD}" | roster --as "${SEED_OPERATOR}" vouch set --pass
 #	${PUBLIC_HOST}   the user console, the account app, a browser
 #	behind.test      `oauth2-proxy`, inside the compose network
 #	product.test     the relying party that is the app itself
-for h in "${PUBLIC_HOST}" behind.test product.test; do
+#	account.test     the account app, inside the compose network (`docker/door.sh`)
+for h in "${PUBLIC_HOST}" behind.test product.test account.test; do
 	printf '{"tenant":{"alias":"%s"},"name":"%s"}' "${t}" "${h}" | roster --as "${SEED_OPERATOR}" host add - >/dev/null
 done
 
@@ -70,6 +71,22 @@ done
 # through. The key itself is minted below, with the others.
 roster app install --tenant "${t}" \
 	--allow /roster.TenantService/Get,/roster.HolderService/Get,/roster.HolderService/List,/roster.HolderService/Search,/roster.EmailService/Get,/roster.EmailService/List,/roster.PhoneService/List,/roster.RelationService/List,/roster.GroupService/Get,/roster.GroupService/List,/roster.GroupMembershipService/List,/roster.SiteService/Get,/roster.SiteService/List,/roster.TeamService/Get,/roster.TeamService/List,/roster.TeamMembershipService/List,/roster.VouchService/Verify directory >/dev/null
+
+# The door is installed the same way (`docker/door.sh`), and what its own key may
+# do is `bearer.Methods`, since reading somebody's key is all it asks of roster.
+#
+# It serves a method nobody calls. A key cannot allow nothing yet, so the door has
+# `/door.Door/Pass` for a person's key to name, a role of the door's naming it,
+# and that role bound to whoever is to have a key. The day a key may allow
+# nothing (#819), `--serves`, the role, the binding and `ROSTER_DOOR_ALLOW` in
+# `compose.yaml` go.
+roster app install --tenant "${t}" \
+	--allow /payday.TokenService/Introspect,/roster.HolderService/Reaches,/roster.HolderService/Get \
+	--serves '/door.*/*' door >/dev/null
+printf '{"tenant":{"alias":"%s"},"alias":"door-visitor","app":{"slug":{"alias":"door","tenant":{"alias":"%s"}}},"methods":["/door.Door/Pass"]}' "${t}" "${t}" \
+	| roster --as "${SEED_OPERATOR}" role add - >/dev/null
+printf '{"role":{"slug":{"alias":"door-visitor","tenant":{"alias":"%s"}}},"holder":{"slug":{"alias":"%s","tenant":{"alias":"%s"}}}}' "${t}" "${u}" "${t}" \
+	| roster --as "${SEED_OPERATOR}" binding add - >/dev/null
 
 # To a file first and moved into place, so a half-written key is never read.
 # The directory's and the Login App's first and the account app's last, because
@@ -90,6 +107,10 @@ roster login provision --out "${ACCOUNT_STATE}" >/dev/null
 # tenants that nominated it (#76).
 roster --as "${SEED_OPERATOR}" control key add --allow /roster.NominationService/List directory 2>/dev/null >"${ACCOUNT_STATE}/directory.key.tmp"
 mv "${ACCOUNT_STATE}/directory.key.tmp" "${ACCOUNT_STATE}/directory.key"
+# The door's, which allows nothing as itself: every call it makes names the
+# tenant that nominated it.
+roster --as "${SEED_OPERATOR}" control key add --narrowed door 2>/dev/null >"${ACCOUNT_STATE}/door.key.tmp"
+mv "${ACCOUNT_STATE}/door.key.tmp" "${ACCOUNT_STATE}/door.key"
 # The account app's, through the command rather than by hand, for the reason
 # the Login App's is: `account.Calls` is the one place that list lives, and this
 # is the command a deployment runs. It was a `holder add`, a binding to

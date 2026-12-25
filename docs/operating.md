@@ -1358,7 +1358,8 @@ listener of its own for the SCIM endpoint's reason. It asks roster over
 probe the socket. A block that makes no door stops `roster serve` and `roster
 door serve` before anything is opened, a key whose file is not there among them;
 a command at the box is not stopped, since one makes that key. What the proxy
-must be told is `door/door.go`'s to say.
+must be told is [relying-party.md](relying-party.md) § *`door`: the same page,
+and a script with a key*, which a walk holds a real one to.
 
 **A flag of their own commands is the setting it says.** `roster account serve`,
 `roster ldap serve`, `roster login serve`, `roster scim serve` and `roster

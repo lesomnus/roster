@@ -58,7 +58,8 @@ front, every hop and the call it makes, and the HTTP contract a sign-in page of
 your own is written against.
 
 [relying-party.md](relying-party.md) -- the two shapes an app in front takes, with
-a runnable example of each, and which gate can see what.
+a runnable example of each, what a reverse proxy that asks roster's door is told,
+and which gate can see what.
 
 [apps.md](apps.md) -- what an app's author arrives asking, as **[four
 questions](apps.md#four-questions-and-where-each-is-answered)** at the top of the

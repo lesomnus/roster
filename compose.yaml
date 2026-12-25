@@ -258,10 +258,18 @@ services:
       ROSTER_ACCOUNT_MAIL_FROM: "Contoso <no-reply@contoso.example>"
       ROSTER_ACCOUNT_MAIL_TLS: none
       ROSTER_ACCOUNT_MAIL_PLAINTEXT_HOSTS: '["mailpit"]'
+      # A terminal may ask for a key here and its person say yes, which is off
+      # unless it is said: what the door tells a script to do (`door`, below).
+      ROSTER_ACCOUNT_TERMINAL: "true"
     ports:
       - "${BIND:-127.0.0.1}:8090:8090"
     volumes:
       - account:/var/lib/roster-account:ro
+    networks:
+      default:
+        # A name with a dot in it, as the Login App's and for the same reason,
+        # and one `docker/customer.sh` gives contoso.
+        aliases: ["account.test"]
 
   # A mailbox that catches what the account app sends and sends nothing on:
   # http://localhost:8025 reads it. It is handed nothing of roster's.
@@ -659,7 +667,17 @@ services:
       # not follow is send the browser to `/` -- so the sign-out silently
       # becomes the proxy forgetting its own session and nothing else, which is
       # the exact lie the second hop exists to prevent.
-      OAUTH2_PROXY_WHITELIST_DOMAINS: "hydra.test:4444,login:8091"
+      #
+      # And the two sites the door sends a browser here for (`gate`, below),
+      # with the gate's port for the same reason: without them somebody who
+      # signed in ends at this proxy's own `/` and not where they were going.
+      OAUTH2_PROXY_WHITELIST_DOMAINS: "hydra.test:4444,login:8091,wiki.behind.test:8000,notes.behind.test:8000"
+
+      # What a sign-in proxy needs that is asked about other hosts than its own:
+      # a cookie those hosts are sent, and the person said in the headers of its
+      # answer, which is all a forward-auth reads of one.
+      OAUTH2_PROXY_COOKIE_DOMAINS: ".behind.test"
+      OAUTH2_PROXY_SET_XAUTHREQUEST: "true"
     ports:
       - "${BIND:-127.0.0.1}:4180:4180"
     networks:
@@ -668,6 +686,63 @@ services:
         # cookie for a single-label host back out of its jar, and every step
         # of `behind.sh` is a curl of its own.
         aliases: ["behind.test"]
+
+  # The same shape with a reverse proxy in front, and a **script** that has a key
+  # beside the browser that has a cookie: `door/` asked by a real forward-auth.
+  # Three services: the proxy (`gate`), what it asks (`door`) and the page
+  # behind it (`page`). `docker/door.sh` walks it, from inside this network, so
+  # none of the three publishes a port. `docs/relying-party.md`, § *`door`: the
+  # same page, and a script with a key*, reads this file line by line.
+  #
+  # `page` answers every request with the headers it was sent, so the walk reads
+  # what reached the app behind.
+  page:
+    image: traefik/whoami:v1.12.0
+
+  # The door, from roster's image and no code. Its key is the one
+  # `docker/customer.sh` installed it with. `behind` is the forward-auth that was
+  # there before it, asked about a browser.
+  door:
+    image: ${ROSTER_DEV_IMAGE:-roster-dev}
+    build:
+      context: .
+      target: dev
+    depends_on:
+      customer:
+        condition: service_completed_successfully
+    entrypoint: ["roster", "door", "serve"]
+    command:
+      - --listen=:4181
+      - --connect=http://roster:8080
+      - --key=$${file:/var/lib/roster-account/door.key}
+      - --tenant=${SEED_CUSTOMER:-contoso}
+      - --app=door
+      - --account=http://account.test:8090
+    environment:
+      ROSTER_DOOR_ALLOW: '["/door.Door/Pass"]'
+      ROSTER_DOOR_BROWSER_AUTH: http://behind:4180/oauth2/auth
+      ROSTER_DOOR_BROWSER_SIGN_IN: http://behind.test:4180/oauth2/start?rd={url}
+    volumes:
+      - account:/var/lib/roster-account:ro
+
+  # The reverse proxy, told by two files (`configs:`, below) and not by the
+  # engine's socket.
+  gate:
+    image: traefik:v3.8.3
+    depends_on:
+      door:
+        condition: service_started
+      page:
+        condition: service_started
+    configs:
+      - source: gate
+        target: /etc/traefik/traefik.yaml
+      - source: gate-routes
+        target: /etc/traefik/routes.yaml
+    networks:
+      default:
+        # Two sites, so that a key for one is seen refused at the other.
+        aliases: ["wiki.behind.test", "notes.behind.test"]
 
   # And the other shape: an app that is the relying party **itself**.
   #
@@ -706,6 +781,72 @@ services:
         # cookie for a single-label host back out of its jar, and every step
         # of `itself.sh` is a curl of its own.
         aliases: ["product.test"]
+
+# Written here and not mounted from the checkout: the engine is not always on the
+# machine the checkout is.
+configs:
+  gate:
+    content: |
+      entryPoints:
+        web:
+          address: ":8000"
+          # A header whose name is another's but for a `_` or a `.` goes no
+          # further. Some app servers read `X-Auth-Request_User` as
+          # `X-Auth-Request-User`, this proxy does not, and no list of names
+          # has every mix.
+          http:
+            aliasHeadersStrategy: delete
+          # What it is sent in `X-Forwarded-…` is believed here, as a proxy
+          # behind a load balancer has to believe it. On purpose: it leaves the
+          # forward-auth's own `trustForwardHeader`, below, as the one line
+          # between a client's `X-Forwarded-Method` and the door.
+          forwardedHeaders:
+            insecure: true
+      providers:
+        file:
+          filename: /etc/traefik/routes.yaml
+      global:
+        checkNewVersion: false
+        sendAnonymousUsage: false
+  gate-routes:
+    content: |
+      http:
+        routers:
+          sites:
+            rule: Host(`wiki.behind.test`) || Host(`notes.behind.test`)
+            # The door and nothing else: a middleware that turns a 401 or a 403
+            # into a page or a redirect would rewrite what a script is told.
+            middlewares: [door]
+            service: page
+        middlewares:
+          door:
+            forwardAuth:
+              address: http://door:4181/
+              # What a client wrote in `X-Forwarded-Host` and
+              # `X-Forwarded-Method` is dropped, and this proxy's own words
+              # about the request are sent, whatever the entry point believes.
+              trustForwardHeader: false
+              # Each is replaced with the door's answer, and removed where the
+              # answer has none.
+              authResponseHeaders:
+                # So a key goes no further than the door.
+                - Authorization
+                # Who it is.
+                - X-Auth-Request-User
+                - X-Auth-Request-Email
+                # What else a sign-in proxy may say and an app may read.
+                - X-Auth-Request-Groups
+                - X-Auth-Request-Preferred-Username
+                - X-Auth-Request-Access-Token
+                - X-Forwarded-User
+                - X-Forwarded-Email
+                - X-Forwarded-Groups
+                - X-Forwarded-Preferred-Username
+        services:
+          page:
+            loadBalancer:
+              servers:
+                - url: http://page:80
 
 volumes:
   postgres:

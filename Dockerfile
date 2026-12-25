@@ -153,7 +153,7 @@ ARG TARGETARCH
 COPY --from=dist /${TARGETARCH}/roster /usr/local/bin/roster
 COPY --from=dist /${TARGETARCH}/example-product /usr/local/bin/example-product
 COPY --from=dist /pages/ /usr/share/roster/
-COPY docker/entrypoint.sh docker/customer.sh docker/account.sh docker/ldap.sh docker/login.sh docker/dial.sh docker/flow.sh docker/behind.sh docker/itself.sh docker/device.sh docker/terminal.sh /usr/local/bin/
+COPY docker/entrypoint.sh docker/customer.sh docker/account.sh docker/ldap.sh docker/login.sh docker/dial.sh docker/flow.sh docker/behind.sh docker/itself.sh docker/device.sh docker/terminal.sh docker/door.sh /usr/local/bin/
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["serve"]
