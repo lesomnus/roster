@@ -31,14 +31,32 @@
 //	r, err := relay.New(relay.Config{Conn: conn, As: as, Who: who, App: "loft"})
 //	rstr.RegisterApiKeyServiceServer(server, r.ApiKeys())
 //
+// # A key made from the page
+//
+// [Relay.Minting] is an `http.Handler` of two requests, and not
+// `ApiKeyService/Issue`: a key acts as the person, so it is theirs to make,
+// which an app is not (`docs/apps.md`, *Giving an app's users API tokens*).
+// They make it at roster's front door, by a terminal's sign-in (`terminal`)
+// the app's server begins and polls: the page asks to begin, sends the person
+// where they say yes, and asks until it is answered the key, once.
+//
+// Between the two the front door's code waits at the server ([Config.Pending]),
+// since whoever holds it is handed the key; the page is given a handle that is
+// nothing to anybody but the person who began it.
+//
+// And **a key is handed only to the person it is for**. A begin names nobody
+// and the key is whoever's said yes, so somebody signed in at the app could
+// send the address to another and be handed a key that acts as them. So roster
+// is asked whose a key is before it is answered, and one that is anybody
+// else's is ended.
+//
 // # What it does not do
 //
-// It mints no key: that is the person's own act, which an app is not
-// (`docs/apps.md`, *Giving an app's users API tokens*). It writes nothing but
-// the ending, answers for nobody but the person signed in -- an app's
-// administrator, who ends anybody's, asks roster -- and for no app but its
-// own. Every other method is `Unimplemented`. And on the trail an ending is
-// the app's write, since the app is who asked.
+// It mints no key itself. It writes nothing but the ending, answers for nobody
+// but the person signed in -- an app's administrator, who ends anybody's, asks
+// roster -- and for no app but its own. Every other method of a service is
+// `Unimplemented`. And on the trail an ending is the app's write, since the app
+// is who asked.
 //
 // No answer holds more of the person than their identifier, or of the app than
 // its identifier and alias, whatever was selected: roster answers as the app,
@@ -49,10 +67,10 @@
 // none of the person's doing, and is [ErrUnreachable] to them and roster's words
 // in the app's log.
 //
-// It keeps nothing: each call asks roster. It reaches roster only over the
-// wire, with a `grpc.ClientConnInterface` the app dialed: an external roster's
-// data plane, or the one an app runs in its own process, served on an
-// in-memory listener.
+// It keeps nothing but a code that waits: each call asks roster. It reaches
+// roster only over the wire, with a `grpc.ClientConnInterface` the app dialed:
+// an external roster's data plane, or the one an app runs in its own process,
+// served on an in-memory listener; and roster's front door over HTTP.
 package relay
 
 import (
@@ -68,21 +86,40 @@ import (
 
 	"github.com/lesomnus/otx/log"
 	"github.com/lesomnus/payday/pdid"
+	"github.com/lesomnus/payday/pdpb"
 
 	rstr "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/terminal"
 )
 
-// Methods is what an app holds at roster for everything here, and it holds them
-// **for itself** (`Binding.app`): the role `app-administrator` names them, and
-// an install binds it to the app for itself where the app serves methods of its
-// own (`roster app install --serves`, or a document's `serves`). Held across the
-// tenant instead, by an install's `--allow`, they reach the app's own keys and
-// nobody else's, and roster refuses what is asked here. A tenant's own key of
-// the app's (`rt_`) lists them besides, since a key is held to its list.
+// Methods is what an app holds at roster for everything here, and how it holds
+// each is not the same:
+//
+//   - `ApiKeyService`'s, **for itself** (`Binding.app`): the role
+//     `app-administrator` names them, and an install binds it to the app for
+//     itself where the app serves methods of its own (`roster app install
+//     --serves`, or a document's `serves`). Held across the tenant instead, by
+//     an install's `--allow`, a read answers the app's own keys and nobody
+//     else's, so roster refuses what [Relay.ApiKeys] asks; and `Erase` ends
+//     only the key of somebody who holds nothing at roster that the app does
+//     not, so one an administrator approved would be left.
+//   - `TokenService/Introspect`, **across the tenant**: it is payday's, and in
+//     no role of roster's, so an install's `--allow` names it, or what a
+//     document's release calls.
+//
+// `Get`, `List` and `Revoke` are [Relay.ApiKeys]' and the other two
+// [Relay.Minting]'s: an app that mounts no `Minting` leaves those out. A
+// tenant's own key of the app's (`rt_`) lists what is used besides, since a key
+// is held to its list.
 var Methods = []string{
 	rstr.ApiKeyService_Get_FullMethodName,
 	rstr.ApiKeyService_List_FullMethodName,
 	rstr.ApiKeyService_Revoke_FullMethodName,
+
+	// [Relay.Minting]: whose a key is before it is answered, and the ending of
+	// one that is somebody else's.
+	pdpb.TokenService_Introspect_FullMethodName,
+	rstr.ApiKeyService_Erase_FullMethodName,
 }
 
 var (
@@ -141,13 +178,26 @@ type Config struct {
 	// Who is the person the request's session names, and their tenant, as
 	// roster knows them: a token's `sub` is the holder's identifier.
 	// [ErrNobody] is nobody signed in, and any other error is the caller's
-	// answer as it is. It is asked first, on every call, and what it answers is
-	// the whole of what holds a caller to their own keys: it reads the app's
-	// session, and never something the page sent.
+	// answer as it is -- but at [Relay.Minting], which is HTTP and answers 500
+	// with the error in the log. It is asked first, on every call, and what it
+	// answers is the whole of what holds a caller to their own keys: it reads
+	// the app's session, and never something the page sent.
 	Who func(ctx context.Context) (holder, tenant pdid.Id, err error)
 
 	// App is the app, by the alias it is installed under.
 	App string
+
+	// Account is roster's front door, where a terminal signs in: its address as
+	// the app's server reaches it and a person's browser opens it. The zero
+	// value is none, and [Relay.Minting] then answers 501 to both requests, as
+	// a front door with terminals switched off does.
+	Account terminal.Account
+
+	// Pending is where a code waits between the two requests of
+	// [Relay.Minting]. Nil is this process's memory: a restart loses what was
+	// begun, and the person begins again. An app with several replicas hands a
+	// store of its own.
+	Pending Pending
 }
 
 // Relay is roster's services as an app answers them to its page.
@@ -157,6 +207,9 @@ type Relay struct {
 	who  func(context.Context) (holder, tenant pdid.Id, err error)
 	app  string
 	wait time.Duration
+
+	account terminal.Account
+	pending Pending
 }
 
 // New checks what an app said and answers with its relay.
@@ -172,7 +225,13 @@ func New(c Config) (*Relay, error) {
 		return nil, errors.New("relay: App: which app this is, by the alias it is installed under")
 	}
 
-	return &Relay{conn: c.Conn, as: c.As, who: c.Who, app: c.App, wait: wait}, nil
+	r := &Relay{conn: c.Conn, as: c.As, who: c.Who, app: c.App, wait: wait}
+	r.account, r.pending = c.Account, c.Pending
+	if r.pending == nil {
+		r.pending = newMemory()
+	}
+
+	return r, nil
 }
 
 // person is who is signed in.
