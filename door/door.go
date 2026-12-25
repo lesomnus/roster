@@ -51,8 +51,9 @@
 //
 // A scope names a host by its labels, of small letters, digits and `-`
 // ([ParseScope]): `localhost` and `a.example.com`, and not an address in
-// brackets nor a name with an underscore. A site at one of those is the
-// deployment's mistake and not the caller's, so every request there is answered
+// brackets nor a name with an underscore; and a scope has a length, which a
+// host too long for it and `read-only` beside does not fit. A site at one of
+// those is the deployment's mistake and not the caller's, so every request there is answered
 // `500`, a browser's too, and nobody is asked anything. Answered the steps, a
 // caller would have a person approve a key that is then refused.
 //
@@ -281,7 +282,7 @@ type asked struct {
 var (
 	errUnsaid = errors.New("this door is asked by a reverse proxy's forward-auth, which says the one host and the method it asks about in X-Forwarded-Host and X-Forwarded-Method, and this request does not say both")
 
-	errUnnamed = errors.New("this door was asked about a host no key can be for: a host is spelled with the letters a to z, digits and `-`, in labels joined by `.`")
+	errUnnamed = errors.New("this door was asked about a host no key can be for: a host is spelled with the letters a to z, digits and `-`, in labels joined by `.`, and is short enough for a key's scope to hold")
 )
 
 // about reads what the proxy says of the request, or which mistake it is that
@@ -299,7 +300,8 @@ func about(h http.Header) (asked, error) {
 	if host == "" {
 		return asked{}, errUnsaid
 	}
-	if !isHost(host) || host == readOnly { // which in a scope is the other word
+	// `read-only` is in a scope the other word, and no host.
+	if !isHost(host) || host == readOnly || len(proposed(host)) > maxScope {
 		return asked{}, errUnnamed
 	}
 
@@ -327,22 +329,27 @@ func hostname(v string) string {
 
 // credential is the person's key a request carries, or none, and whether it
 // carries a credential of roster's at all, which is handed on to nobody.
+//
+// A key is read as `Bearer` and the token, and in no other way. One written
+// under another scheme or under none is not taken, and is roster's all the
+// same: whoever wrote it so meant it for the door, and not for the app behind.
 func credential(h http.Header) (key string, rosters bool) {
 	for _, v := range h.Values("Authorization") {
-		v = strings.TrimSpace(v)
-		i := strings.IndexAny(v, " \t")
-		if i < 0 || !strings.EqualFold(v[:i], "Bearer") {
+		words := strings.FieldsFunc(v, func(c rune) bool { return c == ' ' || c == '\t' })
+		if !slices.ContainsFunc(words, ofRosters) {
 			continue
 		}
-		switch v = strings.TrimLeft(v[i:], " \t"); {
-		case strings.HasPrefix(v, wire.PrefixTenant):
-			return v, true
-		case strings.HasPrefix(v, wire.PrefixDeployment), strings.HasPrefix(v, wire.PrefixDelegation):
-			rosters = true
+		rosters = true
+		if key == "" && len(words) == 2 && strings.EqualFold(words[0], "Bearer") && strings.HasPrefix(words[1], wire.PrefixTenant) {
+			key = words[1]
 		}
 	}
 
-	return "", rosters
+	return key, rosters
+}
+
+func ofRosters(v string) bool {
+	return strings.HasPrefix(v, wire.PrefixTenant) || strings.HasPrefix(v, wire.PrefixDeployment) || strings.HasPrefix(v, wire.PrefixDelegation)
 }
 
 // ServeHTTP answers one asking of the proxy's. The path and the method it was

@@ -323,7 +323,7 @@ func TestARequestThatSaysNoHostOrNoMethodIsAMistakeOfTheProxys(t *testing.T) {
 // too, is told so, and nobody is told to make a key that would be refused.
 func TestAHostNoKeyCanBeForIsTheDeploymentsMistake(t *testing.T) {
 	auth, last := signInProxy(t, status(200))
-	for _, host := range []string{"my_wiki.example.com", "[::1]:8080", "[::1]", "a..example.com", "*.example.com", "위키.example.com", "read-only"} {
+	for _, host := range []string{"my_wiki.example.com", "[::1]:8080", "[::1]", "a..example.com", "*.example.com", "위키.example.com", "read-only", strings.Repeat("a.", 123) + "a"} {
 		for _, carries := range [][]string{{"Authorization", "Bearer rt_good"}, {"Cookie", "s=1"}, {"Accept", "*/*"}} {
 			x := require.New(t)
 			d := stand(t, map[string]string{"rt_good": site}, browser(auth.URL, ""))
@@ -548,14 +548,15 @@ func TestAnAppsOwnTokenIsAnsweredBackBesideASession(t *testing.T) {
 	x.Equal([]string{"Bearer the-proxys"}, w.Header().Values("Authorization"))
 }
 
-// TestACredentialOfRostersIsHandedToNobody: a deployment's key and a delegation
-// are none for the door, and are neither sent to the sign-in proxy nor answered
-// back to the app; a person's key is never passed on at all.
+// TestACredentialOfRostersIsHandedToNobody: a deployment's key, a delegation,
+// and any of them or a person's key written otherwise than `Bearer` and the
+// token, are none for the door, and are neither sent to the sign-in proxy nor
+// answered back to the app; a person's key is never passed on at all.
 func TestACredentialOfRostersIsHandedToNobody(t *testing.T) {
 	x := require.New(t)
 	auth, last := signInProxy(t, status(200))
 	d := stand(t, nil, browser(auth.URL, ""))
-	for _, v := range []string{"Bearer rk_secret", "bearer  rk_secret", "Bearer rd_secret"} {
+	for _, v := range []string{"Bearer rk_secret", "bearer  rk_secret", "Bearer rd_secret", "rt_secret", "Token rt_secret", "Token\trt_secret", "rk_secret"} {
 		w := answer(d, ask(site, "GET", "Cookie", "s=1", "Authorization", v))
 		x.Equal(http.StatusOK, w.Code)
 		x.Empty(w.Header().Values("Authorization"))

@@ -197,6 +197,26 @@ func TestTheDoorNamesAKeyAsRosterSpellsOne(t *testing.T) {
 	}
 }
 
+// TestTheLongestHostTheDoorAnswersAboutFitsAKeysScope: what it proposes there
+// is taken by the front door, and one byte more is a host no key can be for,
+// which is said before anybody is sent there to be refused.
+func TestTheLongestHostTheDoorAnswersAboutFitsAKeysScope(t *testing.T) {
+	x := require.New(t)
+	_, a, d := aDoor(t, &clock{at: time.Now()})
+	label := strings.Repeat("a", 63)
+	host := strings.Join([]string{label, label, label, label[:54]}, ".")
+	x.Equal(rstr.MaxKeyScope, len(host+" read-only"))
+
+	begin, _, _ := toldBy(t, forwarded(d, host, "GET", ""))
+	status, begun := begin.send(t, a)
+	x.Equal(http.StatusOK, status, begun)
+	x.NotEmpty(begun["device_code"])
+
+	w := forwarded(d, host+"a", "GET", "")
+	x.Equal(http.StatusInternalServerError, w.Code)
+	x.Contains(w.Body.String(), "a host no key can be for")
+}
+
 // TestTheDoorSaysWhichAnswersOfAPollAreNotOver: `account/device.go` is read for
 // every word a poll answers, so that one added there is placed here, and in the
 // refusal's words where it is no end.

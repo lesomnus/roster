@@ -65,7 +65,7 @@ func (d *Door) refuse(w http.ResponseWriter, status int, a asked, reason string)
 				Name:        keyName(a.host),
 				App:         d.app,
 				Allow:       d.allow,
-				Scope:       a.host + " " + readOnly,
+				Scope:       proposed(a.host),
 				DateExpired: d.now().Add(d.life).UTC().Truncate(time.Second).Format(time.RFC3339),
 			}},
 			Show: "verification_uri_complete",
@@ -86,6 +86,13 @@ func (d *Door) refuse(w http.ResponseWriter, status int, a asked, reason string)
 	e.SetIndent("", "  ")
 	_ = e.Encode(v)
 }
+
+// maxScope is the most bytes a key's scope is: `rstr.MaxKeyScope`, which this
+// does not import and `rostertest/door_test.go` holds it to.
+const maxScope = 256
+
+// proposed is the scope a refusal proposes: the host that was asked, to read.
+func proposed(host string) string { return host + " " + readOnly }
 
 // maxName is the most characters a key's name has: payday's `slug.AliasMaxLen`,
 // which this does not import and `rostertest/door_test.go` holds it to.
