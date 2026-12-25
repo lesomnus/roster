@@ -1069,7 +1069,9 @@ before `ApiKeyService`'s verbs were among these holds an `app-administrator`
 naming fewer, which is used as it stands until somebody widens it.
 
 **`relay` is that list and that ending**, a package an app imports, so that its
-server does not write the narrowing itself. It answers `roster.ApiKeyService` at
+server does not write the narrowing itself -- and who the person signed in is,
+beside them ([relying-app.md](relying-app.md) § *Who the person signed in is, for
+the app's own page: `relay`*). It answers `roster.ApiKeyService` at
 the app: `List`, `Get` and `Revoke`, each made to roster as the app and about
 the person the app's session names, and nothing else of the service. The app's
 page then calls `roster.ApiKeyService` at the app's own origin, with roster's
@@ -1098,9 +1100,11 @@ rstr.RegisterApiKeyServiceServer(server, r.ApiKeys())
   not asked.
 - **What it needs is `ApiKeyService`'s three of `relay.Methods`, held for the app
   itself**, which `install` gives an app that serves methods, as above. Held
-  across the tenant by `--allow` alone, roster refuses the app. The other two of
-  `relay.Methods` are `Minting`'s.
-- **An answer holds the person's identifier and nothing else of them**, and of
+  across the tenant by `--allow` alone, roster refuses the app. The rest of
+  `relay.Methods` is for the other parts, held across the tenant by `--allow` but
+  for `Erase`: `Minting`'s two, above, and the four that say who the person is
+  ([relying-app.md](relying-app.md)). An app leaves out what it does not use.
+- **An answer about a key holds the person's identifier and nothing else of them**, and of
   the app its identifier and alias, whatever was selected
   (`TestAnAnswerHoldsNothingElseOfTheHolderOrTheApp`).
 - **What roster refuses of the request passes as it is**, code and words. **What
@@ -1333,7 +1337,8 @@ build kept), and its digest, which is the row's, so an app keeps a picture by di
 again only when the row's digest moves. `/portraits/{holder}/{size}` on a
 listener of roster's is the same call for a browser, and answers to the cookie
 of somebody signed in at roster, which an app's own page does not hold
-([operating.md](operating.md) § *Pictures*). **An app that needs pixels of a
+([operating.md](operating.md) § *Pictures*). The person signed in has theirs at
+the app's own origin, by `relay` ([relying-app.md](relying-app.md)). **An app that needs pixels of a
 picture reads its type first**: an SVG is kept as a drawing and roster makes
 no raster of it, so an app that cannot draw one -- into a PDF, say, or an
 e-mail -- draws it itself or draws its placeholder. A browser draws one as an
@@ -1796,6 +1801,7 @@ no app sweeps a ledger it shares.
 | `person/person.go` | who somebody is, for a screen: `People.Of`, kept ten minutes, and the third thing an app keeps asking ([relying-app.md](relying-app.md)) |
 | `relay/relay.go`, `relay/apikey.go` | the keys somebody has for the app, answered at the app to the person its session names |
 | `relay/minting.go`, `relay/pending.go` | a key made from the app's page: the two requests, and where a code waits between them |
+| `relay/holder.go`, `relay/email.go` | who that person is, answered the same way: their row, their picture, their addresses ([relying-app.md](relying-app.md)) |
 | `server/sync/reach.go` | who a write to a role, a binding or a membership reaches, for the stream |
 | `proto/ext/app/role_svc.ext.proto`, `server/core/widen.go` | `Role.Widen`: what an app adds to the roles it ships, and the rule it is held to |
 | `server/core/narrow.go` | `Role.Narrow`: what a tenant takes out of a role, what it may take, and the administrator it may not |

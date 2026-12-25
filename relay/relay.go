@@ -1,7 +1,10 @@
 // Package relay answers roster's own services at an app, for the person the
-// app's session names. An app's page calls `roster.ApiKeyService` at the app's
-// own origin, and what answers is **the keys the person signed in has for this
-// app**, listed, read and ended.
+// app's session names. An app's page calls them at the app's own origin:
+//
+//   - `roster.ApiKeyService` is **the keys the person signed in has for this
+//     app**, listed, read and ended.
+//   - `roster.HolderService` is **who they are**: their row and their picture.
+//   - `roster.EmailService` is **their addresses**, the ones somebody checked.
 //
 // # Why it is a package
 //
@@ -9,7 +12,9 @@
 // once and shipped as something apps import. A page of an app's where somebody
 // sees the tokens they have and ends one was a service of the app's own, whose
 // server asked roster as the app and narrowed the answer to the person its
-// session names, and each app wrote that narrowing again (#808).
+// session names, and each app wrote that narrowing again (#808). And who the
+// person signed in is, which is the first thing a page asks, was a message of
+// each app's own, answered from a copy that a rename left wrong (#809).
 //
 // # Why it is not a proxy
 //
@@ -25,11 +30,28 @@
 //     this app. Any other is `NotFound`, in the words a key that never was
 //     gets, so the two read alike.
 //   - `Revoke` reads it by the same rule first, and then ends it.
+//   - `HolderService/Get` is what `person` reads of them, `Portrait` is their
+//     picture, and `EmailService/List` is what `standing`'s `Addresses` answers.
 //
-// An app registers it on the server its page calls:
+// **A reference to a holder names the person, or nothing.** Left out, or with no
+// key set, it is the person, and so is their own identifier. Anything else, their
+// own alias among it, is `PermissionDenied`, and roster is not asked.
+//
+// An app registers them on the server its page calls:
 //
 //	r, err := relay.New(relay.Config{Conn: conn, As: as, Who: who, App: "loft"})
 //	rstr.RegisterApiKeyServiceServer(server, r.ApiKeys())
+//	rstr.RegisterHolderServiceServer(server, r.Holders())
+//	rstr.RegisterEmailServiceServer(server, r.Emails())
+//
+// # What `name` is
+//
+// The `name` of the row answered is **what they are called**, and not the name
+// they were added with, which is what roster's own row says there: their display
+// name, and where that is blank the name they were added with, as a token's
+// `name` claim is. So a page draws `name`. One that reads
+// `profile.display_name` first and `name` where it is blank, as roster's own
+// pages do, is right too, since no display name is answered beside it.
 //
 // # A key made from the page
 //
@@ -58,22 +80,26 @@
 // `Unimplemented`. And on the trail an ending is the app's write, since the app
 // is who asked.
 //
-// No answer holds more of the person than their identifier, or of the app than
-// its identifier and alias, whatever was selected: roster answers as the app,
-// which may see more of both rows than is a page's to read.
+// No answer about a key holds more of the person than their identifier, or of the
+// app than its identifier and alias, and the person's own row is the six fields
+// [Relay.Holders] names, whatever was selected: roster answers as the app, which
+// may see more of both rows than is a page's to read.
 //
 // What roster refuses of the request passes as it is, code and words. What it
-// refuses of the app -- its key is no good, or it does not hold [Methods] -- is
-// none of the person's doing, and is [ErrUnreachable] to them and roster's words
-// in the app's log.
+// refuses of the app -- its key is no good, or it does not hold
+// `ApiKeyService`'s of [Methods] for itself -- is none of the person's doing, and
+// is [ErrUnreachable] to them and roster's words in the app's log.
 //
-// It keeps nothing but a code that waits: each call asks roster. It reaches
-// roster only over the wire, with a `grpc.ClientConnInterface` the app dialed:
-// an external roster's data plane, or the one an app runs in its own process,
-// served on an in-memory listener; and roster's front door over HTTP.
+// It keeps two things: who the person is, which `person` keeps for ten minutes
+// ([Config.People]), and a code that waits ([Config.Pending]). Every other call
+// asks roster. It reaches roster only over the wire, with a
+// `grpc.ClientConnInterface` the app dialed: an external roster's data plane, or
+// the one an app runs in its own process, served on an in-memory listener; and
+// roster's front door over HTTP.
 package relay
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -88,12 +114,21 @@ import (
 	"github.com/lesomnus/payday/pdid"
 	"github.com/lesomnus/payday/pdpb"
 
+	"github.com/lesomnus/roster/person"
 	rstr "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/standing"
 	"github.com/lesomnus/roster/terminal"
 )
 
-// Methods is what an app holds at roster for everything here, and how it holds
-// each is not the same:
+// Methods is what an app holds at roster for everything here. An app that uses
+// one part of the package leaves out what the others need:
+//
+//   - [Relay.ApiKeys]: `ApiKeyService`'s `Get`, `List` and `Revoke`.
+//   - [Relay.Minting]: `TokenService/Introspect` and `ApiKeyService/Erase`.
+//   - [Relay.Holders]: `HolderService`'s `Get` and `Portrait`.
+//   - [Relay.Emails]: `EmailService`'s `List` and `Get`.
+//
+// How it holds each is not the same:
 //
 //   - `ApiKeyService`'s, **for itself** (`Binding.app`): the role
 //     `app-administrator` names them, and an install binds it to the app for
@@ -106,10 +141,13 @@ import (
 //   - `TokenService/Introspect`, **across the tenant**: it is payday's, and in
 //     no role of roster's, so an install's `--allow` names it, or what a
 //     document's release calls.
+//   - `HolderService`'s and `EmailService`'s, **across the tenant** as well,
+//     since they read its people. All four are in `standing.Methods`, so an app
+//     that holds a session to roster holds them. One that does not is not told
+//     so: roster answers it as it answers about somebody the app cannot see, and
+//     the page is told there is no such person, no picture and no address.
 //
-// `Get`, `List` and `Revoke` are [Relay.ApiKeys]' and the other two
-// [Relay.Minting]'s: an app that mounts no `Minting` leaves those out. A
-// tenant's own key of the app's (`rt_`) lists what is used besides, since a key
+// A tenant's own key of the app's (`rt_`) lists what is used besides, since a key
 // is held to its list.
 var Methods = []string{
 	rstr.ApiKeyService_Get_FullMethodName,
@@ -120,6 +158,12 @@ var Methods = []string{
 	// one that is somebody else's.
 	pdpb.TokenService_Introspect_FullMethodName,
 	rstr.ApiKeyService_Erase_FullMethodName,
+
+	// [Relay.Holders] and [Relay.Emails]: who the person is.
+	rstr.HolderService_Get_FullMethodName,
+	rstr.HolderService_Portrait_FullMethodName,
+	rstr.EmailService_List_FullMethodName,
+	rstr.EmailService_Get_FullMethodName,
 }
 
 var (
@@ -180,12 +224,17 @@ type Config struct {
 	// [ErrNobody] is nobody signed in, and any other error is the caller's
 	// answer as it is -- but at [Relay.Minting], which is HTTP and answers 500
 	// with the error in the log. It is asked first, on every call, and what it
-	// answers is the whole of what holds a caller to their own keys: it reads
+	// answers is the whole of what holds a caller to what is their own: it reads
 	// the app's session, and never something the page sent.
 	Who func(ctx context.Context) (holder, tenant pdid.Id, err error)
 
 	// App is the app, by the alias it is installed under.
 	App string
+
+	// People is the app's own `person.People`, where it has one, so that
+	// somebody is read once for the server and for the page. Nil is one made
+	// here from Conn and As.
+	People *person.People
 
 	// Account is roster's front door, where a terminal signs in: its address as
 	// the app's server reaches it and a person's browser opens it. The zero
@@ -208,8 +257,10 @@ type Relay struct {
 	app  string
 	wait time.Duration
 
-	account terminal.Account
-	pending Pending
+	account  terminal.Account
+	pending  Pending
+	people   *person.People
+	accounts *standing.Accounts
 }
 
 // New checks what an app said and answers with its relay.
@@ -225,10 +276,23 @@ func New(c Config) (*Relay, error) {
 		return nil, errors.New("relay: App: which app this is, by the alias it is installed under")
 	}
 
-	r := &Relay{conn: c.Conn, as: c.As, who: c.Who, app: c.App, wait: wait}
-	r.account, r.pending = c.Account, c.Pending
+	r := &Relay{
+		conn: c.Conn, as: c.As, who: c.Who, app: c.App, wait: wait,
+		account: c.Account, pending: c.Pending, people: c.People,
+	}
 	if r.pending == nil {
 		r.pending = newMemory()
+	}
+	var err error
+	if r.people == nil {
+		if r.people, err = person.New(person.Config{Conn: c.Conn, As: c.As}); err != nil {
+			return nil, fmt.Errorf("relay: %w", err)
+		}
+	}
+	// Asked for addresses alone, of which it keeps nothing, so there is nothing
+	// to share with the app's own.
+	if r.accounts, err = standing.New(standing.Config{Conn: c.Conn, As: c.As}); err != nil {
+		return nil, fmt.Errorf("relay: %w", err)
 	}
 
 	return r, nil
@@ -242,6 +306,19 @@ func (r *Relay) person(ctx context.Context) (holder, tenant pdid.Id, err error) 
 	}
 
 	return holder, tenant, err
+}
+
+// themselves is the one rule for a reference to a holder: it names `holder`, who
+// is signed in, by their identifier, or it names nobody: it is not there, or has no
+// key set, as a page that builds one from nothing sends it. Any other is refused
+// with `said`, rather than answered with the person's own: an answer about
+// someone who was not asked about reads as theirs.
+func themselves(holder pdid.Id, ref *rstr.HolderRef, said string) error {
+	if !ref.HasKey() || bytes.Equal(ref.GetId(), holder.Bytes()) {
+		return nil
+	}
+
+	return status.Error(codes.PermissionDenied, said+"; name nobody")
 }
 
 // ask makes one asking of roster, as the app and within [Wait]. What roster
