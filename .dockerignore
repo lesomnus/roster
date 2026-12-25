@@ -1,5 +1,8 @@
 ts/node_modules/
 ts/dist/
+npm/node_modules/
+npm/dist/
+npm/gen/
 dist/
 ts/public/
 .git/

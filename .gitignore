@@ -14,6 +14,10 @@ node_modules/
 # committed copy pins the wrong one.
 ts/public/
 
+# What `npm/` takes of `ts/gen/`, copied before each check, test and build
+# (`npm/scripts/gen.mjs`), so that it is committed once.
+npm/gen/
+
 # A key the trail's archive is signed with, which `roster init` writes beside
 # an archive that names none. A key that signs is never committed.
 *-checkpoints.pem

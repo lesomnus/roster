@@ -1,0 +1,73 @@
+{
+	"name": "@lesomnus/roster",
+	"version": "0.1.0",
+	"description": "For the page of an app built on roster: the picture of somebody with no photo, the same in every app, and the descriptors of what the app's own server answers about the person signed in",
+	"license": "Apache-2.0",
+	"author": "lesomnus",
+	"homepage": "https://github.com/lesomnus/roster/tree/main/npm",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/lesomnus/roster.git",
+		"directory": "npm"
+	},
+	"bugs": {
+		"url": "https://github.com/lesomnus/roster/issues"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"type": "module",
+	"sideEffects": false,
+	"files": [
+		"dist",
+		"src",
+		"gen"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/src/index.d.ts",
+			"import": "./dist/src/index.js"
+		},
+		"./react": {
+			"types": "./dist/src/react/index.d.ts",
+			"import": "./dist/src/react/index.js"
+		},
+		"./rstr": {
+			"types": "./dist/src/rstr/index.d.ts",
+			"import": "./dist/src/rstr/index.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"scripts": {
+		"gen": "node scripts/gen.mjs",
+		"compile": "rm -rf dist && tsc -p tsconfig.build.json",
+		"build": "npm run gen && npm run compile",
+		"check": "npm run gen && tsc -p tsconfig.json && tsc -p tsconfig.test.json",
+		"test": "npm run gen && vitest run",
+		"prepack": "npm run check && npm run test && npm run build"
+	},
+	"peerDependencies": {
+		"@bufbuild/protobuf": "^2",
+		"react": "^18 || ^19"
+	},
+	"peerDependenciesMeta": {
+		"@bufbuild/protobuf": {
+			"optional": true
+		},
+		"react": {
+			"optional": true
+		}
+	},
+	"devDependencies": {
+		"@bufbuild/protobuf": "^2.17.0",
+		"@connectrpc/connect": "^2.4.2",
+		"@types/node": "^26.6.12",
+		"@types/react": "^19.3.4",
+		"@types/react-dom": "^19.3.0",
+		"happy-dom": "^21.0.4",
+		"react": "^19.3.1",
+		"react-dom": "^19.3.1",
+		"typescript": "~7.0.2",
+		"vitest": "^5.1.2"
+	}
+}

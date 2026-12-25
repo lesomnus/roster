@@ -177,9 +177,21 @@ fi
 echo "== for the browser"
 GOOS=js GOARCH=wasm go build ./...
 
-# Locally this command checks the pages too. In CI the required ts job
-# runs that same build on a separate runner, even if the Go suite fails.
+# Locally this command checks the pages too, and the package an app's page takes
+# (`npm/`). In CI the required ts job runs those same builds on a separate
+# runner, even if the Go suite fails.
 if [ "${ROSTER_CI_TS_JOB:-0}" != 1 ]; then
 	echo "== the pages"
 	npm --prefix ts run build
+
+	echo "== the package an app's page takes"
+	if [ ! -x npm/node_modules/.bin/tsc ]; then
+		echo "npm/ has no node_modules, so its package cannot be checked:" >&2
+		echo >&2
+		echo "    npm ci --prefix npm" >&2
+		exit 1
+	fi
+	npm --prefix npm run check
+	npm --prefix npm test
+	npm --prefix npm run build
 fi
