@@ -34,7 +34,13 @@ services:
       POSTGRES_PASSWORD: roster
       POSTGRES_DB: roster
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U roster"]
+      # Asked over TCP and not through the socket. The image starts a server of
+      # its own first, to make the user and the database: that one listens on
+      # the socket alone, answers there as ready, and is stopped before the one
+      # that stays is started. Asked through the socket this passes while it is
+      # still the first, and whoever waited for `service_healthy` is let go to
+      # find nobody at the address.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U roster"]
       interval: 2s
       timeout: 5s
       retries: 30
