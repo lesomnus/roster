@@ -38,7 +38,7 @@
 // declares no permission, and the app behind reads none out of the key: it
 // learns whose the key is, and keeps what that person may do itself, as it does
 // for a browser. A method held to here would say nothing anybody reads, so a
-// key for the door allows nothing, the refusal asks for one that does, and
+// key for the door allows nothing, the refusal asks for such a key, and
 // everybody of the tenant may have one, as everybody may sign in.
 //
 // # A host and a method are never fallen back for

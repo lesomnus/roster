@@ -84,7 +84,8 @@ func TestATerminalForAnAppMayAskToBeAllowedNothing(t *testing.T) {
 }
 
 // TestTheCommandSignsATerminalInForAnAppAndAsksForNothing is `roster sign-in
-// --app` with no `--allow`.
+// --app` with no `--allow`, and a `--scope`: what the person is shown is it as
+// it was given, and so is what the key carries.
 func TestTheCommandSignsATerminalInForAnAppAndAsksForNothing(t *testing.T) {
 	x := require.New(t)
 	d := serve(t, account.Invited(), terminal)
@@ -101,9 +102,14 @@ func TestTheCommandSignsATerminalInForAnAppAndAsksForNothing(t *testing.T) {
 
 		return 0, nil
 	}
+	const scope = " wiki.example.com  read-only"
+	shown := make(chan string, 1)
 	go func() {
+		defer close(shown)
 		select {
 		case user := <-users:
+			_, body := her.do(t, http.MethodGet, "/device/pending?user_code="+user, "", nil)
+			shown <- body
 			_, _ = her.do(t, http.MethodPost, "/device/approve", `{"user_code":"`+user+`"}`, nil)
 		case <-time.After(20 * time.Second):
 		}
@@ -111,11 +117,16 @@ func TestTheCommandSignsATerminalInForAnAppAndAsksForNothing(t *testing.T) {
 
 	ctx, stop := context.WithTimeout(t.Context(), 45*time.Second)
 	defer stop()
-	key, err := cli.SignIn(ctx, say, &http.Client{Transport: hostIs{name: "contoso.test"}}, d.app.URL, "laptop", "loft", nil)
+	key, err := cli.SignIn(ctx, say, &http.Client{Transport: hostIs{name: "contoso.test"}}, d.app.URL, "laptop", "loft", scope, nil)
 	x.NoError(err)
+	var pending struct{ App, Scope string }
+	x.NoError(json.Unmarshal([]byte(<-shown), &pending))
+	x.Equal("loft", pending.App)
+	x.Equal(scope, pending.Scope)
 	k, err := d.ungated.ApiKey().Get(context.Background(), rstr.ApiKeyGetRequest_builder{
 		Ref: rstr.ApiKeyRef_builder{Secret: keys.Sum(key)}.Build(),
 	}.Build())
 	x.NoError(err)
 	x.Empty(k.GetMethods())
+	x.Equal(scope, k.GetScope())
 }

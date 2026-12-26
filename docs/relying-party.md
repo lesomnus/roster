@@ -476,9 +476,19 @@ account, by the rule every way in is held to
 allows nothing is a way to be that person at the door, and no less for allowing
 nothing. It is also how a holder with no sign-in, a job or a robot, is handed its
 key, since it has nobody to say yes at the front door
-(`TestAHolderWithNoSignInIsHandedAKeyForTheDoor`). The call is
-`ApiKeyService/Issue`, told the `scope` and an end; `roster key add --app` says no
-scope, and a key with none is good at no host.
+(`TestAHolderWithNoSignInIsHandedAKeyForTheDoor`):
+
+```sh
+roster --as admin key add --tenant acme --holder nightly --app door --scope 'wiki.example.com read-only' --expires 2160h
+```
+
+```
+rt_…
+key 01a2b1e3-aa00-8c7b-bd0e-01e586c98480 for @acme/nightly, for @acme/door, allowing nothing there and saying who its person is, scope at the app: "wiki.example.com read-only"; it is presented there, and roster refuses it. This is the only time it is shown.
+```
+
+It says both, since a key with no scope is good at no host and one with no end is
+not taken. At the box it writes what `ApiKeyService/Issue` makes over the wire.
 
 ### What the proxy is told
 

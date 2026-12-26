@@ -1276,7 +1276,9 @@ a key*.
 A method says *which calls*; what a hosting service's access token also says
 is *which of its rows* -- this token reaches these two repositories. That is
 the key's **scope** (`ApiKey.scope`): the app's own word about the key, given
-when it is minted (`ApiKeyService/Issue`'s `scope`, through either road above)
+when it is minted (`ApiKeyService/Issue`'s `scope`, through either road above,
+or `--scope` at `roster key add`, `roster me issue-key` and `roster sign-in`,
+beside `--app`)
 and answered back by `Introspect` as it was given (payday's
 `TokenIntrospectResponse.scope`). Put an **identifier** there, of a row the app
 keeps that lists what the key reaches, and not a description of anybody: it

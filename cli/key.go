@@ -93,6 +93,7 @@ func newCmdKeyAdd(c *cmd.Config) *xli.Command {
 			&flg.String{Name: "tenant", Brief: "the customer, by alias or identifier"},
 			&flg.String{Name: "holder", Brief: "whose key this is, inside --tenant"},
 			&flg.String{Name: "app", Brief: "the app it is spent at, by alias inside --tenant, for which --allow may be left out; none is a key of roster's"},
+			scopeFlag(),
 		}, mintFlags()...),
 
 		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
@@ -173,6 +174,32 @@ func mintFlags() flg.Flags {
 	}
 }
 
+// scopeFlag is `--scope`, beside `--app` in every command that makes a key for
+// an app: `roster key add`, `roster me issue-key` and `roster sign-in`.
+//
+// It is what `ApiKeyService/Issue` takes as `scope`, and is handed on as it was
+// given. How long one may be is held where the key is written, and not here.
+func scopeFlag() flg.Flag {
+	return &flg.String{Name: "scope", Brief: "with --app, the app's own word about the key, such as which of its rows it reaches; kept as given, and not read by roster"}
+}
+
+// scopeOf is what `--scope` said, refused where no `--app` is beside it, before
+// anything is opened or asked.
+func scopeOf(cl *xli.Command) (string, error) {
+	scope, _ := flg.Find[string](cl, "scope")
+	if of, _ := flg.Find[string](cl, "app"); scope != "" && of == "" {
+		return "", invocation(errors.New("--" + scopeOfNoApp))
+	}
+
+	return scope, nil
+}
+
+// scopeOfNoApp is the server's refusal of a scope on a key for no app
+// (`server/core`, `keyScoped`), which `TestAScopeIsRefusedWithoutAnApp` holds it
+// to.
+const scopeOfNoApp = "scope: this key is roster's own and for no app, so no app is there to read a scope; " +
+	"a scope is the word of the app a key is for, and nothing here reads it"
+
 // minting is a key about to be minted, read from [mintFlags] before anything
 // is opened -- so a key of roster's own that allows nothing is refused without a
 // database.
@@ -185,6 +212,9 @@ type minting struct {
 	// roster's own (`ApiKey.app`). A tenant's alone.
 	app     pdid.Id
 	appName string
+
+	// The app's own word about it (`ApiKey.scope`), with an app alone.
+	scope string
 }
 
 // mintingOf is what a command was asked to mint. `narrows` is whether it has
@@ -194,6 +224,10 @@ func mintingOf(cl *xli.Command, narrows bool) (minting, error) {
 	name, _ := flg.Find[string](cl, "name")
 	if name == "" {
 		name = "default"
+	}
+	scope, err := scopeOf(cl)
+	if err != nil {
+		return minting{}, err
 	}
 
 	allow, _ := flg.Find[[]string](cl, "allow")
@@ -230,7 +264,7 @@ func mintingOf(cl *xli.Command, narrows bool) (minting, error) {
 		return minting{}, err
 	}
 
-	return minting{name: name, methods: methods, expires: expires}, nil
+	return minting{name: name, methods: methods, expires: expires, scope: scope}, nil
 }
 
 // allowsNothing is the refusal of a key of roster's own with no `--allow`, said
@@ -244,6 +278,16 @@ func ofItsMethods(n int) string {
 	}
 
 	return fmt.Sprintf("allowing %d of its method(s)", n)
+}
+
+// ofItsScope is a key's scope as a sentence says it after [ofItsMethods], quoted
+// as `roster me get` quotes one, and nothing for a key that carries none.
+func ofItsScope(scope string) string {
+	if scope == "" {
+		return ""
+	}
+
+	return fmt.Sprintf(", scope at the app: %q", scope)
 }
 
 // mint writes the row on the plane `at`, hung off `who`, and prints the token
@@ -283,6 +327,10 @@ func (m minting) minted(ctx context.Context, at *cmd.Server, by *cmd.Operator, w
 		}
 		if m.app != pdid.Nil {
 			req.App = app.HolderRef_builder{Id: m.app.Bytes()}.Build()
+
+			// Held to its length by the write itself, as `Issue`'s is: what a
+			// row says is held to a form under every stack (`server/core/form.go`).
+			req.Scope = &m.scope
 		}
 
 		var err error
@@ -315,9 +363,9 @@ func (m minting) said(token string, k pdid.Id, prefix string, whose string) {
 		// Spent at that app and nowhere else, which is the whole of what is
 		// to be known about where it may be presented: roster refuses it.
 		fmt.Fprintf(os.Stderr,
-			"key %s for %s, for %s, %s; it is presented there, and roster refuses it. "+
+			"key %s for %s, for %s, %s%s; it is presented there, and roster refuses it. "+
 				"This is the only time it is shown.\n",
-			k, whose, m.appName, ofItsMethods(len(m.methods)))
+			k, whose, m.appName, ofItsMethods(len(m.methods)), ofItsScope(m.scope))
 
 		return
 	}

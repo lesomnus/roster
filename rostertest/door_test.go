@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -16,9 +17,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/lesomnus/payday/pdpb"
 	"github.com/lesomnus/payday/slug"
 
 	"github.com/lesomnus/roster/bearer"
+	"github.com/lesomnus/roster/cli"
 	"github.com/lesomnus/roster/door"
 	"github.com/lesomnus/roster/rostertest"
 	"github.com/lesomnus/roster/rstr"
@@ -126,28 +129,67 @@ func TestAPersonsKeyPassesTheDoorWhereItsScopeSays(t *testing.T) {
 	x.Equal(http.StatusUnauthorized, forwarded(d, wiki, "POST", made.GetToken()).Code)
 }
 
-// TestAHolderWithNoSignInIsHandedAKeyForTheDoor: a robot, which can approve
-// nothing at the front door, by somebody who may write a way into its account.
-// Whoever made it holds nothing at the door either.
+// TestAHolderWithNoSignInIsHandedAKeyForTheDoor: a job, which can approve
+// nothing at the front door, by the command `docs/relying-party.md` gives, run as
+// it is written there. The key passes as the job where its scope says, and the
+// scope is what the command was told.
 func TestAHolderWithNoSignInIsHandedAKeyForTheDoor(t *testing.T) {
 	x := require.New(t)
-	k := &clock{at: time.Now()}
-	e, _, d := aDoor(t, k)
-	robot := e.Person(t, e.Acme, "robot")
+	e, _, d := aDoor(t, &clock{at: time.Now()})
+	job := e.Person(t, e.Acme, "nightly")
 
-	as, err := rostertest.Bearer(e.Admin)(t.Context())
+	page, err := os.ReadFile("../docs/relying-party.md")
 	x.NoError(err)
-	made, err := rstr.NewApiKeyServiceClient(e.Dial(t)).Issue(as, rstr.ApiKeyIssueRequest_builder{
-		Holder: rstr.HolderRef_builder{Id: robot.Bytes()}.Build(), App: rstr.HolderRef_builder{Id: e.App.Bytes()}.Build(),
-		Alias: "nightly", DateExpired: timestamppb.New(k.at.Add(time.Hour)), Scope: wiki + " read-only",
-	}.Build())
-	x.NoError(err)
+	var commands []string
+	for line := range strings.Lines(strings.ReplaceAll(string(page), "\\\n", " ")) {
+		if strings.HasPrefix(line, "roster ") && strings.Contains(line, " key add ") && strings.Contains(line, " --app door ") {
+			commands = append(commands, strings.TrimSpace(line))
+		}
+	}
+	x.Len(commands, 1, "the commands that hand somebody a key for the door")
 
-	w := forwarded(d, wiki, "GET", made.GetToken())
+	key := atTheBox(t, e, commands[0])
+	w := forwarded(d, wiki, "GET", key)
 	x.Equal(http.StatusOK, w.Code, w.Body)
-	x.Equal(robot.String(), w.Header().Get("X-Auth-Request-User"))
-	x.Equal(http.StatusForbidden, forwarded(d, wiki, "POST", made.GetToken()).Code)
-	x.Equal(http.StatusForbidden, forwarded(d, "other.example.com", "GET", made.GetToken()).Code)
+	x.Equal(job.String(), w.Header().Get("X-Auth-Request-User"))
+	x.Equal(http.StatusForbidden, forwarded(d, wiki, "POST", key).Code)
+	x.Equal(http.StatusForbidden, forwarded(d, "other.example.com", "GET", key).Code)
+
+	as, err := e.As(t.Context())
+	x.NoError(err)
+	said, err := pdpb.NewTokenServiceClient(e.Dial(t)).Introspect(as, pdpb.TokenIntrospectRequest_builder{Token: key}.Build())
+	x.NoError(err)
+	x.Equal(wiki+" read-only", said.GetScope())
+	x.NotNil(said.GetDateExpired())
+}
+
+// atTheBox runs a command of `roster`'s as a page writes it, over the
+// deployment's own configuration, and answers what it prints on standard output.
+func atTheBox(t *testing.T, e *rostertest.External, line string) string {
+	t.Helper()
+	x := require.New(t)
+	var args []string
+	for i, v := range strings.Split(line, "'") {
+		if i%2 == 1 {
+			args = append(args, v) // quoted, and a word of its own
+		} else {
+			args = append(args, strings.Fields(v)...)
+		}
+	}
+
+	r, w, err := os.Pipe()
+	x.NoError(err)
+	was := os.Stdout
+	os.Stdout = w
+	c := e.Config
+	err = cli.Cmd(&c).Run(t.Context(), args[1:])
+	os.Stdout = was
+	x.NoError(w.Close())
+	x.NoError(err, line)
+	out, err := io.ReadAll(r)
+	x.NoError(err)
+
+	return strings.TrimSpace(string(out))
 }
 
 // TestWhatTheDoorSaysToDoGetsAKeyItTakes: each request sent as the refusal

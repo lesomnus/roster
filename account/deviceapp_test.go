@@ -183,7 +183,7 @@ func TestTheCommandSignsATerminalInForAnApp(t *testing.T) {
 
 	ctx, stop := context.WithTimeout(t.Context(), 45*time.Second)
 	defer stop()
-	key, err := cli.SignIn(ctx, say, &http.Client{Transport: hostIs{name: "contoso.test"}}, d.app.URL, "laptop", "loft", []string{"/loft.AssetService/Get"})
+	key, err := cli.SignIn(ctx, say, &http.Client{Transport: hostIs{name: "contoso.test"}}, d.app.URL, "laptop", "loft", "", []string{"/loft.AssetService/Get"})
 	x.NoError(err)
 
 	k, err := d.ungated.ApiKey().Get(context.Background(), rstr.ApiKeyGetRequest_builder{

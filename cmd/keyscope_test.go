@@ -2,6 +2,11 @@ package cmd_test
 
 import (
 	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -409,4 +414,136 @@ func TestRosterMeGetSaysAKeysScope(t *testing.T) {
 		}
 	}
 	x.Equal(1, seen, "%s", out)
+}
+
+// TestACommandSaysTheScopeOfAKeyForAnApp: `key add`, `me issue-key` and
+// `sign-in` took `--app` and no scope, so a key one of them made was good for
+// nothing at an app that reads one. Each hands on what `--scope` says as it was
+// given, blanks and all, and the two that make the key say it beside the rest.
+func TestACommandSaysTheScopeOfAKeyForAnApp(t *testing.T) {
+	const scope = " wiki.example.com  read-only"
+	const says = `, scope at the app: " wiki.example.com  read-only"; it is presented there`
+
+	t.Run("key add", func(t *testing.T) {
+		x := require.New(t)
+		b := atTheBox(t)
+		for _, alias := range []string{"@newco/alice", "@newco/loft"} {
+			_, _, err := boxRun(t, at(b.c, "admin"), "", "holder", "add", alias)
+			x.NoError(err)
+		}
+		add := []string{"key", "add", "--tenant", "newco", "--holder", "alice", "--app", "loft"}
+		_, said, err := boxRun(t, at(b.c, "admin"), "", append(add, "--name", "scoped", "--scope", scope)...)
+		x.NoError(err, said)
+		x.Contains(said, says)
+		_, none, err := boxRun(t, at(b.c, "admin"), "", append(add, "--name", "none")...)
+		x.NoError(err, none)
+		x.NotContains(none, "scope", "of a key that carries none")
+
+		s, err := cmd.Build(t.Context(), b.c)
+		x.NoError(err)
+		defer s.Close()
+		for said, want := range map[string]string{said: scope, none: ""} {
+			k, err := pdid.Parse(keyIdSaid(t, said))
+			x.NoError(err)
+			v, err := s.Ungated.ApiKey().Get(t.Context(), app.ApiKeyGetRequest_builder{Ref: app.ApiKeyRef_builder{Id: k.Bytes()}.Build()}.Build())
+			x.NoError(err)
+			x.Equal(want, v.GetScope())
+		}
+	})
+
+	t.Run("me issue-key", func(t *testing.T) {
+		x := require.New(t)
+		b := cliUp(t, issueKey, "/roster.MeService/Get")
+		_, err := b.Server.Ungated.Holder().Add(t.Context(), app.HolderAddRequest_builder{
+			Tenant: app.TenantRef_builder{Id: b.Tenant.GetId()}.Build(), Alias: "loft",
+		}.Build())
+		x.NoError(err)
+
+		_, said, err := boxRun(t, &b.Hers, "", "me", "issue-key", "--app", "loft", "--name", "scoped", "--scope", scope)
+		x.NoError(err, said)
+		x.Contains(said, says)
+		out, err := cliRun(t, &b.Hers, "me", "get")
+		x.NoError(err)
+		x.Contains(out, `scope=" wiki.example.com  read-only"`)
+	})
+
+	t.Run("sign-in", func(t *testing.T) {
+		x := require.New(t)
+		var sent map[string]any
+		door := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_ = json.NewDecoder(r.Body).Decode(&sent)
+			http.Error(w, "not today", http.StatusServiceUnavailable)
+		}))
+		defer door.Close()
+		_, _, err := boxRun(t, &cmd.Config{}, "", "sign-in", "--at", door.URL, "--name", "ci", "--app", "loft", "--scope", scope)
+		x.ErrorContains(err, "not today")
+		x.Equal(map[string]any{"name": "ci", "app": "loft", "scope": scope}, sent)
+	})
+}
+
+// TestAScopeIsRefusedWithoutAnApp: by the three commands alike, in the words the
+// server refuses one in, with no database made and nobody asked.
+func TestAScopeIsRefusedWithoutAnApp(t *testing.T) {
+	w := scopeWorldOf(t)
+	_, server := w.issued(t, "none", pdid.Nil, "wiki.example.com")
+	require.Equal(t, codes.InvalidArgument, status.Code(server), "%v", server)
+
+	asked := false
+	nobody := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked = true }))
+	defer nobody.Close()
+	for name, args := range map[string][]string{
+		"key add":      {"--as", "admin", "key", "add", "--tenant", "acme", "--holder", "kim", "--allow", getHolder},
+		"me issue-key": {"me", "issue-key", "--allow", getHolder},
+		"sign-in":      {"sign-in", "--at", nobody.URL, "--allow", getHolder},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := require.New(t)
+			dir := t.TempDir()
+			_, _, err := rosterSays(t, "db: { driver: sqlite3, dsn: \"file:"+filepath.Join(dir, "roster.db")+"\", migrate: true }\n"+
+				"control: { db: { driver: sqlite3, dsn: \"file:"+filepath.Join(dir, "control.db")+"\", migrate: true } }\n",
+				append(args, "--scope", "wiki.example.com")...)
+			x.EqualError(err, "--"+status.Convert(server).Message())
+			made, err := os.ReadDir(dir)
+			x.NoError(err)
+			x.Empty(made, "a database was opened first")
+			x.False(asked, "somebody was asked first")
+		})
+	}
+
+	t.Run("control key add takes none", func(t *testing.T) {
+		_, _, err := boxRun(t, &cmd.Config{}, "", "control", "key", "add", "--narrowed", "--scope", "x", "portal")
+		require.ErrorContains(t, err, "--scope")
+		require.ErrorContains(t, err, "unknown flag")
+	})
+}
+
+// TestACommandAtTheBoxHoldsAScopeToWhatIssueDoes: `key add` writes the row and
+// asks no `Issue`, and a scope of the most bytes is taken there and one of a byte
+// more refused, in `Issue`'s words, with no key made.
+func TestACommandAtTheBoxHoldsAScopeToWhatIssueDoes(t *testing.T) {
+	x := require.New(t)
+	w := scopeWorldOf(t)
+	long := strings.Repeat("a", core.MaxKeyScope+1)
+	_, issue := w.issued(t, "long", w.foo, long)
+	x.Equal(codes.InvalidArgument, status.Code(issue), "%v", issue)
+
+	b := atTheBox(t)
+	for _, alias := range []string{"@newco/alice", "@newco/loft"} {
+		_, _, err := boxRun(t, at(b.c, "admin"), "", "holder", "add", alias)
+		x.NoError(err)
+	}
+	add := []string{"key", "add", "--tenant", "newco", "--holder", "alice", "--app", "loft"}
+	out, _, err := boxRun(t, at(b.c, "admin"), "", append(add, "--name", "long", "--scope", long)...)
+	x.Error(err)
+	x.Empty(out)
+	x.Equal(status.Convert(issue).Message(), status.Convert(err).Message())
+	_, said, err := boxRun(t, at(b.c, "admin"), "", append(add, "--name", "most", "--scope", long[1:])...)
+	x.NoError(err, said)
+
+	s, err := cmd.Build(t.Context(), b.c)
+	x.NoError(err)
+	defer s.Close()
+	vs, err := s.Ungated.ApiKey().List(t.Context(), app.ApiKeyListRequest_builder{Size: 100}.Build())
+	x.NoError(err)
+	x.Len(vs.GetItems(), 1)
 }
