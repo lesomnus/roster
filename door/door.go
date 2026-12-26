@@ -37,7 +37,9 @@
 // [bearer.Caller.May] is asked of nothing. The door serves no method and
 // declares no permission, and the app behind reads none out of the key: it
 // learns whose the key is, and keeps what that person may do itself, as it does
-// for a browser. A method held to here would say nothing anybody reads.
+// for a browser. A method held to here would say nothing anybody reads, so a
+// key for the door allows nothing, the refusal asks for one that does, and
+// everybody of the tenant may have one, as everybody may sign in.
 //
 // # A host and a method are never fallen back for
 //
@@ -132,16 +134,15 @@ type Config struct {
 	// It is written out in the refusal and never called. Required.
 	Account string
 
-	// Allow is what the refusal writes as `allow`. Nil is an empty list.
-	Allow []string
-
 	// Life is how long the key the refusal proposes lasts. Zero is [Life], and
 	// less than a minute is refused.
 	Life time.Duration
 
 	// Headers is what the app behind is told of the person, by the header's
 	// name. Nil is `X-Auth-Request-User` and `X-Auth-Request-Email`, the
-	// sign-in proxy's two, both [Identifier].
+	// sign-in proxy's two, both [Identifier]. That is the one thing a header
+	// says: the person's alias and their first checked address are not among
+	// them, and no app has needed either.
 	Headers map[string]Says
 
 	// Browser is the forward-auth that was there before the door, for a
@@ -186,7 +187,6 @@ type Door struct {
 	keys    *bearer.Callers
 	app     string
 	account string
-	allow   []string
 	life    time.Duration
 	headers map[string]Says
 	browser Browser
@@ -235,7 +235,6 @@ func New(c Config) (*Door, error) {
 		keys:    c.Keys,
 		app:     c.App,
 		account: strings.TrimSuffix(account.String(), "/"),
-		allow:   append([]string{}, c.Allow...),
 		life:    c.Life,
 		headers: maps.Clone(c.Headers),
 		browser: c.Browser,

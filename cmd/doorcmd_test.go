@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -38,7 +39,6 @@ func doorBlock(key string) string {
   tenant: acme
   app: door
   account: https://account.example.com
-  allow: [/door.Door/Pass]
   life: 720h
   headers:
     X-Who: id
@@ -69,7 +69,7 @@ func rosterSays(t *testing.T, yaml string, args ...string) (cmd.Config, string, 
 func TestTheDoorsBlockIsReadFromTheFileAndFromVariables(t *testing.T) {
 	want := cmd.DoorConfig{
 		Addr: "127.0.0.1:4181", Connect: "http://roster:8080", Tenant: "acme", App: "door",
-		Account: "https://account.example.com", Allow: []string{"/door.Door/Pass"}, Life: 720 * time.Hour,
+		Account: "https://account.example.com", Life: 720 * time.Hour,
 		Headers: map[string]string{"X-Who": "id"},
 		Browser: cmd.DoorBrowser{Auth: "http://oauth2-proxy:4180/oauth2/auth", SignIn: "https://auth.example.com/oauth2/start?rd={url}"},
 	}
@@ -88,7 +88,7 @@ func TestTheDoorsBlockIsReadFromTheFileAndFromVariables(t *testing.T) {
 		x := require.New(t)
 		for name, v := range map[string]string{
 			"ADDR": want.Addr, "CONNECT": want.Connect, "KEY": "rk_secret", "TENANT": want.Tenant, "APP": want.App,
-			"ACCOUNT": want.Account, "ALLOW": "/door.Door/Pass", "LIFE": "720h", "HEADERS": "X-Who=id",
+			"ACCOUNT": want.Account, "LIFE": "720h", "HEADERS": "X-Who=id",
 			"BROWSER_AUTH": want.Browser.Auth, "BROWSER_SIGN_IN": want.Browser.SignIn,
 		} {
 			t.Setenv("ROSTER_DOOR_"+name, v)
@@ -109,7 +109,7 @@ func TestTheDoorsBlockIsReadFromTheFileAndFromVariables(t *testing.T) {
 		x := require.New(t)
 		_, out, err := rosterSays(t, doorBlock("/nowhere/door.key"), "config", "env")
 		x.NoError(err)
-		for _, name := range []string{"ADDR", "CONNECT", "KEY", "TENANT", "APP", "ACCOUNT", "ALLOW", "LIFE", "HEADERS", "BROWSER_AUTH", "BROWSER_SIGN_IN"} {
+		for _, name := range []string{"ADDR", "CONNECT", "KEY", "TENANT", "APP", "ACCOUNT", "LIFE", "HEADERS", "BROWSER_AUTH", "BROWSER_SIGN_IN"} {
 			x.Contains(strings.Fields(out), "ROSTER_DOOR_"+name)
 		}
 	})
@@ -299,6 +299,91 @@ func TestADoorThatCannotBeOpenedStopsServeBeforeAnythingIsOpened(t *testing.T) {
 	}
 }
 
+// TestTheDoorsBlockNamesNoMethod: a file that still says `allow`, which the
+// refusal wrote into what it asked for, is refused as any key nothing reads is,
+// by both commands that open a door, and no database is made first.
+func TestTheDoorsBlockNamesNoMethod(t *testing.T) {
+	dir := t.TempDir()
+	yaml := "db: { driver: sqlite3, dsn: \"file:" + filepath.Join(dir, "roster.db") + "\", migrate: true }\n" +
+		"control: { db: { driver: sqlite3, dsn: \"file:" + filepath.Join(dir, "control.db") + "\", migrate: true } }\n" +
+		doorBlock("/nowhere/door.key") + "  allow: [/door.Door/Pass]\n"
+	for _, args := range [][]string{{"serve"}, {"door", "serve"}} {
+		x := require.New(t)
+		_, _, err := rosterSays(t, yaml, args...)
+		x.ErrorContains(err, "door.allow: nothing reads this key", "%v", args)
+		made, err := os.ReadDir(dir)
+		x.NoError(err)
+		x.Empty(made, "%v: a database was opened first", args)
+	}
+}
+
+// TestInstallingTheDoorLeavesNothingToBind: with no `--serves`, what a tenant
+// has of it is the door's holder and the role of roster's that says what its own
+// key may call, bound to that holder and to nobody else. No role is the door's,
+// so a person is given none to have a key.
+func TestInstallingTheDoorLeavesNothingToBind(t *testing.T) {
+	x := require.New(t)
+	b := atTheBox(t)
+	had := func() (roles, bindings map[string]bool) {
+		s, err := cmd.Build(t.Context(), b.c)
+		x.NoError(err)
+		defer s.Close()
+		roles, bindings = map[string]bool{}, map[string]bool{}
+		rs, err := s.Ungated.Role().List(t.Context(), app.RoleListRequest_builder{Size: 100}.Build())
+		x.NoError(err)
+		for _, v := range rs.GetItems() {
+			x.False(v.HasApp(), "%s is an app's", v.GetAlias())
+			roles[v.GetAlias()] = true
+		}
+		bs, err := s.Ungated.Binding().List(t.Context(), app.BindingListRequest_builder{Size: 100}.Build())
+		x.NoError(err)
+		for _, v := range bs.GetItems() {
+			x.False(v.HasApp(), "a binding for an app")
+			bindings[string(v.GetId())] = true
+		}
+
+		return roles, bindings
+	}
+
+	roles, bindings := had()
+	_, said, err := boxRun(t, at(b.c, "admin"), "", "app", "install", "--tenant", "newco", "--allow", strings.Join(bearer.Methods, ","), "door")
+	x.NoError(err, said)
+	x.Contains(said, "@newco/door may call 3 method(s) in newco through role door-app.")
+	nowRoles, nowBindings := had()
+	x.Len(nowBindings, len(bindings)+1)
+	roles["door-app"] = true
+	x.Equal(roles, nowRoles)
+}
+
+// TestTheDoorIsInstalledAsTheManualSays: the `--allow` of the one command
+// `docs/relying-party.md` gives for it is `bearer.Methods`, which is what the
+// door's own key asks of roster, and the rig's seed (`docker/customer.sh`)
+// installs it with the same and nothing beside.
+func TestTheDoorIsInstalledAsTheManualSays(t *testing.T) {
+	for _, file := range []string{"../docs/relying-party.md", "../docker/customer.sh"} {
+		t.Run(filepath.Base(file), func(t *testing.T) {
+			x := require.New(t)
+			b, err := os.ReadFile(file)
+			x.NoError(err)
+
+			var installs [][]string
+			for line := range strings.Lines(strings.ReplaceAll(string(b), "\\\n", " ")) {
+				line, _, _ = strings.Cut(line, ">")
+				words := strings.Fields(line)
+				if strings.HasPrefix(line, "roster ") && strings.Contains(line, " app install ") && words[len(words)-1] == "door" {
+					installs = append(installs, words)
+				}
+			}
+			x.Len(installs, 1, "the commands that install the door")
+			words := installs[0]
+			x.NotContains(words, "--serves", "the door declares no method")
+			at := slices.Index(words, "--allow")
+			x.Positive(at)
+			x.ElementsMatch(bearer.Methods, strings.Split(words[at+1], ","))
+		})
+	}
+}
+
 // TestRosterDoorServeSaysWhatItIsMissing: which roster it asks first, since
 // alone it has none of its own, and then as the block is refused.
 func TestRosterDoorServeSaysWhatItIsMissing(t *testing.T) {
@@ -317,7 +402,6 @@ func TestRosterDoorServeSaysWhatItIsMissing(t *testing.T) {
 // the box that make it, `roster serve`, and the proxy's asking answered -- and
 // `roster door serve` beside it, told the same by flags, answering the same.
 func TestADeploymentOpensItsDoor(t *testing.T) {
-	const pass = "/door.Door/Pass"
 	x := require.New(t)
 	ctx, stop := context.WithCancel(t.Context())
 	drv, dsn := pdtest.DB(t)
@@ -342,8 +426,7 @@ func TestADeploymentOpensItsDoor(t *testing.T) {
 		"  key: ${file:"+key+"}\n"+
 		"  tenant: acme\n"+
 		"  app: door\n"+
-		"  account: https://account.example.com\n"+
-		"  allow: ["+pass+"]\n"), 0o600))
+		"  account: https://account.example.com\n"), 0o600))
 	c = loadedFrom(t, c, file)
 
 	out, err := initRun(t, c)
@@ -358,7 +441,7 @@ func TestADeploymentOpensItsDoor(t *testing.T) {
 	x.NoError(err)
 
 	x.NoError(cli.NewCmdApp(&c).Run(ctx, []string{"install", "--tenant", "acme",
-		"--allow", strings.Join(bearer.Methods, ","), "--serves", "/door.*/*", "door"}))
+		"--allow", strings.Join(bearer.Methods, ","), "door"}))
 	token := stdoutOf(t, cli.NewCmdControl(&c), "key", "add", "--narrowed", "door")
 	x.NoError(os.WriteFile(key, []byte(token+"\n"), 0o600))
 
@@ -368,7 +451,7 @@ func TestADeploymentOpensItsDoor(t *testing.T) {
 		App: app.HolderRef_builder{Slug: app.HolderRefBySlug_builder{
 			Alias: &alias, Tenant: app.TenantRef_builder{Alias: &tenant}.Build(),
 		}.Build()}.Build(),
-		Alias: "script", Methods: []string{pass}, Scope: "wiki.example.com",
+		Alias: "script", Scope: "wiki.example.com",
 		DateExpired: timestamppb.New(time.Now().Add(time.Hour)),
 	}.Build())
 	x.NoError(err)

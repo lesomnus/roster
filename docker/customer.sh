@@ -75,18 +75,11 @@ roster app install --tenant "${t}" \
 # The door is installed the same way (`docker/door.sh`), and what its own key may
 # do is `bearer.Methods`, since reading somebody's key is all it asks of roster.
 #
-# It serves a method nobody calls. A key cannot allow nothing yet, so the door has
-# `/door.Door/Pass` for a person's key to name, a role of the door's naming it,
-# and that role bound to whoever is to have a key. The day a key may allow
-# nothing (#819), `--serves`, the role, the binding and `ROSTER_DOOR_ALLOW` in
-# `compose.yaml` go.
+# And nothing more: no `--serves`, no role and nobody bound. The door declares no
+# method, since it asks a key only whose it is and where it is good, so a key for
+# it allows nothing and everybody of the tenant may have one.
 roster app install --tenant "${t}" \
-	--allow /payday.TokenService/Introspect,/roster.HolderService/Reaches,/roster.HolderService/Get \
-	--serves '/door.*/*' door >/dev/null
-printf '{"tenant":{"alias":"%s"},"alias":"door-visitor","app":{"slug":{"alias":"door","tenant":{"alias":"%s"}}},"methods":["/door.Door/Pass"]}' "${t}" "${t}" \
-	| roster --as "${SEED_OPERATOR}" role add - >/dev/null
-printf '{"role":{"slug":{"alias":"door-visitor","tenant":{"alias":"%s"}}},"holder":{"slug":{"alias":"%s","tenant":{"alias":"%s"}}}}' "${t}" "${u}" "${t}" \
-	| roster --as "${SEED_OPERATOR}" binding add - >/dev/null
+	--allow /payday.TokenService/Introspect,/roster.HolderService/Reaches,/roster.HolderService/Get door >/dev/null
 
 # To a file first and moved into place, so a half-written key is never read.
 # The directory's and the Login App's first and the account app's last, because

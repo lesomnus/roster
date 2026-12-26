@@ -541,9 +541,6 @@ type DoorConfig struct {
 	// `roster serve` it defaults to [AccountConfig.Base] where that is said.
 	Account string `yaml:"account"`
 
-	// Allow is what the refusal writes as `allow`.
-	Allow []string `yaml:"allow"`
-
 	// Life is how long the key a refusal proposes lasts. Unsaid is ninety days
 	// ([door.Life]).
 	Life time.Duration `yaml:"life"`
@@ -621,7 +618,6 @@ func (c DoorConfig) Build(log *slog.Logger) (*door.Door, error) {
 		Keys:    keys,
 		App:     c.App,
 		Account: c.Account,
-		Allow:   c.Allow,
 		Life:    c.Life,
 		Headers: headers,
 		Browser: door.Browser{Auth: c.Browser.Auth, SignIn: c.Browser.SignIn},

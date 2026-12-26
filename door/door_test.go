@@ -8,12 +8,14 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -76,7 +78,7 @@ func stand(t *testing.T, scopes map[string]string, with ...func(*door.Config)) *
 		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(say)), Request: r}, nil
 	})
 	c := door.Config{
-		Keys: keys, App: "door", Account: "https://account.example.com/", Allow: nil,
+		Keys: keys, App: "door", Account: "https://account.example.com/",
 		Now: func() time.Time { return now }, Log: slog.New(slog.NewTextHandler(&v.log, nil)),
 	}
 	for _, f := range with {
@@ -127,7 +129,6 @@ type refusal struct {
 			Json        struct {
 				Name        string
 				App         string
-				Allow       []string
 				Scope       string
 				DateExpired string `json:"date_expired"`
 			}
@@ -446,7 +447,12 @@ func TestARefusalSaysWhatToDoWhole(t *testing.T) {
 	x.Equal("POST https://account.example.com/device/begin", b.Method+" "+b.Url)
 	x.Regexp(`^wiki-example-com-[0-9a-f]{6}$`, b.Json.Name)
 	x.Equal("door", b.Json.App)
-	x.Contains(w.Body.String(), `"allow": []`)
+	var sent struct {
+		SignIn struct{ Begin struct{ Json map[string]any } } `json:"sign_in"`
+	}
+	x.NoError(json.Unmarshal(w.Body.Bytes(), &sent))
+	x.ElementsMatch([]string{"name", "app", "scope", "date_expired"}, slices.Collect(maps.Keys(sent.SignIn.Begin.Json)),
+		"it asks for no method, not even as an empty list")
 	x.Equal("2027-03-25T00:30:15Z", b.Json.DateExpired)
 	x.Equal("verification_uri_complete", v.SignIn.Show)
 	x.Equal("POST https://account.example.com/device/poll", v.SignIn.Poll.Method+" "+v.SignIn.Poll.Url)
@@ -468,11 +474,10 @@ func TestARefusalSaysWhatToDoWhole(t *testing.T) {
 	x.NotEqual(b.Json.Name, again.SignIn.Begin.Json.Name, "two terminals are two names")
 
 	d = stand(t, nil, func(c *door.Config) {
-		c.Account, c.Allow, c.Life = "http://example.com/account/", []string{"/door.Door/Pass"}, time.Hour
+		c.Account, c.Life = "http://example.com/account/", time.Hour
 	})
 	x.NoError(json.Unmarshal(answer(d, ask(site, "GET")).Body.Bytes(), &v))
 	x.Equal("http://example.com/account/device/begin", v.SignIn.Begin.Url)
-	x.Equal([]string{"/door.Door/Pass"}, v.SignIn.Begin.Json.Allow)
 	x.Equal("2026-12-25T01:30:15Z", v.SignIn.Begin.Json.DateExpired)
 }
 

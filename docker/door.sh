@@ -109,6 +109,9 @@ poll=$(part poll | body)
 [ "${begin_at}" = "${ACCOUNT}/device/begin" ] || die "the refusal begins at ${begin_at:-nowhere}, which is not the account front door's"
 scope=$(printf '%s' "${begin}" | json scope)
 [ "${scope}" = "${wiki} read-only" ] || die "the refusal proposes the scope '${scope}'"
+# No method: the door asks a key none, so nobody holds anything at the door,
+# and the person who says yes below does not either.
+printf '%s' "${begin}" | grep -q '"allow"' && die "the refusal asks for a method, and the door has none: ${begin}"
 step "a script with no key" "${got}, and how to get one"
 
 # 2. What it says to do, sent as it is written.
