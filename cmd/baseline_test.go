@@ -30,8 +30,10 @@ import (
 // whole -- and `account/` and `frontdoor/` are where it is stood up whole and
 // then reached from outside, as the front door a customer's people arrive at,
 // which is a caller's experience too, as `standing/` is the stream an app
-// follows. A promise that seems to need a deeper test's name is a promise that
-// should be re-stated at the wire.
+// follows. The tests of `standing` and `frontdoor` that start a roster are under
+// `rostertest/`, so that an app that imports either reads no test that does, and
+// the two directories there are named for them alone. A promise that seems to
+// need a deeper test's name is a promise that should be re-stated at the wire.
 // testsThatExist is every test declared where a page may name one.
 func testsThatExist(t *testing.T) map[string]bool {
 	t.Helper()
@@ -39,7 +41,7 @@ func testsThatExist(t *testing.T) map[string]bool {
 
 	have := map[string]bool{}
 	var files []string
-	for _, dir := range []string{".", filepath.Join("..", "account"), filepath.Join("..", "arrives"), filepath.Join("..", "examples", "product"), filepath.Join("..", "frontdoor"), filepath.Join("..", "wasm", "sandbox"), filepath.Join("..", "ldap"), filepath.Join("..", "ldap", "wire"), filepath.Join("..", "login"), filepath.Join("..", "scim"), filepath.Join("..", "cli"), filepath.Join("..", "standing"), filepath.Join("..", "server", "prove"), filepath.Join("..", "server", "portrait"), filepath.Join("..", "server", "core"), filepath.Join("..", "server", "vouch")} {
+	for _, dir := range []string{".", filepath.Join("..", "account"), filepath.Join("..", "arrives"), filepath.Join("..", "examples", "product"), filepath.Join("..", "frontdoor"), filepath.Join("..", "rostertest", "frontdoor"), filepath.Join("..", "wasm", "sandbox"), filepath.Join("..", "ldap"), filepath.Join("..", "ldap", "wire"), filepath.Join("..", "login"), filepath.Join("..", "scim"), filepath.Join("..", "cli"), filepath.Join("..", "standing"), filepath.Join("..", "rostertest", "standing"), filepath.Join("..", "server", "prove"), filepath.Join("..", "server", "portrait"), filepath.Join("..", "server", "core"), filepath.Join("..", "server", "vouch")} {
 		vs, err := filepath.Glob(filepath.Join(dir, "*_test.go"))
 		x.NoError(err)
 		files = append(files, vs...)
