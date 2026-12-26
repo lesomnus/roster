@@ -725,7 +725,6 @@ services:
       - --app=door
       - --account=http://account.test:8090
     environment:
-      ROSTER_DOOR_ALLOW: '["/door.Door/Pass"]'
       ROSTER_DOOR_BROWSER_AUTH: http://behind:4180/oauth2/auth
       ROSTER_DOOR_BROWSER_SIGN_IN: http://behind.test:4180/oauth2/start?rd={url}
     volumes:

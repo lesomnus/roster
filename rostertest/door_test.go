@@ -29,23 +29,18 @@ import (
 // are that a key made at roster is what it takes, and that what it tells
 // somebody to send is what the front door takes.
 
-// pass is the one method the door declares in these tests, since a key allows
-// something: nobody asks it of anybody.
-const pass = "/door.Door/Pass"
-
 const wiki = "wiki.example.com"
 
 // aDoor is roster with the door installed as an app of acme's, and the door,
 // whose keys are read by `k`.
 func aDoor(t *testing.T, k *clock) (*rostertest.External, *rostertest.Account, *door.Door) {
 	t.Helper()
-	e := rostertest.NewExternal(t, rostertest.App("door"), rostertest.Allow(bearer.Methods...), rostertest.Serves("/door.*/*"))
+	e := rostertest.NewExternal(t, rostertest.App("door"), rostertest.Allow(bearer.Methods...))
 	a := e.Account(t)
 	d, err := door.New(door.Config{
 		Keys:    callers(t, bearer.Config{At: e.Connect(t), Key: e.Key, Tenant: "acme", Now: k.Now}),
 		App:     "door",
 		Account: a.At,
-		Allow:   []string{pass},
 	})
 	require.NoError(t, err)
 
@@ -101,19 +96,18 @@ func (r toldRequest) send(t *testing.T, a *rostertest.Account) (int, map[string]
 	return res.StatusCode, out
 }
 
-// TestAPersonsKeyPassesTheDoorWhereItsScopeSays: as them, and no longer than
-// an answer is kept once it is ended at roster.
+// TestAPersonsKeyPassesTheDoorWhereItsScopeSays: as them, who hold nothing at
+// the door, and no longer than an answer is kept once it is ended at roster.
 func TestAPersonsKeyPassesTheDoorWhereItsScopeSays(t *testing.T) {
 	x := require.New(t)
 	k := &clock{at: time.Now()}
 	e, _, d := aDoor(t, k)
-	e.Bind(t, e.Role(t, "visitor", pass), e.Kim, nil)
 
 	as, err := rostertest.Bearer(e.Admin)(t.Context())
 	x.NoError(err)
 	made, err := rstr.NewApiKeyServiceClient(e.Dial(t)).Issue(as, rstr.ApiKeyIssueRequest_builder{
 		Holder: rstr.HolderRef_builder{Id: e.Kim.Bytes()}.Build(), App: rstr.HolderRef_builder{Id: e.App.Bytes()}.Build(),
-		Alias: "script", Methods: []string{pass}, DateExpired: timestamppb.New(k.at.Add(time.Hour)), Scope: "*.example.com",
+		Alias: "script", DateExpired: timestamppb.New(k.at.Add(time.Hour)), Scope: "*.example.com",
 	}.Build())
 	x.NoError(err)
 
@@ -122,7 +116,7 @@ func TestAPersonsKeyPassesTheDoorWhereItsScopeSays(t *testing.T) {
 	x.Equal(e.Kim.String(), w.Header().Get("X-Auth-Request-User"))
 	x.Equal(e.Kim.String(), w.Header().Get("X-Auth-Request-Email"))
 	x.Equal(http.StatusForbidden, forwarded(d, "wiki.example.org", "POST", made.GetToken()).Code)
-	x.Equal(http.StatusUnauthorized, forwarded(d, wiki, "GET", e.KeyFor(t, e.Kim, pass)).Code, "one with no end")
+	x.Equal(http.StatusUnauthorized, forwarded(d, wiki, "GET", e.KeyFor(t, e.Kim)).Code, "one with no end")
 
 	_, err = e.Server.Ungated.ApiKey().Revoke(t.Context(), rstr.ApiKeyRevokeRequest_builder{
 		Ref: rstr.ApiKeyRef_builder{Id: made.GetKey().GetId()}.Build(),
@@ -132,28 +126,36 @@ func TestAPersonsKeyPassesTheDoorWhereItsScopeSays(t *testing.T) {
 	x.Equal(http.StatusUnauthorized, forwarded(d, wiki, "POST", made.GetToken()).Code)
 }
 
-// TestSomebodyWhoHoldsNothingAtTheDoorIsNotRefusedForIt: what they hold is not
-// asked of them, and roster answers that they hold nothing rather than that
-// there is nobody.
-func TestSomebodyWhoHoldsNothingAtTheDoorIsNotRefusedForIt(t *testing.T) {
+// TestAHolderWithNoSignInIsHandedAKeyForTheDoor: a robot, which can approve
+// nothing at the front door, by somebody who may write a way into its account.
+// Whoever made it holds nothing at the door either.
+func TestAHolderWithNoSignInIsHandedAKeyForTheDoor(t *testing.T) {
 	x := require.New(t)
 	k := &clock{at: time.Now()}
 	e, _, d := aDoor(t, k)
-	made, err := e.Server.Ungated.ApiKey().Issue(t.Context(), rstr.ApiKeyIssueRequest_builder{
-		Holder: rstr.HolderRef_builder{Id: e.Kim.Bytes()}.Build(), App: rstr.HolderRef_builder{Id: e.App.Bytes()}.Build(),
-		Alias: "script", Methods: []string{pass}, DateExpired: timestamppb.New(k.at.Add(time.Hour)), Scope: wiki,
+	robot := e.Person(t, e.Acme, "robot")
+
+	as, err := rostertest.Bearer(e.Admin)(t.Context())
+	x.NoError(err)
+	made, err := rstr.NewApiKeyServiceClient(e.Dial(t)).Issue(as, rstr.ApiKeyIssueRequest_builder{
+		Holder: rstr.HolderRef_builder{Id: robot.Bytes()}.Build(), App: rstr.HolderRef_builder{Id: e.App.Bytes()}.Build(),
+		Alias: "nightly", DateExpired: timestamppb.New(k.at.Add(time.Hour)), Scope: wiki + " read-only",
 	}.Build())
 	x.NoError(err)
-	x.Equal(http.StatusOK, forwarded(d, wiki, "GET", made.GetToken()).Code)
+
+	w := forwarded(d, wiki, "GET", made.GetToken())
+	x.Equal(http.StatusOK, w.Code, w.Body)
+	x.Equal(robot.String(), w.Header().Get("X-Auth-Request-User"))
+	x.Equal(http.StatusForbidden, forwarded(d, wiki, "POST", made.GetToken()).Code)
+	x.Equal(http.StatusForbidden, forwarded(d, "other.example.com", "GET", made.GetToken()).Code)
 }
 
 // TestWhatTheDoorSaysToDoGetsAKeyItTakes: each request sent as the refusal
-// writes it, the person saying yes at the front door, and the key the poll
-// answers passes at that host, for reading.
+// writes it, a person who holds nothing at the door saying yes at the front
+// door, and the key the poll answers passes at that host, for reading.
 func TestWhatTheDoorSaysToDoGetsAKeyItTakes(t *testing.T) {
 	x := require.New(t)
 	e, a, d := aDoor(t, &clock{at: time.Now()})
-	e.Bind(t, e.Role(t, "visitor", pass), e.Kim, nil)
 
 	w := forwarded(d, wiki, "GET", "")
 	x.Equal(http.StatusUnauthorized, w.Code)

@@ -899,7 +899,6 @@ door:                                     # what a reverse proxy's forward-auth 
   key: ${file:/run/roster-door/door.key}  # the door's own: an rk_ with tenant, or a tenant's rt_ without
   tenant: acme
   app: door                               # its alias at roster, which a person's key is for
-  allow: [/door.Door/Pass]                # what a refusal tells a caller to ask for
   # connect: http://roster:8080           # server.http with allow_web; this deployment's own if left out
   # account: https://account.example.com  # where a refusal sends for a key; account.base if left out
   # life: 2160h                           # how long the key it proposes lasts; ninety days if left out
@@ -1357,9 +1356,10 @@ listener of its own for the SCIM endpoint's reason. It asks roster over
 `server.http`, so it has no `insecure`: `door.connect` says `http` or `https`. It answers no liveness path:
 probe the socket. A block that makes no door stops `roster serve` and `roster
 door serve` before anything is opened, a key whose file is not there among them;
-a command at the box is not stopped, since one makes that key. What the proxy
-must be told is [relying-party.md](relying-party.md) § *`door`: the same page,
-and a script with a key*, which a walk holds a real one to.
+a command at the box is not stopped, since one makes that key. How it is
+installed in a tenant, who may have a key for it and what the proxy must be told
+are [relying-party.md](relying-party.md) § *`door`: the same page, and a script
+with a key*; a walk holds a real proxy to the last.
 
 **A flag of their own commands is the setting it says.** `roster account serve`,
 `roster ldap serve`, `roster login serve`, `roster scim serve` and `roster

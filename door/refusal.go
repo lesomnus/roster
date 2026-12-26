@@ -32,12 +32,14 @@ type (
 		Url    string `json:"url"`
 		Json   T      `json:"json"`
 	}
+	// begin has no `allow`, which the front door takes for a key that is for an
+	// app: the door reads whose a key is and where it is good, so a method on
+	// one would be read by nobody.
 	begin struct {
-		Name        string   `json:"name"`
-		App         string   `json:"app"`
-		Allow       []string `json:"allow"`
-		Scope       string   `json:"scope"`
-		DateExpired string   `json:"date_expired"`
+		Name        string `json:"name"`
+		App         string `json:"app"`
+		Scope       string `json:"scope"`
+		DateExpired string `json:"date_expired"`
 	}
 	poll struct {
 		DeviceCode string `json:"device_code"`
@@ -64,7 +66,6 @@ func (d *Door) refuse(w http.ResponseWriter, status int, a asked, reason string)
 			Begin: request[begin]{http.MethodPost, d.account + "/device/begin", begin{
 				Name:        keyName(a.host),
 				App:         d.app,
-				Allow:       d.allow,
 				Scope:       proposed(a.host),
 				DateExpired: d.now().Add(d.life).UTC().Truncate(time.Second).Format(time.RFC3339),
 			}},

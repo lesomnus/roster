@@ -426,6 +426,60 @@ sequenceDiagram
 A key and a cookie of one person are one identity to the page: both headers say
 their `sub`.
 
+### Installing it, and who may have a key
+
+Two commands, at the box, for each tenant whose people it is to know. The first
+makes the door's holder there and says what the door's own key may call, and the
+second makes that key:
+
+```sh
+roster --as admin app install --tenant acme \
+  --allow /payday.TokenService/Introspect,/roster.HolderService/Reaches,/roster.HolderService/Get door
+(umask 077 && roster --as admin control key add --narrowed door > door.key)
+```
+
+```
+roster: @acme/door may call 3 method(s) in acme through role door-app.
+roster: door's key is answered as @acme/door in acme.
+roster: door has no key yet: roster control key add --narrowed door.
+```
+
+There is no `--serves`, since the door declares no method. The key is the
+deployment's one, answered in each tenant as the door's holder there; a tenant
+that runs a door of its own gives it a tenant's key on that holder instead, and
+says no `door.tenant` ([apps.md](apps.md) § *Installing one: `roster app
+install`*). Either goes to `door.key` as a `${file:…}` value
+([operating.md](operating.md) § *One process, or six*).
+
+The account front door that `door.account` names has to offer a terminal's
+sign-in, `account.terminal`, which is off unless it is said: that is where a key
+is asked for and where its person says yes to it.
+
+**Everybody of the tenant may have a key for it**, as everybody may sign in. The
+key allows nothing and says who its person is, so there is no role to bind
+(`TestInstallingTheDoorLeavesNothingToBind`), and what that person may do behind
+the door is the app's to say, as it is for a browser. A tenant that wants only
+some of its people to pass does not do it with the key: the app behind decides
+what somebody may do, or the proxy routes only what it should.
+
+**What holds a key** is three things:
+
+- its scope, the hosts it is good at and whether it only reads (`door/scope.go`);
+- its end, which it must have: what a refusal proposes is `door.life`
+  ([operating.md](operating.md) § *One process, or six*);
+- its person: it is over when they end it, and refused while they are suspended
+  and once they are gone ([usage/ways-in.md](usage/ways-in.md) § *Stopping one*).
+
+**Who may make one for somebody else** is whoever may write a way into that
+account, by the rule every way in is held to
+([usage/wide-grants.md](usage/wide-grants.md) § *Becoming somebody*). A key that
+allows nothing is a way to be that person at the door, and no less for allowing
+nothing. It is also how a holder with no sign-in, a job or a robot, is handed its
+key, since it has nobody to say yes at the front door
+(`TestAHolderWithNoSignInIsHandedAKeyForTheDoor`). The call is
+`ApiKeyService/Issue`, told the `scope` and an end; `roster key add --app` says no
+scope, and a key with none is good at no host.
+
 ### What the proxy is told
 
 The rig's own two files, from `compose.yaml`:
@@ -541,7 +595,6 @@ gets a key, whole:
       "json": {
         "name": "wiki-behind-test-cb4444",
         "app": "door",
-        "allow": ["/door.Door/Pass"],
         "scope": "wiki.behind.test read-only",
         "date_expired": "2027-03-25T17:08:18Z"
       }
@@ -564,9 +617,6 @@ passes at that host, for reading. A write with it, or another host, is `403` wit
 the same steps. The person ends it at the account page, and it is refused within
 thirty seconds (`bearer.Ttl`).
 
-The front door has to offer a terminal's sign-in for this, `account.terminal`,
-which is off unless it is said.
-
 ### What a browser sees, and what changes for a site that moves
 
 A browser sees what it saw: with no session it is sent to sign in and comes back
@@ -579,16 +629,6 @@ thing it may have leaned on: **its own `401` and `403` are no longer turned into
 a redirect to sign in.** A route in front of a sign-in proxy often has a
 middleware that does that to every `401` it sees, the app's among them. There is
 none here, so what the app answers is what its caller is told.
-
-### Not here
-
-How the door is installed in a tenant is not settled
-([#819](https://github.com/lesomnus/roster/issues/819)); the rig's seed,
-`docker/customer.sh`, does it by hand, with `roster app install` and a deployment
-key. Who may have a key is not settled either
-([#819](https://github.com/lesomnus/roster/issues/819)); a key cannot allow
-nothing yet, so the seed gives the door one method, `/door.Door/Pass`, and binds
-a role that names it to the person the walk signs in as.
 
 ### What the walk asserts that no test can
 
