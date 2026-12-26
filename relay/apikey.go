@@ -3,6 +3,7 @@ package relay
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 
 	"google.golang.org/grpc/codes"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/lesomnus/payday/pdid"
 
+	"github.com/lesomnus/roster/person"
 	rstr "github.com/lesomnus/roster/rstr"
 )
 
@@ -39,6 +41,10 @@ type apiKeys struct {
 // A filter's `app` is set whatever it named, since this answers for one app and
 // nothing else could be meant.
 //
+// The app is named by its alias in the person's tenant, which is what
+// [Config.Who] answered, and where it answered none what the person's own row
+// says ([apiKeys.tenantOf]).
+//
 // Each key roster answers is then compared with the person and the app, as
 // `Get` compares one, since a filter holds only where roster read it. One that
 // is not theirs, or not for this app, and nothing is answered, neither a key nor
@@ -58,6 +64,13 @@ func (s *apiKeys) List(ctx context.Context, req *rstr.ApiKeyListRequest) (*rstr.
 		if err := themselves(holder, f.GetHolder(), "holder: these are the keys of whoever is signed in"); err != nil {
 			return nil, err
 		}
+	}
+	if tenant.IsZero() {
+		if tenant, err = s.tenantOf(ctx, holder); err != nil {
+			return nil, err
+		}
+	}
+	for _, f := range fs {
 		f.SetHolder(rstr.HolderRef_builder{Id: holder.Bytes()}.Build())
 		f.SetApp(rstr.HolderRef_builder{Slug: rstr.HolderRefBySlug_builder{
 			Alias:  proto.String(s.r.app),
@@ -80,6 +93,26 @@ func (s *apiKeys) List(ctx context.Context, req *rstr.ApiKeyListRequest) (*rstr.
 	}
 
 	return res, nil
+}
+
+// tenantOf is the person's own tenant as roster's row says it, for an app whose
+// [Config.Who] does not: the read [Relay.Holders] makes, kept for `person.Kept`.
+// `person`'s errors are the answer as they are, but for nobody: a list asked of
+// no tenant would be one of nothing, which reads as somebody with no keys, so
+// it is [ErrUnreachable], and the app's log says what the app is to do.
+func (s *apiKeys) tenantOf(ctx context.Context, holder pdid.Id) (pdid.Id, error) {
+	p, err := s.r.people.Of(ctx, holder)
+	if err != nil && !errors.Is(err, person.ErrNoPerson) {
+		return pdid.Nil, err
+	}
+	if err == nil && p.Tenant.IsZero() {
+		err = errors.New("their row says no tenant")
+	}
+	if err != nil {
+		return pdid.Nil, failed(ctx, "Config.Who answered no tenant, and roster answers nothing about the person signed in, so either the app says the tenant or it holds HolderService/Get across the tenant", err)
+	}
+
+	return p.Tenant, nil
 }
 
 // Get is one of the person's keys for this app, by its identifier.

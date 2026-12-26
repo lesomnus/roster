@@ -224,7 +224,7 @@ reaches, err := reach.New(reach.Config{Conn: conn, As: as})
 people, err := person.New(person.Config{Conn: conn, As: as})
 
 // Who somebody is, for a screen: their alias, what they are called, their
-// title and their department.
+// title, their department and whether there is a picture of them.
 p, err := people.Of(ctx, holder)
 
 // Somebody suspended or erased is standing's to say: its follower drops them
@@ -236,8 +236,11 @@ s.Spin = append(s.Spin, accounts.Follower("app.roster", func(ctx context.Context
 ```
 
 - **One read, selecting what `person.Person` holds and no more**:
-  `HolderService/Get` with a `select` of the tenant, the alias, the name and
-  the profile, and never the whole row (`TestOnlyWhatAPersonHoldsIsAsked`).
+  `HolderService/Get` with a `select` of the tenant, the alias, the name, the
+  profile and the portrait, and never the whole row
+  (`TestOnlyWhatAPersonHoldsIsAsked`). `Portrait` is what the row refers to:
+  each file's digest, size and sides, none where there is no picture, and
+  nothing of the image (`TestAPersonsPictureIsWhatTheirRowRefersTo`).
   `Name` is what a token's `name` claim says: the profile's display name, and
   where that is blank the name they were added with
   (`TestANameIsTheOneATokenSays`).
@@ -268,7 +271,7 @@ s.Spin = append(s.Spin, accounts.Follower("app.roster", func(ctx context.Context
   holder is (`TestAnAppsHolderIsAnsweredAsAHolderIs`), and an app that leaves
   such holders off a page reads their labels itself (`rstr.Holder.NoPerson`).
 
-Not in it: a picture (`HolderService/Portrait`, which a page asks of its own
+Not in it: a picture's bytes (`HolderService/Portrait`, which a page asks of its own
 method, and of the person signed in by `relay`, next), a list of people or a search, and the row an app makes of somebody the
 first time it sees them.
 
@@ -292,8 +295,8 @@ rstr.RegisterEmailServiceServer(server, r.Emails())
 
 | the page asks | it is answered | kept |
 | --- | --- | --- |
-| `HolderService/Get` | what `person` reads, whatever was selected: `id`, `tenant.id`, `alias`, `name`, `profile.title`, `profile.department` | `person.Kept` |
-| `HolderService/Portrait` | their picture, at the size asked for; `NotFound` where they have none | no |
+| `HolderService/Get` | what `person` reads, whatever was selected: `id`, `tenant.id`, `alias`, `name`, `profile.title`, `profile.department`, and `portrait.variants`: the digest, the size and the sides of each file of their picture, none where there is none, and never its `original` or its `crop`. `portrait` itself is always set | `person.Kept` |
+| `HolderService/Portrait`, where `Get` answered a variant | the bytes of their picture, at the size asked for; `NotFound` where they have none | no |
 | `EmailService/List` | `standing.Addresses`: the addresses somebody checked, the one proved first first, each its `address` alone, and no cursor | no |
 
 - **`name` is what they are called**, and not the name they were added with,
@@ -301,6 +304,14 @@ rstr.RegisterEmailServiceServer(server, r.Emails())
   blank the name they were added with, as a token's `name` claim is
   (`TestANameHereIsWhatThePersonIsCalled`). A page draws `name`; one that reads
   `profile.display_name` first and `name` where it is blank is right too.
+- **A page asks `Portrait` only where `portrait.variants` is not empty**, and draws
+  the pattern otherwise. Somebody with no picture is `NotFound`, which over HTTP is
+  a 404 and a red line in the browser's console that a page cannot stop, so it is
+  not how a page finds out (`TestThePersonsRowSaysWhetherThereIsAPicture`). A
+  digest is what a page keeps a picture by. The row may be `person.Kept` old: for
+  that long somebody who has just put a picture up is drawn the pattern, and
+  somebody who has just taken theirs away is asked for and answered `NotFound`,
+  which is the pattern too.
 - **A reference names the person by their identifier, or nobody**: it is left out,
   or has no key set. Any other, their own alias among it, is `PermissionDenied`, and roster is not
   asked (`TestAReferenceToAnybodyElseIsRefused`). Anybody else on a page is the
@@ -313,14 +324,26 @@ rstr.RegisterEmailServiceServer(server, r.Emails())
   access record (`TestTwoPagesWithinKeptAreOneReadAtRoster`), and so is a page
   after the app's own read where `People` is handed over
   (`TestAReadOfTheAppsOwnIsThePagesToo`).
-- **The methods it needs are in `standing.Methods`**, held across the tenant. An
+- **The methods it needs are `relay.HoldersMethods` and `relay.EmailsMethods`**,
+  held across the tenant, and `standing.Methods` has all four. An
   app that was not allowed them is not told so by roster: its page is answered
-  that there is no such person, no picture and no address
-  (`TestAnAppThatMayNotReadPeopleIsAnsweredThatThereIsNobody`).
+  that there is no such person, no picture and no address. The app knows what
+  roster does not, that somebody is signed in, so `relay` writes one line in the
+  app's log each time roster answers `Get` that they are nobody: they were erased
+  since they signed in, or the app does not hold `HolderService/Get` across their
+  tenant (`TestAnAppThatMayNotReadPeopleIsAnsweredThatThereIsNobody`). No picture
+  and no address are what somebody who has none is answered too, and are not
+  logged.
+- **`Who` need not say a tenant.** Nothing here reads it. The list of the person's
+  keys does ([apps.md](apps.md) § *Giving an app's users API tokens*), and where
+  `Who` answers none takes it off the person's row, by the read `Get` makes.
 
 An app's own `GET /session`, or whatever it calls that answer, goes on saying
 what is the app's own -- the workspace, what the session is narrowed to -- and
-stops answering a name from a copy.
+stops answering a name from a copy. **It says the holder's identifier**, the
+token's `sub`, for two reasons: the page has it before it asks anything, so the
+pattern below is drawn at once; and a page can tell that somebody else has signed
+in from another tab, and ask again instead of drawing the last person's name.
 
 **The page's half is `@lesomnus/roster`**, a package for npm (`npm/README.md`).
 `@lesomnus/roster/rstr` is the descriptors of the three services `relay`
@@ -329,7 +352,7 @@ transport, at the app's own origin; a version is taken that was released at or
 before the commit of roster the app's server is built on. And `@lesomnus/roster`
 draws somebody who has no photo, from roster's identifier for them and nothing
 else, so that one person is one picture in every app: it is what a page draws
-where `Portrait` is `NotFound`, and for anybody else on it whose photo it does
+where `Get` answers no `portrait.variants`, and for anybody else on it whose photo it does
 not have. `HolderAvatar`, in `@lesomnus/roster/react`, is a photo where there is
 one and that picture where there is none.
 

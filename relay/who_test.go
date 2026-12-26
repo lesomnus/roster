@@ -19,6 +19,7 @@ import (
 
 	"github.com/lesomnus/otx/log"
 	"github.com/lesomnus/payday/pdid"
+	"github.com/lesomnus/payday/pdpb"
 
 	"github.com/lesomnus/roster/person"
 	"github.com/lesomnus/roster/relay"
@@ -74,12 +75,13 @@ func (p place) address(t testing.TB, who pdid.Id, address string, at time.Time) 
 	return v.GetId()
 }
 
-// portray gives somebody a picture of one colour.
+// portray gives somebody a picture of one colour, wider than it is high, so that
+// roster crops it.
 func (p place) portray(t testing.TB, who pdid.Id, c color.Color) {
 	t.Helper()
-	m := image.NewNRGBA(image.Rect(0, 0, 300, 300))
+	m := image.NewNRGBA(image.Rect(0, 0, 400, 300))
 	for y := range 300 {
-		for x := range 300 {
+		for x := range 400 {
 			m.Set(x, y, c)
 		}
 	}
@@ -117,17 +119,46 @@ func addressesOf(vs *rstr.EmailListResponse) []string {
 	return out
 }
 
-// TestThePersonsOwnRowIsSixFieldsWhateverIsSelected: and nothing else of a row
-// that holds more.
-func TestThePersonsOwnRowIsSixFieldsWhateverIsSelected(t *testing.T) {
+// row is somebody's whole row, as roster has it.
+func (p place) row(t testing.TB, who pdid.Id) *rstr.Holder {
+	t.Helper()
+	v, err := p.box.Holder().Get(t.Context(), rstr.HolderGetRequest_builder{Ref: byId(who)}.Build())
+	require.NoError(t, err)
+
+	return v
+}
+
+// pictureOf is a row's portrait as the page is answered it: each variant's
+// digest, size and sides, and nothing else.
+func pictureOf(v *rstr.Holder) *pdpb.EditableImage {
+	vs := []*pdpb.Image{}
+	for _, i := range v.GetPortrait().GetVariants() {
+		vs = append(vs, pdpb.Image_builder{
+			File: pdpb.Asset_builder{Ref: pdpb.Asset_Ref_builder{
+				Digest: i.GetFile().GetRef().GetDigest(), Size: i.GetFile().GetRef().GetSize(),
+			}.Build()}.Build(),
+			Width: i.GetWidth(), Height: i.GetHeight(),
+		}.Build())
+	}
+
+	return pdpb.EditableImage_builder{Variants: vs}.Build()
+}
+
+// TestThePersonsOwnRowIsSevenFieldsWhateverIsSelected: and nothing else of a row
+// that holds more, the picture's original and its crop among it.
+func TestThePersonsOwnRowIsSevenFieldsWhateverIsSelected(t *testing.T) {
 	onBoth(t, func(t *testing.T, p place) {
 		mina := p.someone(t, "mina", "Kim Mina", rstr.Profile_builder{
 			DisplayName: "Mina", Title: "Archivist", Department: "Records", Locale: "ko",
 		}.Build())
+		p.portray(t, mina, color.White)
+		row := p.row(t, mina)
+		require.True(t, row.GetPortrait().HasOriginal() && row.GetPortrait().HasCrop(), "the row has not both, so this proves nothing")
 		want := rstr.Holder_builder{
 			Id: mina.Bytes(), Tenant: rstr.Tenant_builder{Id: p.tenant.Bytes()}.Build(),
 			Alias: "mina", Name: "Mina",
-			Profile: rstr.Profile_builder{Title: "Archivist", Department: "Records"}.Build(),
+			Profile:  rstr.Profile_builder{Title: "Archivist", Department: "Records"}.Build(),
+			Portrait: pictureOf(row),
 		}.Build()
 
 		r, _ := p.page(t, mina)
@@ -144,6 +175,47 @@ func TestThePersonsOwnRowIsSixFieldsWhateverIsSelected(t *testing.T) {
 			require.NoError(t, err, name)
 			require.True(t, proto.Equal(want, v), "%s: %v", name, v)
 		}
+	})
+}
+
+// TestThePersonsRowSaysWhetherThereIsAPicture: a portrait that is set and has no
+// variants where there is none, and after one is put up the row's own digests,
+// sizes and sides, and nothing else of it. It is as old as the rest of the row.
+func TestThePersonsRowSaysWhetherThereIsAPicture(t *testing.T) {
+	onBoth(t, func(t *testing.T, p place) {
+		x := require.New(t)
+		people, err := person.New(person.Config{Conn: p.Dial(t), As: p.As})
+		x.NoError(err)
+		r := relays(t, relay.Config{Conn: p.Dial(t), As: p.As, Who: p.signedIn(p.kim), App: loft, People: people})
+		get := func() *pdpb.EditableImage {
+			v, err := r.Holders().Get(t.Context(), whoIs(nil))
+			x.NoError(err)
+			x.True(v.HasPortrait(), "a portrait that is not there reads as one not selected")
+
+			return v.GetPortrait()
+		}
+		x.Empty(get().GetVariants())
+
+		p.portray(t, p.kim, color.NRGBA{20, 120, 60, 255})
+		x.Empty(get().GetVariants(), "what roster said last, within Kept")
+		people.Recheck(p.kim)
+		row := p.row(t, p.kim)
+		x.Len(row.GetPortrait().GetVariants(), 2)
+		x.True(row.GetPortrait().HasOriginal() && row.GetPortrait().HasCrop(), "the row has not both, so this proves nothing")
+		v := get()
+		x.True(proto.Equal(pictureOf(row), v), "%v", v)
+		for i, w := range v.GetVariants() {
+			x.NotEmpty(w.GetFile().GetRef().GetDigest())
+			x.Positive(w.GetFile().GetRef().GetSize())
+			x.Positive(w.GetWidth())
+			x.Positive(w.GetHeight())
+			x.True(i == 0 || v.GetVariants()[i-1].GetWidth() < w.GetWidth(), "ascending by width")
+		}
+
+		// And the digest is what `Portrait` says of the bytes.
+		i, err := r.Holders().Portrait(t.Context(), rstr.HolderPortraitRequest_builder{Size: rstr.PortraitSize_PORTRAIT_SIZE_SMALL}.Build())
+		x.NoError(err)
+		x.Equal(v.GetVariants()[0].GetFile().GetRef().GetDigest(), i.GetDigest())
 	})
 }
 
@@ -425,18 +497,30 @@ func TestARosterThatCannotSayWhoSomebodyIsIsSaidInOneSentence(t *testing.T) {
 // TestAnAppThatMayNotReadPeopleIsAnsweredThatThereIsNobody: roster answers an
 // app that was not allowed the reads as it answers one about nobody it can see,
 // and not that it may not, so the page is told the same: no such person, no
-// picture and no address.
+// picture and no address. The app's own log says it of the person, each time,
+// since the app knows that somebody is signed in, and the page is told nothing
+// of that.
 func TestAnAppThatMayNotReadPeopleIsAnsweredThatThereIsNobody(t *testing.T) {
 	nobody := func(t *testing.T, p place) {
 		p.address(t, p.kim, "kim@one.example", time.Now())
 		r, _ := p.page(t, p.kim)
-		_, err := r.Holders().Get(t.Context(), whoIs(nil))
+		var said bytes.Buffer
+		ctx := log.Into(t.Context(), slog.New(slog.NewTextHandler(&said, nil)))
+		for n := range 2 {
+			_, err := r.Holders().Get(ctx, whoIs(nil))
+			require.Equal(t, codes.NotFound, status.Code(err))
+			require.Equal(t, person.ErrNoPerson.Error(), status.Convert(err).Message())
+			require.Equal(t, n+1, strings.Count(said.String(), "\n"), said.String())
+			require.Equal(t, n+1, strings.Count(said.String(), "level=WARN"), said.String())
+			require.Equal(t, n+1, strings.Count(said.String(), "does not hold HolderService/Get"), said.String())
+		}
+		said.Reset()
+		_, err := r.Holders().Portrait(ctx, &rstr.HolderPortraitRequest{})
 		require.Equal(t, codes.NotFound, status.Code(err))
-		_, err = r.Holders().Portrait(t.Context(), &rstr.HolderPortraitRequest{})
-		require.Equal(t, codes.NotFound, status.Code(err))
-		vs, err := r.Emails().List(t.Context(), &rstr.EmailListRequest{})
+		vs, err := r.Emails().List(ctx, &rstr.EmailListRequest{})
 		require.NoError(t, err)
 		require.Empty(t, vs.GetItems())
+		require.Empty(t, said.String(), "nothing tells it from somebody who has none")
 	}
 	opts := []rostertest.Option{rostertest.App(loft), rostertest.Allow(rstr.SyncService_Watch_FullMethodName)}
 	t.Run("in this process", func(t *testing.T) {

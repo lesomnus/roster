@@ -1,8 +1,11 @@
 package person_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"image"
+	"image/png"
 	"net"
 	"sync"
 	"testing"
@@ -17,6 +20,7 @@ import (
 
 	"github.com/lesomnus/payday/auth"
 	"github.com/lesomnus/payday/pdid"
+	"github.com/lesomnus/payday/pdpb"
 
 	"github.com/lesomnus/roster/person"
 	"github.com/lesomnus/roster/rostertest"
@@ -93,8 +97,74 @@ func TestANameIsTheOneATokenSays(t *testing.T) {
 	}
 }
 
+// portray gives somebody a picture, and answers the row's word of it.
+func portray(t testing.TB, s holders, who pdid.Id) *pdpb.EditableImage {
+	t.Helper()
+	var b bytes.Buffer
+	require.NoError(t, png.Encode(&b, image.NewGray(image.Rect(0, 0, 300, 300))))
+	get := rstr.HolderGetRequest_builder{Ref: rstr.HolderRef_builder{Id: who.Bytes()}.Build()}.Build()
+	v, err := s.Holder().Get(t.Context(), get)
+	require.NoError(t, err)
+	_, err = s.Holder().Portray(t.Context(), rstr.HolderPortrayRequest_builder{
+		Ref: get.GetRef(), DateUpdated: v.GetDateUpdated(), Image: b.Bytes(),
+	}.Build())
+	require.NoError(t, err)
+	v, err = s.Holder().Get(t.Context(), get)
+	require.NoError(t, err)
+
+	return v.GetPortrait()
+}
+
+// TestAPersonsPictureIsWhatTheirRowRefersTo: none for somebody with none, and
+// otherwise each variant's digest, size and sides, to an app that holds
+// [person.Methods] and nothing else. It is kept as the rest is, and what is
+// answered is the caller's own to write to. A file that is no reference by a
+// digest is left out.
+func TestAPersonsPictureIsWhatTheirRowRefersTo(t *testing.T) {
+	for _, r := range bothRosters(t) {
+		t.Run(r.name, func(t *testing.T) {
+			x := require.New(t)
+			a := &asking{}
+			p := people(t, person.Config{Conn: r.dial(t, a.option()), As: r.as})
+			lee := someone(t, r.ungated, r.tenant, "lee", "Lee", nil)
+			row := portray(t, r.ungated, lee)
+			x.Len(row.GetVariants(), 2)
+			want := []person.Picture{}
+			for _, v := range row.GetVariants() {
+				f := v.GetFile().GetRef()
+				want = append(want, person.Picture{Digest: f.GetDigest(), Size: f.GetSize(), Width: v.GetWidth(), Height: v.GetHeight()})
+			}
+			x.Less(want[0].Width, want[1].Width)
+
+			for range 3 {
+				v, err := p.Of(t.Context(), lee)
+				x.NoError(err)
+				x.Equal(want, v.Portrait)
+				v.Portrait[0].Digest = "written to by the caller"
+			}
+			x.Equal(int32(1), a.asked.Load(), "asked once")
+
+			v, err := p.Of(t.Context(), r.kim)
+			x.NoError(err)
+			x.Empty(v.Portrait)
+
+			inline := grpc.WithUnaryInterceptor(func(ctx context.Context, method string, req, res any, cc *grpc.ClientConn, invoke grpc.UnaryInvoker, opts ...grpc.CallOption) error {
+				err := invoke(ctx, method, req, res, cc, opts...)
+				if v, ok := res.(*rstr.Holder); ok && err == nil {
+					v.GetPortrait().GetVariants()[0].SetFile(pdpb.Asset_builder{Embedded: []byte("bytes")}.Build())
+				}
+
+				return err
+			})
+			v, err = people(t, person.Config{Conn: r.dial(t, inline), As: r.as}).Of(t.Context(), lee)
+			x.NoError(err)
+			x.Equal(want[1:], v.Portrait)
+		})
+	}
+}
+
 // TestOnlyWhatAPersonHoldsIsAsked: one read, selecting the tenant, the alias,
-// the name and the profile -- the identifier comes with every row -- and no
+// the name, the profile and the portrait's digests -- the identifier comes with every row -- and no
 // more. Never the whole row.
 func TestOnlyWhatAPersonHoldsIsAsked(t *testing.T) {
 	x := require.New(t)
@@ -107,10 +177,11 @@ func TestOnlyWhatAPersonHoldsIsAsked(t *testing.T) {
 	got := a.requests()
 	x.Len(got, 1, "one read")
 	x.True(proto.Equal(rstr.HolderSelect_builder{
-		Tenant:  rstr.TenantSelect_builder{}.Build(),
-		Alias:   proto.Bool(true),
-		Name:    proto.Bool(true),
-		Profile: proto.Bool(true),
+		Tenant:   rstr.TenantSelect_builder{}.Build(),
+		Alias:    proto.Bool(true),
+		Name:     proto.Bool(true),
+		Profile:  proto.Bool(true),
+		Portrait: proto.Bool(true),
 	}.Build(), got[0].GetSelect()), "asked for %v", got[0].GetSelect())
 	x.Equal(em.Kim.Bytes(), got[0].GetRef().GetId())
 }

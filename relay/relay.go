@@ -31,8 +31,9 @@
 //     this app. Any other is `NotFound`, in the words a key that never was
 //     gets, so the two read alike.
 //   - `Revoke` reads it by the same rule first, and then ends it.
-//   - `HolderService/Get` is what `person` reads of them, `Portrait` is their
-//     picture, and `EmailService/List` is what `standing`'s `Addresses` answers.
+//   - `HolderService/Get` is what `person` reads of them, whether there is a
+//     picture among it, `Portrait` is the picture, and `EmailService/List` is
+//     what `standing`'s `Addresses` answers.
 //
 // **A reference to a holder names the person, or nothing.** Left out, or with no
 // key set, it is the person, and so is their own identifier. Anything else, their
@@ -82,13 +83,13 @@
 // is who asked.
 //
 // No answer about a key holds more of the person than their identifier, or of the
-// app than its identifier and alias, and the person's own row is the six fields
-// [Relay.Holders] names, whatever was selected: roster answers as the app, which
-// may see more of both rows than is a page's to read.
+// app than its identifier and alias, and the person's own row is the seven
+// fields [Relay.Holders] names, whatever was selected: roster answers as the
+// app, which may see more of both rows than is a page's to read.
 //
 // What roster refuses of the request passes as it is, code and words. What it
 // refuses of the app -- its key is no good, or it does not hold
-// `ApiKeyService`'s of [Methods] for itself -- is none of the person's doing, and
+// [ApiKeysMethods] for itself -- is none of the person's doing, and
 // is [ErrUnreachable] to them and roster's words in the app's log.
 //
 // It keeps two things: who the person is, which `person` keeps for ten minutes
@@ -105,6 +106,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"google.golang.org/grpc"
@@ -121,13 +123,40 @@ import (
 	"github.com/lesomnus/roster/terminal"
 )
 
-// Methods is what an app holds at roster for everything here. An app that uses
-// one part of the package leaves out what the others need:
-//
-//   - [Relay.ApiKeys]: `ApiKeyService`'s `Get`, `List` and `Revoke`.
-//   - [Relay.Minting]: `TokenService/Introspect` and `ApiKeyService/Erase`.
-//   - [Relay.Holders]: `HolderService`'s `Get` and `Portrait`.
-//   - [Relay.Emails]: `EmailService`'s `List` and `Get`.
+// ApiKeysMethods is what [Relay.ApiKeys] asks of roster; a list where
+// [Config.Who] answers no tenant reads the person as well, which is
+// `HolderService/Get` of [HoldersMethods].
+var ApiKeysMethods = []string{
+	rstr.ApiKeyService_Get_FullMethodName,
+	rstr.ApiKeyService_List_FullMethodName,
+	rstr.ApiKeyService_Revoke_FullMethodName,
+}
+
+// MintingMethods is what [Relay.Minting] asks of roster: whose a key is before
+// it is answered, and the ending of one that is somebody else's.
+var MintingMethods = []string{
+	pdpb.TokenService_Introspect_FullMethodName,
+	rstr.ApiKeyService_Erase_FullMethodName,
+}
+
+// HoldersMethods is what [Relay.Holders] asks of roster: the person's row and
+// their picture.
+var HoldersMethods = []string{
+	rstr.HolderService_Get_FullMethodName,
+	rstr.HolderService_Portrait_FullMethodName,
+}
+
+// EmailsMethods is what [Relay.Emails] asks of roster: the list of the person's
+// addresses, and each of them.
+var EmailsMethods = []string{
+	rstr.EmailService_List_FullMethodName,
+	rstr.EmailService_Get_FullMethodName,
+}
+
+// Methods is what an app holds at roster for everything here: [ApiKeysMethods],
+// [MintingMethods], [HoldersMethods] and [EmailsMethods], in that order. An app
+// that uses one part of the package takes that part's list and leaves out the
+// others.
 //
 // How it holds each is not the same:
 //
@@ -145,27 +174,15 @@ import (
 //   - `HolderService`'s and `EmailService`'s, **across the tenant** as well,
 //     since they read its people. All four are in `standing.Methods`, so an app
 //     that holds a session to roster holds them. One that does not is not told
-//     so: roster answers it as it answers about somebody the app cannot see, and
-//     the page is told there is no such person, no picture and no address.
+//     so by roster, which answers it as it answers about somebody the app cannot
+//     see, and the page is told there is no such person, no picture and no
+//     address. The app's own log says it of the first: somebody is signed in, and
+//     roster answers that they are nobody. Of the other two nothing tells it from
+//     somebody who has none.
 //
 // A tenant's own key of the app's (`rt_`) lists what is used besides, since a key
 // is held to its list.
-var Methods = []string{
-	rstr.ApiKeyService_Get_FullMethodName,
-	rstr.ApiKeyService_List_FullMethodName,
-	rstr.ApiKeyService_Revoke_FullMethodName,
-
-	// [Relay.Minting]: whose a key is before it is answered, and the ending of
-	// one that is somebody else's.
-	pdpb.TokenService_Introspect_FullMethodName,
-	rstr.ApiKeyService_Erase_FullMethodName,
-
-	// [Relay.Holders] and [Relay.Emails]: who the person is.
-	rstr.HolderService_Get_FullMethodName,
-	rstr.HolderService_Portrait_FullMethodName,
-	rstr.EmailService_List_FullMethodName,
-	rstr.EmailService_Get_FullMethodName,
-}
+var Methods = slices.Concat(ApiKeysMethods, MintingMethods, HoldersMethods, EmailsMethods)
 
 var (
 	// ErrNobody is what [Config.Who] answers where nobody is signed in. The
@@ -176,7 +193,8 @@ var (
 	// ErrUnreachable is a roster that could not be asked: it refused the app
 	// (`Unauthenticated` or `PermissionDenied`), it was not there, it did not
 	// answer within [Wait], it answered a list for the person with a row that is
-	// not theirs, or the app's own [Config.As] failed, whose error is
+	// not theirs, it said no tenant of theirs where [Config.Who] answered none
+	// and one was needed, or the app's own [Config.As] failed, whose error is
 	// found beside it -- and never where the caller's own context
 	// ended first, which is the caller's doing. A caller is answered
 	// `Unavailable` with this sentence alone, and nothing of roster's or the
@@ -228,6 +246,17 @@ type Config struct {
 	// with the error in the log. It is asked first, on every call, and what it
 	// answers is the whole of what holds a caller to what is their own: it reads
 	// the app's session, and never something the page sent.
+	//
+	// The tenant is read by [Relay.ApiKeys]' `List` alone, which names the app
+	// by its alias there. Zero is right for an app that does not know it, as one
+	// that knows its tenant by alias does not, since a token of roster's issuer
+	// does not say its identifier: it is then read off the person's own row,
+	// which costs one read, kept for `person.Kept`, and is `HolderService/Get`
+	// held across the tenant ([HoldersMethods]).
+	//
+	// A token's `sub` is read with `pdid.Parse`, which takes only an identifier
+	// roster or payday made, and no UUID of another version: a test's stand-in
+	// makes its people's with `pdid.New`.
 	Who func(ctx context.Context) (holder, tenant pdid.Id, err error)
 
 	// App is the app, by the alias it is installed under.
