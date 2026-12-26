@@ -89,9 +89,11 @@ export function Page(props: {
 	// the store: a reset answers with a secret rather than with a row.
 	writes: Writes | null
 
-	// The data plane with no wall, for that screen's devtools panel; only the
-	// sandbox has one to hand (`main.tsx`, `ungatedTransports`).
+	// The data plane with no wall, and the door that screen's devtools panel
+	// writes over; only the sandbox has them to hand (`main.tsx`,
+	// `panelTransports`).
 	ungated?: Transport | undefined
+	dev?: Transport | undefined
 }): React.ReactNode {
 	const me = useQuery(MeService.method.get, {})
 	const at = useAdminRoute()
@@ -228,7 +230,8 @@ export function Page(props: {
 						filter={search}
 						adding={adding}
 						onCloseAdd={() => setAdding(false)}
-						{...(props.ungated !== undefined ? { ungated: props.ungated } : {})}
+						ungated={props.ungated}
+						dev={props.dev}
 					/>
 				)}
 
@@ -242,7 +245,8 @@ export function Page(props: {
 						who={at.who}
 						listControls={{ filter: detail ? remembered.current.get(currentFilter) ?? search : search, actionTarget }}
 						detailTitleTarget={detailTitle}
-						{...(props.ungated !== undefined ? { ungated: props.ungated } : {})}
+						ungated={props.ungated}
+						dev={props.dev}
 					/>
 				)}
 

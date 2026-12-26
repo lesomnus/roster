@@ -359,7 +359,10 @@ SQLite in a Worker, a message port instead of HTTP/2. A reload is a fresh
 deployment. One instance serves a server per listener a deployment would open
 -- the control plane, the data plane with no wall that the admin console's
 tenants screen reaches at `admin.http`, and the walled one the user console
-reaches -- and a page dials each by name on the same socket. The cookie cannot work over a message port, so `wasm/sandbox`
+reaches -- and a page dials each by name on the same socket. Each of the three
+refuses what its listener refuses, `Patch` and `Apply` among it, but by its door
+named `dev`, which the devtools panel's edits go through and no deployment has.
+The cookie cannot work over a message port, so `wasm/sandbox`
 remembers who signed in -- a sandbox being a sandbox, and `wasm/main.go` says how
 far that goes.
 

@@ -21,3 +21,8 @@ func (s *Server) SandboxAccess() grpc.UnaryServerInterceptor {
 		return record(ctx, req, info, next)
 	}
 }
+
+// SandboxClosed is what this server answers nobody on a port ([Server.closed]),
+// for the doors a page's own screens call through: a call refused in a
+// deployment is refused in the page.
+func (s *Server) SandboxClosed() func(method string) bool { return s.closed() }

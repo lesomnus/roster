@@ -104,8 +104,10 @@ export function Tenants(props: {
 	adding: boolean
 	onCloseAdd: () => void
 
-	// The data plane with no wall, for the panel; the sandbox's alone.
+	// The data plane with no wall, and the door the panel writes over; the
+	// sandbox's alone.
 	ungated?: Transport | undefined
+	dev?: Transport | undefined
 }): React.ReactNode {
 	if (props.app === null || props.writes === null) return <PageSkeleton at="tenants" />
 
@@ -114,7 +116,7 @@ export function Tenants(props: {
 			<Table writes={props.writes} may={props.may} filter={props.filter} adding={props.adding} onCloseAdd={props.onCloseAdd} />
 			{/* The same window, on the data plane's store -- the one this screen
 			    reads, and the only one mounted while it is showing. */}
-			<Devtools {...(props.ungated !== undefined ? { ungated: props.ungated } : {})} />
+			<Devtools ungated={props.ungated} dev={props.dev} />
 		</Provider>
 	)
 }
@@ -141,6 +143,7 @@ export function Chosen(props: {
 	listControls: HolderListControls
 	detailTitleTarget: HTMLElement | null
 	ungated?: Transport | undefined
+	dev?: Transport | undefined
 }): React.ReactNode {
 	if (props.app === null || props.writes === null) return <PageSkeleton at={props.at} detail={props.who !== null} may={props.may}
 		titleTarget={props.detailTitleTarget} actionTarget={props.listControls.actionTarget} />
@@ -156,7 +159,7 @@ export function Chosen(props: {
 				listControls={props.listControls}
 				detailTitleTarget={props.detailTitleTarget}
 			/>
-			<Devtools {...(props.ungated !== undefined ? { ungated: props.ungated } : {})} />
+			<Devtools ungated={props.ungated} dev={props.dev} />
 		</Provider>
 	)
 }

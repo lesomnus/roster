@@ -84,7 +84,9 @@ const root = createRoot(document.getElementById('root') as HTMLElement)
  * and does nothing here, with no error anywhere.
  */
 async function connect(): Promise<Transport> {
-	if (import.meta.env['VITE_SANDBOX'] === undefined) {
+	// Written with a dot so a build without the flag leaves the sandbox out, its
+	// worker and SQLite with it.
+	if (import.meta.env.VITE_SANDBOX === undefined) {
 		calls = caller('user', held)
 
 		return createConnectTransport({
@@ -435,16 +437,23 @@ function SignIn(props: { onDone: () => void; said?: string | undefined; refused?
 }
 
 /**
- * ungated is this plane with no wall, which only the sandbox has: the server is
- * inside the page there, so "past the wall" is the page looking at its own
+ * panelTransports is what the panel has beside the page's own transport: this
+ * plane with no wall, and its `dev` door, which takes the panel's edits as
+ * whoever is signed in. Only the sandbox has either: the server is inside the
+ * page there, so "past the wall" is the page looking at its own
  * memory (`wasm/main.go`). Against a served deployment there is no such
  * transport to dial, the panel is never handed one, and the switch is not
  * offered -- which is the guard, and the whole of it.
  */
-function ungatedTransport(): Transport | undefined {
+function panelTransports(): PanelTransports | undefined {
 	if (import.meta.env['VITE_SANDBOX'] === undefined || sandbox === null) return undefined
 
-	return sandbox.dial('drpcUserUngated')
+	return { ungated: sandbox.dial('drpcUserUngated'), dev: sandbox.dial('drpcUser', 'dev') }
+}
+
+interface PanelTransports {
+	ungated: Transport
+	dev: Transport
 }
 
 async function run(transport: Transport): Promise<void> {
@@ -463,7 +472,7 @@ async function run(transport: Transport): Promise<void> {
 		}
 	}
 
-	const ungated = ungatedTransport()
+	const panel = panelTransports()
 
 	const draw = (app: App, signedIn: boolean, out: () => void, said?: string, refused?: { e: unknown }): void => {
 		root.render(
@@ -474,7 +483,7 @@ async function run(transport: Transport): Promise<void> {
 						onSignIn={() => void boot()}
 						onSignOut={out}
 						writes={writes(transport)}
-						{...(ungated !== undefined ? { ungated } : {})}
+						panel={panel}
 						said={said}
 						refused={refused}
 					/>
@@ -567,7 +576,7 @@ function Shell(props: {
 	onSignIn: () => void
 	onSignOut: () => void
 	writes: Writes
-	ungated?: Transport | undefined
+	panel: PanelTransports | undefined
 	said?: string | undefined
 	refused?: { e: unknown } | undefined
 }): React.ReactNode {
@@ -578,7 +587,7 @@ function Shell(props: {
 			) : (
 				<SignIn onDone={props.onSignIn} said={props.said} refused={props.refused} />
 			)}
-			<Devtools {...(props.ungated !== undefined ? { ungated: props.ungated } : {})} />
+			<Devtools {...props.panel} />
 		</>
 	)
 }
