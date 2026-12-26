@@ -419,6 +419,10 @@ type ApiKey_builder struct {
 	// Empty allows **nothing**, which is `frame.Grant`'s zero value and the right
 	// way round: a key somebody forgot to fill in opens no door.
 	//
+	// A key of roster's own that allows nothing is not issued, since what it
+	// allows is all it says. A key for an app (`app`) may allow nothing: it says
+	// who its person is there, and `scope`.
+	//
 	// Not personal: it is what the key may do, which is what a trail is kept to
 	// say, and names no one.
 	Methods []string

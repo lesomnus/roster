@@ -73,6 +73,20 @@ The rule that holds is that nobody writes a way into an account **wider** than
 their own, and kim is not narrower than park. Somebody bound nothing at all is
 reached the same way, by anybody who holds one of these.
 
+**A key for an app that allows nothing is among these ways in**, and what
+decides whose it may be is the same rule and no other. A key's list is held to
+what its maker holds because a method is being handed out; a list that names
+nothing hands nothing out. So whoever holds `ApiKeyService/Issue` across the
+tenant mints one for anybody who holds no more at roster than they do, whatever
+the caller holds at the app -- and **at an app that reads only whose a key is,
+they are anybody who holds no more at roster than they do**. Whoever may write a
+way into an account may act as that person at an app; this is that, in one call
+(`TestWhoeverMayWriteAWayIntoAnAccountMayMakeItAKeyThatAllowsNothing`,
+`TestNobodyMakesAKeyThatAllowsNothingForAnAccountWiderThanTheirs`). It matters
+most where a tenant took `ApiKeyService/Issue` out of `self-service` and gave
+somebody the verb across the tenant: there a key for another person at an app
+once named only methods its maker held at it, and now may also name none.
+
 **It is for** a helpdesk and an administrator: somebody whose work is other
 people's accounts. **It is not what self-service is given by.** What somebody
 does to their own account is their tenant's `self-service` role, which nobody

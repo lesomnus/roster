@@ -294,6 +294,32 @@ func TestAKeyBegunAtTheAppAndApprovedByThePersonIsAnsweredOnce(t *testing.T) {
 	is(t, p.poll(p.kim, b.Handle), "expired_token", "")
 }
 
+// TestAPageMayAskForAKeyThatAllowsNothing: the key is always for the app, so
+// `allow` may be left out, and what the page is answered says who its person is
+// there and allows them nothing.
+func TestAPageMayAskForAKeyThatAllowsNothing(t *testing.T) {
+	for name, body := range map[string]string{
+		"left out": `{"name":"laptop","scope":"share:1"}`,
+		"empty":    `{"name":"laptop","scope":"share:1","allow":[]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := require.New(t)
+			p := minted(t, nil, serving()...)
+			b := p.begin(t, p.kim, body)
+			p.account.Approve(t, b.UserCode, p.kim)
+			v := p.poll(p.kim, b.Handle)
+			x.Equal(http.StatusOK, v.code)
+
+			k, err := p.introspect(t, v.Token)
+			x.NoError(err)
+			x.Equal(p.kim.Bytes(), k.GetId())
+			x.Equal("share:1", k.GetScope())
+			x.False(k.GetGrant().GetAnyAction())
+			x.Empty(k.GetGrant().GetActions())
+		})
+	}
+}
+
 // TestTheKeyIsForTheAppWhateverThePageSent: a page that names an app, or asks
 // for a delegation, is refused with the front door not asked, and the key made
 // is for [relay.Config.App].
@@ -641,7 +667,6 @@ func TestWhatTheFrontDoorRefusesPassesAsItIs(t *testing.T) {
 	x := require.New(t)
 	p := minted(t, nil, serving()...)
 	for body, words := range map[string]string{
-		`{"name":"laptop"}`: "allow: which methods this terminal may call",
 		`{"allow":["` + get + `"],"date_expired":"2001-01-01T00:00:00Z"}`: "date_expired: a key cannot have already expired",
 		`{"allow":["` + get + `"],"date_expired":"0001-01-01T00:00:00Z"}`: "date_expired: a key cannot have already expired",
 		`{"allow":["` + get + `"],"date_expired":"tomorrow"}`:             "date_expired: when the key stops working, as RFC 3339 writes a time",

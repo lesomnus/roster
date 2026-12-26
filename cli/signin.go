@@ -63,7 +63,7 @@ func NewCmdSignIn(c *cmd.Config) *xli.Command {
 			},
 			&flg.Strings{
 				Name:  "allow",
-				Brief: "the methods it may call; repeat it, or comma separate",
+				Brief: "the methods it may call; repeat it, or comma separate; with --app it may be left out",
 			},
 			&flg.String{
 				Name:  "out",
@@ -88,9 +88,11 @@ func NewCmdSignIn(c *cmd.Config) *xli.Command {
 			}
 			// Refused rather than defaulted, which is `roster key add`'s decision:
 			// a credential nobody chose the reach of is either wider than somebody
-			// meant or narrower than works.
-			if len(allow) == 0 {
-				return invocation(errors.New("--allow: what this terminal may call, e.g. /roster.MeService/Get"))
+			// meant or narrower than works. But for a key for an app, which may
+			// allow nothing and says whose it is there.
+			of, _ := flg.Find[string](cl, "app")
+			if len(allow) == 0 && of == "" {
+				return invocation(errors.New("--allow: what this terminal may call, e.g. /roster.MeService/Get; only a key for an app (--app) may allow nothing"))
 			}
 
 			// Over `https`, since what comes back is a key; `http` is taken
@@ -110,7 +112,6 @@ func NewCmdSignIn(c *cmd.Config) *xli.Command {
 			// > key` put the code to type in the file and nothing on the
 			// terminal, and nobody could approve it (#284).
 			say := func(format string, vs ...any) (int, error) { return fmt.Fprintf(cl.ErrWriter, format, vs...) }
-			of, _ := flg.Find[string](cl, "app")
 			key, err := SignIn(ctx, say, &http.Client{Timeout: 30 * time.Second}, strings.TrimSuffix(at, "/"), name, of, allow)
 			if err != nil {
 				return err

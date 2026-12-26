@@ -108,7 +108,7 @@ type device struct {
 	tenant  string   // whose front door began it, by alias
 	name    string   // what the terminal calls itself, for the key's own name
 	app     string   // the app the key is for, by alias in the tenant; empty is roster's
-	methods []string // what it asked to be allowed
+	methods []string // what it asked to be allowed; empty is nothing, for an app alone
 
 	// scope is the app's own word about the key, as it will be stored
 	// (`ApiKey.scope`), and ends is when the key stops working, zero for a
@@ -469,6 +469,14 @@ func (a *App) offered(w http.ResponseWriter) bool {
 // was. Anybody may begin one, as before: nothing is minted without the
 // person's approval, which is held to what they hold at that app.
 //
+// # A key for an app may allow nothing
+//
+// With `app`, `allow` may be empty or left out: such a key says who its person
+// is at the app, and the app's own word about it, and there is nothing in it for
+// the person approving to hold (`ApiKeyService/Issue`). Without, it is refused,
+// since what a key of roster's own allows is all it says; and so is a delegation
+// that names nothing, whatever app it is for, since it is for acting at roster.
+//
 // # Or it asks to act for them
 //
 // With `delegate`, what is asked for is a delegation issued to `app`, for that
@@ -524,9 +532,14 @@ func (a *App) deviceBegin(w http.ResponseWriter, r *http.Request) {
 
 	// Empty is refused rather than defaulted in either direction, which is
 	// `roster key add`'s decision: everything hands out more than anybody asked
-	// for, and nothing mints a credential that silently does not work.
-	if len(in.Allow) == 0 {
-		http.Error(w, "allow: which methods this terminal may call", http.StatusBadRequest)
+	// for, and nothing mints a credential that silently does not work. But for a
+	// key for an app, which says whose it is there whatever it allows.
+	if len(in.Allow) == 0 && in.Delegate {
+		http.Error(w, "allow: which methods the app may call as you; a delegation that allows nothing opens no door", http.StatusBadRequest)
+		return
+	}
+	if len(in.Allow) == 0 && strings.TrimSpace(in.App) == "" {
+		http.Error(w, "allow: which methods this terminal may call; only a key for an app may allow nothing", http.StatusBadRequest)
 		return
 	}
 	// A front door that was not told how long a delegation lives cannot tell
@@ -610,8 +623,11 @@ func (a *App) deviceBegin(w http.ResponseWriter, r *http.Request) {
 			// and roster does not tell an app's holder from a person's. The
 			// person approving is shown the name that was asked for, and one
 			// that is nobody is refused there ([App.deviceApprove]).
-			app:     strings.TrimSpace(in.App),
-			methods: in.Allow,
+			app: strings.TrimSpace(in.App),
+
+			// None is an empty list and not an absent one, which is how the
+			// page is answered it: `[]`, and never `null`.
+			methods: append([]string{}, in.Allow...),
 
 			// As it will be stored, and read by nothing here: the app's own
 			// word, shown to whoever approves it as it was sent.

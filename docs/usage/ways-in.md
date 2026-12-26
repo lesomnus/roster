@@ -272,7 +272,8 @@ Two rules hold whichever door was used, and they are why this is safe to offer
 at all:
 
 - **Nobody mints a key wider than themselves.** The methods on it must be ones
-  the minter holds.
+  the minter holds. A key for an app may name none (§ *A key for an app*), and
+  then there is nothing for this rule to hold.
 - **Nobody mints a key on an account they cannot reach.** A key *is* the person,
   so one written on the administrator's row is a credential for the
   administrator.
@@ -292,6 +293,30 @@ or for roster.
 ```sh
 roster --as admin key add --tenant newco --holder alice --app loft --allow '/loft.BookingService/Cancel'
 ```
+
+**It may allow nothing**, which a key of roster's own may not. Some apps read
+only whose a key is and its scope, and keep what the person may do themselves,
+as they do for a browser; a method in a key for one of them says nothing anybody
+reads. So `--allow` may be left out with `--app`, here and at `roster me
+issue-key` and `roster sign-in`, and `methods` left empty at
+`ApiKeyService.Issue`:
+
+```sh
+roster me issue-key --app loft --name laptop
+```
+
+Such a key says who its person is at the app, and the app's own word about it,
+and nothing more: `Introspect` answers it with no method and never with every
+one, and an app that asks what a key may do refuses it every call
+([../apps.md](../apps.md) § *Giving an app's users API tokens*). There is no
+method in it to be held to what its minter holds at the app, so somebody who
+holds nothing there may have one, as everybody of the tenant may sign in there.
+**Whose it is, is held as every key is**: nobody mints one on an account they
+cannot reach, and whoever may write a way into an account may mint it one,
+whatever they hold at the app ([wide-grants.md](wide-grants.md) § *A person's
+verb, across the tenant*). Without an app it is refused, and a delegation that
+allows nothing is refused whatever app it is for: a delegation is for acting at
+roster.
 
 `ApiKeyService.Issue` takes `app` the same way, on this plane alone: an `rk_`
 is the deployment's own and is for no app. So does a person minting their own:
@@ -449,6 +474,12 @@ for that app: held to what they hold **at that app**, or refused as a terminal
 asking more than its approver holds is; answered to that app at `Introspect`,
 and no credential at roster.
 
+**It may ask to be allowed nothing**: with an app, `allow` may be empty or left
+out, and so may `--allow`. The person approving is told so in words, that the
+key allows nothing at the app and says who they are there (`/device/pending`
+answers `methods` as `[]`), and may be anybody of the tenant, whatever they hold
+at the app.
+
 **It may carry the app's scope, and it may end.** A terminal asks for both as
 `ApiKeyService/Issue` takes them, `scope` and `date_expired`, and the person
 approving is shown both beside the rest: the scope as it will be kept, said to
@@ -475,7 +506,7 @@ writes against:
 | field | what it is |
 | --- | --- |
 | `name` | what the key will be called, in the spelling a key's name is kept in; empty is `terminal` |
-| `allow` | the methods it may call, in full: of the app's where `app` names one, of roster's where it does not |
+| `allow` | the methods it may call, in full: of the app's where `app` names one, of roster's where it does not; empty or absent, only with `app` and without `delegate`, is a key that allows nothing |
 | `app` | the app the key is for, by its alias in the tenant the request arrived at; absent or empty is a key of roster's |
 | `scope` | the app's own word about the key, kept as it is sent and answered to the app by `Introspect` (§ *A key for an app*); only with `app`, at most 256 bytes; absent or empty is a key that carries none |
 | `date_expired` | when the key stops working, as RFC 3339 writes a time, and after now; absent is a key that does not end |
@@ -503,7 +534,8 @@ What `begin` refuses, each in these words:
 | `404` | `no operator here serves this name` | no tenant answers at the name the request arrived at |
 | `400` | `…: this request has no such field` | the body names a field that is none of the above, which is named |
 | `400` | `a name and what to allow` | the body is not that JSON |
-| `400` | `allow: which methods this terminal may call` | `allow` is empty |
+| `400` | `allow: which methods the app may call as you; a delegation that allows nothing opens no door` | `delegate` is said, and `allow` is empty |
+| `400` | `allow: which methods this terminal may call; only a key for an app may allow nothing` | `allow` is empty, and `app` is not said |
 | `400` | `app: a delegation is issued to an app; name the one that is to act for you` | `delegate` is said, and `app` is not |
 | `501` | `this deployment does not let an app act for somebody here: delegation.life is not set for this front door` | `delegate` is said, and the front door was handed no `delegation.life` |
 | `400` | `scope: a delegation carries none; a scope is the word of the app a key is for` | `delegate` is said, with a `scope` |

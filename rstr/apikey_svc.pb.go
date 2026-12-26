@@ -2443,9 +2443,10 @@ type ApiKeyIssueRequest_builder struct {
 	// -- end of xxx_hidden_Whose
 	// An explicit lookup alias. Omit to let the server generate one.
 	Alias string
-	// What it may be used for, in full. Empty is refused rather than defaulted:
-	// everything hands out more than was asked for, and nothing mints a key that
-	// silently does not work.
+	// What it may be used for, in full. Empty is never defaulted to everything,
+	// which hands out more than was asked for. For a key of roster's own it is
+	// refused, since such a key silently does not work; a key for an `app` may
+	// name none, and says who its person is there.
 	//
 	// They are the methods of `app`, and roster's where it is unset: each is
 	// held to what the caller holds at that app (`ApiKey.app`).

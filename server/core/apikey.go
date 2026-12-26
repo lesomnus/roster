@@ -137,6 +137,26 @@ func (s coreApiKey) Patch(ctx context.Context, req *app.ApiKeyPatchRequest) (*ap
 // writes a way into an account wider than their own), and answers the token the
 // one time it is readable.
 //
+// # A key for an app may allow nothing, and one of roster's own may not
+//
+// Of a key of roster's own, what it allows is all it says, so one that allows
+// nothing opens no door and is refused. A key for an app says two things more
+// there: whose it is, and the app's own word about it (`ApiKey.scope`). Some
+// apps read only those, and what the person may do is kept by the app, as it is
+// for a browser; for one of them a method in the key says nothing anybody reads.
+// So everybody of a tenant may have a key for an app of the tenant's that allows
+// nothing, as everybody may sign in. Such a list is nothing wherever it is read,
+// and never everything (`server/keys`, `grantOf`).
+//
+// **And whose key it is, is held by the rule every way in is held to.** A list is
+// held to what its maker holds ([Core.mayGrant]) because a method is being
+// handed out; one that names nothing hands nothing out, and there is nothing for
+// that rule to hold. What decides is [Core.mayWriteAWayIn], as for every key: a
+// caller who holds this method across the tenant makes one for anybody who
+// holds no more at roster than they do, whatever the caller holds at the app.
+// Whoever may write a way into an account may act as that person at an app
+// ([Core.mayReach], *Of roster's roles*), and this is that in one call.
+//
 // The prefix is `WithPrefix`'s, one per stack, so a caller cannot ask the
 // customer port for a key of the deployment's own kind. See `server/keys`.
 func (s coreApiKey) Issue(ctx context.Context, req *app.ApiKeyIssueRequest) (*app.ApiKeyIssueResponse, error) {
@@ -144,11 +164,11 @@ func (s coreApiKey) Issue(ctx context.Context, req *app.ApiKeyIssueRequest) (*ap
 	if req.GetAlias() == "" && name == "" {
 		return nil, status.Error(codes.InvalidArgument, "a name for the key")
 	}
-	if len(req.GetMethods()) == 0 {
+	if len(req.GetMethods()) == 0 && req.GetApp() == nil {
 		// Refused rather than defaulted in either direction. Everything hands
 		// out more than was asked for; nothing mints a key that silently does
 		// not work.
-		return nil, status.Error(codes.InvalidArgument, "methods: a key that allows nothing opens no door")
+		return nil, status.Error(codes.InvalidArgument, "methods: a key of roster's own that allows nothing opens no door; a key for an app may allow nothing, and says who its person is there")
 	}
 	// The app's word about the key, refused before anything is asked or made:
 	// on the control plane naming a holder makes them, and a key refused for

@@ -67,6 +67,11 @@ type Account struct {
 // A zero field is left out of the body: the account app refuses a field it
 // does not know, and reads one that is absent as unset, so what is sent is
 // exactly what is said here.
+//
+// Allow left out is a key that allows nothing, which is asked for with App
+// alone: it says who its person is at the app, and Scope, and an app that holds
+// a key to its methods refuses it every call. For no app, and with Delegate, the
+// account app refuses it.
 type Asking struct {
 	Name        string
 	App         string
