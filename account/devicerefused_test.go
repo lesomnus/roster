@@ -149,7 +149,7 @@ func TestTheCommandSaysWhenRosterWouldNotMakeItsKey(t *testing.T) {
 	// Bounded well short of the code's life, which is what it waited out.
 	ctx, stop := context.WithTimeout(t.Context(), 30*time.Second)
 	defer stop()
-	key, err := cli.SignIn(ctx, say, &http.Client{Transport: hostIs{name: "contoso.test"}}, d.app.URL, "laptop", "", []string{"/roster.RoleService/List"})
+	key, err := cli.SignIn(ctx, say, &http.Client{Transport: hostIs{name: "contoso.test"}}, d.app.URL, "laptop", "", "", []string{"/roster.RoleService/List"})
 	x.Empty(key)
 	x.EqualError(err, "roster would not make the key: a terminal cannot be allowed more than you hold")
 	x.Equal(1, cli.Status(err), "the command's exit status")

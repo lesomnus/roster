@@ -172,9 +172,14 @@ func newCmdMeIssueKey(c *cmd.Config) *xli.Command {
 			&flg.Strings{Name: "allow", Brief: "the methods it may call; repeat it, or comma separate; with --app it may be left out"},
 			&flg.String{Name: "expires", Brief: "how long it lasts, e.g. 720h; empty is forever"},
 			&flg.String{Name: "app", Brief: "the app it is spent at, by alias in your tenant; none is a key of roster's"},
+			scopeFlag(),
 		},
 
 		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
+			scope, err := scopeOf(cl)
+			if err != nil {
+				return err
+			}
 			conn, err := calling(ctx, c)
 			if err != nil {
 				return err
@@ -202,7 +207,7 @@ func newCmdMeIssueKey(c *cmd.Config) *xli.Command {
 				return err
 			}
 
-			req := app.ApiKeyIssueRequest_builder{Holder: app.HolderRef_builder{Id: me.GetId()}.Build(), Alias: name, Methods: methods}
+			req := app.ApiKeyIssueRequest_builder{Holder: app.HolderRef_builder{Id: me.GetId()}.Build(), Alias: name, Methods: methods, Scope: scope}
 			if of != "" {
 				// The app it is for, by its alias in their own tenant
 				// (`ApiKey.app`): its methods are held to what they hold there.
@@ -229,8 +234,8 @@ func newCmdMeIssueKey(c *cmd.Config) *xli.Command {
 			if of != "" {
 				// As `roster key add --app` says it: spent there, and nowhere else.
 				fmt.Fprintf(os.Stderr,
-					"key %q, for @%s, %s; it is presented there, and roster refuses it. "+
-						"This is the only time it is shown.\n", name, of, ofItsMethods(len(methods)))
+					"key %q, for @%s, %s%s; it is presented there, and roster refuses it. "+
+						"This is the only time it is shown.\n", name, of, ofItsMethods(len(methods)), ofItsScope(scope))
 
 				return nil
 			}

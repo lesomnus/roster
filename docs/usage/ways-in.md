@@ -337,7 +337,8 @@ holder ends the keys that are for it, whoever's they are.
 **It may carry the app's own word about it, its scope** (`ApiKey.scope`): an
 identifier of a row of the app's that lists what the key reaches there -- one
 collection of Loft's assets, say. It is given when the key is minted, by
-`ApiKeyService.Issue`'s `scope` or a terminal's (§ *For an app*), and never
+`ApiKeyService.Issue`'s `scope`, a terminal's (§ *For an app*) or `--scope`,
+which each command that takes `--app` for a key takes beside it, and never
 changed; `Introspect` answers it to the app as it was given, and the app
 narrows by it. **roster does not read it**: no rule compares it, and the key
 is exactly as wide here and at the app as its methods say, so an app that
@@ -481,7 +482,8 @@ answers `methods` as `[]`), and may be anybody of the tenant, whatever they hold
 at the app.
 
 **It may carry the app's scope, and it may end.** A terminal asks for both as
-`ApiKeyService/Issue` takes them, `scope` and `date_expired`, and the person
+`ApiKeyService/Issue` takes them, `scope` and `date_expired`; `roster sign-in`
+asks for the first, `--scope`, and for no end. The person
 approving is shown both beside the rest: the scope as it will be kept, said to
 be the app's own word that roster does not read, and when the key ends or that
 it does not (`/device/pending` answers `scope`, empty for none, and

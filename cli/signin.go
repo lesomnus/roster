@@ -61,6 +61,7 @@ func NewCmdSignIn(c *cmd.Config) *xli.Command {
 				Name:  "app",
 				Brief: "the app the key is for, by its alias in the tenant; none is a key of roster's",
 			},
+			scopeFlag(),
 			&flg.Strings{
 				Name:  "allow",
 				Brief: "the methods it may call; repeat it, or comma separate; with --app it may be left out",
@@ -81,6 +82,10 @@ func NewCmdSignIn(c *cmd.Config) *xli.Command {
 				name, _ = os.Hostname()
 			}
 
+			scope, err := scopeOf(cl)
+			if err != nil {
+				return err
+			}
 			raw, _ := flg.Find[[]string](cl, "allow")
 			allow, err := cmd.MethodsOf("--allow", raw)
 			if err != nil {
@@ -112,7 +117,7 @@ func NewCmdSignIn(c *cmd.Config) *xli.Command {
 			// > key` put the code to type in the file and nothing on the
 			// terminal, and nobody could approve it (#284).
 			say := func(format string, vs ...any) (int, error) { return fmt.Fprintf(cl.ErrWriter, format, vs...) }
-			key, err := SignIn(ctx, say, &http.Client{Timeout: 30 * time.Second}, strings.TrimSuffix(at, "/"), name, of, allow)
+			key, err := SignIn(ctx, say, &http.Client{Timeout: 30 * time.Second}, strings.TrimSuffix(at, "/"), name, of, scope, allow)
 			if err != nil {
 				return err
 			}
@@ -167,12 +172,14 @@ func keep(out, key string) error {
 //
 // `app` is the app the key is for, by its alias in the tenant the front door
 // answers for (`ApiKey.app`), and empty is a key of roster's: then it is not
-// sent, and the request is the one it always was. It sends no `scope`,
-// `date_expired` or `delegate`; `terminal.Asking` has them.
-func SignIn(ctx context.Context, say func(string, ...any) (int, error), cl *http.Client, at, name, app string, allow []string) (string, error) {
+// sent, and the request is the one it always was. `scope` is the app's own word
+// about the key (`ApiKey.scope`), sent as it is given, and not sent when empty;
+// the front door refuses one with no app. It sends no `date_expired` or
+// `delegate`; `terminal.Asking` has them.
+func SignIn(ctx context.Context, say func(string, ...any) (int, error), cl *http.Client, at, name, app, scope string, allow []string) (string, error) {
 	door := terminal.Account{At: at, Http: cl}
 
-	v, err := door.Begin(ctx, terminal.Asking{Name: name, App: app, Allow: allow})
+	v, err := door.Begin(ctx, terminal.Asking{Name: name, App: app, Allow: allow, Scope: scope})
 	if no := (*terminal.Refused)(nil); errors.As(err, &no) {
 		return "", fmt.Errorf("%s: %s", at, no.Words)
 	}
