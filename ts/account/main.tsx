@@ -1117,7 +1117,8 @@ const appPasswordMethods = ['/roster.MeService/Get']
  * anything wider than the person approving it, and somebody who cannot see the
  * list cannot be said to have approved it. So is what the app says of the key,
  * its scope, as it will be kept -- said to be the app's own word, which roster
- * does not read -- and when the key ends, or that it does not.
+ * does not read -- and when the key ends, or that it does not. A key for an app
+ * may allow nothing, and is said to: it says who they are there.
  *
  * An app may ask the same way to **act as them** at roster (`delegate`), and
  * then it is no key at all: what is drawn says the app will act as them, in
@@ -1225,7 +1226,11 @@ function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
 							</TableRow>
 							<TableRow>
 								<TableCell>it may call</TableCell>
-								<TableCell className="mono">{asked.methods.join(', ')}</TableCell>
+								{asked.methods.length === 0 ? (
+									<TableCell>nothing at {asked.app}: the key allows nothing there, and says who you are</TableCell>
+								) : (
+									<TableCell className="mono">{asked.methods.join(', ')}</TableCell>
+								)}
 							</TableRow>
 							{asked.app !== '' && (
 								<TableRow>
@@ -1330,7 +1335,11 @@ function Keys(props: {
 								<TableCell>{k.name || k.alias}</TableCell>
 								<TableCell>{k.appAlias === '' ? '' : '@' + k.appAlias}</TableCell>
 								<TableCell className="mono">
-									{k.methods.join(', ')}
+									{k.methods.length === 0 ? (
+										<span className="none">allows nothing{k.appAlias !== '' && ', and says who you are there'}</span>
+									) : (
+										k.methods.join(', ')
+									)}
 									{/* The app's own word about it, which roster keeps and does not read. */}
 									{k.scope !== '' && <span className="none"> · scope at the app: {k.scope}</span>}
 								</TableCell>

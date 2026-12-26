@@ -281,7 +281,7 @@ func TestEachRefusalOfABeginIsTheAccountAppsWords(t *testing.T) {
 	t.Run("a body it refuses", func(t *testing.T) {
 		d := serve(t, account.Invited(), terminal)
 		_, err := door(d).Begin(t.Context(), client.Asking{Name: "laptop"})
-		require.Equal(t, client.Refused{Status: http.StatusBadRequest, Words: "allow: which methods this terminal may call"}, refusal(t, err))
+		require.Equal(t, client.Refused{Status: http.StatusBadRequest, Words: "allow: which methods this terminal may call; only a key for an app may allow nothing"}, refusal(t, err))
 	})
 
 	t.Run("too many waiting", func(t *testing.T) {

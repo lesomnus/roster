@@ -92,7 +92,7 @@ func newCmdKeyAdd(c *cmd.Config) *xli.Command {
 		Flags: append(flg.Flags{
 			&flg.String{Name: "tenant", Brief: "the customer, by alias or identifier"},
 			&flg.String{Name: "holder", Brief: "whose key this is, inside --tenant"},
-			&flg.String{Name: "app", Brief: "the app it is spent at, by alias inside --tenant; none is a key of roster's"},
+			&flg.String{Name: "app", Brief: "the app it is spent at, by alias inside --tenant, for which --allow may be left out; none is a key of roster's"},
 		}, mintFlags()...),
 
 		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
@@ -174,7 +174,8 @@ func mintFlags() flg.Flags {
 }
 
 // minting is a key about to be minted, read from [mintFlags] before anything
-// is opened -- so a key that allows nothing is refused without a database.
+// is opened -- so a key of roster's own that allows nothing is refused without a
+// database.
 type minting struct {
 	name    string
 	methods []string
@@ -207,13 +208,15 @@ func mintingOf(cl *xli.Command, narrows bool) (minting, error) {
 		// defaulting to nothing mints a key that silently does not work
 		// -- which is worse to debug than being told now.
 		//
-		// `--narrowed` is the one key with nothing on it that works, and it
-		// has to be said: see [narrowedFlag].
-		if !narrows {
-			return minting{}, invocation(errors.New("--allow: a key that allows nothing is not a key; name the methods"))
+		// `--narrowed` is the one key of the deployment's with nothing on it that
+		// works, and it has to be said: see [narrowedFlag]. A tenant's may name
+		// the app it is for, and then it says whose it is there.
+		if narrows {
+			return minting{}, invocation(errors.New("--allow: a key that allows nothing is not a key; name the methods, or say --narrowed"))
 		}
-
-		return minting{}, invocation(errors.New("--allow: a key that allows nothing is not a key; name the methods, or say --narrowed"))
+		if of, _ := flg.Find[string](cl, "app"); of == "" {
+			return minting{}, invocation(errors.New(allowsNothing))
+		}
 	}
 	if len(methods) > 0 && narrowed {
 		// Two keys in one: narrowed is nothing as itself, and `--allow` is
@@ -228,6 +231,19 @@ func mintingOf(cl *xli.Command, narrows bool) (minting, error) {
 	}
 
 	return minting{name: name, methods: methods, expires: expires}, nil
+}
+
+// allowsNothing is the refusal of a key of roster's own with no `--allow`, said
+// alike by the commands that take `--app`.
+const allowsNothing = "--allow: a key of roster's own that allows nothing is not a key; name the methods, or with --app the app it is for, where a key may allow nothing"
+
+// ofItsMethods is what a key for an app allows there, as a sentence says it.
+func ofItsMethods(n int) string {
+	if n == 0 {
+		return "allowing nothing there and saying who its person is"
+	}
+
+	return fmt.Sprintf("allowing %d of its method(s)", n)
 }
 
 // mint writes the row on the plane `at`, hung off `who`, and prints the token
@@ -299,9 +315,9 @@ func (m minting) said(token string, k pdid.Id, prefix string, whose string) {
 		// Spent at that app and nowhere else, which is the whole of what is
 		// to be known about where it may be presented: roster refuses it.
 		fmt.Fprintf(os.Stderr,
-			"key %s for %s, for %s, allowing %d of its method(s); it is presented there, and roster refuses it. "+
+			"key %s for %s, for %s, %s; it is presented there, and roster refuses it. "+
 				"This is the only time it is shown.\n",
-			k, whose, m.appName, len(m.methods))
+			k, whose, m.appName, ofItsMethods(len(m.methods)))
 
 		return
 	}

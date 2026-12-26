@@ -169,7 +169,7 @@ func newCmdMeIssueKey(c *cmd.Config) *xli.Command {
 
 		Flags: flg.Flags{
 			&flg.String{Name: "name", Brief: "what to call it, unique among yours"},
-			&flg.Strings{Name: "allow", Brief: "the methods it may call; repeat it, or comma separate"},
+			&flg.Strings{Name: "allow", Brief: "the methods it may call; repeat it, or comma separate; with --app it may be left out"},
 			&flg.String{Name: "expires", Brief: "how long it lasts, e.g. 720h; empty is forever"},
 			&flg.String{Name: "app", Brief: "the app it is spent at, by alias in your tenant; none is a key of roster's"},
 		},
@@ -190,8 +190,11 @@ func newCmdMeIssueKey(c *cmd.Config) *xli.Command {
 			if err != nil {
 				return invocation(err)
 			}
-			if len(methods) == 0 {
-				return invocation(errors.New("--allow: a key that allows nothing is not a key; name the methods"))
+			// The app it is for, where a key may allow nothing: see
+			// [allowsNothing].
+			of, _ := flg.Find[string](cl, "app")
+			if len(methods) == 0 && of == "" {
+				return invocation(errors.New(allowsNothing))
 			}
 
 			me, err := app.NewMeServiceClient(conn).Get(ctx, app.MeGetRequest_builder{}.Build())
@@ -200,7 +203,6 @@ func newCmdMeIssueKey(c *cmd.Config) *xli.Command {
 			}
 
 			req := app.ApiKeyIssueRequest_builder{Holder: app.HolderRef_builder{Id: me.GetId()}.Build(), Alias: name, Methods: methods}
-			of, _ := flg.Find[string](cl, "app")
 			if of != "" {
 				// The app it is for, by its alias in their own tenant
 				// (`ApiKey.app`): its methods are held to what they hold there.
@@ -227,8 +229,8 @@ func newCmdMeIssueKey(c *cmd.Config) *xli.Command {
 			if of != "" {
 				// As `roster key add --app` says it: spent there, and nowhere else.
 				fmt.Fprintf(os.Stderr,
-					"key %q, for @%s, allowing %d of its method(s); it is presented there, and roster refuses it. "+
-						"This is the only time it is shown.\n", name, of, len(methods))
+					"key %q, for @%s, %s; it is presented there, and roster refuses it. "+
+						"This is the only time it is shown.\n", name, of, ofItsMethods(len(methods)))
 
 				return nil
 			}

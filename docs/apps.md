@@ -28,7 +28,8 @@ decided](#how-a-call-is-decided).
 
 **How does an app give its people API tokens?** It mints none itself: a key
 for the app (`ApiKey.app`) is minted by `ApiKeyService/Issue` as the person,
-held to what they hold at the app -- by the app's server through a delegation
+held to what they hold at the app, or allowing nothing there where the app reads
+only whose a key is -- by the app's server through a delegation
 the person approved at the front door, or by a terminal's sign-in they approve
 there. The app lists and ends the keys that are for it, and checks one it is
 handed with `TokenService/Introspect`, which answers a key to the app it is for
@@ -991,6 +992,27 @@ not the person, and is given two roads to the call:
   `{"error": "refused", "error_description": …}`, in the sentence they were
   shown, and the code is over, so the app's page can say so at once.
 
+**A key for an app may allow nothing**, by either road and at `roster me
+issue-key --app` and `roster key add --app`: its list of methods is empty, and
+all it says is who its person is there, its scope and its end. It is for an app
+that reads only that and keeps what the person may do itself, as it does for a
+browser -- one that declares no methods has nothing to put in a key -- and
+anybody of the tenant may have one, whatever they hold at the app. A key of
+roster's own that allows nothing is refused still, and so is a delegation. What
+such a key opens is the app's to say, by what the app asks:
+
+- **An app that asks what the key may do refuses it every call.** That is one
+  that checks a key as below, both questions asked: `bearer`'s `Caller.May` is
+  no to every method, whatever the person holds
+  (`TestAKeyThatAllowsNothingSaysWhoAndMayDoNothing`), and an app on payday's
+  wall is answered a list with nothing in it. Nothing changes for an app that
+  did as this page says.
+- **An app that reads only whose the key is, is open by it to that person**, as
+  their sign-in there is -- and to whoever may write a way into their account,
+  who may mint them one ([usage/wide-grants.md](usage/wide-grants.md) § *A
+  person's verb, across the tenant*). An app of that kind that lets in fewer
+  than everybody who may sign in asks so itself.
+
 Nothing is minted without the person's yes at the front door, and the switch
 that opens both is the deployment's `account.terminal`.
 
@@ -1020,7 +1042,7 @@ mux.Handle("/keys/", http.StripPrefix("/keys", r.Minting()))
 
 | The page posts, in JSON | and is answered |
 | --- | --- |
-| `/keys/begin` `{"name", "allow": […], "scope", "date_expired"}`, the last two if it has them | `200` `{"handle", "user_code", "verification_uri", "verification_uri_complete", "expires_in", "interval"}`: where to send the person, and how often to ask |
+| `/keys/begin` `{"name", "allow": […], "scope", "date_expired"}`, the last two if it has them, and `allow` left out for a key that allows nothing | `200` `{"handle", "user_code", "verification_uri", "verification_uri_complete", "expires_in", "interval"}`: where to send the person, and how often to ask |
 | `/keys/poll` `{"handle"}` | `200` `{"token"}`, once; or `400` `{"error"}`, one of `authorization_pending`, `slow_down`, `access_denied`, `expired_token`, and `refused` with `error_description` |
 
 The names and the words are the front door's

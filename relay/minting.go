@@ -42,6 +42,10 @@ import (
 //	       200 {"token"}
 //	       400 {"error"}, or {"error": "refused", "error_description"}
 //
+// `allow` may be empty or left out, since the key is always for the app: such a
+// key says who its person is there, and an app that holds a key to its methods
+// refuses it every call.
+//
 // The names are the front door's (`account/device.go`), less the device code,
 // which is what a poll is answered the key by and stays on the server. `error`
 // is one of its words: `authorization_pending`, `slow_down`, `access_denied`,
