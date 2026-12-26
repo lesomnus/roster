@@ -39,11 +39,11 @@ type holders struct {
 // `portrait` says whether there is a picture, so that a page need not ask
 // `Portrait` to find out: its `variants`, each file by its digest with its size
 // and its sides, none where there is no picture, and never its `original` or its
-// `crop`, which are what was cut away. It is always set, for roster's own reason
-// (`Holder.portrait`): a page's store reads a field absent from an answer as one
-// that was not selected. It may be as old as the name: for that long somebody
-// who has just put a picture up is drawn with none, and somebody who has just
-// taken theirs away is asked for and answered `NotFound`.
+// `crop`, which are for whoever edits it. It is always set, for roster's own
+// reason (`Holder.portrait`): a page's store reads a field absent from an answer
+// as one that was not selected. It may be as old as the name: for that long
+// somebody who has just put a picture up is drawn with none, and somebody who
+// has just taken theirs away is asked for and answered `NotFound`.
 //
 // `person`'s errors are the answer as they are: `NotFound` for nobody, and
 // `Unavailable` for a roster that cannot be asked, which is in the app's log. So
