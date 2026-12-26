@@ -449,9 +449,10 @@ operator's password with a cookie that opened nothing.
 ## Where a test that starts a roster goes
 
 In the directory of the package's name under `rostertest/`, as
-`rostertest/relay/`, which holds test files alone, where the package is one whose own code reaches nothing under `server/`: `person`, `reach`,
-`relay`, `relying`, `standing`, `tenancy`, `frontdoor` and whatever else an app
-imports to call roster. `bearer`'s and `door`'s are in `rostertest/` itself. The
+`rostertest/relay/`, which holds test files alone, where the package is one
+whose own code reaches nothing under `server/`: `person`, `reach`, `relay`,
+`relying`, `standing`, `tenancy`, `frontdoor` and whatever else an app imports
+to call roster. `bearer`'s and `door`'s are in `rostertest/` itself. The
 reason is the app's: `go mod tidy` reads the tests of every package it imports
 and writes the checksum of every module those tests import, so an app that
 imported `relay` and nothing else of roster's had the database drivers and the

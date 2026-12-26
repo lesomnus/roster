@@ -26,8 +26,9 @@ var besideTheServer = map[string]string{
 // every module those tests import, so one test in `relay` that starts a roster
 // is the modules of roster's whole server, fetched and listed by every app that
 // imports `relay`. Such a test is in the directory of the package's name under
-// `rostertest/`. `rostertest`, `cli`, `embedded` and `cmd` each reach `server/`, so that one root is what is asked
-// about, of the graph `go list -deps -test` answers.
+// `rostertest/`. `rostertest`, `cli`, `embedded` and `cmd` each reach
+// `server/`, so that one root is what is asked about, of the graph
+// `go list -deps -test` answers.
 //
 // A package under `server/` reaches it by being there. One under `internal/` no
 // app imports, nor a `main`, nor a directory of tests alone.
