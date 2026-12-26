@@ -1,7 +1,7 @@
 // Package person is the third thing an app keeps asking roster, beside
 // `standing` and `reach`: who somebody is, for a screen -- their alias, what
-// they are called, their title and their department -- asked with one read
-// and kept for a while.
+// they are called, their title, their department and whether there is a
+// picture of them -- asked with one read and kept for a while.
 //
 // # Why it is a package
 //
@@ -42,9 +42,10 @@
 // and its name; an app that leaves such holders off a page reads their labels
 // itself.
 //
-// Not here: a picture (`HolderService/Portrait`, which `standing.Methods`
-// holds and a page asks of its own method), a list of people or a search, and
-// the row an app makes of somebody the first time it sees them.
+// Not here: a picture's bytes (`HolderService/Portrait`, which
+// `standing.Methods` holds and a page asks of its own method;
+// [Person.Portrait] says whether there is one to ask for), a list of people or
+// a search, and the row an app makes of somebody the first time it sees them.
 //
 // It reaches roster only over the wire, with a `grpc.ClientConnInterface` the
 // app dialed: an external roster's data plane, or the one an app runs in its
@@ -57,6 +58,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -67,6 +69,7 @@ import (
 
 	"github.com/lesomnus/otx/log"
 	"github.com/lesomnus/payday/pdid"
+	"github.com/lesomnus/payday/pdpb"
 
 	rstr "github.com/lesomnus/roster/rstr"
 )
@@ -88,6 +91,29 @@ type Person struct {
 
 	Title      string
 	Department string
+
+	// Portrait is their picture as roster's row refers to it
+	// (`Holder.portrait.variants`): each file's digest and size and its sides
+	// in pixels, ascending by width as roster keeps them, and nothing of the
+	// image. None is somebody with no picture.
+	Portrait []Picture
+}
+
+// Picture is one file of somebody's picture: what a page keeps it by, and how
+// large it is. The bytes are `HolderService/Portrait`'s to answer.
+type Picture struct {
+	Digest string // "sha256:" and sixty-four hexadecimal digits
+	Size   int64  // in bytes
+
+	Width, Height uint32
+}
+
+// own is `p` with nothing in it that what is kept of somebody holds too, so
+// that whoever is answered may write to it.
+func (p Person) own() Person {
+	p.Portrait = slices.Clone(p.Portrait)
+
+	return p
 }
 
 // Methods is what an app's role at roster holds for everything here: one
@@ -256,16 +282,34 @@ func failed(ctx context.Context, err error) error {
 }
 
 // selected is what [People.Of] reads of a holder: its tenant, its alias, its
-// name and its profile -- the identifier comes with every row -- and nothing
-// else. Never the whole row, which carries the app's `data`, a portrait and
+// name, its profile and its portrait -- the identifier comes with every row --
+// and nothing else. A portrait on the row is digests and sizes, and nothing of
+// the image. Never the whole row, which carries the app's `data`, a banner and
 // the directory's word of them besides.
 func selected() *rstr.HolderSelect {
 	return rstr.HolderSelect_builder{
-		Tenant:  rstr.TenantSelect_builder{}.Build(),
-		Alias:   proto.Bool(true),
-		Name:    proto.Bool(true),
-		Profile: proto.Bool(true),
+		Tenant:   rstr.TenantSelect_builder{}.Build(),
+		Alias:    proto.Bool(true),
+		Name:     proto.Bool(true),
+		Profile:  proto.Bool(true),
+		Portrait: proto.Bool(true),
 	}.Build()
+}
+
+// pictures is what a row's portrait refers to: its variants, and nothing of the
+// original or the crop, which are for whoever edits it. A file referred to by
+// anything but a digest is not one roster writes, and is left out.
+func pictures(v *pdpb.EditableImage) []Picture {
+	var out []Picture
+	for _, i := range v.GetVariants() {
+		ref := i.GetFile().GetRef()
+		if ref.GetDigest() == "" {
+			continue
+		}
+		out = append(out, Picture{Digest: ref.GetDigest(), Size: ref.GetSize(), Width: i.GetWidth(), Height: i.GetHeight()})
+	}
+
+	return out
 }
 
 // ask is who somebody is now, asked of roster and kept nowhere.
@@ -303,6 +347,7 @@ func (p *People) ask(ctx context.Context, who pdid.Id) (Person, error) {
 		Name:       name,
 		Title:      profile.GetTitle(),
 		Department: profile.GetDepartment(),
+		Portrait:   pictures(v.GetPortrait()),
 	}, nil
 }
 
@@ -313,7 +358,8 @@ func (p *People) ask(ctx context.Context, who pdid.Id) (Person, error) {
 // call that ends while roster is asked is told so, and nothing is kept of it,
 // as `standing` learned from Loft. An answer roster gave while
 // [People.Recheck] dropped something is not kept either, since it may be from
-// before the drop; the next call asks.
+// before the drop; the next call asks. What is answered is the caller's own,
+// and writing to it changes nothing kept.
 //
 // Each asking is one `HolderService/Get` selecting what [Person] holds, and
 // one row of roster's access record (`TestAReadOfSomebodyIsOneRowInKept`).
@@ -326,7 +372,7 @@ func (p *People) Of(ctx context.Context, who pdid.Id) (Person, error) {
 	answered := v.err == nil || errors.Is(v.err, ErrNoPerson)
 	fresh := ok && (answered && now.Sub(v.at) < Kept || !answered && now.Sub(v.at) < Retry)
 	if fresh {
-		return v.p, v.err
+		return v.p.own(), v.err
 	}
 
 	r, err := p.ask(ctx, who)
@@ -343,7 +389,7 @@ func (p *People) Of(ctx context.Context, who pdid.Id) (Person, error) {
 	}
 	p.mu.Unlock()
 
-	return r, err
+	return r.own(), err
 }
 
 // Recheck drops what is kept of somebody, so that the next [People.Of] asks

@@ -53,6 +53,9 @@ default, and an app a rounded square. With no `size` it is the whole of what hol
 it. A `label` is its accessible name; with none it is decoration, and hidden from
 assistive technology.
 
+**The pattern has no ground**: what is behind it shows through between the cells,
+so a box that wants one gives itself a background.
+
 It asks nothing of anybody: no RPC, no router, no store, no context, and no
 stylesheet to import.
 
@@ -64,19 +67,50 @@ the page asks who the person signed in is, and which keys they have for the app,
 your own transport:
 
 ```ts
-import { createClient } from "@connectrpc/connect";
+import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
-import { HolderService, PortraitSize } from "@lesomnus/roster/rstr";
+import { type Holder, HolderService, PortraitSize } from "@lesomnus/roster/rstr";
 
 const transport = createConnectTransport({ baseUrl: "/" });
 const holders = createClient(HolderService, transport);
 
-const me = await holders.get({});
-const { image, mediaType } = await holders.portrait({ size: PortraitSize.SMALL });
+const me = await holders.get({}); // their name, and whether there is a picture
 ```
 
-`portrait` is refused `NotFound` where they have none, which is where the pattern
-is drawn.
+**The page has the person's identifier before it asks anything.** The app's own
+answer about its session says it, the `sub` the server signed them in by. So the
+pattern is drawn at once, and a page can tell that somebody else has signed in
+from another tab, and ask again instead of drawing the last person's name. `get`
+is then the name and the rest.
+
+**Ask `portrait` only where `me.portrait?.variants.length` is not zero, and draw
+the pattern otherwise.** The row refers to each file of the picture by its digest,
+with its size and its sides, and holds nothing of the image; somebody with none
+has no variants, and asking anyway is a 404 in the browser's console that no code
+of the page's can keep out of it. A digest is what a page keeps a picture by: the
+same digest is the same bytes. The row may be ten minutes old, so a picture taken
+away since is `NotFound`, which is the pattern again.
+
+`portrait` answers the bytes and `HolderAvatar` takes a `src`, so the page makes an
+address of them, and lets go of it:
+
+```ts
+async function photoOf(me: Holder): Promise<string | undefined> {
+	if (!me.portrait?.variants.length) return undefined;
+	try {
+		const { image, mediaType } = await holders.portrait({ size: PortraitSize.SMALL });
+		return URL.createObjectURL(new Blob([image.slice()], { type: mediaType }));
+	} catch (err) {
+		if (ConnectError.from(err).code === Code.NotFound) return undefined;
+		throw err;
+	}
+}
+
+const src = await photoOf(me); // <HolderAvatar id={me.id} src={src} size={32} />
+
+// When the picture changes, or the page lets go of it:
+if (src) URL.revokeObjectURL(src);
+```
 
 The three are roster's own services, whole. An app's server answers these methods
 of them, and **every other method of the three is `Unimplemented` there**:

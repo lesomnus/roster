@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -20,6 +22,7 @@ import (
 	"github.com/lesomnus/payday/pdid"
 	"github.com/lesomnus/payday/pdpb"
 
+	"github.com/lesomnus/roster/person"
 	"github.com/lesomnus/roster/relay"
 	"github.com/lesomnus/roster/rostertest"
 	"github.com/lesomnus/roster/rstr"
@@ -102,16 +105,30 @@ func (p place) issue(t testing.TB, who, app pdid.Id, method string) []byte {
 	return v.GetKey().GetId()
 }
 
-// asking is roster as the relay asks it: it counts every call, and runs `after`
-// on each answer.
+// asking is roster as the relay asks it: it counts every call, keeps which
+// method each was of, and runs `after` on each answer.
 type asking struct {
 	asked atomic.Int32
 	after func(res any)
+
+	mu   sync.Mutex
+	each []string
+}
+
+// methods is what roster was asked, each call in order.
+func (a *asking) methods() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	return slices.Clone(a.each)
 }
 
 func (a *asking) option() grpc.DialOption {
 	return grpc.WithUnaryInterceptor(func(ctx context.Context, method string, req, res any, cc *grpc.ClientConn, invoke grpc.UnaryInvoker, opts ...grpc.CallOption) error {
 		a.asked.Add(1)
+		a.mu.Lock()
+		a.each = append(a.each, method)
+		a.mu.Unlock()
 		err := invoke(ctx, method, req, res, cc, opts...)
 		if err == nil && a.after != nil {
 			a.after(res)
@@ -217,6 +234,157 @@ func TestAListNamingAnybodyElseIsRefused(t *testing.T) {
 			require.ErrorContains(t, err, "name nobody", name)
 		}
 		require.Zero(t, a.asked.Load(), "roster was asked")
+	})
+}
+
+// unsaid is the app's session naming `who`, at an app that does not know their
+// tenant.
+func unsaid(who pdid.Id) func(context.Context) (pdid.Id, pdid.Id, error) {
+	return func(context.Context) (pdid.Id, pdid.Id, error) { return who, pdid.Nil, nil }
+}
+
+// TestATenantTheAppDoesNotSayIsReadOffThePersonsRow: the list is the one an app
+// that says it is answered, and the person is read once within `person.Kept`,
+// and not at all where the app says it or the request is refused.
+func TestATenantTheAppDoesNotSayIsReadOffThePersonsRow(t *testing.T) {
+	onBoth(t, func(t *testing.T, p place) {
+		x := require.New(t)
+		one, _ := p.key(t, p.kim)
+		two, _ := p.key(t, p.kim)
+		p.key(t, p.lee)
+		p.issue(t, p.kim, p.Person(t, p.tenant, "levyan"), "/levyan.BillService/Get")
+
+		said, a := p.keys(t, p.kim)
+		want, err := said.List(t.Context(), list())
+		x.NoError(err)
+		x.ElementsMatch([][]byte{one, two}, ids(want))
+		x.Equal([]string{rstr.ApiKeyService_List_FullMethodName}, a.methods(), "an app that says the tenant is asked nothing more")
+
+		a = &asking{}
+		keys := serves(t, relay.Config{Conn: p.Dial(t, a.option()), As: p.As, Who: unsaid(p.kim), App: loft})
+		_, err = keys.List(t.Context(), list(rstr.ApiKeyFilter_builder{Holder: byId(p.lee)}.Build()))
+		x.Equal(codes.PermissionDenied, status.Code(err))
+		x.Empty(a.methods(), "roster was asked for a request that is refused")
+
+		for range 2 {
+			vs, err := keys.List(t.Context(), list())
+			x.NoError(err)
+			x.True(proto.Equal(want, vs), "%v", vs)
+		}
+		x.Equal([]string{
+			rstr.HolderService_Get_FullMethodName,
+			rstr.ApiKeyService_List_FullMethodName,
+			rstr.ApiKeyService_List_FullMethodName,
+		}, a.methods(), "the person is read once")
+	})
+}
+
+// TestATenantNobodySaysIsNoList: an app that says no tenant and may not read
+// people, and a person whose row says none, are `Unavailable` in the package's
+// one sentence, with why in the app's log alone and no list asked for. A roster
+// that could not be asked is `person`'s own answer.
+func TestATenantNobodySaysIsNoList(t *testing.T) {
+	why := "roster answers nothing about the person signed in"
+	unanswered := func(t *testing.T, p place, after func(any)) {
+		t.Helper()
+		x := require.New(t)
+		a := &asking{after: after}
+		keys := serves(t, relay.Config{Conn: p.Dial(t, a.option()), As: p.As, Who: unsaid(p.kim), App: loft})
+		var said bytes.Buffer
+		vs, err := keys.List(log.Into(t.Context(), slog.New(slog.NewTextHandler(&said, nil))), list())
+		x.Nil(vs)
+		x.ErrorIs(err, relay.ErrUnreachable)
+		x.Equal(codes.Unavailable, status.Code(err))
+		x.Equal(relay.ErrUnreachable.Error(), status.Convert(err).Message())
+		x.Equal(1, strings.Count(said.String(), "\n"), said.String())
+		x.Contains(said.String(), "level=WARN")
+		x.Contains(said.String(), "Config.Who answered no tenant")
+		x.Contains(said.String(), why)
+		x.Contains(said.String(), "HolderService/Get")
+		x.Equal([]string{rstr.HolderService_Get_FullMethodName}, a.methods())
+	}
+
+	opts := []rostertest.Option{rostertest.App(loft), rostertest.Allow(rstr.SyncService_Watch_FullMethodName), rostertest.Serves("/loft.*/*")}
+	t.Run("in this process", func(t *testing.T) {
+		e := rostertest.NewEmbedded(t, opts...)
+		unanswered(t, place{roster: e, kim: e.Kim}, nil)
+	})
+	t.Run("of its own", func(t *testing.T) {
+		e := rostertest.NewExternal(t, opts...)
+		unanswered(t, place{roster: e, kim: e.Kim}, nil)
+	})
+	t.Run("a row with none", func(t *testing.T) {
+		onBoth(t, func(t *testing.T, p place) {
+			unanswered(t, p, func(res any) {
+				if v, ok := res.(*rstr.Holder); ok {
+					v.ClearTenant()
+				}
+			})
+		})
+	})
+	t.Run("a roster that is not there", func(t *testing.T) {
+		x := require.New(t)
+		keys := serves(t, relay.Config{
+			Conn: silent{err: status.Error(codes.Unavailable, "dial tcp 10.0.0.7:8080: connection refused")},
+			As:   func(ctx context.Context) (context.Context, error) { return ctx, nil },
+			Who:  unsaid(pdid.New(pdid.Domain(2))), App: loft,
+		})
+		var said bytes.Buffer
+		_, err := keys.List(log.Into(t.Context(), slog.New(slog.NewTextHandler(&said, nil))), list())
+		x.ErrorIs(err, person.ErrUnreachable)
+		x.Equal(codes.Unavailable, status.Code(err))
+		x.Equal(relay.ErrUnreachable.Error(), status.Convert(err).Message())
+		x.NotContains(said.String(), why, "which is for an app that may not read people")
+	})
+}
+
+// TestTheMethodsAreTheFourPartsInOrder: with nothing twice.
+func TestTheMethodsAreTheFourPartsInOrder(t *testing.T) {
+	x := require.New(t)
+	x.Equal(slices.Concat(relay.ApiKeysMethods, relay.MintingMethods, relay.HoldersMethods, relay.EmailsMethods), relay.Methods)
+	x.Len(slices.Compact(slices.Sorted(slices.Values(relay.Methods))), len(relay.Methods))
+}
+
+// TestEachPartAsksRosterWhatItsOwnListSays: nothing outside it, and all of it --
+// and a list of keys where the app says no tenant, the person's row besides.
+func TestEachPartAsksRosterWhatItsOwnListSays(t *testing.T) {
+	asks := func(t *testing.T, want []string, a *asking) {
+		t.Helper()
+		require.ElementsMatch(t, want, slices.Compact(slices.Sorted(slices.Values(a.methods()))))
+	}
+	onBoth(t, func(t *testing.T, p place) {
+		p.address(t, p.kim, "kim@one.example", time.Now())
+		id, _ := p.key(t, p.kim)
+		keys, a := p.keys(t, p.kim)
+		for method, err := range each(t.Context(), keys, id) {
+			require.NoError(t, err, method)
+		}
+		asks(t, relay.ApiKeysMethods, a)
+
+		a = &asking{}
+		_, err := serves(t, relay.Config{Conn: p.Dial(t, a.option()), As: p.As, Who: unsaid(p.kim), App: loft}).List(t.Context(), list())
+		require.NoError(t, err)
+		asks(t, []string{rstr.ApiKeyService_List_FullMethodName, rstr.HolderService_Get_FullMethodName}, a)
+
+		r, a := p.page(t, p.kim)
+		_, err = r.Holders().Get(t.Context(), whoIs(nil))
+		require.NoError(t, err)
+		_, err = r.Holders().Portrait(t.Context(), &rstr.HolderPortraitRequest{})
+		require.Equal(t, codes.NotFound, status.Code(err))
+		asks(t, relay.HoldersMethods, a)
+
+		r, a = p.page(t, p.kim)
+		vs, err := r.Emails().List(t.Context(), &rstr.EmailListRequest{})
+		require.NoError(t, err)
+		require.Len(t, vs.GetItems(), 1)
+		asks(t, relay.EmailsMethods, a)
+	})
+	t.Run("minting", func(t *testing.T) {
+		p := minted(t, nil, serving()...)
+		b := p.begin(t, p.kim, laptop)
+		p.account.Approve(t, b.UserCode, p.lee)
+		is(t, p.poll(p.kim, b.Handle), "refused", someoneElses)
+		asks(t, relay.MintingMethods, p.roster)
 	})
 }
 
@@ -661,7 +829,7 @@ func TestARosterThatCouldNotBeAskedIsSaidInOneSentence(t *testing.T) {
 	relay.ShortenWait(t, 20*time.Millisecond)
 	id := pdid.New(pdid.Domain(14)).Bytes()
 	as := func(ctx context.Context) (context.Context, error) { return ctx, nil }
-	who := place{}.signedIn(pdid.New(pdid.Domain(2)))
+	who := place{tenant: pdid.New(pdid.Domain(1))}.signedIn(pdid.New(pdid.Domain(2)))
 	noKey := errors.New("the key file is gone")
 	for name, c := range map[string]relay.Config{
 		"not there":      {Conn: silent{err: status.Error(codes.Unavailable, "dial tcp 10.0.0.7:8080: connection refused")}, As: as},

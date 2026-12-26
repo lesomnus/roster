@@ -1067,7 +1067,7 @@ named no front door.
   (`TestAKeySomebodyElseApprovedIsEndedAndNotAnswered`). One that could not be
   checked, or not ended, is `502` and handed to nobody, with the key's
   identifier, where it is known, in the app's log.
-- **What it needs** is `TokenService/Introspect`, which `--allow` names, and
+- **What it needs** (`relay.MintingMethods`) is `TokenService/Introspect`, which `--allow` names, and
   `ApiKeyService/Erase` for the app itself, which `app-administrator` does.
   Held across the tenant by `--allow` instead, `Erase` does not end the key of
   somebody who holds something at roster the app does not
@@ -1103,7 +1103,7 @@ own messages:
 r, err := relay.New(relay.Config{
 	Conn: conn,    // roster, as `standing` and `person` are given it
 	As:   as,      // and who the app is there, the same function
-	Who:  who,     // the person this request's session names, and their tenant; relay.ErrNobody
+	Who:  who,     // the person this request's session names, and their tenant where the app knows it; relay.ErrNobody
 	App:  "loft",  // the alias it is installed under
 })
 rstr.RegisterApiKeyServiceServer(server, r.ApiKeys())
@@ -1126,13 +1126,25 @@ rstr.RegisterApiKeyServiceServer(server, r.ApiKeys())
   (`TestAKeyOfSomebodyElsesReadsAsOneThatNeverWas`).
 - **`Who` is what holds a page to its own session.** It reads the session and
   never what the page sent. Nobody signed in is `Unauthenticated`, and roster is
-  not asked.
-- **What it needs is `ApiKeyService`'s three of `relay.Methods`, held for the app
+  not asked. A token's `sub` is the holder's identifier, read with `pdid.Parse`,
+  which takes only an identifier roster or payday made: a test's stand-in makes
+  its people's with `pdid.New`.
+- **The tenant `Who` answers is read by `List` alone**, which names the app by its
+  alias there. An app that does not know it -- one that knows its tenant by alias,
+  since a token of roster's issuer does not say its identifier -- answers none, and
+  it is read off the person's own row: one read, kept for `person.Kept`, with
+  `HolderService/Get` held across the tenant
+  (`TestATenantTheAppDoesNotSayIsReadOffThePersonsRow`). Where roster answers
+  nothing about the person either, nothing is listed: `Unavailable`, with why in
+  the app's log (`TestATenantNobodySaysIsNoList`).
+- **What it needs is `relay.ApiKeysMethods`, `ApiKeyService`'s three, held for the app
   itself**, which `install` gives an app that serves methods, as above. Held
-  across the tenant by `--allow` alone, roster refuses the app. The rest of
-  `relay.Methods` is for the other parts, held across the tenant by `--allow` but
-  for `Erase`: `Minting`'s two, above, and the four that say who the person is
-  ([relying-app.md](relying-app.md)). An app leaves out what it does not use.
+  across the tenant by `--allow` alone, roster refuses the app. Each other part
+  has a list of its own, held across the tenant by `--allow` but for `Erase`:
+  `relay.MintingMethods`, above, and `relay.HoldersMethods` and
+  `relay.EmailsMethods`, who the person is ([relying-app.md](relying-app.md)).
+  `relay.Methods` is the four together, and an app takes the lists of the parts it
+  registers (`TestEachPartAsksRosterWhatItsOwnListSays`).
 - **An answer about a key holds the person's identifier and nothing else of them**, and of
   the app its identifier and alias, whatever was selected
   (`TestAnAnswerHoldsNothingElseOfTheHolderOrTheApp`).
