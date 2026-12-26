@@ -235,9 +235,11 @@ jobs:
           POSTGRES_DB: app
         ports: ["5432:5432"]
         # Without this the container is up before the database accepts, and the
-        # first test is the one that finds out.
+        # first test is the one that finds out. Asked over TCP: the image's
+        # first server, the one that makes the user and the database, answers
+        # on the socket alone and is stopped again before the one that stays.
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -h 127.0.0.1"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -289,7 +291,7 @@ jobs:
           POSTGRES_DB: app
         ports: ["5432:5432"]
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -h 127.0.0.1"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
