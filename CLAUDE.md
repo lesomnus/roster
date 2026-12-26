@@ -146,6 +146,13 @@ half of CI is the same command with `PDTEST_POSTGRES` set. The one thing it
 leaves to CI is `buf breaking`, which is about the branch rather than about the
 checkout.
 
+**A package whose own code reaches nothing under `server/` has no test that
+does**: `go mod tidy` in an app reads the tests of every package the app
+imports, so one test of `relay` that starts a roster is roster's whole server in
+that app's `go.sum`. Such a test goes in the directory of the package's name
+under `rostertest/`, as `rostertest/relay/` (`TestAPackageThatReachesNoServerHasNoTestThatDoes`;
+`docs/development.md`).
+
 ```sh
 ./scripts/e2e.sh          # the four pages, in a browser
 ./scripts/hydra.sh        # one OAuth flow, through a real Hydra, to an id_token

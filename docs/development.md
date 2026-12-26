@@ -446,6 +446,25 @@ hands `set-cookie` metadata to the browser as one -- so the admin console's sign
 removed what the route cost, which was the data plane's port answering an
 operator's password with a cookie that opened nothing.
 
+## Where a test that starts a roster goes
+
+In the directory of the package's name under `rostertest/`, as
+`rostertest/relay/`, which holds test files alone, where the package is one whose own code reaches nothing under `server/`: `person`, `reach`,
+`relay`, `relying`, `standing`, `tenancy`, `frontdoor` and whatever else an app
+imports to call roster. `bearer`'s and `door`'s are in `rostertest/` itself. The
+reason is the app's: `go mod tidy` reads the tests of every package it imports
+and writes the checksum of every module those tests import, so an app that
+imported `relay` and nothing else of roster's had the database drivers and the
+migration engine of its server to fetch and list.
+
+A test that asks a stand-in -- a connection that says nothing, a stream the test
+writes -- stays beside the package, and it is the one that may use the package's
+`export_test.go`: a test in `rostertest/` cannot reach it, and nothing is made
+public for one that would like to. A test that wants both is two tests, or asks
+what is seen from outside.
+`TestAPackageThatReachesNoServerHasNoTestThatDoes` asks `go list` this of every
+package here, and names the two that are excepted and why.
+
 ## Running the suite with every write asked of a hook
 
 ```sh
