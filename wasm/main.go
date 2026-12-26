@@ -52,6 +52,12 @@
 //	             `Server.Grpc`, which is what the user console reaches
 //	drpcUngated… the same stacks with no wall, for the devtools panel
 //
+// The first three have two doors each, as payday's sandbox has: the unnamed one,
+// which the page's screens call through, serves what the listener serves; the
+// one named `dev` is for the devtools panel's edits, and has open what a
+// listener closes to everybody (`cmd.Server.SandboxClosed`), `Patch` and
+// `Apply` with it.
+//
 // The caller is remembered per server pair rather than once: an operator and a
 // roster user are holders of different planes, and a page is one or the other.
 package main
@@ -74,6 +80,7 @@ import (
 	pdauth "github.com/lesomnus/payday/auth"
 	"github.com/lesomnus/payday/config"
 	"github.com/lesomnus/payday/gate"
+	"github.com/lesomnus/payday/grpcx"
 
 	// SQLite in a worker of its own. The other driver runs the engine on
 	// wazero, which is a wasm runtime written in Go, so here it would be wasm
@@ -270,6 +277,11 @@ func main() {
 		log.Fatal(err)
 	}
 
+	// What a listener serves to nobody. It is last on the door a page's screens
+	// call through, where a listener has it, and on no `dev` door, which no
+	// deployment has: a screen that works here works there.
+	shut := s.SandboxClosed()
+
 	// A server that is not gRPC's, taking the same services.
 	gw := jsport.NewGateway()
 
@@ -280,31 +292,39 @@ func main() {
 	// itself is refused for having no caller.
 	op := &sandbox.Caller{}
 	who := sandbox.Believe(op)
-	srv := drpc.NewServer(gw,
-		drpc.WithStatsHandler(otxgrpc.NewServerLogger(o)),
-		drpc.ChainUnaryInterceptor(
-			pdauth.InterceptorUnary(pd.App, who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
-			gate.Unary(cmd.Policy(s.Control.Ent)),
-		),
-		drpc.ChainStreamInterceptor(
-			pdauth.InterceptorStream(pd.App, who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
-			gate.Stream(cmd.Policy(s.Control.Ent)),
-		),
-	)
 
 	// The control plane's rows, which is what the admin console is for: what
 	// `cmd.GrpcControl` puts on `control.http`, less what a page never calls.
-	cmd.Register(srv, s.Control.Walled)
-	app.RegisterMeServiceServer(srv, me.New(s.Control.Ent, cmd.Everything(s.Control.Ent), me.WithWrites(s.Control.Walled)))
-	app.RegisterAuthServiceServer(srv, sandbox.Auth(
+	self := me.New(s.Control.Ent, cmd.Everything(s.Control.Ent), me.WithWrites(s.Control.Walled))
+	signin := sandbox.Auth(
 		console.Auth(s.Control.Ungated, s.Control.Ent, s.Sessions),
-		sandbox.TheOneTenant(s.Control.Ent), op))
+		sandbox.TheOneTenant(s.Control.Ent), op)
+	control := func(shut func(method string) bool) *drpc.Server {
+		srv := drpc.NewServer(gw,
+			drpc.WithStatsHandler(otxgrpc.NewServerLogger(o)),
+			drpc.ChainUnaryInterceptor(
+				pdauth.InterceptorUnary(pd.App, who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
+				gate.Unary(cmd.Policy(s.Control.Ent)),
+				grpcx.ClosedUnary(shut),
+			),
+			drpc.ChainStreamInterceptor(
+				pdauth.InterceptorStream(pd.App, who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
+				gate.Stream(cmd.Policy(s.Control.Ent)),
+				grpcx.ClosedStream(shut),
+			),
+		)
+		cmd.Register(srv, s.Control.Walled)
+		app.RegisterMeServiceServer(srv, self)
+		app.RegisterAuthServiceServer(srv, signin)
+
+		return srv
+	}
+	gw.Door("dev", control(nil))
 
 	// The admin server: `cmd.GrpcAdmin`'s chain, less what a message port has
-	// no use for -- the deadline, the limiter, the closed-off methods -- with
-	// the same remembered operator where the session cookie would be read.
-	// `Intent` stays: it is what makes a write here leave a row in the control
-	// plane first, and a sandbox that skipped it would be exercising a
+	// no use for -- the deadline and the limiter -- with the same remembered
+	// operator where the session cookie would be read. `Intent` stays: it is
+	// what makes a write here leave a row in the control plane first, and a sandbox that skipped it would be exercising a
 	// different stack -- and here that row lands in the control plane the
 	// deployment screen reads, as it does in a real deployment.
 	admin, err := cmd.Admin(s)
@@ -312,28 +332,35 @@ func main() {
 		log.Fatal(err)
 	}
 	agw := jsport.NewGateway(jsport.WithEntryPoint(AdminEntryPoint))
-	asrv := drpc.NewServer(agw,
-		drpc.WithStatsHandler(otxgrpc.NewServerLogger(o)),
-		drpc.ChainUnaryInterceptor(
-			pdauth.InterceptorUnary(pd.App, who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
-			s.SandboxAccess(),
-			gate.Unary(cmd.Policy(s.Control.Ent)),
-			cmd.Intent(s.Control.Ent),
-		),
-		drpc.ChainStreamInterceptor(
-			pdauth.InterceptorStream(pd.App, who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
-			gate.Stream(cmd.Policy(s.Control.Ent)),
-		),
-	)
-	cmd.Register(asrv, admin)
-	app.RegisterAccessServiceServer(asrv, admin.Access())
-	app.RegisterVouchServiceServer(asrv, vouch.New(admin, admin, vouch.WithKeys(s.Keyring), vouch.WithLockout(s.Lockout),
-		vouch.WithGate(cmd.Policy(s.Control.Ent))))
+	vouches := vouch.New(admin, admin, vouch.WithKeys(s.Keyring), vouch.WithLockout(s.Lockout),
+		vouch.WithGate(cmd.Policy(s.Control.Ent)))
+	tenants := func(shut func(method string) bool) *drpc.Server {
+		srv := drpc.NewServer(agw,
+			drpc.WithStatsHandler(otxgrpc.NewServerLogger(o)),
+			drpc.ChainUnaryInterceptor(
+				pdauth.InterceptorUnary(pd.App, who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
+				s.SandboxAccess(),
+				gate.Unary(cmd.Policy(s.Control.Ent)),
+				cmd.Intent(s.Control.Ent),
+				grpcx.ClosedUnary(shut),
+			),
+			drpc.ChainStreamInterceptor(
+				pdauth.InterceptorStream(pd.App, who, sandbox.Resolver(cmd.Resolver(s.Control.Ungated, nil)), cmd.Public),
+				gate.Stream(cmd.Policy(s.Control.Ent)),
+				grpcx.ClosedStream(shut),
+			),
+		)
+		cmd.Register(srv, admin)
+		app.RegisterAccessServiceServer(srv, admin.Access())
+		app.RegisterVouchServiceServer(srv, vouches)
+
+		return srv
+	}
+	agw.Door("dev", tenants(nil))
 
 	// The user console's server: the **walled** data plane, which is what
-	// `Server.Grpc` puts on `server.http` -- less the deadline, the limiter and
-	// the closed-off methods a message port has no use for, exactly as the
-	// admin server above drops them.
+	// `Server.Grpc` puts on `server.http` -- less the deadline and the limiter a
+	// message port has no use for, exactly as the admin server above drops them.
 	//
 	// Its own remembered caller, because a roster user is not the operator: the
 	// two are holders of two planes, and a page is signed in to one of them.
@@ -348,19 +375,6 @@ func main() {
 	theirs := sandbox.Believe(user)
 	at := sandbox.ArrivedAt(hostAt, cmd.Hosted(s.Ent))
 	ugw := jsport.NewGateway(jsport.WithEntryPoint(UserEntryPoint))
-	usrv := drpc.NewServer(ugw,
-		drpc.WithStatsHandler(otxgrpc.NewServerLogger(o)),
-		drpc.ChainUnaryInterceptor(
-			pdauth.InterceptorUnary(pd.App, theirs, sandbox.Resolver(cmd.Resolver(s.Ungated, s.Control.Ungated)), cmd.Public),
-			gate.Unary(cmd.Policy(s.Ent)),
-		),
-		drpc.ChainStreamInterceptor(
-			pdauth.InterceptorStream(pd.App, theirs, sandbox.Resolver(cmd.Resolver(s.Ungated, s.Control.Ungated)), cmd.Public),
-			gate.Stream(cmd.Policy(s.Ent)),
-		),
-	)
-	cmd.Register(usrv, s.Walled)
-	app.RegisterMeServiceServer(usrv, me.New(s.Ent, cmd.Everything(s.Ent), me.WithWrites(s.Walled)))
 	// The name beside the tenant, for a link spent at this door: what
 	// `sandbox.ArrivedAt` writes for the lookup, answered here as the name --
 	// and a call that carried one of its own keeps it, for the same reason.
@@ -371,11 +385,34 @@ func main() {
 
 		return hostAt
 	}
-	app.RegisterAuthServiceServer(usrv, sandbox.Auth(
+	themselves := me.New(s.Ent, cmd.Everything(s.Ent), me.WithWrites(s.Walled))
+	theirSignin := sandbox.Auth(
 		console.Auth(s.Ungated, s.Ent, s.People, console.WithTenant(at), console.WithArrival(arrived),
-			console.WithVouch(vouch.WithKeys(s.Keyring))), at, user))
-	app.RegisterVouchServiceServer(usrv, vouch.New(s.Ungated, s.Walled,
-		vouch.WithKeys(s.Keyring), vouch.WithLockout(s.Lockout), vouch.WithGate(cmd.Policy(s.Ent))))
+			console.WithVouch(vouch.WithKeys(s.Keyring))), at, user)
+	theirVouches := vouch.New(s.Ungated, s.Walled,
+		vouch.WithKeys(s.Keyring), vouch.WithLockout(s.Lockout), vouch.WithGate(cmd.Policy(s.Ent)))
+	walled := func(shut func(method string) bool) *drpc.Server {
+		srv := drpc.NewServer(ugw,
+			drpc.WithStatsHandler(otxgrpc.NewServerLogger(o)),
+			drpc.ChainUnaryInterceptor(
+				pdauth.InterceptorUnary(pd.App, theirs, sandbox.Resolver(cmd.Resolver(s.Ungated, s.Control.Ungated)), cmd.Public),
+				gate.Unary(cmd.Policy(s.Ent)),
+				grpcx.ClosedUnary(shut),
+			),
+			drpc.ChainStreamInterceptor(
+				pdauth.InterceptorStream(pd.App, theirs, sandbox.Resolver(cmd.Resolver(s.Ungated, s.Control.Ungated)), cmd.Public),
+				gate.Stream(cmd.Policy(s.Ent)),
+				grpcx.ClosedStream(shut),
+			),
+		)
+		cmd.Register(srv, s.Walled)
+		app.RegisterMeServiceServer(srv, themselves)
+		app.RegisterAuthServiceServer(srv, theirSignin)
+		app.RegisterVouchServiceServer(srv, theirVouches)
+
+		return srv
+	}
+	ugw.Door("dev", walled(nil))
 
 	// The three unwalled stacks, for the panel: the same call log, no auth and
 	// no gate, because there is nobody to be and nothing to refuse.
@@ -399,14 +436,14 @@ func main() {
 	for _, v := range []struct {
 		gw  *jsport.Gateway
 		srv *drpc.Server
-	}{{agw, asrv}, {ugw, usrv}, {cgw, csrv}, {augw, ausrv}, {uugw, uusrv}} {
+	}{{agw, tenants(shut)}, {ugw, walled(shut)}, {cgw, csrv}, {augw, ausrv}, {uugw, uusrv}} {
 		go func() {
 			if err := v.gw.Serve(ctx, v.srv); err != nil {
 				log.Fatal(err)
 			}
 		}()
 	}
-	log.Fatal(gw.Serve(ctx, srv))
+	log.Fatal(gw.Serve(ctx, control(shut)))
 }
 
 // seed is `roster init` and the two writes a first customer takes, with a

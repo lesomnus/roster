@@ -92,7 +92,9 @@ const root = createRoot(document.getElementById('root') as HTMLElement)
  * nothing above notices.
  */
 async function connect(): Promise<Transport> {
-	if (import.meta.env['VITE_SANDBOX'] === undefined) {
+	// Written with a dot so a build without the flag leaves the sandbox out, its
+	// worker and SQLite with it.
+	if (import.meta.env.VITE_SANDBOX === undefined) {
 		calls = caller('console', held)
 
 		return createConnectTransport({
@@ -373,7 +375,7 @@ function Shell(props: {
 	onSignOut: () => void
 	tenants: App | null
 	writes: Writes | null
-	ungated: { control?: Transport; admin?: Transport }
+	panel: { control?: PanelTransports; admin?: PanelTransports }
 	said?: string | undefined
 	refused?: { e: unknown } | undefined
 }): React.ReactNode {
@@ -384,31 +386,41 @@ function Shell(props: {
 					onSignOut={props.onSignOut}
 					tenants={props.tenants}
 					writes={props.writes}
-					ungated={props.ungated.admin}
+					{...props.panel.admin}
 				/>
 			) : (
 				<SignIn onDone={props.onSignIn} said={props.said} refused={props.refused} />
 			)}
-			{!props.signedIn && <Devtools {...(props.ungated.control !== undefined ? { ungated: props.ungated.control } : {})} />}
+			{!props.signedIn && <Devtools {...props.panel.control} />}
 		</>
 	)
 }
 
 /**
- * ungated is the two stacks with no wall, which only the sandbox has: the
+ * panelTransports is what the panel has of each plane beside the page's own
+ * transport: the stack with no wall, and the `dev` door, which takes the
+ * panel's edits as whoever is signed in. Only the sandbox has either: the
  * server is inside the page there, so "past the wall" is the page looking at
  * its own memory (`wasm/main.go`). Against a served deployment there is no
  * such transport to dial, the panel is never handed one, and the switch is
  * not offered -- which is the guard, and the whole of it.
  */
-function ungatedTransports(): { control?: Transport; admin?: Transport } {
+function panelTransports(): { control?: PanelTransports; admin?: PanelTransports } {
 	if (import.meta.env['VITE_SANDBOX'] === undefined || sandbox === null) return {}
 
-	return { control: sandbox.dial('drpcUngated'), admin: sandbox.dial('drpcAdminUngated') }
+	return {
+		control: { ungated: sandbox.dial('drpcUngated'), dev: sandbox.dev },
+		admin: { ungated: sandbox.dial('drpcAdminUngated'), dev: sandbox.dial('drpcAdmin', 'dev') },
+	}
+}
+
+interface PanelTransports {
+	ungated: Transport
+	dev: Transport
 }
 
 async function run(transport: Transport): Promise<void> {
-	const ungated = ungatedTransports()
+	const panel = panelTransports()
 
 	const draw = (
 		app: App,
@@ -427,7 +439,7 @@ async function run(transport: Transport): Promise<void> {
 						onSignOut={out}
 						tenants={theirs?.app ?? null}
 						writes={theirs?.writes ?? null}
-						ungated={ungated}
+						panel={panel}
 						said={said}
 						refused={refused}
 					/></AdminRouting>

@@ -42,7 +42,7 @@ import type { Transport } from '@connectrpc/connect'
 const Panel = import.meta.env.DEV ? lazy(() => import('./panel.js')) : null
 
 /** Devtools is the panel where there is one, and nothing where there is not. */
-export function Devtools(props: { ungated?: Transport | undefined }): React.ReactNode {
+export function Devtools(props: { ungated?: Transport | undefined; dev?: Transport | undefined }): React.ReactNode {
 	if (Panel === null) return null
 
 	return (

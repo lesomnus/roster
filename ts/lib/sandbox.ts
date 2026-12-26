@@ -40,9 +40,8 @@
  * seventy-megabyte entry in its own HTTP cache whatever the server answers.
  * All of it is `@lesomnus/payday/sandbox` now, which is where it belonged —
  * every payday app's page has the same problem and would solve it the same
- * way. What is left here is the three things that are roster's: where the
- * build is served from under this page's base, the entry points a page dials
- * beside the default one, and the name of the cache.
+ * way. What is left here is the two things that are roster's: the entry points
+ * a page dials beside the default one, and the name of the cache.
  *
  * # Two things will bite whoever serves this
  *
@@ -67,6 +66,8 @@ import { createDrpcTransport } from '@lesomnus/grpc-dgram/transport/connect'
 import type { WasmSock } from '@lesomnus/grpc-dgram/wasm'
 import { start as opened, type Load } from '@lesomnus/payday/sandbox'
 
+import { server } from './sandbox-server.js'
+
 export type { Load }
 
 /** Sandbox is a transport, and the instance answering it. */
@@ -74,13 +75,23 @@ export interface Sandbox {
 	readonly transport: Transport
 
 	/**
+	 * dev is the same server by its `dev` door, where what a deployment closes
+	 * to everybody is open, `Patch` and `Apply` with it: for the devtools
+	 * panel's edits, and for nothing a screen does, since no deployment has it.
+	 */
+	readonly dev: Transport
+
+	/**
 	 * dial is a transport to one of the servers the instance publishes, by the
 	 * name it was published under -- `drpcAdmin` for the admin listener, which
 	 * the tenants screen reaches, and `drpcUser` for the walled data plane,
 	 * which is the whole of what the user console talks to. One instance, one
 	 * pair of databases; see `wasm/main.go`, which lists the names.
+	 *
+	 * `door` is `dev` for that server's [Sandbox.dev], which `drpcAdmin` and
+	 * `drpcUser` have.
 	 */
-	dial(entryPoint: string): Transport
+	dial(entryPoint: string, door?: 'dev'): Transport
 
 	/** The wasm instance, for a page that wants to take it down. */
 	readonly sock: WasmSock
@@ -110,33 +121,12 @@ export interface Progress {
  *
  *     GOOS=js GOARCH=wasm go build -tags grpcnotrace -o ts/public/app.wasm ./wasm
  *
- * Everything is said under the calling page's **base**, because each page's
- * Vite config serves `public/` with it: the package's defaults are the
- * origin's root, which is right while the base is `/` and is a 404 that reads
- * as "the sandbox never comes up" the moment a deployment moves it.
- *
- * # The worker is yours, and it has to be
- *
- * Two things must be in the **same realm** and neither package can put them
- * there for the other. `sqlite3-wasm-go` installs the global the Go driver
- * looks for; `@lesomnus/grpc-dgram` runs the module that looks for it.
- * Importing the driver on the main thread installs it in the wrong realm, and
- * what you get is the instance exiting with
- *
- *     sqlite3-wasm: globalThis["sqlite3-wasm-go"] is not installed
- *
- * which names the problem exactly and does not say that the answer is two lines
- * in a file of your own — `sandbox-worker.ts`, beside this one.
+ * Which server it is, and where its files are served from, is
+ * `sandbox-server.ts`'s to say.
  */
-export async function start(
-	onProgress: (p: Progress) => void = () => {},
-	workerUrl: URL | string = new URL('./sandbox-worker.ts', import.meta.url),
-): Promise<Sandbox> {
-	const base = import.meta.env.BASE_URL
+export async function start(onProgress: (p: Progress) => void = () => {}): Promise<Sandbox> {
 	const box = await opened({
-		url: base + 'app.wasm',
-		worker: workerUrl,
-		wasmExec: base + 'wasm_exec.js',
+		server,
 
 		// Named rather than defaulted, so the entry is this app's and reads as
 		// this app's to somebody looking at storage.
@@ -158,7 +148,9 @@ export async function start(
 	const closed = new AbortController()
 	return {
 		transport: withLatency(box.transport, closed.signal),
-		dial: (entryPoint) => withLatency(createDrpcTransport(sock.dial({ entryPoint })), closed.signal),
+		dev: withLatency(box.dev, closed.signal),
+		dial: (entryPoint, door) =>
+			withLatency(createDrpcTransport(sock.dial({ entryPoint, ...(door === undefined ? {} : { door }) })), closed.signal),
 		sock,
 		close: () => {
 			closed.abort(new ConnectError('sandbox is closed', Code.Unavailable))
