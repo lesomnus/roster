@@ -572,6 +572,14 @@ func (s *Server) createGroup(ctx context.Context, w http.ResponseWriter, r *http
 	if err := s.taken(ctx, t, nil, g.displayName, g.externalId); err != nil {
 		return err
 	}
+	// Who is in it, before there is one: a list that is refused makes no group
+	// for the corrected request to find taken ([Server.resolve]).
+	var who [][]byte
+	if g.members != nil {
+		if who, err = s.resolve(ctx, t, map[string][]byte{}, *g.members); err != nil {
+			return err
+		}
+	}
 
 	// The alias is made from the name once, and stays: it is what a slug names
 	// the group by and what a token carries for a client it is shown to, so a
@@ -605,7 +613,7 @@ func (s *Server) createGroup(ctx context.Context, w http.ResponseWriter, r *http
 	// Entra makes a group empty and adds to it; a directory that says who is
 	// in it as it makes it is taken at its word.
 	if g.members != nil {
-		if err := s.put(ctx, t, v.GetId(), *g.members); err != nil {
+		if err := s.put(ctx, v.GetId(), who); err != nil {
 			return err
 		}
 	}
@@ -671,19 +679,32 @@ func (s *Server) patchGroup(ctx context.Context, w http.ResponseWriter, r *http.
 		return err
 	}
 
+	// Everybody any of its operations puts in, before the first of them is
+	// applied ([Server.resolve]). A `remove` is asked nothing: who it names is
+	// taken out by their place, whether or not they can be read.
+	who, known := make([][][]byte, len(c.members)), map[string][]byte{}
+	for i, m := range c.members {
+		if m.op != "add" && m.op != "replace" {
+			continue
+		}
+		if who[i], err = s.resolve(ctx, t, known, m.ids); err != nil {
+			return err
+		}
+	}
+
 	if c.name != nil {
 		if err := s.rename(ctx, t, v, *c.name); err != nil {
 			return err
 		}
 	}
-	for _, m := range c.members {
+	for i, m := range c.members {
 		switch {
 		case m.op == "add":
-			err = s.join(ctx, t, id, m.ids)
+			err = s.join(ctx, id, who[i])
 		case m.op == "replace":
-			err = s.put(ctx, t, id, m.ids)
+			err = s.put(ctx, id, who[i])
 		case m.everybody:
-			err = s.put(ctx, t, id, nil)
+			err = s.put(ctx, id, nil)
 		default:
 			err = s.leave(ctx, t, id, m.ids)
 		}
@@ -717,13 +738,21 @@ func (s *Server) replaceGroup(ctx context.Context, w http.ResponseWriter, r *htt
 		return err
 	}
 
+	// Who is in it, before its name is written ([Server.resolve]).
+	var who [][]byte
+	if g.members != nil {
+		if who, err = s.resolve(ctx, t, map[string][]byte{}, *g.members); err != nil {
+			return err
+		}
+	}
+
 	if g.displayName != "" {
 		if err := s.rename(ctx, t, v, g.displayName); err != nil {
 			return err
 		}
 	}
 	if g.members != nil {
-		if err := s.put(ctx, t, id, *g.members); err != nil {
+		if err := s.put(ctx, id, who); err != nil {
 			return err
 		}
 	}
@@ -777,7 +806,7 @@ func (s *Server) deleteGroup(ctx context.Context, w http.ResponseWriter, r *http
 		s.c.Log.WarnContext(r.Context(), "scim: this key does not erase the group, so everybody was taken out of it and it was kept; "+
 			"`roster scim provision` mints a key that does, where the tenant's managers may",
 			"path", r.URL.Path, "err", status.Convert(err).Message())
-		if err := s.put(ctx, t, id, nil); err != nil {
+		if err := s.put(ctx, id, nil); err != nil {
 			return err
 		}
 	default:
@@ -828,25 +857,33 @@ func (s *Server) member(ctx context.Context, t *tenancy, v string) ([]byte, erro
 	return id, nil
 }
 
-// resolve is the people a list of members names, every one of them, before
-// anything is written: an id that is nobody the endpoint speaks of refuses the
-// whole list, and the group is as it was.
+// resolve is the people a list of members names, every one of them, asked
+// before the request writes anything: an id that is nobody the endpoint speaks
+// of refuses the whole request, whatever else it says -- no group is made, no
+// name is changed, and no operation of a PATCH before it is applied.
 //
 // A list was read and written a member at a time, so one refused halfway was
-// half written, and was again each time the directory sent it.
+// half written, and was again each time the directory sent it. And it was read
+// after the rest of the request was written, so a create refused for its list
+// left a group behind, and the corrected create was refused as taken.
 //
-// Each id is asked about once, however often it is named.
-func (s *Server) resolve(ctx context.Context, t *tenancy, ids []string) ([][]byte, error) {
+// Each id is asked about once a request, however often it is named: `known` is
+// who the request has asked about, handed to each of its lists.
+func (s *Server) resolve(ctx context.Context, t *tenancy, known map[string][]byte, ids []string) ([][]byte, error) {
 	out := make([][]byte, 0, len(ids))
-	asked := map[string]bool{}
+	listed := map[string]bool{}
 	for _, v := range ids {
-		if asked[v] {
+		if listed[v] {
 			continue
 		}
-		asked[v] = true
-		who, err := s.member(ctx, t, v)
-		if err != nil {
-			return nil, err
+		listed[v] = true
+		who, ok := known[v]
+		if !ok {
+			var err error
+			if who, err = s.member(ctx, t, v); err != nil {
+				return nil, err
+			}
+			known[v] = who
 		}
 		out = append(out, who)
 	}
@@ -854,12 +891,9 @@ func (s *Server) resolve(ctx context.Context, t *tenancy, ids []string) ([][]byt
 	return out, nil
 }
 
-// join puts people into a group. Somebody already in it is left as they are.
-func (s *Server) join(ctx context.Context, t *tenancy, group []byte, ids []string) error {
-	who, err := s.resolve(ctx, t, ids)
-	if err != nil {
-		return err
-	}
+// join puts people already resolved ([Server.resolve]) into a group. Somebody
+// already in it is left as they are.
+func (s *Server) join(ctx context.Context, group []byte, who [][]byte) error {
 	ps, err := s.places(ctx, group)
 	if err != nil {
 		return err
@@ -937,15 +971,11 @@ func (s *Server) out(ctx context.Context, p place) error {
 	return err
 }
 
-// put makes who is in a group exactly `ids`: every one of them resolved first
-// ([Server.resolve]); then every plain place whose holder is not named is
-// taken out, the places of people erased since among them; then those not in
-// it are put in.
-func (s *Server) put(ctx context.Context, t *tenancy, group []byte, ids []string) error {
-	who, err := s.resolve(ctx, t, ids)
-	if err != nil {
-		return err
-	}
+// put makes who is in a group exactly `who`, people already resolved
+// ([Server.resolve]): every plain place whose holder is not named is taken
+// out, the places of people erased since among them; then those not in it are
+// put in.
+func (s *Server) put(ctx context.Context, group []byte, who [][]byte) error {
 	want := map[string]bool{}
 	for _, h := range who {
 		want[string(h)] = true
